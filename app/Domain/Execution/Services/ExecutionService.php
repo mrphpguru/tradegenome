@@ -1,0 +1,134 @@
+<?php
+
+namespace App\Domain\Execution\Services;
+
+use App\Domain\Execution\Actions\AbandonExecutionAction;
+use App\Domain\Execution\Actions\AddLegAction;
+use App\Domain\Execution\Actions\CancelExecutionAction;
+use App\Domain\Execution\Actions\CloseExecutionAction;
+use App\Domain\Execution\Actions\OpenExecutionAction;
+use App\Domain\Execution\Actions\PlanExecutionAction;
+use App\Domain\Execution\Actions\RecordTradeAction;
+use App\Domain\Execution\DTOs\AddLegData;
+use App\Domain\Execution\DTOs\CloseExecutionData;
+use App\Domain\Execution\DTOs\ExecutionGroupData;
+use App\Domain\Execution\DTOs\ExecutionPlanData;
+use App\Domain\Execution\DTOs\OpenExecutionData;
+use App\Domain\Execution\Models\StrategyExecution;
+use App\Domain\Execution\Models\TradeLeg;
+use App\Domain\Execution\Repositories\Contracts\StrategyExecutionRepository;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Single orchestration entry point for the execution lifecycle.
+ *
+ * Every public method runs in DB::transaction so partial state changes
+ * (e.g. leg insert succeeds but status update fails) cannot persist.
+ *
+ * This is the only seam where future domain events should fire.
+ */
+final class ExecutionService
+{
+    public function __construct(
+        private readonly PlanExecutionAction $plan,
+        private readonly OpenExecutionAction $open,
+        private readonly AddLegAction $addLeg,
+        private readonly CloseExecutionAction $close,
+        private readonly CancelExecutionAction $cancel,
+        private readonly AbandonExecutionAction $abandon,
+        private readonly RecordTradeAction $recordTrade,
+        private readonly ExecutionGroupService $groups,
+        private readonly StrategyExecutionRepository $executions,
+        private readonly ExecutionLifecycleOrchestrator $orchestrator,
+    ) {
+    }
+
+    public function plan(ExecutionPlanData $data): StrategyExecution
+    {
+        return DB::transaction(fn (): StrategyExecution => ($this->plan)($data));
+    }
+
+    /**
+     * Trader-facing one-shot: plan + open in a single transaction.
+     */
+    public function recordTrade(ExecutionPlanData $planData, OpenExecutionData $openData): StrategyExecution
+    {
+        return DB::transaction(function () use ($planData, $openData): StrategyExecution {
+            $execution = ($this->recordTrade)($planData, $openData);
+
+            return $this->orchestrator->replay($execution);
+        });
+    }
+
+    public function open(StrategyExecution $execution, OpenExecutionData $data): StrategyExecution
+    {
+        return DB::transaction(function () use ($execution, $data): StrategyExecution {
+            $execution = ($this->open)($execution, $data);
+
+            return $this->orchestrator->replay($execution);
+        });
+    }
+
+    public function addLeg(StrategyExecution $execution, AddLegData $data): TradeLeg
+    {
+        return DB::transaction(function () use ($execution, $data): TradeLeg {
+            $leg = ($this->addLeg)($execution, $data);
+            $this->orchestrator->replay($execution);
+
+            return $leg;
+        });
+    }
+
+    public function close(StrategyExecution $execution, CloseExecutionData $data): StrategyExecution
+    {
+        return DB::transaction(function () use ($execution, $data): StrategyExecution {
+            $execution = ($this->close)($execution, $data);
+
+            return $this->orchestrator->replay($execution);
+        });
+    }
+
+    public function cancel(StrategyExecution $execution): StrategyExecution
+    {
+        return DB::transaction(fn (): StrategyExecution => ($this->cancel)($execution));
+    }
+
+    public function abandon(StrategyExecution $execution): StrategyExecution
+    {
+        return DB::transaction(fn (): StrategyExecution => ($this->abandon)($execution));
+    }
+
+    /**
+     * Plan a sibling execution under the same group as $source.
+     *
+     *   - If $source has no group: create a group, link $source to it, plan sibling in same group.
+     *   - If $source already has a group: plan sibling in that group.
+     *
+     * The sibling can have a different symbol/market/direction — that's the whole point
+     * (hedges, spreads, pair trades, calendars, synthetics).
+     */
+    public function addLinkedExecution(StrategyExecution $source, ExecutionPlanData $data): StrategyExecution
+    {
+        return DB::transaction(function () use ($source, $data): StrategyExecution {
+            if ($source->execution_group_id === null) {
+                $group = $this->groups->create(new ExecutionGroupData(
+                    userId:            $source->user_id,
+                    strategyVersionId: $source->strategy_version_id,
+                    decidedAt:         CarbonImmutable::instance($source->planned_at),
+                    label:             $source->symbol.' + '.$data->symbol,
+                ));
+
+                $source = $this->executions->update($source, [
+                    'execution_group_id' => $group->id,
+                ]);
+
+                $groupId = $group->id;
+            } else {
+                $groupId = $source->execution_group_id;
+            }
+
+            return ($this->plan)($data->withGroup($groupId));
+        });
+    }
+}

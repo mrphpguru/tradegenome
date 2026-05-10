@@ -1,0 +1,69 @@
+<?php
+
+use App\Domain\Execution\Models\StrategyExecution;
+use App\Domain\Strategy\Models\Strategy;
+use App\Domain\Trades\Models\Trade;
+use App\Livewire\Actions\Logout;
+use Illuminate\Support\Facades\Route;
+
+Route::view('/', 'welcome');
+
+Route::middleware('auth')->prefix('admin')->group(function () {
+    Route::redirect('/', '/admin/dashboard');
+
+    Route::view('/dashboard', 'dashboard')
+        ->middleware('verified')
+        ->name('dashboard');
+
+    Route::view('/workspace', 'admin.workspace.index')
+        ->middleware('verified')
+        ->name('workspace');
+
+    Route::view('/profile', 'profile')
+        ->name('profile');
+
+    // Legacy Trades flow — kept until Phase 5 cutover
+    Route::middleware('verified')->prefix('trades')->name('trades.')->group(function () {
+        Route::view('/', 'admin.trades.index')->name('index');
+        Route::view('/create', 'admin.trades.create')->name('create');
+
+        Route::get('/{trade}', fn (Trade $trade) => view('admin.trades.show', ['trade' => $trade]))
+            ->can('view', 'trade')
+            ->name('show');
+    });
+
+    // Strategy module
+    Route::middleware('verified')->prefix('strategies')->name('strategies.')->group(function () {
+        Route::view('/',       'admin.strategies.index')->name('index');
+        Route::view('/create', 'admin.strategies.create')->name('create');
+
+        Route::get('/{strategy}', fn (Strategy $strategy) => view('admin.strategies.show', ['strategy' => $strategy]))
+            ->can('view', 'strategy')
+            ->name('show');
+    });
+
+    // Execution module (the new lifecycle)
+    Route::middleware('verified')->prefix('executions')->name('executions.')->group(function () {
+        Route::view('/',       'admin.executions.index')->name('index');
+        Route::view('/create', 'admin.executions.create')->name('create');
+
+        Route::get('/{execution}', fn (StrategyExecution $execution) => view('admin.executions.show', ['execution' => $execution]))
+            ->can('view', 'execution')
+            ->name('show');
+    });
+
+    // Execution Groups module
+    Route::middleware('verified')->prefix('groups')->name('groups.')->group(function () {
+        Route::get('/{group}', fn (\App\Domain\Execution\Models\ExecutionGroup $group) => view('admin.groups.show', ['group' => $group]))
+            ->can('view', 'group')
+            ->name('show');
+    });
+});
+
+Route::post('/logout', function (Logout $logout) {
+    $logout();
+
+    return redirect('/');
+})->middleware('auth')->name('logout');
+
+require __DIR__.'/auth.php';

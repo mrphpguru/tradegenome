@@ -1,0 +1,40 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(php artisan *)",
+      "Bash(curl *)",
+      "Bash(taskkill //F //IM php.exe)",
+      "Bash(mkdir -p app/Domain/__TRACKED_VAR__/__TRACKED_VAR__)",
+      "Bash(touch app/Domain/__TRACKED_VAR__/__TRACKED_VAR__/.gitkeep)",
+      "Bash(mkdir -p app/Domain/AI/__TRACKED_VAR__)",
+      "Bash(touch app/Domain/AI/__TRACKED_VAR__/.gitkeep)",
+      "Bash(composer dump-autoload *)",
+      "Bash(mkdir -p app/Domain/Trades/Enums)",
+      "Bash(touch app/Domain/Trades/Enums/.gitkeep)",
+      "Bash(php -l app/Domain/Trades/Models/Trade.php)",
+      "Bash(php -l app/Domain/Trades/DTOs/TradeData.php)",
+      "Bash(php -l app/Domain/Trades/Repositories/Eloquent/EloquentTradeRepository.php)",
+      "Bash(php -l app/Domain/Trades/Actions/CreateTradeAction.php)",
+      "Bash(php -l app/Domain/Trades/Services/TradeService.php)",
+      "Bash(php -l app/Livewire/Dashboard/DashboardOverview.php)",
+      "Read(//c/Users/PC/Downloads/**)",
+      "Bash(cp \"/c/Users/PC/Downloads/logo.png\" \"C:/xampp/htdocs/tradegenome/public/img/logo.png\")",
+      "Bash(cp \"/c/Users/PC/Downloads/logo.png\" \"C:/xampp/htdocs/tradegenome/public/favicon.png\")",
+      "Bash(php -r \"echo extension_loaded\\('bcmath'\\) ? 'bcmath: AVAILABLE' : 'bcmath: MISSING'; echo PHP_EOL.bcmul\\('10.5', '2.5', 8\\).PHP_EOL;\")",
+      "Bash(mkdir -p app/Domain/Execution/StateMachines)",
+      "Bash(touch app/Domain/Execution/StateMachines/.gitkeep)",
+      "Bash(mkdir -p app/Domain/AI/Models)",
+      "Bash(touch app/Domain/AI/Models/.gitkeep)",
+      "Bash(php storage/tmp_phase45_test.php)",
+      "Bash(/c/xampp/php/php.exe artisan *)",
+      "Bash(/c/xampp/php/php.exe -l C:\\\\\\\\xampp\\\\\\\\htdocs\\\\\\\\tradegenome\\\\\\\\database\\\\\\\\seeders\\\\\\\\DemoDataSeeder.php)",
+      "Bash(/c/xampp/php/php.exe -l C:\\\\\\\\xampp\\\\\\\\htdocs\\\\\\\\tradegenome\\\\\\\\database\\\\\\\\seeders\\\\\\\\DatabaseSeeder.php)",
+      "Bash(/c/xampp/php/php.exe -l '/c/xampp/htdocs/tradegenome/database/seeders/DemoDataSeeder.php')",
+      "Bash(/c/xampp/php/php.exe -l '/c/xampp/htdocs/tradegenome/database/seeders/DatabaseSeeder.php')",
+      "Bash(/c/xampp/php/php.exe -l '/c/xampp/htdocs/tradegenome/tests/Unit/Domain/Execution/ExecutionStateMachineTest.php')",
+      "Bash(/c/xampp/php/php.exe -l '/c/xampp/htdocs/tradegenome/tests/Unit/Domain/Execution/PnlCalculatorTest.php')",
+      "Bash(/c/xampp/php/php.exe -l '/c/xampp/htdocs/tradegenome/tests/Feature/Domain/Execution/ExecutionLifecycleTest.php')",
+      "Bash(/c/xampp/php/php.exe '/c/xampp/htdocs/tradegenome/vendor/bin/phpunit' --testdox tests/Unit/Domain/Execution/ tests/Feature/Domain/Execution/)"
+    ]
+  }
+}

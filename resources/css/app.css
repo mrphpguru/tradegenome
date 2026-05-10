@@ -1,0 +1,59 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/forms";
+
+@source "../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php";
+@source "../../storage/framework/views/*.php";
+@source "../views/**/*.blade.php";
+
+@theme {
+    --font-sans: "Figtree", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+        Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+
+    --color-primary-50: #f0f4ff;
+    --color-primary-100: #e0e9ff;
+    --color-primary-200: #c7d5ff;
+    --color-primary-300: #a3b9ff;
+    --color-primary-400: #7c93ff;
+    --color-primary-500: #5b5fff;
+    --color-primary-600: #4338ca;
+    --color-primary-700: #3730a3;
+    --color-primary-800: #312e81;
+    --color-primary-900: #1e1b4b;
+
+    --color-success: #10b981;
+    --color-danger: #ef4444;
+    --color-warning: #f59e0b;
+    --color-info: #3b82f6;
+
+    --shadow-elevation: 0 4px 20px rgba(0, 0, 0, 0.08);
+
+    --spacing-safe: max(1rem, env(safe-area-inset-bottom));
+}
+
+[x-cloak] { display: none !important; }
+
+/* Auth shell — animated gradient mesh on the marketing pane */
+@keyframes tg-mesh-drift {
+    0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+    50%      { transform: translate3d(2%, -3%, 0) scale(1.05); }
+}
+
+.tg-auth-mesh::before,
+.tg-auth-mesh::after {
+    content: "";
+    position: absolute;
+    inset: -25%;
+    background:
+        radial-gradient(40% 40% at 20% 30%, rgba(124, 147, 255, 0.55) 0%, transparent 60%),
+        radial-gradient(35% 35% at 80% 20%, rgba(91, 95, 255, 0.45) 0%, transparent 65%),
+        radial-gradient(45% 45% at 70% 85%, rgba(67, 56, 202, 0.5) 0%, transparent 60%);
+    filter: blur(40px);
+    animation: tg-mesh-drift 18s ease-in-out infinite;
+    pointer-events: none;
+}
+
+.tg-auth-mesh::after {
+    animation-delay: -9s;
+    opacity: 0.7;
+    mix-blend-mode: screen;
+}

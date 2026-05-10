@@ -1,0 +1,324 @@
+@php
+    $user = auth()->user();
+    $initials = collect(explode(' ', trim($user->name ?? 'U')))
+        ->take(2)
+        ->map(fn ($p) => mb_strtoupper(mb_substr($p, 0, 1)))
+        ->implode('');
+
+    $navGroups = [
+        [
+            'label' => 'Overview',
+            'items' => [
+                [
+                    'label'  => 'Dashboard',
+                    'href'   => route('dashboard'),
+                    'active' => request()->routeIs('dashboard'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3.75 12 12 4.5l8.25 7.5M5.25 10.5V19a1 1 0 0 0 1 1h3.5v-5.25A1.25 1.25 0 0 1 11 13.5h2a1.25 1.25 0 0 1 1.25 1.25V20h3.5a1 1 0 0 0 1-1v-8.5"/>',
+                ],
+            ],
+        ],
+        [
+            'label' => 'Trading',
+            'items' => [
+                [
+                    'label'  => 'Strategies',
+                    'href'   => route('strategies.index'),
+                    'active' => request()->routeIs('strategies.*'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3.75 18.75 9 13.5l3 3 7.5-7.5M14.25 9h5.25v5.25"/>',
+                ],
+                [
+                    'label'  => 'Executions',
+                    'href'   => route('executions.index'),
+                    'active' => request()->routeIs('executions.*'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M13 4.5 5 13.5h6.5L11 19.5l8-9h-6.5l.5-6Z"/>',
+                ],
+            ],
+        ],
+        [
+            'label' => 'Legacy',
+            'items' => [
+                [
+                    'label'  => 'Trades',
+                    'href'   => route('trades.index'),
+                    'active' => request()->routeIs('trades.*'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M12 6v12m4-9.5C16 7.12 14.21 6 12 6s-4 1.12-4 2.5S9.79 11 12 11s4 1.12 4 2.5S14.21 16 12 16s-4-1.12-4-2.5"/>',
+                ],
+            ],
+        ],
+        [
+            'label' => 'Account',
+            'items' => [
+                [
+                    'label'  => 'Profile',
+                    'href'   => route('profile'),
+                    'active' => request()->routeIs('profile'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm-12 12a8 8 0 0 1 16 0"/>',
+                ],
+            ],
+        ],
+    ];
+@endphp
+
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="csrf-token" content="{{ csrf_token() }}">
+        <meta name="description" content="TradeGenome — AI-powered trading intelligence">
+
+        <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
+        <link rel="apple-touch-icon" href="{{ asset('favicon.png') }}">
+
+        <title>{{ $title ?? config('app.name', 'TradeGenome') }}</title>
+
+        <link rel="preconnect" href="https://fonts.bunny.net">
+        <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700&display=swap" rel="stylesheet" />
+
+        @vite(['resources/css/app.css', 'resources/js/app.js'])
+    </head>
+    <body
+        class="h-full font-sans antialiased text-slate-900 bg-slate-50"
+        x-data="{ sidebarOpen: window.innerWidth >= 1024 }"
+    >
+        <div class="min-h-screen lg:flex">
+
+            {{-- ───────── Sidebar ───────── --}}
+            <aside
+                x-cloak
+                :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
+                class="fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-slate-200 bg-white transition-transform duration-300 ease-out lg:static lg:translate-x-0"
+            >
+                {{-- Brand --}}
+                <div class="flex h-16 items-center justify-between border-b border-slate-100 px-5">
+                    <a href="{{ route('dashboard') }}" wire:navigate class="flex items-center gap-2.5">
+                        <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary-500 to-primary-700 text-white shadow-sm shadow-primary-600/30">
+                            <svg viewBox="0 0 24 24" fill="none" class="h-4.5 w-4.5" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M3 17l5-5 4 4 8-9" /><path d="M14 7h6v6" />
+                            </svg>
+                        </span>
+                        <span class="text-base font-semibold tracking-tight text-slate-900">TradeGenome</span>
+                    </a>
+                    <button
+                        x-on:click="sidebarOpen = false"
+                        class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 lg:hidden"
+                        aria-label="Close sidebar"
+                    >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-5 w-5">
+                            <path d="M6 6l12 12M18 6L6 18" stroke-linecap="round" />
+                        </svg>
+                    </button>
+                </div>
+
+                {{-- Quick action --}}
+                <div class="px-5 py-4">
+                    <a
+                        href="{{ route('executions.create') }}"
+                        wire:navigate
+                        class="group flex w-full items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-primary-600/20 transition hover:bg-primary-700"
+                    >
+                        <svg viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4">
+                            <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd" />
+                        </svg>
+                        New Execution
+                    </a>
+                </div>
+
+                {{-- Nav --}}
+                <nav class="flex-1 overflow-y-auto px-3 pb-6">
+                    @foreach ($navGroups as $group)
+                        <div class="px-2 pb-2 pt-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                            {{ $group['label'] }}
+                        </div>
+                        <ul class="space-y-0.5">
+                            @foreach ($group['items'] as $item)
+                                <li>
+                                    <a
+                                        href="{{ $item['href'] }}"
+                                        wire:navigate
+                                        @class([
+                                            'group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition',
+                                            'bg-primary-50 text-primary-700' => $item['active'],
+                                            'text-slate-600 hover:bg-slate-50 hover:text-slate-900' => ! $item['active'],
+                                        ])
+                                    >
+                                        @if ($item['active'])
+                                            <span class="absolute inset-y-1.5 left-0 w-1 rounded-full bg-primary-600"></span>
+                                        @endif
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                             class="h-5 w-5 {{ $item['active'] ? 'text-primary-600' : 'text-slate-400 group-hover:text-slate-600' }}">
+                                            {!! $item['icon'] !!}
+                                        </svg>
+                                        <span>{{ $item['label'] }}</span>
+                                    </a>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endforeach
+                </nav>
+
+                {{-- AI insight chip --}}
+                <div class="m-4 rounded-2xl border border-primary-100 bg-gradient-to-br from-primary-50 via-white to-white p-4">
+                    <div class="flex items-center gap-2 text-xs font-semibold text-primary-700">
+                        <span class="flex h-2 w-2 rounded-full bg-primary-500"></span>
+                        AI Insight
+                    </div>
+                    <p class="mt-1.5 text-xs leading-relaxed text-slate-600">
+                        Open executions, win rate, and behavioral signals are summarized on the dashboard.
+                    </p>
+                    <a href="{{ route('dashboard') }}" wire:navigate class="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary-700 hover:text-primary-800">
+                        Open dashboard
+                        <svg viewBox="0 0 20 20" fill="currentColor" class="h-3 w-3"><path fill-rule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+                    </a>
+                </div>
+            </aside>
+
+            {{-- Mobile overlay --}}
+            <div
+                x-show="sidebarOpen"
+                x-on:click="sidebarOpen = false"
+                x-transition.opacity
+                class="fixed inset-0 z-30 bg-slate-900/40 backdrop-blur-sm lg:hidden"
+                aria-hidden="true"
+            ></div>
+
+            {{-- ───────── Main column ───────── --}}
+            <div class="flex min-h-screen flex-1 flex-col">
+                {{-- Top bar --}}
+                <header class="sticky top-0 z-20 border-b border-slate-200 bg-white/80 backdrop-blur supports-[backdrop-filter]:bg-white/70">
+                    <div class="flex h-16 items-center gap-4 px-4 sm:px-6 lg:px-8">
+                        <button
+                            x-on:click="sidebarOpen = !sidebarOpen"
+                            class="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 lg:hidden"
+                            aria-label="Toggle sidebar"
+                        >
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-5 w-5">
+                                <path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16" />
+                            </svg>
+                        </button>
+
+                        {{-- Search --}}
+                        <div class="relative hidden flex-1 max-w-md md:block">
+                            <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                <svg viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4">
+                                    <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clip-rule="evenodd" />
+                                </svg>
+                            </span>
+                            <input
+                                type="search"
+                                placeholder="Search strategies, executions, symbols…"
+                                class="block w-full rounded-xl border-slate-200 bg-slate-50 pl-10 pr-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary-500 focus:bg-white focus:ring-2 focus:ring-primary-500/30"
+                            />
+                            <kbd class="absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-400 lg:inline">⌘K</kbd>
+                        </div>
+
+                        <div class="ml-auto flex items-center gap-2">
+                            {{-- Env pill --}}
+                            <span class="hidden items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 sm:inline-flex">
+                                <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                                LIVE
+                            </span>
+
+                            {{-- Notifications --}}
+                            <button class="relative rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" class="h-5 w-5">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75v-.7a6 6 0 0 0-12 0v.7c0 1.953-.69 3.74-1.91 5.022a23.847 23.847 0 0 0 5.454 1.31m4.158 0a23.844 23.844 0 0 1-4.158 0m4.158 0v.225c0 1.243-1.007 2.25-2.25 2.25h-.001a2.25 2.25 0 0 1-2.25-2.25v-.225"/>
+                                </svg>
+                                <span class="absolute right-1.5 top-1.5 flex h-2 w-2">
+                                    <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary-400 opacity-75"></span>
+                                    <span class="relative inline-flex h-2 w-2 rounded-full bg-primary-500"></span>
+                                </span>
+                            </button>
+
+                            {{-- User dropdown --}}
+                            <div x-data="{ open: false }" class="relative">
+                                <button
+                                    x-on:click="open = !open"
+                                    class="flex items-center gap-2.5 rounded-xl px-2 py-1.5 transition hover:bg-slate-100"
+                                >
+                                    <span class="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-primary-500 to-primary-700 text-sm font-semibold text-white shadow-sm">
+                                        {{ $initials }}
+                                    </span>
+                                    <span class="hidden text-left sm:block">
+                                        <span class="block text-sm font-semibold text-slate-900 leading-tight">{{ $user->name ?? 'User' }}</span>
+                                        <span class="block text-xs text-slate-500 leading-tight">{{ $user->email ?? '' }}</span>
+                                    </span>
+                                    <svg viewBox="0 0 20 20" fill="currentColor" class="hidden h-4 w-4 text-slate-400 sm:block">
+                                        <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.06l3.71-3.83a.75.75 0 011.08 1.04l-4.25 4.39a.75.75 0 01-1.08 0L5.21 8.27a.75.75 0 01.02-1.06z" clip-rule="evenodd"/>
+                                    </svg>
+                                </button>
+
+                                <div
+                                    x-show="open"
+                                    x-on:click.away="open = false"
+                                    x-cloak
+                                    x-transition:enter="transition ease-out duration-150"
+                                    x-transition:enter-start="opacity-0 scale-95"
+                                    x-transition:enter-end="opacity-100 scale-100"
+                                    x-transition:leave="transition ease-in duration-100"
+                                    x-transition:leave-start="opacity-100 scale-100"
+                                    x-transition:leave-end="opacity-0 scale-95"
+                                    class="absolute right-0 mt-2 w-60 origin-top-right overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg shadow-slate-900/5"
+                                >
+                                    <div class="border-b border-slate-100 px-4 py-3">
+                                        <p class="text-sm font-semibold text-slate-900">{{ $user->name ?? 'User' }}</p>
+                                        <p class="truncate text-xs text-slate-500">{{ $user->email ?? '' }}</p>
+                                    </div>
+                                    <a href="{{ route('profile') }}" wire:navigate class="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50">
+                                        <svg viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4 text-slate-400"><path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"/></svg>
+                                        Profile settings
+                                    </a>
+                                    <form method="POST" action="{{ route('logout') }}" class="border-t border-slate-100">
+                                        @csrf
+                                        <button type="submit" class="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm text-rose-600 hover:bg-rose-50">
+                                            <svg viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4"><path fill-rule="evenodd" d="M3 4.25A2.25 2.25 0 015.25 2h5.5A2.25 2.25 0 0113 4.25v2a.75.75 0 01-1.5 0v-2a.75.75 0 00-.75-.75h-5.5a.75.75 0 00-.75.75v11.5c0 .414.336.75.75.75h5.5a.75.75 0 00.75-.75v-2a.75.75 0 011.5 0v2A2.25 2.25 0 0110.75 18h-5.5A2.25 2.25 0 013 15.75V4.25z" clip-rule="evenodd"/><path fill-rule="evenodd" d="M19 10a.75.75 0 00-.75-.75H8.704l1.048-.943a.75.75 0 10-1.004-1.114l-2.5 2.25a.75.75 0 000 1.114l2.5 2.25a.75.75 0 101.004-1.114L8.704 10.75H18.25A.75.75 0 0019 10z" clip-rule="evenodd"/></svg>
+                                            Sign out
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    @if (isset($header))
+                        <div class="border-t border-slate-100 px-4 py-5 sm:px-6 lg:px-8">
+                            {{ $header }}
+                        </div>
+                    @endif
+                </header>
+
+                {{-- Page body --}}
+                <main class="flex-1 overflow-x-hidden">
+                    <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+                        {{ $slot }}
+                    </div>
+                </main>
+
+                {{-- Footer --}}
+                <footer class="border-t border-slate-200 bg-white">
+                    <div class="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+                        <div class="flex items-center gap-2">
+                            <span class="flex h-6 w-6 items-center justify-center rounded-md bg-gradient-to-br from-primary-500 to-primary-700 text-white">
+                                <svg viewBox="0 0 24 24" fill="none" class="h-3 w-3" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M3 17l5-5 4 4 8-9" /><path d="M14 7h6v6" />
+                                </svg>
+                            </span>
+                            <span>&copy; {{ date('Y') }} TradeGenome. AI-powered trading intelligence.</span>
+                        </div>
+                        <nav class="flex flex-wrap items-center gap-x-5 gap-y-2">
+                            <a href="#" class="hover:text-slate-700">Status</a>
+                            <a href="#" class="hover:text-slate-700">Docs</a>
+                            <a href="#" class="hover:text-slate-700">Privacy</a>
+                            <a href="#" class="hover:text-slate-700">Terms</a>
+                            <span class="hidden h-3 w-px bg-slate-200 sm:inline-block"></span>
+                            <span class="inline-flex items-center gap-1.5 text-slate-500">
+                                <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                                All systems normal
+                            </span>
+                        </nav>
+                    </div>
+                </footer>
+            </div>
+        </div>
+    </body>
+</html>
