@@ -1,10 +1,12 @@
 <?php
 
+use App\Domain\Evidence\Models\ExecutionEvidence;
 use App\Domain\Execution\Models\StrategyExecution;
 use App\Domain\Strategy\Models\Strategy;
 use App\Domain\Trades\Models\Trade;
 use App\Livewire\Actions\Logout;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 
 Route::view('/', 'welcome');
 
@@ -50,7 +52,24 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         Route::get('/{execution}', fn (StrategyExecution $execution) => view('admin.executions.show', ['execution' => $execution]))
             ->can('view', 'execution')
             ->name('show');
+
+        Route::get('/{execution}/review', fn (StrategyExecution $execution) => view('admin.executions.review', ['execution' => $execution]))
+            ->can('view', 'execution')
+            ->name('review');
     });
+
+    // Evidence file streaming (private storage — gated by EvidencePolicy)
+    Route::middleware('verified')->get('/evidence/{evidence}/file', function (ExecutionEvidence $evidence) {
+        abort_unless(Storage::disk($evidence->disk)->exists($evidence->path), 404);
+
+        return Storage::disk($evidence->disk)->response(
+            $evidence->path,
+            $evidence->original_name,
+            ['Content-Type' => $evidence->mime_type],
+        );
+    })
+        ->can('view', 'evidence')
+        ->name('evidence.file');
 
     // Execution Groups module
     Route::middleware('verified')->prefix('groups')->name('groups.')->group(function () {

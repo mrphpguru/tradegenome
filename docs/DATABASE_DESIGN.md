@@ -24,6 +24,9 @@ erDiagram
     users ||--o{ strategy_executions : owns
     strategy_executions ||--o{ trade_legs : "filled via"
     strategy_executions ||--o| journal_entries : "journaled in"
+    strategy_executions ||--o| execution_reviews : "reviewed in"
+    execution_reviews ||--o{ execution_review_versions : "versioned scores"
+    strategy_executions ||--o{ behavioral_signals : "signaled by"
     strategy_executions ||--o{ ai_insights : "analyzed by"
     users ||--o{ trades : "legacy trades"
     trades ||--o{ trade_screenshots : screenshots
@@ -73,10 +76,14 @@ Immutable versioned snapshots of a strategy's rules.
 | `id` | bigint PK | |
 | `strategy_id` | bigint FK → strategies | CASCADE on delete |
 | `version_number` | unsigned int | Sequential per strategy |
-| `rules` | JSON | Structured rule definition |
-| `notes` | text | Nullable — changelog |
+| `entry_rules` | text | Nullable — free-text entry conditions |
+| `exit_rules` | text | Nullable — free-text exit conditions |
+| `risk_rules` | text | Nullable — free-text risk management rules |
+| `timeframe` | varchar(8) | Nullable — e.g., 5m, 1h, 1d, 1w |
+| `markets` | JSON | Nullable — array of markets this version targets |
 | `is_active` | boolean | Only one active per strategy |
-| `published_at` | timestamp | |
+| `effective_from` | timestamp | Nullable — when this version became effective |
+| `notes` | text | Nullable — changelog |
 | `created_at` / `updated_at` | timestamps | |
 
 **Indexes:** `strategy_id`, composite `(strategy_id, is_active)`
@@ -164,17 +171,21 @@ Individual fills/orders within an execution.
 
 ### `journal_entries`
 
-Free-text reflections linked to strategy executions.
+Free-text reflections linked to strategy executions (or execution groups).
 
 | Column | Type | Notes |
 |---|---|---|
 | `id` | bigint PK | |
-| `strategy_execution_id` | bigint FK → strategy_executions | CASCADE on delete |
-| `body` | text | Markdown-supported |
-| `mood` | varchar(16) | Nullable — emotional state tag |
+| `strategy_execution_id` | bigint FK → strategy_executions | Unique — one journal per execution; repointed from trades via migration 2026_05_10_120002 |
+| `execution_group_id` | bigint FK → execution_groups | Nullable — group-level journal entry (added via migration 2026_05_10_111934) |
+| `setup_type` | varchar(32) | Nullable — enum: breakout, retest, reversal, etc. |
+| `confidence_rating` | tinyint | Nullable — 1–5 |
+| `emotion_before` | varchar(16) | Nullable — enum from EmotionState |
+| `emotion_after` | varchar(16) | Nullable — enum from EmotionState |
+| `execution_notes` | text | Nullable — free text |
+| `mistakes` | text | Nullable — what went wrong |
+| `lessons` | text | Nullable — lessons learned |
 | `created_at` / `updated_at` | timestamps | |
-
-> **Migration note:** Originally linked to legacy `trades` table; repointed to `strategy_executions` in migration `2026_05_10_120002`.
 
 ---
 
@@ -194,6 +205,92 @@ AI-generated analysis results attached to executions.
 | `cost_usd` | decimal(8,4) | API cost tracking |
 | `generated_at` | timestamp | |
 | `created_at` / `updated_at` | timestamps | |
+
+---
+
+### `execution_reviews`
+
+Post-close self-assessment header linked to a strategy execution.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | bigint PK | |
+| `user_id` | bigint FK → users | CASCADE on delete |
+| `strategy_execution_id` | bigint FK → strategy_executions | Unique — one review per execution |
+| `strategy_version_id` | bigint FK → strategy_versions | Which strategy version was active |
+| `journal_entry_id` | bigint FK → journal_entries | Nullable — linked reflection |
+| `current_version_id` | bigint FK → execution_review_versions | Nullable — points to latest score version |
+| `status` | varchar(16) | Enum: draft, submitted, revised |
+| `first_submitted_at` | timestamp | Nullable |
+| `last_submitted_at` | timestamp | Nullable |
+| `created_at` / `updated_at` | timestamps | |
+
+**Indexes:** `(user_id, status)`, `strategy_execution_id` (unique)
+
+---
+
+### `execution_review_versions`
+
+Immutable versioned snapshots of review scores.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | bigint PK | |
+| `execution_review_id` | bigint FK → execution_reviews | CASCADE on delete |
+| `version_number` | unsigned int | Sequential per review |
+| `followed_plan` | varchar(8) | Enum: yes, partial, no |
+| `would_repeat_setup` | varchar(8) | Enum: yes, no, maybe |
+| `confidence_before` | tinyint | 1–10 |
+| `confidence_after` | tinyint | 1–10 |
+| `execution_quality_score` | tinyint | 1–10 |
+| `discipline_score` | tinyint | 1–10 |
+| `dominant_emotion` | varchar(32) | Enum from ReviewEmotion |
+| `emotion_intensity` | tinyint | 1–10 |
+| `biggest_mistake_type` | varchar(32) | Nullable enum |
+| `biggest_strength_type` | varchar(32) | Nullable enum |
+| `signal_responses` | JSON | Nullable — responses to detected signals |
+| `biggest_mistake` | text | Nullable — free text |
+| `biggest_strength` | text | Nullable — free text |
+| `lesson_learned` | text | Nullable |
+| `improvement_intent` | text | Nullable — what to do differently |
+| `freeform_reflection` | text | Nullable — open-ended |
+| `created_at` / `updated_at` | timestamps | |
+
+**Index:** `execution_review_id` (ordered by version_number)
+
+---
+
+### `behavioral_signals`
+
+Detected trading behavioral patterns.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | bigint PK | |
+| `user_id` | bigint FK → users | Denormalized for fast scoping |
+| `strategy_execution_id` | bigint FK → strategy_executions | Nullable |
+| `execution_group_id` | bigint FK → execution_groups | Nullable |
+| `strategy_version_id` | bigint FK → strategy_versions | Nullable |
+| `journal_entry_id` | bigint FK → journal_entries | Nullable |
+| `type` | varchar(64) | Signal type identifier |
+| `tier` | varchar(32) | Enum: critical, major, minor, info |
+| `category` | varchar(32) | Enum: position_sizing, risk_management, etc. |
+| `source` | varchar(32) | Enum: rule_engine, llm, hybrid, manual |
+| `detection_mode` | varchar(32) | Enum: reactive, proactive |
+| `status` | varchar(32) | Enum: active, confirmed, rejected, superseded, dismissed |
+| `confidence` | decimal(5,2) | 0.00–1.00 |
+| `severity` | varchar(16) | Nullable — critical, high, medium, low, info |
+| `evidence` | JSON | Structured data supporting the signal |
+| `artifact_hash` | varchar(64) | Nullable — deduplication hash |
+| `rule_key` | varchar(96) | Nullable — which rule detected this |
+| `rule_version` | varchar(16) | Nullable |
+| `detected_at` | timestamp | |
+| `confirmed_at` | timestamp | Nullable |
+| `rejected_at` | timestamp | Nullable |
+| `superseded_at` | timestamp | Nullable |
+| `created_at` / `updated_at` | timestamps | |
+
+**Indexes:** `(user_id, type, detected_at)`, `(strategy_execution_id, type)`, `(strategy_version_id, type)`, `(status, detected_at)`, `(strategy_execution_id, rule_key, rule_version)`
 
 ---
 

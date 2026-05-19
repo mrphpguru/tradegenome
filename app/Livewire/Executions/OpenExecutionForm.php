@@ -8,6 +8,7 @@ use App\Domain\Execution\Exceptions\InvalidExecutionStateTransition;
 use App\Domain\Execution\Models\StrategyExecution;
 use App\Domain\Execution\Repositories\Contracts\StrategyExecutionRepository;
 use App\Domain\Execution\Services\ExecutionService;
+use App\Domain\WorkflowEvents\Services\WorkflowEventRecorder;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Livewire\Attributes\Locked;
@@ -66,6 +67,9 @@ class OpenExecutionForm extends Component
                 notes:       $validated['notes'] ?: null,
             ));
         } catch (InvalidExecutionStateTransition $e) {
+            app(WorkflowEventRecorder::class)->record('execution.action_failed', auth()->id(), null, [
+                'verb' => 'open', 'error' => class_basename($e), 'field' => 'quantity', 'execution_id' => $this->executionId,
+            ]);
             $this->addError('quantity', $e->getMessage());
 
             return;
@@ -84,6 +88,9 @@ class OpenExecutionForm extends Component
         try {
             $service->cancel($execution);
         } catch (InvalidExecutionStateTransition $e) {
+            app(WorkflowEventRecorder::class)->record('execution.action_failed', auth()->id(), null, [
+                'verb' => 'cancel', 'error' => class_basename($e), 'field' => 'quantity', 'execution_id' => $this->executionId,
+            ]);
             $this->addError('quantity', $e->getMessage());
 
             return;

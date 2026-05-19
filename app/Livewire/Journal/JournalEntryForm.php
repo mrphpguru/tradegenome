@@ -7,6 +7,7 @@ use App\Domain\Journal\DTOs\JournalEntryData;
 use App\Domain\Journal\Enums\EmotionState;
 use App\Domain\Journal\Enums\SetupType;
 use App\Domain\Journal\Services\JournalEntryService;
+use App\Domain\WorkflowEvents\Services\WorkflowEventRecorder;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -65,7 +66,7 @@ class JournalEntryForm extends Component
         ];
     }
 
-    public function save(JournalEntryService $service): void
+    public function save(JournalEntryService $service, WorkflowEventRecorder $events): void
     {
         $validated = $this->validate();
 
@@ -83,6 +84,16 @@ class JournalEntryForm extends Component
 
         $this->saved = true;
         $this->dispatch('journal-entry-saved');
+
+        // Attach the execution as the event subject so the journal-lag query
+        // can pair journal.saved with the matching execution.closed event.
+        $subject = $this->executionId !== null
+            ? StrategyExecution::query()->find($this->executionId)
+            : null;
+
+        $events->record('journal.saved', auth()->id(), $subject, [
+            'group_id' => $this->groupId,
+        ]);
     }
 
     public function render()

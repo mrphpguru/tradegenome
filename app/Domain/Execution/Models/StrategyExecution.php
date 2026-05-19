@@ -4,6 +4,7 @@ namespace App\Domain\Execution\Models;
 
 use App\Domain\AI\Models\AiInsight;
 use App\Domain\Behavior\Models\BehavioralSignal;
+use App\Domain\Evidence\Models\ExecutionEvidence;
 use App\Domain\Execution\Enums\Direction;
 use App\Domain\Execution\Enums\ExecutionEnvironment;
 use App\Domain\Execution\Enums\ExecutionStatus;
@@ -105,5 +106,10 @@ class StrategyExecution extends Model
     public function behavioralSignals(): HasMany
     {
         return $this->hasMany(BehavioralSignal::class);
+    }
+
+    public function evidence(): HasMany
+    {
+        return $this->hasMany(ExecutionEvidence::class)->orderBy('captured_at');
     }
 }

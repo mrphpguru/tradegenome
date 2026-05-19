@@ -34,7 +34,22 @@
       "Bash(/c/xampp/php/php.exe -l '/c/xampp/htdocs/tradegenome/tests/Unit/Domain/Execution/ExecutionStateMachineTest.php')",
       "Bash(/c/xampp/php/php.exe -l '/c/xampp/htdocs/tradegenome/tests/Unit/Domain/Execution/PnlCalculatorTest.php')",
       "Bash(/c/xampp/php/php.exe -l '/c/xampp/htdocs/tradegenome/tests/Feature/Domain/Execution/ExecutionLifecycleTest.php')",
-      "Bash(/c/xampp/php/php.exe '/c/xampp/htdocs/tradegenome/vendor/bin/phpunit' --testdox tests/Unit/Domain/Execution/ tests/Feature/Domain/Execution/)"
+      "Bash(/c/xampp/php/php.exe '/c/xampp/htdocs/tradegenome/vendor/bin/phpunit' --testdox tests/Unit/Domain/Execution/ tests/Feature/Domain/Execution/)",
+      "PowerShell(php artisan view:clear 2>&1; php artisan test --filter \"ExecutionLifecycle|ExecutionMetricsCalculator|ExecutionStateMachine\" 2>&1 | Select-Object -Last 40)",
+      "PowerShell(echo \"echo class_exists\\('App\\\\Livewire\\\\Executions\\\\ExecutionWorkspace'\\) ? 'OK ExecutionWorkspace' : 'MISSING'; echo PHP_EOL; echo class_exists\\('App\\\\Livewire\\\\Executions\\\\ScaleInForm'\\) ? 'OK ScaleInForm' : 'MISSING'; echo PHP_EOL; echo class_exists\\('App\\\\Livewire\\\\Executions\\\\PartialExitForm'\\) ? 'OK PartialExitForm' : 'MISSING'; echo PHP_EOL; exit;\" | php artisan tinker --no-interaction 2>&1 | Select-Object -Last 10)",
+      "PowerShell(php storage/app/smoke_check.php 2>&1)",
+      "PowerShell(php artisan migrate:status 2>&1 | Select-Object -Last 30)",
+      "PowerShell(Move-Item *)",
+      "PowerShell($r = Invoke-WebRequest -Uri \"http://127.0.0.1:8000/register\" -UseBasicParsing -SkipHttpErrorCheck; \"Status: $\\($r.StatusCode\\), Length: $\\($r.RawContentLength\\)\")",
+      "PowerShell($r = Invoke-WebRequest -Uri \"http://127.0.0.1:8000/admin/dashboard\" -UseBasicParsing -SkipHttpErrorCheck; \"Status: $\\($r.StatusCode\\)\")",
+      "PowerShell(try { $r = Invoke-WebRequest -Uri \"http://127.0.0.1:8000/register\" -UseBasicParsing -MaximumRedirection 0; \"register: $\\($r.StatusCode\\)\" } catch { \"register: $\\($_.Exception.Response.StatusCode.value__\\)\" }; try { $r = Invoke-WebRequest -Uri \"http://127.0.0.1:8000/admin/dashboard\" -UseBasicParsing -MaximumRedirection 0; \"dashboard: $\\($r.StatusCode\\)\" } catch { \"dashboard: $\\($_.Exception.Response.StatusCode.value__\\)\" }; try { $r = Invoke-WebRequest -Uri \"http://127.0.0.1:8000/admin/workspace\" -UseBasicParsing -MaximumRedirection 0; \"workspace: $\\($r.StatusCode\\)\" } catch { \"workspace: $\\($_.Exception.Response.StatusCode.value__\\)\" })",
+      "PowerShell(Remove-Item *)",
+      "PowerShell(try { $r = Invoke-WebRequest -Uri \"http://127.0.0.1:8000/admin/executions/1\" -UseBasicParsing -MaximumRedirection 0; \"executions/1: $\\($r.StatusCode\\)\" } catch { \"executions/1: $\\($_.Exception.Response.StatusCode.value__\\)\" }; Get-Content storage\\\\logs\\\\laravel.log -Tail 3 -ErrorAction SilentlyContinue | Select-String \"ERROR|Exception\" -SimpleMatch | Select-Object -First 5)",
+      "PowerShell(php artisan test --filter \"WorkflowEventRecorderTest\" 2>&1 | Select-Object -Last 15)",
+      "PowerShell(php artisan test --filter \"WorkflowEventRecorderTest\" 2>&1 | Select-Object -Last 8)",
+      "PowerShell(Out-Null *)",
+      "PowerShell(php -l app\\\\Livewire\\\\Journal\\\\JournalEntryForm.php)",
+      "PowerShell(php -l C:\\\\laragon\\\\www\\\\tradegenome\\\\app\\\\Livewire\\\\Executions\\\\ExecutionReviewForm.php; php -l C:\\\\laragon\\\\www\\\\tradegenome\\\\routes\\\\web.php)"
     ]
   }
 }

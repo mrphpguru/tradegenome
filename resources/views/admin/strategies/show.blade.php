@@ -168,6 +168,10 @@
                         </div>
                     @endif
                 </section>
+
+                {{-- AN-2 Strategy Pages insight surface — narrative evolution cards.
+                     Renders nothing for single-version strategies. --}}
+                @livewire('insights.strategy-evolution-panel', ['strategy' => $strategy], key('strategy-evolution-'.$strategy->id))
             </div>
 
             {{-- Right rail --}}

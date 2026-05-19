@@ -27,12 +27,13 @@
 **Goal:** Add reflection and visual record-keeping to trades.
 
 ### Delivered
-- [x] `journal_entries` table linked to trades
-- [x] `trade_screenshots` table for chart uploads
+- [x] `journal_entries` table — repointed from `trades` to `strategy_executions` with added `execution_group_id` FK
+- [x] Rich journal columns: setup_type, confidence_rating, emotion_before, emotion_after, execution_notes, mistakes, lessons
+- [x] `trade_screenshots` table for chart uploads (still linked to legacy `trades`)
 - [x] `JournalEntryForm` Livewire component
 - [x] `TradeScreenshotUploader` Livewire component
-- [x] Journal domain module: Models, DTOs, Enums (EmotionState, SetupType), Service, Action, Repository (Contract + Eloquent)
-- [x] Media domain module: Model, DTO, Service, Upload + Delete actions
+- [x] Journal domain: Models, DTOs, Enums (EmotionState, SetupType), Service, Action, Repository (Contract + Eloquent)
+- [x] Media domain: Model, DTO, Service, Upload + Delete actions
 
 ### Outstanding
 - [ ] `ScreenshotPolicy` in `app/Policies/` (screenshot ownership currently enforced inline in the Livewire component)
@@ -74,6 +75,27 @@
 - [x] Journal entries repointed from legacy `trades` to `strategy_executions`
 - [x] Dashboard overview with P&L stats, win rate, recent executions
 - [x] Legacy trades marked with "legacy" badge in sidebar
+
+---
+
+## Phase 4b: Behavioral Signals & Execution Reviews (✅ Complete)
+
+**Goal:** Automated behavioral pattern detection and structured post-close self-assessment.
+
+### Delivered
+- [x] `behavioral_signals` table — detected trading psychology patterns with type, tier, category, source, confidence, evidence
+- [x] `BehavioralSignalDetector` — orchestrates detection rules against execution data
+- [x] `GeneratedBehavioralSignalSynchronizer` — persists detected signals to DB
+- [x] `execution_reviews` table — header per execution with status (draft/submitted/revised)
+- [x] `execution_review_versions` table — immutable versioned score snapshots
+- [x] `CreateDraftExecutionReviewAction` — auto-creates draft when execution closes
+- [x] `SubmitExecutionReviewAction` — submits draft, creates first versioned score record
+- [x] Review enums: ReviewEmotion, ReviewMistakeType, ReviewStrengthType, PlanAdherenceAnswer, RepeatSetupAnswer, ExecutionReviewStatus
+- [x] Behavioral enums: BehavioralSignalType, BehavioralSignalTier, BehavioralSignalCategory, BehavioralSignalSource, BehavioralSignalDetectionMode, BehavioralSignalStatus, BehavioralSignalSeverity
+- [x] Integrated into `ExecutionLifecycleOrchestrator::replay()` — runs on every state mutation
+
+### Outstanding
+- [ ] Detection rule classes in `app/Domain/Behavior/Rules/` (OversizedPosition, AveragedLoser, ScaledWinner, ScaleInBehavior, PartialProfitTaken, MechanicalSignal) — signal data model and engine built, rule implementations pending
 
 ---
 
@@ -190,3 +212,12 @@
 | `APP_NAME` still "Laravel" | Branding inconsistency | Immediate |
 | Mixed Tailwind + AdminLTE CSS | Style conflicts | Phase 7 (decide on one system) |
 | No error monitoring | Blind to production issues | Phase 9 (Sentry or similar) |
+| Behavioral Rules/ directory not yet populated | Detection engine scaffolded but rules pending | Phase 5–6 |
+| TradeScreenshotUploader reads via direct query | Bypasses repository abstraction | Phase 5 |
+| No ScreenshotPolicy | Authorization gap for media | Phase 5 |
+
+## Completed Upgrades
+
+| Date | Upgrade | Description |
+|---|---|---|
+| 2026-05-16 | Laravel 12 → 13 | Upgraded framework, PHP 8.2→8.3, updated deps. See [task.md](task.md) for full details. |

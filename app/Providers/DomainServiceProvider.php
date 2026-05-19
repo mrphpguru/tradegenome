@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Domain\Evidence\Repositories\Contracts\EvidenceRepository;
+use App\Domain\Evidence\Repositories\Eloquent\EloquentEvidenceRepository;
 use App\Domain\Execution\Repositories\Contracts\ExecutionGroupRepository;
 use App\Domain\Execution\Repositories\Contracts\StrategyExecutionRepository;
 use App\Domain\Execution\Repositories\Contracts\TradeLegRepository;
@@ -34,6 +36,9 @@ class DomainServiceProvider extends ServiceProvider
         StrategyExecutionRepository::class   => EloquentStrategyExecutionRepository::class,
         TradeLegRepository::class            => EloquentTradeLegRepository::class,
         ExecutionGroupRepository::class      => EloquentExecutionGroupRepository::class,
+
+        // Evidence (Phase E-1)
+        EvidenceRepository::class            => EloquentEvidenceRepository::class,
     ];
 
     public array $singletons = [

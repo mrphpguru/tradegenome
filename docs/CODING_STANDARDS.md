@@ -22,7 +22,7 @@ app/Domain/<Context>/
 └── Support/        # Helpers and calculators
 ```
 
-**Current bounded contexts:** AI, Execution, Identity, Journal, Media, Strategy, Trades.
+**Current bounded contexts:** AI (scaffolded), Behavior, Execution, Identity (scaffolded), Journal, Media, Review, Strategy, Trades (legacy).
 
 ---
 
@@ -58,8 +58,11 @@ All data access goes through repository contracts, bound in `DomainServiceProvid
 ```php
 // Contract
 interface StrategyExecutionRepository {
-    public function aggregatesForUser(int $userId, ExecutionEnvironment $env): array;
-    public function recentForUser(int $userId, int $limit, ExecutionEnvironment $env): Collection;
+    public function aggregatesForUser(int $userId, ?ExecutionEnvironment $env = null): array;
+    public function recentForUser(int $userId, int $limit = 5, ?ExecutionEnvironment $env = null): Collection;
+    public function listForUser(int $userId, int $perPage = 25, array $filters = []): LengthAwarePaginator;
+    public function findForUser(int $id, int $userId): ?StrategyExecution;
+    public function countForUserByStatus(int $userId, ExecutionStatus $status, ?ExecutionEnvironment $env = null): int;
 }
 
 // Implementation

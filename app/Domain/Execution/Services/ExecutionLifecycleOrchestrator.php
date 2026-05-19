@@ -10,6 +10,7 @@ use App\Domain\Execution\Models\StrategyExecution;
 use App\Domain\Execution\Repositories\Contracts\StrategyExecutionRepository;
 use App\Domain\Execution\Support\PnlCalculator;
 use App\Domain\Review\Actions\CreateDraftExecutionReviewAction;
+use App\Domain\WorkflowEvents\Services\WorkflowEventRecorder;
 
 final class ExecutionLifecycleOrchestrator
 {
@@ -19,6 +20,7 @@ final class ExecutionLifecycleOrchestrator
         private readonly GeneratedBehavioralSignalSynchronizer $signalSynchronizer,
         private readonly CreateDraftExecutionReviewAction $createDraftReview,
         private readonly StrategyExecutionRepository $executions,
+        private readonly WorkflowEventRecorder $events,
     ) {
     }
 
@@ -63,9 +65,29 @@ final class ExecutionLifecycleOrchestrator
             return $execution;
         }
 
-        return $this->executions->update($execution, [
+        $updated = $this->executions->update($execution, [
             'realized_pnl' => $netPnl,
             'realized_r' => $realizedR,
         ]);
+
+        // Only audit RETROACTIVE mutations. The first time an execution
+        // closes, currentPnl is null and we're materializing the canonical
+        // outcome — not changing a previously-believed number. Firing the
+        // event in that case would drown the signal in noise.
+        if ($currentPnl !== null) {
+            $this->events->record(
+                'execution.replay_mutated',
+                $execution->user_id,
+                $execution,
+                [
+                    'previous_pnl' => $currentPnl,
+                    'new_pnl'      => $netPnl,
+                    'previous_r'   => $currentR,
+                    'new_r'        => $realizedR,
+                ],
+            );
+        }
+
+        return $updated;
     }
 }

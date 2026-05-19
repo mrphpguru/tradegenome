@@ -59,6 +59,8 @@
         <div class="space-y-6">
             @livewire('workspace.needs-review-panel')
             @livewire('workspace.recent-lessons-panel')
+            {{-- AN-2 Workflow Reflection — operational rhythm awareness (last 7 days) --}}
+            @livewire('insights.workflow-reflection-insights')
         </div>
     </div>
 </div>

@@ -17,6 +17,7 @@ use App\Domain\Execution\DTOs\OpenExecutionData;
 use App\Domain\Execution\Models\StrategyExecution;
 use App\Domain\Execution\Models\TradeLeg;
 use App\Domain\Execution\Repositories\Contracts\StrategyExecutionRepository;
+use App\Domain\WorkflowEvents\Services\WorkflowEventRecorder;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -41,12 +42,17 @@ final class ExecutionService
         private readonly ExecutionGroupService $groups,
         private readonly StrategyExecutionRepository $executions,
         private readonly ExecutionLifecycleOrchestrator $orchestrator,
+        private readonly WorkflowEventRecorder $events,
     ) {
     }
 
     public function plan(ExecutionPlanData $data): StrategyExecution
     {
-        return DB::transaction(fn (): StrategyExecution => ($this->plan)($data));
+        $execution = DB::transaction(fn (): StrategyExecution => ($this->plan)($data));
+
+        $this->events->record('execution.planned', $execution->user_id, $execution);
+
+        return $execution;
     }
 
     /**
@@ -54,49 +60,79 @@ final class ExecutionService
      */
     public function recordTrade(ExecutionPlanData $planData, OpenExecutionData $openData): StrategyExecution
     {
-        return DB::transaction(function () use ($planData, $openData): StrategyExecution {
+        $execution = DB::transaction(function () use ($planData, $openData): StrategyExecution {
             $execution = ($this->recordTrade)($planData, $openData);
 
             return $this->orchestrator->replay($execution);
         });
+
+        $this->events->record('execution.planned', $execution->user_id, $execution);
+        $this->events->record('execution.opened', $execution->user_id, $execution);
+
+        return $execution;
     }
 
     public function open(StrategyExecution $execution, OpenExecutionData $data): StrategyExecution
     {
-        return DB::transaction(function () use ($execution, $data): StrategyExecution {
+        $execution = DB::transaction(function () use ($execution, $data): StrategyExecution {
             $execution = ($this->open)($execution, $data);
 
             return $this->orchestrator->replay($execution);
         });
+
+        $this->events->record('execution.opened', $execution->user_id, $execution);
+
+        return $execution;
     }
 
     public function addLeg(StrategyExecution $execution, AddLegData $data): TradeLeg
     {
-        return DB::transaction(function () use ($execution, $data): TradeLeg {
+        $leg = DB::transaction(function () use ($execution, $data): TradeLeg {
             $leg = ($this->addLeg)($execution, $data);
             $this->orchestrator->replay($execution);
 
             return $leg;
         });
+
+        $this->events->record('execution.leg_added', $execution->user_id, $execution, [
+            'kind' => $data->kind->value,
+            'leg_id' => $leg->id,
+        ]);
+
+        return $leg;
     }
 
     public function close(StrategyExecution $execution, CloseExecutionData $data): StrategyExecution
     {
-        return DB::transaction(function () use ($execution, $data): StrategyExecution {
+        $execution = DB::transaction(function () use ($execution, $data): StrategyExecution {
             $execution = ($this->close)($execution, $data);
 
             return $this->orchestrator->replay($execution);
         });
+
+        $this->events->record('execution.closed', $execution->user_id, $execution, [
+            'reason' => $data->kind->value,
+        ]);
+
+        return $execution;
     }
 
     public function cancel(StrategyExecution $execution): StrategyExecution
     {
-        return DB::transaction(fn (): StrategyExecution => ($this->cancel)($execution));
+        $execution = DB::transaction(fn (): StrategyExecution => ($this->cancel)($execution));
+
+        $this->events->record('execution.cancelled', $execution->user_id, $execution);
+
+        return $execution;
     }
 
     public function abandon(StrategyExecution $execution): StrategyExecution
     {
-        return DB::transaction(fn (): StrategyExecution => ($this->abandon)($execution));
+        $execution = DB::transaction(fn (): StrategyExecution => ($this->abandon)($execution));
+
+        $this->events->record('execution.abandoned', $execution->user_id, $execution);
+
+        return $execution;
     }
 
     /**

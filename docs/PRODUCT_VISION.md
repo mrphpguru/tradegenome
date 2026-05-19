@@ -36,7 +36,7 @@ Key differentiators:
 
 ## 5. Core Modules
 
-### Currently Built (Phases 1–4)
+### Currently Built (Phases 1–4 + Behavioral)
 
 | Module | Description |
 |---|---|
@@ -47,6 +47,9 @@ Key differentiators:
 | **Trade Journal** | Free-text journal entries linked to individual executions for post-trade reflection. |
 | **Media Uploads** | Chart screenshot uploads attached to trades for visual record keeping. |
 | **Dashboard** | Live P&L stats, win rate, recent execution feed, win/loss tone indicators. |
+| **Trader Workspace** | Central hub showing active/planned/needs-review counts with dedicated panels for each. |
+| **Execution Review** | Post-close self-assessment with versioned immutable scores, discipline tracking, and mistake/strength identification. |
+| **Behavioral Signal Detection** | Automated detection engine identifying patterns like oversized positions, averaged losers, scaled winners, scale-in behavior, partial profit taking, and mechanical signal violations. |
 | **Legacy Trades** | Simple flat trade log (being deprecated in favor of the Execution lifecycle). |
 
 ### Planned (Phases 5–7+)
@@ -101,7 +104,7 @@ TradeGenome sits at the intersection of **advanced journaling** and **AI automat
 
 ## 9. Technical Philosophy
 
-1. **Start lean, scale smart** — AdminLTE + Livewire for rapid iteration; migrate to a richer frontend only when PMF is validated.
+1. **Start lean, scale smart** — AdminLTE + Livewire (23 components) for rapid iteration; migrate to a richer frontend only when PMF is validated.
 2. **Domain-first design** — Business logic lives in domain services and actions, not in controllers or Livewire components.
 3. **State machines over flags** — Financial state transitions are enforced programmatically, not by convention.
 4. **AI as a service, not a monolith** — The Python FastAPI engine is a separate process, communicating via queued jobs and HTTP APIs.
