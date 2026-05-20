@@ -49,7 +49,9 @@
       "PowerShell(php artisan test --filter \"WorkflowEventRecorderTest\" 2>&1 | Select-Object -Last 8)",
       "PowerShell(Out-Null *)",
       "PowerShell(php -l app\\\\Livewire\\\\Journal\\\\JournalEntryForm.php)",
-      "PowerShell(php -l C:\\\\laragon\\\\www\\\\tradegenome\\\\app\\\\Livewire\\\\Executions\\\\ExecutionReviewForm.php; php -l C:\\\\laragon\\\\www\\\\tradegenome\\\\routes\\\\web.php)"
+      "PowerShell(php -l C:\\\\laragon\\\\www\\\\tradegenome\\\\app\\\\Livewire\\\\Executions\\\\ExecutionReviewForm.php; php -l C:\\\\laragon\\\\www\\\\tradegenome\\\\routes\\\\web.php)",
+      "Bash(Test-Path *)",
+      "Bash(php *)"
     ]
   }
 }
