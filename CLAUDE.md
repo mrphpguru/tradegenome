@@ -31,23 +31,53 @@ The `docs/` folder is the canonical source of truth. There is no README.
 | `docs/ANALYTICS_FOUNDATION.md` | **Canonical for the AN-1 analytics layer.** Read before adding any metric, query, or report. |
 | `docs/INSIGHT_LAYER.md` | **Canonical for the AN-2 insight surfaces.** Read before adding any card, builder, or embedded analytical surface. |
 | `docs/LEGACY_CUTOVER.md` | **Canonical for Phase 5.** Read before touching `app/Domain/Migration/`, legacy `trades`, or anything that affects write chokepoints (migration-freeze mode). |
+| `docs/SEED_LAYER.md` | **Canonical for the SD-1 seed substrate.** Read before adding a scenario, persona, fixture, or modifying the verifier. |
+| `docs/CANONICAL_SCENARIOS.md` | Per-scenario behavioral specs — read before changing what a scenario asserts. |
 | `docs/task.md` | The current phase brief — always check what phase is active before starting work |
 
 ## Current state (update when phase changes)
 
-**Phase 5 — Legacy Trades Cutover & Operational Consolidation.** Design
-ratified; step 5a (provisioning + dry-run CLI) in progress. Goal:
-collapse the legacy `trades` flat-log onto the modern
-`strategy_executions` + `trade_legs` model. One-by-one per-user cutover
-with manual sign-off; 30-day grace period before dropping legacy tables.
-See `docs/LEGACY_CUTOVER.md` for the canonical architecture, sequencing
-(5a–5h), and 10 decisions of record.
+**OV-1 — Operational Validation.** Per `docs/task.md` (updated
+2026-05-20): pause on infrastructure expansion. The architecture
+foundation is strong enough; the primary risk is now overengineering
+ahead of real usage. The next phase is **using the product as a
+trader does** and discovering friction, not building more
+infrastructure.
 
-Two operational additions in Phase 5 worth knowing about:
+Priority shifts:
+- **Now**: daily trading walk-throughs, UX friction discovery,
+  execution capture ergonomics, replay readability, journaling
+  behavior, evidence upload behavior, mobile usage, workflow
+  smoothness, trader emotional flow.
+- **Deferred**: additional infrastructure abstractions, deeper
+  migration mechanics (Phase 5 step 5b onwards), advanced
+  orchestration, theoretical edge-case frameworks.
+
+The validating question: *does the product genuinely help a trader
+operate, reflect, and improve naturally?*
+
+**Working in this phase means:** logging in as a seeded persona,
+performing actual trader actions, noting where flow breaks, fixing
+narrow real friction (not building new abstractions). Default to
+small UI / copy / interaction fixes, not new domains. When in
+doubt, ask whether a change addresses observed friction vs. imagined
+future scale.
+
+Seeds are live in dev DB (`php artisan seed:golden-set` shipped) — log in
+as `carol@tradegenome.test` / `password` to operate against the
+richest behavioral substrate.
+
+Still load-bearing but paused: Phase 5 (Legacy Trades Cutover) step
+5a is done, 5b onwards is deferred. The legacy fixtures shipped in
+SD-1 Sprint 2 are ready when 5b resumes.
+
+Two operational additions still load-bearing for Phase 5:
 - **`MigrationFreezeGuard`** — service that blocks writes (execution edits, legacy trade creation, non-migrator replay calls) while a user is being migrated. Chokepoint methods throw `MigrationFrozenException`.
 - **`WorkflowSmokeTest`** — automated post-migration check that runs the full plan → open → add leg → close → review → evidence → workspace render → insight render sequence inside a transaction that rolls back. Schema correctness alone isn't enough.
 
 Recently shipped, newest first:
+- **SD-1 Sprint 2** — DisciplinedScaler / OversizedPosition / StrategyEvolution / Legacy{Clean,Anomalous}Trader scenarios, EvidenceFixture + asset pack, ReplayIntegrityChecker, AnalyticsSnapshotTest, expanded verifier, `composer test:seeds` CI gate
+- **SD-1 Sprint 1** — DeterministicClock, DeterministicUuid, ProvenanceRecorder, base fixture builders, AveragingLoserScenario, 5 personas, GoldenAnalyticalSet, 4 CLI commands, GoldenSetVerifier
 - **AN-2** — Contextual Insight Layer (4 surfaces, ~9 cards, ~9 builders, 4 mount points) — 214 tests
 - **AN-1** — Behavioral Analytics Foundation (5 reports + facade + CLI)
 - **Phase E-1** — Execution evidence / screenshots

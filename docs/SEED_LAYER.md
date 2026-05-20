@@ -39,8 +39,8 @@ ground truth to validate against. Seeds become that ground truth.
 
 | Sprint | Scope | Status |
 |---|---|---|
-| **Sprint 1** | DeterministicClock, DeterministicUuid, base fixture builders, provenance support, CanonicalScenario contract, AveragingLoserScenario, minimal GoldenAnalyticalSet, CLI scaffolding, verification tests, this doc | in progress |
-| **Sprint 2** | StrategyEvolutionScenario, OversizedPositionScenario, replay validation mode, legacy migration fixtures (`LegacyTradeFixture`, `LegacyCleanTraderScenario`, `LegacyAnomalousTraderScenario`), evidence asset pack, analytics snapshot testing | pending |
+| **Sprint 1** | DeterministicClock, DeterministicUuid, base fixture builders, provenance support, CanonicalScenario contract, AveragingLoserScenario, minimal GoldenAnalyticalSet, CLI scaffolding, verification tests, this doc | shipped |
+| **Sprint 2** | DisciplinedScalerScenario (Alice), OversizedPositionScenario (Carol's secondary), StrategyEvolutionScenario (Eve), EvidenceFixture + reusable asset pack, LegacyTradeFixture, LegacyCleanTraderScenario, LegacyAnomalousTraderScenario, ReplayIntegrityChecker, AnalyticsSnapshotTest, verifier expansion, `composer test:seeds` CI gate | shipped |
 
 ## 3. Architectural Overview
 
@@ -50,11 +50,12 @@ app/Domain/Seeds/
 ├── Support/            # EnvironmentGuard, DeterministicUuid, ProvenanceRecorder
 ├── Models/             # SeedProvenance (audit row per seeded entity)
 ├── Contracts/          # CanonicalScenario, CanonicalPersona interfaces
-├── Fixtures/           # Per-entity builders: Strategy, Execution, Leg, Signal, Review, Journal, WorkflowEvent (Evidence → Sprint 2)
-├── Scenarios/          # AveragingLoserScenario (Sprint 1); others in Sprint 2
-├── Personas/           # Alice, Bob, Carol, Dave, Eve — typed persona classes
-├── Sets/               # GoldenAnalyticalSet — composite, opt-in
-└── Verifiers/          # GoldenSetVerifier — invariant assertions, future CI gate
+├── Fixtures/           # Per-entity builders: Strategy, StrategyVersion, Execution, Leg, Signal, Review, Journal, WorkflowEvent, Evidence, EvidenceAssetPack, LegacyTrade
+├── Scenarios/          # AveragingLoserScenario, OversizedPositionScenario, DisciplinedScalerScenario, StrategyEvolutionScenario
+│   └── Legacy/         # LegacyCleanTraderScenario, LegacyAnomalousTraderScenario
+├── Personas/           # Alice, Bob, Carol, Dave, Eve + LegacyCleanTrader, LegacyAnomalousTrader
+├── Sets/               # SeedRegistry, GoldenAnalyticalSet — composite, opt-in
+└── Verifiers/          # GoldenSetVerifier (invariants), ReplayIntegrityChecker (pnl reproducibility)
 ```
 
 ```
@@ -234,19 +235,22 @@ All persona emails end in `@tradegenome.test` for unambiguous
 identification + safe cleanup. The golden-set CLI ONLY wipes users
 whose email matches that pattern — real user accounts are untouchable.
 
-Initial set (5 personas; only Carol has a Sprint 1 scenario):
+Registered personas:
 
-| Persona | Archetype | Scenarios (Sprint 1) | Scenarios (Sprint 2+) |
-|---|---|---|---|
-| Alice | Patient scaler | — | `DisciplinedScalerScenario` |
-| Bob | Revenge re-entry | — | `RevengeReentryScenario` |
-| **Carol** | **Averaging loser** | **`AveragingLoserScenario`** | `OversizedPositionScenario` |
-| Dave | Fearful early exit | — | `EarlyExitFearfulScenario` |
-| Eve | Strategy evolver | — | `StrategyEvolutionScenario` |
+| Persona | Archetype | Scenarios (Sprint 1) | Scenarios (Sprint 2) | Scenarios (SD-1b deferred) |
+|---|---|---|---|---|
+| Alice | Patient scaler | — | `DisciplinedScalerScenario` | — |
+| Bob | Revenge re-entry | — | — | `RevengeReentryScenario` |
+| **Carol** | **Averaging loser** | **`AveragingLoserScenario`** | `OversizedPositionScenario` | — |
+| Dave | Fearful early exit | — | — | `EarlyExitFearfulScenario` |
+| Eve | Strategy evolver | — | `StrategyEvolutionScenario` | — |
+| LegacyCleanTrader | (system) | — | `LegacyCleanTraderScenario` | — |
+| LegacyAnomalousTrader | (system) | — | `LegacyAnomalousTraderScenario` | — |
 
-Sprint 1 minimum: all 5 persona USERS are created in the golden set;
-only Carol has trading data. Analytics surfaces will be sparse for the
-other four until Sprint 2.
+Bob and Dave ship users but no trading data after Sprint 2 — their
+scenarios are deferred to SD-1b per `docs/task.md` §2. They exist as
+empty cohorts so analytics smoke-checks can verify the per-user scoping
+invariant ("no data" surfaces don't crash).
 
 ## 9. Operational Safety Rules
 
@@ -264,21 +268,64 @@ other four until Sprint 2.
 
 ## 10. Verification Tooling
 
-`php artisan seed:verify-golden` runs `GoldenSetVerifier`. Sprint 1
-checks:
+`php artisan seed:verify-golden` runs `GoldenSetVerifier`. After
+Sprint 2 the verifier covers:
 
-- The 5 persona users exist with correct emails
-- Carol has ≥3 closed executions tagged `averaging_loser`
-- Carol has ≥3 active `BehavioralSignal` rows of type `averaged_loser`
-- Carol has ≥3 review versions with `discipline_score <= 2`
-- All seeded entities have a corresponding `seed_provenance` row
+**Presence**
+- All 7 persona users exist with correct emails (5 archetypes + 2 legacy)
+- Every persona has a corresponding `seed_provenance` row
+- Every seeded execution and signal has a provenance row
 
-Sprint 2 will expand to cover all scenarios + signal/metric/workflow
-counts per persona, and become a **CI gate** (`composer test:seeds` or
-similar).
+**Carol** (AveragingLoser + OversizedPosition)
+- ≥8 closed executions
+- ≥4 `averaged_loser` signals
+- ≥4 `oversized_position` signals
+- ≥8 review versions with `discipline_score ≤ 2`
+- Signal-row invariants: all `detected`, all `mechanical` tier, unique non-null `artifact_hash`
+- `executionBehavior.sampleSize` matches closed count
+- `signalCorrelation` has rows for both `averaged_loser` and `oversized_position`
+- `workflowFriction.totalEvents ≥ 16`
+
+**Alice** (DisciplinedScaler)
+- ≥4 closed executions
+- ≥4 `scaled_winner` signals
+- ≥4 review versions with `discipline_score ≥ 4`
+- ≥4 evidence rows
+- Signal-row invariants
+
+**Eve** (StrategyEvolution)
+- Exactly 3 strategy versions
+- ≥14 closed executions
+- Expectancy is monotonically increasing v1 < v2 < v3
+
+**Legacy fixtures**
+- `legacy_clean_trader` has exactly 5 trades, zero modern executions
+- `legacy_anomalous_trader` has exactly 5 trades, all 5 tagged with an anomaly in `seed_provenance.payload.anomaly`
+
+**Replay integrity** (proves the determinism canary)
+- For every seeded closed execution, `realized_pnl` reproduces from
+  `trade_legs` via `PnlCalculator::realizedFromLegs()` within `0.01` tolerance.
+- Powered by `ReplayIntegrityChecker`. Runs automatically as part of
+  `seed:verify-golden`; can also be invoked alone for finer-grained
+  reporting.
+
+**Analytics snapshot** (separate test, not part of `verify-golden`)
+- `tests/Feature/Domain/Seeds/AnalyticsSnapshotTest` builds the
+  golden set and compares the analytics output (sample sizes,
+  decimal-string metric values) against
+  `tests/Fixtures/seeds/golden_analytics_snapshot.php`.
+- Regenerate after intentional seed changes:
+  `SEED_SNAPSHOT_UPDATE=1 php artisan test --filter=AnalyticsSnapshot`.
+
+**CI gate**: `composer test:seeds` runs `php artisan test --filter=Seeds`
+end-to-end (clock + uuid unit tests, provenance integration, full
+golden-set apply + verify + snapshot + replay integrity).
 
 Exit code 0 if all invariants hold, non-zero on any failure with a
 specific report of what diverged.
+
+**SD-1b deferred** (post-Sprint 2): RevengeReentryScenario (Bob),
+EarlyExitFearfulScenario (Dave).
 
 ## 11. CLI Commands
 
