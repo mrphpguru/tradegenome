@@ -50,7 +50,12 @@
       "PowerShell(Out-Null *)",
       "PowerShell(php -l app\\\\Livewire\\\\Journal\\\\JournalEntryForm.php)",
       "PowerShell(php -l C:\\\\laragon\\\\www\\\\tradegenome\\\\app\\\\Livewire\\\\Executions\\\\ExecutionReviewForm.php; php -l C:\\\\laragon\\\\www\\\\tradegenome\\\\routes\\\\web.php)",
+<<<<<<< HEAD
       "Bash(composer test:seeds)"
+=======
+      "Bash(Test-Path *)",
+      "Bash(php *)"
+>>>>>>> 70e45b95cb3f777a671f0a179169bdfafde9313e
     ]
   }
 }
