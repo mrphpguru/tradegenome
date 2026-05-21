@@ -33,16 +33,24 @@ The `docs/` folder is the canonical source of truth. There is no README.
 | `docs/LEGACY_CUTOVER.md` | **Canonical for Phase 5.** Read before touching `app/Domain/Migration/`, legacy `trades`, or anything that affects write chokepoints (migration-freeze mode). |
 | `docs/SEED_LAYER.md` | **Canonical for the SD-1 seed substrate.** Read before adding a scenario, persona, fixture, or modifying the verifier. |
 | `docs/CANONICAL_SCENARIOS.md` | Per-scenario behavioral specs — read before changing what a scenario asserts. |
+| `docs/IMP-1_BROKER_IMPORT.md` | **Canonical for the IMP-1 Broker Import Workspace.** Read before touching `app/Domain/BrokerImport/` or changing how broker CSVs map onto executions. |
 | `docs/task.md` | The current phase brief — always check what phase is active before starting work |
 
 ## Current state (update when phase changes)
 
-**OV-1 — Operational Validation.** Per `docs/task.md` (updated
+**OV-1 — Operational Validation** + **IMP-1 — Broker Import Workspace (design
+complete, implementation pending).** Per `docs/task.md` (updated
 2026-05-20): pause on infrastructure expansion. The architecture
 foundation is strong enough; the primary risk is now overengineering
 ahead of real usage. The next phase is **using the product as a
 trader does** and discovering friction, not building more
 infrastructure.
+
+OV-1 surfaced its first concrete friction: re-keying broker fills.
+**IMP-1** addresses that — design is locked in `docs/IMP-1_BROKER_IMPORT.md`,
+no code yet. Reuses existing models (`ExecutionGroup` → `StrategyExecution`
+→ `TradeLeg`); one additive migration adds `import_batch_id` +
+`imported_from` to `strategy_executions` for traceability.
 
 Priority shifts:
 - **Now**: daily trading walk-throughs, UX friction discovery,
@@ -76,6 +84,7 @@ Two operational additions still load-bearing for Phase 5:
 - **`WorkflowSmokeTest`** — automated post-migration check that runs the full plan → open → add leg → close → review → evidence → workspace render → insight render sequence inside a transaction that rolls back. Schema correctness alone isn't enough.
 
 Recently shipped, newest first:
+- **IMP-1 design** — Broker Import Workspace spec finalized (`docs/IMP-1_BROKER_IMPORT.md`). Kotak Neo Positions CSV only. Trader-driven row → trade composition (no auto-detection). Maps onto `ExecutionGroup` (= "trade") → `StrategyExecution` (= "leg") → `TradeLeg` (= "fill"). Zero schema change beyond one additive migration for traceability. No code yet.
 - **SD-1 Sprint 2** — DisciplinedScaler / OversizedPosition / StrategyEvolution / Legacy{Clean,Anomalous}Trader scenarios, EvidenceFixture + asset pack, ReplayIntegrityChecker, AnalyticsSnapshotTest, expanded verifier, `composer test:seeds` CI gate
 - **SD-1 Sprint 1** — DeterministicClock, DeterministicUuid, ProvenanceRecorder, base fixture builders, AveragingLoserScenario, 5 personas, GoldenAnalyticalSet, 4 CLI commands, GoldenSetVerifier
 - **AN-2** — Contextual Insight Layer (4 surfaces, ~9 cards, ~9 builders, 4 mount points) — 214 tests

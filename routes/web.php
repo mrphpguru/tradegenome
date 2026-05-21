@@ -71,6 +71,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         ->can('view', 'evidence')
         ->name('evidence.file');
 
+    // Broker import workflow (Phase IMP-1)
+    Route::middleware('verified')->prefix('broker-import')->name('broker-import.')->group(function () {
+        Route::view('/', 'admin.broker-import.index')->name('index');
+    });
+
     // Execution Groups module
     Route::middleware('verified')->prefix('groups')->name('groups.')->group(function () {
         Route::get('/{group}', fn (\App\Domain\Execution\Models\ExecutionGroup $group) => view('admin.groups.show', ['group' => $group]))

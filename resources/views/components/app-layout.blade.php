@@ -32,6 +32,12 @@
                     'active' => request()->routeIs('executions.*'),
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M13 4.5 5 13.5h6.5L11 19.5l8-9h-6.5l.5-6Z"/>',
                 ],
+                [
+                    'label'  => 'Broker Import',
+                    'href'   => route('broker-import.index'),
+                    'active' => request()->routeIs('broker-import.*'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M4 16v1a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-1M12 4v12m0 0l-4-4m4 4l4-4"/>',
+                ],
             ],
         ],
         [

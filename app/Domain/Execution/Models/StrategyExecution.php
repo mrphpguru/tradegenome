@@ -35,6 +35,8 @@ class StrategyExecution extends Model
         'market_regime',
         'execution_environment',
         'backtest_run_id',
+        'import_batch_id',
+        'imported_from',
         'planned_quantity',
         'planned_entry',
         'planned_stop',
