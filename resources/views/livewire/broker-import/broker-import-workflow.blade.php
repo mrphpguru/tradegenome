@@ -36,46 +36,9 @@
         <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <form wire:submit="parseAndContinue" class="space-y-6">
 
-                {{-- Strategy picker --}}
-                <div class="space-y-2">
-                    <label class="text-sm font-medium text-slate-900">Strategy</label>
-                    @if (! $creatingNewStrategy)
-                        <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-                            <select
-                                wire:model="strategyVersionId"
-                                class="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:flex-1"
-                            >
-                                <option value="">— Select a strategy —</option>
-                                @foreach ($strategyVersions as $sv)
-                                    <option value="{{ $sv['id'] }}">{{ $sv['label'] }}</option>
-                                @endforeach
-                            </select>
-                            <button type="button" wire:click="createNewStrategyToggle"
-                                class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
-                                + New strategy
-                            </button>
-                        </div>
-                    @else
-                        <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-                            <input
-                                type="text"
-                                wire:model="newStrategyName"
-                                placeholder="e.g. Scalping EMA Mean Reverse"
-                                class="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:flex-1"
-                            >
-                            <button type="button" wire:click="createStrategy"
-                                class="rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">
-                                Create
-                            </button>
-                            <button type="button" wire:click="createNewStrategyToggle"
-                                class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
-                                Cancel
-                            </button>
-                        </div>
-                        @error('newStrategyName') <p class="text-xs text-rose-600">{{ $message }}</p> @enderror
-                    @endif
-                    @error('strategyVersionId') <p class="text-xs text-rose-600">{{ $message }}</p> @enderror
-                </div>
+                <p class="text-xs text-slate-500">
+                    A CSV typically spans multiple strategies (NSE intraday, MCX swing, etc.) — strategy is assigned per trade in the next step.
+                </p>
 
                 {{-- Trading date --}}
                 <div class="space-y-2">
@@ -225,7 +188,11 @@
 
                 <div class="divide-y divide-slate-100">
                     @forelse ($trades as $tradeIndex => $trade)
-                        <article class="space-y-2 px-6 py-4">
+                        @php
+                            $missingStrategy = empty($trade['strategy_version_id']);
+                            $inCreate = $creatingStrategyForTradeIndex === $tradeIndex;
+                        @endphp
+                        <article class="space-y-2 px-6 py-4 {{ $missingStrategy ? 'bg-amber-50/40' : '' }}">
                             <div class="flex items-center justify-between gap-2">
                                 <input
                                     type="text"
@@ -240,6 +207,46 @@
                                     Dissolve
                                 </button>
                             </div>
+
+                            {{-- Per-card strategy picker --}}
+                            <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                                <label class="text-[11px] font-semibold uppercase tracking-wide text-slate-500 sm:w-20">Strategy</label>
+                                @if ($inCreate)
+                                    <input
+                                        type="text"
+                                        wire:model="newStrategyName"
+                                        placeholder="e.g. NIFTY intraday scalp"
+                                        class="flex-1 rounded-lg border-slate-300 text-sm shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                                    >
+                                    <button type="button" wire:click="createStrategyForTrade"
+                                        class="rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-700">
+                                        Create
+                                    </button>
+                                    <button type="button" wire:click="cancelCreateStrategy"
+                                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                                        Cancel
+                                    </button>
+                                @else
+                                    <select
+                                        wire:change="setTradeStrategy({{ $tradeIndex }}, $event.target.value)"
+                                        class="flex-1 rounded-lg text-sm shadow-sm focus:border-primary-500 focus:ring-primary-500 {{ $missingStrategy ? 'border-amber-400' : 'border-slate-300' }}"
+                                    >
+                                        <option value="" @selected($missingStrategy)>— Select a strategy —</option>
+                                        @foreach ($strategyVersions as $sv)
+                                            <option value="{{ $sv['id'] }}" @selected((int) ($trade['strategy_version_id'] ?? 0) === (int) $sv['id'])>
+                                                {{ $sv['label'] }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                    <button type="button" wire:click="openCreateStrategyForTrade({{ $tradeIndex }})"
+                                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                                        + New
+                                    </button>
+                                @endif
+                            </div>
+                            @if ($inCreate)
+                                @error('newStrategyName') <p class="ml-[5.25rem] text-xs text-rose-600">{{ $message }}</p> @enderror
+                            @endif
 
                             <ul class="space-y-1.5">
                                 @foreach ($trade['legs'] as $legIndex => $leg)
@@ -286,11 +293,28 @@
                     @endforelse
                 </div>
 
-                <footer class="border-t border-slate-100 px-6 py-4">
+                <footer class="space-y-2 border-t border-slate-100 px-6 py-4">
+                    @php
+                        $anyMissingStrategy = false;
+                        foreach ($trades as $t) {
+                            if (empty($t['strategy_version_id'])) { $anyMissingStrategy = true; break; }
+                        }
+                    @endphp
+
+                    @if ($importError)
+                        <div class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                            {{ $importError }}
+                        </div>
+                    @elseif ($anyMissingStrategy && ! empty($trades))
+                        <p class="text-xs text-amber-700">
+                            Assign a strategy to every trade card before importing.
+                        </p>
+                    @endif
+
                     <button
                         type="button"
                         wire:click="import"
-                        @disabled(empty($trades))
+                        @disabled(empty($trades) || $anyMissingStrategy)
                         wire:loading.attr="disabled"
                         wire:target="import"
                         class="w-full rounded-lg bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-40"

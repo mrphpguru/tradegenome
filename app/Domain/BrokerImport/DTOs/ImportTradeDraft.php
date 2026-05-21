@@ -10,6 +10,7 @@ final readonly class ImportTradeDraft
     public function __construct(
         public string $name,
         public array $legs,
+        public int $strategyVersionId,
     ) {}
 
     public function legCount(): int

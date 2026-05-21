@@ -106,6 +106,24 @@ class KotakNeoPositionsParserTest extends TestCase
         $this->assertCount(0, $this->parser->parse($csv, $this->tradingDate));
     }
 
+    public function test_parses_mcx_commodity_option(): void
+    {
+        $csv = implode("\n", [
+            'Name,Product Type,Avg. Price,Net Shares,Profit/Loss,Buy Qty,Buy Avg. Price,Buy Amount,Sell Qty,Sell Avg. Price,Sell Amount,Status,Carry Forward Quantity',
+            'NATURALGAS 300 CALL 22 MAY MCX,NRML,0.00,0,150.00,1250,10.00,12500.00,1250,10.12,12650.00,CLOSE,0',
+        ]);
+
+        $rows = $this->parser->parse($csv, $this->tradingDate);
+
+        $this->assertCount(1, $rows);
+        $this->assertFalse($rows[0]->unparseable);
+        $this->assertSame('NATURALGAS', $rows[0]->underlying);
+        $this->assertSame(300, $rows[0]->strike);
+        $this->assertSame('CALL', $rows[0]->optType);
+        $this->assertSame('MCX', $rows[0]->exchange);
+        $this->assertSame('2026-05-22', $rows[0]->expiry->format('Y-m-d'));
+    }
+
     public function test_flags_unparseable_symbol_but_keeps_row(): void
     {
         $csv = implode("\n", [

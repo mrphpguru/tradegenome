@@ -13,7 +13,7 @@ final class NseOptionSymbolParser
         'SEP' => 9, 'OCT' => 10, 'NOV' => 11, 'DEC' => 12,
     ];
 
-    private const SUPPORTED_EXCHANGES = ['NSE', 'BSE'];
+    private const SUPPORTED_EXCHANGES = ['NSE', 'BSE', 'MCX'];
 
     public function parse(string $symbol, CarbonImmutable $referenceDate): ?ParsedSymbol
     {

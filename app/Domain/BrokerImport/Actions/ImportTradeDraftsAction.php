@@ -49,7 +49,6 @@ final class ImportTradeDraftsAction
     public function __invoke(
         array $drafts,
         int $userId,
-        int $strategyVersionId,
         CarbonImmutable $tradingDate,
         BrokerSource $source = BrokerSource::KotakNeoPositions,
         ?string $batchId = null,
@@ -69,7 +68,7 @@ final class ImportTradeDraftsAction
         $createdExecutions = [];
 
         DB::transaction(function () use (
-            $drafts, $userId, $strategyVersionId, $tradingDate, $source, $batchId,
+            $drafts, $userId, $tradingDate, $source, $batchId,
             $openedAt, $closedAt,
             &$groupIds, &$executionIds, &$legCount, &$createdExecutions,
         ) {
@@ -80,7 +79,7 @@ final class ImportTradeDraftsAction
 
                 $group = ($this->groups)->create(new ExecutionGroupData(
                     userId: $userId,
-                    strategyVersionId: $strategyVersionId,
+                    strategyVersionId: $draft->strategyVersionId,
                     decidedAt: $tradingDate,
                     label: $draft->name,
                 ));
@@ -95,7 +94,7 @@ final class ImportTradeDraftsAction
 
                     $planData = new ExecutionPlanData(
                         userId: $userId,
-                        strategyVersionId: $strategyVersionId,
+                        strategyVersionId: $draft->strategyVersionId,
                         symbol: $legDraft->row->symbolRaw,
                         market: Market::NSE,
                         direction: $legDraft->direction,

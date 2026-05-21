@@ -39,13 +39,13 @@ class ImportTradeDraftsActionTest extends TestCase
                     new ImportLegDraft($this->niftyRow(23500, 'CALL', 65, '202.80', 65, '216.60', '897.00'), Direction::Long),
                     new ImportLegDraft($this->niftyRow(23500, 'PUT', 65, '230.80', 65, '242.50', '760.50'), Direction::Short),
                 ],
+                strategyVersionId: $version->id,
             ),
         ];
 
         $result = $action(
             drafts: $drafts,
             userId: $version->strategy->user_id,
-            strategyVersionId: $version->id,
             tradingDate: $tradingDate,
         );
 
@@ -76,9 +76,8 @@ class ImportTradeDraftsActionTest extends TestCase
 
         $row = $this->niftyRow(23500, 'CALL', 65, '202.80', 65, '216.60', '897.00');
         $result = $action(
-            drafts: [new ImportTradeDraft('long-call', [new ImportLegDraft($row, Direction::Long)])],
+            drafts: [new ImportTradeDraft('long-call', [new ImportLegDraft($row, Direction::Long)], $version->id)],
             userId: $version->strategy->user_id,
-            strategyVersionId: $version->id,
             tradingDate: CarbonImmutable::parse('2026-05-20', 'Asia/Kolkata'),
         );
 
@@ -101,9 +100,8 @@ class ImportTradeDraftsActionTest extends TestCase
 
         $row = $this->niftyRow(23500, 'PUT', 65, '230.80', 65, '242.50', '760.50');
         $result = $action(
-            drafts: [new ImportTradeDraft('short-put', [new ImportLegDraft($row, Direction::Short)])],
+            drafts: [new ImportTradeDraft('short-put', [new ImportLegDraft($row, Direction::Short)], $version->id)],
             userId: $version->strategy->user_id,
-            strategyVersionId: $version->id,
             tradingDate: CarbonImmutable::parse('2026-05-20', 'Asia/Kolkata'),
         );
 
@@ -124,9 +122,8 @@ class ImportTradeDraftsActionTest extends TestCase
         // from broker-reported P&L (666.25) due to avg-price rounding.
         $row = $this->niftyRow(23650, 'CALL', 195, '203.65', 195, '207.07', '666.25');
         $result = $action(
-            drafts: [new ImportTradeDraft('rounding-divergence', [new ImportLegDraft($row, Direction::Long)])],
+            drafts: [new ImportTradeDraft('rounding-divergence', [new ImportLegDraft($row, Direction::Long)], $version->id)],
             userId: $version->strategy->user_id,
-            strategyVersionId: $version->id,
             tradingDate: CarbonImmutable::parse('2026-05-20', 'Asia/Kolkata'),
         );
 
@@ -142,9 +139,8 @@ class ImportTradeDraftsActionTest extends TestCase
         $result = $action(
             drafts: [new ImportTradeDraft('evt', [
                 new ImportLegDraft($this->niftyRow(23500, 'CALL', 65, '100', 65, '110', '650'), Direction::Long),
-            ])],
+            ], $version->id)],
             userId: $version->strategy->user_id,
-            strategyVersionId: $version->id,
             tradingDate: CarbonImmutable::parse('2026-05-20', 'Asia/Kolkata'),
         );
 
@@ -169,7 +165,6 @@ class ImportTradeDraftsActionTest extends TestCase
         $action(
             drafts: [],
             userId: $version->strategy->user_id,
-            strategyVersionId: $version->id,
             tradingDate: CarbonImmutable::parse('2026-05-20', 'Asia/Kolkata'),
         );
     }
@@ -190,9 +185,8 @@ class ImportTradeDraftsActionTest extends TestCase
 
         try {
             $action(
-                drafts: [new ImportTradeDraft('bad-trade', [new ImportLegDraft($bad, Direction::Long)])],
+                drafts: [new ImportTradeDraft('bad-trade', [new ImportLegDraft($bad, Direction::Long)], $version->id)],
                 userId: $version->strategy->user_id,
-                strategyVersionId: $version->id,
                 tradingDate: CarbonImmutable::parse('2026-05-20', 'Asia/Kolkata'),
             );
             $this->fail('Expected InvalidArgumentException');
@@ -202,6 +196,50 @@ class ImportTradeDraftsActionTest extends TestCase
 
         $this->assertSame($beforeGroups, ExecutionGroup::count(), 'Transaction must roll back the group.');
         $this->assertSame($beforeExecutions, StrategyExecution::count(), 'Transaction must roll back executions.');
+    }
+
+    public function test_each_draft_can_carry_its_own_strategy_version(): void
+    {
+        $action = app(ImportTradeDraftsAction::class);
+
+        $user = User::factory()->create();
+        $nseStrategy = Strategy::create(['user_id' => $user->id, 'name' => 'NIFTY intraday']);
+        $nseVersion = StrategyVersion::create([
+            'strategy_id' => $nseStrategy->id, 'version_number' => 1, 'is_active' => true, 'effective_from' => now(),
+        ]);
+        $mcxStrategy = Strategy::create(['user_id' => $user->id, 'name' => 'NATURALGAS swing']);
+        $mcxVersion = StrategyVersion::create([
+            'strategy_id' => $mcxStrategy->id, 'version_number' => 1, 'is_active' => true, 'effective_from' => now(),
+        ]);
+
+        $nseRow = $this->niftyRow(23500, 'CALL', 65, '202.80', 65, '216.60', '897.00');
+        $mcxRow = new NormalizedRow(
+            symbolRaw: 'NATURALGAS 300 CALL 22 MAY MCX',
+            underlying: 'NATURALGAS', strike: 300, optType: 'CALL',
+            expiry: CarbonImmutable::parse('2026-05-22', 'Asia/Kolkata'),
+            exchange: 'MCX', product: 'NRML',
+            buyQty: 1250, buyAvgPrice: '10.00', sellQty: 1250, sellAvgPrice: '10.12',
+            realizedPnl: '150.00', status: 'CLOSE', unparseable: false,
+        );
+
+        $result = $action(
+            drafts: [
+                new ImportTradeDraft('NSE trade', [new ImportLegDraft($nseRow, Direction::Long)], $nseVersion->id),
+                new ImportTradeDraft('MCX trade', [new ImportLegDraft($mcxRow, Direction::Long)], $mcxVersion->id),
+            ],
+            userId: $user->id,
+            tradingDate: CarbonImmutable::parse('2026-05-20', 'Asia/Kolkata'),
+        );
+
+        $this->assertCount(2, $result->executionGroupIds);
+
+        $groups = ExecutionGroup::whereIn('id', $result->executionGroupIds)->orderBy('id')->get();
+        $this->assertSame($nseVersion->id, $groups[0]->strategy_version_id);
+        $this->assertSame($mcxVersion->id, $groups[1]->strategy_version_id);
+
+        $executions = StrategyExecution::whereIn('id', $result->strategyExecutionIds)->orderBy('id')->get();
+        $this->assertSame($nseVersion->id, $executions[0]->strategy_version_id);
+        $this->assertSame($mcxVersion->id, $executions[1]->strategy_version_id);
     }
 
     private function makeStrategyVersion(): StrategyVersion

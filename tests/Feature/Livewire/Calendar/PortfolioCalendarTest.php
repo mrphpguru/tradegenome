@@ -238,13 +238,13 @@ class PortfolioCalendarTest extends TestCase
 
     /** Fixtures ----------------------------------------------- */
 
-    private function closedExecution(string $closedAtIst, string $pnl): StrategyExecution
+    private function closedExecution(string $closedAtIst, string $pnl, ?int $strategyVersionId = null): StrategyExecution
     {
         $closed = CarbonImmutable::parse($closedAtIst, $this->tz)->utc();
 
         return StrategyExecution::create([
             'user_id'             => $this->user->id,
-            'strategy_version_id' => $this->version->id,
+            'strategy_version_id' => $strategyVersionId ?? $this->version->id,
             'symbol'              => 'NIFTY',
             'market'              => Market::NSE->value,
             'direction'           => Direction::Long->value,

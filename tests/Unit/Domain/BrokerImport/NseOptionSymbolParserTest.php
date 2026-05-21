@@ -83,7 +83,7 @@ class NseOptionSymbolParserTest extends TestCase
     public function test_returns_null_for_unsupported_exchange(): void
     {
         $this->assertNull($this->parser->parse(
-            'NATGAS 250 CALL 26 MAY MCX',
+            'AAPL 150 CALL 26 MAY NYSE',
             CarbonImmutable::parse('2026-05-20'),
         ));
     }

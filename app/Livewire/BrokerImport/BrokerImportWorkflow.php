@@ -39,10 +39,7 @@ class BrokerImportWorkflow extends Component
 
     // --- Upload step state -------------------------------------------------
     public $csvFile = null;
-    public ?int $strategyVersionId = null;
     public string $tradingDate;
-    public bool $creatingNewStrategy = false;
-    public string $newStrategyName = '';
     public ?string $parserError = null;
 
     // --- Parsed payload (Livewire serializes these between requests) -------
@@ -50,10 +47,17 @@ class BrokerImportWorkflow extends Component
     public array $parsedRows = [];
 
     // --- Compose step state ------------------------------------------------
-    /** @var array<int, array{name: string, legs: array<int, array{row_index: int, direction: string}>}> */
+    /** @var array<int, array{name: string, strategy_version_id: ?int, legs: array<int, array{row_index: int, direction: string}>}> */
     public array $trades = [];
     /** @var array<int, int> */
     public array $selectedRowIndexes = [];
+
+    // --- Inline strategy creation (step 2) ---------------------------------
+    // When set, identifies which trade card is currently in "create new
+    // strategy" mode. Only one card can be in this state at a time.
+    public ?int $creatingStrategyForTradeIndex = null;
+    public string $newStrategyName = '';
+    public ?string $importError = null;
 
     // --- Done step state ---------------------------------------------------
     public ?int $resultGroupCount = null;
@@ -71,45 +75,13 @@ class BrokerImportWorkflow extends Component
     // Step 1: upload
     // -----------------------------------------------------------------------
 
-    public function createNewStrategyToggle(): void
-    {
-        $this->creatingNewStrategy = ! $this->creatingNewStrategy;
-        if (! $this->creatingNewStrategy) {
-            $this->newStrategyName = '';
-        }
-    }
-
-    public function createStrategy(): void
-    {
-        $this->validate([
-            'newStrategyName' => ['required', 'string', 'min:2', 'max:120'],
-        ]);
-
-        $strategy = Strategy::create([
-            'user_id' => auth()->id(),
-            'name'    => trim($this->newStrategyName),
-        ]);
-
-        $version = StrategyVersion::create([
-            'strategy_id'    => $strategy->id,
-            'version_number' => 1,
-            'is_active'      => true,
-            'effective_from' => now(),
-        ]);
-
-        $this->strategyVersionId = $version->id;
-        $this->creatingNewStrategy = false;
-        $this->newStrategyName = '';
-    }
-
     public function parseAndContinue(KotakNeoPositionsParser $parser): void
     {
         $this->parserError = null;
 
         $this->validate([
-            'csvFile'           => ['required', 'file', 'mimes:csv,txt', 'max:2048'],
-            'strategyVersionId' => ['required', 'integer', 'exists:strategy_versions,id'],
-            'tradingDate'       => ['required', 'date', 'before_or_equal:today'],
+            'csvFile'     => ['required', 'file', 'mimes:csv,txt', 'max:2048'],
+            'tradingDate' => ['required', 'date', 'before_or_equal:today'],
         ]);
 
         $content = file_get_contents($this->csvFile->getRealPath());
@@ -157,8 +129,9 @@ class BrokerImportWorkflow extends Component
         }
 
         $this->trades[] = [
-            'name' => $this->defaultTradeName(),
-            'legs' => $legs,
+            'name'                => $this->defaultTradeName(),
+            'strategy_version_id' => null,
+            'legs'                => $legs,
         ];
         $this->selectedRowIndexes = [];
     }
@@ -181,7 +154,8 @@ class BrokerImportWorkflow extends Component
             if (count($byOpt) === 2 && isset($byOpt['CALL'], $byOpt['PUT'])) {
                 [, , $strike] = explode('|', $key);
                 $this->trades[] = [
-                    'name' => "Synthetic {$strike}",
+                    'name'                => "Synthetic {$strike}",
+                    'strategy_version_id' => null,
                     'legs' => [
                         ['row_index' => $byOpt['CALL'], 'direction' => Direction::Long->value],
                         ['row_index' => $byOpt['PUT'],  'direction' => Direction::Short->value],
@@ -218,6 +192,7 @@ class BrokerImportWorkflow extends Component
             return;
         }
         array_splice($this->trades, $tradeIndex, 1);
+        $this->cancelCreateStrategy();
     }
 
     public function renameTrade(int $tradeIndex, string $name): void
@@ -228,18 +203,85 @@ class BrokerImportWorkflow extends Component
         $this->trades[$tradeIndex]['name'] = trim($name) === '' ? $this->defaultTradeName($tradeIndex) : trim($name);
     }
 
+    public function setTradeStrategy(int $tradeIndex, string $strategyVersionId): void
+    {
+        if (! isset($this->trades[$tradeIndex])) {
+            return;
+        }
+        $this->trades[$tradeIndex]['strategy_version_id'] = $strategyVersionId === '' ? null : (int) $strategyVersionId;
+        $this->importError = null;
+    }
+
+    public function openCreateStrategyForTrade(int $tradeIndex): void
+    {
+        if (! isset($this->trades[$tradeIndex])) {
+            return;
+        }
+        $this->creatingStrategyForTradeIndex = $tradeIndex;
+        $this->newStrategyName = '';
+        $this->resetErrorBag('newStrategyName');
+    }
+
+    public function cancelCreateStrategy(): void
+    {
+        $this->creatingStrategyForTradeIndex = null;
+        $this->newStrategyName = '';
+        $this->resetErrorBag('newStrategyName');
+    }
+
+    public function createStrategyForTrade(): void
+    {
+        if ($this->creatingStrategyForTradeIndex === null) {
+            return;
+        }
+        if (! isset($this->trades[$this->creatingStrategyForTradeIndex])) {
+            $this->cancelCreateStrategy();
+            return;
+        }
+
+        $this->validate([
+            'newStrategyName' => ['required', 'string', 'min:2', 'max:120'],
+        ]);
+
+        $strategy = Strategy::create([
+            'user_id' => auth()->id(),
+            'name'    => trim($this->newStrategyName),
+        ]);
+
+        $version = StrategyVersion::create([
+            'strategy_id'    => $strategy->id,
+            'version_number' => 1,
+            'is_active'      => true,
+            'effective_from' => now(),
+        ]);
+
+        $this->trades[$this->creatingStrategyForTradeIndex]['strategy_version_id'] = $version->id;
+        $this->cancelCreateStrategy();
+    }
+
     public function backToUpload(): void
     {
         $this->step = 'upload';
         $this->parsedRows = [];
         $this->trades = [];
         $this->selectedRowIndexes = [];
+        $this->cancelCreateStrategy();
+        $this->importError = null;
     }
 
     public function import(ImportTradeDraftsAction $action): void
     {
+        $this->importError = null;
+
         if ($this->trades === []) {
             return;
+        }
+
+        foreach ($this->trades as $i => $trade) {
+            if (empty($trade['strategy_version_id'])) {
+                $this->importError = "Assign a strategy to every trade card before importing — '{$trade['name']}' is missing one.";
+                return;
+            }
         }
 
         $drafts = [];
@@ -249,14 +291,17 @@ class BrokerImportWorkflow extends Component
                 $row = $this->hydrateRow($this->parsedRows[$leg['row_index']]);
                 $legs[] = new ImportLegDraft($row, Direction::from($leg['direction']));
             }
-            $drafts[] = new ImportTradeDraft(name: $trade['name'], legs: $legs);
+            $drafts[] = new ImportTradeDraft(
+                name: $trade['name'],
+                legs: $legs,
+                strategyVersionId: (int) $trade['strategy_version_id'],
+            );
         }
 
         /** @var ImportBatchResult $result */
         $result = $action(
             drafts: $drafts,
             userId: auth()->id(),
-            strategyVersionId: $this->strategyVersionId,
             tradingDate: CarbonImmutable::parse($this->tradingDate, 'Asia/Kolkata'),
             source: BrokerSource::KotakNeoPositions,
         );
