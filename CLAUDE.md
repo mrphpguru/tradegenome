@@ -34,23 +34,27 @@ The `docs/` folder is the canonical source of truth. There is no README.
 | `docs/SEED_LAYER.md` | **Canonical for the SD-1 seed substrate.** Read before adding a scenario, persona, fixture, or modifying the verifier. |
 | `docs/CANONICAL_SCENARIOS.md` | Per-scenario behavioral specs — read before changing what a scenario asserts. |
 | `docs/IMP-1_BROKER_IMPORT.md` | **Canonical for the IMP-1 Broker Import Workspace.** Read before touching `app/Domain/BrokerImport/` or changing how broker CSVs map onto executions. |
+| `docs/CAL-1A_PORTFOLIO_CALENDAR.md` | **Canonical for CAL-1A · Portfolio Calendar (design complete, no code).** Read before touching `app/Livewire/Calendar/`, adding a calendar query, or changing how the calendar surface integrates with `AnalyticsService`. |
 | `docs/task.md` | The current phase brief — always check what phase is active before starting work |
 
 ## Current state (update when phase changes)
 
-**OV-1 — Operational Validation** + **IMP-1 — Broker Import Workspace (design
-complete, implementation pending).** Per `docs/task.md` (updated
-2026-05-20): pause on infrastructure expansion. The architecture
+**OV-1 — Operational Validation** + **IMP-1 — Broker Import Workspace (shipped)** +
+**CAL-1A — Portfolio Calendar (shipped).** Per `docs/task.md` (updated
+2026-05-21): pause on infrastructure expansion. The architecture
 foundation is strong enough; the primary risk is now overengineering
 ahead of real usage. The next phase is **using the product as a
 trader does** and discovering friction, not building more
 infrastructure.
 
-OV-1 surfaced its first concrete friction: re-keying broker fills.
-**IMP-1** addresses that — design is locked in `docs/IMP-1_BROKER_IMPORT.md`,
-no code yet. Reuses existing models (`ExecutionGroup` → `StrategyExecution`
-→ `TradeLeg`); one additive migration adds `import_batch_id` +
-`imported_from` to `strategy_executions` for traceability.
+OV-1 surfaced two concrete frictions in quick succession: re-keying
+broker fills (addressed by IMP-1, commit `1e9fcd4`) and the
+trader-mental-model gap that "metric tables" can't bridge (addressed
+by CAL-1A — calendar navigation surface over existing analytics data,
+anchored on `closed_at` in user TZ, single new facade method on
+`AnalyticsService`, no new tables, no rollup cache). Mounted at
+`/admin/calendar`. CAL-1B (Strategy Calendar) explicitly deferred
+until CAL-1A has been used in anger for a week.
 
 Priority shifts:
 - **Now**: daily trading walk-throughs, UX friction discovery,
@@ -84,7 +88,9 @@ Two operational additions still load-bearing for Phase 5:
 - **`WorkflowSmokeTest`** — automated post-migration check that runs the full plan → open → add leg → close → review → evidence → workspace render → insight render sequence inside a transaction that rolls back. Schema correctness alone isn't enough.
 
 Recently shipped, newest first:
-- **IMP-1 design** — Broker Import Workspace spec finalized (`docs/IMP-1_BROKER_IMPORT.md`). Kotak Neo Positions CSV only. Trader-driven row → trade composition (no auto-detection). Maps onto `ExecutionGroup` (= "trade") → `StrategyExecution` (= "leg") → `TradeLeg` (= "fill"). Zero schema change beyond one additive migration for traceability. No code yet.
+- **CAL-1A v2 shipped** — Group-aware day panel. `CalendarDay` gained `groupCount`. New `CalendarDayTradeCard` DTO + `TradeCardsForDay` query + `AnalyticsService::tradeCardsForDay()` facade. `DayDetailPanel` rewritten to render one card per trade idea (ExecutionGroup or standalone). New `GroupDetailView` Livewire component shows the full structure across all days with timeline strip + per-leg accordion + signals/journals/evidence rollups; replaces day-panel content with back-link (no route nav). Cell + monthly copy switches to `"N trades · M legs"` when any structure is multi-leg. **24 calendar tests total**, no schema changes.
+- **CAL-1A v1 shipped** — Portfolio Calendar. Two DTOs (`CalendarDay`, `CalendarMonthResult`), one query (`DailyRollupsInMonth`), one report (`PortfolioCalendarReport`), one facade method (`AnalyticsService::portfolioCalendarMonth`). Two Livewire components (`PortfolioCalendar`, `DayDetailPanel`), one route (`/admin/calendar`), one sidebar entry. Vertical week-stack mobile layout via responsive Tailwind. Anchored on `closed_at` in user TZ, derive-on-read. CAL-1B (Strategy Calendar) explicitly deferred.
+- **IMP-1 shipped** — Broker Import Workspace (commit `1e9fcd4`). Kotak Neo Positions CSV. Trader-driven row → trade composition. Maps onto `ExecutionGroup` (= "trade") → `StrategyExecution` (= "leg") → `TradeLeg` (= "fill"). One additive migration adds `import_batch_id` + `imported_from` to `strategy_executions` for traceability.
 - **SD-1 Sprint 2** — DisciplinedScaler / OversizedPosition / StrategyEvolution / Legacy{Clean,Anomalous}Trader scenarios, EvidenceFixture + asset pack, ReplayIntegrityChecker, AnalyticsSnapshotTest, expanded verifier, `composer test:seeds` CI gate
 - **SD-1 Sprint 1** — DeterministicClock, DeterministicUuid, ProvenanceRecorder, base fixture builders, AveragingLoserScenario, 5 personas, GoldenAnalyticalSet, 4 CLI commands, GoldenSetVerifier
 - **AN-2** — Contextual Insight Layer (4 surfaces, ~9 cards, ~9 builders, 4 mount points) — 214 tests

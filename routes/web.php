@@ -76,6 +76,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         Route::view('/', 'admin.broker-import.index')->name('index');
     });
 
+    // Portfolio Calendar (Phase CAL-1A)
+    Route::view('/calendar', 'admin.calendar.index')
+        ->middleware('verified')
+        ->name('calendar');
+
     // Execution Groups module
     Route::middleware('verified')->prefix('groups')->name('groups.')->group(function () {
         Route::get('/{group}', fn (\App\Domain\Execution\Models\ExecutionGroup $group) => view('admin.groups.show', ['group' => $group]))

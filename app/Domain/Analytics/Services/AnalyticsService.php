@@ -2,17 +2,21 @@
 
 namespace App\Domain\Analytics\Services;
 
+use App\Domain\Analytics\DTOs\CalendarDayTradeCard;
+use App\Domain\Analytics\DTOs\CalendarMonthResult;
 use App\Domain\Analytics\DTOs\CognitionMismatchReportResult;
 use App\Domain\Analytics\DTOs\ExecutionBehaviorReportResult;
 use App\Domain\Analytics\DTOs\OutcomeBaselineResult;
 use App\Domain\Analytics\DTOs\Period;
 use App\Domain\Analytics\DTOs\Scope;
+use App\Domain\Analytics\Queries\TradeCardsForDay;
 use App\Domain\Analytics\DTOs\SignalCorrelationReportResult;
 use App\Domain\Analytics\DTOs\StrategyEvolutionReportResult;
 use App\Domain\Analytics\DTOs\WorkflowFrictionReportResult;
 use App\Domain\Analytics\Reports\CognitionMismatchReport;
 use App\Domain\Analytics\Reports\ExecutionBehaviorReport;
 use App\Domain\Analytics\Reports\OutcomeBaselineReport;
+use App\Domain\Analytics\Reports\PortfolioCalendarReport;
 use App\Domain\Analytics\Reports\SignalCorrelationReport;
 use App\Domain\Analytics\Reports\StrategyEvolutionReport;
 use App\Domain\Analytics\Reports\WorkflowFrictionReport;
@@ -38,6 +42,8 @@ final class AnalyticsService
         private readonly StrategyEvolutionReport $strategyEvolution,
         private readonly WorkflowFrictionReport $workflowFriction,
         private readonly OutcomeBaselineReport $outcomeBaseline,
+        private readonly PortfolioCalendarReport $portfolioCalendar,
+        private readonly TradeCardsForDay $tradeCardsForDay,
     ) {
     }
 
@@ -74,5 +80,28 @@ final class AnalyticsService
     public function outcomeBaseline(Period $period, Scope $scope): OutcomeBaselineResult
     {
         return $this->outcomeBaseline->build($period, $scope);
+    }
+
+    /**
+     * Per-trading-day rollup of closed executions for a Scope+Period
+     * (typically a month). Drives the CAL-1A Portfolio Calendar.
+     *
+     * Trading-day = DATE(closed_at) in the user's timezone.
+     */
+    public function portfolioCalendarMonth(Period $period, Scope $scope, string $timezone): CalendarMonthResult
+    {
+        return $this->portfolioCalendar->build($period, $scope, $timezone);
+    }
+
+    /**
+     * Per-trade-idea cards for a single trading day. Groups closed
+     * executions by `execution_group_id`; standalones become their
+     * own card. Drives the CAL-1A v2 day detail panel.
+     *
+     * @return array<int, CalendarDayTradeCard>
+     */
+    public function tradeCardsForDay(string $tradingDate, Scope $scope, string $timezone): array
+    {
+        return $this->tradeCardsForDay->run($tradingDate, $scope, $timezone);
     }
 }
