@@ -50,8 +50,10 @@
       "PowerShell(Out-Null *)",
       "PowerShell(php -l app\\\\Livewire\\\\Journal\\\\JournalEntryForm.php)",
       "PowerShell(php -l C:\\\\laragon\\\\www\\\\tradegenome\\\\app\\\\Livewire\\\\Executions\\\\ExecutionReviewForm.php; php -l C:\\\\laragon\\\\www\\\\tradegenome\\\\routes\\\\web.php)",
+      "Bash(composer test:seeds)",
       "Bash(Test-Path *)",
       "Bash(php *)",
+
       "Bash(E:\\\\laragon\\\\bin\\\\php\\\\php-8.3.30-Win32-vs16-x64\\\\php.exe artisan *)",
       "PowerShell(& \"E:\\\\laragon\\\\bin\\\\php\\\\php-8.3.30-Win32-vs16-x64\\\\php.exe\" artisan test --stop-on-failure 2>&1 | Select-Object -Last 35)",
       "PowerShell(& \"E:\\\\laragon\\\\bin\\\\php\\\\php-8.3.30-Win32-vs16-x64\\\\php.exe\" artisan test 2>&1 | Select-Object -Last 15)",
@@ -60,6 +62,11 @@
       "PowerShell(& \"E:\\\\laragon\\\\bin\\\\php\\\\php-8.3.30-Win32-vs16-x64\\\\php.exe\" artisan tinker --execute=\"echo App\\\\Domain\\\\Strategy\\\\Models\\\\Strategy::first\\(\\)?->id . ' ' . App\\\\Domain\\\\Strategy\\\\Models\\\\Strategy::first\\(\\)?->name;\")",
       "PowerShell(& \"E:\\\\laragon\\\\bin\\\\php\\\\php-8.3.30-Win32-vs16-x64\\\\php.exe\" artisan tinker --execute=\"echo App\\\\Models\\\\User::first\\(\\)?->email;\")",
       "PowerShell(npm list *)"
+
+      "PowerShell(php artisan config:clear; php artisan test --filter ImportTradeDraftsActionTest 2>&1 | Select-Object -Last 40)",
+      "PowerShell(php artisan test 2>&1 | Select-Object -Last 15)",
+      "PowerShell(php artisan config:clear; php artisan test --filter BrokerImportWorkflowTest 2>&1 | Select-Object -Last 30)"
+
     ]
   }
 }

@@ -32,6 +32,18 @@
                     'active' => request()->routeIs('executions.*'),
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M13 4.5 5 13.5h6.5L11 19.5l8-9h-6.5l.5-6Z"/>',
                 ],
+                [
+                    'label'  => 'Broker Import',
+                    'href'   => route('broker-import.index'),
+                    'active' => request()->routeIs('broker-import.*'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M4 16v1a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-1M12 4v12m0 0l-4-4m4 4l4-4"/>',
+                ],
+                [
+                    'label'  => 'Calendar',
+                    'href'   => route('calendar'),
+                    'active' => request()->routeIs('calendar'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M6.75 3v2.25M17.25 3v2.25M3.75 8.25h16.5M4.5 6h15a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19.5v-12A1.5 1.5 0 0 1 4.5 6Z"/>',
+                ],
             ],
         ],
         [

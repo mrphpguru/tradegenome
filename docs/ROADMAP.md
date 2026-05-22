@@ -99,18 +99,57 @@
 
 ---
 
-## Phase 5: Legacy Trade Cutover (🔜 Next)
+## Phase IMP-1: Broker Trade Import (🟡 Design Complete — Active Build)
+
+**Goal:** Let traders ingest broker exports as native executions —
+no re-keying. Kotak Neo CSV only in scope; multi-broker is explicitly deferred.
+
+Canonical spec: [`docs/IMP-1_BROKER_IMPORT.md`](IMP-1_BROKER_IMPORT.md).
+
+### Mental Model
+
+- Trader's "trade" = `ExecutionGroup` (composed by trader, holds N legs)
+- Trader's "leg" = `StrategyExecution` (one option instrument with its own direction)
+- Trader's "fill" = `TradeLeg` (open / close fills)
+
+### Delivered
+- [x] Design spec — `docs/IMP-1_BROKER_IMPORT.md` (13 sections covering parsing, grouping, timestamp handling, leg materialization, UX, persistence, edge cases, anti-patterns)
+
+### Planned
+- [ ] Migration: add `import_batch_id` (UUID, nullable, indexed) + `imported_from` (string, nullable) to `strategy_executions`
+- [ ] `app/Domain/BrokerImport/` skeleton — Parsers, Symbols, DTOs, Actions, Services, Enums
+- [ ] `KotakNeoPositionsParser` + `NseOptionSymbolParser`
+- [ ] `ImportTradeDraftsAction` — commits drafts to `ExecutionGroup` / `StrategyExecution` / `TradeLeg` in one transaction
+- [ ] Livewire `BrokerImport\UploadScreen` (file + strategy + trading date)
+- [ ] Livewire `BrokerImport\ComposeScreen` (left-pane rows, right-pane trades)
+- [ ] Optional `Auto-pair by strike` helper
+- [ ] Workflow event integration — imported executions fire `execution.opened` + `execution.closed` via `WorkflowEventRecorder` so they look identical to natively-captured executions downstream
+- [ ] Test coverage — parser, symbol parser, grouping/composition, action transaction, Livewire screens
+
+### Anti-Patterns (called out in spec)
+- Don't auto-detect structures (no iron-condor recognizer, no spread recognizer)
+- Don't generalize the parser yet — one class, one CSV shape
+- Don't add a multi-broker abstraction prematurely
+- Don't add AI strategy inference, auto-journaling, or reconciliation beyond exact-file dedup
+
+---
+
+## Phase 5: Legacy Trade Cutover (⏸ Paused per OV-1)
 
 **Goal:** Complete migration away from flat `trades` table.
 
-### Planned
-- [ ] Data migration script: convert existing `trades` rows into `strategy_executions` + `trade_legs`
-- [ ] Migrate `trade_screenshots` to reference `strategy_executions` instead of `trades`
-- [ ] Complete Media DDD: add `TradeScreenshotRepository` contract + Eloquent impl, `ScreenshotPolicy`, route Livewire reads through service (carried over from Phase 2)
-- [ ] Remove legacy trade routes, views, and Livewire components
-- [ ] Remove `trades` table (or archive)
-- [ ] Remove "LEGACY" sidebar section
-- [ ] Update documentation
+Step 5a (provisioning + dry-run CLI) shipped. Steps 5b onwards paused
+while OV-1 / IMP-1 take priority. Resumable at any time —
+infrastructure is ready (`MigrationFreezeGuard`, `WorkflowSmokeTest`,
+SD-1 legacy fixtures all in place).
+
+### Planned (resumes after OV-1)
+- [x] **Step 5a**: `LegacyStrategyProvisioner`, `MigrationPlanCalculator`, `legacy_trade_migrations` table, dry-run CLI
+- [ ] **Step 5b**: Anomaly resolution gate
+- [ ] **Step 5c**: Per-user transactional migration with `MigrationFreezeGuard`
+- [ ] **Step 5d**: Repoint `trade_screenshots` → `execution_evidence`
+- [ ] **Step 5e**: Remove legacy code surface (routes, Livewire, views)
+- [ ] **Step 5f**: 30-day grace, then drop `trades_backup` / `trade_screenshots_backup`
 
 ### What NOT to Build
 - Don't add new features to the legacy trades module
