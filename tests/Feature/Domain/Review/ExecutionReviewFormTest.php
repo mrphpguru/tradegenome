@@ -84,7 +84,7 @@ class ExecutionReviewFormTest extends TestCase
             ->set('lesson_learned', 'Cut size next time.')
             ->call('submit')
             ->assertHasNoErrors()
-            ->assertRedirect(route('executions.show', $execution));
+            ->assertSet('submitted', true);
 
         $review = ExecutionReview::query()
             ->where('strategy_execution_id', $execution->id)

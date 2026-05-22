@@ -3,6 +3,7 @@
 namespace App\Domain\Execution\Repositories\Eloquent;
 
 use App\Domain\Execution\DTOs\ExecutionPlanData;
+use App\Domain\Execution\DTOs\StrategyOperationalStateData;
 use App\Domain\Execution\Enums\ExecutionEnvironment;
 use App\Domain\Execution\Enums\ExecutionStatus;
 use App\Domain\Execution\Models\StrategyExecution;
@@ -135,6 +136,37 @@ final class EloquentStrategyExecutionRepository implements StrategyExecutionRepo
             'best_pnl'   => (string) ($row->best_pnl  ?? '0'),
             'worst_pnl'  => (string) ($row->worst_pnl ?? '0'),
         ];
+    }
+
+    public function operationalStateForStrategy(int $strategyId): StrategyOperationalStateData
+    {
+        $row = StrategyExecution::query()
+            ->join('strategy_versions', 'strategy_executions.strategy_version_id', '=', 'strategy_versions.id')
+            ->where('strategy_versions.strategy_id', $strategyId)
+            ->selectRaw('
+                SUM(CASE WHEN strategy_executions.status = "open"     THEN 1 ELSE 0 END) AS open_count,
+                SUM(CASE WHEN strategy_executions.status = "planned"  THEN 1 ELSE 0 END) AS planned_count,
+                MIN(CASE WHEN strategy_executions.status = "open" THEN strategy_executions.opened_at ELSE NULL END) AS oldest_open_at
+            ')
+            ->first();
+
+        $needsReview = StrategyExecution::query()
+            ->join('strategy_versions', 'strategy_executions.strategy_version_id', '=', 'strategy_versions.id')
+            ->leftJoin('execution_reviews', 'execution_reviews.strategy_execution_id', '=', 'strategy_executions.id')
+            ->where('strategy_versions.strategy_id', $strategyId)
+            ->where('strategy_executions.status', 'closed')
+            ->where(function (Builder $q) {
+                $q->whereNull('execution_reviews.id')
+                    ->orWhereNull('execution_reviews.current_version_id');
+            })
+            ->count('strategy_executions.id');
+
+        return new StrategyOperationalStateData(
+            openCount:        (int) ($row->open_count ?? 0),
+            plannedCount:     (int) ($row->planned_count ?? 0),
+            oldestOpenAt:     $row->oldest_open_at,
+            needsReviewCount: $needsReview,
+        );
     }
 
     public function aggregatesForUser(int $userId, ?ExecutionEnvironment $env = null): array

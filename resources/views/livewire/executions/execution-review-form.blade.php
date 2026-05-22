@@ -103,6 +103,35 @@
     {{-- =========================================================
          FORM
          ========================================================= --}}
+    @if ($submitted)
+        <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div class="flex flex-col items-center gap-5 px-6 py-12 text-center">
+                <span class="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+                    <svg viewBox="0 0 20 20" fill="currentColor" class="h-6 w-6"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+                </span>
+                <div class="space-y-1">
+                    <h2 class="text-lg font-semibold text-slate-900">{{ $isRevision ? 'Revision saved' : 'Reflection saved' }}</h2>
+                    <p class="text-sm text-slate-500">The loop is closed.</p>
+                </div>
+                @if ($lesson_learned)
+                    <blockquote class="max-w-md rounded-xl border border-slate-200 bg-slate-50 px-5 py-3 text-sm italic text-slate-700">
+                        "{{ $lesson_learned }}"
+                    </blockquote>
+                @endif
+                <div class="flex flex-col gap-2 sm:flex-row">
+                    <a href="{{ route('executions.show', $executionId) }}" wire:navigate
+                        class="inline-flex items-center justify-center gap-2 rounded-lg bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-500">
+                        Return to execution
+                        <svg viewBox="0 0 20 20" fill="currentColor" class="h-3.5 w-3.5"><path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd"/></svg>
+                    </a>
+                    <a href="{{ route('executions.index') }}" wire:navigate
+                        class="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                        All executions
+                    </a>
+                </div>
+            </div>
+        </section>
+    @else
     <form wire:submit.prevent="submit" class="space-y-6">
 
         {{-- Q: Followed plan? --}}
@@ -122,6 +151,46 @@
             </div>
             @error('followed_plan') <p class="px-6 pb-4 text-xs text-rose-600">{{ $message }}</p> @enderror
         </section>
+
+        {{-- Lesson learned — fast path (always visible) --}}
+        <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <header class="px-6 pt-5">
+                <h2 class="text-base font-semibold text-slate-900">Lesson learned</h2>
+                <p class="text-xs text-slate-500">One sentence is plenty. What did this trade teach?</p>
+            </header>
+            <div class="px-6 pb-5 pt-3">
+                <textarea wire:model.blur="lesson_learned" rows="3" maxlength="5000"
+                    placeholder="One sentence is plenty. What did this trade teach?"
+                    class="block w-full rounded-lg border-slate-200 text-sm shadow-sm focus:border-primary-400 focus:ring-primary-200"></textarea>
+                @error('lesson_learned') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
+            </div>
+        </section>
+
+        {{-- Fast-path submit --}}
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <a href="{{ route('executions.show', $execution) }}" wire:navigate
+                class="text-sm font-medium text-slate-500 hover:text-slate-700">
+                Skip review
+            </a>
+            <button type="submit"
+                class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-primary-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-400 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                wire:loading.attr="disabled" wire:target="submit">
+                <span wire:loading.remove wire:target="submit">{{ $isRevision ? 'Save revision' : 'Submit reflection' }}</span>
+                <span wire:loading wire:target="submit">Saving…</span>
+            </button>
+        </div>
+
+        {{-- Detail section — optional, collapsed by default --}}
+        <div x-data="{ expanded: false }">
+            <button type="button" @click="expanded = !expanded"
+                class="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100">
+                <svg viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4 transition" :class="{ 'rotate-180': expanded }">
+                    <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/>
+                </svg>
+                <span x-text="expanded ? 'Hide additional detail' : 'Add more detail (optional)'"></span>
+            </button>
+
+            <div x-show="expanded" x-cloak class="mt-6 space-y-6">
 
         {{-- Q: Would you take this setup again? --}}
         <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -331,17 +400,10 @@
         {{-- Freeform reflection --}}
         <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
             <header class="border-b border-slate-100 px-6 py-4">
-                <h2 class="text-base font-semibold text-slate-900">Reflection</h2>
-                <p class="text-xs text-slate-500">Three optional prompts. Skip what doesn't fit.</p>
+                <h2 class="text-base font-semibold text-slate-900">More reflection</h2>
+                <p class="text-xs text-slate-500">Two optional prompts. Skip what doesn't fit.</p>
             </header>
             <div class="divide-y divide-slate-100">
-                <div class="px-6 py-4">
-                    <label class="block text-sm font-medium text-slate-700">Lesson learned</label>
-                    <textarea wire:model.blur="lesson_learned" rows="3" maxlength="5000"
-                        placeholder="One sentence is plenty. What did this trade teach?"
-                        class="mt-2 block w-full rounded-lg border-slate-200 text-sm shadow-sm focus:border-primary-400 focus:ring-primary-200"></textarea>
-                    @error('lesson_learned') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                </div>
                 <div class="px-6 py-4">
                     <label class="block text-sm font-medium text-slate-700">What you'll do differently next time</label>
                     <textarea wire:model.blur="improvement_intent" rows="3" maxlength="5000"
@@ -359,12 +421,8 @@
             </div>
         </section>
 
-        {{-- Submit --}}
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <a href="{{ route('executions.show', $execution) }}" wire:navigate
-                class="text-sm font-medium text-slate-500 hover:text-slate-700">
-                ← Review later
-            </a>
+        {{-- Submit (also at bottom when detail is expanded) --}}
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
             <button type="submit"
                 class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-primary-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-400 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                 wire:loading.attr="disabled" wire:target="submit">
@@ -372,7 +430,11 @@
                 <span wire:loading wire:target="submit">Saving…</span>
             </button>
         </div>
+
+            </div>{{-- /x-show="expanded" --}}
+        </div>{{-- /detail x-data --}}
     </form>
+    @endif{{-- /$submitted --}}
 
     {{-- =========================================================
          VERSION HISTORY (collapsed by default — minimal noise)
