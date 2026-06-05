@@ -3,6 +3,7 @@
 namespace App\Domain\Execution\Repositories\Contracts;
 
 use App\Domain\Execution\DTOs\ExecutionPlanData;
+use App\Domain\Execution\DTOs\StrategyOperationalStateData;
 use App\Domain\Execution\Enums\ExecutionEnvironment;
 use App\Domain\Execution\Enums\ExecutionStatus;
 use App\Domain\Execution\Models\StrategyExecution;
@@ -49,4 +50,6 @@ interface StrategyExecutionRepository
      * }
      */
     public function aggregatesForStrategy(int $strategyId, ?ExecutionEnvironment $env = null): array;
+
+    public function operationalStateForStrategy(int $strategyId): StrategyOperationalStateData;
 }

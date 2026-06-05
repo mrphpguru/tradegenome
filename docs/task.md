@@ -1,4 +1,8 @@
 Now that:
+=======
+=======
+# Active task — CAL-1A v2 shipped, awaiting in-anger use
+
 
 * contract-note import is working
 * grouped executions exist

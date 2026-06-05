@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Executions;
 
+use App\Domain\Behavior\Enums\BehavioralSignalSeverity;
 use App\Domain\Behavior\Enums\BehavioralSignalStatus;
 use App\Domain\Behavior\Models\BehavioralSignal;
 use App\Domain\Evidence\Repositories\Contracts\EvidenceRepository;
@@ -52,6 +53,7 @@ class ExecutionReviewForm extends Component
     public ?string $lesson_learned = null;
     public ?string $improvement_intent = null;
     public ?string $freeform_reflection = null;
+    public bool $submitted = false;
 
     /**
      * Per-signal responses keyed by signal_type (BehavioralSignalType enum value):
@@ -96,6 +98,18 @@ class ExecutionReviewForm extends Component
                     'trader_response' => $entry['trader_response'] ?? null,
                     'note'            => $entry['note']            ?? null,
                 ];
+            }
+        }
+
+        if ($version === null) {
+            $execution->load('behavioralSignals');
+            foreach ($execution->behavioralSignals as $signal) {
+                if (in_array($signal->status, [BehavioralSignalStatus::Rejected, BehavioralSignalStatus::Superseded], true)) {
+                    continue;
+                }
+                if (in_array($signal->severity->value, ['critical', 'high'], true)) {
+                    $this->signal_responses[$signal->type->value] ??= ['trader_response' => 'confirmed', 'note' => null];
+                }
             }
         }
     }
@@ -189,8 +203,7 @@ class ExecutionReviewForm extends Component
             freeformReflection:    $validated['freeform_reflection']  ?: null,
         ));
 
-        session()->flash('status', 'Reflection saved.');
-        $this->redirect(route('executions.show', $this->executionId));
+        $this->submitted = true;
     }
 
     public function render(
