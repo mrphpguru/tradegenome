@@ -155,6 +155,42 @@ class ImportTradeDraftsActionTest extends TestCase
         $this->assertSame('execution.closed', $events[1]->event_type);
     }
 
+    public function test_contract_note_row_uses_data_aware_timestamps_and_source(): void
+    {
+        $action = app(ImportTradeDraftsAction::class);
+        $version = $this->makeStrategyVersion();
+
+        $row = new NormalizedRow(
+            symbolRaw: 'NIFTY 23500 CALL 26 MAY NSE',
+            underlying: 'NIFTY', strike: 23500, optType: 'CALL',
+            expiry: CarbonImmutable::parse('2026-05-26', 'Asia/Kolkata'),
+            exchange: 'NSE', product: '',
+            buyQty: 75, buyAvgPrice: '202.80', sellQty: 75, sellAvgPrice: '216.60',
+            realizedPnl: '1035.00', status: 'CLOSE', unparseable: false,
+            unparseableReason: null,
+            openedAt: CarbonImmutable::parse('2026-05-20 09:17:05', 'Asia/Kolkata'),
+            closedAt: CarbonImmutable::parse('2026-05-20 09:45:12', 'Asia/Kolkata'),
+            direction: Direction::Long,
+        );
+
+        $result = $action(
+            drafts: [new ImportTradeDraft('note-long', [new ImportLegDraft($row, Direction::Long)], $version->id)],
+            userId: $version->strategy->user_id,
+            tradingDate: CarbonImmutable::parse('2026-05-20', 'Asia/Kolkata'),
+            source: BrokerSource::KotakNeoContractNote,
+        );
+
+        $execution = StrategyExecution::find($result->strategyExecutionIds[0]);
+        $this->assertSame('kotak_neo_contract_note', $execution->imported_from);
+        $this->assertSame('2026-05-20 09:17:05', $execution->opened_at->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-05-20 09:45:12', $execution->closed_at->format('Y-m-d H:i:s'));
+
+        $legs = TradeLeg::where('strategy_execution_id', $execution->id)->orderBy('executed_at')->get();
+        $this->assertSame('2026-05-20 09:17:05', $legs[0]->executed_at->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-05-20 09:45:12', $legs[1]->executed_at->format('Y-m-d H:i:s'));
+        $this->assertSame('Imported from Kotak Neo contract note', $legs[0]->notes);
+    }
+
     public function test_throws_when_drafts_array_is_empty(): void
     {
         $action = app(ImportTradeDraftsAction::class);

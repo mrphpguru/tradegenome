@@ -34,6 +34,7 @@ The `docs/` folder is the canonical source of truth. There is no README.
 | `docs/SEED_LAYER.md` | **Canonical for the SD-1 seed substrate.** Read before adding a scenario, persona, fixture, or modifying the verifier. |
 | `docs/CANONICAL_SCENARIOS.md` | Per-scenario behavioral specs — read before changing what a scenario asserts. |
 | `docs/IMP-1_BROKER_IMPORT.md` | **Canonical for the IMP-1 Broker Import Workspace.** Read before touching `app/Domain/BrokerImport/` or changing how broker CSVs map onto executions. |
+| `docs/IMP-2_CONTRACT_NOTE_IMPORT.md` | **Canonical for IMP-2 · Secure Contract Note Import (design complete, no code).** Read before adding PDF decryption, contract-note parsing, or fill-aggregation to `app/Domain/BrokerImport/`. |
 | `docs/CAL-1A_PORTFOLIO_CALENDAR.md` | **Canonical for CAL-1A · Portfolio Calendar (design complete, no code).** Read before touching `app/Livewire/Calendar/`, adding a calendar query, or changing how the calendar surface integrates with `AnalyticsService`. |
 | `docs/task.md` | The current phase brief — always check what phase is active before starting work |
 

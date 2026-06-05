@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Domain\BrokerImport\Decryption\Contracts\ContractNoteDecryptor;
+use App\Domain\BrokerImport\Decryption\PdftotextDecryptor;
 use App\Domain\Evidence\Repositories\Contracts\EvidenceRepository;
 use App\Domain\Evidence\Repositories\Eloquent\EloquentEvidenceRepository;
 use App\Domain\Execution\Repositories\Contracts\ExecutionGroupRepository;
@@ -47,7 +49,11 @@ class DomainServiceProvider extends ServiceProvider
 
     public function register(): void
     {
-        //
+        // Config-driven constructor args, so it can't use the $bindings array.
+        $this->app->bind(ContractNoteDecryptor::class, fn () => new PdftotextDecryptor(
+            binaryPath: (string) config('broker_import.pdftotext_path'),
+            timeoutSeconds: (int) config('broker_import.pdftotext_timeout'),
+        ));
     }
 
     public function boot(): void

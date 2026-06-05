@@ -10,6 +10,7 @@ use App\Domain\Insights\Builders\ExecutionVsHistoryBuilder;
 use App\Domain\Insights\Builders\ExpectancyEvolutionBuilder;
 use App\Domain\Insights\Builders\FormErgonomicsBuilder;
 use App\Domain\Insights\Builders\HoldDurationVsHistoryBuilder;
+use App\Domain\Insights\Builders\PlanAdherenceBuilder;
 use App\Domain\Insights\Builders\ReflectionRhythmBuilder;
 use App\Domain\Insights\Builders\ScaleInBehaviorShiftBuilder;
 use App\Domain\Insights\Cards\InsightCard;
@@ -38,6 +39,7 @@ final class InsightService
         private readonly ReflectionRhythmBuilder $reflectionRhythm,
         private readonly EntryRhythmBuilder $entryRhythm,
         private readonly FormErgonomicsBuilder $formErgonomics,
+        private readonly PlanAdherenceBuilder $planAdherence,
     ) {
     }
 
@@ -108,6 +110,25 @@ final class InsightService
             $this->reflectionRhythm->build($user),
             $this->entryRhythm->build($user),
             $this->formErgonomics->build($user),
+        ];
+    }
+
+    /**
+     * Plan-adherence card — rendered on the trader dashboard alongside
+     * the workflow rhythm cards, but on its own 30-day window because
+     * reviewed trades arrive slower than the form actions that feed
+     * the rhythm surface.
+     *
+     * Returned as a list (not a bare card) for parity with the other
+     * surface methods and so the blade can iterate uniformly even when
+     * future iterations split this into multiple cards.
+     *
+     * @return list<InsightCard>
+     */
+    public function forPlanAdherence(User $user): array
+    {
+        return [
+            $this->planAdherence->build($user),
         ];
     }
 }

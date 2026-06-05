@@ -8,6 +8,7 @@ use App\Domain\Analytics\DTOs\CognitionMismatchReportResult;
 use App\Domain\Analytics\DTOs\ExecutionBehaviorReportResult;
 use App\Domain\Analytics\DTOs\OutcomeBaselineResult;
 use App\Domain\Analytics\DTOs\Period;
+use App\Domain\Analytics\DTOs\PlanAdherenceReportResult;
 use App\Domain\Analytics\DTOs\Scope;
 use App\Domain\Analytics\Queries\TradeCardsForDay;
 use App\Domain\Analytics\DTOs\SignalCorrelationReportResult;
@@ -16,6 +17,7 @@ use App\Domain\Analytics\DTOs\WorkflowFrictionReportResult;
 use App\Domain\Analytics\Reports\CognitionMismatchReport;
 use App\Domain\Analytics\Reports\ExecutionBehaviorReport;
 use App\Domain\Analytics\Reports\OutcomeBaselineReport;
+use App\Domain\Analytics\Reports\PlanAdherenceReport;
 use App\Domain\Analytics\Reports\PortfolioCalendarReport;
 use App\Domain\Analytics\Reports\SignalCorrelationReport;
 use App\Domain\Analytics\Reports\StrategyEvolutionReport;
@@ -44,6 +46,7 @@ final class AnalyticsService
         private readonly OutcomeBaselineReport $outcomeBaseline,
         private readonly PortfolioCalendarReport $portfolioCalendar,
         private readonly TradeCardsForDay $tradeCardsForDay,
+        private readonly PlanAdherenceReport $planAdherence,
     ) {
     }
 
@@ -103,5 +106,15 @@ final class AnalyticsService
     public function tradeCardsForDay(string $tradingDate, Scope $scope, string $timezone): array
     {
         return $this->tradeCardsForDay->run($tradingDate, $scope, $timezone);
+    }
+
+    /**
+     * Plan-discipline pulse — share of closed trades that had a written
+     * plan, and (for reviewed trades) share where the trader marked
+     * plan adherence as 'yes'. Powers the AN-2 Plan Adherence card.
+     */
+    public function planAdherence(Period $period, Scope $scope): PlanAdherenceReportResult
+    {
+        return $this->planAdherence->build($period, $scope);
     }
 }

@@ -1,57 +1,219 @@
-# Active task — CAL-1A v2 shipped, awaiting in-anger use
+Now that:
 
-**Status**: CAL-1A v2 (group-aware day panel + group-detail view)
-shipped. Mounted at `/admin/calendar`. **24 calendar tests pass** (15
-v1 + 6 new query + 2 new Livewire + 1 facade). No new tables. The 4
-pre-existing Laravel-13 upgrade test failures remain unrelated and
-unchanged.
+* contract-note import is working
+* grouped executions exist
+* strategy intelligence workspace exists
+* calendar memory exists
+* review infrastructure exists
 
-The canonical spec is `docs/CAL-1A_PORTFOLIO_CALENDAR.md` (v2 section
-is §16). All five v2 decisions confirmed by the user shipped as
-designed: standalone-card label `"NIFTY long"`, drill-down via
-replace-panel + back-link, low-contrast workspace footer link, avg R
-on cards with tooltip, cell copy `"3 trades · 8 legs"` when at least
-one trade idea is multi-leg.
+the next major gap is:
 
-## What changed in v2
+Unified Replay + Reflection Workflow
 
-- **`CalendarDay`** gained `groupCount: int` + `hasMultiLegStructures()`.
-- **`DailyRollupsInMonth`** populates `groupCount` by bucketing on `execution_group_id` (with standalone executions getting unique keys).
-- **`CalendarDayTradeCard`** DTO + **`TradeCardsForDay`** query — bucket closed executions of a day by `execution_group_id`, roll up P&L / avg R / review status / opened-closed range.
-- **`AnalyticsService::tradeCardsForDay()`** — new facade method, single read entry point.
-- **`DayDetailPanel`** rewritten — renders one card per trade idea, clicking opens `GroupDetailView`.
-- **`GroupDetailView`** — new Livewire component, replaces day-panel content. Shows the full structure (across all days, for groups), timeline strip, per-leg accordion, signals rollup, journals, evidence, workspace-link footer. Back-link returns to day view.
-- **Cell + monthly copy** — `"N trades"` always, `"· M legs"` appended only when at least one trade idea on that day/month is multi-leg.
+====================================================
+NEW PHASE
+=========
 
-## Why v2 mattered
+REF-1A — Unified Replay & Reflection Workspace
 
-v1 rendered each leg as its own row in the day panel. A long synthetic NIFTY (CE + PE + hedge) appeared as 3–4 separate "trades." That fragments the trader's memory of the position. v2 honours the existing schema (`ExecutionGroup` → `StrategyExecution` → `TradeLeg`) all the way through the UI — the trader sees the structure as one trade card, the legs are inside, and drilling never leaves the calendar.
+====================================================
+CORE PRODUCT REALIZATION
+========================
 
-## Next — actually trade with it
+TradeGenome is no longer just:
 
-Per the OV-1 doctrine and the CAL-1A spec, **do not start CAL-1B yet**. Log in as `carol@tradegenome.test` and use the calendar as a trader does. Focus on:
+* trade storage
+* analytics
+* journaling
 
-- Are grouped trades visually distinct enough from standalone ones?
-- Does the back-link feel right, or does going back-to-day-back-to-month break flow?
-- Are the timeline-strip side+kind chips legible at narrow widths?
-- Does the per-leg accordion get tapped, or does it stay collapsed by default?
-- Are review-pending callouts at the **card** level useful, or would only the day-level callout be enough?
-- Does the workspace footer link get used, or is it noise?
+It is becoming:
+a trading memory and behavioral reflection system.
 
-## Deliberately out of scope for v2
+But currently the experience is still fragmented:
 
-- No replay player. Timeline is markers, not a scrub-bar.
-- No group-level review (schema unchanged — reviews remain per-leg).
-- No P&L attribution chart inside the group-detail view.
-- No multi-day group view inside the calendar **cell** (the cell anchors on per-day close; the full-structure view lives in `GroupDetailView`).
-- Still no snapshot/rollup tables, no streak counters, no heatmap intensity, no annotations, no year view, no .ics export, no real-time push, no emotion overlays.
+* calendar
+* executions
+* reviews
+* screenshots
+* signals
+* analytics
 
-## When to bump v3
+exist separately.
 
-If after a week of use the friction is:
-- "I want to see the full structure overlaid on the calendar across days" → consider a cell-level "spanning trade" indicator.
-- "I want a group-level review" → schema change, separate proposal.
-- "I want to scrub through the day's timeline" → replay surface, own phase.
-- "I want filter-by-strategy on the calendar" → start of CAL-1B (the Strategy Calendar).
+We now need:
+ONE coherent reflective workspace.
 
-Anything below `"I actually missed it three times"` stays out.
+====================================================
+CORE PRODUCT QUESTION
+=====================
+
+When a trader clicks:
+
+* a calendar day
+* a grouped execution
+* a strategy replay item
+
+they should enter:
+
+a unified replay + reflection environment
+
+WITHOUT losing temporal context.
+
+====================================================
+IMPORTANT UX PRINCIPLES
+=======================
+
+1. Synthetic/multi-leg positions must remain unified
+   Options traders think in:
+
+* structures
+* positions
+* adjustments
+* hedges
+* scaling
+
+NOT isolated fills.
+
+2. Replay should feel narrative
+   The experience should reconstruct:
+
+* thesis
+* entries
+* adjustments
+* mistakes
+* exits
+* emotional flow
+
+NOT just show rows/tables.
+
+3. Trader should not leave context constantly
+   Clicking from:
+   calendar → execution → review
+
+should NOT feel like navigation fragmentation.
+
+Prefer:
+
+* inline expansion
+* slide-over
+* modal replay workspace
+* contextual overlays
+
+4. Reflection should happen near replay
+   The trader should see:
+
+* execution flow
+* screenshots
+* pnl evolution
+* mistakes
+* review fields
+
+together.
+
+====================================================
+PROPOSED WORKSPACE STRUCTURE
+============================
+
+A. Replay Header
+
+* strategy
+* execution type
+* net pnl
+* open/close times
+* review state
+* behavioral markers
+
+B. Timeline Replay
+Chronological grouped flow:
+
+* entries
+* scale-ins
+* hedges
+* partial exits
+* final exits
+
+Visualized as:
+execution story,
+not broker rows.
+
+C. Evidence Layer
+
+* screenshots
+* uploaded charts
+* contract-note references
+* annotations
+
+D. Reflection Layer
+
+* plan vs outcome
+* mistake taxonomy
+* lessons learned
+* emotional state
+* review notes
+
+E. Insight Layer
+
+* behavioral overlays
+* drift observations
+* strategy comparison snippets
+
+====================================================
+VERY IMPORTANT PRODUCT PHILOSOPHY
+=================================
+
+This should feel like:
+reconstructing and understanding a trading decision.
+
+NOT:
+looking at reports.
+
+====================================================
+IMPORTANT RESTRAINTS
+====================
+
+Do NOT:
+
+* create dashboard overload
+* create 20-chart layouts
+* create accounting-style drilldowns
+* overload with metrics
+* add AI commentary yet
+
+Focus on:
+clarity,
+sequence,
+memory,
+and reflection.
+
+====================================================
+HIGH VALUE FOLLOWUPS
+====================
+
+This workspace will later become the foundation for:
+
+* weekly reflection ritual
+* mistake clustering
+* strategy drift analysis
+* plan-vs-outcome tracking
+* behavioral intelligence
+
+====================================================
+REQUEST
+=======
+
+Please propose:
+
+1. Unified replay workspace architecture
+2. Timeline visualization model
+3. Multi-leg/synthetic grouping UX
+4. Modal vs inline vs slide-over approach
+5. Reflection placement strategy
+6. Evidence/screenshot interaction design
+7. Replay narrative hierarchy
+8. Mobile replay ergonomics
+9. Progressive disclosure strategy
+10. What should be visible immediately vs expandable
+
+Do NOT implement yet.
+
+We want to carefully design the first truly coherent reflective trading workspace in the platform.
