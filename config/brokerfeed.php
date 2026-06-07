@@ -55,6 +55,11 @@ return [
         'client_code' => env('SMARTAPI_CLIENT_CODE'),
         'mpin'        => env('SMARTAPI_MPIN'),
         'totp_secret' => env('SMARTAPI_TOTP_SECRET'),
+        // Public scrip master (no key) — source for the MD-1 instrument master.
+        'scrip_master_url' => env(
+            'SMARTAPI_SCRIP_MASTER_URL',
+            'https://margincalculator.angelbroking.com/OpenAPI_File/files/OpenAPIScripMaster.json',
+        ),
     ],
 
     /*

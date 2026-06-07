@@ -112,6 +112,43 @@ def holdings() -> list[dict]:
     return _extract_list(_client().holdings())
 
 
+def scrip_master_paths() -> dict:
+    """Per-segment scrip-master CSV download URLs (+ baseFolder). Kotak tokens differ
+    from other brokers', so this is the source for instrument_master rows with
+    source='kotak'. Laravel downloads + parses the CSVs itself."""
+    return _client().scrip_master()
+
+
+def quotes(instruments: list[dict], quote_type: str | None = None) -> list[dict]:
+    """Live/last-traded quotes for a list of {exchange_segment, instrument_token}.
+    quote_type: ltp | ohlc | market_depth | circuit_limits | all (default all).
+    Normalized to a stable contract; raises on the API's fault envelope."""
+    resp = _client().quotes(instrument_tokens=instruments, quote_type=quote_type or "all")
+    if not isinstance(resp, list):
+        fault = resp.get("fault") if isinstance(resp, dict) else None
+        raise RuntimeError((fault or {}).get("description") or f"quotes error: {resp}")
+    return [_normalize_quote(q) for q in resp]
+
+
+def _normalize_quote(q: dict) -> dict:
+    ohlc = q.get("ohlc") or {}
+    return {
+        "token": str(q.get("exchange_token", "")),
+        "symbol": q.get("display_symbol", ""),
+        "exchange": q.get("exchange", ""),
+        "ltp": _num(q.get("ltp")),
+        "change": _num(q.get("change")),
+        "pct_change": _num(q.get("per_change")),
+        "open": _num(ohlc.get("open")),
+        "high": _num(ohlc.get("high")),
+        "low": _num(ohlc.get("low")),
+        "close": _num(ohlc.get("close")),
+        "volume": _num(q.get("last_volume")),
+        "oi": _num(q.get("open_int")),
+        "updated_at": q.get("lstup_time"),
+    }
+
+
 # --------------------------------------------------------------------------- #
 # Normalization (Kotak raw → stable contract)                                  #
 # --------------------------------------------------------------------------- #

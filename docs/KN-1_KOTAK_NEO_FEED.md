@@ -96,9 +96,16 @@ sidecar holds the live session in memory only; secrets live in `sidecar/.env`
 
 ## 6. Phasing
 
-- **KN-1 (this doc):** sidecar + auth + **executions** (positions/tradebook) → import. ← *building now*
-- **KN-2:** market data (quotes / LTP / option chain) → cockpit market-context tiles.
-- **KN-3:** live websocket (positions / running P&L / quotes) pushed via Redis → live cockpit.
+- **KN-1 (this doc):** sidecar + auth + **executions** (positions/tradebook) → import. ✅ connection verified live 2026-06-07.
+- **KN-2 · live market data — VIABLE on Kotak** (verified against the official Kotak Neo API
+  docs 2026-06-07): **Quotes API** (LTP, current-day OHLC snapshot, market depth, circuit
+  limits) + **NEO Websocket** (streaming scrip/index/depth, ≤200 scrips). Feeds cockpit
+  market-context tiles + forward candle capture.
+- **KN-3 · live websocket** — the same NEO Websocket pushed via Redis → live cockpit.
+- **NOT available from Kotak: HISTORICAL candle time-series.** The Quotes `ohlc` is current-day
+  only. Historical candles (for MFE/MAE on past trades, backtests) must come from **SmartAPI
+  Historical Data** (key-gated) or a **third-party vendor**. See `docs/marketdataarchitecture.md`
+  and [[project-smartapi-key-scope]].
 
 ## 7. Runtime
 

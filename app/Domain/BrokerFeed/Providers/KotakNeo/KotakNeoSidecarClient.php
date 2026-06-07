@@ -56,6 +56,36 @@ final class KotakNeoSidecarClient
         return array_values((array) ($data['trades'] ?? []));
     }
 
+    /**
+     * Per-segment scrip-master CSV download URLs from Kotak (the CSVs themselves are
+     * public; only this paths call needs the Kotak session held by the sidecar).
+     *
+     * @return array<int, string>
+     */
+    public function scripMasterPaths(): array
+    {
+        $data = $this->unwrap($this->http()->timeout(60)->get('/scripmaster'), 'scripmaster');
+
+        return array_values((array) ($data['filesPaths'] ?? []));
+    }
+
+    /**
+     * Live/last-traded quotes for instruments (each ['exchange_segment' => ..,
+     * 'instrument_token' => ..]). Returns the sidecar's normalized quote rows.
+     *
+     * @param  array<int, array{exchange_segment: string, instrument_token: string}>  $instruments
+     * @return array<int, array<string, mixed>>
+     */
+    public function quotes(array $instruments, ?string $quoteType = null): array
+    {
+        $data = $this->unwrap(
+            $this->http()->post('/quotes', ['instruments' => $instruments, 'quote_type' => $quoteType]),
+            'quotes',
+        );
+
+        return array_values((array) ($data['quotes'] ?? []));
+    }
+
     private function http(): PendingRequest
     {
         return Http::baseUrl(rtrim($this->baseUrl, '/'))

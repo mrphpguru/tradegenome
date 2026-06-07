@@ -88,6 +88,33 @@ final class SmartApiClient
         return $this->unwrapList($response, 'tradebook');
     }
 
+    /**
+     * Historical OHLCV candles. `data` is a list of [timestamp, open, high, low,
+     * close, volume] rows. Requires the Historical Data API tier on the key.
+     *
+     * @return array<int, array<int, mixed>>
+     */
+    public function getCandleData(
+        string $jwtToken,
+        string $exchange,
+        string $symbolToken,
+        string $interval,
+        string $fromDate,
+        string $toDate,
+    ): array {
+        $response = Http::withHeaders($this->authHeaders($jwtToken))
+            ->timeout(self::TIMEOUT)
+            ->post($this->url('/rest/secure/angelbroking/historical/v1/getCandleData'), [
+                'exchange'    => $exchange,
+                'symboltoken' => $symbolToken,
+                'interval'    => $interval,
+                'fromdate'    => $fromDate,
+                'todate'      => $toDate,
+            ]);
+
+        return $this->unwrapList($response, 'candles');
+    }
+
     public function logout(string $jwtToken): void
     {
         Http::withHeaders($this->authHeaders($jwtToken))

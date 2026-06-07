@@ -28,6 +28,7 @@ use App\Domain\Journal\Repositories\Contracts\JournalEntryRepository;
 use App\Domain\Journal\Repositories\Eloquent\EloquentJournalEntryRepository;
 use App\Domain\MarketData\Contracts\MarketDataProvider;
 use App\Domain\MarketData\Providers\FakeMarketDataProvider;
+use App\Domain\MarketData\Services\SmartApiScripMasterSource;
 use App\Domain\Preparation\Repositories\Contracts\PreparationRepository;
 use App\Domain\Preparation\Repositories\Eloquent\EloquentPreparationRepository;
 use App\Domain\Strategy\Repositories\Contracts\StrategyRepository;
@@ -48,9 +49,13 @@ class DomainServiceProvider extends ServiceProvider
         TradeRepository::class               => EloquentTradeRepository::class,
         JournalEntryRepository::class        => EloquentJournalEntryRepository::class,
 
-        // Market data seam (MFE/MAE Consumer #1). Fake = no data until a real
-        // candle provider lands (KN-2); MFE/MAE degrades gracefully to null.
+        // Historical-candle seam (MFE/MAE Consumer #1). Fake = no data until a real
+        // candle provider lands (SmartAPI Historical key / vendor); degrades to null.
         MarketDataProvider::class            => FakeMarketDataProvider::class,
+
+        // Live-quote seam (KN-2). Kotak supplies live quotes via the sidecar.
+        \App\Domain\MarketData\Contracts\MarketQuoteProvider::class
+            => \App\Domain\MarketData\Providers\KotakQuoteProvider::class,
 
         // New Strategy / Execution domains (Phase 3)
         StrategyRepository::class            => EloquentStrategyRepository::class,
@@ -86,6 +91,11 @@ class DomainServiceProvider extends ServiceProvider
 
         // SmartAPI config is assembled from config(), so it can't use $bindings.
         $this->app->singleton(SmartApiConfig::class, fn () => SmartApiConfig::fromConfig());
+
+        // MD-1 scrip-master source (public URL from config; no API key).
+        $this->app->singleton(SmartApiScripMasterSource::class, fn () => new SmartApiScripMasterSource(
+            (string) config('brokerfeed.smartapi.scrip_master_url'),
+        ));
 
         // Kotak Neo sidecar client (config-driven constructor args).
         $this->app->singleton(KotakNeoSidecarClient::class, fn () => new KotakNeoSidecarClient(

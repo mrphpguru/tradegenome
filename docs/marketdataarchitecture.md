@@ -756,10 +756,16 @@ and let a real consumer pull each piece into existence.
 
 ## Blocked dependencies
 
-- Kotak market data needs **KN-2** (market data) + **KN-3** (websocket), both still
-  scaffolded/next. SmartAPI market feeds work, but Kotak is the primary broker.
-- See `docs/KN-1_KOTAK_NEO_FEED.md` and `project_smartapi_key_scope` for the key/feed
-  status that gates live market data.
+- **Kotak Neo provides LIVE market data but NOT historical candles** (verified against the
+  official Kotak Neo API docs 2026-06-07): the **Quotes API** (LTP, current-day OHLC snapshot,
+  market depth, circuit limits) and the **NEO Websocket** (streaming scrip/index/depth, ≤200
+  scrips). It has **no historical candle time-series** endpoint — the Quotes `ohlc` is only the
+  *current day's* O/H/L/C, not an intraday or past-date series.
+- **Implication:** **historical** candles — what MFE/MAE on already-closed trades and any
+  backtest need — must come from **SmartAPI Historical Data** (key-gated) or a **third-party
+  vendor** (Polygon / GlobalDataFeeds / TrueData / Dhan). Kotak's *live* feed can supply
+  real-time market context and self-recorded candles **going forward**. See
+  `project_smartapi_key_scope` for the SmartAPI key tiers.
 
 ## Decision still owed by the owner
 
@@ -1174,10 +1180,11 @@ hard invariants. These override the sketch above where they differ.
    phrasing ("stop too tight", "target too conservative", "you should…").
 6. **Data source: on-demand, not a warehouse.** For Consumer #1 we fetch a small, recent
    candle window per closed trade transiently and store only the *derived result* — no
-   candle storage. Broker historical-candle endpoints (SmartAPI `getCandleData`; Kotak
-   via KN-2) cover this; the licensed-vendor decision belongs to MD-3 (backtest
-   warehouse), not here. So Consumer #1 is **not blocked** — build it fake-tested now
-   against a `MarketDataProvider` seam, wire the real provider when KN-2 lands.
+   candle storage. The candle source is **SmartAPI `getCandleData` (Historical Data key)
+   or a third-party data vendor** — Kotak Neo has no market data. The licensed-vendor /
+   larger-history decision belongs to MD-3 (backtest warehouse), not here. Build it
+   fake-tested now against the `MarketDataProvider` seam; wire the real provider once the
+   key (or vendor) is available.
 
 ## Build status
 
@@ -1188,6 +1195,44 @@ hard invariants. These override the sketch above where they differ.
   `PnlCalculator`), `DTOs/MfeMaeResult`, additive nullable columns on
   `strategy_executions`, `ComputeExecutionExcursionAction` (window → provider → analyzer
   → persist; idempotent; graceful null), `executions:compute-excursion` command. ✅
-  Fake-tested; live-pending the real candle provider (KN-2).
+  Fake-tested; live-pending a real candle provider (SmartAPI Historical Data key or a
+  third-party data vendor — Kotak Neo has no market data).
 - **MFE-3/4/5** — review display, descriptive aggregates, AI coaching — not yet built.
+
+## MD-1 Instrument Master — build status (2026-06-07)
+
+Built and populated. The one market-data piece that needed **no API key** (public scrip
+master), so it's the unblocked foundation for both MFE/MAE token resolution and SA-3.
+
+- `instrument_master` table + `InstrumentMaster` model — the canonical join key
+  (`source`, `exchange`, `instrument_token`, `symbol`, `name`, `instrument_type`,
+  `expiry_date`, `strike_price`, `option_type`, `lot_size`, `tick_size`, …). Options live
+  here (no separate `option_contracts` table, per the reconciliation).
+- `ScripMasterImporter` (pure map/filter/idempotent upsert; strike ×100 de-scale, expiry
+  parse, option-type derive), `SmartApiScripMasterSource` (public JSON fetch),
+  `instruments:sync` command (segments default NSE/NFO/BSE/BFO/MCX).
+- `InstrumentResolver` — execution → instrument row (options by underlying+expiry+strike+
+  type via `NseOptionSymbolParser`; else exact trading symbol). This is the seam the real
+  candle provider will call.
+- **Live run (SmartAPI):** 164,905 scrip rows → **120,155 instruments** imported (BFO 41,444 ·
+  NFO 40,540 · MCX 15,801 · BSE 12,718 · NSE 9,652). Tests: `ScripMasterImporterTest` 2 +
+  `InstrumentResolverTest` 3.
+- **Kotak source added (2026-06-07, multi-source).** Kotak tokens differ from SmartAPI's and
+  are needed for live Kotak Quotes/websocket, so a second source feeds the same table with
+  `source='kotak'`, segments stored raw (`nse_cm`/`nse_fo`/…) exactly as the Quotes API expects
+  (`nse_cm|<pSymbol>`). Sidecar `/scripmaster` returns per-segment CSV URLs (session-gated);
+  the public CSVs are downloaded + parsed in Laravel (`KotakScripMasterSource` +
+  `KotakScripMasterImporter`; strike ÷100, expiry from `pScripRefKey`). Command
+  `instruments:sync-kotak`. **Live run: 172,859 Kotak instruments** (nse_fo 91,584 · bse_fo
+  40,957 · mcx_fo 15,425 · bse_cm 12,697 · nse_cm 12,196). Admin browser gained a source
+  filter/column. Tests: `KotakScripMasterImporterTest` 2. This is the prerequisite for KN-2
+  (live Kotak quotes).
+
+**Next for MFE/MAE go-live:** a real `MarketDataProvider` (candle fetch). **Verified blocked
+2026-06-07** — `php artisan smartapi:probe-candles` logs in fine but `getCandleData` returns
+"Invalid API Key": the current key lacks the **Historical Data API** tier (same blocker
+family as the Trading key for positions — see [[project-smartapi-key-scope]]). The resolver +
+master + analyzer + seam are all ready; this needs a **SmartAPI Historical Data key or a
+third-party data vendor** — **Kotak Neo provides no market data**, so there is no Kotak
+candle path. `SmartApiClient::getCandleData()` is built and ready for that key swap.
 

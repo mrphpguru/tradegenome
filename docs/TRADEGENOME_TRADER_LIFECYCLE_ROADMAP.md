@@ -722,10 +722,16 @@ never looks broken.
 Full option-chain/OI is **not** realistically manual. When we automate it,
 the options for an Indian MCX/NSE retail trader are:
 
+> **Correction (2026-06-07, verified vs the official Kotak Neo API docs):** Kotak Neo covers
+> fills **and LIVE market data** (Quotes API + NEO Websocket — LTP / current-day OHLC / depth),
+> but **NOT historical candle time-series.** So "one integration covers fills + *live* data"
+> holds; **historical** candles (backtests, MFE/MAE on past trades) still need SmartAPI
+> Historical Data (key-gated) or a third-party vendor.
+
 | Source | Cost | Notes |
 |---|---|---|
-| **Kotak Neo API** | free w/ account | **Natural fit — IMP-1 already targets Kotak Neo.** One integration covers fills *and* market data. |
-| Dhan / Upstox / Angel One SmartAPI | free tiers | Good algo APIs, option chain + websocket |
+| **Kotak Neo API** | free w/ account | Fills + **live** market data (Quotes + websocket). **No historical candles.** |
+| Dhan / Upstox / Angel One SmartAPI | free tiers | Good algo APIs, option chain + websocket; **historical candles** (key-gated) |
 | Zerodha Kite Connect | ~₹2000/mo | Most mature, paid |
 | Data vendors (TrueData, GDFL) | paid | Dedicated feeds, heavier |
 | NSE public option-chain JSON | "free" | Rate-limited, fragile, ToS-grey — **not recommended** for a product |

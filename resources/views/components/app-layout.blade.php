@@ -49,6 +49,12 @@
                     'active' => request()->routeIs('executions.*'),
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M13 4.5 5 13.5h6.5L11 19.5l8-9h-6.5l.5-6Z"/>',
                 ],
+                [
+                    'label'  => 'Markets',
+                    'href'   => route('markets'),
+                    'active' => request()->routeIs('markets'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3 17l5-5 3 3 4-6 3 4M4 21h16"/>',
+                ],
             ],
         ],
         [
@@ -91,6 +97,21 @@
             ],
         ],
     ];
+
+    // Super-admin-only: global/system data (not user-scoped). Hidden from traders.
+    if ($user?->isSuperAdmin()) {
+        $navGroups[] = [
+            'label' => 'Admin',
+            'items' => [
+                [
+                    'label'  => 'Instruments',
+                    'href'   => route('system.instruments'),
+                    'active' => request()->routeIs('system.instruments'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M4 6h16M4 12h10M4 18h7"/>',
+                ],
+            ],
+        ];
+    }
 @endphp
 
 <!DOCTYPE html>

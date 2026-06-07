@@ -30,6 +30,11 @@ class LoginBody(BaseModel):
     totp: str | None = None
 
 
+class QuotesBody(BaseModel):
+    instruments: list[dict]
+    quote_type: str | None = None
+
+
 @app.get("/health")
 def health() -> dict:
     # Unauthenticated liveness probe (no secrets revealed).
@@ -90,3 +95,21 @@ def get_holdings() -> dict:
     except Exception as exc:
         logger.exception("holdings failed")
         raise HTTPException(status_code=502, detail=f"holdings failed: {exc}")
+
+
+@app.get("/scripmaster", dependencies=[Depends(require_secret)])
+def get_scripmaster() -> dict:
+    try:
+        return neo_client.scrip_master_paths()
+    except Exception as exc:
+        logger.exception("scripmaster failed")
+        raise HTTPException(status_code=502, detail=f"scripmaster failed: {exc}")
+
+
+@app.post("/quotes", dependencies=[Depends(require_secret)])
+def get_quotes(body: QuotesBody) -> dict:
+    try:
+        return {"quotes": neo_client.quotes(body.instruments, body.quote_type)}
+    except Exception as exc:
+        logger.exception("quotes failed")
+        raise HTTPException(status_code=502, detail=f"quotes failed: {exc}")
