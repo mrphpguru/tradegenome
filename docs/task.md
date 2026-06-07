@@ -1,219 +1,529 @@
-Now that:
+# TradeGenome Trader Lifecycle Roadmap
 
-* contract-note import is working
-* grouped executions exist
-* strategy intelligence workspace exists
-* calendar memory exists
-* review infrastructure exists
+## Vision
 
-the next major gap is:
+TradeGenome is not a trading platform.
 
-Unified Replay + Reflection Workflow
+TradeGenome is an Execution Intelligence Platform that helps traders:
 
-====================================================
-NEW PHASE
-=========
+* Prepare better
+* Execute better
+* Learn faster
+* Eliminate mistakes
+* Build repeatable profitability
 
-REF-1A — Unified Replay & Reflection Workspace
+The goal is to create a digital trading coach that evaluates every decision a trader makes.
 
-====================================================
-CORE PRODUCT REALIZATION
-========================
+---
 
-TradeGenome is no longer just:
+# Phase 1 — Core Trading Foundation
 
-* trade storage
-* analytics
-* journaling
+Status: In Progress
 
-It is becoming:
-a trading memory and behavioral reflection system.
+## Objective
 
-But currently the experience is still fragmented:
+Create a complete execution lifecycle.
 
-* calendar
-* executions
-* reviews
-* screenshots
-* signals
-* analytics
+## Modules
 
-exist separately.
+### Strategy Management
 
-We now need:
-ONE coherent reflective workspace.
+* Strategy
+* Strategy Version
+* Rules
+* Entry Criteria
+* Exit Criteria
 
-====================================================
-CORE PRODUCT QUESTION
-=====================
+### Execution Management
 
-When a trader clicks:
+* Strategy Execution
+* Trade Legs
+* Entry Tracking
+* Exit Tracking
+* Position Sizing
 
-* a calendar day
-* a grouped execution
-* a strategy replay item
+### Journal System
 
-they should enter:
+* Trade Notes
+* Pre-trade Notes
+* Post-trade Notes
 
-a unified replay + reflection environment
+### Evidence System
 
-WITHOUT losing temporal context.
+* Screenshots
+* Charts
+* Documents
+* Videos
 
-====================================================
-IMPORTANT UX PRINCIPLES
-=======================
+### Analytics
 
-1. Synthetic/multi-leg positions must remain unified
-   Options traders think in:
+* Win Rate
+* Profit Factor
+* Expectancy
+* Drawdown
 
-* structures
-* positions
-* adjustments
-* hedges
-* scaling
+### AI Insights
 
-NOT isolated fills.
+* Trade Review
+* Mistake Detection
+* Behavioral Analysis
 
-2. Replay should feel narrative
-   The experience should reconstruct:
+## Success Criteria
 
-* thesis
-* entries
-* adjustments
-* mistakes
-* exits
-* emotional flow
+Trader can record and review every trade.
 
-NOT just show rows/tables.
+---
 
-3. Trader should not leave context constantly
-   Clicking from:
-   calendar → execution → review
+# Phase 2 — Market Preparation Engine
 
-should NOT feel like navigation fragmentation.
+## Objective
 
-Prefer:
+Capture trader thinking before market opens.
 
-* inline expansion
-* slide-over
-* modal replay workspace
-* contextual overlays
+## New Module
 
-4. Reflection should happen near replay
-   The trader should see:
+Daily Market Preparation
 
-* execution flow
-* screenshots
-* pnl evolution
-* mistakes
-* review fields
+### Data Collected
 
-together.
+#### News Summary
 
-====================================================
-PROPOSED WORKSPACE STRUCTURE
-============================
+* Global Markets
+* Economic Events
+* RBI News
+* FII/DII Activity
+* Sector News
+* Commodity News
 
-A. Replay Header
+#### Market Bias
 
-* strategy
-* execution type
-* net pnl
-* open/close times
-* review state
-* behavioral markers
+Options:
 
-B. Timeline Replay
-Chronological grouped flow:
+* Bullish
+* Bearish
+* Neutral
 
-* entries
-* scale-ins
-* hedges
-* partial exits
-* final exits
+Confidence:
 
-Visualized as:
-execution story,
-not broker rows.
+* 20%
+* 40%
+* 60%
+* 80%
+* 100%
 
-C. Evidence Layer
+#### Key Levels
 
-* screenshots
-* uploaded charts
-* contract-note references
-* annotations
+* Support
+* Resistance
+* Previous Day High
+* Previous Day Low
+* Weekly High
+* Weekly Low
 
-D. Reflection Layer
+#### Watchlist
 
-* plan vs outcome
-* mistake taxonomy
-* lessons learned
-* emotional state
-* review notes
+* Nifty
+* Bank Nifty
+* Natural Gas
+* Crude Oil
+* Gold
+* Silver
 
-E. Insight Layer
+### Database
 
-* behavioral overlays
-* drift observations
-* strategy comparison snippets
+daily_market_preparations
 
-====================================================
-VERY IMPORTANT PRODUCT PHILOSOPHY
-=================================
+### Success Criteria
 
-This should feel like:
-reconstructing and understanding a trading decision.
+Every trading day starts with a documented plan.
 
-NOT:
-looking at reports.
+---
 
-====================================================
-IMPORTANT RESTRAINTS
-====================
+# Phase 3 — Derivatives Intelligence
 
-Do NOT:
+## Objective
 
-* create dashboard overload
-* create 20-chart layouts
-* create accounting-style drilldowns
-* overload with metrics
-* add AI commentary yet
+Understand market positioning.
 
-Focus on:
-clarity,
-sequence,
-memory,
-and reflection.
+## Modules
 
-====================================================
-HIGH VALUE FOLLOWUPS
-====================
+### Option Chain Analysis
 
-This workspace will later become the foundation for:
+Capture:
 
-* weekly reflection ritual
-* mistake clustering
-* strategy drift analysis
-* plan-vs-outcome tracking
-* behavioral intelligence
+* CE OI
+* PE OI
+* CE Change OI
+* PE Change OI
+* Max Pain
 
-====================================================
-REQUEST
-=======
+### PCR Analysis
 
-Please propose:
+Track:
 
-1. Unified replay workspace architecture
-2. Timeline visualization model
-3. Multi-leg/synthetic grouping UX
-4. Modal vs inline vs slide-over approach
-5. Reflection placement strategy
-6. Evidence/screenshot interaction design
-7. Replay narrative hierarchy
-8. Mobile replay ergonomics
-9. Progressive disclosure strategy
-10. What should be visible immediately vs expandable
+* Daily PCR
+* Historical PCR
 
-Do NOT implement yet.
+### Open Interest Analysis
 
-We want to carefully design the first truly coherent reflective trading workspace in the platform.
+Detect:
+
+* Long Build-up
+* Short Build-up
+* Long Unwinding
+* Short Covering
+
+### AI Output
+
+Generate:
+
+* Market Sentiment
+* Important Strikes
+* Expected Range
+
+## Success Criteria
+
+Trader understands where smart money is positioned.
+
+---
+
+# Phase 4 — Liquidity Mapping Engine
+
+## Objective
+
+Identify where price is likely to move.
+
+## Concepts
+
+### Liquidity Pools
+
+* Previous Day High
+* Previous Day Low
+* Weekly High
+* Weekly Low
+
+### ICT Concepts
+
+* Fair Value Gap
+* Order Block
+* Breaker Block
+* Market Structure Shift
+
+### Market Profile
+
+* Value Area High
+* Value Area Low
+* Point of Control
+
+### Volume Analysis
+
+* High Volume Node
+* Low Volume Node
+
+## Success Criteria
+
+Trader identifies probable targets before entering.
+
+---
+
+# Phase 5 — Trade Planning Engine
+
+## Objective
+
+Create scenario-based trading plans.
+
+### Scenario A
+
+Bullish
+
+Conditions:
+
+* Bias Bullish
+* OI Bullish
+* Price Above Support
+
+### Scenario B
+
+Bearish
+
+Conditions:
+
+* Bias Bearish
+* OI Bearish
+* Structure Weak
+
+### Scenario C
+
+No Trade
+
+Conditions:
+
+* Low Conviction
+* Choppy Market
+
+### Store
+
+* Entry
+* Stop Loss
+* Target
+* Risk Reward
+
+## Success Criteria
+
+Trader never enters without a plan.
+
+---
+
+# Phase 6 — Execution Intelligence
+
+## Objective
+
+Track execution quality.
+
+## Pre-Trade Checklist
+
+### Checklist Items
+
+* Bias Confirmed
+* Trend Confirmed
+* Liquidity Identified
+* Risk Calculated
+* Position Size Valid
+
+### Score
+
+0–100
+
+## During Trade
+
+Track:
+
+* Entry Time
+* Exit Time
+* MFE
+* MAE
+* R Multiple
+
+## Success Criteria
+
+Every trade has measurable execution quality.
+
+---
+
+# Phase 7 — Behavioral Intelligence
+
+## Objective
+
+Understand trader psychology.
+
+### Emotions
+
+Before Trade
+
+* Fear
+* Confidence
+* FOMO
+* Greed
+
+During Trade
+
+* Anxiety
+* Hope
+* Frustration
+
+After Trade
+
+* Satisfaction
+* Regret
+* Revenge
+
+### AI Detection
+
+Detect:
+
+* Overtrading
+* Revenge Trading
+* FOMO Entries
+* Early Exit
+* Late Exit
+
+## Success Criteria
+
+Behavior patterns become measurable.
+
+---
+
+# Phase 8 — AI Trade Review
+
+## Objective
+
+Automate professional trade reviews.
+
+### Compare
+
+Plan vs Actual
+
+Example
+
+Plan:
+Bullish
+
+Execution:
+Short Position
+
+AI Finding:
+Bias Violation
+
+### Risk Review
+
+Planned Risk:
+₹1000
+
+Actual Risk:
+₹2500
+
+AI Finding:
+Risk Violation
+
+### Output
+
+* Strengths
+* Weaknesses
+* Mistakes
+* Suggestions
+
+## Success Criteria
+
+AI acts like a trading mentor.
+
+---
+
+# Phase 9 — Daily Trading Scorecard
+
+## Objective
+
+Measure process quality.
+
+### Categories
+
+Preparation
+Execution
+Risk Management
+Discipline
+Psychology
+
+### Final Score
+
+0–100
+
+### Example
+
+Preparation      9/10
+Execution        8/10
+Risk             10/10
+Discipline       6/10
+Psychology       7/10
+
+Overall          80%
+
+## Success Criteria
+
+Focus shifts from P&L to process quality.
+
+---
+
+# Phase 10 — Weekly AI Coach
+
+## Objective
+
+Provide long-term improvement.
+
+### Weekly Report
+
+Trades Taken
+Win Rate
+Profit Factor
+Expectancy
+Average R
+
+### AI Analysis
+
+Best Setup
+Worst Setup
+
+Most Expensive Mistake
+
+Most Profitable Behavior
+
+### Recommendations
+
+Remove Weak Strategies
+
+Increase High-Performance Setups
+
+Reduce Mistakes
+
+## Success Criteria
+
+Trader improves every week.
+
+---
+
+# Phase 11 — Strategy Genome Engine
+
+## Objective
+
+Discover what actually works.
+
+### Analyze
+
+Strategy
+Market Condition
+Time of Day
+Day of Week
+Volatility
+
+### AI Findings
+
+Best Conditions
+
+Worst Conditions
+
+Most Profitable Setup
+
+Least Profitable Setup
+
+## Success Criteria
+
+Trader knows exactly when to trade.
+
+---
+
+# Phase 12 — Trader Digital Twin
+
+Ultimate Vision
+
+AI learns:
+
+* How trader thinks
+* How trader behaves
+* What mistakes repeat
+* Which setups work
+
+The system becomes a personal trading coach.
+
+Input:
+Market + Trader Behavior
+
+Output:
+Real-Time Guidance
+
+Examples:
+
+"Skip this trade. Similar trades lose 73% of the time."
+
+"Your last 5 revenge trades lost money."
+
+"Your highest expectancy setup is currently active."
+
+This becomes the core TradeGenome moat.

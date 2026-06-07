@@ -7,6 +7,7 @@ use App\Domain\Evidence\Models\ExecutionEvidence;
 use App\Domain\Execution\DTOs\ReplayPlanComparison;
 use App\Domain\Execution\DTOs\ReplayReflection;
 use App\Domain\Execution\DTOs\ReplayTimelineEvent;
+use App\Domain\Execution\DTOs\ReplayTradePlanComparison;
 use App\Domain\Execution\DTOs\ReplayWorkspace;
 use App\Domain\Execution\Enums\LegKind;
 use App\Domain\Execution\Models\ExecutionGroup;
@@ -131,6 +132,7 @@ final class ReplayWorkspaceForTrade
             evidence: $evidence,
             reflection: $this->reflection($executions, $journals, $reviewedLegCount),
             planComparisons: $this->planComparisons($executions),
+            tradePlanComparison: $this->tradePlanComparison($executions),
         );
     }
 
@@ -146,6 +148,8 @@ final class ReplayWorkspaceForTrade
             'executionReview.currentVersion',
             'evidence',
             'journalEntry',
+            'tradePlan.scenarios',
+            'tradePlan.dailyPreparation',
         ];
     }
 
@@ -355,6 +359,80 @@ final class ReplayWorkspaceForTrade
             })
             ->filter(fn (ReplayPlanComparison $comparison) => $comparison->hasAnything())
             ->values();
+    }
+
+    /**
+     * The morning Preparation plan this trade idea was taken against, beside
+     * its realized outcome. Null when no execution in the replay is linked to
+     * a plan. The "scenario you traded" is the priced scenario whose entry is
+     * closest to your actual fill (falling back to the bias-matching one).
+     *
+     * @param Collection<int, StrategyExecution> $executions
+     */
+    private function tradePlanComparison(Collection $executions): ?ReplayTradePlanComparison
+    {
+        $plan = $executions
+            ->map(fn (StrategyExecution $execution) => $execution->tradePlan)
+            ->filter()
+            ->first();
+
+        if ($plan === null) {
+            return null;
+        }
+
+        $openingLegs = $executions->flatMap(
+            fn (StrategyExecution $execution) => $execution->legs->filter(
+                fn (TradeLeg $leg) => $leg->kind?->isOpening() ?? false,
+            ),
+        );
+        $actualEntry = $this->weightedEntry($openingLegs);
+
+        $scenario = $this->chosenScenario($plan, $actualEntry);
+
+        $rValues = $executions
+            ->filter(fn (StrategyExecution $execution) => $execution->realized_r !== null)
+            ->map(fn (StrategyExecution $execution) => (float) $execution->realized_r);
+
+        return new ReplayTradePlanComparison(
+            tradePlanId:       $plan->id,
+            symbol:            (string) $plan->symbol,
+            prepDateLabel:     $plan->dailyPreparation?->prep_date?->format('M j'),
+            biasLabel:         $plan->bias?->label(),
+            conviction:        $plan->conviction,
+            scenarioTypeLabel: $scenario?->type?->label(),
+            plannedEntry:      $this->fmt($scenario?->entry),
+            plannedStop:       $this->fmt($scenario?->stop),
+            plannedTarget:     $this->fmt($scenario?->target),
+            plannedRiskReward: $scenario?->riskReward(),
+            actualEntry:       $actualEntry,
+            realizedPnl:       $this->fmt($executions->sum(fn (StrategyExecution $execution) => (float) $execution->realized_pnl)),
+            realizedR:         $rValues->isEmpty() ? null : $this->fmt((string) $rValues->average()),
+            followedPlanLabel: $this->followedPlanRollup($this->submittedVersions($executions)),
+        );
+    }
+
+    /**
+     * Pick the priced scenario the trader actually traded: closest entry to
+     * the realized fill, else the one matching the plan's bias, else the first.
+     */
+    private function chosenScenario(mixed $plan, ?string $actualEntry): mixed
+    {
+        $priced = $plan->scenarios->filter(fn ($scenario) => $scenario->entry !== null);
+
+        if ($priced->isEmpty()) {
+            return null;
+        }
+
+        if ($actualEntry !== null) {
+            $target = (float) str_replace(',', '', $actualEntry);
+
+            return $priced
+                ->sortBy(fn ($scenario) => abs((float) $scenario->entry - $target))
+                ->first();
+        }
+
+        return $priced->first(fn ($scenario) => $scenario->type?->value === $plan->bias?->value)
+            ?? $priced->first();
     }
 
     /**

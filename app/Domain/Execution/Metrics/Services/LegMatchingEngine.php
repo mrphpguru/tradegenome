@@ -29,8 +29,14 @@ final class LegMatchingEngine
             $quantity = (string) $leg->quantity;
             $price = (string) $leg->price;
 
-            if (bccomp($quantity, '0', self::SCALE) <= 0) {
+            $quantitySign = bccomp($quantity, '0', self::SCALE);
+            if ($quantitySign < 0) {
                 throw new DomainException('Trade leg quantity must be greater than zero.');
+            }
+            // A zero-size fill carries no position — skip it rather than fail
+            // the whole match (and the review/replay surfaces that read it).
+            if ($quantitySign === 0) {
+                continue;
             }
 
             if ($kind->isOpening()) {

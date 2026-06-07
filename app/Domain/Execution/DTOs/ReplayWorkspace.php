@@ -45,6 +45,7 @@ final readonly class ReplayWorkspace
         public Collection $evidence,
         public ?ReplayReflection $reflection = null,
         public Collection $planComparisons = new Collection(),
+        public ?ReplayTradePlanComparison $tradePlanComparison = null,
     ) {}
 
     public function hasReviewGap(): bool

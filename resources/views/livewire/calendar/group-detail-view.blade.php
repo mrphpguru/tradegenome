@@ -260,6 +260,71 @@
         @endif
 
         {{-- ============================================
+             Morning plan vs outcome — the Preparation TradePlan this trade
+             idea was taken against, beside its realized result. States both
+             sides; never scores the gap.
+             ============================================ --}}
+        @if ($tradePlanComparison)
+            @php $tp = $tradePlanComparison; @endphp
+            <div class="border-t border-slate-100 px-5 py-3">
+                <div class="mb-2 flex items-center justify-between gap-2">
+                    <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Morning plan vs outcome</p>
+                    @if ($tp->prepDateLabel)
+                        <span class="text-[10px] text-slate-400">planned {{ $tp->prepDateLabel }}</span>
+                    @endif
+                </div>
+
+                <div class="rounded-md border border-indigo-100 bg-indigo-50/40 p-3">
+                    <div class="mb-2 flex flex-wrap items-center gap-1.5 text-[10px]">
+                        <span class="font-semibold text-slate-800">{{ $tp->symbol }}</span>
+                        @if ($tp->biasLabel)
+                            <span class="rounded bg-white px-1.5 py-0.5 text-slate-600">bias · {{ $tp->biasLabel }}</span>
+                        @endif
+                        @if ($tp->conviction)
+                            <span class="rounded bg-white px-1.5 py-0.5 text-slate-600">conviction · {{ $tp->conviction }}%</span>
+                        @endif
+                        @if ($tp->scenarioTypeLabel)
+                            <span class="rounded bg-white px-1.5 py-0.5 text-slate-600">scenario · {{ $tp->scenarioTypeLabel }}</span>
+                        @endif
+                        @if ($tp->followedPlanLabel)
+                            <span class="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">plan followed · {{ $tp->followedPlanLabel }}</span>
+                        @endif
+                    </div>
+
+                    @if ($tp->hasPlannedLevels())
+                        <div class="grid grid-cols-[auto_1fr_1fr] gap-x-3 gap-y-1 text-[11px]">
+                            <span></span>
+                            <span class="text-[10px] uppercase tracking-wide text-slate-400">Planned</span>
+                            <span class="text-[10px] uppercase tracking-wide text-slate-400">Outcome</span>
+
+                            <span class="text-slate-500">Entry</span>
+                            <span class="font-mono text-slate-700 tabular-nums">{{ $tp->plannedEntry ?? '—' }}</span>
+                            <span class="font-mono text-slate-700 tabular-nums">{{ $tp->actualEntry ?? '—' }}</span>
+
+                            <span class="text-slate-500">Stop</span>
+                            <span class="font-mono text-slate-700 tabular-nums">{{ $tp->plannedStop ?? '—' }}</span>
+                            <span class="font-mono text-slate-400 tabular-nums">—</span>
+
+                            <span class="text-slate-500">Target</span>
+                            <span class="font-mono text-slate-700 tabular-nums">{{ $tp->plannedTarget ?? '—' }}</span>
+                            <span class="font-mono text-slate-400 tabular-nums">—</span>
+
+                            <span class="text-slate-500">Reward:risk</span>
+                            <span class="font-mono text-slate-700 tabular-nums">{{ $tp->plannedRiskReward ? $tp->plannedRiskReward.'R' : '—' }}</span>
+                            <span class="font-mono text-slate-700 tabular-nums">{{ $tp->realizedR ? $tp->realizedR.'R' : '—' }}</span>
+
+                            <span class="text-slate-500">Result</span>
+                            <span class="font-mono text-slate-400 tabular-nums">—</span>
+                            <span class="font-mono tabular-nums {{ $tp->realizedPnl !== null && (float) str_replace(',', '', $tp->realizedPnl) < 0 ? 'text-rose-600' : 'text-emerald-600' }}">{{ $tp->realizedPnl ?? '—' }}</span>
+                        </div>
+                    @else
+                        <p class="text-[11px] text-slate-500">No price levels were set on this plan — bias and conviction only.</p>
+                    @endif
+                </div>
+            </div>
+        @endif
+
+        {{-- ============================================
              Plan vs Outcome — accountability ("Did I follow my plan?")
              Compact placeholder: states planned vs actual, never scores the gap.
              ============================================ --}}

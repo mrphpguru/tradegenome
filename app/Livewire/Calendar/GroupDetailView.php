@@ -51,6 +51,7 @@ class GroupDetailView extends Component
             'evidenceGroups'  => $workspace->evidenceByCategory(),
             'reflection'      => $workspace->reflection,
             'planComparisons' => $workspace->planComparisons,
+            'tradePlanComparison' => $workspace->tradePlanComparison,
             'workspaceHref'   => $workspace->workspaceHref,
             'workspaceLabel'  => $workspace->workspaceLabel,
         ]);

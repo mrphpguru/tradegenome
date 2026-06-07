@@ -1,0 +1,10 @@
+# Kotak Neo broker sidecar (KN-1). Python 3.10–3.13 (the SDK has no 3.14 wheels).
+# Plain uvicorn (NOT uvicorn[standard]): the Kotak SDK pins websockets==8.1, which
+# conflicts with standard's websockets>=10.4 and breaks uvicorn's WS auto-loader.
+# The sidecar is REST-only, so run it with `--ws none` (see README / composer dev:kotak).
+fastapi==0.115.*
+uvicorn==0.32.*
+pyotp==2.9.*
+python-dotenv==1.0.*
+# Official Kotak Neo SDK (pinned). If the tag moves, bump it here.
+neo_api_client @ git+https://github.com/Kotak-Neo/Kotak-neo-api-v2.git@v2.0.1

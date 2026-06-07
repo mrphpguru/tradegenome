@@ -1,0 +1,92 @@
+"""Kotak Neo broker sidecar (FastAPI).
+
+Internal service. Every endpoint requires the shared secret in the
+`X-Sidecar-Key` header — only Laravel knows it. Run with:
+
+    uvicorn main:app --host 127.0.0.1 --port 8765
+"""
+from __future__ import annotations
+
+import logging
+
+from fastapi import Depends, FastAPI, Header, HTTPException
+from pydantic import BaseModel
+
+import neo_client
+from config import config
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("kotak-sidecar")
+
+app = FastAPI(title="TradeGenome Kotak Neo sidecar", version="KN-1")
+
+
+def require_secret(x_sidecar_key: str | None = Header(default=None)) -> None:
+    if not config.SHARED_SECRET or x_sidecar_key != config.SHARED_SECRET:
+        raise HTTPException(status_code=401, detail="bad or missing X-Sidecar-Key")
+
+
+class LoginBody(BaseModel):
+    totp: str | None = None
+
+
+@app.get("/health")
+def health() -> dict:
+    # Unauthenticated liveness probe (no secrets revealed).
+    return {"ok": True, "service": "kotak-sidecar", "phase": "KN-1"}
+
+
+@app.post("/session/login", dependencies=[Depends(require_secret)])
+def session_login(body: LoginBody) -> dict:
+    try:
+        return neo_client.login(totp_override=body.totp)
+    except Exception as exc:
+        logger.exception("login failed")
+        raise HTTPException(status_code=400, detail=f"login failed: {exc}")
+
+
+@app.get("/session/status", dependencies=[Depends(require_secret)])
+def session_status() -> dict:
+    return neo_client.status()
+
+
+@app.post("/session/logout", dependencies=[Depends(require_secret)])
+def session_logout() -> dict:
+    neo_client.logout()
+    return {"connected": False}
+
+
+@app.get("/positions", dependencies=[Depends(require_secret)])
+def get_positions(raw: bool = False) -> dict:
+    try:
+        return {"positions": neo_client.positions(raw=raw)}
+    except Exception as exc:
+        logger.exception("positions failed")
+        raise HTTPException(status_code=502, detail=f"positions failed: {exc}")
+
+
+@app.get("/tradebook", dependencies=[Depends(require_secret)])
+def get_tradebook(raw: bool = False) -> dict:
+    try:
+        return {"trades": neo_client.tradebook(raw=raw)}
+    except Exception as exc:
+        logger.exception("tradebook failed")
+        raise HTTPException(status_code=502, detail=f"tradebook failed: {exc}")
+
+
+@app.get("/orderbook", dependencies=[Depends(require_secret)])
+def get_orderbook() -> dict:
+    try:
+        return {"orders": neo_client.orderbook()}
+    except Exception as exc:
+        logger.exception("orderbook failed")
+        raise HTTPException(status_code=502, detail=f"orderbook failed: {exc}")
+
+
+@app.get("/holdings", dependencies=[Depends(require_secret)])
+def get_holdings() -> dict:
+    try:
+        return {"holdings": neo_client.holdings()}
+    except Exception as exc:
+        logger.exception("holdings failed")
+        raise HTTPException(status_code=502, detail=f"holdings failed: {exc}")

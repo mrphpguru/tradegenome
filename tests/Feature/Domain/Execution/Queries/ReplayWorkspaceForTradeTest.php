@@ -20,6 +20,9 @@ use App\Domain\Execution\Models\StrategyExecution;
 use App\Domain\Execution\Models\TradeLeg;
 use App\Domain\Execution\Queries\ReplayWorkspaceForTrade;
 use App\Domain\Journal\Models\JournalEntry;
+use App\Domain\Preparation\Models\DailyPreparation;
+use App\Domain\Preparation\Models\TradePlan;
+use App\Domain\Preparation\Models\TradePlanScenario;
 use App\Domain\Review\Models\ExecutionReview;
 use App\Domain\Review\Models\ExecutionReviewVersion;
 use App\Domain\Strategy\Models\Strategy;
@@ -196,6 +199,74 @@ class ReplayWorkspaceForTradeTest extends TestCase
         $this->assertSame('50', $plan->plannedQuantity);
         $this->assertSame('100.50', $plan->actualEntry);
         $this->assertSame('50', $plan->actualQuantity);
+    }
+
+    public function test_morning_trade_plan_comparison_pairs_plan_with_outcome(): void
+    {
+        $prep = DailyPreparation::create([
+            'user_id'         => $this->user->id,
+            'prep_date'       => '2026-05-10',
+            'market_bias'     => 'bullish',
+            'bias_confidence' => 60,
+        ]);
+        $plan = TradePlan::create([
+            'daily_preparation_id' => $prep->id,
+            'user_id'              => $this->user->id,
+            'symbol'               => 'NIFTY',
+            'market'               => Market::NSE->value,
+            'bias'                 => 'bullish',
+            'conviction'           => 60,
+        ]);
+        // Two scenarios — the bullish one (entry 100) is closest to the fill.
+        TradePlanScenario::create([
+            'trade_plan_id' => $plan->id, 'user_id' => $this->user->id,
+            'type' => 'bearish', 'entry' => '80', 'stop' => '85', 'target' => '70', 'sort_order' => 0,
+        ]);
+        TradePlanScenario::create([
+            'trade_plan_id' => $plan->id, 'user_id' => $this->user->id,
+            'type' => 'bullish', 'entry' => '100', 'stop' => '95', 'target' => '110', 'sort_order' => 1,
+        ]);
+
+        $execution = StrategyExecution::create([
+            'user_id'             => $this->user->id,
+            'strategy_version_id' => $this->version->id,
+            'trade_plan_id'       => $plan->id,
+            'symbol'              => 'NIFTY',
+            'market'              => Market::NSE->value,
+            'direction'           => Direction::Long->value,
+            'status'              => ExecutionStatus::Closed->value,
+            'realized_pnl'        => '120',
+            'realized_r'          => '2.00',
+            'planned_at'          => $this->local('2026-05-10 09:00:00'),
+            'opened_at'           => $this->local('2026-05-10 09:20:00'),
+            'closed_at'           => $this->local('2026-05-10 10:00:00'),
+        ]);
+        $this->leg($execution, LegKind::Entry, LegSide::Buy, '2026-05-10 09:20:00');
+
+        $tp = $this->query()->run('e:'.$execution->id, '2026-05-10', $this->user->id, $this->tz)->tradePlanComparison;
+
+        $this->assertNotNull($tp);
+        $this->assertSame('NIFTY', $tp->symbol);
+        $this->assertSame('Bullish', $tp->biasLabel);
+        $this->assertSame(60, $tp->conviction);
+        $this->assertSame('Bullish', $tp->scenarioTypeLabel);
+        $this->assertSame('100.00', $tp->plannedEntry);
+        $this->assertSame('95.00', $tp->plannedStop);
+        $this->assertSame('110.00', $tp->plannedTarget);
+        $this->assertSame('2.00', $tp->plannedRiskReward);
+        $this->assertSame('100.50', $tp->actualEntry);
+        $this->assertSame('120.00', $tp->realizedPnl);
+        $this->assertSame('2.00', $tp->realizedR);
+    }
+
+    public function test_no_trade_plan_comparison_when_execution_is_unlinked(): void
+    {
+        $execution = $this->closedExecution('2026-05-10 10:00:00', '90', 'BANKNIFTY');
+        $this->leg($execution, LegKind::Entry, LegSide::Buy, '2026-05-10 09:20:00');
+
+        $workspace = $this->query()->run('e:'.$execution->id, '2026-05-10', $this->user->id, $this->tz);
+
+        $this->assertNull($workspace->tradePlanComparison);
     }
 
     public function test_review_gap_rolls_up_for_grouped_trade(): void

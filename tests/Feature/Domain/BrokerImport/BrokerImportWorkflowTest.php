@@ -84,6 +84,46 @@ class BrokerImportWorkflowTest extends TestCase
         }
     }
 
+    public function test_reimporting_the_same_csv_flags_every_row_already_imported(): void
+    {
+        $user = User::factory()->create();
+        $version = $this->makeVersion($user);
+        $this->actingAs($user);
+
+        $csv = file_get_contents(base_path('docs/Positions.csv'));
+
+        // First import — compose all rows and commit.
+        $first = Livewire::test(BrokerImportWorkflow::class)
+            ->set('tradingDate', '2026-05-20')
+            ->set('csvFile', UploadedFile::fake()->createWithContent('positions.csv', $csv))
+            ->call('parseAndContinue')
+            ->call('autoPairByStrike');
+        foreach (range(0, 3) as $i) {
+            $first->call('setTradeStrategy', $i, (string) $version->id);
+        }
+        $first->call('import')->assertSet('step', 'done');
+
+        $this->assertSame(8, StrategyExecution::where('user_id', $user->id)->whereNotNull('dedup_key')->count());
+
+        // Second upload of the identical file — every row is already imported.
+        $second = Livewire::test(BrokerImportWorkflow::class)
+            ->set('tradingDate', '2026-05-20')
+            ->set('csvFile', UploadedFile::fake()->createWithContent('positions.csv', $csv))
+            ->call('parseAndContinue')
+            ->assertSet('step', 'compose')
+            ->assertSee('Nothing new to import')
+            ->assertSee('already imported');
+
+        foreach ($second->get('parsedRows') as $row) {
+            $this->assertTrue($row['already_imported'], "{$row['symbol_raw']} should be flagged already imported");
+        }
+
+        // Composing from already-imported rows yields nothing, so no second batch.
+        $second->set('selectedRowIndexes', [0, 1, 2, 3, 4, 5, 6, 7])->call('newTradeFromSelected');
+        $this->assertCount(0, $second->get('trades'));
+        $this->assertSame(8, StrategyExecution::where('user_id', $user->id)->count());
+    }
+
     public function test_rejects_non_kotak_csv_with_friendly_error(): void
     {
         $user = User::factory()->create();

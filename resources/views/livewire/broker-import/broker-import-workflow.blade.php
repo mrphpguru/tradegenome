@@ -45,6 +45,10 @@
                     class="rounded-md px-4 py-1.5 font-medium transition {{ $uploadMode === 'pdf' ? 'bg-primary-600 text-white' : 'text-slate-600 hover:text-slate-900' }}">
                     Contract note PDF
                 </button>
+                <button type="button" wire:click="$set('uploadMode', 'broker')"
+                    class="rounded-md px-4 py-1.5 font-medium transition {{ $uploadMode === 'broker' ? 'bg-primary-600 text-white' : 'text-slate-600 hover:text-slate-900' }}">
+                    Fetch from broker
+                </button>
             </div>
 
             @if ($uploadMode === 'csv')
@@ -92,7 +96,7 @@
                         </button>
                     </div>
                 </form>
-            @else
+            @elseif ($uploadMode === 'pdf')
                 <form wire:submit="parseContractNote" class="space-y-6">
 
                     <p class="text-xs text-slate-500">
@@ -138,6 +142,49 @@
                         </button>
                     </div>
                 </form>
+            @else
+                {{-- Fetch from broker (SA-2b automation path) --}}
+                <div class="space-y-6">
+                    @if ($brokerConnected)
+                        <div class="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700">
+                            <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span> Broker connected
+                        </div>
+                    @else
+                        <div class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                            No broker connected. Connect a broker (a Trading API key is required) to fetch trades automatically. Manual CSV / PDF upload always works.
+                        </div>
+                    @endif
+
+                    <p class="text-xs text-slate-500">
+                        Pulls the day's closed positions straight from your broker — no CSV export. They land in the same compose screen, and positions you already imported are skipped automatically.
+                    </p>
+
+                    <div class="space-y-2">
+                        <label for="brokerDate" class="text-sm font-medium text-slate-900">Trading date</label>
+                        <input
+                            id="brokerDate"
+                            type="date"
+                            wire:model="tradingDate"
+                            class="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:w-64"
+                        >
+                        <p class="text-xs text-slate-500">The broker's position book is current-day; older days still use CSV / contract-note import.</p>
+                        @error('tradingDate') <p class="text-xs text-rose-600">{{ $message }}</p> @enderror
+                    </div>
+
+                    <div class="flex justify-end">
+                        <button
+                            type="button"
+                            wire:click="fetchFromBroker"
+                            @disabled(! $brokerConnected)
+                            wire:loading.attr="disabled"
+                            wire:target="fetchFromBroker"
+                            class="rounded-lg bg-primary-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-50"
+                        >
+                            <span wire:loading.remove wire:target="fetchFromBroker">Fetch from broker →</span>
+                            <span wire:loading wire:target="fetchFromBroker">Fetching…</span>
+                        </button>
+                    </div>
+                </div>
             @endif
 
             @if ($parserError)
@@ -179,6 +226,15 @@
             </div>
         @endif
 
+        @if ($newRowCount === 0 && count($parsedRows) > 0)
+            <div class="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-4 text-sm text-slate-700">
+                <p class="font-semibold">Nothing new to import</p>
+                <p class="mt-0.5 text-xs text-slate-500">
+                    All {{ count($parsedRows) }} position(s) in this file are already imported — there is nothing new to compose.
+                </p>
+            </div>
+        @endif
+
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
 
             {{-- LEFT: parsed rows --}}
@@ -186,7 +242,7 @@
                 <header class="flex items-center justify-between border-b border-slate-100 px-6 py-4">
                     <div>
                         <h2 class="text-base font-semibold text-slate-900">Parsed rows</h2>
-                        <p class="text-xs text-slate-500">{{ count($parsedRows) }} rows · select rows then "New trade from selected"</p>
+                        <p class="text-xs text-slate-500">{{ count($parsedRows) }} rows · {{ $newRowCount }} new · select rows then "New trade from selected"</p>
                     </div>
                     <button type="button" wire:click="backToUpload"
                         class="text-xs font-medium text-slate-500 hover:text-slate-800">← Re-upload</button>
@@ -208,11 +264,12 @@
                                     @php
                                         $row = $parsedRows[$rowIndex];
                                         $isAssigned = in_array($rowIndex, $assignedRowSet, true);
+                                        $alreadyImported = ! empty($row['already_imported']);
                                         $pnl = floatval($row['realized_pnl']);
                                         $rowLabel = $row['symbol_raw'];
                                     @endphp
-                                    <li class="grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-lg px-2 py-2 text-sm {{ $isAssigned ? 'bg-slate-50 text-slate-400' : ($row['unparseable'] ? 'bg-rose-50/40 text-rose-700' : 'hover:bg-slate-50') }}">
-                                        @if (! $row['unparseable'] && ! $isAssigned)
+                                    <li class="grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-lg px-2 py-2 text-sm {{ $isAssigned || $alreadyImported ? 'bg-slate-50 text-slate-400' : ($row['unparseable'] ? 'bg-rose-50/40 text-rose-700' : 'hover:bg-slate-50') }}">
+                                        @if (! $row['unparseable'] && ! $isAssigned && ! $alreadyImported)
                                             <input
                                                 type="checkbox"
                                                 value="{{ $rowIndex }}"
@@ -228,6 +285,9 @@
                                                 <span class="font-semibold tabular-nums">{{ $rowLabel }}</span>
                                                 @if ($isAssigned)
                                                     <span class="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] uppercase text-slate-600">in trade</span>
+                                                @endif
+                                                @if ($alreadyImported)
+                                                    <span class="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] uppercase text-slate-500" title="This position was imported in a previous batch">already imported</span>
                                                 @endif
                                             </div>
                                             @if (! $row['unparseable'])

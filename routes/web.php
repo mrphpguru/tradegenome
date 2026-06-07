@@ -76,6 +76,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         Route::view('/', 'admin.broker-import.index')->name('index');
     });
 
+    // Today cockpit (Phase DL-1 — daily operating loop)
+    Route::view('/today', 'admin.today.index')
+        ->middleware('verified')
+        ->name('today');
+
     // Portfolio Calendar (Phase CAL-1A)
     Route::view('/calendar', 'admin.calendar.index')
         ->middleware('verified')

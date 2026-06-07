@@ -1,0 +1,4 @@
+# Sidecar dev/test deps (not needed at runtime). Install into the same .venv:
+#   .venv\Scripts\pip install -r requirements-dev.txt
+-r requirements.txt
+pytest==8.*

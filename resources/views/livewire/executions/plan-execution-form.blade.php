@@ -48,6 +48,31 @@
                     </header>
 
                     <div class="space-y-5 px-6 py-5">
+                        {{-- Trade plan (from this morning's preparation) --}}
+                        @if ($tradePlans->isNotEmpty())
+                            <div class="space-y-1.5">
+                                <label class="flex items-center gap-1 text-sm font-medium text-slate-700">
+                                    Trade plan
+                                    <span class="text-[11px] font-normal text-slate-400">— link this to a plan you wrote</span>
+                                </label>
+                                <select
+                                    wire:model.live="trade_plan_id"
+                                    class="block w-full rounded-xl border-slate-200 bg-white py-2.5 pl-3.5 pr-10 text-sm text-slate-900 shadow-sm transition focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30"
+                                >
+                                    <option value="">No plan — standalone execution</option>
+                                    @foreach ($tradePlans as $tp)
+                                        <option value="{{ $tp->id }}">
+                                            {{ $tp->symbol }}@if ($tp->bias) · {{ $tp->bias->label() }}@endif
+                                            @if ($tp->dailyPreparation) · {{ $tp->dailyPreparation->prep_date?->format('d M') }}@endif
+                                        </option>
+                                    @endforeach
+                                </select>
+                                @if ($trade_plan_id)
+                                    <p class="text-[11px] text-emerald-600">Instrument, strategy and levels prefilled from the plan — adjust as needed.</p>
+                                @endif
+                            </div>
+                        @endif
+
                         {{-- Strategy --}}
                         <div class="space-y-1.5">
                             <label class="flex items-center gap-1 text-sm font-medium text-slate-700">

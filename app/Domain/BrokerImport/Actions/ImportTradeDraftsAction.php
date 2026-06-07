@@ -5,6 +5,7 @@ namespace App\Domain\BrokerImport\Actions;
 use App\Domain\BrokerImport\DTOs\ImportBatchResult;
 use App\Domain\BrokerImport\DTOs\ImportTradeDraft;
 use App\Domain\BrokerImport\Enums\BrokerSource;
+use App\Domain\BrokerImport\Services\ImportDedupChecker;
 use App\Domain\Execution\DTOs\ExecutionGroupData;
 use App\Domain\Execution\DTOs\ExecutionPlanData;
 use App\Domain\Execution\Enums\Direction;
@@ -114,6 +115,12 @@ final class ImportTradeDraftsAction
                         'realized_pnl'    => $legDraft->row->realizedPnl,
                         'import_batch_id' => $batchId,
                         'imported_from'   => $source->value,
+                        'dedup_key'       => ImportDedupChecker::key(
+                            $legDraft->row->symbolRaw,
+                            $tradingDate,
+                            $legDraft->row->openedAt,
+                            $legDraft->row->closedAt,
+                        ),
                     ]);
                     $executionIds[] = $execution->id;
                     $createdExecutions[] = $execution;
@@ -207,6 +214,7 @@ final class ImportTradeDraftsAction
         return match ($source) {
             BrokerSource::KotakNeoPositions    => 'Imported from Kotak Neo Positions CSV',
             BrokerSource::KotakNeoContractNote => 'Imported from Kotak Neo contract note',
+            BrokerSource::SmartApiPositions    => 'Fetched from broker feed (SmartAPI)',
         };
     }
 
