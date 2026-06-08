@@ -76,10 +76,25 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         Route::view('/', 'admin.broker-import.index')->name('index');
     });
 
+    // Today cockpit (Phase DL-1 — daily operating loop)
+    Route::view('/today', 'admin.today.index')
+        ->middleware('verified')
+        ->name('today');
+
+    // Live market watch (KN-2 — live Kotak quotes)
+    Route::view('/markets', 'admin.markets.index')
+        ->middleware('verified')
+        ->name('markets');
+
     // Portfolio Calendar (Phase CAL-1A)
     Route::view('/calendar', 'admin.calendar.index')
         ->middleware('verified')
         ->name('calendar');
+
+    // System / super-admin area — global reference data (NOT user-scoped).
+    Route::middleware('super-admin')->prefix('system')->name('system.')->group(function () {
+        Route::view('/instruments', 'admin.system.instruments')->name('instruments');
+    });
 
     // Execution Groups module
     Route::middleware('verified')->prefix('groups')->name('groups.')->group(function () {

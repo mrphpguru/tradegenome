@@ -24,7 +24,8 @@ class WorkflowReflectionInsights extends Component
         $user = User::query()->findOrFail(auth()->id());
 
         return view('livewire.insights.workflow-reflection-insights', [
-            'cards' => $insights->forWorkflowReflection($user),
+            'cards'              => $insights->forWorkflowReflection($user),
+            'planAdherenceCards' => $insights->forPlanAdherence($user),
         ]);
     }
 }

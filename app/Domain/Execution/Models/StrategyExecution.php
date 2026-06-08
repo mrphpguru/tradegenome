@@ -28,6 +28,7 @@ class StrategyExecution extends Model
         'user_id',
         'strategy_version_id',
         'execution_group_id',
+        'trade_plan_id',
         'symbol',
         'market',
         'direction',
@@ -37,12 +38,20 @@ class StrategyExecution extends Model
         'backtest_run_id',
         'import_batch_id',
         'imported_from',
+        'dedup_key',
         'planned_quantity',
         'planned_entry',
         'planned_stop',
         'planned_target',
         'realized_pnl',
         'realized_r',
+        'mfe_points',
+        'mae_points',
+        'mfe_percent',
+        'mae_percent',
+        'mfe_r',
+        'mae_r',
+        'excursion_computed_at',
         'status',
         'planned_at',
         'opened_at',
@@ -64,6 +73,13 @@ class StrategyExecution extends Model
             'planned_target'        => 'decimal:8',
             'realized_pnl'          => 'decimal:8',
             'realized_r'            => 'decimal:2',
+            'mfe_points'            => 'decimal:8',
+            'mae_points'            => 'decimal:8',
+            'mfe_percent'           => 'decimal:4',
+            'mae_percent'           => 'decimal:4',
+            'mfe_r'                 => 'decimal:2',
+            'mae_r'                 => 'decimal:2',
+            'excursion_computed_at' => 'datetime',
             'planned_at'            => 'datetime',
             'opened_at'             => 'datetime',
             'closed_at'             => 'datetime',
@@ -83,6 +99,16 @@ class StrategyExecution extends Model
     public function executionGroup(): BelongsTo
     {
         return $this->belongsTo(ExecutionGroup::class);
+    }
+
+    public function tradePlan(): BelongsTo
+    {
+        return $this->belongsTo(\App\Domain\Preparation\Models\TradePlan::class);
+    }
+
+    public function checklist(): HasOne
+    {
+        return $this->hasOne(\App\Domain\Preparation\Models\ExecutionChecklist::class);
     }
 
     public function legs(): HasMany

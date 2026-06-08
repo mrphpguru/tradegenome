@@ -1,58 +1,529 @@
-=======
-# Active task — CAL-1A v2 shipped, awaiting in-anger use
+# TradeGenome Trader Lifecycle Roadmap
 
-**Status**: CAL-1A v2 (group-aware day panel + group-detail view)
-shipped. Mounted at `/admin/calendar`. **24 calendar tests pass** (15
-v1 + 6 new query + 2 new Livewire + 1 facade). No new tables. The 4
-pre-existing Laravel-13 upgrade test failures remain unrelated and
-unchanged.
+## Vision
 
-The canonical spec is `docs/CAL-1A_PORTFOLIO_CALENDAR.md` (v2 section
-is §16). All five v2 decisions confirmed by the user shipped as
-designed: standalone-card label `"NIFTY long"`, drill-down via
-replace-panel + back-link, low-contrast workspace footer link, avg R
-on cards with tooltip, cell copy `"3 trades · 8 legs"` when at least
-one trade idea is multi-leg.
+TradeGenome is not a trading platform.
 
-## What changed in v2
+TradeGenome is an Execution Intelligence Platform that helps traders:
 
-- **`CalendarDay`** gained `groupCount: int` + `hasMultiLegStructures()`.
-- **`DailyRollupsInMonth`** populates `groupCount` by bucketing on `execution_group_id` (with standalone executions getting unique keys).
-- **`CalendarDayTradeCard`** DTO + **`TradeCardsForDay`** query — bucket closed executions of a day by `execution_group_id`, roll up P&L / avg R / review status / opened-closed range.
-- **`AnalyticsService::tradeCardsForDay()`** — new facade method, single read entry point.
-- **`DayDetailPanel`** rewritten — renders one card per trade idea, clicking opens `GroupDetailView`.
-- **`GroupDetailView`** — new Livewire component, replaces day-panel content. Shows the full structure (across all days, for groups), timeline strip, per-leg accordion, signals rollup, journals, evidence, workspace-link footer. Back-link returns to day view.
-- **Cell + monthly copy** — `"N trades"` always, `"· M legs"` appended only when at least one trade idea on that day/month is multi-leg.
+* Prepare better
+* Execute better
+* Learn faster
+* Eliminate mistakes
+* Build repeatable profitability
 
-## Why v2 mattered
+The goal is to create a digital trading coach that evaluates every decision a trader makes.
 
-v1 rendered each leg as its own row in the day panel. A long synthetic NIFTY (CE + PE + hedge) appeared as 3–4 separate "trades." That fragments the trader's memory of the position. v2 honours the existing schema (`ExecutionGroup` → `StrategyExecution` → `TradeLeg`) all the way through the UI — the trader sees the structure as one trade card, the legs are inside, and drilling never leaves the calendar.
+---
 
-## Next — actually trade with it
+# Phase 1 — Core Trading Foundation
 
-Per the OV-1 doctrine and the CAL-1A spec, **do not start CAL-1B yet**. Log in as `carol@tradegenome.test` and use the calendar as a trader does. Focus on:
+Status: In Progress
 
-- Are grouped trades visually distinct enough from standalone ones?
-- Does the back-link feel right, or does going back-to-day-back-to-month break flow?
-- Are the timeline-strip side+kind chips legible at narrow widths?
-- Does the per-leg accordion get tapped, or does it stay collapsed by default?
-- Are review-pending callouts at the **card** level useful, or would only the day-level callout be enough?
-- Does the workspace footer link get used, or is it noise?
+## Objective
 
-## Deliberately out of scope for v2
+Create a complete execution lifecycle.
 
-- No replay player. Timeline is markers, not a scrub-bar.
-- No group-level review (schema unchanged — reviews remain per-leg).
-- No P&L attribution chart inside the group-detail view.
-- No multi-day group view inside the calendar **cell** (the cell anchors on per-day close; the full-structure view lives in `GroupDetailView`).
-- Still no snapshot/rollup tables, no streak counters, no heatmap intensity, no annotations, no year view, no .ics export, no real-time push, no emotion overlays.
+## Modules
 
-## When to bump v3
+### Strategy Management
 
-If after a week of use the friction is:
-- "I want to see the full structure overlaid on the calendar across days" → consider a cell-level "spanning trade" indicator.
-- "I want a group-level review" → schema change, separate proposal.
-- "I want to scrub through the day's timeline" → replay surface, own phase.
-- "I want filter-by-strategy on the calendar" → start of CAL-1B (the Strategy Calendar).
+* Strategy
+* Strategy Version
+* Rules
+* Entry Criteria
+* Exit Criteria
 
-Anything below `"I actually missed it three times"` stays out.
+### Execution Management
+
+* Strategy Execution
+* Trade Legs
+* Entry Tracking
+* Exit Tracking
+* Position Sizing
+
+### Journal System
+
+* Trade Notes
+* Pre-trade Notes
+* Post-trade Notes
+
+### Evidence System
+
+* Screenshots
+* Charts
+* Documents
+* Videos
+
+### Analytics
+
+* Win Rate
+* Profit Factor
+* Expectancy
+* Drawdown
+
+### AI Insights
+
+* Trade Review
+* Mistake Detection
+* Behavioral Analysis
+
+## Success Criteria
+
+Trader can record and review every trade.
+
+---
+
+# Phase 2 — Market Preparation Engine
+
+## Objective
+
+Capture trader thinking before market opens.
+
+## New Module
+
+Daily Market Preparation
+
+### Data Collected
+
+#### News Summary
+
+* Global Markets
+* Economic Events
+* RBI News
+* FII/DII Activity
+* Sector News
+* Commodity News
+
+#### Market Bias
+
+Options:
+
+* Bullish
+* Bearish
+* Neutral
+
+Confidence:
+
+* 20%
+* 40%
+* 60%
+* 80%
+* 100%
+
+#### Key Levels
+
+* Support
+* Resistance
+* Previous Day High
+* Previous Day Low
+* Weekly High
+* Weekly Low
+
+#### Watchlist
+
+* Nifty
+* Bank Nifty
+* Natural Gas
+* Crude Oil
+* Gold
+* Silver
+
+### Database
+
+daily_market_preparations
+
+### Success Criteria
+
+Every trading day starts with a documented plan.
+
+---
+
+# Phase 3 — Derivatives Intelligence
+
+## Objective
+
+Understand market positioning.
+
+## Modules
+
+### Option Chain Analysis
+
+Capture:
+
+* CE OI
+* PE OI
+* CE Change OI
+* PE Change OI
+* Max Pain
+
+### PCR Analysis
+
+Track:
+
+* Daily PCR
+* Historical PCR
+
+### Open Interest Analysis
+
+Detect:
+
+* Long Build-up
+* Short Build-up
+* Long Unwinding
+* Short Covering
+
+### AI Output
+
+Generate:
+
+* Market Sentiment
+* Important Strikes
+* Expected Range
+
+## Success Criteria
+
+Trader understands where smart money is positioned.
+
+---
+
+# Phase 4 — Liquidity Mapping Engine
+
+## Objective
+
+Identify where price is likely to move.
+
+## Concepts
+
+### Liquidity Pools
+
+* Previous Day High
+* Previous Day Low
+* Weekly High
+* Weekly Low
+
+### ICT Concepts
+
+* Fair Value Gap
+* Order Block
+* Breaker Block
+* Market Structure Shift
+
+### Market Profile
+
+* Value Area High
+* Value Area Low
+* Point of Control
+
+### Volume Analysis
+
+* High Volume Node
+* Low Volume Node
+
+## Success Criteria
+
+Trader identifies probable targets before entering.
+
+---
+
+# Phase 5 — Trade Planning Engine
+
+## Objective
+
+Create scenario-based trading plans.
+
+### Scenario A
+
+Bullish
+
+Conditions:
+
+* Bias Bullish
+* OI Bullish
+* Price Above Support
+
+### Scenario B
+
+Bearish
+
+Conditions:
+
+* Bias Bearish
+* OI Bearish
+* Structure Weak
+
+### Scenario C
+
+No Trade
+
+Conditions:
+
+* Low Conviction
+* Choppy Market
+
+### Store
+
+* Entry
+* Stop Loss
+* Target
+* Risk Reward
+
+## Success Criteria
+
+Trader never enters without a plan.
+
+---
+
+# Phase 6 — Execution Intelligence
+
+## Objective
+
+Track execution quality.
+
+## Pre-Trade Checklist
+
+### Checklist Items
+
+* Bias Confirmed
+* Trend Confirmed
+* Liquidity Identified
+* Risk Calculated
+* Position Size Valid
+
+### Score
+
+0–100
+
+## During Trade
+
+Track:
+
+* Entry Time
+* Exit Time
+* MFE
+* MAE
+* R Multiple
+
+## Success Criteria
+
+Every trade has measurable execution quality.
+
+---
+
+# Phase 7 — Behavioral Intelligence
+
+## Objective
+
+Understand trader psychology.
+
+### Emotions
+
+Before Trade
+
+* Fear
+* Confidence
+* FOMO
+* Greed
+
+During Trade
+
+* Anxiety
+* Hope
+* Frustration
+
+After Trade
+
+* Satisfaction
+* Regret
+* Revenge
+
+### AI Detection
+
+Detect:
+
+* Overtrading
+* Revenge Trading
+* FOMO Entries
+* Early Exit
+* Late Exit
+
+## Success Criteria
+
+Behavior patterns become measurable.
+
+---
+
+# Phase 8 — AI Trade Review
+
+## Objective
+
+Automate professional trade reviews.
+
+### Compare
+
+Plan vs Actual
+
+Example
+
+Plan:
+Bullish
+
+Execution:
+Short Position
+
+AI Finding:
+Bias Violation
+
+### Risk Review
+
+Planned Risk:
+₹1000
+
+Actual Risk:
+₹2500
+
+AI Finding:
+Risk Violation
+
+### Output
+
+* Strengths
+* Weaknesses
+* Mistakes
+* Suggestions
+
+## Success Criteria
+
+AI acts like a trading mentor.
+
+---
+
+# Phase 9 — Daily Trading Scorecard
+
+## Objective
+
+Measure process quality.
+
+### Categories
+
+Preparation
+Execution
+Risk Management
+Discipline
+Psychology
+
+### Final Score
+
+0–100
+
+### Example
+
+Preparation      9/10
+Execution        8/10
+Risk             10/10
+Discipline       6/10
+Psychology       7/10
+
+Overall          80%
+
+## Success Criteria
+
+Focus shifts from P&L to process quality.
+
+---
+
+# Phase 10 — Weekly AI Coach
+
+## Objective
+
+Provide long-term improvement.
+
+### Weekly Report
+
+Trades Taken
+Win Rate
+Profit Factor
+Expectancy
+Average R
+
+### AI Analysis
+
+Best Setup
+Worst Setup
+
+Most Expensive Mistake
+
+Most Profitable Behavior
+
+### Recommendations
+
+Remove Weak Strategies
+
+Increase High-Performance Setups
+
+Reduce Mistakes
+
+## Success Criteria
+
+Trader improves every week.
+
+---
+
+# Phase 11 — Strategy Genome Engine
+
+## Objective
+
+Discover what actually works.
+
+### Analyze
+
+Strategy
+Market Condition
+Time of Day
+Day of Week
+Volatility
+
+### AI Findings
+
+Best Conditions
+
+Worst Conditions
+
+Most Profitable Setup
+
+Least Profitable Setup
+
+## Success Criteria
+
+Trader knows exactly when to trade.
+
+---
+
+# Phase 12 — Trader Digital Twin
+
+Ultimate Vision
+
+AI learns:
+
+* How trader thinks
+* How trader behaves
+* What mistakes repeat
+* Which setups work
+
+The system becomes a personal trading coach.
+
+Input:
+Market + Trader Behavior
+
+Output:
+Real-Time Guidance
+
+Examples:
+
+"Skip this trade. Similar trades lose 73% of the time."
+
+"Your last 5 revenge trades lost money."
+
+"Your highest expectancy setup is currently active."
+
+This becomes the core TradeGenome moat.

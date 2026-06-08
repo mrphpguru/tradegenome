@@ -34,62 +34,207 @@
          ============================================ --}}
     @if ($step === 'upload')
         <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <form wire:submit="parseAndContinue" class="space-y-6">
 
-                <p class="text-xs text-slate-500">
-                    A CSV typically spans multiple strategies (NSE intraday, MCX swing, etc.) — strategy is assigned per trade in the next step.
-                </p>
+            {{-- Source toggle --}}
+            <div class="mb-6 inline-flex rounded-lg border border-slate-200 p-1 text-sm">
+                <button type="button" wire:click="$set('uploadMode', 'csv')"
+                    class="rounded-md px-4 py-1.5 font-medium transition {{ $uploadMode === 'csv' ? 'bg-primary-600 text-white' : 'text-slate-600 hover:text-slate-900' }}">
+                    Positions CSV
+                </button>
+                <button type="button" wire:click="$set('uploadMode', 'pdf')"
+                    class="rounded-md px-4 py-1.5 font-medium transition {{ $uploadMode === 'pdf' ? 'bg-primary-600 text-white' : 'text-slate-600 hover:text-slate-900' }}">
+                    Contract note PDF
+                </button>
+                <button type="button" wire:click="$set('uploadMode', 'broker')"
+                    class="rounded-md px-4 py-1.5 font-medium transition {{ $uploadMode === 'broker' ? 'bg-primary-600 text-white' : 'text-slate-600 hover:text-slate-900' }}">
+                    Fetch from broker
+                </button>
+            </div>
 
-                {{-- Trading date --}}
-                <div class="space-y-2">
-                    <label for="tradingDate" class="text-sm font-medium text-slate-900">Trading date</label>
-                    <input
-                        id="tradingDate"
-                        type="date"
-                        wire:model="tradingDate"
-                        class="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:w-64"
-                    >
-                    <p class="text-xs text-slate-500">CSV has no timestamps, so this date stamps each trade. Open defaults to 09:15, close to 15:30 IST.</p>
-                    @error('tradingDate') <p class="text-xs text-rose-600">{{ $message }}</p> @enderror
-                </div>
+            @if ($uploadMode === 'csv')
+                <form wire:submit="parseAndContinue" class="space-y-6">
 
-                {{-- CSV file --}}
-                <div class="space-y-2">
-                    <label for="csvFile" class="text-sm font-medium text-slate-900">Kotak Neo Positions CSV</label>
-                    <input
-                        id="csvFile"
-                        type="file"
-                        wire:model="csvFile"
-                        accept=".csv,text/csv"
-                        class="block w-full text-sm text-slate-700 file:mr-4 file:rounded-lg file:border-0 file:bg-slate-100 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-slate-700 hover:file:bg-slate-200"
-                    >
-                    <div wire:loading wire:target="csvFile" class="text-xs text-slate-500">Uploading…</div>
-                    @error('csvFile') <p class="text-xs text-rose-600">{{ $message }}</p> @enderror
-                </div>
+                    <p class="text-xs text-slate-500">
+                        A CSV typically spans multiple strategies (NSE intraday, MCX swing, etc.) — strategy is assigned per trade in the next step.
+                    </p>
 
-                @if ($parserError)
-                    <div class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-                        {{ $parserError }}
+                    {{-- Trading date --}}
+                    <div class="space-y-2">
+                        <label for="tradingDate" class="text-sm font-medium text-slate-900">Trading date</label>
+                        <input
+                            id="tradingDate"
+                            type="date"
+                            wire:model="tradingDate"
+                            class="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:w-64"
+                        >
+                        <p class="text-xs text-slate-500">CSV has no timestamps, so this date stamps each trade. Open defaults to 09:15, close to 15:30 IST.</p>
+                        @error('tradingDate') <p class="text-xs text-rose-600">{{ $message }}</p> @enderror
                     </div>
-                @endif
 
-                <div class="flex justify-end">
-                    <button
-                        type="submit"
-                        class="rounded-lg bg-primary-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-50"
-                        wire:loading.attr="disabled"
-                    >
-                        <span wire:loading.remove wire:target="parseAndContinue">Parse and continue →</span>
-                        <span wire:loading wire:target="parseAndContinue">Parsing…</span>
-                    </button>
+                    {{-- CSV file --}}
+                    <div class="space-y-2">
+                        <label for="csvFile" class="text-sm font-medium text-slate-900">Kotak Neo Positions CSV</label>
+                        <input
+                            id="csvFile"
+                            type="file"
+                            wire:model="csvFile"
+                            accept=".csv,text/csv"
+                            class="block w-full text-sm text-slate-700 file:mr-4 file:rounded-lg file:border-0 file:bg-slate-100 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-slate-700 hover:file:bg-slate-200"
+                        >
+                        <div wire:loading wire:target="csvFile" class="text-xs text-slate-500">Uploading…</div>
+                        @error('csvFile') <p class="text-xs text-rose-600">{{ $message }}</p> @enderror
+                    </div>
+
+                    <div class="flex justify-end">
+                        <button
+                            type="submit"
+                            class="rounded-lg bg-primary-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-50"
+                            wire:loading.attr="disabled"
+                        >
+                            <span wire:loading.remove wire:target="parseAndContinue">Parse and continue →</span>
+                            <span wire:loading wire:target="parseAndContinue">Parsing…</span>
+                        </button>
+                    </div>
+                </form>
+            @elseif ($uploadMode === 'pdf')
+                <form wire:submit="parseContractNote" class="space-y-6">
+
+                    <p class="text-xs text-slate-500">
+                        Upload the password-protected Kotak Neo contract note. It is decrypted in memory only — the PDF and password are never stored. Trade date and fill times are read from the note.
+                    </p>
+
+                    {{-- PDF file --}}
+                    <div class="space-y-2">
+                        <label for="pdfFile" class="text-sm font-medium text-slate-900">Kotak Neo contract note PDF</label>
+                        <input
+                            id="pdfFile"
+                            type="file"
+                            wire:model="pdfFile"
+                            accept="application/pdf,.pdf"
+                            class="block w-full text-sm text-slate-700 file:mr-4 file:rounded-lg file:border-0 file:bg-slate-100 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-slate-700 hover:file:bg-slate-200"
+                        >
+                        <div wire:loading wire:target="pdfFile" class="text-xs text-slate-500">Uploading…</div>
+                        @error('pdfFile') <p class="text-xs text-rose-600">{{ $message }}</p> @enderror
+                    </div>
+
+                    {{-- Password --}}
+                    <div class="space-y-2">
+                        <label for="password" class="text-sm font-medium text-slate-900">PDF password</label>
+                        <input
+                            id="password"
+                            type="password"
+                            wire:model.blur="password"
+                            autocomplete="off"
+                            class="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:w-64"
+                        >
+                        <p class="text-xs text-slate-500">Used once to decrypt, then discarded. Leave blank if the note is not encrypted.</p>
+                        @error('password') <p class="text-xs text-rose-600">{{ $message }}</p> @enderror
+                    </div>
+
+                    <div class="flex justify-end">
+                        <button
+                            type="submit"
+                            class="rounded-lg bg-primary-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-50"
+                            wire:loading.attr="disabled"
+                        >
+                            <span wire:loading.remove wire:target="parseContractNote">Decrypt and continue →</span>
+                            <span wire:loading wire:target="parseContractNote">Reading…</span>
+                        </button>
+                    </div>
+                </form>
+            @else
+                {{-- Fetch from broker (SA-2b automation path) --}}
+                <div class="space-y-6">
+                    @if ($brokerConnected)
+                        <div class="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700">
+                            <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span> Broker connected
+                        </div>
+                    @else
+                        <div class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                            No broker connected. Connect a broker (a Trading API key is required) to fetch trades automatically. Manual CSV / PDF upload always works.
+                        </div>
+                    @endif
+
+                    <p class="text-xs text-slate-500">
+                        Pulls the day's closed positions straight from your broker — no CSV export. They land in the same compose screen, and positions you already imported are skipped automatically.
+                    </p>
+
+                    <div class="space-y-2">
+                        <label for="brokerDate" class="text-sm font-medium text-slate-900">Trading date</label>
+                        <input
+                            id="brokerDate"
+                            type="date"
+                            wire:model="tradingDate"
+                            class="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:w-64"
+                        >
+                        <p class="text-xs text-slate-500">The broker's position book is current-day; older days still use CSV / contract-note import.</p>
+                        @error('tradingDate') <p class="text-xs text-rose-600">{{ $message }}</p> @enderror
+                    </div>
+
+                    <div class="flex justify-end">
+                        <button
+                            type="button"
+                            wire:click="fetchFromBroker"
+                            @disabled(! $brokerConnected)
+                            wire:loading.attr="disabled"
+                            wire:target="fetchFromBroker"
+                            class="rounded-lg bg-primary-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-50"
+                        >
+                            <span wire:loading.remove wire:target="fetchFromBroker">Fetch from broker →</span>
+                            <span wire:loading wire:target="fetchFromBroker">Fetching…</span>
+                        </button>
+                    </div>
                 </div>
-            </form>
+            @endif
+
+            @if ($parserError)
+                <div class="mt-6 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                    {{ $parserError }}
+                </div>
+            @endif
         </section>
 
     {{-- ============================================
          Step 2: COMPOSE
          ============================================ --}}
     @elseif ($step === 'compose')
+        @if (! empty($carryForward))
+            <div class="rounded-2xl border border-amber-200 bg-amber-50/60 px-5 py-3 text-sm text-amber-800">
+                <p class="font-semibold">Carry-forward positions skipped</p>
+                <p class="mt-0.5 text-xs text-amber-700">
+                    These did not close within the note and are not importable as closed trades:
+                </p>
+                <ul class="mt-1.5 space-y-0.5 font-mono text-[11px]">
+                    @foreach ($carryForward as $cf)
+                        <li>{{ $cf['instrument'] }} — net {{ strtoupper($cf['side']) }} {{ $cf['net_quantity'] }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        @if (! empty($crossCheck))
+            <div class="rounded-2xl border border-rose-200 bg-rose-50/60 px-5 py-3 text-sm text-rose-800">
+                <p class="font-semibold">Reconciliation check</p>
+                <p class="mt-0.5 text-xs text-rose-700">
+                    The reconstructed trades did not match the broker's printed summary for:
+                </p>
+                <ul class="mt-1.5 space-y-0.5 font-mono text-[11px]">
+                    @foreach ($crossCheck as $warning)
+                        <li>{{ $warning }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        @if ($newRowCount === 0 && count($parsedRows) > 0)
+            <div class="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-4 text-sm text-slate-700">
+                <p class="font-semibold">Nothing new to import</p>
+                <p class="mt-0.5 text-xs text-slate-500">
+                    All {{ count($parsedRows) }} position(s) in this file are already imported — there is nothing new to compose.
+                </p>
+            </div>
+        @endif
+
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
 
             {{-- LEFT: parsed rows --}}
@@ -97,7 +242,7 @@
                 <header class="flex items-center justify-between border-b border-slate-100 px-6 py-4">
                     <div>
                         <h2 class="text-base font-semibold text-slate-900">Parsed rows</h2>
-                        <p class="text-xs text-slate-500">{{ count($parsedRows) }} rows · select rows then "New trade from selected"</p>
+                        <p class="text-xs text-slate-500">{{ count($parsedRows) }} rows · {{ $newRowCount }} new · select rows then "New trade from selected"</p>
                     </div>
                     <button type="button" wire:click="backToUpload"
                         class="text-xs font-medium text-slate-500 hover:text-slate-800">← Re-upload</button>
@@ -119,11 +264,12 @@
                                     @php
                                         $row = $parsedRows[$rowIndex];
                                         $isAssigned = in_array($rowIndex, $assignedRowSet, true);
+                                        $alreadyImported = ! empty($row['already_imported']);
                                         $pnl = floatval($row['realized_pnl']);
                                         $rowLabel = $row['symbol_raw'];
                                     @endphp
-                                    <li class="grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-lg px-2 py-2 text-sm {{ $isAssigned ? 'bg-slate-50 text-slate-400' : ($row['unparseable'] ? 'bg-rose-50/40 text-rose-700' : 'hover:bg-slate-50') }}">
-                                        @if (! $row['unparseable'] && ! $isAssigned)
+                                    <li class="grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-lg px-2 py-2 text-sm {{ $isAssigned || $alreadyImported ? 'bg-slate-50 text-slate-400' : ($row['unparseable'] ? 'bg-rose-50/40 text-rose-700' : 'hover:bg-slate-50') }}">
+                                        @if (! $row['unparseable'] && ! $isAssigned && ! $alreadyImported)
                                             <input
                                                 type="checkbox"
                                                 value="{{ $rowIndex }}"
@@ -139,6 +285,9 @@
                                                 <span class="font-semibold tabular-nums">{{ $rowLabel }}</span>
                                                 @if ($isAssigned)
                                                     <span class="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] uppercase text-slate-600">in trade</span>
+                                                @endif
+                                                @if ($alreadyImported)
+                                                    <span class="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] uppercase text-slate-500" title="This position was imported in a previous batch">already imported</span>
                                                 @endif
                                             </div>
                                             @if (! $row['unparseable'])

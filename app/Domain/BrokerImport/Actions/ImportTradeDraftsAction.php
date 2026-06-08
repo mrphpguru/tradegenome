@@ -5,6 +5,7 @@ namespace App\Domain\BrokerImport\Actions;
 use App\Domain\BrokerImport\DTOs\ImportBatchResult;
 use App\Domain\BrokerImport\DTOs\ImportTradeDraft;
 use App\Domain\BrokerImport\Enums\BrokerSource;
+use App\Domain\BrokerImport\Services\ImportDedupChecker;
 use App\Domain\Execution\DTOs\ExecutionGroupData;
 use App\Domain\Execution\DTOs\ExecutionPlanData;
 use App\Domain\Execution\Enums\Direction;
@@ -58,8 +59,6 @@ final class ImportTradeDraftsAction
         }
 
         $batchId ??= (string) Str::uuid();
-        $openedAt = $this->fallbackOpenedAt($tradingDate);
-        $closedAt = $this->fallbackClosedAt($tradingDate);
 
         $groupIds = [];
         $executionIds = [];
@@ -69,7 +68,6 @@ final class ImportTradeDraftsAction
 
         DB::transaction(function () use (
             $drafts, $userId, $tradingDate, $source, $batchId,
-            $openedAt, $closedAt,
             &$groupIds, &$executionIds, &$legCount, &$createdExecutions,
         ) {
             foreach ($drafts as $draft) {
@@ -92,11 +90,18 @@ final class ImportTradeDraftsAction
                         );
                     }
 
+                    // Data-aware: contract-note rows carry real fill times;
+                    // CSV rows leave these null and fall back to the session
+                    // (per exchange — MCX runs a longer commodity session).
+                    $exchange = $legDraft->row->exchange;
+                    $openedAt = $legDraft->row->openedAt ?? $this->fallbackOpenedAt($tradingDate, $exchange);
+                    $closedAt = $legDraft->row->closedAt ?? $this->fallbackClosedAt($tradingDate, $exchange);
+
                     $planData = new ExecutionPlanData(
                         userId: $userId,
                         strategyVersionId: $draft->strategyVersionId,
                         symbol: $legDraft->row->symbolRaw,
-                        market: Market::NSE,
+                        market: $this->marketFor($exchange),
                         direction: $legDraft->direction,
                         plannedAt: $openedAt,
                         executionGroupId: $group->id,
@@ -110,11 +115,17 @@ final class ImportTradeDraftsAction
                         'realized_pnl'    => $legDraft->row->realizedPnl,
                         'import_batch_id' => $batchId,
                         'imported_from'   => $source->value,
+                        'dedup_key'       => ImportDedupChecker::key(
+                            $legDraft->row->symbolRaw,
+                            $tradingDate,
+                            $legDraft->row->openedAt,
+                            $legDraft->row->closedAt,
+                        ),
                     ]);
                     $executionIds[] = $execution->id;
                     $createdExecutions[] = $execution;
 
-                    [$entryAttrs, $exitAttrs] = $this->buildLegAttributes($legDraft, $openedAt, $closedAt);
+                    [$entryAttrs, $exitAttrs] = $this->buildLegAttributes($legDraft, $openedAt, $closedAt, $source);
                     $this->legs->create($execution->id, $entryAttrs);
                     $this->legs->create($execution->id, $exitAttrs);
                     $legCount += 2;
@@ -150,8 +161,10 @@ final class ImportTradeDraftsAction
         \App\Domain\BrokerImport\DTOs\ImportLegDraft $leg,
         CarbonImmutable $openedAt,
         CarbonImmutable $closedAt,
+        BrokerSource $source,
     ): array {
         $row = $leg->row;
+        $note = $this->importNote($source);
 
         if ($leg->direction === Direction::Long) {
             $entry = [
@@ -161,7 +174,7 @@ final class ImportTradeDraftsAction
                 'price'       => $row->buyAvgPrice,
                 'fees'        => '0',
                 'executed_at' => $openedAt,
-                'notes'       => 'Imported from Kotak Neo Positions CSV',
+                'notes'       => $note,
             ];
             $exit = [
                 'kind'        => LegKind::Exit->value,
@@ -170,7 +183,7 @@ final class ImportTradeDraftsAction
                 'price'       => $row->sellAvgPrice,
                 'fees'        => '0',
                 'executed_at' => $closedAt,
-                'notes'       => 'Imported from Kotak Neo Positions CSV',
+                'notes'       => $note,
             ];
         } else {
             $entry = [
@@ -180,7 +193,7 @@ final class ImportTradeDraftsAction
                 'price'       => $row->sellAvgPrice,
                 'fees'        => '0',
                 'executed_at' => $openedAt,
-                'notes'       => 'Imported from Kotak Neo Positions CSV',
+                'notes'       => $note,
             ];
             $exit = [
                 'kind'        => LegKind::Exit->value,
@@ -189,22 +202,44 @@ final class ImportTradeDraftsAction
                 'price'       => $row->buyAvgPrice,
                 'fees'        => '0',
                 'executed_at' => $closedAt,
-                'notes'       => 'Imported from Kotak Neo Positions CSV',
+                'notes'       => $note,
             ];
         }
 
         return [$entry, $exit];
     }
 
-    /** NSE market open — used when CSV provides no per-row timestamp. */
-    private function fallbackOpenedAt(CarbonImmutable $tradingDate): CarbonImmutable
+    private function importNote(BrokerSource $source): string
     {
-        return $tradingDate->setTime(9, 15);
+        return match ($source) {
+            BrokerSource::KotakNeoPositions    => 'Imported from Kotak Neo Positions CSV',
+            BrokerSource::KotakNeoContractNote => 'Imported from Kotak Neo contract note',
+            BrokerSource::SmartApiPositions    => 'Fetched from broker feed (SmartAPI)',
+        };
     }
 
-    /** NSE market close — used when CSV provides no per-row timestamp. */
-    private function fallbackClosedAt(CarbonImmutable $tradingDate): CarbonImmutable
+    /** Session open — used when the source provides no per-row timestamp. */
+    private function fallbackOpenedAt(CarbonImmutable $tradingDate, ?string $exchange): CarbonImmutable
     {
-        return $tradingDate->setTime(15, 30);
+        return strtoupper((string) $exchange) === 'MCX'
+            ? $tradingDate->setTime(9, 0)
+            : $tradingDate->setTime(9, 15);
+    }
+
+    /** Session close — used when the source provides no per-row timestamp. */
+    private function fallbackClosedAt(CarbonImmutable $tradingDate, ?string $exchange): CarbonImmutable
+    {
+        return strtoupper((string) $exchange) === 'MCX'
+            ? $tradingDate->setTime(23, 30)
+            : $tradingDate->setTime(15, 30);
+    }
+
+    private function marketFor(?string $exchange): Market
+    {
+        return match (strtoupper((string) $exchange)) {
+            'MCX'   => Market::MCX,
+            'BSE'   => Market::BSE,
+            default => Market::NSE,
+        };
     }
 }

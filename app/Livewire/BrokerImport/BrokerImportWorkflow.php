@@ -3,12 +3,21 @@
 namespace App\Livewire\BrokerImport;
 
 use App\Domain\BrokerImport\Actions\ImportTradeDraftsAction;
+use App\Domain\BrokerImport\Decryption\Contracts\ContractNoteDecryptor;
+use App\Domain\BrokerImport\DTOs\CarryForwardPosition;
 use App\Domain\BrokerImport\DTOs\ImportBatchResult;
 use App\Domain\BrokerImport\DTOs\ImportLegDraft;
 use App\Domain\BrokerImport\DTOs\ImportTradeDraft;
 use App\Domain\BrokerImport\DTOs\NormalizedRow;
 use App\Domain\BrokerImport\Enums\BrokerSource;
+use App\Domain\BrokerImport\Exceptions\ContractNoteDecryptionException;
+use App\Domain\BrokerImport\Exceptions\ContractNoteParseException;
+use App\Domain\BrokerFeed\Contracts\BrokerExecutionFetcher;
+use App\Domain\BrokerFeed\Contracts\BrokerSessionProvider;
+use App\Domain\BrokerImport\Parsers\KotakNeoContractNoteParser;
 use App\Domain\BrokerImport\Parsers\KotakNeoPositionsParser;
+use App\Domain\BrokerImport\Services\FillAggregator;
+use App\Domain\BrokerImport\Services\ImportDedupChecker;
 use App\Domain\Execution\Enums\Direction;
 use App\Domain\Strategy\Models\Strategy;
 use App\Domain\Strategy\Models\StrategyVersion;
@@ -38,9 +47,26 @@ class BrokerImportWorkflow extends Component
     public string $step = 'upload';
 
     // --- Upload step state -------------------------------------------------
+    public string $uploadMode = 'csv';   // 'csv' (Positions) | 'pdf' (Contract note)
     public $csvFile = null;
     public string $tradingDate;
     public ?string $parserError = null;
+
+    // --- Contract-note (PDF) upload state ----------------------------------
+    public $pdfFile = null;
+    // SECURITY: never persisted beyond the request that decrypts (see
+    // parseContractNote + docs/IMP-2 §3). Bound deferred, cleared after use.
+    public string $password = '';
+
+    // BrokerSource value driving the import + downstream labels. Flips to the
+    // contract-note source only when a PDF is parsed; CSV path stays default.
+    public string $importSource = 'kotak_neo_positions';
+
+    /** @var array<int, array{instrument: string, net_quantity: int, side: string}> */
+    public array $carryForward = [];
+
+    /** @var array<int, string> reconciliation discrepancies vs the broker's printed summary */
+    public array $crossCheck = [];
 
     // --- Parsed payload (Livewire serializes these between requests) -------
     /** @var array<int, array<string, mixed>> */
@@ -69,13 +95,20 @@ class BrokerImportWorkflow extends Component
     public function mount(): void
     {
         $this->tradingDate = now()->format('Y-m-d');
+
+        // Deep-link support: /admin/broker-import?mode=broker lands on the
+        // "Fetch from broker" tab (the sidebar's Fetch link). csv/pdf accepted too.
+        $mode = request()->query('mode');
+        if (in_array($mode, ['csv', 'pdf', 'broker'], true)) {
+            $this->uploadMode = $mode;
+        }
     }
 
     // -----------------------------------------------------------------------
     // Step 1: upload
     // -----------------------------------------------------------------------
 
-    public function parseAndContinue(KotakNeoPositionsParser $parser): void
+    public function parseAndContinue(KotakNeoPositionsParser $parser, ImportDedupChecker $dedup): void
     {
         $this->parserError = null;
 
@@ -99,7 +132,116 @@ class BrokerImportWorkflow extends Component
             return;
         }
 
-        $this->parsedRows = array_map(fn (NormalizedRow $row) => $this->serializeRow($row), $rows);
+        $this->parsedRows = $this->markAndSerialize($rows, $tradingDate, $dedup);
+        $this->importSource = BrokerSource::KotakNeoPositions->value;
+        $this->carryForward = [];
+        $this->trades = [];
+        $this->selectedRowIndexes = [];
+        $this->step = 'compose';
+    }
+
+    public function parseContractNote(
+        ContractNoteDecryptor $decryptor,
+        KotakNeoContractNoteParser $parser,
+        FillAggregator $aggregator,
+        ImportDedupChecker $dedup,
+    ): void {
+        $this->parserError = null;
+        $this->carryForward = [];
+        $this->crossCheck = [];
+
+        $this->validate([
+            'pdfFile'  => ['required', 'file', 'mimes:pdf', 'max:10240'],
+            'password' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        try {
+            $text = $decryptor->extractText($this->pdfFile->getRealPath(), $this->password);
+            $parsed = $parser->parse($text);
+            $result = $aggregator->aggregate($parsed->fills, $parsed->summary);
+        } catch (ContractNoteDecryptionException | ContractNoteParseException $e) {
+            $this->parserError = $e->getMessage();
+
+            return;
+        } finally {
+            // The password must never outlive the request that used it.
+            $this->password = '';
+        }
+
+        if ($result->rows === []) {
+            $this->parserError = $result->carryForward === []
+                ? 'This contract note had no importable fills.'
+                : 'This contract note has only carry-forward positions, which cannot be imported as closed trades.';
+
+            return;
+        }
+
+        // Trade date is derived from the note (data-aware), not typed — resolve
+        // it before computing dedup keys for the date-based discriminator.
+        if ($result->rows[0]->openedAt !== null) {
+            $this->tradingDate = $result->rows[0]->openedAt->format('Y-m-d');
+        }
+
+        $this->parsedRows = $this->markAndSerialize(
+            $result->rows,
+            CarbonImmutable::parse($this->tradingDate, 'Asia/Kolkata'),
+            $dedup,
+        );
+        $this->carryForward = array_map(fn (CarryForwardPosition $cf) => [
+            'instrument'   => $cf->instrument,
+            'net_quantity' => $cf->netQuantity,
+            'side'         => $cf->side->value,
+        ], $result->carryForward);
+        $this->crossCheck = $result->crossCheck;
+
+        $this->importSource = BrokerSource::KotakNeoContractNote->value;
+        $this->trades = [];
+        $this->selectedRowIndexes = [];
+        $this->step = 'compose';
+    }
+
+    /**
+     * Automation path (SA-2b): pull the day's closed positions straight from
+     * the connected broker as NormalizedRows — no CSV export/upload. They flow
+     * into the same compose + dedup gate as a manual upload, so the trader
+     * still composes and reflection stays human (auto-ingest only).
+     */
+    public function fetchFromBroker(
+        BrokerExecutionFetcher $fetcher,
+        BrokerSessionProvider $sessions,
+        ImportDedupChecker $dedup,
+    ): void {
+        $this->parserError = null;
+
+        $this->validate([
+            'tradingDate' => ['required', 'date', 'before_or_equal:today'],
+        ]);
+
+        if (! $sessions->isConnected(auth()->id())) {
+            $this->parserError = 'No connected broker. Connect a broker first — this needs a Trading API key (a Market Feeds key cannot read positions).';
+            return;
+        }
+
+        $referenceDate = CarbonImmutable::parse($this->tradingDate, 'Asia/Kolkata');
+
+        try {
+            $rows = $fetcher->fetchClosedPositions(auth()->id(), $referenceDate);
+        } catch (\Throwable $e) {
+            $this->parserError = 'Broker fetch failed: '.$e->getMessage();
+            return;
+        }
+
+        if ($rows === []) {
+            $this->parserError = 'The broker returned no closed positions for '.$referenceDate->toDateString().'.';
+            return;
+        }
+
+        $this->parsedRows = $this->markAndSerialize($rows, $referenceDate, $dedup);
+        // Provenance comes from the active fetcher, not a hardcoded source — so a
+        // Kotak fetch is labeled kotak_neo_positions, a SmartAPI fetch smartapi_positions.
+        $this->importSource = $fetcher->source()->value;
+        $this->carryForward = [];
+        $this->crossCheck = [];
         $this->trades = [];
         $this->selectedRowIndexes = [];
         $this->step = 'compose';
@@ -116,16 +258,23 @@ class BrokerImportWorkflow extends Component
             return;
         }
 
-        // Filter out rows already assigned to another trade.
+        // Filter out rows already assigned to another trade, or already
+        // imported in a previous batch (the latter are never composable).
         $assignedRowIndexes = $this->assignedRowIndexes();
-        $selected = array_values(array_filter($selected, fn ($i) => ! in_array($i, $assignedRowIndexes, true)));
+        $selected = array_values(array_filter(
+            $selected,
+            fn ($i) => ! in_array($i, $assignedRowIndexes, true)
+                && empty($this->parsedRows[$i]['already_imported']),
+        ));
         if ($selected === []) {
             return;
         }
 
         $legs = [];
         foreach ($selected as $rowIndex) {
-            $legs[] = ['row_index' => $rowIndex, 'direction' => Direction::Long->value];
+            // Contract-note rows carry a known direction; CSV rows default to long.
+            $direction = $this->parsedRows[$rowIndex]['direction'] ?? null;
+            $legs[] = ['row_index' => $rowIndex, 'direction' => $direction ?: Direction::Long->value];
         }
 
         $this->trades[] = [
@@ -143,7 +292,7 @@ class BrokerImportWorkflow extends Component
         $assigned = $this->assignedRowIndexes();
         $candidates = [];
         foreach ($this->parsedRows as $index => $row) {
-            if ($row['unparseable'] || in_array($index, $assigned, true)) {
+            if ($row['unparseable'] || ! empty($row['already_imported']) || in_array($index, $assigned, true)) {
                 continue;
             }
             $key = $row['underlying'].'|'.$row['expiry'].'|'.$row['strike'];
@@ -265,6 +414,10 @@ class BrokerImportWorkflow extends Component
         $this->parsedRows = [];
         $this->trades = [];
         $this->selectedRowIndexes = [];
+        $this->carryForward = [];
+        $this->crossCheck = [];
+        $this->pdfFile = null;
+        $this->password = '';
         $this->cancelCreateStrategy();
         $this->importError = null;
     }
@@ -298,13 +451,21 @@ class BrokerImportWorkflow extends Component
             );
         }
 
-        /** @var ImportBatchResult $result */
-        $result = $action(
-            drafts: $drafts,
-            userId: auth()->id(),
-            tradingDate: CarbonImmutable::parse($this->tradingDate, 'Asia/Kolkata'),
-            source: BrokerSource::KotakNeoPositions,
-        );
+        try {
+            /** @var ImportBatchResult $result */
+            $result = $action(
+                drafts: $drafts,
+                userId: auth()->id(),
+                tradingDate: CarbonImmutable::parse($this->tradingDate, 'Asia/Kolkata'),
+                source: BrokerSource::from($this->importSource),
+            );
+        } catch (\Illuminate\Database\UniqueConstraintViolationException) {
+            // Backstop behind the compose-screen exclusion: a position in this
+            // batch was already imported. Re-open the file to refresh which
+            // rows are new.
+            $this->importError = 'One or more of these positions were already imported. Re-upload the file to refresh which rows are new.';
+            return;
+        }
 
         $this->resultBatchId = $result->batchId;
         $this->resultGroupCount = count($result->executionGroupIds);
@@ -324,7 +485,43 @@ class BrokerImportWorkflow extends Component
             'strategyVersions' => $this->loadStrategyVersionsForPicker(),
             'rowClusters'      => $this->clusterRows(),
             'assignedRowSet'   => $this->assignedRowIndexes(),
+            'newRowCount'      => $this->newRowCount(),
+            'brokerConnected'  => app(BrokerSessionProvider::class)->isConnected(auth()->id()),
         ]);
+    }
+
+    /** Parseable rows in this file that aren't already imported. */
+    private function newRowCount(): int
+    {
+        return count(array_filter(
+            $this->parsedRows,
+            fn ($row) => empty($row['unparseable']) && empty($row['already_imported']),
+        ));
+    }
+
+    /**
+     * Serialize rows for the compose screen, flagging which positions already
+     * exist for this user so they render greyed-out and uncomposable.
+     *
+     * @param  array<int, NormalizedRow>  $rows
+     * @return array<int, array<string, mixed>>
+     */
+    private function markAndSerialize(array $rows, CarbonImmutable $tradingDate, ImportDedupChecker $dedup): array
+    {
+        $keys = [];
+        foreach ($rows as $i => $row) {
+            $keys[$i] = $row->isParseable() ? $dedup->keyForRow($row, $tradingDate) : null;
+        }
+
+        $existing = array_flip($dedup->existingKeys(auth()->id(), array_values(array_filter($keys))));
+
+        $serialized = [];
+        foreach ($rows as $i => $row) {
+            $alreadyImported = $keys[$i] !== null && isset($existing[$keys[$i]]);
+            $serialized[] = $this->serializeRow($row, $alreadyImported);
+        }
+
+        return $serialized;
     }
 
     // -----------------------------------------------------------------------
@@ -390,9 +587,10 @@ class BrokerImportWorkflow extends Component
     }
 
     /** @return array<string, mixed> */
-    private function serializeRow(NormalizedRow $row): array
+    private function serializeRow(NormalizedRow $row, bool $alreadyImported = false): array
     {
         return [
+            'already_imported'   => $alreadyImported,
             'symbol_raw'         => $row->symbolRaw,
             'underlying'         => $row->underlying,
             'strike'             => $row->strike,
@@ -408,6 +606,9 @@ class BrokerImportWorkflow extends Component
             'status'             => $row->status,
             'unparseable'        => $row->unparseable,
             'unparseable_reason' => $row->unparseableReason,
+            'opened_at'          => $row->openedAt?->toIso8601String(),
+            'closed_at'          => $row->closedAt?->toIso8601String(),
+            'direction'          => $row->direction?->value,
         ];
     }
 
@@ -430,6 +631,9 @@ class BrokerImportWorkflow extends Component
             status: $data['status'],
             unparseable: $data['unparseable'],
             unparseableReason: $data['unparseable_reason'],
+            openedAt: ! empty($data['opened_at']) ? CarbonImmutable::parse($data['opened_at']) : null,
+            closedAt: ! empty($data['closed_at']) ? CarbonImmutable::parse($data['closed_at']) : null,
+            direction: ! empty($data['direction']) ? Direction::from($data['direction']) : null,
         );
     }
 }

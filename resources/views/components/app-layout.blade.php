@@ -18,6 +18,23 @@
             ],
         ],
         [
+            'label' => 'Daily Loop',
+            'items' => [
+                [
+                    'label'  => 'Today',
+                    'href'   => route('today'),
+                    'active' => request()->routeIs('today'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2m-6 9 2 2 4-4"/>',
+                ],
+                [
+                    'label'  => 'Calendar',
+                    'href'   => route('calendar'),
+                    'active' => request()->routeIs('calendar'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M6.75 3v2.25M17.25 3v2.25M3.75 8.25h16.5M4.5 6h15a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19.5v-12A1.5 1.5 0 0 1 4.5 6Z"/>',
+                ],
+            ],
+        ],
+        [
             'label' => 'Trading',
             'items' => [
                 [
@@ -33,16 +50,27 @@
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M13 4.5 5 13.5h6.5L11 19.5l8-9h-6.5l.5-6Z"/>',
                 ],
                 [
-                    'label'  => 'Broker Import',
-                    'href'   => route('broker-import.index'),
-                    'active' => request()->routeIs('broker-import.*'),
-                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M4 16v1a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-1M12 4v12m0 0l-4-4m4 4l4-4"/>',
+                    'label'  => 'Markets',
+                    'href'   => route('markets'),
+                    'active' => request()->routeIs('markets'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3 17l5-5 3 3 4-6 3 4M4 21h16"/>',
+                ],
+            ],
+        ],
+        [
+            'label' => 'Broker',
+            'items' => [
+                [
+                    'label'  => 'Fetch from Broker',
+                    'href'   => route('broker-import.index', ['mode' => 'broker']),
+                    'active' => request()->routeIs('broker-import.*') && request()->query('mode') === 'broker',
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M4 12a8 8 0 0 1 13.66-5.66L20 8M20 4v4h-4M20 12a8 8 0 0 1-13.66 5.66L4 16M4 20v-4h4"/>',
                 ],
                 [
-                    'label'  => 'Calendar',
-                    'href'   => route('calendar'),
-                    'active' => request()->routeIs('calendar'),
-                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M6.75 3v2.25M17.25 3v2.25M3.75 8.25h16.5M4.5 6h15a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19.5v-12A1.5 1.5 0 0 1 4.5 6Z"/>',
+                    'label'  => 'Import File',
+                    'href'   => route('broker-import.index'),
+                    'active' => request()->routeIs('broker-import.*') && request()->query('mode') !== 'broker',
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M4 16v1a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-1M12 4v12m0 0l-4-4m4 4l4-4"/>',
                 ],
             ],
         ],
@@ -69,6 +97,21 @@
             ],
         ],
     ];
+
+    // Super-admin-only: global/system data (not user-scoped). Hidden from traders.
+    if ($user?->isSuperAdmin()) {
+        $navGroups[] = [
+            'label' => 'Admin',
+            'items' => [
+                [
+                    'label'  => 'Instruments',
+                    'href'   => route('system.instruments'),
+                    'active' => request()->routeIs('system.instruments'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M4 6h16M4 12h10M4 18h7"/>',
+                ],
+            ],
+        ];
+    }
 @endphp
 
 <!DOCTYPE html>

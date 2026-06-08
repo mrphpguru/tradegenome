@@ -2,6 +2,10 @@
 
 namespace Tests\Feature\Domain\BrokerImport;
 
+use App\Domain\BrokerImport\Decryption\Contracts\ContractNoteDecryptor;
+use App\Domain\BrokerImport\Decryption\FakeDecryptor;
+use App\Domain\BrokerImport\Exceptions\ContractNoteDecryptionException;
+use App\Domain\Execution\Enums\Direction;
 use App\Domain\Execution\Enums\ExecutionStatus;
 use App\Domain\Execution\Models\ExecutionGroup;
 use App\Domain\Execution\Models\StrategyExecution;
@@ -78,6 +82,46 @@ class BrokerImportWorkflowTest extends TestCase
         foreach (ExecutionGroup::where('user_id', $user->id)->get() as $group) {
             $this->assertSame($version->id, $group->strategy_version_id);
         }
+    }
+
+    public function test_reimporting_the_same_csv_flags_every_row_already_imported(): void
+    {
+        $user = User::factory()->create();
+        $version = $this->makeVersion($user);
+        $this->actingAs($user);
+
+        $csv = file_get_contents(base_path('docs/Positions.csv'));
+
+        // First import — compose all rows and commit.
+        $first = Livewire::test(BrokerImportWorkflow::class)
+            ->set('tradingDate', '2026-05-20')
+            ->set('csvFile', UploadedFile::fake()->createWithContent('positions.csv', $csv))
+            ->call('parseAndContinue')
+            ->call('autoPairByStrike');
+        foreach (range(0, 3) as $i) {
+            $first->call('setTradeStrategy', $i, (string) $version->id);
+        }
+        $first->call('import')->assertSet('step', 'done');
+
+        $this->assertSame(8, StrategyExecution::where('user_id', $user->id)->whereNotNull('dedup_key')->count());
+
+        // Second upload of the identical file — every row is already imported.
+        $second = Livewire::test(BrokerImportWorkflow::class)
+            ->set('tradingDate', '2026-05-20')
+            ->set('csvFile', UploadedFile::fake()->createWithContent('positions.csv', $csv))
+            ->call('parseAndContinue')
+            ->assertSet('step', 'compose')
+            ->assertSee('Nothing new to import')
+            ->assertSee('already imported');
+
+        foreach ($second->get('parsedRows') as $row) {
+            $this->assertTrue($row['already_imported'], "{$row['symbol_raw']} should be flagged already imported");
+        }
+
+        // Composing from already-imported rows yields nothing, so no second batch.
+        $second->set('selectedRowIndexes', [0, 1, 2, 3, 4, 5, 6, 7])->call('newTradeFromSelected');
+        $this->assertCount(0, $second->get('trades'));
+        $this->assertSame(8, StrategyExecution::where('user_id', $user->id)->count());
     }
 
     public function test_rejects_non_kotak_csv_with_friendly_error(): void
@@ -235,6 +279,81 @@ class BrokerImportWorkflowTest extends TestCase
         $this->assertSame($nseVersion->id, $groups[1]->strategy_version_id);
         $this->assertSame($mcxVersion->id, $groups[2]->strategy_version_id);
         $this->assertSame($mcxVersion->id, $groups[3]->strategy_version_id);
+    }
+
+    public function test_contract_note_pdf_path_imports_with_data_aware_timestamps(): void
+    {
+        $user = User::factory()->create();
+        $version = $this->makeVersion($user);
+        $this->actingAs($user);
+
+        $text = implode("\n", [
+            'CONTRACT NOTE',
+            'Contract Note No. : 9999999 Trade Date 20/05/2026',
+            'Derivative Segment Summary',
+            'OPTIDX NIFTY 26/MAY/26 23500 CE B 75 202.8000 0.1538 202.9538 15210.00',
+            'OPTIDX NIFTY 26/MAY/26 23500 CE S -75 216.6000 0.1538 216.4462 -16245.00',
+            'Cl. Corp. NCL Cl. Segment : FO Cl. Book Type : FUTURES Settlement Date : 21/05/2026 Product : DEFAULT',
+            'NSEF 1000000074816476 09:17:052072139 09:17:05',
+            'OPTIDX NIFTY 26/MAY/26 23500',
+            'CE',
+            'B 75 202.8000 0.1538 202.9538 15210.00',
+            'NSEF 1000000082166975 09:45:122200838 09:45:12',
+            'OPTIDX NIFTY 26/MAY/26 23500',
+            'CE',
+            'S 75 216.6000 0.1538 216.4462 16245.00',
+            'Net Payin and Payout Summary',
+        ]);
+        $this->app->bind(ContractNoteDecryptor::class, fn () => FakeDecryptor::returning($text));
+
+        $pdf = UploadedFile::fake()->create('note.pdf', 20, 'application/pdf');
+
+        $component = Livewire::test(BrokerImportWorkflow::class)
+            ->set('uploadMode', 'pdf')
+            ->set('pdfFile', $pdf)
+            ->set('password', 'Fixture@123')
+            ->call('parseContractNote')
+            ->assertSet('step', 'compose')
+            ->assertSet('importSource', 'kotak_neo_contract_note')
+            ->assertSet('password', '')          // cleared after use
+            ->assertSet('tradingDate', '2026-05-20'); // derived from the note
+
+        $this->assertCount(1, $component->get('parsedRows'));
+
+        $component
+            ->set('selectedRowIndexes', [0])
+            ->call('newTradeFromSelected')
+            ->call('setTradeStrategy', 0, (string) $version->id)
+            ->call('import')
+            ->assertSet('step', 'done');
+
+        $execution = StrategyExecution::where('user_id', $user->id)->firstOrFail();
+        $this->assertSame('kotak_neo_contract_note', $execution->imported_from);
+        $this->assertSame(Direction::Long, $execution->direction);
+        $this->assertSame('2026-05-20 09:17:05', $execution->opened_at->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-05-20 09:45:12', $execution->closed_at->format('Y-m-d H:i:s'));
+    }
+
+    public function test_wrong_pdf_password_stays_on_upload_and_clears_password(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        $this->app->bind(
+            ContractNoteDecryptor::class,
+            fn () => FakeDecryptor::failingWith(ContractNoteDecryptionException::wrongPassword()),
+        );
+
+        $pdf = UploadedFile::fake()->create('note.pdf', 20, 'application/pdf');
+
+        Livewire::test(BrokerImportWorkflow::class)
+            ->set('uploadMode', 'pdf')
+            ->set('pdfFile', $pdf)
+            ->set('password', 'wrong-one')
+            ->call('parseContractNote')
+            ->assertSet('step', 'upload')
+            ->assertSet('password', '')
+            ->assertSet('parserError', fn ($v) => is_string($v) && str_contains($v, 'password'));
     }
 
     private function makeVersion(User $user): StrategyVersion

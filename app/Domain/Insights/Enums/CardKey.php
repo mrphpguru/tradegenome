@@ -24,4 +24,7 @@ enum CardKey: string
     case ReflectionRhythm        = 'reflection_rhythm';
     case EntryRhythm             = 'entry_rhythm';
     case FormErgonomics          = 'form_ergonomics';
+
+    // Plan Adherence surface (per-user, last 30 days, discipline pulse)
+    case PlanAdherence           = 'plan_adherence';
 }

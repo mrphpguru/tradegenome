@@ -53,7 +53,6 @@
       "Bash(composer test:seeds)",
       "Bash(Test-Path *)",
       "Bash(php *)",
-
       "Bash(E:\\\\laragon\\\\bin\\\\php\\\\php-8.3.30-Win32-vs16-x64\\\\php.exe artisan *)",
       "PowerShell(& \"E:\\\\laragon\\\\bin\\\\php\\\\php-8.3.30-Win32-vs16-x64\\\\php.exe\" artisan test --stop-on-failure 2>&1 | Select-Object -Last 35)",
       "PowerShell(& \"E:\\\\laragon\\\\bin\\\\php\\\\php-8.3.30-Win32-vs16-x64\\\\php.exe\" artisan test 2>&1 | Select-Object -Last 15)",
@@ -65,8 +64,18 @@
 
       "PowerShell(php artisan config:clear; php artisan test --filter ImportTradeDraftsActionTest 2>&1 | Select-Object -Last 40)",
       "PowerShell(php artisan test 2>&1 | Select-Object -Last 15)",
-      "PowerShell(php artisan config:clear; php artisan test --filter BrokerImportWorkflowTest 2>&1 | Select-Object -Last 30)"
-
+      "PowerShell(php artisan config:clear; php artisan test --filter BrokerImportWorkflowTest 2>&1 | Select-Object -Last 30)",
+      "WebSearch",
+      "WebFetch(domain:www.kotakneo.com)",
+      "PowerShell(Write-Output \"python:\"; \\(Get-Command python -ErrorAction SilentlyContinue\\).Source; python --version 2>&1; Write-Output \"pip:\"; \\(Get-Command pip -ErrorAction SilentlyContinue\\).Source; Write-Output \"py launcher:\"; \\(Get-Command py -ErrorAction SilentlyContinue\\).Source)",
+      "WebFetch(domain:github.com)",
+      "Bash(py --version)",
+      "Bash(pip show *)",
+      "Bash(python -c \"import neo_api_client; print\\('OK', neo_api_client.__file__\\)\")",
+      "Bash(py -0p)",
+      "Read(//tmp/**)",
+      "Bash(\"C:/laragon/www/tradegenome/sidecar/.venv/Scripts/python.exe\" -m py_compile sidecar/neo_client.py)",
+      "PowerShell($py = \"C:\\\\laragon\\\\www\\\\tradegenome\\\\sidecar\\\\.venv\\\\Scripts\\\\python.exe\"; & $py -m pip install -r \"C:\\\\laragon\\\\www\\\\tradegenome\\\\sidecar\\\\requirements-dev.txt\" --quiet; if \\($?\\) { Write-Output \"PYTEST_INSTALLED\" })"
     ]
   }
 }

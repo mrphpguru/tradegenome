@@ -310,7 +310,7 @@ seal the closed state with the broker-reported `realized_pnl`.
 | `Status != CLOSE` | Dropped at parse time (defensive) |
 | Symbol doesn't match expected NSE option shape | Row flagged `unparseable`, shown but uneditable in compose screen |
 | Expiry month parses but year ambiguous | Resolved against trading date — pick the nearest future expiry for that month |
-| Duplicate file (same SHA-256 as previously imported batch by same user) | Soft warning on upload, requires explicit "Import anyway" |
+| Duplicate file / re-export / re-poll | **Row-level dedup (see §14).** Already-imported positions are greyed out and uncomposable; an all-duplicate file shows "Nothing new to import". A unique index is the DB backstop. |
 | Trader skips strategy association | Allowed. `strategy_version_id` is nullable on `execution_groups` (verify before build); if not, fail fast with a clear error |
 | Trader composes 0 trades but clicks Import | CTA disabled; never reachable |
 | Trader changes their mind mid-compose | All state is client-side until Import is clicked; navigating away discards drafts (with a confirm prompt) |
@@ -348,3 +348,77 @@ seal the closed state with the broker-reported `realized_pnl`.
 - **IMP-* — Structure presets**. If composition usage shows the same
   multi-leg shape repeatedly, ship one-click presets for it. Driven
   by observed friction, not anticipated convenience.
+
+## 14. Row-level import dedup (added 2026-06-06)
+
+The original file-hash dedup (§11) was insufficient — it only catches the
+*exact same file*, is overridable, and misses re-exports and (future)
+automated re-polls. Dedup now happens at the **position level**, source-agnostic,
+because manual upload and the SA-2 feed both converge on `NormalizedRow`.
+
+- **`dedup_key`** — a nullable column on `strategy_executions` (null for native
+  captures). Deterministic content fingerprint from `ImportDedupChecker::key()`:
+  the **instrument on a trading day**, never its prices/qty (a corrected
+  re-export with a different P&L is still the same position). Source-aware
+  discriminator: Positions CSV → trading date; contract note / trade book →
+  the open/close fill times (so legitimate intraday re-entries stay distinct).
+- **Unique index** `(user_id, dedup_key)` is the hard DB backstop. The
+  add-column migration backfills existing `kotak_neo_positions` rows and, where
+  pre-existing duplicates would collide, keeps the key on only the first
+  (the rest stay null) so the index can be created without disturbing
+  duplicates already on disk. Multiple NULLs coexist (native captures).
+- **Compose screen** (option i): rows whose key already exists render greyed
+  out + "already imported" and are uncomposable; `newRowCount` drives a
+  "Nothing new to import" banner and the disabled Import CTA when a file is
+  entirely duplicates. `ImportTradeDraftsAction` stamps the key on every
+  imported execution; a `UniqueConstraintViolationException` on import is
+  caught and surfaced as a friendly error (the UI exclusion is the primary guard).
+- **Manual stays first-class.** This is the manual-path half of the broader
+  plan; the same gate protects the automated SA-2 path for free when it lands.
+
+Canonical code: `app/Domain/BrokerImport/Services/ImportDedupChecker.php`.
+Tests: `ImportDedupCheckerTest` (6) + `BrokerImportWorkflowTest` re-import case.
+
+## 15. Execution environment vs. import provenance (orthogonal axes)
+
+> Folded in from the broker-architecture reconciliation (2026-06-07). This is the
+> canonical statement of the rule — read it before adding a source value, an
+> environment value, or a "where did this trade come from" query.
+
+A `StrategyExecution` is classified on **two independent axes**. They are not
+interchangeable and must never be collapsed into one field.
+
+**1. `execution_environment` — *how* the trade was performed (market regime).**
+The `ExecutionEnvironment` enum: `live` · `paper` · `backtest` · `replay`.
+This is the analytics/comparison cohort axis (live-vs-backtest, paper-vs-live).
+It has a non-null DB default of `live` and is indexed `(user_id, execution_environment, status)`.
+
+**2. `imported_from` — *where* the record originated (provenance).**
+Holds a `BrokerSource` value, or `NULL`. Tracked alongside `import_batch_id` and
+`dedup_key`. Current `BrokerSource` values (the enum has grown past IMP-1's single
+value as KN-1 / SA-2 landed):
+
+| `imported_from` value | Source |
+|---|---|
+| `kotak_neo_positions` | Kotak Neo positions (CSV or sidecar feed) |
+| `kotak_neo_contract_note` | Kotak Neo contract note (IMP-2) |
+| `smartapi_positions` | Angel One SmartAPI position book (SA-2) |
+| `NULL` | **Manually entered** — there is no `manual_entry` sentinel |
+
+**The two axes are orthogonal.** A trade can be `execution_environment = live`
+**and** `imported_from = kotak_neo_positions` simultaneously — both are true. A
+backtested execution is `execution_environment = backtest` with `imported_from = NULL`.
+
+**Rules:**
+- **Never add `ExecutionEnvironment::Imported`.** "Imported" is provenance, not a
+  market regime. If you reach for it, you want `imported_from` instead.
+- **Manual = `whereNull('imported_from')`**, never `where('imported_from', 'manual_entry')`
+  (that string is never written). Introduce an explicit sentinel only via a deliberate
+  migration if absence-as-signal ever becomes insufficient.
+- **`imported_from` stores the source-specific `BrokerSource` value** (`kotak_neo_positions`),
+  not the bare `BrokerProvider` code (`kotak_neo`). `BrokerProvider` identifies the
+  connection/session; `BrokerSource` identifies the import provenance. Don't conflate them.
+
+Canonical enums: `app/Domain/Execution/Enums/ExecutionEnvironment.php`,
+`app/Domain/BrokerImport/Enums/BrokerSource.php`,
+`app/Domain/BrokerFeed/Enums/BrokerProvider.php`.

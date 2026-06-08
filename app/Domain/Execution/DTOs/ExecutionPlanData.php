@@ -26,6 +26,7 @@ final class ExecutionPlanData
         public readonly ?string $plannedStop = null,
         public readonly ?string $plannedTarget = null,
         public readonly ?int $executionGroupId = null,
+        public readonly ?int $tradePlanId = null,
     ) {
     }
 
@@ -35,6 +36,7 @@ final class ExecutionPlanData
             'user_id'               => $this->userId,
             'strategy_version_id'   => $this->strategyVersionId,
             'execution_group_id'    => $this->executionGroupId,
+            'trade_plan_id'         => $this->tradePlanId,
             'symbol'                => $this->symbol,
             'market'                => $this->market->value,
             'direction'             => $this->direction->value,
@@ -66,6 +68,7 @@ final class ExecutionPlanData
             plannedStop:          $this->plannedStop,
             plannedTarget:        $this->plannedTarget,
             executionGroupId:     $groupId,
+            tradePlanId:          $this->tradePlanId,
         );
     }
 }

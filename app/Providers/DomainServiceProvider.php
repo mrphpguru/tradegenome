@@ -2,6 +2,20 @@
 
 namespace App\Providers;
 
+use App\Domain\BrokerFeed\Contracts\BrokerAuthenticator;
+use App\Domain\BrokerFeed\Contracts\BrokerExecutionFetcher;
+use App\Domain\BrokerFeed\Contracts\BrokerSessionProvider;
+use App\Domain\BrokerFeed\Providers\KotakNeo\KotakNeoExecutionFetcher;
+use App\Domain\BrokerFeed\Providers\KotakNeo\KotakNeoSessionProvider;
+use App\Domain\BrokerFeed\Providers\KotakNeo\KotakNeoSidecarClient;
+use App\Domain\BrokerFeed\Providers\SmartApi\SmartApiAuthenticator;
+use App\Domain\BrokerFeed\Providers\SmartApi\SmartApiExecutionFetcher;
+use App\Domain\BrokerFeed\Providers\SmartApi\SmartApiConfig;
+use App\Domain\BrokerFeed\Repositories\Contracts\BrokerSessionRepository;
+use App\Domain\BrokerFeed\Repositories\Eloquent\EloquentBrokerSessionRepository;
+use App\Domain\BrokerFeed\Services\BrokerFeedManager;
+use App\Domain\BrokerImport\Decryption\Contracts\ContractNoteDecryptor;
+use App\Domain\BrokerImport\Decryption\PdftotextDecryptor;
 use App\Domain\Evidence\Repositories\Contracts\EvidenceRepository;
 use App\Domain\Evidence\Repositories\Eloquent\EloquentEvidenceRepository;
 use App\Domain\Execution\Repositories\Contracts\ExecutionGroupRepository;
@@ -12,6 +26,11 @@ use App\Domain\Execution\Repositories\Eloquent\EloquentStrategyExecutionReposito
 use App\Domain\Execution\Repositories\Eloquent\EloquentTradeLegRepository;
 use App\Domain\Journal\Repositories\Contracts\JournalEntryRepository;
 use App\Domain\Journal\Repositories\Eloquent\EloquentJournalEntryRepository;
+use App\Domain\MarketData\Contracts\MarketDataProvider;
+use App\Domain\MarketData\Providers\FakeMarketDataProvider;
+use App\Domain\MarketData\Services\SmartApiScripMasterSource;
+use App\Domain\Preparation\Repositories\Contracts\PreparationRepository;
+use App\Domain\Preparation\Repositories\Eloquent\EloquentPreparationRepository;
 use App\Domain\Strategy\Repositories\Contracts\StrategyRepository;
 use App\Domain\Strategy\Repositories\Contracts\StrategyVersionRepository;
 use App\Domain\Strategy\Repositories\Eloquent\EloquentStrategyRepository;
@@ -30,6 +49,14 @@ class DomainServiceProvider extends ServiceProvider
         TradeRepository::class               => EloquentTradeRepository::class,
         JournalEntryRepository::class        => EloquentJournalEntryRepository::class,
 
+        // Historical-candle seam (MFE/MAE Consumer #1). Fake = no data until a real
+        // candle provider lands (SmartAPI Historical key / vendor); degrades to null.
+        MarketDataProvider::class            => FakeMarketDataProvider::class,
+
+        // Live-quote seam (KN-2). Kotak supplies live quotes via the sidecar.
+        \App\Domain\MarketData\Contracts\MarketQuoteProvider::class
+            => \App\Domain\MarketData\Providers\KotakQuoteProvider::class,
+
         // New Strategy / Execution domains (Phase 3)
         StrategyRepository::class            => EloquentStrategyRepository::class,
         StrategyVersionRepository::class     => EloquentStrategyVersionRepository::class,
@@ -39,6 +66,15 @@ class DomainServiceProvider extends ServiceProvider
 
         // Evidence (Phase E-1)
         EvidenceRepository::class            => EloquentEvidenceRepository::class,
+
+        // Preparation / Today cockpit (Phase DL-1)
+        PreparationRepository::class         => EloquentPreparationRepository::class,
+
+        // Broker feed (Phase SA-1). The execution + session contracts are
+        // config-switched in register() (SmartAPI vs Kotak Neo), so they are
+        // intentionally NOT in this always-applied array.
+        BrokerSessionRepository::class       => EloquentBrokerSessionRepository::class,
+        BrokerAuthenticator::class           => SmartApiAuthenticator::class,
     ];
 
     public array $singletons = [
@@ -47,7 +83,42 @@ class DomainServiceProvider extends ServiceProvider
 
     public function register(): void
     {
-        //
+        // Config-driven constructor args, so it can't use the $bindings array.
+        $this->app->bind(ContractNoteDecryptor::class, fn () => new PdftotextDecryptor(
+            binaryPath: (string) config('broker_import.pdftotext_path'),
+            timeoutSeconds: (int) config('broker_import.pdftotext_timeout'),
+        ));
+
+        // SmartAPI config is assembled from config(), so it can't use $bindings.
+        $this->app->singleton(SmartApiConfig::class, fn () => SmartApiConfig::fromConfig());
+
+        // MD-1 scrip-master source (public URL from config; no API key).
+        $this->app->singleton(SmartApiScripMasterSource::class, fn () => new SmartApiScripMasterSource(
+            (string) config('brokerfeed.smartapi.scrip_master_url'),
+        ));
+
+        // Kotak Neo sidecar client (config-driven constructor args).
+        $this->app->singleton(KotakNeoSidecarClient::class, fn () => new KotakNeoSidecarClient(
+            baseUrl: (string) config('brokerfeed.kotakneo.sidecar_url'),
+            secret: (string) config('brokerfeed.kotakneo.sidecar_secret'),
+            timeout: (int) config('brokerfeed.kotakneo.timeout', 20),
+        ));
+
+        // Active feed provider — chosen by config('brokerfeed.default'). Resolved
+        // lazily (config read at first resolve, not at register) so the switch is
+        // the single source of truth AND honors runtime config overrides (tests).
+        $this->app->bind(
+            BrokerSessionProvider::class,
+            fn ($app) => config('brokerfeed.default') === 'kotakneo'
+                ? $app->make(KotakNeoSessionProvider::class)
+                : $app->make(BrokerFeedManager::class),
+        );
+        $this->app->bind(
+            BrokerExecutionFetcher::class,
+            fn ($app) => config('brokerfeed.default') === 'kotakneo'
+                ? $app->make(KotakNeoExecutionFetcher::class)
+                : $app->make(SmartApiExecutionFetcher::class),
+        );
     }
 
     public function boot(): void
