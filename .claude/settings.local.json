@@ -61,6 +61,7 @@
       "PowerShell(& \"E:\\\\laragon\\\\bin\\\\php\\\\php-8.3.30-Win32-vs16-x64\\\\php.exe\" artisan tinker --execute=\"echo App\\\\Domain\\\\Strategy\\\\Models\\\\Strategy::first\\(\\)?->id . ' ' . App\\\\Domain\\\\Strategy\\\\Models\\\\Strategy::first\\(\\)?->name;\")",
       "PowerShell(& \"E:\\\\laragon\\\\bin\\\\php\\\\php-8.3.30-Win32-vs16-x64\\\\php.exe\" artisan tinker --execute=\"echo App\\\\Models\\\\User::first\\(\\)?->email;\")",
       "PowerShell(npm list *)",
+
       "PowerShell(php artisan config:clear; php artisan test --filter ImportTradeDraftsActionTest 2>&1 | Select-Object -Last 40)",
       "PowerShell(php artisan test 2>&1 | Select-Object -Last 15)",
       "PowerShell(php artisan config:clear; php artisan test --filter BrokerImportWorkflowTest 2>&1 | Select-Object -Last 30)",
