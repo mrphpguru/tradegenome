@@ -155,6 +155,25 @@
                         </div>
                     @endif
 
+                    {{-- Operator note: keep the Kotak feed connected across reboots / overnight token expiry. --}}
+                    <details class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                        <summary class="cursor-pointer font-medium text-slate-700">Keep the broker connected (Windows · run once as Administrator)</summary>
+                        <p class="mt-2">
+                            The Kotak sidecar session is in-memory and Kotak tokens expire overnight. A logon shortcut is already installed; for an
+                            automatic daily re-login, open <span class="font-medium">PowerShell as Administrator</span> and run this once to register a
+                            scheduled task (logon + daily 08:15):
+                        </p>
+                        <pre class="mt-2 overflow-x-auto rounded bg-slate-900 p-3 text-[11px] leading-relaxed text-slate-100"><code>$script = 'C:\laragon\www\tradegenome\sidecar\ensure-kotak-connected.ps1'
+$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$script`""
+$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
+$triggers = @((New-ScheduledTaskTrigger -AtLogOn), (New-ScheduledTaskTrigger -Daily -At 8:15AM))
+Register-ScheduledTask -TaskName 'TradeGenome Kotak Connect' -Action $action -Trigger $triggers -Settings $settings -RunLevel Limited -Force</code></pre>
+                        <p class="mt-2">
+                            If a fetch ever shows "No broker connected", run <code class="rounded bg-slate-200 px-1">sidecar\ensure-kotak-connected.ps1</code>
+                            or <code class="rounded bg-slate-200 px-1">php artisan kotak:connect</code> to re-establish the session.
+                        </p>
+                    </details>
+
                     <p class="text-xs text-slate-500">
                         Pulls the day's closed positions straight from your broker — no CSV export. They land in the same compose screen, and positions you already imported are skipped automatically.
                     </p>
