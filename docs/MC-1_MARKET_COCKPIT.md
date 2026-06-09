@@ -1,0 +1,89 @@
+# MC-1 — Market Cockpit
+
+> Canonical for the Market Cockpit (`/admin/cockpit`). One screen for the
+> instruments the owner watches before deciding: live price, advance/decline
+> breadth, and per-strike option PCR. Builds on KN-1 (Kotak sidecar feed) and
+> KN-2 (live quote seam). Read with `docs/SA-3_MARKET_DATA.md` and
+> `docs/KN-1_KOTAK_NEO_FEED.md`.
+
+## 1. Purpose
+
+The owner's pre-trade watch set in one place: **Nifty, Bank Nifty, Natural Gas,
+Crude, Dollar Index, USD-INR** — each with price, and (where it applies)
+advance/decline breadth and PCR. Derive-on-read; nothing stored (consistent with
+the live-quote seam — quotes are never persisted).
+
+## 2. Locked spec (owner decisions, 2026-06-09)
+
+- **PCR = cumulative bands**, three values per underlying:
+  - `PCR ATM`   = `PE_OI(ATM) ÷ CE_OI(ATM)`
+  - `PCR ATM+5` = `Σ PE_OI(ATM..ATM+5) ÷ Σ CE_OI(ATM..ATM+5)` (upside band)
+  - `PCR ATM−5` = `Σ PE_OI(ATM−5..ATM) ÷ Σ CE_OI(ATM−5..ATM)` (downside band)
+  - ATM = strike nearest the front-future LTP. Null when a band's call OI is 0
+    (render "—", never 0).
+- **Brent → MCX WTI Crude** (`CRUDEOIL`), labelled "Crude Oil (WTI) — Brent not
+  listed on Kotak".
+- **DXY + USD-INR → external feed** (not on Kotak: DXY has no Indian listing;
+  USD-INR is the NSE-CDS currency segment, which we don't import). Pending.
+- **New page**, not folded into the KN-2 watchlist.
+- **Advance/Decline** only on the index baskets (Nifty, Bank Nifty); PCR on the
+  four F&O underlyings.
+
+## 3. Why a futures proxy for price
+
+Kotak's REST `getQuote` **rejects index SPOT tokens** ("Please pass valid
+neosymbol values") — verified live 2026-06-09. Index/commodity **futures are
+quotable scrips**, so the cockpit quotes the **front-month future** as a spot
+proxy. True spot LTP needs the NEO websocket (KN-3, not built). The same proxy
+already backs the KN-2 watchlist index strip.
+
+## 4. Architecture (`app/Domain/MarketData/`)
+
+- DTOs: `CockpitInstrument` (one row), `PcrBands` (atm/upper/lower + atmStrike +
+  expiry), `Breadth` (advances/declines/unchanged/quoted/total).
+- `PcrCalculator` — resolves nearest non-expired option expiry, finds ATM nearest
+  the reference price, batch-quotes CE+PE legs ATM−5..ATM+5 via `MarketQuoteProvider`,
+  folds `oi` into cumulative band ratios. Reads OI only.
+- `IndexBreadthService` — advance/decline for an index basket. Constituents live
+  in a versioned repo file (`app/Domain/MarketData/Data/index_constituents.json`,
+  refresh on rebalance); resolves each to its `<name>-EQ` cash row, batch-quotes,
+  counts up/down/flat. `Breadth` separates `total` (listed) from `quoted` so partial
+  coverage renders honestly.
+- `TwelveDataQuoteProvider implements ExternalQuoteProvider` — DXY + USD-INR from
+  TwelveData (`/quote`, batched, cached 55s to protect the free-tier credit budget).
+  No `TWELVEDATA_API_KEY` → empty (rows show a "set the key" note).
+- `MarketCockpitAssembler` — config-driven tracked set; resolves front futures,
+  one batch quote for prices, layers PCR + breadth per underlying, and pulls FX from
+  the external provider.
+- Surface: `App\Livewire\Market\MarketCockpit` → `livewire.market.market-cockpit`,
+  route `/admin/cockpit` (name `cockpit`), sidebar "Cockpit". Polls 30s (heavier
+  than the watchlist's 10s — PCR/breadth are multi-leg batch quotes).
+
+## 5. Status
+
+- **Slice 1 — page + prices: SHIPPED & verified live 2026-06-09.** Nifty 23,347,
+  Bank Nifty 55,442, Natural Gas 301.40, Crude(WTI) 8,434 via front futures.
+- **Slice 2 — PCR cumulative bands: SHIPPED & verified live.** e.g. Bank Nifty
+  ATM 0.71 / +5 0.63 / −5 0.85.
+- **Slice 3 — advance/decline: SHIPPED & verified live 2026-06-10.** Nifty 31↑/17↓
+  (48/50 quoted — TATAMOTORS/LTIM not in the imported master), Bank Nifty 11↑/1↓
+  (12/12). Constituents in the versioned JSON.
+- **Slice 4 — DXY + USD-INR via TwelveData: SHIPPED (live-blocked on the key).**
+  Provider + seam + 4 tests green; degrades to a "set TWELVEDATA_API_KEY" note
+  until the key is in `.env`. Free tier = 8 req/min, 800/day; the 55s cache keeps
+  the two-symbol poll well inside it. **To go live: add `TWELVEDATA_API_KEY` to
+  `.env`** (free key at twelvedata.com).
+
+Tests: `tests/Feature/Domain/MarketData/` — `PcrCalculatorTest`,
+`IndexBreadthServiceTest`, `TwelveDataQuoteProviderTest` (16 in the group, green).
+
+## 6. Known issue (pre-existing, not MC-1)
+
+`KotakScripMasterImporter::expiry()` mis-dates **MCX** contracts by +10 years
+(`NATURALGAS25JUN26FUT` stored as 2036-06-25). NSE rows are correct (date regex
+on `pScripRefKey`); MCX rows fall to the epoch fallback whose 1970→1980 offset is
+wrong for MCX's already-Unix `lExpiryDate`. **Relative ordering and PCR are
+unaffected** (futures + options shift together). The cockpit sidesteps it by
+showing the contract **symbol** (encodes the correct human date) rather than the
+parsed `expiry_date`. Fix deferred; needs raw `lExpiryDate` inspection (not
+stored — re-fetch the CSV).

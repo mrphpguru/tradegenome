@@ -1,0 +1,21 @@
+{
+  "_meta": {
+    "source": "NSE index membership (manually maintained — refresh on rebalance)",
+    "as_of": "2026-06-10",
+    "symbol_convention": "instrument_master.name (Kotak nse_cm cash equity; resolved to <name>-EQ)"
+  },
+  "NIFTY": [
+    "RELIANCE", "HDFCBANK", "ICICIBANK", "INFY", "TCS", "ITC", "BHARTIARTL",
+    "LT", "SBIN", "AXISBANK", "KOTAKBANK", "HINDUNILVR", "BAJFINANCE", "M&M",
+    "MARUTI", "SUNPHARMA", "NTPC", "HCLTECH", "TITAN", "ASIANPAINT", "ULTRACEMCO",
+    "POWERGRID", "TATAMOTORS", "ADANIPORTS", "ADANIENT", "COALINDIA", "BAJAJFINSV",
+    "NESTLEIND", "ONGC", "WIPRO", "JSWSTEEL", "TATASTEEL", "GRASIM", "HDFCLIFE",
+    "SBILIFE", "TECHM", "DRREDDY", "CIPLA", "HINDALCO", "BAJAJ-AUTO", "BRITANNIA",
+    "EICHERMOT", "HEROMOTOCO", "APOLLOHOSP", "TATACONSUM", "BPCL", "INDUSINDBK",
+    "SHRIRAMFIN", "LTIM", "TRENT"
+  ],
+  "BANKNIFTY": [
+    "HDFCBANK", "ICICIBANK", "SBIN", "KOTAKBANK", "AXISBANK", "INDUSINDBK",
+    "BANKBARODA", "PNB", "AUBANK", "FEDERALBNK", "IDFCFIRSTB", "CANBK"
+  ]
+}

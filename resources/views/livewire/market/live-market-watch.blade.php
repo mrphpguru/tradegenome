@@ -19,6 +19,37 @@
         <div class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-700">{{ $error }}</div>
     @endif
 
+    {{-- Indices (front-month futures as a spot proxy) --}}
+    @if ($indices->isNotEmpty())
+        <div>
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                @foreach ($indices as $index)
+                    @php($q = $quoteMap[$index->id] ?? null)
+                    @php($up = $q && $q->change > 0)
+                    @php($down = $q && $q->change < 0)
+                    <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ $index->display_label }}</span>
+                            <span class="rounded bg-slate-100 px-1 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400" title="{{ $index->proxy_note }}">fut</span>
+                        </div>
+                        <div class="mt-1 text-lg font-semibold @if($up) text-emerald-600 @elseif($down) text-rose-600 @else text-slate-900 @endif">
+                            {{ $q ? number_format($q->ltp, 2) : '—' }}
+                        </div>
+                        <div class="text-xs @if($up) text-emerald-600 @elseif($down) text-rose-600 @else text-slate-400 @endif">
+                            @if ($q)
+                                {{ $q->change > 0 ? '+' : '' }}{{ number_format($q->change, 2) }}
+                                ({{ number_format($q->pctChange, 2) }}%)
+                            @else
+                                —
+                            @endif
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+            <p class="mt-1.5 text-xs text-slate-400">Index values shown via the front-month future (proxy) — true spot LTP arrives with the live websocket feed.</p>
+        </div>
+    @endif
+
     {{-- Add instrument --}}
     <div class="relative max-w-md">
         <input type="search" wire:model.live.debounce.300ms="search" placeholder="Add instrument (search Kotak symbol or name)…"

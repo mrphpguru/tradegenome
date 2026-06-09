@@ -86,6 +86,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         ->middleware('verified')
         ->name('markets');
 
+    // Market Cockpit (MC-1 — price + breadth + PCR for the watch set)
+    Route::view('/cockpit', 'admin.cockpit.index')
+        ->middleware('verified')
+        ->name('cockpit');
+
     // Portfolio Calendar (Phase CAL-1A)
     Route::view('/calendar', 'admin.calendar.index')
         ->middleware('verified')

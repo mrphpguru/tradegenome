@@ -35,4 +35,10 @@ return [
         ],
     ],
 
+    // TwelveData — external quotes for instruments not on Kotak (DXY, USD-INR).
+    'twelvedata' => [
+        'key'      => env('TWELVEDATA_API_KEY'),
+        'base_url' => env('TWELVEDATA_BASE_URL', 'https://api.twelvedata.com'),
+    ],
+
 ];

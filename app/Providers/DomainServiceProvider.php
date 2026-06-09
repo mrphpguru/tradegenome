@@ -57,6 +57,10 @@ class DomainServiceProvider extends ServiceProvider
         \App\Domain\MarketData\Contracts\MarketQuoteProvider::class
             => \App\Domain\MarketData\Providers\KotakQuoteProvider::class,
 
+        // External-quote seam (MC-1). TwelveData covers DXY / USD-INR (not on Kotak).
+        \App\Domain\MarketData\Contracts\ExternalQuoteProvider::class
+            => \App\Domain\MarketData\Providers\TwelveDataQuoteProvider::class,
+
         // New Strategy / Execution domains (Phase 3)
         StrategyRepository::class            => EloquentStrategyRepository::class,
         StrategyVersionRepository::class     => EloquentStrategyVersionRepository::class,

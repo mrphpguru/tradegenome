@@ -1,0 +1,99 @@
+<div wire:poll.30s class="space-y-5">
+    {{-- Header --}}
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Market Cockpit</h1>
+            <p class="text-sm text-slate-500">Price, breadth &amp; option PCR for your watch set — refreshes every 30s. Nothing is stored.</p>
+        </div>
+        <span @class([
+            'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold',
+            'border border-emerald-200 bg-emerald-50 text-emerald-700' => $connected,
+            'border border-amber-200 bg-amber-50 text-amber-700' => ! $connected,
+        ])>
+            <span @class(['h-1.5 w-1.5 rounded-full', 'bg-emerald-500' => $connected, 'bg-amber-500' => ! $connected])></span>
+            {{ $connected ? 'Broker connected' : 'Broker not connected' }}
+        </span>
+    </div>
+
+    @if ($error)
+        <div class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-700">{{ $error }}</div>
+    @endif
+
+    @if (! $connected)
+        <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-8 text-center text-sm text-amber-700">
+            Connect your Kotak Neo session to stream live market data.
+        </div>
+    @endif
+
+    {{-- Instrument cards --}}
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        @foreach ($rows as $row)
+            @php($q = $row->quote)
+            @php($up = $q && $q->change > 0)
+            @php($down = $q && $q->change < 0)
+            <div class="rounded-xl border border-slate-200 bg-white p-4">
+                {{-- Title + price --}}
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-semibold text-slate-900">{{ $row->label }}</span>
+                            @if ($row->contractSymbol)
+                                <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400" title="{{ $row->contractSymbol }}">fut</span>
+                            @endif
+                        </div>
+                        @if ($row->note)
+                            <div class="mt-0.5 text-xs text-slate-400">{{ $row->note }}</div>
+                        @endif
+                    </div>
+                    <div class="text-right">
+                        <div class="text-xl font-semibold @if($up) text-emerald-600 @elseif($down) text-rose-600 @else text-slate-900 @endif">
+                            {{ $q ? number_format($q->ltp, 2) : '—' }}
+                        </div>
+                        <div class="text-xs @if($up) text-emerald-600 @elseif($down) text-rose-600 @else text-slate-400 @endif">
+                            @if ($q)
+                                {{ $q->change > 0 ? '+' : '' }}{{ number_format($q->change, 2) }} ({{ number_format($q->pctChange, 2) }}%)
+                            @else
+                                —
+                            @endif
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Advance / decline --}}
+                @if ($row->breadth && $row->breadth->hasData())
+                    @php($b = $row->breadth)
+                    <div class="mt-3">
+                        <div class="mb-1 flex items-center justify-between text-xs text-slate-500">
+                            <span>Advance / Decline</span>
+                            <span><span class="font-semibold text-emerald-600">{{ $b->advances }}</span> / <span class="font-semibold text-rose-600">{{ $b->declines }}</span></span>
+                        </div>
+                        <div class="flex h-2.5 overflow-hidden rounded-full bg-slate-100">
+                            <div class="bg-emerald-500" style="width: {{ $b->advancePct() }}%"></div>
+                            <div class="bg-rose-500" style="width: {{ $b->declinePct() }}%"></div>
+                        </div>
+                    </div>
+                @endif
+
+                {{-- PCR bands --}}
+                @if ($row->pcr && $row->pcr->hasData())
+                    @php($p = $row->pcr)
+                    <div class="mt-3 grid grid-cols-3 gap-2 text-center">
+                        <div class="rounded-lg bg-slate-50 px-2 py-1.5">
+                            <div class="text-[11px] uppercase tracking-wide text-slate-400">PCR ATM−5</div>
+                            <div class="text-sm font-semibold text-slate-800">{{ $p->pcrLower ?? '—' }}</div>
+                        </div>
+                        <div class="rounded-lg bg-slate-50 px-2 py-1.5">
+                            <div class="text-[11px] uppercase tracking-wide text-slate-400">PCR ATM</div>
+                            <div class="text-sm font-semibold text-slate-800">{{ $p->pcrAtm ?? '—' }}</div>
+                        </div>
+                        <div class="rounded-lg bg-slate-50 px-2 py-1.5">
+                            <div class="text-[11px] uppercase tracking-wide text-slate-400">PCR ATM+5</div>
+                            <div class="text-sm font-semibold text-slate-800">{{ $p->pcrUpper ?? '—' }}</div>
+                        </div>
+                    </div>
+                    <div class="mt-1 text-right text-[11px] text-slate-400">ATM {{ number_format($p->atmStrike, 0) }} · bands are cumulative ΣPE÷ΣCE OI</div>
+                @endif
+            </div>
+        @endforeach
+    </div>
+</div>

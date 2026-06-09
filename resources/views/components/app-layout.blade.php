@@ -55,6 +55,12 @@
                     'active' => request()->routeIs('markets'),
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3 17l5-5 3 3 4-6 3 4M4 21h16"/>',
                 ],
+                [
+                    'label'  => 'Cockpit',
+                    'href'   => route('cockpit'),
+                    'active' => request()->routeIs('cockpit'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3.75 3v18M3.75 9h12.5l-2 3 2 3H3.75"/>',
+                ],
             ],
         ],
         [
