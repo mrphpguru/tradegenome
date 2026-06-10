@@ -9,13 +9,30 @@ use Illuminate\Support\Facades\Http;
 
 /**
  * External quotes from TwelveData (https://twelvedata.com) for instruments Kotak
- * doesn't list — the Dollar Index (DXY) and USD-INR. Batched into one /quote call
- * and cached briefly to stay inside the free-tier credit budget regardless of how
- * fast the cockpit polls. No key → empty (the cockpit shows the row as pending).
+ * doesn't list — USD-INR and the Dollar Index. TwelveData's free catalog has no
+ * real DXY, so "DXY" is a pseudo-symbol synthesized from its six official ICE
+ * component pairs (which TwelveData does serve) via the published geometric
+ * formula. All underlying symbols are fetched in one batch /quote call and cached
+ * to stay inside the free-tier credit budget. No key → empty (rows show pending).
  */
 final class TwelveDataQuoteProvider implements ExternalQuoteProvider
 {
-    private const CACHE_TTL = 55; // seconds — below the 30s poll × 2 to coalesce calls
+    private const CACHE_TTL = 300; // seconds — FX moves little for a glance tile; protects the credit budget
+
+    /** Pseudo-symbol for the synthesized US Dollar Index. */
+    private const DXY = 'DXY';
+
+    /** ICE DXY formula: 50.14348112 × Π(pair ^ weight). */
+    private const DXY_BASE = 50.14348112;
+
+    private const DXY_COMPONENTS = [
+        'EUR/USD' => -0.576,
+        'USD/JPY' => 0.136,
+        'GBP/USD' => -0.119,
+        'USD/CAD' => 0.091,
+        'USD/SEK' => 0.042,
+        'USD/CHF' => 0.036,
+    ];
 
     public function quotes(array $symbols): array
     {
@@ -24,29 +41,126 @@ final class TwelveDataQuoteProvider implements ExternalQuoteProvider
             return [];
         }
 
-        $cacheKey = 'mc:fx:'.md5(implode(',', $symbols));
+        // Expand DXY into its components; fetch every underlying symbol in one call.
+        $rawSymbols = [];
+        foreach ($symbols as $symbol) {
+            if ($symbol === self::DXY) {
+                $rawSymbols = array_merge($rawSymbols, array_keys(self::DXY_COMPONENTS));
+            } else {
+                $rawSymbols[] = $symbol;
+            }
+        }
+        $rawSymbols = array_values(array_unique($rawSymbols));
 
-        $rows = Cache::remember($cacheKey, self::CACHE_TTL, function () use ($symbols, $key) {
+        $rows = $this->fetchRaw($rawSymbols, (string) $key);
+
+        $quotes = [];
+        foreach ($symbols as $symbol) {
+            $quote = $symbol === self::DXY
+                ? $this->synthesizeDxy($rows)
+                : $this->directQuote($symbol, $rows[$symbol] ?? null);
+
+            if ($quote !== null) {
+                $quotes[$symbol] = $quote;
+            }
+        }
+
+        return $quotes;
+    }
+
+    /**
+     * @param  array<int, string>  $rawSymbols
+     * @return array<string, array<string, mixed>>  symbol => quote row (valid rows only)
+     */
+    private function fetchRaw(array $rawSymbols, string $key): array
+    {
+        $cacheKey = 'mc:fx:'.md5(implode(',', $rawSymbols));
+
+        return Cache::remember($cacheKey, self::CACHE_TTL, function () use ($rawSymbols, $key) {
             $response = Http::baseUrl((string) config('services.twelvedata.base_url'))
                 ->timeout(10)
-                ->get('/quote', ['symbol' => implode(',', $symbols), 'apikey' => $key]);
+                ->get('/quote', ['symbol' => implode(',', $rawSymbols), 'apikey' => $key]);
 
             if ($response->failed()) {
                 return [];
             }
 
-            return $this->unwrap($response->json(), $symbols);
-        });
+            $rows = $this->unwrap($response->json(), $rawSymbols);
 
-        $quotes = [];
-        foreach ($rows as $symbol => $row) {
-            if (($row['status'] ?? null) === 'error' || ! isset($row['close'])) {
-                continue;
-            }
-            $quotes[$symbol] = $this->toQuote($symbol, $row);
+            // Keep only rows that actually carry a price.
+            return array_filter($rows, fn ($row) => is_array($row)
+                && ($row['status'] ?? null) !== 'error'
+                && isset($row['close']));
+        });
+    }
+
+    /** @param array<string, mixed>|null $row */
+    private function directQuote(string $symbol, ?array $row): ?MarketQuote
+    {
+        if ($row === null) {
+            return null;
         }
 
-        return $quotes;
+        return new MarketQuote(
+            instrumentId: null,
+            symbol: (string) ($row['symbol'] ?? $symbol),
+            exchange: 'TWELVEDATA',
+            token: $symbol,
+            ltp: (float) ($row['close'] ?? 0),
+            change: (float) ($row['change'] ?? 0),
+            pctChange: (float) ($row['percent_change'] ?? 0),
+            open: (float) ($row['open'] ?? 0),
+            high: (float) ($row['high'] ?? 0),
+            low: (float) ($row['low'] ?? 0),
+            close: (float) ($row['previous_close'] ?? 0),
+            volume: (float) ($row['volume'] ?? 0),
+            oi: 0.0,
+            updatedAt: $row['datetime'] ?? null,
+        );
+    }
+
+    /**
+     * Synthesize the Dollar Index from its component pairs. Needs every component;
+     * returns null if any is missing. Change is the difference between the index
+     * computed from today's close vs each pair's previous_close.
+     *
+     * @param  array<string, array<string, mixed>>  $rows
+     */
+    private function synthesizeDxy(array $rows): ?MarketQuote
+    {
+        $now = self::DXY_BASE;
+        $prev = self::DXY_BASE;
+
+        foreach (self::DXY_COMPONENTS as $pair => $weight) {
+            $row = $rows[$pair] ?? null;
+            if ($row === null || ! isset($row['close'])) {
+                return null;
+            }
+            $close = (float) $row['close'];
+            $previous = (float) ($row['previous_close'] ?? $close);
+            $now *= $close ** $weight;
+            $prev *= $previous ** $weight;
+        }
+
+        $ltp = round($now, 3);
+        $change = round($now - $prev, 3);
+
+        return new MarketQuote(
+            instrumentId: null,
+            symbol: 'DXY',
+            exchange: 'SYNTHETIC',
+            token: 'DXY',
+            ltp: $ltp,
+            change: $change,
+            pctChange: $prev > 0 ? round(($now - $prev) / $prev * 100, 2) : 0.0,
+            open: 0.0,
+            high: 0.0,
+            low: 0.0,
+            close: round($prev, 3),
+            volume: 0.0,
+            oi: 0.0,
+            updatedAt: $rows['EUR/USD']['datetime'] ?? null,
+        );
     }
 
     /**
@@ -64,26 +178,5 @@ final class TwelveDataQuoteProvider implements ExternalQuoteProvider
         }
 
         return $json;
-    }
-
-    /** @param array<string, mixed> $row */
-    private function toQuote(string $symbol, array $row): MarketQuote
-    {
-        return new MarketQuote(
-            instrumentId: null,
-            symbol: (string) ($row['symbol'] ?? $symbol),
-            exchange: 'TWELVEDATA',
-            token: $symbol,
-            ltp: (float) ($row['close'] ?? 0),
-            change: (float) ($row['change'] ?? 0),
-            pctChange: (float) ($row['percent_change'] ?? 0),
-            open: (float) ($row['open'] ?? 0),
-            high: (float) ($row['high'] ?? 0),
-            low: (float) ($row['low'] ?? 0),
-            close: (float) ($row['previous_close'] ?? 0),
-            volume: (float) ($row['volume'] ?? 0),
-            oi: 0.0,
-            updatedAt: $row['datetime'] ?? null,
-        );
     }
 }

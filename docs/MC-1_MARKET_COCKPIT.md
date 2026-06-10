@@ -49,9 +49,14 @@ already backs the KN-2 watchlist index strip.
   refresh on rebalance); resolves each to its `<name>-EQ` cash row, batch-quotes,
   counts up/down/flat. `Breadth` separates `total` (listed) from `quoted` so partial
   coverage renders honestly.
-- `TwelveDataQuoteProvider implements ExternalQuoteProvider` — DXY + USD-INR from
-  TwelveData (`/quote`, batched, cached 55s to protect the free-tier credit budget).
-  No `TWELVEDATA_API_KEY` → empty (rows show a "set the key" note).
+- `TwelveDataQuoteProvider implements ExternalQuoteProvider` — USD-INR + DXY from
+  TwelveData (`/quote`, batched, cached 300s to protect the free-tier credit budget:
+  ~8 req/min, 800/day). **TwelveData's free catalog has no real DXY** (only the
+  UUP/UDN ETFs, wrong scale), so `DXY` is a pseudo-symbol **synthesized from its six
+  official ICE component pairs** (EUR/USD, USD/JPY, GBP/USD, USD/CAD, USD/SEK,
+  USD/CHF) via the published geometric formula `50.14348112 × Π(pair^weight)`;
+  change derived from each pair's `previous_close`. All underlyings ride one batch
+  call. No `TWELVEDATA_API_KEY` → empty (rows show a "set the key" note).
 - `MarketCockpitAssembler` — config-driven tracked set; resolves front futures,
   one batch quote for prices, layers PCR + breadth per underlying, and pulls FX from
   the external provider.
@@ -68,11 +73,9 @@ already backs the KN-2 watchlist index strip.
 - **Slice 3 — advance/decline: SHIPPED & verified live 2026-06-10.** Nifty 31↑/17↓
   (48/50 quoted — TATAMOTORS/LTIM not in the imported master), Bank Nifty 11↑/1↓
   (12/12). Constituents in the versioned JSON.
-- **Slice 4 — DXY + USD-INR via TwelveData: SHIPPED (live-blocked on the key).**
-  Provider + seam + 4 tests green; degrades to a "set TWELVEDATA_API_KEY" note
-  until the key is in `.env`. Free tier = 8 req/min, 800/day; the 55s cache keeps
-  the two-symbol poll well inside it. **To go live: add `TWELVEDATA_API_KEY` to
-  `.env`** (free key at twelvedata.com).
+- **Slice 4 — DXY + USD-INR via TwelveData: SHIPPED & verified live 2026-06-10.**
+  USD-INR 95.28, Dollar Index 99.87 (synthesized — see §4). Key is in `.env`
+  (gitignored). Degrades to a "set TWELVEDATA_API_KEY" note if the key is absent.
 
 Tests: `tests/Feature/Domain/MarketData/` — `PcrCalculatorTest`,
 `IndexBreadthServiceTest`, `TwelveDataQuoteProviderTest` (16 in the group, green).

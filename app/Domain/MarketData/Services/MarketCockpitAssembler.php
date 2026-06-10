@@ -27,7 +27,7 @@ final class MarketCockpitAssembler
         ['key' => 'BANKNIFTY',  'label' => 'Bank Nifty',       'kind' => 'index',     'fut' => ['nse_fo', 'FUTIDX'], 'opt' => 'nse_fo', 'breadth' => true,  'fx' => null,       'note' => null],
         ['key' => 'NATURALGAS', 'label' => 'Natural Gas',      'kind' => 'commodity', 'fut' => ['mcx_fo', 'FUTCOM'], 'opt' => 'mcx_fo', 'breadth' => false, 'fx' => null,       'note' => null],
         ['key' => 'CRUDEOIL',   'label' => 'Crude Oil (WTI)',  'kind' => 'commodity', 'fut' => ['mcx_fo', 'FUTCOM'], 'opt' => 'mcx_fo', 'breadth' => false, 'fx' => null,       'note' => 'WTI — Brent not listed on Kotak'],
-        ['key' => 'DXY',        'label' => 'Dollar Index',     'kind' => 'fx',        'fut' => null,                 'opt' => null,     'breadth' => false, 'fx' => 'DXY',      'note' => 'via TwelveData'],
+        ['key' => 'DXY',        'label' => 'Dollar Index',     'kind' => 'fx',        'fut' => null,                 'opt' => null,     'breadth' => false, 'fx' => 'DXY',      'note' => 'Synthesized from ICE component pairs · TwelveData'],
         ['key' => 'USDINR',     'label' => 'USD-INR',          'kind' => 'fx',        'fut' => null,                 'opt' => null,     'breadth' => false, 'fx' => 'USD/INR',  'note' => 'via TwelveData'],
     ];
 
