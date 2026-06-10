@@ -61,6 +61,10 @@ class DomainServiceProvider extends ServiceProvider
         \App\Domain\MarketData\Contracts\ExternalQuoteProvider::class
             => \App\Domain\MarketData\Providers\TwelveDataQuoteProvider::class,
 
+        // Bhavcopy EOD backfill download seam (MD-2 ③).
+        \App\Domain\MarketData\Bhavcopy\BhavcopyDownloader::class
+            => \App\Domain\MarketData\Bhavcopy\HttpBhavcopyDownloader::class,
+
         // New Strategy / Execution domains (Phase 3)
         StrategyRepository::class            => EloquentStrategyRepository::class,
         StrategyVersionRepository::class     => EloquentStrategyVersionRepository::class,

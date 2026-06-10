@@ -24,4 +24,34 @@ return [
         ],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Bhavcopy EOD backfill (MD-2 ③)
+    |--------------------------------------------------------------------------
+    | Historical (EOD) option-chain OI from free exchange bhavcopy archives, written
+    | as source='bhavcopy' captures. NSE/BSE use the SEBI UDiFF format; MCX has its
+    | own schema and an AJAX download endpoint (set MCX_BHAVCOPY_URL once verified).
+    | URLs/headers must be verified on a real trading date.
+    */
+    'backfill' => [
+        'underlyings' => [
+            'NIFTY' => 'nse', 'BANKNIFTY' => 'nse', 'SENSEX' => 'bse',
+            'NATURALGAS' => 'mcx', 'CRUDEOIL' => 'mcx',
+        ],
+        'sources' => [
+            'nse' => [
+                'type' => 'udiff', 'segment' => 'nse_fo', 'eod' => '15:30',
+                'url' => 'https://nsearchives.nseindia.com/content/fo/BhavCopy_NSE_FO_0_0_0_{Ymd}_F_0000.csv.zip',
+            ],
+            'bse' => [
+                'type' => 'udiff', 'segment' => 'bse_fo', 'eod' => '15:30',
+                'url' => 'https://www.bseindia.com/download/Bhavcopy/Derivative/BhavCopy_BSE_FO_0_0_0_{Ymd}_F_0000.csv.zip',
+            ],
+            'mcx' => [
+                'type' => 'mcx', 'segment' => 'mcx_fo', 'eod' => '23:30',
+                'url' => env('MCX_BHAVCOPY_URL', ''), // AJAX endpoint — verify live, then set in .env
+            ],
+        ],
+    ],
+
 ];

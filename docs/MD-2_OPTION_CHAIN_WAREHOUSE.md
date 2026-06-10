@@ -72,9 +72,21 @@ now). No bcmath money rules here (not P&L).
   Δprice × Δfutures-OI → long/short buildup / unwinding / covering). `market:chain-view
   <underlying>` prints it. Live: NG showed PE building at 260 (+50k) = support, max pain
   305; Nifty max pain 23,300, range 22,893–23,578. Tests: `OptionChainAnalyticsTest`.
-- **③ Bhavcopy EOD backfill — NOT STARTED.** Download + parse NSE/BSE/MCX daily
-  bhavcopy (free archives) → one `source='bhavcopy'` capture/day for the trailing
-  year. Per-exchange file formats/URLs TBD; EOD granularity only.
+- **③ Bhavcopy EOD backfill — SHIPPED; NSE verified live 2026-06-10.** `BhavcopySource`
+  per exchange (`UdiffFoBhavcopy` for NSE+BSE — shared SEBI UDiFF schema, different
+  URL; `McxBhavcopy` for MCX), a `BhavcopyDownloader` seam (`HttpBhavcopyDownloader`:
+  browser UA + zip extraction, with a **pure-PHP `gzinflate` fallback since ext-zip
+  isn't loaded here**), and `BhavcopyBackfillService` (per weekday × underlying →
+  one `source='bhavcopy'` capture at nearest expiry, auto-roll, idempotent,
+  `--overwrite`). `market:backfill-bhavcopy --from --to --underlying`.
+  - **NSE verified end-to-end live**: 2026-06-09 → Nifty 101 strikes (fut 23,331,
+    full PCR 0.83), Bank Nifty 190 strikes. Future is resolved as the **front-month**
+    (monthly) independent of the option expiry, since NIFTY options are weekly.
+  - **BSE + MCX still need live URL verification.** BSE returned `no-file` with the
+    configured archive URL (host/path differs — needs correcting). MCX download is an
+    AJAX endpoint (`MCX_BHAVCOPY_URL` unset) — parser is fixture-tested, download TBD.
+  - Tests: `BhavcopyParserTest` (UDiFF + MCX), `BhavcopyBackfillServiceTest`
+    (nearest-expiry fold + idempotency).
 - **④ Cockpit surfacing — SHIPPED & verified live 2026-06-10.** The cockpit's option
   section now reads from the latest stored capture via `OptionChainAnalytics`
   (compact `ChainSummary` DTO) instead of re-quoting the chain live every poll — PCR
