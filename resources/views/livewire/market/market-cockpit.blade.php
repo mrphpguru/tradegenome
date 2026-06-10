@@ -74,23 +74,44 @@
                     </div>
                 @endif
 
-                {{-- PCR --}}
-                @if ($row->pcr && $row->pcr->hasData())
-                    @php($p = $row->pcr)
-                    <div class="mt-3 grid grid-cols-2 gap-2 text-center">
+                {{-- Option chain (from latest stored capture) --}}
+                @if ($row->chain)
+                    @php($c = $row->chain)
+                    @php($dec = $row->pricePrefix ? 2 : 0)
+                    <div class="mt-3 grid grid-cols-3 gap-2 text-center">
                         <div class="rounded-lg bg-slate-50 px-2 py-1.5">
                             <div class="text-[11px] uppercase tracking-wide text-slate-400">PCR ATM</div>
-                            <div class="text-sm font-semibold text-slate-800">{{ $p->pcrAtm ?? '—' }}</div>
+                            <div class="text-sm font-semibold text-slate-800">{{ $c->pcrAtm ?? '—' }}</div>
                         </div>
                         <div class="rounded-lg bg-slate-50 px-2 py-1.5">
-                            <div class="text-[11px] uppercase tracking-wide text-slate-400">PCR ±5</div>
-                            <div class="text-sm font-semibold text-slate-800">{{ $p->pcrBand ?? '—' }}</div>
+                            <div class="text-[11px] uppercase tracking-wide text-slate-400">PCR ±{{ $c->bandSpan }}</div>
+                            <div class="text-sm font-semibold text-slate-800">{{ $c->pcrBand ?? '—' }}</div>
+                        </div>
+                        <div class="rounded-lg bg-slate-50 px-2 py-1.5">
+                            <div class="text-[11px] uppercase tracking-wide text-slate-400">Max pain</div>
+                            <div class="text-sm font-semibold text-slate-800">{{ $c->maxPain !== null ? $row->pricePrefix.number_format($c->maxPain, $dec) : '—' }}</div>
                         </div>
                     </div>
-                    <div class="mt-1 flex items-center justify-between text-[11px] text-slate-400">
-                        <span>ATM {{ $row->pricePrefix }}{{ number_format($p->atmStrike, $row->pricePrefix ? 2 : 0) }} · ±5 window ΣPE÷ΣCE</span>
-                        <span>OI P {{ number_format($p->bandPeOi) }} / C {{ number_format($p->bandCeOi) }}</span>
+                    <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
+                        @if ($c->expectedLow !== null)
+                            <span>Range <span class="font-medium text-slate-700">{{ $row->pricePrefix }}{{ number_format($c->expectedLow, $dec) }}–{{ $row->pricePrefix }}{{ number_format($c->expectedHigh, $dec) }}</span></span>
+                        @endif
+                        @if ($c->buildup)
+                            <span @class([
+                                'rounded px-1.5 py-0.5 font-semibold',
+                                'bg-emerald-50 text-emerald-700' => str_contains($c->buildup, 'Long buildup') || str_contains($c->buildup, 'Short covering'),
+                                'bg-rose-50 text-rose-700' => str_contains($c->buildup, 'Short buildup') || str_contains($c->buildup, 'Long unwinding'),
+                                'bg-slate-100 text-slate-500' => $c->buildup === 'Flat',
+                            ])>{{ $c->buildup }}</span>
+                        @endif
+                        @if ($c->supportStrike !== null)
+                            <span>Support <span class="font-medium text-emerald-700">{{ $row->pricePrefix }}{{ number_format($c->supportStrike, $dec) }}</span></span>
+                        @endif
+                        @if ($c->resistanceStrike !== null)
+                            <span>Resist <span class="font-medium text-rose-700">{{ $row->pricePrefix }}{{ number_format($c->resistanceStrike, $dec) }}</span></span>
+                        @endif
                     </div>
+                    <div class="mt-1 text-right text-[11px] text-slate-300">chain as of {{ $c->capturedAt->timezone('Asia/Kolkata')->format('d M H:i') }}</div>
                 @endif
             </div>
         @endforeach

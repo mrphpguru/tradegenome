@@ -15,6 +15,11 @@ the live-quote seam — quotes are never persisted).
 
 ## 2. Locked spec (owner decisions, 2026-06-09)
 
+- **As of MD-2 ④, the cockpit's option analytics (PCR, max pain, expected range,
+  buildup, support/resistance) come from the latest stored chain capture, not a live
+  re-quote.** See `docs/MD-2_OPTION_CHAIN_WAREHOUSE.md`. The PCR definition below
+  still holds (computed over stored strikes).
+
 - **PCR = two values** per underlying (owner correction 2026-06-10 — *not* three
   directional bands):
   - `PCR ATM`  = `PE_OI(ATM) ÷ CE_OI(ATM)` — the single ATM strike.

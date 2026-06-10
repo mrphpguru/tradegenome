@@ -4,9 +4,9 @@ namespace App\Domain\MarketData\Services;
 
 use App\Domain\MarketData\Contracts\ExternalQuoteProvider;
 use App\Domain\MarketData\Contracts\MarketQuoteProvider;
+use App\Domain\MarketData\DTOs\ChainSummary;
 use App\Domain\MarketData\DTOs\CockpitInstrument;
 use App\Domain\MarketData\DTOs\MarketQuote;
-use App\Domain\MarketData\DTOs\PcrBands;
 use App\Domain\MarketData\Models\InstrumentMaster;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -14,9 +14,10 @@ use Illuminate\Support\Collection;
 /**
  * Read-only integration hub for the Market Cockpit. For each tracked instrument it
  * resolves the front-month future (index/commodity spot isn't quotable on Kotak's
- * REST feed), quotes them in one batch, and layers PCR + breadth on the F&O/index
- * underlyings. Derive-on-read: nothing is stored. FX rows (DXY, USD-INR) come from
- * an external provider and are left pending until that feed is wired.
+ * REST feed) and quotes them live in one batch for price + breadth, while option
+ * analytics (PCR, max pain, buildup) come from the latest STORED chain capture
+ * (MD-2 warehouse) with an "as of" time. FX rows (DXY, USD-INR) come from an
+ * external provider.
  */
 final class MarketCockpitAssembler
 {
@@ -35,7 +36,7 @@ final class MarketCockpitAssembler
 
     public function __construct(
         private readonly MarketQuoteProvider $quotes,
-        private readonly PcrCalculator $pcr,
+        private readonly OptionChainAnalytics $chains,
         private readonly IndexBreadthService $breadth,
         private readonly ExternalQuoteProvider $external,
     ) {}
@@ -56,11 +57,12 @@ final class MarketCockpitAssembler
                 ? ($quoteMap[$future->id] ?? null)
                 : ($spec['fx'] !== null ? ($fxMap[$spec['fx']] ?? null) : null);
 
-            // PCR is computed from the INR price BEFORE any USD conversion — the option
-            // strikes are in INR, so the ATM reference must be too.
-            $pcr = null;
-            if ($spec['opt'] !== null && $quote !== null && $quote->ltp > 0) {
-                $pcr = $this->pcr->bandsFor($spec['key'], $spec['opt'], $quote->ltp);
+            // Option analytics come from the latest STORED capture (MD-2 warehouse),
+            // not a live chain re-quote — PCR + max pain + buildup from one snapshot.
+            $chain = null;
+            if ($spec['opt'] !== null) {
+                $view = $this->chains->latestView($spec['key']);
+                $chain = $view !== null ? ChainSummary::fromView($view) : null;
             }
 
             $breadth = $spec['breadth'] ? $this->breadth->breadthFor($spec['key']) : null;
@@ -70,12 +72,12 @@ final class MarketCockpitAssembler
                 $note = 'External feed unavailable — set TWELVEDATA_API_KEY';
             }
 
-            // MCX commodities quote in ₹; convert price + ATM strike to USD for display
-            // (PCR ratios are unitless and unchanged). Falls back to ₹ if USD-INR is down.
+            // MCX commodities quote in ₹; restate price + chain price-fields in USD
+            // (PCR/buildup are unitless and unchanged). Falls back to ₹ if USD-INR is down.
             $prefix = '';
             if ($spec['usd'] && $quote !== null && $usdInr > 0) {
                 $quote = $this->toUsd($quote, $usdInr);
-                $pcr = $pcr ? $this->pcrAtmToUsd($pcr, $usdInr) : null;
+                $chain = $chain?->inUsd($usdInr);
                 $prefix = '$';
             } elseif ($spec['usd']) {
                 $note = 'MCX ₹ — USD-INR unavailable for conversion';
@@ -87,7 +89,7 @@ final class MarketCockpitAssembler
                 kind: $spec['kind'],
                 contractSymbol: $future?->symbol,
                 quote: $quote,
-                pcr: $pcr,
+                chain: $chain,
                 breadth: $breadth,
                 note: $note,
                 pricePrefix: $prefix,
@@ -113,20 +115,6 @@ final class MarketCockpitAssembler
             volume: $q->volume,
             oi: $q->oi,
             updatedAt: $q->updatedAt,
-        );
-    }
-
-    /** Restate the ATM strike in USD so it reads consistently with the converted price. */
-    private function pcrAtmToUsd(PcrBands $p, float $rate): PcrBands
-    {
-        return new PcrBands(
-            atmStrike: $p->atmStrike / $rate,
-            expiry: $p->expiry,
-            pcrAtm: $p->pcrAtm,
-            pcrBand: $p->pcrBand,
-            bandPeOi: $p->bandPeOi,
-            bandCeOi: $p->bandCeOi,
-            strikeCount: $p->strikeCount,
         );
     }
 

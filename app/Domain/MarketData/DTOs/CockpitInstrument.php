@@ -16,7 +16,7 @@ final readonly class CockpitInstrument
         public string $kind,            // index | commodity | fx
         public ?string $contractSymbol, // front-month contract shown for price
         public ?MarketQuote $quote,
-        public ?PcrBands $pcr,
+        public ?ChainSummary $chain,
         public ?Breadth $breadth,
         public ?string $note = null,
         public string $pricePrefix = '',  // e.g. '$' when the price has been converted to USD

@@ -75,8 +75,14 @@ now). No bcmath money rules here (not P&L).
 - **③ Bhavcopy EOD backfill — NOT STARTED.** Download + parse NSE/BSE/MCX daily
   bhavcopy (free archives) → one `source='bhavcopy'` capture/day for the trailing
   year. Per-exchange file formats/URLs TBD; EOD granularity only.
-- **④ Cockpit trend — NOT STARTED.** Cockpit reads latest snapshot + intraday PCR/OI
-  trend instead of a single live read.
+- **④ Cockpit surfacing — SHIPPED & verified live 2026-06-10.** The cockpit's option
+  section now reads from the latest stored capture via `OptionChainAnalytics`
+  (compact `ChainSummary` DTO) instead of re-quoting the chain live every poll — PCR
+  (ATM / ±band), **max pain**, **expected range**, **OI buildup** pill, and
+  **support/resistance** (top ΔOI strikes), with a "chain as of HH:MM" stamp. Price
+  stays live; this also removes ~88 live option quotes per 30s poll. Crude's chain
+  price-fields are restated in USD alongside its price. `PcrCalculator` (live path)
+  is retained but no longer used by the cockpit.
 
 ## 7. Operational prerequisite
 
