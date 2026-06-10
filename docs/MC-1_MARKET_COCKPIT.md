@@ -15,12 +15,13 @@ the live-quote seam — quotes are never persisted).
 
 ## 2. Locked spec (owner decisions, 2026-06-09)
 
-- **PCR = cumulative bands**, three values per underlying:
-  - `PCR ATM`   = `PE_OI(ATM) ÷ CE_OI(ATM)`
-  - `PCR ATM+5` = `Σ PE_OI(ATM..ATM+5) ÷ Σ CE_OI(ATM..ATM+5)` (upside band)
-  - `PCR ATM−5` = `Σ PE_OI(ATM−5..ATM) ÷ Σ CE_OI(ATM−5..ATM)` (downside band)
-  - ATM = strike nearest the front-future LTP. Null when a band's call OI is 0
-    (render "—", never 0).
+- **PCR = two values** per underlying (owner correction 2026-06-10 — *not* three
+  directional bands):
+  - `PCR ATM`  = `PE_OI(ATM) ÷ CE_OI(ATM)` — the single ATM strike.
+  - `PCR ±5`   = `Σ PE_OI(ATM−5..ATM+5) ÷ Σ CE_OI(ATM−5..ATM+5)` — ONE ratio over the
+    whole 11-strike window (5 below + ATM + 5 above), total put OI ÷ total call OI.
+  - ATM = strike nearest the front-future LTP. Null when call OI is 0 (render "—").
+  - The window's `ΣPE_OI` / `ΣCE_OI` totals are surfaced beside the ratio.
 - **Brent → MCX WTI Crude** (`CRUDEOIL`), labelled "Crude Oil (WTI) — Brent not
   listed on Kotak".
 - **DXY + USD-INR → external feed** (not on Kotak: DXY has no Indian listing;

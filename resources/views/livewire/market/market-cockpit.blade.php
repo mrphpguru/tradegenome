@@ -74,24 +74,23 @@
                     </div>
                 @endif
 
-                {{-- PCR bands --}}
+                {{-- PCR --}}
                 @if ($row->pcr && $row->pcr->hasData())
                     @php($p = $row->pcr)
-                    <div class="mt-3 grid grid-cols-3 gap-2 text-center">
-                        <div class="rounded-lg bg-slate-50 px-2 py-1.5">
-                            <div class="text-[11px] uppercase tracking-wide text-slate-400">PCR ATM−5</div>
-                            <div class="text-sm font-semibold text-slate-800">{{ $p->pcrLower ?? '—' }}</div>
-                        </div>
+                    <div class="mt-3 grid grid-cols-2 gap-2 text-center">
                         <div class="rounded-lg bg-slate-50 px-2 py-1.5">
                             <div class="text-[11px] uppercase tracking-wide text-slate-400">PCR ATM</div>
                             <div class="text-sm font-semibold text-slate-800">{{ $p->pcrAtm ?? '—' }}</div>
                         </div>
                         <div class="rounded-lg bg-slate-50 px-2 py-1.5">
-                            <div class="text-[11px] uppercase tracking-wide text-slate-400">PCR ATM+5</div>
-                            <div class="text-sm font-semibold text-slate-800">{{ $p->pcrUpper ?? '—' }}</div>
+                            <div class="text-[11px] uppercase tracking-wide text-slate-400">PCR ±5</div>
+                            <div class="text-sm font-semibold text-slate-800">{{ $p->pcrBand ?? '—' }}</div>
                         </div>
                     </div>
-                    <div class="mt-1 text-right text-[11px] text-slate-400">ATM {{ number_format($p->atmStrike, 0) }} · bands are cumulative ΣPE÷ΣCE OI</div>
+                    <div class="mt-1 flex items-center justify-between text-[11px] text-slate-400">
+                        <span>ATM {{ number_format($p->atmStrike, 0) }} · ±5 window ΣPE÷ΣCE</span>
+                        <span>OI P {{ number_format($p->bandPeOi) }} / C {{ number_format($p->bandCeOi) }}</span>
+                    </div>
                 @endif
             </div>
         @endforeach

@@ -3,11 +3,11 @@
 namespace App\Domain\MarketData\DTOs;
 
 /**
- * Per-strike-band Put/Call OI ratios around the at-the-money strike, for one
- * underlying + nearest expiry. "Upper" spans ATM→ATM+5 strikes, "lower" spans
- * ATM−5→ATM (cumulative ΣPE_OI ÷ ΣCE_OI over each band). atmStrike is the strike
- * nearest the reference price. Null ratios mean a band carried zero call OI
- * (ratio undefined) — surfaced as "—", never as 0.
+ * Put/Call OI ratios for one underlying + nearest expiry:
+ *  - `pcrAtm`  = PE_OI ÷ CE_OI at the single ATM strike (nearest the reference price).
+ *  - `pcrBand` = Σ PE_OI ÷ Σ CE_OI across the whole ATM−5 … ATM+5 window (11 strikes).
+ * `bandPeOi` / `bandCeOi` are the window totals behind `pcrBand`. Null ratios mean
+ * zero call OI (ratio undefined) — surfaced as "—", never 0.
  */
 final readonly class PcrBands
 {
@@ -15,14 +15,15 @@ final readonly class PcrBands
         public float $atmStrike,
         public ?string $expiry,
         public ?float $pcrAtm,
-        public ?float $pcrUpper,
-        public ?float $pcrLower,
+        public ?float $pcrBand,
+        public float $bandPeOi,
+        public float $bandCeOi,
         public int $strikeCount,
     ) {}
 
     public static function empty(): self
     {
-        return new self(0.0, null, null, null, null, 0);
+        return new self(0.0, null, null, null, 0.0, 0.0, 0);
     }
 
     public function hasData(): bool

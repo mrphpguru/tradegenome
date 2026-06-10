@@ -16,10 +16,10 @@ class PcrCalculatorTest extends TestCase
 
     /**
      * Strikes 100..200 step 10 (11 strikes); ref 150 → ATM index 5. Token encodes the
-     * side (…1 = CE, …2 = PE) so the faked sidecar can return distinct OI: CE 100, PE 200.
-     * Every band's ΣPE÷ΣCE is therefore 2.0.
+     * side (…1 = CE, …2 = PE) so the faked sidecar returns distinct OI: CE 100, PE 200.
+     * ATM ratio = 200/100 = 2.0; the ±5 window sums 11 strikes (1100 CE, 2200 PE) → 2.0.
      */
-    public function test_computes_per_strike_pcr_bands_from_oi(): void
+    public function test_computes_atm_and_band_pcr_from_oi(): void
     {
         $expiry = now()->addDays(7)->toDateString();
 
@@ -52,8 +52,9 @@ class PcrCalculatorTest extends TestCase
         $this->assertSame(150.0, $bands->atmStrike);
         $this->assertSame($expiry, $bands->expiry);
         $this->assertSame(2.0, $bands->pcrAtm);
-        $this->assertSame(2.0, $bands->pcrUpper);
-        $this->assertSame(2.0, $bands->pcrLower);
+        $this->assertSame(2.0, $bands->pcrBand);
+        $this->assertSame(2200.0, $bands->bandPeOi);   // 11 strikes × 200
+        $this->assertSame(1100.0, $bands->bandCeOi);   // 11 strikes × 100
         $this->assertSame(11, $bands->strikeCount);
     }
 

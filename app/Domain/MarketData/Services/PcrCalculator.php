@@ -46,9 +46,8 @@ final class PcrCalculator
         $atmIndex = $this->atmIndex($strikes, $reference);
         $atm = $strikes[$atmIndex];
 
-        $lower = $strikes->slice(max(0, $atmIndex - self::SPAN), min(self::SPAN, $atmIndex) + 1)->values();
-        $upper = $strikes->slice($atmIndex, self::SPAN + 1)->values();
-        $window = $lower->merge($upper)->unique()->values();
+        // The full ATM−5 … ATM+5 window (up to 11 strikes; clamped at the chain edges).
+        $window = $strikes->slice(max(0, $atmIndex - self::SPAN), 2 * self::SPAN + 1)->values();
 
         // One batch quote for every CE+PE leg across the window.
         $legs = $options->filter(fn ($o) => $window->contains((float) $o->strike_price));
@@ -56,12 +55,15 @@ final class PcrCalculator
 
         $oi = $this->oiByStrike($legs, $quoteMap); // [strike => ['CE'=>oi,'PE'=>oi]]
 
+        [$bandPe, $bandCe] = $this->totals($oi, $window);
+
         return new PcrBands(
             atmStrike: $atm,
             expiry: $expiry,
             pcrAtm: $this->ratio($oi, collect([$atm])),
-            pcrUpper: $this->ratio($oi, $upper),
-            pcrLower: $this->ratio($oi, $lower),
+            pcrBand: $bandCe > 0 ? round($bandPe / $bandCe, 2) : null,
+            bandPeOi: $bandPe,
+            bandCeOi: $bandCe,
             strikeCount: $window->count(),
         );
     }
@@ -137,6 +139,18 @@ final class PcrCalculator
      */
     private function ratio(array $oi, Collection $strikes): ?float
     {
+        [$pe, $ce] = $this->totals($oi, $strikes);
+
+        return $ce > 0 ? round($pe / $ce, 2) : null;
+    }
+
+    /**
+     * @param  array<string, array{CE: float, PE: float}>  $oi
+     * @param  Collection<int, float>  $strikes
+     * @return array{0: float, 1: float}  [Σ PE_OI, Σ CE_OI]
+     */
+    private function totals(array $oi, Collection $strikes): array
+    {
         $ce = 0.0;
         $pe = 0.0;
         foreach ($strikes as $strike) {
@@ -147,6 +161,6 @@ final class PcrCalculator
             }
         }
 
-        return $ce > 0 ? round($pe / $ce, 2) : null;
+        return [$pe, $ce];
     }
 }
