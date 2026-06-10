@@ -99,14 +99,23 @@ final class KotakScripMasterImporter
             }
         }
 
-        // Fallback: Kotak epoch = seconds since 1980-01-01 (NEST convention).
         $epoch = (int) ($row['lExpiryDate'] ?? 0);
-        if ($epoch > 0) {
-            return CarbonImmutable::createFromTimestampUTC($epoch + 315532800)
-                ->setTimezone('Asia/Kolkata')->toDateString();
+        if ($epoch <= 0) {
+            return null;
         }
 
-        return null;
+        // Epoch convention differs by segment. NSE/BSE F&O use the NEST epoch
+        // (seconds since 1980-01-01) — but they always carry a date in pScripRefKey,
+        // so they're resolved above and rarely reach here. MCX leaves pScripRefKey
+        // empty and stores a standard Unix epoch (1970) at 23:59:59 UTC on expiry day;
+        // adding the NEST offset there over-shoots by 10 years. Cross-checked against
+        // the symbol's DDMMMYY for the full MCX universe.
+        if (str_starts_with(strtolower((string) ($row['pExchSeg'] ?? '')), 'mcx')) {
+            return CarbonImmutable::createFromTimestampUTC($epoch)->toDateString();
+        }
+
+        return CarbonImmutable::createFromTimestampUTC($epoch + 315532800)
+            ->setTimezone('Asia/Kolkata')->toDateString();
     }
 
     /** Kotak strikes are ×100 (e.g. "6.54e+06"); non-options carry "-1". */

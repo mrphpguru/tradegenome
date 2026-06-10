@@ -77,13 +77,14 @@ already backs the KN-2 watchlist index strip.
 Tests: `tests/Feature/Domain/MarketData/` — `PcrCalculatorTest`,
 `IndexBreadthServiceTest`, `TwelveDataQuoteProviderTest` (16 in the group, green).
 
-## 6. Known issue (pre-existing, not MC-1)
+## 6. MCX expiry parser — FIXED 2026-06-10
 
-`KotakScripMasterImporter::expiry()` mis-dates **MCX** contracts by +10 years
-(`NATURALGAS25JUN26FUT` stored as 2036-06-25). NSE rows are correct (date regex
-on `pScripRefKey`); MCX rows fall to the epoch fallback whose 1970→1980 offset is
-wrong for MCX's already-Unix `lExpiryDate`. **Relative ordering and PCR are
-unaffected** (futures + options shift together). The cockpit sidesteps it by
-showing the contract **symbol** (encodes the correct human date) rather than the
-parsed `expiry_date`. Fix deferred; needs raw `lExpiryDate` inspection (not
-stored — re-fetch the CSV).
+`KotakScripMasterImporter::expiry()` had mis-dated **MCX** contracts by +10 years
+(`NATURALGAS25JUN26FUT` → 2036-06-25). Root cause confirmed against raw scrip
+rows: NSE/BSE carry the date in `pScripRefKey` (regex path, correct) and use the
+NEST 1980 epoch; **MCX leaves `pScripRefKey` empty and stores a standard 1970 Unix
+epoch** (23:59:59 UTC on expiry day), so the NEST `+315532800` offset over-shot by
+a decade. Fix: the epoch fallback is now segment-aware — MCX (`pExchSeg` starts
+`mcx`) is read as plain Unix UTC; other segments keep the NEST offset. Cross-checked
+UTC date == symbol `DDMMMYY` across the whole MCX universe; `mcx_fo` re-synced.
+Guarded by `KotakScripMasterImporterTest::test_mcx_expiry_uses_unix_epoch_not_the_nest_offset`.

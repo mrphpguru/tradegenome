@@ -57,6 +57,21 @@ class KotakScripMasterImporterTest extends TestCase
         $this->assertSame(1, $index->lot_size);
     }
 
+    public function test_mcx_expiry_uses_unix_epoch_not_the_nest_offset(): void
+    {
+        // MCX leaves pScripRefKey empty and stores a 1970 Unix epoch (23:59:59 UTC
+        // on expiry day); 1782431999 = 2026-06-25, matching the symbol's 25JUN26.
+        (new KotakScripMasterImporter())->import([[
+            'pSymbol' => '504265', 'pExchSeg' => 'mcx_fo', 'pInstType' => 'FUTCOM',
+            'pSymbolName' => 'NATURALGAS', 'pTrdSymbol' => 'NATURALGAS25JUN26FUT',
+            'pOptionType' => 'XX', 'pScripRefKey' => '', 'lLotSize' => '1250',
+            'lExpiryDate' => '1782431999', 'dStrikePrice' => '0', 'dTickSize' => '10',
+        ]]);
+
+        $fut = InstrumentMaster::where('instrument_token', '504265')->firstOrFail();
+        $this->assertSame('2026-06-25', $fut->expiry_date->toDateString());
+    }
+
     public function test_reimport_is_idempotent_and_coexists_with_other_sources(): void
     {
         InstrumentMaster::create([
