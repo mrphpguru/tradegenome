@@ -19,5 +19,6 @@ final readonly class CockpitInstrument
         public ?PcrBands $pcr,
         public ?Breadth $breadth,
         public ?string $note = null,
+        public string $pricePrefix = '',  // e.g. '$' when the price has been converted to USD
     ) {}
 }

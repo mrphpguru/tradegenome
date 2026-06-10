@@ -47,11 +47,11 @@
                     </div>
                     <div class="text-right">
                         <div class="text-xl font-semibold @if($up) text-emerald-600 @elseif($down) text-rose-600 @else text-slate-900 @endif">
-                            {{ $q ? number_format($q->ltp, 2) : '—' }}
+                            {{ $q ? $row->pricePrefix.number_format($q->ltp, 2) : '—' }}
                         </div>
                         <div class="text-xs @if($up) text-emerald-600 @elseif($down) text-rose-600 @else text-slate-400 @endif">
                             @if ($q)
-                                {{ $q->change > 0 ? '+' : '' }}{{ number_format($q->change, 2) }} ({{ number_format($q->pctChange, 2) }}%)
+                                {{ $q->change > 0 ? '+' : '' }}{{ $row->pricePrefix }}{{ number_format($q->change, 2) }} ({{ number_format($q->pctChange, 2) }}%)
                             @else
                                 —
                             @endif
@@ -88,7 +88,7 @@
                         </div>
                     </div>
                     <div class="mt-1 flex items-center justify-between text-[11px] text-slate-400">
-                        <span>ATM {{ number_format($p->atmStrike, 0) }} · ±5 window ΣPE÷ΣCE</span>
+                        <span>ATM {{ $row->pricePrefix }}{{ number_format($p->atmStrike, $row->pricePrefix ? 2 : 0) }} · ±5 window ΣPE÷ΣCE</span>
                         <span>OI P {{ number_format($p->bandPeOi) }} / C {{ number_format($p->bandCeOi) }}</span>
                     </div>
                 @endif

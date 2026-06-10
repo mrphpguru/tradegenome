@@ -22,8 +22,11 @@ the live-quote seam — quotes are never persisted).
     whole 11-strike window (5 below + ATM + 5 above), total put OI ÷ total call OI.
   - ATM = strike nearest the front-future LTP. Null when call OI is 0 (render "—").
   - The window's `ΣPE_OI` / `ΣCE_OI` totals are surfaced beside the ratio.
-- **Brent → MCX WTI Crude** (`CRUDEOIL`), labelled "Crude Oil (WTI) — Brent not
-  listed on Kotak".
+- **Brent → MCX WTI Crude** (`CRUDEOIL`). MCX quotes ₹/barrel; the card converts
+  price **and** ATM strike to **USD** via the live USD-INR rate (₹8,690 ÷ 95.27 ≈
+  $91.2 == WTI), so it matches the international quote. PCR ratios are unitless and
+  unchanged; falls back to ₹ if USD-INR is unavailable. (TwelveData has `WTI/USD`
+  spot but no clean Brent/USD spot — only ETFs — so WTI stands in for Brent.)
 - **DXY + USD-INR → external feed** (not on Kotak: DXY has no Indian listing;
   USD-INR is the NSE-CDS currency segment, which we don't import). Pending.
 - **New page**, not folded into the KN-2 watchlist.
