@@ -155,7 +155,7 @@ final class BhavcopyBackfillService
         }
 
         return match ($cfg['type'] ?? null) {
-            'udiff' => new UdiffFoBhavcopy($cfg['segment'], (string) $cfg['url'], $cfg['eod']),
+            'udiff' => new UdiffFoBhavcopy($cfg['segment'], (string) $cfg['url'], $cfg['eod'], $cfg['zipped'] ?? true),
             'mcx'   => new McxBhavcopy((string) $cfg['url'], $cfg['eod']),
             default => null,
         };

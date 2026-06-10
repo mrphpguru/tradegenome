@@ -40,16 +40,19 @@ return [
         ],
         'sources' => [
             'nse' => [
-                'type' => 'udiff', 'segment' => 'nse_fo', 'eod' => '15:30',
+                'type' => 'udiff', 'segment' => 'nse_fo', 'eod' => '15:30', 'zipped' => true,
                 'url' => 'https://nsearchives.nseindia.com/content/fo/BhavCopy_NSE_FO_0_0_0_{Ymd}_F_0000.csv.zip',
             ],
             'bse' => [
-                'type' => 'udiff', 'segment' => 'bse_fo', 'eod' => '15:30',
-                'url' => 'https://www.bseindia.com/download/Bhavcopy/Derivative/BhavCopy_BSE_FO_0_0_0_{Ymd}_F_0000.csv.zip',
+                'type' => 'udiff', 'segment' => 'bse_fo', 'eod' => '15:30', 'zipped' => false,
+                'url' => 'https://www.bseindia.com/download/BhavCopy/Derivative/BhavCopy_BSE_FO_0_0_0_{Ymd}_F_0000.CSV',
             ],
+            // MCX's site is behind Akamai bot protection (403 to server requests), so
+            // automated download isn't viable; forward MCX OI is captured via Kotak.
+            // Set MCX_BHAVCOPY_URL only if a reachable mirror is found.
             'mcx' => [
-                'type' => 'mcx', 'segment' => 'mcx_fo', 'eod' => '23:30',
-                'url' => env('MCX_BHAVCOPY_URL', ''), // AJAX endpoint — verify live, then set in .env
+                'type' => 'mcx', 'segment' => 'mcx_fo', 'eod' => '23:30', 'zipped' => false,
+                'url' => env('MCX_BHAVCOPY_URL', ''),
             ],
         ],
     ],

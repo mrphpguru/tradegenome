@@ -16,6 +16,7 @@ final class UdiffFoBhavcopy implements BhavcopySource
         private readonly string $segment,
         private readonly string $urlTemplate, // {Ymd} placeholder
         private readonly string $eodTime,
+        private readonly bool $zipped = true, // NSE ships a .csv.zip; BSE serves the .CSV directly
     ) {}
 
     public function segment(): string
@@ -35,7 +36,7 @@ final class UdiffFoBhavcopy implements BhavcopySource
 
     public function isZipped(): bool
     {
-        return true;
+        return $this->zipped;
     }
 
     public function parse(string $csv): array

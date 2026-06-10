@@ -79,12 +79,20 @@ now). No bcmath money rules here (not P&L).
   isn't loaded here**), and `BhavcopyBackfillService` (per weekday × underlying →
   one `source='bhavcopy'` capture at nearest expiry, auto-roll, idempotent,
   `--overwrite`). `market:backfill-bhavcopy --from --to --underlying`.
-  - **NSE verified end-to-end live**: 2026-06-09 → Nifty 101 strikes (fut 23,331,
-    full PCR 0.83), Bank Nifty 190 strikes. Future is resolved as the **front-month**
-    (monthly) independent of the option expiry, since NIFTY options are weekly.
-  - **BSE + MCX still need live URL verification.** BSE returned `no-file` with the
-    configured archive URL (host/path differs — needs correcting). MCX download is an
-    AJAX endpoint (`MCX_BHAVCOPY_URL` unset) — parser is fixture-tested, download TBD.
+  - **NSE + BSE verified end-to-end live (2026-06-10):**
+    - NSE: 2026-06-09 → Nifty 101 strikes (fut 23,331, PCR 0.83), Bank Nifty 190.
+    - BSE: Sensex 178 strikes (fut 74,264, PCR 1.13). BSE serves the **uncompressed
+      `.CSV`** (uppercase path/ext, `zipped=false`) at `bseindia.com/download/BhavCopy/
+      Derivative/...`, gated on a same-origin Referer (the downloader sends one).
+    - Future is resolved as the **front-month** (monthly) independent of the option
+      expiry, since NSE index options are weekly.
+  - **MCX is NOT auto-downloadable.** `mcxindia.com` sits behind Akamai bot protection
+    — 403 to server requests even with full browser headers (NSE/BSE return 200), so
+    it's an MCX-specific TLS-fingerprint/IP gate, not fixable via headers. **Forward
+    MCX OI (NG, Crude) is already captured via Kotak (slice ①); only MCX *historical*
+    backfill is blocked.** Paths if needed: a headless browser to pass Akamai, a local
+    manually-downloaded-CSV ingest (parser is fixture-tested but its real column layout
+    is unconfirmed without a sample file), or a third-party MCX EOD vendor.
   - Tests: `BhavcopyParserTest` (UDiFF + MCX), `BhavcopyBackfillServiceTest`
     (nearest-expiry fold + idempotency).
 - **④ Cockpit surfacing — SHIPPED & verified live 2026-06-10.** The cockpit's option
