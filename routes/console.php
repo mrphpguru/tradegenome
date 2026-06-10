@@ -17,3 +17,14 @@ Schedule::command('broker:sync-executions --all')
     ->dailyAt('15:45')
     ->timezone('Asia/Kolkata')
     ->when(fn () => (bool) config('brokerfeed.auto_sync'));
+
+// MD-2 forward option-chain capture: every 5 min on weekdays across the union of
+// NSE + MCX hours (the command gates each underlying to its own session). Gated by
+// config so it stays dormant until MARKETDATA_CAPTURE_ENABLED=true. No overlap.
+Schedule::command('market:capture-chains')
+    ->weekdays()
+    ->everyFiveMinutes()
+    ->between('09:00', '23:35')
+    ->timezone('Asia/Kolkata')
+    ->withoutOverlapping()
+    ->when(fn () => (bool) config('marketdata.capture.enabled'));
