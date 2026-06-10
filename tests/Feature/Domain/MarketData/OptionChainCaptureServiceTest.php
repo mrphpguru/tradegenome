@@ -45,7 +45,7 @@ class OptionChainCaptureServiceTest extends TestCase
             foreach ($request['instruments'] as $i) {
                 $token = (string) $i['instrument_token'];
                 $rows[] = match (true) {
-                    $token === 'F1'           => ['token' => 'F1', 'exchange' => 'mcx_fo', 'ltp' => 100],
+                    $token === 'F1'           => ['token' => 'F1', 'exchange' => 'mcx_fo', 'ltp' => 100, 'oi' => 500],
                     str_ends_with($token, '1') => ['token' => $token, 'exchange' => 'mcx_fo', 'oi' => 10, 'ltp' => 5, 'volume' => 3],
                     default                    => ['token' => $token, 'exchange' => 'mcx_fo', 'oi' => 20, 'ltp' => 7, 'volume' => 4],
                 };
@@ -70,6 +70,7 @@ class OptionChainCaptureServiceTest extends TestCase
         $this->assertSame($expiry, $capture->expiry_date->toDateString());
         $this->assertSame('100.0000', $capture->atm_strike);
         $this->assertSame('100.0000', $capture->future_ref);
+        $this->assertSame(500, $capture->future_oi);
         $this->assertCount(3, $capture->strikes);
 
         $atm = $capture->strikes->firstWhere('strike', '100.0000');

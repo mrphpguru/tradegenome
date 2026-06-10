@@ -13,7 +13,7 @@ class OptionChainCapture extends Model
 {
     protected $fillable = [
         'underlying', 'exchange', 'expiry_date', 'captured_at',
-        'future_ref', 'atm_strike', 'leg_count', 'status', 'source',
+        'future_ref', 'future_oi', 'atm_strike', 'leg_count', 'status', 'source',
     ];
 
     protected function casts(): array
@@ -22,6 +22,7 @@ class OptionChainCapture extends Model
             'expiry_date' => 'date',
             'captured_at' => 'datetime',
             'future_ref'  => 'decimal:4',
+            'future_oi'   => 'integer',
             'atm_strike'  => 'decimal:4',
             'leg_count'   => 'integer',
         ];

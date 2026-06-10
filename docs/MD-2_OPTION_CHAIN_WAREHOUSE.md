@@ -63,10 +63,15 @@ now). No bcmath money rules here (not P&L).
 
 ## 6. Status / remaining slices
 
-- **① Schema + forward capture — SHIPPED.**
-- **② Derivations (read) — NOT STARTED.** PCR (any window), ΔOI vs prior/day-open,
-  buildup classification (ΔOI × Δprice → long/short buildup/unwinding/covering),
-  max-pain, expected range — all from the stored chain.
+- **① Schema + forward capture — SHIPPED.** (Also stores `future_oi` for buildup.)
+- **② Derivations (read) — SHIPPED & verified live 2026-06-10.** `OptionChainAnalytics`
+  builds an `OptionChainView` from the latest capture + that day's opening capture:
+  PCR (full / ATM / ±band), **max pain** (Σ writer payout minimised), **expected range**
+  (front-future ± ATM straddle), per-strike **ΔOI vs day-open** (→ `topCeAdditions`
+  resistance / `topPeAdditions` support), and underlying **OI buildup** (`OiBuildup`:
+  Δprice × Δfutures-OI → long/short buildup / unwinding / covering). `market:chain-view
+  <underlying>` prints it. Live: NG showed PE building at 260 (+50k) = support, max pain
+  305; Nifty max pain 23,300, range 22,893–23,578. Tests: `OptionChainAnalyticsTest`.
 - **③ Bhavcopy EOD backfill — NOT STARTED.** Download + parse NSE/BSE/MCX daily
   bhavcopy (free archives) → one `source='bhavcopy'` capture/day for the trailing
   year. Per-exchange file formats/URLs TBD; EOD granularity only.

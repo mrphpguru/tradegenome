@@ -59,7 +59,7 @@ final class OptionChainCaptureService
             ->whereIn('option_type', ['CE', 'PE'])->whereDate('expiry_date', $expiry)
             ->whereNotNull('strike_price')->get();
 
-        [$futureRef, $atm] = $this->atmReference($spec, $legs);
+        [$futureRef, $futureOi, $atm] = $this->atmReference($spec, $legs);
 
         $quoteMap = $this->quoteInChunks($legs);
         $rows = $this->foldStrikes($legs, $quoteMap);
@@ -75,7 +75,7 @@ final class OptionChainCaptureService
             return ['underlying' => $name, 'status' => 'failed', 'legs' => 0, 'strikes' => 0];
         }
 
-        $this->persist($name, $segment, $expiry, $futureRef, $atm, $quotedLegs, $status, $rows);
+        $this->persist($name, $segment, $expiry, $futureRef, $futureOi, $atm, $quotedLegs, $status, $rows);
 
         return ['underlying' => $name, 'status' => $status, 'legs' => $quotedLegs, 'strikes' => count($rows)];
     }
@@ -90,10 +90,10 @@ final class OptionChainCaptureService
     }
 
     /**
-     * Front-future LTP (ATM reference) + the strike nearest it.
+     * Front-future LTP + OI (ATM reference + buildup signal) and the strike nearest it.
      *
      * @param  Collection<int, InstrumentMaster>  $legs
-     * @return array{0: ?float, 1: ?float}
+     * @return array{0: ?float, 1: ?int, 2: ?float}  [futureRef, futureOi, atmStrike]
      */
     private function atmReference(array $spec, Collection $legs): array
     {
@@ -105,18 +105,19 @@ final class OptionChainCaptureService
             ->orderBy('expiry_date')->first();
 
         if ($future === null) {
-            return [null, null];
+            return [null, null, null];
         }
 
-        $ref = $this->quotes->quotesFor([$future])[$future->id]->ltp ?? null;
+        $quote = $this->quotes->quotesFor([$future])[$future->id] ?? null;
+        $ref = $quote?->ltp;
         if ($ref === null || $ref <= 0) {
-            return [null, null];
+            return [null, null, null];
         }
 
         $atm = $legs->pluck('strike_price')->map(fn ($s) => (float) $s)->unique()
             ->sortBy(fn ($s) => abs($s - $ref))->first();
 
-        return [$ref, $atm];
+        return [$ref, (int) $quote->oi, $atm];
     }
 
     /**
@@ -166,13 +167,13 @@ final class OptionChainCaptureService
     /** @param array<string, array<string, mixed>> $rows */
     private function persist(
         string $name, string $segment, string $expiry,
-        ?float $futureRef, ?float $atm, int $legCount, string $status, array $rows,
+        ?float $futureRef, ?int $futureOi, ?float $atm, int $legCount, string $status, array $rows,
     ): void {
-        DB::transaction(function () use ($name, $segment, $expiry, $futureRef, $atm, $legCount, $status, $rows) {
+        DB::transaction(function () use ($name, $segment, $expiry, $futureRef, $futureOi, $atm, $legCount, $status, $rows) {
             $capture = OptionChainCapture::create([
                 'underlying' => $name, 'exchange' => $segment, 'expiry_date' => $expiry,
-                'captured_at' => CarbonImmutable::now(), 'future_ref' => $futureRef, 'atm_strike' => $atm,
-                'leg_count' => $legCount, 'status' => $status, 'source' => 'kotak',
+                'captured_at' => CarbonImmutable::now(), 'future_ref' => $futureRef, 'future_oi' => $futureOi,
+                'atm_strike' => $atm, 'leg_count' => $legCount, 'status' => $status, 'source' => 'kotak',
             ]);
 
             $capture->strikes()->createMany(array_values($rows));
