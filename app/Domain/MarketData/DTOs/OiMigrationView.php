@@ -34,12 +34,17 @@ final readonly class OiMigrationView
         public Collection $strikes,
         public MarketStructure $structure,
         public FlowAggregation $flow,
+        public ?FlowAggregation $recentFlow,    // since the previous capture (incremental)
+        public ?string $recentSince,            // prior capture time (HH:MM IST)
         public BullBearScore $score,
+        public ?LevelDistance $nearestSupport,
+        public ?LevelDistance $nearestResistance,
         public Collection $supportByOi,
         public Collection $supportByAddition,
         public Collection $resistanceByOi,
         public Collection $resistanceByAddition,
         public Collection $alerts,
         public Collection $timeline,
+        public array $narrative = [],           // session story: [{time, event}], chronological
     ) {}
 }

@@ -55,6 +55,20 @@
                         'text-slate-300' => ! $s->atmShift,
                     ])>{{ $s->atmShift > 0 ? '+' : '' }}{{ number_format($s->atmShift, 0) }}</div>
                 </div>
+                <div class="px-5 py-3">
+                    <div class="text-[11px] font-semibold uppercase tracking-[0.15em] text-slate-300">PCR</div>
+                    <div class="text-lg font-semibold">
+                        <span class="text-slate-400">{{ $s->pcrOpen ?? '—' }}</span>
+                        <span class="text-slate-600">→</span>
+                        <span class="text-white">{{ $s->pcrCur ?? '—' }}</span>
+                        <span @class([
+                            'ml-0.5 font-bold',
+                            'text-emerald-400' => $s->pcrChange > 0,
+                            'text-rose-400' => $s->pcrChange < 0,
+                            'text-slate-500' => ! $s->pcrChange,
+                        ])>{{ $s->pcrChange > 0 ? '↑' : ($s->pcrChange < 0 ? '↓' : '→') }}</span>
+                    </div>
+                </div>
                 <div class="flex flex-1 items-center justify-between gap-4 px-5 py-3">
                     <div>
                         <div class="text-[11px] font-semibold uppercase tracking-[0.15em] text-slate-300">Market Structure</div>
@@ -107,24 +121,34 @@
                     </div>
                 </div>
 
-                <div class="rounded-xl border border-slate-700 bg-slate-900 p-4">
-                    <div class="mb-3 flex items-baseline justify-between">
-                        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-300">Bull / Bear Score</span>
-                        <span @class(['text-xs font-semibold', 'text-emerald-400' => $view->score->net > 0, 'text-rose-400' => $view->score->net < 0, 'text-slate-400' => ! $view->score->net])>net {{ $view->score->net > 0 ? '+' : '' }}{{ $view->score->net }}</span>
-                    </div>
-                    <div class="space-y-2.5">
-                        <div>
-                            <div class="flex justify-between text-xs"><span class="font-medium text-emerald-400">Bull</span><span class="font-bold text-emerald-300">{{ $view->score->bull }}</span></div>
-                            <div class="mt-1 h-2 overflow-hidden rounded-full bg-slate-800"><div class="h-full rounded-full bg-emerald-500" style="width: {{ $view->score->bull }}%"></div></div>
+                <div class="space-y-3">
+                    {{-- Bias meter + score --}}
+                    <div class="rounded-xl border border-slate-700 bg-slate-900 p-4">
+                        <div class="flex items-baseline justify-between">
+                            <span @class([
+                                'text-base font-extrabold uppercase tracking-wide',
+                                'text-emerald-400' => $tone === 'bull',
+                                'text-rose-400' => $tone === 'bear',
+                                'text-amber-400' => $tone === 'neutral',
+                            ])>{{ $view->score->label }}</span>
+                            <span class="text-sm font-bold text-slate-200">{{ $view->score->meter }}%</span>
                         </div>
-                        <div>
-                            <div class="flex justify-between text-xs"><span class="font-medium text-rose-400">Bear</span><span class="font-bold text-rose-300">{{ $view->score->bear }}</span></div>
-                            <div class="mt-1 h-2 overflow-hidden rounded-full bg-slate-800"><div class="h-full rounded-full bg-rose-500" style="width: {{ $view->score->bear }}%"></div></div>
+                        <div class="mt-2 h-3 overflow-hidden rounded-full bg-slate-800">
+                            <div @class([
+                                'h-full rounded-full',
+                                'bg-emerald-500' => $tone === 'bull',
+                                'bg-rose-500' => $tone === 'bear',
+                                'bg-amber-500' => $tone === 'neutral',
+                            ]) style="width: {{ $view->score->meter }}%"></div>
                         </div>
-                    </div>
-                    <div class="mt-3 border-t border-slate-800 pt-2">
-                        <div class="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-300">Drivers</div>
-                        <table class="w-full text-[11px]">
+                        <div class="mt-1 flex justify-between text-[10px] text-slate-500"><span>Bear</span><span>Neutral</span><span>Bull</span></div>
+
+                        <div class="mt-3 flex items-center justify-between border-t border-slate-800 pt-2 text-xs">
+                            <span class="font-medium text-emerald-400">Bull {{ $view->score->bull }}</span>
+                            <span class="font-medium text-rose-400">Bear {{ $view->score->bear }}</span>
+                            <span @class(['font-semibold', 'text-emerald-400' => $view->score->net > 0, 'text-rose-400' => $view->score->net < 0, 'text-slate-400' => ! $view->score->net])>net {{ $view->score->net > 0 ? '+' : '' }}{{ $view->score->net }}</span>
+                        </div>
+                        <table class="mt-2 w-full text-[11px]">
                             @foreach ($view->score->drivers as $d)
                                 <tr>
                                     <td class="py-0.5 capitalize text-slate-400">{{ $d['factor'] }} <span class="text-slate-600">{{ $d['weight'] }}%</span></td>
@@ -132,6 +156,19 @@
                                 </tr>
                             @endforeach
                         </table>
+                    </div>
+
+                    {{-- Market Narrative --}}
+                    <div class="rounded-xl border border-slate-700 bg-slate-900 p-4">
+                        <div class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-300">Market Narrative</div>
+                        <ol class="relative space-y-2 border-l border-slate-700 pl-3">
+                            @foreach ($view->narrative as $n)
+                                <li class="text-xs">
+                                    <span class="font-mono font-semibold text-slate-200">{{ $n['time'] }}</span>
+                                    <span class="text-slate-400"> · {{ $n['event'] }}</span>
+                                </li>
+                            @endforeach
+                        </ol>
                     </div>
                 </div>
             </section>
@@ -166,6 +203,14 @@
                         <div><div class="text-[11px] font-semibold uppercase tracking-wider text-slate-300">Net PE Flow</div><div @class(['text-lg font-bold', 'text-emerald-400' => $view->flow->netPe > 0, 'text-rose-400' => $view->flow->netPe < 0, 'text-slate-300' => ! $view->flow->netPe])>{{ $view->flow->netPe > 0 ? '+' : '' }}{{ number_format($view->flow->netPe / 1e6, 2) }}M</div></div>
                         <div><div class="text-[11px] font-semibold uppercase tracking-wider text-slate-300">Bias</div><div class="text-xs font-semibold text-slate-200">{{ $view->flow->bias }}</div></div>
                     </div>
+                    @if ($view->recentFlow)
+                        <div class="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-slate-800 pt-3">
+                            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-300">Since {{ $view->recentSince }}</span>
+                            <span class="text-xs text-slate-400">CE <span @class(['font-bold', 'text-rose-400' => $view->recentFlow->netCe > 0, 'text-emerald-400' => $view->recentFlow->netCe < 0, 'text-slate-300' => ! $view->recentFlow->netCe])>{{ $view->recentFlow->netCe > 0 ? '+' : '' }}{{ number_format($view->recentFlow->netCe / 1e6, 2) }}M</span></span>
+                            <span class="text-xs text-slate-400">PE <span @class(['font-bold', 'text-emerald-400' => $view->recentFlow->netPe > 0, 'text-rose-400' => $view->recentFlow->netPe < 0, 'text-slate-300' => ! $view->recentFlow->netPe])>{{ $view->recentFlow->netPe > 0 ? '+' : '' }}{{ number_format($view->recentFlow->netPe / 1e6, 2) }}M</span></span>
+                            <span class="ml-auto text-xs font-semibold text-slate-200">{{ $view->recentFlow->bias }}</span>
+                        </div>
+                    @endif
                 </div>
 
                 {{-- Wall Migration Card --}}
@@ -190,6 +235,15 @@
                                 <span @class(['text-sm font-semibold', 'text-emerald-400' => $s->putWall->shift > 0, 'text-rose-400' => $s->putWall->shift < 0, 'text-slate-500' => ! $s->putWall->shift])>{{ $s->putWall->shift > 0 ? '+' : '' }}{{ number_format($s->putWall->shift, 0) }}</span>
                             </div>
                         </div>
+                        <div class="border-t border-slate-800 pt-3">
+                            <div class="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-300">Nearest Levels · spot {{ number_format($view->futureRef, 0) }}</div>
+                            @if ($view->nearestResistance)
+                                <div class="flex items-baseline justify-between text-sm"><span class="font-bold text-rose-300">R {{ number_format($view->nearestResistance->strike, 0) }}</span><span class="text-xs text-slate-400">+{{ number_format($view->nearestResistance->distance, 0) }} · {{ $view->nearestResistance->distancePct }}%</span></div>
+                            @endif
+                            @if ($view->nearestSupport)
+                                <div class="mt-1 flex items-baseline justify-between text-sm"><span class="font-bold text-emerald-300">S {{ number_format($view->nearestSupport->strike, 0) }}</span><span class="text-xs text-slate-400">{{ number_format($view->nearestSupport->distance, 0) }} · {{ $view->nearestSupport->distancePct }}%</span></div>
+                            @endif
+                        </div>
                     </div>
                 </div>
             </section>
@@ -197,24 +251,38 @@
             {{-- Row 5 — Support / Resistance --}}
             <section class="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 @php($srPanels = [
-                    ['Support · by OI', 'emerald', $view->supportByOi, 'curPe'],
-                    ['Support · by Addition', 'emerald', $view->supportByAddition, 'peDelta'],
-                    ['Resistance · by OI', 'rose', $view->resistanceByOi, 'curCe'],
-                    ['Resistance · by Addition', 'rose', $view->resistanceByAddition, 'ceDelta'],
+                    ['Support · by OI', 'emerald', $view->supportByOi, 'curPe', false],
+                    ['Support · by Addition', 'emerald', $view->supportByAddition, 'peDelta', true],
+                    ['Resistance · by OI', 'rose', $view->resistanceByOi, 'curCe', false],
+                    ['Resistance · by Addition', 'rose', $view->resistanceByAddition, 'ceDelta', true],
                 ])
-                @foreach ($srPanels as [$label, $color, $rows, $metric])
+                @foreach ($srPanels as [$label, $color, $rows, $metric, $bars])
                     <div class="rounded-xl border border-slate-700 bg-slate-900 p-3.5">
-                        <div class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-{{ $color }}-400">{{ $label }}</div>
-                        <table class="w-full text-sm">
-                            @forelse ($rows as $row)
-                                <tr>
-                                    <td class="py-1 font-bold text-white">{{ number_format($row->strike, 0) }}</td>
-                                    <td class="py-1 text-right font-medium text-slate-300">{{ number_format($row->{$metric} / 1e6, 2) }}M</td>
-                                </tr>
-                            @empty
-                                <tr><td class="py-1 text-slate-600">—</td></tr>
-                            @endforelse
-                        </table>
+                        <div class="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-{{ $color }}-400">{{ $label }}</div>
+                        @if ($bars)
+                            @php($max = max(1, (int) $rows->max($metric)))
+                            <div class="space-y-2">
+                                @forelse ($rows as $row)
+                                    <div>
+                                        <div class="flex items-baseline justify-between text-xs"><span class="font-bold text-white">{{ number_format($row->strike, 0) }}</span><span class="text-slate-400">{{ number_format($row->{$metric} / 1e6, 2) }}M</span></div>
+                                        <div class="mt-0.5 h-1.5 overflow-hidden rounded-full bg-slate-800"><div class="h-full rounded-full bg-{{ $color }}-500" style="width: {{ round($row->{$metric} / $max * 100) }}%"></div></div>
+                                    </div>
+                                @empty
+                                    <div class="text-sm text-slate-600">No additions yet</div>
+                                @endforelse
+                            </div>
+                        @else
+                            <table class="w-full text-sm">
+                                @forelse ($rows as $row)
+                                    <tr>
+                                        <td class="py-1 font-bold text-white">{{ number_format($row->strike, 0) }}</td>
+                                        <td class="py-1 text-right font-medium text-slate-300">{{ number_format($row->{$metric} / 1e6, 2) }}M</td>
+                                    </tr>
+                                @empty
+                                    <tr><td class="py-1 text-slate-600">—</td></tr>
+                                @endforelse
+                            </table>
+                        @endif
                     </div>
                 @endforeach
             </section>
