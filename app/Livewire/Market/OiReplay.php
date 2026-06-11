@@ -99,7 +99,7 @@ class OiReplay extends Component
         }
     }
 
-    public function render(OptionChainMigration $migration, CommentaryEngine $engine)
+    public function render(OptionChainMigration $migration, CommentaryEngine $engine, \App\Domain\MarketData\Services\CommentaryValidation $validation)
     {
         $instruments = collect(config('marketdata.capture.underlyings', []))->pluck('name');
         $dates = $migration->availableDates($this->instrument);
@@ -125,6 +125,10 @@ class OiReplay extends Component
             ->where('instrument', $this->instrument)->whereDate('trade_date', $this->date)
             ->orderBy('capture_id')->get();
 
+        // Validation outcome per snapshot (Phase 4B) — keyed by capture for the timeline + current callout.
+        $outcomes = $snapshots->mapWithKeys(fn ($snap) => [$snap->capture_id => $validation->outcomeFor($snap)]);
+        $currentId = $frames->isNotEmpty() ? $frames[$this->frameIndex]['id'] : null;
+
         return view('livewire.market.oi-replay', [
             'instruments' => $instruments,
             'dates' => $dates,
@@ -134,6 +138,8 @@ class OiReplay extends Component
             'tableRows' => $tableRows,
             'tone' => $tone,
             'snapshots' => $snapshots,
+            'outcomes' => $outcomes,
+            'currentOutcome' => $currentId ? ($outcomes[$currentId] ?? null) : null,
             'atLast' => $frames->isNotEmpty() && $this->frameIndex === $frames->count() - 1,
         ]);
     }

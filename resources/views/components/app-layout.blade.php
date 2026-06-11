@@ -85,6 +85,12 @@
                     'active' => request()->routeIs('oi-terminal.replay'),
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M8.25 5.25v13.5l9-6.75-9-6.75zM4.5 5.25v13.5"/>',
                 ],
+                [
+                    'label'  => 'Commentary Accuracy',
+                    'href'   => route('oi-terminal.validation'),
+                    'active' => request()->routeIs('oi-terminal.validation'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="m4.5 12.75 6 6 9-13.5"/>',
+                ],
             ],
         ],
         [

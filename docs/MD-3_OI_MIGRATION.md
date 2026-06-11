@@ -106,11 +106,33 @@
   terminal + replay); panels extracted to `livewire/market/_oi-panels.blade.php`.
 - Tests: `OptionChainMigrationTest::test_replay_reconstructs_a_past_frame_as_of_a_capture`.
 
-## Remaining
+## Phase 4B — Replay Validation + Commentary Accuracy — SHIPPED 2026-06-11
 
-- **Phase 4D / future** — KN-3 websocket (finer replay frames + live ticks), LLM
-  commentary engines (Claude/OpenAI behind the existing `CommentaryEngine` interface),
-  exportable EOD summary.
+Measures whether stored signals were predictive (per `docs/phase3reply.md`).
+
+- `CommentaryValidation` service + `ValidationOutcome` DTO: for each commentary snapshot,
+  compares the front-future price at the signal vs **+30 min** and the **session close**,
+  derives the bull/bear expectation from net score, and scores **Correct / Incorrect /
+  Flat** (0.1% deadband; neutral calls unscored). `accuracy()` aggregates overall +
+  high-confidence (≥70%). Persisted data only.
+- `market:backfill-commentary` — generates a commentary snapshot for **every captured
+  frame** of past sessions, turning the archive into a historical signal dataset
+  (idempotent). Backfilled 247 snapshots on dev.
+- **Commentary Accuracy page** `/admin/terminal/validation` (`OiValidation`, dark,
+  sidebar "Commentary Accuracy"): accuracy tiles (overall, high-conf, signal counts) +
+  a research table (Date · Time · Commentary · Conf · Bull/Bear · +30m · Close · Result),
+  filterable by result. NIFTY dev sample: 60% accuracy.
+- **Replay integration**: a "What happened after this signal" callout for the current
+  frame + an outcome column (Close% + Correct/Incorrect) in the replay commentary timeline.
+- Tests: `CommentaryValidationTest` (bull-correct, bear-incorrect, accuracy aggregate).
+
+## Remaining (owner priority)
+
+- **Phase 4C — OI Pattern Library** (recurring setup → outcome stats across history).
+- **Phase 4D — Research Dashboard / TradeGenome Scorecard** (commentary/alert/structure
+  accuracy over time).
+- **Phase 5 — KN-3 websocket** (finer replay frames + live ticks).
+- **Phase 6 — LLM commentary** (Claude/OpenAI behind the `CommentaryEngine` interface).
 
 ## Operational note
 

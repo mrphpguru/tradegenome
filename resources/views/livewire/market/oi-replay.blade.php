@@ -63,6 +63,21 @@
         </section>
 
         <div class="space-y-3 p-5">
+            {{-- Replay validation: what happened after THIS signal --}}
+            @if ($currentOutcome && $currentOutcome->result !== 'Pending')
+                <section class="flex flex-wrap items-center gap-x-6 gap-y-1 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-300">What happened after this signal</span>
+                    <span class="text-xs text-slate-400">+30m <span @class(['font-bold', 'text-emerald-400' => $currentOutcome->ret30 > 0, 'text-rose-400' => $currentOutcome->ret30 < 0, 'text-slate-300' => ! $currentOutcome->ret30])>{{ $currentOutcome->ret30 !== null ? ($currentOutcome->ret30 > 0 ? '+' : '').$currentOutcome->ret30.'%' : '—' }}</span></span>
+                    <span class="text-xs text-slate-400">Close <span @class(['font-bold', 'text-emerald-400' => $currentOutcome->retClose > 0, 'text-rose-400' => $currentOutcome->retClose < 0, 'text-slate-300' => ! $currentOutcome->retClose])>{{ $currentOutcome->retClose !== null ? ($currentOutcome->retClose > 0 ? '+' : '').$currentOutcome->retClose.'%' : '—' }}</span></span>
+                    <span @class([
+                        'ml-auto rounded px-2.5 py-0.5 text-xs font-bold',
+                        'bg-emerald-500/20 text-emerald-300' => $currentOutcome->result === 'Correct',
+                        'bg-rose-500/20 text-rose-300' => $currentOutcome->result === 'Incorrect',
+                        'bg-slate-700 text-slate-400' => ! in_array($currentOutcome->result, ['Correct', 'Incorrect'], true),
+                    ])>{{ $currentOutcome->result }}</span>
+                </section>
+            @endif
+
             {{-- End-of-day summary (only at the final frame) --}}
             @if ($atLast)
                 @php($eodCe = $view->resistanceByAddition->first())
@@ -98,7 +113,14 @@
                             <span class="font-mono text-xs font-bold text-slate-300">{{ $snap->capture?->captured_at?->timezone('Asia/Kolkata')->format('H:i') }}</span>
                             <span class="flex-1 truncate text-sm text-slate-200">{{ $snap->headline }}</span>
                             <span class="text-[11px] text-slate-500">conf {{ $snap->confidence }}%</span>
-                            <span class="text-[11px]"><span class="text-emerald-400">{{ $snap->bull_score }}</span>/<span class="text-rose-400">{{ $snap->bear_score }}</span></span>
+                            @php($oc = $outcomes[$snap->capture_id] ?? null)
+                            <span class="w-14 text-right text-[11px] @if($oc && $oc->retClose > 0) text-emerald-400 @elseif($oc && $oc->retClose < 0) text-rose-400 @else text-slate-500 @endif">{{ $oc && $oc->retClose !== null ? ($oc->retClose > 0 ? '+' : '').$oc->retClose.'%' : '—' }}</span>
+                            <span @class([
+                                'w-16 rounded px-1.5 py-0.5 text-center text-[10px] font-bold',
+                                'bg-emerald-500/20 text-emerald-300' => $oc && $oc->result === 'Correct',
+                                'bg-rose-500/20 text-rose-300' => $oc && $oc->result === 'Incorrect',
+                                'bg-slate-800 text-slate-500' => ! ($oc && in_array($oc->result, ['Correct', 'Incorrect'], true)),
+                            ])>{{ $oc?->result ?? '—' }}</span>
                         </button>
                     @empty
                         <div class="px-4 py-3 text-xs text-slate-500">No stored commentary snapshots for this session (they accrue every 15 min during capture).</div>

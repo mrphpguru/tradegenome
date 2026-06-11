@@ -1,286 +1,148 @@
-The terminal has reached a good V1 state.
+This is a major milestone for TradeGenome.
 
-Proceed with OI Replay before KN-3 websocket.
+If Claude's summary is accurate, you've moved beyond a traditional option-chain dashboard into a platform that can:
 
-### Product Goal
+Capture market structure.
+Preserve market structure.
+Replay market structure.
+Validate market structure against outcomes.
 
-Allow a trader to replay the entire session and visually observe:
+That's the foundation for a real trading intelligence system.
 
-* ATM migration
-* Support migration
-* Resistance migration
-* OI additions
-* Writer behavior
-* Alerts generated
-* Commentary generated
+What I would ask Claude to build next
 
-at every capture point throughout the day.
+Do not jump to KN-3 websocket yet.
 
-The key question Replay should answer is:
+The highest ROI feature now is:
 
-"What did institutions do throughout the session?"
+Replay Validation Layer
 
----
+You already have:
 
-# Replay Architecture
+Baselines
+Captures
+Commentary snapshots
+Alerts
+Replay
+EOD state
 
-Create a dedicated page:
+Now add:
 
-/admin/terminal/replay
-
-Separate from the live terminal.
-
-The live terminal answers:
-
-"What is happening now?"
-
-Replay answers:
-
-"What happened today (or on any historical day)?"
-
----
-
-# Session Selection
-
-Controls:
-
-* Instrument selector
-* Trade date selector
-* Replay speed
-
-Examples:
-
-1x
-2x
-5x
-10x
-
----
-
-# Timeline Scrubber
-
-Primary control.
-
-Display:
-
-09:15 ---------------------------------------------------- 15:30
-
-The user can:
-
-* Drag manually
-* Play
-* Pause
-* Step Forward
-* Step Back
-
-Every position on the scrubber corresponds to a stored capture.
-
----
-
-# Replay State
-
-At every replay step load:
-
-* Market Structure
-* Commentary Snapshot
-* Alerts
-* Bull/Bear Score
-* Flow
-* Wall Positions
-* Migration Table
-
-using the actual stored snapshot for that timestamp.
-
-Do not recalculate historical states from current data.
-
-Replay should be a true historical reconstruction.
-
----
-
-# Wall Migration Animation
-
-This is the most important visual.
+What happened after this signal?
 
 Example:
 
-09:15
+13:45
 
-Call Wall: 25100
-Put Wall: 24700
-
-10:30
-
-Call Wall → 25200
-Put Wall → 24800
-
-13:15
-
-Call Wall → 25300
-Put Wall → 24900
-
-The movement should be visually obvious.
-
----
-
-# ATM Migration Animation
-
-Show:
-
-Opening ATM
-
-↓
-
-ATM shifts
-
-↓
-
-Current replay ATM
-
-Example:
-
-24800 → 24900 → 25000
-
-This is often the quickest way to understand the session.
-
----
-
-# Narrative Timeline
-
-Display commentary snapshots chronologically.
-
-Example:
-
-09:30
-Range Bound
-
-10:15
-Support Building
-
-12:00
+Commentary:
 Bullish Compression
 
-14:30
-Bullish Expansion
+Confidence:
+82%
 
-The user should be able to click any entry and jump replay to that moment.
+Bull Score:
+73
 
----
+Then automatically show:
 
-# Alert Replay
+30 minutes later:
++0.8%
 
-Show alerts as they appeared.
+Close:
++1.4%
 
-Example:
+Result:
+Correct
 
-10:05
-Fresh Put Wall @ 24800
+For every commentary snapshot.
 
-11:15
-ATM Shift +100
+Commentary Accuracy Analytics
 
-13:40
-Resistance Migrated Higher
+Build a research table:
 
-This becomes an audit trail.
+Date	Time	Commentary	Confidence	Outcome
+11 Jun	10:30	Bullish Compression	80%	Correct
+11 Jun	13:15	Support Building	75%	Correct
+12 Jun	14:00	Bearish Expansion	65%	Incorrect
 
----
+Now TradeGenome can start measuring itself.
 
-# End-of-Day Summary
+Alert Effectiveness
 
-When replay reaches the final capture:
+For every alert:
 
-Generate a summary card.
+Fresh Put Wall @ 24900
 
-Example:
+Track:
 
-Session Summary
+15 min later
+30 min later
+Close
 
-Opening ATM:
-24800
+Did support hold?
 
-Closing ATM:
-25000
+Did price reverse?
 
-Net Shift:
-+200
+Did it fail?
 
-Call Wall:
-25100 → 25300
+OI Pattern Library
 
-Put Wall:
-24700 → 24900
+This is where things get interesting.
 
-Market Structure:
-Bullish Expansion
+Replay will generate thousands of historical examples.
 
-Largest PE Addition:
-24900
+Store:
 
-Largest CE Addition:
-25300
+Pattern:
+Put Wall Migration Up
++
+ATM Shift Up
++
+PCR Rising
 
-This should be exportable later.
+Outcome:
 
----
+Bullish continuation
+73% of cases
 
-# Technical Requirement
+Now you're building evidence instead of opinions.
 
-Replay must use persisted data only:
+TradeGenome Scorecard
 
-* option_chain_captures
-* daily_baselines
-* commentary_snapshots
-* alerts
-* timeline data
+Eventually add:
 
-No live calculations during replay.
+Commentary Accuracy
+78%
 
-Historical accuracy is more important than speed.
+Alert Accuracy
+71%
 
----
+Market Structure Accuracy
+74%
 
-# Future Compatibility
+This becomes a credibility engine.
 
-Design Replay so that KN-3 websocket can later generate more granular replay frames.
+Priority Order I'd Give Claude
+Phase 4A  Replay      ✅ Complete
 
-Current replay frame:
-5-minute capture
+Phase 4B  Replay Validation
+          NEXT
 
-Future replay frame:
-tick stream
+Phase 4C  Pattern Library
 
-The UI should not care where the frame comes from.
+Phase 4D  Research Dashboard
 
----
+Phase 5   KN-3 Websocket
 
-# Build Order
+Phase 6   LLM Commentary
 
-Phase 4A
+Reason:
 
-* Replay page
-* Date selector
-* Instrument selector
-* Timeline scrubber
-* Playback controls
+A websocket gives faster data.
 
-Phase 4B
+A validation engine gives better decisions.
 
-* Replay engine
-* Historical frame loader
-* Wall migration visualization
-* ATM migration visualization
+For TradeGenome's vision—testing trading ideas, validating market narratives, and building trader intelligence—the validation and pattern-library path is much more aligned than spending time on tick-level streaming right now.
 
-Phase 4C
 
-* Commentary timeline
-* Alert timeline
-* End-of-day summary
-
-Please proceed with OI Replay implementation.
-One additional suggestion: save replay sessions as sharable URLs.
-
-Example:
-
-/admin/terminal/replay?instrument=NIFTY&date=2026-06-11&time=13:45
-
-That will eventually let you share a specific market moment in discussions, research notes, YouTube content, and TradeGenome case studies.
+OI Replay is accepted. Next, build Replay Validation and Commentary Accuracy Analytics so we can measure whether market structure, commentary, and alerts were actually predictive. That creates a research asset that compounds over time and fits TradeGenome's long-term objective better than KN-3 streaming.

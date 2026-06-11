@@ -111,6 +111,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         ->middleware('verified')
         ->name('oi-terminal.replay');
 
+    // Commentary Accuracy (MD-3 Phase 4B — validate signals vs realized session move)
+    Route::get('/terminal/validation', \App\Livewire\Market\OiValidation::class)
+        ->middleware('verified')
+        ->name('oi-terminal.validation');
+
     // Portfolio Calendar (Phase CAL-1A)
     Route::view('/calendar', 'admin.calendar.index')
         ->middleware('verified')
