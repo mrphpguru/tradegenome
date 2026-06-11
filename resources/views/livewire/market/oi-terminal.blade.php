@@ -1,6 +1,6 @@
 <div wire:poll.30s class="min-h-full">
     {{-- Top bar --}}
-    <header class="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-slate-900 px-5 py-2.5">
+    <header class="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-slate-700 bg-slate-900 px-5 py-2.5">
         <div class="flex items-center gap-5">
             <a href="{{ route('dashboard') }}" class="text-xs text-slate-400 hover:text-slate-200">← Admin</a>
             <span class="text-sm font-bold tracking-[0.25em] text-white">OI&nbsp;TERMINAL</span>
@@ -33,21 +33,21 @@
         @php($s = $view->structure)
         <div class="space-y-3 p-5">
             {{-- Row 1 — Market Structure Header --}}
-            <section class="flex flex-wrap items-stretch divide-x divide-slate-800 overflow-hidden rounded-xl border border-slate-800 bg-slate-900">
+            <section class="flex flex-wrap items-stretch divide-x divide-slate-800 overflow-hidden rounded-xl border border-slate-700 bg-slate-900">
                 <div class="px-5 py-3">
-                    <div class="text-[11px] font-semibold uppercase tracking-[0.15em] text-slate-400">Instrument</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-[0.15em] text-slate-300">Instrument</div>
                     <div class="text-2xl font-bold text-white">{{ $view->instrument }}</div>
                 </div>
                 <div class="px-5 py-3">
-                    <div class="text-[11px] font-semibold uppercase tracking-[0.15em] text-slate-400">Spot (fut)</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-[0.15em] text-slate-300">Spot (fut)</div>
                     <div class="text-2xl font-bold text-white">{{ number_format($view->futureRef, 1) }}</div>
                 </div>
                 <div class="px-5 py-3">
-                    <div class="text-[11px] font-semibold uppercase tracking-[0.15em] text-slate-400">Open / Cur ATM</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-[0.15em] text-slate-300">Open / Cur ATM</div>
                     <div class="text-lg font-semibold text-slate-300">{{ number_format($s->openAtm, 0) }} <span class="text-slate-600">→</span> <span class="text-white">{{ number_format($s->curAtm, 0) }}</span></div>
                 </div>
                 <div class="px-5 py-3">
-                    <div class="text-[11px] font-semibold uppercase tracking-[0.15em] text-slate-400">ATM Shift</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-[0.15em] text-slate-300">ATM Shift</div>
                     <div @class([
                         'text-2xl font-bold',
                         'text-emerald-400' => $s->atmShift > 0,
@@ -57,7 +57,7 @@
                 </div>
                 <div class="flex flex-1 items-center justify-between gap-4 px-5 py-3">
                     <div>
-                        <div class="text-[11px] font-semibold uppercase tracking-[0.15em] text-slate-400">Market Structure</div>
+                        <div class="text-[11px] font-semibold uppercase tracking-[0.15em] text-slate-300">Market Structure</div>
                         <div @class([
                             'mt-1 inline-block rounded-md px-3 py-1 text-lg font-bold',
                             'bg-emerald-500/15 text-emerald-300 ring-1 ring-inset ring-emerald-500/40' => $tone === 'bull',
@@ -74,7 +74,7 @@
 
             {{-- Row 2 — Commentary + Bull/Bear Score --}}
             <section class="grid grid-cols-1 gap-3 lg:grid-cols-3">
-                <div class="rounded-xl border border-slate-800 bg-slate-900 p-4 lg:col-span-2">
+                <div class="rounded-xl border border-slate-700 bg-slate-900 p-4 lg:col-span-2">
                     <div class="flex items-center justify-between gap-3">
                         <h2 @class([
                             'text-lg font-bold',
@@ -87,7 +87,7 @@
                     <p class="mt-2 text-sm leading-relaxed text-slate-200">{{ $commentary->summary }}</p>
                     <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
                         <div>
-                            <div class="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Observations</div>
+                            <div class="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-300">Observations</div>
                             <ul class="space-y-1 text-xs leading-relaxed text-slate-300">
                                 @foreach ($commentary->bullets as $b)<li>• {{ $b }}</li>@endforeach
                             </ul>
@@ -107,9 +107,9 @@
                     </div>
                 </div>
 
-                <div class="rounded-xl border border-slate-800 bg-slate-900 p-4">
+                <div class="rounded-xl border border-slate-700 bg-slate-900 p-4">
                     <div class="mb-3 flex items-baseline justify-between">
-                        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Bull / Bear Score</span>
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-300">Bull / Bear Score</span>
                         <span @class(['text-xs font-semibold', 'text-emerald-400' => $view->score->net > 0, 'text-rose-400' => $view->score->net < 0, 'text-slate-400' => ! $view->score->net])>net {{ $view->score->net > 0 ? '+' : '' }}{{ $view->score->net }}</span>
                     </div>
                     <div class="space-y-2.5">
@@ -123,7 +123,7 @@
                         </div>
                     </div>
                     <div class="mt-3 border-t border-slate-800 pt-2">
-                        <div class="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Drivers</div>
+                        <div class="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-300">Drivers</div>
                         <table class="w-full text-[11px]">
                             @foreach ($view->score->drivers as $d)
                                 <tr>
@@ -137,14 +137,14 @@
             </section>
 
             {{-- Row 3 — Alert Strip --}}
-            <section class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-slate-900 px-4 py-3">
-                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Alerts</span>
+            <section class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-300">Alerts</span>
                 @forelse ($view->alerts as $a)
                     <span @class([
                         'rounded-md px-2.5 py-1 text-xs font-medium ring-1 ring-inset',
-                        'bg-rose-500/10 text-rose-300 ring-rose-500/30' => $a->side === 'CE',
-                        'bg-emerald-500/10 text-emerald-300 ring-emerald-500/30' => $a->side === 'PE',
-                        'bg-amber-500/10 text-amber-300 ring-amber-500/30' => $a->side === null,
+                        'bg-rose-500/20 text-rose-200 ring-rose-500/40' => $a->side === 'CE',
+                        'bg-emerald-500/20 text-emerald-200 ring-emerald-500/40' => $a->side === 'PE',
+                        'bg-amber-500/20 text-amber-200 ring-amber-500/40' => $a->side === null,
                     ])>{{ $a->note }}{{ $a->strike ? ' @ '.number_format($a->strike, 0) : '' }}</span>
                 @empty
                     <span class="text-xs text-slate-500">No significant migration yet.</span>
@@ -153,8 +153,8 @@
 
             {{-- Row 4 — Institutional Flow + Wall Migration Card --}}
             <section class="grid grid-cols-1 gap-3 lg:grid-cols-3">
-                <div class="rounded-xl border border-slate-800 bg-slate-900 p-4 lg:col-span-2">
-                    <div class="mb-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Institutional Flow</div>
+                <div class="rounded-xl border border-slate-700 bg-slate-900 p-4 lg:col-span-2">
+                    <div class="mb-3 text-[11px] font-semibold uppercase tracking-wider text-slate-300">Institutional Flow</div>
                     <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
                         <div><div class="text-[11px] font-medium text-rose-400">Call Writing</div><div class="text-base font-bold text-slate-100">{{ number_format($view->flow->ceWritten / 1e6, 2) }}M</div></div>
                         <div><div class="text-[11px] font-medium text-emerald-400">Call Covering</div><div class="text-base font-bold text-slate-100">{{ number_format($view->flow->ceCovered / 1e6, 2) }}M</div></div>
@@ -162,15 +162,15 @@
                         <div><div class="text-[11px] font-medium text-rose-400">Put Unwinding</div><div class="text-base font-bold text-slate-100">{{ number_format($view->flow->peUnwound / 1e6, 2) }}M</div></div>
                     </div>
                     <div class="mt-4 grid grid-cols-3 gap-4 border-t border-slate-800 pt-3">
-                        <div><div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Net CE Flow</div><div @class(['text-lg font-bold', 'text-rose-400' => $view->flow->netCe > 0, 'text-emerald-400' => $view->flow->netCe < 0, 'text-slate-300' => ! $view->flow->netCe])>{{ $view->flow->netCe > 0 ? '+' : '' }}{{ number_format($view->flow->netCe / 1e6, 2) }}M</div></div>
-                        <div><div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Net PE Flow</div><div @class(['text-lg font-bold', 'text-emerald-400' => $view->flow->netPe > 0, 'text-rose-400' => $view->flow->netPe < 0, 'text-slate-300' => ! $view->flow->netPe])>{{ $view->flow->netPe > 0 ? '+' : '' }}{{ number_format($view->flow->netPe / 1e6, 2) }}M</div></div>
-                        <div><div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Bias</div><div class="text-xs font-semibold text-slate-200">{{ $view->flow->bias }}</div></div>
+                        <div><div class="text-[11px] font-semibold uppercase tracking-wider text-slate-300">Net CE Flow</div><div @class(['text-lg font-bold', 'text-rose-400' => $view->flow->netCe > 0, 'text-emerald-400' => $view->flow->netCe < 0, 'text-slate-300' => ! $view->flow->netCe])>{{ $view->flow->netCe > 0 ? '+' : '' }}{{ number_format($view->flow->netCe / 1e6, 2) }}M</div></div>
+                        <div><div class="text-[11px] font-semibold uppercase tracking-wider text-slate-300">Net PE Flow</div><div @class(['text-lg font-bold', 'text-emerald-400' => $view->flow->netPe > 0, 'text-rose-400' => $view->flow->netPe < 0, 'text-slate-300' => ! $view->flow->netPe])>{{ $view->flow->netPe > 0 ? '+' : '' }}{{ number_format($view->flow->netPe / 1e6, 2) }}M</div></div>
+                        <div><div class="text-[11px] font-semibold uppercase tracking-wider text-slate-300">Bias</div><div class="text-xs font-semibold text-slate-200">{{ $view->flow->bias }}</div></div>
                     </div>
                 </div>
 
                 {{-- Wall Migration Card --}}
-                <div class="rounded-xl border border-slate-800 bg-slate-900 p-4">
-                    <div class="mb-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Wall Migration</div>
+                <div class="rounded-xl border border-slate-700 bg-slate-900 p-4">
+                    <div class="mb-3 text-[11px] font-semibold uppercase tracking-wider text-slate-300">Wall Migration</div>
                     <div class="space-y-4">
                         <div>
                             <div class="text-[11px] font-medium text-rose-400">Call Wall · Resistance</div>
@@ -203,7 +203,7 @@
                     ['Resistance · by Addition', 'rose', $view->resistanceByAddition, 'ceDelta'],
                 ])
                 @foreach ($srPanels as [$label, $color, $rows, $metric])
-                    <div class="rounded-xl border border-slate-800 bg-slate-900 p-3.5">
+                    <div class="rounded-xl border border-slate-700 bg-slate-900 p-3.5">
                         <div class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-{{ $color }}-400">{{ $label }}</div>
                         <table class="w-full text-sm">
                             @forelse ($rows as $row)
@@ -220,9 +220,9 @@
             </section>
 
             {{-- Row 6 — OI Migration Table --}}
-            <section class="overflow-hidden rounded-xl border border-slate-800 bg-slate-900">
-                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-4 py-2.5">
-                    <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">OI Migration · ΔOI vs open</span>
+            <section class="overflow-hidden rounded-xl border border-slate-700 bg-slate-900">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 px-4 py-2.5">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-300">OI Migration · ΔOI vs open</span>
                     <input type="search" wire:model.live.debounce.300ms="search" placeholder="search strike…"
                         class="w-40 rounded-md border-slate-700 bg-slate-800 text-xs text-slate-100 placeholder-slate-500 focus:border-slate-500 focus:ring-0">
                 </div>
@@ -249,7 +249,7 @@
                                     'odd:bg-white/[0.015] hover:bg-slate-800/50' => ! $r['isAtm'],
                                 ])>
                                     <td class="px-3 py-1.5 text-right font-medium text-slate-200">{{ $r['curCe'] }}</td>
-                                    <td class="px-3 py-1.5 text-right text-slate-500">{{ $r['openCe'] }}</td>
+                                    <td class="px-3 py-1.5 text-right text-slate-400">{{ $r['openCe'] }}</td>
                                     <td @class(['px-3 py-1.5 text-right font-bold', 'text-rose-300' => $r['ceTone'] === 'bear', 'text-emerald-300' => $r['ceTone'] === 'bull', 'text-slate-600' => $r['ceTone'] === 'flat']) style="{{ $r['ceHeat'] }}">{{ $r['ceDelta'] }}</td>
                                     <td @class(['px-3 py-1.5 text-right text-[11px] font-medium', 'text-rose-400' => $r['ceSignal'] === 'Call Writing', 'text-emerald-400' => $r['ceSignal'] === 'Call Covering', 'text-slate-600' => $r['ceSignal'] === '—'])>{{ $r['ceSignal'] }}</td>
                                     <td @class([
@@ -266,7 +266,7 @@
                                     </td>
                                     <td @class(['px-3 py-1.5 text-[11px] font-medium', 'text-emerald-400' => $r['peSignal'] === 'Put Writing', 'text-rose-400' => $r['peSignal'] === 'Put Unwinding', 'text-slate-600' => $r['peSignal'] === '—'])>{{ $r['peSignal'] }}</td>
                                     <td @class(['px-3 py-1.5 font-bold', 'text-emerald-300' => $r['peTone'] === 'bull', 'text-rose-300' => $r['peTone'] === 'bear', 'text-slate-600' => $r['peTone'] === 'flat']) style="{{ $r['peHeat'] }}">{{ $r['peDelta'] }}</td>
-                                    <td class="px-3 py-1.5 text-slate-500">{{ $r['openPe'] }}</td>
+                                    <td class="px-3 py-1.5 text-slate-400">{{ $r['openPe'] }}</td>
                                     <td class="px-3 py-1.5 font-medium text-slate-200">{{ $r['curPe'] }}</td>
                                 </tr>
                             @endforeach
@@ -276,8 +276,8 @@
             </section>
 
             {{-- Row 7 — Migration Timeline --}}
-            <section class="overflow-hidden rounded-xl border border-slate-800 bg-slate-900">
-                <div class="border-b border-slate-800 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Migration Timeline</div>
+            <section class="overflow-hidden rounded-xl border border-slate-700 bg-slate-900">
+                <div class="border-b border-slate-700 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-300">Migration Timeline</div>
                 <div class="max-h-64 overflow-auto">
                     <table class="min-w-full text-xs tabular-nums">
                         <thead class="sticky top-0 bg-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-300">
