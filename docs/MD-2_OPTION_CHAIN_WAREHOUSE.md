@@ -130,3 +130,9 @@ A gap-free forward archive needs the **server scheduler + an unattended live Kot
 session** (sidecar auto-login via `KOTAK_TOTP_SECRET`, per KN-1) alive through each
 session. A dropped session = a logged `failed`/missing capture = a hole. Set
 `MARKETDATA_CAPTURE_ENABLED=true` only once that's running.
+
+**Health check:** `php artisan market:capture-status` shows the last forward capture
+per underlying, its age, status, and whether each market is open now. It **exits
+non-zero** when the broker session is down or an open market has no capture within
+the 12-min freshness window — so it can drive alerting
+(`market:capture-status || notify…`). Tests: `CaptureStatusCommandTest`.
