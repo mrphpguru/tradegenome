@@ -87,9 +87,30 @@
 - Verified live: NIFTY 09:22 baseline → 09:48 current renders real migration (put
   writers +2.8M at 23,100, 10 alerts, timeline, commentary "Range-Bound 52%").
 
+## Phase 4 — OI Replay — SHIPPED 2026-06-11 (before KN-3, per owner)
+
+- **Engine**: `OptionChainMigration` split into `today()` (latest) + `asOf($instrument,
+  $captureId)` (reconstruct any past frame) sharing `assemble()`; the timeline is scoped
+  to ≤ the frame. Plus `frames($instrument,$date)` (scrubber positions) and
+  `availableDates()`. **Persisted data only** — reconstruction is deterministic from the
+  stored capture + that day's baseline (no live recalc).
+- **Page** `/admin/terminal/replay` (full-page Livewire `OiReplay`, dark layout, sidebar
+  "OI Replay"): instrument + date selectors, speed 1/2/5/10x, play/pause/step, a timeline
+  **scrubber** (every position = a stored capture), and per-frame reconstruction of all
+  the terminal panels (via the shared `_oi-panels` partial). **Commentary timeline**
+  (stored snapshots, click to jump) and an **End-of-Day Summary** at the final frame.
+  **Sharable URLs** (`?instrument=&date=&time=` via `#[Url]`). Playback = 1s Alpine timer
+  → `step()` (advances by speed). Future-compatible: frames are source-agnostic, so KN-3
+  ticks can later feed finer frames with no UI change.
+- Refactor: shared table logic extracted to `Concerns\RendersOiMigration` (trait, used by
+  terminal + replay); panels extracted to `livewire/market/_oi-panels.blade.php`.
+- Tests: `OptionChainMigrationTest::test_replay_reconstructs_a_past_frame_as_of_a_capture`.
+
 ## Remaining
 
-- **Phase 4 (future)** — KN-3 websocket, OI replay engine, LLM commentary engines.
+- **Phase 4D / future** — KN-3 websocket (finer replay frames + live ticks), LLM
+  commentary engines (Claude/OpenAI behind the existing `CommentaryEngine` interface),
+  exportable EOD summary.
 
 ## Operational note
 

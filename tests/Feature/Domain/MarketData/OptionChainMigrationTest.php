@@ -91,6 +91,39 @@ class OptionChainMigrationTest extends TestCase
         $this->assertSame('09:15', $v->timeline->first()->time);
     }
 
+    public function test_replay_reconstructs_a_past_frame_as_of_a_capture(): void
+    {
+        $open = $this->capture('09:15', 100, [
+            ['strike' => 90, 'ce_oi' => 50, 'pe_oi' => 300],
+            ['strike' => 100, 'ce_oi' => 100, 'pe_oi' => 150],
+            ['strike' => 110, 'ce_oi' => 300, 'pe_oi' => 80],
+        ]);
+        OptionChainDailyBaseline::create([
+            'instrument' => 'TIDX', 'trade_date' => '2026-06-11', 'capture_id' => $open->id,
+            'opening_spot' => 100, 'opening_atm' => 100, 'opening_pcr' => 1.07, 'captured_at' => $open->captured_at,
+        ]);
+        $mid = $this->capture('10:00', 110, [
+            ['strike' => 90, 'ce_oi' => 50, 'pe_oi' => 350],
+            ['strike' => 100, 'ce_oi' => 100, 'pe_oi' => 250],
+            ['strike' => 110, 'ce_oi' => 150, 'pe_oi' => 200],
+        ]);
+
+        $m = new OptionChainMigration;
+
+        $this->assertSame(['2026-06-11'], $m->availableDates('TIDX')->all());
+        $this->assertCount(2, $m->frames('TIDX', '2026-06-11'));
+
+        // As-of the OPEN capture: it IS the baseline → no shift, timeline of one.
+        $atOpen = $m->asOf('TIDX', $open->id);
+        $this->assertSame(0.0, $atOpen->structure->atmShift);
+        $this->assertCount(1, $atOpen->timeline);
+
+        // As-of the mid capture: migration vs the baseline, timeline up to that point.
+        $atMid = $m->asOf('TIDX', $mid->id);
+        $this->assertSame(10.0, $atMid->structure->atmShift);
+        $this->assertCount(2, $atMid->timeline);
+    }
+
     public function test_null_until_baseline_exists(): void
     {
         $this->capture('10:00', 100, [['strike' => 100, 'ce_oi' => 1, 'pe_oi' => 1]]);

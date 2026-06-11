@@ -106,6 +106,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         ->middleware('verified')
         ->name('oi-terminal');
 
+    // OI Replay (MD-3 Phase 4 — scrub a past session, reconstructed from stored captures)
+    Route::get('/terminal/replay', \App\Livewire\Market\OiReplay::class)
+        ->middleware('verified')
+        ->name('oi-terminal.replay');
+
     // Portfolio Calendar (Phase CAL-1A)
     Route::view('/calendar', 'admin.calendar.index')
         ->middleware('verified')

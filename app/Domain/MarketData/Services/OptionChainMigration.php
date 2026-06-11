@@ -28,15 +28,48 @@ final class OptionChainMigration
     /** Bull/bear factor weights — must sum to 100 (per the approved model). */
     private const WEIGHTS = ['atm' => 25, 'flow' => 25, 'pcr' => 20, 'support' => 15, 'resistance' => 15];
 
+    /** Live view — reconstructed from the latest capture. */
     public function today(string $instrument): ?OiMigrationView
     {
         $current = OptionChainCapture::with('strikes')
             ->where('underlying', $instrument)->where('source', 'kotak')
             ->latest('captured_at')->first();
-        if ($current === null) {
-            return null;
-        }
 
+        return $current ? $this->assemble($instrument, $current) : null;
+    }
+
+    /** Replay view — reconstructed AS OF a specific past capture (persisted data only). */
+    public function asOf(string $instrument, int $captureId): ?OiMigrationView
+    {
+        $current = OptionChainCapture::with('strikes')
+            ->where('underlying', $instrument)->where('source', 'kotak')
+            ->whereKey($captureId)->first();
+
+        return $current ? $this->assemble($instrument, $current) : null;
+    }
+
+    /**
+     * Ordered capture frames for a trade date (the scrubber positions).
+     *
+     * @return \Illuminate\Support\Collection<int, array{id: int, time: string}>
+     */
+    public function frames(string $instrument, string $date): \Illuminate\Support\Collection
+    {
+        return OptionChainCapture::where('underlying', $instrument)->where('source', 'kotak')
+            ->whereDate('captured_at', $date)->orderBy('captured_at')->get(['id', 'captured_at'])
+            ->map(fn ($c) => ['id' => $c->id, 'time' => $c->captured_at->timezone('Asia/Kolkata')->format('H:i')]);
+    }
+
+    /** Trade dates with a frozen baseline (replayable sessions), newest first. */
+    public function availableDates(string $instrument): \Illuminate\Support\Collection
+    {
+        return OptionChainDailyBaseline::where('instrument', $instrument)
+            ->orderByDesc('trade_date')->pluck('trade_date')
+            ->map(fn ($d) => $d->toDateString());
+    }
+
+    private function assemble(string $instrument, OptionChainCapture $current): ?OiMigrationView
+    {
         $tradeDate = $current->captured_at->timezone('Asia/Kolkata')->toDateString();
         $baseline = OptionChainDailyBaseline::with('capture.strikes')
             ->where('instrument', $instrument)->whereDate('trade_date', $tradeDate)->first();
@@ -87,7 +120,7 @@ final class OptionChainMigration
 
         $spot = $current->future_ref !== null ? (float) $current->future_ref : null;
         [$recentFlow, $recentSince] = $this->recentFlow($instrument, $current, $tradeDate);
-        $timeline = $this->timeline($instrument, $tradeDate);
+        $timeline = $this->timeline($instrument, $tradeDate, $current);
 
         return new OiMigrationView(
             instrument: $instrument,
@@ -398,11 +431,13 @@ final class OptionChainMigration
      *
      * @return Collection<int, MigrationTimelinePoint>
      */
-    private function timeline(string $instrument, string $tradeDate): Collection
+    private function timeline(string $instrument, string $tradeDate, OptionChainCapture $upTo): Collection
     {
         return OptionChainCapture::with('strikes')
             ->where('underlying', $instrument)->where('source', 'kotak')
-            ->whereDate('captured_at', $tradeDate)->orderBy('captured_at')->get()
+            ->whereDate('captured_at', $tradeDate)
+            ->where('captured_at', '<=', $upTo->captured_at)
+            ->orderBy('captured_at')->get()
             ->map(function (OptionChainCapture $c) {
                 $ceWall = $c->strikes->sortByDesc('ce_oi')->first();
                 $peWall = $c->strikes->sortByDesc('pe_oi')->first();

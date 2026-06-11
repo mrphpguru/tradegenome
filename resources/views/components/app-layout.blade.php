@@ -76,8 +76,14 @@
                 [
                     'label'  => 'OI Terminal',
                     'href'   => route('oi-terminal'),
-                    'active' => request()->routeIs('oi-terminal'),
+                    'active' => request()->routeIs('oi-terminal') && ! request()->routeIs('oi-terminal.replay'),
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3.75 4.5h16.5v15H3.75zM3.75 9h16.5M8.25 13.5h7.5M8.25 16.5h4.5"/>',
+                ],
+                [
+                    'label'  => 'OI Replay',
+                    'href'   => route('oi-terminal.replay'),
+                    'active' => request()->routeIs('oi-terminal.replay'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M8.25 5.25v13.5l9-6.75-9-6.75zM4.5 5.25v13.5"/>',
                 ],
             ],
         ],

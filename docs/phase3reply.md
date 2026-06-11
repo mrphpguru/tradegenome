@@ -1,186 +1,286 @@
-This is genuinely impressive progress. Looking at the screenshots, the architecture is already beyond a typical retail option chain.
+The terminal has reached a good V1 state.
 
-What looks strong
+Proceed with OI Replay before KN-3 websocket.
 
-✅ Market Structure Header
+### Product Goal
 
-ATM Shift immediately visible
-Open ATM → Current ATM is clear
-Structure badge stands out
-Freshness timestamps are visible
+Allow a trader to replay the entire session and visually observe:
 
-✅ Commentary Panel
+* ATM migration
+* Support migration
+* Resistance migration
+* OI additions
+* Writer behavior
+* Alerts generated
+* Commentary generated
 
-This is the biggest differentiator.
-Traders don't want to read 50 rows of OI.
-They want: "What changed and why does it matter?"
-The Observations / Opportunities / Risks layout works well.
+at every capture point throughout the day.
 
-✅ Institutional Flow
+The key question Replay should answer is:
 
-Very useful.
-Net CE Flow vs Net PE Flow tells the story instantly.
+"What did institutions do throughout the session?"
 
-✅ Wall Migration
+---
 
-Exactly the type of information serious traders watch.
+# Replay Architecture
 
-✅ Migration Table
+Create a dedicated page:
 
-Heatmap is effective.
-ATM row highlight works.
-CE and PE signals are readable.
+/admin/terminal/replay
 
-✅ Timeline
+Separate from the live terminal.
 
-This is much more valuable than people realize.
-You are already building the foundation for OI Replay.
-What I would ask Claude to improve before Phase 4
-1. Add Market Bias Meter
+The live terminal answers:
 
-Currently:
+"What is happening now?"
 
-Bull Score: 45
-Bear Score: 0
+Replay answers:
 
-This feels incomplete.
+"What happened today (or on any historical day)?"
 
-Instead show:
+---
 
-STRONG BULLISH
-████████░░ 82%
+# Session Selection
 
-or
+Controls:
 
-BULLISH
-NEUTRAL
-BEARISH
+* Instrument selector
+* Trade date selector
+* Replay speed
 
-The trader should not need to interpret scores.
+Examples:
 
-2. Add Support/Resistance Distance
+1x
+2x
+5x
+10x
 
-Currently:
+---
 
-Support 21200
-Resistance 24000
+# Timeline Scrubber
 
-Add:
+Primary control.
 
-Current Spot: 23227
+Display:
 
-Nearest Support:
-23000 (-227)
+09:15 ---------------------------------------------------- 15:30
 
-Nearest Resistance:
-23600 (+373)
+The user can:
 
-This becomes actionable immediately.
+* Drag manually
+* Play
+* Pause
+* Step Forward
+* Step Back
 
-3. Add Flow Change Since Last Capture
+Every position on the scrubber corresponds to a stored capture.
 
-Current flow is cumulative.
+---
 
-Show:
+# Replay State
 
-Last 30 Minutes
+At every replay step load:
 
-CE Writing +1.2M
-PE Writing +3.8M
+* Market Structure
+* Commentary Snapshot
+* Alerts
+* Bull/Bear Score
+* Flow
+* Wall Positions
+* Migration Table
 
-Bias:
-Bullish Acceleration
+using the actual stored snapshot for that timestamp.
 
-This is often more important than full-day numbers.
+Do not recalculate historical states from current data.
 
-4. Add Market Narrative Card
+Replay should be a true historical reconstruction.
 
-Top-right beside commentary:
+---
 
-Market Narrative
+# Wall Migration Animation
+
+This is the most important visual.
+
+Example:
 
 09:15
-Support 21200
 
-11:00
-Support migrated 22300
+Call Wall: 25100
+Put Wall: 24700
 
-14:30
-ATM shifted +100
+10:30
 
-15:00
-Put writing dominant
+Call Wall → 25200
+Put Wall → 24800
 
-Conclusion:
-Bullish Compression
+13:15
 
-This becomes the institutional story of the session.
+Call Wall → 25300
+Put Wall → 24900
 
-5. Add PCR Trend Arrow
+The movement should be visually obvious.
 
-Instead of:
+---
 
-PCR 0.81
+# ATM Migration Animation
 
 Show:
 
-PCR
-0.81 → 0.92 ↑
+Opening ATM
 
-Trend matters more than value.
+↓
 
-6. Add Strike Concentration Chart
+ATM shifts
 
-Small horizontal chart:
+↓
 
-Top CE Additions
-24000 █████████
+Current replay ATM
 
-23600 ███████
+Example:
 
-23500 █████
+24800 → 24900 → 25000
 
-and
+This is often the quickest way to understand the session.
 
-Top PE Additions
-22300 ██████████
+---
 
-23000 ████████
+# Narrative Timeline
 
-Visual processing is faster than tables.
+Display commentary snapshots chronologically.
 
-Biggest Future Feature
+Example:
 
-I would tell Claude:
+09:30
+Range Bound
 
-Do not start KN-3 websocket yet.
+10:15
+Support Building
 
-Start OI Replay first.
+12:00
+Bullish Compression
 
-Reason:
+14:30
+Bullish Expansion
 
-Replay is a TradeGenome differentiator.
+The user should be able to click any entry and jump replay to that moment.
 
-Every broker:
+---
 
-Live OI
-Live Chain
-Live Greeks
+# Alert Replay
 
-already exists.
+Show alerts as they appeared.
 
-Very few platforms can answer:
+Example:
 
-Show me exactly how
-support migrated
-between 09:15 and 15:30.
+10:05
+Fresh Put Wall @ 24800
 
-You already have:
+11:15
+ATM Shift +100
 
-Baselines
-Snapshots
-Commentary snapshots
-Timeline
-Alerts
+13:40
+Resistance Migrated Higher
 
-You're 80% done with Replay already.
+This becomes an audit trail.
+
+---
+
+# End-of-Day Summary
+
+When replay reaches the final capture:
+
+Generate a summary card.
+
+Example:
+
+Session Summary
+
+Opening ATM:
+24800
+
+Closing ATM:
+25000
+
+Net Shift:
++200
+
+Call Wall:
+25100 → 25300
+
+Put Wall:
+24700 → 24900
+
+Market Structure:
+Bullish Expansion
+
+Largest PE Addition:
+24900
+
+Largest CE Addition:
+25300
+
+This should be exportable later.
+
+---
+
+# Technical Requirement
+
+Replay must use persisted data only:
+
+* option_chain_captures
+* daily_baselines
+* commentary_snapshots
+* alerts
+* timeline data
+
+No live calculations during replay.
+
+Historical accuracy is more important than speed.
+
+---
+
+# Future Compatibility
+
+Design Replay so that KN-3 websocket can later generate more granular replay frames.
+
+Current replay frame:
+5-minute capture
+
+Future replay frame:
+tick stream
+
+The UI should not care where the frame comes from.
+
+---
+
+# Build Order
+
+Phase 4A
+
+* Replay page
+* Date selector
+* Instrument selector
+* Timeline scrubber
+* Playback controls
+
+Phase 4B
+
+* Replay engine
+* Historical frame loader
+* Wall migration visualization
+* ATM migration visualization
+
+Phase 4C
+
+* Commentary timeline
+* Alert timeline
+* End-of-day summary
+
+Please proceed with OI Replay implementation.
+One additional suggestion: save replay sessions as sharable URLs.
+
+Example:
+
+/admin/terminal/replay?instrument=NIFTY&date=2026-06-11&time=13:45
+
+That will eventually let you share a specific market moment in discussions, research notes, YouTube content, and TradeGenome case studies.
