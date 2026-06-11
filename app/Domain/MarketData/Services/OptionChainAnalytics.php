@@ -107,36 +107,12 @@ final class OptionChainAnalytics
         return $ordered->slice(max(0, $atmIndex - $span), 2 * $span + 1)->values();
     }
 
-    /**
-     * Max pain — the strike at which total option-buyer payout is smallest (writers
-     * lose least). For each candidate K: Σ CE_OI(s<K)·(K−s) + Σ PE_OI(s>K)·(s−K).
-     *
-     * @param  Collection<int, ChainStrikeView>  $strikes
-     */
+    /** @param Collection<int, ChainStrikeView> $strikes */
     private function maxPain(Collection $strikes): ?float
     {
-        if ($strikes->isEmpty()) {
-            return null;
-        }
-
-        $best = null;
-        $bestPain = INF;
-        foreach ($strikes as $k) {
-            $pain = 0.0;
-            foreach ($strikes as $s) {
-                if ($s->strike < $k->strike) {
-                    $pain += $s->ceOi * ($k->strike - $s->strike);
-                } elseif ($s->strike > $k->strike) {
-                    $pain += $s->peOi * ($s->strike - $k->strike);
-                }
-            }
-            if ($pain < $bestPain) {
-                $bestPain = $pain;
-                $best = $k->strike;
-            }
-        }
-
-        return $best;
+        return ChainMath::maxPain(
+            $strikes->map(fn ($s) => ['strike' => $s->strike, 'ce' => $s->ceOi, 'pe' => $s->peOi])->all()
+        );
     }
 
     /**

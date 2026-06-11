@@ -91,6 +91,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         ->middleware('verified')
         ->name('cockpit');
 
+    // Option History (MD-2 — PCR + max-pain over the EOD option-chain archive)
+    Route::view('/option-history', 'admin.option-history.index')
+        ->middleware('verified')
+        ->name('option-history');
+
     // Portfolio Calendar (Phase CAL-1A)
     Route::view('/calendar', 'admin.calendar.index')
         ->middleware('verified')

@@ -104,6 +104,18 @@ now). No bcmath money rules here (not P&L).
   price-fields are restated in USD alongside its price. `PcrCalculator` (live path)
   is retained but no longer used by the cockpit.
 
+- **⑤ History explorer + UI — SHIPPED 2026-06-11.** `OptionChainHistory::series()`
+  returns a per-trading-day `ChainHistoryPoint[]` (price, ATM, PCR full/±band, max
+  pain, max-pain gap %, OI totals) over a date range from the EOD captures — the
+  PCR/max-pain backtesting read model. Shared pure math extracted to `ChainMath`
+  (PCR / max pain / band; `OptionChainAnalytics` now uses it too). UI: `App\Livewire\
+  Market\OptionHistory` at **`/admin/option-history`** (sidebar "Option History") —
+  underlying tabs + 1M/3M/6M/1Y range, summary tiles (incl. % of days the pin sat
+  above price), and **server-rendered SVG charts** (Price vs Max-pain, PCR with a 1.0
+  baseline — no JS-charting dependency, Livewire-safe) plus a daily table. Verified
+  against the backfilled year (Nifty 3M: PCR avg 0.95, pin-above 47%). Tests:
+  `OptionChainHistoryTest`.
+
 ## 7. Operational prerequisite
 
 A gap-free forward archive needs the **server scheduler + an unattended live Kotak

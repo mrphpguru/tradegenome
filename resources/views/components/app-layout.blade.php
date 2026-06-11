@@ -61,6 +61,12 @@
                     'active' => request()->routeIs('cockpit'),
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3.75 3v18M3.75 9h12.5l-2 3 2 3H3.75"/>',
                 ],
+                [
+                    'label'  => 'Option History',
+                    'href'   => route('option-history'),
+                    'active' => request()->routeIs('option-history'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3.75 3v16.5h16.5M7.5 15l3-4 3 2 4.5-6"/>',
+                ],
             ],
         ],
         [
