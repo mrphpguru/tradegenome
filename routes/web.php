@@ -96,6 +96,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         ->middleware('verified')
         ->name('option-history');
 
+    // Capture Health (MD-2 — live monitor of the forward option-chain capture)
+    Route::view('/capture-status', 'admin.capture-status.index')
+        ->middleware('verified')
+        ->name('capture-status');
+
     // Portfolio Calendar (Phase CAL-1A)
     Route::view('/calendar', 'admin.calendar.index')
         ->middleware('verified')

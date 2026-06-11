@@ -67,6 +67,12 @@
                     'active' => request()->routeIs('option-history'),
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3.75 3v16.5h16.5M7.5 15l3-4 3 2 4.5-6"/>',
                 ],
+                [
+                    'label'  => 'Capture Health',
+                    'href'   => route('capture-status'),
+                    'active' => request()->routeIs('capture-status'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3.75 12h3l2.25-6 4.5 12 2.25-6h4.5"/>',
+                ],
             ],
         ],
         [

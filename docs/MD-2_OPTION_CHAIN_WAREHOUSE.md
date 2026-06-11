@@ -131,8 +131,10 @@ session** (sidecar auto-login via `KOTAK_TOTP_SECRET`, per KN-1) alive through e
 session. A dropped session = a logged `failed`/missing capture = a hole. Set
 `MARKETDATA_CAPTURE_ENABLED=true` only once that's running.
 
-**Health check:** `php artisan market:capture-status` shows the last forward capture
-per underlying, its age, status, and whether each market is open now. It **exits
-non-zero** when the broker session is down or an open market has no capture within
-the 12-min freshness window — so it can drive alerting
-(`market:capture-status || notify…`). Tests: `CaptureStatusCommandTest`.
+**Health check.** Shared `CaptureHealth::snapshot()` backs two surfaces:
+- CLI `php artisan market:capture-status` — last capture per underlying + age/status,
+  **exits non-zero** when the broker session is down or an open market has no capture
+  within the 12-min window, so it can drive alerting (`market:capture-status || notify…`).
+- Admin page **`/admin/capture-status`** (sidebar "Capture Health") — a 30s-polling
+  live monitor: broker + overall-health badges and per-underlying cards (Live / Stale /
+  Idle, last time, age, strikes, status). Tests: `CaptureStatusCommandTest`.
