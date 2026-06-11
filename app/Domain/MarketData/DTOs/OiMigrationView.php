@@ -26,6 +26,8 @@ final readonly class OiMigrationView
     public function __construct(
         public string $instrument,
         public string $expiry,
+        public int $currentCaptureId,
+        public float $strikeStep,
         public CarbonImmutable $baselineAt,
         public CarbonImmutable $currentAt,
         public ?float $futureRef,

@@ -51,8 +51,9 @@ final class OptionChainMigration
             ->map(function ($s) use ($openByStrike, $curAtm, $openAtm) {
                 $strike = (float) $s->strike;
                 $prior = $openByStrike->get((string) $strike);
-                $openCe = (int) ($prior->ce_oi ?? $s->ce_oi);
-                $openPe = (int) ($prior->pe_oi ?? $s->pe_oi);
+                // A strike absent from the (full-chain) baseline = genuinely new OI → measure vs 0.
+                $openCe = (int) ($prior->ce_oi ?? 0);
+                $openPe = (int) ($prior->pe_oi ?? 0);
                 $ceDelta = (int) $s->ce_oi - $openCe;
                 $peDelta = (int) $s->pe_oi - $openPe;
 
@@ -86,6 +87,8 @@ final class OptionChainMigration
         return new OiMigrationView(
             instrument: $instrument,
             expiry: $current->expiry_date->toDateString(),
+            currentCaptureId: $current->id,
+            strikeStep: $step,
             baselineAt: CarbonImmutable::parse($baseline->captured_at)->timezone('Asia/Kolkata'),
             currentAt: CarbonImmutable::parse($current->captured_at)->timezone('Asia/Kolkata'),
             futureRef: $current->future_ref !== null ? (float) $current->future_ref : null,

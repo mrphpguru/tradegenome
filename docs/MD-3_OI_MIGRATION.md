@@ -47,11 +47,30 @@
 - **Live verification awaits a trading session** — the view needs the day's baseline +
   ≥2 intraday captures, which accrue once forward capture runs (markets open 09:00/09:15).
 
+## Phase 2 — commentary intelligence layer — SHIPPED & unit-tested 2026-06-11
+
+- **`CommentaryEngine` interface** + **`RuleBasedCommentaryEngine`** (bound in
+  `DomainServiceProvider`; Claude/OpenAI engines slot in behind it later). Produces a
+  structured **`CommentaryResult`** (headline, summary, bullets[], opportunities[],
+  risks[], confidence, marketStructure, generatedAt) — not a text blob, so the UI can
+  render it many ways.
+- **Evidence-gated**: every bullet/opportunity/risk only appears when the migration
+  data supports it; opportunities/risks are observations ("Bullish continuation favored
+  while 24,800 support holds"), never naked directional calls.
+- **Confidence (0–100)**: score↔structure agreement (40%) + wall-migration strength
+  (20%) + ATM-shift magnitude (20%) + PCR consistency (20%).
+- **Snapshot store** for replay/validation: `option_chain_commentary_snapshots`
+  (instrument, trade_date, capture_id, headline, summary, confidence, bull/bear score;
+  unique per instrument+capture). `CommentarySnapshotRecorder` (idempotent) +
+  `market:snapshot-commentary` command, scheduled every 15 min in market hours →
+  "what was the read at 10:30 vs what happened by close".
+- Also fixed: strikes absent from the full-chain baseline are now measured vs **0**
+  (genuinely new OI = writing), so newly-listed strikes' migration is captured.
+- Tests: `RuleBasedCommentaryEngineTest` (structured output, evidence bullets,
+  deterministic confidence, snapshot idempotency).
+
 ## Remaining
 
-- **Phase 2 — `RuleBasedCommentaryEngine`** (behind the interface): deterministic prose
-  from ATM shift, OI migration, S/R migration, PCR change, net CE/PE writing, largest
-  additions.
 - **Phase 3 — dark terminal UI**: migration table (sticky ATM, heatmap ΔOI, sortable),
   market-structure panel, migration timeline, flow panel, score gauges, alerts strip,
   commentary; `wire:poll` with prominent last-capture freshness; sidebar link.

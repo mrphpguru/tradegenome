@@ -28,3 +28,13 @@ Schedule::command('market:capture-chains')
     ->timezone('Asia/Kolkata')
     ->withoutOverlapping()
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
+
+// MD-3 Phase 2: store a commentary snapshot every 15 min for replay/validation.
+// Idempotent per latest capture; follows the same enable flag + market window.
+Schedule::command('market:snapshot-commentary')
+    ->weekdays()
+    ->everyFifteenMinutes()
+    ->between('09:00', '23:35')
+    ->timezone('Asia/Kolkata')
+    ->withoutOverlapping()
+    ->when(fn () => (bool) config('marketdata.capture.enabled'));

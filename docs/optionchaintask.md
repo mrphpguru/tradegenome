@@ -261,3 +261,193 @@ Phase 4 (Future)
 * LLM Commentary Providers
 
 Please proceed with Phase 1 implementation first and keep the services fully unit tested.
+
+
+
+PHASE 2 
+
+Excellent progress. The Phase 1 implementation aligns with the intended architecture and I am particularly happy with:
+
+* Immutable daily baselines
+* Transparent Bull/Bear scoring with exposed drivers
+* Adaptive alert thresholds
+* Market structure classification
+* Timeline generation
+* Full unit-test coverage
+
+The baseline immutability decision was the correct call and will protect the integrity of all migration analytics.
+
+Proceed with Phase 2: RuleBasedCommentaryEngine.
+
+However, please implement it as a structured intelligence layer rather than a simple text generator.
+
+### Commentary Architecture
+
+Create:
+
+* CommentaryEngineInterface
+* RuleBasedCommentaryEngine
+* CommentaryResult DTO
+
+The DTO should contain:
+
+* headline
+* summary
+* bullets[]
+* risks[]
+* opportunities[]
+* confidence
+* marketStructure
+* generatedAt
+
+This allows the UI to render commentary in multiple formats later.
+
+---
+
+### Commentary Sections
+
+Generate commentary from the migration engine outputs only.
+
+#### Headline
+
+Examples:
+
+* Bullish Expansion Detected
+* Resistance Migration Higher
+* Support Weakening
+* Range Compression
+* Bearish Repositioning
+
+---
+
+#### Executive Summary
+
+2-4 sentences maximum.
+
+Example:
+
+"ATM shifted +100 points from the opening level. Put writers added significant positions at 24800 while call writers migrated resistance from 25100 to 25200. Both support and resistance shifted upward, indicating bullish expansion. Current bias remains positive while 24800 support holds."
+
+---
+
+#### Key Observations
+
+Generate bullet points.
+
+Examples:
+
+* ATM shifted +100 from open.
+* Largest PE OI addition occurred at 24800.
+* Largest CE OI addition occurred at 25200.
+* PCR increased from 0.96 to 1.08.
+* Call wall migrated +100 points.
+
+---
+
+#### Opportunities
+
+Examples:
+
+* Bullish continuation toward next resistance.
+* Breakout watch above call wall.
+* Trend continuation while support remains intact.
+
+These are observations, not trade recommendations.
+
+---
+
+#### Risks
+
+Examples:
+
+* Resistance strengthened significantly.
+* Put support weakened during afternoon session.
+* PCR deteriorating.
+* ATM shifted lower after midday.
+
+Again: observations only.
+
+---
+
+### Confidence Score
+
+Add commentary confidence.
+
+Example:
+
+0–100
+
+Based on:
+
+* Agreement between score and market structure
+* Strength of wall migration
+* Magnitude of ATM shift
+* PCR consistency
+
+The commentary should express certainty appropriately.
+
+Example:
+
+Confidence: 82%
+
+This is useful for filtering weak signals.
+
+---
+
+### Important Rule
+
+Never generate directional language without supporting evidence.
+
+Bad:
+
+"Market will rally."
+
+Good:
+
+"Current positioning favors bullish continuation while support remains intact."
+
+Commentary should always explain why.
+
+---
+
+### Additional Deliverable
+
+Add a commentary snapshot table.
+
+Store:
+
+* instrument
+* trade_date
+* capture_id
+* headline
+* summary
+* confidence
+* bull_score
+* bear_score
+
+This will allow future replay and historical validation.
+
+Eventually I want to compare:
+
+"What was the commentary at 10:30?"
+versus
+"What actually happened by market close?"
+
+That becomes a valuable TradeGenome research feature.
+
+---
+
+After Phase 2 is complete, proceed directly to Phase 3.
+
+For the dark terminal UI, prioritize:
+
+1. Market Structure Panel
+2. Commentary Panel
+3. Alert Strip
+4. Bull/Bear Score
+5. OI Migration Table
+6. Timeline View
+
+Those six components should be visible above the fold.
+
+Please proceed with Phase 2 implementation.

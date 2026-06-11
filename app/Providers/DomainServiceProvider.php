@@ -65,6 +65,10 @@ class DomainServiceProvider extends ServiceProvider
         \App\Domain\MarketData\Bhavcopy\BhavcopyDownloader::class
             => \App\Domain\MarketData\Bhavcopy\HttpBhavcopyDownloader::class,
 
+        // Commentary engine (MD-3 Phase 2) — rule-based V1; LLM engines slot in later.
+        \App\Domain\MarketData\Contracts\CommentaryEngine::class
+            => \App\Domain\MarketData\Services\Commentary\RuleBasedCommentaryEngine::class,
+
         // New Strategy / Execution domains (Phase 3)
         StrategyRepository::class            => EloquentStrategyRepository::class,
         StrategyVersionRepository::class     => EloquentStrategyVersionRepository::class,
