@@ -101,6 +101,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         ->middleware('verified')
         ->name('capture-status');
 
+    // OI Terminal (MD-3 — institutional OI-migration dark terminal, full-page Livewire)
+    Route::get('/terminal', \App\Livewire\Market\OiTerminal::class)
+        ->middleware('verified')
+        ->name('oi-terminal');
+
     // Portfolio Calendar (Phase CAL-1A)
     Route::view('/calendar', 'admin.calendar.index')
         ->middleware('verified')

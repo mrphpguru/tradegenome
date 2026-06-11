@@ -69,9 +69,31 @@
 - Tests: `RuleBasedCommentaryEngineTest` (structured output, evidence bullets,
   deterministic confidence, snapshot idempotency).
 
+## Phase 3 — institutional dark terminal — SHIPPED 2026-06-11
+
+- **Dedicated dark layout** (`layouts/terminal`, not the AdminLTE shell); full-page
+  Livewire `App\Livewire\Market\OiTerminal` at **`/admin/terminal`** (sidebar "OI
+  Terminal"), `wire:poll.30s`, desktop-first. Instrument tabs + live capture-time.
+- Above-the-fold in the spec'd order: **Row 1** Market Structure header (instrument,
+  spot, opening/current ATM, ATM shift, structure badge, last capture) · **Row 2**
+  Commentary panel + Bull/Bear score bars + confidence + transparent drivers · **Row 3**
+  Alert strip (colour-coded badges) · **Row 4** Institutional Flow + **Wall Migration
+  card** (open→current) · **Row 5** Support/Resistance (by OI and by addition) · **Row 6**
+  OI Migration table (sticky header, sticky+highlighted ATM row, **heatmap ΔOI via
+  inline styles**, sortable columns, strike search, CW/PW/ATM markers) · **Row 7**
+  Migration timeline · **"OI Replay (Coming Soon)"** placeholder.
+- **Colour rules**: bullish emerald / bearish rose / neutral amber, consistent. Heatmap:
+  CE writing red, PE writing green, intensity ∝ |ΔOI|.
+- Verified live: NIFTY 09:22 baseline → 09:48 current renders real migration (put
+  writers +2.8M at 23,100, 10 alerts, timeline, commentary "Range-Bound 52%").
+
 ## Remaining
 
-- **Phase 3 — dark terminal UI**: migration table (sticky ATM, heatmap ΔOI, sortable),
-  market-structure panel, migration timeline, flow panel, score gauges, alerts strip,
-  commentary; `wire:poll` with prominent last-capture freshness; sidebar link.
-- **Phase 4 (future)** — KN-3 websocket, OI replay, LLM commentary engines.
+- **Phase 4 (future)** — KN-3 websocket, OI replay engine, LLM commentary engines.
+
+## Operational note
+
+The terminal/capture are only live when the **scheduler runs** — `composer dev` /
+`composer dev:kotak` now include `php artisan schedule:work`, so captures (5-min) +
+commentary snapshots (15-min) flow during market hours (gated by
+`MARKETDATA_CAPTURE_ENABLED`). A bare `php artisan serve` does not run the scheduler.

@@ -451,3 +451,251 @@ For the dark terminal UI, prioritize:
 Those six components should be visible above the fold.
 
 Please proceed with Phase 2 implementation.
+
+
+PHASE 3
+
+
+Excellent. Phase 2 is exactly what I had in mind.
+
+The commentary snapshots are particularly important because they create a historical intelligence dataset that we can later validate against actual market outcomes.
+
+The fix for newly-listed strikes was also the correct call. New strikes should be treated as fresh positioning, not zero delta.
+
+Proceed with Phase 3.
+
+### Primary Goal
+
+The terminal should answer this question within 5 seconds:
+
+"What are institutions doing right now?"
+
+The UI should prioritize interpretation over raw numbers.
+
+---
+
+# Above-The-Fold Layout
+
+Order the page as follows:
+
+## Row 1 — Market Structure Header
+
+Display:
+
+* Instrument
+* Spot
+* Opening ATM
+* Current ATM
+* ATM Shift
+* Market Structure
+* Last Capture Time
+
+Large, highly visible.
+
+Example:
+
+NIFTY
+
+Spot: 25,012
+Opening ATM: 24,900
+Current ATM: 25,000
+ATM Shift: +100
+
+Structure:
+Bullish Expansion
+
+Last Updated:
+10:35:00
+
+---
+
+## Row 2 — Commentary + Bull/Bear Score
+
+Left:
+
+Commentary Panel
+
+Right:
+
+Bull Score
+Bear Score
+Confidence
+
+These should be visible immediately without scrolling.
+
+---
+
+## Row 3 — Alert Strip
+
+Display active alerts as colored badges.
+
+Examples:
+
+Fresh Put Wall at 24,900
+ATM Shift +100
+Resistance Migrated Higher
+PCR Rising
+
+This becomes the trader's attention center.
+
+---
+
+## Row 4 — Institutional Flow
+
+Show:
+
+Call Writing
+Call Covering
+Put Writing
+Put Unwinding
+
+Net CE Flow
+Net PE Flow
+
+Bias
+
+Example:
+
+Net CE Flow:
++1.2M
+
+Net PE Flow:
++2.8M
+
+Bias:
+Bullish
+
+---
+
+## Row 5 — Support / Resistance Panel
+
+Display:
+
+Support by OI
+Support by OI Addition
+
+Resistance by OI
+Resistance by OI Addition
+
+Clearly separated.
+
+---
+
+## Row 6 — OI Migration Table
+
+This is the main component.
+
+Requirements:
+
+* Sticky ATM row
+* Sticky header
+* Heatmap ΔOI coloring
+* Sortable columns
+* Searchable strikes
+
+Columns:
+
+Strike
+CE Open OI
+CE Current OI
+CE Delta
+CE Signal
+
+PE Signal
+PE Delta
+PE Current OI
+PE Open OI
+
+Highlight:
+
+ATM
+Call Wall
+Put Wall
+
+---
+
+## Row 7 — Migration Timeline
+
+Show:
+
+Time
+ATM
+PCR
+Call Wall
+Put Wall
+
+This should visually tell the story of the day.
+
+---
+
+# Additional Visualization
+
+Add a Wall Migration Card.
+
+Example:
+
+Call Wall
+25100 → 25200
+
+Put Wall
+24700 → 24800
+
+This is one of the most valuable institutional signals.
+
+It deserves its own card.
+
+---
+
+# Color Rules
+
+Bullish
+
+* Green
+
+Bearish
+
+* Red
+
+Neutral
+
+* Amber
+
+Keep colors consistent across the entire terminal.
+
+---
+
+# Mobile
+
+Desktop-first.
+
+Do not spend significant effort optimizing mobile in this phase.
+
+The target user is a trader sitting in front of multiple screens.
+
+---
+
+# Future Placeholder
+
+Reserve an empty section:
+
+"OI Replay (Coming Soon)"
+
+The migration engine and commentary snapshots already support this future feature.
+
+---
+
+# Phase 3 Deliverables
+
+1. Terminal Page
+2. Live Polling
+3. Market Structure Header
+4. Commentary Panel
+5. Alert Strip
+6. Flow Panel
+7. Support/Resistance Panel
+8. Wall Migration Card
+9. OI Migration Table
+10. Timeline View
+
+Once Phase 3 is complete, I want screenshots and a walkthrough before we discuss KN-3 websocket integration or OI Replay.
+
