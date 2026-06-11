@@ -17,7 +17,7 @@ class OptionHistory extends Component
     public string $underlying = 'NIFTY';
     public string $range = '3M';
 
-    private const RANGES = ['1M' => 30, '3M' => 90, '6M' => 180, '1Y' => 365];
+    private const RANGES = ['1D' => 1, '1W' => 7, '1M' => 30, '3M' => 90, '6M' => 180, '1Y' => 365];
     private const CHART_W = 1000;
 
     public function setUnderlying(string $u): void
@@ -43,13 +43,90 @@ class OptionHistory extends Component
         $from = $to->subDays(self::RANGES[$this->range] ?? 90);
         $series = $underlyings->isEmpty() ? collect() : $history->series($this->underlying, $from, $to);
 
+        $edge = $this->edge($series);
+
         return view('livewire.market.option-history', [
             'underlyings' => $underlyings,
-            'series' => $series->reverse()->values(), // table: newest first
+            'tableRows' => $this->tableRows($series->reverse()->values()), // newest first
             'summary' => $this->summary($series),
+            'edgeRows' => $edge['overall']['n'] > 0 ? $this->edgeRows($edge) : [],
             'priceChart' => $this->priceChart($series),
             'pcrChart' => $this->pcrChart($series),
         ]);
+    }
+
+    /** Display-ready edge rows (avoids logic in the view). */
+    private function edgeRows(array $edge): array
+    {
+        $map = [
+            'overall' => ['All days', 'baseline'],
+            'pcrLow' => ['PCR < 0.9', 'call-heavy'],
+            'pcrMid' => ['PCR 0.9–1.1', 'balanced'],
+            'pcrHigh' => ['PCR > 1.1', 'put-heavy'],
+            'pinAbove' => ['Pin above price', 'max-pain > spot'],
+            'pinBelow' => ['Pin below price', 'max-pain < spot'],
+        ];
+
+        $rows = [];
+        foreach ($map as $key => [$label, $sub]) {
+            $rows[] = [
+                'label' => $label, 'sub' => $sub, 'baseline' => $key === 'overall',
+                'n' => $edge[$key]['n'], 'avg' => $edge[$key]['avg'], 'win' => $edge[$key]['win'],
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Display-ready table rows, including the PCR regime colour (computed here so the
+     * view stays free of nested-ternary @php blocks).
+     *
+     * @param  Collection<int, \App\Domain\MarketData\DTOs\ChainHistoryPoint>  $series
+     */
+    private function tableRows(Collection $series): array
+    {
+        return $series->map(function ($p) {
+            $pcrClass = $p->pcrFull === null
+                ? 'bg-slate-100 text-slate-400'
+                : ($p->pcrFull > 1.1 ? 'bg-emerald-50 text-emerald-700'
+                    : ($p->pcrFull < 0.9 ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-600'));
+
+            return [
+                'date' => $p->date, 'expiry' => $p->expiry, 'price' => $p->futureRef,
+                'pcrFull' => $p->pcrFull, 'pcrBand' => $p->pcrBand, 'pcrClass' => $pcrClass,
+                'maxPain' => $p->maxPain, 'gap' => $p->maxPainGapPct(), 'next' => $p->nextReturn,
+                'peOi' => $p->totalPeOi, 'ceOi' => $p->totalCeOi,
+            ];
+        })->all();
+    }
+
+    /**
+     * Realized next-day return bucketed by signal — does PCR / pin-side actually
+     * precede moves? Each bucket reports n, average next-day %, and up-day rate.
+     *
+     * @param  Collection<int, \App\Domain\MarketData\DTOs\ChainHistoryPoint>  $series
+     */
+    private function edge(Collection $series): array
+    {
+        $withNext = $series->filter(fn ($p) => $p->nextReturn !== null);
+
+        $bucket = fn (callable $f) => (function ($g) {
+            return [
+                'n' => $g->count(),
+                'avg' => $g->count() ? round($g->avg(fn ($p) => $p->nextReturn), 2) : null,
+                'win' => $g->count() ? (int) round($g->filter(fn ($p) => $p->nextReturn > 0)->count() / $g->count() * 100) : null,
+            ];
+        })($withNext->filter($f));
+
+        return [
+            'overall' => $bucket(fn ($p) => true),
+            'pcrLow' => $bucket(fn ($p) => $p->pcrFull !== null && $p->pcrFull < 0.9),
+            'pcrMid' => $bucket(fn ($p) => $p->pcrFull !== null && $p->pcrFull >= 0.9 && $p->pcrFull <= 1.1),
+            'pcrHigh' => $bucket(fn ($p) => $p->pcrFull !== null && $p->pcrFull > 1.1),
+            'pinAbove' => $bucket(fn ($p) => $p->maxPainGapPct() > 0),
+            'pinBelow' => $bucket(fn ($p) => $p->maxPainGapPct() < 0),
+        ];
     }
 
     /** @param Collection<int, \App\Domain\MarketData\DTOs\ChainHistoryPoint> $series */

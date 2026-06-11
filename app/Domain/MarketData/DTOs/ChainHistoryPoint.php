@@ -19,7 +19,17 @@ final readonly class ChainHistoryPoint
         public ?float $maxPain,
         public int $totalPeOi,
         public int $totalCeOi,
+        public ?float $nextReturn = null, // realized % move to the next trading day's price
     ) {}
+
+    public function withNextReturn(?float $nextReturn): self
+    {
+        return new self(
+            $this->date, $this->expiry, $this->futureRef, $this->atmStrike,
+            $this->pcrFull, $this->pcrBand, $this->maxPain, $this->totalPeOi,
+            $this->totalCeOi, $nextReturn,
+        );
+    }
 
     /** Max pain relative to price, % — positive = pin sits above spot (upward pull). */
     public function maxPainGapPct(): ?float

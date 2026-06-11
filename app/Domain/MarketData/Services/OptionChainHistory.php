@@ -24,39 +24,55 @@ final class OptionChainHistory
         int $bandSpan = 5,
         string $source = 'bhavcopy',
     ): Collection {
-        return OptionChainCapture::with('strikes')
+        $points = OptionChainCapture::with('strikes')
             ->where('underlying', $underlying)
             ->where('source', $source)
             ->whereDate('captured_at', '>=', $from->toDateString())
             ->whereDate('captured_at', '<=', $to->toDateString())
             ->orderBy('captured_at')
             ->get()
-            ->map(function (OptionChainCapture $c) use ($bandSpan) {
-                $rows = $c->strikes->map(fn ($s) => [
-                    'strike' => (float) $s->strike, 'ce' => (int) $s->ce_oi, 'pe' => (int) $s->pe_oi,
-                ])->all();
+            ->map(fn (OptionChainCapture $c) => $this->toPoint($c, $bandSpan))
+            ->values()
+            ->all();
 
-                $pe = (int) array_sum(array_column($rows, 'pe'));
-                $ce = (int) array_sum(array_column($rows, 'ce'));
-                $atm = $c->atm_strike !== null ? (float) $c->atm_strike : null;
+        // Second pass: realized return from each day to the next trading day's price.
+        $out = [];
+        foreach ($points as $i => $p) {
+            $next = $points[$i + 1] ?? null;
+            $ret = ($next && $p->futureRef && $next->futureRef)
+                ? round(($next->futureRef - $p->futureRef) / $p->futureRef * 100, 2)
+                : null;
+            $out[] = $p->withNextReturn($ret);
+        }
 
-                $band = $atm !== null ? ChainMath::band($rows, $atm, $bandSpan) : [];
-                $bandPe = (int) array_sum(array_column($band, 'pe'));
-                $bandCe = (int) array_sum(array_column($band, 'ce'));
+        return collect($out);
+    }
 
-                return new ChainHistoryPoint(
-                    date: $c->captured_at->timezone('Asia/Kolkata')->toDateString(),
-                    expiry: $c->expiry_date->toDateString(),
-                    futureRef: $c->future_ref !== null ? (float) $c->future_ref : null,
-                    atmStrike: $atm,
-                    pcrFull: ChainMath::pcr($pe, $ce),
-                    pcrBand: $atm !== null ? ChainMath::pcr($bandPe, $bandCe) : null,
-                    maxPain: ChainMath::maxPain($rows),
-                    totalPeOi: $pe,
-                    totalCeOi: $ce,
-                );
-            })
-            ->values();
+    private function toPoint(OptionChainCapture $c, int $bandSpan): ChainHistoryPoint
+    {
+        $rows = $c->strikes->map(fn ($s) => [
+            'strike' => (float) $s->strike, 'ce' => (int) $s->ce_oi, 'pe' => (int) $s->pe_oi,
+        ])->all();
+
+        $pe = (int) array_sum(array_column($rows, 'pe'));
+        $ce = (int) array_sum(array_column($rows, 'ce'));
+        $atm = $c->atm_strike !== null ? (float) $c->atm_strike : null;
+
+        $band = $atm !== null ? ChainMath::band($rows, $atm, $bandSpan) : [];
+        $bandPe = (int) array_sum(array_column($band, 'pe'));
+        $bandCe = (int) array_sum(array_column($band, 'ce'));
+
+        return new ChainHistoryPoint(
+            date: $c->captured_at->timezone('Asia/Kolkata')->toDateString(),
+            expiry: $c->expiry_date->toDateString(),
+            futureRef: $c->future_ref !== null ? (float) $c->future_ref : null,
+            atmStrike: $atm,
+            pcrFull: ChainMath::pcr($pe, $ce),
+            pcrBand: $atm !== null ? ChainMath::pcr($bandPe, $bandCe) : null,
+            maxPain: ChainMath::maxPain($rows),
+            totalPeOi: $pe,
+            totalCeOi: $ce,
+        );
     }
 
     /** Underlyings that actually have stored EOD history, for the UI selector. */

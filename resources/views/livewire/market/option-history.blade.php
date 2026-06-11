@@ -5,12 +5,12 @@
             <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Option History</h1>
             <p class="text-sm text-slate-500">PCR &amp; max-pain across expiry cycles — end-of-day, from the option-chain archive.</p>
         </div>
-        <div class="flex items-center gap-2">
-            @foreach (['1M', '3M', '6M', '1Y'] as $r)
+        <div class="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+            @foreach (['1D', '1W', '1M', '3M', '6M', '1Y'] as $r)
                 <button wire:click="setRange('{{ $r }}')" @class([
-                    'rounded-lg px-3 py-1.5 text-sm font-medium transition',
-                    'bg-slate-900 text-white' => $range === $r,
-                    'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50' => $range !== $r,
+                    'rounded-md px-3 py-1 text-sm font-medium transition',
+                    'bg-slate-900 text-white shadow-sm' => $range === $r,
+                    'text-slate-500 hover:text-slate-900' => $range !== $r,
                 ])>{{ $r }}</button>
             @endforeach
         </div>
@@ -119,36 +119,77 @@
             </div>
         @endif
 
+        {{-- Edge: realized next-day return by signal --}}
+        @if (count($edgeRows))
+            <div class="rounded-xl border border-slate-200 bg-white p-4">
+                <div class="mb-3 flex items-baseline justify-between">
+                    <h2 class="text-sm font-semibold text-slate-800">Edge · realized next-day return by signal</h2>
+                    <span class="text-[11px] text-slate-400">avg % move to the next session, grouped by that day's reading</span>
+                </div>
+                <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    @foreach ($edgeRows as $r)
+                        <div @class([
+                            'flex items-center justify-between rounded-lg px-3 py-2.5',
+                            'bg-slate-50 ring-1 ring-inset ring-slate-200' => $r['baseline'],
+                            'bg-slate-50/60' => ! $r['baseline'],
+                        ])>
+                            <div class="min-w-0">
+                                <div class="text-sm font-medium text-slate-800">{{ $r['label'] }}</div>
+                                <div class="text-[11px] text-slate-400">{{ $r['sub'] }} · {{ $r['n'] }}d</div>
+                            </div>
+                            <div class="text-right">
+                                <div @class([
+                                    'text-base font-semibold tabular-nums',
+                                    'text-emerald-600' => $r['avg'] > 0,
+                                    'text-rose-600' => $r['avg'] < 0,
+                                    'text-slate-400' => ! $r['avg'],
+                                ])>{{ $r['avg'] > 0 ? '+' : '' }}{{ $r['avg'] ?? '—' }}%</div>
+                                <div class="text-[11px] text-slate-400">{{ $r['win'] !== null ? $r['win'].'% up' : '—' }}</div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+                <p class="mt-3 text-[11px] leading-relaxed text-slate-400">Descriptive only — historical next-day moves grouped by signal, not a prediction. Compare each row against the “All days” baseline.</p>
+            </div>
+        @endif
+
         {{-- Daily table --}}
-        <div class="rounded-xl border border-slate-200 bg-white">
-            <div class="max-h-96 overflow-y-auto">
-                <table class="min-w-full divide-y divide-slate-100 text-sm">
-                    <thead class="sticky top-0 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
-                        <tr>
-                            <th class="px-3 py-2 font-medium">Date</th>
-                            <th class="px-3 py-2 font-medium">Expiry</th>
-                            <th class="px-3 py-2 text-right font-medium">Price</th>
-                            <th class="px-3 py-2 text-right font-medium">ATM</th>
-                            <th class="px-3 py-2 text-right font-medium">PCR</th>
-                            <th class="px-3 py-2 text-right font-medium">±5</th>
-                            <th class="px-3 py-2 text-right font-medium">Max pain</th>
-                            <th class="px-3 py-2 text-right font-medium">Gap</th>
-                            <th class="px-3 py-2 text-right font-medium">PE / CE OI</th>
+        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div class="max-h-[28rem] overflow-y-auto">
+                <table class="min-w-full text-[13px] tabular-nums">
+                    <thead class="sticky top-0 z-10 border-b border-slate-200 bg-slate-50/90 backdrop-blur">
+                        <tr class="text-left text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                            <th class="px-4 py-2.5">Date</th>
+                            <th class="px-4 py-2.5 font-semibold">Expiry</th>
+                            <th class="px-4 py-2.5 text-right font-semibold">Price</th>
+                            <th class="px-4 py-2.5 text-right font-semibold">PCR</th>
+                            <th class="px-4 py-2.5 text-right font-semibold">±5</th>
+                            <th class="px-4 py-2.5 text-right font-semibold">Max pain</th>
+                            <th class="px-4 py-2.5 text-right font-semibold">Pin gap</th>
+                            <th class="px-4 py-2.5 text-right font-semibold">Next day</th>
+                            <th class="px-4 py-2.5 text-right font-semibold">PE/CE OI</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-50">
-                        @foreach ($series as $p)
-                            @php($g = $p->maxPainGapPct())
-                            <tr class="hover:bg-slate-50/60">
-                                <td class="px-3 py-1.5 text-slate-700">{{ \Illuminate\Support\Carbon::parse($p->date)->format('d M y') }}</td>
-                                <td class="px-3 py-1.5 text-slate-400">{{ \Illuminate\Support\Carbon::parse($p->expiry)->format('d M') }}</td>
-                                <td class="px-3 py-1.5 text-right font-medium text-slate-800">{{ number_format($p->futureRef, 0) }}</td>
-                                <td class="px-3 py-1.5 text-right text-slate-500">{{ number_format($p->atmStrike, 0) }}</td>
-                                <td class="px-3 py-1.5 text-right font-medium text-slate-800">{{ $p->pcrFull ?? '—' }}</td>
-                                <td class="px-3 py-1.5 text-right text-slate-500">{{ $p->pcrBand ?? '—' }}</td>
-                                <td class="px-3 py-1.5 text-right text-slate-800">{{ number_format($p->maxPain, 0) }}</td>
-                                <td @class(['px-3 py-1.5 text-right font-medium', 'text-emerald-600' => $g > 0, 'text-rose-600' => $g < 0, 'text-slate-400' => ! $g])>{{ $g > 0 ? '+' : '' }}{{ $g }}%</td>
-                                <td class="px-3 py-1.5 text-right text-slate-500">{{ number_format($p->totalPeOi / 1e6, 1) }} / {{ number_format($p->totalCeOi / 1e6, 1) }}M</td>
+                    <tbody class="divide-y divide-slate-100 text-slate-700">
+                        @foreach ($tableRows as $row)
+                            <tr class="transition hover:bg-slate-50">
+                                <td class="whitespace-nowrap px-4 py-2 font-medium text-slate-800">{{ \Illuminate\Support\Carbon::parse($row['date'])->format('d M y') }}</td>
+                                <td class="whitespace-nowrap px-4 py-2 text-slate-400">{{ \Illuminate\Support\Carbon::parse($row['expiry'])->format('d M') }}</td>
+                                <td class="px-4 py-2 text-right font-medium text-slate-900">{{ number_format($row['price'], 0) }}</td>
+                                <td class="px-4 py-2 text-right">
+                                    <span class="inline-block rounded px-1.5 py-0.5 text-xs font-semibold {{ $row['pcrClass'] }}">{{ $row['pcrFull'] ?? '—' }}</span>
+                                </td>
+                                <td class="px-4 py-2 text-right text-slate-400">{{ $row['pcrBand'] ?? '—' }}</td>
+                                <td class="px-4 py-2 text-right text-slate-600">{{ number_format($row['maxPain'], 0) }}</td>
+                                <td @class(['px-4 py-2 text-right font-medium', 'text-emerald-600' => $row['gap'] > 0, 'text-rose-600' => $row['gap'] < 0, 'text-slate-400' => ! $row['gap']])>{{ $row['gap'] > 0 ? '+' : '' }}{{ $row['gap'] }}%</td>
+                                <td @class(['px-4 py-2 text-right font-semibold', 'text-emerald-600' => $row['next'] > 0, 'text-rose-600' => $row['next'] < 0, 'text-slate-300' => $row['next'] === null])>
+                                    @if ($row['next'] !== null)
+                                        {{ $row['next'] > 0 ? '▲' : ($row['next'] < 0 ? '▼' : '·') }} {{ $row['next'] > 0 ? '+' : '' }}{{ $row['next'] }}%
+                                    @else
+                                        —
+                                    @endif
+                                </td>
+                                <td class="px-4 py-2 text-right text-slate-400">{{ number_format($row['peOi'] / 1e6, 1) }}/{{ number_format($row['ceOi'] / 1e6, 1) }}M</td>
                             </tr>
                         @endforeach
                     </tbody>

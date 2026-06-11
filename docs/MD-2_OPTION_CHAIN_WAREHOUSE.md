@@ -110,11 +110,19 @@ now). No bcmath money rules here (not P&L).
   PCR/max-pain backtesting read model. Shared pure math extracted to `ChainMath`
   (PCR / max pain / band; `OptionChainAnalytics` now uses it too). UI: `App\Livewire\
   Market\OptionHistory` at **`/admin/option-history`** (sidebar "Option History") —
-  underlying tabs + 1M/3M/6M/1Y range, summary tiles (incl. % of days the pin sat
-  above price), and **server-rendered SVG charts** (Price vs Max-pain, PCR with a 1.0
-  baseline — no JS-charting dependency, Livewire-safe) plus a daily table. Verified
-  against the backfilled year (Nifty 3M: PCR avg 0.95, pin-above 47%). Tests:
-  `OptionChainHistoryTest`.
+  underlying tabs + **1D/1W/1M/3M/6M/1Y** range, summary tiles, **server-rendered SVG
+  charts** (Price vs Max-pain, PCR with a 1.0 baseline — no JS-charting dependency,
+  Livewire-safe), and a modern daily table (PCR regime pills, coloured next-day column).
+  Tests: `OptionChainHistoryTest`.
+  - **Edge overlay**: each point carries the realized **next-day return**
+    (`ChainHistoryPoint::nextReturn`); the UI buckets avg next-day return + up-day rate
+    by signal (PCR <0.9 / 0.9–1.1 / >1.1, pin above/below price) vs an "All days"
+    baseline. Descriptive, not predictive. On the backfilled year (Nifty): pin-above
+    days were **58% up** vs pin-below **42%** — a visible directional tilt.
+  - Edge/table display rows are shaped in the **component**, so the view has **no
+    `@php` blocks**: mixing inline `@php(...)` with `@php…@endphp` blocks makes Blade's
+    block matcher pair the first `@php` with the first `@endphp` and swallow everything
+    between (silent mis-compile). Keep one style per template.
 
 ## 7. Operational prerequisite
 

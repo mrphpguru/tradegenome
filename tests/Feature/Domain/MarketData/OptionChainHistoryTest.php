@@ -48,6 +48,8 @@ class OptionChainHistoryTest extends TestCase
 
         $this->assertCount(2, $series); // bhavcopy only
         $this->assertSame('2026-06-08', $series[0]->date);
+        $this->assertSame(5.0, $series[0]->nextReturn);   // (105 − 100) / 100
+        $this->assertNull($series[1]->nextReturn);        // last day has no "next"
 
         $day2 = $series[1];
         $this->assertSame(105.0, $day2->futureRef);
