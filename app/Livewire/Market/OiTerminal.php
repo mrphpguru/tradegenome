@@ -74,25 +74,36 @@ class OiTerminal extends Component
         return $strikes->values()->map(fn ($s) => [
             'strike' => $s->strike,
             'openCe' => $this->n($s->openCe), 'curCe' => $this->n($s->curCe),
-            'ceDelta' => $this->signed($s->ceDelta), 'ceSignal' => $s->ceSignal, 'ceHeat' => $this->heat($s->ceDelta, true, $max),
+            'ceDelta' => $this->signed($s->ceDelta), 'ceSignal' => $s->ceSignal,
+            'ceHeat' => $this->heat($s->ceDelta, true, $max), 'ceTone' => $this->tone2($s->ceDelta, true),
             'openPe' => $this->n($s->openPe), 'curPe' => $this->n($s->curPe),
-            'peDelta' => $this->signed($s->peDelta), 'peSignal' => $s->peSignal, 'peHeat' => $this->heat($s->peDelta, false, $max),
+            'peDelta' => $this->signed($s->peDelta), 'peSignal' => $s->peSignal,
+            'peHeat' => $this->heat($s->peDelta, false, $max), 'peTone' => $this->tone2($s->peDelta, false),
             'isAtm' => $s->isCurAtm,
             'isCallWall' => $s->strike === $callWall,
             'isPutWall' => $s->strike === $putWall,
         ])->all();
     }
 
-    /** Heatmap as an inline style (avoids Tailwind dynamic-class purging). */
+    /** Bull/bear tone of a side's ΔOI (for colouring the delta number). */
+    private function tone2(int $delta, bool $isCe): string
+    {
+        if ($delta === 0) {
+            return 'flat';
+        }
+
+        return (($isCe && $delta < 0) || (! $isCe && $delta > 0)) ? 'bull' : 'bear';
+    }
+
+    /** Subtle heat tint as an inline style (avoids Tailwind dynamic-class purging). */
     private function heat(int $delta, bool $isCe, float $max): string
     {
         if ($delta === 0) {
             return '';
         }
-        // CE writing (delta+) is bearish (red); PE writing (delta+) is bullish (green).
         $bull = ($isCe && $delta < 0) || (! $isCe && $delta > 0);
         $rgb = $bull ? '16,185,129' : '244,63,94';
-        $alpha = round(min(0.45, abs($delta) / $max * 0.45), 3);
+        $alpha = round(min(0.26, abs($delta) / $max * 0.26), 3);
 
         return "background-color:rgba({$rgb},{$alpha})";
     }
