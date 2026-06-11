@@ -20,6 +20,7 @@ final class OptionChainCaptureService
     public function __construct(
         private readonly MarketQuoteProvider $quotes,
         private readonly MarketSession $session,
+        private readonly DailyBaselineRecorder $baseline,
     ) {}
 
     /**
@@ -75,7 +76,10 @@ final class OptionChainCaptureService
             return ['underlying' => $name, 'status' => 'failed', 'legs' => 0, 'strikes' => 0];
         }
 
-        $this->persist($name, $segment, $expiry, $futureRef, $futureOi, $atm, $quotedLegs, $status, $rows);
+        $capture = $this->persist($name, $segment, $expiry, $futureRef, $futureOi, $atm, $quotedLegs, $status, $rows);
+
+        // Freeze today's immutable baseline from the first OK capture of the session.
+        $this->baseline->ensure($capture->load('strikes'));
 
         return ['underlying' => $name, 'status' => $status, 'legs' => $quotedLegs, 'strikes' => count($rows)];
     }
@@ -168,8 +172,8 @@ final class OptionChainCaptureService
     private function persist(
         string $name, string $segment, string $expiry,
         ?float $futureRef, ?int $futureOi, ?float $atm, int $legCount, string $status, array $rows,
-    ): void {
-        DB::transaction(function () use ($name, $segment, $expiry, $futureRef, $futureOi, $atm, $legCount, $status, $rows) {
+    ): OptionChainCapture {
+        return DB::transaction(function () use ($name, $segment, $expiry, $futureRef, $futureOi, $atm, $legCount, $status, $rows) {
             $capture = OptionChainCapture::create([
                 'underlying' => $name, 'exchange' => $segment, 'expiry_date' => $expiry,
                 'captured_at' => CarbonImmutable::now(), 'future_ref' => $futureRef, 'future_oi' => $futureOi,
@@ -177,6 +181,8 @@ final class OptionChainCaptureService
             ]);
 
             $capture->strikes()->createMany(array_values($rows));
+
+            return $capture;
         });
     }
 }

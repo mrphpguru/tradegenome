@@ -57,6 +57,7 @@ class OptionChainCaptureServiceTest extends TestCase
         $service = new OptionChainCaptureService(
             new KotakQuoteProvider(new KotakNeoSidecarClient('http://sidecar.test', 'shhh', 5)),
             new MarketSession,
+            new \App\Domain\MarketData\Services\DailyBaselineRecorder,
         );
 
         $result = $service->captureUnderlying(['name' => 'TESTC', 'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx']);
