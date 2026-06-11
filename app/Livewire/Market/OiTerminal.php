@@ -62,9 +62,19 @@ class OiTerminal extends Component
     private function tableRows($view): array
     {
         $strikes = $view->strikes;
+
         if (strlen($this->search) > 0) {
             $strikes = $strikes->filter(fn ($s) => str_contains((string) (int) $s->strike, $this->search));
+        } elseif ($this->sort === 'strike') {
+            // Default view: focus the ATM ±20 band (deep-OTM strikes are mostly zero).
+            // Sorting by a Δ column instead spans the full chain (top movers).
+            $sorted = $view->strikes->sortBy('strike')->values();
+            $atmIdx = $sorted->search(fn ($s) => $s->isCurAtm);
+            if ($atmIdx !== false) {
+                $strikes = $sorted->slice(max(0, $atmIdx - 20), 41);
+            }
         }
+
         $strikes = $this->dir === 'asc' ? $strikes->sortBy($this->sort) : $strikes->sortByDesc($this->sort);
 
         $max = max(1, (int) $view->strikes->flatMap(fn ($s) => [abs($s->ceDelta), abs($s->peDelta)])->max());

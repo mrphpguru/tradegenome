@@ -245,7 +245,7 @@
                             @foreach ($tableRows as $r)
                                 <tr @class([
                                     'border-b border-slate-800/60',
-                                    'sticky top-[33px] z-[5] bg-amber-500/15 ring-1 ring-inset ring-amber-400/50' => $r['isAtm'],
+                                    'bg-amber-500/15 ring-1 ring-inset ring-amber-400/60' => $r['isAtm'],
                                     'odd:bg-white/[0.015] hover:bg-slate-800/50' => ! $r['isAtm'],
                                 ])>
                                     <td class="px-3 py-1.5 text-right font-medium text-slate-200">{{ $r['curCe'] }}</td>
