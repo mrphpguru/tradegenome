@@ -19,6 +19,7 @@ use App\Domain\BrokerImport\Decryption\PdftotextDecryptor;
 use App\Domain\Dataset\Catalog\DatabaseDatasetCatalog;
 use App\Domain\Dataset\Contracts\DatasetCatalog;
 use App\Domain\Dataset\DatasetGateway;
+use App\Domain\Dataset\Readers\CandleReader;
 use App\Domain\Dataset\Readers\FutureReader;
 use App\Domain\Dataset\Readers\OiDerivedReader;
 use App\Domain\Dataset\Readers\OptionChainReader;
@@ -148,15 +149,16 @@ class DomainServiceProvider extends ServiceProvider
                 : $app->make(SmartApiExecutionFetcher::class),
         );
 
-        // Dataset Explorer (SSOT read facade). Phase 3 wires the three capture-backed
-        // readers, so read() is real for option_chain / oi_derived / future (candle /
-        // quote / tick still throw until their stores/feeds land).
+        // Dataset Explorer (SSOT read facade). read() is real for option_chain /
+        // oi_derived / future (Phase 3) and candle (Phase 5); quote / tick still throw
+        // until their feeds land.
         $this->app->bind(DatasetCatalog::class, DatabaseDatasetCatalog::class);
         $this->app->singleton(DatasetGateway::class, fn ($app) => new DatasetGateway(
             readers: [
                 $app->make(OptionChainReader::class),
                 $app->make(OiDerivedReader::class),
                 $app->make(FutureReader::class),
+                $app->make(CandleReader::class),
             ],
             catalog: $app->make(DatasetCatalog::class),
         ));

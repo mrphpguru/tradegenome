@@ -69,14 +69,14 @@ class GatewayReadTest extends TestCase
     {
         $gateway = app(DatasetGateway::class);
 
-        $this->assertTrue($gateway->supports(DatasetKind::OptionChain));
-        $this->assertFalse($gateway->supports(DatasetKind::Candle));
+        $this->assertTrue($gateway->supports(DatasetKind::Candle)); // wired in Phase 5
+        $this->assertFalse($gateway->supports(DatasetKind::Tick));  // no feed yet
 
         $this->expectException(UnknownDatasetException::class);
-        $gateway->read(new DatasetQuery(DatasetKind::Candle, 'TIDX', new TimeWindow(
+        $gateway->read(new DatasetQuery(DatasetKind::Tick, 'TIDX', new TimeWindow(
             CarbonImmutable::parse('2026-06-11 00:00:00'),
             CarbonImmutable::parse('2026-06-11 23:59:59'),
-            Granularity::M5,
+            Granularity::Tick,
         )));
     }
 }

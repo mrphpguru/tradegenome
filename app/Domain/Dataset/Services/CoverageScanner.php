@@ -7,6 +7,8 @@ use App\Domain\Dataset\DTOs\DatasetId;
 use App\Domain\Dataset\DTOs\TimeWindow;
 use App\Domain\Dataset\Enums\DataSource;
 use App\Domain\Dataset\Enums\DatasetKind;
+use App\Domain\Dataset\Enums\Granularity;
+use App\Domain\Dataset\Models\MarketCandle;
 use App\Domain\MarketData\Models\OptionChainCapture;
 use App\Domain\MarketData\Services\MarketSession;
 use App\Domain\MarketData\Services\RegimeClassifier;
@@ -35,9 +37,13 @@ final class CoverageScanner
 
     public function scan(DatasetId $id, ?TimeWindow $window = null): DatasetCoverage
     {
+        if ($id->kind === DatasetKind::Candle) {
+            return $this->scanCandles($id, $window);
+        }
+
         $source = $this->captureSource($id->source);
         if ($source === null) {
-            return $this->empty(); // not a capture-backed dataset (candle/quote arrive later)
+            return $this->empty(); // not a capture-backed dataset (quote/tick arrive later)
         }
 
         $rows = $this->query($id, $source, $window)->get(['captured_at', 'exchange']);
@@ -98,6 +104,45 @@ final class CoverageScanner
             ->groupBy(fn (string $date) => $this->regimes->classify($instrument, $date))
             ->map->count()
             ->all();
+    }
+
+    /** Candle coverage: a real bar-count ratio (fixed cadence), unlike the per_capture density heuristic. */
+    private function scanCandles(DatasetId $id, ?TimeWindow $window): DatasetCoverage
+    {
+        $rows = MarketCandle::query()
+            ->where('instrument', $id->instrument)
+            ->where('granularity', $id->granularity->value)
+            ->where('source', $id->source->value)
+            ->when($window, fn ($q) => $q->whereBetween('ts', [$window->from, $window->to]))
+            ->get(['ts', 'segment']);
+
+        if ($rows->isEmpty()) {
+            return $this->empty();
+        }
+
+        $timestamps = $rows->map(fn ($r) => CarbonImmutable::parse($r->ts))->sort()->values();
+        $actual = $timestamps->count();
+        $byDate = $timestamps->groupBy(fn (CarbonImmutable $t) => $t->toDateString());
+        $expectedPerSession = $this->candleExpectedPerSession($id->granularity, $rows->first()->segment);
+        $expected = $byDate->count() * $expectedPerSession;
+
+        return new DatasetCoverage(
+            start: $timestamps->first(),
+            end: $timestamps->last(),
+            expectedPoints: $expected,
+            actualPoints: $actual,
+            completeness: $expected > 0 ? min(100.0, floor($actual / $expected * 10000) / 100) : 0.0,
+            gaps: $this->gaps($byDate, $expectedPerSession, $id->granularity, $window),
+            regimeSessions: [], // candles don't drive the live (kotak-sourced) regime classifier yet
+        );
+    }
+
+    private function candleExpectedPerSession(Granularity $granularity, ?string $segment): int
+    {
+        $minutes = $this->session->sessionMinutes($this->sessionKey($segment));
+        $barLength = $granularity->barLengthMinutes();
+
+        return ($minutes === null || $barLength === null) ? 1 : (int) ceil($minutes / $barLength);
     }
 
     private function query(DatasetId $id, string $source, ?TimeWindow $window)
