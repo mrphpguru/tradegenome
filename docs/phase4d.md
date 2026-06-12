@@ -1,256 +1,182 @@
-Phase 4C is accepted.
+I would not  to immediately pull per-instrument numbers yet.
 
-The Pattern Library is exactly the direction I wanted.
+Based on the scorecard output you already shared, there is a more important observation:
 
-The important milestone is not the 77% win rate itself. The important milestone is that TradeGenome can now generate and validate its own hypotheses.
+The scorecard is exposing a dataset problem, not an intelligence problem
 
-Proceed with Phase 4D: Research Scorecard.
+You currently have:
 
-### Goal
+Overall Intelligence: 89
 
-Create a single place where TradeGenome evaluates the performance of its own intelligence systems.
+Commentary: 97
+Pattern: 87
+Alert: 74
+Structure: 97
 
-This is the platform report card.
+But almost all the evidence comes from:
 
----
+2026-06
+signals=249
 
-# Research Scorecard Page
+effectively one dominant market regime.
 
-Create:
+That means:
 
-/admin/terminal/research
+High score
+≠
+Validated intelligence
 
-Sidebar:
+It means:
 
+High score
++
+Limited market conditions
+What I would ask Claude next
+
+Instead of:
+
+Show me NIFTY
+Show me BANKNIFTY
+Show me CRUDE
+
+I would ask:
+
+Regime Breakdown
+
+Add:
+
+Market Regime
+
+classification:
+
+Trending Up
+Trending Down
+Range Bound
+Volatile
+Low Volatility
+
+Then score:
+
+Regime	Signals	Accuracy
+Trending Up	120	68%
+Trending Down	240	91%
+Range Bound	95	42%
+
+This immediately tells you where the intelligence actually works.
+
+Why this matters
+
+Right now your scorecard appears to be saying:
+
+TradeGenome is excellent
+
+But what it may actually be saying is:
+
+TradeGenome is excellent
+during bearish trend days
+
+Those are very different conclusions.
+
+The next question I'd ask
+
+For the patterns:
+
+Bullish Compression 75%
+Put Writing Dominant 77%
+
+I want:
+
+Occurrences:
+14
+
+or
+
+Occurrences:
+1400
+
+The confidence in those statistics is completely different.
+
+Add:
+
+Statistical Confidence
+
+Example:
+
+Pattern:
+Put Writing Dominant
+
+Occurrences:
+14
+
+Win Rate:
+77%
+
+Confidence:
+LOW
+
+versus
+
+Occurrences:
+1400
+
+Confidence:
+HIGH
+The real moat emerging
+
+What excites me most isn't:
+
+OI Terminal
+Replay
+Pattern Library
+
+It's this:
+
+TradeGenome can now falsify its own ideas.
+
+Very few trading tools do that.
+
+Most platforms say:
+
+Support shifted.
+Bullish.
+
+TradeGenome can now ask:
+
+Historically,
+when support shifted,
+did bullish continuation actually occur?
+
+That is a completely different category of product.
+
+Before KN-3
+
+My roadmap would now be:
+
+Current State
+-------------
+OI Terminal
+Replay
+Validation
+Pattern Library
 Research Scorecard
 
----
+Next
+----
+Market Regime Analytics
+Statistical Confidence
+Pattern Decay Analysis
+Cross-Instrument Comparison
 
-# Executive Metrics
+Then
+----
+KN-3 Websocket
 
-Top row cards:
+Then
+----
+LLM Commentary
 
-Commentary Accuracy
+Because every one of those research features increases the quality of the intelligence.
 
-Example:
+KN-3 only increases the speed of the data.
 
-72%
-
----
-
-Alert Accuracy
-
-Example:
-
-68%
-
----
-
-Pattern Accuracy
-
-Example:
-
-74%
-
----
-
-Market Structure Accuracy
-
-Example:
-
-70%
-
----
-
-Overall Intelligence Score
-
-Example:
-
-71%
-
----
-
-# Commentary Analytics
-
-Display:
-
-* Total Signals
-* Correct
-* Incorrect
-* Flat
-
-Breakdown by confidence:
-
-50-60
-60-70
-70-80
-80-90
-90+
-
-Question:
-
-Does higher confidence actually produce better outcomes?
-
-This is valuable.
-
----
-
-# Pattern Analytics
-
-Rank patterns by:
-
-* Win Rate
-* Sample Size
-* Expectancy
-
-Example:
-
-Pattern                  Win Rate
-Bullish Compression      75%
-Put Writing Dominant     77%
-Support Migration        69%
-
-Require a minimum sample threshold.
-
----
-
-# Alert Analytics
-
-For each alert type:
-
-Fresh Put Wall
-
-Fresh Call Wall
-
-ATM Shift
-
-Resistance Migration
-
-Support Migration
-
-Show:
-
-Occurrences
-Success Rate
-Average Outcome
-
-This tells us which alerts matter.
-
----
-
-# Market Structure Analytics
-
-Evaluate:
-
-Bullish Expansion
-Bearish Expansion
-Bullish Compression
-Bearish Compression
-Range Bound
-
-For each:
-
-Occurrences
-Win Rate
-Average Close Return
-
----
-
-# Confidence Calibration
-
-This is very important.
-
-Create a chart:
-
-Confidence Bucket
-
-50-60
-60-70
-70-80
-80-90
-90-100
-
-vs
-
-Actual Accuracy
-
-If:
-
-# 90 confidence
-
-52% accuracy
-
-we know the model is overconfident.
-
-If:
-
-# 90 confidence
-
-88% accuracy
-
-we know confidence is calibrated.
-
-This becomes a major improvement tool.
-
----
-
-# Intelligence Trend
-
-Show monthly improvement.
-
-Example:
-
-Month     Accuracy
-April     61%
-May       66%
-June      72%
-
-The platform should be able to prove it is improving.
-
----
-
-# Research Exports
-
-Add export capability.
-
-CSV initially.
-
-Later:
-
-PDF reports.
-
-The research dataset is becoming an asset.
-
----
-
-# Intelligence Score Formula
-
-Transparent.
-
-Suggested:
-
-Commentary Accuracy      30%
-Pattern Accuracy         30%
-Alert Accuracy           20%
-Structure Accuracy       20%
-
-Display all components.
-
-No black-box score.
-
----
-
-# Strategic Goal
-
-The scorecard should answer:
-
-"Can TradeGenome's market interpretation be trusted?"
-
-Everything from Replay, Validation, and Pattern Library should ultimately flow into this answer.
-
-Proceed with Phase 4D implementation.
-
-
-After Phase 4D, I would pause major feature development and spend time analyzing the research output. You may discover that improving pattern definitions and commentary logic produces more value than building KN-3 streaming.
-
-The strongest moat is no longer faster data—it is validated market intelligence backed by historical evidence.
+For TradeGenome's long-term vision, validated intelligence is the bigger asset.

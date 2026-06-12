@@ -172,6 +172,24 @@ TradeGenome's own report card — "can the market interpretation be trusted?" �
   export** of the full commentary series via `streamDownload` (PDF later).
 - Tests: `IntelligenceScorecardTest` (category weighting + min-sample filter).
 
+### Phase 4D+ — Regime Breakdown + Statistical Confidence (2026-06-12)
+
+Reading the live 89 surfaced a dataset problem, not an intelligence one (all evidence from
+one trending-down session). Per `docs/phase4d.md`, two lenses were added so a high score
+can't masquerade as validated intelligence:
+
+- **Market Regime breakdown** — `RegimeClassifier` labels each session from the front-future
+  path (net open→close move + intraday range): Trending Up/Down (|net| ≥ 0.5%), Volatile
+  (range ≥ 1.5%), Low Volatility (range ≤ 0.4%), else Range Bound. `IntelligenceScorecard::
+  regimeBreakdown()` tags every commentary outcome with its session regime and scores
+  accuracy per regime — answering *"where does the intelligence actually work?"*. The page
+  shows a prominent amber section + a single-regime warning. **Live finding:** Trending Down
+  201 scored / **100%**, Range Bound 12 scored / **42%** — the 89 was a bearish-trend score.
+- **Statistical Confidence** — every pattern/alert/structure row carries a tier by sample
+  size (High ≥ 100, Medium ≥ 30, else Low), so a 73% on n=43 doesn't read like 73% on n=1400.
+- Tests: `RegimeClassifierTest` (label logic + breakdown ordering), `IntelligenceScorecardTest`
+  (tier assertion). Next per owner roadmap: Pattern Decay Analysis, Cross-Instrument Comparison.
+
 > **Owner directive (2026-06-12):** after 4D, *pause major feature dev* and analyze the
 > research output — the moat is validated market intelligence backed by historical
 > evidence, not more streaming. KN-3 stays deferred until the scorecard has been read in anger.

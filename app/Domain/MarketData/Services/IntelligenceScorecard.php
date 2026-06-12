@@ -19,10 +19,16 @@ final class IntelligenceScorecard
 
     private const MIN_SAMPLE = 5;
 
+    /** Statistical-confidence tiers by occurrence count — a 77% on n=14 is not a 77% on n=1400. */
+    private const TIER_HIGH = 100;
+
+    private const TIER_MEDIUM = 30;
+
     public function __construct(
         private readonly CommentaryValidation $validation,
         private readonly PatternStats $patternStats,
         private readonly PatternLibrary $library,
+        private readonly RegimeClassifier $regimes,
     ) {}
 
     public function build(?string $instrument = null): array
@@ -45,7 +51,7 @@ final class IntelligenceScorecard
         ];
 
         $summary = $this->patternStats->summary($instrument)
-            ->map(fn ($p) => $p + ['expectancy' => $this->expectancy($p)]);
+            ->map(fn ($p) => $p + ['expectancy' => $this->expectancy($p), 'tier' => $this->tier($p['occurrences'])]);
 
         return [
             'components' => $components,
@@ -57,9 +63,42 @@ final class IntelligenceScorecard
                 ->sortByDesc('winClose')->values(),
             'alertRows' => $summary->filter(fn ($p) => in_array($p['name'], $byCategory->get('alert', []), true))->sortByDesc('occurrences')->values(),
             'structureRows' => $summary->filter(fn ($p) => in_array($p['name'], $byCategory->get('structure', []), true))->sortByDesc('occurrences')->values(),
+            'regimes' => $this->regimeBreakdown($instrument),
             'trend' => $this->trend($outcomes),
             'minSample' => self::MIN_SAMPLE,
         ];
+    }
+
+    /** Statistical confidence in a row's win rate, by sample size. */
+    private function tier(int $occurrences): string
+    {
+        return match (true) {
+            $occurrences >= self::TIER_HIGH => 'High',
+            $occurrences >= self::TIER_MEDIUM => 'Medium',
+            default => 'Low',
+        };
+    }
+
+    /**
+     * Accuracy split by the market regime of the session each signal fired in — answers
+     * "where does the intelligence actually work?". Iterates per instrument so each outcome
+     * keeps its instrument context (ValidationOutcome carries only the date).
+     *
+     * @return array<int, array{regime: string, signals: int, scored: int, accuracy: ?int}>
+     */
+    private function regimeBreakdown(?string $instrument): array
+    {
+        $instruments = $instrument
+            ? collect([$instrument])
+            : collect(config('marketdata.capture.underlyings', []))->pluck('name');
+
+        $tagged = $instruments->flatMap(fn ($i) => $this->validation->series($i)->map(fn ($o) => [
+            'regime' => $this->regimes->classify($i, $o->date),
+            'scored' => $o->scored(),
+            'correct' => $o->result === 'Correct',
+        ]));
+
+        return $this->regimes->breakdown($tagged->values());
     }
 
     /** @return Collection<int, \App\Domain\MarketData\DTOs\ValidationOutcome> */

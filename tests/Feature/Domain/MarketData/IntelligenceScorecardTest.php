@@ -69,5 +69,6 @@ class IntelligenceScorecardTest extends TestCase
         $row = $card['patternRows']->firstWhere('name', 'Put Writing Dominant');
         $this->assertSame(6, $row['occurrences']);
         $this->assertSame(1.0, $row['expectancy']); // bull → +avgClose
+        $this->assertSame('Low', $row['tier']);     // 6 occ → Low statistical confidence
     }
 }
