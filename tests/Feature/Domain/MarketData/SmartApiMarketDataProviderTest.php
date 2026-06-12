@@ -2,10 +2,6 @@
 
 namespace Tests\Feature\Domain\MarketData;
 
-use App\Domain\BrokerFeed\DTOs\BrokerSessionData;
-use App\Domain\BrokerFeed\Enums\BrokerProvider;
-use App\Domain\BrokerFeed\Enums\BrokerSessionStatus;
-use App\Domain\BrokerFeed\Repositories\Contracts\BrokerSessionRepository;
 use App\Domain\MarketData\Contracts\MarketDataProvider;
 use App\Domain\MarketData\DTOs\MarketInstrument;
 use App\Domain\MarketData\Enums\Timeframe;
@@ -13,7 +9,6 @@ use App\Domain\MarketData\Models\InstrumentMaster;
 use App\Domain\MarketData\Providers\FakeMarketDataProvider;
 use App\Domain\MarketData\Providers\SmartApiMarketDataProvider;
 use App\Domain\Trades\Enums\Market;
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -23,36 +18,19 @@ class SmartApiMarketDataProviderTest extends TestCase
 {
     use RefreshDatabase;
 
-    private User $user;
-
     protected function setUp(): void
     {
         parent::setUp();
 
         config()->set('brokerfeed.smartapi', [
-            'base'        => 'https://smartapi.test',
-            'api_key'     => 'TESTKEY',
-            'client_code' => 'TESTCODE',
-            'mpin'        => '1234',
-            'totp_secret' => 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+            'base'               => 'https://smartapi.test',
+            'api_key'            => 'FEEDKEY',
+            'historical_api_key' => 'HISTKEY',
+            'client_code'        => 'TESTCODE',
+            'mpin'               => '1234',
+            'totp_secret'        => 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
         ]);
         config()->set('marketdata.candle.provider', 'smartapi');
-
-        $this->user = User::factory()->create();
-        config()->set('marketdata.candle.smartapi_user_id', $this->user->id);
-
-        // Fresh SmartAPI session so the provider reuses it instead of logging in.
-        app(BrokerSessionRepository::class)->store(new BrokerSessionData(
-            userId: $this->user->id,
-            provider: BrokerProvider::SmartApi,
-            clientCode: 'TESTCODE',
-            jwtToken: 'JWT',
-            refreshToken: 'REF',
-            feedToken: 'FEED',
-            status: BrokerSessionStatus::Active,
-            issuedAt: CarbonImmutable::now(),
-            expiresAt: null,
-        ));
     }
 
     private function seedReliance(): void
@@ -68,18 +46,25 @@ class SmartApiMarketDataProviderTest extends TestCase
         ]);
     }
 
-    public function test_resolves_smartapi_token_and_maps_candles(): void
+    private function fakeLoginAndCandles(array $candleData): void
+    {
+        Http::fake([
+            '*loginByPassword' => Http::response([
+                'status' => true, 'message' => 'SUCCESS', 'errorcode' => '',
+                'data' => ['jwtToken' => 'JWT', 'refreshToken' => 'REF', 'feedToken' => 'FEED'],
+            ], 200),
+            '*getCandleData*' => Http::response([
+                'status' => true, 'message' => 'SUCCESS', 'errorcode' => '', 'data' => $candleData,
+            ], 200),
+        ]);
+    }
+
+    public function test_resolves_token_logs_in_with_historical_key_and_maps_candles(): void
     {
         $this->seedReliance();
-
-        Http::fake([
-            '*getCandleData*' => Http::response([
-                'status' => true, 'message' => 'SUCCESS', 'errorcode' => '',
-                'data' => [
-                    ['2026-06-10T09:15:00+05:30', 2500, 2520.5, 2495, 2510, 1000],
-                    ['2026-06-10T09:20:00+05:30', 2510, 2530, 2505.25, 2525, 1200],
-                ],
-            ], 200),
+        $this->fakeLoginAndCandles([
+            ['2026-06-10T09:15:00+05:30', 2500, 2520.5, 2495, 2510, 1000],
+            ['2026-06-10T09:20:00+05:30', 2510, 2530, 2505.25, 2525, 1200],
         ]);
 
         $candles = app(MarketDataProvider::class)->getCandles(
@@ -97,17 +82,20 @@ class SmartApiMarketDataProviderTest extends TestCase
         $this->assertNull($candles[0]->openInterest);
         $this->assertSame('2530', $candles[1]->high);
 
-        // Right token + interval mapping, and the fresh session was reused (no login).
+        // Login carried the HISTORICAL key (Angel ties entitlement to the session app).
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'loginByPassword')
+            && $r->header('X-PrivateKey')[0] === 'HISTKEY');
+        // Candle request: right token + interval, and also the historical key.
         Http::assertSent(fn ($r) => str_contains($r->url(), 'getCandleData')
             && $r['symboltoken'] === '2885'
             && $r['interval'] === 'FIVE_MINUTE'
-            && $r['exchange'] === 'NSE');
-        Http::assertNotSent(fn ($r) => str_contains($r->url(), 'loginByPassword'));
+            && $r['exchange'] === 'NSE'
+            && $r->header('X-PrivateKey')[0] === 'HISTKEY');
     }
 
-    public function test_returns_empty_when_instrument_cannot_be_resolved(): void
+    public function test_returns_empty_without_calling_the_api_when_unresolved(): void
     {
-        Http::fake(); // nothing should be called
+        Http::fake();
 
         $candles = app(MarketDataProvider::class)->getCandles(
             new MarketInstrument('UNLISTED-EQ', Market::NSE),
@@ -117,21 +105,17 @@ class SmartApiMarketDataProviderTest extends TestCase
         );
 
         $this->assertSame([], $candles);
-        Http::assertNotSent(fn ($r) => str_contains($r->url(), 'getCandleData'));
+        Http::assertNothingSent();
     }
 
-    public function test_does_not_pick_up_a_kotak_token_for_the_same_symbol(): void
+    public function test_is_source_pinned_and_ignores_a_kotak_token_for_the_same_symbol(): void
     {
-        // A Kotak row for the same symbol must be ignored — provider is source-pinned.
         InstrumentMaster::create([
             'source' => 'kotak', 'exchange' => 'NSE', 'instrument_token' => 'KOTAK999',
             'symbol' => 'RELIANCE-EQ', 'name' => 'RELIANCE', 'instrument_type' => 'EQ', 'is_active' => true,
         ]);
         $this->seedReliance();
-
-        Http::fake(['*getCandleData*' => Http::response([
-            'status' => true, 'message' => 'SUCCESS', 'errorcode' => '', 'data' => [],
-        ], 200)]);
+        $this->fakeLoginAndCandles([]);
 
         app(MarketDataProvider::class)->getCandles(
             new MarketInstrument('RELIANCE-EQ', Market::NSE),
@@ -141,6 +125,29 @@ class SmartApiMarketDataProviderTest extends TestCase
         );
 
         Http::assertSent(fn ($r) => str_contains($r->url(), 'getCandleData') && $r['symboltoken'] === '2885');
+    }
+
+    public function test_degrades_to_empty_on_api_error(): void
+    {
+        $this->seedReliance();
+        Http::fake([
+            '*loginByPassword' => Http::response([
+                'status' => true, 'message' => 'SUCCESS', 'errorcode' => '',
+                'data' => ['jwtToken' => 'JWT', 'refreshToken' => 'REF', 'feedToken' => 'FEED'],
+            ], 200),
+            '*getCandleData*' => Http::response([
+                'status' => false, 'message' => 'Invalid API Key', 'errorcode' => 'AB1234', 'data' => null,
+            ], 200),
+        ]);
+
+        $candles = app(MarketDataProvider::class)->getCandles(
+            new MarketInstrument('RELIANCE-EQ', Market::NSE),
+            CarbonImmutable::parse('2026-06-10 09:15'),
+            CarbonImmutable::parse('2026-06-10 09:25'),
+            Timeframe::M5,
+        );
+
+        $this->assertSame([], $candles);
     }
 
     public function test_binding_switches_on_config(): void

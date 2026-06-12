@@ -17,6 +17,7 @@ final readonly class SmartApiConfig
         public string $localIp,
         public string $publicIp,
         public string $mac,
+        public string $historicalApiKey = '',
     ) {}
 
     public static function fromConfig(): self
@@ -33,6 +34,13 @@ final readonly class SmartApiConfig
             localIp: (string) ($ctx['local_ip'] ?? '127.0.0.1'),
             publicIp: (string) ($ctx['public_ip'] ?? '127.0.0.1'),
             mac: (string) ($ctx['mac'] ?? '00:00:00:00:00:00'),
+            historicalApiKey: (string) ($api['historical_api_key'] ?? ''),
         );
+    }
+
+    /** X-PrivateKey for the Historical Data API; falls back to the main key when unset. */
+    public function historicalKey(): string
+    {
+        return $this->historicalApiKey !== '' ? $this->historicalApiKey : $this->apiKey;
     }
 }

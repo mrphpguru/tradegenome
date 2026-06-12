@@ -116,6 +116,9 @@ class DomainServiceProvider extends ServiceProvider
         // Historical-candle seam (MFE/MAE Consumer #1) — config-switched. 'fake' returns
         // no data (MFE/MAE degrades to null) until the SmartAPI Historical key is live;
         // 'smartapi' fetches real candles. Resolved lazily so the switch honors runtime config.
+        // The SmartAPI provider is a singleton so its historical-app login is memoized
+        // for the process (one login per backfill, not one per trade).
+        $this->app->singleton(SmartApiMarketDataProvider::class);
         $this->app->bind(
             MarketDataProvider::class,
             fn ($app) => config('marketdata.candle.provider') === 'smartapi'

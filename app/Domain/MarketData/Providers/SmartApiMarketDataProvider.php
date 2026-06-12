@@ -2,35 +2,38 @@
 
 namespace App\Domain\MarketData\Providers;
 
-use App\Domain\BrokerFeed\Enums\BrokerProvider;
-use App\Domain\BrokerFeed\Providers\SmartApi\SmartApiAuthenticator;
 use App\Domain\BrokerFeed\Providers\SmartApi\SmartApiClient;
-use App\Domain\BrokerFeed\Repositories\Contracts\BrokerSessionRepository;
+use App\Domain\BrokerFeed\Providers\SmartApi\SmartApiConfig;
+use App\Domain\BrokerFeed\Services\TotpGenerator;
 use App\Domain\MarketData\Contracts\MarketDataProvider;
 use App\Domain\MarketData\DTOs\Candle;
 use App\Domain\MarketData\DTOs\MarketInstrument;
 use App\Domain\MarketData\Enums\Timeframe;
 use App\Domain\MarketData\Services\InstrumentResolver;
 use Carbon\CarbonImmutable;
+use Throwable;
 
 /**
  * Historical candles from Angel One SmartAPI (getCandleData) — the live source behind
- * the MFE/MAE seam. SmartAPI-pinned on purpose: it resolves a SmartAPI instrument token
- * (source='smartapi') and reuses a SmartAPI session, independent of
- * config('brokerfeed.default') (which may select Kotak for the execution feed — that is
- * why it does NOT go through BrokerFeedManager, whose provider() follows global config).
+ * the MFE/MAE seam. It runs its OWN SmartAPI login with the Historical Data app key
+ * (config 'historical_api_key'): Angel ties historical-data entitlement to the session's
+ * app key, so a feeds/trading session cannot read candles (verified 2026-06-12 — login +
+ * fetch must both use the historical key). Bound as a singleton, so the jwt is memoized
+ * for the life of the process → one login per run (e.g. a backfill over many trades).
  *
- * Returns [] on any miss (unresolved instrument, no data) so MFE/MAE degrades to null and
- * never errors. Requires the Historical Data tier on the SmartAPI key — verify with
- * `php artisan smartapi:probe-candles`. Bound only when config('marketdata.candle.provider')='smartapi'.
+ * Resolves a source='smartapi' token, and returns [] on ANY miss (unresolved instrument,
+ * auth/transport error, no data) so MFE/MAE degrades to null and never breaks a close or
+ * a backfill. Bound only when config('marketdata.candle.provider')='smartapi'.
  */
 final class SmartApiMarketDataProvider implements MarketDataProvider
 {
+    private ?string $jwt = null;
+
     public function __construct(
         private readonly InstrumentResolver $resolver,
         private readonly SmartApiClient $client,
-        private readonly BrokerSessionRepository $sessions,
-        private readonly SmartApiAuthenticator $authenticator,
+        private readonly SmartApiConfig $config,
+        private readonly TotpGenerator $totp,
     ) {}
 
     public function getCandles(
@@ -39,42 +42,43 @@ final class SmartApiMarketDataProvider implements MarketDataProvider
         CarbonImmutable $to,
         Timeframe $timeframe,
     ): array {
-        $row = $this->resolver->resolveInstrument($instrument->symbol, $instrument->market, $from, 'smartapi');
-        if ($row === null) {
+        try {
+            $row = $this->resolver->resolveInstrument($instrument->symbol, $instrument->market, $from, 'smartapi');
+            if ($row === null) {
+                return [];
+            }
+
+            $rows = $this->client->getCandleData(
+                $this->jwt(),
+                (string) $row->exchange,
+                (string) $row->instrument_token,
+                $this->interval($timeframe),
+                $from->format('Y-m-d H:i'),
+                $to->format('Y-m-d H:i'),
+            );
+
+            return $this->toCandles($rows);
+        } catch (Throwable $e) {
+            // Degrade to "no data" — MFE/MAE stays null and is retried later, never errors.
+            report($e);
+
             return [];
         }
-
-        $rows = $this->client->getCandleData(
-            $this->jwt(),
-            (string) $row->exchange,
-            (string) $row->instrument_token,
-            $this->interval($timeframe),
-            $from->format('Y-m-d H:i'),
-            $to->format('Y-m-d H:i'),
-        );
-
-        return $this->toCandles($rows);
     }
 
-    /**
-     * Reuse-or-reauthenticate a SmartAPI session, pinned to BrokerProvider::SmartApi.
-     * The user whose session fetches this (global) market data is configured —
-     * single-tenant, so it's the broker-account owner.
-     */
+    /** Historical-app session jwt, memoized per process. Login uses the historical key. */
     private function jwt(): string
     {
-        $userId = (int) config('marketdata.candle.smartapi_user_id', 0);
-        $model = $this->sessions->current($userId, BrokerProvider::SmartApi);
-
-        if ($model !== null && $model->isFresh()) {
-            return (string) $model->jwt_token;
+        if ($this->jwt !== null) {
+            return $this->jwt;
         }
 
-        $data = $model?->refresh_token !== null
-            ? $this->authenticator->refresh($userId)
-            : $this->authenticator->authenticate($userId);
+        $data = $this->client->loginByPassword(
+            $this->totp->generate($this->config->totpSecret),
+            $this->config->historicalKey(),
+        );
 
-        return $data->jwtToken;
+        return $this->jwt = (string) ($data['jwtToken'] ?? '');
     }
 
     private function interval(Timeframe $timeframe): string

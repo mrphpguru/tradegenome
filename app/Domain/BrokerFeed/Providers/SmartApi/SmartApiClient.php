@@ -21,9 +21,9 @@ final class SmartApiClient
     /**
      * @return array<string, mixed> the `data` payload (jwtToken, refreshToken, feedToken)
      */
-    public function loginByPassword(string $totp): array
+    public function loginByPassword(string $totp, ?string $privateKey = null): array
     {
-        $response = Http::withHeaders($this->baseHeaders())
+        $response = Http::withHeaders($this->baseHeaders($privateKey))
             ->timeout(self::TIMEOUT)
             ->post($this->url('/rest/auth/angelbroking/user/v1/loginByPassword'), [
                 'clientcode' => $this->config->clientCode,
@@ -102,7 +102,9 @@ final class SmartApiClient
         string $fromDate,
         string $toDate,
     ): array {
-        $response = Http::withHeaders($this->authHeaders($jwtToken))
+        // Historical Data is a separate SmartAPI app, so its X-PrivateKey may differ
+        // from the login/feeds key (falls back to the main key when not configured).
+        $response = Http::withHeaders($this->authHeaders($jwtToken, $this->config->historicalKey()))
             ->timeout(self::TIMEOUT)
             ->post($this->url('/rest/secure/angelbroking/historical/v1/getCandleData'), [
                 'exchange'    => $exchange,
@@ -127,7 +129,7 @@ final class SmartApiClient
     /**
      * @return array<string, string>
      */
-    private function baseHeaders(): array
+    private function baseHeaders(?string $privateKey = null): array
     {
         return [
             'Content-Type'    => 'application/json',
@@ -137,16 +139,16 @@ final class SmartApiClient
             'X-ClientLocalIP' => $this->config->localIp,
             'X-ClientPublicIP' => $this->config->publicIp,
             'X-MACAddress'    => $this->config->mac,
-            'X-PrivateKey'    => $this->config->apiKey,
+            'X-PrivateKey'    => $privateKey ?? $this->config->apiKey,
         ];
     }
 
     /**
      * @return array<string, string>
      */
-    private function authHeaders(string $jwtToken): array
+    private function authHeaders(string $jwtToken, ?string $privateKey = null): array
     {
-        return ['Authorization' => 'Bearer ' . $jwtToken] + $this->baseHeaders();
+        return ['Authorization' => 'Bearer ' . $jwtToken] + $this->baseHeaders($privateKey);
     }
 
     private function url(string $path): string
