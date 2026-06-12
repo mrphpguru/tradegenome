@@ -2,6 +2,25 @@
 
 Short, dated notes marking meaningful checkpoints. Newest first.
 
+## 2026-06-12 — MD-4: Bloomberg-style Price Terminal
+
+**A dark, full-page candlestick terminal over the live SmartAPI historical-candle
+source — the first price-chart surface in the product.**
+
+- **Surface**: `/admin/terminal/price` → `App\Livewire\Market\PriceTerminal`
+  (`layouts.terminal`, sidebar entry "Price Terminal", cross-linked with the OI Terminal).
+- **Data**: uses `SmartApiMarketDataProvider::candlesForRow()` **directly** (real candles
+  regardless of `MARKETDATA_CANDLE_PROVIDER`). Instrument search over `source='smartapi'`
+  rows (index / future / stock / active option); timeframe `5m/15m/1h/1d`; range
+  `1D/1W/1M/3M/1Y`; on-demand fetch, pushed to the chart via a Livewire `chart-data` event.
+  Daily bars keyed by date; intraday shifted to IST wall-clock on the time axis.
+- **Charting**: TradingView **Lightweight Charts**, **vendored via npm/Vite** (not CDN) —
+  dynamically imported so it ships as a separate ~52kb-gzip lazy chunk loaded only on this
+  page (`resources/js/price-terminal.js`). Candles + volume pane, crosshair, dark theme.
+- **Coverage note**: works for cash/futures/index and active options; expired-option
+  symbols don't resolve (scrip master purges them — see the candle coverage finding below).
+- **Tests**: `PriceTerminalTest` (4). Full suite **531 passing** (only the PHPUnit-12 baseline fails).
+
 ## 2026-06-12 — MFE-2 Step B live + candle coverage finding
 
 **MFE/MAE candle source is live via SmartAPI Historical Data — verified end-to-end —

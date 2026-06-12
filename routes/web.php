@@ -106,6 +106,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         ->middleware('verified')
         ->name('oi-terminal');
 
+    // Price Terminal (MD-4 — Bloomberg-style candlestick terminal over SmartAPI historical)
+    Route::get('/terminal/price', \App\Livewire\Market\PriceTerminal::class)
+        ->middleware('verified')
+        ->name('price-terminal');
+
     // OI Replay (MD-3 Phase 4 — scrub a past session, reconstructed from stored captures)
     Route::get('/terminal/replay', \App\Livewire\Market\OiReplay::class)
         ->middleware('verified')

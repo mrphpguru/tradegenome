@@ -9,6 +9,7 @@ use App\Domain\MarketData\Contracts\MarketDataProvider;
 use App\Domain\MarketData\DTOs\Candle;
 use App\Domain\MarketData\DTOs\MarketInstrument;
 use App\Domain\MarketData\Enums\Timeframe;
+use App\Domain\MarketData\Models\InstrumentMaster;
 use App\Domain\MarketData\Services\InstrumentResolver;
 use Carbon\CarbonImmutable;
 use Throwable;
@@ -48,22 +49,39 @@ final class SmartApiMarketDataProvider implements MarketDataProvider
                 return [];
             }
 
-            $rows = $this->client->getCandleData(
-                $this->jwt(),
-                (string) $row->exchange,
-                (string) $row->instrument_token,
-                $this->interval($timeframe),
-                $from->format('Y-m-d H:i'),
-                $to->format('Y-m-d H:i'),
-            );
-
-            return $this->toCandles($rows);
+            return $this->candlesForRow($row, $from, $to, $timeframe);
         } catch (Throwable $e) {
             // Degrade to "no data" — MFE/MAE stays null and is retried later, never errors.
             report($e);
 
             return [];
         }
+    }
+
+    /**
+     * Candles for a known instrument-master row — the entry point for the price terminal,
+     * which has already picked the instrument (so no symbol re-resolution). Unlike the
+     * getCandles() seam this does NOT swallow errors: the terminal wants to surface
+     * "couldn't load" to the user.
+     *
+     * @return array<int, Candle>
+     */
+    public function candlesForRow(
+        InstrumentMaster $row,
+        CarbonImmutable $from,
+        CarbonImmutable $to,
+        Timeframe $timeframe,
+    ): array {
+        $rows = $this->client->getCandleData(
+            $this->jwt(),
+            (string) $row->exchange,
+            (string) $row->instrument_token,
+            $this->interval($timeframe),
+            $from->format('Y-m-d H:i'),
+            $to->format('Y-m-d H:i'),
+        );
+
+        return $this->toCandles($rows);
     }
 
     /** Historical-app session jwt, memoized per process. Login uses the historical key. */

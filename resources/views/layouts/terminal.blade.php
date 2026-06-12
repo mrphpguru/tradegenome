@@ -10,5 +10,6 @@
 </head>
 <body class="h-full bg-slate-950 font-sans text-[13px] text-slate-200 antialiased">
     {{ $slot }}
+    @stack('scripts')
 </body>
 </html>

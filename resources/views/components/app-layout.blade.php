@@ -74,6 +74,12 @@
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3.75 12h3l2.25-6 4.5 12 2.25-6h4.5"/>',
                 ],
                 [
+                    'label'  => 'Price Terminal',
+                    'href'   => route('price-terminal'),
+                    'active' => request()->routeIs('price-terminal'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3.75 19.5h16.5M6 16.5V9m4 7.5V5.25m4 11.25v-6m4 6V7.5"/>',
+                ],
+                [
                     'label'  => 'OI Terminal',
                     'href'   => route('oi-terminal'),
                     'active' => request()->routeIs('oi-terminal') && ! request()->routeIs('oi-terminal.replay'),

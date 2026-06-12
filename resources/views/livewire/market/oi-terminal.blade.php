@@ -15,6 +15,7 @@
             </div>
         </div>
         <div class="flex items-center gap-3">
+            <a href="{{ route('price-terminal') }}" class="rounded-md bg-slate-800/70 px-3 py-1 text-xs font-medium text-slate-300 hover:bg-slate-700 hover:text-white">Price →</a>
             <a href="{{ route('oi-terminal.replay', ['instrument' => $instrument]) }}" class="rounded-md bg-slate-800/70 px-3 py-1 text-xs font-medium text-slate-300 hover:bg-slate-700 hover:text-white">↻ Replay</a>
             @if ($view)
                 <span class="flex items-center gap-2 rounded-md bg-slate-800/70 px-3 py-1 text-xs font-medium text-slate-300">
