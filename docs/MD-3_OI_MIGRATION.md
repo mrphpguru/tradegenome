@@ -146,10 +146,38 @@ when this OI structure appears"), per `docs/phase4.md`.
   Replay** at the exact moment). Dev: NIFTY "Put Writing Dominant" 14 occ / 77% close-win.
 - Tests: `PatternDetectionTest`.
 
+## Phase 4D — Research Scorecard — SHIPPED 2026-06-12
+
+TradeGenome's own report card — "can the market interpretation be trusted?" — per
+`docs/phase4d.md`. One place that evaluates the accuracy of every intelligence system.
+
+- **Pattern category tagging** unifies alerts into the pattern dataset (no separate alert
+  table): `PatternDefinition` gains a `category` (`structure | flow | alert`). The four
+  classifications are `structure`; four **new alert-category patterns** were added —
+  `Fresh Put Wall`, `Fresh Call Wall` (adaptive CE/PE OI-addition alerts), `ATM Shift
+  Up/Down` (≥1-strike ATM migration); the composite wall/flow patterns stay `flow`.
+  Re-run `market:detect-patterns` after changing the library (dev: 1562 occurrences,
+  incl. Fresh Call Wall 254 / Fresh Put Wall 169 / ATM Shift Down 211 / Up 38).
+- `IntelligenceScorecard` — derive-on-read aggregator. Per-category directional accuracy
+  (Correct ÷ scored over that category's occurrences) → a **transparent weighted
+  Intelligence Score**: Commentary 30 / Pattern 30 / Alert 20 / Structure 20 (weights are
+  normalized over present components, so a missing category never zeroes the score). Also:
+  commentary correct/incorrect/flat, **confidence calibration** (buckets 50–60…90–100,
+  accuracy per bucket — does higher confidence actually pay off?), pattern rows ranked by
+  close-win (min 5 samples) with direction-adjusted expectancy, alert + structure tables,
+  and a monthly accuracy **trend**.
+- **Research Scorecard page** `/admin/terminal/research` (`OiResearch`, dark, sidebar):
+  executive metric cards + score-formula breakdown, commentary calibration bars, and the
+  pattern/alert/structure/trend tables. Instrument tabs (All + per-underlying). **CSV
+  export** of the full commentary series via `streamDownload` (PDF later).
+- Tests: `IntelligenceScorecardTest` (category weighting + min-sample filter).
+
+> **Owner directive (2026-06-12):** after 4D, *pause major feature dev* and analyze the
+> research output — the moat is validated market intelligence backed by historical
+> evidence, not more streaming. KN-3 stays deferred until the scorecard has been read in anger.
+
 ## Remaining (owner priority)
 
-- **Phase 4D — Research Scorecard** (commentary + alert + pattern + structure accuracy in
-  one dashboard — the internal report card).
 - **Phase 5 — KN-3 websocket** (finer replay frames + live ticks).
 - **Phase 6 — LLM commentary** (Claude/OpenAI behind the `CommentaryEngine` interface).
 

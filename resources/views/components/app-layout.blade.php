@@ -97,6 +97,12 @@
                     'active' => request()->routeIs('oi-terminal.patterns'),
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3.75 6h16.5M3.75 12h16.5M3.75 18h16.5M7.5 3v18"/>',
                 ],
+                [
+                    'label'  => 'Research Scorecard',
+                    'href'   => route('oi-terminal.research'),
+                    'active' => request()->routeIs('oi-terminal.research'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>',
+                ],
             ],
         ],
         [

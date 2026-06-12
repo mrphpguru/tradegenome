@@ -121,6 +121,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         ->middleware('verified')
         ->name('oi-terminal.patterns');
 
+    // Research Scorecard (MD-3 Phase 4D — TradeGenome's own intelligence report card)
+    Route::get('/terminal/research', \App\Livewire\Market\OiResearch::class)
+        ->middleware('verified')
+        ->name('oi-terminal.research');
+
     // Portfolio Calendar (Phase CAL-1A)
     Route::view('/calendar', 'admin.calendar.index')
         ->middleware('verified')

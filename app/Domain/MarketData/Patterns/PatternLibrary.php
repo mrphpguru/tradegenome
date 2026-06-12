@@ -20,22 +20,42 @@ final class PatternLibrary
             new PatternDefinition('Bullish Expansion', 'bull',
                 'Both walls migrate up — the range is shifting higher.',
                 ['Support wall up', 'Resistance wall up'],
-                fn ($v) => $v->structure->classification === 'Bullish Expansion'),
+                fn ($v) => $v->structure->classification === 'Bullish Expansion', 'structure'),
 
             new PatternDefinition('Bearish Expansion', 'bear',
                 'Both walls migrate down — the range is shifting lower.',
                 ['Support wall down', 'Resistance wall down'],
-                fn ($v) => $v->structure->classification === 'Bearish Expansion'),
+                fn ($v) => $v->structure->classification === 'Bearish Expansion', 'structure'),
 
             new PatternDefinition('Bullish Compression', 'bull',
                 'Range compressing with a bullish lean (support firming under price).',
                 ['Range compressing', 'Net bias positive'],
-                fn ($v) => $v->structure->classification === 'Bullish Compression'),
+                fn ($v) => $v->structure->classification === 'Bullish Compression', 'structure'),
 
             new PatternDefinition('Bearish Compression', 'bear',
                 'Range compressing with a bearish lean (resistance capping price).',
                 ['Range compressing', 'Net bias negative'],
-                fn ($v) => $v->structure->classification === 'Bearish Compression'),
+                fn ($v) => $v->structure->classification === 'Bearish Compression', 'structure'),
+
+            new PatternDefinition('Fresh Put Wall', 'bull',
+                'A significant fresh PE OI surge appeared (new support being written).',
+                ['Adaptive PE OI-addition alert fired'],
+                fn ($v) => $v->alerts->contains(fn ($a) => $a->type === 'OI addition' && $a->side === 'PE'), 'alert'),
+
+            new PatternDefinition('Fresh Call Wall', 'bear',
+                'A significant fresh CE OI surge appeared (new resistance being written).',
+                ['Adaptive CE OI-addition alert fired'],
+                fn ($v) => $v->alerts->contains(fn ($a) => $a->type === 'OI addition' && $a->side === 'CE'), 'alert'),
+
+            new PatternDefinition('ATM Shift Up', 'bull',
+                'The ATM strike migrated up by at least one strike.',
+                ['ATM shift ≥ 1 strike up'],
+                fn ($v) => ($v->structure->atmShift ?? 0) >= $step($v), 'alert'),
+
+            new PatternDefinition('ATM Shift Down', 'bear',
+                'The ATM strike migrated down by at least one strike.',
+                ['ATM shift ≥ 1 strike down'],
+                fn ($v) => ($v->structure->atmShift ?? 0) <= -$step($v), 'alert'),
 
             new PatternDefinition('Resistance Migration Up', 'bull',
                 'Call writers retreat higher — the resistance wall moves up.',

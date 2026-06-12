@@ -18,6 +18,7 @@ final readonly class PatternDefinition
         public string $description,
         public array $conditions,
         public Closure $matcher,
+        public string $category = 'flow', // structure | flow | alert (for the research scorecard)
     ) {}
 
     public function matches(OiMigrationView $view): bool
