@@ -2,6 +2,41 @@
 
 Short, dated notes marking meaningful checkpoints. Newest first.
 
+## 2026-06-12 — MFE-2 Step A: SmartAPI historical-candle provider (built, dark)
+
+**The candle seam now has a real implementation behind it — MFE/MAE is one key
+away from going live on past trades.** Built fake-tested / live-the-moment-the-key-
+lands, the same pattern as SA-2b.
+
+- **`SmartApiMarketDataProvider`** (`app/Domain/MarketData/Providers/`) implements the
+  `MarketDataProvider` candle seam against SmartAPI `getCandleData` (the low-level call
+  already existed on `SmartApiClient`). SmartAPI-pinned: resolves a `source='smartapi'`
+  token and reuses a SmartAPI session directly (NOT via `BrokerFeedManager`, whose
+  `provider()` follows `brokerfeed.default` = Kotak). Returns `[]` on any miss so MFE/MAE
+  degrades to null and never errors. Timeframe→interval map; rows→`Candle` DTOs (bcmath).
+- **Source-aware resolution**: `InstrumentResolver::resolveInstrument(symbol, market, ref,
+  source)` — non-breaking (`resolve()` delegates with `source=null`). Required now that
+  Kotak (`source='kotak'`, lowercase `nse_fo`) and SmartAPI (`source='smartapi'`, uppercase
+  `NSE/NFO`) instruments coexist; pinning stops a candle call grabbing the wrong token.
+- **Config-switched binding** in `DomainServiceProvider::register()`:
+  `config('marketdata.candle.provider')` = `fake` (default, dark) | `smartapi`. Plus
+  `candle.smartapi_user_id`. `.env` keys added.
+- **Instruments loaded**: `instruments:sync` imported **123,903** SmartAPI rows alongside
+  the **177,097** Kotak rows.
+- **Tests**: 4 new (`SmartApiMarketDataProviderTest`: map candles, empty-on-unresolved,
+  source-pinning ignores Kotak token, binding switch). Full suite **526 passing** (only the
+  documented PHPUnit-12 `ExecutionStateMachineTest` baseline fails). Dev binding confirmed `fake`.
+
+**Architecture decision recorded same day** (`docs/expirycockpit.md`): the proposed
+Expiry Cockpit is deferred to Phase 11/12 and reframed from market-analysis to
+*expiry-day execution intelligence*; MFE/MAE (this work) is its prerequisite.
+
+**Next — Step B (live, no code change)**: `php artisan smartapi:probe-candles` to confirm
+the **Historical Data** key tier; then set `MARKETDATA_CANDLE_PROVIDER=smartapi` +
+`MARKETDATA_CANDLE_USER_ID` + the key. Then a throttled backfill command (MFE-3) and review/
+replay display. Known risk: historical candles for **expired option** contracts may be
+sparse — validate first on a futures/cash trade.
+
 ## 2026-06-07 — Broker feed live + Market Data seam (MFE/MAE)
 
 **The trading day can now flow from broker → execution, and the market-data

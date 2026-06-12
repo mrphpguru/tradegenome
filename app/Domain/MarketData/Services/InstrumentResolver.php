@@ -21,23 +21,38 @@ final class InstrumentResolver
 
     public function resolve(StrategyExecution $execution): ?InstrumentMaster
     {
-        $symbol = (string) $execution->symbol;
         $reference = $execution->opened_at
             ? CarbonImmutable::parse($execution->opened_at)
             : CarbonImmutable::now();
 
-        $parsed = $this->parser->parse($symbol, $reference);
-        if ($parsed !== null) {
-            return $this->resolveOption($parsed);
-        }
-
-        return $this->resolveBySymbol($symbol, $execution->market);
+        return $this->resolveInstrument((string) $execution->symbol, $execution->market, $reference);
     }
 
-    private function resolveOption(ParsedSymbol $parsed): ?InstrumentMaster
+    /**
+     * Resolve from a bare symbol + market (the MarketInstrument seam). $source pins
+     * to one instrument-master origin ('smartapi' | 'kotak') — required now that both
+     * coexist, so e.g. a SmartAPI candle call never picks up a Kotak token. A null
+     * source preserves the original, source-agnostic behavior.
+     */
+    public function resolveInstrument(
+        string $symbol,
+        ?Market $market,
+        CarbonImmutable $reference,
+        ?string $source = null,
+    ): ?InstrumentMaster {
+        $parsed = $this->parser->parse($symbol, $reference);
+        if ($parsed !== null) {
+            return $this->resolveOption($parsed, $source);
+        }
+
+        return $this->resolveBySymbol($symbol, $market, $source);
+    }
+
+    private function resolveOption(ParsedSymbol $parsed, ?string $source = null): ?InstrumentMaster
     {
         return InstrumentMaster::query()
             ->where('is_active', true)
+            ->when($source !== null, fn ($q) => $q->where('source', $source))
             ->where('exchange', $this->derivativeSegment($parsed->exchange))
             ->where('name', $parsed->underlying)
             ->where('option_type', $parsed->optType === 'CALL' ? 'CE' : 'PE')
@@ -46,9 +61,12 @@ final class InstrumentResolver
             ->first();
     }
 
-    private function resolveBySymbol(string $symbol, ?Market $market): ?InstrumentMaster
+    private function resolveBySymbol(string $symbol, ?Market $market, ?string $source = null): ?InstrumentMaster
     {
-        $query = InstrumentMaster::query()->where('is_active', true)->where('symbol', $symbol);
+        $query = InstrumentMaster::query()
+            ->where('is_active', true)
+            ->where('symbol', $symbol)
+            ->when($source !== null, fn ($q) => $q->where('source', $source));
 
         if ($market !== null) {
             $query->where('exchange', strtoupper($market->value));

@@ -28,6 +28,7 @@ use App\Domain\Journal\Repositories\Contracts\JournalEntryRepository;
 use App\Domain\Journal\Repositories\Eloquent\EloquentJournalEntryRepository;
 use App\Domain\MarketData\Contracts\MarketDataProvider;
 use App\Domain\MarketData\Providers\FakeMarketDataProvider;
+use App\Domain\MarketData\Providers\SmartApiMarketDataProvider;
 use App\Domain\MarketData\Services\SmartApiScripMasterSource;
 use App\Domain\Preparation\Repositories\Contracts\PreparationRepository;
 use App\Domain\Preparation\Repositories\Eloquent\EloquentPreparationRepository;
@@ -48,10 +49,6 @@ class DomainServiceProvider extends ServiceProvider
         // Legacy Trades module (still active until cutover)
         TradeRepository::class               => EloquentTradeRepository::class,
         JournalEntryRepository::class        => EloquentJournalEntryRepository::class,
-
-        // Historical-candle seam (MFE/MAE Consumer #1). Fake = no data until a real
-        // candle provider lands (SmartAPI Historical key / vendor); degrades to null.
-        MarketDataProvider::class            => FakeMarketDataProvider::class,
 
         // Live-quote seam (KN-2). Kotak supplies live quotes via the sidecar.
         \App\Domain\MarketData\Contracts\MarketQuoteProvider::class
@@ -115,6 +112,16 @@ class DomainServiceProvider extends ServiceProvider
             secret: (string) config('brokerfeed.kotakneo.sidecar_secret'),
             timeout: (int) config('brokerfeed.kotakneo.timeout', 20),
         ));
+
+        // Historical-candle seam (MFE/MAE Consumer #1) — config-switched. 'fake' returns
+        // no data (MFE/MAE degrades to null) until the SmartAPI Historical key is live;
+        // 'smartapi' fetches real candles. Resolved lazily so the switch honors runtime config.
+        $this->app->bind(
+            MarketDataProvider::class,
+            fn ($app) => config('marketdata.candle.provider') === 'smartapi'
+                ? $app->make(SmartApiMarketDataProvider::class)
+                : $app->make(FakeMarketDataProvider::class),
+        );
 
         // Active feed provider — chosen by config('brokerfeed.default'). Resolved
         // lazily (config read at first resolve, not at register) so the switch is

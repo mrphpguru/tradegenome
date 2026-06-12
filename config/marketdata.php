@@ -27,6 +27,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Historical-candle source (MFE/MAE seam — MFE-2)
+    |--------------------------------------------------------------------------
+    | Which MarketDataProvider backs ComputeExecutionExcursionAction. 'fake' returns
+    | no candles (MFE/MAE degrades to null) — the safe default until the SmartAPI
+    | Historical Data key is confirmed (run `php artisan smartapi:probe-candles`).
+    | 'smartapi' uses live getCandleData. smartapi_user_id is the single-tenant
+    | broker-account owner whose SmartAPI session fetches the (global) candles.
+    */
+    'candle' => [
+        'provider'         => env('MARKETDATA_CANDLE_PROVIDER', 'fake'), // fake | smartapi
+        'smartapi_user_id' => env('MARKETDATA_CANDLE_USER_ID'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Bhavcopy EOD backfill (MD-2 ③)
     |--------------------------------------------------------------------------
     | Historical (EOD) option-chain OI from free exchange bhavcopy archives, written
