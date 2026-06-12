@@ -33,4 +33,18 @@ final class MarketSession
 
         return $now->format('H:i') >= $open && $now->format('H:i') <= $close;
     }
+
+    /** Length of a session's trading window in minutes (null for an unknown session key). */
+    public function sessionMinutes(string $session): ?int
+    {
+        $window = self::WINDOWS[$session] ?? null;
+        if ($window === null) {
+            return null;
+        }
+
+        [$open, $close] = $window;
+
+        return (int) CarbonImmutable::createFromFormat('H:i', $open)
+            ->diffInMinutes(CarbonImmutable::createFromFormat('H:i', $close));
+    }
 }

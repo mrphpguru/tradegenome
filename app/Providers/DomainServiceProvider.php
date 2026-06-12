@@ -16,6 +16,9 @@ use App\Domain\BrokerFeed\Repositories\Eloquent\EloquentBrokerSessionRepository;
 use App\Domain\BrokerFeed\Services\BrokerFeedManager;
 use App\Domain\BrokerImport\Decryption\Contracts\ContractNoteDecryptor;
 use App\Domain\BrokerImport\Decryption\PdftotextDecryptor;
+use App\Domain\Dataset\Catalog\DatabaseDatasetCatalog;
+use App\Domain\Dataset\Contracts\DatasetCatalog;
+use App\Domain\Dataset\DatasetGateway;
 use App\Domain\Evidence\Repositories\Contracts\EvidenceRepository;
 use App\Domain\Evidence\Repositories\Eloquent\EloquentEvidenceRepository;
 use App\Domain\Execution\Repositories\Contracts\ExecutionGroupRepository;
@@ -141,6 +144,15 @@ class DomainServiceProvider extends ServiceProvider
                 ? $app->make(KotakNeoExecutionFetcher::class)
                 : $app->make(SmartApiExecutionFetcher::class),
         );
+
+        // Dataset Explorer (SSOT read facade). Readers are wired in Phase 3; the gateway
+        // is bound now with the registry-backed catalog so catalog()/describe()/coverage()/
+        // has() resolve. An empty reader map means read() throws until Phase 3.
+        $this->app->bind(DatasetCatalog::class, DatabaseDatasetCatalog::class);
+        $this->app->singleton(DatasetGateway::class, fn ($app) => new DatasetGateway(
+            readers: [],
+            catalog: $app->make(DatasetCatalog::class),
+        ));
     }
 
     public function boot(): void

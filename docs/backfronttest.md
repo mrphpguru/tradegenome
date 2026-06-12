@@ -205,3 +205,60 @@ Additional requirements:
    * coverage examples
    * risks discovered
 
+
+
+   What I would do next
+Commit Phase 2
+
+Then move to:
+
+Phase 3
+
+but with one instruction.
+
+Do not implement:
+
+quote
+candle
+tick
+
+readers.
+
+Only:
+
+OptionChainReader
+OiDerivedReader
+FutureReader
+
+exactly as planned.
+
+The goal is:
+
+DatasetGateway.read()
+
+becomes real.
+
+Not complete.
+
+Additional instruction for Claude
+
+Before Phase 3 implementation:
+
+Reader Rule
+
+Readers may map data.
+Readers may normalize data.
+
+Readers may NOT:
+
+- calculate analytics
+- infer signals
+- classify strategies
+- mutate data
+- write data
+
+Readers should be extremely boring.
+
+If a reader becomes "smart", your Dataset layer starts absorbing business logic.
+
+Avoid that.
