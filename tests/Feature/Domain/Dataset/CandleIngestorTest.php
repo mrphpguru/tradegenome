@@ -1,0 +1,78 @@
+<?php
+
+namespace Tests\Feature\Domain\Dataset;
+
+use App\Domain\Dataset\DTOs\TimeWindow;
+use App\Domain\Dataset\Enums\Granularity;
+use App\Domain\Dataset\Services\CandleIngestor;
+use App\Domain\MarketData\Models\InstrumentMaster;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class CandleIngestorTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function fakeSmartApi(): void
+    {
+        config(['brokerfeed.smartapi.totp_secret' => 'JBSWY3DPEHPK3PXP']);
+        Http::fake([
+            '*loginByPassword' => Http::response(['status' => true, 'data' => ['jwtToken' => 'jwt']]),
+            '*getCandleData' => Http::response(['status' => true, 'data' => [
+                ['2026-06-10T00:00:00+05:30', 100, 105, 99, 103, 1000],
+                ['2026-06-11T00:00:00+05:30', 103, 108, 102, 107, 1200],
+            ]]),
+        ]);
+    }
+
+    private function reliance(): InstrumentMaster
+    {
+        return InstrumentMaster::create([
+            'source' => 'smartapi', 'exchange' => 'NSE', 'instrument_token' => '2885',
+            'symbol' => 'RELIANCE-EQ', 'name' => 'RELIANCE', 'instrument_type' => 'EQ',
+            'expiry_date' => null, 'is_active' => true,
+        ]);
+    }
+
+    public function test_ingests_upserts_and_registers_the_candle_dataset(): void
+    {
+        $this->fakeSmartApi();
+        $window = new TimeWindow(
+            CarbonImmutable::parse('2026-06-09'),
+            CarbonImmutable::parse('2026-06-12'),
+            Granularity::D1,
+        );
+
+        $count = app(CandleIngestor::class)->ingest($this->reliance(), Granularity::D1, $window);
+
+        $this->assertSame(2, $count);
+        $this->assertDatabaseCount('market_candles', 2);
+        $this->assertDatabaseHas('market_candles', [
+            'instrument' => 'RELIANCE', 'source' => 'smartapi_historical',
+            'granularity' => 'd1', 'segment' => 'nse_fo', 'contract_expiry' => '', 'close' => 107,
+        ]);
+        // The candle dataset is registered in the catalog with real coverage.
+        $this->assertDatabaseHas('datasets', [
+            'kind' => 'candle', 'instrument' => 'RELIANCE',
+            'source' => 'smartapi_historical', 'granularity' => 'd1', 'point_count' => 2,
+        ]);
+    }
+
+    public function test_re_ingesting_the_same_window_is_idempotent(): void
+    {
+        $this->fakeSmartApi();
+        $window = new TimeWindow(
+            CarbonImmutable::parse('2026-06-09'),
+            CarbonImmutable::parse('2026-06-12'),
+            Granularity::D1,
+        );
+        $row = $this->reliance();
+
+        app(CandleIngestor::class)->ingest($row, Granularity::D1, $window);
+        app(CandleIngestor::class)->ingest($row, Granularity::D1, $window);
+
+        $this->assertDatabaseCount('market_candles', 2); // upsert, not duplicate
+    }
+}
