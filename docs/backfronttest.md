@@ -262,3 +262,133 @@ Readers should be extremely boring.
 If a reader becomes "smart", your Dataset layer starts absorbing business logic.
 
 Avoid that.
+
+
+
+
+
+FutureReader Design Is Correct
+
+I actually like:
+
+price snapshot
+    ↓
+degenerate Bar
+
+for now.
+
+Because the future reader's job is:
+
+normalize
+
+not:
+
+invent candles
+
+When the candle store arrives in Phase 5, the implementation can change behind the interface.
+
+Consumers won't care.
+
+That means the abstraction is working.
+
+Do NOT Add Commentary Scores
+
+I would reject:
+
+bull_score
+bear_score
+headline
+
+inside OiFrame.
+
+Reason:
+
+Those are not market data.
+
+Those are:
+
+analytics output
+
+or
+
+commentary output
+
+which belong elsewhere.
+
+Dataset should remain:
+
+market facts
+
+not:
+
+market interpretation
+
+Keep the boundary clean.
+
+Phase 4 Objective
+
+Phase 4 is not a feature phase.
+
+It is an architecture protection phase.
+
+I would tell Claude:
+
+Commit Phase 3.
+
+Proceed with Phase 4.
+
+Priority order:
+
+Architectural Guard
+DatasetPrecondition
+ReplayFrameStream (minimal)
+Integration Tests
+
+Additional requirements:
+
+The architectural guard is the most important deliverable.
+The guard must fail if a future consumer imports:
+OptionChainCapture
+OptionChainStrike
+Dataset storage models
+MD-3 analytics services
+DatasetGateway must remain the only legal read path.
+ReplayFrameStream should remain a dumb merge.
+No analytics.
+No inference.
+No signal generation.
+
+DatasetPrecondition should only answer:
+"Do we have enough data to proceed?"
+
+It should never decide:
+"Is this strategy valid?"
+
+Stop after Phase 4 and present:
+
+integration architecture
+guard implementation
+replay stream design
+test results
+new risks discovered
+One Additional Check
+
+Before Phase 4 finishes, ask Claude to demonstrate:
+
+FakeBacktestConsumer
+
+Example:
+
+FakeBacktestConsumer
+        ↓
+DatasetGateway
+        ↓
+Readers
+
+and prove that:
+
+FakeBacktestConsumer
+
+cannot compile if it bypasses DatasetGateway.
+
+That will validate the SSOT concept.
