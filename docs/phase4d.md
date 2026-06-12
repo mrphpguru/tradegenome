@@ -1,182 +1,141 @@
-I would not  to immediately pull per-instrument numbers yet.
+Proceed with capture cadence and data collection infrastructure, not new intelligence features.
 
-Based on the scorecard output you already shared, there is a more important observation:
+The goal for the next phase is dataset quality, not model complexity.
 
-The scorecard is exposing a dataset problem, not an intelligence problem
+Current evidence shows:
 
-You currently have:
+* Trending Down = 100%
+* Range Bound = 42%
 
-Overall Intelligence: 89
+Therefore the primary bottleneck is regime coverage.
 
-Commentary: 97
-Pattern: 87
-Alert: 74
-Structure: 97
+We need:
 
-But almost all the evidence comes from:
+1. Trending Up sessions
+2. Range Bound sessions
+3. Volatile sessions
+4. Low Volatility sessions
 
-2026-06
-signals=249
+before drawing conclusions about intelligence quality.
 
-effectively one dominant market regime.
+---
 
-That means:
+### Capture Requirements
 
-High score
-≠
-Validated intelligence
+Continue storing:
 
-It means:
+* Option chain captures
+* Baselines
+* Commentary snapshots
+* Pattern occurrences
+* Validation outcomes
 
-High score
-+
-Limited market conditions
-What I would ask Claude next
+for every supported instrument.
 
-Instead of:
+---
 
-Show me NIFTY
-Show me BANKNIFTY
-Show me CRUDE
+### Coverage Dashboard
 
-I would ask:
+Add a small section to Research Scorecard:
 
-Regime Breakdown
-
-Add:
-
-Market Regime
-
-classification:
-
-Trending Up
-Trending Down
-Range Bound
-Volatile
-Low Volatility
-
-Then score:
-
-Regime	Signals	Accuracy
-Trending Up	120	68%
-Trending Down	240	91%
-Range Bound	95	42%
-
-This immediately tells you where the intelligence actually works.
-
-Why this matters
-
-Right now your scorecard appears to be saying:
-
-TradeGenome is excellent
-
-But what it may actually be saying is:
-
-TradeGenome is excellent
-during bearish trend days
-
-Those are very different conclusions.
-
-The next question I'd ask
-
-For the patterns:
-
-Bullish Compression 75%
-Put Writing Dominant 77%
-
-I want:
-
-Occurrences:
-14
-
-or
-
-Occurrences:
-1400
-
-The confidence in those statistics is completely different.
-
-Add:
-
-Statistical Confidence
+Market Regime Coverage
 
 Example:
 
+Trending Up:
+3 sessions
+
+Trending Down:
+8 sessions
+
+Range Bound:
+2 sessions
+
+Volatile:
+1 session
+
+Low Volatility:
+0 sessions
+
+The objective is to see where data is missing.
+
+---
+
+### Minimum Research Thresholds
+
+Before trusting any metric:
+
 Pattern:
-Put Writing Dominant
+Minimum 50 occurrences
 
-Occurrences:
-14
+Regime:
+Minimum 20 sessions
 
-Win Rate:
-77%
+Confidence Bucket:
+Minimum 30 scored signals
 
-Confidence:
-LOW
+Display warnings when thresholds are not met.
 
-versus
+Example:
 
-Occurrences:
-1400
+"Low statistical confidence: only 4 sessions recorded."
 
-Confidence:
-HIGH
-The real moat emerging
+---
 
-What excites me most isn't:
+### Cross-Instrument Capture
 
-OI Terminal
-Replay
-Pattern Library
+Ensure cadence runs for:
 
-It's this:
+* NIFTY
+* BANKNIFTY
+* FINNIFTY
+* MCX CRUDEOIL
+* MCX NATURALGAS
 
-TradeGenome can now falsify its own ideas.
+I want regime diversity from multiple markets.
 
-Very few trading tools do that.
+---
 
-Most platforms say:
+### Data Retention
 
-Support shifted.
-Bullish.
+Do not purge captures.
 
-TradeGenome can now ask:
+Historical data is now a strategic asset.
 
-Historically,
-when support shifted,
-did bullish continuation actually occur?
+The value of TradeGenome compounds as the archive grows.
 
-That is a completely different category of product.
+---
 
-Before KN-3
+### Next Analysis Goal
 
-My roadmap would now be:
+After 20+ sessions across multiple regimes:
 
-Current State
--------------
-OI Terminal
-Replay
-Validation
-Pattern Library
-Research Scorecard
+Re-run:
 
-Next
-----
-Market Regime Analytics
-Statistical Confidence
-Pattern Decay Analysis
-Cross-Instrument Comparison
+* Commentary Accuracy
+* Pattern Accuracy
+* Alert Accuracy
+* Structure Accuracy
 
-Then
-----
-KN-3 Websocket
+and compare by regime.
 
-Then
-----
-LLM Commentary
+I want answers like:
 
-Because every one of those research features increases the quality of the intelligence.
+Bullish Compression
 
-KN-3 only increases the speed of the data.
+Trending Up:
+72%
 
-For TradeGenome's long-term vision, validated intelligence is the bigger asset.
+Trending Down:
+31%
+
+Range Bound:
+48%
+
+That is the level of evidence we should aim for.
+
+---
+
+Do not spend significant effort on KN-3 or LLM commentary until regime coverage improves.
+
+The fastest way to improve TradeGenome today is collecting more diverse market data.

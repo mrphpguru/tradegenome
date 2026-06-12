@@ -2,6 +2,7 @@
 
 namespace App\Domain\MarketData\Services;
 
+use App\Domain\MarketData\Models\OptionChainCapture;
 use App\Domain\MarketData\Models\OptionChainPatternOccurrence;
 use App\Domain\MarketData\Patterns\PatternLibrary;
 use Illuminate\Support\Collection;
@@ -22,7 +23,14 @@ final class IntelligenceScorecard
     /** Statistical-confidence tiers by occurrence count — a 77% on n=14 is not a 77% on n=1400. */
     private const TIER_HIGH = 100;
 
-    private const TIER_MEDIUM = 30;
+    private const TIER_MEDIUM = 50; // = the pattern trust floor; Medium+ means "enough to weigh"
+
+    /** Minimum sample before a metric is trustworthy (research thresholds, per docs/phase4d.md). */
+    public const THRESHOLDS = [
+        'pattern_occurrences' => 50,
+        'regime_sessions' => 20,
+        'confidence_bucket_scored' => 30,
+    ];
 
     public function __construct(
         private readonly CommentaryValidation $validation,
@@ -64,9 +72,39 @@ final class IntelligenceScorecard
             'alertRows' => $summary->filter(fn ($p) => in_array($p['name'], $byCategory->get('alert', []), true))->sortByDesc('occurrences')->values(),
             'structureRows' => $summary->filter(fn ($p) => in_array($p['name'], $byCategory->get('structure', []), true))->sortByDesc('occurrences')->values(),
             'regimes' => $this->regimeBreakdown($instrument),
+            'coverage' => $this->regimeCoverage($instrument),
             'trend' => $this->trend($outcomes),
             'minSample' => self::MIN_SAMPLE,
+            'thresholds' => self::THRESHOLDS,
         ];
+    }
+
+    /**
+     * How many distinct sessions (instrument × trading day) have been captured in each
+     * regime — the coverage map that shows where data is still missing. Counts every
+     * captured session, not just those with commentary.
+     *
+     * @return array<int, array{regime: string, sessions: int, sufficient: bool}>
+     */
+    private function regimeCoverage(?string $instrument): array
+    {
+        $sessions = OptionChainCapture::query()
+            ->where('source', 'kotak')->whereNotNull('future_ref')
+            ->when($instrument, fn ($q) => $q->where('underlying', $instrument))
+            ->selectRaw('underlying, date(captured_at) as d')->distinct()->get();
+
+        $counts = array_fill_keys(RegimeClassifier::REGIMES, 0);
+        foreach ($sessions as $s) {
+            $regime = $this->regimes->classify($s->underlying, $s->d);
+            $counts[$regime] = ($counts[$regime] ?? 0) + 1;
+        }
+
+        $rows = [];
+        foreach ($counts as $regime => $n) {
+            $rows[] = ['regime' => $regime, 'sessions' => $n, 'sufficient' => $n >= self::THRESHOLDS['regime_sessions']];
+        }
+
+        return $rows;
     }
 
     /** Statistical confidence in a row's win rate, by sample size. */

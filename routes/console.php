@@ -38,3 +38,14 @@ Schedule::command('market:snapshot-commentary')
     ->timezone('Asia/Kolkata')
     ->withoutOverlapping()
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
+
+// MD-3 Phase 4C/4D: after all markets close (post-MCX), record pattern occurrences with
+// their now-complete forward outcomes so the research archive compounds hands-off. The
+// command is idempotent per (instrument, capture, pattern) and re-patches partial earlier
+// days. Same enable flag — dormant until MARKETDATA_CAPTURE_ENABLED=true.
+Schedule::command('market:detect-patterns')
+    ->weekdays()
+    ->dailyAt('23:50')
+    ->timezone('Asia/Kolkata')
+    ->withoutOverlapping()
+    ->when(fn () => (bool) config('marketdata.capture.enabled'));

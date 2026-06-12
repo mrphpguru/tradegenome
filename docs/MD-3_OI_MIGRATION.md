@@ -190,6 +190,30 @@ can't masquerade as validated intelligence:
 - Tests: `RegimeClassifierTest` (label logic + breakdown ordering), `IntelligenceScorecardTest`
   (tier assertion). Next per owner roadmap: Pattern Decay Analysis, Cross-Instrument Comparison.
 
+### Phase 4D++ — Dataset quality over model complexity (2026-06-12)
+
+Owner directive (`docs/phase4d.md`): the bottleneck is **regime coverage, not intelligence**.
+Build data-collection infrastructure, not features. Shipped:
+
+- **Hands-off accumulation** — `market:detect-patterns` now runs on the scheduler nightly
+  (23:50 IST, after MCX close, gated by `MARKETDATA_CAPTURE_ENABLED`), so pattern occurrences
+  + forward outcomes compound each day without manual runs (idempotent; re-patches partials).
+  Joins the existing 5-min capture + 15-min commentary-snapshot cron.
+- **FINNIFTY added** to the capture + backfill watch sets (NSE FUTIDX) for regime diversity.
+  Watch set is now NIFTY, BANKNIFTY, FINNIFTY, SENSEX (NSE/BSE) + NATURALGAS, CRUDEOIL (MCX).
+- **Coverage Dashboard** on the scorecard — `IntelligenceScorecard::regimeCoverage()` counts
+  distinct captured sessions (instrument × day) per regime; the page shows a card grid with a
+  "need N more" flag against the **≥20-sessions** floor. Live: 0 Trending-Up, 0 Volatile — the
+  gaps are now explicit. **Research thresholds** (`THRESHOLDS`: pattern ≥50 occ, regime ≥20
+  sessions, confidence bucket ≥30 scored) drive warnings across the page; the statistical-
+  confidence tier floor moved to 50 (Medium+ = enough to weigh). Thin confidence buckets are
+  flagged with `*`.
+- **Retention** — captures are never purged (the only delete is an idempotent same-key bhavcopy
+  re-import upsert); historical data is treated as a compounding strategic asset.
+- Tests: `IntelligenceScorecardTest` regime-coverage test (+ existing tier). 42 MarketData green.
+  Re-run analysis after 20+ sessions across regimes; the goal is per-regime pattern accuracy
+  (e.g. "Bullish Compression: Trending Up 72% / Trending Down 31% / Range Bound 48%").
+
 > **Owner directive (2026-06-12):** after 4D, *pause major feature dev* and analyze the
 > research output — the moat is validated market intelligence backed by historical
 > evidence, not more streaming. KN-3 stays deferred until the scorecard has been read in anger.

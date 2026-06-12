@@ -20,6 +20,7 @@ return [
             ['name' => 'CRUDEOIL',   'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx'],
             ['name' => 'NIFTY',      'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse'],
             ['name' => 'BANKNIFTY',  'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse'],
+            ['name' => 'FINNIFTY',   'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse'],
             ['name' => 'SENSEX',     'opt' => 'bse_fo', 'fut' => ['bse_fo', 'IF'],     'session' => 'nse'],
         ],
     ],
@@ -35,7 +36,7 @@ return [
     */
     'backfill' => [
         'underlyings' => [
-            'NIFTY' => 'nse', 'BANKNIFTY' => 'nse', 'SENSEX' => 'bse',
+            'NIFTY' => 'nse', 'BANKNIFTY' => 'nse', 'FINNIFTY' => 'nse', 'SENSEX' => 'bse',
             'NATURALGAS' => 'mcx', 'CRUDEOIL' => 'mcx',
         ],
         'sources' => [

@@ -71,4 +71,25 @@ class IntelligenceScorecardTest extends TestCase
         $this->assertSame(1.0, $row['expectancy']); // bull → +avgClose
         $this->assertSame('Low', $row['tier']);     // 6 occ → Low statistical confidence
     }
+
+    public function test_regime_coverage_counts_sessions_and_flags_thin_regimes(): void
+    {
+        // Two distinct trending-down sessions (different days), one range-bound session.
+        foreach (['2026-06-10' => [100, 99, 98], '2026-06-11' => [100, 99.4, 98.6]] as $date => $px) {
+            foreach ($px as $i => $p) {
+                OptionChainCapture::create([
+                    'underlying' => 'TIDX', 'exchange' => 'nse_fo', 'expiry_date' => '2026-06-25',
+                    'captured_at' => sprintf('%s 09:%02d:00', $date, 15 + $i),
+                    'future_ref' => $p, 'atm_strike' => $p, 'leg_count' => 0, 'status' => 'ok', 'source' => 'kotak',
+                ]);
+            }
+        }
+
+        $coverage = collect(app(IntelligenceScorecard::class)->build('TIDX')['coverage'])->keyBy('regime');
+
+        $this->assertSame(2, $coverage['Trending Down']['sessions']);
+        $this->assertFalse($coverage['Trending Down']['sufficient']); // 2 < 20
+        $this->assertSame(0, $coverage['Trending Up']['sessions']);   // gap is explicit
+        $this->assertSame(['Trending Up', 'Trending Down', 'Volatile', 'Range Bound', 'Low Volatility'], $coverage->keys()->all());
+    }
 }

@@ -85,6 +85,29 @@
             @endif
         </section>
 
+        {{-- Regime coverage — where is data still missing? --}}
+        <section class="rounded-xl border border-slate-700 bg-slate-900 p-4">
+            <div class="mb-2 flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-300">Market Regime Coverage</span>
+                <span class="text-[10px] text-slate-500">need ≥ {{ $card['thresholds']['regime_sessions'] }} sessions per regime to trust a regime metric</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+                @php($regimeTone2 = ['Trending Up' => 'text-emerald-300', 'Trending Down' => 'text-rose-300', 'Volatile' => 'text-amber-300', 'Range Bound' => 'text-sky-300', 'Low Volatility' => 'text-slate-300'])
+                @foreach ($card['coverage'] as $cov)
+                    <div @class(['rounded-lg border p-3', 'border-slate-700 bg-slate-800/40' => $cov['sufficient'], 'border-rose-500/30 bg-rose-500/[0.04]' => ! $cov['sufficient']])>
+                        <div class="text-[11px] font-semibold {{ $regimeTone2[$cov['regime']] ?? 'text-slate-300' }}">{{ $cov['regime'] }}</div>
+                        <div class="mt-0.5 flex items-baseline gap-1">
+                            <span class="text-2xl font-extrabold text-white">{{ $cov['sessions'] }}</span>
+                            <span class="text-[10px] text-slate-500">session{{ $cov['sessions'] === 1 ? '' : 's' }}</span>
+                        </div>
+                        @unless ($cov['sufficient'])
+                            <div class="mt-0.5 text-[10px] font-medium text-rose-300/80">need {{ $card['thresholds']['regime_sessions'] - $cov['sessions'] }} more</div>
+                        @endunless
+                    </div>
+                @endforeach
+            </div>
+        </section>
+
         <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
             {{-- Commentary analytics + calibration --}}
             <section class="rounded-xl border border-slate-700 bg-slate-900 p-4">
@@ -103,22 +126,28 @@
                         <thead class="text-[10px] uppercase tracking-wider text-slate-500"><tr><th class="text-left">Bucket</th><th class="text-right">Signals</th><th class="text-right">Accuracy</th><th class="w-1/3"></th></tr></thead>
                         <tbody>
                             @foreach ($card['confidenceBuckets'] as $b)
+                                @php($thin = $b['scored'] < $card['thresholds']['confidence_bucket_scored'])
                                 <tr>
                                     <td class="py-1 font-medium text-slate-300">{{ $b['label'] }}</td>
                                     <td class="py-1 text-right text-slate-400">{{ $b['count'] }}</td>
-                                    <td class="py-1 text-right font-bold @if($b['accuracy'] >= 60) text-emerald-400 @elseif($b['accuracy'] !== null && $b['accuracy'] < 45) text-rose-400 @else text-slate-300 @endif">{{ $b['accuracy'] !== null ? $b['accuracy'].'%' : '—' }}</td>
-                                    <td class="py-1 pl-2"><div class="h-1.5 overflow-hidden rounded-full bg-slate-800"><div class="h-full rounded-full bg-indigo-500" style="width: {{ $b['accuracy'] ?? 0 }}%"></div></div></td>
+                                    <td class="py-1 text-right font-bold @if($b['accuracy'] >= 60) text-emerald-400 @elseif($b['accuracy'] !== null && $b['accuracy'] < 45) text-rose-400 @else text-slate-300 @endif">
+                                        {{ $b['accuracy'] !== null ? $b['accuracy'].'%' : '—' }}@if($b['accuracy'] !== null && $thin)<span class="ml-0.5 text-amber-400" title="only {{ $b['scored'] }} scored — below {{ $card['thresholds']['confidence_bucket_scored'] }}">*</span>@endif
+                                    </td>
+                                    <td class="py-1 pl-2"><div class="h-1.5 overflow-hidden rounded-full bg-slate-800"><div @class(['h-full rounded-full', 'bg-indigo-500' => ! $thin, 'bg-indigo-500/40' => $thin]) style="width: {{ $b['accuracy'] ?? 0 }}%"></div></div></td>
                                 </tr>
                             @endforeach
                         </tbody>
                     </table>
-                    <p class="mt-1 text-[10px] text-slate-500">Are higher-confidence reads actually more accurate? A rising column = calibrated.</p>
+                    <p class="mt-1 text-[10px] text-slate-500">Are higher-confidence reads actually more accurate? A rising column = calibrated. <span class="text-amber-400">*</span> = fewer than {{ $card['thresholds']['confidence_bucket_scored'] }} scored, not yet reliable.</p>
                 </div>
             </section>
 
             {{-- Pattern analytics --}}
             <section class="overflow-hidden rounded-xl border border-slate-700 bg-slate-900">
-                <div class="border-b border-slate-700 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-300">Top Patterns · min {{ $card['minSample'] }} samples</div>
+                <div class="flex items-center justify-between border-b border-slate-700 px-4 py-2.5">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-300">Top Patterns</span>
+                    <span class="text-[10px] text-slate-500">≥ {{ $card['thresholds']['pattern_occurrences'] }} occ to trust · Conf tier by sample</span>
+                </div>
                 <table class="min-w-full text-xs tabular-nums">
                     <thead class="bg-slate-800 text-[10px] uppercase tracking-wider text-slate-400"><tr><th class="px-3 py-2 text-left">Pattern</th><th class="px-3 py-2 text-right">Occ</th><th class="px-3 py-2 text-center">Conf</th><th class="px-3 py-2 text-right">Win</th><th class="px-3 py-2 text-right">Expectancy</th></tr></thead>
                     <tbody>
