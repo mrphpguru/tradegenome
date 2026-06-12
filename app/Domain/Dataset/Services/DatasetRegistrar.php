@@ -6,9 +6,11 @@ use App\Domain\Dataset\DTOs\DatasetCoverage;
 use App\Domain\Dataset\DTOs\DatasetDescriptor;
 use App\Domain\Dataset\DTOs\DatasetId;
 use App\Domain\Dataset\Enums\DataSource;
+use App\Domain\Dataset\Enums\DatasetKind;
 use App\Domain\Dataset\Enums\Health;
 use App\Domain\Dataset\Enums\Segment;
 use App\Domain\Dataset\Models\Dataset;
+use App\Domain\Dataset\Models\MarketCandle;
 use App\Domain\MarketData\Models\OptionChainCapture;
 use Carbon\CarbonImmutable;
 
@@ -90,6 +92,14 @@ final class DatasetRegistrar
 
     private function segmentFor(DatasetId $id): ?Segment
     {
+        if ($id->kind === DatasetKind::Candle) {
+            $segment = MarketCandle::query()
+                ->where('instrument', $id->instrument)->where('source', $id->source->value)
+                ->value('segment');
+
+            return $segment ? Segment::tryFrom($segment) : null;
+        }
+
         $source = match ($id->source) {
             DataSource::KotakLive => 'kotak',
             DataSource::Bhavcopy  => 'bhavcopy',
