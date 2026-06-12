@@ -392,3 +392,35 @@ FakeBacktestConsumer
 cannot compile if it bypasses DatasetGateway.
 
 That will validate the SSOT concept.
+
+
+
+
+
+Dataset Context is complete through Phase 4.
+
+Do not implement Phase 5.
+
+Design only:
+
+1. Candle storage architecture
+2. SmartAPI historical ingest
+3. CandleReader
+4. Coverage implications
+5. Continuous futures strategy
+6. Storage sizing estimates
+7. Replay compatibility
+8. Backtest compatibility
+
+Focus on:
+
+* MCX commodities
+* NIFTY family indices
+* Option backtesting requirements
+
+Deliver a design review document.
+
+No code.
+No migrations.
+No implementation.
+
