@@ -40,7 +40,9 @@ class SmartApiProbeCandlesCommand extends Command
 
         $this->line("Logging in to SmartAPI…");
         try {
-            $login = $client->loginByPassword($totp->generate($config->totpSecret));
+            // Historical Data is a separate SmartAPI app — the JWT must be minted with the
+            // SAME key that getCandleData presents as X-PrivateKey, else "Invalid API Key".
+            $login = $client->loginByPassword($totp->generate($config->totpSecret), $config->historicalKey());
         } catch (Throwable $e) {
             $this->error('Login failed: '.$e->getMessage());
 

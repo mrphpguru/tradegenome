@@ -424,3 +424,47 @@ No code.
 No migrations.
 No implementation.
 
+
+
+
+Proceed with Phase 5 implementation.
+
+Context:
+
+* Dataset Context Phases 1-4 are complete.
+* SmartAPI Historical access is available.
+* DatasetGateway is the enforced SSOT.
+* Consumers must remain unchanged.
+
+Objectives:
+
+1. Implement market_candles storage.
+2. Implement CandleReader.
+3. Implement SmartApiHistoricalProvider.
+4. Implement dataset:ingest-candles command.
+5. Integrate CoverageScanner candle branch.
+6. Register candle datasets into DatasetCatalog.
+7. Add tests.
+
+Rules:
+
+* Readers remain boring.
+* No replay work.
+* No backtest work.
+* No UI.
+* No Livewire.
+* No Blade.
+
+Deliver implementation in small reviewable commits.
+
+Stop after:
+
+A. market_candles migration
+B. CandleReader
+C. SmartApiHistoricalProvider
+D. ingest command
+E. test suite
+
+Present schema, tests, risks, and coverage examples.
+
+
