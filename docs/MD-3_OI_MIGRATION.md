@@ -229,3 +229,54 @@ The terminal/capture are only live when the **scheduler runs** — `composer dev
 `composer dev:kotak` now include `php artisan schedule:work`, so captures (5-min) +
 commentary snapshots (15-min) flow during market hours (gated by
 `MARKETDATA_CAPTURE_ENABLED`). A bare `php artisan serve` does not run the scheduler.
+
+### Hands-off capture on Windows (Task Scheduler) — no terminal to babysit
+
+`composer dev:kotak` works but dies the moment you close the terminal or reboot, so the
+capture page goes stale. For an always-on box (e.g. the office machine), register three
+Task Scheduler jobs so the cadence survives logoff/reboot. **Three things must all be up
+for a capture to succeed: (1) the Laravel scheduler ticking, (2) the Kotak Python sidecar
+on :8765, (3) a valid Kotak session.** The jobs below cover all three.
+
+Adjust the two paths per machine — find PHP with `(Get-Command php).Source`; the project
+root is wherever the repo is cloned (home box: `C:\laragon\www\tradegenome`). Run the
+registration in **PowerShell as the logged-in user** (no admin needed for `-RunLevel
+Limited`). `KOTAK_TOTP_SECRET` must be set in `.env` for the session refresh to be hands-off.
+
+```powershell
+$php  = "C:\laragon\bin\php\php-8.3.30-Win32-vs16-x64\php.exe"  # (Get-Command php).Source
+$root = "C:\laragon\www\tradegenome"
+$set  = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+
+# 1) Scheduler tick — every minute, indefinitely. The market-hours/weekday gating lives in
+#    routes/console.php, so running every minute is correct; it only captures inside the window.
+$t1 = New-ScheduledTaskTrigger -Once -At (Get-Date) `
+        -RepetitionInterval (New-TimeSpan -Minutes 1) -RepetitionDuration (New-TimeSpan -Days 3650)
+Register-ScheduledTask -TaskName "TradeGenome Scheduler" -Force -Settings $set -Trigger $t1 `
+  -Action (New-ScheduledTaskAction -Execute $php -Argument "artisan schedule:run" -WorkingDirectory $root)
+
+# 2) Kotak sidecar — start at logon, keep alive (uvicorn on 127.0.0.1:8765).
+$t2 = New-ScheduledTaskTrigger -AtLogOn
+Register-ScheduledTask -TaskName "TradeGenome Sidecar" -Force -Settings $set -Trigger $t2 `
+  -Action (New-ScheduledTaskAction -Execute "$root\sidecar\.venv\Scripts\uvicorn.exe" `
+           -Argument "main:app --host 127.0.0.1 --port 8765 --ws none" -WorkingDirectory "$root\sidecar")
+
+# 3) Daily Kotak session refresh — weekdays ~08:55 IST, before NSE open (hands-off via TOTP).
+$t3 = New-ScheduledTaskTrigger -Daily -At 8:55am
+Register-ScheduledTask -TaskName "TradeGenome Kotak Connect" -Force -Settings $set -Trigger $t3 `
+  -Action (New-ScheduledTaskAction -Execute $php -Argument "artisan kotak:connect" -WorkingDirectory $root)
+```
+
+Verify anytime with `php artisan market:capture-status` (or `/admin/capture-status`): all
+open markets should read **● live**. If a market is **⚠ STALE** during hours, check in order —
+session (`broker session: connected`?), sidecar (`curl http://127.0.0.1:8765/health` or the
+"TradeGenome Sidecar" task is Running), then the "TradeGenome Scheduler" task's Last Run
+Result in `taskschd.msc`. To stop everything: `Unregister-ScheduledTask -TaskName "TradeGenome *"`.
+
+Notes:
+- Set the daily-refresh time in the box's **local** timezone so it lands ~before 09:15 IST.
+- Task #1 runs only while the user is logged on (`-RunLevel Limited`, no stored password). For a
+  truly headless server, re-register with `-User <acct> -Password <pw> -RunLevel Limited` and an
+  `-AtStartup` trigger instead — but for a normal desktop, logon-scoped is the simplest safe setup.
+- These tasks are **machine-local config, not repo state** — re-run this block on each new box
+  (the office machine after `git pull`). See [[project_local_dev]].
