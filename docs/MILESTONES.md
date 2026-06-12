@@ -2,6 +2,33 @@
 
 Short, dated notes marking meaningful checkpoints. Newest first.
 
+## 2026-06-12 — MFE-2 Step B live + candle coverage finding
+
+**MFE/MAE candle source is live via SmartAPI Historical Data — verified end-to-end —
+with a hard, evidence-backed limit on option coverage.**
+
+- **Live activation**: Historical Data key (`SMARTAPI_HISTORICAL_API_KEY`) confirmed and
+  wired. Key learning: SmartAPI ties historical entitlement to the **session's app key**,
+  so the candle path must *log in* with the historical key (feeds-key login + historical
+  header is rejected). `SmartApiMarketDataProvider` now runs its own historical-key login
+  (singleton, memoized). `MARKETDATA_CANDLE_PROVIDER=smartapi`. `getCandles()` through the
+  real provider returned live RELIANCE daily candles. Suite 527 green.
+- **Coverage probe (the decisive finding):**
+  - Cash / index / **futures** → ✅ clean candles (RELIANCE: 5 daily bars).
+  - **Active** options → ✅ candles return, but **sparse / liquidity-bound** (NIFTY 21200CE:
+    5 intraday bars, near-zero volume on deep strikes).
+  - **Expired** options → ❌ **unavailable by construction.** SmartAPI's scrip master holds
+    **0** expired contracts (earliest expiry `2026-06-16`) — the token is purged at expiry,
+    so the provider can't even resolve it. Kotak retains some tokens but has **no historical
+    candle API**. (The 98 "expired" Kotak rows are G-Sec parsing artifacts, 0 options.)
+- **Implications (binding):**
+  1. **MFE/MAE works now** for futures/cash/index, and for options **only if enriched
+     before expiry**. A retroactive sweep over already-expired option trades returns nothing.
+  2. **Step C must enrich promptly** (same-day / pre-expiry), not as a one-time backfill.
+  3. **Historical expired-option analysis needs a vendor** (GDFL / TrueData / similar) —
+     SmartAPI cannot supply it. Now an evidence-backed prerequisite for the Expiry Cockpit
+     (recorded in `docs/expirycockpit.md`), not speculation.
+
 ## 2026-06-12 — MFE-2 Step A: SmartAPI historical-candle provider (built, dark)
 
 **The candle seam now has a real implementation behind it — MFE/MAE is one key

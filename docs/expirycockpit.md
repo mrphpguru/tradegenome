@@ -92,8 +92,20 @@ execution-quality layer exist to feed it.
 | Instrument master w/ expiry metadata + nearest-expiry roll | ✅ `OptionChainCaptureService::nearestExpiry`; 177k Kotak instruments synced |
 | Option-chain capture archive across **many** expiry sessions | ❌ thin/empty — **the real blocker, time-gated** |
 | OI-migration / commentary / pattern / max-pain / PCR history | ✅ MD-2 ⑤ + MD-3 |
-| **Historical price candles** (price-vs-OI; MFE/MAE on expiry trades) | ❌ missing — known seam blocker (Kotak is live-only) |
+| **Historical price candles** for cash/futures/index | ✅ live (MFE-2, SmartAPI Historical, 2026-06-12) |
+| **Historical *expired-option* intraday candles** (MFE/MAE on the expiry trades themselves) | ❌ **NOT available from SmartAPI or Kotak — needs a vendor** (see below) |
 | Execution ↔ plan/scenario linkage to tag expiry-day trades | ✅ DL-1 plan→execution bridge; scenarios A/B/C |
+
+> **Hard data-source prerequisite (evidence-backed 2026-06-12).** SmartAPI purges
+> expired contracts from its scrip master (0 expired rows; earliest expiry was
+> `2026-06-16`), so historical candles for an *expired* option cannot be fetched —
+> the token no longer resolves. Kotak retains some tokens but has no historical
+> candle API. Therefore: (a) MFE/MAE on option trades is only obtainable by
+> enriching **before expiry** (same-day), and (b) any retrospective expiry-day
+> *execution-quality* analysis — the cockpit's core — requires a specialized
+> Indian options-history **vendor** (GDFL / TrueData / similar). This is now a
+> prerequisite, not an optimization. The OI/structure side (chain captures,
+> patterns, PCR) is unaffected — that archive is already accumulating.
 
 ## 2 & 3. Build sequence / what must come before the cockpit
 
