@@ -126,11 +126,30 @@ Measures whether stored signals were predictive (per `docs/phase3reply.md`).
   frame + an outcome column (Close% + Correct/Incorrect) in the replay commentary timeline.
 - Tests: `CommentaryValidationTest` (bull-correct, bear-incorrect, accuracy aggregate).
 
+## Phase 4C — OI Pattern Library — SHIPPED 2026-06-11
+
+Converts replay history into statistically validated patterns ("what usually happens
+when this OI structure appears"), per `docs/phase4.md`.
+
+- `PatternLibrary` — 10 rule-defined `PatternDefinition`s (name, direction, conditions,
+  matcher over an `OiMigrationView`): the four structure classifications + composite
+  wall/flow patterns (Resistance/Support Migration, Support Weakening, Put/Call Writing
+  Dominant). A frame can match several. Designed so discovered (ML) patterns slot in later.
+- `PatternDetection` — evaluates a frame, records each match in
+  `option_chain_pattern_occurrences` with forward outcome (reuses `CommentaryValidation::
+  forwardReturns` for +30m/close/MFE/MAE + `resultFor`). Idempotent per (instrument,
+  capture, pattern). `market:detect-patterns` backfills across all frames (879 on dev).
+- `PatternStats` — per-pattern aggregates: occurrences, direction-aware win rate (30m +
+  close), avg returns, avg MFE/MAE, last seen.
+- **Pattern Library page** `/admin/terminal/patterns` (`OiPatterns`, dark, sidebar):
+  sortable pattern table + detail (conditions, stats, recent occurrences **linking into
+  Replay** at the exact moment). Dev: NIFTY "Put Writing Dominant" 14 occ / 77% close-win.
+- Tests: `PatternDetectionTest`.
+
 ## Remaining (owner priority)
 
-- **Phase 4C — OI Pattern Library** (recurring setup → outcome stats across history).
-- **Phase 4D — Research Dashboard / TradeGenome Scorecard** (commentary/alert/structure
-  accuracy over time).
+- **Phase 4D — Research Scorecard** (commentary + alert + pattern + structure accuracy in
+  one dashboard — the internal report card).
 - **Phase 5 — KN-3 websocket** (finer replay frames + live ticks).
 - **Phase 6 — LLM commentary** (Claude/OpenAI behind the `CommentaryEngine` interface).
 

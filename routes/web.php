@@ -116,6 +116,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         ->middleware('verified')
         ->name('oi-terminal.validation');
 
+    // Pattern Library (MD-3 Phase 4C — validated OI patterns + outcome statistics)
+    Route::get('/terminal/patterns', \App\Livewire\Market\OiPatterns::class)
+        ->middleware('verified')
+        ->name('oi-terminal.patterns');
+
     // Portfolio Calendar (Phase CAL-1A)
     Route::view('/calendar', 'admin.calendar.index')
         ->middleware('verified')

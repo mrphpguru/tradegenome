@@ -91,6 +91,12 @@
                     'active' => request()->routeIs('oi-terminal.validation'),
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="m4.5 12.75 6 6 9-13.5"/>',
                 ],
+                [
+                    'label'  => 'Pattern Library',
+                    'href'   => route('oi-terminal.patterns'),
+                    'active' => request()->routeIs('oi-terminal.patterns'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3.75 6h16.5M3.75 12h16.5M3.75 18h16.5M7.5 3v18"/>',
+                ],
             ],
         ],
         [
