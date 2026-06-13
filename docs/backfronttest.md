@@ -1,88 +1,37 @@
-V4 approved.
+Approved.
 
-Do NOT start V5.
+I pushed  everything.
 
-Create a Validation Reporting layer first.
+This is a milestone commit.
 
-Objective:
+Tag it internally as:
 
-Prove that Mode B produces useful outputs before investing in Mode A.
+Validation Mode B MVP
 
-Implement:
+Before starting any new implementation:
 
-1. ValidationReport DTO
-2. ValidationReportBuilder
-3. validation:report command
+1. pushed all commits.
 
-Inputs:
+2. Verify CI is green.
 
-* influencer
-* date range
-* scoring horizon
+3. Create a short architecture summary document:
 
-Outputs:
+   * Dataset Context status
+   * Validation Context status
+   * Completed milestones
+   * Remaining roadmap
 
-* ValidationScore
-* regime breakdown
-* confidence tier
-* sample statistics
+4. Freeze Dataset Context.
 
-Requirements:
+5. Freeze Validation V1-V4 APIs.
 
-* Use existing V2-V4 components only.
-* No new scoring logic.
-* No new metrics logic.
-* No new persistence.
-* No UI.
-* No Blade.
-* No Livewire.
+Do not start V5 yet.
+ propose the next three highest-value options:
 
-The report must answer:
+A. Collect and score real influencer calls
+B. Build Influencer Dashboard (read-only)
+C. Start Mode A strategy validation
 
-"Does this influencer appear to have an edge?"
+Include effort, risk, and expected user value for each.
 
-using only existing Validation components.
-
-Provide:
-
-* report example
-* tests
-* risks discovered
-
-Stop after report generation.
-Why I Want This
-
-Because before building:
-
-Replay
-Backtest
-Strategy Evaluator
-
-I want to see something like:
-
-ABC Trader
-
-Calls: 127
-
-Win Rate: 54%
-
-Profit Factor: 1.21
-
-Confidence: High
-
-Trending Up:
-66%
-
-Range Bound:
-41%
-
-Volatile:
-58%
-
-generated from actual code.
-
-Not architecture.
-
-Not design.
-
-Actual output.
+Then stop for review.
