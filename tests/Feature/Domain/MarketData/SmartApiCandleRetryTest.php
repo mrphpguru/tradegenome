@@ -1,0 +1,71 @@
+<?php
+
+namespace Tests\Feature\Domain\MarketData;
+
+use App\Domain\MarketData\Enums\Timeframe;
+use App\Domain\MarketData\Models\InstrumentMaster;
+use App\Domain\MarketData\Providers\SmartApiMarketDataProvider;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+/**
+ * Long-backfill resilience for SmartAPI candles: re-login when the session jwt expires
+ * mid-run, and back off + retry on rate-limiting. Both retries live in candlesForRow.
+ */
+class SmartApiCandleRetryTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function reliance(): InstrumentMaster
+    {
+        config(['brokerfeed.smartapi.totp_secret' => 'JBSWY3DPEHPK3PXP']);
+
+        return InstrumentMaster::create([
+            'source' => 'smartapi', 'exchange' => 'NSE', 'instrument_token' => '2885',
+            'symbol' => 'RELIANCE-EQ', 'name' => 'RELIANCE', 'instrument_type' => 'EQ',
+            'expiry_date' => null, 'is_active' => true,
+        ]);
+    }
+
+    private function fetch(): array
+    {
+        return app(SmartApiMarketDataProvider::class)->candlesForRow(
+            $this->reliance(),
+            CarbonImmutable::parse('2026-06-10'),
+            CarbonImmutable::parse('2026-06-12'),
+            Timeframe::D1,
+        );
+    }
+
+    public function test_re_logs_in_when_the_session_token_expires_mid_run(): void
+    {
+        Http::fake([
+            '*loginByPassword' => Http::response(['status' => true, 'data' => ['jwtToken' => 'jwt']]),
+            '*getCandleData' => Http::sequence()
+                ->push(['status' => false, 'message' => 'Invalid Token', 'errorcode' => 'AB1010'], 200)
+                ->push(['status' => true, 'data' => [['2026-06-11T00:00:00+05:30', 100, 105, 99, 103, 1000]]], 200),
+        ]);
+
+        $candles = $this->fetch();
+
+        $this->assertCount(1, $candles); // recovered after re-login
+        $logins = Http::recorded(fn ($request) => str_contains($request->url(), 'loginByPassword'))->count();
+        $this->assertSame(2, $logins); // initial + one re-login
+    }
+
+    public function test_backs_off_and_retries_when_rate_limited(): void
+    {
+        Http::fake([
+            '*loginByPassword' => Http::response(['status' => true, 'data' => ['jwtToken' => 'jwt']]),
+            '*getCandleData' => Http::sequence()
+                ->push('', 429) // rate limited → transport error
+                ->push(['status' => true, 'data' => [['2026-06-11T00:00:00+05:30', 100, 105, 99, 103, 1000]]], 200),
+        ]);
+
+        $candles = $this->fetch();
+
+        $this->assertCount(1, $candles); // recovered after backoff
+    }
+}

@@ -28,6 +28,12 @@ use Throwable;
  */
 final class SmartApiMarketDataProvider implements MarketDataProvider
 {
+    /** Retry budget for a single candle request (covers one re-login + a couple of backoffs). */
+    private const MAX_ATTEMPTS = 4;
+
+    /** Linear backoff base for rate-limit retries (× attempt number). */
+    private const BACKOFF_BASE_MS = 500;
+
     private ?string $jwt = null;
 
     public function __construct(
@@ -72,16 +78,56 @@ final class SmartApiMarketDataProvider implements MarketDataProvider
         CarbonImmutable $to,
         Timeframe $timeframe,
     ): array {
-        $rows = $this->client->getCandleData(
-            $this->jwt(),
-            (string) $row->exchange,
-            (string) $row->instrument_token,
-            $this->interval($timeframe),
-            $from->format('Y-m-d H:i'),
-            $to->format('Y-m-d H:i'),
-        );
+        // Resilient for long backfills: re-login once if the session jwt expires mid-run,
+        // and back off + retry if SmartAPI rate-limits the request.
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                return $this->toCandles($this->client->getCandleData(
+                    $this->jwt(),
+                    (string) $row->exchange,
+                    (string) $row->instrument_token,
+                    $this->interval($timeframe),
+                    $from->format('Y-m-d H:i'),
+                    $to->format('Y-m-d H:i'),
+                ));
+            } catch (Throwable $e) {
+                if ($attempt >= self::MAX_ATTEMPTS) {
+                    throw $e;
+                }
+                if ($this->isAuthError($e)) {
+                    $this->jwt = null; // force a fresh login on the next attempt
+                    continue;
+                }
+                if ($this->isRateLimited($e)) {
+                    usleep(self::BACKOFF_BASE_MS * 1000 * $attempt); // linear backoff
+                    continue;
+                }
+                throw $e;
+            }
+        }
+    }
 
-        return $this->toCandles($rows);
+    private function isAuthError(Throwable $e): bool
+    {
+        return $this->messageContains($e, ['invalid token', 'token expired', 'session', 'unauthor', 'ab1010', 'http 401']);
+    }
+
+    private function isRateLimited(Throwable $e): bool
+    {
+        return $this->messageContains($e, ['access rate', 'exceeding', 'rate limit', 'too many', 'http 429', 'http 403', 'ab1004']);
+    }
+
+    /** @param string[] $needles */
+    private function messageContains(Throwable $e, array $needles): bool
+    {
+        $message = strtolower($e->getMessage());
+        foreach ($needles as $needle) {
+            if (str_contains($message, $needle)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** Historical-app session jwt, memoized per process. Login uses the historical key. */
