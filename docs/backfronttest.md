@@ -1,37 +1,150 @@
-Approved.
+Proceed with Option A.
 
-I pushed  everything.
+Goal:
 
-This is a milestone commit.
+Increase the volume of real influencer calls that can be scored by the existing Mode B pipeline.
 
-Tag it internally as:
+Implement:
 
-Validation Mode B MVP
+1. influencer:import-calls command
+2. CSV schema
+3. Import validation
+4. Duplicate detection
+5. Dry-run mode
+6. Import report
 
-Before starting any new implementation:
+Requirements:
 
-1. pushed all commits.
+CSV columns:
 
-2. Verify CI is green.
+influencer_handle
+instrument
+direction
+called_at
+timeframe
+source_url
 
-3. Create a short architecture summary document:
+Optional:
 
-   * Dataset Context status
-   * Validation Context status
-   * Completed milestones
-   * Remaining roadmap
+entry_zone
+target
+stop
+call_type
+confidence_note
 
-4. Freeze Dataset Context.
+Import behavior:
 
-5. Freeze Validation V1-V4 APIs.
+* Create influencer automatically if missing.
+* Skip duplicates.
+* Validate required fields.
+* Produce import summary.
 
-Do not start V5 yet.
- propose the next three highest-value options:
+Example output:
 
-A. Collect and score real influencer calls
-B. Build Influencer Dashboard (read-only)
-C. Start Mode A strategy validation
+Imported: 120
+Skipped duplicates: 14
+Invalid rows: 3
 
-Include effort, risk, and expected user value for each.
+Additional requirements:
 
-Then stop for review.
+1. Generate a sample CSV template.
+2. Add influencer:export-template command.
+3. Add tests.
+4. No scoring changes.
+5. No dashboard work.
+6. No Mode A work.
+
+Stop after import pipeline and present:
+
+* CSV format
+* import examples
+* duplicate logic
+* tests
+* risks discovered
+One Additional Feature I Would Sneak In
+
+
+to support:
+
+video_title
+video_url
+
+in metadata.
+
+Example:
+
+video_title,video_url
+"Nifty Setup June 10","https://youtube..."
+
+Why?
+
+Because later TradeGenome can show:
+
+Claim
+↓
+Source Video
+↓
+Outcome
+
+which is extremely powerful.
+
+Why CSV First?
+
+Because your current bottleneck is:
+
+Confidence = Low
+
+not:
+
+Scoring Logic
+
+The system works.
+
+You need data.
+
+Example:
+
+8 Calls
+↓
+Low Confidence
+
+120 Calls
+↓
+Medium
+
+250 Calls
+↓
+High
+
+That is where the real value starts.
+
+What I Would Do Personally
+
+After CSV import is finished:
+
+I would manually collect:
+
+3 Influencers
+×
+50 Calls Each
+=
+150 Calls
+
+for:
+
+NIFTY
+BANKNIFTY
+CRUDEOIL
+NATURALGAS
+
+and run:
+
+php artisan validation:report influencerA
+php artisan validation:report influencerB
+php artisan validation:report influencerC
+
+before building any dashboard.
+
+If the reports are interesting, then build the dashboard.
+
+If the reports are boring, improve the scoring before building UI.
