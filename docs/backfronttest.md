@@ -1,147 +1,133 @@
-# Mode A — BacktestEngine
+# Mode A — CapitalSimulator
 
-StrategyEvaluator approved. This phase (a) removed the superseded strategy
-architecture so there is **one** Strategy DSL path, and (b) built the
-**BacktestEngine**: a completed-trade stream → realized `TradeOutcome` stream.
+BacktestEngine approved. This phase answers the only question that matters
+before risking money: **does the strategy actually make money after realistic
+trading costs?**
 
-**Status: SHIPPED — stop here, review before the CapitalSimulator.**
+**Status: SHIPPED — stop here.** This completes the Mode-A validation pipeline
+(`evaluate → backtest → simulate`).
 
-Per-trade delivered exactly as briefed: entry price, exit price, **return %**,
-**MFE**, **MAE**, holding bars. Deliberately **not** built: profit factor, win
-rate, expectancy, equity curve, capital growth, brokerage, taxes,
-CapitalSimulator, forward testing, UI.
-
----
-
-## 0. Superseded architecture removed (single DSL path)
-
-The old, never-wired strategy design (predating Phase A2) is deleted now that
-the `Strategy/` DSL is the only path. Removed (each was referenced only by one
-unit test, never by app code or the container):
-
-- `Contracts/StrategyEvaluator` (returned `Signal[]` over a `ValueObjects\Ruleset`)
-- `ValueObjects/{Ruleset, Condition, ExitRule, RiskModel, Signal}`
-- `Enums/SignalKind` (used only by the deleted `Signal`)
-
-`ValueObjectsTest` trimmed to drop the `Ruleset` case; its `CallSpec` and
-`TradeResult` cases stay (those VOs remain in use by the Mode-B / metrics
-layer). **Kept and unaffected:** `ValueObjects\{CallSpec, SupportedInstruments,
-TradeResult}` and the whole Mode-B call-scoring path.
-
-**The one Strategy DSL path** is now unambiguous:
-
-```
-strategy_definitions.ruleset (JSON)
-  → RulesetParser → IndicatorSpec[] · entry ConditionGroup · ExitSpec · Direction
-  → IndicatorEngine (series) + ConditionEvaluator (per-bar)
-  → SignalExplorer (A2: entry edges) | StrategyEvaluator (trade events) | BacktestEngine (outcomes)
-```
+Delivered as briefed: from a `TradeOutcome` stream + starting capital + cost
+model → **gross** and **net** capital curves, final capital, max drawdown, a
+CAGR-style return, and a cost-impact summary, with mandatory costs (brokerage,
+exchange fees, STT, slippage) and gross-vs-net always shown side by side.
+**Not** built: forward testing, UI, dashboards, strategy comparison.
 
 ---
 
 ## 1. Architecture
 
-The BacktestEngine sits one step past the StrategyEvaluator and is pure; I/O
-stays in the command.
+The CapitalSimulator is the last pure stage; the command runs the whole
+pipeline and does the only I/O.
 
 ```
-strategy:backtest (command — DatasetGateway I/O only)
+strategy:simulate (command — DatasetGateway I/O only)
         │  Bar[]
         ▼
-StrategyEvaluator ──► EvaluationReport (TradeEvent[])
-        │                    │
-        │  Bar[] ────────────┤   (MFE/MAE are path properties — need the bars)
-        ▼                    ▼
-            BacktestEngine (pure)
-                per TradeEvent: locate its bar slice [entry+1 … exit]
-                → return % (direction-aware)
-                → MFE % (max favorable excursion), MAE % (max adverse, ≤ 0)
+StrategyEvaluator → EvaluationReport (TradeEvent[])
         ▼
-   TradeOutcome[]  →  BacktestReport (per-trade + descriptive distributions)
+BacktestEngine    → BacktestReport (TradeOutcome[])
+        │  + startingCapital + CostModel
+        ▼
+CapitalSimulator (pure)
+    walk outcomes in order, one position at a time:
+      size qty off running NET capital (compounding)
+      gross capital += qty·Δprice·sign         (zero-cost path)
+      net   capital += grossPnl − costs        (brokerage+exchange+STT+slippage)
+      stop on ruin (net ≤ 0)
+        ▼
+   SimulationReport — gross/net curves, finals, max DD, CAGR-style, cost breakdown
 ```
 
 **New types**
 
-- `DTOs/TradeOutcome` — a `TradeEvent` + `returnPct`, `mfePct`, `maePct`. No
-  money fields. Named to avoid clashing with the metrics-layer
-  `ValueObjects\TradeResult`.
-- `DTOs/BacktestReport` — outcomes + descriptive distributions (avg/min/max
-  return %, avg MFE %, avg MAE %, avg holding).
-- `Services/BacktestEngine` — `run(EvaluationReport, Bar[]): BacktestReport`.
-- `Console/Commands/StrategyBacktestCommand` (`strategy:backtest`, `--trades`).
+- `DTOs/CostModel` — the four mandatory costs, all overridable.
+- `DTOs/SimulationReport` — gross/net curves + finals, returns, max drawdowns,
+  net CAGR-style, per-component cost totals, `ruin`; `totalCosts()` and
+  `costDragPct()` helpers.
+- `Services/CapitalSimulator` — `run(BacktestReport, capital, CostModel, fraction)`.
+- `Console/Commands/StrategySimulateCommand` (`strategy:simulate`) — all cost
+  params are flags.
 
-**Definitions.** Return % is direction-aware: `sign · (exit − entry) / entry ·
-100` (sign +1 long, −1 short). MFE/MAE are measured over the bars the position
-was actually open — `[entryIndex+1 … exitIndex]` (entry fills at the entry
-bar's close, so that bar's pre-close range is excluded). Per bar, the favorable
-extreme is the high (long) / low (short) and the adverse extreme is the
-opposite; **MFE = max favorable excursion %, MAE = min adverse excursion %
-(≤ 0)** across the path. The bars are a required input precisely because these
-are path properties the entry/exit prices can't reveal.
+**Key design choice — same positions, two curves.** Quantity is sized once per
+trade off the running **net** capital, then drives *both* curves, so gross and
+net differ **only by cost** — the cost drag is read directly, not confounded by
+different sizing.
 
 ---
 
-## 2. Tests
+## 2. Cost model assumptions
 
-`tests/Unit/Domain/Validation/BacktestEngineTest.php` — **5 tests**, exercising
-the real StrategyEvaluator → BacktestEngine pipeline on in-memory OHLC bars:
+Defaults approximate an Indian **NIFTY-futures-style discount-broker** profile;
+every value is a CLI flag (`--brokerage`, `--exchange-bps`, `--stt-bps`,
+`--slippage-bps`, `--capital`, `--fraction`). 1 bp = 0.01%.
 
-- long return % + MFE/MAE over a known path (exact values)
-- short inverts both the return sign and the favorable/adverse extremes
-- **MAE captures an intrabar low beyond the exit price** (invisible to
-  entry/exit endpoints — the reason bars are required)
-- aggregates over multiple trades (min/max return, avg MFE > 0, avg MAE < 0)
-- empty report when no trades
+| Cost | Default | Basis | Note |
+|---|---|---|---|
+| Brokerage | ₹20 / order (₹40 round trip) | flat | discount-broker norm |
+| Exchange + regulatory | 0.5 bps | turnover | NSE txn + SEBI + stamp, bundled |
+| STT | 1.25 bps | **sell-side** notional | futures sell-side convention |
+| Slippage | 1.0 bps / side | turnover | assumed adverse fill, liquid instrument |
 
-Full Validation unit suite green: **45 passed / 150 assertions** (5 new + the
-StrategyEvaluator/A2/Mode-B suites; one obsolete `Ruleset` test removed).
+**Sizing assumption:** the instrument price is treated as a per-unit tradable
+price with cash-style sizing (`qty = floor(deployable / entryPrice)`), full
+capital deployed (`fraction 1.0`), compounding. **GST (18% on brokerage +
+exchange) is deliberately not modelled** — so real costs are slightly *higher*
+than shown. Lot sizes / SPAN margin are out of scope (see risks).
 
 ---
 
-## 3. Real statistics (real NIFTY 1-minute data)
+## 3. Real EMA strategy results (real NIFTY 1-minute data)
 
-`strategy:backtest "EMA Triple Trend" --instrument=NIFTY --from=2026-05-14 --to=2026-06-12 --granularity=m1`
-(7,500 bars — the only NIFTY m1 window ingested):
+`strategy:simulate "EMA Triple Trend" --instrument=NIFTY --from=2026-05-14 --to=2026-06-12 --granularity=m1`
+(₹100,000 start, default cost model, 7,500 bars / 371 trades):
 
 ```
-Trades:          371
-Return % /trade: avg 0.0043 · min -1.1327 · max 0.9782
-MFE % (avg):     0.089
-MAE % (avg):     -0.0501
-Holding (bars):  avg 8.1
+GROSS final: ₹101,249.10  (+1.25%)  · maxDD  1.37%
+NET   final: ₹ 74,558.43  (−25.44%) · maxDD 25.81%
+CAGR-style (net): −97.52%
+
+Cost impact: ₹26,690.67 over 371 trades  (2,137% of gross profit)
+  Brokerage ₹14,840  ·  Exchange+reg ₹2,788  ·  STT ₹3,486  ·  Slippage ₹5,577
 ```
 
-Engine cost: a single linear pass over the ~3k held bars — negligible next to
-the evaluator's ~26 ms scan.
-
-Reading it: a razor-thin **+0.0043 % average gross** return per trade, with
-average favorable excursion (0.089 %) only ~1.8× the average adverse (0.050 %).
-This is a finding, not a verdict — see risk 1.
+**The headline finding:** the strategy is **gross-profitable (+1.25%) but
+net-losing (−25.44%)**. Costs are **21× the gross profit** — they don't trim the
+edge, they erase it and dig a hole. Brokerage alone (₹14,840 = 371 × ₹40) is the
+single largest drag, a direct consequence of trading **371 times** on a thin
+per-trade edge. This is the entire reason the CapitalSimulator exists: the
+backtest's "+0.0043% per trade gross" looked alive; after costs it is firmly
+dead.
 
 ---
 
 ## 4. Risks discovered
 
-1. **Near-zero gross edge — costs will likely flip it negative.** +0.0043 %
-   per trade over 371 trades is gross of brokerage, slippage, taxes, and the
-   optimistic fills inherited from the StrategyEvaluator (entry at signal-bar
-   close, barriers at exact level). The CapitalSimulator must apply costs
-   before any "is this strategy viable" claim — at this edge they dominate.
-2. **MFE/MAE depend on candle resolution.** On 1-min bars the true intrabar
-   path is unknown; a finer feed would widen MAE/MFE. The numbers are
-   lower-bound excursions at m1, not tick-true.
-3. **Entry-bar excursion excluded by construction.** Measuring from
-   `entryIndex+1` ignores any adverse move on the entry bar after the fill —
-   defensible (no intrabar timing at m1) but a modeling choice to revisit.
-4. **Open trailing position carries no outcome.** The evaluator's 372nd
-   (still-open) position is not a `TradeOutcome`; the engine reports 371. The
-   metrics phase must decide mark-to-window-close vs. drop.
-5. **Return % is unweighted and size-agnostic.** Every trade counts equally;
-   there is no position sizing or compounding yet (by design — that is the
-   CapitalSimulator). Avg return % here is descriptive, **not** expectancy.
+1. **Cost realism cuts both ways — brokerage here is *overstated* by the sizing
+   simplification.** With ₹100k on NIFTY (~₹25k/unit) sizing buys only ~4 units,
+   so the ₹40 flat round-trip is huge per unit of notional. Real NIFTY futures
+   trade in lots (25–75 units, ₹6–18L notional) where flat fees are a far
+   smaller % — but turnover-scaled costs (STT, slippage, exchange) **don't**
+   shrink. The qualitative verdict (a 371-trade thin-edge scalper is
+   cost-dominated) is robust; the exact ₹ are sizing-model-dependent.
+2. **Single-instrument sizing model.** Cash-style `floor(capital/price)` with no
+   lot size, no margin/leverage, no per-trade risk cap. A real F&O model changes
+   both position size and the capital-at-risk profile.
+3. **CAGR-style annualizes ~29 days.** Mathematically extrapolating a one-month
+   intraday window to a year is directional only — treat −97.52% as "this loses
+   money fast", not a literal annual figure.
+4. **Costs assume every fill is achievable.** Slippage is a flat bps assumption;
+   real slippage is regime- and size-dependent and worse in fast markets — the
+   very moments a trend scalper trades.
+5. **GST omitted** — net results are modestly optimistic versus a real bill.
+6. **One window, one instrument, no comparison.** Per the brief: no forward
+   test, no out-of-sample, no cross-strategy ranking. A single in-sample month
+   is not evidence of a persistent (or persistently bad) edge — only that *this*
+   month, after costs, lost money.
 
 ---
 
-**Next (pending review):** TradeOutcome stream → CapitalSimulator (sizing,
-costs, equity curve) and the metrics layer (PF / win rate / expectancy /
-drawdown). Do not start automatically.
+**Mode-A validation pipeline is complete** (evaluate → backtest → simulate).
+Natural next steps, all explicitly deferred and not started: a realistic F&O
+sizing/margin model, out-of-sample / forward testing, GST, and multi-strategy
+comparison.
