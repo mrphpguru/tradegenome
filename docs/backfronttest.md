@@ -1,82 +1,108 @@
-# Mode A — Forward Test Engine (DESIGN ONLY)
+# Strategy Lab — UX Design (DESIGN ONLY)
 
-CapitalSimulator approved and committed (`13dfd8b`). This phase is a
-**design**, not code — per the brief: *"Stop after Forward Test Engine design.
-No implementation yet."*
+The Mode-A engine is usable; this phase designs the **complete Pillar 3 user
+experience** before implementation. Per the brief: this is the *primary
+operational interface* for Strategy Registry · Backtesting · Forward Testing ·
+Capital Simulation · Strategy Comparison — not a minimal cockpit.
 
-**Status: design complete, no code.** Full design lives in the canonical doc:
-**`docs/FT-1_FORWARD_TEST_ENGINE.md`** (read that before implementing). Summary
-of the four required deliverables below.
+**Status: design complete, no code.** Full design in the canonical doc:
+**`docs/STRATEGY_LAB_UX.md`** (read before implementing). Summary below.
 
----
-
-## 1. Architecture
-
-A forward test = **paper-trading a deployed strategy on candles that arrive
-after deployment**, compared against its in-sample backtest. **Core decision:
-re-run, don't accumulate state** — the Mode-A pipeline
-(`StrategyEvaluator → BacktestEngine → CapitalSimulator`) is already pure,
-deterministic, and idempotent, so a forward test is *orchestration + storage*
-around it, not a new stateful engine. Each daily update re-evaluates the whole
-post-deploy window against the **frozen** ruleset (a year of 1-min ≈ 90k bars →
-still sub-second). New pieces are glue: `ForwardTestDeployer`,
-`ForwardTestAdvancer`, `ForwardTestReadModel`, two models, a status enum, three
-CLI commands. No new evaluation or market-data code.
-
-## 2. Storage design
-
-Two tables (schemas in FT-1):
-- **`forward_tests`** — the deployment: `user_id`, frozen `ruleset_snapshot` +
-  `cost_model`, `starting_capital`, frozen `baseline` (in-sample expectation),
-  `warmup_bars`, `status` (`active|paused|stopped`), `deployed_at`,
-  `last_evaluated_at`.
-- **`forward_test_snapshots`** — append-only daily performance row, unique
-  `(forward_test_id, as_of_date)` (idempotent advance). The **only** durable
-  record; current signals/open-position/closed-trades are derived by re-running.
-
-The snapshot ledger records *history* (which depends on candles as they existed
-that day); it is not a cache of presently-derivable state — consistent with the
-"no snapshot cache" invariant.
-
-## 3. Workflow
-
-- **`forward:deploy`** — freeze ruleset + costs, compute warmup, run the
-  in-sample backtest to capture the baseline expectation, `status=active`.
-- **`forward:advance --all`** — scheduled after IST close (config-gated, like
-  `broker:sync-executions`): read `[deployed_at − warmup … now]` via
-  `DatasetGateway`, run the pipeline, **count only signals/trades with
-  `ts ≥ deployed_at`** (warmup bars prime indicators only), upsert today's
-  snapshot, compute deviation vs baseline.
-- **`forward:status`** — active tests · signals/trades to date · open position ·
-  current performance · deviation (live `n` shown prominently).
-- Lifecycle via a status **state machine**.
-
-## 4. Risks discovered
-
-1. **Hard dependency: the candle feed.** Forward testing is only as live as
-   `dataset:ingest-candles`; it presumes a scheduled candle pipeline that does
-   not yet run automatically. Kotak gives live quotes but **not** historical
-   1-min series (`docs/marketdataarchitecture.md`) — the forward feed needs
-   SmartAPI Historical / a vendor.
-2. **Re-run assumes immutable candles** — vendor backfills shift derived
-   results; the append-only ledger preserves what was observed.
-3. **Ruleset freeze is load-bearing** — editing the source strategy must not
-   rewrite forward history.
-4. **Warmup look-back is a correctness seam** — the `ts ≥ deployed_at` gate
-   applies to entry edges/trades, not to indicator input (else look-ahead).
-5. **Early deviation is noise** — show live `n`; the in-sample baseline may
-   itself be overfit (the very thing forward testing exposes).
-6. **Contract continuity** — long futures forward tests cross rollovers; use
-   continuous (`front`) candles.
-7. **Paper ≠ live** — modelled fills/costs, not real broker execution.
-8. **"Daily" anchor** — snapshots key on IST market date; intraday reads are
-   provisional.
+**Governing rule:** *use existing Mode-A capabilities, invent nothing.* The doc
+opens with a **capability ledger** (§0) mapping every UI element to the DTO
+field that backs it, plus an explicit **deliberately-absent** list — win rate,
+profit factor, expectancy, Sharpe, benchmark, regime, optimization, AI, and any
+single composite "score" — so the UI can't imply a metric the engine doesn't
+compute.
 
 ---
 
-**Mission context (per brief):** Pillar 1 Journal & Learning · Pillar 2 OI
-Intelligence · Pillar 3 Strategy Validation. We are inside **Pillar 3**, on plan
-— the Mode-A pipeline (signals → evaluate → backtest → simulate) is shipped, and
-the Forward Test Engine is the next build once this design is reviewed.
+The nine requested views:
 
-**Next:** review FT-1 design → implement (no implementation this phase).
+1. **Information architecture** — three objects: Strategy (durable registry
+   unit) · Backtest (ephemeral, derive-on-read) · Forward Test (durable,
+   snapshot ledger) + Compare/Home views. The IA makes "backtest is a
+   re-runnable computation, forward test is the only durable result" visible.
+2. **Navigation** — one new sidebar section "Strategy Lab" (Home · Compare);
+   real deep-linkable routes for in-workspace tabs (Overview/Backtest/Forward);
+   breadcrumbs; primary action always top-right.
+3. **Page hierarchy** — routes + Livewire components under `/admin/lab`
+   (home, strategies/{id}[/edit][/backtest][/forward], compare, new).
+4. **Home** — registry table (with the study's coverage/expressibility badge so
+   blocked strategies are visible pre-run) + active forward tests (the only
+   persisted results, with feed-freshness).
+5. **Strategy detail** — human-readable ruleset rendered from the DSL, coverage
+   + expressibility inline, tabs to Backtest/Forward.
+6. **Backtest page** — controls = exactly the `strategy:simulate` flags;
+   **Capital hero with Gross vs Net always paired** + the real gross/net capital
+   curve + cost breakdown; Signals/Trades/Outcomes stage panels; `TradeOutcome[]`
+   table (CSV).
+7. **Forward test page** — deploy form (freeze ruleset + capture baseline);
+   when live: latest snapshot (signals/trades/open position/gross/net/maxDD),
+   **deviation vs baseline with live n + "read with caution"**, net-capital
+   ledger chart, and **feed health first-class** (FT-1's hard dependency).
+8. **Compare page** — the study comparison format: identical columns, **Gross %
+   and Net % adjacent, no composite score**; verdict taxonomy; blocked
+   strategies shown with their gap; overlaid net capital curves; window + costs
+   held constant across rows.
+9. **Mobile** — sidebar→hamburger, tables→card lists, Backtest controls in a
+   drawer with the Capital hero first, sticky Run/Deploy action bar, charts at
+   reduced density; the **Gross/Net pair never wraps**.
+
+Open build notes (§10): charting is the only new front-end primitive (curves are
+just `float[]`); strategy editor palette is limited to real indicators/operators
+with a raw-JSON fallback; backtests stay derive-on-read (no result caching in
+this design); the Forward page must degrade on a stale feed rather than show
+stale numbers.
+
+---
+
+**Mission context:** Pillar 1 Journal & Learning · Pillar 2 OI Intelligence ·
+**Pillar 3 Strategy Validation** (here). Mode-A pipeline shipped; FT-1 and the
+multi-strategy study are designed; this is the operator surface over all of it.
+**Next:** design review → implement the Livewire components against §3 routes.
+No implementation this phase.
+
+
+
+
+Roadmap adjustment approved.
+
+We are prioritizing Strategy Lab before Journal and OI Cockpit.
+
+Reason:
+
+Forward-test history cannot be recreated later. Every day not deployed is lost evidence.
+
+Proceed with implementation of Strategy Lab UI based on STRATEGY_LAB_UX.md.
+
+Implementation order:
+
+1. Strategy Lab Home
+2. Strategy Detail Workspace
+3. Backtest Page
+4. Forward Test Page
+5. Compare Page
+
+Requirements:
+
+* Use existing Mode A engine only.
+* Do not invent new metrics.
+* Respect the capability ledger.
+* Follow the routes and page hierarchy already defined in STRATEGY_LAB_UX.md.
+* Livewire 3 + AdminLTE conventions.
+* Deliver screen-by-screen.
+* Present each screen for review before moving to the next.
+
+Start with Strategy Lab Home only.
+Stop after implementation and screenshots/description for review.
+
+
+
+
+
+
+
+
+
+
