@@ -8,6 +8,7 @@ use App\Domain\Dataset\DTOs\TimeWindow;
 use App\Domain\Dataset\Enums\DataSource;
 use App\Domain\Dataset\Enums\DatasetKind;
 use App\Domain\Dataset\Enums\Granularity;
+use App\Domain\Dataset\Enums\Segment;
 use App\Domain\Dataset\Models\MarketCandle;
 use App\Domain\MarketData\Models\OptionChainCapture;
 use App\Domain\MarketData\Services\MarketSession;
@@ -176,11 +177,7 @@ final class CoverageScanner
 
     private function sessionKey(?string $exchange): string
     {
-        return match ($exchange) {
-            'mcx_fo'           => 'mcx',
-            'nse_fo', 'bse_fo' => 'nse',
-            default            => 'unknown',
-        };
+        return $exchange === null ? 'unknown' : (Segment::fromExchange($exchange)?->sessionKey() ?? 'unknown');
     }
 
     private function captureSource(DataSource $source): ?string

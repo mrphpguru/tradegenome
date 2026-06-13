@@ -15,6 +15,7 @@ final class MarketSession
     private const WINDOWS = [
         'nse' => ['09:15', '15:30'],
         'mcx' => ['09:00', '23:30'],
+        'cds' => ['09:00', '17:00'], // currency derivatives
     ];
 
     public function isOpen(string $session, ?CarbonImmutable $now = null): bool

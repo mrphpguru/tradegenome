@@ -8,10 +8,12 @@ use App\Domain\Dataset\DTOs\TimeWindow;
 use App\Domain\Dataset\Enums\DataSource;
 use App\Domain\Dataset\Enums\DatasetKind;
 use App\Domain\Dataset\Enums\Granularity;
+use App\Domain\Dataset\Enums\Segment;
 use App\Domain\Dataset\Models\MarketCandle;
 use App\Domain\Dataset\Providers\SmartApiHistoricalProvider;
 use App\Domain\MarketData\Models\InstrumentMaster;
 use Carbon\CarbonImmutable;
+use InvalidArgumentException;
 
 /**
  * The single writer of market_candles (Dataset Explorer, Phase 5). Fetches bars via the
@@ -95,13 +97,14 @@ final class CandleIngestor
         return $chunks;
     }
 
-    /** Normalize a SmartAPI exch_seg (NSE/NFO/MCX/…) to a Segment value the coverage scanner understands. */
+    /** Normalize a SmartAPI exch_seg (NSE/NFO/MCX/CDS/…) to a Segment value; reject the unknown. */
     private function segment(string $exchange): string
     {
-        return match (strtoupper($exchange)) {
-            'MCX'        => 'mcx_fo',
-            'BSE', 'BFO' => 'bse_fo',
-            default      => 'nse_fo', // NSE / NFO / CDS
-        };
+        $segment = Segment::fromExchange($exchange);
+        if ($segment === null) {
+            throw new InvalidArgumentException("Unsupported exchange [{$exchange}] for candle ingest — add it to Segment::fromExchange + MarketSession.");
+        }
+
+        return $segment->value;
     }
 }
