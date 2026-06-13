@@ -1,69 +1,87 @@
-make influencer_calls future-proof.Add fields like:
-id
-influencer_id
-instrument
-direction
+V2 approved.
 
-entry_zone
+Proceed with V3 only.
 
-target
-stop
+Scope:
 
-timeframe
+1. CallScorer implementation
+2. Validation-owned RegimeClassifier
+3. CallOutcome generation
 
-called_at
+Use Mode B only.
 
-source_url
+Inputs:
 
-call_type
-confidence_note
+* InfluencerCall
+* DatasetGateway candles
 
-metadata_json
+Outputs:
 
-Even if:
+* CallOutcome
 
-call_type
-confidence_note
-metadata_json
+Rules:
 
-are unused today.
+1. DatasetGateway is the only market-data source.
+2. Do not create validation_runs tables yet.
+3. Do not create validation_metrics tables yet.
+4. Do not create scorecards yet.
+5. Do not create strategy evaluation logic.
+6. Do not touch Dataset Context.
 
-Because later you'll have:
+Scoring requirements:
 
-"Watch Nifty"
+* Direction aware (bull/bear)
 
-"Buy Nifty"
+* Outcome:
+  correct
+  incorrect
+  flat
+  pending
 
-"Educational Example"
+* Use existing deadband rule from design.
 
-"Live Trade"
+Regime requirements:
 
-and you'll be glad the schema already supports it.
+* Validation-owned classifier
+* No dependency on MD-3 RegimeClassifier
+* No shared kernel extraction
 
----
+CallOutcome should produce:
 
-# Answer — DONE (shipped in V2, commit 2123d2d)
+* outcome
+* return_pct
+* mfe
+* mae
+* holding_bars
+* regime
 
-`influencer_calls` already carries every requested field (verified against the live table):
+Stop after V3 and present:
 
-| Field | Type | Notes |
-|---|---|---|
-| id | bigint PK | |
-| influencer_id | fk → influencers (cascade) | |
-| instrument | varchar(32) | |
-| direction | varchar(8) | cast → Direction enum (bull\|bear) |
-| entry_zone | decimal(15,4) null | |
-| target | decimal(15,4) null | |
-| stop | decimal(15,4) null | drives R-vs-% metric basis later |
-| timeframe | varchar(16) | |
-| called_at | timestamp | |
-| **source_url** | varchar(255) **NOT NULL** | required — every call cites its origin |
-| **call_type** | varchar(24) default `trade` | cast → CallType enum |
-| **confidence_note** | text null | unused today, ready |
-| **metadata_json** | json null | unused today, ready |
+* implementation summary
+* scoring logic
+* regime logic
+* test results
+* risks discovered
 
-`call_type` enum already covers the four future cases: **trade** (Buy/Sell), **watch** (Watch Nifty),
-**educational** (Educational Example), **live_trade** (Live Trade). So the four examples fit with no
-migration. Raw facts only — no outcome/score/regime/MFE/MAE columns (those derive later, never stored).
-Tested in `InfluencerCallTest` (source_url required, enum casts, metadata round-trip, default call_type).
+Do not proceed to V4.
 
+
+One Additional Suggestion
+
+make the scoring window configurable.
+
+Example:
+
+1 Day
+3 Days
+5 Days
+10 Days
+Custom
+
+because influencer calls differ:
+
+Intraday scalp
+Swing trade
+Positional trade
+
+If V3 hardcodes one evaluation horizon, you'll revisit it later.

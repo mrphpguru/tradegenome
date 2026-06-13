@@ -149,6 +149,17 @@ class DomainServiceProvider extends ServiceProvider
                 : $app->make(SmartApiExecutionFetcher::class),
         );
 
+        // Validation (Mode B scoring) — bind the V1 seams to their V3 implementations.
+        // CallScorer depends on the Validation-owned (candle-based) RegimeClassifier.
+        $this->app->bind(
+            \App\Domain\Validation\Contracts\RegimeClassifier::class,
+            \App\Domain\Validation\Services\CandleRegimeClassifier::class,
+        );
+        $this->app->bind(
+            \App\Domain\Validation\Contracts\CallScorer::class,
+            \App\Domain\Validation\Services\CallScorer::class,
+        );
+
         // Dataset Explorer (SSOT read facade). read() is real for option_chain /
         // oi_derived / future (Phase 3) and candle (Phase 5); quote / tick still throw
         // until their feeds land.
