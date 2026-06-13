@@ -218,6 +218,37 @@ Build data-collection infrastructure, not features. Shipped:
 > research output — the moat is validated market intelligence backed by historical
 > evidence, not more streaming. KN-3 stays deferred until the scorecard has been read in anger.
 
+## Dataset Explorer — SHIPPED through Phase 5 (candles) 2026-06-13
+
+A separate bounded context (`app/Domain/Dataset/`) that became the **single source of
+truth** for all market data. The OI surfaces above read raw MD-2/3 storage directly;
+everything *new* (Backtest, Validation, AI, Notebook) must read through `DatasetGateway`.
+Canonical docs: `docs/DATASET_EXPLORER_DESIGN.md`, `_ROADMAP.md`, `_DEPENDENCY_GRAPH.md`,
+`docs/DATASET_PHASE5_CANDLE_DESIGN.md`.
+
+- **Phases 1–4** — enums/DTOs/contracts + `DatasetGateway` (the seam); `datasets` catalog
+  registry + deterministic `CoverageScanner` + `DatasetRegistrar` (`dataset:scan`);
+  option_chain / oi_derived / future **readers** (read() real); **SSOT enforced** by a
+  boundary guard test (a consumer importing a storage model / MD-3 service fails the build),
+  plus `DatasetPrecondition` + `ReplayFrameStream`.
+- **Phase 5 — historical candles (SHIPPED, live-verified).** `market_candles` (append-only,
+  never purged) + `CandleReader` + `SmartApiHistoricalProvider` (wraps the MFE-2 historical
+  login) + `dataset:ingest-candles`. SmartAPI **Historical Data access confirmed** (the
+  earlier "Invalid API Key" was a probe bug: login must use the historical app key).
+- **MCX first-class:** candles live on the dated FUTCOM contract (the COMDTY/continuous
+  token has no history); `--front-month` resolves the **active** contract by data recency
+  (nearest expiry rolls off early on MCX); `contractExpiry` pins one contract; a **continuous
+  front-month** series (`contractExpiry='front'`) supports multi-month backtests (owner chose
+  front-month roll). `dataset:backfill-futures` loops all contracts + chunks each fetch under
+  SmartAPI's per-interval caps; re-login on jwt expiry + backoff on rate-limit; exchange→
+  segment→session mapping centralized on the `Segment` enum (incl. CDS, no silent mis-map).
+- Verified live: NIFTY/RELIANCE daily 100% fresh; CRUDEOIL 6 contracts → 128 continuous
+  front-month bars. **51 Dataset tests green.**
+- **Deferred (designed, not blocking):** option-*price* candles (needs a historical
+  options-data vendor — SmartAPI lacks expired-option history); deep multi-year depth
+  (bounded by currently-listed contracts → run backfill periodically, the store compounds);
+  optional roll-offset knob + candle-driven historical regime.
+
 ## Remaining (owner priority)
 
 - **Phase 5 — KN-3 websocket** (finer replay frames + live ticks).
