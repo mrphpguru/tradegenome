@@ -1,45 +1,51 @@
-Stop implementation.
+The Master Product Map is approved.
 
-I want a TradeGenome Master Product Map.
+I want to align development with the three-pillar vision.
 
-TradeGenome consists of three primary pillars:
+Before building Validation UI or collecting hundreds of influencer calls, I want to focus on the core missing capability in Pillar 3.
 
-Pillar 1:
-Trader Journal & Learning System
+Next task:
 
-Pillar 2:
-OI Intelligence Cockpit
+Design Mode A Strategy Validation Lab.
 
-Pillar 3:
-Strategy Validation Lab
+Use this real use case:
 
-Validation of influencers is a supporting capability, not the center of the product.
+Timeframe: 1 minute
 
-Using everything already built:
+Entry:
 
-* Dataset Context
-* Validation Context
-* Reporting
-* OI warehouse
-* Market Data
+* Close > EMA5
+* Close > EMA20
+* Close > EMA50
 
-Create:
+Exit:
 
-1. Product Vision Map
-2. Bounded Context Map
-3. Module Map
-4. User Journey Map
-5. Screen Hierarchy
-6. Development Roadmap
+* Two consecutive closes below EMA5
 
-For every existing module explain:
+Claim:
+80-90% accuracy
 
-* Which pillar it belongs to
-* Whether it is foundation, core, or supporting
-* Priority
+TradeGenome must answer:
 
-Do not design code.
+1. Historical win rate
+2. Profit factor
+3. Expectancy
+4. Max drawdown
+5. Capital growth from ₹100,000
+6. Regime breakdown
+7. Forward-test performance
+8. Claimed result vs actual result
 
-Do not implement anything.
+Provide:
 
-I want the complete TradeGenome map before further development.
+* Strategy DSL design
+* Strategy Definition model
+* Backtest architecture
+* Forward-test architecture
+* Capital simulation architecture
+* Validation workflow
+* UI workflow within Pillar 3
+
+No implementation yet.
+
+I want the design reviewed before any Mode A code is written.
