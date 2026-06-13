@@ -29,38 +29,70 @@ final class CandleIngestor
     /** @return int bars upserted */
     public function ingest(InstrumentMaster $row, Granularity $granularity, TimeWindow $window): int
     {
-        $bars = $this->provider->fetchCandles($row, $granularity, $window);
-
         $instrument = strtoupper((string) $row->name);
         $segment = $this->segment((string) $row->exchange);
         $expiry = $row->expiry_date ? CarbonImmutable::parse($row->expiry_date)->toDateString() : '';
         $source = DataSource::SmartApiHistorical;
 
-        foreach ($bars as $bar) {
-            /** @var Bar $bar */
-            MarketCandle::updateOrCreate(
-                [
-                    'instrument' => $instrument,
-                    'granularity' => $granularity->value,
-                    'source' => $source->value,
-                    'contract_expiry' => $expiry,
-                    'ts' => $bar->ts,
-                ],
-                [
-                    'segment' => $segment,
-                    'open' => $bar->open,
-                    'high' => $bar->high,
-                    'low' => $bar->low,
-                    'close' => $bar->close,
-                    'volume' => $bar->volume,
-                    'oi' => $bar->oi,
-                ],
-            );
+        $count = 0;
+        // Chunk the window under SmartAPI's per-request day cap for the interval, so a
+        // months-long intraday backfill isn't silently truncated to one request's worth.
+        foreach ($this->chunkWindow($window, $granularity) as $chunk) {
+            foreach ($this->provider->fetchCandles($row, $granularity, $chunk) as $bar) {
+                /** @var Bar $bar */
+                MarketCandle::updateOrCreate(
+                    [
+                        'instrument' => $instrument,
+                        'granularity' => $granularity->value,
+                        'source' => $source->value,
+                        'contract_expiry' => $expiry,
+                        'ts' => $bar->ts,
+                    ],
+                    [
+                        'segment' => $segment,
+                        'open' => $bar->open,
+                        'high' => $bar->high,
+                        'low' => $bar->low,
+                        'close' => $bar->close,
+                        'volume' => $bar->volume,
+                        'oi' => $bar->oi,
+                    ],
+                );
+                $count++;
+            }
         }
 
         $this->registrar->register(new DatasetId(DatasetKind::Candle, $instrument, $source, $granularity));
 
-        return count($bars);
+        return $count;
+    }
+
+    /**
+     * Split a window into sub-windows no longer than SmartAPI's per-request day cap for the
+     * interval (m1≈30d, m5≈100d, m15≈200d, h1≈400d, d1≈2000d). Boundary days overlap by one
+     * and dedup on the unique key.
+     *
+     * @return TimeWindow[]
+     */
+    private function chunkWindow(TimeWindow $window, Granularity $granularity): array
+    {
+        $maxDays = match ($granularity) {
+            Granularity::M1  => 30,
+            Granularity::M5  => 100,
+            Granularity::M15 => 200,
+            Granularity::H1  => 400,
+            default          => 2000, // d1
+        };
+
+        $chunks = [];
+        $start = $window->from;
+        do {
+            $end = $start->addDays($maxDays)->greaterThan($window->to) ? $window->to : $start->addDays($maxDays);
+            $chunks[] = new TimeWindow($start, $end, $granularity);
+            $start = $end;
+        } while ($start->lessThan($window->to));
+
+        return $chunks;
     }
 
     /** Normalize a SmartAPI exch_seg (NSE/NFO/MCX/…) to a Segment value the coverage scanner understands. */
