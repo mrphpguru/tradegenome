@@ -1,68 +1,42 @@
-Dataset Context is complete and frozen.
+make influencer_calls future-proof.Add fields like:
+id
+influencer_id
+instrument
+direction
 
-Do not modify Dataset Context.
+entry_zone
 
-Create a Validation Context design.
+target
+stop
 
-Objectives:
+timeframe
 
-1. Strategy Registry
-2. Validation Run Engine
-3. Influencer Call Registry (Mode B)
-4. Validation Metrics
-5. Regime-Aware Validation
-6. DatasetGateway Integration
+called_at
 
-Rules:
+source_url
 
-* Validation may only access market data through DatasetGateway.
-* Validation owns strategy logic.
-* Dataset owns market data.
-* Validation owns metrics.
-* Validation owns scoring.
+call_type
+confidence_note
 
-Deliver:
+metadata_json
 
-* bounded context design
-* domain model
-* database schema
-* dependency graph
-* execution roadmap
+Even if:
 
-No UI.
-No Blade.
-No Livewire.
-No implementation.
-Architecture only.
+call_type
+confidence_note
+metadata_json
 
+are unused today.
 
-Dataset Context
-✅ COMPLETE
+Because later you'll have:
 
-Validation Context
-⬅ Next
+"Watch Nifty"
 
-Replay Context
-Later
+"Buy Nifty"
 
-Backtest Context
-Later
+"Educational Example"
 
-Research Notebook
-Later
+"Live Trade"
 
-AI Research Layer
-Later
+and you'll be glad the schema already supports it.
 
-
-The reason is simple:
-
-A replay engine and a backtest engine are tools.
-
-A validation engine is the product.
-
-TradeGenome becomes valuable when it can say:
-
-"This influencer made 127 calls. Win rate 54%. Profit factor 1.21. Performs well in trending regimes and poorly in ranging regimes."
-
-Your new Dataset architecture is finally strong enough to support that kind of evidence-based analysis.
