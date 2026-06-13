@@ -19,6 +19,7 @@ final readonly class DatasetQuery
         public string $instrument,
         public TimeWindow $window,
         public ?DataSource $source = null,
+        public ?string $contractExpiry = null, // candle/futures: pin one contract ('' = spot/continuous)
     ) {}
 
     public function granularity(): Granularity

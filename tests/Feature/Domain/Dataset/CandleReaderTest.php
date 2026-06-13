@@ -67,4 +67,29 @@ class CandleReaderTest extends TestCase
 
         $this->assertCount(1, $series->points); // only the in-window d1 bar
     }
+
+    public function test_pins_a_single_futures_contract_when_contract_expiry_is_given(): void
+    {
+        // Two contracts of the same underlying overlap in time — reads must not interleave.
+        MarketCandle::create([
+            'instrument' => 'CRUDEOIL', 'segment' => 'mcx_fo', 'source' => 'smartapi_historical',
+            'granularity' => 'd1', 'contract_expiry' => '2026-07-20', 'ts' => '2026-06-11 00:00:00',
+            'open' => 80, 'high' => 82, 'low' => 79, 'close' => 81, 'volume' => 100, 'oi' => null,
+        ]);
+        MarketCandle::create([
+            'instrument' => 'CRUDEOIL', 'segment' => 'mcx_fo', 'source' => 'smartapi_historical',
+            'granularity' => 'd1', 'contract_expiry' => '2026-08-19', 'ts' => '2026-06-11 00:00:00',
+            'open' => 78, 'high' => 80, 'low' => 77, 'close' => 79, 'volume' => 90, 'oi' => null,
+        ]);
+
+        $query = new DatasetQuery(
+            DatasetKind::Candle, 'CRUDEOIL', $this->window(Granularity::D1),
+            DataSource::SmartApiHistorical, contractExpiry: '2026-07-20',
+        );
+
+        $series = app(CandleReader::class)->read($query);
+
+        $this->assertCount(1, $series->points);
+        $this->assertSame(81.0, $series->points[0]->close); // only the pinned JUL contract
+    }
 }

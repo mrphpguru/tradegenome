@@ -32,6 +32,7 @@ final class CandleReader implements DatasetReader
             ->where('instrument', $query->instrument)
             ->where('granularity', $query->granularity()->value)
             ->when($query->source, fn ($q) => $q->where('source', $query->source->value))
+            ->when($query->contractExpiry !== null, fn ($q) => $q->where('contract_expiry', $query->contractExpiry))
             ->whereBetween('ts', [$query->window->from, $query->window->to])
             ->orderBy('ts')
             ->get();
