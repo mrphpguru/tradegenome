@@ -1,51 +1,64 @@
-The Master Product Map is approved.
+Mode A design approved.
 
-I want to align development with the three-pillar vision.
+Before implementing the full BacktestEngine, add an intermediate milestone:
 
-Before building Validation UI or collecting hundreds of influencer calls, I want to focus on the core missing capability in Pillar 3.
+Phase A2 — Signal Explorer.
 
-Next task:
+Goal:
 
-Design Mode A Strategy Validation Lab.
+Validate the Strategy DSL and IndicatorEngine before trade simulation.
 
-Use this real use case:
+Deliver:
 
-Timeframe: 1 minute
+1. IndicatorEngine
 
-Entry:
+   * EMA
+   * SMA
+   * RSI
+   * VWAP
+   * ATR
 
-* Close > EMA5
-* Close > EMA20
-* Close > EMA50
+2. Signal Explorer
 
-Exit:
+   * Evaluate entry conditions only
+   * Count signals
+   * Signal timestamps
+   * Signal density statistics
 
-* Two consecutive closes below EMA5
+Output example:
 
-Claim:
-80-90% accuracy
+Strategy:
+EMA Triple Trend
 
-TradeGenome must answer:
+Instrument:
+NIFTY
 
-1. Historical win rate
-2. Profit factor
-3. Expectancy
-4. Max drawdown
-5. Capital growth from ₹100,000
-6. Regime breakdown
-7. Forward-test performance
-8. Claimed result vs actual result
+Window:
+2025-01-01 → 2025-12-31
 
-Provide:
+Signals:
+842
 
-* Strategy DSL design
-* Strategy Definition model
-* Backtest architecture
-* Forward-test architecture
-* Capital simulation architecture
-* Validation workflow
-* UI workflow within Pillar 3
+Signals / Month:
+70
 
-No implementation yet.
+First Signal:
+...
 
-I want the design reviewed before any Mode A code is written.
+Last Signal:
+...
+
+No trades.
+No PnL.
+No capital simulation.
+
+Stop after IndicatorEngine + Signal Explorer.
+
+Present:
+
+* architecture
+* tests
+* performance
+* signal statistics from real NIFTY data
+
+Then review before StrategyEvaluator.
