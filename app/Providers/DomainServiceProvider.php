@@ -159,6 +159,14 @@ class DomainServiceProvider extends ServiceProvider
             \App\Domain\Validation\Contracts\CallScorer::class,
             \App\Domain\Validation\Services\CallScorer::class,
         );
+        $this->app->bind(
+            \App\Domain\Validation\Contracts\MetricsCalculator::class,
+            \App\Domain\Validation\Services\MetricsCalculator::class,
+        );
+        $this->app->bind(
+            \App\Domain\Validation\Contracts\ValidationScorecard::class,
+            \App\Domain\Validation\Services\ValidationScorecard::class,
+        );
 
         // Dataset Explorer (SSOT read facade). read() is real for option_chain /
         // oi_derived / future (Phase 3) and candle (Phase 5); quote / tick still throw

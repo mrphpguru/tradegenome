@@ -1,126 +1,100 @@
-V2 approved.
+V3 approved.
 
-Proceed with V3 only.
+Proceed with V4 only.
 
 Scope:
 
-1. CallScorer implementation
-2. Validation-owned RegimeClassifier
-3. CallOutcome generation
-
-Use Mode B only.
+1. MetricsCalculator
+2. RegimeMetrics
+3. ValidationScorecard
 
 Inputs:
 
-* InfluencerCall
-* DatasetGateway candles
+* CallOutcome[]
+* Regime
+* MetricBasis
 
 Outputs:
 
-* CallOutcome
+* ValidationMetrics
+* RegimeMetrics
+* ValidationScore
 
 Rules:
 
-1. DatasetGateway is the only market-data source.
-2. Do not create validation_runs tables yet.
-3. Do not create validation_metrics tables yet.
-4. Do not create scorecards yet.
-5. Do not create strategy evaluation logic.
-6. Do not touch Dataset Context.
+1. No validation_runs tables yet.
+2. No strategy evaluation.
+3. No replay.
+4. No backtesting.
+5. No UI.
+6. No score persistence.
+7. ValidationScore remains derive-on-read.
 
-Scoring requirements:
+Metrics required:
 
-* Direction aware (bull/bear)
+* sample
+* winRate
+* expectancy
+* profitFactor
+* avgWin
+* avgLoss
+* maxDrawdown
+* confidenceTier
 
-* Outcome:
-  correct
-  incorrect
-  flat
-  pending
+Regime metrics required:
 
-* Use existing deadband rule from design.
+* same metrics per regime
+* sample count
+* confidence tier
 
-Regime requirements:
+Scorecard requirements:
 
-* Validation-owned classifier
-* No dependency on MD-3 RegimeClassifier
-* No shared kernel extraction
+* overall metrics
+* by-regime metrics
+* coverage summary
 
-CallOutcome should produce:
+Additional requirements:
 
-* outcome
-* return_pct
-* mfe
-* mae
-* holding_bars
-* regime
+* confidence tier based on sample size
+* handle pending outcomes correctly
+* profit factor must not divide by zero
+* support both R-basis and percent-basis
 
-Stop after V3 and present:
+Stop after V4 and present:
 
 * implementation summary
-* scoring logic
-* regime logic
+* formulas used
+* confidence-tier logic
 * test results
 * risks discovered
 
-Do not proceed to V4.
+Do not proceed to V5.
+Important Note
 
+After V4, pause.
 
-One Additional Suggestion
+Do not immediately jump to V5.
 
-make the scoring window configurable.
+Because after V4 you will have enough to generate your first real report:
 
-Example:
+Influencer:
+ABC Trader
 
-1 Day
-3 Days
-5 Days
-10 Days
-Custom
+Calls: 127
 
-because influencer calls differ:
+Win Rate: 54%
 
-Intraday scalp
-Swing trade
-Positional trade
+Profit Factor: 1.21
 
-If V3 hardcodes one evaluation horizon, you'll revisit it later.
+Trending:
+64%
 
+Range:
+38%
 
----
+Confidence:
+Medium
 
-# Answer — V3 DONE (shipped, commit 9e5dfd8). 30 Validation tests green.
+That is the first moment TradeGenome can demonstrate its core value proposition.
 
-## Scope ✅
-1. `CallScorer` (pure, implements `Contracts\CallScorer`) — `Services/CallScorer.php`.
-2. Validation-owned `CandleRegimeClassifier` — `Services/CandleRegimeClassifier.php`.
-3. `CallOutcome` generation — via `CallScoringService` (the InfluencerCall → gateway → outcome path).
-
-## Rules — all honored
-1. **DatasetGateway is the only market-data source** — only `CallScoringService` does I/O, via the
-   gateway facade; enforced by both boundary guards (green with V3 present).
-2–4. **No** validation_runs / validation_metrics / scorecard tables created.
-5. **No strategy evaluation logic** (Mode A `StrategyEvaluator` is still just a V1 interface).
-6. **Dataset Context untouched.**
-
-## Scoring — direction-aware, deadband 0.1%
-bull wins on a rise, bear on a fall → Outcome `correct | incorrect | flat | pending` (pending when no
-forward data). `CallOutcome` produces: **outcome**, **return_pct** (`retClose`), **mfe**, **mae**
-(direction-aware: favorable ≥0 / adverse ≤0), **holding_bars**, **regime**.
-
-## Regime — Validation-owned
-Candle-based (`|net|≥0.5%`→trending, `range≥1.5%`→volatile, `≤0.4%`→low-vol, else range-bound).
-No MD-3 dependency, no shared kernel (duplicated thresholds by design).
-
-## Configurable scoring window ✅ (the suggestion — implemented)
-`CallScoringService::scoreCall(InfluencerCall $call, int $windowDays, ?Granularity $granularity = null)`
-takes any day count; `ScoringHorizon` enum offers presets **1d / 3d / 5d / 10d** and the int param is
-the **Custom** path. Tested: a 1-day window scores only the call-day bar; a 5-day window scores the
-whole horizon. (Granularity is also a parameter — pass a finer one for intraday-scalp calls.)
-
-## Risks (also in the chat presentation)
-Default granularity is D1 (intraday calls need a finer granularity passed + that data ingested);
-`priceAt` = first-bar open, not the stated `entry_zone`; MCX continuous-contract set is hardcoded
-(CRUDEOIL/NATURALGAS); no SupportedInstruments gate in the scorer yet (unsupported → pending).
-
-**Not proceeding to V4** (MetricsCalculator + RegimeMetrics + ValidationScorecard) until approved.
+So V4 is not just another phase.
