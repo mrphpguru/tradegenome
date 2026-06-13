@@ -113,6 +113,7 @@ final class CoverageScanner
             ->where('instrument', $id->instrument)
             ->where('granularity', $id->granularity->value)
             ->where('source', $id->source->value)
+            ->where('contract_expiry', '!=', 'front') // exclude the derived continuous series
             ->when($window, fn ($q) => $q->whereBetween('ts', [$window->from, $window->to]))
             ->get(['ts', 'segment']);
 
