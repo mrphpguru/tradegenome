@@ -1,43 +1,45 @@
-Pause implementation.
+Stop implementation.
 
-Do not build Mode A yet.
+I want a TradeGenome Master Product Map.
 
-TradeGenome now has:
+TradeGenome consists of three primary pillars:
 
-* Dataset Context complete
-* Validation Mode B complete
-* Reporting complete
+Pillar 1:
+Trader Journal & Learning System
 
-I want to see the product before further implementation.
+Pillar 2:
+OI Intelligence Cockpit
 
-Design the complete TradeGenome user experience.
+Pillar 3:
+Strategy Validation Lab
 
-Use the existing architecture as the foundation.
+Validation of influencers is a supporting capability, not the center of the product.
 
-Provide:
+Using everything already built:
 
-1. Information Architecture
-2. Navigation Structure
-3. Screen Hierarchy
-4. Desktop Wireframes
-5. Mobile Wireframes
-6. User Journeys
+* Dataset Context
+* Validation Context
+* Reporting
+* OI warehouse
+* Market Data
 
-Focus on:
+Create:
 
-* Strategy Explorer
-* Influencer Validation Dashboard
-* Forward Testing Cockpit
-* Trade Replay Environment
-* Backtesting Workspace
-* Strategy Comparison Screen
-* Market Dataset Explorer
+1. Product Vision Map
+2. Bounded Context Map
+3. Module Map
+4. User Journey Map
+5. Screen Hierarchy
+6. Development Roadmap
 
-Show exactly how a trader discovers a YouTube strategy, validates it, forward tests it, backtests it, and compares results.
+For every existing module explain:
 
-Use the existing Dataset and Validation capabilities.
+* Which pillar it belongs to
+* Whether it is foundation, core, or supporting
+* Priority
 
-Do not write code.
-Do not design database tables.
+Do not design code.
 
-Design the product experience only.
+Do not implement anything.
+
+I want the complete TradeGenome map before further development.
