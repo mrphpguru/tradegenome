@@ -1,83 +1,65 @@
-V3 approved.
+V4 approved.
 
-Proceed with V4 only.
+Do NOT start V5.
 
-Scope:
+Create a Validation Reporting layer first.
 
-1. MetricsCalculator
-2. RegimeMetrics
-3. ValidationScorecard
+Objective:
+
+Prove that Mode B produces useful outputs before investing in Mode A.
+
+Implement:
+
+1. ValidationReport DTO
+2. ValidationReportBuilder
+3. validation:report command
 
 Inputs:
 
-* CallOutcome[]
-* Regime
-* MetricBasis
+* influencer
+* date range
+* scoring horizon
 
 Outputs:
 
-* ValidationMetrics
-* RegimeMetrics
 * ValidationScore
-
-Rules:
-
-1. No validation_runs tables yet.
-2. No strategy evaluation.
-3. No replay.
-4. No backtesting.
-5. No UI.
-6. No score persistence.
-7. ValidationScore remains derive-on-read.
-
-Metrics required:
-
-* sample
-* winRate
-* expectancy
-* profitFactor
-* avgWin
-* avgLoss
-* maxDrawdown
-* confidenceTier
-
-Regime metrics required:
-
-* same metrics per regime
-* sample count
+* regime breakdown
 * confidence tier
+* sample statistics
 
-Scorecard requirements:
+Requirements:
 
-* overall metrics
-* by-regime metrics
-* coverage summary
+* Use existing V2-V4 components only.
+* No new scoring logic.
+* No new metrics logic.
+* No new persistence.
+* No UI.
+* No Blade.
+* No Livewire.
 
-Additional requirements:
+The report must answer:
 
-* confidence tier based on sample size
-* handle pending outcomes correctly
-* profit factor must not divide by zero
-* support both R-basis and percent-basis
+"Does this influencer appear to have an edge?"
 
-Stop after V4 and present:
+using only existing Validation components.
 
-* implementation summary
-* formulas used
-* confidence-tier logic
-* test results
+Provide:
+
+* report example
+* tests
 * risks discovered
 
-Do not proceed to V5.
-Important Note
+Stop after report generation.
+Why I Want This
 
-After V4, pause.
+Because before building:
 
-Do not immediately jump to V5.
+Replay
+Backtest
+Strategy Evaluator
 
-Because after V4 you will have enough to generate your first real report:
+I want to see something like:
 
-Influencer:
 ABC Trader
 
 Calls: 127
@@ -86,15 +68,21 @@ Win Rate: 54%
 
 Profit Factor: 1.21
 
-Trending:
-64%
+Confidence: High
 
-Range:
-38%
+Trending Up:
+66%
 
-Confidence:
-Medium
+Range Bound:
+41%
 
-That is the first moment TradeGenome can demonstrate its core value proposition.
+Volatile:
+58%
 
-So V4 is not just another phase.
+generated from actual code.
+
+Not architecture.
+
+Not design.
+
+Actual output.
