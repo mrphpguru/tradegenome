@@ -13,7 +13,7 @@ final readonly class ConditionGroup
 
     public const ANY = 'any';
 
-    /** @param array<int, Comparison|ConditionGroup> $children */
+    /** @param array<int, Comparison|ConditionGroup|ConsecutiveCondition> $children */
     public function __construct(
         public string $mode,
         public array $children,

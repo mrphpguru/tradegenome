@@ -1,133 +1,135 @@
-# Mode A — Strategy Validation Lab
+# Mode A — StrategyEvaluator
 
-Mode A design approved.
+Phase A2 approved (Signal Explorer, shipped). This phase converts entry **and
+exit** rules into completed **trade events** — no PnL, no metrics, no capital.
 
-Before implementing the full BacktestEngine, an intermediate milestone was
-added:
+**Status: SHIPPED — stop here, review before the BacktestEngine / CapitalSimulator.**
 
-## Phase A2 — Signal Explorer · **SHIPPED** (commit `24402cb`, 2026-06-13)
-
-**Goal:** validate the Strategy DSL and IndicatorEngine before any trade
-simulation — no trades, no PnL, no capital.
-
-The original brief (count entry signals over real candles and present
-architecture / tests / performance / signal statistics) is delivered. The
-review gate before the StrategyEvaluator is now **open** — see the bottom of
-this doc.
+Scope delivered exactly as briefed: Strategy DSL + entry + exit + bar stream →
+a `TradeEvent` stream only (entry ts/price, exit ts/price, bars held,
+direction). Deliberately **not** built: PnL, win rate, PF, expectancy, capital
+growth, metrics, BacktestEngine, CapitalSimulator, forward testing, UI.
 
 ---
 
-### What shipped
+## 1. Architecture
 
-**1. IndicatorEngine** — `app/Domain/Validation/Indicators/IndicatorEngine.php`
-
-Pure, deterministic. Returns arrays index-aligned to the bars, `null` during
-warmup (a strategy can't act before an indicator is valid — EMA50 needs 50
-bars). One `compute(IndicatorSpec, Bar[])` entry point dispatching on `fn`:
-
-| Indicator | Notes |
-|---|---|
-| `ema` | SMA-seeded, `k = 2/(period+1)` |
-| `sma` | trailing window mean |
-| `rsi` | Wilder smoothing; `avgLoss == 0 → 100` |
-| `vwap` | **session-anchored** — resets each calendar day (intraday correctness), typical price `(H+L+C)/3` weighted by volume |
-| `atr` | Wilder smoothing over true range |
-
-**2. Strategy DSL** — `app/Domain/Validation/Strategy/`
-
-Parses `strategy_definitions.ruleset` (JSON) into typed structures. Phase A2
-parses the **indicators + entry tree only**; exits are a later phase.
-
-- `IndicatorSpec` — name / fn / input field / period
-- `Comparison` — left ref, `Operator`, right (series ref **or** numeric literal)
-- `ConditionGroup` — `all` / `any`, nestable
-- `RulesetParser` — ruleset → indicator specs + entry `ConditionGroup`
-- `ConditionEvaluator` — evaluates the tree at a single bar index. Null-safe
-  (either side null during warmup → false, so a strategy can't fire before its
-  indicators are valid). `crosses_above` / `crosses_below` look back one bar.
-
-**3. SignalExplorer** — `app/Domain/Validation/Services/SignalExplorer.php`
-
-Evaluates **ENTRY conditions only** and reports the signal stream. A "signal"
-is a fresh entry trigger — the bar where the entry condition becomes true after
-being false (a `false→true` edge), **not** every bar it holds. Pure (no I/O):
-the command reads candles and passes them in. Produces a `SignalReport` DTO:
-strategy, instrument, window, bars scanned, signal count, signals/month,
-first/last signal, full signal timestamps.
-
-**4. `strategy:signals` command** —
-`app/Console/Commands/StrategySignalsCommand.php`
-
-Gateway I/O lives here only — reads candles via `DatasetGateway` (SSOT) and
-hands them to the pure `SignalExplorer`. MCX futures resolve to the front
-contract; everything else is the raw instrument.
+Built on the A2 seam (same `Strategy/` DSL, `IndicatorEngine`,
+`ConditionEvaluator`); the evaluator adds the **exit side + position
+lifecycle** downstream of entry edges. Pure core, I/O only in the command.
 
 ```
-php artisan strategy:signals "EMA Triple Trend" \
-    --instrument=NIFTY --from=2025-01-01 --to=2025-12-31 --granularity=m1
-```
-
----
-
-### Architecture
-
-```
-strategy:signals (command — DatasetGateway I/O only)
+strategy:evaluate (command — DatasetGateway I/O only)
         │  Bar[]
         ▼
-SignalExplorer (pure)
-    ├── RulesetParser ──► IndicatorSpec[] + entry ConditionGroup
+StrategyEvaluator (pure)
+    ├── RulesetParser ──► indicators + entry tree + ExitSpec + Direction
     ├── IndicatorEngine ─► series map (name → float|null[], index-aligned)
-    └── ConditionEvaluator ─► per-bar boolean ──► false→true edges = signals
-        │
+    └── ConditionEvaluator ─► per-bar booleans
+        │   entry edge (false→true) opens a position;
+        │   exits checked each later bar in fixed precedence
         ▼
-   SignalReport (DTO)
+   TradeEvent[]  →  EvaluationReport (counts + holding stats)
 ```
 
-Boundary discipline: indicators / parser / evaluator / explorer are all pure
-and unit-tested on in-memory `Bar[]`; the command is the only thing that
-touches the gateway. This is the same seam the StrategyEvaluator will plug
-into — it adds trade simulation downstream of the entry edges, nothing
-upstream changes.
+**New types**
 
-### Tests
+- `DTOs/TradeEvent` — one completed trade: direction, entry@/price, exit@/price,
+  barsHeld, `ExitKind` reason. No PnL field by construction.
+- `DTOs/EvaluationReport` — trade stream + entry/exit counts + avg/min/max
+  holding; `hasOpenPosition()` when a trade is still open at window end.
+- `Strategy/ExitSpec` — the parsed exit side: optional `signal` tree, `stop`,
+  `target`, `time` (bars).
+- `Strategy/BarrierSpec` — a stop/target distance in `points` | `pct` | `atr×mult`,
+  resolved to a price level at the entry bar.
+- `Strategy/ConsecutiveCondition` — "inner condition true for N consecutive
+  bars" (e.g. *two consecutive closes below ema5* — the MODE_A exit example).
+- `Services/StrategyEvaluator` — the lifecycle engine.
+- `Console/Commands/StrategyEvaluateCommand` (`strategy:evaluate`) — mirrors
+  `strategy:signals`; `--trades` lists each event.
 
-**51 Validation tests green.**
+**Exit DSL.** Two accepted shapes:
+- bare condition tree — `"exit": {"any": [...]}` — treated as a signal exit
+  (this is what the seeded EMA Triple Trend uses), with `consecutive` leaves
+  supported; or
+- structured — `"exit": {"signal": {...}, "stop": {...}, "target": {...}, "time": {"bars": N}}`.
 
-- `tests/Unit/Domain/Validation/IndicatorEngineTest.php` — EMA/SMA/RSI/VWAP/ATR
-  values + warmup-null behavior + session reset.
-- `tests/Unit/Domain/Validation/SignalExplorerTest.php` — edge counting (holds
-  ≠ re-fire), density math, first/last, empty window.
-
-### Performance
-
-Live on **real NIFTY 1-min candles, 7,500 bars**: full scan (5 indicator
-series + per-bar entry-tree evaluation) in **43.9 ms**. Linear in bars; no
-per-bar allocation hot spots.
-
-### Signal statistics (real NIFTY data)
-
-```
-Strategy:        EMA Triple Trend
-Instrument:      NIFTY
-Bars scanned:    7,500   (1-min)
-Signals:         577     (fresh entry edges)
-Signals / day:   ~29
-```
-
-Sanity-checks out: a triple-EMA trend entry on 1-min firing ~29×/day is in the
-plausible band for an intraday trend trigger (not firing every bar, not silent).
+**Lifecycle model (deterministic):** one position at a time (no pyramiding). A
+fresh entry edge opens at the signal bar's **close**; while open, entry edges
+are ignored. Exits are resolved each subsequent bar in precedence
+**stop → target → signal → time**; if a stop and target could both be touched
+intrabar the **stop is assumed first** (conservative). Stop/target fill at the
+**barrier price**, signal/time at the **bar close**. Re-entry requires a new
+false→true edge after going flat.
 
 ---
 
-## Review gate — before `StrategyEvaluator`
+## 2. Tests
 
-Phase A2 stops here by design. **No trades. No PnL. No capital simulation.**
+`tests/Unit/Domain/Validation/StrategyEvaluatorTest.php` — **10 tests**, pure
+on in-memory `Bar[]`:
 
-The DSL + IndicatorEngine are now validated against real data, so the next
-phase (`StrategyEvaluator` → trade simulation → backtest) is unblocked
-**pending review** of the above. Open questions to settle before that phase:
+- signal exit fills at close (entry/exit ts + price + barsHeld)
+- time exit after N bars
+- long stop fills at the stop level; long target fills at the target level
+- stop takes precedence over target on the same bar
+- one-position-at-a-time + re-entry needs a fresh edge
+- no exit rules → position stays open (entryCount > exitCount)
+- holding statistics (avg/min/max over completed trades)
+- **consecutive signal exit needs the full streak** (the canonical shape)
+- bear direction inverts stop/target
 
-- Exit-rule DSL (parser currently handles entry only).
-- Fill model / slippage assumptions for simulation.
-- Position sizing + capital model.
+Full Validation unit suite green: **41 passed / 132 assertions** (these 10 +
+A2's `IndicatorEngineTest`/`SignalExplorerTest` + pre-existing).
+
+---
+
+## 3. Real statistics (real NIFTY 1-minute data)
+
+`strategy:evaluate "EMA Triple Trend" --instrument=NIFTY --from=2026-05-14 --to=2026-06-12 --granularity=m1`
+(7,500 bars — the only NIFTY m1 window currently ingested; entry = close above
+ema5/ema20/ema50, exit = two consecutive closes below ema5):
+
+```
+Bars scanned:    7,500
+Entries:         372
+Exits:           371   (1 position still open at window end)
+Holding (bars):  avg 8.1 · min 2 · max 39
+Pure scan time:  26.2 ms   (excl. boot + DB read)
+```
+
+Sanity: A2 counted **577** raw entry *edges* on the same window; the evaluator
+opens **372** positions because edges that fire while already in a position are
+ignored — 372 ≤ 577 is the expected relationship. `min 2` bars is the floor the
+"two consecutive closes" exit enforces.
+
+---
+
+## 4. Risks discovered
+
+1. **Open position at window end** — entries (372) ≠ exits (371). A trailing
+   open trade is not a completed event and is excluded from holding stats; the
+   later metrics phase must decide mark-to-window-close vs. drop.
+2. **Fill realism is optimistic** — entry fills at the *signal bar's close*
+   (real fills are nearer next-bar open); stop/target assume the exact level is
+   touchable with no slippage / gap-through; intrabar stop-vs-target order is
+   unknowable from OHLC (we assume stop-first). All to revisit in the
+   CapitalSimulator phase — none affect the trade-event counts, only future PnL.
+3. **`consecutive` is the only multi-bar operator** — richer state (trailing
+   stop, "highest high of last N", break-even moves) isn't expressible yet.
+4. **Single position / whole-strategy direction** — no pyramiding/scaling, and a
+   ruleset is long XOR short (no per-signal direction / reversals).
+5. **ATR barriers are warmup-gated** — an ATR stop/target is inactive until its
+   ATR series is valid; only bites if a barrier references a longer indicator
+   than the entry already requires.
+6. **Name/contract divergence** — this `Services\StrategyEvaluator` (A2 DSL →
+   trade events) co-exists with the older, unused `Contracts\StrategyEvaluator`
+   interface and its `ValueObjects\{Ruleset,Signal,Condition,ExitRule,RiskModel}`
+   (returns `Signal[]`). Those predate A2 and are now superseded by the
+   `Strategy/` DSL — reconcile or remove them before they mislead.
+
+---
+
+**Next (pending review):** trade events → PnL/return per trade → win rate /
+profit factor / expectancy / drawdown → CapitalSimulator. Do not start
+automatically.

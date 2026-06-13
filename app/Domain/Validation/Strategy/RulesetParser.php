@@ -2,13 +2,14 @@
 
 namespace App\Domain\Validation\Strategy;
 
+use App\Domain\Validation\Enums\Direction;
 use App\Domain\Validation\Enums\Operator;
 use InvalidArgumentException;
 
 /**
  * Parses a strategy ruleset (the DSL JSON stored in strategy_definitions.ruleset) into
- * typed structures (Validation context, Mode A). Phase A2 parses the indicators + the entry
- * tree only; exits are parsed in a later phase. Pure, no evaluation.
+ * typed structures (Validation context, Mode A): indicators, the entry tree, the directional
+ * thesis, and the exit side (signal / stop / target / time). Pure, no evaluation.
  */
 final class RulesetParser
 {
@@ -37,17 +38,64 @@ final class RulesetParser
         return $this->group($ruleset['entry']);
     }
 
+    /** The strategy's directional thesis; defaults to a long (bull) position. */
+    public function direction(array $ruleset): Direction
+    {
+        return Direction::tryFrom(strtolower((string) ($ruleset['direction'] ?? 'bull'))) ?? Direction::Bull;
+    }
+
+    public function exits(array $ruleset): ExitSpec
+    {
+        $exit = $ruleset['exit'] ?? [];
+
+        // A bare condition tree (`{any|all: [...]}`) is shorthand for a signal-only exit.
+        if (isset($exit[ConditionGroup::ALL]) || isset($exit[ConditionGroup::ANY])) {
+            return new ExitSpec(signal: $this->group($exit));
+        }
+
+        return new ExitSpec(
+            signal: isset($exit['signal']) ? $this->group($exit['signal']) : null,
+            stop: isset($exit['stop']) ? $this->barrier($exit['stop']) : null,
+            target: isset($exit['target']) ? $this->barrier($exit['target']) : null,
+            timeBars: isset($exit['time']['bars']) ? max(1, (int) $exit['time']['bars']) : null,
+        );
+    }
+
+    private function barrier(array $node): BarrierSpec
+    {
+        return new BarrierSpec(
+            points: isset($node['points']) ? (float) $node['points'] : null,
+            pct: isset($node['pct']) ? (float) $node['pct'] : null,
+            atrRef: isset($node['atr']) ? (string) $node['atr'] : null,
+            atrMult: isset($node['mult']) ? (float) $node['mult'] : 1.0,
+        );
+    }
+
     private function group(array $node): ConditionGroup
     {
         $mode = isset($node[ConditionGroup::ANY]) ? ConditionGroup::ANY : ConditionGroup::ALL;
         $children = [];
         foreach ($node[$mode] ?? [] as $child) {
-            $children[] = (isset($child[ConditionGroup::ALL]) || isset($child[ConditionGroup::ANY]))
-                ? $this->group($child)
-                : $this->comparison($child);
+            if (isset($child['consecutive'])) {
+                $children[] = $this->consecutive($child['consecutive']);
+            } elseif (isset($child[ConditionGroup::ALL]) || isset($child[ConditionGroup::ANY])) {
+                $children[] = $this->group($child);
+            } else {
+                $children[] = $this->comparison($child);
+            }
         }
 
         return new ConditionGroup($mode, $children);
+    }
+
+    private function consecutive(array $node): ConsecutiveCondition
+    {
+        $condition = $node['condition'] ?? [];
+        $inner = (isset($condition[ConditionGroup::ALL]) || isset($condition[ConditionGroup::ANY]))
+            ? $this->group($condition)
+            : $this->comparison($condition);
+
+        return new ConsecutiveCondition($inner, max(1, (int) ($node['bars'] ?? 1)));
     }
 
     private function comparison(array $node): Comparison

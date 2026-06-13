@@ -15,7 +15,7 @@ final class ConditionEvaluator
     /**
      * @param  array<string, array<int, float|null>>  $series  ref name → index-aligned values
      */
-    public function evaluate(ConditionGroup|Comparison $node, array $series, int $index): bool
+    public function evaluate(ConditionGroup|Comparison|ConsecutiveCondition $node, array $series, int $index): bool
     {
         if ($node instanceof ConditionGroup) {
             return $node->mode === ConditionGroup::ANY
@@ -23,7 +23,25 @@ final class ConditionEvaluator
                 : $this->allTrue($node->children, $series, $index);
         }
 
+        if ($node instanceof ConsecutiveCondition) {
+            return $this->consecutive($node, $series, $index);
+        }
+
         return $this->compare($node, $series, $index);
+    }
+
+    private function consecutive(ConsecutiveCondition $node, array $series, int $index): bool
+    {
+        if ($index < $node->bars - 1) {
+            return false; // not enough history for the streak
+        }
+        for ($k = 0; $k < $node->bars; $k++) {
+            if (! $this->evaluate($node->condition, $series, $index - $k)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function allTrue(array $children, array $series, int $index): bool
