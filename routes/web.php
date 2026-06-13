@@ -136,6 +136,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         ->middleware('verified')
         ->name('calendar');
 
+    // Strategy Lab (Pillar 3 — Mode-A operator surface). Step 1: Home.
+    Route::view('/lab', 'admin.lab.index')
+        ->middleware('verified')
+        ->name('lab.home');
+
     // System / super-admin area — global reference data (NOT user-scoped).
     Route::middleware('super-admin')->prefix('system')->name('system.')->group(function () {
         Route::view('/instruments', 'admin.system.instruments')->name('instruments');

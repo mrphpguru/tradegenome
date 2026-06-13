@@ -35,6 +35,17 @@
             ],
         ],
         [
+            'label' => 'Strategy Lab',
+            'items' => [
+                [
+                    'label'  => 'Strategy Lab',
+                    'href'   => route('lab.home'),
+                    'active' => request()->routeIs('lab.*'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9.75 3v6.75L4.6 18.45A1.5 1.5 0 0 0 5.9 20.7h12.2a1.5 1.5 0 0 0 1.3-2.25L14.25 9.75V3M8.25 3h7.5M7.4 14.25h9.2"/>',
+                ],
+            ],
+        ],
+        [
             'label' => 'Trading',
             'items' => [
                 [
