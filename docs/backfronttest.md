@@ -1,133 +1,82 @@
-# Mode A — CapitalSimulator
+# Mode A — Forward Test Engine (DESIGN ONLY)
 
-BacktestEngine approved. This phase answers the only question that matters
-before risking money: **does the strategy actually make money after realistic
-trading costs?**
+CapitalSimulator approved and committed (`13dfd8b`). This phase is a
+**design**, not code — per the brief: *"Stop after Forward Test Engine design.
+No implementation yet."*
 
-**Status: SHIPPED — stop here.** This completes the Mode-A validation pipeline
-(`evaluate → backtest → simulate`).
-
-Delivered as briefed: from a `TradeOutcome` stream + starting capital + cost
-model → **gross** and **net** capital curves, final capital, max drawdown, a
-CAGR-style return, and a cost-impact summary, with mandatory costs (brokerage,
-exchange fees, STT, slippage) and gross-vs-net always shown side by side.
-**Not** built: forward testing, UI, dashboards, strategy comparison.
+**Status: design complete, no code.** Full design lives in the canonical doc:
+**`docs/FT-1_FORWARD_TEST_ENGINE.md`** (read that before implementing). Summary
+of the four required deliverables below.
 
 ---
 
 ## 1. Architecture
 
-The CapitalSimulator is the last pure stage; the command runs the whole
-pipeline and does the only I/O.
+A forward test = **paper-trading a deployed strategy on candles that arrive
+after deployment**, compared against its in-sample backtest. **Core decision:
+re-run, don't accumulate state** — the Mode-A pipeline
+(`StrategyEvaluator → BacktestEngine → CapitalSimulator`) is already pure,
+deterministic, and idempotent, so a forward test is *orchestration + storage*
+around it, not a new stateful engine. Each daily update re-evaluates the whole
+post-deploy window against the **frozen** ruleset (a year of 1-min ≈ 90k bars →
+still sub-second). New pieces are glue: `ForwardTestDeployer`,
+`ForwardTestAdvancer`, `ForwardTestReadModel`, two models, a status enum, three
+CLI commands. No new evaluation or market-data code.
 
-```
-strategy:simulate (command — DatasetGateway I/O only)
-        │  Bar[]
-        ▼
-StrategyEvaluator → EvaluationReport (TradeEvent[])
-        ▼
-BacktestEngine    → BacktestReport (TradeOutcome[])
-        │  + startingCapital + CostModel
-        ▼
-CapitalSimulator (pure)
-    walk outcomes in order, one position at a time:
-      size qty off running NET capital (compounding)
-      gross capital += qty·Δprice·sign         (zero-cost path)
-      net   capital += grossPnl − costs        (brokerage+exchange+STT+slippage)
-      stop on ruin (net ≤ 0)
-        ▼
-   SimulationReport — gross/net curves, finals, max DD, CAGR-style, cost breakdown
-```
+## 2. Storage design
 
-**New types**
+Two tables (schemas in FT-1):
+- **`forward_tests`** — the deployment: `user_id`, frozen `ruleset_snapshot` +
+  `cost_model`, `starting_capital`, frozen `baseline` (in-sample expectation),
+  `warmup_bars`, `status` (`active|paused|stopped`), `deployed_at`,
+  `last_evaluated_at`.
+- **`forward_test_snapshots`** — append-only daily performance row, unique
+  `(forward_test_id, as_of_date)` (idempotent advance). The **only** durable
+  record; current signals/open-position/closed-trades are derived by re-running.
 
-- `DTOs/CostModel` — the four mandatory costs, all overridable.
-- `DTOs/SimulationReport` — gross/net curves + finals, returns, max drawdowns,
-  net CAGR-style, per-component cost totals, `ruin`; `totalCosts()` and
-  `costDragPct()` helpers.
-- `Services/CapitalSimulator` — `run(BacktestReport, capital, CostModel, fraction)`.
-- `Console/Commands/StrategySimulateCommand` (`strategy:simulate`) — all cost
-  params are flags.
+The snapshot ledger records *history* (which depends on candles as they existed
+that day); it is not a cache of presently-derivable state — consistent with the
+"no snapshot cache" invariant.
 
-**Key design choice — same positions, two curves.** Quantity is sized once per
-trade off the running **net** capital, then drives *both* curves, so gross and
-net differ **only by cost** — the cost drag is read directly, not confounded by
-different sizing.
+## 3. Workflow
 
----
-
-## 2. Cost model assumptions
-
-Defaults approximate an Indian **NIFTY-futures-style discount-broker** profile;
-every value is a CLI flag (`--brokerage`, `--exchange-bps`, `--stt-bps`,
-`--slippage-bps`, `--capital`, `--fraction`). 1 bp = 0.01%.
-
-| Cost | Default | Basis | Note |
-|---|---|---|---|
-| Brokerage | ₹20 / order (₹40 round trip) | flat | discount-broker norm |
-| Exchange + regulatory | 0.5 bps | turnover | NSE txn + SEBI + stamp, bundled |
-| STT | 1.25 bps | **sell-side** notional | futures sell-side convention |
-| Slippage | 1.0 bps / side | turnover | assumed adverse fill, liquid instrument |
-
-**Sizing assumption:** the instrument price is treated as a per-unit tradable
-price with cash-style sizing (`qty = floor(deployable / entryPrice)`), full
-capital deployed (`fraction 1.0`), compounding. **GST (18% on brokerage +
-exchange) is deliberately not modelled** — so real costs are slightly *higher*
-than shown. Lot sizes / SPAN margin are out of scope (see risks).
-
----
-
-## 3. Real EMA strategy results (real NIFTY 1-minute data)
-
-`strategy:simulate "EMA Triple Trend" --instrument=NIFTY --from=2026-05-14 --to=2026-06-12 --granularity=m1`
-(₹100,000 start, default cost model, 7,500 bars / 371 trades):
-
-```
-GROSS final: ₹101,249.10  (+1.25%)  · maxDD  1.37%
-NET   final: ₹ 74,558.43  (−25.44%) · maxDD 25.81%
-CAGR-style (net): −97.52%
-
-Cost impact: ₹26,690.67 over 371 trades  (2,137% of gross profit)
-  Brokerage ₹14,840  ·  Exchange+reg ₹2,788  ·  STT ₹3,486  ·  Slippage ₹5,577
-```
-
-**The headline finding:** the strategy is **gross-profitable (+1.25%) but
-net-losing (−25.44%)**. Costs are **21× the gross profit** — they don't trim the
-edge, they erase it and dig a hole. Brokerage alone (₹14,840 = 371 × ₹40) is the
-single largest drag, a direct consequence of trading **371 times** on a thin
-per-trade edge. This is the entire reason the CapitalSimulator exists: the
-backtest's "+0.0043% per trade gross" looked alive; after costs it is firmly
-dead.
-
----
+- **`forward:deploy`** — freeze ruleset + costs, compute warmup, run the
+  in-sample backtest to capture the baseline expectation, `status=active`.
+- **`forward:advance --all`** — scheduled after IST close (config-gated, like
+  `broker:sync-executions`): read `[deployed_at − warmup … now]` via
+  `DatasetGateway`, run the pipeline, **count only signals/trades with
+  `ts ≥ deployed_at`** (warmup bars prime indicators only), upsert today's
+  snapshot, compute deviation vs baseline.
+- **`forward:status`** — active tests · signals/trades to date · open position ·
+  current performance · deviation (live `n` shown prominently).
+- Lifecycle via a status **state machine**.
 
 ## 4. Risks discovered
 
-1. **Cost realism cuts both ways — brokerage here is *overstated* by the sizing
-   simplification.** With ₹100k on NIFTY (~₹25k/unit) sizing buys only ~4 units,
-   so the ₹40 flat round-trip is huge per unit of notional. Real NIFTY futures
-   trade in lots (25–75 units, ₹6–18L notional) where flat fees are a far
-   smaller % — but turnover-scaled costs (STT, slippage, exchange) **don't**
-   shrink. The qualitative verdict (a 371-trade thin-edge scalper is
-   cost-dominated) is robust; the exact ₹ are sizing-model-dependent.
-2. **Single-instrument sizing model.** Cash-style `floor(capital/price)` with no
-   lot size, no margin/leverage, no per-trade risk cap. A real F&O model changes
-   both position size and the capital-at-risk profile.
-3. **CAGR-style annualizes ~29 days.** Mathematically extrapolating a one-month
-   intraday window to a year is directional only — treat −97.52% as "this loses
-   money fast", not a literal annual figure.
-4. **Costs assume every fill is achievable.** Slippage is a flat bps assumption;
-   real slippage is regime- and size-dependent and worse in fast markets — the
-   very moments a trend scalper trades.
-5. **GST omitted** — net results are modestly optimistic versus a real bill.
-6. **One window, one instrument, no comparison.** Per the brief: no forward
-   test, no out-of-sample, no cross-strategy ranking. A single in-sample month
-   is not evidence of a persistent (or persistently bad) edge — only that *this*
-   month, after costs, lost money.
+1. **Hard dependency: the candle feed.** Forward testing is only as live as
+   `dataset:ingest-candles`; it presumes a scheduled candle pipeline that does
+   not yet run automatically. Kotak gives live quotes but **not** historical
+   1-min series (`docs/marketdataarchitecture.md`) — the forward feed needs
+   SmartAPI Historical / a vendor.
+2. **Re-run assumes immutable candles** — vendor backfills shift derived
+   results; the append-only ledger preserves what was observed.
+3. **Ruleset freeze is load-bearing** — editing the source strategy must not
+   rewrite forward history.
+4. **Warmup look-back is a correctness seam** — the `ts ≥ deployed_at` gate
+   applies to entry edges/trades, not to indicator input (else look-ahead).
+5. **Early deviation is noise** — show live `n`; the in-sample baseline may
+   itself be overfit (the very thing forward testing exposes).
+6. **Contract continuity** — long futures forward tests cross rollovers; use
+   continuous (`front`) candles.
+7. **Paper ≠ live** — modelled fills/costs, not real broker execution.
+8. **"Daily" anchor** — snapshots key on IST market date; intraday reads are
+   provisional.
 
 ---
 
-**Mode-A validation pipeline is complete** (evaluate → backtest → simulate).
-Natural next steps, all explicitly deferred and not started: a realistic F&O
-sizing/margin model, out-of-sample / forward testing, GST, and multi-strategy
-comparison.
+**Mission context (per brief):** Pillar 1 Journal & Learning · Pillar 2 OI
+Intelligence · Pillar 3 Strategy Validation. We are inside **Pillar 3**, on plan
+— the Mode-A pipeline (signals → evaluate → backtest → simulate) is shipped, and
+the Forward Test Engine is the next build once this design is reviewed.
+
+**Next:** review FT-1 design → implement (no implementation this phase).
