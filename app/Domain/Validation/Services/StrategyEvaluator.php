@@ -4,6 +4,7 @@ namespace App\Domain\Validation\Services;
 
 use App\Domain\Dataset\DTOs\Bar;
 use App\Domain\Validation\DTOs\EvaluationReport;
+use App\Domain\Validation\DTOs\OpenPosition;
 use App\Domain\Validation\DTOs\TradeEvent;
 use App\Domain\Validation\Enums\Direction;
 use App\Domain\Validation\Enums\ExitKind;
@@ -100,6 +101,13 @@ final class StrategyEvaluator
 
         $holdings = array_map(fn (TradeEvent $t) => $t->barsHeld, $trades);
 
+        $openPosition = $open === null ? null : new OpenPosition(
+            direction: $direction,
+            entryAt: $open['at'],
+            entryPrice: $open['price'],
+            barsHeld: (count($bars) - 1) - $open['index'],
+        );
+
         return new EvaluationReport(
             strategy: $strategy,
             instrument: $instrument,
@@ -113,6 +121,7 @@ final class StrategyEvaluator
             minHoldingBars: $holdings === [] ? 0 : min($holdings),
             maxHoldingBars: $holdings === [] ? 0 : max($holdings),
             trades: $trades,
+            openPosition: $openPosition,
         );
     }
 

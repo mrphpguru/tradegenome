@@ -26,6 +26,7 @@ final readonly class EvaluationReport
         public int $minHoldingBars,
         public int $maxHoldingBars,
         public array $trades,
+        public ?OpenPosition $openPosition = null,
     ) {}
 
     /** A position opened but never closed within the window. */

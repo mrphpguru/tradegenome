@@ -3,6 +3,8 @@
 namespace App\Livewire\Lab;
 
 use App\Domain\Dataset\Enums\Granularity;
+use App\Domain\Validation\Enums\ForwardTestStatus;
+use App\Domain\Validation\Models\ForwardTest;
 use App\Domain\Validation\Models\StrategyDefinition;
 use App\Domain\Validation\Services\StrategyCoverageProbe;
 use App\Domain\Validation\Strategy\StrategyExpressibility;
@@ -66,15 +68,15 @@ class StrategyLabHome extends Component
                 'blocked' => $rows->count() - $ready->count(),
             ],
             'selectedCount' => count(array_filter($this->selected)),
+            'forwardTests' => $forwardTests,
         ]);
     }
 
     /**
-     * Active forward tests — the only durable results. The FT-1 table is designed but not yet
-     * built; until it ships (implementation step 4) this is an explicit empty state, never a
-     * fabricated row.
+     * Active forward tests — the only durable results, drawn from FT-1's snapshot ledger.
+     * Each row is the latest snapshot's live numbers plus its delta vs the frozen baseline.
      *
-     * @return array<int, mixed>
+     * @return array<int, array<string, mixed>>
      */
     private function activeForwardTests(): array
     {
@@ -82,6 +84,30 @@ class StrategyLabHome extends Component
             return [];
         }
 
-        return [];
+        return ForwardTest::query()
+            ->where('user_id', auth()->id())
+            ->where('status', '!=', ForwardTestStatus::Stopped)
+            ->with('strategy')
+            ->latest('deployed_at')
+            ->get()
+            ->map(function (ForwardTest $t) {
+                $snap = $t->latestSnapshot();
+                $baselineNet = $t->baseline['netReturnPct'] ?? null;
+                $forwardNet = $snap !== null ? (float) $snap->net_return_pct : null;
+
+                return [
+                    'strategyId' => $t->strategy_definition_id,
+                    'name' => $t->strategy?->name ?? '—',
+                    'instrument' => $t->instrument,
+                    'granularity' => $t->granularity,
+                    'status' => $t->status->label(),
+                    'deployedAt' => $t->deployedAt()->toDateString(),
+                    'trades' => $snap?->trades_completed ?? 0,
+                    'netReturn' => $forwardNet,
+                    'maxDd' => $snap !== null ? (float) $snap->net_max_drawdown_pct : null,
+                    'delta' => ($baselineNet !== null && $forwardNet !== null) ? round($forwardNet - (float) $baselineNet, 2) : null,
+                ];
+            })
+            ->all();
     }
 }

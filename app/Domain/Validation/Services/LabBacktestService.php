@@ -66,7 +66,7 @@ final class LabBacktestService
         return new LabBacktestResult($report, $simulation, $this->summarize($report, $simulation));
     }
 
-    private function summarize(BacktestReport $report, SimulationReport $sim): BacktestSummary
+    public function summarize(BacktestReport $report, SimulationReport $sim): BacktestSummary
     {
         $returns = array_map(fn ($o) => $o->returnPct, $report->outcomes);
         $n = count($returns);

@@ -1,0 +1,123 @@
+<?php
+
+namespace App\Livewire\Lab;
+
+use App\Domain\Dataset\Enums\Granularity;
+use App\Domain\Validation\DTOs\CostModel;
+use App\Domain\Validation\Models\ForwardTest;
+use App\Domain\Validation\Models\StrategyDefinition;
+use App\Domain\Validation\Services\ForwardTestAdvancer;
+use App\Domain\Validation\Services\ForwardTestDeployer;
+use App\Domain\Validation\Services\StrategyCoverageProbe;
+use App\Domain\Validation\Strategy\StrategyExpressibility;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Livewire\Component;
+
+/**
+ * Strategy Lab — Forward Test tab (FT-1 UI). Surfaces a strategy's forward test: a deploy
+ * workflow when none exists (for runnable strategies), and the live view otherwise —
+ * baseline-vs-forward comparison, equity curve, open position, and the snapshot ledger.
+ * Read-only over the FT-1 engine; no new metrics, no engine changes.
+ */
+class ForwardTestPanel extends Component
+{
+    public StrategyDefinition $strategy;
+
+    public float $capital = 100000;
+    public float $brokerage = 20;
+    public float $exchangeBps = 0.5;
+    public float $sttBps = 1.25;
+    public float $slippageBps = 1.0;
+    public string $deployDate = '';
+
+    public function mount(StrategyDefinition $strategy): void
+    {
+        abort_unless($strategy->created_by === null || $strategy->created_by === auth()->id(), 403);
+        $this->strategy = $strategy;
+        $this->deployDate = CarbonImmutable::now()->toDateString();
+    }
+
+    public function deploy(ForwardTestDeployer $deployer, ForwardTestAdvancer $advancer): void
+    {
+        $deployedAt = CarbonImmutable::parse($this->deployDate)->startOfDay();
+        $test = $deployer->deploy(
+            $this->strategy,
+            User::find(auth()->id()),
+            $this->capital,
+            new CostModel($this->brokerage, $this->exchangeBps, $this->sttBps, $this->slippageBps),
+            $deployedAt,
+        );
+        $advancer->advance($test); // seed the first snapshot immediately
+    }
+
+    public function render(StrategyCoverageProbe $coverage, StrategyExpressibility $expressibility)
+    {
+        $test = ForwardTest::query()
+            ->where('strategy_definition_id', $this->strategy->id)
+            ->where('user_id', auth()->id())
+            ->latest('deployed_at')
+            ->first();
+
+        $instrument = strtoupper((string) ($this->strategy->instrument_scope[0] ?? ''));
+        $granularity = Granularity::tryFrom((string) $this->strategy->timeframe) ?? Granularity::M1;
+        $runnable = $expressibility->check($this->strategy->ruleset ?? [])->ok
+            && $coverage->probe($instrument, $granularity) !== null;
+
+        $view = [
+            'test' => $test,
+            'runnable' => $runnable,
+        ];
+
+        if ($test !== null) {
+            $snapshots = $test->snapshots()->get();
+            $latest = $snapshots->last();
+            $view += [
+                'snapshots' => $snapshots,
+                'latest' => $latest,
+                'baseline' => $test->baseline,
+                'comparison' => $this->comparison($test, $latest),
+                'equity' => $this->equity($snapshots, (float) $test->starting_capital),
+            ];
+        }
+
+        return view('livewire.lab.forward-test-panel', $view);
+    }
+
+    /** Backtest baseline vs realized forward — using FT-1 values only. */
+    private function comparison(ForwardTest $test, $latest): array
+    {
+        $b = $test->baseline;
+        $dev = $latest?->deviation;
+
+        return [
+            'winRate' => ['baseline' => $b['winRatePct'] ?? null, 'forward' => $dev['live']['winRatePct'] ?? null],
+            'netReturn' => ['baseline' => $b['netReturnPct'] ?? null, 'forward' => $latest !== null ? (float) $latest->net_return_pct : null],
+            'tradeCount' => ['baseline' => $b['tradeCount'] ?? null, 'forward' => $latest?->trades_completed],
+        ];
+    }
+
+    /** Net-capital equity curve across the snapshot ledger. */
+    private function equity($snapshots, float $start): array
+    {
+        $values = $snapshots->map(fn ($s) => (float) $s->net_capital)->all();
+        $all = array_merge([$start], $values);
+        $lo = min($all);
+        $rng = max(max($all) - $lo, 0.0001);
+        $w = 760;
+        $h = 150;
+        $count = count($all);
+        $step = $count > 1 ? $w / ($count - 1) : 0.0;
+        $pts = [];
+        foreach ($all as $i => $v) {
+            $pts[] = round($i * $step, 1).','.round($h - (($v - $lo) / $rng) * $h, 1);
+        }
+
+        return [
+            'w' => $w, 'h' => $h,
+            'points' => implode(' ', $pts),
+            'startY' => round($h - (($start - $lo) / $rng) * $h, 1),
+            'hasCurve' => count($all) >= 2,
+        ];
+    }
+}

@@ -96,10 +96,10 @@ class StrategyDetailTest extends TestCase
             ->assertSet('tab', 'definition')
             ->call('setTab', 'backtest')
             ->assertSet('tab', 'backtest')
-            ->assertSee('Run Backtest')       // backtest tab now hosts the live workspace
-            ->call('setTab', 'forward')
-            ->assertSet('tab', 'forward')
-            ->assertSee('coming soon')         // forward/compare remain placeholders
+            ->assertSee('Run Backtest')       // backtest tab hosts the live workspace
+            ->call('setTab', 'compare')
+            ->assertSet('tab', 'compare')
+            ->assertSee('coming soon')         // compare remains a placeholder
             ->call('setTab', 'bogus')
             ->assertSet('tab', 'definition'); // invalid tab falls back
     }

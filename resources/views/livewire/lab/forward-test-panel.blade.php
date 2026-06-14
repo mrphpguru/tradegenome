@@ -1,0 +1,168 @@
+<div class="space-y-5">
+    @if ($test === null)
+        {{-- ── Deploy workflow ─────────────────────────────── --}}
+        @if (! $runnable)
+            <div class="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-800">
+                This strategy isn't runnable yet (rules unsupported or no data), so it can't be deployed forward.
+            </div>
+        @else
+            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <h3 class="text-sm font-semibold text-slate-900">Deploy forward test</h3>
+                <p class="mt-0.5 text-xs text-slate-500">Freezes the ruleset and cost model, captures the in-sample backtest as the baseline, and tracks live candles from the deploy date.</p>
+
+                <div class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+                    <label class="block">
+                        <span class="text-xs font-medium text-slate-500">Initial capital (₹)</span>
+                        <input type="number" wire:model="capital" min="0" step="1000" class="mt-1 block w-full rounded-lg border-slate-200 text-sm focus:border-primary-500 focus:ring-primary-500/30">
+                    </label>
+                    <label class="block">
+                        <span class="text-xs font-medium text-slate-500">Deploy date</span>
+                        <input type="date" wire:model="deployDate" class="mt-1 block w-full rounded-lg border-slate-200 text-sm focus:border-primary-500 focus:ring-primary-500/30">
+                    </label>
+                    <label class="block">
+                        <span class="text-xs font-medium text-slate-500">Brokerage / order</span>
+                        <input type="number" wire:model="brokerage" min="0" step="1" class="mt-1 block w-full rounded-lg border-slate-200 text-sm focus:border-primary-500 focus:ring-primary-500/30">
+                    </label>
+                    <label class="block">
+                        <span class="text-xs font-medium text-slate-500">STT (bps)</span>
+                        <input type="number" wire:model="sttBps" min="0" step="0.05" class="mt-1 block w-full rounded-lg border-slate-200 text-sm focus:border-primary-500 focus:ring-primary-500/30">
+                    </label>
+                    <label class="block">
+                        <span class="text-xs font-medium text-slate-500">Slippage (bps)</span>
+                        <input type="number" wire:model="slippageBps" min="0" step="0.1" class="mt-1 block w-full rounded-lg border-slate-200 text-sm focus:border-primary-500 focus:ring-primary-500/30">
+                    </label>
+                </div>
+
+                <button type="button" wire:click="deploy" wire:loading.attr="disabled" wire:target="deploy"
+                    class="mt-4 inline-flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-primary-600/20 transition hover:bg-primary-700 disabled:opacity-60">
+                    <svg wire:loading.remove wire:target="deploy" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4"><path d="M3.105 2.289a.75.75 0 00-.826.95l1.414 4.926A1.5 1.5 0 005.135 9.25h6.115a.75.75 0 010 1.5H5.135a1.5 1.5 0 00-1.442 1.085l-1.414 4.926a.75.75 0 00.826.95 28.897 28.897 0 0015.293-7.155.75.75 0 000-1.114A28.897 28.897 0 003.105 2.289z"/></svg>
+                    <svg wire:loading wire:target="deploy" class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>
+                    <span wire:loading.remove wire:target="deploy">Deploy Forward Test</span>
+                    <span wire:loading wire:target="deploy">Deploying…</span>
+                </button>
+            </section>
+        @endif
+    @else
+        {{-- ── Status header ───────────────────────────────── --}}
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <span @class([
+                    'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium',
+                    'bg-emerald-50 text-emerald-700' => $test->status->isLive(),
+                    'bg-slate-100 text-slate-600' => ! $test->status->isLive(),
+                ])>
+                    <span @class(['h-1.5 w-1.5 rounded-full', 'bg-emerald-500' => $test->status->isLive(), 'bg-slate-400' => ! $test->status->isLive()])></span>
+                    {{ $test->status->label() }}
+                </span>
+                <span class="text-sm text-slate-500">Deployed {{ $test->deployedAt()->toDateString() }}</span>
+            </div>
+            <span class="text-xs text-slate-400">Latest snapshot: {{ $latest?->as_of_date?->toDateString() ?? '—' }}</span>
+        </div>
+
+        {{-- ── Backtest vs Forward ─────────────────────────── --}}
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h3 class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Backtest vs Forward</h3>
+            <div class="mt-3 overflow-x-auto">
+                <table class="min-w-full text-sm">
+                    <thead>
+                        <tr class="text-left text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                            <th class="py-1.5 pr-4"></th>
+                            <th class="px-4 py-1.5 text-right">Baseline</th>
+                            <th class="px-4 py-1.5 text-right">Forward</th>
+                            <th class="px-4 py-1.5 text-right">Delta</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-50">
+                        @foreach ([
+                            ['label' => 'Win Rate', 'key' => 'winRate', 'suffix' => '%', 'dp' => 1],
+                            ['label' => 'Net Return', 'key' => 'netReturn', 'suffix' => '%', 'dp' => 2],
+                            ['label' => 'Trade Count', 'key' => 'tradeCount', 'suffix' => '', 'dp' => 0],
+                        ] as $row)
+                            @php($base = $comparison[$row['key']]['baseline'])
+                            @php($fwd = $comparison[$row['key']]['forward'])
+                            @php($delta = ($base !== null && $fwd !== null) ? $fwd - $base : null)
+                            <tr>
+                                <td class="py-2 pr-4 font-medium text-slate-700">{{ $row['label'] }}</td>
+                                <td class="px-4 py-2 text-right font-mono text-xs tabular-nums text-slate-600">{{ $base === null ? '—' : number_format($base, $row['dp']).$row['suffix'] }}</td>
+                                <td class="px-4 py-2 text-right font-mono text-xs tabular-nums text-slate-900">{{ $fwd === null ? '—' : number_format($fwd, $row['dp']).$row['suffix'] }}</td>
+                                <td @class(['px-4 py-2 text-right font-mono text-xs tabular-nums', 'text-emerald-700' => $delta !== null && $delta >= 0, 'text-rose-700' => $delta !== null && $delta < 0, 'text-slate-400' => $delta === null])>
+                                    {{ $delta === null ? '—' : ($delta >= 0 ? '+' : '').number_format($delta, $row['dp']).($row['suffix'] === '%' ? ' pp' : '') }}
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            <p class="mt-2 text-[11px] text-slate-400">n = {{ $latest?->trades_completed ?? 0 }} forward trades — read deltas with sample size in mind.</p>
+        </section>
+
+        {{-- ── Current forward + open position ─────────────── --}}
+        <div class="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_300px]">
+            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Forward equity curve</h3>
+                    <span class="font-mono text-xs text-slate-500">net ₹{{ number_format((float) ($latest?->net_capital ?? $test->starting_capital)) }}</span>
+                </div>
+                @if ($equity['hasCurve'])
+                    <svg viewBox="0 0 {{ $equity['w'] }} {{ $equity['h'] }}" preserveAspectRatio="none" class="mt-3 h-36 w-full">
+                        <line x1="0" y1="{{ $equity['startY'] }}" x2="{{ $equity['w'] }}" y2="{{ $equity['startY'] }}" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="4 4"/>
+                        <polyline points="{{ $equity['points'] }}" fill="none" stroke="#4f46e5" stroke-width="2"/>
+                    </svg>
+                @else
+                    <p class="mt-3 text-sm text-slate-400">One snapshot so far — the curve builds as daily snapshots accumulate.</p>
+                @endif
+            </section>
+
+            <aside class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <h3 class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Open position</h3>
+                @if ($latest?->open_position)
+                    @php($op = $latest->open_position)
+                    <p class="mt-2 text-sm font-semibold text-slate-900">{{ ucfirst($op['direction']) }} @ {{ number_format((float) $op['entryPrice'], 2) }}</p>
+                    <p class="mt-0.5 text-xs text-slate-500">held {{ $op['barsHeld'] }} bars · since {{ \Illuminate\Support\Str::of($op['entryAt'])->before(' ') }}</p>
+                @else
+                    <p class="mt-2 text-sm text-slate-400">Flat — no open position.</p>
+                @endif
+                <div class="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">
+                    <div class="flex justify-between"><span>Signals</span><span class="font-mono text-slate-700">{{ $latest?->signals_to_date ?? 0 }}</span></div>
+                    <div class="mt-1 flex justify-between"><span>Trades</span><span class="font-mono text-slate-700">{{ $latest?->trades_completed ?? 0 }}</span></div>
+                    <div class="mt-1 flex justify-between"><span>Max drawdown</span><span class="font-mono text-slate-700">{{ number_format((float) ($latest?->net_max_drawdown_pct ?? 0), 2) }}%</span></div>
+                </div>
+            </aside>
+        </div>
+
+        {{-- ── Snapshot ledger ─────────────────────────────── --}}
+        <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div class="border-b border-slate-100 px-5 py-3">
+                <h3 class="text-sm font-semibold text-slate-900">Snapshot ledger <span class="text-slate-400">({{ $snapshots->count() }})</span></h3>
+            </div>
+            <div class="max-h-80 overflow-auto">
+                <table class="min-w-full divide-y divide-slate-100 text-sm">
+                    <thead class="sticky top-0 bg-white">
+                        <tr class="text-left text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                            <th class="px-5 py-2">Date</th>
+                            <th class="px-3 py-2 text-right">Trades</th>
+                            <th class="px-3 py-2 text-right">Net capital</th>
+                            <th class="px-3 py-2 text-right">Net return</th>
+                            <th class="px-3 py-2 text-right">Drawdown</th>
+                            <th class="px-3 py-2 text-right">Open</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-50">
+                        @foreach ($snapshots->sortByDesc('as_of_date') as $s)
+                            <tr class="hover:bg-slate-50/70">
+                                <td class="px-5 py-2 font-mono text-xs text-slate-600">{{ $s->as_of_date->toDateString() }}</td>
+                                <td class="px-3 py-2 text-right font-mono text-xs text-slate-600 tabular-nums">{{ $s->trades_completed }}</td>
+                                <td class="px-3 py-2 text-right font-mono text-xs text-slate-600 tabular-nums">₹{{ number_format((float) $s->net_capital) }}</td>
+                                <td @class(['px-3 py-2 text-right font-mono text-xs tabular-nums', 'text-emerald-700' => (float) $s->net_return_pct >= 0, 'text-rose-700' => (float) $s->net_return_pct < 0])>
+                                    {{ (float) $s->net_return_pct >= 0 ? '+' : '' }}{{ number_format((float) $s->net_return_pct, 2) }}%
+                                </td>
+                                <td class="px-3 py-2 text-right font-mono text-xs text-slate-600 tabular-nums">{{ number_format((float) $s->net_max_drawdown_pct, 2) }}%</td>
+                                <td class="px-3 py-2 text-right font-mono text-xs text-slate-500">{{ $s->open_position ? 1 : 0 }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    @endif
+</div>

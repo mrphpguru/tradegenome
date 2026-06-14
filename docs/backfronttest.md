@@ -1,22 +1,12 @@
-Backtest Workspace approved.
+Commit FT-1 engine and FT-1 UI together.
 
-Commit current implementation.
+After commit:
 
-Do not redesign Backtest UI.
+1. Verify Home dashboard with multiple active forward tests.
+2. Improve Forward Test header.
+3. Improve color coding.
+4. Do not add optimization.
+5. Do not add AI suggestions.
+6. Do not add parameter tuning.
 
-Do not add optimization, parameter tuning, AI suggestions, strategy generation, or curve fitting.
-
-Next milestone:
-
-FT-1 Forward Test implementation.
-
-Goal:
-Deploy strategy today.
-Capture daily snapshots.
-Track live performance.
-Compare backtest vs forward-test.
-
-TradeGenome must answer:
-
-"Backtest looked good.
-What happened in the real market afterwards?"
+Goal now is operational usability for managing multiple deployed strategies.

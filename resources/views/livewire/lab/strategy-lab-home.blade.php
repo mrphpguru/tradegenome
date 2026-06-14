@@ -91,7 +91,74 @@
                     </div>
                 @endforeach
             </div>
-            <p class="mt-2 text-[11px] text-slate-400">Deploy & Backtest activate in steps 3–4 (FT-1).</p>
+        @endif
+    </section>
+
+    {{-- ============================================
+         Active Forward Tests — what's running now
+         ============================================ --}}
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div class="flex items-center justify-between border-b border-slate-100 px-5 py-3">
+            <h2 class="text-sm font-semibold text-slate-900">Active Forward Tests</h2>
+            <span class="text-xs text-slate-400">{{ count($forwardTests) }} running</span>
+        </div>
+        @if (count($forwardTests) === 0)
+            <div class="px-5 py-10 text-center">
+                <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="h-5 w-5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 12a8 8 0 0 1 8-8M7.5 12a4.5 4.5 0 0 1 4.5-4.5M12 12h.01M12 16v4"/>
+                    </svg>
+                </div>
+                <p class="mt-3 text-sm font-medium text-slate-600">No forward tests deployed yet</p>
+                <p class="mt-1 text-xs text-slate-400">Open a runnable strategy and deploy it from its Forward Test tab.</p>
+            </div>
+        @else
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-slate-100 text-sm">
+                    <thead>
+                        <tr class="text-left text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                            <th class="px-5 py-2.5">Strategy</th>
+                            <th class="px-3 py-2.5">Instrument</th>
+                            <th class="px-3 py-2.5">Status</th>
+                            <th class="px-3 py-2.5">Deployed</th>
+                            <th class="px-3 py-2.5 text-right">Fwd trades</th>
+                            <th class="px-3 py-2.5 text-right">Net return</th>
+                            <th class="px-3 py-2.5 text-right">Max DD</th>
+                            <th class="px-3 py-2.5 text-right">vs Backtest</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-50">
+                        @foreach ($forwardTests as $ft)
+                            <tr class="transition hover:bg-slate-50/70">
+                                <td class="px-5 py-3">
+                                    <a href="{{ route('lab.strategy', $ft['strategyId']) }}?tab=forward" wire:navigate
+                                        class="font-medium text-slate-900 hover:text-primary-700">{{ $ft['name'] }}</a>
+                                </td>
+                                <td class="px-3 py-3 font-mono text-xs text-slate-500">{{ $ft['instrument'] }} · {{ $ft['granularity'] }}</td>
+                                <td class="px-3 py-3">
+                                    <span @class([
+                                        'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium',
+                                        'bg-emerald-50 text-emerald-700' => $ft['status'] === 'Active',
+                                        'bg-slate-100 text-slate-600' => $ft['status'] !== 'Active',
+                                    ])>
+                                        <span @class(['h-1.5 w-1.5 rounded-full', 'bg-emerald-500' => $ft['status'] === 'Active', 'bg-slate-400' => $ft['status'] !== 'Active'])></span>
+                                        {{ $ft['status'] }}
+                                    </span>
+                                </td>
+                                <td class="px-3 py-3 font-mono text-xs text-slate-500">{{ $ft['deployedAt'] }}</td>
+                                <td class="px-3 py-3 text-right font-mono text-xs tabular-nums text-slate-600">{{ number_format($ft['trades']) }}</td>
+                                <td @class(['px-3 py-3 text-right font-mono text-xs tabular-nums', 'text-emerald-700' => $ft['netReturn'] !== null && $ft['netReturn'] >= 0, 'text-rose-700' => $ft['netReturn'] !== null && $ft['netReturn'] < 0, 'text-slate-400' => $ft['netReturn'] === null])>
+                                    {{ $ft['netReturn'] === null ? '—' : ($ft['netReturn'] >= 0 ? '+' : '').number_format($ft['netReturn'], 2).'%' }}
+                                </td>
+                                <td class="px-3 py-3 text-right font-mono text-xs tabular-nums text-slate-600">{{ $ft['maxDd'] === null ? '—' : number_format($ft['maxDd'], 2).'%' }}</td>
+                                <td @class(['px-3 py-3 text-right font-mono text-xs tabular-nums', 'text-emerald-700' => $ft['delta'] !== null && $ft['delta'] >= 0, 'text-rose-700' => $ft['delta'] !== null && $ft['delta'] < 0, 'text-slate-400' => $ft['delta'] === null])>
+                                    {{ $ft['delta'] === null ? '—' : ($ft['delta'] >= 0 ? '+' : '').number_format($ft['delta'], 2).' pp' }}
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
         @endif
     </section>
 

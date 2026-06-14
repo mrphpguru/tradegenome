@@ -81,7 +81,7 @@
                         'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700' => $tab !== $key,
                     ])>
                     {{ $label }}
-                    @if (in_array($key, ['forward', 'compare'], true))
+                    @if (in_array($key, ['compare'], true))
                         <span class="ml-1 rounded bg-slate-100 px-1 py-0.5 text-[10px] font-semibold uppercase text-slate-400">soon</span>
                     @endif
                 </button>
@@ -296,8 +296,10 @@
         </div>
     @elseif ($tab === 'backtest')
         @livewire('lab.backtest-workspace', ['strategy' => $strategy], key('backtest-'.$strategy->id))
+    @elseif ($tab === 'forward')
+        @livewire('lab.forward-test-panel', ['strategy' => $strategy], key('forward-'.$strategy->id))
     @else
-        {{-- Placeholder panels (Forward / Compare) --}}
+        {{-- Placeholder panel (Compare) --}}
         <section class="rounded-2xl border border-dashed border-slate-200 bg-white px-5 py-16 text-center shadow-sm">
             <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-400">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="h-5 w-5">
