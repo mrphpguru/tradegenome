@@ -38,6 +38,33 @@ class ForwardTestPanel extends Component
         $this->deployDate = CarbonImmutable::now()->toDateString();
     }
 
+    public function pause(): void
+    {
+        $this->lifecycle(fn (ForwardTest $t) => $t->pause());
+    }
+
+    public function resume(): void
+    {
+        $this->lifecycle(fn (ForwardTest $t) => $t->resume());
+    }
+
+    public function stopTest(): void
+    {
+        $this->lifecycle(fn (ForwardTest $t) => $t->stop());
+    }
+
+    private function lifecycle(callable $action): void
+    {
+        $test = ForwardTest::query()
+            ->where('strategy_definition_id', $this->strategy->id)
+            ->where('user_id', auth()->id())
+            ->latest('deployed_at')
+            ->first();
+        if ($test !== null) {
+            $action($test);
+        }
+    }
+
     public function deploy(ForwardTestDeployer $deployer, ForwardTestAdvancer $advancer): void
     {
         $deployedAt = CarbonImmutable::parse($this->deployDate)->startOfDay();
@@ -51,7 +78,7 @@ class ForwardTestPanel extends Component
         $advancer->advance($test); // seed the first snapshot immediately
     }
 
-    public function render(StrategyCoverageProbe $coverage, StrategyExpressibility $expressibility)
+    public function render(StrategyCoverageProbe $coverage, StrategyExpressibility $expressibility, \App\Domain\Validation\Services\KillSwitchMonitor $monitor)
     {
         $test = ForwardTest::query()
             ->where('strategy_definition_id', $this->strategy->id)
@@ -78,6 +105,7 @@ class ForwardTestPanel extends Component
                 'baseline' => $test->baseline,
                 'comparison' => $this->comparison($test, $latest),
                 'equity' => $this->equity($snapshots, (float) $test->starting_capital),
+                'killSwitches' => $monitor->evaluate($test),
             ];
         }
 

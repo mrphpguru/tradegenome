@@ -154,6 +154,9 @@
                                         <span @class(['h-1.5 w-1.5 rounded-full', 'bg-emerald-500' => $ft['status'] === 'Active', 'bg-slate-400' => $ft['status'] !== 'Active'])></span>
                                         {{ $ft['status'] }}
                                     </span>
+                                    @if ($ft['breached'])
+                                        <span class="ml-1 inline-flex items-center rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700" title="Breached your kill-switches">⚠ KILL</span>
+                                    @endif
                                 </td>
                                 <td class="px-3 py-3 font-mono text-xs text-slate-500">{{ $ft['deployedAt'] }}</td>
                                 <td class="px-3 py-3 text-right font-mono text-xs tabular-nums text-slate-600">{{ number_format($ft['trades']) }}</td>

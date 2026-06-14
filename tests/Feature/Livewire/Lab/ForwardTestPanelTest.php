@@ -99,6 +99,25 @@ class ForwardTestPanelTest extends TestCase
             ->assertSee('Above11');
     }
 
+    public function test_deployed_test_can_be_paused_and_stopped_from_the_panel(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->seedCloses([9, 12, 8, 11, 9]);
+        $strategy = $this->strategy();
+
+        $component = Livewire::test(ForwardTestPanel::class, ['strategy' => $strategy])
+            ->set('deployDate', '2026-05-20')
+            ->call('deploy')
+            ->assertSee('Pause')
+            ->call('pause')
+            ->assertSee('Resume');
+
+        $this->assertDatabaseHas('forward_tests', ['strategy_definition_id' => $strategy->id, 'status' => 'paused']);
+
+        $component->call('stopTest');
+        $this->assertDatabaseHas('forward_tests', ['strategy_definition_id' => $strategy->id, 'status' => 'stopped']);
+    }
+
     public function test_panel_is_ownership_scoped(): void
     {
         $owner = User::factory()->create();

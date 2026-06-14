@@ -82,6 +82,7 @@ final class ForwardTestAdvancer
             $simulation->grossFinalCapital, $simulation->netFinalCapital,
             $simulation->netReturnPct, $simulation->netMaxDrawdownPct,
             $this->deviation($test, $summary, count($completed), $deployedAt, $asOf),
+            $summary->winRatePct, $summary->profitFactor,
         );
     }
 
@@ -132,7 +133,7 @@ final class ForwardTestAdvancer
         ];
     }
 
-    private function writeSnapshot(ForwardTest $test, CarbonImmutable $asOf, int $bars, int $signals, int $trades, ?array $open, float $gross, float $net, float $netRet, float $maxDd, ?array $deviation): ForwardTestSnapshot
+    private function writeSnapshot(ForwardTest $test, CarbonImmutable $asOf, int $bars, int $signals, int $trades, ?array $open, float $gross, float $net, float $netRet, float $maxDd, ?array $deviation, ?float $winRate = null, ?float $profitFactor = null): ForwardTestSnapshot
     {
         $snapshot = ForwardTestSnapshot::query()
             ->where('forward_test_id', $test->id)
@@ -144,6 +145,8 @@ final class ForwardTestAdvancer
             'bars_evaluated' => $bars,
             'signals_to_date' => $signals,
             'trades_completed' => $trades,
+            'win_rate_pct' => $winRate,
+            'profit_factor' => $profitFactor,
             'open_position' => $open,
             'gross_capital' => $gross,
             'net_capital' => $net,

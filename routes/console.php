@@ -50,10 +50,10 @@ Schedule::command('market:detect-patterns')
     ->withoutOverlapping()
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
 
-// FT-1 forward tests: after the market close, capture a daily snapshot for every active
-// forward test (idempotent per day). Dormant until FORWARD_AUTO_ADVANCE=true — forward
-// testing is only as live as the candle feed (docs/FT-1_FORWARD_TEST_ENGINE.md, risk 1).
-Schedule::command('forward:advance --all')
+// FT-1 forward tests: after the market close, pull fresh candles for every active test's
+// instrument, then advance the snapshots over the new data (the "tomorrow's data arrives →
+// the strategy updates" loop). Idempotent. Dormant until FORWARD_AUTO_ADVANCE=true.
+Schedule::command('forward:refresh-feed')
     ->weekdays()
     ->dailyAt('16:00')
     ->timezone('Asia/Kolkata')

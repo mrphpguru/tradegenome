@@ -3,6 +3,7 @@
 namespace App\Domain\Validation\Models;
 
 use App\Domain\Validation\Enums\ForwardTestStatus;
+use App\Domain\Validation\Exceptions\ForwardTestTransitionException;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
@@ -64,5 +65,34 @@ class ForwardTest extends Model
     public function deployedAt(): CarbonImmutable
     {
         return CarbonImmutable::parse($this->deployed_at);
+    }
+
+    // ── Lifecycle (guarded; never assign status directly) ──────────────────────
+
+    /** Pause an active test — advancing halts (the advancer only touches Active tests). */
+    public function pause(): void
+    {
+        $this->transition(ForwardTestStatus::Paused, [ForwardTestStatus::Active], 'pause');
+    }
+
+    /** Resume a paused test back to active tracking. */
+    public function resume(): void
+    {
+        $this->transition(ForwardTestStatus::Active, [ForwardTestStatus::Paused], 'resume');
+    }
+
+    /** Stop a test for good — terminal. Its snapshot ledger is kept (read-only). */
+    public function stop(): void
+    {
+        $this->transition(ForwardTestStatus::Stopped, [ForwardTestStatus::Active, ForwardTestStatus::Paused], 'stop');
+    }
+
+    /** @param ForwardTestStatus[] $from */
+    private function transition(ForwardTestStatus $to, array $from, string $action): void
+    {
+        if (! in_array($this->status, $from, true)) {
+            throw new ForwardTestTransitionException("Cannot {$action} a forward test that is {$this->status->value}.");
+        }
+        $this->forceFill(['status' => $to])->save();
     }
 }

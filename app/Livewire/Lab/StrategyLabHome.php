@@ -23,13 +23,17 @@ class StrategyLabHome extends Component
     /** @var array<int, bool> strategy id => selected (for the future Compare page) */
     public array $selected = [];
 
+    private ?\App\Domain\Validation\Services\KillSwitchMonitor $killSwitchMonitor = null;
+
     public function toggle(int $id): void
     {
         $this->selected[$id] = ! ($this->selected[$id] ?? false);
     }
 
-    public function render(StrategyCoverageProbe $probe, StrategyExpressibility $expressibility)
+    public function render(StrategyCoverageProbe $probe, StrategyExpressibility $expressibility, \App\Domain\Validation\Services\KillSwitchMonitor $monitor)
     {
+        $this->killSwitchMonitor = $monitor;
+
         $strategies = StrategyDefinition::query()
             ->where(fn ($q) => $q->where('created_by', auth()->id())->orWhereNull('created_by'))
             ->orderBy('name')
@@ -106,6 +110,7 @@ class StrategyLabHome extends Component
                     'netReturn' => $forwardNet,
                     'maxDd' => $snap !== null ? (float) $snap->net_max_drawdown_pct : null,
                     'delta' => ($baselineNet !== null && $forwardNet !== null) ? round($forwardNet - (float) $baselineNet, 2) : null,
+                    'breached' => $this->killSwitchMonitor?->evaluate($t)->anyBreached ?? false,
                 ];
             })
             ->all();

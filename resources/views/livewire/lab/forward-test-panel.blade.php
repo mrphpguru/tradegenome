@@ -56,18 +56,33 @@
             'border-l-rose-400' => $net !== null && $net < 0,
             'border-l-slate-200' => $net === null,
         ])>
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                <span @class([
-                    'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium',
-                    'bg-emerald-50 text-emerald-700' => $test->status->isLive(),
-                    'bg-slate-100 text-slate-600' => ! $test->status->isLive(),
-                ])>
-                    <span @class(['h-1.5 w-1.5 rounded-full', 'bg-emerald-500' => $test->status->isLive(), 'bg-slate-400' => ! $test->status->isLive()])></span>
-                    {{ $test->status->label() }}
-                </span>
-                <span class="text-slate-500">Deployed {{ $test->deployedAt()->toDateString() }}</span>
-                <span class="text-slate-300">·</span>
-                <span class="text-slate-500">Last snapshot {{ $latest?->as_of_date?->toDateString() ?? '—' }}</span>
+            <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-sm">
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span @class([
+                        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium',
+                        'bg-emerald-50 text-emerald-700' => $test->status->isLive(),
+                        'bg-slate-100 text-slate-600' => ! $test->status->isLive(),
+                    ])>
+                        <span @class(['h-1.5 w-1.5 rounded-full', 'bg-emerald-500' => $test->status->isLive(), 'bg-slate-400' => ! $test->status->isLive()])></span>
+                        {{ $test->status->label() }}
+                    </span>
+                    <span class="text-slate-500">Deployed {{ $test->deployedAt()->toDateString() }}</span>
+                    <span class="text-slate-300">·</span>
+                    <span class="text-slate-500">Last snapshot {{ $latest?->as_of_date?->toDateString() ?? '—' }}</span>
+                </div>
+
+                {{-- Lifecycle controls --}}
+                <div class="flex items-center gap-2">
+                    @if ($test->status->value === 'active')
+                        <button type="button" wire:click="pause" class="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50">Pause</button>
+                    @elseif ($test->status->value === 'paused')
+                        <button type="button" wire:click="resume" class="rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100">Resume</button>
+                    @endif
+                    @if ($test->status->value !== 'stopped')
+                        <button type="button" wire:click="stopTest" wire:confirm="Stop this forward test for good? Its history is kept but it won't update again."
+                            class="rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100">Stop</button>
+                    @endif
+                </div>
             </div>
 
             <div class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -98,6 +113,50 @@
                 </div>
             </div>
         </section>
+
+        {{-- ── Kill-switch monitor (your pre-registered exit lines) ── --}}
+        @if ($killSwitches->isMonitored())
+            <section @class([
+                'rounded-2xl border p-5 shadow-sm',
+                'border-rose-300 bg-rose-50' => $killSwitches->anyBreached,
+                'border-slate-200 bg-white' => ! $killSwitches->anyBreached,
+            ])>
+                <div class="flex items-center justify-between">
+                    <h3 class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Your kill-switches</h3>
+                    @if ($killSwitches->anyBreached)
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-bold text-rose-700">⚠ BREACHED — consider stopping</span>
+                    @elseif (! $killSwitches->sufficientSample)
+                        <span class="text-xs text-slate-400">watching · n={{ $killSwitches->trades }} (need {{ $killSwitches->minTrades }})</span>
+                    @else
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">✓ all clear</span>
+                    @endif
+                </div>
+                <div class="mt-3 overflow-x-auto">
+                    <table class="min-w-full text-sm">
+                        <tbody class="divide-y divide-slate-100">
+                            @foreach ($killSwitches->switches as $sw)
+                                <tr>
+                                    <td class="py-1.5 pr-4 text-slate-600">{{ $sw['label'] }}</td>
+                                    <td class="px-3 py-1.5 font-mono text-xs text-slate-400">{{ $sw['threshold'] }}</td>
+                                    <td class="px-3 py-1.5 text-right font-mono text-xs text-slate-700">{{ $sw['actual'] }}</td>
+                                    <td class="py-1.5 pl-3 text-right">
+                                        @if ($sw['breached'])
+                                            <span class="text-xs font-semibold text-rose-700">✗ breached</span>
+                                        @else
+                                            <span class="text-xs text-emerald-700">✓</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                @if ($killSwitches->anyBreached)
+                    <button type="button" wire:click="stopTest" wire:confirm="Stop this forward test? It breached your own kill-switches."
+                        class="mt-3 rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-rose-700">Stop this test</button>
+                @endif
+            </section>
+        @endif
 
         {{-- ── Backtest vs Forward ─────────────────────────── --}}
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

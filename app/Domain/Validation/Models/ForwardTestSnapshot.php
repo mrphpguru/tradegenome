@@ -16,7 +16,7 @@ class ForwardTestSnapshot extends Model
 
     protected $fillable = [
         'forward_test_id', 'as_of_date', 'bars_evaluated', 'signals_to_date',
-        'trades_completed', 'open_position', 'gross_capital', 'net_capital',
+        'trades_completed', 'win_rate_pct', 'profit_factor', 'open_position', 'gross_capital', 'net_capital',
         'net_return_pct', 'net_max_drawdown_pct', 'deviation',
     ];
 
@@ -27,6 +27,8 @@ class ForwardTestSnapshot extends Model
             'bars_evaluated' => 'integer',
             'signals_to_date' => 'integer',
             'trades_completed' => 'integer',
+            'win_rate_pct' => 'decimal:2',
+            'profit_factor' => 'decimal:2',
             'open_position' => 'array',
             'gross_capital' => 'decimal:2',
             'net_capital' => 'decimal:2',
