@@ -43,9 +43,20 @@
             </section>
         @endif
     @else
-        {{-- ── Status header ───────────────────────────────── --}}
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-2.5">
+        {{-- ── Operational header ──────────────────────────── --}}
+        @php
+            $net = $latest !== null ? (float) $latest->net_return_pct : null;
+            $dd = $latest !== null ? (float) $latest->net_max_drawdown_pct : null;
+            $netDelta = ($comparison['netReturn']['baseline'] !== null && $comparison['netReturn']['forward'] !== null)
+                ? $comparison['netReturn']['forward'] - $comparison['netReturn']['baseline'] : null;
+        @endphp
+        <section @class([
+            'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm border-l-4',
+            'border-l-emerald-400' => $net !== null && $net >= 0,
+            'border-l-rose-400' => $net !== null && $net < 0,
+            'border-l-slate-200' => $net === null,
+        ])>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                 <span @class([
                     'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium',
                     'bg-emerald-50 text-emerald-700' => $test->status->isLive(),
@@ -54,10 +65,39 @@
                     <span @class(['h-1.5 w-1.5 rounded-full', 'bg-emerald-500' => $test->status->isLive(), 'bg-slate-400' => ! $test->status->isLive()])></span>
                     {{ $test->status->label() }}
                 </span>
-                <span class="text-sm text-slate-500">Deployed {{ $test->deployedAt()->toDateString() }}</span>
+                <span class="text-slate-500">Deployed {{ $test->deployedAt()->toDateString() }}</span>
+                <span class="text-slate-300">·</span>
+                <span class="text-slate-500">Last snapshot {{ $latest?->as_of_date?->toDateString() ?? '—' }}</span>
             </div>
-            <span class="text-xs text-slate-400">Latest snapshot: {{ $latest?->as_of_date?->toDateString() ?? '—' }}</span>
-        </div>
+
+            <div class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+                <div>
+                    <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Net return</div>
+                    <div @class(['mt-1 font-mono text-2xl font-semibold tabular-nums', 'text-emerald-700' => $net !== null && $net >= 0, 'text-rose-700' => $net !== null && $net < 0, 'text-slate-400' => $net === null])>
+                        {{ $net === null ? '—' : ($net >= 0 ? '+' : '').number_format($net, 2).'%' }}
+                    </div>
+                </div>
+                <div>
+                    <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Max drawdown</div>
+                    <div @class([
+                        'mt-1 font-mono text-2xl font-semibold tabular-nums',
+                        'text-slate-700' => $dd === null || $dd <= 5,
+                        'text-amber-600' => $dd !== null && $dd > 5 && $dd <= 15,
+                        'text-rose-700' => $dd !== null && $dd > 15,
+                    ])>{{ $dd === null ? '—' : number_format($dd, 2).'%' }}</div>
+                </div>
+                <div>
+                    <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">vs Backtest</div>
+                    <div @class(['mt-1 font-mono text-2xl font-semibold tabular-nums', 'text-emerald-700' => $netDelta !== null && $netDelta >= 0, 'text-rose-700' => $netDelta !== null && $netDelta < 0, 'text-slate-400' => $netDelta === null])>
+                        @if ($netDelta !== null){{ $netDelta >= 0 ? '▲' : '▼' }} {{ ($netDelta >= 0 ? '+' : '').number_format($netDelta, 2) }} pp @else — @endif
+                    </div>
+                </div>
+                <div>
+                    <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Position</div>
+                    <div class="mt-1 font-mono text-2xl font-semibold tabular-nums text-slate-700">{{ $latest?->open_position ? '1 open' : 'flat' }}</div>
+                </div>
+            </div>
+        </section>
 
         {{-- ── Backtest vs Forward ─────────────────────────── --}}
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

@@ -74,6 +74,31 @@ class ForwardTestPanelTest extends TestCase
             ->assertSee('vs Backtest');
     }
 
+    public function test_home_shows_multiple_active_forward_tests(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->seedCloses([9, 12, 8, 11, 9]);
+
+        $a = $this->strategy();
+        $b = StrategyDefinition::create([
+            'name' => 'Above11', 'instrument_scope' => ['NIFTY'], 'timeframe' => 'm1', 'created_by' => null,
+            'ruleset' => [
+                'entry' => ['all' => [['left' => 'close', 'op' => 'gt', 'right' => 11]]],
+                'exit' => ['signal' => ['any' => [['left' => 'close', 'op' => 'lt', 'right' => 11]]]],
+            ],
+        ]);
+
+        foreach ([$a, $b] as $s) {
+            Livewire::test(ForwardTestPanel::class, ['strategy' => $s])->set('deployDate', '2026-05-20')->call('deploy');
+        }
+
+        Livewire::test(StrategyLabHome::class)
+            ->assertSee('Active Forward Tests')
+            ->assertSee('2 running')
+            ->assertSee('Above10')
+            ->assertSee('Above11');
+    }
+
     public function test_panel_is_ownership_scoped(): void
     {
         $owner = User::factory()->create();

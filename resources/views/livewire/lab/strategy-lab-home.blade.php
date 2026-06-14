@@ -129,8 +129,19 @@
                     </thead>
                     <tbody class="divide-y divide-slate-50">
                         @foreach ($forwardTests as $ft)
+                            @php
+                                $net = $ft['netReturn'];
+                                $dd = $ft['maxDd'];
+                                $delta = $ft['delta'];
+                            @endphp
                             <tr class="transition hover:bg-slate-50/70">
-                                <td class="px-5 py-3">
+                                {{-- health accent: green winning · red losing --}}
+                                <td @class([
+                                    'border-l-4 px-5 py-3',
+                                    'border-emerald-400' => $net !== null && $net >= 0,
+                                    'border-rose-400' => $net !== null && $net < 0,
+                                    'border-slate-200' => $net === null,
+                                ])>
                                     <a href="{{ route('lab.strategy', $ft['strategyId']) }}?tab=forward" wire:navigate
                                         class="font-medium text-slate-900 hover:text-primary-700">{{ $ft['name'] }}</a>
                                 </td>
@@ -147,12 +158,19 @@
                                 </td>
                                 <td class="px-3 py-3 font-mono text-xs text-slate-500">{{ $ft['deployedAt'] }}</td>
                                 <td class="px-3 py-3 text-right font-mono text-xs tabular-nums text-slate-600">{{ number_format($ft['trades']) }}</td>
-                                <td @class(['px-3 py-3 text-right font-mono text-xs tabular-nums', 'text-emerald-700' => $ft['netReturn'] !== null && $ft['netReturn'] >= 0, 'text-rose-700' => $ft['netReturn'] !== null && $ft['netReturn'] < 0, 'text-slate-400' => $ft['netReturn'] === null])>
-                                    {{ $ft['netReturn'] === null ? '—' : ($ft['netReturn'] >= 0 ? '+' : '').number_format($ft['netReturn'], 2).'%' }}
+                                <td @class(['px-3 py-3 text-right font-mono text-xs font-semibold tabular-nums', 'text-emerald-700' => $net !== null && $net >= 0, 'text-rose-700' => $net !== null && $net < 0, 'text-slate-400' => $net === null])>
+                                    {{ $net === null ? '—' : ($net >= 0 ? '+' : '').number_format($net, 2).'%' }}
                                 </td>
-                                <td class="px-3 py-3 text-right font-mono text-xs tabular-nums text-slate-600">{{ $ft['maxDd'] === null ? '—' : number_format($ft['maxDd'], 2).'%' }}</td>
-                                <td @class(['px-3 py-3 text-right font-mono text-xs tabular-nums', 'text-emerald-700' => $ft['delta'] !== null && $ft['delta'] >= 0, 'text-rose-700' => $ft['delta'] !== null && $ft['delta'] < 0, 'text-slate-400' => $ft['delta'] === null])>
-                                    {{ $ft['delta'] === null ? '—' : ($ft['delta'] >= 0 ? '+' : '').number_format($ft['delta'], 2).' pp' }}
+                                {{-- drawdown by severity --}}
+                                <td @class([
+                                    'px-3 py-3 text-right font-mono text-xs tabular-nums',
+                                    'text-slate-500' => $dd === null || $dd <= 5,
+                                    'text-amber-600' => $dd !== null && $dd > 5 && $dd <= 15,
+                                    'text-rose-700' => $dd !== null && $dd > 15,
+                                ])>{{ $dd === null ? '—' : number_format($dd, 2).'%' }}</td>
+                                {{-- vs backtest: deteriorating ↓ / holding ↑ --}}
+                                <td @class(['px-3 py-3 text-right font-mono text-xs tabular-nums', 'text-emerald-700' => $delta !== null && $delta >= 0, 'text-rose-700' => $delta !== null && $delta < 0, 'text-slate-400' => $delta === null])>
+                                    @if ($delta !== null){{ $delta >= 0 ? '▲' : '▼' }} {{ ($delta >= 0 ? '+' : '').number_format($delta, 2) }} pp @else — @endif
                                 </td>
                             </tr>
                         @endforeach
