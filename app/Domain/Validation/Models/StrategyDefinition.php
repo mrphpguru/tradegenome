@@ -7,6 +7,7 @@ use App\Domain\Validation\Enums\Style;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * A codified strategy (Validation context, Mode A). `ruleset` is JSON data only — this
@@ -41,5 +42,11 @@ class StrategyDefinition extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /** The pre-registered, immutable-after-lock Strategy Thesis (Pillar 3 spine). */
+    public function thesis(): HasOne
+    {
+        return $this->hasOne(StrategyThesis::class);
     }
 }
