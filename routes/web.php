@@ -136,10 +136,13 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         ->middleware('verified')
         ->name('calendar');
 
-    // Strategy Lab (Pillar 3 — Mode-A operator surface). Step 1: Home.
+    // Strategy Lab (Pillar 3 — Mode-A operator surface). Step 1: Home. Step 2: Detail.
     Route::view('/lab', 'admin.lab.index')
         ->middleware('verified')
         ->name('lab.home');
+    Route::get('/lab/strategies/{strategy}', fn (\App\Domain\Validation\Models\StrategyDefinition $strategy) => view('admin.lab.detail', ['strategy' => $strategy]))
+        ->middleware('verified')
+        ->name('lab.strategy');
 
     // System / super-admin area — global reference data (NOT user-scoped).
     Route::middleware('super-admin')->prefix('system')->name('system.')->group(function () {

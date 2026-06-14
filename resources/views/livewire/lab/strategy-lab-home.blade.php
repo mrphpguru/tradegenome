@@ -61,7 +61,8 @@
                     <div class="flex flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm ring-1 ring-transparent transition hover:border-primary-200 hover:ring-primary-100">
                         <div class="flex items-start justify-between gap-2">
                             <div>
-                                <h3 class="font-semibold text-slate-900">{{ $row['name'] }}</h3>
+                                <a href="{{ route('lab.strategy', $row['id']) }}" wire:navigate
+                                    class="font-semibold text-slate-900 hover:text-primary-700">{{ $row['name'] }}</a>
                                 <span class="mt-0.5 inline-block font-mono text-xs text-slate-500">{{ $row['instrument'] }} · {{ $row['granularity'] }}</span>
                             </div>
                             <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
@@ -133,7 +134,8 @@
                             </td>
 
                             <td class="px-3 py-3 align-middle">
-                                <span class="font-medium text-slate-900">{{ $row['name'] }}</span>
+                                <a href="{{ route('lab.strategy', $row['id']) }}" wire:navigate
+                                    class="font-medium text-slate-900 hover:text-primary-700">{{ $row['name'] }}</a>
                                 {{-- metadata de-emphasized --}}
                                 <span class="ml-2 text-[11px] text-slate-400">{{ $row['style'] }} · {{ ucfirst($row['status']) }}</span>
                             </td>
@@ -162,7 +164,8 @@
                             </td>
 
                             <td class="px-3 py-3 align-middle text-right">
-                                <span class="text-[11px] text-slate-300">step 2 →</span>
+                                <a href="{{ route('lab.strategy', $row['id']) }}" wire:navigate
+                                    class="text-xs font-medium text-primary-600 hover:text-primary-700">View →</a>
                             </td>
                         </tr>
                     @empty

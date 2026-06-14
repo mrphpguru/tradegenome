@@ -20,7 +20,9 @@ class LabSeedStrategiesCommand extends Command
 
     public function handle(): int
     {
+        $meta = $this->metadata();
         foreach ($this->definitions() as $def) {
+            $def['metadata_json'] = $meta[$def['name']] ?? null;
             StrategyDefinition::updateOrCreate(
                 ['name' => $def['name']],
                 $def + ['created_by' => null, 'influencer_id' => null],
@@ -31,6 +33,56 @@ class LabSeedStrategiesCommand extends Command
         $this->info('Study strategies seeded into the Strategy Lab registry.');
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Trader-facing context (thesis + the claim being validated) per strategy. Authored
+     * description, not computed metrics — what the Detail page renders so a trader understands
+     * what a strategy is for and what it's meant to prove.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private function metadata(): array
+    {
+        return [
+            'EMA Triple Trend' => [
+                'claim' => ['min' => 80, 'max' => 90, 'metric' => 'win_rate'],
+                'thesis' => [
+                    'summary' => 'Stay long while price holds above its 5/20/50 EMAs — ride sustained up-trends and step aside when short-term momentum breaks (two closes below the fast EMA).',
+                    'best' => 'Strong, sustained trending markets',
+                    'worst' => 'Choppy, range-bound markets — frequent whipsaws',
+                ],
+            ],
+            'RSI Mean-Revert' => [
+                'claim' => 'High hit-rate oversold bounces',
+                'thesis' => [
+                    'summary' => 'Buy oversold bounces: enter as RSI(14) climbs back above 30, exit into overbought (RSI > 70) or a fixed 0.5% stop.',
+                    'best' => 'Range-bound, mean-reverting markets',
+                    'worst' => 'Strong, one-directional trends',
+                ],
+            ],
+            'VWAP Reclaim' => [
+                'thesis' => [
+                    'summary' => 'Trade the reclaim of session VWAP — go long when price crosses back above VWAP, exit when it loses VWAP.',
+                    'best' => 'Intraday rotation around fair value',
+                    'worst' => 'Trendless drift or thin, illiquid sessions',
+                ],
+            ],
+            'ORB 15m' => [
+                'thesis' => [
+                    'summary' => 'Break of the opening 15-minute range in the breakout direction; flat by end of session.',
+                    'best' => 'High-momentum, news-driven opens',
+                    'worst' => 'Inside-day / low-volatility opens',
+                ],
+            ],
+            'NatGas Trend' => [
+                'thesis' => [
+                    'summary' => 'Position-trade Natural Gas up-trends with 20/50 EMA alignment and ATR-based stops and targets.',
+                    'best' => 'Trending commodity regimes',
+                    'worst' => 'Choppy consolidation / mean-reversion',
+                ],
+            ],
+        ];
     }
 
     /** @return array<int, array<string, mixed>> */

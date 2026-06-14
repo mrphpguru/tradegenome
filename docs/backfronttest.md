@@ -1,28 +1,22 @@
-Do not commit yet.
+Backtest Workspace approved.
 
-The screen is technically correct but still feels like a registry rather than an operational workspace.
+Commit current implementation.
 
-Required revision:
+Do not redesign Backtest UI.
 
-1. Add summary cards at the top:
+Do not add optimization, parameter tuning, AI suggestions, strategy generation, or curve fitting.
 
-   * Total Strategies
-   * Runnable
-   * Active Forward Tests
-   * Blocked
+Next milestone:
 
-2. Add a "Ready To Deploy" section above the registry.
+FT-1 Forward Test implementation.
 
-3. Move the current strategy table lower as a registry view.
+Goal:
+Deploy strategy today.
+Capture daily snapshots.
+Track live performance.
+Compare backtest vs forward-test.
 
-4. Make deployment the primary action of the page.
+TradeGenome must answer:
 
-5. Reduce the visual weight of metadata and increase operational visibility.
-
-Current feeling:
-"Strategy registry"
-
-Desired feeling:
-"Strategy deployment command center"
-
-Present revised screen before commit.
+"Backtest looked good.
+What happened in the real market afterwards?"

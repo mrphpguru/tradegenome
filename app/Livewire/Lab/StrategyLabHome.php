@@ -2,15 +2,10 @@
 
 namespace App\Livewire\Lab;
 
-use App\Domain\Dataset\DatasetGateway;
-use App\Domain\Dataset\DTOs\DatasetId;
-use App\Domain\Dataset\DTOs\TimeWindow;
-use App\Domain\Dataset\Enums\DatasetKind;
-use App\Domain\Dataset\Enums\DataSource;
 use App\Domain\Dataset\Enums\Granularity;
 use App\Domain\Validation\Models\StrategyDefinition;
+use App\Domain\Validation\Services\StrategyCoverageProbe;
 use App\Domain\Validation\Strategy\StrategyExpressibility;
-use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Component;
 
@@ -18,7 +13,7 @@ use Livewire\Component;
  * Strategy Lab — Home (Pillar 3). The registry over a user's strategy definitions, each shown
  * with its data-coverage and expressibility screen (so blocked strategies are visible before a
  * wasted run), plus any active forward tests. Read-only; every cell is backed by a real engine
- * surface (StrategyDefinition / DatasetGateway / StrategyExpressibility). See
+ * surface (StrategyDefinition / StrategyCoverageProbe / StrategyExpressibility). See
  * docs/STRATEGY_LAB_UX.md §4.
  */
 class StrategyLabHome extends Component
@@ -31,19 +26,19 @@ class StrategyLabHome extends Component
         $this->selected[$id] = ! ($this->selected[$id] ?? false);
     }
 
-    public function render(DatasetGateway $gateway, StrategyExpressibility $expressibility)
+    public function render(StrategyCoverageProbe $probe, StrategyExpressibility $expressibility)
     {
         $strategies = StrategyDefinition::query()
             ->where(fn ($q) => $q->where('created_by', auth()->id())->orWhereNull('created_by'))
             ->orderBy('name')
             ->get();
 
-        $rows = $strategies->map(function (StrategyDefinition $s) use ($gateway, $expressibility) {
+        $rows = $strategies->map(function (StrategyDefinition $s) use ($probe, $expressibility) {
             $instrument = strtoupper((string) ($s->instrument_scope[0] ?? ''));
             $granularity = Granularity::tryFrom((string) $s->timeframe) ?? Granularity::M1;
 
             $expr = $expressibility->check($s->ruleset ?? []);
-            $coverage = $instrument === '' ? null : $this->coverage($gateway, $instrument, $granularity);
+            $coverage = $probe->probe($instrument, $granularity);
 
             return [
                 'id' => $s->id,
@@ -72,33 +67,6 @@ class StrategyLabHome extends Component
             ],
             'selectedCount' => count(array_filter($this->selected)),
         ]);
-    }
-
-    /**
-     * Live candle coverage for a strategy's scope, computed from storage by the coverage
-     * scanner (not the registry, which doesn't index candles). Uses the source the Mode-A
-     * pipeline reads (`SmartApiHistorical`) over a wide window; completeness is density within
-     * observed sessions, so the window breadth doesn't distort it.
-     *
-     * @return array{points:int,completeness:float,start:?string,end:?string}|null
-     */
-    private function coverage(DatasetGateway $gateway, string $instrument, Granularity $granularity): ?array
-    {
-        $window = new TimeWindow(CarbonImmutable::parse('2015-01-01'), CarbonImmutable::now()->addDay(), $granularity);
-        $coverage = $gateway->coverage(
-            new DatasetId(DatasetKind::Candle, $instrument, DataSource::SmartApiHistorical, $granularity),
-            $window,
-        );
-        if ($coverage->isEmpty()) {
-            return null;
-        }
-
-        return [
-            'points' => $coverage->actualPoints,
-            'completeness' => $coverage->completeness,
-            'start' => $coverage->start?->toDateString(),
-            'end' => $coverage->end?->toDateString(),
-        ];
     }
 
     /**
