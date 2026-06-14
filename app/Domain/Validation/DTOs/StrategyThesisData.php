@@ -26,5 +26,6 @@ final readonly class StrategyThesisData
         public CapitalPlan $capitalPlan,
         public int $confidence,
         public PredictedFailure $predictedFailure,
+        public ?ThesisExpectations $expectations = null,
     ) {}
 }

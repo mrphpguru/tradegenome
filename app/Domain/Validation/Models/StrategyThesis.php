@@ -6,6 +6,7 @@ use App\Domain\Validation\DTOs\CapitalPlan;
 use App\Domain\Validation\DTOs\FailureCriteria;
 use App\Domain\Validation\DTOs\RegimeExpectation;
 use App\Domain\Validation\DTOs\StrategyThesisData;
+use App\Domain\Validation\DTOs\ThesisExpectations;
 use App\Domain\Validation\Enums\EdgeThesis;
 use App\Domain\Validation\Enums\HoldingExpectation;
 use App\Domain\Validation\Enums\PredictedFailure;
@@ -26,7 +27,7 @@ class StrategyThesis extends Model
     protected $fillable = [
         'strategy_definition_id', 'user_id', 'intent', 'edge_thesis',
         'frequency_expectation', 'holding_expectation', 'regime_expectation',
-        'failure_criteria', 'capital_plan', 'confidence', 'predicted_failure', 'locked_at',
+        'failure_criteria', 'capital_plan', 'confidence', 'predicted_failure', 'expectations', 'locked_at',
     ];
 
     protected function casts(): array
@@ -40,6 +41,7 @@ class StrategyThesis extends Model
             'regime_expectation' => 'array',
             'failure_criteria' => 'array',
             'capital_plan' => 'array',
+            'expectations' => 'array',
             'confidence' => 'integer',
             'locked_at' => 'immutable_datetime',
         ];
@@ -78,6 +80,7 @@ class StrategyThesis extends Model
             'capital_plan' => $data->capitalPlan->toArray(),
             'confidence' => $data->confidence,
             'predicted_failure' => $data->predictedFailure,
+            'expectations' => $data->expectations?->toArray(),
             'locked_at' => $lock ? now() : null,
         ]);
     }
@@ -110,6 +113,11 @@ class StrategyThesis extends Model
         return CapitalPlan::fromArray($this->capital_plan);
     }
 
+    public function expectations(): ThesisExpectations
+    {
+        return ThesisExpectations::fromArray($this->expectations);
+    }
+
     public function toData(): StrategyThesisData
     {
         return new StrategyThesisData(
@@ -122,6 +130,7 @@ class StrategyThesis extends Model
             capitalPlan: $this->capitalPlan(),
             confidence: $this->confidence,
             predictedFailure: $this->predicted_failure,
+            expectations: $this->expectations(),
         );
     }
 

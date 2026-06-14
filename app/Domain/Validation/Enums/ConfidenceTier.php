@@ -17,4 +17,15 @@ enum ConfidenceTier: string
     {
         return ucfirst($this->value);
     }
+
+    /** Map a trader's 1–10 pre-test confidence onto a tier. */
+    public static function fromScore(?int $score): self
+    {
+        return match (true) {
+            $score === null => self::Low,
+            $score >= 7 => self::High,
+            $score >= 4 => self::Medium,
+            default => self::Low,
+        };
+    }
 }

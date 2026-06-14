@@ -8,12 +8,11 @@
             <h1 class="text-lg font-semibold text-slate-900">Strategy Lab</h1>
             <p class="mt-0.5 text-sm text-slate-500">Deployment command center · validate, deploy, and track strategies forward</p>
         </div>
-        <button type="button" disabled
-            title="Strategy editor ships in step 2"
-            class="inline-flex cursor-not-allowed items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-400">
+        <a href="{{ route('lab.wizard') }}" wire:navigate
+            class="inline-flex items-center gap-1.5 rounded-md bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-700">
             <svg viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4"><path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd"/></svg>
             New Strategy
-        </button>
+        </a>
     </header>
 
     {{-- ============================================
