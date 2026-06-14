@@ -16,7 +16,7 @@ final class StrategyExpressibility
     /** The indicator functions the IndicatorEngine actually computes. */
     private const SUPPORTED_FNS = ['ema', 'sma', 'rsi', 'vwap', 'atr'];
 
-    private const OHLCV = ['open', 'high', 'low', 'close', 'volume'];
+    private const OHLCV = ['open', 'high', 'low', 'close', 'volume', 'time'];
 
     public function __construct(private readonly RulesetParser $parser) {}
 

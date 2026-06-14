@@ -89,7 +89,7 @@ class StrategyWizardTest extends TestCase
 
         $test = Livewire::test(StrategyWizard::class);
         $this->fullStudy($test);
-        $test->set('step', 7);
+        $test->set('step', 8);
 
         $test->assertSee('Final review')
             ->assertSee('2 consecutive bars where close < ema5')   // plain English, never JSON
@@ -115,9 +115,9 @@ class StrategyWizardTest extends TestCase
             ->set('regimeWorks', []);          // remove the WHERE
 
         $test->assertSet('step', 0);
-        $blockers = $test->viewData('blockers');
-        $this->assertContains('Law: state WHY it should work (edge thesis).', $blockers);
-        $this->assertContains('Law: state WHERE it should work (at least one regime).', $blockers);
+        $messages = collect($test->viewData('blockers'))->pluck('message');
+        $this->assertTrue($messages->contains('Law: state WHY it should work (edge thesis).'));
+        $this->assertTrue($messages->contains('Law: state WHERE it should work (at least one regime).'));
         $test->assertViewHas('canLock', false);
 
         // locking anyway is a no-op (no strategy created)
@@ -135,7 +135,7 @@ class StrategyWizardTest extends TestCase
         $test->set('rules.entry.conditions.0.right', 'supertrend');
 
         $blockers = collect($test->viewData('blockers'));
-        $this->assertTrue($blockers->contains(fn ($b) => str_contains($b, 'DSL Gap')));
+        $this->assertTrue($blockers->contains(fn ($b) => str_contains($b['message'], 'DSL Gap')));
         $test->assertSee('DSL Gap');
     }
 
@@ -147,7 +147,7 @@ class StrategyWizardTest extends TestCase
         $this->fullStudy($test);
         $test->set('direction', 'both');
 
-        $this->assertTrue(collect($test->viewData('blockers'))->contains(fn ($b) => str_contains($b, 'DSL Gap') && str_contains($b, 'direction')));
+        $this->assertTrue(collect($test->viewData('blockers'))->contains(fn ($b) => str_contains($b['message'], 'DSL Gap') && $b['field'] === 'direction'));
     }
 
     public function test_drafts_autosave_and_resume(): void

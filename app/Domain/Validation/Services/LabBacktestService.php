@@ -14,6 +14,7 @@ use App\Domain\Validation\DTOs\CostModel;
 use App\Domain\Validation\DTOs\LabBacktestResult;
 use App\Domain\Validation\DTOs\SimulationReport;
 use App\Domain\Validation\Models\StrategyDefinition;
+use App\Domain\Validation\Position\PositionPlan;
 use Carbon\CarbonImmutable;
 
 /**
@@ -32,6 +33,7 @@ final class LabBacktestService
         private readonly StrategyEvaluator $evaluator,
         private readonly BacktestEngine $engine,
         private readonly CapitalSimulator $simulator,
+        private readonly PositionAccountant $accountant,
     ) {}
 
     /** Returns null when the strategy has no scope or no candles in the window. */
@@ -61,9 +63,13 @@ final class LabBacktestService
 
         $evaluation = $this->evaluator->evaluate($strategy->name, $instrument, $strategy->ruleset ?? [], $series->points, $from, $to, $granularity->value);
         $report = $this->engine->run($evaluation, $series->points);
-        $simulation = $this->simulator->run($report, $capital, $costs);
 
-        return new LabBacktestResult($report, $simulation, $this->summarize($report, $simulation));
+        $plan = PositionPlan::fromArray($strategy->position_plan);
+        $legsByTrade = $plan !== null ? $this->accountant->apply($report, $series->points, $plan) : [];
+
+        $simulation = $this->simulator->run($report, $capital, $costs, 1.0, $legsByTrade);
+
+        return new LabBacktestResult($report, $simulation, $this->summarize($report, $simulation), $plan, $legsByTrade);
     }
 
     public function summarize(BacktestReport $report, SimulationReport $sim): BacktestSummary

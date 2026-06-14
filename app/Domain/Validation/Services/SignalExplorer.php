@@ -44,6 +44,7 @@ final class SignalExplorer
             'low' => $this->engine->input('low', $bars),
             'close' => $this->engine->input('close', $bars),
             'volume' => $this->engine->input('volume', $bars),
+            'time' => array_map(fn ($b) => $b->ts->hour * 100 + $b->ts->minute, $bars),
         ];
         foreach ($this->parser->indicators($ruleset) as $spec) {
             $series[$spec->name] = $this->engine->compute($spec, $bars);

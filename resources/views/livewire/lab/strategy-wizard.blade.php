@@ -1,7 +1,9 @@
 <div class="space-y-5" wire:key="wizard-{{ $draftId }}">
     @php
         use App\Domain\Validation\Enums\{ThesisIntent, EdgeThesis, TradeFrequency, HoldingExpectation, PredictedFailure, CapitalPlanMode, Regime, Operator};
-        $steps = ['Intent','Claim','Market','Thesis','Risk & Capital','Rules','Fingerprint','Lock'];
+        $steps = ['Intent','Claim','Market','Thesis','Risk & Capital','Rules','Position','Fingerprint','Lock'];
+        // ring + scroll target when a blocker points the trader at this field
+        $hl = fn ($key) => $highlight === $key ? 'rounded-lg p-1 -m-1 ring-2 ring-amber-400 ring-offset-2 transition' : '';
     @endphp
 
     <a href="{{ route('lab.home') }}" wire:navigate class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-700">
@@ -24,11 +26,13 @@
 
     <div class="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_300px]">
         {{-- ============ Step body ============ --}}
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+            wire:key="form-{{ $step }}-{{ $highlight }}"
+            x-data x-init="$nextTick(() => $el.querySelector('[data-hl]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }))">
 
             @if ($step === 0)
                 <h2 class="text-base font-semibold text-slate-900">Why are you opening this study?</h2>
-                <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 {{ $hl('intent') }}" @if ($highlight === 'intent') data-hl @endif>
                     @foreach (ThesisIntent::cases() as $c)
                         <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50">
                             <input type="radio" wire:model="intent" value="{{ $c->value }}" class="text-primary-600 focus:ring-primary-500/40">
@@ -43,7 +47,7 @@
             @elseif ($step === 1)
                 <h2 class="text-base font-semibold text-slate-900">What's the claim, and who's making it?</h2>
                 <div class="mt-3 space-y-3">
-                    <label class="block"><span class="text-xs font-medium text-slate-500">Study name</span>
+                    <label class="block {{ $hl('name') }}" @if ($highlight === 'name') data-hl @endif><span class="text-xs font-medium text-slate-500">Study name</span>
                         <input type="text" wire:model.blur="name" placeholder="e.g. EMA Triple Trend" class="mt-1 block w-full rounded-lg border-slate-200 text-sm focus:border-primary-500 focus:ring-primary-500/30"></label>
                     <label class="block"><span class="text-xs font-medium text-slate-500">Source</span>
                         <select wire:model="source" class="mt-1 block w-full rounded-lg border-slate-200 text-sm">
@@ -69,7 +73,7 @@
             @elseif ($step === 2)
                 <h2 class="text-base font-semibold text-slate-900">What does it trade?</h2>
                 <div class="mt-3 grid grid-cols-2 gap-3">
-                    <label class="block"><span class="text-xs font-medium text-slate-500">Instrument</span>
+                    <label class="block {{ $hl('scope') }}" @if ($highlight === 'scope') data-hl @endif><span class="text-xs font-medium text-slate-500">Instrument</span>
                         <select wire:model="instrument" class="mt-1 block w-full rounded-lg border-slate-200 text-sm">
                             <option value="">—</option>
                             @foreach (['NIFTY','BANKNIFTY','NATURALGAS','CRUDEOIL','RELIANCE','SENSEX'] as $ins)
@@ -80,7 +84,7 @@
                         <select wire:model="timeframe" class="mt-1 block w-full rounded-lg border-slate-200 text-sm">
                             @foreach (['m1','m5','m15','h1','d1'] as $tf)<option value="{{ $tf }}">{{ $tf }}</option>@endforeach
                         </select></label>
-                    <label class="block"><span class="text-xs font-medium text-slate-500">Direction</span>
+                    <label class="block {{ $hl('direction') }}" @if ($highlight === 'direction') data-hl @endif><span class="text-xs font-medium text-slate-500">Direction</span>
                         <select wire:model.live="direction" class="mt-1 block w-full rounded-lg border-slate-200 text-sm">
                             <option value="bull">Long</option><option value="bear">Short</option><option value="both">Both</option>
                         </select></label>
@@ -96,20 +100,20 @@
             @elseif ($step === 3)
                 <h2 class="text-base font-semibold text-slate-900">The thesis — why &amp; where should this work?</h2>
                 <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <label class="block"><span class="text-xs font-medium text-slate-500">Edge (the WHY)</span>
+                    <label class="block {{ $hl('edge') }}" @if ($highlight === 'edge') data-hl @endif><span class="text-xs font-medium text-slate-500">Edge (the WHY)</span>
                         <select wire:model="edgeThesis" class="mt-1 block w-full rounded-lg border-slate-200 text-sm">
                             <option value="">—</option>@foreach (EdgeThesis::cases() as $c)<option value="{{ $c->value }}">{{ $c->label() }}</option>@endforeach
                         </select></label>
-                    <label class="block"><span class="text-xs font-medium text-slate-500">Frequency</span>
+                    <label class="block {{ $hl('frequency') }}" @if ($highlight === 'frequency') data-hl @endif><span class="text-xs font-medium text-slate-500">Frequency</span>
                         <select wire:model="frequency" class="mt-1 block w-full rounded-lg border-slate-200 text-sm">
                             <option value="">—</option>@foreach (TradeFrequency::cases() as $c)<option value="{{ $c->value }}">{{ $c->label() }}</option>@endforeach
                         </select></label>
-                    <label class="block"><span class="text-xs font-medium text-slate-500">Holding</span>
+                    <label class="block {{ $hl('holding') }}" @if ($highlight === 'holding') data-hl @endif><span class="text-xs font-medium text-slate-500">Holding</span>
                         <select wire:model="holding" class="mt-1 block w-full rounded-lg border-slate-200 text-sm">
                             <option value="">—</option>@foreach (HoldingExpectation::cases() as $c)<option value="{{ $c->value }}">{{ $c->label() }}</option>@endforeach
                         </select></label>
                 </div>
-                <div class="mt-4 grid grid-cols-2 gap-4">
+                <div class="mt-4 grid grid-cols-2 gap-4 {{ $hl('regime') }}" @if ($highlight === 'regime') data-hl @endif>
                     <div><span class="text-xs font-medium text-slate-500">Works in (the WHERE)</span>
                         <div class="mt-1 space-y-1">
                             @foreach (Regime::cases() as $r) @if ($r !== Regime::Unknown)
@@ -126,7 +130,7 @@
 
             @elseif ($step === 4)
                 <h2 class="text-base font-semibold text-slate-900">When would you kill it, and how much would you risk?</h2>
-                <p class="mt-1 text-xs font-medium uppercase tracking-wide text-slate-400">Failure criteria (the WHEN)</p>
+                <p class="mt-1 text-xs font-medium uppercase tracking-wide text-slate-400 {{ $hl('failure') }}" @if ($highlight === 'failure') data-hl @endif>Failure criteria (the WHEN)</p>
                 <div class="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
                     <label class="block"><span class="text-xs text-slate-500">Max DD %</span><input type="number" wire:model.blur="failMaxDd" class="mt-1 block w-full rounded-lg border-slate-200 text-sm"></label>
                     <label class="block"><span class="text-xs text-slate-500">Min win %</span><input type="number" wire:model.blur="failMinWin" class="mt-1 block w-full rounded-lg border-slate-200 text-sm"></label>
@@ -135,7 +139,7 @@
                 </div>
                 <label class="mt-2 flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" wire:model="failBeatFd" class="rounded text-primary-600">Must beat an FD (~7% risk-free)</label>
 
-                <p class="mt-4 text-xs font-medium uppercase tracking-wide text-slate-400">Capital plan (the HOW MUCH)</p>
+                <p class="mt-4 text-xs font-medium uppercase tracking-wide text-slate-400 {{ $hl('capital') }}" @if ($highlight === 'capital') data-hl @endif>Capital plan (the HOW MUCH)</p>
                 <div class="mt-2 grid grid-cols-3 gap-3">
                     <label class="block"><span class="text-xs text-slate-500">Plan</span>
                         <select wire:model.live="capitalMode" class="mt-1 block w-full rounded-lg border-slate-200 text-sm">
@@ -145,7 +149,7 @@
                     <label class="block"><span class="text-xs text-slate-500">% of book</span><input type="number" wire:model.blur="capitalPct" class="mt-1 block w-full rounded-lg border-slate-200 text-sm"></label>
                 </div>
 
-                <p class="mt-4 text-xs font-medium uppercase tracking-wide text-slate-400">Confidence before testing</p>
+                <p class="mt-4 text-xs font-medium uppercase tracking-wide text-slate-400 {{ $hl('confidence') }}" @if ($highlight === 'confidence') data-hl @endif>Confidence before testing</p>
                 <input type="range" min="1" max="10" wire:model.live="confidence" class="mt-2 w-full accent-primary-600">
                 <p class="text-xs text-slate-500">{{ $confidence ?? '—' }} / 10</p>
 
@@ -167,19 +171,25 @@
                             </select>
                             <input type="number" wire:model.live="rules.indicators.{{ $i }}.period" placeholder="period" class="w-20 rounded-lg border-slate-200 text-xs">
                         @endif
+                        <span class="rounded bg-emerald-50 px-1.5 py-0.5 font-mono text-[11px] text-emerald-700">→ {{ ($ind['fn'] ?? '') === 'vwap' ? 'vwap' : strtolower($ind['fn'] ?? '').(int) ($ind['period'] ?? 0) }}</span>
                         <button type="button" wire:click="removeIndicator({{ $i }})" class="text-slate-400 hover:text-rose-600">✕</button>
                     </div>
                 @endforeach
+                <p class="mt-1 text-[11px] text-slate-400">Reference an indicator by the green name (e.g. <span class="font-mono">ema5</span>), or type a number. For time-of-day rules (enter after 9:30, square off at 3:15) use <span class="font-medium text-slate-500">Session Rules</span> below — no clock math needed.</p>
 
-                <div class="mt-4 flex items-center justify-between">
+                <div class="mt-4 flex items-center justify-between {{ $hl('rules') }}" @if ($highlight === 'rules') data-hl @endif>
                     <p class="text-xs font-medium uppercase tracking-wide text-slate-400">Entry · <select wire:model="rules.entry.mode" class="rounded border-slate-200 text-[11px]"><option value="all">ALL</option><option value="any">ANY</option></select> of</p>
                     <button type="button" wire:click="addEntryCondition" class="text-xs font-medium text-primary-600 hover:text-primary-700">+ add</button>
                 </div>
                 @foreach ($rules['entry']['conditions'] as $i => $c)
-                    <div class="mt-2 flex items-center gap-2" wire:key="ec-{{ $i }}">
-                        <select wire:model="rules.entry.conditions.{{ $i }}.left" class="rounded-lg border-slate-200 text-xs">@foreach ($series as $s)<option value="{{ $s }}">{{ $s }}</option>@endforeach</select>
-                        <select wire:model="rules.entry.conditions.{{ $i }}.op" class="rounded-lg border-slate-200 text-xs">@foreach (Operator::cases() as $o)<option value="{{ $o->value }}">{{ $o->label() }}</option>@endforeach</select>
-                        <input type="text" wire:model="rules.entry.conditions.{{ $i }}.right" list="series-list" placeholder="series or number" class="w-40 rounded-lg border-slate-200 text-xs">
+                    <div class="mt-2 flex flex-wrap items-center gap-2" wire:key="ec-{{ $i }}">
+                        <select wire:model.live="rules.entry.conditions.{{ $i }}.left" class="rounded-lg border-slate-200 text-xs">@foreach ($series as $s)<option value="{{ $s }}">{{ $s }}</option>@endforeach</select>
+                        <select wire:model.live="rules.entry.conditions.{{ $i }}.op" class="rounded-lg border-slate-200 text-xs">@foreach (Operator::cases() as $o)<option value="{{ $o->value }}">{{ $o->label() }}</option>@endforeach</select>
+                        <select wire:model.live="rules.entry.conditions.{{ $i }}.right" class="rounded-lg border-slate-200 text-xs">
+                            <option value="">— pick —</option>@foreach ($series as $s)<option value="{{ $s }}">{{ $s }}</option>@endforeach
+                        </select>
+                        <span class="text-[11px] text-slate-400">or #</span>
+                        <input type="number" step="any" wire:model.live="rules.entry.conditions.{{ $i }}.rightNum" placeholder="num" class="w-20 rounded-lg border-slate-200 text-xs">
                         <button type="button" wire:click="removeEntryCondition({{ $i }})" class="text-slate-400 hover:text-rose-600">✕</button>
                     </div>
                 @endforeach
@@ -194,9 +204,13 @@
                             <input type="number" min="2" wire:model="rules.exit.signal.conditions.{{ $i }}.bars" class="w-14 rounded-lg border-slate-200 text-xs" title="bars">
                             <span class="text-xs text-slate-500">consecutive bars where</span>
                         @endif
-                        <select wire:model="rules.exit.signal.conditions.{{ $i }}.left" class="rounded-lg border-slate-200 text-xs">@foreach ($series as $s)<option value="{{ $s }}">{{ $s }}</option>@endforeach</select>
-                        <select wire:model="rules.exit.signal.conditions.{{ $i }}.op" class="rounded-lg border-slate-200 text-xs">@foreach (Operator::cases() as $o)<option value="{{ $o->value }}">{{ $o->label() }}</option>@endforeach</select>
-                        <input type="text" wire:model="rules.exit.signal.conditions.{{ $i }}.right" list="series-list" placeholder="series or number" class="w-32 rounded-lg border-slate-200 text-xs">
+                        <select wire:model.live="rules.exit.signal.conditions.{{ $i }}.left" class="rounded-lg border-slate-200 text-xs">@foreach ($series as $s)<option value="{{ $s }}">{{ $s }}</option>@endforeach</select>
+                        <select wire:model.live="rules.exit.signal.conditions.{{ $i }}.op" class="rounded-lg border-slate-200 text-xs">@foreach (Operator::cases() as $o)<option value="{{ $o->value }}">{{ $o->label() }}</option>@endforeach</select>
+                        <select wire:model.live="rules.exit.signal.conditions.{{ $i }}.right" class="rounded-lg border-slate-200 text-xs">
+                            <option value="">— pick —</option>@foreach ($series as $s)<option value="{{ $s }}">{{ $s }}</option>@endforeach
+                        </select>
+                        <span class="text-[11px] text-slate-400">or #</span>
+                        <input type="number" step="any" wire:model.live="rules.exit.signal.conditions.{{ $i }}.rightNum" placeholder="num" class="w-16 rounded-lg border-slate-200 text-xs">
                         <label class="flex items-center gap-1 text-[11px] text-slate-500"><input type="checkbox" wire:model.live="rules.exit.signal.conditions.{{ $i }}.consecutive" class="rounded text-primary-600">N-bar streak</label>
                         <button type="button" wire:click="removeExitCondition({{ $i }})" class="text-slate-400 hover:text-rose-600">✕</button>
                     </div>
@@ -212,9 +226,96 @@
                         @if (! empty($rules['exit']['time']['enabled']))<input type="number" wire:model="rules.exit.time.bars" placeholder="bars" class="w-20 rounded-lg border-slate-200 text-xs">@endif
                     </label>
                 </div>
+                @if ($style === 'intraday')
+                    <div class="mt-5 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                        <div class="flex items-center justify-between">
+                            <p class="text-xs font-medium uppercase tracking-wide text-slate-400">Session rules</p>
+                            <span class="text-[11px] text-slate-400">intraday</span>
+                        </div>
+                        <p class="mt-0.5 text-[11px] text-slate-400">When during the day can this strategy trade? Applies to every trade.</p>
+
+                        <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                                <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Entry timing</p>
+                                <label class="mt-1.5 flex items-center gap-2 text-sm text-slate-700">
+                                    <input type="checkbox" wire:model.live="sessionEnterOn" class="rounded text-primary-600">
+                                    <span class="w-40">Enter only after</span>
+                                    <input type="time" wire:model.blur="rules.session.enterAfter" @disabled(! $sessionEnterOn) class="rounded-lg border-slate-200 text-xs disabled:bg-slate-100 disabled:text-slate-400">
+                                </label>
+                                <label class="mt-1.5 flex items-center gap-2 text-sm text-slate-700">
+                                    <input type="checkbox" wire:model.live="sessionNoEntryOn" class="rounded text-primary-600">
+                                    <span class="w-40">Stop new entries after <span class="text-slate-400">(optional)</span></span>
+                                    <input type="time" wire:model.blur="rules.session.noEntryAfter" @disabled(! $sessionNoEntryOn) class="rounded-lg border-slate-200 text-xs disabled:bg-slate-100 disabled:text-slate-400">
+                                </label>
+                            </div>
+                            <div>
+                                <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Exit timing</p>
+                                <label class="mt-1.5 flex items-center gap-2 text-sm text-slate-700">
+                                    <input type="checkbox" wire:model.live="sessionSquareOffOn" class="rounded text-primary-600">
+                                    <span class="w-40">Square off all positions at</span>
+                                    <input type="time" wire:model.blur="rules.session.squareOffAt" @disabled(! $sessionSquareOffOn) class="rounded-lg border-slate-200 text-xs disabled:bg-slate-100 disabled:text-slate-400">
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                @endif
+
                 <datalist id="series-list">@foreach ($series as $s)<option value="{{ $s }}">@endforeach</datalist>
 
             @elseif ($step === 6)
+                <h2 class="text-base font-semibold text-slate-900">Position management</h2>
+                <p class="mt-1 text-sm text-slate-500">How much do you take, and how do you scale out? Leave size blank to test a single full-size exit.</p>
+
+                @php
+                    $entryQty = (int) ($posEntryQty ?? 0);
+                    $partialQty = (int) ($posPartialQty ?? 0);
+                    $runnerQty = $entryQty - ($posPartialOn ? $partialQty : 0);
+                    $partialInvalid = $posPartialOn && $entryQty > 0 && ($partialQty < 1 || $partialQty >= $entryQty);
+                @endphp
+
+                <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                    <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Entry size</p>
+                    <div class="mt-2 flex items-end gap-3">
+                        <label class="block"><span class="text-xs text-slate-500">Quantity</span>
+                            <input type="number" min="1" step="1" wire:model.blur="posEntryQty" placeholder="e.g. 3" class="mt-1 block w-28 rounded-lg border-slate-200 text-sm"></label>
+                        <label class="block"><span class="text-xs text-slate-500">Unit</span>
+                            <select wire:model.blur="posEntryUnit" class="mt-1 block rounded-lg border-slate-200 text-sm">
+                                <option value="lots">lots</option><option value="qty">qty</option>
+                            </select></label>
+                    </div>
+                </div>
+
+                <div class="mt-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700">
+                        <input type="checkbox" wire:model.live="posPartialOn" class="rounded text-primary-600">
+                        Book a partial profit at a target
+                    </label>
+                    @if ($posPartialOn)
+                        <div class="mt-2 flex flex-wrap items-end gap-3">
+                            <label class="block"><span class="text-xs text-slate-500">Take profit after</span>
+                                <div class="mt-1 flex items-center gap-1"><input type="number" min="0" step="0.5" wire:model.blur="posPartialPoints" class="w-24 rounded-lg border-slate-200 text-sm"><span class="text-xs text-slate-400">points</span></div></label>
+                            <label class="block"><span class="text-xs text-slate-500">Close</span>
+                                <div class="mt-1 flex items-center gap-1"><input type="number" min="1" step="1" wire:model.blur="posPartialQty" class="w-20 rounded-lg border-slate-200 text-sm"><span class="text-xs text-slate-400">{{ $posEntryUnit }}</span></div></label>
+                        </div>
+                        @if ($partialInvalid)
+                            <p class="mt-2 text-xs text-rose-600">Book fewer than your entry size so a runner is left. (This partial won't be saved.)</p>
+                        @endif
+                    @endif
+                </div>
+
+                <div class="mt-3 rounded-xl border border-slate-200 bg-white p-3">
+                    <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Runner</p>
+                    @if ($entryQty < 1)
+                        <p class="mt-1 text-sm text-slate-400">Set an entry size above to plan a runner.</p>
+                    @elseif ($posPartialOn && ! $partialInvalid && $runnerQty >= 1)
+                        <p class="mt-1 text-sm text-slate-700">Keep <span class="font-semibold">{{ $runnerQty }} {{ $posEntryUnit }}</span> running until the strategy's exit signal (or session square-off).</p>
+                    @else
+                        <p class="mt-1 text-sm text-slate-700">All <span class="font-semibold">{{ $entryQty }} {{ $posEntryUnit }}</span> exit on the strategy's exit signal (or session square-off).</p>
+                    @endif
+                    <p class="mt-1 text-[11px] text-slate-400">M1 supports one partial target and a signal-based runner. More targets, ATR/trailing exits, and scale-in come later.</p>
+                </div>
+
+            @elseif ($step === 7)
                 <h2 class="text-base font-semibold text-slate-900">Your expectations &amp; fingerprint</h2>
 
                 <p class="mt-3 text-xs font-medium uppercase tracking-wide text-slate-400">What do you expect? (your numbers, not the engine's)</p>
@@ -226,7 +327,7 @@
                 </div>
                 <p class="mt-1 text-[11px] text-slate-400">Holding: {{ $holding ?: '—' }} (set in the thesis). These are confronted with reality after the backtest.</p>
 
-                <p class="mt-4 text-xs font-medium uppercase tracking-wide text-slate-400">If this loses money for 3 months, what will you blame?</p>
+                <p class="mt-4 text-xs font-medium uppercase tracking-wide text-slate-400 {{ $hl('predicted') }}" @if ($highlight === 'predicted') data-hl @endif>If this loses money for 3 months, what will you blame?</p>
                 <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                     @foreach (PredictedFailure::cases() as $c)
                         <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50">
@@ -236,9 +337,26 @@
                 </div>
                 <p class="mt-3 text-[11px] text-slate-400">We'll later compare what you predicted with what actually killed it.</p>
 
-            @elseif ($step === 7)
+            @elseif ($step === 8)
                 <h2 class="text-base font-semibold text-slate-900">Final review — lock the study</h2>
                 <p class="mt-1 text-sm text-slate-500">Locking freezes the thesis and creates the strategy. Confirm everything below, then lock from the rail →</p>
+
+                @if ($attemptedLock && count($blockers))
+                    <div class="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3">
+                        <p class="text-sm font-semibold text-rose-700">Can't lock yet — finish these (click to fix):</p>
+                        <ul class="mt-1.5 space-y-1">
+                            @foreach ($blockers as $b)
+                                <li>
+                                    <button type="button" wire:click="focusBlocker({{ $b['step'] }}, '{{ $b['field'] }}')"
+                                        class="flex w-full items-start gap-1.5 text-left text-xs font-medium text-rose-700 hover:text-rose-900">
+                                        <span class="mt-1 h-1 w-1 shrink-0 rounded-full bg-rose-500"></span>
+                                        <span class="underline underline-offset-2">{{ $b['message'] }} →</span>
+                                    </button>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
 
                 {{-- Identity & scope --}}
                 <dl class="mt-4 grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
@@ -261,6 +379,45 @@
                         <p class="mt-1 text-sm text-slate-400">No entry rules yet.</p>
                     @endif
                 </div>
+
+                {{-- Session rules — intraday clock constraints, in plain time --}}
+                @php $sess = $rules['session'] ?? []; @endphp
+                @if ($style === 'intraday' && (filled($sess['enterAfter'] ?? null) || filled($sess['noEntryAfter'] ?? null) || filled($sess['squareOffAt'] ?? null)))
+                    <div class="mt-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                        <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Session rules</p>
+                        <ul class="mt-1.5 space-y-1 text-sm text-slate-700">
+                            @if (filled($sess['enterAfter'] ?? null))
+                                <li class="flex items-center gap-2"><span class="text-emerald-600">✓</span> Enter after {{ $sess['enterAfter'] }}</li>
+                            @endif
+                            @if (filled($sess['noEntryAfter'] ?? null))
+                                <li class="flex items-center gap-2"><span class="text-emerald-600">✓</span> No new entries after {{ $sess['noEntryAfter'] }}</li>
+                            @endif
+                            @if (filled($sess['squareOffAt'] ?? null))
+                                <li class="flex items-center gap-2"><span class="text-emerald-600">✓</span> Square off at {{ $sess['squareOffAt'] }}</li>
+                            @endif
+                        </ul>
+                    </div>
+                @endif
+
+                {{-- Position plan — entry size + scale-out --}}
+                @if (filled($posEntryQty) && (int) $posEntryQty >= 1)
+                    @php
+                        $fEntry = (int) $posEntryQty;
+                        $fPartial = (int) ($posPartialQty ?? 0);
+                        $fPartialValid = $posPartialOn && $fPartial >= 1 && $fPartial < $fEntry && (float) $posPartialPoints > 0;
+                        $fRunner = $fEntry - ($fPartialValid ? $fPartial : 0);
+                    @endphp
+                    <div class="mt-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                        <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Position plan</p>
+                        <ul class="mt-1.5 space-y-1 text-sm text-slate-700">
+                            <li>Entry: <span class="font-semibold">{{ $fEntry }} {{ $posEntryUnit }}</span></li>
+                            @if ($fPartialValid)
+                                <li>Partial: <span class="font-semibold">{{ $fPartial }} {{ $posEntryUnit }}</span> @ +{{ rtrim(rtrim(number_format((float) $posPartialPoints, 1), '0'), '.') }} pts</li>
+                            @endif
+                            <li>Runner: <span class="font-semibold">{{ $fRunner }} {{ $posEntryUnit }}</span> · signal exit</li>
+                        </ul>
+                    </div>
+                @endif
 
                 {{-- Why I believe this works — the hypothesis being signed --}}
                 <div class="mt-3 rounded-xl border-2 border-slate-300 bg-white p-4">
@@ -312,7 +469,7 @@
 
             <div class="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
                 <button type="button" wire:click="back" @disabled($step === 0) class="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-40">Back</button>
-                @if ($step < 7)
+                @if ($step < 8)
                     <button type="button" wire:click="next" class="rounded-lg bg-primary-600 px-4 py-1.5 text-sm font-semibold text-white hover:bg-primary-700">Next</button>
                 @endif
             </div>
@@ -334,16 +491,26 @@
                 @if (count($blockers))
                     <ul class="mt-3 space-y-1.5">
                         @foreach ($blockers as $b)
-                            <li class="flex items-start gap-1.5 text-xs text-slate-500"><span class="mt-1 h-1 w-1 shrink-0 rounded-full bg-amber-400"></span>{{ $b }}</li>
+                            <li>
+                                <button type="button" wire:click="focusBlocker({{ $b['step'] }}, '{{ $b['field'] }}')"
+                                    class="flex w-full items-start gap-1.5 text-left text-xs text-slate-600 hover:text-primary-700">
+                                    <span class="mt-1 h-1 w-1 shrink-0 rounded-full bg-amber-400"></span>
+                                    <span class="underline-offset-2 hover:underline">{{ $b['message'] }} <span class="text-primary-500">→</span></span>
+                                </button>
+                            </li>
                         @endforeach
                     </ul>
                 @else
                     <p class="mt-3 text-xs font-medium text-emerald-700">✓ Pillar 3 Law satisfied — ready to lock.</p>
                 @endif
 
-                <button type="button" wire:click="lock" @disabled(! $canLock)
-                    class="mt-4 w-full rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-primary-600/20 hover:bg-primary-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none">
-                    Lock &amp; Backtest →
+                <button type="button" wire:click="lock"
+                    @class([
+                        'mt-4 w-full rounded-lg px-4 py-2 text-sm font-semibold shadow-sm transition',
+                        'bg-primary-600 text-white shadow-primary-600/20 hover:bg-primary-700' => $canLock,
+                        'border border-slate-200 bg-slate-100 text-slate-500 hover:bg-slate-200' => ! $canLock,
+                    ])>
+                    {{ $canLock ? 'Lock & Backtest →' : 'Finish the study to lock' }}
                 </button>
             </div>
             <p class="px-1 text-[11px] text-slate-400">Autosaved as a draft — you can leave and resume anytime.</p>

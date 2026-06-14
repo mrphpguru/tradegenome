@@ -19,7 +19,9 @@ class StrategyWizard extends Component
 {
     public int $draftId;
     public int $step = 0;
-    public const LAST_STEP = 7;
+    public bool $attemptedLock = false;
+    public ?string $highlight = null;
+    public const LAST_STEP = 8;
 
     // Identity / claim
     public ?string $name = null, $source = 'own_idea', $sourceUrl = null, $claimedEdge = null, $notes = null;
@@ -28,6 +30,9 @@ class StrategyWizard extends Component
 
     // Market scope
     public ?string $instrument = null, $timeframe = 'm1', $direction = 'bull', $style = 'intraday';
+
+    // Session-rule toggles (UI only) — the times themselves live in $rules['session'].
+    public bool $sessionEnterOn = false, $sessionNoEntryOn = false, $sessionSquareOffOn = false;
 
     // Thesis
     public ?string $intent = null, $edgeThesis = null, $frequency = null, $holding = null, $predictedFailure = null;
@@ -42,11 +47,20 @@ class StrategyWizard extends Component
     public ?float $expWinRate = null, $expPf = null, $expDrawdown = null;
     public ?int $expMonthlyTrades = null;
 
+    // Position management (P3-M1) — entry allocation + one partial target + remainder runner.
+    public ?int $posEntryQty = null;
+    public string $posEntryUnit = 'lots';
+    public bool $posPartialOn = false;
+    public ?int $posPartialQty = null;
+    public ?float $posPartialPoints = null;
+
     // Rules (friendly shape)
     public array $rules = [
         'indicators' => [],
         'entry' => ['mode' => 'all', 'conditions' => []],
         'exit' => ['signal' => ['mode' => 'any', 'conditions' => []], 'stop' => ['type' => 'none'], 'target' => ['type' => 'none'], 'time' => ['enabled' => false, 'bars' => null]],
+        // Session timing — a clock, not a DSL operand. Intraday only; compiled to `time` gates.
+        'session' => ['enterAfter' => null, 'noEntryAfter' => null, 'squareOffAt' => null],
     ];
 
     public function mount(?int $draft = null): void
@@ -62,19 +76,52 @@ class StrategyWizard extends Component
     public function next(): void
     {
         $this->step = min($this->step + 1, self::LAST_STEP);
+        $this->highlight = null;
         $this->sync();
     }
 
     public function back(): void
     {
         $this->step = max($this->step - 1, 0);
+        $this->highlight = null;
         $this->sync();
     }
 
     public function goTo(int $step): void
     {
         $this->step = max(0, min($step, self::LAST_STEP));
+        $this->highlight = null;
         $this->sync();
+    }
+
+    /** Jump from a blocker straight to the step + field that fixes it, and highlight it. */
+    public function focusBlocker(int $step, string $field): void
+    {
+        $this->step = max(0, min($step, self::LAST_STEP));
+        $this->highlight = $field;
+        $this->sync();
+    }
+
+    // Turning a session toggle off clears its time so it can't compile into a `time` gate.
+    public function updatedSessionEnterOn($v): void
+    {
+        if (! $v) {
+            $this->rules['session']['enterAfter'] = null;
+        }
+    }
+
+    public function updatedSessionNoEntryOn($v): void
+    {
+        if (! $v) {
+            $this->rules['session']['noEntryAfter'] = null;
+        }
+    }
+
+    public function updatedSessionSquareOffOn($v): void
+    {
+        if (! $v) {
+            $this->rules['session']['squareOffAt'] = null;
+        }
     }
 
     // ---- rule builder ----
@@ -91,7 +138,7 @@ class StrategyWizard extends Component
 
     public function addEntryCondition(): void
     {
-        $this->rules['entry']['conditions'][] = ['left' => 'close', 'op' => 'gt', 'right' => ''];
+        $this->rules['entry']['conditions'][] = ['left' => 'close', 'op' => 'gt', 'right' => '', 'rightNum' => ''];
     }
 
     public function removeEntryCondition(int $i): void
@@ -102,7 +149,7 @@ class StrategyWizard extends Component
 
     public function addExitCondition(): void
     {
-        $this->rules['exit']['signal']['conditions'][] = ['left' => 'close', 'op' => 'lt', 'right' => '', 'consecutive' => false, 'bars' => 2];
+        $this->rules['exit']['signal']['conditions'][] = ['left' => 'close', 'op' => 'lt', 'right' => '', 'rightNum' => '', 'consecutive' => false, 'bars' => 2];
     }
 
     public function removeExitCondition(int $i): void
@@ -115,9 +162,15 @@ class StrategyWizard extends Component
     {
         $this->sync();
         $draft = StrategyDraft::where('user_id', auth()->id())->findOrFail($this->draftId);
+
+        // Don't silently do nothing — if it isn't lockable, show the trader exactly what's left.
         if (! $locker->canLock($draft)) {
-            return;
+            $this->attemptedLock = true;
+            $this->step = self::LAST_STEP;
+
+            return null;
         }
+
         $strategy = $locker->lock($draft, auth()->user());
 
         return $this->redirectRoute('lab.strategy', $strategy, navigate: true);
@@ -131,8 +184,8 @@ class StrategyWizard extends Component
     ) {
         $draft = $this->sync();
 
-        $engineRuleset = $transformer->toEngineRuleset($this->rules, (string) $this->direction);
-        $hasEntry = collect($this->rules['entry']['conditions'] ?? [])->filter(fn ($c) => filled($c['right'] ?? null))->isNotEmpty();
+        $engineRuleset = $transformer->toEngineRuleset($this->effectiveRules(), (string) $this->direction);
+        $hasEntry = collect($this->rules['entry']['conditions'] ?? [])->filter(fn ($c) => filled($c['right'] ?? null) || filled($c['rightNum'] ?? null))->isNotEmpty();
         $expr = $hasEntry ? $expressibility->check($engineRuleset) : null;
 
         return view('livewire.lab.strategy-wizard', [
@@ -144,6 +197,51 @@ class StrategyWizard extends Component
             'narration' => $hasEntry ? $narrator->narrate($engineRuleset) : null,
             'confidenceTier' => \App\Domain\Validation\Enums\ConfidenceTier::fromScore($this->confidence),
         ]);
+    }
+
+    /**
+     * The position plan in the stored generic shape, or null when no size is set (legacy
+     * single-unit accounting). M1 emits at most one partial target tranche (only when it's valid
+     * and leaves a runner) plus the remainder runner that exits on signal.
+     */
+    private function positionPlanArray(): ?array
+    {
+        $qty = (int) ($this->posEntryQty ?? 0);
+        if ($qty < 1) {
+            return null;
+        }
+
+        $exits = [];
+        if ($this->posPartialOn
+            && (int) $this->posPartialQty >= 1
+            && (int) $this->posPartialQty < $qty
+            && (float) $this->posPartialPoints > 0) {
+            $exits[] = [
+                'allocation' => ['mode' => 'fixed', 'value' => (int) $this->posPartialQty],
+                'trigger' => ['type' => 'target', 'basis' => 'points', 'value' => (float) $this->posPartialPoints],
+            ];
+        }
+        $exits[] = ['allocation' => ['mode' => 'remainder'], 'trigger' => ['type' => 'signal']];
+
+        return [
+            'entry' => ['quantity' => $qty, 'unit' => $this->posEntryUnit ?: 'lots'],
+            'exits' => $exits,
+            'overlays' => [],
+        ];
+    }
+
+    /**
+     * Session timing lives in its own card, never as a raw operand — so the engine ruleset and
+     * persisted draft drop the session block entirely for non-intraday strategies.
+     */
+    private function effectiveRules(): array
+    {
+        $rules = $this->rules;
+        if (($this->style ?? 'intraday') !== 'intraday') {
+            $rules['session'] = ['enterAfter' => null, 'noEntryAfter' => null, 'squareOffAt' => null];
+        }
+
+        return $rules;
     }
 
     /** OHLCV + the indicators the trader has declared — the only valid condition operands. */
@@ -182,7 +280,8 @@ class StrategyWizard extends Component
                 'win_rate_pct' => $this->expWinRate, 'profit_factor' => $this->expPf,
                 'monthly_trades' => $this->expMonthlyTrades, 'drawdown_pct' => $this->expDrawdown,
             ],
-            'rules' => $this->rules, 'current_step' => $this->step,
+            'rules' => $this->effectiveRules(), 'position_plan' => $this->positionPlanArray(),
+            'current_step' => $this->step,
         ]);
 
         return $draft;
@@ -228,6 +327,22 @@ class StrategyWizard extends Component
         $this->expDrawdown = $e['drawdown_pct'] ?? null;
         if (filled($d->rules)) {
             $this->rules = $d->rules;
+        }
+        $this->rules['session'] ??= ['enterAfter' => null, 'noEntryAfter' => null, 'squareOffAt' => null];
+        $this->sessionEnterOn = filled($this->rules['session']['enterAfter'] ?? null);
+        $this->sessionNoEntryOn = filled($this->rules['session']['noEntryAfter'] ?? null);
+        $this->sessionSquareOffOn = filled($this->rules['session']['squareOffAt'] ?? null);
+
+        $p = $d->position_plan ?? [];
+        $this->posEntryQty = $p['entry']['quantity'] ?? null;
+        $this->posEntryUnit = $p['entry']['unit'] ?? 'lots';
+        foreach ($p['exits'] ?? [] as $tranche) {
+            if (($tranche['trigger']['type'] ?? null) === 'target') {
+                $this->posPartialOn = true;
+                $this->posPartialQty = (int) ($tranche['allocation']['value'] ?? 0) ?: null;
+                $this->posPartialPoints = (float) ($tranche['trigger']['value'] ?? 0) ?: null;
+                break;
+            }
         }
     }
 }

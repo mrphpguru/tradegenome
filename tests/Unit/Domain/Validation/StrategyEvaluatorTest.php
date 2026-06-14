@@ -45,6 +45,35 @@ class StrategyEvaluatorTest extends TestCase
         );
     }
 
+    public function test_time_of_day_gates_entry_and_forces_a_square_off(): void
+    {
+        $mk = function (string $time, float $c) {
+            return new Bar(CarbonImmutable::parse("2026-05-14 {$time}"), $c, $c, $c, $c, 1.0);
+        };
+        $bars = [
+            $mk('09:25', 105),  // close>100 but before 9:30 — must NOT enter
+            $mk('09:31', 105),  // after 9:30 — entry edge here
+            $mk('09:32', 106),
+            $mk('15:14', 107),  // before 15:15 — hold
+            $mk('15:16', 108),  // >= 15:15 — hard square-off
+        ];
+        $ruleset = [
+            'entry' => ['all' => [
+                ['left' => 'close', 'op' => 'gt', 'right' => 100],
+                ['left' => 'time', 'op' => 'gte', 'right' => 930],
+            ]],
+            'exit' => ['signal' => ['any' => [['left' => 'time', 'op' => 'gte', 'right' => 1515]]]],
+        ];
+
+        $report = $this->report($ruleset, $bars);
+
+        $this->assertSame(1, $report->exitCount);
+        $trade = $report->trades[0];
+        $this->assertSame('09:31', $trade->entryAt->format('H:i'));   // not 09:25
+        $this->assertSame('15:16', $trade->exitAt->format('H:i'));    // squared off after 15:15
+        $this->assertSame(105.0, $trade->entryPrice);
+    }
+
     public function test_signal_exit_closes_at_bar_close(): void
     {
         $bars = $this->closeBars([99, 101, 102, 98]);

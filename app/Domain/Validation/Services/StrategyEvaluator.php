@@ -58,6 +58,7 @@ final class StrategyEvaluator
             'low' => $this->engine->input('low', $bars),
             'close' => $this->engine->input('close', $bars),
             'volume' => $this->engine->input('volume', $bars),
+            'time' => $this->timeSeries($bars),
         ];
         foreach ($this->parser->indicators($ruleset) as $spec) {
             $series[$spec->name] = $this->engine->compute($spec, $bars);
@@ -130,6 +131,19 @@ final class StrategyEvaluator
      * @param  array<string, array<int, float|null>>  $series
      * @return array{0: float, 1: ExitKind}|null  [exit price, reason] or null if no exit on this bar
      */
+    /**
+     * Clock time of each bar as HHMM (09:30 → 930, 15:15 → 1515) — lets a rule gate on the
+     * session clock: `time >= 930` (no entries before 9:30) or a hard square-off exit
+     * `time >= 1515`. Candle timestamps are market-local.
+     *
+     * @param  Bar[]  $bars
+     * @return int[]
+     */
+    private function timeSeries(array $bars): array
+    {
+        return array_map(fn (Bar $b) => $b->ts->hour * 100 + $b->ts->minute, $bars);
+    }
+
     private function resolveExit(array $open, Bar $bar, array $series, int $index, ExitSpec $exit, Direction $direction): ?array
     {
         $long = $direction === Direction::Bull;

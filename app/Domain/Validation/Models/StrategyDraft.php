@@ -24,6 +24,7 @@ class StrategyDraft extends Model
             'capital_plan' => 'array',
             'expectations' => 'array',
             'rules' => 'array',
+            'position_plan' => 'array',
             'confidence' => 'integer',
             'current_step' => 'integer',
             'claim_win_min' => 'integer',

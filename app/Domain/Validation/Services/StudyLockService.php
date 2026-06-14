@@ -38,67 +38,72 @@ final class StudyLockService
     ) {}
 
     /**
-     * Every reason this draft cannot be locked, trader-readable. Empty = lockable.
+     * Every reason this draft cannot be locked, each tied to the wizard step + field that
+     * fixes it (so the UI can make them clickable). Empty = lockable.
      *
-     * @return string[]
+     * @return array<int,array{message:string,step:int,field:string}>
      */
     public function lockBlockers(StrategyDraft $draft): array
     {
         $b = [];
 
+        if (blank($draft->intent)) {
+            $b[] = $this->blocker('Pick your intent (why you are running this study).', 0, 'intent');
+        }
         if (blank($draft->name)) {
-            $b[] = 'Give the study a name.';
+            $b[] = $this->blocker('Give the study a name.', 1, 'name');
         }
         if (blank($draft->instrument) || blank($draft->timeframe)) {
-            $b[] = 'Choose an instrument and timeframe.';
+            $b[] = $this->blocker('Choose an instrument and timeframe.', 2, 'scope');
         }
         if ($draft->direction === 'both') {
-            $b[] = 'DSL Gap — the engine runs one direction; create separate long and short studies.';
+            $b[] = $this->blocker('DSL Gap — the engine runs one direction; pick Long or Short.', 2, 'direction');
+        }
+
+        // Pillar 3 Law — the four that make a strategy "complete".
+        if (blank($draft->edge_thesis)) {
+            $b[] = $this->blocker('Law: state WHY it should work (edge thesis).', 3, 'edge');
+        }
+        if (blank($draft->frequency_expectation)) {
+            $b[] = $this->blocker('Set the expected trade frequency.', 3, 'frequency');
+        }
+        if (blank($draft->holding_expectation)) {
+            $b[] = $this->blocker('Set the expected holding period.', 3, 'holding');
+        }
+        if (empty($draft->regime_works)) {
+            $b[] = $this->blocker('Law: state WHERE it should work (at least one regime).', 3, 'regime');
+        }
+        if (! $this->hasFailureCriterion($draft)) {
+            $b[] = $this->blocker('Law: state WHEN it fails (at least one kill-switch).', 4, 'failure');
+        }
+        if (blank($draft->capital_plan['mode'] ?? null)) {
+            $b[] = $this->blocker('Law: state HOW MUCH capital it deserves.', 4, 'capital');
+        }
+        if ($draft->confidence === null) {
+            $b[] = $this->blocker('Set your confidence before testing.', 4, 'confidence');
         }
 
         // Rules must exist and be expressible.
         $entry = $draft->rules['entry']['conditions'] ?? [];
         if ($this->countValid($entry) === 0) {
-            $b[] = 'Add at least one entry condition.';
+            $b[] = $this->blocker('Add at least one entry condition.', 5, 'rules');
         } else {
             $result = $this->expressibility->check($this->engineRuleset($draft));
             if (! $result->ok) {
-                $b[] = 'DSL Gap — '.$result->reason.' — cannot validate yet.';
+                $b[] = $this->blocker('DSL Gap — '.$result->reason.' — cannot validate yet.', 5, 'rules');
             }
         }
 
-        // Pillar 3 Law — the four that make a strategy "complete".
-        if (blank($draft->edge_thesis)) {
-            $b[] = 'Law: state WHY it should work (edge thesis).';
-        }
-        if (empty($draft->regime_works)) {
-            $b[] = 'Law: state WHERE it should work (at least one regime).';
-        }
-        if (! $this->hasFailureCriterion($draft)) {
-            $b[] = 'Law: state WHEN it fails (at least one kill-switch).';
-        }
-        if (blank($draft->capital_plan['mode'] ?? null)) {
-            $b[] = 'Law: state HOW MUCH capital it deserves.';
-        }
-
-        // The rest of the thesis must be complete (the spine has no nullable beliefs).
-        if (blank($draft->intent)) {
-            $b[] = 'Pick your intent (why you are running this study).';
-        }
-        if (blank($draft->frequency_expectation)) {
-            $b[] = 'Set the expected trade frequency.';
-        }
-        if (blank($draft->holding_expectation)) {
-            $b[] = 'Set the expected holding period.';
-        }
-        if ($draft->confidence === null) {
-            $b[] = 'Set your confidence before testing.';
-        }
         if (blank($draft->predicted_failure)) {
-            $b[] = 'Predict what you would blame if it fails (the fingerprint).';
+            $b[] = $this->blocker('Predict what you would blame if it fails (the fingerprint).', 7, 'predicted');
         }
 
         return $b;
+    }
+
+    private function blocker(string $message, int $step, string $field): array
+    {
+        return ['message' => $message, 'step' => $step, 'field' => $field];
     }
 
     public function canLock(StrategyDraft $draft): bool
@@ -111,7 +116,7 @@ final class StudyLockService
     {
         $blockers = $this->lockBlockers($draft);
         if ($blockers !== []) {
-            throw new RuntimeException('Study is not ready to lock: '.implode(' ', $blockers));
+            throw new RuntimeException('Study is not ready to lock: '.implode(' ', array_column($blockers, 'message')));
         }
 
         return DB::transaction(function () use ($draft, $user) {
@@ -122,6 +127,7 @@ final class StudyLockService
                 'timeframe' => $draft->timeframe,
                 'style' => Style::tryFrom((string) $draft->style) ?? Style::Intraday,
                 'ruleset' => $this->engineRuleset($draft),
+                'position_plan' => $draft->position_plan,
                 'status' => StrategyStatus::Encoded,
                 'source_url' => $draft->source_url,
                 'metadata_json' => $this->metadata($draft),
@@ -194,6 +200,6 @@ final class StudyLockService
 
     private function countValid(array $conditions): int
     {
-        return count(array_filter($conditions, fn ($c) => ! blank($c['left'] ?? null) && ! blank($c['op'] ?? null) && ! blank($c['right'] ?? null)));
+        return count(array_filter($conditions, fn ($c) => ! blank($c['left'] ?? null) && ! blank($c['op'] ?? null) && (! blank($c['right'] ?? null) || ! blank($c['rightNum'] ?? null))));
     }
 }

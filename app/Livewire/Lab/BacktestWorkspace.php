@@ -88,7 +88,90 @@ class BacktestWorkspace extends Component
             'metrics' => $result ? $this->metricCards($result->summary) : [],
             'chart' => $result ? $this->chart($result->simulation) : null,
             'claim' => $claim,
+            'positionCard' => $result ? $this->positionCard($result) : null,
+            'legRows' => $result ? $this->legRows($result) : [],
+            'pnlPts' => $result ? $this->pnlPoints($result) : [],
         ]);
+    }
+
+    /**
+     * Per-trade profit in price points, keyed by outcome index. With a position plan this is the
+     * qty-weighted total across the trade's legs (e.g. 2×20 + 1×15 = 55); without one it's the
+     * direction-adjusted per-unit move — the price analogue of Return %.
+     *
+     * @return array<int, float>
+     */
+    private function pnlPoints(\App\Domain\Validation\DTOs\LabBacktestResult $result): array
+    {
+        $out = [];
+        foreach ($result->report->outcomes as $i => $o) {
+            $legs = $result->legsByTrade[$i] ?? [];
+            if ($legs !== []) {
+                $out[$i] = array_sum(array_map(fn ($leg) => $leg->pnlPoints(), $legs));
+            } else {
+                $out[$i] = ($o->exitPrice - $o->entryPrice) * $o->direction->sign();
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Per-trade lot-leg rows for the trade table, keyed by outcome index. Only trades that split
+     * (partial + runner) get rows; single-leg trades are omitted. Pre-formatted to keep the blade
+     * free of compute.
+     *
+     * @return array<int, array<int, array{qty:string,exitAt:string,exitPrice:string,pnl:string,reason:string}>>
+     */
+    private function legRows(\App\Domain\Validation\DTOs\LabBacktestResult $result): array
+    {
+        if ($result->positionPlan === null) {
+            return [];
+        }
+        $unit = $result->positionPlan->entryUnit;
+
+        $rows = [];
+        foreach ($result->legsByTrade as $i => $legs) {
+            if (count($legs) <= 1) {
+                continue;
+            }
+            $rows[$i] = array_map(fn ($leg) => [
+                'qty' => $leg->quantity.' '.$unit,
+                'exitAt' => $leg->exitAt->format('m-d H:i'),
+                'exitPrice' => number_format($leg->exitPrice, 2),
+                'pnl' => number_format($leg->pnlPoints(), 1).' pts',
+                'reason' => $leg->exitReason->label(),
+            ], $legs);
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Trader-facing position-plan summary (entry / partial / runner), pre-formatted here so the
+     * blade stays free of fragile compute. Null when the strategy has no plan.
+     *
+     * @return array{entry:string,partial:?string,runner:string}|null
+     */
+    private function positionCard(\App\Domain\Validation\DTOs\LabBacktestResult $result): ?array
+    {
+        $plan = $result->positionPlan;
+        if ($plan === null) {
+            return null;
+        }
+
+        $unit = $plan->entryUnit;
+        $partial = null;
+        if ($plan->hasPartial()) {
+            $points = rtrim(rtrim(number_format($plan->partial->points, 1), '0'), '.');
+            $partial = $plan->partial->quantity.' '.$unit.' @ +'.$points.' pts';
+        }
+
+        return [
+            'entry' => $plan->entryQuantity.' '.$unit,
+            'partial' => $partial,
+            'runner' => $plan->runnerQuantity().' '.$unit.' · signal exit',
+        ];
     }
 
     /** @return array<int, array{label:string,value:string,tone:string}> */

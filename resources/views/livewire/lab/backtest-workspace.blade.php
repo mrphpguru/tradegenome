@@ -125,6 +125,20 @@
             @endforeach
         </div>
 
+        {{-- Position plan --}}
+        @if ($positionCard)
+            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <h3 class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Position plan</h3>
+                <div class="mt-2 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+                    <div><span class="text-slate-400">Entry</span> <span class="font-semibold text-slate-800">{{ $positionCard['entry'] }}</span></div>
+                    @if ($positionCard['partial'])
+                        <div><span class="text-slate-400">Partial</span> <span class="font-semibold text-slate-800">{{ $positionCard['partial'] }}</span></div>
+                    @endif
+                    <div><span class="text-slate-400">Runner</span> <span class="font-semibold text-slate-800">{{ $positionCard['runner'] }}</span></div>
+                </div>
+            </section>
+        @endif
+
         {{-- Capital curve --}}
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div class="flex items-center justify-between">
@@ -160,12 +174,13 @@
                             <th class="px-3 py-2">Exit</th>
                             <th class="px-3 py-2 text-right">Out</th>
                             <th class="px-3 py-2 text-right">Return %</th>
+                            <th class="px-3 py-2 text-right">P&amp;L (pts)</th>
                             <th class="px-3 py-2 text-right">Bars</th>
                             <th class="px-3 py-2">Reason</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-50">
-                        @foreach ($result->report->outcomes as $o)
+                        @foreach ($result->report->outcomes as $i => $o)
                             <tr class="hover:bg-slate-50/70">
                                 <td class="px-5 py-2 text-slate-600">{{ $o->direction->label() }}</td>
                                 <td class="px-3 py-2 font-mono text-xs text-slate-500">{{ $o->entryAt->format('m-d H:i') }}</td>
@@ -175,9 +190,25 @@
                                 <td @class(['px-3 py-2 text-right font-mono text-xs tabular-nums', 'text-emerald-700' => $o->returnPct > 0, 'text-rose-700' => $o->returnPct < 0, 'text-slate-500' => $o->returnPct == 0])>
                                     {{ $o->returnPct > 0 ? '+' : '' }}{{ number_format($o->returnPct, 3) }}
                                 </td>
+                                <td @class(['px-3 py-2 text-right font-mono text-xs tabular-nums font-semibold', 'text-emerald-700' => $pnlPts[$i] > 0, 'text-rose-700' => $pnlPts[$i] < 0, 'text-slate-500' => $pnlPts[$i] == 0])>
+                                    {{ $pnlPts[$i] > 0 ? '+' : '' }}{{ number_format($pnlPts[$i], 2) }}
+                                </td>
                                 <td class="px-3 py-2 text-right font-mono text-xs text-slate-500">{{ $o->holdingBars }}</td>
                                 <td class="px-3 py-2 text-xs text-slate-500">{{ $o->exitReason->label() }}</td>
                             </tr>
+                            @foreach ($legRows[$i] ?? [] as $leg)
+                                <tr class="bg-slate-50/50 text-[11px]">
+                                    <td class="px-5 py-1 pl-9 text-slate-400">↳ {{ $leg['qty'] }}</td>
+                                    <td class="px-3 py-1"></td>
+                                    <td class="px-3 py-1"></td>
+                                    <td class="px-3 py-1 font-mono text-slate-400">{{ $leg['exitAt'] }}</td>
+                                    <td class="px-3 py-1 text-right font-mono text-slate-500">{{ $leg['exitPrice'] }}</td>
+                                    <td class="px-3 py-1"></td>
+                                    <td class="px-3 py-1 text-right font-mono text-slate-400">{{ $leg['pnl'] }}</td>
+                                    <td class="px-3 py-1"></td>
+                                    <td class="px-3 py-1 text-slate-400">{{ $leg['reason'] }}</td>
+                                </tr>
+                            @endforeach
                         @endforeach
                     </tbody>
                 </table>

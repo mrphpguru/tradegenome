@@ -18,7 +18,7 @@ class StrategyDefinition extends Model
 {
     protected $fillable = [
         'influencer_id', 'created_by', 'name', 'instrument_scope', 'timeframe',
-        'style', 'ruleset', 'source_url', 'status', 'metadata_json',
+        'style', 'ruleset', 'position_plan', 'source_url', 'status', 'metadata_json',
     ];
 
     protected function casts(): array
@@ -26,6 +26,7 @@ class StrategyDefinition extends Model
         return [
             'instrument_scope' => 'array',
             'ruleset'          => 'array',
+            'position_plan'    => 'array',
             'metadata_json'    => 'array',
             'style'            => Style::class,
             'status'           => StrategyStatus::class,
