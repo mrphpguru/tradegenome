@@ -1,12 +1,42 @@
-Commit FT-1 engine and FT-1 UI together.
+Approved with one adjustment.
 
-After commit:
+Keep Position Management and Risk Management separate.
 
-1. Verify Home dashboard with multiple active forward tests.
-2. Improve Forward Test header.
-3. Improve color coding.
-4. Do not add optimization.
-5. Do not add AI suggestions.
-6. Do not add parameter tuning.
+Do not bake fixed_lots into the permanent model.
 
-Goal now is operational usability for managing multiple deployed strategies.
+PositionPlan should own:
+
+* Entry allocation
+* Exit allocation
+* Overlays
+
+Leave a future extension point for risk sizing.
+
+For M1 implement only:
+
+* Single partial target
+* Remainder runner
+* Signal-based runner exit
+* Backtest leg accounting
+* Wizard Position Management section
+* Backtest leg breakdown
+
+Do not implement:
+
+* Multiple targets
+* ATR targets
+* Breakeven
+* Trailing stops
+* Scale-in
+* Pyramiding
+* Averaging down
+* Dynamic risk sizing
+* Options structures
+
+Keep this as a one-sprint feature.
+
+After M1, return immediately to completing the operational loop:
+
+Deploy → Watch → Pause → Kill.
+
+Do not expand Position Management beyond the approved scope.
