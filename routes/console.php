@@ -18,6 +18,17 @@ Schedule::command('broker:sync-executions --all')
     ->timezone('Asia/Kolkata')
     ->when(fn () => (bool) config('brokerfeed.auto_sync'));
 
+// Kotak session refresh: the sidecar session lapses daily, so re-establish it
+// before market open (hands-off when KOTAK_TOTP_SECRET is set). This is what keeps
+// the capture from going "Stale" every morning; the Capture Health page has a
+// Reconnect button for hosts where the scheduler isn't running (e.g. local).
+Schedule::command('kotak:connect')
+    ->weekdays()
+    ->dailyAt('08:45')
+    ->timezone('Asia/Kolkata')
+    ->withoutOverlapping()
+    ->when(fn () => (bool) config('marketdata.capture.enabled'));
+
 // MD-2 forward option-chain capture: every 5 min on weekdays across the union of
 // NSE + MCX hours (the command gates each underlying to its own session). Gated by
 // config so it stays dormant until MARKETDATA_CAPTURE_ENABLED=true. No overlap.

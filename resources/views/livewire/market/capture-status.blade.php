@@ -19,12 +19,32 @@
                 'border border-emerald-200 bg-emerald-50 text-emerald-700' => $healthy,
                 'border border-amber-200 bg-amber-50 text-amber-700' => ! $healthy,
             ])>{{ $healthy ? 'All healthy' : 'Attention needed' }}</span>
+
+            <button type="button" wire:click="reconnect" wire:loading.attr="disabled" wire:target="reconnect"
+                class="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-3 py-1 text-xs font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-60">
+                <span wire:loading.remove wire:target="reconnect">Reconnect broker</span>
+                <span wire:loading wire:target="reconnect">Connecting…</span>
+            </button>
+            <button type="button" wire:click="captureNow" wire:loading.attr="disabled" wire:target="captureNow"
+                class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-60">
+                <span wire:loading.remove wire:target="captureNow">Capture now</span>
+                <span wire:loading wire:target="captureNow">Capturing…</span>
+            </button>
         </div>
     </div>
 
+    @if ($flash)
+        <div @class([
+            'rounded-lg border px-4 py-2.5 text-sm',
+            'border-emerald-200 bg-emerald-50 text-emerald-700' => $flashOk,
+            'border-rose-200 bg-rose-50 text-rose-700' => ! $flashOk,
+        ])>{{ $flash }}</div>
+    @endif
+
     @unless ($connected)
         <div class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-700">
-            No live broker session — captures will fail until it's restored. Run <code class="font-mono">kotak:connect</code> on the host.
+            No live broker session — captures will fail until it's restored. Click <strong>Reconnect broker</strong> above
+            (hands-off when <code class="font-mono">KOTAK_TOTP_SECRET</code> is set), or run <code class="font-mono">kotak:connect</code> on the host.
         </div>
     @endunless
 
