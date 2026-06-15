@@ -161,9 +161,19 @@
 
         {{-- Trade table --}}
         <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div class="border-b border-slate-100 px-5 py-3">
-                <h3 class="text-sm font-semibold text-slate-900">Trades <span class="text-slate-400">({{ number_format($s->tradeCount) }})</span></h3>
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3">
+                <h3 class="text-sm font-semibold text-slate-900">Trades <span class="text-slate-400">({{ count($filtered) }} of {{ number_format($s->tradeCount) }})</span></h3>
+                <div class="flex flex-wrap gap-1">
+                    @foreach (['all' => 'All', 'winners' => 'Winners', 'losers' => 'Losers', 'lt5' => '<5 bars', 'gt20' => '>20 bars', 'best10' => 'Best 10', 'worst10' => 'Worst 10'] as $key => $label)
+                        <button type="button" wire:click="setFilter('{{ $key }}')" @class([
+                            'rounded-full px-2.5 py-1 text-[11px] font-medium transition',
+                            'bg-primary-600 text-white' => $filter === $key,
+                            'bg-slate-100 text-slate-600 hover:bg-slate-200' => $filter !== $key,
+                        ])>{{ $label }}</button>
+                    @endforeach
+                </div>
             </div>
+            <p class="px-5 pt-2 text-[11px] text-slate-400">Click any trade to open the Trade Inspector.</p>
             <div class="max-h-96 overflow-auto">
                 <table class="min-w-full divide-y divide-slate-100 text-sm">
                     <thead class="sticky top-0 bg-white">
@@ -180,23 +190,23 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-50">
-                        @foreach ($result->report->outcomes as $i => $o)
-                            <tr class="hover:bg-slate-50/70">
-                                <td class="px-5 py-2 text-slate-600">{{ $o->direction->label() }}</td>
-                                <td class="px-3 py-2 font-mono text-xs text-slate-500">{{ $o->entryAt->format('m-d H:i') }}</td>
-                                <td class="px-3 py-2 text-right font-mono text-xs text-slate-600">{{ number_format($o->entryPrice, 2) }}</td>
-                                <td class="px-3 py-2 font-mono text-xs text-slate-500">{{ $o->exitAt->format('m-d H:i') }}</td>
-                                <td class="px-3 py-2 text-right font-mono text-xs text-slate-600">{{ number_format($o->exitPrice, 2) }}</td>
-                                <td @class(['px-3 py-2 text-right font-mono text-xs tabular-nums', 'text-emerald-700' => $o->returnPct > 0, 'text-rose-700' => $o->returnPct < 0, 'text-slate-500' => $o->returnPct == 0])>
-                                    {{ $o->returnPct > 0 ? '+' : '' }}{{ number_format($o->returnPct, 3) }}
+                        @foreach ($tradeRows as $row)
+                            <tr wire:click="inspect({{ $row['pos'] }})" class="cursor-pointer hover:bg-primary-50/60">
+                                <td class="px-5 py-2 text-slate-600">{{ $row['o']->direction->label() }}</td>
+                                <td class="px-3 py-2 font-mono text-xs text-slate-500">{{ $row['o']->entryAt->format('m-d H:i') }}</td>
+                                <td class="px-3 py-2 text-right font-mono text-xs text-slate-600">{{ number_format($row['o']->entryPrice, 2) }}</td>
+                                <td class="px-3 py-2 font-mono text-xs text-slate-500">{{ $row['o']->exitAt->format('m-d H:i') }}</td>
+                                <td class="px-3 py-2 text-right font-mono text-xs text-slate-600">{{ number_format($row['o']->exitPrice, 2) }}</td>
+                                <td @class(['px-3 py-2 text-right font-mono text-xs tabular-nums', 'text-emerald-700' => $row['o']->returnPct > 0, 'text-rose-700' => $row['o']->returnPct < 0, 'text-slate-500' => $row['o']->returnPct == 0])>
+                                    {{ $row['o']->returnPct > 0 ? '+' : '' }}{{ number_format($row['o']->returnPct, 3) }}
                                 </td>
-                                <td @class(['px-3 py-2 text-right font-mono text-xs tabular-nums font-semibold', 'text-emerald-700' => $pnlPts[$i] > 0, 'text-rose-700' => $pnlPts[$i] < 0, 'text-slate-500' => $pnlPts[$i] == 0])>
-                                    {{ $pnlPts[$i] > 0 ? '+' : '' }}{{ number_format($pnlPts[$i], 2) }}
+                                <td @class(['px-3 py-2 text-right font-mono text-xs tabular-nums font-semibold', 'text-emerald-700' => $row['pnl'] > 0, 'text-rose-700' => $row['pnl'] < 0, 'text-slate-500' => $row['pnl'] == 0])>
+                                    {{ $row['pnl'] > 0 ? '+' : '' }}{{ number_format($row['pnl'], 2) }}
                                 </td>
-                                <td class="px-3 py-2 text-right font-mono text-xs text-slate-500">{{ $o->holdingBars }}</td>
-                                <td class="px-3 py-2 text-xs text-slate-500">{{ $o->exitReason->label() }}</td>
+                                <td class="px-3 py-2 text-right font-mono text-xs text-slate-500">{{ $row['o']->holdingBars }}</td>
+                                <td class="px-3 py-2 text-xs text-slate-500">{{ $row['o']->exitReason->label() }}</td>
                             </tr>
-                            @foreach ($legRows[$i] ?? [] as $leg)
+                            @foreach ($row['legs'] as $leg)
                                 <tr class="bg-slate-50/50 text-[11px]">
                                     <td class="px-5 py-1 pl-9 text-slate-400">↳ {{ $leg['qty'] }}</td>
                                     <td class="px-3 py-1"></td>
@@ -211,8 +221,31 @@
                             @endforeach
                         @endforeach
                     </tbody>
+                    @if ($footer)
+                        <tfoot class="border-t-2 border-slate-200 bg-slate-50">
+                            <tr class="font-semibold text-slate-700">
+                                <td colspan="6" class="px-5 py-2 text-xs">Totals · {{ $footer['trades'] }} trades · {{ $footer['wins'] }}W / {{ $footer['losses'] }}L</td>
+                                <td @class(['px-3 py-2 text-right font-mono text-xs tabular-nums', 'text-emerald-700' => $footer['totalPts'] > 0, 'text-rose-700' => $footer['totalPts'] < 0, 'text-slate-500' => $footer['totalPts'] == 0])>
+                                    {{ $footer['totalPts'] > 0 ? '+' : '' }}{{ number_format($footer['totalPts'], 2) }}
+                                </td>
+                                <td colspan="2" @class(['px-3 py-2 text-right font-mono text-xs tabular-nums', 'text-emerald-700' => $footer['netRs'] > 0, 'text-rose-700' => $footer['netRs'] < 0, 'text-slate-500' => $footer['netRs'] == 0])>
+                                    Net ₹{{ number_format($footer['netRs'], 0) }}
+                                </td>
+                            </tr>
+                            <tr class="text-[11px] text-slate-500">
+                                <td colspan="6" class="px-5 pb-2"></td>
+                                <td class="px-3 pb-2"></td>
+                                <td colspan="2" class="px-3 pb-2 text-right font-mono">Gross ₹{{ number_format($footer['grossRs'], 0) }} · Costs ₹{{ number_format($footer['costsRs'], 0) }}</td>
+                            </tr>
+                        </tfoot>
+                    @endif
                 </table>
             </div>
         </section>
+    @endif
+
+    {{-- Trade Inspector modal (TI-1) --}}
+    @if ($inspectOpen && $inspector)
+        @include('livewire.lab.partials.trade-inspector', ['v' => $inspector, 'nav' => $inspectorNav])
     @endif
 </div>

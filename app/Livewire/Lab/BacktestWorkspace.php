@@ -5,11 +5,16 @@ namespace App\Livewire\Lab;
 use App\Domain\Dataset\Enums\Granularity;
 use App\Domain\Validation\DTOs\BacktestSummary;
 use App\Domain\Validation\DTOs\CostModel;
+use App\Domain\Validation\DTOs\LabBacktestResult;
 use App\Domain\Validation\DTOs\SimulationReport;
+use App\Domain\Validation\Inspector\DefinitionToDraft;
+use App\Domain\Validation\Inspector\InspectableTrade;
+use App\Domain\Validation\Inspector\TradeInspectorAssembler;
 use App\Domain\Validation\Models\StrategyDefinition;
 use App\Domain\Validation\Services\LabBacktestService;
 use App\Domain\Validation\Services\StrategyCoverageProbe;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 use Livewire\Component;
 
 /**
@@ -35,6 +40,17 @@ class BacktestWorkspace extends Component
     public bool $hasRun = false;
     public ?string $error = null;
 
+    /** Cache key of the last completed run — so opening/navigating a trade never re-runs the backtest. */
+    public ?string $runKey = null;
+
+    public string $filter = 'all';
+    public bool $inspectOpen = false;
+    public int $cursor = 0;
+
+    private const CACHE_TTL = 1800; // 30 min
+
+    public const FILTERS = ['all', 'winners', 'losers', 'lt5', 'gt20', 'best10', 'worst10'];
+
     public function mount(StrategyDefinition $strategy, StrategyCoverageProbe $coverage): void
     {
         abort_unless($strategy->created_by === null || $strategy->created_by === auth()->id(), 403);
@@ -49,38 +65,128 @@ class BacktestWorkspace extends Component
         $this->from = $cov['start'] ?? CarbonImmutable::now()->subDays(30)->toDateString();
     }
 
-    public function run(): void
+    /** Run the backtest once, cache the result, and remember its key. The only compute path. */
+    public function run(LabBacktestService $service): void
     {
         $this->error = null;
         $this->hasRun = true;
+        $this->filter = 'all';
+        $this->inspectOpen = false;
+        $this->cursor = 0;
+
+        $result = $this->compute($service);
+        $this->runKey = $result !== null ? $this->cache($result) : null;
     }
 
-    public function render(LabBacktestService $service)
+    /**
+     * Cache the result as a serialized STRING and return its key. Laravel's database/file stores
+     * unserialize object graphs without autoloading (→ __PHP_Incomplete_Class), so we serialize
+     * ourselves and unserialize on read where the classes are guaranteed loaded.
+     */
+    private function cache(LabBacktestResult $result): string
     {
-        $result = null;
-        $claim = null;
+        return tap($this->configKey(), fn ($k) => Cache::put($k, serialize($result), self::CACHE_TTL));
+    }
 
-        if ($this->hasRun) {
-            $granularity = Granularity::tryFrom($this->granularity) ?? Granularity::M1;
-            try {
-                $from = CarbonImmutable::parse($this->from)->startOfDay();
-                $to = CarbonImmutable::parse($this->to)->endOfDay(); // inclusive of intraday bars on the end date
-                if ($from->greaterThan($to)) {
-                    $this->error = 'Start date must be on or before end date.';
-                } else {
-                    $result = $service->run(
-                        $this->strategy, $from, $to, $granularity, $this->capital,
-                        new CostModel($this->brokerage, $this->exchangeBps, $this->sttBps, $this->slippageBps),
-                    );
-                    if ($result === null) {
-                        $this->error = 'No candles for this instrument and window — ingest data first.';
-                    } else {
-                        $claim = $this->claimVsActual($result->summary);
-                    }
-                }
-            } catch (\Throwable $e) {
-                $this->error = 'Could not run the backtest for this configuration.';
+    /** Compute the pipeline; sets $this->error on failure. */
+    private function compute(LabBacktestService $service): ?LabBacktestResult
+    {
+        $granularity = Granularity::tryFrom($this->granularity) ?? Granularity::M1;
+        try {
+            $from = CarbonImmutable::parse($this->from)->startOfDay();
+            $to = CarbonImmutable::parse($this->to)->endOfDay();
+            if ($from->greaterThan($to)) {
+                $this->error = 'Start date must be on or before end date.';
+
+                return null;
             }
+            $result = $service->run(
+                $this->strategy, $from, $to, $granularity, $this->capital,
+                new CostModel($this->brokerage, $this->exchangeBps, $this->sttBps, $this->slippageBps),
+            );
+            if ($result === null) {
+                $this->error = 'No candles for this instrument and window — ingest data first.';
+            }
+
+            return $result;
+        } catch (\Throwable $e) {
+            $this->error = 'Could not run the backtest for this configuration.';
+
+            return null;
+        }
+    }
+
+    /** Cache key = every input to the run. Changing any of them naturally misses → recompute. */
+    private function configKey(): string
+    {
+        return 'lab_bt:'.implode(':', [
+            $this->strategy->id,
+            optional($this->strategy->updated_at)->timestamp,
+            $this->from, $this->to, $this->granularity, $this->capital,
+            md5($this->brokerage.'|'.$this->exchangeBps.'|'.$this->sttBps.'|'.$this->slippageBps),
+        ]);
+    }
+
+    // ── Filters + inspection (read the cached run; never re-run the backtest) ──
+    public function setFilter(string $filter): void
+    {
+        $this->filter = in_array($filter, self::FILTERS, true) ? $filter : 'all';
+        $this->cursor = 0;
+    }
+
+    public function inspect(int $position): void
+    {
+        $this->cursor = max(0, $position);
+        $this->inspectOpen = true;
+    }
+
+    public function closeInspector(): void
+    {
+        $this->inspectOpen = false;
+    }
+
+    public function nextTrade(): void
+    {
+        $this->cursor++;
+    }
+
+    public function prevTrade(): void
+    {
+        $this->cursor = max(0, $this->cursor - 1);
+    }
+
+    /** Clone this strategy into a fresh draft and jump to the wizard's rules step. */
+    public function adjustRules(DefinitionToDraft $cloner)
+    {
+        $draft = $cloner->clone($this->strategy, (int) auth()->id());
+
+        return $this->redirectRoute('lab.wizard', ['draft' => $draft->id], navigate: true);
+    }
+
+    public function render(LabBacktestService $service, TradeInspectorAssembler $assembler)
+    {
+        $raw = $this->hasRun && $this->runKey ? Cache::get($this->runKey) : null;
+        $result = is_string($raw) ? @unserialize($raw) : null;
+        if (! $result instanceof LabBacktestResult) {
+            $result = null;   // stale / incomplete entry — drop it and recompute below
+        }
+
+        // Transparent re-populate if the cache entry expired mid-session (no behavior change).
+        if ($this->hasRun && $result === null && $this->error === null) {
+            $result = $this->compute($service);
+            if ($result !== null) {
+                $this->runKey = $this->cache($result);
+            }
+        }
+
+        $claim = $result ? $this->claimVsActual($result->summary) : null;
+        $pnlPts = $result ? $this->pnlPoints($result) : [];
+        $filtered = $result ? $this->filteredPositions($result, $pnlPts) : [];
+        $legRows = $result ? $this->legRows($result) : [];
+
+        $tradeRows = [];
+        foreach ($filtered as $pos => $i) {
+            $tradeRows[] = ['pos' => $pos, 'o' => $result->report->outcomes[$i], 'pnl' => $pnlPts[$i], 'legs' => $legRows[$i] ?? []];
         }
 
         return view('livewire.lab.backtest-workspace', [
@@ -89,9 +195,34 @@ class BacktestWorkspace extends Component
             'chart' => $result ? $this->chart($result->simulation) : null,
             'claim' => $claim,
             'positionCard' => $result ? $this->positionCard($result) : null,
-            'legRows' => $result ? $this->legRows($result) : [],
-            'pnlPts' => $result ? $this->pnlPoints($result) : [],
+            'tradeRows' => $tradeRows,
+            'filtered' => $filtered,
+            'inspector' => $this->inspectOpen && $result ? $this->inspectorView($result, $filtered, $assembler) : null,
+            'inspectorNav' => ['pos' => $filtered === [] ? 0 : min($this->cursor, count($filtered) - 1) + 1, 'count' => count($filtered)],
+            'footer' => $result ? $this->tableFooter($result, $pnlPts) : null,
         ]);
+    }
+
+    /**
+     * Trade-table totals row. Points come from the per-trade column; the ₹ figures come from the
+     * CapitalSimulator (gross / net of costs), so the footer reconciles the price view with money.
+     *
+     * @param  array<int, float>  $pnlPts
+     * @return array{trades:int,wins:int,losses:int,totalPts:float,grossRs:float,netRs:float,costsRs:float}
+     */
+    private function tableFooter(\App\Domain\Validation\DTOs\LabBacktestResult $result, array $pnlPts): array
+    {
+        $sim = $result->simulation;
+
+        return [
+            'trades' => count($pnlPts),
+            'wins' => count(array_filter($pnlPts, fn ($p) => $p > 0)),
+            'losses' => count(array_filter($pnlPts, fn ($p) => $p < 0)),
+            'totalPts' => array_sum($pnlPts),
+            'grossRs' => round($sim->grossFinalCapital - $sim->startingCapital, 2),
+            'netRs' => round($sim->netFinalCapital - $sim->startingCapital, 2),
+            'costsRs' => $sim->totalCosts(),
+        ];
     }
 
     /**
@@ -172,6 +303,50 @@ class BacktestWorkspace extends Component
             'partial' => $partial,
             'runner' => $plan->runnerQuantity().' '.$unit.' · signal exit',
         ];
+    }
+
+    /**
+     * Outcome indices in the order the active filter presents them — drives both the table rows
+     * and the inspector's Prev/Next. @param array<int,float> $pnlPts @return int[]
+     */
+    private function filteredPositions(LabBacktestResult $result, array $pnlPts): array
+    {
+        $outcomes = $result->report->outcomes;
+        $all = array_keys($outcomes);
+
+        $by = fn (callable $keep) => array_values(array_filter($all, $keep));
+        $topN = function (int $dir) use ($all, $pnlPts) {
+            usort($all, fn ($a, $b) => $dir * ($pnlPts[$b] <=> $pnlPts[$a]));
+
+            return array_slice($all, 0, 10);
+        };
+
+        return match ($this->filter) {
+            'winners' => $by(fn ($i) => $pnlPts[$i] > 0),
+            'losers' => $by(fn ($i) => $pnlPts[$i] < 0),
+            'lt5' => $by(fn ($i) => $outcomes[$i]->holdingBars < 5),
+            'gt20' => $by(fn ($i) => $outcomes[$i]->holdingBars > 20),
+            'best10' => $topN(1),
+            'worst10' => $topN(-1),
+            default => $all,
+        };
+    }
+
+    /** Assemble the inspector modal for the trade at the current cursor within the filtered set. */
+    private function inspectorView(LabBacktestResult $result, array $filtered, TradeInspectorAssembler $assembler): ?\App\Domain\Validation\Inspector\TradeInspectorView
+    {
+        if ($filtered === []) {
+            return null;
+        }
+        $tradeIndex = $filtered[min($this->cursor, count($filtered) - 1)];
+        $trade = InspectableTrade::fromBacktest(
+            $this->strategy,
+            $result->report->outcomes[$tradeIndex],
+            $result->legsByTrade[$tradeIndex] ?? [],
+            $result->positionPlan,
+        );
+
+        return $assembler->assemble($trade);
     }
 
     /** @return array<int, array{label:string,value:string,tone:string}> */

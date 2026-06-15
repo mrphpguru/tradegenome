@@ -80,4 +80,66 @@ class BacktestWorkspaceTest extends TestCase
             ->call('run')
             ->assertSee('No candles for this instrument and window');
     }
+
+    public function test_clicking_a_trade_opens_the_inspector_modal(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->seedCloses([10, 10, 15, 30, 31, 20, 19]);
+
+        Livewire::test(BacktestWorkspace::class, ['strategy' => $this->strategy()])
+            ->call('run')
+            ->call('inspect', 0)
+            ->assertSet('inspectOpen', true)
+            ->assertSee('Strategy state at entry')
+            ->assertSee('Trade assessment')
+            ->assertSee('Capture efficiency')
+            ->assertSee('Post-exit analysis')
+            ->assertSee('Entry conditions')
+            ->assertSee('Adjust Strategy Rules');
+    }
+
+    public function test_prev_next_move_the_cursor_without_leaving_inspection(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->seedCloses([10, 10, 15, 30, 31, 20, 19]);
+
+        Livewire::test(BacktestWorkspace::class, ['strategy' => $this->strategy()])
+            ->call('run')
+            ->call('inspect', 0)
+            ->call('nextTrade')
+            ->assertSet('cursor', 1)
+            ->assertSet('inspectOpen', true)
+            ->call('prevTrade')
+            ->call('prevTrade')
+            ->assertSet('cursor', 0);   // clamped at zero
+    }
+
+    public function test_filters_narrow_the_trade_list(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->seedCloses([10, 10, 15, 30, 31, 20, 19]);
+
+        Livewire::test(BacktestWorkspace::class, ['strategy' => $this->strategy()])
+            ->call('run')
+            ->assertSee('Winners')
+            ->call('setFilter', 'losers')
+            ->assertSet('filter', 'losers')
+            ->assertSet('cursor', 0);
+    }
+
+    public function test_adjust_rules_clones_the_strategy_and_jumps_to_the_wizard(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->seedCloses([10, 10, 15, 30, 31, 20, 19]);
+
+        Livewire::test(BacktestWorkspace::class, ['strategy' => $this->strategy()])
+            ->call('run')
+            ->call('inspect', 0)
+            ->call('adjustRules')
+            ->assertRedirect();
+
+        $draft = \App\Domain\Validation\Models\StrategyDraft::firstOrFail();
+        $this->assertSame(5, $draft->current_step);                       // lands on the rules step
+        $this->assertNotEmpty($draft->rules['entry']['conditions']);      // rules came across
+    }
 }
