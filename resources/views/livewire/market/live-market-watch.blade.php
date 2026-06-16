@@ -27,9 +27,9 @@
                     @php($q = $quoteMap[$index->id] ?? null)
                     @php($up = $q && $q->change > 0)
                     @php($down = $q && $q->change < 0)
-                    <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                    <a href="{{ route('markets.instrument', $index->name) }}" class="group rounded-xl border border-slate-200 bg-white px-4 py-3 transition hover:border-primary-300 hover:shadow-sm">
                         <div class="flex items-center justify-between gap-1">
-                            <span class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ $index->display_label }}</span>
+                            <span class="text-xs font-medium uppercase tracking-wide text-slate-500 group-hover:text-primary-600">{{ $index->display_label }}</span>
                             <span class="rounded bg-slate-100 px-1 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400" title="{{ $index->proxy_note }}">fut</span>
                         </div>
                         <div class="mt-1 text-lg font-semibold @if($up) text-emerald-600 @elseif($down) text-rose-600 @else text-slate-900 @endif">
@@ -43,7 +43,8 @@
                                 —
                             @endif
                         </div>
-                    </div>
+                        <div class="mt-1 text-[10px] font-medium text-primary-500 opacity-0 transition group-hover:opacity-100">Open cockpit ›</div>
+                    </a>
                 @endforeach
             </div>
             <p class="mt-1.5 text-xs text-slate-400">Index values shown via the front-month future (proxy) — true spot LTP arrives with the live websocket feed.</p>

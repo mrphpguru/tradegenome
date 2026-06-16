@@ -27,5 +27,12 @@ Thumbs.db
 # Never commit; keep test fixtures synthetic.
 /docs/CN_*.pdf
 
+
 # Per-machine Claude Code settings (permissions, local hooks) — not shared.
 /.claude/settings.local.json
+=======
+# Machine-local Claude Code settings and broker-connect helper (contain
+# per-machine paths/secrets); keep out of the repo.
+/.claude/settings.local.json
+/sidecar/ensure-kotak-connected.ps1
+
