@@ -26,3 +26,6 @@ Thumbs.db
 # Real broker contract notes used for IMP-2 testing — contain client PII.
 # Never commit; keep test fixtures synthetic.
 /docs/CN_*.pdf
+
+# Per-machine Claude Code settings (permissions, local hooks) — not shared.
+/.claude/settings.local.json
