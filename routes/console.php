@@ -32,12 +32,15 @@ Schedule::command('kotak:connect')
 // MD-2 forward option-chain capture: every 5 min on weekdays across the union of
 // NSE + MCX hours (the command gates each underlying to its own session). Gated by
 // config so it stays dormant until MARKETDATA_CAPTURE_ENABLED=true. No overlap.
+// withoutOverlapping(5): the lock auto-expires after 5 min so a run killed
+// mid-capture (e.g. the dev stack's --kill-others teardown) can't orphan the lock
+// and silently block every later cycle for 24h. The capture itself takes seconds.
 Schedule::command('market:capture-chains')
     ->weekdays()
     ->everyFiveMinutes()
     ->between('09:00', '23:35')
     ->timezone('Asia/Kolkata')
-    ->withoutOverlapping()
+    ->withoutOverlapping(5)
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
 
 // MD-3 Phase 2: store a commentary snapshot every 15 min for replay/validation.
@@ -47,7 +50,7 @@ Schedule::command('market:snapshot-commentary')
     ->everyFifteenMinutes()
     ->between('09:00', '23:35')
     ->timezone('Asia/Kolkata')
-    ->withoutOverlapping()
+    ->withoutOverlapping(10)
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
 
 // MD-3 Phase 4C/4D: after all markets close (post-MCX), record pattern occurrences with
