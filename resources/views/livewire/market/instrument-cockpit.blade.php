@@ -4,8 +4,9 @@
         $coldStart = $m->isColdStart();
         $score = $m->score;
         $band = $score === null ? 'slate' : ($score >= 60 ? 'emerald' : ($score >= 40 ? 'amber' : 'rose'));
-        $arcColor = ['emerald' => 'text-emerald-400', 'amber' => 'text-amber-400', 'rose' => 'text-rose-400', 'slate' => 'text-slate-500'][$band];
-        $glow = ['emerald' => 'bg-emerald-500/10', 'amber' => 'bg-amber-500/10', 'rose' => 'bg-rose-500/10', 'slate' => 'bg-slate-500/10'][$band];
+        $arcColor = ['emerald' => 'text-emerald-500', 'amber' => 'text-amber-500', 'rose' => 'text-rose-500', 'slate' => 'text-slate-300'][$band];
+        $scoreColor = ['emerald' => 'text-emerald-600', 'amber' => 'text-amber-600', 'rose' => 'text-rose-600', 'slate' => 'text-slate-900'][$band];
+        $accentBar = ['emerald' => 'from-emerald-500/0 via-emerald-500/50 to-emerald-500/0', 'amber' => 'from-amber-500/0 via-amber-500/50 to-amber-500/0', 'rose' => 'from-rose-500/0 via-rose-500/50 to-rose-500/0', 'slate' => 'from-slate-300/0 via-slate-300/50 to-slate-300/0'][$band];
         $noTrade = $coldStart || ($score !== null && $score < 40);
         $circ = 263.894; // 2·π·42
         $offset = $score === null ? $circ : $circ * (1 - $score / 100);
@@ -47,69 +48,66 @@
         {{-- Desktop: hero-dominant two-thirds + a market/setups side rail. Mobile: single stack. --}}
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:items-start">
             <div class="space-y-6 lg:col-span-2">
-                {{-- ① YOUR STATUS TODAY — the dominant hero (User → Market) --}}
-                <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-6 shadow-xl shadow-slate-900/20 lg:p-8">
-                    <div class="pointer-events-none absolute -right-20 -top-20 h-52 w-52 rounded-full bg-primary-500/20 blur-3xl"></div>
-                    <div class="pointer-events-none absolute -bottom-24 -left-16 h-52 w-52 rounded-full {{ $glow }} blur-3xl"></div>
+                {{-- ① YOUR STATUS TODAY — the dominant hero (User → Market), in the app's light card style --}}
+                <div class="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:p-6">
+                    <span class="absolute inset-x-0 top-0 h-px bg-gradient-to-r {{ $accentBar }}"></span>
 
-                    <div class="relative">
-                        <div class="flex items-center justify-between">
-                            <span class="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">Your status today</span>
-                            <span class="rounded-full bg-white/5 px-2.5 py-0.5 text-[11px] font-medium text-slate-300 ring-1 ring-white/10">{{ $m->regimeLabel ?? 'Environment forming' }}</span>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">Your status today</span>
+                        <span class="rounded-full bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200">{{ $m->regimeLabel ?? 'Environment forming' }}</span>
+                    </div>
+
+                    @if ($coldStart)
+                        <div class="mt-5">
+                            <div class="text-xl font-bold text-slate-900">Building your profile</div>
+                            <p class="mt-1.5 text-sm text-slate-500">
+                                <span class="font-semibold text-slate-900">{{ $m->sampleSize }}</span> of {{ $m->needed }} trades in this market type before a Market Match appears.
+                            </p>
+                            <div class="mt-4 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                                <div class="h-full rounded-full bg-gradient-to-r from-primary-500 to-primary-400 transition-all" style="width: {{ max(4, $progress) }}%"></div>
+                            </div>
                         </div>
-
-                        @if ($coldStart)
-                            <div class="mt-5">
-                                <div class="text-xl font-bold text-white">Building your profile</div>
-                                <p class="mt-1.5 text-sm text-slate-400">
-                                    <span class="font-semibold text-slate-200">{{ $m->sampleSize }}</span> of {{ $m->needed }} trades in this market type before a Market Match appears.
+                    @else
+                        <div class="mt-5 flex items-center gap-5 lg:gap-8">
+                            <div class="relative h-28 w-28 flex-none lg:h-32 lg:w-32">
+                                <svg viewBox="0 0 100 100" class="h-full w-full -rotate-90">
+                                    <circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="8" class="text-slate-100" />
+                                    <circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round"
+                                        class="{{ $arcColor }} transition-all duration-700" stroke-dasharray="{{ $circ }}" stroke-dashoffset="{{ $offset }}" />
+                                </svg>
+                                <div class="absolute inset-0 flex flex-col items-center justify-center">
+                                    <span class="text-3xl font-bold leading-none {{ $scoreColor }} lg:text-4xl">{{ $score }}</span>
+                                    <span class="mt-0.5 text-[10px] font-medium uppercase tracking-wider text-slate-400">/ 100</span>
+                                </div>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary-600">Market Match</div>
+                                <p class="mt-1 text-sm leading-snug text-slate-600">
+                                    Your record across <span class="font-semibold text-slate-900">{{ $m->sampleSize }}</span> trades in this market type.
                                 </p>
-                                <div class="mt-4 h-2 w-full overflow-hidden rounded-full bg-white/10">
-                                    <div class="h-full rounded-full bg-gradient-to-r from-primary-500 to-primary-400 transition-all" style="width: {{ max(4, $progress) }}%"></div>
+                                <div class="mt-2.5 flex flex-wrap gap-2 text-xs">
+                                    @if ($m->winRate !== null)
+                                        <span class="rounded-lg bg-slate-50 px-2 py-1 font-medium text-slate-700 ring-1 ring-slate-200">{{ round($m->winRate * 100) }}% win</span>
+                                    @endif
+                                    @if ($m->avgR !== null)
+                                        <span class="rounded-lg bg-slate-50 px-2 py-1 font-medium text-slate-700 ring-1 ring-slate-200">{{ number_format($m->avgR, 2) }}R avg</span>
+                                    @endif
                                 </div>
                             </div>
-                        @else
-                            <div class="mt-5 flex items-center gap-5 lg:gap-8">
-                                <div class="relative h-28 w-28 flex-none lg:h-36 lg:w-36">
-                                    <svg viewBox="0 0 100 100" class="h-full w-full -rotate-90">
-                                        <circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="8" class="text-white/10" />
-                                        <circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round"
-                                            class="{{ $arcColor }} transition-all duration-700" stroke-dasharray="{{ $circ }}" stroke-dashoffset="{{ $offset }}" />
-                                    </svg>
-                                    <div class="absolute inset-0 flex flex-col items-center justify-center">
-                                        <span class="text-3xl font-bold leading-none text-white lg:text-4xl">{{ $score }}</span>
-                                        <span class="mt-0.5 text-[10px] font-medium uppercase tracking-wider text-slate-400">/ 100</span>
-                                    </div>
-                                </div>
-                                <div class="min-w-0">
-                                    <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary-300">Market Match</div>
-                                    <p class="mt-1 text-sm leading-snug text-slate-300">
-                                        Your record across <span class="font-semibold text-white">{{ $m->sampleSize }}</span> trades in this market type.
-                                    </p>
-                                    <div class="mt-2.5 flex flex-wrap gap-2 text-xs">
-                                        @if ($m->winRate !== null)
-                                            <span class="rounded-lg bg-white/5 px-2 py-1 font-medium text-slate-200 ring-1 ring-white/10">{{ round($m->winRate * 100) }}% win</span>
-                                        @endif
-                                        @if ($m->avgR !== null)
-                                            <span class="rounded-lg bg-white/5 px-2 py-1 font-medium text-slate-200 ring-1 ring-white/10">{{ number_format($m->avgR, 2) }}R avg</span>
-                                        @endif
-                                    </div>
-                                </div>
-                            </div>
-                        @endif
+                        </div>
+                    @endif
 
-                        {{-- glass sub-cards --}}
-                        <div class="mt-5 grid grid-cols-2 gap-3">
-                            <div class="rounded-2xl border border-white/10 bg-white/5 px-3 py-2.5">
-                                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Today's environment</div>
-                                <div class="mt-0.5 text-sm font-semibold text-white">{{ $m->regimeLabel ?? 'Not classified yet' }}</div>
-                            </div>
-                            <div class="rounded-2xl border border-white/10 bg-white/5 px-3 py-2.5">
-                                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Your record here</div>
-                                <div class="mt-0.5 text-sm font-semibold text-white">
-                                    <span class="text-emerald-300">{{ $m->byDirection['long']['n'] }}</span> long
-                                    · <span class="text-rose-300">{{ $m->byDirection['short']['n'] }}</span> short
-                                </div>
+                    {{-- sub-cards --}}
+                    <div class="mt-5 grid grid-cols-2 gap-3">
+                        <div class="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5">
+                            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Today's environment</div>
+                            <div class="mt-0.5 text-sm font-semibold text-slate-900">{{ $m->regimeLabel ?? 'Not classified yet' }}</div>
+                        </div>
+                        <div class="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5">
+                            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Your record here</div>
+                            <div class="mt-0.5 text-sm font-semibold text-slate-900">
+                                <span class="text-emerald-600">{{ $m->byDirection['long']['n'] }}</span> long
+                                · <span class="text-rose-600">{{ $m->byDirection['short']['n'] }}</span> short
                             </div>
                         </div>
                     </div>
