@@ -86,6 +86,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         ->middleware('verified')
         ->name('markets');
 
+    // Instrument Cockpit (MK-1 — per-instrument decision front door, User → Market)
+    Route::get('/markets/{instrument}', \App\Livewire\Market\InstrumentCockpit::class)
+        ->middleware('verified')
+        ->name('markets.instrument');
+
     // Market Cockpit (MC-1 — price + breadth + PCR for the watch set)
     Route::view('/cockpit', 'admin.cockpit.index')
         ->middleware('verified')

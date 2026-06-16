@@ -6,6 +6,7 @@ use App\Domain\Analytics\DTOs\CalendarDayTradeCard;
 use App\Domain\Analytics\DTOs\CalendarMonthResult;
 use App\Domain\Analytics\DTOs\CognitionMismatchReportResult;
 use App\Domain\Analytics\DTOs\ExecutionBehaviorReportResult;
+use App\Domain\Analytics\DTOs\InstrumentOutcomesResult;
 use App\Domain\Analytics\DTOs\OutcomeBaselineResult;
 use App\Domain\Analytics\DTOs\Period;
 use App\Domain\Analytics\DTOs\PlanAdherenceReportResult;
@@ -16,6 +17,7 @@ use App\Domain\Analytics\DTOs\StrategyEvolutionReportResult;
 use App\Domain\Analytics\DTOs\WorkflowFrictionReportResult;
 use App\Domain\Analytics\Reports\CognitionMismatchReport;
 use App\Domain\Analytics\Reports\ExecutionBehaviorReport;
+use App\Domain\Analytics\Reports\InstrumentOutcomesReport;
 use App\Domain\Analytics\Reports\OutcomeBaselineReport;
 use App\Domain\Analytics\Reports\PlanAdherenceReport;
 use App\Domain\Analytics\Reports\PortfolioCalendarReport;
@@ -47,6 +49,7 @@ final class AnalyticsService
         private readonly PortfolioCalendarReport $portfolioCalendar,
         private readonly TradeCardsForDay $tradeCardsForDay,
         private readonly PlanAdherenceReport $planAdherence,
+        private readonly InstrumentOutcomesReport $instrumentOutcomes,
     ) {
     }
 
@@ -116,5 +119,15 @@ final class AnalyticsService
     public function planAdherence(Period $period, Scope $scope): PlanAdherenceReportResult
     {
         return $this->planAdherence->build($period, $scope);
+    }
+
+    /**
+     * Closed-execution outcomes for one instrument over a period, as lightweight rows
+     * carrying each trade's stored market_regime. Powers MK-1's regime-conditioned
+     * Market Match (MarketMatchService buckets the rows by the current regime).
+     */
+    public function instrumentOutcomes(Period $period, Scope $scope): InstrumentOutcomesResult
+    {
+        return $this->instrumentOutcomes->build($period, $scope);
     }
 }
