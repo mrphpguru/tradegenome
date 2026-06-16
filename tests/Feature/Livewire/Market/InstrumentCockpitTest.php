@@ -7,6 +7,7 @@ use App\Domain\Execution\Enums\ExecutionStatus;
 use App\Domain\Execution\Enums\MarketRegime;
 use App\Domain\Execution\Models\StrategyExecution;
 use App\Domain\MarketData\Models\OptionChainCapture;
+use App\Domain\MarketData\Models\OptionChainStrike;
 use App\Domain\Strategy\Models\Strategy;
 use App\Domain\Strategy\Models\StrategyVersion;
 use App\Domain\Trades\Enums\Market;
@@ -83,14 +84,34 @@ class InstrumentCockpitTest extends TestCase
             ->assertSee('Your status today');
     }
 
-    public function test_view_toggle_switches_to_pro_placeholder(): void
+    public function test_view_toggle_switches_to_the_pro_layout(): void
     {
         $this->actingAs(User::factory()->create());
 
         Livewire::test(InstrumentCockpit::class, ['instrument' => 'NIFTY'])
             ->call('setView', 'pro')
             ->assertSet('view', 'pro')
-            ->assertSee('Pro view is a later phase');
+            ->assertDontSee('later phase') // placeholder is gone
+            ->assertSee('The market');     // Pro renders the market column
+    }
+
+    public function test_pro_view_renders_the_focused_option_chain(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $this->seedWarmNifty($user);
+        $this->seedChainStrikes();
+
+        $html = Livewire::test(InstrumentCockpit::class, ['instrument' => 'NIFTY'])
+            ->call('setView', 'pro')
+            ->assertSee('Option chain')
+            ->assertSee('CW') // call wall (largest CE OI)
+            ->assertSee('PW') // put wall (largest PE OI)
+            ->html();
+
+        foreach (self::FORBIDDEN as $word) {
+            $this->assertStringNotContainsStringIgnoringCase($word, $html);
+        }
     }
 
     /**
@@ -137,6 +158,27 @@ class InstrumentCockpitTest extends TestCase
         }
         foreach (range(1, 2) as $i) {
             $make(Direction::Short, '-50', '-1.0');
+        }
+    }
+
+    /** Attach ATM±5 strikes to today's latest NIFTY capture: 104 is the call wall, 96 the put wall. */
+    private function seedChainStrikes(): void
+    {
+        $capture = OptionChainCapture::query()
+            ->where('underlying', 'NIFTY')->orderByDesc('captured_at')->firstOrFail();
+        $capture->update(['atm_strike' => 100]);
+
+        foreach (range(95, 105) as $strike) {
+            OptionChainStrike::create([
+                'capture_id' => $capture->id,
+                'strike' => $strike,
+                'ce_oi' => $strike === 104 ? 9000 : 1000,
+                'ce_ltp' => 10,
+                'ce_volume' => 100,
+                'pe_oi' => $strike === 96 ? 9000 : 1000,
+                'pe_ltp' => 10,
+                'pe_volume' => 100,
+            ]);
         }
     }
 }

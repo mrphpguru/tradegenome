@@ -12,7 +12,10 @@ use Carbon\CarbonImmutable;
  */
 final readonly class InstrumentCockpitView
 {
-    /** @param array<int, CockpitSetup> $setups */
+    /**
+     * @param array<int, CockpitSetup> $setups
+     * @param array<int, CockpitChainRow> $chain  focused ±N strikes; Pro-only, empty when no capture
+     */
     public function __construct(
         public string $symbol,
         public string $mode,
@@ -21,5 +24,6 @@ final readonly class InstrumentCockpitView
         public ?CockpitGps $gps,
         public array $setups,
         public CarbonImmutable $asOf,
+        public array $chain = [],
     ) {}
 }

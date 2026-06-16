@@ -3,9 +3,11 @@
 namespace App\Domain\MarketData\Services;
 
 use App\Domain\MarketData\Contracts\CommentaryEngine;
+use App\Domain\MarketData\DTOs\CockpitChainRow;
 use App\Domain\MarketData\DTOs\CockpitGps;
 use App\Domain\MarketData\DTOs\CockpitSetup;
 use App\Domain\MarketData\DTOs\InstrumentCockpitView;
+use App\Domain\MarketData\DTOs\OptionChainView;
 use Carbon\CarbonImmutable;
 
 /**
@@ -22,6 +24,9 @@ final class InstrumentCockpitAssembler
     private const TIER_MEDIUM = 50;
 
     private const MAX_SETUPS = 4;
+
+    /** Pro focused chain: strikes either side of ATM (→ 2·N+1 rows). */
+    private const CHAIN_BAND = 5;
 
     public function __construct(
         private readonly MarketMatchService $match,
@@ -40,7 +45,8 @@ final class InstrumentCockpitAssembler
         $match = $this->match->forToday($userId, $symbol);
 
         $view = $this->migration->today($symbol);
-        $gps = $view !== null ? $this->gpsFrom($symbol, $view) : null;
+        $chain = $this->analytics->latestView($symbol);  // one read, shared by GPS + Pro chain
+        $gps = $view !== null ? $this->gpsFrom($view, $chain) : null;
         $setups = $view !== null ? $this->setupsFrom($symbol, $view) : [];
 
         $open = $this->session->isOpen($this->sessionKey($symbol));
@@ -53,13 +59,13 @@ final class InstrumentCockpitAssembler
             gps: $gps,
             setups: $setups,
             asOf: CarbonImmutable::now('Asia/Kolkata'),
+            chain: $this->chainFrom($chain),
         );
     }
 
-    private function gpsFrom(string $symbol, \App\Domain\MarketData\DTOs\OiMigrationView $view): CockpitGps
+    private function gpsFrom(\App\Domain\MarketData\DTOs\OiMigrationView $view, ?OptionChainView $chain): CockpitGps
     {
         $commentary = $this->commentary->generate($view);
-        $chain = $this->analytics->latestView($symbol);
 
         $callWall = null;
         $putWall = null;
@@ -78,6 +84,47 @@ final class InstrumentCockpitAssembler
             pcr: $chain?->pcrFull,
             asOf: $view->currentAt,
         );
+    }
+
+    /**
+     * Focused ±CHAIN_BAND strikes around ATM, with the call/put wall and ATM rows
+     * flagged. Pro-only disclosure of the same chain GPS already reads — empty when
+     * there's no capture.
+     *
+     * @return array<int, CockpitChainRow>
+     */
+    private function chainFrom(?OptionChainView $chain): array
+    {
+        if ($chain === null || $chain->strikes->isEmpty()) {
+            return [];
+        }
+
+        $strikes = $chain->strikes->values();
+        $callWall = $strikes->sortByDesc('ceOi')->first()?->strike;
+        $putWall = $strikes->sortByDesc('peOi')->first()?->strike;
+
+        $anchor = $chain->atmStrike ?? $chain->futureRef;
+        $center = $anchor !== null ? $strikes->search(fn ($s) => $s->strike >= $anchor) : false;
+        if ($center === false) {
+            $center = intdiv($strikes->count(), 2);
+        }
+        $atmStrike = $chain->atmStrike ?? $strikes->get($center)?->strike;
+
+        $start = max(0, $center - self::CHAIN_BAND);
+
+        return $strikes->slice($start, self::CHAIN_BAND * 2 + 1)
+            ->map(fn ($s) => new CockpitChainRow(
+                strike: $s->strike,
+                ceOi: $s->ceOi,
+                ceOiChange: $s->ceOiChange,
+                peOi: $s->peOi,
+                peOiChange: $s->peOiChange,
+                isAtm: $atmStrike !== null && $s->strike === $atmStrike,
+                isCallWall: $callWall !== null && $s->strike === $callWall,
+                isPutWall: $putWall !== null && $s->strike === $putWall,
+            ))
+            ->values()
+            ->all();
     }
 
     /** @return array<int, CockpitSetup> */
