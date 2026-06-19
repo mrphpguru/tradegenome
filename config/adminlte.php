@@ -306,6 +306,12 @@ return [
             'icon'   => 'fas fa-fw fa-desktop',
             'active' => ['admin/dashboard', 'admin/workspace'],
         ],
+        [
+            'text'   => "Trader's Cockpit",
+            'url'    => 'admin/trader-cockpit',
+            'icon'   => 'fas fa-fw fa-compass',
+            'active' => ['admin/trader-cockpit'],
+        ],
 
         ['header' => 'JOURNAL'],
         [

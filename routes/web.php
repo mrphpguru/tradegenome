@@ -96,6 +96,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         ->middleware('verified')
         ->name('cockpit');
 
+    // Trader's Cockpit (MK-1A demo — hardcoded Blade, no Livewire)
+    Route::view('/trader-cockpit', 'admin.trader-cockpit.index')
+        ->middleware('verified')
+        ->name('trader-cockpit');
+
     // Option History (MD-2 — PCR + max-pain over the EOD option-chain archive)
     Route::view('/option-history', 'admin.option-history.index')
         ->middleware('verified')
