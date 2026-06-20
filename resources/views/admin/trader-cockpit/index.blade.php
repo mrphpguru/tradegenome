@@ -47,61 +47,570 @@
         {{-- ═══ 1 · CURRENT OPPORTUNITY — hero ═══ --}}
         <div class="relative overflow-hidden rounded-2xl border-2 border-primary-200 bg-gradient-to-br from-primary-50 via-white to-white p-6 shadow-md lg:p-8">
             <span class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary-500/0 via-primary-500 to-primary-500/0"></span>
-            <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-semibold uppercase tracking-[0.14em] text-primary-600">Current Opportunity</span>
-                <span class="rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-emerald-700 ring-1 ring-emerald-200">Active</span>
-            </div>
-            <h2 class="mt-3 text-3xl font-bold tracking-tight text-slate-900 lg:text-4xl">Pullback Continuation</h2>
-            <div class="mt-3 flex flex-wrap items-center gap-4">
-                <span class="inline-flex items-center gap-2 rounded-xl bg-emerald-50 px-3.5 py-1.5 text-sm font-semibold text-emerald-700 ring-1 ring-emerald-200">
-                    <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
-                    71% reliability (n=84)
-                </span>
-                <span class="inline-flex items-center gap-1.5 text-sm text-slate-500">
-                    <span class="h-1.5 w-1.5 rounded-full bg-slate-400"></span>
-                    Environment: Trending
-                </span>
-            </div>
-            <div class="mt-4 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+
+            {{-- Header + Score --}}
+            <div class="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                    <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Current State</div>
-                    <div class="mt-0.5 text-sm font-semibold text-slate-900">Price testing support</div>
+                    <span class="text-xs font-semibold uppercase tracking-[0.14em] text-primary-600">Current Opportunity</span>
+                    <h2 class="mt-1 text-xl font-bold tracking-tight text-slate-900">Pullback Continuation</h2>
                 </div>
-                <div>
-                    <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Environment</div>
-                    <div class="mt-0.5 text-sm font-semibold text-slate-900">Trending</div>
-                </div>
-                <div>
-                    <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Historical Reliability</div>
-                    <div class="mt-0.5 text-sm font-semibold text-slate-900">71% (84 samples)</div>
-                </div>
-                <div>
-                    <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Why It Matters</div>
-                    <div class="mt-0.5 text-sm leading-relaxed text-slate-600">This setup has historically performed well when price pulls back inside an established trend.</div>
+                <div class="flex items-baseline gap-2">
+                    <span class="text-2xl font-bold leading-none text-primary-700">8.2</span>
+                    <span class="text-sm font-semibold text-slate-400">/10</span>
+                    <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700 ring-1 ring-emerald-200">High</span>
                 </div>
             </div>
 
-            {{-- What To Watch strip --}}
-            <div class="mt-5 border-t border-primary-100 pt-4">
-                <div class="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary-600">What To Watch</div>
-                <div class="mt-2 grid grid-cols-2 gap-4 sm:grid-cols-4">
-                    <div>
-                        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Barrier Above</div>
-                        <div class="mt-0.5 font-mono text-sm font-semibold text-slate-900">25,000</div>
-                    </div>
-                    <div>
-                        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Barrier Below</div>
-                        <div class="mt-0.5 font-mono text-sm font-semibold text-slate-900">24,800</div>
-                    </div>
-                    <div>
-                        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Next Event</div>
-                        <div class="mt-0.5 text-sm font-semibold text-slate-900">Call wall at 25,000</div>
-                    </div>
-                    <div>
-                        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Market Context</div>
-                        <div class="mt-0.5 text-sm font-semibold text-slate-900">Closer to support than resistance</div>
+            {{-- Body: Evidence + Contributors side by side --}}
+            <div class="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-3">
+                <div class="lg:col-span-2">
+                    <div class="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">Evidence</div>
+                    <ul class="mt-1.5 space-y-1">
+                        <li class="flex items-center gap-2 text-sm text-slate-700">
+                            <span class="h-1.5 w-1.5 flex-none rounded-full bg-primary-400"></span>
+                            Morning breakout retested
+                        </li>
+                        <li class="flex items-center gap-2 text-sm text-slate-700">
+                            <span class="h-1.5 w-1.5 flex-none rounded-full bg-primary-400"></span>
+                            Support at 24,800 continues to hold
+                        </li>
+                        <li class="flex items-center gap-2 text-sm text-slate-700">
+                            <span class="h-1.5 w-1.5 flex-none rounded-full bg-primary-400"></span>
+                            Liquidity remains above price at 25,000
+                        </li>
+                    </ul>
+                </div>
+                <div class="text-right">
+                    <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Contributors</div>
+                    <div class="mt-1.5 space-y-1">
+                        <div class="text-xs text-slate-600">Trend aligned <span class="font-mono font-medium text-emerald-600">+3</span></div>
+                        <div class="text-xs text-slate-600">Liquidity above <span class="font-mono font-medium text-emerald-600">+3</span></div>
+                        <div class="text-xs text-slate-600">Support holding <span class="font-mono font-medium text-emerald-600">+2</span></div>
                     </div>
                 </div>
+            </div>
+
+            {{-- Setup Lifecycle Bar --}}
+            <div class="mt-4 rounded-lg border border-slate-200 bg-slate-50/50 px-4 py-2.5">
+                <div class="flex items-center gap-0">
+                    @php
+                        $steps = ['Forming', 'Confirmed', 'Active', 'Expiring', 'Invalidated'];
+                        $current = 'Active';
+                    @endphp
+                    @foreach ($steps as $step)
+                        @php
+                            $isCurrent = $step === $current;
+                            $isPast = array_search($step, $steps) < array_search($current, $steps);
+                        @endphp
+                        <div class="flex flex-col items-center gap-1">
+                            <span @class([
+                                'h-3 w-3 rounded-full',
+                                'bg-primary-500 ring-4 ring-primary-100' => $isCurrent,
+                                'bg-primary-300' => $isPast,
+                                'bg-slate-300' => ! $isCurrent && ! $isPast,
+                            ])></span>
+                            <span @class([
+                                'text-[11px] font-semibold uppercase tracking-wider whitespace-nowrap',
+                                'text-primary-700' => $isCurrent,
+                                'text-primary-500' => $isPast,
+                                'text-slate-400' => ! $isCurrent && ! $isPast,
+                            ])>{{ $step }}</span>
+                        </div>
+                        @if (! $loop->last)
+                            <div @class([
+                                'mx-2 h-0.5 flex-1 rounded-full',
+                                'bg-primary-300' => $isPast,
+                                'bg-slate-200' => ! $isPast,
+                            ])></div>
+                        @endif
+                    @endforeach
+                </div>
+            </div>
+
+            {{-- Pattern metadata bar --}}
+            <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                <span>Pattern: <span class="font-semibold text-slate-700">Pullback Continuation</span></span>
+                <span class="text-slate-300">·</span>
+                <span>Reliability: <span class="font-semibold text-emerald-700">71% (84)</span></span>
+                <span class="text-slate-300">·</span>
+                <span>Environment: <span class="font-semibold text-slate-700">{{ $marketStateLabel }}</span>@if (! empty($marketStateConfidence)) <span class="text-slate-400">· {{ $marketStateConfidence }}</span>@endif</span>
+            </div>
+
+            {{-- Bottom row: What To Watch + Liquidity Map side by side --}}
+            <div class="mt-5 border-t border-primary-100 pt-4">
+                <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                    {{-- What To Watch --}}
+                    <div>
+                        <div class="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary-600">What To Watch</div>
+                        <div class="mt-2 grid grid-cols-2 gap-3">
+                            <div>
+                                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Barrier Above</div>
+                                <div class="mt-0.5 font-mono text-sm font-semibold text-slate-900">25,000</div>
+                            </div>
+                            <div>
+                                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Barrier Below</div>
+                                <div class="mt-0.5 font-mono text-sm font-semibold text-slate-900">24,800</div>
+                            </div>
+                            <div>
+                                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Next Event</div>
+                                <div class="mt-0.5 text-sm font-semibold text-slate-900">Call wall at 25,000</div>
+                            </div>
+                            <div>
+                                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Market Context</div>
+                                <div class="mt-0.5 text-sm font-semibold text-slate-900">Closer to support</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Liquidity Map --}}
+                    <div>
+                        <div class="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary-600">Liquidity Map</div>
+                        <div class="mt-2 space-y-1">
+                            <div class="flex items-center gap-2">
+                                <div class="h-1.5 flex-1 rounded-full bg-rose-200" style="width:75%"></div>
+                                <span class="w-14 flex-none text-right font-mono text-xs font-semibold text-slate-800">25,000</span>
+                                <span class="w-10 flex-none text-right text-[10px] font-semibold text-rose-600">Major</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <div class="h-1.5 flex-1 rounded-full bg-amber-300 ring-1 ring-amber-400" style="width:45%"></div>
+                                <span class="w-14 flex-none text-right font-mono text-xs font-semibold text-slate-800">24,920</span>
+                                <span class="w-10 flex-none text-right text-[10px] font-semibold text-amber-600">Nearest</span>
+                            </div>
+                            <div class="flex items-center gap-2 py-0.5">
+                                <span class="h-px flex-1 bg-slate-200"></span>
+                                <span class="w-14 flex-none text-right font-mono text-xs font-bold text-slate-900">24,853</span>
+                                <span class="w-10 flex-none"></span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <div class="h-1.5 flex-1 rounded-full bg-amber-300 ring-1 ring-amber-400" style="width:40%"></div>
+                                <span class="w-14 flex-none text-right font-mono text-xs font-semibold text-slate-800">24,800</span>
+                                <span class="w-10 flex-none text-right text-[10px] font-semibold text-amber-600">Nearest</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <div class="h-1.5 flex-1 rounded-full bg-emerald-200" style="width:70%"></div>
+                                <span class="w-14 flex-none text-right font-mono text-xs font-semibold text-slate-800">24,750</span>
+                                <span class="w-10 flex-none text-right text-[10px] font-semibold text-emerald-600">Major</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <div class="h-1.5 flex-1 rounded-full bg-slate-300" style="width:25%"></div>
+                                <span class="w-14 flex-none text-right font-mono text-xs font-semibold text-slate-400 line-through">24,700</span>
+                                <span class="w-10 flex-none text-right text-[10px] font-semibold text-slate-400 line-through">Swept</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- ═══ 1.5 · POSITION COACH (Card 5) — operational, post-entry ═══ --}}
+        {{-- Stance: a senior trader sitting next to you. Context, never orders. --}}
+        {{-- No Exit / Book / Hold / Add / Trim buttons — that would make us a signal service. --}}
+        @php
+            $hasPosition = true; // dummy toggle — flip to false to preview empty state
+        @endphp
+
+        @if ($hasPosition)
+        <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+
+            {{-- Header strip --}}
+            <div class="flex items-center justify-between gap-2 border-b border-slate-100 px-6 py-3">
+                <span class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Position Coach</span>
+                <span class="inline-flex items-center gap-1.5 rounded-full bg-slate-50 px-2.5 py-0.5 text-[10px] font-medium text-slate-500 ring-1 ring-slate-200">
+                    Context, not orders
+                </span>
+            </div>
+
+            {{-- Position identity bar --}}
+            <div class="flex flex-wrap items-center justify-between gap-4 bg-slate-900 px-6 py-3.5">
+                <div class="flex items-center gap-3">
+                    <span class="text-base font-bold tracking-tight text-white">NIFTY</span>
+                    <span class="rounded-md bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-300 ring-1 ring-emerald-400/30">Long</span>
+                </div>
+                <div class="flex items-center gap-6">
+                    <div class="text-right">
+                        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Entry</div>
+                        <div class="font-mono text-sm font-semibold text-slate-200">24,840</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Current</div>
+                        <div class="font-mono text-sm font-semibold text-white">24,853</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">P&L</div>
+                        <div class="font-mono text-sm font-bold text-emerald-400">+13 pts</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-6">
+                {{-- Section 1 — Position Health (the anchor) --}}
+                <div class="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-3">
+                    <span class="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                    </span>
+                    <div>
+                        <div class="text-[10px] font-semibold uppercase tracking-wider text-emerald-700">Position Health</div>
+                        <div class="text-lg font-bold leading-tight text-emerald-700">Healthy</div>
+                    </div>
+                </div>
+
+                <div class="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-2">
+                    {{-- Section 2 — Why --}}
+                    <div>
+                        <div class="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Why</div>
+                        <ul class="mt-2 space-y-1.5">
+                            @foreach (['Support still holding', 'Opportunity remains active', 'Liquidity remains above', 'Structure intact'] as $reason)
+                                <li class="flex items-start gap-2 text-sm text-slate-700">
+                                    <span class="mt-0.5 flex-none text-emerald-500">✓</span>
+                                    <span>{{ $reason }}</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+
+                    {{-- Section 3 — Since Entry --}}
+                    <div>
+                        <div class="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Since Entry</div>
+                        <ul class="mt-2 space-y-1.5">
+                            @foreach (['Support tested once', 'Buyers defended', 'Target liquidity unchanged'] as $change)
+                                <li class="flex items-start gap-2 text-sm text-slate-600">
+                                    <span class="mt-1.5 h-1.5 w-1.5 flex-none rounded-full bg-slate-300"></span>
+                                    <span>{{ $change }}</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                </div>
+
+                {{-- Next Thing To Watch — context bridge (not advice, not exit) --}}
+                <div class="mt-5 rounded-xl border border-slate-200 bg-white px-4 py-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Next Thing To Watch</span>
+                        <span class="font-mono text-sm font-semibold text-slate-900">25,000 liquidity</span>
+                    </div>
+                    <div class="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <div class="flex items-start gap-2 rounded-lg bg-emerald-50/60 px-3 py-2">
+                            <span class="mt-0.5 flex-none text-emerald-500">▲</span>
+                            <div class="text-xs leading-relaxed text-slate-600">
+                                <span class="font-semibold text-emerald-700">If accepted</span><br>Position health improves
+                            </div>
+                        </div>
+                        <div class="flex items-start gap-2 rounded-lg bg-amber-50/60 px-3 py-2">
+                            <span class="mt-0.5 flex-none text-amber-500">▼</span>
+                            <div class="text-xs leading-relaxed text-slate-600">
+                                <span class="font-semibold text-amber-700">If rejected</span><br>Risk state may increase
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Section 5 — Risk State --}}
+                <div class="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-slate-100 bg-slate-50/60 px-4 py-2.5">
+                    <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Risk State</span>
+                    <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700 ring-1 ring-emerald-200">Normal</span>
+                    <span class="text-xs text-slate-500">Support continues to hold below price.</span>
+                </div>
+
+                {{-- Section 4 — Today's Reminder (personal) --}}
+                <div class="mt-3 rounded-xl border border-amber-200 bg-amber-50/50 px-4 py-3">
+                    <div class="text-[10px] font-semibold uppercase tracking-wider text-amber-700">Today's Reminder</div>
+                    <p class="mt-1 text-sm leading-relaxed text-amber-800">You perform best when waiting for confirmation. Avoid managing this position based on small pullbacks.</p>
+                </div>
+            </div>
+        </div>
+        @else
+        {{-- Empty state — before any position exists --}}
+        <div class="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center shadow-sm">
+            <div class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Position Coach</div>
+            <div class="mx-auto mt-3 flex h-10 w-10 items-center justify-center rounded-full bg-slate-50 text-slate-300 ring-1 ring-slate-200">
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-6a3 3 0 016 0v6m-9 4h12"/></svg>
+            </div>
+            <p class="mt-3 text-sm font-medium text-slate-600">No active position.</p>
+            <p class="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-slate-400">When you open a trade, position health and coaching will appear here.</p>
+        </div>
+        @endif
+
+        {{-- ═══ Cards: Setup Journey + Your Edge Here ═══ --}}
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+
+        <div class="rounded-2xl border border-primary-200 bg-white p-6 shadow-sm">
+            <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-semibold uppercase tracking-[0.14em] text-primary-600">Setup Journey</span>
+                <span class="text-[11px] text-slate-400">as of 15:30</span>
+            </div>
+            <div class="mt-4 space-y-0">
+                {{-- Forming --}}
+                <div class="flex gap-4 py-2.5">
+                    <div class="flex flex-col items-center gap-1.5">
+                        <span class="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-[10px] font-bold uppercase tracking-wider text-slate-500">F</span>
+                        <span class="h-full w-px bg-slate-200"></span>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Forming · 09:45</span>
+                        <div class="mt-1 flex items-start gap-2">
+                            <span class="mt-0.5 text-sm font-semibold text-emerald-600">✓</span>
+                            <div>
+                                <div class="text-sm font-medium text-slate-800">Breakout above 24,750</div>
+                                <div class="mt-0.5 text-xs text-slate-500">Result: Liquidity appeared above price</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex gap-4 pb-2.5">
+                    <div class="flex flex-col items-center gap-1.5">
+                        <span class="invisible flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-[10px] font-bold uppercase tracking-wider text-slate-500">F</span>
+                        <span class="h-full w-px bg-slate-200"></span>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Forming · 10:45</span>
+                        <div class="mt-1 flex items-start gap-2">
+                            <span class="mt-0.5 text-sm font-semibold text-emerald-600">✓</span>
+                            <div>
+                                <div class="text-sm font-medium text-slate-800">Trend established</div>
+                                <div class="mt-0.5 text-xs text-slate-500">Result: Pullback opportunity became possible</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {{-- Confirmed --}}
+                <div class="flex gap-4 py-2.5 border-t border-slate-100">
+                    <div class="flex flex-col items-center gap-1.5">
+                        <span class="flex h-6 w-6 items-center justify-center rounded-full bg-amber-100 text-[10px] font-bold uppercase tracking-wider text-amber-700">C</span>
+                        <span class="h-full w-px bg-slate-200"></span>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Confirmed · 12:30</span>
+                        <div class="mt-1 flex items-start gap-2">
+                            <span class="mt-0.5 text-sm font-semibold text-emerald-600">✓</span>
+                            <div>
+                                <div class="text-sm font-medium text-slate-800">Support building at 24,800</div>
+                                <div class="mt-0.5 text-xs text-slate-500">Result: Pullback zone confirmed</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex gap-4 pb-2.5">
+                    <div class="flex flex-col items-center gap-1.5">
+                        <span class="invisible flex h-6 w-6 items-center justify-center rounded-full bg-amber-100 text-[10px] font-bold uppercase tracking-wider text-amber-700">C</span>
+                        <span class="h-full w-px bg-slate-200"></span>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Confirmed · 14:15</span>
+                        <div class="mt-1 flex items-start gap-2">
+                            <span class="mt-0.5 text-sm font-semibold text-emerald-600">✓</span>
+                            <div>
+                                <div class="text-sm font-medium text-slate-800">Support held at 24,800</div>
+                                <div class="mt-0.5 text-xs text-slate-500">Result: Pullback complete, entry ready</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {{-- Active (emphasized) --}}
+                <div class="-mx-6 -mb-6 mt-2 rounded-b-2xl border-t-2 border-primary-200 bg-gradient-to-r from-primary-50/80 via-white to-white px-6 pb-6 pt-4">
+                    <div class="flex items-start gap-4">
+                        <span class="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-primary-500 text-xs font-bold uppercase tracking-wider text-white shadow-sm">A</span>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-3">
+                                <span class="rounded-full bg-primary-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-700 ring-1 ring-primary-200">Active Now</span>
+                                <span class="text-[10px] font-semibold text-slate-400">as of 15:00</span>
+                            </div>
+                            <div class="mt-2 text-base font-semibold text-slate-900">Target liquidity moved to 25,000</div>
+                            <div class="mt-2 space-y-1.5 text-sm leading-relaxed text-slate-600">
+                                <p><span class="font-semibold text-slate-700">Current Status:</span> Support continues to hold at 24,800.</p>
+                                <p><span class="font-semibold text-slate-700">Next thing to watch:</span> Acceptance or rejection near 25,000.</p>
+                            </div>
+                            <div class="mt-3">
+                                <a href="{{ route('oi-terminal.replay') }}" class="inline-flex items-center gap-1 text-xs font-medium text-primary-600 hover:text-primary-700">View full timeline ›</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div class="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">Your Edge Here</div>
+            <p class="mt-3 text-sm leading-relaxed text-slate-700">You have historically performed well in trend continuation environments.</p>
+            <div class="mt-4 grid grid-cols-2 gap-3 rounded-xl border border-slate-100 bg-slate-50/50 p-3">
+                <div class="text-center">
+                    <div class="text-[10px] font-semibold uppercase tracking-wider text-emerald-600">With Trend</div>
+                    <div class="mt-1 font-mono text-lg font-bold text-emerald-600">+2.1R</div>
+                    <div class="text-[11px] text-slate-500">42 trades</div>
+                </div>
+                <div class="text-center">
+                    <div class="text-[10px] font-semibold uppercase tracking-wider text-rose-600">Against Trend</div>
+                    <div class="mt-1 font-mono text-lg font-bold text-rose-600">-0.4R</div>
+                    <div class="text-[11px] text-slate-500">18 trades</div>
+                </div>
+            </div>
+            <div class="mt-4 grid grid-cols-3 gap-2 rounded-xl border border-slate-100 bg-slate-50/50 px-3 py-2.5 text-xs">
+                <div>
+                    <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Environment</div>
+                    <div class="mt-0.5 flex items-center gap-1.5">
+                        <span class="font-semibold text-slate-800">Trending</span>
+                        <span class="rounded-full bg-emerald-50 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700 ring-1 ring-emerald-200">✓ Strong</span>
+                    </div>
+                </div>
+                <div>
+                    <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Setup</div>
+                    <div class="mt-0.5 flex items-center gap-1.5">
+                        <span class="font-semibold text-slate-800">Pullback Cont.</span>
+                        <span class="rounded-full bg-emerald-50 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700 ring-1 ring-emerald-200">✓ Strong</span>
+                    </div>
+                </div>
+                <div>
+                    <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Market</div>
+                    <div class="mt-0.5 flex items-center gap-1.5">
+                        <span class="font-semibold text-slate-800">NIFTY</span>
+                        <span class="rounded-full bg-emerald-50 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700 ring-1 ring-emerald-200">✓ Proven</span>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-4">
+                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">This Setup</div>
+                <div class="mt-1 text-sm font-semibold text-slate-900">Pullback Continuation</div>
+                <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                    <span>71% win</span>
+                    <span class="text-slate-300">·</span>
+                    <span>84 trades</span>
+                    <span class="text-slate-300">·</span>
+                    <span>+1.8R avg</span>
+                    <span class="text-slate-300">·</span>
+                    <span>Last seen 3 days ago</span>
+                </div>
+            </div>
+            <div class="mt-4 border-t border-slate-100 pt-3">
+                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">What Works For You</div>
+                <div class="mt-2 space-y-2 text-xs leading-relaxed">
+                    <p class="text-slate-700">When you <span class="font-semibold text-emerald-600">wait for support confirmation</span>, your average outcome improves from <span class="font-semibold text-slate-800">+0.6R</span> to <span class="font-semibold text-slate-800">+1.8R</span>.</p>
+                    <p class="text-slate-700">When you <span class="font-semibold text-amber-600">enter before confirmation</span>, your win rate drops from <span class="font-semibold text-slate-800">71%</span> to <span class="font-semibold text-slate-800">48%</span>.</p>
+                </div>
+            </div>
+            <div class="mt-4 flex items-center justify-between rounded-lg bg-primary-50 px-3 py-2">
+                <span class="text-[10px] font-semibold uppercase tracking-wider text-primary-700">Edge Confidence</span>
+                <span class="flex items-center gap-2">
+                    <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700 ring-1 ring-emerald-200">High</span>
+                    <span class="text-[11px] text-primary-600">84 samples</span>
+                </span>
+            </div>
+            <div class="mt-4 rounded-lg border border-amber-200 bg-amber-50/50 px-3 py-2">
+                <div class="text-[10px] font-semibold uppercase tracking-wider text-amber-700">Today's Reminder</div>
+                <p class="mt-1 text-xs leading-relaxed text-amber-800">Wait for support confirmation. Historically this improves your results by <span class="font-semibold">+1.2R</span> compared with early entries.</p>
+            </div>
+        </div>
+        </div>
+
+        {{-- ═══ Other Opportunities ═══ --}}
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">Other Opportunities</span>
+                <span class="text-[10px] text-slate-400">What else is developing right now</span>
+            </div>
+            <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+
+                {{-- Opportunity #1 --}}
+                <div class="rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
+                    <span class="text-sm font-semibold text-slate-900">Breakdown Test</span>
+                    <div class="mt-2.5">
+                        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Opportunity Strength</div>
+                        <div class="mt-0.5 flex items-baseline gap-1">
+                            <span class="text-lg font-bold text-slate-900">6.4</span>
+                            <span class="text-[10px] text-slate-400">/ 10</span>
+                        </div>
+                    </div>
+                    <div class="mt-1 text-xs text-slate-500">Last Seen: <span class="font-medium text-slate-700">2 days ago</span></div>
+                    <div class="mt-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
+                        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Your Edge</div>
+                        <div class="mt-0.5 flex items-baseline gap-2">
+                            <span class="text-sm font-bold text-rose-600">Weak</span>
+                            <span class="text-[10px] text-slate-400">·</span>
+                            <span class="text-xs text-slate-500">Historical Outcome: <span class="font-semibold text-slate-700">-0.7R</span></span>
+                        </div>
+                    </div>
+                    <div class="mt-2 flex items-center gap-2 text-xs">
+                        <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Readiness</span>
+                        <span class="font-mono text-sm font-bold text-emerald-600">70%</span>
+                    </div>
+                    <div class="mt-1 text-xs text-slate-500">
+                        <span class="text-slate-400">Needs:</span>
+                        <span class="inline-flex items-center gap-1"><span class="h-3 w-3 flex-none rounded border border-slate-300 bg-white"></span> Support break</span>
+                    </div>
+                    <div class="mt-1.5 text-xs text-emerald-700">Next Confirmation: <span class="font-medium">Support must fail.</span></div>
+                    <div class="mt-2.5 space-y-0.5 text-xs text-slate-500">
+                        <p>Support weakening.</p>
+                        <p>Liquidity building below.</p>
+                    </div>
+                </div>
+
+                {{-- Opportunity #2 --}}
+                <div class="rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
+                    <span class="text-sm font-semibold text-slate-900">Range Expansion</span>
+                    <div class="mt-2.5">
+                        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Opportunity Strength</div>
+                        <div class="mt-0.5 flex items-baseline gap-1">
+                            <span class="text-lg font-bold text-slate-900">5.2</span>
+                            <span class="text-[10px] text-slate-400">/ 10</span>
+                        </div>
+                    </div>
+                    <div class="mt-1 text-xs text-slate-500">Last Seen: <span class="font-medium text-slate-700">5 days ago</span></div>
+                    <div class="mt-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
+                        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Your Edge</div>
+                        <div class="mt-0.5 flex items-baseline gap-2">
+                            <span class="text-sm font-bold text-slate-500">Neutral</span>
+                            <span class="text-[10px] text-slate-400">·</span>
+                            <span class="text-xs text-slate-500">Historical Outcome: <span class="font-semibold text-slate-700">+0.3R</span></span>
+                        </div>
+                    </div>
+                    <div class="mt-2 flex items-center gap-2 text-xs">
+                        <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Readiness</span>
+                        <span class="font-mono text-sm font-bold text-amber-600">45%</span>
+                    </div>
+                    <div class="mt-1 text-xs text-slate-500">
+                        <span class="text-slate-400">Needs:</span>
+                        <span class="inline-flex items-center gap-1"><span class="h-3 w-3 flex-none rounded border border-slate-300 bg-white"></span> Compression completion</span>
+                    </div>
+                    <div class="mt-1.5 text-xs text-emerald-700">Next Confirmation: <span class="font-medium">Range compression must complete.</span></div>
+                    <div class="mt-2.5 space-y-0.5 text-xs text-slate-500">
+                        <p>Compression increasing.</p>
+                        <p>Liquidity both sides.</p>
+                        <p>No trigger yet.</p>
+                    </div>
+                </div>
+
+                {{-- Opportunity #3 --}}
+                <div class="rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
+                    <span class="text-sm font-semibold text-slate-900">Trend Exhaustion</span>
+                    <div class="mt-2.5">
+                        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Opportunity Strength</div>
+                        <div class="mt-0.5 flex items-baseline gap-1">
+                            <span class="text-lg font-bold text-slate-900">3.1</span>
+                            <span class="text-[10px] text-slate-400">/ 10</span>
+                        </div>
+                    </div>
+                    <div class="mt-1 text-xs text-slate-500">Last Seen: <span class="font-medium text-slate-700">8 days ago</span></div>
+                    <div class="mt-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
+                        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Your Edge</div>
+                        <div class="mt-0.5 flex items-baseline gap-2">
+                            <span class="text-sm font-bold text-emerald-600">Strong</span>
+                            <span class="text-[10px] text-slate-400">·</span>
+                            <span class="text-xs text-slate-500">Historical Outcome: <span class="font-semibold text-slate-700">+1.2R</span></span>
+                        </div>
+                    </div>
+                    <div class="mt-2 flex items-center gap-2 text-xs">
+                        <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Readiness</span>
+                        <span class="font-mono text-sm font-bold text-slate-500">20%</span>
+                    </div>
+                    <div class="mt-1 text-xs text-slate-500">
+                        <span class="text-slate-400">Needs:</span>
+                        <span class="inline-flex items-center gap-1"><span class="h-3 w-3 flex-none rounded border border-slate-300 bg-white"></span> Structural break</span>
+                    </div>
+                    <div class="mt-1.5 text-xs text-emerald-700">Next Confirmation: <span class="font-medium">Higher low must break.</span></div>
+                    <div class="mt-2.5 space-y-0.5 text-xs text-slate-500">
+                        <p>Momentum slowing.</p>
+                        <p>No structural break yet.</p>
+                    </div>
+                </div>
+
             </div>
         </div>
 
@@ -148,37 +657,6 @@
                                 <span class="text-emerald-600">42</span> long ·
                                 <span class="text-rose-600">18</span> short
                             </div>
-                        </div>
-                    </div>
-                </div>
-
-                {{-- ③ YOUR EDGE --}}
-                <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">Your edge here</span>
-                        <span class="text-[11px] text-slate-400">trending</span>
-                    </div>
-                    <p class="mt-1 text-xs leading-relaxed text-slate-500">Your record trading NIFTY in trending conditions.</p>
-                    <div class="mt-4 space-y-3">
-                        <div class="flex items-center gap-3">
-                            <span class="flex w-16 flex-none items-center gap-1.5 text-sm font-medium text-slate-700">
-                                <span class="h-2 w-2 rounded-full bg-emerald-500"></span> Long
-                            </span>
-                            <span class="w-14 flex-none font-mono text-sm font-semibold text-emerald-600">+2.14R</span>
-                            <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
-                                <div class="h-full rounded-full bg-emerald-400" style="width:72%"></div>
-                            </div>
-                            <span class="w-16 flex-none text-right text-xs text-slate-400">42 trades</span>
-                        </div>
-                        <div class="flex items-center gap-3">
-                            <span class="flex w-16 flex-none items-center gap-1.5 text-sm font-medium text-slate-700">
-                                <span class="h-2 w-2 rounded-full bg-rose-500"></span> Short
-                            </span>
-                            <span class="w-14 flex-none font-mono text-sm font-semibold text-rose-600">−0.42R</span>
-                            <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
-                                <div class="h-full rounded-full bg-rose-400" style="width:29%"></div>
-                            </div>
-                            <span class="w-16 flex-none text-right text-xs text-slate-400">18 trades</span>
                         </div>
                     </div>
                 </div>
@@ -258,38 +736,6 @@
                     </div>
                 </div>
 
-                {{-- ⑥ WHAT CHANGED --}}
-                <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <div class="flex items-center justify-between">
-                        <span class="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">What changed</span>
-                        <span class="text-[11px] text-slate-400">as of 15:30</span>
-                    </div>
-                    <div class="mt-3 space-y-0">
-                        <div class="flex gap-3 py-2.5">
-                            <span class="mt-0.5 flex-none font-mono text-xs font-semibold text-slate-400">15:00</span>
-                            <p class="text-xs leading-relaxed text-slate-600">Call wall shifted from 24,950 to 25,000</p>
-                        </div>
-                        <div class="flex gap-3 border-t border-slate-100 py-2.5">
-                            <span class="mt-0.5 flex-none font-mono text-xs font-semibold text-slate-400">14:15</span>
-                            <p class="text-xs leading-relaxed text-slate-600">Put OI added at 24,800 — support base widening</p>
-                        </div>
-                        <div class="flex gap-3 border-t border-slate-100 py-2.5">
-                            <span class="mt-0.5 flex-none font-mono text-xs font-semibold text-slate-400">12:30</span>
-                            <p class="text-xs leading-relaxed text-slate-600">PCR increased from 0.78 to 0.92 — put bias strengthening</p>
-                        </div>
-                        <div class="flex gap-3 border-t border-slate-100 py-2.5">
-                            <span class="mt-0.5 flex-none font-mono text-xs font-semibold text-slate-400">10:45</span>
-                            <p class="text-xs leading-relaxed text-slate-600">Price accepted above VWAP — intraday trend established</p>
-                        </div>
-                        <div class="flex gap-3 border-t border-slate-100 py-2.5">
-                            <span class="mt-0.5 flex-none font-mono text-xs font-semibold text-slate-400">09:45</span>
-                            <p class="text-xs leading-relaxed text-slate-600">New liquidity formed above 24,750 — opening range breakout</p>
-                        </div>
-                    </div>
-                    <div class="mt-2 pt-2 text-right">
-                        <a href="{{ route('oi-terminal.replay') }}" class="text-xs font-medium text-primary-600 hover:text-primary-700">View full timeline ›</a>
-                    </div>
-                </div>
             </div>
         </div>
 

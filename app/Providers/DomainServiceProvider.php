@@ -133,6 +133,24 @@ class DomainServiceProvider extends ServiceProvider
                 : $app->make(FakeMarketDataProvider::class),
         );
 
+        // MSE-1A · Market State Engine — the four price-only detectors injected in a
+        // fixed order (stable argmax tie-break). Pure/derive-on-read; consumes the
+        // MarketDataProvider seam above.
+        $this->app->singleton(
+            \App\Domain\MarketData\Services\MarketStateEngine::class,
+            fn ($app) => new \App\Domain\MarketData\Services\MarketStateEngine(
+                provider: $app->make(MarketDataProvider::class),
+                registry: $app->make(\App\Domain\MarketData\Services\InstrumentProfileRegistry::class),
+                featureSet: $app->make(\App\Domain\MarketData\Services\MarketFeatureSet::class),
+                detectors: [
+                    $app->make(\App\Domain\MarketData\Services\StateDetectors\TrendingDetector::class),
+                    $app->make(\App\Domain\MarketData\Services\StateDetectors\RangeBoundDetector::class),
+                    $app->make(\App\Domain\MarketData\Services\StateDetectors\ExpansionDetector::class),
+                    $app->make(\App\Domain\MarketData\Services\StateDetectors\CompressionDetector::class),
+                ],
+            ),
+        );
+
         // Active feed provider — chosen by config('brokerfeed.default'). Resolved
         // lazily (config read at first resolve, not at register) so the switch is
         // the single source of truth AND honors runtime config overrides (tests).
