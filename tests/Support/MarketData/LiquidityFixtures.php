@@ -62,6 +62,9 @@ trait LiquidityFixtures
         bool $swept = false,
         ZoneRole $role = ZoneRole::Major,
         array $contributingSources = [LiquiditySourceType::OiCallWall],
+        float $freshnessScore = 0.9,
+        array $metadata = [],
+        ?CarbonImmutable $formedAt = null,
     ): LiquidityZone {
         return new LiquidityZone(
             id: 'zone-'.$type->value.'-'.$price,
@@ -74,8 +77,8 @@ trait LiquidityFixtures
             confidence: 0.9,
             age: 5,
             freshness: $freshness,
-            freshnessScore: 0.9,
-            formedAt: CarbonImmutable::create(2026, 6, 15, 9, 30, 0, 'Asia/Kolkata'),
+            freshnessScore: $freshnessScore,
+            formedAt: $formedAt ?? CarbonImmutable::create(2026, 6, 15, 9, 30, 0, 'Asia/Kolkata'),
             lastChangedAt: CarbonImmutable::create(2026, 6, 15, 13, 0, 0, 'Asia/Kolkata'),
             swept: $swept,
             touches: 3,
@@ -83,7 +86,25 @@ trait LiquidityFixtures
             role: $role,
             contributingSources: $contributingSources,
             breakdown: new StrengthBreakdown(0.8, 0.6, 0.5, 0.9, 0.4, 0.3),
+            metadata: $metadata,
         );
+    }
+
+    /**
+     * N flat 5-min candles around $base (high $base+5, low $base-5) — a calm series so
+     * a level placed outside [base-5, base+5] is never swept, and one inside is.
+     *
+     * @return array<int, Candle>
+     */
+    protected function flatCandles(int $count, float $base = 25000.0, ?CarbonImmutable $start = null): array
+    {
+        $start ??= CarbonImmutable::create(2026, 6, 15, 9, 15, 0, 'Asia/Kolkata');
+        $out = [];
+        for ($i = 0; $i < $count; $i++) {
+            $out[] = $this->candle($start->addMinutes(5 * $i), $base, $base + 5, $base - 5, $base);
+        }
+
+        return $out;
     }
 
     /**

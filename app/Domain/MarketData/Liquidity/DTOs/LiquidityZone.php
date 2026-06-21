@@ -55,6 +55,38 @@ final readonly class LiquidityZone
         public array $metadata = [],             // raw source-specific facts (e.g. OI size, migration origin/dest)
     ) {}
 
+    /**
+     * Readonly clone with named field overrides — used by the Step-5 freshness/scoring
+     * services to return updated zones without restating all fields.
+     *
+     * @param mixed ...$o named overrides (e.g. ->with(strength: 0.8, tier: ...))
+     */
+    public function with(mixed ...$o): self
+    {
+        return new self(
+            id: $o['id'] ?? $this->id,
+            type: $o['type'] ?? $this->type,
+            price: $o['price'] ?? $this->price,
+            strength: $o['strength'] ?? $this->strength,
+            strengthIntrinsic: $o['strengthIntrinsic'] ?? $this->strengthIntrinsic,
+            direction: $o['direction'] ?? $this->direction,
+            source: $o['source'] ?? $this->source,
+            confidence: $o['confidence'] ?? $this->confidence,
+            age: $o['age'] ?? $this->age,
+            freshness: $o['freshness'] ?? $this->freshness,
+            freshnessScore: $o['freshnessScore'] ?? $this->freshnessScore,
+            formedAt: array_key_exists('formedAt', $o) ? $o['formedAt'] : $this->formedAt,
+            lastChangedAt: array_key_exists('lastChangedAt', $o) ? $o['lastChangedAt'] : $this->lastChangedAt,
+            swept: $o['swept'] ?? $this->swept,
+            touches: $o['touches'] ?? $this->touches,
+            tier: $o['tier'] ?? $this->tier,
+            role: $o['role'] ?? $this->role,
+            contributingSources: $o['contributingSources'] ?? $this->contributingSources,
+            breakdown: $o['breakdown'] ?? $this->breakdown,
+            metadata: $o['metadata'] ?? $this->metadata,
+        );
+    }
+
     public function isConsumed(): bool
     {
         return $this->freshness === LiquidityFreshness::Consumed;
