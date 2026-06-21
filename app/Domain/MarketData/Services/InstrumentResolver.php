@@ -17,6 +17,13 @@ use Carbon\CarbonImmutable;
  */
 final class InstrumentResolver
 {
+    /**
+     * Angel One's instrument type for a spot index ("Nifty 50", "Nifty Bank"). These
+     * are the rows that return historical candles; the bare-symbol index rows (e.g.
+     * symbol='NIFTY') are non-charting placeholders that return none.
+     */
+    private const INDEX_TYPE = 'AMXIDX';
+
     public function __construct(private readonly NseOptionSymbolParser $parser) {}
 
     public function resolve(StrategyExecution $execution): ?InstrumentMaster
@@ -63,6 +70,15 @@ final class InstrumentResolver
 
     private function resolveBySymbol(string $symbol, ?Market $market, ?string $source = null): ?InstrumentMaster
     {
+        // An index symbol (NIFTY, BANKNIFTY, …) charts under its index instrument
+        // (Angel type AMXIDX, keyed by `name`), not the bare-symbol row — which for an
+        // index is a non-charting placeholder returning no candles. Prefer the index;
+        // fall back to the exact-symbol match for equities (which have no AMXIDX row).
+        $index = $this->resolveIndex($symbol, $market, $source);
+        if ($index !== null) {
+            return $index;
+        }
+
         $query = InstrumentMaster::query()
             ->where('is_active', true)
             ->where('symbol', $symbol)
@@ -73,6 +89,18 @@ final class InstrumentResolver
         }
 
         return $query->first();
+    }
+
+    /** The spot-index instrument for an index underlying, or null for non-index symbols. */
+    private function resolveIndex(string $symbol, ?Market $market, ?string $source = null): ?InstrumentMaster
+    {
+        return InstrumentMaster::query()
+            ->where('is_active', true)
+            ->where('instrument_type', self::INDEX_TYPE)
+            ->where('name', $symbol)
+            ->when($source !== null, fn ($q) => $q->where('source', $source))
+            ->when($market !== null, fn ($q) => $q->where('exchange', strtoupper($market->value)))
+            ->first();
     }
 
     /** Options trade in the F&O segment, not the cash one. */
