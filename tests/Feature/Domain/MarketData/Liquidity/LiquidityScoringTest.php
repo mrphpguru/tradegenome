@@ -97,6 +97,27 @@ class LiquidityScoringTest extends TestCase
         $this->assertLessThan($fresh->strength, $consumed->strength);
     }
 
+    public function test_large_oi_wall_stays_visible(): void
+    {
+        $candles = $this->flatCandles(6, 25000);
+        $profile = $this->sampleProfile();
+
+        // A fresh 10M-OI call wall, 0.5 ATR away — must score as a significant level, not
+        // be crushed by the price-action factors it cannot have (touches/reaction).
+        $wall = $this->scorer()->score(
+            $this->sampleZone(LiquiditySourceType::OiCallWall, price: 25010, freshness: LiquidityFreshness::Fresh, freshnessScore: 0.9, metadata: ['oi' => 10_000_000]),
+            $candles, 25000.0, 20.0, $profile,
+        );
+        $tinyWall = $this->scorer()->score(
+            $this->sampleZone(LiquiditySourceType::OiCallWall, price: 25010, freshness: LiquidityFreshness::Fresh, freshnessScore: 0.9, metadata: ['oi' => 50_000]),
+            $candles, 25000.0, 20.0, $profile,
+        );
+
+        $this->assertGreaterThan(0.6, $wall->strength);              // a genuine High-tier level
+        $this->assertGreaterThan($tinyWall->strength, $wall->strength); // OI size drives visibility
+        $this->assertSame(1.0, $wall->breakdown->oiSize);
+    }
+
     public function test_scoring_is_deterministic(): void
     {
         $candles = $this->flatCandles(6, 25000);

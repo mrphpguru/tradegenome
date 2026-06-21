@@ -73,6 +73,36 @@ class TraderCockpitStateTest extends TestCase
             ->assertSee('Range Day');
     }
 
+    public function test_liquidity_fields_are_engine_powered_for_a_trending_market(): void
+    {
+        $this->seedProvider('uptrend', 30);
+        $this->actingAs(User::factory()->create());
+
+        $this->get(route('trader-cockpit'))
+            ->assertOk()
+            ->assertSee('Next Thing To Watch')             // LE section renamed + wired
+            ->assertSee('Liquidity Map')                    // LE map section present
+            ->assertDontSee('24,920')                       // old hardcoded map level gone
+            ->assertDontSee('24,700');                       // old hardcoded swept level gone
+    }
+
+    public function test_instrument_picker_drives_the_selected_symbol(): void
+    {
+        $this->app->instance(MarketDataProvider::class, new FakeMarketDataProvider([]));
+        $this->actingAs(User::factory()->create());
+
+        // The header reflects the chosen instrument (NATURALGAS only shows there when selected).
+        $this->get(route('trader-cockpit', ['symbol' => 'NATURALGAS']))
+            ->assertOk()
+            ->assertSee('NATURALGAS');
+
+        // An unknown symbol falls back to NIFTY (allow-list guard).
+        $this->get(route('trader-cockpit', ['symbol' => 'HACKER']))
+            ->assertOk()
+            ->assertSee('NIFTY')
+            ->assertDontSee('HACKER');
+    }
+
     public function test_current_opportunity_degrades_honestly_without_data(): void
     {
         $this->app->instance(MarketDataProvider::class, new FakeMarketDataProvider([]));
@@ -80,6 +110,8 @@ class TraderCockpitStateTest extends TestCase
 
         $this->get(route('trader-cockpit'))
             ->assertOk()
-            ->assertSee('Not enough data yet');
+            ->assertSee('Not enough data yet')               // MSE/OE honest degrade
+            ->assertSee('In open space')                     // LE market-context fallback
+            ->assertSee('No significant liquidity nearby');  // LE barrier/map/event fallback
     }
 }

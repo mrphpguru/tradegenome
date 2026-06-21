@@ -31,6 +31,8 @@ final class LiquidityScorer
     private const REACTION_SATURATION_ATR = 1.0; // a 1-ATR rejection wick scores reaction at 1
     private const TOUCH_TOLERANCE_ATR = 0.05;    // how close a candle must come to count as a touch
 
+    private const CONFLUENCE_SATURATION = 2.0;   // 3+ merged sources saturate the confluence factor
+
     public function score(LiquidityZone $zone, array $candles, float $currentPrice, float $atr, LiquidityProfile $profile): LiquidityZone
     {
         $atr = $atr > 0 ? $atr : 1.0;
@@ -42,11 +44,16 @@ final class LiquidityScorer
             'touches' => $this->clamp($touches / self::TOUCH_SATURATION),
             'reaction' => $this->reactionFactor($zone->price, $candles, $atr),
             'oiSize' => $this->oiFactor($zone),
+            'confluence' => $this->confluenceFactor($zone),
         ];
 
+        // Per-category factors: an OI wall is a derivative concept — it is scored on OI
+        // size, recency and proximity, NOT on price touches/reaction (which only describe
+        // a price-structure level). This keeps a large institutional wall visible without
+        // any hardcoded special-case — it simply isn't penalised for a metric it can't have.
         $applicable = $zone->source === LiquidityCategory::Derivative
-            ? ['recency', 'proximity', 'touches', 'reaction', 'oiSize']
-            : ['recency', 'proximity', 'touches', 'reaction'];   // price zones carry no OI
+            ? ['recency', 'proximity', 'oiSize', 'confluence']
+            : ['recency', 'proximity', 'touches', 'reaction', 'confluence'];
 
         $intrinsic = $this->weightedBlend($factors, $applicable, $profile->strengthWeights);
         $strength = $this->clamp($intrinsic * $this->freshnessMultiplier($zone, $profile));
@@ -63,7 +70,7 @@ final class LiquidityScorer
                 reaction: round($factors['reaction'], 4),
                 oiSize: round($factors['oiSize'], 4),
                 proximity: round($factors['proximity'], 4),
-                confluence: 0.0, // Step 6 (confluence) — not computed here
+                confluence: round($factors['confluence'], 4),
             ),
         );
     }
@@ -117,6 +124,12 @@ final class LiquidityScorer
         $oi = $zone->metadata['oi'] ?? null;
 
         return $oi === null ? 0.0 : $this->clamp((float) $oi / self::OI_REFERENCE);
+    }
+
+    /** Confluence: more independent sources merged at one price = a stronger pool. */
+    private function confluenceFactor(LiquidityZone $zone): float
+    {
+        return $this->clamp((count($zone->contributingSources) - 1) / self::CONFLUENCE_SATURATION);
     }
 
     /**

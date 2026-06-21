@@ -81,9 +81,15 @@ final class LiquidityProfileRegistry
         );
     }
 
-    /** @return array<string, float> */
+    /**
+     * Strength-factor weights (renormalised per applicable set). OI size carries real
+     * weight so a large institutional wall stays visible (LE-1B Problem 4); confluence
+     * rewards stacked levels.
+     *
+     * @return array<string, float>
+     */
     private function defaultWeights(): array
     {
-        return ['recency' => 0.2, 'touches' => 0.2, 'reaction' => 0.2, 'oiSize' => 0.15, 'proximity' => 0.15, 'confluence' => 0.1];
+        return ['recency' => 0.20, 'touches' => 0.15, 'reaction' => 0.15, 'oiSize' => 0.25, 'proximity' => 0.15, 'confluence' => 0.10];
     }
 }

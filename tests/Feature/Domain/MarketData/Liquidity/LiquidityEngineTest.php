@@ -39,7 +39,7 @@ class LiquidityEngineTest extends TestCase
         {
             public function __construct(private ?ChainLiquiditySnapshot $c) {}
 
-            public function forInstrument(string $symbol): ?ChainLiquiditySnapshot
+            public function forInstrument(string $symbol, \Carbon\CarbonImmutable $asOf): ?ChainLiquiditySnapshot
             {
                 return $this->c;
             }
@@ -52,6 +52,7 @@ class LiquidityEngineTest extends TestCase
             new LiquidityInputsBuilder,
             [new PrevDayHighDetector, new PrevDayLowDetector, new SessionHighDetector, new SessionLowDetector, new SwingHighDetector, new SwingLowDetector, new RoundNumberDetector],
             [new OiCallWallDetector, new OiPutWallDetector, new OiMigrationZoneDetector],
+            new \App\Domain\MarketData\Liquidity\Services\LiquidityConfluenceMerger,
             new LiquidityFreshnessCalculator,
             new LiquidityScorer,
             new BarrierBuilder,

@@ -196,6 +196,7 @@ class DomainServiceProvider extends ServiceProvider
                     $app->make(\App\Domain\MarketData\Liquidity\Detectors\OiPutWallDetector::class),
                     $app->make(\App\Domain\MarketData\Liquidity\Detectors\OiMigrationZoneDetector::class),
                 ],
+                merger: $app->make(\App\Domain\MarketData\Liquidity\Services\LiquidityConfluenceMerger::class),
                 freshness: $app->make(\App\Domain\MarketData\Liquidity\Services\LiquidityFreshnessCalculator::class),
                 scorer: $app->make(\App\Domain\MarketData\Liquidity\Services\LiquidityScorer::class),
                 barriers: $app->make(\App\Domain\MarketData\Liquidity\Builders\BarrierBuilder::class),

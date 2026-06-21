@@ -41,7 +41,12 @@ final class LiquidityFreshnessCalculator
             $score = pow(0.5, $ageBars / max(1e-9, $halfLife));
         }
 
-        [$swept, $sweptAt] = $this->detectSweep($zone, $candles, $formedAt);
+        // Sweep is a price-POOL concept (price took the liquidity). An OI wall is option
+        // positioning — its lifecycle is driven by OI (its recency half-life), not by price
+        // wicking through the strike — so a derivative zone is never "consumed" by price.
+        [$swept, $sweptAt] = $zone->source === LiquidityCategory::Derivative
+            ? [false, null]
+            : $this->detectSweep($zone, $candles, $formedAt);
 
         return $zone->with(
             age: $ageBars,

@@ -33,7 +33,7 @@ trait LiquidityFixtures
             market: $market,
             workingTimeframe: Timeframe::M5,
             enabledSources: $enabledSources ?? LiquiditySourceType::phase1Defaults(),
-            strengthWeights: ['recency' => 0.2, 'touches' => 0.2, 'reaction' => 0.2, 'oiSize' => 0.15, 'proximity' => 0.15, 'confluence' => 0.1],
+            strengthWeights: ['recency' => 0.20, 'touches' => 0.15, 'reaction' => 0.15, 'oiSize' => 0.25, 'proximity' => 0.15, 'confluence' => 0.10],
             roundStep: $roundStep,
             swingLookback: $swingLookback,
             mergeToleranceAtr: 0.25,

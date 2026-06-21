@@ -40,6 +40,7 @@ final class LiquidityEngine
         private readonly LiquidityInputsBuilder $inputsBuilder,
         private readonly array $priceDetectors,
         private readonly array $oiDetectors,
+        private readonly LiquidityConfluenceMerger $merger,
         private readonly LiquidityFreshnessCalculator $freshness,
         private readonly LiquidityScorer $scorer,
         private readonly BarrierBuilder $barriers,
@@ -61,7 +62,7 @@ final class LiquidityEngine
             $profile->workingTimeframe,
         );
 
-        return $this->analyzeFromInputs($candles, $this->chains->forInstrument($instrument), $profile, $asOf);
+        return $this->analyzeFromInputs($candles, $this->chains->forInstrument($instrument, $asOf), $profile, $asOf);
     }
 
     /**
@@ -80,13 +81,19 @@ final class LiquidityEngine
 
         $inputs = $this->inputsBuilder->build($candles, $chain, $profile, $asOf);
 
-        // Detect → enrich (freshness, then scoring) — each zone evaluated independently.
-        $zones = [];
+        // Detect all raw zones, merge confluent levels, then enrich (freshness → scoring).
+        $raw = [];
         foreach ([...$this->priceDetectors, ...$this->oiDetectors] as $detector) {
             foreach ($detector->detect($inputs) as $zone) {
-                $assessed = $this->freshness->assess($zone, $candles, $profile, $asOf);
-                $zones[] = $this->scorer->score($assessed, $candles, $inputs->currentPrice, $inputs->atr, $profile);
+                $raw[] = $zone;
             }
+        }
+        $raw = $this->merger->merge($raw, $inputs->currentPrice, $inputs->atr, $profile);
+
+        $zones = [];
+        foreach ($raw as $zone) {
+            $assessed = $this->freshness->assess($zone, $candles, $profile, $asOf);
+            $zones[] = $this->scorer->score($assessed, $candles, $inputs->currentPrice, $inputs->atr, $profile);
         }
 
         // Build the trader-facing structures from the scored zones.
@@ -99,6 +106,7 @@ final class LiquidityEngine
             instrument: $profile->symbol,
             asOf: $asOf,
             timeframe: $profile->workingTimeframe,
+            currentPrice: $inputs->currentPrice,
             zones: $zones,
             barrierAbove: $barriers['above'],
             barrierBelow: $barriers['below'],

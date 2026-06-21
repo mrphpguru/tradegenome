@@ -9,12 +9,12 @@
             </div>
             <div class="flex items-center gap-3">
                 <div class="relative">
-                    <select class="appearance-none rounded-xl border border-slate-200 bg-white pl-4 pr-10 py-2.5 text-sm font-semibold text-slate-900 shadow-sm focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100 cursor-pointer">
-                        <option selected>NIFTY · NSE Index</option>
-                        <option>BANKNIFTY · NSE Index</option>
-                        <option>Natural Gas · COMEX</option>
-                        <option>Crude Oil · MCX</option>
-                        <option>SENSEX · BSE Index</option>
+                    {{-- Instrument picker — navigates to ?symbol=<SYMBOL>; the composer drives all engines off it. --}}
+                    <select onchange="window.location.search = '?symbol=' + this.value"
+                            class="appearance-none rounded-xl border border-slate-200 bg-white pl-4 pr-10 py-2.5 text-sm font-semibold text-slate-900 shadow-sm focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100 cursor-pointer">
+                        @foreach ($cockpitInstruments as $symbol => $label)
+                            <option value="{{ $symbol }}" @selected($symbol === $cockpitSymbol)>{{ $label }}</option>
+                        @endforeach
                     </select>
                     <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400">
                         <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
@@ -32,7 +32,7 @@
         <div class="flex items-center justify-between gap-2">
             <a href="{{ route('markets') }}" class="inline-flex items-center gap-1 text-sm font-medium text-slate-400 transition hover:text-slate-700">‹ Markets</a>
             <div class="flex items-center gap-2">
-                <span class="text-lg font-bold tracking-tight text-slate-900">NIFTY</span>
+                <span class="text-lg font-bold tracking-tight text-slate-900">{{ $cockpitSymbol }}</span>
                 <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
                     <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
                     LIVE
@@ -155,63 +155,74 @@
             {{-- Bottom row: What To Watch + Liquidity Map side by side --}}
             <div class="mt-5 border-t border-primary-100 pt-4">
                 <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                    {{-- What To Watch --}}
+                    {{-- What To Watch — Barriers / Next Thing To Watch / Market Context (LE-1A) --}}
                     <div>
                         <div class="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary-600">What To Watch</div>
                         <div class="mt-2 grid grid-cols-2 gap-3">
                             <div>
                                 <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Barrier Above</div>
-                                <div class="mt-0.5 font-mono text-sm font-semibold text-slate-900">25,000</div>
+                                <div class="mt-0.5 font-mono text-sm font-semibold text-slate-900">{{ $liquidityBarrierAbove['price'] }}</div>
+                                @if (! empty($liquidityBarrierAbove['whySignificant']))
+                                    <ul class="mt-1 space-y-0.5">
+                                        @foreach ($liquidityBarrierAbove['whySignificant'] as $why)
+                                            <li class="text-[11px] leading-snug text-slate-500">• {{ $why }}</li>
+                                        @endforeach
+                                    </ul>
+                                @endif
                             </div>
                             <div>
                                 <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Barrier Below</div>
-                                <div class="mt-0.5 font-mono text-sm font-semibold text-slate-900">24,800</div>
+                                <div class="mt-0.5 font-mono text-sm font-semibold text-slate-900">{{ $liquidityBarrierBelow['price'] }}</div>
+                                @if (! empty($liquidityBarrierBelow['whySignificant']))
+                                    <ul class="mt-1 space-y-0.5">
+                                        @foreach ($liquidityBarrierBelow['whySignificant'] as $why)
+                                            <li class="text-[11px] leading-snug text-slate-500">• {{ $why }}</li>
+                                        @endforeach
+                                    </ul>
+                                @endif
                             </div>
                             <div>
-                                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Next Event</div>
-                                <div class="mt-0.5 text-sm font-semibold text-slate-900">Call wall at 25,000</div>
+                                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Next Thing To Watch</div>
+                                <div class="mt-0.5 text-sm font-semibold text-slate-900">{{ $liquidityNextEvent }}</div>
                             </div>
                             <div>
                                 <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Market Context</div>
-                                <div class="mt-0.5 text-sm font-semibold text-slate-900">Closer to support</div>
+                                <div class="mt-0.5 text-sm font-semibold text-slate-900">{{ $liquidityMarketContext }}</div>
                             </div>
                         </div>
                     </div>
 
-                    {{-- Liquidity Map --}}
+                    {{-- Liquidity Map — rendered from LiquidityMap rows (LE-1A) --}}
                     <div>
                         <div class="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary-600">Liquidity Map</div>
                         <div class="mt-2 space-y-1">
-                            <div class="flex items-center gap-2">
-                                <div class="h-1.5 flex-1 rounded-full bg-rose-200" style="width:75%"></div>
-                                <span class="w-14 flex-none text-right font-mono text-xs font-semibold text-slate-800">25,000</span>
-                                <span class="w-10 flex-none text-right text-[10px] font-semibold text-rose-600">Major</span>
-                            </div>
-                            <div class="flex items-center gap-2">
-                                <div class="h-1.5 flex-1 rounded-full bg-amber-300 ring-1 ring-amber-400" style="width:45%"></div>
-                                <span class="w-14 flex-none text-right font-mono text-xs font-semibold text-slate-800">24,920</span>
-                                <span class="w-10 flex-none text-right text-[10px] font-semibold text-amber-600">Nearest</span>
-                            </div>
-                            <div class="flex items-center gap-2 py-0.5">
-                                <span class="h-px flex-1 bg-slate-200"></span>
-                                <span class="w-14 flex-none text-right font-mono text-xs font-bold text-slate-900">24,853</span>
-                                <span class="w-10 flex-none"></span>
-                            </div>
-                            <div class="flex items-center gap-2">
-                                <div class="h-1.5 flex-1 rounded-full bg-amber-300 ring-1 ring-amber-400" style="width:40%"></div>
-                                <span class="w-14 flex-none text-right font-mono text-xs font-semibold text-slate-800">24,800</span>
-                                <span class="w-10 flex-none text-right text-[10px] font-semibold text-amber-600">Nearest</span>
-                            </div>
-                            <div class="flex items-center gap-2">
-                                <div class="h-1.5 flex-1 rounded-full bg-emerald-200" style="width:70%"></div>
-                                <span class="w-14 flex-none text-right font-mono text-xs font-semibold text-slate-800">24,750</span>
-                                <span class="w-10 flex-none text-right text-[10px] font-semibold text-emerald-600">Major</span>
-                            </div>
-                            <div class="flex items-center gap-2">
-                                <div class="h-1.5 flex-1 rounded-full bg-slate-300" style="width:25%"></div>
-                                <span class="w-14 flex-none text-right font-mono text-xs font-semibold text-slate-400 line-through">24,700</span>
-                                <span class="w-10 flex-none text-right text-[10px] font-semibold text-slate-400 line-through">Swept</span>
-                            </div>
+                            @forelse ($liquidityMap as $row)
+                                @if ($row['marker'])
+                                    {{-- Current Price line --}}
+                                    <div class="flex items-center gap-2 py-0.5">
+                                        <span class="h-px flex-1 bg-slate-300"></span>
+                                        <span class="w-14 flex-none text-right font-mono text-xs font-bold text-slate-900">{{ $row['price'] }}</span>
+                                        <span class="w-12 flex-none text-right text-[10px] font-semibold text-slate-500">Price</span>
+                                    </div>
+                                @else
+                                    @php
+                                        $barClass = $row['swept']
+                                            ? 'bg-slate-300'
+                                            : match ($row['side']) { 'above' => 'bg-rose-200', 'below' => 'bg-emerald-200', default => 'bg-amber-300' };
+                                        $roleClass = $row['swept']
+                                            ? 'text-slate-400 line-through'
+                                            : match ($row['side']) { 'above' => 'text-rose-600', 'below' => 'text-emerald-600', default => 'text-amber-600' };
+                                        $priceClass = $row['swept'] ? 'text-slate-400 line-through' : 'text-slate-800';
+                                    @endphp
+                                    <div class="flex items-center gap-2">
+                                        <div class="h-1.5 flex-1 rounded-full {{ $barClass }}" style="width:{{ max(8, $row['width']) }}%"></div>
+                                        <span class="w-14 flex-none text-right font-mono text-xs font-semibold {{ $priceClass }}">{{ $row['price'] }}</span>
+                                        <span class="w-12 flex-none text-right text-[10px] font-semibold {{ $roleClass }}">{{ $row['role'] }}</span>
+                                    </div>
+                                @endif
+                            @empty
+                                <div class="text-xs text-slate-400">No significant liquidity nearby</div>
+                            @endforelse
                         </div>
                     </div>
                 </div>
