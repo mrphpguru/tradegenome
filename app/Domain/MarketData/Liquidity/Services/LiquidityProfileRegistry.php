@@ -17,21 +17,26 @@ final class LiquidityProfileRegistry
 {
     private const COMMODITIES = ['NATURALGAS', 'CRUDEOIL', 'GOLD', 'SILVER', 'COPPER'];
 
+    /** Indices that trade on BSE (their index instrument lives under the BSE exchange). */
+    private const BSE_INDICES = ['SENSEX', 'BANKEX'];
+
     public function for(string $symbol): LiquidityProfile
     {
         $normalized = strtoupper(str_replace(' ', '', trim($symbol)));
 
-        return in_array($normalized, self::COMMODITIES, true)
-            ? $this->commodityFut($normalized)
-            : $this->index($normalized);
+        if (in_array($normalized, self::COMMODITIES, true)) {
+            return $this->commodityFut($normalized);
+        }
+
+        return $this->index($normalized, in_array($normalized, self::BSE_INDICES, true) ? Market::BSE : Market::NSE);
     }
 
-    private function index(string $symbol): LiquidityProfile
+    private function index(string $symbol, Market $market = Market::NSE): LiquidityProfile
     {
         return new LiquidityProfile(
             symbol: $symbol,
             assetClass: 'index',
-            market: Market::NSE,
+            market: $market,
             workingTimeframe: Timeframe::M5,
             enabledSources: LiquiditySourceType::phase1Defaults(),
             strengthWeights: $this->defaultWeights(),

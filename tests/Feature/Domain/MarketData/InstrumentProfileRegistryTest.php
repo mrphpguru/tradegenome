@@ -41,6 +41,14 @@ class InstrumentProfileRegistryTest extends TestCase
         $this->assertSame('commodity_fut', $this->registry->for('CRUDEOIL')->assetClass);
     }
 
+    public function test_sensex_is_a_bse_index(): void
+    {
+        $p = $this->registry->for('SENSEX');
+
+        $this->assertSame('index', $p->assetClass);
+        $this->assertSame(Market::BSE, $p->market); // BSE index instrument, not NSE
+    }
+
     public function test_unknown_symbol_degrades_to_the_index_template(): void
     {
         $p = $this->registry->for('SOMETHINGELSE');

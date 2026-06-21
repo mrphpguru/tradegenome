@@ -18,6 +18,9 @@ final class InstrumentProfileRegistry
     /** Known commodity-future underlyings (normalized). Everything else → index template. */
     private const COMMODITIES = ['NATURALGAS', 'CRUDEOIL', 'GOLD', 'SILVER', 'COPPER'];
 
+    /** Indices that trade on BSE (their index instrument lives under the BSE exchange). */
+    private const BSE_INDICES = ['SENSEX', 'BANKEX'];
+
     /** Explicitly recognised symbols (for has()). */
     private const KNOWN = ['NIFTY', 'BANKNIFTY', 'FINNIFTY', 'SENSEX', 'NATURALGAS', 'CRUDEOIL'];
 
@@ -25,9 +28,11 @@ final class InstrumentProfileRegistry
     {
         $normalized = $this->normalize($symbol);
 
-        return in_array($normalized, self::COMMODITIES, true)
-            ? $this->commodityFut($normalized)
-            : $this->index($normalized);
+        if (in_array($normalized, self::COMMODITIES, true)) {
+            return $this->commodityFut($normalized);
+        }
+
+        return $this->index($normalized, in_array($normalized, self::BSE_INDICES, true) ? Market::BSE : Market::NSE);
     }
 
     public function has(string $symbol): bool
@@ -40,13 +45,13 @@ final class InstrumentProfileRegistry
         return strtoupper(str_replace(' ', '', trim($symbol)));
     }
 
-    /** Low-ATR NSE index template (NIFTY, BANKNIFTY, …). */
-    private function index(string $symbol): InstrumentProfile
+    /** Low-ATR index template (NIFTY/BANKNIFTY on NSE, SENSEX/BANKEX on BSE). */
+    private function index(string $symbol, Market $market = Market::NSE): InstrumentProfile
     {
         return new InstrumentProfile(
             symbol: $symbol,
             assetClass: 'index',
-            market: Market::NSE,
+            market: $market,
             workingTimeframe: Timeframe::M5,
             atrPeriod: 14,
             atrPctileLookback: 60,

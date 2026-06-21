@@ -63,4 +63,41 @@ class InstrumentResolverIndexTest extends TestCase
     {
         $this->assertNull($this->resolve('DOESNOTEXIST'));
     }
+
+    public function test_commodity_resolves_to_the_nearest_non_expired_future(): void
+    {
+        // A non-charting COMDTY spot + three futures (one expired, two live).
+        $this->master(['exchange' => 'MCX', 'instrument_token' => '401', 'symbol' => 'NATURALGASCOM', 'name' => 'NATURALGAS', 'instrument_type' => 'COMDTY']);
+        $this->master(['exchange' => 'MCX', 'instrument_token' => 'EXPIRED', 'symbol' => 'NATURALGAS25MAY26FUT', 'name' => 'NATURALGAS', 'instrument_type' => 'FUTCOM', 'expiry_date' => '2026-05-25']);
+        $this->master(['exchange' => 'MCX', 'instrument_token' => 'FRONT', 'symbol' => 'NATURALGAS25JUN26FUT', 'name' => 'NATURALGAS', 'instrument_type' => 'FUTCOM', 'expiry_date' => '2026-06-25']);
+        $this->master(['exchange' => 'MCX', 'instrument_token' => 'NEXT', 'symbol' => 'NATURALGAS28JUL26FUT', 'name' => 'NATURALGAS', 'instrument_type' => 'FUTCOM', 'expiry_date' => '2026-07-28']);
+
+        $row = app(InstrumentResolver::class)->resolveInstrument(
+            'NATURALGAS', Market::MCX, CarbonImmutable::parse('2026-06-19'), 'smartapi',
+        );
+
+        $this->assertSame('FRONT', $row?->instrument_token); // nearest non-expired, not the spot or the expired/back month
+    }
+
+    public function test_bse_index_resolves_under_the_bse_exchange(): void
+    {
+        $this->master(['exchange' => 'BSE', 'instrument_token' => '99919000', 'symbol' => 'SENSEX', 'name' => 'SENSEX', 'instrument_type' => 'AMXIDX']);
+
+        $resolver = app(InstrumentResolver::class);
+        $now = CarbonImmutable::now();
+
+        $this->assertSame('99919000', $resolver->resolveInstrument('SENSEX', Market::BSE, $now, 'smartapi')?->instrument_token);
+        $this->assertNull($resolver->resolveInstrument('SENSEX', Market::NSE, $now, 'smartapi')); // wrong exchange → miss
+    }
+
+    public function test_commodity_skips_a_fully_expired_curve(): void
+    {
+        $this->master(['exchange' => 'MCX', 'instrument_token' => 'OLD', 'symbol' => 'CRUDEOIL18JUN26FUT', 'name' => 'CRUDEOIL', 'instrument_type' => 'FUTCOM', 'expiry_date' => '2026-06-18']);
+
+        $row = app(InstrumentResolver::class)->resolveInstrument(
+            'CRUDEOIL', Market::MCX, CarbonImmutable::parse('2026-06-19'), 'smartapi',
+        );
+
+        $this->assertNull($row); // the only contract expired before the reference
+    }
 }
