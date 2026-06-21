@@ -2,6 +2,7 @@
 
 namespace App\Domain\MarketData\Liquidity\DTOs;
 
+use App\Domain\MarketData\DTOs\OiMigrationView;
 use Carbon\CarbonImmutable;
 
 /**
@@ -29,4 +30,34 @@ final readonly class ChainLiquiditySnapshot
         public array $putWalls = [],
         public array $migrations = [],
     ) {}
+
+    /**
+     * Step-7 adapter — maps the full OiMigrationView to LE's narrow chain shape, reading
+     * only the OI walls (resistance/support by OI) and wall migrations. Pure mapping, no
+     * scoring or interpretation.
+     */
+    public static function fromMigrationView(OiMigrationView $view): self
+    {
+        $callWalls = $view->resistanceByOi
+            ->map(static fn ($s) => ['strike' => (float) $s->strike, 'oi' => (int) $s->curCe])
+            ->values()->all();
+
+        $putWalls = $view->supportByOi
+            ->map(static fn ($s) => ['strike' => (float) $s->strike, 'oi' => (int) $s->curPe])
+            ->values()->all();
+
+        $migrations = [];
+        foreach ([$view->structure->callWall, $view->structure->putWall] as $wall) {
+            if ($wall->shift !== null && (float) $wall->shift !== 0.0 && $wall->openStrike !== null && $wall->curStrike !== null) {
+                $migrations[] = [
+                    'side' => $wall->side,
+                    'from' => (float) $wall->openStrike,
+                    'to' => (float) $wall->curStrike,
+                    'shift' => (float) $wall->shift,
+                ];
+            }
+        }
+
+        return new self(capturedAt: $view->currentAt, callWalls: $callWalls, putWalls: $putWalls, migrations: $migrations);
+    }
 }

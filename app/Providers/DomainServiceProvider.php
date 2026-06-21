@@ -168,6 +168,43 @@ class DomainServiceProvider extends ServiceProvider
             ),
         );
 
+        // LE-1A · Liquidity Engine — sits below OE, orchestrates price + OI liquidity
+        // detection → freshness → scoring → barriers/map/context/event. Derive-on-read;
+        // consumes the MarketDataProvider seam + an option-chain snapshot provider.
+        $this->app->bind(
+            \App\Domain\MarketData\Liquidity\Contracts\ChainSnapshotProvider::class,
+            \App\Domain\MarketData\Liquidity\Providers\OiMigrationChainSnapshotProvider::class,
+        );
+        $this->app->singleton(
+            \App\Domain\MarketData\Liquidity\Services\LiquidityEngine::class,
+            fn ($app) => new \App\Domain\MarketData\Liquidity\Services\LiquidityEngine(
+                provider: $app->make(MarketDataProvider::class),
+                registry: $app->make(\App\Domain\MarketData\Liquidity\Services\LiquidityProfileRegistry::class),
+                chains: $app->make(\App\Domain\MarketData\Liquidity\Contracts\ChainSnapshotProvider::class),
+                inputsBuilder: $app->make(\App\Domain\MarketData\Liquidity\Services\LiquidityInputsBuilder::class),
+                priceDetectors: [
+                    $app->make(\App\Domain\MarketData\Liquidity\Detectors\PrevDayHighDetector::class),
+                    $app->make(\App\Domain\MarketData\Liquidity\Detectors\PrevDayLowDetector::class),
+                    $app->make(\App\Domain\MarketData\Liquidity\Detectors\SessionHighDetector::class),
+                    $app->make(\App\Domain\MarketData\Liquidity\Detectors\SessionLowDetector::class),
+                    $app->make(\App\Domain\MarketData\Liquidity\Detectors\SwingHighDetector::class),
+                    $app->make(\App\Domain\MarketData\Liquidity\Detectors\SwingLowDetector::class),
+                    $app->make(\App\Domain\MarketData\Liquidity\Detectors\RoundNumberDetector::class),
+                ],
+                oiDetectors: [
+                    $app->make(\App\Domain\MarketData\Liquidity\Detectors\OiCallWallDetector::class),
+                    $app->make(\App\Domain\MarketData\Liquidity\Detectors\OiPutWallDetector::class),
+                    $app->make(\App\Domain\MarketData\Liquidity\Detectors\OiMigrationZoneDetector::class),
+                ],
+                freshness: $app->make(\App\Domain\MarketData\Liquidity\Services\LiquidityFreshnessCalculator::class),
+                scorer: $app->make(\App\Domain\MarketData\Liquidity\Services\LiquidityScorer::class),
+                barriers: $app->make(\App\Domain\MarketData\Liquidity\Builders\BarrierBuilder::class),
+                map: $app->make(\App\Domain\MarketData\Liquidity\Builders\LiquidityMapBuilder::class),
+                context: $app->make(\App\Domain\MarketData\Liquidity\Builders\MarketContextBuilder::class),
+                events: $app->make(\App\Domain\MarketData\Liquidity\Builders\LiquidityEventBuilder::class),
+            ),
+        );
+
         // Active feed provider — chosen by config('brokerfeed.default'). Resolved
         // lazily (config read at first resolve, not at register) so the switch is
         // the single source of truth AND honors runtime config overrides (tests).
