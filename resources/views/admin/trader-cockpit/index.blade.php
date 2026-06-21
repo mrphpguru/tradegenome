@@ -50,42 +50,55 @@
 
             {{-- Header + Score --}}
             <div class="flex flex-wrap items-start justify-between gap-4">
+                {{-- Opportunity Name + Thesis — sourced from the Opportunity Engine (OE-1) --}}
                 <div>
                     <span class="text-xs font-semibold uppercase tracking-[0.14em] text-primary-600">Current Opportunity</span>
-                    <h2 class="mt-1 text-xl font-bold tracking-tight text-slate-900">Pullback Continuation</h2>
+                    <h2 class="mt-1 text-xl font-bold tracking-tight text-slate-900">{{ $opportunityName }}</h2>
+                    @if (! empty($opportunityThesis))
+                        <p class="mt-1 max-w-md text-sm leading-snug text-slate-500">{{ $opportunityThesis }}</p>
+                    @endif
                 </div>
+                {{-- Confidence — sourced from the Market State Engine (MSE-1A) --}}
+                @php
+                    $tierClasses = match ($marketStateTier ?? '—') {
+                        'High'   => 'bg-emerald-50 text-emerald-700 ring-emerald-200',
+                        'Medium' => 'bg-amber-50 text-amber-700 ring-amber-200',
+                        'Low'    => 'bg-slate-100 text-slate-600 ring-slate-200',
+                        default  => 'bg-slate-50 text-slate-400 ring-slate-200',
+                    };
+                @endphp
                 <div class="flex items-baseline gap-2">
-                    <span class="text-2xl font-bold leading-none text-primary-700">8.2</span>
+                    <span class="text-2xl font-bold leading-none text-primary-700">{{ $marketStateScore !== null ? number_format($marketStateScore, 1) : '—' }}</span>
                     <span class="text-sm font-semibold text-slate-400">/10</span>
-                    <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700 ring-1 ring-emerald-200">High</span>
+                    <span class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ring-1 {{ $tierClasses }}">{{ $marketStateTier ?? '—' }}@if (! empty($marketStatePercent)) · {{ $marketStatePercent }}%@endif</span>
                 </div>
             </div>
 
             {{-- Body: Evidence + Contributors side by side --}}
             <div class="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-3">
+                {{-- Evidence — the Opportunity Engine's factual observations (OE-1) --}}
                 <div class="lg:col-span-2">
                     <div class="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">Evidence</div>
                     <ul class="mt-1.5 space-y-1">
-                        <li class="flex items-center gap-2 text-sm text-slate-700">
-                            <span class="h-1.5 w-1.5 flex-none rounded-full bg-primary-400"></span>
-                            Morning breakout retested
-                        </li>
-                        <li class="flex items-center gap-2 text-sm text-slate-700">
-                            <span class="h-1.5 w-1.5 flex-none rounded-full bg-primary-400"></span>
-                            Support at 24,800 continues to hold
-                        </li>
-                        <li class="flex items-center gap-2 text-sm text-slate-700">
-                            <span class="h-1.5 w-1.5 flex-none rounded-full bg-primary-400"></span>
-                            Liquidity remains above price at 25,000
-                        </li>
+                        @forelse ($opportunityEvidence ?? [] as $evidenceLine)
+                            <li class="flex items-center gap-2 text-sm text-slate-700">
+                                <span class="h-1.5 w-1.5 flex-none rounded-full bg-primary-400"></span>
+                                {{ $evidenceLine }}
+                            </li>
+                        @empty
+                            <li class="text-sm text-slate-400">Not enough data yet</li>
+                        @endforelse
                     </ul>
                 </div>
+                {{-- Contributors — the Market State Engine's own evidence (MSE-1A) --}}
                 <div class="text-right">
                     <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Contributors</div>
                     <div class="mt-1.5 space-y-1">
-                        <div class="text-xs text-slate-600">Trend aligned <span class="font-mono font-medium text-emerald-600">+3</span></div>
-                        <div class="text-xs text-slate-600">Liquidity above <span class="font-mono font-medium text-emerald-600">+3</span></div>
-                        <div class="text-xs text-slate-600">Support holding <span class="font-mono font-medium text-emerald-600">+2</span></div>
+                        @forelse ($marketStateContributors ?? [] as $contributor)
+                            <div class="text-xs text-slate-600">{{ $contributor }}</div>
+                        @empty
+                            <div class="text-xs text-slate-400">Not enough data yet</div>
+                        @endforelse
                     </div>
                 </div>
             </div>
@@ -94,8 +107,10 @@
             <div class="mt-4 rounded-lg border border-slate-200 bg-slate-50/50 px-4 py-2.5">
                 <div class="flex items-center gap-0">
                     @php
+                        // Setup Lifecycle — current stage from the Opportunity Engine (OE-1);
+                        // empty string when there is no active opportunity (all nodes stay neutral).
                         $steps = ['Forming', 'Confirmed', 'Active', 'Expiring', 'Invalidated'];
-                        $current = 'Active';
+                        $current = $opportunityStage ?? '';
                     @endphp
                     @foreach ($steps as $step)
                         @php
@@ -129,9 +144,10 @@
 
             {{-- Pattern metadata bar --}}
             <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
-                <span>Pattern: <span class="font-semibold text-slate-700">Pullback Continuation</span></span>
+                {{-- Pattern + Reliability — Opportunity Engine (OE-1); Reliability is the trader's own record --}}
+                <span>Pattern: <span class="font-semibold text-slate-700">{{ $opportunityPattern }}</span></span>
                 <span class="text-slate-300">·</span>
-                <span>Reliability: <span class="font-semibold text-emerald-700">71% (84)</span></span>
+                <span>Reliability: <span class="font-semibold text-slate-700">{{ $opportunityReliability }}</span></span>
                 <span class="text-slate-300">·</span>
                 <span>Environment: <span class="font-semibold text-slate-700">{{ $marketStateLabel }}</span>@if (! empty($marketStateConfidence)) <span class="text-slate-400">· {{ $marketStateConfidence }}</span>@endif</span>
             </div>

@@ -60,6 +60,28 @@ final class MarketStatePresenter
         };
     }
 
+    /** Tier as a short display word for the confidence badge; "—" when insufficient. */
+    public function tierLabel(StateConfidenceTier $tier): string
+    {
+        return match ($tier) {
+            StateConfidenceTier::High => 'High',
+            StateConfidenceTier::Medium => 'Medium',
+            StateConfidenceTier::Low => 'Low',
+            StateConfidenceTier::Insufficient => '—',
+        };
+    }
+
+    /**
+     * The factual contributors behind the state — the engine's own evidence labels,
+     * which are already descriptive and vocab-guarded. Empty when unclassified.
+     *
+     * @return array<int, string>
+     */
+    public function contributors(MarketStateResult $result): array
+    {
+        return array_map(static fn ($evidence) => $evidence->label, $result->primary->evidence);
+    }
+
     /** The qualifier word beside the label; empty for a high-confidence read. */
     public function confidenceWord(StateConfidenceTier $tier): string
     {

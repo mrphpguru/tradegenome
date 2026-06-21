@@ -42,7 +42,25 @@ class TraderCockpitStateTest extends TestCase
 
         $this->get(route('trader-cockpit'))
             ->assertOk()
-            ->assertSee('Trend Day Up');
+            ->assertSee('Trend Day Up')
+            ->assertSee('High')                       // confidence tier from MSE
+            ->assertSee('Directional efficiency')      // a contributor = MSE evidence
+            ->assertDontSee('Trend aligned');          // old hardcoded contributor gone
+    }
+
+    public function test_current_opportunity_shows_oe_fields_for_a_trending_market(): void
+    {
+        $this->seedProvider('uptrend', 30);
+        $this->actingAs(User::factory()->create());
+
+        $this->get(route('trader-cockpit'))
+            ->assertOk()
+            ->assertSee('Pullback Continuation')          // OE opportunity name + pattern
+            ->assertSee('established up-trend')             // OE thesis (factual)
+            ->assertSee('Active')                           // OE lifecycle stage
+            ->assertSee('Not enough data yet')              // reliability — acting user has no record
+            ->assertDontSee('Morning breakout retested')    // old hardcoded evidence gone
+            ->assertDontSee('71% (84)');                    // old hardcoded reliability gone
     }
 
     public function test_current_opportunity_shows_range_day_for_a_range_market(): void

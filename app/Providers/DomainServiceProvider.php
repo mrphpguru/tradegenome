@@ -151,6 +151,23 @@ class DomainServiceProvider extends ServiceProvider
             ),
         );
 
+        // OE-1 · Opportunity Engine — sits above MSE, composes the environment with the
+        // trader's own record. Derive-on-read; binds the MarketDataProvider seam so its
+        // candle fetch matches MSE's. Selection is pure (DB-independent); reliability
+        // reads AnalyticsService only.
+        $this->app->singleton(
+            \App\Domain\MarketData\Opportunity\Services\OpportunityEngine::class,
+            fn ($app) => new \App\Domain\MarketData\Opportunity\Services\OpportunityEngine(
+                marketState: $app->make(\App\Domain\MarketData\Services\MarketStateEngine::class),
+                provider: $app->make(MarketDataProvider::class),
+                registry: $app->make(\App\Domain\MarketData\Services\InstrumentProfileRegistry::class),
+                featureSet: $app->make(\App\Domain\MarketData\Services\MarketFeatureSet::class),
+                detector: $app->make(\App\Domain\MarketData\Opportunity\Services\OpportunityDetector::class),
+                lifecycle: $app->make(\App\Domain\MarketData\Opportunity\Services\OpportunityLifecycle::class),
+                reliability: $app->make(\App\Domain\MarketData\Opportunity\Services\OpportunityReliabilityService::class),
+            ),
+        );
+
         // Active feed provider — chosen by config('brokerfeed.default'). Resolved
         // lazily (config read at first resolve, not at register) so the switch is
         // the single source of truth AND honors runtime config overrides (tests).

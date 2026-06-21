@@ -68,6 +68,37 @@ class MarketStatePresenterTest extends TestCase
         $this->assertNull($this->presenter->transitionLabel($this->makeResult(MarketState::Trending)));
     }
 
+    public function test_tier_label_per_tier(): void
+    {
+        $this->assertSame('High', $this->presenter->tierLabel(StateConfidenceTier::High));
+        $this->assertSame('Medium', $this->presenter->tierLabel(StateConfidenceTier::Medium));
+        $this->assertSame('Low', $this->presenter->tierLabel(StateConfidenceTier::Low));
+        $this->assertSame('—', $this->presenter->tierLabel(StateConfidenceTier::Insufficient));
+    }
+
+    public function test_contributors_map_to_engine_evidence_labels(): void
+    {
+        $reading = new MarketStateReading(
+            MarketState::Trending, StateDirection::Up, 0.9, 0.9, 9.0, StateConfidenceTier::High,
+            [new \App\Domain\MarketData\DTOs\StateEvidence('Net move 1.9× ATR over 20 bars', 0.3),
+                new \App\Domain\MarketData\DTOs\StateEvidence('Directional efficiency 0.71', 0.3)],
+        );
+        $result = new MarketStateResult(
+            'NIFTY', CarbonImmutable::now(), Timeframe::M5, $reading,
+            null, 0.0, null, null, null, MarketStateResult::VERSION,
+        );
+
+        $this->assertSame(
+            ['Net move 1.9× ATR over 20 bars', 'Directional efficiency 0.71'],
+            $this->presenter->contributors($result),
+        );
+    }
+
+    public function test_contributors_are_empty_for_unknown(): void
+    {
+        $this->assertSame([], $this->presenter->contributors($this->makeResult(MarketState::Unknown, reason: 'WARMUP')));
+    }
+
     public function test_confidence_word_per_tier(): void
     {
         $this->assertSame('', $this->presenter->confidenceWord(StateConfidenceTier::High));
