@@ -19,11 +19,19 @@ use Carbon\CarbonImmutable;
  * `strength` is the EFFECTIVE composite (= strengthIntrinsic × the freshness multiplier)
  * — the headline 0..1 number; `strengthIntrinsic` is the pre-freshness significance.
  *
+ * `metadata` carries source-specific RAW facts a detector preserves for later steps
+ * (e.g. OI size, an OI-migration's origin/destination/direction) — never an
+ * interpretation or score.
+ *
  * @param array<int, LiquiditySourceType> $contributingSources
+ * @param array<string, mixed> $metadata
  */
 final readonly class LiquidityZone
 {
-    /** @param array<int, LiquiditySourceType> $contributingSources */
+    /**
+     * @param array<int, LiquiditySourceType> $contributingSources
+     * @param array<string, mixed> $metadata
+     */
     public function __construct(
         public string $id,                       // deterministic: hash(source, priceBucket, tradingDate)
         public LiquiditySourceType $type,
@@ -44,6 +52,7 @@ final readonly class LiquidityZone
         public ZoneRole $role,
         public array $contributingSources,       // LiquiditySourceType[] when merged by confluence
         public StrengthBreakdown $breakdown,
+        public array $metadata = [],             // raw source-specific facts (e.g. OI size, migration origin/dest)
     ) {}
 
     public function isConsumed(): bool
