@@ -6,6 +6,7 @@ use App\Domain\MarketData\Contracts\MarketDataProvider;
 use App\Domain\MarketData\DTOs\Candle;
 use App\Domain\MarketData\DTOs\MarketInstrument;
 use App\Domain\MarketData\Enums\Timeframe;
+use App\Domain\MarketData\Models\InstrumentMaster;
 use Carbon\CarbonImmutable;
 
 /**
@@ -24,6 +25,19 @@ final class FakeMarketDataProvider implements MarketDataProvider
         CarbonImmutable $to,
         Timeframe $timeframe,
     ): array {
+        return array_values(array_filter(
+            $this->candles,
+            fn (Candle $c) => $c->timestamp->gte($from) && $c->timestamp->lte($to),
+        ));
+    }
+
+    public function candlesForRow(
+        InstrumentMaster $row,
+        CarbonImmutable $from,
+        CarbonImmutable $to,
+        Timeframe $timeframe,
+    ): array {
+        // The fake holds a single seeded series; reuse it for any row.
         return array_values(array_filter(
             $this->candles,
             fn (Candle $c) => $c->timestamp->gte($from) && $c->timestamp->lte($to),

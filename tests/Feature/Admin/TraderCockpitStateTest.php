@@ -86,6 +86,22 @@ class TraderCockpitStateTest extends TestCase
             ->assertDontSee('24,700');                       // old hardcoded swept level gone
     }
 
+    public function test_evaluates_against_the_last_candle_when_the_market_is_closed(): void
+    {
+        // Candles end Friday 15:25; "now" is the following Monday pre-open (market closed).
+        $friday = CarbonImmutable::create(2026, 6, 19, 15, 25, 0, 'Asia/Kolkata');
+        CarbonImmutable::setTestNow(CarbonImmutable::create(2026, 6, 22, 9, 0, 0, 'Asia/Kolkata'));
+        $candles = CandleSeriesFactory::uptrend(30, 100, 1, $friday->subMinutes(5 * 29));
+        $this->app->instance(MarketDataProvider::class, new FakeMarketDataProvider($candles));
+        $this->actingAs(User::factory()->create());
+
+        $this->get(route('trader-cockpit'))
+            ->assertOk()
+            ->assertSee('As of 19 Jun 2026 15:25')   // evaluation timestamp from the last candle
+            ->assertSee('Pullback Continuation')        // evaluated fresh at the last candle, not STALE
+            ->assertDontSee('No active setup');
+    }
+
     public function test_instrument_picker_drives_the_selected_symbol(): void
     {
         $this->app->instance(MarketDataProvider::class, new FakeMarketDataProvider([]));

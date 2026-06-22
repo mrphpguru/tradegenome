@@ -31,8 +31,28 @@
         {{-- Top bar --}}
         <div class="flex items-center justify-between gap-2">
             <a href="{{ route('markets') }}" class="inline-flex items-center gap-1 text-sm font-medium text-slate-400 transition hover:text-slate-700">‹ Markets</a>
-            <div class="flex items-center gap-2">
+            {{-- Symbol + live spot / future / intraday change --}}
+            <div class="flex items-center gap-3"
+                 x-data="cockpitQuote(@js(route('trader-cockpit.quote', ['symbol' => $cockpitSymbol])), @js(['spot' => $cockpitSpot ?? null, 'future' => $cockpitFuture ?? null, 'change' => $cockpitChange ?? null, 'pct' => $cockpitChangePct ?? null]))"
+                 x-init="start()">
                 <span class="text-lg font-bold tracking-tight text-slate-900">{{ $cockpitSymbol }}</span>
+                <div class="flex items-baseline gap-1.5">
+                    <span class="text-[9px] font-semibold uppercase tracking-wider text-slate-400">Spot</span>
+                    <span class="font-mono text-base font-bold text-slate-900" x-text="fmt(spot)"></span>
+                    <span class="text-xs font-semibold" :class="chgClass" x-show="change !== null" x-cloak
+                          x-text="sign + fmt(change) + ' (' + sign + fmt(pct) + '%)'"></span>
+                </div>
+                <button type="button" x-show="future !== null" x-cloak
+                        onclick="window.dispatchEvent(new CustomEvent('open-futures-curve'))"
+                        class="flex items-baseline gap-1.5 rounded px-1 transition hover:bg-slate-100"
+                        title="View all futures & basis">
+                    <span class="text-[9px] font-semibold uppercase tracking-wider text-slate-400">Fut</span>
+                    <span class="font-mono text-sm font-semibold text-slate-700" x-text="fmt(future)"></span>
+                    @if (! empty($cockpitFutureExpiry))
+                        <span class="text-[10px] font-medium text-slate-400">· {{ $cockpitFutureExpiry }}</span>
+                    @endif
+                    <svg class="h-3 w-3 self-center text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                </button>
                 <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
                     <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
                     LIVE
@@ -52,7 +72,12 @@
             <div class="flex flex-wrap items-start justify-between gap-4">
                 {{-- Opportunity Name + Thesis — sourced from the Opportunity Engine (OE-1) --}}
                 <div>
-                    <span class="text-xs font-semibold uppercase tracking-[0.14em] text-primary-600">Current Opportunity</span>
+                    <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span class="text-xs font-semibold uppercase tracking-[0.14em] text-primary-600">Current Opportunity</span>
+                        @if (! empty($cockpitAsOf))
+                            <span class="text-[10px] font-medium text-slate-400">As of {{ $cockpitAsOf }}</span>
+                        @endif
+                    </div>
                     <h2 class="mt-1 text-xl font-bold tracking-tight text-slate-900">{{ $opportunityName }}</h2>
                     @if (! empty($opportunityThesis))
                         <p class="mt-1 max-w-md text-sm leading-snug text-slate-500">{{ $opportunityThesis }}</p>
@@ -779,8 +804,94 @@
             <a href="{{ route('oi-terminal.replay') }}" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm hover:border-slate-300 hover:text-slate-900">Full timeline replay ›</a>
         </div>
 
-        {{-- ═══ LIQUIDITY-ON-CHART MODAL (LE) ═══ --}}
         <style>[x-cloak]{display:none!important}</style>
+
+        {{-- ═══ FUTURES-CURVE MODAL ═══ --}}
+        <div x-data="futuresCurveModal(@js(route('trader-cockpit.futures', ['symbol' => $cockpitSymbol])))"
+             @open-futures-curve.window="show()"
+             x-show="isOpen" x-cloak
+             class="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div class="absolute inset-0 bg-slate-900/50" @click="isOpen = false"></div>
+            <div class="relative z-10 w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
+                <div class="flex items-center justify-between border-b border-slate-100 px-5 py-3">
+                    <div class="text-sm font-semibold text-slate-900">{{ $cockpitSymbol }} Futures <span class="font-normal text-slate-400" x-show="spot !== null">· Spot <span x-text="fmt(spot)"></span></span></div>
+                    <button @click="isOpen = false" class="text-slate-400 transition hover:text-slate-700">✕</button>
+                </div>
+                <div class="p-4">
+                    <div x-show="loading" class="py-8 text-center text-sm text-slate-400">Loading futures…</div>
+                    <div x-show="!loading && !contracts.length" x-cloak class="py-8 text-center text-sm text-slate-400">No futures contracts found.</div>
+                    <table x-show="!loading && contracts.length" x-cloak class="w-full text-sm">
+                        <thead>
+                            <tr class="border-b border-slate-100 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                                <th class="py-2 text-left">Expiry</th>
+                                <th class="py-2 text-right">Price</th>
+                                <th class="py-2 text-right">Basis vs Spot</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template x-for="c in contracts" :key="c.expiry">
+                                <tr class="border-b border-slate-50">
+                                    <td class="py-2 font-medium text-slate-800" x-text="c.expiry"></td>
+                                    <td class="py-2 text-right font-mono font-semibold text-slate-900" x-text="fmt(c.price)"></td>
+                                    <td class="py-2 text-right">
+                                        <span class="font-mono font-semibold" :class="basisClass(c)" x-text="basisText(c)"></span>
+                                        <span class="ml-1 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase"
+                                              :class="c.basis > 0 ? 'bg-emerald-50 text-emerald-700' : (c.basis < 0 ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-500')"
+                                              x-text="basisLabel(c)"></span>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                    <p class="mt-3 text-[11px] leading-relaxed text-slate-400">Premium = contango (future above spot) · Discount = backwardation (future below spot).</p>
+                </div>
+            </div>
+        </div>
+
+        <script>
+            function cockpitQuote(url, init) {
+                return {
+                    url, spot: init.spot, future: init.future, change: init.change, pct: init.pct, timer: null,
+                    get sign() { return this.change > 0 ? '+' : (this.change < 0 ? '−' : ''); },
+                    get chgClass() { return this.change > 0 ? 'text-emerald-600' : (this.change < 0 ? 'text-rose-600' : 'text-slate-500'); },
+                    fmt(n) { return (n === null || n === undefined) ? '—' : Math.abs(Number(n)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },
+                    start() { this.poll(); this.timer = setInterval(() => this.poll(), 30000); },
+                    async poll() {
+                        try {
+                            const r = await fetch(this.url, { headers: { Accept: 'application/json' } });
+                            if (!r.ok) return;
+                            const d = await r.json();
+                            this.spot = d.spot; this.future = d.future; this.change = d.change; this.pct = d.pctChange;
+                        } catch (e) { /* keep last values */ }
+                    },
+                };
+            }
+
+            function futuresCurveModal(url) {
+                return {
+                    url, isOpen: false, loading: false, loaded: false, spot: null, contracts: [],
+                    async show() { this.isOpen = true; if (!this.loaded) await this.load(); },
+                    async load() {
+                        this.loading = true;
+                        try {
+                            const r = await fetch(this.url, { headers: { Accept: 'application/json' } });
+                            const d = await r.json();
+                            this.spot = d.spot; this.contracts = d.contracts || []; this.loaded = true;
+                        } catch (e) { this.contracts = []; } finally { this.loading = false; }
+                    },
+                    fmt(n) { return (n === null || n === undefined) ? '—' : Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },
+                    basisText(c) {
+                        if (c.basis === null || c.basis === undefined) return '—';
+                        const s = c.basis > 0 ? '+' : (c.basis < 0 ? '−' : '');
+                        return s + this.fmt(Math.abs(c.basis)) + ' (' + s + Math.abs(c.basisPct) + '%)';
+                    },
+                    basisClass(c) { return c.basis > 0 ? 'text-emerald-600' : (c.basis < 0 ? 'text-rose-600' : 'text-slate-500'); },
+                    basisLabel(c) { return c.basis > 0 ? 'Premium' : (c.basis < 0 ? 'Discount' : 'Flat'); },
+                };
+            }
+        </script>
+
+        {{-- ═══ LIQUIDITY-ON-CHART MODAL (LE) ═══ --}}
         <div x-data="liquidityChartModal(@js(route('trader-cockpit.liquidity', ['symbol' => $cockpitSymbol])), @js($cockpitSymbol))"
              @open-liquidity-chart.window="show($event.detail?.focus ?? null)"
              x-show="isOpen" x-cloak

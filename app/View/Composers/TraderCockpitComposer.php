@@ -4,6 +4,8 @@ namespace App\View\Composers;
 
 use App\Domain\MarketData\Liquidity\Services\LiquidityEngine;
 use App\Domain\MarketData\Opportunity\Services\OpportunityEngine;
+use App\Domain\MarketData\Services\CockpitQuoteAssembler;
+use App\Domain\MarketData\Services\MarketClock;
 use App\Domain\MarketData\Services\MarketStateEngine;
 use App\Livewire\Market\Support\LiquidityPresenter;
 use App\Livewire\Market\Support\MarketStatePresenter;
@@ -36,6 +38,8 @@ final class TraderCockpitComposer
         private readonly OpportunityPresenter $opportunityPresenter,
         private readonly LiquidityEngine $liquidity,
         private readonly LiquidityPresenter $liquidityPresenter,
+        private readonly CockpitQuoteAssembler $quotes,
+        private readonly MarketClock $clock,
     ) {}
 
     public function compose(View $view): void
@@ -50,16 +54,32 @@ final class TraderCockpitComposer
         ]);
 
         try {
-            $result = $this->engine->classify($symbol);
+            // LE-1C · evaluate against the latest candle when the market is closed (so a
+            // weekend doesn't read as STALE), real time when it's live. One anchor for all engines.
+            $asOf = $this->clock->evaluationTime($symbol);
+
+            $result = $this->engine->classify($symbol, $asOf);
             $classified = $result->primary->state->isClassified();
 
-            $opportunity = $this->opportunities->forInstrument((int) auth()->id(), $symbol);
+            $opportunity = $this->opportunities->forInstrument((int) auth()->id(), $symbol, $asOf);
             $op = $this->opportunityPresenter;
 
-            $liquidity = $this->liquidity->analyze($symbol);
+            $liquidity = $this->liquidity->analyze($symbol, $asOf);
             $lp = $this->liquidityPresenter;
 
+            $quote = $this->quotes->forSymbol($symbol, $asOf);
+
             $view->with([
+                // LE-1C · the evaluation timestamp shown on Card 1
+                'cockpitAsOf' => $asOf->setTimezone('Asia/Kolkata')->format('d M Y H:i'),
+
+                // Header quote (spot / future / intraday change / front expiry)
+                'cockpitSpot' => $quote->spot,
+                'cockpitFuture' => $quote->future,
+                'cockpitChange' => $quote->change,
+                'cockpitChangePct' => $quote->pctChange,
+                'cockpitFutureExpiry' => $quote->futureExpiry,
+
                 // MSE-1A · environment / confidence / contributors (MSE-owned)
                 'marketStateLabel' => $this->presenter->label($result),
                 'marketStateCaption' => $this->presenter->caption($result),
@@ -87,6 +107,14 @@ final class TraderCockpitComposer
             ]);
         } catch (Throwable) {
             $view->with([
+                'cockpitAsOf' => null,
+
+                'cockpitSpot' => null,
+                'cockpitFuture' => null,
+                'cockpitChange' => null,
+                'cockpitChangePct' => null,
+                'cockpitFutureExpiry' => null,
+
                 'marketStateLabel' => 'Not enough data yet',
                 'marketStateCaption' => null,
                 'marketStateConfidence' => 'not enough signal yet',
