@@ -5,9 +5,15 @@ namespace App\Http\Controllers;
 use App\Domain\MarketData\Contracts\MarketDataProvider;
 use App\Domain\MarketData\DTOs\Candle;
 use App\Domain\MarketData\DTOs\MarketInstrument;
+use App\Domain\MarketData\Liquidity\Contracts\ChainSnapshotProvider;
+use App\Domain\MarketData\Liquidity\Detectors\SwingHighDetector;
+use App\Domain\MarketData\Liquidity\Detectors\SwingLowDetector;
+use App\Domain\MarketData\Liquidity\DTOs\LiquidityInputs;
+use App\Domain\MarketData\Liquidity\DTOs\LiquidityProfile;
 use App\Domain\MarketData\Liquidity\DTOs\LiquidityResult;
 use App\Domain\MarketData\Liquidity\Enums\ZoneDirection;
 use App\Domain\MarketData\Liquidity\Services\LiquidityEngine;
+use App\Domain\MarketData\Liquidity\Services\LiquidityInputsBuilder;
 use App\Domain\MarketData\Liquidity\Services\LiquidityProfileRegistry;
 use App\Domain\MarketData\Liquidity\Support\LiquidityLabels;
 use Carbon\CarbonImmutable;
@@ -31,6 +37,7 @@ final class LiquidityChartController extends Controller
         private readonly MarketDataProvider $provider,
         private readonly LiquidityEngine $liquidity,
         private readonly LiquidityProfileRegistry $registry,
+        private readonly ChainSnapshotProvider $chains,
     ) {}
 
     public function __invoke(string $symbol): JsonResponse
@@ -43,13 +50,71 @@ final class LiquidityChartController extends Controller
 
         $candles = $this->candles($profile->symbol, $profile->market, $profile->workingTimeframe, $asOf);
         $result = $this->liquidity->analyze($symbol, $asOf);
+        $earliestVisible = $candles === [] ? 0 : $candles[0]['time'];
 
         return response()->json([
             'instrument' => $profile->symbol,
             'currentPrice' => $result->currentPrice ?: null,
             'candles' => $candles,
             'levels' => $this->levels($result),
+            'swings' => $this->swings($symbol, $profile, $asOf, $result, $earliestVisible),
         ]);
+    }
+
+    /**
+     * The swing-high (▼) / swing-low (▲) pivots that built the visible levels — re-run the
+     * detectors and keep pivots that (a) fall on the visible chart and (b) sit within the
+     * confluence tolerance of a displayed level. This is what makes a single level read as
+     * "swing high + swing low": price topped there on one bar and bottomed there on another.
+     *
+     * @return array<int, array{time: int, price: float, kind: string}>
+     */
+    private function swings(string $symbol, LiquidityProfile $profile, CarbonImmutable $asOf, LiquidityResult $result, int $earliestVisible): array
+    {
+        $detection = $this->provider->getCandles(new MarketInstrument($profile->symbol, $profile->market), $asOf->subDays(30), $asOf, $profile->workingTimeframe);
+        $detection = array_values(array_filter($detection, static fn (Candle $c) => $c->timestamp->lte($asOf)));
+        usort($detection, static fn (Candle $a, Candle $b) => $a->timestamp <=> $b->timestamp);
+        if ($detection === []) {
+            return [];
+        }
+
+        $inputs = (new LiquidityInputsBuilder)->build($detection, $this->chains->forInstrument($symbol, $asOf), $profile, $asOf);
+        $tol = max(1.0, $inputs->atr * $profile->mergeToleranceAtr);
+        $levelPrices = array_map(static fn ($z) => $z->price, $result->map->zones);
+
+        $markers = [];
+        $seen = [];
+        foreach ([['high', new SwingHighDetector], ['low', new SwingLowDetector]] as [$kind, $detector]) {
+            foreach ($detector->detect($inputs) as $pivot) {
+                if ($pivot->formedAt === null) {
+                    continue;
+                }
+                $t = $pivot->formedAt->getTimestamp();
+                if ($t < $earliestVisible) {
+                    continue; // off the visible chart
+                }
+                $nearLevel = false;
+                foreach ($levelPrices as $lp) {
+                    if (abs($pivot->price - $lp) <= $tol) {
+                        $nearLevel = true;
+                        break;
+                    }
+                }
+                if (! $nearLevel) {
+                    continue;
+                }
+                $key = $t.':'.$kind;
+                if (isset($seen[$key])) {
+                    continue;
+                }
+                $seen[$key] = true;
+                $markers[] = ['time' => $t, 'price' => round($pivot->price, 2), 'kind' => $kind];
+            }
+        }
+
+        usort($markers, static fn ($a, $b) => $a['time'] <=> $b['time']);
+
+        return $markers;
     }
 
     /**

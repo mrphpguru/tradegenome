@@ -916,6 +916,11 @@
                             </span>
                         </template>
                     </div>
+                    <p class="mt-2 text-[11px] leading-relaxed text-slate-400">
+                        <span class="font-semibold text-rose-500">▾ SH</span> = swing high (price topped here) ·
+                        <span class="font-semibold text-emerald-600">▴ SL</span> = swing low (bottomed here).
+                        When a level shows both, price reversed off it from both sides — a stronger level.
+                    </p>
                 </div>
             </div>
         </div>
@@ -955,6 +960,15 @@
                             const res = await fetch(this.url, { headers: { Accept: 'application/json' } });
                             const data = await res.json();
                             this.series.setData(data.candles || []);
+                            // Swing pivots that built the levels — ▼ swing high (topped here), ▲ swing low (bottomed here)
+                            const markers = (data.swings || []).map(s => ({
+                                time: s.time,
+                                position: s.kind === 'high' ? 'aboveBar' : 'belowBar',
+                                color: s.kind === 'high' ? '#f43f5e' : '#10b981',
+                                shape: s.kind === 'high' ? 'arrowDown' : 'arrowUp',
+                                text: s.kind === 'high' ? 'SH' : 'SL',
+                            })).sort((a, b) => a.time - b.time);
+                            this.series.setMarkers(markers);
                             this.levels = data.levels || [];
                             this.levels.forEach(l => this.lines.push(this.series.createPriceLine({
                                 price: l.price, color: l.color, lineWidth: l.width,

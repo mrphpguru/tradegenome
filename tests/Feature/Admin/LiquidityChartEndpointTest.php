@@ -39,9 +39,11 @@ class LiquidityChartEndpointTest extends TestCase
             'instrument', 'currentPrice',
             'candles' => [['time', 'open', 'high', 'low', 'close']],
             'levels' => [['price', 'title', 'label', 'color', 'width', 'swept']],
+            'swings',
         ]);
         $this->assertSame('NIFTY', $res->json('instrument'));
         $this->assertNotEmpty($res->json('candles'));
+        $this->assertIsArray($res->json('swings'));
     }
 
     public function test_rejects_an_unknown_symbol(): void
