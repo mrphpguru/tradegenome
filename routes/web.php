@@ -101,6 +101,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         ->middleware('verified')
         ->name('trader-cockpit');
 
+    // Liquidity-on-chart feed (JSON: recent candles + curated LE levels) for the cockpit modal.
+    Route::get('/trader-cockpit/liquidity/{symbol}', \App\Http\Controllers\LiquidityChartController::class)
+        ->middleware('verified')
+        ->name('trader-cockpit.liquidity');
+
     // Option History (MD-2 — PCR + max-pain over the EOD option-chain archive)
     Route::view('/option-history', 'admin.option-history.index')
         ->middleware('verified')

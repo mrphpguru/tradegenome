@@ -194,7 +194,12 @@
 
                     {{-- Liquidity Map — rendered from LiquidityMap rows (LE-1A) --}}
                     <div>
-                        <div class="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary-600">Liquidity Map</div>
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary-600">Liquidity Map</div>
+                            <button type="button"
+                                    onclick="window.dispatchEvent(new CustomEvent('open-liquidity-chart'))"
+                                    class="text-[10px] font-semibold text-primary-600 hover:text-primary-700">View on chart ›</button>
+                        </div>
                         <div class="mt-2 space-y-1">
                             @forelse ($liquidityMap as $row)
                                 @if ($row['marker'])
@@ -214,7 +219,8 @@
                                             : match ($row['side']) { 'above' => 'text-rose-600', 'below' => 'text-emerald-600', default => 'text-amber-600' };
                                         $priceClass = $row['swept'] ? 'text-slate-400 line-through' : 'text-slate-800';
                                     @endphp
-                                    <div class="flex items-center gap-2">
+                                    <div class="flex cursor-pointer items-center gap-2 rounded hover:bg-slate-50"
+                                         onclick="window.dispatchEvent(new CustomEvent('open-liquidity-chart', { detail: { focus: {{ (float) str_replace(',', '', $row['price']) }} } }))">
                                         <div class="h-1.5 flex-1 rounded-full {{ $barClass }}" style="width:{{ max(8, $row['width']) }}%"></div>
                                         <span class="w-14 flex-none text-right font-mono text-xs font-semibold {{ $priceClass }}">{{ $row['price'] }}</span>
                                         <span class="w-12 flex-none text-right text-[10px] font-semibold {{ $roleClass }}">{{ $row['role'] }}</span>
@@ -772,5 +778,99 @@
             <a href="{{ route('markets') }}" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm hover:border-slate-300 hover:text-slate-900">Market watch ›</a>
             <a href="{{ route('oi-terminal.replay') }}" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm hover:border-slate-300 hover:text-slate-900">Full timeline replay ›</a>
         </div>
+
+        {{-- ═══ LIQUIDITY-ON-CHART MODAL (LE) ═══ --}}
+        <style>[x-cloak]{display:none!important}</style>
+        <div x-data="liquidityChartModal(@js(route('trader-cockpit.liquidity', ['symbol' => $cockpitSymbol])), @js($cockpitSymbol))"
+             @open-liquidity-chart.window="show($event.detail?.focus ?? null)"
+             x-show="isOpen" x-cloak
+             class="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div class="absolute inset-0 bg-slate-900/50" @click="isOpen = false"></div>
+            <div class="relative z-10 w-full max-w-4xl overflow-hidden rounded-2xl bg-white shadow-2xl">
+                <div class="flex items-center justify-between border-b border-slate-100 px-5 py-3">
+                    <div class="text-sm font-semibold text-slate-900">{{ $cockpitSymbol }} · Liquidity on chart</div>
+                    <button @click="isOpen = false" class="text-slate-400 transition hover:text-slate-700">✕</button>
+                </div>
+                <div class="p-4">
+                    <div class="relative">
+                        <div x-ref="chart" class="h-[440px] w-full"></div>
+                        <div x-show="loading" class="absolute inset-0 flex items-center justify-center text-sm text-slate-400">Loading chart…</div>
+                        <div x-show="!loading && !levels.length" x-cloak class="absolute inset-0 flex items-center justify-center text-sm text-slate-400">No chart data available.</div>
+                    </div>
+                    <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                        <template x-for="l in levels" :key="l.title">
+                            <span class="inline-flex items-center gap-1.5">
+                                <span class="h-2 w-2 flex-none rounded-full" :style="`background:${l.color}`"></span>
+                                <span class="text-slate-600"><span class="font-semibold text-slate-800" x-text="l.title"></span><span x-show="l.label" x-text="' — ' + l.label"></span></span>
+                            </span>
+                        </template>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+        <script>
+            function liquidityChartModal(url, symbol) {
+                return {
+                    isOpen: false, loading: false, loaded: false, chart: null, series: null, levels: [], lines: [], url, symbol,
+                    async show(focus = null) {
+                        this.isOpen = true;
+                        await this.$nextTick();
+                        if (!this.chart) this.initChart();
+                        if (!this.loaded) await this.loadData();
+                        else this.chart.applyOptions({ width: this.$refs.chart.clientWidth });
+                        if (focus) this.flash(focus);
+                    },
+                    initChart() {
+                        const el = this.$refs.chart;
+                        this.chart = LightweightCharts.createChart(el, {
+                            width: el.clientWidth, height: 440,
+                            layout: { background: { color: '#ffffff' }, textColor: '#334155', fontSize: 11 },
+                            grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
+                            timeScale: { timeVisible: true, secondsVisible: false, borderColor: '#e2e8f0' },
+                            rightPriceScale: { borderColor: '#e2e8f0' },
+                            crosshair: { mode: 0 },
+                        });
+                        this.series = this.chart.addCandlestickSeries({
+                            upColor: '#10b981', downColor: '#ef4444', borderVisible: false,
+                            wickUpColor: '#10b981', wickDownColor: '#ef4444',
+                        });
+                        window.addEventListener('resize', () => this.chart && this.chart.applyOptions({ width: el.clientWidth }));
+                    },
+                    async loadData() {
+                        this.loading = true;
+                        try {
+                            const res = await fetch(this.url, { headers: { Accept: 'application/json' } });
+                            const data = await res.json();
+                            this.series.setData(data.candles || []);
+                            this.levels = data.levels || [];
+                            this.levels.forEach(l => this.lines.push(this.series.createPriceLine({
+                                price: l.price, color: l.color, lineWidth: l.width,
+                                lineStyle: l.swept ? 2 : 0, axisLabelVisible: true, title: l.title,
+                            })));
+                            if (data.currentPrice) this.series.createPriceLine({
+                                price: data.currentPrice, color: '#64748b', lineWidth: 1,
+                                lineStyle: 1, axisLabelVisible: true, title: 'Price',
+                            });
+                            this.chart.timeScale().fitContent();
+                            this.loaded = true;
+                        } catch (e) {
+                            this.levels = [];
+                        } finally {
+                            this.loading = false;
+                        }
+                    },
+                    flash(price) {
+                        const match = this.levels.findIndex(l => Math.abs(l.price - price) < 0.5);
+                        if (match >= 0 && this.lines[match]) {
+                            const lp = this.lines[match];
+                            lp.applyOptions({ lineWidth: 4 });
+                            setTimeout(() => lp.applyOptions({ lineWidth: this.levels[match].width }), 1200);
+                        }
+                    },
+                };
+            }
+        </script>
     </div>
 </x-app-layout>
