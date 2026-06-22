@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Domain\BrokerFeed\Contracts\BrokerSessionProvider;
+use App\Domain\BrokerFeed\Providers\KotakNeo\KotakNeoConnector;
 use App\Domain\MarketData\Services\OptionChainCaptureService;
 use Illuminate\Console\Command;
 
@@ -10,6 +11,12 @@ use Illuminate\Console\Command;
  * MD-2 forward capture. Snapshots the full nearest-expiry option chain for each
  * configured underlying whose market is open, via the live Kotak feed. Scheduled
  * every 5 min; needs a live broker session. --force ignores the market-hours gate.
+ *
+ * Self-healing: the Kotak sidecar session lapses daily and can drop mid-session, so
+ * if it's down at capture time this re-establishes it (hands-off when
+ * KOTAK_TOTP_SECRET is set) rather than skipping — a dropped session then costs at
+ * most one cycle, not an all-day gap. Live data is snapshot-only (no historical
+ * backfill), so every skipped cycle is data lost for good.
  */
 class CaptureOptionChainsCommand extends Command
 {
@@ -26,8 +33,8 @@ class CaptureOptionChainsCommand extends Command
         }
 
         // Capture is global reference data; any connected session can read quotes.
-        if (! $sessions->isConnected(auth()->id() ?? 0)) {
-            $this->error('No live broker session — skipping capture.');
+        if (! $sessions->isConnected(auth()->id() ?? 0) && ! $this->reconnect($sessions)) {
+            $this->error('No live broker session and reconnect failed — skipping capture.');
 
             return self::FAILURE;
         }
@@ -45,5 +52,29 @@ class CaptureOptionChainsCommand extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Try to re-establish a Kotak session in place. Only the Kotak feed self-heals
+     * this way (the live session lives in the sidecar); other providers just report
+     * disconnected. Returns true if a session is live afterward.
+     */
+    private function reconnect(BrokerSessionProvider $sessions): bool
+    {
+        if (config('brokerfeed.default') !== 'kotakneo') {
+            return false;
+        }
+
+        $this->warn('No live broker session — attempting reconnect…');
+
+        try {
+            app(KotakNeoConnector::class)->connect(userId: auth()->id());
+        } catch (\Throwable $e) {
+            $this->error('Reconnect failed: '.$e->getMessage());
+
+            return false;
+        }
+
+        return $sessions->isConnected(auth()->id() ?? 0);
     }
 }

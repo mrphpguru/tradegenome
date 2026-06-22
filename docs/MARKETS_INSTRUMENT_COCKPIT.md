@@ -200,6 +200,22 @@ Translator/Playbook/Decision-Quality deliberately not built.
 | Surface | route `/admin/markets/{instrument}` → `Livewire/Market/InstrumentCockpit` → `livewire/market/instrument-cockpit.blade.php`; index tiles in `LiveMarketWatch` now link in |
 | Tests | `MarketMatchServiceTest` (regime bucketing + cold-start), `InstrumentCockpitTest` (smoke + forbidden-vocab guard + toggle) — 5 green; full Analytics+Market suites 76 green |
 
+### 5b. SHIPPED (2026-06-16) — Simple section ③ + Pro view v1
+
+Continuing the Simple-view hierarchy and opening the Pro disclosure, **presentation
+only — one assembler payload, two depths** (§1); no new tables, derive-on-read.
+
+| Increment | What shipped |
+|---|---|
+| Full-width responsive shell | Cockpit moved off the narrow `max-w-xl` strip onto the app's standard `max-w-7xl` width; cards restyled to the light card family (the dark hero is gone). |
+| ③ **Your edge here** (Simple) | Per-direction record (Long / Short) in today's regime — avg-R, trade count, strength bar — read from `MarketMatchScore.byDirection`; gated on a real sample, honest empty lines when a direction is thin. |
+| **Pro view v1** | The `Simple | Pro` toggle now renders a real two-column **trader-left / market-right** layout (§2) instead of a placeholder. Shared sections extracted to `partials/cockpit/*` so both views reuse them. |
+| Focused option chain (Pro) | New `CockpitChainRow` on the payload + `InstrumentCockpitAssembler::chainFrom()` — ATM±5 strikes with CE/PE OI, ΔOI vs the day-open capture, and call/put-wall + ATM flags, from the same `OptionChainAnalytics::latestView` GPS already reads (one query, shared). Factual OI only — no interpretation. |
+| Tests | `InstrumentCockpitTest` now seeds a real warm NIFTY state (Trending Up; 4 long +1R / 2 short −1R) + ATM±5 strikes, asserting the edge section, the Pro layout, and the focused chain (incl. wall flags), all under the forbidden-vocab guard — 6 green; MarketData + Market suites 63 green. |
+
+Still deferred to Phase 2 (unchanged): ⑧ DEBRIEF, the deep ④ scorecard, ⑤ Structure
+Translator, ⑥ Playbook, and the 4-way edge (opt-buy / opt-sell).
+
 **Known MVP limitations (follow-ups):** (a) Match Score matches `Scope.symbol`
 *exactly*, so option/future contract symbols that aren't the bare underlying won't
 bucket yet — needs an underlying-extraction step. (b) Today's regime needs an

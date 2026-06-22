@@ -1,11 +1,12 @@
-<div wire:poll.30s class="mx-auto max-w-xl space-y-4 pb-12">
+<div wire:poll.30s class="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
     @php
         $m = $c->match;
         $coldStart = $m->isColdStart();
         $score = $m->score;
         $band = $score === null ? 'slate' : ($score >= 60 ? 'emerald' : ($score >= 40 ? 'amber' : 'rose'));
-        $arcColor = ['emerald' => 'text-emerald-400', 'amber' => 'text-amber-400', 'rose' => 'text-rose-400', 'slate' => 'text-slate-500'][$band];
-        $glow = ['emerald' => 'bg-emerald-500/10', 'amber' => 'bg-amber-500/10', 'rose' => 'bg-rose-500/10', 'slate' => 'bg-slate-500/10'][$band];
+        $arcColor = ['emerald' => 'text-emerald-500', 'amber' => 'text-amber-500', 'rose' => 'text-rose-500', 'slate' => 'text-slate-300'][$band];
+        $scoreColor = ['emerald' => 'text-emerald-600', 'amber' => 'text-amber-600', 'rose' => 'text-rose-600', 'slate' => 'text-slate-900'][$band];
+        $accentBar = ['emerald' => 'from-emerald-500/0 via-emerald-500/50 to-emerald-500/0', 'amber' => 'from-amber-500/0 via-amber-500/50 to-amber-500/0', 'rose' => 'from-rose-500/0 via-rose-500/50 to-rose-500/0', 'slate' => 'from-slate-300/0 via-slate-300/50 to-slate-300/0'][$band];
         $noTrade = $coldStart || ($score !== null && $score < 40);
         $circ = 263.894; // 2·π·42
         $offset = $score === null ? $circ : $circ * (1 - $score / 100);
@@ -17,6 +18,7 @@
             'Low' => 'bg-slate-50 text-slate-500 ring-slate-200',
             'Validating' => 'bg-amber-50 text-amber-700 ring-amber-200',
         ];
+        $base = 'livewire.market.partials.cockpit';
     @endphp
 
     {{-- Top bar --}}
@@ -40,177 +42,39 @@
     </div>
 
     @if ($this->view === 'pro')
-        <div class="rounded-2xl border border-dashed border-slate-300 bg-white px-4 py-12 text-center text-sm text-slate-500">
-            Pro view is a later phase. Switch back to Simple.
+        {{-- PRO — trader-left / market-right (§2). Density rises on the market side only. --}}
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-5 lg:items-start">
+            <div class="space-y-6 lg:col-span-2">
+                <div class="px-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">You</div>
+                @include($base.'.status-hero')
+                @include($base.'.edge-here')
+                @include($base.'.no-trade')
+            </div>
+            <div class="space-y-6 lg:col-span-3">
+                <div class="px-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">The market</div>
+                @include($base.'.market-gps')
+                @include($base.'.focused-chain')
+                @include($base.'.active-setups')
+            </div>
         </div>
     @else
-        {{-- ① YOUR STATUS TODAY — the dominant hero (User → Market) --}}
-        <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-6 shadow-xl shadow-slate-900/20">
-            <div class="pointer-events-none absolute -right-20 -top-20 h-52 w-52 rounded-full bg-primary-500/20 blur-3xl"></div>
-            <div class="pointer-events-none absolute -bottom-24 -left-16 h-52 w-52 rounded-full {{ $glow }} blur-3xl"></div>
-
-            <div class="relative">
-                <div class="flex items-center justify-between">
-                    <span class="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">Your status today</span>
-                    <span class="rounded-full bg-white/5 px-2.5 py-0.5 text-[11px] font-medium text-slate-300 ring-1 ring-white/10">{{ $m->regimeLabel ?? 'Environment forming' }}</span>
-                </div>
-
-                @if ($coldStart)
-                    <div class="mt-5">
-                        <div class="text-xl font-bold text-white">Building your profile</div>
-                        <p class="mt-1.5 text-sm text-slate-400">
-                            <span class="font-semibold text-slate-200">{{ $m->sampleSize }}</span> of {{ $m->needed }} trades in this market type before a Market Match appears.
-                        </p>
-                        <div class="mt-4 h-2 w-full overflow-hidden rounded-full bg-white/10">
-                            <div class="h-full rounded-full bg-gradient-to-r from-primary-500 to-primary-400 transition-all" style="width: {{ max(4, $progress) }}%"></div>
-                        </div>
-                    </div>
-                @else
-                    <div class="mt-5 flex items-center gap-5">
-                        <div class="relative h-28 w-28 flex-none">
-                            <svg viewBox="0 0 100 100" class="h-full w-full -rotate-90">
-                                <circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="8" class="text-white/10" />
-                                <circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round"
-                                    class="{{ $arcColor }} transition-all duration-700" stroke-dasharray="{{ $circ }}" stroke-dashoffset="{{ $offset }}" />
-                            </svg>
-                            <div class="absolute inset-0 flex flex-col items-center justify-center">
-                                <span class="text-3xl font-bold leading-none text-white">{{ $score }}</span>
-                                <span class="mt-0.5 text-[10px] font-medium uppercase tracking-wider text-slate-400">/ 100</span>
-                            </div>
-                        </div>
-                        <div class="min-w-0">
-                            <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary-300">Market Match</div>
-                            <p class="mt-1 text-sm leading-snug text-slate-300">
-                                Your record across <span class="font-semibold text-white">{{ $m->sampleSize }}</span> trades in this market type.
-                            </p>
-                            <div class="mt-2.5 flex flex-wrap gap-2 text-xs">
-                                @if ($m->winRate !== null)
-                                    <span class="rounded-lg bg-white/5 px-2 py-1 font-medium text-slate-200 ring-1 ring-white/10">{{ round($m->winRate * 100) }}% win</span>
-                                @endif
-                                @if ($m->avgR !== null)
-                                    <span class="rounded-lg bg-white/5 px-2 py-1 font-medium text-slate-200 ring-1 ring-white/10">{{ number_format($m->avgR, 2) }}R avg</span>
-                                @endif
-                            </div>
-                        </div>
-                    </div>
-                @endif
-
-                {{-- glass sub-cards --}}
-                <div class="mt-5 grid grid-cols-2 gap-3">
-                    <div class="rounded-2xl border border-white/10 bg-white/5 px-3 py-2.5">
-                        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Today's environment</div>
-                        <div class="mt-0.5 text-sm font-semibold text-white">{{ $m->regimeLabel ?? 'Not classified yet' }}</div>
-                    </div>
-                    <div class="rounded-2xl border border-white/10 bg-white/5 px-3 py-2.5">
-                        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Your record here</div>
-                        <div class="mt-0.5 text-sm font-semibold text-white">
-                            <span class="text-emerald-300">{{ $m->byDirection['long']['n'] }}</span> long
-                            · <span class="text-rose-300">{{ $m->byDirection['short']['n'] }}</span> short
-                        </div>
-                    </div>
-                </div>
+        {{-- SIMPLE — hero-dominant column + market/setups side rail; single stack on mobile. --}}
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:items-start">
+            <div class="space-y-6 lg:col-span-2">
+                @include($base.'.status-hero')
+                @include($base.'.no-trade')
+                @include($base.'.edge-here')
             </div>
-        </div>
-
-        {{-- ⑦ No-Trade analysis --}}
-        @if ($noTrade)
-            <div class="flex items-start gap-3 rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white p-4 shadow-sm">
-                <span class="mt-0.5 flex h-8 w-8 flex-none items-center justify-center rounded-full bg-amber-100 text-amber-600">⏸</span>
-                <div>
-                    <div class="text-sm font-bold text-amber-900">Standing aside is a position</div>
-                    <p class="mt-0.5 text-xs leading-relaxed text-amber-700">
-                        @if ($coldStart)
-                            Your record in this market type is limited (n={{ $m->sampleSize }}, need {{ $m->needed }}).
-                        @else
-                            Your past outcomes in this market type are low ({{ $score }}/100).
-                        @endif
-                        Waiting is a position you can log.
-                    </p>
-                </div>
+            <div class="space-y-6">
+                @include($base.'.market-gps')
+                @include($base.'.active-setups')
             </div>
-        @endif
-
-        {{-- ④ Worth watching now (lightweight Active Setups, tier-gated) --}}
-        @if (! empty($c->setups))
-            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                <div class="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">Worth watching now</div>
-                <ul class="mt-3 divide-y divide-slate-100">
-                    @foreach ($c->setups as $s)
-                        <li class="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0">
-                            <span class="flex items-center gap-2 text-sm font-medium text-slate-800">
-                                <span @class([
-                                    'h-2 w-2 rounded-full',
-                                    'bg-emerald-500' => $s->direction === 'bull',
-                                    'bg-rose-500' => $s->direction === 'bear',
-                                    'bg-slate-400' => $s->direction === 'neutral',
-                                ])></span>
-                                {{ $s->name }}
-                            </span>
-                            <span class="flex items-center gap-2">
-                                <span class="text-xs text-slate-400">{{ $dirLabel($s->direction) }}</span>
-                                <span class="rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ring-1 {{ $tierClass[$s->tier] ?? 'bg-slate-50 text-slate-500 ring-slate-200' }}">
-                                    {{ $s->tier === 'Validating' ? 'n='.$s->occurrences : $s->tier }}
-                                </span>
-                            </span>
-                        </li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
-
-        {{-- ① The market (GPS) — below the trader --}}
-        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div class="flex items-center justify-between">
-                <span class="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">The market</span>
-                @if ($c->gps)<span class="text-[11px] text-slate-400">as of {{ $c->gps->asOf->format('H:i') }}</span>@endif
-            </div>
-
-            @if ($c->gps)
-                <div class="mt-2 text-sm font-semibold text-slate-900">{{ $c->gps->headline }}</div>
-                <p class="mt-1 text-xs leading-relaxed text-slate-500">{{ $c->gps->summary }}</p>
-
-                {{-- level ladder --}}
-                <div class="mt-4 space-y-1.5">
-                    @if ($c->gps->callWall !== null)
-                        <div class="flex items-center justify-between rounded-xl border border-rose-100 bg-rose-50/70 px-3 py-2">
-                            <span class="flex items-center gap-2 text-xs font-medium text-rose-600"><span class="h-1.5 w-1.5 rounded-full bg-rose-400"></span> Call wall</span>
-                            <span class="font-mono text-sm font-semibold text-slate-800">{{ number_format($c->gps->callWall, 2) }}</span>
-                        </div>
-                    @endif
-                    @if ($c->gps->price !== null)
-                        <div class="flex items-center justify-between rounded-xl bg-slate-900 px-3 py-2.5 shadow-sm">
-                            <span class="text-xs font-semibold uppercase tracking-wide text-slate-400">Price</span>
-                            <span class="font-mono text-base font-bold text-white">{{ number_format($c->gps->price, 2) }}</span>
-                        </div>
-                    @endif
-                    @if ($c->gps->putWall !== null)
-                        <div class="flex items-center justify-between rounded-xl border border-emerald-100 bg-emerald-50/70 px-3 py-2">
-                            <span class="flex items-center gap-2 text-xs font-medium text-emerald-600"><span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span> Put wall</span>
-                            <span class="font-mono text-sm font-semibold text-slate-800">{{ number_format($c->gps->putWall, 2) }}</span>
-                        </div>
-                    @endif
-                </div>
-
-                <div class="mt-4 flex items-center gap-2 border-t border-slate-100 pt-3 text-xs">
-                    @if ($c->gps->maxPain !== null)
-                        <span class="rounded-lg bg-slate-50 px-2.5 py-1 text-slate-600">Max pain <span class="font-semibold text-slate-800">{{ number_format($c->gps->maxPain, 2) }}</span></span>
-                    @endif
-                    @if ($c->gps->pcr !== null)
-                        <span class="rounded-lg bg-slate-50 px-2.5 py-1 text-slate-600">PCR <span class="font-semibold text-slate-800">{{ number_format($c->gps->pcr, 2) }}</span></span>
-                    @endif
-                </div>
-            @else
-                <div class="mt-4 flex flex-col items-center justify-center rounded-xl bg-slate-50 px-4 py-8 text-center">
-                    <span class="text-2xl">📡</span>
-                    <p class="mt-2 text-xs text-slate-400">No market-data capture for {{ $c->symbol }} yet.</p>
-                </div>
-            @endif
-        </div>
-
-        {{-- Drill-downs --}}
-        <div class="flex flex-wrap items-center gap-2 px-1">
-            <a href="{{ route('oi-terminal') }}" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm transition hover:border-slate-300 hover:text-slate-900">OI terminal ›</a>
-            <a href="{{ route('markets') }}" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm transition hover:border-slate-300 hover:text-slate-900">Market watch ›</a>
         </div>
     @endif
+
+    {{-- Drill-downs --}}
+    <div class="flex flex-wrap items-center gap-2 px-1">
+        <a href="{{ route('oi-terminal') }}" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm transition hover:border-slate-300 hover:text-slate-900">OI terminal ›</a>
+        <a href="{{ route('markets') }}" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm transition hover:border-slate-300 hover:text-slate-900">Market watch ›</a>
+    </div>
 </div>
