@@ -17,6 +17,16 @@ use Carbon\CarbonImmutable;
  */
 final class InstrumentResolver
 {
+    /**
+     * Angel One's instrument type for a spot index ("Nifty 50", "Nifty Bank"). These
+     * are the rows that return historical candles; the bare-symbol index rows (e.g.
+     * symbol='NIFTY') are non-charting placeholders that return none.
+     */
+    private const INDEX_TYPE = 'AMXIDX';
+
+    /** Angel One's instrument type for a commodity future ("NATURALGAS25JUN26FUT"). */
+    private const FUTURE_TYPE = 'FUTCOM';
+
     public function __construct(private readonly NseOptionSymbolParser $parser) {}
 
     public function resolve(StrategyExecution $execution): ?InstrumentMaster
@@ -45,7 +55,7 @@ final class InstrumentResolver
             return $this->resolveOption($parsed, $source);
         }
 
-        return $this->resolveBySymbol($symbol, $market, $source);
+        return $this->resolveBySymbol($symbol, $market, $reference, $source);
     }
 
     private function resolveOption(ParsedSymbol $parsed, ?string $source = null): ?InstrumentMaster
@@ -61,8 +71,23 @@ final class InstrumentResolver
             ->first();
     }
 
-    private function resolveBySymbol(string $symbol, ?Market $market, ?string $source = null): ?InstrumentMaster
+    private function resolveBySymbol(string $symbol, ?Market $market, CarbonImmutable $reference, ?string $source = null): ?InstrumentMaster
     {
+        // A bare underlying (NIFTY, NATURALGAS, …) charts under a specific instrument,
+        // not the exact-symbol row (which is a non-charting placeholder or absent):
+        //   - an index → its AMXIDX spot instrument (keyed by `name`)
+        //   - a commodity → its nearest non-expired FUTCOM future (keyed by `name`)
+        // Equities have neither, so they fall through to the exact-symbol match.
+        $index = $this->resolveIndex($symbol, $market, $source);
+        if ($index !== null) {
+            return $index;
+        }
+
+        $future = $this->resolveActiveFuture($symbol, $market, $reference, $source);
+        if ($future !== null) {
+            return $future;
+        }
+
         $query = InstrumentMaster::query()
             ->where('is_active', true)
             ->where('symbol', $symbol)
@@ -73,6 +98,32 @@ final class InstrumentResolver
         }
 
         return $query->first();
+    }
+
+    /** The spot-index instrument for an index underlying, or null for non-index symbols. */
+    private function resolveIndex(string $symbol, ?Market $market, ?string $source = null): ?InstrumentMaster
+    {
+        return InstrumentMaster::query()
+            ->where('is_active', true)
+            ->where('instrument_type', self::INDEX_TYPE)
+            ->where('name', $symbol)
+            ->when($source !== null, fn ($q) => $q->where('source', $source))
+            ->when($market !== null, fn ($q) => $q->where('exchange', strtoupper($market->value)))
+            ->first();
+    }
+
+    /** The nearest non-expired commodity future for an underlying, or null for non-commodities. */
+    private function resolveActiveFuture(string $symbol, ?Market $market, CarbonImmutable $reference, ?string $source = null): ?InstrumentMaster
+    {
+        return InstrumentMaster::query()
+            ->where('is_active', true)
+            ->where('instrument_type', self::FUTURE_TYPE)
+            ->where('name', $symbol)
+            ->whereDate('expiry_date', '>=', $reference->toDateString())
+            ->when($source !== null, fn ($q) => $q->where('source', $source))
+            ->when($market !== null, fn ($q) => $q->where('exchange', strtoupper($market->value)))
+            ->orderBy('expiry_date') // front month — nearest non-expired
+            ->first();
     }
 
     /** Options trade in the F&O segment, not the cash one. */

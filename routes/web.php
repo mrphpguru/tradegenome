@@ -101,6 +101,21 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         ->middleware('verified')
         ->name('trader-cockpit');
 
+    // Liquidity-on-chart feed (JSON: recent candles + curated LE levels) for the cockpit modal.
+    Route::get('/trader-cockpit/liquidity/{symbol}', \App\Http\Controllers\LiquidityChartController::class)
+        ->middleware('verified')
+        ->name('trader-cockpit.liquidity');
+
+    // Live spot/future quote feed (JSON) polled by the cockpit header.
+    Route::get('/trader-cockpit/quote/{symbol}', \App\Http\Controllers\CockpitQuoteController::class)
+        ->middleware('verified')
+        ->name('trader-cockpit.quote');
+
+    // Futures-curve feed (JSON: all upcoming contracts + basis) for the cockpit header panel.
+    Route::get('/trader-cockpit/futures/{symbol}', \App\Http\Controllers\FuturesCurveController::class)
+        ->middleware('verified')
+        ->name('trader-cockpit.futures');
+
     // Option History (MD-2 — PCR + max-pain over the EOD option-chain archive)
     Route::view('/option-history', 'admin.option-history.index')
         ->middleware('verified')

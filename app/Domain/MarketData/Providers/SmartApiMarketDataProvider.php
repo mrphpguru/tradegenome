@@ -50,7 +50,10 @@ final class SmartApiMarketDataProvider implements MarketDataProvider
         Timeframe $timeframe,
     ): array {
         try {
-            $row = $this->resolver->resolveInstrument($instrument->symbol, $instrument->market, $from, 'smartapi');
+            // Resolve against the window END: for a commodity this selects the future that
+            // is live at the moment being charted (a contract that expired earlier in the
+            // window no longer serves history); for index/equity the reference is unused.
+            $row = $this->resolver->resolveInstrument($instrument->symbol, $instrument->market, $to, 'smartapi');
             if ($row === null) {
                 return [];
             }

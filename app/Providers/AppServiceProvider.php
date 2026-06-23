@@ -12,7 +12,9 @@ use App\Policies\ExecutionGroupPolicy;
 use App\Policies\ExecutionPolicy;
 use App\Policies\StrategyPolicy;
 use App\Policies\TradePolicy;
+use App\View\Composers\TraderCockpitComposer;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -29,5 +31,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(StrategyExecution::class, ExecutionPolicy::class);
         Gate::policy(ExecutionGroup::class,    ExecutionGroupPolicy::class);
         Gate::policy(ExecutionEvidence::class, EvidencePolicy::class);
+
+        // MSE-1A · the Trader's Cockpit reads its market state through this composer.
+        View::composer('admin.trader-cockpit.index', TraderCockpitComposer::class);
     }
 }

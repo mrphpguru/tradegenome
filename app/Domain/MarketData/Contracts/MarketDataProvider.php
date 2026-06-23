@@ -5,6 +5,7 @@ namespace App\Domain\MarketData\Contracts;
 use App\Domain\MarketData\DTOs\Candle;
 use App\Domain\MarketData\DTOs\MarketInstrument;
 use App\Domain\MarketData\Enums\Timeframe;
+use App\Domain\MarketData\Models\InstrumentMaster;
 use Carbon\CarbonImmutable;
 
 /**
@@ -23,6 +24,20 @@ interface MarketDataProvider
      */
     public function getCandles(
         MarketInstrument $instrument,
+        CarbonImmutable $from,
+        CarbonImmutable $to,
+        Timeframe $timeframe,
+    ): array;
+
+    /**
+     * Historical candles for an already-resolved instrument-master row (exchange + token
+     * known), bypassing symbol resolution. Used when the caller has the exact contract
+     * (e.g. a specific futures expiry on its own exchange). Same window semantics.
+     *
+     * @return array<int, Candle>
+     */
+    public function candlesForRow(
+        InstrumentMaster $row,
         CarbonImmutable $from,
         CarbonImmutable $to,
         Timeframe $timeframe,
