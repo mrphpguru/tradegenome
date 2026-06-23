@@ -1,22 +1,28 @@
-One Small Product Observation
+Produce the Phase 1 implementation-design package for Market Structure Coach.
 
-The weakest item now is:
+Do not generate code.
 
-Market Context
-54 pts above support
-146 pts below resistance
+Create four specifications:
 
-It reads like math.
+1. Execution Stamping Specification
+2. Archetype Registry Specification
+3. Salience Logging Specification
+4. Structure Event Taxonomy
 
-A trader thinks:
+For each specification provide:
 
-Support nearby
-Resistance farther away
+* Purpose
+* Data model
+* Lifecycle
+* Versioning strategy
+* Failure modes
+* Backward compatibility considerations
 
-or
+Design for:
 
-Closer to support than resistance
+* Laravel
+* MySQL
+* Existing TradeGenome execution architecture
+* Existing Instrument Cockpit architecture
 
-Don't change it now.
-
-Just note it for future wording refinement.
+Assume the canonical MSC, Archetype Engine, and Salience Engine documents are already approved.
