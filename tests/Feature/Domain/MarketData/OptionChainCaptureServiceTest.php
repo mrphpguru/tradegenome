@@ -23,6 +23,7 @@ class OptionChainCaptureServiceTest extends TestCase
 
     public function test_captures_full_chain_with_raw_oi_and_atm(): void
     {
+        config(['brokerfeed.providers' => ['kotakneo']]);   // exercise the Kotak provider
         $expiry = now()->addDays(5)->toDateString();
 
         // Front future (token F1) for the ATM reference at ~100.
@@ -61,6 +62,7 @@ class OptionChainCaptureServiceTest extends TestCase
 
         $registry = new ChainCaptureProviderRegistry(
             new KotakChainCaptureProvider(new KotakQuoteProvider(new KotakNeoSidecarClient('http://sidecar.test', 'shhh', 5))),
+            app(\App\Domain\MarketData\Providers\SmartApiChainCaptureProvider::class),
         );
         $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder);
 

@@ -117,6 +117,26 @@ final class SmartApiClient
         return $this->unwrapList($response, 'candles');
     }
 
+    /**
+     * Live market-data quote (LTP/OHLC/FULL). FULL mode carries opnInterest + tradeVolume,
+     * which the option-chain capture needs. `exchangeTokens` groups symbol tokens by SmartAPI
+     * exchange, e.g. ['NFO' => ['12345', …], 'MCX' => […]]. `data` is {fetched: [...], unfetched: [...]}.
+     *
+     * @param  array<string, array<int, string>>  $exchangeTokens
+     * @return array<string, mixed>
+     */
+    public function getMarketData(string $jwtToken, string $mode, array $exchangeTokens): array
+    {
+        $response = Http::withHeaders($this->authHeaders($jwtToken))
+            ->timeout(self::TIMEOUT)
+            ->post($this->url('/rest/secure/angelbroking/market/v1/quote/'), [
+                'mode'           => $mode,
+                'exchangeTokens' => $exchangeTokens,
+            ]);
+
+        return $this->unwrap($response, 'marketData');
+    }
+
     public function logout(string $jwtToken): void
     {
         Http::withHeaders($this->authHeaders($jwtToken))
