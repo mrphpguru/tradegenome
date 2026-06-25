@@ -126,6 +126,14 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         ->middleware('verified')
         ->name('capture-status');
 
+    // Data Explorer (warehouse inspection — raw "what we are saving", filterable)
+    Route::view('/data/captures', 'admin.data.captures')
+        ->middleware('verified')
+        ->name('data.captures');
+    Route::view('/data/candles', 'admin.data.candles')
+        ->middleware('verified')
+        ->name('data.candles');
+
     // OI Terminal (MD-3 — institutional OI-migration dark terminal, full-page Livewire)
     Route::get('/terminal', \App\Livewire\Market\OiTerminal::class)
         ->middleware('verified')

@@ -32,9 +32,7 @@ class ExecutionStateMachineTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider openCases
-     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('openCases')]
     public function test_open_gate(ExecutionStatus $status, bool $allowed): void
     {
         $execution = $this->execution($status);

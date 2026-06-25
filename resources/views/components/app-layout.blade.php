@@ -85,6 +85,18 @@
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3.75 12h3l2.25-6 4.5 12 2.25-6h4.5"/>',
                 ],
                 [
+                    'label'  => 'Captures Data',
+                    'href'   => route('data.captures'),
+                    'active' => request()->routeIs('data.captures'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M4 6h16M4 12h16M4 18h16M9 4v16"/>',
+                ],
+                [
+                    'label'  => 'Candles Data',
+                    'href'   => route('data.candles'),
+                    'active' => request()->routeIs('data.candles'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M7 8v8M7 5v2m0 9v2M17 6v9M17 3v3m0 9v3M6 8h2M16 6h2M6 16h2M16 15h2"/>',
+                ],
+                [
                     'label'  => 'Price Terminal',
                     'href'   => route('price-terminal'),
                     'active' => request()->routeIs('price-terminal'),
