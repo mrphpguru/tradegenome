@@ -40,6 +40,11 @@ final class PrimitiveBuilder
         $capturedAt = CarbonImmutable::parse($capture->captured_at);
         $baselinePresent = $baseline !== null;
 
+        $dte = $this->dte($capturedAt, $capture->expiry_date);
+        $maxPain = ChainMath::maxPain($rows);
+        $maxPainDistance = $maxPain !== null && $spot > 0.0 ? abs($spot - $maxPain) : null;
+        $pcr = ChainMath::pcr(array_sum(array_column($rows, 'pe')), array_sum(array_column($rows, 'ce')));
+
         if ($spot <= 0.0 || $rows === []) {
             $reasons['spot'] = $spot <= 0.0 ? 'missing_spot' : 'no_strikes';
 
@@ -134,6 +139,10 @@ final class PrimitiveBuilder
             putWallIntent: $putIntent,
             putWallDeltaOiRel: $putDelta,
             baselinePresent: $baselinePresent,
+            dte: $dte,
+            maxPain: $maxPain,
+            maxPainDistance: $maxPainDistance,
+            pcr: $pcr,
             primitivesVersion: $primitivesVersion,
             bandConfigVersion: $bandConfigVersion,
             reasons: $reasons,
@@ -251,6 +260,16 @@ final class PrimitiveBuilder
         return [$intent, $rel];
     }
 
+    /** Days to expiry of the active series, floored at 0; null when expiry is unknown. */
+    private function dte(CarbonImmutable $capturedAt, $expiryDate): ?int
+    {
+        if ($expiryDate === null) {
+            return null;
+        }
+
+        return max(0, (int) $capturedAt->startOfDay()->diffInDays(CarbonImmutable::parse($expiryDate)->startOfDay(), false));
+    }
+
     private function gapTrend(?float $gap, ?float $openGap): ?string
     {
         if ($gap === null || $openGap === null || $openGap <= 0.0) {
@@ -296,6 +315,8 @@ final class PrimitiveBuilder
             gap: null, gapMoneyness: null, gapTrendIntraday: null,
             callWallIntent: null, callWallDeltaOiRel: null, putWallIntent: null, putWallDeltaOiRel: null,
             baselinePresent: $baselinePresent,
+            dte: $this->dte($capturedAt, $capture->expiry_date),
+            maxPain: null, maxPainDistance: null, pcr: null,
             primitivesVersion: $primitivesVersion,
             bandConfigVersion: $bandConfigVersion,
             reasons: $reasons,

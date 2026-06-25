@@ -52,6 +52,11 @@ final class PrimitiveSet
         public readonly ?string $putWallIntent,
         public readonly ?float $putWallDeltaOiRel,
         public readonly bool $baselinePresent,
+        // full-chain context primitives the cascade reads (all derivable now)
+        public readonly ?int $dte,
+        public readonly ?float $maxPain,
+        public readonly ?float $maxPainDistance,
+        public readonly ?float $pcr,
         // version stamps
         public readonly string $primitivesVersion,
         public readonly string $bandConfigVersion,
@@ -93,6 +98,10 @@ final class PrimitiveSet
             'put_wall_intent' => $this->putWallIntent,
             'put_wall_delta_oi_rel' => $this->putWallDeltaOiRel,
             'baseline_present' => $this->baselinePresent,
+            'dte' => $this->dte,
+            'max_pain' => $this->maxPain,
+            'max_pain_distance' => $this->maxPainDistance,
+            'pcr' => $this->pcr,
             'primitives_version' => $this->primitivesVersion,
             'band_config_version' => $this->bandConfigVersion,
             'reasons' => $this->reasons,

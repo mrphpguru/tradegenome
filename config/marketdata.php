@@ -68,6 +68,22 @@ return [
                 'CRUDEOIL'   => ['m' => 0.05, 'm_max' => 0.08, 'min_side' => 4, 'theta_defend' => 0.40, 'theta_cover' => 0.40],
             ],
         ],
+
+        // Archetype classifier thresholds (WS3). The ArchetypeRegistry cascade references these
+        // by key; the config-lint test asserts every referenced key exists here. All values are
+        // EXPERIMENTAL / uncalibrated (architecture-review §3) — the zone bounds, concentration
+        // floor, mid-band and θ_pin are replaced by the calibration sweep before any archetype
+        // is surfaced. `thresholds_version` is stamped alongside the registry version.
+        'thresholds' => [
+            'version' => 'th-2026-06-25.0',
+            'zone_res' => 0.75,            // spotPos ≥ → price at resistance
+            'zone_sup' => 0.25,            // spotPos ≤ → price at support
+            'concentration_floor' => 0.40, // §3 clarity gate for intact roof/shelf
+            'mid_low' => 0.40,             // compression: spot sits mid-channel …
+            'mid_high' => 0.60,            // … between these bounds
+            'pin_dte_max' => 1,            // pinned only within 1 DTE of expiry
+            'theta_pin' => 0.005,          // |spot − maxPain| / spot < this → max-pain magnet
+        ],
     ],
 
     /*
