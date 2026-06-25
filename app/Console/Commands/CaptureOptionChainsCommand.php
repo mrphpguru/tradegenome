@@ -48,7 +48,10 @@ class CaptureOptionChainsCommand extends Command
         }
 
         foreach ($results as $r) {
-            $this->line(sprintf('  %-12s %-8s legs=%d strikes=%d', $r['underlying'], $r['status'], $r['legs'], $r['strikes']));
+            $this->line(sprintf(
+                '  %-12s %-8s legs=%d strikes=%d src=%s',
+                $r['underlying'], $r['status'], $r['legs'], $r['strikes'], $r['source'] ?? '—',
+            ));
         }
 
         return self::SUCCESS;

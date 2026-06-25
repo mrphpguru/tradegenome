@@ -3,9 +3,14 @@
 namespace Tests\Feature\Domain\MarketData;
 
 use App\Domain\BrokerFeed\Providers\KotakNeo\KotakNeoSidecarClient;
+use App\Domain\MarketData\Contracts\ChainCaptureProvider;
+use App\Domain\MarketData\DTOs\CapturedChain;
 use App\Domain\MarketData\Models\InstrumentMaster;
 use App\Domain\MarketData\Models\OptionChainCapture;
+use App\Domain\MarketData\Providers\KotakChainCaptureProvider;
 use App\Domain\MarketData\Providers\KotakQuoteProvider;
+use App\Domain\MarketData\Services\ChainCaptureProviderRegistry;
+use App\Domain\MarketData\Services\DailyBaselineRecorder;
 use App\Domain\MarketData\Services\MarketSession;
 use App\Domain\MarketData\Services\OptionChainCaptureService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -54,19 +59,20 @@ class OptionChainCaptureServiceTest extends TestCase
             return Http::response(['quotes' => $rows], 200);
         }]);
 
-        $service = new OptionChainCaptureService(
-            new KotakQuoteProvider(new KotakNeoSidecarClient('http://sidecar.test', 'shhh', 5)),
-            new MarketSession,
-            new \App\Domain\MarketData\Services\DailyBaselineRecorder,
+        $registry = new ChainCaptureProviderRegistry(
+            new KotakChainCaptureProvider(new KotakQuoteProvider(new KotakNeoSidecarClient('http://sidecar.test', 'shhh', 5))),
         );
+        $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder);
 
         $result = $service->captureUnderlying(['name' => 'TESTC', 'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx']);
 
         $this->assertSame('ok', $result['status']);
         $this->assertSame(6, $result['legs']);
         $this->assertSame(3, $result['strikes']);
+        $this->assertSame('kotak', $result['source']);
 
         $capture = OptionChainCapture::with('strikes')->firstOrFail();
+        $this->assertSame('kotak', $capture->source);
         $this->assertSame('TESTC', $capture->underlying);
         $this->assertSame($expiry, $capture->expiry_date->toDateString());
         $this->assertSame('100.0000', $capture->atm_strike);
@@ -79,5 +85,60 @@ class OptionChainCaptureServiceTest extends TestCase
         $this->assertSame(20, $atm->pe_oi);
         $this->assertSame('5.0000', $atm->ce_ltp);
         $this->assertSame(4, $atm->pe_volume);
+    }
+
+    public function test_fails_over_to_the_next_provider_and_stamps_its_source(): void
+    {
+        // Primary can't fill (returns null) → service falls over to the secondary and persists
+        // the capture tagged with the secondary's source. Proves per-underlying failover +
+        // dynamic provenance without needing a second real broker integration.
+        $down = new class implements ChainCaptureProvider
+        {
+            public function source(): string
+            {
+                return 'kotak';
+            }
+
+            public function captureChain(array $spec): ?CapturedChain
+            {
+                return null;
+            }
+        };
+
+        $up = new class implements ChainCaptureProvider
+        {
+            public function source(): string
+            {
+                return 'smartapi';
+            }
+
+            public function captureChain(array $spec): ?CapturedChain
+            {
+                return new CapturedChain(
+                    underlying: $spec['name'], segment: $spec['opt'], expiry: now()->addDays(3)->toDateString(),
+                    futureRef: 100.0, futureOi: 50, atm: 100.0,
+                    rows: [['strike' => 100.0, 'ce_oi' => 11, 'ce_ltp' => 1.0, 'ce_volume' => 2, 'pe_oi' => 22, 'pe_ltp' => 2.0, 'pe_volume' => 3]],
+                    quotedLegs: 2, status: 'ok',
+                );
+            }
+        };
+
+        $registry = new class($down, $up) extends ChainCaptureProviderRegistry
+        {
+            public function __construct(private readonly ChainCaptureProvider $a, private readonly ChainCaptureProvider $b) {}
+
+            public function ordered(): array
+            {
+                return [$this->a, $this->b];
+            }
+        };
+
+        $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder);
+
+        $result = $service->captureUnderlying(['name' => 'NIFTY', 'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse']);
+
+        $this->assertSame('ok', $result['status']);
+        $this->assertSame('smartapi', $result['source']);
+        $this->assertSame('smartapi', OptionChainCapture::firstOrFail()->source);
     }
 }
