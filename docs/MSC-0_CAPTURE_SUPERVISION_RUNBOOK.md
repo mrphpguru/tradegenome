@@ -61,6 +61,12 @@ Bring it up and validate:
 2. **Kotak sidecar** — `cd sidecar && .venv/Scripts/uvicorn main:app --host 127.0.0.1 --port 8765 --ws none` (or run the whole stack with `composer dev:kotak`, which also starts `schedule:work`).
 3. **Scheduler** — `php artisan schedule:work` (keep the window open) **or** a Windows Task Scheduler task running `schedule:run` every minute.
 
+**One-shot warm-up (run this once at boot, before the open):**
+- `php artisan feed:ensure` → brings **every configured provider** (`brokerfeed.providers`,
+  e.g. `kotakneo,smartapi`) live, **retrying** so a sidecar that is still booting recovers on
+  its own instead of needing a manual second start. Idempotent; safe to re-run. Also scheduled
+  at **08:50 IST** on weekdays. Exit 0 = at least one provider live.
+
 **Validation commands & expected output:**
 - `php artisan kotak:status` → session **connected** (re-run `php artisan kotak:connect` if not; hands-off when `KOTAK_TOTP_SECRET` is set).
 - `php artisan schedule:list` → `market:capture-chains` shows a near-term **Next Due**.
@@ -70,6 +76,24 @@ Bring it up and validate:
 > **Future-production note:** the sidecar and `schedule:run` should be OS-supervised services
 > (Windows Service / NSSM, or systemd on Linux) with auto-restart, not a manual terminal. On this
 > dev box they are manual — which is the single biggest continuity risk (§5).
+
+### 3.1 · Unattended auto-start (removes the manual morning start)
+
+The "had to start capture twice this morning" symptom is a cold-boot ordering problem: the 5-min
+scheduler fires before the sidecar/login is ready. Two fixes, in order of permanence:
+
+1. **`feed:ensure` retries through the cold window.** Because it retries with backoff, a single
+   run at boot waits out the sidecar coming up — no second manual start. Wire it to run on login.
+2. **Supervise the processes so they auto-start on boot** (the real fix). On this Windows host,
+   create three **Task Scheduler** tasks (Trigger: *At log on* / *At startup*; *Restart on failure*):
+   - **Sidecar** — `…\sidecar\.venv\Scripts\uvicorn.exe main:app --host 127.0.0.1 --port 8765 --ws none` (Start in `…\sidecar`).
+   - **Scheduler** — `php artisan schedule:work` (or a 1-minute `schedule:run` task).
+   - **Warm-up** — `php artisan feed:ensure` (one-shot, depends on the sidecar task; the 08:50
+     scheduled run is the backstop).
+
+   Linux/hosted target: the sidecar + `schedule:run` become **systemd** units (`Restart=always`),
+   `feed:ensure` an `ExecStartPost` or a `@reboot`/pre-open cron. Once supervised, a reboot
+   restores the full stack with **zero** manual steps — satisfying §10's reboot-survival bar.
 
 ---
 
@@ -202,6 +226,7 @@ When all four hold, Gate 0 is cleared and MSC Phase 1 may proceed per §9.
 
 | Need | Command |
 |---|---|
+| Warm all feeds (boot) | `php artisan feed:ensure` |
 | Is the session up? | `php artisan kotak:status` |
 | Reconnect session | `php artisan kotak:connect` |
 | Is capture fresh? | `php artisan market:capture-status` |

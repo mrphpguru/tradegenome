@@ -14,6 +14,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Feed provider priority (warm-up + future quote failover)
+    |--------------------------------------------------------------------------
+    | Ordered list the warm-up (`feed:ensure`) brings up before market open and
+    | that the planned FailoverQuoteProvider will try in turn — first that
+    | connects is primary, so capture survives one provider being down. Defaults
+    | to just the active provider. Set e.g. BROKER_FEED_PROVIDERS=kotakneo,smartapi
+    | on the capture host. Unconfigured providers are skipped, not failed.
+    */
+    'providers' => array_values(array_unique(array_filter(array_map(
+        'trim',
+        explode(',', (string) env('BROKER_FEED_PROVIDERS', (string) env('BROKER_FEED_DEFAULT', 'smartapi'))),
+    )))),
+
+    /*
+    |--------------------------------------------------------------------------
     | Kotak Neo (via Python sidecar)
     |--------------------------------------------------------------------------
     | When BROKER_FEED_DEFAULT=kotakneo, the execution + session contracts bind
