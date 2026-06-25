@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>OI Development — representation mockup (MK-1)</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1d212b; --ink:#e7ebf2; --mut:#8b93a3;
+    --line:#272c37; --spot:#f2c14e;
+    --write:#3b82f6;   /* writers adding = defending */
+    --cover:#9aa3b2;   /* writers covering = abandoning */
+    --res:#ef5350;     /* call / resistance */
+    --sup:#26a69a;     /* put / support */
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,Segoe UI,Roboto,Arial,sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 20px 80px}
+  h1{font-size:20px;margin:0 0 2px}
+  .sub{color:var(--mut);margin:0 0 4px}
+  .ctx{color:var(--mut);font-size:12.5px;margin:0 0 22px}
+  .ctx b{color:var(--ink)}
+  .grid{display:grid;gap:18px;grid-template-columns:1fr 1fr}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  .card.full{grid-column:1/-1}
+  .ttl{display:flex;align-items:baseline;gap:10px;margin:0 0 2px}
+  .ttl h2{font-size:14.5px;margin:0;letter-spacing:.2px}
+  .ttl .q{color:var(--mut);font-size:12px}
+  .ttl .layer{margin-left:auto;color:var(--mut);font-size:11px;border:1px solid var(--line);border-radius:99px;padding:1px 9px}
+  .note{color:var(--mut);font-size:11.5px;margin:10px 0 0}
+
+  /* ---------- Layer 1: battlefield ladder ---------- */
+  .ladder{margin-top:12px}
+  .lbl{font-size:11px;letter-spacing:.6px;color:var(--mut);text-transform:uppercase;margin:6px 0}
+  .lbl.res{color:var(--res)} .lbl.sup{color:var(--sup)}
+  .row{display:grid;grid-template-columns:60px 1fr 120px;align-items:center;gap:10px;padding:3px 0}
+  .stk{font-variant-numeric:tabular-nums;text-align:right;color:var(--ink);font-weight:600}
+  .bar{height:18px;border-radius:4px;position:relative;background:#222732}
+  .bar > i{display:block;height:100%;border-radius:4px}
+  .bar.res > i{background:linear-gradient(90deg,#5a2120,var(--res))}
+  .bar.sup > i{background:linear-gradient(90deg,#10403a,var(--sup))}
+  .bar span{position:absolute;right:8px;top:0;line-height:18px;font-size:11px;color:#fff;opacity:.9;font-variant-numeric:tabular-nums}
+  .delta{font-size:11.5px;display:flex;align-items:center;gap:6px}
+  .pill{font-size:10px;padding:1px 7px;border-radius:99px;white-space:nowrap}
+  .pill.w{background:rgba(59,130,246,.16);color:#8fb6ff}
+  .pill.c{background:rgba(154,163,178,.14);color:#c2c9d6}
+  .spotrow{display:flex;align-items:center;gap:10px;margin:8px 0;color:var(--spot);font-weight:600}
+  .spotrow .ln{flex:1;height:0;border-top:1px dashed var(--spot);opacity:.6}
+  .tag{margin-left:6px;font-size:10px;color:var(--mut)}
+
+  /* ---------- legend ---------- */
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;font-size:11.5px;color:var(--mut)}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+
+  /* ---------- Layer 3: heatmap ---------- */
+  table.heat{border-collapse:collapse;margin-top:12px;width:100%;font-variant-numeric:tabular-nums}
+  table.heat th{font-size:11px;color:var(--mut);font-weight:500;padding:4px 6px}
+  table.heat td{padding:0;text-align:center}
+  .cell{height:26px;border-radius:3px;font-size:10px;color:rgba(255,255,255,.85);display:flex;align-items:center;justify-content:center;margin:1px}
+  .axisstk{font-size:11px;color:var(--mut);text-align:right;padding-right:8px;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>OI development — how to represent it for a decision</h1>
+  <p class="sub">NIFTY · spot <b style="color:var(--spot)">24,850</b> · weekly expiry · mockup data</p>
+  <p class="ctx">Three layers of one idea: <b>don't draw 200 strikes — draw the ~4 walls and their motion.</b>
+     Color encodes <b style="color:#8fb6ff">writers adding (defending)</b> vs <b style="color:#c2c9d6">writers covering (abandoning)</b>.
+     Copy stays factual per MK-1 §0 — the picture is sharp, the words don't say "go short".</p>
+
+  <div class="grid">
+
+    <!-- LAYER 1 -->
+    <div class="card">
+      <div class="ttl"><h2>① The Battlefield</h2><span class="q">where is support / resistance — now</span><span class="layer">Layer 1</span></div>
+
+      <div class="ladder">
+        <div class="lbl res">Resistance · call writers</div>
+        <div id="resRows"></div>
+
+        <div class="spotrow"><span>24,850</span><span class="ln"></span><span class="tag">SPOT</span></div>
+
+        <div id="supRows"></div>
+        <div class="lbl sup">Support · put writers</div>
+      </div>
+
+      <div class="legend">
+        <span><i style="background:var(--res)"></i>Call OI (ceiling)</span>
+        <span><i style="background:var(--sup)"></i>Put OI (floor)</span>
+        <span><i style="background:var(--write)"></i>adding = defending</span>
+        <span><i style="background:var(--cover)"></i>covering = leaving</span>
+      </div>
+      <p class="note">Bar length = OI. The pill is the decision signal: <b>who is defending</b> = ΔOI paired with where price is.</p>
+    </div>
+
+    <!-- LAYER 2 -->
+    <div class="card">
+      <div class="ttl"><h2>② Wall Migration</h2><span class="q">are they moving — through the week</span><span class="layer">Layer 2</span></div>
+      <svg id="mig" viewBox="0 0 520 320" width="100%" style="margin-top:12px"></svg>
+      <p class="note">The view no broker shows: resistance drifting <b>down</b> toward a <b>held</b> floor = the squeeze forming. 4 lines, not 200 cells.</p>
+    </div>
+
+    <!-- LAYER 3 -->
+    <div class="card full">
+      <div class="ttl"><h2>③ OI Heatmap</h2><span class="q">the proof / drill-down — strike × day</span><span class="layer">Layer 3</span></div>
+      <div id="heat"></div>
+      <p class="note">Dense on purpose — this is the <b>verify</b> view, never the landing view. Bright bands = walls; a band sliding row-to-row = migration (same story as ②, full resolution).</p>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------------- mock data ---------------- */
+const SPOT = 24850;
+// side: 'res' (call), 'sup' (put). state: 'w' adding/defending, 'c' covering. oi in Cr.
+const resistance = [
+  {stk:25200, oi:0.6, d:'+0.1', state:'w'},
+  {stk:25100, oi:0.9, d:'+0.3', state:'w'},
+  {stk:25000, oi:1.2, d:'+0.4', state:'w', hard:true},
+  {stk:24900, oi:0.4, d:'-0.2', state:'c'},
+];
+const support = [
+  {stk:24800, oi:0.3, d:'+0.0', state:'w'},
+  {stk:24700, oi:0.9, d:'+0.3', state:'w', hard:true},
+  {stk:24600, oi:0.7, d:'+0.1', state:'w'},
+  {stk:24500, oi:1.1, d:'+0.2', state:'w'},
+];
+const maxOI = 1.2;
+
+function rowHTML(r, side){
+  const pct = Math.round(r.oi/maxOI*100);
+  const moving = r.state==='w' ? 'adding' : 'covering';
+  const arrow  = r.d.startsWith('-') ? '↓' : (r.d==='+0.0' ? '→' : '↑');
+  const hard = r.hard ? ` · ${side==='res'?'ceiling':'floor'}` : '';
+  return `<div class="row">
+    <div class="stk">${r.stk.toLocaleString()}</div>
+    <div class="bar ${side}"><i style="width:${pct}%"></i><span>${r.oi.toFixed(1)} Cr</span></div>
+    <div class="delta">${arrow} <span class="pill ${r.state}">${moving} ${r.d}${hard}</span></div>
+  </div>`;
+}
+document.getElementById('resRows').innerHTML = resistance.map(r=>rowHTML(r,'res')).join('');
+document.getElementById('supRows').innerHTML = support.map(r=>rowHTML(r,'sup')).join('');
+
+/* ---------------- Layer 2: migration ---------------- */
+const days = ['Mon','Tue','Wed','Thu','Fri'];
+const lines = [
+  {name:'Call wall', color:'var(--res)', pts:[25000,25000,25000,24950,24900], dash:false},
+  {name:'2nd call',  color:'var(--res)', pts:[25100,25100,25150,25100,25100], dash:true},
+  {name:'Spot',      color:'var(--spot)',pts:[24950,24900,24880,24850,24850], dash:false, spot:true},
+  {name:'Put wall',  color:'var(--sup)', pts:[24700,24700,24700,24700,24700], dash:false},
+  {name:'2nd put',   color:'var(--sup)', pts:[24500,24500,24550,24600,24600], dash:true},
+];
+(function(){
+  const W=520,H=320, L=44,R=70,T=14,B=26;
+  const yMin=24400,yMax=25250;
+  const x=i=> L + i*(W-L-R)/(days.length-1);
+  const y=v=> T + (yMax-v)/(yMax-yMin)*(H-T-B);
+  let s='';
+  // gridlines
+  for(let g=24400;g<=25200;g+=200){
+    s+=`<line x1="${L}" y1="${y(g)}" x2="${W-R}" y2="${y(g)}" stroke="var(--line)"/>`;
+    s+=`<text x="${L-6}" y="${y(g)+3}" fill="var(--mut)" font-size="10" text-anchor="end">${g}</text>`;
+  }
+  days.forEach((d,i)=> s+=`<text x="${x(i)}" y="${H-8}" fill="var(--mut)" font-size="10" text-anchor="middle">${d}</text>`);
+  // lines
+  lines.forEach(ln=>{
+    const dpath = ln.pts.map((v,i)=>`${i?'L':'M'}${x(i)},${y(v)}`).join(' ');
+    s+=`<path d="${dpath}" fill="none" stroke="${ln.color}" stroke-width="${ln.spot?2:2.4}" ${ln.dash?'stroke-dasharray="4 4"':''} opacity="${ln.dash?.65:1}"/>`;
+    ln.pts.forEach((v,i)=> s+=`<circle cx="${x(i)}" cy="${y(v)}" r="${ln.spot?2:2.8}" fill="${ln.color}"/>`);
+    const last=ln.pts.length-1;
+    s+=`<text x="${x(last)+6}" y="${y(ln.pts[last])+3}" fill="${ln.color}" font-size="9.5">${ln.name}</text>`;
+  });
+  document.getElementById('mig').innerHTML=s;
+})();
+
+/* ---------------- Layer 3: heatmap ---------------- */
+(function(){
+  // strikes high->low; value = combined OI weight 0..1 by day
+  const strikes=[25200,25100,25000,24900,24800,24700,24600,24500];
+  // [Mon..Fri] intensity per strike (mock: call wall fading down, put wall steady/rising)
+  const data={
+    25200:[.4,.4,.5,.4,.4], 25100:[.6,.7,.8,.7,.7], 25000:[.9,.9,.95,.7,.5],
+    24900:[.3,.3,.3,.55,.7], 24800:[.2,.2,.25,.2,.2], 24700:[.7,.72,.7,.7,.72],
+    24600:[.45,.45,.5,.6,.6], 24500:[.85,.85,.8,.8,.82],
+  };
+  let s='<table class="heat"><thead><tr><th></th>'+days.map(d=>`<th>${d}</th>`).join('')+'</tr></thead><tbody>';
+  strikes.forEach(stk=>{
+    const isRes = stk>SPOT;
+    s+=`<tr><td class="axisstk">${stk}</td>`;
+    data[stk].forEach(v=>{
+      const base = isRes ? '239,83,80' : '38,166,154';
+      s+=`<td><div class="cell" style="background:rgba(${base},${(0.12+v*0.8).toFixed(2)})">${v>=.7?(v).toFixed(2):''}</div></td>`;
+    });
+    s+='</tr>';
+  });
+  s+='</tbody></table>';
+  document.getElementById('heat').innerHTML=s;
+})();
+</script>
+</body>
+</html>

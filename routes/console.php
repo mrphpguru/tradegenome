@@ -29,6 +29,16 @@ Schedule::command('kotak:connect')
     ->withoutOverlapping()
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
 
+// MSC-0 WS1 — warm every configured broker session (brokerfeed.providers) before the open.
+// Retrying + idempotent, so a cold boot where the sidecar isn't ready yet recovers on its own
+// instead of needing a manual second start. Also intended to be run by the boot supervisor.
+Schedule::command('feed:ensure')
+    ->weekdays()
+    ->dailyAt('08:50')
+    ->timezone('Asia/Kolkata')
+    ->withoutOverlapping()
+    ->when(fn () => (bool) config('marketdata.capture.enabled'));
+
 // MD-2 forward option-chain capture: every 5 min on weekdays across the union of
 // NSE + MCX hours (the command gates each underlying to its own session). Gated by
 // config so it stays dormant until MARKETDATA_CAPTURE_ENABLED=true. No overlap.
@@ -60,6 +70,16 @@ Schedule::command('market:snapshot-commentary')
 Schedule::command('market:detect-patterns')
     ->weekdays()
     ->dailyAt('23:50')
+    ->timezone('Asia/Kolkata')
+    ->withoutOverlapping()
+    ->when(fn () => (bool) config('marketdata.capture.enabled'));
+
+// MSC-0 Workstream 1 (Gate 0): after all markets close, score + persist the day's
+// forward-capture completeness so the continuity soak has objective daily evidence and
+// unhealthy days raise a warning-level alert. Idempotent; same enable flag as capture.
+Schedule::command('capture:completeness')
+    ->weekdays()
+    ->dailyAt('23:58')
     ->timezone('Asia/Kolkata')
     ->withoutOverlapping()
     ->when(fn () => (bool) config('marketdata.capture.enabled'));

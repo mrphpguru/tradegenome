@@ -1,0 +1,120 @@
+<?php
+
+namespace App\Domain\MarketData\Providers;
+
+use App\Domain\BrokerFeed\Providers\SmartApi\SmartApiClient;
+use App\Domain\BrokerFeed\Providers\SmartApi\SmartApiConfig;
+use App\Domain\BrokerFeed\Services\TotpGenerator;
+use App\Domain\MarketData\Contracts\MarketQuoteProvider;
+use App\Domain\MarketData\DTOs\MarketQuote;
+use Illuminate\Support\Collection;
+use Throwable;
+
+/**
+ * Live quotes from Angel One SmartAPI (Market Data API, FULL mode — which carries opnInterest
+ * and tradeVolume). Resolves source='smartapi' rows, groups their tokens by SmartAPI exchange
+ * (NFO/MCX/BFO…), makes one /quote/ call, and maps the response back by exchange|token.
+ *
+ * Runs its own login (the main trading/market key) and memoizes the jwt for the process, re-
+ * logging once if the session expires mid-day — the same self-managed-session pattern as
+ * SmartApiMarketDataProvider. The SmartAPI field names below are the documented FULL-mode keys;
+ * they carry fallbacks (opnInterest|oi, tradeVolume|volume) so a minor field rename degrades to 0
+ * rather than throwing, pending live verification with the market-data key.
+ */
+final class SmartApiQuoteProvider implements MarketQuoteProvider
+{
+    private ?string $jwt = null;
+
+    public function __construct(
+        private readonly SmartApiClient $client,
+        private readonly SmartApiConfig $config,
+        private readonly TotpGenerator $totp,
+    ) {}
+
+    public function quotesFor(iterable $instruments): array
+    {
+        $smart = Collection::make($instruments)->filter(fn ($i) => $i->source === 'smartapi');
+        if ($smart->isEmpty()) {
+            return [];
+        }
+
+        $exchangeTokens = $smart->groupBy(fn ($i) => (string) $i->exchange)
+            ->map(fn ($group) => $group->pluck('instrument_token')->map('strval')->values()->all())
+            ->all();
+
+        $fetched = $this->fetch($exchangeTokens);
+        $byKey = $smart->keyBy(fn ($i) => $i->exchange.'|'.$i->instrument_token);
+
+        $quotes = [];
+        foreach ($fetched as $row) {
+            $instrument = $byKey->get(($row['exchange'] ?? '').'|'.($row['symbolToken'] ?? ''));
+            $quotes[$instrument?->id ?? ($row['symbolToken'] ?? '')] = new MarketQuote(
+                instrumentId: $instrument?->id,
+                symbol: (string) ($row['tradingSymbol'] ?? $instrument?->symbol ?? ''),
+                exchange: (string) ($row['exchange'] ?? ''),
+                token: (string) ($row['symbolToken'] ?? ''),
+                ltp: (float) ($row['ltp'] ?? 0),
+                change: (float) ($row['netChange'] ?? 0),
+                pctChange: (float) ($row['percentChange'] ?? 0),
+                open: (float) ($row['open'] ?? 0),
+                high: (float) ($row['high'] ?? 0),
+                low: (float) ($row['low'] ?? 0),
+                close: (float) ($row['close'] ?? 0),
+                volume: (float) ($row['tradeVolume'] ?? $row['volume'] ?? 0),
+                oi: (float) ($row['opnInterest'] ?? $row['oi'] ?? 0),
+                updatedAt: $row['exchFeedTime'] ?? null,
+            );
+        }
+
+        return $quotes;
+    }
+
+    /**
+     * @param  array<string, array<int, string>>  $exchangeTokens
+     * @return array<int, array<string, mixed>>
+     */
+    private function fetch(array $exchangeTokens): array
+    {
+        for ($attempt = 1; $attempt <= 2; $attempt++) {
+            try {
+                $data = $this->client->getMarketData($this->jwt(), 'FULL', $exchangeTokens);
+
+                return (array) ($data['fetched'] ?? []);
+            } catch (Throwable $e) {
+                // One re-login on an auth failure; any other error (or a second failure) is a
+                // failed quote → the capture service fails over to the next provider.
+                if ($attempt === 1 && $this->isAuthError($e)) {
+                    $this->jwt = null;
+
+                    continue;
+                }
+                throw $e;
+            }
+        }
+
+        return [];
+    }
+
+    private function jwt(): string
+    {
+        if ($this->jwt !== null) {
+            return $this->jwt;
+        }
+
+        $data = $this->client->loginByPassword($this->totp->generate($this->config->totpSecret));
+
+        return $this->jwt = (string) ($data['jwtToken'] ?? '');
+    }
+
+    private function isAuthError(Throwable $e): bool
+    {
+        $message = strtolower($e->getMessage());
+        foreach (['invalid token', 'token expired', 'session', 'unauthor', 'ab1010', 'http 401'] as $needle) {
+            if (str_contains($message, $needle)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

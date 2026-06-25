@@ -15,13 +15,74 @@ return [
 
         // Tracked underlyings. fut = [segment, instrument_type] for the ATM reference;
         // opt = option segment; session = market-hours window key (see Services\MarketSession).
+        // MSC-0 Workstream 1 watch-list. The approved MSC-0 set is NIFTY, BANKNIFTY,
+        // FINNIFTY, MIDCPNIFTY, SENSEX, NATURALGAS; CRUDEOIL is retained additively because
+        // it is one of only two instruments with a dense validation session (2026-06-12) and
+        // capturing it is cheap — drop it if strict adherence to the six is preferred.
         'underlyings' => [
             ['name' => 'NATURALGAS', 'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx'],
             ['name' => 'CRUDEOIL',   'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx'],
             ['name' => 'NIFTY',      'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse'],
             ['name' => 'BANKNIFTY',  'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse'],
             ['name' => 'FINNIFTY',   'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse'],
+            ['name' => 'MIDCPNIFTY', 'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse'],
             ['name' => 'SENSEX',     'opt' => 'bse_fo', 'fut' => ['bse_fo', 'IF'],     'session' => 'nse'],
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Primitive Layer v2 (MSC — MK-1_PRIMITIVE_LAYER_V2.md)
+    |--------------------------------------------------------------------------
+    | Versioned, per-instrument config for the option-chain primitives the Archetype
+    | Engine consumes. Two independent stamps: `primitives_version` bumps on any §1–6
+    | FORMULA change; `band_config.version` bumps when the per-instrument band / θ
+    | constants below are re-tuned (far more often). Both are stamped onto every
+    | PrimitiveSet so stored structure is never silently reinterpreted.
+    |
+    | The band params are the §7 STARTING proposals — uncalibrated guesses, NOT frozen.
+    | They will be replaced by the 5-day band-concentration sweep before any archetype
+    | is surfaced (the architecture-review calibrate-before-surface gate). θ_defend /
+    | θ_cover are per-segment because commodities reach +70–125% intraday OI change vs
+    | indices <±15% (validation §6). See docs/MK-1_PRIMITIVE_LAYER_V2.md §7–8.
+    */
+    'primitives' => [
+        'primitives_version' => 'pl-v2.0',
+
+        'band_config' => [
+            'version' => 'bc-2026-06-25.0',
+
+            // m = moneyness target (primary); m_max = moneyness cap (anti-dilution);
+            // min_side = strike-count floor per side (anti ATM-collapse / sparse grid);
+            // theta_defend/theta_cover = §6 relative-ΔOI thresholds; min_open_oi = §6
+            // baseline-OI floor that suppresses ratio blow-up on an illiquid open.
+            'default' => [
+                'm' => 0.03, 'm_max' => 0.06, 'min_side' => 4,
+                'theta_defend' => 0.15, 'theta_cover' => 0.15, 'min_open_oi' => 1,
+            ],
+
+            // Per-symbol overrides (merged over default). Indices inherit the default
+            // index profile; only commodities and any future per-symbol tuning live here.
+            'symbols' => [
+                'NATURALGAS' => ['m' => 0.05, 'm_max' => 0.10, 'min_side' => 6, 'theta_defend' => 0.40, 'theta_cover' => 0.40],
+                'CRUDEOIL'   => ['m' => 0.05, 'm_max' => 0.08, 'min_side' => 4, 'theta_defend' => 0.40, 'theta_cover' => 0.40],
+            ],
+        ],
+
+        // Archetype classifier thresholds (WS3). The ArchetypeRegistry cascade references these
+        // by key; the config-lint test asserts every referenced key exists here. All values are
+        // EXPERIMENTAL / uncalibrated (architecture-review §3) — the zone bounds, concentration
+        // floor, mid-band and θ_pin are replaced by the calibration sweep before any archetype
+        // is surfaced. `thresholds_version` is stamped alongside the registry version.
+        'thresholds' => [
+            'version' => 'th-2026-06-25.0',
+            'zone_res' => 0.75,            // spotPos ≥ → price at resistance
+            'zone_sup' => 0.25,            // spotPos ≤ → price at support
+            'concentration_floor' => 0.40, // §3 clarity gate for intact roof/shelf
+            'mid_low' => 0.40,             // compression: spot sits mid-channel …
+            'mid_high' => 0.60,            // … between these bounds
+            'pin_dte_max' => 1,            // pinned only within 1 DTE of expiry
+            'theta_pin' => 0.005,          // |spot − maxPain| / spot < this → max-pain magnet
         ],
     ],
 
