@@ -64,6 +64,16 @@ Schedule::command('market:detect-patterns')
     ->withoutOverlapping()
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
 
+// MSC-0 Workstream 1 (Gate 0): after all markets close, score + persist the day's
+// forward-capture completeness so the continuity soak has objective daily evidence and
+// unhealthy days raise a warning-level alert. Idempotent; same enable flag as capture.
+Schedule::command('capture:completeness')
+    ->weekdays()
+    ->dailyAt('23:58')
+    ->timezone('Asia/Kolkata')
+    ->withoutOverlapping()
+    ->when(fn () => (bool) config('marketdata.capture.enabled'));
+
 // FT-1 forward tests: after the market close, pull fresh candles for every active test's
 // instrument, then advance the snapshots over the new data (the "tomorrow's data arrives →
 // the strategy updates" loop). Idempotent. Dormant until FORWARD_AUTO_ADVANCE=true.

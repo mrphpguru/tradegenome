@@ -15,12 +15,17 @@ return [
 
         // Tracked underlyings. fut = [segment, instrument_type] for the ATM reference;
         // opt = option segment; session = market-hours window key (see Services\MarketSession).
+        // MSC-0 Workstream 1 watch-list. The approved MSC-0 set is NIFTY, BANKNIFTY,
+        // FINNIFTY, MIDCPNIFTY, SENSEX, NATURALGAS; CRUDEOIL is retained additively because
+        // it is one of only two instruments with a dense validation session (2026-06-12) and
+        // capturing it is cheap — drop it if strict adherence to the six is preferred.
         'underlyings' => [
             ['name' => 'NATURALGAS', 'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx'],
             ['name' => 'CRUDEOIL',   'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx'],
             ['name' => 'NIFTY',      'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse'],
             ['name' => 'BANKNIFTY',  'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse'],
             ['name' => 'FINNIFTY',   'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse'],
+            ['name' => 'MIDCPNIFTY', 'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse'],
             ['name' => 'SENSEX',     'opt' => 'bse_fo', 'fut' => ['bse_fo', 'IF'],     'session' => 'nse'],
         ],
     ],
