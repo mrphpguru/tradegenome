@@ -1,22 +1,99 @@
-One Small Product Observation
+Proceed with option 1.
 
-The weakest item now is:
+Create two commits.
 
-Market Context
-54 pts above support
-146 pts below resistance
+Commit A
 
-It reads like math.
+feat(cockpit): add liquidity chart modal
 
-A trader thinks:
+Include only:
 
-Support nearby
-Resistance farther away
+* liquidity-on-chart modal
+* related controller/actions/routes/views/tests
 
-or
+Exclude:
 
-Closer to support than resistance
+* MarketClock
+* live header
+* futures curve
 
-Don't change it now.
+Run tests.
+Provide:
 
-Just note it for future wording refinement.
+* commit hash
+* files changed
+* tests executed
+* tests passed
+
+---
+
+Commit B
+
+feat(cockpit): add live market header and market-closed evaluation
+
+Include:
+
+* LE-1C MarketClock
+* latest-candle evaluation logic
+* As Of timestamp
+* live spot/future header
+* futures curve
+* composer/blade changes that depend on the same evaluation timestamp
+
+Run full cockpit and MarketData tests.
+
+Provide:
+
+* commit hash
+* files changed
+* tests executed
+* tests passed
+
+---
+
+After Commit B:
+
+git status
+
+Must be clean.
+
+Then provide a final cockpit architecture report showing:
+
+MSE
+
+* status
+* commit hash
+
+OE
+
+* status
+* commit hash
+
+LE-1A
+
+* status
+* commit hash
+
+LE-1B
+
+* status
+* commit hash
+
+LE-1C
+
+* status
+* commit hash
+
+Card 1 ownership table:
+
+Environment -> MSE
+Opportunity -> OE
+Liquidity -> LE
+
+and explicitly list which Card 1 fields are still placeholders (if any).
+
+Stop after report.
+Do not begin Card 2.
+Do not begin Other Opportunities.
+Do not begin Position Coach.
+Do not begin Setup Journey.
