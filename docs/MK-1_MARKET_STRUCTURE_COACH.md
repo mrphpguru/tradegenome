@@ -6,6 +6,12 @@
 > stamping write. Supersedes the earlier "Instrument Cockpit" decision-cockpit framing;
 > builds on it. Companion docs: `MK-1_ARCHETYPE_ENGINE.md`, `MK-1_SALIENCE_ENGINE.md`,
 > `MK-1_PHASE1_BUILD_PACKAGE.md`. Presentation pass: `MK-1_WIREFRAMES.md`.
+>
+> **⚠ Reconciled 2026-06-23 (`MK-1_PHASE1_ARCHITECTURE_REVIEW.md`).** Primitive definitions
+> (walls, ΔOI, clarity) are authoritative in `MK-1_PRIMITIVE_LAYER_V2.md`; Phase-1 archetype
+> activation follows the MVA set in `MK-1_ARCHETYPE_VALIDATION.md` §9; capture/refresh cadence
+> is **5 min** (live `*/5` scheduler). The north star, doctrine, layers, and moat are
+> unchanged. See the change log at the foot of this doc.
 
 ---
 
@@ -96,7 +102,7 @@ model's state, not a market prediction.
 - **Purpose:** Orientation — the first body block; the always-on expanded form of the STATE slot. Gives Change its context.
 - **Inputs:** Archetype classification, call/put walls, DTE, clarity. Pure read of engine output.
 - **Outputs:** Archetype + plain gloss · support · resistance · DTE · gap width · clarity tag.
-- **Cadence:** 10 min (archetype under hysteresis — stable).
+- **Cadence:** 5 min (archetype under hysteresis — stable).
 - **Decisions:** Frame-setting — what structure, what boundaries, how much expiry risk.
 - **Failure:** Diffuse → "No dominant structure right now (OI is diffuse)" — never a forced label.
 - **Empty:** "Structure not classified yet (awaiting today's first capture)."
@@ -104,9 +110,9 @@ model's state, not a market prediction.
 
 ### Layer 0 — Change Engine ("What changed since I last looked?")
 - **Purpose:** The trigger detector. Two snapshots → ranked diff + accumulating event feed. Most-revisited intraday surface.
-- **Inputs:** Current snapshot + two baselines (last 10-min capture *and* session-open); salience scores; archetype at *t−1* vs *t*.
+- **Inputs:** Current snapshot + two baselines (last 5-min capture *and* session-open); salience scores; archetype at *t−1* vs *t*.
 - **Outputs:** headline diff; vitals row (support/resistance/PCR/max-pain before→after); **archetype-transition banner** if the classifier flipped; timestamped event feed (each tagged factual + why-surfaced); "since open | since last refresh" toggle.
-- **Cadence:** 10 min; feed accumulates, frozen into the DEBRIEF narrative at close.
+- **Cadence:** 5 min; feed accumulates, frozen into the DEBRIEF narrative at close.
 - **Decisions:** "Is the structure I planned around still intact, or did it shift while I was away?"; re-entry timing; act-now vs wait.
 - **Failure:** Stale feed → "updated HH:MM (X min ago)", grey out past threshold. Missed capture → diff actual last available, label gap. Noise flood → suppress sub-θ. No open baseline → "since open" disabled.
 - **Empty:** "No changes yet — baseline set at HH:MM."
@@ -116,7 +122,7 @@ model's state, not a market prediction.
 - **Purpose:** The spatial snapshot. Renders the active archetype as a price ladder.
 - **Inputs:** `OptionChainAnalytics::latestView`, wall detection, per-strike ΔOI, concentration (clarity), spot, archetype; salience to order rows.
 - **Outputs:** Vertical ladder (ATM±N, CE/PE OI bars, ΔOI ghost + arrow, defend/cover pill, spot line); wall flags (ceiling/floor + held-sessions); archetype label + defining metric; clarity indicator.
-- **Cadence:** 10 min.
+- **Cadence:** 5 min.
 - **Decisions:** Level selection for entry/stop/target; "am I capped/floored?"; defense vs abandonment at *my* level.
 - **Failure:** Diffuse → bars, **no fake wall flags** + explicit note. Illiquid → wider intervals, no false granularity. No ΔOI baseline → OI-only ladder. Gap move past window → recenter on spot + flag.
 - **Empty:** "Structure loads when today's chain is captured (~09:20)."
@@ -126,7 +132,7 @@ model's state, not a market prediction.
 - **Purpose:** The temporal arc. The differentiator no broker shows. *(Phase 2.)*
 - **Inputs:** `WallMigration` per-session wall strikes + today's live point; gap/compression trend; spot path.
 - **Outputs:** Line chart (top + 2nd call/put walls, spot, over sessions); gap trend readout ("250→200→170"); factual migration summary ("resistance −100 / 3 sessions; support flat"); Mirror annotation.
-- **Cadence:** Daily (1 point/session) + today's tail live every 10 min.
+- **Cadence:** Daily (1 point/session) + today's tail live every 5 min.
 - **Decisions:** Multi-day bias context; compression/expansion building; positioning trend vs a single snapshot.
 - **Failure:** Sparse history → "N sessions (building)". Wall identity jumps → persistence smoothing; if untrackable, **discrete points not a misleading line**. Expiry rollover → mark boundary, never connect across expiries.
 - **Empty:** "< 2 sessions — migration building."
@@ -136,7 +142,7 @@ model's state, not a market prediction.
 - **Purpose:** Full-resolution drill-down for verification. Never the landing view. *(Phase 3.)*
 - **Inputs:** `OptionChainHistory` full strike × snapshot series, CE/PE.
 - **Outputs:** Grid, rows=strikes, cols=time (intraday) or sessions (weekly), brightness=OI, CE/PE two-tone.
-- **Cadence:** 10 min (intraday) / daily (weekly).
+- **Cadence:** 5 min (intraday) / daily (weekly).
 - **Decisions:** Verify a wall is real/persistent; catch a migration the summary compressed away.
 - **Failure:** Missing snapshots → blank columns, **never interpolated**. Too dense → window ATM±N + "show full".
 - **Empty:** "Appears after several captures (needs ≥3 columns)."
@@ -183,6 +189,12 @@ model's state, not a market prediction.
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
+> **Phase-1 note (MVA alignment, `MK-1_ARCHETYPE_VALIDATION.md` §9).** This wireframe depicts
+> the mature LIVE surface. In **Phase 1** the *active* STATE archetypes are `at_resistance` /
+> `at_support` / `diffuse`; `compression` (shown here) is **shadow-logged until ≥20 sessions**,
+> and the MIRROR slot renders only its cold-start form ("n=3 / need 8") until Phase 2. The
+> illustration is kept as the design target, not a Phase-1 screenshot.
+
 **Simple view** drops the two-column split: Verdict → Current Structure → Change
 (banner+headline) → Battlefield (ATM±3) → Migration summary line. Heatmap behind a link.
 
@@ -196,7 +208,7 @@ STATE = the structure, MIRROR = is it mine, CHANGE = did it move. The archetype 
 your-edge value carry the strongest visual weight. If a break just fired, the
 **archetype-transition banner is the loudest element** — the one thing that interrupts.
 
-**Active trading (10-min cycle):** refresh → Change Engine recomputes both baselines → if
+**Active trading (5-min cycle):** refresh → Change Engine recomputes both baselines → if
 the archetype transitioned, banner (+ optional push) → vitals redraw before→after →
 Battlefield arrows update → Migration tail extends → Verdict slots re-fill by salience. Eye
 runs **Verdict → Change**. Hysteresis prevents flicker; Mirror stays steady (daily). The
@@ -235,6 +247,12 @@ coaches over the full loop.** Capture-before-surface is why stamping is forced i
 Verdict's MIRROR slot still renders, but only in its honest cold-start form ("building your
 profile, n=3 / need 8") — real stats arrive Phase 2.
 
+> **Phase-1 scope reconciliation (`MK-1_PHASE1_ARCHITECTURE_REVIEW.md` §5–6).** Phase 1
+> *activates* the 4-archetype MVA set only; the Structure-Events table and the Salience log
+> table are **built but not validated** (they accrue meaningful data only once **MSC-0**
+> capture continuity holds — gated, not a Phase-1 deliverable to surface). No archetype is
+> surfaced to a user until its band constants are calibrated (the surfacing gate).
+
 ## 9. Sign-off checklist
 
 **Doctrine (CI-enforceable):** ✅ no Bullish/Bearish, no fabricated %, no predictions, no
@@ -261,3 +279,18 @@ tunable): emission thresholds θ · salience weights v1 · per-archetype Mirror 
   A/B only valid at multi-user scale.
 - Habit proof: morning-open + evening-DEBRIEF same-day pairs.
 - Salience-as-model: did traders click/act on surfaced facts (join salience logs ↔ workflow events)?
+
+---
+
+## Change log — 2026-06-23 reconciliation (`MK-1_PHASE1_ARCHITECTURE_REVIEW.md`)
+
+- **Cadence** — every capture/refresh cadence changed `10 min` → **`5 min`** (Layers 0.5/0/1/
+  2/3 and §6) to match the live `market:capture-chains */5` scheduler. Mirror stays daily.
+- **§5 wireframe** — added the MVA-alignment note: the illustration is the mature target;
+  Phase-1 active STATE archetypes are `at_resistance` / `at_support` / `diffuse` (compression
+  shadow-logged); MIRROR is cold-start until Phase 2. ASCII art preserved as the design target.
+- **§8 phase plan** — added the scope-reconciliation note (4-MVA active; Events + Salience
+  log tables built-but-not-validated, gated on MSC-0; surfacing gate on calibration).
+- **Header** — primitive definitions re-pointed to `MK-1_PRIMITIVE_LAYER_V2.md`.
+- **Intent preserved:** §0 north star + hard doctrine, §1 moat, §2 six questions, §3 Verdict/
+  five-slots, §4 layer purposes, §7 integration, §9 sign-off, §10 metrics are unchanged.

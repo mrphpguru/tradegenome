@@ -42,46 +42,81 @@ The `docs/` folder is the canonical source of truth. There is no README.
 | `docs/KN-1_KOTAK_NEO_FEED.md` | **Canonical for KN-1 · Kotak Neo feed via Python sidecar (PRIMARY broker; connection verified live end-to-end 2026-06-07, live-data-pending a real fill).** Read before touching `sidecar/`, `app/Domain/BrokerFeed/Providers/KotakNeo/`, or the `BROKER_FEED_DEFAULT` provider switch. |
 | `docs/marketdataarchitecture.md` | **North-star for the market-data / backtest / strategy-validation program (no code yet — `app/Domain/MarketData/` does not exist).** Read before adding any candle/instrument/option/snapshot storage, a `MarketDataProviderInterface`, or backtest/MFE-MAE work. The Reconciliation Note at the bottom is binding: seam-first (provider interface + on-demand candles for MFE/MAE) before any warehouse; historical-store sourcing/licensing is an open decision. Separate from broker/execution data. |
 | `docs/MARKETS_INSTRUMENT_COCKPIT.md` | **Canonical for MK-1 · Instrument Cockpit (MVP slice 1 SHIPPED 2026-06-16; wireframes in `docs/MK-1_WIREFRAMES.md`).** Read before adding a per-instrument market page, a market-data assembler, or wiring `/admin/markets` into the option-chain warehouse. Built on **one principle — "TradeGenome understands both the market and how YOU behave inside it"**: every market signal carries a personal annotation or it doesn't ship. Spine = the **Market Match Score** (your edge × current regime, new `MarketMatchService`). Time-aware (LIVE/DEBRIEF) + Simple/Pro, read-only assembler, no new tables. §11 records the CTO reframes: no market calls (your-record traffic light, not "longs favorable"), no institution mind-reading (factual Structure Translator), no decision *grade* (descriptive breakdown). 2-week MVP = GPS + Match Score v0 + No-Trade only. |
+| `docs/MK-1_PHASE1_ARCHITECTURE_REVIEW.md` | **START HERE for the MSC (Market Structure Coach) series — the development-authorization gate (2026-06-23).** Read before any MSC Phase 1 work. Reconciles the whole stack, holds the dependency graph, the true Phase-1 scope, and the final GO/NO-GO (verdict: Conditional GO — build Primitive Layer + Registry + Stamping now in parallel with MSC-0; surface nothing until band constants are calibrated). |
+| `docs/MK-1_MARKET_STRUCTURE_COACH.md` | **Canonical north-star for MK-1 · Market Structure Coach (design, no code).** The doctrine (no market calls), the Verdict-card five-slot surface, the five layers, the moat (structure × execution × outcome), and the phase plan. Supersedes the Instrument-Cockpit framing. |
+| `docs/MK-1_ARCHETYPE_ENGINE.md` | **Canonical for the archetype classifier** (the named market-structure buckets + ordered cascade + configurable registry). Primitive defs here are superseded by Primitive Layer v2; Phase-1 activation = the 4-archetype MVA set. |
+| `docs/MK-1_PRIMITIVE_LAYER_V2.md` | **Authoritative for the option-chain primitives the Archetype Engine consumes** (directional + band-relative walls, band-relative concentration, gap-safe spotPos, defend/cover, instrument-specific band calibration). Read before building any primitive — it replaces the original (proven-wrong) definitions. |
+| `docs/MK-1_SALIENCE_ENGINE.md` | **Canonical for the salience rule** (which facts surface, relevance-never-probability, logged-model). Score components are band-relative; cadence 5 min. |
+| `docs/MK-1_PHASE1_BUILD_PACKAGE.md` | **Canonical for the Phase-1 build specs (no code):** execution stamping, archetype registry, salience logging, structure-event taxonomy. |
+| `docs/MK-1_PHASE1_READINESS_REVIEW.md` | **The "do we have the data?" gate.** Warehouse-state assessment + the Gate-0-first build order. Primary blocker = capture continuity (→ the planned **MSC-0 Market Data Reliability Initiative**, not yet written). |
+| `docs/MK-1_ARCHETYPE_VALIDATION.md` | **Quantitative validation of the archetypes against the real 2026-06-12 corpus.** Why the primitives needed v2, which archetypes are validatable now vs need weeks, the calibration plan, and the MVA set. |
 | `docs/kotackneowork.md` | **Working doc for the broker-integration reconciliation + phased plan (P1–P3 shipped, P4 live-blocked).** The canonical env-vs-provenance rule lives in `docs/IMP-1_BROKER_IMPORT.md` §15. |
 | `docs/task.md` | The current phase brief — always check what phase is active before starting work |
 
 ## Current state (update when phase changes)
 
-**OV-1 — Operational Validation** + **IMP-1 — Broker Import Workspace (shipped)** +
-**CAL-1A — Portfolio Calendar (shipped).** Per `docs/task.md` (updated
-2026-05-21): pause on infrastructure expansion. The architecture
-foundation is strong enough; the primary risk is now overengineering
-ahead of real usage. The next phase is **using the product as a
-trader does** and discovering friction, not building more
-infrastructure.
+**Program: MK-1 · Market Structure Coach (MSC) — design/architecture phase COMPLETE;
+implementation authorized (Conditional GO).** The OV-1 operational-validation foundation
+(IMP-1, CAL-1A, DL-1, REF-1A, SA-1, KN-1 — all shipped, all still load-bearing) is intact and
+is what surfaced the need for a market-structure layer. The MSC design program ran 2026-06-22
+→ 2026-06-23 and is now reconciled. As always, the live source of truth for "what's active
+right now" is `docs/task.md`; MSC entry point is `docs/MK-1_PHASE1_ARCHITECTURE_REVIEW.md`.
 
-OV-1 surfaced two concrete frictions in quick succession: re-keying
-broker fills (addressed by IMP-1, commit `1e9fcd4`) and the
-trader-mental-model gap that "metric tables" can't bridge (addressed
-by CAL-1A — calendar navigation surface over existing analytics data,
-anchored on `closed_at` in user TZ, single new facade method on
-`AnalyticsService`, no new tables, no rollup cache). Mounted at
-`/admin/calendar`. CAL-1B (Strategy Calendar) explicitly deferred
-until CAL-1A has been used in anger for a week.
+### 1 · Current State
+- The full **MSC architecture is designed and internally consistent** (7-doc stack, reconciled
+  2026-06-23 in `MK-1_PHASE1_ARCHITECTURE_REVIEW.md`). **No MSC code exists yet** — design only.
+- **Primitive Layer v2 adopted** as authoritative: the original archetype primitives
+  (full-chain concentration, global-max walls) were **proven wrong against the real 2026-06-12
+  capture corpus** (they misclassified 100% of boards as `diffuse`); v2 redefines walls as
+  **directional + band-relative** and makes concentration band-relative.
+- **Archetype validation complete** (`MK-1_ARCHETYPE_VALIDATION.md`) and **architecture review
+  complete** — the development-authorization gate, verdict **Conditional GO**.
+- OV-1-era execution/feed/analytics platform unchanged and shipped (see "Recently shipped").
 
-Priority shifts:
-- **Now**: daily trading walk-throughs, UX friction discovery,
-  execution capture ergonomics, replay readability, journaling
-  behavior, evidence upload behavior, mobile usage, workflow
-  smoothness, trader emotional flow.
-- **Deferred**: additional infrastructure abstractions, deeper
-  migration mechanics (Phase 5 step 5b onwards), advanced
-  orchestration, theoretical edge-case frameworks.
+### 2 · Active Initiatives
+- **MSC Phase 1 implementation** (authorized, not yet started): Primitive Layer v2 → Archetype
+  Registry → Execution Stamping.
+- **MSC-0 · Market Data Reliability Initiative** (Gate 0; design doc *not yet written*):
+  guarantee continuous option-chain capture. Runs in parallel and gates Events + Salience.
 
-The validating question: *does the product genuinely help a trader
-operate, reflect, and improve naturally?*
+### 3 · Architecture Status
+- ✅ MSC design program complete: doctrine, Verdict-card surface, archetype engine, salience
+  engine, primitive layer, build package, readiness review, validation, architecture review.
+- ✅ Authoritative dependency graph: **Capture → Primitive Layer → Registry → Classifier →
+  Execution Stamping → Events → Salience → Mirror.**
+- ✅ **MVA archetype activation set** — Phase 1 activates 4: `diffuse`, `at_support`,
+  `at_resistance`, `compression` (shadow-logged → active at ≥20 sessions); `expansion` /
+  `pinned` registered but shadow-only.
+- ✅ Canon reconciled: primitive defs point to Primitive Layer v2; capture/refresh cadence is
+  **5 min** (live `*/5` scheduler); proven-wrong thresholds removed, experimental ones flagged.
 
-**Working in this phase means:** logging in as a seeded persona,
-performing actual trader actions, noting where flow breaks, fixing
-narrow real friction (not building new abstractions). Default to
-small UI / copy / interaction fixes, not new domains. When in
-doubt, ask whether a change addresses observed friction vs. imagined
-future scale.
+### 4 · Next Approved Work (in order)
+1. **MSC-0 capture continuity (Gate 0)** — start now, in parallel; the clock for everything downstream.
+2. **Primitive Layer v2** (§1–6 frozen primitives) + the 5-day band-calibration sweep.
+3. **Archetype Registry** (code-as-config, 8 ids registered / 4 active MVA).
+4. **Execution Stamping** — **priority, non-backfillable**: stamp primitives + `entry_capture_id`
+   always, archetype label version-tagged + re-derivable; goes live the moment capture is continuous.
+5. *(Gated)* **Structure Events + Salience logging** — build the plumbing now, validate/surface
+   only after MSC-0 data continuity holds.
+
+### 5 · Known Gates / Risks
+- **Gate 0 — capture continuity.** Only one dense intraday session exists (2026-06-12, 2
+  instruments); the scheduler is wired (`*/5`) but depends on the Kotak sidecar being up, so no
+  continuous warehouse exists yet. Blocks Events/Salience and the *value* of stamping.
+- **Surfacing gate.** No archetype is shown to a user until its band constants are calibrated
+  from the sweep and frozen at a `band_config_version`. Until then: classify + shadow-log only.
+- **Execution stamping is non-backfillable** — every un-captured trading day is permanently
+  unstampable; this is why stamping is sequenced first once capture is continuous.
+- **Events + Salience are gated behind MSC-0** data continuity (build plumbing, don't validate).
+
+### Current Program Focus
+Where the team actually is **today (2026-06-23)**: the MSC *thinking* is done — design,
+empirical validation against real warehouse data, and a full architecture review that resolved
+every cross-document contradiction and issued a **Conditional GO**. The next concrete move is
+**operational, not architectural** — make option-chain capture run continuously (MSC-0 / Gate 0)
+while building the data-independent foundation (Primitive Layer v2 → Registry → Execution
+Stamping). The OV-1 discipline still governs: build only what the data has earned, and surface
+nothing uncalibrated.
 
 Seeds are live in dev DB (`php artisan seed:golden-set` shipped) — log in
 as `carol@tradegenome.test` / `password` to operate against the
