@@ -60,6 +60,11 @@
                     'active' => request()->routeIs('executions.*'),
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M13 4.5 5 13.5h6.5L11 19.5l8-9h-6.5l.5-6Z"/>',
                 ],
+            ],
+        ],
+        [
+            'label' => 'Markets',
+            'items' => [
                 [
                     'label'  => 'Markets',
                     'href'   => route('markets'),
@@ -78,30 +83,12 @@
                     'active' => request()->routeIs('option-history'),
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3.75 3v16.5h16.5M7.5 15l3-4 3 2 4.5-6"/>',
                 ],
-                [
-                    'label'  => 'Capture Health',
-                    'href'   => route('capture-status'),
-                    'active' => request()->routeIs('capture-status'),
-                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3.75 12h3l2.25-6 4.5 12 2.25-6h4.5"/>',
-                ],
-                [
-                    'label'  => 'Captures Data',
-                    'href'   => route('data.captures'),
-                    'active' => request()->routeIs('data.captures'),
-                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M4 6h16M4 12h16M4 18h16M9 4v16"/>',
-                ],
-                [
-                    'label'  => 'Candles Data',
-                    'href'   => route('data.candles'),
-                    'active' => request()->routeIs('data.candles'),
-                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M7 8v8M7 5v2m0 9v2M17 6v9M17 3v3m0 9v3M6 8h2M16 6h2M6 16h2M16 15h2"/>',
-                ],
-                [
-                    'label'  => 'Price Terminal',
-                    'href'   => route('price-terminal'),
-                    'active' => request()->routeIs('price-terminal'),
-                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3.75 19.5h16.5M6 16.5V9m4 7.5V5.25m4 11.25v-6m4 6V7.5"/>',
-                ],
+            ],
+        ],
+        [
+            'label' => 'OI Terminal',
+            'collapsible' => true,
+            'items' => [
                 [
                     'label'  => 'OI Terminal',
                     'href'   => route('oi-terminal'),
@@ -115,10 +102,10 @@
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M8.25 5.25v13.5l9-6.75-9-6.75zM4.5 5.25v13.5"/>',
                 ],
                 [
-                    'label'  => 'Commentary Accuracy',
-                    'href'   => route('oi-terminal.validation'),
-                    'active' => request()->routeIs('oi-terminal.validation'),
-                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="m4.5 12.75 6 6 9-13.5"/>',
+                    'label'  => 'Price Terminal',
+                    'href'   => route('price-terminal'),
+                    'active' => request()->routeIs('price-terminal'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3.75 19.5h16.5M6 16.5V9m4 7.5V5.25m4 11.25v-6m4 6V7.5"/>',
                 ],
                 [
                     'label'  => 'Pattern Library',
@@ -127,10 +114,40 @@
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3.75 6h16.5M3.75 12h16.5M3.75 18h16.5M7.5 3v18"/>',
                 ],
                 [
+                    'label'  => 'Commentary Accuracy',
+                    'href'   => route('oi-terminal.validation'),
+                    'active' => request()->routeIs('oi-terminal.validation'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="m4.5 12.75 6 6 9-13.5"/>',
+                ],
+                [
                     'label'  => 'Research Scorecard',
                     'href'   => route('oi-terminal.research'),
                     'active' => request()->routeIs('oi-terminal.research'),
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>',
+                ],
+            ],
+        ],
+        [
+            'label' => 'Market Data',
+            'collapsible' => true,
+            'items' => [
+                [
+                    'label'  => 'Captures Data',
+                    'href'   => route('data.captures'),
+                    'active' => request()->routeIs('data.captures'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M4 6h16M4 12h16M4 18h16M9 4v16"/>',
+                ],
+                [
+                    'label'  => 'Candles Data',
+                    'href'   => route('data.candles'),
+                    'active' => request()->routeIs('data.candles'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M7 8v8M7 5v2m0 9v2M17 6v9M17 3v3m0 9v3M6 8h2M16 6h2M6 16h2M16 15h2"/>',
+                ],
+                [
+                    'label'  => 'Capture Health',
+                    'href'   => route('capture-status'),
+                    'active' => request()->routeIs('capture-status'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3.75 12h3l2.25-6 4.5 12 2.25-6h4.5"/>',
                 ],
             ],
         ],
@@ -260,10 +277,46 @@
                 {{-- Nav --}}
                 <nav class="flex-1 overflow-y-auto px-3 pb-6">
                     @foreach ($navGroups as $group)
-                        <div class="px-2 pb-2 pt-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-                            {{ $group['label'] }}
-                        </div>
-                        <ul class="space-y-0.5">
+                        @php
+                            $collapsible = $group['collapsible'] ?? false;
+                            // Keep a collapsed group open when the current page lives inside it.
+                            $hasActive = collect($group['items'])->contains(fn ($i) => $i['active']);
+                            $navKey = 'nav-' . \Illuminate\Support\Str::slug($group['label']);
+                        @endphp
+                        <div
+                            @if ($collapsible)
+                                x-data="{ open: $persist(@js($hasActive)).as('{{ $navKey }}') }"
+                                x-init="@if ($hasActive) open = true @endif"
+                            @endif
+                        >
+                            @if ($collapsible)
+                                <button
+                                    type="button"
+                                    x-on:click="open = !open"
+                                    class="flex w-full items-center justify-between px-2 pb-2 pt-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400 hover:text-slate-600"
+                                >
+                                    <span>{{ $group['label'] }}</span>
+                                    <svg viewBox="0 0 20 20" fill="currentColor" class="h-3.5 w-3.5 transition-transform duration-200" :class="open ? 'rotate-90' : ''">
+                                        <path fill-rule="evenodd" d="M7.21 5.23a.75.75 0 011.06-.02l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 11-1.04-1.08L11.06 10 7.23 6.29a.75.75 0 01-.02-1.06z" clip-rule="evenodd"/>
+                                    </svg>
+                                </button>
+                            @else
+                                <div class="px-2 pb-2 pt-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                                    {{ $group['label'] }}
+                                </div>
+                            @endif
+                        <ul class="space-y-0.5"
+                            @if ($collapsible)
+                                x-show="open"
+                                x-cloak
+                                x-transition:enter="transition ease-out duration-200"
+                                x-transition:enter-start="opacity-0 -translate-y-1"
+                                x-transition:enter-end="opacity-100 translate-y-0"
+                                x-transition:leave="transition ease-in duration-150"
+                                x-transition:leave-start="opacity-100 translate-y-0"
+                                x-transition:leave-end="opacity-0 -translate-y-1"
+                            @endif
+                        >
                             @foreach ($group['items'] as $item)
                                 <li>
                                     <a
@@ -287,6 +340,7 @@
                                 </li>
                             @endforeach
                         </ul>
+                        </div>
                     @endforeach
                 </nav>
 
