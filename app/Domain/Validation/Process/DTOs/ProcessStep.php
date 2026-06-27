@@ -26,6 +26,16 @@ final readonly class ProcessStep
         public ?string $anchor = null,
     ) {}
 
+    public static function waitFor(array $condition): self
+    {
+        return new self(StepKind::WaitFor, condition: $condition);
+    }
+
+    public static function mark(string $anchor, array $condition): self
+    {
+        return new self(StepKind::Mark, condition: $condition, anchor: $anchor);
+    }
+
     public static function enterWhen(array $condition): self
     {
         return new self(StepKind::EnterWhen, condition: $condition);
