@@ -3,7 +3,10 @@
 namespace App\Livewire\Lab;
 
 use App\Domain\Dataset\Enums\Granularity;
+use App\Domain\Validation\Enums\Direction;
 use App\Domain\Validation\Models\StrategyDefinition;
+use App\Domain\Validation\Process\DTOs\StrategyProcess;
+use App\Domain\Validation\Process\Enums\StepKind;
 use App\Domain\Validation\Services\StrategyCoverageProbe;
 use App\Domain\Validation\Strategy\StrategyExpressibility;
 use App\Domain\Validation\Strategy\StrategyNarrator;
@@ -50,26 +53,119 @@ class StrategyDetail extends Component
         $instrument = strtoupper((string) ($this->strategy->instrument_scope[0] ?? ''));
         $granularity = Granularity::tryFrom((string) $this->strategy->timeframe) ?? Granularity::M1;
 
+        $process = $this->strategy->process_json ? StrategyProcess::fromArray($this->strategy->process_json) : null;
+        $isProcess = $process !== null;
+
         $expr = $expressibility->check($ruleset);
         $cov = $coverage->probe($instrument, $granularity);
         $narration = $narrator->narrate($ruleset);
 
-        $runnable = $expr->ok && $cov !== null;
-        $hasRules = count($narration->entryLines) > 0;
+        // A Process is inherently expressible — it backtests via the state-machine evaluator, so
+        // the flat-ruleset narrator/expressibility don't apply to it.
+        $exprOk = $isProcess ? true : $expr->ok;
+        $hasRules = $isProcess ? true : count($narration->entryLines) > 0;
+        $runnable = $exprOk && $cov !== null;
+        $directionLabel = $isProcess
+            ? ($process->direction === Direction::Bear ? 'Short' : 'Long')
+            : $narration->direction;
 
         return view('livewire.lab.strategy-detail', [
             'instrument' => $instrument,
             'granularity' => $granularity->value,
             'narration' => $narration,
+            'isProcess' => $isProcess,
+            'directionLabel' => $directionLabel,
+            'sequence' => $isProcess ? $this->sequenceLines($process) : [],
+            'processIndicators' => $isProcess ? $this->processIndicators($process) : [],
             'expressibility' => $expr,
+            'exprOk' => $exprOk,
             'coverage' => $cov,
             'runnable' => $runnable,
             'claim' => $this->claim(),
             'thesis' => $this->thesis(),
-            'lifecycle' => $this->lifecycle($hasRules, $expr->ok, $cov !== null),
-            'nextAction' => $this->nextAction($expr, $cov, $runnable, $hasRules, $instrument, $granularity->value),
-            'validationStatus' => $this->validationStatus($expr->ok, $cov !== null, $runnable, $hasRules),
+            'lifecycle' => $this->lifecycle($hasRules, $exprOk, $cov !== null),
+            'nextAction' => $this->nextActionFor($isProcess, $expr, $cov, $runnable, $hasRules, $instrument, $granularity->value),
+            'validationStatus' => $this->validationStatus($exprOk, $cov !== null, $runnable, $hasRules),
         ]);
+    }
+
+    /** @return array<int,array{label:string,text:string}> human-readable step lines for a Process. */
+    private function sequenceLines(StrategyProcess $process): array
+    {
+        $out = [];
+        foreach ($process->steps as $step) {
+            if ($step->kind === StepKind::Exit) {
+                $out[] = ['label' => 'Risk', 'text' => $this->riskText($step->risk ?? [])];
+
+                continue;
+            }
+            $label = match ($step->kind) {
+                StepKind::WaitFor => 'Wait for',
+                StepKind::Mark => 'Mark «'.($step->anchor ?: 'anchor').'»',
+                StepKind::EnterWhen => 'Enter when',
+                default => 'Step',
+            };
+            $out[] = ['label' => $label, 'text' => $this->conditionText($step->condition ?? [])];
+        }
+
+        return $out;
+    }
+
+    /** @return string[] */
+    private function processIndicators(StrategyProcess $process): array
+    {
+        return array_map(
+            fn ($i) => $i['name'].' = '.strtoupper((string) $i['fn']).(($i['period'] ?? null) ? '('.$i['period'].')' : ''),
+            $process->indicators,
+        );
+    }
+
+    private function conditionText(array $cond): string
+    {
+        $mode = isset($cond['any']) ? 'any' : 'all';
+        $glue = $mode === 'any' ? ' OR ' : ' AND ';
+        $parts = array_map(
+            fn ($c) => trim(($c['left'] ?? '').' '.$this->opSymbol((string) ($c['op'] ?? '')).' '.(string) ($c['right'] ?? '')),
+            $cond[$mode] ?? [],
+        );
+
+        return $parts === [] ? '—' : implode($glue, $parts);
+    }
+
+    private function opSymbol(string $op): string
+    {
+        return match ($op) {
+            'gt' => '>', 'lt' => '<', 'gte' => '≥', 'lte' => '≤',
+            'crosses_above' => 'crosses above', 'crosses_below' => 'crosses below',
+            default => $op,
+        };
+    }
+
+    private function riskText(array $risk): string
+    {
+        $bits = [];
+        if (isset($risk['stop'])) {
+            $s = $risk['stop'];
+            $bits[] = 'Stop = '.(isset($s['anchor']) ? $s['anchor'].'.'.($s['field'] ?? 'high') : (isset($s['pct']) ? $s['pct'].'%' : (isset($s['points']) ? $s['points'].' pts' : '—')));
+        }
+        if (isset($risk['target'])) {
+            $t = $risk['target'];
+            $bits[] = 'Target = '.(isset($t['r_multiple']) ? '1 : '.$t['r_multiple'] : (isset($t['pct']) ? $t['pct'].'%' : (isset($t['points']) ? $t['points'].' pts' : '—')));
+        }
+
+        return $bits === [] ? '—' : implode('  ·  ', $bits);
+    }
+
+    /** @return array{kind:string,title:string,body:string,cta:string,tab:?string,enabled:bool,hint:?string} */
+    private function nextActionFor(bool $isProcess, $expr, ?array $cov, bool $runnable, bool $hasRules, string $instrument, string $granularity): array
+    {
+        if (! $isProcess) {
+            return $this->nextAction($expr, $cov, $runnable, $hasRules, $instrument, $granularity);
+        }
+
+        return $cov !== null
+            ? ['kind' => 'backtest', 'title' => 'Run a backtest', 'body' => 'Your sequence is built — backtest to see how it behaved.', 'cta' => 'Open Backtest', 'tab' => 'backtest', 'enabled' => true, 'hint' => null]
+            : ['kind' => 'fix_data', 'title' => 'Fix the data gap', 'body' => "No candles are ingested for {$instrument} · {$granularity}.", 'cta' => 'How to ingest', 'tab' => null, 'enabled' => false, 'hint' => "php artisan dataset:ingest-candles --instrument={$instrument} --granularity={$granularity}"];
     }
 
     /** @return array{summary:?string,best:?string,worst:?string} */

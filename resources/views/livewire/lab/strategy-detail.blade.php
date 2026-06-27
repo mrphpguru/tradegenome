@@ -19,7 +19,7 @@
                         <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
                             <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Runnable
                         </span>
-                    @elseif (! $expressibility->ok)
+                    @elseif (! $exprOk)
                         <span class="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-medium text-rose-700">
                             <span class="h-1.5 w-1.5 rounded-full bg-rose-500"></span>DSL gap
                         </span>
@@ -33,7 +33,7 @@
                 <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-500">
                     <span class="font-mono text-xs text-slate-600">{{ $instrument ?: '—' }} · {{ $granularity }}</span>
                     <span class="text-slate-300">|</span>
-                    <span>{{ $narration->direction }}</span>
+                    <span>{{ $directionLabel }}</span>
                     <span class="text-slate-300">|</span>
                     <span>{{ $strategy->style?->label() ?? '—' }} · {{ ucfirst($strategy->status?->value ?? 'draft') }}</span>
                 </div>
@@ -216,14 +216,14 @@
             <section class="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div>
                     <h2 class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Direction</h2>
-                    <p class="mt-1 text-sm text-slate-800">{{ $narration->direction }}</p>
+                    <p class="mt-1 text-sm text-slate-800">{{ $directionLabel }}</p>
                 </div>
 
-                @if (count($narration->indicators))
+                @if (count($isProcess ? $processIndicators : $narration->indicators))
                     <div>
                         <h2 class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Indicators</h2>
                         <ul class="mt-1.5 space-y-1">
-                            @foreach ($narration->indicators as $line)
+                            @foreach ($isProcess ? $processIndicators : $narration->indicators as $line)
                                 <li class="flex items-center gap-2 font-mono text-sm text-slate-700">
                                     <span class="h-1 w-1 rounded-full bg-slate-300"></span>{{ $line }}
                                 </li>
@@ -232,33 +232,51 @@
                     </div>
                 @endif
 
-                <div>
-                    <h2 class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                        Entry · <span class="text-slate-500">{{ $narration->entryMode }} of</span>
-                    </h2>
-                    <ul class="mt-1.5 space-y-1">
-                        @forelse ($narration->entryLines as $line)
-                            <li class="flex items-start gap-2 text-sm text-slate-800">
-                                <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400"></span>
-                                <span class="font-mono">{{ $line }}</span>
-                            </li>
-                        @empty
-                            <li class="text-sm text-slate-400">No entry conditions defined.</li>
-                        @endforelse
-                    </ul>
-                </div>
+                @if ($isProcess)
+                    {{-- Sequence (state-machine strategy) --}}
+                    <div>
+                        <h2 class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">The sequence <span class="text-slate-400">· top → bottom = in order</span></h2>
+                        <ol class="mt-2 space-y-2">
+                            @foreach ($sequence as $i => $row)
+                                <li class="flex items-start gap-3">
+                                    <span class="mt-0.5 inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-slate-100 px-1 text-[11px] font-semibold text-slate-500">{{ $i + 1 }}</span>
+                                    <div class="min-w-0">
+                                        <span class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{{ $row['label'] }}</span>
+                                        <p class="font-mono text-sm text-slate-800">{{ $row['text'] }}</p>
+                                    </div>
+                                </li>
+                            @endforeach
+                        </ol>
+                    </div>
+                @else
+                    <div>
+                        <h2 class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                            Entry · <span class="text-slate-500">{{ $narration->entryMode }} of</span>
+                        </h2>
+                        <ul class="mt-1.5 space-y-1">
+                            @forelse ($narration->entryLines as $line)
+                                <li class="flex items-start gap-2 text-sm text-slate-800">
+                                    <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400"></span>
+                                    <span class="font-mono">{{ $line }}</span>
+                                </li>
+                            @empty
+                                <li class="text-sm text-slate-400">No entry conditions defined.</li>
+                            @endforelse
+                        </ul>
+                    </div>
 
-                <div>
-                    <h2 class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Exit</h2>
-                    <ul class="mt-1.5 space-y-1">
-                        @foreach ($narration->exitLines as $line)
-                            <li class="flex items-start gap-2 text-sm text-slate-800">
-                                <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-rose-300"></span>
-                                <span class="font-mono">{{ $line }}</span>
-                            </li>
-                        @endforeach
-                    </ul>
-                </div>
+                    <div>
+                        <h2 class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Exit</h2>
+                        <ul class="mt-1.5 space-y-1">
+                            @foreach ($narration->exitLines as $line)
+                                <li class="flex items-start gap-2 text-sm text-slate-800">
+                                    <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-rose-300"></span>
+                                    <span class="font-mono">{{ $line }}</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
             </section>
 
             {{-- Side: coverage + expressibility --}}
@@ -281,7 +299,7 @@
 
                 <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                     <h2 class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Expressibility</h2>
-                    @if ($expressibility->ok)
+                    @if ($exprOk)
                         <div class="mt-2 flex items-center gap-1.5 text-sm font-medium text-emerald-700">
                             <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>All rules supported
                         </div>
