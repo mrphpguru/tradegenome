@@ -29,6 +29,34 @@ final readonly class StrategyProcess
         public ?int $timeoutBars = null,
     ) {}
 
+    /** @return array<string,mixed> */
+    public function toArray(): array
+    {
+        return [
+            'direction' => $this->direction->value,
+            'instrument' => $this->instrument,
+            'timeframe' => $this->timeframe,
+            'indicators' => $this->indicators,
+            'steps' => array_map(fn (ProcessStep $s) => $s->toArray(), $this->steps),
+            'reset' => $this->reset,
+            'timeout_bars' => $this->timeoutBars,
+        ];
+    }
+
+    /** @param array<string,mixed> $a */
+    public static function fromArray(array $a): self
+    {
+        return new self(
+            direction: \App\Domain\Validation\Enums\Direction::from((string) $a['direction']),
+            instrument: (string) $a['instrument'],
+            timeframe: (string) $a['timeframe'],
+            indicators: $a['indicators'] ?? [],
+            steps: array_map(fn (array $s) => ProcessStep::fromArray($s), $a['steps'] ?? []),
+            reset: $a['reset'] ?? null,
+            timeoutBars: isset($a['timeout_bars']) ? (int) $a['timeout_bars'] : null,
+        );
+    }
+
     /** @return ProcessStep[] */
     public function stepsOfKind(\App\Domain\Validation\Process\Enums\StepKind $kind): array
     {

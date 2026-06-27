@@ -17,6 +17,8 @@ use App\Domain\Validation\DTOs\SimulationReport;
 use App\Domain\Validation\Enums\Regime;
 use App\Domain\Validation\Models\StrategyDefinition;
 use App\Domain\Validation\Position\PositionPlan;
+use App\Domain\Validation\Process\DTOs\StrategyProcess;
+use App\Domain\Validation\Process\SequenceEvaluator;
 use Carbon\CarbonImmutable;
 
 /**
@@ -33,6 +35,7 @@ final class LabBacktestService
     public function __construct(
         private readonly DatasetGateway $gateway,
         private readonly StrategyEvaluator $evaluator,
+        private readonly SequenceEvaluator $sequence,
         private readonly BacktestEngine $engine,
         private readonly CapitalSimulator $simulator,
         private readonly PositionAccountant $accountant,
@@ -63,7 +66,13 @@ final class LabBacktestService
             return null;
         }
 
-        $evaluation = $this->evaluator->evaluate($strategy->name, $instrument, $strategy->ruleset ?? [], $series->points, $from, $to, $granularity->value);
+        // Sequential (discretionary) strategies carry a stored Process and run through the
+        // state-machine evaluator; systematic strategies use the flat ruleset. Both emit the same
+        // EvaluationReport, so everything below is identical.
+        $evaluation = $strategy->process_json
+            ? $this->sequence->evaluate(StrategyProcess::fromArray($strategy->process_json), $series->points, $from, $to)
+            : $this->evaluator->evaluate($strategy->name, $instrument, $strategy->ruleset ?? [], $series->points, $from, $to, $granularity->value);
+
         $report = $this->engine->run($evaluation, $series->points);
 
         $plan = PositionPlan::fromArray($strategy->position_plan);
