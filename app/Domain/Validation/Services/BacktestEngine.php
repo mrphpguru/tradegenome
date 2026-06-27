@@ -3,10 +3,12 @@
 namespace App\Domain\Validation\Services;
 
 use App\Domain\Dataset\DTOs\Bar;
+use App\Domain\Validation\Contracts\RegimeClassifier;
 use App\Domain\Validation\DTOs\BacktestReport;
 use App\Domain\Validation\DTOs\EvaluationReport;
 use App\Domain\Validation\DTOs\TradeEvent;
 use App\Domain\Validation\DTOs\TradeOutcome;
+use App\Domain\Validation\Enums\Regime;
 
 /**
  * Turns a completed-trade stream into realized trade outcomes (Validation context, Mode A).
@@ -17,9 +19,18 @@ use App\Domain\Validation\DTOs\TradeOutcome;
  * Pure + deterministic. Still NO money — no PnL, brokerage, taxes, equity curve, or sizing;
  * those are the CapitalSimulator's job. The bars are required because MFE/MAE are path
  * properties (the highs/lows between entry and exit), not endpoints.
+ *
+ * Each outcome is also tagged with the market regime AT ENTRY (Phase 3A PF-by-regime — wiring
+ * the existing RegimeClassifier onto trades). The classifier is optional so `new BacktestEngine`
+ * stays valid (regime → Unknown); the container injects the real one in production.
  */
 final class BacktestEngine
 {
+    /** Bars of context leading into the entry bar used to characterise the entry regime. */
+    private const REGIME_LOOKBACK_BARS = 20;
+
+    public function __construct(private readonly ?RegimeClassifier $regimes = null) {}
+
     /** @param Bar[] $bars the exact window the evaluation ran on (ascending) */
     public function run(EvaluationReport $evaluation, array $bars): BacktestReport
     {
@@ -90,7 +101,26 @@ final class BacktestEngine
             maePct: round($mae, 4),
             holdingBars: $trade->barsHeld,
             exitReason: $trade->exitReason,
+            regime: $this->regimeAt($entryIdx, $bars),
         );
+    }
+
+    /**
+     * The market regime as of entry — the lookback window of bars ending at (and including) the
+     * entry bar. Unknown when there's no classifier, no entry index, or too little context.
+     *
+     * @param  Bar[]  $bars
+     */
+    private function regimeAt(?int $entryIdx, array $bars): Regime
+    {
+        if ($this->regimes === null || $entryIdx === null) {
+            return Regime::Unknown;
+        }
+
+        $start = max(0, $entryIdx - (self::REGIME_LOOKBACK_BARS - 1));
+        $window = array_slice($bars, $start, $entryIdx - $start + 1);
+
+        return $this->regimes->classify($window);
     }
 
     /** @param float[] $values */

@@ -4,6 +4,7 @@ namespace App\Domain\Validation\DTOs;
 
 use App\Domain\Validation\Enums\Direction;
 use App\Domain\Validation\Enums\ExitKind;
+use App\Domain\Validation\Enums\Regime;
 use Carbon\CarbonImmutable;
 
 /**
@@ -26,5 +27,6 @@ final readonly class TradeOutcome
         public float $maePct,
         public int $holdingBars,
         public ExitKind $exitReason,
+        public ?Regime $regime = null, // market regime at entry (Phase 3A PF-by-regime); null/Unknown when unclassifiable
     ) {}
 }
