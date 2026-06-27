@@ -21,6 +21,7 @@ use App\Domain\Validation\Models\StrategyDefinition;
 use App\Domain\Validation\Models\StrategyThesis;
 use App\Domain\Validation\Process\DTOs\ProcessStep;
 use App\Domain\Validation\Process\DTOs\StrategyProcess;
+use App\Domain\Validation\Process\ProcessNarrator;
 use Livewire\Component;
 
 /**
@@ -302,9 +303,17 @@ class StrategyBuilder extends Component
         $this->holding = 'hours';
     }
 
-    public function render()
+    public function render(ProcessNarrator $narrator)
     {
+        // Live plain-English gloss of each step + the risk plan, as the trader builds.
+        $stepNotes = [];
+        foreach ($this->steps as $i => $s) {
+            $stepNotes[$i] = $narrator->narrate($s['kind'], ['all' => $s['conditions'] ?? []], $this->direction, $s['anchor'] ?? null);
+        }
+
         return view('livewire.lab.strategy-builder', [
+            'stepNotes' => $stepNotes,
+            'riskNote' => $narrator->narrateRisk($this->mappedRisk()),
             'operators' => self::OPERATORS,
             'fns' => self::FNS,
             'edges' => collect(EdgeThesis::cases())->mapWithKeys(fn ($e) => [$e->value => $e->label()])->all(),

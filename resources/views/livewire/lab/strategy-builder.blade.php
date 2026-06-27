@@ -35,7 +35,7 @@
             <label class="block"><span class="text-xs text-slate-500">Name</span>
                 <input type="text" wire:model="name" class="mt-1 w-full rounded-lg border-slate-200 text-sm" placeholder="My strategy"></label>
             <label class="block"><span class="text-xs text-slate-500">Direction</span>
-                <select wire:model="direction" class="mt-1 w-full rounded-lg border-slate-200 text-sm">
+                <select wire:model.live="direction" class="mt-1 w-full rounded-lg border-slate-200 text-sm">
                     <option value="bull">Long</option><option value="bear">Short</option>
                 </select></label>
             <label class="block"><span class="text-xs text-slate-500">Instrument</span>
@@ -90,22 +90,25 @@
 
                 @if ($step['kind'] === 'mark')
                     <label class="mt-3 block"><span class="text-xs text-slate-500">Name this candle (reference it later as name.high / name.low)</span>
-                        <input type="text" wire:model="steps.{{ $i }}.anchor" class="mt-1 w-48 rounded-lg border-slate-200 text-sm" placeholder="rejection"></label>
+                        <input type="text" wire:model.blur="steps.{{ $i }}.anchor" class="mt-1 w-48 rounded-lg border-slate-200 text-sm" placeholder="rejection"></label>
                 @endif
 
                 <div class="mt-3 space-y-2">
                     <p class="text-[11px] uppercase tracking-wide text-slate-400">{{ $step['kind'] === 'enter_when' ? 'Enter when ALL of these are true' : 'When ALL of these are true' }}</p>
                     @foreach ($step['conditions'] as $j => $cond)
                         <div class="flex items-center gap-2" wire:key="step-{{ $i }}-cond-{{ $j }}">
-                            <input type="text" wire:model="steps.{{ $i }}.conditions.{{ $j }}.left" class="w-32 rounded-lg border-slate-200 font-mono text-sm" placeholder="close">
-                            <select wire:model="steps.{{ $i }}.conditions.{{ $j }}.op" class="rounded-lg border-slate-200 text-sm">
+                            <input type="text" wire:model.blur="steps.{{ $i }}.conditions.{{ $j }}.left" class="w-32 rounded-lg border-slate-200 font-mono text-sm" placeholder="close">
+                            <select wire:model.live="steps.{{ $i }}.conditions.{{ $j }}.op" class="rounded-lg border-slate-200 text-sm">
                                 @foreach ($operators as $val => $label)<option value="{{ $val }}">{{ $label }}</option>@endforeach
                             </select>
-                            <input type="text" wire:model="steps.{{ $i }}.conditions.{{ $j }}.right" class="w-32 rounded-lg border-slate-200 font-mono text-sm" placeholder="ema5 / 100">
+                            <input type="text" wire:model.blur="steps.{{ $i }}.conditions.{{ $j }}.right" class="w-32 rounded-lg border-slate-200 font-mono text-sm" placeholder="ema5 / 100">
                             <button type="button" wire:click="removeCondition({{ $i }}, {{ $j }})" class="text-slate-300 hover:text-rose-500">✕</button>
                         </div>
                     @endforeach
                     <button type="button" wire:click="addCondition({{ $i }})" class="text-xs font-medium text-primary-600 hover:text-primary-700">+ condition</button>
+                    @if (! empty($stepNotes[$i]))
+                        <p class="mt-1 rounded-md bg-slate-50 px-2.5 py-1.5 text-xs italic text-slate-600">“{{ $stepNotes[$i] }}”</p>
+                    @endif
                 </div>
             </div>
         @endforeach
@@ -129,11 +132,11 @@
                 </select>
                 @if ($risk['stopKind'] === 'anchor')
                     <div class="mt-2 flex gap-2">
-                        <input type="text" wire:model="risk.stopAnchor" class="w-32 rounded-lg border-slate-200 font-mono text-sm" placeholder="previous">
-                        <select wire:model="risk.stopField" class="rounded-lg border-slate-200 text-sm"><option value="high">high</option><option value="low">low</option></select>
+                        <input type="text" wire:model.blur="risk.stopAnchor" class="w-32 rounded-lg border-slate-200 font-mono text-sm" placeholder="previous">
+                        <select wire:model.live="risk.stopField" class="rounded-lg border-slate-200 text-sm"><option value="high">high</option><option value="low">low</option></select>
                     </div>
                 @else
-                    <input type="number" wire:model="risk.stopValue" class="mt-2 w-32 rounded-lg border-slate-200 text-sm" placeholder="{{ $risk['stopKind'] === 'pct' ? '1' : '20' }}">
+                    <input type="number" wire:model.blur="risk.stopValue" class="mt-2 w-32 rounded-lg border-slate-200 text-sm" placeholder="{{ $risk['stopKind'] === 'pct' ? '1' : '20' }}">
                 @endif
             </div>
             <div>
@@ -143,12 +146,15 @@
                 </select>
                 @if ($risk['targetKind'] === 'r')
                     <div class="mt-2 flex items-center gap-1.5 text-sm text-slate-600">1 :
-                        <input type="number" wire:model="risk.targetR" class="w-20 rounded-lg border-slate-200 text-sm" placeholder="3"></div>
+                        <input type="number" wire:model.blur="risk.targetR" class="w-20 rounded-lg border-slate-200 text-sm" placeholder="3"></div>
                 @else
-                    <input type="number" wire:model="risk.targetValue" class="mt-2 w-32 rounded-lg border-slate-200 text-sm" placeholder="{{ $risk['targetKind'] === 'pct' ? '3' : '60' }}">
+                    <input type="number" wire:model.blur="risk.targetValue" class="mt-2 w-32 rounded-lg border-slate-200 text-sm" placeholder="{{ $risk['targetKind'] === 'pct' ? '3' : '60' }}">
                 @endif
             </div>
         </div>
+        @if (! empty($riskNote))
+            <p class="mt-3 rounded-md bg-slate-50 px-2.5 py-1.5 text-xs italic text-slate-600">“{{ $riskNote }}”</p>
+        @endif
     </section>
 
     {{-- thesis (pre-registration → enables the Thesis vs Reality verdict) --}}
