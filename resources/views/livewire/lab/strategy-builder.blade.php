@@ -151,6 +151,75 @@
         </div>
     </section>
 
+    {{-- thesis (pre-registration → enables the Thesis vs Reality verdict) --}}
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Thesis — what you expect (graded later against reality)</h2>
+
+        <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label class="block"><span class="text-xs text-slate-500">Edge (why it works)</span>
+                <select wire:model="edge" class="mt-1 w-full rounded-lg border-slate-200 text-sm">
+                    @foreach ($edges as $val => $label)<option value="{{ $val }}">{{ $label }}</option>@endforeach
+                </select></label>
+            <label class="block"><span class="text-xs text-slate-500">Predicted failure (if it bleeds, why?)</span>
+                <select wire:model="predictedFailure" class="mt-1 w-full rounded-lg border-slate-200 text-sm">
+                    @foreach ($failures as $val => $label)<option value="{{ $val }}">{{ $label }}</option>@endforeach
+                </select></label>
+            <label class="block"><span class="text-xs text-slate-500">Frequency</span>
+                <select wire:model="frequency" class="mt-1 w-full rounded-lg border-slate-200 text-sm">
+                    @foreach ($frequencies as $val => $label)<option value="{{ $val }}">{{ $label }}</option>@endforeach
+                </select></label>
+            <label class="block"><span class="text-xs text-slate-500">Holding</span>
+                <select wire:model="holding" class="mt-1 w-full rounded-lg border-slate-200 text-sm">
+                    @foreach ($holdings as $val => $label)<option value="{{ $val }}">{{ $label }}</option>@endforeach
+                </select></label>
+        </div>
+
+        <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+                <p class="text-xs font-medium text-emerald-700">Works in</p>
+                <div class="mt-1.5 flex flex-wrap gap-1.5">
+                    @foreach ($regimes as $val => $label)
+                        <label class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-slate-200 px-2 py-0.5 text-xs text-slate-600 has-[:checked]:border-emerald-300 has-[:checked]:bg-emerald-50 has-[:checked]:text-emerald-700">
+                            <input type="checkbox" value="{{ $val }}" wire:model="worksRegimes" class="hidden">{{ $label }}
+                        </label>
+                    @endforeach
+                </div>
+            </div>
+            <div>
+                <p class="text-xs font-medium text-rose-700">Avoid</p>
+                <div class="mt-1.5 flex flex-wrap gap-1.5">
+                    @foreach ($regimes as $val => $label)
+                        <label class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-slate-200 px-2 py-0.5 text-xs text-slate-600 has-[:checked]:border-rose-300 has-[:checked]:bg-rose-50 has-[:checked]:text-rose-700">
+                            <input type="checkbox" value="{{ $val }}" wire:model="avoidRegimes" class="hidden">{{ $label }}
+                        </label>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <label class="block"><span class="text-xs text-slate-500">Win rate %</span><input type="number" wire:model="expWin" class="mt-1 w-full rounded-lg border-slate-200 text-sm"></label>
+            <label class="block"><span class="text-xs text-slate-500">Profit factor</span><input type="number" step="0.1" wire:model="expPf" class="mt-1 w-full rounded-lg border-slate-200 text-sm"></label>
+            <label class="block"><span class="text-xs text-slate-500">Max drawdown %</span><input type="number" wire:model="expDd" class="mt-1 w-full rounded-lg border-slate-200 text-sm"></label>
+            <label class="block"><span class="text-xs text-slate-500">Trades / month</span><input type="number" wire:model="expTrades" class="mt-1 w-full rounded-lg border-slate-200 text-sm"></label>
+        </div>
+
+        <div class="mt-4">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Kill-switches (any breach → do not deploy)</p>
+            <div class="mt-2 flex flex-wrap items-end gap-3">
+                <label class="block"><span class="text-xs text-slate-500">Max DD %</span><input type="number" wire:model="failDd" class="mt-1 w-24 rounded-lg border-slate-200 text-sm"></label>
+                <label class="block"><span class="text-xs text-slate-500">Min win %</span><input type="number" wire:model="failWin" class="mt-1 w-24 rounded-lg border-slate-200 text-sm"></label>
+                <label class="block"><span class="text-xs text-slate-500">Min PF</span><input type="number" step="0.1" wire:model="failPf" class="mt-1 w-24 rounded-lg border-slate-200 text-sm"></label>
+                <label class="inline-flex items-center gap-1.5 pb-2 text-sm text-slate-600"><input type="checkbox" wire:model="failBeatFd" class="rounded border-slate-300">must beat FD (~7%)</label>
+            </div>
+        </div>
+
+        <div class="mt-4">
+            <label class="block"><span class="text-xs text-slate-500">Confidence (before evidence): <span class="font-semibold text-slate-800">{{ $confidence }}/10</span></span>
+                <input type="range" min="1" max="10" wire:model.live="confidence" class="mt-1 w-full sm:w-72"></label>
+        </div>
+    </section>
+
     <div class="flex justify-end">
         <button type="button" wire:click="save" wire:loading.attr="disabled"
             class="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700 disabled:opacity-50">

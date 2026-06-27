@@ -42,6 +42,12 @@ class StrategyBuilderTest extends TestCase
         $this->assertSame('bear', $process->direction->value);
         // wait_for + mark + enter_when + the appended Exit step.
         $this->assertCount(4, $process->steps);
+
+        // A locked thesis is pre-registered, so the strategy gets a verdict.
+        $this->assertNotNull($strategy->thesis);
+        $this->assertTrue($strategy->thesis->isLocked());
+        $this->assertSame(7, $strategy->thesis->confidence);
+        $this->assertSame('mean_reversion', $strategy->thesis->edge_thesis->value);
     }
 
     public function test_requires_exactly_one_enter_step(): void

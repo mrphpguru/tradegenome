@@ -2,10 +2,23 @@
 
 namespace App\Livewire\Lab;
 
+use App\Domain\Validation\DTOs\CapitalPlan;
+use App\Domain\Validation\DTOs\FailureCriteria;
+use App\Domain\Validation\DTOs\RegimeExpectation;
+use App\Domain\Validation\DTOs\StrategyThesisData;
+use App\Domain\Validation\DTOs\ThesisExpectations;
+use App\Domain\Validation\Enums\CapitalPlanMode;
 use App\Domain\Validation\Enums\Direction;
+use App\Domain\Validation\Enums\EdgeThesis;
+use App\Domain\Validation\Enums\HoldingExpectation;
+use App\Domain\Validation\Enums\PredictedFailure;
+use App\Domain\Validation\Enums\Regime;
 use App\Domain\Validation\Enums\StrategyStatus;
 use App\Domain\Validation\Enums\Style;
+use App\Domain\Validation\Enums\ThesisIntent;
+use App\Domain\Validation\Enums\TradeFrequency;
 use App\Domain\Validation\Models\StrategyDefinition;
+use App\Domain\Validation\Models\StrategyThesis;
 use App\Domain\Validation\Process\DTOs\ProcessStep;
 use App\Domain\Validation\Process\DTOs\StrategyProcess;
 use Livewire\Component;
@@ -40,6 +53,37 @@ class StrategyBuilder extends Component
         'stopKind' => 'anchor', 'stopAnchor' => 'previous', 'stopField' => 'high', 'stopValue' => '',
         'targetKind' => 'r', 'targetR' => '3', 'targetValue' => '',
     ];
+
+    // Thesis — the pre-registered hypothesis (so the strategy gets a Thesis-vs-Reality verdict).
+    public string $edge = 'mean_reversion';
+
+    public array $worksRegimes = ['range_bound'];
+
+    public array $avoidRegimes = ['trending_up'];
+
+    public string $frequency = 'scalping';
+
+    public string $holding = 'minutes';
+
+    public int $confidence = 7;
+
+    public string $predictedFailure = 'trend_disappeared';
+
+    public string $expWin = '50';
+
+    public string $expPf = '1.5';
+
+    public string $expDd = '8';
+
+    public string $expTrades = '40';
+
+    public string $failDd = '12';
+
+    public string $failWin = '40';
+
+    public string $failPf = '1.0';
+
+    public bool $failBeatFd = true;
 
     public ?string $error = null;
 
@@ -94,6 +138,7 @@ class StrategyBuilder extends Component
             'name' => 'required|string|max:120',
             'instrument' => 'required|string',
             'timeframe' => 'required|string',
+            'confidence' => 'integer|min:1|max:10',
         ]);
 
         $enters = array_filter($this->steps, fn ($s) => $s['kind'] === 'enter_when');
@@ -122,6 +167,33 @@ class StrategyBuilder extends Component
             'ruleset' => [],
             'process_json' => $process->toArray(),
         ]);
+
+        // Pre-register the thesis so the strategy gets a Thesis-vs-Reality verdict.
+        StrategyThesis::record($strategy, auth()->user(), new StrategyThesisData(
+            intent: ThesisIntent::OwnIdea,
+            edgeThesis: EdgeThesis::from($this->edge),
+            frequency: TradeFrequency::from($this->frequency),
+            holding: HoldingExpectation::from($this->holding),
+            regime: new RegimeExpectation(
+                works: array_values(array_filter(array_map(fn ($r) => Regime::tryFrom($r), $this->worksRegimes))),
+                avoid: array_values(array_filter(array_map(fn ($r) => Regime::tryFrom($r), $this->avoidRegimes))),
+            ),
+            failureCriteria: new FailureCriteria(
+                maxDrawdownPct: $this->num($this->failDd),
+                minWinRatePct: $this->num($this->failWin),
+                minProfitFactor: $this->num($this->failPf),
+                beatFd: $this->failBeatFd,
+            ),
+            capitalPlan: new CapitalPlan(CapitalPlanMode::FixedAmount, 100000),
+            confidence: $this->confidence,
+            predictedFailure: PredictedFailure::from($this->predictedFailure),
+            expectations: new ThesisExpectations(
+                winRatePct: $this->num($this->expWin),
+                profitFactor: $this->num($this->expPf),
+                monthlyTrades: is_numeric($this->expTrades) ? (int) $this->expTrades : null,
+                drawdownPct: $this->num($this->expDd),
+            ),
+        ));
 
         return $this->redirectRoute('lab.strategy', ['strategy' => $strategy->id], navigate: true);
     }
@@ -154,6 +226,11 @@ class StrategyBuilder extends Component
         }
 
         return $steps;
+    }
+
+    private function num(string $v): ?float
+    {
+        return is_numeric($v) ? (float) $v : null;
     }
 
     /** @return array{left:string,op:string,right:mixed} */
@@ -200,6 +277,11 @@ class StrategyBuilder extends Component
             ]],
         ];
         $this->risk = ['stopKind' => 'anchor', 'stopAnchor' => 'previous', 'stopField' => 'high', 'stopValue' => '', 'targetKind' => 'r', 'targetR' => '3', 'targetValue' => ''];
+        $this->edge = 'mean_reversion';
+        $this->worksRegimes = ['range_bound'];
+        $this->avoidRegimes = ['trending_up'];
+        $this->frequency = 'scalping';
+        $this->holding = 'minutes';
     }
 
     public function loadCrossoverExample(): void
@@ -213,6 +295,11 @@ class StrategyBuilder extends Component
             ['kind' => 'enter_when', 'anchor' => '', 'conditions' => [['left' => 'ema9', 'op' => 'crosses_above', 'right' => 'ema21']]],
         ];
         $this->risk = ['stopKind' => 'pct', 'stopAnchor' => 'previous', 'stopField' => 'high', 'stopValue' => '1', 'targetKind' => 'r', 'targetR' => '2', 'targetValue' => ''];
+        $this->edge = 'trend_persistence';
+        $this->worksRegimes = ['trending_up'];
+        $this->avoidRegimes = ['range_bound'];
+        $this->frequency = 'intraday';
+        $this->holding = 'hours';
     }
 
     public function render()
@@ -220,6 +307,11 @@ class StrategyBuilder extends Component
         return view('livewire.lab.strategy-builder', [
             'operators' => self::OPERATORS,
             'fns' => self::FNS,
+            'edges' => collect(EdgeThesis::cases())->mapWithKeys(fn ($e) => [$e->value => $e->label()])->all(),
+            'regimes' => collect(Regime::cases())->reject(fn ($r) => $r === Regime::Unknown)->mapWithKeys(fn ($r) => [$r->value => $r->label()])->all(),
+            'frequencies' => collect(TradeFrequency::cases())->mapWithKeys(fn ($f) => [$f->value => $f->label()])->all(),
+            'holdings' => collect(HoldingExpectation::cases())->mapWithKeys(fn ($h) => [$h->value => $h->label()])->all(),
+            'failures' => collect(PredictedFailure::cases())->mapWithKeys(fn ($f) => [$f->value => $f->label()])->all(),
         ]);
     }
 }
