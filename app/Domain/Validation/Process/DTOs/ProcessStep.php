@@ -41,6 +41,28 @@ final readonly class ProcessStep
         return new self(StepKind::EnterWhen, condition: $condition);
     }
 
+    /** @return array<string,mixed> */
+    public function toArray(): array
+    {
+        return [
+            'kind' => $this->kind->value,
+            'condition' => $this->condition,
+            'risk' => $this->risk,
+            'anchor' => $this->anchor,
+        ];
+    }
+
+    /** @param array<string,mixed> $a */
+    public static function fromArray(array $a): self
+    {
+        return new self(
+            kind: StepKind::from((string) $a['kind']),
+            condition: $a['condition'] ?? null,
+            risk: $a['risk'] ?? null,
+            anchor: $a['anchor'] ?? null,
+        );
+    }
+
     public static function exit(?array $condition = null, ?array $risk = null): self
     {
         return new self(StepKind::Exit, condition: $condition, risk: $risk);
