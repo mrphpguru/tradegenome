@@ -67,6 +67,7 @@
         $tabs = [
             'definition' => 'Definition',
             'backtest'   => 'Backtest',
+            'verdict'    => 'Thesis vs Reality',
             'forward'    => 'Forward Test',
             'compare'    => 'Compare',
         ];
@@ -296,6 +297,8 @@
         </div>
     @elseif ($tab === 'backtest')
         @livewire('lab.backtest-workspace', ['strategy' => $strategy], key('backtest-'.$strategy->id))
+    @elseif ($tab === 'verdict')
+        @livewire('lab.verdict-panel', ['strategy' => $strategy], key('verdict-'.$strategy->id))
     @elseif ($tab === 'forward')
         @livewire('lab.forward-test-panel', ['strategy' => $strategy], key('forward-'.$strategy->id))
     @else

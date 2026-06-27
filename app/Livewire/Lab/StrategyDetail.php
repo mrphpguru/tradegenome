@@ -23,7 +23,7 @@ class StrategyDetail extends Component
     #[Url]
     public string $tab = 'definition';
 
-    public const TABS = ['definition', 'backtest', 'forward', 'compare'];
+    public const TABS = ['definition', 'backtest', 'verdict', 'forward', 'compare'];
 
     public function mount(StrategyDefinition $strategy): void
     {
