@@ -5,6 +5,7 @@ namespace Tests\Feature\Domain\Validation;
 use App\Domain\Dataset\Models\MarketCandle;
 use App\Domain\Validation\Enums\Direction;
 use App\Domain\Validation\Enums\ExitKind;
+use App\Domain\Validation\DTOs\TradeOutcome;
 use App\Domain\Validation\Inspector\InspectableTrade;
 use App\Domain\Validation\Inspector\TradeInspectorAssembler;
 use App\Domain\Validation\Models\StrategyDefinition;
@@ -100,5 +101,31 @@ class TradeInspectorAssemblerTest extends TestCase
         $this->assertStringContainsString('CLOSE', $texts);
         $this->assertStringContainsString('EMA5', $texts);
         $this->assertNotNull($v->entryExplain[0]['detail']);   // "100.00 > 100.00"
+    }
+
+    public function test_process_strategy_overlays_its_indicators_on_the_chart(): void
+    {
+        $entryTs = $this->seedPath();
+
+        // A builder (Process) strategy: indicators live in process_json, the flat ruleset is empty.
+        $strategy = StrategyDefinition::create([
+            'name' => 'Proc EMA', 'instrument_scope' => ['NIFTY'], 'timeframe' => 'm1', 'created_by' => null,
+            'ruleset' => [],
+            'process_json' => [
+                'direction' => 'bull', 'instrument' => 'NIFTY', 'timeframe' => 'm1',
+                'indicators' => [['name' => 'ema5', 'fn' => 'ema', 'input' => 'close', 'period' => 5]],
+                'steps' => [['kind' => 'enter_when', 'condition' => ['all' => [['left' => 'close', 'op' => 'gt', 'right' => 'ema5']]], 'risk' => null, 'anchor' => null]],
+            ],
+        ]);
+
+        $outcome = new TradeOutcome(Direction::Bull, $entryTs, 100.0, $entryTs->addMinutes(8), 108.0, 8.0, 20.0, -1.0, 8, ExitKind::Signal);
+        $v = app(TradeInspectorAssembler::class)->assemble(InspectableTrade::fromBacktest($strategy, $outcome, [], null));
+
+        $this->assertNotNull($v);
+        // The EMA from process_json is now computed and drawn on the chart.
+        $this->assertCount(1, $v->chart['overlays']);
+        $this->assertSame('EMA5', $v->chart['overlays'][0]['name']);
+        $this->assertNotEmpty($v->chart['overlays'][0]['points']);
+        $this->assertNotEmpty($v->strategyState['rows']);   // its value at entry is shown too
     }
 }

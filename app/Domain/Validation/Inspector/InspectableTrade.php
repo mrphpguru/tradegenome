@@ -46,7 +46,7 @@ final readonly class InspectableTrade
         return new self(
             strategyId: $strategy->id,
             strategyName: $strategy->name,
-            ruleset: $strategy->ruleset ?? [],
+            ruleset: self::inspectorRuleset($strategy),
             instrument: strtoupper((string) ($strategy->instrument_scope[0] ?? '')),
             granularity: (string) ($strategy->timeframe ?: 'm1'),
             direction: $o->direction,
@@ -62,5 +62,37 @@ final readonly class InspectableTrade
             legs: $legs,
             source: 'Backtest',
         );
+    }
+
+    /**
+     * The ruleset the inspector reads. A Process (sequential) strategy keeps its indicators in
+     * process_json, not the flat ruleset — surface them here as a ruleset `indicators` block so the
+     * inspector chart overlays the EMA/SMA/VWAP lines (the trader's visual entry check).
+     *
+     * @return array<string,mixed>
+     */
+    private static function inspectorRuleset(StrategyDefinition $strategy): array
+    {
+        $ruleset = $strategy->ruleset ?? [];
+
+        $indicators = $strategy->process_json['indicators'] ?? null;
+        if (is_array($indicators) && $indicators !== []) {
+            $map = [];
+            foreach ($indicators as $spec) {
+                if (empty($spec['name']) || empty($spec['fn'])) {
+                    continue;
+                }
+                $def = ['fn' => (string) $spec['fn'], 'input' => (string) ($spec['input'] ?? 'close')];
+                if (($spec['period'] ?? null) !== null && $spec['period'] !== '') {
+                    $def['period'] = (int) $spec['period'];
+                }
+                $map[(string) $spec['name']] = $def;
+            }
+            if ($map !== []) {
+                $ruleset['indicators'] = $map;
+            }
+        }
+
+        return $ruleset;
     }
 }
