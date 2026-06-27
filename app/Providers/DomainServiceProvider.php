@@ -28,6 +28,8 @@ use App\Domain\Evidence\Repositories\Eloquent\EloquentEvidenceRepository;
 use App\Domain\Execution\Repositories\Contracts\ExecutionGroupRepository;
 use App\Domain\Execution\Repositories\Contracts\StrategyExecutionRepository;
 use App\Domain\Execution\Repositories\Contracts\TradeLegRepository;
+use App\Domain\Execution\Models\StrategyExecution;
+use App\Domain\Execution\Observers\StrategyExecutionObserver;
 use App\Domain\Execution\Repositories\Eloquent\EloquentExecutionGroupRepository;
 use App\Domain\Execution\Repositories\Eloquent\EloquentStrategyExecutionRepository;
 use App\Domain\Execution\Repositories\Eloquent\EloquentTradeLegRepository;
@@ -258,6 +260,8 @@ class DomainServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        //
+        // MSC Phase 1 §1 — auto entry-structure stamping. Dispatches a queued,
+        // after-commit job at the entry moment; outside the lifecycle orchestrator.
+        StrategyExecution::observe(StrategyExecutionObserver::class);
     }
 }
