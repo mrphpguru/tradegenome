@@ -3,6 +3,8 @@
 namespace App\Livewire\Lab;
 
 use App\Domain\Dataset\Enums\Granularity;
+use App\Domain\Ledger\Actions\RecordVerdictAction;
+use App\Domain\Ledger\Models\LearningLedgerRecord;
 use App\Domain\Validation\DTOs\CostModel;
 use App\Domain\Validation\DTOs\LabBacktestResult;
 use App\Domain\Validation\Models\StrategyDefinition;
@@ -57,7 +59,24 @@ class VerdictPanel extends Component
             'report' => $report,
             'hasThesis' => $this->strategy->thesis !== null,
             'error' => $this->error,
+            'recordedAt' => LearningLedgerRecord::query()
+                ->where('strategy_definition_id', $this->strategy->id)
+                ->value('recorded_at'),
         ]);
+    }
+
+    /**
+     * Freeze the current verdict into the immutable Learning Ledger (Phase 3A §4 bridge). The
+     * action is idempotent (one record per study), so a double-click is harmless.
+     */
+    public function recordVerdict(LabBacktestService $service, ThesisVsRealityAssembler $assembler, RecordVerdictAction $action): void
+    {
+        $result = $this->compute($service);
+        if ($result === null) {
+            return;
+        }
+
+        $action->record($this->strategy, $assembler->assemble($this->strategy, $result), $result->summary);
     }
 
     private function compute(LabBacktestService $service): ?LabBacktestResult

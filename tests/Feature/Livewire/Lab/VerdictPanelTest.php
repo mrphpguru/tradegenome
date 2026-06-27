@@ -66,6 +66,22 @@ class VerdictPanelTest extends TestCase
             ->assertSee('no backtest evidence');
     }
 
+    public function test_records_the_verdict_to_the_learning_ledger(): void
+    {
+        $this->seedCloses([10, 10, 15, 30, 31, 20, 19]);
+        $strategy = $this->strategy();
+        $this->thesis($strategy);
+
+        Livewire::test(VerdictPanel::class, ['strategy' => $strategy])
+            ->assertSee('Record to ledger')
+            ->call('recordVerdict')
+            ->assertSee('Recorded to your Learning Ledger')
+            ->assertDontSee('Record to ledger');
+
+        $this->assertSame(1, \App\Domain\Ledger\Models\LearningLedgerRecord::query()
+            ->where('strategy_definition_id', $strategy->id)->count());
+    }
+
     private function seedCloses(array $closes): void
     {
         $ts = CarbonImmutable::parse('2026-05-14 09:15:00');
