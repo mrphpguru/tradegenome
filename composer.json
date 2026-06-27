@@ -60,6 +60,9 @@
             "@php artisan config:clear --ansi",
             "@php artisan test --filter=Seeds"
         ],
+        "db:pull": [
+            "@php artisan db:pull"
+        ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
             "@php artisan package:discover --ansi"
