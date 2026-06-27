@@ -53,7 +53,7 @@ class StrategyBuilderTest extends TestCase
     public function test_shows_live_plain_english_notes_while_building(): void
     {
         Livewire::test(StrategyBuilder::class)          // pre-loaded with the rejection-short example
-            ->assertSee('the close rises above ema5')
+            ->assertSee('price closes above ema5')
             ->assertSee('Mark the candle where the candle is red')
             ->assertSee('Enter short the moment')
             ->assertSee('the stop just beyond the previous candle');

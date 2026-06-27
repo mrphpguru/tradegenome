@@ -57,8 +57,8 @@ class StrategyWizardTest extends TestCase
             ->set('direction', 'bull')
             ->set('rules', $this->emaRules())
             ->set('step', 5)                         // the Rules step
-            ->assertSee('Enter long the moment the close rises above ema5')
-            ->assertSee('Exit when for 2 bars in a row, the close drops below ema5');
+            ->assertSee('Enter long the moment price closes above ema5, ema20 and ema50')
+            ->assertSee('Exit when for 2 bars in a row, price closes below ema5');
     }
 
     public function test_a_complete_study_locks_into_a_strategy_and_locked_thesis(): void
