@@ -80,6 +80,23 @@
             @endif
         </section>
 
+        {{-- ── Journal bridge: commit this verdict to the Learning Ledger ── --}}
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3 shadow-sm">
+            @if ($recordedAt)
+                <span class="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                    <svg viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4"><path fill-rule="evenodd" d="M16.7 5.3a1 1 0 010 1.4l-7.5 7.5a1 1 0 01-1.4 0l-3.5-3.5a1 1 0 011.4-1.4l2.8 2.79 6.8-6.79a1 1 0 011.4 0z" clip-rule="evenodd"/></svg>
+                    Recorded to your Learning Ledger on {{ \Illuminate\Support\Carbon::parse($recordedAt)->format('d M Y') }} — immutable
+                </span>
+            @else
+                <p class="text-xs text-slate-500">Commit this verdict to your <span class="font-medium text-slate-700">Learning Ledger</span> — an immutable record that feeds your calibration over time.</p>
+                <button type="button" wire:click="recordVerdict" wire:loading.attr="disabled"
+                    class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-700 disabled:opacity-50">
+                    <span wire:loading.remove wire:target="recordVerdict">Record to ledger</span>
+                    <span wire:loading wire:target="recordVerdict">Recording…</span>
+                </button>
+            @endif
+        </div>
+
         {{-- ── Line-by-line: what I signed · what happened · verdict ── --}}
         <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div class="hidden grid-cols-[1.1fr_1fr_1fr_auto] gap-4 border-b border-slate-100 px-5 py-3 text-[11px] font-semibold uppercase tracking-wide text-slate-400 sm:grid">
