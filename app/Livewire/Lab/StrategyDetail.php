@@ -7,6 +7,7 @@ use App\Domain\Validation\Enums\Direction;
 use App\Domain\Validation\Models\StrategyDefinition;
 use App\Domain\Validation\Process\DTOs\StrategyProcess;
 use App\Domain\Validation\Process\Enums\StepKind;
+use App\Domain\Validation\Process\ProcessNarrator;
 use App\Domain\Validation\Services\StrategyCoverageProbe;
 use App\Domain\Validation\Strategy\StrategyExpressibility;
 use App\Domain\Validation\Strategy\StrategyNarrator;
@@ -48,6 +49,7 @@ class StrategyDetail extends Component
         StrategyNarrator $narrator,
         StrategyExpressibility $expressibility,
         StrategyCoverageProbe $coverage,
+        ProcessNarrator $processNarrator,
     ) {
         $ruleset = $this->strategy->ruleset ?? [];
         $instrument = strtoupper((string) ($this->strategy->instrument_scope[0] ?? ''));
@@ -75,7 +77,7 @@ class StrategyDetail extends Component
             'narration' => $narration,
             'isProcess' => $isProcess,
             'directionLabel' => $directionLabel,
-            'sequence' => $isProcess ? $this->sequenceLines($process) : [],
+            'sequence' => $isProcess ? $this->sequenceLines($process, $processNarrator) : [],
             'processIndicators' => $isProcess ? $this->processIndicators($process) : [],
             'expressibility' => $expr,
             'exprOk' => $exprOk,
@@ -90,12 +92,13 @@ class StrategyDetail extends Component
     }
 
     /** @return array<int,array{label:string,text:string,note:string}> human-readable step lines for a Process. */
-    private function sequenceLines(StrategyProcess $process): array
+    private function sequenceLines(StrategyProcess $process, ProcessNarrator $narrator): array
     {
         $out = [];
+        $direction = $process->direction->value;
         foreach ($process->steps as $step) {
             if ($step->kind === StepKind::Exit) {
-                $out[] = ['label' => 'Risk', 'text' => $this->riskText($step->risk ?? []), 'note' => $this->riskNote($step->risk ?? [])];
+                $out[] = ['label' => 'Risk', 'text' => $narrator->risk($step->risk ?? []), 'note' => $narrator->narrateRisk($step->risk ?? [])];
 
                 continue;
             }
@@ -105,109 +108,14 @@ class StrategyDetail extends Component
                 StepKind::EnterWhen => 'Enter when',
                 default => 'Step',
             };
-            $out[] = ['label' => $label, 'text' => $this->conditionText($step->condition ?? []), 'note' => $this->stepNote($step, $process->direction)];
+            $out[] = [
+                'label' => $label,
+                'text' => $narrator->condition($step->condition ?? []),
+                'note' => $narrator->narrate($step->kind->value, $step->condition ?? [], $direction, $step->anchor),
+            ];
         }
 
         return $out;
-    }
-
-    /** Plain-English gloss of a step — what it means for a trader. */
-    private function stepNote($step, Direction $direction): string
-    {
-        $cond = $step->condition ?? [];
-        $mode = isset($cond['any']) ? 'any' : 'all';
-        $phrases = $this->joinPhrases(array_map(fn ($c) => $this->phrase($c), $cond[$mode] ?? []), $mode === 'any' ? 'or' : 'and');
-
-        return match ($step->kind) {
-            StepKind::WaitFor => 'Wait until '.$phrases.'.',
-            StepKind::Mark => 'Mark the candle where '.$phrases.' — call it «'.($step->anchor ?: 'anchor').'».',
-            StepKind::EnterWhen => 'Enter '.($direction === Direction::Bear ? 'short' : 'long').' the moment '.$phrases.'.',
-            default => ucfirst($phrases).'.',
-        };
-    }
-
-    /** @param string[] $phrases */
-    private function joinPhrases(array $phrases, string $glue): string
-    {
-        $phrases = array_values(array_filter($phrases));
-        if ($phrases === []) {
-            return 'the condition holds';
-        }
-        if (count($phrases) === 1) {
-            return $phrases[0];
-        }
-        $last = array_pop($phrases);
-
-        return implode(', ', $phrases).' '.$glue.' '.$last;
-    }
-
-    private function phrase(array $c): string
-    {
-        $left = (string) ($c['left'] ?? '');
-        $op = (string) ($c['op'] ?? '');
-        $right = (string) ($c['right'] ?? '');
-
-        // Candle-colour shorthands.
-        if ($left === 'close' && $right === 'open') {
-            return $op === 'lt' ? 'the candle is red (closes below its open)' : ($op === 'gt' ? 'the candle is green (closes above its open)' : 'close '.$this->opSymbol($op).' open');
-        }
-        // "No touch" of an indicator (a low holding above / a high holding below).
-        if ($left === 'low' && in_array($op, ['gt', 'gte'], true) && ! is_numeric($right)) {
-            return "the low stays above {$right} (price isn't touching it)";
-        }
-        if ($left === 'high' && in_array($op, ['lt', 'lte'], true) && ! is_numeric($right)) {
-            return "the high stays below {$right} (price isn't touching it)";
-        }
-
-        return $this->operandEnglish($left).' '.$this->verbEnglish($op).' '.$this->operandEnglish($right);
-    }
-
-    private function operandEnglish(string $name): string
-    {
-        if (is_numeric($name)) {
-            return $name;
-        }
-        if (str_contains($name, '.')) {
-            [$anchor, $field] = explode('.', $name, 2);
-
-            return $anchor === 'previous' ? "the previous candle's {$field}" : ($anchor === 'entry' ? "the entry candle's {$field}" : "«{$anchor}»'s {$field}");
-        }
-
-        return match ($name) {
-            'open' => 'the open', 'high' => 'the high', 'low' => 'the low', 'close' => 'the close', 'volume' => 'volume',
-            default => $name, // indicator name (ema5, rsi14…)
-        };
-    }
-
-    private function verbEnglish(string $op): string
-    {
-        return match ($op) {
-            'gt' => 'rises above', 'lt' => 'drops below', 'gte' => 'is at or above', 'lte' => 'is at or below',
-            'crosses_above' => 'crosses above', 'crosses_below' => 'crosses below', default => $op,
-        };
-    }
-
-    private function riskNote(array $risk): string
-    {
-        $bits = [];
-        if (isset($risk['stop']['anchor'])) {
-            $a = $risk['stop']['anchor'];
-            $where = $a === 'previous' ? "the previous candle's {$risk['stop']['field']}" : "«{$a}»'s {$risk['stop']['field']}";
-            $bits[] = "park the stop just beyond {$where}";
-        } elseif (isset($risk['stop']['pct'])) {
-            $bits[] = "stop {$risk['stop']['pct']}% away";
-        } elseif (isset($risk['stop']['points'])) {
-            $bits[] = "stop {$risk['stop']['points']} points away";
-        }
-        if (isset($risk['target']['r_multiple'])) {
-            $bits[] = "aim for {$risk['target']['r_multiple']}× the risk (a 1:{$risk['target']['r_multiple']} reward)";
-        } elseif (isset($risk['target']['pct'])) {
-            $bits[] = "target {$risk['target']['pct']}%";
-        } elseif (isset($risk['target']['points'])) {
-            $bits[] = "target {$risk['target']['points']} points";
-        }
-
-        return $bits === [] ? '' : ucfirst(implode('; ', $bits)).'.';
     }
 
     /** @return string[] */
@@ -217,42 +125,6 @@ class StrategyDetail extends Component
             fn ($i) => $i['name'].' = '.strtoupper((string) $i['fn']).(($i['period'] ?? null) ? '('.$i['period'].')' : ''),
             $process->indicators,
         );
-    }
-
-    private function conditionText(array $cond): string
-    {
-        $mode = isset($cond['any']) ? 'any' : 'all';
-        $glue = $mode === 'any' ? ' OR ' : ' AND ';
-        $parts = array_map(
-            fn ($c) => trim(($c['left'] ?? '').' '.$this->opSymbol((string) ($c['op'] ?? '')).' '.(string) ($c['right'] ?? '')),
-            $cond[$mode] ?? [],
-        );
-
-        return $parts === [] ? '—' : implode($glue, $parts);
-    }
-
-    private function opSymbol(string $op): string
-    {
-        return match ($op) {
-            'gt' => '>', 'lt' => '<', 'gte' => '≥', 'lte' => '≤',
-            'crosses_above' => 'crosses above', 'crosses_below' => 'crosses below',
-            default => $op,
-        };
-    }
-
-    private function riskText(array $risk): string
-    {
-        $bits = [];
-        if (isset($risk['stop'])) {
-            $s = $risk['stop'];
-            $bits[] = 'Stop = '.(isset($s['anchor']) ? $s['anchor'].'.'.($s['field'] ?? 'high') : (isset($s['pct']) ? $s['pct'].'%' : (isset($s['points']) ? $s['points'].' pts' : '—')));
-        }
-        if (isset($risk['target'])) {
-            $t = $risk['target'];
-            $bits[] = 'Target = '.(isset($t['r_multiple']) ? '1 : '.$t['r_multiple'] : (isset($t['pct']) ? $t['pct'].'%' : (isset($t['points']) ? $t['points'].' pts' : '—')));
-        }
-
-        return $bits === [] ? '—' : implode('  ·  ', $bits);
     }
 
     /** @return array{kind:string,title:string,body:string,cta:string,tab:?string,enabled:bool,hint:?string} */
