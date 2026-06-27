@@ -12,12 +12,16 @@ use App\Domain\Validation\Position\PositionPlan;
  */
 final readonly class LabBacktestResult
 {
-    /** @param array<int, \App\Domain\Validation\Position\PositionLeg[]> $legsByTrade */
+    /**
+     * @param array<int, \App\Domain\Validation\Position\PositionLeg[]> $legsByTrade
+     * @param RegimePerformance[] $regimeBreakdown PF/win-rate per entry-regime cohort (Phase 3A §2.5)
+     */
     public function __construct(
         public BacktestReport $report,
         public SimulationReport $simulation,
         public BacktestSummary $summary,
         public ?PositionPlan $positionPlan = null,
         public array $legsByTrade = [],
+        public array $regimeBreakdown = [],
     ) {}
 }

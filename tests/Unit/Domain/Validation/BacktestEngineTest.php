@@ -3,8 +3,10 @@
 namespace Tests\Unit\Domain\Validation;
 
 use App\Domain\Dataset\DTOs\Bar;
+use App\Domain\Validation\Enums\Regime;
 use App\Domain\Validation\Indicators\IndicatorEngine;
 use App\Domain\Validation\Services\BacktestEngine;
+use App\Domain\Validation\Services\CandleRegimeClassifier;
 use App\Domain\Validation\Services\StrategyEvaluator;
 use App\Domain\Validation\Strategy\ConditionEvaluator;
 use App\Domain\Validation\Strategy\RulesetParser;
@@ -122,6 +124,42 @@ class BacktestEngineTest extends TestCase
         $this->assertSame(1.0, $report->avgHoldingBars);
         $this->assertGreaterThan(0, $report->avgMfePct);
         $this->assertLessThan(0, $report->avgMaePct);
+    }
+
+    public function test_tags_entry_regime_when_classifier_present(): void
+    {
+        // Lead-in rises 100 → 101 by the entry bar (net +1% ≥ 0.5%) → TrendingUp at entry.
+        $bars = $this->bars([
+            [100, 100, 100, 100],
+            [101, 101, 101, 101],   // enter @ 101; entry-window [100→101] is trending up
+            [100, 102, 100, 98],    // exit @ 98
+        ]);
+        $ruleset = [
+            'entry' => ['all' => [['left' => 'close', 'op' => 'gt', 'right' => 100]]],
+            'exit' => ['signal' => ['all' => [['left' => 'close', 'op' => 'lt', 'right' => 100]]]],
+        ];
+        $evaluation = $this->evaluator()->evaluate('S', 'NIFTY', $ruleset, $bars, $bars[0]->ts, end($bars)->ts, 'm1');
+
+        $report = (new BacktestEngine(new CandleRegimeClassifier))->run($evaluation, $bars);
+
+        $this->assertSame(Regime::TrendingUp, $report->outcomes[0]->regime);
+    }
+
+    public function test_regime_unknown_without_a_classifier(): void
+    {
+        $bars = $this->bars([
+            [100, 100, 100, 100],
+            [101, 101, 101, 101],
+            [100, 102, 100, 98],
+        ]);
+        $ruleset = [
+            'entry' => ['all' => [['left' => 'close', 'op' => 'gt', 'right' => 100]]],
+            'exit' => ['signal' => ['all' => [['left' => 'close', 'op' => 'lt', 'right' => 100]]]],
+        ];
+
+        $report = $this->report($ruleset, $bars); // helper uses `new BacktestEngine` (no classifier)
+
+        $this->assertSame(Regime::Unknown, $report->outcomes[0]->regime);
     }
 
     public function test_empty_when_no_trades(): void
