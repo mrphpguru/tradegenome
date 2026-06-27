@@ -3,12 +3,15 @@
 namespace App\Domain\Validation\Process;
 
 /**
- * Turns Strategy-Process steps into both the technical line (close < rej.low) and a plain-English
- * gloss ("Enter short the moment the close drops below «rej»'s low"). A small deterministic,
- * compositional narrator — not an LLM: any comparison becomes operand + verb + operand, with a
- * few heuristic niceties (candle colour, "no touch", anchor refs). Shared by the Strategy Builder
- * (live, as the trader edits) and the Detail page (read-only). Direction is passed as a string so
- * either caller can use it. Pure.
+ * Turns Strategy-Process conditions into both the technical line (close < rej.low) and a plain-
+ * English gloss ("price closes below «rej»'s low"). A small deterministic, compositional narrator
+ * — not an LLM. Shared by the Strategy Builder + the wizard Rules step (live, as the trader edits)
+ * and the Detail page (read-only), so the phrasing is identical everywhere. Pure.
+ *
+ * Phrasing rules: a static comparison reads "is above/below" (not "rises", which would imply
+ * movement); `close` reads "price closes above/below"; runs of the same operand+operator collapse
+ * ("price closes above ema5, ema20 and ema50"); plus heuristics for candle colour, "no touch", and
+ * consecutive-bar streaks.
  */
 final class ProcessNarrator
 {
@@ -44,15 +47,23 @@ final class ProcessNarrator
     /** Plain-English gloss of a step. $kind is the StepKind value (wait_for / mark / enter_when). */
     public function narrate(string $kind, array $cond, string $direction, ?string $anchor = null): string
     {
-        $mode = isset($cond['any']) ? 'any' : 'all';
-        $phrases = $this->joinPhrases(array_map(fn ($c) => $this->phrase($c), $cond[$mode] ?? []), $mode === 'any' ? 'or' : 'and');
+        $phrases = $this->phrasesOf($cond);
+        $joined = $phrases === [] ? 'the condition holds' : $this->joinList($phrases, isset($cond['any']) ? 'or' : 'and');
 
         return match ($kind) {
-            'wait_for' => 'Wait until '.$phrases.'.',
-            'mark' => 'Mark the candle where '.$phrases.' — call it «'.($anchor ?: 'anchor').'».',
-            'enter_when' => 'Enter '.($direction === 'bear' ? 'short' : 'long').' the moment '.$phrases.'.',
-            default => ucfirst($phrases).'.',
+            'wait_for' => 'Wait until '.$joined.'.',
+            'mark' => 'Mark the candle where '.$joined.' — call it «'.($anchor ?: 'anchor').'».',
+            'enter_when' => 'Enter '.($direction === 'bear' ? 'short' : 'long').' the moment '.$joined.'.',
+            default => ucfirst($joined).'.',
         };
+    }
+
+    /** Just the joined English of a condition tree (no step frame). Empty when nothing is filled in. */
+    public function clause(array $cond): string
+    {
+        $phrases = $this->phrasesOf($cond);
+
+        return $phrases === [] ? '' : $this->joinList($phrases, isset($cond['any']) ? 'or' : 'and');
     }
 
     public function narrateRisk(array $risk): string
@@ -79,30 +90,68 @@ final class ProcessNarrator
     }
 
     /**
-     * Just the joined English of a condition tree (no step frame) — for callers that supply their
-     * own lead-in ("Enter long when …", "Exit when …"). Empty string when nothing is filled in.
+     * Condition list → collapsed English phrases. Consecutive "plain" comparisons that share the
+     * same operand+operator merge into one ("price closes above ema5, ema20 and ema50"); special
+     * shapes (candle colour, no-touch, streaks) are narrated individually.
+     *
+     * @return string[]
      */
-    public function clause(array $cond): string
+    private function phrasesOf(array $cond): array
     {
         $mode = isset($cond['any']) ? 'any' : 'all';
-        $phrases = array_values(array_filter(array_map(fn ($c) => $this->phrase($c), $cond[$mode] ?? [])));
+        $items = array_values($cond[$mode] ?? []);
+        $glue = $mode === 'any' ? 'or' : 'and';
 
-        return $phrases === [] ? '' : $this->joinPhrases($phrases, $mode === 'any' ? 'or' : 'and');
+        $out = [];
+        $i = 0;
+        $n = count($items);
+        while ($i < $n) {
+            $c = $items[$i];
+            if (! $this->isPlain($c)) {
+                $p = $this->phrase($c);
+                if ($p !== '') {
+                    $out[] = $p;
+                }
+                $i++;
+
+                continue;
+            }
+            $left = (string) $c['left'];
+            $op = (string) $c['op'];
+            $rights = [$this->operandEnglish((string) $c['right'])];
+            $j = $i + 1;
+            while ($j < $n && $this->isPlain($items[$j]) && (string) ($items[$j]['left'] ?? '') === $left && (string) ($items[$j]['op'] ?? '') === $op) {
+                $rights[] = $this->operandEnglish((string) $items[$j]['right']);
+                $j++;
+            }
+            $out[] = $this->subject($left).' '.$this->verb($left, $op).' '.$this->joinList($rights, $glue);
+            $i = $j;
+        }
+
+        return $out;
     }
 
-    /** @param string[] $phrases */
-    private function joinPhrases(array $phrases, string $glue): string
+    /** A "plain" comparison is one with no special phrasing — so it can collapse with its siblings. */
+    private function isPlain(array $c): bool
     {
-        $phrases = array_values(array_filter($phrases));
-        if ($phrases === []) {
-            return 'the condition holds';
-        }
-        if (count($phrases) === 1) {
-            return $phrases[0];
-        }
-        $last = array_pop($phrases);
+        $left = (string) ($c['left'] ?? '');
+        $op = (string) ($c['op'] ?? '');
+        $right = (string) ($c['right'] ?? '');
 
-        return implode(', ', $phrases).' '.$glue.' '.$last;
+        if ($left === '' || $op === '' || $right === '' || ! empty($c['consecutive'])) {
+            return false;
+        }
+        if ($left === 'close' && $right === 'open') {
+            return false; // candle colour
+        }
+        if ($left === 'low' && in_array($op, ['gt', 'gte'], true) && ! is_numeric($right)) {
+            return false; // "no touch"
+        }
+        if ($left === 'high' && in_array($op, ['lt', 'lte'], true) && ! is_numeric($right)) {
+            return false;
+        }
+
+        return true;
     }
 
     private function phrase(array $c): string
@@ -112,15 +161,13 @@ final class ProcessNarrator
         $right = (string) ($c['right'] ?? '');
 
         if ($left === '' || $op === '' || $right === '') {
-            return ''; // half-typed condition in the live builder — skip it quietly
+            return '';
         }
-        // Consecutive-bar streak (wizard exit signals): "for N bars in a row, …".
-        $prefix = ! empty($c['consecutive']) && ! empty($c['bars']) ? "for {$c['bars']} bars in a row, " : '';
-        if ($prefix !== '') {
-            return $prefix.$this->phrase(['left' => $left, 'op' => $op, 'right' => $right]);
+        if (! empty($c['consecutive']) && ! empty($c['bars'])) {
+            return "for {$c['bars']} bars in a row, ".$this->phrase(['left' => $left, 'op' => $op, 'right' => $right]);
         }
         if ($left === 'close' && $right === 'open') {
-            return $op === 'lt' ? 'the candle is red (closes below its open)' : ($op === 'gt' ? 'the candle is green (closes above its open)' : 'close '.$this->opSymbol($op).' open');
+            return $op === 'lt' ? 'the candle is red (closes below its open)' : ($op === 'gt' ? 'the candle is green (closes above its open)' : 'price '.$this->verb('close', $op).' the open');
         }
         if ($left === 'low' && in_array($op, ['gt', 'gte'], true) && ! is_numeric($right)) {
             return "the low stays above {$right} (price isn't touching it)";
@@ -129,7 +176,33 @@ final class ProcessNarrator
             return "the high stays below {$right} (price isn't touching it)";
         }
 
-        return $this->operandEnglish($left).' '.$this->verbEnglish($op).' '.$this->operandEnglish($right);
+        return $this->subject($left).' '.$this->verb($left, $op).' '.$this->operandEnglish($right);
+    }
+
+    /** The grammatical subject of a comparison — "price" for the close, otherwise the operand. */
+    private function subject(string $left): string
+    {
+        return $left === 'close' ? 'price' : $this->operandEnglish($left);
+    }
+
+    /** A static comparison verb — "is above" (never "rises above"); "closes above/below" for the close. */
+    private function verb(string $left, string $op): string
+    {
+        if ($op === 'crosses_above') {
+            return 'crosses above';
+        }
+        if ($op === 'crosses_below') {
+            return 'crosses below';
+        }
+        if ($left === 'close') {
+            return match ($op) {
+                'gt' => 'closes above', 'lt' => 'closes below', 'gte' => 'closes at or above', 'lte' => 'closes at or below', default => $op,
+            };
+        }
+
+        return match ($op) {
+            'gt' => 'is above', 'lt' => 'is below', 'gte' => 'is at or above', 'lte' => 'is at or below', default => $op,
+        };
     }
 
     private function operandEnglish(string $name): string
@@ -149,12 +222,19 @@ final class ProcessNarrator
         };
     }
 
-    private function verbEnglish(string $op): string
+    /** @param string[] $items */
+    private function joinList(array $items, string $glue): string
     {
-        return match ($op) {
-            'gt' => 'rises above', 'lt' => 'drops below', 'gte' => 'is at or above', 'lte' => 'is at or below',
-            'crosses_above' => 'crosses above', 'crosses_below' => 'crosses below', default => $op,
-        };
+        $items = array_values(array_filter($items));
+        if ($items === []) {
+            return '';
+        }
+        if (count($items) === 1) {
+            return $items[0];
+        }
+        $last = array_pop($items);
+
+        return implode(', ', $items).' '.$glue.' '.$last;
     }
 
     private function opSymbol(string $op): string
