@@ -155,7 +155,13 @@ class StrategyDetailTest extends TestCase
             ->assertSee('close < rej.low')             // anchor reference rendered
             ->assertSee('Stop = previous.high')
             ->assertSee('Target = 1 : 6')
-            ->assertDontSee('No entry conditions defined.');
+            ->assertDontSee('No entry conditions defined.')
+            // plain-English gloss under each step
+            ->assertSee("the low stays above ema5 (price isn't touching it)")
+            ->assertSee('Mark the candle where the candle is red')
+            ->assertSee('Enter short the moment')
+            ->assertSee('the stop just beyond the previous candle')
+            ->assertSee('1:6 reward');
     }
 
     public function test_another_users_strategy_is_forbidden(): void

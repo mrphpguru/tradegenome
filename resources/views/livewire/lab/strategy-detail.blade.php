@@ -243,6 +243,9 @@
                                     <div class="min-w-0">
                                         <span class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{{ $row['label'] }}</span>
                                         <p class="font-mono text-sm text-slate-800">{{ $row['text'] }}</p>
+                                        @if (! empty($row['note']))
+                                            <p class="mt-0.5 text-xs italic text-slate-500">{{ $row['note'] }}</p>
+                                        @endif
                                     </div>
                                 </li>
                             @endforeach
