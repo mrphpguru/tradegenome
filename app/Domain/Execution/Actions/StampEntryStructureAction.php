@@ -27,7 +27,7 @@ use Carbon\CarbonImmutable;
  * entry (or an unresolvable underlying, or a degraded chain) stays null and is naturally retryable.
  * This stamp is NON-BACKFILLABLE for trades taken before the warehouse existed — those stay null.
  */
-final class StampEntryStructureAction
+class StampEntryStructureAction
 {
     public function __construct(
         private readonly InstrumentResolver $resolver,
