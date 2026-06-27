@@ -93,9 +93,12 @@ anchors + session exit), and a multi-timeframe filter — see the archetypes in 
 - **Phase 1 (current):** `StrategyProcess` model + `ProcessCompiler` → existing DSL, proven by a
   round-trip test (a Process backtests identically to a hand-written ruleset). No UI, no AI, no
   new engine primitives. *De-risks everything.*
-- **Phase 2:** new primitives (OHLC operands, candle colour, **named anchors**, structural stop,
-  RR target) + generalise `StrategyEvaluator` to a state-machine walker (a 1-state machine
-  reproduces today's results exactly).
+- **Phase 2 (evaluator done):** **named anchors + the sequential state-machine walk + structural
+  stop + R-multiple target** — `SequenceEvaluator`, a sibling to `StrategyEvaluator` that runs a
+  multi-step Process directly and emits the same `TradeEvent[]`. (OHLC operands + candle colour
+  already existed — the engine series carries `open/high/low/close/volume/time`, so `close < open`
+  etc. work today.) Remaining Phase-2 integration: route sequential Processes through the
+  evaluator inside `LabBacktestService`.
 - **Phase 3:** the **Strategy Builder** UX (guided interview + visual sequence canvas) + the
   Trader Glossary + a bounded candle-pattern library. *The trader deploys their real strategy
   here — still no AI.*

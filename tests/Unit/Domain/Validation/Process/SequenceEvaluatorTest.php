@@ -1,0 +1,117 @@
+<?php
+
+namespace Tests\Unit\Domain\Validation\Process;
+
+use App\Domain\Dataset\DTOs\Bar;
+use App\Domain\Validation\Enums\Direction;
+use App\Domain\Validation\Enums\ExitKind;
+use App\Domain\Validation\Indicators\IndicatorEngine;
+use App\Domain\Validation\Process\DTOs\ProcessStep;
+use App\Domain\Validation\Process\DTOs\StrategyProcess;
+use App\Domain\Validation\Process\SequenceEvaluator;
+use App\Domain\Validation\Strategy\ConditionEvaluator;
+use App\Domain\Validation\Strategy\RulesetParser;
+use Carbon\CarbonImmutable;
+use Tests\TestCase;
+
+/**
+ * Phase 2: the sequential state-machine evaluator. Proves a real discretionary setup —
+ * extend → mark a rejection candle → confirm with a red break below it → short, with a
+ * structural stop and a 1:R target — backtests deterministically into TradeEvents.
+ */
+class SequenceEvaluatorTest extends TestCase
+{
+    private function evaluator(): SequenceEvaluator
+    {
+        return new SequenceEvaluator(new RulesetParser, new IndicatorEngine, new ConditionEvaluator);
+    }
+
+    /** @param array<int,array{0:float,1:float,2:float,3:float}> $rows [open, high, low, close] */
+    private function bars(array $rows): array
+    {
+        $ts = CarbonImmutable::parse('2026-06-10 09:15:00');
+
+        return array_map(function ($r) use (&$ts) {
+            $bar = new Bar($ts, $r[0], $r[1], $r[2], $r[3], 1.0);
+            $ts = $ts->addMinutes(5);
+
+            return $bar;
+        }, $rows);
+    }
+
+    /** Extend above 100 → mark a spike-high candle «rej» → red candle closing below «rej».low → short. */
+    private function rejectionShort(): StrategyProcess
+    {
+        return new StrategyProcess(
+            direction: Direction::Bear,
+            instrument: 'NIFTY',
+            timeframe: 'm5',
+            steps: [
+                ProcessStep::waitFor(['all' => [['left' => 'close', 'op' => 'gt', 'right' => 100]]]),
+                ProcessStep::mark('rej', ['all' => [['left' => 'high', 'op' => 'gt', 'right' => 105]]]),
+                ProcessStep::enterWhen(['all' => [
+                    ['left' => 'close', 'op' => 'lt', 'right' => 'open'],     // red candle
+                    ['left' => 'close', 'op' => 'lt', 'right' => 'rej.low'],  // breaks the rejection low
+                ]]),
+                ProcessStep::exit(risk: [
+                    'stop' => ['anchor' => 'previous', 'field' => 'high'],    // structural
+                    'target' => ['r_multiple' => 3],                          // 1 : 3
+                ]),
+            ],
+        );
+    }
+
+    public function test_sequential_setup_enters_short_and_hits_the_r_multiple_target(): void
+    {
+        $bars = $this->bars([
+            [100, 100, 100, 100],   // 0 nothing
+            [101, 101, 101, 101],   // 1 close>100 → WaitFor advances
+            [104, 108, 104, 106],   // 2 high>105 → MARK «rej» (low 104, high 108)
+            [106, 106, 100, 101],   // 3 red AND close 101 < «rej».low 104 → ENTER SHORT @101; «previous»=bar2 (high 108)
+            [100, 102, 78, 82],     // 4 stop 108 not hit; target 101-3×7=80, low 78 ≤ 80 → TARGET @80
+        ]);
+
+        $report = $this->evaluator()->evaluate($this->rejectionShort(), $bars, $bars[0]->ts, end($bars)->ts);
+
+        $this->assertCount(1, $report->trades);
+        $t = $report->trades[0];
+        $this->assertSame(Direction::Bear, $t->direction);
+        $this->assertSame($bars[3]->ts->toIso8601String(), $t->entryAt->toIso8601String());
+        $this->assertSame(101.0, $t->entryPrice);
+        $this->assertSame(80.0, $t->exitPrice);                 // entry 101 − 3 × risk(7)
+        $this->assertSame(ExitKind::Target, $t->exitReason);
+        $this->assertSame(1, $t->barsHeld);
+    }
+
+    public function test_structural_stop_fires_when_price_runs_back_up(): void
+    {
+        $bars = $this->bars([
+            [100, 100, 100, 100],
+            [101, 101, 101, 101],
+            [104, 108, 104, 106],   // «rej»/«previous» high = 108
+            [106, 106, 100, 101],   // ENTER SHORT @101, stop = 108
+            [102, 110, 101, 109],   // high 110 ≥ 108 → STOP @108
+        ]);
+
+        $t = $this->evaluator()->evaluate($this->rejectionShort(), $bars, $bars[0]->ts, end($bars)->ts)->trades[0];
+
+        $this->assertSame(ExitKind::Stop, $t->exitReason);
+        $this->assertSame(108.0, $t->exitPrice);
+    }
+
+    public function test_no_trade_when_the_sequence_never_completes(): void
+    {
+        // Extends and marks, but no red candle ever closes below the rejection low.
+        $bars = $this->bars([
+            [100, 100, 100, 100],
+            [101, 101, 101, 101],
+            [104, 108, 104, 106],
+            [106, 110, 105, 109],   // green, stays high — trigger never met
+            [109, 112, 108, 111],
+        ]);
+
+        $report = $this->evaluator()->evaluate($this->rejectionShort(), $bars, $bars[0]->ts, end($bars)->ts);
+
+        $this->assertCount(0, $report->trades);
+    }
+}

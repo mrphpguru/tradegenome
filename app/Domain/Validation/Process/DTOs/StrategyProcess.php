@@ -16,6 +16,8 @@ final readonly class StrategyProcess
     /**
      * @param  array<int,array{name:string,fn:string,input?:string,period?:int}>  $indicators
      * @param  ProcessStep[]  $steps
+     * @param  array<string,mixed>|null  $reset  a condition tree that resets the setup to step 0
+     * @param  int|null  $timeoutBars  abandon the setup if it hasn't completed within N bars
      */
     public function __construct(
         public Direction $direction,
@@ -23,6 +25,8 @@ final readonly class StrategyProcess
         public string $timeframe,
         public array $indicators = [],
         public array $steps = [],
+        public ?array $reset = null,
+        public ?int $timeoutBars = null,
     ) {}
 
     /** @return ProcessStep[] */
