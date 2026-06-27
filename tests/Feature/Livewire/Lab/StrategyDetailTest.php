@@ -128,6 +128,36 @@ class StrategyDetailTest extends TestCase
             ->assertSee('close > ema5');
     }
 
+    public function test_definition_tab_renders_a_process_strategy_as_a_sequence(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $strategy = StrategyDefinition::create([
+            'name' => 'Rejection Short', 'instrument_scope' => ['NIFTY'], 'timeframe' => 'm5', 'created_by' => null,
+            'ruleset' => [],
+            'process_json' => [
+                'direction' => 'bear', 'instrument' => 'NIFTY', 'timeframe' => 'm5',
+                'indicators' => [['name' => 'ema5', 'fn' => 'ema', 'input' => 'close', 'period' => 5]],
+                'steps' => [
+                    ['kind' => 'wait_for', 'condition' => ['all' => [['left' => 'low', 'op' => 'gt', 'right' => 'ema5']]], 'risk' => null, 'anchor' => null],
+                    ['kind' => 'mark', 'condition' => ['all' => [['left' => 'close', 'op' => 'lt', 'right' => 'open']]], 'risk' => null, 'anchor' => 'rej'],
+                    ['kind' => 'enter_when', 'condition' => ['all' => [['left' => 'close', 'op' => 'lt', 'right' => 'rej.low']]], 'risk' => null, 'anchor' => null],
+                    ['kind' => 'exit', 'condition' => null, 'risk' => ['stop' => ['anchor' => 'previous', 'field' => 'high'], 'target' => ['r_multiple' => 6]], 'anchor' => null],
+                ],
+            ],
+        ]);
+
+        Livewire::test(StrategyDetail::class, ['strategy' => $strategy])
+            ->assertOk()
+            ->assertSee('Short')                       // direction read from the Process, not the empty ruleset
+            ->assertSee('The sequence')
+            ->assertSee('Mark «rej»')
+            ->assertSee('close < rej.low')             // anchor reference rendered
+            ->assertSee('Stop = previous.high')
+            ->assertSee('Target = 1 : 6')
+            ->assertDontSee('No entry conditions defined.');
+    }
+
     public function test_another_users_strategy_is_forbidden(): void
     {
         $owner = User::factory()->create();
