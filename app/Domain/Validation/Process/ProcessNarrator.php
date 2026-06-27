@@ -78,6 +78,18 @@ final class ProcessNarrator
         return $bits === [] ? '' : ucfirst(implode('; ', $bits)).'.';
     }
 
+    /**
+     * Just the joined English of a condition tree (no step frame) — for callers that supply their
+     * own lead-in ("Enter long when …", "Exit when …"). Empty string when nothing is filled in.
+     */
+    public function clause(array $cond): string
+    {
+        $mode = isset($cond['any']) ? 'any' : 'all';
+        $phrases = array_values(array_filter(array_map(fn ($c) => $this->phrase($c), $cond[$mode] ?? [])));
+
+        return $phrases === [] ? '' : $this->joinPhrases($phrases, $mode === 'any' ? 'or' : 'and');
+    }
+
     /** @param string[] $phrases */
     private function joinPhrases(array $phrases, string $glue): string
     {
@@ -101,6 +113,11 @@ final class ProcessNarrator
 
         if ($left === '' || $op === '' || $right === '') {
             return ''; // half-typed condition in the live builder — skip it quietly
+        }
+        // Consecutive-bar streak (wizard exit signals): "for N bars in a row, …".
+        $prefix = ! empty($c['consecutive']) && ! empty($c['bars']) ? "for {$c['bars']} bars in a row, " : '';
+        if ($prefix !== '') {
+            return $prefix.$this->phrase(['left' => $left, 'op' => $op, 'right' => $right]);
         }
         if ($left === 'close' && $right === 'open') {
             return $op === 'lt' ? 'the candle is red (closes below its open)' : ($op === 'gt' ? 'the candle is green (closes above its open)' : 'close '.$this->opSymbol($op).' open');

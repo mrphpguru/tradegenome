@@ -49,6 +49,18 @@ class StrategyWizardTest extends TestCase
         ])->set('rules', $this->emaRules());
     }
 
+    public function test_rules_step_shows_live_plain_english_notes(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        Livewire::test(StrategyWizard::class)
+            ->set('direction', 'bull')
+            ->set('rules', $this->emaRules())
+            ->set('step', 5)                         // the Rules step
+            ->assertSee('Enter long the moment the close rises above ema5')
+            ->assertSee('Exit when for 2 bars in a row, the close drops below ema5');
+    }
+
     public function test_a_complete_study_locks_into_a_strategy_and_locked_thesis(): void
     {
         $this->actingAs(User::factory()->create());
