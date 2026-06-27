@@ -16,7 +16,7 @@ use Livewire\Component;
  * with its data-coverage and expressibility screen (so blocked strategies are visible before a
  * wasted run), plus any active forward tests. Read-only; every cell is backed by a real engine
  * surface (StrategyDefinition / StrategyCoverageProbe / StrategyExpressibility). See
- * docs/STRATEGY_LAB_UX.md §4.
+ * docs/strategy-lab/STRATEGY_LAB_UX.md §4.
  */
 class StrategyLabHome extends Component
 {

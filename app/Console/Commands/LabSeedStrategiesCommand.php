@@ -8,7 +8,7 @@ use App\Domain\Validation\Models\StrategyDefinition;
 use Illuminate\Console\Command;
 
 /**
- * Seeds the five Strategy Validation Study example strategies (docs/STRATEGY_VALIDATION_STUDY.md)
+ * Seeds the five Strategy Validation Study example strategies (docs/strategy-lab/STRATEGY_VALIDATION_STUDY.md)
  * as global StrategyDefinition rows so the Strategy Lab demonstrates the coverage / expressibility
  * states (runnable · DSL gap · no data). Idempotent by name.
  */

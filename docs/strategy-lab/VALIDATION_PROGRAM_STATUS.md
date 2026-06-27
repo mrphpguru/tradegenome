@@ -31,7 +31,7 @@ Turns influencer calls (Mode B) into regime-conditioned, sample-honest evidence.
   confidence tier) + `ValidationScorecard` (overall + per-regime split, basis auto-detect).
 - **Reporting:** `ValidationReport` + `ValidationReportBuilder` + `validation:report` —
   proven live (ABC Trader: 8 calls, 37.5% win, PF 0.53, regime split, Low confidence).
-- Canonical: `docs/VALIDATION_CONTEXT_DESIGN.md`.
+- Canonical: `docs/strategy-lab/VALIDATION_CONTEXT_DESIGN.md`.
 
 ## Completed milestones
 Dataset SSOT (P1–4) → historical candles incl. MCX continuous (P5) → Validation primitives

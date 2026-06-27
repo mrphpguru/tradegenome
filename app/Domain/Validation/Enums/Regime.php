@@ -5,7 +5,7 @@ namespace App\Domain\Validation\Enums;
 /**
  * Market regime a trade/call occurred in (Validation context). Validation classifies this
  * from candle data it reads via DatasetGateway — it owns its own (candle-based) classifier,
- * deliberately not importing the MD-3 RegimeClassifier (see docs/VALIDATION_CONTEXT_DESIGN.md).
+ * deliberately not importing the MD-3 RegimeClassifier (see docs/strategy-lab/VALIDATION_CONTEXT_DESIGN.md).
  */
 enum Regime: string
 {
