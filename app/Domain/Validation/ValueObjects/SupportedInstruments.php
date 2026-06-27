@@ -5,7 +5,7 @@ namespace App\Domain\Validation\ValueObjects;
 /**
  * The instruments Validation v1 is allowed to operate on (Validation context) — restricted
  * to the Dataset-covered set, so a run can never be requested for an instrument without
- * candle data. Decision recorded in docs/VALIDATION_CONTEXT_DESIGN.md (owner, 2026-06-13).
+ * candle data. Decision recorded in docs/strategy-lab/VALIDATION_CONTEXT_DESIGN.md (owner, 2026-06-13).
  */
 final class SupportedInstruments
 {

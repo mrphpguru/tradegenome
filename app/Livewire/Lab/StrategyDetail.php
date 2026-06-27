@@ -11,7 +11,7 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /**
- * Strategy Lab — Detail Workspace shell (Strategy Lab step 2; docs/STRATEGY_LAB_UX.md §5).
+ * Strategy Lab — Detail Workspace shell (Strategy Lab step 2; docs/strategy-lab/STRATEGY_LAB_UX.md §5).
  * Hero + Definition tab (human-readable rules, coverage, expressibility); Backtest / Forward
  * Test / Compare are deep-linkable tabs but render placeholders until their steps ship.
  * Read-only, ownership-scoped; every cell backed by a real engine surface.

@@ -13,7 +13,7 @@ use Livewire\Component;
  * a StrategyDraft so it's resumable; never exposes the DSL JSON; flags unsupported concepts
  * immediately as a DSL Gap; and refuses to Lock until the strategy is expressible AND the
  * Pillar 3 Law (why/where/when-fails/how-much) plus the full thesis are present.
- * docs/STRATEGY_CREATION_WIZARD.md.
+ * docs/strategy-lab/STRATEGY_CREATION_WIZARD.md.
  */
 class StrategyWizard extends Component
 {

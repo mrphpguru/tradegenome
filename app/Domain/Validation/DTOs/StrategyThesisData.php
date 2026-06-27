@@ -10,7 +10,7 @@ use App\Domain\Validation\Enums\TradeFrequency;
 
 /**
  * The complete pre-registered Strategy Thesis as one in-memory object (docs/
- * STRATEGY_CREATION_WIZARD.md). What the wizard assembles before lock and what every downstream
+ * strategy-lab/STRATEGY_CREATION_WIZARD.md). What the wizard assembles before lock and what every downstream
  * surface (Detail / Backtest / Forward / Compare / Journal) reads. Pure data; persistence lives
  * on the StrategyThesis model.
  */

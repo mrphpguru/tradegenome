@@ -200,4 +200,4 @@ No "not enough data" state — if zero reviews, the section is absent (unlike in
 | 4 | **No unrealized P&L in SI-1.** | Requires live price feed. Computing against `planned_entry` gives a meaningless static number. Deferred to whenever a price feed integration ships. |
 | 5 | **No charts in SI-1.** | Text-based metrics with clear periods answer the trader's question faster than charts that require visual interpretation. Charts are AN-3. |
 | 6 | **Behavioral overlay collapsed by default.** | Diagnostic, not operational. Trader expands when they want it — not every page view needs it. |
-| 7 | **This document is canonical.** Lives at `docs/STRATEGY_INTELLIGENCE.md`. | Architectural continuity across contributors and AI phases. |
+| 7 | **This document is canonical.** Lives at `docs/strategy-lab/STRATEGY_INTELLIGENCE.md`. | Architectural continuity across contributors and AI phases. |

@@ -49,7 +49,7 @@ class StrategyThesis extends Model
 
     protected static function booted(): void
     {
-        // Sacred: a locked thesis can never be changed (docs/STRATEGY_CREATION_WIZARD.md).
+        // Sacred: a locked thesis can never be changed (docs/strategy-lab/STRATEGY_CREATION_WIZARD.md).
         static::updating(function (StrategyThesis $thesis) {
             if ($thesis->getOriginal('locked_at') !== null) {
                 throw new ThesisLockedException('A locked Strategy Thesis is immutable and cannot be edited.');
