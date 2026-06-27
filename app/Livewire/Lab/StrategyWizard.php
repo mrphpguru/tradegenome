@@ -181,12 +181,17 @@ class StrategyWizard extends Component
         StrategyExpressibility $expressibility,
         DraftRulesetTransformer $transformer,
         \App\Domain\Validation\Strategy\StrategyNarrator $narrator,
+        \App\Domain\Validation\Process\ProcessNarrator $processNarrator,
     ) {
         $draft = $this->sync();
 
         $engineRuleset = $transformer->toEngineRuleset($this->effectiveRules(), (string) $this->direction);
         $hasEntry = collect($this->rules['entry']['conditions'] ?? [])->filter(fn ($c) => filled($c['right'] ?? null) || filled($c['rightNum'] ?? null))->isNotEmpty();
         $expr = $hasEntry ? $expressibility->check($engineRuleset) : null;
+
+        // Live plain-English gloss of the entry/exit conditions, as the trader builds them.
+        $entryClause = $processNarrator->clause($this->ruleTree($this->rules['entry'] ?? []));
+        $exitClause = $processNarrator->clause($this->ruleTree($this->rules['exit']['signal'] ?? []));
 
         return view('livewire.lab.strategy-wizard', [
             'expressibility' => $expr,
@@ -196,7 +201,32 @@ class StrategyWizard extends Component
             // Final-review only: rules in plain English (never raw JSON) + confidence tier.
             'narration' => $hasEntry ? $narrator->narrate($engineRuleset) : null,
             'confidenceTier' => \App\Domain\Validation\Enums\ConfidenceTier::fromScore($this->confidence),
+            'entryNote' => $entryClause === '' ? '' : 'Enter '.($this->direction === 'bear' ? 'short' : 'long').' the moment '.$entryClause.'.',
+            'exitNote' => $exitClause === '' ? '' : 'Exit when '.$exitClause.'.',
         ]);
+    }
+
+    /**
+     * Convert a wizard condition group ({mode, conditions:[{left,op,right,rightNum,consecutive,bars}]})
+     * into the {all|any:[{left,op,right,...}]} tree the ProcessNarrator reads — merging the operand
+     * pick (right) with the numeric field (rightNum).
+     *
+     * @return array<string,mixed>
+     */
+    private function ruleTree(array $group): array
+    {
+        $mode = ($group['mode'] ?? 'all') === 'any' ? 'any' : 'all';
+        $conds = [];
+        foreach ($group['conditions'] ?? [] as $c) {
+            $num = $c['rightNum'] ?? '';
+            $right = ($num !== '' && $num !== null) ? $num : ($c['right'] ?? '');
+            $conds[] = [
+                'left' => $c['left'] ?? '', 'op' => $c['op'] ?? '', 'right' => (string) $right,
+                'consecutive' => ! empty($c['consecutive']), 'bars' => $c['bars'] ?? null,
+            ];
+        }
+
+        return [$mode => $conds];
     }
 
     /**

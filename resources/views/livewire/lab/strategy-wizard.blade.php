@@ -193,6 +193,9 @@
                         <button type="button" wire:click="removeEntryCondition({{ $i }})" class="text-slate-400 hover:text-rose-600">✕</button>
                     </div>
                 @endforeach
+                @if (! empty($entryNote))
+                    <p class="mt-2 rounded-md bg-slate-50 px-2.5 py-1.5 text-xs italic text-slate-600">“{{ $entryNote }}”</p>
+                @endif
 
                 <div class="mt-4 flex items-center justify-between">
                     <p class="text-xs font-medium uppercase tracking-wide text-slate-400">Exit — signal (<select wire:model="rules.exit.signal.mode" class="rounded border-slate-200 text-[11px]"><option value="any">ANY</option><option value="all">ALL</option></select>)</p>
@@ -215,6 +218,9 @@
                         <button type="button" wire:click="removeExitCondition({{ $i }})" class="text-slate-400 hover:text-rose-600">✕</button>
                     </div>
                 @endforeach
+                @if (! empty($exitNote))
+                    <p class="mt-2 rounded-md bg-slate-50 px-2.5 py-1.5 text-xs italic text-slate-600">“{{ $exitNote }}”</p>
+                @endif
                 <div class="mt-3 grid grid-cols-2 gap-3 text-xs">
                     <label class="flex items-center gap-2"><span class="text-slate-500">Stop</span>
                         <select wire:model.live="rules.exit.stop.type" class="rounded-lg border-slate-200 text-xs"><option value="none">none</option><option value="points">points</option><option value="pct">%</option><option value="atr">ATR×</option></select>
