@@ -99,9 +99,12 @@ anchors + session exit), and a multi-timeframe filter — see the archetypes in 
   already existed — the engine series carries `open/high/low/close/volume/time`, so `close < open`
   etc. work today.) Remaining Phase-2 integration: route sequential Processes through the
   evaluator inside `LabBacktestService`.
-- **Phase 3:** the **Strategy Builder** UX (guided interview + visual sequence canvas) + the
-  Trader Glossary + a bounded candle-pattern library. *The trader deploys their real strategy
-  here — still no AI.*
+- **Phase 3 (v1 done):** the **Strategy Builder** sequence canvas — `/admin/lab/strategies/build`
+  (`Lab\StrategyBuilder`): stack Wait-for · Mark · Enter-when step-cards + a Risk plan, save → a
+  stored `StrategyProcess` → backtests via the state-machine evaluator. *The trader deploys their
+  real strategy here, no AI.* Remaining Phase-3 polish: operand pickers (vs text), the candle-
+  pattern Glossary ("rejection candle" sliders), invalidation/timeout controls, and folding the
+  builder into the wizard's Rules step.
 - **Phase 4 (optional):** AI "describe-it" — NL → state graph, on top of the deterministic
   compiler + clarify loop.
 

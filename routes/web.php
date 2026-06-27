@@ -176,6 +176,9 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::view('/lab/strategies/new', 'admin.lab.wizard')
         ->middleware('verified')
         ->name('lab.wizard');
+    Route::view('/lab/strategies/build', 'admin.lab.build')
+        ->middleware('verified')
+        ->name('lab.build');
     Route::get('/lab/strategies/{strategy}', fn (\App\Domain\Validation\Models\StrategyDefinition $strategy) => view('admin.lab.detail', ['strategy' => $strategy]))
         ->middleware('verified')
         ->name('lab.strategy');

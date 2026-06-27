@@ -1,0 +1,161 @@
+<div class="mx-auto max-w-3xl space-y-5">
+
+    {{-- back --}}
+    <a href="{{ route('lab.home') }}" wire:navigate class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-700">
+        <svg viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4"><path fill-rule="evenodd" d="M12.79 5.23a.75.75 0 010 1.06L9.06 10l3.73 3.71a.75.75 0 11-1.06 1.06l-4.25-4.24a.75.75 0 010-1.06l4.25-4.24a.75.75 0 011.06 0z" clip-rule="evenodd"/></svg>
+        Strategy Lab
+    </a>
+
+    <header class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <h1 class="text-xl font-semibold text-slate-900">Build a strategy</h1>
+            <p class="mt-1 text-sm text-slate-500">Stack the steps in the order they happen. No code — it saves as a process and backtests itself.</p>
+        </div>
+        <button type="button" wire:click="save" wire:loading.attr="disabled"
+            class="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700 disabled:opacity-50">
+            Save &amp; backtest →
+        </button>
+    </header>
+
+    @if ($error)
+        <div class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-700">{{ $error }}</div>
+    @endif
+
+    {{-- templates --}}
+    <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span class="text-slate-400">Start from:</span>
+        <button type="button" wire:click="loadRejectionExample" class="rounded-full border border-slate-200 bg-white px-3 py-1 font-medium text-slate-600 hover:border-slate-300">EMA5 rejection short</button>
+        <button type="button" wire:click="loadCrossoverExample" class="rounded-full border border-slate-200 bg-white px-3 py-1 font-medium text-slate-600 hover:border-slate-300">EMA crossover long</button>
+    </div>
+
+    {{-- context --}}
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Context</h2>
+        <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label class="block"><span class="text-xs text-slate-500">Name</span>
+                <input type="text" wire:model="name" class="mt-1 w-full rounded-lg border-slate-200 text-sm" placeholder="My strategy"></label>
+            <label class="block"><span class="text-xs text-slate-500">Direction</span>
+                <select wire:model="direction" class="mt-1 w-full rounded-lg border-slate-200 text-sm">
+                    <option value="bull">Long</option><option value="bear">Short</option>
+                </select></label>
+            <label class="block"><span class="text-xs text-slate-500">Instrument</span>
+                <input type="text" wire:model="instrument" class="mt-1 w-full rounded-lg border-slate-200 text-sm" placeholder="NIFTY"></label>
+            <label class="block"><span class="text-xs text-slate-500">Timeframe</span>
+                <select wire:model="timeframe" class="mt-1 w-full rounded-lg border-slate-200 text-sm">
+                    @foreach (['m1','m5','m15','m30','h1','d1'] as $tf)<option value="{{ $tf }}">{{ $tf }}</option>@endforeach
+                </select></label>
+        </div>
+    </section>
+
+    {{-- indicators --}}
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+            <h2 class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Indicators</h2>
+            <button type="button" wire:click="addIndicator" class="text-xs font-medium text-primary-600 hover:text-primary-700">+ add</button>
+        </div>
+        <div class="mt-3 space-y-2">
+            @forelse ($indicators as $i => $ind)
+                <div class="flex items-center gap-2" wire:key="ind-{{ $i }}">
+                    <input type="text" wire:model="indicators.{{ $i }}.name" placeholder="name (ema5)" class="w-32 rounded-lg border-slate-200 text-sm">
+                    <span class="text-slate-400">=</span>
+                    <select wire:model="indicators.{{ $i }}.fn" class="rounded-lg border-slate-200 text-sm">
+                        @foreach ($fns as $fn)<option value="{{ $fn }}">{{ strtoupper($fn) }}</option>@endforeach
+                    </select>
+                    <input type="number" wire:model="indicators.{{ $i }}.period" placeholder="period" class="w-24 rounded-lg border-slate-200 text-sm">
+                    <button type="button" wire:click="removeIndicator({{ $i }})" class="text-slate-300 hover:text-rose-500">✕</button>
+                </div>
+            @empty
+                <p class="text-xs text-slate-400">No indicators — price-only is fine (open/high/low/close).</p>
+            @endforelse
+        </div>
+    </section>
+
+    {{-- steps --}}
+    <section class="space-y-3">
+        <h2 class="px-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">The sequence (top → bottom = in order)</h2>
+
+        @foreach ($steps as $i => $step)
+            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" wire:key="step-{{ $i }}">
+                <div class="flex items-center justify-between">
+                    <span @class([
+                        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold',
+                        'bg-sky-50 text-sky-700' => $step['kind'] === 'wait_for',
+                        'bg-violet-50 text-violet-700' => $step['kind'] === 'mark',
+                        'bg-emerald-50 text-emerald-700' => $step['kind'] === 'enter_when',
+                    ])>
+                        {{ $i + 1 }} · {{ \App\Livewire\Lab\StrategyBuilder::STEP_LABELS[$step['kind']] ?? $step['kind'] }}
+                    </span>
+                    <button type="button" wire:click="removeStep({{ $i }})" class="text-xs text-slate-300 hover:text-rose-500">remove</button>
+                </div>
+
+                @if ($step['kind'] === 'mark')
+                    <label class="mt-3 block"><span class="text-xs text-slate-500">Name this candle (reference it later as name.high / name.low)</span>
+                        <input type="text" wire:model="steps.{{ $i }}.anchor" class="mt-1 w-48 rounded-lg border-slate-200 text-sm" placeholder="rejection"></label>
+                @endif
+
+                <div class="mt-3 space-y-2">
+                    <p class="text-[11px] uppercase tracking-wide text-slate-400">{{ $step['kind'] === 'enter_when' ? 'Enter when ALL of these are true' : 'When ALL of these are true' }}</p>
+                    @foreach ($step['conditions'] as $j => $cond)
+                        <div class="flex items-center gap-2" wire:key="step-{{ $i }}-cond-{{ $j }}">
+                            <input type="text" wire:model="steps.{{ $i }}.conditions.{{ $j }}.left" class="w-32 rounded-lg border-slate-200 font-mono text-sm" placeholder="close">
+                            <select wire:model="steps.{{ $i }}.conditions.{{ $j }}.op" class="rounded-lg border-slate-200 text-sm">
+                                @foreach ($operators as $val => $label)<option value="{{ $val }}">{{ $label }}</option>@endforeach
+                            </select>
+                            <input type="text" wire:model="steps.{{ $i }}.conditions.{{ $j }}.right" class="w-32 rounded-lg border-slate-200 font-mono text-sm" placeholder="ema5 / 100">
+                            <button type="button" wire:click="removeCondition({{ $i }}, {{ $j }})" class="text-slate-300 hover:text-rose-500">✕</button>
+                        </div>
+                    @endforeach
+                    <button type="button" wire:click="addCondition({{ $i }})" class="text-xs font-medium text-primary-600 hover:text-primary-700">+ condition</button>
+                </div>
+            </div>
+        @endforeach
+
+        <div class="flex flex-wrap gap-2 px-1">
+            <button type="button" wire:click="addStep('wait_for')" class="rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-medium text-sky-700 hover:bg-sky-100">+ Wait for</button>
+            <button type="button" wire:click="addStep('mark')" class="rounded-lg border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-medium text-violet-700 hover:bg-violet-100">+ Mark a candle</button>
+            <button type="button" wire:click="addStep('enter_when')" class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100">+ When → Enter</button>
+        </div>
+        <p class="px-1 text-[11px] text-slate-400">Operands: <span class="font-mono">open · high · low · close · volume</span>, any indicator name, a marked candle as <span class="font-mono">name.high/.low</span> (and <span class="font-mono">previous.high</span>), or a number.</p>
+    </section>
+
+    {{-- risk --}}
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Risk</h2>
+        <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+                <p class="text-xs font-medium text-slate-600">Stop</p>
+                <select wire:model.live="risk.stopKind" class="mt-1 w-full rounded-lg border-slate-200 text-sm">
+                    <option value="anchor">a candle's high/low</option><option value="pct">percent</option><option value="points">points</option>
+                </select>
+                @if ($risk['stopKind'] === 'anchor')
+                    <div class="mt-2 flex gap-2">
+                        <input type="text" wire:model="risk.stopAnchor" class="w-32 rounded-lg border-slate-200 font-mono text-sm" placeholder="previous">
+                        <select wire:model="risk.stopField" class="rounded-lg border-slate-200 text-sm"><option value="high">high</option><option value="low">low</option></select>
+                    </div>
+                @else
+                    <input type="number" wire:model="risk.stopValue" class="mt-2 w-32 rounded-lg border-slate-200 text-sm" placeholder="{{ $risk['stopKind'] === 'pct' ? '1' : '20' }}">
+                @endif
+            </div>
+            <div>
+                <p class="text-xs font-medium text-slate-600">Target</p>
+                <select wire:model.live="risk.targetKind" class="mt-1 w-full rounded-lg border-slate-200 text-sm">
+                    <option value="r">risk-reward (1 : R)</option><option value="pct">percent</option><option value="points">points</option>
+                </select>
+                @if ($risk['targetKind'] === 'r')
+                    <div class="mt-2 flex items-center gap-1.5 text-sm text-slate-600">1 :
+                        <input type="number" wire:model="risk.targetR" class="w-20 rounded-lg border-slate-200 text-sm" placeholder="3"></div>
+                @else
+                    <input type="number" wire:model="risk.targetValue" class="mt-2 w-32 rounded-lg border-slate-200 text-sm" placeholder="{{ $risk['targetKind'] === 'pct' ? '3' : '60' }}">
+                @endif
+            </div>
+        </div>
+    </section>
+
+    <div class="flex justify-end">
+        <button type="button" wire:click="save" wire:loading.attr="disabled"
+            class="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700 disabled:opacity-50">
+            <span wire:loading.remove wire:target="save">Save &amp; backtest →</span>
+            <span wire:loading wire:target="save">Saving…</span>
+        </button>
+    </div>
+</div>

@@ -8,11 +8,18 @@
             <h1 class="text-lg font-semibold text-slate-900">Strategy Lab</h1>
             <p class="mt-0.5 text-sm text-slate-500">Deployment command center · validate, deploy, and track strategies forward</p>
         </div>
-        <a href="{{ route('lab.wizard') }}" wire:navigate
-            class="inline-flex items-center gap-1.5 rounded-md bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-700">
-            <svg viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4"><path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd"/></svg>
-            New Strategy
-        </a>
+        <div class="flex items-center gap-2">
+            <a href="{{ route('lab.build') }}" wire:navigate
+                class="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-slate-300">
+                <svg viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4"><path d="M5 3a2 2 0 00-2 2v2h14V5a2 2 0 00-2-2H5zM3 9v6a2 2 0 002 2h10a2 2 0 002-2V9H3zm4 2h6a1 1 0 110 2H7a1 1 0 110-2z"/></svg>
+                Build a Sequence
+            </a>
+            <a href="{{ route('lab.wizard') }}" wire:navigate
+                class="inline-flex items-center gap-1.5 rounded-md bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-700">
+                <svg viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4"><path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd"/></svg>
+                New Strategy
+            </a>
+        </div>
     </header>
 
     {{-- ============================================
