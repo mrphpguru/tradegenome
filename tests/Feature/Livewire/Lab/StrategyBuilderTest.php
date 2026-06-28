@@ -42,6 +42,9 @@ class StrategyBuilderTest extends TestCase
         $this->assertSame('bear', $process->direction->value);
         // wait_for + mark + enter_when + the appended Exit step.
         $this->assertCount(4, $process->steps);
+        // The invalidation (reset if price touches EMA5) is authored and persisted.
+        $this->assertNotNull($process->reset);
+        $this->assertSame('low', $process->reset['any'][0]['left']);
 
         // A locked thesis is pre-registered, so the strategy gets a verdict.
         $this->assertNotNull($strategy->thesis);
@@ -53,7 +56,7 @@ class StrategyBuilderTest extends TestCase
     public function test_shows_live_plain_english_notes_while_building(): void
     {
         Livewire::test(StrategyBuilder::class)          // pre-loaded with the rejection-short example
-            ->assertSee('price closes above ema5')
+            ->assertSee("the low stays above ema5 (price isn't touching it)")
             ->assertSee('Mark the candle where the candle is red')
             ->assertSee('Enter short the moment')
             ->assertSee('the stop just beyond the previous candle');

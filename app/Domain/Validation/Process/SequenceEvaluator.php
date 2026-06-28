@@ -91,20 +91,31 @@ final class SequenceEvaluator
                 continue;
             }
 
-            // Invalidation + timeout reset the half-built setup.
-            if ($reset !== null && $this->evaluator->evaluate($reset, $series, $i)) {
-                [$p, $start, $anchors] = [0, null, []];
-            }
-            if ($process->timeoutBars !== null && $start !== null && ($i - $start) > $process->timeoutBars) {
-                [$p, $start, $anchors] = [0, null, []];
-            }
             if ($p >= count($pre)) {
                 continue;
             }
 
             $step = $pre[$p];
-            $true = $step['cond'] === null ? true : $this->evaluator->evaluate($step['cond'], $series, $i);
-            if (! $true) {
+            $guard = $step['cond'] === null ? true : $this->evaluator->evaluate($step['cond'], $series, $i);
+
+            // The entry trigger has priority over invalidation on its own bar: if EnterWhen fires
+            // this bar we take the trade, and neither reset nor timeout may pre-empt it. Without
+            // this, an invalidation that overlaps the entry geometry — e.g. "reset if price touches
+            // EMA5" for a rejection short, where the entry candle's low has by definition crossed
+            // back through EMA5 — would cancel every entry. Reset/timeout still tear down the setup
+            // on any non-triggering bar, including while parked on EnterWhen awaiting the trigger.
+            $entering = $guard && $step['kind'] === StepKind::EnterWhen;
+            if (! $entering) {
+                $invalidated = $reset !== null && $this->evaluator->evaluate($reset, $series, $i);
+                $timedOut = $process->timeoutBars !== null && $start !== null && ($i - $start) > $process->timeoutBars;
+                if ($invalidated || $timedOut) {
+                    [$p, $start, $anchors] = [0, null, []];
+
+                    continue;
+                }
+            }
+
+            if (! $guard) {
                 continue;
             }
 

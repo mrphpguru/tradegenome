@@ -102,10 +102,35 @@ anchors + session exit), and a multi-timeframe filter — see the archetypes in 
 - **Phase 3 (v1 done):** the **Strategy Builder** sequence canvas — `/admin/lab/strategies/build`
   (`Lab\StrategyBuilder`): stack Wait-for · Mark · Enter-when step-cards + a Risk plan, save → a
   stored `StrategyProcess` → backtests via the state-machine evaluator. *The trader deploys their
-  real strategy here, no AI.* Remaining Phase-3 polish: operand pickers (vs text), the candle-
-  pattern Glossary ("rejection candle" sliders), invalidation/timeout controls, and folding the
-  builder into the wizard's Rules step.
+  real strategy here, no AI.* **Invalidation/timeout controls shipped 2026-06-28** (reset-if-ANY
+  condition rows + a "give up after N bars" field → `process->reset` / `timeoutBars`; gated on the
+  engine fix in §7). Remaining Phase-3 polish: operand pickers (vs text), the candle-pattern
+  Glossary ("rejection candle" sliders), and folding the builder into the wizard's Rules step.
 - **Phase 4 (optional):** AI "describe-it" — NL → state graph, on top of the deterministic
   compiler + clarify loop.
 
 Nothing downstream of the ruleset changes across any phase. Existing rulesets keep running.
+
+## 7 · Known findings (surfaced encoding the real EMA-5 rejection short, 2026-06-28)
+
+Encoding the owner's own strategy end-to-end (now persisted as strategy #9 for `carol`,
+faithful: `low > ema5` wait · red rejection candle · `close < open AND close < rej.low`
+enter · stop `previous.high` · target 1:6) confirmed the model works — 11 trades over the
+available NIFTY m5 candles — and surfaced two concrete Phase-3 specs:
+
+1. **`reset` (invalidation) was self-defeating — FIXED 2026-06-28.** `SequenceEvaluator` checked
+   `reset` *before* the step on every pre-entry bar. For a short rejection setup, `reset = price
+   touches EMA5` produced **0 entries**: by the time the entry candle *closes below* `rej.low`,
+   its low has already crossed back through EMA5, so the reset fired on the very bar the entry
+   should trigger and tore the setup down. **Fix:** the entry trigger now has *priority over
+   invalidation on its own bar* — if `EnterWhen` fires this bar, neither `reset` nor `timeout`
+   may pre-empt it; reset/timeout still tear down the setup on any *non-triggering* bar (including
+   while parked on `EnterWhen` awaiting the trigger). On the real corpus this filtered the EMA-5
+   short from 12 → 3 disciplined setups (only the clean extensions). Regression-tested:
+   `SequenceEvaluatorTest::test_entry_trigger_has_priority_over_an_overlapping_invalidation` +
+   `…tears_down_a_half_built_setup_before_the_trigger`.
+
+2. **"Rejection candle" is only approximable as a red candle (`close < open`).** The owner's real
+   concept is a *wick-rejection* candle; the engine has no wick/body vocabulary yet. This is the
+   concrete need behind the **candle-pattern Glossary** (wick/body sliders → a reusable defined
+   term like «rejection»).
