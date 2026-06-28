@@ -34,6 +34,11 @@ class BackfillHistoryCommand extends Command
 
     public function handle(): int
     {
+        // A multi-year 1-min backfill upserts millions of rows in one process; without this the
+        // query log + retained objects grow until PHP segfaults. Disable the log and GC per chunk.
+        @ini_set('memory_limit', '1024M');
+        \Illuminate\Support\Facades\DB::connection()->disableQueryLog();
+
         $years = max(1, (int) $this->option('years'));
         $chunkDays = max(1, (int) $this->option('chunk-days'));
         $to = CarbonImmutable::now()->startOfDay();
@@ -72,6 +77,7 @@ class BackfillHistoryCommand extends Command
                     if ($code !== self::SUCCESS) {
                         $dry++; // 0 candles or a transient miss — non-fatal, keep going
                     }
+                    gc_collect_cycles(); // release the chunk's objects before the next request
                 }
 
                 [$rows, $lo, $hi] = $this->coverage($key, $gran);
