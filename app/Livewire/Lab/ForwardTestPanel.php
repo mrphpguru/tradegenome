@@ -78,7 +78,7 @@ class ForwardTestPanel extends Component
         $advancer->advance($test); // seed the first snapshot immediately
     }
 
-    public function render(StrategyCoverageProbe $coverage, StrategyExpressibility $expressibility, \App\Domain\Validation\Services\KillSwitchMonitor $monitor)
+    public function render(StrategyCoverageProbe $coverage, StrategyExpressibility $expressibility, \App\Domain\Validation\Services\KillSwitchMonitor $monitor, \App\Domain\Validation\Services\ForwardTestAdvancer $advancer)
     {
         $test = ForwardTest::query()
             ->where('strategy_definition_id', $this->strategy->id)
@@ -109,10 +109,41 @@ class ForwardTestPanel extends Component
                 'comparison' => $this->comparison($test, $latest),
                 'equity' => $this->equity($snapshots, (float) $test->starting_capital),
                 'killSwitches' => $monitor->evaluate($test),
+                'tradeRows' => $this->tradeRows($advancer, $test),
             ];
         }
 
         return view('livewire.lab.forward-test-panel', $view);
+    }
+
+    /**
+     * The completed forward trades, recomputed read-only, pre-formatted for the table. Points are
+     * direction-adjusted (the price analogue of the trade's return); the cumulative column lets the
+     * trader read the running result down the list.
+     *
+     * @return array<int, array{direction:string,entryAt:string,entryPrice:string,exitAt:string,exitPrice:string,bars:int,pts:float,cumPts:float,reason:string}>
+     */
+    private function tradeRows(\App\Domain\Validation\Services\ForwardTestAdvancer $advancer, \App\Domain\Validation\Models\ForwardTest $test): array
+    {
+        $rows = [];
+        $cum = 0.0;
+        foreach ($advancer->forwardTrades($test)['completed'] as $t) {
+            $pts = ($t->exitPrice - $t->entryPrice) * $t->direction->sign();
+            $cum += $pts;
+            $rows[] = [
+                'direction' => $t->direction->value,
+                'entryAt' => $t->entryAt->format('m-d H:i'),
+                'entryPrice' => number_format($t->entryPrice, 2),
+                'exitAt' => $t->exitAt->format('m-d H:i'),
+                'exitPrice' => number_format($t->exitPrice, 2),
+                'bars' => $t->barsHeld,
+                'pts' => round($pts, 2),
+                'cumPts' => round($cum, 2),
+                'reason' => $t->exitReason->label(),
+            ];
+        }
+
+        return $rows;
     }
 
     /** Backtest baseline vs realized forward — using FT-1 values only. */
