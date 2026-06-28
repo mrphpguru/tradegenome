@@ -24,7 +24,8 @@ From `STRATEGY_BUILDER.md` §6:
 - ✅ invalidation (`reset`) / `timeout` controls in the builder — shipped 2026-06-28 (+ engine fix, §7.1)
 - ✅ the candle-pattern **Glossary** ("rejection candle" wick/body sliders) — shipped 2026-06-28 (§7.2):
   candle-geometry primitives + named defined terms (`process->glossary`, `{term:name}` references)
-- operand pickers (instead of free text)
+- ✅ operand pickers (instead of free text) — shipped 2026-06-28: grouped `<select>` for the left side
+  + `<datalist>` for the right (`StrategyBuilder::operandGroups()`); typo-proof, discoverable
 - folding the builder into the wizard's Rules step
 
 Then optionally **Phase 4** — AI "describe-it" (NL → state graph) on top of the deterministic

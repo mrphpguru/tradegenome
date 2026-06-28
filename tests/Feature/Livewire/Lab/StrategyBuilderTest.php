@@ -68,6 +68,28 @@ class StrategyBuilderTest extends TestCase
             ->assertSee('the stop just beyond the previous candle');
     }
 
+    public function test_operand_pickers_offer_price_candle_shape_indicators_and_marked_candles(): void
+    {
+        // The rejection example defines ema5 and Marks «rej», so the pickers must offer both —
+        // and the candle-geometry primitives the Glossary is built on.
+        $builder = new StrategyBuilder;
+        $builder->loadRejectionExample();
+        $groups = $builder->operandGroups();
+
+        $this->assertSame(['open', 'high', 'low', 'close', 'volume'], $groups['Price']);
+        $this->assertContains('upper_wick_pct', $groups['Candle shape']);
+        $this->assertContains('ema5', $groups['Indicators']);
+        $this->assertContains('rej.low', $groups['Marked candles']);
+        $this->assertContains('previous.high', $groups['Marked candles']);
+    }
+
+    public function test_left_operand_renders_as_a_picker_not_free_text(): void
+    {
+        Livewire::test(StrategyBuilder::class)
+            ->assertSeeHtml('<optgroup label="Candle shape">')
+            ->assertSeeHtml('id="tg-operands"');
+    }
+
     public function test_requires_exactly_one_enter_step(): void
     {
         Livewire::test(StrategyBuilder::class)

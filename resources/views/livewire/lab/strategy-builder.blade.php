@@ -1,5 +1,10 @@
 <div class="mx-auto max-w-3xl space-y-5">
 
+    {{-- shared operand suggestions for the right-hand side of any comparison (price/indicators/anchors) --}}
+    <datalist id="tg-operands">
+        @foreach ($operandList as $op)<option value="{{ $op }}"></option>@endforeach
+    </datalist>
+
     {{-- back --}}
     <a href="{{ route('lab.home') }}" wire:navigate class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-700">
         <svg viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4"><path fill-rule="evenodd" d="M12.79 5.23a.75.75 0 010 1.06L9.06 10l3.73 3.71a.75.75 0 11-1.06 1.06l-4.25-4.24a.75.75 0 010-1.06l4.25-4.24a.75.75 0 011.06 0z" clip-rule="evenodd"/></svg>
@@ -105,11 +110,20 @@
                                 </select>
                                 <span class="text-xs text-slate-400">candle</span>
                             @else
-                                <input type="text" wire:model.blur="steps.{{ $i }}.conditions.{{ $j }}.left" class="w-32 rounded-lg border-slate-200 font-mono text-sm" placeholder="close">
+                                <select wire:model.live="steps.{{ $i }}.conditions.{{ $j }}.left" class="w-36 rounded-lg border-slate-200 font-mono text-sm">
+                                    @foreach ($operandGroups as $group => $ops)
+                                        <optgroup label="{{ $group }}">
+                                            @foreach ($ops as $op)<option value="{{ $op }}">{{ $op }}</option>@endforeach
+                                        </optgroup>
+                                    @endforeach
+                                    @if (($cond['left'] ?? '') !== '' && ! in_array($cond['left'], $operandList, true))
+                                        <option value="{{ $cond['left'] }}">{{ $cond['left'] }}</option>
+                                    @endif
+                                </select>
                                 <select wire:model.live="steps.{{ $i }}.conditions.{{ $j }}.op" class="rounded-lg border-slate-200 text-sm">
                                     @foreach ($operators as $val => $label)<option value="{{ $val }}">{{ $label }}</option>@endforeach
                                 </select>
-                                <input type="text" wire:model.blur="steps.{{ $i }}.conditions.{{ $j }}.right" class="w-32 rounded-lg border-slate-200 font-mono text-sm" placeholder="ema5 / 100">
+                                <input type="text" list="tg-operands" wire:model.blur="steps.{{ $i }}.conditions.{{ $j }}.right" class="w-36 rounded-lg border-slate-200 font-mono text-sm" placeholder="pick a field or type a number">
                             @endif
                             <button type="button" wire:click="removeCondition({{ $i }}, {{ $j }})" class="text-slate-300 hover:text-rose-500">✕</button>
                         </div>
@@ -130,7 +144,7 @@
             <button type="button" wire:click="addStep('mark')" class="rounded-lg border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-medium text-violet-700 hover:bg-violet-100">+ Mark a candle</button>
             <button type="button" wire:click="addStep('enter_when')" class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100">+ When → Enter</button>
         </div>
-        <p class="px-1 text-[11px] text-slate-400">Operands: <span class="font-mono">open · high · low · close · volume</span>, any indicator name, a marked candle as <span class="font-mono">name.high/.low</span> (and <span class="font-mono">previous.high</span>), candle shape <span class="font-mono">body · range · upper_wick · lower_wick</span>, or a number.</p>
+        <p class="px-1 text-[11px] text-slate-400">Pick the left side from the menu (price, candle shape, your indicators, marked candles). The right side is the same menu — or just type a number.</p>
     </section>
 
     {{-- glossary --}}
@@ -206,11 +220,20 @@
             <div class="mt-3 space-y-2">
                 @forelse ($invalidation as $i => $cond)
                     <div class="flex items-center gap-2" wire:key="inv-{{ $i }}">
-                        <input type="text" wire:model.blur="invalidation.{{ $i }}.left" class="w-32 rounded-lg border-slate-200 font-mono text-sm" placeholder="low">
+                        <select wire:model.live="invalidation.{{ $i }}.left" class="w-36 rounded-lg border-slate-200 font-mono text-sm">
+                            @foreach ($operandGroups as $group => $ops)
+                                <optgroup label="{{ $group }}">
+                                    @foreach ($ops as $op)<option value="{{ $op }}">{{ $op }}</option>@endforeach
+                                </optgroup>
+                            @endforeach
+                            @if (($cond['left'] ?? '') !== '' && ! in_array($cond['left'], $operandList, true))
+                                <option value="{{ $cond['left'] }}">{{ $cond['left'] }}</option>
+                            @endif
+                        </select>
                         <select wire:model.live="invalidation.{{ $i }}.op" class="rounded-lg border-slate-200 text-sm">
                             @foreach ($operators as $val => $label)<option value="{{ $val }}">{{ $label }}</option>@endforeach
                         </select>
-                        <input type="text" wire:model.blur="invalidation.{{ $i }}.right" class="w-32 rounded-lg border-slate-200 font-mono text-sm" placeholder="ema5">
+                        <input type="text" list="tg-operands" wire:model.blur="invalidation.{{ $i }}.right" class="w-36 rounded-lg border-slate-200 font-mono text-sm" placeholder="pick a field or type a number">
                         <button type="button" wire:click="removeInvalidation({{ $i }})" class="text-slate-300 hover:text-rose-500">✕</button>
                     </div>
                 @empty

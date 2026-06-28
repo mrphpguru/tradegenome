@@ -304,6 +304,46 @@ class StrategyBuilder extends Component
         return is_numeric($v) ? (float) $v : null;
     }
 
+    /**
+     * The operands a condition can reference, grouped for the pickers: raw price, candle-geometry
+     * primitives, the indicators the trader defined, and the fields of any candle they Mark (plus
+     * the implicit «previous» / «entry» anchors). The right-hand side of a comparison may also be a
+     * plain number — that's handled by the free-typed input, not this list.
+     *
+     * @return array<string,string[]>
+     */
+    public function operandGroups(): array
+    {
+        $groups = [
+            'Price' => ['open', 'high', 'low', 'close', 'volume'],
+            'Candle shape' => ['body', 'range', 'upper_wick', 'lower_wick', 'upper_wick_pct', 'lower_wick_pct', 'body_pct'],
+        ];
+
+        $indicators = array_values(array_filter(array_map(fn ($ind) => trim((string) ($ind['name'] ?? '')), $this->indicators)));
+        if ($indicators !== []) {
+            $groups['Indicators'] = $indicators;
+        }
+
+        $anchors = array_filter(array_map(
+            fn ($s) => trim((string) ($s['anchor'] ?? '')),
+            array_filter($this->steps, fn ($s) => ($s['kind'] ?? '') === 'mark'),
+        ));
+        $fields = [];
+        foreach (array_values(array_unique([...$anchors, 'previous', 'entry'])) as $a) {
+            if ($a === '') {
+                continue;
+            }
+            foreach (['high', 'low', 'open', 'close'] as $f) {
+                $fields[] = "{$a}.{$f}";
+            }
+        }
+        if ($fields !== []) {
+            $groups['Marked candles'] = $fields;
+        }
+
+        return $groups;
+    }
+
     /** Invalidation rows → an `any` condition tree (reset if ANY holds), or null when none are filled. */
     private function mappedReset(): ?array
     {
@@ -400,11 +440,15 @@ class StrategyBuilder extends Component
             $stepNotes[$i] = $narrator->narrate($s['kind'], ['all' => $s['conditions'] ?? []], $this->direction, $s['anchor'] ?? null);
         }
 
+        $operandGroups = $this->operandGroups();
+
         return view('livewire.lab.strategy-builder', [
             'stepNotes' => $stepNotes,
             'invalidationNote' => $narrator->clause(['any' => $this->invalidation]),
             'riskNote' => $narrator->narrateRisk($this->mappedRisk()),
             'operators' => self::OPERATORS,
+            'operandGroups' => $operandGroups,
+            'operandList' => array_values(array_unique(array_merge(...array_values($operandGroups)))),
             'fns' => self::FNS,
             'edges' => collect(EdgeThesis::cases())->mapWithKeys(fn ($e) => [$e->value => $e->label()])->all(),
             'regimes' => collect(Regime::cases())->reject(fn ($r) => $r === Regime::Unknown)->mapWithKeys(fn ($r) => [$r->value => $r->label()])->all(),
