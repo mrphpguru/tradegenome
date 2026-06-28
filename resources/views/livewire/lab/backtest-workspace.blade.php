@@ -33,7 +33,7 @@
             <label class="block">
                 <span class="text-xs font-medium text-slate-500">Granularity</span>
                 <select wire:model="granularity" class="mt-1 block w-full rounded-lg border-slate-200 text-sm focus:border-primary-500 focus:ring-primary-500/30">
-                    @foreach (['m1','m5','m15','h1','d1'] as $g)
+                    @foreach (['m1','m2','m3','m4','m5','m10','m15','m30','h1','d1'] as $g)
                         <option value="{{ $g }}">{{ $g }}</option>
                     @endforeach
                 </select>

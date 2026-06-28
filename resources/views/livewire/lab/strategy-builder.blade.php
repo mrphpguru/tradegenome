@@ -47,7 +47,7 @@
                 <input type="text" wire:model="instrument" class="mt-1 w-full rounded-lg border-slate-200 text-sm" placeholder="NIFTY"></label>
             <label class="block"><span class="text-xs text-slate-500">Timeframe</span>
                 <select wire:model="timeframe" class="mt-1 w-full rounded-lg border-slate-200 text-sm">
-                    @foreach (['m1','m5','m15','m30','h1','d1'] as $tf)<option value="{{ $tf }}">{{ $tf }}</option>@endforeach
+                    @foreach (['m1','m2','m3','m4','m5','m10','m15','m30','h1','d1'] as $tf)<option value="{{ $tf }}">{{ $tf }}</option>@endforeach
                 </select></label>
         </div>
     </section>

@@ -28,6 +28,23 @@ final class StrategyCoverageProbe
             return null;
         }
 
+        $direct = $this->coverageFor($instrument, $granularity);
+        if ($direct !== null) {
+            return $direct;
+        }
+
+        // Intraday timeframes are resampled from the 1-min base, so fall back to 1-min coverage —
+        // an m5 (or any N-min) strategy is runnable whenever the 1-min source exists.
+        if ($granularity !== Granularity::M1 && $granularity->barLengthMinutes() !== null) {
+            return $this->coverageFor($instrument, Granularity::M1);
+        }
+
+        return null;
+    }
+
+    /** @return array{points:int,completeness:float,start:?string,end:?string}|null */
+    private function coverageFor(string $instrument, Granularity $granularity): ?array
+    {
         $window = new TimeWindow(CarbonImmutable::parse('2015-01-01'), CarbonImmutable::now()->addDay(), $granularity);
         $coverage = $this->gateway->coverage(
             new DatasetId(DatasetKind::Candle, $instrument, DataSource::SmartApiHistorical, $granularity),
