@@ -126,6 +126,78 @@ class SequenceEvaluatorTest extends TestCase
         $this->assertCount(0, $report->trades);
     }
 
+    public function test_candle_geometry_primitives_gate_a_wick_rejection_mark(): void
+    {
+        // The Mark now requires a WICK-REJECTION candle — a long upper wick relative to the body
+        // (upper_wick > body) — geometry the engine could not express before the candle primitives.
+        $process = new StrategyProcess(
+            direction: Direction::Bear,
+            instrument: 'NIFTY',
+            timeframe: 'm5',
+            steps: [
+                ProcessStep::waitFor(['all' => [['left' => 'close', 'op' => 'gt', 'right' => 100]]]),
+                ProcessStep::mark('rej', ['all' => [['left' => 'upper_wick', 'op' => 'gt', 'right' => 'body']]]),
+                ProcessStep::enterWhen(['all' => [
+                    ['left' => 'close', 'op' => 'lt', 'right' => 'open'],
+                    ['left' => 'close', 'op' => 'lt', 'right' => 'rej.low'],
+                ]]),
+                ProcessStep::exit(risk: ['stop' => ['anchor' => 'previous', 'field' => 'high'], 'target' => ['r_multiple' => 3]]),
+            ],
+        );
+
+        // Bar 2 is a long-upper-wick candle (wick 5 > body 1) → it qualifies as «rej» → entry fires.
+        $withWick = $this->bars([
+            [100, 100, 100, 100],   // 0
+            [101, 101, 101, 101],   // 1 close>100 → WaitFor advances
+            [104, 110, 103, 105],   // 2 upper_wick 110−105=5 > body 1 → MARK «rej» (low 103)
+            [105, 105, 98, 99],     // 3 red AND close 99 < «rej».low 103 → ENTER
+        ]);
+        $this->assertSame(1, $this->evaluator()->evaluate($process, $withWick, $withWick[0]->ts, end($withWick)->ts)->entryCount);
+
+        // Same shape but the index-2 candle has almost no upper wick (0.2 < body 1) → never marked → no entry.
+        $noWick = $this->bars([
+            [100, 100, 100, 100],
+            [101, 101, 101, 101],
+            [104, 105.2, 103, 105], // upper_wick 0.2 < body 1 → no MARK
+            [105, 105, 98, 99],
+        ]);
+        $this->assertSame(0, $this->evaluator()->evaluate($process, $noWick, $noWick[0]->ts, end($noWick)->ts)->entryCount);
+    }
+
+    public function test_glossary_term_expands_to_candle_geometry_conditions(): void
+    {
+        // «rejection» is a DEFINED TERM — a top-heavy wick candle (≥50% upper wick, ≤30% body).
+        // The Mark step references it as {term:'rejection'}; the evaluator lowers it to the
+        // candle-geometry comparisons before running. No primitives are spelled out in the step.
+        $glossary = ['rejection' => ['all' => [
+            ['left' => 'upper_wick_pct', 'op' => 'gte', 'right' => 0.5],
+            ['left' => 'body_pct', 'op' => 'lte', 'right' => 0.3],
+        ]]];
+        $steps = [
+            ProcessStep::waitFor(['all' => [['left' => 'close', 'op' => 'gt', 'right' => 100]]]),
+            ProcessStep::mark('rej', ['all' => [['term' => 'rejection']]]),
+            ProcessStep::enterWhen(['all' => [
+                ['left' => 'close', 'op' => 'lt', 'right' => 'open'],
+                ['left' => 'close', 'op' => 'lt', 'right' => 'rej.low'],
+            ]]),
+            ProcessStep::exit(risk: ['stop' => ['anchor' => 'previous', 'field' => 'high'], 'target' => ['r_multiple' => 3]]),
+        ];
+
+        $bars = $this->bars([
+            [100, 100, 100, 100],   // 0
+            [101, 101, 101, 101],   // 1 close>100 → WaitFor advances
+            [104, 110, 103, 105],   // 2 upper_wick_pct .71 ≥ .5, body_pct .14 ≤ .3 → «rejection» → MARK (low 103)
+            [105, 105, 98, 99],     // 3 red AND close 99 < «rej».low 103 → ENTER
+        ]);
+
+        $defined = new StrategyProcess(direction: Direction::Bear, instrument: 'NIFTY', timeframe: 'm5', steps: $steps, glossary: $glossary);
+        $this->assertSame(1, $this->evaluator()->evaluate($defined, $bars, $bars[0]->ts, end($bars)->ts)->entryCount);
+
+        // An UNKNOWN term lowers to an empty ANY group (never true) — a typo can't silently fire a trade.
+        $undefined = new StrategyProcess(direction: Direction::Bear, instrument: 'NIFTY', timeframe: 'm5', steps: $steps, glossary: []);
+        $this->assertSame(0, $this->evaluator()->evaluate($undefined, $bars, $bars[0]->ts, end($bars)->ts)->entryCount);
+    }
+
     public function test_sequential_setup_enters_short_and_hits_the_r_multiple_target(): void
     {
         $bars = $this->bars([

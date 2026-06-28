@@ -53,6 +53,9 @@ class StrategyBuilder extends Component
     /** Invalidation: reset the half-built setup if ANY of these becomes true. @var array<int,array{left:string,op:string,right:string}> */
     public array $invalidation = [];
 
+    /** Glossary: reusable candle-pattern terms defined by wick/body sliders. @var array<int,array{name:string,side:string,minWick:string,maxBody:string}> */
+    public array $glossary = [];
+
     /** Timeout in bars — abandon the setup if it hasn't entered within N bars. Blank = no limit. */
     public string $timeout = '';
 
@@ -132,6 +135,11 @@ class StrategyBuilder extends Component
         $this->steps[$i]['conditions'][] = ['left' => 'close', 'op' => 'gt', 'right' => ''];
     }
 
+    public function addTermCondition(int $i): void
+    {
+        $this->steps[$i]['conditions'][] = ['term' => $this->glossary[0]['name'] ?? ''];
+    }
+
     public function removeCondition(int $i, int $j): void
     {
         unset($this->steps[$i]['conditions'][$j]);
@@ -147,6 +155,17 @@ class StrategyBuilder extends Component
     {
         unset($this->invalidation[$i]);
         $this->invalidation = array_values($this->invalidation);
+    }
+
+    public function addGlossaryTerm(): void
+    {
+        $this->glossary[] = ['name' => 'rejection', 'side' => 'top', 'minWick' => '50', 'maxBody' => '30'];
+    }
+
+    public function removeGlossaryTerm(int $i): void
+    {
+        unset($this->glossary[$i]);
+        $this->glossary = array_values($this->glossary);
     }
 
     public function save()
@@ -174,6 +193,7 @@ class StrategyBuilder extends Component
             steps: [...$this->mappedSteps(), ProcessStep::exit(risk: $this->mappedRisk())],
             reset: $this->mappedReset(),
             timeoutBars: is_numeric($this->timeout) && (int) $this->timeout > 0 ? (int) $this->timeout : null,
+            glossary: $this->mappedGlossary(),
         );
 
         $strategy = StrategyDefinition::create([
@@ -237,7 +257,7 @@ class StrategyBuilder extends Component
     {
         $steps = [];
         foreach ($this->steps as $s) {
-            $cond = ['all' => array_map(fn ($c) => $this->comparison($c), $s['conditions'])];
+            $cond = ['all' => array_map(fn ($c) => $this->conditionNode($c), $s['conditions'])];
             $steps[] = match ($s['kind']) {
                 'wait_for' => ProcessStep::waitFor($cond),
                 'mark' => ProcessStep::mark(trim($s['anchor']) ?: 'anchor', $cond),
@@ -246,6 +266,37 @@ class StrategyBuilder extends Component
         }
 
         return $steps;
+    }
+
+    /** A condition row → either a {term:name} Glossary reference or a plain comparison. */
+    private function conditionNode(array $c): array
+    {
+        return trim((string) ($c['term'] ?? '')) !== '' ? ['term' => trim((string) $c['term'])] : $this->comparison($c);
+    }
+
+    /**
+     * Glossary rows → a name → condition-tree map over candle-geometry primitives. "Top" rejection
+     * = a tall upper wick + a small body (price pushed up and refused); "bottom" mirrors it on the
+     * low. Sliders are whole percents of the candle's range; the engine compares the *_pct series.
+     *
+     * @return array<string,array<string,mixed>>
+     */
+    private function mappedGlossary(): array
+    {
+        $out = [];
+        foreach ($this->glossary as $t) {
+            $name = trim((string) ($t['name'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+            $wick = ($t['side'] ?? 'top') === 'bottom' ? 'lower_wick_pct' : 'upper_wick_pct';
+            $out[$name] = ['all' => [
+                ['left' => $wick, 'op' => 'gte', 'right' => max(0.0, min(1.0, (float) ($t['minWick'] ?? 50) / 100))],
+                ['left' => 'body_pct', 'op' => 'lte', 'right' => max(0.0, min(1.0, (float) ($t['maxBody'] ?? 30) / 100))],
+            ]];
+        }
+
+        return $out;
     }
 
     private function num(string $v): ?float
@@ -299,9 +350,11 @@ class StrategyBuilder extends Component
         $this->instrument = 'NIFTY';
         $this->timeframe = 'm5';
         $this->indicators = [['name' => 'ema5', 'fn' => 'ema', 'period' => 5]];
+        // «rejection» = a top-heavy wick candle: ≥50% of the candle is upper wick, ≤30% is body.
+        $this->glossary = [['name' => 'rejection', 'side' => 'top', 'minWick' => '50', 'maxBody' => '30']];
         $this->steps = [
             ['kind' => 'wait_for', 'anchor' => '', 'conditions' => [['left' => 'low', 'op' => 'gt', 'right' => 'ema5']]],
-            ['kind' => 'mark', 'anchor' => 'rej', 'conditions' => [['left' => 'close', 'op' => 'lt', 'right' => 'open']]],
+            ['kind' => 'mark', 'anchor' => 'rej', 'conditions' => [['term' => 'rejection']]],
             ['kind' => 'enter_when', 'anchor' => '', 'conditions' => [
                 ['left' => 'close', 'op' => 'lt', 'right' => 'open'],
                 ['left' => 'close', 'op' => 'lt', 'right' => 'rej.low'],
@@ -330,6 +383,7 @@ class StrategyBuilder extends Component
         ];
         $this->risk = ['stopKind' => 'pct', 'stopAnchor' => 'previous', 'stopField' => 'high', 'stopValue' => '1', 'targetKind' => 'r', 'targetR' => '2', 'targetValue' => ''];
         $this->invalidation = [];
+        $this->glossary = [];
         $this->timeout = '';
         $this->edge = 'trend_persistence';
         $this->worksRegimes = ['trending_up'];

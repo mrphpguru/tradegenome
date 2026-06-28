@@ -134,6 +134,10 @@ final class ProcessNarrator
     /** A "plain" comparison is one with no special phrasing — so it can collapse with its siblings. */
     private function isPlain(array $c): bool
     {
+        if (! empty($c['term'])) {
+            return false; // a Glossary term — narrated as "a «name» candle"
+        }
+
         $left = (string) ($c['left'] ?? '');
         $op = (string) ($c['op'] ?? '');
         $right = (string) ($c['right'] ?? '');
@@ -156,6 +160,10 @@ final class ProcessNarrator
 
     private function phrase(array $c): string
     {
+        if (! empty($c['term'])) {
+            return "it's a «{$c['term']}» candle";
+        }
+
         $left = (string) ($c['left'] ?? '');
         $op = (string) ($c['op'] ?? '');
         $right = (string) ($c['right'] ?? '');

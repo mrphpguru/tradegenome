@@ -58,12 +58,12 @@ final class SequenceEvaluator
             } else {
                 $pre[] = [
                     'kind' => $step->kind,
-                    'cond' => $step->condition !== null ? $this->parse($step->condition) : null,
+                    'cond' => $step->condition !== null ? $this->parse($this->expandGlossary($step->condition, $process->glossary)) : null,
                     'anchor' => $step->anchor,
                 ];
             }
         }
-        $reset = $process->reset !== null ? $this->parse($process->reset) : null;
+        $reset = $process->reset !== null ? $this->parse($this->expandGlossary($process->reset, $process->glossary)) : null;
         $exitSignal = $exitStep?->condition !== null ? $this->parse($exitStep->condition) : null;
         $risk = $exitStep->risk ?? [];
         $short = $process->direction === Direction::Bear;
@@ -151,7 +151,7 @@ final class SequenceEvaluator
     /** @return array<string,array<int,float|null>> */
     private function baseSeries(array $bars): array
     {
-        return [
+        $series = [
             'open' => $this->engine->input('open', $bars),
             'high' => $this->engine->input('high', $bars),
             'low' => $this->engine->input('low', $bars),
@@ -159,11 +159,59 @@ final class SequenceEvaluator
             'volume' => $this->engine->input('volume', $bars),
             'time' => array_map(fn (Bar $b) => $b->ts->hour * 100 + $b->ts->minute, $bars),
         ];
+
+        // Candle-geometry primitives — the vocabulary the Glossary ("rejection candle" etc.) is
+        // built on (STRATEGY_BUILDER.md §4, §7.2). Derived per bar from OHLC so a wick/body term
+        // compiles to ordinary comparisons the ConditionEvaluator already understands.
+        $series['body'] = array_map(fn (Bar $b) => abs($b->close - $b->open), $bars);
+        $series['range'] = array_map(fn (Bar $b) => $b->high - $b->low, $bars);
+        $series['upper_wick'] = array_map(fn (Bar $b) => $b->high - max($b->open, $b->close), $bars);
+        $series['lower_wick'] = array_map(fn (Bar $b) => min($b->open, $b->close) - $b->low, $bars);
+
+        // Range-relative proportions in [0,1] (upper_wick + body + lower_wick = range). These are
+        // what the Glossary sliders address — "upper wick ≥ 60% of the candle" → upper_wick_pct ≥ 0.6
+        // — since the evaluator compares operands and constants but can't multiply two operands.
+        // A zero-range bar (totally flat) yields null → no match, which is the correct degenerate case.
+        $series['upper_wick_pct'] = array_map(fn (Bar $b) => ($r = $b->high - $b->low) > 0 ? ($b->high - max($b->open, $b->close)) / $r : null, $bars);
+        $series['lower_wick_pct'] = array_map(fn (Bar $b) => ($r = $b->high - $b->low) > 0 ? (min($b->open, $b->close) - $b->low) / $r : null, $bars);
+        $series['body_pct'] = array_map(fn (Bar $b) => ($r = $b->high - $b->low) > 0 ? abs($b->close - $b->open) / $r : null, $bars);
+
+        return $series;
     }
 
     private function parse(array $condition): ConditionGroup
     {
         return $this->parser->entry(['entry' => $condition]);
+    }
+
+    /**
+     * Expand any {term:name} reference into its Glossary definition (recursively, with a cycle
+     * guard), so a step's condition tree of defined terms lowers to plain comparisons over the
+     * candle-geometry primitives the ConditionEvaluator already understands. An unknown term
+     * lowers to an empty ANY group (never true) so a typo can't silently fire a trade.
+     *
+     * @param  array<string,mixed>  $condition
+     * @param  array<string,array<string,mixed>>  $glossary
+     * @return array<string,mixed>
+     */
+    private function expandGlossary(array $condition, array $glossary, int $depth = 0): array
+    {
+        if (isset($condition['term'])) {
+            $def = $glossary[(string) $condition['term']] ?? null;
+
+            return ($def === null || $depth > 10) ? ['any' => []] : $this->expandGlossary($def, $glossary, $depth + 1);
+        }
+
+        foreach (['all', 'any'] as $mode) {
+            if (isset($condition[$mode]) && is_array($condition[$mode])) {
+                $condition[$mode] = array_map(
+                    fn ($child) => is_array($child) ? $this->expandGlossary($child, $glossary, $depth) : $child,
+                    $condition[$mode],
+                );
+            }
+        }
+
+        return $condition;
     }
 
     /**

@@ -104,8 +104,12 @@ anchors + session exit), and a multi-timeframe filter — see the archetypes in 
   stored `StrategyProcess` → backtests via the state-machine evaluator. *The trader deploys their
   real strategy here, no AI.* **Invalidation/timeout controls shipped 2026-06-28** (reset-if-ANY
   condition rows + a "give up after N bars" field → `process->reset` / `timeoutBars`; gated on the
-  engine fix in §7). Remaining Phase-3 polish: operand pickers (vs text), the candle-pattern
-  Glossary ("rejection candle" sliders), and folding the builder into the wizard's Rules step.
+  engine fix in §7). **Candle-pattern Glossary shipped 2026-06-28** (§7.2): candle-geometry
+  primitives (`body` · `range` · `upper_wick` · `lower_wick` + range-relative `*_pct`) as engine
+  operands, plus reusable **defined terms** — name a candle shape («rejection») once via wick/body
+  sliders, reference it from any step as `{term:name}`, expanded to those primitives at evaluate
+  time (`process->glossary`). Remaining Phase-3 polish: operand pickers (vs text) and folding the
+  builder into the wizard's Rules step.
 - **Phase 4 (optional):** AI "describe-it" — NL → state graph, on top of the deterministic
   compiler + clarify loop.
 
@@ -130,7 +134,15 @@ available NIFTY m5 candles — and surfaced two concrete Phase-3 specs:
    `SequenceEvaluatorTest::test_entry_trigger_has_priority_over_an_overlapping_invalidation` +
    `…tears_down_a_half_built_setup_before_the_trigger`.
 
-2. **"Rejection candle" is only approximable as a red candle (`close < open`).** The owner's real
-   concept is a *wick-rejection* candle; the engine has no wick/body vocabulary yet. This is the
-   concrete need behind the **candle-pattern Glossary** (wick/body sliders → a reusable defined
-   term like «rejection»).
+2. **"Rejection candle" is only approximable as a red candle (`close < open`). — ADDRESSED
+   2026-06-28 (Glossary).** The engine now carries candle-geometry primitives — `body`, `range`,
+   `upper_wick`, `lower_wick`, and the range-relative `upper_wick_pct` / `lower_wick_pct` /
+   `body_pct` (each in [0,1], since the evaluator compares operands/constants but can't multiply
+   two operands, so proportion is the slider-addressable form). On top of them sits the **Glossary**:
+   a `process->glossary` map of named terms (e.g. «rejection» = `upper_wick_pct ≥ 0.5 AND
+   body_pct ≤ 0.3`), authored in the builder with wick/body sliders and referenced from any step as
+   `{term:'rejection'}`. `SequenceEvaluator::expandGlossary()` lowers each reference to its tree
+   before parsing (recursive, cycle-guarded; an unknown term → empty ANY group → never fires).
+   The rejection-short example now Marks a real «rejection» candle, not just a red one. Tested:
+   `SequenceEvaluatorTest::test_candle_geometry_primitives_gate_a_wick_rejection_mark` +
+   `…glossary_term_expands_to_candle_geometry_conditions`.
