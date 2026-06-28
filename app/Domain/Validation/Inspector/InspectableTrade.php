@@ -64,6 +64,30 @@ final readonly class InspectableTrade
         );
     }
 
+    /** Adapter: build from one forward-test trade (a TradeEvent). MFE/MAE aren't tracked forward yet. */
+    public static function fromForward(StrategyDefinition $strategy, \App\Domain\Validation\DTOs\TradeEvent $t): self
+    {
+        return new self(
+            strategyId: $strategy->id,
+            strategyName: $strategy->name,
+            ruleset: self::inspectorRuleset($strategy),
+            instrument: strtoupper((string) ($strategy->instrument_scope[0] ?? '')),
+            granularity: (string) ($strategy->timeframe ?: 'm1'),
+            direction: $t->direction,
+            entryAt: $t->entryAt,
+            entryPrice: $t->entryPrice,
+            exitAt: $t->exitAt,
+            exitPrice: $t->exitPrice,
+            exitReason: $t->exitReason,
+            durationBars: $t->barsHeld,
+            mfePct: 0.0,
+            maePct: 0.0,
+            entryQuantity: 1,
+            legs: [],
+            source: 'Forward',
+        );
+    }
+
     /**
      * The ruleset the inspector reads. A Process (sequential) strategy keeps its indicators in
      * process_json, not the flat ruleset — surface them here as a ruleset `indicators` block so the

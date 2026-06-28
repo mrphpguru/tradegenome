@@ -31,6 +31,39 @@ class ForwardTestPanel extends Component
     public float $slippageBps = 1.0;
     public string $deployDate = '';
 
+    public bool $inspectOpen = false;
+
+    public int $cursor = 0;
+
+    public function inspect(int $position): void
+    {
+        $this->cursor = max(0, $position);
+        $this->inspectOpen = true;
+    }
+
+    public function closeInspector(): void
+    {
+        $this->inspectOpen = false;
+    }
+
+    public function nextTrade(): void
+    {
+        $this->cursor++;
+    }
+
+    public function prevTrade(): void
+    {
+        $this->cursor = max(0, $this->cursor - 1);
+    }
+
+    /** From the inspector: clone this strategy into a fresh draft and jump to the wizard's rules step. */
+    public function adjustRules(\App\Domain\Validation\Inspector\DefinitionToDraft $cloner)
+    {
+        $draft = $cloner->clone($this->strategy, (int) auth()->id());
+
+        return $this->redirectRoute('lab.wizard', ['draft' => $draft->id], navigate: true);
+    }
+
     public function mount(StrategyDefinition $strategy): void
     {
         abort_unless($strategy->created_by === null || $strategy->created_by === auth()->id(), 403);
@@ -78,7 +111,7 @@ class ForwardTestPanel extends Component
         $advancer->advance($test); // seed the first snapshot immediately
     }
 
-    public function render(StrategyCoverageProbe $coverage, StrategyExpressibility $expressibility, \App\Domain\Validation\Services\KillSwitchMonitor $monitor, \App\Domain\Validation\Services\ForwardTestAdvancer $advancer)
+    public function render(StrategyCoverageProbe $coverage, StrategyExpressibility $expressibility, \App\Domain\Validation\Services\KillSwitchMonitor $monitor, \App\Domain\Validation\Services\ForwardTestAdvancer $advancer, \App\Domain\Validation\Inspector\TradeInspectorAssembler $inspector)
     {
         $test = ForwardTest::query()
             ->where('strategy_definition_id', $this->strategy->id)
@@ -102,6 +135,7 @@ class ForwardTestPanel extends Component
         if ($test !== null) {
             $snapshots = $test->snapshots()->get();
             $latest = $snapshots->last();
+            $completed = $advancer->forwardTrades($test)['completed'];
             $view += [
                 'snapshots' => $snapshots,
                 'latest' => $latest,
@@ -109,11 +143,25 @@ class ForwardTestPanel extends Component
                 'comparison' => $this->comparison($test, $latest),
                 'equity' => $this->equity($snapshots, (float) $test->starting_capital),
                 'killSwitches' => $monitor->evaluate($test),
-                'tradeRows' => $this->tradeRows($advancer, $test),
+                'tradeRows' => $this->tradeRows($completed),
+                'inspector' => $this->inspectorView($test, $completed, $inspector),
+                'inspectorNav' => ['pos' => $completed === [] ? 0 : min($this->cursor, count($completed) - 1) + 1, 'count' => count($completed)],
             ];
         }
 
         return view('livewire.lab.forward-test-panel', $view);
+    }
+
+    /** The Trade Inspector (chart + entry/exit + conditions) for the clicked forward trade — the
+     *  same modal the backtest uses, fed a forward TradeEvent. Null unless a trade is open. */
+    private function inspectorView(\App\Domain\Validation\Models\ForwardTest $test, array $completed, \App\Domain\Validation\Inspector\TradeInspectorAssembler $assembler): ?\App\Domain\Validation\Inspector\TradeInspectorView
+    {
+        if (! $this->inspectOpen || $completed === []) {
+            return null;
+        }
+        $event = $completed[min($this->cursor, count($completed) - 1)];
+
+        return $assembler->assemble(\App\Domain\Validation\Inspector\InspectableTrade::fromForward($test->strategy, $event));
     }
 
     /**
@@ -123,11 +171,11 @@ class ForwardTestPanel extends Component
      *
      * @return array<int, array{direction:string,entryAt:string,entryPrice:string,exitAt:string,exitPrice:string,bars:int,pts:float,cumPts:float,reason:string}>
      */
-    private function tradeRows(\App\Domain\Validation\Services\ForwardTestAdvancer $advancer, \App\Domain\Validation\Models\ForwardTest $test): array
+    private function tradeRows(array $completed): array
     {
         $rows = [];
         $cum = 0.0;
-        foreach ($advancer->forwardTrades($test)['completed'] as $t) {
+        foreach ($completed as $t) {
             $pts = ($t->exitPrice - $t->entryPrice) * $t->direction->sign();
             $cum += $pts;
             $rows[] = [

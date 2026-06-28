@@ -233,7 +233,7 @@
         <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div class="flex items-center justify-between border-b border-slate-100 px-5 py-3">
                 <h3 class="text-sm font-semibold text-slate-900">Forward trades <span class="text-slate-400">({{ count($tradeRows) }})</span></h3>
-                <span class="text-[11px] text-slate-400">since deploy · points are direction-adjusted</span>
+                <span class="text-[11px] text-slate-400">click a trade for its chart · points are direction-adjusted</span>
             </div>
             @if (count($tradeRows) === 0)
                 <div class="px-5 py-10 text-center text-sm text-slate-400">
@@ -258,7 +258,7 @@
                         </thead>
                         <tbody class="divide-y divide-slate-50">
                             @foreach ($tradeRows as $i => $r)
-                                <tr class="hover:bg-slate-50/70">
+                                <tr wire:click="inspect({{ $i }})" class="cursor-pointer hover:bg-primary-50/60">
                                     <td class="px-5 py-2 font-mono text-xs text-slate-400">{{ $i + 1 }}</td>
                                     <td class="px-3 py-2">
                                         <span @class([
@@ -321,5 +321,10 @@
                 </table>
             </div>
         </section>
+
+        {{-- Trade Inspector modal (shared with the backtest, fed a forward trade) --}}
+        @if ($inspectOpen && $inspector)
+            @include('livewire.lab.partials.trade-inspector', ['v' => $inspector, 'nav' => $inspectorNav])
+        @endif
     @endif
 </div>

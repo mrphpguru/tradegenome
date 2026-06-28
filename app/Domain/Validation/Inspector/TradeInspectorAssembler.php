@@ -44,6 +44,7 @@ final class TradeInspectorAssembler
         private readonly RulesetParser $parser,
         private readonly IndicatorEngine $engine,
         private readonly ConditionEvaluator $evaluator,
+        private readonly \App\Domain\Dataset\Services\CandleResampler $resampler,
     ) {}
 
     public function assemble(InspectableTrade $t): ?TradeInspectorView
@@ -87,16 +88,27 @@ final class TradeInspectorAssembler
     {
         $g = Granularity::tryFrom($t->granularity) ?? Granularity::M1;
         $pad = self::DAY_PAD[$t->granularity] ?? 5;
+        $from = $t->entryAt->subDays($pad)->startOfDay();
+        $to = $t->exitAt->addDays($pad)->endOfDay();
 
-        $series = $this->gateway->read(new DatasetQuery(
+        $read = fn (Granularity $gran) => $this->gateway->read(new DatasetQuery(
             kind: DatasetKind::Candle,
             instrument: $t->instrument,
-            window: new TimeWindow($t->entryAt->subDays($pad)->startOfDay(), $t->exitAt->addDays($pad)->endOfDay(), $g),
+            window: new TimeWindow($from, $to, $gran),
             source: DataSource::SmartApiHistorical,
             contractExpiry: in_array($t->instrument, self::MCX_FUTURES, true) ? 'front' : '',
-        ));
+        ))->points;
 
-        return $series->points;
+        // Same 1-min-as-source-of-truth rule as the backtest/forward: resample the chart from the
+        // 1-min base so the entry/exit bars line up with the trade on any timeframe.
+        $minutes = $g->barLengthMinutes();
+        if ($g === Granularity::M1 || $minutes === null) {
+            return $read($g);
+        }
+
+        $base = $read(Granularity::M1);
+
+        return $base !== [] ? $this->resampler->resample($base, $minutes) : $read($g);
     }
 
     /** @param Bar[] $bars @return array<string, array<int, float|null>> */
