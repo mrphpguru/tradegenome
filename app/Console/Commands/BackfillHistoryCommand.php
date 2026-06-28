@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Domain\Dataset\Models\MarketCandle;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Process;
 
 /**
  * Bulk historical backfill for the trader's watch set — NIFTY / BANKNIFTY (NSE index spot) and
@@ -34,11 +35,6 @@ class BackfillHistoryCommand extends Command
 
     public function handle(): int
     {
-        // A multi-year 1-min backfill upserts millions of rows in one process; without this the
-        // query log + retained objects grow until PHP segfaults. Disable the log and GC per chunk.
-        @ini_set('memory_limit', '1024M');
-        \Illuminate\Support\Facades\DB::connection()->disableQueryLog();
-
         $years = max(1, (int) $this->option('years'));
         $chunkDays = max(1, (int) $this->option('chunk-days'));
         $to = CarbonImmutable::now()->startOfDay();
@@ -64,20 +60,24 @@ class BackfillHistoryCommand extends Command
                 $this->line("→ {$key} {$gran}: {$from->toDateString()} → {$to->toDateString()} ({$reqCount} request(s))");
 
                 $dry = 0;
-                foreach ($windows as [$wFrom, $wTo]) {
-                    $code = $this->callSilently('dataset:ingest-candles', array_filter([
-                        'symbol' => $spec['symbol'],
-                        '--exchange' => $spec['exchange'],
-                        '--granularity' => $gran,
-                        '--from' => $wFrom->toDateString(),
-                        '--to' => $wTo->toDateString(),
-                        '--front-month' => $spec['front'] ?: null,
-                    ], fn ($v) => $v !== null));
+                foreach ($windows as $idx => [$wFrom, $wTo]) {
+                    // Each window runs as a FRESH php process: a multi-year 1-min run upserts
+                    // millions of rows, and in-process the object churn grows until PHP segfaults
+                    // (seen at ~130k rows). A subprocess per chunk keeps memory flat — bulletproof.
+                    $args = [PHP_BINARY, 'artisan', 'dataset:ingest-candles', $spec['symbol'],
+                        '--exchange='.$spec['exchange'], '--granularity='.$gran,
+                        '--from='.$wFrom->toDateString(), '--to='.$wTo->toDateString()];
+                    if ($spec['front']) {
+                        $args[] = '--front-month';
+                    }
 
-                    if ($code !== self::SUCCESS) {
+                    $result = Process::path(base_path())->timeout(600)->run($args);
+                    if (! $result->successful()) {
                         $dry++; // 0 candles or a transient miss — non-fatal, keep going
                     }
-                    gc_collect_cycles(); // release the chunk's objects before the next request
+                    if (($idx + 1) % 10 === 0) {
+                        $this->line("    … {$key} {$gran}: ".($idx + 1)."/{$reqCount} windows");
+                    }
                 }
 
                 [$rows, $lo, $hi] = $this->coverage($key, $gran);
