@@ -26,7 +26,23 @@ From `STRATEGY_BUILDER.md` §6:
   candle-geometry primitives + named defined terms (`process->glossary`, `{term:name}` references)
 - ✅ operand pickers (instead of free text) — shipped 2026-06-28: grouped `<select>` for the left side
   + `<datalist>` for the right (`StrategyBuilder::operandGroups()`); typo-proof, discoverable
-- folding the builder into the wizard's Rules step
+
+## Two authoring paths — "one model, two ceremonies" (PO/CTO decision 2026-06-28)
+
+Decision: do NOT keep two divergent rule models. The engine is one guarded state machine; a flat
+single-bar rule is its 1-step degenerate case. Converge on the sequence/Process model everywhere,
+but keep BOTH entry points so the trader chooses **shorter vs longer ceremony** (not weaker vs
+stronger rules). Demote the old flat editor to the 1-step case, never a co-equal inferior path.
+
+- **Phase 1 ✅ shipped 2026-06-28** — the short-vs-long chooser. New `lab.create` route +
+  `admin/lab/create.blade.php`: two cards, **Quick build** (→ `lab.build`, the sequence canvas) and
+  **Guided setup** (→ `lab.wizard`, the 9-step pre-registration). Lab home's "New strategy" now
+  routes through it. Both paths already fully functional. Tests: `StrategyCreateChooserTest` (2).
+- **Phase 2 (next, heavier)** — converge the rule model: bring the sequence/Glossary authoring into
+  the Wizard's Rules step so the guided path is as expressive as Quick; keep the standalone Builder;
+  migrate the Wizard's save/diagnostics/fingerprint carefully, preserving every saved strategy.
+
+(Superseded line) folding the builder into the wizard's Rules step = Phase 2 above.
 
 Then optionally **Phase 4** — AI "describe-it" (NL → state graph) on top of the deterministic
 compiler.
