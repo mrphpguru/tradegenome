@@ -14,6 +14,8 @@ use App\Domain\Validation\DTOs\OpenPosition;
 use App\Domain\Validation\DTOs\TradeEvent;
 use App\Domain\Validation\Models\ForwardTest;
 use App\Domain\Validation\Models\ForwardTestSnapshot;
+use App\Domain\Validation\Process\DTOs\StrategyProcess;
+use App\Domain\Validation\Process\SequenceEvaluator;
 use Carbon\CarbonImmutable;
 
 /**
@@ -34,6 +36,7 @@ final class ForwardTestAdvancer
         private readonly BacktestEngine $engine,
         private readonly CapitalSimulator $simulator,
         private readonly LabBacktestService $backtests,
+        private readonly SequenceEvaluator $sequence,
     ) {}
 
     public function advance(ForwardTest $test, ?CarbonImmutable $asOf = null): ForwardTestSnapshot
@@ -59,10 +62,14 @@ final class ForwardTestAdvancer
         }
 
         // Full evaluation over warmup + post-deploy bars, then keep only post-deploy activity.
-        $evaluation = $this->evaluator->evaluate(
-            $test->strategy->name ?? 'forward', $test->instrument, $test->ruleset_snapshot,
-            $bars, $deployedAt, $asOf, $granularity->value,
-        );
+        // A Process (Strategy-Builder) strategy runs the state-machine evaluator — the same path
+        // the backtest uses — so what was deployed forward matches what was validated in-sample.
+        $evaluation = $test->process_snapshot
+            ? $this->sequence->evaluate(StrategyProcess::fromArray($test->process_snapshot), $bars, $deployedAt, $asOf)
+            : $this->evaluator->evaluate(
+                $test->strategy->name ?? 'forward', $test->instrument, $test->ruleset_snapshot,
+                $bars, $deployedAt, $asOf, $granularity->value,
+            );
 
         /** @var TradeEvent[] $completed */
         $completed = array_values(array_filter($evaluation->trades, fn (TradeEvent $t) => $t->entryAt->greaterThanOrEqualTo($deployedAt)));

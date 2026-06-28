@@ -214,6 +214,7 @@
                 <tbody class="divide-y divide-slate-50">
                     @forelse ($rows as $row)
                         @php($expr = $row['expressibility'])
+                        @php($expressible = $row['expressible'])
                         @php($cov = $row['coverage'])
                         <tr class="transition hover:bg-slate-50/70">
                             <td class="px-5 py-3 align-middle">
@@ -234,7 +235,7 @@
                             </td>
 
                             <td class="px-3 py-3 align-middle">
-                                @if (! $expr->ok)
+                                @if (! $expressible)
                                     <span class="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700"
                                         title="{{ $expr->reason }}">
                                         <span class="h-1.5 w-1.5 rounded-full bg-rose-500"></span>DSL gap
