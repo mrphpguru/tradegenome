@@ -57,6 +57,22 @@ class ForwardTestPanelTest extends TestCase
         $this->assertDatabaseCount('forward_test_snapshots', 1);
     }
 
+    public function test_clicking_a_forward_trade_opens_the_chart_inspector(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->seedCloses([9, 12, 8, 11, 9]); // two completed trades, both post-deploy
+
+        Livewire::test(ForwardTestPanel::class, ['strategy' => $this->strategy()])
+            ->set('deployDate', '2026-05-14')
+            ->call('deploy')
+            ->assertSee('Forward trades')
+            ->call('inspect', 0)
+            ->assertSet('inspectOpen', true)
+            ->assertSee('Strategy state at entry')   // the shared Trade Inspector modal
+            ->assertSee('Entry conditions')
+            ->assertSee('Adjust Strategy Rules');
+    }
+
     public function test_home_lists_the_active_forward_test(): void
     {
         $user = User::factory()->create();
