@@ -54,7 +54,7 @@ class ForwardRefreshFeedCommand extends Command
                 $ingested++;
                 $this->line("✓ {$t['instrument']} {$t['granularity']} refreshed");
             } else {
-                $this->warn("✗ {$t['instrument']} {$t['granularity']} ingest failed (skipped)");
+                $this->warn("✗ {$t['instrument']} {$t['granularity']} — no fresh candles ingested (feed dry or unavailable; skipped)");
             }
         }
 

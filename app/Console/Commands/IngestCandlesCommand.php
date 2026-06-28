@@ -83,6 +83,16 @@ class IngestCandlesCommand extends Command
             return self::FAILURE;
         }
 
+        // Zero candles is a non-result, not a success: the feed delivered nothing. Surface it as a
+        // failure so callers (forward:refresh-feed) flag a dry/feed-down window instead of a false
+        // green "✓ refreshed". A genuinely empty window (holiday/no session) reports the same — which
+        // is honest: nothing was ingested either way.
+        if ($count === 0) {
+            $this->warn("No candles returned for {$row->name} {$granularity->value} {$from->toDateString()} → {$to->toDateString()} — the feed delivered nothing (check the SmartAPI historical session/key, or the window has no trading data).");
+
+            return self::FAILURE;
+        }
+
         $this->info("Ingested {$count} candle(s); catalog refreshed.");
 
         return self::SUCCESS;

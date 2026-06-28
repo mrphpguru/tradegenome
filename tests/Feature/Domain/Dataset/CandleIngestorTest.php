@@ -60,6 +60,38 @@ class CandleIngestorTest extends TestCase
         ]);
     }
 
+    public function test_command_reports_failure_when_the_feed_returns_no_candles(): void
+    {
+        config(['brokerfeed.smartapi.totp_secret' => 'JBSWY3DPEHPK3PXP']);
+        Http::fake([
+            '*loginByPassword' => Http::response(['status' => true, 'data' => ['jwtToken' => 'jwt']]),
+            '*getCandleData' => Http::response(['status' => true, 'data' => []]), // dry feed
+        ]);
+        $this->reliance();
+
+        // A zero-candle result is a failure, not a silent "success" (so forward:refresh-feed flags it).
+        $this->artisan('dataset:ingest-candles', ['symbol' => 'RELIANCE-EQ', '--exchange' => 'NSE', '--granularity' => 'd1'])
+            ->expectsOutputToContain('No candles returned')
+            ->assertExitCode(1);
+    }
+
+    public function test_smartapi_ist_timestamps_are_stored_without_a_shift(): void
+    {
+        config(['brokerfeed.smartapi.totp_secret' => 'JBSWY3DPEHPK3PXP']);
+        Http::fake([
+            '*loginByPassword' => Http::response(['status' => true, 'data' => ['jwtToken' => 'jwt']]),
+            '*getCandleData' => Http::response(['status' => true, 'data' => [
+                ['2026-06-10T09:15:00+05:30', 100, 105, 99, 103, 1000], // NSE open, IST
+            ]]),
+        ]);
+        $window = new TimeWindow(CarbonImmutable::parse('2026-06-10'), CarbonImmutable::parse('2026-06-11'), Granularity::M5);
+
+        app(CandleIngestor::class)->ingest($this->reliance(), Granularity::M5, $window);
+
+        // 09:15 IST stores as the 09:15 market wall-clock — no +5:30 shift; the parser is correct.
+        $this->assertSame('2026-06-10 09:15:00', \App\Domain\Dataset\Models\MarketCandle::first()->ts->format('Y-m-d H:i:s'));
+    }
+
     public function test_re_ingesting_the_same_window_is_idempotent(): void
     {
         $this->fakeSmartApi();
