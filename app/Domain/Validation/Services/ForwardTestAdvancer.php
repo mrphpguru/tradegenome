@@ -37,6 +37,7 @@ final class ForwardTestAdvancer
         private readonly CapitalSimulator $simulator,
         private readonly LabBacktestService $backtests,
         private readonly SequenceEvaluator $sequence,
+        private readonly \App\Domain\Dataset\Services\CandleResampler $resampler,
     ) {}
 
     public function advance(ForwardTest $test, ?CarbonImmutable $asOf = null): ForwardTestSnapshot
@@ -95,15 +96,7 @@ final class ForwardTestAdvancer
      */
     private function evaluateForward(ForwardTest $test, CarbonImmutable $asOf, CarbonImmutable $deployedAt, Granularity $granularity): array
     {
-        $series = $this->gateway->read(new DatasetQuery(
-            kind: DatasetKind::Candle,
-            instrument: $test->instrument,
-            window: new TimeWindow($this->warmupStart($deployedAt, $granularity, $test->warmup_bars), $asOf, $granularity),
-            source: DataSource::SmartApiHistorical,
-            contractExpiry: in_array($test->instrument, self::MCX_FUTURES, true) ? 'front' : '',
-        ));
-
-        $bars = $series->points;
+        $bars = $this->candlePoints($test, $this->warmupStart($deployedAt, $granularity, $test->warmup_bars), $asOf, $granularity);
         $postDeployBars = array_filter($bars, fn ($b) => $b->ts->greaterThanOrEqualTo($deployedAt));
         if (count($postDeployBars) === 0) {
             return [$bars, $postDeployBars, [], null];
@@ -120,6 +113,34 @@ final class ForwardTestAdvancer
         $completed = array_values(array_filter($evaluation->trades, fn (TradeEvent $t) => $t->entryAt->greaterThanOrEqualTo($deployedAt)));
 
         return [$bars, $postDeployBars, $completed, $this->postDeployOpen($evaluation->openPosition, $deployedAt)];
+    }
+
+    /**
+     * Candle bars for the window, with 1-minute as the single source of truth: an intraday
+     * timeframe is resampled from the stored 1-min base (same as the backtest), so forward
+     * matches in-sample on any timeframe. Daily/1-min read directly; falls back to a direct read
+     * when no 1-min is stored.
+     *
+     * @return \App\Domain\Dataset\DTOs\Bar[]
+     */
+    private function candlePoints(ForwardTest $test, CarbonImmutable $from, CarbonImmutable $to, Granularity $granularity): array
+    {
+        $read = fn (Granularity $g) => $this->gateway->read(new DatasetQuery(
+            kind: DatasetKind::Candle,
+            instrument: $test->instrument,
+            window: new TimeWindow($from, $to, $g),
+            source: DataSource::SmartApiHistorical,
+            contractExpiry: in_array($test->instrument, self::MCX_FUTURES, true) ? 'front' : '',
+        ))->points;
+
+        $minutes = $granularity->barLengthMinutes();
+        if ($granularity === Granularity::M1 || $minutes === null) {
+            return $read($granularity);
+        }
+
+        $base = $read(Granularity::M1);
+
+        return $base !== [] ? $this->resampler->resample($base, $minutes) : $read($granularity);
     }
 
     private function postDeployOpen(?OpenPosition $open, CarbonImmutable $deployedAt): ?OpenPosition

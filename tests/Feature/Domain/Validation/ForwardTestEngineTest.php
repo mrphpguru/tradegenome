@@ -104,6 +104,26 @@ class ForwardTestEngineTest extends TestCase
         $this->assertSame('2026-05-14', $test->fresh()->last_evaluated_at->toDateString());
     }
 
+    public function test_an_m5_forward_test_resamples_from_the_1min_base(): void
+    {
+        // Only 1-min candles are stored; the m5 forward test must resample them, like the backtest.
+        $this->seedCloses([9, 9, 9, 9, 9, 11, 11, 11, 11, 11, 8, 8, 8, 8, 8]);
+        $user = User::factory()->create();
+        $strategy = StrategyDefinition::create([
+            'name' => 'Above10 m5', 'instrument_scope' => ['NIFTY'], 'timeframe' => 'm5', 'created_by' => null,
+            'ruleset' => [
+                'entry' => ['all' => [['left' => 'close', 'op' => 'gt', 'right' => 10]]],
+                'exit' => ['signal' => ['any' => [['left' => 'close', 'op' => 'lt', 'right' => 10]]]],
+            ],
+        ]);
+
+        $test = app(ForwardTestDeployer::class)->deploy($strategy, $user, 100000, new CostModel, CarbonImmutable::parse('2026-05-14 09:20:00'));
+        $snapshot = app(ForwardTestAdvancer::class)->advance($test, CarbonImmutable::parse('2026-05-14 09:35:00'));
+
+        // Resampled m5: 09:20 close 11 → enter, 09:25 close 8 → exit. One post-deploy trade.
+        $this->assertSame(1, $snapshot->trades_completed);
+    }
+
     public function test_forward_trades_lists_post_deploy_trades_read_only(): void
     {
         $this->seedCloses([9, 12, 8, 11, 9]);
