@@ -88,8 +88,11 @@ class ForwardTestPanel extends Component
 
         $instrument = strtoupper((string) ($this->strategy->instrument_scope[0] ?? ''));
         $granularity = Granularity::tryFrom((string) $this->strategy->timeframe) ?? Granularity::M1;
-        $runnable = $expressibility->check($this->strategy->ruleset ?? [])->ok
-            && $coverage->probe($instrument, $granularity) !== null;
+        // A Process (Strategy-Builder) strategy is expressible by construction — it lives in
+        // process_json, not the flat ruleset — so don't gate it on the ruleset expressibility check.
+        $expressible = ! empty($this->strategy->process_json)
+            || $expressibility->check($this->strategy->ruleset ?? [])->ok;
+        $runnable = $expressible && $coverage->probe($instrument, $granularity) !== null;
 
         $view = [
             'test' => $test,

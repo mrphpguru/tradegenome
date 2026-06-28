@@ -45,6 +45,9 @@ class StrategyLabHome extends Component
 
             $expr = $expressibility->check($s->ruleset ?? []);
             $coverage = $probe->probe($instrument, $granularity);
+            // A Process (Strategy-Builder) strategy lives in process_json and is expressible by
+            // construction — the flat-ruleset expressibility check doesn't apply to it.
+            $expressible = ! empty($s->process_json) || $expr->ok;
 
             return [
                 'id' => $s->id,
@@ -54,8 +57,9 @@ class StrategyLabHome extends Component
                 'style' => $s->style?->label() ?? '—',
                 'status' => $s->status?->value ?? 'draft',
                 'expressibility' => $expr,
+                'expressible' => $expressible,
                 'coverage' => $coverage,
-                'runnable' => $expr->ok && $coverage !== null,
+                'runnable' => $expressible && $coverage !== null,
             ];
         });
 

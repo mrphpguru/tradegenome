@@ -32,6 +32,7 @@ final class ForwardTestDeployer
     ): ForwardTest {
         $deployedAt ??= CarbonImmutable::now();
         $ruleset = $strategy->ruleset ?? [];
+        $process = $strategy->process_json ?: null;   // Strategy-Builder strategies live here, not in ruleset
         $granularity = Granularity::tryFrom((string) $strategy->timeframe) ?? Granularity::M1;
 
         return ForwardTest::create([
@@ -40,10 +41,11 @@ final class ForwardTestDeployer
             'instrument' => strtoupper((string) ($strategy->instrument_scope[0] ?? '')),
             'granularity' => $granularity->value,
             'ruleset_snapshot' => $ruleset,
+            'process_snapshot' => $process,
             'cost_model' => $this->costModelToArray($costs),
             'starting_capital' => $startingCapital,
             'baseline' => $this->baseline($strategy, $granularity, $startingCapital, $costs, $deployedAt),
-            'warmup_bars' => $this->warmupBars($ruleset),
+            'warmup_bars' => $process !== null ? $this->processWarmupBars($process) : $this->warmupBars($ruleset),
             'status' => ForwardTestStatus::Active,
             'deployed_at' => $deployedAt,
             'last_evaluated_at' => null,
@@ -79,6 +81,17 @@ final class ForwardTestDeployer
         $max = 0;
         foreach ($this->parser->indicators($ruleset) as $spec) {
             $max = max($max, (int) ($spec->period ?? 0));
+        }
+
+        return $max;
+    }
+
+    /** Same, for a Process strategy — its indicators are spelled out in `process_json`. */
+    private function processWarmupBars(array $process): int
+    {
+        $max = 0;
+        foreach (($process['indicators'] ?? []) as $spec) {
+            $max = max($max, (int) ($spec['period'] ?? 0));
         }
 
         return $max;

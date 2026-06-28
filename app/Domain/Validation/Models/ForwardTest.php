@@ -19,7 +19,7 @@ class ForwardTest extends Model
 {
     protected $fillable = [
         'user_id', 'strategy_definition_id', 'instrument', 'granularity',
-        'ruleset_snapshot', 'cost_model', 'starting_capital', 'baseline',
+        'ruleset_snapshot', 'process_snapshot', 'cost_model', 'starting_capital', 'baseline',
         'warmup_bars', 'status', 'deployed_at', 'last_evaluated_at',
     ];
 
@@ -27,6 +27,7 @@ class ForwardTest extends Model
     {
         return [
             'ruleset_snapshot' => 'array',
+            'process_snapshot' => 'array',
             'cost_model' => 'array',
             'baseline' => 'array',
             'starting_capital' => 'decimal:2',
