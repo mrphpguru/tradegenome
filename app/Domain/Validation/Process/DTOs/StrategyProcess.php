@@ -18,6 +18,8 @@ final readonly class StrategyProcess
      * @param  ProcessStep[]  $steps
      * @param  array<string,mixed>|null  $reset  a condition tree that resets the setup to step 0
      * @param  int|null  $timeoutBars  abandon the setup if it hasn't completed within N bars
+     * @param  array<string,array<string,mixed>>  $glossary  defined terms (e.g. "rejection") → a
+     *         condition tree over candle-geometry primitives; referenced from a step as {term:name}
      */
     public function __construct(
         public Direction $direction,
@@ -27,6 +29,7 @@ final readonly class StrategyProcess
         public array $steps = [],
         public ?array $reset = null,
         public ?int $timeoutBars = null,
+        public array $glossary = [],
     ) {}
 
     /** @return array<string,mixed> */
@@ -40,6 +43,7 @@ final readonly class StrategyProcess
             'steps' => array_map(fn (ProcessStep $s) => $s->toArray(), $this->steps),
             'reset' => $this->reset,
             'timeout_bars' => $this->timeoutBars,
+            'glossary' => $this->glossary,
         ];
     }
 
@@ -54,6 +58,7 @@ final readonly class StrategyProcess
             steps: array_map(fn (array $s) => ProcessStep::fromArray($s), $a['steps'] ?? []),
             reset: $a['reset'] ?? null,
             timeoutBars: isset($a['timeout_bars']) ? (int) $a['timeout_bars'] : null,
+            glossary: $a['glossary'] ?? [],
         );
     }
 

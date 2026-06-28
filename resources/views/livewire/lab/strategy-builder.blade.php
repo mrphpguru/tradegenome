@@ -97,15 +97,27 @@
                     <p class="text-[11px] uppercase tracking-wide text-slate-400">{{ $step['kind'] === 'enter_when' ? 'Enter when ALL of these are true' : 'When ALL of these are true' }}</p>
                     @foreach ($step['conditions'] as $j => $cond)
                         <div class="flex items-center gap-2" wire:key="step-{{ $i }}-cond-{{ $j }}">
-                            <input type="text" wire:model.blur="steps.{{ $i }}.conditions.{{ $j }}.left" class="w-32 rounded-lg border-slate-200 font-mono text-sm" placeholder="close">
-                            <select wire:model.live="steps.{{ $i }}.conditions.{{ $j }}.op" class="rounded-lg border-slate-200 text-sm">
-                                @foreach ($operators as $val => $label)<option value="{{ $val }}">{{ $label }}</option>@endforeach
-                            </select>
-                            <input type="text" wire:model.blur="steps.{{ $i }}.conditions.{{ $j }}.right" class="w-32 rounded-lg border-slate-200 font-mono text-sm" placeholder="ema5 / 100">
+                            @if (! empty($cond['term']) || array_key_exists('term', $cond))
+                                {{-- Glossary term reference — a defined candle pattern, not a comparison --}}
+                                <span class="inline-flex items-center rounded-l-lg bg-violet-50 px-2.5 py-2 text-xs font-semibold text-violet-700">defined term</span>
+                                <select wire:model.live="steps.{{ $i }}.conditions.{{ $j }}.term" class="rounded-lg border-slate-200 text-sm">
+                                    @forelse ($glossary as $t)<option value="{{ $t['name'] }}">«{{ $t['name'] }}»</option>@empty<option value="">— define one below —</option>@endforelse
+                                </select>
+                                <span class="text-xs text-slate-400">candle</span>
+                            @else
+                                <input type="text" wire:model.blur="steps.{{ $i }}.conditions.{{ $j }}.left" class="w-32 rounded-lg border-slate-200 font-mono text-sm" placeholder="close">
+                                <select wire:model.live="steps.{{ $i }}.conditions.{{ $j }}.op" class="rounded-lg border-slate-200 text-sm">
+                                    @foreach ($operators as $val => $label)<option value="{{ $val }}">{{ $label }}</option>@endforeach
+                                </select>
+                                <input type="text" wire:model.blur="steps.{{ $i }}.conditions.{{ $j }}.right" class="w-32 rounded-lg border-slate-200 font-mono text-sm" placeholder="ema5 / 100">
+                            @endif
                             <button type="button" wire:click="removeCondition({{ $i }}, {{ $j }})" class="text-slate-300 hover:text-rose-500">✕</button>
                         </div>
                     @endforeach
-                    <button type="button" wire:click="addCondition({{ $i }})" class="text-xs font-medium text-primary-600 hover:text-primary-700">+ condition</button>
+                    <div class="flex items-center gap-3">
+                        <button type="button" wire:click="addCondition({{ $i }})" class="text-xs font-medium text-primary-600 hover:text-primary-700">+ condition</button>
+                        <button type="button" wire:click="addTermCondition({{ $i }})" class="text-xs font-medium text-violet-600 hover:text-violet-700">+ defined term</button>
+                    </div>
                     @if (! empty($stepNotes[$i]))
                         <p class="mt-1 rounded-md bg-slate-50 px-2.5 py-1.5 text-xs italic text-slate-600">“{{ $stepNotes[$i] }}”</p>
                     @endif
@@ -118,7 +130,55 @@
             <button type="button" wire:click="addStep('mark')" class="rounded-lg border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-medium text-violet-700 hover:bg-violet-100">+ Mark a candle</button>
             <button type="button" wire:click="addStep('enter_when')" class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100">+ When → Enter</button>
         </div>
-        <p class="px-1 text-[11px] text-slate-400">Operands: <span class="font-mono">open · high · low · close · volume</span>, any indicator name, a marked candle as <span class="font-mono">name.high/.low</span> (and <span class="font-mono">previous.high</span>), or a number.</p>
+        <p class="px-1 text-[11px] text-slate-400">Operands: <span class="font-mono">open · high · low · close · volume</span>, any indicator name, a marked candle as <span class="font-mono">name.high/.low</span> (and <span class="font-mono">previous.high</span>), candle shape <span class="font-mono">body · range · upper_wick · lower_wick</span>, or a number.</p>
+    </section>
+
+    {{-- glossary --}}
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+            <h2 class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Glossary <span class="font-normal normal-case text-slate-400">— defined candle patterns</span></h2>
+            <button type="button" wire:click="addGlossaryTerm" class="text-xs font-medium text-violet-600 hover:text-violet-700">+ term</button>
+        </div>
+        <p class="mt-2 text-sm text-slate-500">
+            A <strong>defined term</strong> is a candle shape you name once and reuse in any step. Instead of spelling out
+            “long upper wick, small body” every time, you define <span class="font-mono">«rejection»</span> with the sliders and
+            then just pick it as a <span class="text-violet-600">defined term</span> in a Wait-for / Mark / Enter step. The
+            sliders are shares of the whole candle: a <em>rejection</em> is mostly wick, barely any body.
+        </p>
+
+        <div class="mt-4 space-y-3">
+            @forelse ($glossary as $i => $term)
+                <div class="rounded-xl bg-slate-50 p-4" wire:key="gloss-{{ $i }}">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-xs text-slate-500">Call it</span>
+                        <span class="text-slate-400">«</span>
+                        <input type="text" wire:model.blur="glossary.{{ $i }}.name" class="w-36 rounded-lg border-slate-200 font-mono text-sm" placeholder="rejection">
+                        <span class="text-slate-400">»</span>
+                        <span class="text-xs text-slate-500">— wick on the</span>
+                        <select wire:model.live="glossary.{{ $i }}.side" class="rounded-lg border-slate-200 text-sm">
+                            <option value="top">top (rejection of higher prices → short)</option>
+                            <option value="bottom">bottom (rejection of lower prices → long)</option>
+                        </select>
+                        <button type="button" wire:click="removeGlossaryTerm({{ $i }})" class="ml-auto text-slate-300 hover:text-rose-500">✕</button>
+                    </div>
+                    <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <label class="block">
+                            <span class="text-xs text-slate-500">Wick is at least <span class="font-mono text-slate-700">{{ $term['minWick'] ?? 50 }}%</span> of the candle</span>
+                            <input type="range" min="0" max="100" step="5" wire:model.live="glossary.{{ $i }}.minWick" class="mt-1 w-full accent-violet-600">
+                        </label>
+                        <label class="block">
+                            <span class="text-xs text-slate-500">Body is at most <span class="font-mono text-slate-700">{{ $term['maxBody'] ?? 30 }}%</span> of the candle</span>
+                            <input type="range" min="0" max="100" step="5" wire:model.live="glossary.{{ $i }}.maxBody" class="mt-1 w-full accent-violet-600">
+                        </label>
+                    </div>
+                    <p class="mt-2 rounded-md bg-white px-2.5 py-1.5 text-xs italic text-slate-600">
+                        “«{{ $term['name'] ?: 'term' }}» = a candle whose {{ ($term['side'] ?? 'top') === 'bottom' ? 'lower' : 'upper' }} wick is ≥ {{ $term['minWick'] ?? 50 }}% of its range and whose body is ≤ {{ $term['maxBody'] ?? 30 }}% — price pushed {{ ($term['side'] ?? 'top') === 'bottom' ? 'down' : 'up' }} and was refused.”
+                    </p>
+                </div>
+            @empty
+                <p class="text-xs text-slate-400">No defined terms yet. Add one to capture a candle shape like “rejection” once and reuse it.</p>
+            @endforelse
+        </div>
     </section>
 
     {{-- invalidation & timeout --}}

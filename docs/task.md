@@ -21,9 +21,10 @@ spine) is well underway — see `STRATEGY_BUILDER.md` §6 for the phase ledger:
 
 From `STRATEGY_BUILDER.md` §6:
 
+- ✅ invalidation (`reset`) / `timeout` controls in the builder — shipped 2026-06-28 (+ engine fix, §7.1)
+- ✅ the candle-pattern **Glossary** ("rejection candle" wick/body sliders) — shipped 2026-06-28 (§7.2):
+  candle-geometry primitives + named defined terms (`process->glossary`, `{term:name}` references)
 - operand pickers (instead of free text)
-- the candle-pattern **Glossary** ("rejection candle" wick/body sliders)
-- invalidation (`reset`) / `timeout` controls in the builder
 - folding the builder into the wizard's Rules step
 
 Then optionally **Phase 4** — AI "describe-it" (NL → state graph) on top of the deterministic

@@ -46,6 +46,12 @@ class StrategyBuilderTest extends TestCase
         $this->assertNotNull($process->reset);
         $this->assertSame('low', $process->reset['any'][0]['left']);
 
+        // The «rejection» Glossary term is defined and the Mark step references it.
+        $this->assertArrayHasKey('rejection', $process->glossary);
+        $this->assertSame('upper_wick_pct', $process->glossary['rejection']['all'][0]['left']);
+        $markCondition = $process->steps[1]->condition['all'][0];
+        $this->assertSame('rejection', $markCondition['term']);
+
         // A locked thesis is pre-registered, so the strategy gets a verdict.
         $this->assertNotNull($strategy->thesis);
         $this->assertTrue($strategy->thesis->isLocked());
@@ -57,7 +63,7 @@ class StrategyBuilderTest extends TestCase
     {
         Livewire::test(StrategyBuilder::class)          // pre-loaded with the rejection-short example
             ->assertSee("the low stays above ema5 (price isn't touching it)")
-            ->assertSee('Mark the candle where the candle is red')
+            ->assertSee('Mark the candle where it\'s a «rejection» candle')
             ->assertSee('Enter short the moment')
             ->assertSee('the stop just beyond the previous candle');
     }
