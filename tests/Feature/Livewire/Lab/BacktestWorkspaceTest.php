@@ -41,6 +41,40 @@ class BacktestWorkspaceTest extends TestCase
         ]);
     }
 
+    public function test_an_m5_strategy_backtests_by_resampling_the_stored_1min_data(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        // Only 1-minute candles are stored. An m5 strategy must still backtest — by resampling.
+        $ts = CarbonImmutable::parse('2026-05-14 09:15:00');
+        foreach ([10, 10, 11, 12, 13, 9, 8, 7, 14, 15] as $c) {
+            MarketCandle::create([
+                'instrument' => 'NIFTY', 'segment' => 'nse_fo', 'source' => 'smartapi_historical',
+                'granularity' => 'm1', 'contract_expiry' => '',
+                'ts' => $ts, 'open' => $c, 'high' => $c, 'low' => $c, 'close' => $c, 'volume' => 1000,
+            ]);
+            $ts = $ts->addMinute();
+        }
+
+        $strategy = StrategyDefinition::create([
+            'name' => 'Above10 m5', 'instrument_scope' => ['NIFTY'], 'timeframe' => 'm5', 'created_by' => null,
+            'metadata_json' => [],
+            'ruleset' => [
+                'indicators' => [],
+                'entry' => ['all' => [['left' => 'close', 'op' => 'gt', 'right' => 10]]],
+                'exit' => ['signal' => ['any' => [['left' => 'close', 'op' => 'lt', 'right' => 10]]]],
+            ],
+        ]);
+
+        Livewire::test(BacktestWorkspace::class, ['strategy' => $strategy])
+            ->set('granularity', 'm5')
+            ->set('from', '2026-05-14')
+            ->set('to', '2026-05-14')
+            ->call('run')
+            ->assertDontSee('No candles for this instrument')
+            ->assertSee('Trade Count');
+    }
+
     public function test_run_shows_the_six_headline_metrics(): void
     {
         $this->actingAs(User::factory()->create());

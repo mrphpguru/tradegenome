@@ -39,6 +39,7 @@ final class LabBacktestService
         private readonly BacktestEngine $engine,
         private readonly CapitalSimulator $simulator,
         private readonly PositionAccountant $accountant,
+        private readonly \App\Domain\Dataset\Services\CandleResampler $resampler,
     ) {}
 
     /** Returns null when the strategy has no scope or no candles in the window. */
@@ -55,14 +56,8 @@ final class LabBacktestService
             return null;
         }
 
-        $series = $this->gateway->read(new DatasetQuery(
-            kind: DatasetKind::Candle,
-            instrument: $instrument,
-            window: new TimeWindow($from, $to, $granularity),
-            source: DataSource::SmartApiHistorical,
-            contractExpiry: in_array($instrument, self::MCX_FUTURES, true) ? 'front' : '',
-        ));
-        if ($series->isEmpty()) {
+        $points = $this->candlePoints($instrument, $from, $to, $granularity);
+        if ($points === []) {
             return null;
         }
 
@@ -70,13 +65,13 @@ final class LabBacktestService
         // state-machine evaluator; systematic strategies use the flat ruleset. Both emit the same
         // EvaluationReport, so everything below is identical.
         $evaluation = $strategy->process_json
-            ? $this->sequence->evaluate(StrategyProcess::fromArray($strategy->process_json), $series->points, $from, $to)
-            : $this->evaluator->evaluate($strategy->name, $instrument, $strategy->ruleset ?? [], $series->points, $from, $to, $granularity->value);
+            ? $this->sequence->evaluate(StrategyProcess::fromArray($strategy->process_json), $points, $from, $to)
+            : $this->evaluator->evaluate($strategy->name, $instrument, $strategy->ruleset ?? [], $points, $from, $to, $granularity->value);
 
-        $report = $this->engine->run($evaluation, $series->points);
+        $report = $this->engine->run($evaluation, $points);
 
         $plan = PositionPlan::fromArray($strategy->position_plan);
-        $legsByTrade = $plan !== null ? $this->accountant->apply($report, $series->points, $plan) : [];
+        $legsByTrade = $plan !== null ? $this->accountant->apply($report, $points, $plan) : [];
 
         $simulation = $this->simulator->run($report, $capital, $costs, 1.0, $legsByTrade);
 
@@ -88,6 +83,34 @@ final class LabBacktestService
             $legsByTrade,
             $this->regimeBreakdown($report),
         );
+    }
+
+    /**
+     * Candle bars for a window, with **1-minute as the single source of truth**: any intraday
+     * timeframe (m3/m5/m15/… or a derived 2/4-min) is resampled from the stored 1-min base, so a
+     * strategy can run on any timeframe off one dataset. Daily/1-min read directly; if no 1-min is
+     * stored for an intraday request, it falls back to reading that timeframe directly (legacy data).
+     *
+     * @return Bar[]
+     */
+    private function candlePoints(string $instrument, CarbonImmutable $from, CarbonImmutable $to, Granularity $granularity): array
+    {
+        $read = fn (Granularity $g) => $this->gateway->read(new DatasetQuery(
+            kind: DatasetKind::Candle,
+            instrument: $instrument,
+            window: new TimeWindow($from, $to, $g),
+            source: DataSource::SmartApiHistorical,
+            contractExpiry: in_array($instrument, self::MCX_FUTURES, true) ? 'front' : '',
+        ))->points;
+
+        $minutes = $granularity->barLengthMinutes();
+        if ($granularity === Granularity::M1 || $minutes === null) {
+            return $read($granularity); // 1-min base or daily/non-intraday — read as-is
+        }
+
+        $base = $read(Granularity::M1);
+
+        return $base !== [] ? $this->resampler->resample($base, $minutes) : $read($granularity);
     }
 
     public function summarize(BacktestReport $report, SimulationReport $sim): BacktestSummary
