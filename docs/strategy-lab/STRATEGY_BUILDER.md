@@ -108,8 +108,11 @@ anchors + session exit), and a multi-timeframe filter — see the archetypes in 
   primitives (`body` · `range` · `upper_wick` · `lower_wick` + range-relative `*_pct`) as engine
   operands, plus reusable **defined terms** — name a candle shape («rejection») once via wick/body
   sliders, reference it from any step as `{term:name}`, expanded to those primitives at evaluate
-  time (`process->glossary`). Remaining Phase-3 polish: operand pickers (vs text) and folding the
-  builder into the wizard's Rules step.
+  time (`process->glossary`). **Operand pickers shipped 2026-06-28**: the left side of every
+  comparison is a grouped `<select>` (Price · Candle shape · your Indicators · Marked candles, via
+  `StrategyBuilder::operandGroups()`), the right side a `<datalist>` of the same operands that still
+  accepts a typed number — so a misspelled operand can't silently compile to a dead rule. Remaining
+  Phase-3 polish: folding the builder into the wizard's Rules step.
 - **Phase 4 (optional):** AI "describe-it" — NL → state graph, on top of the deterministic
   compiler + clarify loop.
 
