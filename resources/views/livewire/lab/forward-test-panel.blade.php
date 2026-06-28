@@ -229,6 +229,64 @@
             </aside>
         </div>
 
+        {{-- ── Forward trades ──────────────────────────────── --}}
+        <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div class="flex items-center justify-between border-b border-slate-100 px-5 py-3">
+                <h3 class="text-sm font-semibold text-slate-900">Forward trades <span class="text-slate-400">({{ count($tradeRows) }})</span></h3>
+                <span class="text-[11px] text-slate-400">since deploy · points are direction-adjusted</span>
+            </div>
+            @if (count($tradeRows) === 0)
+                <div class="px-5 py-10 text-center text-sm text-slate-400">
+                    No completed forward trades yet — they appear here as post-deploy candles trigger the strategy.
+                </div>
+            @else
+                <div class="max-h-96 overflow-auto">
+                    <table class="min-w-full divide-y divide-slate-100 text-sm">
+                        <thead class="sticky top-0 bg-white">
+                            <tr class="text-left text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                                <th class="px-5 py-2">#</th>
+                                <th class="px-3 py-2">Side</th>
+                                <th class="px-3 py-2">Entry</th>
+                                <th class="px-3 py-2 text-right">Entry px</th>
+                                <th class="px-3 py-2">Exit</th>
+                                <th class="px-3 py-2 text-right">Exit px</th>
+                                <th class="px-3 py-2 text-right">Bars</th>
+                                <th class="px-3 py-2 text-right">Points</th>
+                                <th class="px-3 py-2 text-right">Cumulative</th>
+                                <th class="px-3 py-2">Exit reason</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-50">
+                            @foreach ($tradeRows as $i => $r)
+                                <tr class="hover:bg-slate-50/70">
+                                    <td class="px-5 py-2 font-mono text-xs text-slate-400">{{ $i + 1 }}</td>
+                                    <td class="px-3 py-2">
+                                        <span @class([
+                                            'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium',
+                                            'bg-emerald-50 text-emerald-700' => $r['direction'] === 'bull',
+                                            'bg-rose-50 text-rose-700' => $r['direction'] === 'bear',
+                                        ])>{{ $r['direction'] === 'bull' ? 'Long' : 'Short' }}</span>
+                                    </td>
+                                    <td class="px-3 py-2 font-mono text-xs text-slate-600">{{ $r['entryAt'] }}</td>
+                                    <td class="px-3 py-2 text-right font-mono text-xs text-slate-600 tabular-nums">{{ $r['entryPrice'] }}</td>
+                                    <td class="px-3 py-2 font-mono text-xs text-slate-600">{{ $r['exitAt'] }}</td>
+                                    <td class="px-3 py-2 text-right font-mono text-xs text-slate-600 tabular-nums">{{ $r['exitPrice'] }}</td>
+                                    <td class="px-3 py-2 text-right font-mono text-xs text-slate-500 tabular-nums">{{ $r['bars'] }}</td>
+                                    <td @class(['px-3 py-2 text-right font-mono text-xs font-semibold tabular-nums', 'text-emerald-700' => $r['pts'] >= 0, 'text-rose-700' => $r['pts'] < 0])>
+                                        {{ $r['pts'] >= 0 ? '+' : '' }}{{ number_format($r['pts'], 2) }}
+                                    </td>
+                                    <td @class(['px-3 py-2 text-right font-mono text-xs tabular-nums', 'text-emerald-700' => $r['cumPts'] >= 0, 'text-rose-700' => $r['cumPts'] < 0])>
+                                        {{ $r['cumPts'] >= 0 ? '+' : '' }}{{ number_format($r['cumPts'], 2) }}
+                                    </td>
+                                    <td class="px-3 py-2 text-xs text-slate-500">{{ $r['reason'] }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </section>
+
         {{-- ── Snapshot ledger ─────────────────────────────── --}}
         <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div class="border-b border-slate-100 px-5 py-3">

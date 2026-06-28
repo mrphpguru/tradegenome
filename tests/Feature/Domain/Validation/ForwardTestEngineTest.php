@@ -104,6 +104,20 @@ class ForwardTestEngineTest extends TestCase
         $this->assertSame('2026-05-14', $test->fresh()->last_evaluated_at->toDateString());
     }
 
+    public function test_forward_trades_lists_post_deploy_trades_read_only(): void
+    {
+        $this->seedCloses([9, 12, 8, 11, 9]);
+        $user = User::factory()->create();
+        $test = app(ForwardTestDeployer::class)->deploy($this->strategy(), $user, 100000, new CostModel, CarbonImmutable::parse('2026-05-14 09:17:00'));
+
+        $activity = app(ForwardTestAdvancer::class)->forwardTrades($test, CarbonImmutable::parse('2026-05-14 09:30:00'));
+
+        // Only the post-deploy trade (enter 09:18, exit 09:19); reading trades writes no snapshot.
+        $this->assertCount(1, $activity['completed']);
+        $this->assertSame('2026-05-14 09:18:00', $activity['completed'][0]->entryAt->toDateTimeString());
+        $this->assertSame(0, ForwardTestSnapshot::where('forward_test_id', $test->id)->count());
+    }
+
     public function test_advance_is_idempotent_per_day(): void
     {
         $this->seedCloses([9, 12, 8, 11, 9]);

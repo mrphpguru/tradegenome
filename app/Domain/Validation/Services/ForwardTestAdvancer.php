@@ -46,34 +46,11 @@ final class ForwardTestAdvancer
         $granularity = Granularity::tryFrom($test->granularity) ?? Granularity::M1;
         $costs = $this->costs($test);
 
-        $series = $this->gateway->read(new DatasetQuery(
-            kind: DatasetKind::Candle,
-            instrument: $test->instrument,
-            window: new TimeWindow($this->warmupStart($deployedAt, $granularity, $test->warmup_bars), $asOf, $granularity),
-            source: DataSource::SmartApiHistorical,
-            contractExpiry: in_array($test->instrument, self::MCX_FUTURES, true) ? 'front' : '',
-        ));
-
-        $bars = $series->points;
-        $postDeployBars = array_filter($bars, fn ($b) => $b->ts->greaterThanOrEqualTo($deployedAt));
+        [$bars, $postDeployBars, $completed, $open] = $this->evaluateForward($test, $asOf, $deployedAt, $granularity);
 
         if (count($postDeployBars) === 0) {
             return $this->writeSnapshot($test, $asOf, 0, 0, 0, null, $test->starting_capital, $test->starting_capital, 0.0, 0.0, null);
         }
-
-        // Full evaluation over warmup + post-deploy bars, then keep only post-deploy activity.
-        // A Process (Strategy-Builder) strategy runs the state-machine evaluator — the same path
-        // the backtest uses — so what was deployed forward matches what was validated in-sample.
-        $evaluation = $test->process_snapshot
-            ? $this->sequence->evaluate(StrategyProcess::fromArray($test->process_snapshot), $bars, $deployedAt, $asOf)
-            : $this->evaluator->evaluate(
-                $test->strategy->name ?? 'forward', $test->instrument, $test->ruleset_snapshot,
-                $bars, $deployedAt, $asOf, $granularity->value,
-            );
-
-        /** @var TradeEvent[] $completed */
-        $completed = array_values(array_filter($evaluation->trades, fn (TradeEvent $t) => $t->entryAt->greaterThanOrEqualTo($deployedAt)));
-        $open = $this->postDeployOpen($evaluation->openPosition, $deployedAt);
 
         $forwardReport = $this->reportFor($test, $completed, $open, count($postDeployBars), $deployedAt, $asOf, $granularity->value);
         $backtest = $this->engine->run($forwardReport, $bars);
@@ -91,6 +68,58 @@ final class ForwardTestAdvancer
             $this->deviation($test, $summary, count($completed), $deployedAt, $asOf),
             $summary->winRatePct, $summary->profitFactor,
         );
+    }
+
+    /**
+     * Post-deploy completed trades + open position, recomputed read-only (no snapshot written) —
+     * the Forward tab's trade list. Deterministic; the same evaluation a snapshot is built from.
+     *
+     * @return array{completed: TradeEvent[], open: ?OpenPosition}
+     */
+    public function forwardTrades(ForwardTest $test, ?CarbonImmutable $asOf = null): array
+    {
+        $asOf ??= CarbonImmutable::now();
+        $deployedAt = $test->deployedAt();
+        $granularity = Granularity::tryFrom($test->granularity) ?? Granularity::M1;
+        [, , $completed, $open] = $this->evaluateForward($test, $asOf, $deployedAt, $granularity);
+
+        return ['completed' => $completed, 'open' => $open];
+    }
+
+    /**
+     * Read candles over [warmup … asOf] and evaluate the frozen strategy, returning only
+     * post-deployment activity. A Process (Strategy-Builder) strategy runs the state-machine
+     * evaluator — the same path the backtest uses — so forward matches in-sample.
+     *
+     * @return array{0: array, 1: array, 2: TradeEvent[], 3: ?OpenPosition}
+     */
+    private function evaluateForward(ForwardTest $test, CarbonImmutable $asOf, CarbonImmutable $deployedAt, Granularity $granularity): array
+    {
+        $series = $this->gateway->read(new DatasetQuery(
+            kind: DatasetKind::Candle,
+            instrument: $test->instrument,
+            window: new TimeWindow($this->warmupStart($deployedAt, $granularity, $test->warmup_bars), $asOf, $granularity),
+            source: DataSource::SmartApiHistorical,
+            contractExpiry: in_array($test->instrument, self::MCX_FUTURES, true) ? 'front' : '',
+        ));
+
+        $bars = $series->points;
+        $postDeployBars = array_filter($bars, fn ($b) => $b->ts->greaterThanOrEqualTo($deployedAt));
+        if (count($postDeployBars) === 0) {
+            return [$bars, $postDeployBars, [], null];
+        }
+
+        $evaluation = $test->process_snapshot
+            ? $this->sequence->evaluate(StrategyProcess::fromArray($test->process_snapshot), $bars, $deployedAt, $asOf)
+            : $this->evaluator->evaluate(
+                $test->strategy->name ?? 'forward', $test->instrument, $test->ruleset_snapshot,
+                $bars, $deployedAt, $asOf, $granularity->value,
+            );
+
+        /** @var TradeEvent[] $completed */
+        $completed = array_values(array_filter($evaluation->trades, fn (TradeEvent $t) => $t->entryAt->greaterThanOrEqualTo($deployedAt)));
+
+        return [$bars, $postDeployBars, $completed, $this->postDeployOpen($evaluation->openPosition, $deployedAt)];
     }
 
     private function postDeployOpen(?OpenPosition $open, CarbonImmutable $deployedAt): ?OpenPosition
