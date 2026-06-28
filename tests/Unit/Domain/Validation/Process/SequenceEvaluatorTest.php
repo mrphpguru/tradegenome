@@ -61,6 +61,71 @@ class SequenceEvaluatorTest extends TestCase
         );
     }
 
+    /** The rejection short, plus an invalidation condition that resets a half-built setup. */
+    private function rejectionShortWithReset(array $reset): StrategyProcess
+    {
+        return new StrategyProcess(
+            direction: Direction::Bear,
+            instrument: 'NIFTY',
+            timeframe: 'm5',
+            steps: [
+                ProcessStep::waitFor(['all' => [['left' => 'close', 'op' => 'gt', 'right' => 100]]]),
+                ProcessStep::mark('rej', ['all' => [['left' => 'high', 'op' => 'gt', 'right' => 105]]]),
+                ProcessStep::enterWhen(['all' => [
+                    ['left' => 'close', 'op' => 'lt', 'right' => 'open'],
+                    ['left' => 'close', 'op' => 'lt', 'right' => 'rej.low'],
+                ]]),
+                ProcessStep::exit(risk: [
+                    'stop' => ['anchor' => 'previous', 'field' => 'high'],
+                    'target' => ['r_multiple' => 3],
+                ]),
+            ],
+            reset: $reset,
+        );
+    }
+
+    public function test_entry_trigger_has_priority_over_an_overlapping_invalidation(): void
+    {
+        // reset = "low < 102" is ALSO true on the entry bar (low 100). The entry must still win —
+        // an invalidation that overlaps the entry geometry must not cancel the trade.
+        $bars = $this->bars([
+            [100, 100, 100, 100],   // 0 nothing
+            [106, 106, 106, 106],   // 1 close>100 → WaitFor advances (low 106, no reset)
+            [104, 108, 104, 106],   // 2 high>105 → MARK «rej» (low 104, no reset)
+            [106, 106, 100, 101],   // 3 red AND close 101 < «rej».low 104 → ENTER; low 100 < 102 but trigger wins
+            [100, 102, 78, 82],     // 4 target 101 − 3×7 = 80
+        ]);
+
+        $report = $this->evaluator()->evaluate(
+            $this->rejectionShortWithReset(['all' => [['left' => 'low', 'op' => 'lt', 'right' => 102]]]),
+            $bars, $bars[0]->ts, end($bars)->ts,
+        );
+
+        $this->assertCount(1, $report->trades);
+        $this->assertSame($bars[3]->ts->toIso8601String(), $report->trades[0]->entryAt->toIso8601String());
+        $this->assertSame(ExitKind::Target, $report->trades[0]->exitReason);
+    }
+
+    public function test_invalidation_tears_down_a_half_built_setup_before_the_trigger(): void
+    {
+        // After «rej» is marked, a NON-triggering bar breaches the reset level → the setup is
+        // discarded (anchor gone, pointer back to WaitFor), so the later red break-below is no trade.
+        $bars = $this->bars([
+            [100, 100, 100, 100],   // 0
+            [106, 106, 106, 106],   // 1 WaitFor advances
+            [104, 108, 104, 106],   // 2 MARK «rej» (low 104)
+            [105, 107, 98, 107],    // 3 green (not a trigger) AND low 98 < 102 → INVALIDATE, setup torn down
+            [106, 106, 90, 91],     // 4 red & close 91 < 104, but «rej» is gone and WaitFor (close>100) fails at 91
+        ]);
+
+        $report = $this->evaluator()->evaluate(
+            $this->rejectionShortWithReset(['all' => [['left' => 'low', 'op' => 'lt', 'right' => 102]]]),
+            $bars, $bars[0]->ts, end($bars)->ts,
+        );
+
+        $this->assertCount(0, $report->trades);
+    }
+
     public function test_sequential_setup_enters_short_and_hits_the_r_multiple_target(): void
     {
         $bars = $this->bars([

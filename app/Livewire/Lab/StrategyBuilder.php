@@ -50,6 +50,12 @@ class StrategyBuilder extends Component
     /** @var array<int,array{kind:string,anchor:string,conditions:array<int,array{left:string,op:string,right:string}>}> */
     public array $steps = [];
 
+    /** Invalidation: reset the half-built setup if ANY of these becomes true. @var array<int,array{left:string,op:string,right:string}> */
+    public array $invalidation = [];
+
+    /** Timeout in bars — abandon the setup if it hasn't entered within N bars. Blank = no limit. */
+    public string $timeout = '';
+
     public array $risk = [
         'stopKind' => 'anchor', 'stopAnchor' => 'previous', 'stopField' => 'high', 'stopValue' => '',
         'targetKind' => 'r', 'targetR' => '3', 'targetValue' => '',
@@ -132,6 +138,17 @@ class StrategyBuilder extends Component
         $this->steps[$i]['conditions'] = array_values($this->steps[$i]['conditions']);
     }
 
+    public function addInvalidation(): void
+    {
+        $this->invalidation[] = ['left' => 'low', 'op' => 'lte', 'right' => ''];
+    }
+
+    public function removeInvalidation(int $i): void
+    {
+        unset($this->invalidation[$i]);
+        $this->invalidation = array_values($this->invalidation);
+    }
+
     public function save()
     {
         $this->error = null;
@@ -155,6 +172,8 @@ class StrategyBuilder extends Component
             timeframe: $this->timeframe,
             indicators: $this->mappedIndicators(),
             steps: [...$this->mappedSteps(), ProcessStep::exit(risk: $this->mappedRisk())],
+            reset: $this->mappedReset(),
+            timeoutBars: is_numeric($this->timeout) && (int) $this->timeout > 0 ? (int) $this->timeout : null,
         );
 
         $strategy = StrategyDefinition::create([
@@ -234,6 +253,17 @@ class StrategyBuilder extends Component
         return is_numeric($v) ? (float) $v : null;
     }
 
+    /** Invalidation rows → an `any` condition tree (reset if ANY holds), or null when none are filled. */
+    private function mappedReset(): ?array
+    {
+        $rows = array_values(array_filter(
+            $this->invalidation,
+            fn ($c) => trim((string) ($c['left'] ?? '')) !== '' && trim((string) ($c['right'] ?? '')) !== '',
+        ));
+
+        return $rows === [] ? null : ['any' => array_map(fn ($c) => $this->comparison($c), $rows)];
+    }
+
     /** @return array{left:string,op:string,right:mixed} */
     private function comparison(array $c): array
     {
@@ -270,14 +300,17 @@ class StrategyBuilder extends Component
         $this->timeframe = 'm5';
         $this->indicators = [['name' => 'ema5', 'fn' => 'ema', 'period' => 5]];
         $this->steps = [
-            ['kind' => 'wait_for', 'anchor' => '', 'conditions' => [['left' => 'close', 'op' => 'gt', 'right' => 'ema5']]],
+            ['kind' => 'wait_for', 'anchor' => '', 'conditions' => [['left' => 'low', 'op' => 'gt', 'right' => 'ema5']]],
             ['kind' => 'mark', 'anchor' => 'rej', 'conditions' => [['left' => 'close', 'op' => 'lt', 'right' => 'open']]],
             ['kind' => 'enter_when', 'anchor' => '', 'conditions' => [
                 ['left' => 'close', 'op' => 'lt', 'right' => 'open'],
                 ['left' => 'close', 'op' => 'lt', 'right' => 'rej.low'],
             ]],
         ];
-        $this->risk = ['stopKind' => 'anchor', 'stopAnchor' => 'previous', 'stopField' => 'high', 'stopValue' => '', 'targetKind' => 'r', 'targetR' => '3', 'targetValue' => ''];
+        $this->risk = ['stopKind' => 'anchor', 'stopAnchor' => 'previous', 'stopField' => 'high', 'stopValue' => '', 'targetKind' => 'r', 'targetR' => '6', 'targetValue' => ''];
+        // Reset the setup the moment price falls back and touches EMA5 — the rejection premise is dead.
+        $this->invalidation = [['left' => 'low', 'op' => 'lte', 'right' => 'ema5']];
+        $this->timeout = '';
         $this->edge = 'mean_reversion';
         $this->worksRegimes = ['range_bound'];
         $this->avoidRegimes = ['trending_up'];
@@ -296,6 +329,8 @@ class StrategyBuilder extends Component
             ['kind' => 'enter_when', 'anchor' => '', 'conditions' => [['left' => 'ema9', 'op' => 'crosses_above', 'right' => 'ema21']]],
         ];
         $this->risk = ['stopKind' => 'pct', 'stopAnchor' => 'previous', 'stopField' => 'high', 'stopValue' => '1', 'targetKind' => 'r', 'targetR' => '2', 'targetValue' => ''];
+        $this->invalidation = [];
+        $this->timeout = '';
         $this->edge = 'trend_persistence';
         $this->worksRegimes = ['trending_up'];
         $this->avoidRegimes = ['range_bound'];
@@ -313,6 +348,7 @@ class StrategyBuilder extends Component
 
         return view('livewire.lab.strategy-builder', [
             'stepNotes' => $stepNotes,
+            'invalidationNote' => $narrator->clause(['any' => $this->invalidation]),
             'riskNote' => $narrator->narrateRisk($this->mappedRisk()),
             'operators' => self::OPERATORS,
             'fns' => self::FNS,

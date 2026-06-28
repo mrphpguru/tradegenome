@@ -121,6 +121,62 @@
         <p class="px-1 text-[11px] text-slate-400">Operands: <span class="font-mono">open · high · low · close · volume</span>, any indicator name, a marked candle as <span class="font-mono">name.high/.low</span> (and <span class="font-mono">previous.high</span>), or a number.</p>
     </section>
 
+    {{-- invalidation & timeout --}}
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Invalidation &amp; timeout <span class="font-normal normal-case text-slate-400">— optional</span></h2>
+        <p class="mt-2 text-sm text-slate-500">
+            Between the first step and your entry, you’re <em>waiting</em> for the setup to complete. But the market can
+            ruin the idea before you ever get in. These two controls say <strong>when to give up on a half-built setup and
+            start watching from scratch</strong> — so a broken or stale setup never fires a trade.
+        </p>
+
+        {{-- invalidation --}}
+        <div class="mt-4 rounded-xl bg-slate-50 p-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-semibold text-slate-700">Invalidation — what kills the idea</h3>
+                <button type="button" wire:click="addInvalidation" class="text-xs font-medium text-primary-600 hover:text-primary-700">+ condition</button>
+            </div>
+            <p class="mt-1 text-xs leading-relaxed text-slate-500">
+                If <strong>any</strong> of these becomes true while you’re waiting, the setup is dead — forget the candle you
+                marked and begin again. <span class="text-slate-400">Example: a rejection short needs price extended <em>above</em>
+                the EMA. The moment price falls back and touches it (<span class="font-mono">low ≤ ema5</span>), the premise is
+                gone — so reset.</span> Your entry still wins on the bar it triggers, even if it also touches the line.
+            </p>
+
+            <div class="mt-3 space-y-2">
+                @forelse ($invalidation as $i => $cond)
+                    <div class="flex items-center gap-2" wire:key="inv-{{ $i }}">
+                        <input type="text" wire:model.blur="invalidation.{{ $i }}.left" class="w-32 rounded-lg border-slate-200 font-mono text-sm" placeholder="low">
+                        <select wire:model.live="invalidation.{{ $i }}.op" class="rounded-lg border-slate-200 text-sm">
+                            @foreach ($operators as $val => $label)<option value="{{ $val }}">{{ $label }}</option>@endforeach
+                        </select>
+                        <input type="text" wire:model.blur="invalidation.{{ $i }}.right" class="w-32 rounded-lg border-slate-200 font-mono text-sm" placeholder="ema5">
+                        <button type="button" wire:click="removeInvalidation({{ $i }})" class="text-slate-300 hover:text-rose-500">✕</button>
+                    </div>
+                @empty
+                    <p class="text-xs text-slate-400">No invalidation — once the setup starts, it waits forever for its trigger.</p>
+                @endforelse
+                @if (! empty($invalidationNote))
+                    <p class="mt-1 rounded-md bg-white px-2.5 py-1.5 text-xs italic text-slate-600">“Reset the setup if {{ $invalidationNote }} — the entry trigger still wins on its own bar.”</p>
+                @endif
+            </div>
+        </div>
+
+        {{-- timeout --}}
+        <div class="mt-3 rounded-xl bg-slate-50 p-4">
+            <h3 class="text-sm font-semibold text-slate-700">Timeout — how long the setup stays valid</h3>
+            <p class="mt-1 text-xs leading-relaxed text-slate-500">
+                If your entry hasn’t fired within this many bars of the setup starting, drop it. A signal that takes too long
+                isn’t the same trade — the context has moved on. <span class="text-slate-400">Leave blank for no limit.</span>
+            </p>
+            <label class="mt-3 flex items-center gap-2">
+                <span class="text-xs text-slate-500">Give up after</span>
+                <input type="number" min="1" wire:model.blur="timeout" class="w-20 rounded-lg border-slate-200 text-sm" placeholder="8">
+                <span class="text-xs text-slate-500">bars</span>
+            </label>
+        </div>
+    </section>
+
     {{-- risk --}}
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Risk</h2>
