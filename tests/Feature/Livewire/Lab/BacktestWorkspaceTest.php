@@ -127,6 +127,39 @@ class BacktestWorkspaceTest extends TestCase
             ->assertSet('cursor', 0);
     }
 
+    public function test_a_run_is_saved_and_shown_on_revisit_without_re_running(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->seedCloses([10, 10, 15, 30, 31, 20, 19]);
+        $strategy = $this->strategy();
+
+        Livewire::test(BacktestWorkspace::class, ['strategy' => $strategy])
+            ->call('run')
+            ->assertSee('Win Rate');
+
+        $this->assertDatabaseHas('strategy_backtests', ['strategy_definition_id' => $strategy->id]);
+
+        // A fresh mount (revisiting the tab) shows the saved run — hasRun is true without calling run().
+        Livewire::test(BacktestWorkspace::class, ['strategy' => $strategy])
+            ->assertSet('hasRun', true)
+            ->assertSee('Saved backtest')
+            ->assertSee('Win Rate')
+            ->assertSee('Re-run Backtest');
+    }
+
+    public function test_changing_a_criterion_flags_the_saved_run_as_stale(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->seedCloses([10, 10, 15, 30, 31, 20, 19]);
+        $strategy = $this->strategy();
+
+        Livewire::test(BacktestWorkspace::class, ['strategy' => $strategy])
+            ->call('run')
+            ->assertDontSee('Criteria changed')
+            ->set('capital', 250000)
+            ->assertSee('Criteria changed');  // a different config than the saved run
+    }
+
     public function test_adjust_rules_clones_the_strategy_and_jumps_to_the_wizard(): void
     {
         $this->actingAs(User::factory()->create());

@@ -10,6 +10,7 @@ use App\Domain\Validation\DTOs\SimulationReport;
 use App\Domain\Validation\Inspector\DefinitionToDraft;
 use App\Domain\Validation\Inspector\InspectableTrade;
 use App\Domain\Validation\Inspector\TradeInspectorAssembler;
+use App\Domain\Validation\Models\StrategyBacktest;
 use App\Domain\Validation\Models\StrategyDefinition;
 use App\Domain\Validation\Services\LabBacktestService;
 use App\Domain\Validation\Services\StrategyCoverageProbe;
@@ -21,8 +22,9 @@ use Livewire\Component;
  * Strategy Lab — Backtest workspace (step 3), opened from the Detail page's Backtest tab.
  * Config panel (window / capital / costs / granularity) → Run → headline metrics, capital
  * curve, trade table, and a Claim-vs-Actual verdict. Metrics are derived from the engine's
- * existing per-trade outcomes (LabBacktestService); no new engine analytics. Derive-on-read:
- * a run recomputes the pure pipeline, nothing is persisted.
+ * existing per-trade outcomes (LabBacktestService); no new engine analytics. The latest run is
+ * SAVED (`strategy_backtests`, keyed by a config fingerprint) so revisiting the tab shows it
+ * without recomputing; the engine only re-runs when the trader clicks Run after criteria change.
  */
 class BacktestWorkspace extends Component
 {
@@ -63,6 +65,20 @@ class BacktestWorkspace extends Component
         $cov = $coverage->probe($instrument, $g);
         $this->to = $cov['end'] ?? CarbonImmutable::now()->toDateString();
         $this->from = $cov['start'] ?? CarbonImmutable::now()->subDays(30)->toDateString();
+
+        // A saved backtest exists → restore its exact configuration and show it without re-running.
+        $saved = StrategyBacktest::where('strategy_definition_id', $strategy->id)->first();
+        if ($saved !== null) {
+            $this->from = $saved->from_date->toDateString();
+            $this->to = $saved->to_date->toDateString();
+            $this->granularity = $saved->granularity;
+            $this->capital = $saved->capital;
+            $this->brokerage = $saved->brokerage;
+            $this->exchangeBps = $saved->exchange_bps;
+            $this->sttBps = $saved->stt_bps;
+            $this->slippageBps = $saved->slippage_bps;
+            $this->hasRun = true;
+        }
     }
 
     /** Run the backtest once, cache the result, and remember its key. The only compute path. */
@@ -76,6 +92,36 @@ class BacktestWorkspace extends Component
 
         $result = $this->compute($service);
         $this->runKey = $result !== null ? $this->cache($result) : null;
+        if ($result !== null) {
+            $this->persist($result);
+        }
+    }
+
+    /** Save (overwrite) the latest run for this strategy so it survives across visits without recompute. */
+    private function persist(LabBacktestResult $result): void
+    {
+        StrategyBacktest::updateOrCreate(
+            ['strategy_definition_id' => $this->strategy->id],
+            [
+                'config_fingerprint' => $this->configKey(),
+                'from_date' => $this->from,
+                'to_date' => $this->to,
+                'granularity' => $this->granularity,
+                'capital' => $this->capital,
+                'brokerage' => $this->brokerage,
+                'exchange_bps' => $this->exchangeBps,
+                'stt_bps' => $this->sttBps,
+                'slippage_bps' => $this->slippageBps,
+                'strategy_updated_at' => $this->strategy->updated_at,
+                'result' => serialize($result),
+                'summary_json' => [
+                    'netReturnPct' => $result->summary->netReturnPct,
+                    'tradeCount' => $result->summary->tradeCount,
+                    'winRatePct' => $result->summary->winRatePct,
+                ],
+                'ran_at' => now(),
+            ],
+        );
     }
 
     /**
@@ -165,19 +211,35 @@ class BacktestWorkspace extends Component
 
     public function render(LabBacktestService $service, TradeInspectorAssembler $assembler)
     {
-        $raw = $this->hasRun && $this->runKey ? Cache::get($this->runKey) : null;
+        // Resolve the result without re-running: fast cache under the current config, else the
+        // saved run from the DB. A saved run is shown even when criteria changed — flagged stale —
+        // so the trader always sees their last backtest and re-runs only when they choose to.
+        $currentKey = $this->configKey();
+        $raw = Cache::get($currentKey);
         $result = is_string($raw) ? @unserialize($raw) : null;
-        if (! $result instanceof LabBacktestResult) {
-            $result = null;   // stale / incomplete entry — drop it and recompute below
-        }
+        $result = $result instanceof LabBacktestResult ? $result : null;
 
-        // Transparent re-populate if the cache entry expired mid-session (no behavior change).
-        if ($this->hasRun && $result === null && $this->error === null) {
-            $result = $this->compute($service);
-            if ($result !== null) {
-                $this->runKey = $this->cache($result);
+        $saved = StrategyBacktest::where('strategy_definition_id', $this->strategy->id)->first();
+        if ($result === null && $saved !== null) {
+            $fromDb = @unserialize($saved->result);
+            if ($fromDb instanceof LabBacktestResult) {
+                $result = $fromDb;
+                Cache::put($saved->config_fingerprint, $saved->result, self::CACHE_TTL);
             }
         }
+
+        $savedInfo = null;
+        if ($saved !== null) {
+            $rulesChanged = $saved->strategy_updated_at !== null
+                && $this->strategy->updated_at !== null
+                && $saved->strategy_updated_at->ne($this->strategy->updated_at);
+            $savedInfo = [
+                'at' => $saved->ran_at?->format('M j, Y · H:i'),
+                'stale' => $saved->config_fingerprint !== $currentKey,
+                'reason' => $rulesChanged ? 'the strategy’s rules changed' : 'the window or cost settings changed',
+            ];
+        }
+        $this->hasRun = $result !== null;
 
         $claim = $result ? $this->claimVsActual($result->summary) : null;
         $pnlPts = $result ? $this->pnlPoints($result) : [];
@@ -191,6 +253,7 @@ class BacktestWorkspace extends Component
 
         return view('livewire.lab.backtest-workspace', [
             'result' => $result,
+            'savedInfo' => $savedInfo,
             'metrics' => $result ? $this->metricCards($result->summary) : [],
             'chart' => $result ? $this->chart($result->simulation) : null,
             'claim' => $claim,

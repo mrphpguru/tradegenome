@@ -69,12 +69,27 @@
                 class="inline-flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-primary-600/20 transition hover:bg-primary-700 disabled:opacity-60">
                 <svg wire:loading.remove wire:target="run" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4"><path d="M6.3 2.8A1 1 0 004.8 3.7v12.6a1 1 0 001.5.86l10.5-6.3a1 1 0 000-1.72L6.3 2.8z"/></svg>
                 <svg wire:loading wire:target="run" class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>
-                <span wire:loading.remove wire:target="run">Run Backtest</span>
+                <span wire:loading.remove wire:target="run">{{ $savedInfo ? 'Re-run Backtest' : 'Run Backtest' }}</span>
                 <span wire:loading wire:target="run">Running…</span>
             </button>
-            <span class="text-xs text-slate-400">Gross of nothing — costs applied per the model above.</span>
+            @if ($savedInfo && ! $savedInfo['stale'])
+                <span class="inline-flex items-center gap-1.5 text-xs text-slate-400">
+                    <svg viewBox="0 0 20 20" fill="currentColor" class="h-3.5 w-3.5 text-emerald-500"><path fill-rule="evenodd" d="M16.7 5.3a1 1 0 010 1.4l-7.5 7.5a1 1 0 01-1.4 0L3.3 9.7a1 1 0 011.4-1.4l3.1 3.1 6.8-6.8a1 1 0 011.4 0z" clip-rule="evenodd"/></svg>
+                    Saved backtest · ran {{ $savedInfo['at'] }} — no re-run needed unless criteria change.
+                </span>
+            @else
+                <span class="text-xs text-slate-400">Gross of nothing — costs applied per the model above.</span>
+            @endif
         </div>
     </section>
+
+    {{-- Criteria changed since the saved run --}}
+    @if ($savedInfo && $savedInfo['stale'])
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-800">
+            <span class="font-semibold">Criteria changed</span>
+            <span>Showing your last saved backtest from {{ $savedInfo['at'] }} — {{ $savedInfo['reason'] }}. Re-run to update it.</span>
+        </div>
+    @endif
 
     {{-- ── Results ───────────────────────────────────────── --}}
     @if ($error)
