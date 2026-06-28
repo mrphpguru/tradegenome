@@ -173,6 +173,10 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::view('/lab', 'admin.lab.index')
         ->middleware('verified')
         ->name('lab.home');
+    // The short-vs-long chooser — Quick build (sequence canvas) or Guided setup (wizard).
+    Route::view('/lab/strategies/create', 'admin.lab.create')
+        ->middleware('verified')
+        ->name('lab.create');
     Route::view('/lab/strategies/new', 'admin.lab.wizard')
         ->middleware('verified')
         ->name('lab.wizard');
