@@ -20,6 +20,7 @@ return [
         'enabled'    => env('MARKETDATA_SYNC_ENABLED', false),
         'max_chunks' => env('MARKETDATA_SYNC_MAX_CHUNKS', 6),  // bounded per-run work (flat memory)
         'repair_max' => env('MARKETDATA_REPAIR_MAX', 25),       // gaps attempted per repair run
+        'csv_path'   => env('MARKETDATA_CSV_PATH', storage_path('app/market-data/csv')), // {INSTRUMENT}_{tf}.csv
     ],
 
     'capture' => [
