@@ -21,7 +21,8 @@ class BackfillHistoryCommand extends Command
         {--years=5 : How many years back from today to fetch}
         {--instrument= : Limit to one key: NIFTY|BANKNIFTY|NATURALGAS|CRUDEOIL}
         {--granularity= : Limit to one: d1|m1}
-        {--chunk-days=30 : Window size (days) per intraday request — SmartAPI caps 1-min near this}';
+        {--chunk-days=30 : Window size (days) per intraday request — SmartAPI caps 1-min near this}
+        {--resume : Fetch only the windows outside the stored [min,max] coverage — fill both ends, skip the covered core. Interrupt-safe: re-run to continue.}';
 
     protected $description = 'Backfill years of daily + 1-min candles for the NIFTY/BANKNIFTY/NatGas/Crude watch set.';
 
@@ -54,12 +55,17 @@ class BackfillHistoryCommand extends Command
             }
 
             foreach ($grans as $gran) {
-                // Daily fits a single request across years; 1-min must be chunked.
-                $windows = $gran === 'd1' ? [[$from, $to]] : $this->chunks($from, $to, $chunkDays);
+                $windows = $this->plannedWindows($key, $gran, $from, $to, $chunkDays, (bool) $this->option('resume'));
                 $reqCount = count($windows);
+                if ($reqCount === 0) {
+                    [$rows, $lo, $hi] = $this->coverage($key, $gran);
+                    $this->info("  ✓ {$key} {$gran}: already covers {$from->toDateString()} → {$to->toDateString()} ({$rows} candles, {$lo} → {$hi}) — nothing to fetch.");
+
+                    continue;
+                }
                 $this->line("→ {$key} {$gran}: {$from->toDateString()} → {$to->toDateString()} ({$reqCount} request(s))");
 
-                $dry = 0;
+                $empty = []; // windows the feed returned nothing for — surfaced, never silent
                 foreach ($windows as $idx => [$wFrom, $wTo]) {
                     // Each window runs as a FRESH php process: a multi-year 1-min run upserts
                     // millions of rows, and in-process the object churn grows until PHP segfaults
@@ -73,7 +79,7 @@ class BackfillHistoryCommand extends Command
 
                     $result = Process::path(base_path())->timeout(600)->run($args);
                     if (! $result->successful()) {
-                        $dry++; // 0 candles or a transient miss — non-fatal, keep going
+                        $empty[] = $wFrom->toDateString().'→'.$wTo->toDateString(); // 0 candles / transient — non-fatal
                     }
                     if (($idx + 1) % 10 === 0) {
                         $this->line("    … {$key} {$gran}: ".($idx + 1)."/{$reqCount} windows");
@@ -81,8 +87,11 @@ class BackfillHistoryCommand extends Command
                 }
 
                 [$rows, $lo, $hi] = $this->coverage($key, $gran);
-                $note = $dry > 0 ? " ({$dry} empty window(s))" : '';
+                $note = $empty === [] ? '' : ' ('.count($empty).' empty window(s))';
                 $this->info("  ✓ {$key} {$gran}: {$rows} candles in DB, {$lo} → {$hi}{$note}");
+                foreach ($empty as $w) {
+                    $this->warn("      ∅ no data: {$w}");
+                }
             }
         }
 
@@ -90,6 +99,46 @@ class BackfillHistoryCommand extends Command
         $this->info('Backfill complete.');
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Decide which windows to actually fetch for one instrument+granularity.
+     *
+     * Daily fits a single request across years. Intraday is chunked. With --resume we fetch
+     * only the span OUTSIDE what's already stored: the older end ([from, storedMin]) and the
+     * newer end ([storedMax, to]), skipping the dense covered core — so an interrupted multi-year
+     * 1-min run continues from where it left off instead of re-pulling everything. The boundary
+     * chunk re-fetches the stored min/max day, which the idempotent upsert dedups (and which
+     * completes a partial last session). Interior holes are NOT filled by --resume — a full
+     * (non-resume) pass does that; --resume is purely an end-extension.
+     *
+     * @return array<int, array{0: CarbonImmutable, 1: CarbonImmutable}>
+     */
+    private function plannedWindows(string $key, string $gran, CarbonImmutable $from, CarbonImmutable $to, int $chunkDays, bool $resume): array
+    {
+        if ($gran === 'd1') {
+            return [[$from, $to]];
+        }
+        if (! $resume) {
+            return $this->chunks($from, $to, $chunkDays);
+        }
+
+        [$rows, $loStr, $hiStr] = $this->coverage($key, $gran);
+        if ($rows === 0) {
+            return $this->chunks($from, $to, $chunkDays); // nothing stored → full span
+        }
+
+        $lo = CarbonImmutable::parse($loStr)->startOfDay();
+        $hi = CarbonImmutable::parse($hiStr)->startOfDay();
+        $windows = [];
+        if ($from->lessThan($lo)) {
+            $windows = array_merge($windows, $this->chunks($from, $lo, $chunkDays)); // older end
+        }
+        if ($hi->lessThan($to)) {
+            $windows = array_merge($windows, $this->chunks($hi, $to, $chunkDays)); // newer end
+        }
+
+        return $windows;
     }
 
     /**
