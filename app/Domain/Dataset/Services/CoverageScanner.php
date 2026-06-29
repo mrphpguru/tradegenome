@@ -107,36 +107,75 @@ final class CoverageScanner
             ->all();
     }
 
-    /** Candle coverage: a real bar-count ratio (fixed cadence), unlike the per_capture density heuristic. */
+    /**
+     * Candle coverage: a real bar-count ratio (fixed cadence), unlike the per_capture density heuristic.
+     *
+     * Aggregated entirely in SQL — never loads raw bars. A multi-year 1-min series is millions of
+     * rows; materializing them into Carbon objects here OOM'd/segfaulted the post-ingest catalog
+     * refresh (NIFTY m1 at ~418k rows hit the 512M limit), which silently blocked any further
+     * backfill. COUNT/MIN/MAX + a per-session GROUP BY (≈one row per trading day) keep memory flat.
+     */
     private function scanCandles(DatasetId $id, ?TimeWindow $window): DatasetCoverage
     {
-        $rows = MarketCandle::query()
+        $base = MarketCandle::query()
             ->where('instrument', $id->instrument)
             ->where('granularity', $id->granularity->value)
             ->where('source', $id->source->value)
             ->where('contract_expiry', '!=', 'front') // exclude the derived continuous series
-            ->when($window, fn ($q) => $q->whereBetween('ts', [$window->from, $window->to]))
-            ->get(['ts', 'segment']);
+            ->when($window, fn ($q) => $q->whereBetween('ts', [$window->from, $window->to]));
 
-        if ($rows->isEmpty()) {
+        $agg = (clone $base)->selectRaw('COUNT(*) n, MIN(ts) lo, MAX(ts) hi, MIN(segment) segment')->first();
+        $actual = (int) ($agg->n ?? 0);
+        if ($actual === 0) {
             return $this->empty();
         }
 
-        $timestamps = $rows->map(fn ($r) => CarbonImmutable::parse($r->ts))->sort()->values();
-        $actual = $timestamps->count();
-        $byDate = $timestamps->groupBy(fn (CarbonImmutable $t) => $t->toDateString());
-        $expectedPerSession = $this->candleExpectedPerSession($id->granularity, $rows->first()->segment);
-        $expected = $byDate->count() * $expectedPerSession;
+        // One row per trading day (date => bar count) — bounded by session count, not bar count.
+        $perDay = (clone $base)
+            ->selectRaw('DATE(ts) d, COUNT(*) c')
+            ->groupByRaw('DATE(ts)')
+            ->orderByRaw('DATE(ts)')
+            ->pluck('c', 'd');
+
+        $expectedPerSession = $this->candleExpectedPerSession($id->granularity, $agg->segment);
+        $expected = $perDay->count() * $expectedPerSession;
 
         return new DatasetCoverage(
-            start: $timestamps->first(),
-            end: $timestamps->last(),
+            start: CarbonImmutable::parse((string) $agg->lo),
+            end: CarbonImmutable::parse((string) $agg->hi),
             expectedPoints: $expected,
             actualPoints: $actual,
             completeness: $expected > 0 ? min(100.0, floor($actual / $expected * 10000) / 100) : 0.0,
-            gaps: $this->gaps($byDate, $expectedPerSession, $id->granularity, $window),
+            gaps: $this->candleGaps($perDay, $expectedPerSession, $id->granularity),
             regimeSessions: [], // candles don't drive the live (kotak-sourced) regime classifier yet
         );
+    }
+
+    /**
+     * Incomplete observed sessions from a date=>count map (the candle path's SQL-aggregated form
+     * of {@see gaps()}). A day with fewer bars than expected → one TimeWindow spanning that day.
+     *
+     * @param  Collection<string, int>  $perDay
+     * @return TimeWindow[]
+     */
+    private function candleGaps(Collection $perDay, int $expectedPerSession, Granularity $granularity): array
+    {
+        if ($expectedPerSession <= 1) {
+            return []; // EOD datasets: one bar per day is complete by definition
+        }
+
+        $gaps = [];
+        foreach ($perDay as $date => $count) {
+            if ((int) $count < $expectedPerSession) {
+                $gaps[] = new TimeWindow(
+                    CarbonImmutable::parse($date.' 00:00:00'),
+                    CarbonImmutable::parse($date.' 23:59:59'),
+                    $granularity,
+                );
+            }
+        }
+
+        return $gaps;
     }
 
     private function candleExpectedPerSession(Granularity $granularity, ?string $segment): int
