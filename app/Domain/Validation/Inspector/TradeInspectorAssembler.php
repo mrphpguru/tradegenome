@@ -2,13 +2,11 @@
 
 namespace App\Domain\Validation\Inspector;
 
-use App\Domain\Dataset\DatasetGateway;
 use App\Domain\Dataset\DTOs\Bar;
-use App\Domain\Dataset\DTOs\DatasetQuery;
 use App\Domain\Dataset\DTOs\TimeWindow;
-use App\Domain\Dataset\Enums\DatasetKind;
-use App\Domain\Dataset\Enums\DataSource;
 use App\Domain\Dataset\Enums\Granularity;
+use App\Domain\MarketData\Consumption\MarketDataRepository;
+use App\Domain\MarketData\Identity\Services\InstrumentRegistry;
 use App\Domain\Validation\Enums\ExitKind;
 use App\Domain\Validation\Strategy\Comparison;
 use App\Domain\Validation\Strategy\ConditionEvaluator;
@@ -27,7 +25,6 @@ use App\Domain\Validation\Indicators\IndicatorEngine;
  */
 final class TradeInspectorAssembler
 {
-    private const MCX_FUTURES = ['CRUDEOIL', 'NATURALGAS'];
     private const BEFORE = 50;
     private const AFTER = 50;
     private const W = 900;
@@ -40,7 +37,8 @@ final class TradeInspectorAssembler
     private const OVERLAY_COLORS = ['#f59e0b', '#3b82f6', '#8b5cf6', '#14b8a6', '#ec4899'];
 
     public function __construct(
-        private readonly DatasetGateway $gateway,
+        private readonly MarketDataRepository $marketData,
+        private readonly InstrumentRegistry $instruments,
         private readonly RulesetParser $parser,
         private readonly IndicatorEngine $engine,
         private readonly ConditionEvaluator $evaluator,
@@ -91,13 +89,11 @@ final class TradeInspectorAssembler
         $from = $t->entryAt->subDays($pad)->startOfDay();
         $to = $t->exitAt->addDays($pad)->endOfDay();
 
-        $read = fn (Granularity $gran) => $this->gateway->read(new DatasetQuery(
-            kind: DatasetKind::Candle,
-            instrument: $t->instrument,
-            window: new TimeWindow($from, $to, $gran),
-            source: DataSource::SmartApiHistorical,
-            contractExpiry: in_array($t->instrument, self::MCX_FUTURES, true) ? 'front' : '',
-        ))->points;
+        $canonical = $this->instruments->primaryForUnderlying((string) $t->instrument);
+        if ($canonical === null) {
+            return [];
+        }
+        $read = fn (Granularity $gran) => $this->marketData->candles($canonical, new TimeWindow($from, $to, $gran))->points;
 
         // Same 1-min-as-source-of-truth rule as the backtest/forward: resample the chart from the
         // 1-min base so the entry/exit bars line up with the trade on any timeframe.

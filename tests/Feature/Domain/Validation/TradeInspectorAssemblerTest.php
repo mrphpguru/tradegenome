@@ -16,10 +16,12 @@ use Tests\TestCase;
 class TradeInspectorAssemblerTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Support\MarketData\SeedsCanonicalInstrument;
 
     /** Seed a controlled NIFTY m1 path: flat warmup, entry, a +20 excursion, exit, then continuation. */
     private function seedPath(): CarbonImmutable
     {
+        $this->seedCanonicalInstrument('NIFTY');
         $ts = CarbonImmutable::parse('2026-05-14 09:15:00');
         $entryTs = null;
         $rows = [];
