@@ -56,6 +56,30 @@ This is itself a win for the abstraction: the platform cleanly distinguishes *ca
 > `o=h=l=c=close` under `source='bhavcopy'` is ~1 day on top of `CandleWriter` — but flagged as
 > close-only. Awaiting that decision rather than polluting the candle store speculatively.
 
+## Capability routing (CTO refinement) — verdict: DEFER (documented), post-Market-Expansion
+
+The CTO asked the registry to evolve from *provider routing* to *capability routing* — providers
+declaring capabilities (Historical Candles · Live Quotes · Open Interest · Option Chain · Instrument
+Master · Trading Calendar · Corporate Actions) and consumers requesting capabilities, not providers.
+
+**Assessment:** the current `CandleAcquisitionRegistry` *already is* capability routing for the
+**Historical Candles** capability (consumers/engine ask it; it resolves an adapter). But the other
+capabilities are served by providers in **different bounded contexts** with different interfaces:
+- Live Quotes → `MarketDataProvider` / `SmartApiMarketDataProvider` (MarketData context)
+- Option Chain / OI → `OptionChainCaptureService`, Bhavcopy (capture context)
+- Instrument Master → `ScripMasterImporter` / `*ScripMasterSource`
+- Trading Calendar → `TradingCalendar` (internal)
+
+Unifying all of these under one `ProviderCapability` enum + capability registry is a **significant
+cross-context refactor** (touching BrokerFeed, MarketData, Dataset). Per the CTO rule ("if it requires
+significant redesign, document it and defer until after Market Expansion") → **deferred**. Building the
+machinery now would also be speculative (no consumer requests cross-capability routing yet).
+
+**Target design (when built):** a `ProviderCapability` enum; each provider declares
+`capabilities(): ProviderCapability[]`; a `ProviderCapabilityRegistry` maps capability → provider(s)
+with priority; consumers call `registry.for(Capability::HistoricalCandles, segment)`. The existing
+candle registry becomes the Historical-Candles facet. Scheduled **after Market Expansion**.
+
 ## Capabilities gained
 - TradeGenome can now **ingest market data from a non-broker source (CSV) with no code change to the
   engine** — the foundation for Yahoo/Polygon/TwelveData/vendor feeds (each = one adapter).
