@@ -12,6 +12,7 @@ use App\Domain\Dataset\Enums\Segment;
 use App\Domain\Dataset\Models\MarketCandle;
 use App\Domain\Dataset\Providers\SmartApiHistoricalProvider;
 use App\Domain\MarketData\Models\InstrumentMaster;
+use App\Domain\MarketData\Provider\Services\ProviderInstrumentResolver;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 
@@ -20,12 +21,19 @@ use InvalidArgumentException;
  * SmartApiHistoricalProvider and idempotently upserts them (append-only store; re-running
  * a window never duplicates). After ingest it registers/refreshes the candle dataset in
  * the catalog so coverage reflects the new bars. No analytics — market facts only.
+ *
+ * As the single writer it also stamps the canonical instrument_id (resolved via the Provider
+ * context's token→instrument map), so every bar — historical backfill AND daily continuation —
+ * carries identity. Resolution is best-effort: an unmapped contract (e.g. a freshly-rolled
+ * future not yet in the map) writes a null id and is picked up on the next identity refresh,
+ * never blocking ingest.
  */
 final class CandleIngestor
 {
     public function __construct(
         private readonly SmartApiHistoricalProvider $provider,
         private readonly DatasetRegistrar $registrar,
+        private readonly ProviderInstrumentResolver $instruments,
     ) {}
 
     /** @return int bars upserted */
@@ -35,6 +43,7 @@ final class CandleIngestor
         $segment = $this->segment((string) $row->exchange);
         $expiry = $row->expiry_date ? CarbonImmutable::parse($row->expiry_date)->toDateString() : '';
         $source = DataSource::SmartApiHistorical;
+        $instrumentId = $this->instruments->instrumentFor((string) $row->source, (string) $row->instrument_token)?->id;
 
         $count = 0;
         // Chunk the window under SmartAPI's per-request day cap for the interval, so a
@@ -42,6 +51,20 @@ final class CandleIngestor
         foreach ($this->chunkWindow($window, $granularity) as $chunk) {
             foreach ($this->provider->fetchCandles($row, $granularity, $chunk) as $bar) {
                 /** @var Bar $bar */
+                $values = [
+                    'segment' => $segment,
+                    'open' => $bar->open,
+                    'high' => $bar->high,
+                    'low' => $bar->low,
+                    'close' => $bar->close,
+                    'volume' => $bar->volume,
+                    'oi' => $bar->oi,
+                ];
+                // Stamp identity only when resolvable — never null-overwrite a previously-set id.
+                if ($instrumentId !== null) {
+                    $values['instrument_id'] = $instrumentId;
+                }
+
                 MarketCandle::updateOrCreate(
                     [
                         'instrument' => $instrument,
@@ -50,15 +73,7 @@ final class CandleIngestor
                         'contract_expiry' => $expiry,
                         'ts' => $bar->ts,
                     ],
-                    [
-                        'segment' => $segment,
-                        'open' => $bar->open,
-                        'high' => $bar->high,
-                        'low' => $bar->low,
-                        'close' => $bar->close,
-                        'volume' => $bar->volume,
-                        'oi' => $bar->oi,
-                    ],
+                    $values,
                 );
                 $count++;
             }

@@ -66,6 +66,21 @@ class TradingCalendarTest extends TestCase
         $this->assertSame([], $missing); // the holiday is not "missing" — it never traded
     }
 
+    public function test_is_trading_day_is_holiday_and_special_session_aware(): void
+    {
+        // Observed range Thu 06-25 .. Mon 06-29 with a Sat special session; the Fri is a
+        // holiday (no row) and the weekend Sun is not a session.
+        TradingCalendarDay::create(['exchange_segment_id' => $this->segment->id, 'date' => '2026-06-25', 'is_trading_day' => true, 'session_open' => '09:15:00', 'session_close' => '15:30:00']); // Thu
+        TradingCalendarDay::create(['exchange_segment_id' => $this->segment->id, 'date' => '2026-06-27', 'is_trading_day' => true, 'session_open' => '09:15:00', 'session_close' => '15:30:00']); // Sat special session (budget/muhurat)
+        TradingCalendarDay::create(['exchange_segment_id' => $this->segment->id, 'date' => '2026-06-29', 'is_trading_day' => true, 'session_open' => '09:15:00', 'session_close' => '15:30:00']); // Mon
+
+        $this->assertTrue($this->calendar->isTradingDay($this->segment->id, CarbonImmutable::parse('2026-06-25')));  // Thu, traded
+        $this->assertFalse($this->calendar->isTradingDay($this->segment->id, CarbonImmutable::parse('2026-06-26'))); // Fri HOLIDAY (absent within range)
+        $this->assertTrue($this->calendar->isTradingDay($this->segment->id, CarbonImmutable::parse('2026-06-27')));  // Sat SPECIAL session (explicit row)
+        $this->assertFalse($this->calendar->isTradingDay($this->segment->id, CarbonImmutable::parse('2026-06-28'))); // Sun, absent within range
+        $this->assertTrue($this->calendar->isTradingDay($this->segment->id, CarbonImmutable::parse('2026-06-30')));  // Tue beyond range → weekday heuristic
+    }
+
     public function test_expected_bar_count_from_session_window(): void
     {
         TradingCalendarDay::create(['exchange_segment_id' => $this->segment->id, 'date' => '2026-06-22', 'is_trading_day' => true, 'session_open' => '09:15:00', 'session_close' => '15:30:00']);
