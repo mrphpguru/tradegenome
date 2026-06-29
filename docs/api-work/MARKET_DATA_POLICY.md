@@ -188,10 +188,11 @@ actual instrument — and falls back to the Research proxy only when the real co
 Each phase is **config + (for non-India) one provider adapter + a data licence** — no platform
 redesign. The roadmap order reflects data availability and product priority, not architectural effort.
 
-## 11. Open decisions this policy surfaces
-- **D4 (vendor):** the single gate for retroactive per-expiry + global/forex/crypto. Until taken, those stay "Future".
-- **Options capture scope:** which underlyings get live option-chain capture (ties to MSC activation).
-- **Index futures default:** confirm Continuous Future stays *Optional* for indices (P3), i.e. spot-only remains the index default.
+## 11. Decisions (ratified 2026-06-29)
+- ✅ **Index futures default:** Continuous Future stays **Optional** for indices — **spot-only is the index default**.
+- ✅ **Options capture scope:** options are **live-capture-only, Mandatory for MSC-activated underlyings, Optional otherwise** (tied to MSC activation, Phase 2).
+- ✅ **Global / Forex / Crypto:** **deferred to a licensed vendor (D4)** — stay "Future" until then.
+- ⏳ **D4 (vendor) selection** remains the one open sourcing decision (the gate for retroactive per-expiry + non-India markets).
 
-> Once agreed, this policy governs `market:onboard` defaults and every future market. Onboarding
-> decisions become lookups in §5, not debates.
+> This policy now **governs** `market:onboard` defaults and every future market. Onboarding
+> decisions are lookups in §5, not debates; deviations must amend this document.
