@@ -17,10 +17,12 @@ use Tests\TestCase;
 class ForwardTestEngineTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Support\MarketData\SeedsCanonicalInstrument;
 
     /** @param float[] $closes */
     private function seedCloses(array $closes): void
     {
+        $this->seedCanonicalInstrument('NIFTY');
         $ts = CarbonImmutable::parse('2026-05-14 09:15:00');
         foreach ($closes as $c) {
             MarketCandle::create([

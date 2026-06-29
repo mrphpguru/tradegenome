@@ -27,11 +27,13 @@ use Tests\TestCase;
 class VerdictPanelTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Support\MarketData\SeedsCanonicalInstrument;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->actingAs(User::factory()->create());
+        $this->seedCanonicalInstrument('NIFTY');
     }
 
     public function test_renders_the_graded_verdict_when_thesis_and_evidence_exist(): void

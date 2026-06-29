@@ -13,6 +13,7 @@ use App\Domain\Validation\Services\LabBacktestService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Tests\Support\MarketData\SeedsCanonicalInstrument;
 use Tests\TestCase;
 
 /**
@@ -24,6 +25,13 @@ use Tests\TestCase;
 class BacktestEntryPointParityTest extends TestCase
 {
     use RefreshDatabase;
+    use SeedsCanonicalInstrument;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seedCanonicalInstrument('NIFTY');
+    }
 
     public function test_legacy_ruleset_strategy_matches_service_through_the_cli(): void
     {

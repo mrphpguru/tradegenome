@@ -14,6 +14,13 @@ use Tests\TestCase;
 class BacktestWorkspaceTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Support\MarketData\SeedsCanonicalInstrument;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seedCanonicalInstrument('NIFTY');
+    }
 
     private function seedCloses(array $closes): void
     {
