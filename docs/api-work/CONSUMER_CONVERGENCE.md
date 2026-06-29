@@ -41,9 +41,9 @@ Three read paths exist today:
 |---|---|---|---|---|---|
 | `ComputeExecutionExcursionAction` (MFE/MAE) | `MarketDataRepository` | `MarketDataRepository` | ✅ **DONE 2026-06-29** | — | Reads warehouse via `InstrumentRegistry::primaryForUnderlying` → repo; on-demand `MarketDataProvider` dependency removed. Validated on real NIFTY exec (MFE 45.45 / MAE −172.75, manually verified). Un-onboarded symbols (dated futures/options) → null (retryable on onboarding). |
 | `LabBacktestService` (backtest, the canonical pipeline) | `MarketDataRepository` | `MarketDataRepository` | ✅ **DONE 2026-06-29** | — | Resolves scope symbol → `Instrument` (`primaryForUnderlying`) → repo; removed `DatasetGateway` dep + hardcoded `MCX_FUTURES`. Real-data validated (#12 NIFTY: 6,375 bars, 33 trades, unchanged). |
-| `ReplayFrameStream` (replay) | **A** — `DatasetGateway` | `MarketDataRepository` | 🟡 Partial | MED | Swap gateway→repo; resolve `Instrument`. |
-| `ForwardTestAdvancer` (forward test) | **A** — `DatasetGateway` | `MarketDataRepository` | 🟡 Partial | MED | Swap; note it ALSO duplicates evaluator selection (Finding #1 · B1). |
-| `TradeInspectorAssembler` (trade inspector) | **A** — `DatasetGateway` | `MarketDataRepository` | 🟡 Partial | MED | Swap. |
+| `ReplayFrameStream` | **A** — `DatasetGateway`, **multi-kind** | n/a (platform reader) | ⛔ **Reclassified** | — | NOT a candle consumer: a generic multi-kind merge (candle+option_chain+future+tick) and a *peer* of the repository at the gateway layer. **No product caller.** Converging to the candle-only repo would break multi-kind / need new architecture — leave on the gateway; revisit only if a multi-kind repository is ever justified. |
+| `ForwardTestAdvancer` (forward test) | `MarketDataRepository` | `MarketDataRepository` | ✅ **DONE 2026-06-29** | — | Candle read converged (resolve `Instrument` → repo; removed `DatasetGateway` + `MCX_FUTURES`). Evaluator-selection duplication (Finding #1 · B1) left for Solution B — out of scope for the *read-path* convergence. |
+| `TradeInspectorAssembler` (trade inspector) | `MarketDataRepository` | `MarketDataRepository` | ✅ **DONE 2026-06-29** | — | Converged (resolve `Instrument` → repo; removed `DatasetGateway` + `MCX_FUTURES`). |
 | `PriceTerminal` (chart UI) | **B** — `MarketDataProvider` on-demand | `MarketDataRepository` for history | ❌ Bypass | MED | Read stored candles for historical ranges; keep live provider only for the live edge. |
 | `CandleBrowser` (chart UI) | **C** — raw `MarketCandle::` | `MarketDataRepository` | ❌ Bypass | MED | Swap raw model query → repo. |
 | `strategy:simulate` CLI | **A** + legacy evaluator | `MarketDataRepository` via `LabBacktestService` | ❌ Bypass (Finding #1 · B2) | MED | Delegate to the canonical service (same as `strategy:backtest`). |
@@ -100,11 +100,19 @@ Convergence here means an **option-chain read door** (or an `OptionChainReposito
   green; real-data unchanged (#12 NIFTY 6,375 bars / 33 trades). Complexity down (one read path,
   no per-symbol const).
 
+- **2026-06-29 · ForwardTestAdvancer + TradeInspectorAssembler** (read-path convergence). Both
+  `candlePoints`/`loadCandles` moved from `DatasetGateway` (by string + `MCX_FUTURES`) to
+  `MarketDataRepository` by canonical `Instrument`; removed two more `MCX_FUTURES` consts. Forward's
+  evaluator-selection duplication is tracked separately (Finding #1 · B1). 55 Validation tests green.
+- **2026-06-29 · ReplayFrameStream — reclassified, not migrated.** Multi-kind platform reader with no
+  product caller; converging to the candle-only repository would require new architecture → skipped
+  per the stop-rule.
+
 ## Recommended convergence sequence
 
 1. ~~**MFE/MAE → warehouse**~~ ✅ **DONE** (2026-06-29) — Finding #2 closed.
 2. ~~**`LabBacktestService` → repo**~~ ✅ **DONE** (2026-06-29) — most-used consumer; reference migration.
-3. **Replay · Forward · TradeInspector** (MED) — the post-trade/analysis loop.
+3. ~~**Forward · TradeInspector**~~ ✅ **DONE** (2026-06-29). *(Replay = `ReplayFrameStream`, reclassified as multi-kind platform reader — not a candle consumer.)*
 4. **Chart UIs** (`PriceTerminal`, `CandleBrowser`) (MED) — visible, self-contained.
 5. **Strategy CLIs** (`simulate`/`evaluate`/`signals`) (MED-LOW) — fold onto `LabBacktestService` (also resolves Finding #1 · B2–B4).
 6. **CallScoring · CoverageProbe** (LOW) — mop-up.
