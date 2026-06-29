@@ -9,6 +9,19 @@ return [
     | Forward intraday snapshots of the full option chain (nearest expiry, auto-roll)
     | for the watch set, written to option_chain_captures / _strikes. Global data.
     */
+    /*
+    |--------------------------------------------------------------------------
+    | Candle acquisition (Sprint A/B) — the historical-candle sync backbone
+    |--------------------------------------------------------------------------
+    | Gates the scheduled market:sync-candles / gap-scan / gap-repair jobs. Dormant
+    | until enabled, like capture. The work is driven by the watch_set table.
+    */
+    'sync' => [
+        'enabled'    => env('MARKETDATA_SYNC_ENABLED', false),
+        'max_chunks' => env('MARKETDATA_SYNC_MAX_CHUNKS', 6),  // bounded per-run work (flat memory)
+        'repair_max' => env('MARKETDATA_REPAIR_MAX', 25),       // gaps attempted per repair run
+    ],
+
     'capture' => [
         'enabled'    => env('MARKETDATA_CAPTURE_ENABLED', false),
         'chunk_size' => env('MARKETDATA_CAPTURE_CHUNK', 50), // legs per sidecar /quotes call

@@ -84,6 +84,21 @@ Schedule::command('capture:completeness')
     ->withoutOverlapping()
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
 
+// Market Data Sprint — the candle acquisition backbone runs itself, gated by config.
+// After all markets close: (1) sync the watch-set forward from each checkpoint, (2) scan for
+// missing sessions, (3) repair a bounded batch of open gaps. Each is idempotent + resumable.
+Schedule::command('market:sync-candles --max-chunks='.config('marketdata.sync.max_chunks', 6))
+    ->weekdays()->dailyAt('16:10')->timezone('Asia/Kolkata')
+    ->withoutOverlapping()->when(fn () => (bool) config('marketdata.sync.enabled'));
+
+Schedule::command('market:gap-scan')
+    ->weekdays()->dailyAt('23:40')->timezone('Asia/Kolkata')
+    ->withoutOverlapping()->when(fn () => (bool) config('marketdata.sync.enabled'));
+
+Schedule::command('market:gap-repair --max='.config('marketdata.sync.repair_max', 25))
+    ->weekdays()->dailyAt('23:45')->timezone('Asia/Kolkata')
+    ->withoutOverlapping()->when(fn () => (bool) config('marketdata.sync.enabled'));
+
 // FT-1 forward tests: after the market close, pull fresh candles for every active test's
 // instrument, then advance the snapshots over the new data (the "tomorrow's data arrives →
 // the strategy updates" loop). Idempotent. Dormant until FORWARD_AUTO_ADVANCE=true.
