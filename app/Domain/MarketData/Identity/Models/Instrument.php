@@ -1,0 +1,72 @@
+<?php
+
+namespace App\Domain\MarketData\Identity\Models;
+
+use App\Domain\Dataset\Models\MarketCandle;
+use App\Domain\MarketData\Provider\Models\ProviderInstrumentMap;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * The canonical, broker-independent instrument — the universal join key for the whole
+ * platform. A "Contract" is an Instrument with kind ∈ {future, option}. A continuous future
+ * (kind=continuous_future) is first-class; its candles are derived from dated contracts.
+ *
+ * `canonical_key` is the stable identity string (e.g. "NSE_FO|NIFTY|spot",
+ * "MCX_FUT|CRUDEOIL|continuous", "MCX_FUT|CRUDEOIL|2026-07-20").
+ */
+class Instrument extends Model
+{
+    public const KIND_INDEX = 'index';
+    public const KIND_SPOT = 'spot';
+    public const KIND_EQUITY = 'equity';
+    public const KIND_FUTURE = 'future';
+    public const KIND_OPTION = 'option';
+    public const KIND_CONTINUOUS_FUTURE = 'continuous_future';
+
+    protected $fillable = [
+        'underlying_id', 'exchange_segment_id', 'kind', 'symbol', 'canonical_key', 'display_name',
+        'expiry_date', 'strike', 'option_type', 'lot_size', 'tick_size', 'roll_rule', 'adjustment',
+        'first_seen', 'last_seen', 'is_active', 'metadata_json',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'expiry_date' => 'date',
+            'first_seen' => 'date',
+            'last_seen' => 'date',
+            'strike' => 'decimal:4',
+            'tick_size' => 'decimal:4',
+            'is_active' => 'boolean',
+            'metadata_json' => 'array',
+        ];
+    }
+
+    /** A dated derivative (future/option) — the "Contract" subtype. */
+    public function isContract(): bool
+    {
+        return in_array($this->kind, [self::KIND_FUTURE, self::KIND_OPTION], true);
+    }
+
+    public function underlying(): BelongsTo
+    {
+        return $this->belongsTo(Underlying::class);
+    }
+
+    public function segment(): BelongsTo
+    {
+        return $this->belongsTo(ExchangeSegment::class, 'exchange_segment_id');
+    }
+
+    public function providerMappings(): HasMany
+    {
+        return $this->hasMany(ProviderInstrumentMap::class);
+    }
+
+    public function candles(): HasMany
+    {
+        return $this->hasMany(MarketCandle::class, 'instrument_id');
+    }
+}

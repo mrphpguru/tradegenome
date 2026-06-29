@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 class MarketCandle extends Model
 {
     protected $fillable = [
-        'instrument', 'segment', 'source', 'granularity', 'contract_expiry',
+        'instrument', 'instrument_id', 'source_instrument_id', 'segment', 'source', 'granularity', 'contract_expiry',
         'ts', 'open', 'high', 'low', 'close', 'volume', 'oi',
     ];
 
@@ -20,6 +20,8 @@ class MarketCandle extends Model
     {
         return [
             'ts'     => 'datetime',
+            'instrument_id'        => 'integer',
+            'source_instrument_id' => 'integer',
             'open'   => 'decimal:4',
             'high'   => 'decimal:4',
             'low'    => 'decimal:4',
