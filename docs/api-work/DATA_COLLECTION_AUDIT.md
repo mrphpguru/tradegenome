@@ -103,7 +103,7 @@ multi-provider, CSV, live→candle) are the missing ~60% of this sprint.
 1. ~~**`watch_set` config table**~~ ✅ — config-driven sync units; `watch:onboard` adds by config.
 2. ~~**`sync_checkpoints` + `sync_runs`**~~ ✅ — durable progress SSOT + per-attempt audit.
 3. ~~**`market:sync-candles`**~~ ✅ — canonical entry point; checkpoint-driven, bounded, idempotent.
-4. **`data_gaps` + `market:gap-scan` + `market:gap-repair`** (calendar-driven detect + refetch). *(~2.5d)* ← **next**
+4. ~~**`data_gaps` + `market:gap-scan` + `market:gap-repair`** + `market:data-health`~~ ✅ **SHIPPED (Sprint B, 2026-06-29)** — calendar-driven detect, automatic repair (fill/unfillable), self-monitoring health. Real: 1369 gaps detected, 3/3 repaired, completeness self-reported. Scheduled.
 5. **Provider capability registry + `MarketDataProviderInterface` routing** — the seam for any new source. *(~2–3d)*
 6. **`CsvCandleProvider`** + import surface; **Bhavcopy→candle** EOD path. *(~2d)*
 7. **Live→candle writer** (tick/quote → minute candle → `market_candles`, one continuous history). *(~2–3d)*
