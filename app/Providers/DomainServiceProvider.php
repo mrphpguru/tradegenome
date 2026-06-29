@@ -20,6 +20,8 @@ use App\Domain\Dataset\Catalog\DatabaseDatasetCatalog;
 use App\Domain\Dataset\Contracts\DatasetCatalog;
 use App\Domain\Dataset\DatasetGateway;
 use App\Domain\Dataset\Readers\CandleReader;
+use App\Domain\MarketData\Acquisition\Providers\SmartApiCandleAcquisition;
+use App\Domain\MarketData\Acquisition\Services\CandleAcquisitionRegistry;
 use App\Domain\Dataset\Readers\FutureReader;
 use App\Domain\Dataset\Readers\OiDerivedReader;
 use App\Domain\Dataset\Readers\OptionChainReader;
@@ -256,6 +258,13 @@ class DomainServiceProvider extends ServiceProvider
             ],
             catalog: $app->make(DatasetCatalog::class),
         ));
+
+        // Acquisition Control Plane — the candle-sync engine resolves provider adapters by key
+        // through this registry (mirrors the DatasetGateway/readers pattern). Adding a provider
+        // (CSV, Bhavcopy, vendor) is one more entry here; the engine never changes.
+        $this->app->singleton(CandleAcquisitionRegistry::class, fn ($app) => new CandleAcquisitionRegistry([
+            $app->make(SmartApiCandleAcquisition::class),
+        ]));
     }
 
     public function boot(): void
