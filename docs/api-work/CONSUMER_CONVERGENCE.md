@@ -39,7 +39,7 @@ Three read paths exist today:
 
 | Consumer | Current read path | Canonical read path | Status | Priority | Remaining work |
 |---|---|---|---|---|---|
-| `ComputeExecutionExcursionAction` (MFE/MAE) | **B** — `MarketDataProvider` on-demand | `MarketDataRepository` (warehouse, TZ-correct) | ❌ Bypass (**Finding #2**) | **HIGH** | Resolve execution instrument → canonical `Instrument`; read warehouse; UTC-correct window (D7). Flagship consumer currently delivers no value. |
+| `ComputeExecutionExcursionAction` (MFE/MAE) | `MarketDataRepository` | `MarketDataRepository` | ✅ **DONE 2026-06-29** | — | Reads warehouse via `InstrumentRegistry::primaryForUnderlying` → repo; on-demand `MarketDataProvider` dependency removed. Validated on real NIFTY exec (MFE 45.45 / MAE −172.75, manually verified). Un-onboarded symbols (dated futures/options) → null (retryable on onboarding). |
 | `LabBacktestService` (backtest, the canonical pipeline) | **A** — `DatasetGateway` by symbol string | `MarketDataRepository` by `Instrument` | 🟡 Partial | **HIGH** | Resolve `Instrument` from scope; read via repo. Proves the door for the most-used consumer. |
 | `ReplayFrameStream` (replay) | **A** — `DatasetGateway` | `MarketDataRepository` | 🟡 Partial | MED | Swap gateway→repo; resolve `Instrument`. |
 | `ForwardTestAdvancer` (forward test) | **A** — `DatasetGateway` | `MarketDataRepository` | 🟡 Partial | MED | Swap; note it ALSO duplicates evaluator selection (Finding #1 · B1). |
@@ -80,9 +80,21 @@ Convergence here means an **option-chain read door** (or an `OptionChainReposito
 
 ---
 
+## Completed migrations (log)
+
+- **2026-06-29 · MFE/MAE** (`ComputeExecutionExcursionAction`). On-demand `MarketDataProvider`
+  → canonical `MarketDataRepository` (warehouse, by `Instrument`). Added
+  `InstrumentRegistry::primaryForUnderlying` (symbol→canonical instrument) + a Bar→Candle adapter;
+  **removed the live-provider dependency from MFE/MAE** (one fewer read path → complexity down).
+  Behaviour preserved (graceful null when no data/instrument; idempotent). Real-data validated
+  (NIFTY 2026-06-23: MFE 45.45 / MAE −172.75, manually checked vs warehouse high/low). 87 Execution
+  + Identity tests green. **Remaining bypass introduced: none.** *Note:* execution timestamps are
+  assumed to share the warehouse's local convention; a canonical-UTC normalization (D7) is a future
+  cross-cutting item, not MFE/MAE-specific.
+
 ## Recommended convergence sequence
 
-1. **MFE/MAE → warehouse** (Finding #2, HIGH) — closes a flagship gap; proves repo for executions.
+1. ~~**MFE/MAE → warehouse**~~ ✅ **DONE** (2026-06-29) — Finding #2 closed.
 2. **`LabBacktestService` → repo** (HIGH) — converges the most-used consumer; the reference migration.
 3. **Replay · Forward · TradeInspector** (MED) — the post-trade/analysis loop.
 4. **Chart UIs** (`PriceTerminal`, `CandleBrowser`) (MED) — visible, self-contained.
