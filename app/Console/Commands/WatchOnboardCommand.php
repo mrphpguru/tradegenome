@@ -72,9 +72,16 @@ class WatchOnboardCommand extends Command
             return $this->writeWatchSet($instrument, $provider, $underlyingSymbol);
         }
         $masterName = strtoupper((string) ($this->option('master') ?: $underlyingSymbol));
+        $exchange = strtoupper((string) $this->option('exchange'));
         $row = InstrumentMaster::query()->where('source', $provider)->where('name', $masterName)
-            ->when($kind === Instrument::KIND_CONTINUOUS_FUTURE, fn ($q) => $q->where('instrument_type', 'FUTCOM')
-                ->whereNotNull('expiry_date')->whereDate('expiry_date', '>=', now()->toDateString())->orderBy('expiry_date'))
+            ->when(
+                $kind === Instrument::KIND_CONTINUOUS_FUTURE || $kind === Instrument::KIND_FUTURE,
+                // futures: the active (front) dated contract
+                fn ($q) => $q->whereIn('instrument_type', ['FUTCOM', 'FUTIDX', 'FUTSTK'])
+                    ->whereNotNull('expiry_date')->whereDate('expiry_date', '>=', now()->toDateString())->orderBy('expiry_date'),
+                // index/spot/equity: the dateless row on this exchange (generic — never an option/future)
+                fn ($q) => $q->whereNull('expiry_date')->where('exchange', $exchange),
+            )
             ->first();
         if ($row !== null) {
             $tokens->map($instrument, $provider, (string) $row->instrument_token, ['provider_symbol' => $row->symbol, 'provider_segment' => $row->exchange, 'last_verified_at' => now()]);
