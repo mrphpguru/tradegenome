@@ -99,6 +99,11 @@ Schedule::command('market:gap-repair --max='.config('marketdata.sync.repair_max'
     ->weekdays()->dailyAt('23:45')->timezone('Asia/Kolkata')
     ->withoutOverlapping()->when(fn () => (bool) config('marketdata.sync.enabled'));
 
+// Zero-Data-Loss: continuously assess provider health from sync telemetry (the failover signal).
+Schedule::command('market:provider-health')
+    ->weekdays()->hourlyAt(5)->timezone('Asia/Kolkata')
+    ->withoutOverlapping()->when(fn () => (bool) config('marketdata.sync.enabled'));
+
 // FT-1 forward tests: after the market close, pull fresh candles for every active test's
 // instrument, then advance the snapshots over the new data (the "tomorrow's data arrives →
 // the strategy updates" loop). Idempotent. Dormant until FORWARD_AUTO_ADVANCE=true.
