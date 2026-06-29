@@ -37,10 +37,41 @@ final class TradingCalendar
     public function isTradingDay(int $segmentId, CarbonImmutable $date): bool
     {
         $row = $this->day($segmentId, $date);
+        if ($row !== null) {
+            return $row->is_trading_day;
+        }
 
-        // Unknown (outside the bootstrapped range) → weekday heuristic, flagged by absence
-        // of a row. Authoritative answer requires a calendar row.
-        return $row?->is_trading_day ?? ! $date->isWeekend();
+        // No row. Within the observed range, absence is authoritative: the market did not
+        // trade that day — a holiday (e.g. NSE 2026-06-26) or a weekend. This is segment-aware
+        // by construction: the same Friday is a trading day on MCX and not on NSE. Only BEYOND
+        // the known range (future / unbootstrapped) do we fall back to a weekday guess.
+        // (Edge: a holiday falling after the last observed trading day can't be distinguished
+        //  from "not captured yet" without a curated holiday list — see D10.)
+        [$min, $max] = $this->range($segmentId);
+        if ($min !== null && $date->gte($min) && $date->lte($max)) {
+            return false;
+        }
+
+        return ! $date->isWeekend();
+    }
+
+    /**
+     * Observed trading-day range for a segment (min/max is_trading_day=true date).
+     *
+     * @return array{0: ?CarbonImmutable, 1: ?CarbonImmutable}
+     */
+    private function range(int $segmentId): array
+    {
+        $agg = TradingCalendarDay::query()
+            ->where('exchange_segment_id', $segmentId)
+            ->where('is_trading_day', true)
+            ->selectRaw('MIN(date) lo, MAX(date) hi')
+            ->first();
+
+        return [
+            $agg?->lo ? CarbonImmutable::parse($agg->lo) : null,
+            $agg?->hi ? CarbonImmutable::parse($agg->hi) : null,
+        ];
     }
 
     /** Session window [open, close] for a day, falling back to the segment default. */
