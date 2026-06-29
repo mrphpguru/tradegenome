@@ -19,11 +19,15 @@ class FakeCandleAcquisition implements CandleAcquisition
     /** @var TimeWindow[] */
     public array $windows = [];
 
+    public int $calls = 0;
+
     public function __construct(
         public string $key = 'fake',
         public bool $canServe = true,
         public int $inserted = 10,
         public int $updated = 0,
+        /** Throw a simulated provider failure on the Nth acquire() call (1-based); null = never. */
+        public ?int $failOnCall = null,
     ) {}
 
     public function provider(): string
@@ -38,6 +42,10 @@ class FakeCandleAcquisition implements CandleAcquisition
 
     public function acquire(Instrument $instrument, Granularity $granularity, TimeWindow $window): SyncCounts
     {
+        $this->calls++;
+        if ($this->failOnCall !== null && $this->calls === $this->failOnCall) {
+            throw new \RuntimeException('simulated provider failure');
+        }
         $this->windows[] = $window;
 
         return new SyncCounts($this->inserted + $this->updated, $this->inserted, $this->updated);
