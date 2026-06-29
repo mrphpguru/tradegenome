@@ -25,12 +25,12 @@ class DataHealthCommand extends Command
         }
 
         $this->table(
-            ['Instrument', 'TF', 'Provider', 'Coverage', 'Complete%', 'Missing', 'Open', 'Unfill', 'Last sync', 'Health'],
+            ['Instrument', 'TF', 'Provider', 'Coverage', 'Complete%', 'MissSess', 'MissBars', 'Open', 'Unfill', 'Last sync', 'Health'],
             array_map(fn ($r) => [
                 $r->instrument, $r->timeframe, $r->provider,
                 ($r->coverageStart ?? '—').' → '.($r->coverageEnd ?? '—'),
                 number_format($r->completenessPct, 2),
-                $r->missingSessions, $r->openGaps, $r->unfillableGaps,
+                $r->missingSessions, number_format($r->missingBars), $r->openGaps, $r->unfillableGaps,
                 $r->lastSyncedTs ?? '—',
                 strtoupper($r->health),
             ], $rows),

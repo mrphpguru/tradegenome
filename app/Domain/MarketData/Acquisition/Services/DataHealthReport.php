@@ -51,8 +51,10 @@ final class DataHealthReport
         $start = $agg->lo ? CarbonImmutable::parse($agg->lo) : null;
         $end = $agg->hi ? CarbonImmutable::parse($agg->hi) : null;
 
-        $expected = ($start && $end) ? count($this->calendar->tradingDays($segmentId, $start, $end)) : 0;
+        $expectedByDay = ($start && $end && $granularity) ? $this->calendar->expectedBarsByDay($segmentId, $start, $end, $granularity) : [];
+        $expected = count($expectedByDay);
         $completeness = $expected > 0 ? floor(min(100, $present / $expected * 100) * 100) / 100 : 0.0;
+        $missingBars = max(0, array_sum($expectedByDay) - (int) ($agg->n ?? 0)); // total expected − stored ("missing minutes" for m1)
 
         $checkpoint = SyncCheckpoint::query()
             ->where('instrument_id', $entry->instrument_id)->where('timeframe', $entry->timeframe)
@@ -79,6 +81,7 @@ final class DataHealthReport
             expectedSessions: $expected,
             presentSessions: $present,
             missingSessions: max(0, $expected - $present),
+            missingBars: $missingBars,
             completenessPct: $completeness,
             lastSyncedTs: $checkpoint?->last_synced_ts?->toDateTimeString(),
             checkpointStatus: $checkpoint?->status ?? 'none',

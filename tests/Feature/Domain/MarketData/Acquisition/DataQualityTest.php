@@ -36,7 +36,8 @@ class DataQualityTest extends TestCase
         foreach (['2026-06-22', '2026-06-23', '2026-06-24'] as $d) {
             TradingCalendarDay::create([
                 'exchange_segment_id' => $this->instrument->exchange_segment_id, 'date' => $d,
-                'is_trading_day' => true, 'session_open' => '09:15:00', 'session_close' => '15:30:00',
+                // 1-minute session ⇒ expected = 1 bar, so a single seeded bar is a "complete" session.
+                'is_trading_day' => true, 'session_open' => '09:15:00', 'session_close' => '09:16:00',
             ]);
         }
         WatchSetEntry::create([
@@ -70,7 +71,33 @@ class DataQualityTest extends TestCase
         $gap = DataGap::first();
         $this->assertSame('2026-06-23', $gap->gap_date->toDateString());
         $this->assertSame(DataGap::STATUS_OPEN, $gap->status);
-        $this->assertSame(375, $gap->expected_bars); // 09:15–15:30
+        $this->assertSame('missing_session', $gap->reason);
+        $this->assertSame(1, $gap->expected_bars); // 1-minute session
+    }
+
+    public function test_partial_session_is_detected_as_missing_minutes(): void
+    {
+        // Widen the sessions so each day needs ~8 bars (minutes).
+        TradingCalendarDay::where('exchange_segment_id', $this->instrument->exchange_segment_id)
+            ->update(['session_close' => '09:23:00']); // 8-minute session → expected 8
+
+        foreach (range(0, 3) as $i) {
+            $this->bar(sprintf('2026-06-22 09:%02d:00', 15 + $i)); // 4 bars → partial (< 8)
+        }
+        foreach (range(0, 7) as $i) {
+            $this->bar(sprintf('2026-06-24 09:%02d:00', 15 + $i)); // 8 bars → complete
+        }
+        // 23rd: 0 bars → missing
+
+        $r = app(GapScanner::class)->scan(WatchSetEntry::first());
+
+        $this->assertSame(2, $r['open']); // partial (22) + missing (23)
+        $partial = DataGap::whereDate('gap_date', '2026-06-22')->first();
+        $this->assertSame('partial_session', $partial->reason);
+        $this->assertSame(8, $partial->expected_bars);
+        $this->assertSame(4, $partial->actual_bars);
+        $this->assertSame('missing_session', DataGap::whereDate('gap_date', '2026-06-23')->first()->reason);
+        $this->assertNull(DataGap::whereDate('gap_date', '2026-06-24')->first()); // complete → no gap
     }
 
     public function test_rescan_marks_a_gap_filled_when_data_arrives(): void

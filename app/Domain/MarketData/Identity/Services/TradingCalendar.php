@@ -35,6 +35,36 @@ final class TradingCalendar
             ->all();
     }
 
+    /**
+     * Expected bar count per trading day over a range, in ONE query (avoids per-day lookups during
+     * a full-history minute-completeness scan). Date(Y-m-d) => expected bars for that session.
+     *
+     * @return array<string,int>
+     */
+    public function expectedBarsByDay(int $segmentId, CarbonImmutable $from, CarbonImmutable $to, Granularity $granularity): array
+    {
+        $bar = $granularity->barLengthMinutes();
+        $rows = TradingCalendarDay::query()
+            ->where('exchange_segment_id', $segmentId)->where('is_trading_day', true)
+            ->whereDate('date', '>=', $from->toDateString())->whereDate('date', '<=', $to->toDateString())
+            ->orderBy('date')->get(['date', 'session_open', 'session_close']);
+
+        $out = [];
+        foreach ($rows as $row) {
+            $date = CarbonImmutable::parse($row->date)->toDateString();
+            if ($bar === null || $bar <= 0 || $row->session_open === null || $row->session_close === null) {
+                $out[$date] = 1;
+
+                continue;
+            }
+            $minutes = CarbonImmutable::createFromFormat('H:i:s', (string) $row->session_open)
+                ->diffInMinutes(CarbonImmutable::createFromFormat('H:i:s', (string) $row->session_close));
+            $out[$date] = max(1, (int) ceil($minutes / $bar));
+        }
+
+        return $out;
+    }
+
     public function isTradingDay(int $segmentId, CarbonImmutable $date): bool
     {
         $row = $this->day($segmentId, $date);

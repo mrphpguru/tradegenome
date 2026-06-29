@@ -17,6 +17,7 @@ final readonly class DataHealthRow
         public int $expectedSessions,
         public int $presentSessions,
         public int $missingSessions,
+        public int $missingBars,
         public float $completenessPct,
         public ?string $lastSyncedTs,
         public string $checkpointStatus,
