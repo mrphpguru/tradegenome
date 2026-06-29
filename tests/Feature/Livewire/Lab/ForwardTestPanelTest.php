@@ -15,9 +15,11 @@ use Tests\TestCase;
 class ForwardTestPanelTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Support\MarketData\SeedsCanonicalInstrument;
 
     private function seedCloses(array $closes): void
     {
+        $this->seedCanonicalInstrument('NIFTY');
         $ts = CarbonImmutable::parse('2026-05-14 09:15:00');
         foreach ($closes as $c) {
             MarketCandle::create([
