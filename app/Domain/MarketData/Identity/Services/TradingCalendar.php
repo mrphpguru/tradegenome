@@ -27,7 +27,8 @@ final class TradingCalendar
         return TradingCalendarDay::query()
             ->where('exchange_segment_id', $segmentId)
             ->where('is_trading_day', true)
-            ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
+            ->whereDate('date', '>=', $from->toDateString()) // DATE() compare — boundary-safe across MySQL/SQLite
+            ->whereDate('date', '<=', $to->toDateString())
             ->orderBy('date')
             ->pluck('date')
             ->map(fn ($d) => CarbonImmutable::parse($d)->toDateString())
