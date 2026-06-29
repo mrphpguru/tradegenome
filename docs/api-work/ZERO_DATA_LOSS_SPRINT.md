@@ -16,7 +16,7 @@
 | 7 | **Chaos / failure validation** | — | failure-injection tests + ops runbook | **1 ✅ (sim) → 6 (ops)** |
 | 1 | **Provider health monitoring** (heartbeat, latency, error rate, rate-limit) | `providers.status/last_health_at`; fetch-level retry/backoff | health service + checks log + status compute | **2 ✅** |
 | 6 | **Data-health dashboard** (coverage, provider status, missing minutes, replay backlog, repair) | `market:data-health` (coverage, gaps, sync) + `market:provider-health` (provider status) | + missing **minutes** (Inc 3) | **2 ✅ (provider status); minutes → 3** |
-| 3 | **Minute-level completeness** | day-level gap-scan + `expectedBarCount` | partial-session (missing-minute) detection | 3 |
+| 3 | **Minute-level completeness** | day-level gap-scan + `expectedBarCount` | partial-session (missing-minute) detection | **3 ✅** |
 | 2 | **Automatic failover** (Neo ↔ SmartAPI, per capability) | provider-keyed registry | capability-priority routing + try-next-on-failure | 4 |
 | 4 | **1-minute option-chain capture** | 5-min capture | rate-limit validation → cadence change | 5 |
 

@@ -18,7 +18,16 @@ use Carbon\CarbonImmutable;
  */
 final class GapScanner
 {
+    /** Bars may fall a hair short of the ceil()-ed expected (boundary rounding); tolerate a few. */
+    public const COMPLETE_TOLERANCE = 3;
+
     public function __construct(private readonly TradingCalendar $calendar) {}
+
+    /** A session is complete when it holds (about) its expected bar count (>= at least one bar). */
+    public function isComplete(int $actual, int $expected): bool
+    {
+        return $actual >= max(1, $expected - self::COMPLETE_TOLERANCE);
+    }
 
     /** @return array{scanned:int, open:int, filled:int} */
     public function scanAll(): array
@@ -56,44 +65,46 @@ final class GapScanner
         $from = CarbonImmutable::parse($span->lo);
         $to = CarbonImmutable::parse($span->hi);
 
-        $tradingDays = $this->calendar->tradingDays($segmentId, $from, $to);
+        $expectedByDay = $this->calendar->expectedBarsByDay($segmentId, $from, $to, $granularity);
         $perDay = $this->storedPerDay($entry, $granularity, $from, $to);
+        $existing = DataGap::query()
+            ->where('instrument_id', $entry->instrument_id)->where('timeframe', $entry->timeframe)
+            ->where('provider', $entry->provider)->get()->keyBy(fn (DataGap $g) => $g->gap_date->toDateString());
 
+        $now = CarbonImmutable::now();
         $open = 0;
-        foreach ($tradingDays as $day) {
-            if ((int) ($perDay[$day] ?? 0) > 0) {
-                continue; // session present
+        $filled = 0;
+
+        // Single completeness pass: a session is complete when it holds (about) its expected bars.
+        // Incomplete → missing_session (no bars) or partial_session (some, but short on minutes).
+        foreach ($expectedByDay as $day => $expected) {
+            $actual = (int) ($perDay[$day] ?? 0);
+            $gap = $existing->get($day);
+
+            if ($this->isComplete($actual, $expected)) {
+                if ($gap !== null && in_array($gap->status, [DataGap::STATUS_OPEN, DataGap::STATUS_REPAIRING], true)) {
+                    $gap->update(['status' => DataGap::STATUS_FILLED, 'actual_bars' => $actual, 'resolved_at' => $now]);
+                    $filled++;
+                }
+
+                continue;
             }
-            $gap = DataGap::firstOrNew([
+
+            if ($gap !== null && $gap->status === DataGap::STATUS_UNFILLABLE) {
+                continue; // known unsourceable (e.g. a genuinely short session) — don't churn
+            }
+
+            ($gap ?? new DataGap)->fill([
                 'instrument_id' => $entry->instrument_id, 'timeframe' => $entry->timeframe,
                 'provider' => $entry->provider, 'gap_date' => $day,
-            ]);
-            if ($gap->exists && $gap->status === DataGap::STATUS_UNFILLABLE) {
-                continue; // already known unfillable — don't churn it back to open
-            }
-            $gap->fill([
-                'reason' => 'missing_session', 'status' => DataGap::STATUS_OPEN,
-                'expected_bars' => $this->calendar->expectedBarCount($segmentId, CarbonImmutable::parse($day), $granularity),
-                'actual_bars' => 0, 'detected_at' => $gap->detected_at ?? CarbonImmutable::now(),
+                'reason' => $actual === 0 ? 'missing_session' : 'partial_session',
+                'status' => DataGap::STATUS_OPEN, 'expected_bars' => $expected, 'actual_bars' => $actual,
+                'detected_at' => $gap->detected_at ?? $now,
             ])->save();
             $open++;
         }
 
-        // Anything previously open that now has data → filled.
-        $filled = 0;
-        $reopened = DataGap::query()
-            ->where('instrument_id', $entry->instrument_id)->where('timeframe', $entry->timeframe)
-            ->where('provider', $entry->provider)->whereIn('status', [DataGap::STATUS_OPEN, DataGap::STATUS_REPAIRING])
-            ->get();
-        foreach ($reopened as $gap) {
-            $count = (int) ($perDay[$gap->gap_date->toDateString()] ?? 0);
-            if ($count > 0) {
-                $gap->update(['status' => DataGap::STATUS_FILLED, 'actual_bars' => $count, 'resolved_at' => CarbonImmutable::now()]);
-                $filled++;
-            }
-        }
-
-        return ['scanned' => count($tradingDays), 'open' => $open, 'filled' => $filled];
+        return ['scanned' => count($expectedByDay), 'open' => $open, 'filled' => $filled];
     }
 
     /** @return \Illuminate\Support\Collection<string,int> date(Y-m-d) => bar count */

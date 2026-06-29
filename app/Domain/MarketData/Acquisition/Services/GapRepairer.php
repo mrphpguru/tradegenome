@@ -61,7 +61,13 @@ final class GapRepairer
             $count = $this->countDay($gap, $granularity, $day);
             $attempts = $gap->attempts + 1;
 
-            if ($count > 0) {
+            // "Filled" = the session now holds (about) its expected bars — so a partial session that
+            // re-fetches but is still short is NOT prematurely closed.
+            $complete = $gap->expected_bars
+                ? $count >= max(1, $gap->expected_bars - GapScanner::COMPLETE_TOLERANCE)
+                : $count > 0;
+
+            if ($complete) {
                 $gap->update(['status' => DataGap::STATUS_FILLED, 'actual_bars' => $count, 'attempts' => $attempts, 'resolved_at' => CarbonImmutable::now(), 'last_error' => null]);
                 $result['filled']++;
             } elseif ($attempts >= $this->maxAttempts) {
