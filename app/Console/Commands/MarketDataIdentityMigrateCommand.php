@@ -67,6 +67,7 @@ class MarketDataIdentityMigrateCommand extends Command
         $this->mapProviders($providers, $instruments);
         $this->backfillCandleInstrumentId($instruments);
         $this->bootstrapCalendar($segments);
+        $this->seedWatchSet($instruments);
 
         $this->newLine();
         $this->info('P1 identity migration complete.');
@@ -236,6 +237,25 @@ class MarketDataIdentityMigrateCommand extends Command
                 $count++;
             }
             $this->line("  calendar: {$segCode} → {$count} trading days (observed)");
+        }
+    }
+
+    /**
+     * Seed the watch_set for the onboarded instruments (m1 + d1, smartapi, 5y) so the acquisition
+     * engine (market:sync-candles) has work. Idempotent.
+     *
+     * @param  array<string, Instrument>  $instruments
+     */
+    private function seedWatchSet(array $instruments): void
+    {
+        foreach ($instruments as $underlying => $instrument) {
+            foreach (['m1', 'd1'] as $tf) {
+                \App\Domain\MarketData\Acquisition\Models\WatchSetEntry::updateOrCreate(
+                    ['instrument_id' => $instrument->id, 'timeframe' => $tf, 'provider' => 'smartapi'],
+                    ['history_years' => 5, 'priority' => 100, 'is_active' => true],
+                );
+            }
+            $this->line("  watch_set: {$underlying} m1,d1 via smartapi");
         }
     }
 
