@@ -114,4 +114,42 @@ Implement **A now** (canonical entry point — small, removes the divergence, le
 proven path) and schedule **B** as the Phase-2 evaluator convergence (retire the second evaluator via
 `RulesetToProcess`). Both move *toward* one pipeline; neither perpetuates two engines.
 
-**Awaiting approval before writing code, per the directive.**
+## Implemented — Solution A (2026-06-29, approved)
+
+`LabBacktestService` is now the single canonical backtest entry point.
+
+- **`LabBacktestService::run()`** gained an optional `?string $instrument` override (the only
+  capability the CLI had that the service lacked — moved *into* the service, not duplicated).
+  UI callers (6 args) are unchanged.
+- **`StrategyBacktestCommand`** is now a thin client: it resolves the strategy + window and calls
+  `LabBacktestService::run()`. Deleted its own `DatasetGateway` read, `StrategyEvaluator` call,
+  `BacktestEngine` call, and the duplicated `MCX_FUTURES` front-month logic. **No evaluator
+  selection in the CLI** — the service alone owns it.
+- **Proof:** Strategy #12 ("EMA5 Rejection Short", sequential Process, empty ruleset) — which
+  previously threw *"Ruleset has no entry block"* — now backtests via the CLI on **real NIFTY m1**
+  (6,375 bars, 33 trades). Regression test `BacktestEntryPointParityTest` proves: legacy ruleset
+  matches the service through the CLI; sequential Process executes via the CLI with identical trade
+  detail. 111 Validation + Lab tests green; no behaviour changed.
+
+## Remaining bypasses of the canonical pipeline (principle 7 — the convergence roadmap → Solution B)
+
+Every place that still executes/selects a strategy evaluator outside `LabBacktestService`:
+
+| # | Location | Kind | Risk |
+|---|---|---|---|
+| B1 | `ForwardTestAdvancer::evaluateForward()` | **Duplicated evaluator selection** (`process_snapshot ? sequence : legacy`) on *frozen* snapshots | The exact branch lives in two places — the primary convergence target. Operates on snapshots, so it's a sibling pipeline, not a trivial delegate. |
+| B2 | `StrategySimulateCommand` | **Legacy-only** backtest (`evaluator->evaluate(ruleset)` + engine + simulator) | **Same latent bug as `strategy:backtest` had** — a Process strategy fails here. Output (gross/net capital) is already produced by `LabBacktestResult`; should delegate. |
+| B3 | `StrategyEvaluateCommand` | **Legacy-only** evaluate (`ruleset` only) | Process strategies fail. |
+| B4 | `StrategySignalsCommand` | **Legacy-only** signal/indicator inspection | Diagnostic, not a full backtest — lower priority. |
+
+Non-bypasses (legitimately different operations — not execution): `SignalExplorer`,
+`TradeInspectorAssembler` / `InspectableTrade` (trade-inspection display), and the
+expressibility/display branches in `StrategyLabHome`, `StrategyDetail`, `ForwardTestPanel`.
+
+## Solution B — next evolution milestone (DEFERRED; do not start yet)
+
+Converge onto **one evaluator**: a `RulesetToProcess` lift so a legacy flat `ruleset` is read as a
+1-step `StrategyProcess`, making `SequenceEvaluator` the sole evaluator and retiring
+`StrategyEvaluator` to a compatibility shim. Then fold B1–B3 onto the single pipeline (the forward
+path shares the same evaluator-selection; the simulate/evaluate CLIs delegate to the service).
+**Gate (per directive): begin B only after the unified pipeline is proven through production usage.**

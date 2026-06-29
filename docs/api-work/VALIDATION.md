@@ -83,10 +83,25 @@ Daily fully usable; intraday m1 usable for indices, partial for commodities.
 
 ---
 
-## V3 · Product Validation — ⏳ pending
+## V3 · Product Validation (TradeGenome Acceptance Testing) — 🚧 in progress
 
-Use the platform as an end user: run Strategy Lab, Replay, MFE/MAE, Journal against the real
-production dataset (through `MarketDataRepository` where applicable).
+Use the platform as an end user across complete journeys.
+
+### Journey 1 · Strategy Lab — ✅ PASS (after fixing Finding #1)
+- Backtesting the real strategy #12 ("EMA5 Rejection Short", NIFTY) via `strategy:backtest`
+  failed with *"Ruleset has no entry block"* → **Product Validation Finding #1**
+  (`FINDING_01_strategy_execution_paths.md`): one engine, two evaluators, a stale CLI that
+  knew only the legacy ruleset.
+- **Resolved (Solution A):** `LabBacktestService` is the single canonical entry point; the CLI is
+  now a thin client. Strategy #12 backtests on **real NIFTY m1** (6,375 bars, 33 trades). Regression
+  test proves CLI == service for legacy + sequential-Process strategies. 111 Lab/Validation tests green.
+- **Convergence roadmap (Solution B, deferred)** documented: 4 remaining bypasses (forward-test
+  advancer duplicates evaluator selection; `strategy:simulate`/`strategy:evaluate` are legacy-only).
+- *Observation (not a fix):* the Process backtest reports `strategy = "process"` and echoes the
+  strategy's own timeframe (m5) rather than the requested granularity — cosmetic, pre-existing in
+  the service, logged to the Product Improvement backlog.
+
+### Journeys 2–6 (Replay · MFE/MAE · Journal · Performance · UX) — ⏳ pending
 
 ---
 

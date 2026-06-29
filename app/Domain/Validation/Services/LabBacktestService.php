@@ -42,7 +42,13 @@ final class LabBacktestService
         private readonly \App\Domain\Dataset\Services\CandleResampler $resampler,
     ) {}
 
-    /** Returns null when the strategy has no scope or no candles in the window. */
+    /**
+     * Returns null when the strategy has no scope or no candles in the window.
+     *
+     * `$instrument` overrides the strategy's first scope entry — the single home for the
+     * "backtest this strategy on a different instrument" capability the CLI used to assemble
+     * itself. UI callers omit it and get the scope default (unchanged behaviour).
+     */
     public function run(
         StrategyDefinition $strategy,
         CarbonImmutable $from,
@@ -50,8 +56,9 @@ final class LabBacktestService
         Granularity $granularity,
         float $capital,
         CostModel $costs,
+        ?string $instrument = null,
     ): ?LabBacktestResult {
-        $instrument = strtoupper((string) ($strategy->instrument_scope[0] ?? ''));
+        $instrument = strtoupper((string) ($instrument ?? $strategy->instrument_scope[0] ?? ''));
         if ($instrument === '') {
             return null;
         }
