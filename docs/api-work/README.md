@@ -1,0 +1,42 @@
+# API Work — Market Data Sync
+
+> Canonical working folder for **how TradeGenome pulls, stores, and keeps market
+> data current** from broker/data APIs (SmartAPI, Kotak Neo) — historical backfill
+> *and* live continuation, across spot / futures / option-chain data.
+>
+> This folder is the **operational source of truth** for the data-sync program.
+> The long-term vision lives in `docs/marketdataarchitecture.md` (north-star);
+> this folder is the build-now reconciliation of that vision with the code as it
+> actually exists today.
+
+## Why this folder exists
+
+The data layer grew organically (historical backfill, forward-test feed, 5-min
+option-chain capture) and the mental model got muddy: *what comes from where, what
+is "live" vs "historical", and how do the two meet without duplication?* These docs
+fix one clear architecture so every future change (new instrument, new granularity,
+new source) follows the same rules.
+
+## Read in this order
+
+| Doc | What it answers |
+|---|---|
+| [`PLATFORM_ARCHITECTURE.md`](PLATFORM_ARCHITECTURE.md) | **★ THE canonical design.** First-principles, provider-independent Market Data Platform — honest critique of the current design + the four-plane target architecture, answering all of `todo.md`. **Start here.** |
+| [`P1_PLAN.md`](P1_PLAN.md) | **★ The concrete build plan for Phase 1 (Identity Plane)** — CTO-refinement verdicts, the evolved 5-layer model, exact migrations/classes/steps/tests/acceptance, and what's deferred. The thing we execute. |
+| [`todo.md`](todo.md) | The owner's design brief + CTO refinements (the direction this program follows). |
+| [`00_GOALS.md`](00_GOALS.md) | **What are we trying to achieve?** The objective, scope, and success criteria. |
+| [`02_CURRENT_STATE.md`](02_CURRENT_STATE.md) | **Where are we now?** What's built, current coverage, and the bugs found/fixed on 2026-06-28. |
+| [`03_OPEN_DECISIONS.md`](03_OPEN_DECISIONS.md) | **What's blocking?** The owner decisions owed before the next build step. |
+| [`01_DATA_SYNC_ARCHITECTURE.md`](01_DATA_SYNC_ARCHITECTURE.md) | *(superseded)* The first, broker-flavoured sync pass. Kept for history; `PLATFORM_ARCHITECTURE.md` wins where they differ. |
+
+> **Note:** `01` was an early, SmartAPI/Neo-centric framing. `PLATFORM_ARCHITECTURE.md`
+> replaces it with a market-data-centric design where brokers are interchangeable adapters.
+
+## One-line summary
+
+> **Two stores.** `market_candles` (OHLCV time-series, fed by *batch* SmartAPI
+> Historical — backfill once, then a daily rolling re-pull) and
+> `option_chain_captures` (option-chain cross-sections, fed by *live* Kotak Neo
+> every 5 min). The live websocket feed is for real-time UI only and **never**
+> builds the candle table. Everything is driven by one config **WatchSet** and
+> keyed on `instrument_master.id`.
