@@ -31,7 +31,7 @@ Re-synchronising covered windows must never duplicate or corrupt.
 
 ---
 
-## V2 · Calendar & Completeness Audit — 🚧 in progress
+## V2 · Calendar & Completeness Audit — ✅ PASS (2026-06-29)
 
 Validate completeness using the new `TradingCalendar`; prove genuinely-missing sessions
 are detectable. **Finding (from the owner's holiday note, 2026-06-29):**
@@ -52,8 +52,34 @@ are detectable. **Finding (from the owner's holiday note, 2026-06-29):**
   later by a curated holiday list (D10) and/or cross-segment market-day reconciliation. Today this is
   safe because NIFTY/BANKNIFTY are verified complete (61/61 months, 375 bars/session).
 
-**Next in V2:** run `missingTradingDays` for BANKNIFTY/Crude/NatGas against their segment reference
-to find any real cross-instrument gaps in the 5-year series.
+### V2 completeness audit results (2026-06-29) — gap detection **works**, and found real gaps
+
+Ran `missingTradingDays` per instrument against the segment calendar (bootstrapped from the
+complete **d1** series as reference). Verified the misses are genuine (the day has a `d1` bar
+but no `m1` bars), so these are real **1-minute** holes, not calendar noise:
+
+| Series | d1 (daily) | m1 sessions present | m1 missing | m1 completeness |
+|---|---|---|---|---|
+| NIFTY | complete | 1,216 | **42** (mostly 2021–22) | ~97% |
+| BANKNIFTY | complete | 1,205 | **34** (mostly 2021–22) | ~97% |
+| CRUDEOIL | 1,189 days | 560 | **632** | **~47%** |
+| NATURALGAS | 1,314 days | 551 | **641** | **~46%** |
+
+**Findings + verdicts:**
+- **Daily (d1) is complete** for all four — daily backtests are on solid ground.
+- **Index m1 ~97%** — small, mostly early-2021 holes. **Crude/NatGas m1 ~47%** — the continuous
+  front-token m1 backfill covers less than half the sessions the daily data confirms traded.
+- **The gap-detection capability is validated** (it found, and we verified, real holes a naïve
+  bar-count check missed). This is the V2 success criterion.
+- **Likely cause / verdict — Defer the "fix":** much of the missing m1 is probably **SmartAPI
+  history-depth limit**, not a repairable gap (1-min history is shallower than daily, and the
+  commodity continuous token has limited intraday depth). Distinguishing "repairable gap" from
+  "source has no such data" is the next data-sourcing decision (re-pull via `--resume` for the
+  repairable part; the rest points to a vendor — D4). **No new infrastructure needed to learn
+  this** — the platform told us.
+
+**V2 conclusion: ✅ PASS** — completeness is now measurable and known per instrument/timeframe.
+Daily fully usable; intraday m1 usable for indices, partial for commodities.
 
 ---
 
