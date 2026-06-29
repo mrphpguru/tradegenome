@@ -2,12 +2,10 @@
 
 namespace App\Domain\Validation\Services;
 
-use App\Domain\Dataset\DatasetGateway;
-use App\Domain\Dataset\DTOs\DatasetQuery;
 use App\Domain\Dataset\DTOs\TimeWindow;
-use App\Domain\Dataset\Enums\DatasetKind;
-use App\Domain\Dataset\Enums\DataSource;
 use App\Domain\Dataset\Enums\Granularity;
+use App\Domain\MarketData\Consumption\MarketDataRepository;
+use App\Domain\MarketData\Identity\Services\InstrumentRegistry;
 use App\Domain\Validation\DTOs\CostModel;
 use App\Domain\Validation\DTOs\EvaluationReport;
 use App\Domain\Validation\DTOs\OpenPosition;
@@ -28,10 +26,9 @@ use Carbon\CarbonImmutable;
  */
 final class ForwardTestAdvancer
 {
-    private const MCX_FUTURES = ['CRUDEOIL', 'NATURALGAS'];
-
     public function __construct(
-        private readonly DatasetGateway $gateway,
+        private readonly MarketDataRepository $marketData,
+        private readonly InstrumentRegistry $instruments,
         private readonly StrategyEvaluator $evaluator,
         private readonly BacktestEngine $engine,
         private readonly CapitalSimulator $simulator,
@@ -125,13 +122,11 @@ final class ForwardTestAdvancer
      */
     private function candlePoints(ForwardTest $test, CarbonImmutable $from, CarbonImmutable $to, Granularity $granularity): array
     {
-        $read = fn (Granularity $g) => $this->gateway->read(new DatasetQuery(
-            kind: DatasetKind::Candle,
-            instrument: $test->instrument,
-            window: new TimeWindow($from, $to, $g),
-            source: DataSource::SmartApiHistorical,
-            contractExpiry: in_array($test->instrument, self::MCX_FUTURES, true) ? 'front' : '',
-        ))->points;
+        $canonical = $this->instruments->primaryForUnderlying((string) $test->instrument);
+        if ($canonical === null) {
+            return [];
+        }
+        $read = fn (Granularity $g) => $this->marketData->candles($canonical, new TimeWindow($from, $to, $g))->points;
 
         $minutes = $granularity->barLengthMinutes();
         if ($granularity === Granularity::M1 || $minutes === null) {
