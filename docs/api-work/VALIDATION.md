@@ -101,7 +101,13 @@ Use the platform as an end user across complete journeys.
   strategy's own timeframe (m5) rather than the requested granularity — cosmetic, pre-existing in
   the service, logged to the Product Improvement backlog.
 
-### Journeys 2–6 (Replay · MFE/MAE · Journal · Performance · UX) — ⏳ pending
+### Journeys 2–6 — complete. Full results in `V3_PRODUCT_VALIDATION_REPORT.md`.
+- J2 Replay 🟡 PASS WITH OBS · J3 MFE/MAE ❌ FAIL (Finding #2: bypasses warehouse, no values on
+  the synthetic execution set) · J4 Journal 🟡 PASS WITH OBS · J5 Performance 🟡 PASS WITH OBS
+  (Finding #3: read path OOMs on long windows) · J6 UX (Gold not onboarded but traded; synthetic
+  seed data undermines market-data features).
+- **V3 conclusion:** P1 is sound (no regressions); validation exposed consumer-side convergence
+  (MFE/MAE) + read scalability gaps — scheduled to the backlog, not patched mid-validation.
 
 ---
 
