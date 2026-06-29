@@ -45,6 +45,26 @@ final class InstrumentRegistry
         return Instrument::query()->where('canonical_key', $key)->first();
     }
 
+    /**
+     * The primary canonical instrument for an underlying symbol — the one a consumer reads
+     * candles for when it knows only the trader-facing symbol (e.g. an execution's 'NIFTY' /
+     * 'CRUDEOIL'). Prefers the index/spot/equity series, else the continuous future. Returns
+     * null when the underlying isn't onboarded (e.g. a dated future or option symbol), so the
+     * consumer degrades to "no data" rather than guessing.
+     */
+    public function primaryForUnderlying(string $symbol): ?Instrument
+    {
+        $symbol = strtoupper(trim($symbol));
+
+        $matches = Instrument::query()
+            ->where('is_active', true)
+            ->whereHas('underlying', fn ($q) => $q->whereRaw('UPPER(symbol) = ?', [$symbol]))
+            ->get();
+
+        return $matches->first(fn (Instrument $i) => in_array($i->kind, [Instrument::KIND_INDEX, Instrument::KIND_SPOT, Instrument::KIND_EQUITY], true))
+            ?? $matches->first(fn (Instrument $i) => $i->kind === Instrument::KIND_CONTINUOUS_FUTURE);
+    }
+
     /** Idempotent upsert of a canonical instrument by its canonical_key. */
     public function ensure(string $canonicalKey, array $attributes): Instrument
     {
