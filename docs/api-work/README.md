@@ -27,6 +27,10 @@ new source) follows the same rules.
 | [`00_GOALS.md`](00_GOALS.md) | **What are we trying to achieve?** The objective, scope, and success criteria. |
 | [`02_CURRENT_STATE.md`](02_CURRENT_STATE.md) | **Where are we now?** What's built, current coverage, and the bugs found/fixed on 2026-06-28. |
 | [`03_OPEN_DECISIONS.md`](03_OPEN_DECISIONS.md) | **What's blocking?** The owner decisions owed before the next build step. |
+| [`CONSUMER_CONVERGENCE.md`](CONSUMER_CONVERGENCE.md) | **★ Active phase (stabilization).** The roadmap to bring every market-data consumer onto the one canonical read door (`MarketDataRepository`). Per-consumer: current path · canonical path · status · priority · work. |
+| [`VALIDATION.md`](VALIDATION.md) | The V0–V2 validation log (regression, acquisition idempotency, calendar/completeness). |
+| [`V3_PRODUCT_VALIDATION_REPORT.md`](V3_PRODUCT_VALIDATION_REPORT.md) | TradeGenome acceptance testing — six user journeys, PASS/OBS/FAIL, findings + priorities. |
+| [`FINDING_01_strategy_execution_paths.md`](FINDING_01_strategy_execution_paths.md) | Product Validation Finding #1 (RCA + Solution A): one canonical backtest pipeline. |
 | [`01_DATA_SYNC_ARCHITECTURE.md`](01_DATA_SYNC_ARCHITECTURE.md) | *(superseded)* The first, broker-flavoured sync pass. Kept for history; `PLATFORM_ARCHITECTURE.md` wins where they differ. |
 
 > **Note:** `01` was an early, SmartAPI/Neo-centric framing. `PLATFORM_ARCHITECTURE.md`
