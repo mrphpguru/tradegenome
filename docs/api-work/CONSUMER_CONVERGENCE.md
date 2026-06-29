@@ -40,7 +40,7 @@ Three read paths exist today:
 | Consumer | Current read path | Canonical read path | Status | Priority | Remaining work |
 |---|---|---|---|---|---|
 | `ComputeExecutionExcursionAction` (MFE/MAE) | `MarketDataRepository` | `MarketDataRepository` | ✅ **DONE 2026-06-29** | — | Reads warehouse via `InstrumentRegistry::primaryForUnderlying` → repo; on-demand `MarketDataProvider` dependency removed. Validated on real NIFTY exec (MFE 45.45 / MAE −172.75, manually verified). Un-onboarded symbols (dated futures/options) → null (retryable on onboarding). |
-| `LabBacktestService` (backtest, the canonical pipeline) | **A** — `DatasetGateway` by symbol string | `MarketDataRepository` by `Instrument` | 🟡 Partial | **HIGH** | Resolve `Instrument` from scope; read via repo. Proves the door for the most-used consumer. |
+| `LabBacktestService` (backtest, the canonical pipeline) | `MarketDataRepository` | `MarketDataRepository` | ✅ **DONE 2026-06-29** | — | Resolves scope symbol → `Instrument` (`primaryForUnderlying`) → repo; removed `DatasetGateway` dep + hardcoded `MCX_FUTURES`. Real-data validated (#12 NIFTY: 6,375 bars, 33 trades, unchanged). |
 | `ReplayFrameStream` (replay) | **A** — `DatasetGateway` | `MarketDataRepository` | 🟡 Partial | MED | Swap gateway→repo; resolve `Instrument`. |
 | `ForwardTestAdvancer` (forward test) | **A** — `DatasetGateway` | `MarketDataRepository` | 🟡 Partial | MED | Swap; note it ALSO duplicates evaluator selection (Finding #1 · B1). |
 | `TradeInspectorAssembler` (trade inspector) | **A** — `DatasetGateway` | `MarketDataRepository` | 🟡 Partial | MED | Swap. |
@@ -92,10 +92,18 @@ Convergence here means an **option-chain read door** (or an `OptionChainReposito
   assumed to share the warehouse's local convention; a canonical-UTC normalization (D7) is a future
   cross-cutting item, not MFE/MAE-specific.
 
+- **2026-06-29 · LabBacktestService** (backtest, the canonical pipeline). `DatasetGateway` by
+  symbol string → `MarketDataRepository` by canonical `Instrument` (`primaryForUnderlying`).
+  Removed the `DatasetGateway` dependency and the hardcoded `MCX_FUTURES` const (contract
+  resolution now owned by the repository/identity). Added a shared test helper
+  `SeedsCanonicalInstrument` and converged 6 backtest tests onto it. 111 Validation+Lab tests
+  green; real-data unchanged (#12 NIFTY 6,375 bars / 33 trades). Complexity down (one read path,
+  no per-symbol const).
+
 ## Recommended convergence sequence
 
 1. ~~**MFE/MAE → warehouse**~~ ✅ **DONE** (2026-06-29) — Finding #2 closed.
-2. **`LabBacktestService` → repo** (HIGH) — converges the most-used consumer; the reference migration.
+2. ~~**`LabBacktestService` → repo**~~ ✅ **DONE** (2026-06-29) — most-used consumer; reference migration.
 3. **Replay · Forward · TradeInspector** (MED) — the post-trade/analysis loop.
 4. **Chart UIs** (`PriceTerminal`, `CandleBrowser`) (MED) — visible, self-contained.
 5. **Strategy CLIs** (`simulate`/`evaluate`/`signals`) (MED-LOW) — fold onto `LabBacktestService` (also resolves Finding #1 · B2–B4).

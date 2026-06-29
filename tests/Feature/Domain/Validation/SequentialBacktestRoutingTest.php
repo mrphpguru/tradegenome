@@ -12,6 +12,7 @@ use App\Domain\Validation\Models\StrategyDefinition;
 use App\Domain\Validation\Services\LabBacktestService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\MarketData\SeedsCanonicalInstrument;
 use Tests\TestCase;
 
 /**
@@ -22,9 +23,11 @@ use Tests\TestCase;
 class SequentialBacktestRoutingTest extends TestCase
 {
     use RefreshDatabase;
+    use SeedsCanonicalInstrument;
 
     public function test_a_stored_sequential_strategy_backtests_end_to_end(): void
     {
+        $this->seedCanonicalInstrument('NIFTY');
         // Candles that walk the setup: extend → spike-high «rej» → red break below → short → target.
         $rows = [
             [100, 100, 100, 100],

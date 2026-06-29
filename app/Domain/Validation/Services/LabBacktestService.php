@@ -2,12 +2,10 @@
 
 namespace App\Domain\Validation\Services;
 
-use App\Domain\Dataset\DatasetGateway;
-use App\Domain\Dataset\DTOs\DatasetQuery;
 use App\Domain\Dataset\DTOs\TimeWindow;
-use App\Domain\Dataset\Enums\DatasetKind;
-use App\Domain\Dataset\Enums\DataSource;
 use App\Domain\Dataset\Enums\Granularity;
+use App\Domain\MarketData\Consumption\MarketDataRepository;
+use App\Domain\MarketData\Identity\Services\InstrumentRegistry;
 use App\Domain\Validation\DTOs\BacktestReport;
 use App\Domain\Validation\DTOs\BacktestSummary;
 use App\Domain\Validation\DTOs\CostModel;
@@ -30,10 +28,9 @@ use Carbon\CarbonImmutable;
  */
 final class LabBacktestService
 {
-    private const MCX_FUTURES = ['CRUDEOIL', 'NATURALGAS'];
-
     public function __construct(
-        private readonly DatasetGateway $gateway,
+        private readonly MarketDataRepository $marketData,
+        private readonly InstrumentRegistry $instruments,
         private readonly StrategyEvaluator $evaluator,
         private readonly SequenceEvaluator $sequence,
         private readonly BacktestEngine $engine,
@@ -102,13 +99,14 @@ final class LabBacktestService
      */
     private function candlePoints(string $instrument, CarbonImmutable $from, CarbonImmutable $to, Granularity $granularity): array
     {
-        $read = fn (Granularity $g) => $this->gateway->read(new DatasetQuery(
-            kind: DatasetKind::Candle,
-            instrument: $instrument,
-            window: new TimeWindow($from, $to, $g),
-            source: DataSource::SmartApiHistorical,
-            contractExpiry: in_array($instrument, self::MCX_FUTURES, true) ? 'front' : '',
-        ))->points;
+        // Read through the canonical door: resolve the trader-facing symbol to a canonical
+        // Instrument (the repository owns contract resolution — continuous vs spot). An
+        // un-onboarded symbol has no canonical series → no candles.
+        $canonical = $this->instruments->primaryForUnderlying($instrument);
+        if ($canonical === null) {
+            return [];
+        }
+        $read = fn (Granularity $g) => $this->marketData->candles($canonical, new TimeWindow($from, $to, $g))->points;
 
         $minutes = $granularity->barLengthMinutes();
         if ($granularity === Granularity::M1 || $minutes === null) {

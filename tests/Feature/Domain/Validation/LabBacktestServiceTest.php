@@ -9,15 +9,18 @@ use App\Domain\Validation\Models\StrategyDefinition;
 use App\Domain\Validation\Services\LabBacktestService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\MarketData\SeedsCanonicalInstrument;
 use Tests\TestCase;
 
 class LabBacktestServiceTest extends TestCase
 {
     use RefreshDatabase;
+    use SeedsCanonicalInstrument;
 
     /** @param float[] $closes */
     private function seedCloses(array $closes): void
     {
+        $this->seedCanonicalInstrument('NIFTY');
         $ts = CarbonImmutable::parse('2026-05-14 09:15:00');
         foreach ($closes as $c) {
             MarketCandle::create([
