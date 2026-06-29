@@ -5,7 +5,9 @@
 > Its purpose is to eliminate one-off onboarding decisions that become architectural
 > inconsistencies. `market:onboard` should follow this policy by default.
 >
-> Status: **proposed — awaiting CTO agreement.** No futures onboarding until agreed.
+> Status: **GOVERNING DOCUMENT** for all market-data work (CTO-requested additions complete
+> 2026-06-29: Consumer Matrix §7, Lifecycle & Retention §8, Research-vs-Execution §9, Coverage
+> Roadmap §10). Onboarding follows §5 by default; deviations must amend this doc.
 
 ---
 
@@ -126,7 +128,67 @@ expectations, and providers — no per-instrument judgement calls.
 - Options (NIFTY/commodity) → not yet captured = a **gap only if MSC is active** (live-capture, forward-only).
 - No global/forex/crypto = policy-correct (vendor-gated).
 
-## 7. Open decisions this policy surfaces
+## 7. Consumer Matrix — who consumes each data level
+
+Every consumer reads through the canonical door (`MarketDataRepository` for candles; the
+option-chain read surface for chains) — never a provider.
+
+| Data level | Consuming features | Read via |
+|---|---|---|
+| Underlying (identity) | every feature (the universal join key) | `instruments.id` |
+| **Spot candles** | Strategy Lab · Backtest · Forward Test · Replay · MFE/MAE · Journal charts · Scanner · AI · Behavioral Analytics | `MarketDataRepository` |
+| **Continuous Future candles** | (same as Spot — the tradeable series for commodities) | `MarketDataRepository` |
+| **Per-expiry Future candles** | Execution-accurate backtest · rollover/basis analysis · live-trade reconciliation (future) | `MarketDataRepository` |
+| **Options (chain/OI)** | Market Structure Coach (OI/PCR/walls) · option-strategy validation · Greeks (future) | option-chain read surface |
+
+If a consumer needs a level we don't yet collect, that is an **onboarding/policy** action (add the
+level per §5), never a new read path.
+
+## 8. Data Lifecycle & Retention Policy
+
+| Data type | Cadence | Retention | Tier / rule |
+|---|---|---|---|
+| **Candles** (`market_candles`) | 1-min base | **permanent, append-only, never purged** | historical is a strategic asset; 1-min is the SSOT, higher TFs **resampled on read** |
+| **Continuous-future candles** | derived | permanent, but **reproducible** from per-expiry | derived series — re-derivable on roll-rule change |
+| **Indicators** (RSI/EMA/VWAP…) | — | **never stored** | always computed on read |
+| **Option-chain snapshots** | 5-min (live) | fine-grained for **N days**, then **roll up** (15-min/EOD) | controls warehouse size; rollup policy defined when capture scales |
+| **Live quotes** | real-time | **ephemeral** (not persisted as history) | UI/alerts only |
+| **Ticks** (future) | stream | **never written raw to MySQL**; aggregated → 1-min candles | per north-star; raw ticks only if a feature needs them — partitioned, short retention |
+| **Sync audit** (`sync_runs`, `data_gaps`) | per run | retained (operational history) | the platform's memory of what happened |
+
+**Principle:** persist *facts* (candles, snapshots) and *audit*; never persist *derivations*
+(indicators) or *firehose* (ticks/quotes) as history.
+
+## 9. Research vs Execution Series (conceptual guide for product developers)
+
+Two distinct **uses** of a price series — developers must pick the right one:
+
+| | **Research series** | **Execution series** |
+|---|---|---|
+| Question | "what *could* have happened?" | "what *actually* happened / will happen?" |
+| Series | **Spot** (index) / **Continuous Future** (commodity) | **Per-expiry Future** (the real contract traded) |
+| Priorities | continuity + depth; approximation OK (stitch/back-adjust) | exactness; the actual contract, no approximation |
+| Used by | Strategy Lab, Backtest, Forward Test, Scanner, AI research | Live trading, execution-accurate Replay, P&L reconciliation, MFE/MAE on real executions |
+
+**Rules:** backtests/research **default to the Research series**. Anything tied to a *real trade*
+(MFE/MAE on a closed execution, live reconciliation) uses the **Execution series** — the execution's
+actual instrument — and falls back to the Research proxy only when the real contract isn't held,
+**flagged as a proxy**. This keeps "research convenience" from contaminating "execution truth".
+
+## 10. Market Coverage Roadmap (Indian → Global → Forex → Crypto)
+
+| Phase | Scope | Provider | Gate |
+|---|---|---|---|
+| **1 (now)** | Indian Index spot (NIFTY/BANKNIFTY/SENSEX) + Indian Commodity continuous (CRUDE/NATGAS/GOLD/SILVER/COPPER) | SmartAPI | ✅ shipped |
+| **2** | Indian Options live capture (MSC) + prospective per-expiry futures | Kotak Neo (chain) / SmartAPI fwd | MSC activation |
+| **3** | Global Commodities (COMEX gold, Brent/WTI, Henry Hub) | Vendor | **D4** (licence) |
+| **4** | Forex — INR pairs (SmartAPI CDS) then global spot | SmartAPI / Vendor | partial now; global = D4 |
+| **5** | Crypto (spot + perpetual, 24/7) | Crypto exchange/vendor | D4 |
+
+Each phase is **config + (for non-India) one provider adapter + a data licence** — no platform
+redesign. The roadmap order reflects data availability and product priority, not architectural effort.
+
+## 11. Open decisions this policy surfaces
 - **D4 (vendor):** the single gate for retroactive per-expiry + global/forex/crypto. Until taken, those stay "Future".
 - **Options capture scope:** which underlyings get live option-chain capture (ties to MSC activation).
 - **Index futures default:** confirm Continuous Future stays *Optional* for indices (P3), i.e. spot-only remains the index default.
