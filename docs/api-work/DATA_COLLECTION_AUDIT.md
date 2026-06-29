@@ -96,10 +96,14 @@ multi-provider, CSV, live→candle) are the missing ~60% of this sprint.
 
 ## Path to 100% (build order — Acquisition Plane first)
 
-1. **`watch_set` config table** + drive `backfill-history`/sync from it; kill hardcoded instrument lists. *(~1d — unblocks config-only onboarding)*
-2. **`sync_checkpoints` + `sync_runs`** + wire into backfill/sync (durable resume + audit). *(~1.5d)*
-3. **`market:sync-candles`** — daily rolling re-pull over the watch-set (the continuation loop). *(~1d)*
-4. **`data_gaps` + `market:gap-scan` + `market:gap-repair`** (calendar-driven detect + refetch). *(~2.5d)*
+> **Milestone A ✅ SHIPPED 2026-06-29** (items 1–3) — see `MILESTONE_A_ACQUISITION_BACKBONE.md`.
+> The acquisition backbone (watch_set + checkpoints + runs + `market:sync-candles` + `watch:onboard`)
+> is live, provider-agnostic, real-data validated. 5 engine tests + real NIFTY sync.
+
+1. ~~**`watch_set` config table**~~ ✅ — config-driven sync units; `watch:onboard` adds by config.
+2. ~~**`sync_checkpoints` + `sync_runs`**~~ ✅ — durable progress SSOT + per-attempt audit.
+3. ~~**`market:sync-candles`**~~ ✅ — canonical entry point; checkpoint-driven, bounded, idempotent.
+4. **`data_gaps` + `market:gap-scan` + `market:gap-repair`** (calendar-driven detect + refetch). *(~2.5d)* ← **next**
 5. **Provider capability registry + `MarketDataProviderInterface` routing** — the seam for any new source. *(~2–3d)*
 6. **`CsvCandleProvider`** + import surface; **Bhavcopy→candle** EOD path. *(~2d)*
 7. **Live→candle writer** (tick/quote → minute candle → `market_candles`, one continuous history). *(~2–3d)*
