@@ -13,6 +13,7 @@ enum DataSource: string
     case SmartApiHistorical = 'smartapi_historical';
     case KotakLive          = 'kotak_live';
     case Bhavcopy           = 'bhavcopy';
+    case Csv                = 'csv';
     case Derived            = 'derived';
     case Seed               = 'seed';
 
