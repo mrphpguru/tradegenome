@@ -1,0 +1,77 @@
+<?php
+
+namespace App\Domain\MarketData\Identity\Services;
+
+use App\Domain\MarketData\Identity\Models\Instrument;
+
+/**
+ * Canonical instrument resolution + the bridge to the legacy candle store.
+ *
+ * P1 is additive: `market_candles` still keys on the legacy (instrument string,
+ * contract_expiry) pair. This registry owns the single mapping between a canonical
+ * Instrument and that legacy key, so the new read facade (MarketDataRepository) returns
+ * exactly the same rows the old readers did — preserving all existing business logic.
+ *
+ * Legacy storage convention (unchanged by P1):
+ *   index/spot          → (UNDERLYING, '')
+ *   continuous_future   → (UNDERLYING, null)   // null = no contract filter: read the series as
+ *                                              //        currently stored. P2 relabels to 'front'.
+ *   dated future        → (UNDERLYING, 'YYYY-MM-DD')
+ */
+final class InstrumentRegistry
+{
+    /** Stable identity string, e.g. "NSE_FO|NIFTY|spot", "MCX_FUT|CRUDEOIL|continuous". */
+    public function canonicalKey(
+        string $segmentCode,
+        string $underlyingSymbol,
+        string $kind,
+        ?string $expiry = null,
+        ?string $strike = null,
+        ?string $optionType = null,
+    ): string {
+        $tail = match ($kind) {
+            Instrument::KIND_CONTINUOUS_FUTURE => 'continuous',
+            Instrument::KIND_FUTURE => (string) $expiry,
+            Instrument::KIND_OPTION => "{$expiry}|{$strike}|{$optionType}",
+            Instrument::KIND_SPOT, Instrument::KIND_INDEX => 'spot',
+            default => $kind,
+        };
+
+        return strtoupper($segmentCode).'|'.strtoupper($underlyingSymbol).'|'.$tail;
+    }
+
+    public function findByCanonicalKey(string $key): ?Instrument
+    {
+        return Instrument::query()->where('canonical_key', $key)->first();
+    }
+
+    /** Idempotent upsert of a canonical instrument by its canonical_key. */
+    public function ensure(string $canonicalKey, array $attributes): Instrument
+    {
+        return Instrument::query()->updateOrCreate(
+            ['canonical_key' => $canonicalKey],
+            $attributes + ['canonical_key' => $canonicalKey],
+        );
+    }
+
+    /**
+     * The legacy (market_candles) storage key for a canonical instrument. `contract_expiry`
+     * is nullable: null means "no contract filter" — used for the continuous series in P1,
+     * which reads the rows exactly as currently stored (P2 introduces an explicit 'front'
+     * label). The reader treats null as "don't filter on contract_expiry".
+     *
+     * @return array{instrument: string, contract_expiry: ?string}
+     */
+    public function legacyStorageKey(Instrument $instrument): array
+    {
+        $underlying = strtoupper((string) ($instrument->underlying?->symbol ?? $instrument->symbol));
+
+        $contractExpiry = match ($instrument->kind) {
+            Instrument::KIND_CONTINUOUS_FUTURE => null, // read the continuous series as stored (P2 → 'front')
+            Instrument::KIND_FUTURE => optional($instrument->expiry_date)->toDateString(),
+            default => '', // spot / index
+        };
+
+        return ['instrument' => $underlying, 'contract_expiry' => $contractExpiry];
+    }
+}
