@@ -39,19 +39,33 @@ Schedule::command('feed:ensure')
     ->withoutOverlapping()
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
 
-// MD-2 forward option-chain capture: every 5 min on weekdays across the union of
+// MD-2 forward option-chain capture: every minute on weekdays across the union of
 // NSE + MCX hours (the command gates each underlying to its own session). Gated by
 // config so it stays dormant until MARKETDATA_CAPTURE_ENABLED=true. No overlap.
-// withoutOverlapping(5): the lock auto-expires after 5 min so a run killed
+// withoutOverlapping(2): the lock auto-expires after 2 min so a run killed
 // mid-capture (e.g. the dev stack's --kill-others teardown) can't orphan the lock
-// and silently block every later cycle for 24h. The capture itself takes seconds.
+// and silently block every later cycle. The capture itself takes seconds. Cadence is
+// 1 min (config marketdata.capture.cadence_minutes); the completeness scorer reads the
+// same constant, so the two never drift.
 Schedule::command('market:capture-chains')
     ->weekdays()
-    ->everyFiveMinutes()
+    ->everyMinute()
     ->between('09:00', '23:35')
     ->timezone('Asia/Kolkata')
-    ->withoutOverlapping(5)
+    ->withoutOverlapping(2)
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
+
+// Intraday capture watchdog: during market hours, alert the moment an OPEN market goes stale
+// on live capture — intraday OI is non-backfillable, so a gap must be caught while the session
+// is still open. MCX is critical (no EOD bhavcopy net). Runs every 3 min and re-alerts while a
+// problem persists (intentional for a data-loss event). Gated by capture + watchdog enable flags.
+Schedule::command('capture:watchdog')
+    ->weekdays()
+    ->everyThreeMinutes()
+    ->between('09:00', '23:35')
+    ->timezone('Asia/Kolkata')
+    ->withoutOverlapping()
+    ->when(fn () => (bool) config('marketdata.capture.enabled') && (bool) config('marketdata.capture.watchdog.enabled', true));
 
 // MD-3 Phase 2: store a commentary snapshot every 15 min for replay/validation.
 // Idempotent per latest capture; follows the same enable flag + market window.
@@ -80,6 +94,18 @@ Schedule::command('market:detect-patterns')
 Schedule::command('capture:completeness')
     ->weekdays()
     ->dailyAt('23:58')
+    ->timezone('Asia/Kolkata')
+    ->withoutOverlapping()
+    ->when(fn () => (bool) config('marketdata.capture.enabled'));
+
+// EOD OI safety net: every evening re-pull the trailing week's exchange bhavcopy so any
+// day the live feed missed is recovered from the authoritative EOD source. Idempotent
+// (existing captures are skipped), so the rolling 7-day window self-heals a transient
+// outage with no bookkeeping. NSE/BSE only in practice — MCX bhavcopy is bot-blocked, so
+// MCX leans on the live Kotak→SmartAPI failover above. Runs after NSE/BSE files settle.
+Schedule::command('market:backfill-bhavcopy')
+    ->weekdays()
+    ->dailyAt('20:00')
     ->timezone('Asia/Kolkata')
     ->withoutOverlapping()
     ->when(fn () => (bool) config('marketdata.capture.enabled'));

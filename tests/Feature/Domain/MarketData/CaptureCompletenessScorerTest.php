@@ -16,6 +16,10 @@ class CaptureCompletenessScorerTest extends TestCase
 
     private function scorer(): CaptureCompletenessScorer
     {
+        // The fixtures below are spaced at 5-min slots; pin the cadence so these assertions
+        // stay cadence-explicit and independent of the production default (now 1 min).
+        config(['marketdata.capture.cadence_minutes' => 5]);
+
         return new CaptureCompletenessScorer(new MarketSession);
     }
 
@@ -97,6 +101,20 @@ class CaptureCompletenessScorerTest extends TestCase
         $this->assertSame(175, $score->actualSlots);
         $this->assertSame(1.0, $score->score);
         $this->assertTrue($score->healthy);
+    }
+
+    public function test_expected_slots_follow_configured_cadence(): void
+    {
+        // Same NSE session (09:15–15:30 → 375 min) at 1-min cadence → 376 expected slots.
+        config(['marketdata.capture.cadence_minutes' => 1]);
+        $day = CarbonImmutable::parse('2026-06-12 00:00:00', 'Asia/Kolkata');
+
+        $score = (new CaptureCompletenessScorer(new MarketSession))->scoreUnderlying(
+            ['name' => 'NIFTY', 'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse'],
+            $day,
+        );
+
+        $this->assertSame(376, $score->expectedSlots);
     }
 
     public function test_score_day_returns_one_per_configured_underlying(): void
