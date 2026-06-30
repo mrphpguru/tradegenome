@@ -2,7 +2,25 @@
 
 ## 1. Vision Statement
 
-TradeGenome is an AI-powered trading intelligence platform that transforms how retail and semi-professional traders learn from their own behavior. By combining a structured trade journal with strategy versioning, execution tracking, and AI-driven mistake detection, TradeGenome turns raw trading activity into a personalized "trading DNA" — revealing patterns, biases, and opportunities that traders cannot see on their own.
+TradeGenome is a trading-strategy **lifecycle and intelligence platform** for retail and
+semi-professional traders. It serves **two co-equal purposes**:
+
+1. **Systematic track — validate before you risk capital.** Build a strategy, **backtest**
+   it on historical data, **forward / paper-test** it in the live market, **compare**
+   backtest vs reality, and — once it has earned trust — **automate and deploy it to a
+   broker**. Powered by a provider-independent market-data layer (Indian markets first,
+   global to follow).
+
+2. **Discretionary track — learn from your own behavior.** A structured trade journal with
+   strategy versioning, execution-lifecycle tracking, and descriptive behavioral analysis
+   that turns a trader's own activity into a personalized "trading DNA" — revealing patterns
+   and biases they cannot see on their own.
+
+The two tracks share one spine: **market data, the execution lifecycle, and analytics.**
+One load-bearing rule keeps them honest: the **systematic track is allowed to be
+prescriptive** (a backtest exists to *judge* a strategy — "deploy / do not deploy"); the
+**discretionary / behavioral track stays descriptive** (it reflects; it never tells you what
+to do). That descriptive↔prescriptive line is enforced **per-surface**, not globally.
 
 ## 2. Target Users
 
@@ -23,11 +41,17 @@ TradeGenome is an AI-powered trading intelligence platform that transforms how r
 
 ## 4. Unique Selling Proposition
 
-> **"Your trading DNA, decoded."**
+> **"Validate your edge. Decode your behavior."**
 
-TradeGenome is the only platform that unifies **strategy versioning**, **execution lifecycle tracking** (plan → open → legs → close), and **AI behavioral analysis** into a single system — purpose-built for Indian and global market traders.
+TradeGenome unifies two things most tools keep separate: a **strategy-validation pipeline**
+(backtest → paper / forward-test → compare → automate → deploy to broker) and
+**execution-lifecycle behavioral analysis** (plan → open → legs → close, with descriptive
+"trading DNA" insight) — purpose-built for Indian markets first, global next.
 
 Key differentiators:
+- **Closed validation loop** — the *same* strategy definition drives the backtest, the
+  paper / forward test, and the eventual live deployment, so "backtest vs reality" is a true
+  apples-to-apples comparison inside one system, not two disconnected tools.
 - **Strategy Versioning** — Track rule changes over time; know exactly which version of your strategy produced which results.
 - **Execution State Machine** — Not just "buy/sell" logs, but a full lifecycle: planned → opened → legs added → closed/abandoned, with guard rails preventing invalid transitions.
 - **AI Mistake Detection** — Automated pattern recognition: revenge trading, oversizing, ignoring stops, session-inappropriate entries.
