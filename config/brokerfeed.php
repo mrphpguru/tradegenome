@@ -65,11 +65,15 @@ return [
     */
 
     'smartapi' => [
-        'base'        => env('SMARTAPI_BASE', 'https://apiconnect.angelbroking.com'),
-        'api_key'     => env('SMARTAPI_CLIENT_ID'),   // X-PrivateKey from the SmartAPI app
-        // Angel issues a separate key per app type; the Historical Data API (getCandleData,
-        // MFE-2) needs its own. Falls back to api_key when unset.
+        // Angel One's current API host. The legacy apiconnect.angelbroking.com authenticates
+        // login but the market/historical endpoints reject it — use apiconnect.angelone.in.
+        'base'        => env('SMARTAPI_BASE', 'https://apiconnect.angelone.in'),
+        'api_key'     => env('SMARTAPI_CLIENT_ID'),   // X-PrivateKey for the trading/connect app
+        // Angel binds market-feed + historical entitlement to the app key used AT LOGIN; the
+        // trading key is rejected ("Invalid API Key"). One "data" app key serves both — set it
+        // here; market_api_key falls back to it, and both fall back to api_key when unset.
         'historical_api_key' => env('SMARTAPI_HISTORICAL_API_KEY'),
+        'market_api_key'     => env('SMARTAPI_MARKET_API_KEY'),
         'client_code' => env('SMARTAPI_CLIENT_CODE'),
         'mpin'        => env('SMARTAPI_MPIN'),
         'totp_secret' => env('SMARTAPI_TOTP_SECRET'),

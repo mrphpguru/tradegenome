@@ -77,7 +77,7 @@ final class SmartApiQuoteProvider implements MarketQuoteProvider
     {
         for ($attempt = 1; $attempt <= 2; $attempt++) {
             try {
-                $data = $this->client->getMarketData($this->jwt(), 'FULL', $exchangeTokens);
+                $data = $this->client->getMarketData($this->jwt(), 'FULL', $exchangeTokens, $this->config->marketKey());
 
                 return (array) ($data['fetched'] ?? []);
             } catch (Throwable $e) {
@@ -101,7 +101,9 @@ final class SmartApiQuoteProvider implements MarketQuoteProvider
             return $this->jwt;
         }
 
-        $data = $this->client->loginByPassword($this->totp->generate($this->config->totpSecret));
+        // Log in with the data key so the session is entitled for Market Data (the trading
+        // key authenticates but the quote endpoint rejects it as "Invalid API Key").
+        $data = $this->client->loginByPassword($this->totp->generate($this->config->totpSecret), $this->config->marketKey());
 
         return $this->jwt = (string) ($data['jwtToken'] ?? '');
     }

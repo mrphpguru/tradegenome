@@ -18,6 +18,7 @@ final readonly class SmartApiConfig
         public string $publicIp,
         public string $mac,
         public string $historicalApiKey = '',
+        public string $marketApiKey = '',
     ) {}
 
     public static function fromConfig(): self
@@ -35,6 +36,7 @@ final readonly class SmartApiConfig
             publicIp: (string) ($ctx['public_ip'] ?? '127.0.0.1'),
             mac: (string) ($ctx['mac'] ?? '00:00:00:00:00:00'),
             historicalApiKey: (string) ($api['historical_api_key'] ?? ''),
+            marketApiKey: (string) ($api['market_api_key'] ?? ''),
         );
     }
 
@@ -42,5 +44,16 @@ final readonly class SmartApiConfig
     public function historicalKey(): string
     {
         return $this->historicalApiKey !== '' ? $this->historicalApiKey : $this->apiKey;
+    }
+
+    /**
+     * X-PrivateKey for the Market Data API. Angel binds market-feed (and historical)
+     * entitlement to the app key used AT LOGIN — the trading/connect key is rejected with
+     * "Invalid API Key". One "data" key serves both market + historical, so this defaults to
+     * the historical (data) key; an explicit market_api_key overrides only if you split them.
+     */
+    public function marketKey(): string
+    {
+        return $this->marketApiKey !== '' ? $this->marketApiKey : $this->historicalKey();
     }
 }

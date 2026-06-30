@@ -125,9 +125,11 @@ final class SmartApiClient
      * @param  array<string, array<int, string>>  $exchangeTokens
      * @return array<string, mixed>
      */
-    public function getMarketData(string $jwtToken, string $mode, array $exchangeTokens): array
+    public function getMarketData(string $jwtToken, string $mode, array $exchangeTokens, ?string $privateKey = null): array
     {
-        $response = Http::withHeaders($this->authHeaders($jwtToken))
+        // Market Data is entitled to the data app key (which may differ from the login key),
+        // so it carries its own X-PrivateKey — same arrangement as getCandleData.
+        $response = Http::withHeaders($this->authHeaders($jwtToken, $privateKey))
             ->timeout(self::TIMEOUT)
             ->post($this->url('/rest/secure/angelbroking/market/v1/quote/'), [
                 'mode'           => $mode,
