@@ -1,12 +1,13 @@
-CTO Verdict
+The current implementation is acceptable as a temporary state, but it is not the target architecture.
 
-I would ratify this policy after making four additions:
+The target architecture is:
 
-Consumer Matrix (who consumes each data level).
-Data Lifecycle & Retention Policy (especially for future live/tick data).
-Research vs Execution Series (a conceptual distinction for product developers).
-Market Coverage Roadmap (Indian → Global Commodities → Forex → Crypto).
+Live market data continuously builds and stores 1-minute candles during market hours.
+Neo is the primary live source; SmartAPI is the automatic fallback.
+Every completed minute is immediately available in market_candles.
+After market close, historical APIs are used only to verify and repair the day's data, never as the primary source.
+Historical reconciliation certifies the warehouse and fills any missed candles caused by outages or provider failures.
 
-Notice that none of these change your database, acquisition engine, or onboarding flow. They simply make the policy more complete and align it with TradeGenome's long-term product vision.
+This ensures Strategy Lab, Forward Testing, Replay, AI, and future Live Trading all consume the same continuously updated canonical candle store.
 
-Once those additions are made, I would consider MARKET_DATA_POLICY.md to be the governing architectural document for all future market data work.
+That architecture is consistent with the "Zero Data Loss" goal you've been building toward. Historical APIs become the verification layer, while live data becomes the primary ingestion layer.
