@@ -24,6 +24,7 @@ class CaptureCompletenessCommandTest extends TestCase
 
     public function test_persists_a_rollup_row_per_underlying_and_is_idempotent(): void
     {
+        config(['marketdata.capture.cadence_minutes' => 1]); // NSE 375 min → 376 expected slots
         $day = CarbonImmutable::parse('2026-06-12', 'Asia/Kolkata'); // Friday
 
         $this->capture('NIFTY', $day->setTime(9, 15));
@@ -41,7 +42,7 @@ class CaptureCompletenessCommandTest extends TestCase
 
         $nifty = CaptureCompletenessDaily::where('underlying', 'NIFTY')->firstOrFail();
         $this->assertSame(2, $nifty->actual_slots);
-        $this->assertSame(76, $nifty->expected_slots);
+        $this->assertSame(376, $nifty->expected_slots);
         $this->assertTrue($nifty->baseline_present);
         $this->assertFalse($nifty->healthy);
 

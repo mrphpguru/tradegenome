@@ -12,20 +12,24 @@ use Illuminate\Support\Collection;
  * Scores forward option-chain capture completeness per (underlying, trading day) for
  * MSC-0 Gate 0. Derive-on-read over option_chain_captures — no new read-path state.
  *
- * "Expected" = the theoretical count of 5-min capture slots across the underlying's
- * session window (the live scheduler runs `market:capture-chains` every 5 min). "Actual" =
- * the distinct 5-min slots actually written (IST-bucketed, dedup-safe against a manual
- * --force re-run inside the same slot). Exchange holidays are not modelled (MarketSession
- * limitation), so a holiday scores ~0 — the caller iterates trading days only.
+ * "Expected" = the theoretical count of capture slots across the underlying's session window
+ * at the configured cadence (the live scheduler runs `market:capture-chains` at that cadence).
+ * "Actual" = the distinct cadence slots actually written (IST-bucketed, dedup-safe against a
+ * manual --force re-run inside the same slot). Exchange holidays are not modelled
+ * (MarketSession limitation), so a holiday scores ~0 — the caller iterates trading days only.
  */
 final class CaptureCompletenessScorer
 {
     /** A trading day at/above this fraction of expected slots, baseline frozen, no failures. */
     public const HEALTHY_SCORE = 0.95;
 
-    private const CADENCE_MINUTES = 5;
+    private readonly int $cadenceMinutes;
 
-    public function __construct(private readonly MarketSession $session) {}
+    public function __construct(private readonly MarketSession $session)
+    {
+        // Lockstep with the scheduler; min 1 so the slot math can't divide by zero.
+        $this->cadenceMinutes = max(1, (int) config('marketdata.capture.cadence_minutes', 5));
+    }
 
     /**
      * Score every configured underlying for one date.
@@ -52,12 +56,14 @@ final class CaptureCompletenessScorer
         $tradeDate = $startIst->toDateString();
 
         $minutes = $this->session->sessionMinutes($sessionKey) ?? 0;
-        $expected = $minutes > 0 ? intdiv($minutes, self::CADENCE_MINUTES) + 1 : 0;
+        $expected = $minutes > 0 ? intdiv($minutes, $this->cadenceMinutes) + 1 : 0;
 
         // whereBetween on instants is timezone-correct regardless of DB storage tz.
+        // Any live provider counts toward continuity (kotak | smartapi); only the EOD
+        // bhavcopy backfill is excluded — it isn't a forward 5-min/1-min slot.
         $captures = OptionChainCapture::query()
             ->where('underlying', $name)
-            ->where('source', 'kotak')
+            ->where('source', '!=', 'bhavcopy')
             ->whereBetween('captured_at', [$startIst, $endIst])
             ->get(['captured_at', 'status', 'leg_count']);
 
@@ -96,13 +102,13 @@ final class CaptureCompletenessScorer
         );
     }
 
-    /** IST 5-min slot key so a duplicate capture inside one slot counts once. */
+    /** IST cadence-slot key so duplicate captures inside one slot count once. */
     private function slotKey(CarbonImmutable $at): string
     {
         $ist = $at->setTimezone('Asia/Kolkata');
 
         return $ist->startOfMinute()
-            ->subMinutes($ist->minute % self::CADENCE_MINUTES)
+            ->subMinutes($ist->minute % $this->cadenceMinutes)
             ->format('Y-m-d H:i');
     }
 }

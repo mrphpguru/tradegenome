@@ -48,4 +48,26 @@ final class MarketSession
         return (int) CarbonImmutable::createFromFormat('H:i', $open)
             ->diffInMinutes(CarbonImmutable::createFromFormat('H:i', $close));
     }
+
+    /**
+     * Minutes elapsed since this session opened today, or null if the market is closed /
+     * weekend / unknown key. Lets a monitor wait until a session has been open long enough
+     * before judging capture staleness, so it doesn't false-alarm right at the bell.
+     */
+    public function minutesSinceOpen(string $session, ?CarbonImmutable $now = null): ?int
+    {
+        $window = self::WINDOWS[$session] ?? null;
+        if ($window === null) {
+            return null;
+        }
+
+        $now = ($now ?? CarbonImmutable::now())->setTimezone('Asia/Kolkata');
+        if (! $this->isOpen($session, $now)) {
+            return null;
+        }
+
+        [$h, $m] = array_map('intval', explode(':', $window[0]));
+
+        return (int) $now->setTime($h, $m)->diffInMinutes($now);
+    }
 }

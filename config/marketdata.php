@@ -27,6 +27,22 @@ return [
         'enabled'    => env('MARKETDATA_CAPTURE_ENABLED', false),
         'chunk_size' => env('MARKETDATA_CAPTURE_CHUNK', 50), // legs per sidecar /quotes call
 
+        // Forward-capture cadence. The scheduler runs market:capture-chains at this rate and
+        // the completeness scorer derives expected slots from it — keep them in lockstep.
+        'cadence_minutes' => (int) env('MARKETDATA_CAPTURE_CADENCE_MIN', 1),
+
+        // Intraday watchdog (capture:watchdog). Alerts when an OPEN market goes stale on live
+        // capture, while the session is still open (intraday OI is non-backfillable). MCX is
+        // critical — no EOD bhavcopy net — so it gets a tighter threshold + 'critical' severity.
+        // Set webhook_url (Slack/Discord-compatible) to receive pushes; empty = log only.
+        'watchdog' => [
+            'enabled'                      => (bool) env('MARKETDATA_WATCHDOG_ENABLED', true),
+            'stale_after_minutes'          => (int) env('MARKETDATA_WATCHDOG_STALE_MIN', 3),
+            'critical_stale_after_minutes' => (int) env('MARKETDATA_WATCHDOG_CRIT_STALE_MIN', 2),
+            'critical_segments'            => ['mcx_fo'],
+            'webhook_url'                  => (string) env('MARKETDATA_WATCHDOG_WEBHOOK', ''),
+        ],
+
         // Tracked underlyings. fut = [segment, instrument_type] for the ATM reference;
         // opt = option segment; session = market-hours window key (see Services\MarketSession).
         // MSC-0 Workstream 1 watch-list. The approved MSC-0 set is NIFTY, BANKNIFTY,
@@ -113,6 +129,26 @@ return [
     */
     'candle' => [
         'provider' => env('MARKETDATA_CANDLE_PROVIDER', 'fake'), // fake | smartapi
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Greeks / IV (derive-on-read — OptionGreeksCalculator, Black-76)
+    |--------------------------------------------------------------------------
+    | IV + greeks are NOT stored; they are recomputed from captured option LTPs + the
+    | front-future reference, so a re-tuned rate/model re-derives historical captures
+    | cleanly. risk_free_rate is the India T-bill ballpark (tune as needed). expiry_close
+    | resolves an expiry DATE to the session-close instant per exchange segment (IST), which
+    | sets the time-to-expiry; commodities settle late, indices at 15:30.
+    */
+    'greeks' => [
+        'risk_free_rate'    => (float) env('MARKETDATA_RISK_FREE_RATE', 0.065),
+        'min_year_fraction' => 1e-5,
+        'expiry_close' => [
+            'nse_fo' => '15:30',
+            'bse_fo' => '15:30',
+            'mcx_fo' => '23:30',
+        ],
     ],
 
     /*

@@ -16,15 +16,17 @@ return [
     |--------------------------------------------------------------------------
     | Feed provider priority (warm-up + future quote failover)
     |--------------------------------------------------------------------------
-    | Ordered list the warm-up (`feed:ensure`) brings up before market open and
-    | that the planned FailoverQuoteProvider will try in turn — first that
-    | connects is primary, so capture survives one provider being down. Defaults
-    | to just the active provider. Set e.g. BROKER_FEED_PROVIDERS=kotakneo,smartapi
-    | on the capture host. Unconfigured providers are skipped, not failed.
+    | Ordered list the warm-up (`feed:ensure`) brings up before market open and the
+    | order option-chain capture fails over through (OptionChainCaptureService): the
+    | first provider that returns a non-failed board wins that slot, so a missed slot
+    | on one feed is filled by the next IN THE SAME CYCLE. Default = Kotak master →
+    | SmartAPI failover (both give live quotes); override per host with
+    | BROKER_FEED_PROVIDERS=… A provider that can't fill just fails its attempt and we
+    | fail over — never a hard error.
     */
     'providers' => array_values(array_unique(array_filter(array_map(
         'trim',
-        explode(',', (string) env('BROKER_FEED_PROVIDERS', (string) env('BROKER_FEED_DEFAULT', 'smartapi'))),
+        explode(',', (string) env('BROKER_FEED_PROVIDERS', 'kotakneo,smartapi')),
     )))),
 
     /*
