@@ -1,5 +1,24 @@
 # Active focus — Strategy Lab · discretionary-strategy authoring (Phase 3 polish)
 
+## Product direction (reconciled 2026-06-30)
+
+TradeGenome is **two co-equal products** sharing one data / execution / analytics spine
+(canonical: `PRODUCT_VISION.md` §1):
+
+- **Systematic track** — build → **backtest** → **paper / forward-test** → **compare** →
+  (endgame) **automate & deploy to broker**. Market data **India-first, global later**.
+- **Discretionary track** — journal, execution review, descriptive behavioral insight
+  (MSC / "trading DNA"). Stays **descriptive**; the systematic track is allowed to be
+  **prescriptive** (`DeployVerdict` etc. are correct, not invariant breaches — the
+  forbidden-vocabulary guard governs the *behavioral* surfaces, not the Strategy Lab).
+
+**Near-term focus: harden the validation loop** (backtest → paper → compare) — data quality,
+MFE/MAE, honest verdicts — before pushing on global data or broker automation. The Strategy
+Lab · Phase 3 work below *is* that focus and is correctly aligned. (The earlier "deviation"
+concern was the docs lagging the code, now reconciled.)
+
+---
+
 > MSC Validation Day 1 is **paused**. On 2026-06-27, while trying to encode a real
 > discretionary strategy (Short NIFTY · 5m · EMA-5 rejection-candle setup), the current
 > Rules page proved to be the wrong abstraction. The architecture review and design of
