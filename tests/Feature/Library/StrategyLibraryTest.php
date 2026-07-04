@@ -558,7 +558,7 @@ class StrategyLibraryTest extends TestCase
         ]);
 
         Livewire::test(StrategyLibraryDetail::class, ['strategy' => $house])
-            ->assertSee('The setup at a glance')
+            ->assertSee('Learn this strategy')   // the diagram now lives in the combined media hub
             ->assertSeeHtml('<svg')
             ->assertSee('break of mother high');
     }
@@ -569,7 +569,7 @@ class StrategyLibraryTest extends TestCase
         $house = $this->houseEntry('No Diagram', ['family' => ExecutionFamily::SystematicSingle->value]);
 
         Livewire::test(StrategyLibraryDetail::class, ['strategy' => $house])
-            ->assertDontSee('The setup at a glance');
+            ->assertDontSee('Learn this strategy');   // no diagram and no assets → no media hub
     }
 
     public function test_related_strategies_link_to_their_library_entries(): void
@@ -625,7 +625,7 @@ class StrategyLibraryTest extends TestCase
         ]);
 
         Livewire::test(StrategyLibraryDetail::class, ['strategy' => $house])
-            ->assertSee('The setup at a glance')
+            ->assertSee('Learn this strategy')
             ->assertSee('Oversold — enter')
             ->assertSeeHtml('<polyline');
     }
@@ -638,7 +638,7 @@ class StrategyLibraryTest extends TestCase
         ]);
 
         Livewire::test(StrategyLibraryDetail::class, ['strategy' => $house])
-            ->assertSee('The setup at a glance')
+            ->assertSee('Learn this strategy')
             ->assertSee('Max profit')
             ->assertSeeHtml('<polyline');
     }

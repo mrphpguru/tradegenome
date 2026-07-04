@@ -93,14 +93,10 @@
                 </section>
             @endif
 
-            {{-- Learn this strategy — uploaded educational media leads (admin-authored), when present --}}
-            @if ($learningBySection->isNotEmpty())
+            {{-- Learn this strategy — the combined media hub: setup diagram + all uploaded assets in
+                 one gallery that opens a full-screen viewer. Renders when either exists. --}}
+            @if ($diagram || $learningBySection->isNotEmpty())
                 @include('livewire.library.partials.learn')
-            @endif
-
-            {{-- The setup at a glance — full width of the content column, directly under Overview --}}
-            @if ($diagram)
-                @include('livewire.library.partials.setup-diagram')
             @endif
 
             {{-- Risk & Management --}}
