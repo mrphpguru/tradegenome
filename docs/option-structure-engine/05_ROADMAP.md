@@ -1,0 +1,58 @@
+# 05 · Implementation Roadmap
+
+Phased build order once this package is reviewed. Heavily reuse-weighted — most of the detection math
+and all of the strategy/backtest/forward machinery already exist.
+
+## Phase 0 · Foundations (mostly reuse)
+1. Adopt the shared substrate for an `option.*` partition (fact table already generic, or an
+   `option_structure_facts` sibling on the same schema — decide at build time, `03`).
+2. Fact-type registry entries for the `option.*` primary + derived types (`01`).
+*Gate:* an option fact writes idempotently and reads as-of-T (the substrate already does this for price).
+
+## Phase 1 · Detection (wrap existing math)
+3. **Capture Normalizer** — ordered capture stream (thin; the capture pipeline exists).
+4. **Layer 1 Primitive Detector** — wrap `PrimitiveBuilder`; split `PrimitiveSet` → individual
+   `option.*` facts with ids + versions.
+5. **Layer 2 Dynamics Detector** — wall migration / spot-cross / wall-broken (small; gap-trend + intent
+   already computed).
+6. **Layer 3 Archetype Classifier** — wrap the MK-1 archetype cascade → `option.archetype` fact.
+7. Backfill over captured sessions; a `option-structure:build` command + `:stats`.
+*Gate:* facts backfilled + queryable for ≥1 underlying/expiry over the dense captured sessions.
+
+## Phase 2 · Validation (reuse the Lab)
+8. Point the **Validation Lab** at the option engine (it is fact-id-keyed and engine-agnostic by
+   design) — inspect / review / stats / compare option facts. Little new UI.
+*Gate:* option facts human-validatable; archetype/wall accuracy measurable.
+
+## Phase 3 · Cross-engine strategy (the milestone)
+9. **Option condition schema + evaluators** (`04 §2`).
+10. **Evaluator namespace dispatch** — `Price.*` vs `Option.*` conditions resolve to their engine
+    (`04 §6.1`).
+11. **Temporal-alignment resolver** — capture clock ↔ bar clock (`04 §4`).
+12. Cross-engine strategies in the existing Strategy Builder; backtest + forward + parity (reused).
+*Gate:* a cross-engine strategy (Price + Option) backtests and forward-tests with parity, zero new
+strategy engine.
+
+## Phase 4 · After
+- Automation routing (now a contained execution integration, per the owner's roadmap).
+- AI Coach cross-engine explanations ("price broke structure into a demand zone *and* the chain is
+  defending support").
+- Future fact families: greeks/dealer-gamma, term structure — only when capture + use-cases earn them.
+
+## Hard gate across all phases
+**MSC-0 capture continuity.** Design and Phases 0–2 proceed on whatever is captured; the *value* of
+Phase 3 cross-engine backtests scales with capture coverage. Widen as continuity lands.
+
+## What is reused vs new
+
+| Reused (already built) | New (this engine) |
+|---|---|
+| Fact substrate, envelope, two clocks, event sourcing | `option.*` fact types + payloads |
+| Store, Query Engine, as-of-T, graph | Capture normalizer; Layer-2 dynamics; archetype-as-fact |
+| Validation Lab (fact-id-keyed) | Option condition schema + evaluators |
+| Strategy Builder (family-driven) | Evaluator namespace dispatch |
+| FactBacktester / ForwardEvaluator / **parity** | Temporal-alignment resolver |
+| `PrimitiveBuilder` math, MK-1 archetype cascade | (wrapped as fact emitters) |
+
+The ratio is the point: the second engine is mostly assembly, because the first engine was built as a
+platform.
