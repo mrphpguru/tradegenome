@@ -69,3 +69,12 @@ partition (`03`).
 - Salience / cockpit rendering (downstream Lens/consumers).
 - Any consumer knowledge — detectors emit facts and know nothing about strategies or the cockpit
   (the same detection≠interpretation boundary as Price Structure, `docs/smc-engine-clasic/02`).
+
+## 7 · Reuse vs New
+
+- **Reuse:** the pipeline *shape* (normalizer → layered detectors → store) and every determinism/
+  version/no-look-ahead property from Price Structure; **the primitive math** (`PrimitiveBuilder`) and
+  **the archetype cascade** (MK-1) wholesale — wrapped, not rewritten.
+- **New:** the Capture Normalizer (thin), the Layer-2 dynamics detectors (wall migration / spot-cross /
+  wall-broken — small, since gap-trend + intent already exist), and the thin adapters that split a
+  `PrimitiveSet` / an archetype into individual facts. New *plumbing*, no new *detection math*.

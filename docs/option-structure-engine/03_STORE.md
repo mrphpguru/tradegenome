@@ -59,3 +59,13 @@ versions · auditability via runs + graph. All enforced by the shared substrate,
 Captures are 5-min; a session is ~75 captures × a handful of fact types × underlyings — far smaller
 than m1 candle structure. Storage is not the constraint here; **capture continuity** (MSC-0) is
 (`00 §5`). Retention/compaction follow the substrate policy (`docs/smc-engine-clasic/17`).
+
+## 7 · Reuse vs New
+
+- **Reuse:** the entire storage model — append-only immutable fact log, graph edges, derivation runs,
+  projections, idempotent/as-of-T guarantees — from the shared substrate (`06`, `24`). The raw-capture
+  store (`OptionChainCapture`) already exists and is the input.
+- **New:** only the `option.*` **partition** (its own scope key `(underlying, series, cadence)` and
+  indexes) and the option fact-type registry entries. Whether it is a partition of the generic fact
+  table or a sibling table on the same schema is a build-time decision (`05` P0) — either way the model
+  is the substrate's, not a new one.

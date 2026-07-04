@@ -91,3 +91,12 @@ see option facts whose capture was knowable by T (the alignment rule lives in `0
 - **Coaching language / verdict cards** — interpretation surfaces, downstream of facts.
 - **Greek-flow / dealer-gamma** — a *future* fact family (`option.gamma_*`); left out of MVP until
   capture + a use-case earn it (CTO scope, `00 §6`).
+
+## 8 · Reuse vs New
+
+- **Reuse:** the universal fact envelope, two-clock model, event-sourced lifecycle, Structure Graph and
+  layer discipline — all inherited from the Price Structure kernel unchanged. The primary-fact *math*
+  is the existing `PrimitiveSet`; the archetype *math* is the existing MK-1 cascade.
+- **New:** only the `option.*` fact **types and payloads**, and the Swing→BOS→OB *mapping* onto option
+  structure (Wall/wall-broken/defended-wall/archetype). No new fact *mechanism* is introduced — this
+  document defines a vocabulary on an existing model.
