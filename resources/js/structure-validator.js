@@ -78,5 +78,20 @@ window.structureValidator = function (initial) {
             this.symbol = symbol; this.timeframe = timeframe;
             await this.load();
         },
+
+        // Highlight the inspected fact: draw its level(s) and scroll it into view.
+        focus(detail) {
+            if (!this.candle) return;
+            (this._focusLines || []).forEach(l => this.candle.removePriceLine(l));
+            this._focusLines = [];
+            for (const price of [detail.top, detail.bottom]) {
+                if (price == null) continue;
+                this._focusLines.push(this.candle.createPriceLine({ price: Number(price), color: '#0ea5e9', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'selected' }));
+            }
+            if (detail.time) {
+                this.chart.timeScale().scrollToPosition(0, false);
+                this.chart.timeScale().setVisibleRange({ from: detail.time - 3600 * 6, to: detail.time + 3600 * 6 });
+            }
+        },
     };
 };
