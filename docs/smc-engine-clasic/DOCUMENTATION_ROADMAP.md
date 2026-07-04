@@ -86,7 +86,30 @@ parameters/versions, its edge cases, its tests. Strict dependency chain.
 | `27_IMPLEMENTATION_ROADMAP.md` | Phased build order; what gates what | ⬜ to author |
 | `28_GLOSSARY.md` | Fact types + terms, single definition each | ⬜ to author |
 
+## Tier 6 · The Trading Ecosystem (product layers above the platform)
+
+Added after the platform-vs-product review (see `29 §2`). These carry the platform from *facts* to a
+*trading product*: named patterns users actually think in, a federated query language across all
+engines, structured knowledge for the AI Coach, one-click templates, and a computed-stats community.
+The kernel (Tiers 1–5) stands alone; this tier is how it becomes an ecosystem.
+
+| Doc | Owns | Status |
+|---|---|---|
+| `29_ECOSYSTEM_VISION.md` | The 5-year product-architect view; the full stack; the verdict on each addition; sequencing | ✅ drafted |
+| `30_UNIFIED_TRADE_QUERY_LANGUAGE.md` | **UTQL** — federated, temporal, no-look-ahead query across every engine; the north-star. Generalizes `07` + `24` | ✅ drafted |
+| `31_KNOWLEDGE_LAYER.md` | Structured definitions/relationships/examples/mistakes over facts, Lens terms, playbooks; AI-Coach foundation; reconciles shipped Learning Assets | ✅ drafted |
+| `32_PLAYBOOK_LAYER.md` | Named trading patterns (Breaker Retest, Judas Swing, …) composed in UTQL + entry/risk; the keystone missing layer | ✅ drafted |
+| `33_STRATEGY_TEMPLATES.md` | Playbook + bound parameters → one-click deploy; bridges to the shipped Library clone flow | ✅ drafted |
+| `34_COMMUNITY_MARKETPLACE.md` | Playbooks/Templates/Strategies as shared assets with *computed* stats; design-for now, build last | ✅ drafted |
+
+**Relationship to the kernel:** UTQL (`30`) is the evolution of the Structure Query Engine (`07`)
+and the Fact Substrate (`24`) — `07` is UTQL's first provider. Lens conditions (`08`) and Playbook
+definitions (`32`) compile *to* UTQL. Templates (`33`) generate the Strategy-Library catalog; the
+Community (`34`) ranks Playbooks by the computed forward results of the Strategies deployed from them.
+
 ## Authoring order
 
 Foundations (00→08) are frozen first — everything references them. Then Tier 2 layers bottom-up.
-Then Tier 3/4/5 in parallel. `26_ADR_LOG` and `28_GLOSSARY` grow continuously as decisions land.
+Then Tier 3/4/5 in parallel. Tier 6 (the ecosystem) is designed alongside the kernel because it
+shapes the fact vocabulary and the store's semantic keys, but is *built* in the sequence of `29 §5`.
+`26_ADR_LOG` and `28_GLOSSARY` grow continuously as decisions land.

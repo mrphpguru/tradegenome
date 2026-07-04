@@ -23,6 +23,16 @@ Start with `DOCUMENTATION_ROADMAP.md` — it lists every canonical document, wha
 dependency order between them, and the improvements this package makes over the originally-proposed
 structure. Then read the **Foundations** tier (00→08) before any layer or integration doc.
 
+## From platform to product
+
+The platform kernel (Tiers 1–5) is a structure *database*. Tier 6 makes it a trading *product*:
+**Playbooks** (named patterns a trader actually thinks in — Breaker Retest, Judas Swing), a
+**Knowledge Layer** (definitions/relationships that power the AI Coach), **Templates** (one-click
+deploy), a **Unified Trade Query Language** (one federated, no-look-ahead query surface across
+*every* engine — Price Structure, Option Structure, Behavior, Market State, Execution, …), and a
+**Community/Marketplace** of shared assets with computed, provenance-first stats. See
+`29_ECOSYSTEM_VISION.md` for the full stack and sequencing.
+
 ## Relationship to the rest of TradeGenome
 
 This is the second "deterministic fact engine" in the product, after the MSC **Option Structure**
