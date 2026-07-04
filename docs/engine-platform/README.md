@@ -42,6 +42,16 @@ Contract. This package generalises it into a full engine contract (adding the Ma
 sibling isolation, backfill/rebuild, and UTQL-provider registration) and adds the conformance process.
 It does **not** replace the substrate or any kernel component (OSE-1 Rule 17).
 
+## Rule 18 · Platform Stability Rule (governs the platform build)
+
+The first implementation of the Engine Platform is an **extraction, not a refactor**. Make the
+existing Price Structure Engine explicitly conform to the platform **without changing any observable
+behaviour**. Success is measured by *identical* outputs, Backtest ≡ Forward parity, Strategy Builder
+behaviour, Validation Lab behaviour, and (future) UTQL results. If any existing behaviour changes, the
+extraction has failed. The platform **emerges from** the existing implementation; it never replaces it.
+Platform-first, feature-second. Every platform-build commit must be independently releasable, compile,
+pass the full suite, and preserve parity — the repository is never left in an intermediate architecture.
+
 ## Sequence (owner-approved)
 
 1. **Freeze this platform** (Manifest / Contract / Checklist) — design, now.
