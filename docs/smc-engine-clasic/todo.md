@@ -1,30 +1,25 @@
-We are now entering the implementation phase of architecture.
+My only missing document
 
-The platform vision is considered complete.
+If I could add one document, it wouldn't be architectural.
 
-Do not introduce any additional core concepts unless you discover a genuine architectural flaw.
+It would be
 
-Every remaining document must support implementation, not expand the vision.
+29_VALIDATION_DATASET.md
 
-For every new document ask:
+(or another number if you keep the current numbering).
 
-Does this reduce implementation risk?
-Does this clarify responsibilities?
-Does this make testing easier?
+Containing:
 
-If not, it probably doesn't belong.
+500 manually validated market structures
+canonical BOS examples
+canonical CHoCH examples
+invalid BOS examples
+FVG examples
+Order Block examples
+edge cases
+failed cases
+disagreement cases
+screenshots
+expected facts
 
-The architecture is now feature-frozen.
-
-From this point onward our goal is implementation readiness.
-
-
-My  verdict
-
-
-
-Freeze the architecture after this documentation set.
-Do not add new platform concepts.
-Move into implementation, validation, and testing.
-
-The biggest competitive advantage for TradeGenome will not come from having 50 architectural documents. It will come from having one platform where every trading engine speaks the same fact model, every strategy consumes the same deterministic facts, and every backtest, forward test, AI explanation, and automation run from the same source of truth. This documentation lays a strong foundation for exactly that.
+That dataset will be worth more than another 10 architecture documents because it becomes your regression suite for every future detector version.
