@@ -1,351 +1,124 @@
-At the moment, the platform is beautifully engineered.
+The architecture has reached the right level of abstraction.
 
-Now it needs to become a trading product.
+I do NOT want to introduce any more major architectural concepts.
 
-I think one major piece is still missing
+Freeze the platform architecture.
 
-Right now the architecture is
+The following concepts are now considered canonical:
 
-Candles
+- Fact Model
+- Structure Graph
+- Event Sourcing
+- Structure Store
+- Structure Query Engine
+- Lens Framework
+- Knowledge Layer
+- Playbook Layer
+- Strategy Templates
+- UTQL (North Star)
+- Shared Fact Substrate
+
+Do not invent additional platform layers unless there is a fundamental architectural flaw.
+
+From this point onward, focus on completing the remaining documentation (Tiers 2–5).
+
+======================================================
+Important philosophy
+======================================================
+
+Design for a 10-year architecture.
+
+Build for Year 1.
+
+That means:
+
+- Document future capabilities.
+- Build only what is required.
+- Never introduce architecture that has no immediate or obvious future purpose.
+- Every document should clearly distinguish:
+    • MVP
+    • Phase 2
+    • Future Vision
+
+======================================================
+For every remaining document include:
+
+1. Purpose
+
+2. Why this exists
+
+3. What belongs here
+
+4. What explicitly does NOT belong here
+
+5. MVP implementation
+
+6. Future evolution
+
+7. Dependencies
+
+8. Risks
+
+9. Acceptance criteria
+
+This makes each document implementation-ready.
+
+======================================================
+Priority
+
+Do NOT jump around.
+
+Complete the remaining documentation in dependency order.
+
+24 (Fact Substrate)
+↓
+
+09 Swing Engine
 
 ↓
 
-Facts
+10 Structure Engine
 
 ↓
 
-Lens
+11 Liquidity Engine
 
 ↓
 
-Strategy Factory
-
-I think there should be another layer.
-
-Candles
+12 Imbalance Engine
 
 ↓
 
-Facts
+13 Order Flow Engine
 
 ↓
 
-Lens
+14–19 Cross-cutting concerns
 
 ↓
 
-Trading Playbook
+20–23 Integrations
 
 ↓
 
-Strategy Factory
+25–28 Governance
 
-That is a huge difference.
+Only after every document is complete and reviewed will we start implementation.
 
-Why?
+No production code until the documentation package is frozen.
 
-A trader never thinks
 
-Bullish BOS
 
-+
+CTO Rule
 
-Order Block
+Whenever you propose a new abstraction, ask yourself:
 
-+
+"Could this be implemented later without changing today's architecture?"
 
-FVG
+If the answer is YES,
 
-+
+do NOT introduce it now.
 
-Liquidity Sweep
+Document it only as Future Evolution.
 
-He thinks
-
-SMT Reversal
-
-Unicorn
-
-Power of Three
-
-AMD
-
-Judas Swing
-
-Turtle Soup
-
-Breaker Retest
-
-Continuation
-
-OB Mitigation
-
-These are playbooks.
-
-A playbook is simply
-
-Facts
-
-↓
-
-Named Pattern
-
-Then
-
-Strategy Factory consumes playbooks.
-
-Example
-
-Playbook
-
-Bullish Breaker Retest
-
-Definition
-
-Bullish BOS
-
-↓
-
-Breaker
-
-↓
-
-Retest
-
-↓
-
-No CHoCH
-
-↓
-
-Entry Zone
-
-↓
-
-Risk Model
-
-Now users don't need to assemble primitives manually.
-
-This becomes your marketplace
-
-Eventually users browse
-
-SMC
-
-Bullish Breaker
-
-✓
-
-Trend Continuation
-
-✓
-
-Liquidity Grab
-
-✓
-
-Power of Three
-
-✓
-
-Click
-
-Deploy
-
-Done.
-
-That is far more valuable than exposing only raw facts.
-
-Second thing I'd add
-
-I would also ask Claude to think about a Knowledge Layer.
-
-Right now
-
-Fact
-
-↓
-
-Lens
-
-I'd extend it.
-
-Fact
-
-↓
-
-Lens
-
-↓
-
-Knowledge
-
-↓
-
-Playbook
-
-↓
-
-Strategy
-
-Knowledge stores
-
-Definitions
-
-Relationships
-
-Examples
-
-Rules
-
-References
-
-Common mistakes
-
-Best practices
-
-This becomes the AI Coach's foundation.
-
-Third thing
-
-I'd explicitly ask him to design for Community.
-
-Imagine later
-
-Playbook
-
-Bullish Breaker
-
-Strategies
-
-145
-
-Average Win Rate
-
-58%
-
-Average RR
-
-2.4
-
-Popularity
-
-★★★★★
-
-This becomes incredibly powerful.
-
-Fourth thing
-
-I'd also introduce Templates.
-
-Instead of
-
-Strategy Factory
-
-↓
-
-Blank
-
-It becomes
-
-Template
-
-↓
-
-Parameters
-
-↓
-
-Deploy
-
-Example
-
-SMC
-
-↓
-
-Liquidity Grab
-
-↓
-
-Scalping
-
-↓
-
-NIFTY
-
-↓
-
-5 Minute
-
-↓
-
-Deploy
-Fifth thing
-
-This is probably the biggest long-term opportunity.
-
-Eventually you'll have multiple deterministic engines:
-
-Price Structure
-
-Option Structure
-
-Behavior
-
-Execution
-
-Market State
-
-Macro
-
-Opportunity
-
-I wouldn't let every Strategy query each one independently.
-
-Instead I'd create a Unified Trade Query Language.
-
-Imagine writing
-
-WHEN
-
-Price.BOS()
-
-AND
-
-Option.CallWallBuilding()
-
-AND
-
-Behavior.NotRevengeTrading()
-
-AND
-
-Market.Trending()
-
-AND
-
-Execution.WithinRisk()
-
-THEN
-
-BUY
-
-Every engine contributes facts.
-
-Strategy Factory doesn't know where they came from.
-
-That's an incredibly powerful long-term architecture.
-
-
-
-Before writing the remaining documentation, don't think only like a platform architect. Think like the product architect for TradeGenome five years from now. Design how the Price Structure Platform evolves into a complete trading ecosystem. In particular, evaluate whether the architecture should introduce:
-
-A Playbook Layer (named trading patterns built from facts)
-A Knowledge Layer (educational definitions, relationships, AI explanations)
-Strategy Templates generated from playbooks
-A Unified Trade Query Language capable of combining facts from Price Structure, Option Structure, Behavior, Market State, Opportunity, and future engines
-A future Community/Marketplace where playbooks and strategies become reusable assets
-
-If any of these belong in the architecture, add them as canonical documents rather than forcing them into existing ones.
-
+The architecture should remain elegant, not academically perfect.
