@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class DerivationRun extends Model
 {
+    protected $table = 'structure_derivation_runs';
+
     protected $guarded = [];
 
     protected function casts(): array
