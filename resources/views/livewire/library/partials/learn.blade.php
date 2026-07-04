@@ -1,8 +1,8 @@
-{{-- "Learn this strategy" — the combined media hub. The generated setup SVG and every admin-authored
-     asset (image / video / YouTube / file) become tiles in one compact gallery; tapping a tile opens
-     a full-screen popup viewer with prev/next, a counter, captions, zoom and a thumbnail strip. Scales
-     to any number of assets because the page only shows thumbnails. Expects $learningBySection,
-     $diagram, $diagramType, $strategy, $levelColor. --}}
+{{-- "Learn this strategy" — the combined media hub. A big featured stage shows one item at a time
+     (the generated setup diagram by default); a thumbnail strip below switches the featured item;
+     clicking the featured view opens a full-screen popup with prev/next, zoom, keyboard nav and its
+     own strip. Scales to any number of assets. Expects $learningBySection, $diagram, $diagramType,
+     $strategy, $levelColor. --}}
 @php
     use App\Domain\Validation\Library\Enums\MediaType;
     use Illuminate\Support\Str;
@@ -37,56 +37,92 @@
             <h2 class="text-sm font-semibold text-slate-900">Learn this strategy</h2>
             <span class="rounded bg-primary-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary-600">{{ $count }} {{ Str::plural('item', $count) }}</span>
         </div>
-        <span class="hidden text-[11px] text-slate-400 sm:block">Tap a tile to open the viewer</span>
+        <span class="hidden text-[11px] text-slate-400 sm:block">Click the preview to expand</span>
     </div>
 
-    {{-- Thumbnail grid --}}
-    <div class="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
-        @foreach ($items as $item)
-            @php $idx = $loop->index; @endphp
-            <button type="button" @click="open({{ $idx }})"
-                    class="group relative block aspect-video overflow-hidden rounded-lg border border-slate-200 bg-slate-50 text-left focus:outline-none focus:ring-2 focus:ring-primary-500">
-                @if ($item['kind'] === 'diagram')
-                    <div class="flex h-full w-full items-center justify-center overflow-hidden bg-white p-1">
-                        <div class="w-full [&_svg]:mt-0">@include('livewire.library.partials.setup-diagram-svg')</div>
-                    </div>
-                    <span class="absolute left-1.5 top-1.5 rounded bg-slate-900/70 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-white">Setup</span>
-                @else
-                    @php $asset = $item['asset']; @endphp
-                    @switch($asset->type)
-                        @case(MediaType::Image)
-                            <img src="{{ $asset->src() }}" alt="{{ $asset->alt ?: ($asset->title ?: 'Chart example') }}" loading="lazy"
-                                 class="h-full w-full object-cover transition group-hover:scale-105" />
-                            @break
-                        @case(MediaType::Youtube)
-                            @if ($asset->youtubeThumbnailUrl())
-                                <img src="{{ $asset->youtubeThumbnailUrl() }}" alt="{{ $asset->title ?: 'Video' }}" loading="lazy" class="h-full w-full object-cover" />
-                            @else
-                                <div class="h-full w-full bg-slate-800"></div>
-                            @endif
-                            <span class="absolute inset-0 flex items-center justify-center">
-                                <span class="flex h-9 w-9 items-center justify-center rounded-full bg-black/60 text-white"><svg viewBox="0 0 20 20" fill="currentColor" class="h-5 w-5"><path d="M6 4.5v11l9-5.5-9-5.5z"/></svg></span>
-                            </span>
-                            @break
-                        @case(MediaType::Video)
-                            <div class="flex h-full w-full items-center justify-center bg-slate-800">
-                                <span class="flex h-9 w-9 items-center justify-center rounded-full bg-black/60 text-white"><svg viewBox="0 0 20 20" fill="currentColor" class="h-5 w-5"><path d="M6 4.5v11l9-5.5-9-5.5z"/></svg></span>
+    {{-- ============ Featured stage (big) ============ --}}
+    <div class="relative mt-4 rounded-xl border border-slate-200 bg-slate-50">
+        <button type="button" @click="open(i)" class="absolute right-2 top-2 z-10 rounded-md bg-white/85 p-1.5 text-slate-500 shadow-sm hover:text-primary-600" aria-label="Expand to full screen">
+            <svg viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4"><path d="M3 3h6v2H5v4H3V3zm14 0v6h-2V5h-4V3h6zM3 17v-6h2v4h4v2H3zm14 0h-6v-2h4v-4h2v6z"/></svg>
+        </button>
+
+        <div class="flex min-h-[240px] items-center justify-center p-4 sm:min-h-[340px]">
+            @foreach ($items as $item)
+                @php $idx = $loop->index; @endphp
+                <div x-show="i === {{ $idx }}" class="w-full">
+                    @if ($item['kind'] === 'diagram')
+                        <div class="mx-auto max-w-2xl">@include('livewire.library.partials.setup-diagram-svg')</div>
+                        <p class="mt-2 text-center text-[11px] text-slate-400">Illustrative — an idealized example to show the shape of the setup, not a real trade.</p>
+                    @else
+                        @php $asset = $item['asset']; @endphp
+                        @switch($asset->type)
+                            @case(MediaType::Image)
+                                <img src="{{ $asset->src() }}" @click="open(i)" alt="{{ $asset->alt ?: ($asset->title ?: 'Chart') }}"
+                                     class="mx-auto max-h-[440px] max-w-full cursor-zoom-in rounded-lg object-contain" />
+                                @break
+                            @case(MediaType::Youtube)
+                                <div class="mx-auto w-full max-w-3xl">
+                                    <div class="relative w-full" style="padding-top:56.25%">
+                                        <iframe :src="i === {{ $idx }} ? '{{ $asset->youtubeEmbedUrl() }}' : ''" title="{{ $asset->title ?: 'Video' }}" allowfullscreen class="absolute inset-0 h-full w-full rounded-lg"></iframe>
+                                    </div>
+                                </div>
+                                @break
+                            @case(MediaType::Video)
+                                <video controls preload="none" class="mx-auto max-h-[440px] max-w-full rounded-lg bg-black">
+                                    <source src="{{ $asset->src() }}" type="{{ $asset->mime_type ?: 'video/mp4' }}">
+                                </video>
+                                @break
+                            @default
+                                <a href="{{ $asset->src() }}" target="_blank" rel="noopener" class="mx-auto flex max-w-md items-center gap-3 rounded-xl border border-slate-200 bg-white px-5 py-4 hover:border-primary-300">
+                                    <svg viewBox="0 0 20 20" fill="currentColor" class="h-7 w-7 text-primary-600"><path fill-rule="evenodd" d="M4 4a2 2 0 0 1 2-2h5.586A2 2 0 0 1 13 2.586L16.414 6A2 2 0 0 1 17 7.414V16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4zm7 0v3a1 1 0 0 0 1 1h3l-4-4z" clip-rule="evenodd"/></svg>
+                                    <span>
+                                        <span class="block text-sm font-semibold text-slate-700">{{ $asset->title ?: ($asset->original_name ?: 'Download') }}</span>
+                                        <span class="block text-xs text-slate-500">Open / download{{ $asset->humanSize() ? ' · '.$asset->humanSize() : '' }}</span>
+                                    </span>
+                                </a>
+                        @endswitch
+                        @if ($asset->title || $asset->caption)
+                            <div class="mt-2 text-center">
+                                @if ($asset->title)<p class="text-sm font-semibold text-slate-800">{{ $asset->title }}</p>@endif
+                                @if ($asset->caption)<p class="mt-0.5 text-xs text-slate-500">{{ $asset->caption }}</p>@endif
                             </div>
-                            <span class="absolute right-1.5 top-1.5 rounded bg-black/60 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-white">MP4</span>
-                            @break
-                        @default
-                            <div class="flex h-full w-full flex-col items-center justify-center gap-1 bg-primary-50 text-primary-600">
-                                <svg viewBox="0 0 20 20" fill="currentColor" class="h-6 w-6"><path fill-rule="evenodd" d="M4 4a2 2 0 0 1 2-2h5.586A2 2 0 0 1 13 2.586L16.414 6A2 2 0 0 1 17 7.414V16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4zm7 0v3a1 1 0 0 0 1 1h3l-4-4z" clip-rule="evenodd"/></svg>
-                                <span class="px-1 text-[9px] font-semibold uppercase">{{ pathinfo($asset->original_name ?? '', PATHINFO_EXTENSION) ?: 'File' }}</span>
-                            </div>
-                    @endswitch
-                    @if ($asset->title)
-                        <span class="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/70 to-transparent px-2 pb-1 pt-4 text-[10px] font-medium text-white">{{ $asset->title }}</span>
+                        @endif
                     @endif
-                @endif
-            </button>
-        @endforeach
+                </div>
+            @endforeach
+        </div>
     </div>
+
+    {{-- ============ Thumbnail strip (bottom) ============ --}}
+    @if ($count > 1)
+        <div class="mt-3 flex gap-2 overflow-x-auto pb-1">
+            @foreach ($items as $item)
+                @php $idx = $loop->index; @endphp
+                <button type="button" @click="go({{ $idx }})"
+                        :class="i === {{ $idx }} ? 'ring-2 ring-primary-500' : 'border border-slate-200 opacity-80 hover:opacity-100'"
+                        class="relative h-14 w-20 shrink-0 overflow-hidden rounded-md bg-slate-100 focus:outline-none">
+                    @if ($item['kind'] === 'diagram')
+                        <div class="flex h-full w-full items-center justify-center overflow-hidden bg-white p-0.5">
+                            <div class="w-full [&_svg]:mt-0">@include('livewire.library.partials.setup-diagram-svg')</div>
+                        </div>
+                        <span class="absolute left-1 top-1 rounded bg-slate-900/70 px-1 py-px text-[8px] font-semibold uppercase text-white">Setup</span>
+                    @else
+                        @php $asset = $item['asset']; @endphp
+                        @if ($asset->type === MediaType::Image)
+                            <img src="{{ $asset->src() }}" alt="" loading="lazy" class="h-full w-full object-cover" />
+                        @elseif ($asset->type === MediaType::Youtube && $asset->youtubeThumbnailUrl())
+                            <img src="{{ $asset->youtubeThumbnailUrl() }}" alt="" loading="lazy" class="h-full w-full object-cover" />
+                            <span class="absolute inset-0 flex items-center justify-center"><span class="flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white"><svg viewBox="0 0 20 20" fill="currentColor" class="h-3 w-3"><path d="M6 4.5v11l9-5.5-9-5.5z"/></svg></span></span>
+                        @elseif ($asset->type === MediaType::Video)
+                            <div class="flex h-full w-full items-center justify-center bg-slate-800"><span class="flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white"><svg viewBox="0 0 20 20" fill="currentColor" class="h-3 w-3"><path d="M6 4.5v11l9-5.5-9-5.5z"/></svg></span></div>
+                        @else
+                            <div class="flex h-full w-full items-center justify-center bg-primary-50 text-[8px] font-semibold uppercase text-primary-600">{{ pathinfo($asset->original_name ?? '', PATHINFO_EXTENSION) ?: 'File' }}</div>
+                        @endif
+                    @endif
+                </button>
+            @endforeach
+        </div>
+    @endif
 
     {{-- ============ Full-screen popup viewer ============ --}}
     <div x-cloak x-show="isOpen" x-transition.opacity class="fixed inset-0 z-50 flex flex-col bg-black/90">
@@ -123,7 +159,7 @@
                             @case(MediaType::Youtube)
                                 <div class="w-full max-w-4xl">
                                     <div class="relative w-full" style="padding-top:56.25%">
-                                        <iframe :src="i === {{ $idx }} ? '{{ $asset->youtubeEmbedUrl() }}' : ''" title="{{ $asset->title ?: 'Video' }}" allowfullscreen class="absolute inset-0 h-full w-full rounded-lg"></iframe>
+                                        <iframe :src="isOpen && i === {{ $idx }} ? '{{ $asset->youtubeEmbedUrl() }}' : ''" title="{{ $asset->title ?: 'Video' }}" allowfullscreen class="absolute inset-0 h-full w-full rounded-lg"></iframe>
                                     </div>
                                 </div>
                                 @break
