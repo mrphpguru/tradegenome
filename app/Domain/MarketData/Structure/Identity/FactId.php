@@ -23,6 +23,7 @@ final class FactId
         PriceRef $priceRef,
         string $detectorVersion,
         string $paramsVersion,
+        ?string $lifecycleOf = null,
     ): string {
         $tuple = [
             'type' => $type->value,
@@ -31,6 +32,9 @@ final class FactId
             'formed_at_index' => $formedAtIndex,
             'direction' => $direction?->value ?? 'none',
             'price_ref' => $priceRef->toArray(),
+            // Lifecycle facts (fill/mitigation/invalidation) are identified by their target too, so two
+            // transitions of different structures on the same bar can't collide.
+            'lifecycle_of' => $lifecycleOf ?? 'none',
             'detector_version' => $detectorVersion,
             'params_version' => $paramsVersion,
         ];
