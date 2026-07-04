@@ -4,6 +4,7 @@ namespace Tests\Feature\Domain\Engine;
 
 use App\Domain\Engine\Contracts\Engine;
 use App\Domain\Engine\EngineRegistry;
+use App\Domain\MarketData\OptionStructure\OptionStructureEngine;
 use App\Domain\MarketData\Structure\PriceStructureEngine;
 use Tests\TestCase;
 
@@ -21,7 +22,24 @@ class EngineRegistryTest extends TestCase
         $this->assertTrue($registry->has('price'));
         $this->assertInstanceOf(PriceStructureEngine::class, $registry->get('price'));
         $this->assertInstanceOf(Engine::class, $registry->get('price'));
-        $this->assertSame(['price'], $registry->namespaces()); // Price is the only engine so far
+        $this->assertSame('price', $registry->namespaces()[0]); // Price is Engine #1
+    }
+
+    public function test_option_structure_is_registered_as_engine_2_phase_0(): void
+    {
+        $registry = app(EngineRegistry::class);
+
+        // Phase 0: the second engine registers with a manifest, no detectors/facts yet.
+        $this->assertTrue($registry->has('option'));
+        $this->assertInstanceOf(OptionStructureEngine::class, $registry->get('option'));
+
+        $m = $registry->get('option')->manifest();
+        $this->assertSame('capture', $m->atom);
+        $this->assertSame(['underlying', 'series', 'cadence'], $m->scopeKey);
+        $this->assertContains('option.archetype', $m->factTypes);       // declared, emitted in Phase 1
+        $this->assertContains('Option.AtSupport', $m->publishedConditions);
+        // The platform now hosts two structurally different engines, additively.
+        $this->assertCount(2, $registry->all());
     }
 
     public function test_the_manifest_describes_the_live_engine(): void
