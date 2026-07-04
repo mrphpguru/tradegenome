@@ -50,6 +50,19 @@ A missing wall never becomes a guessed wall; the classifier reads the absence ho
 7. Backtest ≡ Forward holds for any cross-engine strategy over the same facts (inherited parity test,
    extended to option conditions).
 
+## 5b · Layering rules (Rules 20 & 21 — permanent)
+
+**Rule 20 · Derived Facts Only.** A Dynamics detector (Layer 2) computes *only* from immutable Primary
+Facts (Layer 1) — never from the raw option chain, never from `PrimitiveBuilder` directly. Likewise the
+Archetype classifier (Layer 3) reads Dynamics + Primary facts, never `PrimitiveBuilder`. This makes the
+platform layered instead of tangled: every future engine consumes the same facts.
+
+**Rule 21 · No layer may skip another.** The chain is `Capture → PrimitiveBuilder → Primary Facts →
+Dynamics → Archetypes → Conditions → UTQL`. No shortcuts: UTQL cannot read `PrimitiveBuilder`; the
+classifier cannot inspect raw captures; Dynamics cannot inspect the chain; Conditions cannot inspect
+captures. *Verify:* a Layer-N detector importing a below-N-1 source (raw capture / PrimitiveBuilder)
+fails CI — the same detection-boundary guard, applied per layer.
+
 ## 6 · Reuse vs New
 
 - **Reuse:** every invariant and its enforcement mechanism (content-hash ids, event-sourced state,

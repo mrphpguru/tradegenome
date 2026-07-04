@@ -19,4 +19,16 @@ enum OptionFactType: string
     case MaxPain = 'option.max_pain';
     case Pcr = 'option.pcr';
     case Dte = 'option.dte';
+
+    // Layer 2 · Dynamics (derived from Primary Facts only — Rule 20).
+    case WallMigration = 'option.wall_migration';
+    case SpotCross = 'option.spot_cross';
+
+    public function layer(): int
+    {
+        return match ($this) {
+            self::WallMigration, self::SpotCross => 2,
+            default => 1,
+        };
+    }
 }

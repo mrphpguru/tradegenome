@@ -13,6 +13,14 @@ is then built as the *first consumer* of that platform. This prevents per-engine
 ten-engine horizon. *Gate:* Price Structure registered against the shared Engine contract; its full
 suite green; parity intact.
 
+## Reordered build order (owner amendment)
+
+Platform ✅ → Primary Facts ✅ → **Dynamics** → Archetypes → Conditions → **Backfill** → Cross-engine →
+Automation. Backfill is deferred: until Dynamics + Archetypes exist, backfilling only fills the store
+with primitive facts; once every detector exists, one backfill produces the complete historical
+dataset (fewer rebuilds). Rules 20 (Derived Facts Only) + 21 (No layer skipping) govern the layers
+(`08 §5b`).
+
 ## Phase 0 · Foundations (mostly reuse)
 1. Adopt the shared substrate for an `option.*` partition (fact table already generic, or an
    `option_structure_facts` sibling on the same schema — decide at build time, `03`).

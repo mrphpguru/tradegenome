@@ -26,6 +26,8 @@ final readonly class OptionFact
         public string $primitivesVersion,
         public string $bandConfigVersion,
         public string $schemaVersion,
+        public ?string $direction = null,
+        public array $derivedFrom = [],
         public ?string $derivationRunId = null,
     ) {}
 
@@ -42,11 +44,11 @@ final readonly class OptionFact
             'formed_at_ts' => $this->formedAtTs,
             'confirmed_at_index' => $this->confirmedAtIndex,
             'confirmed_at_ts' => $this->confirmedAtTs,
-            'direction' => null,
+            'direction' => $this->direction,
             'price_ref' => $this->priceRef !== null ? json_encode($this->priceRef, JSON_THROW_ON_ERROR) : null,
             'attributes' => json_encode($this->attributes, JSON_THROW_ON_ERROR),
-            'layer' => 1,
-            'detector' => 'primitive',
+            'layer' => $this->factType->layer(),
+            'detector' => $this->factType->layer() === 1 ? 'primitive' : 'dynamics',
             'primitives_version' => $this->primitivesVersion,
             'band_config_version' => $this->bandConfigVersion,
             'schema_version' => $this->schemaVersion,
