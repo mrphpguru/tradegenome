@@ -301,5 +301,11 @@ class DomainServiceProvider extends ServiceProvider
         // MSC Phase 1 §1 — auto entry-structure stamping. Dispatches a queued,
         // after-commit job at the entry moment; outside the lifecycle orchestrator.
         StrategyExecution::observe(StrategyExecutionObserver::class);
+
+        // Strategy Library V2 — only super admins manage learning assets; everyone views published ones.
+        \Illuminate\Support\Facades\Gate::define(
+            'manage-learning-assets',
+            [\App\Domain\Validation\Library\Learning\LearningAssetPolicy::class, 'manage'],
+        );
     }
 }

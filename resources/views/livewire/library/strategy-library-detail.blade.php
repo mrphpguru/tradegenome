@@ -56,6 +56,14 @@
                 @else
                     <span class="inline-block rounded-md bg-slate-100 px-3 py-2 text-xs font-medium text-slate-500">Not yet runnable in Lab</span>
                 @endif
+
+                @if ($canManageLearning)
+                    <a href="{{ route('library.manage', $strategy->id) }}" wire:navigate
+                       class="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 hover:text-primary-600">
+                        <svg viewBox="0 0 20 20" fill="currentColor" class="h-3.5 w-3.5"><path d="M17.414 2.586a2 2 0 0 0-2.828 0L7 10.172V13h2.828l7.586-7.586a2 2 0 0 0 0-2.828z"/><path fill-rule="evenodd" d="M2 6a2 2 0 0 1 2-2h5a1 1 0 0 1 0 2H4v10h10v-5a1 1 0 1 1 2 0v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6z" clip-rule="evenodd"/></svg>
+                        Manage learning assets
+                    </a>
+                @endif
             </div>
         </div>
     </header>
@@ -83,6 +91,11 @@
                         @endif
                     </dl>
                 </section>
+            @endif
+
+            {{-- Learn this strategy — uploaded educational media leads (admin-authored), when present --}}
+            @if ($learningBySection->isNotEmpty())
+                @include('livewire.library.partials.learn')
             @endif
 
             {{-- The setup at a glance — full width of the content column, directly under Overview --}}

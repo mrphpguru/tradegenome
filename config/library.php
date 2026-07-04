@@ -25,4 +25,20 @@ return [
         'window_days' => (int) env('LIBRARY_REFERENCE_WINDOW_DAYS', 180),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Strategy Library V2 — Learning Assets
+    |--------------------------------------------------------------------------
+    |
+    | Admin-authored educational media (docs/strategy-lab/strategy-factory —
+    | "Learn this strategy"). Files store on this disk; because the disk is
+    | stored per-row, switching to S3 is a config change with no code impact.
+    | The `public` disk needs `php artisan storage:link` in each environment.
+    |
+    */
+
+    'learning_disk' => env('LIBRARY_LEARNING_DISK', 'public'),
+
+    'learning_max_upload_kb' => (int) env('LIBRARY_LEARNING_MAX_UPLOAD_KB', 51200), // 50 MB
+
 ];

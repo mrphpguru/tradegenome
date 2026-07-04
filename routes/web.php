@@ -195,6 +195,10 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::get('/library/{strategy}', fn (\App\Domain\Validation\Models\StrategyDefinition $strategy) => view('admin.library.detail', ['strategy' => $strategy]))
         ->middleware('verified')
         ->name('library.strategy');
+    // Learning-assets admin (Strategy Library V2) — super-admin only; everyone else just views them.
+    Route::get('/library/{strategy}/learn/manage', fn (\App\Domain\Validation\Models\StrategyDefinition $strategy) => view('admin.library.manage', ['strategy' => $strategy]))
+        ->middleware(['verified', 'super-admin'])
+        ->name('library.manage');
 
     // System / super-admin area — global reference data (NOT user-scoped).
     Route::middleware('super-admin')->prefix('system')->name('system.')->group(function () {
