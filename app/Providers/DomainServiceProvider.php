@@ -304,6 +304,17 @@ class DomainServiceProvider extends ServiceProvider
                 $app->make(\App\Domain\MarketData\Structure\Strategy\Schema\StructureSmcConditionSchema::class),
             ]),
         );
+
+        // Engine Platform — the registry of deterministic engines (docs/engine-platform). Discovery +
+        // provider registration; consumers find engines by namespace and read their Manifests. Price
+        // Structure is Engine #1; Option Structure registers here later with no change here. This is a
+        // purely additive extraction — no existing behaviour changes (Platform Stability Rule 18).
+        $this->app->singleton(
+            \App\Domain\Engine\EngineRegistry::class,
+            fn ($app) => new \App\Domain\Engine\EngineRegistry([
+                $app->make(\App\Domain\MarketData\Structure\PriceStructureEngine::class),
+            ]),
+        );
     }
 
     public function boot(): void
