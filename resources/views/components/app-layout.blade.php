@@ -212,8 +212,14 @@
                 [
                     'label'  => 'Validation Lab',
                     'href'   => route('structure.validate'),
-                    'active' => request()->routeIs('structure.*'),
+                    'active' => request()->routeIs('structure.validate'),
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9 3.75H6.75A1.5 1.5 0 0 0 5.25 5.25v13.5a1.5 1.5 0 0 0 1.5 1.5h10.5a1.5 1.5 0 0 0 1.5-1.5V5.25a1.5 1.5 0 0 0-1.5-1.5H15M9 3.75V6h6V3.75M9 3.75h6M8.25 11.25l2.25 2.25 4.5-4.5"/>',
+                ],
+                [
+                    'label'  => 'Detector Compare',
+                    'href'   => route('structure.compare'),
+                    'active' => request()->routeIs('structure.compare'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M8 7h8M8 7l-2.5 2.5M8 7 5.5 4.5M16 17H8M16 17l2.5-2.5M16 17l2.5 2.5"/>',
                 ],
             ],
         ];
