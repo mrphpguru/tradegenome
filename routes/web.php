@@ -205,9 +205,10 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         Route::view('/instruments', 'admin.system.instruments')->name('instruments');
     });
 
-    // SMC Structure — visual validation overlay (docs/smc-engine-clasic/27). Super-admin dev tool.
+    // SMC Structure — Validation Lab (docs/smc-engine-clasic/27). Super-admin dev tool.
     Route::middleware('super-admin')->group(function () {
         Route::view('/structure/validate', 'admin.structure.validate')->name('structure.validate');
+        Route::view('/structure/compare', 'admin.structure.compare')->name('structure.compare');
         Route::get('/structure/data/{symbol}/{timeframe}', \App\Http\Controllers\StructureChartController::class)->name('structure.data');
     });
 

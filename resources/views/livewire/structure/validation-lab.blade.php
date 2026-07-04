@@ -8,6 +8,7 @@
                     <code class="rounded bg-slate-100 px-1">php artisan structure:build {{ $symbol }} {{ $timeframe }} --recent=3000</code></p>
             </div>
             <div class="flex items-center gap-2">
+                <a href="{{ route('structure.compare') }}" wire:navigate class="rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">Compare versions →</a>
                 <select wire:model.live="symbol" class="rounded-md border-slate-300 text-sm">
                     @foreach ($symbols as $s)<option value="{{ $s }}">{{ $s }}</option>@endforeach
                 </select>
