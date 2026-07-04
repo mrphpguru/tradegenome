@@ -43,7 +43,7 @@ strategy engine.
 **MSC-0 capture continuity.** Design and Phases 0–2 proceed on whatever is captured; the *value* of
 Phase 3 cross-engine backtests scales with capture coverage. Widen as continuity lands.
 
-## What is reused vs new
+## Reuse vs New
 
 | Reused (already built) | New (this engine) |
 |---|---|
