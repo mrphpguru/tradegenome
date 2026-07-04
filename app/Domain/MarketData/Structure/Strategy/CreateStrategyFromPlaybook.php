@@ -34,8 +34,27 @@ final class CreateStrategyFromPlaybook
                 'family' => 'structure_smc',
                 'structure' => $playbook->toArray(),
                 'from_playbook' => $playbookSlug,
+                // Provenance — so a year from now this strategy is fully reproducible even as
+                // playbooks and detectors evolve (todo).
+                'provenance' => [
+                    'created_from_playbook_id' => $playbookSlug,
+                    'playbook_version' => PlaybookCatalog::VERSION,
+                    'created_from_detector_versions' => $this->detectorVersions(),
+                    'created_at' => now()->toDateTimeString(),
+                ],
             ],
         ]);
+    }
+
+    /** @return array<string,string> a snapshot of the detector versions the facts were built under. */
+    private function detectorVersions(): array
+    {
+        $out = ['schema' => (string) config('structure.schema_version')];
+        foreach ((array) config('structure.detectors') as $name => $cfg) {
+            $out[$name] = ($cfg['version'] ?? '?').'/'.($cfg['params_version'] ?? '?');
+        }
+
+        return $out;
     }
 
     private function dedupName(string $base, User $user): string

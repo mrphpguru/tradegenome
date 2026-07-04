@@ -93,7 +93,10 @@
     {{-- ============================================
          Panels
          ============================================ --}}
-    @if ($tab === 'definition')
+    @if ($tab === 'definition' && ! empty($strategy->metadata_json['structure']))
+        {{-- Fact-based (Price Structure) strategy → the Structure Strategy Builder, family-routed. --}}
+        @livewire('lab.structure-strategy-builder', ['strategy' => $strategy], key('ssb-'.$strategy->id))
+    @elseif ($tab === 'definition')
 
         {{-- ── Validation lifecycle ───────────────────────────── --}}
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

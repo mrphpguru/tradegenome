@@ -294,6 +294,16 @@ class DomainServiceProvider extends ServiceProvider
                 $app->make(\App\Domain\Validation\Library\Cloning\SequentialProcessCloner::class),
             ]),
         );
+
+        // Structure Strategy Builder — the editable condition schema per family (docs/smc-engine-clasic).
+        // Family-driven: register a schema to make a family editable in the Builder (structure_option /
+        // behavior / market_state slot in here later).
+        $this->app->singleton(
+            \App\Domain\MarketData\Structure\Strategy\Schema\FamilyConditionSchemaRegistry::class,
+            fn ($app) => new \App\Domain\MarketData\Structure\Strategy\Schema\FamilyConditionSchemaRegistry([
+                $app->make(\App\Domain\MarketData\Structure\Strategy\Schema\StructureSmcConditionSchema::class),
+            ]),
+        );
     }
 
     public function boot(): void
