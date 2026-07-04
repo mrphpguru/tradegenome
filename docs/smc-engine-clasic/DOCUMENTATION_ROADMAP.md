@@ -37,10 +37,10 @@ Fact Substrate) is first-class; the five detection layers and the consumer integ
 | `01_ENGINE_OVERVIEW.md` | The 10,000-ft pipeline: candles → detectors → facts → store → query → lenses/consumers | ✅ drafted |
 | `02_ARCHITECTURE.md` | Component decomposition, boundaries, data flow, the detection⁄interpretation seam, dependency rules | ✅ drafted |
 | `03_FACT_MODEL.md` | The universal Fact envelope, fact identity, fact types, the Fact Registry | ✅ drafted |
-| `04_STRUCTURE_GRAPH.md` | Facts-reference-facts DAG; provenance; traversal; cascade | ⬜ to author |
+| `04_STRUCTURE_GRAPH.md` | Facts-reference-facts DAG; provenance; traversal; cascade | ✅ drafted |
 | `05_EVENT_SOURCING_AND_LIFECYCLE.md` | Append-only facts; lifecycle = new facts; projections; replay; audit | ✅ drafted |
-| `06_STRUCTURE_STORE.md` | Persistence: fact log + projections; storage layout; partitioning | ⬜ to author |
-| `07_STRUCTURE_QUERY_ENGINE.md` | The temporal, as-of-T query contract; no-look-ahead enforced centrally | ⬜ to author |
+| `06_STRUCTURE_STORE.md` | Persistence: fact log + projections; storage layout; partitioning | ✅ drafted |
+| `07_STRUCTURE_QUERY_ENGINE.md` | The temporal, as-of-T query contract; no-look-ahead enforced centrally | ✅ drafted |
 | `08_LENS_FRAMEWORK.md` | Methodologies as registered Lenses; the Lens Registry; SMC as Lens #1 | ✅ drafted |
 
 ## Tier 2 · Detection layers (per-layer engine specs)
@@ -50,41 +50,41 @@ parameters/versions, its edge cases, its tests. Strict dependency chain.
 
 | Doc | Layer | Status |
 |---|---|---|
-| `09_SWING_ENGINE.md` | 1 · Swing (High/Low, Internal/External) | ⬜ to author |
-| `10_STRUCTURE_ENGINE.md` | 2 · Structure (HH/HL/LH/LL, BOS, CHoCH, Trend) | ⬜ to author |
-| `11_LIQUIDITY_ENGINE.md` | 3 · Liquidity (Equal H/L, Pool, Sweep) | ⬜ to author |
-| `12_IMBALANCE_ENGINE.md` | 4 · Imbalance (FVG, Inverse FVG, Gap, Balanced Range) | ⬜ to author |
-| `13_ORDERFLOW_ENGINE.md` | 5 · Order Flow (Order Block, Breaker, Mitigation, Rejection) | ⬜ to author |
+| `09_SWING_ENGINE.md` | 1 · Swing (High/Low, Internal/External) | ✅ drafted |
+| `10_STRUCTURE_ENGINE.md` | 2 · Structure (HH/HL/LH/LL, BOS, CHoCH, Trend) | ✅ drafted |
+| `11_LIQUIDITY_ENGINE.md` | 3 · Liquidity (Equal H/L, Pool, Sweep) | ✅ drafted |
+| `12_IMBALANCE_ENGINE.md` | 4 · Imbalance (FVG, Inverse FVG, Gap, Balanced Range) | ✅ drafted |
+| `13_ORDERFLOW_ENGINE.md` | 5 · Order Flow (Order Block, Breaker, Mitigation, Rejection) | ✅ drafted |
 
 ## Tier 3 · Cross-cutting engine concerns
 
 | Doc | Owns | Status |
 |---|---|---|
-| `14_VERSIONING.md` | detector/parameter/schema/fact-type versions; derivation runs; coexistence | ⬜ to author |
-| `15_REBUILD_BACKFILL_REPLAY.md` | Historical reconstruction; incremental detection; backfill; replay | ⬜ to author |
-| `16_MULTI_TIMEFRAME_MULTI_SYMBOL.md` | Scoping keys; confluence as a query concern | ⬜ to author |
-| `17_PERFORMANCE_AND_SCALING.md` | Storage growth, partitioning, compaction, parallel detection, caching | ⬜ to author |
-| `18_DATABASE_DESIGN.md` | Concrete schema: fact log, projections, registries, indexes, partitions | ⬜ to author |
-| `19_API_AND_QUERY_CONTRACTS.md` | Internal fact/query API; the "structure question" grammar | ⬜ to author |
+| `14_VERSIONING.md` | detector/parameter/schema/fact-type versions; derivation runs; coexistence | ✅ drafted |
+| `15_REBUILD_BACKFILL_REPLAY.md` | Historical reconstruction; incremental detection; backfill; replay | ✅ drafted |
+| `16_MULTI_TIMEFRAME_MULTI_SYMBOL.md` | Scoping keys; confluence as a query concern | ✅ drafted |
+| `17_PERFORMANCE_AND_SCALING.md` | Storage growth, partitioning, compaction, parallel detection, caching | ✅ drafted |
+| `18_DATABASE_DESIGN.md` | Concrete schema: fact log, projections, registries, indexes, partitions | ✅ drafted |
+| `19_API_AND_QUERY_CONTRACTS.md` | Internal fact/query API; the "structure question" grammar | ✅ drafted |
 
 ## Tier 4 · Consumer integrations
 
 | Doc | Owns | Status |
 |---|---|---|
-| `20_STRATEGY_FACTORY_INTEGRATION.md` | `structure_smc` family; strategies as fact queries; zero candle-scanning | ⬜ to author |
-| `21_AI_COACH_INTEGRATION.md` | Facts → explanations; relationship to the AI Store | ⬜ to author |
-| `22_CHART_OVERLAY.md` | Rendering facts (a read-only consumer) | ⬜ to author |
-| `23_BACKTEST_FORWARD_AUTOMATION.md` | The shared "consume facts as-of-T" pattern for all three | ⬜ to author |
+| `20_STRATEGY_FACTORY_INTEGRATION.md` | `structure_smc` family; strategies as fact queries; zero candle-scanning | ✅ drafted |
+| `21_AI_COACH_INTEGRATION.md` | Facts → explanations; relationship to the AI Store | ✅ drafted |
+| `22_CHART_OVERLAY.md` | Rendering facts (a read-only consumer) | ✅ drafted |
+| `23_BACKTEST_FORWARD_AUTOMATION.md` | The shared "consume facts as-of-T" pattern for all three | ✅ drafted |
 
 ## Tier 5 · Cross-engine & governance
 
 | Doc | Owns | Status |
 |---|---|---|
-| `24_FACT_SUBSTRATE_CROSS_ENGINE.md` | Shared kernel across Price/Option/Behavior/Execution/AI stores | ⬜ to author |
-| `25_TESTING_STRATEGY.md` | Determinism, golden-fact fixtures, no-look-ahead, per-detector isolation | ⬜ to author |
-| `26_ADR_LOG.md` | Architecture decisions + rationale (append-only) | ⬜ to author |
-| `27_IMPLEMENTATION_ROADMAP.md` | Phased build order; what gates what | ⬜ to author |
-| `28_GLOSSARY.md` | Fact types + terms, single definition each | ⬜ to author |
+| `24_FACT_SUBSTRATE_CROSS_ENGINE.md` | Shared kernel across Price/Option/Behavior/Execution/AI stores | ✅ drafted |
+| `25_TESTING_STRATEGY.md` | Determinism, golden-fact fixtures, no-look-ahead, per-detector isolation | ✅ drafted |
+| `26_ADR_LOG.md` | Architecture decisions + rationale (append-only) | ✅ drafted |
+| `27_IMPLEMENTATION_ROADMAP.md` | Phased build order; what gates what | ✅ drafted |
+| `28_GLOSSARY.md` | Fact types + terms, single definition each | ✅ drafted |
 
 ## Tier 6 · The Trading Ecosystem (product layers above the platform)
 
