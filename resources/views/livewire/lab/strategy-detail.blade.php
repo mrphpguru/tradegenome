@@ -317,7 +317,11 @@
             </aside>
         </div>
     @elseif ($tab === 'backtest')
-        @livewire('lab.backtest-workspace', ['strategy' => $strategy], key('backtest-'.$strategy->id))
+        @if (! empty($strategy->metadata_json['structure']))
+            @livewire('lab.structure-backtest-panel', ['strategy' => $strategy], key('sbt-'.$strategy->id))
+        @else
+            @livewire('lab.backtest-workspace', ['strategy' => $strategy], key('backtest-'.$strategy->id))
+        @endif
     @elseif ($tab === 'verdict')
         @livewire('lab.verdict-panel', ['strategy' => $strategy], key('verdict-'.$strategy->id))
     @elseif ($tab === 'forward')
