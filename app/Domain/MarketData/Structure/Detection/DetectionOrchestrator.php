@@ -4,6 +4,8 @@ namespace App\Domain\MarketData\Structure\Detection;
 
 use App\Domain\MarketData\Structure\Detectors\FvgDetector;
 use App\Domain\MarketData\Structure\Detectors\FvgFillDetector;
+use App\Domain\MarketData\Structure\Detectors\OrderBlockDetector;
+use App\Domain\MarketData\Structure\Detectors\OrderBlockLifecycleDetector;
 use App\Domain\MarketData\Structure\Detectors\StructureDetector;
 use App\Domain\MarketData\Structure\Detectors\SwingDetector;
 use App\Domain\MarketData\Structure\Detectors\SwingFactBuilder;
@@ -24,6 +26,8 @@ final class DetectionOrchestrator
         private readonly StructureDetector $structure,
         private readonly FvgDetector $fvg,
         private readonly FvgFillDetector $fvgFill,
+        private readonly OrderBlockDetector $orderBlocks,
+        private readonly OrderBlockLifecycleDetector $orderBlockLifecycle,
         private readonly FactWriter $writer,
     ) {}
 
@@ -59,7 +63,11 @@ final class DetectionOrchestrator
         $fvgFacts = $this->fvg->detect($bars, $symbol, $timeframe, (string) $run->id);
         $fillFacts = $this->fvgFill->detect($fvgFacts, $bars, $symbol, $timeframe, (string) $run->id);
 
-        $written = $this->writer->write([...$swingFacts, ...$structureFacts, ...$fvgFacts, ...$fillFacts]);
+        // Layer 5 — order blocks (BOS-anchored) + their mitigation/invalidation lifecycle.
+        $obFacts = $this->orderBlocks->detect($structureFacts, $bars, $symbol, $timeframe, (string) $run->id);
+        $obLifecycle = $this->orderBlockLifecycle->detect($obFacts, $bars, $symbol, $timeframe, (string) $run->id);
+
+        $written = $this->writer->write([...$swingFacts, ...$structureFacts, ...$fvgFacts, ...$fillFacts, ...$obFacts, ...$obLifecycle]);
 
         $run->update(['status' => 'completed', 'fact_count' => $written]);
 

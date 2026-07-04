@@ -16,6 +16,9 @@ enum FactType: string
     case StructureChoch = 'structure.choch';
     case ImbalanceFvg = 'imbalance.fvg';
     case ImbalanceFill = 'imbalance.fill';
+    case OrderflowOrderBlock = 'orderflow.order_block';
+    case OrderflowMitigation = 'orderflow.mitigation';
+    case OrderflowInvalidation = 'orderflow.invalidation';
 
     public function layer(): int
     {
