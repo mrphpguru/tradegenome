@@ -313,6 +313,8 @@ class DomainServiceProvider extends ServiceProvider
             \App\Domain\Engine\EngineRegistry::class,
             fn ($app) => new \App\Domain\Engine\EngineRegistry([
                 $app->make(\App\Domain\MarketData\Structure\PriceStructureEngine::class),
+                // Engine #2 · Option Structure (Phase 0 — manifest + registration only; no facts yet).
+                $app->make(\App\Domain\MarketData\OptionStructure\OptionStructureEngine::class),
             ]),
         );
     }
