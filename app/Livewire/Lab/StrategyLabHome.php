@@ -5,9 +5,9 @@ namespace App\Livewire\Lab;
 use App\Domain\Dataset\Enums\Granularity;
 use App\Domain\Validation\Enums\ForwardTestStatus;
 use App\Domain\Validation\Models\ForwardTest;
+use App\Domain\Validation\Library\Capability\CapabilityResolver;
 use App\Domain\Validation\Models\StrategyDefinition;
 use App\Domain\Validation\Services\StrategyCoverageProbe;
-use App\Domain\Validation\Strategy\StrategyExpressibility;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Component;
 
@@ -30,7 +30,7 @@ class StrategyLabHome extends Component
         $this->selected[$id] = ! ($this->selected[$id] ?? false);
     }
 
-    public function render(StrategyCoverageProbe $probe, StrategyExpressibility $expressibility, \App\Domain\Validation\Services\KillSwitchMonitor $monitor)
+    public function render(StrategyCoverageProbe $probe, CapabilityResolver $resolver, \App\Domain\Validation\Services\KillSwitchMonitor $monitor)
     {
         $this->killSwitchMonitor = $monitor;
 
@@ -39,15 +39,15 @@ class StrategyLabHome extends Component
             ->orderBy('name')
             ->get();
 
-        $rows = $strategies->map(function (StrategyDefinition $s) use ($probe, $expressibility) {
+        $rows = $strategies->map(function (StrategyDefinition $s) use ($probe, $resolver) {
             $instrument = strtoupper((string) ($s->instrument_scope[0] ?? ''));
             $granularity = Granularity::tryFrom((string) $s->timeframe) ?? Granularity::M1;
 
-            $expr = $expressibility->check($s->ruleset ?? []);
+            // Expressibility comes from the shared CapabilityResolver (family-aware — flat ruleset,
+            // Process, or a future family) so the Lab and the Library never disagree on "runnable".
+            // Coverage is still probed here for the bars/completeness display; runnable = both.
+            $verdict = $resolver->verdict($s);
             $coverage = $probe->probe($instrument, $granularity);
-            // A Process (Strategy-Builder) strategy lives in process_json and is expressible by
-            // construction — the flat-ruleset expressibility check doesn't apply to it.
-            $expressible = ! empty($s->process_json) || $expr->ok;
 
             return [
                 'id' => $s->id,
@@ -56,10 +56,10 @@ class StrategyLabHome extends Component
                 'granularity' => $granularity->value,
                 'style' => $s->style?->label() ?? '—',
                 'status' => $s->status?->value ?? 'draft',
-                'expressibility' => $expr,
-                'expressible' => $expressible,
+                'expressibility' => $verdict,
+                'expressible' => $verdict->executable,
                 'coverage' => $coverage,
-                'runnable' => $expressible && $coverage !== null,
+                'runnable' => $verdict->executable && $coverage !== null,
             ];
         });
 

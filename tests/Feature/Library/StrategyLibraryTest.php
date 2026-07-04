@@ -80,6 +80,41 @@ class StrategyLibraryTest extends TestCase
         $this->assertSame(LibraryTier::Reference, app(CapabilityResolver::class)->resolve($entry));
     }
 
+    public function test_resolver_infers_family_from_shape_for_a_lab_strategy_without_a_profile(): void
+    {
+        // A hand-authored Lab strategy carries no metadata_json.library — the resolver must still
+        // place it by shape so the Lab and the Library agree on "runnable".
+        $resolver = app(CapabilityResolver::class);
+
+        $process = StrategyDefinition::create([
+            'created_by' => User::factory()->create()->id, 'name' => 'Lab Process',
+            'instrument_scope' => ['NODATA'], 'timeframe' => 'm5', 'style' => Style::Intraday,
+            'status' => StrategyStatus::Encoded, 'ruleset' => [],
+            'process_json' => [
+                'direction' => 'bull', 'instrument' => 'NODATA', 'timeframe' => 'm5', 'indicators' => [],
+                'steps' => [
+                    ['kind' => 'enter_when', 'condition' => ['all' => [['left' => 'close', 'op' => 'gt', 'right' => 'open']]], 'risk' => null, 'anchor' => null],
+                    ['kind' => 'exit', 'condition' => null, 'risk' => ['target' => ['r_multiple' => 2.0]], 'anchor' => null],
+                ],
+                'reset' => null, 'timeout_bars' => null, 'glossary' => [],
+            ],
+        ]);
+        // A valid process with no candles → executable but data-less → Reference (never Encyclopedia).
+        $this->assertTrue($resolver->verdict($process)->executable);
+        $this->assertSame(LibraryTier::Reference, $resolver->resolve($process));
+
+        // An empty shell (no ruleset, no process) is expressible by nothing → Encyclopedia + a reason.
+        $empty = StrategyDefinition::create([
+            'created_by' => User::factory()->create()->id, 'name' => 'Empty Lab',
+            'instrument_scope' => ['NIFTY'], 'timeframe' => 'm5', 'style' => Style::Intraday,
+            'status' => StrategyStatus::Draft, 'ruleset' => [],
+        ]);
+        $verdict = $resolver->verdict($empty);
+        $this->assertFalse($verdict->executable);
+        $this->assertNotNull($verdict->reason);
+        $this->assertSame(LibraryTier::Encyclopedia, $resolver->resolve($empty));
+    }
+
     public function test_catalog_returns_only_house_entries_with_a_library_profile(): void
     {
         $this->houseEntry('House With Profile', ['family' => ExecutionFamily::SystematicSingle->value]);
