@@ -15,6 +15,7 @@ descriptive-only). Mounted at `/admin/lab`. Code: `app/Domain/Validation/`, `app
 | [STRATEGY_INTELLIGENCE.md](STRATEGY_INTELLIGENCE.md) | Canonical strategy-intelligence design. |
 | [STRATEGY_VALIDATION_STUDY.md](STRATEGY_VALIDATION_STUDY.md) | The validation study — the seed example strategies (`lab:seed-strategies`). |
 | [VALIDATION_PROGRAM_STATUS.md](VALIDATION_PROGRAM_STATUS.md) | Rolling program status for the validation track. |
+| [strategy-factory/](strategy-factory/README.md) | **Strategy Library ("Strategy Factory") — architecture handbook (design only, no code).** The curated, cloneable catalog that sits on top of the Lab: browse → study → Clone into Strategy Lab. Catalog identity decoupled from executable capability so all strategy types (SMC, options, futures combos) plug in one-by-one. Start here for any Library work. |
 
 > Folder created 2026-06-27 — first folder of the `docs/` reorg (per-program grouping). The
 > rest of `docs/` is still flat for now; related tracks (Pillar 1 / Trader Journal in

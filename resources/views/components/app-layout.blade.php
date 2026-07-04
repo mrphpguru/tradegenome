@@ -38,6 +38,12 @@
             'label' => 'Strategy Lab',
             'items' => [
                 [
+                    'label'  => 'Strategy Library',
+                    'href'   => route('library.home'),
+                    'active' => request()->routeIs('library.*'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M4 5.5A1.5 1.5 0 0 1 5.5 4H9a1.5 1.5 0 0 1 1.5 1.5V18a1.5 1.5 0 0 0-1.5-1.5H5.5A1.5 1.5 0 0 1 4 15V5.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H15a1.5 1.5 0 0 0-1.5 1.5V18a1.5 1.5 0 0 1 1.5-1.5h3.5A1.5 1.5 0 0 0 20 15V5.5z"/>',
+                ],
+                [
                     'label'  => 'Strategy Lab',
                     'href'   => route('lab.home'),
                     'active' => request()->routeIs('lab.*'),

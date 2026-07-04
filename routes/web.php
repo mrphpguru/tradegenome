@@ -187,6 +187,15 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         ->middleware('verified')
         ->name('lab.strategy');
 
+    // Strategy Library (Strategy Factory) — curated, cloneable catalog on top of the Lab.
+    // docs/strategy-lab/strategy-factory/. Read-only (P1); Clone bridge lands in P2.
+    Route::view('/library', 'admin.library.index')
+        ->middleware('verified')
+        ->name('library.home');
+    Route::get('/library/{strategy}', fn (\App\Domain\Validation\Models\StrategyDefinition $strategy) => view('admin.library.detail', ['strategy' => $strategy]))
+        ->middleware('verified')
+        ->name('library.strategy');
+
     // System / super-admin area — global reference data (NOT user-scoped).
     Route::middleware('super-admin')->prefix('system')->name('system.')->group(function () {
         Route::view('/instruments', 'admin.system.instruments')->name('instruments');
