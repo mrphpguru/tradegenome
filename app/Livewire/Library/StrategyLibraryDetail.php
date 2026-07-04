@@ -48,7 +48,7 @@ class StrategyLibraryDetail extends Component
             : $this->redirectRoute('lab.build', ['strategy' => $clone->id], navigate: true);
     }
 
-    public function render(CatalogQuery $catalog, StrategyNarrator $narrator, ProcessNarrator $processNarrator)
+    public function render(CatalogQuery $catalog, StrategyNarrator $narrator, ProcessNarrator $processNarrator, \App\Domain\Validation\Library\Learning\LearningAssetService $learning)
     {
         $entry = $catalog->find($this->strategy);
         $type = $entry->profile->illustrationType();
@@ -68,6 +68,8 @@ class StrategyLibraryDetail extends Component
             'diagram' => $diagram,
             'diagramType' => $type,
             'relatedIds' => $this->relatedIds($entry->profile->similar(), $entry->profile->opposite()),
+            'learningBySection' => $learning->publishedBySection($this->strategy),
+            'canManageLearning' => (bool) auth()->user()?->can('manage-learning-assets'),
         ]);
     }
 

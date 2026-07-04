@@ -63,4 +63,10 @@ class StrategyDefinition extends Model
     {
         return $this->hasOne(\App\Domain\Validation\Library\Models\ReferenceBacktest::class)->latestOfMany('computed_at');
     }
+
+    /** Admin-authored educational media for this catalog entry (Strategy Library V2). */
+    public function learningAssets(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(\App\Domain\Validation\Library\Models\StrategyLearningAsset::class);
+    }
 }
