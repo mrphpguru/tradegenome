@@ -63,3 +63,10 @@ engine now and build against whatever capture we have, widening as capture conti
   only the fact vocabulary and a temporal-alignment rule are new.
 - **Design for greeks/dealer-positioning later** — leave the fact namespace open (`option.*`); do not
   build greek-flow facts until capture + a use-case earns them.
+
+## 7 · Reuse vs New
+
+- **Reuse:** the entire Price Structure kernel (`§4`) and the existing MSC math + capture pipeline
+  (`§3`) — the whole point of this engine is that it is assembled from proven parts.
+- **New:** only the *reframe itself* — deciding the option domain is a second fact engine on the shared
+  substrate, and mapping existing MSC assets onto that model. A direction, not a mechanism.

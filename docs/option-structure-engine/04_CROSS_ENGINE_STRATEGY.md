@@ -95,3 +95,12 @@ is defending support, and I'm not revenge-trading"* — backtested honestly, for
 across three independent market-intelligence engines — is something essentially no retail platform can
 express. The architecture makes it additive. That is the payoff of building Price Structure the way we
 did.
+
+## 8 · Reuse vs New
+
+- **Reuse:** the family-driven Strategy Builder, the fact-query `StructureStrategyEvaluator`, the
+  `FactBacktester` / `ForwardEvaluator`, the Backtest ≡ Forward parity, and UTQL — every strategy-side
+  component, unchanged. A price-only strategy behaves identically to today.
+- **New (additive, not a change):** an Option `FamilyConditionSchema` + evaluators, condition-namespace
+  dispatch, and the cross-clock temporal-alignment resolver (`§4`). These extend the evaluator with a
+  strict superset of behaviour; they modify no existing path (`09`).

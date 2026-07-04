@@ -62,3 +62,11 @@ counterpart to the vision.
 | One generic alignment resolver + namespace dispatch | Reusable by engines 3–10 |
 | No kernel change, ever | Preserve parity, Validation Lab, Strategy Factory |
 | Greeks/dealer facts deferred | Earn them with capture + use-cases |
+
+## 8 · Reuse vs New
+
+- **Reuse:** the risk *mitigations* are all existing capabilities — the Validation Lab (subjectivity),
+  the parity test (alignment look-ahead), projections (perf), the substrate's immutability/versioning
+  (drift). No new risk-control machinery is invented.
+- **New:** only the *identification* of option-specific risks and the decisions taken. The dominant
+  risk (capture continuity) is an operational dependency (MSC-0), not an architectural one.
