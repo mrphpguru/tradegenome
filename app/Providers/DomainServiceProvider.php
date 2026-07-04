@@ -272,6 +272,28 @@ class DomainServiceProvider extends ServiceProvider
             $app->make(SmartApiCandleAcquisition::class),
             $app->make(CsvCandleAcquisition::class),
         ]));
+
+        // Strategy Library (Strategy Factory) — the capability-provider registry that decides a
+        // catalog entry's tier. Registering a provider here promotes every entry of its family
+        // (docs/strategy-lab/strategy-factory/02_EXECUTION_CAPABILITY_MODEL.md §7). Two live families
+        // for now; SMC / options / futures providers slot in as their engines land.
+        $this->app->singleton(
+            \App\Domain\Validation\Library\Capability\CapabilityProviderRegistry::class,
+            fn ($app) => new \App\Domain\Validation\Library\Capability\CapabilityProviderRegistry([
+                $app->make(\App\Domain\Validation\Library\Capability\SystematicSingleCapabilityProvider::class),
+                $app->make(\App\Domain\Validation\Library\Capability\SequentialProcessCapabilityProvider::class),
+            ]),
+        );
+
+        // Strategy Library · Clone Bridge (P2) — one cloner per runnable family. A family with no
+        // cloner has no clone button (docs/strategy-lab/strategy-factory/03).
+        $this->app->singleton(
+            \App\Domain\Validation\Library\Cloning\ClonerRegistry::class,
+            fn ($app) => new \App\Domain\Validation\Library\Cloning\ClonerRegistry([
+                $app->make(\App\Domain\Validation\Library\Cloning\SystematicSingleCloner::class),
+                $app->make(\App\Domain\Validation\Library\Cloning\SequentialProcessCloner::class),
+            ]),
+        );
     }
 
     public function boot(): void
