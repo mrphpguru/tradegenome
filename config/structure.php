@@ -37,6 +37,12 @@ return [
             'fill' => 'full',          // full-fill for mitigation (MVP); touch recorded as attribute
         ],
 
+        'order_block' => [
+            'version' => '1',
+            'params_version' => '1',
+            'zone' => 'candle',        // full-candle range (MVP) vs body vs fvg-overlap
+        ],
+
     ],
 
 ];
