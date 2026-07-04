@@ -328,7 +328,11 @@
     @elseif ($tab === 'verdict')
         @livewire('lab.verdict-panel', ['strategy' => $strategy], key('verdict-'.$strategy->id))
     @elseif ($tab === 'forward')
-        @livewire('lab.forward-test-panel', ['strategy' => $strategy], key('forward-'.$strategy->id))
+        @if (! empty($strategy->metadata_json['structure']))
+            @livewire('lab.structure-forward-panel', ['strategy' => $strategy], key('sfwd-'.$strategy->id))
+        @else
+            @livewire('lab.forward-test-panel', ['strategy' => $strategy], key('forward-'.$strategy->id))
+        @endif
     @else
         {{-- Placeholder panel (Compare) --}}
         <section class="rounded-2xl border border-dashed border-slate-200 bg-white px-5 py-16 text-center shadow-sm">
