@@ -3,6 +3,16 @@
 Phased build order once this package is reviewed. Heavily reuse-weighted — most of the detection math
 and all of the strategy/backtest/forward machinery already exist.
 
+## Phase −1 · Engine Platform milestone (owner amendment — precedes everything)
+
+Before Option Structure implementation, do the platform work (`docs/engine-platform/`): freeze the
+Engine Manifest / Contract / Checklist, and **extract the Engine contract in code** so an engine is a
+registered first-class thing — then make **Price Structure conform explicitly** (a formal Manifest +
+UTQL provider registration; behaviour-preserving, every existing test still passes). Option Structure
+is then built as the *first consumer* of that platform. This prevents per-engine duplication across the
+ten-engine horizon. *Gate:* Price Structure registered against the shared Engine contract; its full
+suite green; parity intact.
+
 ## Phase 0 · Foundations (mostly reuse)
 1. Adopt the shared substrate for an `option.*` partition (fact table already generic, or an
    `option_structure_facts` sibling on the same schema — decide at build time, `03`).
