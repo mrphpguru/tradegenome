@@ -10,6 +10,9 @@ namespace App\Domain\MarketData\Structure\Strategy;
  */
 final class PlaybookCatalog
 {
+    /** Catalog-wide version — bump when a house Playbook's conditions/risk change (provenance). */
+    public const VERSION = '1.0';
+
     /** @return array<string,StructureStrategy> keyed by slug */
     public static function all(): array
     {

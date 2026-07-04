@@ -22,6 +22,7 @@ final class FactBacktester
         $bull = $s->isBullish();
         $trades = [];
         $pos = null; // ['entryIndex','entry','stop','target','risk']
+        $cooldownUntil = -1;
 
         foreach ($bars as $bar) {
             $i = $bar['index'];
@@ -34,15 +35,17 @@ final class FactBacktester
                 if ($hitStop) {
                     $trades[] = $this->close($pos, $i, $pos['stop'], -1.0);
                     $pos = null;
+                    $cooldownUntil = $i + $s->cooldown;
                 } elseif ($hitTarget) {
                     $trades[] = $this->close($pos, $i, $pos['target'], $s->targetR);
                     $pos = null;
+                    $cooldownUntil = $i + $s->cooldown;
                 }
 
                 continue; // no same-bar re-entry
             }
 
-            if ($i < $s->warmup) {
+            if ($i < $s->warmup || $i <= $cooldownUntil) {
                 continue;
             }
 
@@ -67,13 +70,25 @@ final class FactBacktester
 
     private function entrySignal(StructureStrategy $s, string $symbol, string $tf, int $i, array $bar): bool
     {
-        foreach ($s->entry as $cond) {
-            if (! $this->eval->holds($cond, $symbol, $tf, $i, ['high' => $bar['high'], 'low' => $bar['low'], 'close' => $bar['close']])) {
-                return false;
+        $conds = $s->enabledEntry();
+        if ($conds === []) {
+            return false; // an empty condition set never trades
+        }
+
+        $priced = ['high' => $bar['high'], 'low' => $bar['low'], 'close' => $bar['close']];
+        $any = $s->logic === 'any';
+
+        foreach ($conds as $cond) {
+            $holds = $this->eval->holds($cond, $symbol, $tf, $i, $priced);
+            if ($any && $holds) {
+                return true;   // OR: first true wins
+            }
+            if (! $any && ! $holds) {
+                return false;  // AND: first false fails
             }
         }
 
-        return true;
+        return ! $any; // AND: all held → true; OR: none held → false
     }
 
     private function close(array $pos, int $exitIndex, float $exitPrice, float $r): array
