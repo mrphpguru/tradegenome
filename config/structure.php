@@ -30,6 +30,13 @@ return [
             'break' => 'close',        // close-through (MVP) vs wick-through
         ],
 
+        'fvg' => [
+            'version' => '1',
+            'params_version' => '1',
+            'min_gap' => 0.0,          // minimum gap size (price units) to qualify; 0 = no filter
+            'fill' => 'full',          // full-fill for mitigation (MVP); touch recorded as attribute
+        ],
+
     ],
 
 ];

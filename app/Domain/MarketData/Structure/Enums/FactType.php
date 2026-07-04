@@ -14,6 +14,8 @@ enum FactType: string
     case SwingLow = 'swing.low';
     case StructureBos = 'structure.bos';
     case StructureChoch = 'structure.choch';
+    case ImbalanceFvg = 'imbalance.fvg';
+    case ImbalanceFill = 'imbalance.fill';
 
     public function layer(): int
     {

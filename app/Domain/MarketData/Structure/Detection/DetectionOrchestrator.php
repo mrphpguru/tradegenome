@@ -2,6 +2,8 @@
 
 namespace App\Domain\MarketData\Structure\Detection;
 
+use App\Domain\MarketData\Structure\Detectors\FvgDetector;
+use App\Domain\MarketData\Structure\Detectors\FvgFillDetector;
 use App\Domain\MarketData\Structure\Detectors\StructureDetector;
 use App\Domain\MarketData\Structure\Detectors\SwingDetector;
 use App\Domain\MarketData\Structure\Detectors\SwingFactBuilder;
@@ -20,6 +22,8 @@ final class DetectionOrchestrator
         private readonly SwingDetector $swings,
         private readonly SwingFactBuilder $swingFacts,
         private readonly StructureDetector $structure,
+        private readonly FvgDetector $fvg,
+        private readonly FvgFillDetector $fvgFill,
         private readonly FactWriter $writer,
     ) {}
 
@@ -51,7 +55,11 @@ final class DetectionOrchestrator
         // Layer 2 — structure (BOS/CHoCH) from the swing facts + closes.
         $structureFacts = $this->structure->detect($swingFacts, $bars, $symbol, $timeframe, (string) $run->id);
 
-        $written = $this->writer->write([...$swingFacts, ...$structureFacts]);
+        // Layer 4 — imbalance (FVG + fill lifecycle) from candle geometry.
+        $fvgFacts = $this->fvg->detect($bars, $symbol, $timeframe, (string) $run->id);
+        $fillFacts = $this->fvgFill->detect($fvgFacts, $bars, $symbol, $timeframe, (string) $run->id);
+
+        $written = $this->writer->write([...$swingFacts, ...$structureFacts, ...$fvgFacts, ...$fillFacts]);
 
         $run->update(['status' => 'completed', 'fact_count' => $written]);
 
