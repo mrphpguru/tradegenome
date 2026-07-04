@@ -24,11 +24,24 @@ enum OptionFactType: string
     case WallMigration = 'option.wall_migration';
     case SpotCross = 'option.spot_cross';
 
+    // Layer 3 · Archetype (a deterministic classification over facts only — Rule 22).
+    case Archetype = 'option.archetype';
+
     public function layer(): int
     {
         return match ($this) {
+            self::Archetype => 3,
             self::WallMigration, self::SpotCross => 2,
             default => 1,
+        };
+    }
+
+    public function detector(): string
+    {
+        return match ($this->layer()) {
+            3 => 'archetype',
+            2 => 'dynamics',
+            default => 'primitive',
         };
     }
 }

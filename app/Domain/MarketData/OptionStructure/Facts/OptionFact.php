@@ -48,7 +48,7 @@ final readonly class OptionFact
             'price_ref' => $this->priceRef !== null ? json_encode($this->priceRef, JSON_THROW_ON_ERROR) : null,
             'attributes' => json_encode($this->attributes, JSON_THROW_ON_ERROR),
             'layer' => $this->factType->layer(),
-            'detector' => $this->factType->layer() === 1 ? 'primitive' : 'dynamics',
+            'detector' => $this->factType->detector(),
             'primitives_version' => $this->primitivesVersion,
             'band_config_version' => $this->bandConfigVersion,
             'schema_version' => $this->schemaVersion,

@@ -15,10 +15,11 @@ suite green; parity intact.
 
 ## Reordered build order (owner amendment)
 
-Platform ✅ → Primary Facts ✅ → **Dynamics** → Archetypes → Conditions → **Backfill** → Cross-engine →
-Automation. Backfill is deferred: until Dynamics + Archetypes exist, backfilling only fills the store
-with primitive facts; once every detector exists, one backfill produces the complete historical
-dataset (fewer rebuilds). Rules 20 (Derived Facts Only) + 21 (No layer skipping) govern the layers
+Platform ✅ → Primary Facts ✅ → Dynamics ✅ → **Archetypes ✅** → Conditions → Namespace Dispatch →
+Temporal Alignment → Cross-engine Tests → **Backfill** → Automation. Backfill is deferred to just
+before Automation: until every detector exists, backfilling only partially fills the store; once all
+detectors exist, one backfill produces the complete historical dataset (fewer rebuilds). Rules 20
+(Derived Facts Only) + 21 (No layer skipping) + 22 (Classifiers Never Invent Facts) govern the layers
 (`08 §5b`).
 
 ## Phase 0 · Foundations (mostly reuse)
