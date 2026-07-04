@@ -21,6 +21,7 @@ final class OptionFactId
         ?array $priceRef,
         string $primitivesVersion,
         string $bandConfigVersion,
+        ?string $direction = null,
     ): string {
         $tuple = [
             'type' => $type->value,
@@ -28,6 +29,7 @@ final class OptionFactId
             'series' => $series ?? 'none',
             'cadence' => $cadence,
             'formed_at_index' => $formedAtIndex,
+            'direction' => $direction ?? 'none',
             'price_ref' => $priceRef,
             'primitives_version' => $primitivesVersion,
             'band_config_version' => $bandConfigVersion,

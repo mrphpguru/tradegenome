@@ -4,6 +4,7 @@ namespace App\Domain\MarketData\OptionStructure\Store;
 
 use App\Domain\MarketData\OptionStructure\Facts\OptionFact;
 use App\Domain\MarketData\OptionStructure\Models\OptionStructureFact;
+use App\Domain\MarketData\OptionStructure\Models\OptionStructureFactEdge;
 
 /**
  * Appends option facts idempotently and immutably (docs/option-structure-engine/03). Same contract as
@@ -26,6 +27,17 @@ final class OptionFactWriter
         $now = now();
         $rows = array_map(fn (OptionFact $f) => $f->toRow() + ['created_at' => $now, 'updated_at' => $now], $facts);
         OptionStructureFact::query()->insertOrIgnore($rows);
+
+        // Structure Graph edges: a Dynamics fact → the Primary Facts it derived from (Rule 20 evidence).
+        $edges = [];
+        foreach ($facts as $f) {
+            foreach ($f->derivedFrom as $toId) {
+                $edges[] = ['from_fact_id' => $f->factId, 'to_fact_id' => $toId, 'role' => 'derived_from', 'created_at' => $now, 'updated_at' => $now];
+            }
+        }
+        if ($edges !== []) {
+            OptionStructureFactEdge::query()->insertOrIgnore($edges);
+        }
 
         return OptionStructureFact::query()->count() - $before;
     }
