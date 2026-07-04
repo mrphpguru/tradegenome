@@ -259,6 +259,43 @@ class StrategyLibraryTest extends TestCase
         $this->assertSame($house->id, $clone->cloned_from_id);
     }
 
+    public function test_sequential_clone_redirects_into_the_builder(): void
+    {
+        $this->actingAs($user = User::factory()->create());
+        $house = $this->houseEntry('Momentum', ['family' => ExecutionFamily::SequentialProcess->value], [
+            'process_json' => [
+                'direction' => 'bull', 'instrument' => 'NIFTY', 'timeframe' => 'm5', 'indicators' => [],
+                'steps' => [
+                    ['kind' => 'enter_when', 'condition' => ['all' => [['left' => 'close', 'op' => 'gt', 'right' => 'open']]], 'risk' => null, 'anchor' => null],
+                    ['kind' => 'exit', 'condition' => null, 'risk' => ['target' => ['r_multiple' => 2.0]], 'anchor' => null],
+                ],
+                'reset' => null, 'timeout_bars' => null, 'glossary' => [],
+            ],
+        ]);
+
+        $component = Livewire::test(StrategyLibraryDetail::class, ['strategy' => $house])
+            ->call('cloneStrategy');
+
+        // A Process clone lands in the Strategy Builder pre-loaded (03 §5), not on the Detail page.
+        $clone = StrategyDefinition::where('created_by', $user->id)->firstOrFail();
+        $component->assertRedirect(route('lab.build', ['strategy' => $clone->id]));
+    }
+
+    public function test_systematic_clone_redirects_to_the_lab_detail(): void
+    {
+        $this->actingAs($user = User::factory()->create());
+        $house = $this->houseEntry('EMA Cross', ['family' => ExecutionFamily::SystematicSingle->value], [
+            'instrument_scope' => ['NODATA'], // Reference tier — still cloneable
+            'ruleset' => $this->systematicRuleset(),
+        ]);
+
+        $component = Livewire::test(StrategyLibraryDetail::class, ['strategy' => $house])
+            ->call('cloneStrategy');
+
+        $clone = StrategyDefinition::where('created_by', $user->id)->firstOrFail();
+        $component->assertRedirect(route('lab.strategy', ['strategy' => $clone->id]));
+    }
+
     public function test_encyclopedia_detail_has_no_clone_button(): void
     {
         $this->actingAs(User::factory()->create());
