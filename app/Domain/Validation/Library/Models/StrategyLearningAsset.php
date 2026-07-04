@@ -50,22 +50,49 @@ class StrategyLearningAsset extends Model
         if ($this->type === MediaType::Youtube) {
             return $this->url;
         }
+        if ($this->path === null) {
+            return $this->url;
+        }
 
-        return $this->path !== null ? Storage::disk($this->disk ?? 'public')->url($this->path) : $this->url;
+        $disk = $this->disk ?? 'public';
+        $url = Storage::disk($disk)->url($this->path);
+
+        // A local (symlinked) disk is served from the same host — return a root-relative URL so the
+        // asset resolves regardless of host/port (php artisan serve, Laragon vhost, prod). A remote
+        // disk (S3) keeps its absolute URL.
+        if (config("filesystems.disks.$disk.driver") === 'local') {
+            return parse_url($url, PHP_URL_PATH) ?: $url;
+        }
+
+        return $url;
     }
 
     /** The embeddable player URL for a YouTube link (accepts watch / youtu.be / embed forms). */
     public function youtubeEmbedUrl(): ?string
     {
+        $id = $this->youtubeId();
+
+        return $id !== null ? 'https://www.youtube.com/embed/'.$id : $this->url;
+    }
+
+    /** The YouTube poster/thumbnail image (used for gallery tiles). */
+    public function youtubeThumbnailUrl(): ?string
+    {
+        $id = $this->youtubeId();
+
+        return $id !== null ? 'https://img.youtube.com/vi/'.$id.'/mqdefault.jpg' : null;
+    }
+
+    /** The 11-char YouTube video id parsed from the stored URL, or null. */
+    public function youtubeId(): ?string
+    {
         if ($this->type !== MediaType::Youtube || $this->url === null) {
             return null;
         }
 
-        if (preg_match('~(?:youtu\.be/|v=|embed/|shorts/)([A-Za-z0-9_-]{11})~', $this->url, $m) === 1) {
-            return 'https://www.youtube.com/embed/'.$m[1];
-        }
-
-        return $this->url;
+        return preg_match('~(?:youtu\.be/|v=|embed/|shorts/)([A-Za-z0-9_-]{11})~', $this->url, $m) === 1
+            ? $m[1]
+            : null;
     }
 
     public function humanSize(): ?string

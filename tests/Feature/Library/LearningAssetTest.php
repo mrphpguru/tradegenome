@@ -188,8 +188,7 @@ class LearningAssetTest extends TestCase
 
         Livewire::test(StrategyLibraryDetail::class, ['strategy' => $house])
             ->assertSee('Learn this strategy')
-            ->assertSee('Video walkthrough')   // section label
-            ->assertSee('Walkthrough');         // asset title
+            ->assertSee('Walkthrough');         // asset title (shown on the tile + in the viewer)
     }
 
     public function test_unpublished_assets_do_not_render_on_the_public_detail(): void
