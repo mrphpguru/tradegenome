@@ -15,6 +15,27 @@
             </p>
         </header>
 
+        {{-- ── House Playbook (featured source) ───────────────────── --}}
+        <a href="{{ route('lab.playbook') }}" wire:navigate
+            class="group flex flex-col rounded-2xl border border-primary-200 bg-gradient-to-br from-primary-50 to-white p-6 shadow-sm transition hover:border-primary-400 hover:shadow-md sm:flex-row sm:items-center sm:gap-6">
+            <div class="flex-1">
+                <div class="flex items-center gap-2">
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-primary-600 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">New</span>
+                    <h2 class="text-lg font-semibold text-slate-900">Start from a House Playbook</h2>
+                </div>
+                <p class="mt-1.5 text-sm text-slate-600">A proven price-structure pattern (Order Block Retest, BOS + FVG Momentum, CHoCH Reversal…) built entirely from market facts. We pre-fill the conditions and risk — you edit, backtest, forward-test and deploy the usual way.</p>
+                <p class="mt-2 text-[11px] font-medium text-primary-700">Zero candle scanning — entries are queries over stored Price Structure facts.</p>
+            </div>
+            <span class="mt-4 inline-flex shrink-0 items-center gap-1.5 rounded-md bg-primary-600 px-4 py-2 text-sm font-semibold text-white group-hover:bg-primary-700 sm:mt-0">
+                Browse playbooks
+                <svg viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4 transition group-hover:translate-x-0.5"><path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L10.94 10 7.23 6.29a.75.75 0 111.04-1.08l4.25 4.25a.75.75 0 010 1.08l-4.25 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd"/></svg>
+            </span>
+        </a>
+
+        <div class="relative py-1 text-center">
+            <span class="bg-slate-50 px-3 text-[11px] font-medium uppercase tracking-wide text-slate-400">or build your own</span>
+        </div>
+
         <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
 
             {{-- ── Quick build (shorter) ───────────────────────────── --}}

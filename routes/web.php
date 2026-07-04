@@ -180,6 +180,9 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::view('/lab/strategies/new', 'admin.lab.wizard')
         ->middleware('verified')
         ->name('lab.wizard');
+    Route::view('/lab/strategies/playbook', 'admin.lab.playbook')
+        ->middleware('verified')
+        ->name('lab.playbook');
     Route::view('/lab/strategies/build', 'admin.lab.build')
         ->middleware('verified')
         ->name('lab.build');

@@ -26,4 +26,30 @@ final readonly class StructureStrategy
     {
         return $this->direction === 'bullish';
     }
+
+    /** @return array<string,mixed> the spec stored on a StrategyDefinition (metadata_json.structure). */
+    public function toArray(): array
+    {
+        return [
+            'name' => $this->name,
+            'direction' => $this->direction,
+            'entry' => $this->entry,
+            'stop_pct' => $this->stopPct,
+            'target_r' => $this->targetR,
+            'warmup' => $this->warmup,
+        ];
+    }
+
+    /** @param array<string,mixed> $a */
+    public static function fromArray(array $a): self
+    {
+        return new self(
+            name: (string) ($a['name'] ?? 'Structure strategy'),
+            direction: (string) ($a['direction'] ?? 'bullish'),
+            entry: (array) ($a['entry'] ?? []),
+            stopPct: (float) ($a['stop_pct'] ?? 0.4),
+            targetR: (float) ($a['target_r'] ?? 2.0),
+            warmup: (int) ($a['warmup'] ?? 30),
+        );
+    }
 }
