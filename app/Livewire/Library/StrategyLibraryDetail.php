@@ -34,15 +34,18 @@ class StrategyLibraryDetail extends Component
     }
 
     /**
-     * Clone this house entry into a user-owned strategy and hand off to the Strategy Lab. Landing on
-     * the Lab detail of the new clone (its Backtest/Verdict tabs run it); opening the sequential
-     * builder pre-loaded is a follow-up. The Action authorizes house-only + supported-family.
+     * Clone this house entry into a user-owned strategy and hand off to the Strategy Lab. A
+     * sequential/Process clone lands straight in the Strategy Builder, hydrated and ready to edit
+     * (docs/strategy-lab/strategy-factory/03 §5); a flat/systematic clone lands on the Lab detail,
+     * where its rules are edited. The Action authorizes house-only + supported-family.
      */
     public function cloneStrategy(CloneLibraryStrategyAction $action)
     {
         $clone = $action->execute($this->strategy, auth()->user());
 
-        return $this->redirectRoute('lab.strategy', ['strategy' => $clone->id], navigate: true);
+        return empty($clone->process_json)
+            ? $this->redirectRoute('lab.strategy', ['strategy' => $clone->id], navigate: true)
+            : $this->redirectRoute('lab.build', ['strategy' => $clone->id], navigate: true);
     }
 
     public function render(CatalogQuery $catalog, StrategyNarrator $narrator, ProcessNarrator $processNarrator)

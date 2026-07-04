@@ -97,14 +97,35 @@ class StrategyBuilder extends Component
 
     public ?string $error = null;
 
+    /** Edit mode: the id of the strategy being edited (null = authoring a brand-new one). */
+    public ?int $strategyId = null;
+
     public const OPERATORS = ['gt' => 'is above (>)', 'lt' => 'is below (<)', 'gte' => '≥', 'lte' => '≤', 'crosses_above' => 'crosses above', 'crosses_below' => 'crosses below'];
 
     public const FNS = ['ema', 'sma', 'rsi', 'vwap', 'atr'];
 
     public const STEP_LABELS = ['wait_for' => 'Wait for', 'mark' => 'Mark a candle', 'enter_when' => 'When → Enter'];
 
-    public function mount(): void
+    /**
+     * Two modes (docs/strategy-lab/strategy-factory/todo.md — the Clone → Builder deep link):
+     * with `?strategy=<id>` (an own Process strategy — e.g. a just-cloned library entry) the canvas
+     * opens hydrated from its process_json, ready to edit; otherwise it's a fresh authoring session
+     * pre-loaded with the rejection example.
+     */
+    public function mount(?int $strategy = null): void
     {
+        if ($strategy !== null && $strategy > 0) {
+            $existing = StrategyDefinition::query()
+                ->where('created_by', auth()->id())
+                ->find($strategy);
+
+            if ($existing !== null && ! empty($existing->process_json)) {
+                $this->loadStrategy($existing);
+
+                return;
+            }
+        }
+
         $this->loadRejectionExample();
     }
 
@@ -196,6 +217,24 @@ class StrategyBuilder extends Component
             glossary: $this->mappedGlossary(),
         );
 
+        // Edit mode: update the existing (own) strategy in place — never a second copy.
+        if ($this->strategyId !== null) {
+            $strategy = StrategyDefinition::query()
+                ->where('created_by', auth()->id())
+                ->findOrFail($this->strategyId);
+
+            $strategy->update([
+                'name' => trim($this->name),
+                'instrument_scope' => [strtoupper(trim($this->instrument))],
+                'timeframe' => $this->timeframe,
+                'process_json' => $process->toArray(),
+            ]);
+
+            $this->syncThesis($strategy);
+
+            return $this->redirectRoute('lab.strategy', ['strategy' => $strategy->id], navigate: true);
+        }
+
         $strategy = StrategyDefinition::create([
             'name' => trim($this->name),
             'created_by' => auth()->id(),
@@ -209,7 +248,15 @@ class StrategyBuilder extends Component
         ]);
 
         // Pre-register the thesis so the strategy gets a Thesis-vs-Reality verdict.
-        StrategyThesis::record($strategy, auth()->user(), new StrategyThesisData(
+        StrategyThesis::record($strategy, auth()->user(), $this->buildThesisData());
+
+        return $this->redirectRoute('lab.strategy', ['strategy' => $strategy->id], navigate: true);
+    }
+
+    /** The pre-registered thesis assembled from the form fields (shared by the create + edit paths). */
+    private function buildThesisData(): StrategyThesisData
+    {
+        return new StrategyThesisData(
             intent: ThesisIntent::OwnIdea,
             edgeThesis: EdgeThesis::from($this->edge),
             frequency: TradeFrequency::from($this->frequency),
@@ -233,9 +280,23 @@ class StrategyBuilder extends Component
                 monthlyTrades: is_numeric($this->expTrades) ? (int) $this->expTrades : null,
                 drawdownPct: $this->num($this->expDd),
             ),
-        ));
+        );
+    }
 
-        return $this->redirectRoute('lab.strategy', ['strategy' => $strategy->id], navigate: true);
+    /**
+     * Persist the (edited) thesis for an existing strategy. A locked thesis is the immutable Pillar-3
+     * contract — leave it untouched. An unlocked one (e.g. a fresh library clone) is replaced with the
+     * current form values, kept unlocked so the trader can still lock it deliberately in the Lab.
+     */
+    private function syncThesis(StrategyDefinition $strategy): void
+    {
+        $existing = $strategy->thesis;
+        if ($existing !== null && $existing->isLocked()) {
+            return;
+        }
+
+        $existing?->delete();
+        StrategyThesis::record($strategy, auth()->user(), $this->buildThesisData(), lock: false);
     }
 
     /** @return array<int,array{name:string,fn:string,input:string,period:?int}> */
@@ -381,6 +442,196 @@ class StrategyBuilder extends Component
         };
 
         return $risk;
+    }
+
+    /**
+     * Hydrate the canvas from an existing Process strategy — the exact inverse of save(). Every
+     * builder element (steps, anchors, glossary, invalidation, risk, indicators, thesis) is
+     * reconstructed from process_json so the resulting state is identical to the one that produced
+     * it. No parallel deserializer: each unmap* below mirrors one map* in the save pipeline.
+     */
+    public function loadStrategy(StrategyDefinition $strategy): void
+    {
+        $this->strategyId = $strategy->id;
+        $this->name = (string) $strategy->name;
+
+        $process = StrategyProcess::fromArray($strategy->process_json);
+        $this->direction = $process->direction->value;
+        $this->instrument = $process->instrument;
+        $this->timeframe = $process->timeframe;
+        $this->indicators = $this->unmapIndicators($process->indicators);
+        $this->glossary = $this->unmapGlossary($process->glossary);
+        [$this->steps, $risk] = $this->unmapSteps($process->steps);
+        if ($risk !== null) {
+            $this->risk = $risk;
+        }
+        $this->invalidation = $this->unmapReset($process->reset);
+        $this->timeout = $process->timeoutBars !== null ? (string) $process->timeoutBars : '';
+
+        $this->hydrateThesis($strategy->thesis);
+    }
+
+    /** Inverse of mappedIndicators(): drop the derived `input`, keep name/fn/period. */
+    private function unmapIndicators(array $indicators): array
+    {
+        return array_map(fn ($i) => [
+            'name' => (string) ($i['name'] ?? ''),
+            'fn' => (string) ($i['fn'] ?? 'ema'),
+            'period' => $i['period'] ?? null,
+        ], $indicators);
+    }
+
+    /**
+     * Inverse of mappedSteps() + the trailing Exit split: the Exit step becomes the risk block, the
+     * rest become editable step-cards. @return array{0:array<int,array>,1:?array} [steps, risk]
+     */
+    private function unmapSteps(array $steps): array
+    {
+        $cards = [];
+        $risk = null;
+        foreach ($steps as $step) {
+            if ($step->kind->value === 'exit') {
+                $risk = $this->unmapRisk($step->risk ?? []);
+
+                continue;
+            }
+            $cards[] = [
+                'kind' => $step->kind->value,
+                'anchor' => (string) ($step->anchor ?? ''),
+                'conditions' => $this->unmapConditions($step->condition ?? []),
+            ];
+        }
+
+        return [$cards, $risk];
+    }
+
+    /** Inverse of conditionNode()/comparison(): an {all:[…]} tree → editable rows (term or comparison). */
+    private function unmapConditions(array $condition): array
+    {
+        $rows = [];
+        foreach ($condition['all'] ?? [] as $node) {
+            if (isset($node['term'])) {
+                $rows[] = ['term' => (string) $node['term']];
+
+                continue;
+            }
+            $rows[] = [
+                'left' => (string) ($node['left'] ?? 'close'),
+                'op' => (string) ($node['op'] ?? 'gt'),
+                'right' => $this->scalarToInput($node['right'] ?? ''),
+            ];
+        }
+
+        return $rows === [] ? [['left' => 'close', 'op' => 'gt', 'right' => '']] : $rows;
+    }
+
+    /** Inverse of mappedGlossary(): a name → geometry tree back to the wick/body slider rows. */
+    private function unmapGlossary(array $glossary): array
+    {
+        $out = [];
+        foreach ($glossary as $name => $tree) {
+            $side = 'top';
+            $minWick = '50';
+            $maxBody = '30';
+            foreach ($tree['all'] ?? [] as $c) {
+                $pct = (string) (int) round(((float) ($c['right'] ?? 0)) * 100);
+                match ($c['left'] ?? '') {
+                    'lower_wick_pct' => [$side, $minWick] = ['bottom', $pct],
+                    'upper_wick_pct' => [$side, $minWick] = ['top', $pct],
+                    'body_pct' => $maxBody = $pct,
+                    default => null,
+                };
+            }
+            $out[] = ['name' => (string) $name, 'side' => $side, 'minWick' => $minWick, 'maxBody' => $maxBody];
+        }
+
+        return $out;
+    }
+
+    /** Inverse of mappedReset(): an {any:[…]} tree → invalidation rows. */
+    private function unmapReset(?array $reset): array
+    {
+        return array_map(fn ($c) => [
+            'left' => (string) ($c['left'] ?? 'low'),
+            'op' => (string) ($c['op'] ?? 'lte'),
+            'right' => $this->scalarToInput($c['right'] ?? ''),
+        ], $reset['any'] ?? []);
+    }
+
+    /** Inverse of mappedRisk(): the {stop,target} block → the builder's flat risk form. */
+    private function unmapRisk(array $risk): array
+    {
+        $out = ['stopKind' => 'anchor', 'stopAnchor' => 'previous', 'stopField' => 'high', 'stopValue' => '', 'targetKind' => 'r', 'targetR' => '3', 'targetValue' => ''];
+
+        $stop = $risk['stop'] ?? [];
+        if (isset($stop['anchor'])) {
+            $out['stopKind'] = 'anchor';
+            $out['stopAnchor'] = (string) $stop['anchor'];
+            $out['stopField'] = (string) ($stop['field'] ?? 'high');
+        } elseif (isset($stop['pct'])) {
+            $out['stopKind'] = 'pct';
+            $out['stopValue'] = $this->scalarToInput($stop['pct']);
+        } elseif (isset($stop['points'])) {
+            $out['stopKind'] = 'points';
+            $out['stopValue'] = $this->scalarToInput($stop['points']);
+        }
+
+        $target = $risk['target'] ?? [];
+        if (isset($target['r_multiple'])) {
+            $out['targetKind'] = 'r';
+            $out['targetR'] = $this->scalarToInput($target['r_multiple']);
+        } elseif (isset($target['pct'])) {
+            $out['targetKind'] = 'pct';
+            $out['targetValue'] = $this->scalarToInput($target['pct']);
+        } elseif (isset($target['points'])) {
+            $out['targetKind'] = 'points';
+            $out['targetValue'] = $this->scalarToInput($target['points']);
+        }
+
+        return $out;
+    }
+
+    /** Reverse of the StrategyThesis::record() mapping in buildThesisData() — fill the thesis fields. */
+    private function hydrateThesis(?StrategyThesis $thesis): void
+    {
+        if ($thesis === null) {
+            return;
+        }
+
+        $this->edge = $thesis->edge_thesis?->value ?? $this->edge;
+        $this->frequency = $thesis->frequency_expectation?->value ?? $this->frequency;
+        $this->holding = $thesis->holding_expectation?->value ?? $this->holding;
+        $this->confidence = $thesis->confidence ?? $this->confidence;
+        $this->predictedFailure = $thesis->predicted_failure?->value ?? $this->predictedFailure;
+
+        $regime = $thesis->regime();
+        $this->worksRegimes = array_map(fn ($r) => $r->value, $regime->works);
+        $this->avoidRegimes = array_map(fn ($r) => $r->value, $regime->avoid);
+
+        $exp = $thesis->expectations();
+        $this->expWin = $this->scalarToInput($exp->winRatePct);
+        $this->expPf = $this->scalarToInput($exp->profitFactor);
+        $this->expTrades = $this->scalarToInput($exp->monthlyTrades);
+        $this->expDd = $this->scalarToInput($exp->drawdownPct);
+
+        $fail = $thesis->failureCriteria();
+        $this->failDd = $this->scalarToInput($fail->maxDrawdownPct);
+        $this->failWin = $this->scalarToInput($fail->minWinRatePct);
+        $this->failPf = $this->scalarToInput($fail->minProfitFactor);
+        $this->failBeatFd = $fail->beatFd;
+    }
+
+    /** Render a stored scalar back into a text-input value (null → '', whole floats drop the .0). */
+    private function scalarToInput(mixed $v): string
+    {
+        if ($v === null || $v === '') {
+            return '';
+        }
+        if (is_float($v) && $v == (int) $v) {
+            return (string) (int) $v;
+        }
+
+        return (string) $v;
     }
 
     public function loadRejectionExample(): void

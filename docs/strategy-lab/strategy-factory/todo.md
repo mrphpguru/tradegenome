@@ -1,3 +1,11 @@
+STATUS: ✅ DONE (2026-07-04). Sequential clones now redirect to `lab.build?strategy=<id>`; the
+Builder opens hydrated from `process_json` (inverse-of-save: `loadStrategy()` + `unmap*` helpers,
+each mirroring one `map*` in save), edits update the same row in place (no duplicate), and thesis
+edits replace an unlocked thesis / leave a locked one untouched. New-strategy behaviour unchanged.
+Tests: StrategyBuilderTest 11 (incl. round-trip identity), StrategyLibraryTest 39 — 50 green.
+
+--- original spec below ---
+
 Implement the Builder Edit-Hydration Deep Link described in the architecture.
 
 Goal
