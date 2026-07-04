@@ -63,6 +63,19 @@ classifier cannot inspect raw captures; Dynamics cannot inspect the chain; Condi
 captures. *Verify:* a Layer-N detector importing a below-N-1 source (raw capture / PrimitiveBuilder)
 fails CI — the same detection-boundary guard, applied per layer.
 
+**Rule 22 · Classifiers Never Invent Facts.** An archetype is a deterministic *classification over
+existing facts*, not a new calculation. The classifier may classify / label / bucket / explain; it may
+never calculate a primitive, inspect the raw chain or `PrimitiveBuilder`, hold hidden intermediate
+state, or perform side calculations. If a classifier needs new information, that information becomes a
+Dynamics or Primary fact *first*. In practice the option classifier's input `PrimitiveSet` is
+reconstructed from the Primary Facts (equivalent by Snapshot Parity), so the MK-1 cascade is reused
+unchanged while depending only on facts. *Verify:* the archetype detector imports the classifier + the
+fact store, never `PrimitiveBuilder`/`OptionChainCapture`, and duplicates no cascade math.
+
+**Frozen dependency graph (after Phase 3).** `L0 Capture → L1 PrimitiveBuilder → L2 Primary Facts →
+L3 Dynamics → L4 Classifier → L5 Archetype Facts → L6 Condition Evaluators → L7 UTQL → Strategies`. The
+facts are the centre, not the classifier.
+
 ## 6 · Reuse vs New
 
 - **Reuse:** every invariant and its enforcement mechanism (content-hash ids, event-sourced state,
