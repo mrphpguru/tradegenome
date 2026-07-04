@@ -107,7 +107,23 @@
                     </tbody>
                 </table>
             </div>
-            <div class="px-3 py-2">{{ $facts->links() }}</div>
+            {{-- Compact pager (custom — the app has no global Livewire pagination theme) --}}
+            <div class="flex items-center justify-between border-t border-slate-100 px-3 py-2 text-xs text-slate-500">
+                <span>
+                    @if ($facts->total() > 0)
+                        <span class="font-medium text-slate-700">{{ $facts->firstItem() }}</span>–<span class="font-medium text-slate-700">{{ $facts->lastItem() }}</span> of <span class="font-medium text-slate-700">{{ number_format($facts->total()) }}</span>
+                    @else
+                        No facts
+                    @endif
+                </span>
+                <div class="flex items-center gap-1">
+                    <button wire:click="previousPage" @disabled($facts->onFirstPage())
+                        class="rounded-md border border-slate-200 px-2 py-1 font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">Prev</button>
+                    <span class="px-1 tabular-nums">{{ $facts->currentPage() }} / {{ max(1, $facts->lastPage()) }}</span>
+                    <button wire:click="nextPage" @disabled(! $facts->hasMorePages())
+                        class="rounded-md border border-slate-200 px-2 py-1 font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">Next</button>
+                </div>
+            </div>
         </div>
 
         {{-- Fact Inspector (Priority 1) + Human Validation (Priority 2) --}}
