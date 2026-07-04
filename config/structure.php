@@ -24,6 +24,12 @@ return [
             'external_strength' => 5,  // fractal lookback for an External pivot
         ],
 
+        'structure' => [
+            'version' => '1',
+            'params_version' => '1',
+            'break' => 'close',        // close-through (MVP) vs wick-through
+        ],
+
     ],
 
 ];
