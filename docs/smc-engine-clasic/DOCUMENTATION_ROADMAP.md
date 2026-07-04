@@ -115,7 +115,8 @@ only to reduce implementation risk, clarify responsibilities and make testing ea
 | Doc | Owns | Status |
 |---|---|---|
 | `35_IMPLEMENTATION_BLUEPRINT.md` | The file-by-file / class-by-class map for the MVP (Phases 0–2); wiring; reuse; per-phase Definition of Done | ✅ drafted |
-| `36_TEST_PLAN.md` | The concrete golden-fixture catalog + property/guard test matrix for the MVP | ✅ drafted |
+| `36_TEST_PLAN.md` | The concrete golden-fixture catalog + property/guard test matrix for the MVP (**determinism** oracle) | ✅ drafted |
+| `37_VALIDATION_DATASET.md` | ~500 human-validated real market structures + expected facts + screenshots — the **correctness** oracle and regression suite for every future detector version | ✅ drafted |
 
 **Architecture status: FROZEN.** No further platform concepts. Any change to a frozen decision requires
 a new ADR (`26`). Remaining work is implementation, validation and testing per `27` + `35` + `36`.
