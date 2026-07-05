@@ -221,6 +221,12 @@
                     'active' => request()->routeIs('structure.compare'),
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M8 7h8M8 7l-2.5 2.5M8 7 5.5 4.5M16 17H8M16 17l2.5-2.5M16 17l2.5 2.5"/>',
                 ],
+                [
+                    'label'  => 'Operations',
+                    'href'   => route('operations'),
+                    'active' => request()->routeIs('operations'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M10.5 6a1.5 1.5 0 0 1 3 0v.4a6 6 0 0 1 1.8.75l.3-.3a1.5 1.5 0 0 1 2.1 2.1l-.3.3a6 6 0 0 1 .75 1.8h.4a1.5 1.5 0 0 1 0 3h-.4a6 6 0 0 1-.75 1.8l.3.3a1.5 1.5 0 0 1-2.1 2.1l-.3-.3a6 6 0 0 1-1.8.75v.4a1.5 1.5 0 0 1-3 0v-.4a6 6 0 0 1-1.8-.75l-.3.3a1.5 1.5 0 0 1-2.1-2.1l.3-.3a6 6 0 0 1-.75-1.8H6a1.5 1.5 0 0 1 0-3h.4a6 6 0 0 1 .75-1.8l-.3-.3a1.5 1.5 0 0 1 2.1-2.1l.3.3a6 6 0 0 1 1.8-.75V6ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/>',
+                ],
             ],
         ];
     }

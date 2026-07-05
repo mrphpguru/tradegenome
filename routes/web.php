@@ -215,6 +215,9 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         Route::get('/structure/data/{symbol}/{timeframe}', \App\Http\Controllers\StructureChartController::class)->name('structure.data');
     });
 
+    // Operations reference — every project command (purpose · risk · harm · schedule). Super-admin dev tool.
+    Route::middleware('super-admin')->get('/operations', \App\Http\Controllers\Admin\OperationsController::class)->name('operations');
+
     // Execution Groups module
     Route::middleware('verified')->prefix('groups')->name('groups.')->group(function () {
         Route::get('/{group}', fn (\App\Domain\Execution\Models\ExecutionGroup $group) => view('admin.groups.show', ['group' => $group]))
