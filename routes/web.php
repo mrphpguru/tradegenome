@@ -218,6 +218,9 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     // Operations reference — every project command (purpose · risk · harm · schedule). Super-admin dev tool.
     Route::middleware('super-admin')->get('/operations', \App\Http\Controllers\Admin\OperationsController::class)->name('operations');
 
+    // Strategy Check — "is my strategy valid right now?" (evaluates the trader's own rules vs latest facts).
+    Route::middleware('super-admin')->get('/coach', \App\Livewire\Coach\StrategyCheck::class)->name('coach');
+
     // Execution Groups module
     Route::middleware('verified')->prefix('groups')->name('groups.')->group(function () {
         Route::get('/{group}', fn (\App\Domain\Execution\Models\ExecutionGroup $group) => view('admin.groups.show', ['group' => $group]))
