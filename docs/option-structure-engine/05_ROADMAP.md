@@ -15,12 +15,14 @@ suite green; parity intact.
 
 ## Reordered build order (owner amendment)
 
-Platform ✅ → Primary Facts ✅ → Dynamics ✅ → **Archetypes ✅** → Conditions → Namespace Dispatch →
-Temporal Alignment → Cross-engine Tests → **Backfill** → Automation. Backfill is deferred to just
-before Automation: until every detector exists, backfilling only partially fills the store; once all
-detectors exist, one backfill produces the complete historical dataset (fewer rebuilds). Rules 20
-(Derived Facts Only) + 21 (No layer skipping) + 22 (Classifiers Never Invent Facts) govern the layers
-(`08 §5b`).
+Platform ✅ → Primary Facts ✅ → Dynamics ✅ → Archetypes ✅ → Conditions ✅ → Namespace Dispatch ✅ →
+Temporal Alignment ✅ → Cross-engine Tests ✅ → **Backfill / orchestration** → Automation. The detection
+engine, the condition layer, and the cross-engine seam are all built and tested; what remains is
+**orchestration** — wiring the detectors into live capture ingestion + a one-pass historical backfill
+(deferred until every detector exists, as it now does, so one backfill produces the complete dataset)
+— and then Automation. Rules 20 (Derived Facts Only) + 21 (No layer skipping) + 22 (Classifiers Never
+Invent Facts) govern the layers (`08 §5b`); the fact graph is an API contract locked by
+`FactSnapshotRegressionTest` (see `FACT_CATALOG.md`).
 
 ## Phase 0 · Foundations (mostly reuse)
 1. Adopt the shared substrate for an `option.*` partition (fact table already generic, or an
