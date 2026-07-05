@@ -35,10 +35,27 @@ final class OptionStructurePipeline
         private readonly OptionFactWriter $writer,
     ) {}
 
-    /** Build the PrimitiveSet from a capture (Layer 1 source), then run the canonical chain. */
-    public function runCapture(OptionChainCapture $capture, ?OptionChainDailyBaseline $baseline, EmitContext $ctx): array
+    /**
+     * Build the PrimitiveSet from a capture (Layer 1 source), then run the canonical chain. The
+     * EmitContext is derived here so the fact versions always match the PrimitiveBuilder that produced
+     * them — the caller supplies only WHERE/WHEN (scope + the capture's ordinal), never the versions.
+     */
+    public function runCapture(OptionChainCapture $capture, ?OptionChainDailyBaseline $baseline, int $formedAtIndex, string $cadence = 'oc5m'): array
     {
-        return $this->run($this->builder->build($capture, $baseline), $ctx);
+        $ps = $this->builder->build($capture, $baseline);
+
+        $ctx = new EmitContext(
+            underlying: (string) $capture->underlying,
+            series: $capture->expiry_date?->format('Y-m-d'),
+            cadence: $cadence,
+            formedAtIndex: $formedAtIndex,
+            formedAtTs: $capture->captured_at?->toDateTimeString(),
+            primitivesVersion: $ps->primitivesVersion,
+            bandConfigVersion: $ps->bandConfigVersion,
+            schemaVersion: '1',
+        );
+
+        return $this->run($ps, $ctx);
     }
 
     /**

@@ -4,6 +4,7 @@ namespace App\Domain\MarketData\Services;
 
 use App\Domain\MarketData\DTOs\CapturedChain;
 use App\Domain\MarketData\Models\OptionChainCapture;
+use App\Domain\MarketData\OptionStructure\Pipeline\CaptureProcessor;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -70,7 +71,7 @@ final class OptionChainCaptureService
 
     private function persist(CapturedChain $chain, string $source): OptionChainCapture
     {
-        return DB::transaction(function () use ($chain, $source) {
+        $capture = DB::transaction(function () use ($chain, $source) {
             $capture = OptionChainCapture::create([
                 'underlying' => $chain->underlying, 'exchange' => $chain->segment, 'expiry_date' => $chain->expiry,
                 'captured_at' => CarbonImmutable::now(), 'future_ref' => $chain->futureRef, 'future_oi' => $chain->futureOi,
@@ -81,5 +82,29 @@ final class OptionChainCaptureService
 
             return $capture;
         });
+
+        $this->deriveStructure($capture);
+
+        return $capture;
+    }
+
+    /**
+     * Live-ingestion hook (docs/option-structure-engine/12): derive the option.* fact graph through the
+     * SAME canonical pipeline the backfill uses. Runs after the capture is durably committed, is
+     * config-gated (off by default), and is fully error-isolated — fact derivation must never break
+     * capture ingestion.
+     */
+    private function deriveStructure(OptionChainCapture $capture): void
+    {
+        if (! config('option-structure.derive_on_capture', false)) {
+            return;
+        }
+
+        try {
+            $processor = app(CaptureProcessor::class);
+            $processor->process($capture, $processor->resolveIndex($capture));
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 }
