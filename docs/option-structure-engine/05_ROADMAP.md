@@ -16,13 +16,14 @@ suite green; parity intact.
 ## Reordered build order (owner amendment)
 
 Platform ✅ → Primary Facts ✅ → Dynamics ✅ → Archetypes ✅ → Conditions ✅ → Namespace Dispatch ✅ →
-Temporal Alignment ✅ → Cross-engine Tests ✅ → **Backfill / orchestration** → Automation. The detection
-engine, the condition layer, and the cross-engine seam are all built and tested; what remains is
-**orchestration** — wiring the detectors into live capture ingestion + a one-pass historical backfill
-(deferred until every detector exists, as it now does, so one backfill produces the complete dataset)
-— and then Automation. Rules 20 (Derived Facts Only) + 21 (No layer skipping) + 22 (Classifiers Never
-Invent Facts) govern the layers (`08 §5b`); the fact graph is an API contract locked by
-`FactSnapshotRegressionTest` (see `FACT_CATALOG.md`).
+Temporal Alignment ✅ → Cross-engine Tests ✅ → Canonical Pipeline ✅ → Cross-engine Backtest≡Forward ✅ →
+**Backfill command + live-ingestion hook** → Automation. The detection engine, the condition layer, the
+cross-engine seam, the one canonical detector pipeline (`OptionStructurePipeline` — live + backfill call
+the same chain), and cross-engine Backtest≡Forward parity are all built and tested. What remains is the
+thin scheduling wrapper: a backfill command + a live-ingestion hook that both call the pipeline
+(+ capture-index/baseline resolution) — then Automation. Rules 20 (Derived Facts Only) + 21 (No layer
+skipping) + 22 (Classifiers Never Invent Facts) govern the layers (`08 §5b`); the fact graph is an API
+contract locked by `FactSnapshotRegressionTest` (see `FACT_CATALOG.md`).
 
 ## Phase 0 · Foundations (mostly reuse)
 1. Adopt the shared substrate for an `option.*` partition (fact table already generic, or an
