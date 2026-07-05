@@ -17,13 +17,19 @@ suite green; parity intact.
 
 Platform ✅ → Primary Facts ✅ → Dynamics ✅ → Archetypes ✅ → Conditions ✅ → Namespace Dispatch ✅ →
 Temporal Alignment ✅ → Cross-engine Tests ✅ → Canonical Pipeline ✅ → Cross-engine Backtest≡Forward ✅ →
-**Backfill command + live-ingestion hook** → Automation. The detection engine, the condition layer, the
-cross-engine seam, the one canonical detector pipeline (`OptionStructurePipeline` — live + backfill call
-the same chain), and cross-engine Backtest≡Forward parity are all built and tested. What remains is the
-thin scheduling wrapper: a backfill command + a live-ingestion hook that both call the pipeline
-(+ capture-index/baseline resolution) — then Automation. Rules 20 (Derived Facts Only) + 21 (No layer
-skipping) + 22 (Classifiers Never Invent Facts) govern the layers (`08 §5b`); the fact graph is an API
-contract locked by `FactSnapshotRegressionTest` (see `FACT_CATALOG.md`).
+Backfill CLI + live hook ✅ → **Production validation at scale → freeze Platform v1** → Automation. The
+entire engine is built, tested, and validated on real data: `CaptureProcessor` + `option-structure:
+backfill` + the config-gated live hook in `OptionChainCaptureService` all drive the ONE canonical
+`OptionStructurePipeline` (live vs backfill differ only in where the capture ordinal comes from). Rules
+20/21/22 govern the layers (`08 §5b`); the fact graph is an API contract locked by
+`FactSnapshotRegressionTest` (see `FACT_CATALOG.md`).
+
+**Production validation (2026-07-05).** Backfilled real captures through the pipeline: FINNIFTY/2026-06-30
+(321 captures, 0 failures, 13.8 captures/s) produced the full graph — 2885 primary + 21 wall_migration +
+321 archetype facts, 2927 provenance edges — with a meaningful real archetype mix (diffuse 282 /
+compression 34 / resistance_roof 5), and a re-run wrote 0 new facts (idempotent). Per the owner: after
+full-dataset validation, **freeze Platform v1 before Engine #3**; every new engine then plugs into this
+platform rather than extending it.
 
 ## Phase 0 · Foundations (mostly reuse)
 1. Adopt the shared substrate for an `option.*` partition (fact table already generic, or an
