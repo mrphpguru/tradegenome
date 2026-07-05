@@ -28,11 +28,11 @@ final class CrossEngineConditionRouter
      * @param  array<string,mixed>  $cond      condition spec; `engine` = price|option (default price)
      * @param  array<string,mixed>  $bar       the priced bar (as the price evaluator expects)
      */
-    public function holds(array $cond, string $symbol, string $timeframe, int $i, array $bar, CarbonInterface $barTime, OptionScope $option): bool
+    public function holds(array $cond, string $symbol, string $timeframe, int $i, array $bar, ?CarbonInterface $barTime = null, ?OptionScope $option = null): bool
     {
         return match ($cond['engine'] ?? 'price') {
             'price' => $this->price->holds($cond, $symbol, $timeframe, $i, $bar),
-            'option' => $this->holdsOption($cond, $barTime, $option),
+            'option' => $barTime !== null && $option !== null && $this->holdsOption($cond, $barTime, $option),
             default => false,
         };
     }

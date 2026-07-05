@@ -24,6 +24,7 @@ final readonly class StructureStrategy
         public string $logic = 'all',      // all = AND, any = OR
         public int $cooldown = 0,          // bars to wait after a trade before re-entering
         public int $maxConcurrent = 1,     // MVP: one position at a time
+        public ?array $optionScope = null, // cross-engine: ['underlying','series','cadence'] for Option.* conditions
     ) {}
 
     public function isBullish(): bool
@@ -56,6 +57,7 @@ final readonly class StructureStrategy
                 'cooldown' => $this->cooldown,
                 'max_concurrent' => $this->maxConcurrent,
             ],
+            'option_scope' => $this->optionScope,
         ];
     }
 
@@ -74,6 +76,7 @@ final readonly class StructureStrategy
             logic: (string) ($a['logic'] ?? 'all'),
             cooldown: (int) ($risk['cooldown'] ?? 0),
             maxConcurrent: (int) ($risk['max_concurrent'] ?? 1),
+            optionScope: isset($a['option_scope']) && is_array($a['option_scope']) ? $a['option_scope'] : null,
         );
     }
 }

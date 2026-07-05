@@ -2,6 +2,10 @@
 
 namespace App\Domain\MarketData\Structure\Strategy;
 
+use App\Domain\MarketData\CrossEngine\CrossEngineConditionRouter;
+use App\Domain\MarketData\CrossEngine\OptionScope;
+use Carbon\CarbonImmutable;
+
 /**
  * The SINGLE decision core for a fact-based strategy (docs/smc-engine-clasic/23; todo — parity
  * guarantee). Both the backtester (T walks history) and the forward evaluator (T = newest closed bar)
@@ -9,12 +13,18 @@ namespace App\Domain\MarketData\Structure\Strategy;
  * produce the identical decision. Backtest and Forward differ ONLY in where T comes from — this class
  * is where that shared truth lives.
  *
+ * Cross-engine (docs/option-structure-engine/04): conditions are evaluated through the
+ * CrossEngineConditionRouter, so ONE strategy may combine Price.* and Option.* conditions. A price-only
+ * strategy (no `optionScope`, no `engine` tag on conditions) routes to the price evaluator identically
+ * to before — the parity test proves it is byte-for-byte unchanged (Rule 18). Option conditions are
+ * aligned to the bar's timestamp so cross-engine evaluation is look-ahead-free, preserving parity.
+ *
  * State: `['pos' => ?array, 'cooldownUntil' => int, 'trades' => array]`. Pure w.r.t. the store
  * (facts are queried as-of the bar; no candle scanning, no look-ahead).
  */
 final class StructureStrategyEvaluator
 {
-    public function __construct(private readonly StructureConditionEvaluator $conditions) {}
+    public function __construct(private readonly CrossEngineConditionRouter $conditions) {}
 
     /** @return array{pos:?array,cooldownUntil:int,trades:array} */
     public static function initialState(): array
@@ -66,8 +76,15 @@ final class StructureStrategyEvaluator
         $priced = ['high' => $bar['high'], 'low' => $bar['low'], 'close' => $bar['close']];
         $any = $s->logic === 'any';
 
+        // Only cross-engine strategies resolve a bar time + option scope; price-only leaves both null,
+        // so the router routes exactly as the price evaluator did before (parity preserved).
+        $scope = $s->optionScope !== null
+            ? new OptionScope($s->optionScope['underlying'], $s->optionScope['series'] ?? null, $s->optionScope['cadence'])
+            : null;
+        $barTime = $scope !== null && isset($bar['ts']) ? CarbonImmutable::parse($bar['ts']) : null;
+
         foreach ($conds as $cond) {
-            $holds = $this->conditions->holds($cond, $symbol, $tf, $i, $priced);
+            $holds = $this->conditions->holds($cond, $symbol, $tf, $i, $priced, $barTime, $scope);
             if ($any && $holds) {
                 return true;
             }
