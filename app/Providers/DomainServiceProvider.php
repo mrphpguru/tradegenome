@@ -302,6 +302,8 @@ class DomainServiceProvider extends ServiceProvider
             \App\Domain\MarketData\Structure\Strategy\Schema\FamilyConditionSchemaRegistry::class,
             fn ($app) => new \App\Domain\MarketData\Structure\Strategy\Schema\FamilyConditionSchemaRegistry([
                 $app->make(\App\Domain\MarketData\Structure\Strategy\Schema\StructureSmcConditionSchema::class),
+                // Engine #2 · Option Structure conditions (structure_option family) — Layer 6.
+                $app->make(\App\Domain\MarketData\OptionStructure\Conditions\OptionStructureConditionSchema::class),
             ]),
         );
 
