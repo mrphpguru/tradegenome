@@ -25,4 +25,18 @@ final class FamilyConditionSchemaRegistry
     {
         return $this->schemas[$family] ?? null;
     }
+
+    /** The human label for a condition type, searched across every registered family. */
+    public function labelFor(string $type): ?string
+    {
+        foreach ($this->schemas as $schema) {
+            foreach ($schema->conditions() as $c) {
+                if (($c['type'] ?? null) === $type) {
+                    return $c['label'] ?? $type;
+                }
+            }
+        }
+
+        return null;
+    }
 }

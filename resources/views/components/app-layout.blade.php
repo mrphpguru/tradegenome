@@ -222,6 +222,12 @@
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M8 7h8M8 7l-2.5 2.5M8 7 5.5 4.5M16 17H8M16 17l2.5-2.5M16 17l2.5 2.5"/>',
                 ],
                 [
+                    'label'  => 'Strategy Check',
+                    'href'   => route('coach'),
+                    'active' => request()->routeIs('coach'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>',
+                ],
+                [
                     'label'  => 'Operations',
                     'href'   => route('operations'),
                     'active' => request()->routeIs('operations'),
