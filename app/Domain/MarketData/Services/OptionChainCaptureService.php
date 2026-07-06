@@ -50,7 +50,17 @@ final class OptionChainCaptureService
         $name = $spec['name'];
 
         foreach ($this->providers->ordered() as $provider) {
-            $chain = $provider->captureChain($spec);
+            try {
+                $chain = $provider->captureChain($spec);
+            } catch (\Throwable $e) {
+                // A provider throwing (e.g. a Neo sidecar timeout / cURL 28) must NEVER abort the
+                // capture — an exception means "this source can't fill it right now", so we fail
+                // over to the next provider exactly as we would for a null/failed chain. Without
+                // this, one Neo timeout threw past the loop and left a permanent minute-gap
+                // instead of falling back to SmartAPI.
+                report($e);
+                continue;
+            }
             if ($chain === null || $chain->failed()) {
                 continue;   // this provider can't fill it — fail over to the next
             }

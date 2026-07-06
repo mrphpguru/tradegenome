@@ -143,4 +143,60 @@ class OptionChainCaptureServiceTest extends TestCase
         $this->assertSame('smartapi', $result['source']);
         $this->assertSame('smartapi', OptionChainCapture::firstOrFail()->source);
     }
+
+    public function test_fails_over_when_the_primary_provider_throws(): void
+    {
+        // Production defect regression: a Neo sidecar timeout surfaces as a thrown
+        // ConnectionException (cURL 28), NOT a null/failed chain. Before the fix that exception
+        // threw past the failover loop and left a permanent minute-gap; now it must be caught and
+        // treated as "this source failed" so SmartAPI still fills the capture.
+        $throwing = new class implements ChainCaptureProvider
+        {
+            public function source(): string
+            {
+                return 'kotak';
+            }
+
+            public function captureChain(array $spec): ?CapturedChain
+            {
+                throw new \Illuminate\Http\Client\ConnectionException('cURL error 28: Operation timed out');
+            }
+        };
+
+        $up = new class implements ChainCaptureProvider
+        {
+            public function source(): string
+            {
+                return 'smartapi';
+            }
+
+            public function captureChain(array $spec): ?CapturedChain
+            {
+                return new CapturedChain(
+                    underlying: $spec['name'], segment: $spec['opt'], expiry: now()->addDays(3)->toDateString(),
+                    futureRef: 100.0, futureOi: 50, atm: 100.0,
+                    rows: [['strike' => 100.0, 'ce_oi' => 11, 'ce_ltp' => 1.0, 'ce_volume' => 2, 'pe_oi' => 22, 'pe_ltp' => 2.0, 'pe_volume' => 3]],
+                    quotedLegs: 2, status: 'ok',
+                );
+            }
+        };
+
+        $registry = new class($throwing, $up) extends ChainCaptureProviderRegistry
+        {
+            public function __construct(private readonly ChainCaptureProvider $a, private readonly ChainCaptureProvider $b) {}
+
+            public function ordered(): array
+            {
+                return [$this->a, $this->b];
+            }
+        };
+
+        $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder);
+
+        $result = $service->captureUnderlying(['name' => 'NIFTY', 'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse']);
+
+        $this->assertSame('ok', $result['status']);
+        $this->assertSame('smartapi', $result['source']);
+        $this->assertSame('smartapi', OptionChainCapture::firstOrFail()->source);
+    }
 }
