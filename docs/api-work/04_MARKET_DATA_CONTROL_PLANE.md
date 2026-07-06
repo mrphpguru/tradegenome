@@ -305,6 +305,15 @@ Neo tick field names (ltp / cumulative-volume / OI keys) are unverified against 
 REST normalizer's empty-account situation). First task: subscribe ~20 spot+futures tokens, dump raw
 frames, confirm keys, *then* wire the aggregator. Everything downstream of the aggregator is specified.
 
+### Build status
+- **OFFLINE STEP 4 = CLOSED** (2026-07-06). The offline foundation is built + tested: OHLC aggregator ·
+  Tick WAL · durable outbox · restart replay (sidecar) · Data Integrity Validator · producer→ACK ingest
+  endpoint (Laravel) · systemd units. This is **not** "Step 4 complete."
+- **Step 4 = PASS** requires **operational validation**: WS discovery spike → normalizer + WS consumer →
+  pipeline glue → systemd install → **one full live-session soak** (KPI scorecard). Destructive chaos
+  deferred to a 2nd Neo account (TD-12). The project now transitions from **construction → operational
+  validation** — no further offline components.
+
 ## 6 · Known provider-scope reality (from the 2026-07-06 probes)
 
 - **Neo WS** — SDK ships `NeoWebSocket`/`HSWebSocketLib`; `subscribe(tokens, isIndex, isDepth)`
