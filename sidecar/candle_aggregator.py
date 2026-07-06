@@ -92,6 +92,10 @@ class OhlcAggregator:
         """Restore the per-instrument volume baseline after a restart (from WAL/state)."""
         self._prev_cum[instrument] = cum_volume
 
+    def prev_cum(self, instrument: str) -> Optional[int]:
+        """Current volume baseline for an instrument (checkpointed after each finalize)."""
+        return self._prev_cum.get(instrument)
+
     def add_tick(self, tick: Tick) -> None:
         minute = floor_minute(tick.exchange_ts)
         last_closed = self._last_closed.get(tick.instrument)

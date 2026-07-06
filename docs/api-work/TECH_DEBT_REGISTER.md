@@ -17,6 +17,7 @@
 | TD-9 | **Option-chain canonical identity** (chains still have `source` in the unique key) | different lifecycle (timestamped observations); owner decoupled from candles | own justification later, if ever | OPEN — deliberately out of scope |
 | TD-10 | **MCX bhavcopy bot-blocked** (no EOD certify source for MCX) | exchange blocks automated bhavcopy pulls | if a licensed MCX EOD source appears | OPEN — MCX leans on live failover |
 | TD-11 | **`broker:status` enum mismatch** (`kotakneo` ≠ `BrokerProvider` value) throws | capture uses a separate provider chain, so it still works | low-priority cleanup | OPEN — cosmetic |
+| TD-12 | **Dedicated Market Data broker accounts** (separate Production vs Staging/Validation Neo credentials) | today one Neo account is single-session — can't run destructive chaos without risking prod capture; validation limited to passive WS discovery + soak | before destructive chaos testing; enables safe long-term testing | OPEN — **removes the single biggest operational constraint** |
 
 **Legend:** OPEN = deferred, will revisit at trigger · ACCEPTED = a permanent, understood limitation ·
 RESOLVED = fixed (annotate with the commit).
