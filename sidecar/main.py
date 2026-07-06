@@ -13,6 +13,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
 import neo_client
+import ws_discovery
 from config import config
 
 logging.basicConfig(level=logging.INFO)
@@ -113,3 +114,40 @@ def get_quotes(body: QuotesBody) -> dict:
     except Exception as exc:
         logger.exception("quotes failed")
         raise HTTPException(status_code=502, detail=f"quotes failed: {exc}")
+
+
+# --------------------------------------------------------------------------- #
+# Streaming (Step 4) — runtime-enabled, no restart. Reuses the EXISTING session #
+# (no re-login), runs the WS in a background thread alongside REST capture.      #
+# --------------------------------------------------------------------------- #
+_stream: ws_discovery.Discovery | None = None
+
+
+@app.post("/stream/subscribe", dependencies=[Depends(require_secret)])
+def stream_subscribe() -> dict:
+    """Start passive WS discovery on the live session. Idempotent — a second call is a no-op."""
+    global _stream
+    try:
+        client = neo_client._client()   # raises if the session isn't established yet
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"not connected: {exc}")
+    if _stream is None:
+        _stream = ws_discovery.Discovery(client)
+        _stream.start()
+        logger.info("WS streaming started (discovery)")
+    return {"streaming": True, **_stream.status()}
+
+
+@app.get("/stream/status", dependencies=[Depends(require_secret)])
+def stream_status() -> dict:
+    if _stream is None:
+        return {"streaming": False}
+    return {"streaming": True, **_stream.status()}
+
+
+@app.post("/stream/stop", dependencies=[Depends(require_secret)])
+def stream_stop() -> dict:
+    global _stream
+    if _stream is not None:
+        _stream.stop()
+    return {"streaming": False}
