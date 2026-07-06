@@ -8,6 +8,11 @@
 > Platform v1 is complete.* Refinements land as edits to this doc; the team builds, it does not
 > redesign.
 >
+> **DESIGN PERMANENTLY FROZEN 2026-07-06** (after the delivery-guarantee + operational-authority
+> refinements in §5B). **No more architecture discussions.** Every sprint from here delivers an
+> executable capability validated against real market data. Next: Step 4 · Neo WS → Canonical Candle
+> ingestion, starting with the WS field-discovery spike (§5B).
+>
 > **Supersedes the framing of:** "provider registry" / ad-hoc sync jobs. Unifies
 > `LIVE_CANDLE_INGESTION.md`, `ORCHESTRATION_LAYER.md`, `ZERO_DATA_LOSS_SPRINT.md`,
 > `PROVIDER_EXPANSION.md` under one control plane. Read `01_DATA_SYNC_ARCHITECTURE.md`
@@ -239,6 +244,66 @@ exchange truth. Implemented as one atomic `INSERT … ON DUPLICATE KEY UPDATE` g
 **Step 2.5 · Canonical Candle Identity migration** (this) → **then Step 3 · Provenance columns**
 (now trivially correct, since source is already provenance and `lifecycle_state` replaces the two
 status columns).
+
+## 5B · Live Candle Ingestion (Step 4) — delivery guarantees & operational authority
+
+**DESIGN PERMANENTLY FROZEN 2026-07-06.** No further architecture discussion — from here every sprint
+delivers executable capability validated against real market data. Neo WS → 1-min OHLC → canonical
+warehouse; SmartAPI repairs gaps + certifies history.
+
+### Seam & delivery — producer→ACK transactional outbox (not polling)
+Sidecar (owns the Neo session/WS) buffers ticks + aggregates 1-min OHLC. On minute close it commits the
+bar to a **durable SQLite outbox** (status=pending), then **POSTs to Laravel**, which does the canonical
+upsert in a txn and returns an **ACK**; the sidecar drops the row only on ACK (retry w/ backoff). Chosen
+over polling: delivery is *confirmed*, retention is ACK-tied, latency meets the <10s SLA.
+
+### Two-layer durability
+- **Tick WAL** (sidecar) — every raw tick appended (group-commit fsync ~200ms) **before** aggregation →
+  a sidecar crash loses no *received* tick; restart replays the WAL to rebuild the in-flight minute and
+  re-seeds price from Neo **SNAPSHOT**. **Neo cannot replay missed ticks** (verified: SNAPSHOT + channel
+  resume only, no sequence/gap-fill) — so *disconnect* gaps are recovered at candle level by Repair+Cert.
+- **Outbox** (sidecar) — closed bars durable until ACKed. WAL protects the aggregating minute; outbox
+  protects delivery of closed minutes.
+
+### Exactly-once = at-least-once + idempotent-by-identity
+Idempotency key **is** the canonical identity `(instrument, granularity, ts)` (why Step 2.5 came first).
+At-least-once delivery + upsert on the UNIQUE canonical key ⇒ a redelivery is a deterministic no-op,
+never a duplicate. Crash matrix: sidecar dies pre-send → replay outbox; ACK lost → retry → one row;
+Laravel dies mid-write → txn rollback → retry → committed once; any dup send → invariant absorbs it.
+
+### Three provider capabilities (kept separate)
+- **Live Source** `[neo_ws]` — streams ticks. *SmartAPI live failover needs a Market-Feeds key we do
+  NOT hold* → today Neo is the only qualified live provider; the slot is provider-agnostic (config).
+- **Historical Repair** `[smartapi_historical]` — fills missing/suspect minutes intraday (G3).
+- **Certification** `[bhavcopy_nse/bse, smartapi_historical]` — reconciles vs exchange-official EOD (G5).
+
+### Connection Manager (transport-layer resilience, seconds — not minutes)
+States: **CONNECTING · CONNECTED · DEGRADED · REPAIR_MODE · STOPPED** (published so every component knows
+the operational truth). On Neo disconnect → immediate reconnect/backoff; promote an entitled live
+provider if any; else **REPAIR_MODE** (live suspended, Repair fills, system *knows* it's not live).
+STOPPED = intentional (market closed/operator), not a failure. This owns Phase-1 immediate resilience;
+the Validator is the safety net that guarantees any residual gap is still caught.
+
+### Data Integrity Validator (missing · corrupted · out-of-session)
+- **Missing** — expected minute (Expected Data Matrix × Session Manager) has no candle.
+- **Corrupted** — OHLC invariants (`low ≤ o,c ≤ high`, all `>0`), per-instrument jump-band, non-negative
+  vol/OI, frozen-feed, exactly-one-per-minute (invariant asserts).
+- **Session validation** — reject any candle/tick whose exchange-ts falls outside a legitimate session
+  (holiday/weekend/pre-PREOPEN/post-CLOSE/outside HALFDAY·MUHURAT) **before** the canonical write.
+- Findings raise integrity events → route to Historical Repair; Certification finalizes. Integrity is an
+  **orthogonal dimension**, not a lifecycle state (the FSM stays a clean confidence progression).
+
+### Market Session Manager — the single operational authority
+One calendar-backed authority answers per exchange/segment + instant:
+**`PREOPEN · OPEN · CLOSED · HOLIDAY · HALFDAY · MUHURAT`** (reads the Trading Calendar for holidays,
+half-days, Muhurat; per-segment windows — NSE/BSE ≠ MCX). **Every component asks it** (capture scheduler,
+Connection Manager, Validator, Gap Detector, Completeness scorer) instead of encoding its own hours.
+This **retires the 2026-07-06 scattered-`between()` bug class** — session truth is defined once.
+
+### Implementation task #1 — WS field-discovery spike
+Neo tick field names (ltp / cumulative-volume / OI keys) are unverified against a live tick (same as the
+REST normalizer's empty-account situation). First task: subscribe ~20 spot+futures tokens, dump raw
+frames, confirm keys, *then* wire the aggregator. Everything downstream of the aggregator is specified.
 
 ## 6 · Known provider-scope reality (from the 2026-07-06 probes)
 
