@@ -22,6 +22,7 @@ final readonly class IncomingCandle
         public float $close,
         public ?int $volume,              // null for index spot
         public ?int $oi,                  // null for index spot
+        public string $contractExpiry = '', // '' = spot/index; 'front' = continuous; else YYYY-MM-DD
         public string $source = 'kotak_live',
         public string $captureMethod = 'ws_stream',
     ) {}
@@ -46,6 +47,7 @@ final readonly class IncomingCandle
             close: (float) $row['close'],
             volume: isset($row['volume']) ? (int) $row['volume'] : null,
             oi: isset($row['oi']) ? (int) $row['oi'] : null,
+            contractExpiry: (string) ($row['contract_expiry'] ?? ''),
             source: (string) ($row['source'] ?? 'kotak_live'),
             captureMethod: (string) ($row['capture_method'] ?? 'ws_stream'),
         );
