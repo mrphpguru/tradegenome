@@ -1,0 +1,17 @@
+[Unit]
+Description=TradeGenome Laravel scheduler (schedule:work — drives capture, feed:ensure, watchdog)
+Documentation=file:///var/www/tradegenome/docs/api-work/MARKET_DATA_GATEWAY_OPERATIONS.md
+After=network-online.target mysql.service redis-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+WorkingDirectory=/var/www/tradegenome
+ExecStart=/usr/bin/php /var/www/tradegenome/artisan schedule:work
+Restart=always
+RestartSec=5
+# One instance only — the schedule uses withoutOverlapping; two daemons double-fire.
+
+[Install]
+WantedBy=multi-user.target
