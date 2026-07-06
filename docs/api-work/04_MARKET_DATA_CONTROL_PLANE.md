@@ -157,22 +157,88 @@ records not just data but its **confidence and lifecycle**. Additive columns on 
 
 | Field | Values | Purpose |
 |---|---|---|
-| `provider` | neo · smartapi · bhavcopy · … | who produced this record |
+| `source` | neo · smartapi · bhavcopy · … | who produced the current value (provenance, **not identity** — see §5A) |
 | `capture_method` | ws_stream · rest_poll · intraday_repair · eod_backfill · historical_certify | *how* obtained |
-| `verification_status` | unverified · verified · repaired | did a second source corroborate |
-| `certification_status` | uncertified · certified · disputed | did EOD reconciliation confirm |
-| `revision` | int | increments on each correction |
+| `lifecycle_state` | creating · live · verified · certified · locked | the candle's confidence/lifecycle state (§5A) — **subsumes** the earlier `verification_status` + `certification_status` |
+| `revision` | int | increments on each in-place correction |
 
-**Revision history, never overwrite.** A correction writes a **new revision**, retaining the original:
+**Revision as a foundation only (Flag B).** `revision` is an in-row counter now; it is **not** in any
+unique key (that would break the §5A invariant). Full retained history — keeping rev 1 after rev 2 —
+requires a **separate history table** and is deferred until corrections actually occur (Steps 5–6).
+Provenance columns go in **before** live capture writes at scale.
 
+## 5A · Canonical Candle Identity, Lifecycle & Merge — **CANDLES ONLY**
+
+Approved 2026-07-06 after a four-part design review. **Scope is candles only** — option chains keep
+their current identity (different lifecycle: timestamped observations; EOD bhavcopy is arguably a
+distinct observation, not a competing value). Chains get their own justification later, if ever.
+
+### Decision
+`source` (provider) **leaves the canonical candle identity and becomes provenance.** The warehouse
+holds **one canonical candle per (instrument, timeframe, timestamp)**, not parallel per-provider
+series. Justification: the "verify/repair in place" model is *impossible* while source is in identity
+(historical can only insert a parallel row); and it is **zero-risk today** — verified 0 cross-source
+collisions, single source per table (candles 100% `smartapi_historical`, 470 rows).
+
+### The invariant (structurally enforced)
+`UNIQUE (instrument, granularity, contract_expiry, ts)` on `market_candles` — `source` **removed**,
+`contract_expiry` **kept** (separates NIFTY spot `''` from front future `'front'`). `revision` and
+`lifecycle_state` are **attributes, never in the key**. This makes a second canonical candle for the
+same identity a **duplicate-key error at the storage layer** — no app code can bypass it. When
+`instrument_id` is later backfilled NOT-NULL the key tightens to `(instrument_id, granularity, ts)`
+with the identical guarantee.
+
+### Dataset abstraction — Option A (minimal)
+Remove `source` from `DatasetId` → `(kind, instrument, granularity)`; demote source to a provenance
+facet on `DatasetDescriptor`/`DatasetSeries`. **Do not** evolve `DatasetId` to `instrument_id` now —
+the canonical instrument_id abstraction already lives at `MarketDataRepository`, and `instrument_id`
+is 100% null (would drag in a separate backfill + duplicate the Repository). `coverage/has` go
+source-agnostic; catalog `health` recomputes from canonical freshness, not per-source.
+
+### Source-confidence hierarchy (historical ≠ exchange-certified)
+| Grade | Earned by | Certifies? |
+|---|---|---|
+| **G5 · Exchange-certified** | reconciled vs official exchange EOD (bhavcopy/settlement) | **only G5** |
+| **G4 · Cross-verified** | two independent sources agree within tolerance | no |
+| **G3 · Trusted-historical** | SmartAPI historical alone (vendor, exchange-derived) | no |
+| **G2 · Live-primary** | Neo `ws_stream`, minute-closed | no |
+| **G1 · Provisional** | intraday-repair / failover fill | no |
+
+SmartAPI historical is **G3** — trusted, *not* authoritative. It corroborates (→ G4) or fills, but
+**certification is reserved for the exchange-official source**.
+
+### Candle lifecycle (the merge runs inside this state machine — forward-only)
 ```
-candle(2026-07-07 09:31)  rev 1  neo/ws_stream/unverified
-                          rev 2  smartapi_hist/historical_certify/certified  ← current
+Creating ─(minute closes)─► Live ─(2nd source agrees)─► Verified ─┐
+                             │                                     ├─(exchange EOD)─► Certified ─(finalize)─► Locked
+                             └───────────(exchange EOD)────────────┘
 ```
+| State | Write policy |
+|---|---|
+| **creating** | freely mutable by the live aggregator (tick-by-tick H/L/C/V) |
+| **live** | field-merge rules apply; G3/G4 may correct |
+| **verified** | mutable only by a correcting authoritative source or certification |
+| **certified** | **immutable** to live/historical writes; `revision++` on correction |
+| **locked** | **sealed** — rejects all writes (admin correction = new revision) |
 
-Consumers read the current (max) revision; auditors walk the chain. (Richer lineage —
-`superseded_by`, `verified_by`, per-field timestamps — is a later refinement; the five fields above
-+ retained revisions ship first.) Provenance columns go in **before** live capture writes at scale.
+### Field-by-field merge (applies only in creating/live/verified)
+| Field | Rule |
+|---|---|
+| open | authoritative replaces; else first non-null |
+| high | **max** across live sources pre-cert; **replace** with authoritative on certify |
+| low | **min** pre-cert; replace on certify |
+| close | authoritative replaces; else last non-null |
+| volume | **max** pre-cert; authoritative replaces on certify |
+| oi | **never overwrite present OI with null**; authoritative OI replaces |
+
+`widen` (max-high/min-low/max-volume) is a **pre-certification** heuristic only — never widen against
+exchange truth. Implemented as one atomic `INSERT … ON DUPLICATE KEY UPDATE` gated on
+`incoming_grade ≥ current` + state mutability → idempotent, arrival-order-independent, race-safe.
+
+### Sequencing
+**Step 2.5 · Canonical Candle Identity migration** (this) → **then Step 3 · Provenance columns**
+(now trivially correct, since source is already provenance and `lifecycle_state` replaces the two
+status columns).
 
 ## 6 · Known provider-scope reality (from the 2026-07-06 probes)
 
