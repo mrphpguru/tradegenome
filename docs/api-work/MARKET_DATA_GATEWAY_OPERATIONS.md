@@ -95,8 +95,27 @@ is a prerequisite for "runs unattended."
 **Alert on:** connection DEGRADED/REPAIR_MODE, outbox backlog rising, heartbeat stale during OPEN,
 completeness below floor. The Step-7 Market Session dashboard is the eventual human surface.
 
+## 5A · Streaming is runtime-enabled (why only ONE restart is ever needed)
+
+**Finding (2026-07-06, with SDK evidence):** attaching a Neo WebSocket does **not** require a re-login
+or a per-feature restart. The limitation was our *deployed code*, not the SDK.
+- `neo_api.subscribe()` reuses the live session — it guards on `edit_token`/`edit_sid` and constructs
+  `NeoWebSocket(edit_sid, edit_token, …)`; `get_live_feed()` sends a subscribe frame with **no login
+  call in the path**.
+- The SDK runs the socket in a **background thread** (`NeoWebSocket.start_websocket_thread` →
+  `threading.Thread(target=start_websocket).start()`), so **WS and REST coexist** in one process.
+
+**Design rule:** the sidecar ships a **generic, dormant streaming-enable endpoint**
+(`POST /stream/subscribe`) that calls `subscribe()` on the in-memory live client. Because the session
+token lives only in the running process, the endpoint must be *inside* that process — so installing it
+costs **exactly one** restart (do it in a CLOSED window). **After that, every streaming module —
+discovery, then the real ingestion consumer — is enabled at runtime via the endpoint: no restart, no
+re-login, no session interruption.** We never restart for a streaming feature again.
+
 ## 6 · Upgrade strategy
 
+- **Streaming features never need a restart** (see §5A) — they enable at runtime once the WS-capable
+  sidecar is installed. Only a change to the sidecar's *own code* needs a restart.
 - **The single-session constraint forbids zero-downtime sidecar swaps** — a new instance evicts the
   session. So **restart the sidecar only in a CLOSED/STOPPED window** (between sessions / pre-PREOPEN).
   Never hot-swap mid-session except in an emergency.
