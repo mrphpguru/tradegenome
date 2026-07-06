@@ -4,6 +4,17 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Live candle ingestion (Step 4) — sidecar -> Laravel producer->ACK
+    |--------------------------------------------------------------------------
+    | Shared secret the sidecar presents (X-Ingest-Key) when POSTing closed candles
+    | to /internal/market-data/candles. Localhost-only in production.
+    */
+    'ingest' => [
+        'secret' => env('MARKETDATA_INGEST_SECRET'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Option-chain capture (MD-2)
     |--------------------------------------------------------------------------
     | Forward intraday snapshots of the full option chain (nearest expiry, auto-roll)

@@ -14,6 +14,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'super-admin' => \App\Http\Middleware\EnsureSuperAdmin::class,
         ]);
+        // Internal machine-to-machine ingest (sidecar -> Laravel) is shared-secret authed, not CSRF.
+        $middleware->validateCsrfTokens(except: ['internal/market-data/*']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //
