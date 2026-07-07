@@ -39,6 +39,38 @@ def _int(v: Any) -> Optional[int]:
         return None
 
 
+# Live Neo frame shape (verified 2026-07-07): {"type": "stock_feed", "data": [ {tick}, ... ]}.
+# Each tick: ltp / v (cum volume) / oi as strings, ltt = "dd/mm/YYYY HH:MM:SS" (UTC), tk = token.
+def frame_ticks(message: Any) -> list:
+    """Extract the list of tick dicts from a Neo WS frame (envelope-aware)."""
+    if isinstance(message, dict):
+        data = message.get("data")
+        if isinstance(data, list):
+            return [t for t in data if isinstance(t, dict)]
+        return [message] if "ltp" in message else []
+    if isinstance(message, list):
+        return [t for t in message if isinstance(t, dict)]
+    return []
+
+
+def parse_ltt(raw: Any) -> Optional[datetime]:
+    """Parse Neo's last-traded-time. String 'dd/mm/YYYY HH:MM:SS' (UTC), or epoch seconds."""
+    if raw is None:
+        return None
+    s = str(raw).strip()
+    if s.isdigit():
+        try:
+            return datetime.fromtimestamp(int(s), UTC)
+        except (ValueError, OSError):
+            return None
+    for fmt in ("%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M:%S.%f"):
+        try:
+            return datetime.strptime(s, fmt).replace(tzinfo=UTC)
+        except ValueError:
+            continue
+    return None
+
+
 class Discovery:
     def __init__(self, client: Any) -> None:
         self.client = client
@@ -62,13 +94,10 @@ class Discovery:
     def on_message(self, message: Any) -> None:
         self.raw_count += 1
         self._write_raw(message)
-        rows = message if isinstance(message, list) else [message]
-        for row in rows:
-            if not isinstance(row, dict):
-                continue
+        for row in frame_ticks(message):
             if self.first_frame_keys is None:
                 self.first_frame_keys = sorted(row.keys())
-                log.info("FIRST FRAME KEYS: %s", self.first_frame_keys)
+                log.info("FIRST TICK KEYS: %s", self.first_frame_keys)
             self._ingest(row)
 
     def _ingest(self, row: dict) -> None:
@@ -91,18 +120,7 @@ class Discovery:
             log.warning("tick parse failed for %s: %s", tk, e)
 
     def _parse_ts(self, row: dict) -> datetime:
-        # `ltt` = last-traded-time. Format unverified until we see live frames (epoch vs string),
-        # so try epoch first and fall back to arrival time; the raw log lets us correct this.
-        raw = row.get("ltt") or row.get("ft") or row.get("feed_time")
-        try:
-            if raw is None:
-                return datetime.now(UTC)
-            s = str(raw)
-            if s.isdigit():
-                return datetime.fromtimestamp(int(s), UTC)
-        except Exception:
-            pass
-        return datetime.now(UTC)
+        return parse_ltt(row.get("ltt")) or datetime.now(UTC)
 
     def on_open(self, message: Any = None) -> None:
         self.events.append(f"OPEN@{datetime.now(UTC).isoformat()}")
