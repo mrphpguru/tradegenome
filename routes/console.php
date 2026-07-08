@@ -63,12 +63,12 @@ Schedule::command('market:capture-chains')
 // SmartAPI historical ONE_MINUTE candles for the 9 watch instruments into market_candles every 5 min
 // during market hours, so candles are 1-min granularity and <=~5 min stale. timezone() BEFORE
 // between() (the window is snapshotted at definition time). Same enable flag as capture.
-Schedule::command('candles:sync-live')
+Schedule::command('candles:sync-live --minutes=10')
     ->weekdays()
-    ->everyFiveMinutes()
+    ->everyMinute()
     ->timezone('Asia/Kolkata')
     ->between('09:00', '23:35')
-    ->withoutOverlapping(4)
+    ->withoutOverlapping(2)
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
 
 // Intraday capture watchdog: during market hours, alert the moment an OPEN market goes stale
