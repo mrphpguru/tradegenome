@@ -272,6 +272,53 @@ class DomainServiceProvider extends ServiceProvider
             $app->make(SmartApiCandleAcquisition::class),
             $app->make(CsvCandleAcquisition::class),
         ]));
+
+        // Strategy Library (Strategy Factory) — the capability-provider registry that decides a
+        // catalog entry's tier. Registering a provider here promotes every entry of its family
+        // (docs/strategy-lab/strategy-factory/02_EXECUTION_CAPABILITY_MODEL.md §7). Two live families
+        // for now; SMC / options / futures providers slot in as their engines land.
+        $this->app->singleton(
+            \App\Domain\Validation\Library\Capability\CapabilityProviderRegistry::class,
+            fn ($app) => new \App\Domain\Validation\Library\Capability\CapabilityProviderRegistry([
+                $app->make(\App\Domain\Validation\Library\Capability\SystematicSingleCapabilityProvider::class),
+                $app->make(\App\Domain\Validation\Library\Capability\SequentialProcessCapabilityProvider::class),
+            ]),
+        );
+
+        // Strategy Library · Clone Bridge (P2) — one cloner per runnable family. A family with no
+        // cloner has no clone button (docs/strategy-lab/strategy-factory/03).
+        $this->app->singleton(
+            \App\Domain\Validation\Library\Cloning\ClonerRegistry::class,
+            fn ($app) => new \App\Domain\Validation\Library\Cloning\ClonerRegistry([
+                $app->make(\App\Domain\Validation\Library\Cloning\SystematicSingleCloner::class),
+                $app->make(\App\Domain\Validation\Library\Cloning\SequentialProcessCloner::class),
+            ]),
+        );
+
+        // Structure Strategy Builder — the editable condition schema per family (docs/smc-engine-clasic).
+        // Family-driven: register a schema to make a family editable in the Builder (structure_option /
+        // behavior / market_state slot in here later).
+        $this->app->singleton(
+            \App\Domain\MarketData\Structure\Strategy\Schema\FamilyConditionSchemaRegistry::class,
+            fn ($app) => new \App\Domain\MarketData\Structure\Strategy\Schema\FamilyConditionSchemaRegistry([
+                $app->make(\App\Domain\MarketData\Structure\Strategy\Schema\StructureSmcConditionSchema::class),
+                // Engine #2 · Option Structure conditions (structure_option family) — Layer 6.
+                $app->make(\App\Domain\MarketData\OptionStructure\Conditions\OptionStructureConditionSchema::class),
+            ]),
+        );
+
+        // Engine Platform — the registry of deterministic engines (docs/engine-platform). Discovery +
+        // provider registration; consumers find engines by namespace and read their Manifests. Price
+        // Structure is Engine #1; Option Structure registers here later with no change here. This is a
+        // purely additive extraction — no existing behaviour changes (Platform Stability Rule 18).
+        $this->app->singleton(
+            \App\Domain\Engine\EngineRegistry::class,
+            fn ($app) => new \App\Domain\Engine\EngineRegistry([
+                $app->make(\App\Domain\MarketData\Structure\PriceStructureEngine::class),
+                // Engine #2 · Option Structure (Phase 0 — manifest + registration only; no facts yet).
+                $app->make(\App\Domain\MarketData\OptionStructure\OptionStructureEngine::class),
+            ]),
+        );
     }
 
     public function boot(): void
@@ -279,5 +326,11 @@ class DomainServiceProvider extends ServiceProvider
         // MSC Phase 1 §1 — auto entry-structure stamping. Dispatches a queued,
         // after-commit job at the entry moment; outside the lifecycle orchestrator.
         StrategyExecution::observe(StrategyExecutionObserver::class);
+
+        // Strategy Library V2 — only super admins manage learning assets; everyone views published ones.
+        \Illuminate\Support\Facades\Gate::define(
+            'manage-learning-assets',
+            [\App\Domain\Validation\Library\Learning\LearningAssetPolicy::class, 'manage'],
+        );
     }
 }

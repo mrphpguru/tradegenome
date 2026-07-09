@@ -47,11 +47,27 @@ Schedule::command('feed:ensure')
 // and silently block every later cycle. The capture itself takes seconds. Cadence is
 // 1 min (config marketdata.capture.cadence_minutes); the completeness scorer reads the
 // same constant, so the two never drift.
+// ORDER MATTERS: ->timezone() MUST precede ->between(). Laravel's between() snapshots
+// Carbon::now($this->timezone) into a closure at definition time, so if timezone() runs
+// after it the window is frozen in UTC — here that silently shifted the live capture window
+// to 14:30–05:05 IST and killed every morning capture. Same rule for the two between() blocks below.
 Schedule::command('market:capture-chains')
     ->weekdays()
     ->everyMinute()
-    ->between('09:00', '23:35')
     ->timezone('Asia/Kolkata')
+    ->between('09:00', '23:35')
+    ->withoutOverlapping(2)
+    ->when(fn () => (bool) config('marketdata.capture.enabled'));
+
+// Near-live 1-min candle sync (interim candle source until the Neo-WS live pipeline ships). Pulls
+// SmartAPI historical ONE_MINUTE candles for the 9 watch instruments into market_candles every 5 min
+// during market hours, so candles are 1-min granularity and <=~5 min stale. timezone() BEFORE
+// between() (the window is snapshotted at definition time). Same enable flag as capture.
+Schedule::command('candles:sync-live --minutes=10')
+    ->weekdays()
+    ->everyMinute()
+    ->timezone('Asia/Kolkata')
+    ->between('09:00', '23:35')
     ->withoutOverlapping(2)
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
 
@@ -62,8 +78,8 @@ Schedule::command('market:capture-chains')
 Schedule::command('capture:watchdog')
     ->weekdays()
     ->everyThreeMinutes()
-    ->between('09:00', '23:35')
     ->timezone('Asia/Kolkata')
+    ->between('09:00', '23:35')
     ->withoutOverlapping()
     ->when(fn () => (bool) config('marketdata.capture.enabled') && (bool) config('marketdata.capture.watchdog.enabled', true));
 
@@ -72,8 +88,8 @@ Schedule::command('capture:watchdog')
 Schedule::command('market:snapshot-commentary')
     ->weekdays()
     ->everyFifteenMinutes()
-    ->between('09:00', '23:35')
     ->timezone('Asia/Kolkata')
+    ->between('09:00', '23:35')
     ->withoutOverlapping(10)
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
 

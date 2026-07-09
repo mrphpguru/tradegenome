@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class StrategyDefinition extends Model
 {
     protected $fillable = [
-        'influencer_id', 'created_by', 'name', 'instrument_scope', 'timeframe',
+        'influencer_id', 'created_by', 'cloned_from_id', 'name', 'instrument_scope', 'timeframe',
         'style', 'ruleset', 'process_json', 'position_plan', 'source_url', 'status', 'metadata_json',
     ];
 
@@ -50,5 +50,23 @@ class StrategyDefinition extends Model
     public function thesis(): HasOne
     {
         return $this->hasOne(StrategyThesis::class);
+    }
+
+    /** The house library entry this strategy was cloned from (null for hand-authored strategies). */
+    public function clonedFrom(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'cloned_from_id');
+    }
+
+    /** The latest computed reference backtest (Strategy Library, house catalog entries only). */
+    public function referenceBacktest(): HasOne
+    {
+        return $this->hasOne(\App\Domain\Validation\Library\Models\ReferenceBacktest::class)->latestOfMany('computed_at');
+    }
+
+    /** Admin-authored educational media for this catalog entry (Strategy Library V2). */
+    public function learningAssets(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(\App\Domain\Validation\Library\Models\StrategyLearningAsset::class);
     }
 }

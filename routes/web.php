@@ -10,12 +10,21 @@ use Illuminate\Support\Facades\Storage;
 
 Route::view('/', 'welcome');
 
+// Internal producer->ACK candle ingest (sidecar -> Laravel). Shared-secret authed in the controller,
+// CSRF-excepted in bootstrap/app.php. Localhost-only in production.
+Route::post('/internal/market-data/candles', [\App\Http\Controllers\Internal\CandleIngestController::class, 'store']);
+
 Route::middleware('auth')->prefix('admin')->group(function () {
     Route::redirect('/', '/admin/dashboard');
 
     Route::view('/dashboard', 'dashboard')
         ->middleware('verified')
         ->name('dashboard');
+
+    // Trader Operating System — preview (product-experience validation; sample data only)
+    Route::view('/trader-os', 'admin.trader-os.index')
+        ->middleware('verified')
+        ->name('trader-os');
 
     Route::view('/workspace', 'admin.workspace.index')
         ->middleware('verified')
@@ -180,6 +189,9 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::view('/lab/strategies/new', 'admin.lab.wizard')
         ->middleware('verified')
         ->name('lab.wizard');
+    Route::view('/lab/strategies/playbook', 'admin.lab.playbook')
+        ->middleware('verified')
+        ->name('lab.playbook');
     Route::view('/lab/strategies/build', 'admin.lab.build')
         ->middleware('verified')
         ->name('lab.build');
@@ -187,10 +199,36 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         ->middleware('verified')
         ->name('lab.strategy');
 
+    // Strategy Library (Strategy Factory) — curated, cloneable catalog on top of the Lab.
+    // docs/strategy-lab/strategy-factory/. Read-only (P1); Clone bridge lands in P2.
+    Route::view('/library', 'admin.library.index')
+        ->middleware('verified')
+        ->name('library.home');
+    Route::get('/library/{strategy}', fn (\App\Domain\Validation\Models\StrategyDefinition $strategy) => view('admin.library.detail', ['strategy' => $strategy]))
+        ->middleware('verified')
+        ->name('library.strategy');
+    // Learning-assets admin (Strategy Library V2) — super-admin only; everyone else just views them.
+    Route::get('/library/{strategy}/learn/manage', fn (\App\Domain\Validation\Models\StrategyDefinition $strategy) => view('admin.library.manage', ['strategy' => $strategy]))
+        ->middleware(['verified', 'super-admin'])
+        ->name('library.manage');
+
     // System / super-admin area — global reference data (NOT user-scoped).
     Route::middleware('super-admin')->prefix('system')->name('system.')->group(function () {
         Route::view('/instruments', 'admin.system.instruments')->name('instruments');
     });
+
+    // SMC Structure — Validation Lab (docs/smc-engine-clasic/27). Super-admin dev tool.
+    Route::middleware('super-admin')->group(function () {
+        Route::view('/structure/validate', 'admin.structure.validate')->name('structure.validate');
+        Route::view('/structure/compare', 'admin.structure.compare')->name('structure.compare');
+        Route::get('/structure/data/{symbol}/{timeframe}', \App\Http\Controllers\StructureChartController::class)->name('structure.data');
+    });
+
+    // Operations reference — every project command (purpose · risk · harm · schedule). Super-admin dev tool.
+    Route::middleware('super-admin')->get('/operations', \App\Http\Controllers\Admin\OperationsController::class)->name('operations');
+
+    // Strategy Check — "is my strategy valid right now?" (evaluates the trader's own rules vs latest facts).
+    Route::middleware('super-admin')->get('/coach', \App\Livewire\Coach\StrategyCheck::class)->name('coach');
 
     // Execution Groups module
     Route::middleware('verified')->prefix('groups')->name('groups.')->group(function () {

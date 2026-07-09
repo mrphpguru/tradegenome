@@ -116,4 +116,85 @@ class StrategyBuilderTest extends TestCase
         $this->assertFalse($process->hasSequentialSteps()); // a single enter trigger
         $this->assertSame('bull', $process->direction->value);
     }
+
+    /** Author a strategy through the builder and return it fresh from the DB (the save-path source of truth). */
+    private function saveExample(string $name): StrategyDefinition
+    {
+        Livewire::test(StrategyBuilder::class)
+            ->set('name', $name)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        return StrategyDefinition::where('name', $name)->firstOrFail();
+    }
+
+    public function test_new_strategy_mode_loads_the_example_and_is_not_edit_mode(): void
+    {
+        Livewire::test(StrategyBuilder::class)                 // no id → Mode A
+            ->assertSet('strategyId', null)
+            ->assertSet('name', 'EMA5 Rejection Short');
+    }
+
+    public function test_deep_link_hydrates_an_existing_process_strategy(): void
+    {
+        $strategy = $this->saveExample('Hydrate Me');
+
+        Livewire::test(StrategyBuilder::class, ['strategy' => $strategy->id])   // Mode B
+            ->assertSet('strategyId', $strategy->id)
+            ->assertSet('name', 'Hydrate Me')
+            ->assertSet('direction', 'bear')
+            ->assertSet('instrument', 'NIFTY')
+            // steps + glossary + invalidation all reconstructed from process_json
+            ->assertSet('steps', fn ($s) => count($s) === 3 && $s[1]['anchor'] === 'rej' && $s[1]['conditions'][0]['term'] === 'rejection')
+            ->assertSet('glossary', fn ($g) => $g[0]['name'] === 'rejection' && $g[0]['side'] === 'top' && $g[0]['minWick'] === '50')
+            ->assertSet('invalidation', fn ($i) => count($i) === 1 && $i[0]['left'] === 'low' && $i[0]['right'] === 'ema5')
+            ->assertSet('risk.targetR', '6');
+    }
+
+    public function test_hydrated_builder_round_trips_the_process_identically(): void
+    {
+        $strategy = $this->saveExample('Round Trip');
+        $originalProcess = $strategy->process_json;
+
+        // Open it in the builder (hydrate) and re-save without touching anything.
+        Livewire::test(StrategyBuilder::class, ['strategy' => $strategy->id])
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertRedirect();
+
+        // No duplicate, and the persisted process is byte-for-byte the state that produced it.
+        $this->assertSame(1, StrategyDefinition::where('name', 'Round Trip')->count());
+        $this->assertSame($originalProcess, $strategy->fresh()->process_json);
+    }
+
+    public function test_editing_after_hydration_updates_in_place(): void
+    {
+        $strategy = $this->saveExample('Edit In Place');
+
+        Livewire::test(StrategyBuilder::class, ['strategy' => $strategy->id])
+            ->set('name', 'Edit In Place Renamed')
+            ->set('timeout', '10')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        // Same row updated — not a second strategy.
+        $this->assertSame(0, StrategyDefinition::where('name', 'Edit In Place')->count());
+        $updated = $strategy->fresh();
+        $this->assertSame('Edit In Place Renamed', $updated->name);
+        $this->assertSame(10, $updated->process_json['timeout_bars']);
+    }
+
+    public function test_deep_link_ignores_a_strategy_owned_by_another_user(): void
+    {
+        $others = StrategyDefinition::create([
+            'created_by' => User::factory()->create()->id, 'name' => 'Not Yours',
+            'instrument_scope' => ['NIFTY'], 'timeframe' => 'm5',
+            'process_json' => ['direction' => 'bull', 'instrument' => 'NIFTY', 'timeframe' => 'm5', 'indicators' => [], 'steps' => [], 'reset' => null, 'timeout_bars' => null, 'glossary' => []],
+        ]);
+
+        // Falls back to a fresh authoring session — never loads someone else's strategy.
+        Livewire::test(StrategyBuilder::class, ['strategy' => $others->id])
+            ->assertSet('strategyId', null)
+            ->assertSet('name', 'EMA5 Rejection Short');
+    }
 }

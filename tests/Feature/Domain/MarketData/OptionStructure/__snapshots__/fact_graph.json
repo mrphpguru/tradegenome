@@ -1,0 +1,514 @@
+[
+    {
+        "fact_type": "option.band",
+        "layer": 1,
+        "formed_at_index": 0,
+        "confirmed_at_index": 0,
+        "direction": null,
+        "price_ref": {
+            "shape": "zone",
+            "values": {
+                "top": 22500,
+                "bottom": 21900
+            }
+        },
+        "attributes": {
+            "call_strikes": 4,
+            "put_strikes": 4,
+            "reason": "target"
+        },
+        "derived_from": [],
+        "versions": [
+            "1",
+            "1",
+            "1"
+        ]
+    },
+    {
+        "fact_type": "option.call_wall",
+        "layer": 1,
+        "formed_at_index": 0,
+        "confirmed_at_index": 0,
+        "direction": null,
+        "price_ref": {
+            "shape": "level",
+            "values": {
+                "price": 22200
+            }
+        },
+        "attributes": {
+            "oi": 150000,
+            "intent": "defending",
+            "delta_oi_rel": 0.12
+        },
+        "derived_from": [],
+        "versions": [
+            "1",
+            "1",
+            "1"
+        ]
+    },
+    {
+        "fact_type": "option.concentration",
+        "layer": 1,
+        "formed_at_index": 0,
+        "confirmed_at_index": 0,
+        "direction": null,
+        "price_ref": null,
+        "attributes": {
+            "call": 0.62,
+            "put": 0.55,
+            "clarity": 0.62
+        },
+        "derived_from": [],
+        "versions": [
+            "1",
+            "1",
+            "1"
+        ]
+    },
+    {
+        "fact_type": "option.dte",
+        "layer": 1,
+        "formed_at_index": 0,
+        "confirmed_at_index": 0,
+        "direction": null,
+        "price_ref": null,
+        "attributes": {
+            "dte": 2
+        },
+        "derived_from": [],
+        "versions": [
+            "1",
+            "1",
+            "1"
+        ]
+    },
+    {
+        "fact_type": "option.gap",
+        "layer": 1,
+        "formed_at_index": 0,
+        "confirmed_at_index": 0,
+        "direction": null,
+        "price_ref": null,
+        "attributes": {
+            "gap": 400,
+            "moneyness": 0.018,
+            "trend": "flat"
+        },
+        "derived_from": [],
+        "versions": [
+            "1",
+            "1",
+            "1"
+        ]
+    },
+    {
+        "fact_type": "option.max_pain",
+        "layer": 1,
+        "formed_at_index": 0,
+        "confirmed_at_index": 0,
+        "direction": null,
+        "price_ref": {
+            "shape": "level",
+            "values": {
+                "price": 22100
+            }
+        },
+        "attributes": {
+            "distance": 0.002
+        },
+        "derived_from": [],
+        "versions": [
+            "1",
+            "1",
+            "1"
+        ]
+    },
+    {
+        "fact_type": "option.pcr",
+        "layer": 1,
+        "formed_at_index": 0,
+        "confirmed_at_index": 0,
+        "direction": null,
+        "price_ref": null,
+        "attributes": {
+            "pcr": 0.85
+        },
+        "derived_from": [],
+        "versions": [
+            "1",
+            "1",
+            "1"
+        ]
+    },
+    {
+        "fact_type": "option.put_wall",
+        "layer": 1,
+        "formed_at_index": 0,
+        "confirmed_at_index": 0,
+        "direction": null,
+        "price_ref": {
+            "shape": "level",
+            "values": {
+                "price": 22000
+            }
+        },
+        "attributes": {
+            "oi": 120000,
+            "intent": "neutral",
+            "delta_oi_rel": 0.03
+        },
+        "derived_from": [],
+        "versions": [
+            "1",
+            "1",
+            "1"
+        ]
+    },
+    {
+        "fact_type": "option.spot_position",
+        "layer": 1,
+        "formed_at_index": 0,
+        "confirmed_at_index": 0,
+        "direction": null,
+        "price_ref": {
+            "shape": "level",
+            "values": {
+                "price": 22150
+            }
+        },
+        "attributes": {
+            "spot_pos": 0.5,
+            "out_of_band": false
+        },
+        "derived_from": [],
+        "versions": [
+            "1",
+            "1",
+            "1"
+        ]
+    },
+    {
+        "fact_type": "option.archetype",
+        "layer": 3,
+        "formed_at_index": 0,
+        "confirmed_at_index": 0,
+        "direction": null,
+        "price_ref": null,
+        "attributes": {
+            "archetype_id": "diffuse",
+            "surface_id": "diffuse",
+            "surfaced": true,
+            "matched_order": 8,
+            "matched_rule": "diffuse",
+            "tags": [
+                "dte:2-7",
+                "clarity:sharp"
+            ],
+            "classification_reason": "no cascade rule matched \u2014 walls/zone/compression conditions unmet (honest null)",
+            "registry_version": "reg-v1",
+            "thresholds_version": "th-2026-06-25.0"
+        },
+        "derived_from": [
+            "option.band",
+            "option.call_wall",
+            "option.concentration",
+            "option.dte",
+            "option.gap",
+            "option.max_pain",
+            "option.pcr",
+            "option.put_wall",
+            "option.spot_position"
+        ],
+        "versions": [
+            "1",
+            "1",
+            "1"
+        ]
+    },
+    {
+        "fact_type": "option.band",
+        "layer": 1,
+        "formed_at_index": 1,
+        "confirmed_at_index": 1,
+        "direction": null,
+        "price_ref": {
+            "shape": "zone",
+            "values": {
+                "top": 22500,
+                "bottom": 21900
+            }
+        },
+        "attributes": {
+            "call_strikes": 4,
+            "put_strikes": 4,
+            "reason": "target"
+        },
+        "derived_from": [],
+        "versions": [
+            "1",
+            "1",
+            "1"
+        ]
+    },
+    {
+        "fact_type": "option.call_wall",
+        "layer": 1,
+        "formed_at_index": 1,
+        "confirmed_at_index": 1,
+        "direction": null,
+        "price_ref": {
+            "shape": "level",
+            "values": {
+                "price": 22400
+            }
+        },
+        "attributes": {
+            "oi": 150000,
+            "intent": "defending",
+            "delta_oi_rel": 0.12
+        },
+        "derived_from": [],
+        "versions": [
+            "1",
+            "1",
+            "1"
+        ]
+    },
+    {
+        "fact_type": "option.concentration",
+        "layer": 1,
+        "formed_at_index": 1,
+        "confirmed_at_index": 1,
+        "direction": null,
+        "price_ref": null,
+        "attributes": {
+            "call": 0.62,
+            "put": 0.55,
+            "clarity": 0.62
+        },
+        "derived_from": [],
+        "versions": [
+            "1",
+            "1",
+            "1"
+        ]
+    },
+    {
+        "fact_type": "option.dte",
+        "layer": 1,
+        "formed_at_index": 1,
+        "confirmed_at_index": 1,
+        "direction": null,
+        "price_ref": null,
+        "attributes": {
+            "dte": 2
+        },
+        "derived_from": [],
+        "versions": [
+            "1",
+            "1",
+            "1"
+        ]
+    },
+    {
+        "fact_type": "option.gap",
+        "layer": 1,
+        "formed_at_index": 1,
+        "confirmed_at_index": 1,
+        "direction": null,
+        "price_ref": null,
+        "attributes": {
+            "gap": 400,
+            "moneyness": 0.018,
+            "trend": "flat"
+        },
+        "derived_from": [],
+        "versions": [
+            "1",
+            "1",
+            "1"
+        ]
+    },
+    {
+        "fact_type": "option.max_pain",
+        "layer": 1,
+        "formed_at_index": 1,
+        "confirmed_at_index": 1,
+        "direction": null,
+        "price_ref": {
+            "shape": "level",
+            "values": {
+                "price": 22100
+            }
+        },
+        "attributes": {
+            "distance": 0.002
+        },
+        "derived_from": [],
+        "versions": [
+            "1",
+            "1",
+            "1"
+        ]
+    },
+    {
+        "fact_type": "option.pcr",
+        "layer": 1,
+        "formed_at_index": 1,
+        "confirmed_at_index": 1,
+        "direction": null,
+        "price_ref": null,
+        "attributes": {
+            "pcr": 0.85
+        },
+        "derived_from": [],
+        "versions": [
+            "1",
+            "1",
+            "1"
+        ]
+    },
+    {
+        "fact_type": "option.put_wall",
+        "layer": 1,
+        "formed_at_index": 1,
+        "confirmed_at_index": 1,
+        "direction": null,
+        "price_ref": {
+            "shape": "level",
+            "values": {
+                "price": 22000
+            }
+        },
+        "attributes": {
+            "oi": 120000,
+            "intent": "neutral",
+            "delta_oi_rel": 0.03
+        },
+        "derived_from": [],
+        "versions": [
+            "1",
+            "1",
+            "1"
+        ]
+    },
+    {
+        "fact_type": "option.spot_position",
+        "layer": 1,
+        "formed_at_index": 1,
+        "confirmed_at_index": 1,
+        "direction": null,
+        "price_ref": {
+            "shape": "level",
+            "values": {
+                "price": 22450
+            }
+        },
+        "attributes": {
+            "spot_pos": 0.5,
+            "out_of_band": false
+        },
+        "derived_from": [],
+        "versions": [
+            "1",
+            "1",
+            "1"
+        ]
+    },
+    {
+        "fact_type": "option.spot_cross",
+        "layer": 2,
+        "formed_at_index": 1,
+        "confirmed_at_index": 1,
+        "direction": "bullish",
+        "price_ref": {
+            "shape": "level",
+            "values": {
+                "price": 22400
+            }
+        },
+        "attributes": {
+            "wall": "call",
+            "way": "above",
+            "level": 22400
+        },
+        "derived_from": [
+            "option.call_wall",
+            "option.spot_position",
+            "option.spot_position"
+        ],
+        "versions": [
+            "1",
+            "1",
+            "1"
+        ]
+    },
+    {
+        "fact_type": "option.wall_migration",
+        "layer": 2,
+        "formed_at_index": 1,
+        "confirmed_at_index": 1,
+        "direction": null,
+        "price_ref": {
+            "shape": "level",
+            "values": {
+                "price": 22400
+            }
+        },
+        "attributes": {
+            "side": "call",
+            "from": 22200,
+            "to": 22400,
+            "moved": "up"
+        },
+        "derived_from": [
+            "option.call_wall",
+            "option.call_wall"
+        ],
+        "versions": [
+            "1",
+            "1",
+            "1"
+        ]
+    },
+    {
+        "fact_type": "option.archetype",
+        "layer": 3,
+        "formed_at_index": 1,
+        "confirmed_at_index": 1,
+        "direction": null,
+        "price_ref": null,
+        "attributes": {
+            "archetype_id": "diffuse",
+            "surface_id": "diffuse",
+            "surfaced": true,
+            "matched_order": 8,
+            "matched_rule": "diffuse",
+            "tags": [
+                "dte:2-7",
+                "clarity:sharp"
+            ],
+            "classification_reason": "no cascade rule matched \u2014 walls/zone/compression conditions unmet (honest null)",
+            "registry_version": "reg-v1",
+            "thresholds_version": "th-2026-06-25.0"
+        },
+        "derived_from": [
+            "option.band",
+            "option.call_wall",
+            "option.concentration",
+            "option.dte",
+            "option.gap",
+            "option.max_pain",
+            "option.pcr",
+            "option.put_wall",
+            "option.spot_position"
+        ],
+        "versions": [
+            "1",
+            "1",
+            "1"
+        ]
+    }
+]

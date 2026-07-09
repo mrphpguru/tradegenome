@@ -4,6 +4,17 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Live candle ingestion (Step 4) — sidecar -> Laravel producer->ACK
+    |--------------------------------------------------------------------------
+    | Shared secret the sidecar presents (X-Ingest-Key) when POSTing closed candles
+    | to /internal/market-data/candles. Localhost-only in production.
+    */
+    'ingest' => [
+        'secret' => env('MARKETDATA_INGEST_SECRET'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Option-chain capture (MD-2)
     |--------------------------------------------------------------------------
     | Forward intraday snapshots of the full option chain (nearest expiry, auto-roll)
@@ -52,6 +63,8 @@ return [
         'underlyings' => [
             ['name' => 'NATURALGAS', 'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx'],
             ['name' => 'CRUDEOIL',   'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx'],
+            ['name' => 'GOLD',       'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx'],
+            ['name' => 'SILVER',     'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx'],
             ['name' => 'NIFTY',      'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse'],
             ['name' => 'BANKNIFTY',  'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse'],
             ['name' => 'FINNIFTY',   'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse'],

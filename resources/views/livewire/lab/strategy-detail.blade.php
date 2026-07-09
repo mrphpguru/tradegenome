@@ -93,7 +93,10 @@
     {{-- ============================================
          Panels
          ============================================ --}}
-    @if ($tab === 'definition')
+    @if ($tab === 'definition' && ! empty($strategy->metadata_json['structure']))
+        {{-- Fact-based (Price Structure) strategy → the Structure Strategy Builder, family-routed. --}}
+        @livewire('lab.structure-strategy-builder', ['strategy' => $strategy], key('ssb-'.$strategy->id))
+    @elseif ($tab === 'definition')
 
         {{-- ── Validation lifecycle ───────────────────────────── --}}
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -317,11 +320,19 @@
             </aside>
         </div>
     @elseif ($tab === 'backtest')
-        @livewire('lab.backtest-workspace', ['strategy' => $strategy], key('backtest-'.$strategy->id))
+        @if (! empty($strategy->metadata_json['structure']))
+            @livewire('lab.structure-backtest-panel', ['strategy' => $strategy], key('sbt-'.$strategy->id))
+        @else
+            @livewire('lab.backtest-workspace', ['strategy' => $strategy], key('backtest-'.$strategy->id))
+        @endif
     @elseif ($tab === 'verdict')
         @livewire('lab.verdict-panel', ['strategy' => $strategy], key('verdict-'.$strategy->id))
     @elseif ($tab === 'forward')
-        @livewire('lab.forward-test-panel', ['strategy' => $strategy], key('forward-'.$strategy->id))
+        @if (! empty($strategy->metadata_json['structure']))
+            @livewire('lab.structure-forward-panel', ['strategy' => $strategy], key('sfwd-'.$strategy->id))
+        @else
+            @livewire('lab.forward-test-panel', ['strategy' => $strategy], key('forward-'.$strategy->id))
+        @endif
     @else
         {{-- Placeholder panel (Compare) --}}
         <section class="rounded-2xl border border-dashed border-slate-200 bg-white px-5 py-16 text-center shadow-sm">
