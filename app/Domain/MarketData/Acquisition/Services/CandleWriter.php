@@ -39,12 +39,18 @@ final class CandleWriter
         $counts = SyncCounts::zero();
         foreach ($bars as $bar) {
             /** @var Bar $bar */
+            // Canonical identity (Market Data v1 §5A): ONE candle per
+            // (instrument, granularity, contract_expiry, ts). `source` is provenance, written as an
+            // attribute — not part of the match — so a second provider updates this row in place
+            // rather than inserting a parallel series. (The grade-guarded merge / lifecycle policy
+            // lands with the multi-source writers in Steps 4–5; today candles are single-source.)
             $candle = MarketCandle::updateOrCreate(
                 [
                     'instrument' => $instrumentKey, 'granularity' => $granularity->value,
-                    'source' => $source->value, 'contract_expiry' => $contractExpiry, 'ts' => $bar->ts,
+                    'contract_expiry' => $contractExpiry, 'ts' => $bar->ts,
                 ],
                 [
+                    'source' => $source->value,
                     'segment' => $segment, 'instrument_id' => $instrument->id,
                     'open' => $bar->open, 'high' => $bar->high, 'low' => $bar->low, 'close' => $bar->close,
                     'volume' => $bar->volume, 'oi' => $bar->oi,

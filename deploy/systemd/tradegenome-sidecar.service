@@ -1,0 +1,18 @@
+[Unit]
+Description=TradeGenome Market Data Sidecar (Neo gateway — single Neo session owner)
+Documentation=file:///var/www/tradegenome/docs/api-work/MARKET_DATA_GATEWAY_OPERATIONS.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/var/www/tradegenome/sidecar
+# --ws none disables uvicorn's own websocket SERVER; the Neo WS CLIENT runs inside the app.
+ExecStart=/var/www/tradegenome/sidecar/.venv/bin/uvicorn main:app --host 127.0.0.1 --port 8765 --ws none
+Restart=always
+RestartSec=5
+# One instance only — a second Neo login evicts the first (see operations manual §0).
+
+[Install]
+WantedBy=multi-user.target

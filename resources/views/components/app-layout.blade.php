@@ -38,6 +38,12 @@
             'label' => 'Strategy Lab',
             'items' => [
                 [
+                    'label'  => 'Strategy Library',
+                    'href'   => route('library.home'),
+                    'active' => request()->routeIs('library.*'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M4 5.5A1.5 1.5 0 0 1 5.5 4H9a1.5 1.5 0 0 1 1.5 1.5V18a1.5 1.5 0 0 0-1.5-1.5H5.5A1.5 1.5 0 0 1 4 15V5.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H15a1.5 1.5 0 0 0-1.5 1.5V18a1.5 1.5 0 0 1 1.5-1.5h3.5A1.5 1.5 0 0 0 20 15V5.5z"/>',
+                ],
+                [
                     'label'  => 'Strategy Lab',
                     'href'   => route('lab.home'),
                     'active' => request()->routeIs('lab.*'),
@@ -202,6 +208,30 @@
                     'href'   => route('system.instruments'),
                     'active' => request()->routeIs('system.instruments'),
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M4 6h16M4 12h10M4 18h7"/>',
+                ],
+                [
+                    'label'  => 'Validation Lab',
+                    'href'   => route('structure.validate'),
+                    'active' => request()->routeIs('structure.validate'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9 3.75H6.75A1.5 1.5 0 0 0 5.25 5.25v13.5a1.5 1.5 0 0 0 1.5 1.5h10.5a1.5 1.5 0 0 0 1.5-1.5V5.25a1.5 1.5 0 0 0-1.5-1.5H15M9 3.75V6h6V3.75M9 3.75h6M8.25 11.25l2.25 2.25 4.5-4.5"/>',
+                ],
+                [
+                    'label'  => 'Detector Compare',
+                    'href'   => route('structure.compare'),
+                    'active' => request()->routeIs('structure.compare'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M8 7h8M8 7l-2.5 2.5M8 7 5.5 4.5M16 17H8M16 17l2.5-2.5M16 17l2.5 2.5"/>',
+                ],
+                [
+                    'label'  => 'Strategy Check',
+                    'href'   => route('coach'),
+                    'active' => request()->routeIs('coach'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>',
+                ],
+                [
+                    'label'  => 'Operations',
+                    'href'   => route('operations'),
+                    'active' => request()->routeIs('operations'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M10.5 6a1.5 1.5 0 0 1 3 0v.4a6 6 0 0 1 1.8.75l.3-.3a1.5 1.5 0 0 1 2.1 2.1l-.3.3a6 6 0 0 1 .75 1.8h.4a1.5 1.5 0 0 1 0 3h-.4a6 6 0 0 1-.75 1.8l.3.3a1.5 1.5 0 0 1-2.1 2.1l-.3-.3a6 6 0 0 1-1.8.75v.4a1.5 1.5 0 0 1-3 0v-.4a6 6 0 0 1-1.8-.75l-.3.3a1.5 1.5 0 0 1-2.1-2.1l.3-.3a6 6 0 0 1-.75-1.8H6a1.5 1.5 0 0 1 0-3h.4a6 6 0 0 1 .75-1.8l-.3-.3a1.5 1.5 0 0 1 2.1-2.1l.3.3a6 6 0 0 1 1.8-.75V6ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/>',
                 ],
             ],
         ];
