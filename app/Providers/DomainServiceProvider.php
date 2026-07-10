@@ -86,6 +86,9 @@ class DomainServiceProvider extends ServiceProvider
         TradeLegRepository::class            => EloquentTradeLegRepository::class,
         ExecutionGroupRepository::class      => EloquentExecutionGroupRepository::class,
 
+        // Strategy Compiler (Sprint 1)
+        \App\Domain\StrategyCompiler\Contracts\CompilerHost::class => \App\Domain\StrategyCompiler\Compiler\CompilerHostImpl::class,
+
         // Evidence (Phase E-1)
         EvidenceRepository::class            => EloquentEvidenceRepository::class,
 
@@ -100,7 +103,7 @@ class DomainServiceProvider extends ServiceProvider
     ];
 
     public array $singletons = [
-        //
+        \App\Domain\StrategyCompiler\Infra\InMemoryDraftStore::class => \App\Domain\StrategyCompiler\Infra\InMemoryDraftStore::class,
     ];
 
     public function register(): void
