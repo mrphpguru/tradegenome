@@ -106,6 +106,9 @@ class DomainServiceProvider extends ServiceProvider
         \App\Domain\StrategyCompiler\Infra\InMemoryDraftStore::class => \App\Domain\StrategyCompiler\Infra\InMemoryDraftStore::class,
         // Global, freeze-once catalog of compiler passes (SC-ENG-002).
         \App\Domain\StrategyCompiler\Registry\PassRegistry::class => \App\Domain\StrategyCompiler\Registry\PassRegistry::class,
+        // AST construction infrastructure (SC-ENG-006) — stateless, deterministic.
+        \App\Domain\StrategyCompiler\Ast\Construction\NodeIdGenerator::class => \App\Domain\StrategyCompiler\Ast\Construction\NodeIdGenerator::class,
+        \App\Domain\StrategyCompiler\Ast\Construction\AstAssembler::class => \App\Domain\StrategyCompiler\Ast\Construction\AstAssembler::class,
     ];
 
     public function register(): void
