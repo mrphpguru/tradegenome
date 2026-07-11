@@ -1,13 +1,20 @@
-The current implementation is acceptable as a temporary state, but it is not the target architecture.
+I would not choose either A or B yet because Claude has uncovered something more important:
 
-The target architecture is:
+The current sidecar architecture cannot attach a WebSocket without a restart.
 
-Live market data continuously builds and stores 1-minute candles during market hours.
-Neo is the primary live source; SmartAPI is the automatic fallback.
-Every completed minute is immediately available in market_candles.
-After market close, historical APIs are used only to verify and repair the day's data, never as the primary source.
-Historical reconciliation certifies the warehouse and fills any missed candles caused by outages or provider failures.
+That is the real finding. If you simply say "A", you'll accept downtime. If you say "B", you'll postpone it—but the architectural limitation remains.
 
-This ensures Strategy Lab, Forward Testing, Replay, AI, and future Live Trading all consume the same continuously updated canonical candle store.
+As CTO, I would give Claude this instruction:
 
-That architecture is consistent with the "Zero Data Loss" goal you've been building toward. Historical APIs become the verification layer, while live data becomes the primary ingestion layer.
+Pause deployment. Before restarting anything, verify whether the existing sidecar process can load a WebSocket client without requiring a new login or process restart.
+
+Specifically investigate:
+
+Is the Neo SDK itself the limitation, or is it our sidecar design?
+Can the REST process and WebSocket client coexist in the same running process?
+Can the current authenticated Neo client object be reused to start a WebSocket connection?
+If not, what is the smallest architectural change that allows WebSocket support without restarting the service in the future?
+
+I do not want a workaround that forces production restarts every time we deploy a streaming feature.
+
+If a restart is genuinely unavoidable because of the current architecture, document why with evidence. Otherwise, adapt the sidecar so future streaming modules can be enabled without session interruption.

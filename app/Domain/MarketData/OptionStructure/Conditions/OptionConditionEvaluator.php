@@ -2,6 +2,7 @@
 
 namespace App\Domain\MarketData\OptionStructure\Conditions;
 
+use App\Domain\MarketData\CrossEngine\ConditionEvidence;
 use App\Domain\MarketData\OptionStructure\Enums\OptionFactType;
 use App\Domain\MarketData\OptionStructure\Models\OptionStructureFact;
 
@@ -27,6 +28,45 @@ final class OptionConditionEvaluator
             'spot_out_of_band' => (bool) ($this->latest(OptionFactType::SpotPosition, $underlying, $series, $cadence, $asOf)?->attributes['out_of_band'] ?? false),
             default => false,
         };
+    }
+
+    /**
+     * The evidence behind an option condition as of a capture — the observed archetype / PCR / band /
+     * event, not just the bool. `met` is taken from holds() so it never diverges from the backtester.
+     *
+     * @param array<string,mixed> $cond
+     */
+    public function explain(array $cond, string $underlying, ?string $series, string $cadence, int $asOf): ConditionEvidence
+    {
+        $met = $this->holds($cond, $underlying, $series, $cadence, $asOf);
+
+        return match ($cond['type']) {
+            'archetype_is' => ConditionEvidence::from(
+                $met,
+                'Structure is '.($this->latest(OptionFactType::Archetype, $underlying, $series, $cadence, $asOf)?->attributes['archetype_id'] ?? 'none').' · need '.($cond['archetype'] ?? '—'),
+            ),
+            'pcr_above', 'pcr_below' => $this->explainPcr($met, $cond, $underlying, $series, $cadence, $asOf),
+            'spot_crossed' => ConditionEvidence::from($met, $met ? 'Spot crossed a wall at this capture' : 'No spot/wall cross at this capture'),
+            'wall_migrated' => ConditionEvidence::from($met, $met ? 'A wall migrated at this capture' : 'No wall migration at this capture'),
+            'spot_out_of_band' => ConditionEvidence::from($met, $met ? 'Spot is out of the value band' : 'Spot is within the value band'),
+            default => ConditionEvidence::from($met, 'Evaluated'),
+        };
+    }
+
+    /** @param array<string,mixed> $cond */
+    private function explainPcr(bool $met, array $cond, string $underlying, ?string $series, string $cadence, int $asOf): ConditionEvidence
+    {
+        $v = $this->value(OptionFactType::Pcr, 'pcr', $underlying, $series, $cadence, $asOf);
+        if ($v === null) {
+            return ConditionEvidence::noData('No PCR fact at this capture');
+        }
+
+        $t = (float) $cond['value'];
+        $op = $cond['type'] === 'pcr_above' ? '>' : '<';
+        $gap = abs($t - $v);
+        $suffix = $met ? '' : ' ('.number_format($gap, 2).' away)';
+
+        return ConditionEvidence::from($met, 'PCR '.number_format($v, 2)." · need {$op} ".number_format($t, 2).$suffix, $met ? null : $gap);
     }
 
     /** The most recent fact of a type at or before the as-of capture (a state read). */

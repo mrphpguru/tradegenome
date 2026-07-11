@@ -1,72 +1,189 @@
-# Active focus — Strategy Lab · discretionary-strategy authoring (Phase 3 polish)
+The product direction is now frozen.
 
-## Product direction (reconciled 2026-06-30)
+We are moving from architecture documents to validating the real product experience.
 
-TradeGenome is **two co-equal products** sharing one data / execution / analytics spine
-(canonical: `PRODUCT_VISION.md` §1):
+This is NOT an artifact.
 
-- **Systematic track** — build → **backtest** → **paper / forward-test** → **compare** →
-  (endgame) **automate & deploy to broker**. Market data **India-first, global later**.
-- **Discretionary track** — journal, execution review, descriptive behavioral insight
-  (MSC / "trading DNA"). Stays **descriptive**; the systematic track is allowed to be
-  **prescriptive** (`DeployVerdict` etc. are correct, not invariant breaches — the
-  forbidden-vocabulary guard governs the *behavioral* surfaces, not the Strategy Lab).
+This is NOT a standalone HTML page.
 
-**Near-term focus: harden the validation loop** (backtest → paper → compare) — data quality,
-MFE/MAE, honest verdicts — before pushing on global data or broker automation. The Strategy
-Lab · Phase 3 work below *is* that focus and is correctly aligned. (The earlier "deviation"
-concern was the docs lagging the code, now reconciled.)
+This is NOT a UI redesign.
 
----
+Build a REAL page inside TradeGenome.
 
-> MSC Validation Day 1 is **paused**. On 2026-06-27, while trying to encode a real
-> discretionary strategy (Short NIFTY · 5m · EMA-5 rejection-candle setup), the current
-> Rules page proved to be the wrong abstraction. The architecture review and design of
-> record are in `docs/strategy-lab/STRATEGY_BUILDER.md`. This is now the active workstream.
+--------------------------------------------------
 
-## Where we are
+Objective
 
-The Strategy Builder migration (evolutionary, keeps the Thesis → Backtest → Verdict → Ledger
-spine) is well underway — see `STRATEGY_BUILDER.md` §6 for the phase ledger:
+Create the first version of the Trader Operating System page.
 
-- **Phase 1 ✅** — `StrategyProcess` model + `ProcessCompiler` → existing DSL (round-trip proven).
-- **Phase 2 ✅** — `SequenceEvaluator` (state-machine walk, named anchors, structural stop,
-  R-multiple target), routed through `LabBacktestService`.
-- **Phase 3 v1 ✅** — Strategy Builder sequence canvas at `/admin/lab/strategies/build`, thesis
-  pre-registration in the builder, Process strategies on the Definition tab, live plain-English
-  narrator, Trade Inspector indicator overlay.
+This will eventually become the primary trader workspace.
 
-## Next — Phase 3 polish (the remaining authoring gaps)
+--------------------------------------------------
 
-From `STRATEGY_BUILDER.md` §6:
+Technology
 
-- ✅ invalidation (`reset`) / `timeout` controls in the builder — shipped 2026-06-28 (+ engine fix, §7.1)
-- ✅ the candle-pattern **Glossary** ("rejection candle" wick/body sliders) — shipped 2026-06-28 (§7.2):
-  candle-geometry primitives + named defined terms (`process->glossary`, `{term:name}` references)
-- ✅ operand pickers (instead of free text) — shipped 2026-06-28: grouped `<select>` for the left side
-  + `<datalist>` for the right (`StrategyBuilder::operandGroups()`); typo-proof, discoverable
+Follow the existing project stack.
 
-## Two authoring paths — "one model, two ceremonies" (PO/CTO decision 2026-06-28)
+- Laravel 13
+- Blade
+- Livewire (only if appropriate)
+- Tailwind CSS v4
+- Existing TradeGenome design tokens
+- Existing application layout
+- Existing reusable Blade components
 
-Decision: do NOT keep two divergent rule models. The engine is one guarded state machine; a flat
-single-bar rule is its 1-step degenerate case. Converge on the sequence/Process model everywhere,
-but keep BOTH entry points so the trader chooses **shorter vs longer ceremony** (not weaker vs
-stronger rules). Demote the old flat editor to the 1-step case, never a co-equal inferior path.
+Do NOT introduce Bootstrap.
 
-- **Phase 1 ✅ shipped 2026-06-28** — the short-vs-long chooser. New `lab.create` route +
-  `admin/lab/create.blade.php`: two cards, **Quick build** (→ `lab.build`, the sequence canvas) and
-  **Guided setup** (→ `lab.wizard`, the 9-step pre-registration). Lab home's "New strategy" now
-  routes through it. Both paths already fully functional. Tests: `StrategyCreateChooserTest` (2).
-- **Phase 2 (next, heavier)** — converge the rule model: bring the sequence/Glossary authoring into
-  the Wizard's Rules step so the guided path is as expressive as Quick; keep the standalone Builder;
-  migrate the Wizard's save/diagnostics/fingerprint carefully, preserving every saved strategy.
+Do NOT introduce new CSS frameworks.
 
-(Superseded line) folding the builder into the wizard's Rules step = Phase 2 above.
+Do NOT create custom UI libraries.
 
-Then optionally **Phase 4** — AI "describe-it" (NL → state graph) on top of the deterministic
-compiler.
+Reuse existing components wherever possible.
 
-## Helper
+--------------------------------------------------
 
-`php artisan lab:seed-verdict-demo {email}` seeds one complete NIFTY·m5 strategy + locked thesis
-so the whole pipeline (Definition → Backtest → Verdict → Ledger) is populated for live testing.
+Layout
+
+Keep the existing Admin shell (sidebar, top navigation, page container).
+
+Only replace the page content.
+
+The attached PNG is the North Star.
+
+Do NOT redesign it.
+
+Do NOT invent a different homepage.
+
+Follow the visual hierarchy of the PNG.
+
+--------------------------------------------------
+
+Route
+
+Create
+
+/admin/trader-os
+
+Add a temporary sidebar item
+
+Trader Operating System (Preview)
+
+This is a preview page only.
+
+--------------------------------------------------
+
+Scope
+
+Implement ONLY
+
+✓ Beat 1 — DAY (Frozen)
+
+✓ Beat 2 — OPPORTUNITY BOARD (Frozen)
+
+Everything else should be placeholders.
+
+Beat 3
+
+Coming soon
+
+Beat 4
+
+Coming soon
+
+Beat 5
+
+Coming soon
+
+Do not invent their content.
+
+--------------------------------------------------
+
+Data
+
+Use realistic hardcoded sample data.
+
+No APIs.
+
+No database.
+
+No engine integration.
+
+No services.
+
+No repositories.
+
+No background jobs.
+
+No architecture work.
+
+This is a product validation page only.
+
+--------------------------------------------------
+
+Interaction
+
+Explain sections should expand/collapse.
+
+Use Alpine.js only if needed.
+
+Animations should be subtle.
+
+The page should feel calm and premium.
+
+--------------------------------------------------
+
+Visual Goals
+
+The trader should understand the page in under 30 seconds.
+
+Typography should be the primary hierarchy.
+
+Avoid visual noise.
+
+Whitespace is preferred over borders.
+
+Cards should not feel like widgets.
+
+The experience should feel like one continuous conversation.
+
+--------------------------------------------------
+
+Important
+
+Do NOT optimise implementation.
+
+Do NOT build infrastructure.
+
+Do NOT connect engines.
+
+We are validating product experience only.
+
+--------------------------------------------------
+
+Definition of Done
+
+✓ Route exists
+
+✓ Sidebar item exists
+
+✓ Beat 1 implemented
+
+✓ Beat 2 implemented
+
+✓ Beat 3–5 placeholders
+
+✓ Tailwind CSS v4 only
+
+✓ Existing layout reused
+
+✓ Desktop-first
+
+✓ Looks and feels close to the approved PNG
+
+--------------------------------------------------
+
+STOP AFTER THIS.
+
+Do not continue implementing Beat 3.
+
+Wait for product review before writing more code.
