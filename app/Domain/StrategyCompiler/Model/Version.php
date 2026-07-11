@@ -22,7 +22,7 @@ final class Version
      * @param  int  $versionNumber  Version sequence number
      * @param  string  $compilerVersion  Compiler version used to create this version
      * @param  array<SourceRef>  $sourceRefs  Original source references
-     * @param  DateTime  $approvalTimestamp  When the version was approved
+     * @param  DateTimeImmutable  $approvalTimestamp  When the version was approved
      * @param  string  $approverId  User who approved the version
      * @param  array<string>  $createdDraftIds  Draft IDs that led to this version
      */
@@ -92,6 +92,9 @@ final class Version
         return true;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function toArray(): array
     {
         return [

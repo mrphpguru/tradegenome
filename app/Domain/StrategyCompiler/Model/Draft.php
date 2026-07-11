@@ -30,8 +30,8 @@ final class Draft
      * @param  string  $compilerVersion  Compiler version for this draft
      * @param  array<SourceRef>  $sourceRefs  Source code references
      * @param  array<AstPatch>  $patches  Applied patches
-     * @param  DateTime  $createdAt  When the draft was created
-     * @param  DateTime  $updatedAt  When the draft was last modified
+     * @param  DateTimeImmutable  $createdAt  When the draft was created
+     * @param  DateTimeImmutable  $updatedAt  When the draft was last modified
      * @param  string|null  $editorId  User who last edited
      */
     public function __construct(
@@ -159,6 +159,9 @@ final class Draft
         return $newDraft;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function toArray(): array
     {
         return [

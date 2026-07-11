@@ -19,7 +19,7 @@ final class AstPatch
      * @param  string  $path  JSON path to the node (e.g., "rules[0].condition")
      * @param  string  $operation  The operation: 'replace' | 'insert' | 'delete'
      * @param  mixed  $value  The value for replace/insert operations
-     * @param  DateTime  $timestamp  When the patch was created
+     * @param  DateTimeImmutable  $timestamp  When the patch was created
      * @param  string  $editor  The user who created the patch
      */
     public function __construct(
@@ -59,6 +59,9 @@ final class AstPatch
         return $this->editor;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function toArray(): array
     {
         return [
