@@ -19,7 +19,7 @@ final class CompilerContext
      * @param  string  $userId  The user whose strategy is being compiled
      * @param  string  $draftId  The draft being compiled
      * @param  string  $compilerVersion  The compiler version (e.g., "sc-1.0.0")
-     * @param  DateTime  $timestamp  When compilation started
+     * @param  DateTimeImmutable  $timestamp  When compilation started
      */
     public function __construct(
         private readonly string $userId,
@@ -48,6 +48,9 @@ final class CompilerContext
         return $this->timestamp;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function toArray(): array
     {
         return [

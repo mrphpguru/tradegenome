@@ -45,6 +45,9 @@ final class SourceRef
         return $this->source;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function toArray(): array
     {
         return [
