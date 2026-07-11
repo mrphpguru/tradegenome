@@ -44,14 +44,17 @@ final class LiveStrategyEvaluator
         $conditions = [];
         foreach ($spec->enabledEntry() as $cond) {
             $engine = $cond['engine'] ?? 'price';
-            $hasData = $engine === 'option' ? $optionHasData : $priceHasData;
-            $met = $hasData ? $this->router->holds($cond, $symbol, $timeframe, $i, $lastBar, $barTime, $scope) : null;
 
-            $conditions[] = new ConditionResult(
-                label: $this->label($cond),
-                engine: $engine,
-                status: $met === null ? 'nodata' : ($met ? 'met' : 'unmet'),
-            );
+            // Price conditions with no bars loaded are "can't check yet", not "not met" — don't ask the
+            // evaluator (an empty store would read as unmet). Option no-data is signalled by explain().
+            if ($engine !== 'option' && ! $priceHasData) {
+                $conditions[] = new ConditionResult($this->label($cond), $engine, 'nodata', 'No recent price structure to check');
+
+                continue;
+            }
+
+            $ev = $this->router->explain($cond, $symbol, $timeframe, $i, $lastBar, $barTime, $scope);
+            $conditions[] = new ConditionResult($this->label($cond), $engine, $ev->status, $ev->detail, $ev->distance);
         }
 
         return new LiveEvaluation(
@@ -60,7 +63,8 @@ final class LiveStrategyEvaluator
             conditions: $conditions,
             priceHasData: $priceHasData,
             optionHasData: $optionHasData || $scope === null,
-            asOf: $barTime->toDateTimeString(),
+            asOf: $priceHasData ? $barTime->toDateTimeString() : '—',
+            asOfTime: $priceHasData ? $barTime : null,
         );
     }
 

@@ -16,6 +16,19 @@ learning loops.
 Tailwind on top, MySQL 8. Python FastAPI AI sidecar planned but not built.
 Single-tenant, pre-PMF, optimising for validation speed.
 
+## Product principle — the Decision Spine (FROZEN 2026-07-05)
+
+Every user-facing decision surface walks the trader down one ordered conversation:
+
+> **Day → Focus → Trust → Trigger → Self**
+> (What kind of day? → What deserves my attention? → Why trust it? → What am I waiting for? → Am I ready?)
+
+This is the **primary navigation of TradeGenome** and ranks above any engine/schema/UI —
+each answer is the premise of the next, so the trader closes the app *positioned, not searching*.
+It is frozen: the **order** does not change without a deliberate recorded reversal. Every engine
+maps to a beat (Day=Breadth/regime · Focus=Strategy · Trust=structure facts+Journal edge ·
+Trigger=live condition eval · Self=Journal+risk). Canonical: `docs/PRODUCT_PRINCIPLE_DECISION_SPINE.md`.
+
 ## Read these docs before making non-trivial changes
 
 The `docs/` folder is the canonical source of truth. There is no README.
@@ -52,6 +65,9 @@ The `docs/` folder is the canonical source of truth. There is no README.
 | `docs/MK-1_PHASE1_READINESS_REVIEW.md` | **The "do we have the data?" gate.** Warehouse-state assessment + the Gate-0-first build order. Primary blocker = capture continuity (→ the planned **MSC-0 Market Data Reliability Initiative**, not yet written). |
 | `docs/MK-1_ARCHETYPE_VALIDATION.md` | **Quantitative validation of the archetypes against the real 2026-06-12 corpus.** Why the primitives needed v2, which archetypes are validatable now vs need weeks, the calibration plan, and the MVA set. |
 | `docs/kotackneowork.md` | **Working doc for the broker-integration reconciliation + phased plan (P1–P3 shipped, P4 live-blocked).** The canonical env-vs-provenance rule lives in `docs/IMP-1_BROKER_IMPORT.md` §15. |
+| `docs/PRODUCT_PRINCIPLE_DECISION_SPINE.md` | **FROZEN product principle — the Decision Spine (Day → Focus → Trust → Trigger → Self).** Read before designing any decision surface or deciding where a new feature belongs. Ranks above any engine. |
+| `docs/TX-1_BEAT_01_DAY.md` | **FROZEN — Beat #1 (Day) of the Decision Spine.** The "what kind of day am I walking into" frame: glance+explain modes, inform-never-instruct discipline. Do not revisit unless real user feedback proves it failing. |
+| `docs/TX-2_BEAT_02_FOCUS.md` | **FROZEN — Beat #2 (Focus) of the Decision Spine.** The "Opportunity Board": opportunities only (Ready/Building/Quiet), NEW/UPDATED badges + silence, strategy-aware recency, standing landscape stateless-legible. Responsibilities live in Self, not here. Do not revisit unless real user feedback proves it failing. (Beat #3 Trust next.) |
 | `docs/task.md` | The current phase brief — always check what phase is active before starting work |
 
 ## Current state (update when phase changes)

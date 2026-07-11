@@ -54,12 +54,28 @@ class StrategyCheck extends Component
             );
         }
 
+        $freshness = $evaluation
+            ? $evaluation->freshness($this->timeframeMinutes($timeframe))
+            : ['state' => 'none', 'ago' => ''];
+
         return view('livewire.coach.strategy-check', [
             'strategies' => $this->strategies(),
             'strategy' => $strategy,
             'evaluation' => $evaluation,
             'symbol' => $symbol,
             'timeframe' => $timeframe,
+            'freshness' => $freshness,
         ]);
+    }
+
+    /** Parse a timeframe label (m5, 5m, 15m, 1h, 1d) to minutes, for the freshness threshold. */
+    private function timeframeMinutes(string $timeframe): int
+    {
+        $tf = strtolower($timeframe);
+        preg_match('/\d+/', $tf, $m);
+        $n = (int) ($m[0] ?? 0);
+        $mult = str_contains($tf, 'h') ? 60 : (str_contains($tf, 'd') ? 1440 : 1);
+
+        return max(1, $n * $mult);
     }
 }

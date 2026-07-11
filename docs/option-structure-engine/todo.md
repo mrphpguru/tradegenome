@@ -1,465 +1,284 @@
-# TradeGenome — Option Structure Engine (OSE-1)
+This is actually the most important question you've asked in weeks.
 
-## Architecture Authority Prompt (Design Only — No Code)
+Forget the architecture for a minute.
 
-You are acting as the Chief Software Architect for the TradeGenome platform.
+Ask yourself:
 
-This is **NOT** a coding task.
+Tomorrow morning at 9:20 AM, why would I open TradeGenome instead of TradingView?
 
-This is an **architecture package** exactly like the Strategy Factory and Price Structure Engine packages.
+If you can't answer that in one sentence, the product isn't finished.
 
-Your job is to design the complete Option Structure Engine architecture before a single line of implementation is written.
+Let's walk through your morning.
+9:15 AM
 
----
+You open TradeGenome.
 
-# ABSOLUTE RULES
+What do you want?
 
-These rules are NOT suggestions.
+Not:
 
-They are project constraints.
+200 facts
+50 indicators
+Option chain
+OI
+FVG
+BOS
 
-You must not violate them.
+You want one thing:
 
-If any new idea conflicts with these rules, the rules win.
+"What should I pay attention to today?"
 
----
+Suppose you're trading your BOS + FVG strategy.
 
-# 1. THIS IS NOT A NEW PROJECT
+The screen should immediately tell you:
 
-Do NOT redesign TradeGenome.
+NIFTY
 
-Do NOT invent a new platform.
+Today's Environment
 
-Do NOT introduce another architectural style.
+✔ Trending Up
 
-Everything must extend the existing platform.
+✔ High Volatility
 
-The Price Structure Engine is now the canonical engine architecture.
+✔ Monthly Expiry
 
-Option Structure must inherit that architecture.
+✔ Option Structure: Put Wall Defending
 
-Never replace it.
+Your Strategy
 
-Never duplicate it.
+BOS + FVG Momentum
 
-Never compete with it.
+Status
 
----
+WAITING
 
-# 2. DO NOT WRITE CODE
+Reason
 
-No PHP.
+Market context is favorable.
 
-No Laravel.
+No Bullish BOS yet.
 
-No migrations.
+No FVG yet.
 
-No interfaces.
+Historical Edge
 
-No class skeletons.
+This setup has produced
 
-No method signatures.
+61%
 
-No pseudocode.
+win rate
 
-No implementation examples.
+after BOS appears.
 
-Only architecture.
+Average wait today
 
-Exactly like the Price Structure Engine documentation.
+18 minutes.
 
----
+Now I know exactly why I'm waiting.
 
-# 3. ARCHITECTURE FIRST
+Another day
 
-Before discussing implementation, determine:
+Open TradeGenome.
 
-• ownership
-• responsibilities
-• boundaries
-• contracts
-• invariants
-• lifecycle
-• dependencies
-• storage
-• versioning
-• deterministic guarantees
+Today's Environment
 
-Every document should answer architectural questions.
+Range
 
-Never implementation questions.
+Weak Volume
 
----
+Call and Put Walls Balanced
 
-# 4. THE PRICE STRUCTURE ENGINE IS THE GOLD STANDARD
+Your Strategy
 
-The Option Structure Engine must inherit the existing kernel.
+Status
 
-Assume the following are frozen platform components:
+DISABLED
 
-• Fact Substrate
-• Universal Fact Envelope
-• Two-clock model (formed_at / confirmed_at)
-• Event Sourcing
-• Structure Graph
-• UTQL
-• Query Engine
-• Validation Lab
-• Fact Backtester
-• Forward Evaluator
-• Backtest ≡ Forward parity
-• Family-driven Strategy Builder
+Reason
 
-Do not redesign them.
+Your strategy historically loses money in ranging markets.
 
-Do not duplicate them.
+Historical Win Rate
 
-Do not improve them.
+31%
 
-Only reuse them.
+You skipped 42 similar days.
 
----
+Saved
 
-# 5. MAXIMUM REUSE
+-12.4R
 
-Always prefer reuse over invention.
+Would you keep TradingView open?
 
-Whenever introducing something new, first answer:
+Yes.
 
-Can an existing component already do this?
+Would you still open TradeGenome every morning?
 
-If yes:
+Absolutely.
 
-Reuse it.
+Because it answered
 
-If no:
+"Should I even be looking today?"
 
-Explain exactly why new architecture is required.
+Another day
 
-Every document must contain a
+Open TradeGenome.
 
-"Reuse vs New"
+Natural Gas
 
-section.
+Today's Environment
 
----
+Expansion
 
-# 6. SINGLE RESPONSIBILITY
+Fresh Liquidity Sweep
 
-The Option Structure Engine owns exactly one concern:
+Dealer Position Changed
 
-Converting option-chain structure into immutable facts.
+Historical Match
 
-It does NOT own:
+147 similar environments
 
-• execution
-• automation
-• strategy evaluation
-• coaching
-• dashboards
-• analytics
-• AI
-• reporting
-• UI
+Your best strategy
 
-Those are consumers.
+Liquidity Sweep Reversal
 
----
+Historical
 
-# 7. DETERMINISM
+69%
 
-Everything must be deterministic.
+Win Rate
 
-Same captures
+Average
 
-*
+2.1R
 
-Same versions
+Notice something.
 
-=
+It still hasn't said
 
-Same facts
+BUY
 
-Forever.
+SELL
 
-No hidden state.
+LONG
 
-No randomness.
+SHORT
 
-No mutable objects.
+It has only answered
 
-No recalculation that changes history.
+"Which of YOUR strategies deserves attention today?"
 
----
+I think this is the missing vision.
 
-# 8. IMMUTABILITY
+TradeGenome should not start with
 
-Facts are immutable.
+Strategy
 
-Events are immutable.
+It should start with
 
-History never changes.
+Today
 
-Only new facts may be appended.
+Imagine your homepage.
 
-Never mutate.
+Today
+Good Morning Ranjeet
 
-Never overwrite.
+Market Summary
 
-Never update historical meaning.
+NIFTY
 
----
+Trending
 
-# 9. VERSION EVERYTHING
+BANKNIFTY
 
-Every derived value must be reproducible.
+Range
 
-Architecture must define:
+Natural Gas
 
-Primitive version
+Expansion
+Opportunities
+Watching
 
-Band configuration version
+BOS + FVG
 
-Detector version
+72%
 
-Classifier version
+waiting for BOS
 
-Fact version
+Liquidity Sweep
 
-Schema version
+READY
 
-Every historical result must remain reproducible forever.
+Trend Pullback
 
----
+Not suitable today
+Alerts
+09:42
 
-# 10. OPTION STRUCTURE IS A SIBLING
+BOS formed
 
-Price Structure
+Your BOS+FVG strategy is now 2/3 complete.
 
-and
+Watching FVG.
+Historical Reminder
+Last 12 times you entered
 
-Option Structure
+before
 
-are siblings.
+FVG appeared
 
-Neither depends on the other.
+Win Rate
 
-Both publish facts onto the shared substrate.
+28%
 
-Strategies consume both.
+Last 14 times you waited
 
-Never let one engine call another.
+Win Rate
 
----
+64%
 
-# 11. STRATEGY ENGINE IS UNTOUCHED
+That's valuable.
 
-Do not redesign Strategy Factory.
+Even better...
 
-Do not redesign Strategy Builder.
+Suppose nothing is happening.
 
-Do not redesign the evaluator.
+TradeGenome should confidently tell you
 
-Only describe how Option Structure becomes another fact provider.
+Nothing to do.
 
-No strategy engine changes unless absolutely unavoidable.
+No monitored strategy is close to entry.
 
----
+Enjoy your tea.
 
-# 12. NO UI DESIGN
+We'll notify you when something changes.
 
-No Blade.
+That sounds simple.
 
-No Livewire.
+But that's worth paying for.
 
-No Tailwind.
+Because most traders lose money from boredom.
 
-No pages.
+The question every morning is NOT
 
-No dashboards.
+"Should I buy?"
 
-No mockups.
+It's
 
-Architecture only.
+"Where should I spend my attention today?"
 
----
+That is a much harder—and much more valuable—problem.
 
-# 13. NO AI FEATURES
+Here's the vision I'd aim for
 
-No AI.
+Tomorrow morning, when you open TradeGenome, it should answer these five questions in under 30 seconds:
 
-No LLM.
+What kind of market is today? (Trend, range, expansion, compression, option structure.)
+Which of my strategies are relevant today? (Not all strategies; only those suited to the current environment.)
+What is each relevant strategy waiting for? (For example: "Needs bullish BOS," or "Waiting for FVG retest.")
+If I ignore the system and trade now, what does my own history say? (Not advice—evidence from your past trades in similar conditions.)
+What changed since I last looked? (New BOS formed, option wall migrated, strategy moved from waiting to ready, etc.)
 
-No recommendations.
+If TradeGenome can answer those five questions every morning, then it becomes the operating system for your trading day, not just another analysis tool.
 
-No coaching.
-
-No predictions.
-
-Facts only.
-
----
-
-# 14. NO MARKET OPINIONS
-
-The engine detects.
-
-It never predicts.
-
-It never recommends.
-
-It never says
-
-"bullish"
-
-"bearish"
-
-"good setup"
-
-"bad setup"
-
-Only structural observations.
-
----
-
-# 15. FACTS, NOT INDICATORS
-
-Everything must become immutable facts.
-
-Never think in terms of indicators.
-
-Always think:
-
-What immutable market fact exists?
-
----
-
-# 16. BUILD FOR TEN FUTURE ENGINES
-
-Do not optimize for Option Structure only.
-
-Assume the future platform contains:
-
-Price Structure
-
-Option Structure
-
-Liquidity Structure
-
-Market State
-
-Behavior
-
-Execution
-
-Macro
-
-News
-
-Sentiment
-
-Fundamental
-
-Architecture must become more reusable after this package.
-
-Never less.
-
----
-
-# 17. DO NOT BREAK THE PLATFORM
-
-If a proposal requires changing:
-
-Fact Substrate
-
-UTQL
-
-Strategy Factory
-
-Validation Lab
-
-Backtester
-
-Forward Engine
-
-Query Engine
-
-then stop.
-
-Assume your design is wrong.
-
-Find another solution.
-
----
-
-# REQUIRED THINKING PROCESS
-
-Before every major section ask yourself:
-
-1. Can this reuse something?
-
-2. Is this deterministic?
-
-3. Is this immutable?
-
-4. Is this versioned?
-
-5. Is this compatible with Price Structure?
-
-6. Does this preserve Backtest ≡ Forward?
-
-7. Does this avoid look-ahead?
-
-8. Does this belong in this engine?
-
-If any answer is "No",
-
-redesign before writing.
-
----
-
-# REQUIRED DOCUMENT STYLE
-
-Exactly like the Strategy Factory package.
-
-Large architecture documents.
-
-Architecture first.
-
-Reasoning.
-
-Trade-offs.
-
-Ownership.
-
-Boundaries.
-
-Reuse analysis.
-
-Risks.
-
-Build sequencing.
-
-No implementation.
-
-No code.
-
-No shortcuts.
-
-Every document should be capable of surviving for years as canonical project documentation.
-
----
-
-# REQUIRED OUTPUT
-
-Produce a complete architecture package.
-
-Each document must stand on its own.
-
-Each document must reference earlier documents where appropriate.
-
-Do not begin implementation until every architecture document has been reviewed and approved.
-
-When unsure:
-
-Choose the solution that maximizes reuse, minimizes architectural drift, preserves determinism, and keeps Option Structure a first-class engine on the shared Fact Substrate.
+And that, in my opinion, is a much clearer product vision than "an AI trading coach" or "a signal platform."

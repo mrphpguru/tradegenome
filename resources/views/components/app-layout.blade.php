@@ -7,6 +7,17 @@
 
     $navGroups = [
         [
+            'label' => 'Trader OS',
+            'items' => [
+                [
+                    'label'  => 'Trader Operating System (Preview)',
+                    'href'   => route('trader-os'),
+                    'active' => request()->routeIs('trader-os'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3.75 3.75h6.5v6.5h-6.5zM13.75 3.75h6.5v6.5h-6.5zM3.75 13.75h6.5v6.5h-6.5zM13.75 13.75h6.5v6.5h-6.5z"/>',
+                ],
+            ],
+        ],
+        [
             'label' => 'Overview',
             'items' => [
                 [

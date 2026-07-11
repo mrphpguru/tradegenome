@@ -12,5 +12,7 @@ final readonly class ConditionResult
         public string $label,
         public string $engine,   // price | option
         public string $status,   // met | unmet | nodata
+        public string $detail = '',    // the observed evidence line ("Trend is down · need up")
+        public ?float $distance = null, // magnitude to the trigger when meaningful (drives "→ N to go")
     ) {}
 }

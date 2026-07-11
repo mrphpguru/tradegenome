@@ -46,4 +46,34 @@ final class CrossEngineConditionRouter
 
         return $this->option->holds($cond, $o->underlying, $o->series, $o->cadence, $asOf);
     }
+
+    /**
+     * The evidence behind a condition — the observed values, not just the bool. Routes exactly like
+     * holds() so the met/unmet answer is identical; only the Strategy Evaluation surface uses this.
+     *
+     * @param  array<string,mixed>  $cond
+     * @param  array<string,mixed>  $bar
+     */
+    public function explain(array $cond, string $symbol, string $timeframe, int $i, array $bar, ?CarbonInterface $barTime = null, ?OptionScope $option = null): ConditionEvidence
+    {
+        return match ($cond['engine'] ?? 'price') {
+            'price' => $this->price->explain($cond, $symbol, $timeframe, $i, $bar),
+            'option' => $this->explainOption($cond, $barTime, $option),
+            default => ConditionEvidence::noData('Unknown engine'),
+        };
+    }
+
+    private function explainOption(array $cond, ?CarbonInterface $barTime, ?OptionScope $o): ConditionEvidence
+    {
+        if ($barTime === null || $o === null) {
+            return ConditionEvidence::noData('No option scope on this strategy');
+        }
+
+        $asOf = $this->aligner->alignedCaptureIndex($o->underlying, $o->series, $o->cadence, $barTime);
+        if ($asOf === null) {
+            return ConditionEvidence::noData('No option capture aligned to this bar yet');
+        }
+
+        return $this->option->explain($cond, $o->underlying, $o->series, $o->cadence, $asOf);
+    }
 }

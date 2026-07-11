@@ -2,6 +2,7 @@
 
 namespace App\Domain\MarketData\Structure\Strategy\Live;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 /**
@@ -18,7 +19,43 @@ final readonly class LiveEvaluation
         public bool $priceHasData,
         public bool $optionHasData,
         public string $asOf,
+        public ?CarbonImmutable $asOfTime = null, // the bar clock this check is anchored to (null = no data)
     ) {}
+
+    /**
+     * How current is the data behind this check, relative to the strategy's bar size. Returns
+     * ['state' => live|stale|none, 'ago' => human]. A stale/none banner is the honest answer when the
+     * feed hasn't produced a recent bar — a live decision on stale data is worthless.
+     *
+     * @return array{state:string,ago:string}
+     */
+    public function freshness(int $timeframeMinutes): array
+    {
+        if ($this->asOfTime === null) {
+            return ['state' => 'none', 'ago' => 'no recent data'];
+        }
+
+        $seconds = max(0, CarbonImmutable::now()->getTimestamp() - $this->asOfTime->getTimestamp());
+        $ago = $this->humanAgo($seconds);
+        $state = $seconds <= max(120, $timeframeMinutes * 60 * 2) ? 'live' : 'stale';
+
+        return ['state' => $state, 'ago' => $ago];
+    }
+
+    private function humanAgo(int $seconds): string
+    {
+        if ($seconds < 90) {
+            return $seconds.'s ago';
+        }
+        if ($seconds < 5400) {
+            return intdiv($seconds, 60).'m ago';
+        }
+        if ($seconds < 172800) {
+            return intdiv($seconds, 3600).'h ago';
+        }
+
+        return intdiv($seconds, 86400).'d ago';
+    }
 
     public function met(): int
     {

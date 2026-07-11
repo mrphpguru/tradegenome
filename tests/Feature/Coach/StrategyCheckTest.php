@@ -2,12 +2,15 @@
 
 namespace Tests\Feature\Coach;
 
+use App\Domain\Dataset\Models\MarketCandle;
+use App\Domain\MarketData\Structure\Models\StructureFact;
 use App\Domain\Validation\Enums\StrategyStatus;
 use App\Domain\Validation\Enums\Style;
 use App\Domain\Validation\Models\StrategyDefinition;
 use App\Livewire\Coach\StrategyCheck;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -61,6 +64,47 @@ class StrategyCheckTest extends TestCase
         // No candles/facts seeded → price conditions are "can't check yet", not "not met".
         Livewire::actingAs($admin)->test(StrategyCheck::class)
             ->assertSee('data pending');
+    }
+
+    public function test_met_condition_shows_evidence_and_a_live_freshness_banner(): void
+    {
+        $admin = User::factory()->create(['is_super_admin' => true]);
+
+        $strategy = StrategyDefinition::create([
+            'created_by' => $admin->id,
+            'name' => 'Bullish BOS',
+            'instrument_scope' => ['NIFTY'],
+            'timeframe' => 'm5',
+            'style' => Style::Positional,
+            'status' => StrategyStatus::Validated,
+            'metadata_json' => ['structure' => [
+                'name' => 'Bullish BOS', 'direction' => 'bullish', 'logic' => 'all',
+                'entry' => [['type' => 'bos', 'dir' => 'bullish', 'lookback' => 4, 'enabled' => true]],
+                'risk' => ['stop_pct' => 0.4, 'target_r' => 2.0],
+            ]],
+        ]);
+
+        // Five recent 5-minute bars → last bar index 4, timestamped now (freshness = live).
+        for ($k = 0; $k < 5; $k++) {
+            MarketCandle::create([
+                'instrument' => 'NIFTY', 'segment' => 'IDX', 'source' => 'test', 'granularity' => 'm5',
+                'contract_expiry' => '', 'ts' => Carbon::now()->subMinutes((4 - $k) * 5),
+                'open' => 100, 'high' => 101, 'low' => 99, 'close' => 100,
+            ]);
+        }
+
+        // A confirmed bullish BOS at the last bar → the condition is met, with evidence.
+        StructureFact::create([
+            'fact_id' => 'test-bos-1', 'fact_type' => 'structure.bos', 'symbol' => 'NIFTY', 'timeframe' => 'm5',
+            'formed_at_index' => 4, 'confirmed_at_index' => 4, 'direction' => 'bullish',
+            'price_ref' => ['values' => []], 'attributes' => [], 'layer' => 2, 'detector' => 'test',
+            'detector_version' => '1', 'params_version' => '1', 'schema_version' => '1',
+        ]);
+
+        Livewire::actingAs($admin)->test(StrategyCheck::class, ['strategyId' => $strategy->id])
+            ->assertSee('Entry conditions met')       // the verdict, not a bare checkmark
+            ->assertSee('bullish BOS confirmed')       // the observed evidence line
+            ->assertSee('Data live');                  // freshness banner is prominent
     }
 
     public function test_non_super_admin_is_forbidden(): void
