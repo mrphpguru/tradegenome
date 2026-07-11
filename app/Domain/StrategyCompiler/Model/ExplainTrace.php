@@ -17,7 +17,7 @@ final class ExplainTrace
     /**
      * @param  string  $draftId  The draft being explained
      * @param  array<mixed>  $trace  Trace data (stub)
-     * @param  DateTime  $timestamp  When trace was generated
+     * @param  DateTimeImmutable  $timestamp  When trace was generated
      */
     public function __construct(
         private readonly string $draftId,
@@ -43,6 +43,9 @@ final class ExplainTrace
         return $this->timestamp;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function toArray(): array
     {
         return [
