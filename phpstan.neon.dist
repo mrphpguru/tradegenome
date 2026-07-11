@@ -1,0 +1,19 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    level: 6
+
+    # Scoped to the Strategy Compiler program for now. The compiler is new,
+    # fully-typed code and is held to the gate story-by-story (SC-ENG-*).
+    # TODO: widen `paths` to the whole app/ with a phpstan-baseline.neon that
+    # grandfathers pre-existing legacy debt (separate infrastructure task).
+    paths:
+        - app/Domain/StrategyCompiler
+        - tests/Unit/Domain/StrategyCompiler
+
+    # The compiler defensively validates inputs that are only typed via PHPDoc
+    # (e.g. `@param AstPatch[]`, `@param class-string<Pass>`). Those runtime
+    # guards are intentional, so don't treat PHPDoc types as guaranteed at
+    # runtime — this is PHPStan's sanctioned fix for those alwaysTrue reports.
+    treatPhpDocTypesAsCertain: false

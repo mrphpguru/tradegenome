@@ -104,6 +104,8 @@ class DomainServiceProvider extends ServiceProvider
 
     public array $singletons = [
         \App\Domain\StrategyCompiler\Infra\InMemoryDraftStore::class => \App\Domain\StrategyCompiler\Infra\InMemoryDraftStore::class,
+        // Global, freeze-once catalog of compiler passes (SC-ENG-002).
+        \App\Domain\StrategyCompiler\Registry\PassRegistry::class => \App\Domain\StrategyCompiler\Registry\PassRegistry::class,
     ];
 
     public function register(): void
