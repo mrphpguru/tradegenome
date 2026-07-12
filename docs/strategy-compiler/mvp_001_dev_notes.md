@@ -39,3 +39,14 @@ design writeups; record only architectural deltas + developer notes). Full conte
 - `Slice/Projection/ExplainProjection` — ordered descriptive fragments (source → AST → symbols →
   canonical), facts only (vocabulary-guarded test). Wired into SliceCompiler; page section lights up
   as a numbered list. No public contract change. **Labs-page test: YES**.
+
+## MVP-001-07 · Compilation Report
+- `Slice/Projection/CompilationReport` — read-only aggregate summary (input, ast id, canonical hash,
+  fully-resolved status, reference/symbol/diagnostic counts). All fields content-derived → byte-stable
+  determinism metadata. Wired into SliceCompiler; final page section lights up. No public contract
+  change. **Labs-page test: YES** — completes the page (Builder + Canonical + Explain + Report).
+
+### MVP-001 status
+Phase A (01, 02) + Phase B (03–08) complete. The Labs page at /admin/labs/strategy-compiler now
+shows all four artifacts for "Buy when Close > EMA(5)". CompilerPipeline deliberately NOT forced in
+(no AST-mutating passes in the mock slice — CTO-approved finding).

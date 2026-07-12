@@ -8,6 +8,7 @@ use App\Domain\StrategyCompiler\Slice\Parser\MockStrategyParser;
 use App\Domain\StrategyCompiler\Slice\Parser\UnsupportedStrategyException;
 use App\Domain\StrategyCompiler\Slice\Projection\BuilderProjection;
 use App\Domain\StrategyCompiler\Slice\Projection\CanonicalProjection;
+use App\Domain\StrategyCompiler\Slice\Projection\CompilationReport;
 use App\Domain\StrategyCompiler\Slice\Projection\ExplainProjection;
 use App\Domain\StrategyCompiler\Slice\Resolution\SliceReferenceResolver;
 use DateTimeImmutable;
@@ -43,14 +44,26 @@ final class SliceCompiler
     {
         $ast = $this->parser->parse($input, $now);
         $resolution = $this->resolver->resolve($ast);
+        $canonical = $this->canonical->project($ast, $resolution);
+
+        $report = new CompilationReport(
+            $input,
+            $ast->astId(),
+            $resolution->isFullyResolved(),
+            count($resolution->resolutions()),
+            $resolution->symbolTable()->count(),
+            count($resolution->diagnostics()),
+            'sha256:'.hash('sha256', (string) json_encode($canonical, JSON_THROW_ON_ERROR)),
+        );
 
         return new SliceCompilation(
             $input,
             $ast,
             $resolution,
             $this->builder->project($ast),
-            $this->canonical->project($ast, $resolution),
+            $canonical,
             $this->explain->project($input, $ast, $resolution),
+            $report,
         );
     }
 }
