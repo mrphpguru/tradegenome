@@ -1,14 +1,20 @@
 <x-app-layout>
     @php
         // Sprint 001 — static only. No AI, no DB. Dummy data below is illustrative.
+        $user = auth()->user();
+        $firstName = str($user?->name ?? 'Trader')->trim()->explode(' ')->first();
+        $hour = now()->hour;
+        $greeting = $hour < 12 ? 'Good Morning' : ($hour < 17 ? 'Good Afternoon' : 'Good Evening');
+
         $examples = [
-            'Buy NIFTY after first 15-minute ORB',
-            'Improve my EMA Pullback strategy',
-            'ICT London Kill Zone',
-            'Why is my Gold strategy losing?',
-            'Build a Bank Nifty Iron Condor',
+            'I buy NIFTY after ORB...',
+            'My Gold strategy keeps losing...',
+            'I want to build an ICT setup...',
+            'Improve my EMA pullback...',
+            'Build me a Bank Nifty iron condor...',
         ];
 
+        // Recent Strategies (dummy for now).
         $recent = [
             ['title' => 'EMA Pullback',        'meta' => 'Backtested · 2d ago'],
             ['title' => 'ICT Liquidity Sweep', 'meta' => 'Forward test · 5d ago'],
@@ -35,11 +41,10 @@
         {{-- ══════════════ HERO (before Build Strategy) ══════════════ --}}
         <div x-show="!started" class="mx-auto flex min-h-[70vh] max-w-2xl flex-col justify-center">
             <div class="text-center">
-                <div class="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-500 to-primary-700 text-white shadow-lg shadow-primary-600/25">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="h-7 w-7"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M12 3v1.5m6.364 1.136-1.06 1.06M21 12h-1.5M6.697 6.697l-1.06-1.06M4.5 12H3m6.257 6h5.486M9.75 21h4.5M8.5 15.5a5.5 5.5 0 1 1 7 0c-.86.7-1.5 1.35-1.5 2.5h-4c0-1.15-.64-1.8-1.5-2.5Z"/></svg>
-                </div>
-                <h1 class="text-4xl font-semibold tracking-tight text-slate-900">TradeGenome Strategy OS</h1>
-                <p class="mt-3 text-lg text-slate-500">Turn your trading idea into a tested strategy.</p>
+                <h1 class="text-4xl font-semibold tracking-tight text-slate-900">
+                    <span class="mr-1">👋</span>{{ $greeting }}, {{ $firstName }}
+                </h1>
+                <p class="mt-3 text-lg text-slate-500">What would you like to build today?</p>
             </div>
 
             {{-- Input --}}
@@ -64,6 +69,8 @@
                 </div>
             </div>
 
+            <p class="mt-3 text-center text-sm text-slate-400">Try describing it naturally — like you'd tell a trading friend.</p>
+
             {{-- Examples --}}
             <div class="mt-6">
                 <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Examples</p>
@@ -79,7 +86,7 @@
 
             {{-- Recent Conversations --}}
             <div class="mt-10">
-                <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Recent Conversations</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Recent Strategies</p>
                 <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     @foreach ($recent as $r)
                         <button type="button" class="group flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left transition hover:border-slate-300 hover:shadow-sm">
