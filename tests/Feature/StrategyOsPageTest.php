@@ -22,11 +22,11 @@ class StrategyOsPageTest extends TestCase
         $this->actingAs($this->trader())
             ->get(route('strategy-os'))
             ->assertOk()
-            ->assertSee('TradeGenome Strategy OS')
-            ->assertSee('Turn your trading idea into a tested strategy.')
+            ->assertSee('What would you like to build today?')
             ->assertSee('What trading idea are you thinking about today?')
+            ->assertSee('Try describing it naturally')
             ->assertSee('Build Strategy')
-            ->assertSee('Recent Conversations')
+            ->assertSee('Recent Strategies')
             ->assertSee('Strategy Progress')
             ->assertSee('How do you define a valid breakout?');
     }
