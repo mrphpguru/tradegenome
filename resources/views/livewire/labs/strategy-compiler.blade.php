@@ -65,11 +65,28 @@
             </ol>
         </section>
 
-        {{-- ── Compilation Report (MVP-001-07) ─────────────────────────── --}}
-        <section class="rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-5">
-            <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500">Compilation Report</h2>
-            <p class="mt-2 text-sm text-slate-400">Coming in MVP-001-07.</p>
-        </section>
+        {{-- ── Compilation Report ──────────────────────────────────────── --}}
+        @if ($compilation->report())
+            @php $report = $compilation->report(); @endphp
+            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div class="flex items-center gap-3">
+                    <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500">Compilation Report</h2>
+                    @if ($report->fullyResolved())
+                        <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">✓ Fully resolved</span>
+                    @else
+                        <span class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/20">⚠ {{ $report->diagnosticCount() }} diagnostic(s)</span>
+                    @endif
+                </div>
+                <dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
+                    <div><dt class="text-xs uppercase tracking-wide text-slate-400">References</dt><dd class="mt-0.5 font-semibold text-slate-900">{{ $report->referenceCount() }}</dd></div>
+                    <div><dt class="text-xs uppercase tracking-wide text-slate-400">Symbols</dt><dd class="mt-0.5 font-semibold text-slate-900">{{ $report->symbolCount() }}</dd></div>
+                    <div><dt class="text-xs uppercase tracking-wide text-slate-400">Diagnostics</dt><dd class="mt-0.5 font-semibold text-slate-900">{{ $report->diagnosticCount() }}</dd></div>
+                    <div class="col-span-2 min-w-0 sm:col-span-3"><dt class="text-xs uppercase tracking-wide text-slate-400">AST id</dt><dd class="mt-0.5 truncate font-mono text-xs text-slate-600">{{ $report->astId() }}</dd></div>
+                    <div class="col-span-2 min-w-0 sm:col-span-3"><dt class="text-xs uppercase tracking-wide text-slate-400">Canonical hash</dt><dd class="mt-0.5 truncate font-mono text-xs text-slate-600">{{ $report->canonicalHash() }}</dd></div>
+                </dl>
+                <p class="mt-3 text-xs text-slate-400">Deterministic — the same strategy always produces this exact report.</p>
+            </section>
+        @endif
 
         {{-- ── Engineer detail (collapsible) ───────────────────────────── --}}
         <section x-data="{ open: false }" class="rounded-2xl border border-slate-200 bg-white shadow-sm">
