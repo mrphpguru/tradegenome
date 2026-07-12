@@ -5,12 +5,19 @@
 > strategy end-to-end, **in complete isolation** from persistence, authorization, UI, and runtime.
 > It is an architectural validation harness, **not** a production feature.
 >
-> **Refinement (CTO, 2026-07-12):** MVP-001 is a *pure* validation slice. It **does not touch** the
+> **Refinement 1 (CTO, 2026-07-12):** MVP-001 is a *pure* validation slice. It **does not touch** the
 > Draft / Version lifecycle, `CompilerHost`, persistence, or authorization. The lifecycle-coupled
 > "AST-Carrying Draft" is replaced by a lightweight **Builder Projection** derived directly from the
 > AST; the slice likewise emits a **Canonical Projection**, an **Explain Projection**, and a
 > **Compilation Report** directly from the compiler pipeline. Drafts, Versions, the Visual Builder,
 > and the production Canonical Strategy are integrated later through their own engineering stories.
+>
+> **Refinement 2 (CTO, 2026-07-12):** The demonstration surface is a **Blade "Strategy Factory
+> Preview" page**, not a console command. Every engineer/investor/trader can open a browser and see
+> the compiler working; when Ollama later replaces the mock parser, the UI does not change. This
+> keeps the architecture pure (the page is a thin, read-only edge that calls the pure `SliceCompiler`)
+> **while also validating the product experience**, not just compiler internals. All constraints
+> hold: no Draft, no Version, no persistence, no execution, no AI.
 
 The single supported strategy:
 
@@ -36,31 +43,36 @@ production-integration stories.
 ### What this milestone deliberately does NOT build or touch
 Natural-language understanding · AI Gateway / Ollama / Claude · a real/general parser · more than one
 indicator · optimization · execution · backtesting · a general node taxonomy · a production Visual
-Builder · **and — per the CTO refinement — the Draft/Version lifecycle, `CompilerHost`, persistence,
-authorization, and any UI/runtime concern.** Everything is hardcoded/deterministic to the one
+Builder · **and — per Refinement 1 — the Draft/Version lifecycle, `CompilerHost`, persistence,
+authorization, and runtime.** The compiler slice itself touches no UI; the **only** UI is the thin,
+read-only Strategy Factory Preview edge (Refinement 2), which persists nothing. Everything is
+hardcoded/deterministic to the one
 sentence and derived on read.
 
 ### Architectural-hygiene rules (binding)
 1. **Quarantine.** All slice-specific concretions (6 node types, mock parser, projections, report,
-   demo command) live under `App\Domain\StrategyCompiler\Slice\` (tests under
+   projections, report) live under `App\Domain\StrategyCompiler\Slice\` (tests under
    `tests/…/StrategyCompiler/Slice/`). They are **validation scaffolding**, explicitly superseded by
    the general stories. Nothing in `Slice/` may be mistaken for the general compiler; nothing outside
    `Slice/` may depend on it.
-2. **No lifecycle coupling.** No `Slice/` code may reference `CompilerHost`, `Draft`, `Version`,
-   `InMemoryDraftStore`, authorization, persistence, or any Livewire/HTTP/UI type. The only Laravel
-   edge is the demo command (MVP-001-08).
+2. **No lifecycle coupling.** No `Slice/` **domain** code may reference `CompilerHost`, `Draft`,
+   `Version`, `InMemoryDraftStore`, authorization, persistence, or any Livewire/HTTP/UI type. The
+   compiler slice is pure. The **only** UI/Laravel edge is the Strategy Factory Preview page
+   (MVP-001-08) — a thin, read-only Livewire component + Blade view that lives *outside* `Slice/` and
+   calls the pure `SliceCompiler`. That preview page is the single permitted consumer of `Slice/`.
 3. **Projections are read-only, derived-on-read.** Every projection is a pure function of the AST +
    resolution + pipeline output. No mutation of the AST, the Symbol Table, or anything else.
-4. **Removable (CTO rule, 2026-07-12).** The entire `Slice/` namespace is *temporary validation
-   scaffolding*. No production subsystem may depend on it, and it MUST be removable in a single
-   deletion once the production implementation exists. An automated check (MVP-001-08) enforces that
-   nothing outside `Slice/` imports from `Slice/`.
+4. **Removable (CTO rule, 2026-07-12).** The `Slice/` namespace **plus the Strategy Factory Preview
+   page** (its route, Livewire component, and Blade view) are *temporary validation scaffolding*. No
+   **production** subsystem may depend on `Slice/`; the only permitted consumer is the preview page,
+   and the whole set MUST be removable together once the production implementation exists. An
+   automated check (MVP-001-08) enforces that nothing except the preview page imports from `Slice/`.
 
 ---
 
 ## 2. User Journey
 
-1. A trader types `Buy when Close > EMA(5)` (or triggers the demo command with that fixed input).
+1. A trader types `Buy when Close > EMA(5)` into the Strategy Factory Preview page and clicks "Compile".
 2. The **mock parser** recognises exactly this sentence and emits a **Strategy AST** (with source
    references + provenance). Any other input → an explicit, deterministic "unsupported in MVP-001"
    error.
@@ -74,7 +86,10 @@ sentence and derived on read.
    - **Explain Projection** — provenance-chain fragments (source → AST → symbols → canonical).
 5. A **Compilation Report** aggregates the whole run: input, AST summary, symbol resolution, the three
    projections, diagnostics, and determinism metadata.
-6. The **demo command displays** the Compilation Report (all outputs) as readable, structured text.
+6. The **Strategy Factory Preview page** (`/admin/strategy-factory`) renders the Compilation Report:
+   an input box pre-filled with the sentence, a "Compile" action, and the outputs laid out visually
+   (AST, resolved symbols, Builder / Canonical / Explain projections). Any other input renders the
+   deterministic "unsupported in MVP-001" message. Read-only — nothing is persisted.
 
 Target AST for the slice:
 
@@ -104,6 +119,7 @@ References resolve `market:close` and `indicator:ema(5)` to those symbols.
 | Canonical Projection | pass framework, lowering phase (002) | `CanonicalProjection` (derived, no Version) |
 | Explain Projection | `SourceRef` + provenance (005) | `ExplainProjection` builder |
 | Compilation Report | — | `CompilationReport` aggregate |
+| Demonstration surface | Livewire 3 + Blade + admin shell (existing) | Strategy Factory Preview page (thin read-only edge, outside `Slice/`) |
 
 **Explicitly NOT reused (by CTO decision):** `CompilerHost`, `Draft`, `Version`,
 `InMemoryDraftStore`, authorization, `ExplainTrace` lifecycle DTO. The slice proves the projection
@@ -204,20 +220,29 @@ SC-ENG-007/008/014 + dedicated Visual-Builder / Explainability stories.
   contains no lifecycle/persistence data.
 - **DoD:** gate green; review.
 
-### MVP-001-08 · Pipeline Assembly, Demo Command & End-to-End Validation
-- **Objective:** Wire the slice passes into a `CompilerPipeline`, run the full flow via a command,
-  display the Compilation Report, and prove end-to-end determinism.
-- **Scope:** Assemble the pipeline (004) — InputNormalization (trivial) → SymbolResolution (03) →
-  CanonicalProjection (05) — in canonical phase order; a `SliceCompiler` orchestrator (parser →
-  pipeline → projections → report), pure and lifecycle-free; an artisan command
-  `strategy:compile-slice` (fixed input) that runs it and prints the report; a single **end-to-end
-  integration test** running the whole chain and asserting byte-stable outputs across repeated runs.
-- **Dependencies:** MVP-001-02…07, SC-ENG-002, SC-ENG-004.
-- **Deliverables:** pipeline assembly + `SliceCompiler` + command + e2e integration test + milestone
-  compliance review.
-- **Acceptance Criteria:** one command produces the full Compilation Report; the run is fully
-  deterministic (repeat → identical); pipeline order is the canonical phase order; the only Laravel
-  type in the slice is the command; no lifecycle/persistence/UI reference anywhere in `Slice/`.
+### MVP-001-08 · Pipeline Assembly, Strategy Factory Preview page & End-to-End Validation
+- **Objective:** Wire the slice passes into a `CompilerPipeline`, run the full flow via a pure
+  orchestrator, expose it through a read-only Blade preview page, and prove end-to-end determinism.
+- **Scope:**
+  - **Domain (pure, in `Slice/`):** assemble the pipeline (004) — InputNormalization (trivial) →
+    SymbolResolution (03) → CanonicalProjection (05) — in canonical phase order; a `SliceCompiler`
+    orchestrator (parser → pipeline → projections → report), pure and lifecycle-free.
+  - **UI edge (outside `Slice/`, removable scaffolding):** a **Strategy Factory Preview** page —
+    route `/admin/strategy-factory`, a Livewire 3 component + Blade view inside the existing admin
+    shell, with an input box pre-filled with the sentence, a "Compile" action calling `SliceCompiler`,
+    and the `CompilationReport` rendered visually (AST, resolved symbols, Builder / Canonical / Explain
+    projections). Unsupported input → the deterministic "unsupported in MVP-001" message. Read-only;
+    nothing persisted; no auth-gated Draft/Version.
+  - A temporary sidebar entry "Strategy Factory (Preview)".
+- **Dependencies:** MVP-001-02…07, SC-ENG-002, SC-ENG-004, Livewire 3 + admin shell.
+- **Deliverables:** pipeline assembly + `SliceCompiler` + preview page (route + Livewire + Blade) +
+  a domain-level **e2e determinism test** (drives `SliceCompiler` directly) + a **Livewire page test**
+  (renders the report; unsupported input shows the message) + the **isolation check** (only the
+  preview page imports `Slice\`) + milestone compliance review.
+- **Acceptance Criteria:** the page renders the full Compilation Report for the sentence; the
+  underlying run is fully deterministic (repeat → identical, asserted at the domain level); pipeline
+  order is the canonical phase order; `Slice/` domain code references no Laravel/UI type; the only
+  consumer of `Slice/` is the preview page; the preview page + `Slice/` are removable together.
 - **DoD:** gate green; milestone compliance review; gap-list feed-forward recorded.
 
 **Sequencing:** 01 → 02 → 03; then 04, 05, 06 (each depends on 03; 06 also on 05); 07 depends on
@@ -227,15 +252,16 @@ SC-ENG-007/008/014 + dedicated Visual-Builder / Explainability stories.
 
 ## 5. Milestone Acceptance Criteria
 
-- The command `strategy:compile-slice` transforms `Buy when Close > EMA(5)` into a **Compilation
-  Report** containing all six outputs (AST, Symbol Resolution, Builder / Canonical / Explain
-  projections, report metadata).
+- The **Strategy Factory Preview page** (`/admin/strategy-factory`) transforms `Buy when Close >
+  EMA(5)` into a visible **Compilation Report** containing all six outputs (AST, Symbol Resolution,
+  Builder / Canonical / Explain projections, report metadata).
 - Every output is **deterministic** (repeat runs → identical serializations; content-addressed ids
   stable).
 - **Reuse proven:** the slice uses the existing Pass/PassRunner, CompilerPipeline, AST foundation +
   construction, Symbol Table, and Resolution framework — no forks of that infra.
-- **Isolation proven:** **zero** references from `Slice/` to `CompilerHost`, `Draft`, `Version`,
-  persistence, authorization, or UI (verifiable by a dependency/grep check in MVP-001-08).
+- **Isolation proven:** **zero** references from `Slice/` domain code to `CompilerHost`, `Draft`,
+  `Version`, persistence, authorization, or UI; the **only** consumer of `Slice/` is the preview page
+  (verifiable by a dependency/grep check in MVP-001-08).
 - **Doctrines upheld:** natural language never reaches the canonical projection except through the
   compiled AST; one canonical representation; provenance preserved end-to-end; deterministic outputs.
 - Full gate green (PHPUnit + Pint + PHPStan); every story has a compliance review.
@@ -244,9 +270,13 @@ SC-ENG-007/008/014 + dedicated Visual-Builder / Explainability stories.
 
 ## 6. Success Metrics
 
-- **Coverage of the chain:** 6/6 outputs produced from one input, via one command.
-- **Determinism:** 100+ repeated end-to-end runs yield identical outputs (asserted in MVP-001-08).
-- **Isolation:** automated check confirms `Slice/` imports no lifecycle/persistence/UI symbols.
+- **Coverage of the chain:** 6/6 outputs produced from one input, visible on one page.
+- **Determinism:** 100+ repeated end-to-end runs yield identical outputs (asserted at the domain level
+  in MVP-001-08).
+- **Product visibility:** any engineer/investor/trader can open `/admin/strategy-factory` and see the
+  compiler turn the sentence into artifacts.
+- **Isolation:** automated check confirms `Slice/` domain code imports no lifecycle/persistence/UI
+  symbols, and only the preview page imports `Slice\`.
 - **Reuse ratio:** ≥ ~70% of the slice is orchestration over existing infra; new code is confined to
   `Slice/` and is small per story.
 - **Seam count validated:** 6 seams round-trip (parse, construct, populate, resolve, project ×3,
@@ -276,8 +306,8 @@ SC-ENG-007/008/014 + dedicated Visual-Builder / Explainability stories.
 MVP-001 is **complete** when:
 
 1. All eight stories are merged to `main`, each with a green gate and a compliance review.
-2. `strategy:compile-slice` displays the full Compilation Report for `Buy when Close > EMA(5)`,
-   deterministically.
+2. The Strategy Factory Preview page (`/admin/strategy-factory`) displays the full Compilation Report
+   for `Buy when Close > EMA(5)`, deterministically.
 3. The end-to-end integration test passes and asserts repeat-run byte-stability.
 4. All slice code is isolated under `Slice/`; an automated check confirms **no** lifecycle /
    persistence / UI dependency **and that no code outside `Slice/` imports from `Slice/`** (the
@@ -298,10 +328,13 @@ indicator, any execution/backtest capability, or any change to the Draft/Version
 
 Until MVP-001, the work has been building a **compiler framework**. MVP-001 is where TradeGenome
 gains something more valuable: **proof that a trader can describe a strategy and the compiler turns it
-into structured artifacts** — the first tangible demonstration of the Strategy Factory vision. After
-this slice, every subsequent story *extends a working flow* rather than adding more infrastructure:
-the projections validated here become the persisted Draft, the authorized Version, the Visual
-Builder, and the production Canonical Strategy through their dedicated stories.
+into structured artifacts** — the first tangible demonstration of the Strategy Factory vision. The
+Blade preview page makes that proof *visible in a browser* to every engineer, investor, and trader,
+and — because the UI is a thin edge over a pure `SliceCompiler` — swapping the mock parser for Ollama
+later changes nothing about the page. After this slice, every subsequent story *extends a working,
+visible flow* rather than adding more infrastructure: the projections validated here become the
+persisted Draft, the authorized Version, the Visual Builder, and the production Canonical Strategy
+through their dedicated stories, and the preview page evolves into the real Strategy Factory surface.
 
 ---
 
@@ -341,7 +374,7 @@ Builder, and the production Canonical Strategy through their dedicated stories.
 5. Projected canonical entry "buy" (long) with comparison ">".
 ```
 
-**Compilation Report (aggregate; what the command prints):**
+**Compilation Report (aggregate; what the preview page renders):**
 ```
 input · normalized input · source refs
 ast (summary or full)
