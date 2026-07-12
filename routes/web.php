@@ -33,6 +33,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         ->middleware('verified')
         ->name('labs.strategy-compiler');
 
+    // Strategy OS — AI-first front door (Sprint 001: static experience only).
+    Route::get('/strategy-os', \App\Http\Controllers\Admin\StrategyOsController::class)
+        ->middleware('verified')
+        ->name('strategy-os');
+
     Route::view('/workspace', 'admin.workspace.index')
         ->middleware('verified')
         ->name('workspace');
