@@ -34,3 +34,8 @@ design writeups; record only architectural deltas + developer notes). Full conte
   AST (entry buy/long, comparison `>`, refs with resolved symbol ids + params). No Version/lowering,
   deterministic (content-addressed ids). Wired into SliceCompiler/SliceCompilation; page section
   lights up (JSON). No public contract change. **Labs-page test: YES** — fills the Canonical section.
+
+## MVP-001-06 · Explain Projection
+- `Slice/Projection/ExplainProjection` — ordered descriptive fragments (source → AST → symbols →
+  canonical), facts only (vocabulary-guarded test). Wired into SliceCompiler; page section lights up
+  as a numbered list. No public contract change. **Labs-page test: YES**.
