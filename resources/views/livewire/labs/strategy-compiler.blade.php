@@ -44,10 +44,11 @@
             </div>
         </section>
 
-        {{-- ── Canonical Projection (MVP-001-05) ───────────────────────── --}}
-        <section class="rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-5">
+        {{-- ── Canonical Projection ────────────────────────────────────── --}}
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500">Canonical Projection</h2>
-            <p class="mt-2 text-sm text-slate-400">Coming in MVP-001-05.</p>
+            <p class="mt-1 text-xs text-slate-400">Execution-shaped payload with resolved symbol ids · derived directly (no Version).</p>
+            <pre class="mt-3 overflow-x-auto rounded-lg bg-slate-900 p-4 text-[11px] leading-relaxed text-slate-100">{{ json_encode($compilation->canonicalProjection(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
         </section>
 
         {{-- ── Explain Projection (MVP-001-06) ─────────────────────────── --}}

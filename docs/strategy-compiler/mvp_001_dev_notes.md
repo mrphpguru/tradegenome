@@ -28,3 +28,9 @@ design writeups; record only architectural deltas + developer notes). Full conte
   unchanged; recorded here as a developer note, not a roadmap redesign.
 - **Labs-page test: YES** — this *is* the page. Browser-verified (headless render): trader types
   the sentence → Builder Projection displayed.
+
+## MVP-001-05 · Canonical Projection
+- `Slice/Projection/CanonicalProjection` — execution-shaped payload derived directly from the resolved
+  AST (entry buy/long, comparison `>`, refs with resolved symbol ids + params). No Version/lowering,
+  deterministic (content-addressed ids). Wired into SliceCompiler/SliceCompilation; page section
+  lights up (JSON). No public contract change. **Labs-page test: YES** — fills the Canonical section.
