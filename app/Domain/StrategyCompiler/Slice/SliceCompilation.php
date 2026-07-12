@@ -18,11 +18,15 @@ use App\Domain\StrategyCompiler\Slice\Resolution\SymbolResolutionReport;
  */
 final class SliceCompilation
 {
+    /**
+     * @param  array<string, mixed>  $canonicalProjection
+     */
     public function __construct(
         private readonly string $input,
         private readonly StrategyAst $ast,
         private readonly SymbolResolutionReport $resolution,
         private readonly BuilderBlock $builderProjection,
+        private readonly array $canonicalProjection = [],
     ) {}
 
     public function input(): string
@@ -43,5 +47,13 @@ final class SliceCompilation
     public function builderProjection(): BuilderBlock
     {
         return $this->builderProjection;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function canonicalProjection(): array
+    {
+        return $this->canonicalProjection;
     }
 }

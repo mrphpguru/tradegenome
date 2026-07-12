@@ -7,6 +7,7 @@ namespace App\Domain\StrategyCompiler\Slice;
 use App\Domain\StrategyCompiler\Slice\Parser\MockStrategyParser;
 use App\Domain\StrategyCompiler\Slice\Parser\UnsupportedStrategyException;
 use App\Domain\StrategyCompiler\Slice\Projection\BuilderProjection;
+use App\Domain\StrategyCompiler\Slice\Projection\CanonicalProjection;
 use App\Domain\StrategyCompiler\Slice\Resolution\SliceReferenceResolver;
 use DateTimeImmutable;
 
@@ -28,6 +29,7 @@ final class SliceCompiler
         private readonly MockStrategyParser $parser = new MockStrategyParser,
         private readonly SliceReferenceResolver $resolver = new SliceReferenceResolver,
         private readonly BuilderProjection $builder = new BuilderProjection,
+        private readonly CanonicalProjection $canonical = new CanonicalProjection,
     ) {}
 
     /**
@@ -38,12 +40,14 @@ final class SliceCompiler
     public function compile(string $input, ?DateTimeImmutable $now = null): SliceCompilation
     {
         $ast = $this->parser->parse($input, $now);
+        $resolution = $this->resolver->resolve($ast);
 
         return new SliceCompilation(
             $input,
             $ast,
-            $this->resolver->resolve($ast),
+            $resolution,
             $this->builder->project($ast),
+            $this->canonical->project($ast, $resolution),
         );
     }
 }
