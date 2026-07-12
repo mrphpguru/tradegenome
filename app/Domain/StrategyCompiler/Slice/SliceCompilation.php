@@ -6,6 +6,7 @@ namespace App\Domain\StrategyCompiler\Slice;
 
 use App\Domain\StrategyCompiler\Ast\StrategyAst;
 use App\Domain\StrategyCompiler\Slice\Projection\BuilderBlock;
+use App\Domain\StrategyCompiler\Slice\Projection\CompilationReport;
 use App\Domain\StrategyCompiler\Slice\Resolution\SymbolResolutionReport;
 
 /**
@@ -29,6 +30,7 @@ final class SliceCompilation
         private readonly BuilderBlock $builderProjection,
         private readonly array $canonicalProjection = [],
         private readonly array $explainProjection = [],
+        private readonly ?CompilationReport $report = null,
     ) {}
 
     public function input(): string
@@ -65,5 +67,10 @@ final class SliceCompilation
     public function explainProjection(): array
     {
         return $this->explainProjection;
+    }
+
+    public function report(): ?CompilationReport
+    {
+        return $this->report;
     }
 }
