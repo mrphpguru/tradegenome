@@ -51,10 +51,18 @@
             <pre class="mt-3 overflow-x-auto rounded-lg bg-slate-900 p-4 text-[11px] leading-relaxed text-slate-100">{{ json_encode($compilation->canonicalProjection(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
         </section>
 
-        {{-- ── Explain Projection (MVP-001-06) ─────────────────────────── --}}
-        <section class="rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-5">
+        {{-- ── Explain Projection ──────────────────────────────────────── --}}
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500">Explain Projection</h2>
-            <p class="mt-2 text-sm text-slate-400">Coming in MVP-001-06.</p>
+            <p class="mt-1 text-xs text-slate-400">How the strategy traces from source → AST → symbols → canonical. Facts only.</p>
+            <ol class="mt-3 space-y-1.5">
+                @foreach ($compilation->explainProjection() as $i => $fragment)
+                    <li class="flex gap-3 text-sm text-slate-600">
+                        <span class="flex h-5 w-5 flex-none items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold text-slate-500">{{ $i + 1 }}</span>
+                        <span>{{ $fragment }}</span>
+                    </li>
+                @endforeach
+            </ol>
         </section>
 
         {{-- ── Compilation Report (MVP-001-07) ─────────────────────────── --}}
