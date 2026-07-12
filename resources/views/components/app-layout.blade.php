@@ -7,6 +7,17 @@
 
     $navGroups = [
         [
+            'label' => 'Strategy OS',
+            'items' => [
+                [
+                    'label'  => 'Strategy OS',
+                    'href'   => route('strategy-os'),
+                    'active' => request()->routeIs('strategy-os'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M12 3v1.5m6.364 1.136-1.06 1.06M21 12h-1.5M6.697 6.697l-1.06-1.06M4.5 12H3m6.257 6h5.486M9.75 21h4.5M8.5 15.5a5.5 5.5 0 1 1 7 0c-.86.7-1.5 1.35-1.5 2.5h-4c0-1.15-.64-1.8-1.5-2.5Z"/>',
+                ],
+            ],
+        ],
+        [
             'label' => 'Trader OS',
             'items' => [
                 [
