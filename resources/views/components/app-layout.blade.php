@@ -29,6 +29,17 @@
             ],
         ],
         [
+            'label' => 'Labs',
+            'items' => [
+                [
+                    'label'  => 'Strategy Compiler (Labs)',
+                    'href'   => route('labs.strategy-compiler'),
+                    'active' => request()->routeIs('labs.strategy-compiler'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9.75 3.104v5.714a2.25 2.25 0 0 1-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 0 1 4.5 0m0 0v5.714a2.25 2.25 0 0 0 .659 1.591L19 14.5M14.25 3.104c.251.023.501.05.75.082M19 14.5l1.36 1.36A2.25 2.25 0 0 1 18.77 20H5.23a2.25 2.25 0 0 1-1.59-4.14L5 14.5m14 0-4-1.5H9l-4 1.5"/>',
+                ],
+            ],
+        ],
+        [
             'label' => 'Daily Loop',
             'items' => [
                 [

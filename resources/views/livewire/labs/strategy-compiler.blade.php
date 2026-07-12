@@ -1,0 +1,94 @@
+<div class="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+
+    {{-- ── Header ──────────────────────────────────────────────────────── --}}
+    <header>
+        <div class="flex items-center gap-3">
+            <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Strategy Compiler</h1>
+            <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-amber-700 ring-1 ring-inset ring-amber-600/20">Labs</span>
+        </div>
+        <p class="mt-1 text-sm text-slate-500">Type a strategy and watch the compiler turn it into structured artifacts. Deterministic · no AI · nothing is saved.</p>
+    </header>
+
+    {{-- ── Strategy input ──────────────────────────────────────────────── --}}
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <label for="strategy-input" class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Strategy</label>
+        <input id="strategy-input" type="text" wire:model="input" wire:keydown.enter="compile"
+               class="mt-2 block w-full rounded-xl border-slate-200 bg-slate-50 px-4 py-2.5 font-mono text-sm text-slate-900 focus:border-primary-500 focus:bg-white focus:ring-2 focus:ring-primary-500/30"
+               placeholder="Buy when Close > EMA(5)">
+        <div class="mt-3 flex items-center gap-2">
+            <button type="button" wire:click="compile"
+                    class="inline-flex items-center gap-1.5 rounded-xl bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700">
+                Compile
+            </button>
+            <button type="button" disabled title="Coming soon"
+                    class="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-400">
+                Open in Builder
+                <span class="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium uppercase text-slate-500">Coming soon</span>
+            </button>
+            <span class="ml-auto text-xs text-slate-400">MVP-001 supports one strategy: <code class="text-slate-500">Buy when Close &gt; EMA(5)</code></span>
+        </div>
+    </section>
+
+    @if ($error)
+        <div class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+            {{ $error }}
+        </div>
+    @endif
+
+    @if ($compilation)
+        {{-- ── Builder Projection (trader-first) ───────────────────────── --}}
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500">Builder Projection</h2>
+            <div class="mt-4">
+                @include('livewire.labs.partials.builder-block', ['block' => $compilation->builderProjection()])
+            </div>
+        </section>
+
+        {{-- ── Canonical Projection (MVP-001-05) ───────────────────────── --}}
+        <section class="rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-5">
+            <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500">Canonical Projection</h2>
+            <p class="mt-2 text-sm text-slate-400">Coming in MVP-001-05.</p>
+        </section>
+
+        {{-- ── Explain Projection (MVP-001-06) ─────────────────────────── --}}
+        <section class="rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-5">
+            <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500">Explain Projection</h2>
+            <p class="mt-2 text-sm text-slate-400">Coming in MVP-001-06.</p>
+        </section>
+
+        {{-- ── Compilation Report (MVP-001-07) ─────────────────────────── --}}
+        <section class="rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-5">
+            <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500">Compilation Report</h2>
+            <p class="mt-2 text-sm text-slate-400">Coming in MVP-001-07.</p>
+        </section>
+
+        {{-- ── Engineer detail (collapsible) ───────────────────────────── --}}
+        <section x-data="{ open: false }" class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <button type="button" x-on:click="open = !open" class="flex w-full items-center justify-between px-5 py-4 text-left">
+                <span class="text-sm font-semibold uppercase tracking-wide text-slate-500">AST</span>
+                <span class="text-xs text-slate-400" x-text="open ? 'Hide' : 'Show'">Show</span>
+            </button>
+            <div x-show="open" x-cloak class="border-t border-slate-100 px-5 py-4">
+                <pre class="overflow-x-auto rounded-lg bg-slate-900 p-4 text-[11px] leading-relaxed text-slate-100">{{ json_encode($compilation->ast()->toArray(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
+            </div>
+        </section>
+
+        <section x-data="{ open: false }" class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <button type="button" x-on:click="open = !open" class="flex w-full items-center justify-between px-5 py-4 text-left">
+                <span class="text-sm font-semibold uppercase tracking-wide text-slate-500">Resolved Symbols</span>
+                <span class="text-xs" :class="{{ json_encode($compilation->resolution()->isFullyResolved()) }} ? 'text-emerald-600' : 'text-amber-600'" x-text="open ? 'Hide' : '{{ $compilation->resolution()->isFullyResolved() ? 'All resolved' : 'Has diagnostics' }}'"></span>
+            </button>
+            <div x-show="open" x-cloak class="border-t border-slate-100 px-5 py-4">
+                <ul class="divide-y divide-slate-100">
+                    @foreach ($compilation->resolution()->symbolTable()->all() as $symbol)
+                        <li class="flex items-center gap-3 py-2 text-sm">
+                            <span class="inline-flex w-24 justify-center rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600">{{ $symbol->category() }}</span>
+                            <span class="font-mono font-medium text-slate-900">{{ $symbol->name() }}</span>
+                            <span class="ml-auto font-mono text-[11px] text-slate-400">{{ $symbol->symbolId() }}</span>
+                        </li>
+                    @endforeach
+                </ul>
+            </div>
+        </section>
+    @endif
+</div>

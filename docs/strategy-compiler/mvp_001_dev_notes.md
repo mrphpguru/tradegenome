@@ -9,3 +9,22 @@ design writeups; record only architectural deltas + developer notes). Full conte
   human-labelled block tree from the AST (trader-first view). Type-switched on the six slice nodes.
 - No public compiler-contract change. **Labs-page test: YES** — this is the first (and top) section
   the page renders.
+
+## MVP-001-08 (minimal) · Strategy Compiler (Labs) page
+- Domain: `Slice/SliceCompiler` (pure orchestrator: parser → resolution → Builder Projection) +
+  `Slice/SliceCompilation` (result, grows with later projections).
+- UI edge (outside `Slice/`, single permitted consumer): `App\Livewire\Labs\StrategyCompiler`
+  (`#[Layout('components.app-layout')]`) + `resources/views/livewire/labs/strategy-compiler.blade.php`
+  (+ recursive `partials/builder-block`), route `/admin/labs/strategy-compiler`, sidebar "Labs" group.
+  Read-only, derive-on-render, nothing persisted. Placeholders for Canonical/Explain/Report light up
+  in 05/06/07.
+- **Isolation enforced by test** (`SliceIsolationTest`): only `app/Livewire/Labs/` imports `Slice\`.
+- **Architectural finding / delta (flag):** roadmap-08 named "pipeline assembly (CompilerPipeline)".
+  The mock-parser slice has **no AST-mutating passes** — the parser emits the final AST and
+  resolution/projections are read-only *derivations*, not `Pass`es. So the `CompilerPipeline` (002/004)
+  is not exercised by this slice; `SliceCompiler` composes the steps directly (reuse/composition over
+  a forced abstraction, per CTO guidance). The pipeline earns its place when a real parser
+  (Ollama/Claude) introduces normalization/intent-extraction passes. Public compiler contract
+  unchanged; recorded here as a developer note, not a roadmap redesign.
+- **Labs-page test: YES** — this *is* the page. Browser-verified (headless render): trader types
+  the sentence → Builder Projection displayed.

@@ -26,6 +26,13 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         ->middleware('verified')
         ->name('trader-os');
 
+    // Strategy Compiler (Labs) — MVP-001 validation slice (read-only; no persistence).
+    // Removable together with app/Domain/StrategyCompiler/Slice/ once the production
+    // Strategy Factory exists.
+    Route::get('/labs/strategy-compiler', \App\Livewire\Labs\StrategyCompiler::class)
+        ->middleware('verified')
+        ->name('labs.strategy-compiler');
+
     Route::view('/workspace', 'admin.workspace.index')
         ->middleware('verified')
         ->name('workspace');
