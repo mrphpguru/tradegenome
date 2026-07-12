@@ -20,6 +20,7 @@ final class SliceCompilation
 {
     /**
      * @param  array<string, mixed>  $canonicalProjection
+     * @param  array<int, string>  $explainProjection
      */
     public function __construct(
         private readonly string $input,
@@ -27,6 +28,7 @@ final class SliceCompilation
         private readonly SymbolResolutionReport $resolution,
         private readonly BuilderBlock $builderProjection,
         private readonly array $canonicalProjection = [],
+        private readonly array $explainProjection = [],
     ) {}
 
     public function input(): string
@@ -55,5 +57,13 @@ final class SliceCompilation
     public function canonicalProjection(): array
     {
         return $this->canonicalProjection;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function explainProjection(): array
+    {
+        return $this->explainProjection;
     }
 }
