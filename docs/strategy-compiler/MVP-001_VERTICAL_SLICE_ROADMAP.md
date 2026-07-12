@@ -1,9 +1,10 @@
 # MVP-001 — Strategy Compiler Vertical Slice (Architecture Validation Roadmap)
 
-> **Status: PLAN ONLY — no implementation.** Product-architect + engineering-lead roadmap.
-> This milestone proves the *existing* compiler architecture can transform **one** deterministic
-> strategy end-to-end, **in complete isolation** from persistence, authorization, UI, and runtime.
-> It is an architectural validation harness, **not** a production feature.
+> **Status: FROZEN (CTO, 2026-07-12) — implementation underway (Phase A).** Product-architect +
+> engineering-lead roadmap. No further redesign. This milestone proves the *existing* compiler
+> architecture can transform **one** deterministic strategy end-to-end, **in complete isolation** from
+> persistence, authorization, UI, and runtime. It is an architectural validation harness, **not** a
+> production feature.
 >
 > **Refinement 1 (CTO, 2026-07-12):** MVP-001 is a *pure* validation slice. It **does not touch** the
 > Draft / Version lifecycle, `CompilerHost`, persistence, or authorization. The lifecycle-coupled
@@ -12,9 +13,13 @@
 > **Compilation Report** directly from the compiler pipeline. Drafts, Versions, the Visual Builder,
 > and the production Canonical Strategy are integrated later through their own engineering stories.
 >
-> **Refinement 2 (CTO, 2026-07-12):** The demonstration surface is a **Blade "Strategy Factory
-> Preview" page**, not a console command. Every engineer/investor/trader can open a browser and see
-> the compiler working; when Ollama later replaces the mock parser, the UI does not change. This
+> **Refinement 2 (CTO, 2026-07-12):** The demonstration surface is a **Blade "Strategy Compiler
+> (Labs)" page** (route `/admin/labs/strategy-compiler`), not a console command. Every
+> engineer/investor/trader can open a browser and see the compiler working; when Ollama later replaces
+> the mock parser, the UI does not change (mock → Ollama → Claude → hybrid changes the parser only).
+> The page leads with the trader-facing **Builder Projection** and keeps the AST/engineer detail
+> collapsible below, and pre-places an `[ Open in Builder ]` ("Coming Soon") button as the future
+> Visual Builder seam — so unlocking it later needs zero UI redesign. This
 > keeps the architecture pure (the page is a thin, read-only edge that calls the pure `SliceCompiler`)
 > **while also validating the product experience**, not just compiler internals. All constraints
 > hold: no Draft, no Version, no persistence, no execution, no AI.
@@ -45,24 +50,24 @@ Natural-language understanding · AI Gateway / Ollama / Claude · a real/general
 indicator · optimization · execution · backtesting · a general node taxonomy · a production Visual
 Builder · **and — per Refinement 1 — the Draft/Version lifecycle, `CompilerHost`, persistence,
 authorization, and runtime.** The compiler slice itself touches no UI; the **only** UI is the thin,
-read-only Strategy Factory Preview edge (Refinement 2), which persists nothing. Everything is
+read-only Strategy Compiler (Labs) edge (Refinement 2), which persists nothing. Everything is
 hardcoded/deterministic to the one
 sentence and derived on read.
 
 ### Architectural-hygiene rules (binding)
-1. **Quarantine.** All slice-specific concretions (6 node types, mock parser, projections, report,
-   projections, report) live under `App\Domain\StrategyCompiler\Slice\` (tests under
+1. **Quarantine.** All slice-specific compiler concretions (6 node types, mock parser, passes,
+   projections, report, `SliceCompiler`) live under `App\Domain\StrategyCompiler\Slice\` (tests under
    `tests/…/StrategyCompiler/Slice/`). They are **validation scaffolding**, explicitly superseded by
    the general stories. Nothing in `Slice/` may be mistaken for the general compiler; nothing outside
    `Slice/` may depend on it.
 2. **No lifecycle coupling.** No `Slice/` **domain** code may reference `CompilerHost`, `Draft`,
    `Version`, `InMemoryDraftStore`, authorization, persistence, or any Livewire/HTTP/UI type. The
-   compiler slice is pure. The **only** UI/Laravel edge is the Strategy Factory Preview page
+   compiler slice is pure. The **only** UI/Laravel edge is the Strategy Compiler (Labs) page
    (MVP-001-08) — a thin, read-only Livewire component + Blade view that lives *outside* `Slice/` and
    calls the pure `SliceCompiler`. That preview page is the single permitted consumer of `Slice/`.
 3. **Projections are read-only, derived-on-read.** Every projection is a pure function of the AST +
    resolution + pipeline output. No mutation of the AST, the Symbol Table, or anything else.
-4. **Removable (CTO rule, 2026-07-12).** The `Slice/` namespace **plus the Strategy Factory Preview
+4. **Removable (CTO rule, 2026-07-12).** The `Slice/` namespace **plus the Strategy Compiler (Labs)
    page** (its route, Livewire component, and Blade view) are *temporary validation scaffolding*. No
    **production** subsystem may depend on `Slice/`; the only permitted consumer is the preview page,
    and the whole set MUST be removable together once the production implementation exists. An
@@ -72,7 +77,7 @@ sentence and derived on read.
 
 ## 2. User Journey
 
-1. A trader types `Buy when Close > EMA(5)` into the Strategy Factory Preview page and clicks "Compile".
+1. A trader types `Buy when Close > EMA(5)` into the Strategy Compiler (Labs) page and clicks "Compile".
 2. The **mock parser** recognises exactly this sentence and emits a **Strategy AST** (with source
    references + provenance). Any other input → an explicit, deterministic "unsupported in MVP-001"
    error.
@@ -86,10 +91,11 @@ sentence and derived on read.
    - **Explain Projection** — provenance-chain fragments (source → AST → symbols → canonical).
 5. A **Compilation Report** aggregates the whole run: input, AST summary, symbol resolution, the three
    projections, diagnostics, and determinism metadata.
-6. The **Strategy Factory Preview page** (`/admin/strategy-factory`) renders the Compilation Report:
-   an input box pre-filled with the sentence, a "Compile" action, and the outputs laid out visually
-   (AST, resolved symbols, Builder / Canonical / Explain projections). Any other input renders the
-   deterministic "unsupported in MVP-001" message. Read-only — nothing is persisted.
+6. The **Strategy Compiler (Labs) page** (`/admin/labs/strategy-compiler`) renders the outputs
+   **trader-first**: Strategy input + `[ Compile ]` `[ Open in Builder → Coming Soon ]`, then **Builder
+   Projection**, **Canonical Projection**, **Explain Projection**, **Compilation Report**, then **AST**
+   and **Resolved Symbols** as collapsible engineer detail. Any other input renders the deterministic
+   "unsupported in MVP-001" message. Read-only — nothing is persisted.
 
 Target AST for the slice:
 
@@ -119,7 +125,7 @@ References resolve `market:close` and `indicator:ema(5)` to those symbols.
 | Canonical Projection | pass framework, lowering phase (002) | `CanonicalProjection` (derived, no Version) |
 | Explain Projection | `SourceRef` + provenance (005) | `ExplainProjection` builder |
 | Compilation Report | — | `CompilationReport` aggregate |
-| Demonstration surface | Livewire 3 + Blade + admin shell (existing) | Strategy Factory Preview page (thin read-only edge, outside `Slice/`) |
+| Demonstration surface | Livewire 3 + Blade + admin shell (existing) | Strategy Compiler (Labs) page (thin read-only edge, outside `Slice/`) |
 
 **Explicitly NOT reused (by CTO decision):** `CompilerHost`, `Draft`, `Version`,
 `InMemoryDraftStore`, authorization, `ExplainTrace` lifecycle DTO. The slice proves the projection
@@ -220,20 +226,32 @@ SC-ENG-007/008/014 + dedicated Visual-Builder / Explainability stories.
   contains no lifecycle/persistence data.
 - **DoD:** gate green; review.
 
-### MVP-001-08 · Pipeline Assembly, Strategy Factory Preview page & End-to-End Validation
+### MVP-001-08 · Pipeline Assembly, Strategy Compiler (Labs) page & End-to-End Validation
 - **Objective:** Wire the slice passes into a `CompilerPipeline`, run the full flow via a pure
   orchestrator, expose it through a read-only Blade preview page, and prove end-to-end determinism.
 - **Scope:**
   - **Domain (pure, in `Slice/`):** assemble the pipeline (004) — InputNormalization (trivial) →
     SymbolResolution (03) → CanonicalProjection (05) — in canonical phase order; a `SliceCompiler`
     orchestrator (parser → pipeline → projections → report), pure and lifecycle-free.
-  - **UI edge (outside `Slice/`, removable scaffolding):** a **Strategy Factory Preview** page —
-    route `/admin/strategy-factory`, a Livewire 3 component + Blade view inside the existing admin
-    shell, with an input box pre-filled with the sentence, a "Compile" action calling `SliceCompiler`,
-    and the `CompilationReport` rendered visually (AST, resolved symbols, Builder / Canonical / Explain
-    projections). Unsupported input → the deterministic "unsupported in MVP-001" message. Read-only;
-    nothing persisted; no auth-gated Draft/Version.
-  - A temporary sidebar entry "Strategy Factory (Preview)".
+  - **UI edge (outside `Slice/`, removable scaffolding):** a **Strategy Compiler (Labs)** page —
+    route `/admin/labs/strategy-compiler`, a Livewire 3 component + Blade view inside the existing admin
+    shell, calling the pure `SliceCompiler`. Unsupported input → the deterministic "unsupported in
+    MVP-001" message. Read-only; nothing persisted; no auth-gated Draft/Version.
+  - **Trader-first layout (fixed order — the trader sees the Builder first; the engineer inspects the
+    AST later):**
+    1. **Strategy** input box (pre-filled `Buy when Close > EMA(5)`) + actions: **`[ Compile ]`** and
+       **`[ Open in Builder ]`**.
+    2. **Builder Projection**
+    3. **Canonical Projection**
+    4. **Explain Projection**
+    5. **Compilation Report**
+    6. **AST** *(collapsible)*
+    7. **Resolved Symbols** *(collapsible)*
+  - **`[ Open in Builder ]` is present from day one but disabled → "Coming Soon".** It is the seam for
+    the future Visual Builder (`[ Open in Builder ] → Visual Builder`) — added now so that unlocking it
+    later requires **zero UI redesign**. Likewise the page is parser-agnostic: mock parser → Ollama →
+    Claude → hybrid changes the parser only, never the page.
+  - A temporary sidebar entry "Strategy Compiler (Labs)".
 - **Dependencies:** MVP-001-02…07, SC-ENG-002, SC-ENG-004, Livewire 3 + admin shell.
 - **Deliverables:** pipeline assembly + `SliceCompiler` + preview page (route + Livewire + Blade) +
   a domain-level **e2e determinism test** (drives `SliceCompiler` directly) + a **Livewire page test**
@@ -252,7 +270,7 @@ SC-ENG-007/008/014 + dedicated Visual-Builder / Explainability stories.
 
 ## 5. Milestone Acceptance Criteria
 
-- The **Strategy Factory Preview page** (`/admin/strategy-factory`) transforms `Buy when Close >
+- The **Strategy Compiler (Labs) page** (`/admin/labs/strategy-compiler`) transforms `Buy when Close >
   EMA(5)` into a visible **Compilation Report** containing all six outputs (AST, Symbol Resolution,
   Builder / Canonical / Explain projections, report metadata).
 - Every output is **deterministic** (repeat runs → identical serializations; content-addressed ids
@@ -273,7 +291,7 @@ SC-ENG-007/008/014 + dedicated Visual-Builder / Explainability stories.
 - **Coverage of the chain:** 6/6 outputs produced from one input, visible on one page.
 - **Determinism:** 100+ repeated end-to-end runs yield identical outputs (asserted at the domain level
   in MVP-001-08).
-- **Product visibility:** any engineer/investor/trader can open `/admin/strategy-factory` and see the
+- **Product visibility:** any engineer/investor/trader can open `/admin/labs/strategy-compiler` and see the
   compiler turn the sentence into artifacts.
 - **Isolation:** automated check confirms `Slice/` domain code imports no lifecycle/persistence/UI
   symbols, and only the preview page imports `Slice\`.
@@ -306,7 +324,7 @@ SC-ENG-007/008/014 + dedicated Visual-Builder / Explainability stories.
 MVP-001 is **complete** when:
 
 1. All eight stories are merged to `main`, each with a green gate and a compliance review.
-2. The Strategy Factory Preview page (`/admin/strategy-factory`) displays the full Compilation Report
+2. The Strategy Compiler (Labs) page (`/admin/labs/strategy-compiler`) displays the full Compilation Report
    for `Buy when Close > EMA(5)`, deterministically.
 3. The end-to-end integration test passes and asserts repeat-run byte-stability.
 4. All slice code is isolated under `Slice/`; an automated check confirms **no** lifecycle /
