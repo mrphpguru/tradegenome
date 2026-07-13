@@ -39,25 +39,34 @@ Schedule::command('feed:ensure')
     ->withoutOverlapping()
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
 
-// MD-2 forward option-chain capture: every minute on weekdays across the union of
-// NSE + MCX hours (the command gates each underlying to its own session). Gated by
-// config so it stays dormant until MARKETDATA_CAPTURE_ENABLED=true. No overlap.
-// withoutOverlapping(2): the lock auto-expires after 2 min so a run killed
-// mid-capture (e.g. the dev stack's --kill-others teardown) can't orphan the lock
-// and silently block every later cycle. The capture itself takes seconds. Cadence is
-// 1 min (config marketdata.capture.cadence_minutes); the completeness scorer reads the
-// same constant, so the two never drift.
+// MD-2 forward option-chain capture: every minute on weekdays. Split into two
+// concurrent runs — one per market — because a single combined cycle overran the
+// 1-min cadence once the MCX watch set grew (Gold/Silver added 2026-07-08): the run
+// exceeded 60s during NSE hours, withoutOverlapping then dropped every other minute,
+// and NSE intraday resolution silently halved (~348 → ~190 frames/day). Intraday OI is
+// non-backfillable, so that data was lost for good. Running NSE and MCX as separate
+// commands keeps each serial cycle well under 60s. The two runs have DISTINCT command
+// strings, so their withoutOverlapping mutex keys differ and they never block each other.
+// Each underlying still self-gates to its own market hours (MarketSession::isOpen), so the
+// shared 09:00–23:35 window is just the outer envelope. Gated by config so it stays dormant
+// until MARKETDATA_CAPTURE_ENABLED=true.
+// withoutOverlapping(2): the lock auto-expires after 2 min so a run killed mid-capture
+// (e.g. the dev stack's --kill-others teardown) can't orphan the lock and silently block
+// every later cycle. Cadence is 1 min (config marketdata.capture.cadence_minutes); the
+// completeness scorer reads the same constant, so the two never drift.
 // ORDER MATTERS: ->timezone() MUST precede ->between(). Laravel's between() snapshots
 // Carbon::now($this->timezone) into a closure at definition time, so if timezone() runs
 // after it the window is frozen in UTC — here that silently shifted the live capture window
-// to 14:30–05:05 IST and killed every morning capture. Same rule for the two between() blocks below.
-Schedule::command('market:capture-chains')
-    ->weekdays()
-    ->everyMinute()
-    ->timezone('Asia/Kolkata')
-    ->between('09:00', '23:35')
-    ->withoutOverlapping(2)
-    ->when(fn () => (bool) config('marketdata.capture.enabled'));
+// to 14:30–05:05 IST and killed every morning capture. Same rule for the between() blocks below.
+foreach (['nse', 'mcx'] as $captureSession) {
+    Schedule::command('market:capture-chains --session='.$captureSession)
+        ->weekdays()
+        ->everyMinute()
+        ->timezone('Asia/Kolkata')
+        ->between('09:00', '23:35')
+        ->withoutOverlapping(2)
+        ->when(fn () => (bool) config('marketdata.capture.enabled'));
+}
 
 // Near-live 1-min candle sync (interim candle source until the Neo-WS live pipeline ships). Pulls
 // SmartAPI historical ONE_MINUTE candles for the 9 watch instruments into market_candles every 5 min

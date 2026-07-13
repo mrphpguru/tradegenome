@@ -20,7 +20,9 @@ use Illuminate\Console\Command;
  */
 class CaptureOptionChainsCommand extends Command
 {
-    protected $signature = 'market:capture-chains {--force : Ignore the market-hours gate}';
+    protected $signature = 'market:capture-chains
+        {--force : Ignore the market-hours gate}
+        {--session= : Restrict to one session key (e.g. nse|mcx); default captures all}';
 
     protected $description = 'Capture full option-chain OI snapshots for the tracked underlyings (MD-2).';
 
@@ -39,7 +41,10 @@ class CaptureOptionChainsCommand extends Command
             return self::FAILURE;
         }
 
-        $results = $service->captureAll((bool) $this->option('force'));
+        $results = $service->captureAll(
+            (bool) $this->option('force'),
+            $this->option('session') ?: null,
+        );
 
         if ($results === []) {
             $this->info('No markets open — nothing captured.');
