@@ -143,14 +143,11 @@ abstract class AbstractChainCaptureProvider implements ChainCaptureProvider
                 'pe_oi' => 0, 'pe_ltp' => null, 'pe_volume' => 0];
 
             $side = $leg->option_type === 'CE' ? 'ce' : 'pe';
-<<<<<<< HEAD
             // Clamp to >= 0: the feed can emit a garbage/overflowed (negative) volume or OI, and the
             // columns are UNSIGNED — a single bad strike would otherwise throw SQLSTATE 22003 and crash
             // the ENTIRE capture (taking down every underlying processed after it). A bad value degrades
             // to 0 for that one strike instead of losing the whole chain. (Seen live 2026-07-07: a NIFTY
             // strike returned ce_volume=-1968777521 and stalled all NSE capture.)
-=======
->>>>>>> 395437d (console worksync)
             $rows[$strike]["{$side}_oi"] = max(0, (int) $quote->oi);
             $rows[$strike]["{$side}_ltp"] = $quote->ltp;
             $rows[$strike]["{$side}_volume"] = max(0, (int) $quote->volume);
