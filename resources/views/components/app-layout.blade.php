@@ -469,7 +469,9 @@
             ></div>
 
             {{-- ───────── Main column ───────── --}}
-            <div class="flex min-h-screen flex-1 flex-col">
+            {{-- min-w-0 lets this flex child shrink so a wide page (charts/tables) scrolls inside
+                 its own container instead of stretching the row and squeezing the w-72 sidebar. --}}
+            <div class="flex min-h-screen min-w-0 flex-1 flex-col">
                 {{-- Top bar --}}
                 <header class="sticky top-0 z-20 border-b border-slate-200 bg-white/80 backdrop-blur supports-[backdrop-filter]:bg-white/70">
                     <div class="flex h-16 items-center gap-4 px-4 sm:px-6 lg:px-8">

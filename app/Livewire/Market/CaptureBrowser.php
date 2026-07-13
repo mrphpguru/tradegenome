@@ -4,6 +4,7 @@ namespace App\Livewire\Market;
 
 use App\Domain\MarketData\Models\OptionChainCapture;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -19,12 +20,23 @@ class CaptureBrowser extends Component
 {
     use WithPagination;
 
-    #[Url] public string $underlying = '';
-    #[Url] public string $source = '';
-    #[Url] public string $status = '';
-    #[Url] public string $exchange = '';
-    #[Url] public string $from = '';      // captured_at >= this date (IST)
-    #[Url] public string $to = '';        // captured_at <= this date (IST)
+    #[Url]
+    public string $underlying = '';
+
+    #[Url]
+    public string $source = '';
+
+    #[Url]
+    public string $status = '';
+
+    #[Url]
+    public string $exchange = '';
+
+    #[Url]
+    public string $from = '';      // captured_at >= this date (IST)
+
+    #[Url]
+    public string $to = '';        // captured_at <= this date (IST)
 
     public ?int $selectedId = null;
 
@@ -48,18 +60,47 @@ class CaptureBrowser extends Component
         $this->selectedId = null;
     }
 
-    public function render()
+    /** True when any filter is active — drives the "clear" affordance + empty-state copy. */
+    public function hasFilters(): bool
     {
-        $captures = OptionChainCapture::query()
+        return $this->underlying !== '' || $this->source !== '' || $this->status !== ''
+            || $this->exchange !== '' || $this->from !== '' || $this->to !== '';
+    }
+
+    public function clearFilters(): void
+    {
+        $this->reset(['underlying', 'source', 'status', 'exchange', 'from', 'to']);
+        $this->resetPage();
+    }
+
+    /** Base query with the current filters applied — reused by the list and the summary stats. */
+    private function filtered(): Builder
+    {
+        return OptionChainCapture::query()
             ->when($this->underlying !== '', fn ($q) => $q->where('underlying', $this->underlying))
             ->when($this->source !== '', fn ($q) => $q->where('source', $this->source))
             ->when($this->status !== '', fn ($q) => $q->where('status', $this->status))
             ->when($this->exchange !== '', fn ($q) => $q->where('exchange', $this->exchange))
             ->when($this->from !== '', fn ($q) => $q->where('captured_at', '>=', CarbonImmutable::parse($this->from, 'Asia/Kolkata')->startOfDay()))
-            ->when($this->to !== '', fn ($q) => $q->where('captured_at', '<=', CarbonImmutable::parse($this->to, 'Asia/Kolkata')->endOfDay()))
+            ->when($this->to !== '', fn ($q) => $q->where('captured_at', '<=', CarbonImmutable::parse($this->to, 'Asia/Kolkata')->endOfDay()));
+    }
+
+    public function render()
+    {
+        $captures = $this->filtered()
             ->withCount('strikes')
             ->orderByDesc('captured_at')
             ->paginate(25);
+
+        $latest = $this->filtered()->max('captured_at');
+
+        $stats = [
+            'matched' => $captures->total(),
+            'total' => OptionChainCapture::query()->count(),
+            'underlyings' => (int) $this->filtered()->distinct()->count('underlying'),
+            'providers' => (int) $this->filtered()->distinct()->count('source'),
+            'latest' => $latest !== null ? CarbonImmutable::parse($latest) : null,
+        ];
 
         $selected = $this->selectedId !== null
             ? OptionChainCapture::with(['strikes' => fn ($q) => $q->orderBy('strike')])->find($this->selectedId)
@@ -67,6 +108,7 @@ class CaptureBrowser extends Component
 
         return view('livewire.market.capture-browser', [
             'captures' => $captures,
+            'stats' => $stats,
             'selected' => $selected,
             'detail' => $selected !== null ? $this->buildChainDetail($selected) : null,
             'underlyings' => OptionChainCapture::query()->distinct()->orderBy('underlying')->pluck('underlying'),
