@@ -568,6 +568,11 @@
                         </div>
                     </div>
 
+                    {{-- Global live-price ticker: front-future price of every tracked instrument,
+                         refreshed on the 1-min capture cadence. Part of the sticky header so it's
+                         visible on every page. --}}
+                    @livewire('market.market-ticker')
+
                     @if (isset($header))
                         <div class="border-t border-slate-100 px-4 py-5 sm:px-6 lg:px-8">
                             {{ $header }}

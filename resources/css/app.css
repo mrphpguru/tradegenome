@@ -32,6 +32,47 @@
 
 [x-cloak] { display: none !important; }
 
+/* ── Scrollbars ──────────────────────────────────────────────────────────────
+   Thin, rounded, muted, transparent-track scrollbars app-wide so overflow areas
+   (tables, panels, the page) read as one polished system instead of the OS default.
+   The transparent 3px border + background-clip makes the thumb look inset + slim. */
+* {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(203 213 225) transparent; /* slate-300 thumb, no track */
+}
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+    background-color: rgb(203 213 225);            /* slate-300 */
+    border: 3px solid transparent;
+    background-clip: content-box;
+    border-radius: 9999px;
+}
+*::-webkit-scrollbar-thumb:hover { background-color: rgb(148 163 184); } /* slate-400 */
+*::-webkit-scrollbar-corner { background: transparent; }
+
+/* Fully hide the scrollbar on compact strips (e.g. the price ticker); scrolling
+   still works via touch / trackpad / shift-wheel. */
+.tg-no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.tg-no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* ── Ticker marquee ──────────────────────────────────────────────────────────
+   Continuous horizontal auto-scroll. The track renders its content TWICE, so
+   translating it left by 50% lands exactly on the seam and loops seamlessly.
+   Pauses on hover; disabled for reduced-motion users. */
+@keyframes tg-marquee {
+    from { transform: translateX(0); }
+    to   { transform: translateX(-50%); }
+}
+.tg-marquee {
+    animation: tg-marquee 40s linear infinite;
+    will-change: transform;
+}
+.tg-marquee:hover { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+    .tg-marquee { animation: none; }
+}
+
 /* Auth shell — animated gradient mesh on the marketing pane */
 @keyframes tg-mesh-drift {
     0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
