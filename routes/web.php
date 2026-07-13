@@ -142,6 +142,26 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         ->middleware('verified')
         ->name('capture-status');
 
+    // Market Data Operations Center — status-at-a-glance landing + per-surface monitors.
+    Route::view('/market-data', 'admin.market-data.index')
+        ->middleware('verified')
+        ->name('market-data.ops');
+    Route::view('/market-data/candles', 'admin.market-data.candles')
+        ->middleware('verified')
+        ->name('market-data.candles');
+    Route::view('/market-data/feed', 'admin.market-data.feed')
+        ->middleware('verified')
+        ->name('market-data.feed');
+    Route::view('/market-data/scheduler', 'admin.market-data.scheduler')
+        ->middleware('verified')
+        ->name('market-data.scheduler');
+    Route::view('/market-data/quality', 'admin.market-data.quality')
+        ->middleware('verified')
+        ->name('market-data.quality');
+    Route::view('/market-data/repair', 'admin.market-data.repair')
+        ->middleware('verified')
+        ->name('market-data.repair');
+
     // Data Explorer (warehouse inspection — raw "what we are saving", filterable)
     Route::view('/data/captures', 'admin.data.captures')
         ->middleware('verified')
