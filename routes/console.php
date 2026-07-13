@@ -45,11 +45,14 @@ Schedule::command('feed:ensure')
 // exceeded 60s during NSE hours, withoutOverlapping then dropped every other minute,
 // and NSE intraday resolution silently halved (~348 → ~190 frames/day). Intraday OI is
 // non-backfillable, so that data was lost for good. Running NSE and MCX as separate
-// commands keeps each serial cycle well under 60s. The two runs have DISTINCT command
-// strings, so their withoutOverlapping mutex keys differ and they never block each other.
-// Each underlying still self-gates to its own market hours (MarketSession::isOpen), so the
-// shared 09:00–23:35 window is just the outer envelope. Gated by config so it stays dormant
-// until MARKETDATA_CAPTURE_ENABLED=true.
+
+
+// commands keeps each serial cycle well under 60s (measured: NSE ~39s, MCX ~22s). The two
+// runs have DISTINCT command strings, so their withoutOverlapping mutex keys differ and they
+// never block each other. Each underlying still self-gates to its own market hours
+// (MarketSession::isOpen), so the shared 09:00–23:35 window is just the outer envelope.
+// Gated by config so it stays dormant until MARKETDATA_CAPTURE_ENABLED=true.
+
 // withoutOverlapping(2): the lock auto-expires after 2 min so a run killed mid-capture
 // (e.g. the dev stack's --kill-others teardown) can't orphan the lock and silently block
 // every later cycle. Cadence is 1 min (config marketdata.capture.cadence_minutes); the
@@ -77,7 +80,7 @@ Schedule::command('candles:sync-live --minutes=10')
     ->everyMinute()
     ->timezone('Asia/Kolkata')
     ->between('09:00', '23:35')
-    ->withoutOverlapping(2)
+    ->withoutOverlapping(4)
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
 
 // Intraday capture watchdog: during market hours, alert the moment an OPEN market goes stale
