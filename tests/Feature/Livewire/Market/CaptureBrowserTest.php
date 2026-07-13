@@ -52,4 +52,17 @@ class CaptureBrowserTest extends TestCase
             ->call('closeDetail')
             ->assertDontSee('4,242');
     }
+
+    public function test_inspect_renders_the_oi_profile_summary_and_pcr(): void
+    {
+        // ce_oi 4242, pe_oi 99 per strike → PCR = (99*3)/(4242*3) = 0.02
+        $capture = $this->capture('NIFTY', 'kotak', [23400, 23500, 23600]);
+
+        Livewire::test(CaptureBrowser::class)
+            ->call('inspect', $capture->id)
+            ->assertSeeText('PCR (OI)')
+            ->assertSeeText('Resistance · max CE')
+            ->assertSeeText('Support · max PE')
+            ->assertSeeText('0.02'); // PCR value
+    }
 }

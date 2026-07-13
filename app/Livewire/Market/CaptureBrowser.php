@@ -39,6 +39,8 @@ class CaptureBrowser extends Component
     public function inspect(int $id): void
     {
         $this->selectedId = $id;
+        // Fired after the re-render/morph so the browser can scroll to the freshly rendered grid.
+        $this->dispatch('strikes-inspected');
     }
 
     public function closeDetail(): void
@@ -66,10 +68,55 @@ class CaptureBrowser extends Component
         return view('livewire.market.capture-browser', [
             'captures' => $captures,
             'selected' => $selected,
+            'detail' => $selected !== null ? $this->buildChainDetail($selected) : null,
             'underlyings' => OptionChainCapture::query()->distinct()->orderBy('underlying')->pluck('underlying'),
             'sources' => OptionChainCapture::query()->distinct()->orderBy('source')->pluck('source'),
             'statuses' => OptionChainCapture::query()->distinct()->orderBy('status')->pluck('status'),
             'exchanges' => OptionChainCapture::query()->distinct()->orderBy('exchange')->pluck('exchange'),
         ]);
+    }
+
+    /**
+     * Turn a capture's raw strike rows into an option-chain OI profile: per-strike bar
+     * widths (relative to the largest OI on the board), board totals, PCR, and the
+     * support/resistance walls (max PE / max CE OI strikes). Pure derive-on-read — no
+     * storage, no interpretation beyond arithmetic.
+     *
+     * @return array<string, mixed>
+     */
+    private function buildChainDetail(OptionChainCapture $capture): array
+    {
+        $strikes = $capture->strikes;
+        $maxOi = max(1, (int) $strikes->max('ce_oi'), (int) $strikes->max('pe_oi'));
+        $totalCe = (int) $strikes->sum('ce_oi');
+        $totalPe = (int) $strikes->sum('pe_oi');
+        $maxCeStrike = (float) ($strikes->sortByDesc('ce_oi')->first()?->strike ?? 0);
+        $maxPeStrike = (float) ($strikes->sortByDesc('pe_oi')->first()?->strike ?? 0);
+        $atm = $capture->atm_strike !== null ? (float) $capture->atm_strike : null;
+
+        $rows = $strikes->map(fn ($s) => [
+            'strike' => (float) $s->strike,
+            'ce_oi' => (int) $s->ce_oi,
+            'pe_oi' => (int) $s->pe_oi,
+            'ce_ltp' => $s->ce_ltp,
+            'pe_ltp' => $s->pe_ltp,
+            'ce_volume' => (int) $s->ce_volume,
+            'pe_volume' => (int) $s->pe_volume,
+            'ce_pct' => (int) round(((int) $s->ce_oi) / $maxOi * 100),
+            'pe_pct' => (int) round(((int) $s->pe_oi) / $maxOi * 100),
+            'is_atm' => $atm !== null && (float) $s->strike === $atm,
+            'is_max_ce' => (float) $s->strike === $maxCeStrike && $maxCeStrike > 0,
+            'is_max_pe' => (float) $s->strike === $maxPeStrike && $maxPeStrike > 0,
+        ])->all();
+
+        return [
+            'rows' => $rows,
+            'totalCe' => $totalCe,
+            'totalPe' => $totalPe,
+            'pcr' => $totalCe > 0 ? round($totalPe / $totalCe, 2) : null,
+            'maxCeStrike' => $maxCeStrike,
+            'maxPeStrike' => $maxPeStrike,
+            'atm' => $atm,
+        ];
     }
 }
