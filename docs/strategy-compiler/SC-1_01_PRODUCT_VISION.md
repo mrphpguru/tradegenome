@@ -6,9 +6,13 @@ Read SC-1_00_DOCTRINE.md before editing. All statements in this document must co
 
 The Strategy Compiler is the front door to TradeGenome's Strategy Factory: a durable, user-owned system that converts trader intent into a canonical, auditable, and executable strategy representation. It empowers traders to publish versioned strategies they can backtest, forward-test, and deploy with confidence.
 
+The Strategy Compiler transforms logical trading ideas into executable strategy models while preserving trader intent.
+
 2. Mission
 
 Help traders precisely express what they intend to trade, validate that intent against historical and live data, and produce a single canonical strategy artifact that drives execution and analytics — without generating or prescribing trading ideas.
+
+
 
 3. Problem Statement
 
@@ -25,6 +29,8 @@ The Compiler provides a deliberate, auditable path from human intent to executab
 5. What is the Strategy Compiler?
 
 A product-layer service that: accepts trader input (natural language or guided UI), extracts and formalises intent, validates semantic and operational correctness, and emits a deterministic Canonical Strategy. It is a translator and guardrail — not a generator of trading ideas.
+
+"The compiler gives traders the ability to convert any logical trading idea into an executable strategy model."
 
 6. Product Responsibilities
 
