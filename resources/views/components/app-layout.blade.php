@@ -160,6 +160,42 @@
             'collapsible' => true,
             'items' => [
                 [
+                    'label'  => 'Operations Center',
+                    'href'   => route('market-data.ops'),
+                    'active' => request()->routeIs('market-data.ops'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M10.5 6a1.5 1.5 0 0 1 3 0v.4a6 6 0 0 1 1.8.75l.3-.3a1.5 1.5 0 0 1 2.1 2.1l-.3.3a6 6 0 0 1 .75 1.8h.4a1.5 1.5 0 0 1 0 3h-.4a6 6 0 0 1-.75 1.8l.3.3a1.5 1.5 0 0 1-2.1 2.1l-.3-.3a6 6 0 0 1-1.8.75v.4a1.5 1.5 0 0 1-3 0v-.4a6 6 0 0 1-1.8-.75l-.3.3a1.5 1.5 0 0 1-2.1-2.1l.3-.3a6 6 0 0 1-.75-1.8H6a1.5 1.5 0 0 1 0-3h.4a6 6 0 0 1 .75-1.8l-.3-.3a1.5 1.5 0 0 1 2.1-2.1l.3.3a6 6 0 0 1 1.8-.75V6ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/>',
+                ],
+                [
+                    'label'  => 'Candle Monitor',
+                    'href'   => route('market-data.candles'),
+                    'active' => request()->routeIs('market-data.candles'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M7 8v8M7 5v2m0 9v2M17 6v9M17 3v3m0 9v3M6 8h2M16 6h2M6 16h2M16 15h2"/>',
+                ],
+                [
+                    'label'  => 'Feed Status',
+                    'href'   => route('market-data.feed'),
+                    'active' => request()->routeIs('market-data.feed'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 14 0M12 20h.01"/>',
+                ],
+                [
+                    'label'  => 'Scheduler Health',
+                    'href'   => route('market-data.scheduler'),
+                    'active' => request()->routeIs('market-data.scheduler'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M12 8v4l2.5 2.5M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z"/>',
+                ],
+                [
+                    'label'  => 'Data Quality',
+                    'href'   => route('market-data.quality'),
+                    'active' => request()->routeIs('market-data.quality'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>',
+                ],
+                [
+                    'label'  => 'Repair Center',
+                    'href'   => route('market-data.repair'),
+                    'active' => request()->routeIs('market-data.repair'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M11 5.5a3.5 3.5 0 0 0 4.7 4.7l3.6 3.6a2 2 0 0 1-2.8 2.8l-3.6-3.6A3.5 3.5 0 0 1 8 8.3"/>',
+                ],
+                [
                     'label'  => 'Captures Data',
                     'href'   => route('data.captures'),
                     'active' => request()->routeIs('data.captures'),
