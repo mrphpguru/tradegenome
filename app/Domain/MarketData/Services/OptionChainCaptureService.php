@@ -26,12 +26,21 @@ final class OptionChainCaptureService
     /**
      * Capture every configured underlying whose market is open.
      *
+     * $sessionFilter restricts the sweep to one session key (e.g. 'nse' or 'mcx'). The
+     * scheduler runs NSE and MCX as two concurrent processes so neither serial cycle
+     * exceeds the 1-min cadence budget (a single combined cycle overran 60s once the MCX
+     * watch set grew, and withoutOverlapping then dropped every other minute — halving
+     * intraday resolution, which is non-backfillable). Null = all sessions.
+     *
      * @return array<int, array{underlying: string, status: string, legs: int, strikes: int, source: ?string}>
      */
-    public function captureAll(bool $force = false): array
+    public function captureAll(bool $force = false, ?string $sessionFilter = null): array
     {
         $results = [];
         foreach (config('marketdata.capture.underlyings', []) as $spec) {
+            if ($sessionFilter !== null && $spec['session'] !== $sessionFilter) {
+                continue;
+            }
             if (! $force && ! $this->session->isOpen($spec['session'])) {
                 continue;
             }
@@ -59,6 +68,7 @@ final class OptionChainCaptureService
                 // this, one Neo timeout threw past the loop and left a permanent minute-gap
                 // instead of falling back to SmartAPI.
                 report($e);
+
                 continue;
             }
             if ($chain === null || $chain->failed()) {
