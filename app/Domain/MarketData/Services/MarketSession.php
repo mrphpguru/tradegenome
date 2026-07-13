@@ -70,4 +70,37 @@ final class MarketSession
 
         return (int) $now->setTime($h, $m)->diffInMinutes($now);
     }
+
+    /**
+     * Minutes of TODAY's session that have elapsed as of $now: 0 before the open,
+     * rising to the full window while open, and the full window once the session
+     * has closed for the day. Null on weekends / unknown session key (nothing was
+     * expected). Lets a monitor compare actual bar counts against how much of the
+     * session has genuinely run, so a market that simply hasn't opened yet never
+     * reads as a gap.
+     */
+    public function expectedElapsedMinutes(string $session, ?CarbonImmutable $now = null): ?int
+    {
+        $window = self::WINDOWS[$session] ?? null;
+        if ($window === null) {
+            return null;
+        }
+
+        $now = ($now ?? CarbonImmutable::now())->setTimezone('Asia/Kolkata');
+        if ($now->isWeekend()) {
+            return null;
+        }
+
+        [$open, $close] = $window;
+        $hm = $now->format('H:i');
+
+        if ($hm < $open) {
+            return 0;
+        }
+        if ($hm > $close) {
+            return $this->sessionMinutes($session) ?? 0;
+        }
+
+        return $this->minutesSinceOpen($session, $now) ?? 0;
+    }
 }
