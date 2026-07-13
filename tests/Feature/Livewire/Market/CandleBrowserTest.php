@@ -42,4 +42,38 @@ class CandleBrowserTest extends TestCase
             ->set('instrument', 'CRUDEOIL')
             ->assertViewHas('candles', fn ($p) => $p->pluck('instrument')->all() === ['CRUDEOIL']);
     }
+
+    public function test_sort_by_toggles_direction_and_orders_results(): void
+    {
+        foreach (['LOW' => 10, 'HIGH' => 90, 'MID' => 50] as $instrument => $close) {
+            MarketCandle::create([
+                'instrument' => $instrument, 'segment' => 'nse_fo', 'source' => 'smartapi',
+                'granularity' => 'FIVE_MINUTE', 'contract_expiry' => '', 'ts' => '2026-06-20 10:00:00',
+                'open' => $close, 'high' => $close, 'low' => $close, 'close' => $close, 'volume' => 1, 'oi' => 1,
+            ]);
+        }
+
+        // First click sorts ascending by close…
+        $component = Livewire::test(CandleBrowser::class)
+            ->call('sortBy', 'close')
+            ->assertSet('sort', 'close')
+            ->assertSet('dir', 'asc')
+            ->assertViewHas('candles', fn ($p) => $p->pluck('instrument')->all() === ['LOW', 'MID', 'HIGH']);
+
+        // …clicking the same column again flips to descending.
+        $component->call('sortBy', 'close')
+            ->assertSet('dir', 'desc')
+            ->assertViewHas('candles', fn ($p) => $p->pluck('instrument')->all() === ['HIGH', 'MID', 'LOW']);
+    }
+
+    public function test_sort_column_is_whitelisted(): void
+    {
+        $this->candle('NIFTY', 'smartapi');
+
+        // An unknown column must be ignored (no SQL injection) and fall back to the ts default.
+        Livewire::test(CandleBrowser::class)
+            ->call('sortBy', 'close; drop table market_candles')
+            ->assertSet('sort', 'ts')
+            ->assertViewHas('candles', fn ($p) => $p->count() === 1);
+    }
 }

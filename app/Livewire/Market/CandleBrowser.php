@@ -4,6 +4,7 @@ namespace App\Livewire\Market;
 
 use App\Domain\Dataset\Models\MarketCandle;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -18,20 +19,63 @@ class CandleBrowser extends Component
 {
     use WithPagination;
 
-    #[Url] public string $instrument = '';
-    #[Url] public string $source = '';
-    #[Url] public string $granularity = '';
-    #[Url] public string $segment = '';
-    #[Url] public string $from = '';      // ts >= this date (IST)
-    #[Url] public string $to = '';        // ts <= this date (IST)
+    /** Columns the header may sort by — whitelist so $sort can't inject arbitrary SQL. */
+    private const SORTABLE = [
+        'ts', 'instrument', 'segment', 'source', 'granularity',
+        'contract_expiry', 'open', 'high', 'low', 'close', 'volume', 'oi',
+    ];
+
+    #[Url]
+    public string $instrument = '';
+
+    #[Url]
+    public string $source = '';
+
+    #[Url]
+    public string $granularity = '';
+
+    #[Url]
+    public string $segment = '';
+
+    #[Url]
+    public string $from = '';      // ts >= this date (IST)
+
+    #[Url]
+    public string $to = '';        // ts <= this date (IST)
+
+    #[Url]
+    public string $sort = 'ts';
+
+    #[Url]
+    public string $dir = 'desc';
 
     public function updated(): void
     {
         $this->resetPage();
     }
 
+    /** Click a column header: toggle direction if already sorted by it, else sort asc on it. */
+    public function sortBy(string $column): void
+    {
+        if (! in_array($column, self::SORTABLE, true)) {
+            return;
+        }
+
+        if ($this->sort === $column) {
+            $this->dir = $this->dir === 'asc' ? 'desc' : 'asc';
+        } else {
+            $this->sort = $column;
+            $this->dir = 'asc';
+        }
+
+        $this->resetPage();
+    }
+
     public function render()
     {
+        $sort = in_array($this->sort, self::SORTABLE, true) ? $this->sort : 'ts';
+        $dir = $this->dir === 'asc' ? 'asc' : 'desc';
+
         $candles = MarketCandle::query()
             ->when($this->instrument !== '', fn ($q) => $q->where('instrument', $this->instrument))
             ->when($this->source !== '', fn ($q) => $q->where('source', $this->source))
@@ -39,15 +83,60 @@ class CandleBrowser extends Component
             ->when($this->segment !== '', fn ($q) => $q->where('segment', $this->segment))
             ->when($this->from !== '', fn ($q) => $q->where('ts', '>=', CarbonImmutable::parse($this->from, 'Asia/Kolkata')->startOfDay()))
             ->when($this->to !== '', fn ($q) => $q->where('ts', '<=', CarbonImmutable::parse($this->to, 'Asia/Kolkata')->endOfDay()))
-            ->orderByDesc('ts')
-            ->paginate(50);
+            ->orderBy($sort, $dir)
+            ->orderByDesc('id') // stable tie-break so equal-key rows page deterministically
+            // simplePaginate avoids the COUNT(*) over market_candles (millions of rows) that made
+            // every filter change slow; prev/next is enough for a raw-data explorer.
+            ->simplePaginate(50);
+
+        $dims = $this->dimensions();
 
         return view('livewire.market.candle-browser', [
             'candles' => $candles,
-            'instruments' => MarketCandle::query()->distinct()->orderBy('instrument')->pluck('instrument'),
-            'sources' => MarketCandle::query()->distinct()->orderBy('source')->pluck('source'),
-            'granularities' => MarketCandle::query()->distinct()->orderBy('granularity')->pluck('granularity'),
-            'segments' => MarketCandle::query()->distinct()->orderBy('segment')->pluck('segment'),
+            'sort' => $sort,
+            'dir' => $dir,
+            'instruments' => $dims['instruments'],
+            'sources' => $dims['sources'],
+            'granularities' => $dims['granularities'],
+            'segments' => $this->segments(),
         ]);
+    }
+
+    /**
+     * instrument / granularity / source come from ONE distinct query on the leading columns of the
+     * market_candles_identity index (a loose "index for group-by" scan → ~15ms), not three separate
+     * full-table scans. Cached briefly on top of that. Returns plain arrays (cache-serializer safe).
+     *
+     * @return array{instruments: array<int, string>, granularities: array<int, string>, sources: array<int, string>}
+     */
+    private function dimensions(): array
+    {
+        return Cache::remember('candles:dims', now()->addMinutes(30), function () {
+            $rows = MarketCandle::query()->toBase()
+                ->select('instrument', 'granularity', 'source')
+                ->distinct()
+                ->get();
+
+            return [
+                'instruments' => $rows->pluck('instrument')->unique()->sort()->values()->all(),
+                'granularities' => $rows->pluck('granularity')->unique()->sort()->values()->all(),
+                'sources' => $rows->pluck('source')->unique()->sort()->values()->all(),
+            ];
+        });
+    }
+
+    /**
+     * segment has no index, so DISTINCT is a ~7s full-table scan — but it's a tiny static set
+     * (nse_fo/mcx_fo/bse_fo). Cache it for the day so that scan effectively never runs on a request.
+     *
+     * @return array<int, string>
+     */
+    private function segments(): array
+    {
+        return Cache::remember(
+            'candles:segments',
+            now()->addHours(24),
+            fn () => MarketCandle::query()->toBase()->distinct()->orderBy('segment')->pluck('segment')->all(),
+        );
     }
 }
