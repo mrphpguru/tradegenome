@@ -9,11 +9,14 @@ use App\Domain\MarketData\Models\InstrumentMaster;
 use App\Domain\MarketData\Models\OptionChainCapture;
 use App\Domain\MarketData\Providers\KotakChainCaptureProvider;
 use App\Domain\MarketData\Providers\KotakQuoteProvider;
+use App\Domain\MarketData\Providers\SmartApiChainCaptureProvider;
 use App\Domain\MarketData\Services\ChainCaptureProviderRegistry;
 use App\Domain\MarketData\Services\DailyBaselineRecorder;
 use App\Domain\MarketData\Services\MarketSession;
 use App\Domain\MarketData\Services\OptionChainCaptureService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -51,9 +54,9 @@ class OptionChainCaptureServiceTest extends TestCase
             foreach ($request['instruments'] as $i) {
                 $token = (string) $i['instrument_token'];
                 $rows[] = match (true) {
-                    $token === 'F1'           => ['token' => 'F1', 'exchange' => 'mcx_fo', 'ltp' => 100, 'oi' => 500],
+                    $token === 'F1' => ['token' => 'F1', 'exchange' => 'mcx_fo', 'ltp' => 100, 'oi' => 500],
                     str_ends_with($token, '1') => ['token' => $token, 'exchange' => 'mcx_fo', 'oi' => 10, 'ltp' => 5, 'volume' => 3],
-                    default                    => ['token' => $token, 'exchange' => 'mcx_fo', 'oi' => 20, 'ltp' => 7, 'volume' => 4],
+                    default => ['token' => $token, 'exchange' => 'mcx_fo', 'oi' => 20, 'ltp' => 7, 'volume' => 4],
                 };
             }
 
@@ -62,7 +65,7 @@ class OptionChainCaptureServiceTest extends TestCase
 
         $registry = new ChainCaptureProviderRegistry(
             new KotakChainCaptureProvider(new KotakQuoteProvider(new KotakNeoSidecarClient('http://sidecar.test', 'shhh', 5))),
-            app(\App\Domain\MarketData\Providers\SmartApiChainCaptureProvider::class),
+            app(SmartApiChainCaptureProvider::class),
         );
         $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder);
 
@@ -144,6 +147,64 @@ class OptionChainCaptureServiceTest extends TestCase
         $this->assertSame('smartapi', OptionChainCapture::firstOrFail()->source);
     }
 
+    public function test_session_filter_restricts_the_sweep_to_one_market(): void
+    {
+        // The scheduler runs NSE and MCX as two concurrent commands so neither serial
+        // cycle overruns the 1-min cadence. captureAll(force, 'mcx') must therefore only
+        // touch mcx-session underlyings and leave nse ones for the other run.
+        config(['marketdata.capture.underlyings' => [
+            ['name' => 'NIFTY',    'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse'],
+            ['name' => 'CRUDEOIL', 'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx'],
+        ]]);
+
+        $provider = new class implements ChainCaptureProvider
+        {
+            public function source(): string
+            {
+                return 'kotak';
+            }
+
+            public function captureChain(array $spec): ?CapturedChain
+            {
+                return new CapturedChain(
+                    underlying: $spec['name'], segment: $spec['opt'], expiry: now()->addDays(3)->toDateString(),
+                    futureRef: 100.0, futureOi: 50, atm: 100.0,
+                    rows: [['strike' => 100.0, 'ce_oi' => 11, 'ce_ltp' => 1.0, 'ce_volume' => 2, 'pe_oi' => 22, 'pe_ltp' => 2.0, 'pe_volume' => 3]],
+                    quotedLegs: 2, status: 'ok',
+                );
+            }
+        };
+
+        $registry = new class($provider) extends ChainCaptureProviderRegistry
+        {
+            public function __construct(private readonly ChainCaptureProvider $p) {}
+
+            public function ordered(): array
+            {
+                return [$this->p];
+            }
+        };
+
+        $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder);
+
+        // force=true bypasses market-hours gating so only the session filter is under test.
+        // Advance the clock between sweeps so re-capturing an underlying doesn't collide on the
+        // (underlying, expiry, captured_at, source) unique key.
+        Carbon::setTestNow('2026-07-13 10:00:00');
+        $mcx = $service->captureAll(force: true, sessionFilter: 'mcx');
+        $this->assertSame(['CRUDEOIL'], array_column($mcx, 'underlying'));
+
+        Carbon::setTestNow('2026-07-13 10:01:00');
+        $nse = $service->captureAll(force: true, sessionFilter: 'nse');
+        $this->assertSame(['NIFTY'], array_column($nse, 'underlying'));
+
+        Carbon::setTestNow('2026-07-13 10:02:00');
+        $all = $service->captureAll(force: true);
+        $this->assertSame(['NIFTY', 'CRUDEOIL'], array_column($all, 'underlying'));
+
+        Carbon::setTestNow();
+    }
+
     public function test_fails_over_when_the_primary_provider_throws(): void
     {
         // Production defect regression: a Neo sidecar timeout surfaces as a thrown
@@ -159,7 +220,7 @@ class OptionChainCaptureServiceTest extends TestCase
 
             public function captureChain(array $spec): ?CapturedChain
             {
-                throw new \Illuminate\Http\Client\ConnectionException('cURL error 28: Operation timed out');
+                throw new ConnectionException('cURL error 28: Operation timed out');
             }
         };
 

@@ -33,6 +33,10 @@ new class extends Component
                     <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')" wire:navigate>
                         {{ __('Dashboard') }}
                     </x-nav-link>
+                    <x-nav-link :href="route('trader-os')" :active="request()->routeIs('trader-os')" wire:navigate>
+                        {{ __('Trader OS') }}
+                        <span class="ms-1.5 inline-flex items-center rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 ring-1 ring-inset ring-amber-600/20">Preview</span>
+                    </x-nav-link>
                     <x-nav-link :href="route('today')" :active="request()->routeIs('today')" wire:navigate>
                         {{ __('Today') }}
                     </x-nav-link>
@@ -89,6 +93,9 @@ new class extends Component
         <div class="pt-2 pb-3 space-y-1">
             <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')" wire:navigate>
                 {{ __('Dashboard') }}
+            </x-responsive-nav-link>
+            <x-responsive-nav-link :href="route('trader-os')" :active="request()->routeIs('trader-os')" wire:navigate>
+                {{ __('Trader OS (Preview)') }}
             </x-responsive-nav-link>
             <x-responsive-nav-link :href="route('today')" :active="request()->routeIs('today')" wire:navigate>
                 {{ __('Today') }}
