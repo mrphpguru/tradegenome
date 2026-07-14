@@ -3,7 +3,9 @@
 namespace App\Livewire\Market;
 
 use App\Domain\Dataset\Models\MarketCandle;
+use App\Domain\MarketData\Models\InstrumentMaster;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -93,6 +95,7 @@ class CandleBrowser extends Component
 
         return view('livewire.market.candle-browser', [
             'candles' => $candles,
+            'frontExpiries' => $this->frontContractExpiries($candles->getCollection()),
             'sort' => $sort,
             'dir' => $dir,
             'instruments' => $dims['instruments'],
@@ -100,6 +103,52 @@ class CandleBrowser extends Component
             'granularities' => $dims['granularities'],
             'segments' => $this->segments(),
         ]);
+    }
+
+    /**
+     * `contract_expiry = 'front'` is the continuous front-month series (auto-rolling), not a
+     * missing date — so annotate each such row with the actual MCX contract that was front-month
+     * on that bar's date (the nearest expiry on/after it). Bounded: one small, day-cached query per
+     * distinct MCX instrument on the page, then in-memory resolution.
+     *
+     * @param  Collection<int, MarketCandle>  $rows
+     * @return array<int, string>  candle id => resolved contract expiry (Y-m-d)
+     */
+    private function frontContractExpiries(Collection $rows): array
+    {
+        $fronts = $rows->where('contract_expiry', 'front');
+        if ($fronts->isEmpty()) {
+            return [];
+        }
+
+        $expiriesByInstrument = [];
+        foreach ($fronts->pluck('instrument')->unique() as $instrument) {
+            $expiriesByInstrument[$instrument] = Cache::remember(
+                "candles:front-expiries:{$instrument}",
+                now()->addHours(6),
+                fn () => InstrumentMaster::query()
+                    ->where('source', 'smartapi')->where('exchange', 'MCX')
+                    ->where('name', $instrument)->where('instrument_type', 'FUTCOM')
+                    ->whereNotNull('expiry_date')
+                    ->orderBy('expiry_date')
+                    ->pluck('expiry_date')
+                    ->map(fn ($d) => CarbonImmutable::parse($d)->toDateString())
+                    ->values()->all(),
+            );
+        }
+
+        $out = [];
+        foreach ($fronts as $c) {
+            $barDate = $c->ts->toDateString(); // ts is stored IST wall-clock; its naive date is already IST
+            foreach ($expiriesByInstrument[$c->instrument] ?? [] as $expiry) {
+                if ($expiry >= $barDate) { // first contract expiring on/after the bar = the front month
+                    $out[$c->id] = $expiry;
+                    break;
+                }
+            }
+        }
+
+        return $out;
     }
 
     /**

@@ -107,7 +107,15 @@
                             <td class="px-3 py-1.5 text-slate-500">{{ $c->segment }}</td>
                             <td class="px-3 py-1.5"><span class="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600">{{ $c->source }}</span></td>
                             <td class="px-3 py-1.5 text-slate-500">{{ $c->granularity }}</td>
-                            <td class="px-3 py-1.5 text-slate-400">{{ $c->contract_expiry !== '' ? $c->contract_expiry : 'spot' }}</td>
+                            <td class="px-3 py-1.5 text-slate-400 whitespace-nowrap">
+                                @if ($c->contract_expiry === 'front')
+                                    <span title="Continuous front-month series">front</span>@if (! empty($frontExpiries[$c->id]))<span class="text-slate-300"> · {{ $frontExpiries[$c->id] }}</span>@endif
+                                @elseif ($c->contract_expiry !== '')
+                                    {{ $c->contract_expiry }}
+                                @else
+                                    spot
+                                @endif
+                            </td>
                             <td class="px-3 py-1.5 text-right tabular-nums">{{ number_format((float) $c->open, 2) }}</td>
                             <td class="px-3 py-1.5 text-right tabular-nums">{{ number_format((float) $c->high, 2) }}</td>
                             <td class="px-3 py-1.5 text-right tabular-nums">{{ number_format((float) $c->low, 2) }}</td>
