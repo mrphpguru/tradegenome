@@ -24,6 +24,7 @@ class DeriveCandlesFromCapturesCommand extends Command
         {--instrument=GOLD,SILVER : Comma-separated underlyings to fill}
         {--from= : First IST day to fill (Y-m-d); defaults to --to}
         {--to= : Last IST day to fill (Y-m-d); defaults to yesterday IST}
+        {--today : Fill today (IST) — for the post-close scheduled run, which fires same-day so weekdays() gates correctly}
         {--dry : Report what would be inserted without writing}';
 
     protected $description = 'Fill missing m1 candles from option-chain capture future_ref (own-data fallback).';
@@ -40,9 +41,11 @@ class DeriveCandlesFromCapturesCommand extends Command
     public function handle(): int
     {
         $dry = (bool) $this->option('dry');
-        $to = $this->option('to')
-            ? CarbonImmutable::parse($this->option('to'), 'Asia/Kolkata')->startOfDay()
-            : CarbonImmutable::now('Asia/Kolkata')->subDay()->startOfDay();
+        $to = match (true) {
+            (bool) $this->option('today') => CarbonImmutable::now('Asia/Kolkata')->startOfDay(),
+            (bool) $this->option('to') => CarbonImmutable::parse($this->option('to'), 'Asia/Kolkata')->startOfDay(),
+            default => CarbonImmutable::now('Asia/Kolkata')->subDay()->startOfDay(),
+        };
         $from = $this->option('from')
             ? CarbonImmutable::parse($this->option('from'), 'Asia/Kolkata')->startOfDay()
             : $to;

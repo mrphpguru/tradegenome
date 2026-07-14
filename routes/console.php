@@ -105,6 +105,18 @@ Schedule::command('market:snapshot-commentary')
     ->withoutOverlapping(10)
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
 
+// Candle self-heal: after the MCX close, fill any GOLD/SILVER m1 candle the SmartAPI historical
+// feed missed (its coverage for those two is ~85%) from our own option-chain capture future_ref —
+// close-only bars, source='kotak_capture_derived', never overwriting a SmartAPI bar. --today so it
+// targets the session that just closed and weekdays() gates the correct day. Idempotent; same
+// enable flag as capture. Interim until live GOLD/SILVER ticks arrive via the Neo-WS pipeline.
+Schedule::command('market:derive-candles-from-captures --today')
+    ->weekdays()
+    ->dailyAt('23:52')
+    ->timezone('Asia/Kolkata')
+    ->withoutOverlapping()
+    ->when(fn () => (bool) config('marketdata.capture.enabled'));
+
 // MD-3 Phase 4C/4D: after all markets close (post-MCX), record pattern occurrences with
 // their now-complete forward outcomes so the research archive compounds hands-off. The
 // command is idempotent per (instrument, capture, pattern) and re-patches partial earlier
