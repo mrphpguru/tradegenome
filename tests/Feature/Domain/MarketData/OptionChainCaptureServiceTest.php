@@ -147,6 +147,120 @@ class OptionChainCaptureServiceTest extends TestCase
         $this->assertSame('smartapi', OptionChainCapture::firstOrFail()->source);
     }
 
+    public function test_one_cycle_stamps_one_minute_even_when_chains_straddle_the_boundary(): void
+    {
+        // Regression for the GOLD minute-straddle (live evidence 2026-07-15): chains are fetched
+        // serially, so with both markets open the cycle spanned ~53s and the LAST underlying landed
+        // at :52-:59. A per-chain now() then pushed it into the next minute whenever the cycle
+        // started late, double-booking one minute and emptying its neighbour — GOLD read ~85% while
+        // every capture had succeeded. Here the cycle starts at :55 and each chain burns 20s, so a
+        // per-chain now() would scatter these across three different minutes.
+        config(['marketdata.capture.underlyings' => [
+            ['name' => 'NATURALGAS', 'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx'],
+            ['name' => 'CRUDEOIL',   'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx'],
+            ['name' => 'GOLD',       'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx'],
+        ]]);
+
+        $provider = new class implements ChainCaptureProvider
+        {
+            public function source(): string
+            {
+                return 'kotak';
+            }
+
+            public function captureChain(array $spec): ?CapturedChain
+            {
+                Carbon::setTestNow(Carbon::now()->addSeconds(20));  // serial fetch cost
+
+                return new CapturedChain(
+                    underlying: $spec['name'], segment: $spec['opt'], expiry: '2026-08-05',
+                    futureRef: 100.0, futureOi: 50, atm: 100.0,
+                    rows: [['strike' => 100.0, 'ce_oi' => 11, 'ce_ltp' => 1.0, 'ce_volume' => 2, 'pe_oi' => 22, 'pe_ltp' => 2.0, 'pe_volume' => 3]],
+                    quotedLegs: 2, status: 'ok',
+                );
+            }
+        };
+
+        $registry = new class($provider) extends ChainCaptureProviderRegistry
+        {
+            public function __construct(private readonly ChainCaptureProvider $p) {}
+
+            public function ordered(): array
+            {
+                return [$this->p];
+            }
+        };
+
+        $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder);
+
+        Carbon::setTestNow('2026-07-15 10:00:55');   // cycle starts 5s before the boundary
+        $service->captureAll(force: true, sessionFilter: 'mcx');
+
+        // All three belong to the 10:00 snapshot, though they landed at 10:01:15, 10:01:35, 10:01:55.
+        $stamps = OptionChainCapture::pluck('captured_at')->map(fn ($t) => $t->format('Y-m-d H:i:s'))->unique()->values();
+        $this->assertCount(1, $stamps, 'a cycle must produce exactly one captured_at across all underlyings');
+        $this->assertSame('2026-07-15 10:00:00', $stamps->first());
+        $this->assertSame(3, OptionChainCapture::count());
+
+        Carbon::setTestNow();
+    }
+
+    public function test_recapturing_the_same_minute_replaces_rather_than_duplicating(): void
+    {
+        // Minute-truncated captured_at makes a same-minute repeat (forced manual run alongside the
+        // scheduler) collide on capture_unique, where second-precision never did. It must overwrite
+        // idempotently — not throw, and not double the strike rows.
+        config(['marketdata.capture.underlyings' => [
+            ['name' => 'GOLD', 'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx'],
+        ]]);
+
+        $provider = new class implements ChainCaptureProvider
+        {
+            public int $ref = 100;
+
+            public function source(): string
+            {
+                return 'kotak';
+            }
+
+            public function captureChain(array $spec): ?CapturedChain
+            {
+                return new CapturedChain(
+                    underlying: $spec['name'], segment: $spec['opt'], expiry: '2026-08-05',
+                    futureRef: (float) $this->ref, futureOi: 50, atm: 100.0,
+                    rows: [['strike' => 100.0, 'ce_oi' => 11, 'ce_ltp' => 1.0, 'ce_volume' => 2, 'pe_oi' => 22, 'pe_ltp' => 2.0, 'pe_volume' => 3]],
+                    quotedLegs: 2, status: 'ok',
+                );
+            }
+        };
+
+        $registry = new class($provider) extends ChainCaptureProviderRegistry
+        {
+            public function __construct(private readonly ChainCaptureProvider $p) {}
+
+            public function ordered(): array
+            {
+                return [$this->p];
+            }
+        };
+
+        $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder);
+
+        Carbon::setTestNow('2026-07-15 10:00:10');
+        $service->captureAll(force: true, sessionFilter: 'mcx');
+
+        $provider->ref = 141;
+        Carbon::setTestNow('2026-07-15 10:00:50');   // same minute, later second
+        $service->captureAll(force: true, sessionFilter: 'mcx');
+
+        $this->assertSame(1, OptionChainCapture::count(), 'same-minute re-capture must not create a second row');
+        $capture = OptionChainCapture::with('strikes')->firstOrFail();
+        $this->assertSame(1, $capture->strikes->count(), 'strikes must be replaced, not appended');
+        $this->assertSame('141.0000', $capture->future_ref, 'newest read wins');
+
+        Carbon::setTestNow();
+    }
+
     public function test_session_filter_restricts_the_sweep_to_one_market(): void
     {
         // The scheduler runs NSE and MCX as two concurrent commands so neither serial
