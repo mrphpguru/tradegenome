@@ -36,6 +36,17 @@ final class OptionChainCaptureService
      */
     public function captureAll(bool $force = false, ?string $sessionFilter = null): array
     {
+        // One cycle = one snapshot minute. Stamped ONCE here, at cycle start, and shared by every
+        // underlying in the cycle — never re-read per chain. The chains are fetched serially, so a
+        // per-chain now() made the minute bucket depend on WHERE in the cycle a chain landed: with
+        // both markets live the cycle spans ~53s, so the last underlying (GOLD) landed at :52-:59
+        // and slipped into the next minute whenever the cycle started a few seconds late. That
+        // double-booked one minute and left its neighbour empty — GOLD scored ~85-91% while every
+        // capture had actually succeeded (fail=0). The rows are one simultaneous snapshot of the
+        // board, so they belong to the cycle's minute; truncating makes the bucket deterministic
+        // and independent of both cycle span and start jitter.
+        $cycleAt = CarbonImmutable::now()->startOfMinute();
+
         $results = [];
         foreach (config('marketdata.capture.underlyings', []) as $spec) {
             if ($sessionFilter !== null && $spec['session'] !== $sessionFilter) {
@@ -44,7 +55,7 @@ final class OptionChainCaptureService
             if (! $force && ! $this->session->isOpen($spec['session'])) {
                 continue;
             }
-            $results[] = $this->captureUnderlying($spec);
+            $results[] = $this->captureUnderlying($spec, $cycleAt);
         }
 
         return $results;
@@ -54,9 +65,11 @@ final class OptionChainCaptureService
      * @param  array{name: string, opt: string, fut: array{0: string, 1: string}, session: string}  $spec
      * @return array{underlying: string, status: string, legs: int, strikes: int, source: ?string}
      */
-    public function captureUnderlying(array $spec): array
+    public function captureUnderlying(array $spec, ?CarbonImmutable $cycleAt = null): array
     {
         $name = $spec['name'];
+        // Standalone callers (a one-off manual capture) get their own single-chain cycle.
+        $cycleAt ??= CarbonImmutable::now()->startOfMinute();
 
         foreach ($this->providers->ordered() as $provider) {
             try {
@@ -75,7 +88,7 @@ final class OptionChainCaptureService
                 continue;   // this provider can't fill it — fail over to the next
             }
 
-            $capture = $this->persist($chain, $provider->source());
+            $capture = $this->persist($chain, $provider->source(), $cycleAt);
             // Freeze today's immutable baseline from the first OK capture of the session.
             $this->baseline->ensure($capture->load('strikes'));
 
@@ -89,15 +102,38 @@ final class OptionChainCaptureService
         return ['underlying' => $name, 'status' => 'failed', 'legs' => 0, 'strikes' => 0, 'source' => null];
     }
 
-    private function persist(CapturedChain $chain, string $source): OptionChainCapture
+    private function persist(CapturedChain $chain, string $source, CarbonImmutable $cycleAt): OptionChainCapture
     {
-        $capture = DB::transaction(function () use ($chain, $source) {
-            $capture = OptionChainCapture::create([
-                'underlying' => $chain->underlying, 'exchange' => $chain->segment, 'expiry_date' => $chain->expiry,
-                'captured_at' => CarbonImmutable::now(), 'future_ref' => $chain->futureRef, 'future_oi' => $chain->futureOi,
-                'atm_strike' => $chain->atm, 'leg_count' => $chain->quotedLegs, 'status' => $chain->status, 'source' => $source,
-            ]);
+        $capture = DB::transaction(function () use ($chain, $source, $cycleAt) {
+            // Match the capture_unique tuple by hand rather than via updateOrCreate. Truncating
+            // captured_at to the minute makes a same-minute repeat collide with that unique index
+            // where second-precision never did (a forced manual run alongside the scheduler, or a
+            // cron double-fire), so the write has to be idempotent. updateOrCreate can't do it here:
+            // its WHERE binds expiry_date raw, which matches MySQL's DATE column but not SQLite's
+            // 'Y-m-d H:i:s' storage under the 'date' cast — green in CI, insert-then-throw in prod.
+            // whereDate() normalises on both drivers. The capture is one board at one minute, so the
+            // newest read simply wins.
+            $attributes = [
+                'exchange' => $chain->segment, 'future_ref' => $chain->futureRef, 'future_oi' => $chain->futureOi,
+                'atm_strike' => $chain->atm, 'leg_count' => $chain->quotedLegs, 'status' => $chain->status,
+            ];
 
+            $capture = OptionChainCapture::query()
+                ->where('underlying', $chain->underlying)
+                ->whereDate('expiry_date', $chain->expiry)
+                ->where('captured_at', $cycleAt)
+                ->where('source', $source)
+                ->first();
+
+            $capture
+                ? $capture->fill($attributes)->save()
+                : $capture = OptionChainCapture::create([
+                    'underlying' => $chain->underlying, 'expiry_date' => $chain->expiry,
+                    'captured_at' => $cycleAt, 'source' => $source,
+                ] + $attributes);
+
+            // Replace rather than append — otherwise a same-minute re-capture doubles the strikes.
+            $capture->strikes()->delete();
             $capture->strikes()->createMany($chain->rows);
 
             return $capture;
