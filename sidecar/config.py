@@ -36,4 +36,12 @@ class Config:
     TOTP_SECRET: str | None = _clean(os.environ.get("KOTAK_TOTP_SECRET"))
 
 
+
+    SMART_API_KEY = _clean(os.environ.get("SMART_API_KEY"))
+    SMART_CLIENT_ID = _clean(os.environ.get("SMART_CLIENT_ID"))
+    SMART_PASSWORD = _clean(os.environ.get("SMART_PASSWORD"))
+    SMART_TOTP = _clean(os.environ.get("SMART_TOTP"))
+    SMART_HISTORICAL_API_KEY = _clean(os.environ.get("SMARTAPI_HISTORICAL_API_KEY"))
+
+
 config = Config()
