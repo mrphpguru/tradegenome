@@ -28,14 +28,14 @@ return [
     | until enabled, like capture. The work is driven by the watch_set table.
     */
     'sync' => [
-        'enabled'    => env('MARKETDATA_SYNC_ENABLED', false),
+        'enabled' => env('MARKETDATA_SYNC_ENABLED', false),
         'max_chunks' => env('MARKETDATA_SYNC_MAX_CHUNKS', 6),  // bounded per-run work (flat memory)
         'repair_max' => env('MARKETDATA_REPAIR_MAX', 25),       // gaps attempted per repair run
-        'csv_path'   => env('MARKETDATA_CSV_PATH', storage_path('app/market-data/csv')), // {INSTRUMENT}_{tf}.csv
+        'csv_path' => env('MARKETDATA_CSV_PATH', storage_path('app/market-data/csv')), // {INSTRUMENT}_{tf}.csv
     ],
 
     'capture' => [
-        'enabled'    => env('MARKETDATA_CAPTURE_ENABLED', false),
+        'enabled' => env('MARKETDATA_CAPTURE_ENABLED', false),
         'chunk_size' => env('MARKETDATA_CAPTURE_CHUNK', 50), // legs per sidecar /quotes call
 
         // Forward-capture cadence. The scheduler runs market:capture-chains at this rate and
@@ -47,11 +47,11 @@ return [
         // critical — no EOD bhavcopy net — so it gets a tighter threshold + 'critical' severity.
         // Set webhook_url (Slack/Discord-compatible) to receive pushes; empty = log only.
         'watchdog' => [
-            'enabled'                      => (bool) env('MARKETDATA_WATCHDOG_ENABLED', true),
-            'stale_after_minutes'          => (int) env('MARKETDATA_WATCHDOG_STALE_MIN', 3),
+            'enabled' => (bool) env('MARKETDATA_WATCHDOG_ENABLED', true),
+            'stale_after_minutes' => (int) env('MARKETDATA_WATCHDOG_STALE_MIN', 3),
             'critical_stale_after_minutes' => (int) env('MARKETDATA_WATCHDOG_CRIT_STALE_MIN', 2),
-            'critical_segments'            => ['mcx_fo'],
-            'webhook_url'                  => (string) env('MARKETDATA_WATCHDOG_WEBHOOK', ''),
+            'critical_segments' => ['mcx_fo'],
+            'webhook_url' => (string) env('MARKETDATA_WATCHDOG_WEBHOOK', ''),
         ],
 
         // Tracked underlyings. fut = [segment, instrument_type] for the ATM reference;
@@ -70,6 +70,15 @@ return [
             ['name' => 'FINNIFTY',   'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse'],
             ['name' => 'MIDCPNIFTY', 'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse'],
             ['name' => 'SENSEX',     'opt' => 'bse_fo', 'fut' => ['bse_fo', 'IF'],     'session' => 'nse'],
+
+            // Single-stock F&O. Own session key ('nse_stk') = own scheduled run = own mutex, so
+            // these do NOT extend the index cycle. Staged deliberately: each stock is ~200 legs
+            // (comparable to NIFTY's 202), so all five requested would be +994 legs / +81% on the
+            // NSE cycle — the same overrun that halved capture when GOLD/SILVER were added on
+            // 2026-07-08. RELIANCE + TCS first; add HDFCBANK, ICICIBANK, ADANIENT only once a live
+            // session shows the nse_stk cycle has headroom under the 60s cadence.
+            ['name' => 'RELIANCE',   'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTSTK'], 'session' => 'nse_stk'],
+            ['name' => 'TCS',        'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTSTK'], 'session' => 'nse_stk'],
         ],
     ],
 
@@ -108,7 +117,7 @@ return [
             // index profile; only commodities and any future per-symbol tuning live here.
             'symbols' => [
                 'NATURALGAS' => ['m' => 0.05, 'm_max' => 0.10, 'min_side' => 6, 'theta_defend' => 0.40, 'theta_cover' => 0.40],
-                'CRUDEOIL'   => ['m' => 0.05, 'm_max' => 0.08, 'min_side' => 4, 'theta_defend' => 0.40, 'theta_cover' => 0.40],
+                'CRUDEOIL' => ['m' => 0.05, 'm_max' => 0.08, 'min_side' => 4, 'theta_defend' => 0.40, 'theta_cover' => 0.40],
             ],
         ],
 
@@ -155,7 +164,7 @@ return [
     | sets the time-to-expiry; commodities settle late, indices at 15:30.
     */
     'greeks' => [
-        'risk_free_rate'    => (float) env('MARKETDATA_RISK_FREE_RATE', 0.065),
+        'risk_free_rate' => (float) env('MARKETDATA_RISK_FREE_RATE', 0.065),
         'min_year_fraction' => 1e-5,
         'expiry_close' => [
             'nse_fo' => '15:30',

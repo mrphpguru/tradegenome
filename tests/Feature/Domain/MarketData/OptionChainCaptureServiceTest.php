@@ -14,6 +14,7 @@ use App\Domain\MarketData\Services\ChainCaptureProviderRegistry;
 use App\Domain\MarketData\Services\DailyBaselineRecorder;
 use App\Domain\MarketData\Services\MarketSession;
 use App\Domain\MarketData\Services\OptionChainCaptureService;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
@@ -259,6 +260,78 @@ class OptionChainCaptureServiceTest extends TestCase
         $this->assertSame('141.0000', $capture->future_ref, 'newest read wins');
 
         Carbon::setTestNow();
+    }
+
+    public function test_single_stock_session_sweeps_independently_of_the_index_cycle(): void
+    {
+        // nse_stk exists so single-stock F&O captures as its own scheduled run. Each stock is
+        // ~200 legs (RELIANCE 208, TCS 206 — comparable to NIFTY's 202), so folding them into
+        // 'nse' would push that serial cycle past the 60s cadence and withoutOverlapping would
+        // drop every other minute — the 2026-07-08 GOLD/SILVER overrun. The guarantee under test
+        // is isolation: a nse_stk sweep must never touch an index underlying, and vice versa.
+        config(['marketdata.capture.underlyings' => [
+            ['name' => 'NIFTY',    'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse'],
+            ['name' => 'RELIANCE', 'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTSTK'], 'session' => 'nse_stk'],
+            ['name' => 'TCS',      'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTSTK'], 'session' => 'nse_stk'],
+            ['name' => 'GOLD',     'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx'],
+        ]]);
+
+        $provider = new class implements ChainCaptureProvider
+        {
+            public function source(): string
+            {
+                return 'kotak';
+            }
+
+            public function captureChain(array $spec): ?CapturedChain
+            {
+                return new CapturedChain(
+                    underlying: $spec['name'], segment: $spec['opt'], expiry: '2026-07-28',
+                    futureRef: 100.0, futureOi: 50, atm: 100.0,
+                    rows: [['strike' => 100.0, 'ce_oi' => 11, 'ce_ltp' => 1.0, 'ce_volume' => 2, 'pe_oi' => 22, 'pe_ltp' => 2.0, 'pe_volume' => 3]],
+                    quotedLegs: 2, status: 'ok',
+                );
+            }
+        };
+
+        $registry = new class($provider) extends ChainCaptureProviderRegistry
+        {
+            public function __construct(private readonly ChainCaptureProvider $p) {}
+
+            public function ordered(): array
+            {
+                return [$this->p];
+            }
+        };
+
+        $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder);
+
+        Carbon::setTestNow('2026-07-16 10:00:00');
+        $stk = $service->captureAll(force: true, sessionFilter: 'nse_stk');
+        $this->assertSame(['RELIANCE', 'TCS'], array_column($stk, 'underlying'));
+
+        Carbon::setTestNow('2026-07-16 10:01:00');
+        $idx = $service->captureAll(force: true, sessionFilter: 'nse');
+        $this->assertSame(['NIFTY'], array_column($idx, 'underlying'), 'the index run must not pick up stocks');
+
+        Carbon::setTestNow();
+    }
+
+    public function test_single_stock_session_is_open_on_nse_index_hours(): void
+    {
+        // nse_stk shares the NSE clock; a new session key silently missing from MarketSession::WINDOWS
+        // would return isOpen=false forever and capture nothing without erroring.
+        $session = new MarketSession;
+
+        $mid = CarbonImmutable::parse('2026-07-16 12:00:00', 'Asia/Kolkata');   // Thursday, mid-session
+        $this->assertTrue($session->isOpen('nse_stk', $mid));
+        $this->assertSame($session->sessionMinutes('nse'), $session->sessionMinutes('nse_stk'));
+
+        $preOpen = CarbonImmutable::parse('2026-07-16 09:00:00', 'Asia/Kolkata');
+        $this->assertFalse($session->isOpen('nse_stk', $preOpen), 'stocks must not capture before the 09:15 bell');
+
+        $weekend = CarbonImmutable::parse('2026-07-18 12:00:00', 'Asia/Kolkata');   // Saturday
+        $this->assertFalse($session->isOpen('nse_stk', $weekend));
     }
 
     public function test_session_filter_restricts_the_sweep_to_one_market(): void

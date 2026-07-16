@@ -14,6 +14,12 @@ final class MarketSession
 {
     private const WINDOWS = [
         'nse' => ['09:15', '15:30'],
+        // Same clock as 'nse' — a SEPARATE key only so single-stock F&O captures as its own
+        // scheduled run. The capture cycle is serial, so the key is the unit of concurrency:
+        // ~200 legs per stock would otherwise push the index cycle (~39s of a 60s cadence)
+        // past the bell, and withoutOverlapping then drops every other minute. Distinct
+        // command string = distinct mutex = runs alongside 'nse' instead of extending it.
+        'nse_stk' => ['09:15', '15:30'],
         'mcx' => ['09:00', '23:30'],
         'cds' => ['09:00', '17:00'], // currency derivatives
     ];
