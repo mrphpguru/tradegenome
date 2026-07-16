@@ -116,6 +116,37 @@ class OptionStructureReplayTest extends TestCase
         $this->assertStringContainsString('81,000', $cross->sentence);
     }
 
+    public function test_atm_hovering_one_strike_each_way_is_not_narrated(): void
+    {
+        // Spot sits on the 77500/77600 boundary; ATM ticks 77500↔77600 for four minutes. A single
+        // one-strike oscillation is below the net-move bar — the analyst must not announce each tick.
+        $walls = [77000 => ['pe' => 400000, 'ce' => 50000], 78000 => ['pe' => 50000, 'ce' => 400000]];
+        $this->minute('09:15:00', 77550, 77500, $walls);
+        $this->minute('09:16:00', 77560, 77600, $walls);
+        $this->minute('09:17:00', 77545, 77500, $walls);
+        $this->minute('09:18:00', 77565, 77600, $walls);
+
+        $result = (new OptionStructureReplay)->forSession('SENSEX', '2026-07-16');
+        $atm = collect($result->utterances)->where('event', 'atm_shift');
+
+        $this->assertCount(0, $atm, 'a one-strike ATM hover must stay silent');
+    }
+
+    public function test_spot_jittering_across_a_wall_reports_once_not_every_tick(): void
+    {
+        // Establish the call wall with spot below it, then jitter spot within a few points of 78000.
+        $walls = [77000 => ['pe' => 400000, 'ce' => 50000], 78000 => ['pe' => 50000, 'ce' => 400000]];
+        $this->minute('09:15:00', 77600, 77600, $walls);
+        $this->minute('09:16:00', 78010, 78000, $walls);   // barely over — inside the buffer band
+        $this->minute('09:17:00', 77990, 78000, $walls);
+        $this->minute('09:18:00', 78015, 78000, $walls);
+
+        $result = (new OptionStructureReplay)->forSession('SENSEX', '2026-07-16');
+        $crosses = collect($result->utterances)->where('event', 'spot_cross_call');
+
+        $this->assertLessThanOrEqual(1, $crosses->count(), 'a sub-buffer wiggle must not re-announce each tick');
+    }
+
     public function test_the_fullest_capture_wins_when_a_minute_has_two_sources(): void
     {
         // Same minute, two sources: the thin SmartAPI row must not shadow the full Kotak one.

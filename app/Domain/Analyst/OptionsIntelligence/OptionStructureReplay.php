@@ -30,6 +30,12 @@ final class OptionStructureReplay
     public function __construct(
         private readonly float $leadMarginPct = 5.0,
         private readonly int $minWallOi = 0,
+        // ATM ticks one strike each way as spot hovers on a boundary; a senior analyst does not
+        // narrate that. Only a NET move past this fraction of spot (~2 strikes) is worth saying.
+        private readonly float $atmMovePct = 0.2,
+        // Spot wiggles a few points across a wall repeatedly; require it to CLEAR the wall by this
+        // fraction of spot before the cross counts, so a boundary jitter fires once, not five times.
+        private readonly float $crossBufferPct = 0.1,
     ) {}
 
     public function forSession(string $underlying, string $date): SessionReplayResult
@@ -183,39 +189,43 @@ final class OptionStructureReplay
             }
         }
 
-        // --- ATM shifted a strike ---
-        if ($snap->atm !== null && $snap->atm !== $said['atm']) {
-            if ($said['atm'] !== null) {
+        // --- ATM made a net move (not a one-strike hover) ---
+        if ($snap->atm !== null) {
+            if ($said['atm'] === null) {
+                $said['atm'] = $snap->atm;   // establish silently
+            } elseif (abs($snap->atm - $said['atm']) >= $this->atmMovePct / 100 * ($snap->spot ?? $snap->atm)) {
                 $out[] = new AnalystUtterance($snap->at, 'atm_shift',
                     sprintf('ATM shifted to %s%s.', $this->strike($snap->atm), $snap->spot !== null ? ' (spot '.$this->strike($snap->spot).')' : ''),
                     array_values(array_filter([
                         'ATM '.$this->strike($said['atm']).' → '.$this->strike($snap->atm),
                         $snap->spot !== null ? 'Spot '.$this->strike($snap->spot) : null,
                     ])));
+                $said['atm'] = $snap->atm;   // measure the next move from what was last SAID
             }
-            $said['atm'] = $snap->atm;
         }
 
-        // --- Spot crossed the dominant put wall it had been on one side of ---
+        // --- Spot cleared the dominant put wall (buffered, so a boundary wiggle fires once) ---
         if ($snap->spot !== null && $said['put_leader'] !== null) {
-            $side = $this->side($snap->spot, $said['put_leader']);
-            if ($said['spot_vs_put'] !== null && $side !== $said['spot_vs_put']) {
-                $out[] = new AnalystUtterance($snap->at, 'spot_cross_put',
-                    sprintf('Spot crossed %s the %s put wall (spot %s).', $side, $this->strike($said['put_leader']), $this->strike($snap->spot)),
-                    ['Spot '.$this->strike($snap->spot), 'Put wall '.$this->strike($said['put_leader'])]);
+            if ($side = $this->clearedSide($snap->spot, $said['put_leader'])) {
+                if ($said['spot_vs_put'] !== null && $side !== $said['spot_vs_put']) {
+                    $out[] = new AnalystUtterance($snap->at, 'spot_cross_put',
+                        sprintf('Spot crossed %s the %s put wall (spot %s).', $side, $this->strike($said['put_leader']), $this->strike($snap->spot)),
+                        ['Spot '.$this->strike($snap->spot), 'Put wall '.$this->strike($said['put_leader'])]);
+                }
+                $said['spot_vs_put'] = $side;
             }
-            $said['spot_vs_put'] = $side;
         }
 
-        // --- Spot crossed the dominant call wall ---
+        // --- Spot cleared the dominant call wall ---
         if ($snap->spot !== null && $said['call_leader'] !== null) {
-            $side = $this->side($snap->spot, $said['call_leader']);
-            if ($said['spot_vs_call'] !== null && $side !== $said['spot_vs_call']) {
-                $out[] = new AnalystUtterance($snap->at, 'spot_cross_call',
-                    sprintf('Spot crossed %s the %s call wall (spot %s).', $side, $this->strike($said['call_leader']), $this->strike($snap->spot)),
-                    ['Spot '.$this->strike($snap->spot), 'Call wall '.$this->strike($said['call_leader'])]);
+            if ($side = $this->clearedSide($snap->spot, $said['call_leader'])) {
+                if ($said['spot_vs_call'] !== null && $side !== $said['spot_vs_call']) {
+                    $out[] = new AnalystUtterance($snap->at, 'spot_cross_call',
+                        sprintf('Spot crossed %s the %s call wall (spot %s).', $side, $this->strike($said['call_leader']), $this->strike($snap->spot)),
+                        ['Spot '.$this->strike($snap->spot), 'Call wall '.$this->strike($said['call_leader'])]);
+                }
+                $said['spot_vs_call'] = $side;
             }
-            $said['spot_vs_call'] = $side;
         }
 
         return $out;
@@ -253,6 +263,24 @@ final class OptionStructureReplay
         }
 
         return $spot < $strike ? 'below' : 'above';
+    }
+
+    /**
+     * Which side of a wall spot has definitively CLEARED, or null while it sits within the buffer
+     * band around the wall. The band gives the cross hysteresis so a few-point jitter across the
+     * strike does not re-announce every minute.
+     */
+    private function clearedSide(float $spot, float $strike): ?string
+    {
+        $buffer = $this->crossBufferPct / 100 * $spot;
+        if ($spot > $strike + $buffer) {
+            return 'above';
+        }
+        if ($spot < $strike - $buffer) {
+            return 'below';
+        }
+
+        return null;
     }
 
     private function strike(float $value): string
