@@ -38,6 +38,13 @@ return [
         'enabled' => env('MARKETDATA_CAPTURE_ENABLED', false),
         'chunk_size' => env('MARKETDATA_CAPTURE_CHUNK', 50), // legs per sidecar /quotes call
 
+        // Fault isolation for a large chain: after the first /quotes chunk has returned, this many
+        // consecutive chunk timeouts are tolerated (those legs skipped, chain persisted as partial)
+        // before we stop quoting the rest. A timeout on the FIRST chunk still fails over to the next
+        // provider immediately. Keeps a Kotak partial (fuller than the SmartAPI failover universe)
+        // and caps how long one underlying can stall the per-session cycle.
+        'chunk_failure_limit' => (int) env('MARKETDATA_CAPTURE_CHUNK_FAIL_LIMIT', 2),
+
         // Forward-capture cadence. The scheduler runs market:capture-chains at this rate and
         // the completeness scorer derives expected slots from it — keep them in lockstep.
         'cadence_minutes' => (int) env('MARKETDATA_CAPTURE_CADENCE_MIN', 1),
