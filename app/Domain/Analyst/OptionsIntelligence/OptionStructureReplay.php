@@ -1,0 +1,277 @@
+<?php
+
+namespace App\Domain\Analyst\OptionsIntelligence;
+
+use App\Domain\Analyst\OptionsIntelligence\DTOs\AnalystUtterance;
+use App\Domain\Analyst\OptionsIntelligence\DTOs\SessionReplayResult;
+use App\Domain\Analyst\OptionsIntelligence\DTOs\StructureSnapshot;
+use App\Domain\MarketData\Models\OptionChainCapture;
+use App\Domain\MarketData\Models\OptionChainStrike;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
+
+/**
+ * The Options Intelligence Analyst, replaying one real session minute by minute
+ * (docs/option-chain-int-analyst/OIA_PRODUCT_BACKLOG.md — stories OIA-1..4 as a read-only slice).
+ *
+ * Runs the firm cognition loop over the warehouse: Observe (each captured minute) → Remember
+ * (the last spoken structure) → Compare → Judge Importance (the salience bar) → Speak (one
+ * evidenced delta) — and stays SILENT on every minute that does not clear the bar. It writes
+ * nothing and predicts nothing; it only reports what changed, with the numbers behind it.
+ *
+ * The bar lives in two tunables so it can be calibrated against real sessions before it is ever
+ * wired live: a new OI leader must lead the incumbent by at least $leadMarginPct (a photo-finish
+ * is not worth interrupting for), and walls below $minWallOi are ignored as noise.
+ */
+final class OptionStructureReplay
+{
+    private const TOP_N = 4;
+
+    public function __construct(
+        private readonly float $leadMarginPct = 5.0,
+        private readonly int $minWallOi = 0,
+    ) {}
+
+    public function forSession(string $underlying, string $date): SessionReplayResult
+    {
+        $snapshots = $this->observe($underlying, $date);
+
+        $utterances = $this->think($snapshots);
+
+        return new SessionReplayResult(
+            underlying: $underlying,
+            date: $date,
+            minutesObserved: $snapshots->count(),
+            firstAt: $snapshots->first()?->at,
+            lastAt: $snapshots->last()?->at,
+            utterances: $utterances,
+        );
+    }
+
+    /**
+     * Observe + Remember: one structure snapshot per captured minute, chronological. One row per
+     * minute — the fullest live capture (highest leg_count) wins when a minute has both a Kotak and
+     * a SmartAPI row; the EOD bhavcopy row is excluded (it is settlement data, not an intraday tick).
+     *
+     * @return Collection<int, StructureSnapshot>
+     */
+    private function observe(string $underlying, string $date): Collection
+    {
+        $captures = OptionChainCapture::query()
+            ->where('underlying', $underlying)
+            ->whereDate('captured_at', $date)
+            ->whereIn('source', ['kotak', 'smartapi'])
+            ->orderBy('captured_at')
+            ->orderByDesc('leg_count')
+            ->get(['id', 'captured_at', 'future_ref', 'atm_strike']);
+
+        $perMinute = $captures
+            ->groupBy(fn (OptionChainCapture $c) => $c->captured_at->format('Y-m-d H:i'))
+            ->map(fn (Collection $rows) => $rows->first());
+
+        $strikesByCapture = OptionChainStrike::query()
+            ->whereIn('capture_id', $perMinute->pluck('id'))
+            ->get(['capture_id', 'strike', 'ce_oi', 'pe_oi'])
+            ->groupBy('capture_id');
+
+        return $perMinute
+            ->values()
+            ->map(fn (OptionChainCapture $c) => $this->snapshot($c, $strikesByCapture->get($c->id) ?? collect()));
+    }
+
+    /** @param  Collection<int, OptionChainStrike>  $strikes */
+    private function snapshot(OptionChainCapture $capture, Collection $strikes): StructureSnapshot
+    {
+        $putWalls = $this->rankWalls($strikes, 'pe_oi');
+        $callWalls = $this->rankWalls($strikes, 'ce_oi');
+
+        return new StructureSnapshot(
+            at: CarbonImmutable::parse($capture->captured_at),
+            spot: $capture->future_ref !== null ? (float) $capture->future_ref : null,
+            atm: $capture->atm_strike !== null ? (float) $capture->atm_strike : null,
+            putWalls: $putWalls,
+            callWalls: $callWalls,
+        );
+    }
+
+    /**
+     * @param  Collection<int, OptionChainStrike>  $strikes
+     * @return list<array{strike: float, oi: int}>
+     */
+    private function rankWalls(Collection $strikes, string $oiColumn): array
+    {
+        return $strikes
+            ->map(fn (OptionChainStrike $s) => ['strike' => (float) $s->strike, 'oi' => (int) $s->{$oiColumn}])
+            ->filter(fn (array $w) => $w['oi'] >= $this->minWallOi && $w['oi'] > 0)
+            ->sortByDesc('oi')
+            ->take(self::TOP_N)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Compare → Judge → Speak. Walks the snapshots holding only what it last SAID (not merely what
+     * it last saw), so a standing condition is never re-announced and a flicker below the margin
+     * stays silent.
+     *
+     * @param  Collection<int, StructureSnapshot>  $snapshots
+     * @return list<AnalystUtterance>
+     */
+    private function think(Collection $snapshots): array
+    {
+        $said = [
+            'put_leader' => null,   // last announced dominant put strike
+            'call_leader' => null,  // last announced dominant call strike
+            'atm' => null,          // last announced ATM
+            'spot_vs_put' => null,  // 'above' | 'below' the announced put leader
+            'spot_vs_call' => null, // 'above' | 'below' the announced call leader
+        ];
+        $utterances = [];
+
+        foreach ($snapshots as $snap) {
+            foreach ($this->detect($snap, $said) as $u) {
+                $utterances[] = $u;
+            }
+        }
+
+        return $utterances;
+    }
+
+    /**
+     * @param  array<string, mixed>  $said  mutated in place as the analyst commits to what it says
+     * @return list<AnalystUtterance>
+     */
+    private function detect(StructureSnapshot $snap, array &$said): array
+    {
+        $out = [];
+        $put = $snap->putLeader();
+        $call = $snap->callLeader();
+
+        // --- Dominant put wall changed (leads the incumbent by more than the margin) ---
+        if ($put && $put['strike'] !== $said['put_leader']) {
+            $prevOi = $this->oiAt($snap->putWalls, $said['put_leader']);
+            if ($this->leadsByMargin($put['oi'], $prevOi)) {
+                $out[] = new AnalystUtterance($snap->at, 'put_wall_change',
+                    $said['put_leader'] === null
+                        ? sprintf('Highest put OI is at %s (PE OI %s).', $this->strike($put['strike']), $this->oi($put['oi']))
+                        : sprintf('Highest put OI moved to %s, overtaking %s (PE OI %s vs %s).',
+                            $this->strike($put['strike']), $this->strike($said['put_leader']), $this->oi($put['oi']), $this->oi($prevOi)),
+                    array_values(array_filter([
+                        'New leader '.$this->strike($put['strike']).' PE OI '.$this->oi($put['oi']),
+                        $said['put_leader'] !== null ? 'Prior leader '.$this->strike($said['put_leader']).' PE OI '.$this->oi($prevOi) : null,
+                    ])));
+                $said['put_leader'] = $put['strike'];
+                $said['spot_vs_put'] = $this->side($snap->spot, $put['strike']);
+            }
+        }
+
+        // --- Dominant call wall changed ---
+        if ($call && $call['strike'] !== $said['call_leader']) {
+            $prevOi = $this->oiAt($snap->callWalls, $said['call_leader']);
+            if ($this->leadsByMargin($call['oi'], $prevOi)) {
+                $out[] = new AnalystUtterance($snap->at, 'call_wall_change',
+                    $said['call_leader'] === null
+                        ? sprintf('Highest call OI is at %s (CE OI %s).', $this->strike($call['strike']), $this->oi($call['oi']))
+                        : sprintf('Highest call OI moved to %s, overtaking %s (CE OI %s vs %s).',
+                            $this->strike($call['strike']), $this->strike($said['call_leader']), $this->oi($call['oi']), $this->oi($prevOi)),
+                    array_values(array_filter([
+                        'New leader '.$this->strike($call['strike']).' CE OI '.$this->oi($call['oi']),
+                        $said['call_leader'] !== null ? 'Prior leader '.$this->strike($said['call_leader']).' CE OI '.$this->oi($prevOi) : null,
+                    ])));
+                $said['call_leader'] = $call['strike'];
+                $said['spot_vs_call'] = $this->side($snap->spot, $call['strike']);
+            }
+        }
+
+        // --- ATM shifted a strike ---
+        if ($snap->atm !== null && $snap->atm !== $said['atm']) {
+            if ($said['atm'] !== null) {
+                $out[] = new AnalystUtterance($snap->at, 'atm_shift',
+                    sprintf('ATM shifted to %s%s.', $this->strike($snap->atm), $snap->spot !== null ? ' (spot '.$this->strike($snap->spot).')' : ''),
+                    array_values(array_filter([
+                        'ATM '.$this->strike($said['atm']).' → '.$this->strike($snap->atm),
+                        $snap->spot !== null ? 'Spot '.$this->strike($snap->spot) : null,
+                    ])));
+            }
+            $said['atm'] = $snap->atm;
+        }
+
+        // --- Spot crossed the dominant put wall it had been on one side of ---
+        if ($snap->spot !== null && $said['put_leader'] !== null) {
+            $side = $this->side($snap->spot, $said['put_leader']);
+            if ($said['spot_vs_put'] !== null && $side !== $said['spot_vs_put']) {
+                $out[] = new AnalystUtterance($snap->at, 'spot_cross_put',
+                    sprintf('Spot crossed %s the %s put wall (spot %s).', $side, $this->strike($said['put_leader']), $this->strike($snap->spot)),
+                    ['Spot '.$this->strike($snap->spot), 'Put wall '.$this->strike($said['put_leader'])]);
+            }
+            $said['spot_vs_put'] = $side;
+        }
+
+        // --- Spot crossed the dominant call wall ---
+        if ($snap->spot !== null && $said['call_leader'] !== null) {
+            $side = $this->side($snap->spot, $said['call_leader']);
+            if ($said['spot_vs_call'] !== null && $side !== $said['spot_vs_call']) {
+                $out[] = new AnalystUtterance($snap->at, 'spot_cross_call',
+                    sprintf('Spot crossed %s the %s call wall (spot %s).', $side, $this->strike($said['call_leader']), $this->strike($snap->spot)),
+                    ['Spot '.$this->strike($snap->spot), 'Call wall '.$this->strike($said['call_leader'])]);
+            }
+            $said['spot_vs_call'] = $side;
+        }
+
+        return $out;
+    }
+
+    /** A new leader is worth mentioning only if it leads the incumbent by more than the margin. */
+    private function leadsByMargin(int $newOi, ?int $prevOi): bool
+    {
+        if ($prevOi === null || $prevOi <= 0) {
+            return true;   // first observation, or the incumbent has no OI at this snapshot
+        }
+
+        return $newOi >= $prevOi * (1 + $this->leadMarginPct / 100);
+    }
+
+    /** @param  list<array{strike: float, oi: int}>  $walls */
+    private function oiAt(array $walls, ?float $strike): ?int
+    {
+        if ($strike === null) {
+            return null;
+        }
+        foreach ($walls as $w) {
+            if ($w['strike'] === $strike) {
+                return $w['oi'];
+            }
+        }
+
+        return null;
+    }
+
+    private function side(?float $spot, float $strike): ?string
+    {
+        if ($spot === null) {
+            return null;
+        }
+
+        return $spot < $strike ? 'below' : 'above';
+    }
+
+    private function strike(float $value): string
+    {
+        return rtrim(rtrim(number_format($value, 2, '.', ','), '0'), '.');
+    }
+
+    private function oi(?int $value): string
+    {
+        if ($value === null) {
+            return '—';
+        }
+        if ($value >= 100000) {
+            return number_format($value / 100000, 2).'L';
+        }
+        if ($value >= 1000) {
+            return number_format($value / 1000, 1).'K';
+        }
+
+        return (string) $value;
+    }
+}

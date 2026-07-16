@@ -1,0 +1,144 @@
+<?php
+
+namespace Tests\Feature\Domain\Analyst;
+
+use App\Domain\Analyst\OptionsIntelligence\OptionStructureReplay;
+use App\Domain\MarketData\Models\OptionChainCapture;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class OptionStructureReplayTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /**
+     * Persist one captured minute with the given per-strike PE/CE OI.
+     *
+     * @param  array<int|float, array{pe: int, ce: int}>  $strikes
+     */
+    private function minute(string $time, float $spot, float $atm, array $strikes): void
+    {
+        $capture = OptionChainCapture::create([
+            'underlying' => 'SENSEX', 'exchange' => 'bse_fo', 'expiry_date' => '2026-07-16',
+            'captured_at' => "2026-07-16 {$time}", 'future_ref' => $spot, 'atm_strike' => $atm,
+            'leg_count' => count($strikes) * 2, 'status' => 'ok', 'source' => 'kotak',
+        ]);
+        foreach ($strikes as $strike => $oi) {
+            $capture->strikes()->create([
+                'strike' => $strike, 'ce_oi' => $oi['ce'], 'pe_oi' => $oi['pe'],
+                'ce_ltp' => 10, 'pe_ltp' => 10, 'ce_volume' => 0, 'pe_volume' => 0,
+            ]);
+        }
+    }
+
+    public function test_it_stays_silent_when_structure_does_not_change(): void
+    {
+        // Same leaders three minutes running: it speaks once (first observation), then nothing.
+        foreach (['09:15:00', '09:16:00', '09:17:00'] as $t) {
+            $this->minute($t, 81480, 81500, [
+                81000 => ['pe' => 120000, 'ce' => 40000],
+                82000 => ['pe' => 30000, 'ce' => 110000],
+            ]);
+        }
+
+        $result = (new OptionStructureReplay)->forSession('SENSEX', '2026-07-16');
+
+        $this->assertSame(3, $result->minutesObserved);
+        // First minute establishes both leaders (2 utterances), then two silent minutes.
+        $this->assertSame(2, $result->spokenCount());
+        $this->assertSame(1, $result->silentMinutes());
+    }
+
+    public function test_it_speaks_when_the_dominant_put_wall_changes(): void
+    {
+        $this->minute('09:15:00', 81480, 81500, [
+            81000 => ['pe' => 120000, 'ce' => 40000],
+            82000 => ['pe' => 30000, 'ce' => 110000],
+        ]);
+        // 80500 overtakes 81000 as the highest PE OI, by well over the 5% margin.
+        $this->minute('10:30:00', 81450, 81500, [
+            81000 => ['pe' => 120000, 'ce' => 40000],
+            80500 => ['pe' => 160000, 'ce' => 20000],
+            82000 => ['pe' => 30000, 'ce' => 110000],
+        ]);
+
+        $result = (new OptionStructureReplay)->forSession('SENSEX', '2026-07-16');
+        $events = array_map(fn ($u) => $u->event, $result->utterances);
+
+        $this->assertContains('put_wall_change', $events);
+        // The first put_wall_change is the 09:15 establishing line; the overtaking is the later one.
+        $change = collect($result->utterances)->where('event', 'put_wall_change')->last();
+        $this->assertStringContainsString('80,500', $change->sentence);
+        $this->assertStringContainsString('overtaking 81,000', $change->sentence);
+        $this->assertNotEmpty($change->evidence);
+    }
+
+    public function test_a_photo_finish_below_the_margin_stays_silent(): void
+    {
+        $this->minute('09:15:00', 81480, 81500, [
+            81000 => ['pe' => 120000, 'ce' => 40000],
+            80500 => ['pe' => 118000, 'ce' => 20000],
+            82000 => ['pe' => 30000, 'ce' => 110000],
+        ]);
+        // 80500 nudges ahead by ~1% — under the 5% margin, so no interruption.
+        $this->minute('09:16:00', 81480, 81500, [
+            81000 => ['pe' => 120000, 'ce' => 40000],
+            80500 => ['pe' => 121000, 'ce' => 20000],
+            82000 => ['pe' => 30000, 'ce' => 110000],
+        ]);
+
+        $result = (new OptionStructureReplay)->forSession('SENSEX', '2026-07-16');
+        $putChanges = collect($result->utterances)
+            ->where('event', 'put_wall_change')
+            ->where('at.timestamp', '>', now()->parse('2026-07-16 09:15:30')->timestamp);
+
+        $this->assertCount(0, $putChanges, 'a sub-margin lead change must not be announced');
+    }
+
+    public function test_it_reports_spot_crossing_the_put_wall(): void
+    {
+        // Spot above the 81000 put wall…
+        $this->minute('09:15:00', 81480, 81500, [
+            81000 => ['pe' => 120000, 'ce' => 40000],
+            82000 => ['pe' => 30000, 'ce' => 110000],
+        ]);
+        // …then spot drops below it.
+        $this->minute('13:00:00', 80900, 81000, [
+            81000 => ['pe' => 120000, 'ce' => 40000],
+            82000 => ['pe' => 30000, 'ce' => 110000],
+        ]);
+
+        $result = (new OptionStructureReplay)->forSession('SENSEX', '2026-07-16');
+        $cross = collect($result->utterances)->firstWhere('event', 'spot_cross_put');
+
+        $this->assertNotNull($cross);
+        $this->assertStringContainsString('below', $cross->sentence);
+        $this->assertStringContainsString('81,000', $cross->sentence);
+    }
+
+    public function test_the_fullest_capture_wins_when_a_minute_has_two_sources(): void
+    {
+        // Same minute, two sources: the thin SmartAPI row must not shadow the full Kotak one.
+        $kotak = OptionChainCapture::create([
+            'underlying' => 'SENSEX', 'exchange' => 'bse_fo', 'expiry_date' => '2026-07-16',
+            'captured_at' => '2026-07-16 09:15:00', 'future_ref' => 81480, 'atm_strike' => 81500,
+            'leg_count' => 4, 'status' => 'ok', 'source' => 'kotak',
+        ]);
+        $kotak->strikes()->createMany([
+            ['strike' => 81000, 'pe_oi' => 120000, 'ce_oi' => 40000, 'ce_ltp' => 1, 'pe_ltp' => 1, 'ce_volume' => 0, 'pe_volume' => 0],
+            ['strike' => 82000, 'pe_oi' => 30000, 'ce_oi' => 110000, 'ce_ltp' => 1, 'pe_ltp' => 1, 'ce_volume' => 0, 'pe_volume' => 0],
+        ]);
+        $thin = OptionChainCapture::create([
+            'underlying' => 'SENSEX', 'exchange' => 'bse_fo', 'expiry_date' => '2026-07-16',
+            'captured_at' => '2026-07-16 09:15:00', 'future_ref' => 81480, 'atm_strike' => 81500,
+            'leg_count' => 2, 'status' => 'ok', 'source' => 'smartapi',
+        ]);
+        $thin->strikes()->create(['strike' => 79000, 'pe_oi' => 999999, 'ce_oi' => 0, 'ce_ltp' => 1, 'pe_ltp' => 1, 'ce_volume' => 0, 'pe_volume' => 0]);
+
+        $result = (new OptionStructureReplay)->forSession('SENSEX', '2026-07-16');
+
+        $this->assertSame(1, $result->minutesObserved);
+        $put = collect($result->utterances)->firstWhere('event', 'put_wall_change');
+        $this->assertStringContainsString('81,000', $put->sentence, 'the full Kotak capture should drive the read, not the thin SmartAPI one');
+    }
+}
