@@ -4,6 +4,7 @@ namespace App\Livewire\Analyst;
 
 use App\Domain\Analyst\OptionsIntelligence\OptionStructureReplay;
 use App\Domain\MarketData\Models\OptionChainCapture;
+use App\Domain\MarketData\Services\MarketSession;
 use Illuminate\Support\Carbon;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -51,13 +52,29 @@ class OptionsIntelligenceAnalyst extends Component
     }
 
     /**
-     * Whether the selected date is the current IST trading day. When it is, the page polls so new
-     * captures surface on their own — the replay of "today" becomes a live tape (1-minute delayed,
-     * the capture cadence). On any past date it stays a static replay.
+     * Live only when the selected date is today (IST) AND this underlying's market is currently
+     * open — not merely because the date is today. 'live' polls; 'closed' is today after the bell;
+     * 'replay' is any past date.
      */
-    public function isLive(): bool
+    public function status(): string
     {
-        return $this->date === now('Asia/Kolkata')->toDateString();
+        if ($this->date !== now('Asia/Kolkata')->toDateString()) {
+            return 'replay';
+        }
+
+        return app(MarketSession::class)->isOpen($this->sessionKey()) ? 'live' : 'closed';
+    }
+
+    /** The market-hours window key for the selected underlying (nse | nse_stk | mcx). */
+    private function sessionKey(): string
+    {
+        foreach (config('marketdata.capture.underlyings', []) as $u) {
+            if (($u['name'] ?? null) === $this->underlying) {
+                return $u['session'] ?? 'nse';
+            }
+        }
+
+        return 'nse';
     }
 
     public function render(OptionStructureReplay $analyst)
@@ -69,7 +86,7 @@ class OptionsIntelligenceAnalyst extends Component
         return view('livewire.analyst.options-intelligence-analyst', [
             'result' => $result,
             'underlyings' => $this->underlyings(),
-            'isLive' => $this->isLive(),
+            'status' => $this->status(),
         ]);
     }
 }
