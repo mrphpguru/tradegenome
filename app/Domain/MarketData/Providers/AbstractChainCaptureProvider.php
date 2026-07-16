@@ -33,7 +33,8 @@ abstract class AbstractChainCaptureProvider implements ChainCaptureProvider
         $canonicalSegment = $spec['opt'];
         $exchange = $this->exchangeFor($canonicalSegment);
 
-        $expiry = $this->nearestExpiry($name, $exchange);
+        // A specific expiry may be injected by the service (multi-expiry capture); otherwise nearest.
+        $expiry = $spec['expiry'] ?? $this->nearestExpiry($name, $exchange);
         if ($expiry === null) {
             return null;
         }
@@ -75,6 +76,27 @@ abstract class AbstractChainCaptureProvider implements ChainCaptureProvider
             ->whereNotNull('option_type')->whereNotNull('expiry_date')
             ->whereDate('expiry_date', '>=', CarbonImmutable::now()->toDateString())
             ->orderBy('expiry_date')->value('expiry_date')?->toDateString();
+    }
+
+    /**
+     * The next $limit distinct expiries for this underlying (nearest first) from this provider's
+     * instrument universe — the roster for multi-expiry capture (e.g. NIFTY's next 4 weeklies).
+     *
+     * @param  array<string, mixed>  $spec
+     * @return list<string> expiry dates as Y-m-d
+     */
+    public function nextExpiries(array $spec, int $limit): array
+    {
+        return InstrumentMaster::query()
+            ->where('source', $this->source())
+            ->where('exchange', $this->exchangeFor($spec['opt']))
+            ->where('name', $spec['name'])
+            ->whereNotNull('option_type')->whereNotNull('expiry_date')
+            ->whereDate('expiry_date', '>=', CarbonImmutable::now()->toDateString())
+            ->distinct()->orderBy('expiry_date')->limit(max(1, $limit))
+            ->pluck('expiry_date')
+            ->map(fn ($d) => CarbonImmutable::parse($d)->toDateString())
+            ->all();
     }
 
     /**

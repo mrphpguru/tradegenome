@@ -67,6 +67,15 @@ return [
         // FINNIFTY, MIDCPNIFTY, SENSEX, NATURALGAS; CRUDEOIL is retained additively because
         // it is one of only two instruments with a dense validation session (2026-06-12) and
         // capturing it is cheap — drop it if strict adherence to the six is preferred.
+        //
+        // OPTIONAL 'expiry_count' (default 1 = nearest only, the historic behaviour): capture the
+        // next N expiries for this underlying each cycle (e.g. NIFTY/SENSEX = 4 near weeklies).
+        // DORMANT for now — every underlying is at the implicit 1. Enable ONLY after a live session
+        // proves the current pipeline clean, and roll it out per the plan in
+        // docs/option-chain-int-analyst/CAPTURE_MULTI_EXPIRY.md (parallel per-instrument runs +
+        // dual-provider split), because N expiries multiply the per-run leg load ~N× and intraday OI
+        // is non-backfillable. Do NOT just bump this to 4 on the shared 'nse' run — it will overrun
+        // the 60s cadence and drop minutes.
         'underlyings' => [
             ['name' => 'NATURALGAS', 'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx'],
             ['name' => 'CRUDEOIL',   'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx'],
