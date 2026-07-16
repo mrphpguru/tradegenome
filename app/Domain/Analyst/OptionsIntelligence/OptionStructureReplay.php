@@ -6,9 +6,9 @@ use App\Domain\Analyst\OptionsIntelligence\DTOs\AnalystUtterance;
 use App\Domain\Analyst\OptionsIntelligence\DTOs\SessionReplayResult;
 use App\Domain\Analyst\OptionsIntelligence\DTOs\StructureSnapshot;
 use App\Domain\MarketData\Models\OptionChainCapture;
-use App\Domain\MarketData\Models\OptionChainStrike;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The Options Intelligence Analyst, replaying one real session minute by minute
@@ -73,21 +73,32 @@ final class OptionStructureReplay
             ->orderByDesc('leg_count')
             ->get(['id', 'captured_at', 'future_ref', 'atm_strike']);
 
-        $perMinute = $captures
+        $ordered = $captures
             ->groupBy(fn (OptionChainCapture $c) => $c->captured_at->format('Y-m-d H:i'))
-            ->map(fn (Collection $rows) => $rows->first());
+            ->map(fn (Collection $rows) => $rows->first())
+            ->values();
 
-        $strikesByCapture = OptionChainStrike::query()
-            ->whereIn('capture_id', $perMinute->pluck('id'))
-            ->get(['capture_id', 'strike', 'ce_oi', 'pe_oi'])
-            ->groupBy('capture_id');
+        // Build snapshots in capture-id chunks so only a slice of the day's strikes is in memory at
+        // once — a full day of a heavy chain (BANKNIFTY ~714 strikes × ~360 min, MCX × ~860 min)
+        // exhausts the web request's memory limit if hydrated all at once. Read strikes as plain
+        // rows (not Eloquent models) — model hydration was the actual memory hog.
+        $snapshots = collect();
+        foreach ($ordered->chunk(60) as $chunk) {
+            $strikesByCapture = DB::table('option_chain_strikes')
+                ->whereIn('capture_id', $chunk->pluck('id'))
+                ->select('capture_id', 'strike', 'ce_oi', 'pe_oi')
+                ->get()
+                ->groupBy('capture_id');
 
-        return $perMinute
-            ->values()
-            ->map(fn (OptionChainCapture $c) => $this->snapshot($c, $strikesByCapture->get($c->id) ?? collect()));
+            foreach ($chunk as $c) {
+                $snapshots->push($this->snapshot($c, $strikesByCapture->get($c->id) ?? collect()));
+            }
+        }
+
+        return $snapshots;
     }
 
-    /** @param  Collection<int, OptionChainStrike>  $strikes */
+    /** @param  Collection<int, object{strike: mixed, ce_oi: mixed, pe_oi: mixed}>  $strikes */
     private function snapshot(OptionChainCapture $capture, Collection $strikes): StructureSnapshot
     {
         $putWalls = $this->rankWalls($strikes, 'pe_oi');
@@ -104,13 +115,13 @@ final class OptionStructureReplay
     }
 
     /**
-     * @param  Collection<int, OptionChainStrike>  $strikes
+     * @param  Collection<int, object>  $strikes
      * @return list<array{strike: float, oi: int}>
      */
     private function rankWalls(Collection $strikes, string $oiColumn): array
     {
         return $strikes
-            ->map(fn (OptionChainStrike $s) => ['strike' => (float) $s->strike, 'oi' => (int) $s->{$oiColumn}])
+            ->map(fn ($s) => ['strike' => (float) $s->strike, 'oi' => (int) $s->{$oiColumn}])
             ->filter(fn (array $w) => $w['oi'] >= $this->minWallOi && $w['oi'] > 0)
             ->sortByDesc('oi')
             ->take(self::TOP_N)
@@ -122,11 +133,11 @@ final class OptionStructureReplay
      * The strike grid's step = the smallest gap between adjacent strikes in this chain. Lets the
      * ATM bar reason in strikes rather than an instrument-dependent percentage.
      *
-     * @param  Collection<int, OptionChainStrike>  $strikes
+     * @param  Collection<int, object>  $strikes
      */
     private function strikeStep(Collection $strikes): ?float
     {
-        $values = $strikes->map(fn (OptionChainStrike $s) => (float) $s->strike)->unique()->sort()->values();
+        $values = $strikes->map(fn ($s) => (float) $s->strike)->unique()->sort()->values();
         $step = null;
         for ($i = 1; $i < $values->count(); $i++) {
             $gap = $values[$i] - $values[$i - 1];
