@@ -1,10 +1,29 @@
 <?php
 
 use App\Domain\Evidence\Models\ExecutionEvidence;
+use App\Domain\Execution\Models\ExecutionGroup;
 use App\Domain\Execution\Models\StrategyExecution;
 use App\Domain\Strategy\Models\Strategy;
 use App\Domain\Trades\Models\Trade;
+use App\Domain\Validation\Models\StrategyDefinition;
+use App\Http\Controllers\Admin\OperationsController;
+use App\Http\Controllers\Admin\StrategyOsController;
+use App\Http\Controllers\CockpitQuoteController;
+use App\Http\Controllers\FuturesCurveController;
+use App\Http\Controllers\Internal\CandleIngestController;
+use App\Http\Controllers\LiquidityChartController;
+use App\Http\Controllers\StructureChartController;
 use App\Livewire\Actions\Logout;
+use App\Livewire\Analyst\OptionsIntelligenceAnalyst;
+use App\Livewire\Coach\StrategyCheck;
+use App\Livewire\Labs\StrategyCompiler;
+use App\Livewire\Market\InstrumentCockpit;
+use App\Livewire\Market\OiPatterns;
+use App\Livewire\Market\OiReplay;
+use App\Livewire\Market\OiResearch;
+use App\Livewire\Market\OiTerminal;
+use App\Livewire\Market\OiValidation;
+use App\Livewire\Market\PriceTerminal;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 
@@ -12,7 +31,7 @@ Route::view('/', 'welcome');
 
 // Internal producer->ACK candle ingest (sidecar -> Laravel). Shared-secret authed in the controller,
 // CSRF-excepted in bootstrap/app.php. Localhost-only in production.
-Route::post('/internal/market-data/candles', [\App\Http\Controllers\Internal\CandleIngestController::class, 'store']);
+Route::post('/internal/market-data/candles', [CandleIngestController::class, 'store']);
 
 Route::middleware('auth')->prefix('admin')->group(function () {
     Route::redirect('/', '/admin/dashboard');
@@ -29,12 +48,12 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     // Strategy Compiler (Labs) — MVP-001 validation slice (read-only; no persistence).
     // Removable together with app/Domain/StrategyCompiler/Slice/ once the production
     // Strategy Factory exists.
-    Route::get('/labs/strategy-compiler', \App\Livewire\Labs\StrategyCompiler::class)
+    Route::get('/labs/strategy-compiler', StrategyCompiler::class)
         ->middleware('verified')
         ->name('labs.strategy-compiler');
 
     // Strategy OS — AI-first front door (Sprint 001: static experience only).
-    Route::get('/strategy-os', \App\Http\Controllers\Admin\StrategyOsController::class)
+    Route::get('/strategy-os', StrategyOsController::class)
         ->middleware('verified')
         ->name('strategy-os');
 
@@ -57,7 +76,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
 
     // Strategy module
     Route::middleware('verified')->prefix('strategies')->name('strategies.')->group(function () {
-        Route::view('/',       'admin.strategies.index')->name('index');
+        Route::view('/', 'admin.strategies.index')->name('index');
         Route::view('/create', 'admin.strategies.create')->name('create');
 
         Route::get('/{strategy}', fn (Strategy $strategy) => view('admin.strategies.show', ['strategy' => $strategy]))
@@ -67,7 +86,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
 
     // Execution module (the new lifecycle)
     Route::middleware('verified')->prefix('executions')->name('executions.')->group(function () {
-        Route::view('/',       'admin.executions.index')->name('index');
+        Route::view('/', 'admin.executions.index')->name('index');
         Route::view('/create', 'admin.executions.create')->name('create');
 
         Route::get('/{execution}', fn (StrategyExecution $execution) => view('admin.executions.show', ['execution' => $execution]))
@@ -107,8 +126,13 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         ->middleware('verified')
         ->name('markets');
 
+    // Options Intelligence Analyst (OIA R1 — the first AI employee; replay of a real session)
+    Route::get('/analyst', OptionsIntelligenceAnalyst::class)
+        ->middleware('verified')
+        ->name('analyst');
+
     // Instrument Cockpit (MK-1 — per-instrument decision front door, User → Market)
-    Route::get('/markets/{instrument}', \App\Livewire\Market\InstrumentCockpit::class)
+    Route::get('/markets/{instrument}', InstrumentCockpit::class)
         ->middleware('verified')
         ->name('markets.instrument');
 
@@ -123,17 +147,17 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         ->name('trader-cockpit');
 
     // Liquidity-on-chart feed (JSON: recent candles + curated LE levels) for the cockpit modal.
-    Route::get('/trader-cockpit/liquidity/{symbol}', \App\Http\Controllers\LiquidityChartController::class)
+    Route::get('/trader-cockpit/liquidity/{symbol}', LiquidityChartController::class)
         ->middleware('verified')
         ->name('trader-cockpit.liquidity');
 
     // Live spot/future quote feed (JSON) polled by the cockpit header.
-    Route::get('/trader-cockpit/quote/{symbol}', \App\Http\Controllers\CockpitQuoteController::class)
+    Route::get('/trader-cockpit/quote/{symbol}', CockpitQuoteController::class)
         ->middleware('verified')
         ->name('trader-cockpit.quote');
 
     // Futures-curve feed (JSON: all upcoming contracts + basis) for the cockpit header panel.
-    Route::get('/trader-cockpit/futures/{symbol}', \App\Http\Controllers\FuturesCurveController::class)
+    Route::get('/trader-cockpit/futures/{symbol}', FuturesCurveController::class)
         ->middleware('verified')
         ->name('trader-cockpit.futures');
 
@@ -176,32 +200,32 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         ->name('data.candles');
 
     // OI Terminal (MD-3 — institutional OI-migration dark terminal, full-page Livewire)
-    Route::get('/terminal', \App\Livewire\Market\OiTerminal::class)
+    Route::get('/terminal', OiTerminal::class)
         ->middleware('verified')
         ->name('oi-terminal');
 
     // Price Terminal (MD-4 — Bloomberg-style candlestick terminal over SmartAPI historical)
-    Route::get('/terminal/price', \App\Livewire\Market\PriceTerminal::class)
+    Route::get('/terminal/price', PriceTerminal::class)
         ->middleware('verified')
         ->name('price-terminal');
 
     // OI Replay (MD-3 Phase 4 — scrub a past session, reconstructed from stored captures)
-    Route::get('/terminal/replay', \App\Livewire\Market\OiReplay::class)
+    Route::get('/terminal/replay', OiReplay::class)
         ->middleware('verified')
         ->name('oi-terminal.replay');
 
     // Commentary Accuracy (MD-3 Phase 4B — validate signals vs realized session move)
-    Route::get('/terminal/validation', \App\Livewire\Market\OiValidation::class)
+    Route::get('/terminal/validation', OiValidation::class)
         ->middleware('verified')
         ->name('oi-terminal.validation');
 
     // Pattern Library (MD-3 Phase 4C — validated OI patterns + outcome statistics)
-    Route::get('/terminal/patterns', \App\Livewire\Market\OiPatterns::class)
+    Route::get('/terminal/patterns', OiPatterns::class)
         ->middleware('verified')
         ->name('oi-terminal.patterns');
 
     // Research Scorecard (MD-3 Phase 4D — TradeGenome's own intelligence report card)
-    Route::get('/terminal/research', \App\Livewire\Market\OiResearch::class)
+    Route::get('/terminal/research', OiResearch::class)
         ->middleware('verified')
         ->name('oi-terminal.research');
 
@@ -227,7 +251,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::view('/lab/strategies/build', 'admin.lab.build')
         ->middleware('verified')
         ->name('lab.build');
-    Route::get('/lab/strategies/{strategy}', fn (\App\Domain\Validation\Models\StrategyDefinition $strategy) => view('admin.lab.detail', ['strategy' => $strategy]))
+    Route::get('/lab/strategies/{strategy}', fn (StrategyDefinition $strategy) => view('admin.lab.detail', ['strategy' => $strategy]))
         ->middleware('verified')
         ->name('lab.strategy');
 
@@ -236,11 +260,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::view('/library', 'admin.library.index')
         ->middleware('verified')
         ->name('library.home');
-    Route::get('/library/{strategy}', fn (\App\Domain\Validation\Models\StrategyDefinition $strategy) => view('admin.library.detail', ['strategy' => $strategy]))
+    Route::get('/library/{strategy}', fn (StrategyDefinition $strategy) => view('admin.library.detail', ['strategy' => $strategy]))
         ->middleware('verified')
         ->name('library.strategy');
     // Learning-assets admin (Strategy Library V2) — super-admin only; everyone else just views them.
-    Route::get('/library/{strategy}/learn/manage', fn (\App\Domain\Validation\Models\StrategyDefinition $strategy) => view('admin.library.manage', ['strategy' => $strategy]))
+    Route::get('/library/{strategy}/learn/manage', fn (StrategyDefinition $strategy) => view('admin.library.manage', ['strategy' => $strategy]))
         ->middleware(['verified', 'super-admin'])
         ->name('library.manage');
 
@@ -253,18 +277,18 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::middleware('super-admin')->group(function () {
         Route::view('/structure/validate', 'admin.structure.validate')->name('structure.validate');
         Route::view('/structure/compare', 'admin.structure.compare')->name('structure.compare');
-        Route::get('/structure/data/{symbol}/{timeframe}', \App\Http\Controllers\StructureChartController::class)->name('structure.data');
+        Route::get('/structure/data/{symbol}/{timeframe}', StructureChartController::class)->name('structure.data');
     });
 
     // Operations reference — every project command (purpose · risk · harm · schedule). Super-admin dev tool.
-    Route::middleware('super-admin')->get('/operations', \App\Http\Controllers\Admin\OperationsController::class)->name('operations');
+    Route::middleware('super-admin')->get('/operations', OperationsController::class)->name('operations');
 
     // Strategy Check — "is my strategy valid right now?" (evaluates the trader's own rules vs latest facts).
-    Route::middleware('super-admin')->get('/coach', \App\Livewire\Coach\StrategyCheck::class)->name('coach');
+    Route::middleware('super-admin')->get('/coach', StrategyCheck::class)->name('coach');
 
     // Execution Groups module
     Route::middleware('verified')->prefix('groups')->name('groups.')->group(function () {
-        Route::get('/{group}', fn (\App\Domain\Execution\Models\ExecutionGroup $group) => view('admin.groups.show', ['group' => $group]))
+        Route::get('/{group}', fn (ExecutionGroup $group) => view('admin.groups.show', ['group' => $group]))
             ->can('view', 'group')
             ->name('show');
     });

@@ -122,6 +122,12 @@
                     'active' => request()->routeIs('option-history'),
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3.75 3v16.5h16.5M7.5 15l3-4 3 2 4.5-6"/>',
                 ],
+                [
+                    'label'  => 'Options Analyst',
+                    'href'   => route('analyst'),
+                    'active' => request()->routeIs('analyst'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 5v4l2.5 2.5"/>',
+                ],
             ],
         ],
         [
