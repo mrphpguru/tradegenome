@@ -11,11 +11,6 @@
             @else
                 <span class="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-500 dark:bg-gray-700 dark:text-gray-300">Replay</span>
             @endif
-            @if ($result && $result->expiry)
-                <span class="inline-flex items-center rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">
-                    {{ \Illuminate\Support\Carbon::parse($result->expiry)->format('d M') }} expiry
-                </span>
-            @endif
         </div>
         <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
             An analyst that watches the option chain every minute and speaks only when the structure
@@ -34,6 +29,27 @@
         <input type="date" wire:model.live="date" class="rounded-md border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100">
         <div wire:loading class="text-sm text-gray-400">Replaying…</div>
     </div>
+
+    {{-- Expiry selector — one tab per expiry the warehouse holds for this session --}}
+    @if (! empty($expiries))
+        <div class="mb-6 flex flex-wrap items-center gap-2">
+            <span class="text-xs font-medium uppercase tracking-wide text-gray-400 dark:text-gray-500">Expiry</span>
+            @php $selected = $result?->expiry; @endphp
+            @foreach ($expiries as $e)
+                <button type="button" wire:click="$set('expiry', '{{ $e['expiry'] }}')"
+                    @class([
+                        'rounded-lg border px-3 py-1.5 text-sm font-medium transition',
+                        'border-amber-400 bg-amber-50 text-amber-700 dark:border-amber-500/50 dark:bg-amber-500/10 dark:text-amber-300' => $e['expiry'] === $selected,
+                        'border-gray-200 text-gray-600 hover:border-gray-300 dark:border-gray-700 dark:text-gray-300 dark:hover:border-gray-600' => $e['expiry'] !== $selected,
+                    ])>
+                    {{ \Illuminate\Support\Carbon::parse($e['expiry'])->format('d M') }}
+                </button>
+            @endforeach
+            @if (count($expiries) === 1)
+                <span class="text-xs text-gray-400 dark:text-gray-500">(only the nearest expiry is captured today)</span>
+            @endif
+        </div>
+    @endif
 
     @if (! $result || $result->minutesObserved === 0)
         <div class="rounded-lg border border-dashed border-gray-300 p-8 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">

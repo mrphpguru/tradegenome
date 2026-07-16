@@ -23,11 +23,24 @@ class OptionsIntelligenceAnalyst extends Component
 
     public string $date = '';
 
+    public string $expiry = '';
+
     public function mount(): void
     {
         if ($this->date === '') {
             $this->date = ($this->latestSessionDate() ?? now())->format('Y-m-d');
         }
+    }
+
+    /** Changing the instrument or date invalidates the chosen expiry — fall back to nearest. */
+    public function updatedUnderlying(): void
+    {
+        $this->expiry = '';
+    }
+
+    public function updatedDate(): void
+    {
+        $this->expiry = '';
     }
 
     /** Underlyings that actually have captures, for the picker. */
@@ -79,13 +92,21 @@ class OptionsIntelligenceAnalyst extends Component
 
     public function render(OptionStructureReplay $analyst)
     {
+        $expiries = $this->date !== '' ? $analyst->expiriesFor($this->underlying, $this->date) : [];
+
+        // Keep the selection valid: if the chosen expiry isn't in this session, use the nearest.
+        if ($this->expiry !== '' && ! in_array($this->expiry, array_column($expiries, 'expiry'), true)) {
+            $this->expiry = '';
+        }
+
         $result = $this->date !== ''
-            ? $analyst->forSession($this->underlying, $this->date)
+            ? $analyst->forSession($this->underlying, $this->date, $this->expiry ?: null)
             : null;
 
         return view('livewire.analyst.options-intelligence-analyst', [
             'result' => $result,
             'underlyings' => $this->underlyings(),
+            'expiries' => $expiries,
             'status' => $this->status(),
         ]);
     }
