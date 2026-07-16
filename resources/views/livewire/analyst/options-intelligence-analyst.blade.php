@@ -1,11 +1,19 @@
-<div class="mx-auto max-w-3xl px-4 py-6 sm:px-6 lg:px-8">
+<div class="mx-auto max-w-3xl px-4 py-6 sm:px-6 lg:px-8" @if ($isLive) wire:poll.60s @endif>
     <div class="mb-5">
-        <h1 class="text-xl font-semibold text-gray-900 dark:text-gray-100">Options Intelligence Analyst</h1>
+        <div class="flex items-center gap-2">
+            <h1 class="text-xl font-semibold text-gray-900 dark:text-gray-100">Options Intelligence Analyst</h1>
+            @if ($isLive)
+                <span class="inline-flex items-center gap-1 rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700 dark:bg-green-500/10 dark:text-green-300">
+                    <span class="h-1.5 w-1.5 rounded-full bg-green-500"></span> Live · updates every minute
+                </span>
+            @else
+                <span class="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-500 dark:bg-gray-700 dark:text-gray-300">Replay</span>
+            @endif
+        </div>
         <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
             An analyst that watches the option chain every minute and speaks only when the structure
-            materially changes — a fact, with the numbers behind it. It never calls a bias or a trade.
-            This is a replay of a real session, so you can see when it would have spoken and how much of
-            the day it silently watched.
+            materially changes — a fact, with the numbers behind it. It surfaces what changed; the trade
+            decision and the risk are yours. It never calls a bias, gives a signal, or tells you to trade.
         </p>
     </div>
 

@@ -50,6 +50,16 @@ class OptionsIntelligenceAnalyst extends Component
         return $latest ? Carbon::parse($latest) : null;
     }
 
+    /**
+     * Whether the selected date is the current IST trading day. When it is, the page polls so new
+     * captures surface on their own — the replay of "today" becomes a live tape (1-minute delayed,
+     * the capture cadence). On any past date it stays a static replay.
+     */
+    public function isLive(): bool
+    {
+        return $this->date === now('Asia/Kolkata')->toDateString();
+    }
+
     public function render(OptionStructureReplay $analyst)
     {
         $result = $this->date !== ''
@@ -59,6 +69,7 @@ class OptionsIntelligenceAnalyst extends Component
         return view('livewire.analyst.options-intelligence-analyst', [
             'result' => $result,
             'underlyings' => $this->underlyings(),
+            'isLive' => $this->isLive(),
         ]);
     }
 }
