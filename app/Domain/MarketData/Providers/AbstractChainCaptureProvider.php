@@ -5,6 +5,7 @@ namespace App\Domain\MarketData\Providers;
 use App\Domain\MarketData\Contracts\ChainCaptureProvider;
 use App\Domain\MarketData\Contracts\MarketQuoteProvider;
 use App\Domain\MarketData\DTOs\CapturedChain;
+use App\Domain\MarketData\DTOs\MarketQuote;
 use App\Domain\MarketData\Models\InstrumentMaster;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -49,9 +50,9 @@ abstract class AbstractChainCaptureProvider implements ChainCaptureProvider
 
         $quotedLegs = $legs->filter(fn ($l) => isset($quoteMap[$l->id]))->count();
         $status = match (true) {
-            $quotedLegs === 0            => 'failed',
+            $quotedLegs === 0 => 'failed',
             $quotedLegs < $legs->count() => 'partial',
-            default                      => 'ok',
+            default => 'ok',
         };
 
         return new CapturedChain(
@@ -80,7 +81,7 @@ abstract class AbstractChainCaptureProvider implements ChainCaptureProvider
      * Front-future LTP + OI (ATM reference + buildup signal) and the strike nearest it.
      *
      * @param  Collection<int, InstrumentMaster>  $legs
-     * @return array{0: ?float, 1: ?int, 2: ?float}  [futureRef, futureOi, atmStrike]
+     * @return array{0: ?float, 1: ?int, 2: ?float} [futureRef, futureOi, atmStrike]
      */
     protected function atmReference(array $spec, Collection $legs): array
     {
@@ -109,14 +110,44 @@ abstract class AbstractChainCaptureProvider implements ChainCaptureProvider
 
     /**
      * @param  Collection<int, InstrumentMaster>  $legs
-     * @return array<int, \App\Domain\MarketData\DTOs\MarketQuote>
+     * @return array<int, MarketQuote>
      */
     protected function quoteInChunks(Collection $legs): array
     {
         $chunk = (int) config('marketdata.capture.chunk_size', 50);
+        // Consecutive chunk timeouts tolerated AFTER the first chunk has come back, before we
+        // give up on the rest of this chain and keep what we already have.
+        $failLimit = max(1, (int) config('marketdata.capture.chunk_failure_limit', 2));
+
         $map = [];
+        $anySuccess = false;
+        $consecutiveFailures = 0;
+
         foreach ($legs->chunk($chunk) as $batch) {
-            $map += $this->quotes()->quotesFor($batch);
+            try {
+                $map += $this->quotes()->quotesFor($batch);
+                $anySuccess = true;
+                $consecutiveFailures = 0;
+            } catch (\Throwable $e) {
+                // One slow /quotes call (Neo sidecar cURL 28) must not discard the WHOLE chain.
+                // Before this, a single chunk timeout threw all the way out of captureChain, so a
+                // 700-leg NSE board fell over to SmartAPI's smaller instrument universe (~40% of the
+                // strikes) instead of persisting the ~650 Kotak legs that DID come back. So:
+                //  - No chunk has succeeded yet → the source is down from the start; rethrow so the
+                //    provider loop fails over (fast, and matches the old whole-chain behaviour).
+                //  - A chunk has already succeeded → the source is up and this is a transient blip;
+                //    skip these legs and continue, degrading to a `partial` chain rather than losing
+                //    it. A run of $failLimit consecutive blips means it wedged mid-chain — stop
+                //    quoting and keep what we have (still a fuller chain than the failover source),
+                //    which also caps the timeout cost so one underlying can't overrun the cadence.
+                report($e);
+                if (! $anySuccess) {
+                    throw $e;
+                }
+                if (++$consecutiveFailures >= $failLimit) {
+                    break;
+                }
+            }
         }
 
         return $map;
@@ -126,7 +157,7 @@ abstract class AbstractChainCaptureProvider implements ChainCaptureProvider
      * Fold CE + PE legs into one row per strike.
      *
      * @param  Collection<int, InstrumentMaster>  $legs
-     * @param  array<int, \App\Domain\MarketData\DTOs\MarketQuote>  $quoteMap
+     * @param  array<int, MarketQuote>  $quoteMap
      * @return array<string, array<string, mixed>>
      */
     protected function foldStrikes(Collection $legs, array $quoteMap): array
