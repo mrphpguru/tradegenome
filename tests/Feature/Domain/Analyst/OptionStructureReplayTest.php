@@ -143,18 +143,36 @@ class OptionStructureReplayTest extends TestCase
         $this->assertCount(0, $atm, 'a one-strike ATM hover must stay silent');
     }
 
-    public function test_atm_trending_two_strikes_is_narrated(): void
+    public function test_atm_trending_two_strikes_and_holding_is_narrated(): void
     {
-        // ATM moves 77500 → 77300 (two 100-wide steps) — a genuine trend, worth one mention.
+        // ATM moves 77500 → 77300 (two steps) and HOLDS for the confirmation window (3 min) — a
+        // genuine trend, announced once after it confirms.
         $g = $this->grid();
         $this->minute('09:15:00', 77480, 77500, $g);
         $this->minute('11:00:00', 77280, 77300, $g);
+        $this->minute('11:01:00', 77282, 77300, $g);
+        $this->minute('11:02:00', 77278, 77300, $g);
 
         $result = (new OptionStructureReplay)->forSession('SENSEX', '2026-07-16');
         $atm = collect($result->utterances)->where('event', 'atm_shift');
 
-        $this->assertCount(1, $atm, 'a two-step ATM move should be announced once');
+        $this->assertCount(1, $atm, 'a held two-step ATM move should be announced once');
         $this->assertStringContainsString('77,300', $atm->first()->sentence);
+    }
+
+    public function test_atm_round_trip_before_confirmation_is_not_narrated(): void
+    {
+        // ATM jumps to 77300 but snaps back to 77500 within the confirmation window — never said.
+        $g = $this->grid();
+        $this->minute('09:15:00', 77480, 77500, $g);
+        $this->minute('11:00:00', 77280, 77300, $g);
+        $this->minute('11:01:00', 77470, 77500, $g);
+        $this->minute('11:02:00', 77485, 77500, $g);
+
+        $result = (new OptionStructureReplay)->forSession('SENSEX', '2026-07-16');
+        $atm = collect($result->utterances)->where('event', 'atm_shift');
+
+        $this->assertCount(0, $atm, 'an unconfirmed ATM round-trip must stay silent');
     }
 
     public function test_spot_jittering_across_a_wall_reports_once_not_every_tick(): void

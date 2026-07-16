@@ -35,6 +35,10 @@ final class OptionStructureReplay
         // in steps (not % of spot) so it means the same thing across instruments — a % bar fires on
         // every single-strike tick for a tight grid like NIFTY (step 50) but needs two for SENSEX.
         private readonly float $atmMoveSteps = 2.0,
+        // A qualifying ATM move must also HOLD its direction for this many consecutive minutes before
+        // it is announced, so a round-trip (up then straight back) never gets said. Trades a few
+        // minutes of latency for killing the whipsaw.
+        private readonly int $atmConfirmBars = 3,
         // Spot wiggles a few points across a wall repeatedly; require it to CLEAR the wall by this
         // fraction of spot before the cross counts, so a boundary jitter fires once, not five times.
         private readonly float $crossBufferPct = 0.1,
@@ -163,6 +167,9 @@ final class OptionStructureReplay
             'put_leader' => null,   // last announced dominant put strike
             'call_leader' => null,  // last announced dominant call strike
             'atm' => null,          // last announced ATM
+            'atm_dir' => null,      // direction (+1/-1) of the ATM move currently being confirmed
+            'atm_hold' => 0,        // consecutive minutes that move has held
+            'atm_pending' => null,  // the ATM level awaiting confirmation
             'spot_vs_put' => null,  // 'above' | 'below' the announced put leader
             'spot_vs_call' => null, // 'above' | 'below' the announced call leader
         ];
@@ -223,20 +230,34 @@ final class OptionStructureReplay
             }
         }
 
-        // --- ATM made a net move (not a one-strike hover) ---
+        // --- ATM made a net move that HELD (not a one-strike hover, not a round-trip) ---
         if ($snap->atm !== null) {
             $step = $snap->strikeStep ?? ($snap->spot !== null ? $snap->spot * 0.0015 : null);
             $threshold = $step !== null ? $this->atmMoveSteps * $step : INF;
             if ($said['atm'] === null) {
                 $said['atm'] = $snap->atm;   // establish silently
             } elseif (abs($snap->atm - $said['atm']) >= $threshold) {
-                $out[] = new AnalystUtterance($snap->at, 'atm_shift',
-                    sprintf('ATM shifted to %s%s.', $this->strike($snap->atm), $snap->spot !== null ? ' (spot '.$this->strike($snap->spot).')' : ''),
-                    array_values(array_filter([
-                        'ATM '.$this->strike($said['atm']).' → '.$this->strike($snap->atm),
-                        $snap->spot !== null ? 'Spot '.$this->strike($snap->spot) : null,
-                    ])));
-                $said['atm'] = $snap->atm;   // measure the next move from what was last SAID
+                $dir = $snap->atm > $said['atm'] ? 1 : -1;
+                $said['atm_hold'] = $said['atm_dir'] === $dir ? $said['atm_hold'] + 1 : 1;
+                $said['atm_dir'] = $dir;
+                $said['atm_pending'] = $snap->atm;
+                if ($said['atm_hold'] >= $this->atmConfirmBars) {
+                    $out[] = new AnalystUtterance($snap->at, 'atm_shift',
+                        sprintf('ATM shifted to %s%s.', $this->strike($said['atm_pending']), $snap->spot !== null ? ' (spot '.$this->strike($snap->spot).')' : ''),
+                        array_values(array_filter([
+                            'ATM '.$this->strike($said['atm']).' → '.$this->strike($said['atm_pending']),
+                            $snap->spot !== null ? 'Spot '.$this->strike($snap->spot) : null,
+                        ])));
+                    $said['atm'] = $said['atm_pending'];   // measure the next move from what was last SAID
+                    $said['atm_dir'] = null;
+                    $said['atm_hold'] = 0;
+                    $said['atm_pending'] = null;
+                }
+            } else {
+                // Back within the bar of the announced ATM before it confirmed — drop the pending move.
+                $said['atm_dir'] = null;
+                $said['atm_hold'] = 0;
+                $said['atm_pending'] = null;
             }
         }
 
