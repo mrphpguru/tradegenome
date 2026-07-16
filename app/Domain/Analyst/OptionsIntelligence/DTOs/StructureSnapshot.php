@@ -23,6 +23,7 @@ final class StructureSnapshot
         public readonly ?float $atm,
         public readonly array $putWalls,
         public readonly array $callWalls,
+        public readonly ?float $strikeStep = null,
     ) {}
 
     /** @return Wall|null the dominant put wall (highest PE OI) */
