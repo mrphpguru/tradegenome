@@ -46,7 +46,6 @@ Schedule::command('feed:ensure')
 // and NSE intraday resolution silently halved (~348 → ~190 frames/day). Intraday OI is
 // non-backfillable, so that data was lost for good. Running NSE and MCX as separate
 
-
 // commands keeps each serial cycle well under 60s (measured: NSE ~39s, MCX ~22s). The two
 // runs have DISTINCT command strings, so their withoutOverlapping mutex keys differ and they
 // never block each other. Each underlying still self-gates to its own market hours
@@ -61,7 +60,9 @@ Schedule::command('feed:ensure')
 // Carbon::now($this->timezone) into a closure at definition time, so if timezone() runs
 // after it the window is frozen in UTC — here that silently shifted the live capture window
 // to 14:30–05:05 IST and killed every morning capture. Same rule for the between() blocks below.
-foreach (['nse', 'mcx'] as $captureSession) {
+// nse_stk (single-stock F&O) is a THIRD concurrent run for the same reason nse/mcx were split:
+// the cycle is serial, so each ~200-leg stock added to 'nse' would eat the index cycle's headroom.
+foreach (['nse', 'nse_stk', 'mcx'] as $captureSession) {
     Schedule::command('market:capture-chains --session='.$captureSession)
         ->weekdays()
         ->everyMinute()
