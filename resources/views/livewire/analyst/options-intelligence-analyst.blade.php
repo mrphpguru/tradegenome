@@ -1,13 +1,20 @@
-<div class="mx-auto max-w-3xl px-4 py-6 sm:px-6 lg:px-8" @if ($isLive) wire:poll.60s @endif>
+<div class="mx-auto max-w-3xl px-4 py-6 sm:px-6 lg:px-8" @if ($status === 'live') wire:poll.60s @endif>
     <div class="mb-5">
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
             <h1 class="text-xl font-semibold text-gray-900 dark:text-gray-100">Options Intelligence Analyst</h1>
-            @if ($isLive)
+            @if ($status === 'live')
                 <span class="inline-flex items-center gap-1 rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700 dark:bg-green-500/10 dark:text-green-300">
                     <span class="h-1.5 w-1.5 rounded-full bg-green-500"></span> Live · updates every minute
                 </span>
+            @elseif ($status === 'closed')
+                <span class="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">Today · session closed</span>
             @else
                 <span class="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-500 dark:bg-gray-700 dark:text-gray-300">Replay</span>
+            @endif
+            @if ($result && $result->expiry)
+                <span class="inline-flex items-center rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">
+                    {{ \Illuminate\Support\Carbon::parse($result->expiry)->format('d M') }} expiry
+                </span>
             @endif
         </div>
         <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">

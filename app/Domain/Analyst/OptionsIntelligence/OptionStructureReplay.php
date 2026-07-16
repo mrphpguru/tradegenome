@@ -57,7 +57,25 @@ final class OptionStructureReplay
             firstAt: $snapshots->first()?->at,
             lastAt: $snapshots->last()?->at,
             utterances: $utterances,
+            expiry: $this->primaryExpiry($underlying, $date),
         );
+    }
+
+    /**
+     * The expiry the analyst is watching this session — the warehouse captures the nearest expiry
+     * (auto-roll), so there is normally one; if a roll straddles the day, the one with the most
+     * captured minutes wins. Surfaced so the trader always knows which expiry a read refers to.
+     */
+    private function primaryExpiry(string $underlying, string $date): ?string
+    {
+        return OptionChainCapture::query()
+            ->where('underlying', $underlying)
+            ->whereDate('captured_at', $date)
+            ->whereIn('source', ['kotak', 'smartapi'])
+            ->selectRaw('expiry_date, COUNT(DISTINCT captured_at) mins')
+            ->groupBy('expiry_date')
+            ->orderByDesc('mins')
+            ->value('expiry_date');
     }
 
     /**
