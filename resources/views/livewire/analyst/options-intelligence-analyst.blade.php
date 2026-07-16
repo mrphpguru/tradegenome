@@ -41,7 +41,7 @@
             </div>
             @if ($result->firstAt && $result->lastAt)
                 <div class="text-gray-400 dark:text-gray-500">
-                    {{ $result->firstAt->format('H:i') }}–{{ $result->lastAt->format('H:i') }}
+                    {{ $result->firstAt->timezone('Asia/Kolkata')->format('H:i') }}–{{ $result->lastAt->timezone('Asia/Kolkata')->format('H:i') }} IST
                 </div>
             @endif
         </div>
@@ -56,7 +56,7 @@
                 @foreach ($result->utterances as $u)
                     <li class="flex gap-3">
                         <div class="w-12 shrink-0 pt-0.5 text-right text-xs font-medium tabular-nums text-gray-400 dark:text-gray-500">
-                            {{ $u->at->format('H:i') }}
+                            {{ $u->at->timezone('Asia/Kolkata')->format('H:i') }}
                         </div>
                         <div class="min-w-0 flex-1 rounded-lg border border-gray-200 px-4 py-3 dark:border-gray-700">
                             <p class="text-sm text-gray-900 dark:text-gray-100">{{ $u->sentence }}</p>

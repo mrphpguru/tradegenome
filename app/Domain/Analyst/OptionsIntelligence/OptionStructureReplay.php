@@ -240,22 +240,27 @@ final class OptionStructureReplay
             }
         }
 
+        // When the dominant put and call OI sit on the SAME strike (a pin, common on commodities),
+        // it is one level, not two — so a cross is announced once as "the X wall", not duplicated
+        // per side. On NSE the walls straddle spot, so this coincidence is rare.
+        $coincident = $said['put_leader'] !== null && $said['put_leader'] === $said['call_leader'];
+
         // --- Spot cleared the dominant put wall (buffered, so a boundary wiggle fires once) ---
         if ($snap->spot !== null && $said['put_leader'] !== null) {
             if ($side = $this->clearedSide($snap->spot, $said['put_leader'])) {
                 if ($said['spot_vs_put'] !== null && $side !== $said['spot_vs_put']) {
                     $out[] = new AnalystUtterance($snap->at, 'spot_cross_put',
-                        sprintf('Spot crossed %s the %s put wall (spot %s).', $side, $this->strike($said['put_leader']), $this->strike($snap->spot)),
-                        ['Spot '.$this->strike($snap->spot), 'Put wall '.$this->strike($said['put_leader'])]);
+                        sprintf('Spot crossed %s the %s %s (spot %s).', $side, $this->strike($said['put_leader']), $coincident ? 'wall' : 'put wall', $this->strike($snap->spot)),
+                        ['Spot '.$this->strike($snap->spot), ($coincident ? 'Wall ' : 'Put wall ').$this->strike($said['put_leader'])]);
                 }
                 $said['spot_vs_put'] = $side;
             }
         }
 
-        // --- Spot cleared the dominant call wall ---
+        // --- Spot cleared the dominant call wall (suppressed when it is the same level as the put) ---
         if ($snap->spot !== null && $said['call_leader'] !== null) {
             if ($side = $this->clearedSide($snap->spot, $said['call_leader'])) {
-                if ($said['spot_vs_call'] !== null && $side !== $said['spot_vs_call']) {
+                if (! $coincident && $said['spot_vs_call'] !== null && $side !== $said['spot_vs_call']) {
                     $out[] = new AnalystUtterance($snap->at, 'spot_cross_call',
                         sprintf('Spot crossed %s the %s call wall (spot %s).', $side, $this->strike($said['call_leader']), $this->strike($snap->spot)),
                         ['Spot '.$this->strike($snap->spot), 'Call wall '.$this->strike($said['call_leader'])]);

@@ -172,6 +172,22 @@ class OptionStructureReplayTest extends TestCase
         $this->assertLessThanOrEqual(1, $crosses->count(), 'a sub-buffer wiggle must not re-announce each tick');
     }
 
+    public function test_a_cross_of_a_pin_strike_is_announced_once_not_per_side(): void
+    {
+        // Put and call OI both peak at 7700 (a pin) — spot crossing it must fire ONE utterance,
+        // worded as "the 7700 wall", not a put-wall line and a call-wall line for the same event.
+        $pin = [7600 => ['pe' => 100000, 'ce' => 30000], 7700 => ['pe' => 200000, 'ce' => 200000], 7800 => ['pe' => 30000, 'ce' => 100000]];
+        $this->minute('09:15:00', 7650, 7700, $pin);   // spot below the pin
+        $this->minute('12:00:00', 7740, 7700, $pin);   // spot clears above it
+
+        $result = (new OptionStructureReplay)->forSession('SENSEX', '2026-07-16');
+        $crosses = collect($result->utterances)->filter(fn ($u) => str_contains($u->event, 'spot_cross'));
+
+        $this->assertCount(1, $crosses, 'a pin cross must not double-fire');
+        $this->assertStringContainsString('7,700 wall', $crosses->first()->sentence);
+        $this->assertStringNotContainsString('put wall', $crosses->first()->sentence);
+    }
+
     public function test_the_fullest_capture_wins_when_a_minute_has_two_sources(): void
     {
         // Same minute, two sources: the thin SmartAPI row must not shadow the full Kotak one.
