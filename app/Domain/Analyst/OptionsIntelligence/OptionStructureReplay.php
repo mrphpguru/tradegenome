@@ -44,9 +44,10 @@ final class OptionStructureReplay
         private readonly float $crossBufferPct = 0.1,
     ) {}
 
-    public function forSession(string $underlying, string $date): SessionReplayResult
+    public function forSession(string $underlying, string $date, ?string $expiry = null): SessionReplayResult
     {
-        $snapshots = $this->observe($underlying, $date);
+        $expiry ??= $this->primaryExpiry($underlying, $date);
+        $snapshots = $this->observe($underlying, $date, $expiry);
 
         $utterances = $this->think($snapshots);
 
@@ -57,8 +58,29 @@ final class OptionStructureReplay
             firstAt: $snapshots->first()?->at,
             lastAt: $snapshots->last()?->at,
             utterances: $utterances,
-            expiry: $this->primaryExpiry($underlying, $date),
+            expiry: $expiry,
         );
+    }
+
+    /**
+     * The expiries the warehouse holds for this underlying + date (each a full chain the analyst
+     * can replay), oldest first, with how many minutes each was captured. Today that is one entry
+     * (nearest expiry); it grows to a tab row per the ref once multi-expiry capture is enabled.
+     *
+     * @return list<array{expiry: string, mins: int}>
+     */
+    public function expiriesFor(string $underlying, string $date): array
+    {
+        return OptionChainCapture::query()
+            ->where('underlying', $underlying)
+            ->whereDate('captured_at', $date)
+            ->whereIn('source', ['kotak', 'smartapi'])
+            ->selectRaw('expiry_date, COUNT(DISTINCT captured_at) mins')
+            ->groupBy('expiry_date')
+            ->orderBy('expiry_date')
+            ->get()
+            ->map(fn ($r) => ['expiry' => CarbonImmutable::parse($r->expiry_date)->toDateString(), 'mins' => (int) $r->mins])
+            ->all();
     }
 
     /**
@@ -68,7 +90,7 @@ final class OptionStructureReplay
      */
     private function primaryExpiry(string $underlying, string $date): ?string
     {
-        return OptionChainCapture::query()
+        $value = OptionChainCapture::query()
             ->where('underlying', $underlying)
             ->whereDate('captured_at', $date)
             ->whereIn('source', ['kotak', 'smartapi'])
@@ -76,6 +98,8 @@ final class OptionStructureReplay
             ->groupBy('expiry_date')
             ->orderByDesc('mins')
             ->value('expiry_date');
+
+        return $value ? CarbonImmutable::parse($value)->toDateString() : null;
     }
 
     /**
@@ -85,12 +109,13 @@ final class OptionStructureReplay
      *
      * @return Collection<int, StructureSnapshot>
      */
-    private function observe(string $underlying, string $date): Collection
+    private function observe(string $underlying, string $date, ?string $expiry = null): Collection
     {
         $captures = OptionChainCapture::query()
             ->where('underlying', $underlying)
             ->whereDate('captured_at', $date)
             ->whereIn('source', ['kotak', 'smartapi'])
+            ->when($expiry, fn ($q) => $q->whereDate('expiry_date', $expiry))
             ->orderBy('captured_at')
             ->orderByDesc('leg_count')
             ->get(['id', 'captured_at', 'future_ref', 'atm_strike']);
