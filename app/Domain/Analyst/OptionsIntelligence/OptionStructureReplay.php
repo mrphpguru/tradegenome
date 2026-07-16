@@ -31,8 +31,10 @@ final class OptionStructureReplay
         private readonly float $leadMarginPct = 5.0,
         private readonly int $minWallOi = 0,
         // ATM ticks one strike each way as spot hovers on a boundary; a senior analyst does not
-        // narrate that. Only a NET move past this fraction of spot (~2 strikes) is worth saying.
-        private readonly float $atmMovePct = 0.2,
+        // narrate that. Only a NET move of at least this many STRIKE STEPS is worth saying. Measured
+        // in steps (not % of spot) so it means the same thing across instruments — a % bar fires on
+        // every single-strike tick for a tight grid like NIFTY (step 50) but needs two for SENSEX.
+        private readonly float $atmMoveSteps = 2.0,
         // Spot wiggles a few points across a wall repeatedly; require it to CLEAR the wall by this
         // fraction of spot before the cross counts, so a boundary jitter fires once, not five times.
         private readonly float $crossBufferPct = 0.1,
@@ -97,6 +99,7 @@ final class OptionStructureReplay
             atm: $capture->atm_strike !== null ? (float) $capture->atm_strike : null,
             putWalls: $putWalls,
             callWalls: $callWalls,
+            strikeStep: $this->strikeStep($strikes),
         );
     }
 
@@ -113,6 +116,26 @@ final class OptionStructureReplay
             ->take(self::TOP_N)
             ->values()
             ->all();
+    }
+
+    /**
+     * The strike grid's step = the smallest gap between adjacent strikes in this chain. Lets the
+     * ATM bar reason in strikes rather than an instrument-dependent percentage.
+     *
+     * @param  Collection<int, OptionChainStrike>  $strikes
+     */
+    private function strikeStep(Collection $strikes): ?float
+    {
+        $values = $strikes->map(fn (OptionChainStrike $s) => (float) $s->strike)->unique()->sort()->values();
+        $step = null;
+        for ($i = 1; $i < $values->count(); $i++) {
+            $gap = $values[$i] - $values[$i - 1];
+            if ($gap > 0 && ($step === null || $gap < $step)) {
+                $step = $gap;
+            }
+        }
+
+        return $step;
     }
 
     /**
@@ -191,9 +214,11 @@ final class OptionStructureReplay
 
         // --- ATM made a net move (not a one-strike hover) ---
         if ($snap->atm !== null) {
+            $step = $snap->strikeStep ?? ($snap->spot !== null ? $snap->spot * 0.0015 : null);
+            $threshold = $step !== null ? $this->atmMoveSteps * $step : INF;
             if ($said['atm'] === null) {
                 $said['atm'] = $snap->atm;   // establish silently
-            } elseif (abs($snap->atm - $said['atm']) >= $this->atmMovePct / 100 * ($snap->spot ?? $snap->atm)) {
+            } elseif (abs($snap->atm - $said['atm']) >= $threshold) {
                 $out[] = new AnalystUtterance($snap->at, 'atm_shift',
                     sprintf('ATM shifted to %s%s.', $this->strike($snap->atm), $snap->spot !== null ? ' (spot '.$this->strike($snap->spot).')' : ''),
                     array_values(array_filter([

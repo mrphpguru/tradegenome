@@ -116,20 +116,45 @@ class OptionStructureReplayTest extends TestCase
         $this->assertStringContainsString('81,000', $cross->sentence);
     }
 
+    /** A realistic 100-wide strike grid around spot, so the analyst infers a 100 strike step. */
+    private function grid(): array
+    {
+        $walls = [];
+        foreach (range(77000, 78000, 100) as $strike) {
+            $walls[$strike] = ['pe' => $strike <= 77500 ? 400000 : 50000, 'ce' => $strike >= 77500 ? 400000 : 50000];
+        }
+
+        return $walls;
+    }
+
     public function test_atm_hovering_one_strike_each_way_is_not_narrated(): void
     {
-        // Spot sits on the 77500/77600 boundary; ATM ticks 77500↔77600 for four minutes. A single
-        // one-strike oscillation is below the net-move bar — the analyst must not announce each tick.
-        $walls = [77000 => ['pe' => 400000, 'ce' => 50000], 78000 => ['pe' => 50000, 'ce' => 400000]];
-        $this->minute('09:15:00', 77550, 77500, $walls);
-        $this->minute('09:16:00', 77560, 77600, $walls);
-        $this->minute('09:17:00', 77545, 77500, $walls);
-        $this->minute('09:18:00', 77565, 77600, $walls);
+        // Spot sits on the 77500/77600 boundary; ATM ticks 77500↔77600 (one 100-wide step) for four
+        // minutes. A single-step oscillation is below the 2-step bar — the analyst stays silent.
+        $g = $this->grid();
+        $this->minute('09:15:00', 77550, 77500, $g);
+        $this->minute('09:16:00', 77560, 77600, $g);
+        $this->minute('09:17:00', 77545, 77500, $g);
+        $this->minute('09:18:00', 77565, 77600, $g);
 
         $result = (new OptionStructureReplay)->forSession('SENSEX', '2026-07-16');
         $atm = collect($result->utterances)->where('event', 'atm_shift');
 
         $this->assertCount(0, $atm, 'a one-strike ATM hover must stay silent');
+    }
+
+    public function test_atm_trending_two_strikes_is_narrated(): void
+    {
+        // ATM moves 77500 → 77300 (two 100-wide steps) — a genuine trend, worth one mention.
+        $g = $this->grid();
+        $this->minute('09:15:00', 77480, 77500, $g);
+        $this->minute('11:00:00', 77280, 77300, $g);
+
+        $result = (new OptionStructureReplay)->forSession('SENSEX', '2026-07-16');
+        $atm = collect($result->utterances)->where('event', 'atm_shift');
+
+        $this->assertCount(1, $atm, 'a two-step ATM move should be announced once');
+        $this->assertStringContainsString('77,300', $atm->first()->sentence);
     }
 
     public function test_spot_jittering_across_a_wall_reports_once_not_every_tick(): void
