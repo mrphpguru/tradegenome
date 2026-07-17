@@ -59,6 +59,7 @@ final class OptionStructureReplay
             lastAt: $snapshots->last()?->at,
             utterances: $utterances,
             expiry: $expiry,
+            current: (new StructureGlanceProjector)->project($snapshots, $utterances, $underlying),
         );
     }
 

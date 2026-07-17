@@ -22,6 +22,7 @@ final class SessionReplayResult
         public readonly ?CarbonImmutable $lastAt,
         public readonly array $utterances,
         public readonly ?string $expiry = null,
+        public readonly ?CurrentStructure $current = null,
     ) {}
 
     public function spokenCount(): int

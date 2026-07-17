@@ -25,22 +25,40 @@ class OptionsIntelligenceAnalyst extends Component
 
     public string $expiry = '';
 
+    /** The trader's previous visit to this session, so the page can say what changed since. */
+    public ?string $sinceAt = null;
+
     public function mount(): void
     {
         if ($this->date === '') {
             $this->date = ($this->latestSessionDate() ?? now())->format('Y-m-d');
         }
+        $this->rememberVisit();
     }
 
     /** Changing the instrument or date invalidates the chosen expiry — fall back to nearest. */
     public function updatedUnderlying(): void
     {
         $this->expiry = '';
+        $this->rememberVisit();
     }
 
     public function updatedDate(): void
     {
         $this->expiry = '';
+        $this->rememberVisit();
+    }
+
+    /**
+     * Read when the trader last looked at this exact session, then stamp now — so "Since you last
+     * looked" measures from the prior visit, not from this render. Advances only on navigation
+     * (mount / instrument / date change), never on the live poll.
+     */
+    private function rememberVisit(): void
+    {
+        $key = "oia.lastVisit.{$this->underlying}.{$this->date}";
+        $this->sinceAt = session($key);
+        session([$key => now()->toIso8601String()]);
     }
 
     /** Underlyings that actually have captures, for the picker. */
@@ -103,11 +121,19 @@ class OptionsIntelligenceAnalyst extends Component
             ? $analyst->forSession($this->underlying, $this->date, $this->expiry ?: null)
             : null;
 
+        $since = $this->sinceAt !== null ? Carbon::parse($this->sinceAt) : null;
+        $sinceUtterances = $result && $since
+            ? array_values(array_filter($result->utterances, fn ($u) => $u->at->gt($since)))
+            : [];
+
         return view('livewire.analyst.options-intelligence-analyst', [
             'result' => $result,
+            'current' => $result?->current,
             'underlyings' => $this->underlyings(),
             'expiries' => $expiries,
             'status' => $this->status(),
+            'sinceUtterances' => $sinceUtterances,
+            'sinceAgo' => $since?->diffForHumans(),
         ]);
     }
 }
