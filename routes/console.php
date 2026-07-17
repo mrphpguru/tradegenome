@@ -60,9 +60,12 @@ Schedule::command('feed:ensure')
 // Carbon::now($this->timezone) into a closure at definition time, so if timezone() runs
 // after it the window is frozen in UTC — here that silently shifted the live capture window
 // to 14:30–05:05 IST and killed every morning capture. Same rule for the between() blocks below.
-// nse_stk (single-stock F&O) is a THIRD concurrent run for the same reason nse/mcx were split:
-// the cycle is serial, so each ~200-leg stock added to 'nse' would eat the index cycle's headroom.
-foreach (['nse', 'nse_stk', 'mcx'] as $captureSession) {
+// nse_stk / nse_stk2 (single-stock F&O) are extra CONCURRENT runs for the same reason nse/mcx were
+// split: the cycle is serial, so ~400-530-leg stocks added to 'nse' would eat the index cycle's
+// headroom. nse_stk = RELIANCE+TCS (~1,050 legs); nse_stk2 = HDFCBANK/ICICIBANK/ADANIENT (~1,374).
+// STAGED ROLLOUT: prod runs ['nse','mcx'] only today. Enable RELIANCE+TCS by adding 'nse_stk' after a
+// clean session, watch the sidecar, THEN add 'nse_stk2'. Both are behind the same capture.enabled flag.
+foreach (['nse', 'nse_stk', 'nse_stk2', 'mcx'] as $captureSession) {
     Schedule::command('market:capture-chains --session='.$captureSession)
         ->weekdays()
         ->everyMinute()

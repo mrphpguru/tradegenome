@@ -20,6 +20,9 @@ final class MarketSession
         // past the bell, and withoutOverlapping then drops every other minute. Distinct
         // command string = distinct mutex = runs alongside 'nse' instead of extending it.
         'nse_stk' => ['09:15', '15:30'],
+        // Second single-stock run (HDFCBANK/ICICIBANK/ADANIENT) — same NSE hours, separate mutex so
+        // it captures concurrently with nse/nse_stk rather than extending either serial cycle.
+        'nse_stk2' => ['09:15', '15:30'],
         'mcx' => ['09:00', '23:30'],
         'cds' => ['09:00', '17:00'], // currency derivatives
     ];
