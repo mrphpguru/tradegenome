@@ -22,7 +22,8 @@ class CaptureOptionChainsCommand extends Command
 {
     protected $signature = 'market:capture-chains
         {--force : Ignore the market-hours gate}
-        {--session= : Restrict to one session key (e.g. nse|mcx); default captures all}';
+        {--session= : Restrict to one session key (e.g. nse|mcx); default captures all}
+        {--provider= : Prefer this provider (kotak|smartapi) for this run; the other stays as failover}';
 
     protected $description = 'Capture full option-chain OI snapshots for the tracked underlyings (MD-2).';
 
@@ -44,6 +45,7 @@ class CaptureOptionChainsCommand extends Command
         $results = $service->captureAll(
             (bool) $this->option('force'),
             $this->option('session') ?: null,
+            $this->option('provider') ?: null,
         );
 
         if ($results === []) {
@@ -54,8 +56,8 @@ class CaptureOptionChainsCommand extends Command
 
         foreach ($results as $r) {
             $this->line(sprintf(
-                '  %-12s %-8s legs=%d strikes=%d src=%s',
-                $r['underlying'], $r['status'], $r['legs'], $r['strikes'], $r['source'] ?? '—',
+                '  %-12s %-11s %-8s legs=%d strikes=%d src=%s',
+                $r['underlying'], $r['expiry'] ?? '—', $r['status'], $r['legs'], $r['strikes'], $r['source'] ?? '—',
             ));
         }
 

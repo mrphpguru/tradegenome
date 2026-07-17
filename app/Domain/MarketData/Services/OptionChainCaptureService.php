@@ -2,9 +2,11 @@
 
 namespace App\Domain\MarketData\Services;
 
+use App\Domain\MarketData\Contracts\ChainCaptureProvider;
 use App\Domain\MarketData\DTOs\CapturedChain;
 use App\Domain\MarketData\Models\OptionChainCapture;
 use App\Domain\MarketData\OptionStructure\Pipeline\CaptureProcessor;
+use App\Domain\MarketData\Providers\AbstractChainCaptureProvider;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -34,7 +36,7 @@ final class OptionChainCaptureService
      *
      * @return array<int, array{underlying: string, status: string, legs: int, strikes: int, source: ?string}>
      */
-    public function captureAll(bool $force = false, ?string $sessionFilter = null): array
+    public function captureAll(bool $force = false, ?string $sessionFilter = null, ?string $providerPreference = null): array
     {
         // One cycle = one snapshot minute. Stamped ONCE here, at cycle start, and shared by every
         // underlying in the cycle — never re-read per chain. The chains are fetched serially, so a
@@ -55,23 +57,74 @@ final class OptionChainCaptureService
             if (! $force && ! $this->session->isOpen($spec['session'])) {
                 continue;
             }
-            $results[] = $this->captureUnderlying($spec, $cycleAt);
+            // One capture per targeted expiry. Default is [null] = the nearest expiry only, which is
+            // byte-identical to the historic single-chain path; an underlying opts into more via its
+            // 'expiry_count' (e.g. NIFTY/SENSEX = 4 near weeklies). Each expiry persists to its own
+            // expiry_date row, so the capture_unique key keeps them distinct within the same minute.
+            foreach ($this->expiriesToCapture($spec) as $expiry) {
+                $specForExpiry = $expiry !== null ? ['expiry' => $expiry] + $spec : $spec;
+                $results[] = $this->captureUnderlying($specForExpiry, $cycleAt, $providerPreference);
+            }
         }
 
         return $results;
     }
 
     /**
+     * The expiries to capture for one underlying this cycle: [null] (nearest — unchanged path) unless
+     * its 'expiry_count' asks for more, in which case the next N distinct expiries from the primary
+     * provider's instrument universe, nearest first.
+     *
+     * @param  array<string, mixed>  $spec
+     * @return array<int, string|null>
+     */
+    private function expiriesToCapture(array $spec): array
+    {
+        $count = max(1, (int) ($spec['expiry_count'] ?? 1));
+        if ($count === 1) {
+            return [null];
+        }
+
+        $primary = $this->providers->ordered()[0] ?? null;
+        $expiries = $primary instanceof AbstractChainCaptureProvider
+            ? $primary->nextExpiries($spec, $count)
+            : [];
+
+        return $expiries === [] ? [null] : $expiries;
+    }
+
+    /**
+     * Providers in capture order, with $preference moved to the front when given (the other providers
+     * stay as failover). Lets a scheduled run be pinned to a provider — kotak for full-tail chains,
+     * smartapi for near-ATM ones — so the two work in parallel across concurrent runs instead of one
+     * sitting idle as a pure fallback.
+     *
+     * @return array<int, ChainCaptureProvider>
+     */
+    private function orderedProviders(?string $preference): array
+    {
+        $providers = $this->providers->ordered();
+        if ($preference === null) {
+            return $providers;
+        }
+
+        $preferred = array_values(array_filter($providers, fn ($p) => $p->source() === $preference));
+        $rest = array_values(array_filter($providers, fn ($p) => $p->source() !== $preference));
+
+        return [...$preferred, ...$rest];
+    }
+
+    /**
      * @param  array{name: string, opt: string, fut: array{0: string, 1: string}, session: string}  $spec
      * @return array{underlying: string, status: string, legs: int, strikes: int, source: ?string}
      */
-    public function captureUnderlying(array $spec, ?CarbonImmutable $cycleAt = null): array
+    public function captureUnderlying(array $spec, ?CarbonImmutable $cycleAt = null, ?string $providerPreference = null): array
     {
         $name = $spec['name'];
         // Standalone callers (a one-off manual capture) get their own single-chain cycle.
         $cycleAt ??= CarbonImmutable::now()->startOfMinute();
 
-        foreach ($this->providers->ordered() as $provider) {
+        foreach ($this->orderedProviders($providerPreference) as $provider) {
             try {
                 $chain = $provider->captureChain($spec);
             } catch (\Throwable $e) {
@@ -95,11 +148,11 @@ final class OptionChainCaptureService
             return [
                 'underlying' => $name, 'status' => $chain->status,
                 'legs' => $chain->quotedLegs, 'strikes' => count($chain->rows),
-                'source' => $provider->source(),
+                'source' => $provider->source(), 'expiry' => $chain->expiry,
             ];
         }
 
-        return ['underlying' => $name, 'status' => 'failed', 'legs' => 0, 'strikes' => 0, 'source' => null];
+        return ['underlying' => $name, 'status' => 'failed', 'legs' => 0, 'strikes' => 0, 'source' => null, 'expiry' => $spec['expiry'] ?? null];
     }
 
     private function persist(CapturedChain $chain, string $source, CarbonImmutable $cycleAt): OptionChainCapture

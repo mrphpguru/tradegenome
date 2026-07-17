@@ -38,6 +38,13 @@ return [
         'enabled' => env('MARKETDATA_CAPTURE_ENABLED', false),
         'chunk_size' => env('MARKETDATA_CAPTURE_CHUNK', 50), // legs per sidecar /quotes call
 
+        // Fault isolation for a large chain: after the first /quotes chunk has returned, this many
+        // consecutive chunk timeouts are tolerated (those legs skipped, chain persisted as partial)
+        // before we stop quoting the rest. A timeout on the FIRST chunk still fails over to the next
+        // provider immediately. Keeps a Kotak partial (fuller than the SmartAPI failover universe)
+        // and caps how long one underlying can stall the per-session cycle.
+        'chunk_failure_limit' => (int) env('MARKETDATA_CAPTURE_CHUNK_FAIL_LIMIT', 2),
+
         // Forward-capture cadence. The scheduler runs market:capture-chains at this rate and
         // the completeness scorer derives expected slots from it — keep them in lockstep.
         'cadence_minutes' => (int) env('MARKETDATA_CAPTURE_CADENCE_MIN', 1),
@@ -60,6 +67,15 @@ return [
         // FINNIFTY, MIDCPNIFTY, SENSEX, NATURALGAS; CRUDEOIL is retained additively because
         // it is one of only two instruments with a dense validation session (2026-06-12) and
         // capturing it is cheap — drop it if strict adherence to the six is preferred.
+        //
+        // OPTIONAL 'expiry_count' (default 1 = nearest only, the historic behaviour): capture the
+        // next N expiries for this underlying each cycle (e.g. NIFTY/SENSEX = 4 near weeklies).
+        // DORMANT for now — every underlying is at the implicit 1. Enable ONLY after a live session
+        // proves the current pipeline clean, and roll it out per the plan in
+        // docs/option-chain-int-analyst/CAPTURE_MULTI_EXPIRY.md (parallel per-instrument runs +
+        // dual-provider split), because N expiries multiply the per-run leg load ~N× and intraday OI
+        // is non-backfillable. Do NOT just bump this to 4 on the shared 'nse' run — it will overrun
+        // the 60s cadence and drop minutes.
         'underlyings' => [
             ['name' => 'NATURALGAS', 'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx'],
             ['name' => 'CRUDEOIL',   'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx'],
@@ -71,14 +87,21 @@ return [
             ['name' => 'MIDCPNIFTY', 'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse'],
             ['name' => 'SENSEX',     'opt' => 'bse_fo', 'fut' => ['bse_fo', 'IF'],     'session' => 'nse'],
 
-            // Single-stock F&O. Own session key ('nse_stk') = own scheduled run = own mutex, so
-            // these do NOT extend the index cycle. Staged deliberately: each stock is ~200 legs
-            // (comparable to NIFTY's 202), so all five requested would be +994 legs / +81% on the
-            // NSE cycle — the same overrun that halved capture when GOLD/SILVER were added on
-            // 2026-07-08. RELIANCE + TCS first; add HDFCBANK, ICICIBANK, ADANIENT only once a live
-            // session shows the nse_stk cycle has headroom under the 60s cadence.
+            // Single-stock F&O. Own session key = own scheduled run = own mutex, so these run
+            // CONCURRENTLY and do NOT extend the index cycle. Measured 2026-07-17: each stock is
+            // ~400-530 legs (NOT the ~200 first estimated) — RELIANCE 524, TCS 526, ICICIBANK 534,
+            // ADANIENT 422, HDFCBANK 418. All five = ~2,424 legs ≈ the size of the whole NSE index
+            // cycle, on the same sidecar that already times out. So they are SPLIT across two runs
+            // (~1,050 + ~1,374 legs) and rolled out in stages: enable 'nse_stk' (RELIANCE+TCS) first,
+            // watch the sidecar hold a full session, THEN enable 'nse_stk2' (HDFCBANK/ICICIBANK/
+            // ADANIENT). Both are monthly-only (no weeklies). Enablement = add the session to the
+            // routes/console.php capture foreach; PREPARED here but not yet on prod (prod still runs
+            // ['nse','mcx'] only — nse_stk itself is not live there yet).
             ['name' => 'RELIANCE',   'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTSTK'], 'session' => 'nse_stk'],
             ['name' => 'TCS',        'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTSTK'], 'session' => 'nse_stk'],
+            ['name' => 'ICICIBANK',  'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTSTK'], 'session' => 'nse_stk2'],
+            ['name' => 'HDFCBANK',   'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTSTK'], 'session' => 'nse_stk2'],
+            ['name' => 'ADANIENT',   'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTSTK'], 'session' => 'nse_stk2'],
         ],
     ],
 
