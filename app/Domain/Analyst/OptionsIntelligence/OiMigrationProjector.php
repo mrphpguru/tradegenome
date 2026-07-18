@@ -26,7 +26,7 @@ final class OiMigrationProjector
 {
     private const WINDOW_MINUTES = 60;   // the last hour — the expiry trader's decision window
 
-    private const MAX_COLS = 8;          // sampled checkpoints; more than this stops being glanceable
+    private const COLS = 5;              // fixed columns: the window's span divided into 5 time slices
 
     private const ROWS = 5;              // top-5 strikes per side
 
@@ -81,6 +81,13 @@ final class OiMigrationProjector
         $first = $this->ist($checkpoints[0]->captured_at)->format('g:i');
         $nowT = $this->ist($checkpoints[$lastIdx]->captured_at);
 
+        // When a relative preset is longer than the data actually captured, it collapses onto the
+        // whole session — say so, so identical Full/2h/1h views never read as a broken selector.
+        $spanMin = (int) round($minutes->first()->captured_at->diffInSeconds($minutes->last()->captured_at) / 60);
+        $windowNote = ($windowMinutes !== null && $spanMin < $windowMinutes)
+            ? "only {$spanMin}m captured this session — showing all of it"
+            : null;
+
         return new OiMigrationView(
             hasData: $call !== null || $put !== null,
             underlying: $underlying,
@@ -93,6 +100,7 @@ final class OiMigrationProjector
             future: $refPrice !== null ? $this->strike($refPrice) : '—',
             atm: $lastCp->atm_strike !== null ? $this->strike((float) $lastCp->atm_strike) : '—',
             priceTrack: $priceTrack,
+            windowNote: $windowNote,
             emptyReason: ($call === null && $put === null)
                 ? 'No open interest on either side in this window.'
                 : null,
@@ -140,9 +148,13 @@ final class OiMigrationProjector
     }
 
     /**
-     * The checkpoints to draw: the selected window's minutes evenly thinned to at most MAX_COLS,
-     * always including the window's open and the latest minute. Window is either the last
-     * $windowMinutes (null = full day), or a custom IST 'H:i' [$fromTime, $toTime] range.
+     * The checkpoints to draw: the selected window's clock span divided into COLS equal TIME slices,
+     * each snapped to its nearest captured minute (deduped, so a sparse window yields fewer). Dividing
+     * by time — not by row count — spreads the columns evenly across the real clock and tolerates
+     * capture gaps. On a live session the window is anchored to the newest captured minute, so a
+     * relative preset (30m / 1h / 2h / full) rolls forward as new minutes land.
+     *
+     * Window is the last $windowMinutes (null = full day), or a custom IST 'H:i' [$from, $to] range.
      *
      * @param  Collection<int, object{id: int, captured_at: CarbonImmutable}>  $minutes
      * @return list<object{id: int, captured_at: CarbonImmutable}>
@@ -156,7 +168,7 @@ final class OiMigrationProjector
                 return $t >= $fromTime && $t <= $toTime;
             })->values();
         } elseif ($windowMinutes === null) {
-            $window = $minutes;   // full day
+            $window = $minutes;   // full day = first → last captured minute
         } else {
             $start = $minutes->last()->captured_at->subMinutes($windowMinutes);
             $window = $minutes->filter(fn ($m) => $m->captured_at->greaterThanOrEqualTo($start))->values();
@@ -165,20 +177,33 @@ final class OiMigrationProjector
         if ($window->count() < 2) {
             $window = $minutes;   // empty/too-narrow selection — fall back to everything captured
         }
+        if ($window->count() <= self::COLS) {
+            return $window->all();   // already at or under the target column count
+        }
 
-        $n = $window->count();
-        if ($n <= self::MAX_COLS) {
-            return $window->all();
+        // Divide the window's span into COLS-1 equal time steps; snap each boundary to nearest capture.
+        $startT = $window->first()->captured_at;
+        $totalSec = $startT->diffInSeconds($window->last()->captured_at);
+        if ($totalSec <= 0) {
+            return [$window->first()];
         }
 
         $picked = [];
-        for ($i = 0; $i < self::MAX_COLS; $i++) {
-            $idx = (int) round($i * ($n - 1) / (self::MAX_COLS - 1));
-            $picked[$idx] = $window[$idx];
+        for ($k = 0; $k < self::COLS; $k++) {
+            $target = $startT->addSeconds((int) round($k * $totalSec / (self::COLS - 1)));
+            $best = null;
+            $bestDiff = null;
+            foreach ($window as $m) {
+                $d = abs($m->captured_at->diffInSeconds($target));
+                if ($bestDiff === null || $d < $bestDiff) {
+                    $bestDiff = $d;
+                    $best = $m;
+                }
+            }
+            $picked[$best->id] = $best;   // key by id → dedup when two slices snap to the same capture
         }
-        ksort($picked);
 
-        return array_values($picked);
+        return collect($picked)->sortBy(fn ($m) => $m->captured_at->getTimestamp())->values()->all();
     }
 
     /**
