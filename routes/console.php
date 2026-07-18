@@ -39,6 +39,18 @@ Schedule::command('feed:ensure')
     ->withoutOverlapping()
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
 
+// Refresh the Kotak scrip master before the open so capture resolves the CURRENT nearest expiry.
+// Runs after feed:ensure (08:50) warms the session and before the 09:00 MCX open. Without this the
+// instrument_master drifts stale — it once went a month old (last import 2026-06-17), so NEW weekly
+// contracts were missing and NIFTY captured the 28 Jul MONTHLY instead of the weekly. Idempotent
+// upsert (KotakScripMasterImporter), so a re-run is safe. timezone() BEFORE dailyAt(), same as above.
+Schedule::command('instruments:sync-kotak --segments=nse_fo,bse_fo,mcx_fo')
+    ->weekdays()
+    ->dailyAt('08:52')
+    ->timezone('Asia/Kolkata')
+    ->withoutOverlapping()
+    ->when(fn () => (bool) config('marketdata.capture.enabled'));
+
 // MD-2 forward option-chain capture: every minute on weekdays. Split into two
 // concurrent runs — one per market — because a single combined cycle overran the
 // 1-min cadence once the MCX watch set grew (Gold/Silver added 2026-07-08): the run
