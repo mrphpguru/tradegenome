@@ -26,6 +26,7 @@ final class OiMigrationView
         public readonly string $future = '—',   // current future price
         public readonly string $atm = '—',       // current ATM strike
         public readonly array $priceTrack = [],
+        public readonly string $mode = 'intraday',   // intraday | daily (multi-day daily-close)
         public readonly ?string $windowNote = null,   // e.g. "showing all 62m captured" when a preset exceeds the data
         public readonly ?string $emptyReason = null,
     ) {}
