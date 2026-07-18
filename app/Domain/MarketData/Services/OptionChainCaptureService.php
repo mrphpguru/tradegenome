@@ -87,7 +87,7 @@ final class OptionChainCaptureService
 
         $primary = $this->providers->ordered()[0] ?? null;
         $expiries = $primary instanceof AbstractChainCaptureProvider
-            ? $primary->nextExpiries($spec, $count)
+            ? $primary->nextExpiries($spec, $count, $spec['expiry_mode'] ?? 'next')
             : [];
 
         return $expiries === [] ? [null] : $expiries;

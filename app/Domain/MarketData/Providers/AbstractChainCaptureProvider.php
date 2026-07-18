@@ -79,23 +79,41 @@ abstract class AbstractChainCaptureProvider implements ChainCaptureProvider
     }
 
     /**
-     * The next $limit distinct expiries for this underlying (nearest first) from this provider's
-     * instrument universe — the roster for multi-expiry capture (e.g. NIFTY's next 4 weeklies).
+     * The expiries to capture for this underlying (nearest first), from this provider's instrument
+     * universe. Two modes:
+     *  - 'next' (default): the next $limit distinct expiries by date.
+     *  - 'monthly_pinned': always the nearest MONTHLY (last expiry of its calendar month) PLUS the
+     *    nearest ($limit-1) weeklies. Differs from 'next' only in a 5-weekly month, where it keeps the
+     *    monthly and drops the 4th weekly — the owner rule "current monthly at any cost + 3 weeklies".
      *
      * @param  array<string, mixed>  $spec
      * @return list<string> expiry dates as Y-m-d
      */
-    public function nextExpiries(array $spec, int $limit): array
+    public function nextExpiries(array $spec, int $limit, string $mode = 'next'): array
     {
-        return InstrumentMaster::query()
+        $limit = max(1, $limit);
+        $all = InstrumentMaster::query()
             ->where('source', $this->source())
             ->where('exchange', $this->exchangeFor($spec['opt']))
             ->where('name', $spec['name'])
             ->whereNotNull('option_type')->whereNotNull('expiry_date')
             ->whereDate('expiry_date', '>=', CarbonImmutable::now()->toDateString())
-            ->distinct()->orderBy('expiry_date')->limit(max(1, $limit))
+            ->distinct()->orderBy('expiry_date')
             ->pluck('expiry_date')
             ->map(fn ($d) => CarbonImmutable::parse($d)->toDateString())
+            ->values();
+
+        if ($mode !== 'monthly_pinned' || $limit === 1 || $all->count() <= $limit) {
+            return $all->take($limit)->all();
+        }
+
+        // Nearest monthly = the earliest expiry that is the LAST one in its calendar month.
+        $monthly = $all->groupBy(fn ($d) => substr($d, 0, 7))->map->max()->sort()->first();
+
+        return $all->reject(fn ($d) => $d === $monthly)   // nearest weeklies…
+            ->take($limit - 1)
+            ->push($monthly)                              // …plus the pinned monthly
+            ->unique()->sort()->values()
             ->all();
     }
 
