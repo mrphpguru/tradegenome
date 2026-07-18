@@ -368,6 +368,13 @@
                                 <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
                                     Where option writers are concentrating money — {{ $migration->underlying }}@if ($migration->expiry) · exp {{ \Illuminate\Support\Carbon::parse($migration->expiry)->format('d M') }}@endif · <span class="font-medium text-gray-700 dark:text-gray-300">{{ $migration->windowLabel ?: 'last hour' }}</span>
                                 </p>
+                                @if ($migration->hasData)
+                                    <p class="mt-1 flex flex-wrap gap-x-3 text-xs tabular-nums text-gray-600 dark:text-gray-300">
+                                        <span>Future <span class="font-semibold text-gray-900 dark:text-gray-100">{{ $migration->future }}</span></span>
+                                        <span class="text-gray-400 dark:text-gray-500">ATM {{ $migration->atm }}</span>
+                                        <span class="text-gray-400 dark:text-gray-500" title="No separate cash-spot feed is captured; the future price is the price reference.">spot ≈ future</span>
+                                    </p>
+                                @endif
                             </div>
                         </div>
                         <div class="flex items-center gap-2">
@@ -381,6 +388,28 @@
                                 <svg viewBox="0 0 20 20" class="h-5 w-5" fill="none"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
                             </button>
                         </div>
+                    </div>
+
+                    {{-- Timeline selector — recomputes the heatmap server-side --}}
+                    <div class="flex flex-wrap items-center gap-2 border-b border-gray-100 px-5 py-2.5 dark:border-gray-800">
+                        <span class="text-[10px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">Timeline</span>
+                        @foreach (['full' => 'Full Day', '120' => 'Last 2h', '60' => 'Last Hour', '30' => 'Last 30m', 'custom' => 'Custom'] as $val => $lbl)
+                            <button type="button" wire:click="$set('migrationWindow', '{{ $val }}')"
+                                @class([
+                                    'rounded-md px-2.5 py-1 text-xs font-semibold transition',
+                                    'bg-amber-500 text-amber-950' => $migrationWindow === $val,
+                                    'border border-gray-200 text-gray-600 hover:border-gray-300 dark:border-gray-700 dark:text-gray-300 dark:hover:border-gray-600' => $migrationWindow !== $val,
+                                ])>{{ $lbl }}</button>
+                        @endforeach
+                        @if ($migrationWindow === 'custom')
+                            <span class="ml-1 inline-flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+                                <input type="time" wire:model.live="migrationFrom" class="rounded border-gray-300 py-0.5 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100">
+                                <span>→</span>
+                                <input type="time" wire:model.live="migrationTo" class="rounded border-gray-300 py-0.5 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100">
+                                <span class="text-gray-400">IST</span>
+                            </span>
+                        @endif
+                        <span wire:loading.delay wire:target="migrationWindow,migrationFrom,migrationTo" class="text-xs text-amber-600 dark:text-amber-400">updating…</span>
                     </div>
 
                     @if (! $migration->hasData)
@@ -452,12 +481,20 @@
                                             <tr class="text-[10px] uppercase tracking-wide text-gray-400 dark:text-gray-500">
                                                 <th class="px-2 pb-2 pt-3 text-center font-semibold">Rank</th>
                                                 <th class="px-2 pb-2 pt-3 text-left font-semibold">Strike</th>
+                                                <th class="px-2 pb-2 pt-3 text-right font-semibold" title="strike distance from the future price">Dist</th>
                                                 <th class="px-2 pb-2 pt-3 text-right font-semibold">OI</th>
                                                 <th class="px-2 pb-2 pt-3 text-right font-semibold">Δ OI</th>
                                                 <th class="px-2 pb-2 pt-3 text-right font-semibold">Δ Rank</th>
                                                 <th class="px-2 pb-2 pt-3 text-right font-semibold">Since</th>
                                                 @foreach ($migration->cols as $col)
                                                     <th class="px-1 pb-2 pt-3 text-center font-semibold {{ $col['isNow'] ? 'text-emerald-600 dark:text-emerald-400' : '' }}">{{ $col['isNow'] ? 'Now' : $col['label'] }}</th>
+                                                @endforeach
+                                            </tr>
+                                            {{-- future-price track across the same checkpoints --}}
+                                            <tr class="text-[10px] tabular-nums text-gray-400 dark:text-gray-500">
+                                                <td colspan="7" class="px-2 pb-2 text-right font-medium uppercase tracking-wide">Future →</td>
+                                                @foreach ($migration->priceTrack as $pi => $p)
+                                                    <td class="px-1 pb-2 text-center {{ ($migration->cols[$pi]['isNow'] ?? false) ? 'font-semibold text-gray-700 dark:text-gray-200' : '' }}">{{ $p['future'] }}</td>
                                                 @endforeach
                                             </tr>
                                         </thead>
@@ -469,6 +506,7 @@
                                                     @keydown.enter.prevent="open = open==='{{ $rowKey }}' ? null : '{{ $rowKey }}'">
                                                     <td class="py-2 text-center">
                                                         <span class="inline-flex h-5 min-w-[20px] items-center justify-center rounded-md px-1 text-xs font-bold tabular-nums {{ $row->rank === 1 ? 'bg-amber-500 text-amber-950' : 'border border-gray-200 bg-gray-50 text-gray-700 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200' }}">{{ $row->rankDisplay }}</span>
+                                                        <div class="mt-0.5 text-[9px] leading-none tabular-nums text-gray-400 dark:text-gray-500" title="held current rank">{{ $row->rankHeld }}</div>
                                                     </td>
                                                     <td class="whitespace-nowrap py-2 pl-2">
                                                         <span class="text-[15px] font-bold tabular-nums text-gray-900 dark:text-gray-100">{{ $row->strike }}</span>
@@ -476,6 +514,10 @@
                                                         @if ($row->tag === 'dest')<span class="ml-1.5 rounded bg-amber-500 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-950">Dest</span>
                                                         @elseif ($row->tag === 'left')<span class="ml-1.5 rounded bg-rose-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-rose-600 dark:bg-rose-500/15 dark:text-rose-400">Left</span>
                                                         @elseif ($row->tag === 'new')<span class="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-700 dark:bg-amber-500/15 dark:text-amber-400">New</span>@endif
+                                                    </td>
+                                                    <td class="whitespace-nowrap py-2 pr-2 text-right">
+                                                        <div class="text-xs font-semibold tabular-nums {{ $row->nearMoney ? 'text-amber-600 dark:text-amber-400' : 'text-gray-700 dark:text-gray-300' }}">{{ $row->distance }}</div>
+                                                        @if ($row->distanceSteps)<div class="text-[9px] leading-none tabular-nums text-gray-400 dark:text-gray-500">{{ $row->distanceSteps }}</div>@endif
                                                     </td>
                                                     <td class="whitespace-nowrap py-2 pr-2 text-right text-sm font-semibold tabular-nums text-gray-800 dark:text-gray-200">{{ $row->oi }}</td>
                                                     <td class="py-2 pr-2 text-right">
@@ -513,7 +555,7 @@
 
                                                 {{-- drill-down --}}
                                                 <tr x-show="open==='{{ $rowKey }}'" x-cloak>
-                                                    <td colspan="{{ 6 + $ncols }}" class="border-t border-gray-100 bg-gray-50 px-4 py-4 dark:border-gray-800 dark:bg-gray-800/50">
+                                                    <td colspan="{{ 7 + $ncols }}" class="border-t border-gray-100 bg-gray-50 px-4 py-4 dark:border-gray-800 dark:bg-gray-800/50">
                                                         <div class="grid gap-4 lg:grid-cols-3">
                                                             <div>
                                                                 <h4 class="mb-2 text-[10px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">OI every checkpoint</h4>
@@ -536,6 +578,7 @@
                                                                     @endforeach
                                                                 </div>
                                                                 <p class="mt-2.5 text-sm text-gray-600 dark:text-gray-300">{!! $row->lead !!}</p>
+                                                                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Held current rank <span class="font-semibold text-gray-700 dark:text-gray-200">{{ $row->rankHeld }}</span> · <span class="tabular-nums">{{ $row->distance }}</span> from future{{ $row->distanceSteps ? ' ('.$row->distanceSteps.')' : '' }}</p>
                                                             </div>
                                                             <div>
                                                                 <h4 class="mb-2 text-[10px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">Nearby strike interactions</h4>

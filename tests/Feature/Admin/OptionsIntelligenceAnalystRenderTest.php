@@ -72,6 +72,9 @@ class OptionsIntelligenceAnalystRenderTest extends TestCase
             ->assertSee('Capital Migration Heatmap')
             ->assertSee('Current Destination')
             ->assertSee('Movement Speed')
+            ->assertSee('Timeline')
+            ->assertSee('Full Day')
+            ->assertSee('Future')
             ->assertSee('82,000')
             ->call('closeMigration')
             ->assertDontSee('Capital Migration Heatmap');
