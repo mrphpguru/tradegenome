@@ -350,7 +350,7 @@
                 $ncols = count($migration->cols);
             @endphp
 
-            <div x-data="{ side: '{{ $migration->call ? 'CE' : 'PE' }}', open: null }"
+            <div x-data="{ side: '{{ $migration->call ? 'CE' : 'PE' }}', open: null, win: @js($migrationWindow) }"
                  x-on:keydown.escape.window="$wire.closeMigration()"
                  class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-3 backdrop-blur-sm sm:p-6"
                  wire:key="migration-modal">
@@ -394,21 +394,17 @@
                     <div class="flex flex-wrap items-center gap-2 border-b border-gray-100 px-5 py-2.5 dark:border-gray-800">
                         <span class="text-[10px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">Timeline</span>
                         @foreach (['full' => 'Full Day', '120' => 'Last 2h', '60' => 'Last Hour', '30' => 'Last 30m', 'custom' => 'Custom'] as $val => $lbl)
-                            <button type="button" wire:click="$set('migrationWindow', '{{ $val }}')"
-                                @class([
-                                    'rounded-md px-2.5 py-1 text-xs font-semibold transition',
-                                    'bg-amber-500 text-amber-950' => $migrationWindow === $val,
-                                    'border border-gray-200 text-gray-600 hover:border-gray-300 dark:border-gray-700 dark:text-gray-300 dark:hover:border-gray-600' => $migrationWindow !== $val,
-                                ])>{{ $lbl }}</button>
+                            <button type="button"
+                                x-on:click="win = '{{ $val }}'; $wire.set('migrationWindow', '{{ $val }}')"
+                                :class="win === '{{ $val }}' ? 'bg-amber-500 text-amber-950' : 'border border-gray-200 text-gray-600 hover:border-gray-300 dark:border-gray-700 dark:text-gray-300 dark:hover:border-gray-600'"
+                                class="rounded-md px-2.5 py-1 text-xs font-semibold transition">{{ $lbl }}</button>
                         @endforeach
-                        @if ($migrationWindow === 'custom')
-                            <span class="ml-1 inline-flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
-                                <input type="time" wire:model.live="migrationFrom" class="rounded border-gray-300 py-0.5 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100">
-                                <span>→</span>
-                                <input type="time" wire:model.live="migrationTo" class="rounded border-gray-300 py-0.5 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100">
-                                <span class="text-gray-400">IST</span>
-                            </span>
-                        @endif
+                        <span x-show="win === 'custom'" x-cloak class="ml-1 inline-flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+                            <input type="time" wire:model.live="migrationFrom" class="rounded border-gray-300 py-0.5 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100">
+                            <span>→</span>
+                            <input type="time" wire:model.live="migrationTo" class="rounded border-gray-300 py-0.5 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100">
+                            <span class="text-gray-400">IST</span>
+                        </span>
                         <span wire:loading.delay wire:target="migrationWindow,migrationFrom,migrationTo" class="text-xs text-amber-600 dark:text-amber-400">updating…</span>
                         @if ($migration->windowNote)
                             <span class="text-xs italic text-gray-400 dark:text-gray-500">· {{ $migration->windowNote }}</span>
