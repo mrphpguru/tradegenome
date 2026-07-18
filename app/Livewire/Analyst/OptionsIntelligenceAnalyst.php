@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Analyst;
 
+use App\Domain\Analyst\OptionsIntelligence\OiMigrationProjector;
 use App\Domain\Analyst\OptionsIntelligence\OptionStructureReplay;
 use App\Domain\MarketData\Models\OptionChainCapture;
 use App\Domain\MarketData\Services\MarketSession;
@@ -27,6 +28,19 @@ class OptionsIntelligenceAnalyst extends Component
 
     /** The trader's previous visit to this session, so the page can say what changed since. */
     public ?string $sinceAt = null;
+
+    /** The Capital Migration Heatmap is derived only while its modal is open — off the default poll path. */
+    public bool $showMigration = false;
+
+    public function openMigration(): void
+    {
+        $this->showMigration = true;
+    }
+
+    public function closeMigration(): void
+    {
+        $this->showMigration = false;
+    }
 
     public function mount(): void
     {
@@ -126,6 +140,10 @@ class OptionsIntelligenceAnalyst extends Component
             ? array_values(array_filter($result->utterances, fn ($u) => $u->at->gt($since)))
             : [];
 
+        $migration = $this->showMigration && $result
+            ? app(OiMigrationProjector::class)->project($this->underlying, $this->date, $result->expiry)
+            : null;
+
         return view('livewire.analyst.options-intelligence-analyst', [
             'result' => $result,
             'current' => $result?->current,
@@ -134,6 +152,7 @@ class OptionsIntelligenceAnalyst extends Component
             'status' => $this->status(),
             'sinceUtterances' => $sinceUtterances,
             'sinceAgo' => $since?->diffForHumans(),
+            'migration' => $migration,
         ]);
     }
 }

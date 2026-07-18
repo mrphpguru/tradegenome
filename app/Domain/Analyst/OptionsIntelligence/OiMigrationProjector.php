@@ -1,0 +1,549 @@
+<?php
+
+namespace App\Domain\Analyst\OptionsIntelligence;
+
+use App\Domain\Analyst\OptionsIntelligence\DTOs\OiMigrationRow;
+use App\Domain\Analyst\OptionsIntelligence\DTOs\OiMigrationSide;
+use App\Domain\Analyst\OptionsIntelligence\DTOs\OiMigrationView;
+use App\Domain\MarketData\Models\OptionChainCapture;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Capital Migration Heatmap — read-only projection over the same captured option-chain snapshots
+ * the analyst already replays (docs/option-chain-int-analyst). For the last hour of a session it
+ * answers "where are option writers concentrating their money right now, and how did they get
+ * there?": which top-5 strikes gained/lost OI, the rank they climbed or collapsed through, and the
+ * dominant loss→gain flow.
+ *
+ * It writes nothing and adds no capture. Unlike the salience replay (which keeps only the top few
+ * walls per minute), this needs the full per-strike OI to compute true ranks and top-5, so it reads
+ * option_chain_strikes directly — but only for a handful of sampled checkpoints in the window, so
+ * the query stays cheap.
+ */
+final class OiMigrationProjector
+{
+    private const WINDOW_MINUTES = 60;   // the last hour — the expiry trader's decision window
+
+    private const MAX_COLS = 8;          // sampled checkpoints; more than this stops being glanceable
+
+    private const ROWS = 5;              // top-5 strikes per side
+
+    private const SUDDEN = 0.60;         // ≥ this share of the build in one interval reads as sudden
+
+    private const ACCEL = 0.40;
+
+    public function project(string $underlying, string $date, ?string $expiry, ?int $windowMinutes = null): OiMigrationView
+    {
+        $windowMinutes ??= self::WINDOW_MINUTES;
+
+        $minutes = $this->minutes($underlying, $date, $expiry);
+        if ($minutes->count() < 2) {
+            return $this->empty($underlying, $expiry, 'Not enough captured minutes in this session to trace a migration yet.');
+        }
+
+        $checkpoints = $this->sample($minutes, $windowMinutes);
+        if (count($checkpoints) < 2) {
+            return $this->empty($underlying, $expiry, 'Not enough captured minutes in the last hour to trace a migration.');
+        }
+
+        $strikesByCapture = DB::table('option_chain_strikes')
+            ->whereIn('capture_id', array_column($checkpoints, 'id'))
+            ->select('capture_id', 'strike', 'ce_oi', 'pe_oi')
+            ->get()
+            ->groupBy('capture_id');
+
+        $cols = [];
+        $lastIdx = count($checkpoints) - 1;
+        foreach ($checkpoints as $i => $c) {
+            $cols[] = [
+                'label' => $this->ist($c->captured_at)->format('g:i'),
+                'isNow' => $i === $lastIdx,
+            ];
+        }
+
+        $call = $this->side($checkpoints, $strikesByCapture, 'ce_oi', 'Calls', 'CE');
+        $put = $this->side($checkpoints, $strikesByCapture, 'pe_oi', 'Puts', 'PE');
+
+        $first = $this->ist($checkpoints[0]->captured_at)->format('g:i');
+        $nowT = $this->ist($checkpoints[$lastIdx]->captured_at);
+
+        return new OiMigrationView(
+            hasData: $call !== null || $put !== null,
+            underlying: $underlying,
+            expiry: $expiry,
+            windowLabel: "{$first} → {$nowT->format('g:i A')}",
+            nowLabel: $nowT->format('g:i A'),
+            cols: $cols,
+            call: $call,
+            put: $put,
+            emptyReason: ($call === null && $put === null)
+                ? 'No open interest on either side in this window.'
+                : null,
+        );
+    }
+
+    /**
+     * One captured row per minute in the session (fullest chain wins a tie), oldest → newest.
+     *
+     * @return Collection<int, object{id: int, captured_at: CarbonImmutable}>
+     */
+    private function minutes(string $underlying, string $date, ?string $expiry): Collection
+    {
+        return OptionChainCapture::query()
+            ->where('underlying', $underlying)
+            ->whereDate('captured_at', $date)
+            ->whereIn('source', ['kotak', 'smartapi'])
+            ->when($expiry, fn ($q) => $q->whereDate('expiry_date', $expiry))
+            ->orderBy('captured_at')
+            ->orderByDesc('leg_count')
+            ->get(['id', 'captured_at'])
+            ->groupBy(fn (OptionChainCapture $c) => $c->captured_at->format('Y-m-d H:i'))
+            ->map(fn (Collection $rows) => (object) [
+                'id' => (int) $rows->first()->id,
+                'captured_at' => CarbonImmutable::parse($rows->first()->captured_at),
+            ])
+            ->values();
+    }
+
+    /**
+     * The checkpoints to draw: the window's minutes evenly thinned to at most MAX_COLS, always
+     * including the window's open and the latest minute. Window = the last $windowMinutes of the
+     * session; if the session is shorter, the whole of it.
+     *
+     * @param  Collection<int, object{id: int, captured_at: CarbonImmutable}>  $minutes
+     * @return list<object{id: int, captured_at: CarbonImmutable}>
+     */
+    private function sample(Collection $minutes, int $windowMinutes): array
+    {
+        $last = $minutes->last()->captured_at;
+        $start = $last->subMinutes($windowMinutes);
+
+        $window = $minutes->filter(fn ($m) => $m->captured_at->greaterThanOrEqualTo($start))->values();
+        if ($window->count() < 2) {
+            $window = $minutes;   // sparse/short session — fall back to everything captured
+        }
+
+        $n = $window->count();
+        if ($n <= self::MAX_COLS) {
+            return $window->all();
+        }
+
+        $picked = [];
+        for ($i = 0; $i < self::MAX_COLS; $i++) {
+            $idx = (int) round($i * ($n - 1) / (self::MAX_COLS - 1));
+            $picked[$idx] = $window[$idx];
+        }
+        ksort($picked);
+
+        return array_values($picked);
+    }
+
+    /**
+     * Build one side's migration: top-5 strikes by peak OI across the window, each with its
+     * per-checkpoint OI/rank, plus the summary that leads the widget.
+     *
+     * @param  list<object{id: int, captured_at: CarbonImmutable}>  $checkpoints
+     * @param  Collection<int|string, Collection<int, object>>  $strikesByCapture
+     */
+    private function side(array $checkpoints, Collection $strikesByCapture, string $col, string $label, string $code): ?OiMigrationSide
+    {
+        // Per checkpoint: strike → oi (>0) and strike → true rank (1 = highest OI that minute).
+        $oiAt = [];
+        $rankAt = [];
+        foreach ($checkpoints as $i => $c) {
+            $rows = ($strikesByCapture->get($c->id) ?? collect())
+                ->map(fn ($s) => ['strike' => (float) $s->strike, 'oi' => (int) $s->{$col}])
+                ->filter(fn ($w) => $w['oi'] > 0)
+                ->sortByDesc('oi')
+                ->values();
+
+            $oiMap = [];
+            $rankMap = [];
+            foreach ($rows as $r => $w) {
+                $key = $this->key($w['strike']);
+                $oiMap[$key] = $w['oi'];
+                $rankMap[$key] = $r + 1;
+            }
+            $oiAt[$i] = $oiMap;
+            $rankAt[$i] = $rankMap;
+        }
+
+        // Candidate strikes = anything that touched the top-5 at any checkpoint; pick the ROWS with
+        // the highest peak OI (keeps former leaders and fresh entrants, not just the current board).
+        $peak = [];
+        foreach ($rankAt as $i => $rankMap) {
+            foreach ($rankMap as $key => $rank) {
+                if ($rank <= self::ROWS) {
+                    $peak[$key] = max($peak[$key] ?? 0, $oiAt[$i][$key]);
+                }
+            }
+        }
+        if ($peak === []) {
+            return null;
+        }
+        arsort($peak);
+        $selected = array_slice(array_keys($peak), 0, self::ROWS);
+
+        $last = count($checkpoints) - 1;
+
+        // Order rows by current rank (present-now first, ascending), then by peak for any already gone.
+        usort($selected, function ($a, $b) use ($rankAt, $last, $peak) {
+            $ra = $rankAt[$last][$a] ?? PHP_INT_MAX;
+            $rb = $rankAt[$last][$b] ?? PHP_INT_MAX;
+
+            return $ra !== $rb ? $ra <=> $rb : ($peak[$b] <=> $peak[$a]);
+        });
+
+        // Assemble per-strike facts first (needed to pick the summary before formatting rows).
+        $facts = [];
+        foreach ($selected as $key) {
+            $strike = (float) $key;
+            $oiN = [];
+            $ranks = [];
+            $firstOi = null;
+            $enteredAt = null;
+            foreach ($checkpoints as $i => $c) {
+                $oi = $oiAt[$i][$key] ?? null;
+                $oiN[$i] = $oi !== null ? round($oi / 100000, 2) : null;
+                $ranks[$i] = $rankAt[$i][$key] ?? null;
+                if ($firstOi === null && $oi !== null) {
+                    $firstOi = $oi;
+                }
+                if ($enteredAt === null && ($ranks[$i] !== null && $ranks[$i] <= self::ROWS)) {
+                    $enteredAt = $i;
+                }
+            }
+            $nowOi = $oiAt[$last][$key] ?? 0;
+            $baseOi = $oiAt[0][$key] ?? 0; // OI at window open (0 if the strike was absent then)
+            $facts[$key] = [
+                'strike' => $strike,
+                'oiN' => $oiN,
+                'ranks' => $ranks,
+                'nowOi' => $nowOi,
+                'doi' => $nowOi - $baseOi,
+                'peakOi' => $peak[$key],
+                'rankFrom' => $rankAt[0][$key] ?? null,
+                'currentRank' => $rankAt[$last][$key] ?? null,
+                'enteredAt' => $enteredAt,
+                'firstOi' => $firstOi,
+            ];
+        }
+
+        $summary = $this->summarise($facts, $checkpoints, $last);
+
+        $buildKey = $summary['build']['key'] ?? null;
+        $unwindKey = $summary['unwind']['key'] ?? null;
+        $destKey = $summary['dest']['key'] ?? null;
+
+        $max = 0.0;
+        foreach ($facts as $f) {
+            foreach ($f['oiN'] as $v) {
+                if ($v !== null) {
+                    $max = max($max, $v);
+                }
+            }
+        }
+        $max = max($max, 0.01);
+
+        $rows = [];
+        foreach ($facts as $key => $f) {
+            $rows[] = $this->row($f, $key, $checkpoints, $last, $max, $buildKey, $unwindKey, $destKey);
+        }
+
+        // Strip the internal 'key' the blade never sees.
+        foreach (['build', 'unwind', 'dest'] as $k) {
+            if (isset($summary[$k])) {
+                unset($summary[$k]['key']);
+            }
+        }
+
+        return new OiMigrationSide($label, $code, round($max, 2), $summary, $rows);
+    }
+
+    /**
+     * @param  array<string, array<string, mixed>>  $facts
+     * @param  list<object{id: int, captured_at: CarbonImmutable}>  $checkpoints
+     */
+    private function summarise(array $facts, array $checkpoints, int $last): array
+    {
+        $build = null;
+        $unwind = null;
+        $dest = null;
+        foreach ($facts as $key => $f) {
+            if ($f['doi'] > 0 && ($build === null || $f['doi'] > $facts[$build]['doi'])) {
+                $build = $key;
+            }
+            if ($f['doi'] < 0 && ($unwind === null || $f['doi'] < $facts[$unwind]['doi'])) {
+                $unwind = $key;
+            }
+            if ($f['currentRank'] === 1) {
+                $dest = $key;
+            }
+        }
+
+        $speed = $this->speed($build !== null ? $facts[$build] : null, $checkpoints, $last);
+
+        $out = ['speed' => $speed];
+        if ($build !== null) {
+            $out['build'] = ['key' => $build, 'strike' => $this->strike($facts[$build]['strike']), 'delta' => $this->delta($facts[$build]['doi'])];
+        } else {
+            $out['build'] = null;
+        }
+        if ($unwind !== null) {
+            $out['unwind'] = ['key' => $unwind, 'strike' => $this->strike($facts[$unwind]['strike']), 'delta' => $this->delta($facts[$unwind]['doi'])];
+        } else {
+            $out['unwind'] = null;
+        }
+        if ($dest !== null) {
+            $out['dest'] = ['key' => $dest, 'strike' => $this->strike($facts[$dest]['strike']), 'note' => $this->destNote($facts[$dest], $checkpoints)];
+        } else {
+            $out['dest'] = null;
+        }
+        // The rotation narrative points at where capital now concentrates (the destination / rank 1),
+        // not merely the biggest single gainer — a fresh far strike can out-build the destination.
+        $moveTo = $dest ?? $build;
+        $out['move'] = ($unwind !== null && $moveTo !== null)
+            ? ['from' => $this->strike($facts[$unwind]['strike']), 'to' => $this->strike($facts[$moveTo]['strike'])]
+            : null;
+
+        return $out;
+    }
+
+    /**
+     * How the destination's OI arrived: concentrated in one interval = sudden; spread = gradual.
+     *
+     * @param  array<string, mixed>|null  $dest
+     * @param  list<object{id: int, captured_at: CarbonImmutable}>  $checkpoints
+     */
+    private function speed(?array $dest, array $checkpoints, int $last): array
+    {
+        if ($dest === null) {
+            return ['label' => 'Flat', 'level' => 1, 'note' => 'no meaningful build in the window'];
+        }
+
+        $series = array_values(array_filter($dest['oiN'], fn ($v) => $v !== null));
+        $totalGain = 0.0;
+        $maxGain = 0.0;
+        $maxAtIdx = null;
+        $keys = array_keys(array_filter($dest['oiN'], fn ($v) => $v !== null));
+        for ($i = 1; $i < count($series); $i++) {
+            $g = $series[$i] - $series[$i - 1];
+            if ($g > 0) {
+                $totalGain += $g;
+                if ($g > $maxGain) {
+                    $maxGain = $g;
+                    $maxAtIdx = $keys[$i];
+                }
+            }
+        }
+        $conc = $totalGain > 0 ? $maxGain / $totalGain : 0.0;
+
+        // A rank flip of ≥2 places in a single interval is a rotation the trader felt as sudden.
+        $ranks = $dest['ranks'];
+        $flipAt = null;
+        for ($i = 1; $i <= $last; $i++) {
+            $prev = $ranks[$i - 1] ?? null;
+            $cur = $ranks[$i] ?? null;
+            if ($cur === 1 && $prev !== null && $prev - $cur >= 2) {
+                $flipAt = $i;
+            }
+        }
+
+        if ($flipAt !== null) {
+            return ['label' => 'Sudden', 'level' => 3, 'note' => 'sharp rank flip at '.$this->ist($checkpoints[$flipAt]->captured_at)->format('g:i')];
+        }
+        if ($conc >= self::SUDDEN) {
+            return ['label' => 'Sudden', 'level' => 3, 'note' => 'most of the build in one interval'.($maxAtIdx !== null ? ' near '.$this->ist($checkpoints[$maxAtIdx]->captured_at)->format('g:i') : '')];
+        }
+        if ($conc >= self::ACCEL) {
+            return ['label' => 'Gradual', 'level' => 2, 'note' => 'built with a late push'];
+        }
+
+        return ['label' => 'Gradual', 'level' => 1, 'note' => 'steady accumulation'];
+    }
+
+    /**
+     * @param  array<string, mixed>  $f
+     * @param  list<object{id: int, captured_at: CarbonImmutable}>  $checkpoints
+     */
+    private function row(array $f, string $key, array $checkpoints, int $last, float $max, ?string $buildKey, ?string $unwindKey, ?string $destKey): OiMigrationRow
+    {
+        $cells = [];
+        foreach ($checkpoints as $i => $c) {
+            $v = $f['oiN'][$i];
+            if ($v === null) {
+                $cells[] = ['v' => null, 'label' => '·', 'lead' => false, 'alpha' => 0.0, 'hot' => false];
+
+                continue;
+            }
+            $t = min(1.0, $v / $max);
+            $cells[] = [
+                'v' => $v,
+                'label' => number_format($v, 1),
+                'lead' => ($f['ranks'][$i] ?? null) === 1,
+                'alpha' => round(0.05 + 0.93 * ($t ** 0.85), 3),
+                'hot' => $t > 0.5,
+            ];
+        }
+
+        // Δ Rank
+        $rankFrom = $f['rankFrom'];
+        $currentRank = $f['currentRank'];
+        if ($rankFrom === null) {
+            $drankKind = 'new';
+            $drankN = null;
+        } elseif ($currentRank === null) {
+            $drankKind = 'down';
+            $drankN = null;
+        } else {
+            $diff = $rankFrom - $currentRank;
+            $drankKind = $diff > 0 ? 'up' : ($diff < 0 ? 'down' : 'flat');
+            $drankN = abs($diff) ?: null;
+        }
+
+        $tag = $key === $destKey ? 'dest'
+            : ($rankFrom === null ? 'new'
+            : ($key === $unwindKey ? 'left' : null));
+
+        $enteredAt = $f['enteredAt'];
+        $since = $enteredAt !== null ? $this->ist($checkpoints[$enteredAt]->captured_at)->format('g:i') : '—';
+        $sinceFresh = $enteredAt !== null && $enteredAt > 0;
+
+        $dcls = $f['doi'] > 0 ? ($rankFrom === null ? 'n' : 'g') : ($f['doi'] < 0 ? 'r' : 'flat');
+
+        return new OiMigrationRow(
+            rank: $currentRank,
+            rankDisplay: $currentRank !== null ? (string) $currentRank : '—',
+            strike: $this->strike($f['strike']),
+            oi: $this->lakh($f['nowOi']),
+            doi: $this->delta($f['doi']),
+            dcls: $dcls,
+            rankFrom: $rankFrom,
+            drankKind: $drankKind,
+            drankN: $drankN,
+            since: $since,
+            sinceFresh: $sinceFresh,
+            tag: $tag,
+            cells: $cells,
+            oiN: array_values($f['oiN']),
+            ranks: array_values($f['ranks']),
+            lead: $this->leadText($f, $checkpoints, $last),
+            infer: $this->inferText($f, $key, $unwindKey, $destKey),
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $f
+     * @param  list<object{id: int, captured_at: CarbonImmutable}>  $checkpoints
+     */
+    private function leadText(array $f, array $checkpoints, int $last): string
+    {
+        $ranks = $f['ranks'];
+        // Find the contiguous rank-1 run touching 'now', else the last rank-1 run.
+        $runStart = null;
+        $runEnd = null;
+        foreach ($ranks as $i => $r) {
+            if ($r === 1) {
+                if ($runStart === null) {
+                    $runStart = $i;
+                }
+                $runEnd = $i;
+            } elseif ($runEnd !== null && $runEnd < $last) {
+                // keep scanning; a later run overrides
+            }
+        }
+        if ($runStart === null) {
+            return 'Never led';
+        }
+        $from = $this->ist($checkpoints[$runStart]->captured_at)->format('g:i');
+        if ($runEnd === $last) {
+            return "Leading since <b>{$from}</b>";
+        }
+        $to = $this->ist($checkpoints[$runEnd]->captured_at)->format('g:i');
+
+        return "Led <b>{$from}–{$to}</b>";
+    }
+
+    /**
+     * @param  array<string, mixed>  $f
+     */
+    private function inferText(array $f, string $key, ?string $unwindKey, ?string $destKey): string
+    {
+        if ($f['rankFrom'] === null && $f['doi'] > 0) {
+            return '<b>Fresh writing</b> ('.$this->delta($f['doi']).') — no matching unwind in view. New capital, not a roll.';
+        }
+        if ($key === $destKey && $unwindKey !== null && $f['doi'] > 0) {
+            return 'Where capital now concentrates — consistent with a roll in from '.$this->strike((float) $unwindKey).' (inferred).';
+        }
+        if ($key === $unwindKey && $destKey !== null) {
+            return 'Largest unwind — capital shed here, consistent with a roll toward '.$this->strike((float) $destKey).' (inferred).';
+        }
+        if ($f['doi'] > 0) {
+            return 'Independent build ('.$this->delta($f['doi']).') — no matching unwind nearby.';
+        }
+        if ($f['doi'] < 0) {
+            return 'Thinning out ('.$this->delta($f['doi']).') — capital leaving this strike.';
+        }
+
+        return 'Broadly flat — moved on others\' rank changes, not its own.';
+    }
+
+    /**
+     * @param  array<string, mixed>  $dest
+     * @param  list<object{id: int, captured_at: CarbonImmutable}>  $checkpoints
+     */
+    private function destNote(array $dest, array $checkpoints): string
+    {
+        $ranks = $dest['ranks'];
+        $sinceIdx = null;
+        for ($i = count($ranks) - 1; $i >= 0; $i--) {
+            if (($ranks[$i] ?? null) === 1) {
+                $sinceIdx = $i;
+            } else {
+                break;
+            }
+        }
+        if ($sinceIdx === null) {
+            return 'current top strike';
+        }
+
+        return 'holds Rank 1 since '.$this->ist($checkpoints[$sinceIdx]->captured_at)->format('g:i');
+    }
+
+    private function empty(string $underlying, ?string $expiry, string $reason): OiMigrationView
+    {
+        return new OiMigrationView(false, $underlying, $expiry, '', '', [], null, null, $reason);
+    }
+
+    private function ist(mixed $at): CarbonImmutable
+    {
+        return CarbonImmutable::parse($at)->setTimezone('Asia/Kolkata');
+    }
+
+    private function key(float $strike): string
+    {
+        return rtrim(rtrim(number_format($strike, 2, '.', ''), '0'), '.');
+    }
+
+    private function strike(float $value): string
+    {
+        return rtrim(rtrim(number_format($value, 2, '.', ','), '0'), '.');
+    }
+
+    private function lakh(int $oi): string
+    {
+        return number_format($oi / 100000, 1).'L';
+    }
+
+    private function delta(int $oi): string
+    {
+        if ($oi === 0) {
+            return '0';
+        }
+        $sign = $oi > 0 ? '+' : '−';
+
+        return $sign.number_format(abs($oi) / 100000, 1).'L';
+    }
+}
