@@ -32,6 +32,13 @@ class OptionsIntelligenceAnalyst extends Component
     /** The Capital Migration Heatmap is derived only while its modal is open — off the default poll path. */
     public bool $showMigration = false;
 
+    /** Timeline window for the heatmap: full | 120 | 60 | 30 | custom. */
+    public string $migrationWindow = '60';
+
+    public ?string $migrationFrom = null;   // custom window start, IST 'H:i'
+
+    public ?string $migrationTo = null;     // custom window end, IST 'H:i'
+
     public function openMigration(): void
     {
         $this->showMigration = true;
@@ -140,9 +147,18 @@ class OptionsIntelligenceAnalyst extends Component
             ? array_values(array_filter($result->utterances, fn ($u) => $u->at->gt($since)))
             : [];
 
-        $migration = $this->showMigration && $result
-            ? app(OiMigrationProjector::class)->project($this->underlying, $this->date, $result->expiry)
-            : null;
+        $migration = null;
+        if ($this->showMigration && $result) {
+            [$mins, $from, $to] = match ($this->migrationWindow) {
+                'full' => [null, null, null],
+                '120' => [120, null, null],
+                '30' => [30, null, null],
+                'custom' => [null, $this->migrationFrom ?: null, $this->migrationTo ?: null],
+                default => [60, null, null],
+            };
+            $migration = app(OiMigrationProjector::class)
+                ->project($this->underlying, $this->date, $result->expiry, $mins, $from, $to);
+        }
 
         return view('livewire.analyst.options-intelligence-analyst', [
             'result' => $result,

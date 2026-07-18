@@ -12,6 +12,7 @@ final class OiMigrationView
 {
     /**
      * @param  list<array{label: string, isNow: bool}>  $cols  sampled checkpoints, oldest → now
+     * @param  list<array{future: string, atm: string}>  $priceTrack  future price + ATM at each checkpoint
      */
     public function __construct(
         public readonly bool $hasData,
@@ -22,6 +23,9 @@ final class OiMigrationView
         public readonly array $cols,
         public readonly ?OiMigrationSide $call,
         public readonly ?OiMigrationSide $put,
+        public readonly string $future = '—',   // current future price
+        public readonly string $atm = '—',       // current ATM strike
+        public readonly array $priceTrack = [],
         public readonly ?string $emptyReason = null,
     ) {}
 }

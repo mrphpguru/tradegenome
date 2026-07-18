@@ -31,14 +31,17 @@ class OiMigrationProjectorTest extends TestCase
         }
     }
 
-    /** Call writers bleed out of 78000 and pile into 80000; 80500 is fresh writing that appears late. */
+    /**
+     * Call writers bleed out of 78000 and pile into 80000; 80500 is fresh writing that appears late.
+     * Times are stored UTC so their IST wall-clock is 14:30 → 14:47 (the projector labels in IST).
+     */
     private function seedRollUp(): void
     {
-        $this->minute('14:30:00', [80000 => 440000, 78000 => 1180000, 79000 => 750000, 79500 => 660000]);
-        $this->minute('14:35:00', [80000 => 480000, 78000 => 1090000, 79000 => 740000, 79500 => 690000]);
-        $this->minute('14:40:00', [80000 => 600000, 78000 => 900000, 79000 => 730000, 79500 => 720000]);
-        $this->minute('14:45:00', [80000 => 830000, 78000 => 710000, 79000 => 720000, 79500 => 760000, 80500 => 320000]);
-        $this->minute('14:47:00', [80000 => 960000, 78000 => 590000, 79000 => 720000, 79500 => 780000, 80500 => 610000]);
+        $this->minute('09:00:00', [80000 => 440000, 78000 => 1180000, 79000 => 750000, 79500 => 660000]);   // 14:30 IST
+        $this->minute('09:05:00', [80000 => 480000, 78000 => 1090000, 79000 => 740000, 79500 => 690000]);   // 14:35
+        $this->minute('09:10:00', [80000 => 600000, 78000 => 900000, 79000 => 730000, 79500 => 720000]);    // 14:40
+        $this->minute('09:15:00', [80000 => 830000, 78000 => 710000, 79000 => 720000, 79500 => 760000, 80500 => 320000]);   // 14:45
+        $this->minute('09:17:00', [80000 => 960000, 78000 => 590000, 79000 => 720000, 79500 => 780000, 80500 => 610000]);   // 14:47
     }
 
     private function rowFor(array $rows, string $strike)
@@ -120,6 +123,39 @@ class OiMigrationProjectorTest extends TestCase
         $view = (new OiMigrationProjector)->project('SENSEX', '2026-07-16', '2026-07-16');
 
         $this->assertSame('Sudden', $view->call->summary['speed']['label']);
+    }
+
+    public function test_it_shows_strike_distance_from_the_future_price(): void
+    {
+        $this->seedRollUp();   // future_ref = 79000, strike step = 500
+
+        $view = (new OiMigrationProjector)->project('SENSEX', '2026-07-16', '2026-07-16');
+
+        $this->assertSame('79,000', $view->future);
+        $dest = $this->rowFor($view->call->rows, '80,000');
+        $this->assertSame('+1,000', $dest->distance);
+        $this->assertStringContainsString('2', $dest->distanceSteps);   // 2 strikes above
+    }
+
+    public function test_it_reports_how_long_a_rank_has_held(): void
+    {
+        $this->seedRollUp();   // 80000 takes Rank 1 at 14:45, held through 14:47
+
+        $view = (new OiMigrationProjector)->project('SENSEX', '2026-07-16', '2026-07-16');
+
+        $dest = $this->rowFor($view->call->rows, '80,000');
+        $this->assertSame('2m', $dest->rankHeld);
+    }
+
+    public function test_a_custom_window_narrows_the_checkpoints(): void
+    {
+        $this->seedRollUp();   // minutes at 14:30/35/40/45/47
+
+        $full = (new OiMigrationProjector)->project('SENSEX', '2026-07-16', '2026-07-16', null);
+        $this->assertCount(5, $full->cols);
+
+        $custom = (new OiMigrationProjector)->project('SENSEX', '2026-07-16', '2026-07-16', null, '14:40', '14:47');
+        $this->assertCount(3, $custom->cols);   // 14:40, 14:45, 14:47
     }
 
     public function test_a_session_with_one_minute_has_no_migration(): void

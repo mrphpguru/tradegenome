@@ -34,18 +34,20 @@ final class OiMigrationProjector
 
     private const ACCEL = 0.40;
 
-    public function project(string $underlying, string $date, ?string $expiry, ?int $windowMinutes = null): OiMigrationView
+    /**
+     * @param  int|null  $windowMinutes  last N minutes; null = full day
+     * @param  string|null  $fromTime  custom window start (IST 'H:i'); with $toTime overrides $windowMinutes
+     */
+    public function project(string $underlying, string $date, ?string $expiry, ?int $windowMinutes = self::WINDOW_MINUTES, ?string $fromTime = null, ?string $toTime = null): OiMigrationView
     {
-        $windowMinutes ??= self::WINDOW_MINUTES;
-
         $minutes = $this->minutes($underlying, $date, $expiry);
         if ($minutes->count() < 2) {
             return $this->empty($underlying, $expiry, 'Not enough captured minutes in this session to trace a migration yet.');
         }
 
-        $checkpoints = $this->sample($minutes, $windowMinutes);
+        $checkpoints = $this->sample($minutes, $windowMinutes, $fromTime, $toTime);
         if (count($checkpoints) < 2) {
-            return $this->empty($underlying, $expiry, 'Not enough captured minutes in the last hour to trace a migration.');
+            return $this->empty($underlying, $expiry, 'Not enough captured minutes in the selected window to trace a migration.');
         }
 
         $strikesByCapture = DB::table('option_chain_strikes')
@@ -55,16 +57,26 @@ final class OiMigrationProjector
             ->groupBy('capture_id');
 
         $cols = [];
+        $priceTrack = [];
         $lastIdx = count($checkpoints) - 1;
         foreach ($checkpoints as $i => $c) {
             $cols[] = [
                 'label' => $this->ist($c->captured_at)->format('g:i'),
                 'isNow' => $i === $lastIdx,
             ];
+            $priceTrack[] = [
+                'future' => $c->future_ref !== null ? $this->strike((float) $c->future_ref) : '—',
+                'atm' => $c->atm_strike !== null ? $this->strike((float) $c->atm_strike) : '—',
+            ];
         }
 
-        $call = $this->side($checkpoints, $strikesByCapture, 'ce_oi', 'Calls', 'CE');
-        $put = $this->side($checkpoints, $strikesByCapture, 'pe_oi', 'Puts', 'PE');
+        // Distance reference = the future price now (the OIA's price line; no separate cash spot is captured).
+        $lastCp = $checkpoints[$lastIdx];
+        $refPrice = $lastCp->future_ref !== null ? (float) $lastCp->future_ref : null;
+        $step = $this->strikeStep($strikesByCapture->get($lastCp->id) ?? collect());
+
+        $call = $this->side($checkpoints, $strikesByCapture, 'ce_oi', 'Calls', 'CE', $refPrice, $step);
+        $put = $this->side($checkpoints, $strikesByCapture, 'pe_oi', 'Puts', 'PE', $refPrice, $step);
 
         $first = $this->ist($checkpoints[0]->captured_at)->format('g:i');
         $nowT = $this->ist($checkpoints[$lastIdx]->captured_at);
@@ -78,10 +90,28 @@ final class OiMigrationProjector
             cols: $cols,
             call: $call,
             put: $put,
+            future: $refPrice !== null ? $this->strike($refPrice) : '—',
+            atm: $lastCp->atm_strike !== null ? $this->strike((float) $lastCp->atm_strike) : '—',
+            priceTrack: $priceTrack,
             emptyReason: ($call === null && $put === null)
                 ? 'No open interest on either side in this window.'
                 : null,
         );
+    }
+
+    /** Smallest gap between adjacent strikes present at a checkpoint (the grid step). */
+    private function strikeStep(Collection $strikes): ?float
+    {
+        $values = $strikes->map(fn ($s) => (float) $s->strike)->unique()->sort()->values();
+        $step = null;
+        for ($i = 1; $i < $values->count(); $i++) {
+            $gap = $values[$i] - $values[$i - 1];
+            if ($gap > 0 && ($step === null || $gap < $step)) {
+                $step = $gap;
+            }
+        }
+
+        return $step;
     }
 
     /**
@@ -98,31 +128,42 @@ final class OiMigrationProjector
             ->when($expiry, fn ($q) => $q->whereDate('expiry_date', $expiry))
             ->orderBy('captured_at')
             ->orderByDesc('leg_count')
-            ->get(['id', 'captured_at'])
+            ->get(['id', 'captured_at', 'future_ref', 'atm_strike'])
             ->groupBy(fn (OptionChainCapture $c) => $c->captured_at->format('Y-m-d H:i'))
             ->map(fn (Collection $rows) => (object) [
                 'id' => (int) $rows->first()->id,
                 'captured_at' => CarbonImmutable::parse($rows->first()->captured_at),
+                'future_ref' => $rows->first()->future_ref,
+                'atm_strike' => $rows->first()->atm_strike,
             ])
             ->values();
     }
 
     /**
-     * The checkpoints to draw: the window's minutes evenly thinned to at most MAX_COLS, always
-     * including the window's open and the latest minute. Window = the last $windowMinutes of the
-     * session; if the session is shorter, the whole of it.
+     * The checkpoints to draw: the selected window's minutes evenly thinned to at most MAX_COLS,
+     * always including the window's open and the latest minute. Window is either the last
+     * $windowMinutes (null = full day), or a custom IST 'H:i' [$fromTime, $toTime] range.
      *
      * @param  Collection<int, object{id: int, captured_at: CarbonImmutable}>  $minutes
      * @return list<object{id: int, captured_at: CarbonImmutable}>
      */
-    private function sample(Collection $minutes, int $windowMinutes): array
+    private function sample(Collection $minutes, ?int $windowMinutes, ?string $fromTime = null, ?string $toTime = null): array
     {
-        $last = $minutes->last()->captured_at;
-        $start = $last->subMinutes($windowMinutes);
+        if ($fromTime !== null && $toTime !== null && $fromTime !== '' && $toTime !== '') {
+            $window = $minutes->filter(function ($m) use ($fromTime, $toTime) {
+                $t = $this->ist($m->captured_at)->format('H:i');
 
-        $window = $minutes->filter(fn ($m) => $m->captured_at->greaterThanOrEqualTo($start))->values();
+                return $t >= $fromTime && $t <= $toTime;
+            })->values();
+        } elseif ($windowMinutes === null) {
+            $window = $minutes;   // full day
+        } else {
+            $start = $minutes->last()->captured_at->subMinutes($windowMinutes);
+            $window = $minutes->filter(fn ($m) => $m->captured_at->greaterThanOrEqualTo($start))->values();
+        }
+
         if ($window->count() < 2) {
-            $window = $minutes;   // sparse/short session — fall back to everything captured
+            $window = $minutes;   // empty/too-narrow selection — fall back to everything captured
         }
 
         $n = $window->count();
@@ -147,7 +188,7 @@ final class OiMigrationProjector
      * @param  list<object{id: int, captured_at: CarbonImmutable}>  $checkpoints
      * @param  Collection<int|string, Collection<int, object>>  $strikesByCapture
      */
-    private function side(array $checkpoints, Collection $strikesByCapture, string $col, string $label, string $code): ?OiMigrationSide
+    private function side(array $checkpoints, Collection $strikesByCapture, string $col, string $label, string $code, ?float $refPrice, ?float $step): ?OiMigrationSide
     {
         // Per checkpoint: strike → oi (>0) and strike → true rank (1 = highest OI that minute).
         $oiAt = [];
@@ -249,7 +290,7 @@ final class OiMigrationProjector
 
         $rows = [];
         foreach ($facts as $key => $f) {
-            $rows[] = $this->row($f, $key, $checkpoints, $last, $max, $buildKey, $unwindKey, $destKey);
+            $rows[] = $this->row($f, $key, $checkpoints, $last, $max, $buildKey, $unwindKey, $destKey, $refPrice, $step);
         }
 
         // Strip the internal 'key' the blade never sees.
@@ -368,7 +409,7 @@ final class OiMigrationProjector
      * @param  array<string, mixed>  $f
      * @param  list<object{id: int, captured_at: CarbonImmutable}>  $checkpoints
      */
-    private function row(array $f, string $key, array $checkpoints, int $last, float $max, ?string $buildKey, ?string $unwindKey, ?string $destKey): OiMigrationRow
+    private function row(array $f, string $key, array $checkpoints, int $last, float $max, ?string $buildKey, ?string $unwindKey, ?string $destKey, ?float $refPrice, ?float $step): OiMigrationRow
     {
         $cells = [];
         foreach ($checkpoints as $i => $c) {
@@ -413,6 +454,9 @@ final class OiMigrationProjector
 
         $dcls = $f['doi'] > 0 ? ($rankFrom === null ? 'n' : 'g') : ($f['doi'] < 0 ? 'r' : 'flat');
 
+        // Distance from the future price (the OIA's price line — no separate cash spot is captured).
+        [$distance, $distanceSteps, $nearMoney] = $this->distanceFrom($f['strike'], $refPrice, $step);
+
         return new OiMigrationRow(
             rank: $currentRank,
             rankDisplay: $currentRank !== null ? (string) $currentRank : '—',
@@ -426,12 +470,78 @@ final class OiMigrationProjector
             since: $since,
             sinceFresh: $sinceFresh,
             tag: $tag,
+            distance: $distance,
+            distanceSteps: $distanceSteps,
+            nearMoney: $nearMoney,
+            rankHeld: $this->rankHeldText($f, $checkpoints, $last),
             cells: $cells,
             oiN: array_values($f['oiN']),
             ranks: array_values($f['ranks']),
             lead: $this->leadText($f, $checkpoints, $last),
             infer: $this->inferText($f, $key, $unwindKey, $destKey),
         );
+    }
+
+    /**
+     * Signed distance of a strike from the future price, in points and in strike steps.
+     *
+     * @return array{0: string, 1: string, 2: bool} [points, steps, nearMoney]
+     */
+    private function distanceFrom(float $strike, ?float $refPrice, ?float $step): array
+    {
+        if ($refPrice === null) {
+            return ['—', '', false];
+        }
+        $d = $strike - $refPrice;
+        $points = ($d >= 0 ? '+' : '−').$this->strike(abs($d));
+
+        if ($step === null || $step <= 0) {
+            return [$points, '', abs($d) < 1];
+        }
+        $steps = (int) round($d / $step);
+        $near = abs($steps) <= 1;
+        $stepsLabel = $steps === 0 ? 'ATM' : abs($steps).' '.($steps > 0 ? '↑' : '↓');
+
+        return [$points, $stepsLabel, $near];
+    }
+
+    /**
+     * How long the strike has held its CURRENT rank, measured from the sampled checkpoints
+     * (checkpoint-resolution): walk back from now while the rank is unchanged.
+     *
+     * @param  array<string, mixed>  $f
+     * @param  list<object{id: int, captured_at: CarbonImmutable}>  $checkpoints
+     */
+    private function rankHeldText(array $f, array $checkpoints, int $last): string
+    {
+        $current = $f['ranks'][$last] ?? null;
+        if ($current === null) {
+            return '—';
+        }
+        $start = $last;
+        for ($i = $last - 1; $i >= 0; $i--) {
+            if (($f['ranks'][$i] ?? null) === $current) {
+                $start = $i;
+            } else {
+                break;
+            }
+        }
+        $mins = $this->ist($checkpoints[$start]->captured_at)->diffInMinutes($this->ist($checkpoints[$last]->captured_at));
+        $prefix = $start === 0 ? '≥' : '';
+
+        return $prefix.$this->duration((int) $mins);
+    }
+
+    private function duration(int $mins): string
+    {
+        if ($mins < 1) {
+            return '<1m';
+        }
+        if ($mins < 60) {
+            return $mins.'m';
+        }
+
+        return intdiv($mins, 60).'h '.($mins % 60).'m';
     }
 
     /**
@@ -514,7 +624,7 @@ final class OiMigrationProjector
 
     private function empty(string $underlying, ?string $expiry, string $reason): OiMigrationView
     {
-        return new OiMigrationView(false, $underlying, $expiry, '', '', [], null, null, $reason);
+        return new OiMigrationView(false, $underlying, $expiry, '', '', [], null, null, emptyReason: $reason);
     }
 
     private function ist(mixed $at): CarbonImmutable

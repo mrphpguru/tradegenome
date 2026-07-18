@@ -26,7 +26,11 @@ final class OiMigrationRow
         public readonly ?int $drankN,
         public readonly string $since,
         public readonly bool $sinceFresh,
-        public readonly ?string $tag,        // dest | left | new | null
+        public readonly ?string $tag,
+        public readonly string $distance,     // strike − future price, signed points (e.g. "+120")
+        public readonly string $distanceSteps, // in strike steps (e.g. "2 ↑", "ATM")
+        public readonly bool $nearMoney,       // within ~1 strike step of the future price
+        public readonly string $rankHeld,      // how long the current rank has held (e.g. "22m")        // dest | left | new | null
         public readonly array $cells,
         public readonly array $oiN,
         public readonly array $ranks,
