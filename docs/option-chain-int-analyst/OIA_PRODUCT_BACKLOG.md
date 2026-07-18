@@ -170,3 +170,45 @@ no live-employee story is Done until validated on a **replayed real session**.
 An option-chain viewer. A dashboard, scanner, or notebook. Bias verdicts, signals, or trade
 suggestions. Any new data collector. Anything a senior options analyst would not naturally say
 to the trader beside him.
+
+---
+
+## Part 8 — Addenda (shipped surfaces & deferrals)
+
+### Capital Migration Heatmap (top-5 OI migration) — v1 SHIPPED 2026-07-18
+
+Replaces the OIA "How the walls moved" card's single #1-wall trail with a click-through modal
+answering the expiry trader's one question: *where are option writers concentrating money this
+last hour, and how did they get there.* Read-only projection over the option-chain captures
+already on disk — **no backend, no new table, no new capture** (the salience replay keeps only the
+top few walls per minute, so a new `OiMigrationProjector` reads `option_chain_strikes` directly for
+a handful of sampled last-hour checkpoints to get true ranks + top-5).
+
+- **Code:** `app/Domain/Analyst/OptionsIntelligence/OiMigrationProjector.php` + DTOs
+  (`OiMigrationView` / `OiMigrationSide` / `OiMigrationRow`); modal in
+  `resources/views/livewire/analyst/options-intelligence-analyst.blade.php`, opened via
+  `openMigration()` on the Livewire component. Tests: `OiMigrationProjectorTest` (5) + modal-render (1).
+- **Per side (CE/PE):** capital summary (largest build · largest unwind · current destination ·
+  dominant movement = unwind → destination · movement speed), a strike × time heatmap (amber = OI,
+  a gold ring walks with the leader), and per-row rank / ΔOI / ΔRank / time-first-entered-top-5.
+  Drill-down: per-checkpoint OI sparkline, rank history, leadership duration, nearby-strike
+  interactions. Inferred flows are labelled **inferred** (matched loss↔gain, not proven transfers)
+  — consistent with the doctrine: it describes, never advises.
+- **Refresh:** auto-refreshes on a LIVE session only (`wire:poll.60s`); static on replay/closed.
+
+### v2 · Fresh Writing vs Unwinding — SPEC'D, **deferred: build after the Tue 2026-07-21 NIFTY expiry**
+
+v1 knows only *OI added vs reduced*. v2 tells **writing** (OI ▲ + premium ▼) apart from long
+buildup, and **short covering** (OI ▼ + premium ▲) apart from long unwinding — i.e. where *writers*
+specifically are moving money. Feasibility confirmed: `ce_ltp`/`pe_ltp` are populated (~80% of
+rows) and `future_ref` gives spot per checkpoint, so it stays derive-on-read.
+
+**Crux (why it isn't shipped yet):** an option's premium moves with the underlying on delta alone,
+so naive ΔPremium misattributes. v2 classifies **confidently only when premium moves *against* the
+underlying's move**; every ambiguous case degrades to v1's neutral "OI added/reduced (direction
+unclear)" — never a guess. The `underlyingEps` threshold is expected to need tuning from a real
+live expiry session, which is why v1 is watched first.
+
+**Decision:** build the confident-only v2 slice **after the 2026-07-21 NIFTY weekly expiry**, once
+v1 has been observed live. Out of scope for v2: IV/greeks/true delta model (that would be v3, and
+needs IV added to the capture).
