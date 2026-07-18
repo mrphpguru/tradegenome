@@ -60,13 +60,21 @@ Schedule::command('feed:ensure')
 // Carbon::now($this->timezone) into a closure at definition time, so if timezone() runs
 // after it the window is frozen in UTC — here that silently shifted the live capture window
 // to 14:30–05:05 IST and killed every morning capture. Same rule for the between() blocks below.
-// nse_stk / nse_stk2 (single-stock F&O) are extra CONCURRENT runs for the same reason nse/mcx were
-// split: the cycle is serial, so ~400-530-leg stocks added to 'nse' would eat the index cycle's
-// headroom. nse_stk = RELIANCE+TCS (~1,050 legs); nse_stk2 = HDFCBANK/ICICIBANK/ADANIENT (~1,374).
-// STAGED ROLLOUT: prod runs ['nse','mcx'] only today. Enable RELIANCE+TCS by adding 'nse_stk' after a
-// clean session, watch the sidecar, THEN add 'nse_stk2'. Both are behind the same capture.enabled flag.
-foreach (['nse', 'nse_stk', 'nse_stk2', 'mcx'] as $captureSession) {
-    Schedule::command('market:capture-chains --session='.$captureSession)
+// Capture runs = one concurrent scheduled command per session (own mutex), each pinned to a provider.
+// Splitting keeps every run's serial cycle under the 60s cadence; pinning splits load across the two
+// independent backends (Kotak sidecar + SmartAPI). MONDAY 2026-07-20 dual-provider split
+// (docs/option-chain-int-analyst/MONDAY_CAPTURE_CONFIG.md):
+//   kotak    — nifty (×4), sensex (×4), nse (BANKNIFTY), nse_stk (RELIANCE/TCS), nse_stk2 (3 stocks)
+//   smartapi — nse_sa (MIDCPNIFTY/FINNIFTY, near-ATM), mcx (GOLD/SILVER/CRUDEOIL/NATURALGAS, full)
+// STAGED ROLLOUT (do NOT enable all at once): prod currently runs ['nse','mcx'] (both kotak) + nse_stk.
+// Monday: shift mcx+nse_sa to smartapi, then add nifty then sensex, watching loss at each gate.
+$captureRuns = [
+    'nifty' => 'kotak', 'sensex' => 'kotak', 'nse' => 'kotak',
+    'nse_stk' => 'kotak', 'nse_stk2' => 'kotak',
+    'nse_sa' => 'smartapi', 'mcx' => 'smartapi',
+];
+foreach ($captureRuns as $captureSession => $provider) {
+    Schedule::command('market:capture-chains --session='.$captureSession.' --provider='.$provider)
         ->weekdays()
         ->everyMinute()
         ->timezone('Asia/Kolkata')

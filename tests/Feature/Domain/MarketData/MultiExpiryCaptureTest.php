@@ -120,6 +120,34 @@ class MultiExpiryCaptureTest extends TestCase
         $this->assertSame([$near, $far], $expiries);
     }
 
+    /** Seed just the expiry rows (a future + one CE) so nextExpiries sees these dates. */
+    private function seedExpiryDates(array $dates): void
+    {
+        foreach ($dates as $i => $d) {
+            InstrumentMaster::create([
+                'source' => 'kotak', 'exchange' => 'nse_fo', 'instrument_token' => 'PIN'.$i,
+                'symbol' => 'PINCE'.$i, 'name' => 'PIN', 'instrument_type' => 'OPTIDX',
+                'option_type' => 'CE', 'strike_price' => 100, 'expiry_date' => $d,
+            ]);
+        }
+    }
+
+    public function test_monthly_pinned_keeps_the_monthly_and_drops_the_4th_weekly(): void
+    {
+        // A 5-weekly month: wk1..wk4 then the monthly (last of month = wk5), then next-month weeklies.
+        // 'next' by date would take wk1..wk4; 'monthly_pinned' must take {monthly, wk1, wk2, wk3}.
+        $y = now()->addYear()->year;   // safely future
+        $this->seedExpiryDates([
+            "$y-01-02", "$y-01-09", "$y-01-16", "$y-01-23", "$y-01-30", // Jan weeklies; 01-30 = monthly
+            "$y-02-06", "$y-02-13",
+        ]);
+        $provider = new KotakChainCaptureProvider(new KotakQuoteProvider(new KotakNeoSidecarClient('http://x', 's', 1)));
+        $spec = ['name' => 'PIN', 'opt' => 'nse_fo'];
+
+        $this->assertSame(["$y-01-02", "$y-01-09", "$y-01-16", "$y-01-23"], $provider->nextExpiries($spec, 4, 'next'));
+        $this->assertSame(["$y-01-02", "$y-01-09", "$y-01-16", "$y-01-30"], $provider->nextExpiries($spec, 4, 'monthly_pinned'));
+    }
+
     public function test_provider_preference_puts_that_provider_first(): void
     {
         $chain = fn (string $spec) => new CapturedChain(

@@ -76,16 +76,25 @@ return [
         // dual-provider split), because N expiries multiply the per-run leg load ~N× and intraday OI
         // is non-backfillable. Do NOT just bump this to 4 on the shared 'nse' run — it will overrun
         // the 60s cadence and drop minutes.
+        // OPTIONAL 'expiry_mode' (with expiry_count>1): 'monthly_pinned' = always the nearest monthly
+        // (last expiry of its calendar month) + the nearest weeklies up to expiry_count; else 'next'
+        // (next N by date). Owner rule for NIFTY/SENSEX = monthly at any cost + 3 weeklies.
+        //
+        // MONDAY 2026-07-20 dual-provider split (docs/option-chain-int-analyst/MONDAY_CAPTURE_CONFIG.md):
+        // Kotak carries the priority full-depth NSE — NIFTY (session 'nifty') + SENSEX ('sensex') each
+        // at expiry_count=4 monthly_pinned, BANKNIFTY on 'nse', single stocks on nse_stk/nse_stk2.
+        // SmartAPI carries MCX (full) + the secondary indices MIDCPNIFTY/FINNIFTY ('nse_sa', near-ATM).
+        // Provider-per-run is set in routes/console.php (--provider). Staged rollout under the watch.
         'underlyings' => [
             ['name' => 'NATURALGAS', 'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx'],
             ['name' => 'CRUDEOIL',   'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx'],
             ['name' => 'GOLD',       'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx'],
             ['name' => 'SILVER',     'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx'],
-            ['name' => 'NIFTY',      'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse'],
+            ['name' => 'NIFTY',      'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nifty', 'expiry_count' => 4, 'expiry_mode' => 'monthly_pinned'],
+            ['name' => 'SENSEX',     'opt' => 'bse_fo', 'fut' => ['bse_fo', 'IF'],     'session' => 'sensex', 'expiry_count' => 4, 'expiry_mode' => 'monthly_pinned'],
             ['name' => 'BANKNIFTY',  'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse'],
-            ['name' => 'FINNIFTY',   'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse'],
-            ['name' => 'MIDCPNIFTY', 'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse'],
-            ['name' => 'SENSEX',     'opt' => 'bse_fo', 'fut' => ['bse_fo', 'IF'],     'session' => 'nse'],
+            ['name' => 'FINNIFTY',   'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse_sa'],
+            ['name' => 'MIDCPNIFTY', 'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse_sa'],
 
             // Single-stock F&O. Own session key = own scheduled run = own mutex, so these run
             // CONCURRENTLY and do NOT extend the index cycle. Measured 2026-07-17: each stock is

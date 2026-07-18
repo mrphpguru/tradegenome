@@ -14,6 +14,12 @@ final class MarketSession
 {
     private const WINDOWS = [
         'nse' => ['09:15', '15:30'],
+        // Monday dual-provider split: NIFTY and SENSEX each get their own concurrent run (full-depth
+        // 4-expiry), and the SmartAPI-served secondary indices (MIDCPNIFTY/FINNIFTY) get theirs. All
+        // share the NSE cash-index F&O window; separate keys = separate mutexes = concurrent capture.
+        'nifty' => ['09:15', '15:30'],
+        'sensex' => ['09:15', '15:30'],
+        'nse_sa' => ['09:15', '15:30'],
         // Same clock as 'nse' — a SEPARATE key only so single-stock F&O captures as its own
         // scheduled run. The capture cycle is serial, so the key is the unit of concurrency:
         // ~200 legs per stock would otherwise push the index cycle (~39s of a 60s cadence)
