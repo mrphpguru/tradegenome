@@ -182,6 +182,41 @@ class OiMigrationProjectorTest extends TestCase
         $this->assertStringContainsString('captured', $view->windowNote);
     }
 
+    private function dayClose(string $date, string $time, array $ce): void
+    {
+        $capture = OptionChainCapture::create([
+            'underlying' => 'SENSEX', 'exchange' => 'bse_fo', 'expiry_date' => '2026-07-16',
+            'captured_at' => "{$date} {$time}", 'future_ref' => 79000, 'atm_strike' => 79000,
+            'leg_count' => count($ce) * 2, 'status' => 'ok', 'source' => 'kotak',
+        ]);
+        foreach ($ce as $strike => $oi) {
+            $capture->strikes()->create([
+                'strike' => $strike, 'ce_oi' => $oi, 'pe_oi' => 0,
+                'ce_ltp' => 10, 'pe_ltp' => 10, 'ce_volume' => 0, 'pe_volume' => 0,
+            ]);
+        }
+    }
+
+    public function test_a_multi_day_custom_range_uses_daily_closes(): void
+    {
+        // Three days of the same expiry; each day has an early + a close capture.
+        foreach (['2026-07-14', '2026-07-15', '2026-07-16'] as $i => $d) {
+            $this->dayClose($d, '06:00:00', [80000 => 100000, 78000 => 900000]);            // early
+            $this->dayClose($d, '10:00:00', [80000 => 100000 + $i * 300000, 78000 => 900000]); // close — 80000 builds day over day
+        }
+
+        $view = (new OiMigrationProjector)->project(
+            'SENSEX', '2026-07-16', '2026-07-16', null, '2026-07-14T09:00', '2026-07-16T15:30'
+        );
+
+        $this->assertSame('daily', $view->mode);
+        $this->assertCount(3, $view->cols);                       // one column per day (the close)
+        $this->assertStringContainsString('Jul', $view->cols[0]['label']);
+        $this->assertStringContainsString('expiry only', $view->windowNote);
+        // 80000 built across the three daily closes → it is the largest build.
+        $this->assertSame('80,000', $view->call->summary['build']['strike']);
+    }
+
     public function test_a_session_with_one_minute_has_no_migration(): void
     {
         $this->minute('14:47:00', [80000 => 960000, 78000 => 590000]);

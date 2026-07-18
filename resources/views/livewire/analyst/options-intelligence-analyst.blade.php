@@ -399,18 +399,18 @@
                                 :class="win === '{{ $val }}' ? 'bg-amber-500 text-amber-950' : 'border border-gray-200 text-gray-600 hover:border-gray-300 dark:border-gray-700 dark:text-gray-300 dark:hover:border-gray-600'"
                                 class="rounded-md px-2.5 py-1 text-xs font-semibold transition">{{ $lbl }}</button>
                         @endforeach
-                        <span x-show="win === 'custom'" x-cloak class="ml-1 inline-flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
-                            <input type="time" wire:model.live="migrationFrom" class="rounded border-gray-300 py-0.5 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100">
+                        <span x-show="win === 'custom'" x-cloak class="ml-1 inline-flex flex-wrap items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+                            <input type="datetime-local" wire:model.live="migrationFrom" class="rounded border-gray-300 py-0.5 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100">
                             <span>→</span>
-                            <input type="time" wire:model.live="migrationTo" class="rounded border-gray-300 py-0.5 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100">
-                            <span class="text-gray-400">IST</span>
+                            <input type="datetime-local" wire:model.live="migrationTo" class="rounded border-gray-300 py-0.5 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100">
+                            <span class="text-gray-400">IST · same day = intraday, across days = daily close</span>
                         </span>
                         <span wire:loading.delay wire:target="migrationWindow,migrationFrom,migrationTo" class="text-xs text-amber-600 dark:text-amber-400">updating…</span>
                         @if ($migration->windowNote)
                             <span class="text-xs italic text-gray-400 dark:text-gray-500">· {{ $migration->windowNote }}</span>
                         @endif
                         @if ($status === 'live')
-                            <span class="ml-auto inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400" title="rolls forward every minute while the market is open">
+                            <span class="ml-auto inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400" title="rolls forward every minute while the market is open" x-show="win !== 'custom'">
                                 <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500"></span> rolling live
                             </span>
                         @endif
@@ -491,7 +491,7 @@
                                                 <th class="px-2 pb-2 pt-3 text-right font-semibold">Δ Rank</th>
                                                 <th class="px-2 pb-2 pt-3 text-right font-semibold">Since</th>
                                                 @foreach ($migration->cols as $col)
-                                                    <th class="px-1 pb-2 pt-3 text-center font-semibold {{ $col['isNow'] ? 'text-emerald-600 dark:text-emerald-400' : '' }}">{{ $col['isNow'] ? 'Now' : $col['label'] }}</th>
+                                                    <th class="px-1 pb-2 pt-3 text-center font-semibold {{ $col['isNow'] ? 'text-emerald-600 dark:text-emerald-400' : '' }}">{{ ($col['isNow'] && $migration->mode === 'intraday') ? 'Now' : $col['label'] }}</th>
                                                 @endforeach
                                             </tr>
                                             {{-- future-price track across the same checkpoints --}}
@@ -567,7 +567,7 @@
                                                                 <div class="mt-1.5 flex text-center">
                                                                     @foreach ($migration->cols as $ci => $col)
                                                                         <div class="flex-1">
-                                                                            <div class="text-[9px] text-gray-400">{{ $col['isNow'] ? 'Now' : $col['label'] }}</div>
+                                                                            <div class="text-[9px] text-gray-400">{{ ($col['isNow'] && $migration->mode === 'intraday') ? 'Now' : $col['label'] }}</div>
                                                                             <div class="text-[11px] font-semibold tabular-nums text-gray-700 dark:text-gray-300">{{ $row->oiN[$ci] === null ? '·' : number_format($row->oiN[$ci], 1).'L' }}</div>
                                                                         </div>
                                                                     @endforeach

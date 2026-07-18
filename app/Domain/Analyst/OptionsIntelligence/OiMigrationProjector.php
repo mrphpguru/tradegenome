@@ -34,20 +34,58 @@ final class OiMigrationProjector
 
     private const ACCEL = 0.40;
 
+    /** Format checkpoint clock labels — 'g:i' intraday, 'j M' for the multi-day daily-close mode. */
+    private string $timeFmt = 'g:i';
+
     /**
      * @param  int|null  $windowMinutes  last N minutes; null = full day
-     * @param  string|null  $fromTime  custom window start (IST 'H:i'); with $toTime overrides $windowMinutes
+     * @param  string|null  $customFrom  custom window start. A time 'H:i' or a datetime 'Y-m-d\TH:i';
+     *                                   a datetime whose date differs from $customTo switches to
+     *                                   multi-day daily-close mode (pinned to $expiry).
      */
-    public function project(string $underlying, string $date, ?string $expiry, ?int $windowMinutes = self::WINDOW_MINUTES, ?string $fromTime = null, ?string $toTime = null): OiMigrationView
+    public function project(string $underlying, string $date, ?string $expiry, ?int $windowMinutes = self::WINDOW_MINUTES, ?string $customFrom = null, ?string $customTo = null): OiMigrationView
     {
-        $minutes = $this->minutes($underlying, $date, $expiry);
-        if ($minutes->count() < 2) {
-            return $this->empty($underlying, $expiry, 'Not enough captured minutes in this session to trace a migration yet.');
+        $isCustom = $customFrom !== null && $customTo !== null && $customFrom !== '' && $customTo !== '';
+        $from = $to = null;
+        $multiDay = false;
+        if ($isCustom && str_contains($customFrom, 'T') && str_contains($customTo, 'T')) {
+            $from = CarbonImmutable::parse($customFrom, 'Asia/Kolkata');
+            $to = CarbonImmutable::parse($customTo, 'Asia/Kolkata');
+            if ($to->lessThan($from)) {
+                [$from, $to] = [$to, $from];
+            }
+            $multiDay = $from->toDateString() !== $to->toDateString();
         }
 
-        $checkpoints = $this->sample($minutes, $windowMinutes, $fromTime, $toTime);
-        if (count($checkpoints) < 2) {
-            return $this->empty($underlying, $expiry, 'Not enough captured minutes in the selected window to trace a migration.');
+        // --- Choose the checkpoints (columns) ---
+        if ($multiDay) {
+            $this->timeFmt = 'j M';
+            $mode = 'daily';
+            $checkpoints = $this->dailyCloses($underlying, $expiry, $from->toDateString(), $to->toDateString());
+            if (count($checkpoints) < 2) {
+                return $this->empty($underlying, $expiry, 'Not enough days captured for this expiry in that range yet.');
+            }
+            $windowNote = 'daily close · OI compared within the '.($expiry ? CarbonImmutable::parse($expiry)->format('j M') : 'same').' expiry only';
+        } else {
+            $this->timeFmt = 'g:i';
+            $mode = 'intraday';
+            $theDate = $from?->toDateString() ?? $date;
+            $minutes = $this->minutes($underlying, $theDate, $expiry);
+            if ($minutes->count() < 2) {
+                return $this->empty($underlying, $expiry, 'Not enough captured minutes in this session to trace a migration yet.');
+            }
+            [$wm, $ft, $tt] = $from !== null
+                ? [null, $from->format('H:i'), $to->format('H:i')]   // custom same-day time window
+                : [$windowMinutes, ($isCustom ? $customFrom : null), ($isCustom ? $customTo : null)];
+            $checkpoints = $this->sample($minutes, $wm, $ft, $tt);
+            if (count($checkpoints) < 2) {
+                return $this->empty($underlying, $expiry, 'Not enough captured minutes in the selected window to trace a migration.');
+            }
+            // A preset longer than the data collapses onto the whole session — say so.
+            $spanMin = (int) round($minutes->first()->captured_at->diffInSeconds($minutes->last()->captured_at) / 60);
+            $windowNote = ($from === null && $windowMinutes !== null && $spanMin < $windowMinutes)
+                ? "only {$spanMin}m captured this session — showing all of it"
+                : null;
         }
 
         $strikesByCapture = DB::table('option_chain_strikes')
@@ -61,7 +99,7 @@ final class OiMigrationProjector
         $lastIdx = count($checkpoints) - 1;
         foreach ($checkpoints as $i => $c) {
             $cols[] = [
-                'label' => $this->ist($c->captured_at)->format('g:i'),
+                'label' => $this->label($c->captured_at),
                 'isNow' => $i === $lastIdx,
             ];
             $priceTrack[] = [
@@ -70,7 +108,8 @@ final class OiMigrationProjector
             ];
         }
 
-        // Distance reference = the future price now (the OIA's price line; no separate cash spot is captured).
+        // Distance reference = the future price at the last checkpoint (the OIA's price line; no
+        // separate cash spot is captured).
         $lastCp = $checkpoints[$lastIdx];
         $refPrice = $lastCp->future_ref !== null ? (float) $lastCp->future_ref : null;
         $step = $this->strikeStep($strikesByCapture->get($lastCp->id) ?? collect());
@@ -78,33 +117,83 @@ final class OiMigrationProjector
         $call = $this->side($checkpoints, $strikesByCapture, 'ce_oi', 'Calls', 'CE', $refPrice, $step);
         $put = $this->side($checkpoints, $strikesByCapture, 'pe_oi', 'Puts', 'PE', $refPrice, $step);
 
-        $first = $this->ist($checkpoints[0]->captured_at)->format('g:i');
-        $nowT = $this->ist($checkpoints[$lastIdx]->captured_at);
-
-        // When a relative preset is longer than the data actually captured, it collapses onto the
-        // whole session — say so, so identical Full/2h/1h views never read as a broken selector.
-        $spanMin = (int) round($minutes->first()->captured_at->diffInSeconds($minutes->last()->captured_at) / 60);
-        $windowNote = ($windowMinutes !== null && $spanMin < $windowMinutes)
-            ? "only {$spanMin}m captured this session — showing all of it"
-            : null;
+        $first = $this->label($checkpoints[0]->captured_at);
+        $last = $this->label($lastCp->captured_at);
 
         return new OiMigrationView(
             hasData: $call !== null || $put !== null,
             underlying: $underlying,
             expiry: $expiry,
-            windowLabel: "{$first} → {$nowT->format('g:i A')}",
-            nowLabel: $nowT->format('g:i A'),
+            windowLabel: "{$first} → {$last}".($mode === 'daily' ? ' · daily close' : ''),
+            nowLabel: $last,
             cols: $cols,
             call: $call,
             put: $put,
             future: $refPrice !== null ? $this->strike($refPrice) : '—',
             atm: $lastCp->atm_strike !== null ? $this->strike((float) $lastCp->atm_strike) : '—',
             priceTrack: $priceTrack,
+            mode: $mode,
             windowNote: $windowNote,
             emptyReason: ($call === null && $put === null)
                 ? 'No open interest on either side in this window.'
                 : null,
         );
+    }
+
+    /** A checkpoint's clock label in the current mode's format (IST). */
+    private function label(mixed $at): string
+    {
+        return $this->ist($at)->format($this->timeFmt);
+    }
+
+    /**
+     * The daily-close checkpoint for each trading day in [fromDate, toDate], pinned to $expiry: the
+     * last captured minute of each day (fullest chain on a tie). Thinned to COLS evenly-spaced days
+     * if the range is longer. Oldest → newest.
+     *
+     * @return list<object{id: int, captured_at: CarbonImmutable, future_ref: mixed, atm_strike: mixed}>
+     */
+    private function dailyCloses(string $underlying, ?string $expiry, string $fromDate, string $toDate): array
+    {
+        $closes = OptionChainCapture::query()
+            ->where('underlying', $underlying)
+            ->whereIn('source', ['kotak', 'smartapi'])
+            ->when($expiry, fn ($q) => $q->whereDate('expiry_date', $expiry))
+            ->whereDate('captured_at', '>=', $fromDate)
+            ->whereDate('captured_at', '<=', $toDate)
+            ->orderBy('captured_at')
+            ->orderByDesc('leg_count')
+            ->get(['id', 'captured_at', 'future_ref', 'atm_strike', 'leg_count'])
+            ->groupBy(fn (OptionChainCapture $c) => $c->captured_at->format('Y-m-d'))
+            ->map(function (Collection $dayRows) {
+                $maxTs = $dayRows->max(fn (OptionChainCapture $c) => $c->captured_at->getTimestamp());
+                $close = $dayRows->filter(fn (OptionChainCapture $c) => $c->captured_at->getTimestamp() === $maxTs)
+                    ->sortByDesc('leg_count')->first();
+
+                return (object) [
+                    'id' => (int) $close->id,
+                    'captured_at' => CarbonImmutable::parse($close->captured_at),
+                    'future_ref' => $close->future_ref,
+                    'atm_strike' => $close->atm_strike,
+                ];
+            })
+            ->values()
+            ->sortBy(fn ($c) => $c->captured_at->getTimestamp())
+            ->values();
+
+        if ($closes->count() <= self::COLS) {
+            return $closes->all();
+        }
+
+        $n = $closes->count();
+        $picked = [];
+        for ($k = 0; $k < self::COLS; $k++) {
+            $idx = (int) round($k * ($n - 1) / (self::COLS - 1));
+            $picked[$idx] = $closes[$idx];
+        }
+        ksort($picked);
+
+        return array_values($picked);
     }
 
     /** Smallest gap between adjacent strikes present at a checkpoint (the grid step). */
@@ -418,10 +507,10 @@ final class OiMigrationProjector
         }
 
         if ($flipAt !== null) {
-            return ['label' => 'Sudden', 'level' => 3, 'note' => 'sharp rank flip at '.$this->ist($checkpoints[$flipAt]->captured_at)->format('g:i')];
+            return ['label' => 'Sudden', 'level' => 3, 'note' => 'sharp rank flip at '.$this->label($checkpoints[$flipAt]->captured_at)];
         }
         if ($conc >= self::SUDDEN) {
-            return ['label' => 'Sudden', 'level' => 3, 'note' => 'most of the build in one interval'.($maxAtIdx !== null ? ' near '.$this->ist($checkpoints[$maxAtIdx]->captured_at)->format('g:i') : '')];
+            return ['label' => 'Sudden', 'level' => 3, 'note' => 'most of the build in one interval'.($maxAtIdx !== null ? ' near '.$this->label($checkpoints[$maxAtIdx]->captured_at) : '')];
         }
         if ($conc >= self::ACCEL) {
             return ['label' => 'Gradual', 'level' => 2, 'note' => 'built with a late push'];
@@ -474,7 +563,7 @@ final class OiMigrationProjector
             : ($key === $unwindKey ? 'left' : null));
 
         $enteredAt = $f['enteredAt'];
-        $since = $enteredAt !== null ? $this->ist($checkpoints[$enteredAt]->captured_at)->format('g:i') : '—';
+        $since = $enteredAt !== null ? $this->label($checkpoints[$enteredAt]->captured_at) : '—';
         $sinceFresh = $enteredAt !== null && $enteredAt > 0;
 
         $dcls = $f['doi'] > 0 ? ($rankFrom === null ? 'n' : 'g') : ($f['doi'] < 0 ? 'r' : 'flat');
@@ -565,8 +654,11 @@ final class OiMigrationProjector
         if ($mins < 60) {
             return $mins.'m';
         }
+        if ($mins < 1440) {
+            return intdiv($mins, 60).'h '.($mins % 60).'m';
+        }
 
-        return intdiv($mins, 60).'h '.($mins % 60).'m';
+        return round($mins / 1440).'d';   // multi-day (daily-close) holds read in days
     }
 
     /**
@@ -592,11 +684,11 @@ final class OiMigrationProjector
         if ($runStart === null) {
             return 'Never led';
         }
-        $from = $this->ist($checkpoints[$runStart]->captured_at)->format('g:i');
+        $from = $this->label($checkpoints[$runStart]->captured_at);
         if ($runEnd === $last) {
             return "Leading since <b>{$from}</b>";
         }
-        $to = $this->ist($checkpoints[$runEnd]->captured_at)->format('g:i');
+        $to = $this->label($checkpoints[$runEnd]->captured_at);
 
         return "Led <b>{$from}–{$to}</b>";
     }
@@ -644,7 +736,7 @@ final class OiMigrationProjector
             return 'current top strike';
         }
 
-        return 'holds Rank 1 since '.$this->ist($checkpoints[$sinceIdx]->captured_at)->format('g:i');
+        return 'holds Rank 1 since '.$this->label($checkpoints[$sinceIdx]->captured_at);
     }
 
     private function empty(string $underlying, ?string $expiry, string $reason): OiMigrationView
