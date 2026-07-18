@@ -410,6 +410,14 @@
                             </span>
                         @endif
                         <span wire:loading.delay wire:target="migrationWindow,migrationFrom,migrationTo" class="text-xs text-amber-600 dark:text-amber-400">updating…</span>
+                        @if ($migration->windowNote)
+                            <span class="text-xs italic text-gray-400 dark:text-gray-500">· {{ $migration->windowNote }}</span>
+                        @endif
+                        @if ($status === 'live')
+                            <span class="ml-auto inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400" title="rolls forward every minute while the market is open">
+                                <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500"></span> rolling live
+                            </span>
+                        @endif
                     </div>
 
                     @if (! $migration->hasData)

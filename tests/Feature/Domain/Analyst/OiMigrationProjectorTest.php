@@ -158,6 +158,30 @@ class OiMigrationProjectorTest extends TestCase
         $this->assertCount(3, $custom->cols);   // 14:40, 14:45, 14:47
     }
 
+    public function test_a_dense_window_is_divided_into_five_time_slices(): void
+    {
+        // 11 captured minutes over half an hour → exactly 5 evenly-spread columns.
+        for ($i = 0; $i < 11; $i++) {
+            $m = str_pad((string) ($i * 3), 2, '0', STR_PAD_LEFT);
+            $this->minute("09:{$m}:00", [80000 => 400000 + $i * 10000, 78000 => 900000 - $i * 20000, 79000 => 500000]);
+        }
+
+        $view = (new OiMigrationProjector)->project('SENSEX', '2026-07-16', '2026-07-16', null);
+
+        $this->assertCount(5, $view->cols);
+        $this->assertTrue($view->cols[4]['isNow']);
+    }
+
+    public function test_a_relative_preset_longer_than_the_data_notes_the_span(): void
+    {
+        $this->seedRollUp();   // ~17 min of data
+
+        $view = (new OiMigrationProjector)->project('SENSEX', '2026-07-16', '2026-07-16', 120);
+
+        $this->assertNotNull($view->windowNote);
+        $this->assertStringContainsString('captured', $view->windowNote);
+    }
+
     public function test_a_session_with_one_minute_has_no_migration(): void
     {
         $this->minute('14:47:00', [80000 => 960000, 78000 => 590000]);
