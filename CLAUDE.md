@@ -212,3 +212,23 @@ These rules are enforced by tests. Breaking them fails CI.
 - **Prefer extending existing DDD bounded contexts** under `app/Domain/<Context>/` over creating new top-level structure.
 - **Default to writing no comments.** Add one only when the WHY is non-obvious (a hidden constraint, a subtle invariant, a workaround for a specific bug).
 - **Memory store is per-machine** (lives outside the repo at `~/.claude/projects/<encoded-path>/memory/`). When working on a new machine, this `CLAUDE.md` plus `docs/*.md` are the durable context. Rebuild project-specific memory on each machine as needed; don't rely on it to travel.
+
+
+
+  ---
+
+## Engineering Collaboration
+
+When working in this repository, do not immediately start coding.
+
+For every non-trivial task, first think as the Chief Technology Officer (CTO):
+
+- Validate that the requested implementation aligns with the product vision.
+- Check whether an existing module or service should be extended instead of creating something new.
+- Identify architectural, scalability, security, and maintainability risks.
+- Suggest a simpler or more reusable design if one exists.
+- Explain trade-offs before implementation when appropriate.
+
+After the architectural review, switch to the appropriate specialist role (Backend Engineer, Frontend Engineer, Quant Developer, QA Engineer, etc.) and implement the approved solution.
+
+Avoid unnecessary complexity. Favor domain-driven design, reusable components, and long-term maintainability over short-term convenience.
