@@ -1,0 +1,27 @@
+<?php
+
+namespace App\Domain\Analyst\OptionsIntelligence\DTOs;
+
+/**
+ * The Capital Migration view for one session's last-hour window: both sides, the sampled time
+ * columns, and the window labels. Answers one question — "where are option writers concentrating
+ * their money right now, and how did they get there?" — from the option-chain captures already on
+ * disk. Derive-on-read; no storage, no new capture.
+ */
+final class OiMigrationView
+{
+    /**
+     * @param  list<array{label: string, isNow: bool}>  $cols  sampled checkpoints, oldest → now
+     */
+    public function __construct(
+        public readonly bool $hasData,
+        public readonly string $underlying,
+        public readonly ?string $expiry,
+        public readonly string $windowLabel,
+        public readonly string $nowLabel,
+        public readonly array $cols,
+        public readonly ?OiMigrationSide $call,
+        public readonly ?OiMigrationSide $put,
+        public readonly ?string $emptyReason = null,
+    ) {}
+}

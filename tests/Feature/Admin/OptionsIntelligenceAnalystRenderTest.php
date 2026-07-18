@@ -50,4 +50,30 @@ class OptionsIntelligenceAnalystRenderTest extends TestCase
             ->assertSee('boxed between 81,000')
             ->assertSee('Structure Age');
     }
+
+    public function test_opening_the_migration_modal_renders_the_capital_heatmap(): void
+    {
+        $this->minute('13:30:00', 81480, 81500, [
+            81000 => ['pe' => 120000, 'ce' => 40000],
+            82000 => ['pe' => 30000, 'ce' => 90000],
+        ]);
+        // 82000 call OI builds into the close, becoming the destination.
+        $this->minute('14:00:00', 81500, 81500, [
+            81000 => ['pe' => 120000, 'ce' => 40000],
+            82000 => ['pe' => 30000, 'ce' => 140000],
+        ]);
+
+        $this->actingAs(User::factory()->create());
+
+        Livewire::test(OptionsIntelligenceAnalyst::class, ['underlying' => 'SENSEX', 'date' => '2026-07-16'])
+            ->assertDontSee('Capital Migration Heatmap')   // closed by default — off the poll path
+            ->call('openMigration')
+            ->assertOk()
+            ->assertSee('Capital Migration Heatmap')
+            ->assertSee('Current Destination')
+            ->assertSee('Movement Speed')
+            ->assertSee('82,000')
+            ->call('closeMigration')
+            ->assertDontSee('Capital Migration Heatmap');
+    }
 }

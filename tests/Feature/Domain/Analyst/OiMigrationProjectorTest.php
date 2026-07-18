@@ -1,0 +1,134 @@
+<?php
+
+namespace Tests\Feature\Domain\Analyst;
+
+use App\Domain\Analyst\OptionsIntelligence\OiMigrationProjector;
+use App\Domain\MarketData\Models\OptionChainCapture;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class OiMigrationProjectorTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /**
+     * Persist one captured minute of a SENSEX call-side chain.
+     *
+     * @param  array<int, int>  $ce  strike => CE OI
+     */
+    private function minute(string $time, array $ce): void
+    {
+        $capture = OptionChainCapture::create([
+            'underlying' => 'SENSEX', 'exchange' => 'bse_fo', 'expiry_date' => '2026-07-16',
+            'captured_at' => "2026-07-16 {$time}", 'future_ref' => 79000, 'atm_strike' => 79000,
+            'leg_count' => count($ce) * 2, 'status' => 'ok', 'source' => 'kotak',
+        ]);
+        foreach ($ce as $strike => $oi) {
+            $capture->strikes()->create([
+                'strike' => $strike, 'ce_oi' => $oi, 'pe_oi' => 0,
+                'ce_ltp' => 10, 'pe_ltp' => 10, 'ce_volume' => 0, 'pe_volume' => 0,
+            ]);
+        }
+    }
+
+    /** Call writers bleed out of 78000 and pile into 80000; 80500 is fresh writing that appears late. */
+    private function seedRollUp(): void
+    {
+        $this->minute('14:30:00', [80000 => 440000, 78000 => 1180000, 79000 => 750000, 79500 => 660000]);
+        $this->minute('14:35:00', [80000 => 480000, 78000 => 1090000, 79000 => 740000, 79500 => 690000]);
+        $this->minute('14:40:00', [80000 => 600000, 78000 => 900000, 79000 => 730000, 79500 => 720000]);
+        $this->minute('14:45:00', [80000 => 830000, 78000 => 710000, 79000 => 720000, 79500 => 760000, 80500 => 320000]);
+        $this->minute('14:47:00', [80000 => 960000, 78000 => 590000, 79000 => 720000, 79500 => 780000, 80500 => 610000]);
+    }
+
+    private function rowFor(array $rows, string $strike)
+    {
+        foreach ($rows as $r) {
+            if ($r->strike === $strike) {
+                return $r;
+            }
+        }
+
+        return null;
+    }
+
+    public function test_summary_names_the_build_unwind_and_destination(): void
+    {
+        $this->seedRollUp();
+
+        $view = (new OiMigrationProjector)->project('SENSEX', '2026-07-16', '2026-07-16');
+
+        $this->assertTrue($view->hasData);
+        $this->assertNotNull($view->call);
+        $this->assertNull($view->put);   // no PE OI seeded
+
+        $s = $view->call->summary;
+        // 80500 is fresh writing from zero (+6.1L) — the largest single build by absolute OI gain.
+        $this->assertSame('80,500', $s['build']['strike']);
+        $this->assertSame('+6.1L', $s['build']['delta']);
+        $this->assertSame('78,000', $s['unwind']['strike']);
+        $this->assertSame('−5.9L', $s['unwind']['delta']);
+        // Destination = where capital now concentrates (Rank 1), and the rotation points at it.
+        $this->assertSame('80,000', $s['dest']['strike']);
+        $this->assertSame('78,000', $s['move']['from']);
+        $this->assertSame('80,000', $s['move']['to']);
+    }
+
+    public function test_rows_are_top_five_ranked_by_current_standing(): void
+    {
+        $this->seedRollUp();
+
+        $view = (new OiMigrationProjector)->project('SENSEX', '2026-07-16', '2026-07-16');
+        $rows = $view->call->rows;
+
+        $this->assertCount(5, $rows);
+        $this->assertSame(1, $rows[0]->rank);
+        $this->assertSame('80,000', $rows[0]->strike);
+        $this->assertSame('dest', $rows[0]->tag);
+    }
+
+    public function test_it_tracks_rank_climbs_collapses_and_fresh_entrants(): void
+    {
+        $this->seedRollUp();
+
+        $view = (new OiMigrationProjector)->project('SENSEX', '2026-07-16', '2026-07-16');
+        $rows = $view->call->rows;
+
+        // 80000 climbed from Rank 4 to Rank 1.
+        $dest = $this->rowFor($rows, '80,000');
+        $this->assertSame('up', $dest->drankKind);
+        $this->assertSame(3, $dest->drankN);
+
+        // 78000 collapsed from Rank 1 and is the abandoned strike.
+        $left = $this->rowFor($rows, '78,000');
+        $this->assertSame('left', $left->tag);
+        $this->assertSame('down', $left->drankKind);
+        $this->assertSame('r', $left->dcls);
+
+        // 80500 only appeared mid-window — fresh writing, not a roll.
+        $fresh = $this->rowFor($rows, '80,500');
+        $this->assertSame('new', $fresh->drankKind);
+        $this->assertSame('new', $fresh->tag);
+        $this->assertTrue($fresh->sinceFresh);
+        $this->assertStringContainsString('Fresh writing', $fresh->infer);
+    }
+
+    public function test_a_two_rank_jump_in_one_interval_reads_as_sudden(): void
+    {
+        $this->seedRollUp();
+
+        $view = (new OiMigrationProjector)->project('SENSEX', '2026-07-16', '2026-07-16');
+
+        $this->assertSame('Sudden', $view->call->summary['speed']['label']);
+    }
+
+    public function test_a_session_with_one_minute_has_no_migration(): void
+    {
+        $this->minute('14:47:00', [80000 => 960000, 78000 => 590000]);
+
+        $view = (new OiMigrationProjector)->project('SENSEX', '2026-07-16', '2026-07-16');
+
+        $this->assertFalse($view->hasData);
+        $this->assertNotNull($view->emptyReason);
+    }
+}
