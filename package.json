@@ -16,6 +16,7 @@
         "vite": "^7.0.7"
     },
     "dependencies": {
+        "@fortawesome/fontawesome-free": "^6.7.2",
         "lightweight-charts": "^4.2.3"
     }
 }
