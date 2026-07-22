@@ -93,9 +93,11 @@ class MarketContextConsistencyTest extends TestCase
         $this->assertContains(110.0, $strikes);
         $this->assertNotContains(520.0, $strikes, 'the far expiry must not leak into the Liquidity card');
 
-        // Option Structure card (atm comes from the context-scoped capture).
+        // Option Structure card (atm comes from the context-scoped capture) — and it states which
+        // expiry it read, so the card is self-explaining.
         $os = app(OptionStructureReadModel::class)->for('TIDX');
         $this->assertSame('100', $os->atmStrike);
+        $this->assertSame('25 Jun', $os->expiry);
     }
 
     public function test_an_expiry_override_propagates_to_every_read_model(): void

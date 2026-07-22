@@ -48,6 +48,7 @@ final class MarketEvidenceReadModel
             options: $optionRead['label'],
             volatility: null,
             confidence: $this->confidence($structure['direction'], $optionRead['direction']),
+            expiry: $options->expiry,
             asOf: $price->asOf ?? $options->asOf ?? $liquidity->asOf,
             hasData: true,
         );

@@ -7,7 +7,7 @@
 <x-market.panel
     title="Option Structure"
     subtitle="How are derivatives positioned?"
-    :meta="$os->hasData ? 'as of '.$os->asOf : 'Collecting...'"
+    :meta="$os->hasData ? ($os->expiry ? 'Exp '.$os->expiry.' · as of '.$os->asOf : 'as of '.$os->asOf) : 'Collecting...'"
 >
     <div class="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2 md:divide-x md:divide-gray-100 dark:md:divide-gray-800">
 

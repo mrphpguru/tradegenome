@@ -69,6 +69,7 @@ final class OptionStructureReadModel
             defenders: $this->defenders($callWall, $putWall),
             oiMigration: $this->migration($facts['option.wall_migration'] ?? null),
             dealerBias: null,
+            expiry: CarbonImmutable::parse($ctx->expiry)->format('d M'),
             asOf: $this->asOf($facts, $capture),
             hasData: true,
         );

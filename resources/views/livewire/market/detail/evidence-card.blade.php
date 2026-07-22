@@ -6,7 +6,7 @@
 <x-market.panel
     title="Evidence"
     subtitle="What can actually be observed right now?"
-    :meta="$ev->hasData ? 'as of '.$ev->asOf : 'Collecting...'"
+    :meta="$ev->hasData ? ($ev->expiry ? 'Exp '.$ev->expiry.' · as of '.$ev->asOf : 'as of '.$ev->asOf) : 'Collecting...'"
 >
     <dl class="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
         <x-market.field label="Buyers" :value="$ev->buyers" wide />
