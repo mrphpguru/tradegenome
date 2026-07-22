@@ -56,6 +56,8 @@ use App\Domain\MarketData\Acquisition\Services\CandleAcquisitionRegistry;
 use App\Domain\MarketData\Acquisition\Services\CandleWriter;
 use App\Domain\MarketData\Bhavcopy\BhavcopyDownloader;
 use App\Domain\MarketData\Bhavcopy\HttpBhavcopyDownloader;
+use App\Domain\MarketData\Chart\Overlays\ChartOverlayRegistry;
+use App\Domain\MarketData\Chart\Query\ChartReadModel;
 use App\Domain\MarketData\Context\MarketContextResolver;
 use App\Domain\MarketData\Contracts\CommentaryEngine;
 use App\Domain\MarketData\Contracts\ExternalQuoteProvider;
@@ -460,9 +462,21 @@ class DomainServiceProvider extends ServiceProvider
             LiquidityCardReadModel::class,
             MarketEvidenceReadModel::class,
             MarketSummaryReadModel::class,
+            ChartReadModel::class,
         ] as $scoped) {
             $this->app->scoped($scoped);
         }
+
+        // Market Detail chart (Sprint 8) — the overlay registry ships EMPTY. Add a
+        // ChartOverlayProvider to this list and it renders; nothing else on the chart path changes.
+        // See docs/architecture/CHART_ARCHITECTURE.md.
+        $this->app->singleton(
+            ChartOverlayRegistry::class,
+            fn () => new ChartOverlayRegistry([
+                // Sprint 9+: Price Structure, Liquidity, Option Walls, Trade Markers, Replay,
+                // Journal, Risk, AI annotations each register here as one provider.
+            ]),
+        );
     }
 
     public function boot(): void
