@@ -458,44 +458,38 @@ final class OptionChainMigration
             return collect();
         }
 
-        /** @var array<int, array{ce: ?array{float, int}, pe: ?array{float, int}, ceSum: int, peSum: int}> */
-        $agg = [];
-
-        DB::table('option_chain_strikes')
+        // Per-capture OI sums and the heaviest CE/PE strike, aggregated in SQL. Doing this in PHP
+        // meant streaming every strike row of the day (~290k mid-session for NIFTY) into memory on
+        // every load — the source of the market-hours 504s. Window functions require MySQL 8.
+        // A wall tie breaks to the lowest strike (ORDER BY oi DESC, strike ASC), matching the
+        // previous PHP logic ("strictly greater keeps the lowest strike on a tie").
+        $ranked = DB::table('option_chain_strikes')
             ->whereIn('capture_id', $captures->pluck('id'))
-            ->select('capture_id', 'strike', 'ce_oi', 'pe_oi')
-            ->orderBy('capture_id')->orderBy('strike')
-            ->chunk(5000, function ($rows) use (&$agg) {
-                foreach ($rows as $r) {
-                    $id = (int) $r->capture_id;
-                    $strike = (float) $r->strike;
-                    $ce = (int) $r->ce_oi;
-                    $pe = (int) $r->pe_oi;
+            ->select('capture_id', 'strike')
+            ->selectRaw('SUM(ce_oi) OVER (PARTITION BY capture_id) AS ce_sum')
+            ->selectRaw('SUM(pe_oi) OVER (PARTITION BY capture_id) AS pe_sum')
+            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY capture_id ORDER BY ce_oi DESC, strike ASC) AS ce_rn')
+            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY capture_id ORDER BY pe_oi DESC, strike ASC) AS pe_rn');
 
-                    $agg[$id] ??= ['ce' => null, 'pe' => null, 'ceSum' => 0, 'peSum' => 0];
-                    $agg[$id]['ceSum'] += $ce;
-                    $agg[$id]['peSum'] += $pe;
-
-                    // Strictly greater keeps the lowest strike on a tie — the same row
-                    // sortByDesc()->first() returned, since it preserved ascending strike order.
-                    if ($agg[$id]['ce'] === null || $ce > $agg[$id]['ce'][1]) {
-                        $agg[$id]['ce'] = [$strike, $ce];
-                    }
-                    if ($agg[$id]['pe'] === null || $pe > $agg[$id]['pe'][1]) {
-                        $agg[$id]['pe'] = [$strike, $pe];
-                    }
-                }
-            });
+        $agg = DB::query()->fromSub($ranked, 't')
+            ->groupBy('capture_id')
+            ->selectRaw('capture_id')
+            ->selectRaw('MAX(ce_sum) AS ce_sum')
+            ->selectRaw('MAX(pe_sum) AS pe_sum')
+            ->selectRaw('MAX(CASE WHEN ce_rn = 1 THEN strike END) AS ce_wall')
+            ->selectRaw('MAX(CASE WHEN pe_rn = 1 THEN strike END) AS pe_wall')
+            ->get()
+            ->keyBy(fn ($r) => (int) $r->capture_id);
 
         return $captures->map(function (OptionChainCapture $c) use ($agg) {
-            $a = $agg[$c->id] ?? ['ce' => null, 'pe' => null, 'ceSum' => 0, 'peSum' => 0];
+            $a = $agg->get($c->id);
 
             return new MigrationTimelinePoint(
                 time: CarbonImmutable::parse($c->captured_at)->timezone('Asia/Kolkata')->format('H:i'),
-                ceWall: $a['ce'][0] ?? null,
-                peWall: $a['pe'][0] ?? null,
+                ceWall: $a?->ce_wall !== null ? (float) $a->ce_wall : null,
+                peWall: $a?->pe_wall !== null ? (float) $a->pe_wall : null,
                 atm: $c->atm_strike !== null ? (float) $c->atm_strike : null,
-                pcr: ChainMath::pcr($a['peSum'], $a['ceSum']),
+                pcr: ChainMath::pcr((int) ($a->pe_sum ?? 0), (int) ($a->ce_sum ?? 0)),
             );
         });
     }
