@@ -26,7 +26,15 @@ final class MarketEvidenceReadModel
         private readonly LiquidityCardReadModel $liquidity,
     ) {}
 
+    /** @var array<string, MarketEvidenceRead> request-lived memo (this read model is bound scoped) */
+    private array $memo = [];
+
     public function for(string $symbol): MarketEvidenceRead
+    {
+        return $this->memo[strtoupper(trim($symbol))] ??= $this->compute($symbol);
+    }
+
+    private function compute(string $symbol): MarketEvidenceRead
     {
         $price = $this->price->for($symbol);
         $options = $this->options->for($symbol);

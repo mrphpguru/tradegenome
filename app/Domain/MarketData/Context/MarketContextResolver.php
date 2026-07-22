@@ -6,24 +6,46 @@ use App\Domain\MarketData\Models\OptionChainCapture;
 use Carbon\CarbonImmutable;
 
 /**
- * The single authority for the expiry a Market Detail surface reads. Every chain-based read model
- * (cockpit migration, Liquidity, Option Structure, and anything composed from them) resolves its
- * expiry here and nowhere else — see docs/market/MARKET_CONTEXT.md.
+ * The single authority for the expiry AND the capture a Market Detail surface reads. Every
+ * chain-based read model (cockpit migration, Header, Liquidity, Option Structure, and anything
+ * composed from them) resolves here and nowhere else — see docs/architecture/MARKET_CONTEXT.md.
  *
  * Default expiry = the NEAREST captured expiry (front) of the instrument's latest session at
- * $asOf. That is the same contract the daily baseline anchors, and it is where a weekly-options
- * trader's attention sits. An explicit $expiry overrides the default IFF it was actually captured
- * that session (so a stale/foreign expiry can never blank a card); otherwise it falls back to
- * front. The resolution is pure over the warehouse — deterministic, instrument-agnostic, and it
- * works for any instrument added later without new code.
+ * $asOf. That is the same contract the daily baseline anchors, and where a weekly-options trader's
+ * attention sits. An explicit $expiry overrides the default IFF it was actually captured that
+ * session (so a stale/foreign expiry can never blank a card); otherwise it falls back to front.
+ *
+ * The resolver also pins the single capture the page reads (id + captured_at): the latest 'ok'
+ * capture of the chosen expiry at/before $asOf, then any-status, then earliest. Every card reads
+ * that one capture, so "one expiry, one capture" is a guarantee rather than a coincidence.
+ *
+ * Bound `scoped`, so within one request the resolution is memoized and every live call shares one
+ * pinned "now" — the whole page therefore lands on the identical context deterministically, and the
+ * ~dozen resolve() calls a full render makes collapse to one warehouse resolution per instrument.
  */
 final class MarketContextResolver
 {
+    /** @var array<string, ?MarketContext> request-lived memo (this service is bound scoped) */
+    private array $memo = [];
+
+    /** One "now" pinned for every live (asOf-less) resolution in the request, for determinism. */
+    private ?CarbonImmutable $liveNow = null;
+
     public function resolve(string $instrument, ?string $expiry = null, ?CarbonImmutable $asOf = null): ?MarketContext
     {
         $instrument = strtoupper(trim($instrument));
-        $asOf ??= CarbonImmutable::now('Asia/Kolkata');
+        $live = $asOf === null;
+        $asOf ??= ($this->liveNow ??= CarbonImmutable::now('Asia/Kolkata'));
 
+        $key = $instrument.'|'.($expiry ?? '~front').'|'.($live ? 'live' : $asOf->toIso8601String());
+
+        return array_key_exists($key, $this->memo)
+            ? $this->memo[$key]
+            : $this->memo[$key] = $this->build($instrument, $expiry, $asOf);
+    }
+
+    private function build(string $instrument, ?string $expiry, CarbonImmutable $asOf): ?MarketContext
+    {
         // The session = the latest captured minute at/before $asOf. Deriving it from the warehouse
         // (not the wall clock) keeps the context honest off-hours and on holidays.
         $latest = OptionChainCapture::query()
@@ -62,6 +84,31 @@ final class MarketContextResolver
 
         $chosen = ($expiry !== null && $expiries->contains($expiry)) ? $expiry : $expiries->first();
 
-        return new MarketContext($instrument, $chosen, $tradeDate, $asOf);
+        $capture = $this->pinCapture($instrument, $chosen, $asOf);
+
+        return new MarketContext(
+            instrument: $instrument,
+            expiry: $chosen,
+            tradeDate: $tradeDate,
+            asOf: $asOf,
+            captureId: $capture?->id,
+            capturedAt: $capture?->captured_at !== null ? CarbonImmutable::parse($capture->captured_at) : null,
+        );
+    }
+
+    /**
+     * The one capture the page's chain cards read: latest 'ok' capture of $expiry at/before $asOf,
+     * then latest of any status (so a session with only partial captures still resolves), then the
+     * earliest (when $asOf precedes the first capture). One row, chosen once, shared by every card.
+     */
+    private function pinCapture(string $instrument, string $expiry, CarbonImmutable $asOf): ?OptionChainCapture
+    {
+        $base = fn () => OptionChainCapture::query()
+            ->where('underlying', $instrument)->captureSourced()
+            ->whereDate('expiry_date', $expiry);
+
+        return $base()->where('status', 'ok')->where('captured_at', '<=', $asOf)->latest('captured_at')->first(['id', 'captured_at'])
+            ?? $base()->where('captured_at', '<=', $asOf)->latest('captured_at')->first(['id', 'captured_at'])
+            ?? $base()->oldest('captured_at')->first(['id', 'captured_at']);
     }
 }
