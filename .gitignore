@@ -38,3 +38,10 @@ Thumbs.db
 /storage/db-backups
 /storage/app/db-pull
 
+
+# Fyers sidecar — venv and tokens never in git
+/sidecar-fyers/.venv
+/sidecar-fyers/__pycache__
+/storage/app/fyers
+/storage/app/private/fyers
+.env.bak_*
