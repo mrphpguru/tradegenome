@@ -50,7 +50,7 @@ class ChainTimeAlignmentTest extends TestCase
 
     private function provider(): OiMigrationChainSnapshotProvider
     {
-        return new OiMigrationChainSnapshotProvider(new OptionChainMigration);
+        return app(OiMigrationChainSnapshotProvider::class);
     }
 
     private function ist(string $time): CarbonImmutable

@@ -2,6 +2,7 @@
 
 namespace App\Domain\MarketData\Liquidity\Providers;
 
+use App\Domain\MarketData\Context\MarketContextResolver;
 use App\Domain\MarketData\Liquidity\Contracts\ChainSnapshotProvider;
 use App\Domain\MarketData\Liquidity\DTOs\ChainLiquiditySnapshot;
 use App\Domain\MarketData\Models\OptionChainCapture;
@@ -25,17 +26,28 @@ final class OiMigrationChainSnapshotProvider implements ChainSnapshotProvider
 
     public function __construct(
         private readonly OptionChainMigration $migration,
+        private readonly MarketContextResolver $context,
     ) {}
 
     public function forInstrument(string $symbol, CarbonImmutable $asOf): ?ChainLiquiditySnapshot
     {
+        // Same expiry the rest of the page reads (front by default). Without this the card picked
+        // whichever expiry was captured most recently before $asOf — a different contract from the
+        // cockpit and Option Structure cards. Expiry comes only from MarketContextResolver.
+        $ctx = $this->context->resolve($symbol, null, $asOf);
+        if ($ctx === null) {
+            return null;
+        }
+
         $capture = OptionChainCapture::query()
-            ->where('underlying', $symbol)->where('source', self::SOURCE)
+            ->where('underlying', $ctx->instrument)->where('source', self::SOURCE)
+            ->whereDate('expiry_date', $ctx->expiry)
             ->where('captured_at', '<=', $asOf)
             ->latest('captured_at')
             ->first()
             ?? OptionChainCapture::query()
-                ->where('underlying', $symbol)->where('source', self::SOURCE)
+                ->where('underlying', $ctx->instrument)->where('source', self::SOURCE)
+                ->whereDate('expiry_date', $ctx->expiry)
                 ->oldest('captured_at')
                 ->first();
 
@@ -43,7 +55,7 @@ final class OiMigrationChainSnapshotProvider implements ChainSnapshotProvider
             return null;
         }
 
-        $view = $this->migration->asOf($symbol, $capture->id);
+        $view = $this->migration->asOf($ctx->instrument, $capture->id);
 
         return $view === null ? null : ChainLiquiditySnapshot::fromMigrationView($view);
     }
