@@ -79,6 +79,7 @@ Demand at 24,154.30 (Swing Low)
 Click
 ↓
 
+
 Reason
 - Swing Low
 - Liquidity Pool
