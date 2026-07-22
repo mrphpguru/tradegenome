@@ -18,6 +18,18 @@ class EvidenceCardRenderTest extends TestCase
 {
     use RefreshDatabase;
 
+    /**
+     * The fixture session is a fixed date, so the clock must be pinned after it. Left to the wall
+     * clock these tests pass every day except the fixture date itself, when the card correctly
+     * enters Live mode instead of replay and "now" truncates the seeded captures.
+     */
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->travelTo('2026-07-22 09:00:00');
+    }
+
     private function minute(string $time, float $spot, array $rows): void
     {
         $capture = OptionChainCapture::create([
