@@ -8,9 +8,12 @@
     Every child is a Livewire component so an engine can later make one section live — or poll —
     without touching the page or its siblings.
 --}}
-<div class="mx-auto max-w-[1600px] px-4 py-5 sm:px-6 lg:px-8">
+<div>
 
-    {{-- 1 · Header — full width, sticks under the app chrome --}}
+    {{-- 1 · Header — full width, sticks under the app chrome. The negative margins cancel exactly
+         one level of the app-layout container padding (px-4 → sm:px-6 → lg:px-8) so it bleeds edge
+         to edge, then re-pads. The page reuses that shared container — no extra wrapper — so its
+         gutters/width stay uniform with every other admin page. --}}
     <div class="sticky top-0 z-20 -mx-4 mb-4 bg-gray-50/95 px-4 pb-3 pt-1 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 dark:bg-gray-950/95">
         <livewire:market.detail.market-header :symbol="$symbol" :key="'hdr-'.$symbol" />
     </div>
