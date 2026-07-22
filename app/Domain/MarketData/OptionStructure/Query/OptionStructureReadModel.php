@@ -2,6 +2,7 @@
 
 namespace App\Domain\MarketData\OptionStructure\Query;
 
+use App\Domain\MarketData\Context\MarketContextResolver;
 use App\Domain\MarketData\Greeks\OptionGreeksCalculator;
 use App\Domain\MarketData\Models\OptionChainCapture;
 use App\Domain\MarketData\OptionStructure\DTOs\OptionStructureRead;
@@ -23,19 +24,30 @@ use Illuminate\Support\Facades\DB;
  */
 final class OptionStructureReadModel
 {
-    public function __construct(private readonly OptionGreeksCalculator $greeks) {}
+    public function __construct(
+        private readonly OptionGreeksCalculator $greeks,
+        private readonly MarketContextResolver $context,
+    ) {}
 
-    public function for(string $symbol): OptionStructureRead
+    public function for(string $symbol, ?string $expiry = null): OptionStructureRead
     {
-        $symbol = strtoupper(trim($symbol));
+        $ctx = $this->context->resolve($symbol, $expiry);
+        if ($ctx === null) {
+            return OptionStructureRead::empty();
+        }
+        $symbol = $ctx->instrument;
 
+        // The capture and the engine facts are both scoped to the context expiry, so the atm/IV
+        // (from the capture) and the walls/max-pain/PCR (from option_structure_facts.series) always
+        // describe the same contract as every other card. Expiry comes only from the resolver.
         $capture = OptionChainCapture::with('strikes')
             ->where('underlying', $symbol)
             ->where('status', 'ok')
+            ->whereDate('expiry_date', $ctx->expiry)
             ->orderByDesc('captured_at')
             ->first();
 
-        $facts = $this->latestFacts($symbol);
+        $facts = $this->latestFacts($symbol, $ctx->expiry);
 
         if ($capture === null && $facts === []) {
             return OptionStructureRead::empty();
@@ -69,12 +81,15 @@ final class OptionStructureReadModel
      *
      * @return array<string, array{price: ?float, attributes: array, formed_at_ts: string}>
      */
-    private function latestFacts(string $symbol): array
+    private function latestFacts(string $symbol, string $expiry): array
     {
         $types = ['option.max_pain', 'option.pcr', 'option.call_wall', 'option.put_wall', 'option.wall_migration'];
 
+        // series = the expiry the fact was formed for. Scoping to the context expiry stops the card
+        // pulling the newest fact of a DIFFERENT (e.g. already-expired) contract.
         $rows = DB::table('option_structure_facts')
             ->where('underlying', $symbol)
+            ->where('series', $expiry)
             ->whereIn('fact_type', $types)
             ->orderByDesc('formed_at_ts')
             ->limit(200)

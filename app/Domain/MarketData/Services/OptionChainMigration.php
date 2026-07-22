@@ -11,6 +11,7 @@ use App\Domain\MarketData\DTOs\MigrationStrike;
 use App\Domain\MarketData\DTOs\MigrationTimelinePoint;
 use App\Domain\MarketData\DTOs\OiMigrationView;
 use App\Domain\MarketData\DTOs\WallMigration;
+use App\Domain\MarketData\Context\MarketContextResolver;
 use App\Domain\MarketData\Models\OptionChainCapture;
 use App\Domain\MarketData\Models\OptionChainDailyBaseline;
 use Carbon\CarbonImmutable;
@@ -29,14 +30,33 @@ final class OptionChainMigration
     /** Bull/bear factor weights — must sum to 100 (per the approved model). */
     private const WEIGHTS = ['atm' => 25, 'flow' => 25, 'pcr' => 20, 'support' => 15, 'resistance' => 15];
 
-    /** Live view — reconstructed from the latest capture. */
-    public function today(string $instrument): ?OiMigrationView
+    /** Optional so `new OptionChainMigration` still works; resolved from the container on demand. */
+    public function __construct(private ?MarketContextResolver $context = null) {}
+
+    /**
+     * Live view — the latest capture OF THE CONTEXT EXPIRY (front by default; an explicit expiry
+     * overrides). Without the expiry anchor "latest capture" ties across the several expiries
+     * captured each cycle and lands on an arbitrary contract. The expiry is chosen only by
+     * MarketContextResolver — see docs/market/MARKET_CONTEXT.md.
+     */
+    public function today(string $instrument, ?string $expiry = null): ?OiMigrationView
     {
+        $ctx = $this->context()->resolve($instrument, $expiry);
+        if ($ctx === null) {
+            return null;
+        }
+
         $current = OptionChainCapture::with('strikes')
-            ->where('underlying', $instrument)->captureSourced()
+            ->where('underlying', $ctx->instrument)->captureSourced()
+            ->whereDate('expiry_date', $ctx->expiry)
             ->latest('captured_at')->first();
 
-        return $current ? $this->assemble($instrument, $current) : null;
+        return $current ? $this->assemble($ctx->instrument, $current) : null;
+    }
+
+    private function context(): MarketContextResolver
+    {
+        return $this->context ??= app(MarketContextResolver::class);
     }
 
     /** Replay view — reconstructed AS OF a specific past capture (persisted data only). */
