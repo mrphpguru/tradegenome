@@ -101,6 +101,43 @@ three composites each compose it.
 Candle-based (no expiry — not chain cards): `PriceStructureReadModel`, `MarketStateEngine`. They
 share the instrument and the request but read `structure_facts` / m5 candles, which carry no expiry.
 
+### Data flow
+
+The page renders each card as an independent Livewire component (only `:symbol` is passed). Cards
+call their read model directly; composites *compose* the leaves rather than sitting below them — so
+this is a DAG, not a straight pipe. The context is **not** threaded top-down from the page: every
+read model resolves it lazily, and the `scoped` + memoized resolver makes all of those calls return
+the **same** object. "Resolved once" is a runtime guarantee, not a call direction.
+
+```
+market-detail-page.blade.php
+  └─ renders each card as <livewire:…>  (independent components, :symbol only)
+        │
+   ┌────┴───────────────── Livewire cards ──────────────────────┐
+   │ PriceStructureCard   OptionStructureCard   LiquidityCard    │  leaf-backed
+   │ EvidenceCard         MarketSummaryCard     OpportunityCard  │  composite-backed
+   └────┬───────────────────────────────────────────────────────┘
+        │ ->for($symbol)
+        ▼
+   Composite read models            Leaf read models
+   Evidence ─┐                      Price
+   Summary  ─┼─ compose ──────────► Options ─┐
+   Opportunity┘                     Liquidity ┘
+                                         │  resolve($symbol) — memoized
+                                         ▼
+                             MarketContextResolver  (scoped)
+                                         │  one resolution per request
+                                         ▼
+                                  MarketContext
+                             (one expiry · one capture)
+```
+
+Why not literally top-down (page resolves once, threads the context down as props)? It is the same
+outcome with more brittle plumbing: Livewire's independent components would each need `expiry` /
+`captureId` / `asOf` props threaded through the composites too. The scoped resolver gives the same
+one-context guarantee without that coupling, so the dependency arrow points *down* (read models →
+resolver), and the page stays a dumb layout that just names the instrument.
+
 ## 6 · Performance (Sprint 7 benchmark)
 
 Context resolution for a full page, measured on the live dev warehouse (SILVER, ~10 resolution
