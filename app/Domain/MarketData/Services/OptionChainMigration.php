@@ -290,8 +290,12 @@ final class OptionChainMigration
      */
     private function recentFlow(string $instrument, OptionChainCapture $current, string $tradeDate): array
     {
+        // Same expiry as $current, or the delta compares strikes of two different contracts. The
+        // prior capture must be the previous snapshot of THIS expiry, not whichever expiry happened
+        // to be written most recently before $current.
         $prior = OptionChainCapture::with('strikes')
             ->where('underlying', $instrument)->captureSourced()
+            ->whereDate('expiry_date', $current->expiry_date)
             ->whereDate('captured_at', $tradeDate)
             ->where('captured_at', '<', $current->captured_at)
             ->latest('captured_at')->first();
@@ -447,8 +451,14 @@ final class OptionChainMigration
      */
     private function timeline(string $instrument, string $tradeDate, OptionChainCapture $upTo): Collection
     {
+        // Scope to the expiry of the capture the whole view is built from ($upTo). The instrument
+        // is captured across several expiries per cycle; without this the timeline aggregated all of
+        // them into one series — walls of different contracts blended together, and every strike row
+        // of every expiry streamed through. The expiry context is $upTo's, exactly as the rest of
+        // assemble() reads it. No new selection rule.
         $captures = OptionChainCapture::query()
             ->where('underlying', $instrument)->captureSourced()
+            ->whereDate('expiry_date', $upTo->expiry_date)
             ->whereDate('captured_at', $tradeDate)
             ->where('captured_at', '<=', $upTo->captured_at)
             ->orderBy('captured_at')

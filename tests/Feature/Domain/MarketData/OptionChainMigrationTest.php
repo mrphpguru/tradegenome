@@ -13,10 +13,10 @@ class OptionChainMigrationTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function capture(string $time, float $atm, array $strikes): OptionChainCapture
+    private function capture(string $time, float $atm, array $strikes, string $expiry = '2026-06-25'): OptionChainCapture
     {
         $c = OptionChainCapture::create([
-            'underlying' => 'TIDX', 'exchange' => 'nse_fo', 'expiry_date' => '2026-06-25',
+            'underlying' => 'TIDX', 'exchange' => 'nse_fo', 'expiry_date' => $expiry,
             'captured_at' => CarbonImmutable::parse("2026-06-11 {$time}", 'Asia/Kolkata')->setTimezone('UTC'),
             'future_ref' => $atm, 'atm_strike' => $atm, 'leg_count' => count($strikes) * 2,
             'status' => 'ok', 'source' => 'kotak',
@@ -122,6 +122,52 @@ class OptionChainMigrationTest extends TestCase
         $atMid = $m->asOf('TIDX', $mid->id);
         $this->assertSame(10.0, $atMid->structure->atmShift);
         $this->assertCount(2, $atMid->timeline);
+    }
+
+    public function test_timeline_and_recent_flow_are_scoped_to_the_current_expiry(): void
+    {
+        // Front expiry — the contracts the whole view is built from.
+        $open = $this->capture('09:15', 100, [
+            ['strike' => 90, 'ce_oi' => 50, 'pe_oi' => 300],
+            ['strike' => 110, 'ce_oi' => 300, 'pe_oi' => 80],
+        ], '2026-06-25');
+        OptionChainDailyBaseline::create([
+            'instrument' => 'TIDX', 'trade_date' => '2026-06-11', 'capture_id' => $open->id,
+            'opening_spot' => 100, 'opening_atm' => 100, 'opening_pcr' => 1.07, 'captured_at' => $open->captured_at,
+        ]);
+
+        // A DIFFERENT expiry captured in the same session, with walls (520 CE / 480 PE) that must
+        // never leak into this view. Before the fix, timeline() and recentFlow() swept these in.
+        $this->capture('09:15', 500, [
+            ['strike' => 480, 'ce_oi' => 10, 'pe_oi' => 9000],
+            ['strike' => 520, 'ce_oi' => 9000, 'pe_oi' => 10],
+        ], '2026-07-30');
+        $this->capture('09:45', 500, [
+            ['strike' => 480, 'ce_oi' => 10, 'pe_oi' => 9000],
+            ['strike' => 520, 'ce_oi' => 9000, 'pe_oi' => 10],
+        ], '2026-07-30');
+
+        // Front-expiry current, strictly the latest capture → today() anchors here.
+        $this->capture('10:00', 110, [
+            ['strike' => 90, 'ce_oi' => 50, 'pe_oi' => 350],
+            ['strike' => 110, 'ce_oi' => 150, 'pe_oi' => 200],
+            ['strike' => 120, 'ce_oi' => 400, 'pe_oi' => 40],
+        ], '2026-06-25');
+
+        $v = (new OptionChainMigration)->today('TIDX');
+        $this->assertNotNull($v);
+        $this->assertSame('2026-06-25', $v->expiry);
+
+        // Timeline holds ONLY the front-expiry captures (09:15, 10:00) — the 09:45 far-expiry snapshot
+        // is gone. Before the fix this was 3 points with 520/480 walls blended in.
+        $this->assertSame(['09:15', '10:00'], $v->timeline->pluck('time')->all());
+        $this->assertTrue(
+            $v->timeline->every(fn ($p) => $p->ceWall !== 520.0 && $p->peWall !== 480.0),
+            'far-expiry walls must not appear in the timeline',
+        );
+
+        // recentFlow's prior is the front-expiry open (09:15), not the far expiry's later 09:45 snapshot.
+        $this->assertSame('09:15', $v->recentSince);
     }
 
     public function test_null_until_baseline_exists(): void
