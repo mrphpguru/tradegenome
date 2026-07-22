@@ -67,4 +67,54 @@
     </div>
 
     <p class="text-[11px] text-slate-400">Kotak Neo is the live capture feed (sidecar-held session). SmartAPI here is the persisted execution-feed session — candle sync self-authenticates per run, so “No session” isn’t a candle outage (see the Candle Monitor).</p>
+
+    {{-- Fyers — manual daily login. Refresh tokens and TOTP auto-login are disabled by Fyers under
+         SEBI, so this account needs a human 2FA login each day. Surfaced here as two clicks. --}}
+    @php($fy = $this->fyersStatus)
+    <div class="rounded-xl border border-slate-200 bg-white p-4">
+        <div class="flex items-start justify-between gap-3">
+            <div>
+                <div class="font-semibold text-slate-900">Fyers</div>
+                <div class="mt-0.5 text-xs text-slate-400">Historical candles &amp; on-demand — manual daily login (SEBI)</div>
+            </div>
+            <span @class([
+                'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold',
+                'bg-emerald-50 text-emerald-700' => ($fy['connected'] ?? false),
+                'bg-amber-50 text-amber-700' => ! ($fy['connected'] ?? false) && ($fy['reachable'] ?? true),
+                'bg-rose-50 text-rose-700' => ! ($fy['reachable'] ?? true),
+            ])>
+                <span @class([
+                    'h-1.5 w-1.5 rounded-full',
+                    'bg-emerald-500 animate-pulse' => ($fy['connected'] ?? false),
+                    'bg-amber-400' => ! ($fy['connected'] ?? false) && ($fy['reachable'] ?? true),
+                    'bg-rose-500' => ! ($fy['reachable'] ?? true),
+                ])></span>
+                {{ ($fy['connected'] ?? false) ? 'Connected' : (($fy['reachable'] ?? true) ? 'Login needed' : 'Sidecar down') }}
+            </span>
+        </div>
+
+        <div class="mt-3 text-sm text-slate-600">
+            @if ($fy['connected'] ?? false)
+                Token live @if(!is_null($fy['access_age_hours'] ?? null))· {{ $fy['access_age_hours'] }}h old (expires ~24h) @endif.
+                Log in again each trading day.
+            @else
+                No live token. Complete the daily login in two steps below.
+            @endif
+        </div>
+
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+            {{-- Step 1: browser OAuth in a new tab. --}}
+            <a href="{{ $this->fyersAuthUrl }}" target="_blank" rel="noopener"
+               class="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 shadow-sm hover:bg-indigo-100">
+                1 · Open Fyers login ↗
+            </a>
+            {{-- Step 2: mint the token from the code the callback stored. --}}
+            <button type="button" wire:click="activateFyers" wire:loading.attr="disabled" wire:target="activateFyers"
+                class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-60">
+                <span wire:loading.remove wire:target="activateFyers">2 · Activate session</span>
+                <span wire:loading wire:target="activateFyers">Activating…</span>
+            </button>
+        </div>
+        <p class="mt-2 text-[11px] text-slate-400">Log in (step 1), then Activate (step 2). Fyers disabled refresh tokens &amp; TOTP auto-login under SEBI, so this repeats daily. Used for historical candle backfill, not scheduled capture.</p>
+    </div>
 </div>
