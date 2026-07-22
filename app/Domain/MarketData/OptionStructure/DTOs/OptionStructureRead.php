@@ -20,12 +20,13 @@ final readonly class OptionStructureRead
         public ?string $defenders,
         public ?string $oiMigration,
         public ?string $dealerBias,
+        public ?string $expiry,   // the contract this reading is for, e.g. "28 Jul"
         public ?string $asOf,
         public bool $hasData,
     ) {}
 
     public static function empty(): self
     {
-        return new self(null, null, null, null, null, null, null, null, null, null, null, false);
+        return new self(null, null, null, null, null, null, null, null, null, null, null, null, false);
     }
 }

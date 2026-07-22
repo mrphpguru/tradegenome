@@ -18,12 +18,13 @@ final readonly class MarketEvidenceRead
         public ?string $options,
         public ?string $volatility,
         public ?string $confidence,
+        public ?string $expiry,   // the option contract the derivatives evidence is drawn from
         public ?string $asOf,
         public bool $hasData,
     ) {}
 
     public static function empty(): self
     {
-        return new self(null, null, null, null, null, null, null, false);
+        return new self(null, null, null, null, null, null, null, null, false);
     }
 }
