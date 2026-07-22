@@ -5,73 +5,121 @@ namespace App\Livewire\Market;
 use App\Domain\BrokerFeed\Contracts\BrokerSessionProvider;
 use App\Domain\MarketData\Contracts\MarketQuoteProvider;
 use App\Domain\MarketData\Models\InstrumentMaster;
+use App\Domain\MarketData\Models\OptionChainCapture;
+use Carbon\CarbonImmutable;
 use Livewire\Component;
 
 /**
- * KN-2 live market watch. Polls live quotes from Kotak for a per-user watchlist of
- * Kotak instruments and renders LTP / change / OHLC. The watchlist is the only state
- * (session-persisted); quotes are fetched fresh each poll — never stored.
+ * KN-2 live market watch. Two surfaces on one page:
+ *   1. A segment switcher (Indices / Commodities / Stocks) over summary cards for everything the
+ *      warehouse captures. Segments + their instruments come entirely from
+ *      config('marketdata.capture.underlyings') — nothing is hardcoded, and the cards read the
+ *      latest captured front-future price so they work for every segment without a live broker.
+ *   2. A personal live watchlist table — polls live Kotak quotes for user-chosen instruments.
+ * Only the watchlist ids are persisted (session); prices are fetched fresh each poll, never stored.
  */
 class LiveMarketWatch extends Component
 {
-    /**
-     * Fixed index strip — underlying name => [futures segment, display label], in
-     * render order. Kotak's REST getQuote rejects index SPOT tokens ("valid neosymbol"),
-     * so the strip quotes the front-month index FUTURE as a proxy (trades within points
-     * of spot, and is a quotable scrip). True spot LTP needs the NEO websocket (KN-3).
-     */
-    private const INDICES = [
-        'NIFTY'      => ['nse_fo', 'Nifty 50'],
-        'BANKNIFTY'  => ['nse_fo', 'Bank Nifty'],
-        'FINNIFTY'   => ['nse_fo', 'Fin Nifty'],
-        'MIDCPNIFTY' => ['nse_fo', 'Midcap Nifty'],
-        'SENSEX'     => ['bse_fo', 'Sensex'],
-        'BANKEX'     => ['bse_fo', 'Bankex'],
-    ];
+    /** Canonical segment render order; only segments with configured instruments surface. */
+    private const SEGMENT_ORDER = ['Indices', 'Commodities', 'Stocks'];
 
     /** @var array<int, int> instrument_master ids (source='kotak') */
     public array $watch = [];
+
     public string $search = '';
+
+    public string $segment = 'Indices';
+
     public ?string $error = null;
 
     public function mount(): void
     {
         $this->watch = session('market_watch', $this->defaultWatch());
+        $this->segment = $this->availableSegments()[0] ?? 'Indices';
+    }
+
+    /** Segment a captured underlying belongs to, derived from its futures instrument type. */
+    private static function segmentOf(array $underlying): string
+    {
+        return match ($underlying['fut'][1] ?? '') {
+            'FUTCOM' => 'Commodities',
+            'FUTSTK' => 'Stocks',
+            default => 'Indices',
+        };
     }
 
     /**
-     * Front-month index futures, one per underlying, ordered as INDICES and decorated
-     * with the index display label + the contract's expiry. The nearest non-expired
-     * expiry is the front month.
+     * Segments (in canonical order) that have at least one configured underlying — so a new segment
+     * appears the moment its first instrument is added to the capture config.
      *
-     * @return \Illuminate\Support\Collection<int, InstrumentMaster>
+     * @return array<int, string>
      */
-    private function featuredIndices(): \Illuminate\Support\Collection
+    public function availableSegments(): array
     {
-        $futures = InstrumentMaster::query()
-            ->where('source', 'kotak')
-            ->whereIn('name', array_keys(self::INDICES))
-            ->whereIn('instrument_type', ['FUTIDX', 'IF'])
-            ->whereNull('option_type')
-            ->whereNotNull('expiry_date')
-            ->whereDate('expiry_date', '>=', now()->toDateString())
-            ->orderBy('expiry_date')
-            ->get();
+        $present = [];
+        foreach (config('marketdata.capture.underlyings', []) as $u) {
+            $present[self::segmentOf($u)] = true;
+        }
 
-        return collect(self::INDICES)
-            ->map(function ($meta, $name) use ($futures) {
-                [$segment, $label] = $meta;
-                $front = $futures->first(fn ($f) => $f->name === $name && $f->exchange === $segment);
-                if ($front === null) {
-                    return null;
+        return array_values(array_filter(self::SEGMENT_ORDER, fn ($s) => isset($present[$s])));
+    }
+
+    public function setSegment(string $segment): void
+    {
+        if (in_array($segment, $this->availableSegments(), true)) {
+            $this->segment = $segment;
+        }
+    }
+
+    /**
+     * Summary card per underlying in the active segment, from the warehouse: latest captured
+     * front-future price + change vs the first capture of that instrument's latest trading day.
+     * Uniform across index / commodity / stock and independent of a live broker session.
+     *
+     * @return array<int, array{name: string, price: ?float, changePct: ?float, fresh: bool}>
+     */
+    private function segmentCards(): array
+    {
+        $names = collect(config('marketdata.capture.underlyings', []))
+            ->filter(fn ($u) => self::segmentOf($u) === $this->segment)
+            ->pluck('name')->all();
+
+        if ($names === []) {
+            return [];
+        }
+
+        $latest = OptionChainCapture::query()
+            ->select('underlying', 'future_ref', 'captured_at')
+            ->whereIn('id', fn ($q) => $q->selectRaw('MAX(id)')
+                ->from('option_chain_captures')->whereIn('underlying', $names)->groupBy('underlying'))
+            ->get()->keyBy('underlying');
+
+        $now = now();
+        $cards = [];
+        foreach ($names as $name) {
+            $row = $latest->get($name);
+            $price = $row && $row->future_ref !== null ? (float) $row->future_ref : null;
+            $changePct = null;
+            $fresh = false;
+
+            if ($row !== null && $price !== null) {
+                $day = CarbonImmutable::parse($row->captured_at)->timezone('Asia/Kolkata');
+                $open = OptionChainCapture::query()
+                    ->where('underlying', $name)
+                    ->whereBetween('captured_at', [$day->startOfDay(), $day->endOfDay()])
+                    ->whereNotNull('future_ref')
+                    ->orderBy('captured_at')->value('future_ref');
+                if ($open !== null && (float) $open != 0.0) {
+                    $changePct = ($price - (float) $open) / (float) $open * 100;
                 }
-                $front->display_label = $label;
-                $front->proxy_note = 'Front-month future · '.$front->expiry_date->format('d M');
+                $age = abs(CarbonImmutable::parse($row->captured_at)->diffInSeconds($now));
+                $fresh = $age <= 180;
+            }
 
-                return $front;
-            })
-            ->filter()
-            ->values();
+            $cards[] = ['name' => $name, 'price' => $price, 'changePct' => $changePct, 'fresh' => $fresh];
+        }
+
+        return $cards;
     }
 
     /** @return array<int, int> */
@@ -103,15 +151,12 @@ class LiveMarketWatch extends Component
         $instruments = InstrumentMaster::query()->whereIn('id', $this->watch)->get()
             ->sortBy(fn ($i) => array_search($i->id, $this->watch, true))->values();
 
-        $indices = $this->featuredIndices();
-
         $connected = false;
         $quoteMap = [];
         try {
             $connected = $sessions->isConnected(auth()->id());
-            $toQuote = $indices->concat($instruments)->unique('id');
-            if ($connected && $toQuote->isNotEmpty()) {
-                $quoteMap = $quotes->quotesFor($toQuote);
+            if ($connected && $instruments->isNotEmpty()) {
+                $quoteMap = $quotes->quotesFor($instruments);
             }
             $this->error = null;
         } catch (\Throwable $e) {
@@ -124,6 +169,14 @@ class LiveMarketWatch extends Component
                 ->orderBy('symbol')->limit(8)->get()
             : collect();
 
-        return view('livewire.market.live-market-watch', compact('instruments', 'indices', 'quoteMap', 'connected', 'results'));
+        return view('livewire.market.live-market-watch', [
+            'instruments' => $instruments,
+            'quoteMap' => $quoteMap,
+            'connected' => $connected,
+            'results' => $results,
+            'segments' => $this->availableSegments(),
+            'activeSegment' => $this->segment,
+            'cards' => $this->segmentCards(),
+        ]);
     }
 }
