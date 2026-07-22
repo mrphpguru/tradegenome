@@ -36,7 +36,20 @@
                 <div class="flex items-start justify-between gap-3">
                     <div>
                         <div class="flex items-center gap-2">
-                            <span class="font-semibold text-slate-900">{{ $row->label }}</span>
+                            {{-- FX rows carry no option chain, so only index/commodity instruments
+                                 drill through to the per-instrument cockpit. --}}
+                            @if ($row->kind !== 'fx')
+                                <a href="{{ route('markets.cockpit', $row->key) }}"
+                                   class="group inline-flex items-center gap-1 font-semibold text-slate-900 hover:text-primary-600"
+                                   title="Open the {{ $row->label }} cockpit">
+                                    {{ $row->label }}
+                                    <svg viewBox="0 0 20 20" class="h-3.5 w-3.5 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-primary-500" fill="none" aria-hidden="true">
+                                        <path d="M7 5l5 5-5 5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                                    </svg>
+                                </a>
+                            @else
+                                <span class="font-semibold text-slate-900">{{ $row->label }}</span>
+                            @endif
                             @if ($row->contractSymbol)
                                 <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400" title="{{ $row->contractSymbol }}">fut</span>
                             @endif

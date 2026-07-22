@@ -37,6 +37,11 @@ final class OiMigrationProjector
     /** Format checkpoint clock labels — 'g:i' intraday, 'j M' for the multi-day daily-close mode. */
     private string $timeFmt = 'g:i';
 
+    /** OI display scale, calibrated per board — see calibrateOiScale(). */
+    private int $oiDiv = 100000;
+
+    private string $oiUnit = 'L';
+
     /**
      * @param  int|null  $windowMinutes  last N minutes; null = full day
      * @param  string|null  $customFrom  custom window start. A time 'H:i' or a datetime 'Y-m-d\TH:i';
@@ -114,6 +119,15 @@ final class OiMigrationProjector
         $refPrice = $lastCp->future_ref !== null ? (float) $lastCp->future_ref : null;
         $step = $this->strikeStep($strikesByCapture->get($lastCp->id) ?? collect());
 
+        // Calibrate the OI unit once for the whole board, so CE and PE read in the same unit.
+        $maxOi = 0;
+        foreach ($strikesByCapture as $rows) {
+            foreach ($rows as $s) {
+                $maxOi = max($maxOi, (int) $s->ce_oi, (int) $s->pe_oi);
+            }
+        }
+        $this->calibrateOiScale($maxOi);
+
         $call = $this->side($checkpoints, $strikesByCapture, 'ce_oi', 'Calls', 'CE', $refPrice, $step);
         $put = $this->side($checkpoints, $strikesByCapture, 'pe_oi', 'Puts', 'PE', $refPrice, $step);
 
@@ -137,6 +151,7 @@ final class OiMigrationProjector
             emptyReason: ($call === null && $put === null)
                 ? 'No open interest on either side in this window.'
                 : null,
+            oiUnit: $this->oiUnit,
         );
     }
 
@@ -157,7 +172,7 @@ final class OiMigrationProjector
     {
         $closes = OptionChainCapture::query()
             ->where('underlying', $underlying)
-            ->whereIn('source', ['kotak', 'smartapi'])
+            ->captureSourced()
             ->when($expiry, fn ($q) => $q->whereDate('expiry_date', $expiry))
             ->whereDate('captured_at', '>=', $fromDate)
             ->whereDate('captured_at', '<=', $toDate)
@@ -221,7 +236,7 @@ final class OiMigrationProjector
         return OptionChainCapture::query()
             ->where('underlying', $underlying)
             ->whereDate('captured_at', $date)
-            ->whereIn('source', ['kotak', 'smartapi'])
+            ->captureSourced()
             ->when($expiry, fn ($q) => $q->whereDate('expiry_date', $expiry))
             ->orderBy('captured_at')
             ->orderByDesc('leg_count')
@@ -361,7 +376,7 @@ final class OiMigrationProjector
             $enteredAt = null;
             foreach ($checkpoints as $i => $c) {
                 $oi = $oiAt[$i][$key] ?? null;
-                $oiN[$i] = $oi !== null ? round($oi / 100000, 2) : null;
+                $oiN[$i] = $oi !== null ? round($oi / $this->oiDiv, 2) : null;
                 $ranks[$i] = $rankAt[$i][$key] ?? null;
                 if ($firstOi === null && $oi !== null) {
                     $firstOi = $oi;
@@ -536,7 +551,8 @@ final class OiMigrationProjector
             $t = min(1.0, $v / $max);
             $cells[] = [
                 'v' => $v,
-                'label' => number_format($v, 1),
+                // Raw-unit boards (MCX) are whole contracts — a decimal there is noise.
+                'label' => number_format($v, $this->oiDiv === 1 ? 0 : 1),
                 'lead' => ($f['ranks'][$i] ?? null) === 1,
                 'alpha' => round(0.05 + 0.93 * ($t ** 0.85), 3),
                 'hot' => $t > 0.5,
@@ -759,9 +775,24 @@ final class OiMigrationProjector
         return rtrim(rtrim(number_format($value, 2, '.', ','), '0'), '.');
     }
 
+    /**
+     * Pick the OI unit from the board's own magnitude. Index options carry millions of contracts
+     * (NIFTY ~11.5M at the leader), MCX commodities carry hundreds (GOLD ~1,300) — roughly four
+     * orders of magnitude apart. A fixed lakh divisor renders every GOLD cell, delta and summary
+     * as "0.0L", which made the heatmap unusable on exactly the instruments traded on MCX.
+     */
+    private function calibrateOiScale(int $maxOi): void
+    {
+        [$this->oiDiv, $this->oiUnit] = match (true) {
+            $maxOi >= 1_000_000 => [100000, 'L'],
+            $maxOi >= 10_000 => [1000, 'K'],
+            default => [1, ''],
+        };
+    }
+
     private function lakh(int $oi): string
     {
-        return number_format($oi / 100000, 1).'L';
+        return number_format($oi / $this->oiDiv, $this->oiDiv === 1 ? 0 : 1).$this->oiUnit;
     }
 
     private function delta(int $oi): string
@@ -771,6 +802,6 @@ final class OiMigrationProjector
         }
         $sign = $oi > 0 ? '+' : '−';
 
-        return $sign.number_format(abs($oi) / 100000, 1).'L';
+        return $sign.number_format(abs($oi) / $this->oiDiv, $this->oiDiv === 1 ? 0 : 1).$this->oiUnit;
     }
 }

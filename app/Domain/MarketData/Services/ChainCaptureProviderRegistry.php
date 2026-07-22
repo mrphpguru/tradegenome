@@ -33,4 +33,24 @@ class ChainCaptureProviderRegistry
         // capture behaviour is unchanged regardless of how brokerfeed.providers is set.
         return $ordered !== [] ? $ordered : [$this->kotak];
     }
+
+    /**
+     * The `source` values every implemented capture provider stamps onto its rows — the set a
+     * reader must accept as "captured by us". Derived from the providers themselves, so adding a
+     * provider (Fyers, Dhan) makes its rows visible to every reader with no edit: the alternative,
+     * a literal ['kotak','smartapi'] in each query, silently hides a new provider's data the moment
+     * it goes live (which is exactly what happened when Stage 1 moved MCX to SmartAPI).
+     *
+     * ALL implemented providers, not just the configured-active ones — a reader must still see
+     * historical rows from a provider that has since been switched off.
+     *
+     * @return list<string>
+     */
+    public function sources(): array
+    {
+        return array_values(array_unique([
+            $this->kotak->source(),
+            $this->smartApi->source(),
+        ]));
+    }
 }

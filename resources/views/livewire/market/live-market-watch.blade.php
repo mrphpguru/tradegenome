@@ -27,7 +27,7 @@
                     @php($q = $quoteMap[$index->id] ?? null)
                     @php($up = $q && $q->change > 0)
                     @php($down = $q && $q->change < 0)
-                    <a href="{{ route('markets.instrument', $index->name) }}" class="group rounded-xl border border-slate-200 bg-white px-4 py-3 transition hover:border-primary-300 hover:shadow-sm">
+                    <a href="{{ route('markets.detail', $index->name) }}" class="group rounded-xl border border-slate-200 bg-white px-4 py-3 transition hover:border-primary-300 hover:shadow-sm">
                         <div class="flex items-center justify-between gap-1">
                             <span class="text-xs font-medium uppercase tracking-wide text-slate-500 group-hover:text-primary-600">{{ $index->display_label }}</span>
                             <span class="rounded bg-slate-100 px-1 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400" title="{{ $index->proxy_note }}">fut</span>

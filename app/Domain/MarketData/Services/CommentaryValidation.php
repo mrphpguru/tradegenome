@@ -63,7 +63,7 @@ final class CommentaryValidation
         }
 
         $tradeDate = $signal->captured_at->timezone('Asia/Kolkata')->toDateString();
-        $after = OptionChainCapture::where('underlying', $instrument)->where('source', 'kotak')
+        $after = OptionChainCapture::where('underlying', $instrument)->captureSourced()
             ->whereDate('captured_at', $tradeDate)->where('captured_at', '>', $signal->captured_at)
             ->orderBy('captured_at')->get(['captured_at', 'future_ref'])
             ->filter(fn ($c) => $c->future_ref !== null)->values();

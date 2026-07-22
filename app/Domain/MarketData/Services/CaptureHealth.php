@@ -19,6 +19,7 @@ final class CaptureHealth
     public function __construct(
         private readonly MarketSession $session,
         private readonly BrokerSessionProvider $sessions,
+        private readonly ChainCaptureProviderRegistry $providers,
     ) {}
 
     /**
@@ -38,7 +39,7 @@ final class CaptureHealth
 
         foreach (config('marketdata.capture.underlyings', []) as $spec) {
             $last = OptionChainCapture::query()
-                ->where('underlying', $spec['name'])->where('source', 'kotak')
+                ->where('underlying', $spec['name'])->whereIn('source', $this->providers->sources())
                 ->withCount('strikes')->latest('captured_at')->first();
 
             $open = $this->session->isOpen($spec['session']);

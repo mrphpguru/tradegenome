@@ -10,11 +10,13 @@ use App\Http\Controllers\Admin\OperationsController;
 use App\Http\Controllers\Admin\StrategyOsController;
 use App\Http\Controllers\CockpitQuoteController;
 use App\Http\Controllers\FuturesCurveController;
+use App\Http\Controllers\FyersCallbackController;
 use App\Http\Controllers\Internal\CandleIngestController;
 use App\Http\Controllers\LiquidityChartController;
 use App\Http\Controllers\StructureChartController;
 use App\Livewire\Actions\Logout;
 use App\Livewire\Analyst\OptionsIntelligenceAnalyst;
+use App\Livewire\Market\OptionChain;
 use App\Livewire\Coach\StrategyCheck;
 use App\Livewire\Labs\StrategyCompiler;
 use App\Livewire\Market\InstrumentCockpit;
@@ -32,6 +34,10 @@ Route::view('/', 'welcome');
 // Internal producer->ACK candle ingest (sidecar -> Laravel). Shared-secret authed in the controller,
 // CSRF-excepted in bootstrap/app.php. Localhost-only in production.
 Route::post('/internal/market-data/candles', [CandleIngestController::class, 'store']);
+
+// Fyers OAuth redirect target (the app's registered redirect_uri). Unauthenticated by necessity —
+// an OAuth redirect cannot assume an app session, and bouncing to login would discard the code.
+Route::get('/api/fyers/callback', FyersCallbackController::class)->name('fyers.callback');
 
 Route::middleware('auth')->prefix('admin')->group(function () {
     Route::redirect('/', '/admin/dashboard');
@@ -131,10 +137,27 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         ->middleware('verified')
         ->name('analyst');
 
-    // Instrument Cockpit (MK-1 — per-instrument decision front door, User → Market)
-    Route::get('/markets/{instrument}', InstrumentCockpit::class)
+    // Advanced Option Chain (classic CE|Strike|PE grid over the captured warehouse; live + historical)
+    Route::get('/option-chain', OptionChain::class)
         ->middleware('verified')
-        ->name('markets.instrument');
+        ->name('option-chain');
+
+    // The Evidence Card — one strike, one question, six lines of evidence, the trader decides.
+    // docs/option-chain-int-analyst/EVIDENCE_CARD.md
+    Route::get('/evidence', \App\Livewire\Analyst\EvidenceCard::class)
+        ->middleware('verified')
+        ->name('evidence');
+
+    // Market Detail (docs/market/MARKET_PAGE_SPEC.md) - the per-instrument workspace and frozen UI contract.
+    Route::get('/markets/{symbol}', \App\Livewire\Market\Detail\MarketDetailPage::class)
+        ->middleware('verified')
+        ->name('markets.detail');
+
+    // DIAGNOSTIC (2026-07-21) — cockpit reachable solely to reproduce its bare 500s under live
+    // market load. CaptureFatalErrors logs fatals the exception handler never sees.
+    Route::get('/markets/{instrument}/cockpit', \App\Livewire\Market\InstrumentCockpit::class)
+        ->middleware(['verified', \App\Http\Middleware\CaptureFatalErrors::class])
+        ->name('markets.cockpit');
 
     // Market Cockpit (MC-1 — price + breadth + PCR for the watch set)
     Route::view('/cockpit', 'admin.cockpit.index')

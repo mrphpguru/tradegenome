@@ -128,6 +128,18 @@
                     'active' => request()->routeIs('analyst'),
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 5v4l2.5 2.5"/>',
                 ],
+                [
+                    'label'  => 'Option Chain',
+                    'href'   => route('option-chain'),
+                    'active' => request()->routeIs('option-chain'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3.75 4.5h16.5M3.75 9h16.5M3.75 13.5h16.5M3.75 18h16.5M9 4.5v13.5M15 4.5v13.5"/>',
+                ],
+                [
+                    'label'  => 'Evidence Card',
+                    'href'   => route('evidence'),
+                    'active' => request()->routeIs('evidence'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M4.5 4.5h15v15h-15zM8 9h8M8 12.5h8M8 16h5"/>',
+                ],
             ],
         ],
         [
