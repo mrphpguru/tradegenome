@@ -6,24 +6,33 @@
 // server-side ChartOverlayProvider; the branches below draw its primitives with zero changes here.
 //
 // lightweight-charts is dynamically imported so its ~45kb chunk loads only on pages with a chart.
+// Alpine auto-calls init(); the blade must NOT also add x-init="init()".
 window.marketDetailChart = function (initial) {
     return {
         chart: null,
         candle: null,
         vol: null,
-        ro: null,
         cleanups: [],
         overlayHandles: [],
+        instrument: (initial && initial.instrument) || '',
         hasData: !!(initial && initial.hasData),
 
         async init() {
-            const { createChart } = await import('lightweight-charts');
+            if (this.chart) return; // idempotent — never build two charts on one element
+
+            let LWC;
+            try {
+                LWC = await import('lightweight-charts');
+            } catch (e) {
+                console.error('[market-chart] lightweight-charts failed to load', e);
+                return;
+            }
+            const { createChart } = LWC;
             const el = this.$refs.chart;
             const c = this.palette();
 
             this.chart = createChart(el, {
-                width: el.clientWidth,
-                height: el.clientHeight,
+                autoSize: true, // observes the container — robust to a 0-height first paint + resizes
                 layout: {
                     background: { type: 'solid', color: 'transparent' },
                     textColor: c.text,
@@ -45,19 +54,16 @@ window.marketDetailChart = function (initial) {
             this.vol = this.chart.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: '' });
             this.vol.priceScale().applyOptions({ scaleMargins: { top: 0.85, bottom: 0 } });
 
-            // Responsive: follow the panel's size.
-            this.ro = new ResizeObserver(() =>
-                this.chart.applyOptions({ width: el.clientWidth, height: el.clientHeight }));
-            this.ro.observe(el);
-
             this.draw(initial, true);
 
-            // Live wiring from the Livewire component. dispatch('chart-reload', chart:) and
-            // dispatch('chart-tick', symbol:, tail:) arrive as { chart } / { symbol, tail }.
-            this.cleanups.push(Livewire.on('chart-reload', (p) => this.draw(p.chart, true)));
+            // Live wiring from the Livewire component. Livewire 3 delivers the dispatched params as an
+            // object; we also tolerate the bare payload defensively.
+            this.cleanups.push(Livewire.on('chart-reload', (p) => this.draw((p && p.chart) || p, true)));
             this.cleanups.push(Livewire.on('chart-tick', (p) => {
-                if (!p || p.symbol !== initial.instrument) return; // ignore other instruments
-                this.upsert(p.tail);
+                const d = (p && p.tail !== undefined) ? p : (p && p[0]) || p;
+                if (!d) return;
+                if (d.symbol && this.instrument && d.symbol !== this.instrument) return; // ignore others
+                this.upsert(d.tail);
             }));
         },
 
@@ -108,8 +114,8 @@ window.marketDetailChart = function (initial) {
 
         destroy() {
             this.cleanups.forEach((off) => { try { off && off(); } catch (e) { /* noop */ } });
-            if (this.ro) this.ro.disconnect();
             if (this.chart) this.chart.remove();
+            this.chart = null;
         },
     };
 };
