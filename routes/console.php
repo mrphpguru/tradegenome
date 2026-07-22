@@ -58,6 +58,7 @@ Schedule::command('instruments:sync-kotak --segments=nse_fo,bse_fo,mcx_fo')
 // and NSE intraday resolution silently halved (~348 → ~190 frames/day). Intraday OI is
 // non-backfillable, so that data was lost for good. Running NSE and MCX as separate
 
+
 // commands keeps each serial cycle well under 60s (measured: NSE ~39s, MCX ~22s). The two
 // runs have DISTINCT command strings, so their withoutOverlapping mutex keys differ and they
 // never block each other. Each underlying still self-gates to its own market hours
@@ -72,21 +73,16 @@ Schedule::command('instruments:sync-kotak --segments=nse_fo,bse_fo,mcx_fo')
 // Carbon::now($this->timezone) into a closure at definition time, so if timezone() runs
 // after it the window is frozen in UTC — here that silently shifted the live capture window
 // to 14:30–05:05 IST and killed every morning capture. Same rule for the between() blocks below.
-// Capture runs = one concurrent scheduled command per session (own mutex), each pinned to a provider.
-// Splitting keeps every run's serial cycle under the 60s cadence; pinning splits load across the two
-// independent backends (Kotak sidecar + SmartAPI). MONDAY 2026-07-20 dual-provider split
-// (docs/option-chain-int-analyst/MONDAY_CAPTURE_CONFIG.md):
-//   kotak    — nifty (×4), sensex (×4), nse (BANKNIFTY), nse_stk (RELIANCE/TCS), nse_stk2 (3 stocks)
-//   smartapi — nse_sa (MIDCPNIFTY/FINNIFTY, near-ATM), mcx (GOLD/SILVER/CRUDEOIL/NATURALGAS, full)
-// STAGED ROLLOUT (do NOT enable all at once): prod currently runs ['nse','mcx'] (both kotak) + nse_stk.
-// Monday: shift mcx+nse_sa to smartapi, then add nifty then sensex, watching loss at each gate.
-$captureRuns = [
-    'nifty' => 'kotak', 'sensex' => 'kotak', 'nse' => 'kotak',
-    'nse_stk' => 'kotak', 'nse_stk2' => 'kotak',
-    'nse_sa' => 'smartapi', 'mcx' => 'smartapi',
-];
-foreach ($captureRuns as $captureSession => $provider) {
-    Schedule::command('market:capture-chains --session='.$captureSession.' --provider='.$provider)
+// Stage 1 (2026-07-22): providers pinned per run. Kotak keeps full-depth NSE indices;
+// SmartAPI carries MCX (full depth, verified) and the secondary indices (near-ATM). This
+// sheds ~1,600 legs/min off Kotak to make headroom for NIFTY x4 (Stage 2). Backups:
+// config/marketdata.php.stage1-pre, routes/console.php.stage1-pre.
+// Stage 2 (2026-07-22 10:16): NIFTY x4 multi-expiry on its own kotak run (expiry_count=4,
+// monthly_pinned). Own session key so its ~4x leg load is a separate mutex and cannot extend
+// the nse index cycle past cadence. SENSEX stays at 1 (Thu is its expiry; x4 is Friday).
+$captureRuns = ['nifty' => 'kotak', 'nse' => 'kotak', 'nse_sa' => 'smartapi', 'mcx' => 'smartapi'];
+foreach ($captureRuns as $captureSession => $captureProvider) {
+    Schedule::command('market:capture-chains --session='.$captureSession.' --provider='.$captureProvider)
         ->weekdays()
         ->everyMinute()
         ->timezone('Asia/Kolkata')

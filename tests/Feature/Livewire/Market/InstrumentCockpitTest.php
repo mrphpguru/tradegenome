@@ -79,7 +79,7 @@ class InstrumentCockpitTest extends TestCase
     {
         $this->actingAs(User::factory()->create());
 
-        $this->get('/admin/markets/NIFTY')
+        $this->get('/admin/markets/NIFTY/cockpit')
             ->assertOk()
             ->assertSee('Your status today');
     }

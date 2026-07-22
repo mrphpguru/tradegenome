@@ -15,6 +15,7 @@ use App\Domain\MarketData\Models\OptionChainCapture;
 use App\Domain\MarketData\Models\OptionChainDailyBaseline;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * OI-migration engine (MD-3 Phase 1). Compares the latest capture against the day's
@@ -32,7 +33,7 @@ final class OptionChainMigration
     public function today(string $instrument): ?OiMigrationView
     {
         $current = OptionChainCapture::with('strikes')
-            ->where('underlying', $instrument)->where('source', 'kotak')
+            ->where('underlying', $instrument)->captureSourced()
             ->latest('captured_at')->first();
 
         return $current ? $this->assemble($instrument, $current) : null;
@@ -42,7 +43,7 @@ final class OptionChainMigration
     public function asOf(string $instrument, int $captureId): ?OiMigrationView
     {
         $current = OptionChainCapture::with('strikes')
-            ->where('underlying', $instrument)->where('source', 'kotak')
+            ->where('underlying', $instrument)->captureSourced()
             ->whereKey($captureId)->first();
 
         return $current ? $this->assemble($instrument, $current) : null;
@@ -51,17 +52,17 @@ final class OptionChainMigration
     /**
      * Ordered capture frames for a trade date (the scrubber positions).
      *
-     * @return \Illuminate\Support\Collection<int, array{id: int, time: string}>
+     * @return Collection<int, array{id: int, time: string}>
      */
-    public function frames(string $instrument, string $date): \Illuminate\Support\Collection
+    public function frames(string $instrument, string $date): Collection
     {
-        return OptionChainCapture::where('underlying', $instrument)->where('source', 'kotak')
+        return OptionChainCapture::where('underlying', $instrument)->captureSourced()
             ->whereDate('captured_at', $date)->orderBy('captured_at')->get(['id', 'captured_at'])
             ->map(fn ($c) => ['id' => $c->id, 'time' => $c->captured_at->timezone('Asia/Kolkata')->format('H:i')]);
     }
 
     /** Trade dates with a frozen baseline (replayable sessions), newest first. */
-    public function availableDates(string $instrument): \Illuminate\Support\Collection
+    public function availableDates(string $instrument): Collection
     {
         return OptionChainDailyBaseline::where('instrument', $instrument)
             ->orderByDesc('trade_date')->pluck('trade_date')
@@ -207,7 +208,7 @@ final class OptionChainMigration
         $bias = match (true) {
             $netPe - $netCe > 0 => 'Put-writing dominant (support building)',
             $netPe - $netCe < 0 => 'Call-writing dominant (resistance building)',
-            default             => 'Balanced',
+            default => 'Balanced',
         };
 
         return new FlowAggregation((int) $ceWritten, (int) $ceCovered, (int) $peWritten, (int) $peUnwound, $netCe, $netPe, $bias);
@@ -290,7 +291,7 @@ final class OptionChainMigration
     private function recentFlow(string $instrument, OptionChainCapture $current, string $tradeDate): array
     {
         $prior = OptionChainCapture::with('strikes')
-            ->where('underlying', $instrument)->where('source', 'kotak')
+            ->where('underlying', $instrument)->captureSourced()
             ->whereDate('captured_at', $tradeDate)
             ->where('captured_at', '<', $current->captured_at)
             ->latest('captured_at')->first();
@@ -372,14 +373,14 @@ final class OptionChainMigration
         $down = fn (?float $x) => $x !== null && $x <= -$step;
 
         return match (true) {
-            $up($putShift) && $up($callShift)     => 'Bullish Expansion',
+            $up($putShift) && $up($callShift) => 'Bullish Expansion',
             $down($putShift) && $down($callShift) => 'Bearish Expansion',
-            $up($putShift) && $down($callShift)   => $net >= 0 ? 'Bullish Compression' : 'Bearish Compression',
-            $down($putShift) && $up($callShift)   => 'Range Bound',
-            $net >= 20                            => 'Bullish Compression',
-            $net <= -20                           => 'Bearish Compression',
+            $up($putShift) && $down($callShift) => $net >= 0 ? 'Bullish Compression' : 'Bearish Compression',
+            $down($putShift) && $up($callShift) => 'Range Bound',
+            $net >= 20 => 'Bullish Compression',
+            $net <= -20 => 'Bearish Compression',
             ! $up($atmShift) && ! $down($atmShift) => 'Range Bound',
-            default                               => 'Neutral',
+            default => 'Neutral',
         };
     }
 
@@ -431,24 +432,71 @@ final class OptionChainMigration
      *
      * @return Collection<int, MigrationTimelinePoint>
      */
+    /**
+     * One point per captured minute: the day's wall/ATM/PCR track.
+     *
+     * This used to `with('strikes')` across every capture of the day to read four numbers per
+     * capture. At a 1-minute cadence that is ~371 captures x ~380 strikes = ~141,000 hydrated
+     * models — measured at +306MB and 6.5s for BANKNIFTY on 2026-07-21, which blew the 128MB
+     * PHP-FPM limit and returned a bare 500 with no exception (the process died below the
+     * handler). It only ever survived in CLI, where memory_limit is -1.
+     *
+     * Now the aggregates are streamed: captures carry no strikes, and the per-capture wall and OI
+     * totals are folded in fixed-size chunks, so memory is O(chunk) instead of O(day). Portable
+     * SQL — no MySQL-only aggregate — because the test suite runs SQLite.
+     */
     private function timeline(string $instrument, string $tradeDate, OptionChainCapture $upTo): Collection
     {
-        return OptionChainCapture::with('strikes')
-            ->where('underlying', $instrument)->where('source', 'kotak')
+        $captures = OptionChainCapture::query()
+            ->where('underlying', $instrument)->captureSourced()
             ->whereDate('captured_at', $tradeDate)
             ->where('captured_at', '<=', $upTo->captured_at)
-            ->orderBy('captured_at')->get()
-            ->map(function (OptionChainCapture $c) {
-                $ceWall = $c->strikes->sortByDesc('ce_oi')->first();
-                $peWall = $c->strikes->sortByDesc('pe_oi')->first();
+            ->orderBy('captured_at')
+            ->get(['id', 'captured_at', 'atm_strike']);
 
-                return new MigrationTimelinePoint(
-                    time: CarbonImmutable::parse($c->captured_at)->timezone('Asia/Kolkata')->format('H:i'),
-                    ceWall: $ceWall ? (float) $ceWall->strike : null,
-                    peWall: $peWall ? (float) $peWall->strike : null,
-                    atm: $c->atm_strike !== null ? (float) $c->atm_strike : null,
-                    pcr: ChainMath::pcr((int) $c->strikes->sum('pe_oi'), (int) $c->strikes->sum('ce_oi')),
-                );
+        if ($captures->isEmpty()) {
+            return collect();
+        }
+
+        /** @var array<int, array{ce: ?array{float, int}, pe: ?array{float, int}, ceSum: int, peSum: int}> */
+        $agg = [];
+
+        DB::table('option_chain_strikes')
+            ->whereIn('capture_id', $captures->pluck('id'))
+            ->select('capture_id', 'strike', 'ce_oi', 'pe_oi')
+            ->orderBy('capture_id')->orderBy('strike')
+            ->chunk(5000, function ($rows) use (&$agg) {
+                foreach ($rows as $r) {
+                    $id = (int) $r->capture_id;
+                    $strike = (float) $r->strike;
+                    $ce = (int) $r->ce_oi;
+                    $pe = (int) $r->pe_oi;
+
+                    $agg[$id] ??= ['ce' => null, 'pe' => null, 'ceSum' => 0, 'peSum' => 0];
+                    $agg[$id]['ceSum'] += $ce;
+                    $agg[$id]['peSum'] += $pe;
+
+                    // Strictly greater keeps the lowest strike on a tie — the same row
+                    // sortByDesc()->first() returned, since it preserved ascending strike order.
+                    if ($agg[$id]['ce'] === null || $ce > $agg[$id]['ce'][1]) {
+                        $agg[$id]['ce'] = [$strike, $ce];
+                    }
+                    if ($agg[$id]['pe'] === null || $pe > $agg[$id]['pe'][1]) {
+                        $agg[$id]['pe'] = [$strike, $pe];
+                    }
+                }
             });
+
+        return $captures->map(function (OptionChainCapture $c) use ($agg) {
+            $a = $agg[$c->id] ?? ['ce' => null, 'pe' => null, 'ceSum' => 0, 'peSum' => 0];
+
+            return new MigrationTimelinePoint(
+                time: CarbonImmutable::parse($c->captured_at)->timezone('Asia/Kolkata')->format('H:i'),
+                ceWall: $a['ce'][0] ?? null,
+                peWall: $a['pe'][0] ?? null,
+                atm: $c->atm_strike !== null ? (float) $c->atm_strike : null,
+                pcr: ChainMath::pcr($a['peSum'], $a['ceSum']),
+            );
+        });
     }
 }

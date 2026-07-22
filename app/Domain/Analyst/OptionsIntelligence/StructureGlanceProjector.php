@@ -5,6 +5,7 @@ namespace App\Domain\Analyst\OptionsIntelligence;
 use App\Domain\Analyst\OptionsIntelligence\DTOs\AnalystUtterance;
 use App\Domain\Analyst\OptionsIntelligence\DTOs\CurrentStructure;
 use App\Domain\Analyst\OptionsIntelligence\DTOs\StructureSnapshot;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 /**
@@ -110,7 +111,7 @@ final class StructureGlanceProjector
      * ("82,500 → 82,000 → 81,500") rather than one row per minute.
      *
      * @param  Collection<int, StructureSnapshot>  $snapshots
-     * @return list<array{strike: float, from: \Carbon\CarbonImmutable, to: \Carbon\CarbonImmutable}>
+     * @return list<array{strike: float, from: CarbonImmutable, to: CarbonImmutable}>
      */
     private function leaderRuns(Collection $snapshots, string $side): array
     {
@@ -282,7 +283,7 @@ final class StructureGlanceProjector
         return implode(' ', array_filter($parts));
     }
 
-    private function trendSentence(?array $support, ?array $resistance, string $ceilingTrend, string $floorTrend, ?float $ceilingFrom, ?float $floorFrom, \Carbon\CarbonImmutable $at): string
+    private function trendSentence(?array $support, ?array $resistance, string $ceilingTrend, string $floorTrend, ?float $ceilingFrom, ?float $floorFrom, CarbonImmutable $at): string
     {
         $ceilingMoved = $ceilingTrend !== 'unchanged' && $resistance !== null && $ceilingFrom !== null;
         $floorMoved = $floorTrend !== 'unchanged' && $support !== null && $floorFrom !== null;

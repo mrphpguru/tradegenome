@@ -9,6 +9,7 @@ use App\Domain\BrokerFeed\Providers\KotakNeo\KotakNeoSidecarClient;
 use App\Domain\MarketData\Models\CaptureCompletenessDaily;
 use App\Livewire\Market\CaptureStatus;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
@@ -66,6 +67,11 @@ class CaptureStatusTest extends TestCase
 
     public function test_completeness_matrix_renders_scored_days_and_navigates_months(): void
     {
+        // The matrix defaults to the CURRENT month, so the scored day has to sit inside it. Freeze
+        // the clock rather than seeding a fixed date into whatever month the suite happens to run
+        // in — otherwise this passes only while the calendar agrees with the fixture.
+        $this->travelTo(CarbonImmutable::parse('2026-06-24 12:00:00'));
+
         $this->fakeSidecar();
         Http::fake(['*' => Http::response(['connected' => false], 200)]);
 

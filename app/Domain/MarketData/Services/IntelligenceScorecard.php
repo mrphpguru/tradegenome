@@ -2,6 +2,7 @@
 
 namespace App\Domain\MarketData\Services;
 
+use App\Domain\MarketData\DTOs\ValidationOutcome;
 use App\Domain\MarketData\Models\OptionChainCapture;
 use App\Domain\MarketData\Models\OptionChainPatternOccurrence;
 use App\Domain\MarketData\Patterns\PatternLibrary;
@@ -89,7 +90,7 @@ final class IntelligenceScorecard
     private function regimeCoverage(?string $instrument): array
     {
         $sessions = OptionChainCapture::query()
-            ->where('source', 'kotak')->whereNotNull('future_ref')
+            ->captureSourced()->whereNotNull('future_ref')
             ->when($instrument, fn ($q) => $q->where('underlying', $instrument))
             ->selectRaw('underlying, date(captured_at) as d')->distinct()->get();
 
@@ -139,7 +140,7 @@ final class IntelligenceScorecard
         return $this->regimes->breakdown($tagged->values());
     }
 
-    /** @return Collection<int, \App\Domain\MarketData\DTOs\ValidationOutcome> */
+    /** @return Collection<int, ValidationOutcome> */
     private function commentaryOutcomes(?string $instrument): Collection
     {
         $instruments = $instrument
@@ -177,7 +178,7 @@ final class IntelligenceScorecard
         return $den > 0 ? (int) round($num / $den) : null;
     }
 
-    /** @param Collection<int, \App\Domain\MarketData\DTOs\ValidationOutcome> $outcomes */
+    /** @param Collection<int, ValidationOutcome> $outcomes */
     private function confidenceBuckets(Collection $outcomes): array
     {
         $buckets = [];
@@ -204,7 +205,7 @@ final class IntelligenceScorecard
         return $p['direction'] === 'bear' ? round(-$p['avgClose'], 2) : round($p['avgClose'], 2);
     }
 
-    /** @param Collection<int, \App\Domain\MarketData\DTOs\ValidationOutcome> $outcomes */
+    /** @param Collection<int, ValidationOutcome> $outcomes */
     private function trend(Collection $outcomes): array
     {
         return $outcomes->groupBy(fn ($o) => substr($o->date, 0, 7))

@@ -356,65 +356,83 @@
                  wire:key="migration-modal">
                 <div x-on:click="$wire.closeMigration()" class="fixed inset-0" aria-hidden="true"></div>
 
-                <div class="relative my-2 w-full max-w-5xl rounded-2xl border border-gray-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-900"
+                {{-- Capped height with a scrolling body: the controls stay put and only the heatmap
+                     moves, so the modal fits the screen instead of pushing the page. --}}
+                <div class="relative my-2 flex max-h-[94vh] w-full max-w-5xl flex-col rounded-2xl border border-gray-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-900"
                      role="dialog" aria-modal="true" aria-label="Capital Migration Heatmap">
 
-                    {{-- header --}}
-                    <div class="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 px-5 py-4 dark:border-gray-800">
-                        <div class="flex items-start gap-3">
-                            <span class="mt-0.5 h-7 w-7 flex-none rounded-lg" style="background:linear-gradient(135deg,rgba(245,176,20,.25),rgba(245,176,20,.9));box-shadow:inset 0 0 0 1px rgba(245,176,20,.4)"></span>
-                            <div>
-                                <h2 class="text-base font-semibold text-gray-900 dark:text-gray-100">Capital Migration Heatmap</h2>
-                                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                    {{-- Header carries the controls. The band to the right of the title was dead
+                         space; putting Timeline and the side switch there removes two full-width
+                         rows and is most of the height saving. --}}
+                    <div class="flex flex-none items-start justify-between gap-4 border-b border-gray-100 px-4 py-2.5 dark:border-gray-800">
+
+                        {{-- identity --}}
+                        <div class="flex min-w-0 items-start gap-2.5">
+                            <span class="mt-0.5 h-6 w-6 flex-none rounded-lg" style="background:linear-gradient(135deg,rgba(245,176,20,.25),rgba(245,176,20,.9));box-shadow:inset 0 0 0 1px rgba(245,176,20,.4)"></span>
+                            <div class="min-w-0">
+                                <h2 class="text-sm font-semibold leading-tight text-gray-900 dark:text-gray-100">Capital Migration Heatmap</h2>
+                                <p class="text-[11px] leading-tight text-gray-500 dark:text-gray-400">
                                     Where option writers are concentrating money — {{ $migration->underlying }}@if ($migration->expiry) · exp {{ \Illuminate\Support\Carbon::parse($migration->expiry)->format('d M') }}@endif · <span class="font-medium text-gray-700 dark:text-gray-300">{{ $migration->windowLabel ?: 'last hour' }}</span>
                                 </p>
+                            </div>
+                        </div>
+
+                        {{-- controls, in what used to be empty --}}
+                        <div class="flex min-w-0 flex-1 flex-col items-end gap-1.5">
+
+                            {{-- Timeline — recomputes the heatmap server-side --}}
+                            <div class="flex flex-wrap items-center justify-end gap-1.5">
+                                <span class="text-[10px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">Timeline</span>
+                                @foreach (['full' => 'Full Day', '120' => 'Last 2h', '60' => 'Last Hour', '30' => 'Last 30m', 'custom' => 'Custom'] as $val => $lbl)
+                                    <button type="button"
+                                        x-on:click="win = '{{ $val }}'; $wire.set('migrationWindow', '{{ $val }}')"
+                                        :class="win === '{{ $val }}' ? 'bg-amber-500 text-amber-950' : 'border border-gray-200 text-gray-600 hover:border-gray-300 dark:border-gray-700 dark:text-gray-300 dark:hover:border-gray-600'"
+                                        class="rounded-md px-2.5 py-1 text-xs font-semibold transition">{{ $lbl }}</button>
+                                @endforeach
+                                <span wire:loading.delay wire:target="migrationWindow,migrationFrom,migrationTo" class="text-xs text-amber-600 dark:text-amber-400">updating…</span>
+                            </div>
+
+                            {{-- side switch + price reference --}}
+                            <div class="flex flex-wrap items-center justify-end gap-2">
+                                @if ($status === 'live')
+                                    <span class="inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400" title="rolls forward every minute while the market is open" x-show="win !== 'custom'">
+                                        <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500"></span> rolling live
+                                    </span>
+                                @endif
+                                @if ($migration->windowNote)
+                                    <span class="text-[11px] italic text-gray-400 dark:text-gray-500">{{ $migration->windowNote }}</span>
+                                @endif
+                                @if ($migration->call && $migration->put)
+                                    <div class="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 dark:border-gray-700 dark:bg-gray-800">
+                                        <button type="button" @click="side='CE'" :class="side==='CE' ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-700 dark:text-white' : 'text-gray-500'" class="rounded-md px-2.5 py-1 text-xs font-semibold">CE · Resistance</button>
+                                        <button type="button" @click="side='PE'" :class="side==='PE' ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-700 dark:text-white' : 'text-gray-500'" class="rounded-md px-2.5 py-1 text-xs font-semibold">PE · Support</button>
+                                    </div>
+                                @endif
                                 @if ($migration->hasData)
-                                    <p class="mt-1 flex flex-wrap gap-x-3 text-xs tabular-nums text-gray-600 dark:text-gray-300">
+                                    <p class="flex flex-wrap gap-x-2.5 text-xs tabular-nums text-gray-600 dark:text-gray-300">
                                         <span>Future <span class="font-semibold text-gray-900 dark:text-gray-100">{{ $migration->future }}</span></span>
                                         <span class="text-gray-400 dark:text-gray-500">ATM {{ $migration->atm }}</span>
                                         <span class="text-gray-400 dark:text-gray-500" title="No separate cash-spot feed is captured; the future price is the price reference.">spot ≈ future</span>
                                     </p>
                                 @endif
                             </div>
+
+                            {{-- custom range only claims a line while it is being used --}}
+                            <div x-show="win === 'custom'" x-cloak class="flex flex-wrap items-center justify-end gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+                                <input type="datetime-local" wire:model.live="migrationFrom" class="rounded border-gray-300 py-0.5 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100">
+                                <span>→</span>
+                                <input type="datetime-local" wire:model.live="migrationTo" class="rounded border-gray-300 py-0.5 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100">
+                                <span class="text-gray-400">IST · same day = intraday, across days = daily close</span>
+                            </div>
                         </div>
-                        <div class="flex items-center gap-2">
-                            @if ($migration->call && $migration->put)
-                                <div class="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 dark:border-gray-700 dark:bg-gray-800">
-                                    <button type="button" @click="side='CE'" :class="side==='CE' ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-700 dark:text-white' : 'text-gray-500'" class="rounded-md px-3 py-1 text-xs font-semibold">CE · Resistance</button>
-                                    <button type="button" @click="side='PE'" :class="side==='PE' ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-700 dark:text-white' : 'text-gray-500'" class="rounded-md px-3 py-1 text-xs font-semibold">PE · Support</button>
-                                </div>
-                            @endif
-                            <button type="button" wire:click="closeMigration" class="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 dark:hover:bg-gray-800 dark:hover:text-gray-200" aria-label="Close">
-                                <svg viewBox="0 0 20 20" class="h-5 w-5" fill="none"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
-                            </button>
-                        </div>
+
+                        <button type="button" wire:click="closeMigration" class="flex-none rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 dark:hover:bg-gray-800 dark:hover:text-gray-200" aria-label="Close">
+                            <svg viewBox="0 0 20 20" class="h-5 w-5" fill="none"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+                        </button>
                     </div>
 
-                    {{-- Timeline selector — recomputes the heatmap server-side --}}
-                    <div class="flex flex-wrap items-center gap-2 border-b border-gray-100 px-5 py-2.5 dark:border-gray-800">
-                        <span class="text-[10px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">Timeline</span>
-                        @foreach (['full' => 'Full Day', '120' => 'Last 2h', '60' => 'Last Hour', '30' => 'Last 30m', 'custom' => 'Custom'] as $val => $lbl)
-                            <button type="button"
-                                x-on:click="win = '{{ $val }}'; $wire.set('migrationWindow', '{{ $val }}')"
-                                :class="win === '{{ $val }}' ? 'bg-amber-500 text-amber-950' : 'border border-gray-200 text-gray-600 hover:border-gray-300 dark:border-gray-700 dark:text-gray-300 dark:hover:border-gray-600'"
-                                class="rounded-md px-2.5 py-1 text-xs font-semibold transition">{{ $lbl }}</button>
-                        @endforeach
-                        <span x-show="win === 'custom'" x-cloak class="ml-1 inline-flex flex-wrap items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
-                            <input type="datetime-local" wire:model.live="migrationFrom" class="rounded border-gray-300 py-0.5 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100">
-                            <span>→</span>
-                            <input type="datetime-local" wire:model.live="migrationTo" class="rounded border-gray-300 py-0.5 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100">
-                            <span class="text-gray-400">IST · same day = intraday, across days = daily close</span>
-                        </span>
-                        <span wire:loading.delay wire:target="migrationWindow,migrationFrom,migrationTo" class="text-xs text-amber-600 dark:text-amber-400">updating…</span>
-                        @if ($migration->windowNote)
-                            <span class="text-xs italic text-gray-400 dark:text-gray-500">· {{ $migration->windowNote }}</span>
-                        @endif
-                        @if ($status === 'live')
-                            <span class="ml-auto inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400" title="rolls forward every minute while the market is open" x-show="win !== 'custom'">
-                                <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500"></span> rolling live
-                            </span>
-                        @endif
-                    </div>
+                    {{-- Only this scrolls. --}}
+                    <div class="min-h-0 flex-1 overflow-y-auto">
 
                     @if (! $migration->hasData)
                         <div class="px-5 py-10 text-center text-sm text-gray-500 dark:text-gray-400">{{ $migration->emptyReason }}</div>
@@ -422,32 +440,32 @@
                         @foreach ($sides as $s)
                             <div x-show="side==='{{ $s->sideCode }}'" x-cloak>
                                 {{-- capital summary --}}
-                                <div class="border-b border-gray-100 bg-gray-50/60 px-5 py-4 dark:border-gray-800 dark:bg-gray-800/30">
-                                    <div class="mb-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-gray-400 dark:text-gray-500">Capital summary — {{ $s->sideLabel }}</div>
-                                    <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+                                <div class="border-b border-gray-100 bg-gray-50/60 px-4 py-2.5 dark:border-gray-800 dark:bg-gray-800/30">
+                                    <div class="mb-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-gray-400 dark:text-gray-500">Capital summary — {{ $s->sideLabel }}</div>
+                                    <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
                                         {{-- build --}}
-                                        <div class="relative overflow-hidden rounded-xl border border-emerald-200 bg-white px-3 py-2.5 dark:border-emerald-500/30 dark:bg-gray-900">
+                                        <div class="relative overflow-hidden rounded-xl border border-emerald-200 bg-white px-2.5 py-2 dark:border-emerald-500/30 dark:bg-gray-900">
                                             <span class="absolute inset-y-0 left-0 w-0.5 bg-emerald-500"></span>
                                             <div class="text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Largest Build</div>
                                             <div class="mt-1 text-lg font-bold tabular-nums text-gray-900 dark:text-gray-100">{{ $s->summary['build']['strike'] ?? '—' }} <span class="text-xs font-semibold text-gray-400">{{ $s->sideCode }}</span></div>
                                             <div class="text-sm font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{{ $s->summary['build']['delta'] ?? '—' }}</div>
                                         </div>
                                         {{-- unwind --}}
-                                        <div class="relative overflow-hidden rounded-xl border border-rose-200 bg-white px-3 py-2.5 dark:border-rose-500/30 dark:bg-gray-900">
+                                        <div class="relative overflow-hidden rounded-xl border border-rose-200 bg-white px-2.5 py-2 dark:border-rose-500/30 dark:bg-gray-900">
                                             <span class="absolute inset-y-0 left-0 w-0.5 bg-rose-500"></span>
                                             <div class="text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Largest Unwind</div>
                                             <div class="mt-1 text-lg font-bold tabular-nums text-gray-900 dark:text-gray-100">{{ $s->summary['unwind']['strike'] ?? '—' }} <span class="text-xs font-semibold text-gray-400">{{ $s->sideCode }}</span></div>
                                             <div class="text-sm font-semibold tabular-nums text-rose-600 dark:text-rose-400">{{ $s->summary['unwind']['delta'] ?? '—' }}</div>
                                         </div>
                                         {{-- destination --}}
-                                        <div class="relative overflow-hidden rounded-xl border border-amber-200 bg-white px-3 py-2.5 dark:border-amber-500/30 dark:bg-gray-900">
+                                        <div class="relative overflow-hidden rounded-xl border border-amber-200 bg-white px-2.5 py-2 dark:border-amber-500/30 dark:bg-gray-900">
                                             <span class="absolute inset-y-0 left-0 w-0.5 bg-amber-500"></span>
                                             <div class="text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Current Destination</div>
                                             <div class="mt-1 text-lg font-bold tabular-nums text-amber-600 dark:text-amber-400">{{ $s->summary['dest']['strike'] ?? '—' }} <span class="text-xs font-semibold text-gray-400">{{ $s->sideCode }}</span></div>
                                             <div class="text-xs text-gray-500 dark:text-gray-400">{{ $s->summary['dest']['note'] ?? '' }}</div>
                                         </div>
                                         {{-- dominant movement --}}
-                                        <div class="rounded-xl border border-gray-200 bg-white px-3 py-2.5 dark:border-gray-700 dark:bg-gray-900">
+                                        <div class="rounded-xl border border-gray-200 bg-white px-2.5 py-2 dark:border-gray-700 dark:bg-gray-900">
                                             <div class="text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Dominant Movement</div>
                                             @if ($s->summary['move'])
                                                 <div class="mt-1.5 flex items-center gap-2 text-base font-bold tabular-nums">
@@ -461,7 +479,7 @@
                                             @endif
                                         </div>
                                         {{-- speed --}}
-                                        <div class="col-span-2 rounded-xl border border-gray-200 bg-white px-3 py-2.5 sm:col-span-1 dark:border-gray-700 dark:bg-gray-900">
+                                        <div class="col-span-2 rounded-xl border border-gray-200 bg-white px-2.5 py-2 sm:col-span-1 dark:border-gray-700 dark:bg-gray-900">
                                             <div class="text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Movement Speed</div>
                                             <div class="mt-1 flex items-center gap-2 text-lg font-bold text-gray-900 dark:text-gray-100">
                                                 {{ $s->summary['speed']['label'] }}
@@ -476,7 +494,7 @@
                                     </div>
                                 </div>
 
-                                <p class="px-5 pt-3 text-xs text-gray-400 dark:text-gray-500">Amber = where capital sits. Watch one row fade while another brightens; the gold ring is the leader walking across time. Click a strike for its drill-down.</p>
+                                <p class="px-4 pt-2 text-[11px] text-gray-400 dark:text-gray-500">Amber = where capital sits · gold ring = the leader walking across time · click a strike for its drill-down.</p>
 
                                 {{-- heatmap --}}
                                 <div class="overflow-x-auto px-3 pb-2">
@@ -544,11 +562,11 @@
                                                     @foreach ($row->cells as $cell)
                                                         <td class="p-0.5 text-center align-middle">
                                                             @if ($cell['v'] === null)
-                                                                <div class="mx-auto flex h-9 w-14 items-center justify-center rounded-md border border-dashed border-gray-200 text-xs text-gray-300 dark:border-gray-700 dark:text-gray-600">·</div>
+                                                                <div class="mx-auto flex h-8 w-14 items-center justify-center rounded-md border border-dashed border-gray-200 text-xs text-gray-300 dark:border-gray-700 dark:text-gray-600">·</div>
                                                             @else
-                                                                <div class="relative mx-auto flex h-9 w-14 items-center justify-center rounded-md text-xs font-semibold tabular-nums {{ $cell['hot'] ? 'text-amber-950' : 'text-gray-700 dark:text-gray-200' }} {{ $cell['lead'] ? 'ring-2 ring-amber-400 dark:ring-amber-300' : '' }}"
+                                                                <div class="relative mx-auto flex h-8 w-14 items-center justify-center rounded-md text-xs font-semibold tabular-nums {{ $cell['hot'] ? 'text-amber-950' : 'text-gray-700 dark:text-gray-200' }} {{ $cell['lead'] ? 'ring-2 ring-amber-400 dark:ring-amber-300' : '' }}"
                                                                      style="background-color:rgba(245,176,20,{{ $cell['alpha'] }})"
-                                                                     title="{{ $row->strike }} {{ $s->sideCode }} · {{ $cell['v'] }}L">
+                                                                     title="{{ $row->strike }} {{ $s->sideCode }} · {{ $cell['v'] }}{{ $migration->oiUnit }}">
                                                                     @if ($cell['lead'])<span class="absolute -top-2 left-1/2 -translate-x-1/2 text-[8px] font-bold uppercase leading-none text-amber-600 dark:text-amber-300">lead</span>@endif
                                                                     {{ $cell['label'] }}
                                                                 </div>
@@ -568,7 +586,7 @@
                                                                     @foreach ($migration->cols as $ci => $col)
                                                                         <div class="flex-1">
                                                                             <div class="text-[9px] text-gray-400">{{ ($col['isNow'] && $migration->mode === 'intraday') ? 'Now' : $col['label'] }}</div>
-                                                                            <div class="text-[11px] font-semibold tabular-nums text-gray-700 dark:text-gray-300">{{ $row->oiN[$ci] === null ? '·' : number_format($row->oiN[$ci], 1).'L' }}</div>
+                                                                            <div class="text-[11px] font-semibold tabular-nums text-gray-700 dark:text-gray-300">{{ $row->oiN[$ci] === null ? '·' : number_format($row->oiN[$ci], $migration->oiUnit === '' ? 0 : 1).$migration->oiUnit }}</div>
                                                                         </div>
                                                                     @endforeach
                                                                 </div>
@@ -610,6 +628,8 @@
                             <div class="text-[10px] text-gray-400 dark:text-gray-500">Derived on read from captured 1-min snapshots · flows marked <span class="text-amber-600 dark:text-amber-400">inferred</span> are matched loss↔gain, not proven transfers.</div>
                         </div>
                     @endif
+
+                    </div>{{-- /scroll body --}}
                 </div>
             </div>
 

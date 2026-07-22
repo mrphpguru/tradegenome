@@ -65,6 +65,23 @@ final class MarketSession
     }
 
     /**
+     * The bell for this session on a given day, in IST. Null for an unknown session key.
+     * Time-parameterised on purpose — the Evidence platform needs the close of a PAST session as
+     * readily as today's, and must never consult a clock to get it.
+     */
+    public function closeAt(string $session, CarbonImmutable $on): ?CarbonImmutable
+    {
+        $window = self::WINDOWS[$session] ?? null;
+        if ($window === null) {
+            return null;
+        }
+
+        [$h, $m] = array_map('intval', explode(':', $window[1]));
+
+        return $on->setTimezone('Asia/Kolkata')->setTime($h, $m, 0);
+    }
+
+    /**
      * Minutes elapsed since this session opened today, or null if the market is closed /
      * weekend / unknown key. Lets a monitor wait until a session has been open long enough
      * before judging capture staleness, so it doesn't false-alarm right at the bell.

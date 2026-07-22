@@ -20,7 +20,9 @@ use Illuminate\Support\Collection;
 final class RegimeClassifier
 {
     private const TREND = 0.5;      // net open→close %
+
     private const VOLATILE = 1.5;   // intraday range %
+
     private const LOW_VOL = 0.4;    // intraday range %
 
     public const REGIMES = ['Trending Up', 'Trending Down', 'Volatile', 'Range Bound', 'Low Volatility'];
@@ -38,7 +40,7 @@ final class RegimeClassifier
     private function compute(string $instrument, string $date): string
     {
         $prices = OptionChainCapture::query()
-            ->where('underlying', $instrument)->where('source', 'kotak')
+            ->where('underlying', $instrument)->captureSourced()
             ->whereDate('captured_at', $date)->whereNotNull('future_ref')
             ->orderBy('captured_at')->pluck('future_ref')
             ->map(fn ($p) => (float) $p)->filter(fn ($p) => $p > 0)->values();

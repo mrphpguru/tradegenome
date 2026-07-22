@@ -84,7 +84,7 @@ class AnalystCalibrateCommand extends Command
     {
         $q = OptionChainCapture::query()
             ->selectRaw('underlying, DATE(captured_at) d, COUNT(DISTINCT captured_at) mins')
-            ->whereIn('source', ['kotak', 'smartapi'])
+            ->captureSourced()
             ->where('captured_at', '>=', now()->subDays((int) $this->option('days'))->startOfDay())
             ->groupBy('underlying', DB::raw('DATE(captured_at)'))
             ->havingRaw('mins >= ?', [(int) $this->option('min-minutes')])

@@ -327,6 +327,43 @@ class DomainServiceProvider extends ServiceProvider
                 $app->make(\App\Domain\MarketData\OptionStructure\OptionStructureEngine::class),
             ]),
         );
+
+        // ── Evidence Platform ────────────────────────────────────────────────────────────
+        // docs/option-chain-int-analyst/EVIDENCE_PLATFORM.md. The compiler is pure and
+        // time-parameterised: every consumer (card, replay, backtest, AI review, execution
+        // stamping) is the same EvidenceQuery with a different asOf.
+        $this->app->bind(
+            \App\Domain\Analyst\Evidence\Contracts\EvidenceWarehouse::class,
+            \App\Domain\Analyst\Evidence\Warehouse\EloquentEvidenceWarehouse::class,
+        );
+
+        $this->app->bind(
+            \App\Domain\Analyst\Evidence\Contracts\EvidenceReadLog::class,
+            \App\Domain\Analyst\Evidence\Repositories\EloquentEvidenceReadLog::class,
+        );
+
+        // Registration order is irrelevant — the compiler emits in card order regardless.
+        // This registry exists so OTHER consumers can request subsets; it is not an
+        // extension point for the card, whose six lines are frozen product.
+        $this->app->singleton(
+            \App\Domain\Analyst\Evidence\Contracts\EvidenceQuery::class,
+            fn ($app) => new \App\Domain\Analyst\Evidence\Services\EvidenceCompiler(
+                $app->make(\App\Domain\Analyst\Evidence\Contracts\EvidenceWarehouse::class),
+                [
+                    $app->make(\App\Domain\Analyst\Evidence\Builders\DistanceObservationBuilder::class),
+                    $app->make(\App\Domain\Analyst\Evidence\Builders\TimeObservationBuilder::class),
+                    $app->make(\App\Domain\Analyst\Evidence\Builders\StructureObservationBuilder::class),
+                    $app->make(\App\Domain\Analyst\Evidence\Builders\DefendersObservationBuilder::class),
+                    $app->make(\App\Domain\Analyst\Evidence\Builders\PremiumObservationBuilder::class),
+                    $app->make(\App\Domain\Analyst\Evidence\Builders\TodaysBehaviourObservationBuilder::class),
+                ],
+            ),
+        );
+
+        $this->app->bind(
+            \App\Domain\Analyst\Evidence\Contracts\StalenessWatch::class,
+            \App\Domain\Analyst\Evidence\Services\StalenessEvaluator::class,
+        );
     }
 
     public function boot(): void

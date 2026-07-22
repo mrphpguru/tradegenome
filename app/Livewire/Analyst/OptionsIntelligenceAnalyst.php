@@ -86,7 +86,7 @@ class OptionsIntelligenceAnalyst extends Component
     public function underlyings(): array
     {
         return OptionChainCapture::query()
-            ->whereIn('source', ['kotak', 'smartapi'])
+            ->captureSourced()
             ->distinct()
             ->orderBy('underlying')
             ->pluck('underlying')
@@ -97,7 +97,7 @@ class OptionsIntelligenceAnalyst extends Component
     {
         $latest = OptionChainCapture::query()
             ->where('underlying', $this->underlying)
-            ->whereIn('source', ['kotak', 'smartapi'])
+            ->captureSourced()
             ->max('captured_at');
 
         return $latest ? Carbon::parse($latest) : null;
