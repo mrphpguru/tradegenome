@@ -20,12 +20,14 @@ use App\Domain\MarketData\Liquidity\Detectors\SwingLowDetector;
 use App\Domain\MarketData\Liquidity\DTOs\ChainLiquiditySnapshot;
 use App\Domain\MarketData\Liquidity\Enums\LiquidityCategory;
 use App\Domain\MarketData\Liquidity\Enums\LiquidityEventKind;
+use App\Domain\MarketData\Liquidity\Services\LiquidityConfluenceMerger;
 use App\Domain\MarketData\Liquidity\Services\LiquidityEngine;
 use App\Domain\MarketData\Liquidity\Services\LiquidityFreshnessCalculator;
 use App\Domain\MarketData\Liquidity\Services\LiquidityInputsBuilder;
 use App\Domain\MarketData\Liquidity\Services\LiquidityProfileRegistry;
 use App\Domain\MarketData\Liquidity\Services\LiquidityScorer;
 use App\Domain\MarketData\Providers\FakeMarketDataProvider;
+use Carbon\CarbonImmutable;
 use Tests\Support\MarketData\LiquidityFixtures;
 use Tests\TestCase;
 
@@ -39,7 +41,7 @@ class LiquidityEngineTest extends TestCase
         {
             public function __construct(private ?ChainLiquiditySnapshot $c) {}
 
-            public function forInstrument(string $symbol, \Carbon\CarbonImmutable $asOf): ?ChainLiquiditySnapshot
+            public function forInstrument(string $symbol, ?CarbonImmutable $asOf = null): ?ChainLiquiditySnapshot
             {
                 return $this->c;
             }
@@ -52,7 +54,7 @@ class LiquidityEngineTest extends TestCase
             new LiquidityInputsBuilder,
             [new PrevDayHighDetector, new PrevDayLowDetector, new SessionHighDetector, new SessionLowDetector, new SwingHighDetector, new SwingLowDetector, new RoundNumberDetector],
             [new OiCallWallDetector, new OiPutWallDetector, new OiMigrationZoneDetector],
-            new \App\Domain\MarketData\Liquidity\Services\LiquidityConfluenceMerger,
+            new LiquidityConfluenceMerger,
             new LiquidityFreshnessCalculator,
             new LiquidityScorer,
             new BarrierBuilder,
@@ -62,7 +64,7 @@ class LiquidityEngineTest extends TestCase
         );
     }
 
-    private function asOf(array $candles): \Carbon\CarbonImmutable
+    private function asOf(array $candles): CarbonImmutable
     {
         return $candles[count($candles) - 1]->timestamp;
     }
@@ -132,7 +134,7 @@ class LiquidityEngineTest extends TestCase
     {
         $profile = (new LiquidityProfileRegistry)->for('NIFTY');
 
-        $result = $this->makeEngine()->analyzeFromInputs([], null, $profile, \Carbon\CarbonImmutable::now());
+        $result = $this->makeEngine()->analyzeFromInputs([], null, $profile, CarbonImmutable::now());
 
         $this->assertFalse($result->hasData());
         $this->assertSame('NO_PRICE_DATA', $result->reason);

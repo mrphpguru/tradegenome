@@ -33,11 +33,10 @@ final class MarketHeaderReadModel
             return MarketHeaderRead::empty(strtoupper(trim($symbol)));
         }
 
-        $current = OptionChainCapture::query()
-            ->where('underlying', $ctx->instrument)->captureSourced()
-            ->whereDate('expiry_date', $ctx->expiry)
-            ->latest('captured_at')
-            ->first(['future_ref', 'captured_at']);
+        // The one capture the context pinned — the same row Option Structure and Liquidity read.
+        $current = $ctx->captureId !== null
+            ? OptionChainCapture::query()->whereKey($ctx->captureId)->first(['future_ref', 'captured_at'])
+            : null;
 
         if ($current === null || $current->future_ref === null) {
             return MarketHeaderRead::empty($ctx->instrument);

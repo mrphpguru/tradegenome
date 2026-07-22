@@ -30,7 +30,15 @@ final class MarketSummaryReadModel
         private readonly MarketStateEngine $state,
     ) {}
 
+    /** @var array<string, MarketSummaryRead> request-lived memo (this read model is bound scoped) */
+    private array $memo = [];
+
     public function for(string $symbol): MarketSummaryRead
+    {
+        return $this->memo[strtoupper(trim($symbol))] ??= $this->compute($symbol);
+    }
+
+    private function compute(string $symbol): MarketSummaryRead
     {
         $symbol = strtoupper(trim($symbol));
 
