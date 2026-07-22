@@ -17,7 +17,8 @@
 
         {{-- Responsive canvas box. lightweight-charts fills it and follows resizes via ResizeObserver. --}}
         <div class="relative aspect-[16/9] min-h-[300px] w-full overflow-hidden rounded-b-xl bg-white dark:bg-gray-900">
-            <div wire:ignore class="absolute inset-0" x-data="marketDetailChart(@js($chart->toArray()))" x-init="init()">
+            {{-- Alpine auto-calls init() — do NOT add x-init="init()" (it would double-init). --}}
+            <div wire:ignore class="absolute inset-0" x-data="marketDetailChart(@js($chart->toArray()))">
                 <div x-ref="chart" class="h-full w-full"></div>
 
                 {{-- Honest empty state — no invented candles while the warehouse has nothing. --}}
