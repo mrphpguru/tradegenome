@@ -15,6 +15,10 @@
         </span>
     </div>
 
+    {{-- Every instrument the warehouse captures — grouped, scrollable, config-driven.
+         New underlyings in config('marketdata.capture.underlyings') appear here automatically. --}}
+    <x-market.capture-tabs />
+
     @if ($error)
         <div class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-700">{{ $error }}</div>
     @endif
