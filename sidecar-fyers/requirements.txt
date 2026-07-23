@@ -1,0 +1,9 @@
+# Fyers market-data sidecar. Own venv — NOT shared with the Kotak sidecar, whose
+# neo_api_client pins websockets==8.1; fyers-apiv3 needs a modern websockets.
+fyers-apiv3==3.1.14
+fastapi==0.115.*
+uvicorn==0.32.*
+python-dotenv==1.0.*
+requests==2.31.*
+# protobuf is required by fyers_apiv3.FyersWebsocket.msg_pb2 but NOT declared by the SDK.
+protobuf>=5,<8

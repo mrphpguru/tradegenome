@@ -1,5 +1,10 @@
 # Market Context — the one expiry a Market Detail page reads
 
+> **Superseded by [`docs/architecture/MARKET_CONTEXT.md`](../architecture/MARKET_CONTEXT.md)**
+> (Sprint 7, 2026-07-23), which is now canonical: the context pins **one capture** (not just one
+> expiry) and is resolved **once per request**. This file is kept for the historical bug write-up in
+> §3; follow the architecture doc for current rules.
+
 > **Canonical rule for `app/Domain/MarketData/Context/`.** Read this before adding any read model,
 > card, provider, or query to the Market Detail page (`/admin/markets/{symbol}`) or the Instrument
 > Cockpit. It exists because breaking it shipped a real bug (see §3).

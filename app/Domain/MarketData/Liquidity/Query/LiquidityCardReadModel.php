@@ -22,7 +22,15 @@ final class LiquidityCardReadModel
 {
     public function __construct(private readonly LiquidityEngine $engine) {}
 
+    /** @var array<string, LiquidityCardRead> request-lived memo (this read model is bound scoped) */
+    private array $memo = [];
+
     public function for(string $symbol): LiquidityCardRead
+    {
+        return $this->memo[strtoupper(trim($symbol))] ??= $this->compute($symbol);
+    }
+
+    private function compute(string $symbol): LiquidityCardRead
     {
         $result = $this->engine->analyze(strtoupper(trim($symbol)));
 

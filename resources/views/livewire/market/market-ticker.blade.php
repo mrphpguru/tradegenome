@@ -14,9 +14,10 @@
                             ? $it['age'].'s'
                             : ($it['age'] < 5400 ? floor($it['age'] / 60).'m' : floor($it['age'] / 3600).'h');
                     @endphp
-                    <div @class(['flex shrink-0 items-center gap-2 whitespace-nowrap px-3.5 py-1.5', 'opacity-50' => ! $it['fresh']])
-                         @if ($isClone) aria-hidden="true" @endif
-                         title="{{ $it['symbol'] }} · {{ $it['market'] }} · {{ $it['fresh'] ? 'live' : 'updated '.$ageLabel.' ago' }}">
+                    <a href="{{ route('markets.detail', $it['symbol']) }}" wire:navigate
+                         @class(['flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap px-3.5 py-1.5 transition hover:bg-slate-50', 'opacity-50' => ! $it['fresh']])
+                         @if ($isClone) aria-hidden="true" tabindex="-1" @endif
+                         title="{{ $it['symbol'] }} · {{ $it['market'] }} · {{ $it['fresh'] ? 'live' : 'updated '.$ageLabel.' ago' }} — open detail">
                         <span class="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">
                             @if ($it['fresh'])
                                 <span class="relative flex h-1.5 w-1.5">
@@ -37,7 +38,7 @@
                                 {{ number_format(abs($pct), 2) }}%
                             </span>
                         @endif
-                    </div>
+                    </a>
                 @endforeach
             </div>
         </div>

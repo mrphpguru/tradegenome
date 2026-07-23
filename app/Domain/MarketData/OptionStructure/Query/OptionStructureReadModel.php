@@ -29,7 +29,15 @@ final class OptionStructureReadModel
         private readonly MarketContextResolver $context,
     ) {}
 
+    /** @var array<string, OptionStructureRead> request-lived memo (this read model is bound scoped) */
+    private array $memo = [];
+
     public function for(string $symbol, ?string $expiry = null): OptionStructureRead
+    {
+        return $this->memo[strtoupper(trim($symbol)).'|'.($expiry ?? '')] ??= $this->compute($symbol, $expiry);
+    }
+
+    private function compute(string $symbol, ?string $expiry): OptionStructureRead
     {
         $ctx = $this->context->resolve($symbol, $expiry);
         if ($ctx === null) {
@@ -37,15 +45,12 @@ final class OptionStructureReadModel
         }
         $symbol = $ctx->instrument;
 
-        // The capture and the engine facts are both scoped to the context expiry, so the atm/IV
-        // (from the capture) and the walls/max-pain/PCR (from option_structure_facts.series) always
-        // describe the same contract as every other card. Expiry comes only from the resolver.
-        $capture = OptionChainCapture::with('strikes')
-            ->where('underlying', $symbol)
-            ->where('status', 'ok')
-            ->whereDate('expiry_date', $ctx->expiry)
-            ->orderByDesc('captured_at')
-            ->first();
+        // The atm/IV (from the capture) and the walls/max-pain/PCR (from option_structure_facts.series)
+        // describe the same contract as every other card: the capture is the exact row the context
+        // pinned, and the facts are scoped to the context expiry. Neither is chosen here.
+        $capture = $ctx->captureId !== null
+            ? OptionChainCapture::with('strikes')->whereKey($ctx->captureId)->first()
+            : null;
 
         $facts = $this->latestFacts($symbol, $ctx->expiry);
 

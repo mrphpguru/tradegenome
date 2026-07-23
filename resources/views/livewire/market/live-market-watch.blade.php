@@ -19,35 +19,60 @@
         <div class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-700">{{ $error }}</div>
     @endif
 
-    {{-- Indices (front-month futures as a spot proxy) --}}
-    @if ($indices->isNotEmpty())
-        <div>
-            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-                @foreach ($indices as $index)
-                    @php($q = $quoteMap[$index->id] ?? null)
-                    @php($up = $q && $q->change > 0)
-                    @php($down = $q && $q->change < 0)
-                    <a href="{{ route('markets.detail', $index->name) }}" class="group rounded-xl border border-slate-200 bg-white px-4 py-3 transition hover:border-primary-300 hover:shadow-sm">
-                        <div class="flex items-center justify-between gap-1">
-                            <span class="text-xs font-medium uppercase tracking-wide text-slate-500 group-hover:text-primary-600">{{ $index->display_label }}</span>
-                            <span class="rounded bg-slate-100 px-1 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400" title="{{ $index->proxy_note }}">fut</span>
-                        </div>
-                        <div class="mt-1 text-lg font-semibold @if($up) text-emerald-600 @elseif($down) text-rose-600 @else text-slate-900 @endif">
-                            {{ $q ? number_format($q->ltp, 2) : '—' }}
-                        </div>
-                        <div class="text-xs @if($up) text-emerald-600 @elseif($down) text-rose-600 @else text-slate-400 @endif">
-                            @if ($q)
-                                {{ $q->change > 0 ? '+' : '' }}{{ number_format($q->change, 2) }}
-                                ({{ number_format($q->pctChange, 2) }}%)
-                            @else
-                                —
-                            @endif
-                        </div>
-                        <div class="mt-1 text-[10px] font-medium text-primary-500 opacity-0 transition group-hover:opacity-100">Open cockpit ›</div>
-                    </a>
+    {{-- Segment switcher — Indices / Commodities / Stocks, entirely config-driven. Clicking a tab
+         swaps the cards below to that segment; new segments/instruments appear automatically. --}}
+    @if (count($segments) > 0)
+        <div class="rounded-xl border border-slate-200 bg-white">
+            <div class="tg-no-scrollbar flex items-center gap-1 overflow-x-auto p-2">
+                @foreach ($segments as $seg)
+                    <button type="button" wire:click="setSegment('{{ $seg }}')" wire:loading.attr="disabled" wire:target="setSegment"
+                        @class([
+                            'shrink-0 cursor-pointer rounded-lg px-4 py-1.5 text-sm font-semibold transition',
+                            'bg-primary-600 text-white shadow-sm' => $seg === $activeSegment,
+                            'text-slate-600 hover:bg-slate-100' => $seg !== $activeSegment,
+                        ])>{{ $seg }}</button>
                 @endforeach
             </div>
-            <p class="mt-1.5 text-xs text-slate-400">Index values shown via the front-month future (proxy) — true spot LTP arrives with the live websocket feed.</p>
+        </div>
+
+        {{-- Cards for the active segment. Loader overlay while a switch is in flight. --}}
+        <div class="relative">
+            <div wire:loading.flex wire:target="setSegment" class="absolute inset-0 z-10 items-center justify-center rounded-xl bg-white/60 backdrop-blur-[1px]">
+                <svg class="h-6 w-6 animate-spin text-primary-500" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                    <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.4 0 0 5.4 0 12h4z"/>
+                </svg>
+            </div>
+            <div class="grid grid-cols-2 gap-3 transition sm:grid-cols-3 lg:grid-cols-6" wire:loading.class="opacity-40 pointer-events-none" wire:target="setSegment">
+                @forelse ($cards as $card)
+                    @php($up = $card['changePct'] !== null && $card['changePct'] > 0)
+                    @php($down = $card['changePct'] !== null && $card['changePct'] < 0)
+                    <a href="{{ route('markets.detail', $card['name']) }}" wire:navigate
+                       class="group rounded-xl border border-slate-200 bg-white px-4 py-3 transition hover:border-primary-300 hover:shadow-sm">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="truncate text-xs font-semibold uppercase tracking-wide text-slate-500 group-hover:text-primary-600">{{ $card['name'] }}</span>
+                            @if ($card['fresh'])
+                                <span class="relative flex h-1.5 w-1.5" title="Live capture">
+                                    <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
+                                    <span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                                </span>
+                            @endif
+                        </div>
+                        <div class="mt-1 text-lg font-semibold @if($up) text-emerald-600 @elseif($down) text-rose-600 @else text-slate-900 @endif">
+                            {{ $card['price'] !== null ? number_format($card['price'], 2) : '—' }}
+                        </div>
+                        <div class="text-xs @if($up) text-emerald-600 @elseif($down) text-rose-600 @else text-slate-400 @endif">
+                            {{ $card['changePct'] !== null ? ($up ? '+' : '').number_format($card['changePct'], 2).'%' : '—' }}
+                        </div>
+                        <div class="mt-1 text-[10px] font-medium text-primary-500 opacity-0 transition group-hover:opacity-100">Open detail ›</div>
+                    </a>
+                @empty
+                    <div class="col-span-full rounded-xl border border-dashed border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-400">
+                        Nothing captured in this segment yet.
+                    </div>
+                @endforelse
+            </div>
+            <p class="mt-1.5 text-xs text-slate-400">Prices are the latest captured front-month future for each instrument. Click a card to open its detail page.</p>
         </div>
     @endif
 

@@ -28,7 +28,15 @@ final class PriceStructureReadModel
     /** The timeframe whose structure/smart-money detail the card shows. */
     private const DETAIL_TF = 'm15';
 
+    /** @var array<string, PriceStructureRead> request-lived memo (this read model is bound scoped) */
+    private array $memo = [];
+
     public function for(string $symbol): PriceStructureRead
+    {
+        return $this->memo[strtoupper(trim($symbol))] ??= $this->compute($symbol);
+    }
+
+    private function compute(string $symbol): PriceStructureRead
     {
         $symbol = strtoupper(trim($symbol));
 

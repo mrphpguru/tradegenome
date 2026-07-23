@@ -10,10 +10,11 @@ use App\Domain\MarketData\Liquidity\Builders\LiquidityEventBuilder;
 use App\Domain\MarketData\Liquidity\Builders\LiquidityMapBuilder;
 use App\Domain\MarketData\Liquidity\Builders\MarketContextBuilder;
 use App\Domain\MarketData\Liquidity\Contracts\ChainSnapshotProvider;
+use App\Domain\MarketData\Liquidity\Detectors\OiLiquidityDetector;
+use App\Domain\MarketData\Liquidity\Detectors\PriceLiquidityDetector;
 use App\Domain\MarketData\Liquidity\DTOs\ChainLiquiditySnapshot;
 use App\Domain\MarketData\Liquidity\DTOs\LiquidityProfile;
 use App\Domain\MarketData\Liquidity\DTOs\LiquidityResult;
-use App\Domain\MarketData\Liquidity\DTOs\LiquidityZone;
 use Carbon\CarbonImmutable;
 
 /**
@@ -28,8 +29,8 @@ use Carbon\CarbonImmutable;
  * barriers/map); no chain → price-only (OI detectors yield nothing); no liquidity →
  * empty structures with a Vacuum event. Deterministic.
  *
- * @param array<int, \App\Domain\MarketData\Liquidity\Detectors\PriceLiquidityDetector> $priceDetectors
- * @param array<int, \App\Domain\MarketData\Liquidity\Detectors\OiLiquidityDetector>    $oiDetectors
+ * @param  array<int, PriceLiquidityDetector>  $priceDetectors
+ * @param  array<int, OiLiquidityDetector>  $oiDetectors
  */
 final class LiquidityEngine
 {
@@ -52,24 +53,27 @@ final class LiquidityEngine
     /** Instrument entry: resolve profile, fetch candles + chain, then orchestrate. */
     public function analyze(string $instrument, ?CarbonImmutable $asOf = null): LiquidityResult
     {
-        $asOf ??= CarbonImmutable::now();
+        // The candle window needs a concrete instant; the chain keeps the ORIGINAL (possibly null)
+        // asOf so a live call ($asOf null) joins the shared Market Context and reads the same pinned
+        // capture as the rest of the page, while a point-in-time call resolves that moment.
+        $candleAsOf = $asOf ?? CarbonImmutable::now();
         $profile = $this->registry->for($instrument);
 
         $candles = $this->provider->getCandles(
             new MarketInstrument($profile->symbol, $profile->market),
-            $asOf->subDays(30),
-            $asOf,
+            $candleAsOf->subDays(30),
+            $candleAsOf,
             $profile->workingTimeframe,
         );
 
-        return $this->analyzeFromInputs($candles, $this->chains->forInstrument($instrument, $asOf), $profile, $asOf);
+        return $this->analyzeFromInputs($candles, $this->chains->forInstrument($instrument, $asOf), $profile, $candleAsOf);
     }
 
     /**
      * The pure orchestration core — drive directly from fixtures (no provider, no chain
      * source). Deterministic.
      *
-     * @param array<int, Candle> $candles
+     * @param  array<int, Candle>  $candles
      */
     public function analyzeFromInputs(array $candles, ?ChainLiquiditySnapshot $chain, LiquidityProfile $profile, CarbonImmutable $asOf): LiquidityResult
     {
@@ -119,7 +123,7 @@ final class LiquidityEngine
     }
 
     /**
-     * @param array<int, Candle> $candles
+     * @param  array<int, Candle>  $candles
      * @return array<int, Candle>
      */
     private function sortedUpTo(array $candles, CarbonImmutable $asOf): array

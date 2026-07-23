@@ -4,3 +4,4 @@ import '@fortawesome/fontawesome-free/css/solid.min.css';
 import './bootstrap';
 import './price-terminal';
 import './structure-validator';
+import './market-detail-chart';
