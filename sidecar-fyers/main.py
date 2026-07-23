@@ -1,0 +1,103 @@
+"""Fyers market-data sidecar — a thin FastAPI wrapper over the Fyers SDK.
+
+Sibling of the Kotak sidecar, fully isolated: own venv, own port (8766), own shared secret. Every
+endpoint requires the X-Sidecar-Key header (FYERS_SIDECAR_SECRET). It exposes the internal shape
+Laravel already expects from a broker sidecar — /session/status, /quotes, /optionchain, /history —
+so the app side can treat Fyers like any other provider.
+
+Run: uvicorn main:app --host 127.0.0.1 --port 8766
+"""
+from fastapi import FastAPI, Header, HTTPException, Query
+from fyers_apiv3 import fyersModel
+
+import config
+import token_manager
+
+app = FastAPI(title="TradeGenome Fyers Sidecar")
+
+
+def _auth(key: str | None) -> None:
+    if not config.SECRET or key != config.SECRET:
+        raise HTTPException(status_code=401, detail="bad or missing X-Sidecar-Key")
+
+
+def _client() -> fyersModel.FyersModel:
+    return fyersModel.FyersModel(client_id=config.CLIENT_ID, token=token_manager.access_token(), is_async=False)
+
+
+@app.get("/session/status")
+def session_status(x_sidecar_key: str | None = Header(default=None)):
+    _auth(x_sidecar_key)
+    st = token_manager.status()
+    connected = False
+    if st["has_token"]:
+        try:
+            connected = _client().get_profile().get("s") == "ok"
+        except Exception:
+            connected = False
+    return {"connected": connected, **st}
+
+
+@app.get("/quotes")
+def quotes(symbols: str = Query(...), x_sidecar_key: str | None = Header(default=None)):
+    """symbols: comma-separated Fyers symbols, e.g. NSE:NIFTY50-INDEX,NSE:NIFTY2572424800CE"""
+    _auth(x_sidecar_key)
+    try:
+        return _client().quotes({"symbols": symbols})
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"fyers quotes failed: {e}")
+
+
+@app.get("/optionchain")
+def optionchain(
+    symbol: str = Query(...),
+    strikecount: int = Query(default=25),
+    timestamp: str = Query(default=""),
+    x_sidecar_key: str | None = Header(default=None),
+):
+    """Native Fyers option chain — one request returns the whole chain with OI per strike."""
+    _auth(x_sidecar_key)
+    try:
+        return _client().optionchain({"symbol": symbol, "strikecount": strikecount, "timestamp": timestamp})
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"fyers optionchain failed: {e}")
+
+
+@app.get("/history")
+def history(
+    symbol: str = Query(...),
+    resolution: str = Query(default="5"),
+    range_from: str = Query(...),
+    range_to: str = Query(...),
+    x_sidecar_key: str | None = Header(default=None),
+):
+    """Historical candles — the gap Kotak has none of and SmartAPI key-gates."""
+    _auth(x_sidecar_key)
+    try:
+        return _client().history({
+            "symbol": symbol, "resolution": resolution, "date_format": "1",
+            "range_from": range_from, "range_to": range_to, "cont_flag": "1",
+        })
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"fyers history failed: {e}")
+
+
+@app.get("/health")
+def health():
+    """Unauthenticated liveness — is the process up (says nothing about the Fyers session)."""
+    return {"ok": True, "service": "fyers-sidecar", "port": config.PORT}
+
+
+@app.post("/session/activate")
+def session_activate(x_sidecar_key: str | None = Header(default=None)):
+    """Mint an access token from the stored auth code (or refresh) and report the new status.
+
+    Called by the admin Feed Status panel right after the owner completes the browser login: the
+    callback route has written authcode.json, and this turns it into a live token in one click.
+    """
+    _auth(x_sidecar_key)
+    try:
+        token_manager.access_token()  # bootstraps from authcode.json / refreshes as needed
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"activated": True, **token_manager.status()}

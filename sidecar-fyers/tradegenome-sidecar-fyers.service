@@ -1,0 +1,15 @@
+[Unit]
+Description=TradeGenome Fyers Market Data Sidecar (isolated — own venv/port, sibling of the Neo sidecar)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/var/www/tradegenome/sidecar-fyers
+ExecStart=/var/www/tradegenome/sidecar-fyers/.venv/bin/uvicorn main:app --host 127.0.0.1 --port 8766 --ws none
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

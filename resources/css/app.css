@@ -32,6 +32,28 @@
 
 [x-cloak] { display: none !important; }
 
+/* ── Interactive affordance ───────────────────────────────────────────────────
+   Every clickable shows the hand cursor site-wide — links, buttons, Livewire/Alpine
+   click handlers, ARIA buttons, <summary>, and bound <label>s. Disabled controls keep
+   the not-allowed cursor. A basic UX guarantee that must hold on every page. */
+a[href],
+button:not(:disabled),
+[wire\:click]:not([disabled]),
+[x-on\:click]:not([disabled]),
+[\@click]:not([disabled]),
+[role="button"],
+summary,
+label[for],
+select:not(:disabled),
+.cursor-pointer {
+    cursor: pointer;
+}
+button:disabled,
+[disabled],
+[aria-disabled="true"] {
+    cursor: not-allowed;
+}
+
 /* ── Scrollbars ──────────────────────────────────────────────────────────────
    Thin, rounded, muted, transparent-track scrollbars app-wide so overflow areas
    (tables, panels, the page) read as one polished system instead of the OS default.

@@ -12,9 +12,10 @@ use Carbon\CarbonImmutable;
  *
  * LE-1B · `asOf` is the candle timestamp being analyzed; the provider returns the chain
  * capture aligned to that moment (not "latest available"), so OI walls are positioned
- * against the right spot price.
+ * against the right spot price. Passing null means "live" — the provider resolves the
+ * current shared Market Context (the same capture the rest of the page reads).
  */
 interface ChainSnapshotProvider
 {
-    public function forInstrument(string $symbol, CarbonImmutable $asOf): ?ChainLiquiditySnapshot;
+    public function forInstrument(string $symbol, ?CarbonImmutable $asOf = null): ?ChainLiquiditySnapshot;
 }

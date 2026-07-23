@@ -2,6 +2,20 @@
 
 namespace App\Providers;
 
+use App\Domain\Analyst\Evidence\Builders\DefendersObservationBuilder;
+use App\Domain\Analyst\Evidence\Builders\DistanceObservationBuilder;
+use App\Domain\Analyst\Evidence\Builders\PremiumObservationBuilder;
+use App\Domain\Analyst\Evidence\Builders\StructureObservationBuilder;
+use App\Domain\Analyst\Evidence\Builders\TimeObservationBuilder;
+use App\Domain\Analyst\Evidence\Builders\TodaysBehaviourObservationBuilder;
+use App\Domain\Analyst\Evidence\Contracts\EvidenceQuery;
+use App\Domain\Analyst\Evidence\Contracts\EvidenceReadLog;
+use App\Domain\Analyst\Evidence\Contracts\EvidenceWarehouse;
+use App\Domain\Analyst\Evidence\Contracts\StalenessWatch;
+use App\Domain\Analyst\Evidence\Repositories\EloquentEvidenceReadLog;
+use App\Domain\Analyst\Evidence\Services\EvidenceCompiler;
+use App\Domain\Analyst\Evidence\Services\StalenessEvaluator;
+use App\Domain\Analyst\Evidence\Warehouse\EloquentEvidenceWarehouse;
 use App\Domain\BrokerFeed\Contracts\BrokerAuthenticator;
 use App\Domain\BrokerFeed\Contracts\BrokerExecutionFetcher;
 use App\Domain\BrokerFeed\Contracts\BrokerSessionProvider;
@@ -9,8 +23,8 @@ use App\Domain\BrokerFeed\Providers\KotakNeo\KotakNeoExecutionFetcher;
 use App\Domain\BrokerFeed\Providers\KotakNeo\KotakNeoSessionProvider;
 use App\Domain\BrokerFeed\Providers\KotakNeo\KotakNeoSidecarClient;
 use App\Domain\BrokerFeed\Providers\SmartApi\SmartApiAuthenticator;
-use App\Domain\BrokerFeed\Providers\SmartApi\SmartApiExecutionFetcher;
 use App\Domain\BrokerFeed\Providers\SmartApi\SmartApiConfig;
+use App\Domain\BrokerFeed\Providers\SmartApi\SmartApiExecutionFetcher;
 use App\Domain\BrokerFeed\Repositories\Contracts\BrokerSessionRepository;
 use App\Domain\BrokerFeed\Repositories\Eloquent\EloquentBrokerSessionRepository;
 use App\Domain\BrokerFeed\Services\BrokerFeedManager;
@@ -20,37 +34,111 @@ use App\Domain\Dataset\Catalog\DatabaseDatasetCatalog;
 use App\Domain\Dataset\Contracts\DatasetCatalog;
 use App\Domain\Dataset\DatasetGateway;
 use App\Domain\Dataset\Readers\CandleReader;
-use App\Domain\MarketData\Acquisition\Providers\CsvCandleAcquisition;
-use App\Domain\MarketData\Acquisition\Providers\SmartApiCandleAcquisition;
-use App\Domain\MarketData\Acquisition\Services\CandleAcquisitionRegistry;
-use App\Domain\MarketData\Acquisition\Services\CandleWriter;
 use App\Domain\Dataset\Readers\FutureReader;
 use App\Domain\Dataset\Readers\OiDerivedReader;
 use App\Domain\Dataset\Readers\OptionChainReader;
+use App\Domain\Engine\EngineRegistry;
 use App\Domain\Evidence\Repositories\Contracts\EvidenceRepository;
 use App\Domain\Evidence\Repositories\Eloquent\EloquentEvidenceRepository;
+use App\Domain\Execution\Models\StrategyExecution;
+use App\Domain\Execution\Observers\StrategyExecutionObserver;
 use App\Domain\Execution\Repositories\Contracts\ExecutionGroupRepository;
 use App\Domain\Execution\Repositories\Contracts\StrategyExecutionRepository;
 use App\Domain\Execution\Repositories\Contracts\TradeLegRepository;
-use App\Domain\Execution\Models\StrategyExecution;
-use App\Domain\Execution\Observers\StrategyExecutionObserver;
 use App\Domain\Execution\Repositories\Eloquent\EloquentExecutionGroupRepository;
 use App\Domain\Execution\Repositories\Eloquent\EloquentStrategyExecutionRepository;
 use App\Domain\Execution\Repositories\Eloquent\EloquentTradeLegRepository;
 use App\Domain\Journal\Repositories\Contracts\JournalEntryRepository;
 use App\Domain\Journal\Repositories\Eloquent\EloquentJournalEntryRepository;
+use App\Domain\MarketData\Acquisition\Providers\CsvCandleAcquisition;
+use App\Domain\MarketData\Acquisition\Providers\SmartApiCandleAcquisition;
+use App\Domain\MarketData\Acquisition\Services\CandleAcquisitionRegistry;
+use App\Domain\MarketData\Acquisition\Services\CandleWriter;
+use App\Domain\MarketData\Bhavcopy\BhavcopyDownloader;
+use App\Domain\MarketData\Bhavcopy\HttpBhavcopyDownloader;
+use App\Domain\MarketData\Chart\Overlays\ChartOverlayRegistry;
+use App\Domain\MarketData\Chart\Query\ChartReadModel;
+use App\Domain\MarketData\Context\MarketContextResolver;
+use App\Domain\MarketData\Contracts\CommentaryEngine;
+use App\Domain\MarketData\Contracts\ExternalQuoteProvider;
 use App\Domain\MarketData\Contracts\MarketDataProvider;
+use App\Domain\MarketData\Contracts\MarketQuoteProvider;
+use App\Domain\MarketData\Evidence\Query\MarketEvidenceReadModel;
+use App\Domain\MarketData\Liquidity\Builders\BarrierBuilder;
+use App\Domain\MarketData\Liquidity\Builders\LiquidityEventBuilder;
+use App\Domain\MarketData\Liquidity\Builders\LiquidityMapBuilder;
+use App\Domain\MarketData\Liquidity\Builders\MarketContextBuilder;
+use App\Domain\MarketData\Liquidity\Contracts\ChainSnapshotProvider;
+use App\Domain\MarketData\Liquidity\Detectors\OiCallWallDetector;
+use App\Domain\MarketData\Liquidity\Detectors\OiMigrationZoneDetector;
+use App\Domain\MarketData\Liquidity\Detectors\OiPutWallDetector;
+use App\Domain\MarketData\Liquidity\Detectors\PrevDayHighDetector;
+use App\Domain\MarketData\Liquidity\Detectors\PrevDayLowDetector;
+use App\Domain\MarketData\Liquidity\Detectors\RoundNumberDetector;
+use App\Domain\MarketData\Liquidity\Detectors\SessionHighDetector;
+use App\Domain\MarketData\Liquidity\Detectors\SessionLowDetector;
+use App\Domain\MarketData\Liquidity\Detectors\SwingHighDetector;
+use App\Domain\MarketData\Liquidity\Detectors\SwingLowDetector;
+use App\Domain\MarketData\Liquidity\Providers\OiMigrationChainSnapshotProvider;
+use App\Domain\MarketData\Liquidity\Query\LiquidityCardReadModel;
+use App\Domain\MarketData\Liquidity\Services\LiquidityConfluenceMerger;
+use App\Domain\MarketData\Liquidity\Services\LiquidityEngine;
+use App\Domain\MarketData\Liquidity\Services\LiquidityFreshnessCalculator;
+use App\Domain\MarketData\Liquidity\Services\LiquidityInputsBuilder;
+use App\Domain\MarketData\Liquidity\Services\LiquidityProfileRegistry;
+use App\Domain\MarketData\Liquidity\Services\LiquidityScorer;
+use App\Domain\MarketData\Opportunity\Services\OpportunityDetector;
+use App\Domain\MarketData\Opportunity\Services\OpportunityEngine;
+use App\Domain\MarketData\Opportunity\Services\OpportunityLifecycle;
+use App\Domain\MarketData\Opportunity\Services\OpportunityReliabilityService;
+use App\Domain\MarketData\OptionStructure\Conditions\OptionStructureConditionSchema;
+use App\Domain\MarketData\OptionStructure\OptionStructureEngine;
+use App\Domain\MarketData\OptionStructure\Query\OptionStructureReadModel;
 use App\Domain\MarketData\Providers\FakeMarketDataProvider;
+use App\Domain\MarketData\Providers\KotakQuoteProvider;
 use App\Domain\MarketData\Providers\SmartApiMarketDataProvider;
+use App\Domain\MarketData\Providers\TwelveDataQuoteProvider;
+use App\Domain\MarketData\Services\Commentary\RuleBasedCommentaryEngine;
+use App\Domain\MarketData\Services\InstrumentProfileRegistry;
+use App\Domain\MarketData\Services\MarketFeatureSet;
+use App\Domain\MarketData\Services\MarketStateEngine;
 use App\Domain\MarketData\Services\SmartApiScripMasterSource;
+use App\Domain\MarketData\Services\StateDetectors\CompressionDetector;
+use App\Domain\MarketData\Services\StateDetectors\ExpansionDetector;
+use App\Domain\MarketData\Services\StateDetectors\RangeBoundDetector;
+use App\Domain\MarketData\Services\StateDetectors\TrendingDetector;
+use App\Domain\MarketData\Structure\PriceStructureEngine;
+use App\Domain\MarketData\Structure\Query\PriceStructureReadModel;
+use App\Domain\MarketData\Structure\Strategy\Schema\FamilyConditionSchemaRegistry;
+use App\Domain\MarketData\Structure\Strategy\Schema\StructureSmcConditionSchema;
+use App\Domain\MarketData\Summary\Query\MarketSummaryReadModel;
 use App\Domain\Preparation\Repositories\Contracts\PreparationRepository;
 use App\Domain\Preparation\Repositories\Eloquent\EloquentPreparationRepository;
 use App\Domain\Strategy\Repositories\Contracts\StrategyRepository;
 use App\Domain\Strategy\Repositories\Contracts\StrategyVersionRepository;
 use App\Domain\Strategy\Repositories\Eloquent\EloquentStrategyRepository;
 use App\Domain\Strategy\Repositories\Eloquent\EloquentStrategyVersionRepository;
+use App\Domain\StrategyCompiler\Ast\Construction\AstAssembler;
+use App\Domain\StrategyCompiler\Ast\Construction\NodeIdGenerator;
+use App\Domain\StrategyCompiler\Compiler\CompilerHostImpl;
+use App\Domain\StrategyCompiler\Contracts\CompilerHost;
+use App\Domain\StrategyCompiler\Infra\InMemoryDraftStore;
+use App\Domain\StrategyCompiler\Registry\PassRegistry;
 use App\Domain\Trades\Repositories\Contracts\TradeRepository;
 use App\Domain\Trades\Repositories\Eloquent\EloquentTradeRepository;
+use App\Domain\Validation\Contracts\CallScorer;
+use App\Domain\Validation\Contracts\MetricsCalculator;
+use App\Domain\Validation\Contracts\RegimeClassifier;
+use App\Domain\Validation\Contracts\ValidationScorecard;
+use App\Domain\Validation\Library\Capability\CapabilityProviderRegistry;
+use App\Domain\Validation\Library\Capability\SequentialProcessCapabilityProvider;
+use App\Domain\Validation\Library\Capability\SystematicSingleCapabilityProvider;
+use App\Domain\Validation\Library\Cloning\ClonerRegistry;
+use App\Domain\Validation\Library\Cloning\SequentialProcessCloner;
+use App\Domain\Validation\Library\Cloning\SystematicSingleCloner;
+use App\Domain\Validation\Library\Learning\LearningAssetPolicy;
+use App\Domain\Validation\Services\CandleRegimeClassifier;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 class DomainServiceProvider extends ServiceProvider
@@ -60,55 +148,51 @@ class DomainServiceProvider extends ServiceProvider
      */
     public array $bindings = [
         // Legacy Trades module (still active until cutover)
-        TradeRepository::class               => EloquentTradeRepository::class,
-        JournalEntryRepository::class        => EloquentJournalEntryRepository::class,
+        TradeRepository::class => EloquentTradeRepository::class,
+        JournalEntryRepository::class => EloquentJournalEntryRepository::class,
 
         // Live-quote seam (KN-2). Kotak supplies live quotes via the sidecar.
-        \App\Domain\MarketData\Contracts\MarketQuoteProvider::class
-            => \App\Domain\MarketData\Providers\KotakQuoteProvider::class,
+        MarketQuoteProvider::class => KotakQuoteProvider::class,
 
         // External-quote seam (MC-1). TwelveData covers DXY / USD-INR (not on Kotak).
-        \App\Domain\MarketData\Contracts\ExternalQuoteProvider::class
-            => \App\Domain\MarketData\Providers\TwelveDataQuoteProvider::class,
+        ExternalQuoteProvider::class => TwelveDataQuoteProvider::class,
 
         // Bhavcopy EOD backfill download seam (MD-2 ③).
-        \App\Domain\MarketData\Bhavcopy\BhavcopyDownloader::class
-            => \App\Domain\MarketData\Bhavcopy\HttpBhavcopyDownloader::class,
+        BhavcopyDownloader::class => HttpBhavcopyDownloader::class,
 
         // Commentary engine (MD-3 Phase 2) — rule-based V1; LLM engines slot in later.
-        \App\Domain\MarketData\Contracts\CommentaryEngine::class
-            => \App\Domain\MarketData\Services\Commentary\RuleBasedCommentaryEngine::class,
+        CommentaryEngine::class => RuleBasedCommentaryEngine::class,
 
         // New Strategy / Execution domains (Phase 3)
-        StrategyRepository::class            => EloquentStrategyRepository::class,
-        StrategyVersionRepository::class     => EloquentStrategyVersionRepository::class,
-        StrategyExecutionRepository::class   => EloquentStrategyExecutionRepository::class,
-        TradeLegRepository::class            => EloquentTradeLegRepository::class,
-        ExecutionGroupRepository::class      => EloquentExecutionGroupRepository::class,
+        StrategyRepository::class => EloquentStrategyRepository::class,
+        StrategyVersionRepository::class => EloquentStrategyVersionRepository::class,
+        StrategyExecutionRepository::class => EloquentStrategyExecutionRepository::class,
+        TradeLegRepository::class => EloquentTradeLegRepository::class,
+        ExecutionGroupRepository::class => EloquentExecutionGroupRepository::class,
 
         // Strategy Compiler (Sprint 1)
-        \App\Domain\StrategyCompiler\Contracts\CompilerHost::class => \App\Domain\StrategyCompiler\Compiler\CompilerHostImpl::class,
+        CompilerHost::class => CompilerHostImpl::class,
 
         // Evidence (Phase E-1)
-        EvidenceRepository::class            => EloquentEvidenceRepository::class,
+        EvidenceRepository::class => EloquentEvidenceRepository::class,
 
         // Preparation / Today cockpit (Phase DL-1)
-        PreparationRepository::class         => EloquentPreparationRepository::class,
+        PreparationRepository::class => EloquentPreparationRepository::class,
 
         // Broker feed (Phase SA-1). The execution + session contracts are
         // config-switched in register() (SmartAPI vs Kotak Neo), so they are
         // intentionally NOT in this always-applied array.
-        BrokerSessionRepository::class       => EloquentBrokerSessionRepository::class,
-        BrokerAuthenticator::class           => SmartApiAuthenticator::class,
+        BrokerSessionRepository::class => EloquentBrokerSessionRepository::class,
+        BrokerAuthenticator::class => SmartApiAuthenticator::class,
     ];
 
     public array $singletons = [
-        \App\Domain\StrategyCompiler\Infra\InMemoryDraftStore::class => \App\Domain\StrategyCompiler\Infra\InMemoryDraftStore::class,
+        InMemoryDraftStore::class => InMemoryDraftStore::class,
         // Global, freeze-once catalog of compiler passes (SC-ENG-002).
-        \App\Domain\StrategyCompiler\Registry\PassRegistry::class => \App\Domain\StrategyCompiler\Registry\PassRegistry::class,
+        PassRegistry::class => PassRegistry::class,
         // AST construction infrastructure (SC-ENG-006) — stateless, deterministic.
-        \App\Domain\StrategyCompiler\Ast\Construction\NodeIdGenerator::class => \App\Domain\StrategyCompiler\Ast\Construction\NodeIdGenerator::class,
-        \App\Domain\StrategyCompiler\Ast\Construction\AstAssembler::class => \App\Domain\StrategyCompiler\Ast\Construction\AstAssembler::class,
+        NodeIdGenerator::class => NodeIdGenerator::class,
+        AstAssembler::class => AstAssembler::class,
     ];
 
     public function register(): void
@@ -151,16 +235,16 @@ class DomainServiceProvider extends ServiceProvider
         // fixed order (stable argmax tie-break). Pure/derive-on-read; consumes the
         // MarketDataProvider seam above.
         $this->app->singleton(
-            \App\Domain\MarketData\Services\MarketStateEngine::class,
-            fn ($app) => new \App\Domain\MarketData\Services\MarketStateEngine(
+            MarketStateEngine::class,
+            fn ($app) => new MarketStateEngine(
                 provider: $app->make(MarketDataProvider::class),
-                registry: $app->make(\App\Domain\MarketData\Services\InstrumentProfileRegistry::class),
-                featureSet: $app->make(\App\Domain\MarketData\Services\MarketFeatureSet::class),
+                registry: $app->make(InstrumentProfileRegistry::class),
+                featureSet: $app->make(MarketFeatureSet::class),
                 detectors: [
-                    $app->make(\App\Domain\MarketData\Services\StateDetectors\TrendingDetector::class),
-                    $app->make(\App\Domain\MarketData\Services\StateDetectors\RangeBoundDetector::class),
-                    $app->make(\App\Domain\MarketData\Services\StateDetectors\ExpansionDetector::class),
-                    $app->make(\App\Domain\MarketData\Services\StateDetectors\CompressionDetector::class),
+                    $app->make(TrendingDetector::class),
+                    $app->make(RangeBoundDetector::class),
+                    $app->make(ExpansionDetector::class),
+                    $app->make(CompressionDetector::class),
                 ],
             ),
         );
@@ -170,15 +254,15 @@ class DomainServiceProvider extends ServiceProvider
         // candle fetch matches MSE's. Selection is pure (DB-independent); reliability
         // reads AnalyticsService only.
         $this->app->singleton(
-            \App\Domain\MarketData\Opportunity\Services\OpportunityEngine::class,
-            fn ($app) => new \App\Domain\MarketData\Opportunity\Services\OpportunityEngine(
-                marketState: $app->make(\App\Domain\MarketData\Services\MarketStateEngine::class),
+            OpportunityEngine::class,
+            fn ($app) => new OpportunityEngine(
+                marketState: $app->make(MarketStateEngine::class),
                 provider: $app->make(MarketDataProvider::class),
-                registry: $app->make(\App\Domain\MarketData\Services\InstrumentProfileRegistry::class),
-                featureSet: $app->make(\App\Domain\MarketData\Services\MarketFeatureSet::class),
-                detector: $app->make(\App\Domain\MarketData\Opportunity\Services\OpportunityDetector::class),
-                lifecycle: $app->make(\App\Domain\MarketData\Opportunity\Services\OpportunityLifecycle::class),
-                reliability: $app->make(\App\Domain\MarketData\Opportunity\Services\OpportunityReliabilityService::class),
+                registry: $app->make(InstrumentProfileRegistry::class),
+                featureSet: $app->make(MarketFeatureSet::class),
+                detector: $app->make(OpportunityDetector::class),
+                lifecycle: $app->make(OpportunityLifecycle::class),
+                reliability: $app->make(OpportunityReliabilityService::class),
             ),
         );
 
@@ -186,37 +270,37 @@ class DomainServiceProvider extends ServiceProvider
         // detection → freshness → scoring → barriers/map/context/event. Derive-on-read;
         // consumes the MarketDataProvider seam + an option-chain snapshot provider.
         $this->app->bind(
-            \App\Domain\MarketData\Liquidity\Contracts\ChainSnapshotProvider::class,
-            \App\Domain\MarketData\Liquidity\Providers\OiMigrationChainSnapshotProvider::class,
+            ChainSnapshotProvider::class,
+            OiMigrationChainSnapshotProvider::class,
         );
         $this->app->singleton(
-            \App\Domain\MarketData\Liquidity\Services\LiquidityEngine::class,
-            fn ($app) => new \App\Domain\MarketData\Liquidity\Services\LiquidityEngine(
+            LiquidityEngine::class,
+            fn ($app) => new LiquidityEngine(
                 provider: $app->make(MarketDataProvider::class),
-                registry: $app->make(\App\Domain\MarketData\Liquidity\Services\LiquidityProfileRegistry::class),
-                chains: $app->make(\App\Domain\MarketData\Liquidity\Contracts\ChainSnapshotProvider::class),
-                inputsBuilder: $app->make(\App\Domain\MarketData\Liquidity\Services\LiquidityInputsBuilder::class),
+                registry: $app->make(LiquidityProfileRegistry::class),
+                chains: $app->make(ChainSnapshotProvider::class),
+                inputsBuilder: $app->make(LiquidityInputsBuilder::class),
                 priceDetectors: [
-                    $app->make(\App\Domain\MarketData\Liquidity\Detectors\PrevDayHighDetector::class),
-                    $app->make(\App\Domain\MarketData\Liquidity\Detectors\PrevDayLowDetector::class),
-                    $app->make(\App\Domain\MarketData\Liquidity\Detectors\SessionHighDetector::class),
-                    $app->make(\App\Domain\MarketData\Liquidity\Detectors\SessionLowDetector::class),
-                    $app->make(\App\Domain\MarketData\Liquidity\Detectors\SwingHighDetector::class),
-                    $app->make(\App\Domain\MarketData\Liquidity\Detectors\SwingLowDetector::class),
-                    $app->make(\App\Domain\MarketData\Liquidity\Detectors\RoundNumberDetector::class),
+                    $app->make(PrevDayHighDetector::class),
+                    $app->make(PrevDayLowDetector::class),
+                    $app->make(SessionHighDetector::class),
+                    $app->make(SessionLowDetector::class),
+                    $app->make(SwingHighDetector::class),
+                    $app->make(SwingLowDetector::class),
+                    $app->make(RoundNumberDetector::class),
                 ],
                 oiDetectors: [
-                    $app->make(\App\Domain\MarketData\Liquidity\Detectors\OiCallWallDetector::class),
-                    $app->make(\App\Domain\MarketData\Liquidity\Detectors\OiPutWallDetector::class),
-                    $app->make(\App\Domain\MarketData\Liquidity\Detectors\OiMigrationZoneDetector::class),
+                    $app->make(OiCallWallDetector::class),
+                    $app->make(OiPutWallDetector::class),
+                    $app->make(OiMigrationZoneDetector::class),
                 ],
-                merger: $app->make(\App\Domain\MarketData\Liquidity\Services\LiquidityConfluenceMerger::class),
-                freshness: $app->make(\App\Domain\MarketData\Liquidity\Services\LiquidityFreshnessCalculator::class),
-                scorer: $app->make(\App\Domain\MarketData\Liquidity\Services\LiquidityScorer::class),
-                barriers: $app->make(\App\Domain\MarketData\Liquidity\Builders\BarrierBuilder::class),
-                map: $app->make(\App\Domain\MarketData\Liquidity\Builders\LiquidityMapBuilder::class),
-                context: $app->make(\App\Domain\MarketData\Liquidity\Builders\MarketContextBuilder::class),
-                events: $app->make(\App\Domain\MarketData\Liquidity\Builders\LiquidityEventBuilder::class),
+                merger: $app->make(LiquidityConfluenceMerger::class),
+                freshness: $app->make(LiquidityFreshnessCalculator::class),
+                scorer: $app->make(LiquidityScorer::class),
+                barriers: $app->make(BarrierBuilder::class),
+                map: $app->make(LiquidityMapBuilder::class),
+                context: $app->make(MarketContextBuilder::class),
+                events: $app->make(LiquidityEventBuilder::class),
             ),
         );
 
@@ -239,19 +323,19 @@ class DomainServiceProvider extends ServiceProvider
         // Validation (Mode B scoring) — bind the V1 seams to their V3 implementations.
         // CallScorer depends on the Validation-owned (candle-based) RegimeClassifier.
         $this->app->bind(
-            \App\Domain\Validation\Contracts\RegimeClassifier::class,
-            \App\Domain\Validation\Services\CandleRegimeClassifier::class,
+            RegimeClassifier::class,
+            CandleRegimeClassifier::class,
         );
         $this->app->bind(
-            \App\Domain\Validation\Contracts\CallScorer::class,
+            CallScorer::class,
             \App\Domain\Validation\Services\CallScorer::class,
         );
         $this->app->bind(
-            \App\Domain\Validation\Contracts\MetricsCalculator::class,
+            MetricsCalculator::class,
             \App\Domain\Validation\Services\MetricsCalculator::class,
         );
         $this->app->bind(
-            \App\Domain\Validation\Contracts\ValidationScorecard::class,
+            ValidationScorecard::class,
             \App\Domain\Validation\Services\ValidationScorecard::class,
         );
 
@@ -286,20 +370,20 @@ class DomainServiceProvider extends ServiceProvider
         // (docs/strategy-lab/strategy-factory/02_EXECUTION_CAPABILITY_MODEL.md §7). Two live families
         // for now; SMC / options / futures providers slot in as their engines land.
         $this->app->singleton(
-            \App\Domain\Validation\Library\Capability\CapabilityProviderRegistry::class,
-            fn ($app) => new \App\Domain\Validation\Library\Capability\CapabilityProviderRegistry([
-                $app->make(\App\Domain\Validation\Library\Capability\SystematicSingleCapabilityProvider::class),
-                $app->make(\App\Domain\Validation\Library\Capability\SequentialProcessCapabilityProvider::class),
+            CapabilityProviderRegistry::class,
+            fn ($app) => new CapabilityProviderRegistry([
+                $app->make(SystematicSingleCapabilityProvider::class),
+                $app->make(SequentialProcessCapabilityProvider::class),
             ]),
         );
 
         // Strategy Library · Clone Bridge (P2) — one cloner per runnable family. A family with no
         // cloner has no clone button (docs/strategy-lab/strategy-factory/03).
         $this->app->singleton(
-            \App\Domain\Validation\Library\Cloning\ClonerRegistry::class,
-            fn ($app) => new \App\Domain\Validation\Library\Cloning\ClonerRegistry([
-                $app->make(\App\Domain\Validation\Library\Cloning\SystematicSingleCloner::class),
-                $app->make(\App\Domain\Validation\Library\Cloning\SequentialProcessCloner::class),
+            ClonerRegistry::class,
+            fn ($app) => new ClonerRegistry([
+                $app->make(SystematicSingleCloner::class),
+                $app->make(SequentialProcessCloner::class),
             ]),
         );
 
@@ -307,11 +391,11 @@ class DomainServiceProvider extends ServiceProvider
         // Family-driven: register a schema to make a family editable in the Builder (structure_option /
         // behavior / market_state slot in here later).
         $this->app->singleton(
-            \App\Domain\MarketData\Structure\Strategy\Schema\FamilyConditionSchemaRegistry::class,
-            fn ($app) => new \App\Domain\MarketData\Structure\Strategy\Schema\FamilyConditionSchemaRegistry([
-                $app->make(\App\Domain\MarketData\Structure\Strategy\Schema\StructureSmcConditionSchema::class),
+            FamilyConditionSchemaRegistry::class,
+            fn ($app) => new FamilyConditionSchemaRegistry([
+                $app->make(StructureSmcConditionSchema::class),
                 // Engine #2 · Option Structure conditions (structure_option family) — Layer 6.
-                $app->make(\App\Domain\MarketData\OptionStructure\Conditions\OptionStructureConditionSchema::class),
+                $app->make(OptionStructureConditionSchema::class),
             ]),
         );
 
@@ -320,11 +404,11 @@ class DomainServiceProvider extends ServiceProvider
         // Structure is Engine #1; Option Structure registers here later with no change here. This is a
         // purely additive extraction — no existing behaviour changes (Platform Stability Rule 18).
         $this->app->singleton(
-            \App\Domain\Engine\EngineRegistry::class,
-            fn ($app) => new \App\Domain\Engine\EngineRegistry([
-                $app->make(\App\Domain\MarketData\Structure\PriceStructureEngine::class),
+            EngineRegistry::class,
+            fn ($app) => new EngineRegistry([
+                $app->make(PriceStructureEngine::class),
                 // Engine #2 · Option Structure (Phase 0 — manifest + registration only; no facts yet).
-                $app->make(\App\Domain\MarketData\OptionStructure\OptionStructureEngine::class),
+                $app->make(OptionStructureEngine::class),
             ]),
         );
 
@@ -333,36 +417,65 @@ class DomainServiceProvider extends ServiceProvider
         // time-parameterised: every consumer (card, replay, backtest, AI review, execution
         // stamping) is the same EvidenceQuery with a different asOf.
         $this->app->bind(
-            \App\Domain\Analyst\Evidence\Contracts\EvidenceWarehouse::class,
-            \App\Domain\Analyst\Evidence\Warehouse\EloquentEvidenceWarehouse::class,
+            EvidenceWarehouse::class,
+            EloquentEvidenceWarehouse::class,
         );
 
         $this->app->bind(
-            \App\Domain\Analyst\Evidence\Contracts\EvidenceReadLog::class,
-            \App\Domain\Analyst\Evidence\Repositories\EloquentEvidenceReadLog::class,
+            EvidenceReadLog::class,
+            EloquentEvidenceReadLog::class,
         );
 
         // Registration order is irrelevant — the compiler emits in card order regardless.
         // This registry exists so OTHER consumers can request subsets; it is not an
         // extension point for the card, whose six lines are frozen product.
         $this->app->singleton(
-            \App\Domain\Analyst\Evidence\Contracts\EvidenceQuery::class,
-            fn ($app) => new \App\Domain\Analyst\Evidence\Services\EvidenceCompiler(
-                $app->make(\App\Domain\Analyst\Evidence\Contracts\EvidenceWarehouse::class),
+            EvidenceQuery::class,
+            fn ($app) => new EvidenceCompiler(
+                $app->make(EvidenceWarehouse::class),
                 [
-                    $app->make(\App\Domain\Analyst\Evidence\Builders\DistanceObservationBuilder::class),
-                    $app->make(\App\Domain\Analyst\Evidence\Builders\TimeObservationBuilder::class),
-                    $app->make(\App\Domain\Analyst\Evidence\Builders\StructureObservationBuilder::class),
-                    $app->make(\App\Domain\Analyst\Evidence\Builders\DefendersObservationBuilder::class),
-                    $app->make(\App\Domain\Analyst\Evidence\Builders\PremiumObservationBuilder::class),
-                    $app->make(\App\Domain\Analyst\Evidence\Builders\TodaysBehaviourObservationBuilder::class),
+                    $app->make(DistanceObservationBuilder::class),
+                    $app->make(TimeObservationBuilder::class),
+                    $app->make(StructureObservationBuilder::class),
+                    $app->make(DefendersObservationBuilder::class),
+                    $app->make(PremiumObservationBuilder::class),
+                    $app->make(TodaysBehaviourObservationBuilder::class),
                 ],
             ),
         );
 
         $this->app->bind(
-            \App\Domain\Analyst\Evidence\Contracts\StalenessWatch::class,
-            \App\Domain\Analyst\Evidence\Services\StalenessEvaluator::class,
+            StalenessWatch::class,
+            StalenessEvaluator::class,
+        );
+
+        // Market Detail page — one context, resolved once per request. The resolver is `scoped` so
+        // its memo + pinned "now" live for the request: every card shares the identical context
+        // (one expiry, one capture), and the ~dozen resolve() calls a full render makes collapse to
+        // one warehouse resolution per instrument. The read models are `scoped` + self-memoizing so
+        // the leaf tree (Price / Option / Liquidity) runs once even though Evidence, Summary and
+        // Opportunity each compose it — see docs/architecture/MARKET_CONTEXT.md.
+        foreach ([
+            MarketContextResolver::class,
+            PriceStructureReadModel::class,
+            OptionStructureReadModel::class,
+            LiquidityCardReadModel::class,
+            MarketEvidenceReadModel::class,
+            MarketSummaryReadModel::class,
+            ChartReadModel::class,
+        ] as $scoped) {
+            $this->app->scoped($scoped);
+        }
+
+        // Market Detail chart (Sprint 8) — the overlay registry ships EMPTY. Add a
+        // ChartOverlayProvider to this list and it renders; nothing else on the chart path changes.
+        // See docs/architecture/CHART_ARCHITECTURE.md.
+        $this->app->singleton(
+            ChartOverlayRegistry::class,
+            fn () => new ChartOverlayRegistry([
+                // Sprint 9+: Price Structure, Liquidity, Option Walls, Trade Markers, Replay,
+                // Journal, Risk, AI annotations each register here as one provider.
+            ]),
         );
     }
 
@@ -373,9 +486,9 @@ class DomainServiceProvider extends ServiceProvider
         StrategyExecution::observe(StrategyExecutionObserver::class);
 
         // Strategy Library V2 — only super admins manage learning assets; everyone views published ones.
-        \Illuminate\Support\Facades\Gate::define(
+        Gate::define(
             'manage-learning-assets',
-            [\App\Domain\Validation\Library\Learning\LearningAssetPolicy::class, 'manage'],
+            [LearningAssetPolicy::class, 'manage'],
         );
     }
 }
