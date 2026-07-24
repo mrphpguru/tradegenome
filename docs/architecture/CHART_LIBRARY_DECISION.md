@@ -8,11 +8,61 @@
 
 ## Decision
 
-**Use TradingView Lightweight Charts (Apache-2.0).** It is already a project dependency
-(`lightweight-charts@^4.2.3`), already integrated in two surfaces (MD-4 Price Terminal, the
-Liquidity chart modal), and — critically — its v4 primitives API gives us the custom-rendering
-headroom every planned overlay needs, with no licensing friction. The alternatives were rejected for
-concrete reasons below, not by default.
+**Use TradingView Lightweight Charts (Apache-2.0).** A project dependency since v4, now on
+`lightweight-charts@^5.2.0` (migrated 2026-07-24), integrated across three surfaces (MD-4 Price
+Terminal, the SMC Structure Validator, and the Market Detail chart) — and, critically, its primitives
+API gives us the custom-rendering headroom every planned overlay needs, with no licensing friction.
+The alternatives were rejected for concrete reasons below, not by default.
+
+## FROZEN — permanent chart engine (2026-07-24)
+
+Re-validated at the 3-year horizon (the freeze review below) and **frozen as TradeGenome's permanent
+chart rendering engine at Lightweight Charts v5** (on v5.2.0 as of 2026-07-24, migration complete).
+This is a platform decision, not an implementation convenience: no alternative beats it on the axis
+that actually decides a visual-analysis platform — *Apache-2.0 licensing + a custom-primitive API +
+native multi-pane + finance-native ergonomics, in a library we already ship*. The engine is not to be
+swapped, nor the major version revisited, without a recorded reversal against the Revisit Triggers at
+the bottom.
+
+**Two consequences of the freeze:**
+
+1. **v5 adopted — migration DONE (2026-07-24).** v5 makes **panes first-class**
+   (`addSeries`/`addCustomSeries` on `IPaneApi`; add / move / resize / remove panes), the exact seam
+   our reserved `PaneOverlaySet` concept anticipated (IV pane, OI-by-strike histogram, RSI, cumulative
+   delta) — on v4 a hack, on v5 a supported branch, so the pane-overlay prerequisite is now satisfied.
+   The migration was a **dedicated refactor with zero new features** — 3 JS files, 11 call sites:
+   `addCandlestickSeries`/`addHistogramSeries` → `addSeries(CandlestickSeries|HistogramSeries, …)`,
+   `series.setMarkers()` → the `createSeriesMarkers(series, …)` primitive; `series.createPriceLine()`
+   (our Option Walls path), price scales, time scale and chart options **unchanged**. No data-model
+   change. Verified: Vite resolves all v5 named exports, 23 chart-feeding server tests green, API
+   deltas match the official v4→v5 guide, and the **full visual smoke passed on 2026-07-25** across
+   all three surfaces (Market Detail, Price Terminal, Structure Validator) — candles, volume,
+   IST axis, crosshair, zoom/pan/resize, Option-Wall price lines (`createPriceLine`) and structure
+   markers (`createSeriesMarkers`) all render with a clean console. The smoke caught one real
+   v5-surfaced defect — the live-poll `upsert` called `series.update()` with out-of-order bars
+   ("Cannot update oldest data") every 15s — now fixed in `resources/js/market-detail-chart.js`
+   (guard against updating a bar older than the last drawn bar). **Migration DONE and smoke-verified;
+   the v5 freeze is FINALIZED.**
+2. **The one binding licence condition — attribution.** Apache-2.0 is free and redistributable, but
+   the licence additionally requires attribution: either keep the built-in `attributionLogo` (a small
+   tradingview.com link on the main pane, **on by default**), **or** add the NOTICE text + a
+   tradingview.com link elsewhere on the page. This is a link, not a per-seat cost — accepted as a
+   condition of the freeze. Do not strip the logo without providing the alternative link, or we fall
+   out of licence compliance.
+
+### Freeze review — the seven criteria at the 3-year horizon
+
+| Criterion | Verdict | Evidence / caveat |
+|---|---|---|
+| Performance at scale | ✅ | Canvas, built for streaming tape; 10k+ bars smooth. We show a few hundred–~1000 (own windowing: `LOOKBACK_DAYS` + `MAX_BARS`). Canvas-2D not WebGL — irrelevant at our visible-bar counts. |
+| Custom overlays | ✅ (partly proven) | `ISeriesPrimitive`/pane-primitive API expresses lines, markers, zones, segments. Lines + markers proven in Sprint 9; **zones/segments still to be exercised** (the one open part of the headroom claim → Sprint 10 Price Structure). |
+| Replay | ✅ | No built-in replay UI (that's the heavyweight Charting Library) — but replay for us = truncated `setData` to T + a playhead line, which the library does trivially and our `ChartMode` already models. |
+| Multi-chart sync | ✅ | Crosshair + visible-range sync across instances is a documented pattern (`subscribeCrosshairMove`, `subscribeVisibleLogicalRangeChange`). And **v5 panes remove most of the need**: IV/OI/RSI panes share one chart's time axis natively; only multi-*instrument* comparison needs cross-chart sync. |
+| Mobile | ✅ | Canvas touch (pinch/scroll) + responsive `autoSize`/ResizeObserver (already used). Per-primitive tap hit-testing we build via `subscribeClick` + the primitive `id`/`meta` seam. |
+| Licensing | ✅ | Apache-2.0, self-hosted, redistributable — the decisive axis vs the proprietary/commercial alternatives — subject to the attribution condition above. |
+| Architectural limits | ✅ (fit) | It is a *rendering* library, not an analysis suite — correct: our moat is our engines drawn on a canvas we control. No built-in drawing-tools UX (build via primitives if ever needed); canvas-2D ceiling far above our use. |
+
+**Verdict: PASS on all seven.** Freeze confirmed.
 
 ## What TradeGenome actually needs
 
@@ -85,9 +135,22 @@ two-point segments (see `CHART_ARCHITECTURE.md`). Lightweight Charts covers them
 That means every named future overlay is expressible without leaving the library — the decisive
 factor, and why this is an architecture decision rather than a cosmetic one.
 
+## Validation (Sprint 9)
+
+The primitives-API bet was **proven** in Sprint 9: the Option Walls overlay renders via
+`series.createPriceLine()` end to end (MarketContext → provider → registry → read model → Livewire →
+JS), and the marker path (`series.setMarkers()`) is wired alongside it. Two of the four primitives are
+now live in production code with zero library friction. `zones` and `segments` (the v4
+`ISeriesPrimitive` pane-primitive work) remain unexercised until the first overlay needs them — that
+is the one part of the headroom claim still to be demonstrated, and the trigger to re-check
+KLineCharts if it disappoints. Lines + markers required no workarounds.
+
 ## Revisit triggers
 
-Reopen this decision only if: (a) an overlay needs rendering the primitives API genuinely cannot
-express (→ evaluate KLineCharts, then custom canvas for that layer); (b) we need a full built-in
-drawing-tool UX for users (→ re-evaluate the Charting Library under its license); or (c) Lightweight
-Charts' maintenance stalls. None apply today.
+The engine is **frozen** — reopening requires a recorded reversal against one of these, not a
+preference. Reopen only if: (a) an overlay needs rendering the primitives API genuinely cannot express
+(→ evaluate KLineCharts, then custom canvas for that layer); (b) the product pivots from
+"our engines drawn on a chart" to a **generic trading terminal** where TradingView's built-in
+indicator/drawing/replay suite would outweigh our own engines (→ re-evaluate the proprietary Charting
+Library under its licence); (c) the attribution terms change materially (→ re-check licence
+compliance); or (d) Lightweight Charts' maintenance stalls. None apply today.

@@ -9,6 +9,7 @@ namespace App\Domain\MarketData\Chart\Overlays\Primitives;
  */
 final readonly class OverlayZone
 {
+    /** @param array<string, mixed> $meta domain payload for interaction/tooltip — never for rendering */
     public function __construct(
         public float $priceHigh,
         public float $priceLow,
@@ -16,6 +17,8 @@ final readonly class OverlayZone
         public ?int $timeTo = null,     // epoch seconds — null = to the right edge
         public ?string $color = null,
         public ?string $label = null,
+        public ?string $id = null,
+        public array $meta = [],
     ) {}
 
     public function toArray(): array
@@ -27,6 +30,8 @@ final readonly class OverlayZone
             'timeTo' => $this->timeTo,
             'color' => $this->color,
             'label' => $this->label,
+            'id' => $this->id,
+            'meta' => $this->meta,
         ];
     }
 }

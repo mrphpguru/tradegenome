@@ -1,19 +1,36 @@
-// Alpine factory for the Market Detail chart (Sprint 8 foundation).
+// Alpine factory for the Market Detail chart.
 //
-// Candles only. The overlay pipeline is wired end to end — the server sends an `overlays` array on
-// every payload and `renderOverlays()` iterates it — but no overlay provider is registered yet, so
-// it is always empty. A future overlay (Price Structure, Liquidity, Option Walls, …) becomes a
-// server-side ChartOverlayProvider; the branches below draw its primitives with zero changes here.
+// Sprint 8 shipped candles + an inert overlay pipeline. Sprint 9 makes the pipeline REAL: the server
+// sends an `overlays` array (see ChartOverlayRegistry) and `renderOverlays()` draws each layer's
+// primitives. Option Walls — the first overlay — emits horizontal `lines`; the line + marker branches
+// below are live, so any future line/marker overlay renders with zero change here. Zones and segments
+// still await the lightweight-charts v5 pane-primitive work (their own sprint).
+//
+// The axis is pinned to IST (Asia/Kolkata) so session boundaries (09:15 / 15:30) read correctly for
+// every viewer regardless of their own timezone — the bars remain UTC epoch seconds on the wire.
 //
 // lightweight-charts is dynamically imported so its ~45kb chunk loads only on pages with a chart.
 // Alpine auto-calls init(); the blade must NOT also add x-init="init()".
+
+const IST = 'Asia/Kolkata';
+const istTime = new Intl.DateTimeFormat('en-GB', { timeZone: IST, hour12: false, hour: '2-digit', minute: '2-digit' });
+const istDate = new Intl.DateTimeFormat('en-GB', { timeZone: IST, day: '2-digit', month: 'short' });
+const istStamp = new Intl.DateTimeFormat('en-GB', { timeZone: IST, day: '2-digit', month: 'short', hour12: false, hour: '2-digit', minute: '2-digit' });
+
+// lightweight-charts LineStyle enum values.
+const LINE_STYLE = { solid: 0, dotted: 1, dashed: 2 };
+
 window.marketDetailChart = function (initial) {
     return {
         chart: null,
         candle: null,
         vol: null,
+        markers: null,           // v5 series-markers primitive (createSeriesMarkers)
+        lastTime: null,          // newest bar time on the chart — guards out-of-order live updates
         cleanups: [],
-        overlayHandles: [],
+        priceLines: [],          // live createPriceLine handles, cleared on every redraw
+        overlaySets: [],         // last overlays received — retained so a toggle can redraw
+        layers: [],              // legend model: [{ key, title, visible, interactive }]
         instrument: (initial && initial.instrument) || '',
         hasData: !!(initial && initial.hasData),
 
@@ -27,7 +44,7 @@ window.marketDetailChart = function (initial) {
                 console.error('[market-chart] lightweight-charts failed to load', e);
                 return;
             }
-            const { createChart } = LWC;
+            const { createChart, CandlestickSeries, HistogramSeries, createSeriesMarkers } = LWC;
             const el = this.$refs.chart;
             const c = this.palette();
 
@@ -41,18 +58,33 @@ window.marketDetailChart = function (initial) {
                 },
                 grid: { vertLines: { color: c.grid }, horzLines: { color: c.grid } },
                 rightPriceScale: { borderColor: c.border },
-                timeScale: { borderColor: c.border, timeVisible: true, secondsVisible: false },
+                // IST-pinned time axis + crosshair label. Bars are UTC epoch seconds; we format in
+                // Asia/Kolkata so the axis matches Indian session hours for every viewer.
+                timeScale: {
+                    borderColor: c.border,
+                    timeVisible: true,
+                    secondsVisible: false,
+                    tickMarkFormatter: (t, tickType) => (tickType <= 2
+                        ? istDate.format(new Date(t * 1000))
+                        : istTime.format(new Date(t * 1000))),
+                },
+                localization: {
+                    timeFormatter: (t) => istStamp.format(new Date(t * 1000)) + ' IST',
+                },
                 crosshair: { mode: 0 },
             });
 
-            this.candle = this.chart.addCandlestickSeries({
+            this.candle = this.chart.addSeries(CandlestickSeries, {
                 upColor: '#16a34a', downColor: '#dc2626',
                 borderUpColor: '#16a34a', borderDownColor: '#dc2626',
                 wickUpColor: '#16a34a', wickDownColor: '#dc2626',
             });
 
-            this.vol = this.chart.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: '' });
+            this.vol = this.chart.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: '' });
             this.vol.priceScale().applyOptions({ scaleMargins: { top: 0.85, bottom: 0 } });
+
+            // v5: markers are a series primitive, not a series method. Create once; update via setMarkers().
+            this.markers = createSeriesMarkers(this.candle, []);
 
             this.draw(initial, true);
 
@@ -71,36 +103,100 @@ window.marketDetailChart = function (initial) {
         draw(d, fit) {
             if (!d || !this.candle) return;
             this.hasData = d.hasData !== undefined ? !!d.hasData : (Array.isArray(d.bars) && d.bars.length > 0);
-            this.candle.setData(d.bars || []);
+            const bars = d.bars || [];
+            this.candle.setData(bars);
             this.vol.setData(d.volume || []);
-            this.renderOverlays(d.overlays || []);
+            this.lastTime = d.lastBarTime ?? (bars.length ? bars[bars.length - 1].time : null);
+            this.applyOverlays(d.overlays || []);
             if (fit) this.chart.timeScale().fitContent();
         },
 
-        // Live tail upsert — never resets the zoom/scroll the user set.
+        // Live tail upsert — never resets the zoom/scroll the user set. Only bars at/after the last
+        // drawn bar are applied: lightweight-charts v5's series.update() THROWS on an older time
+        // ("Cannot update oldest data"), and the tail deliberately carries a few trailing (already
+        // drawn) bars, so the historical ones must be skipped rather than replayed.
         upsert(tail) {
             if (!tail || !this.candle) return;
-            (tail.bars || []).forEach((b) => this.candle.update(b));
-            (tail.volume || []).forEach((v) => this.vol.update(v));
+            const floor = this.lastTime ?? -Infinity;
+            let newest = floor;
+            (tail.bars || []).forEach((b) => {
+                if (b.time < floor) return;          // older than the last bar — v5 would throw
+                this.candle.update(b);
+                if (b.time > newest) newest = b.time;
+            });
+            (tail.volume || []).forEach((v) => {
+                if (v.time < floor) return;
+                this.vol.update(v);
+            });
+            if (newest !== -Infinity) this.lastTime = newest;
             if ((tail.bars || []).length) this.hasData = true;
-            this.renderOverlays(tail.overlays || []);
+            this.applyOverlays(tail.overlays || []);
         },
 
-        // The overlay seam. Empty in Sprint 8. Each set carries lines / markers / zones / segments;
-        // the draw calls are stubbed per kind so a registered provider renders with no change here.
-        renderOverlays(sets) {
-            this.overlayHandles.forEach((h) => { try { h.remove && h.remove(); } catch (e) { /* noop */ } });
-            this.overlayHandles = [];
-            if (!Array.isArray(sets) || sets.length === 0) return;
+        // Ingest a fresh overlays payload: keep any visibility the user toggled, rebuild the legend,
+        // then draw. Called on first paint, timeframe switch and every live tick.
+        applyOverlays(sets) {
+            const prev = {};
+            this.layers.forEach((l) => { prev[l.key] = l.visible; });
 
-            for (const set of sets) {
-                if (!set || set.visible === false) continue;
-                // lines  → this.candle.createPriceLine({ price, title, color, lineStyle })
-                // markers→ collect then this.candle.setMarkers([...])
-                // zones  → shaded box primitive
-                // segments → two-point line primitive
-                // Implemented per overlay in Sprint 9+; intentionally inert now.
+            this.overlaySets = Array.isArray(sets) ? sets : [];
+            this.layers = this.overlaySets.map((s) => ({
+                key: s.key,
+                title: s.title,
+                visible: prev[s.key] !== undefined ? prev[s.key] : (s.visible !== false),
+                interactive: !!(s.capabilities && s.capabilities.supportsInteraction),
+            }));
+
+            this.renderOverlays();
+        },
+
+        // Draw the retained overlay sets, honouring the legend's per-layer visibility. Idempotent:
+        // clears prior handles first, so it is safe to call on every tick and every toggle.
+        renderOverlays() {
+            this.priceLines.forEach((h) => { try { this.candle.removePriceLine(h); } catch (e) { /* noop */ } });
+            this.priceLines = [];
+            const markers = [];
+
+            const visible = {};
+            this.layers.forEach((l) => { visible[l.key] = l.visible; });
+
+            for (const set of this.overlaySets) {
+                if (!set || visible[set.key] === false) continue;
+
+                (set.lines || []).forEach((ln) => {
+                    this.priceLines.push(this.candle.createPriceLine({
+                        price: ln.price,
+                        color: ln.color || '#64748b',
+                        lineWidth: ln.width || 1,
+                        lineStyle: LINE_STYLE[ln.style] ?? 0,
+                        axisLabelVisible: true,
+                        title: ln.label || '',
+                    }));
+                });
+
+                (set.markers || []).forEach((m) => {
+                    markers.push({
+                        time: m.time,
+                        position: m.position || 'aboveBar',
+                        shape: m.shape || 'circle',
+                        color: m.color || '#64748b',
+                        text: m.text || '',
+                    });
+                });
+
+                // zones + segments → lightweight-charts v5 pane primitives (ISeriesPrimitive).
+                // Deliberately not drawn yet — the overlays that need them land in a later sprint.
             }
+
+            // setMarkers replaces the full set each call, which is exactly the redraw semantics we want.
+            this.markers.setMarkers(markers.sort((a, b) => a.time - b.time));
+        },
+
+        // Legend interaction — flip a layer's visibility and redraw without refetching anything.
+        toggleLayer(key) {
+            const layer = this.layers.find((l) => l.key === key);
+            if (layer) layer.visible = !layer.visible;
+            this.renderOverlays();
         },
 
         palette() {

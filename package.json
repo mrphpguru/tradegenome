@@ -17,6 +17,6 @@
     },
     "dependencies": {
         "@fortawesome/fontawesome-free": "^6.7.2",
-        "lightweight-charts": "^4.2.3"
+        "lightweight-charts": "^5.2.0"
     }
 }

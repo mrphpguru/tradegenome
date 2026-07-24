@@ -7,7 +7,7 @@ window.structureValidator = function (initial) {
         loading: false, counts: {},
 
         async init() {
-            const { createChart } = await import('lightweight-charts');
+            const { createChart, CandlestickSeries, createSeriesMarkers } = await import('lightweight-charts');
             const el = this.$refs.chart;
 
             this.chart = createChart(el, {
@@ -18,10 +18,12 @@ window.structureValidator = function (initial) {
                 timeScale: { borderColor: '#334155', timeVisible: true, secondsVisible: false },
                 crosshair: { mode: 0 },
             });
-            this.candle = this.chart.addCandlestickSeries({
+            this.candle = this.chart.addSeries(CandlestickSeries, {
                 upColor: '#22c55e', downColor: '#ef4444', borderUpColor: '#22c55e',
                 borderDownColor: '#ef4444', wickUpColor: '#22c55e', wickDownColor: '#ef4444',
             });
+            // v5: markers are a series primitive, not a series method. Create once; update via setMarkers().
+            this.markers = createSeriesMarkers(this.candle, []);
 
             // Canvas overlay for zone boxes, positioned over the chart.
             this.canvas = document.createElement('canvas');
@@ -43,7 +45,7 @@ window.structureValidator = function (initial) {
             this.loading = false;
 
             this.candle.setData(d.candles || []);
-            this.candle.setMarkers((d.markers || []).map(m => ({ time: m.time, position: m.position, shape: m.shape, color: m.color, text: m.text })));
+            this.markers.setMarkers((d.markers || []).map(m => ({ time: m.time, position: m.position, shape: m.shape, color: m.color, text: m.text })));
             this.zones = d.zones || [];
             this.counts = (d.markers || []).length + ' markers · ' + (d.zones || []).length + ' zones · ' + (d.candles || []).length + ' bars';
             this.chart.timeScale().fitContent();
