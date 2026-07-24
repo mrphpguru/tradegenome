@@ -6,6 +6,7 @@ use App\Domain\MarketData\Context\MarketContextResolver;
 use App\Domain\MarketData\Greeks\OptionGreeksCalculator;
 use App\Domain\MarketData\Models\OptionChainCapture;
 use App\Domain\MarketData\OptionStructure\DTOs\OptionStructureRead;
+use App\Domain\MarketData\OptionStructure\DTOs\OptionWallLevels;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -35,6 +36,43 @@ final class OptionStructureReadModel
     public function for(string $symbol, ?string $expiry = null): OptionStructureRead
     {
         return $this->memo[strtoupper(trim($symbol)).'|'.($expiry ?? '')] ??= $this->compute($symbol, $expiry);
+    }
+
+    /** @var array<string, OptionWallLevels> request-lived memo for the raw wall levels */
+    private array $wallMemo = [];
+
+    /**
+     * The raw numeric wall levels for the chart's Option Walls overlay. Reads the SAME
+     * context-scoped facts as {@see for()} (same MarketContextResolver, same `latestFacts()` query),
+     * so the overlay's lines and the card's strings can never describe different contracts. Returns
+     * an empty value object when the context is unresolved or no wall facts exist.
+     */
+    public function walls(string $symbol, ?string $expiry = null): OptionWallLevels
+    {
+        return $this->wallMemo[strtoupper(trim($symbol)).'|'.($expiry ?? '')] ??= $this->computeWalls($symbol, $expiry);
+    }
+
+    private function computeWalls(string $symbol, ?string $expiry): OptionWallLevels
+    {
+        $ctx = $this->context->resolve($symbol, $expiry);
+        if ($ctx === null) {
+            return OptionWallLevels::empty();
+        }
+
+        $facts = $this->latestFacts($ctx->instrument, $ctx->expiry);
+        $call = $facts['option.call_wall'] ?? null;
+        $put = $facts['option.put_wall'] ?? null;
+        $maxPain = $facts['option.max_pain'] ?? null;
+
+        return new OptionWallLevels(
+            callWallPrice: $call['price'] ?? null,
+            callWallOi: isset($call['attributes']['oi']) ? (int) $call['attributes']['oi'] : null,
+            callWallIntent: $call['attributes']['intent'] ?? null,
+            putWallPrice: $put['price'] ?? null,
+            putWallOi: isset($put['attributes']['oi']) ? (int) $put['attributes']['oi'] : null,
+            putWallIntent: $put['attributes']['intent'] ?? null,
+            maxPainPrice: $maxPain['price'] ?? null,
+        );
     }
 
     private function compute(string $symbol, ?string $expiry): OptionStructureRead

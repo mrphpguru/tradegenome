@@ -57,6 +57,7 @@ use App\Domain\MarketData\Acquisition\Services\CandleWriter;
 use App\Domain\MarketData\Bhavcopy\BhavcopyDownloader;
 use App\Domain\MarketData\Bhavcopy\HttpBhavcopyDownloader;
 use App\Domain\MarketData\Chart\Overlays\ChartOverlayRegistry;
+use App\Domain\MarketData\Chart\Overlays\Providers\OptionWallsOverlayProvider;
 use App\Domain\MarketData\Chart\Query\ChartReadModel;
 use App\Domain\MarketData\Context\MarketContextResolver;
 use App\Domain\MarketData\Contracts\CommentaryEngine;
@@ -467,14 +468,18 @@ class DomainServiceProvider extends ServiceProvider
             $this->app->scoped($scoped);
         }
 
-        // Market Detail chart (Sprint 8) — the overlay registry ships EMPTY. Add a
-        // ChartOverlayProvider to this list and it renders; nothing else on the chart path changes.
-        // See docs/architecture/CHART_ARCHITECTURE.md.
-        $this->app->singleton(
+        // Market Detail chart — the overlay registry. Adding a ChartOverlayProvider to this list is
+        // the ENTIRE wiring surface for a new overlay; nothing else on the chart path changes.
+        // Bound `scoped` (NOT singleton): its providers inject the request-scoped read models
+        // (OptionStructureReadModel etc.), so the registry must share the request lifetime or it
+        // would pin a stale read model + memo across requests under a persistent container.
+        // See docs/architecture/CHART_ARCHITECTURE.md and MARKET_CONTEXT.md §4.
+        $this->app->scoped(
             ChartOverlayRegistry::class,
-            fn () => new ChartOverlayRegistry([
-                // Sprint 9+: Price Structure, Liquidity, Option Walls, Trade Markers, Replay,
-                // Journal, Risk, AI annotations each register here as one provider.
+            fn ($app) => new ChartOverlayRegistry([
+                // Sprint 9: Option Walls — the first live overlay, validating the seam end to end.
+                $app->make(OptionWallsOverlayProvider::class),
+                // Sprint 10+: Price Structure, Liquidity, Trade Markers, Journal, Risk, AI annotations.
             ]),
         );
     }

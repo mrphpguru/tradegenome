@@ -52,9 +52,15 @@ interface ChartOverlayProvider {
     public function key(): string;          // 'price-structure' — layer id + toggle key
     public function title(): string;        // 'Price Structure'
     public function defaultVisible(): bool;
+    public function cadence(): OverlayCadence;            // Sprint 9 — how often its data changes
+    public function capabilities(): OverlayCapabilities;  // Sprint 9 — replay/interaction/live/export/mobile
     public function collect(MarketContext $context, ChartWindow $window): OverlaySet;
 }
 ```
+
+The registry stamps `cadence`, `capabilities` and `defaultVisible` onto each emitted layer, so the
+client and future chart modes drive behaviour from that metadata rather than per-layer code. These
+two methods were added in Sprint 9 (see §"Sprint 9 — Architecture Validation").
 
 It reads its own engine (Price Structure, Liquidity, Option Structure, …) **scoped to the shared
 context and the visible window**, and returns an `OverlaySet` built from four drawing primitives.
@@ -84,6 +90,12 @@ Four primitives cover every named overlay (`app/Domain/MarketData/Chart/Overlays
 
 A provider returns an `OverlaySet { key, title, visible, lines[], markers[], zones[], segments[] }`.
 The registry drops empty sets, so the client only receives layers with something to draw.
+
+Every primitive also carries an optional **`id`** and **`meta`** (Sprint 9): `id` is stable within
+its layer so the client can correlate a click/hover back to the exact primitive, and `meta` is the
+domain payload (e.g. a wall's OI and writer intent) an interaction or tooltip surfaces — the renderer
+never reads `meta`, it only forwards it. This is what makes overlays *interactive* later without
+re-plumbing; a decorative primitive omits both.
 
 ### The eight future overlays → primitives
 
@@ -117,14 +129,23 @@ None are implemented in Sprint 8 — this table is the build map for Sprint 9+.
 app/Domain/MarketData/Chart/
   Query/ChartReadModel.php              resolve context → candles → overlays → ChartRead
   DTOs/ChartRead.php                    the payload (bars, volume, overlays, tail())
-  DTOs/ChartWindow.php                  instrument + timeframe + [from,to] handed to overlays
-  Contracts/ChartOverlayProvider.php    the extension interface
-  Overlays/ChartOverlayRegistry.php     ordered providers (EMPTY in v1)
-  Overlays/OverlaySet.php               one overlay's contribution
-  Overlays/Primitives/{OverlayLine,OverlayMarker,OverlayZone,OverlaySegment}.php
+  DTOs/ChartWindow.php                  instrument + timeframe + [from,to] + mode, handed to overlays
+  Enums/ChartMode.php                   Sprint 9 — Live | Replay | Historical (reserved)
+  Enums/OverlayCadence.php              Sprint 9 — static | per_bar | per_capture | live
+  Contracts/ChartOverlayProvider.php    the price-overlay extension interface
+  Contracts/ChartPaneOverlayProvider.php  Sprint 9 — RESERVED pane-overlay sibling (unwired)
+  Overlays/ChartOverlayRegistry.php     ordered providers (Option Walls registered in Sprint 9)
+  Overlays/OverlaySet.php               one price-overlay's contribution
+  Overlays/OverlayCapabilities.php      Sprint 9 — replay/interaction/live/export/mobile flags
+  Overlays/PaneOverlaySet.php           Sprint 9 — RESERVED pane-overlay return type
+  Overlays/Primitives/{OverlayLine,OverlayMarker,OverlayZone,OverlaySegment}.php   (+ id + meta)
+  Overlays/Providers/OptionWallsOverlayProvider.php   Sprint 9 — the first live overlay
+app/Domain/MarketData/OptionStructure/
+  Query/OptionStructureReadModel.php    ::walls() — raw wall levels for the overlay (same facts as the card)
+  DTOs/OptionWallLevels.php             raw numeric call/put/max-pain levels
 app/Livewire/Market/Detail/MarketChart.php
-resources/views/livewire/market/detail/market-chart.blade.php
-resources/js/market-detail-chart.js
+resources/views/livewire/market/detail/market-chart.blade.php   (+ overlay legend/toggle)
+resources/js/market-detail-chart.js                             (+ line/marker render, IST axis)
 ```
 
 ## 6 · Rules for future development
@@ -140,14 +161,86 @@ resources/js/market-detail-chart.js
 4. **Candles come only from `MarketDataProvider`.** No broker API in the chart path.
 5. **No fabricated bars.** Empty warehouse → honest "Collecting price data…", never invented candles.
 
-## 7 · Known limitations (Sprint 8, deliberate)
+## 7 · Known limitations (deliberate)
 
-- **No overlays** — registry is empty by design; the eight layers are Sprint 9+.
+- **One overlay** — Option Walls only (Sprint 9), to validate the seam. Price Structure, Liquidity,
+  Trade Markers, Journal, Risk and AI annotations are Sprint 10+.
 - **Poll payload** — the live poll re-renders the component, so the base `ChartRead` is re-embedded
   each cycle even though the JS only consumes the dispatched tail. Acceptable for the foundation;
   optimise later by splitting the initial-embed from the poll (e.g. embed once, poll dispatches tail
-  only) if payload size warrants it.
-- **Timezone** — bar times are UTC epoch seconds (matching the existing Price Terminal / Liquidity
-  chart convention); intraday axis renders in the viewer's locale. An IST-pinned axis is a later
-  refinement, applied uniformly across all charts.
-- **No drawing tools / indicators / replay** — out of scope; replay arrives as an overlay provider.
+  only) if payload size warrants it. The **overlay cadence** metadata (§Sprint 9) is the hook for
+  recomputing only live layers per tick — declared now, not yet exploited.
+- **Zones + segments not drawn yet** — the JS renders `lines` and `markers` (built-in
+  lightweight-charts calls); `zones` and `segments` need the v4 `ISeriesPrimitive` pane-primitive
+  work and land with the first overlay that needs them (Price Structure / Liquidity).
+- **No drawing tools / indicators / replay** — out of scope. Replay is **not** an overlay; it is a
+  *chart mode* (§Sprint 9) that lands in its own sprint.
+
+## 8 · Sprint 9 — Architecture Validation
+
+Sprint 9 did two things: **strengthened the contracts** for a 3-year horizon, and **proved the seam**
+end to end with one real overlay (Option Walls). No feature overlays beyond Option Walls were built.
+
+### 8.1 Primitive identity + meta
+
+Every primitive (`OverlayLine/Marker/Zone/Segment`) gained optional `id` (stable within its layer) and
+`meta` (domain payload). This is the seam for **interaction** and, later, **user-drawn/persisted
+objects** — correlating a client click back to a domain object needs identity, and adding it after N
+overlays exist would be a rewrite. The renderer forwards `meta` untouched; it never renders from it.
+
+### 8.2 Chart Mode (replay is a mode, not an overlay)
+
+`ChartMode { Live, Replay, Historical }` (reserved; only `Live` is used). **Replay is structurally not
+an overlay**: overlays are pure `(context, window) → primitives` drawn *on top of* candles, whereas
+replay *controls the candles* — it sets the window's `to` to a playhead T and advances it. Because a
+mode sits **upstream** of overlays (it decides the `ChartWindow`), it could never be a
+`ChartOverlayProvider`. The mode rides on `ChartWindow.mode`; when replay is built, `ChartReadModel`
+produces the window with `to = T, mode = Replay`, and overlays that declare `supportsReplay` re-derive
+as of `to`. Naming this now prevents the wrong (overlay-shaped) replay implementation later.
+
+### 8.3 Pane overlays (reserved)
+
+`ChartPaneOverlayProvider` + `PaneOverlaySet` are a **reserved sibling** to price overlays — no
+implementations, not wired into `ChartOverlayRegistry`. A price overlay draws primitives *on the price
+pane*; a pane overlay owns *its own sub-pane with its own series* — the shape an OI-by-strike
+histogram, IV pane, RSI oscillator or cumulative-delta pane needs, none of which are expressible as
+line/marker/zone/segment. Reserving the branch now means those features slot into a named seam instead
+of being forced through the price primitives (or bolted on ad hoc). It gets its own registry and its
+own client render branch when built.
+
+### 8.4 Overlay cadence
+
+`OverlayCadence { Static, PerBar, PerCapture, Live }`, declared per provider. The live path will use it
+to recompute only the layers a given tick could have changed — a `Static` layer (trade markers,
+journal) is drawn once; `PerCapture` (option walls) refreshes on a new capture; `PerBar` (price
+structure) on a new candle. Without it, every open chart re-runs every overlay engine on every 15s
+poll. Declared and stamped onto the payload now; the per-tick optimisation is a later sprint.
+
+### 8.5 Overlay capabilities
+
+`OverlayCapabilities { supportsReplay, supportsInteraction, supportsLive, supportsExport, supportsMobile }`,
+declared per provider and stamped onto the layer. The client and future modes read these flags rather
+than hard-coding per-layer behaviour (mobile hides non-mobile layers, export omits non-export layers,
+replay skips layers that can't re-derive at T, only interactive layers accept clicks). A flag is a
+**capability, not a promise the feature exists** — `supportsReplay=false` on Option Walls is honest:
+the walls *could* be re-derived per historical capture, but that path isn't wired, so it declares false.
+
+### 8.6 IST-pinned axis
+
+The time axis and crosshair are now formatted in **Asia/Kolkata** (`tickMarkFormatter` +
+`localization.timeFormatter`), so session boundaries (09:15 / 15:30) read correctly for every viewer
+regardless of their own timezone. Bars stay UTC epoch seconds on the wire — only the *display* is
+pinned. Every overlay's time anchoring inherits this convention, which is why it was fixed before more
+overlays depend on it.
+
+### 8.7 Option Walls — the proof overlay
+
+`OptionWallsOverlayProvider` reads the call wall / put wall / max pain the Option Structure engine
+already stored, via `OptionStructureReadModel::walls()` — the **same context-scoped facts the Option
+Structure card reads**, so the wall on the chart *is* the wall in the card. It emits three
+`OverlayLine`s (each with `id` + `meta` = OI, intent), declares `PerCapture` cadence and
+interaction/live capabilities, and is registered with **one line** in `DomainServiceProvider`. It
+picks no expiry/capture of its own — it takes the shared `MarketContext` (front expiry), covered by
+`OptionWallsOverlayProviderTest::test_draws_the_front_expiry_not_an_arbitrary_captured_one`. This
+validated the full path: **MarketContext → provider → registry → ChartReadModel → Livewire → JS →
+chart**, including the client legend/toggle driven by the stamped `title` + `defaultVisible`.

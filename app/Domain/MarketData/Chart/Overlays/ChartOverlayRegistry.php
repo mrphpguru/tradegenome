@@ -25,7 +25,9 @@ final class ChartOverlayRegistry
 
     /**
      * Every registered overlay's primitives for the context + window, as JSON-ready arrays. Empty
-     * sets are dropped so the client only receives layers that actually have something to draw.
+     * sets are dropped so the client only receives layers that actually have something to draw. Each
+     * layer is stamped with the provider's declared metadata — `cadence`, `capabilities`,
+     * `defaultVisible` — so the client and future modes drive behaviour from data, not per-layer code.
      *
      * @return array<int, array<string, mixed>>
      */
@@ -35,7 +37,11 @@ final class ChartOverlayRegistry
         foreach ($this->providers as $provider) {
             $set = $provider->collect($context, $window);
             if (! $set->isEmpty()) {
-                $out[] = $set->toArray();
+                $out[] = $set->toArray() + [
+                    'cadence' => $provider->cadence()->value,
+                    'capabilities' => $provider->capabilities()->toArray(),
+                    'defaultVisible' => $provider->defaultVisible(),
+                ];
             }
         }
 

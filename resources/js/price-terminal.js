@@ -9,7 +9,7 @@ window.priceTerminal = function (initial) {
         ro: null,
 
         async init() {
-            const { createChart } = await import('lightweight-charts');
+            const { createChart, CandlestickSeries, HistogramSeries } = await import('lightweight-charts');
             const el = this.$refs.chart;
 
             this.chart = createChart(el, {
@@ -30,13 +30,13 @@ window.priceTerminal = function (initial) {
                 },
             });
 
-            this.candle = this.chart.addCandlestickSeries({
+            this.candle = this.chart.addSeries(CandlestickSeries, {
                 upColor: '#22c55e', downColor: '#ef4444',
                 borderUpColor: '#22c55e', borderDownColor: '#ef4444',
                 wickUpColor: '#22c55e', wickDownColor: '#ef4444',
             });
 
-            this.vol = this.chart.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: '' });
+            this.vol = this.chart.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: '' });
             this.vol.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
 
             this.ro = new ResizeObserver(() =>

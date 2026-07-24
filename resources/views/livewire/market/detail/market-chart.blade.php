@@ -21,6 +21,21 @@
             <div wire:ignore class="absolute inset-0" x-data="marketDetailChart(@js($chart->toArray()))">
                 <div x-ref="chart" class="h-full w-full"></div>
 
+                {{-- Overlay legend — one chip per registered layer. Proves the seam's metadata reaches
+                     the client: title + defaultVisible come from the provider; a chip toggles the
+                     layer (supportsInteraction) without refetching. Hidden until a layer exists. --}}
+                <div x-show="layers.length" x-cloak
+                     class="absolute left-2 top-2 flex flex-wrap gap-1.5">
+                    <template x-for="layer in layers" :key="layer.key">
+                        <button type="button" @click="toggleLayer(layer.key)"
+                            class="rounded-md border px-2 py-0.5 text-[11px] font-medium backdrop-blur transition"
+                            :class="layer.visible
+                                ? 'border-primary-300 bg-white/80 text-gray-700 dark:border-primary-500/40 dark:bg-gray-900/70 dark:text-gray-200'
+                                : 'border-gray-200 bg-white/40 text-gray-400 line-through dark:border-gray-700 dark:bg-gray-900/40 dark:text-gray-600'"
+                            x-text="layer.title"></button>
+                    </template>
+                </div>
+
                 {{-- Honest empty state — no invented candles while the warehouse has nothing. --}}
                 <div x-show="!hasData" x-cloak
                      class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1 bg-gray-50 text-center dark:bg-gray-800/40">

@@ -9,6 +9,7 @@ namespace App\Domain\MarketData\Chart\Overlays\Primitives;
  */
 final readonly class OverlayMarker
 {
+    /** @param array<string, mixed> $meta domain payload for interaction/tooltip — never for rendering */
     public function __construct(
         public int $time,                    // epoch seconds — the bar it attaches to
         public ?float $price = null,
@@ -16,6 +17,8 @@ final readonly class OverlayMarker
         public string $shape = 'circle',      // circle | arrowUp | arrowDown | square
         public ?string $color = null,
         public ?string $text = null,
+        public ?string $id = null,
+        public array $meta = [],
     ) {}
 
     public function toArray(): array
@@ -27,6 +30,8 @@ final readonly class OverlayMarker
             'shape' => $this->shape,
             'color' => $this->color,
             'text' => $this->text,
+            'id' => $this->id,
+            'meta' => $this->meta,
         ];
     }
 }
