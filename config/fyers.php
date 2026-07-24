@@ -13,4 +13,8 @@ return [
     // App OAuth credentials — for building the browser login URL.
     'client_id' => env('FYERS_API_ID', ''),
     'redirect_uri' => env('FYERS_REDIRECT_URL', env('FYERS_API_REDIRECT_URL', '')),
+
+    // Opt-in to the scheduled unattended TOTP login (fyers:connect before market open).
+    // Off by default so it never fires on hosts without Fyers configured.
+    'auto_login' => (bool) env('FYERS_AUTO_LOGIN', false),
 ];

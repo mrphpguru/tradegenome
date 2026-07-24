@@ -10,6 +10,7 @@ Run: uvicorn main:app --host 127.0.0.1 --port 8766
 from fastapi import FastAPI, Header, HTTPException, Query
 from fyers_apiv3 import fyersModel
 
+import auto_login
 import config
 import token_manager
 
@@ -88,16 +89,36 @@ def health():
     return {"ok": True, "service": "fyers-sidecar", "port": config.PORT}
 
 
+@app.post("/session/login")
+def session_login(x_sidecar_key: str | None = Header(default=None)):
+    """Unattended headless TOTP login — the daily hands-off path (no browser, no human).
+
+    Called by the scheduled `fyers:connect` before market open and by the Feed Status panel. Forces
+    a fresh mint via the TOTP flow (send_login_otp -> verify_otp -> verify_pin -> auth_code).
+    """
+    _auth(x_sidecar_key)
+    if not auto_login.can_login():
+        raise HTTPException(
+            status_code=400,
+            detail="TOTP login not configured — need FYERS_PIN + FYERS_TOTP_SECRET and FYERS_FY_ID (or a prior token)",
+        )
+    try:
+        auto_login.login()
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"fyers TOTP login failed: {e}")
+    return {"logged_in": True, "via": "totp", **token_manager.status()}
+
+
 @app.post("/session/activate")
 def session_activate(x_sidecar_key: str | None = Header(default=None)):
-    """Mint an access token from the stored auth code (or refresh) and report the new status.
+    """Mint an access token however it can — TOTP login, refresh, or a stored browser auth code.
 
-    Called by the admin Feed Status panel right after the owner completes the browser login: the
-    callback route has written authcode.json, and this turns it into a live token in one click.
+    Called by the admin Feed Status panel: if TOTP is configured this is fully hands-off; otherwise
+    it consumes the authcode.json the callback route wrote after a one-time browser login.
     """
     _auth(x_sidecar_key)
     try:
-        token_manager.access_token()  # bootstraps from authcode.json / refreshes as needed
+        token_manager.access_token(force=True)  # TOTP login / refresh / bootstrap as available
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
     return {"activated": True, **token_manager.status()}

@@ -40,10 +40,10 @@ class FeedStatus extends Component
     }
 
     /**
-     * The Fyers browser-login URL. Fyers requires a daily human 2FA login (SEBI) — refresh tokens
-     * and TOTP auto-login are both disabled — so this opens the OAuth page; the callback stores the
-     * code and Activate mints the token. This is the supported manual path, surfaced in the UI so it
-     * is one click rather than a terminal step.
+     * The Fyers browser-login URL — the manual FALLBACK path. The primary path is now unattended
+     * TOTP login (fyers:connect / the sidecar's /session/login), so this is only needed if TOTP is
+     * unavailable: it opens the OAuth page, the callback stores the code, and Activate mints the
+     * token. Surfaced in the UI so the fallback is one click rather than a terminal step.
      */
     public function getFyersAuthUrlProperty(): string
     {

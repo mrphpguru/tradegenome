@@ -21,7 +21,14 @@ def _clean(v: str | None) -> str:
 CLIENT_ID = _clean(os.getenv("FYERS_API_ID"))          # e.g. KTGM1PU3E3-100
 SECRET_ID = _clean(os.getenv("FYERS_API_SECRET") or os.getenv("FYERS_API_SECRECT_ID"))  # tolerate both the fixed and the original misspelled key
 REDIRECT_URI = _clean(os.getenv("FYERS_REDIRECT_URL") or os.getenv("FYERS_API_REDIRECT_URL"))
-PIN = _clean(os.getenv("FYERS_PIN"))                    # needed ONLY for unattended refresh
+PIN = _clean(os.getenv("FYERS_PIN"))                    # login PIN — required for unattended login/refresh
+
+# Unattended TOTP login (the SEBI-compliant daily path now that refresh tokens are discontinued).
+FY_ID = _clean(os.getenv("FYERS_FY_ID"))               # account login id; if blank, derived from a live token once and cached
+TOTP_SECRET = _clean(os.getenv("FYERS_TOTP_SECRET"))   # base32 2FA seed
+# Fyers' internal login host. Undocumented and has moved between api-t1/api-t2 historically, so it is
+# env-overridable — a wrong host is then a one-line .env fix, not a redeploy.
+VAGATOR_BASE = _clean(os.getenv("FYERS_VAGATOR_BASE")) or "https://api-t1.fyers.in/vagator/v2"
 
 # Sidecar's own HTTP surface — distinct from the Kotak sidecar (8765).
 HOST = _clean(os.getenv("FYERS_SIDECAR_HOST")) or "127.0.0.1"
