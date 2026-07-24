@@ -7,12 +7,17 @@
  |     php artisan forex:sync-candles --days=30
  */
 return [
-    // Gate the scheduled sync. Off by default so it never fires on a host without a TwelveData key.
+    // Gate the scheduled sync. Off by default so it never fires on a host without a provider key.
     'sync_enabled' => (bool) env('FOREX_SYNC_ENABLED', false),
 
-    'source'      => 'twelvedata',   // provenance stamped on every bar
+    // Default provider key (must be registered in ForexProviderRegistry). Multiple sources are
+    // supported exactly as the Indian side supports multiple brokers — add Yahoo etc. and switch
+    // here (or per-run via `forex:sync-candles --provider=yahoo`). The bar's `source` is stamped
+    // with the provider's own key, so each source's rows stay self-identifying.
+    'provider'    => env('FOREX_PROVIDER', 'twelvedata'),
+
     'segment'     => 'forex',        // the (non-Indian) segment label
-    'interval'    => '1min',         // TwelveData interval
+    'interval'    => '1min',         // provider interval (TwelveData: '1min'; a Yahoo adapter maps its own)
     'granularity' => 'm1',           // stored granularity (matches market_candles vocab)
 
     'backfill_days'       => (int) env('FOREX_BACKFILL_DAYS', 30),

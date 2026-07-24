@@ -48,6 +48,8 @@ use App\Domain\Execution\Repositories\Contracts\TradeLegRepository;
 use App\Domain\Execution\Repositories\Eloquent\EloquentExecutionGroupRepository;
 use App\Domain\Execution\Repositories\Eloquent\EloquentStrategyExecutionRepository;
 use App\Domain\Execution\Repositories\Eloquent\EloquentTradeLegRepository;
+use App\Domain\Forex\Providers\TwelveDataForexProvider;
+use App\Domain\Forex\Services\ForexProviderRegistry;
 use App\Domain\Journal\Repositories\Contracts\JournalEntryRepository;
 use App\Domain\Journal\Repositories\Eloquent\EloquentJournalEntryRepository;
 use App\Domain\MarketData\Acquisition\Providers\CsvCandleAcquisition;
@@ -364,6 +366,13 @@ class DomainServiceProvider extends ServiceProvider
         $this->app->singleton(CandleAcquisitionRegistry::class, fn ($app) => new CandleAcquisitionRegistry([
             $app->make(SmartApiCandleAcquisition::class),
             $app->make(CsvCandleAcquisition::class),
+        ]));
+
+        // Forex warehouse — provider registry (mirrors the Indian multi-broker seam). Adding a
+        // source (Yahoo Finance, a vendor) is one more entry here; the sync/command never change.
+        $this->app->singleton(ForexProviderRegistry::class, fn ($app) => new ForexProviderRegistry([
+            $app->make(TwelveDataForexProvider::class),
+            // $app->make(YahooFinanceForexProvider::class),
         ]));
 
         // Strategy Library (Strategy Factory) — the capability-provider registry that decides a
