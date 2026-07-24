@@ -19,7 +19,8 @@ use Illuminate\Support\Str;
 class ForexSyncCandlesCommand extends Command
 {
     protected $signature = 'forex:sync-candles
-        {--symbol=* : TwelveData symbol(s) to sync (defaults to config forex.symbols)}
+        {--symbol=* : Symbol(s) to sync (defaults to config forex.symbols)}
+        {--provider= : Provider key (defaults to config forex.provider, e.g. twelvedata|yahoo)}
         {--days= : Backfill this many days (overrides the incremental window)}
         {--minutes= : Incremental window in minutes (default forex.incremental_minutes)}';
 
@@ -37,6 +38,7 @@ class ForexSyncCandlesCommand extends Command
             return self::SUCCESS;
         }
 
+        $provider = $this->option('provider') ?: null;
         $to = CarbonImmutable::now('UTC');
         $days = $this->option('days');
         $minutes = $this->option('minutes');
@@ -46,8 +48,8 @@ class ForexSyncCandlesCommand extends Command
 
         foreach ($symbols as $symbol) {
             $instrument = $map[$symbol] ?? Str::upper(str_replace('/', '', $symbol));
-            $n = $sync->sync($symbol, $instrument, $from, $to);
-            $this->info(sprintf('%s → %s: %d bars', $symbol, $instrument, $n));
+            $n = $sync->sync($symbol, $instrument, $from, $to, $provider);
+            $this->info(sprintf('%s → %s (%s): %d bars', $symbol, $instrument, $provider ?? config('forex.provider'), $n));
         }
 
         return self::SUCCESS;

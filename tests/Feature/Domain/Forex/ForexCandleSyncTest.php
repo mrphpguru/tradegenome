@@ -4,6 +4,7 @@ namespace Tests\Feature\Domain\Forex;
 
 use App\Domain\Forex\Models\ForexCandle;
 use App\Domain\Forex\Services\ForexCandleSync;
+use App\Domain\Forex\Services\ForexProviderRegistry;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -69,6 +70,30 @@ class ForexCandleSyncTest extends TestCase
         app(ForexCandleSync::class)->sync('XAU/USD', 'XAUUSD', ...$window);
 
         $this->assertDatabaseCount('forex_candles', 2);
+    }
+
+    public function test_the_default_provider_is_registered_and_resolvable(): void
+    {
+        $registry = app(ForexProviderRegistry::class);
+
+        $this->assertContains('twelvedata', $registry->providers());
+        $this->assertSame('twelvedata', $registry->default()->provider());
+        $this->assertNull($registry->for('yahoo')); // not registered yet — added as one line later
+    }
+
+    public function test_an_unregistered_provider_override_throws(): void
+    {
+        $this->fakeTimeSeries();
+
+        $this->expectException(\InvalidArgumentException::class);
+
+        app(ForexCandleSync::class)->sync(
+            'XAU/USD',
+            'XAUUSD',
+            CarbonImmutable::parse('2026-07-24 09:00:00', 'UTC'),
+            CarbonImmutable::parse('2026-07-24 10:00:00', 'UTC'),
+            'yahoo',
+        );
     }
 
     public function test_no_api_key_writes_nothing(): void

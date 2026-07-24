@@ -3,11 +3,12 @@
 namespace App\Domain\Forex\Providers;
 
 use App\Domain\Dataset\DTOs\Bar;
+use App\Domain\Forex\Contracts\ForexCandleProvider;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Http;
 
 /**
- * Historical forex candles from TwelveData's /time_series endpoint (the existing
+ * TwelveData adapter for the forex warehouse — historical candles from /time_series (the existing
  * {@see \App\Domain\MarketData\Providers\TwelveDataQuoteProvider} only does /quote — left
  * untouched). Returns canonical {@see Bar} DTOs (UTC), so the forex store reuses the same bar
  * shape as the Indian warehouse.
@@ -16,9 +17,20 @@ use Illuminate\Support\Facades\Http;
  * sub-windows (~4,320 one-min bars < 5000). Overlaps are harmless — the writer upserts on the
  * identity key. No key, or an error/empty response, yields [] (caller treats as "not available").
  */
-final class TwelveDataForexProvider
+final class TwelveDataForexProvider implements ForexCandleProvider
 {
     private const MAX_BARS = 5000;
+
+    public function provider(): string
+    {
+        return 'twelvedata';
+    }
+
+    public function supports(string $symbol): bool
+    {
+        // TwelveData serves the pairs we configure; a bad symbol simply returns an empty window.
+        return $symbol !== '';
+    }
 
     /** @return array<int, Bar> ascending by ts */
     public function candles(string $symbol, string $interval, CarbonImmutable $from, CarbonImmutable $to): array
