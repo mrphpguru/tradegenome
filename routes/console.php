@@ -29,6 +29,15 @@ Schedule::command('kotak:connect')
     ->withoutOverlapping()
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
 
+// Forex (TwelveData) 1-min candle sync into the SEPARATE forex_candles warehouse. Free-tier safe
+// at 5-min cadence (~288 credits/day vs the 800/day cap). XAU/USD etc. per config/forex.php.
+// Gated by FOREX_SYNC_ENABLED. One-time backfill: `php artisan forex:sync-candles --days=30`.
+Schedule::command('forex:sync-candles')
+    ->weekdays()
+    ->everyFiveMinutes()
+    ->withoutOverlapping()
+    ->when(fn () => (bool) config('forex.sync_enabled'));
+
 // Fyers unattended login: Fyers discontinued refresh tokens (SEBI, 2026-04-01), so the access
 // token must be minted daily through a full login. The sidecar does this hands-off from the TOTP
 // seed (FYERS_TOTP_SECRET + FYERS_PIN) — mirrors kotak:connect. Opt-in via FYERS_AUTO_LOGIN so it
