@@ -29,6 +29,17 @@ Schedule::command('kotak:connect')
     ->withoutOverlapping()
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
 
+// Fyers unattended login: Fyers discontinued refresh tokens (SEBI, 2026-04-01), so the access
+// token must be minted daily through a full login. The sidecar does this hands-off from the TOTP
+// seed (FYERS_TOTP_SECRET + FYERS_PIN) — mirrors kotak:connect. Opt-in via FYERS_AUTO_LOGIN so it
+// never fires on hosts without Fyers configured.
+Schedule::command('fyers:connect')
+    ->weekdays()
+    ->dailyAt('08:40')
+    ->timezone('Asia/Kolkata')
+    ->withoutOverlapping()
+    ->when(fn () => (bool) config('fyers.auto_login'));
+
 // MSC-0 WS1 — warm every configured broker session (brokerfeed.providers) before the open.
 // Retrying + idempotent, so a cold boot where the sidecar isn't ready yet recovers on its own
 // instead of needing a manual second start. Also intended to be run by the boot supervisor.

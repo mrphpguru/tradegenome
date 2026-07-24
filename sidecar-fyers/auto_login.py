@@ -20,7 +20,6 @@ import requests
 import config
 import token_manager
 
-_VAGATOR = "https://api-t1.fyers.in/vagator/v2"
 _UA = {"User-Agent": "tradegenome-fyers-sidecar/1"}
 _FYID_CACHE = config.STORAGE / "fy_id.txt"
 
@@ -29,12 +28,17 @@ def _b64(s: str) -> str:
     return base64.b64encode(s.encode()).decode()
 
 
+def can_login() -> bool:
+    """Is unattended TOTP login even possible? (creds present + a resolvable fy_id.)"""
+    if not (config.PIN and config.TOTP_SECRET):
+        return False
+    return bool(config.FY_ID or _FYID_CACHE.exists() or config.TOKEN_FILE.exists())
+
+
 def fy_id() -> str:
     """The account login id — env, then cache, then derived from a live profile."""
-    import os
-    v = (os.getenv("FYERS_FY_ID") or "").strip()
-    if v:
-        return v
+    if config.FY_ID:
+        return config.FY_ID
     if _FYID_CACHE.exists():
         return _FYID_CACHE.read_text().strip()
     # Last resort: derive from a currently-valid token and cache it.
@@ -53,29 +57,27 @@ def login() -> dict:
     """Run the full TOTP login and return a fresh {access_token, refresh_token, minted_at}."""
     if not config.PIN:
         raise RuntimeError("FYERS_PIN not set")
-    import os
-    totp_secret = (os.getenv("FYERS_TOTP_SECRET") or "").strip()
-    if not totp_secret:
+    if not config.TOTP_SECRET:
         raise RuntimeError("FYERS_TOTP_SECRET not set")
 
     s = requests.Session()
     s.headers.update(_UA)
 
     # 1 · request login OTP for this fy_id
-    r = s.post(f"{_VAGATOR}/send_login_otp_v2", json={"fy_id": _b64(fy_id()), "app_id": "2"}, timeout=20)
+    r = s.post(f"{config.VAGATOR_BASE}/send_login_otp_v2", json={"fy_id": _b64(fy_id()), "app_id": "2"}, timeout=20)
     rk = r.json().get("request_key")
     if not rk:
         raise RuntimeError(f"send_login_otp failed: {r.text[:200]}")
 
     # 2 · verify the current TOTP
-    otp = pyotp.TOTP(totp_secret).now()
-    r = s.post(f"{_VAGATOR}/verify_otp", json={"request_key": rk, "otp": otp}, timeout=20)
+    otp = pyotp.TOTP(config.TOTP_SECRET).now()
+    r = s.post(f"{config.VAGATOR_BASE}/verify_otp", json={"request_key": rk, "otp": otp}, timeout=20)
     rk2 = r.json().get("request_key")
     if not rk2:
         raise RuntimeError(f"verify_otp failed: {r.text[:200]}")
 
     # 3 · verify the login PIN
-    r = s.post(f"{_VAGATOR}/verify_pin_v2",
+    r = s.post(f"{config.VAGATOR_BASE}/verify_pin_v2",
                json={"request_key": rk2, "identity_type": "pin", "identifier": _b64(config.PIN)}, timeout=20)
     login_token = r.json().get("data", {}).get("access_token")
     if not login_token:
