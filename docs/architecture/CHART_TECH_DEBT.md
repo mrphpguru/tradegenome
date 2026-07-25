@@ -17,3 +17,14 @@ Per-overlay visibility is currently ad-hoc client state on the single chart comp
 Risk, AI), visibility needs a real manager: persisted per-user layer preferences, a shared toggle
 surface, defaults driven by each provider's `defaultVisible`/`capabilities`, and cadence-aware
 redraw. Design it once when the second and third overlays land — not per overlay.
+
+---
+
+## Sprint 10 findings
+
+### 3 · Price Structure zone density
+`PriceStructureOverlayProvider` emits every FVG/order-block zone in the visible window — ~100+ on the
+1h/4h/1d timeframes — which stack into near-solid colour bands. Rendering is correct (verified), but
+the *reading* is noisy. A later refinement should thin them: prefer still-open zones, cap count, or
+fade by age. Not a rendering bug; a salience decision that belongs with the overlay-visibility work
+(item 2) or a per-overlay density control.

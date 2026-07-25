@@ -163,16 +163,16 @@ resources/js/market-detail-chart.js                             (+ line/marker r
 
 ## 7 · Known limitations (deliberate)
 
-- **One overlay** — Option Walls only (Sprint 9), to validate the seam. Price Structure, Liquidity,
-  Trade Markers, Journal, Risk and AI annotations are Sprint 10+.
+- **Two overlays** — Option Walls (Sprint 9, lines) + Price Structure (Sprint 10, zones + segments).
+  Liquidity, Trade Markers, Journal, Risk and AI annotations are next.
 - **Poll payload** — the live poll re-renders the component, so the base `ChartRead` is re-embedded
   each cycle even though the JS only consumes the dispatched tail. Acceptable for the foundation;
   optimise later by splitting the initial-embed from the poll (e.g. embed once, poll dispatches tail
   only) if payload size warrants it. The **overlay cadence** metadata (§Sprint 9) is the hook for
   recomputing only live layers per tick — declared now, not yet exploited.
-- **Zones + segments not drawn yet** — the JS renders `lines` and `markers` (built-in
-  lightweight-charts calls); `zones` and `segments` need the v4 `ISeriesPrimitive` pane-primitive
-  work and land with the first overlay that needs them (Price Structure / Liquidity).
+- **All four primitives now drawn** — `lines` + `markers` (built-in calls) and `zones` + `segments`
+  (via the reusable v5 `ISeriesPrimitive` in `overlayShapesPrimitive`, Sprint 10). A new zone/segment
+  overlay reuses that renderer with no JS change.
 - **No drawing tools / indicators / replay** — out of scope. Replay is **not** an overlay; it is a
   *chart mode* (§Sprint 9) that lands in its own sprint.
 

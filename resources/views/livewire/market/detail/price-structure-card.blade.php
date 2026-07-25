@@ -57,7 +57,13 @@
         {{-- PD-1 · TG-PS-001 · Price Position — the unconditional answer: where price sits relative
              to the nearest open demand (support, below) and supply (resistance, above). Supply is
              drawn on top and demand below, so the column reads top-to-bottom like the chart. --}}
-        <div class="md:pl-6">
+        {{-- x-data: card ⇄ chart cross-highlight (Chart Visualization Spec §7). Clicking a row emits
+             'zone-focus' (the chart pulses the band); a chart band click emits the same event and
+             lights the row. Pure client-side, transient (~1.6s). --}}
+        <div class="md:pl-6"
+             x-data="{ focused: null, _t: null,
+                focus(side) { window.dispatchEvent(new CustomEvent('zone-focus', { detail: { side } })); } }"
+             x-on:zone-focus.window="focused = $event.detail.side; clearTimeout(_t); _t = setTimeout(() => focused = null, 1600)">
             <div class="mb-1 flex items-baseline justify-between">
                 <h3 class="text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-400 dark:text-gray-500">Price Position</h3>
                 @if ($ps->spot)
@@ -78,8 +84,10 @@
             @endif
 
             <div class="space-y-2">
-                <div @class([
-                    'rounded-md bg-rose-50/60 px-2.5 py-1.5 dark:bg-rose-500/5',
+                <div @click="focus('supply')"
+                    x-bind:class="focused === 'supply' && 'ring-2 ring-rose-400 dark:ring-rose-400'"
+                    @class([
+                    'cursor-pointer rounded-md bg-rose-50/60 px-2.5 py-1.5 transition dark:bg-rose-500/5',
                     'ring-1 ring-rose-300 dark:ring-rose-500/40' => $ps->nearestSupply?->closer,
                 ])>
                     <div class="flex items-center justify-between gap-2">
@@ -104,8 +112,10 @@
                     @endif
                 </div>
 
-                <div @class([
-                    'rounded-md bg-emerald-50/60 px-2.5 py-1.5 dark:bg-emerald-500/5',
+                <div @click="focus('demand')"
+                    x-bind:class="focused === 'demand' && 'ring-2 ring-emerald-400 dark:ring-emerald-400'"
+                    @class([
+                    'cursor-pointer rounded-md bg-emerald-50/60 px-2.5 py-1.5 transition dark:bg-emerald-500/5',
                     'ring-1 ring-emerald-300 dark:ring-emerald-500/40' => $ps->nearestDemand?->closer,
                 ])>
                     <div class="flex items-center justify-between gap-2">
