@@ -20,12 +20,139 @@ const istStamp = new Intl.DateTimeFormat('en-GB', { timeZone: IST, day: '2-digit
 // lightweight-charts LineStyle enum values.
 const LINE_STYLE = { solid: 0, dotted: 1, dashed: 2 };
 
+// A single lightweight-charts v5 ISeriesPrimitive that draws every overlay ZONE (box) and SEGMENT
+// (two-point line) from the payload, anchored to the time/price scales so they track pan/zoom. This
+// is the render half of the zone/segment primitives — written ONCE here; every future zone/segment
+// overlay (Liquidity bands, FVG, order blocks, trendlines, BOS/CHoCH) reuses it with no changes. A
+// primitive owns its own paint pass inside the chart's render loop (unlike a sibling <canvas>), so it
+// stays pixel-aligned through zoom/scroll. Zones draw beneath the candles, segments above.
+function overlayShapesPrimitive(chart, series) {
+    const data = { zones: [], segments: [], focusedId: null };
+    let requestUpdate = null;
+
+    // Off-screen anchors clamp to the pane edge (a zone open to "now" has timeTo=null → right edge).
+    const xAt = (time, side, width) => {
+        if (time == null) return side === 'left' ? 0 : width;
+        const x = chart.timeScale().timeToCoordinate(time);
+        return x == null ? (side === 'left' ? 0 : width) : x;
+    };
+    const isDark = () => document.documentElement.classList.contains('dark') ||
+        document.documentElement.dataset.theme === 'dark';
+    const num = (n) => Number(n).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+    // Re-alpha an rgb/rgba colour (for the focus border) without a colour library.
+    const withAlpha = (rgba, a) => (rgba || 'rgba(148,163,184,1)').replace(
+        /rgba?\(([^)]+)\)/, (_, inner) => `rgba(${inner.split(',').slice(0, 3).map((s) => s.trim()).join(',')},${a})`);
+
+    const zoneRenderer = {
+        draw(target) {
+            target.useMediaCoordinateSpace((scope) => {
+                const ctx = scope.context;
+                const width = scope.mediaSize.width;
+                const dark = isDark();
+                const roleText = dark ? 'rgba(226,232,240,0.95)' : 'rgba(30,41,59,0.92)';
+                const subText = dark ? 'rgba(148,163,184,0.92)' : 'rgba(71,85,105,0.88)';
+                for (const z of data.zones) {
+                    const yH = series.priceToCoordinate(z.priceHigh);
+                    const yL = series.priceToCoordinate(z.priceLow);
+                    if (yH == null || yL == null) continue;
+                    const x1 = xAt(z.timeFrom, 'left', width);
+                    const x2 = xAt(z.timeTo, 'right', width);
+                    const left = Math.min(x1, x2);
+                    const top = Math.min(yH, yL);
+                    const w = Math.max(1, Math.abs(x2 - x1));
+                    const h = Math.max(1, Math.abs(yL - yH));
+                    const focused = z.id && z.id === data.focusedId;
+
+                    ctx.fillStyle = z.color || 'rgba(148,163,184,0.14)';
+                    ctx.fillRect(left, top, w, h);
+                    if (focused) {
+                        ctx.fillRect(left, top, w, h);                    // 2nd pass ≈ 2× opacity
+                        ctx.strokeStyle = withAlpha(z.color, 0.9);
+                        ctx.lineWidth = 1.5;
+                        ctx.strokeRect(left + 0.75, top + 0.75, w - 1.5, Math.max(1, h - 1.5));
+                    }
+
+                    // Subtle in-band label so the trader reads WHY the zone exists — role, then
+                    // "<direction> <type>", then the price range. Anchored top-left inside the band.
+                    const x = left + 5;
+                    let y = top + 13;
+                    ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
+                    ctx.fillStyle = roleText;
+                    if (z.label) { ctx.fillText(z.label, x, y); y += 12; }
+                    ctx.font = '10px ui-sans-serif, system-ui, sans-serif';
+                    ctx.fillStyle = subText;
+                    const type = z.meta ? [z.meta.direction, z.meta.kind].filter(Boolean).join(' ') : '';
+                    if (type) { ctx.fillText(type, x, y); y += 11; }
+                    ctx.fillText(num(z.priceLow) + ' – ' + num(z.priceHigh), x, y);
+                }
+            });
+        },
+    };
+
+    const segmentRenderer = {
+        draw(target) {
+            target.useMediaCoordinateSpace((scope) => {
+                const ctx = scope.context;
+                const width = scope.mediaSize.width;
+                const ts = chart.timeScale();
+                for (const s of data.segments) {
+                    const x1 = ts.timeToCoordinate(s.time1);
+                    const y1 = series.priceToCoordinate(s.price1);
+                    const y2 = series.priceToCoordinate(s.price2);
+                    if (x1 == null || y1 == null || y2 == null) continue;
+                    let x2 = ts.timeToCoordinate(s.time2);
+                    if (x2 == null) x2 = width;         // ray to the visible edge
+                    ctx.strokeStyle = s.color || '#94a3b8';
+                    ctx.lineWidth = 1.5;
+                    ctx.setLineDash(s.style === 'dashed' ? [6, 4] : s.style === 'dotted' ? [2, 3] : []);
+                    ctx.beginPath();
+                    ctx.moveTo(x1, y1);
+                    ctx.lineTo(x2, y2);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                    if (s.label) {
+                        ctx.fillStyle = s.color || '#94a3b8';
+                        ctx.font = '10px ui-sans-serif, system-ui, sans-serif';
+                        ctx.fillText(s.label, x1 + 4, Math.min(y1, y2) - 3);
+                    }
+                }
+            });
+        },
+    };
+
+    const zonesView = { renderer: () => zoneRenderer, zOrder: () => 'bottom' };
+    const segmentsView = { renderer: () => segmentRenderer, zOrder: () => 'top' };
+
+    return {
+        setData(zones, segments) {
+            data.zones = zones || [];
+            data.segments = segments || [];
+            if (requestUpdate) requestUpdate();
+        },
+        // Brief emphasis on one band by id (the card⇄chart cross-highlight).
+        setFocus(id) {
+            data.focusedId = id || null;
+            if (requestUpdate) requestUpdate();
+        },
+        zoneAtPrice(price) {
+            if (price == null) return null;
+            const z = data.zones.find((z) => price <= Math.max(z.priceHigh, z.priceLow) && price >= Math.min(z.priceHigh, z.priceLow));
+            return z ? z.id : null;
+        },
+        attached(params) { requestUpdate = params.requestUpdate; },
+        detached() { requestUpdate = null; },
+        updateAllViews() { /* renderers read `data` live; nothing to precompute */ },
+        paneViews() { return [zonesView, segmentsView]; },
+    };
+}
+
 window.marketDetailChart = function (initial) {
     return {
         chart: null,
         candle: null,
         vol: null,
         markers: null,           // v5 series-markers primitive (createSeriesMarkers)
+        shapes: null,            // v5 ISeriesPrimitive drawing overlay zones + segments
         lastTime: null,          // newest bar time on the chart — guards out-of-order live updates
         cleanups: [],
         priceLines: [],          // live createPriceLine handles, cleared on every redraw
@@ -78,6 +205,9 @@ window.marketDetailChart = function (initial) {
                 upColor: '#16a34a', downColor: '#dc2626',
                 borderUpColor: '#16a34a', borderDownColor: '#dc2626',
                 wickUpColor: '#16a34a', wickDownColor: '#dc2626',
+                // Current Price (Chart Visualization Spec Stage A, Tier 0) — a calm neutral dashed
+                // line + axis label, the anchor the trader reads price against.
+                priceLineVisible: true, priceLineWidth: 1, priceLineStyle: 2, priceLineColor: '#64748b',
             });
 
             this.vol = this.chart.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: '' });
@@ -86,7 +216,23 @@ window.marketDetailChart = function (initial) {
             // v5: markers are a series primitive, not a series method. Create once; update via setMarkers().
             this.markers = createSeriesMarkers(this.candle, []);
 
+            // Zone/segment primitive — attached once, fed by renderOverlays().
+            this.shapes = overlayShapesPrimitive(this.chart, this.candle);
+            this.candle.attachPrimitive(this.shapes);
+
             this.draw(initial, true);
+
+            // Card ⇄ chart cross-highlight (Chart Visualization Spec §7 — "one system"). A 'zone-focus'
+            // window event pulses the matching band; clicking a band emits the same event so the
+            // corresponding card row lights up. Pure client-side, no server round-trip.
+            this._onZoneFocus = (e) => this.focusBand(e && e.detail && e.detail.side);
+            window.addEventListener('zone-focus', this._onZoneFocus);
+            this.cleanups.push(() => window.removeEventListener('zone-focus', this._onZoneFocus));
+            this.chart.subscribeClick((param) => {
+                if (!param.point || !this.shapes) return;
+                const id = this.shapes.zoneAtPrice(this.candle.coordinateToPrice(param.point.y));
+                if (id) window.dispatchEvent(new CustomEvent('zone-focus', { detail: { side: id } }));
+            });
 
             // Live wiring from the Livewire component. Livewire 3 delivers the dispatched params as an
             // object; we also tolerate the bare payload defensively.
@@ -156,6 +302,8 @@ window.marketDetailChart = function (initial) {
             this.priceLines.forEach((h) => { try { this.candle.removePriceLine(h); } catch (e) { /* noop */ } });
             this.priceLines = [];
             const markers = [];
+            const zones = [];
+            const segments = [];
 
             const visible = {};
             this.layers.forEach((l) => { visible[l.key] = l.visible; });
@@ -184,12 +332,23 @@ window.marketDetailChart = function (initial) {
                     });
                 });
 
-                // zones + segments → lightweight-charts v5 pane primitives (ISeriesPrimitive).
-                // Deliberately not drawn yet — the overlays that need them land in a later sprint.
+                (set.zones || []).forEach((z) => zones.push(z));
+                (set.segments || []).forEach((s) => segments.push(s));
             }
 
             // setMarkers replaces the full set each call, which is exactly the redraw semantics we want.
             this.markers.setMarkers(markers.sort((a, b) => a.time - b.time));
+            // Feed the ISeriesPrimitive — it repaints (and tracks pan/zoom) from here.
+            if (this.shapes) this.shapes.setData(zones, segments);
+        },
+
+        // Pulse a band for ~1.6s, then release. Triggered by the card row click (or a chart click,
+        // which also lights the card row via the shared 'zone-focus' event).
+        focusBand(side) {
+            if (!this.shapes || !side) return;
+            this.shapes.setFocus(side);
+            clearTimeout(this._focusT);
+            this._focusT = setTimeout(() => { if (this.shapes) this.shapes.setFocus(null); }, 1600);
         },
 
         // Legend interaction — flip a layer's visibility and redraw without refetching anything.

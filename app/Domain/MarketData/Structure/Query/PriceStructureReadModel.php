@@ -156,52 +156,14 @@ final class PriceStructureReadModel
      */
     private function pricePosition(string $symbol, string $detailTf): array
     {
-        $spot = $this->spot($symbol);
+        $picked = $this->selectNearestZones($symbol, $detailTf);
+        $spot = $picked['spot'];
         if ($spot === null) {
             return [null, null, null];
         }
 
-        // PD-1 (Page Timeframe): zones come from the SELECTED timeframe only — not a scan across all
-        // timeframes. Change the chart timeframe and the demand/supply pair changes with it.
-        $closedIds = DB::table('structure_facts')
-            ->where('symbol', $symbol)
-            ->where('timeframe', $detailTf)
-            ->whereIn('fact_type', array_map(fn (FactType $t) => $t->value, self::ZONE_CLOSE_TYPES))
-            ->whereNotNull('lifecycle_of')
-            ->pluck('lifecycle_of');
-
-        $zones = StructureFact::query()
-            ->where('symbol', $symbol)
-            ->where('timeframe', $detailTf)
-            ->whereIn('fact_type', [FactType::ImbalanceFvg->value, FactType::OrderflowOrderBlock->value])
-            ->whereNotIn('fact_id', $closedIds)
-            ->get(['fact_type', 'direction', 'price_ref', 'timeframe', 'formed_at_ts']);
-
-        $demandBest = null;
-        $supplyBest = null;
-
-        foreach ($zones as $zone) {
-            $top = (float) ($zone->price_ref['values']['top'] ?? 0);
-            $bottom = (float) ($zone->price_ref['values']['bottom'] ?? 0);
-            if ($top <= 0 || $bottom <= 0) {
-                continue;
-            }
-            $bullish = $zone->direction?->value === 'bullish';
-
-            if ($bullish && $bottom <= $spot) {
-                // Demand — support at/below price. Distance from spot down to the zone's top edge.
-                $dist = max(0.0, $spot - $top);
-                if ($demandBest === null || $dist < $demandBest['dist']) {
-                    $demandBest = ['zone' => $zone, 'top' => $top, 'bottom' => $bottom, 'dist' => $dist, 'side' => 'below'];
-                }
-            } elseif (! $bullish && $top >= $spot) {
-                // Supply — resistance at/above price. Distance from spot up to the zone's bottom edge.
-                $dist = max(0.0, $bottom - $spot);
-                if ($supplyBest === null || $dist < $supplyBest['dist']) {
-                    $supplyBest = ['zone' => $zone, 'top' => $top, 'bottom' => $bottom, 'dist' => $dist, 'side' => 'above'];
-                }
-            }
-        }
+        $demandBest = $picked['demand'];
+        $supplyBest = $picked['supply'];
 
         // Proximity emphasis: the nearer of the two zones to price (the side price would reach first).
         $demandCloser = $demandBest !== null && ($supplyBest === null || $demandBest['dist'] <= $supplyBest['dist']);
@@ -211,6 +173,106 @@ final class PriceStructureReadModel
             $spot,
             $demandBest !== null ? $this->zoneMarker($symbol, $demandBest, $demandCloser) : null,
             $supplyBest !== null ? $this->zoneMarker($symbol, $supplyBest, $supplyCloser) : null,
+        ];
+    }
+
+    /** @var array<string, array{spot: ?float, demand: ?array, supply: ?array}> shared selection memo */
+    private array $zoneMemo = [];
+
+    /**
+     * The nearest OPEN Demand (bullish at/below spot) + Supply (bearish at/above) on $detailTf — the
+     * ONE selection the Price Structure card AND the chart overlay both consume, so the two can never
+     * disagree (CHART_VISUALIZATION_SPEC §7 parity). Zones come from the selected timeframe only
+     * (PD-1 Page Timeframe). "Open" reuses the engine's own lifecycle rule.
+     *
+     * @return array{spot: ?float, demand: ?array{zone: StructureFact, top: float, bottom: float, dist: float, side: string}, supply: ?array}
+     */
+    private function selectNearestZones(string $symbol, string $detailTf): array
+    {
+        return $this->zoneMemo[$symbol.'|'.$detailTf] ??= (function () use ($symbol, $detailTf) {
+            $spot = $this->spot($symbol);
+            if ($spot === null) {
+                return ['spot' => null, 'demand' => null, 'supply' => null];
+            }
+
+            $closedIds = DB::table('structure_facts')
+                ->where('symbol', $symbol)
+                ->where('timeframe', $detailTf)
+                ->whereIn('fact_type', array_map(fn (FactType $t) => $t->value, self::ZONE_CLOSE_TYPES))
+                ->whereNotNull('lifecycle_of')
+                ->pluck('lifecycle_of');
+
+            $zones = StructureFact::query()
+                ->where('symbol', $symbol)
+                ->where('timeframe', $detailTf)
+                ->whereIn('fact_type', [FactType::ImbalanceFvg->value, FactType::OrderflowOrderBlock->value])
+                ->whereNotIn('fact_id', $closedIds)
+                ->get(['fact_type', 'direction', 'price_ref', 'timeframe', 'formed_at_ts']);
+
+            $demandBest = null;
+            $supplyBest = null;
+
+            foreach ($zones as $zone) {
+                $top = (float) ($zone->price_ref['values']['top'] ?? 0);
+                $bottom = (float) ($zone->price_ref['values']['bottom'] ?? 0);
+                if ($top <= 0 || $bottom <= 0) {
+                    continue;
+                }
+                $bullish = $zone->direction?->value === 'bullish';
+
+                if ($bullish && $bottom <= $spot) {
+                    $dist = max(0.0, $spot - $top);   // support at/below — distance down to its top edge
+                    if ($demandBest === null || $dist < $demandBest['dist']) {
+                        $demandBest = ['zone' => $zone, 'top' => $top, 'bottom' => $bottom, 'dist' => $dist, 'side' => 'below'];
+                    }
+                } elseif (! $bullish && $top >= $spot) {
+                    $dist = max(0.0, $bottom - $spot); // resistance at/above — distance up to its bottom edge
+                    if ($supplyBest === null || $dist < $supplyBest['dist']) {
+                        $supplyBest = ['zone' => $zone, 'top' => $top, 'bottom' => $bottom, 'dist' => $dist, 'side' => 'above'];
+                    }
+                }
+            }
+
+            return ['spot' => $spot, 'demand' => $demandBest, 'supply' => $supplyBest];
+        })();
+    }
+
+    /**
+     * Raw geometry of the nearest open Demand + Supply zones for the chart overlay (Chart Visualization
+     * Spec, Stage A) — the SAME pair the card names. Takes the CHART timeframe, mapped like for().
+     *
+     * @return array{demand: ?array{priceHigh: float, priceLow: float, timeFrom: int, type: string, direction: string}, supply: ?array}
+     */
+    public function nearestZoneGeometry(string $symbol, string $timeframe): array
+    {
+        $detailTf = self::TF_MAP[$timeframe] ?? null;
+        if ($detailTf === null) {
+            return ['demand' => null, 'supply' => null];
+        }
+
+        $picked = $this->selectNearestZones(strtoupper(trim($symbol)), $detailTf);
+
+        return [
+            'demand' => $this->zoneGeometry($picked['demand']),
+            'supply' => $this->zoneGeometry($picked['supply']),
+        ];
+    }
+
+    /** @param  array{zone: StructureFact, top: float, bottom: float}|null  $best */
+    private function zoneGeometry(?array $best): ?array
+    {
+        if ($best === null) {
+            return null;
+        }
+
+        $zone = $best['zone'];
+
+        return [
+            'priceHigh' => $best['top'],
+            'priceLow' => $best['bottom'],
+            'timeFrom' => $zone->formed_at_ts?->getTimestamp() ?? 0,
+            'type' => $zone->fact_type->value === FactType::ImbalanceFvg->value ? 'FVG' : 'Order Block',
+            'direction' => $zone->direction?->value === 'bullish' ? 'Bullish' : 'Bearish',
         ];
     }
 

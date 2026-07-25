@@ -60,6 +60,7 @@ use App\Domain\MarketData\Bhavcopy\BhavcopyDownloader;
 use App\Domain\MarketData\Bhavcopy\HttpBhavcopyDownloader;
 use App\Domain\MarketData\Chart\Overlays\ChartOverlayRegistry;
 use App\Domain\MarketData\Chart\Overlays\Providers\OptionWallsOverlayProvider;
+use App\Domain\MarketData\Chart\Overlays\Providers\PriceStructureOverlayProvider;
 use App\Domain\MarketData\Chart\Query\ChartReadModel;
 use App\Domain\MarketData\Context\MarketContextResolver;
 use App\Domain\MarketData\Contracts\CommentaryEngine;
@@ -488,7 +489,9 @@ class DomainServiceProvider extends ServiceProvider
             fn ($app) => new ChartOverlayRegistry([
                 // Sprint 9: Option Walls — the first live overlay, validating the seam end to end.
                 $app->make(OptionWallsOverlayProvider::class),
-                // Sprint 10+: Price Structure, Liquidity, Trade Markers, Journal, Risk, AI annotations.
+                // Sprint 10: Price Structure — exercises the zone + segment primitives.
+                $app->make(PriceStructureOverlayProvider::class),
+                // Next: Liquidity, Trade Markers, Journal, Risk, AI annotations.
             ]),
         );
     }

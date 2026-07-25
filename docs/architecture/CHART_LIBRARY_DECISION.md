@@ -139,11 +139,15 @@ factor, and why this is an architecture decision rather than a cosmetic one.
 
 The primitives-API bet was **proven** in Sprint 9: the Option Walls overlay renders via
 `series.createPriceLine()` end to end (MarketContext → provider → registry → read model → Livewire →
-JS), and the marker path (`series.setMarkers()`) is wired alongside it. Two of the four primitives are
-now live in production code with zero library friction. `zones` and `segments` (the v4
-`ISeriesPrimitive` pane-primitive work) remain unexercised until the first overlay needs them — that
-is the one part of the headroom claim still to be demonstrated, and the trigger to re-check
-KLineCharts if it disappoints. Lines + markers required no workarounds.
+JS), and the marker path (`series.setMarkers()` → v5 `createSeriesMarkers`) alongside it.
+
+**Sprint 10 closed the last gap:** the Price Structure overlay renders `zones` (FVG / order blocks)
+and `segments` (BOS / CHoCH) via a v5 **`ISeriesPrimitive`** (`series.attachPrimitive` +
+`useMediaCoordinateSpace`), a single reusable renderer that tracks pan/zoom and draws zones beneath
+the candles / segments above. Visual smoke on NIFTY (2026-07-25) confirmed both, clean console through
+timeframe switches, pan and a live poll. **All four primitives — lines, markers, zones, segments — are
+now live with zero library friction.** The headroom claim is fully demonstrated; the KLineCharts
+fallback trigger is closed.
 
 ## Revisit triggers
 
