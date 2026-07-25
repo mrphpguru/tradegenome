@@ -1,19 +1,9 @@
 {{-- 11 · Chart — the primary visual workspace. Live candlesticks (Sprint 8 foundation); overlays
      land later on the ChartOverlayRegistry seam. Canvas is JS-owned + wire:ignore. --}}
 <div wire:poll.15s="tick">
+    {{-- No timeframe control here (PD-1): the one "Analysis Timeframe" selector lives in the page
+         header. The chart consumes the page timeframe and shows it read-only in the subtitle. --}}
     <x-market.panel title="Chart" subtitle="Price — {{ strtoupper($chart->timeframe) }}" flush>
-        <x-slot:actions>
-            <div class="flex items-center gap-1">
-                @foreach ($timeframes as $tf)
-                    <button type="button" wire:click="setTimeframe('{{ $tf }}')" wire:loading.attr="disabled"
-                        @class([
-                            'cursor-pointer rounded-md border px-2 py-0.5 text-[11px] font-medium transition',
-                            'border-primary-500 bg-primary-50 text-primary-700 dark:border-primary-500 dark:bg-primary-500/10 dark:text-primary-300' => $tf === $chart->timeframe,
-                            'border-gray-200 text-gray-500 hover:border-primary-300 hover:text-primary-600 dark:border-gray-700 dark:text-gray-400' => $tf !== $chart->timeframe,
-                        ])>{{ strtoupper($tf) }}</button>
-                @endforeach
-            </div>
-        </x-slot:actions>
 
         {{-- Responsive canvas box. lightweight-charts fills it and follows resizes via ResizeObserver. --}}
         <div class="relative aspect-[16/9] min-h-[300px] w-full overflow-hidden rounded-b-xl bg-white dark:bg-gray-900">

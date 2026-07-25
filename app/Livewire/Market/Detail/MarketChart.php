@@ -3,6 +3,7 @@
 namespace App\Livewire\Market\Detail;
 
 use App\Domain\MarketData\Chart\Query\ChartReadModel;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 /**
@@ -13,14 +14,18 @@ use Livewire\Component;
  * providers on the seam this component already carries. See docs/architecture/CHART_ARCHITECTURE.md.
  *
  * The chart canvas is JS-owned (lightweight-charts) and marked wire:ignore, so Livewire never
- * touches it. Data flows in via events: `chart-reload` (timeframe switch → full redraw) and
- * `chart-tick` (poll → tail upsert). The component itself only decides the symbol + timeframe.
+ * touches it. Data flows in via events: `chart-reload` (timeframe change → full redraw) and
+ * `chart-tick` (poll → tail upsert).
+ *
+ * PD-1 (product review 2026-07-25): the chart is a CONSUMER of the page timeframe, not its owner. The
+ * one "Analysis Timeframe" selector lives in the page header; when it changes, the page dispatches
+ * `page-timeframe-changed` and the chart reloads. The chart exposes no timeframe control of its own.
  */
 class MarketChart extends Component
 {
     public string $symbol = '';
 
-    public string $timeframe = '5m';
+    public string $timeframe = '15m';
 
     public function mount(string $symbol = '', ?string $timeframe = null): void
     {
@@ -30,12 +35,10 @@ class MarketChart extends Component
         }
     }
 
-    public function setTimeframe(string $timeframe, ChartReadModel $charts): void
+    /** Consume the page's timeframe change — reload the canvas for the new timeframe. */
+    #[On('page-timeframe-changed')]
+    public function reloadForTimeframe(string $timeframe, ChartReadModel $charts): void
     {
-        if (! in_array($timeframe, $charts->timeframes(), true)) {
-            return;
-        }
-
         $this->timeframe = $timeframe;
         $this->dispatch('chart-reload', chart: $charts->for($this->symbol, $timeframe)->toArray());
     }
@@ -53,7 +56,6 @@ class MarketChart extends Component
     {
         return view('livewire.market.detail.market-chart', [
             'chart' => $charts->for($this->symbol, $this->timeframe),
-            'timeframes' => $charts->timeframes(),
         ]);
     }
 }

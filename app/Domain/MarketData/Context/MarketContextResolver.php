@@ -31,17 +31,23 @@ final class MarketContextResolver
     /** One "now" pinned for every live (asOf-less) resolution in the request, for determinism. */
     private ?CarbonImmutable $liveNow = null;
 
-    public function resolve(string $instrument, ?string $expiry = null, ?CarbonImmutable $asOf = null): ?MarketContext
+    public function resolve(string $instrument, ?string $expiry = null, ?CarbonImmutable $asOf = null, ?string $timeframe = null): ?MarketContext
     {
         $instrument = strtoupper(trim($instrument));
         $live = $asOf === null;
         $asOf ??= ($this->liveNow ??= CarbonImmutable::now('Asia/Kolkata'));
 
+        // The chain resolution (expiry + capture) is memoized WITHOUT the timeframe, so it is shared
+        // across every card regardless of which timeframe they read — the "one capture per page"
+        // guarantee is untouched. The page timeframe (PD-1, chart-selected) is then attached to that
+        // shared base, cheaply and without a second warehouse query.
         $key = $instrument.'|'.($expiry ?? '~front').'|'.($live ? 'live' : $asOf->toIso8601String());
 
-        return array_key_exists($key, $this->memo)
+        $base = array_key_exists($key, $this->memo)
             ? $this->memo[$key]
             : $this->memo[$key] = $this->build($instrument, $expiry, $asOf);
+
+        return $base !== null && $timeframe !== null ? $base->withTimeframe($timeframe) : $base;
     }
 
     private function build(string $instrument, ?string $expiry, CarbonImmutable $asOf): ?MarketContext

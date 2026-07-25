@@ -29,16 +29,23 @@ final readonly class PriceStructureRead
         public ?string $spot = null,
         public ?ZonePositionMarker $nearestDemand = null,
         public ?ZonePositionMarker $nearestSupply = null,
+        // PD-1 · Higher Timeframe Alignment (was "Bias") — the fixed d1/h4/h1 context reading, shown
+        // as per-timeframe direction. Does NOT follow the page timeframe.
+        public ?BiasRead $bias = null,
+        // PD-1 · Page Timeframe — everything below follows the chart-selected timeframe.
+        public ?string $currentStructure = null, // direction on the SELECTED timeframe (Bullish/Bearish)
+        public string $timeframeLabel = '15 Minute', // "Viewing: <this>"
     ) {}
 
-    public static function empty(): self
+    public static function empty(string $timeframeLabel = '15 Minute'): self
     {
         return new self(
             trends: ['d1' => null, 'h4' => null, 'h1' => null, 'm15' => null],
             latestSwing: null, bos: null, choch: null, trendStrength: null,
             activeFvg: null, filledFvg: null, activeOrderBlock: null, mitigatedOrderBlock: null,
             asOf: null, hasData: false,
-            spot: null, nearestDemand: null, nearestSupply: null,
+            spot: null, nearestDemand: null, nearestSupply: null, bias: null,
+            currentStructure: null, timeframeLabel: $timeframeLabel,
         );
     }
 }

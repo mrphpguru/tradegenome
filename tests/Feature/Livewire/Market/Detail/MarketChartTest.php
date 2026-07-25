@@ -43,28 +43,20 @@ class MarketChartTest extends TestCase
 
         Livewire::test(MarketChart::class, ['symbol' => 'TCHART'])
             ->assertOk()
-            ->assertSet('timeframe', '5m')
+            ->assertSet('timeframe', '15m')
             ->assertSee('Chart')
             ->assertSeeHtml('marketDetailChart');
     }
 
-    public function test_setting_a_timeframe_dispatches_a_reload_with_fresh_bars(): void
+    public function test_reloads_when_the_page_timeframe_changes(): void
     {
         $this->seedChart();
 
-        Livewire::test(MarketChart::class, ['symbol' => 'TCHART'])
-            ->call('setTimeframe', '15m')
+        // The chart consumes the page's timeframe (PD-1) — no selector of its own.
+        Livewire::test(MarketChart::class, ['symbol' => 'TCHART', 'timeframe' => '15m'])
+            ->dispatch('page-timeframe-changed', timeframe: '15m')
             ->assertSet('timeframe', '15m')
             ->assertDispatched('chart-reload');
-    }
-
-    public function test_an_invalid_timeframe_is_ignored(): void
-    {
-        $this->seedChart();
-
-        Livewire::test(MarketChart::class, ['symbol' => 'TCHART'])
-            ->call('setTimeframe', 'banana')
-            ->assertSet('timeframe', '5m');
     }
 
     public function test_tick_dispatches_the_tail_when_data_exists(): void
