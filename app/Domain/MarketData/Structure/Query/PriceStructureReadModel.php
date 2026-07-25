@@ -5,6 +5,7 @@ namespace App\Domain\MarketData\Structure\Query;
 use App\Domain\Dataset\Models\MarketCandle;
 use App\Domain\MarketData\Context\MarketContextResolver;
 use App\Domain\MarketData\Models\OptionChainCapture;
+use App\Domain\MarketData\Structure\DTOs\BiasRead;
 use App\Domain\MarketData\Structure\DTOs\PriceStructureRead;
 use App\Domain\MarketData\Structure\DTOs\ZonePositionMarker;
 use App\Domain\MarketData\Structure\Enums\FactType;
@@ -38,51 +39,110 @@ final class PriceStructureReadModel
     /** Facts that close a zone — a zone none of these point at is "open" (PD-1 §5, engine's own rule). */
     private const ZONE_CLOSE_TYPES = [FactType::ImbalanceFill, FactType::OrderflowMitigation, FactType::OrderflowInvalidation];
 
+    /** Chart timeframe value → structure-fact timeframe convention. Others have no facts (§4/§10). */
+    private const TF_MAP = ['1m' => 'm1', '15m' => 'm15', '1h' => 'h1', '4h' => 'h4', '1d' => 'd1'];
+
+    /** Human label for the "Viewing: …" header. */
+    private const TF_LABEL = ['1m' => '1 Minute', '5m' => '5 Minute', '15m' => '15 Minute', '1h' => '1 Hour', '4h' => '4 Hour', '1d' => 'Daily'];
+
     /** @var array<string, PriceStructureRead> request-lived memo (this read model is bound scoped) */
     private array $memo = [];
 
     public function __construct(private readonly MarketContextResolver $context) {}
 
-    public function for(string $symbol): PriceStructureRead
+    public function for(string $symbol, string $timeframe = '15m'): PriceStructureRead
     {
-        return $this->memo[strtoupper(trim($symbol))] ??= $this->compute($symbol);
+        return $this->memo[strtoupper(trim($symbol)).'|'.$timeframe] ??= $this->compute($symbol, $timeframe);
     }
 
-    private function compute(string $symbol): PriceStructureRead
+    private function compute(string $symbol, string $timeframe): PriceStructureRead
     {
         $symbol = strtoupper(trim($symbol));
+        $label = self::TF_LABEL[$timeframe] ?? $timeframe;
 
         if (! StructureFact::where('symbol', $symbol)->exists()) {
-            return PriceStructureRead::empty();
+            return PriceStructureRead::empty($label);
         }
 
-        $trends = [];
-        foreach (self::TIMEFRAMES as $tf) {
+        // Higher Timeframe Alignment (PD-1) — fixed d1/h4/h1, independent of the page timeframe.
+        $trends = ['d1' => null, 'h4' => null, 'h1' => null, 'm15' => null];
+        foreach (['d1', 'h4', 'h1'] as $tf) {
             $trends[$tf] = $this->trendFor($symbol, $tf);
         }
 
-        $bos = $this->latest($symbol, self::DETAIL_TF, FactType::StructureBos);
-        $choch = $this->latest($symbol, self::DETAIL_TF, FactType::StructureChoch);
-        $swing = $this->latestSwing($symbol, self::DETAIL_TF);
+        // Everything else follows the page timeframe: the chart's selection mapped to the structure
+        // convention. A timeframe with no facts (e.g. 5m) leaves the execution fields blank, honestly.
+        $detailTf = self::TF_MAP[$timeframe] ?? null;
+        if ($detailTf === null) {
+            return new PriceStructureRead(
+                trends: $trends,
+                latestSwing: null, bos: null, choch: null, trendStrength: null,
+                activeFvg: null, filledFvg: null, activeOrderBlock: null, mitigatedOrderBlock: null,
+                asOf: null, hasData: true,
+                spot: null, nearestDemand: null, nearestSupply: null,
+                bias: $this->bias($trends), currentStructure: null, timeframeLabel: $label,
+            );
+        }
 
-        [$spot, $demand, $supply] = $this->pricePosition($symbol);
+        $bos = $this->latest($symbol, $detailTf, FactType::StructureBos);
+        $choch = $this->latest($symbol, $detailTf, FactType::StructureChoch);
+        $swing = $this->latestSwing($symbol, $detailTf);
+
+        [$spot, $demand, $supply] = $this->pricePosition($symbol, $detailTf);
 
         return new PriceStructureRead(
             trends: $trends,
             latestSwing: $swing,
             bos: $this->describeLevel($bos),
             choch: $this->describeLevel($choch),
-            trendStrength: $this->trendStrength($symbol, self::DETAIL_TF),
-            activeFvg: $this->openCount($symbol, self::DETAIL_TF, FactType::ImbalanceFvg, [FactType::ImbalanceFill]),
-            filledFvg: $this->closedCount($symbol, self::DETAIL_TF, [FactType::ImbalanceFill]),
-            activeOrderBlock: $this->openCount($symbol, self::DETAIL_TF, FactType::OrderflowOrderBlock, [FactType::OrderflowMitigation, FactType::OrderflowInvalidation]),
-            mitigatedOrderBlock: $this->closedCount($symbol, self::DETAIL_TF, [FactType::OrderflowMitigation]),
-            asOf: $this->asOf($symbol, self::DETAIL_TF),
+            trendStrength: $this->trendStrength($symbol, $detailTf),
+            activeFvg: $this->openCount($symbol, $detailTf, FactType::ImbalanceFvg, [FactType::ImbalanceFill]),
+            filledFvg: $this->closedCount($symbol, $detailTf, [FactType::ImbalanceFill]),
+            activeOrderBlock: $this->openCount($symbol, $detailTf, FactType::OrderflowOrderBlock, [FactType::OrderflowMitigation, FactType::OrderflowInvalidation]),
+            mitigatedOrderBlock: $this->closedCount($symbol, $detailTf, [FactType::OrderflowMitigation]),
+            asOf: $this->asOf($symbol, $detailTf),
             hasData: true,
             spot: $spot !== null ? number_format($spot, 2) : null,
             nearestDemand: $demand,
             nearestSupply: $supply,
+            bias: $this->bias($trends),
+            currentStructure: $this->trendFor($symbol, $detailTf), // direction on the selected timeframe
+            timeframeLabel: $label,
         );
+    }
+
+    /**
+     * PD-1 · TG-PS-002 · Bias — the timeframe agreement as ONE statement ("Bullish · 3 of 4"),
+     * reusing the engine's existing per-timeframe "direction of the most recent break" (already in
+     * $trends via trendFor). Votes over all four timeframes (d1/h4/h1/m15), matching the Market
+     * Summary card's "N of 4" reading so the page states one bias, not two. It ANNOTATES Price
+     * Position — bullish leans to Demand, bearish to Supply — and never gates whether a zone shows
+     * (§2/§8.2). Null only when no timeframe has a break yet.
+     *
+     * @param  array<string, ?string>  $trends
+     */
+    private function bias(array $trends): ?BiasRead
+    {
+        $votes = array_values(array_filter([$trends['d1'] ?? null, $trends['h4'] ?? null, $trends['h1'] ?? null]));
+        if ($votes === []) {
+            return null;
+        }
+
+        $bull = count(array_filter($votes, fn ($d) => $d === 'Bullish'));
+        $bear = count(array_filter($votes, fn ($d) => $d === 'Bearish'));
+        $total = count($votes);
+
+        [$label, $favors, $majority] = match (true) {
+            $bull > $bear => ['Bullish', 'Demand', $bull],
+            $bear > $bull => ['Bearish', 'Supply', $bear],
+            default => ['Mixed', null, 0],
+        };
+
+        $detail = $label === 'Mixed'
+            ? sprintf('%d up · %d down of %d', $bull, $bear, $total)
+            : sprintf('%d of %d timeframes', $majority, $total);
+
+        return new BiasRead($label, $detail, $favors);
     }
 
     /**
@@ -94,31 +154,31 @@ final class PriceStructureReadModel
      *
      * @return array{0: ?float, 1: ?ZonePositionMarker, 2: ?ZonePositionMarker}
      */
-    private function pricePosition(string $symbol): array
+    private function pricePosition(string $symbol, string $detailTf): array
     {
         $spot = $this->spot($symbol);
         if ($spot === null) {
             return [null, null, null];
         }
 
+        // PD-1 (Page Timeframe): zones come from the SELECTED timeframe only — not a scan across all
+        // timeframes. Change the chart timeframe and the demand/supply pair changes with it.
         $closedIds = DB::table('structure_facts')
             ->where('symbol', $symbol)
-            ->whereIn('timeframe', self::ZONE_TIMEFRAMES)
+            ->where('timeframe', $detailTf)
             ->whereIn('fact_type', array_map(fn (FactType $t) => $t->value, self::ZONE_CLOSE_TYPES))
             ->whereNotNull('lifecycle_of')
             ->pluck('lifecycle_of');
 
         $zones = StructureFact::query()
             ->where('symbol', $symbol)
-            ->whereIn('timeframe', self::ZONE_TIMEFRAMES)
+            ->where('timeframe', $detailTf)
             ->whereIn('fact_type', [FactType::ImbalanceFvg->value, FactType::OrderflowOrderBlock->value])
             ->whereNotIn('fact_id', $closedIds)
-            ->get(['fact_type', 'direction', 'price_ref']);
+            ->get(['fact_type', 'direction', 'price_ref', 'timeframe', 'formed_at_ts']);
 
-        $demand = null;
-        $demandDist = INF;
-        $supply = null;
-        $supplyDist = INF;
+        $demandBest = null;
+        $supplyBest = null;
 
         foreach ($zones as $zone) {
             $top = (float) ($zone->price_ref['values']['top'] ?? 0);
@@ -131,21 +191,27 @@ final class PriceStructureReadModel
             if ($bullish && $bottom <= $spot) {
                 // Demand — support at/below price. Distance from spot down to the zone's top edge.
                 $dist = max(0.0, $spot - $top);
-                if ($dist < $demandDist) {
-                    $demandDist = $dist;
-                    $demand = $this->zoneMarker($zone, $top, $bottom, $dist, 'below');
+                if ($demandBest === null || $dist < $demandBest['dist']) {
+                    $demandBest = ['zone' => $zone, 'top' => $top, 'bottom' => $bottom, 'dist' => $dist, 'side' => 'below'];
                 }
             } elseif (! $bullish && $top >= $spot) {
                 // Supply — resistance at/above price. Distance from spot up to the zone's bottom edge.
                 $dist = max(0.0, $bottom - $spot);
-                if ($dist < $supplyDist) {
-                    $supplyDist = $dist;
-                    $supply = $this->zoneMarker($zone, $top, $bottom, $dist, 'above');
+                if ($supplyBest === null || $dist < $supplyBest['dist']) {
+                    $supplyBest = ['zone' => $zone, 'top' => $top, 'bottom' => $bottom, 'dist' => $dist, 'side' => 'above'];
                 }
             }
         }
 
-        return [$spot, $demand, $supply];
+        // Proximity emphasis: the nearer of the two zones to price (the side price would reach first).
+        $demandCloser = $demandBest !== null && ($supplyBest === null || $demandBest['dist'] <= $supplyBest['dist']);
+        $supplyCloser = $supplyBest !== null && ($demandBest === null || $supplyBest['dist'] < $demandBest['dist']);
+
+        return [
+            $spot,
+            $demandBest !== null ? $this->zoneMarker($symbol, $demandBest, $demandCloser) : null,
+            $supplyBest !== null ? $this->zoneMarker($symbol, $supplyBest, $supplyCloser) : null,
+        ];
     }
 
     /**
@@ -169,13 +235,40 @@ final class PriceStructureReadModel
         return $close !== null ? (float) $close : null;
     }
 
-    private function zoneMarker(StructureFact $zone, float $top, float $bottom, float $distance, string $side): ZonePositionMarker
+    /**
+     * @param  array{zone: StructureFact, top: float, bottom: float, dist: float, side: string}  $best
+     */
+    private function zoneMarker(string $symbol, array $best, bool $closer): ZonePositionMarker
     {
+        $zone = $best['zone'];
+        $direction = $zone->direction?->value === 'bullish' ? 'Bullish' : 'Bearish';
+        $kind = $zone->fact_type->value === FactType::ImbalanceFvg->value ? 'FVG' : 'OB';
+
         return new ZonePositionMarker(
-            type: $zone->fact_type->value === FactType::ImbalanceFvg->value ? 'FVG' : 'Order Block',
-            range: sprintf('%s – %s', number_format($bottom, 2), number_format($top, 2)),
-            distance: $distance < 0.5 ? 'at price' : sprintf('%s pts %s', number_format($distance, 0), $side),
+            type: $direction.' '.$kind,   // direction made explicit (refinement)
+            range: sprintf('%s – %s', number_format($best['bottom'], 2), number_format($best['top'], 2)),
+            distance: $best['dist'] < 0.5 ? 'at price' : sprintf('%s pts %s', number_format($best['dist'], 0), $best['side']),
+            status: $this->zoneStatus($symbol, $zone, $best['top'], $best['bottom']),
+            closer: $closer,
         );
+    }
+
+    /**
+     * Fresh vs Touched for an OPEN zone (mitigated ones are already excluded). Touched = a candle of
+     * the zone's own timeframe has traded into the range since the zone formed; Fresh = untested. One
+     * indexed exists() per shown zone (two total), so cheap.
+     */
+    private function zoneStatus(string $symbol, StructureFact $zone, float $top, float $bottom): string
+    {
+        $touched = MarketCandle::query()
+            ->where('instrument', $symbol)
+            ->where('granularity', $zone->timeframe)
+            ->where('ts', '>', $zone->formed_at_ts)
+            ->where('low', '<=', $top)
+            ->where('high', '>=', $bottom)
+            ->exists();
+
+        return $touched ? 'Touched' : 'Fresh';
     }
 
     /**

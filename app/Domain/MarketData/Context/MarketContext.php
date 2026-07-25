@@ -25,5 +25,18 @@ final readonly class MarketContext
         // only when the expiry has no capture at all — cards then show their placeholder.
         public ?int $captureId = null,
         public ?CarbonImmutable $capturedAt = null,
+        // PD-1 (Page Timeframe, 2026-07-25): the ONE timeframe the page's candle/structure cards read,
+        // selected on the chart. Orthogonal to the chain expiry/capture above — chain cards ignore it,
+        // candle/structure cards (Price Structure, Chart) bind their execution fields to it. Default
+        // is the decision timeframe; the chart's selection overrides it for the whole page.
+        public string $timeframe = '15m',
     ) {}
+
+    /** Same instrument/expiry/capture, a different page timeframe. Cheap — no re-resolution. */
+    public function withTimeframe(string $timeframe): self
+    {
+        return $timeframe === $this->timeframe
+            ? $this
+            : new self($this->instrument, $this->expiry, $this->tradeDate, $this->asOf, $this->captureId, $this->capturedAt, $timeframe);
+    }
 }

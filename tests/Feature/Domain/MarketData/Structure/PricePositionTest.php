@@ -27,7 +27,7 @@ class PricePositionTest extends TestCase
         ]);
     }
 
-    private function zone(string $factId, string $type, float $bottom, float $top, string $direction, string $tf = 'h1', ?string $closedBy = null): void
+    private function zone(string $factId, string $type, float $bottom, float $top, string $direction, string $tf = 'm15', ?string $closedBy = null): void
     {
         StructureFact::create([
             'fact_id' => $factId, 'fact_type' => $type, 'symbol' => 'TPOS', 'timeframe' => $tf,
@@ -60,11 +60,14 @@ class PricePositionTest extends TestCase
         $r = app(PriceStructureReadModel::class)->for('TPOS');
 
         $this->assertSame('100.00', $r->spot);
-        $this->assertSame('FVG', $r->nearestDemand->type);
+        $this->assertSame('Bullish FVG', $r->nearestDemand->type);   // direction made explicit
         $this->assertSame('96.00 – 98.00', $r->nearestDemand->range);
         $this->assertSame('2 pts below', $r->nearestDemand->distance);
+        $this->assertTrue($r->nearestDemand->closer);                // 2 below vs 3 above → demand closer
+        $this->assertSame('Bearish FVG', $r->nearestSupply->type);
         $this->assertSame('103.00 – 104.00', $r->nearestSupply->range);
         $this->assertSame('3 pts above', $r->nearestSupply->distance);
+        $this->assertFalse($r->nearestSupply->closer);
     }
 
     public function test_skips_a_closed_zone_and_walks_to_the_next_open_one(): void
@@ -78,14 +81,29 @@ class PricePositionTest extends TestCase
         $this->assertSame('94.00 – 95.00', $r->nearestDemand->range);   // walked past the closed one
     }
 
-    public function test_ignores_m1_execution_noise(): void
+    public function test_shows_only_the_page_timeframes_zones(): void
     {
+        // Page timeframe is 15m (→ m15). A zone on a different timeframe is not the current answer.
         $this->candle(100.0);
-        $this->zone('m1-fvg', 'imbalance.fvg', 99.0, 99.5, 'bullish', 'm1'); // execution TF — not a plan zone
+        $this->zone('h1-fvg', 'imbalance.fvg', 96.0, 98.0, 'bullish', 'h1');
 
-        $r = app(PriceStructureReadModel::class)->for('TPOS');
+        $r = app(PriceStructureReadModel::class)->for('TPOS', '15m');
 
         $this->assertNull($r->nearestDemand);
+    }
+
+    public function test_price_position_follows_the_page_timeframe(): void
+    {
+        // Same instrument, two timeframes, different zones — Price Position tracks the selection.
+        $this->candle(100.0);
+        $this->zone('m15-d', 'imbalance.fvg', 96.0, 98.0, 'bullish', 'm15');
+        $this->zone('h1-d', 'orderflow.order_block', 90.0, 92.0, 'bullish', 'h1');
+
+        $m15 = app(PriceStructureReadModel::class)->for('TPOS', '15m');
+        $h1 = app(PriceStructureReadModel::class)->for('TPOS', '1h');
+
+        $this->assertSame('96.00 – 98.00', $m15->nearestDemand->range);   // the m15 zone
+        $this->assertSame('90.00 – 92.00', $h1->nearestDemand->range);    // the h1 zone
     }
 
     public function test_a_zone_straddling_price_reads_at_price(): void

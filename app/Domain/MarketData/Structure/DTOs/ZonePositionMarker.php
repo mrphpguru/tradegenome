@@ -11,8 +11,10 @@ namespace App\Domain\MarketData\Structure\DTOs;
 final readonly class ZonePositionMarker
 {
     public function __construct(
-        public string $type,      // 'FVG' | 'Order Block'
+        public string $type,      // 'Bullish FVG' | 'Bearish OB' — direction made explicit (refinement)
         public string $range,     // '24,000.00 – 24,050.00' (bottom – top)
         public string $distance,  // '142 pts below' | '85 pts above' | 'at price'
+        public string $status = 'Fresh', // 'Fresh' | 'Touched' — open zones only; Mitigated is excluded
+        public bool $closer = false,      // the nearer of the two zones to current price (proximity emphasis)
     ) {}
 }

@@ -3,6 +3,7 @@
 namespace App\Livewire\Market\Detail;
 
 use App\Domain\MarketData\Structure\Query\PriceStructureReadModel;
+use Livewire\Attributes\Reactive;
 use Livewire\Component;
 
 /**
@@ -17,10 +18,14 @@ class PriceStructureCard extends Component
 {
     public string $symbol = '';
 
+    /** The page timeframe (PD-1) — reactive, so a chart timeframe change re-renders this card. */
+    #[Reactive]
+    public string $timeframe = '15m';
+
     public function render(PriceStructureReadModel $structure)
     {
         return view('livewire.market.detail.price-structure-card', [
-            'ps' => $structure->for($this->symbol),
+            'ps' => $structure->for($this->symbol, $this->timeframe),
         ]);
     }
 }

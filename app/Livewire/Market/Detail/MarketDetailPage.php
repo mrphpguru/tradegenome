@@ -26,9 +26,34 @@ class MarketDetailPage extends Component
 {
     public string $symbol = '';
 
+    /**
+     * The page's ONE timeframe (PD-1, 2026-07-25) — the "Analysis Timeframe" selector in the PAGE
+     * HEADER owns it (moved out of the chart on product review so the trader never scrolls to change
+     * it). Every candle/structure card reads it reactively; the chart consumes it via the event below.
+     */
+    public string $timeframe = '15m';
+
+    /** The one set of analysis timeframes, high → low (the page's single selector). */
+    public const TIMEFRAMES = ['1d' => '1D', '4h' => '4H', '1h' => '1H', '15m' => '15M', '5m' => '5M', '1m' => '1M'];
+
     public function mount(string $symbol = 'NIFTY'): void
     {
         $this->symbol = strtoupper(trim($symbol)) ?: 'NIFTY';
+    }
+
+    /**
+     * The page header's selector — the single source of truth for the page timeframe. Reactive cards
+     * pick up `$this->timeframe`; the chart (a consumer, no longer the owner) reloads its canvas off
+     * the dispatched event.
+     */
+    public function setTimeframe(string $timeframe): void
+    {
+        if (! array_key_exists($timeframe, self::TIMEFRAMES)) {
+            return;
+        }
+
+        $this->timeframe = $timeframe;
+        $this->dispatch('page-timeframe-changed', timeframe: $timeframe);
     }
 
     public function render()
