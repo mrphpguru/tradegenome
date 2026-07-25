@@ -24,6 +24,11 @@ final readonly class PriceStructureRead
         public ?int $mitigatedOrderBlock,
         public ?string $asOf,
         public bool $hasData,
+        // PD-1 · TG-PS-001 · Price Position — the unconditional answer. `spot` is the current price
+        // the two zones are measured against; either zone may be null (no open zone on that side).
+        public ?string $spot = null,
+        public ?ZonePositionMarker $nearestDemand = null,
+        public ?ZonePositionMarker $nearestSupply = null,
     ) {}
 
     public static function empty(): self
@@ -33,6 +38,7 @@ final readonly class PriceStructureRead
             latestSwing: null, bos: null, choch: null, trendStrength: null,
             activeFvg: null, filledFvg: null, activeOrderBlock: null, mitigatedOrderBlock: null,
             asOf: null, hasData: false,
+            spot: null, nearestDemand: null, nearestSupply: null,
         );
     }
 }
