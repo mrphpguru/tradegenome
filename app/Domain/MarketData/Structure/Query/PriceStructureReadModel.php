@@ -258,6 +258,54 @@ final class PriceStructureReadModel
         ];
     }
 
+    /**
+     * Raw geometry for the three Structure-section facts the card names — latest **swing**, latest
+     * **BOS**, latest **CHoCH** — so the chart can draw the SAME facts (chart⇄card parity, extended
+     * from the Price Position pair to the whole Structure story). Each is the single latest of its
+     * kind (matching the card, which shows one each), so the chart stays calm. Null timeframe or a
+     * missing fact yields null for that slot — an honest empty, never a placeholder.
+     *
+     * @return array{
+     *   swing: array{price: float, time: int, kind: string}|null,
+     *   bos: array{level: float, time: int, direction: string}|null,
+     *   choch: array{level: float, time: int, direction: string}|null,
+     * }
+     */
+    public function structureGeometry(string $symbol, string $timeframe): array
+    {
+        $symbol = strtoupper(trim($symbol));
+        $detailTf = self::TF_MAP[$timeframe] ?? null;
+        if ($detailTf === null) {
+            return ['swing' => null, 'bos' => null, 'choch' => null];
+        }
+
+        $swing = $this->latestSwingFact($symbol, $detailTf);
+
+        return [
+            'swing' => $swing === null ? null : [
+                'price' => (float) ($swing->price_ref['values']['price'] ?? 0),
+                'time' => $swing->formed_at_ts?->getTimestamp() ?? 0,
+                'kind' => $swing->fact_type === FactType::SwingHigh ? 'High' : 'Low',
+            ],
+            'bos' => $this->breakGeometry($this->latest($symbol, $detailTf, FactType::StructureBos)),
+            'choch' => $this->breakGeometry($this->latest($symbol, $detailTf, FactType::StructureChoch)),
+        ];
+    }
+
+    /** @return array{level: float, time: int, direction: string}|null */
+    private function breakGeometry(?StructureFact $fact): ?array
+    {
+        if ($fact === null) {
+            return null;
+        }
+
+        return [
+            'level' => (float) ($fact->price_ref['values']['price'] ?? 0),
+            'time' => $fact->formed_at_ts?->getTimestamp() ?? 0,
+            'direction' => $fact->direction?->value ?? 'neutral',
+        ];
+    }
+
     /** @param  array{zone: StructureFact, top: float, bottom: float}|null  $best */
     private function zoneGeometry(?array $best): ?array
     {
@@ -366,15 +414,20 @@ final class PriceStructureReadModel
             ->first();
     }
 
-    private function latestSwing(string $symbol, string $timeframe): ?string
+    private function latestSwingFact(string $symbol, string $timeframe): ?StructureFact
     {
-        $fact = StructureFact::query()
+        return StructureFact::query()
             ->where('symbol', $symbol)
             ->where('timeframe', $timeframe)
             ->whereIn('fact_type', [FactType::SwingHigh->value, FactType::SwingLow->value])
             ->orderByDesc('formed_at_ts')
             ->orderByDesc('id')
             ->first(['fact_type', 'price_ref', 'formed_at_ts']);
+    }
+
+    private function latestSwing(string $symbol, string $timeframe): ?string
+    {
+        $fact = $this->latestSwingFact($symbol, $timeframe);
 
         if ($fact === null) {
             return null;

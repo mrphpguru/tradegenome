@@ -1,9 +1,26 @@
-{{-- 3 · Price Structure — what price is doing. Three sub-cards per the spec. --}}
+{{-- 3 · Price Structure — what price is doing. Three sub-cards per the spec.
+
+     x-data (card scope): card ⇄ chart wiring. `focus(side)` emits 'zone-focus' (the chart pulses the
+     matching band); the window listener lights the card row. `goChart()` smooth-scrolls to the chart
+     section — so the card is the index into the chart, and the highlight is actually visible when the
+     chart is below the fold. Clicking a Price Position row does both: scroll + pulse. --}}
 <x-market.panel
     title="Price Structure"
     :subtitle="'Viewing: '.$ps->timeframeLabel"
     :meta="$ps->hasData ? 'as of '.$ps->asOf : 'Collecting...'"
+    x-data="{ focused: null, _t: null,
+        focus(side) { window.dispatchEvent(new CustomEvent('zone-focus', { detail: { side } })); },
+        goChart() { document.getElementById('market-chart-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }"
+    x-on:zone-focus.window="focused = $event.detail.side; clearTimeout(_t); _t = setTimeout(() => focused = null, 1600)"
 >
+    <x-slot:actions>
+        <button type="button" @click="goChart()"
+            class="inline-flex items-center gap-1 rounded-md border border-gray-200 px-2 py-0.5 text-[11px] font-medium text-gray-500 transition hover:border-primary-300 hover:text-primary-600 dark:border-gray-700 dark:text-gray-400 dark:hover:border-primary-500/40 dark:hover:text-primary-300">
+            View on chart
+            <svg viewBox="0 0 24 24" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+    </x-slot:actions>
+
     <div class="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-3 md:divide-x md:divide-gray-100 dark:md:divide-gray-800">
 
         {{-- PD-1 · Higher Timeframe Alignment — the fixed d1/h4/h1 context reading (does NOT follow
@@ -56,14 +73,9 @@
 
         {{-- PD-1 · TG-PS-001 · Price Position — the unconditional answer: where price sits relative
              to the nearest open demand (support, below) and supply (resistance, above). Supply is
-             drawn on top and demand below, so the column reads top-to-bottom like the chart. --}}
-        {{-- x-data: card ⇄ chart cross-highlight (Chart Visualization Spec §7). Clicking a row emits
-             'zone-focus' (the chart pulses the band); a chart band click emits the same event and
-             lights the row. Pure client-side, transient (~1.6s). --}}
-        <div class="md:pl-6"
-             x-data="{ focused: null, _t: null,
-                focus(side) { window.dispatchEvent(new CustomEvent('zone-focus', { detail: { side } })); } }"
-             x-on:zone-focus.window="focused = $event.detail.side; clearTimeout(_t); _t = setTimeout(() => focused = null, 1600)">
+             drawn on top and demand below, so the column reads top-to-bottom like the chart.
+             Clicking a row scrolls to the chart and pulses the matching band (card scope, above). --}}
+        <div class="md:pl-6">
             <div class="mb-1 flex items-baseline justify-between">
                 <h3 class="text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-400 dark:text-gray-500">Price Position</h3>
                 @if ($ps->spot)
@@ -84,7 +96,7 @@
             @endif
 
             <div class="space-y-2">
-                <div @click="focus('supply')"
+                <div @click="focus('supply'); goChart()"
                     x-bind:class="focused === 'supply' && 'ring-2 ring-rose-400 dark:ring-rose-400'"
                     @class([
                     'cursor-pointer rounded-md bg-rose-50/60 px-2.5 py-1.5 transition dark:bg-rose-500/5',
@@ -112,7 +124,7 @@
                     @endif
                 </div>
 
-                <div @click="focus('demand')"
+                <div @click="focus('demand'); goChart()"
                     x-bind:class="focused === 'demand' && 'ring-2 ring-emerald-400 dark:ring-emerald-400'"
                     @class([
                     'cursor-pointer rounded-md bg-emerald-50/60 px-2.5 py-1.5 transition dark:bg-emerald-500/5',

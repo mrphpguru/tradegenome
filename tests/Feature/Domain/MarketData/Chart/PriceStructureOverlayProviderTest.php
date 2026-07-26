@@ -15,9 +15,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * CHART_VISUALIZATION_SPEC Stage A — the calm default. The Price Structure overlay draws EXACTLY the
- * two bracketing zones (nearest open Demand + Supply) and nothing else — no other zones, no BOS/CHoCH
- * segments — and the pair it draws is the SAME pair the Price Structure card names (§7 parity).
+ * The chart must tell the SAME story as the Price Structure card — if the card disappeared, the trader
+ * could still read the structure from the chart alone. So every field the card names has a drawn
+ * equivalent: Price Position → the two bracketing bands; Structure → the latest swing marker + latest
+ * BOS / CHoCH break lines. It draws the single latest of each (what the card shows), so it stays calm.
  */
 class PriceStructureOverlayProviderTest extends TestCase
 {
@@ -60,27 +61,29 @@ class PriceStructureOverlayProviderTest extends TestCase
         ]);
     }
 
-    public function test_draws_only_the_nearest_demand_and_supply_bands(): void
+    /** A level-shaped fact (swing / BOS / CHoCH) — price_ref carries a single `price`. */
+    private function levelFact(string $factId, string $type, float $price, ?string $direction): void
+    {
+        StructureFact::create([
+            'fact_id' => $factId, 'fact_type' => $type, 'symbol' => 'TSTRUCT', 'timeframe' => 'm15',
+            'formed_at_index' => 1, 'formed_at_ts' => $this->now->subDays(2), 'confirmed_at_index' => 1,
+            'direction' => $direction, 'price_ref' => ['shape' => 'level', 'values' => ['price' => $price]],
+            'attributes' => [], 'layer' => 1, 'detector' => 'test', 'detector_version' => 'v1',
+            'params_version' => 'v1', 'schema_version' => 'v1',
+        ]);
+    }
+
+    public function test_draws_the_nearest_demand_and_supply_bands(): void
     {
         $this->candle(100.0);
         $this->fact('d-near', 'imbalance.fvg', ['top' => 99.0, 'bottom' => 98.0], 'bullish');            // demand (drawn)
         $this->fact('d-far', 'orderflow.order_block', ['top' => 92.0, 'bottom' => 90.0], 'bullish');     // farther — NOT drawn
         $this->fact('s-near', 'orderflow.order_block', ['top' => 102.0, 'bottom' => 101.0], 'bearish');  // supply (drawn)
         $this->fact('s-far', 'imbalance.fvg', ['top' => 112.0, 'bottom' => 110.0], 'bearish');           // farther — NOT drawn
-        // A BOS fact exists but Stage A draws NO segments.
-        StructureFact::create([
-            'fact_id' => 'bos', 'fact_type' => 'structure.bos', 'symbol' => 'TSTRUCT', 'timeframe' => 'm15',
-            'formed_at_index' => 1, 'formed_at_ts' => $this->now->subDays(2), 'confirmed_at_index' => 1,
-            'direction' => 'bullish', 'price_ref' => ['shape' => 'level', 'values' => ['price' => 99.5]],
-            'attributes' => [], 'layer' => 1, 'detector' => 'test', 'detector_version' => 'v1',
-            'params_version' => 'v1', 'schema_version' => 'v1',
-        ]);
 
         $out = app(PriceStructureOverlayProvider::class)->collect($this->context(), $this->window())->toArray();
 
         $this->assertCount(2, $out['zones']);       // exactly the bracket
-        $this->assertCount(0, $out['segments']);    // no structure segments in Stage A
-
         $zones = collect($out['zones'])->keyBy('id');
         $this->assertSame(99.0, $zones['demand']['priceHigh']);
         $this->assertSame(98.0, $zones['demand']['priceLow']);
@@ -89,6 +92,46 @@ class PriceStructureOverlayProviderTest extends TestCase
         $this->assertStringContainsString('34,197,94', $zones['demand']['color']);  // green = demand
         $this->assertSame(102.0, $zones['supply']['priceHigh']);
         $this->assertStringContainsString('239,68,68', $zones['supply']['color']);  // red = supply
+    }
+
+    public function test_draws_the_latest_bos_and_choch_break_lines(): void
+    {
+        $this->candle(100.0);
+        $this->levelFact('bos', 'structure.bos', 99.5, 'bullish');
+        $this->levelFact('choch', 'structure.choch', 97.25, 'bearish');
+
+        $out = app(PriceStructureOverlayProvider::class)->collect($this->context(), $this->window())->toArray();
+
+        $segments = collect($out['segments'])->keyBy('id');
+        $this->assertCount(2, $out['segments']);
+
+        // BOS — a solid, direction-tinted ray at the level that broke, drawn to the right edge.
+        $this->assertSame(99.5, $segments['bos']['price1']);
+        $this->assertSame(99.5, $segments['bos']['price2']);
+        $this->assertSame('BOS', $segments['bos']['label']);
+        $this->assertSame('solid', $segments['bos']['style']);
+        $this->assertSame($this->now->subDays(2)->getTimestamp(), $segments['bos']['time1']);
+        $this->assertSame($this->now->getTimestamp(), $segments['bos']['time2']);   // ray to the window edge
+
+        // CHoCH — dashed, so a change of character reads distinctly from a continuation.
+        $this->assertSame(97.25, $segments['choch']['price1']);
+        $this->assertSame('CHoCH', $segments['choch']['label']);
+        $this->assertSame('dashed', $segments['choch']['style']);
+    }
+
+    public function test_draws_the_latest_swing_marker(): void
+    {
+        $this->candle(100.0);
+        $this->levelFact('swing', 'swing.high', 103.0, null);
+
+        $out = app(PriceStructureOverlayProvider::class)->collect($this->context(), $this->window())->toArray();
+
+        $this->assertCount(1, $out['markers']);
+        $marker = $out['markers'][0];
+        $this->assertSame(103.0, $marker['price']);
+        $this->assertSame('aboveBar', $marker['position']);   // a high prints above the bar
+        $this->assertSame('arrowDown', $marker['shape']);
+        $this->assertSame('Swing High', $marker['text']);
     }
 
     public function test_the_drawn_bands_match_the_card_price_position(): void
@@ -100,10 +143,27 @@ class PriceStructureOverlayProviderTest extends TestCase
         $card = app(PriceStructureReadModel::class)->for('TSTRUCT', '15m');
         $zones = collect(app(PriceStructureOverlayProvider::class)->collect($this->context(), $this->window())->toArray()['zones'])->keyBy('id');
 
-        // The chart band IS the card's zone — same numbers, no drift (§7 parity).
+        // The chart band IS the card's zone — same numbers, no drift.
         $this->assertSame('98.00 – 99.00', $card->nearestDemand->range);
         $this->assertSame(98.0, $zones['demand']['priceLow']);
         $this->assertSame(99.0, $zones['demand']['priceHigh']);
+    }
+
+    public function test_the_drawn_structure_matches_the_card(): void
+    {
+        $this->candle(100.0);
+        $this->levelFact('bos', 'structure.bos', 99.5, 'bullish');
+        $this->levelFact('swing', 'swing.low', 96.0, null);
+
+        $card = app(PriceStructureReadModel::class)->for('TSTRUCT', '15m');
+        $out = app(PriceStructureOverlayProvider::class)->collect($this->context(), $this->window())->toArray();
+
+        // The card's Structure text and the chart's shapes name the same facts.
+        $this->assertSame('Bullish 99.50', $card->bos);
+        $this->assertSame(99.5, collect($out['segments'])->firstWhere('id', 'bos')['price1']);
+        $this->assertSame('Low 96.00', $card->latestSwing);
+        $this->assertSame(96.0, $out['markers'][0]['price']);
+        $this->assertSame('belowBar', $out['markers'][0]['position']);   // a low prints below the bar
     }
 
     public function test_a_mitigated_zone_is_skipped_for_the_next_open_one(): void
@@ -127,6 +187,7 @@ class PriceStructureOverlayProviderTest extends TestCase
     {
         $this->candle(100.0);
         $this->fact('d', 'imbalance.fvg', ['top' => 99.0, 'bottom' => 98.0], 'bullish');
+        $this->levelFact('bos', 'structure.bos', 99.5, 'bullish');
 
         // 5m maps to no structure-fact timeframe → nothing to draw, honestly.
         $set = app(PriceStructureOverlayProvider::class)->collect($this->context(), $this->window(Timeframe::M5));
@@ -134,7 +195,7 @@ class PriceStructureOverlayProviderTest extends TestCase
         $this->assertTrue($set->isEmpty());
     }
 
-    public function test_empty_when_no_open_zone_exists(): void
+    public function test_empty_when_no_structure_facts_exist(): void
     {
         $this->candle(100.0);
 
