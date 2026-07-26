@@ -78,7 +78,6 @@ Schedule::command('instruments:sync-kotak --segments=nse_fo,bse_fo,mcx_fo')
 // and NSE intraday resolution silently halved (~348 → ~190 frames/day). Intraday OI is
 // non-backfillable, so that data was lost for good. Running NSE and MCX as separate
 
-
 // commands keeps each serial cycle well under 60s (measured: NSE ~39s, MCX ~22s). The two
 // runs have DISTINCT command strings, so their withoutOverlapping mutex keys differ and they
 // never block each other. Each underlying still self-gates to its own market hours
@@ -156,6 +155,20 @@ Schedule::command('market:derive-candles-from-captures --today')
     ->timezone('Asia/Kolkata')
     ->withoutOverlapping()
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
+
+// Price Structure freshness — keep stored structure_facts caught up with the candle feed so the
+// market pages' swings / BOS / CHoCH / zones don't lag price (the derivation-lag that stranded the
+// displayed swing days behind the chart). Full-series + idempotent (see StructureRefreshCommand);
+// symbols follow the capture watch set. Hourly on trading days within session hours, off overnight.
+// Gated by its own flag so it stays dormant until STRUCTURE_REFRESH_ENABLED=true.
+Schedule::command('structure:refresh')
+    ->weekdays()
+    ->hourly()
+    ->between('09:00', '23:59')
+    ->timezone('Asia/Kolkata')
+    ->withoutOverlapping()
+    ->runInBackground()
+    ->when(fn () => (bool) config('marketdata.structure.enabled'));
 
 // MD-3 Phase 4C/4D: after all markets close (post-MCX), record pattern occurrences with
 // their now-complete forward outcomes so the research archive compounds hands-off. The
