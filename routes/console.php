@@ -219,3 +219,11 @@ Schedule::command('forward:refresh-feed')
     ->timezone('Asia/Kolkata')
     ->withoutOverlapping()
     ->when(fn () => (bool) config('validation.forward_auto_advance'));
+
+// Keep local DB in sync with production. Runs daily at 07:00 IST.
+// Gated on SSH config — dormant on machines without DB_PULL_SSH_HOST.
+Schedule::command('db:pull --force')
+    ->dailyAt('07:00')
+    ->timezone('Asia/Kolkata')
+    ->withoutOverlapping()
+    ->when(fn () => (bool) config('dbpull.ssh.host'));
