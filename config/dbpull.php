@@ -61,6 +61,12 @@ return [
         'market_candles',
         'capture_completeness_daily',
         'workflow_events',
+        'structure_facts',
+        'structure_fact_edges',
+        'option_structure_facts',
+        'option_structure_fact_edges',
+        'evidence_reads',
+        'learning_ledger_records',
     ],
 
     // Never pulled from prod — local queue/cache/session/runtime tables.
