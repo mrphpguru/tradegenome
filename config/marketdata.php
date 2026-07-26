@@ -229,4 +229,17 @@ return [
         ],
     ],
 
+    // Price Structure derivation refresh (structure:refresh) — keeps stored structure_facts caught up
+    // with the candle feed so the market pages' swings / BOS / CHoCH / zones don't lag price. It runs
+    // the detection chain over the FULL series per (symbol, timeframe): FactId hashes each bar's
+    // ordinal index within the loaded window, so only a stable window start yields stable ids — the
+    // full series is the one always-stable window, making every re-run idempotent (no duplicate facts).
+    'structure' => [
+        'enabled' => (bool) env('STRUCTURE_REFRESH_ENABLED', false),
+        // Empty = track the capture watch set (capture.underlyings) automatically.
+        'symbols' => array_values(array_filter(array_map('trim', explode(',', (string) env('STRUCTURE_REFRESH_SYMBOLS', ''))))),
+        // The timeframes the market page reads: m15 detail + h1/h4/d1 higher-timeframe alignment.
+        'timeframes' => array_values(array_filter(array_map('trim', explode(',', (string) env('STRUCTURE_REFRESH_TIMEFRAMES', 'm15,h1,h4,d1'))))),
+    ],
+
 ];
