@@ -1,6 +1,6 @@
 {{-- 11 · Chart — the primary visual workspace. Live candlesticks (Sprint 8 foundation); overlays
      land later on the ChartOverlayRegistry seam. Canvas is JS-owned + wire:ignore. --}}
-<div wire:poll.15s="tick">
+<div wire:poll.15s="tick" id="market-chart-section" style="scroll-margin-top: 5rem">
     {{-- No timeframe control here (PD-1): the one "Analysis Timeframe" selector lives in the page
          header. The chart consumes the page timeframe and shows it read-only in the subtitle. --}}
     <x-market.panel title="Chart" subtitle="Price — {{ strtoupper($chart->timeframe) }}" flush>
