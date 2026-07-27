@@ -167,7 +167,10 @@ final class OptionChainCaptureService
             // whereDate() normalises on both drivers. The capture is one board at one minute, so the
             // newest read simply wins.
             $attributes = [
-                'exchange' => $chain->segment, 'future_ref' => $chain->futureRef, 'future_oi' => $chain->futureOi,
+                'exchange' => $chain->segment, 'future_ref' => $chain->futureRef, 'spot_ref' => $chain->spotRef,
+                'future_lower_circuit' => $chain->futureLowerCircuit, 'future_upper_circuit' => $chain->futureUpperCircuit,
+                'future_depth' => $chain->futureDepth,
+                'future_oi' => $chain->futureOi,
                 'atm_strike' => $chain->atm, 'leg_count' => $chain->quotedLegs, 'status' => $chain->status,
             ];
 

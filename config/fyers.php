@@ -17,4 +17,32 @@ return [
     // Opt-in to the scheduled unattended TOTP login (fyers:connect before market open).
     // Off by default so it never fires on hosts without Fyers configured.
     'auto_login' => (bool) env('FYERS_AUTO_LOGIN', false),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Chain capture (Phase 0 provider-load-distribution, 2026-07-27)
+    |--------------------------------------------------------------------------
+    | FyersChainCaptureProvider — native one-call option chain (spot + every strike in one
+    | request), unlike Kotak/SmartAPI's per-leg chunked quoting. NOT YET WIRED into
+    | marketdata.capture.underlyings / routes/console.php's scheduled provider assignment —
+    | the symbol map below is sourced from Fyers's public naming convention
+    | (docs.fyers.in / community examples: 'NSE:NIFTY50-INDEX') and a third-party SDK's
+    | reverse-engineered response shape, NOT a live-verified sample (blocked 2026-07-27 night —
+    | see docs/api-work/05_INDIAN_GLOBAL_IDENTITY_PLANE.md §7B). Verify with one manual
+    | `php artisan market:capture-chains --session=<x> --provider=fyers --force` call before
+    | flipping any scheduled command to use it.
+    */
+    'chain_capture' => [
+        'strike_count' => (int) env('FYERS_CHAIN_STRIKE_COUNT', 40),
+
+        // Canonical underlying name => Fyers symbol root for the /optionchain call.
+        // UNVERIFIED — confirm exact suffixes live before activating.
+        'underlyings' => [
+            'NIFTY' => 'NSE:NIFTY50-INDEX',
+            'BANKNIFTY' => 'NSE:NIFTYBANK-INDEX',
+            'FINNIFTY' => 'NSE:FINNIFTY-INDEX',
+            'MIDCPNIFTY' => 'NSE:MIDCPNIFTY-INDEX',
+            'SENSEX' => 'BSE:SENSEX-INDEX',
+        ],
+    ],
 ];

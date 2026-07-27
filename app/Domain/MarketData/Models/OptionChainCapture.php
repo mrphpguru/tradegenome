@@ -15,7 +15,8 @@ class OptionChainCapture extends Model
 {
     protected $fillable = [
         'underlying', 'exchange', 'expiry_date', 'captured_at',
-        'future_ref', 'future_oi', 'atm_strike', 'leg_count', 'status', 'source',
+        'future_ref', 'spot_ref', 'future_lower_circuit', 'future_upper_circuit', 'future_depth',
+        'future_oi', 'atm_strike', 'leg_count', 'status', 'source',
     ];
 
     protected function casts(): array
@@ -24,10 +25,28 @@ class OptionChainCapture extends Model
             'expiry_date' => 'date',
             'captured_at' => 'datetime',
             'future_ref' => 'decimal:4',
+            'spot_ref' => 'decimal:4',
+            'future_lower_circuit' => 'decimal:4',
+            'future_upper_circuit' => 'decimal:4',
+            'future_depth' => 'array',
             'future_oi' => 'integer',
             'atm_strike' => 'decimal:4',
             'leg_count' => 'integer',
         ];
+    }
+
+    /**
+     * Cash-future basis (MF-15) — derive-on-read, never stored: both `future_ref` and `spot_ref`
+     * are cheap raw facts, so a re-check of the basis math never needs a backfill. Null whenever
+     * either side is missing (no spot at all for MCX commodities; a partial/failed capture).
+     */
+    public function basis(): ?float
+    {
+        if ($this->future_ref === null || $this->spot_ref === null) {
+            return null;
+        }
+
+        return round((float) $this->future_ref - (float) $this->spot_ref, 4);
     }
 
     /** @return HasMany<OptionChainStrike, $this> */

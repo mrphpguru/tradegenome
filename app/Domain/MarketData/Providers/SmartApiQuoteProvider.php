@@ -63,6 +63,9 @@ final class SmartApiQuoteProvider implements MarketQuoteProvider
                 volume: (float) ($row['tradeVolume'] ?? $row['volume'] ?? 0),
                 oi: (float) ($row['opnInterest'] ?? $row['oi'] ?? 0),
                 updatedAt: $row['exchFeedTime'] ?? null,
+                lowerCircuit: isset($row['lowerCircuit']) ? (float) $row['lowerCircuit'] : null,
+                upperCircuit: isset($row['upperCircuit']) ? (float) $row['upperCircuit'] : null,
+                depth: $this->mapDepth($row['depth'] ?? null),
             );
         }
 
@@ -106,6 +109,25 @@ final class SmartApiQuoteProvider implements MarketQuoteProvider
         $data = $this->client->loginByPassword($this->totp->generate($this->config->totpSecret), $this->config->marketKey());
 
         return $this->jwt = (string) ($data['jwtToken'] ?? '');
+    }
+
+    /**
+     * @return array{buy: list<array{price: float, quantity: int, orders: int}>, sell: list<array{price: float, quantity: int, orders: int}>}|null
+     */
+    private function mapDepth(mixed $raw): ?array
+    {
+        if (! is_array($raw) || ! isset($raw['buy'], $raw['sell'])) {
+            return null;
+        }
+
+        $side = static fn (mixed $levels): array => Collection::make((array) $levels)
+            ->map(fn ($l) => [
+                'price' => (float) ($l['price'] ?? 0),
+                'quantity' => (int) ($l['quantity'] ?? 0),
+                'orders' => (int) ($l['orders'] ?? 0),
+            ])->all();
+
+        return ['buy' => $side($raw['buy']), 'sell' => $side($raw['sell'])];
     }
 
     private function isAuthError(Throwable $e): bool

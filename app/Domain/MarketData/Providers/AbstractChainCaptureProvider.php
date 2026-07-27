@@ -27,6 +27,19 @@ abstract class AbstractChainCaptureProvider implements ChainCaptureProvider
     /** Map a canonical capture segment to this provider's instrument-row exchange value. */
     abstract protected function exchangeFor(string $canonicalSegment): string;
 
+    /**
+     * Cash-market exchange holding this underlying's spot/index instrument row, or null when no
+     * spot exists (MCX commodities — confirmed 2026-07-27, future-only). Provider-specific because
+     * Kotak and SmartAPI store the cash segment differently (MF-15).
+     */
+    abstract protected function spotExchangeFor(string $canonicalSegment): ?string;
+
+    /** Provider's instrument_type filter for the spot row, or null if exchange alone disambiguates it. */
+    protected function spotInstrumentType(): ?string
+    {
+        return null;
+    }
+
     public function captureChain(array $spec): ?CapturedChain
     {
         $name = $spec['name'];
@@ -44,7 +57,8 @@ abstract class AbstractChainCaptureProvider implements ChainCaptureProvider
             ->whereIn('option_type', ['CE', 'PE'])->whereDate('expiry_date', $expiry)
             ->whereNotNull('strike_price')->get();
 
-        [$futureRef, $futureOi, $atm] = $this->atmReference($spec, $legs);
+        [$futureRef, $futureOi, $atm, $lowerCircuit, $upperCircuit, $depth] = $this->atmReference($spec, $legs);
+        $spotRef = $this->spotReference($name, $canonicalSegment);
 
         $quoteMap = $this->quoteInChunks($legs);
         $rows = $this->foldStrikes($legs, $quoteMap);
@@ -66,7 +80,48 @@ abstract class AbstractChainCaptureProvider implements ChainCaptureProvider
             rows: array_values($rows),
             quotedLegs: $quotedLegs,
             status: $status,
+            spotRef: $spotRef,
+            futureLowerCircuit: $lowerCircuit,
+            futureUpperCircuit: $upperCircuit,
+            futureDepth: $depth,
         );
+    }
+
+    /**
+     * Cash/index spot LTP for this underlying (MF-15) — same shape as `atmReference`'s future
+     * lookup, but against the cash-market instrument row instead of the front future. Null for
+     * MCX commodities (no spot instrument exists) and whenever the quote can't be resolved; never
+     * throws — a missing spot must not fail the whole capture.
+     */
+    protected function spotReference(string $name, string $canonicalSegment): ?float
+    {
+        $exchange = $this->spotExchangeFor($canonicalSegment);
+        if ($exchange === null) {
+            return null;
+        }
+
+        $spot = InstrumentMaster::query()
+            ->where('source', $this->source())->where('exchange', $exchange)->where('name', $name)
+            ->whereNull('option_type')->whereNull('expiry_date')
+            ->when($this->spotInstrumentType() !== null, fn ($q) => $q->where('instrument_type', $this->spotInstrumentType()))
+            ->first();
+
+        if ($spot === null) {
+            return null;
+        }
+
+        try {
+            $quote = $this->quotes()->quotesFor([$spot])[$spot->id] ?? null;
+        } catch (\Throwable $e) {
+            // Unlike the future/option legs, a spot-quote failure must degrade to null, never fail
+            // over the whole chain — the option board is the load-bearing data; spot is additive.
+            report($e);
+
+            return null;
+        }
+        $ref = $quote?->ltp;
+
+        return ($ref !== null && $ref > 0) ? $ref : null;
     }
 
     protected function nearestExpiry(string $name, string $exchange): ?string
@@ -118,10 +173,13 @@ abstract class AbstractChainCaptureProvider implements ChainCaptureProvider
     }
 
     /**
-     * Front-future LTP + OI (ATM reference + buildup signal) and the strike nearest it.
+     * Front-future LTP + OI (ATM reference + buildup signal), the strike nearest it, and — where
+     * the provider returns them (MF-17/MF-32) — the future's circuit band + best-5 depth. Depth/
+     * circuit are additive extras: absent on a provider that doesn't carry them (Kotak, unverified)
+     * degrades to null, same as a missing future.
      *
      * @param  Collection<int, InstrumentMaster>  $legs
-     * @return array{0: ?float, 1: ?int, 2: ?float} [futureRef, futureOi, atmStrike]
+     * @return array{0: ?float, 1: ?int, 2: ?float, 3: ?float, 4: ?float, 5: ?array} [futureRef, futureOi, atmStrike, lowerCircuit, upperCircuit, depth]
      */
     protected function atmReference(array $spec, Collection $legs): array
     {
@@ -133,19 +191,19 @@ abstract class AbstractChainCaptureProvider implements ChainCaptureProvider
             ->orderBy('expiry_date')->first();
 
         if ($future === null) {
-            return [null, null, null];
+            return [null, null, null, null, null, null];
         }
 
         $quote = $this->quotes()->quotesFor([$future])[$future->id] ?? null;
         $ref = $quote?->ltp;
         if ($ref === null || $ref <= 0) {
-            return [null, null, null];
+            return [null, null, null, null, null, null];
         }
 
         $atm = $legs->pluck('strike_price')->map(fn ($s) => (float) $s)->unique()
             ->sortBy(fn ($s) => abs($s - $ref))->first();
 
-        return [$ref, (int) $quote->oi, $atm];
+        return [$ref, (int) $quote->oi, $atm, $quote->lowerCircuit, $quote->upperCircuit, $quote->depth];
     }
 
     /**

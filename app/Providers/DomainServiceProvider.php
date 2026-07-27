@@ -19,6 +19,7 @@ use App\Domain\Analyst\Evidence\Warehouse\EloquentEvidenceWarehouse;
 use App\Domain\BrokerFeed\Contracts\BrokerAuthenticator;
 use App\Domain\BrokerFeed\Contracts\BrokerExecutionFetcher;
 use App\Domain\BrokerFeed\Contracts\BrokerSessionProvider;
+use App\Domain\BrokerFeed\Providers\Fyers\FyersSidecarClient;
 use App\Domain\BrokerFeed\Providers\KotakNeo\KotakNeoExecutionFetcher;
 use App\Domain\BrokerFeed\Providers\KotakNeo\KotakNeoSessionProvider;
 use App\Domain\BrokerFeed\Providers\KotakNeo\KotakNeoSidecarClient;
@@ -220,6 +221,12 @@ class DomainServiceProvider extends ServiceProvider
             baseUrl: (string) config('brokerfeed.kotakneo.sidecar_url'),
             secret: (string) config('brokerfeed.kotakneo.sidecar_secret'),
             timeout: (int) config('brokerfeed.kotakneo.timeout', 20),
+        ));
+
+        // Fyers sidecar client (config-driven constructor args) — Phase 0 provider-load-distribution.
+        $this->app->singleton(FyersSidecarClient::class, fn () => new FyersSidecarClient(
+            baseUrl: (string) config('fyers.sidecar_url'),
+            secret: (string) config('fyers.sidecar_secret'),
         ));
 
         // Historical-candle seam (MFE/MAE Consumer #1) — config-switched. 'fake' returns

@@ -9,6 +9,7 @@ use App\Domain\MarketData\Models\InstrumentMaster;
 use App\Domain\MarketData\Models\OptionChainCapture;
 use App\Domain\MarketData\Providers\KotakChainCaptureProvider;
 use App\Domain\MarketData\Providers\KotakQuoteProvider;
+use App\Domain\MarketData\Providers\FyersChainCaptureProvider;
 use App\Domain\MarketData\Providers\SmartApiChainCaptureProvider;
 use App\Domain\MarketData\Services\ChainCaptureProviderRegistry;
 use App\Domain\MarketData\Services\DailyBaselineRecorder;
@@ -67,6 +68,7 @@ class OptionChainCaptureServiceTest extends TestCase
         $registry = new ChainCaptureProviderRegistry(
             new KotakChainCaptureProvider(new KotakQuoteProvider(new KotakNeoSidecarClient('http://sidecar.test', 'shhh', 5))),
             app(SmartApiChainCaptureProvider::class),
+            app(FyersChainCaptureProvider::class),
         );
         $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder);
 
@@ -91,6 +93,66 @@ class OptionChainCaptureServiceTest extends TestCase
         $this->assertSame(20, $atm->pe_oi);
         $this->assertSame('5.0000', $atm->ce_ltp);
         $this->assertSame(4, $atm->pe_volume);
+
+        // MF-15: MCX has no spot instrument — spot_ref must stay null, never a guess.
+        $this->assertNull($capture->spot_ref);
+        $this->assertNull($capture->basis());
+    }
+
+    public function test_stamps_spot_ref_alongside_future_ref_for_an_index_underlying_kotak(): void
+    {
+        config(['brokerfeed.providers' => ['kotakneo']]);
+        $expiry = now()->addDays(5)->toDateString();
+
+        InstrumentMaster::create([
+            'source' => 'kotak', 'exchange' => 'nse_fo', 'instrument_token' => 'F1',
+            'symbol' => 'TESTI30JUN26FUT', 'name' => 'TESTI', 'instrument_type' => 'FUTIDX',
+            'expiry_date' => $expiry,
+        ]);
+        // The cash-market spot row: no option_type, no expiry_date, exchange = nse_cm.
+        InstrumentMaster::create([
+            'source' => 'kotak', 'exchange' => 'nse_cm', 'instrument_token' => 'IDX1',
+            'symbol' => 'TESTI', 'name' => 'TESTI',
+        ]);
+        foreach ([90, 100, 110] as $strike) {
+            foreach (['CE' => 1, 'PE' => 2] as $type => $suffix) {
+                InstrumentMaster::create([
+                    'source' => 'kotak', 'exchange' => 'nse_fo',
+                    'instrument_token' => (string) ($strike * 10 + $suffix),
+                    'symbol' => "TESTI{$strike}{$type}", 'name' => 'TESTI',
+                    'instrument_type' => 'OPTIDX', 'option_type' => $type,
+                    'strike_price' => $strike, 'expiry_date' => $expiry,
+                ]);
+            }
+        }
+
+        Http::fake(['*/quotes' => function ($request) {
+            $rows = [];
+            foreach ($request['instruments'] as $i) {
+                $token = (string) $i['instrument_token'];
+                $rows[] = match (true) {
+                    $token === 'F1' => ['token' => 'F1', 'exchange' => 'nse_fo', 'ltp' => 102, 'oi' => 500],
+                    $token === 'IDX1' => ['token' => 'IDX1', 'exchange' => 'nse_cm', 'ltp' => 100],
+                    default => ['token' => $token, 'exchange' => 'nse_fo', 'oi' => 10, 'ltp' => 5, 'volume' => 3],
+                };
+            }
+
+            return Http::response(['quotes' => $rows], 200);
+        }]);
+
+        $registry = new ChainCaptureProviderRegistry(
+            new KotakChainCaptureProvider(new KotakQuoteProvider(new KotakNeoSidecarClient('http://sidecar.test', 'shhh', 5))),
+            app(SmartApiChainCaptureProvider::class),
+            app(FyersChainCaptureProvider::class),
+        );
+        $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder);
+
+        $service->captureUnderlying(['name' => 'TESTI', 'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nifty']);
+
+        $capture = OptionChainCapture::firstOrFail();
+        $this->assertSame('102.0000', $capture->future_ref);
+        $this->assertSame('100.0000', $capture->spot_ref);
+        $this->assertSame(2.0, $capture->basis());   // future_ref - spot_ref = 102 - 100
     }
 
     public function test_fails_over_to_the_next_provider_and_stamps_its_source(): void

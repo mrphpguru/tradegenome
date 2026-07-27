@@ -34,4 +34,23 @@ final class SmartApiChainCaptureProvider extends AbstractChainCaptureProvider
     {
         return self::EXCHANGE_MAP[$canonicalSegment] ?? strtoupper($canonicalSegment);
     }
+
+    /** SmartAPI's spot/index rows live on the cash exchange (NSE/BSE); MCX has no spot. */
+    protected function spotExchangeFor(string $canonicalSegment): ?string
+    {
+        return match ($canonicalSegment) {
+            'nse_fo' => 'NSE',
+            'bse_fo' => 'BSE',
+            default => null,
+        };
+    }
+
+    /**
+     * SmartAPI keeps a second, non-charting placeholder row per index (instrument_type NULL) —
+     * only the AMXIDX row is the real spot instrument (InstrumentResolver::INDEX_TYPE).
+     */
+    protected function spotInstrumentType(): ?string
+    {
+        return 'AMXIDX';
+    }
 }

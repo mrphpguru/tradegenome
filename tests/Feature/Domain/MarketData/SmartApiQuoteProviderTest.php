@@ -72,6 +72,74 @@ class SmartApiQuoteProviderTest extends TestCase
             && ($r['mode'] ?? null) === 'FULL');
     }
 
+    public function test_maps_circuit_limits_and_depth_when_present(): void
+    {
+        // Verified live 2026-07-27 against a real MCX FULL-mode quote — these are the actual
+        // field names/shapes SmartAPI returns (docs/api-work/05_INDIAN_GLOBAL_IDENTITY_PLANE.md,
+        // Phase 0 MF-17/MF-32), not a guess.
+        $this->configureSmartApi();
+        Http::fake([
+            'https://smartapi.test/rest/auth/angelbroking/user/v1/loginByPassword' => Http::response([
+                'status' => true, 'data' => ['jwtToken' => 'jwt', 'refreshToken' => 'r', 'feedToken' => 'f'],
+            ], 200),
+            'https://smartapi.test/rest/secure/angelbroking/market/v1/quote/' => Http::response([
+                'status' => true, 'data' => [
+                    'fetched' => [[
+                        'exchange' => 'MCX', 'tradingSymbol' => 'GOLD05AUG26FUT', 'symbolToken' => '466583',
+                        'ltp' => 143075, 'opnInterest' => 4443, 'tradeVolume' => 3779,
+                        'lowerCircuit' => 138813, 'upperCircuit' => 147399,
+                        'depth' => [
+                            'buy' => [['price' => 143060, 'quantity' => 3, 'orders' => 1]],
+                            'sell' => [['price' => 143088, 'quantity' => 1, 'orders' => 1]],
+                        ],
+                    ]],
+                    'unfetched' => [],
+                ],
+            ], 200),
+        ]);
+
+        $future = InstrumentMaster::create([
+            'source' => 'smartapi', 'exchange' => 'MCX', 'instrument_token' => '466583',
+            'symbol' => 'GOLD05AUG26FUT', 'name' => 'GOLD', 'instrument_type' => 'FUTCOM',
+            'expiry_date' => now()->addDays(10)->toDateString(),
+        ]);
+
+        $q = $this->provider()->quotesFor([$future])[$future->id];
+
+        $this->assertSame(138813.0, $q->lowerCircuit);
+        $this->assertSame(147399.0, $q->upperCircuit);
+        $this->assertSame(143060.0, $q->depth['buy'][0]['price']);
+        $this->assertSame(143088.0, $q->depth['sell'][0]['price']);
+    }
+
+    public function test_depth_and_circuit_are_null_when_absent(): void
+    {
+        $this->configureSmartApi();
+        Http::fake([
+            'https://smartapi.test/rest/auth/angelbroking/user/v1/loginByPassword' => Http::response([
+                'status' => true, 'data' => ['jwtToken' => 'jwt', 'refreshToken' => 'r', 'feedToken' => 'f'],
+            ], 200),
+            'https://smartapi.test/rest/secure/angelbroking/market/v1/quote/' => Http::response([
+                'status' => true, 'data' => [
+                    'fetched' => [['exchange' => 'NFO', 'tradingSymbol' => 'NIFTY24000CE', 'symbolToken' => '55501', 'ltp' => 12.5]],
+                    'unfetched' => [],
+                ],
+            ], 200),
+        ]);
+
+        $leg = InstrumentMaster::create([
+            'source' => 'smartapi', 'exchange' => 'NFO', 'instrument_token' => '55501',
+            'symbol' => 'NIFTY24000CE', 'name' => 'NIFTY', 'instrument_type' => 'OPTIDX',
+            'option_type' => 'CE', 'strike_price' => 24000, 'expiry_date' => now()->addDays(3)->toDateString(),
+        ]);
+
+        $q = $this->provider()->quotesFor([$leg])[$leg->id];
+
+        $this->assertNull($q->lowerCircuit);
+        $this->assertNull($q->upperCircuit);
+        $this->assertNull($q->depth);
+    }
+
     public function test_ignores_non_smartapi_instruments(): void
     {
         $this->configureSmartApi();
