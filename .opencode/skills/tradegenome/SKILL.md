@@ -307,7 +307,49 @@ composer dev           # Run dev server + queue + logs + Vite concurrently
 composer test          # Run tests
 composer setup         # Fresh project setup (composer install, env, key, migrate, npm)
 php artisan migrate    # Run migrations
+php artisan db:pull    # Sync production → local (see Machine Setup below)
 ```
+
+---
+
+## Machine Setup
+
+### Syncing local DB with production (`db:pull`)
+
+`php artisan db:pull` pulls the production MySQL database into local over SSH. It backs up local first, pulls append-only warehouse tables incrementally (by id watermark), full-reloads mutable tables, then runs local migrations. Requires one-time setup per machine:
+
+1. **Set prod SSH credentials in `.env`:**
+   ```
+   DB_PULL_SSH_HOST=157.90.244.59
+   DB_PULL_SSH_USER=root
+   DB_PULL_SSH_PORT=22
+   ```
+
+2. **SSH key auth is required** — `db:pull` uses OpenSSH `ssh` which cannot handle interactive password prompts. Generate a keypair and install the public key on prod:
+   ```bash
+   ssh-keygen -t ed25519          # accept defaults, no passphrase
+   plink -pw <PROD_SSH_PASS> root@157.90.244.59 "cat >> ~/.ssh/authorized_keys" < ~/.ssh/id_ed25519.pub
+   ```
+   Then set `DB_PULL_SSH_KEY` to the private key path (forward slashes!):
+   ```
+   DB_PULL_SSH_KEY="C:/Users/<username>/.ssh/id_ed25519"
+   ```
+
+3. **Remote MySQL user** — set `DB_PULL_REMOTE_DB_USER` and `DB_PULL_REMOTE_DB_PASS` to a MySQL user on prod with `mysql_native_password` (TCP auth). The `tradegenome` user is pre-configured for this.
+
+4. **Binary paths MUST use forward slashes** — the dotenv parser treats `\` as escape sequences:
+   ```
+   DB_PULL_MYSQL_BIN="E:/laragon/bin/mysql/mysql-8.4.3-winx64/bin/mysql.exe"
+   DB_PULL_MYSQLDUMP_BIN="E:/laragon/bin/mysql/mysql-8.4.3-winx64/bin/mysqldump.exe"
+   ```
+   Never use `"E:\laragon\..."` — it silently breaks.
+
+5. **Run it:**
+   ```bash
+   php artisan db:pull          # interactive confirm, auto-backup
+   php artisan db:pull --force  # skip confirm
+   php artisan db:pull --dry-run  # show plan without changes
+   ```
 
 ---
 

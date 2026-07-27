@@ -37,6 +37,9 @@ Thumbs.db
 # and contain production data). Never commit.
 /storage/db-backups
 /storage/app/db-pull
+# Machine-local unattended-sync wrapper (hardcoded local php path). Task Scheduler
+# only; the interactive db-pull.bat + routes/console.php entry stay tracked.
+/db-pull-scheduled.bat
 
 
 # Fyers sidecar — venv and tokens never in git
