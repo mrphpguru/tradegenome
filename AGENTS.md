@@ -134,6 +134,12 @@ These rules are enforced by tests. Breaking them fails CI.
 - **`composer dev`** runs the full stack concurrently: `php artisan serve` + `queue:listen` + `pail` (log viewer) + `npm run dev` (Vite HMR).
 - **Queue / cache / session** use the `database` driver in dev (zero external deps). Redis is the production target — don't switch in dev without being asked.
 - **MySQL 8** for app data. **SQLite in-memory** for tests (configured in `phpunit.xml`).
+- **`php artisan db:pull`** syncs production → local. One-time setup required on each machine:
+  1. Set `DB_PULL_SSH_HOST/USER/PORT` to prod SSH credentials.
+  2. Set `DB_PULL_REMOTE_DB_USER/PASS` to a MySQL user on prod with `mysql_native_password` (TCP auth — the `tradegenome` user is pre-configured for this).
+  3. **SSH key auth is required** — `db:pull` uses OpenSSH `ssh` which cannot handle interactive password prompts. Generate a keypair (`ssh-keygen -t ed25519`) and install the public key on prod via plink: `plink -pw <PROD_SSH_PASS> root@<host> "cat >> ~/.ssh/authorized_keys" < ~/.ssh/id_ed25519.pub`. Then set `DB_PULL_SSH_KEY` to the private key path.
+  4. **Binary paths MUST use forward slashes** — `.env` dotenv parser treats backslashes as escape sequences. Use `"E:/laragon/bin/mysql/mysql-8.4.3-winx64/bin/mysql.exe"`, never `"E:\laragon\..."`.
+  5. Run `php artisan db:pull`. It backs up local first, pulls append-only tables incrementally (by id watermark), full-reloads mutable tables, then runs local migrations.
 
 ## Testing
 
