@@ -24,5 +24,12 @@ final readonly class MarketQuote
         public float $volume,
         public float $oi,
         public ?string $updatedAt,
+        // MF-17/MF-32 — best-5 depth + circuit band. Null wherever a provider doesn't return it
+        // (Kotak's fields are unverified, per docs/audit/2026-07-27-market-data-warehouse-audit.md);
+        // never required, so a provider without them degrades cleanly instead of throwing.
+        public ?float $lowerCircuit = null,
+        public ?float $upperCircuit = null,
+        /** @var array{buy: list<array{price: float, quantity: int, orders: int}>, sell: list<array{price: float, quantity: int, orders: int}>}|null */
+        public ?array $depth = null,
     ) {}
 }

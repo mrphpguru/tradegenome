@@ -22,6 +22,14 @@ final class CapturedChain
         public readonly array $rows,
         public readonly int $quotedLegs,
         public readonly string $status,   // ok | partial | failed
+        public readonly ?float $spotRef = null,   // MF-15 — cash/index spot; null for MCX (no spot exists)
+        // MF-17/MF-32 — the front future's circuit band + best-5 depth, wherever the provider
+        // returns them (verified live on SmartAPI 2026-07-27; Kotak unverified, stays null until
+        // a live discovery pass confirms its field names).
+        public readonly ?float $futureLowerCircuit = null,
+        public readonly ?float $futureUpperCircuit = null,
+        /** @var array{buy: list<array{price: float, quantity: int, orders: int}>, sell: list<array{price: float, quantity: int, orders: int}>}|null */
+        public readonly ?array $futureDepth = null,
     ) {}
 
     public function failed(): bool

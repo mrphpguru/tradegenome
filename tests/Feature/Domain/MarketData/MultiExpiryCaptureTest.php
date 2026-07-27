@@ -9,6 +9,7 @@ use App\Domain\MarketData\Models\InstrumentMaster;
 use App\Domain\MarketData\Models\OptionChainCapture;
 use App\Domain\MarketData\Providers\KotakChainCaptureProvider;
 use App\Domain\MarketData\Providers\KotakQuoteProvider;
+use App\Domain\MarketData\Providers\FyersChainCaptureProvider;
 use App\Domain\MarketData\Providers\SmartApiChainCaptureProvider;
 use App\Domain\MarketData\Services\ChainCaptureProviderRegistry;
 use App\Domain\MarketData\Services\DailyBaselineRecorder;
@@ -63,6 +64,7 @@ class MultiExpiryCaptureTest extends TestCase
         $registry = new ChainCaptureProviderRegistry(
             new KotakChainCaptureProvider(new KotakQuoteProvider(new KotakNeoSidecarClient('http://sidecar.test', 'shhh', 5))),
             app(SmartApiChainCaptureProvider::class),
+            app(FyersChainCaptureProvider::class),
         );
 
         return new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder);

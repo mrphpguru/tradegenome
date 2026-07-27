@@ -3,25 +3,30 @@
 namespace App\Domain\MarketData\Services;
 
 use App\Domain\MarketData\Contracts\ChainCaptureProvider;
+use App\Domain\MarketData\Providers\FyersChainCaptureProvider;
 use App\Domain\MarketData\Providers\KotakChainCaptureProvider;
 use App\Domain\MarketData\Providers\SmartApiChainCaptureProvider;
 
 /**
  * Resolves the priority-ordered list of chain-capture providers from config('brokerfeed.providers')
  * — the order the capture service fails over through (MSC-0 Layer A). Only implemented providers
- * are returned. Kotak is the always-present baseline; SmartAPI (A2) is the failover; A3 adds 'dhan'.
+ * are returned. Kotak is the always-present baseline; SmartAPI (A2) is the failover; Fyers (A3,
+ * 2026-07-27) is registered but NOT in the default `brokerfeed.providers` list yet — its response
+ * mapping is unverified against a live call (docs/api-work/05_INDIAN_GLOBAL_IDENTITY_PLANE.md §7B).
+ * Add 'fyers' to BROKER_FEED_PROVIDERS once verified. Next: 'dhan'.
  */
 class ChainCaptureProviderRegistry
 {
     public function __construct(
         private readonly KotakChainCaptureProvider $kotak,
         private readonly SmartApiChainCaptureProvider $smartApi,
+        private readonly FyersChainCaptureProvider $fyers,
     ) {}
 
     /** @return list<ChainCaptureProvider> */
     public function ordered(): array
     {
-        $map = ['kotakneo' => $this->kotak, 'smartapi' => $this->smartApi];   // A3: 'dhan' => …
+        $map = ['kotakneo' => $this->kotak, 'smartapi' => $this->smartApi, 'fyers' => $this->fyers];   // A3: 'dhan' => …
 
         $ordered = array_values(array_filter(array_map(
             fn (string $key): ?ChainCaptureProvider => $map[$key] ?? null,
@@ -51,6 +56,7 @@ class ChainCaptureProviderRegistry
         return array_values(array_unique([
             $this->kotak->source(),
             $this->smartApi->source(),
+            $this->fyers->source(),
         ]));
     }
 }

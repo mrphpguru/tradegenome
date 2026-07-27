@@ -27,4 +27,14 @@ final class KotakChainCaptureProvider extends AbstractChainCaptureProvider
     {
         return $canonicalSegment;
     }
+
+    /** Kotak's cash-market segments hold the spot row; MCX has no cash segment (no spot exists). */
+    protected function spotExchangeFor(string $canonicalSegment): ?string
+    {
+        return match ($canonicalSegment) {
+            'nse_fo' => 'nse_cm',
+            'bse_fo' => 'bse_cm',
+            default => null,
+        };
+    }
 }

@@ -118,6 +118,11 @@ class ChunkFaultIsolationTest extends TestCase
                 return $canonicalSegment;
             }
 
+            protected function spotExchangeFor(string $canonicalSegment): ?string
+            {
+                return null;
+            }
+
             /** @param  Collection<int, object>  $legs */
             public function quote(Collection $legs): array
             {
