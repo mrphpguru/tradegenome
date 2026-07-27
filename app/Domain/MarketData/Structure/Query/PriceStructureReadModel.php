@@ -526,7 +526,13 @@ final class PriceStructureReadModel
             ->count();
     }
 
-    /** Freshness of the underlying facts, so the card can state how current it is. */
+    /**
+     * Freshness of the underlying facts, so the card can state how current it is. `formed_at_ts`
+     * mirrors the candle `ts`, which the warehouse stores as naive IST wall-clock (the last NSE m15
+     * bar is 15:15, the first 09:15 — only valid read as IST). app.timezone is UTC, so it must be
+     * parsed AS Asia/Kolkata; a plain parse()->timezone('Asia/Kolkata') would treat it as UTC and add
+     * a spurious +5:30 (14:45 → 20:15). NOTE the option path is the opposite — captured_at is real UTC.
+     */
     private function asOf(string $symbol, string $timeframe): ?string
     {
         $ts = StructureFact::query()
@@ -535,7 +541,7 @@ final class PriceStructureReadModel
             ->max('formed_at_ts');
 
         return $ts !== null
-            ? CarbonImmutable::parse($ts)->timezone('Asia/Kolkata')->format('d M H:i')
+            ? CarbonImmutable::parse($ts, 'Asia/Kolkata')->format('d M H:i')
             : null;
     }
 }

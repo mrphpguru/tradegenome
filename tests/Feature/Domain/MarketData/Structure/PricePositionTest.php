@@ -70,6 +70,18 @@ class PricePositionTest extends TestCase
         $this->assertFalse($r->nearestSupply->closer);
     }
 
+    public function test_as_of_reads_the_fact_timestamp_as_ist_not_utc(): void
+    {
+        $this->candle(100.0);
+        $this->zone('d', 'imbalance.fvg', 96.0, 98.0, 'bullish');   // formed_at_ts = 2026-07-22 05:00 (naive IST)
+
+        $r = app(PriceStructureReadModel::class)->for('TPOS');
+
+        // formed_at_ts mirrors the candle ts — naive IST wall-clock. It must be read AS IST, not shifted
+        // +5:30 (the old bug rendered this as '22 Jul 10:30', which read as an impossible after-hours time).
+        $this->assertSame('22 Jul 05:00', $r->asOf);
+    }
+
     public function test_skips_a_closed_zone_and_walks_to_the_next_open_one(): void
     {
         $this->candle(100.0);
