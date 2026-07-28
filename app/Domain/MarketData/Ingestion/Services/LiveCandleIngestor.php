@@ -53,6 +53,7 @@ final class LiveCandleIngestor
                 'source' => $c->source, 'segment' => $c->exchange,
                 'open' => $c->open, 'high' => $c->high, 'low' => $c->low, 'close' => $c->close,
                 'volume' => $c->volume, 'oi' => $c->oi,
+                'ts_utc' => $c->ts->utc(),   // Phase 1 (F2) — see CandleWriter for the rationale
             ],
         );
     }

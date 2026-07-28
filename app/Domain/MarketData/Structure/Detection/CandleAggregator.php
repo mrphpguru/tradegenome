@@ -46,21 +46,33 @@ final class CandleAggregator
             ->when($from, fn ($q) => $q->where('ts', '>=', $from))
             ->when($to, fn ($q) => $q->where('ts', '<=', $to))
             ->orderBy('ts')
-            ->select(['instrument_id', 'instrument', 'segment', 'source', 'ts', 'open', 'high', 'low', 'close', 'volume', 'oi'])
+            ->select(['instrument_id', 'instrument', 'segment', 'source', 'contract_expiry', 'ts', 'ts_utc', 'open', 'high', 'low', 'close', 'volume', 'oi'])
             ->cursor();
 
         $buckets = [];
         foreach ($rows as $r) {
+            // `ts` keeps the exact legacy bucket computation (unchanged output) — `ts_utc` is a
+            // parallel, correctly-computed bucket off the source row's own `ts_utc` (Phase 1, F2).
+            // Feeding the legacy (IST-labeled-as-UTC) `ts` into bucketKey()'s setTimezone('Asia/
+            // Kolkata') double-shifts it; that bug is left exactly as-is for `ts` and only avoided
+            // for the new column.
             $key = $this->bucketKey(CarbonImmutable::parse($r->ts), $target);
+            $keyUtc = $r->ts_utc !== null ? $this->bucketKey(CarbonImmutable::parse($r->ts_utc, 'UTC'), $target) : null;
+            // contract_expiry is part of the real unique key (market_candles_canonical) — keying
+            // the in-memory bucket by it too, not just by ts, avoids silently merging two distinct
+            // contracts' bars into one row (e.g. a commodity mid-roll).
+            $bucketKey = $r->contract_expiry.'|'.$key;
 
-            if (! isset($buckets[$key])) {
-                $buckets[$key] = [
+            if (! isset($buckets[$bucketKey])) {
+                $buckets[$bucketKey] = [
                     'instrument_id' => $r->instrument_id,
                     'instrument' => $r->instrument,
                     'segment' => $r->segment,
                     'source' => $r->source,
                     'granularity' => $target,
+                    'contract_expiry' => $r->contract_expiry,
                     'ts' => $key,
+                    'ts_utc' => $keyUtc,
                     'open' => $r->open,
                     'high' => $r->high,
                     'low' => $r->low,
@@ -74,7 +86,7 @@ final class CandleAggregator
                 continue;
             }
 
-            $b = &$buckets[$key];
+            $b = &$buckets[$bucketKey];
             $b['high'] = max((float) $b['high'], (float) $r->high);
             $b['low'] = min((float) $b['low'], (float) $r->low);
             $b['close'] = $r->close;   // rows are ordered, so the last write wins
@@ -90,8 +102,8 @@ final class CandleAggregator
         foreach (array_chunk(array_values($buckets), 500) as $chunk) {
             DB::table('market_candles')->upsert(
                 $chunk,
-                ['instrument', 'granularity', 'ts'],
-                ['open', 'high', 'low', 'close', 'volume', 'oi', 'updated_at'],
+                ['instrument', 'granularity', 'contract_expiry', 'ts'],
+                ['open', 'high', 'low', 'close', 'volume', 'oi', 'ts_utc', 'updated_at'],
             );
         }
 

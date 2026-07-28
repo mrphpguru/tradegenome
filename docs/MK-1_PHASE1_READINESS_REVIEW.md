@@ -7,6 +7,14 @@
 >
 > Assessment date: 2026-06-23. Re-run the queries in §2 before acting — capture data accrues
 > daily and the verdict is data-dependent.
+>
+> **STATUS UPDATE 2026-07-27 (audit F6):** the "one dense session, 2 instruments" verdict below
+> is a month stale. Re-verified against production: **~11 consecutive dense NIFTY sessions
+> (2026-07-13 → 2026-07-27) at ≥89% minute coverage, 82k captures, 15M strike rows.** Gate 0
+> (capture continuity) has been passed for two weeks — the table in §2 is historical record, not
+> current state. MSC is no longer blocked on capture continuity; it's blocked on the timebase
+> (F2) and missing spot/OI-baseline facts (F4/MF-15/MF-16), both smaller problems — see
+> `docs/audit/2026-07-27-market-data-warehouse-audit.md`.
 
 ---
 

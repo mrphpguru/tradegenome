@@ -12,9 +12,9 @@ proposition is "your trading DNA, decoded" — turning a trader's own
 execution history into behavioral pattern detection and reflective
 learning loops.
 
-**Tech**: Laravel 13 (PHP 8.3), Livewire 3 (^3.6.4), AdminLTE 3 shell with
-Tailwind on top, MySQL 8. Python FastAPI AI sidecar planned but not built.
-Single-tenant, pre-PMF, optimising for validation speed.
+**Tech**: Laravel 13 (PHP 8.3), Livewire 3 (^3.6.4), Tailwind, MySQL 8. Python
+FastAPI AI sidecar planned but not built. Single-tenant, pre-PMF, optimising
+for validation speed.
 
 ## Product principle — the Decision Spine (FROZEN 2026-07-05)
 
@@ -117,9 +117,11 @@ right now" is `docs/task.md`; MSC entry point is `docs/MK-1_PHASE1_ARCHITECTURE_
    only after MSC-0 data continuity holds.
 
 ### 5 · Known Gates / Risks
-- **Gate 0 — capture continuity.** Only one dense intraday session exists (2026-06-12, 2
-  instruments); the scheduler is wired (`*/5`) but depends on the Kotak sidecar being up, so no
-  continuous warehouse exists yet. Blocks Events/Salience and the *value* of stamping.
+- **Gate 0 — capture continuity — PASSED (corrected 2026-07-27, audit F6).** ~11 consecutive dense
+  NIFTY sessions since 2026-07-13, 82k captures, 15M strike rows, ≥89% minute coverage. The
+  cadence is now 1-min (not `*/5`). MSC is no longer blocked here — it's blocked on the candle
+  timebase (F2) and missing spot/OI-baseline facts (F4), both in progress. See
+  `docs/audit/2026-07-27-market-data-warehouse-audit.md`.
 - **Surfacing gate.** No archetype is shown to a user until its band constants are calibrated
   from the sweep and frozen at a `band_config_version`. Until then: classify + shadow-log only.
 - **Execution stamping is non-backfillable** — every un-captured trading day is permanently

@@ -54,6 +54,11 @@ final class CandleWriter
                     'segment' => $segment, 'instrument_id' => $instrument->id,
                     'open' => $bar->open, 'high' => $bar->high, 'low' => $bar->low, 'close' => $bar->close,
                     'volume' => $bar->volume, 'oi' => $bar->oi,
+                    // Phase 1 (F2) — derived from the SAME instant as `ts`, correctly converted.
+                    // `ts` itself is left untouched (legacy IST-labeled convention, unchanged) —
+                    // ->utc() only affects this new column. Safe/idempotent for any provider whose
+                    // Bar->ts is already genuinely UTC (a no-op there).
+                    'ts_utc' => $bar->ts->utc(),
                 ],
             );
             $counts = $counts->plus(new SyncCounts(

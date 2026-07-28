@@ -57,6 +57,7 @@ final class ContinuousFrontMonthBuilder
                     'close' => $front->close,
                     'volume' => $front->volume,
                     'oi' => $front->oi,
+                    'ts_utc' => $front->ts_utc,   // Phase 1 (F2) — carried through from the source contract row
                 ],
             );
             $written++;
