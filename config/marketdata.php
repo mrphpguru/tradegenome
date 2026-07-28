@@ -99,6 +99,46 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Provider capability — what each broker can actually serve
+    |--------------------------------------------------------------------------
+    | Seeds `provider_capabilities`. Capability is DATA so the control centre can
+    | derive its choices: a provider that cannot serve a fact type is never offered
+    | for it, which makes an impossible configuration unreachable rather than merely
+    | discouraged.
+    |
+    | `verified` means confirmed against a live call, not read from documentation.
+    | `notes` is the operational reason an operator needs when something is absent.
+    */
+    'provider_capabilities' => [
+        // The only source of historical candles today. Its historical entitlement is a SEPARATE
+        // app key from the market-data key — logging in with the wrong one authenticates fine and
+        // then fails at the endpoint, which is why the distinction is recorded rather than assumed.
+        ['provider' => 'smartapi', 'fact_type' => 'bars', 'supported' => true, 'history' => 1825, 'verified' => true, 'notes' => 'getCandleData; separate Historical Data app key'],
+        ['provider' => 'smartapi', 'fact_type' => 'quotes', 'supported' => true, 'verified' => true, 'notes' => 'FULL mode carries OI, depth and circuit band'],
+        ['provider' => 'smartapi', 'fact_type' => 'depth', 'supported' => true, 'verified' => true, 'notes' => 'best-5, on the FULL quote response'],
+        ['provider' => 'smartapi', 'fact_type' => 'open_interest', 'supported' => true, 'verified' => true, 'notes' => 'quote only — getCandleData carries no OI'],
+        ['provider' => 'smartapi', 'fact_type' => 'settlement', 'supported' => false, 'verified' => true, 'notes' => 'not exposed; use bhavcopy'],
+
+        // Live-only by design. The absence of bars is a hard provider limit, not a wiring gap.
+        ['provider' => 'kotak', 'fact_type' => 'bars', 'supported' => false, 'verified' => true, 'notes' => 'no historical candle endpoint exists'],
+        ['provider' => 'kotak', 'fact_type' => 'quotes', 'supported' => true, 'verified' => true, 'notes' => 'via sidecar; single Neo session'],
+        ['provider' => 'kotak', 'fact_type' => 'depth', 'supported' => true, 'verified' => false, 'notes' => 'field names unverified against a live call'],
+        ['provider' => 'kotak', 'fact_type' => 'open_interest', 'supported' => true, 'verified' => true, 'notes' => 'via sidecar quotes'],
+
+        // Connected, but not yet wired into acquisition — support is documented, not demonstrated.
+        ['provider' => 'fyers', 'fact_type' => 'bars', 'supported' => true, 'verified' => false, 'notes' => 'history API documented; not wired'],
+        ['provider' => 'fyers', 'fact_type' => 'quotes', 'supported' => true, 'verified' => false, 'notes' => 'via /optionchain; no light quote endpoint'],
+        ['provider' => 'fyers', 'fact_type' => 'open_interest', 'supported' => true, 'verified' => false, 'notes' => 'on the option-chain response'],
+        ['provider' => 'fyers', 'fact_type' => 'depth', 'supported' => false, 'verified' => false, 'notes' => 'not on the chain response'],
+
+        // Exchange EOD — the independent source that certifies the candle store.
+        ['provider' => 'bhavcopy', 'venue_code' => 'NSE', 'fact_type' => 'settlement', 'supported' => true, 'verified' => true, 'notes' => 'UDiFF archive'],
+        ['provider' => 'bhavcopy', 'venue_code' => 'BSE', 'fact_type' => 'settlement', 'supported' => true, 'verified' => true, 'notes' => 'UDiFF archive'],
+        ['provider' => 'bhavcopy', 'venue_code' => 'MCX', 'fact_type' => 'settlement', 'supported' => false, 'verified' => true, 'notes' => 'exchange blocks automated download'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Provider-independent market facts — spot resolution
     |--------------------------------------------------------------------------
     | Priority order SpotReferenceResolver walks to answer "what is this underlying's
