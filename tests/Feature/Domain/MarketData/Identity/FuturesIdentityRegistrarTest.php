@@ -1,0 +1,175 @@
+<?php
+
+namespace Tests\Feature\Domain\MarketData\Identity;
+
+use App\Domain\MarketData\Identity\Models\Instrument;
+use App\Domain\MarketData\Identity\Models\Product;
+use App\Domain\MarketData\Identity\Models\Underlying;
+use App\Domain\MarketData\Identity\Services\FuturesIdentityRegistrar;
+use App\Domain\MarketData\Models\InstrumentMaster;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+/**
+ * Slice 01, step 2 (docs/api-work/SLICE-01_PER_EXPIRY_FUTURES.md) — the identity plane populates
+ * from the provider scrip master, and the frozen domain model's rules hold on real rows.
+ */
+class FuturesIdentityRegistrarTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['marketdata.futures' => [
+            'contracts' => 3,
+            'assets' => [
+                ['symbol' => 'NIFTY', 'name' => 'NIFTY 50', 'asset_class' => 'index_basket',
+                    'venue' => 'NSE', 'schedule' => 'NSE_FO', 'master' => ['exchange' => 'NFO', 'type' => 'FUTIDX']],
+            ],
+            'venues' => ['NSE' => ['name' => 'NSE', 'country' => 'IN', 'timezone' => 'Asia/Kolkata', 'currency' => 'INR', 'market_group' => 'india']],
+            'schedules' => ['NSE_FO' => ['venue' => 'NSE', 'name' => 'NSE F&O', 'open' => '09:15', 'close' => '15:30']],
+            'capabilities' => ['tradeable', 'bars', 'quotes', 'open_interest'],
+        ]]);
+    }
+
+    private function contract(string $expiry, string $token, string $source = 'smartapi', string $exchange = 'NFO'): void
+    {
+        InstrumentMaster::create([
+            'source' => $source, 'exchange' => $exchange, 'instrument_token' => $token,
+            'symbol' => 'NIFTY'.$expiry.'FUT', 'name' => 'NIFTY', 'instrument_type' => 'FUTIDX',
+            'expiry_date' => $expiry, 'lot_size' => 65, 'is_active' => true,
+        ]);
+    }
+
+    private function seedMaster(): void
+    {
+        $this->contract('2026-07-28', 'T1');
+        $this->contract('2026-08-25', 'T2');
+        $this->contract('2026-09-29', 'T3');
+        $this->contract('2026-10-27', 'T4');   // 4th — beyond the configured 3, must be ignored
+    }
+
+    public function test_it_registers_the_identity_chain_from_the_scrip_master(): void
+    {
+        $this->seedMaster();
+
+        $counts = app(FuturesIdentityRegistrar::class)->register(CarbonImmutable::parse('2026-07-20'));
+
+        $this->assertSame(1, $counts['venues']);
+        $this->assertSame(1, $counts['assets']);
+        $this->assertSame(1, $counts['products']);
+        $this->assertSame(3, $counts['instruments'], 'only the nearest 3 contracts are registered');
+
+        $asset = Underlying::firstWhere('symbol', 'NIFTY');
+        $product = Product::firstWhere('code', 'NIFTY_FUT');
+        $instrument = Instrument::firstWhere('canonical_key', 'NSE:NIFTY:FUT:2026-07-28');
+
+        $this->assertSame('index_basket', $asset->asset_class);
+        $this->assertSame('future', $product->kind);
+        $this->assertSame($asset->id, $product->underlying_id);
+        $this->assertSame($product->id, $instrument->product_id);
+        $this->assertSame(65, $instrument->lot_size);
+    }
+
+    /** The asset is GLOBAL — it carries no venue linkage, so one GOLD can span MCX and COMEX. */
+    public function test_the_asset_is_venue_free(): void
+    {
+        $this->seedMaster();
+        app(FuturesIdentityRegistrar::class)->register(CarbonImmutable::parse('2026-07-20'));
+
+        $this->assertNull(Underlying::firstWhere('symbol', 'NIFTY')->exchange_segment_id);
+    }
+
+    /** Capability is DECLARED on the product and resolved onto each instrument — never inferred. */
+    public function test_capabilities_are_declared_at_product_and_resolved_per_instrument(): void
+    {
+        $this->seedMaster();
+        app(FuturesIdentityRegistrar::class)->register(CarbonImmutable::parse('2026-07-20'));
+
+        $product = Product::firstWhere('code', 'NIFTY_FUT');
+        $this->assertEqualsCanonicalizing(
+            ['tradeable', 'bars', 'quotes', 'open_interest'],
+            $product->capabilities()
+        );
+
+        // open_interest is the capability that justifies this slice polling quotes as well as bars.
+        $instrument = Instrument::firstWhere('canonical_key', 'NSE:NIFTY:FUT:2026-08-25');
+        $this->assertDatabaseHas('instrument_capabilities', [
+            'instrument_id' => $instrument->id, 'capability' => 'open_interest',
+        ]);
+        $this->assertSame(4, DB::table('instrument_capabilities')->where('instrument_id', $instrument->id)->count());
+    }
+
+    /** Broker symbology exists in exactly one table, and only for providers that list the contract. */
+    public function test_provider_symbology_is_confined_to_the_mapping_table(): void
+    {
+        $this->seedMaster();
+        $this->contract('2026-07-28', 'K1', 'kotak', 'nse_fo');   // only the front month on Kotak
+
+        app(FuturesIdentityRegistrar::class)->register(CarbonImmutable::parse('2026-07-20'));
+
+        $front = Instrument::firstWhere('canonical_key', 'NSE:NIFTY:FUT:2026-07-28');
+        $next = Instrument::firstWhere('canonical_key', 'NSE:NIFTY:FUT:2026-08-25');
+
+        $this->assertDatabaseHas('provider_instrument_map', ['instrument_id' => $front->id, 'provider' => 'smartapi', 'provider_token' => 'T1']);
+        $this->assertDatabaseHas('provider_instrument_map', ['instrument_id' => $front->id, 'provider' => 'kotak', 'provider_token' => 'K1']);
+
+        // A provider that doesn't list it simply has no row — that is how "can't serve this" is said.
+        $this->assertDatabaseMissing('provider_instrument_map', ['instrument_id' => $next->id, 'provider' => 'kotak']);
+
+        // The instrument itself carries no broker token or segment.
+        $this->assertArrayNotHasKey('provider_token', $front->getAttributes());
+    }
+
+    /** As-of is explicit: an expired contract is not registered, and the window moves with the date. */
+    public function test_as_of_controls_which_contracts_are_registered(): void
+    {
+        $this->seedMaster();
+
+        // After the July expiry, the nearest three are AUG, SEP, OCT — JUL is gone.
+        app(FuturesIdentityRegistrar::class)->register(CarbonImmutable::parse('2026-08-01'));
+
+        $this->assertDatabaseMissing('instruments', ['canonical_key' => 'NSE:NIFTY:FUT:2026-07-28']);
+        $this->assertDatabaseHas('instruments', ['canonical_key' => 'NSE:NIFTY:FUT:2026-10-27']);
+    }
+
+    public function test_it_is_idempotent(): void
+    {
+        $this->seedMaster();
+        $registrar = app(FuturesIdentityRegistrar::class);
+
+        $registrar->register(CarbonImmutable::parse('2026-07-20'));
+        $second = $registrar->register(CarbonImmutable::parse('2026-07-20'));
+
+        $this->assertSame(0, $second['instruments']);
+        $this->assertSame(0, $second['assets']);
+        $this->assertSame(0, $second['capabilities']);
+        $this->assertSame(0, $second['mappings']);
+        $this->assertSame(3, Instrument::count());
+    }
+
+    public function test_dry_run_reports_the_plan_and_writes_nothing(): void
+    {
+        $this->seedMaster();
+
+        $counts = app(FuturesIdentityRegistrar::class)->register(CarbonImmutable::parse('2026-07-20'), dryRun: true);
+
+        $this->assertSame(3, $counts['instruments'], 'the plan is real work, not an estimate');
+        $this->assertSame(0, Instrument::count());
+        $this->assertSame(0, Underlying::count());
+    }
+
+    public function test_an_asset_with_no_listed_contracts_is_reported_not_fatal(): void
+    {
+        // No scrip-master rows at all.
+        $counts = app(FuturesIdentityRegistrar::class)->register(CarbonImmutable::parse('2026-07-20'));
+
+        $this->assertSame(1, $counts['skipped']);
+        $this->assertSame(0, $counts['instruments']);
+        $this->assertSame(1, $counts['assets'], 'identity for the asset still exists — only contracts are missing');
+    }
+}

@@ -1,0 +1,284 @@
+<?php
+
+namespace App\Domain\MarketData\Identity\Services;
+
+use App\Domain\MarketData\Identity\Models\Exchange;
+use App\Domain\MarketData\Identity\Models\ExchangeSegment;
+use App\Domain\MarketData\Identity\Models\Instrument;
+use App\Domain\MarketData\Identity\Models\Product;
+use App\Domain\MarketData\Identity\Models\Underlying;
+use App\Domain\MarketData\Models\InstrumentMaster;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Slice 01, step 2 — populates the identity plane for per-expiry futures from the provider scrip
+ * master. See docs/api-work/SLICE-01_PER_EXPIRY_FUTURES.md.
+ *
+ * The whole plane for this slice is under 100 rows: 3 venues, 3 schedules, 9 assets, 9 products,
+ * 27 instruments, their asset roles, capabilities and provider mappings. That smallness is the
+ * point — identity is cheap and should be universal; COLLECTION is the expensive thing and is
+ * decided separately by policy.
+ *
+ * `instrument_master` is not modified. Under the frozen model it is demoted to a provider STAGING
+ * table: the raw scrip import that feeds `provider_instrument_map`, never read by a product.
+ *
+ * Idempotent by construction — every write is keyed on a natural identity (venue code, asset symbol,
+ * product code, instrument canonical_key, provider+token), so re-running reconciles rather than
+ * duplicates. Safe to run every day as contracts roll.
+ */
+final class FuturesIdentityRegistrar
+{
+    /** Providers whose tokens are mapped when present. SmartAPI is the acquisition source. */
+    private const PROVIDERS = ['smartapi', 'kotak'];
+
+    /** @return array<string, int> counts by entity, for the command's report */
+    public function register(?CarbonImmutable $asOf = null, bool $dryRun = false): array
+    {
+        $asOf ??= CarbonImmutable::now();
+        $counts = ['venues' => 0, 'schedules' => 0, 'assets' => 0, 'products' => 0,
+            'instruments' => 0, 'capabilities' => 0, 'mappings' => 0, 'skipped' => 0];
+
+        $perAsset = (int) config('marketdata.futures.contracts', 3);
+        $capabilities = (array) config('marketdata.futures.capabilities', []);
+
+        // Explicit transaction rather than DB::transaction(): --dry runs the real work and then
+        // rolls it back, so the reported plan is what WOULD happen, not an estimate of it.
+        DB::beginTransaction();
+
+        try {
+            foreach ((array) config('marketdata.futures.assets', []) as $spec) {
+                $venue = $this->venue($spec['venue'], $counts);
+                $schedule = $this->schedule($spec['schedule'], $venue, $counts);
+                $asset = $this->asset($spec, $counts);
+                $product = $this->product($spec, $venue, $schedule, $asset, $capabilities, $counts);
+
+                $contracts = $this->contractsFor($spec, $asOf, $perAsset);
+                if ($contracts->isEmpty()) {
+                    $counts['skipped']++;
+
+                    continue;
+                }
+
+                foreach ($contracts as $row) {
+                    $instrument = $this->instrument($row, $spec, $product, $schedule, $asset, $counts);
+                    $this->capabilities($instrument, $capabilities, $counts);
+                    $this->mapProviders($instrument, $spec, $row, $counts);
+                }
+            }
+        } catch (\Throwable $e) {
+            DB::rollBack();
+
+            throw $e;
+        }
+
+        $dryRun ? DB::rollBack() : DB::commit();
+
+        return $counts;
+    }
+
+    /** ≈ Venue. */
+    private function venue(string $code, array &$counts): Exchange
+    {
+        $spec = (array) config("marketdata.futures.venues.{$code}", []);
+        $venue = Exchange::firstOrNew(['code' => $code]);
+        $wasNew = ! $venue->exists;
+
+        $venue->fill([
+            'name' => $spec['name'] ?? $code,
+            'country' => $spec['country'] ?? null,
+            'timezone' => $spec['timezone'] ?? 'UTC',
+            'currency' => $spec['currency'] ?? 'INR',
+            'market_group' => $spec['market_group'] ?? 'india',
+            'is_active' => true,
+        ])->save();
+
+        $wasNew && $counts['venues']++;
+
+        return $venue;
+    }
+
+    /** ≈ SessionSchedule. */
+    private function schedule(string $code, Exchange $venue, array &$counts): ExchangeSegment
+    {
+        $spec = (array) config("marketdata.futures.schedules.{$code}", []);
+        $schedule = ExchangeSegment::firstOrNew(['exchange_id' => $venue->id, 'code' => $code]);
+        $wasNew = ! $schedule->exists;
+
+        $schedule->fill([
+            'name' => $spec['name'] ?? $code,
+            'kind' => 'derivatives',
+            'session_open' => $spec['open'] ?? null,
+            'session_close' => $spec['close'] ?? null,
+            'is_active' => true,
+        ])->save();
+
+        $wasNew && $counts['schedules']++;
+
+        return $schedule;
+    }
+
+    /**
+     * ≈ Asset — GLOBAL and venue-free. `exchange_segment_id` is deliberately left null: it is the
+     * deprecated column from the pre-freeze model, kept only so the older acquisition backbone keeps
+     * compiling. Nothing new writes it.
+     */
+    private function asset(array $spec, array &$counts): Underlying
+    {
+        $asset = Underlying::firstOrNew(['symbol' => $spec['symbol'], 'asset_class' => $spec['asset_class']]);
+        $wasNew = ! $asset->exists;
+
+        $asset->fill(['name' => $spec['name'], 'is_active' => true])->save();
+        $wasNew && $counts['assets']++;
+
+        return $asset;
+    }
+
+    private function product(
+        array $spec, Exchange $venue, ExchangeSegment $schedule, Underlying $asset,
+        array $capabilities, array &$counts
+    ): Product {
+        $code = $spec['symbol'].'_FUT';
+        $product = Product::firstOrNew(['exchange_id' => $venue->id, 'code' => $code]);
+        $wasNew = ! $product->exists;
+
+        $product->fill([
+            'underlying_id' => $asset->id,
+            'exchange_segment_id' => $schedule->id,
+            'name' => $spec['name'].' Futures',
+            'kind' => 'future',
+            'quote_currency' => 'INR',
+            'settlement' => 'cash',
+            'expiry_rule' => 'monthly',
+            'is_active' => true,
+        ])->save();
+
+        $wasNew && $counts['products']++;
+
+        // Declared capability, at the family level — never inferred from whether rows happen to exist.
+        // insertOrIgnore: these are pure primary-key rows with nothing to update, and it returns the
+        // number actually inserted, so the command's report counts creations rather than touches.
+        DB::table('product_capabilities')->insertOrIgnore(
+            array_map(fn (string $c) => ['product_id' => $product->id, 'capability' => $c], $capabilities)
+        );
+
+        return $product;
+    }
+
+    /**
+     * The nearest $limit unexpired contracts for this asset, from the provider scrip master.
+     * Ordered by expiry, so index 0 is the front month — though "front month" as a CONCEPT is a
+     * derived role resolved as-of a date, never stored here (domain model §3.7).
+     *
+     * @return \Illuminate\Support\Collection<int, InstrumentMaster>
+     */
+    private function contractsFor(array $spec, CarbonImmutable $asOf, int $limit): \Illuminate\Support\Collection
+    {
+        return InstrumentMaster::query()
+            ->where('source', 'smartapi')
+            ->where('exchange', $spec['master']['exchange'])
+            ->where('instrument_type', $spec['master']['type'])
+            ->where('name', $spec['symbol'])
+            ->whereDate('expiry_date', '>=', $asOf->toDateString())
+            ->orderBy('expiry_date')
+            ->limit($limit)
+            ->get();
+    }
+
+    private function instrument(
+        InstrumentMaster $row, array $spec, Product $product,
+        ExchangeSegment $schedule, Underlying $asset, array &$counts
+    ): Instrument {
+        $expiry = CarbonImmutable::parse($row->expiry_date)->toDateString();
+        $key = sprintf('%s:%s:FUT:%s', $spec['venue'], $spec['symbol'], $expiry);
+
+        $instrument = Instrument::firstOrNew(['canonical_key' => $key]);
+        $wasNew = ! $instrument->exists;
+
+        $instrument->fill([
+            'underlying_id' => $asset->id,
+            'product_id' => $product->id,
+            'exchange_segment_id' => $schedule->id,
+            'kind' => Instrument::KIND_FUTURE,
+            'symbol' => $row->symbol,
+            'display_name' => $spec['name'].' '.CarbonImmutable::parse($expiry)->format('M Y').' FUT',
+            'expiry_date' => $expiry,
+            'lot_size' => $row->lot_size,
+            // tick_size is intentionally NOT copied: the scrip master reports it in an unverified
+            // unit (NIFTY reads 10, BANKNIFTY 20 — plausible as paise, not confirmed). Persisting a
+            // number whose unit we cannot state would be worse than leaving it null, and nothing in
+            // this slice consumes it. Resolve against contract specs before populating.
+            'first_seen' => $instrument->first_seen ?? now()->toDateString(),
+            'last_seen' => now()->toDateString(),
+            'is_active' => true,
+        ])->save();
+
+        $wasNew && $counts['instruments']++;
+
+        // Asset role. Futures carry `base` only; the plural/role shape exists for FX and crypto
+        // pairs (EUR/USD is base EUR + quote USD), which a single underlying_id cannot express.
+        DB::table('instrument_assets')->updateOrInsert(
+            ['instrument_id' => $instrument->id, 'role' => 'base', 'ordinal' => 0],
+            ['underlying_id' => $asset->id]
+        );
+
+        return $instrument;
+    }
+
+    /**
+     * Resolved capability, per instrument. Regenerated from the product's declared set — capability
+     * is DECLARED, never discovered, so a consumer can distinguish "this instrument never has depth"
+     * from "we don't collect it" from "the feed is down".
+     *
+     * @param  list<string>  $capabilities
+     */
+    private function capabilities(Instrument $instrument, array $capabilities, array &$counts): void
+    {
+        $counts['capabilities'] += DB::table('instrument_capabilities')->insertOrIgnore(
+            array_map(fn (string $c) => ['instrument_id' => $instrument->id, 'capability' => $c], $capabilities)
+        );
+    }
+
+    /**
+     * The ONLY place broker symbology is allowed to live. A provider is mapped when its scrip master
+     * holds a matching contract; a provider that doesn't list it simply has no row, which is how the
+     * model expresses "this provider can't serve this instrument".
+     */
+    private function mapProviders(Instrument $instrument, array $spec, InstrumentMaster $smartApiRow, array &$counts): void
+    {
+        foreach (self::PROVIDERS as $provider) {
+            $row = $provider === 'smartapi'
+                ? $smartApiRow
+                : $this->providerRowFor($provider, $spec, $instrument->expiry_date);
+
+            if ($row === null) {
+                continue;
+            }
+
+            $key = ['provider' => $provider, 'instrument_id' => $instrument->id];
+            $isNew = ! DB::table('provider_instrument_map')->where($key)->exists();
+
+            DB::table('provider_instrument_map')->updateOrInsert($key, [
+                'provider_token' => (string) $row->instrument_token,
+                'provider_symbol' => $row->symbol,
+                'provider_segment' => $row->exchange,
+                'is_active' => true,
+                'last_verified_at' => now(),
+                'updated_at' => now(),
+                'created_at' => now(),
+            ]);
+
+            $isNew && $counts['mappings']++;
+        }
+    }
+
+    private function providerRowFor(string $provider, array $spec, mixed $expiry): ?InstrumentMaster
+    {
+        return InstrumentMaster::query()
+            ->where('source', $provider)
+            ->where('name', $spec['symbol'])
+            ->whereIn('instrument_type', ['FUTIDX', 'FUTCOM', 'FUTSTK'])
+            ->whereDate('expiry_date', CarbonImmutable::parse($expiry)->toDateString())
+            ->first();
+    }
+}
