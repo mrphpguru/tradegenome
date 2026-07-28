@@ -85,11 +85,15 @@
                                 @endif
                             </td>
                             <td class="py-2 pr-4">
-                                <span @class([
-                                    'rounded px-1.5 py-0.5 text-[10px] font-medium',
-                                    'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400' => $policy->is_active,
-                                    'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400' => ! $policy->is_active,
-                                ])>{{ $policy->is_active ? 'collecting' : 'off' }}</span>
+                                {{-- Slice B: the toggle PROPOSES, it does not write. Nothing changes
+                                     until the impact panel is confirmed. --}}
+                                <button type="button"
+                                        wire:click="proposeToggle('{{ $detail['grain'] }}', {{ $detail['id'] }}, '{{ $policy->fact_type }}', {{ $policy->is_active ? 'false' : 'true' }})"
+                                        @class([
+                                            'rounded px-1.5 py-0.5 text-[10px] font-medium transition hover:ring-1 hover:ring-gray-400',
+                                            'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400' => $policy->is_active,
+                                            'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400' => ! $policy->is_active,
+                                        ])>{{ $policy->is_active ? 'collecting' : 'off' }}</button>
                             </td>
                             <td class="py-2 pr-4 text-gray-600 dark:text-gray-400">{{ $policy->granularity ?: '—' }}</td>
                             <td class="py-2 pr-4 tabular-nums text-gray-600 dark:text-gray-400">{{ $policy->cadence_seconds ? $policy->cadence_seconds.'s' : '—' }}</td>
