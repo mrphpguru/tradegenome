@@ -160,6 +160,18 @@ cutover (drop `ts`) is deliberately **not done** — needs a live soak first.
   once the round-trip test has actually run against MySQL and a live soak confirms no consumer
   silently depended on `ts`'s (wrong) values in a way `ts_utc` would change.
 
+### 3B · market_group shipped (2026-07-28, not yet deployed)
+
+`exchanges.market_group` (D11) added, additive. Discovered `market:identity-migrate` — the
+Identity+Provider plane bootstrap (exchanges/segments/instruments/provider mapping/candle
+`instrument_id`/calendar) — **already exists, idempotent, additive, and has never been run** (audit
+F3's "0 rows" is because of this, not a missing feature). Had zero test coverage; added 5 tests
+(seed, idempotency, dry-run, instrument_id backfill, provider mapping), all pass. Stamps
+`market_group=INDIAN` on NSE/MCX. **Not yet run on prod** — still needs deploy + a `--dry` check +
+the real run. Its `WATCH` const only covers NIFTY/BANKNIFTY/CRUDEOIL/NATURALGAS — expanding it to
+the other 5 live-captured underlyings (SENSEX/FINNIFTY/MIDCPNIFTY/GOLD/SILVER) is separate,
+unstarted follow-up.
+
 ## 4 · Scale — partition, don't duplicate
 
 Also discussed and settled this session (see §5 for the full reasoning): the highest-volume table
