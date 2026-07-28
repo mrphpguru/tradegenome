@@ -294,6 +294,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     // System / super-admin area — global reference data (NOT user-scoped).
     Route::middleware('super-admin')->prefix('system')->name('system.')->group(function () {
         Route::view('/instruments', 'admin.system.instruments')->name('instruments');
+
+        // Market Data Control Center (docs/api-work/MARKET_DATA_CONTROL_CENTER.md) — slice A,
+        // read-only. Supersedes the instrument-master list as the operational surface; the old
+        // browser stays until slice B moves its controls here.
+        Route::get('/market-data', \App\Livewire\Admin\MarketDataControlCenter::class)->name('market-data');
     });
 
     // SMC Structure — Validation Lab (docs/smc-engine-clasic/27). Super-admin dev tool.

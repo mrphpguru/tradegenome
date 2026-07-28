@@ -47,6 +47,8 @@ final class FuturesIdentityRegistrar
         DB::beginTransaction();
 
         try {
+            $this->providerCapabilities($counts);
+
             foreach ((array) config('marketdata.futures.assets', []) as $spec) {
                 $venue = $this->venue($spec['venue'], $counts);
                 $schedule = $this->schedule($spec['schedule'], $venue, $counts);
@@ -75,6 +77,37 @@ final class FuturesIdentityRegistrar
         $dryRun ? DB::rollBack() : DB::commit();
 
         return $counts;
+    }
+
+    /**
+     * What each provider can actually serve. Seeded here because it is bootstrap reference data,
+     * but it is NOT identity — it is what lets the control centre refuse to offer an impossible
+     * configuration (a bars priority list containing Kotak, which has no historical endpoint).
+     *
+     * Re-seeding refreshes support flags and notes: provider entitlements genuinely change, and a
+     * stale "unsupported" would hide a capability we have since acquired.
+     */
+    private function providerCapabilities(array &$counts): void
+    {
+        foreach ((array) config('marketdata.provider_capabilities', []) as $capability) {
+            $key = [
+                'provider' => $capability['provider'],
+                'venue_code' => $capability['venue_code'] ?? '*',
+                'fact_type' => $capability['fact_type'],
+            ];
+
+            $isNew = ! DB::table('provider_capabilities')->where($key)->exists();
+
+            DB::table('provider_capabilities')->updateOrInsert($key, [
+                'is_supported' => (bool) ($capability['supported'] ?? true),
+                'max_history_days' => $capability['history'] ?? null,
+                'is_verified' => (bool) ($capability['verified'] ?? false),
+                'notes' => $capability['notes'] ?? null,
+                'updated_at' => now(), 'created_at' => now(),
+            ]);
+
+            $isNew && $counts['capabilities']++;
+        }
     }
 
     /** ≈ Venue. */
