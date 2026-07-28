@@ -10,7 +10,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Exchange extends Model
 {
-    protected $fillable = ['code', 'name', 'country', 'timezone', 'currency', 'is_active', 'metadata_json'];
+    public const MARKET_GROUP_INDIAN = 'INDIAN';
+
+    public const MARKET_GROUP_GLOBAL = 'GLOBAL';
+
+    protected $fillable = ['code', 'market_group', 'name', 'country', 'timezone', 'currency', 'is_active', 'metadata_json'];
 
     protected function casts(): array
     {
