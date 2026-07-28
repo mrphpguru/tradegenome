@@ -26,8 +26,9 @@ class Instrument extends Model
     public const KIND_CONTINUOUS_FUTURE = 'continuous_future';
 
     protected $fillable = [
-        'underlying_id', 'exchange_segment_id', 'kind', 'symbol', 'canonical_key', 'display_name',
-        'expiry_date', 'strike', 'option_type', 'lot_size', 'tick_size', 'roll_rule', 'adjustment',
+        'underlying_id', 'product_id', 'exchange_segment_id', 'kind', 'symbol', 'canonical_key',
+        'display_name', 'expiry_date', 'strike', 'option_type', 'settles_against_instrument_id',
+        'lot_size', 'tick_size', 'roll_rule', 'adjustment',
         'first_seen', 'last_seen', 'is_active', 'metadata_json',
     ];
 

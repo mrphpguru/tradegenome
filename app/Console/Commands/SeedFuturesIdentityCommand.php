@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Domain\MarketData\Identity\Services\FuturesIdentityRegistrar;
+use Carbon\CarbonImmutable;
+use Illuminate\Console\Command;
+
+/**
+ * Slice 01, step 2 — register per-expiry futures in the identity plane
+ * (docs/api-work/SLICE-01_PER_EXPIRY_FUTURES.md).
+ *
+ * Idempotent: every write is keyed on a natural identity, so re-running reconciles rather than
+ * duplicates. Intended to run daily — as contracts expire and new ones list, the plane follows the
+ * scrip master automatically instead of needing a config edit.
+ *
+ *   php artisan market:seed-futures-identity --dry
+ *   php artisan market:seed-futures-identity
+ */
+class SeedFuturesIdentityCommand extends Command
+{
+    protected $signature = 'market:seed-futures-identity
+        {--dry : Do the work, report it, then roll back}
+        {--as-of= : Resolve contracts as of this date (default today) — the same as-of discipline services use}';
+
+    protected $description = 'Register per-expiry futures (assets, products, instruments, capabilities, provider mappings) from the scrip master.';
+
+    public function handle(FuturesIdentityRegistrar $registrar): int
+    {
+        $asOf = $this->option('as-of')
+            ? CarbonImmutable::parse((string) $this->option('as-of'))
+            : CarbonImmutable::now();
+
+        $dry = (bool) $this->option('dry');
+
+        $this->info(sprintf('Registering futures identity as of %s%s', $asOf->toDateString(), $dry ? ' (DRY RUN — will roll back)' : ''));
+
+        $counts = $registrar->register($asOf, $dry);
+
+        $this->table(
+            ['Entity', 'Created'],
+            collect($counts)->map(fn ($n, $k) => [$k, number_format($n)])->values()->all()
+        );
+
+        if ($counts['skipped'] > 0) {
+            $this->warn(sprintf(
+                '%d asset(s) had no unexpired contracts in the scrip master — check the import is current.',
+                $counts['skipped']
+            ));
+        }
+
+        $dry && $this->comment('Dry run: everything above was rolled back.');
+
+        return self::SUCCESS;
+    }
+}

@@ -34,6 +34,80 @@ return [
         'csv_path' => env('MARKETDATA_CSV_PATH', storage_path('app/market-data/csv')), // {INSTRUMENT}_{tf}.csv
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Slice 01 — per-expiry futures identity seed
+    |--------------------------------------------------------------------------
+    | The one-time identity DEFINITION for docs/api-work/SLICE-01_PER_EXPIRY_FUTURES.md:
+    | which assets exist, which venue lists their futures, and how to find those
+    | contracts in a provider scrip master. This is a seed definition, not a runtime
+    | watch list — once seeded, WHAT gets collected is a collection-policy row, not a
+    | config edit. That distinction is the point of the slice.
+    |
+    | `contracts` = how many of the nearest expiries to register per asset. Beyond the
+    | third, index/commodity futures liquidity is negligible and the rows are noise; the
+    | policy can widen later without touching this.
+    |
+    | Provider coordinates verified against instrument_master 2026-07-28: NSE index futures
+    | are NFO/FUTIDX, SENSEX is BFO/FUTIDX (not 'IF' — that value appears only on the
+    | option-capture side), MCX commodities are MCX/FUTCOM.
+    */
+    'futures' => [
+        'contracts' => (int) env('MARKETDATA_FUTURES_CONTRACTS', 3),
+
+        'assets' => [
+            ['symbol' => 'NIFTY',      'name' => 'NIFTY 50',      'asset_class' => 'index_basket', 'venue' => 'NSE', 'schedule' => 'NSE_FO', 'master' => ['exchange' => 'NFO', 'type' => 'FUTIDX']],
+            ['symbol' => 'BANKNIFTY',  'name' => 'NIFTY Bank',    'asset_class' => 'index_basket', 'venue' => 'NSE', 'schedule' => 'NSE_FO', 'master' => ['exchange' => 'NFO', 'type' => 'FUTIDX']],
+            ['symbol' => 'FINNIFTY',   'name' => 'NIFTY Fin Svc', 'asset_class' => 'index_basket', 'venue' => 'NSE', 'schedule' => 'NSE_FO', 'master' => ['exchange' => 'NFO', 'type' => 'FUTIDX']],
+            ['symbol' => 'MIDCPNIFTY', 'name' => 'NIFTY Mid Sel', 'asset_class' => 'index_basket', 'venue' => 'NSE', 'schedule' => 'NSE_FO', 'master' => ['exchange' => 'NFO', 'type' => 'FUTIDX']],
+            ['symbol' => 'SENSEX',     'name' => 'BSE SENSEX',    'asset_class' => 'index_basket', 'venue' => 'BSE', 'schedule' => 'BSE_FO', 'master' => ['exchange' => 'BFO', 'type' => 'FUTIDX']],
+            ['symbol' => 'CRUDEOIL',   'name' => 'Crude Oil',     'asset_class' => 'commodity',    'venue' => 'MCX', 'schedule' => 'MCX_FO', 'master' => ['exchange' => 'MCX', 'type' => 'FUTCOM']],
+            ['symbol' => 'NATURALGAS', 'name' => 'Natural Gas',   'asset_class' => 'commodity',    'venue' => 'MCX', 'schedule' => 'MCX_FO', 'master' => ['exchange' => 'MCX', 'type' => 'FUTCOM']],
+            ['symbol' => 'GOLD',       'name' => 'Gold',          'asset_class' => 'commodity',    'venue' => 'MCX', 'schedule' => 'MCX_FO', 'master' => ['exchange' => 'MCX', 'type' => 'FUTCOM']],
+            ['symbol' => 'SILVER',     'name' => 'Silver',        'asset_class' => 'commodity',    'venue' => 'MCX', 'schedule' => 'MCX_FO', 'master' => ['exchange' => 'MCX', 'type' => 'FUTCOM']],
+        ],
+
+        // Venue + session definitions. `session_*` are venue-local wall clock.
+        'venues' => [
+            'NSE' => ['name' => 'National Stock Exchange', 'country' => 'IN', 'timezone' => 'Asia/Kolkata', 'currency' => 'INR', 'market_group' => 'india'],
+            'BSE' => ['name' => 'Bombay Stock Exchange',   'country' => 'IN', 'timezone' => 'Asia/Kolkata', 'currency' => 'INR', 'market_group' => 'india'],
+            'MCX' => ['name' => 'Multi Commodity Exchange','country' => 'IN', 'timezone' => 'Asia/Kolkata', 'currency' => 'INR', 'market_group' => 'india'],
+        ],
+        'schedules' => [
+            'NSE_FO' => ['venue' => 'NSE', 'name' => 'NSE F&O',       'open' => '09:15', 'close' => '15:30'],
+            'BSE_FO' => ['venue' => 'BSE', 'name' => 'BSE F&O',       'open' => '09:15', 'close' => '15:30'],
+            'MCX_FO' => ['venue' => 'MCX', 'name' => 'MCX Commodity', 'open' => '09:00', 'close' => '23:30'],
+        ],
+
+        // Declared capabilities for a futures product. `open_interest` is the one that matters:
+        // it is why this slice polls quotes as well as bars — SmartAPI's getCandleData carries no OI.
+        'capabilities' => ['tradeable', 'bars', 'quotes', 'book', 'depth', 'open_interest', 'settlement_price'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Provider-independent market facts — spot resolution
+    |--------------------------------------------------------------------------
+    | Priority order SpotReferenceResolver walks to answer "what is this underlying's
+    | cash/index level". Spot is the same number whoever reports it, so it is resolved
+    | ONCE per underlying per cycle and shared by every chain-capture provider, instead
+    | of each provider quoting it against its own symbology.
+    |
+    | Default smartapi → fyers → kotak. SmartAPI is first because its AMXIDX index rows
+    | are verified working for every captured index (prod, 2026-07-28). Kotak is LAST
+    | because its cash-index neosymbol is rejected by getQuote — the bug that left
+    | NIFTY/BANKNIFTY/SENSEX with a null spot_ref. Fyers sits between them: it answers
+    | reliably but only via the heavier /optionchain call.
+    |
+    | A provider that can't answer is skipped, not fatal. All of them failing degrades to
+    | NULL, exactly as before — a spot lookup can never fail an option-chain capture.
+    */
+    'spot' => [
+        'providers' => array_values(array_filter(array_map('trim', explode(
+            ',', (string) env('MARKETDATA_SPOT_PROVIDERS', 'smartapi,fyers,kotak')
+        )))),
+    ],
+
     'capture' => [
         'enabled' => env('MARKETDATA_CAPTURE_ENABLED', false),
         'chunk_size' => env('MARKETDATA_CAPTURE_CHUNK', 50), // legs per sidecar /quotes call
