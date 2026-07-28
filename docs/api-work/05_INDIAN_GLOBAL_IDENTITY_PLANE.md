@@ -385,6 +385,22 @@ computation** — that already uses a same-day baseline (`OptionChainDailyBaseli
 "previous capture" as the audit's MF-16 description implied); this service adds the *previous-day*
 reference point as a queryable fact, consumption is separate follow-up work.
 
+## 7E · MF-22/MF-23 VIX + breadth storage (shipped 2026-07-28, not deployed)
+
+Both reused existing infrastructure rather than building new mechanisms:
+- **MF-22 (VIX)** — India VIX token already resolvable (`instrument_master`, source=smartapi,
+  instrument_type=AMXIDX, token 99926017). Added one line to `SyncLiveCandlesCommand::INSTRUMENTS`
+  — it now gets genuine 1-min candles through the exact same already-working pipeline as
+  NIFTY/BANKNIFTY/etc. No new table, no new writer.
+- **MF-23 (breadth)** — new `index_breadth_snapshots` table + `IndexBreadthSnapshotRecorder`
+  (wraps `IndexBreadthService::breadthFor()`, which stays unchanged — still a pure live read for
+  the market cockpit). New `market:snapshot-breadth` command, scheduled every 15 min during NSE
+  cash hours (09:00–15:35 IST), same enable gate as the rest of capture. Covers NIFTY/BANKNIFTY
+  only — that's what `index_constituents.json` has; extending coverage is a constituent-file
+  addition, not a code change.
+- 4 new tests (recorder ×3, sync-live-with-VIX ×1), all pass; 486 total in the MarketData suite,
+  same 2 pre-existing unrelated failures as before (confirmed via stash against `main`).
+
 ## 8 · Relationship to the Phase 0–4 migration plan (the audit, §4)
 
 This doc is the concrete shape of the audit's **Phase 1 (timebase) + Phase 2 (identity plane)**,
