@@ -42,17 +42,56 @@ final class SmartApiQuoteProvider implements MarketQuoteProvider
             ->map(fn ($group) => $group->pluck('instrument_token')->map('strval')->values()->all())
             ->all();
 
-        $fetched = $this->fetch($exchangeTokens);
+        $byToken = $this->quotesForTokens($exchangeTokens);
         $byKey = $smart->keyBy(fn ($i) => $i->exchange.'|'.$i->instrument_token);
 
         $quotes = [];
-        foreach ($fetched as $row) {
-            $instrument = $byKey->get(($row['exchange'] ?? '').'|'.($row['symbolToken'] ?? ''));
-            $quotes[$instrument?->id ?? ($row['symbolToken'] ?? '')] = new MarketQuote(
-                instrumentId: $instrument?->id,
-                symbol: (string) ($row['tradingSymbol'] ?? $instrument?->symbol ?? ''),
-                exchange: (string) ($row['exchange'] ?? ''),
-                token: (string) ($row['symbolToken'] ?? ''),
+        foreach ($byToken as $key => $quote) {
+            $instrument = $byKey->get($key);
+            $quotes[$instrument?->id ?? $quote->token] = $instrument === null
+                ? $quote
+                : new MarketQuote(
+                    instrumentId: $instrument->id,
+                    symbol: $quote->symbol !== '' ? $quote->symbol : (string) $instrument->symbol,
+                    exchange: $quote->exchange, token: $quote->token,
+                    ltp: $quote->ltp, change: $quote->change, pctChange: $quote->pctChange,
+                    open: $quote->open, high: $quote->high, low: $quote->low, close: $quote->close,
+                    volume: $quote->volume, oi: $quote->oi, updatedAt: $quote->updatedAt,
+                    lowerCircuit: $quote->lowerCircuit, upperCircuit: $quote->upperCircuit,
+                    depth: $quote->depth,
+                );
+        }
+
+        return $quotes;
+    }
+
+    /**
+     * Quotes by raw provider coordinates, keyed "EXCHANGE|TOKEN".
+     *
+     * The entry point for the canonical identity plane, whose provider tokens come from
+     * `provider_instrument_map` rather than from scrip-master rows — so the new acquisition path
+     * never touches `instrument_master`, which the market domain model demotes to provider staging.
+     * Mirrors SmartApiMarketDataProvider::candlesForToken.
+     *
+     * @param  array<string, list<string>>  $exchangeTokens
+     * @return array<string, MarketQuote>
+     */
+    public function quotesForTokens(array $exchangeTokens): array
+    {
+        if ($exchangeTokens === []) {
+            return [];
+        }
+
+        $quotes = [];
+        foreach ($this->fetch($exchangeTokens) as $row) {
+            $exchange = (string) ($row['exchange'] ?? '');
+            $token = (string) ($row['symbolToken'] ?? '');
+
+            $quotes[$exchange.'|'.$token] = new MarketQuote(
+                instrumentId: null,
+                symbol: (string) ($row['tradingSymbol'] ?? ''),
+                exchange: $exchange,
+                token: $token,
                 ltp: (float) ($row['ltp'] ?? 0),
                 change: (float) ($row['netChange'] ?? 0),
                 pctChange: (float) ($row['percentChange'] ?? 0),
