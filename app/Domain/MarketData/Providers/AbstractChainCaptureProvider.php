@@ -6,7 +6,9 @@ use App\Domain\MarketData\Contracts\ChainCaptureProvider;
 use App\Domain\MarketData\Contracts\MarketQuoteProvider;
 use App\Domain\MarketData\DTOs\CapturedChain;
 use App\Domain\MarketData\DTOs\MarketQuote;
+use App\Domain\MarketData\DTOs\SpotReference;
 use App\Domain\MarketData\Models\InstrumentMaster;
+use App\Domain\MarketData\Services\SpotReferenceResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
@@ -28,17 +30,10 @@ abstract class AbstractChainCaptureProvider implements ChainCaptureProvider
     abstract protected function exchangeFor(string $canonicalSegment): string;
 
     /**
-     * Cash-market exchange holding this underlying's spot/index instrument row, or null when no
-     * spot exists (MCX commodities — confirmed 2026-07-27, future-only). Provider-specific because
-     * Kotak and SmartAPI store the cash segment differently (MF-15).
+     * The shared resolver for provider-independent facts. Subclasses no longer resolve spot against
+     * their own symbology (2026-07-28) — see {@see spotReference()}.
      */
-    abstract protected function spotExchangeFor(string $canonicalSegment): ?string;
-
-    /** Provider's instrument_type filter for the spot row, or null if exchange alone disambiguates it. */
-    protected function spotInstrumentType(): ?string
-    {
-        return null;
-    }
+    abstract protected function spotResolver(): SpotReferenceResolver;
 
     public function captureChain(array $spec): ?CapturedChain
     {
@@ -58,7 +53,7 @@ abstract class AbstractChainCaptureProvider implements ChainCaptureProvider
             ->whereNotNull('strike_price')->get();
 
         [$futureRef, $futureOi, $atm, $lowerCircuit, $upperCircuit, $depth] = $this->atmReference($spec, $legs);
-        $spotRef = $this->spotReference($name, $canonicalSegment);
+        $spot = $this->spotReference($name, $canonicalSegment);
 
         $quoteMap = $this->quoteInChunks($legs);
         $rows = $this->foldStrikes($legs, $quoteMap);
@@ -80,7 +75,8 @@ abstract class AbstractChainCaptureProvider implements ChainCaptureProvider
             rows: array_values($rows),
             quotedLegs: $quotedLegs,
             status: $status,
-            spotRef: $spotRef,
+            spotRef: $spot?->value,
+            spotSource: $spot?->provider,
             futureLowerCircuit: $lowerCircuit,
             futureUpperCircuit: $upperCircuit,
             futureDepth: $depth,
@@ -88,40 +84,17 @@ abstract class AbstractChainCaptureProvider implements ChainCaptureProvider
     }
 
     /**
-     * Cash/index spot LTP for this underlying (MF-15) — same shape as `atmReference`'s future
-     * lookup, but against the cash-market instrument row instead of the front future. Null for
-     * MCX commodities (no spot instrument exists) and whenever the quote can't be resolved; never
-     * throws — a missing spot must not fail the whole capture.
+     * Cash/index spot for this underlying (MF-15), from the shared {@see SpotReferenceResolver}
+     * rather than this provider's own quote path. Spot is provider-INDEPENDENT — the NIFTY cash
+     * level is the same number whoever reports it — so resolving it per capture-provider meant one
+     * provider's broken symbology could blank it (which is exactly what Kotak's cash-index
+     * neosymbol did to NIFTY/BANKNIFTY/SENSEX until 2026-07-28).
+     *
+     * Still degrades to null and never throws: the option board is the load-bearing data.
      */
-    protected function spotReference(string $name, string $canonicalSegment): ?float
+    protected function spotReference(string $name, string $canonicalSegment): ?SpotReference
     {
-        $exchange = $this->spotExchangeFor($canonicalSegment);
-        if ($exchange === null) {
-            return null;
-        }
-
-        $spot = InstrumentMaster::query()
-            ->where('source', $this->source())->where('exchange', $exchange)->where('name', $name)
-            ->whereNull('option_type')->whereNull('expiry_date')
-            ->when($this->spotInstrumentType() !== null, fn ($q) => $q->where('instrument_type', $this->spotInstrumentType()))
-            ->first();
-
-        if ($spot === null) {
-            return null;
-        }
-
-        try {
-            $quote = $this->quotes()->quotesFor([$spot])[$spot->id] ?? null;
-        } catch (\Throwable $e) {
-            // Unlike the future/option legs, a spot-quote failure must degrade to null, never fail
-            // over the whole chain — the option board is the load-bearing data; spot is additive.
-            report($e);
-
-            return null;
-        }
-        $ref = $quote?->ltp;
-
-        return ($ref !== null && $ref > 0) ? $ref : null;
+        return $this->spotResolver()->for($name, $canonicalSegment);
     }
 
     protected function nearestExpiry(string $name, string $exchange): ?string

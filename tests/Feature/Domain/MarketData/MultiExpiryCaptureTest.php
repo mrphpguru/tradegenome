@@ -15,6 +15,7 @@ use App\Domain\MarketData\Services\ChainCaptureProviderRegistry;
 use App\Domain\MarketData\Services\DailyBaselineRecorder;
 use App\Domain\MarketData\Services\MarketSession;
 use App\Domain\MarketData\Services\OptionChainCaptureService;
+use App\Domain\MarketData\Services\SpotReferenceResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -62,12 +63,12 @@ class MultiExpiryCaptureTest extends TestCase
     {
         config(['brokerfeed.providers' => ['kotakneo'], 'marketdata.capture.enabled' => true]);
         $registry = new ChainCaptureProviderRegistry(
-            new KotakChainCaptureProvider(new KotakQuoteProvider(new KotakNeoSidecarClient('http://sidecar.test', 'shhh', 5))),
+            new KotakChainCaptureProvider(new KotakQuoteProvider(new KotakNeoSidecarClient('http://sidecar.test', 'shhh', 5)), app(SpotReferenceResolver::class)),
             app(SmartApiChainCaptureProvider::class),
             app(FyersChainCaptureProvider::class),
         );
 
-        return new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder);
+        return new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder, app(SpotReferenceResolver::class));
     }
 
     public function test_default_captures_only_the_nearest_expiry(): void
@@ -116,7 +117,7 @@ class MultiExpiryCaptureTest extends TestCase
         $this->seedExpiry($far);   // seed out of order to prove sorting
         $this->seedExpiry($near);
 
-        $provider = new KotakChainCaptureProvider(new KotakQuoteProvider(new KotakNeoSidecarClient('http://x', 's', 1)));
+        $provider = new KotakChainCaptureProvider(new KotakQuoteProvider(new KotakNeoSidecarClient('http://x', 's', 1)), app(SpotReferenceResolver::class));
         $expiries = $provider->nextExpiries(['name' => 'TESTC', 'opt' => 'mcx_fo'], 5);
 
         $this->assertSame([$near, $far], $expiries);
@@ -143,7 +144,7 @@ class MultiExpiryCaptureTest extends TestCase
             "$y-01-02", "$y-01-09", "$y-01-16", "$y-01-23", "$y-01-30", // Jan weeklies; 01-30 = monthly
             "$y-02-06", "$y-02-13",
         ]);
-        $provider = new KotakChainCaptureProvider(new KotakQuoteProvider(new KotakNeoSidecarClient('http://x', 's', 1)));
+        $provider = new KotakChainCaptureProvider(new KotakQuoteProvider(new KotakNeoSidecarClient('http://x', 's', 1)), app(SpotReferenceResolver::class));
         $spec = ['name' => 'PIN', 'opt' => 'nse_fo'];
 
         $this->assertSame(["$y-01-02", "$y-01-09", "$y-01-16", "$y-01-23"], $provider->nextExpiries($spec, 4, 'next'));
@@ -181,7 +182,7 @@ class MultiExpiryCaptureTest extends TestCase
                 return [$this->a, $this->b];   // kotak first by default
             }
         };
-        $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder);
+        $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder, app(SpotReferenceResolver::class));
         $spec = ['name' => 'NIFTY', 'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse'];
 
         $this->assertSame('kotak', $service->captureUnderlying($spec)['source']);

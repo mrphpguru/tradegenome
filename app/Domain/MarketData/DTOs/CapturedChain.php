@@ -23,6 +23,9 @@ final class CapturedChain
         public readonly int $quotedLegs,
         public readonly string $status,   // ok | partial | failed
         public readonly ?float $spotRef = null,   // MF-15 — cash/index spot; null for MCX (no spot exists)
+        // Which provider actually supplied the spot — NOT necessarily `source`, because spot is a
+        // provider-independent fact resolved through SpotReferenceResolver's own priority order.
+        public readonly ?string $spotSource = null,
         // MF-17/MF-32 — the front future's circuit band + best-5 depth, wherever the provider
         // returns them (verified live on SmartAPI 2026-07-27; Kotak unverified, stays null until
         // a live discovery pass confirms its field names).

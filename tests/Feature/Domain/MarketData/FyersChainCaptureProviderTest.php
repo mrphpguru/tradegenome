@@ -4,6 +4,7 @@ namespace Tests\Feature\Domain\MarketData;
 
 use App\Domain\BrokerFeed\Providers\Fyers\FyersSidecarClient;
 use App\Domain\MarketData\Providers\FyersChainCaptureProvider;
+use App\Domain\MarketData\Services\SpotReferenceResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -22,7 +23,7 @@ class FyersChainCaptureProviderTest extends TestCase
     {
         config(['fyers.sidecar_url' => 'https://fyers-sidecar.test', 'fyers.sidecar_secret' => 'shhh']);
 
-        return new FyersChainCaptureProvider(new FyersSidecarClient('https://fyers-sidecar.test', 'shhh'));
+        return new FyersChainCaptureProvider(new FyersSidecarClient('https://fyers-sidecar.test', 'shhh'), app(SpotReferenceResolver::class));
     }
 
     private function fakeChain(array $rows): void

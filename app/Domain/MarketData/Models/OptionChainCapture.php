@@ -15,7 +15,7 @@ class OptionChainCapture extends Model
 {
     protected $fillable = [
         'underlying', 'exchange', 'expiry_date', 'captured_at',
-        'future_ref', 'spot_ref', 'future_lower_circuit', 'future_upper_circuit', 'future_depth',
+        'future_ref', 'spot_ref', 'spot_source', 'future_lower_circuit', 'future_upper_circuit', 'future_depth',
         'future_oi', 'atm_strike', 'leg_count', 'status', 'source',
     ];
 

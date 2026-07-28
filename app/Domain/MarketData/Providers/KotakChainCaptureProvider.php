@@ -3,6 +3,7 @@
 namespace App\Domain\MarketData\Providers;
 
 use App\Domain\MarketData\Contracts\MarketQuoteProvider;
+use App\Domain\MarketData\Services\SpotReferenceResolver;
 
 /**
  * Kotak Neo chain-capture provider (MSC-0 Layer A). Kotak instrument rows store the canonical
@@ -11,7 +12,10 @@ use App\Domain\MarketData\Contracts\MarketQuoteProvider;
  */
 final class KotakChainCaptureProvider extends AbstractChainCaptureProvider
 {
-    public function __construct(private readonly KotakQuoteProvider $quoteProvider) {}
+    public function __construct(
+        private readonly KotakQuoteProvider $quoteProvider,
+        private readonly SpotReferenceResolver $spot,
+    ) {}
 
     public function source(): string
     {
@@ -28,13 +32,8 @@ final class KotakChainCaptureProvider extends AbstractChainCaptureProvider
         return $canonicalSegment;
     }
 
-    /** Kotak's cash-market segments hold the spot row; MCX has no cash segment (no spot exists). */
-    protected function spotExchangeFor(string $canonicalSegment): ?string
+    protected function spotResolver(): SpotReferenceResolver
     {
-        return match ($canonicalSegment) {
-            'nse_fo' => 'nse_cm',
-            'bse_fo' => 'bse_cm',
-            default => null,
-        };
+        return $this->spot;
     }
 }

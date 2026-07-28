@@ -8,6 +8,7 @@ use App\Domain\BrokerFeed\Services\TotpGenerator;
 use App\Domain\MarketData\Models\InstrumentMaster;
 use App\Domain\MarketData\Providers\SmartApiChainCaptureProvider;
 use App\Domain\MarketData\Providers\SmartApiQuoteProvider;
+use App\Domain\MarketData\Services\SpotReferenceResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -62,6 +63,7 @@ class SmartApiChainCaptureProviderTest extends TestCase
         $config = SmartApiConfig::fromConfig();
         $provider = new SmartApiChainCaptureProvider(
             new SmartApiQuoteProvider(new SmartApiClient($config), $config, new TotpGenerator),
+            app(SpotReferenceResolver::class),
         );
 
         $chain = $provider->captureChain(['name' => 'TESTC', 'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse']);
@@ -85,6 +87,7 @@ class SmartApiChainCaptureProviderTest extends TestCase
         $config = SmartApiConfig::fromConfig();
         $provider = new SmartApiChainCaptureProvider(
             new SmartApiQuoteProvider(new SmartApiClient($config), $config, new TotpGenerator),
+            app(SpotReferenceResolver::class),
         );
 
         $chain = $provider->captureChain(['name' => 'NIFTY', 'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse']);

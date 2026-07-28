@@ -5,6 +5,7 @@ namespace Tests\Unit\Domain\MarketData;
 use App\Domain\MarketData\Contracts\MarketQuoteProvider;
 use App\Domain\MarketData\DTOs\MarketQuote;
 use App\Domain\MarketData\Providers\AbstractChainCaptureProvider;
+use App\Domain\MarketData\Services\SpotReferenceResolver;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Collection;
 use Tests\TestCase;
@@ -118,9 +119,10 @@ class ChunkFaultIsolationTest extends TestCase
                 return $canonicalSegment;
             }
 
-            protected function spotExchangeFor(string $canonicalSegment): ?string
+            /** This test exercises the leg-batching seam only; spot never enters it. */
+            protected function spotResolver(): SpotReferenceResolver
             {
-                return null;
+                return new SpotReferenceResolver([]);
             }
 
             /** @param  Collection<int, object>  $legs */

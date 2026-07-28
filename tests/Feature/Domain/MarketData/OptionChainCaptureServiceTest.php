@@ -15,6 +15,7 @@ use App\Domain\MarketData\Services\ChainCaptureProviderRegistry;
 use App\Domain\MarketData\Services\DailyBaselineRecorder;
 use App\Domain\MarketData\Services\MarketSession;
 use App\Domain\MarketData\Services\OptionChainCaptureService;
+use App\Domain\MarketData\Services\SpotReferenceResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
@@ -66,11 +67,11 @@ class OptionChainCaptureServiceTest extends TestCase
         }]);
 
         $registry = new ChainCaptureProviderRegistry(
-            new KotakChainCaptureProvider(new KotakQuoteProvider(new KotakNeoSidecarClient('http://sidecar.test', 'shhh', 5))),
+            new KotakChainCaptureProvider(new KotakQuoteProvider(new KotakNeoSidecarClient('http://sidecar.test', 'shhh', 5)), app(SpotReferenceResolver::class)),
             app(SmartApiChainCaptureProvider::class),
             app(FyersChainCaptureProvider::class),
         );
-        $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder);
+        $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder, app(SpotReferenceResolver::class));
 
         $result = $service->captureUnderlying(['name' => 'TESTC', 'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx']);
 
@@ -141,11 +142,11 @@ class OptionChainCaptureServiceTest extends TestCase
         }]);
 
         $registry = new ChainCaptureProviderRegistry(
-            new KotakChainCaptureProvider(new KotakQuoteProvider(new KotakNeoSidecarClient('http://sidecar.test', 'shhh', 5))),
+            new KotakChainCaptureProvider(new KotakQuoteProvider(new KotakNeoSidecarClient('http://sidecar.test', 'shhh', 5)), app(SpotReferenceResolver::class)),
             app(SmartApiChainCaptureProvider::class),
             app(FyersChainCaptureProvider::class),
         );
-        $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder);
+        $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder, app(SpotReferenceResolver::class));
 
         $service->captureUnderlying(['name' => 'TESTI', 'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nifty']);
 
@@ -201,7 +202,7 @@ class OptionChainCaptureServiceTest extends TestCase
             }
         };
 
-        $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder);
+        $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder, app(SpotReferenceResolver::class));
 
         $result = $service->captureUnderlying(['name' => 'NIFTY', 'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse']);
 
@@ -254,7 +255,7 @@ class OptionChainCaptureServiceTest extends TestCase
             }
         };
 
-        $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder);
+        $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder, app(SpotReferenceResolver::class));
 
         Carbon::setTestNow('2026-07-15 10:00:55');   // cycle starts 5s before the boundary
         $service->captureAll(force: true, sessionFilter: 'mcx');
@@ -307,7 +308,7 @@ class OptionChainCaptureServiceTest extends TestCase
             }
         };
 
-        $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder);
+        $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder, app(SpotReferenceResolver::class));
 
         Carbon::setTestNow('2026-07-15 10:00:10');
         $service->captureAll(force: true, sessionFilter: 'mcx');
@@ -366,7 +367,7 @@ class OptionChainCaptureServiceTest extends TestCase
             }
         };
 
-        $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder);
+        $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder, app(SpotReferenceResolver::class));
 
         Carbon::setTestNow('2026-07-16 10:00:00');
         $stk = $service->captureAll(force: true, sessionFilter: 'nse_stk');
@@ -434,7 +435,7 @@ class OptionChainCaptureServiceTest extends TestCase
             }
         };
 
-        $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder);
+        $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder, app(SpotReferenceResolver::class));
 
         // force=true bypasses market-hours gating so only the session filter is under test.
         // Advance the clock between sweeps so re-capturing an underlying doesn't collide on the
@@ -501,7 +502,7 @@ class OptionChainCaptureServiceTest extends TestCase
             }
         };
 
-        $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder);
+        $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder, app(SpotReferenceResolver::class));
 
         $result = $service->captureUnderlying(['name' => 'NIFTY', 'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse']);
 
