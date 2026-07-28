@@ -128,63 +128,63 @@
         </div>
     @endif
 
-    <div class="grid gap-4 lg:grid-cols-[220px_1fr]">
+    {{-- Single toolbar. The filter rail was a permanent 220px column serving three controls; folding
+         it into one row returns that width to the table, which is what an operator actually scans. --}}
+    <div class="flex flex-wrap items-center gap-2 rounded-xl border border-gray-200 bg-white p-2 dark:border-gray-800 dark:bg-gray-900">
 
-        {{-- Facet rail --}}
-        <aside class="space-y-4 rounded-xl border border-gray-200 bg-white p-4 lg:sticky lg:top-4 lg:self-start dark:border-gray-800 dark:bg-gray-900">
-            <div>
-                <label class="text-[10px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Grain</label>
-                <div class="mt-1.5 flex rounded-lg border border-gray-200 p-0.5 dark:border-gray-700">
-                    @foreach (['asset' => 'Asset', 'product' => 'Product', 'instrument' => 'Instrument'] as $value => $label)
-                        <button type="button" wire:click="setGrain('{{ $value }}')" @class([
-                            'flex-1 rounded-md px-2 py-1 text-[11px] font-medium transition',
-                            'bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900' => $grain === $value,
-                            'text-gray-600 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-gray-800' => $grain !== $value,
+        <div class="relative min-w-[240px] flex-1">
+            <svg class="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-width="2" d="m21 21-4.35-4.35M17 11a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z"/>
+            </svg>
+            <input type="search" wire:model.live.debounce.300ms="search"
+                   placeholder="Search asset, product, instrument or token…"
+                   class="h-8 w-full rounded-lg border-gray-200 pl-8 text-[12px] placeholder:text-gray-400 dark:border-gray-700 dark:bg-gray-800" />
+        </div>
+
+        {{-- Segmented control, not tabs: these are mutually exclusive views of the same data. --}}
+        <div class="flex rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800" role="group" aria-label="Grain">
+            @foreach (['asset' => 'Asset', 'product' => 'Product', 'instrument' => 'Instrument'] as $value => $label)
+                <button type="button" wire:click="setGrain('{{ $value }}')"
+                        title="{{ $value === 'product' ? 'Collection policy is written at product level' : ucfirst($value).' view' }}"
+                        @class([
+                            'rounded-md px-2.5 py-1 text-[11px] font-medium transition',
+                            'bg-white text-gray-900 shadow-sm dark:bg-gray-900 dark:text-gray-100' => $grain === $value,
+                            'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200' => $grain !== $value,
                         ])>{{ $label }}</button>
-                    @endforeach
-                </div>
-                @if ($grain === 'product')
-                    <p class="mt-1.5 text-[10px] leading-snug text-gray-400 dark:text-gray-500">
-                        Collection policy is written at product level — one row covers every contract in the series.
-                    </p>
-                @endif
-            </div>
+            @endforeach
+        </div>
 
-            <div>
-                <label class="text-[10px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Venue</label>
-                <select wire:model.live="venue" class="mt-1.5 w-full rounded-lg border-gray-200 text-[12px] dark:border-gray-700 dark:bg-gray-800">
-                    <option value="">All venues</option>
-                    @foreach ($venues as $code)<option value="{{ $code }}">{{ $code }}</option>@endforeach
-                </select>
-            </div>
+        <select wire:model.live="venue" class="h-8 rounded-lg border-gray-200 py-0 pr-7 text-[11px] dark:border-gray-700 dark:bg-gray-800">
+            <option value="">All venues</option>
+            @foreach ($venues as $code)<option value="{{ $code }}">{{ $code }}</option>@endforeach
+        </select>
 
-            <div>
-                <label class="text-[10px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Kind</label>
-                <select wire:model.live="kind" class="mt-1.5 w-full rounded-lg border-gray-200 text-[12px] dark:border-gray-700 dark:bg-gray-800">
-                    <option value="">All kinds</option>
-                    @foreach ($kinds as $value)<option value="{{ $value }}">{{ $value }}</option>@endforeach
-                </select>
-            </div>
+        <select wire:model.live="kind" class="h-8 rounded-lg border-gray-200 py-0 pr-7 text-[11px] dark:border-gray-700 dark:bg-gray-800">
+            <option value="">All kinds</option>
+            @foreach ($kinds as $value)<option value="{{ $value }}">{{ $value }}</option>@endforeach
+        </select>
 
-            @if ($search !== '' || $venue !== '' || $kind !== '')
-                <button type="button" wire:click="clearFilters" class="text-[11px] text-gray-500 underline hover:text-gray-900 dark:hover:text-gray-200">Clear filters</button>
-            @endif
+        @if ($search !== '' || $venue !== '' || $kind !== '')
+            <button type="button" wire:click="clearFilters" title="Clear filters"
+                    class="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-400 transition hover:text-gray-900 dark:border-gray-700 dark:hover:text-gray-200">
+                <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-width="2" d="M6 18 18 6M6 6l12 12"/></svg>
+            </button>
+        @endif
 
-            <div class="border-t border-gray-100 pt-3 dark:border-gray-800">
-                <div class="text-[10px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Legend</div>
-                <dl class="mt-2 space-y-1.5 text-[11px] text-gray-500 dark:text-gray-400">
-                    <div class="flex items-center gap-2"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span> arriving now</div>
-                    <div class="flex items-center gap-2"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span> configured, stale</div>
-                    <div class="flex items-center gap-2"><span class="h-1.5 w-1.5 rounded-full bg-gray-300 dark:bg-gray-600"></span> never collected</div>
-                    <div class="flex items-center gap-2"><span class="text-amber-600 dark:text-amber-500">⚠</span> loss is permanent</div>
-                </dl>
-            </div>
-        </aside>
+        <div class="ml-auto flex items-center gap-3 pr-1 text-[11px] text-gray-400 dark:text-gray-500">
+            {{-- Legend inline and compact; it was a whole rail section for four lines of key. --}}
+            <span class="hidden items-center gap-2.5 xl:flex">
+                <span class="flex items-center gap-1" title="Arriving now"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>live</span>
+                <span class="flex items-center gap-1" title="Configured but stale"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>stale</span>
+                <span class="flex items-center gap-1" title="Never collected"><span class="h-1.5 w-1.5 rounded-full bg-gray-300 dark:bg-gray-600"></span>none</span>
+                <span title="Loss is permanent — cannot be backfilled" class="text-amber-600 dark:text-amber-500">⚠ permanent</span>
+            </span>
+            <span class="tabular-nums">{{ $rows->count() }} {{ Str::plural($grain, $rows->count()) }}</span>
+        </div>
+    </div>
 
-        {{-- Entity table --}}
+    <div class="grid gap-4">
         <section class="min-w-0 space-y-3">
-            <input type="search" wire:model.live.debounce.300ms="search" placeholder="Search asset, product, instrument or token…"
-                   class="w-full rounded-lg border-gray-200 text-[13px] dark:border-gray-700 dark:bg-gray-900" />
 
             <div class="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
                 <table class="w-full text-left text-[12px]">
@@ -274,8 +274,8 @@
             </div>
 
             <p class="text-[11px] text-gray-400 dark:text-gray-500">
-                {{ $rows->count() }} {{ Str::plural($grain, $rows->count()) }} ·
-                volume is projected from live policy, never stored — it recomputes as configuration changes.
+                Volume is projected from live policy, never stored — it recomputes as configuration changes.
+                @if ($grain === 'product') Collection policy is written at product level, so one row covers every contract in the series. @endif
             </p>
 
             {{-- AUDIT TRAIL — append-only. A revert is a new entry, never a deletion: "who turned
