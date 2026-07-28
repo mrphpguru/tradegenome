@@ -81,14 +81,35 @@ final class SmartApiMarketDataProvider implements MarketDataProvider
         CarbonImmutable $to,
         Timeframe $timeframe,
     ): array {
+        return $this->candlesForToken((string) $row->exchange, (string) $row->instrument_token, $from, $to, $timeframe);
+    }
+
+    /**
+     * Candles by raw provider coordinates. The entry point for the canonical identity plane, where
+     * an instrument's provider token comes from `provider_instrument_map` rather than from a scrip
+     * master row — so the new acquisition path never has to touch `instrument_master`, which the
+     * market domain model demotes to provider staging.
+     *
+     * Like candlesForRow this does NOT swallow errors: the caller decides whether a failure means
+     * "try the next provider" or "surface it".
+     *
+     * @return array<int, Candle>
+     */
+    public function candlesForToken(
+        string $exchange,
+        string $token,
+        CarbonImmutable $from,
+        CarbonImmutable $to,
+        Timeframe $timeframe,
+    ): array {
         // Resilient for long backfills: re-login once if the session jwt expires mid-run,
         // and back off + retry if SmartAPI rate-limits the request.
         for ($attempt = 1; ; $attempt++) {
             try {
                 return $this->toCandles($this->client->getCandleData(
                     $this->jwt(),
-                    (string) $row->exchange,
-                    (string) $row->instrument_token,
+                    $exchange,
+                    $token,
                     $this->interval($timeframe),
                     $from->format('Y-m-d H:i'),
                     $to->format('Y-m-d H:i'),

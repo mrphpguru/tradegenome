@@ -82,6 +82,19 @@ return [
         // Declared capabilities for a futures product. `open_interest` is the one that matters:
         // it is why this slice polls quotes as well as bars — SmartAPI's getCandleData carries no OI.
         'capabilities' => ['tradeable', 'bars', 'quotes', 'book', 'depth', 'open_interest', 'settlement_price'],
+
+        // Collection policy seed — PRODUCT-scoped, so a contract roll needs no policy change.
+        // `prospective` marks facts that cannot be acquired retroactively: a missed session is
+        // permanently lost, not merely un-backfilled.
+        'policies' => [
+            // Granularity is the Timeframe enum's value ('1m'), not the structure engine's 'm1'.
+            // The two conventions coexist in this codebase: market_candles/BarNormalizer use m1/m15,
+            // the Timeframe enum and the chart use 1m/15m. The new plane follows the enum, because
+            // it is the type-safe representation the acquisition seam already speaks.
+            ['fact_type' => 'bars', 'granularity' => '1m', 'cadence' => 60, 'history_days' => 30, 'prospective' => false],
+            ['fact_type' => 'quotes', 'granularity' => null, 'cadence' => 60, 'history_days' => null, 'prospective' => true],
+        ],
+        'provider_precedence' => ['smartapi', 'fyers'],
     ],
 
     /*
