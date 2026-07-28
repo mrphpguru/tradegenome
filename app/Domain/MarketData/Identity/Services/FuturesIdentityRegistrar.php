@@ -37,7 +37,7 @@ final class FuturesIdentityRegistrar
     {
         $asOf ??= CarbonImmutable::now();
         $counts = ['venues' => 0, 'schedules' => 0, 'assets' => 0, 'products' => 0,
-            'instruments' => 0, 'capabilities' => 0, 'mappings' => 0, 'skipped' => 0];
+            'instruments' => 0, 'capabilities' => 0, 'mappings' => 0, 'policies' => 0, 'skipped' => 0];
 
         $perAsset = (int) config('marketdata.futures.contracts', 3);
         $capabilities = (array) config('marketdata.futures.capabilities', []);
@@ -154,6 +154,7 @@ final class FuturesIdentityRegistrar
         ])->save();
 
         $wasNew && $counts['products']++;
+        $this->policies($product, $counts);
 
         // Declared capability, at the family level — never inferred from whether rows happen to exist.
         // insertOrIgnore: these are pure primary-key rows with nothing to update, and it returns the
@@ -163,6 +164,41 @@ final class FuturesIdentityRegistrar
         );
 
         return $product;
+    }
+
+    /**
+     * Collection policy — an OPERATIONAL concern, seeded here only because this is the slice's
+     * bootstrap path. Scoped to the PRODUCT, not the instrument: "every NIFTY_FUT contract gets m1
+     * bars" is one durable row, where instrument scope would churn every month as contracts roll.
+     *
+     * Existing rows are never overwritten — once a human tunes a cadence or retention, a re-seed
+     * must not silently revert it.
+     */
+    private function policies(Product $product, array &$counts): void
+    {
+        $precedence = json_encode((array) config('marketdata.futures.provider_precedence', ['smartapi']));
+
+        foreach ((array) config('marketdata.futures.policies', []) as $policy) {
+            $key = [
+                'scope_type' => 'product', 'scope_id' => $product->id,
+                'fact_type' => $policy['fact_type'], 'granularity' => $policy['granularity'] ?? null,
+            ];
+
+            if (DB::table('collection_policies')->where($key)->exists()) {
+                continue;
+            }
+
+            DB::table('collection_policies')->insert($key + [
+                'cadence_seconds' => $policy['cadence'] ?? null,
+                'history_depth_days' => $policy['history_days'] ?? null,
+                'retention_days' => null,
+                'provider_precedence' => $precedence,
+                'is_prospective_only' => (bool) ($policy['prospective'] ?? false),
+                'is_active' => true,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $counts['policies']++;
+        }
     }
 
     /**
