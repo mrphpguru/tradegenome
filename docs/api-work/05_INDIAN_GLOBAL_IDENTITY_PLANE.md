@@ -373,6 +373,18 @@ minutes of the owner's own hands. In order:
    SmartAPI probe already verified in §7A), read the field names, extend `neo_client.py`'s
    `_normalize_quote()` + `KotakQuoteProvider` the same way `SmartApiQuoteProvider` was done.
 
+## 7D · MF-16 per-strike OI baseline (shipped 2026-07-28, not deployed)
+
+No new table needed: `BhavcopyBackfillService` already writes full per-strike `option_chain_captures`
+(source='bhavcopy') for NSE/BSE — the previous trading day's per-strike OI was already sitting in
+the warehouse, just with no dedicated accessor. Added `PreviousDayOiBaselineService::forExpiry()` —
+prefers the prior day's bhavcopy capture (authoritative EOD), falls back to that day's last capture
+by any source (needed for MCX — bhavcopy is bot-blocked, TD-10, so GOLD/SILVER/CRUDEOIL/NATURALGAS
+have zero bhavcopy rows). 5 tests. **Not yet wired into `PrimitiveBuilder`'s live θ_defend/θ_cover
+computation** — that already uses a same-day baseline (`OptionChainDailyBaseline`, correctly, not
+"previous capture" as the audit's MF-16 description implied); this service adds the *previous-day*
+reference point as a queryable fact, consumption is separate follow-up work.
+
 ## 8 · Relationship to the Phase 0–4 migration plan (the audit, §4)
 
 This doc is the concrete shape of the audit's **Phase 1 (timebase) + Phase 2 (identity plane)**,
