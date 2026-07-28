@@ -11,20 +11,21 @@ use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 
 /**
- * Near-live 1-min candle sync for the 9 watch instruments (the interim candle source until the Neo-WS
+ * Near-live 1-min candle sync for the watch instruments (the interim candle source until the Neo-WS
  * live pipeline / Step 4 ships). Pulls SmartAPI historical ONE_MINUTE candles into market_candles,
  * idempotently, with retry/backoff for the SmartAPI rate-limit (403). Scheduled every ~5 min during
  * market hours, so candles are 1-min granularity and at most ~5 min stale.
  *
  * Token map verified live 2026-07-08: NSE/BSE indices need the 9-digit index token (99926000 etc.),
  * NOT the short token; MCX commodities use the nearest-expiry (front-month) future token, re-resolved
- * each run so a contract roll is automatic.
+ * each run so a contract roll is automatic. INDIAVIX added 2026-07-28 (MF-22) — same shape as the
+ * other NSE indices, no new mechanism needed.
  */
 final class SyncLiveCandlesCommand extends Command
 {
     protected $signature = 'candles:sync-live {--minutes=25 : trailing window when no --from} {--from=} {--to=}';
 
-    protected $description = 'Sync near-live 1-min candles for the 9 watch instruments from SmartAPI into market_candles.';
+    protected $description = 'Sync near-live 1-min candles for the watch instruments from SmartAPI into market_candles.';
 
     /** name => [smartapi_exchange, token|FRONT, market_candles.segment, market_candles.contract_expiry] */
     private const INSTRUMENTS = [
@@ -33,6 +34,11 @@ final class SyncLiveCandlesCommand extends Command
         'FINNIFTY'   => ['NSE', '99926037', 'nse_idx', ''],
         'MIDCPNIFTY' => ['NSE', '99926074', 'nse_idx', ''],
         'SENSEX'     => ['BSE', '99919000', 'bse_idx', ''],
+        // MF-22 (Phase 0, docs/audit/2026-07-27-market-data-warehouse-audit.md) — India VIX is a
+        // quotable index, same shape as the others above; token verified against instrument_master
+        // (source=smartapi, instrument_type=AMXIDX) 2026-07-28. No data existed for it anywhere in
+        // the platform before this.
+        'INDIAVIX'   => ['NSE', '99926017', 'nse_idx', ''],
         'CRUDEOIL'   => ['MCX', 'FRONT', 'mcx_fo', 'front'],
         'NATURALGAS' => ['MCX', 'FRONT', 'mcx_fo', 'front'],
         'GOLD'       => ['MCX', 'FRONT', 'mcx_fo', 'front'],

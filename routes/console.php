@@ -144,6 +144,17 @@ Schedule::command('market:snapshot-commentary')
     ->withoutOverlapping(10)
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
 
+// MF-23 (Phase 0, 2026-07-28): persist index breadth every 15 min — it was computed live and
+// discarded before this (IndexBreadthService itself is unchanged, still a pure read for the
+// market cockpit). Same enable flag + market window as the commentary snapshot above.
+Schedule::command('market:snapshot-breadth')
+    ->weekdays()
+    ->everyFifteenMinutes()
+    ->timezone('Asia/Kolkata')
+    ->between('09:00', '15:35')   // NSE cash session only — the breadth basket is NSE equities
+    ->withoutOverlapping(10)
+    ->when(fn () => (bool) config('marketdata.capture.enabled'));
+
 // Candle self-heal: after the MCX close, fill any GOLD/SILVER m1 candle the SmartAPI historical
 // feed missed (its coverage for those two is ~85%) from our own option-chain capture future_ref —
 // close-only bars, source='kotak_capture_derived', never overwriting a SmartAPI bar. --today so it
