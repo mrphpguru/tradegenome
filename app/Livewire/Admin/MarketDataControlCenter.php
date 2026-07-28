@@ -2,7 +2,10 @@
 
 namespace App\Livewire\Admin;
 
+use App\Domain\MarketData\ControlCenter\CollectionPolicyWriter;
 use App\Domain\MarketData\ControlCenter\ControlCenterReadModel;
+use App\Domain\MarketData\ControlCenter\PolicyChangeSet;
+use App\Domain\MarketData\ControlCenter\PolicyWarning;
 use App\Domain\MarketData\MarketServices\StorageEstimator;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
@@ -37,6 +40,21 @@ class MarketDataControlCenter extends Component
 
     public string $tab = 'providers';
 
+    // ── Slice B · the write pipeline ───────────────────────────────────────────────────────────
+    // A proposal is held in component state UNAPPLIED. Nothing is written until confirm() runs, so
+    // an operator can compute the consequences of a change and then walk away from it freely.
+
+    /** @var array<string, mixed>|null the current proposal, serialised for the Livewire payload */
+    public ?array $proposal = null;
+
+    /** Typed scope name, required only when a change destroys something unrecoverable. */
+    public string $confirmName = '';
+
+    /** Explicit acknowledgement, required only when a change breaches the volume budget. */
+    public bool $acknowledgeBudget = false;
+
+    public string $changeReason = '';
+
     public function setGrain(string $grain): void
     {
         $this->grain = in_array($grain, [
@@ -64,6 +82,129 @@ class MarketDataControlCenter extends Component
         $this->reset(['search', 'venue', 'kind']);
     }
 
+    /**
+     * Step 1–2 of the write pipeline: propose and estimate. Writes NOTHING — it computes what would
+     * happen and hands it back for the operator to look at. This is the whole difference between a
+     * control plane and a form.
+     */
+    public function proposeToggle(string $scopeType, int $scopeId, string $factType, bool $enable, CollectionPolicyWriter $writer): void
+    {
+        $set = $writer->propose($scopeType, $scopeId, [
+            $factType => ['is_active' => $enable],
+        ]);
+
+        $this->proposal = $set->isEmpty() ? null : $this->serialise($set);
+        $this->confirmName = '';
+        $this->acknowledgeBudget = false;
+        $this->changeReason = '';
+    }
+
+    public function proposeCadence(string $scopeType, int $scopeId, string $factType, int $cadence, CollectionPolicyWriter $writer): void
+    {
+        $set = $writer->propose($scopeType, $scopeId, [
+            $factType => ['cadence_seconds' => max(1, $cadence)],
+        ]);
+
+        $this->proposal = $set->isEmpty() ? null : $this->serialise($set);
+        $this->confirmName = '';
+        $this->acknowledgeBudget = false;
+    }
+
+    public function discardProposal(): void
+    {
+        $this->reset(['proposal', 'confirmName', 'acknowledgeBudget', 'changeReason']);
+    }
+
+    /**
+     * Steps 4–6: confirm, audit, apply. The proposal is RE-COMPUTED from current state rather than
+     * trusted from the payload — the world may have moved since it was rendered, and a stale
+     * estimate is exactly what an operator must not be allowed to act on.
+     */
+    public function confirm(CollectionPolicyWriter $writer): void
+    {
+        if ($this->proposal === null) {
+            return;
+        }
+
+        $set = $writer->propose(
+            $this->proposal['scope_type'],
+            $this->proposal['scope_id'],
+            $this->proposal['desired'],
+        );
+
+        if ($set->isEmpty()) {
+            $this->discardProposal();
+            session()->flash('status', 'Nothing to apply — the configuration already matches.');
+
+            return;
+        }
+
+        if ($set->isBlocked()) {
+            $this->addError('proposal', 'This change cannot be applied — no capable provider.');
+
+            return;
+        }
+
+        if ($set->requiresTypedConfirmation() && trim($this->confirmName) !== $set->scopeLabel) {
+            $this->addError('confirmName', 'Type the exact name to confirm permanent data loss.');
+
+            return;
+        }
+
+        if ($set->requiresBudgetAcknowledgement() && ! $this->acknowledgeBudget) {
+            $this->addError('acknowledgeBudget', 'Acknowledge the budget breach to proceed.');
+
+            return;
+        }
+
+        $writer->apply($set, auth()->id(), $this->changeReason !== '' ? $this->changeReason : null);
+
+        $this->discardProposal();
+        session()->flash('status', 'Applied — '.$set->summary());
+    }
+
+    /** Restores a previous state as a new audited change; the trail is append-only. */
+    public function revertChange(int $changeId, CollectionPolicyWriter $writer): void
+    {
+        try {
+            $writer->revert($changeId, auth()->id());
+            session()->flash('status', 'Reverted change #'.$changeId.'.');
+        } catch (\Throwable $e) {
+            $this->addError('proposal', $e->getMessage());
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function serialise(PolicyChangeSet $set): array
+    {
+        // `desired` is kept so confirm() can recompute rather than replay a stale estimate.
+        $desired = [];
+        foreach ($set->changes as $change) {
+            $desired[$change['fact_type']] = ['is_active' => (bool) $change['after']['is_active']]
+                + array_filter([
+                    'cadence_seconds' => $change['after']['cadence_seconds'] ?? null,
+                ], fn ($v) => $v !== null);
+        }
+
+        return [
+            'scope_type' => $set->scopeType,
+            'scope_id' => $set->scopeId,
+            'scope_label' => $set->scopeLabel,
+            'desired' => $desired,
+            'summary' => $set->summary(),
+            'rows_before' => $set->rowsBefore,
+            'rows_after' => $set->rowsAfter,
+            'rows_delta_label' => $set->rowsDeltaLabel(),
+            'bytes_delta_label' => $set->bytesDeltaLabel(),
+            'percent_delta' => $set->percentDelta(),
+            'requires_typed' => $set->requiresTypedConfirmation(),
+            'requires_budget' => $set->requiresBudgetAcknowledgement(),
+            'blocked' => $set->isBlocked(),
+            'changes' => $set->changes,
+            'warnings' => array_map(fn (PolicyWarning $w) => $w->toArray() + ['tone' => $w->toneClass()], $set->warnings),
+        ];
+    }
+
     public function render(ControlCenterReadModel $readModel, StorageEstimator $estimator)
     {
         $rows = $readModel->rows($this->grain, [
@@ -79,6 +220,11 @@ class MarketDataControlCenter extends Component
             'platform' => $estimator->platformTotal(),
             'budgetRows' => (int) config('marketdata.control_center.daily_row_budget', 12_000_000),
             'detail' => $this->expanded !== null ? $this->detailFor($this->expanded) : null,
+            'auditTrail' => DB::table('policy_changes as c')
+                ->leftJoin('users as u', 'u.id', '=', 'c.applied_by')
+                ->orderByDesc('c.applied_at')->limit(10)
+                ->get(['c.id', 'c.summary', 'c.rows_before', 'c.rows_after', 'c.applied_at',
+                    'c.reverted_at', 'c.reason', 'u.name as operator']),
         ]);
     }
 
