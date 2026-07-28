@@ -23,6 +23,7 @@ final class OptionChainCaptureService
         private readonly ChainCaptureProviderRegistry $providers,
         private readonly MarketSession $session,
         private readonly DailyBaselineRecorder $baseline,
+        private readonly SpotReferenceResolver $spot,
     ) {}
 
     /**
@@ -48,6 +49,11 @@ final class OptionChainCaptureService
         // board, so they belong to the cycle's minute; truncating makes the bucket deterministic
         // and independent of both cycle span and start jitter.
         $cycleAt = CarbonImmutable::now()->startOfMinute();
+
+        // Spot is memoized per (underlying, segment) for the cycle — shared across a symbol's
+        // expiries and across providers. It must not survive INTO the next cycle, so the memo is
+        // dropped at cycle start rather than relying on the process being short-lived.
+        $this->spot->flush();
 
         $results = [];
         foreach (config('marketdata.capture.underlyings', []) as $spec) {
@@ -167,7 +173,8 @@ final class OptionChainCaptureService
             // whereDate() normalises on both drivers. The capture is one board at one minute, so the
             // newest read simply wins.
             $attributes = [
-                'exchange' => $chain->segment, 'future_ref' => $chain->futureRef, 'spot_ref' => $chain->spotRef,
+                'exchange' => $chain->segment, 'future_ref' => $chain->futureRef,
+                'spot_ref' => $chain->spotRef, 'spot_source' => $chain->spotSource,
                 'future_lower_circuit' => $chain->futureLowerCircuit, 'future_upper_circuit' => $chain->futureUpperCircuit,
                 'future_depth' => $chain->futureDepth,
                 'future_oi' => $chain->futureOi,

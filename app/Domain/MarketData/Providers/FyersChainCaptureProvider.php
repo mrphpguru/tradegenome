@@ -3,6 +3,7 @@
 namespace App\Domain\MarketData\Providers;
 
 use App\Domain\BrokerFeed\Providers\Fyers\FyersSidecarClient;
+use App\Domain\MarketData\Services\SpotReferenceResolver;
 use App\Domain\MarketData\Contracts\ChainCaptureProvider;
 use App\Domain\MarketData\DTOs\CapturedChain;
 
@@ -27,7 +28,10 @@ use App\Domain\MarketData\DTOs\CapturedChain;
  */
 final class FyersChainCaptureProvider implements ChainCaptureProvider
 {
-    public function __construct(private readonly FyersSidecarClient $client) {}
+    public function __construct(
+        private readonly FyersSidecarClient $client,
+        private readonly SpotReferenceResolver $spot,
+    ) {}
 
     public function source(): string
     {
@@ -60,6 +64,15 @@ final class FyersChainCaptureProvider implements ChainCaptureProvider
             return null;
         }
 
+        // Fyers returns spot in the SAME atomic call as the strikes, so it primes the shared
+        // resolver rather than asking it: the resolver stays the single door for the fact (and the
+        // memo serves every other expiry this cycle) without paying for a second round trip. If
+        // this response carried no underlying row, fall through to the resolver as normal.
+        if ($spotRef !== null) {
+            $this->spot->prime($name, $spec['opt'], $spotRef, $this->source());
+        }
+        $spot = $this->spot->for($name, $spec['opt']);
+
         // The expiry can't be determined from the response shape this was built against (see
         // expiryOf()) — refuse rather than fabricate a date. A wrong expiry_date would silently
         // corrupt the capture_unique identity; "don't know" must mean "don't capture", not "guess
@@ -70,8 +83,8 @@ final class FyersChainCaptureProvider implements ChainCaptureProvider
         }
 
         $rows = $this->foldStrikes($legs);
-        $atm = $spotRef !== null
-            ? collect($rows)->pluck('strike')->sortBy(fn ($s) => abs($s - $spotRef))->first()
+        $atm = $spot !== null
+            ? collect($rows)->pluck('strike')->sortBy(fn ($s) => abs($s - $spot->value))->first()
             : null;
 
         return new CapturedChain(
@@ -84,7 +97,8 @@ final class FyersChainCaptureProvider implements ChainCaptureProvider
             rows: array_values($rows),
             quotedLegs: count($legs),
             status: 'ok',   // one atomic call: it either came back with legs (handled above) or didn't
-            spotRef: $spotRef,
+            spotRef: $spot?->value,
+            spotSource: $spot?->provider,
         );
     }
 

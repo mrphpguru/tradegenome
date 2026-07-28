@@ -3,6 +3,7 @@
 namespace App\Domain\MarketData\Providers;
 
 use App\Domain\MarketData\Contracts\MarketQuoteProvider;
+use App\Domain\MarketData\Services\SpotReferenceResolver;
 
 /**
  * SmartAPI chain-capture provider (MSC-0 Layer A · A2) — the failover source when Kotak is down.
@@ -18,7 +19,10 @@ final class SmartApiChainCaptureProvider extends AbstractChainCaptureProvider
         'nse_fo' => 'NFO', 'mcx_fo' => 'MCX', 'bse_fo' => 'BFO', 'nse' => 'NSE', 'bse' => 'BSE',
     ];
 
-    public function __construct(private readonly SmartApiQuoteProvider $quoteProvider) {}
+    public function __construct(
+        private readonly SmartApiQuoteProvider $quoteProvider,
+        private readonly SpotReferenceResolver $spot,
+    ) {}
 
     public function source(): string
     {
@@ -35,22 +39,8 @@ final class SmartApiChainCaptureProvider extends AbstractChainCaptureProvider
         return self::EXCHANGE_MAP[$canonicalSegment] ?? strtoupper($canonicalSegment);
     }
 
-    /** SmartAPI's spot/index rows live on the cash exchange (NSE/BSE); MCX has no spot. */
-    protected function spotExchangeFor(string $canonicalSegment): ?string
+    protected function spotResolver(): SpotReferenceResolver
     {
-        return match ($canonicalSegment) {
-            'nse_fo' => 'NSE',
-            'bse_fo' => 'BSE',
-            default => null,
-        };
-    }
-
-    /**
-     * SmartAPI keeps a second, non-charting placeholder row per index (instrument_type NULL) —
-     * only the AMXIDX row is the real spot instrument (InstrumentResolver::INDEX_TYPE).
-     */
-    protected function spotInstrumentType(): ?string
-    {
-        return 'AMXIDX';
+        return $this->spot;
     }
 }

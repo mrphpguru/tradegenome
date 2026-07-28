@@ -108,6 +108,10 @@ use App\Domain\MarketData\Services\InstrumentProfileRegistry;
 use App\Domain\MarketData\Services\MarketFeatureSet;
 use App\Domain\MarketData\Services\MarketStateEngine;
 use App\Domain\MarketData\Services\SmartApiScripMasterSource;
+use App\Domain\MarketData\Services\Spot\FyersSpotStrategy;
+use App\Domain\MarketData\Services\Spot\KotakSpotStrategy;
+use App\Domain\MarketData\Services\Spot\SmartApiSpotStrategy;
+use App\Domain\MarketData\Services\SpotReferenceResolver;
 use App\Domain\MarketData\Services\StateDetectors\CompressionDetector;
 use App\Domain\MarketData\Services\StateDetectors\ExpansionDetector;
 use App\Domain\MarketData\Services\StateDetectors\RangeBoundDetector;
@@ -228,6 +232,17 @@ class DomainServiceProvider extends ServiceProvider
             baseUrl: (string) config('fyers.sidecar_url'),
             secret: (string) config('fyers.sidecar_secret'),
         ));
+
+        // Provider-independent market facts — spot resolution (2026-07-28). Scoped, not bound
+        // per-injection: all three chain-capture providers must share ONE instance so the memo
+        // collapses a cycle's repeat lookups (NIFTY captures 4 expiries = 4 identical spot calls
+        // before this) into a single resolution. Strategies are constructed in registration order;
+        // priority is applied from config at resolve time, not here.
+        $this->app->scoped(SpotReferenceResolver::class, fn ($app) => new SpotReferenceResolver([
+            $app->make(SmartApiSpotStrategy::class),
+            $app->make(FyersSpotStrategy::class),
+            $app->make(KotakSpotStrategy::class),
+        ]));
 
         // Historical-candle seam (MFE/MAE Consumer #1) — config-switched. 'fake' returns
         // no data (MFE/MAE degrades to null) until the SmartAPI Historical key is live;
