@@ -56,6 +56,16 @@ class Instrument extends Model
         return $this->belongsTo(Underlying::class);
     }
 
+    /**
+     * The contract series this instrument belongs to. Specs (tick, lot, settlement, expiry rule,
+     * session schedule) are read THROUGH here rather than duplicated per contract — Product is
+     * Reference Data, so no consumer navigates to it as a subject.
+     */
+    public function product(): BelongsTo
+    {
+        return $this->belongsTo(Product::class, 'product_id');
+    }
+
     public function segment(): BelongsTo
     {
         return $this->belongsTo(ExchangeSegment::class, 'exchange_segment_id');
