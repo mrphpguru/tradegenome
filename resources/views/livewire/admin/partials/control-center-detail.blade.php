@@ -1,14 +1,25 @@
 {{-- Expanded entity detail. Tabs, not a modal — the list must stay visible for comparison. --}}
 <div class="space-y-3">
 
-    <div class="flex gap-1 border-b border-gray-200 dark:border-gray-700">
-        @foreach (['providers' => 'Providers', 'collection' => 'Collection', 'health' => 'Health', 'contracts' => 'Contracts'] as $value => $label)
-            <button type="button" wire:click="setTab('{{ $value }}')" @class([
-                '-mb-px border-b-2 px-3 py-1.5 text-[11px] font-medium transition',
-                'border-gray-900 text-gray-900 dark:border-gray-100 dark:text-gray-100' => $tab === $value,
-                'border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200' => $tab !== $value,
-            ])>{{ $label }}</button>
-        @endforeach
+    {{-- Segmented control rather than underlined text: underlines read as links, and these are
+         exclusive views of one entity. Matches the grain switch in the toolbar, so the same
+         interaction looks the same everywhere on the page. --}}
+    <div class="flex items-center justify-between gap-3">
+        <div class="inline-flex rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800" role="tablist">
+            @foreach (['providers' => 'Providers', 'collection' => 'Collection', 'health' => 'Health', 'contracts' => 'Contracts'] as $value => $label)
+                <button type="button" wire:click="setTab('{{ $value }}')" role="tab"
+                        aria-selected="{{ $tab === $value ? 'true' : 'false' }}"
+                        @class([
+                            'rounded-md px-3 py-1 text-[11px] font-medium transition',
+                            'bg-white text-gray-900 shadow-sm dark:bg-gray-900 dark:text-gray-100' => $tab === $value,
+                            'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200' => $tab !== $value,
+                        ])>{{ $label }}</button>
+            @endforeach
+        </div>
+
+        <div class="truncate text-[10px] uppercase tracking-wide text-gray-400 dark:text-gray-500">
+            {{ $row->reference }} · {{ $row->name }}
+        </div>
     </div>
 
     @if ($tab === 'providers')

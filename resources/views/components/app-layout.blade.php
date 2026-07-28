@@ -291,6 +291,12 @@
             'label' => 'Admin',
             'items' => [
                 [
+                    'label'  => 'Market Data',
+                    'href'   => route('system.market-data'),
+                    'active' => request()->routeIs('system.market-data'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3 3v18h18M7 15l3-4 3 3 4-6"/>',
+                ],
+                [
                     'label'  => 'Instruments',
                     'href'   => route('system.instruments'),
                     'active' => request()->routeIs('system.instruments'),
