@@ -129,16 +129,21 @@ final class SyncLiveCandlesCommand extends Command
             if (! is_array($r) || count($r) < 5) {
                 continue;
             }
+            // Phase 1 (F2) — SmartAPI returns ISO8601 with an explicit +05:30 offset; the match
+            // value below is left exactly as before (legacy IST-labeled `ts`, unchanged) — only
+            // ->utc() on a derived copy is new, for the additive `ts_utc` column.
+            $rawTs = CarbonImmutable::parse((string) $r[0]);
             $candle = MarketCandle::updateOrCreate(
                 [
                     'instrument' => $name, 'granularity' => 'm1', 'source' => 'smartapi_historical',
-                    'contract_expiry' => $contract, 'ts' => CarbonImmutable::parse((string) $r[0]),
+                    'contract_expiry' => $contract, 'ts' => $rawTs,
                 ],
                 [
                     'segment' => $segment,
                     'open' => (string) $r[1], 'high' => (string) $r[2], 'low' => (string) $r[3], 'close' => (string) $r[4],
                     'volume' => isset($r[5]) && is_numeric($r[5]) ? (int) $r[5] : null,
                     'oi' => null,
+                    'ts_utc' => $rawTs->utc(),
                 ],
             );
             if ($candle->wasRecentlyCreated) {

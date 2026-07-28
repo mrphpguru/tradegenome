@@ -118,6 +118,10 @@ class DeriveCandlesFromCapturesCommand extends Command
                 continue; // SmartAPI (or prior) bar wins
             }
             $ts = "{$minute}:00";
+            // Phase 1 (F2) — the true UTC minute, straight from captured_at (already UTC) before
+            // the IST conversion above. `ts` itself is left at its legacy (IST-labeled) value —
+            // unchanged — so nothing that reads `ts` today is affected.
+            $tsUtc = CarbonImmutable::parse($cap->captured_at, 'UTC')->format('Y-m-d H:i:00');
             $rows[] = [
                 'instrument_id' => $template->instrument_id,
                 'source_instrument_id' => $template->source_instrument_id,
@@ -127,6 +131,7 @@ class DeriveCandlesFromCapturesCommand extends Command
                 'granularity' => 'm1',
                 'contract_expiry' => $template->contract_expiry,
                 'ts' => $ts,
+                'ts_utc' => $tsUtc,
                 'open' => $cap->future_ref,
                 'high' => $cap->future_ref,
                 'low' => $cap->future_ref,

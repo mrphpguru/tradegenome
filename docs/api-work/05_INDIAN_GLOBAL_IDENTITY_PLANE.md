@@ -123,6 +123,43 @@ series — forex, crypto, US equities, global futures):**
 4. `db:pull` gets the same round-trip equality test as a permanent regression guard — this is what
    silently shifted candles +5:30 on arrival while leaving chains alone.
 
+### 3A · Phase 1 progress (implemented 2026-07-28, not yet deployed)
+
+Steps 1–2 (additive `ts_utc`, dual-write) shipped; step 4 (round-trip test) shipped. Step 3's
+cutover (drop `ts`) is deliberately **not done** — needs a live soak first.
+
+- **Root cause found precisely**, not just typed: `CandleWriter`, `SyncLiveCandlesCommand`,
+  `CandleIngestor` all parse SmartAPI's ISO8601 `+05:30`-offset strings via
+  `CarbonImmutable::parse()`, which correctly captures the true instant but never calls `->utc()`
+  before storage — so `ts` serializes in the *source* offset, not UTC. Verified empirically
+  (not just read from code) by cross-referencing `market_candles.ts` against
+  `option_chain_captures.captured_at` (confirmed true UTC) for the same real market instant, on
+  **both** live writers (`smartapi_historical`: NIFTY 2026-07-24 candle ts=09:15 vs capture
+  captured_at=03:45, same instant; `kotak_capture_derived`: GOLD ts=09:50 vs capture≈04:17-04:20,
+  same instant) — `true_utc = ts - 5:30` holds uniformly.
+- Migration `2026_07_28_060000_add_ts_utc_to_market_candles.php`: additive `ts_utc DATETIME`,
+  backfilled for every existing row, portable across MySQL (prod) and SQLite (tests).
+- Every writer now populates `ts_utc` correctly going forward, **`ts` left byte-for-byte
+  unchanged** in every one: `CandleWriter`, `SyncLiveCandlesCommand`, `CandleIngestor`,
+  `DeriveCandlesFromCapturesCommand`, `LiveCandleIngestor`, `ContinuousFrontMonthBuilder`.
+- **Found and fixed an adjacent, independent bug while tracing this**: `CandleAggregator` (rolls
+  m1 up to m5/m15/h1/h4/d1 for the Price Structure engine) floors buckets on IST wall-clock but
+  was fed the legacy `ts` — so its own IST conversion double-shifted every derived bucket by
+  another 5:30 on top of F2. Fixed for `ts_utc` only (fed from the source row's own `ts_utc`);
+  `ts`'s output is left exactly as before. Also found `contract_expiry` was never propagated by
+  this aggregator (silently defaulting to `''`, wrong for commodities) — fixed alongside since it
+  was blocking the same code path's test coverage.
+- Round-trip test: `MarketCandlesTimezoneRoundTripTest` (MySQL-only, skips on SQLite) proves
+  `ts_utc` (DATETIME) is byte-identical across different session timezones while `ts` (TIMESTAMP)
+  is not — the structural property the fix depends on. Not yet run against real MySQL this
+  session (local MySQL was down) — logic rests on documented MySQL TIMESTAMP/DATETIME semantics,
+  not speculation, and matches the audit's own live-observed +5:30 shift exactly.
+- 529 tests pass (2 new test files + 1 extended), 1 skipped (MySQL-only), 1 pre-existing unrelated
+  failure (date-relative fixture drift, confirmed via stash against `main`).
+- **Not done**: cutting reads over to `ts_utc` and dropping `ts` — that's a separate, later pass
+  once the round-trip test has actually run against MySQL and a live soak confirms no consumer
+  silently depended on `ts`'s (wrong) values in a way `ts_utc` would change.
+
 ## 4 · Scale — partition, don't duplicate
 
 Also discussed and settled this session (see §5 for the full reasoning): the highest-volume table

@@ -88,8 +88,12 @@ class CandleIngestorTest extends TestCase
 
         app(CandleIngestor::class)->ingest($this->reliance(), Granularity::M5, $window);
 
-        // 09:15 IST stores as the 09:15 market wall-clock — no +5:30 shift; the parser is correct.
-        $this->assertSame('2026-06-10 09:15:00', \App\Domain\Dataset\Models\MarketCandle::first()->ts->format('Y-m-d H:i:s'));
+        // Legacy `ts` stays exactly as before (unchanged, still IST-labeled) — this is the F2 bug,
+        // preserved deliberately for backward compat until reads cut over to `ts_utc`.
+        $candle = \App\Domain\Dataset\Models\MarketCandle::first();
+        $this->assertSame('2026-06-10 09:15:00', $candle->ts->format('Y-m-d H:i:s'));
+        // Phase 1 (F2) — `ts_utc` holds the genuinely correct UTC instant (09:15 IST = 03:45 UTC).
+        $this->assertSame('2026-06-10 03:45:00', $candle->ts_utc->format('Y-m-d H:i:s'));
     }
 
     public function test_re_ingesting_the_same_window_is_idempotent(): void

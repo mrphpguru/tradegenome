@@ -59,6 +59,7 @@ final class CandleIngestor
                     'close' => $bar->close,
                     'volume' => $bar->volume,
                     'oi' => $bar->oi,
+                    'ts_utc' => $bar->ts->utc(),   // Phase 1 (F2) — see CandleWriter for the rationale
                 ];
                 // Stamp identity only when resolvable — never null-overwrite a previously-set id.
                 if ($instrumentId !== null) {
