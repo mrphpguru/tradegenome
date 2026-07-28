@@ -38,9 +38,14 @@ class MarketDataIdentityMigrateCommand extends Command
         ['underlying' => 'NATURALGAS', 'name' => 'Natural Gas','asset' => 'commodity', 'segment' => 'MCX_FUT', 'kind' => 'continuous_future', 'master' => ['name' => 'NATURALGAS', 'symbol' => null,         'exch' => 'MCX']],
     ];
 
+    // market_group per D11 (docs/api-work/05_INDIAN_GLOBAL_IDENTITY_PLANE.md §1.1) — both INDIAN
+    // today; the column exists so Forex/Crypto/US-equity exchanges slot in later with zero schema
+    // change. This command's WATCH list only covers NIFTY/BANKNIFTY/CRUDEOIL/NATURALGAS — BSE
+    // (SENSEX) and the other 5 live-captured underlyings (FINNIFTY/MIDCPNIFTY/GOLD/SILVER) are not
+    // yet in this seed; expanding WATCH is separate follow-up work, not done here.
     private const EXCHANGES = [
-        ['code' => 'NSE', 'name' => 'National Stock Exchange', 'country' => 'IN', 'tz' => 'Asia/Kolkata', 'ccy' => 'INR'],
-        ['code' => 'MCX', 'name' => 'Multi Commodity Exchange', 'country' => 'IN', 'tz' => 'Asia/Kolkata', 'ccy' => 'INR'],
+        ['code' => 'NSE', 'group' => Exchange::MARKET_GROUP_INDIAN, 'name' => 'National Stock Exchange', 'country' => 'IN', 'tz' => 'Asia/Kolkata', 'ccy' => 'INR'],
+        ['code' => 'MCX', 'group' => Exchange::MARKET_GROUP_INDIAN, 'name' => 'Multi Commodity Exchange', 'country' => 'IN', 'tz' => 'Asia/Kolkata', 'ccy' => 'INR'],
     ];
 
     private const SEGMENTS = [
@@ -99,7 +104,7 @@ class MarketDataIdentityMigrateCommand extends Command
             if (! $dry) {
                 $exchanges[$e['code']] = Exchange::updateOrCreate(
                     ['code' => $e['code']],
-                    ['name' => $e['name'], 'country' => $e['country'], 'timezone' => $e['tz'], 'currency' => $e['ccy']],
+                    ['market_group' => $e['group'], 'name' => $e['name'], 'country' => $e['country'], 'timezone' => $e['tz'], 'currency' => $e['ccy']],
                 );
             }
         }
