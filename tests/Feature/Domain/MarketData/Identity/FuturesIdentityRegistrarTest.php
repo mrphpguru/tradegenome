@@ -137,6 +137,37 @@ class FuturesIdentityRegistrarTest extends TestCase
         $this->assertDatabaseHas('instruments', ['canonical_key' => 'NSE:NIFTY:FUT:2026-10-27']);
     }
 
+    /**
+     * A provider token identifies exactly one instrument and the table enforces that. When an older
+     * bootstrap has already claimed a contract's token for a DERIVED series — which the P1 identity
+     * migration did for continuous futures — the seed must skip and report, not abort the run and
+     * not silently steal the mapping.
+     */
+    public function test_a_token_already_claimed_by_another_instrument_is_skipped_not_fatal(): void
+    {
+        $this->seedMaster();
+
+        $squatter = DB::table('instruments')->insertGetId([
+            'underlying_id' => 1, 'exchange_segment_id' => 1, 'kind' => 'continuous_future',
+            'symbol' => 'NIFTY-continuous', 'canonical_key' => 'NSE_FO|NIFTY|continuous',
+            'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('provider_instrument_map')->insert([
+            'instrument_id' => $squatter, 'provider' => 'smartapi', 'provider_token' => 'T1',
+            'provider_symbol' => 'NIFTY2026-07-28FUT', 'provider_segment' => 'NFO',
+            'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $counts = app(FuturesIdentityRegistrar::class)->register(CarbonImmutable::parse('2026-07-20'));
+
+        $this->assertSame(1, $counts['conflicts']);
+        $this->assertSame(3, $counts['instruments'], 'the run completes — identity is still registered');
+
+        // The existing mapping is untouched; the dated contract simply has none for that provider.
+        $this->assertSame($squatter, (int) DB::table('provider_instrument_map')
+            ->where('provider_token', 'T1')->value('instrument_id'));
+    }
+
     public function test_it_is_idempotent(): void
     {
         $this->seedMaster();
