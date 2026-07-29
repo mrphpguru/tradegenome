@@ -42,6 +42,14 @@ class SeedFuturesIdentityCommand extends Command
             collect($counts)->map(fn ($n, $k) => [$k, number_format($n)])->values()->all()
         );
 
+        if (($counts['conflicts'] ?? 0) > 0) {
+            $this->warn(sprintf(
+                '%d provider token(s) are already mapped to a different instrument and were skipped — see the log. '
+                .'This usually means an older bootstrap claimed a contract token for a derived series; resolve which instrument owns it.',
+                $counts['conflicts']
+            ));
+        }
+
         if ($counts['skipped'] > 0) {
             $this->warn(sprintf(
                 '%d asset(s) had no unexpired contracts in the scrip master — check the import is current.',

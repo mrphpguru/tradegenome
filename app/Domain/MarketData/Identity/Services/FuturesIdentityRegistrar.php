@@ -10,6 +10,7 @@ use App\Domain\MarketData\Identity\Models\Underlying;
 use App\Domain\MarketData\Models\InstrumentMaster;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Slice 01, step 2 — populates the identity plane for per-expiry futures from the provider scrip
@@ -37,7 +38,7 @@ final class FuturesIdentityRegistrar
     {
         $asOf ??= CarbonImmutable::now();
         $counts = ['venues' => 0, 'schedules' => 0, 'assets' => 0, 'products' => 0,
-            'instruments' => 0, 'capabilities' => 0, 'mappings' => 0, 'policies' => 0, 'skipped' => 0];
+            'instruments' => 0, 'capabilities' => 0, 'mappings' => 0, 'policies' => 0, 'conflicts' => 0, 'skipped' => 0];
 
         $perAsset = (int) config('marketdata.futures.contracts', 3);
         $capabilities = (array) config('marketdata.futures.capabilities', []);
@@ -321,6 +322,32 @@ final class FuturesIdentityRegistrar
                 : $this->providerRowFor($provider, $spec, $instrument->expiry_date);
 
             if ($row === null) {
+                continue;
+            }
+
+            // A provider token identifies exactly one instrument, and the table enforces that. If
+            // the token is already claimed by a DIFFERENT instrument, skip and report rather than
+            // fail the whole seed or silently steal the mapping — the conflict is a data question
+            // for a human, not something a bootstrap should decide.
+            //
+            // This is not hypothetical: the earlier P1 bootstrap mapped CRUDEOIL's CONTINUOUS
+            // instrument to the front contract's token. Under the frozen model a continuous series
+            // is a projection and owns no token, so the two models genuinely disagree about who
+            // that token belongs to.
+            $claimant = DB::table('provider_instrument_map')
+                ->where('provider', $provider)
+                ->where('provider_token', (string) $row->instrument_token)
+                ->value('instrument_id');
+
+            if ($claimant !== null && (int) $claimant !== (int) $instrument->id) {
+                $counts['conflicts']++;
+                Log::warning('Provider token already mapped to a different instrument — skipped', [
+                    'provider' => $provider,
+                    'token' => (string) $row->instrument_token,
+                    'wanted_by' => $instrument->canonical_key,
+                    'held_by_instrument_id' => (int) $claimant,
+                ]);
+
                 continue;
             }
 
