@@ -31,7 +31,7 @@ use Illuminate\Support\Facades\Log;
 final class FuturesIdentityRegistrar
 {
     /** Providers whose tokens are mapped when present. SmartAPI is the acquisition source. */
-    private const PROVIDERS = ['smartapi', 'kotak'];
+    private const PROVIDERS = ['smartapi', 'kotak', 'fyers'];
 
     /** @return array<string, int> counts by entity, for the command's report */
     public function register(?CarbonImmutable $asOf = null, bool $dryRun = false): array

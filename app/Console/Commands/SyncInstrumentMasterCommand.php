@@ -2,56 +2,61 @@
 
 namespace App\Console\Commands;
 
-use App\Domain\MarketData\Models\InstrumentMaster;
-use App\Domain\MarketData\Services\ScripMasterImporter;
-use App\Domain\MarketData\Services\SmartApiScripMasterSource;
+use App\Domain\MarketData\Services\ScripMasterSyncService;
 use Illuminate\Console\Command;
-use Throwable;
 
 /**
- * MD-1: populate / refresh the instrument master from SmartAPI's public scrip
- * master (no API key). Idempotent upsert — safe to re-run (e.g. daily, as expiries
- * roll). Defaults to NSE/BSE/MCX + their F&O segments.
+ * Refresh the instrument master from every provider's scrip/symbol master. Idempotent upsert, safe
+ * to re-run daily as contracts roll.
+ *
+ * This used to be SmartAPI-only, which is how the master drifted: Kotak refreshed through a
+ * separate command that nobody ran on a schedule, and Fyers had no importer at all. Providers are
+ * synced independently, so one being unreachable costs that provider rather than the run.
+ *
+ *   php artisan instruments:sync                 # all providers
+ *   php artisan instruments:sync --provider=fyers
  */
 class SyncInstrumentMasterCommand extends Command
 {
     protected $signature = 'instruments:sync
-        {--segments= : Comma-separated exch_seg list (default NSE,NFO,BSE,BFO,MCX)}';
+        {--provider= : smartapi | kotak | fyers (default: all)}';
 
-    protected $description = 'Sync the instrument master from the SmartAPI scrip master.';
+    protected $description = 'Sync the instrument master from every provider (SmartAPI, Kotak Neo, Fyers).';
 
-    public function handle(SmartApiScripMasterSource $source, ScripMasterImporter $importer): int
+    public function handle(ScripMasterSyncService $sync): int
     {
-        $segments = $this->option('segments')
-            ? array_map('trim', explode(',', (string) $this->option('segments')))
-            : ScripMasterImporter::DEFAULT_SEGMENTS;
+        $provider = $this->option('provider');
 
-        $this->info('Fetching scrip master…');
-
-        try {
-            $rows = $source->fetch();
-        } catch (Throwable $e) {
-            $this->error('Fetch failed: '.$e->getMessage());
+        if ($provider !== null && ! in_array($provider, ScripMasterSyncService::PROVIDERS, true)) {
+            $this->error('Unknown provider. Expected one of: '.implode(', ', ScripMasterSyncService::PROVIDERS));
 
             return self::FAILURE;
         }
 
-        $this->info('Fetched '.count($rows).' rows; importing segments: '.implode(', ', $segments).'…');
+        $providers = $provider !== null ? [$provider] : ScripMasterSyncService::PROVIDERS;
+        $results = [];
+        $failed = 0;
 
-        $imported = $importer->import($rows, $segments);
+        foreach ($providers as $key) {
+            $this->line("Syncing {$sync->label($key)}…");
+            $result = $sync->sync($key);
 
-        $this->info("Imported {$imported} instruments.");
-        $this->table(
-            ['exchange', 'instruments'],
-            InstrumentMaster::query()
-                ->selectRaw('exchange, count(*) as instruments')
-                ->groupBy('exchange')
-                ->orderBy('exchange')
-                ->get()
-                ->map(fn ($r) => [$r->exchange, $r->instruments])
-                ->all(),
-        );
+            $result['ok'] ? $this->info('  '.$result['message']) : $this->error('  '.$result['message']);
+            $failed += $result['ok'] ? 0 : 1;
 
-        return self::SUCCESS;
+            $results[] = [
+                $sync->label($key),
+                $result['ok'] ? 'ok' : 'FAILED',
+                number_format($result['rows']),
+                number_format($result['after']),
+                $result['seconds'].'s',
+            ];
+        }
+
+        $this->table(['Provider', 'Result', 'Processed', 'In master', 'Took'], $results);
+
+        // Non-zero only if EVERY provider failed: a partial refresh is still a useful one, and a
+        // scheduler alert should mean "the master is not updating" rather than "one broker is down".
+        return $failed === count($providers) ? self::FAILURE : self::SUCCESS;
     }
 }

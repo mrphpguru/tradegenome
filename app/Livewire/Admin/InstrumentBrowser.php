@@ -4,6 +4,8 @@ namespace App\Livewire\Admin;
 
 use App\Domain\MarketData\Jobs\SyncInstrumentMasterJob;
 use App\Domain\MarketData\Models\InstrumentMaster;
+use App\Domain\MarketData\Services\ScripMasterSyncService;
+use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -40,10 +42,68 @@ class InstrumentBrowser extends Component
         }
     }
 
-    public function syncNow(): void
+    /**
+     * Refresh one provider's universe. Per-provider on purpose: the single button dispatched a
+     * SmartAPI-only job while reporting a generic success, so Kotak silently drifted and Fyers was
+     * never imported at all. One provider being unreachable must not block the others, and the
+     * operator has to see WHICH one failed.
+     */
+    public function syncProvider(string $provider): void
     {
-        SyncInstrumentMasterJob::dispatch();
-        session()->flash('status', 'Instrument sync queued — it refreshes in the background (needs the queue worker running).');
+        if (! in_array($provider, ScripMasterSyncService::PROVIDERS, true)) {
+            return;
+        }
+
+        $label = app(ScripMasterSyncService::class)->label($provider);
+
+        SyncInstrumentMasterJob::dispatch($provider);
+
+        // Optimistic marker, so the row shows "running" the moment it is queued rather than looking
+        // inert until a worker picks it up.
+        Cache::put(SyncInstrumentMasterJob::RESULT_KEY.$provider, [
+            'state' => 'queued',
+            'message' => $label.' — queued; it refreshes in the background.',
+            'at' => now()->toIso8601String(),
+        ], now()->addHour());
+
+        session()->flash('status', $label.' sync queued — this page reports the result when it finishes.');
+    }
+
+    public function syncAllProviders(): void
+    {
+        foreach (ScripMasterSyncService::PROVIDERS as $provider) {
+            $this->syncProvider($provider);
+        }
+
+        session()->flash('status', 'Sync queued for all three providers — each reports its own result below.');
+    }
+
+    /**
+     * One row per provider: what the master holds for it, when it last changed, and the outcome of
+     * its most recent sync. A provider with zero rows is shown as "never synced" rather than being
+     * absent — an absent provider is indistinguishable from one nobody thought to add, which is
+     * precisely how Fyers went unnoticed.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function providerPanel(): array
+    {
+        $sync = app(ScripMasterSyncService::class);
+        $status = $sync->status();
+
+        return array_map(function (string $provider) use ($sync, $status) {
+            $last = Cache::get(SyncInstrumentMasterJob::RESULT_KEY.$provider);
+
+            return [
+                'key' => $provider,
+                'label' => $sync->label($provider),
+                'rows' => $status[$provider]['rows'],
+                'exchanges' => $status[$provider]['exchanges'],
+                'last_synced_at' => $status[$provider]['last_synced_at'],
+                'state' => $last['state'] ?? ($status[$provider]['rows'] > 0 ? 'idle' : 'never'),
+                'message' => $last['message'] ?? null,
+            ];
+        }, ScripMasterSyncService::PROVIDERS);
     }
 
     public function render()
@@ -72,6 +132,7 @@ class InstrumentBrowser extends Component
             'types'       => $scoped()->whereNotNull('instrument_type')->distinct()->orderBy('instrument_type')->pluck('instrument_type'),
             'counts'      => $scoped()->selectRaw('exchange, count(*) as c')->groupBy('exchange')->orderBy('exchange')->pluck('c', 'exchange'),
             'total'       => $scoped()->count(),
+            'providers'   => $this->providerPanel(),
         ]);
     }
 }
