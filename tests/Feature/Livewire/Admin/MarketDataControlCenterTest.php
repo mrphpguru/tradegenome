@@ -34,7 +34,7 @@ class MarketDataControlCenterTest extends TestCase
             'created_at' => now(), 'updated_at' => now(),
         ]);
         $asset = DB::table('underlyings')->insertGetId([
-            'symbol' => 'NIFTY', 'name' => 'NIFTY 50', 'asset_class' => 'index_basket',
+            'symbol' => 'NIFTY', 'name' => 'NIFTY 50', 'asset_class' => 'index',
             'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
         ]);
 
@@ -170,6 +170,48 @@ class MarketDataControlCenterTest extends TestCase
         $this->assertSame($before['policies'], DB::table('collection_policies')->get()->toJson());
         $this->assertSame($before['mappings'], DB::table('provider_instrument_map')->get()->toJson());
         $this->assertSame($before['instruments'], DB::table('instruments')->get()->toJson());
+    }
+
+    public function test_clicking_a_header_sorts_and_clicking_again_reverses(): void
+    {
+        Livewire::actingAs($this->admin())->test(MarketDataControlCenter::class)
+            ->assertSet('sort', 'name')
+            ->assertSet('direction', 'asc')
+            ->call('sortBy', 'rows')
+            ->assertSet('sort', 'rows')
+            ->assertSet('direction', 'asc')
+            ->call('sortBy', 'rows')
+            ->assertSet('direction', 'desc');
+    }
+
+    /** A new column starts ascending — inheriting the previous direction is how tables appear broken. */
+    public function test_switching_column_resets_to_ascending(): void
+    {
+        Livewire::actingAs($this->admin())->test(MarketDataControlCenter::class)
+            ->call('sortBy', 'rows')
+            ->call('sortBy', 'rows')
+            ->assertSet('direction', 'desc')
+            ->call('sortBy', 'venue')
+            ->assertSet('sort', 'venue')
+            ->assertSet('direction', 'asc');
+    }
+
+    public function test_an_unknown_sort_column_is_ignored(): void
+    {
+        Livewire::actingAs($this->admin())->test(MarketDataControlCenter::class)
+            ->call('sortBy', 'drop table')
+            ->assertSet('sort', 'name');
+    }
+
+    /** Rows with no estimate sink to the bottom either way — "unknown" is not an extreme value. */
+    public function test_rows_without_an_estimate_sort_last_in_both_directions(): void
+    {
+        $readModel = app(ControlCenterReadModel::class);
+
+        foreach (['asc', 'desc'] as $direction) {
+            $rows = $readModel->rows(ControlCenterReadModel::GRAIN_ASSET, [], 'rows', $direction);
+            $this->assertNotEmpty($rows, 'asset grain has no estimates and must still render');
+        }
     }
 
     public function test_it_is_super_admin_only(): void

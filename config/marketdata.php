@@ -56,11 +56,11 @@ return [
         'contracts' => (int) env('MARKETDATA_FUTURES_CONTRACTS', 3),
 
         'assets' => [
-            ['symbol' => 'NIFTY',      'name' => 'NIFTY 50',      'asset_class' => 'index_basket', 'venue' => 'NSE', 'schedule' => 'NSE_FO', 'master' => ['exchange' => 'NFO', 'type' => 'FUTIDX']],
-            ['symbol' => 'BANKNIFTY',  'name' => 'NIFTY Bank',    'asset_class' => 'index_basket', 'venue' => 'NSE', 'schedule' => 'NSE_FO', 'master' => ['exchange' => 'NFO', 'type' => 'FUTIDX']],
-            ['symbol' => 'FINNIFTY',   'name' => 'NIFTY Fin Svc', 'asset_class' => 'index_basket', 'venue' => 'NSE', 'schedule' => 'NSE_FO', 'master' => ['exchange' => 'NFO', 'type' => 'FUTIDX']],
-            ['symbol' => 'MIDCPNIFTY', 'name' => 'NIFTY Mid Sel', 'asset_class' => 'index_basket', 'venue' => 'NSE', 'schedule' => 'NSE_FO', 'master' => ['exchange' => 'NFO', 'type' => 'FUTIDX']],
-            ['symbol' => 'SENSEX',     'name' => 'BSE SENSEX',    'asset_class' => 'index_basket', 'venue' => 'BSE', 'schedule' => 'BSE_FO', 'master' => ['exchange' => 'BFO', 'type' => 'FUTIDX']],
+            ['symbol' => 'NIFTY',      'name' => 'NIFTY 50',      'asset_class' => 'index', 'venue' => 'NSE', 'schedule' => 'NSE_FO', 'master' => ['exchange' => 'NFO', 'type' => 'FUTIDX']],
+            ['symbol' => 'BANKNIFTY',  'name' => 'NIFTY Bank',    'asset_class' => 'index', 'venue' => 'NSE', 'schedule' => 'NSE_FO', 'master' => ['exchange' => 'NFO', 'type' => 'FUTIDX']],
+            ['symbol' => 'FINNIFTY',   'name' => 'NIFTY Fin Svc', 'asset_class' => 'index', 'venue' => 'NSE', 'schedule' => 'NSE_FO', 'master' => ['exchange' => 'NFO', 'type' => 'FUTIDX']],
+            ['symbol' => 'MIDCPNIFTY', 'name' => 'NIFTY Mid Sel', 'asset_class' => 'index', 'venue' => 'NSE', 'schedule' => 'NSE_FO', 'master' => ['exchange' => 'NFO', 'type' => 'FUTIDX']],
+            ['symbol' => 'SENSEX',     'name' => 'BSE SENSEX',    'asset_class' => 'index', 'venue' => 'BSE', 'schedule' => 'BSE_FO', 'master' => ['exchange' => 'BFO', 'type' => 'FUTIDX']],
             ['symbol' => 'CRUDEOIL',   'name' => 'Crude Oil',     'asset_class' => 'commodity',    'venue' => 'MCX', 'schedule' => 'MCX_FO', 'master' => ['exchange' => 'MCX', 'type' => 'FUTCOM']],
             ['symbol' => 'NATURALGAS', 'name' => 'Natural Gas',   'asset_class' => 'commodity',    'venue' => 'MCX', 'schedule' => 'MCX_FO', 'master' => ['exchange' => 'MCX', 'type' => 'FUTCOM']],
             ['symbol' => 'GOLD',       'name' => 'Gold',          'asset_class' => 'commodity',    'venue' => 'MCX', 'schedule' => 'MCX_FO', 'master' => ['exchange' => 'MCX', 'type' => 'FUTCOM']],

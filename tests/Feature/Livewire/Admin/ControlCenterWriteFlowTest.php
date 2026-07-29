@@ -37,7 +37,7 @@ class ControlCenterWriteFlowTest extends TestCase
             'created_at' => now(), 'updated_at' => now(),
         ]);
         $asset = DB::table('underlyings')->insertGetId([
-            'symbol' => 'NIFTY', 'name' => 'NIFTY 50', 'asset_class' => 'index_basket',
+            'symbol' => 'NIFTY', 'name' => 'NIFTY 50', 'asset_class' => 'index',
             'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
         ]);
         $this->productId = DB::table('products')->insertGetId([
