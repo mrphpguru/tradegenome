@@ -36,9 +36,29 @@ class MarketDataControlCenter extends Component
     #[Url] public string $kind = '';
 
     /** Expanded row, as "grain:id" — one at a time, so the list stays visible for comparison. */
+    #[Url] public string $sort = 'name';
+
+    #[Url] public string $direction = 'asc';
+
     public ?string $expanded = null;
 
     public string $tab = 'providers';
+
+    /**
+     * Click a header to sort; click the same header again to reverse it. A NEW column always starts
+     * ascending — inheriting the previous column's direction is the classic way a table appears to
+     * sort wrongly on first click.
+     */
+    public function sortBy(string $column): void
+    {
+        if (! in_array($column, ControlCenterReadModel::SORTABLE, true)) {
+            return;
+        }
+
+        [$this->sort, $this->direction] = $column === $this->sort
+            ? [$column, $this->direction === 'asc' ? 'desc' : 'asc']
+            : [$column, 'asc'];
+    }
 
     // ── Slice B · the write pipeline ───────────────────────────────────────────────────────────
     // A proposal is held in component state UNAPPLIED. Nothing is written until confirm() runs, so
@@ -211,7 +231,7 @@ class MarketDataControlCenter extends Component
             'search' => $this->search,
             'venue' => $this->venue,
             'kind' => $this->kind,
-        ]);
+        ], $this->sort, $this->direction);
 
         return view('livewire.admin.market-data-control-center', [
             'rows' => $rows,

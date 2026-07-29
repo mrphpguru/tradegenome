@@ -37,17 +37,61 @@ final class ControlCenterReadModel
 
     public function __construct(private readonly StorageEstimator $estimator) {}
 
+    /** Sortable columns → how each row yields its comparable value. */
+    public const SORTABLE = ['name', 'kind', 'venue', 'health', 'providers', 'facts', 'rows', 'storage'];
+
     /**
      * @param  array{search?: string, venue?: string, kind?: string, collection?: string}  $filters
      * @return Collection<int, EntityRow>
      */
-    public function rows(string $grain, array $filters = []): Collection
+    public function rows(string $grain, array $filters = [], string $sort = 'name', string $direction = 'asc'): Collection
     {
-        return match ($grain) {
+        $rows = match ($grain) {
             self::GRAIN_ASSET => $this->assetRows($filters),
             self::GRAIN_INSTRUMENT => $this->instrumentRows($filters),
             default => $this->productRows($filters),
         };
+
+        return $this->sorted($rows, $sort, $direction);
+    }
+
+    /**
+     * Sorting happens in PHP, over an already-bounded set: asset and product grains are tens of
+     * rows and the instrument grain is capped at 500. Three of the sortable columns — health,
+     * projected rows and storage — are DERIVED rather than stored, so they cannot be ordered in SQL
+     * without either persisting a projection (which the design forbids, because a stored estimate
+     * goes stale and then lies) or duplicating the estimator in a query.
+     *
+     * When the instrument grain outgrows its cap this must become a windowed SQL sort over the
+     * stored columns, with the derived ones sorted only within the loaded page.
+     *
+     * @param  Collection<int, EntityRow>  $rows
+     * @return Collection<int, EntityRow>
+     */
+    private function sorted(Collection $rows, string $sort, string $direction): Collection
+    {
+        if (! in_array($sort, self::SORTABLE, true)) {
+            $sort = 'name';
+        }
+
+        $descending = $direction === 'desc';
+
+        // Rows with nothing to compare (no health, no estimate) always sink to the bottom rather
+        // than flipping to the top on a descending sort — "unknown" is not an extreme value.
+        $missing = $descending ? PHP_INT_MIN : PHP_INT_MAX;
+
+        $key = fn (EntityRow $row) => match ($sort) {
+            'kind' => $row->kind,
+            'venue' => $row->venue !== '' ? $row->venue : ($descending ? '' : 'zzz'),
+            'health' => $row->health?->latest()?->getTimestamp() ?? $missing,
+            'providers' => count($row->providers),
+            'facts' => collect($row->glyphs())->where('enabled', true)->count(),
+            'rows' => $row->estimatedRowsPerDay ?? $missing,
+            'storage' => $row->estimatedBytesPerDay ?? $missing,
+            default => mb_strtolower($row->name),
+        };
+
+        return $rows->sortBy($key, SORT_REGULAR, $descending)->values();
     }
 
     /** @return Collection<int, EntityRow> */
