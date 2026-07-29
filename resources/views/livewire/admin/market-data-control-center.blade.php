@@ -188,16 +188,42 @@
 
             <div class="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
                 <table class="w-full text-left text-[12px]">
+                    @php
+                        // column key => [label, alignment, first-cell padding]
+                        $columns = [
+                            'name'      => ['Entity',      'text-left',  'px-4'],
+                            'kind'      => ['Kind',        'text-left',  'px-3'],
+                            'venue'     => ['Venue',       'text-left',  'px-3'],
+                            'health'    => ['Health',      'text-left',  'px-3'],
+                            'providers' => ['Providers',   'text-left',  'px-3'],
+                            'facts'     => ['Facts',       'text-left',  'px-3'],
+                            'rows'      => ['Rows/day',    'text-right', 'px-3'],
+                            'storage'   => ['Storage/day', 'text-right', 'px-4'],
+                        ];
+                    @endphp
                     <thead class="border-b border-gray-200 bg-gray-50 text-[10px] uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:bg-gray-800/50 dark:text-gray-400">
                         <tr>
-                            <th class="px-4 py-2 font-medium">Entity</th>
-                            <th class="px-3 py-2 font-medium">Kind</th>
-                            <th class="px-3 py-2 font-medium">Venue</th>
-                            <th class="px-3 py-2 font-medium">Health</th>
-                            <th class="px-3 py-2 font-medium">Providers</th>
-                            <th class="px-3 py-2 font-medium">Facts</th>
-                            <th class="px-3 py-2 text-right font-medium">Rows/day</th>
-                            <th class="px-4 py-2 text-right font-medium">Storage/day</th>
+                            @foreach ($columns as $column => [$label, $align, $pad])
+                                <th class="{{ $pad }} py-2 font-medium {{ $align }}">
+                                    <button type="button" wire:click="sortBy('{{ $column }}')"
+                                            class="group inline-flex items-center gap-1 uppercase tracking-wide transition hover:text-gray-900 dark:hover:text-gray-200
+                                                   {{ $sort === $column ? 'text-gray-900 dark:text-gray-100' : '' }}
+                                                   {{ $align === 'text-right' ? 'flex-row-reverse' : '' }}">
+                                        {{ $label }}
+                                        @if ($sort === $column)
+                                            {{-- Active direction, always shown --}}
+                                            <svg class="h-3 w-3 {{ $direction === 'desc' ? 'rotate-180' : '' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-width="2.5" d="m6 15 6-6 6 6"/>
+                                            </svg>
+                                        @else
+                                            {{-- Affordance on hover only, so eight arrows do not compete with the data --}}
+                                            <svg class="h-3 w-3 opacity-0 transition group-hover:opacity-40" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-width="2.5" d="m6 15 6-6 6 6"/>
+                                            </svg>
+                                        @endif
+                                    </button>
+                                </th>
+                            @endforeach
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
