@@ -6,13 +6,13 @@
             <h1 class="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Instrument Master</h1>
             <p class="text-sm text-slate-500">{{ number_format($total) }} instruments across all segments. Global reference data — not user-specific.</p>
         </div>
-        <button wire:click="syncNow" wire:loading.attr="disabled"
+        <button wire:click="syncAllProviders" wire:loading.attr="disabled"
             class="inline-flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700 disabled:opacity-60">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" class="h-4 w-4">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 12a8 8 0 0 1 13.66-5.66L20 8M20 4v4h-4M20 12a8 8 0 0 1-13.66 5.66L4 16M4 20v-4h4"/>
             </svg>
-            <span wire:loading.remove wire:target="syncNow">Re-sync from broker</span>
-            <span wire:loading wire:target="syncNow">Queuing…</span>
+            <span wire:loading.remove wire:target="syncAllProviders">Sync all providers</span>
+            <span wire:loading wire:target="syncAllProviders">Queuing…</span>
         </button>
     </div>
 
@@ -21,6 +21,67 @@
             {{ session('status') }}
         </div>
     @endif
+
+    {{-- PROVIDER PANEL. One row per provider, always all three: a provider with no rows reads as
+         "never synced" rather than being absent, because an absent provider is indistinguishable
+         from one nobody remembered to add — which is exactly how Fyers went unnoticed. --}}
+    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div class="border-b border-slate-100 px-4 py-2 text-xs font-medium uppercase tracking-wide text-slate-500">
+            Providers
+        </div>
+        <table class="w-full text-left text-sm">
+            <tbody class="divide-y divide-slate-100">
+                @foreach ($providers as $p)
+                    <tr>
+                        <td class="px-4 py-3">
+                            <div class="flex items-center gap-2">
+                                <span @class([
+                                    'h-2 w-2 rounded-full',
+                                    'bg-emerald-500'  => $p['state'] === 'ok' || ($p['state'] === 'idle' && $p['rows'] > 0),
+                                    'bg-amber-500'    => in_array($p['state'], ['queued', 'running'], true),
+                                    'bg-rose-500'     => $p['state'] === 'failed',
+                                    'bg-slate-300'    => $p['state'] === 'never',
+                                ])></span>
+                                <span class="font-semibold text-slate-900">{{ $p['label'] }}</span>
+                                @if ($p['state'] === 'never')
+                                    <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-500">never synced</span>
+                                @elseif (in_array($p['state'], ['queued', 'running'], true))
+                                    <span class="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-700">{{ $p['state'] }}</span>
+                                @elseif ($p['state'] === 'failed')
+                                    <span class="rounded bg-rose-100 px-1.5 py-0.5 text-[11px] font-medium text-rose-700">failed</span>
+                                @endif
+                            </div>
+                            @if ($p['message'])
+                                <p class="mt-1 text-xs text-slate-500">{{ $p['message'] }}</p>
+                            @endif
+                        </td>
+                        <td class="px-4 py-3 text-right tabular-nums text-slate-700">
+                            {{ number_format($p['rows']) }}
+                            <span class="text-xs text-slate-400">instruments</span>
+                        </td>
+                        <td class="px-4 py-3 text-right tabular-nums text-slate-500">
+                            {{ $p['exchanges'] }} <span class="text-xs text-slate-400">segments</span>
+                        </td>
+                        <td class="px-4 py-3 text-right text-xs text-slate-500">
+                            {{ $p['last_synced_at']?->diffForHumans() ?? '—' }}
+                        </td>
+                        <td class="px-4 py-3 text-right">
+                            <button wire:click="syncProvider('{{ $p['key'] }}')"
+                                    wire:loading.attr="disabled" wire:target="syncProvider('{{ $p['key'] }}')"
+                                    class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-slate-400 hover:text-slate-900 disabled:opacity-50">
+                                <span wire:loading.remove wire:target="syncProvider('{{ $p['key'] }}')">Sync {{ $p['label'] }}</span>
+                                <span wire:loading wire:target="syncProvider('{{ $p['key'] }}')">Queuing…</span>
+                            </button>
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+        <p class="border-t border-slate-100 px-4 py-2 text-xs text-slate-400">
+            Syncs run on the queue and report their own result here. A new provider appears as soon as
+            it is registered — no code change is needed to see it.
+        </p>
+    </div>
 
     {{-- Segment counts --}}
     <div class="flex flex-wrap gap-2">
