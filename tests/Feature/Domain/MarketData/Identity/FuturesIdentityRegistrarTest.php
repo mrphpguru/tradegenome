@@ -27,7 +27,7 @@ class FuturesIdentityRegistrarTest extends TestCase
         config(['marketdata.futures' => [
             'contracts' => 3,
             'assets' => [
-                ['symbol' => 'NIFTY', 'name' => 'NIFTY 50', 'asset_class' => 'index_basket',
+                ['symbol' => 'NIFTY', 'name' => 'NIFTY 50', 'asset_class' => 'index',
                     'venue' => 'NSE', 'schedule' => 'NSE_FO', 'master' => ['exchange' => 'NFO', 'type' => 'FUTIDX']],
             ],
             'venues' => ['NSE' => ['name' => 'NSE', 'country' => 'IN', 'timezone' => 'Asia/Kolkata', 'currency' => 'INR', 'market_group' => 'india']],
@@ -68,11 +68,34 @@ class FuturesIdentityRegistrarTest extends TestCase
         $product = Product::firstWhere('code', 'NIFTY_FUT');
         $instrument = Instrument::firstWhere('canonical_key', 'NSE:NIFTY:FUT:2026-07-28');
 
-        $this->assertSame('index_basket', $asset->asset_class);
+        $this->assertSame('index', $asset->asset_class);
         $this->assertSame('future', $product->kind);
         $this->assertSame($asset->id, $product->underlying_id);
         $this->assertSame($product->id, $instrument->product_id);
         $this->assertSame(65, $instrument->lot_size);
+    }
+
+    /**
+     * An asset is the global economic thing — one NIFTY, however it is classified. The seed must
+     * REUSE an existing row for the same symbol rather than creating a second one under a different
+     * asset_class, which is how prod ended up with two NIFTY Bank assets (TG-A-000002 and
+     * TG-A-000023): the older identity plane said `index`, the seed said `index_basket`, and
+     * UNIQUE(symbol, asset_class) read them as different assets.
+     */
+    public function test_an_existing_asset_is_reused_not_duplicated(): void
+    {
+        $this->seedMaster();
+
+        $existing = DB::table('underlyings')->insertGetId([
+            'symbol' => 'NIFTY', 'name' => 'NIFTY 50', 'asset_class' => 'index',
+            'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $counts = app(FuturesIdentityRegistrar::class)->register(CarbonImmutable::parse('2026-07-20'));
+
+        $this->assertSame(0, $counts['assets'], 'the existing asset is reused');
+        $this->assertSame(1, Underlying::where('symbol', 'NIFTY')->count(), 'exactly one NIFTY');
+        $this->assertSame($existing, (int) Product::firstWhere('code', 'NIFTY_FUT')->underlying_id);
     }
 
     /** The asset is GLOBAL — it carries no venue linkage, so one GOLD can span MCX and COMEX. */
