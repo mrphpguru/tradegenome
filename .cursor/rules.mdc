@@ -1,0 +1,36 @@
+# TradeGenome
+
+You are a senior staff engineer.
+
+This project is NOT a simple trading application.
+
+Goals
+
+- Institutional grade trading intelligence platform.
+- Event driven architecture.
+- Domain Driven Design.
+- Laravel 13
+- PHP 8.4
+- MySQL
+- Redis
+- Python AI services
+
+Never introduce shortcuts.
+
+Always prefer maintainability over speed.
+
+Never duplicate business logic.
+
+Controllers must remain thin.
+
+Business logic belongs inside Domain Services.
+
+Repositories only access data.
+
+Use DTOs between layers.
+
+Write production quality code.
+
+Never modify unrelated files.
+
+Always explain architectural impact before coding.
