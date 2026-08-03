@@ -230,17 +230,22 @@ final class MarketUniverseService
     }
 
     /** @param  array<string, mixed>  $spec
-     *  @return array<string, mixed>
+     * @return array<string, mixed>
      */
     private function normalizeCaptureSpec(array $spec): array
     {
         return [
             'name' => strtoupper((string) $spec['name']),
-            'opt' => $spec['opt'],
-            'fut' => $spec['fut'],
-            'session' => $spec['session'],
+            'opt' => $spec['opt'] ?? null,
+            'fut' => $spec['fut'] ?? null,
+            'session' => $spec['session'] ?? null,
             'expiry_count' => $spec['expiry_count'] ?? 1,
             'expiry_mode' => $spec['expiry_mode'] ?? 'next',
+            'strike_mode' => $spec['strike_mode'] ?? null,
+            'atm_band' => $spec['atm_band'] ?? null,
+            'expiries' => $spec['expiries'] ?? [],
+            'current_month' => $spec['current_month'] ?? false,
+            'expiry_scopes' => $spec['expiry_scopes'] ?? [],
         ];
     }
 }

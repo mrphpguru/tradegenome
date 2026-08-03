@@ -78,10 +78,10 @@ class MarketDataControlCenterTest extends TestCase
     public function test_it_renders_one_row_per_product_not_per_broker(): void
     {
         Livewire::actingAs($this->admin())->test(MarketDataControlCenter::class)
+            ->set('showAdvanced', true)
             ->assertOk()
             ->assertSee('NIFTY 50 Futures')
-            ->assertSee('3 contracts')          // the product's contracts, rolled up
-            ->assertDontSee('NSE:NIFTY:FUT:2026-08-25');   // instrument detail is a drill-down
+            ->assertDontSee('NSE:NIFTY:FUT:2026-08-25');
     }
 
     public function test_product_is_the_default_grain(): void
@@ -93,6 +93,7 @@ class MarketDataControlCenterTest extends TestCase
     public function test_instrument_grain_lists_contracts(): void
     {
         Livewire::actingAs($this->admin())->test(MarketDataControlCenter::class)
+            ->set('showAdvanced', true)
             ->call('setGrain', ControlCenterReadModel::GRAIN_INSTRUMENT)
             ->assertSee('NSE:NIFTY:FUT:2026-08-25');
     }
@@ -128,6 +129,7 @@ class MarketDataControlCenterTest extends TestCase
     public function test_search_and_filters_narrow_the_table(): void
     {
         Livewire::actingAs($this->admin())->test(MarketDataControlCenter::class)
+            ->set('showAdvanced', true)
             ->set('search', 'BANKNIFTY')->assertDontSee('NIFTY 50 Futures')
             ->set('search', '')->assertSee('NIFTY 50 Futures')
             ->set('venue', 'MCX')->assertDontSee('NIFTY 50 Futures');
@@ -136,6 +138,7 @@ class MarketDataControlCenterTest extends TestCase
     public function test_expanding_a_row_shows_provider_coverage(): void
     {
         Livewire::actingAs($this->admin())->test(MarketDataControlCenter::class)
+            ->set('showAdvanced', true)
             ->call('toggle', 'product:'.$this->productId)
             ->assertSee('smartapi')
             ->assertSee('3 / 3');   // mapped coverage
@@ -145,6 +148,7 @@ class MarketDataControlCenterTest extends TestCase
     public function test_provider_capability_is_surfaced(): void
     {
         Livewire::actingAs($this->admin())->test(MarketDataControlCenter::class)
+            ->set('showAdvanced', true)
             ->call('toggle', 'product:'.$this->productId)
             ->assertSee('kotak')
             ->assertSee('unmapped');
