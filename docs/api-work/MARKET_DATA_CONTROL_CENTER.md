@@ -1,9 +1,12 @@
 # Market Data Control Center — UI/UX Design
 
-> **Date:** 2026-07-28 · **Status:** design, no code
+> **Date:** 2026-07-28 · **Status:** design + observe/write slices shipped; **employee onboard path:** [`MARKET_ONBOARD_PAGE.md`](MARKET_ONBOARD_PAGE.md) (2026-08-03)
 > **Replaces:** the Instrument Master list page
 > **Built on:** `MARKET_DOMAIN_MODEL.md`, `MARKET_DOMAIN_SCHEMA.md`, `SLICE-01_PER_EXPIRY_FUTURES.md`
 > **Stack:** Livewire 3 + Tailwind, desktop-first, inside the existing admin shell
+
+> **Note:** The primary operator path on `/admin/system/market-data` is now the onboard wizard
+> (search → tick → Confirm). Grain browser + option Universe seed remain under **Advanced**.
 
 ---
 

@@ -52,8 +52,12 @@ abstract class AbstractChainCaptureProvider implements ChainCaptureProvider
             ->whereIn('option_type', ['CE', 'PE'])->whereDate('expiry_date', $expiry)
             ->whereNotNull('strike_price')->get();
 
+        // ATM is resolved against the FULL board, then the board is narrowed — narrowing first
+        // would bias the ATM strike toward whatever slice happened to survive.
         [$futureRef, $futureOi, $atm, $lowerCircuit, $upperCircuit, $depth] = $this->atmReference($spec, $legs);
         $spot = $this->spotReference($name, $canonicalSegment);
+
+        $legs = $this->applyStrikeScope($legs, $spec['strike_scope'] ?? null, $atm);
 
         $quoteMap = $this->quoteInChunks($legs);
         $rows = $this->foldStrikes($legs, $quoteMap);
@@ -95,6 +99,41 @@ abstract class AbstractChainCaptureProvider implements ChainCaptureProvider
     protected function spotReference(string $name, string $canonicalSegment): ?SpotReference
     {
         return $this->spotResolver()->for($name, $canonicalSegment);
+    }
+
+    /**
+     * Narrow the board to ATM ± N *strikes* (not ± N points) when this expiry opted into a band.
+     *
+     * Fails open in every ambiguous case — no scope, full-chain scope, or an unresolved ATM all
+     * return the untouched board. That asymmetry is deliberate: capturing too much wastes storage,
+     * but capturing too little is unrecoverable, because the strikes that were never recorded
+     * cannot be backfilled from any provider.
+     *
+     * @param  Collection<int, InstrumentMaster>  $legs
+     * @param  array<string, mixed>|null  $scope
+     * @return Collection<int, InstrumentMaster>
+     */
+    protected function applyStrikeScope(Collection $legs, ?array $scope, ?float $atm): Collection
+    {
+        $band = (int) ($scope['atm_band'] ?? 0);
+        if (($scope['strike_mode'] ?? null) !== 'atm_band' || $band < 1 || $atm === null || $legs->isEmpty()) {
+            return $legs;
+        }
+
+        $strikes = $legs->pluck('strike_price')
+            ->map(fn ($s) => (float) $s)
+            ->unique()->sort()->values();
+
+        $atmIndex = $strikes->search(fn (float $s) => $s === $atm);
+        if ($atmIndex === false) {
+            return $legs;
+        }
+
+        // Kept as a list compared strictly: float strikes (1050.5) cannot be array keys without
+        // being truncated to int.
+        $keep = $strikes->slice(max(0, $atmIndex - $band), $band * 2 + 1)->all();
+
+        return $legs->filter(fn (InstrumentMaster $l) => in_array((float) $l->strike_price, $keep, true))->values();
     }
 
     protected function nearestExpiry(string $name, string $exchange): ?string
