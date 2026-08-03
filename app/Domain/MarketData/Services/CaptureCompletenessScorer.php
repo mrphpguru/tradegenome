@@ -2,6 +2,7 @@
 
 namespace App\Domain\MarketData\Services;
 
+use App\Domain\MarketData\ControlCenter\ActiveCollectionCatalog;
 use App\Domain\MarketData\DTOs\CaptureCompletenessScore;
 use App\Domain\MarketData\Models\OptionChainCapture;
 use App\Domain\MarketData\Models\OptionChainDailyBaseline;
@@ -25,20 +26,22 @@ final class CaptureCompletenessScorer
 
     private readonly int $cadenceMinutes;
 
-    public function __construct(private readonly MarketSession $session)
-    {
+    public function __construct(
+        private readonly MarketSession $session,
+        private readonly ActiveCollectionCatalog $collection,
+    ) {
         // Lockstep with the scheduler; min 1 so the slot math can't divide by zero.
         $this->cadenceMinutes = max(1, (int) config('marketdata.capture.cadence_minutes', 5));
     }
 
     /**
-     * Score every configured underlying for one date.
+     * Score every collecting underlying for one date (active option_chain policies).
      *
      * @return Collection<int, CaptureCompletenessScore>
      */
     public function scoreDay(CarbonImmutable $date): Collection
     {
-        return collect(config('marketdata.capture.underlyings', []))
+        return collect($this->collection->optionChainSpecs())
             ->map(fn (array $spec) => $this->scoreUnderlying($spec, $date))
             ->values();
     }

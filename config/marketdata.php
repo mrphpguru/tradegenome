@@ -99,6 +99,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Slice 01 — per-expiry futures acquisition (runtime)
+    |--------------------------------------------------------------------------
+    | Gates `futures:sync-bars` / `futures:poll-quotes` on the scheduler. Deliberately
+    | SEPARATE from marketdata.capture.enabled: SLICE-01_PER_EXPIRY_FUTURES.md §8 names
+    | "disturbing option-chain capture" as the slice's top risk, so this acquisition runs
+    | on its own switch, its own schedule slot, its own mutex — capture is untouched either
+    | way, on or off. Dormant until explicitly enabled for the §9 one-full-session DoD run.
+    */
+    'futures_acquisition' => [
+        'enabled' => (bool) env('MARKETDATA_FUTURES_ACQUISITION_ENABLED', false),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Provider capability — what each broker can actually serve
     |--------------------------------------------------------------------------
     | Seeds `provider_capabilities`. Capability is DATA so the control centre can
@@ -165,6 +179,12 @@ return [
         'enabled' => env('MARKETDATA_CAPTURE_ENABLED', false),
         'chunk_size' => env('MARKETDATA_CAPTURE_CHUNK', 50), // legs per sidecar /quotes call
 
+        // TEMPORARY pre-seed compatibility only. When true AND there are ZERO option_chain
+        // policy rows, runtime may read config underlyings. The moment any option_chain policy
+        // row exists (even all inactive), policies alone decide collection — zero active = zero
+        // collection, never a silent return to config. Retire: seed policies, set false, remove.
+        'legacy_config_fallback' => (bool) env('MARKETDATA_CAPTURE_LEGACY_CONFIG_FALLBACK', false),
+
         // Fault isolation for a large chain: after the first /quotes chunk has returned, this many
         // consecutive chunk timeouts are tolerated (those legs skipped, chain persisted as partial)
         // before we stop quoting the rest. A timeout on the FIRST chunk still fails over to the next
@@ -188,21 +208,12 @@ return [
             'webhook_url' => (string) env('MARKETDATA_WATCHDOG_WEBHOOK', ''),
         ],
 
-        // Tracked underlyings. fut = [segment, instrument_type] for the ATM reference;
+        // Tracked underlyings — REFERENCE METADATA for onboard/seed only.
+        // Runtime collection is driven by collection_policies (fact_type=option_chain).
+        // After `php artisan market:seed-option-collection-policies`, this list is NOT the
+        // live master switch. Seed copies these specs into policy.selector.capture.
+        // fut = [segment, instrument_type] for the ATM reference;
         // opt = option segment; session = market-hours window key (see Services\MarketSession).
-        // MSC-0 Workstream 1 watch-list. The approved MSC-0 set is NIFTY, BANKNIFTY,
-        // FINNIFTY, MIDCPNIFTY, SENSEX, NATURALGAS; CRUDEOIL is retained additively because
-        // it is one of only two instruments with a dense validation session (2026-06-12) and
-        // capturing it is cheap — drop it if strict adherence to the six is preferred.
-        //
-        // OPTIONAL 'expiry_count' (default 1 = nearest only, the historic behaviour): capture the
-        // next N expiries for this underlying each cycle (e.g. NIFTY/SENSEX = 4 near weeklies).
-        // DORMANT for now — every underlying is at the implicit 1. Enable ONLY after a live session
-        // proves the current pipeline clean, and roll it out per the plan in
-        // docs/option-chain-int-analyst/CAPTURE_MULTI_EXPIRY.md (parallel per-instrument runs +
-        // dual-provider split), because N expiries multiply the per-run leg load ~N× and intraday OI
-        // is non-backfillable. Do NOT just bump this to 4 on the shared 'nse' run — it will overrun
-        // the 60s cadence and drop minutes.
         'underlyings' => [
             ['name' => 'NATURALGAS', 'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx'],
             ['name' => 'CRUDEOIL',   'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx'],

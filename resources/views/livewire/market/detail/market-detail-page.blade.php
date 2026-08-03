@@ -7,6 +7,12 @@
 
     Every child is a Livewire component so an engine can later make one section live — or poll —
     without touching the page or its siblings.
+
+    Note: do NOT nest Livewire `lazy` here. Lazy islands inside this full-page component left
+    placeholder shells in the DOM (duplicate Chart) and often never finished heavy cards
+    (Liquidity ~10s SmartAPI+migration) — the deferred request timed out. Engine memos on
+    getCandles / classify / analyze / OptionChainMigration::asOf still collapse duplicate work
+    within the single request.
 --}}
 <div>
 

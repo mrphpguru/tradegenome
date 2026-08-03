@@ -4,6 +4,7 @@ namespace App\Livewire\Admin;
 
 use App\Domain\MarketData\ControlCenter\CollectionPolicyWriter;
 use App\Domain\MarketData\ControlCenter\ControlCenterReadModel;
+use App\Domain\MarketData\ControlCenter\MarketUniverseService;
 use App\Domain\MarketData\ControlCenter\PolicyChangeSet;
 use App\Domain\MarketData\ControlCenter\PolicyWarning;
 use App\Domain\MarketData\MarketServices\StorageEstimator;
@@ -225,6 +226,35 @@ class MarketDataControlCenter extends Component
         ];
     }
 
+    public function toggleMarket(int $assetId, bool $enable, MarketUniverseService $universe): void
+    {
+        $n = $universe->setMarketCollecting(
+            $assetId,
+            $enable,
+            (int) auth()->id(),
+            $enable ? 'Market collection ON (control center)' : 'Market collection OFF (control center)',
+        );
+
+        session()->flash(
+            'status',
+            $enable
+                ? "Market collection enabled ({$n} policies)."
+                : "Market collection stopped ({$n} policies). Identities and history kept.",
+        );
+    }
+
+    public function seedUniverseFromConfig(MarketUniverseService $universe): void
+    {
+        $counts = $universe->seedFromCaptureConfig();
+        session()->flash(
+            'status',
+            sprintf(
+                'Seeded option_chain policies: created=%d updated=%d enabled=%d disabled=%d',
+                $counts['created'], $counts['updated'], $counts['enabled'], $counts['disabled'],
+            ),
+        );
+    }
+
     public function render(ControlCenterReadModel $readModel, StorageEstimator $estimator)
     {
         $rows = $readModel->rows($this->grain, [
@@ -235,6 +265,7 @@ class MarketDataControlCenter extends Component
 
         return view('livewire.admin.market-data-control-center', [
             'rows' => $rows,
+            'markets' => $readModel->marketUniverseRows(),
             'venues' => DB::table('exchanges')->orderBy('code')->pluck('code'),
             'kinds' => DB::table('products')->distinct()->orderBy('kind')->pluck('kind'),
             'platform' => $estimator->platformTotal(),

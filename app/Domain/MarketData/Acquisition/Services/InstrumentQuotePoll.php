@@ -201,7 +201,10 @@ final class InstrumentQuotePoll
     private function policies(): \Illuminate\Support\Collection
     {
         return DB::table('collection_policies')
-            ->where('fact_type', 'quotes')->where('is_active', true)->get();
+            ->where('fact_type', 'quotes')
+            ->where('is_active', true)
+            ->where('live_enabled', true)
+            ->get();
     }
 
     /** @return \Illuminate\Support\Collection<int, Instrument> */

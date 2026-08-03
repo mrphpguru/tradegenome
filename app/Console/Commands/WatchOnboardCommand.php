@@ -54,7 +54,6 @@ class WatchOnboardCommand extends Command
             ['asset_class' => (string) $this->option('asset')],
         );
 
-        $tail = $kind === Instrument::KIND_CONTINUOUS_FUTURE ? 'continuous' : 'spot';
         $instrument = $registry->ensure($registry->canonicalKey($segmentCode, $underlyingSymbol, $kind), [
             'underlying_id' => $underlying->id,
             'exchange_segment_id' => $segment->id,

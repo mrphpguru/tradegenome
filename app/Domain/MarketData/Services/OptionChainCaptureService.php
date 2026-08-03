@@ -3,6 +3,7 @@
 namespace App\Domain\MarketData\Services;
 
 use App\Domain\MarketData\Contracts\ChainCaptureProvider;
+use App\Domain\MarketData\ControlCenter\ActiveCollectionCatalog;
 use App\Domain\MarketData\DTOs\CapturedChain;
 use App\Domain\MarketData\Models\OptionChainCapture;
 use App\Domain\MarketData\OptionStructure\Pipeline\CaptureProcessor;
@@ -24,6 +25,7 @@ final class OptionChainCaptureService
         private readonly MarketSession $session,
         private readonly DailyBaselineRecorder $baseline,
         private readonly SpotReferenceResolver $spot,
+        private readonly ActiveCollectionCatalog $collection,
     ) {}
 
     /**
@@ -56,10 +58,7 @@ final class OptionChainCaptureService
         $this->spot->flush();
 
         $results = [];
-        foreach (config('marketdata.capture.underlyings', []) as $spec) {
-            if ($sessionFilter !== null && $spec['session'] !== $sessionFilter) {
-                continue;
-            }
+        foreach ($this->collection->optionChainSpecs($sessionFilter) as $spec) {
             if (! $force && ! $this->session->isOpen($spec['session'])) {
                 continue;
             }
