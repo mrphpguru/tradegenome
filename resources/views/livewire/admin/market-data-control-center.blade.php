@@ -11,7 +11,7 @@
         <div class="flex flex-wrap items-center gap-x-8 gap-y-3">
             <div>
                 <h1 class="text-lg font-semibold tracking-tight text-gray-900 dark:text-gray-100">Market Data Control Center</h1>
-                <p class="text-[11px] text-gray-500 dark:text-gray-400">Slice A · observe — configuration and health, read-only</p>
+                <p class="text-[11px] text-gray-500 dark:text-gray-400">Selective universe · collection_policies is the runtime master switch</p>
             </div>
 
             <div class="hidden h-9 w-px bg-gray-200 lg:block dark:bg-gray-800"></div>
@@ -52,6 +52,85 @@
             {{ session('status') }}
         </div>
     @endif
+
+    {{-- Market Universe switchboard — collection_policies is the master switch. --}}
+    <div class="rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-5 py-3 dark:border-gray-800">
+            <div>
+                <h2 class="text-[13px] font-semibold text-gray-900 dark:text-gray-100">Market Universe</h2>
+                <p class="text-[11px] text-gray-500 dark:text-gray-400">
+                    Explicit onboard only. OFF stops collection — identities and history stay. Catalogue-only names (e.g. DABUR) never appear here.
+                </p>
+            </div>
+            <button type="button" wire:click="seedUniverseFromConfig"
+                    class="rounded-md border border-gray-300 px-3 py-1.5 text-[11px] font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-800"
+                    wire:confirm="Seed/refresh option_chain policies from config underlyings? Scheduled sessions stay ON; others (e.g. single-stock) stay OFF.">
+                Seed from capture config
+            </button>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-left text-[12px]">
+                <thead class="bg-gray-50 text-[10px] uppercase tracking-wide text-gray-500 dark:bg-gray-800/60 dark:text-gray-400">
+                    <tr>
+                        <th class="px-5 py-2 font-medium">Market</th>
+                        <th class="px-3 py-2 font-medium">Venue</th>
+                        <th class="px-3 py-2 font-medium">Product</th>
+                        <th class="px-3 py-2 font-medium">Collecting</th>
+                        <th class="px-3 py-2 font-medium">Providers</th>
+                        <th class="px-5 py-2 font-medium text-right">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+                    @forelse ($markets as $m)
+                        @php
+                            $sel = is_string($m->selector) ? json_decode($m->selector, true) : (array) $m->selector;
+                            $sessionKey = $sel['capture']['session'] ?? '—';
+                            $precedence = is_string($m->provider_precedence)
+                                ? implode(' → ', json_decode($m->provider_precedence, true) ?: [])
+                                : '';
+                            $on = (bool) $m->is_active && (bool) $m->live_enabled;
+                        @endphp
+                        <tr wire:key="market-{{ $m->asset_id }}-{{ $m->product_id }}">
+                            <td class="px-5 py-2.5">
+                                <div class="font-medium text-gray-900 dark:text-gray-100">{{ $m->symbol }}</div>
+                                <div class="text-[10px] text-gray-500">{{ $m->asset_class }} · session {{ $sessionKey }}</div>
+                            </td>
+                            <td class="px-3 py-2.5 text-gray-600 dark:text-gray-300">{{ $m->venue ?? '—' }}</td>
+                            <td class="px-3 py-2.5 font-mono text-[11px] text-gray-600 dark:text-gray-300">{{ $m->product_code }}</td>
+                            <td class="px-3 py-2.5">
+                                @if ($on)
+                                    <span class="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">ON</span>
+                                @else
+                                    <span class="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-400">OFF</span>
+                                @endif
+                            </td>
+                            <td class="px-3 py-2.5 text-[11px] text-gray-500">{{ $precedence }}</td>
+                            <td class="px-5 py-2.5 text-right">
+                                @if ($on)
+                                    <button type="button" wire:click="toggleMarket({{ $m->asset_id }}, false)"
+                                            class="text-[11px] font-medium text-rose-600 hover:underline dark:text-rose-400"
+                                            wire:confirm="Stop collecting {{ $m->symbol }}? Historical data and identities will be kept.">
+                                        Turn OFF
+                                    </button>
+                                @else
+                                    <button type="button" wire:click="toggleMarket({{ $m->asset_id }}, true)"
+                                            class="text-[11px] font-medium text-emerald-700 hover:underline dark:text-emerald-400">
+                                        Turn ON
+                                    </button>
+                                @endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6" class="px-5 py-6 text-center text-[12px] text-gray-500">
+                                No option markets onboarded yet. Click <strong>Seed from capture config</strong> to create policies for the configured watch list (stocks stay OFF unless their session is scheduled).
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
 
     {{-- IMPACT PREVIEW — steps 2–4 of the write pipeline. A proposal is computed and shown here,
          unapplied; it can be discarded freely. Nothing has been written at this point. --}}

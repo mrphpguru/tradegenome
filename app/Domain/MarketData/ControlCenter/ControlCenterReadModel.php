@@ -37,6 +37,37 @@ final class ControlCenterReadModel
 
     public function __construct(private readonly StorageEstimator $estimator) {}
 
+    /**
+     * Market switchboard rows: one per option product with an option_chain policy.
+     * DABUR (catalogue-only) never appears here.
+     *
+     * @return Collection<int, object>
+     */
+    public function marketUniverseRows(): Collection
+    {
+        return DB::table('collection_policies as cp')
+            ->join('products as p', function ($j) {
+                $j->on('p.id', '=', 'cp.scope_id')->where('cp.scope_type', '=', 'product');
+            })
+            ->join('underlyings as u', 'u.id', '=', 'p.underlying_id')
+            ->leftJoin('exchanges as e', 'e.id', '=', 'p.exchange_id')
+            ->where('cp.fact_type', ActiveCollectionCatalog::FACT_OPTION_CHAIN)
+            ->orderBy('u.symbol')
+            ->get([
+                'u.id as asset_id',
+                'u.symbol',
+                'u.name as asset_name',
+                'u.asset_class',
+                'p.id as product_id',
+                'p.code as product_code',
+                'e.code as venue',
+                'cp.is_active',
+                'cp.live_enabled',
+                'cp.provider_precedence',
+                'cp.selector',
+            ]);
+    }
+
     /** Sortable columns → how each row yields its comparable value. */
     public const SORTABLE = ['name', 'kind', 'venue', 'health', 'providers', 'facts', 'rows', 'storage'];
 

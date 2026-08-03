@@ -93,6 +93,25 @@ class SmartApiMarketDataProviderTest extends TestCase
             && $r->header('X-PrivateKey')[0] === 'HISTKEY');
     }
 
+    public function test_get_candles_reuses_process_memo_within_the_same_minute(): void
+    {
+        $this->seedReliance();
+        $this->fakeLoginAndCandles([
+            ['2026-06-10T09:15:00+05:30', 2500, 2520.5, 2495, 2510, 1000],
+        ]);
+
+        $from = CarbonImmutable::parse('2026-06-10 09:15');
+        $to = CarbonImmutable::parse('2026-06-10 09:25');
+        $instrument = new MarketInstrument('RELIANCE-EQ', Market::NSE);
+
+        $first = app(MarketDataProvider::class)->getCandles($instrument, $from, $to, Timeframe::M5);
+        $second = app(MarketDataProvider::class)->getCandles($instrument, $from->addSeconds(12), $to->addSeconds(12), Timeframe::M5);
+
+        $this->assertCount(1, $first);
+        $this->assertSame($first, $second);
+        Http::assertSentCount(2); // login + one getCandleData (not two candle fetches)
+    }
+
     public function test_returns_empty_without_calling_the_api_when_unresolved(): void
     {
         Http::fake();

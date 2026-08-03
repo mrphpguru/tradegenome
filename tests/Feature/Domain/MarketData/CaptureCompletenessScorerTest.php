@@ -18,9 +18,12 @@ class CaptureCompletenessScorerTest extends TestCase
     {
         // The fixtures below are spaced at 5-min slots; pin the cadence so these assertions
         // stay cadence-explicit and independent of the production default (now 1 min).
-        config(['marketdata.capture.cadence_minutes' => 5]);
+        config([
+            'marketdata.capture.cadence_minutes' => 5,
+            'marketdata.capture.legacy_config_fallback' => true,
+        ]);
 
-        return new CaptureCompletenessScorer(new MarketSession);
+        return new CaptureCompletenessScorer(new MarketSession, app(\App\Domain\MarketData\ControlCenter\ActiveCollectionCatalog::class));
     }
 
     private function capture(string $underlying, CarbonImmutable $at, string $status = 'ok', int $legCount = 400): void
@@ -109,7 +112,7 @@ class CaptureCompletenessScorerTest extends TestCase
         config(['marketdata.capture.cadence_minutes' => 1]);
         $day = CarbonImmutable::parse('2026-06-12 00:00:00', 'Asia/Kolkata');
 
-        $score = (new CaptureCompletenessScorer(new MarketSession))->scoreUnderlying(
+        $score = (new CaptureCompletenessScorer(new MarketSession, app(\App\Domain\MarketData\ControlCenter\ActiveCollectionCatalog::class)))->scoreUnderlying(
             ['name' => 'NIFTY', 'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse'],
             $day,
         );

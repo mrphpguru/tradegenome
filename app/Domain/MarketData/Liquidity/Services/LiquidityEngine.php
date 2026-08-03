@@ -50,6 +50,9 @@ final class LiquidityEngine
         private readonly LiquidityEventBuilder $events,
     ) {}
 
+    /** @var array<string, LiquidityResult> minute-bucketed memo — Liquidity card + Evidence + Summary share one analyze */
+    private array $analyzeMemo = [];
+
     /** Instrument entry: resolve profile, fetch candles + chain, then orchestrate. */
     public function analyze(string $instrument, ?CarbonImmutable $asOf = null): LiquidityResult
     {
@@ -57,6 +60,11 @@ final class LiquidityEngine
         // asOf so a live call ($asOf null) joins the shared Market Context and reads the same pinned
         // capture as the rest of the page, while a point-in-time call resolves that moment.
         $candleAsOf = $asOf ?? CarbonImmutable::now();
+        $key = strtoupper($instrument).'|'.($asOf?->toIso8601String() ?? 'live').'|'.$candleAsOf->startOfMinute()->toIso8601String();
+        if (isset($this->analyzeMemo[$key])) {
+            return $this->analyzeMemo[$key];
+        }
+
         $profile = $this->registry->for($instrument);
 
         $candles = $this->provider->getCandles(
@@ -66,7 +74,12 @@ final class LiquidityEngine
             $profile->workingTimeframe,
         );
 
-        return $this->analyzeFromInputs($candles, $this->chains->forInstrument($instrument, $asOf), $profile, $candleAsOf);
+        return $this->analyzeMemo[$key] = $this->analyzeFromInputs(
+            $candles,
+            $this->chains->forInstrument($instrument, $asOf),
+            $profile,
+            $candleAsOf,
+        );
     }
 
     /**

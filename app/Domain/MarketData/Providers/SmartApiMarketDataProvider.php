@@ -25,6 +25,10 @@ use Throwable;
  * Resolves a source='smartapi' token, and returns [] on ANY miss (unresolved instrument,
  * auth/transport error, no data) so MFE/MAE degrades to null and never breaks a close or
  * a backfill. Bound only when config('marketdata.candle.provider')='smartapi'.
+ *
+ * getCandles() minute-buckets and memoizes in-process (singleton) so Market Detail's MSE /
+ * Liquidity / Opportunity / chart polls share one historical round-trip per window. Backfill
+ * paths use candlesForToken() which is intentionally uncached.
  */
 final class SmartApiMarketDataProvider implements MarketDataProvider
 {
@@ -35,6 +39,9 @@ final class SmartApiMarketDataProvider implements MarketDataProvider
     private const BACKOFF_BASE_MS = 500;
 
     private ?string $jwt = null;
+
+    /** @var array<string, array<int, Candle>> process-lived memo (singleton provider) */
+    private array $candleMemo = [];
 
     public function __construct(
         private readonly InstrumentResolver $resolver,
@@ -49,21 +56,39 @@ final class SmartApiMarketDataProvider implements MarketDataProvider
         CarbonImmutable $to,
         Timeframe $timeframe,
     ): array {
+        // Minute-bucket so MSE / LE / Opportunity / chart polls in the same minute share one fetch.
+        // Process-lived memo only (this provider is a singleton) — Candle DTOs are not Cache-safe
+        // across serialize/unserialize (Incomplete_Class), and candlesForToken stays uncached for
+        // backfills. TTL config still caps how long a bucket is considered hot via the minute key.
+        $from = $from->startOfMinute();
+        $to = $to->startOfMinute();
+        $memoKey = implode('|', [
+            $instrument->symbol,
+            $instrument->market->value,
+            $from->toIso8601String(),
+            $to->toIso8601String(),
+            $timeframe->value,
+        ]);
+
+        if (array_key_exists($memoKey, $this->candleMemo)) {
+            return $this->candleMemo[$memoKey];
+        }
+
         try {
             // Resolve against the window END: for a commodity this selects the future that
             // is live at the moment being charted (a contract that expired earlier in the
             // window no longer serves history); for index/equity the reference is unused.
             $row = $this->resolver->resolveInstrument($instrument->symbol, $instrument->market, $to, 'smartapi');
             if ($row === null) {
-                return [];
+                return $this->candleMemo[$memoKey] = [];
             }
 
-            return $this->candlesForRow($row, $from, $to, $timeframe);
+            return $this->candleMemo[$memoKey] = $this->candlesForRow($row, $from, $to, $timeframe);
         } catch (Throwable $e) {
             // Degrade to "no data" — MFE/MAE stays null and is retried later, never errors.
             report($e);
 
-            return [];
+            return $this->candleMemo[$memoKey] = [];
         }
     }
 

@@ -194,7 +194,10 @@ final class InstrumentBarSync
     private function policies(): \Illuminate\Support\Collection
     {
         return DB::table('collection_policies')
-            ->where('fact_type', 'bars')->where('is_active', true)->get();
+            ->where('fact_type', 'bars')
+            ->where('is_active', true)
+            ->where('live_enabled', true)
+            ->get();
     }
 
     /** @return \Illuminate\Support\Collection<int, Instrument> */

@@ -36,12 +36,21 @@ final class MarketStateEngine
         private readonly array $detectors,
     ) {}
 
+    /** @var array<string, MarketStateResult> minute-bucketed memo — Summary + Opportunity share one classify */
+    private array $classifyMemo = [];
+
     public function classify(
         string $instrument,
         ?CarbonImmutable $asOf = null,
         ?LiquidityContext $liquidity = null,
     ): MarketStateResult {
         $asOf ??= CarbonImmutable::now();
+        // Liquidity context is reserved/ignored today — exclude from the key.
+        $key = strtoupper($instrument).'|'.$asOf->startOfMinute()->toIso8601String();
+        if (isset($this->classifyMemo[$key])) {
+            return $this->classifyMemo[$key];
+        }
+
         $profile = $this->registry->for($instrument);
 
         $candles = $this->provider->getCandles(
@@ -51,7 +60,7 @@ final class MarketStateEngine
             $profile->workingTimeframe,
         );
 
-        return $this->classifyFromCandles($candles, $profile, $asOf, $instrument);
+        return $this->classifyMemo[$key] = $this->classifyFromCandles($candles, $profile, $asOf, $instrument);
     }
 
     /**

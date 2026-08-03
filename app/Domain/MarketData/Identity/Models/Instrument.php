@@ -13,8 +13,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * platform. A "Contract" is an Instrument with kind ∈ {future, option}. A continuous future
  * (kind=continuous_future) is first-class; its candles are derived from dated contracts.
  *
- * `canonical_key` is the stable identity string (e.g. "NSE_FO|NIFTY|spot",
- * "MCX_FUT|CRUDEOIL|continuous", "MCX_FUT|CRUDEOIL|2026-07-20").
+ * `canonical_key` is the deterministic natural key from CanonicalKeyBuilder
+ * (e.g. "NSE:NIFTY:INDEX", "MCX:CRUDEOIL:CONT", "NSE:NIFTY:FUT:20260825").
+ * Numeric `id` is the database FK identity.
  */
 class Instrument extends Model
 {

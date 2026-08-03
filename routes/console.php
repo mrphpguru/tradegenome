@@ -110,6 +110,37 @@ foreach ($captureRuns as $captureSession => $captureProvider) {
         ->when(fn () => (bool) config('marketdata.capture.enabled'));
 }
 
+// Slice 01 — per-expiry futures acquisition (docs/api-work/SLICE-01_PER_EXPIRY_FUTURES.md).
+// Two independent streams for the ~27 nearest-3-per-underlying futures contracts, both
+// entirely policy-driven (collection_policies -> instruments -> provider_instrument_map) —
+// no hardcoded instrument list, unlike the capture-chains block above. Own switch, own
+// schedule slot, own mutex: the two command strings differ from market:capture-chains and
+// from each other, so withoutOverlapping() can never contend with the option-chain cycle.
+// Cadence matches the seeded policy (marketdata.futures.policies, cadence=60s -> everyMinute).
+// Session envelope mirrors the capture block above: NSE/BSE close 15:30, MCX runs to 23:30,
+// so 09:00-23:35 covers all three without a per-underlying gate — neither service checks
+// MarketSession itself, so outside that window a run just finds nothing new to fetch.
+// timezone() BEFORE between() (Laravel snapshots the window at definition time — see the
+// capture block's note above for what happens if the order is reversed).
+// Dormant until MARKETDATA_FUTURES_ACQUISITION_ENABLED=true — bring up outside market hours
+// (SLICE-01 §8), then watch one full session against the §9 DoD (>=95% bars on all 27
+// contracts, non-null OI, and — the real acceptance gate — capture completeness unchanged).
+Schedule::command('futures:sync-bars')
+    ->weekdays()
+    ->everyMinute()
+    ->timezone('Asia/Kolkata')
+    ->between('09:00', '23:35')
+    ->withoutOverlapping(2)
+    ->when(fn () => (bool) config('marketdata.futures_acquisition.enabled'));
+
+Schedule::command('futures:poll-quotes')
+    ->weekdays()
+    ->everyMinute()
+    ->timezone('Asia/Kolkata')
+    ->between('09:00', '23:35')
+    ->withoutOverlapping(2)
+    ->when(fn () => (bool) config('marketdata.futures_acquisition.enabled'));
+
 // Near-live 1-min candle sync (interim candle source until the Neo-WS live pipeline ships). Pulls
 // SmartAPI historical ONE_MINUTE candles for the 9 watch instruments into market_candles every 5 min
 // during market hours, so candles are 1-min granularity and <=~5 min stale. timezone() BEFORE
