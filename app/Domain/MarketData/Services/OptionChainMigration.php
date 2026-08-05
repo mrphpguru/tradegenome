@@ -34,6 +34,14 @@ final class OptionChainMigration
     public function __construct(private ?MarketContextResolver $context = null) {}
 
     /**
+     * asOf(captureId) is immutable for a given capture — memo so Liquidity + Evidence + Summary
+     * on Market Detail don't rebuild the same ~3s migration view three times.
+     *
+     * @var array<int, ?OiMigrationView>
+     */
+    private array $asOfMemo = [];
+
+    /**
      * Live view — the latest capture OF THE CONTEXT EXPIRY (front by default; an explicit expiry
      * overrides). Without the expiry anchor "latest capture" ties across the several expiries
      * captured each cycle and lands on an arbitrary contract. The expiry is chosen only by
@@ -51,7 +59,7 @@ final class OptionChainMigration
             ->whereDate('expiry_date', $ctx->expiry)
             ->latest('captured_at')->first();
 
-        return $current ? $this->assemble($ctx->instrument, $current) : null;
+        return $current ? $this->asOfMemo[$current->id] ??= $this->assemble($ctx->instrument, $current) : null;
     }
 
     private function context(): MarketContextResolver
@@ -62,11 +70,15 @@ final class OptionChainMigration
     /** Replay view — reconstructed AS OF a specific past capture (persisted data only). */
     public function asOf(string $instrument, int $captureId): ?OiMigrationView
     {
+        if (array_key_exists($captureId, $this->asOfMemo)) {
+            return $this->asOfMemo[$captureId];
+        }
+
         $current = OptionChainCapture::with('strikes')
             ->where('underlying', $instrument)->captureSourced()
             ->whereKey($captureId)->first();
 
-        return $current ? $this->assemble($instrument, $current) : null;
+        return $this->asOfMemo[$captureId] = $current ? $this->assemble($instrument, $current) : null;
     }
 
     /**

@@ -28,7 +28,12 @@ final class KotakNeoSidecarClient
 
     public function status(): array
     {
-        return $this->unwrap($this->http()->get('/session/status'), 'status');
+        // Status is a liveness probe for UI gates (Market Watch). Keep it tight so a dead /
+        // misbound port cannot stall the page for the full quotes timeout (default 20s).
+        return $this->unwrap(
+            $this->http()->timeout(1)->connectTimeout(0.5)->get('/session/status'),
+            'status',
+        );
     }
 
     public function logout(): void

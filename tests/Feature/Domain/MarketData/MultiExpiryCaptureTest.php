@@ -24,6 +24,12 @@ class MultiExpiryCaptureTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['marketdata.capture.legacy_config_fallback' => true]);
+    }
+
     /** Seed a Kotak future + a 3-strike chain for one expiry. */
     private function seedExpiry(string $expiry): void
     {
@@ -68,7 +74,7 @@ class MultiExpiryCaptureTest extends TestCase
             app(FyersChainCaptureProvider::class),
         );
 
-        return new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder, app(SpotReferenceResolver::class));
+        return new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder, app(SpotReferenceResolver::class), app(\App\Domain\MarketData\ControlCenter\ActiveCollectionCatalog::class));
     }
 
     public function test_default_captures_only_the_nearest_expiry(): void
@@ -182,7 +188,7 @@ class MultiExpiryCaptureTest extends TestCase
                 return [$this->a, $this->b];   // kotak first by default
             }
         };
-        $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder, app(SpotReferenceResolver::class));
+        $service = new OptionChainCaptureService($registry, new MarketSession, new DailyBaselineRecorder, app(SpotReferenceResolver::class), app(\App\Domain\MarketData\ControlCenter\ActiveCollectionCatalog::class));
         $spec = ['name' => 'NIFTY', 'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse'];
 
         $this->assertSame('kotak', $service->captureUnderlying($spec)['source']);

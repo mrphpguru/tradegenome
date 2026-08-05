@@ -60,12 +60,60 @@ class InstrumentBarSyncTest extends TestCase
     {
         DB::table('collection_policies')->insert([
             'scope_type' => $scopeType, 'scope_id' => $scopeId ?? $this->productId,
-            'fact_type' => 'bars', 'granularity' => '1m', 'cadence_seconds' => 60,
+            'fact_type' => 'bars', 'granularity' => 'm1', 'cadence_seconds' => 60,
             'history_depth_days' => 30, 'provider_precedence' => json_encode(['smartapi']),
             'is_prospective_only' => false, 'is_active' => true,
             'created_at' => now(), 'updated_at' => now(),
         ]);
     }
+
+    /** The live watermark must be read in the STORED vocabulary, or every run cold-starts. */
+    public function test_a_second_sync_resumes_from_the_watermark_instead_of_cold_starting(): void
+    {
+        $this->fakeCandles([['2026-07-27T09:15:00+05:30', 24000, 24010, 23990, 24005, 100]]);
+        app(InstrumentBarSync::class)->sync(CarbonImmutable::parse('2026-07-27 10:00', 'UTC'));
+
+        Http::fake([
+            'https://smartapi.test/rest/auth/angelbroking/user/v1/loginByPassword' => Http::response(
+                ['status' => true, 'data' => ['jwtToken' => 'jwt']], 200),
+            'https://smartapi.test/rest/secure/angelbroking/historical/v1/getCandleData' => function ($request) {
+                $this->lastFrom = $request->data()['fromdate'] ?? null;
+
+                return Http::response(['status' => true, 'data' => []], 200);
+            },
+        ]);
+
+        app(InstrumentBarSync::class)->sync(CarbonImmutable::parse('2026-07-27 10:00', 'UTC'));
+
+        // 03:45 UTC is the bar we stored; the second run must start ~there, not 5 days earlier.
+        $this->assertNotNull($this->lastFrom);
+        $this->assertStringStartsWith('2026-07-27', (string) $this->lastFrom,
+            'the watermark was ignored and the sync cold-started again');
+    }
+
+    /** Backfill walks BACKWARDS from the oldest stored bar until history_depth_days is reached. */
+    public function test_backfill_only_runs_for_policies_that_asked_for_history(): void
+    {
+        DB::table('collection_policies')->update(['backfill_enabled' => false]);
+        $this->fakeCandles([['2026-07-27T09:15:00+05:30', 24000, 24010, 23990, 24005, 100]]);
+
+        $result = app(InstrumentBarSync::class)->backfill(maxChunks: 1);
+
+        $this->assertSame(0, $result['instruments'], 'no policy asked for history');
+    }
+
+    /** Dated futures cannot be backfilled — a contract that never traded has no past to fetch. */
+    public function test_backfill_skips_dated_futures(): void
+    {
+        DB::table('collection_policies')->update(['backfill_enabled' => true, 'history_depth_days' => 365]);
+        $this->fakeCandles([['2026-07-27T09:15:00+05:30', 24000, 24010, 23990, 24005, 100]]);
+
+        $result = app(InstrumentBarSync::class)->backfill(maxChunks: 1);
+
+        $this->assertSame(0, $result['instruments'], 'the only instrument here is a dated future');
+    }
+
+    private ?string $lastFrom = null;
 
     /** @var list<array<int, mixed>> the candle payload the faked endpoint currently returns */
     private array $candles = [];
@@ -110,7 +158,11 @@ class InstrumentBarSyncTest extends TestCase
         app(InstrumentBarSync::class)->sync(CarbonImmutable::parse('2026-07-27 10:00', 'UTC'));
 
         $this->assertDatabaseHas('instrument_bars', [
-            'instrument_id' => $this->instrumentId, 'granularity' => '1m', 'ts_utc' => '2026-07-27 03:45:00',
+            // The policy and the fact store now use ONE spelling, so this asserts the same token
+            // the policy carries. It did not always: the two enums spelled granularity in opposite
+            // orders, and writing the policy's value here put two spellings of one timeframe in
+            // the column. Guarded now by GranularityVocabularyTest.
+            'instrument_id' => $this->instrumentId, 'granularity' => 'm1', 'ts_utc' => '2026-07-27 03:45:00',
         ]);
         $this->assertDatabaseMissing('instrument_bars', ['ts_utc' => '2026-07-27 09:15:00']);
     }
@@ -159,20 +211,43 @@ class InstrumentBarSyncTest extends TestCase
         $this->assertSame(0, DB::table('instrument_bars')->count());
     }
 
-    /** Re-running upserts rather than duplicating — the overlap window deliberately re-reads bars. */
-    public function test_re_running_corrects_rather_than_duplicates(): void
+    /** Re-running an IDENTICAL bar is idempotent — the overlap window re-reads bars every cycle. */
+    public function test_re_running_identical_bars_is_idempotent(): void
+    {
+        $bar = [['2026-07-27T09:15:00+05:30', 24000, 24010, 23990, 24005, 100]];
+        $this->fakeCandles($bar);
+        app(InstrumentBarSync::class)->sync(CarbonImmutable::parse('2026-07-27 10:00', 'UTC'));
+        $this->fakeCandles($bar);
+        app(InstrumentBarSync::class)->sync(CarbonImmutable::parse('2026-07-27 10:00', 'UTC'));
+
+        $this->assertSame(1, DB::table('instrument_bars')->count());
+        $this->assertEquals(24005, (float) DB::table('instrument_bars')->value('close'));
+    }
+
+    /**
+     * A re-fetch that DISAGREES is refused, not applied.
+     *
+     * This service previously upserted, so a restated bar silently replaced the stored one and no
+     * record survived that the two ever differed — last-write-wins dressed up as "correcting a
+     * forming bar". It cannot distinguish a genuine restatement from a provider regression.
+     *
+     * KNOWN CONSEQUENCE: a bar first seen while still forming now stays partial, because its later
+     * complete version conflicts. Fixing that needs a bounded restatement rule written to
+     * `revision` (a recorded correction, not a silent one) — an approved rule, not a storage
+     * default. Until then the store prefers a stale-but-attested bar over an unattributable one.
+     */
+    public function test_a_conflicting_re_fetch_is_refused_and_the_stored_bar_survives(): void
     {
         $this->fakeCandles([['2026-07-27T09:15:00+05:30', 24000, 24010, 23990, 24005, 100]]);
         app(InstrumentBarSync::class)->sync(CarbonImmutable::parse('2026-07-27 10:00', 'UTC'));
 
-        // The same minute comes back with a higher close — a bar that was still forming.
         $this->fakeCandles([['2026-07-27T09:15:00+05:30', 24000, 24050, 23990, 24045, 180]]);
         app(InstrumentBarSync::class)->sync(CarbonImmutable::parse('2026-07-27 10:00', 'UTC'));
 
         $this->assertSame(1, DB::table('instrument_bars')->count());
         $row = DB::table('instrument_bars')->first();
-        $this->assertEquals(24045, (float) $row->close);
-        $this->assertSame(180, (int) $row->volume);
+        $this->assertEquals(24005, (float) $row->close, 'the attested bar must not be overwritten');
+        $this->assertSame(100, (int) $row->volume);
     }
 
     /** Policy drives selection: an instrument outside the policy's scope is not synced. */

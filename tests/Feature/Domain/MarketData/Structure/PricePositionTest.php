@@ -99,7 +99,7 @@ class PricePositionTest extends TestCase
         $this->candle(100.0);
         $this->zone('h1-fvg', 'imbalance.fvg', 96.0, 98.0, 'bullish', 'h1');
 
-        $r = app(PriceStructureReadModel::class)->for('TPOS', '15m');
+        $r = app(PriceStructureReadModel::class)->for('TPOS', 'm15');
 
         $this->assertNull($r->nearestDemand);
     }
@@ -111,8 +111,8 @@ class PricePositionTest extends TestCase
         $this->zone('m15-d', 'imbalance.fvg', 96.0, 98.0, 'bullish', 'm15');
         $this->zone('h1-d', 'orderflow.order_block', 90.0, 92.0, 'bullish', 'h1');
 
-        $m15 = app(PriceStructureReadModel::class)->for('TPOS', '15m');
-        $h1 = app(PriceStructureReadModel::class)->for('TPOS', '1h');
+        $m15 = app(PriceStructureReadModel::class)->for('TPOS', 'm15');
+        $h1 = app(PriceStructureReadModel::class)->for('TPOS', 'h1');
 
         $this->assertSame('96.00 – 98.00', $m15->nearestDemand->range);   // the m15 zone
         $this->assertSame('90.00 – 92.00', $h1->nearestDemand->range);    // the h1 zone

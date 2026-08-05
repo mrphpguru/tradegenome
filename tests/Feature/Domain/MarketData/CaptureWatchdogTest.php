@@ -17,6 +17,7 @@ class CaptureWatchdogTest extends TestCase
     {
         parent::setUp();
 
+        config(['marketdata.capture.legacy_config_fallback' => true]);
         config(['marketdata.capture.underlyings' => [
             ['name' => 'NIFTY', 'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse'],
             ['name' => 'NATURALGAS', 'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx'],
@@ -32,7 +33,7 @@ class CaptureWatchdogTest extends TestCase
 
     private function watchdog(): CaptureWatchdog
     {
-        return new CaptureWatchdog(new MarketSession);
+        return new CaptureWatchdog(new MarketSession, app(\App\Domain\MarketData\ControlCenter\ActiveCollectionCatalog::class));
     }
 
     private function capture(string $underlying, string $segment, CarbonImmutable $at, string $status = 'ok', string $source = 'kotak'): void

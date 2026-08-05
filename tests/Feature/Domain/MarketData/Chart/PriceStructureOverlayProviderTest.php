@@ -34,7 +34,7 @@ class PriceStructureOverlayProviderTest extends TestCase
 
     private function context(): MarketContext
     {
-        return new MarketContext('TSTRUCT', '2026-07-24', '2026-07-22', $this->now, null, null, '15m');
+        return new MarketContext('TSTRUCT', '2026-07-24', '2026-07-22', $this->now, null, null, 'm15');
     }
 
     private function window(Timeframe $tf = Timeframe::M15): ChartWindow
@@ -140,7 +140,7 @@ class PriceStructureOverlayProviderTest extends TestCase
         $this->fact('d', 'imbalance.fvg', ['top' => 99.0, 'bottom' => 98.0], 'bullish');
         $this->fact('s', 'orderflow.order_block', ['top' => 102.0, 'bottom' => 101.0], 'bearish');
 
-        $card = app(PriceStructureReadModel::class)->for('TSTRUCT', '15m');
+        $card = app(PriceStructureReadModel::class)->for('TSTRUCT', 'm15');
         $zones = collect(app(PriceStructureOverlayProvider::class)->collect($this->context(), $this->window())->toArray()['zones'])->keyBy('id');
 
         // The chart band IS the card's zone — same numbers, no drift.
@@ -155,7 +155,7 @@ class PriceStructureOverlayProviderTest extends TestCase
         $this->levelFact('bos', 'structure.bos', 99.5, 'bullish');
         $this->levelFact('swing', 'swing.low', 96.0, null);
 
-        $card = app(PriceStructureReadModel::class)->for('TSTRUCT', '15m');
+        $card = app(PriceStructureReadModel::class)->for('TSTRUCT', 'm15');
         $out = app(PriceStructureOverlayProvider::class)->collect($this->context(), $this->window())->toArray();
 
         // The card's Structure text and the chart's shapes name the same facts.

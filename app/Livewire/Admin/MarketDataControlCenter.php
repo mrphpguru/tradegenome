@@ -4,51 +4,102 @@ namespace App\Livewire\Admin;
 
 use App\Domain\MarketData\ControlCenter\CollectionPolicyWriter;
 use App\Domain\MarketData\ControlCenter\ControlCenterReadModel;
+use App\Domain\MarketData\ControlCenter\MarketUniverseService;
 use App\Domain\MarketData\ControlCenter\PolicyChangeSet;
 use App\Domain\MarketData\ControlCenter\PolicyWarning;
 use App\Domain\MarketData\MarketServices\StorageEstimator;
+use App\Domain\MarketData\Identity\Services\PrimaryIdentityEnsurer;
+use App\Domain\MarketData\Onboard\CollectingPackagesReadModel;
+use App\Domain\MarketData\Onboard\MarketOnboardService;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /**
- * Market Data Control Center — SLICE A · OBSERVE
- * (docs/api-work/MARKET_DATA_CONTROL_CENTER.md).
+ * Market Data Control Center shell — platform meter, collecting list, advanced browser.
+ * Onboard UI lives in {@see MarketOnboardWizard} so ticks/search do not re-render this tree.
  *
- * READ-ONLY BY CONSTRUCTION. There is not a single write in this component, and that is the point
- * of shipping observation first: an operator who cannot yet see the platform's true state has no
- * basis for changing it. Controls arrive in slice B behind the write pipeline
- * (propose → estimate → confirm → audit → apply), never as bare saves.
- *
- * It answers, without a SQL client: what is registered, who supplies it, what is being collected,
- * what is deliberately off, whether it is actually arriving, and what it costs per day.
+ * @see docs/api-work/MARKET_ONBOARD_PAGE.md
+ * @see docs/api-work/MARKET_DATA_CONTROL_CENTER.md
  */
 #[Layout('components.app-layout')]
 class MarketDataControlCenter extends Component
 {
-    #[Url] public string $grain = ControlCenterReadModel::GRAIN_PRODUCT;
+    #[Url]
+    public string $grain = ControlCenterReadModel::GRAIN_PRODUCT;
 
-    #[Url] public string $search = '';
+    #[Url]
+    public string $search = '';
 
-    #[Url] public string $venue = '';
+    #[Url]
+    public string $venue = '';
 
-    #[Url] public string $kind = '';
+    #[Url]
+    public string $kind = '';
 
-    /** Expanded row, as "grain:id" — one at a time, so the list stays visible for comparison. */
-    #[Url] public string $sort = 'name';
+    #[Url]
+    public string $sort = 'name';
 
-    #[Url] public string $direction = 'asc';
+    #[Url]
+    public string $direction = 'asc';
 
     public ?string $expanded = null;
 
     public string $tab = 'providers';
 
-    /**
-     * Click a header to sort; click the same header again to reverse it. A NEW column always starts
-     * ascending — inheriting the previous column's direction is the classic way a table appears to
-     * sort wrongly on first click.
-     */
+    public bool $showAdvanced = false;
+
+    /** @var array<string, mixed>|null */
+    public ?array $proposal = null;
+
+    public string $confirmName = '';
+
+    public bool $acknowledgeBudget = false;
+
+    public string $changeReason = '';
+
+    /** Search / sort for the Currently collecting card — separate from the advanced browser. */
+    public string $collectingSearch = '';
+
+    public string $collectingSort = 'name';
+
+    public string $collectingDirection = 'asc';
+
+    /** Venue tab for the collecting list. Empty = all venues. */
+    public string $collectingVenue = '';
+
+    public function filterCollectingVenue(string $venue): void
+    {
+        $this->collectingVenue = $this->collectingVenue === $venue ? '' : $venue;
+    }
+
+    #[On('market-onboarded')]
+    public function refreshAfterOnboard(PrimaryIdentityEnsurer $primaryIdentities): void
+    {
+        // Heal TG identities / parent links HERE rather than in render(): healing is a write, and a
+        // write on every GET made simply viewing the page mutate provider_instrument_map. An onboard
+        // is the only thing that can create an unlinked contract, so this is where it belongs.
+        $primaryIdentities->healFamilyLinks();
+    }
+
+    public function sortCollectingBy(string $column): void
+    {
+        if (! in_array($column, CollectingPackagesReadModel::SORTABLE, true)) {
+            return;
+        }
+
+        [$this->collectingSort, $this->collectingDirection] = $column === $this->collectingSort
+            ? [$column, $this->collectingDirection === 'asc' ? 'desc' : 'asc']
+            : [$column, 'asc'];
+    }
+
+    public function clearCollectingSearch(): void
+    {
+        $this->collectingSearch = '';
+    }
+
     public function sortBy(string $column): void
     {
         if (! in_array($column, ControlCenterReadModel::SORTABLE, true)) {
@@ -59,21 +110,6 @@ class MarketDataControlCenter extends Component
             ? [$column, $this->direction === 'asc' ? 'desc' : 'asc']
             : [$column, 'asc'];
     }
-
-    // ── Slice B · the write pipeline ───────────────────────────────────────────────────────────
-    // A proposal is held in component state UNAPPLIED. Nothing is written until confirm() runs, so
-    // an operator can compute the consequences of a change and then walk away from it freely.
-
-    /** @var array<string, mixed>|null the current proposal, serialised for the Livewire payload */
-    public ?array $proposal = null;
-
-    /** Typed scope name, required only when a change destroys something unrecoverable. */
-    public string $confirmName = '';
-
-    /** Explicit acknowledgement, required only when a change breaches the volume budget. */
-    public bool $acknowledgeBudget = false;
-
-    public string $changeReason = '';
 
     public function setGrain(string $grain): void
     {
@@ -102,32 +138,36 @@ class MarketDataControlCenter extends Component
         $this->reset(['search', 'venue', 'kind']);
     }
 
-    /**
-     * Step 1–2 of the write pipeline: propose and estimate. Writes NOTHING — it computes what would
-     * happen and hands it back for the operator to look at. This is the whole difference between a
-     * control plane and a form.
-     */
     public function proposeToggle(string $scopeType, int $scopeId, string $factType, bool $enable, CollectionPolicyWriter $writer): void
     {
         $set = $writer->propose($scopeType, $scopeId, [
             $factType => ['is_active' => $enable],
         ]);
 
-        $this->proposal = $set->isEmpty() ? null : $this->serialise($set);
-        $this->confirmName = '';
-        $this->acknowledgeBudget = false;
+        $this->setProposal($set);
         $this->changeReason = '';
     }
 
     public function proposeCadence(string $scopeType, int $scopeId, string $factType, int $cadence, CollectionPolicyWriter $writer): void
     {
-        $set = $writer->propose($scopeType, $scopeId, [
+        $this->setProposal($writer->propose($scopeType, $scopeId, [
             $factType => ['cadence_seconds' => max(1, $cadence)],
-        ]);
+        ]));
+    }
 
+    /**
+     * The confirm panel renders inside the advanced partial, so a proposal raised while that
+     * section is collapsed would be invisible and unconfirmable — force it open.
+     */
+    private function setProposal(PolicyChangeSet $set): void
+    {
         $this->proposal = $set->isEmpty() ? null : $this->serialise($set);
         $this->confirmName = '';
         $this->acknowledgeBudget = false;
+
+        if ($this->proposal !== null) {
+            $this->showAdvanced = true;
+        }
     }
 
     public function discardProposal(): void
@@ -135,11 +175,6 @@ class MarketDataControlCenter extends Component
         $this->reset(['proposal', 'confirmName', 'acknowledgeBudget', 'changeReason']);
     }
 
-    /**
-     * Steps 4–6: confirm, audit, apply. The proposal is RE-COMPUTED from current state rather than
-     * trusted from the payload — the world may have moved since it was rendered, and a stale
-     * estimate is exactly what an operator must not be allowed to act on.
-     */
     public function confirm(CollectionPolicyWriter $writer): void
     {
         if ($this->proposal === null) {
@@ -183,7 +218,6 @@ class MarketDataControlCenter extends Component
         session()->flash('status', 'Applied — '.$set->summary());
     }
 
-    /** Restores a previous state as a new audited change; the trail is append-only. */
     public function revertChange(int $changeId, CollectionPolicyWriter $writer): void
     {
         try {
@@ -197,7 +231,6 @@ class MarketDataControlCenter extends Component
     /** @return array<string, mixed> */
     private function serialise(PolicyChangeSet $set): array
     {
-        // `desired` is kept so confirm() can recompute rather than replay a stale estimate.
         $desired = [];
         foreach ($set->changes as $change) {
             $desired[$change['fact_type']] = ['is_active' => (bool) $change['after']['is_active']]
@@ -225,21 +258,106 @@ class MarketDataControlCenter extends Component
         ];
     }
 
-    public function render(ControlCenterReadModel $readModel, StorageEstimator $estimator)
+    public function toggleMarket(int $assetId, bool $enable, MarketUniverseService $universe): void
     {
-        $rows = $readModel->rows($this->grain, [
-            'search' => $this->search,
-            'venue' => $this->venue,
-            'kind' => $this->kind,
-        ], $this->sort, $this->direction);
+        $n = $universe->setMarketCollecting(
+            $assetId,
+            $enable,
+            (int) auth()->id(),
+            $enable ? 'Market collection ON (control center)' : 'Market collection OFF (control center)',
+        );
+
+        session()->flash(
+            'status',
+            $enable
+                ? "Market collection enabled ({$n} policies)."
+                : "Market collection stopped ({$n} policies). Identities and history kept.",
+        );
+    }
+
+    public function seedUniverseFromConfig(MarketUniverseService $universe): void
+    {
+        $counts = $universe->seedFromCaptureConfig();
+        session()->flash(
+            'status',
+            sprintf(
+                'Seeded option_chain policies: created=%d updated=%d enabled=%d disabled=%d',
+                $counts['created'], $counts['updated'], $counts['enabled'], $counts['disabled'],
+            ),
+        );
+    }
+
+    public function stopPackage(int $policyId, MarketOnboardService $onboard): void
+    {
+        $onboard->setPackageCollecting($policyId, false, (int) auth()->id());
+        session()->flash('status', 'Stopped collecting. History and identities kept.');
+    }
+
+    public function resumePackage(int $policyId, MarketOnboardService $onboard): void
+    {
+        $onboard->setPackageCollecting($policyId, true, (int) auth()->id());
+        session()->flash('status', 'Resumed collecting.');
+    }
+
+    /** Hand an already-collecting instrument to the wizard, which doubles as the editor. */
+    public function editInstrument(string $symbol, string $venue): void
+    {
+        $this->dispatch('edit-instrument', symbol: $symbol, venue: $venue);
+    }
+
+    public function render(
+        ControlCenterReadModel $readModel,
+        StorageEstimator $estimator,
+        CollectingPackagesReadModel $collecting,
+    ) {
+        $rows = $this->showAdvanced
+            ? $readModel->rows($this->grain, [
+                'search' => $this->search,
+                'venue' => $this->venue,
+                'kind' => $this->kind,
+            ], $this->sort, $this->direction)
+            : collect();
+
+        $collectingRows = $collecting->rows(
+            $this->collectingSearch,
+            $this->collectingSort,
+            $this->collectingDirection,
+        );
+
+        // Venue tabs are derived from what is actually collecting, so a venue appears the moment
+        // its first instrument is onboarded and disappears when the last one goes. Counts come from
+        // the UNFILTERED set — a tab that always showed its own filtered count would read "1" for
+        // every venue and tell the operator nothing.
+        $collectingVenues = [];
+        foreach ($collectingRows as $row) {
+            $venueCode = $row['venue'] !== '' ? $row['venue'] : '—';
+            $collectingVenues[$venueCode] = ($collectingVenues[$venueCode] ?? 0) + 1;
+        }
+        ksort($collectingVenues);
+
+        if ($this->collectingVenue !== '') {
+            $collectingRows = array_values(array_filter(
+                $collectingRows,
+                fn (array $row) => ($row['venue'] !== '' ? $row['venue'] : '—') === $this->collectingVenue,
+            ));
+        }
 
         return view('livewire.admin.market-data-control-center', [
             'rows' => $rows,
-            'venues' => DB::table('exchanges')->orderBy('code')->pluck('code'),
-            'kinds' => DB::table('products')->distinct()->orderBy('kind')->pluck('kind'),
+            'collectingRows' => $collectingRows,
+            'collectingVenues' => $collectingVenues,
+            'markets' => $this->showAdvanced ? $readModel->marketUniverseRows() : collect(),
+            'venues' => $this->showAdvanced
+                ? DB::table('exchanges')->orderBy('code')->pluck('code')
+                : collect(),
+            'kinds' => $this->showAdvanced
+                ? DB::table('products')->distinct()->orderBy('kind')->pluck('kind')
+                : collect(),
             'platform' => $estimator->platformTotal(),
             'budgetRows' => (int) config('marketdata.control_center.daily_row_budget', 12_000_000),
-            'detail' => $this->expanded !== null ? $this->detailFor($this->expanded) : null,
+            'detail' => $this->showAdvanced && $this->expanded !== null
+                ? $this->detailFor($this->expanded)
+                : null,
             'auditTrail' => DB::table('policy_changes as c')
                 ->leftJoin('users as u', 'u.id', '=', 'c.applied_by')
                 ->orderByDesc('c.applied_at')->limit(10)
@@ -248,12 +366,7 @@ class MarketDataControlCenter extends Component
         ]);
     }
 
-    /**
-     * Detail for the expanded row. Loaded on demand rather than for every row — the table renders
-     * thousands of rows and must not pay for detail nobody opened.
-     *
-     * @return array<string, mixed>
-     */
+    /** @return array<string, mixed> */
     private function detailFor(string $key): array
     {
         [$grain, $id] = explode(':', $key) + [null, null];
@@ -277,13 +390,7 @@ class MarketDataControlCenter extends Component
         ];
     }
 
-    /**
-     * Provider coverage for the expanded entity. `unmapped` is a first-class state, not an empty
-     * row: it means the provider does not list this instrument, which is a market fact rather than
-     * a failure — and the distinction is what stops an operator hunting a bug that isn't one.
-     *
-     * @return array<int, array<string, mixed>>
-     */
+    /** @return array<int, array<string, mixed>> */
     private function providerRows(array $instrumentIds): array
     {
         $known = DB::table('provider_capabilities')->distinct()->pluck('provider');

@@ -12,6 +12,13 @@ class SyncLiveCandlesCommandTest extends TestCase
 {
     use RefreshDatabase;
 
+    /** Exercises the RETIRED legacy market_candles pipeline; opt in explicitly so it stays covered. */
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['marketdata.legacy_candle_writes_enabled' => true]);
+    }
+
     public function test_syncs_india_vix_alongside_the_other_watch_instruments(): void
     {
         config(['brokerfeed.smartapi.totp_secret' => 'JBSWY3DPEHPK3PXP']);

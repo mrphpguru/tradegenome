@@ -29,7 +29,7 @@ final readonly class MarketContext
         // selected on the chart. Orthogonal to the chain expiry/capture above — chain cards ignore it,
         // candle/structure cards (Price Structure, Chart) bind their execution fields to it. Default
         // is the decision timeframe; the chart's selection overrides it for the whole page.
-        public string $timeframe = '15m',
+        public string $timeframe = 'm15',
     ) {}
 
     /** Same instrument/expiry/capture, a different page timeframe. Cheap — no re-resolution. */

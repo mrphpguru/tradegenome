@@ -24,9 +24,9 @@ class InstrumentIdentityTest extends TestCase
 
     public function test_canonical_key_shapes_per_kind(): void
     {
-        $this->assertSame('NSE_IDX|NIFTY|spot', $this->registry->canonicalKey('NSE_IDX', 'NIFTY', Instrument::KIND_INDEX));
-        $this->assertSame('MCX_FUT|CRUDEOIL|continuous', $this->registry->canonicalKey('MCX_FUT', 'CRUDEOIL', Instrument::KIND_CONTINUOUS_FUTURE));
-        $this->assertSame('MCX_FUT|CRUDEOIL|2026-07-20', $this->registry->canonicalKey('MCX_FUT', 'CRUDEOIL', Instrument::KIND_FUTURE, '2026-07-20'));
+        $this->assertSame('NSE:NIFTY:INDEX', $this->registry->canonicalKey('NSE_IDX', 'NIFTY', Instrument::KIND_INDEX));
+        $this->assertSame('MCX:CRUDEOIL:CONT', $this->registry->canonicalKey('MCX_FUT', 'CRUDEOIL', Instrument::KIND_CONTINUOUS_FUTURE));
+        $this->assertSame('MCX:CRUDEOIL:FUT:20260720', $this->registry->canonicalKey('MCX_FUT', 'CRUDEOIL', Instrument::KIND_FUTURE, '2026-07-20'));
     }
 
     public function test_legacy_storage_key_maps_each_kind_to_the_candle_store(): void
@@ -36,9 +36,9 @@ class InstrumentIdentityTest extends TestCase
             'exchange_segment_id' => $segment->id, 'symbol' => 'CRUDEOIL', 'asset_class' => 'commodity',
         ]);
 
-        $index = $this->instrument($segment, null, Instrument::KIND_INDEX, 'NIFTY', 'NSE_IDX|NIFTY|spot');
-        $continuous = $this->instrument($segment, $underlying, Instrument::KIND_CONTINUOUS_FUTURE, 'CRUDEOIL!1', 'MCX_FUT|CRUDEOIL|continuous');
-        $future = $this->instrument($segment, $underlying, Instrument::KIND_FUTURE, 'CRUDEOIL20JUL26FUT', 'MCX_FUT|CRUDEOIL|2026-07-20', '2026-07-20');
+        $index = $this->instrument($segment, null, Instrument::KIND_INDEX, 'NIFTY', 'NSE:NIFTY:INDEX');
+        $continuous = $this->instrument($segment, $underlying, Instrument::KIND_CONTINUOUS_FUTURE, 'CRUDEOIL!1', 'MCX:CRUDEOIL:CONT');
+        $future = $this->instrument($segment, $underlying, Instrument::KIND_FUTURE, 'CRUDEOIL20JUL26FUT', 'MCX:CRUDEOIL:FUT:20260720', '2026-07-20');
 
         // index/spot → exact '' contract filter
         $this->assertSame(['instrument' => 'NIFTY', 'contract_expiry' => ''], $this->registry->legacyStorageKey($index->fresh()));
@@ -51,11 +51,11 @@ class InstrumentIdentityTest extends TestCase
     public function test_ensure_is_idempotent_on_canonical_key(): void
     {
         $segment = $this->segment('NSE_IDX', 'NSE');
-        $a = $this->registry->ensure('NSE_IDX|NIFTY|spot', ['exchange_segment_id' => $segment->id, 'kind' => 'index', 'symbol' => 'NIFTY']);
-        $b = $this->registry->ensure('NSE_IDX|NIFTY|spot', ['exchange_segment_id' => $segment->id, 'kind' => 'index', 'symbol' => 'NIFTY']);
+        $a = $this->registry->ensure('NSE:NIFTY:INDEX', ['exchange_segment_id' => $segment->id, 'kind' => 'index', 'symbol' => 'NIFTY']);
+        $b = $this->registry->ensure('NSE:NIFTY:INDEX', ['exchange_segment_id' => $segment->id, 'kind' => 'index', 'symbol' => 'NIFTY']);
 
         $this->assertSame($a->id, $b->id);
-        $this->assertSame(1, Instrument::where('canonical_key', 'NSE_IDX|NIFTY|spot')->count());
+        $this->assertSame(1, Instrument::where('canonical_key', 'NSE:NIFTY:INDEX')->count());
     }
 
     private function segment(string $code, string $exchangeCode): ExchangeSegment

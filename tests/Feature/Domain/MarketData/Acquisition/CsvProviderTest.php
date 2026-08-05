@@ -31,6 +31,7 @@ class CsvProviderTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['marketdata.legacy_candle_writes_enabled' => true]); // retired legacy path, tested deliberately
         $this->dir = sys_get_temp_dir().'/csvtest_'.uniqid();
         mkdir($this->dir, 0777, true);
     }

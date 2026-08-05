@@ -33,7 +33,10 @@ final class FuturesIdentityRegistrar
     /** Providers whose tokens are mapped when present. SmartAPI is the acquisition source. */
     private const PROVIDERS = ['smartapi', 'kotak', 'fyers'];
 
-    public function __construct(private readonly CanonicalKeyBuilder $keys) {}
+    public function __construct(
+        private readonly CanonicalKeyBuilder $keys,
+        private readonly PrimaryIdentityEnsurer $primaryIdentities,
+    ) {}
 
     /** @return array<string, int> counts by entity, for the command's report */
     public function register(?CarbonImmutable $asOf = null, bool $dryRun = false): array
@@ -56,6 +59,7 @@ final class FuturesIdentityRegistrar
                 $venue = $this->venue($spec['venue'], $counts);
                 $schedule = $this->schedule($spec['schedule'], $venue, $counts);
                 $asset = $this->asset($spec, $counts);
+                $parent = $this->primaryIdentities->ensure($asset, $venue, $schedule, $spec['name'] ?? null);
                 $product = $this->product($spec, $venue, $schedule, $asset, $capabilities, $counts);
 
                 $contracts = $this->contractsFor($spec, $asOf, $perAsset);
@@ -66,7 +70,7 @@ final class FuturesIdentityRegistrar
                 }
 
                 foreach ($contracts as $row) {
-                    $instrument = $this->instrument($row, $spec, $product, $schedule, $asset, $counts);
+                    $instrument = $this->instrument($row, $spec, $product, $schedule, $asset, $parent->id, $counts);
                     $this->capabilities($instrument, $capabilities, $counts);
                     $this->mapProviders($instrument, $spec, $row, $counts);
                 }
@@ -259,7 +263,7 @@ final class FuturesIdentityRegistrar
 
     private function instrument(
         InstrumentMaster $row, array $spec, Product $product,
-        ExchangeSegment $schedule, Underlying $asset, array &$counts
+        ExchangeSegment $schedule, Underlying $asset, int $parentInstrumentId, array &$counts
     ): Instrument {
         $expiry = CarbonImmutable::parse($row->expiry_date)->toDateString();
         $key = $this->keys->future($spec['venue'], $spec['symbol'], $expiry);
@@ -284,6 +288,7 @@ final class FuturesIdentityRegistrar
             'display_name' => $spec['name'].' '.CarbonImmutable::parse($expiry)->format('M Y').' FUT',
             'expiry_date' => $expiry,
             'lot_size' => $row->lot_size,
+            'settles_against_instrument_id' => $parentInstrumentId,
             // tick_size is intentionally NOT copied: the scrip master reports it in an unverified
             // unit (NIFTY reads 10, BANKNIFTY 20 — plausible as paise, not confirmed). Persisting a
             // number whose unit we cannot state would be worse than leaving it null, and nothing in
@@ -368,6 +373,7 @@ final class FuturesIdentityRegistrar
                 'provider_token' => (string) $row->instrument_token,
                 'provider_symbol' => $row->symbol,
                 'provider_segment' => $row->exchange,
+                'parent_tg_id' => $this->primaryIdentities->parentTgIdForInstrument($instrument),
                 'is_active' => true,
                 'last_verified_at' => now(),
                 'updated_at' => now(),

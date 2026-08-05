@@ -5,6 +5,7 @@ namespace App\Domain\Dataset\Services;
 use App\Domain\Dataset\Enums\DataSource;
 use App\Domain\Dataset\Enums\Granularity;
 use App\Domain\Dataset\Models\MarketCandle;
+use App\Domain\MarketData\Acquisition\Services\LegacyCandleWriteGuard;
 
 /**
  * Builds a continuous front-month series for a futures underlying (Dataset Explorer,
@@ -41,6 +42,10 @@ final class ContinuousFrontMonthBuilder
             // contract_expiry is 'YYYY-MM-DD' → ascending sort = nearest expiry = front month.
             $front = $barsAtTs->sortBy('contract_expiry')->first();
 
+            // Doubly retired: this materialises a `'front'` pseudo-instrument, which the canonical
+            // architecture forbids outright. Front/continuous is a DERIVED READ MODEL over dated
+            // contracts, never a stored identity.
+            LegacyCandleWriteGuard::check('ContinuousFrontMonthBuilder');
             MarketCandle::updateOrCreate(
                 [
                     'instrument' => $instrument,

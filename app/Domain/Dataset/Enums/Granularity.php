@@ -18,6 +18,7 @@ enum Granularity: string
     case M15        = 'm15';
     case M30        = 'm30';
     case H1         = 'h1';
+    case H4         = 'h4';
     case D1         = 'd1';
     case PerCapture = 'per_capture';
     case Tick       = 'tick';
@@ -35,6 +36,7 @@ enum Granularity: string
             self::M15 => 15,
             self::M30 => 30,
             self::H1  => 60,
+            self::H4  => 240,
             default   => null,
         };
     }

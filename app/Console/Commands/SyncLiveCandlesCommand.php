@@ -6,6 +6,7 @@ use App\Domain\BrokerFeed\Providers\SmartApi\SmartApiClient;
 use App\Domain\BrokerFeed\Providers\SmartApi\SmartApiConfig;
 use App\Domain\BrokerFeed\Services\TotpGenerator;
 use App\Domain\Dataset\Models\MarketCandle;
+use App\Domain\MarketData\Acquisition\Services\LegacyCandleWriteGuard;
 use App\Domain\MarketData\Models\InstrumentMaster;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
@@ -130,6 +131,8 @@ final class SyncLiveCandlesCommand extends Command
      */
     private function persist(string $name, string $segment, string $contract, array $rows): int
     {
+        LegacyCandleWriteGuard::check('SyncLiveCandlesCommand');
+
         $new = 0;
         foreach ($rows as $r) {
             if (! is_array($r) || count($r) < 5) {

@@ -2,6 +2,7 @@
 
 namespace App\Domain\MarketData\Acquisition\Services;
 
+use App\Domain\MarketData\ControlCenter\ActiveCollectionCatalog;
 use App\Domain\MarketData\Identity\Models\Instrument;
 use App\Domain\MarketData\Providers\SmartApiQuoteProvider;
 use Carbon\CarbonImmutable;
@@ -29,7 +30,11 @@ use Illuminate\Support\Facades\Log;
  */
 final class InstrumentQuotePoll
 {
-    public function __construct(private readonly SmartApiQuoteProvider $quotes) {}
+    public function __construct(
+        private readonly SmartApiQuoteProvider $quotes,
+        /** Authorization comes from the same catalog every other lane asks. */
+        private readonly ActiveCollectionCatalog $collection,
+    ) {}
 
     /**
      * @return array{instruments: int, quotes: int, skipped: int, failed: int, observations: int}
@@ -200,8 +205,7 @@ final class InstrumentQuotePoll
     /** @return \Illuminate\Support\Collection<int, object> */
     private function policies(): \Illuminate\Support\Collection
     {
-        return DB::table('collection_policies')
-            ->where('fact_type', 'quotes')->where('is_active', true)->get();
+        return $this->collection->activePolicies(ActiveCollectionCatalog::FACT_QUOTES);
     }
 
     /** @return \Illuminate\Support\Collection<int, Instrument> */
