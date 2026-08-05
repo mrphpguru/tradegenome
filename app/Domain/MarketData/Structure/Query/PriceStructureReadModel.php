@@ -39,18 +39,23 @@ final class PriceStructureReadModel
     /** Facts that close a zone — a zone none of these point at is "open" (PD-1 §5, engine's own rule). */
     private const ZONE_CLOSE_TYPES = [FactType::ImbalanceFill, FactType::OrderflowMitigation, FactType::OrderflowInvalidation];
 
-    /** Chart timeframe value → structure-fact timeframe convention. Others have no facts (§4/§10). */
-    private const TF_MAP = ['1m' => 'm1', '15m' => 'm15', '1h' => 'h1', '4h' => 'h4', '1d' => 'd1'];
+    /**
+     * Timeframes that carry structure facts (§4/§10) — `m5` deliberately has none.
+     *
+     * This was a translation table from the chart's spelling to the fact store's. Both now use one
+     * vocabulary, so it is a membership set, not a mapping: the value passes through unchanged.
+     */
+    private const TF_WITH_FACTS = ['m1', 'm15', 'h1', 'h4', 'd1'];
 
     /** Human label for the "Viewing: …" header. */
-    private const TF_LABEL = ['1m' => '1 Minute', '5m' => '5 Minute', '15m' => '15 Minute', '1h' => '1 Hour', '4h' => '4 Hour', '1d' => 'Daily'];
+    private const TF_LABEL = ['m1' => '1 Minute', 'm5' => '5 Minute', 'm15' => '15 Minute', 'h1' => '1 Hour', 'h4' => '4 Hour', 'd1' => 'Daily'];
 
     /** @var array<string, PriceStructureRead> request-lived memo (this read model is bound scoped) */
     private array $memo = [];
 
     public function __construct(private readonly MarketContextResolver $context) {}
 
-    public function for(string $symbol, string $timeframe = '15m'): PriceStructureRead
+    public function for(string $symbol, string $timeframe = 'm15'): PriceStructureRead
     {
         return $this->memo[strtoupper(trim($symbol)).'|'.$timeframe] ??= $this->compute($symbol, $timeframe);
     }
@@ -72,7 +77,7 @@ final class PriceStructureReadModel
 
         // Everything else follows the page timeframe: the chart's selection mapped to the structure
         // convention. A timeframe with no facts (e.g. 5m) leaves the execution fields blank, honestly.
-        $detailTf = self::TF_MAP[$timeframe] ?? null;
+        $detailTf = in_array($timeframe, self::TF_WITH_FACTS, true) ? $timeframe : null;
         if ($detailTf === null) {
             return new PriceStructureRead(
                 trends: $trends,
@@ -245,7 +250,7 @@ final class PriceStructureReadModel
      */
     public function nearestZoneGeometry(string $symbol, string $timeframe): array
     {
-        $detailTf = self::TF_MAP[$timeframe] ?? null;
+        $detailTf = in_array($timeframe, self::TF_WITH_FACTS, true) ? $timeframe : null;
         if ($detailTf === null) {
             return ['demand' => null, 'supply' => null];
         }
@@ -274,7 +279,7 @@ final class PriceStructureReadModel
     public function structureGeometry(string $symbol, string $timeframe): array
     {
         $symbol = strtoupper(trim($symbol));
-        $detailTf = self::TF_MAP[$timeframe] ?? null;
+        $detailTf = in_array($timeframe, self::TF_WITH_FACTS, true) ? $timeframe : null;
         if ($detailTf === null) {
             return ['swing' => null, 'bos' => null, 'choch' => null];
         }

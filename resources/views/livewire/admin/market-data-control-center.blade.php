@@ -1,347 +1,300 @@
-{{-- Market Data Control Center · Slice A (observe). Read-only: no control renders here yet. --}}
+{{-- Market Onboard · docs/api-work/MARKET_ONBOARD_PAGE.md --}}
 @php
     use App\Domain\MarketData\MarketServices\StorageEstimator;
     $budgetPct = $budgetRows > 0 ? min(100, round($platform['rows'] / $budgetRows * 100)) : 0;
 @endphp
 
-<div class="space-y-4">
+<div class="space-y-6">
 
-    {{-- Platform bar — the budget meter is a guardrail rendered continuously, not decoration. --}}
-    <div class="rounded-xl border border-gray-200 bg-white px-5 py-4 dark:border-gray-800 dark:bg-gray-900">
-        <div class="flex flex-wrap items-center gap-x-8 gap-y-3">
-            <div>
-                <h1 class="text-lg font-semibold tracking-tight text-gray-900 dark:text-gray-100">Market Data Control Center</h1>
-                <p class="text-[11px] text-gray-500 dark:text-gray-400">Slice A · observe — configuration and health, read-only</p>
+    <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+            <p class="text-xs uppercase tracking-wide text-slate-500">System · Super admin</p>
+            <h1 class="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Market Data</h1>
+            <p class="text-sm text-slate-500">
+                Search a stock, index, or commodity, choose what to collect, and confirm. Stop anytime — history stays.
+            </p>
+        </div>
+        <div class="min-w-[240px]">
+            <div class="flex items-baseline justify-between text-xs">
+                <span class="uppercase tracking-wide text-slate-500">Projected daily volume</span>
+                <span class="font-medium tabular-nums text-slate-900">
+                    {{ StorageEstimator::humanRows($platform['rows']) }} / {{ StorageEstimator::humanRows($budgetRows) }}
+                </span>
             </div>
-
-            <div class="hidden h-9 w-px bg-gray-200 lg:block dark:bg-gray-800"></div>
-
-            <div class="min-w-[220px] flex-1">
-                <div class="flex items-baseline justify-between text-[11px]">
-                    <span class="uppercase tracking-wide text-gray-500 dark:text-gray-400">Projected daily volume</span>
-                    <span class="tabular-nums font-medium text-gray-900 dark:text-gray-100">
-                        {{ StorageEstimator::humanRows($platform['rows']) }} / {{ StorageEstimator::humanRows($budgetRows) }}
-                    </span>
-                </div>
-                <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
-                    <div @class([
-                        'h-full rounded-full transition-all',
-                        'bg-emerald-500' => $budgetPct < 60,
-                        'bg-amber-500' => $budgetPct >= 60 && $budgetPct < 85,
-                        'bg-rose-500' => $budgetPct >= 85,
-                    ]) style="width: {{ max($budgetPct, 1) }}%"></div>
-                </div>
-                <div class="mt-1 text-[11px] text-gray-400 dark:text-gray-500">
-                    {{ StorageEstimator::humanBytes($platform['bytes']) }}/day · {{ $budgetPct }}% of budget
-                </div>
-            </div>
-
-            <div class="grid grid-cols-2 gap-x-6 gap-y-1 text-[11px] sm:grid-cols-4">
-                @foreach ($platform['by_fact'] as $factType => $factRows)
-                    <div>
-                        <div class="uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ str_replace('_', ' ', $factType) }}</div>
-                        <div class="tabular-nums font-medium text-gray-900 dark:text-gray-100">{{ StorageEstimator::humanRows($factRows) }}</div>
-                    </div>
-                @endforeach
+            <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                <div @class([
+                    'h-full rounded-full transition-all',
+                    'bg-emerald-500' => $budgetPct < 60,
+                    'bg-amber-500' => $budgetPct >= 60 && $budgetPct < 85,
+                    'bg-rose-500' => $budgetPct >= 85,
+                ]) style="width: {{ max($budgetPct, 1) }}%"></div>
             </div>
         </div>
     </div>
 
     @if (session('status'))
-        <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-[12px] text-emerald-800 dark:border-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">
+        <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
             {{ session('status') }}
         </div>
     @endif
 
-    {{-- IMPACT PREVIEW — steps 2–4 of the write pipeline. A proposal is computed and shown here,
-         unapplied; it can be discarded freely. Nothing has been written at this point. --}}
-    @if ($proposal)
-        <div class="rounded-xl border-2 border-gray-900 bg-white p-5 dark:border-gray-100 dark:bg-gray-900">
-            <div class="flex items-start justify-between gap-4">
-                <div>
-                    <div class="text-[10px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Impact preview — not yet applied</div>
-                    <h2 class="mt-0.5 text-[15px] font-semibold text-gray-900 dark:text-gray-100">{{ $proposal['summary'] }}</h2>
-                </div>
-                <button type="button" wire:click="discardProposal" class="text-[11px] text-gray-500 underline hover:text-gray-900 dark:hover:text-gray-200">Discard</button>
+    <livewire:admin.market-onboard-wizard wire:key="market-onboard-wizard" />
+
+    {{-- Currently collecting --}}
+    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white" wire:key="collecting-table">
+        <div class="flex flex-wrap items-end justify-between gap-3 border-b border-slate-100 px-5 py-3">
+            <div>
+                <h2 class="text-sm font-semibold text-slate-900">Currently collecting</h2>
+                <p class="text-xs text-slate-500">Stop pauses new data only — nothing is deleted.</p>
             </div>
-
-            <dl class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
-                <div>
-                    <dt class="text-[10px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Rows/day</dt>
-                    <dd class="mt-0.5 text-[15px] font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{ $proposal['rows_delta_label'] }}</dd>
-                </div>
-                <div>
-                    <dt class="text-[10px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Storage/day</dt>
-                    <dd class="mt-0.5 text-[15px] font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{ $proposal['bytes_delta_label'] }}</dd>
-                </div>
-                <div>
-                    <dt class="text-[10px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Change</dt>
-                    <dd class="mt-0.5 text-[15px] font-semibold tabular-nums text-gray-900 dark:text-gray-100">
-                        {{ $proposal['percent_delta'] === null ? 'new' : ($proposal['percent_delta'] > 0 ? '+' : '').$proposal['percent_delta'].'%' }}
-                    </dd>
-                </div>
-                <div>
-                    <dt class="text-[10px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Policies</dt>
-                    <dd class="mt-0.5 text-[15px] font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{ count($proposal['changes']) }}</dd>
-                </div>
-            </dl>
-
-            @foreach ($proposal['warnings'] as $warning)
-                <div class="mt-3 rounded-lg border px-3 py-2 text-[11px] {{ $warning['tone'] }}">
-                    <div class="font-semibold">{{ $warning['title'] }}</div>
-                    <div class="mt-0.5 leading-snug">{{ $warning['detail'] }}</div>
-                </div>
-            @endforeach
-
-            <div class="mt-4 space-y-3 border-t border-gray-100 pt-4 dark:border-gray-800">
-                @if ($proposal['requires_typed'])
-                    <div>
-                        <label class="text-[11px] font-medium text-gray-700 dark:text-gray-300">
-                            Type <span class="font-mono text-gray-900 dark:text-gray-100">{{ $proposal['scope_label'] }}</span> to confirm permanent loss
-                        </label>
-                        <input type="text" wire:model="confirmName" class="mt-1 w-full max-w-sm rounded-lg border-gray-300 text-[12px] dark:border-gray-700 dark:bg-gray-800" />
-                        @error('confirmName') <p class="mt-1 text-[11px] text-rose-600">{{ $message }}</p> @enderror
-                    </div>
-                @endif
-
-                @if ($proposal['requires_budget'])
-                    <label class="flex items-start gap-2 text-[11px] text-gray-700 dark:text-gray-300">
-                        <input type="checkbox" wire:model="acknowledgeBudget" class="mt-0.5 rounded border-gray-300 dark:border-gray-600" />
-                        <span>I accept that this exceeds the platform's daily volume budget.</span>
-                    </label>
-                    @error('acknowledgeBudget') <p class="text-[11px] text-rose-600">{{ $message }}</p> @enderror
-                @endif
-
-                <input type="text" wire:model="changeReason" placeholder="Reason (optional, recorded in the audit trail)"
-                       class="w-full max-w-lg rounded-lg border-gray-300 text-[12px] dark:border-gray-700 dark:bg-gray-800" />
-
-                @error('proposal') <p class="text-[11px] text-rose-600">{{ $message }}</p> @enderror
-
-                <div class="flex items-center gap-2">
-                    <button type="button" wire:click="confirm" @disabled($proposal['blocked'])
-                            class="rounded-lg bg-gray-900 px-4 py-1.5 text-[12px] font-medium text-white disabled:opacity-40 dark:bg-gray-100 dark:text-gray-900">
-                        {{ $proposal['blocked'] ? 'Cannot apply' : 'Apply' }}
+            <div class="relative min-w-[220px] flex-1 sm:max-w-xs">
+                <svg class="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                     fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" stroke-linecap="round" />
+                </svg>
+                <input type="search"
+                       wire:model.live.debounce.250ms="collectingSearch"
+                       placeholder="Search instrument, package, venue…"
+                       class="w-full rounded-lg border-slate-200 bg-white py-1.5 pl-8 pr-8 text-xs placeholder:text-slate-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30" />
+                @if ($collectingSearch !== '')
+                    <button type="button" wire:click="clearCollectingSearch"
+                            class="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-slate-700"
+                            aria-label="Clear search">
+                        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path d="M18 6 6 18M6 6l12 12" stroke-linecap="round" />
+                        </svg>
                     </button>
-                    <button type="button" wire:click="discardProposal" class="rounded-lg border border-gray-300 px-4 py-1.5 text-[12px] text-gray-700 dark:border-gray-700 dark:text-gray-300">Cancel</button>
-                </div>
+                @endif
             </div>
+        </div>
+
+        {{-- Venue tabs. The list is per instrument and grows with every onboard, but an operator
+             works one exchange at a time — NSE and MCX keep different hours and different problems.
+             Counts are of the whole set, so a tab still says how much sits behind it while another
+             is selected. Hidden below two venues, where a tab strip is just noise. --}}
+        @if (count($collectingVenues) > 1)
+            <div class="mt-3 flex flex-wrap items-center gap-1.5 border-b border-slate-100 pb-2">
+                <button type="button" wire:click="filterCollectingVenue('')"
+                        @class([
+                            'rounded-full px-2.5 py-1 text-xs font-medium transition',
+                            'bg-slate-900 text-white' => $collectingVenue === '',
+                            'text-slate-600 hover:bg-slate-100' => $collectingVenue !== '',
+                        ])>
+                    All <span class="ml-1 opacity-60">{{ array_sum($collectingVenues) }}</span>
+                </button>
+                @foreach ($collectingVenues as $venueCode => $venueCount)
+                    <button type="button" wire:click="filterCollectingVenue(@js($venueCode))"
+                            @class([
+                                'rounded-full px-2.5 py-1 text-xs font-medium transition',
+                                'bg-slate-900 text-white' => $collectingVenue === $venueCode,
+                                'text-slate-600 hover:bg-slate-100' => $collectingVenue !== $venueCode,
+                            ])>
+                        {{ $venueCode }} <span class="ml-1 opacity-60">{{ $venueCount }}</span>
+                    </button>
+                @endforeach
+            </div>
+        @endif
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-left text-sm">
+                <thead class="bg-slate-50/60 text-xs uppercase tracking-wider text-slate-500">
+                    <tr>
+                        @foreach ([
+                            'tg_id' => 'TG ID',
+                            'name' => 'Instrument',
+                            'market_type' => 'Type',
+                            'packages' => 'Packages',
+                            'status' => 'Status',
+                        ] as $column => $label)
+                            <th class="{{ $column === 'name' ? 'px-5' : 'px-3' }} py-2.5 font-semibold">
+                                <button type="button" wire:click="sortCollectingBy('{{ $column }}')"
+                                        class="inline-flex items-center gap-1 transition hover:text-slate-800">
+                                    {{ $label }}
+                                    @if ($collectingSort === $column)
+                                        <span class="text-[10px] text-primary-600" aria-hidden="true">
+                                            {{ $collectingDirection === 'asc' ? '↑' : '↓' }}
+                                        </span>
+                                    @endif
+                                </button>
+                            </th>
+                        @endforeach
+                        <th class="px-5 py-2.5 text-right font-semibold">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    @forelse ($collectingRows as $row)
+                        <tr class="align-top hover:bg-slate-50/60" wire:key="inst-{{ $row['key'] }}">
+                            <td class="px-3 py-3 font-mono text-xs tabular-nums text-slate-600">
+                                {{ $row['tg_id'] ?? '—' }}
+                            </td>
+                            <td class="px-5 py-3">
+                                <div class="font-medium text-slate-900">{{ $row['name'] }}</div>
+                                <div class="text-[11px] text-slate-400">
+                                    <span class="font-mono">{{ $row['symbol'] }}</span>@if($row['venue']) · {{ $row['venue'] }}@endif
+                                </div>
+                                {{-- Which API carries this name, under which broker id. A provider that
+                                     carries nothing is still listed: "TwelveData — no" is an answer. --}}
+                                <dl class="mt-1.5 space-y-0.5 text-[11px] leading-snug">
+                                    @foreach ($row['providers'] as $provider)
+                                        <div class="flex items-baseline gap-1.5" wire:key="prov-{{ $row['key'] }}-{{ $provider['provider'] }}">
+                                            <dt class="text-slate-500">{{ $provider['label'] }}</dt>
+                                            <dd class="flex items-baseline gap-1.5">
+                                                @if ($provider['token'])
+                                                    <span class="font-mono text-slate-700">{{ $provider['token'] }}</span>
+                                                @elseif ($provider['role'] === \App\Domain\MarketData\Onboard\ProviderResponsibilityResolver::ROLE_OTHER_LANE)
+                                                    <span class="text-slate-300">—</span>
+                                                @else
+                                                    {{-- Futures-only names (Silver) have no EQ cash id — never invent one from legs. --}}
+                                                    <span class="text-slate-400">No Cash</span>
+                                                @endif
+
+                                                @if ($provider['facts'])
+                                                    <span class="text-emerald-600">{{ implode(', ', $provider['facts']) }}</span>
+                                                @else
+                                                    <span @class([
+                                                        'text-amber-600' => $provider['role'] === \App\Domain\MarketData\Onboard\ProviderResponsibilityResolver::ROLE_UNAVAILABLE,
+                                                        'text-slate-400' => $provider['role'] !== \App\Domain\MarketData\Onboard\ProviderResponsibilityResolver::ROLE_UNAVAILABLE,
+                                                    ]) @if ($provider['note']) title="{{ $provider['note'] }}" @endif>{{ $provider['role'] }}</span>
+                                                @endif
+                                            </dd>
+                                        </div>
+                                    @endforeach
+                                </dl>
+                            </td>
+                            <td class="px-3 py-3 text-slate-500">{{ $row['market_type'] }}</td>
+                            <td class="px-3 py-3">
+                                <ul class="space-y-1.5">
+                                    @foreach ($row['packages'] as $pkg)
+                                        <li class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"
+                                            wire:key="pkg-{{ $pkg['policy_id'] }}">
+                                            <span @class([
+                                                'h-1.5 w-1.5 shrink-0 translate-y-[-1px] rounded-full',
+                                                'bg-emerald-500' => $pkg['on'],
+                                                'bg-slate-300' => ! $pkg['on'],
+                                            ])></span>
+                                            <span @class([
+                                                'text-slate-700' => $pkg['on'],
+                                                'text-slate-400 line-through' => ! $pkg['on'],
+                                            ])>{{ $pkg['package'] }}</span>
+                                            <span class="text-[11px] text-slate-400">
+                                                {{ $pkg['fact'] }}@if($pkg['detail']) · {{ $pkg['detail'] }}@endif
+                                            </span>
+                                            {{-- An ON switch with no provider behind it collects nothing
+                                                 while looking healthy, so say so on the line itself. --}}
+                                            @if ($pkg['instrument_ids'] !== [])
+                                                <span class="font-mono text-[11px] text-slate-500">
+                                                    @foreach ($pkg['instrument_ids'] as $i => $tg)
+                                                        @if ($i > 0)<span class="text-slate-300"> · </span>@endif
+                                                        <span title="TradeGenome instruments.id{{ $tg['label'] ? ' · '.$tg['label'] : '' }}">#{{ $tg['id'] }}@if($tg['label']) <span class="font-sans text-slate-400">{{ $tg['label'] }}</span>@endif</span>
+                                                    @endforeach
+                                                </span>
+                                            @endif
+                                            @if ($pkg['collected_by'] === \App\Domain\MarketData\Onboard\ProviderResponsibilityResolver::OWNER_DERIVED)
+                                                <span class="text-[11px] text-slate-500" title="Rolled from the dated contracts above — no provider fetches this series">derived from dated contracts</span>
+                                            @elseif ($pkg['collected_by'])
+                                                <span class="text-[11px] text-slate-500">via {{ $pkg['collected_by'] }}</span>
+                                            @elseif ($pkg['on'])
+                                                <span class="rounded bg-amber-50 px-1 text-[11px] font-medium text-amber-700">no provider</span>
+                                            @endif
+                                            @if ($pkg['provider_ids'] !== [])
+                                                <span class="font-mono text-[11px] text-slate-600">
+                                                    @foreach ($pkg['provider_ids'] as $i => $id)
+                                                        @if ($i > 0)<span class="text-slate-300"> · </span>@endif
+                                                        <span title="{{ $id['label'] }}">{{ $id['token'] }}@if($id['label']) <span class="font-sans text-slate-400">{{ $id['label'] }}</span>@endif</span>
+                                                    @endforeach
+                                                </span>
+                                            @endif
+                                            @if ($pkg['on'])
+                                                <button type="button" wire:click="stopPackage({{ $pkg['policy_id'] }})"
+                                                        wire:confirm="Stop collecting? History will be kept."
+                                                        class="text-[11px] font-medium text-rose-600 hover:underline">Stop</button>
+                                            @else
+                                                <button type="button" wire:click="resumePackage({{ $pkg['policy_id'] }})"
+                                                        class="text-[11px] font-medium text-primary-600 hover:underline">Resume</button>
+                                            @endif
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            </td>
+                            <td class="px-3 py-3">
+                                @php
+                                    // The pill counts PACKAGES, not instruments — "3/4 on" was read as
+                                    // "3 of 4 contracts", so spell it out on hover with the actual names.
+                                    $onNames = collect($row['packages'])->where('on', true)->pluck('package')->all();
+                                    $offNames = collect($row['packages'])->where('on', false)->pluck('package')->all();
+                                    $pillTitle = $row['on_count'].' of '.$row['total'].' data packages collecting for '.$row['name']."\n"
+                                        .($onNames !== [] ? "\nCollecting:\n  · ".implode("\n  · ", $onNames) : '')
+                                        .($offNames !== [] ? "\n\nStopped:\n  · ".implode("\n  · ", $offNames) : '');
+                                @endphp
+                                @if ($row['status'] === 'ON')
+                                    <span title="{{ $pillTitle }}" class="inline-flex cursor-help items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
+                                        <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>All {{ $row['total'] }} on
+                                    </span>
+                                @elseif ($row['status'] === 'Partly on')
+                                    <span title="{{ $pillTitle }}" class="inline-flex cursor-help items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">
+                                        <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>{{ $row['on_count'] }} of {{ $row['total'] }} on
+                                    </span>
+                                @else
+                                    <span title="{{ $pillTitle }}" class="inline-flex cursor-help items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-500">
+                                        <span class="h-1.5 w-1.5 rounded-full bg-slate-300"></span>All {{ $row['total'] }} off
+                                    </span>
+                                @endif
+                                <span class="mt-0.5 block text-[10px] text-slate-400">packages</span>
+                            </td>
+                            <td class="px-5 py-3 text-right">
+                                <button type="button"
+                                        wire:click="editInstrument(@js($row['symbol']), @js($row['venue']))"
+                                        class="text-xs font-medium text-primary-600 hover:underline">Edit</button>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6" class="px-5 py-10 text-center text-sm text-slate-500">
+                                @if ($collectingVenue !== '')
+                                    Nothing collecting on {{ $collectingVenue }}@if ($collectingSearch !== '') matching “{{ $collectingSearch }}”@endif.
+                                    <button type="button" wire:click="filterCollectingVenue(@js($collectingVenue))"
+                                            class="ml-1 font-medium text-primary-600 hover:underline">Show all venues</button>
+                                @elseif ($collectingSearch !== '')
+                                    Nothing matches “{{ $collectingSearch }}”.
+                                    <button type="button" wire:click="clearCollectingSearch"
+                                            class="ml-1 font-medium text-primary-600 hover:underline">Clear search</button>
+                                @else
+                                    Nothing collecting yet. Search above to onboard ACC, Nifty IT, CRUDEOIL, …
+                                @endif
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+        @if (($collectingSearch !== '' || $collectingVenue !== '') && count($collectingRows) > 0)
+            <div class="border-t border-slate-100 px-5 py-2 text-[11px] text-slate-400">
+                {{ count($collectingRows) }} {{ \Illuminate\Support\Str::plural('instrument', count($collectingRows)) }}
+                @if ($collectingVenue !== '') on {{ $collectingVenue }}@endif
+            </div>
+        @endif
+    </div>
+
+    @if ($auditTrail->isNotEmpty())
+        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <div class="border-b border-slate-100 px-5 py-2.5 text-xs font-medium uppercase tracking-wide text-slate-500">Recent changes</div>
+            <ul class="divide-y divide-slate-100 text-sm">
+                @foreach ($auditTrail as $change)
+                    <li class="px-5 py-2.5 {{ $change->reverted_at ? 'opacity-50' : '' }}">
+                        <div class="text-slate-900">{{ $change->summary }}</div>
+                        <div class="text-[11px] text-slate-400">{{ $change->operator ?? 'system' }} · {{ \Carbon\CarbonImmutable::parse($change->applied_at)->diffForHumans(short: true) }}</div>
+                    </li>
+                @endforeach
+            </ul>
         </div>
     @endif
 
-    {{-- Single toolbar. The filter rail was a permanent 220px column serving three controls; folding
-         it into one row returns that width to the table, which is what an operator actually scans. --}}
-    <div class="flex flex-wrap items-center gap-2 rounded-xl border border-gray-200 bg-white p-2 dark:border-gray-800 dark:bg-gray-900">
-
-        <div class="relative min-w-[240px] flex-1">
-            <svg class="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-width="2" d="m21 21-4.35-4.35M17 11a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z"/>
-            </svg>
-            <input type="search" wire:model.live.debounce.300ms="search"
-                   placeholder="Search asset, product, instrument or token…"
-                   class="h-8 w-full rounded-lg border-gray-200 pl-8 text-[12px] placeholder:text-gray-400 dark:border-gray-700 dark:bg-gray-800" />
-        </div>
-
-        {{-- Segmented control, not tabs: these are mutually exclusive views of the same data. --}}
-        <div class="flex rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800" role="group" aria-label="Grain">
-            @foreach (['asset' => 'Asset', 'product' => 'Product', 'instrument' => 'Instrument'] as $value => $label)
-                <button type="button" wire:click="setGrain('{{ $value }}')"
-                        title="{{ $value === 'product' ? 'Collection policy is written at product level' : ucfirst($value).' view' }}"
-                        @class([
-                            'rounded-md px-2.5 py-1 text-[11px] font-medium transition',
-                            'bg-white text-gray-900 shadow-sm dark:bg-gray-900 dark:text-gray-100' => $grain === $value,
-                            'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200' => $grain !== $value,
-                        ])>{{ $label }}</button>
-            @endforeach
-        </div>
-
-        <select wire:model.live="venue" class="h-8 rounded-lg border-gray-200 py-0 pr-7 text-[11px] dark:border-gray-700 dark:bg-gray-800">
-            <option value="">All venues</option>
-            @foreach ($venues as $code)<option value="{{ $code }}">{{ $code }}</option>@endforeach
-        </select>
-
-        <select wire:model.live="kind" class="h-8 rounded-lg border-gray-200 py-0 pr-7 text-[11px] dark:border-gray-700 dark:bg-gray-800">
-            <option value="">All kinds</option>
-            @foreach ($kinds as $value)<option value="{{ $value }}">{{ $value }}</option>@endforeach
-        </select>
-
-        @if ($search !== '' || $venue !== '' || $kind !== '')
-            <button type="button" wire:click="clearFilters" title="Clear filters"
-                    class="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-400 transition hover:text-gray-900 dark:border-gray-700 dark:hover:text-gray-200">
-                <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-width="2" d="M6 18 18 6M6 6l12 12"/></svg>
-            </button>
-        @endif
-
-        <div class="ml-auto flex items-center gap-3 pr-1 text-[11px] text-gray-400 dark:text-gray-500">
-            {{-- Legend inline and compact; it was a whole rail section for four lines of key. --}}
-            <span class="hidden items-center gap-2.5 xl:flex">
-                <span class="flex items-center gap-1" title="Arriving now"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>live</span>
-                <span class="flex items-center gap-1" title="Configured but stale"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>stale</span>
-                <span class="flex items-center gap-1" title="Never collected"><span class="h-1.5 w-1.5 rounded-full bg-gray-300 dark:bg-gray-600"></span>none</span>
-                <span title="Loss is permanent — cannot be backfilled" class="text-amber-600 dark:text-amber-500">⚠ permanent</span>
-            </span>
-            <span class="tabular-nums">{{ $rows->count() }} {{ Str::plural($grain, $rows->count()) }}</span>
-        </div>
+    <div class="rounded-xl border border-dashed border-slate-300 px-5 py-3">
+        <button type="button" wire:click="$toggle('showAdvanced')" class="text-xs font-medium text-slate-600 underline hover:text-slate-900">
+            {{ $showAdvanced ? 'Hide advanced' : 'Show advanced (option universe seed, Asset/Product/Instrument browser)' }}
+        </button>
     </div>
 
-    <div class="grid gap-4">
-        <section class="min-w-0 space-y-3">
-
-            <div class="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
-                <table class="w-full text-left text-[12px]">
-                    @php
-                        // column key => [label, alignment, first-cell padding]
-                        $columns = [
-                            'name'      => ['Entity',      'text-left',  'px-4'],
-                            'kind'      => ['Kind',        'text-left',  'px-3'],
-                            'venue'     => ['Venue',       'text-left',  'px-3'],
-                            'health'    => ['Health',      'text-left',  'px-3'],
-                            'providers' => ['Providers',   'text-left',  'px-3'],
-                            'facts'     => ['Facts',       'text-left',  'px-3'],
-                            'rows'      => ['Rows/day',    'text-right', 'px-3'],
-                            'storage'   => ['Storage/day', 'text-right', 'px-4'],
-                        ];
-                    @endphp
-                    <thead class="border-b border-gray-200 bg-gray-50 text-[10px] uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:bg-gray-800/50 dark:text-gray-400">
-                        <tr>
-                            @foreach ($columns as $column => [$label, $align, $pad])
-                                <th class="{{ $pad }} py-2 font-medium {{ $align }}">
-                                    <button type="button" wire:click="sortBy('{{ $column }}')"
-                                            class="group inline-flex items-center gap-1 uppercase tracking-wide transition hover:text-gray-900 dark:hover:text-gray-200
-                                                   {{ $sort === $column ? 'text-gray-900 dark:text-gray-100' : '' }}
-                                                   {{ $align === 'text-right' ? 'flex-row-reverse' : '' }}">
-                                        {{ $label }}
-                                        @if ($sort === $column)
-                                            {{-- Active direction, always shown --}}
-                                            <svg class="h-3 w-3 {{ $direction === 'desc' ? 'rotate-180' : '' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path stroke-linecap="round" stroke-width="2.5" d="m6 15 6-6 6 6"/>
-                                            </svg>
-                                        @else
-                                            {{-- Affordance on hover only, so eight arrows do not compete with the data --}}
-                                            <svg class="h-3 w-3 opacity-0 transition group-hover:opacity-40" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path stroke-linecap="round" stroke-width="2.5" d="m6 15 6-6 6 6"/>
-                                            </svg>
-                                        @endif
-                                    </button>
-                                </th>
-                            @endforeach
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
-                        @forelse ($rows as $row)
-                            @php $key = $row->grain.':'.$row->id; @endphp
-                            <tr wire:key="row-{{ $key }}" wire:click="toggle('{{ $key }}')" @class([
-                                'cursor-pointer transition hover:bg-gray-50 dark:hover:bg-gray-800/50',
-                                'bg-gray-50 dark:bg-gray-800/50' => $expanded === $key,
-                            ])>
-                                <td class="px-4 py-2.5">
-                                    <div class="font-medium text-gray-900 dark:text-gray-100">{{ $row->name }}</div>
-                                    <div class="text-[10px] tabular-nums text-gray-400 dark:text-gray-500">
-                                        {{ $row->reference }}
-                                        @if ($row->grain !== 'instrument') · {{ $row->instrumentCount }} contracts @endif
-                                        @if ($row->expiringSoon()) <span class="text-amber-600 dark:text-amber-500">· expires {{ $row->expiresOn->diffForHumans() }}</span> @endif
-                                    </div>
-                                </td>
-                                <td class="px-3 py-2.5 uppercase text-gray-500 dark:text-gray-400">{{ $row->kind }}</td>
-                                <td class="px-3 py-2.5 text-gray-500 dark:text-gray-400">{{ $row->venue ?: '—' }}</td>
-                                <td class="px-3 py-2.5">
-                                    @if ($row->health)
-                                        <span class="inline-flex items-center gap-1.5 text-gray-600 dark:text-gray-300">
-                                            <span class="h-1.5 w-1.5 rounded-full {{ $row->health->dotClass() }}"></span>
-                                            {{ $row->health->freshness() }}
-                                        </span>
-                                    @else
-                                        <span class="text-gray-300 dark:text-gray-600">—</span>
-                                    @endif
-                                </td>
-                                <td class="px-3 py-2.5">
-                                    <div class="flex gap-1">
-                                        @forelse ($row->providers as $provider)
-                                            <span title="{{ $provider->provider }}" @class([
-                                                'rounded px-1.5 py-0.5 text-[10px] font-medium uppercase',
-                                                'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400' => ($provider->mapped ?? 0) > 0,
-                                                'bg-gray-100 text-gray-400 dark:bg-gray-800 dark:text-gray-500' => ($provider->mapped ?? 0) === 0,
-                                            ])>{{ substr($provider->provider, 0, 2) }}</span>
-                                        @empty
-                                            <span class="text-gray-300 dark:text-gray-600">—</span>
-                                        @endforelse
-                                    </div>
-                                </td>
-                                <td class="px-3 py-2.5">
-                                    <div class="flex gap-1 font-mono text-[10px]">
-                                        @foreach ($row->glyphs() as $glyph)
-                                            <span @class([
-                                                'rounded px-1 py-0.5',
-                                                'bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900' => $glyph['enabled'],
-                                                'bg-gray-100 text-gray-300 dark:bg-gray-800 dark:text-gray-600' => ! $glyph['enabled'],
-                                            ])>{{ $glyph['label'] }}</span>
-                                        @endforeach
-                                    </div>
-                                </td>
-                                <td class="px-3 py-2.5 text-right tabular-nums text-gray-700 dark:text-gray-300">{{ $row->rowsLabel() }}</td>
-                                <td class="px-4 py-2.5 text-right tabular-nums text-gray-700 dark:text-gray-300">{{ $row->storageLabel() }}</td>
-                            </tr>
-
-                            @if ($expanded === $key && $detail)
-                                <tr wire:key="detail-{{ $key }}" class="bg-gray-50/60 dark:bg-gray-800/30">
-                                    <td colspan="8" class="px-4 py-4">
-                                        @include('livewire.admin.partials.control-center-detail', ['detail' => $detail, 'row' => $row, 'tab' => $tab])
-                                    </td>
-                                </tr>
-                            @endif
-                        @empty
-                            <tr>
-                                <td colspan="8" class="px-4 py-10 text-center text-gray-400 dark:text-gray-500">
-                                    Nothing matches these filters.
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-
-            <p class="text-[11px] text-gray-400 dark:text-gray-500">
-                Volume is projected from live policy, never stored — it recomputes as configuration changes.
-                @if ($grain === 'product') Collection policy is written at product level, so one row covers every contract in the series. @endif
-            </p>
-
-            {{-- AUDIT TRAIL — append-only. A revert is a new entry, never a deletion: "who turned
-                 this off and when" must survive the turning back on. --}}
-            @if ($auditTrail->isNotEmpty())
-                <div class="rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
-                    <div class="border-b border-gray-100 px-4 py-2 text-[10px] font-medium uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:text-gray-400">
-                        Recent changes
-                    </div>
-                    <table class="w-full text-left text-[11px]">
-                        <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
-                            @foreach ($auditTrail as $change)
-                                <tr @class(['opacity-50' => $change->reverted_at !== null])>
-                                    <td class="px-4 py-2">
-                                        <div class="text-gray-900 dark:text-gray-100">{{ $change->summary }}</div>
-                                        <div class="text-[10px] text-gray-400 dark:text-gray-500">
-                                            {{ $change->operator ?? 'system' }} ·
-                                            {{ \Carbon\CarbonImmutable::parse($change->applied_at)->diffForHumans(short: true) }}
-                                            @if ($change->reason) · {{ $change->reason }} @endif
-                                            @if ($change->reverted_at) · <span class="text-amber-600 dark:text-amber-500">reverted</span> @endif
-                                        </div>
-                                    </td>
-                                    <td class="px-3 py-2 text-right tabular-nums text-gray-500 dark:text-gray-400">
-                                        {{ \App\Domain\MarketData\MarketServices\StorageEstimator::humanRows($change->rows_before) }}
-                                        →
-                                        {{ \App\Domain\MarketData\MarketServices\StorageEstimator::humanRows($change->rows_after) }}
-                                    </td>
-                                    <td class="px-4 py-2 text-right">
-                                        @if ($change->reverted_at === null)
-                                            <button type="button" wire:click="revertChange({{ $change->id }})"
-                                                    wire:confirm="Restore the previous configuration? This is recorded as a new change."
-                                                    class="text-[11px] text-gray-500 underline hover:text-gray-900 dark:hover:text-gray-200">revert</button>
-                                        @endif
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @endif
-        </section>
-    </div>
+    @if ($showAdvanced)
+        @include('livewire.admin.partials.market-data-control-center-advanced')
+    @endif
 </div>

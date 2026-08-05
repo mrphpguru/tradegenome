@@ -71,7 +71,7 @@ return [
         'venues' => [
             'NSE' => ['name' => 'National Stock Exchange', 'country' => 'IN', 'timezone' => 'Asia/Kolkata', 'currency' => 'INR', 'market_group' => 'india'],
             'BSE' => ['name' => 'Bombay Stock Exchange',   'country' => 'IN', 'timezone' => 'Asia/Kolkata', 'currency' => 'INR', 'market_group' => 'india'],
-            'MCX' => ['name' => 'Multi Commodity Exchange','country' => 'IN', 'timezone' => 'Asia/Kolkata', 'currency' => 'INR', 'market_group' => 'india'],
+            'MCX' => ['name' => 'Multi Commodity Exchange', 'country' => 'IN', 'timezone' => 'Asia/Kolkata', 'currency' => 'INR', 'market_group' => 'india'],
         ],
         'schedules' => [
             'NSE_FO' => ['venue' => 'NSE', 'name' => 'NSE F&O',       'open' => '09:15', 'close' => '15:30'],
@@ -87,14 +87,68 @@ return [
         // `prospective` marks facts that cannot be acquired retroactively: a missed session is
         // permanently lost, not merely un-backfilled.
         'policies' => [
-            // Granularity is the Timeframe enum's value ('1m'), not the structure engine's 'm1'.
-            // The two conventions coexist in this codebase: market_candles/BarNormalizer use m1/m15,
-            // the Timeframe enum and the chart use 1m/15m. The new plane follows the enum, because
-            // it is the type-safe representation the acquisition seam already speaks.
-            ['fact_type' => 'bars', 'granularity' => '1m', 'cadence' => 60, 'history_days' => 30, 'prospective' => false],
+            // ONE granularity vocabulary project-wide: 'm1', 'm15', 'h1', 'd1'. The Timeframe enum
+            // used to spell these backwards ('1m'), which put two conventions in the same column
+            // and cost two silent production bugs — see the Timeframe enum's docblock.
+            ['fact_type' => 'bars', 'granularity' => 'm1', 'cadence' => 60, 'history_days' => 30, 'prospective' => false],
             ['fact_type' => 'quotes', 'granularity' => null, 'cadence' => 60, 'history_days' => null, 'prospective' => true],
         ],
         'provider_precedence' => ['smartapi', 'fyers'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Slice 01 — per-expiry futures acquisition (runtime)
+    |--------------------------------------------------------------------------
+    | Gates `futures:sync-bars` / `futures:poll-quotes` on the scheduler. Deliberately
+    | SEPARATE from marketdata.capture.enabled: SLICE-01_PER_EXPIRY_FUTURES.md §8 names
+    | "disturbing option-chain capture" as the slice's top risk, so this acquisition runs
+    | on its own switch, its own schedule slot, its own mutex — capture is untouched either
+    | way, on or off. Dormant until explicitly enabled for the §9 one-full-session DoD run.
+    */
+    'futures_acquisition' => [
+        'enabled' => (bool) env('MARKETDATA_FUTURES_ACQUISITION_ENABLED', false),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Legacy candle pipeline — RETIRED
+    |--------------------------------------------------------------------------
+    | `instrument_bars` is the permanent bar fact store. Everything that writes the
+    | legacy `market_candles` table is development-era and retired: it carries a second,
+    | drifting timestamp, a 'front' pseudo-instrument identity the architecture forbids,
+    | and series no collection_policy authorises.
+    |
+    | Both flags default OFF and must stay off in production. `writes_enabled` is not a
+    | feature toggle — it is an escape hatch for archive/restore and read-only forensics.
+    | Enabling either re-arms a path that is known to produce malformed rows.
+    |
+    | @see docs/api-work/11_CLEAN_DATA_RESET_PLAN.md
+    */
+    'legacy_candle_writes_enabled' => (bool) env('MARKETDATA_LEGACY_CANDLE_WRITES', false),
+    'legacy_candle_pipeline_enabled' => (bool) env('MARKETDATA_LEGACY_CANDLE_PIPELINE', false),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Provider roster — who an operator expects to see named
+    |--------------------------------------------------------------------------
+    | Display list for the onboard page's per-instrument provider breakdown. It is
+    | deliberately wider than `provider_capabilities`: a provider that serves NOTHING
+    | for an instrument must still be named, because "TwelveData is not collecting
+    | Reliance" is an answer, and an absent row reads as an unasked question.
+    |
+    | `lane` records which pipeline a provider belongs to. `collection` providers are
+    | governed by `collection_policies` + `provider_instrument_map`; anything else runs
+    | its own acquisition path and can never own a package here, however capable it is.
+    */
+    'provider_roster' => [
+        ['provider' => 'kotak', 'label' => 'Kotak Neo', 'lane' => 'collection'],
+        ['provider' => 'smartapi', 'label' => 'SmartAPI', 'lane' => 'collection'],
+        ['provider' => 'fyers', 'label' => 'Fyers', 'lane' => 'collection'],
+        ['provider' => 'bhavcopy', 'label' => 'Bhavcopy', 'lane' => 'collection'],
+        // Forex/FX only (ForexCandleSync → forex_candles, plus the USD-INR and DXY tiles).
+        // It holds no instrument tokens on this plane, so it reports "no" against equities.
+        ['provider' => 'twelvedata', 'label' => 'TwelveData', 'lane' => 'forex'],
     ],
 
     /*
@@ -165,6 +219,12 @@ return [
         'enabled' => env('MARKETDATA_CAPTURE_ENABLED', false),
         'chunk_size' => env('MARKETDATA_CAPTURE_CHUNK', 50), // legs per sidecar /quotes call
 
+        // TEMPORARY pre-seed compatibility only. When true AND there are ZERO option_chain
+        // policy rows, runtime may read config underlyings. The moment any option_chain policy
+        // row exists (even all inactive), policies alone decide collection — zero active = zero
+        // collection, never a silent return to config. Retire: seed policies, set false, remove.
+        'legacy_config_fallback' => (bool) env('MARKETDATA_CAPTURE_LEGACY_CONFIG_FALLBACK', false),
+
         // Fault isolation for a large chain: after the first /quotes chunk has returned, this many
         // consecutive chunk timeouts are tolerated (those legs skipped, chain persisted as partial)
         // before we stop quoting the rest. A timeout on the FIRST chunk still fails over to the next
@@ -175,6 +235,25 @@ return [
         // Forward-capture cadence. The scheduler runs market:capture-chains at this rate and
         // the completeness scorer derives expected slots from it — keep them in lockstep.
         'cadence_minutes' => (int) env('MARKETDATA_CAPTURE_CADENCE_MIN', 1),
+
+        /*
+        | Which provider serves each capture session. THE single source for that assignment:
+        | the scheduler spawns one market:capture-chains run per entry, and the onboard page's
+        | responsibility resolver reads the same map to answer "who collects this chain?".
+        |
+        | Chain capture is assigned per SESSION, not per instrument, because it fetches a whole
+        | board by underlying through the chain API — it never needs a per-leg broker token. That
+        | is why an option package cannot be resolved the way a futures package is, and why this
+        | map has to exist somewhere both the scheduler and the read model can see.
+        |
+        | A session absent from this map is not captured at all.
+        */
+        'session_providers' => [
+            'nifty' => 'kotak',
+            'nse' => 'kotak',
+            'nse_sa' => 'smartapi',
+            'mcx' => 'smartapi',
+        ],
 
         // Intraday watchdog (capture:watchdog). Alerts when an OPEN market goes stale on live
         // capture, while the session is still open (intraday OI is non-backfillable). MCX is
@@ -188,21 +267,12 @@ return [
             'webhook_url' => (string) env('MARKETDATA_WATCHDOG_WEBHOOK', ''),
         ],
 
-        // Tracked underlyings. fut = [segment, instrument_type] for the ATM reference;
+        // Tracked underlyings — REFERENCE METADATA for onboard/seed only.
+        // Runtime collection is driven by collection_policies (fact_type=option_chain).
+        // After `php artisan market:seed-option-collection-policies`, this list is NOT the
+        // live master switch. Seed copies these specs into policy.selector.capture.
+        // fut = [segment, instrument_type] for the ATM reference;
         // opt = option segment; session = market-hours window key (see Services\MarketSession).
-        // MSC-0 Workstream 1 watch-list. The approved MSC-0 set is NIFTY, BANKNIFTY,
-        // FINNIFTY, MIDCPNIFTY, SENSEX, NATURALGAS; CRUDEOIL is retained additively because
-        // it is one of only two instruments with a dense validation session (2026-06-12) and
-        // capturing it is cheap — drop it if strict adherence to the six is preferred.
-        //
-        // OPTIONAL 'expiry_count' (default 1 = nearest only, the historic behaviour): capture the
-        // next N expiries for this underlying each cycle (e.g. NIFTY/SENSEX = 4 near weeklies).
-        // DORMANT for now — every underlying is at the implicit 1. Enable ONLY after a live session
-        // proves the current pipeline clean, and roll it out per the plan in
-        // docs/option-chain-int-analyst/CAPTURE_MULTI_EXPIRY.md (parallel per-instrument runs +
-        // dual-provider split), because N expiries multiply the per-run leg load ~N× and intraday OI
-        // is non-backfillable. Do NOT just bump this to 4 on the shared 'nse' run — it will overrun
-        // the 60s cadence and drop minutes.
         'underlyings' => [
             ['name' => 'NATURALGAS', 'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx'],
             ['name' => 'CRUDEOIL',   'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx'],

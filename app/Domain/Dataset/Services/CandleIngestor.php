@@ -11,6 +11,7 @@ use App\Domain\Dataset\Enums\Granularity;
 use App\Domain\Dataset\Enums\Segment;
 use App\Domain\Dataset\Models\MarketCandle;
 use App\Domain\Dataset\Providers\SmartApiHistoricalProvider;
+use App\Domain\MarketData\Acquisition\Services\LegacyCandleWriteGuard;
 use App\Domain\MarketData\Models\InstrumentMaster;
 use App\Domain\MarketData\Provider\Services\ProviderInstrumentResolver;
 use Carbon\CarbonImmutable;
@@ -66,6 +67,7 @@ final class CandleIngestor
                     $values['instrument_id'] = $instrumentId;
                 }
 
+                LegacyCandleWriteGuard::check('CandleIngestor');
                 MarketCandle::updateOrCreate(
                     [
                         'instrument' => $instrument,

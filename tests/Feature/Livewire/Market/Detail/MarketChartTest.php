@@ -43,7 +43,7 @@ class MarketChartTest extends TestCase
 
         Livewire::test(MarketChart::class, ['symbol' => 'TCHART'])
             ->assertOk()
-            ->assertSet('timeframe', '15m')
+            ->assertSet('timeframe', 'm15')
             ->assertSee('Chart')
             ->assertSeeHtml('marketDetailChart');
     }
@@ -53,9 +53,9 @@ class MarketChartTest extends TestCase
         $this->seedChart();
 
         // The chart consumes the page's timeframe (PD-1) — no selector of its own.
-        Livewire::test(MarketChart::class, ['symbol' => 'TCHART', 'timeframe' => '15m'])
-            ->dispatch('page-timeframe-changed', timeframe: '15m')
-            ->assertSet('timeframe', '15m')
+        Livewire::test(MarketChart::class, ['symbol' => 'TCHART', 'timeframe' => 'm15'])
+            ->dispatch('page-timeframe-changed', timeframe: 'm15')
+            ->assertSet('timeframe', 'm15')
             ->assertDispatched('chart-reload');
     }
 

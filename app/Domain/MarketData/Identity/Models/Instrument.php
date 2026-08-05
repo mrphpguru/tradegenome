@@ -72,6 +72,18 @@ class Instrument extends Model
         return $this->belongsTo(ExchangeSegment::class, 'exchange_segment_id');
     }
 
+    /** Family / settlement parent — TG identity for index/equity; dated future for commodity options. */
+    public function settlesAgainst(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'settles_against_instrument_id');
+    }
+
+    /** Derived contracts that point at this instrument as parent. */
+    public function settledContracts(): HasMany
+    {
+        return $this->hasMany(self::class, 'settles_against_instrument_id');
+    }
+
     public function providerMappings(): HasMany
     {
         return $this->hasMany(ProviderInstrumentMap::class);

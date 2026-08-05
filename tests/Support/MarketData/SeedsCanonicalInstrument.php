@@ -6,6 +6,7 @@ use App\Domain\MarketData\Identity\Models\Exchange;
 use App\Domain\MarketData\Identity\Models\ExchangeSegment;
 use App\Domain\MarketData\Identity\Models\Instrument;
 use App\Domain\MarketData\Identity\Models\Underlying;
+use App\Domain\MarketData\Identity\Services\CanonicalKeyBuilder;
 
 /**
  * Seeds a canonical Instrument (Exchange → ExchangeSegment → Underlying → Instrument) so a
@@ -31,11 +32,15 @@ trait SeedsCanonicalInstrument
             ['exchange_segment_id' => $segment->id, 'symbol' => $symbol],
             ['asset_class' => $assetClass],
         );
-        $tail = $kind === Instrument::KIND_CONTINUOUS_FUTURE ? 'continuous' : 'spot';
         $instSymbol = $kind === Instrument::KIND_CONTINUOUS_FUTURE ? $symbol.'!1' : $symbol;
+        $key = app(CanonicalKeyBuilder::class)->forKind(
+            app(CanonicalKeyBuilder::class)->venueFromSegment($segmentCode),
+            $symbol,
+            $kind,
+        );
 
         return Instrument::firstOrCreate(
-            ['canonical_key' => "{$segmentCode}|{$symbol}|{$tail}"],
+            ['canonical_key' => $key],
             ['underlying_id' => $underlying->id, 'exchange_segment_id' => $segment->id,
                 'kind' => $kind, 'symbol' => $instSymbol],
         );

@@ -21,6 +21,17 @@ use Tests\TestCase;
 class CandleSyncResilienceTest extends TestCase
 {
     use RefreshDatabase;
+
+    /**
+     * These tests exercise the RETIRED legacy market_candles pipeline, which LegacyCandleWriteGuard
+     * blocks by default. Opting in explicitly keeps the coverage honest: the code still exists, so
+     * it stays tested, but nothing here can pass by accident once the path is deleted.
+     */
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['marketdata.legacy_candle_writes_enabled' => true]);
+    }
     use SeedsCanonicalInstrument;
 
     private function watch(Instrument $instrument): void

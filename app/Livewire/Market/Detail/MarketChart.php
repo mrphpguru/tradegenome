@@ -25,7 +25,7 @@ class MarketChart extends Component
 {
     public string $symbol = '';
 
-    public string $timeframe = '15m';
+    public string $timeframe = 'm15';
 
     public function mount(string $symbol = '', ?string $timeframe = null): void
     {

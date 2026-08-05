@@ -66,7 +66,7 @@ class FuturesIdentityRegistrarTest extends TestCase
 
         $asset = Underlying::firstWhere('symbol', 'NIFTY');
         $product = Product::firstWhere('code', 'NIFTY_FUT');
-        $instrument = Instrument::firstWhere('canonical_key', 'NSE:NIFTY:FUT:2026-07-28');
+        $instrument = Instrument::firstWhere('canonical_key', 'NSE:NIFTY:FUT:20260728');
 
         $this->assertSame('index', $asset->asset_class);
         $this->assertSame('future', $product->kind);
@@ -120,7 +120,7 @@ class FuturesIdentityRegistrarTest extends TestCase
         );
 
         // open_interest is the capability that justifies this slice polling quotes as well as bars.
-        $instrument = Instrument::firstWhere('canonical_key', 'NSE:NIFTY:FUT:2026-08-25');
+        $instrument = Instrument::firstWhere('canonical_key', 'NSE:NIFTY:FUT:20260825');
         $this->assertDatabaseHas('instrument_capabilities', [
             'instrument_id' => $instrument->id, 'capability' => 'open_interest',
         ]);
@@ -135,8 +135,8 @@ class FuturesIdentityRegistrarTest extends TestCase
 
         app(FuturesIdentityRegistrar::class)->register(CarbonImmutable::parse('2026-07-20'));
 
-        $front = Instrument::firstWhere('canonical_key', 'NSE:NIFTY:FUT:2026-07-28');
-        $next = Instrument::firstWhere('canonical_key', 'NSE:NIFTY:FUT:2026-08-25');
+        $front = Instrument::firstWhere('canonical_key', 'NSE:NIFTY:FUT:20260728');
+        $next = Instrument::firstWhere('canonical_key', 'NSE:NIFTY:FUT:20260825');
 
         $this->assertDatabaseHas('provider_instrument_map', ['instrument_id' => $front->id, 'provider' => 'smartapi', 'provider_token' => 'T1']);
         $this->assertDatabaseHas('provider_instrument_map', ['instrument_id' => $front->id, 'provider' => 'kotak', 'provider_token' => 'K1']);
@@ -156,8 +156,8 @@ class FuturesIdentityRegistrarTest extends TestCase
         // After the July expiry, the nearest three are AUG, SEP, OCT — JUL is gone.
         app(FuturesIdentityRegistrar::class)->register(CarbonImmutable::parse('2026-08-01'));
 
-        $this->assertDatabaseMissing('instruments', ['canonical_key' => 'NSE:NIFTY:FUT:2026-07-28']);
-        $this->assertDatabaseHas('instruments', ['canonical_key' => 'NSE:NIFTY:FUT:2026-10-27']);
+        $this->assertDatabaseMissing('instruments', ['canonical_key' => 'NSE:NIFTY:FUT:20260728']);
+        $this->assertDatabaseHas('instruments', ['canonical_key' => 'NSE:NIFTY:FUT:20261027']);
     }
 
     /**
@@ -204,6 +204,24 @@ class FuturesIdentityRegistrarTest extends TestCase
         $this->assertSame(0, $second['capabilities']);
         $this->assertSame(0, $second['mappings']);
         $this->assertSame(3, Instrument::count());
+    }
+
+    public function test_registrar_rekeys_iso_date_in_place_without_new_id(): void
+    {
+        $this->seedMaster();
+        app(FuturesIdentityRegistrar::class)->register(CarbonImmutable::parse('2026-07-20'));
+
+        $instrument = Instrument::firstWhere('canonical_key', 'NSE:NIFTY:FUT:20260728');
+        $this->assertNotNull($instrument);
+        // Simulate pre-I-2 production key still on the row.
+        $instrument->update(['canonical_key' => 'NSE:NIFTY:FUT:2026-07-28']);
+        $id = $instrument->id;
+
+        app(FuturesIdentityRegistrar::class)->register(CarbonImmutable::parse('2026-07-20'));
+
+        $this->assertSame(3, Instrument::count());
+        $this->assertSame($id, Instrument::where('canonical_key', 'NSE:NIFTY:FUT:20260728')->value('id'));
+        $this->assertSame(0, Instrument::where('canonical_key', 'NSE:NIFTY:FUT:2026-07-28')->count());
     }
 
     public function test_dry_run_reports_the_plan_and_writes_nothing(): void

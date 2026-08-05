@@ -2,6 +2,10 @@
 
 namespace App\Domain\MarketData\Acquisition\Services;
 
+use App\Domain\Dataset\DTOs\Bar;
+use App\Domain\Dataset\Enums\Granularity;
+use App\Domain\MarketData\Acquisition\Enums\BarGrade;
+use App\Domain\MarketData\ControlCenter\ActiveCollectionCatalog;
 use App\Domain\MarketData\Enums\Timeframe;
 use App\Domain\MarketData\Identity\Models\Instrument;
 use App\Domain\MarketData\Providers\SmartApiMarketDataProvider;
@@ -38,7 +42,22 @@ final class InstrumentBarSync
     /** Re-fetch this far behind the watermark so a bar that was still forming is corrected. */
     private const OVERLAP_MINUTES = 3;
 
-    public function __construct(private readonly SmartApiMarketDataProvider $smartApi) {}
+    /**
+     * Days per backfill request. SmartAPI caps the range it will return for intraday candles, and
+     * a window that exceeds it fails rather than truncating — so this is a provider limit, not a
+     * tuning knob.
+     */
+    private const BACKFILL_CHUNK_DAYS = 30;
+
+    public function __construct(
+        private readonly SmartApiMarketDataProvider $smartApi,
+        private readonly BarWriter $writer,
+        // Authorization has ONE source. This service previously carried its own
+        // collection_policies query — a third copy of the same rule alongside the quote poll and
+        // the chain catalog, any of which could drift into a different answer to "should we
+        // collect this?". Where/how (provider map) and when (schedule) stay elsewhere.
+        private readonly ActiveCollectionCatalog $collection,
+    ) {}
 
     /**
      * @return array{instruments: int, bars: int, skipped: int, failed: int}
@@ -90,6 +109,151 @@ final class InstrumentBarSync
         return $result;
     }
 
+    /**
+     * Walk history BACKWARDS for every policy that asked for it, until `history_depth_days` is
+     * satisfied. Separate entry point from sync() because the two answer different questions —
+     * sync keeps the series current, backfill gives it a past — but they deliberately share this
+     * class's identity, provider and writer path so a backfilled bar is indistinguishable from a
+     * live one once stored.
+     *
+     * Bounded and resumable: each run walks at most `maxChunks` windows per instrument and stops.
+     * Re-running continues from the oldest stored bar, so a five-year history is filled over many
+     * short runs instead of one request that a rate limit would kill halfway through.
+     *
+     * Dated futures are skipped — a contract that has not traded cannot be backfilled, which is
+     * what the wizard means by "forward only".
+     *
+     * @return array{instruments: int, bars: int, complete: int, failed: int}
+     */
+    public function backfill(int $maxChunks = 4, bool $dryRun = false, ?string $onlySymbol = null): array
+    {
+        $result = ['instruments' => 0, 'bars' => 0, 'complete' => 0, 'failed' => 0];
+        $asOf = CarbonImmutable::now('UTC');
+
+        foreach ($this->policies() as $policy) {
+            if (! (bool) ($policy->backfill_enabled ?? false)) {
+                continue;
+            }
+
+            $timeframe = Timeframe::tryFrom((string) $policy->granularity);
+            $depthDays = (int) ($policy->history_depth_days ?? 0);
+            if ($timeframe === null || $depthDays <= 0) {
+                continue;
+            }
+
+            $target = $asOf->subDays($depthDays)->startOfDay();
+
+            foreach ($this->instrumentsFor($policy) as $instrument) {
+                if (in_array($instrument->kind, [Instrument::KIND_FUTURE, Instrument::KIND_OPTION], true)) {
+                    continue;
+                }
+                if ($onlySymbol !== null && strcasecmp((string) $instrument->symbol, $onlySymbol) !== 0) {
+                    continue;
+                }
+                if (! $this->declares($instrument->id, 'bars')) {
+                    continue;
+                }
+
+                $mapping = $this->providerMapping($instrument->id, $policy);
+                if ($mapping === null) {
+                    continue;
+                }
+
+                $result['instruments']++;
+
+                try {
+                    [$bars, $done] = $this->backfillOne($instrument, $mapping, $timeframe, $target, $asOf, $maxChunks, $dryRun);
+                    $result['bars'] += $bars;
+                    $result['complete'] += $done ? 1 : 0;
+                } catch (\Throwable $e) {
+                    $result['failed']++;
+                    Log::warning('Bar backfill failed for instrument', [
+                        'instrument_id' => $instrument->id,
+                        'canonical_key' => $instrument->canonical_key,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            }
+        }
+
+        return $result;
+    }
+
+    /** @return array{0: int, 1: bool} bars written, and whether the target depth is now reached */
+    private function backfillOne(
+        Instrument $instrument, object $mapping, Timeframe $timeframe,
+        CarbonImmutable $target, CarbonImmutable $asOf, int $maxChunks, bool $dryRun,
+    ): array {
+        // Start from the oldest bar we hold; with none, from now — the first window then doubles as
+        // a cold start and the walk proceeds backwards from there.
+        $cursor = $this->earliestBar($instrument->id, $timeframe) ?? $asOf;
+        $written = 0;
+
+        for ($chunk = 0; $chunk < $maxChunks; $chunk++) {
+            if ($cursor->lessThanOrEqualTo($target)) {
+                return [$written, true];
+            }
+
+            $windowTo = $cursor;
+            $windowFrom = $windowTo->subDays(self::BACKFILL_CHUNK_DAYS);
+            if ($windowFrom->lessThan($target)) {
+                $windowFrom = $target;
+            }
+
+            $candles = $this->smartApi->candlesForToken(
+                (string) $mapping->provider_segment,
+                (string) $mapping->provider_token,
+                $windowFrom,
+                $windowTo,
+                $timeframe,
+            );
+
+            if ($candles === []) {
+                // A silent window is normal deep in history (holidays, pre-listing). Keep walking
+                // rather than concluding the series has ended, but stop advancing the cursor past
+                // the target so the loop still terminates.
+                $cursor = $windowFrom;
+
+                continue;
+            }
+
+            if (! $dryRun) {
+                $rejected = 0;
+                $bars = [];
+                foreach ($candles as $candle) {
+                    $bars[] = new Bar(
+                        ts: $candle->timestamp->utc(),
+                        open: (float) $candle->open, high: (float) $candle->high,
+                        low: (float) $candle->low, close: (float) $candle->close,
+                        volume: ($v = $this->volume($candle->volume, $rejected)) === null ? null : (float) $v,
+                        oi: null,
+                    );
+                }
+
+                $write = $this->writer->write(
+                    $instrument,
+                    $this->granularityFor($timeframe),
+                    (string) $mapping->provider,
+                    BarGrade::ObservedPrimary,
+                    $bars,
+                );
+
+                if ($write->hasConflicts()) {
+                    Log::warning('Canonical bar conflict refused during backfill', [
+                        'instrument_id' => $instrument->id,
+                        'conflicts' => count($write->conflicts),
+                        'first' => $write->conflicts[0]->describe(),
+                    ]);
+                }
+            }
+
+            $written += count($candles);
+            $cursor = $windowFrom;
+        }
+
+        return [$written, $cursor->lessThanOrEqualTo($target)];
+    }
+
     private function syncOne(
         Instrument $instrument, object $policy, Timeframe $timeframe,
         CarbonImmutable $asOf, bool $dryRun
@@ -119,26 +283,20 @@ final class InstrumentBarSync
             return count($candles);
         }
 
-        $rows = [];
+        $bars = [];
         $rejected = 0;
         foreach ($candles as $candle) {
-            $volume = $this->volume($candle->volume, $rejected);
-
-            $rows[] = [
-                'instrument_id' => $instrument->id,
-                'granularity' => $timeframe->value,
+            $bars[] = new Bar(
                 // ->utc() is load-bearing: SmartAPI timestamps carry +05:30 and must be CONVERTED,
                 // not relabelled. Storing the wall clock is what broke cross-store joins before.
-                'ts_utc' => $candle->timestamp->utc()->format('Y-m-d H:i:s'),
-                'open' => $candle->open, 'high' => $candle->high,
-                'low' => $candle->low, 'close' => $candle->close,
-                'volume' => $volume,
-                'open_interest' => null,   // getCandleData carries no OI — that is the quote poll's job
-                'provider' => $mapping->provider,
-                'grade' => 0,
-                'revision' => 0,
-                'created_at' => now(), 'updated_at' => now(),
-            ];
+                ts: $candle->timestamp->utc(),
+                open: (float) $candle->open,
+                high: (float) $candle->high,
+                low: (float) $candle->low,
+                close: (float) $candle->close,
+                volume: ($v = $this->volume($candle->volume, $rejected)) === null ? null : (float) $v,
+                oi: null,   // getCandleData carries no OI — that is the quote poll's job
+            );
         }
 
         // One aggregate line per instrument, never per row — a per-row warning is how laravel.log
@@ -152,17 +310,41 @@ final class InstrumentBarSync
             ]);
         }
 
-        // upsert, not insert: the overlap window deliberately re-fetches the trailing bars so a bar
-        // that was still forming when last seen is corrected rather than duplicated.
-        foreach (array_chunk($rows, 500) as $chunk) {
-            DB::table('instrument_bars')->upsert(
-                $chunk,
-                ['instrument_id', 'granularity', 'ts_utc'],
-                ['open', 'high', 'low', 'close', 'volume', 'provider', 'updated_at']
-            );
+        // Live capture and historical backfill go through the SAME canonical writer. This service
+        // used to carry its own upsert, which made it a second definition of "what a duplicate is"
+        // and — worse — a last-write-wins path: the overlap window re-fetches trailing bars, so a
+        // provider restatement would silently overwrite a stored bar with no record that the two
+        // ever disagreed. BarWriter collapses identical bars and REFUSES conflicting ones.
+        $result = $this->writer->write(
+            $instrument,
+            $this->granularityFor($timeframe),
+            (string) $mapping->provider,
+            BarGrade::ObservedPrimary,
+            $bars,
+        );
+
+        if ($result->hasConflicts()) {
+            Log::warning('Canonical bar conflict refused during live sync', [
+                'instrument_id' => $instrument->id,
+                'canonical_key' => $instrument->canonical_key,
+                'provider' => $mapping->provider,
+                'conflicts' => count($result->conflicts),
+                'first' => $result->conflicts[0]->describe(),
+            ]);
         }
 
-        return count($rows);
+        return $result->counts->fetched;
+    }
+
+    /**
+     * Both enums now spell granularity identically, so this is a context hop, not a translation.
+     * It stays as a named method rather than an inline `Granularity::from(...)` so there is exactly
+     * one place to look if the two vocabularies ever drift again — and it will throw loudly here
+     * rather than write an unrecognised token into the fact store.
+     */
+    private function granularityFor(Timeframe $timeframe): Granularity
+    {
+        return Granularity::from($timeframe->value);
     }
 
     /**
@@ -193,8 +375,7 @@ final class InstrumentBarSync
     /** @return \Illuminate\Support\Collection<int, object> */
     private function policies(): \Illuminate\Support\Collection
     {
-        return DB::table('collection_policies')
-            ->where('fact_type', 'bars')->where('is_active', true)->get();
+        return $this->collection->activePolicies(ActiveCollectionCatalog::FACT_BARS);
     }
 
     /** @return \Illuminate\Support\Collection<int, Instrument> */
@@ -243,11 +424,26 @@ final class InstrumentBarSync
 
     private function watermark(int $instrumentId, Timeframe $timeframe): ?CarbonImmutable
     {
+        // Goes through granularityFor() rather than $timeframe->value directly. The two are now
+        // identical, but this is the lookup that broke when they were not: it queried the policy's
+        // spelling against rows stored in the fact vocabulary, matched nothing, and so the
+        // watermark was always null — every run cold-started and re-fetched the whole 5-day window.
         $max = DB::table('instrument_bars')
             ->where('instrument_id', $instrumentId)
-            ->where('granularity', $timeframe->value)
+            ->where('granularity', $this->granularityFor($timeframe)->value)
             ->max('ts_utc');
 
         return $max !== null ? CarbonImmutable::parse($max, 'UTC') : null;
+    }
+
+    /** Oldest stored bar — where a backfill resumes from, walking further back each run. */
+    private function earliestBar(int $instrumentId, Timeframe $timeframe): ?CarbonImmutable
+    {
+        $min = DB::table('instrument_bars')
+            ->where('instrument_id', $instrumentId)
+            ->where('granularity', $this->granularityFor($timeframe)->value)
+            ->min('ts_utc');
+
+        return $min !== null ? CarbonImmutable::parse($min, 'UTC') : null;
     }
 }

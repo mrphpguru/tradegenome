@@ -2,6 +2,7 @@
 
 namespace App\Domain\MarketData\Structure\Detection;
 
+use App\Domain\MarketData\Acquisition\Services\LegacyCandleWriteGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -98,6 +99,8 @@ final class CandleAggregator
         if ($buckets === []) {
             return 0;
         }
+
+        LegacyCandleWriteGuard::check('CandleAggregator');
 
         foreach (array_chunk(array_values($buckets), 500) as $chunk) {
             DB::table('market_candles')->upsert(
