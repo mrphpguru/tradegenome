@@ -3,6 +3,7 @@
 namespace App\Domain\MarketData\Services;
 
 use App\Domain\MarketData\Contracts\ChainCaptureProvider;
+use App\Domain\MarketData\ControlCenter\ActiveCollectionCatalog;
 use App\Domain\MarketData\DTOs\CapturedChain;
 use App\Domain\MarketData\Models\OptionChainCapture;
 use App\Domain\MarketData\OptionStructure\Pipeline\CaptureProcessor;
@@ -24,6 +25,7 @@ final class OptionChainCaptureService
         private readonly MarketSession $session,
         private readonly DailyBaselineRecorder $baseline,
         private readonly SpotReferenceResolver $spot,
+        private readonly ActiveCollectionCatalog $collection,
     ) {}
 
     /**
@@ -56,10 +58,7 @@ final class OptionChainCaptureService
         $this->spot->flush();
 
         $results = [];
-        foreach (config('marketdata.capture.underlyings', []) as $spec) {
-            if ($sessionFilter !== null && $spec['session'] !== $sessionFilter) {
-                continue;
-            }
+        foreach ($this->collection->optionChainSpecs($sessionFilter) as $spec) {
             if (! $force && ! $this->session->isOpen($spec['session'])) {
                 continue;
             }
@@ -67,8 +66,11 @@ final class OptionChainCaptureService
             // byte-identical to the historic single-chain path; an underlying opts into more via its
             // 'expiry_count' (e.g. NIFTY/SENSEX = 4 near weeklies). Each expiry persists to its own
             // expiry_date row, so the capture_unique key keeps them distinct within the same minute.
-            foreach ($this->expiriesToCapture($spec) as $expiry) {
+            foreach ($this->expiryPlan($spec) as [$expiry, $scope]) {
                 $specForExpiry = $expiry !== null ? ['expiry' => $expiry] + $spec : $spec;
+                if ($scope !== null) {
+                    $specForExpiry['strike_scope'] = $scope;
+                }
                 $results[] = $this->captureUnderlying($specForExpiry, $cycleAt, $providerPreference);
             }
         }
@@ -77,26 +79,59 @@ final class OptionChainCaptureService
     }
 
     /**
-     * The expiries to capture for one underlying this cycle: [null] (nearest — unchanged path) unless
-     * its 'expiry_count' asks for more, in which case the next N distinct expiries from the primary
-     * provider's instrument universe, nearest first.
+     * What to capture for one underlying this cycle: an ordered list of [expiry, strikeScope] pairs.
+     *
+     * `null` expiry keeps the historic "nearest expiry only" path byte-identical. `null` scope means
+     * the full board, which is the default for every policy that has not opted into per-expiry
+     * narrowing.
+     *
+     * Two addressing modes, matching how the onboard page stores them:
+     *  - **fixed**: the operator pinned exact dates; expired ones simply drop out.
+     *  - **rolling**: scopes are ordinal, so scope #1 always follows the front expiry.
      *
      * @param  array<string, mixed>  $spec
-     * @return array<int, string|null>
+     * @return list<array{0: string|null, 1: array<string, mixed>|null}>
      */
-    private function expiriesToCapture(array $spec): array
+    private function expiryPlan(array $spec): array
     {
+        $scopes = array_values(array_filter((array) ($spec['expiry_scopes'] ?? []), 'is_array'));
         $count = max(1, (int) ($spec['expiry_count'] ?? 1));
+        $mode = (string) ($spec['expiry_mode'] ?? 'next');
+
+        if ($mode === 'fixed') {
+            $today = CarbonImmutable::now()->toDateString();
+            $plan = [];
+            foreach ($scopes as $scope) {
+                $date = (string) ($scope['date'] ?? '');
+                if ($date !== '' && $date >= $today) {
+                    $plan[] = [$date, $scope];
+                }
+            }
+            usort($plan, fn (array $a, array $b) => $a[0] <=> $b[0]);
+
+            // Every pinned expiry has passed: capture nothing rather than silently rolling
+            // onto a contract the operator never asked for.
+            return $plan;
+        }
+
         if ($count === 1) {
-            return [null];
+            return [[null, $scopes[0] ?? null]];
         }
 
         $primary = $this->providers->ordered()[0] ?? null;
         $expiries = $primary instanceof AbstractChainCaptureProvider
-            ? $primary->nextExpiries($spec, $count, $spec['expiry_mode'] ?? 'next')
+            ? $primary->nextExpiries($spec, $count, $mode)
             : [];
 
-        return $expiries === [] ? [null] : $expiries;
+        if ($expiries === []) {
+            return [[null, $scopes[0] ?? null]];
+        }
+
+        return array_map(
+            fn (string $expiry, int $i) => [$expiry, $scopes[$i] ?? null],
+            $expiries,
+            array_keys($expiries),
+        );
     }
 
     /**
