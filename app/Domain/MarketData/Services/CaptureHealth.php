@@ -3,6 +3,7 @@
 namespace App\Domain\MarketData\Services;
 
 use App\Domain\BrokerFeed\Contracts\BrokerSessionProvider;
+use App\Domain\MarketData\ControlCenter\ActiveCollectionCatalog;
 use App\Domain\MarketData\Models\OptionChainCapture;
 use Carbon\CarbonImmutable;
 
@@ -20,6 +21,7 @@ final class CaptureHealth
         private readonly MarketSession $session,
         private readonly BrokerSessionProvider $sessions,
         private readonly ChainCaptureProviderRegistry $providers,
+        private readonly ActiveCollectionCatalog $collection,
     ) {}
 
     /**
@@ -37,7 +39,7 @@ final class CaptureHealth
         $problems = ! $connected;
         $rows = [];
 
-        foreach (config('marketdata.capture.underlyings', []) as $spec) {
+        foreach ($this->collection->optionChainSpecs() as $spec) {
             $last = OptionChainCapture::query()
                 ->where('underlying', $spec['name'])->whereIn('source', $this->providers->sources())
                 ->withCount('strikes')->latest('captured_at')->first();

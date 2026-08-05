@@ -2,6 +2,7 @@
 
 namespace App\Domain\MarketData\Services;
 
+use App\Domain\MarketData\ControlCenter\ActiveCollectionCatalog;
 use App\Domain\MarketData\DTOs\CaptureAlert;
 use App\Domain\MarketData\Models\OptionChainCapture;
 use Carbon\CarbonImmutable;
@@ -15,7 +16,10 @@ use Carbon\CarbonImmutable;
  */
 final class CaptureWatchdog
 {
-    public function __construct(private readonly MarketSession $session) {}
+    public function __construct(
+        private readonly MarketSession $session,
+        private readonly ActiveCollectionCatalog $collection,
+    ) {}
 
     /** @return array<int, CaptureAlert> */
     public function check(?CarbonImmutable $now = null): array
@@ -27,7 +31,7 @@ final class CaptureWatchdog
         $criticalStaleMin = (int) ($cfg['critical_stale_after_minutes'] ?? 2);
 
         $alerts = [];
-        foreach (config('marketdata.capture.underlyings', []) as $spec) {
+        foreach ($this->collection->optionChainSpecs() as $spec) {
             if (! $this->session->isOpen($spec['session'], $now)) {
                 continue;
             }

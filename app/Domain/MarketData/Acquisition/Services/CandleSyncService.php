@@ -8,6 +8,7 @@ use App\Domain\MarketData\Acquisition\DTOs\SyncCounts;
 use App\Domain\MarketData\Acquisition\Models\SyncCheckpoint;
 use App\Domain\MarketData\Acquisition\Models\SyncRun;
 use App\Domain\MarketData\Acquisition\Models\WatchSetEntry;
+use App\Domain\MarketData\ControlCenter\ActiveCollectionCatalog;
 use Carbon\CarbonImmutable;
 
 /**
@@ -29,17 +30,22 @@ final class CandleSyncService
     /** A window wider than this is still a catch-up backfill; narrower is routine daily sync. */
     private const DAILY_SPAN_DAYS = 7;
 
-    public function __construct(private readonly CandleAcquisitionRegistry $registry) {}
+    public function __construct(
+        private readonly CandleAcquisitionRegistry $registry,
+        private readonly ActiveCollectionCatalog $collection,
+    ) {}
 
     /**
      * Synchronize the active watch set (optionally one instrument), bounded per entry.
+     * An entry is skipped when there is no live bars collection_policy for its instrument —
+     * watch_set is no longer an independent master switch.
      *
      * @return SyncRun[]
      */
     public function sync(?int $instrumentId = null, int $maxChunksPerEntry = 6): array
     {
         $entries = WatchSetEntry::query()
-            ->with('instrument.underlying')
+            ->with('instrument')
             ->where('is_active', true)
             ->when($instrumentId !== null, fn ($q) => $q->where('instrument_id', $instrumentId))
             ->orderBy('priority')
@@ -47,6 +53,13 @@ final class CandleSyncService
 
         $runs = [];
         foreach ($entries as $entry) {
+            $instrument = $entry->instrument;
+            if ($instrument === null) {
+                continue;
+            }
+            if (! $this->collection->instrumentHasLiveBars((int) $instrument->id, $instrument->product_id !== null ? (int) $instrument->product_id : null)) {
+                continue;
+            }
             $runs[] = $this->syncEntry($entry, max(1, $maxChunksPerEntry));
         }
 
