@@ -17,10 +17,17 @@ use App\Domain\MarketData\Identity\Models\Instrument;
  *   continuous_future   → (UNDERLYING, null)   // null = no contract filter: read the series as
  *                                              //        currently stored. P2 relabels to 'front'.
  *   dated future        → (UNDERLYING, 'YYYY-MM-DD')
+ *
+ * Canonical keys are rendered only by CanonicalKeyBuilder (I-1/I-2).
  */
 final class InstrumentRegistry
 {
-    /** Stable identity string, e.g. "NSE_FO|NIFTY|spot", "MCX_FUT|CRUDEOIL|continuous". */
+    public function __construct(private readonly CanonicalKeyBuilder $keys) {}
+
+    /**
+     * Stable identity string via CanonicalKeyBuilder.
+     * `$segmentCode` may be a segment (NSE_IDX, MCX_FUT) or venue (NSE); the builder maps to venue.
+     */
     public function canonicalKey(
         string $segmentCode,
         string $underlyingSymbol,
@@ -29,15 +36,14 @@ final class InstrumentRegistry
         ?string $strike = null,
         ?string $optionType = null,
     ): string {
-        $tail = match ($kind) {
-            Instrument::KIND_CONTINUOUS_FUTURE => 'continuous',
-            Instrument::KIND_FUTURE => (string) $expiry,
-            Instrument::KIND_OPTION => "{$expiry}|{$strike}|{$optionType}",
-            Instrument::KIND_SPOT, Instrument::KIND_INDEX => 'spot',
-            default => $kind,
-        };
-
-        return strtoupper($segmentCode).'|'.strtoupper($underlyingSymbol).'|'.$tail;
+        return $this->keys->forKind(
+            $this->keys->venueFromSegment($segmentCode),
+            $underlyingSymbol,
+            $kind,
+            $expiry,
+            $strike,
+            $optionType,
+        );
     }
 
     public function findByCanonicalKey(string $key): ?Instrument

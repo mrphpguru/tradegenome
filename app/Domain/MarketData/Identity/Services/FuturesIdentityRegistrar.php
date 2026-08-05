@@ -33,6 +33,8 @@ final class FuturesIdentityRegistrar
     /** Providers whose tokens are mapped when present. SmartAPI is the acquisition source. */
     private const PROVIDERS = ['smartapi', 'kotak', 'fyers'];
 
+    public function __construct(private readonly CanonicalKeyBuilder $keys) {}
+
     /** @return array<string, int> counts by entity, for the command's report */
     public function register(?CarbonImmutable $asOf = null, bool $dryRun = false): array
     {
@@ -260,12 +262,20 @@ final class FuturesIdentityRegistrar
         ExchangeSegment $schedule, Underlying $asset, array &$counts
     ): Instrument {
         $expiry = CarbonImmutable::parse($row->expiry_date)->toDateString();
-        $key = sprintf('%s:%s:FUT:%s', $spec['venue'], $spec['symbol'], $expiry);
+        $key = $this->keys->future($spec['venue'], $spec['symbol'], $expiry);
 
-        $instrument = Instrument::firstOrNew(['canonical_key' => $key]);
+        // Prefer natural identity (product + expiry) so a key-format change never duplicates
+        // an existing numeric instrument_id — then stamp the builder key.
+        $instrument = Instrument::query()
+            ->where('product_id', $product->id)
+            ->where('kind', Instrument::KIND_FUTURE)
+            ->whereDate('expiry_date', $expiry)
+            ->first()
+            ?? Instrument::firstOrNew(['canonical_key' => $key]);
         $wasNew = ! $instrument->exists;
 
         $instrument->fill([
+            'canonical_key' => $key,
             'underlying_id' => $asset->id,
             'product_id' => $product->id,
             'exchange_segment_id' => $schedule->id,
