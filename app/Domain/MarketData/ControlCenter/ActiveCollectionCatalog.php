@@ -85,6 +85,44 @@ final class ActiveCollectionCatalog
      *
      * @return list<string>
      */
+    /**
+     * Every underlying any ACTIVE policy collects, across all fact types.
+     *
+     * Policy-derived rather than config-derived, so a market onboarded through the Control Centre
+     * — which writes policies and never touches config — is included. Anything iterating
+     * `config('marketdata.capture.underlyings')` instead is blind to exactly those markets, which
+     * is the failure mode a coverage report must not have.
+     *
+     * Two shapes are unioned because policies are scoped two ways: option_chain policies name the
+     * underlying inside their selector, while bars/quotes policies are product-scoped and reach it
+     * through products → underlyings.
+     *
+     * @return list<string> uppercase, sorted, unique
+     */
+    public function collectingUnderlyingNames(): array
+    {
+        $fromSelectors = $this->policies(self::FACT_OPTION_CHAIN)
+            ->filter(fn ($p) => (bool) $p->is_active)
+            ->map(fn ($p) => $this->selector($p)['capture']['name'] ?? null);
+
+        $fromProducts = DB::table('collection_policies as cp')
+            ->join('products as p', function ($j) {
+                $j->on('p.id', '=', 'cp.scope_id')->where('cp.scope_type', '=', 'product');
+            })
+            ->join('underlyings as u', 'u.id', '=', 'p.underlying_id')
+            ->where('cp.is_active', true)
+            ->pluck('u.symbol');
+
+        return $fromSelectors
+            ->concat($fromProducts)
+            ->filter()
+            ->map(fn ($s) => strtoupper(trim((string) $s)))
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
+    }
+
     public function universeUnderlyingNames(): array
     {
         return $this->policies(self::FACT_OPTION_CHAIN)
