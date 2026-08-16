@@ -2,7 +2,7 @@
 
 namespace App\Domain\MarketData\Liquidity\Providers;
 
-use App\Domain\MarketData\Context\MarketContextResolver;
+use App\Domain\MarketData\Context\InstrumentContextResolver;
 use App\Domain\MarketData\Liquidity\Contracts\ChainSnapshotProvider;
 use App\Domain\MarketData\Liquidity\DTOs\ChainLiquiditySnapshot;
 use App\Domain\MarketData\Services\OptionChainMigration;
@@ -22,7 +22,7 @@ final class OiMigrationChainSnapshotProvider implements ChainSnapshotProvider
 {
     public function __construct(
         private readonly OptionChainMigration $migration,
-        private readonly MarketContextResolver $context,
+        private readonly InstrumentContextResolver $context,
     ) {}
 
     public function forInstrument(string $symbol, ?CarbonImmutable $asOf = null): ?ChainLiquiditySnapshot

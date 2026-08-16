@@ -10,7 +10,7 @@ use App\Domain\MarketData\Chart\Overlays\OverlaySet;
 use App\Domain\MarketData\Chart\Overlays\Primitives\OverlayMarker;
 use App\Domain\MarketData\Chart\Overlays\Primitives\OverlaySegment;
 use App\Domain\MarketData\Chart\Overlays\Primitives\OverlayZone;
-use App\Domain\MarketData\Context\MarketContext;
+use App\Domain\MarketData\Context\InstrumentContext;
 use App\Domain\MarketData\Structure\Query\PriceStructureReadModel;
 
 /**
@@ -79,7 +79,7 @@ final class PriceStructureOverlayProvider implements ChartOverlayProvider
         );
     }
 
-    public function collect(MarketContext $context, ChartWindow $window): OverlaySet
+    public function collect(InstrumentContext $context, ChartWindow $window): OverlaySet
     {
         $symbol = $context->instrument;
         $tf = $window->timeframe->value;

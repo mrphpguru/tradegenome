@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Domain\MarketData;
 
-use App\Domain\MarketData\Context\MarketContextResolver;
+use App\Domain\MarketData\Context\InstrumentContextResolver;
 use App\Domain\MarketData\Header\Query\MarketHeaderReadModel;
 use App\Domain\MarketData\Models\OptionChainCapture;
 use App\Domain\MarketData\OptionStructure\Query\OptionStructureReadModel;
@@ -16,7 +16,7 @@ use Tests\TestCase;
  * exact row; the selection is deterministic (prefers 'ok', then latest); and repeated reads are
  * stable. Complements MarketContextConsistencyTest (which proves the same-expiry invariant).
  */
-class MarketContextCaptureTest extends TestCase
+class InstrumentContextCaptureTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -52,7 +52,7 @@ class MarketContextCaptureTest extends TestCase
 
     public function test_context_pins_the_latest_ok_front_capture(): void
     {
-        $ctx = app(MarketContextResolver::class)->resolve('TIDX');
+        $ctx = app(InstrumentContextResolver::class)->resolve('TIDX');
         $expected = OptionChainCapture::whereDate('expiry_date', self::FRONT)->where('status', 'ok')
             ->orderByDesc('captured_at')->first();
 
@@ -63,7 +63,7 @@ class MarketContextCaptureTest extends TestCase
 
     public function test_every_chain_card_reads_that_one_capture(): void
     {
-        $ctx = app(MarketContextResolver::class)->resolve('TIDX');
+        $ctx = app(InstrumentContextResolver::class)->resolve('TIDX');
         $pinned = OptionChainCapture::find($ctx->captureId);
 
         // Header price is that capture's future_ref, and its asOf is that capture's captured_at.
@@ -81,7 +81,7 @@ class MarketContextCaptureTest extends TestCase
         // A newer PARTIAL front capture must not be pinned over the older complete 'ok' one.
         $this->capture('10:05', 102, self::FRONT, status: 'partial');
 
-        $ctx = app(MarketContextResolver::class)->resolve('TIDX');
+        $ctx = app(InstrumentContextResolver::class)->resolve('TIDX');
         $okLatest = OptionChainCapture::whereDate('expiry_date', self::FRONT)->where('status', 'ok')
             ->orderByDesc('captured_at')->first();
 
@@ -90,8 +90,8 @@ class MarketContextCaptureTest extends TestCase
 
     public function test_an_override_pins_the_far_expiry_capture_not_the_front(): void
     {
-        $front = app(MarketContextResolver::class)->resolve('TIDX')->captureId;
-        $far = app(MarketContextResolver::class)->resolve('TIDX', self::FAR)->captureId;
+        $front = app(InstrumentContextResolver::class)->resolve('TIDX')->captureId;
+        $far = app(InstrumentContextResolver::class)->resolve('TIDX', self::FAR)->captureId;
 
         $farLatest = OptionChainCapture::whereDate('expiry_date', self::FAR)->orderByDesc('captured_at')->first();
 
@@ -101,7 +101,7 @@ class MarketContextCaptureTest extends TestCase
 
     public function test_resolution_is_deterministic_and_read_models_are_stable(): void
     {
-        $resolver = app(MarketContextResolver::class);
+        $resolver = app(InstrumentContextResolver::class);
 
         $a = $resolver->resolve('TIDX');
         $b = $resolver->resolve('TIDX');

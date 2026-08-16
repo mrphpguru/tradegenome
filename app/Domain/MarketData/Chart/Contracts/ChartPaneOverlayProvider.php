@@ -6,7 +6,7 @@ use App\Domain\MarketData\Chart\DTOs\ChartWindow;
 use App\Domain\MarketData\Chart\Overlays\ChartOverlayRegistry;
 use App\Domain\MarketData\Chart\Overlays\OverlayCapabilities;
 use App\Domain\MarketData\Chart\Overlays\PaneOverlaySet;
-use App\Domain\MarketData\Context\MarketContext;
+use App\Domain\MarketData\Context\InstrumentContext;
 
 /**
  * RESERVED SIBLING (Sprint 9) — the pane-overlay counterpart to {@see ChartOverlayProvider}.
@@ -32,5 +32,5 @@ interface ChartPaneOverlayProvider
     public function capabilities(): OverlayCapabilities;
 
     /** Emit the sub-pane's series for the given context + window. Reserved — unimplemented. */
-    public function collect(MarketContext $context, ChartWindow $window): PaneOverlaySet;
+    public function collect(InstrumentContext $context, ChartWindow $window): PaneOverlaySet;
 }

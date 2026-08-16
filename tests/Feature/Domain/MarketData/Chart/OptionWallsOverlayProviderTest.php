@@ -6,7 +6,7 @@ use App\Domain\MarketData\Chart\DTOs\ChartWindow;
 use App\Domain\MarketData\Chart\Enums\OverlayCadence;
 use App\Domain\MarketData\Chart\Overlays\Providers\OptionWallsOverlayProvider;
 use App\Domain\MarketData\Chart\Query\ChartReadModel;
-use App\Domain\MarketData\Context\MarketContextResolver;
+use App\Domain\MarketData\Context\InstrumentContextResolver;
 use App\Domain\MarketData\Contracts\MarketDataProvider;
 use App\Domain\MarketData\DTOs\Candle;
 use App\Domain\MarketData\Enums\Timeframe;
@@ -19,7 +19,7 @@ use Tests\TestCase;
 
 /**
  * Sprint 9 — the overlay pipeline validation. Proves Option Walls flows end to end:
- * MarketContext → OptionWallsOverlayProvider → ChartOverlayRegistry → ChartReadModel → payload.
+ * InstrumentContext → OptionWallsOverlayProvider → ChartOverlayRegistry → ChartReadModel → payload.
  *
  * The key architectural assertion is context-scoping: the provider draws the FRONT expiry's walls
  * (the same expiry every other card resolves), never an arbitrary captured expiry — the guarantee
@@ -84,7 +84,7 @@ class OptionWallsOverlayProviderTest extends TestCase
         $this->seedWallFact('option.put_wall', $expiry, 23500, ['oi' => 3900000, 'intent' => 'covering']);
         $this->seedWallFact('option.max_pain', $expiry, 24000);
 
-        $ctx = app(MarketContextResolver::class)->resolve('TWALL');
+        $ctx = app(InstrumentContextResolver::class)->resolve('TWALL');
         $set = app(OptionWallsOverlayProvider::class)->collect($ctx, $this->window());
         $out = $set->toArray();
 
@@ -116,7 +116,7 @@ class OptionWallsOverlayProviderTest extends TestCase
         $this->freeze();
         $this->seedCapture(CarbonImmutable::now()->addDays(7)->toDateString());
 
-        $ctx = app(MarketContextResolver::class)->resolve('TWALL');
+        $ctx = app(InstrumentContextResolver::class)->resolve('TWALL');
         $set = app(OptionWallsOverlayProvider::class)->collect($ctx, $this->window());
 
         $this->assertTrue($set->isEmpty());
@@ -132,11 +132,11 @@ class OptionWallsOverlayProviderTest extends TestCase
         $this->seedWallFact('option.call_wall', $front, 24500);
         $this->seedWallFact('option.call_wall', $far, 26000); // must NOT be the one drawn
 
-        $ctx = app(MarketContextResolver::class)->resolve('TWALL');
+        $ctx = app(InstrumentContextResolver::class)->resolve('TWALL');
         $set = app(OptionWallsOverlayProvider::class)->collect($ctx, $this->window());
 
         $call = collect($set->toArray()['lines'])->firstWhere('id', 'call-wall');
-        $this->assertSame(24500.0, $call['price']); // front expiry, per MarketContext
+        $this->assertSame(24500.0, $call['price']); // front expiry, per InstrumentContext
     }
 
     public function test_the_registered_overlay_reaches_the_chart_read_payload(): void

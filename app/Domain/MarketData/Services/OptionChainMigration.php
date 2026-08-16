@@ -11,7 +11,7 @@ use App\Domain\MarketData\DTOs\MigrationStrike;
 use App\Domain\MarketData\DTOs\MigrationTimelinePoint;
 use App\Domain\MarketData\DTOs\OiMigrationView;
 use App\Domain\MarketData\DTOs\WallMigration;
-use App\Domain\MarketData\Context\MarketContextResolver;
+use App\Domain\MarketData\Context\InstrumentContextResolver;
 use App\Domain\MarketData\Models\OptionChainCapture;
 use App\Domain\MarketData\Models\OptionChainDailyBaseline;
 use Carbon\CarbonImmutable;
@@ -31,7 +31,7 @@ final class OptionChainMigration
     private const WEIGHTS = ['atm' => 25, 'flow' => 25, 'pcr' => 20, 'support' => 15, 'resistance' => 15];
 
     /** Optional so `new OptionChainMigration` still works; resolved from the container on demand. */
-    public function __construct(private ?MarketContextResolver $context = null) {}
+    public function __construct(private ?InstrumentContextResolver $context = null) {}
 
     /**
      * asOf(captureId) is immutable for a given capture — memo so Liquidity + Evidence + Summary
@@ -45,7 +45,7 @@ final class OptionChainMigration
      * Live view — the latest capture OF THE CONTEXT EXPIRY (front by default; an explicit expiry
      * overrides). Without the expiry anchor "latest capture" ties across the several expiries
      * captured each cycle and lands on an arbitrary contract. The expiry is chosen only by
-     * MarketContextResolver — see docs/market/MARKET_CONTEXT.md.
+     * InstrumentContextResolver — see docs/market/MARKET_CONTEXT.md.
      */
     public function today(string $instrument, ?string $expiry = null): ?OiMigrationView
     {
@@ -62,9 +62,9 @@ final class OptionChainMigration
         return $current ? $this->asOfMemo[$current->id] ??= $this->assemble($ctx->instrument, $current) : null;
     }
 
-    private function context(): MarketContextResolver
+    private function context(): InstrumentContextResolver
     {
-        return $this->context ??= app(MarketContextResolver::class);
+        return $this->context ??= app(InstrumentContextResolver::class);
     }
 
     /** Replay view — reconstructed AS OF a specific past capture (persisted data only). */

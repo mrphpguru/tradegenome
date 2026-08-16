@@ -9,7 +9,7 @@ use App\Domain\MarketData\Chart\Overlays\ChartOverlayRegistry;
 use App\Domain\MarketData\Chart\Overlays\OverlayCapabilities;
 use App\Domain\MarketData\Chart\Overlays\OverlaySet;
 use App\Domain\MarketData\Chart\Overlays\Primitives\OverlayLine;
-use App\Domain\MarketData\Context\MarketContext;
+use App\Domain\MarketData\Context\InstrumentContext;
 use App\Domain\MarketData\Enums\Timeframe;
 use Carbon\CarbonImmutable;
 use Tests\TestCase;
@@ -21,9 +21,9 @@ use Tests\TestCase;
  */
 class ChartOverlayRegistryTest extends TestCase
 {
-    private function context(): MarketContext
+    private function context(): InstrumentContext
     {
-        return new MarketContext('NIFTY', '2026-07-24', '2026-07-22', CarbonImmutable::now(), 1, CarbonImmutable::now());
+        return new InstrumentContext('NIFTY', '2026-07-24', '2026-07-22', CarbonImmutable::now(), 1, CarbonImmutable::now());
     }
 
     private function window(): ChartWindow
@@ -65,7 +65,7 @@ class ChartOverlayRegistryTest extends TestCase
                 return new OverlayCapabilities(supportsInteraction: true, supportsLive: true);
             }
 
-            public function collect(MarketContext $context, ChartWindow $window): OverlaySet
+            public function collect(InstrumentContext $context, ChartWindow $window): OverlaySet
             {
                 return new OverlaySet('call-wall', 'Call Wall', true, lines: [
                     new OverlayLine(24200.0, 'Call wall', '#dc2626', 'dashed', id: 'call-wall', meta: ['oi' => 100]),
@@ -118,7 +118,7 @@ class ChartOverlayRegistryTest extends TestCase
                 return new OverlayCapabilities;
             }
 
-            public function collect(MarketContext $context, ChartWindow $window): OverlaySet
+            public function collect(InstrumentContext $context, ChartWindow $window): OverlaySet
             {
                 return new OverlaySet('nothing', 'Nothing'); // no primitives
             }

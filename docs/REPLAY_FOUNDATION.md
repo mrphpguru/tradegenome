@@ -1,273 +1,209 @@
 # Replay Foundation — Market Time as a First-Class Concept
 
-> **Status:** design, no code. Audit completed 2026-08-16 against production
-> (`157.90.244.59`, branch `prod-live-2026-08-05`, HEAD `cad0c9ec` + 96 uncommitted files).
-> Supersedes nothing. Read `docs/api-work/13_DATA_COLLECTION_AND_STORAGE.md` first for the
-> canonical-store contract this builds on.
+> **Status:** SHIPPED (slice 1), 2026-08-16. Design audit 2026-08-16 against production
+> (`157.90.244.59`); implementation on `main`.
+> Canonical for `app/Domain/MarketData/Time/`. Read before touching the market cursor,
+> `PointInTimeMarketData` consumers, or anything that asks what time the market is.
 
 ---
 
-## 1 · What already exists (and is good)
+## 1 · The one-sentence contract
 
-The audit found the hard half of this problem **already solved**.
+> **The Market Context layer decides WHICH INSTANT we are examining.
+> `PointInTimeMarketData` decides WHAT WAS VISIBLE THEN.**
 
-`app/Domain/MarketData/PointInTime/PointInTimeMarketData.php` is a complete, correct,
-provider-neutral point-in-time reader. It enforces the contract:
+Those responsibilities never merge. The Time layer performs no filtering and reads no market data;
+`PointInTimeMarketData` owns no clock. Every rule about visibility lives in exactly one place, so
+there is never a second copy to drift.
 
 ```
-bars           ts_utc      <= asOf
-quotes         ts_utc      <= asOf
-option chains  captured_at <= asOf
-identities     not expired at asOf
+   MarketContext (id, mode, cursor_utc, universe, version)   ← time only, one row
+            │
+   MarketContextBinding   (scoped: one answer per request)
+            │
+   MarketClock.instant()  ← the ONLY sanctioned reader of the wall clock, LIVE branch only
+            │
+   PointInTimeMarketData(asOf: cursor)     ← unchanged, pre-existing
+            │
+   canonical stores (instrument_bars, instrument_quotes, option_chain_*)
 ```
 
-It clamps rather than validates (a caller asking for the future gets less, never an exception),
-it re-filters after the gateway read rather than delegating its own guarantee, it reads canonical
-stores only, and it is honest about the one thing it cannot do — see §6.
+## 2 · Naming — read this before grepping
 
-It has **12 tests** covering exactly the acceptance criteria this project needs: future bars
-invisible, future captures invisible, expired contracts excluded, every leg of a structure priced
-from one instant, stale board refused, determinism, and restatement counting.
+`MarketContext` used to mean two unrelated things. It now means one:
 
-**This is the foundation. It does not need to be rebuilt, wrapped, or replaced.**
-
----
-
-## 2 · The actual gap
-
-`PointInTimeMarketData` takes `asOf` as an **explicit parameter on every method**. That is the
-right design — but it means the instant has to come from somewhere, and today there is nowhere
-for it to come from.
-
-| Question | Today |
+| Class | Meaning |
 |---|---|
-| What object owns "what instant are we simulating"? | **None** |
-| How does that instant survive an HTTP request? | **It cannot** |
-| How does it survive a Livewire POST? | **It cannot** |
-| Who consumes `PointInTimeMarketData`? | **Nobody** (only its own test) |
+| `MarketData\Time\Models\MarketContext` | **the research cursor** — which instant we are examining |
+| `MarketData\Context\InstrumentContext` | the Market Detail page DTO — which instrument/expiry/capture a page is about (renamed 2026-08-16, was `MarketContext`) |
+| `MarketData\Liquidity\DTOs\MarketContext` | unrelated liquidity-geometry label; untouched |
 
-`MarketContext` is *not* that object. It is a per-request page DTO for Market Detail — instrument,
-expiry, tradeDate, pinned captureId, timeframe. It happens to carry an `asOf`, and
-`MarketContextResolver::resolve()` happens to accept one, but:
+`MarketContextResolver` → `InstrumentContextResolver` in the same rename (17 files).
 
-- **no caller anywhere passes an `asOf`** — the historical parameter is dead capability;
-- the resolver is bound `scoped`, so its memo dies at the end of the request;
-- `MarketContext` has no id, no mode, and nothing persists it;
-- when `asOf` is absent it **silently falls back to `CarbonImmutable::now()`**
-  (`MarketContextResolver.php:38`), which is exactly the wall-clock fallback the doctrine forbids.
+## 3 · Lifecycle
 
-So the gap is narrow and specific: **there is no cursor.** Not a missing engine — a missing
-value object plus the plumbing to carry it.
-
----
-
-## 3 · The design
-
-```
-        MarketCursor  (id, asOf UTC, mode)          ← the ONE global cursor
-               │
-        MarketCursorStore                           ← carries it across request boundaries
-               │
-        PointInTimeMarketData(asOf: $cursor->asOf)  ← already built, unchanged
-               │
-        canonical stores                            ← already built, unchanged
-```
-
-Three new classes. No new tables for market data. No replay data model. No copies.
-
-### 3.1 `MarketCursor` — the value object
+`ContextConductor` is the only way a cursor is created or moved.
 
 ```php
-final readonly class MarketCursor
-{
-    public function __construct(
-        public string $id,              // ULID — stable across requests
-        public CarbonImmutable $asOf,   // ALWAYS UTC. One instant, globally.
-        public CursorMode $mode,        // Live | Historical
-    ) {}
+$ctx = $conductor->createReplay(CarbonImmutable::parse('2026-08-13 04:00', 'UTC'), 'NSE_FO');
+$ctx = $conductor->advance($ctx, StepInterval::Minute, 1, $ctx->version);
+$ctx = $conductor->rewind($ctx,  StepInterval::Minute, 1, $ctx->version);
+$ctx = $conductor->setCursor($ctx, $instant, $ctx->version);
+$ctx = $conductor->bind($id);     // load + bind for this request
+```
 
-    public function at(CarbonImmutable $asOf): self;
+- **Optimistic concurrency.** Every mutation is a conditional `UPDATE … WHERE id AND version`.
+  A stale writer gets `StaleContextVersion` and the winner's cursor is untouched. There is no
+  force path.
+- **Mode is immutable.** `ContextMode` has no setter, and `advance`/`rewind` on a LIVE context
+  throw `InvalidContextTransition`. A replay cannot decay into live.
+
+## 4 · The fail-fast rule (the point of the whole layer)
+
+The old `$asOf ??= CarbonImmutable::now('Asia/Kolkata')` in `MarketContextResolver` is **deleted**.
+It is not replaced by another default:
+
+```php
+public function current(): MarketContext
+{
+    return $this->context ?? throw MarketContextBindingException::notBound();
 }
 ```
 
-Pure time. **No database queries, no market knowledge, no venue awareness.** One UTC instant.
+`MarketContextBinding::current()` has no return value meaning "no context", so no caller can treat
+absence as permission to use the wall clock. **LIVE is declared explicitly**, once, at the edge:
 
-Venue/session state is *derived* from the cursor, never stored on it. NSE being closed and MCX
-being open at `2026-08-13T11:00:00Z` is a question you ask `MarketSession`/`trading_calendar` with
-the cursor's instant — it is not a property of the cursor. This is what keeps requirement #2
-(one clock) and requirement #9 (multi-market) from fighting each other.
+- web requests → `EstablishMarketContext` middleware (appended to the `web` group)
+- tests → `TestCase::setUp()` calls `bindLive()`
 
-### 3.2 `MarketCursorStore` — the request boundary
+A request carrying a replay context id binds that; everything else binds LIVE. REPLAY is never a
+default — it must be asked for by id.
 
-```php
-interface MarketCursorStore
-{
-    public function current(): MarketCursor;   // throws MissingMarketCursorException
-    public function bind(MarketCursor $c): void;
-}
-```
+## 5 · Cursor semantics
 
-Session-backed, keyed by cursor id. The Livewire component holds only the **id** (via `#[Url]`),
-never the cursor itself — so the cursor survives POST/update round-trips without serialising a
-Carbon into component state.
+One `cursor_utc`, always UTC, one row. Venue state is **derived** from it, never stored beside it.
+`04:00 UTC` on 2026-08-13 is simultaneously 09:30 IST for NSE and MCX; a different instant may be
+mid-session for CME and closed for NSE. There is no NSE clock, no MCX clock, no crypto clock.
 
-**Fail-fast is the whole point.** `current()` throws `MissingMarketCursorException` rather than
-returning a live cursor. There is no `?? now()` anywhere in this class. A replay-aware operation
-with no bound cursor is a bug, and it must surface as one.
+`universe` (an `exchange_segments.code`) is a **stepping hint** for the trading calendar, not a
+second clock.
 
-### 3.3 `TradingCursorAdvancer` — calendar-aware movement
+## 6 · Stepping
 
-```php
-public function advance(MarketCursor $c, int $minutes, string $segment): MarketCursor;
-public function rewind(MarketCursor $c, int $minutes, string $segment): MarketCursor;
-```
-
-Reads the existing `trading_calendar` table (`exchange_segment_id`, `date`, `is_trading_day`,
-`session_open`, `session_close`). Stepping past a session close rolls to the next trading day's
-open; stepping back past the open rolls to the previous trading day's close. Weekends and
-holidays are skipped because the calendar says so, not because of a `isWeekend()` check.
-
-⚠️ **The calendar holds only 51 rows, all `exchange_segment_id = 1`, all NSE 09:15–15:30, sourced
-`observed`.** It cannot currently answer holiday or session questions for MCX (09:00–23:30) or
-BSE. Populating it is a prerequisite for acceptance test #11 and is scoped as work item S1-3 below.
-
----
-
-## 4 · The slice — what actually gets built
-
-**Goal: prove the cursor drives `PointInTimeMarketData` deterministically across a real request
-boundary. Nothing else.**
-
-| # | Item | Notes |
-|---|---|---|
-| S1-1 | `MarketCursor`, `CursorMode`, `MissingMarketCursorException` | pure VOs, no I/O |
-| S1-2 | `MarketCursorStore` + session-backed impl | fail-fast `current()` |
-| S1-3 | `TradingCursorAdvancer` + backfill `trading_calendar` for NSE/BSE/MCX | calendar is the blocker |
-| S1-4 | `ReplayCursorProbe` Livewire component at `/admin/replay-probe` | the one consumer |
-| S1-5 | Feature tests (18 acceptance criteria) + first architecture test | see §7 |
-
-### The consumer
-
-`ReplayCursorProbe` — an admin preview page, deliberately ugly, deliberately small:
-
-- pick instrument + date + time → binds a Historical cursor
-- renders m1 bars visible at the cursor (via `PointInTimeMarketData::bars`)
-- renders the option board at the cursor (via `::optionChain`)
-- **← prev minute** / **next minute →** buttons
-- shows `restatementsAfter()` for the window, so the §6 caveat is visible rather than implied
-
-It reads through `PointInTimeMarketData` and nothing else. It is not the Replay UI and should not
-grow into one.
-
-### Explicitly NOT in this slice
-
-Strategy execution, fills, P&L, Candle Battle, AI, the real Replay UI, backtest wiring, and
-**the chart** (see §5 — the chart needs its own slice first).
-
----
-
-## 5 · Blocker found: the chart cannot be a replay consumer yet
-
-`ChartReadModel::compute()` does two things that make it unusable for replay today:
-
-```php
-$ctx = $this->context->resolve($symbol);      // line 58 — no asOf, therefore always Live
-$candles = $this->provider->getCandles(...);  // line 69 — MarketDataProvider, NOT canonical
-```
-
-`MarketDataProvider` binds to `SmartApiMarketDataProvider` when
-`config('marketdata.candle.provider') === 'smartapi'` — **which it is on production**
-(`DomainServiceProvider.php:255`). So the Market Detail chart currently makes **live SmartAPI
-API calls** and never touches `instrument_bars`, `DatasetGateway` or `CandleReader`.
-
-This violates critical requirements #5 (no live provider calls) and #7 (no silent repair) for any
-replay use — though it is harmless in Live mode today, which is why it has gone unnoticed.
-
-Separately, the chart's **Price Structure overlay** still reads the frozen store:
-`PriceStructureReadModel.php:348,378` and `BarNormalizer.php:24,39` query `MarketCandle`
-(`market_candles`) directly. That is a live production read path pointed at a table frozen on
-2026-08-05 — requirement #6.
-
-**Neither is in scope for Slice 1.** They are Slice 2 ("move the chart onto canonical"), and they
-are the reason acceptance test #16 is scoped to *a research consumer*, not the chart.
-
-Good news: `CandleReader` is already correct — canonical-first, legacy reachable only behind
-`marketdata.dataset.legacy_candle_mode`, **verified `false` on production**, and never merged with
-canonical. The gateway path is ready; the chart just isn't on it.
-
----
-
-## 6 · The limitation we are not going to pretend away
-
-`instrument_bars` keeps only the **current** revision of a bar. If a bar was restated after the
-cursor's instant, the value visible at that instant no longer exists anywhere and cannot be served.
-
-`PointInTimeMarketData` already handles this the only honest way available: it returns the
-corrected value and exposes `restatementsAfter()` so a research run can **assert** its window is
-clean rather than hope. The probe surfaces that count in the UI.
-
-True bitemporal reconstruction requires a schema change (revision history on
-`instrument_bars`) that nobody has made. **It is not in this slice and must not be claimed.**
-
----
-
-## 7 · Acceptance tests
-
-| # | Criterion | Where |
-|---|---|---|
-| 1–2 | Context created, stable id | `MarketCursorTest` |
-| 3–4 | Survives request + Livewire POST; deterministic retrieval | `ReplayCursorProbeTest` (Livewire) |
-| 5 | Same cursor → same data | ✅ already covered by `PointInTimeMarketDataTest` |
-| 6–8 | Future bars / future captures invisible, expired contracts excluded | ✅ already covered |
-| 9–10 | Cursor forward / backward | `TradingCursorAdvancerTest` |
-| 11 | Weekend/holiday movement | `TradingCursorAdvancerTest` — **needs S1-3 calendar data** |
-| 12 | Multiple segments share one UTC cursor | `TradingCursorAdvancerTest` (NSE closed / MCX open at one instant) |
-| 13 | Missing context throws | `MarketCursorStoreTest` |
-| 14 | Zero live-provider calls | architecture test — assert no `MarketDataProvider` in the replay path |
-| 15 | Zero `market_candles` reads | architecture test — assert no `MarketCandle` in the replay path |
-| 16 | A research consumer uses the same cursor | `ReplayCursorProbeTest` |
-| 17 | Guard catches wall-clock usage | architecture test — **first one in the repo, see below** |
-| 18 | Live mode unchanged | existing suite stays green |
-
-**There is currently no `tests/Feature/Architecture` directory and no architecture tests at all.**
-Criteria #14, #15 and #17 require creating that harness from scratch. The guard for #17 should
-assert that no class under `Domain/MarketData/PointInTime`, `Domain/MarketData/Time` or the replay
-consumer path contains `now()` / `Carbon::now()` / `CarbonImmutable::now()` / `today()`.
-
-Known wall-clock offenders to fix or explicitly exempt when the guard lands:
-
-- `MarketContextResolver.php:38` — the silent live fallback (**fix**: make `asOf` required, or split live/historical resolution)
-- `DatasetRegistrar.php:35`, `FuturesContractResolver.php:36` — `$asOf ??= now()` (**exempt**: acquisition-side, not replay-side)
-
----
-
-## 8 · Data reality check
-
-The example scenario in the brief — **1 July 2026, NIFTY, 09:30 → 15:30** — is **not replayable**.
-Production holds, for NIFTY on 2026-07-01:
-
-| Store | Coverage |
+| Interval | Behaviour |
 |---|---|
-| `instrument_bars` m1 | 125 bars, 13:25–15:29 IST only — **09:30 IST has no bars** |
-| `option_chain_captures` | 15 captures for the entire day (vs ~1,029/day in August) |
-| `instrument_quotes` | **0** |
+| `Minute` | pure UTC arithmetic — no calendar, works at any instant |
+| `Day` | the next/previous **observed** trading day, time-of-day preserved |
 
-The canonical stores were populated from roughly August onward. `instrument_bars` spans
-2023-02-20 → 2026-08-14 but sparsely (427,780 m1 rows total, most from one backfill).
+A day step is never `cursor + 24h`; applied on a Friday that lands on Saturday and every read there
+silently returns nothing. `CalendarStepper` reads `TradingCalendar::tradingDays()` — deliberately
+**not** `isTradingDay()`, which falls back to a weekday guess beyond its observed range (correct for
+gap detection, wrong for a cursor). Past the calendar's real edge it throws
+`CalendarCoverageException` rather than guessing.
 
-**Use 2026-08-13 as the demonstration date** — dense m1 bars across 27 instruments, ~1,019 NIFTY
-captures, quotes present. The July date can become replayable later via backfill; it is not a
-reason to delay the slice.
+## 7 · Livewire / HTTP persistence
 
----
+Context survives three distinct boundaries, by two mechanisms:
 
-## 9 · Doctrine restated
+| Boundary | Mechanism |
+|---|---|
+| browser refresh | `#[Url(as: 'context')]` on the component |
+| Livewire POST (`wire:click`) | `booted()` re-binds on **every** round-trip |
+| `wire:poll` | same `booted()` hook |
+| plain HTTP in the same tab | session pointer, read by `EstablishMarketContext` |
 
-The Replay Engine controls **time**. `PointInTimeMarketData` controls **what was visible**.
+`booted()` rather than `mount()` is the load-bearing detail: Livewire updates POST to
+`/livewire/update` carrying no page query string, so a URL-only mechanism drops to LIVE on the first
+interaction — showing today's market inside what still looks like a replay. `Referer` is
+deliberately not consulted (client-controlled, frequently absent).
 
-- No DB filtering inside cursor classes.
-- No second market-data repository.
-- No copying data into replay tables.
-- One UTC cursor; venue state is derived, never stored.
-- Missing cursor throws; it never becomes `now()`.
-- Canonical only; missing data returns empty and says so.
+## 8 · Chart integration
+
+`ChartReadModel` branches on the bound context:
+
+- **LIVE** — unchanged; still the `MarketDataProvider` seam.
+- **REPLAY** — `PointInTimeMarketData::bars()` only. Zero provider calls, asserted by test.
+
+Under replay the chart no longer requires an `InstrumentContext` (which needs a captured option
+board) — the cursor anchors the window instead, so an instrument with candles but no chain is still
+replayable. Overlays need the instrument context and are empty without one; a bare chart is honest,
+a chart with overlays describing a different instant is not.
+
+## 9 · Restatement — the limitation we do not hide
+
+`instrument_bars` keeps only the current revision. If a bar was restated after the cursor, the value
+visible then no longer exists and cannot be served. `PointInTimeMarketData::restatementsAfter()`
+reports the count so a run can assert its window is clean. **This is not bitemporal storage and must
+not be described as such.**
+
+## 10 · Test coverage (26 tests, all passing)
+
+| File | Covers |
+|---|---|
+| `Time/MarketContextLifecycleTest` (14) | create, load, persist, advance, rewind, stale-version, live-cannot-step, calendar day steps, coverage refusal, one-cursor-many-venues, fail-fast |
+| `Time/ReplayIsolationTest` (4) | zero provider calls, cursor bounds visibility, determinism, exact rewind |
+| `Livewire/Market/ReplayCursorTest` (6) | IST→UTC on create, Livewire POST, `wire:poll`, refresh, round-trip, no provider calls |
+| `Architecture/WallClockGuardTest` (2) | no wall clock in replay-aware domains; guard proven able to fail |
+
+Suite: **48 failed / 1956 passed**, against a pre-change baseline of **48 failed / 1930 passed** —
+**zero regressions, +26**. The 48 pre-existing failures are untouched and predate this work.
+
+## 11 · Architecture guard
+
+`WallClockGuardTest` scans `Time/`, `PointInTime/`, `Context/`, `Chart/` for `now()`,
+`Carbon::now()`, `today()`, `microtime()`, `new DateTime*`. Three files are allowlisted with stated
+reasons (`MarketClock`, `MarketContextBinding`, `ContextConductor` — all LIVE composition roots).
+A second test feeds the guard a known violation to prove it can fail.
+
+**If this guard fails, inject the instant. Do not widen the allowlist.**
+
+## 12 · Production proof (2026-08-13, real warehouse rows)
+
+NIFTY, cursor 09:30 IST (04:00 UTC), walked T → T+1 → T+2 → back to T:
+
+```
+T (09:30)    bars=16  last=04:00:00  close=24,327.30  board=04:00:00  leak=0
+T+1 (09:31)  bars=17  last=04:01:00  close=24,327.20  board=04:01:00  leak=0
+T+2 (09:32)  bars=18  last=04:02:00  close=24,324.90  board=04:02:00  leak=0
+back to T    bars=16  last=04:00:00  close=24,327.30  board=04:00:00  leak=0   ← identical to T
+```
+
+- option board follows `captured_at <= cursor`; 21 strikes, **all 21 carrying canonical identity**
+- executable prices present: ATM 24400 CE `ltp=195 bid=194.85 ask=195.05 oi=2,155,790`
+  (`instrument_id=21879`), PE `ltp=183.65 bid=183.85 ask=184.30` (`instrument_id=21880`)
+- futures at the same instant: `FUT:20260825` close 24,404.00 · `FUT:20260929` close 24,549.60
+- restatements after cursor: **0** · provider HTTP calls: **0** · `market_candles` reads: **0**
+
+## 13 · Known limitations
+
+1. **`trading_calendar` coverage is thin** — 51 rows, segments 1 & 2 only, ending 2026-07-27. Minute
+   stepping is unaffected (no calendar needed); **day stepping throws for uncovered dates**, by
+   design. Extending coverage is a prerequisite for day-stepping in the UI.
+2. **Revision history does not exist** (§9). Reported, not solved.
+3. **Only the chart is replay-aware.** Option chain, Market Detail cards and Price Structure remain
+   LIVE-only; they do not silently read wall-clock data (they resolve through
+   `InstrumentContextResolver`, which now takes its instant from `MarketClock`), but they have not
+   been driven from a replay cursor end-to-end.
+4. **`PriceStructureReadModel` / `BarNormalizer` still read frozen `market_candles`** — pre-existing,
+   out of scope, and unreachable from the replay path.
+5. **The replay UI is a probe, not a product** — `/admin/replay`, deliberately plain.
+
+## 14 · Snapshot roadmap (documented, not built)
+
+A future **Market Context Snapshot** will persist *what TradeGenome saw* at a cursor, so an AI
+verdict, a Candle Battle round or a validation run can be re-examined even after canonical data is
+restated or extended.
+
+The extension point is clean: a snapshot is a child of a `market_contexts` row, and nothing else
+needs to change — the cursor already identifies the instant, and `PointInTimeMarketData` already
+produces the observation. **Not built now:** no snapshot tables, no speculative columns. It lands
+when a consumer's real requirement proves the shape.
+
+## 15 · Next steps
+
+**Candle Battle** binds to the same `MarketContext` — freeze at a cursor, reveal by advancing it.
+It must not create a clock, a store, or a context type of its own.
+
+**Backtest** walks the same cursor forward. It needs (a) `trading_calendar` coverage for day
+stepping, and (b) an execution/fill model, which is explicitly a downstream consumer of this
+foundation, not part of it.

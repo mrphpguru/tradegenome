@@ -6,7 +6,7 @@ use App\Domain\Dataset\Models\MarketCandle;
 use App\Domain\MarketData\Chart\DTOs\ChartWindow;
 use App\Domain\MarketData\Chart\Enums\OverlayCadence;
 use App\Domain\MarketData\Chart\Overlays\Providers\PriceStructureOverlayProvider;
-use App\Domain\MarketData\Context\MarketContext;
+use App\Domain\MarketData\Context\InstrumentContext;
 use App\Domain\MarketData\Enums\Timeframe;
 use App\Domain\MarketData\Structure\Models\StructureFact;
 use App\Domain\MarketData\Structure\Query\PriceStructureReadModel;
@@ -32,9 +32,9 @@ class PriceStructureOverlayProviderTest extends TestCase
         $this->now = CarbonImmutable::parse('2026-07-22 06:00:00');
     }
 
-    private function context(): MarketContext
+    private function context(): InstrumentContext
     {
-        return new MarketContext('TSTRUCT', '2026-07-24', '2026-07-22', $this->now, null, null, 'm15');
+        return new InstrumentContext('TSTRUCT', '2026-07-24', '2026-07-22', $this->now, null, null, 'm15');
     }
 
     private function window(Timeframe $tf = Timeframe::M15): ChartWindow

@@ -3,6 +3,7 @@
 namespace App\Domain\MarketData\Context;
 
 use App\Domain\MarketData\Models\OptionChainCapture;
+use App\Domain\MarketData\Time\MarketClock;
 use Carbon\CarbonImmutable;
 
 /**
@@ -23,25 +24,33 @@ use Carbon\CarbonImmutable;
  * pinned "now" — the whole page therefore lands on the identical context deterministically, and the
  * ~dozen resolve() calls a full render makes collapse to one warehouse resolution per instrument.
  */
-final class MarketContextResolver
+final class InstrumentContextResolver
 {
-    /** @var array<string, ?MarketContext> request-lived memo (this service is bound scoped) */
+    /** @var array<string, ?InstrumentContext> request-lived memo (this service is bound scoped) */
     private array $memo = [];
 
-    /** One "now" pinned for every live (asOf-less) resolution in the request, for determinism. */
-    private ?CarbonImmutable $liveNow = null;
+    public function __construct(private readonly MarketClock $clock) {}
 
-    public function resolve(string $instrument, ?string $expiry = null, ?CarbonImmutable $asOf = null, ?string $timeframe = null): ?MarketContext
+    /**
+     * $asOf omitted means "whatever instant this request is examining" — which the MarketClock
+     * answers from the bound market context, NOT from the wall clock. That indirection is the
+     * point: under a replay context this resolver pins the historical cursor automatically, and
+     * with no context bound at all it throws rather than quietly resolving against today.
+     */
+    public function resolve(string $instrument, ?string $expiry = null, ?CarbonImmutable $asOf = null, ?string $timeframe = null): ?InstrumentContext
     {
         $instrument = strtoupper(trim($instrument));
-        $live = $asOf === null;
-        $asOf ??= ($this->liveNow ??= CarbonImmutable::now('Asia/Kolkata'));
+        // Left in whatever timezone the caller/clock supplied. `captured_at` is stored UTC and
+        // Carbon binds to a query in its OWN timezone, so converting here would shift every
+        // comparison by the offset and silently select the wrong capture. The one place a session
+        // date is needed converts to IST itself, below.
+        $asOf ??= $this->clock->instant();
 
         // The chain resolution (expiry + capture) is memoized WITHOUT the timeframe, so it is shared
         // across every card regardless of which timeframe they read — the "one capture per page"
         // guarantee is untouched. The page timeframe (PD-1, chart-selected) is then attached to that
         // shared base, cheaply and without a second warehouse query.
-        $key = $instrument.'|'.($expiry ?? '~front').'|'.($live ? 'live' : $asOf->toIso8601String());
+        $key = $instrument.'|'.($expiry ?? '~front').'|'.$asOf->toIso8601String();
 
         $base = array_key_exists($key, $this->memo)
             ? $this->memo[$key]
@@ -50,7 +59,7 @@ final class MarketContextResolver
         return $base !== null && $timeframe !== null ? $base->withTimeframe($timeframe) : $base;
     }
 
-    private function build(string $instrument, ?string $expiry, CarbonImmutable $asOf): ?MarketContext
+    private function build(string $instrument, ?string $expiry, CarbonImmutable $asOf): ?InstrumentContext
     {
         // The session = the latest captured minute at/before $asOf. Deriving it from the warehouse
         // (not the wall clock) keeps the context honest off-hours and on holidays.
@@ -92,7 +101,7 @@ final class MarketContextResolver
 
         $capture = $this->pinCapture($instrument, $chosen, $asOf);
 
-        return new MarketContext(
+        return new InstrumentContext(
             instrument: $instrument,
             expiry: $chosen,
             tradeDate: $tradeDate,
