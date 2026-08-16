@@ -119,15 +119,22 @@ def scrip_master_paths() -> dict:
     return _client().scrip_master()
 
 
-def quotes(instruments: list[dict], quote_type: str | None = None) -> list[dict]:
+def quotes(instruments: list[dict], quote_type: str | None = None, raw: bool = False) -> list[dict]:
     """Live/last-traded quotes for a list of {exchange_segment, instrument_token}.
-    quote_type: ltp | ohlc | market_depth | circuit_limits | all (default all).
-    Normalized to a stable contract; raises on the API's fault envelope."""
+
+    quote_type: ltp | ohlc | depth | circuit_limits | all (default all).
+    NOT `market_depth` — the SDK docstring lists it but the REST endpoint rejects it with
+    "getQuote -> Invalid type". Verified live 2026-08-07 against NIFTY/BANKNIFTY/SENSEX option
+    tokens; `depth` is the accepted spelling.
+
+    Normalized to a stable contract; raises on the API's fault envelope. `raw` returns the
+    untouched SDK payload, for discovering field names this normalizer does not yet map.
+    """
     resp = _client().quotes(instrument_tokens=instruments, quote_type=quote_type or "all")
     if not isinstance(resp, list):
         fault = resp.get("fault") if isinstance(resp, dict) else None
         raise RuntimeError((fault or {}).get("description") or f"quotes error: {resp}")
-    return [_normalize_quote(q) for q in resp]
+    return resp if raw else [_normalize_quote(q) for q in resp]
 
 
 def _normalize_quote(q: dict) -> dict:
@@ -146,7 +153,45 @@ def _normalize_quote(q: dict) -> dict:
         "volume": _num(q.get("last_volume")),
         "oi": _num(q.get("open_int")),
         "updated_at": q.get("lstup_time"),
+        # Executable prices. These have been arriving in every `all` response all along and were
+        # dropped here — the reason 100% of Kotak captures stored no depth. Verified live
+        # 2026-08-07 on NIFTY/BANKNIFTY/SENSEX option tokens; costs no extra request.
+        "depth": _depth(q.get("depth")),
+        # Kotak names the circuit band by price RANGE rather than by circuit.
+        "lower_circuit": _num(q.get("low_price_range")),
+        "upper_circuit": _num(q.get("high_price_range")),
+        "total_buy_qty": _num(q.get("total_buy")),
+        "total_sell_qty": _num(q.get("total_sell")),
     }
+
+
+def _depth(depth: Any) -> dict | None:
+    """Best-5 book, numbers coerced from Kotak's strings into the shared contract.
+
+    Kotak pads both sides to five levels with price "0.0000" rows. They are passed through as-is
+    rather than filtered: an empty level is a fact about the book, and every consumer already has
+    to distinguish a real price from padding. Returning None for a genuinely absent book keeps
+    "not reported" distinct from "nothing resting".
+    """
+    if not isinstance(depth, dict):
+        return None
+
+    def side(rows: Any) -> list[dict]:
+        if not isinstance(rows, list):
+            return []
+        return [
+            {
+                "price": _num(r.get("price")),
+                "quantity": int(_num(r.get("quantity")) or 0),
+                "orders": int(_num(r.get("orders")) or 0),
+            }
+            for r in rows
+            if isinstance(r, dict)
+        ]
+
+    buy, sell = side(depth.get("buy")), side(depth.get("sell"))
+
+    return {"buy": buy, "sell": sell} if (buy or sell) else None
 
 
 # --------------------------------------------------------------------------- #

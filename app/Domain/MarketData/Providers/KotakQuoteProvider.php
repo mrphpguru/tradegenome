@@ -49,6 +49,12 @@ final class KotakQuoteProvider implements MarketQuoteProvider
                 volume: (float) ($row['volume'] ?? 0),
                 oi: (float) ($row['oi'] ?? 0),
                 updatedAt: $row['updated_at'] ?? null,
+                // Kotak has been returning these in every `all` response since the integration
+                // shipped; this class simply never passed them on, so no Kotak-captured strike or
+                // future could ever hold an executable price. Verified live 2026-08-07.
+                lowerCircuit: isset($row['lower_circuit']) ? (float) $row['lower_circuit'] : null,
+                upperCircuit: isset($row['upper_circuit']) ? (float) $row['upper_circuit'] : null,
+                depth: is_array($row['depth'] ?? null) ? $row['depth'] : null,
             );
         }
 

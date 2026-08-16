@@ -5,11 +5,13 @@ namespace App\Domain\MarketData\Services;
 use App\Domain\MarketData\Contracts\ChainCaptureProvider;
 use App\Domain\MarketData\ControlCenter\ActiveCollectionCatalog;
 use App\Domain\MarketData\DTOs\CapturedChain;
+use App\Domain\MarketData\Identity\Services\OptionIdentityRegistrar;
 use App\Domain\MarketData\Models\OptionChainCapture;
 use App\Domain\MarketData\OptionStructure\Pipeline\CaptureProcessor;
 use App\Domain\MarketData\Providers\AbstractChainCaptureProvider;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Writes one option-chain snapshot per underlying (MD-2 forward capture). Provider-agnostic
@@ -26,6 +28,8 @@ final class OptionChainCaptureService
         private readonly DailyBaselineRecorder $baseline,
         private readonly SpotReferenceResolver $spot,
         private readonly ActiveCollectionCatalog $collection,
+        // Identity at first observation. Registration is idempotent and cannot fail a capture.
+        private readonly OptionIdentityRegistrar $identities,
     ) {}
 
     /**
@@ -237,9 +241,59 @@ final class OptionChainCaptureService
             return $capture;
         });
 
+        $this->registerNewIdentities($chain);
         $this->deriveStructure($capture);
 
         return $capture;
+    }
+
+    /**
+     * Give every newly-seen contract a canonical identity, at the moment it is first observed.
+     *
+     * Identity used to arrive from a historical scan run after the fact, which meant a contract
+     * captured today had no `instrument_id` until someone remembered to re-scan — and replay,
+     * quotes and datasets had nothing to join on in the meantime. Registering here closes that gap:
+     * from the first observation the contract is addressable.
+     *
+     * Outside the capture transaction, and unable to fail it. Option chain data is
+     * non-backfillable; identity is fully recoverable by re-running the registrar. If those two
+     * ever come into conflict the capture wins, so every error here is caught and logged.
+     *
+     * Costs one indexed lookup per capture in the steady state, because {@see
+     * OptionIdentityRegistrar::unseen()} returns nothing once a board is known.
+     */
+    private function registerNewIdentities(CapturedChain $chain): void
+    {
+        if ($chain->failed() || $chain->rows === [] || ! config('marketdata.options.register_identity_on_capture', true)) {
+            return;
+        }
+
+        try {
+            $contracts = array_map(fn (array $row) => (object) [
+                'exchange' => $chain->segment,
+                'underlying' => $chain->underlying,
+                'expiry_date' => $chain->expiry,
+                'strike' => $row['strike'] ?? null,
+            ], $chain->rows);
+
+            $new = $this->identities->unseen($contracts);
+
+            if ($new !== []) {
+                $counts = $this->identities->registerObservedContracts($new);
+
+                Log::info('Registered canonical identity for newly observed option contracts', [
+                    'underlying' => $chain->underlying, 'expiry' => $chain->expiry,
+                    'contracts' => count($new), 'instruments' => $counts['instruments'],
+                    'rejected' => $counts['beyond_horizon'] + $counts['invalid_strike'] + $counts['skipped'],
+                ]);
+            }
+        } catch (\Throwable $e) {
+            // Never let identity cost us a capture — see the note above.
+            Log::warning('Live option identity registration failed; capture kept', [
+                'underlying' => $chain->underlying, 'expiry' => $chain->expiry,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     /**

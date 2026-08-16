@@ -164,7 +164,7 @@ class DataQualityTest extends TestCase
 
             public function supports(Instrument $i, Granularity $g): bool { return true; }
 
-            public function acquire(Instrument $i, Granularity $g, TimeWindow $w): SyncCounts
+            public function fetch(Instrument $i, Granularity $g, TimeWindow $w): array
             {
                 MarketCandle::create([
                     'instrument' => 'NIFTY', 'segment' => 'nse_idx', 'source' => 'smartapi_historical',
@@ -172,7 +172,7 @@ class DataQualityTest extends TestCase
                     'open' => 100, 'high' => 100, 'low' => 100, 'close' => 100, 'volume' => 1,
                 ]);
 
-                return new SyncCounts(1, 1, 0);
+                return [];
             }
         };
     }
@@ -185,9 +185,9 @@ class DataQualityTest extends TestCase
 
             public function supports(Instrument $i, Granularity $g): bool { return true; }
 
-            public function acquire(Instrument $i, Granularity $g, TimeWindow $w): SyncCounts
+            public function fetch(Instrument $i, Granularity $g, TimeWindow $w): array
             {
-                return SyncCounts::zero(); // source has nothing
+                return []; // source has nothing
             }
         };
     }

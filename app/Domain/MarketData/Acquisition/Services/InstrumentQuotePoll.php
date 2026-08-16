@@ -5,6 +5,7 @@ namespace App\Domain\MarketData\Acquisition\Services;
 use App\Domain\MarketData\ControlCenter\ActiveCollectionCatalog;
 use App\Domain\MarketData\Identity\Models\Instrument;
 use App\Domain\MarketData\Providers\SmartApiQuoteProvider;
+use App\Domain\MarketData\Support\BookLevels;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -122,12 +123,19 @@ final class InstrumentQuotePoll
                     continue;   // this leg didn't come back — absence, counted by the observation
                 }
 
+                // Top of book, flattened out of the depth JSON. The book was already being stored
+                // and was already unqueryable: you cannot ask "where was the spread wider than X"
+                // of a JSON blob across 34k rows. These four columns are that same observation in
+                // a form a query can reach.
+                $book = BookLevels::topOfBook($quote->depth);
+
                 $rows[] = [
                     'instrument_id' => $target['instrument_id'],
                     'ts_utc' => $cycleAt->format('Y-m-d H:i:s'),
                     'provider' => $provider,
                     'ltp' => $this->positive($quote->ltp),
-                    'bid' => null, 'ask' => null, 'bid_qty' => null, 'ask_qty' => null,
+                    'bid' => $book['bid'], 'ask' => $book['ask'],
+                    'bid_qty' => $book['bid_qty'], 'ask_qty' => $book['ask_qty'],
                     'volume' => $quote->volume > 0 ? (int) $quote->volume : null,
                     // The point of this stream.
                     'open_interest' => $quote->oi > 0 ? (int) $quote->oi : null,
@@ -144,7 +152,8 @@ final class InstrumentQuotePoll
             DB::table('instrument_quotes')->upsert(
                 $chunk,
                 ['instrument_id', 'ts_utc', 'provider'],
-                ['ltp', 'volume', 'open_interest', 'lower_circuit', 'upper_circuit', 'depth', 'observation_id', 'updated_at']
+                ['ltp', 'bid', 'ask', 'bid_qty', 'ask_qty', 'volume', 'open_interest',
+                    'lower_circuit', 'upper_circuit', 'depth', 'observation_id', 'updated_at']
             );
         }
 

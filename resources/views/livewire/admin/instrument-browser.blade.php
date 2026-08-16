@@ -30,6 +30,16 @@
             Providers
         </div>
         <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-400">
+                <tr>
+                    <th class="px-4 py-2 font-medium">Provider</th>
+                    <th class="px-4 py-2 text-right font-medium">Rows</th>
+                    <th class="px-4 py-2 text-right font-medium">Segments</th>
+                    <th class="px-4 py-2 text-right font-medium">Last sync</th>
+                    <th class="px-4 py-2 text-right font-medium">Last automatic</th>
+                    <th class="px-4 py-2"></th>
+                </tr>
+            </thead>
             <tbody class="divide-y divide-slate-100">
                 @foreach ($providers as $p)
                     <tr>
@@ -63,7 +73,28 @@
                             {{ $p['exchanges'] }} <span class="text-xs text-slate-400">segments</span>
                         </td>
                         <td class="px-4 py-3 text-right text-xs text-slate-500">
-                            {{ $p['last_synced_at']?->diffForHumans() ?? '—' }}
+                            <div>{{ $p['last_synced_at']?->diffForHumans() ?? '—' }}</div>
+                            @if ($p['trigger'])
+                                <div class="text-[11px] text-slate-400">
+                                    {{ $p['trigger'] === 'auto' ? 'scheduled' : 'manual' }}
+                                </div>
+                            @endif
+                        </td>
+                        {{-- Reported apart from the last sync of any kind: a manual click must not
+                             be mistaken for evidence that the schedule is alive. --}}
+                        <td class="px-4 py-3 text-right text-xs">
+                            @if ($p['last_auto_at'])
+                                <div class="{{ $p['last_auto_ok'] === false ? 'text-rose-600' : 'text-slate-500' }}">
+                                    {{ $p['last_auto_at']->diffForHumans() }}
+                                </div>
+                                <div class="text-[11px] text-slate-400">
+                                    {{ $p['last_auto_at']->timezone('Asia/Kolkata')->format('d M, H:i') }} IST
+                                    @if ($p['last_auto_ok'] === false) · failed @endif
+                                </div>
+                            @else
+                                <div class="text-amber-600">not yet run</div>
+                                <div class="text-[11px] text-slate-400">scheduled daily</div>
+                            @endif
                         </td>
                         <td class="px-4 py-3 text-right">
                             <button wire:click="syncProvider('{{ $p['key'] }}')"

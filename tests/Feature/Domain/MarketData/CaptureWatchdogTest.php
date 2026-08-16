@@ -33,7 +33,7 @@ class CaptureWatchdogTest extends TestCase
 
     private function watchdog(): CaptureWatchdog
     {
-        return new CaptureWatchdog(new MarketSession, app(\App\Domain\MarketData\ControlCenter\ActiveCollectionCatalog::class));
+        return new CaptureWatchdog(new MarketSession, app(\App\Domain\MarketData\ControlCenter\ActiveCollectionCatalog::class), app(\App\Domain\MarketData\Identity\Services\OptionIdentityRegistrar::class));
     }
 
     private function capture(string $underlying, string $segment, CarbonImmutable $at, string $status = 'ok', string $source = 'kotak'): void

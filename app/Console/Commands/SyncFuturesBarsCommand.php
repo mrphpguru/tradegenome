@@ -20,7 +20,8 @@ class SyncFuturesBarsCommand extends Command
 {
     protected $signature = 'futures:sync-bars
         {--dry : Fetch and report, but write nothing}
-        {--as-of= : Sync up to this instant (UTC) instead of now}';
+        {--as-of= : Sync up to this instant (UTC) instead of now}
+        {--force : Sweep every live policy now, ignoring its cadence}';
 
     protected $description = 'Sync per-expiry futures bars from the provider into instrument_bars (policy-driven).';
 
@@ -32,12 +33,12 @@ class SyncFuturesBarsCommand extends Command
 
         $dry = (bool) $this->option('dry');
 
-        $result = $sync->sync($asOf, $dry);
+        $result = $sync->sync($asOf, $dry, (bool) $this->option('force'));
 
         $this->info(sprintf(
-            'futures:sync-bars — %d instruments, %d bars%s, %d skipped (no bars capability), %d failed.',
+            'futures:sync-bars — %d instruments, %d bars%s, %d skipped (no bars capability), %d not due, %d failed.',
             $result['instruments'], $result['bars'], $dry ? ' (dry run, nothing written)' : '',
-            $result['skipped'], $result['failed']
+            $result['skipped'], $result['not_due'], $result['failed']
         ));
 
         // A failure here is per-instrument and already logged; the run still succeeded for the rest.

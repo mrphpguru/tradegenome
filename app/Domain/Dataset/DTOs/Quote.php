@@ -16,5 +16,15 @@ final readonly class Quote
         public ?float $ltp = null,
         public ?float $bid = null,
         public ?float $ask = null,
+        public ?int $bidQty = null,
+        public ?int $askQty = null,
+        public ?float $openInterest = null,
+        public ?float $volume = null,
     ) {}
+
+    /** Mid price, or null when either side of the book is unobserved. */
+    public function mid(): ?float
+    {
+        return $this->bid === null || $this->ask === null ? null : ($this->bid + $this->ask) / 2;
+    }
 }

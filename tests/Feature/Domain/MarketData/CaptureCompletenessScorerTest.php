@@ -23,7 +23,7 @@ class CaptureCompletenessScorerTest extends TestCase
             'marketdata.capture.legacy_config_fallback' => true,
         ]);
 
-        return new CaptureCompletenessScorer(new MarketSession, app(\App\Domain\MarketData\ControlCenter\ActiveCollectionCatalog::class));
+        return new CaptureCompletenessScorer(new MarketSession, app(\App\Domain\MarketData\ControlCenter\ActiveCollectionCatalog::class), app(\App\Domain\MarketData\Identity\Services\OptionIdentityRegistrar::class));
     }
 
     private function capture(string $underlying, CarbonImmutable $at, string $status = 'ok', int $legCount = 400): void
@@ -112,7 +112,7 @@ class CaptureCompletenessScorerTest extends TestCase
         config(['marketdata.capture.cadence_minutes' => 1]);
         $day = CarbonImmutable::parse('2026-06-12 00:00:00', 'Asia/Kolkata');
 
-        $score = (new CaptureCompletenessScorer(new MarketSession, app(\App\Domain\MarketData\ControlCenter\ActiveCollectionCatalog::class)))->scoreUnderlying(
+        $score = (new CaptureCompletenessScorer(new MarketSession, app(\App\Domain\MarketData\ControlCenter\ActiveCollectionCatalog::class), app(\App\Domain\MarketData\Identity\Services\OptionIdentityRegistrar::class)))->scoreUnderlying(
             ['name' => 'NIFTY', 'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse'],
             $day,
         );
