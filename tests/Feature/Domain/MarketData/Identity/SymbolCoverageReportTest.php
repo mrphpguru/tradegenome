@@ -5,6 +5,7 @@ namespace Tests\Feature\Domain\MarketData\Identity;
 use App\Domain\MarketData\Identity\Enums\CoverageStatus;
 use App\Domain\MarketData\Identity\Models\Instrument;
 use App\Domain\MarketData\Identity\Services\SymbolCoverageReport;
+use App\Domain\MarketData\MarketServices\PriceBasis;
 use App\Domain\MarketData\Structure\Detection\BarNormalizer;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -70,25 +71,43 @@ class SymbolCoverageReportTest extends TestCase
     }
 
     /**
-     * BARS ON OTHER INSTRUMENT — the production failure this report exists for.
+     * A DECLARED index basis holds even when only the futures have data.
      *
-     * The index resolves but is empty while the dated future under the same underlying holds the
-     * history. Reported as a distinct state: calling it "no data" would send someone to fix
-     * acquisition for a series that was collected all along.
+     * This is the invariant the whole slice exists for: BANKNIFTY is declared `index`, so an empty
+     * index reads NO BARS. The futures are reported in the note so the gap is visible, but they are
+     * never substituted — swapping the series would change what every fact means, silently.
      */
-    public function test_bars_on_a_sibling_instrument_are_reported_distinctly(): void
+    public function test_a_declared_index_basis_never_falls_back_to_futures(): void
     {
+        config()->set('structure.price_basis.symbols', ['BANKNIFTY' => 'index']);
         $index = $this->seedCanonicalInstrument('BANKNIFTY');
         $future = $this->seedSiblingFuture($index, 'NSE:BANKNIFTY:FUT:20260825');
         $this->seedBars($future->id, 7);
 
         $c = $this->report->forSymbol('BANKNIFTY');
 
-        $this->assertSame(CoverageStatus::BarsOnOtherInstrument, $c->status);
-        $this->assertSame('NSE:BANKNIFTY:INDEX', $c->canonicalKey, 'resolution is unchanged');
+        $this->assertSame(PriceBasis::Index, $c->basis);
+        $this->assertSame(CoverageStatus::NoBars, $c->status, 'declared index with no index bars stays NO BARS');
+        $this->assertSame('NSE:BANKNIFTY:INDEX', $c->canonicalKey, 'never the future');
         $this->assertSame(0, $c->m1Rows);
-        $this->assertSame('NSE:BANKNIFTY:FUT:20260825', $c->barsFoundOn);
-        $this->assertSame(7, $c->barsFoundOnRows);
+        $this->assertSame('NSE:BANKNIFTY:FUT:20260825', $c->barsFoundOn, 'the unused futures are still surfaced');
+        $this->assertStringContainsString('NOT used', $c->toRow()['note']);
+    }
+
+    /**
+     * BARS ON OTHER INSTRUMENT is reserved for UNDECLARED symbols — where resolution genuinely
+     * lands away from the data rather than being told to.
+     */
+    public function test_an_undeclared_symbol_with_bars_elsewhere_is_a_resolution_defect(): void
+    {
+        config()->set('structure.price_basis.symbols', []);
+        $index = $this->seedCanonicalInstrument('BANKNIFTY');
+        $this->seedBars($this->seedSiblingFuture($index, 'NSE:BANKNIFTY:FUT:20260825')->id, 7);
+
+        $c = $this->report->forSymbol('BANKNIFTY');
+
+        $this->assertNull($c->basis);
+        $this->assertSame(CoverageStatus::BarsOnOtherInstrument, $c->status);
         $this->assertFalse($c->status->isHealthy());
     }
 
@@ -175,16 +194,29 @@ class SymbolCoverageReportTest extends TestCase
         $this->assertSame(CoverageStatus::NoBars, $rows[1]->status);
     }
 
-    /** The command fails the run when a symbol's history sits on an instrument nobody resolves to. */
+    /** The command fails when an UNDECLARED symbol's history sits somewhere nobody resolves to. */
     public function test_the_command_fails_on_a_resolution_defect(): void
     {
         config()->set('marketdata.capture.underlyings', [['name' => 'BANKNIFTY']]);
+        config()->set('structure.price_basis.symbols', []);
         $index = $this->seedCanonicalInstrument('BANKNIFTY');
         $this->seedBars($this->seedSiblingFuture($index, 'NSE:BANKNIFTY:FUT:20260825')->id, 4);
 
         $this->artisan('market:symbol-coverage')
             ->expectsOutputToContain('do not resolve to the instrument holding their history')
             ->assertFailed();
+    }
+
+    /** A declared index basis with missing data is NOT a command failure — it is a data gap. */
+    public function test_a_declared_index_without_data_does_not_fail_the_command(): void
+    {
+        config()->set('marketdata.capture.underlyings', [['name' => 'BANKNIFTY']]);
+        config()->set('structure.price_basis.symbols', ['BANKNIFTY' => 'index']);
+        $index = $this->seedCanonicalInstrument('BANKNIFTY');
+        $this->seedBars($this->seedSiblingFuture($index, 'NSE:BANKNIFTY:FUT:20260825')->id, 4);
+
+        $this->artisan('market:symbol-coverage')->assertSuccessful();
+        $this->artisan('market:symbol-coverage', ['--strict' => true])->assertFailed();
     }
 
     /** Missing DATA alone is reported but does not fail the run unless --strict. */

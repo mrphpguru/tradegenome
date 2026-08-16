@@ -24,23 +24,32 @@ final class PrimaryIdentityEnsurer
     /**
      * Preferred kind for the durable identity of an asset class.
      * Matches {@see InstrumentRegistry::primaryForUnderlying}.
+     *
+     * Commodities return NULL: an MCX commodity has no cash index and no spot, so there is no
+     * primary series instrument to create. It used to return `continuous_future`, which minted a
+     * placeholder that could hold no observed bars — the row migration 2026_07_29_110000 retired
+     * and this method kept recreating. Commodity identity is the dated contracts; the front-month
+     * role over them is resolved at read time, never stored.
      */
-    public function kindForAssetClass(string $assetClass): string
+    public function kindForAssetClass(string $assetClass): ?string
     {
         return match ($assetClass) {
             'index' => Instrument::KIND_INDEX,
-            'commodity' => Instrument::KIND_CONTINUOUS_FUTURE,
+            'commodity' => null,
             'currency', 'crypto' => Instrument::KIND_SPOT,
             default => Instrument::KIND_EQUITY,
         };
     }
 
+    /**
+     * @return Instrument|null null for asset classes that have no primary series (commodities)
+     */
     public function ensure(
         Underlying $asset,
         Exchange $venue,
         ExchangeSegment $schedule,
         ?string $displayName = null,
-    ): Instrument {
+    ): ?Instrument {
         $existing = $this->findPrimary($asset);
         if ($existing !== null) {
             if (! $existing->is_active) {
@@ -53,6 +62,13 @@ final class PrimaryIdentityEnsurer
         }
 
         $kind = $this->kindForAssetClass((string) $asset->asset_class);
+
+        // No primary series for this asset class — nothing to create. Returning null is what keeps
+        // the retired continuous_future row from being reinvented under a different name.
+        if ($kind === null) {
+            return null;
+        }
+
         $symbol = strtoupper((string) $asset->symbol);
         $key = $this->keys->forKind($venue->code, $symbol, $kind);
         $label = $displayName ?: (string) ($asset->name ?: $symbol);
@@ -84,17 +100,16 @@ final class PrimaryIdentityEnsurer
     {
         return Instrument::query()
             ->where('underlying_id', $asset->id)
+            // continuous_future deliberately absent: retired kind, never a primary series.
             ->whereIn('kind', [
                 Instrument::KIND_INDEX,
                 Instrument::KIND_SPOT,
                 Instrument::KIND_EQUITY,
-                Instrument::KIND_CONTINUOUS_FUTURE,
             ])
             ->orderByRaw("CASE kind
                 WHEN 'index' THEN 1
                 WHEN 'spot' THEN 2
                 WHEN 'equity' THEN 3
-                WHEN 'continuous_future' THEN 4
                 ELSE 5 END")
             ->orderBy('id')
             ->first();

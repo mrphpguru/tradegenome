@@ -138,11 +138,16 @@ class MarketOnboardServiceTest extends TestCase
 
         $result = app(MarketOnboardService::class)->apply($req, $user->id);
 
-        $this->assertContains('Continuous', $result['packages_enabled']);
-        $this->assertDatabaseHas('products', ['code' => 'CRUDEOIL_CONT']);
-        $this->assertDatabaseHas('instruments', ['canonical_key' => 'MCX:CRUDEOIL:CONT']);
-        // Current month role uses dated future — never a front instrument
+        // Asking for a continuous series no longer MINTS one. A continuous series is a derived
+        // projection over dated contracts (migration 2026_07_29_110000) — creating it as an
+        // instrument gave it the front contract's provider token, so the "series" silently changed
+        // contract at every roll and stepped by the inter-contract spread.
+        $this->assertDatabaseMissing('products', ['code' => 'CRUDEOIL_CONT']);
+        $this->assertDatabaseMissing('instruments', ['canonical_key' => 'MCX:CRUDEOIL:CONT']);
+        $this->assertDatabaseMissing('instruments', ['kind' => 'continuous_future']);
         $this->assertDatabaseMissing('instruments', ['canonical_key' => 'MCX:CRUDEOIL:FRONT']);
+
+        // The dated contracts — the real identity — are still onboarded.
         $this->assertTrue(
             DB::table('instruments')->where('canonical_key', 'like', 'MCX:CRUDEOIL:FUT:%')->exists()
         );
@@ -531,7 +536,15 @@ class MarketOnboardServiceTest extends TestCase
     }
 
     /** Commodity dated futures parent to the continuous TG identity. */
-    public function test_commodity_futures_parent_to_continuous_tg_identity(): void
+    /**
+     * A commodity future has NO parent series to settle against.
+     *
+     * It used to point at a `:CONT` row, which existed only to be that parent — a placeholder
+     * standing in for "the canonical commodity price series" while holding no observed bars. MCX
+     * carries no spot and no index, so the honest answer is that the dated contract IS the
+     * identity and its parent is null.
+     */
+    public function test_commodity_futures_have_no_continuous_parent(): void
     {
         $user = User::factory()->create();
 
@@ -544,11 +557,10 @@ class MarketOnboardServiceTest extends TestCase
             'future_expiries' => ['2026-08-19'],
         ]), $user->id);
 
-        $parentId = (int) DB::table('instruments')->where('canonical_key', 'MCX:CRUDEOIL:CONT')->value('id');
-        $this->assertGreaterThan(0, $parentId);
+        $this->assertDatabaseMissing('instruments', ['canonical_key' => 'MCX:CRUDEOIL:CONT']);
         $this->assertDatabaseHas('instruments', [
             'canonical_key' => 'MCX:CRUDEOIL:FUT:20260819',
-            'settles_against_instrument_id' => $parentId,
+            'settles_against_instrument_id' => null,
         ]);
     }
 

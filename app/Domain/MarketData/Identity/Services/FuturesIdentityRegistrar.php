@@ -69,6 +69,8 @@ final class FuturesIdentityRegistrar
                 $venue = $this->venue($spec['venue'], $counts);
                 $schedule = $this->schedule($spec['schedule'], $venue, $counts);
                 $asset = $this->asset($spec, $counts);
+                // Null for commodities: they have no primary series instrument to hang contracts
+                // off. The contracts are the identity; there is no parent to link them to.
                 $parent = $this->primaryIdentities->ensure($asset, $venue, $schedule, $spec['name'] ?? null);
                 $product = $this->product($spec, $venue, $schedule, $asset, $capabilities, $counts, $createPolicies);
 
@@ -80,7 +82,7 @@ final class FuturesIdentityRegistrar
                 }
 
                 foreach ($contracts as $row) {
-                    $instrument = $this->instrument($row, $spec, $product, $schedule, $asset, $parent->id, $counts);
+                    $instrument = $this->instrument($row, $spec, $product, $schedule, $asset, $parent?->id, $counts);
                     $this->capabilities($instrument, $capabilities, $counts);
                     $this->mapProviders($instrument, $spec, $row, $counts);
                 }
@@ -273,7 +275,7 @@ final class FuturesIdentityRegistrar
 
     private function instrument(
         InstrumentMaster $row, array $spec, Product $product,
-        ExchangeSegment $schedule, Underlying $asset, int $parentInstrumentId, array &$counts
+        ExchangeSegment $schedule, Underlying $asset, ?int $parentInstrumentId, array &$counts
     ): Instrument {
         $expiry = CarbonImmutable::parse($row->expiry_date)->toDateString();
         $key = $this->keys->future($spec['venue'], $spec['symbol'], $expiry);

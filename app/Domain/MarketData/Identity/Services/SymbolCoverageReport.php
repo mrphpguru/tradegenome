@@ -4,6 +4,8 @@ namespace App\Domain\MarketData\Identity\Services;
 
 use App\Domain\MarketData\Identity\DTOs\SymbolCoverage;
 use App\Domain\MarketData\Identity\Enums\CoverageStatus;
+use App\Domain\MarketData\MarketServices\PriceBasisResolver;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -24,30 +26,40 @@ use Illuminate\Support\Facades\DB;
  */
 final class SymbolCoverageReport
 {
-    public function __construct(private readonly InstrumentRegistry $instruments) {}
+    public function __construct(private readonly PriceBasisResolver $basis) {}
 
     /**
      * @param  list<string>|null  $symbols  null = the configured capture watch set
+     * @param  CarbonImmutable|null  $asOf  the instant front-month is resolved at
      * @return list<SymbolCoverage>
      */
-    public function forSymbols(?array $symbols = null): array
+    public function forSymbols(?array $symbols = null, ?CarbonImmutable $asOf = null): array
     {
         $symbols ??= $this->configuredSymbols();
 
-        return array_map(fn (string $s) => $this->forSymbol($s), array_values($symbols));
+        return array_map(fn (string $s) => $this->forSymbol($s, $asOf), array_values($symbols));
     }
 
-    public function forSymbol(string $symbol): SymbolCoverage
+    /**
+     * @param  CarbonImmutable|null  $asOf  when front-month is resolved. Defaulted at the EDGE
+     *                                      (here, a reporting tool) rather than inside the
+     *                                      resolver, which must never read a clock.
+     */
+    public function forSymbol(string $symbol, ?CarbonImmutable $asOf = null): SymbolCoverage
     {
         $symbol = strtoupper(trim($symbol));
-        $instrument = $this->instruments->primaryForUnderlying($symbol);
+        $asOf ??= CarbonImmutable::now('UTC');
+        $basis = $this->basis->basisFor($symbol);
+        $instrument = $this->basis->resolve($symbol, $asOf);
+        $resolvedAsOf = $basis?->isAsOfDependent() === true ? $asOf->format('Y-m-d H:i:s') : null;
 
         if ($instrument === null) {
             return new SymbolCoverage(
-                symbol: $symbol,
+                symbol: $symbol, basis: $basis,
                 canonicalKey: null, kind: null, segment: null,
                 m1Rows: 0, earliest: null, latest: null, duplicates: 0,
                 status: CoverageStatus::IdentityMissing,
+                resolvedAsOf: $resolvedAsOf,
             );
         }
 
@@ -57,6 +69,7 @@ final class SymbolCoverageReport
         if ($stats->bar_count > 0) {
             return new SymbolCoverage(
                 symbol: $symbol,
+                basis: $basis,
                 canonicalKey: $instrument->canonical_key,
                 kind: $instrument->kind,
                 segment: $segment,
@@ -65,15 +78,25 @@ final class SymbolCoverageReport
                 latest: $stats->latest,
                 duplicates: $this->duplicateCount($instrument->id),
                 status: CoverageStatus::Resolved,
+                resolvedAsOf: $resolvedAsOf,
             );
         }
 
-        // Resolution landed somewhere empty. Whether a SIBLING holds the history decides which of
-        // the two failures this is, and therefore which team fixes it.
+        // Resolution landed somewhere empty. A sibling holding history is still reported — but for
+        // a DECLARED basis that is not a defect, it is the declaration working: BANKNIFTY declared
+        // `index` with no index bars must read NO BARS, not quietly borrow its futures. Only an
+        // undeclared symbol resolving away from its own data is a resolution defect.
         $sibling = $this->richestSibling((int) $instrument->underlying_id, $instrument->id);
+
+        $status = match (true) {
+            $sibling === null => CoverageStatus::NoBars,
+            $basis !== null => CoverageStatus::NoBars,
+            default => CoverageStatus::BarsOnOtherInstrument,
+        };
 
         return new SymbolCoverage(
             symbol: $symbol,
+            basis: $basis,
             canonicalKey: $instrument->canonical_key,
             kind: $instrument->kind,
             segment: $segment,
@@ -81,9 +104,10 @@ final class SymbolCoverageReport
             earliest: null,
             latest: null,
             duplicates: 0,
-            status: $sibling === null ? CoverageStatus::NoBars : CoverageStatus::BarsOnOtherInstrument,
+            status: $status,
             barsFoundOn: $sibling?->canonical_key,
             barsFoundOnRows: $sibling === null ? null : (int) $sibling->bar_count,
+            resolvedAsOf: $resolvedAsOf,
         );
     }
 

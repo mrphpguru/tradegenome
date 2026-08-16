@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Domain\MarketData\Identity\Enums\CoverageStatus;
 use App\Domain\MarketData\Identity\Services\SymbolCoverageReport;
+use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 
 /**
@@ -19,6 +20,7 @@ class SymbolCoverageCommand extends Command
 {
     protected $signature = 'market:symbol-coverage
         {--symbols= : Comma-separated symbols; default is the configured capture watch set}
+        {--as-of= : Resolve front-month as of this instant (Y-m-d or Y-m-d H:i); default now (UTC)}
         {--strict : Exit non-zero if ANY symbol is unresolved (default: only on identity failures)}';
 
     protected $description = 'Report canonical m1 bar coverage per configured symbol (identity + data).';
@@ -28,7 +30,16 @@ class SymbolCoverageCommand extends Command
         $only = $this->option('symbols');
         $symbols = $only ? array_map('trim', explode(',', $only)) : null;
 
-        $rows = $report->forSymbols($symbols);
+        // The as-of default lives HERE, at the edge, not in the resolver. A resolver that defaulted
+        // its own as-of would be reading a clock, and would then be right in production and
+        // silently wrong in every replay.
+        $asOf = $this->option('as-of')
+            ? CarbonImmutable::parse((string) $this->option('as-of'), 'UTC')
+            : CarbonImmutable::now('UTC');
+
+        $this->line('  resolving front-month as of '.$asOf->format('Y-m-d H:i:s').' UTC');
+
+        $rows = $report->forSymbols($symbols, $asOf);
 
         if ($rows === []) {
             $this->warn('No symbols configured — nothing to report.');
@@ -37,7 +48,7 @@ class SymbolCoverageCommand extends Command
         }
 
         $this->table(
-            ['Symbol', 'Canonical instrument', 'Kind', 'Segment', 'M1 rows', 'Earliest', 'Latest', 'Dupes', 'Status', 'Note'],
+            ['Symbol', 'Basis', 'Canonical instrument', 'Kind', 'Segment', 'M1 rows', 'Earliest', 'Latest', 'Dupes', 'Status', 'Note'],
             array_map(fn ($r) => array_values($r->toRow()), $rows),
         );
 
