@@ -58,7 +58,12 @@ class CsvProviderTest extends TestCase
         return new CsvCandleAcquisition(app(CandleWriter::class), $this->dir);
     }
 
-    public function test_csv_adapter_persists_candles_in_window_under_csv_source(): void
+    /**
+     * Adapters FETCH; they do not persist. Persistence belongs to the canonical writer, which owns
+     * the one-bar-per-instant invariant — an adapter that wrote its own facts could invent a second
+     * definition of a duplicate, and a source-specific fact store is what the architecture forbids.
+     */
+    public function test_csv_adapter_returns_normalized_bars_in_window_and_persists_nothing(): void
     {
         $instrument = $this->seedCanonicalInstrument('NIFTY');
         $day = CarbonImmutable::now()->subDay()->setTime(9, 15);
@@ -67,14 +72,16 @@ class CsvProviderTest extends TestCase
             [$day->addMinute()->toDateTimeString(), 100, 102, 100, 101, 600],
         ]);
 
-        $counts = $this->adapter()->acquire(
+        $bars = $this->adapter()->fetch(
             $instrument->load('underlying', 'segment'),
             Granularity::M1,
             new TimeWindow($day->subHour(), $day->addHours(7), Granularity::M1),
         );
 
-        $this->assertSame(2, $counts->inserted);
-        $this->assertSame(2, MarketCandle::where('instrument', 'NIFTY')->where('source', 'csv')->count());
+        $this->assertCount(2, $bars);
+        $this->assertSame(100.0, $bars[0]->open);
+        $this->assertSame(101.0, $bars[1]->close);
+        $this->assertSame(0, MarketCandle::count(), 'the adapter must not write');
     }
 
     public function test_unchanged_engine_drives_the_csv_provider(): void

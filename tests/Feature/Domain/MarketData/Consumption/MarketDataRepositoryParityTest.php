@@ -43,7 +43,7 @@ class MarketDataRepositoryParityTest extends TestCase
             'symbol' => 'NIFTY', 'canonical_key' => 'NSE_IDX|NIFTY|spot',
         ]);
         foreach (range(0, 2) as $i) {
-            $this->candle('NIFTY', '', sprintf('2026-06-22 09:%02d:00', 15 + $i), 100 + $i);
+            $this->bar($instrument, sprintf('2026-06-22 09:%02d:00', 15 + $i), 100 + $i);
         }
 
         $series = $this->repo->candles($instrument, $this->window('2026-06-22 09:00', '2026-06-22 16:00'));
@@ -61,9 +61,16 @@ class MarketDataRepositoryParityTest extends TestCase
             'kind' => Instrument::KIND_CONTINUOUS_FUTURE, 'symbol' => 'CRUDEOIL!1',
             'canonical_key' => 'MCX_FUT|CRUDEOIL|continuous',
         ]);
-        // Stored under a dated label (the pre-P2 reality) — the continuous null-filter must still read them.
-        $this->candle('CRUDEOIL', '2026-07-20', '2026-06-22 09:00:00', 7100);
-        $this->candle('CRUDEOIL', '2026-07-20', '2026-06-22 09:01:00', 7101);
+        // A continuous contract is not a real instrument and holds no bars of its own — it is
+        // STITCHED from the dated contracts that were front-month at each minute. So the bars live
+        // on the dated contract, and reading the continuous series must find them there.
+        $dated = Instrument::create([
+            'underlying_id' => $underlying->id, 'exchange_segment_id' => $this->segment->id,
+            'kind' => Instrument::KIND_FUTURE, 'symbol' => 'CRUDEOIL20JUL26FUT',
+            'canonical_key' => 'MCX:CRUDEOIL:FUT:20260720', 'expiry_date' => '2026-07-20',
+        ]);
+        $this->bar($dated, '2026-06-22 09:00:00', 7100);
+        $this->bar($dated, '2026-06-22 09:01:00', 7101);
 
         $series = $this->repo->candles($continuous->load('underlying'), $this->window('2026-06-22 08:00', '2026-06-22 16:00'));
 
@@ -71,12 +78,21 @@ class MarketDataRepositoryParityTest extends TestCase
         $this->assertSame(7100.0, $series->points[0]->close);
     }
 
-    private function candle(string $instrument, string $expiry, string $ts, float $close): void
+    /**
+     * Seeds the CANONICAL store, because that is now what the facade reads.
+     *
+     * These tests were written against `market_candles` to prove the canonical-instrument facade
+     * returned the same rows the legacy store held. That parity was the point when legacy was the
+     * store of record; since Phase 3 Slice 1 it is `instrument_bars`, so the same assertions now
+     * belong against the same instrument in the new store.
+     */
+    private function bar(Instrument $instrument, string $ts, float $close): void
     {
-        MarketCandle::create([
-            'instrument' => $instrument, 'segment' => 'nse_fo', 'source' => 'smartapi_historical',
-            'granularity' => 'm1', 'contract_expiry' => $expiry, 'ts' => $ts,
-            'open' => $close, 'high' => $close + 1, 'low' => $close - 1, 'close' => $close, 'volume' => 1,
+        \Illuminate\Support\Facades\DB::table('instrument_bars')->insert([
+            'instrument_id' => $instrument->id, 'granularity' => 'm1', 'ts_utc' => $ts,
+            'open' => $close, 'high' => $close + 1, 'low' => $close - 1, 'close' => $close,
+            'volume' => 1, 'open_interest' => null, 'provider' => 'smartapi', 'grade' => 0,
+            'revision' => 0, 'created_at' => now(), 'updated_at' => now(),
         ]);
     }
 

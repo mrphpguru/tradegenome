@@ -10,6 +10,8 @@ use App\Domain\MarketData\DTOs\Candle;
 use App\Domain\MarketData\DTOs\MarketInstrument;
 use App\Domain\MarketData\Enums\Timeframe;
 use App\Domain\MarketData\Models\InstrumentMaster;
+use App\Domain\MarketData\Provider\Limits\LimitDimension;
+use App\Domain\MarketData\Provider\Limits\ProviderLimitRegistry;
 use App\Domain\MarketData\Services\InstrumentResolver;
 use Carbon\CarbonImmutable;
 use Throwable;
@@ -32,11 +34,30 @@ use Throwable;
  */
 final class SmartApiMarketDataProvider implements MarketDataProvider
 {
-    /** Retry budget for a single candle request (covers one re-login + a couple of backoffs). */
-    private const MAX_ATTEMPTS = 4;
+    /**
+     * SmartApi's historical endpoint speaks exchange-local time, not UTC. Every window handed to it
+     * must be converted here — this class is the only place that knows the API's conventions.
+     */
+    private const EXCHANGE_TZ = 'Asia/Kolkata';
 
-    /** Linear backoff base for rate-limit retries (× attempt number). */
-    private const BACKOFF_BASE_MS = 500;
+    private const PROVIDER = 'smartapi';
+
+    /**
+     * Fallbacks used ONLY when the provider has declared nothing for a dimension.
+     *
+     * These are this adapter's own conservative behaviour in the absence of policy — not the
+     * provider's limits, which live in config/provider_limits.php. Keeping them apart matters: a
+     * number buried in a class is invisible to anything that needs to plan spend against it, and
+     * silently becomes the authority the moment someone reads it as one.
+     */
+    private const FALLBACK_MAX_ATTEMPTS = 4;
+
+    private const FALLBACK_BACKOFF_BASE_MS = 500;
+
+    private const FALLBACK_MIN_INTERVAL_MS = 350;
+
+    /** Monotonic microtime of the last outbound historical request in this process. */
+    private float $lastRequestAt = 0.0;
 
     private ?string $jwt = null;
 
@@ -48,6 +69,9 @@ final class SmartApiMarketDataProvider implements MarketDataProvider
         private readonly SmartApiClient $client,
         private readonly SmartApiConfig $config,
         private readonly TotpGenerator $totp,
+        // Capacity policy is declared data, read here rather than hardcoded, so the same figures
+        // are visible to anything that plans against them.
+        private readonly ProviderLimitRegistry $limits,
     ) {}
 
     public function getCandles(
@@ -120,6 +144,25 @@ final class SmartApiMarketDataProvider implements MarketDataProvider
      *
      * @return array<int, Candle>
      */
+    /**
+     * Hold the outbound rate under the provider's cap by spacing requests, rather than discovering
+     * the cap by being refused. Sleeps only when the previous request was too recent, so a caller
+     * that is already slow pays nothing.
+     */
+    private function pace(): void
+    {
+        $minIntervalUs = $this->limits->for(self::PROVIDER)
+            ->limit(LimitDimension::MinRequestIntervalMs)
+            ->valueOr(self::FALLBACK_MIN_INTERVAL_MS) * 1000;
+
+        $elapsedUs = (microtime(true) - $this->lastRequestAt) * 1_000_000;
+        if ($this->lastRequestAt > 0.0 && $elapsedUs < $minIntervalUs) {
+            usleep((int) ($minIntervalUs - $elapsedUs));
+        }
+
+        $this->lastRequestAt = microtime(true);
+    }
+
     public function candlesForToken(
         string $exchange,
         string $token,
@@ -131,16 +174,24 @@ final class SmartApiMarketDataProvider implements MarketDataProvider
         // and back off + retry if SmartAPI rate-limits the request.
         for ($attempt = 1; ; $attempt++) {
             try {
+                $this->pace();
+
                 return $this->toCandles($this->client->getCandleData(
                     $this->jwt(),
                     $exchange,
                     $token,
                     $this->interval($timeframe),
-                    $from->format('Y-m-d H:i'),
-                    $to->format('Y-m-d H:i'),
+                    // SmartAPI reads fromdate/todate as EXCHANGE-LOCAL (IST) wall clock, so the
+                    // window must be converted, not just formatted. Callers work in UTC — the
+                    // canonical timebase — and formatting a UTC Carbon here shifted every request
+                    // back 5h30m: today's session landed before the open and returned NOTHING,
+                    // while long windows silently returned a stale, offset slice. Proven live:
+                    // the same instant sent as UTC gave 0 candles, sent as IST gave 100.
+                    $from->setTimezone(self::EXCHANGE_TZ)->format('Y-m-d H:i'),
+                    $to->setTimezone(self::EXCHANGE_TZ)->format('Y-m-d H:i'),
                 ));
             } catch (Throwable $e) {
-                if ($attempt >= self::MAX_ATTEMPTS) {
+                if ($attempt >= (int) $this->limits->for(self::PROVIDER)->limit(LimitDimension::RetryMaxAttempts)->valueOr(self::FALLBACK_MAX_ATTEMPTS)) {
                     throw $e;
                 }
                 if ($this->isAuthError($e)) {
@@ -148,7 +199,8 @@ final class SmartApiMarketDataProvider implements MarketDataProvider
                     continue;
                 }
                 if ($this->isRateLimited($e)) {
-                    usleep(self::BACKOFF_BASE_MS * 1000 * $attempt); // linear backoff
+                    $baseMs = $this->limits->for(self::PROVIDER)->limit(LimitDimension::RetryBackoffBaseMs)->valueOr(self::FALLBACK_BACKOFF_BASE_MS);
+                    usleep((int) ($baseMs * 1000 * $attempt)); // linear backoff
                     continue;
                 }
                 throw $e;

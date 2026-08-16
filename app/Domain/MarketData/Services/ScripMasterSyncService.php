@@ -4,6 +4,7 @@ namespace App\Domain\MarketData\Services;
 
 use App\Domain\MarketData\Models\InstrumentMaster;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -26,6 +27,15 @@ final class ScripMasterSyncService
 {
     public const PROVIDERS = ['smartapi', 'kotak', 'fyers'];
 
+    /** Shared with SyncInstrumentMasterJob, which writes the interim running/queued states. */
+    public const RESULT_KEY = 'instrument-master:last-sync:';
+
+    public const AUTO_KEY = 'instrument-master:last-auto-sync:';
+
+    public const TRIGGER_AUTO = 'auto';
+
+    public const TRIGGER_MANUAL = 'manual';
+
     public function __construct(
         private readonly SmartApiScripMasterSource $smartApiSource,
         private readonly ScripMasterImporter $smartApiImporter,
@@ -41,7 +51,7 @@ final class ScripMasterSyncService
      *
      * @return array{provider: string, ok: bool, rows: int, before: int, after: int, seconds: float, message: string}
      */
-    public function sync(string $provider): array
+    public function sync(string $provider, string $trigger = self::TRIGGER_MANUAL): array
     {
         $started = microtime(true);
         $before = $this->rowCount($provider);
@@ -56,7 +66,7 @@ final class ScripMasterSyncService
 
             $after = $this->rowCount($provider);
 
-            return [
+            return $this->record([
                 'provider' => $provider,
                 'ok' => true,
                 'rows' => $rows,
@@ -64,11 +74,11 @@ final class ScripMasterSyncService
                 'after' => $after,
                 'seconds' => round(microtime(true) - $started, 1),
                 'message' => $this->successMessage($provider, $rows, $before, $after),
-            ];
+            ], $trigger);
         } catch (Throwable $e) {
             Log::warning('Instrument master sync failed', ['provider' => $provider, 'error' => $e->getMessage()]);
 
-            return [
+            return $this->record([
                 'provider' => $provider,
                 'ok' => false,
                 'rows' => 0,
@@ -78,7 +88,7 @@ final class ScripMasterSyncService
                 // The provider's own words, trimmed — "Kotak sidecar offline" is actionable in a way
                 // that "sync failed" is not.
                 'message' => $this->failureMessage($provider, $e),
-            ];
+            ], $trigger);
         }
     }
 
@@ -86,9 +96,52 @@ final class ScripMasterSyncService
      * @param  array<int, string>|null  $providers  null = all
      * @return array<int, array<string, mixed>>
      */
-    public function syncAll(?array $providers = null): array
+    public function syncAll(?array $providers = null, string $trigger = self::TRIGGER_MANUAL): array
     {
-        return array_map($this->sync(...), $providers ?? self::PROVIDERS);
+        return array_map(fn (string $p) => $this->sync($p, $trigger), $providers ?? self::PROVIDERS);
+    }
+
+    /**
+     * The outcome of a provider's last sync, whoever ran it.
+     *
+     * Recorded HERE rather than in the job, so the scheduler, the CLI and the button all leave the
+     * same trace. They used to not: the queued job wrote a cache entry the page read, while
+     * `instruments:sync` wrote nothing — so a scheduled refresh left the page claiming the provider
+     * had never been synced, which is how two providers drifted for twelve days without anyone
+     * noticing.
+     *
+     * Retained for 30 days because the question this answers is "is the automation still running",
+     * and a marker that expires overnight cannot answer it.
+     *
+     * @param  array<string, mixed>  $result
+     * @return array<string, mixed>
+     */
+    private function record(array $result, string $trigger): array
+    {
+        $result += [
+            'state' => $result['ok'] ? 'ok' : 'failed',
+            'trigger' => $trigger === self::TRIGGER_AUTO ? self::TRIGGER_AUTO : self::TRIGGER_MANUAL,
+            'at' => now()->toIso8601String(),
+        ];
+
+        Cache::put(self::RESULT_KEY.$result['provider'], $result, now()->addDays(30));
+
+        // A separate marker for the last AUTOMATIC run. Without it a manual click erases the only
+        // evidence the schedule is alive, and "someone synced it recently" gets mistaken for
+        // "the automation is working".
+        if ($result['trigger'] === self::TRIGGER_AUTO) {
+            Cache::put(self::AUTO_KEY.$result['provider'], [
+                'at' => $result['at'], 'ok' => $result['ok'], 'rows' => $result['rows'],
+            ], now()->addDays(30));
+        }
+
+        return $result;
+    }
+
+    /** @return array{at: ?string, ok: ?bool, rows: ?int}|null */
+    public function lastAutomatic(string $provider): ?array
+    {
+        return Cache::get(self::AUTO_KEY.$provider);
     }
 
     /**

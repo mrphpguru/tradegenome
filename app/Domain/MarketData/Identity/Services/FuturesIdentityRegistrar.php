@@ -38,8 +38,18 @@ final class FuturesIdentityRegistrar
         private readonly PrimaryIdentityEnsurer $primaryIdentities,
     ) {}
 
-    /** @return array<string, int> counts by entity, for the command's report */
-    public function register(?CarbonImmutable $asOf = null, bool $dryRun = false): array
+    /**
+     * @return array<string, int> counts by entity, for the command's report
+     *
+     * @param  bool  $createPolicies  Whether a NEW product may also be given collection policies.
+     *                                False is what makes this safe to schedule: identity must not
+     *                                imply collection, and an unattended run that switches on
+     *                                collection for a newly-configured asset decides something a
+     *                                human should. Contract rolls are unaffected either way —
+     *                                policies are product-scoped and existing ones are never
+     *                                touched, so a new expiry inherits the policy it already had.
+     */
+    public function register(?CarbonImmutable $asOf = null, bool $dryRun = false, bool $createPolicies = true): array
     {
         $asOf ??= CarbonImmutable::now();
         $counts = ['venues' => 0, 'schedules' => 0, 'assets' => 0, 'products' => 0,
@@ -60,7 +70,7 @@ final class FuturesIdentityRegistrar
                 $schedule = $this->schedule($spec['schedule'], $venue, $counts);
                 $asset = $this->asset($spec, $counts);
                 $parent = $this->primaryIdentities->ensure($asset, $venue, $schedule, $spec['name'] ?? null);
-                $product = $this->product($spec, $venue, $schedule, $asset, $capabilities, $counts);
+                $product = $this->product($spec, $venue, $schedule, $asset, $capabilities, $counts, $createPolicies);
 
                 $contracts = $this->contractsFor($spec, $asOf, $perAsset);
                 if ($contracts->isEmpty()) {
@@ -176,7 +186,7 @@ final class FuturesIdentityRegistrar
 
     private function product(
         array $spec, Exchange $venue, ExchangeSegment $schedule, Underlying $asset,
-        array $capabilities, array &$counts
+        array $capabilities, array &$counts, bool $createPolicies = true
     ): Product {
         $code = $spec['symbol'].'_FUT';
         $product = Product::firstOrNew(['exchange_id' => $venue->id, 'code' => $code]);
@@ -194,7 +204,7 @@ final class FuturesIdentityRegistrar
         ])->save();
 
         $wasNew && $counts['products']++;
-        $this->policies($product, $counts);
+        $createPolicies && $this->policies($product, $counts);
 
         // Declared capability, at the family level — never inferred from whether rows happen to exist.
         // insertOrIgnore: these are pure primary-key rows with nothing to update, and it returns the

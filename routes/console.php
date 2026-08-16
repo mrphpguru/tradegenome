@@ -29,14 +29,11 @@ Schedule::command('kotak:connect')
     ->withoutOverlapping()
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
 
-// Forex (TwelveData) 1-min candle sync into the SEPARATE forex_candles warehouse. Free-tier safe
-// at 5-min cadence (~288 credits/day vs the 800/day cap). XAU/USD etc. per config/forex.php.
-// Gated by FOREX_SYNC_ENABLED. One-time backfill: `php artisan forex:sync-candles --days=30`.
-Schedule::command('forex:sync-candles')
-    ->weekdays()
-    ->everyFiveMinutes()
-    ->withoutOverlapping()
-    ->when(fn () => (bool) config('forex.sync_enabled'));
+// RETIRED 2026-08-06: `forex:sync-candles` wrote Twelve Data bars into a SEPARATE `forex_candles`
+// warehouse with its own provider registry, its own identity strings and its own writer — a second
+// pipeline that happened to collect market data. Twelve Data now reaches `instrument_bars` through
+// the same collection policy → router → BarWriter path as every other source, so the parallel one
+// is gone rather than merged. It had written nothing, so nothing was migrated.
 
 // Fyers unattended login: Fyers discontinued refresh tokens (SEBI, 2026-04-01), so the access
 // token must be minted daily through a full login. The sidecar does this hands-off from the TOTP
@@ -67,6 +64,55 @@ Schedule::command('feed:ensure')
 Schedule::command('instruments:sync-kotak --segments=nse_fo,bse_fo,mcx_fo')
     ->weekdays()
     ->dailyAt('08:52')
+    ->timezone('Asia/Kolkata')
+    ->withoutOverlapping()
+    ->when(fn () => (bool) config('marketdata.capture.enabled'));
+
+// SmartAPI and Fyers masters, on the same daily discipline Kotak already had.
+//
+// Only Kotak was scheduled, so the other two refreshed only when someone clicked Sync — and by
+// 2026-08-10 both were TWELVE DAYS stale while Kotak was current. It had not bitten yet because
+// SmartAPI carries MCX and the secondary indices, which roll monthly rather than weekly; it would
+// have bitten on a new weekly series or a mid-month listing, in exactly the way a stale Kotak
+// master once made NIFTY capture the monthly expiry instead of the weekly.
+//
+// Deliberately BEFORE Kotak's 08:52 rather than alongside it: Kotak's slot is the one the 09:00
+// open depends on, and it must not queue behind two other providers' downloads. Staggered five
+// minutes apart so two large imports never overlap. --auto marks these as scheduled runs, which is
+// what the instruments page reports as "last automatic sync".
+Schedule::command('instruments:sync --provider=smartapi --auto')
+    ->weekdays()
+    ->dailyAt('08:30')
+    ->timezone('Asia/Kolkata')
+    ->withoutOverlapping()
+    ->when(fn () => (bool) config('marketdata.capture.enabled'));
+
+Schedule::command('instruments:sync --provider=fyers --auto')
+    ->weekdays()
+    ->dailyAt('08:35')
+    ->timezone('Asia/Kolkata')
+    ->withoutOverlapping()
+    ->when(fn () => (bool) config('marketdata.capture.enabled'));
+
+// Futures/index canonical identity, so a newly-listed contract is addressable without anyone
+// remembering to run a command.
+//
+// Options already register themselves at first observation during capture; futures did not, and a
+// new contract had no instrument_id — so it could be neither collected nor researched — until a
+// human ran the seeder.
+//
+// --no-policies is what makes this safe to schedule. The registrar also creates collection
+// policies, and identity must never imply collection: an unattended run must not switch on
+// collection for an asset someone merely added to config. Contract ROLLS are unaffected either
+// way, because policies are product-scoped and existing ones are never overwritten — a new expiry
+// inherits the policy its product already has.
+//
+// Runs after the masters refresh (it reads them) and just after the open, so a contract listed
+// today is addressable within the first few minutes. Futures bars are backfillable, so those few
+// minutes cost nothing that cannot be recovered.
+Schedule::command('market:seed-futures-identity --no-policies')
+    ->weekdays()
+    ->dailyAt('09:05')
     ->timezone('Asia/Kolkata')
     ->withoutOverlapping()
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
@@ -127,9 +173,13 @@ foreach ($captureRuns as $captureSession => $captureProvider) {
 // Dormant until MARKETDATA_FUTURES_ACQUISITION_ENABLED=true — bring up outside market hours
 // (SLICE-01 §8), then watch one full session against the §9 DoD (>=95% bars on all 27
 // contracts, non-null OI, and — the real acceptance gate — capture completeness unchanged).
+// Every TWO minutes, not every minute. The sync is watermark-driven with a 3-minute overlap, so a
+// slower cadence collects exactly the same bars — it just asks for them in one call instead of two.
+// At one-minute cadence a ~48s run for 31 instruments left no headroom beside chain capture on the
+// same provider, and the pair of them breached its rate cap (184 x HTTP 403 in a single session).
 Schedule::command('futures:sync-bars')
     ->weekdays()
-    ->everyMinute()
+    ->everyTwoMinutes()
     ->timezone('Asia/Kolkata')
     ->between('09:00', '23:35')
     ->withoutOverlapping(2)

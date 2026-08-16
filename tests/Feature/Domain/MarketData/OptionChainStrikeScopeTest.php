@@ -142,6 +142,7 @@ class OptionChainStrikeScopeTest extends TestCase
             new DailyBaselineRecorder,
             app(SpotReferenceResolver::class),
             app(ActiveCollectionCatalog::class),
+            app(\App\Domain\MarketData\Identity\Services\OptionIdentityRegistrar::class),
         );
 
         return $service->captureUnderlying($spec);

@@ -439,4 +439,61 @@ return [
         'timeframes' => array_values(array_filter(array_map('trim', explode(',', (string) env('STRUCTURE_REFRESH_TIMEFRAMES', 'm15,h1,h4,d1'))))),
     ],
 
+    'options' => [
+        /*
+         * How far forward a captured option expiry may sit and still be granted canonical identity.
+         *
+         * Bounds the identity plane to contracts within the research horizon, and stops a defect in
+         * captured data becoming a permanent phantom instrument — two historical series carry a
+         * mis-stamped 2036 expiry that would otherwise mint ~400 instruments for contracts that
+         * never existed. Raise it if a genuinely long-dated series is ever collected.
+         */
+        'identity_horizon_days' => (int) env('OPTION_IDENTITY_HORIZON_DAYS', 400),
+
+        /*
+         * There is deliberately NO strike band and NO expiry-count limit here.
+         *
+         * Identity, collection and research are independent: identity records what exists,
+         * policy decides what is collected, a strategy decides what is used. An "ATM ±10" or
+         * "front 4" rule in this layer would be a research assumption frozen into the foundation —
+         * and tomorrow's condor, ratio spread or far OTM hedge could not be researched on contracts
+         * the platform demonstrably captured today. Identity rows are tiny next to market data and
+         * must never be the limiting factor.
+         */
+
+        /*
+         * Register canonical identity for a newly-seen option contract during live capture, at the
+         * moment it is first observed.
+         *
+         * This is normal operation. The historical scan (`market:seed-option-identity`) stays
+         * callable for recovery and backfill, but is no longer how identity arrives — a contract
+         * captured today should be addressable today, not whenever someone next remembers to scan.
+         *
+         * Costs one indexed lookup per capture in the steady state, and can never fail a capture:
+         * option data is non-backfillable, identity is fully recoverable, so the capture wins.
+         */
+        'register_identity_on_capture' => (bool) env('OPTION_REGISTER_IDENTITY_ON_CAPTURE', true),
+    ],
+
+    'dataset' => [
+        /*
+         * OFF. `instrument_bars` is the authoritative research store (decision 2026-08-07).
+         *
+         * A dataset read returns canonical data, or it returns nothing. It never consults two
+         * stores, never compares their completeness, and never merges them — a reader that picks a
+         * source based on how much data each holds is non-deterministic by construction, and two
+         * stores disagreeing about the same minute is the exact conflict the canonical writer
+         * exists to refuse.
+         *
+         * Enabling this (DATASET_LEGACY_CANDLE_MODE=true) is a MIGRATION AND DEBUGGING mode, not a
+         * fallback: it makes the frozen `market_candles` store readable for comparing old and new
+         * behaviour during a cutover. It is not a production configuration, and every read it
+         * serves is logged as a warning so it cannot be left on unnoticed.
+         *
+         * A series canonical does not cover is a data-population problem, to be fixed by populating
+         * canonical — never by teaching the reader to look somewhere else.
+         */
+        'legacy_candle_mode' => (bool) env('DATASET_LEGACY_CANDLE_MODE', false),
+    ],
+
 ];

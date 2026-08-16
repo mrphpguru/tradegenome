@@ -3,6 +3,7 @@
 namespace App\Domain\MarketData\Acquisition\Services;
 
 use App\Domain\Dataset\DTOs\TimeWindow;
+use App\Domain\Dataset\Enums\DataSource;
 use App\Domain\Dataset\Enums\Granularity;
 use App\Domain\MarketData\Acquisition\DTOs\SyncCounts;
 use App\Domain\MarketData\Acquisition\Models\SyncCheckpoint;
@@ -33,6 +34,7 @@ final class CandleSyncService
     public function __construct(
         private readonly CandleAcquisitionRegistry $registry,
         private readonly ActiveCollectionCatalog $collection,
+        private readonly CandleWriter $legacyWriter,
     ) {}
 
     /**
@@ -106,7 +108,15 @@ final class CandleSyncService
 
         foreach ($windows as $window) {
             try {
-                $counts = $counts->plus($adapter->acquire($entry->instrument, $granularity, $window));
+                // Adapters fetch; this retired lane still persists through its own legacy writer.
+                // The canonical lane persists the same bars through BarWriter instead — one port,
+                // two writers, which is the whole point of the adapter returning data not rows.
+                $bars = $adapter->fetch($entry->instrument, $granularity, $window);
+                $counts = $counts->plus(
+                    $bars === []
+                        ? SyncCounts::zero()
+                        : $this->legacyWriter->write($entry->instrument, $granularity, DataSource::Csv, $bars)
+                );
             } catch (\Throwable $e) {
                 $status = 'error';
                 $error = substr($e->getMessage(), 0, 500);

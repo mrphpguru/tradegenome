@@ -83,7 +83,9 @@ class InstrumentBarSyncTest extends TestCase
             },
         ]);
 
-        app(InstrumentBarSync::class)->sync(CarbonImmutable::parse('2026-07-27 10:00', 'UTC'));
+        // A minute later, not the same instant: the policy's 60s cadence now gates the sweep, and
+        // two runs at one identical timestamp is something only a test ever did.
+        app(InstrumentBarSync::class)->sync(CarbonImmutable::parse('2026-07-27 10:01', 'UTC'));
 
         // 03:45 UTC is the bar we stored; the second run must start ~there, not 5 days earlier.
         $this->assertNotNull($this->lastFrom);

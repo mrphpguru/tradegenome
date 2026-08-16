@@ -2,20 +2,19 @@
 
 namespace App\Domain\MarketData\Identity\Services;
 
+use App\Domain\Dataset\Readers\CanonicalSeriesResolver;
 use App\Domain\MarketData\Identity\Models\Instrument;
 
 /**
  * Canonical instrument resolution + the bridge to the legacy candle store.
  *
- * P1 is additive: `market_candles` still keys on the legacy (instrument string,
- * contract_expiry) pair. This registry owns the single mapping between a canonical
- * Instrument and that legacy key, so the new read facade (MarketDataRepository) returns
- * exactly the same rows the old readers did — preserving all existing business logic.
+ * `DatasetQuery` still addresses a series by the (instrument string, contract_expiry) pair. This
+ * registry owns the single mapping between a canonical Instrument and that pair, so every consumer
+ * asks for a series the same way whichever store answers.
  *
- * Legacy storage convention (unchanged by P1):
+ * Series addressing:
  *   index/spot          → (UNDERLYING, '')
- *   continuous_future   → (UNDERLYING, null)   // null = no contract filter: read the series as
- *                                              //        currently stored. P2 relabels to 'front'.
+ *   continuous_future   → (UNDERLYING, 'front')  // stitched from the dated contracts, not stored
  *   dated future        → (UNDERLYING, 'YYYY-MM-DD')
  *
  * Canonical keys are rendered only by CanonicalKeyBuilder (I-1/I-2).
@@ -93,7 +92,11 @@ final class InstrumentRegistry
         $underlying = strtoupper((string) ($instrument->underlying?->symbol ?? $instrument->symbol));
 
         $contractExpiry = match ($instrument->kind) {
-            Instrument::KIND_CONTINUOUS_FUTURE => null, // read the continuous series as stored (P2 → 'front')
+            // A continuous contract holds no bars of its own — it is stitched from whichever dated
+            // contract was front-month at each minute. `null` used to mean "read it as stored",
+            // which the canonical reader interprets as the cash/index series: a continuous
+            // instrument then resolved to an index that does not exist, and read back empty.
+            Instrument::KIND_CONTINUOUS_FUTURE => CanonicalSeriesResolver::FRONT,
             Instrument::KIND_FUTURE => optional($instrument->expiry_date)->toDateString(),
             default => '', // spot / index
         };

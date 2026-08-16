@@ -21,7 +21,8 @@ class SeedFuturesIdentityCommand extends Command
 {
     protected $signature = 'market:seed-futures-identity
         {--dry : Do the work, report it, then roll back}
-        {--as-of= : Resolve contracts as of this date (default today) — the same as-of discipline services use}';
+        {--as-of= : Resolve contracts as of this date (default today) — the same as-of discipline services use}
+        {--no-policies : Register identity only; never create collection policies (used by the scheduled run)}';
 
     protected $description = 'Register per-expiry futures (assets, products, instruments, capabilities, provider mappings) from the scrip master.';
 
@@ -35,7 +36,7 @@ class SeedFuturesIdentityCommand extends Command
 
         $this->info(sprintf('Registering futures identity as of %s%s', $asOf->toDateString(), $dry ? ' (DRY RUN — will roll back)' : ''));
 
-        $counts = $registrar->register($asOf, $dry);
+        $counts = $registrar->register($asOf, $dry, ! $this->option('no-policies'));
 
         $this->table(
             ['Entity', 'Created'],

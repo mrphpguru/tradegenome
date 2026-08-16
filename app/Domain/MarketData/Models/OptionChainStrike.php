@@ -16,6 +16,8 @@ class OptionChainStrike extends Model
         'capture_id', 'strike',
         'ce_oi', 'ce_ltp', 'ce_volume',
         'pe_oi', 'pe_ltp', 'pe_volume',
+        'ce_bid', 'ce_ask', 'ce_bid_qty', 'ce_ask_qty',
+        'pe_bid', 'pe_ask', 'pe_bid_qty', 'pe_ask_qty',
     ];
 
     protected function casts(): array
@@ -28,6 +30,10 @@ class OptionChainStrike extends Model
             'pe_oi'     => 'integer',
             'pe_ltp'    => 'decimal:4',
             'pe_volume' => 'integer',
+            // Nullable throughout: these stay null wherever the provider reported no depth, and
+            // casting must not turn that absence into 0.0.
+            'ce_bid' => 'decimal:4', 'ce_ask' => 'decimal:4',
+            'pe_bid' => 'decimal:4', 'pe_ask' => 'decimal:4',
         ];
     }
 
