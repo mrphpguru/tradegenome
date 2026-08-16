@@ -18,6 +18,13 @@ class CandleAggregatorTimebaseTest extends TestCase
 {
     use RefreshDatabase;
 
+    /** Exercises the RETIRED legacy market_candles pipeline; opt in explicitly so it stays covered. */
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['marketdata.legacy_candle_writes_enabled' => true]);
+    }
+
     public function test_ts_stays_legacy_while_ts_utc_is_correctly_bucketed(): void
     {
         // NSE open: 09:15 IST = 03:45 UTC (verified against real production data, 2026-07-24).

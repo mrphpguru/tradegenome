@@ -19,7 +19,8 @@ use Illuminate\Console\Command;
 class SyncInstrumentMasterCommand extends Command
 {
     protected $signature = 'instruments:sync
-        {--provider= : smartapi | kotak | fyers (default: all)}';
+        {--provider= : smartapi | kotak | fyers (default: all)}
+        {--auto : Mark this run as automatic (the scheduler passes this; a human clicking does not)}';
 
     protected $description = 'Sync the instrument master from every provider (SmartAPI, Kotak Neo, Fyers).';
 
@@ -39,7 +40,9 @@ class SyncInstrumentMasterCommand extends Command
 
         foreach ($providers as $key) {
             $this->line("Syncing {$sync->label($key)}…");
-            $result = $sync->sync($key);
+            $result = $sync->sync($key, $this->option("auto")
+                ? ScripMasterSyncService::TRIGGER_AUTO
+                : ScripMasterSyncService::TRIGGER_MANUAL);
 
             $result['ok'] ? $this->info('  '.$result['message']) : $this->error('  '.$result['message']);
             $failed += $result['ok'] ? 0 : 1;

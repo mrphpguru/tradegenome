@@ -8,6 +8,7 @@ use App\Domain\MarketData\ControlCenter\MarketUniverseService;
 use App\Domain\MarketData\ControlCenter\PolicyChangeSet;
 use App\Domain\MarketData\ControlCenter\PolicyWarning;
 use App\Domain\MarketData\MarketServices\StorageEstimator;
+use App\Domain\MarketData\Identity\Services\PrimaryIdentityEnsurer;
 use App\Domain\MarketData\Onboard\CollectingPackagesReadModel;
 use App\Domain\MarketData\Onboard\MarketOnboardService;
 use Illuminate\Support\Facades\DB;
@@ -66,10 +67,21 @@ class MarketDataControlCenter extends Component
 
     public string $collectingDirection = 'asc';
 
-    #[On('market-onboarded')]
-    public function refreshAfterOnboard(): void
+    /** Venue tab for the collecting list. Empty = all venues. */
+    public string $collectingVenue = '';
+
+    public function filterCollectingVenue(string $venue): void
     {
-        // Parent re-renders collecting list only; wizard is a separate component.
+        $this->collectingVenue = $this->collectingVenue === $venue ? '' : $venue;
+    }
+
+    #[On('market-onboarded')]
+    public function refreshAfterOnboard(PrimaryIdentityEnsurer $primaryIdentities): void
+    {
+        // Heal TG identities / parent links HERE rather than in render(): healing is a write, and a
+        // write on every GET made simply viewing the page mutate provider_instrument_map. An onboard
+        // is the only thing that can create an unlinked contract, so this is where it belongs.
+        $primaryIdentities->healFamilyLinks();
     }
 
     public function sortCollectingBy(string $column): void
@@ -306,13 +318,34 @@ class MarketDataControlCenter extends Component
             ], $this->sort, $this->direction)
             : collect();
 
+        $collectingRows = $collecting->rows(
+            $this->collectingSearch,
+            $this->collectingSort,
+            $this->collectingDirection,
+        );
+
+        // Venue tabs are derived from what is actually collecting, so a venue appears the moment
+        // its first instrument is onboarded and disappears when the last one goes. Counts come from
+        // the UNFILTERED set — a tab that always showed its own filtered count would read "1" for
+        // every venue and tell the operator nothing.
+        $collectingVenues = [];
+        foreach ($collectingRows as $row) {
+            $venueCode = $row['venue'] !== '' ? $row['venue'] : '—';
+            $collectingVenues[$venueCode] = ($collectingVenues[$venueCode] ?? 0) + 1;
+        }
+        ksort($collectingVenues);
+
+        if ($this->collectingVenue !== '') {
+            $collectingRows = array_values(array_filter(
+                $collectingRows,
+                fn (array $row) => ($row['venue'] !== '' ? $row['venue'] : '—') === $this->collectingVenue,
+            ));
+        }
+
         return view('livewire.admin.market-data-control-center', [
             'rows' => $rows,
-            'collectingRows' => $collecting->rows(
-                $this->collectingSearch,
-                $this->collectingSort,
-                $this->collectingDirection,
-            ),
+            'collectingRows' => $collectingRows,
+            'collectingVenues' => $collectingVenues,
             'markets' => $this->showAdvanced ? $readModel->marketUniverseRows() : collect(),
             'venues' => $this->showAdvanced
                 ? DB::table('exchanges')->orderBy('code')->pluck('code')

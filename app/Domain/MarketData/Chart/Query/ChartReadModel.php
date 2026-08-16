@@ -28,7 +28,7 @@ use Carbon\CarbonImmutable;
 final class ChartReadModel
 {
     /** How far back to fetch per timeframe, sized for a readable first paint (~a few hundred bars). */
-    private const LOOKBACK_DAYS = ['1m' => 3, '5m' => 10, '15m' => 30, '1h' => 90, '4h' => 240, '1d' => 800];
+    private const LOOKBACK_DAYS = ['m1' => 3, 'm5' => 10, 'm15' => 30, 'h1' => 90, 'h4' => 240, 'd1' => 800];
 
     /** Hard cap so a dense intraday history can't produce an unwieldy payload. */
     private const MAX_BARS = 1000;

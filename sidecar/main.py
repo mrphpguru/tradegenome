@@ -34,6 +34,7 @@ class LoginBody(BaseModel):
 class QuotesBody(BaseModel):
     instruments: list[dict]
     quote_type: str | None = None
+    raw: bool = False
 
 
 @app.get("/health")
@@ -110,7 +111,7 @@ def get_scripmaster() -> dict:
 @app.post("/quotes", dependencies=[Depends(require_secret)])
 def get_quotes(body: QuotesBody) -> dict:
     try:
-        return {"quotes": neo_client.quotes(body.instruments, body.quote_type)}
+        return {"quotes": neo_client.quotes(body.instruments, body.quote_type, raw=body.raw)}
     except Exception as exc:
         logger.exception("quotes failed")
         raise HTTPException(status_code=502, detail=f"quotes failed: {exc}")

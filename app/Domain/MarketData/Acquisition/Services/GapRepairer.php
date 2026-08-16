@@ -50,7 +50,7 @@ final class GapRepairer
             $window = new TimeWindow($day->startOfDay(), $day->endOfDay(), $granularity);
 
             try {
-                $adapter->acquire($gap->instrument, $granularity, $window);
+                $adapter->fetch($gap->instrument, $granularity, $window);
             } catch (\Throwable $e) {
                 $gap->update(['status' => DataGap::STATUS_OPEN, 'attempts' => $gap->attempts + 1, 'last_error' => substr($e->getMessage(), 0, 500)]);
                 $result['still_open']++;

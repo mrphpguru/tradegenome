@@ -9,6 +9,7 @@ use App\Domain\MarketData\DTOs\MarketQuote;
 use App\Domain\MarketData\DTOs\SpotReference;
 use App\Domain\MarketData\Models\InstrumentMaster;
 use App\Domain\MarketData\Services\SpotReferenceResolver;
+use App\Domain\MarketData\Support\BookLevels;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
@@ -281,7 +282,11 @@ abstract class AbstractChainCaptureProvider implements ChainCaptureProvider
             $strike = (string) (float) $leg->strike_price;
             $rows[$strike] ??= ['strike' => (float) $leg->strike_price,
                 'ce_oi' => 0, 'ce_ltp' => null, 'ce_volume' => 0,
-                'pe_oi' => 0, 'pe_ltp' => null, 'pe_volume' => 0];
+                'pe_oi' => 0, 'pe_ltp' => null, 'pe_volume' => 0,
+                // Null, not zero. A provider that reports no depth has told us nothing about
+                // tradeability; a zero bid would claim it told us there is none.
+                'ce_bid' => null, 'ce_ask' => null, 'ce_bid_qty' => null, 'ce_ask_qty' => null,
+                'pe_bid' => null, 'pe_ask' => null, 'pe_bid_qty' => null, 'pe_ask_qty' => null];
 
             $side = $leg->option_type === 'CE' ? 'ce' : 'pe';
             // Clamp to >= 0: the feed can emit a garbage/overflowed (negative) volume or OI, and the
@@ -292,8 +297,19 @@ abstract class AbstractChainCaptureProvider implements ChainCaptureProvider
             $rows[$strike]["{$side}_oi"] = max(0, (int) $quote->oi);
             $rows[$strike]["{$side}_ltp"] = $quote->ltp;
             $rows[$strike]["{$side}_volume"] = max(0, (int) $quote->volume);
+
+            // Executable prices, from the depth the quote ALREADY carries — the same batch call
+            // that returns ltp/oi/volume. No extra request, so no extra rate-limit cost on a
+            // provider that is already the constrained one.
+            $book = BookLevels::topOfBook($quote->depth);
+
+            $rows[$strike]["{$side}_bid"] = $book['bid'];
+            $rows[$strike]["{$side}_ask"] = $book['ask'];
+            $rows[$strike]["{$side}_bid_qty"] = $book['bid_qty'];
+            $rows[$strike]["{$side}_ask_qty"] = $book['ask_qty'];
         }
 
         return $rows;
     }
+
 }

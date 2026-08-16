@@ -63,7 +63,9 @@ final class MarketOnboardRequest
             strikeMode: $strikeMode,
             strikeCount: $strikeCount,
             spotHistoryMode: ($data['spot_history_mode'] ?? 'forward') === 'backfill' ? 'backfill' : 'forward',
-            backfillYears: in_array($years, [1, 5], true) ? $years : 5,
+            // 1..5 years, clamped rather than whitelisted — the old [1, 5] whitelist silently
+            // promoted a 3-year request to 5, quintupling both the fetch and the storage.
+            backfillYears: max(1, min(5, $years)),
             optionExpiryScopes: self::scopes($data, $rolling, $optionExpiries, $strikeMode, $strikeCount),
             replaceExisting: (bool) ($data['replace_existing'] ?? false),
         );

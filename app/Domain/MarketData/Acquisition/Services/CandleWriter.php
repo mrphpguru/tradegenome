@@ -36,6 +36,8 @@ final class CandleWriter
             default => '', // index / spot / equity
         };
 
+        LegacyCandleWriteGuard::check('CandleWriter');
+
         $counts = SyncCounts::zero();
         foreach ($bars as $bar) {
             /** @var Bar $bar */

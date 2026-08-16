@@ -91,7 +91,7 @@
     // ── Frozen Beat-2 content (do not touch) ────────────────────────────────
     $opportunities = [
         ['name' => 'NIFTY Swing', 'state' => 'READY',    'desc' => 'complete', 'badge' => 'NEW',     'age' => '12m'],
-        ['name' => 'Nat Gas',     'state' => 'BUILDING', 'desc' => 'forming',  'badge' => 'UPDATED', 'age' => '5m'],
+        ['name' => 'Nat Gas',     'state' => 'BUILDING', 'desc' => 'forming',  'badge' => 'UPDATED', 'age' => 'm5'],
         ['name' => 'NIFTY Scalp', 'state' => 'QUIET',    'desc' => 'absent',   'badge' => null,      'age' => null],
     ];
 
@@ -355,11 +355,11 @@
                                 @endif
                             </svg>
                             <div class="mt-1 flex gap-1">
-                                @foreach (['5m','15m','1H','4H','1D'] as $tf)
+                                @foreach (['m5','m15','1H','4H','1D'] as $tf)
                                     <span @class([
                                         'rounded px-1 py-0.5 text-[7px] font-bold',
-                                        'bg-white/10 text-slate-300' => $tf === '15m',
-                                        'text-slate-600' => $tf !== '15m',
+                                        'bg-white/10 text-slate-300' => $tf === 'm15',
+                                        'text-slate-600' => $tf !== 'm15',
                                     ])>{{ $tf }}</span>
                                 @endforeach
                             </div>

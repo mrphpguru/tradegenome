@@ -21,14 +21,14 @@ use Livewire\Component;
 class PriceTerminal extends Component
 {
     /** Interval value => label (Timeframe enum backed values). */
-    public const TIMEFRAMES = ['5m' => '5M', '15m' => '15M', '1h' => '1H', '1d' => '1D'];
+    public const TIMEFRAMES = ['m5' => '5M', 'm15' => '15M', 'h1' => '1H', 'd1' => '1D'];
 
     /** Range key => [days back, default-friendly label]. */
     public const RANGES = ['1D' => 1, '1W' => 7, '1M' => 30, '3M' => 90, '1Y' => 365];
 
     public string $query = '';
     public ?int $instrumentId = null;
-    public string $timeframe = '1d';
+    public string $timeframe = 'd1';
     public string $range = '3M';
     public ?string $error = null;
 

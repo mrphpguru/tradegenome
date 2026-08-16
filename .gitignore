@@ -48,3 +48,7 @@ Thumbs.db
 /storage/app/fyers
 /storage/app/private/fyers
 .env.bak_*
+
+# Never commit environment backups (see .env.bak-2026-08-05 leak, 2026-08-16)
+.env.*
+!.env.example

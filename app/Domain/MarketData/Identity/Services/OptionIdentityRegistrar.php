@@ -14,12 +14,22 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Registers canonical option instruments from historical chain facts (Reason B).
+ * Registers a canonical identity for every option contract we have actually OBSERVED.
  *
- * Source of truth for *which* contracts exist: distinct tuples from
- * option_chain_captures × option_chain_strikes — never instrument_master alone.
- * Provider tokens are mapped only when unambiguous; absence is correct; ambiguity
- * is quarantined. Does not create or enable collection_policies.
+ * Identity, collection and research are three independent things, and this class is only the first.
+ * It records what exists. It does not decide what is collected (policy does) or what is researched
+ * (a strategy does), and it must never be shaped by either — an ATM window or a front-expiry rule
+ * here would mean a condor, a ratio spread or a far OTM hedge could not be researched tomorrow on
+ * contracts the platform demonstrably captured today.
+ *
+ * Source of truth for which contracts exist: distinct tuples from option_chain_captures ×
+ * option_chain_strikes. Never instrument_master, which lists the exchange's whole world rather than
+ * our observations.
+ *
+ * What it validates and refuses — never repairs, because a guessed correction becomes a contract
+ * that looks real forever: an unsupported underlying, an impossible expiry, a corrupt strike.
+ * Provider tokens are mapped only when unambiguous; an identity with no provider is a valid and
+ * expected outcome. Creates no collection policies and schedules nothing.
  */
 final class OptionIdentityRegistrar
 {
@@ -34,7 +44,10 @@ final class OptionIdentityRegistrar
 
     private const OPTION_TYPES = ['OPTIDX', 'OPTSTK', 'OPTFUT', 'OPTCOM', 'CE', 'PE'];
 
-    public function __construct(private readonly CanonicalKeyBuilder $keys) {}
+    public function __construct(
+        private readonly CanonicalKeyBuilder $keys,
+        private readonly PrimaryIdentityEnsurer $primaryIdentities,
+    ) {}
 
     /**
      * @param  list<string>|null  $onlyUnderlyings  uppercase symbols; null = all with history
@@ -45,6 +58,28 @@ final class OptionIdentityRegistrar
      */
     public function register(bool $dryRun = false, ?array $onlyUnderlyings = null): array
     {
+        $only = $onlyUnderlyings === null
+            ? null
+            : array_values(array_unique(array_map(fn ($s) => strtoupper(trim((string) $s)), $onlyUnderlyings)));
+
+        // Enumerate outside the write transaction — scanning strike history must not hold row locks
+        // for the duration of identity upserts.
+        return $this->registerObservedContracts($this->enumerateContractsFromHistory($only), $dryRun);
+    }
+
+    /**
+     * Register identities for a set of observed contracts.
+     *
+     * The one validated path into the identity plane, shared by the historical recovery scan and by
+     * live capture. Two callers, one definition of what a valid contract is — the alternative is a
+     * live path that admits something the recovery path would have refused, and no way to tell
+     * which rows came from which.
+     *
+     * @param  iterable<object{exchange:string,underlying:string,expiry_date:string,strike:mixed}>  $contracts
+     * @return array<string, int>
+     */
+    public function registerObservedContracts(iterable $contracts, bool $dryRun = false): array
+    {
         $counts = [
             'assets' => 0,
             'products' => 0,
@@ -54,16 +89,26 @@ final class OptionIdentityRegistrar
             'ambiguous' => 0,
             'contracts' => 0,
             'skipped' => 0,
+            'beyond_horizon' => 0,
+            'invalid_strike' => 0,
         ];
 
-        $only = $onlyUnderlyings === null
-            ? null
-            : array_values(array_unique(array_map(fn ($s) => strtoupper(trim((string) $s)), $onlyUnderlyings)));
-
-        // Enumerate outside the write transaction — scanning millions of strike rows must not
-        // hold row locks for the duration of identity upserts.
-        $contracts = $this->enumerateContractsFromHistory($only);
+        $contracts = is_array($contracts) ? collect($contracts) : collect(iterator_to_array($contracts));
         $counts['contracts'] = $contracts->count();
+
+        if ($contracts->isEmpty()) {
+            return $counts;
+        }
+
+        // Identity is granted within a bounded forward horizon. Cheap as identity is, it is not
+        // free of meaning: an instrument row asserts "this contract exists", and that assertion
+        // should not rest on a single mis-stamped capture.
+        $horizon = CarbonImmutable::now()
+            ->addDays((int) config('marketdata.options.identity_horizon_days', 400))
+            ->toDateString();
+
+        /** @var array<string, true> $implausible */
+        $implausible = [];
 
         DB::beginTransaction();
 
@@ -79,6 +124,34 @@ final class OptionIdentityRegistrar
 
                 if ($underlying === '' || $exchange === '' || ! isset(self::MASTER_EXCHANGES[$exchange])) {
                     $counts['skipped']++;
+
+                    continue;
+                }
+
+                // An expiry far beyond the research horizon is refused rather than registered.
+                //
+                // This bounds the identity plane — the point of Reason B is the contracts we
+                // actually observed, not every strike an exchange has ever listed — and it stops a
+                // defect in captured data becoming a permanent phantom instrument. Two such series
+                // exist in history: CRUDEOIL and NATURALGAS carry captures stamped 2036-06-16 and
+                // 2036-06-23, both observed only during 12–17 June 2026 and both stopping on the
+                // day their 2026 counterpart expired. They are a misparsed year, and registering
+                // them would mint ~400 instruments for contracts that never existed.
+                if ($expiry > $horizon) {
+                    $counts['beyond_horizon']++;
+                    $implausible[$underlying.' '.$expiry] = true;
+
+                    continue;
+                }
+
+                // A corrupt strike is rejected and logged, never repaired. There is no safe way to
+                // guess what a garbled strike was meant to be, and a wrong guess becomes a contract
+                // that looks real forever — the same failure the 2036 expiries would have been.
+                if (! is_numeric($strike) || (float) $strike <= 0.0 || ! is_finite((float) $strike)) {
+                    $counts['invalid_strike']++;
+                    Log::warning('Option identity refused: implausible strike', [
+                        'underlying' => $underlying, 'expiry' => $expiry, 'strike' => $strike,
+                    ]);
 
                     continue;
                 }
@@ -121,7 +194,62 @@ final class OptionIdentityRegistrar
 
         $dryRun ? DB::rollBack() : DB::commit();
 
+        if ($implausible !== []) {
+            Log::warning('Option identity refused for expiries beyond the research horizon', [
+                'horizon' => $horizon,
+                'series' => array_keys($implausible),
+                'note' => 'likely mis-stamped capture data; no instruments were created for these',
+            ]);
+        }
+
         return $counts;
+    }
+
+    /**
+     * The contracts that do NOT yet have a canonical identity.
+     *
+     * The live path's fast exit. Capture runs every minute against boards of a few hundred strikes;
+     * re-deriving identity for all of them every cycle would add avoidable work to a latency-
+     * sensitive job whose data is non-backfillable. This is one indexed lookup on canonical_key,
+     * and on all but the first capture of a series it returns nothing.
+     *
+     * Checks only the CE leg: identities are created in CE/PE pairs by the same transaction, so a
+     * present CE means the pair is present.
+     *
+     * @param  iterable<object{exchange:string,underlying:string,expiry_date:string,strike:mixed}>  $contracts
+     * @return list<object>
+     */
+    public function unseen(iterable $contracts): array
+    {
+        $byKey = [];
+
+        foreach ($contracts as $contract) {
+            $exchange = strtolower((string) $contract->exchange);
+            if (! isset(self::MASTER_EXCHANGES[$exchange]) || ! is_numeric($contract->strike)) {
+                continue;   // validation proper happens in registerObservedContracts; this is a lookup
+            }
+
+            $key = $this->keys->option(
+                $this->keys->venueFromSegment($exchange),
+                strtoupper((string) $contract->underlying),
+                CarbonImmutable::parse($contract->expiry_date)->toDateString(),
+                $contract->strike,
+                'CE',
+            );
+
+            $byKey[$key] = $contract;
+        }
+
+        if ($byKey === []) {
+            return [];
+        }
+
+        $known = DB::table('instruments')
+            ->whereIn('canonical_key', array_keys($byKey))
+            ->pluck('canonical_key')
+            ->all();
+
+        return array_values(array_diff_key($byKey, array_flip($known)));
     }
 
     /**
@@ -136,16 +264,36 @@ final class OptionIdentityRegistrar
     {
         $seen = [];
 
-        $query = DB::table('option_chain_captures')
-            ->select(['id', 'exchange', 'underlying', 'expiry_date'])
+        // ONE representative capture per series per DAY, not every capture ever taken.
+        //
+        // A series is captured every minute, so NIFTY alone holds ~21,000 captures over ~40 trading
+        // days, and re-reading each one means scanning millions of rows to rediscover the same
+        // board. A day's first capture already lists that day's contracts, and the union across
+        // days accumulates every contract ever listed. Same identity set, scan measured in seconds.
+        //
+        // This is a PERFORMANCE bound on how often we look, never on WHAT we record: every strike
+        // on the board we read earns an identity.
+        $dailyCaptureIds = DB::table('option_chain_captures')
+            ->selectRaw('MIN(id) as id')
             ->whereNotNull('underlying')
             ->whereNotNull('exchange')
             ->whereNotNull('expiry_date')
-            ->orderBy('id');
+            ->when(
+                $onlyUnderlyings !== null && $onlyUnderlyings !== [],
+                fn ($q) => $q->whereIn('underlying', $onlyUnderlyings),
+            )
+            ->groupByRaw('underlying, expiry_date, DATE(captured_at)')
+            ->pluck('id')
+            ->all();
 
-        if ($onlyUnderlyings !== null && $onlyUnderlyings !== []) {
-            $query->whereIn('underlying', $onlyUnderlyings);
+        if ($dailyCaptureIds === []) {
+            return collect();
         }
+
+        $query = DB::table('option_chain_captures')
+            ->select(['id', 'exchange', 'underlying', 'expiry_date'])
+            ->whereIn('id', $dailyCaptureIds)
+            ->orderBy('id');
 
         $query->chunkById(200, function ($captures) use (&$seen) {
             $meta = [];
@@ -163,15 +311,24 @@ final class OptionIdentityRegistrar
                 ->distinct()
                 ->get(['capture_id', 'strike']);
 
+            // EVERY strike on the board earns an identity — deep ITM, deep OTM, wings and all.
+            //
+            // No distance-from-the-money filter, and no expiry ranking. Those are research
+            // decisions: an iron condor, a broken-wing butterfly, a ratio spread and a far OTM
+            // hedge all reference contracts an ATM window would have excluded. Identity records
+            // what the market listed and we observed; which of it a strategy uses is decided
+            // later, by the strategy.
             foreach ($rows as $row) {
                 $capture = $meta[(int) $row->capture_id] ?? null;
                 if ($capture === null) {
                     continue;
                 }
+
                 $key = strtolower((string) $capture->exchange).'|'
                     .strtoupper((string) $capture->underlying).'|'
                     .CarbonImmutable::parse($capture->expiry_date)->toDateString().'|'
                     .(string) $row->strike;
+
                 $seen[$key] = (object) [
                     'exchange' => (string) $capture->exchange,
                     'underlying' => (string) $capture->underlying,
@@ -226,6 +383,8 @@ final class OptionIdentityRegistrar
             $asset->update(['is_active' => true]);
         }
 
+        $this->primaryIdentities->ensure($asset, $venue, $schedule, $underlying);
+
         $product = Product::query()->firstOrNew([
             'exchange_id' => $venue->id,
             'code' => $underlying.'_OPT',
@@ -272,6 +431,13 @@ final class OptionIdentityRegistrar
 
         $wasNew = ! $instrument->exists;
 
+        $asset = $product->relationLoaded('asset')
+            ? $product->asset
+            : Underlying::query()->find($product->underlying_id);
+        $parentId = $asset !== null
+            ? $this->primaryIdentities->parentIdFor($asset, Instrument::KIND_OPTION, $expiry)
+            : null;
+
         $instrument->fill([
             'canonical_key' => $key,
             'underlying_id' => $product->underlying_id,
@@ -289,6 +455,7 @@ final class OptionIdentityRegistrar
             'expiry_date' => $expiry,
             'strike' => $strike,
             'option_type' => $side,
+            'settles_against_instrument_id' => $parentId,
             'first_seen' => $instrument->first_seen ?? now()->toDateString(),
             'last_seen' => now()->toDateString(),
             'is_active' => true,
@@ -391,6 +558,7 @@ final class OptionIdentityRegistrar
                 'provider_token' => (string) $row->instrument_token,
                 'provider_symbol' => $row->symbol,
                 'provider_segment' => $row->exchange,
+                'parent_tg_id' => $this->primaryIdentities->parentTgIdForInstrument($instrument),
                 'is_active' => true,
                 'last_verified_at' => now(),
                 'updated_at' => now(),

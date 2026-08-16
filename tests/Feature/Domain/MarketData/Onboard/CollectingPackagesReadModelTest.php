@@ -11,6 +11,47 @@ class CollectingPackagesReadModelTest extends TestCase
 {
     use RefreshDatabase;
 
+    private int $cashProduct;
+
+    private int $futProduct;
+
+    private function seedProviders(): void
+    {
+        config()->set('marketdata.provider_roster', [
+            ['provider' => 'smartapi', 'label' => 'SmartAPI', 'lane' => 'collection'],
+            ['provider' => 'fyers', 'label' => 'Fyers', 'lane' => 'collection'],
+            ['provider' => 'twelvedata', 'label' => 'TwelveData', 'lane' => 'forex'],
+        ]);
+
+        DB::table('provider_capabilities')->insert([
+            'provider' => 'smartapi', 'venue_code' => '*', 'fact_type' => 'bars',
+            'is_supported' => true, 'is_verified' => true, 'notes' => null,
+            'max_history_days' => null, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $cash = DB::table('instruments')->insertGetId([
+            'underlying_id' => 1, 'product_id' => $this->cashProduct, 'exchange_segment_id' => 1,
+            'kind' => 'equity', 'symbol' => 'ACC-EQ', 'canonical_key' => 'NSE:ACC:CASH',
+            'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $aug = DB::table('instruments')->insertGetId([
+            'underlying_id' => 1, 'product_id' => $this->futProduct, 'exchange_segment_id' => 1,
+            'kind' => 'future', 'symbol' => 'ACC26AUGFUT', 'canonical_key' => 'NSE:ACC:FUT:2026-08-28',
+            'expiry_date' => '2026-08-28', 'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $sep = DB::table('instruments')->insertGetId([
+            'underlying_id' => 1, 'product_id' => $this->futProduct, 'exchange_segment_id' => 1,
+            'kind' => 'future', 'symbol' => 'ACC26SEPFUT', 'canonical_key' => 'NSE:ACC:FUT:2026-09-25',
+            'expiry_date' => '2026-09-25', 'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        DB::table('provider_instrument_map')->insert([
+            ['instrument_id' => $cash, 'provider' => 'smartapi', 'provider_token' => '2885', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()],
+            ['instrument_id' => $aug, 'provider' => 'smartapi', 'provider_token' => '5501', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()],
+            ['instrument_id' => $sep, 'provider' => 'smartapi', 'provider_token' => '5502', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()],
+        ]);
+    }
+
     /** An instrument is one row however many packages it collects. */
     public function test_packages_of_one_instrument_collapse_into_a_single_row(): void
     {
@@ -41,6 +82,150 @@ class CollectingPackagesReadModelTest extends TestCase
 
         $this->assertSame('OFF', $rows['Nifty 50']['status']);
         $this->assertFalse($rows['Nifty 50']['on']);
+    }
+
+    /** Every roster provider is named on every row — silence about a provider is not an answer. */
+    public function test_each_row_names_every_provider_with_its_broker_token(): void
+    {
+        $this->seedPolicies();
+        $this->seedProviders();
+
+        $providers = collect(app(CollectingPackagesReadModel::class)->rows())
+            ->firstWhere('name', 'ACC')['providers'];
+
+        $byProvider = collect($providers)->keyBy('provider');
+
+        $this->assertSame('2885', $byProvider['smartapi']['token']);
+        $this->assertSame(['bars'], $byProvider['smartapi']['facts']);
+        $this->assertSame('unmapped', $byProvider['fyers']['role']);
+        $this->assertSame('other lane', $byProvider['twelvedata']['role']);
+    }
+
+    /** Cash and futures packages carry the owning provider's broker ids; options stay blank for now. */
+    public function test_each_package_reports_which_provider_collects_it(): void
+    {
+        $this->seedPolicies();
+        $this->seedProviders();
+
+        $packages = collect(app(CollectingPackagesReadModel::class)->rows())
+            ->firstWhere('name', 'ACC')['packages'];
+
+        $byPackage = collect($packages)->keyBy('package');
+
+        $this->assertSame('SmartAPI', $byPackage['Cash']['collected_by']);
+        $this->assertSame(
+            [['token' => '2885', 'label' => null]],
+            $byPackage['Cash']['provider_ids'],
+        );
+        $this->assertNotEmpty($byPackage['Cash']['instrument_ids']);
+        $this->assertSame('equity', $byPackage['Cash']['instrument_ids'][0]['kind']);
+
+        $acc = collect(app(CollectingPackagesReadModel::class)->rows())->firstWhere('name', 'ACC');
+        $this->assertSame($byPackage['Cash']['instrument_ids'][0]['id'], $acc['tg_id']);
+
+        $this->assertSame('SmartAPI', $byPackage['Futures']['collected_by']);
+        $this->assertSame(
+            [
+                ['token' => '5501', 'label' => 'Aug 2026'],
+                ['token' => '5502', 'label' => 'Sep 2026'],
+            ],
+            $byPackage['Futures']['provider_ids'],
+        );
+        $this->assertCount(2, $byPackage['Futures']['instrument_ids']);
+    }
+
+    /** An index can collect only futures while its spot instrument has no product_id — TG ID must still resolve. */
+    public function test_an_index_row_uses_the_underlying_spot_instrument_as_tg_id(): void
+    {
+        $this->seedPolicies();
+
+        $niftyUnderlying = (int) DB::table('underlyings')->where('symbol', 'NIFTY')->value('id');
+        $spotId = DB::table('instruments')->insertGetId([
+            'underlying_id' => $niftyUnderlying,
+            'product_id' => null,
+            'exchange_segment_id' => 1,
+            'kind' => 'index',
+            'symbol' => 'NIFTY',
+            'canonical_key' => 'NSE_IDX|NIFTY|spot',
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // Turn the Nifty options policy into an on row so Nifty appears as collecting.
+        DB::table('collection_policies')
+            ->where('scope_type', 'product')
+            ->where('fact_type', 'option_chain')
+            ->update(['is_active' => true, 'live_enabled' => true]);
+
+        $nifty = collect(app(CollectingPackagesReadModel::class)->rows())->firstWhere('name', 'Nifty 50');
+
+        $this->assertNotNull($nifty);
+        $this->assertSame($spotId, $nifty['tg_id']);
+    }
+
+    public function test_commodity_row_uses_continuous_identity_as_tg_id(): void
+    {
+        $this->seedPolicies();
+
+        $mcx = (int) DB::table('exchanges')->where('code', 'MCX')->value('id');
+        $seg = (int) DB::table('exchange_segments')->value('id');
+
+        $crudeUnderlying = (int) DB::table('underlyings')->insertGetId([
+            'symbol' => 'CRUDEOIL', 'name' => 'Crude Oil', 'asset_class' => 'commodity',
+            'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $contId = DB::table('instruments')->insertGetId([
+            'underlying_id' => $crudeUnderlying,
+            'product_id' => null,
+            'exchange_segment_id' => $seg,
+            'kind' => 'continuous_future',
+            'symbol' => 'CRUDEOIL!1',
+            'canonical_key' => 'MCX:CRUDEOIL:CONT',
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $futProduct = DB::table('products')->insertGetId([
+            'exchange_id' => $mcx,
+            'exchange_segment_id' => $seg,
+            'underlying_id' => $crudeUnderlying,
+            'code' => 'CRUDEOIL_FUT',
+            'name' => 'Crude Oil Futures',
+            'kind' => 'future',
+            'quote_currency' => 'INR',
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('collection_policies')->insert([
+            'scope_type' => 'product',
+            'scope_id' => $futProduct,
+            'fact_type' => 'bars',
+            'provider_precedence' => json_encode(['smartapi']),
+            'is_active' => true,
+            'live_enabled' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $row = collect(app(CollectingPackagesReadModel::class)->rows())->firstWhere('symbol', 'CRUDEOIL');
+
+        $this->assertNotNull($row);
+        $this->assertSame($contId, $row['tg_id']);
+    }
+
+    public function test_a_broker_token_is_searchable(): void
+    {
+        $this->seedPolicies();
+        $this->seedProviders();
+
+        $this->assertSame(
+            ['ACC'],
+            array_column(app(CollectingPackagesReadModel::class)->rows('2885'), 'name'),
+        );
     }
 
     public function test_search_matches_name_package_and_venue(): void
@@ -120,6 +305,9 @@ class CollectingPackagesReadModelTest extends TestCase
             'code' => 'NIFTY_OPT', 'name' => 'Nifty Options', 'kind' => 'option',
             'quote_currency' => 'INR', 'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
         ]);
+
+        $this->cashProduct = $cash;
+        $this->futProduct = $fut;
 
         $this->policy($cash, 'bars', true, null);
         $this->policy($fut, 'bars', false, json_encode(['futures_contracts' => ['current_month_role' => false, 'expiries' => []]]));

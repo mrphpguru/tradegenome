@@ -10,6 +10,7 @@ use App\Domain\MarketData\Identity\Models\Instrument;
 use App\Domain\MarketData\Identity\Models\Product;
 use App\Domain\MarketData\Identity\Models\Underlying;
 use App\Domain\MarketData\Identity\Services\CanonicalKeyBuilder;
+use App\Domain\MarketData\Identity\Services\PrimaryIdentityEnsurer;
 use App\Domain\MarketData\MarketServices\StorageEstimator;
 use App\Domain\MarketData\Models\InstrumentMaster;
 use Carbon\CarbonImmutable;
@@ -27,10 +28,18 @@ final class MarketOnboardService
     /** CE+PE legs on a typical full board — the estimator's stand-in for "all strikes". */
     private const FULL_CHAIN_LEGS = 160;
 
+    /**
+     * Fact types the onboard wizard can express, and therefore the only ones it may switch off.
+     * Anything else (today: `quotes`) is managed from the collecting list's Stop/Resume and must
+     * survive an edit untouched.
+     */
+    private const WIZARD_MANAGED_FACTS = ['bars', 'option_chain'];
+
     public function __construct(
         private readonly CanonicalKeyBuilder $keys,
         private readonly MarketUniverseService $optionUniverse,
         private readonly StorageEstimator $estimator,
+        private readonly PrimaryIdentityEnsurer $primaryIdentities,
     ) {}
 
     /**
@@ -65,7 +74,7 @@ final class MarketOnboardService
                 + count($request->futureExpiries)
                 + ($request->futuresCurrentMonth ? 1 : 0));
             $est = $this->estimator->forPolicy(
-                (object) ['is_active' => true, 'fact_type' => 'bars', 'granularity' => '1m', 'cadence_seconds' => 60],
+                (object) ['is_active' => true, 'fact_type' => 'bars', 'granularity' => 'm1', 'cadence_seconds' => 60],
                 $barsCount,
                 $sessionMinutes,
             );
@@ -110,6 +119,17 @@ final class MarketOnboardService
             $asset = $this->ensureAsset($request);
             $policyIds = [];
             $packages = [];
+
+            // Every onboarded underlying gets a durable TG identity (index / equity / continuous),
+            // even when only futures or options are ticked — other tables join on this id.
+            $identity = $this->primaryIdentities->ensure($asset, $venue, $schedule, $request->displayName);
+            if (in_array($identity->kind, [Instrument::KIND_INDEX, Instrument::KIND_SPOT, Instrument::KIND_EQUITY], true)) {
+                $this->mapSmartApiCashOrIndex(
+                    $identity,
+                    $request,
+                    $identity->kind === Instrument::KIND_EQUITY ? 'EQ' : 'INDEX',
+                );
+            }
 
             $historyDays = $request->spotHistoryMode === 'backfill'
                 ? $request->backfillYears * 365
@@ -313,7 +333,10 @@ final class MarketOnboardService
 
             if (in_array((string) $row->kind, ['cash', 'index', 'continuous_future'], true) && $row->backfill_enabled) {
                 $picks['spot_history_mode'] = 'backfill';
-                $picks['backfill_years'] = ((int) $row->history_depth_days) > 365 ? 5 : 1;
+                // Round-trip the actual depth. The old `> 365 ? 5 : 1` collapsed every choice into
+                // two, so re-opening a 3-year selection showed 5 and saving it silently widened
+                // the request from 3 years to 5.
+                $picks['backfill_years'] = max(1, min(5, (int) round(((int) $row->history_depth_days) / 365)));
             }
         }
 
@@ -327,7 +350,17 @@ final class MarketOnboardService
      */
     private function mergeFutures(array $picks, array $selector): array
     {
-        $fut = $selector['futures_contracts'] ?? [];
+        // A futures PRODUCT carries several policies — bars holds the contract selection, quotes
+        // holds none (selector NULL). This is dispatched on product kind, so both arrive here, and
+        // blindly assigning let the selector-less sibling erase the real selection: whichever row
+        // the query returned last won. That silently unticked "Front month, rolling" on a form
+        // whose saved policy had current_month_role: true, and saving from it would have stopped
+        // the futures policy the form failed to show.
+        $fut = $selector['futures_contracts'] ?? null;
+        if (! is_array($fut)) {
+            return $picks;
+        }
+
         $picks['futures_current_month'] = (bool) ($fut['current_month_role'] ?? false);
         $picks['future_expiries'] = array_values((array) ($fut['expiries'] ?? []));
 
@@ -351,6 +384,13 @@ final class MarketOnboardService
             ->where('p.underlying_id', $underlyingId)
             ->where('p.exchange_id', $exchangeId)
             ->where('cp.is_active', true)
+            // Only facts this wizard can actually produce. It offers price history, futures and
+            // option chains — it has no quotes control at all, so treating an unlisted quotes
+            // policy as "deselected" stopped it on EVERY save, with no way for the operator to
+            // keep it. Quotes is the sole source of open interest (the candle API carries none),
+            // and OI cannot be backfilled, so each save silently destroyed unrecoverable data.
+            // A fact the wizard cannot express is a fact it must not touch.
+            ->whereIn('cp.fact_type', self::WIZARD_MANAGED_FACTS)
             ->whereNotIn('cp.id', $keepPolicyIds === [] ? [0] : $keepPolicyIds)
             ->pluck('cp.id')
             ->all();
@@ -653,6 +693,8 @@ final class MarketOnboardService
             ->whereDate('expiry_date', $expiry)
             ->first();
 
+        $parentId = $this->primaryIdentities->parentIdFor($asset, Instrument::KIND_FUTURE, $expiry);
+
         $instrument = Instrument::query()->firstOrNew(['canonical_key' => $key]);
         $instrument->fill([
             'underlying_id' => $asset->id,
@@ -663,6 +705,7 @@ final class MarketOnboardService
             'display_name' => $request->displayName.' '.CarbonImmutable::parse($expiry)->format('M Y').' FUT',
             'expiry_date' => $expiry,
             'lot_size' => $row?->lot_size,
+            'settles_against_instrument_id' => $parentId,
             'is_active' => true,
             'first_seen' => $instrument->first_seen ?? now()->toDateString(),
             'last_seen' => now()->toDateString(),
@@ -736,6 +779,7 @@ final class MarketOnboardService
                 'provider_token' => (string) $row->instrument_token,
                 'provider_symbol' => $row->symbol,
                 'provider_segment' => $row->exchange,
+                'parent_tg_id' => $this->primaryIdentities->parentTgIdForInstrument($instrument),
                 'is_active' => true,
                 'last_verified_at' => now(),
                 'updated_at' => now(),
@@ -775,7 +819,7 @@ final class MarketOnboardService
             'scope_type' => 'product',
             'scope_id' => $productId,
             'fact_type' => 'bars',
-            'granularity' => '1m',
+            'granularity' => 'm1',
         ];
 
         $existing = DB::table('collection_policies')->where($key)->first();
@@ -783,7 +827,12 @@ final class MarketOnboardService
             'cadence_seconds' => 60,
             'history_depth_days' => $prospective ? null : $historyDays,
             'retention_days' => null,
-            'provider_precedence' => json_encode(['smartapi']),
+            // Seeded policies carry ['smartapi', 'fyers']; this once hardcoded ['smartapi'], so
+            // everything onboarded through the wizard silently had NO failover — a provider outage
+            // meant no data rather than a fallback. Same config the identity seed reads.
+            'provider_precedence' => json_encode(
+                (array) config('marketdata.futures.provider_precedence', ['smartapi', 'fyers'])
+            ),
             'selector' => $selector !== null ? json_encode($selector) : ($existing->selector ?? null),
             'is_prospective_only' => $prospective,
             'is_active' => true,

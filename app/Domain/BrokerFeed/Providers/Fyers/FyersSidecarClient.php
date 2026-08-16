@@ -44,6 +44,29 @@ final class FyersSidecarClient
         return $this->unwrap($response, 'optionchain');
     }
 
+    /**
+     * Historical candles. Fyers identifies an instrument by an `EXCHANGE:SYMBOL` string — never a
+     * numeric token — and `range_from`/`range_to` are exchange-local CALENDAR DATES, so the caller
+     * hands whole days and filters the returned instants itself.
+     *
+     * Returns rows of `[epochSeconds, open, high, low, close, volume]`. The epoch is timezone-free,
+     * which is why this source needs no timezone conversion on the way back — unlike SmartAPI,
+     * whose response carries a local offset.
+     *
+     * @return array<string, mixed> raw sidecar response — {candles: [[ts,o,h,l,c,v], ...]}
+     */
+    public function history(string $symbol, string $resolution, string $rangeFrom, string $rangeTo): array
+    {
+        $response = $this->http()->get('/history', [
+            'symbol' => $symbol,
+            'resolution' => $resolution,
+            'range_from' => $rangeFrom,
+            'range_to' => $rangeTo,
+        ]);
+
+        return $this->unwrap($response, 'history');
+    }
+
     private function http(): PendingRequest
     {
         return Http::baseUrl(rtrim($this->baseUrl, '/'))

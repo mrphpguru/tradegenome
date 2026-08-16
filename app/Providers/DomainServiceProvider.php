@@ -49,13 +49,14 @@ use App\Domain\Execution\Repositories\Contracts\TradeLegRepository;
 use App\Domain\Execution\Repositories\Eloquent\EloquentExecutionGroupRepository;
 use App\Domain\Execution\Repositories\Eloquent\EloquentStrategyExecutionRepository;
 use App\Domain\Execution\Repositories\Eloquent\EloquentTradeLegRepository;
-use App\Domain\Forex\Providers\TwelveDataForexProvider;
-use App\Domain\Forex\Services\ForexProviderRegistry;
 use App\Domain\Journal\Repositories\Contracts\JournalEntryRepository;
 use App\Domain\Journal\Repositories\Eloquent\EloquentJournalEntryRepository;
 use App\Domain\MarketData\Acquisition\Providers\CsvCandleAcquisition;
+use App\Domain\MarketData\Acquisition\Providers\FyersCandleAcquisition;
 use App\Domain\MarketData\Acquisition\Providers\SmartApiCandleAcquisition;
+use App\Domain\MarketData\Acquisition\Providers\TwelveDataCandleAcquisition;
 use App\Domain\MarketData\Acquisition\Services\CandleAcquisitionRegistry;
+use App\Domain\MarketData\Provider\Limits\ProviderLimitRegistry;
 use App\Domain\MarketData\Acquisition\Services\CandleWriter;
 use App\Domain\MarketData\Bhavcopy\BhavcopyDownloader;
 use App\Domain\MarketData\Bhavcopy\HttpBhavcopyDownloader;
@@ -386,16 +387,20 @@ class DomainServiceProvider extends ServiceProvider
             $app->make(CandleWriter::class),
             (string) config('marketdata.sync.csv_path', storage_path('app/market-data/csv')),
         ));
+        // Declared provider capacity. Adapters read their pacing/retry policy from here instead of
+        // carrying it as constants, so the same figures are visible to anything that plans spend.
+        $this->app->singleton(ProviderLimitRegistry::class, fn () => new ProviderLimitRegistry(
+            (array) config('provider_limits.providers', [])
+        ));
+
+        // Every candle SOURCE registers here — broker, data vendor, exchange feed, file drop. The
+        // acquisition engine resolves adapters from this registry and names none of them, so adding
+        // a source (Twelve Data, Polygon, Binance…) is one line here plus an adapter.
         $this->app->singleton(CandleAcquisitionRegistry::class, fn ($app) => new CandleAcquisitionRegistry([
             $app->make(SmartApiCandleAcquisition::class),
+            $app->make(FyersCandleAcquisition::class),
+            $app->make(TwelveDataCandleAcquisition::class),
             $app->make(CsvCandleAcquisition::class),
-        ]));
-
-        // Forex warehouse — provider registry (mirrors the Indian multi-broker seam). Adding a
-        // source (Yahoo Finance, a vendor) is one more entry here; the sync/command never change.
-        $this->app->singleton(ForexProviderRegistry::class, fn ($app) => new ForexProviderRegistry([
-            $app->make(TwelveDataForexProvider::class),
-            // $app->make(YahooFinanceForexProvider::class),
         ]));
 
         // Strategy Library (Strategy Factory) — the capability-provider registry that decides a
