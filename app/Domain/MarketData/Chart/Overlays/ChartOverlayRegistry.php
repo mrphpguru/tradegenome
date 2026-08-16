@@ -4,7 +4,7 @@ namespace App\Domain\MarketData\Chart\Overlays;
 
 use App\Domain\MarketData\Chart\Contracts\ChartOverlayProvider;
 use App\Domain\MarketData\Chart\DTOs\ChartWindow;
-use App\Domain\MarketData\Context\MarketContext;
+use App\Domain\MarketData\Context\InstrumentContext;
 
 /**
  * The ordered set of overlay providers the chart draws. Sprint 8 registers NONE — the registry
@@ -31,7 +31,7 @@ final class ChartOverlayRegistry
      *
      * @return array<int, array<string, mixed>>
      */
-    public function collect(MarketContext $context, ChartWindow $window): array
+    public function collect(InstrumentContext $context, ChartWindow $window): array
     {
         $out = [];
         foreach ($this->providers as $provider) {

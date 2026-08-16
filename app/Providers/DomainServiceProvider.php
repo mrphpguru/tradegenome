@@ -64,7 +64,11 @@ use App\Domain\MarketData\Chart\Overlays\ChartOverlayRegistry;
 use App\Domain\MarketData\Chart\Overlays\Providers\OptionWallsOverlayProvider;
 use App\Domain\MarketData\Chart\Overlays\Providers\PriceStructureOverlayProvider;
 use App\Domain\MarketData\Chart\Query\ChartReadModel;
-use App\Domain\MarketData\Context\MarketContextResolver;
+use App\Domain\MarketData\Context\InstrumentContextResolver;
+use App\Domain\MarketData\Time\CalendarStepper;
+use App\Domain\MarketData\Time\ContextConductor;
+use App\Domain\MarketData\Time\MarketClock;
+use App\Domain\MarketData\Time\MarketContextBinding;
 use App\Domain\MarketData\Contracts\CommentaryEngine;
 use App\Domain\MarketData\Contracts\ExternalQuoteProvider;
 use App\Domain\MarketData\Contracts\MarketDataProvider;
@@ -487,6 +491,16 @@ class DomainServiceProvider extends ServiceProvider
             StalenessEvaluator::class,
         );
 
+        // Market Time — the research cursor. The binding is `scoped` so one request has exactly one
+        // answer to "which market instant are we examining", and every read model composed during
+        // that request shares it. That is what makes chart and option chain agreeing on the instant
+        // structural rather than a convention each consumer has to remember.
+        // MarketClock is deliberately ONE class rather than a live/replay pair — see MarketClock.
+        $this->app->scoped(MarketContextBinding::class);
+        $this->app->scoped(MarketClock::class);
+        $this->app->scoped(ContextConductor::class);
+        $this->app->scoped(CalendarStepper::class);
+
         // Market Detail page — one context, resolved once per request. The resolver is `scoped` so
         // its memo + pinned "now" live for the request: every card shares the identical context
         // (one expiry, one capture), and the ~dozen resolve() calls a full render makes collapse to
@@ -494,7 +508,7 @@ class DomainServiceProvider extends ServiceProvider
         // the leaf tree (Price / Option / Liquidity) runs once even though Evidence, Summary and
         // Opportunity each compose it — see docs/architecture/MARKET_CONTEXT.md.
         foreach ([
-            MarketContextResolver::class,
+            InstrumentContextResolver::class,
             PriceStructureReadModel::class,
             OptionStructureReadModel::class,
             LiquidityCardReadModel::class,

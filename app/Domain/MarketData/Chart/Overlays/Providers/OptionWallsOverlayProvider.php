@@ -8,17 +8,17 @@ use App\Domain\MarketData\Chart\Enums\OverlayCadence;
 use App\Domain\MarketData\Chart\Overlays\OverlayCapabilities;
 use App\Domain\MarketData\Chart\Overlays\OverlaySet;
 use App\Domain\MarketData\Chart\Overlays\Primitives\OverlayLine;
-use App\Domain\MarketData\Context\MarketContext;
+use App\Domain\MarketData\Context\InstrumentContext;
 use App\Domain\MarketData\OptionStructure\Query\OptionStructureReadModel;
 
 /**
  * Option Walls — the FIRST real chart overlay (Sprint 9), and the one that proves the whole seam:
- * MarketContext → provider → registry → read model → Livewire → JS → chart.
+ * InstrumentContext → provider → registry → read model → Livewire → JS → chart.
  *
  * It reads the call wall, put wall and max pain the Option Structure engine already stored, through
  * {@see OptionStructureReadModel::walls()} — the SAME context-scoped facts the Option Structure card
  * reads. It detects nothing, stores nothing, and picks no expiry/capture of its own: it takes the
- * shared {@see MarketContext} and emits horizontal price lines. Because both surfaces resolve the
+ * shared {@see InstrumentContext} and emits horizontal price lines. Because both surfaces resolve the
  * same context, the wall drawn here is the wall in the card (the property MARKET_CONTEXT.md exists to
  * guarantee).
  *
@@ -70,7 +70,7 @@ final class OptionWallsOverlayProvider implements ChartOverlayProvider
         );
     }
 
-    public function collect(MarketContext $context, ChartWindow $window): OverlaySet
+    public function collect(InstrumentContext $context, ChartWindow $window): OverlaySet
     {
         $walls = $this->options->walls($context->instrument);
 

@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Domain\MarketData;
 
-use App\Domain\MarketData\Context\MarketContextResolver;
+use App\Domain\MarketData\Context\InstrumentContextResolver;
 use App\Domain\MarketData\Liquidity\Providers\OiMigrationChainSnapshotProvider;
 use App\Domain\MarketData\Models\OptionChainCapture;
 use App\Domain\MarketData\Models\OptionChainDailyBaseline;
@@ -14,11 +14,11 @@ use Tests\TestCase;
 
 /**
  * The Market Context invariant: every chain-based Market Detail read model resolves the SAME
- * expiry through MarketContextResolver — front by default — and an override propagates to all of
+ * expiry through InstrumentContextResolver — front by default — and an override propagates to all of
  * them identically. Two expiries are seeded with deliberately different structure (front: atm 100,
  * call wall 110; far: atm 500, call wall 520); the far one must never leak into a front-context read.
  */
-class MarketContextConsistencyTest extends TestCase
+class InstrumentContextConsistencyTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -70,7 +70,7 @@ class MarketContextConsistencyTest extends TestCase
 
     public function test_resolver_defaults_to_front_and_honours_a_valid_override(): void
     {
-        $r = app(MarketContextResolver::class);
+        $r = app(InstrumentContextResolver::class);
 
         $this->assertSame(self::FRONT, $r->resolve('TIDX')?->expiry);
         $this->assertSame(self::FAR, $r->resolve('TIDX', self::FAR)?->expiry);

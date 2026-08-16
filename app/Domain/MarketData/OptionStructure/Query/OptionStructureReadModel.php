@@ -2,7 +2,7 @@
 
 namespace App\Domain\MarketData\OptionStructure\Query;
 
-use App\Domain\MarketData\Context\MarketContextResolver;
+use App\Domain\MarketData\Context\InstrumentContextResolver;
 use App\Domain\MarketData\Greeks\OptionGreeksCalculator;
 use App\Domain\MarketData\Models\OptionChainCapture;
 use App\Domain\MarketData\OptionStructure\DTOs\OptionStructureRead;
@@ -27,7 +27,7 @@ final class OptionStructureReadModel
 {
     public function __construct(
         private readonly OptionGreeksCalculator $greeks,
-        private readonly MarketContextResolver $context,
+        private readonly InstrumentContextResolver $context,
     ) {}
 
     /** @var array<string, OptionStructureRead> request-lived memo (this read model is bound scoped) */
@@ -43,7 +43,7 @@ final class OptionStructureReadModel
 
     /**
      * The raw numeric wall levels for the chart's Option Walls overlay. Reads the SAME
-     * context-scoped facts as {@see for()} (same MarketContextResolver, same `latestFacts()` query),
+     * context-scoped facts as {@see for()} (same InstrumentContextResolver, same `latestFacts()` query),
      * so the overlay's lines and the card's strings can never describe different contracts. Returns
      * an empty value object when the context is unresolved or no wall facts exist.
      */

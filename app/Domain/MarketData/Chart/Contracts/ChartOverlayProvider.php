@@ -6,11 +6,11 @@ use App\Domain\MarketData\Chart\DTOs\ChartWindow;
 use App\Domain\MarketData\Chart\Enums\OverlayCadence;
 use App\Domain\MarketData\Chart\Overlays\OverlayCapabilities;
 use App\Domain\MarketData\Chart\Overlays\OverlaySet;
-use App\Domain\MarketData\Context\MarketContext;
+use App\Domain\MarketData\Context\InstrumentContext;
 
 /**
  * The single seam a future chart overlay implements. An overlay reads its own engine (Price
- * Structure, Liquidity, Option Structure, …) scoped to the shared MarketContext and the visible
+ * Structure, Liquidity, Option Structure, …) scoped to the shared InstrumentContext and the visible
  * window, and returns drawing primitives — it never touches the chart JS, the base candle series,
  * or another overlay. Register an implementation in ChartOverlayRegistry and it renders; that is
  * the whole extension contract (see docs/architecture/CHART_ARCHITECTURE.md).
@@ -45,5 +45,5 @@ interface ChartOverlayProvider
     public function capabilities(): OverlayCapabilities;
 
     /** Emit this overlay's primitives for the given context + visible window. */
-    public function collect(MarketContext $context, ChartWindow $window): OverlaySet;
+    public function collect(InstrumentContext $context, ChartWindow $window): OverlaySet;
 }

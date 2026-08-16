@@ -2,7 +2,7 @@
 
 namespace App\Domain\MarketData\Header\Query;
 
-use App\Domain\MarketData\Context\MarketContextResolver;
+use App\Domain\MarketData\Context\InstrumentContextResolver;
 use App\Domain\MarketData\Header\DTOs\MarketHeaderRead;
 use App\Domain\MarketData\Models\OptionChainCapture;
 use App\Domain\MarketData\Models\OptionChainDailyBaseline;
@@ -11,7 +11,7 @@ use Carbon\CarbonImmutable;
 
 /**
  * Read model for the Market Detail header. Derive-on-read, no storage. Reuses the shared services
- * rather than querying independently: MarketContextResolver for the instrument + front expiry (so
+ * rather than querying independently: InstrumentContextResolver for the instrument + front expiry (so
  * the price names the same contract every other card reads — see docs/market/MARKET_CONTEXT.md),
  * and MarketSession for open/closed. Price and change come from the latest and opening captures of
  * that expiry — a couple of indexed row reads, cheap enough to poll.
@@ -22,7 +22,7 @@ final class MarketHeaderReadModel
     private const LIVE_MAX_AGE_SECONDS = 180;
 
     public function __construct(
-        private readonly MarketContextResolver $context,
+        private readonly InstrumentContextResolver $context,
         private readonly MarketSession $session,
     ) {}
 

@@ -142,6 +142,12 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         ->middleware('verified')
         ->name('option-chain');
 
+    // Replay cursor — the Market Time foundation's first user-visible surface. Deliberately plain;
+    // it proves one UTC cursor drives every read, and is not the eventual replay product UI.
+    Route::get('/replay', \App\Livewire\Market\ReplayCursor::class)
+        ->middleware('verified')
+        ->name('replay');
+
     // The Evidence Card — one strike, one question, six lines of evidence, the trader decides.
     // docs/option-chain-int-analyst/EVIDENCE_CARD.md
     Route::get('/evidence', \App\Livewire\Analyst\EvidenceCard::class)

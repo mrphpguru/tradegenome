@@ -3,7 +3,7 @@
 namespace App\Domain\MarketData\Structure\Query;
 
 use App\Domain\Dataset\Models\MarketCandle;
-use App\Domain\MarketData\Context\MarketContextResolver;
+use App\Domain\MarketData\Context\InstrumentContextResolver;
 use App\Domain\MarketData\Models\OptionChainCapture;
 use App\Domain\MarketData\Structure\DTOs\BiasRead;
 use App\Domain\MarketData\Structure\DTOs\PriceStructureRead;
@@ -53,7 +53,7 @@ final class PriceStructureReadModel
     /** @var array<string, PriceStructureRead> request-lived memo (this read model is bound scoped) */
     private array $memo = [];
 
-    public function __construct(private readonly MarketContextResolver $context) {}
+    public function __construct(private readonly InstrumentContextResolver $context) {}
 
     public function for(string $symbol, string $timeframe = 'm15'): PriceStructureRead
     {
