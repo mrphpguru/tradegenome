@@ -2,8 +2,8 @@
 
 namespace App\Domain\MarketData\Structure\Query;
 
-use App\Domain\Dataset\Models\MarketCandle;
 use App\Domain\MarketData\Context\InstrumentContextResolver;
+use App\Domain\MarketData\Structure\Detection\BarNormalizer;
 use App\Domain\MarketData\Models\OptionChainCapture;
 use App\Domain\MarketData\Structure\DTOs\BiasRead;
 use App\Domain\MarketData\Structure\DTOs\PriceStructureRead;
@@ -53,7 +53,10 @@ final class PriceStructureReadModel
     /** @var array<string, PriceStructureRead> request-lived memo (this read model is bound scoped) */
     private array $memo = [];
 
-    public function __construct(private readonly InstrumentContextResolver $context) {}
+    public function __construct(
+        private readonly InstrumentContextResolver $context,
+        private readonly BarNormalizer $bars,
+    ) {}
 
     public function for(string $symbol, string $timeframe = 'm15'): PriceStructureRead
     {
@@ -345,9 +348,7 @@ final class PriceStructureReadModel
             }
         }
 
-        $close = MarketCandle::query()->where('instrument', $symbol)->orderByDesc('ts')->value('close');
-
-        return $close !== null ? (float) $close : null;
+        return $this->bars->latestClose($symbol);
     }
 
     /**
@@ -369,19 +370,18 @@ final class PriceStructureReadModel
     }
 
     /**
-     * Fresh vs Touched for an OPEN zone (mitigated ones are already excluded). Touched = a candle of
-     * the zone's own timeframe has traded into the range since the zone formed; Fresh = untested. One
-     * indexed exists() per shown zone (two total), so cheap.
+     * Fresh vs Touched for an OPEN zone (mitigated ones are already excluded). Touched = price has
+     * traded into the range since the zone formed; Fresh = untested. One indexed exists() per shown
+     * zone (two total), so cheap.
+     *
+     * Asked at the canonical m1 grain rather than the zone's own timeframe. A zone entered
+     * intra-bar is entered, and the coarser series can hide that: an m15 candle whose high/low
+     * straddle the zone reports a touch the m1 detail may place minutes earlier, and one that
+     * merely brackets it can report a touch that never happened at all.
      */
     private function zoneStatus(string $symbol, StructureFact $zone, float $top, float $bottom): string
     {
-        $touched = MarketCandle::query()
-            ->where('instrument', $symbol)
-            ->where('granularity', $zone->timeframe)
-            ->where('ts', '>', $zone->formed_at_ts)
-            ->where('low', '<=', $top)
-            ->where('high', '>=', $bottom)
-            ->exists();
+        $touched = $this->bars->touchedSince($symbol, (string) $zone->formed_at_ts, $bottom, $top);
 
         return $touched ? 'Touched' : 'Fresh';
     }

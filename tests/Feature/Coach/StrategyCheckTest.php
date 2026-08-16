@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Coach;
 
-use App\Domain\Dataset\Models\MarketCandle;
 use App\Domain\MarketData\Structure\Models\StructureFact;
 use App\Domain\Validation\Enums\StrategyStatus;
 use App\Domain\Validation\Enums\Style;
@@ -11,7 +10,9 @@ use App\Livewire\Coach\StrategyCheck;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
+use Tests\Support\MarketData\SeedsCanonicalInstrument;
 use Tests\TestCase;
 
 /**
@@ -20,7 +21,7 @@ use Tests\TestCase;
  */
 class StrategyCheckTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, SeedsCanonicalInstrument;
 
     private function makeStrategy(int $userId): StrategyDefinition
     {
@@ -85,11 +86,16 @@ class StrategyCheckTest extends TestCase
         ]);
 
         // Five recent 5-minute bars → last bar index 4, timestamped now (freshness = live).
-        for ($k = 0; $k < 5; $k++) {
-            MarketCandle::create([
-                'instrument' => 'NIFTY', 'segment' => 'IDX', 'source' => 'test', 'granularity' => 'm5',
-                'contract_expiry' => '', 'ts' => Carbon::now()->subMinutes((4 - $k) * 5),
+        // Seeded as the 25 CANONICAL minutes they derive from: instrument_bars stores m1 only, and
+        // m5 is a projection of it, so the fixture supplies the grain the store actually holds.
+        $instrumentId = $this->seedCanonicalInstrument('NIFTY')->id;
+        for ($k = 0; $k < 25; $k++) {
+            DB::table('instrument_bars')->insert([
+                'instrument_id' => $instrumentId, 'granularity' => 'm1',
+                'ts_utc' => Carbon::now()->subMinutes(24 - $k)->format('Y-m-d H:i:s'),
                 'open' => 100, 'high' => 101, 'low' => 99, 'close' => 100,
+                'volume' => 0, 'provider' => 'test', 'grade' => 0, 'revision' => 0,
+                'created_at' => now(), 'updated_at' => now(),
             ]);
         }
 

@@ -2,10 +2,11 @@
 
 namespace Tests\Feature\Domain\MarketData\Structure;
 
-use App\Domain\Dataset\Models\MarketCandle;
 use App\Domain\MarketData\Structure\Models\StructureFact;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\Support\MarketData\SeedsCanonicalInstrument;
 use Tests\TestCase;
 
 /**
@@ -15,18 +16,50 @@ use Tests\TestCase;
  */
 class StructureRefreshCommandTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, SeedsCanonicalInstrument;
 
-    /** A clean V in the lows → a confirmed swing low at the trough. */
+    /**
+     * A clean V in the lows → a confirmed swing low at the trough.
+     *
+     * Seeded at the CANONICAL m1 grain and left to derive: `instrument_bars` stores one grain, and
+     * m15 is a projection of it. Each intended m15 bar is written as 15 contiguous minutes whose
+     * first open, last close and extremes reproduce it exactly, so the derived series is the same V
+     * the detector used to be handed directly.
+     */
     private function seedSwing(string $symbol): void
     {
+        $id = $this->seedCanonicalInstrument($symbol)->id;
         $lows = [110, 108, 106, 104, 102, 101, 100.5, 100, 100.5, 101, 102, 104, 106, 108, 110];
         $t = CarbonImmutable::parse('2026-07-01 09:15:00');
+
         foreach ($lows as $i => $low) {
-            MarketCandle::create([
-                'instrument' => $symbol, 'segment' => 'nse', 'source' => 'test', 'granularity' => 'm15',
-                'ts' => $t->addMinutes(15 * $i),
-                'open' => $low + 1, 'high' => $low + 2, 'low' => $low, 'close' => $low + 1, 'volume' => 0,
+            $this->seedM15AsMinutes($id, $t->addMinutes(15 * $i), $low + 1, $low + 2, $low, $low + 1);
+        }
+    }
+
+    /** One intended m15 bar, written as the 15 canonical minutes it is derived from. */
+    private function seedM15AsMinutes(int $instrumentId, CarbonImmutable $start, float $open, float $high, float $low, float $close): void
+    {
+        for ($m = 0; $m < 15; $m++) {
+            $first = $m === 0;
+            $last = $m === 14;
+
+            DB::table('instrument_bars')->insert([
+                'instrument_id' => $instrumentId,
+                'granularity' => 'm1',
+                'ts_utc' => $start->addMinutes($m)->format('Y-m-d H:i:s'),
+                'open' => $first ? $open : $close,
+                // The extremes ride on the first minute; the rest stay inside them so the group's
+                // max/min are exactly the intended high/low.
+                'high' => $first ? $high : $close,
+                'low' => $first ? $low : $close,
+                'close' => $last ? $close : $close,
+                'volume' => 0,
+                'provider' => 'test',
+                'grade' => 0,
+                'revision' => 0,
+                'created_at' => now(),
+                'updated_at' => now(),
             ]);
         }
     }

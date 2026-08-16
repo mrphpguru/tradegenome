@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Domain\MarketData\Chart;
 
-use App\Domain\Dataset\Models\MarketCandle;
 use App\Domain\MarketData\Chart\DTOs\ChartWindow;
 use App\Domain\MarketData\Chart\Enums\OverlayCadence;
 use App\Domain\MarketData\Chart\Overlays\Providers\PriceStructureOverlayProvider;
@@ -12,6 +11,8 @@ use App\Domain\MarketData\Structure\Models\StructureFact;
 use App\Domain\MarketData\Structure\Query\PriceStructureReadModel;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\Support\MarketData\SeedsCanonicalInstrument;
 use Tests\TestCase;
 
 /**
@@ -22,7 +23,7 @@ use Tests\TestCase;
  */
 class PriceStructureOverlayProviderTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, SeedsCanonicalInstrument;
 
     private CarbonImmutable $now;
 
@@ -44,9 +45,14 @@ class PriceStructureOverlayProviderTest extends TestCase
 
     private function candle(float $close): void
     {
-        MarketCandle::create([
-            'instrument' => 'TSTRUCT', 'segment' => 'nse', 'source' => 'test', 'granularity' => 'm15',
-            'ts' => $this->now, 'open' => $close, 'high' => $close, 'low' => $close, 'close' => $close, 'volume' => 0,
+        $id = $this->seedCanonicalInstrument('TSTRUCT')->id;
+
+        DB::table('instrument_bars')->insert([
+            'instrument_id' => $id, 'granularity' => 'm1',
+            'ts_utc' => $this->now->format('Y-m-d H:i:s'),
+            'open' => $close, 'high' => $close, 'low' => $close, 'close' => $close,
+            'volume' => 0, 'provider' => 'test', 'grade' => 0, 'revision' => 0,
+            'created_at' => now(), 'updated_at' => now(),
         ]);
     }
 
