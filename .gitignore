@@ -49,6 +49,9 @@ Thumbs.db
 /storage/app/private/fyers
 .env.bak_*
 
-# Never commit environment backups (see .env.bak-2026-08-05 leak, 2026-08-16)
+# Never commit environment files or their backups (see .env.bak-2026-08-05 leak, 2026-08-16).
+# Both spellings: with a leading dot (.env.bak-*) and without (env.example, env.backup).
 .env.*
 !.env.example
+env
+env.*
