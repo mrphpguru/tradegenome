@@ -275,10 +275,12 @@ Schedule::command('forward:refresh-feed')
     ->withoutOverlapping()
     ->when(fn () => (bool) config('validation.forward_auto_advance'));
 
-// Keep local DB in sync with production. Runs daily at 07:00 IST.
-// Gated on SSH config — dormant on machines without DB_PULL_SSH_HOST.
-Schedule::command('db:pull --force')
-    ->dailyAt('07:00')
+// Keep local DB in sync with production (append-only incremental + mutable full reload).
+// --no-backup: scheduled runs must not fill the disk with multi-GB safety dumps every cycle.
+// Mutex expires after 3h so a slow pull cannot leave the lock stuck forever.
+// Gated on SSH config + DB_PULL_SCHEDULE_ENABLED — dormant on machines without DB_PULL_*.
+Schedule::command('db:pull --force --no-backup')
+    ->everyTwoHours()
     ->timezone('Asia/Kolkata')
-    ->withoutOverlapping()
-    ->when(fn () => (bool) config('dbpull.ssh.host'));
+    ->withoutOverlapping(180)
+    ->when(fn () => (bool) config('dbpull.ssh.host') && (bool) config('dbpull.schedule_enabled'));

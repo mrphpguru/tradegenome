@@ -168,24 +168,91 @@ final class DbPullCommand extends Command
         File::ensureDirectoryExists(storage_path('app/db-pull'));
         $out = storage_path('app/db-pull/remote-'.now()->format('Ymd-His').'.sql');
 
-        $ssh = array_filter([
-            $cfg['binaries']['ssh'],
-            '-p', (string) $cfg['ssh']['port'],
-            '-o', 'StrictHostKeyChecking=accept-new',
-            $cfg['ssh']['key'] ? '-i' : null,
-            $cfg['ssh']['key'] ?: null,
-            $cfg['ssh']['user'].'@'.$cfg['ssh']['host'],
-            'bash', '-s',
-        ], fn ($v) => $v !== null);
+        $ssh = $this->sshCommand($cfg);
+        if ($ssh === null) {
+            return null;
+        }
 
         $ok = false;
         $this->components->task('Dumping remote over SSH', function () use ($ssh, $script, $out, &$ok) {
-            $ok = $this->runToFile(array_values($ssh), $out, [], $script);
+            $ok = $this->runToFile($ssh, $out, [], $script);
 
             return $ok;
         });
 
         return $ok ? $out : null;
+    }
+
+    /**
+     * Build the remote shell transport command.
+     * - SSH key → OpenSSH `ssh -i …`
+     * - SSH password (no key) → PuTTY `plink -pw …` (non-interactive on Windows)
+     *
+     * @return list<string>|null
+     */
+    private function sshCommand(array $cfg): ?array
+    {
+        $host = $cfg['ssh']['user'].'@'.$cfg['ssh']['host'];
+        $port = (string) $cfg['ssh']['port'];
+        $key = $cfg['ssh']['key'] ?? null;
+        $password = $cfg['ssh']['password'] ?? null;
+
+        if (filled($key)) {
+            return array_values(array_filter([
+                $cfg['binaries']['ssh'],
+                '-p', $port,
+                '-o', 'StrictHostKeyChecking=accept-new',
+                '-i', $key,
+                $host,
+                'bash', '-s',
+            ]));
+        }
+
+        if (filled($password)) {
+            $plink = $this->resolvePlinkBinary($cfg);
+            if ($plink === null) {
+                $this->error('DB_PULL_SSH_PASS is set but plink.exe was not found. Install PuTTY or set DB_PULL_SSH_BIN to plink.');
+
+                return null;
+            }
+
+            // Host key must already be cached in PuTTY (see docs / one-time:
+            //   echo y | plink -ssh -P PORT -pw … user@host exit
+            // We intentionally do not shell out here — failed Process runs can
+            // echo "-pw …" in exception messages.
+            return [
+                $plink,
+                '-ssh',
+                '-P', $port,
+                '-pw', (string) $password,
+                '-batch',
+                $host,
+                'bash', '-s',
+            ];
+        }
+
+        $this->error('Set DB_PULL_SSH_KEY (preferred) or DB_PULL_SSH_PASS in .env for non-interactive SSH.');
+
+        return null;
+    }
+
+    private function resolvePlinkBinary(array $cfg): ?string
+    {
+        $configured = $cfg['binaries']['ssh'] ?? null;
+        if (is_string($configured) && str_contains(strtolower($configured), 'plink') && is_file($configured)) {
+            return $configured;
+        }
+
+        foreach ([
+            'C:\\Program Files\\PuTTY\\plink.exe',
+            'C:\\Program Files (x86)\\PuTTY\\plink.exe',
+        ] as $candidate) {
+            if (is_file($candidate)) {
+                return $candidate;
+            }
+        }
+
+        return null;
     }
 
     /**

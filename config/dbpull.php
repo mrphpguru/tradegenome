@@ -26,9 +26,10 @@ return [
         'host' => env('DB_PULL_SSH_HOST'),
         'user' => env('DB_PULL_SSH_USER'),
         'port' => (int) env('DB_PULL_SSH_PORT', 22),
-        // Optional path to a private key. Empty = rely on ssh-agent / default key.
-        // Key-based auth (no passphrase prompt) is required for true one-click.
+        // Optional private key (OpenSSH). Leave empty when using password auth.
         'key' => env('DB_PULL_SSH_KEY'),
+        // Optional SSH password (Windows: uses PuTTY plink -pw). Prefer key when both set.
+        'password' => env('DB_PULL_SSH_PASS'),
     ],
 
     // The remote database, as seen FROM THE SERVER (so host is normally 127.0.0.1).
@@ -83,4 +84,8 @@ return [
 
     // Where local safety backups are written before each pull.
     'backup_path' => storage_path('db-backups'),
+
+    // Local scheduler (routes/console.php). Only meaningful on APP_ENV=local.
+    // Set DB_PULL_SCHEDULE_ENABLED=false to pause without clearing SSH config.
+    'schedule_enabled' => (bool) env('DB_PULL_SCHEDULE_ENABLED', true),
 ];
