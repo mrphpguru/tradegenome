@@ -3,6 +3,7 @@
 namespace App\Domain\MarketData\Services;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Coarse market-hours gate (IST) so the forward archive isn't polluted with stale
@@ -12,6 +13,12 @@ use Carbon\CarbonImmutable;
  */
 final class MarketSession
 {
+    /** Venue-local times in WINDOWS are IST; every Indian venue this system captures uses it. */
+    private const DEFAULT_TIMEZONE = 'Asia/Kolkata';
+
+    /** @var array<string, array{0:string,1:string,2:string}|null> per-instance memo for DB lookups */
+    private array $resolved = [];
+
     private const WINDOWS = [
         'nse' => ['09:15', '15:30'],
         // Monday dual-provider split: NIFTY and SENSEX each get their own concurrent run (full-depth
@@ -33,19 +40,80 @@ final class MarketSession
         'cds' => ['09:00', '17:00'], // currency derivatives
     ];
 
+    /**
+     * The window for a session key, and the timezone it is expressed in.
+     *
+     * Two sources, in order:
+     *
+     *   1. WINDOWS — the capture-run keys ('nse', 'nifty', 'mcx', …). These are RUN groupings, not
+     *      venues: several map to the same clock so their cycles get separate mutexes. They stay in
+     *      code because they encode how capture is split, not what a market's hours are.
+     *
+     *   2. `exchange_segments` — any other key is looked up as a segment code (NASDAQ_EQ, MCX_FO …)
+     *      with its venue's own timezone. This is what lets a new market be onboarded and captured
+     *      without editing this class, and it is why the hours are read rather than restated: the
+     *      segment row is already the system's answer for when that venue trades.
+     *
+     * @return array{0: string, 1: string, 2: string}|null  [open, close, timezone]
+     */
+    private function window(string $session): ?array
+    {
+        if (isset(self::WINDOWS[$session])) {
+            [$open, $close] = self::WINDOWS[$session];
+
+            return [$open, $close, self::DEFAULT_TIMEZONE];
+        }
+
+        if (array_key_exists($session, $this->resolved)) {
+            return $this->resolved[$session];
+        }
+
+        $row = DB::table('exchange_segments as es')
+            ->leftJoin('exchanges as e', 'e.id', '=', 'es.exchange_id')
+            ->whereRaw('UPPER(es.code) = ?', [strtoupper($session)])
+            ->where('es.is_active', true)
+            ->select(['es.session_open', 'es.session_close', 'e.timezone'])
+            ->first();
+
+        // A segment with no declared hours (FX, crypto) is continuous, not closed — treating a
+        // missing window as "shut" would silently stop collection for every 24/7 market.
+        return $this->resolved[$session] = match (true) {
+            $row === null => null,
+            $row->session_open === null || $row->session_close === null => ['00:00', '23:59', $row->timezone ?: self::DEFAULT_TIMEZONE],
+            default => [
+                CarbonImmutable::parse($row->session_open)->format('H:i'),
+                CarbonImmutable::parse($row->session_close)->format('H:i'),
+                $row->timezone ?: self::DEFAULT_TIMEZONE,
+            ],
+        };
+    }
+
+    /** The capture-run key whose clock matches a segment code, for consumers holding a segment. */
+    public function sessionKeyForSegment(string $segmentCode): ?string
+    {
+        return match (strtoupper($segmentCode)) {
+            'NSE_FO', 'NSE_IDX', 'NSE_CM', 'BSE_FO', 'BSE_IDX' => 'nse',
+            'MCX_FO', 'MCX_FUT' => 'mcx',
+            'CDS' => 'cds',
+            // Not one of the Indian capture groupings — the segment code IS the key, resolved
+            // from exchange_segments by window().
+            default => $this->window($segmentCode) === null ? null : $segmentCode,
+        };
+    }
+
     public function isOpen(string $session, ?CarbonImmutable $now = null): bool
     {
-        $window = self::WINDOWS[$session] ?? null;
+        $window = $this->window($session);
         if ($window === null) {
             return false;
         }
 
-        $now = ($now ?? CarbonImmutable::now())->setTimezone('Asia/Kolkata');
+        [$open, $close, $timezone] = $window;
+
+        $now = ($now ?? CarbonImmutable::now())->setTimezone($timezone);
         if ($now->isWeekend()) {
             return false;
         }
-
-        [$open, $close] = $window;
 
         return $now->format('H:i') >= $open && $now->format('H:i') <= $close;
     }
@@ -53,7 +121,7 @@ final class MarketSession
     /** Length of a session's trading window in minutes (null for an unknown session key). */
     public function sessionMinutes(string $session): ?int
     {
-        $window = self::WINDOWS[$session] ?? null;
+        $window = $this->window($session);
         if ($window === null) {
             return null;
         }
@@ -71,14 +139,14 @@ final class MarketSession
      */
     public function closeAt(string $session, CarbonImmutable $on): ?CarbonImmutable
     {
-        $window = self::WINDOWS[$session] ?? null;
+        $window = $this->window($session);
         if ($window === null) {
             return null;
         }
 
         [$h, $m] = array_map('intval', explode(':', $window[1]));
 
-        return $on->setTimezone('Asia/Kolkata')->setTime($h, $m, 0);
+        return $on->setTimezone($window[2])->setTime($h, $m, 0);
     }
 
     /**
@@ -88,12 +156,12 @@ final class MarketSession
      */
     public function minutesSinceOpen(string $session, ?CarbonImmutable $now = null): ?int
     {
-        $window = self::WINDOWS[$session] ?? null;
+        $window = $this->window($session);
         if ($window === null) {
             return null;
         }
 
-        $now = ($now ?? CarbonImmutable::now())->setTimezone('Asia/Kolkata');
+        $now = ($now ?? CarbonImmutable::now())->setTimezone($window[2]);
         if (! $this->isOpen($session, $now)) {
             return null;
         }
@@ -113,12 +181,12 @@ final class MarketSession
      */
     public function expectedElapsedMinutes(string $session, ?CarbonImmutable $now = null): ?int
     {
-        $window = self::WINDOWS[$session] ?? null;
+        $window = $this->window($session);
         if ($window === null) {
             return null;
         }
 
-        $now = ($now ?? CarbonImmutable::now())->setTimezone('Asia/Kolkata');
+        $now = ($now ?? CarbonImmutable::now())->setTimezone($window[2]);
         if ($now->isWeekend()) {
             return null;
         }

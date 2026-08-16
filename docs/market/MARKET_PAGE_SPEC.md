@@ -39,9 +39,9 @@ this table.
 | 10 | My Performance | `MarketPerformanceCard` | **Placeholder** | Reserved fields: Market Match, Win Rate, Average R, Trades, Behaviour Score. Connects market intelligence to the trader's own record — will read `MarketMatchScore` + `AnalyticsService` once wired (see `docs/MARKETS_INSTRUMENT_COCKPIT.md` for the existing Market Match Score used elsewhere). |
 | 11 | Chart | `MarketChart` | **Live** (Sprint 8, 2026-07-23) | `ChartReadModel` — candlestick chart on Lightweight Charts v5, anchored to the shared `MarketContext`. The canvas every future visual engine renders on via the overlay seam (`ChartOverlayProvider`) — see `docs/architecture/CHART_ARCHITECTURE.md`. Two live overlays as of Sprint 10: Option Walls, Price Structure. |
 | 12 | Developer Facts | `DeveloperFactsPanel` | **Placeholder** | Collapsed by default. Internal validation surface, not a trader surface — fact counts + latest timestamp per engine, plus an engine-connection status grid. Deliberately still unwired (queries nothing itself) even though §3–7 are live; when built, wire it to report the *other* sections' live state, don't duplicate their read models. |
+| 13 | Candle Battle | `CandleBattleCard` | **Preview** (visual only) | Hardcoded NIFTY 09:15–09:24 sample. No engine, no bars, no poll. Layout sign-off before live wiring. Follows the page Analysis Timeframe as a displayed label only. Deliberate 13th section — product north star (bias × live execution-timeframe sequence). |
 
-**8 of 12 sections are live.** Risk (§8), Timeline (§9), My Performance (§10) and Developer Facts
-(§12) remain the only V1 skeletons.
+**8 of 12 original sections are live.** Candle Battle (§13) is a visual preview, not live data. Risk (§8), Timeline (§9), My Performance (§10) and Developer Facts (§12) remain V1 skeletons.
 
 ## 3 · Layout (frozen)
 
@@ -57,6 +57,7 @@ Header (§1) — full width, sticky under the app chrome
 │ §4 Option Structure                  │ §7 Opportunity     │
 │ §5 Liquidity                         │ §10 My Performance │
 │ §6 Evidence                          │                    │
+│ §13 Candle Battle (preview)          │                    │
 │ §11 Chart                            │                    │
 │ §9 Timeline                          │                    │
 │ §8 Risk           (collapsed)        │                    │
@@ -70,8 +71,8 @@ position on the page is free to move without renumbering.
 
 ## 4 · Rules for future development
 
-1. **Don't add a 13th section.** If a new engine needs page real estate that doesn't fit an
-   existing section's purpose, that's a spec change — update this table first, deliberately.
+1. **Don't add a 14th section.** §13 Candle Battle is the one deliberate addition (visual preview
+   first, live wiring after sign-off). Any further section still requires a spec change here first.
 2. **A placeholder section's reserved fields are load-bearing.** `RiskCard`, `MarketTimeline`,
    `MarketPerformanceCard` and `DeveloperFactsPanel` already declare the exact field names their
    blade renders (see §2). Wiring the engine means populating those fields, not redesigning the

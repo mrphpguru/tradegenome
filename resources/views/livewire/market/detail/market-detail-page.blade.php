@@ -48,6 +48,7 @@
             <livewire:market.detail.option-structure-card :symbol="$symbol" :key="'os-'.$symbol" />
             <livewire:market.detail.liquidity-card :symbol="$symbol" :key="'liq-'.$symbol" />
             <livewire:market.detail.evidence-card :symbol="$symbol" :key="'ev-'.$symbol" />
+            <livewire:market.detail.candle-battle-card :symbol="$symbol" :timeframe="$timeframe" :key="'cb-'.$symbol" />
             <livewire:market.detail.market-chart :symbol="$symbol" :timeframe="$timeframe" :key="'chart-'.$symbol" />
             <livewire:market.detail.market-timeline :symbol="$symbol" :key="'tl-'.$symbol" />
 
@@ -69,9 +70,7 @@
     {{-- The contract this page represents, stated on the page itself so it is not forgotten. --}}
     <p class="mt-5 text-[11px] leading-relaxed text-gray-400 dark:text-gray-600">
         Layout v1 — structure frozen per <span class="font-mono">docs/market/MARKET_PAGE_SPEC.md</span>.
-        8 of 12 sections are live, reading their engine's stored facts (Header, Market Summary, Price
-        Structure, Option Structure, Liquidity, Evidence, Opportunity, Chart). Risk, Timeline, My
-        Performance and Developer Facts remain V1 placeholders. Sections are fixed: future engines
-        populate existing fields rather than adding new ones.
+        8 of 12 sections are live. Candle Battle is a visual preview (hardcoded sample, not live
+        data). Risk, Timeline, My Performance and Developer Facts remain V1 placeholders.
     </p>
 </div>

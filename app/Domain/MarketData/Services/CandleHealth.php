@@ -2,19 +2,25 @@
 
 namespace App\Domain\MarketData\Services;
 
-use App\Domain\Dataset\Models\MarketCandle;
+use App\Domain\MarketData\ControlCenter\ActiveCollectionCatalog;
+use App\Domain\MarketData\MarketServices\PriceBasisResolver;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 /**
- * Health of the near-live 1-min candle sync (candles:sync-live → market_candles),
- * shared by the admin Candle Capture Monitor. For each watch instrument it reports
- * the last stored bar, its freshness vs the every-minute sync, and how much of
- * today's session has actually been captured (actual vs expected bars). Read-only,
+ * Health of 1-min bar acquisition into the CANONICAL store, shared by the admin Candle Capture
+ * Monitor. For each collecting instrument it reports the last stored bar, its freshness, and how
+ * much of today's session has actually been captured (actual vs expected). Read-only,
  * derive-on-read — it never writes.
  *
- * The instrument → session map mirrors SyncLiveCandlesCommand::INSTRUMENTS (the 9
- * watch names); the session key drives market-hours + expected-bar math so a market
- * that hasn't opened yet never reads as a gap.
+ * Reads `instrument_bars`. It used to read the retired `market_candles`, which made the monitor
+ * report on a store frozen since 2026-08-05 — every instrument looked stale, and the bars that
+ * were genuinely arriving were invisible to it.
+ *
+ * Both the instrument list and each session key are DERIVED (collection policies + the
+ * instrument's own exchange segment) rather than listed here, so onboarding a market is enough to
+ * put it under health monitoring. The previous nine-name literal meant a new market was collected
+ * but never checked, and the monitor said "healthy" about a universe it did not include.
  */
 final class CandleHealth
 {
@@ -26,20 +32,41 @@ final class CandleHealth
 
     public const GRANULARITY = 'm1';
 
-    /** name => market-hours session key (see MarketSession). */
-    private const INSTRUMENTS = [
-        'NIFTY'      => 'nse',
-        'BANKNIFTY'  => 'nse',
-        'FINNIFTY'   => 'nse',
-        'MIDCPNIFTY' => 'nse',
-        'SENSEX'     => 'nse',
-        'CRUDEOIL'   => 'mcx',
-        'NATURALGAS' => 'mcx',
-        'GOLD'       => 'mcx',
-        'SILVER'     => 'mcx',
-    ];
+    public function __construct(
+        private readonly MarketSession $session,
+        private readonly ActiveCollectionCatalog $collection,
+        private readonly PriceBasisResolver $basis,
+    ) {}
 
-    public function __construct(private readonly MarketSession $session) {}
+    /**
+     * name => market-hours session key, derived from what collection actually authorises.
+     *
+     * This used to be a nine-entry literal that had to be edited by hand whenever a market was
+     * onboarded — so a new instrument was collected but never health-checked, and the monitor
+     * reported "all healthy" about a universe it did not include. The session key comes from the
+     * instrument's own exchange segment rather than a second lookup table.
+     *
+     * @return array<string, string>
+     */
+    private function instruments(): array
+    {
+        $out = [];
+
+        foreach ($this->collection->collectingUnderlyingNames() as $name) {
+            $instrument = $this->basis->resolve($name, CarbonImmutable::now('UTC'));
+            $segment = $instrument?->exchange_segment_id === null
+                ? null
+                : DB::table('exchange_segments')->where('id', $instrument->exchange_segment_id)->value('code');
+
+            $key = $this->session->sessionKeyForSegment((string) $segment);
+
+            if ($key !== null) {
+                $out[$name] = $key;
+            }
+        }
+
+        return $out;
+    }
 
     /**
      * @return array{healthy: bool, asOf: CarbonImmutable, rows: array<int, array<string, mixed>>, summary: array<string, mixed>}
@@ -51,36 +78,30 @@ final class CandleHealth
         $problems = false;
         $rows = [];
 
-        foreach (self::INSTRUMENTS as $name => $sessionKey) {
+        foreach ($this->instruments() as $name => $sessionKey) {
             $open = $this->session->isOpen($sessionKey, $now);
+            $instrumentId = $this->basis->resolve($name, CarbonImmutable::now('UTC'))?->id;
 
-            $last = MarketCandle::query()
-                ->where('instrument', $name)
-                ->where('granularity', self::GRANULARITY)
-                ->orderByDesc('ts')
-                ->first();
+            $bars = fn () => DB::table('instrument_bars')
+                ->where('instrument_id', $instrumentId)
+                ->where('granularity', self::GRANULARITY);
 
-            $lastAt = $last ? CarbonImmutable::parse($last->ts)->timezone('Asia/Kolkata') : null;
+            $lastTs = $instrumentId === null ? null : $bars()->max('ts_utc');
+            $lastAt = $lastTs ? CarbonImmutable::parse($lastTs, 'UTC')->timezone('Asia/Kolkata') : null;
             $age = $lastAt ? (int) abs(round($lastAt->diffInMinutes($now))) : null;
 
-            $todayBars = MarketCandle::query()
-                ->where('instrument', $name)
-                ->where('granularity', self::GRANULARITY)
-                ->where('ts', '>=', $todayStart)
-                ->count();
+            $todayBars = $instrumentId === null ? 0 : $bars()->where('ts_utc', '>=', $todayStart->utc())->count();
 
             $expected = $this->session->expectedElapsedMinutes($sessionKey, $now);
             $hasExpectation = $expected !== null && $expected > 0;
             $missing = $hasExpectation ? max(0, $expected - $todayBars) : null;
             $coverage = $hasExpectation ? min(1.0, $todayBars / $expected) : null;
 
-            $retentionDays = (int) MarketCandle::query()
-                ->where('instrument', $name)
-                ->where('granularity', self::GRANULARITY)
-                ->selectRaw('COUNT(DISTINCT DATE(ts)) c')
+            $retentionDays = $instrumentId === null ? 0 : (int) $bars()
+                ->selectRaw('COUNT(DISTINCT DATE(ts_utc)) c')
                 ->value('c');
 
-            $stale = $open && ($last === null || ($age !== null && $age > self::STALE_MINUTES));
+            $stale = $open && ($lastTs === null || ($age !== null && $age > self::STALE_MINUTES));
             $gappy = $missing !== null && $missing > self::GAP_TOLERANCE;
             $problems = $problems || $stale || $gappy;
 
@@ -123,19 +144,21 @@ final class CandleHealth
      */
     private function summary(): array
     {
-        $span = MarketCandle::query()->selectRaw('MIN(ts) lo, MAX(ts) hi')->first();
+        $span = DB::table('instrument_bars')->selectRaw('MIN(ts_utc) lo, MAX(ts_utc) hi')->first();
 
         return [
-            'totalRows' => (int) MarketCandle::query()->count(),
-            'm1Rows' => (int) MarketCandle::query()->where('granularity', self::GRANULARITY)->count(),
-            'instruments' => (int) MarketCandle::query()->distinct()->count('instrument'),
-            'sources' => MarketCandle::query()->distinct()->orderBy('source')->pluck('source')->all(),
-            'earliest' => $span?->lo ? CarbonImmutable::parse($span->lo)->timezone('Asia/Kolkata') : null,
-            'latest' => $span?->hi ? CarbonImmutable::parse($span->hi)->timezone('Asia/Kolkata') : null,
-            'retentionDays' => (int) MarketCandle::query()
+            'totalRows' => (int) DB::table('instrument_bars')->count(),
+            'm1Rows' => (int) DB::table('instrument_bars')->where('granularity', self::GRANULARITY)->count(),
+            'instruments' => (int) DB::table('instrument_bars')->distinct()->count('instrument_id'),
+            'sources' => DB::table('instrument_bars')->distinct()->orderBy('provider')->pluck('provider')->all(),
+            'earliest' => $span?->lo ? CarbonImmutable::parse($span->lo, 'UTC')->timezone('Asia/Kolkata') : null,
+            'latest' => $span?->hi ? CarbonImmutable::parse($span->hi, 'UTC')->timezone('Asia/Kolkata') : null,
+            'retentionDays' => (int) DB::table('instrument_bars')
                 ->where('granularity', self::GRANULARITY)
-                ->selectRaw('COUNT(DISTINCT DATE(ts)) c')->value('c'),
-            'missingIdentity' => (int) MarketCandle::query()->whereNull('instrument_id')->count(),
+                ->selectRaw('COUNT(DISTINCT DATE(ts_utc)) c')->value('c'),
+            // Structurally zero: instrument_id is part of the canonical store's primary key, so a
+            // bar without an identity cannot be stored. Kept in the shape the header strip reads.
+            'missingIdentity' => 0,
         ];
     }
 }

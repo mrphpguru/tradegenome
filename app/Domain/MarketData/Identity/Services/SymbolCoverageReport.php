@@ -3,6 +3,7 @@
 namespace App\Domain\MarketData\Identity\Services;
 
 use App\Domain\MarketData\Identity\DTOs\SymbolCoverage;
+use App\Domain\MarketData\ControlCenter\ActiveCollectionCatalog;
 use App\Domain\MarketData\Identity\Enums\CoverageStatus;
 use App\Domain\MarketData\MarketServices\PriceBasisResolver;
 use Carbon\CarbonImmutable;
@@ -26,7 +27,10 @@ use Illuminate\Support\Facades\DB;
  */
 final class SymbolCoverageReport
 {
-    public function __construct(private readonly PriceBasisResolver $basis) {}
+    public function __construct(
+        private readonly PriceBasisResolver $basis,
+        private readonly ActiveCollectionCatalog $collection,
+    ) {}
 
     /**
      * @param  list<string>|null  $symbols  null = the configured capture watch set
@@ -111,9 +115,25 @@ final class SymbolCoverageReport
         );
     }
 
-    /** @return list<string> */
+    /**
+     * The symbols to report on: whatever COLLECTION currently authorises.
+     *
+     * Policies are the runtime authority; `config('marketdata.capture.underlyings')` is seed/onboard
+     * metadata (see ActiveCollectionCatalog). Iterating the config would make this report blind to
+     * any market onboarded through the Control Centre — which writes policies and never touches
+     * config — so a coverage report built on it would certify a universe it had not actually looked
+     * at. Config is used only when no policy exists at all, which is a fresh install.
+     *
+     * @return list<string>
+     */
     public function configuredSymbols(): array
     {
+        $fromPolicies = $this->collection->collectingUnderlyingNames();
+
+        if ($fromPolicies !== []) {
+            return $fromPolicies;
+        }
+
         return array_values(array_filter(array_map(
             fn ($u) => is_array($u) ? ($u['name'] ?? null) : null,
             (array) config('marketdata.capture.underlyings', []),
