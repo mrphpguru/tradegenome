@@ -123,7 +123,7 @@ final class MarketOnboardService
             // Every onboarded underlying gets a durable TG identity (index / equity / continuous),
             // even when only futures or options are ticked — other tables join on this id.
             $identity = $this->primaryIdentities->ensure($asset, $venue, $schedule, $request->displayName);
-            if (in_array($identity->kind, [Instrument::KIND_INDEX, Instrument::KIND_SPOT, Instrument::KIND_EQUITY], true)) {
+            if ($identity !== null && in_array($identity->kind, [Instrument::KIND_INDEX, Instrument::KIND_SPOT, Instrument::KIND_EQUITY], true)) {
                 $this->mapSmartApiCashOrIndex(
                     $identity,
                     $request,
@@ -154,13 +154,15 @@ final class MarketOnboardService
                 $packages[] = 'Index';
             }
 
+            // A continuous series is NOT onboardable. It is a derived analytical projection over
+            // dated contracts, not an instrument and not a storage destination — see migration
+            // 2026_07_29_110000. Onboarding one previously minted a `*_CONT` product plus a
+            // continuous_future instrument that borrowed the front contract's provider token, so
+            // the "series" silently changed contract at every roll. Ticking the box now onboards
+            // the dated futures instead; the front-month role is resolved at read time by
+            // MarketServices\FrontMonthResolver.
             if ($request->continuous) {
-                $product = $this->ensureProduct($venue, $schedule, $asset, $request->symbol.'_CONT', $request->displayName.' Continuous', 'continuous_future');
-                $instrument = $this->ensureSeriesInstrument($asset, $product, $schedule, Instrument::KIND_CONTINUOUS_FUTURE, $request);
-                $this->mapSmartApiContinuous($instrument, $request);
-                $policyIds[] = $this->ensureBarsPolicy($product->id, $historyDays, $backfill, $userId, $reason);
-                $this->ensureWatchSet($instrument, $backfill ? $request->backfillYears : 1);
-                $packages[] = 'Continuous';
+                $packages[] = 'Continuous (not created — resolved from dated futures at read time)';
             }
 
             if ($request->futuresCurrentMonth || $request->futureExpiries !== []) {

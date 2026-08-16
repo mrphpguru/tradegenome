@@ -66,8 +66,11 @@ final class InstrumentRegistry
             ->whereHas('underlying', fn ($q) => $q->whereRaw('UPPER(symbol) = ?', [$symbol]))
             ->get();
 
-        return $matches->first(fn (Instrument $i) => in_array($i->kind, [Instrument::KIND_INDEX, Instrument::KIND_SPOT, Instrument::KIND_EQUITY], true))
-            ?? $matches->first(fn (Instrument $i) => $i->kind === Instrument::KIND_CONTINUOUS_FUTURE);
+        // No continuous_future fallback. That kind is retired (migration 2026_07_29_110000): the
+        // rows are placeholders that never held observed bars, so resolving to one produced an
+        // instrument that silently reads empty. A symbol with no primary series returns null, and
+        // reaching its futures requires an explicit front_month_future basis declaration.
+        return $matches->first(fn (Instrument $i) => in_array($i->kind, [Instrument::KIND_INDEX, Instrument::KIND_SPOT, Instrument::KIND_EQUITY], true));
     }
 
     /** Idempotent upsert of a canonical instrument by its canonical_key. */

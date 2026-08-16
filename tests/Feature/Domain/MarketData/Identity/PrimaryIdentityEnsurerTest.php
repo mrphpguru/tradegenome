@@ -29,7 +29,7 @@ class PrimaryIdentityEnsurerTest extends TestCase
         $this->assertSame(1, Instrument::query()->where('underlying_id', $asset->id)->count());
     }
 
-    public function test_ensure_missing_for_collecting_reactivates_inactive_continuous(): void
+    public function test_ensure_missing_for_collecting_leaves_retired_continuous_inactive(): void
     {
         $venue = Exchange::query()->firstOrCreate(
             ['code' => 'MCX'],
@@ -76,10 +76,16 @@ class PrimaryIdentityEnsurerTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $healed = app(PrimaryIdentityEnsurer::class)->ensureMissingForCollecting();
+        app(PrimaryIdentityEnsurer::class)->ensureMissingForCollecting();
 
-        $this->assertGreaterThanOrEqual(1, $healed);
-        $this->assertTrue((bool) DB::table('instruments')->where('id', $contId)->value('is_active'));
+        // A retired continuous_future row stays retired. Healing used to reactivate it, which is
+        // how migration 2026_07_29_110000's deactivation kept getting undone — the placeholder
+        // came back, holding no observed bars, and symbols resolved to it instead of their
+        // dated contracts.
+        $this->assertFalse(
+            (bool) DB::table('instruments')->where('id', $contId)->value('is_active'),
+            'a retired continuous_future must never be reactivated',
+        );
     }
 
     public function test_backfill_stamps_null_parents_on_futures(): void
@@ -135,7 +141,9 @@ class PrimaryIdentityEnsurerTest extends TestCase
         $asset = Underlying::query()->create([
             'symbol' => 'GOLD', 'asset_class' => 'commodity', 'name' => 'Gold', 'is_active' => true,
         ]);
-        $cont = app(PrimaryIdentityEnsurer::class)->ensure($asset, $venue, $schedule, 'Gold');
+        // A commodity has NO primary series instrument — no cash index, no spot, and the retired
+        // continuous_future is no longer minted. Its identity is the dated contracts.
+        $this->assertNull(app(PrimaryIdentityEnsurer::class)->ensure($asset, $venue, $schedule, 'Gold'));
 
         $futId = DB::table('instruments')->insertGetId([
             'underlying_id' => $asset->id,
@@ -145,7 +153,7 @@ class PrimaryIdentityEnsurerTest extends TestCase
             'symbol' => 'GOLD26AUGFUT',
             'canonical_key' => 'MCX:GOLD:FUT:20260805',
             'expiry_date' => '2026-08-05',
-            'settles_against_instrument_id' => $cont->id,
+            'settles_against_instrument_id' => null,
             'is_active' => true,
             'created_at' => now(),
             'updated_at' => now(),

@@ -4,7 +4,8 @@ namespace App\Domain\MarketData\Structure\Detection;
 
 use App\Domain\Dataset\DTOs\Bar;
 use App\Domain\Dataset\Services\CandleResampler;
-use App\Domain\MarketData\Identity\Services\InstrumentRegistry;
+use App\Domain\MarketData\MarketServices\PriceBasisResolver;
+use App\Domain\MarketData\Time\MarketClock;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -39,8 +40,9 @@ final class BarNormalizer
     private const MINUTES = ['m1' => 1, 'm3' => 3, 'm5' => 5, 'm15' => 15, 'm30' => 30, 'h1' => 60, 'h4' => 240, 'd1' => 1440];
 
     public function __construct(
-        private readonly InstrumentRegistry $instruments,
+        private readonly PriceBasisResolver $basis,
         private readonly CandleResampler $resampler,
+        private readonly MarketClock $clock,
     ) {}
 
     /**
@@ -177,12 +179,18 @@ final class BarNormalizer
 
     /**
      * Structure addresses series by SYMBOL; the canonical store addresses them by instrument id.
-     * Resolution goes through the identity plane rather than a symbol match, so a series can never
-     * be assembled from an instrument that merely shares a naming prefix.
+     *
+     * Resolution goes through {@see PriceBasisResolver}, so WHICH series a symbol means is the
+     * declared analytical basis rather than whatever instrument happens to hold data. A symbol
+     * declared `index` with no index bars resolves to the index and reads empty — it never
+     * silently becomes the front-month future.
+     *
+     * The as-of instant comes from the bound market context, never the clock: front month is a
+     * role that moves, so replaying June must resolve June's contract, not today's.
      */
     private function instrumentId(string $symbol): ?int
     {
-        return $this->instruments->primaryForUnderlying($symbol)?->id;
+        return $this->basis->resolve($symbol, $this->clock->instant())?->id;
     }
 
     /**
