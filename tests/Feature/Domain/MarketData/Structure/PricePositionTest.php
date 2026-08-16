@@ -2,12 +2,13 @@
 
 namespace Tests\Feature\Domain\MarketData\Structure;
 
-use App\Domain\Dataset\Models\MarketCandle;
 use App\Domain\MarketData\Models\OptionChainCapture;
 use App\Domain\MarketData\Structure\Models\StructureFact;
 use App\Domain\MarketData\Structure\Query\PriceStructureReadModel;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\Support\MarketData\SeedsCanonicalInstrument;
 use Tests\TestCase;
 
 /**
@@ -16,14 +17,19 @@ use Tests\TestCase;
  */
 class PricePositionTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, SeedsCanonicalInstrument;
 
+    /** Spot comes from the newest CANONICAL minute — one m1 bar is all the read model needs. */
     private function candle(float $close): void
     {
-        MarketCandle::create([
-            'instrument' => 'TPOS', 'segment' => 'nse', 'source' => 'test', 'granularity' => 'm15',
-            'ts' => CarbonImmutable::parse('2026-07-22 06:00:00'), 'open' => $close, 'high' => $close,
-            'low' => $close, 'close' => $close, 'volume' => 0,
+        $id = $this->seedCanonicalInstrument('TPOS')->id;
+
+        DB::table('instrument_bars')->insert([
+            'instrument_id' => $id, 'granularity' => 'm1',
+            'ts_utc' => CarbonImmutable::parse('2026-07-22 06:00:00')->format('Y-m-d H:i:s'),
+            'open' => $close, 'high' => $close, 'low' => $close, 'close' => $close,
+            'volume' => 0, 'provider' => 'test', 'grade' => 0, 'revision' => 0,
+            'created_at' => now(), 'updated_at' => now(),
         ]);
     }
 
