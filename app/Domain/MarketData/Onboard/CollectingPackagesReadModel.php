@@ -10,7 +10,9 @@ use Illuminate\Support\Facades\DB;
  */
 final class CollectingPackagesReadModel
 {
-    public const SORTABLE = ['name', 'market_type', 'packages', 'status'];
+    public const SORTABLE = ['tg_id', 'name', 'market_type', 'packages', 'status'];
+
+    public function __construct(private readonly ProviderResponsibilityResolver $providers) {}
 
     /**
      * One row per instrument, not per policy.
@@ -21,11 +23,14 @@ final class CollectingPackagesReadModel
      *
      * @return list<array{
      *   key: string,
+     *   tg_id: ?int,
+     *   underlying_id: int,
      *   name: string,
      *   symbol: string,
      *   venue: string,
      *   market_type: string,
-     *   packages: list<array{policy_id: int, package: string, fact: string, detail: string, on: bool}>,
+     *   packages: list<array{policy_id: int, package: string, fact: string, detail: string, on: bool, collected_by: ?string, provider_ids: list<array{token: string, label: ?string}>, instrument_ids: list<array{id: int, kind: string, label: ?string}>}>,
+     *   providers: list<array{provider: string, label: string, token: ?string, mapped: int, role: string, facts: list<string>, note: string}>,
      *   on_count: int,
      *   total: int,
      *   status: string,
@@ -51,9 +56,12 @@ final class CollectingPackagesReadModel
                 'cp.selector',
                 'cp.backfill_enabled',
                 'cp.is_prospective_only',
+                'cp.provider_precedence',
+                'p.id as product_id',
                 'p.code as product_code',
                 'p.kind as product_kind',
                 'p.name as product_name',
+                'u.id as underlying_id',
                 'u.symbol',
                 'u.name as asset_name',
                 'u.asset_class',
@@ -61,6 +69,8 @@ final class CollectingPackagesReadModel
             ]);
 
         $groups = [];
+        $responsibility = [];
+        $productIds = [];
         foreach ($policies as $row) {
             $on = (bool) $row->is_active && (bool) ($row->live_enabled ?? true);
             $selector = is_string($row->selector) ? (json_decode($row->selector, true) ?: []) : ((array) $row->selector);
@@ -71,6 +81,7 @@ final class CollectingPackagesReadModel
 
             $groups[$key] ??= [
                 'key' => $key,
+                'underlying_id' => (int) $row->underlying_id,
                 'name' => (string) ($row->asset_name ?: $row->symbol),
                 'symbol' => (string) $row->symbol,
                 'venue' => (string) ($row->venue ?? ''),
@@ -78,20 +89,79 @@ final class CollectingPackagesReadModel
                 'packages' => [],
             ];
 
+            $productIds[] = (int) $row->product_id;
+
             $groups[$key]['packages'][] = [
                 'policy_id' => (int) $row->policy_id,
+                'product_id' => (int) $row->product_id,
                 'package' => $this->packageLabel($row, $selector),
                 'fact' => $row->fact_type === 'option_chain' ? 'Option chain (not candles)' : 'OHLC bars',
                 'detail' => $this->detail($row),
                 'on' => $on,
             ];
+
+            $responsibility[$key]['symbol'] = (string) $row->symbol;
+            $responsibility[$key]['venue'] = (string) ($row->venue ?? '');
+            $responsibility[$key]['packages'][] = [
+                'policy_id' => (int) $row->policy_id,
+                'product_id' => (int) $row->product_id,
+                'fact_type' => (string) $row->fact_type,
+                'precedence' => json_decode((string) $row->provider_precedence, true) ?: [],
+            ];
         }
 
-        $rows = collect($groups)->map(function (array $group) {
+        $instrumentsByProduct = $this->instrumentsByProduct(array_values(array_unique($productIds)));
+        $identityByUnderlying = $this->identityByUnderlying(
+            array_values(array_unique(array_column(array_values($groups), 'underlying_id')))
+        );
+
+        ['providers' => $providers, 'owners' => $owners, 'package_ids' => $packageIds] = $this->providers->describe($responsibility);
+
+        $rows = collect($groups)->map(function (array $group) use ($providers, $owners, $packageIds, $instrumentsByProduct, $identityByUnderlying) {
+            $group['providers'] = $providers[$group['key']] ?? [];
+            $group['packages'] = array_map(
+                function (array $package) use ($owners, $packageIds, $instrumentsByProduct) {
+                    return [
+                        'policy_id' => $package['policy_id'],
+                        'package' => $package['package'],
+                        'fact' => $package['fact'],
+                        'detail' => $package['detail'],
+                        'on' => $package['on'],
+                        'collected_by' => $owners[$package['policy_id']] ?? null,
+                        'provider_ids' => $packageIds[$package['policy_id']] ?? [],
+                        'instrument_ids' => $instrumentsByProduct[$package['product_id']] ?? [],
+                    ];
+                },
+                $group['packages'],
+            );
+
+            // Row TG id = the durable identity other tables join on.
+            // 1) cash/index/spot on a collecting product (Reliance equity on _CASH)
+            // 2) else the underlying's index/spot/equity/continuous row (incl. null product_id)
+            $tgId = null;
+            foreach ($group['packages'] as $package) {
+                foreach ($package['instrument_ids'] as $instrument) {
+                    if ($instrument['kind'] !== 'future') {
+                        $tgId = $instrument['id'];
+                        break 2;
+                    }
+                }
+            }
+            $tgId ??= $identityByUnderlying[$group['underlying_id']] ?? null;
+
             $total = count($group['packages']);
             $onCount = count(array_filter($group['packages'], fn (array $p) => $p['on']));
 
-            return $group + [
+            return [
+                'key' => $group['key'],
+                'tg_id' => $tgId,
+                'underlying_id' => $group['underlying_id'],
+                'name' => $group['name'],
+                'symbol' => $group['symbol'],
+                'venue' => $group['venue'],
+                'market_type' => $group['market_type'],
+                'packages' => $group['packages'],
+                'providers' => $group['providers'],
                 'on_count' => $onCount,
                 'total' => $total,
                 'status' => match (true) {
@@ -106,11 +176,30 @@ final class CollectingPackagesReadModel
         $needle = mb_strtolower(trim($search));
         if ($needle !== '') {
             $rows = $rows->filter(function (array $row) use ($needle) {
+                $packageIds = [];
+                foreach ($row['packages'] as $package) {
+                    foreach ($package['provider_ids'] as $id) {
+                        $packageIds[] = $id['token'];
+                        if ($id['label']) {
+                            $packageIds[] = $id['label'];
+                        }
+                    }
+                    foreach ($package['instrument_ids'] as $id) {
+                        $packageIds[] = (string) $id['id'];
+                    }
+                }
+
                 $haystack = mb_strtolower(implode(' ', array_merge(
-                    [$row['name'], $row['symbol'], $row['venue'], $row['market_type'], $row['status']],
+                    [
+                        $row['name'], $row['symbol'], $row['venue'], $row['market_type'], $row['status'],
+                        (string) ($row['tg_id'] ?? ''), (string) $row['underlying_id'],
+                    ],
                     array_column($row['packages'], 'package'),
                     array_column($row['packages'], 'fact'),
                     array_column($row['packages'], 'detail'),
+                    array_column($row['providers'], 'label'),
+                    array_filter(array_column($row['providers'], 'token')),
+                    $packageIds,
                 )));
 
                 return str_contains($haystack, $needle);
@@ -122,9 +211,11 @@ final class CollectingPackagesReadModel
 
         return $rows
             ->sort(function (array $a, array $b) use ($column, $asc) {
-                $cmp = $column === 'packages'
-                    ? $a['total'] <=> $b['total']
-                    : strnatcasecmp((string) $a[$column], (string) $b[$column]);
+                $cmp = match ($column) {
+                    'packages' => $a['total'] <=> $b['total'],
+                    'tg_id' => ($a['tg_id'] ?? PHP_INT_MAX) <=> ($b['tg_id'] ?? PHP_INT_MAX),
+                    default => strnatcasecmp((string) $a[$column], (string) $b[$column]),
+                };
                 if ($cmp === 0) {
                     $cmp = strnatcasecmp($a['name'], $b['name']);
                 }
@@ -133,6 +224,69 @@ final class CollectingPackagesReadModel
             })
             ->values()
             ->all();
+    }
+
+    /**
+     * Canonical instruments.id values per product — cash/index first, then dated futures.
+     * Options omitted here (same deferral as broker-token display on packages).
+     *
+     * @return array<int, list<array{id: int, kind: string, label: ?string}>>
+     */
+    private function instrumentsByProduct(array $productIds): array
+    {
+        if ($productIds === []) {
+            return [];
+        }
+
+        $rows = DB::table('instruments')
+            ->whereIn('product_id', $productIds)
+            ->whereIn('kind', ['equity', 'index', 'spot', 'future'])
+            ->where('is_active', true)
+            ->orderByRaw("CASE kind WHEN 'equity' THEN 1 WHEN 'index' THEN 2 WHEN 'spot' THEN 3 WHEN 'future' THEN 4 ELSE 5 END")
+            ->orderBy('expiry_date')
+            ->get(['id', 'product_id', 'kind', 'expiry_date']);
+
+        $out = [];
+        foreach ($rows as $row) {
+            $out[(int) $row->product_id][] = [
+                'id' => (int) $row->id,
+                'kind' => (string) $row->kind,
+                'label' => $row->expiry_date !== null
+                    ? CarbonImmutable::parse((string) $row->expiry_date)->format('M Y')
+                    : null,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Durable identity instrument per underlying — index / spot / equity / continuous —
+     * including rows whose `product_id` is null (NIFTY spot; commodity CONT without a bars product).
+     *
+     * @param  list<int>  $underlyingIds
+     * @return array<int, int>  underlying_id => instruments.id
+     */
+    private function identityByUnderlying(array $underlyingIds): array
+    {
+        if ($underlyingIds === []) {
+            return [];
+        }
+
+        $rows = DB::table('instruments')
+            ->whereIn('underlying_id', $underlyingIds)
+            ->whereIn('kind', ['index', 'spot', 'equity', 'continuous_future'])
+            ->where('is_active', true)
+            ->orderByRaw("CASE kind WHEN 'index' THEN 1 WHEN 'spot' THEN 2 WHEN 'equity' THEN 3 WHEN 'continuous_future' THEN 4 ELSE 5 END")
+            ->orderBy('id')
+            ->get(['id', 'underlying_id', 'kind']);
+
+        $out = [];
+        foreach ($rows as $row) {
+            $out[(int) $row->underlying_id] ??= (int) $row->id;
+        }
+
+        return $out;
     }
 
     /** @param  array<string, mixed>  $selector */

@@ -223,9 +223,90 @@ Grain per control follows what the control acts on:
 | Stop / Resume | package | Only one `policy_id` is toggled; it lives on the package line. |
 | Status pill | instrument, rolled up | `ON` all, `OFF` none, `N/M on` mixed — a single flag would hide a stopped package. |
 
-Sorting is therefore at instrument grain too: `SORTABLE = ['name', 'market_type', 'packages', 'status']`
+Sorting is therefore at instrument grain too: `SORTABLE = ['tg_id', 'name', 'market_type', 'packages', 'status']`
 (`packages` sorts numerically on the count). Search still matches package text — typing `option`
 finds the instrument that collects one.
+
+**TG ID** (`instruments.id`) is the durable join key for every collecting row — ON or OFF.
+Index / equity / spot preferred; commodities use the continuous series. F&O-only onboard still
+registers that primary identity (`PrimaryIdentityEnsurer`); opening the collecting page also heals
+any older underlyings that were onboarded before this rule. A dated future id is never the row TG ID.
+
+**Parent family link.** Derived contracts (dated futures / options) keep their own `instruments.id`.
+The broker-token family pointer lives on **`provider_instrument_map.parent_tg_id`** → the TG
+identity (`instruments.id`). Example: NIFTY Aug future map row has `instrument_id=52`,
+`parent_tg_id=1`. Identity map rows (cash/index/continuous) leave `parent_tg_id` NULL.
+
+Onboard + registrars stamp `parent_tg_id` on every map write; `healFamilyLinks()` backfills gaps.
+`instruments.settles_against_instrument_id` remains the settlement reference (domain §2.3), not the
+provider-map family key.
+
+| Contract map row | `parent_tg_id` |
+|---|---|
+| Index / equity / continuous identity | NULL (row is the TG) |
+| Index / equity future or option | TG identity (e.g. NIFTY `#1`) |
+| Commodity future / option | continuous TG identity |
+
+Products (`NIFTY_FUT`, `NIFTY_OPT`) stay the series spec layer.
+
+### Who collects this, under which broker id (added 2026-08-04)
+
+Each collecting row names **every** provider in `config('marketdata.provider_roster')`, with the
+broker's own instrument id beside it. A provider that carries nothing is still printed — "TwelveData:
+other lane" is an answer, and an omitted row reads as a question nobody asked.
+
+Responsibility is not stored. It is the intersection of three independent facts, and any one of them
+shown alone misleads:
+
+| Source | Answers |
+|---|---|
+| `collection_policies.provider_precedence` | the ordered *wish* |
+| `provider_capabilities` | whether that provider *can* serve that fact type at that venue |
+| `provider_instrument_map` | whether it holds a *token* for these instruments |
+
+`ProviderResponsibilityResolver` picks the owner the same way `InstrumentBarSync::providerMapping()`
+does at runtime — first in precedence that is both capable and mapped — and reports the rest by role:
+
+| Role | Meaning |
+|---|---|
+| `primary` | owns those facts; the labels shown are what it actually collects here |
+| `fallback` | capable and mapped, but something ahead of it wins |
+| `unavailable` | **named in precedence but cannot serve the fact** — this configuration collects nothing, silently. The capability `notes` is the tooltip. |
+| `idle` | holds tokens, but no policy names it |
+| `unmapped` | the provider does not list this instrument — a market fact, not a failure |
+| `other lane` | a different acquisition pipeline (forex), so it can never own a package here |
+
+Two rules that are easy to get wrong:
+
+- **Absence of a capability row is unknown, not denial.** `option_chain` has no rows in
+  `provider_capabilities` at all; treating unknown as "cannot" would report every chain as collected
+  by nobody. Only an explicit `is_supported = 0` blocks.
+- **A token is only shown for EQ cash (or index spot).** Futures and option legs never appear in
+  this column — Silver has three mapped futures per provider, but the cell reads `No Cash`, not
+  `3 ids`. Block-deal scrips (`RELIANCE-BL`) are ignored; only the EQ cash series is shown.
+- **Unmapped providers still show their catalogue cash id.** `instrument_master` is the staging
+  catalogue (SmartAPI + Kotak + Fyers). If Kotak lists RELIANCE as `2885` but we have not wired
+  Kotak into `provider_instrument_map` for that product, the row shows `2885 unmapped` — not a dash.
+  Catalogue lookup uses both exchange spellings (`NSE` and `nse_cm`).
+
+Provider labels and tokens are searchable, because "which rows does Kotak carry?" and "what is 13478?"
+are both things an operator asks of this table.
+
+Each **package line** also names its own collector (`via SmartAPI`), because "who is responsible for
+what" is a per-package question — one instrument can have its cash served by SmartAPI and its chain by
+Kotak. An active package that resolves to nobody renders a `no provider` flag: an ON switch with no
+provider behind it collects nothing while looking healthy, which is the exact failure this view exists
+to expose. (At the time of writing, `RELIANCE`'s options package is in that state — the policy is ON,
+but no provider holds tokens for its legs.)
+
+Cash and futures package lines also show the owning provider's broker ids (`2885` for cash;
+`58371 Aug 2026 · 68777 Sep 2026 · …` for futures). Options ids are deferred — that column stays
+blank for option packages for now.
+
+> **Known gap.** `MarketOnboardService::ensureBarsPolicy()` hardcodes `provider_precedence =>
+> ['smartapi']`, while seeded policies carry `['smartapi', 'fyers']`. Everything onboarded through the
+> wizard therefore has no failover, which this view now makes visible (Fyers reads `unmapped`/`idle`
+> rather than `fallback`). Fixing it is a separate decision, not a display change.
 
 ### Selector shape (futures current month)
 

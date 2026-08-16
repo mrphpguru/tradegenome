@@ -15,8 +15,8 @@ class ProviderInstrumentMap extends Model
     protected $table = 'provider_instrument_map';
 
     protected $fillable = [
-        'instrument_id', 'provider', 'provider_token', 'provider_symbol', 'provider_segment',
-        'raw_meta_json', 'is_active', 'last_verified_at',
+        'instrument_id', 'parent_tg_id', 'provider', 'provider_token', 'provider_symbol',
+        'provider_segment', 'raw_meta_json', 'is_active', 'last_verified_at',
     ];
 
     protected function casts(): array
@@ -27,5 +27,11 @@ class ProviderInstrumentMap extends Model
     public function instrument(): BelongsTo
     {
         return $this->belongsTo(Instrument::class);
+    }
+
+    /** Family TG identity this broker token belongs under (null when instrument_id is the TG itself). */
+    public function parentTg(): BelongsTo
+    {
+        return $this->belongsTo(Instrument::class, 'parent_tg_id');
     }
 }

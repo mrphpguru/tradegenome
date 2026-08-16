@@ -42,8 +42,10 @@ class InstrumentIdentityTest extends TestCase
 
         // index/spot → exact '' contract filter
         $this->assertSame(['instrument' => 'NIFTY', 'contract_expiry' => ''], $this->registry->legacyStorageKey($index->fresh()));
-        // continuous → null (no contract filter: reads the series as stored; P2 relabels to 'front')
-        $this->assertSame(['instrument' => 'CRUDEOIL', 'contract_expiry' => null], $this->registry->legacyStorageKey($continuous->fresh()->load('underlying')));
+        // continuous → 'front': it holds no bars of its own and is stitched from the dated
+        // contracts. It was null, which the canonical reader reads as the cash/index series — so a
+        // continuous instrument resolved to an index that does not exist and read back empty.
+        $this->assertSame(['instrument' => 'CRUDEOIL', 'contract_expiry' => 'front'], $this->registry->legacyStorageKey($continuous->fresh()->load('underlying')));
         // dated future → its real expiry
         $this->assertSame(['instrument' => 'CRUDEOIL', 'contract_expiry' => '2026-07-20'], $this->registry->legacyStorageKey($future->fresh()->load('underlying')));
     }

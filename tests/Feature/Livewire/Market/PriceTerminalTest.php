@@ -69,8 +69,8 @@ class PriceTerminalTest extends TestCase
     public function test_changing_timeframe_reloads_and_redispatches(): void
     {
         Livewire::test(PriceTerminal::class)
-            ->call('setTimeframe', '15m')
-            ->assertSet('timeframe', '15m')
+            ->call('setTimeframe', 'm15')
+            ->assertSet('timeframe', 'm15')
             ->assertDispatched('chart-data');
     }
 
@@ -78,6 +78,6 @@ class PriceTerminalTest extends TestCase
     {
         Livewire::test(PriceTerminal::class)
             ->call('setTimeframe', 'bogus')
-            ->assertSet('timeframe', '1d');
+            ->assertSet('timeframe', 'd1');
     }
 }

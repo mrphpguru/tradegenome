@@ -2,29 +2,30 @@
 
 namespace App\Domain\MarketData\Acquisition\Providers;
 
+use App\Domain\Dataset\DTOs\Bar;
 use App\Domain\Dataset\DTOs\TimeWindow;
 use App\Domain\Dataset\Enums\Granularity;
-use App\Domain\Dataset\Models\MarketCandle;
-use App\Domain\Dataset\Services\CandleIngestor;
 use App\Domain\MarketData\Acquisition\Contracts\CandleAcquisition;
-use App\Domain\MarketData\Acquisition\DTOs\SyncCounts;
+use App\Domain\MarketData\Enums\Timeframe;
 use App\Domain\MarketData\Identity\Models\Instrument;
-use App\Domain\MarketData\Models\InstrumentMaster;
-use App\Domain\MarketData\Provider\Services\ProviderInstrumentResolver;
+use App\Domain\MarketData\Providers\SmartApiMarketDataProvider;
+use Illuminate\Support\Facades\DB;
 
 /**
- * SmartAPI implementation of the candle acquisition port. Resolves the canonical instrument to
- * its SmartAPI scrip (via the provider↔instrument map — the only place tokens live), then reuses
- * the existing canonical writer ({@see CandleIngestor}: fetch via SmartApiHistoricalProvider +
- * idempotent upsert + instrument_id stamping). Counts are measured from the stored-row delta in
- * the window, so the engine gets precise inserted/updated accounting without changing the writer.
+ * SmartAPI as a candle source.
+ *
+ * SmartAPI identifies an instrument by a NUMERIC TOKEN plus its own segment code, so that is what
+ * this adapter reads from `provider_instrument_map`. Another source in the same registry may
+ * identify the same canonical instrument by a symbol string or a currency pair — resolving the
+ * identifier here, rather than in the engine, is what lets those coexist.
+ *
+ * Known demerit (mirrored in `provider_capabilities`): the candle endpoint carries no open
+ * interest. OI arrives on the quote stream instead, which is why bars and quotes are separate
+ * facts rather than one call.
  */
 final class SmartApiCandleAcquisition implements CandleAcquisition
 {
-    public function __construct(
-        private readonly ProviderInstrumentResolver $tokens,
-        private readonly CandleIngestor $ingestor,
-    ) {}
+    public function __construct(private readonly SmartApiMarketDataProvider $smartApi) {}
 
     public function provider(): string
     {
@@ -33,50 +34,67 @@ final class SmartApiCandleAcquisition implements CandleAcquisition
 
     public function supports(Instrument $instrument, Granularity $granularity): bool
     {
-        return $this->scripFor($instrument) !== null;
+        return Timeframe::tryFrom($granularity->value) !== null
+            && $this->mapping($instrument) !== null;
     }
 
-    public function acquire(Instrument $instrument, Granularity $granularity, TimeWindow $window): SyncCounts
+    public function fetch(Instrument $instrument, Granularity $granularity, TimeWindow $window): array
     {
-        $row = $this->scripFor($instrument);
-        if ($row === null) {
-            return SyncCounts::zero();
+        $mapping = $this->mapping($instrument);
+        $timeframe = Timeframe::tryFrom($granularity->value);
+        if ($mapping === null || $timeframe === null) {
+            return [];
         }
 
-        $key = strtoupper((string) $row->name);
-        $before = $this->countIn($key, $granularity, $window);
-        $fetched = $this->ingestor->ingest($row, $granularity, $window); // bars upserted (idempotent)
-        $after = $this->countIn($key, $granularity, $window);
-
-        $inserted = max(0, $after - $before);
-
-        return new SyncCounts(
-            fetched: $fetched,
-            inserted: $inserted,
-            updated: max(0, $fetched - $inserted), // re-upserted existing rows ("duplicates")
+        // The window stays UTC here; the provider converts to exchange-local itself, because the
+        // venue's timezone is a property of the source, not of TradeGenome.
+        $candles = $this->smartApi->candlesForToken(
+            (string) $mapping->provider_segment,
+            (string) $mapping->provider_token,
+            $window->from,
+            $window->to,
+            $timeframe,
         );
+
+        $bars = [];
+        foreach ($candles as $candle) {
+            $bars[] = new Bar(
+                ts: $candle->timestamp->utc(),
+                open: (float) $candle->open,
+                high: (float) $candle->high,
+                low: (float) $candle->low,
+                close: (float) $candle->close,
+                volume: $this->volume($candle->volume),
+                oi: null,   // not on this endpoint — the quote poll supplies it
+            );
+        }
+
+        return $bars;
     }
 
-    /** The SmartAPI scrip behind a canonical instrument, via the token map. */
-    private function scripFor(Instrument $instrument): ?InstrumentMaster
+    private function mapping(Instrument $instrument): ?object
     {
-        $map = $this->tokens->tokenFor($instrument, 'smartapi');
-        if ($map === null) {
+        return DB::table('provider_instrument_map')
+            ->where('instrument_id', $instrument->id)
+            ->where('provider', $this->provider())
+            ->where('is_active', true)
+            ->whereNotNull('provider_token')
+            ->first(['provider_token', 'provider_segment']);
+    }
+
+    /**
+     * Provider volume is untrusted input: SmartAPI has returned NEGATIVE volumes, which a real
+     * market cannot produce. Rejected to null rather than coerced to 0 — "unknown" and "nothing
+     * traded" are different claims and only one of them is true.
+     */
+    private function volume(?string $raw): ?float
+    {
+        if ($raw === null || ! is_numeric($raw)) {
             return null;
         }
 
-        return InstrumentMaster::query()
-            ->where('source', 'smartapi')
-            ->where('instrument_token', $map->provider_token)
-            ->first();
-    }
+        $value = (float) $raw;
 
-    private function countIn(string $instrument, Granularity $granularity, TimeWindow $window): int
-    {
-        return MarketCandle::query()
-            ->where('instrument', $instrument)
-            ->where('granularity', $granularity->value)
-            ->whereBetween('ts', [$window->from, $window->to])
-            ->count();
+        return ($value < 0 || $value > PHP_INT_MAX) ? null : $value;
     }
 }

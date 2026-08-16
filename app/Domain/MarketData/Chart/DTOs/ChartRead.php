@@ -16,7 +16,7 @@ final readonly class ChartRead
      */
     public function __construct(
         public string $instrument,
-        public string $timeframe,      // '5m'
+        public string $timeframe,      // 'm5'
         public array $bars,
         public array $volume,
         public array $overlays,
@@ -25,7 +25,7 @@ final readonly class ChartRead
         public bool $hasData,
     ) {}
 
-    public static function empty(string $instrument, string $timeframe = '5m'): self
+    public static function empty(string $instrument, string $timeframe = 'm5'): self
     {
         return new self($instrument, $timeframe, [], [], [], null, null, false);
     }

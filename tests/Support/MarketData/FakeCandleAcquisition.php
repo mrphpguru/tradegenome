@@ -26,7 +26,7 @@ class FakeCandleAcquisition implements CandleAcquisition
         public bool $canServe = true,
         public int $inserted = 10,
         public int $updated = 0,
-        /** Throw a simulated provider failure on the Nth acquire() call (1-based); null = never. */
+        /** Throw a simulated provider failure on the Nth fetch() call (1-based); null = never. */
         public ?int $failOnCall = null,
     ) {}
 
@@ -40,7 +40,7 @@ class FakeCandleAcquisition implements CandleAcquisition
         return $this->canServe;
     }
 
-    public function acquire(Instrument $instrument, Granularity $granularity, TimeWindow $window): SyncCounts
+    public function fetch(Instrument $instrument, Granularity $granularity, TimeWindow $window): array
     {
         $this->calls++;
         if ($this->failOnCall !== null && $this->calls === $this->failOnCall) {
@@ -48,6 +48,16 @@ class FakeCandleAcquisition implements CandleAcquisition
         }
         $this->windows[] = $window;
 
-        return new SyncCounts($this->inserted + $this->updated, $this->inserted, $this->updated);
+        // Bars spaced one minute apart from the window start, so the engine's accounting sees a
+        // realistic series rather than repeated identical instants (which would collapse to one).
+        $bars = [];
+        for ($i = 0; $i < $this->inserted + $this->updated; $i++) {
+            $bars[] = new Bar(
+                ts: $window->from->addMinutes($i),
+                open: 100.0, high: 101.0, low: 99.0, close: 100.5, volume: 10.0, oi: null,
+            );
+        }
+
+        return $bars;
     }
 }

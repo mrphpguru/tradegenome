@@ -5,6 +5,7 @@ namespace App\Livewire\Admin;
 use App\Domain\MarketData\Jobs\SyncInstrumentMasterJob;
 use App\Domain\MarketData\Models\InstrumentMaster;
 use App\Domain\MarketData\Services\ScripMasterSyncService;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -94,6 +95,8 @@ class InstrumentBrowser extends Component
         return array_map(function (string $provider) use ($sync, $status) {
             $last = Cache::get(SyncInstrumentMasterJob::RESULT_KEY.$provider);
 
+            $auto = $sync->lastAutomatic($provider);
+
             return [
                 'key' => $provider,
                 'label' => $sync->label($provider),
@@ -102,6 +105,14 @@ class InstrumentBrowser extends Component
                 'last_synced_at' => $status[$provider]['last_synced_at'],
                 'state' => $last['state'] ?? ($status[$provider]['rows'] > 0 ? 'idle' : 'never'),
                 'message' => $last['message'] ?? null,
+                'trigger' => $last['trigger'] ?? null,
+                // Reported separately from the last sync of any kind. A manual click would
+                // otherwise be the only evidence on the page, and "someone synced this recently"
+                // reads as "the automation is working" — which is exactly the mistake that let two
+                // providers drift for twelve days.
+                'last_auto_at' => isset($auto['at']) ? CarbonImmutable::parse($auto['at']) : null,
+                'last_auto_ok' => $auto['ok'] ?? null,
+                'auto_scheduled' => true,
             ];
         }, ScripMasterSyncService::PROVIDERS);
     }

@@ -31,10 +31,10 @@ class MarketDetailPage extends Component
      * HEADER owns it (moved out of the chart on product review so the trader never scrolls to change
      * it). Every candle/structure card reads it reactively; the chart consumes it via the event below.
      */
-    public string $timeframe = '15m';
+    public string $timeframe = 'm15';
 
     /** The one set of analysis timeframes, high → low (the page's single selector). */
-    public const TIMEFRAMES = ['1d' => '1D', '4h' => '4H', '1h' => '1H', '15m' => '15M', '5m' => '5M', '1m' => '1M'];
+    public const TIMEFRAMES = ['d1' => '1D', 'h4' => '4H', 'h1' => '1H', 'm15' => '15M', 'm5' => '5M', 'm1' => '1M'];
 
     public function mount(string $symbol = 'NIFTY'): void
     {

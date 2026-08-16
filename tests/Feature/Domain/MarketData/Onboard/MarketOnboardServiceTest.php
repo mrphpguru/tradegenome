@@ -425,6 +425,133 @@ class MarketOnboardServiceTest extends TestCase
         $this->assertDatabaseHas('instruments', ['canonical_key' => 'NSE:NIFTYIT:INDEX']);
     }
 
+    /**
+     * The wizard has no quotes control, so an edit must leave a quotes policy alone. It used to
+     * treat every unlisted policy as deselected and stop it — and quotes is the only source of
+     * open interest, which cannot be backfilled, so each save destroyed unrecoverable data.
+     */
+    public function test_editing_an_instrument_does_not_stop_the_quotes_policy_the_wizard_cannot_express(): void
+    {
+        $user = User::factory()->create();
+        $req = MarketOnboardRequest::fromArray([
+            'symbol' => 'NIFTYIT', 'display_name' => 'Niftyit',
+            'market_type' => 'index', 'venue' => 'NSE', 'index' => true,
+        ]);
+        $service = app(MarketOnboardService::class);
+        $result = $service->apply($req, $user->id);
+
+        // A quotes policy on the same underlying + exchange, exactly as the futures seed creates.
+        $product = DB::table('collection_policies')->where('id', $result['policy_ids'][0])->value('scope_id');
+        $quotesId = DB::table('collection_policies')->insertGetId([
+            'scope_type' => 'product', 'scope_id' => $product, 'fact_type' => 'quotes',
+            'granularity' => null, 'cadence_seconds' => 60, 'provider_precedence' => json_encode(['smartapi']),
+            'is_prospective_only' => true, 'is_active' => true, 'live_enabled' => true,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        // Re-save the SAME selection — the edit path that was stopping quotes every time.
+        $service->apply($req, $user->id);
+
+        $quotes = DB::table('collection_policies')->where('id', $quotesId)->first();
+        $this->assertTrue((bool) $quotes->is_active, 'quotes must survive an edit the wizard cannot express');
+        $this->assertTrue((bool) $quotes->live_enabled);
+    }
+
+    /** F&O-only index still gets a durable TG identity for cross-table joins. */
+    public function test_futures_only_index_onboard_creates_primary_identity(): void
+    {
+        $user = User::factory()->create();
+        DB::table('instrument_master')->insert([
+            'source' => 'smartapi',
+            'exchange' => 'NFO',
+            'instrument_token' => '3100',
+            'symbol' => 'FINNIFTY26AUGFUT',
+            'name' => 'FINNIFTY',
+            'instrument_type' => 'FUTIDX',
+            'expiry_date' => '2026-08-25',
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        app(MarketOnboardService::class)->apply(MarketOnboardRequest::fromArray([
+            'symbol' => 'FINNIFTY',
+            'display_name' => 'Nifty Fin Svc',
+            'market_type' => 'index',
+            'venue' => 'NSE',
+            'futures_current_month' => true,
+        ]), $user->id);
+
+        $this->assertDatabaseHas('instruments', [
+            'canonical_key' => 'NSE:FINNIFTY:INDEX',
+            'kind' => 'index',
+            'is_active' => true,
+        ]);
+
+        $parentId = (int) DB::table('instruments')->where('canonical_key', 'NSE:FINNIFTY:INDEX')->value('id');
+        $this->assertTrue(
+            DB::table('instruments')
+                ->where('kind', 'future')
+                ->where('canonical_key', 'like', 'NSE:FINNIFTY:FUT:%')
+                ->where('settles_against_instrument_id', $parentId)
+                ->exists(),
+            'Dated futures must point at the family TG identity.',
+        );
+        $this->assertTrue(
+            DB::table('provider_instrument_map as m')
+                ->join('instruments as i', 'i.id', '=', 'm.instrument_id')
+                ->where('i.kind', 'future')
+                ->where('i.canonical_key', 'like', 'NSE:FINNIFTY:FUT:%')
+                ->where('m.parent_tg_id', $parentId)
+                ->exists(),
+            'provider_instrument_map must carry parent_tg_id for derived contracts.',
+        );
+    }
+
+    /** Options-only equity still gets a durable equity TG identity. */
+    public function test_options_only_equity_onboard_creates_primary_identity(): void
+    {
+        $user = User::factory()->create();
+
+        app(MarketOnboardService::class)->apply(MarketOnboardRequest::fromArray([
+            'symbol' => 'ACC',
+            'display_name' => 'ACC',
+            'market_type' => 'equity',
+            'venue' => 'NSE',
+            'options_current_month' => true,
+            'option_expiries' => ['2026-08-28'],
+            'option_expiry_scopes' => [['slot' => 1, 'strike_mode' => 'atm_band', 'atm_band' => 5]],
+        ]), $user->id);
+
+        $this->assertDatabaseHas('instruments', [
+            'canonical_key' => 'NSE:ACC:EQ',
+            'kind' => 'equity',
+            'is_active' => true,
+        ]);
+    }
+
+    /** Commodity dated futures parent to the continuous TG identity. */
+    public function test_commodity_futures_parent_to_continuous_tg_identity(): void
+    {
+        $user = User::factory()->create();
+
+        app(MarketOnboardService::class)->apply(MarketOnboardRequest::fromArray([
+            'symbol' => 'CRUDEOIL',
+            'display_name' => 'Crudeoil',
+            'market_type' => 'commodity',
+            'venue' => 'MCX',
+            'futures_current_month' => true,
+            'future_expiries' => ['2026-08-19'],
+        ]), $user->id);
+
+        $parentId = (int) DB::table('instruments')->where('canonical_key', 'MCX:CRUDEOIL:CONT')->value('id');
+        $this->assertGreaterThan(0, $parentId);
+        $this->assertDatabaseHas('instruments', [
+            'canonical_key' => 'MCX:CRUDEOIL:FUT:20260819',
+            'settles_against_instrument_id' => $parentId,
+        ]);
+    }
+
     public function test_propose_full_chain_requires_budget_ack(): void
     {
         $req = MarketOnboardRequest::fromArray([

@@ -71,7 +71,7 @@ return [
         'venues' => [
             'NSE' => ['name' => 'National Stock Exchange', 'country' => 'IN', 'timezone' => 'Asia/Kolkata', 'currency' => 'INR', 'market_group' => 'india'],
             'BSE' => ['name' => 'Bombay Stock Exchange',   'country' => 'IN', 'timezone' => 'Asia/Kolkata', 'currency' => 'INR', 'market_group' => 'india'],
-            'MCX' => ['name' => 'Multi Commodity Exchange','country' => 'IN', 'timezone' => 'Asia/Kolkata', 'currency' => 'INR', 'market_group' => 'india'],
+            'MCX' => ['name' => 'Multi Commodity Exchange', 'country' => 'IN', 'timezone' => 'Asia/Kolkata', 'currency' => 'INR', 'market_group' => 'india'],
         ],
         'schedules' => [
             'NSE_FO' => ['venue' => 'NSE', 'name' => 'NSE F&O',       'open' => '09:15', 'close' => '15:30'],
@@ -87,11 +87,10 @@ return [
         // `prospective` marks facts that cannot be acquired retroactively: a missed session is
         // permanently lost, not merely un-backfilled.
         'policies' => [
-            // Granularity is the Timeframe enum's value ('1m'), not the structure engine's 'm1'.
-            // The two conventions coexist in this codebase: market_candles/BarNormalizer use m1/m15,
-            // the Timeframe enum and the chart use 1m/15m. The new plane follows the enum, because
-            // it is the type-safe representation the acquisition seam already speaks.
-            ['fact_type' => 'bars', 'granularity' => '1m', 'cadence' => 60, 'history_days' => 30, 'prospective' => false],
+            // ONE granularity vocabulary project-wide: 'm1', 'm15', 'h1', 'd1'. The Timeframe enum
+            // used to spell these backwards ('1m'), which put two conventions in the same column
+            // and cost two silent production bugs — see the Timeframe enum's docblock.
+            ['fact_type' => 'bars', 'granularity' => 'm1', 'cadence' => 60, 'history_days' => 30, 'prospective' => false],
             ['fact_type' => 'quotes', 'granularity' => null, 'cadence' => 60, 'history_days' => null, 'prospective' => true],
         ],
         'provider_precedence' => ['smartapi', 'fyers'],
@@ -109,6 +108,47 @@ return [
     */
     'futures_acquisition' => [
         'enabled' => (bool) env('MARKETDATA_FUTURES_ACQUISITION_ENABLED', false),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Legacy candle pipeline — RETIRED
+    |--------------------------------------------------------------------------
+    | `instrument_bars` is the permanent bar fact store. Everything that writes the
+    | legacy `market_candles` table is development-era and retired: it carries a second,
+    | drifting timestamp, a 'front' pseudo-instrument identity the architecture forbids,
+    | and series no collection_policy authorises.
+    |
+    | Both flags default OFF and must stay off in production. `writes_enabled` is not a
+    | feature toggle — it is an escape hatch for archive/restore and read-only forensics.
+    | Enabling either re-arms a path that is known to produce malformed rows.
+    |
+    | @see docs/api-work/11_CLEAN_DATA_RESET_PLAN.md
+    */
+    'legacy_candle_writes_enabled' => (bool) env('MARKETDATA_LEGACY_CANDLE_WRITES', false),
+    'legacy_candle_pipeline_enabled' => (bool) env('MARKETDATA_LEGACY_CANDLE_PIPELINE', false),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Provider roster — who an operator expects to see named
+    |--------------------------------------------------------------------------
+    | Display list for the onboard page's per-instrument provider breakdown. It is
+    | deliberately wider than `provider_capabilities`: a provider that serves NOTHING
+    | for an instrument must still be named, because "TwelveData is not collecting
+    | Reliance" is an answer, and an absent row reads as an unasked question.
+    |
+    | `lane` records which pipeline a provider belongs to. `collection` providers are
+    | governed by `collection_policies` + `provider_instrument_map`; anything else runs
+    | its own acquisition path and can never own a package here, however capable it is.
+    */
+    'provider_roster' => [
+        ['provider' => 'kotak', 'label' => 'Kotak Neo', 'lane' => 'collection'],
+        ['provider' => 'smartapi', 'label' => 'SmartAPI', 'lane' => 'collection'],
+        ['provider' => 'fyers', 'label' => 'Fyers', 'lane' => 'collection'],
+        ['provider' => 'bhavcopy', 'label' => 'Bhavcopy', 'lane' => 'collection'],
+        // Forex/FX only (ForexCandleSync → forex_candles, plus the USD-INR and DXY tiles).
+        // It holds no instrument tokens on this plane, so it reports "no" against equities.
+        ['provider' => 'twelvedata', 'label' => 'TwelveData', 'lane' => 'forex'],
     ],
 
     /*
@@ -195,6 +235,25 @@ return [
         // Forward-capture cadence. The scheduler runs market:capture-chains at this rate and
         // the completeness scorer derives expected slots from it — keep them in lockstep.
         'cadence_minutes' => (int) env('MARKETDATA_CAPTURE_CADENCE_MIN', 1),
+
+        /*
+        | Which provider serves each capture session. THE single source for that assignment:
+        | the scheduler spawns one market:capture-chains run per entry, and the onboard page's
+        | responsibility resolver reads the same map to answer "who collects this chain?".
+        |
+        | Chain capture is assigned per SESSION, not per instrument, because it fetches a whole
+        | board by underlying through the chain API — it never needs a per-leg broker token. That
+        | is why an option package cannot be resolved the way a futures package is, and why this
+        | map has to exist somewhere both the scheduler and the read model can see.
+        |
+        | A session absent from this map is not captured at all.
+        */
+        'session_providers' => [
+            'nifty' => 'kotak',
+            'nse' => 'kotak',
+            'nse_sa' => 'smartapi',
+            'mcx' => 'smartapi',
+        ],
 
         // Intraday watchdog (capture:watchdog). Alerts when an OPEN market goes stale on live
         // capture, while the session is still open (intraday OI is non-backfillable). MCX is
@@ -378,6 +437,63 @@ return [
         'symbols' => array_values(array_filter(array_map('trim', explode(',', (string) env('STRUCTURE_REFRESH_SYMBOLS', ''))))),
         // The timeframes the market page reads: m15 detail + h1/h4/d1 higher-timeframe alignment.
         'timeframes' => array_values(array_filter(array_map('trim', explode(',', (string) env('STRUCTURE_REFRESH_TIMEFRAMES', 'm15,h1,h4,d1'))))),
+    ],
+
+    'options' => [
+        /*
+         * How far forward a captured option expiry may sit and still be granted canonical identity.
+         *
+         * Bounds the identity plane to contracts within the research horizon, and stops a defect in
+         * captured data becoming a permanent phantom instrument — two historical series carry a
+         * mis-stamped 2036 expiry that would otherwise mint ~400 instruments for contracts that
+         * never existed. Raise it if a genuinely long-dated series is ever collected.
+         */
+        'identity_horizon_days' => (int) env('OPTION_IDENTITY_HORIZON_DAYS', 400),
+
+        /*
+         * There is deliberately NO strike band and NO expiry-count limit here.
+         *
+         * Identity, collection and research are independent: identity records what exists,
+         * policy decides what is collected, a strategy decides what is used. An "ATM ±10" or
+         * "front 4" rule in this layer would be a research assumption frozen into the foundation —
+         * and tomorrow's condor, ratio spread or far OTM hedge could not be researched on contracts
+         * the platform demonstrably captured today. Identity rows are tiny next to market data and
+         * must never be the limiting factor.
+         */
+
+        /*
+         * Register canonical identity for a newly-seen option contract during live capture, at the
+         * moment it is first observed.
+         *
+         * This is normal operation. The historical scan (`market:seed-option-identity`) stays
+         * callable for recovery and backfill, but is no longer how identity arrives — a contract
+         * captured today should be addressable today, not whenever someone next remembers to scan.
+         *
+         * Costs one indexed lookup per capture in the steady state, and can never fail a capture:
+         * option data is non-backfillable, identity is fully recoverable, so the capture wins.
+         */
+        'register_identity_on_capture' => (bool) env('OPTION_REGISTER_IDENTITY_ON_CAPTURE', true),
+    ],
+
+    'dataset' => [
+        /*
+         * OFF. `instrument_bars` is the authoritative research store (decision 2026-08-07).
+         *
+         * A dataset read returns canonical data, or it returns nothing. It never consults two
+         * stores, never compares their completeness, and never merges them — a reader that picks a
+         * source based on how much data each holds is non-deterministic by construction, and two
+         * stores disagreeing about the same minute is the exact conflict the canonical writer
+         * exists to refuse.
+         *
+         * Enabling this (DATASET_LEGACY_CANDLE_MODE=true) is a MIGRATION AND DEBUGGING mode, not a
+         * fallback: it makes the frozen `market_candles` store readable for comparing old and new
+         * behaviour during a cutover. It is not a production configuration, and every read it
+         * serves is logged as a warning so it cannot be left on unnoticed.
+         *
+         * A series canonical does not cover is a data-population problem, to be fixed by populating
+         * canonical — never by teaching the reader to look somewhere else.
+         */
+        'legacy_candle_mode' => (bool) env('DATASET_LEGACY_CANDLE_MODE', false),
     ],
 
 ];

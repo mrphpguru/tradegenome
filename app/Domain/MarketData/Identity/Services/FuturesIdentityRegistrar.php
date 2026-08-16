@@ -33,10 +33,23 @@ final class FuturesIdentityRegistrar
     /** Providers whose tokens are mapped when present. SmartAPI is the acquisition source. */
     private const PROVIDERS = ['smartapi', 'kotak', 'fyers'];
 
-    public function __construct(private readonly CanonicalKeyBuilder $keys) {}
+    public function __construct(
+        private readonly CanonicalKeyBuilder $keys,
+        private readonly PrimaryIdentityEnsurer $primaryIdentities,
+    ) {}
 
-    /** @return array<string, int> counts by entity, for the command's report */
-    public function register(?CarbonImmutable $asOf = null, bool $dryRun = false): array
+    /**
+     * @return array<string, int> counts by entity, for the command's report
+     *
+     * @param  bool  $createPolicies  Whether a NEW product may also be given collection policies.
+     *                                False is what makes this safe to schedule: identity must not
+     *                                imply collection, and an unattended run that switches on
+     *                                collection for a newly-configured asset decides something a
+     *                                human should. Contract rolls are unaffected either way —
+     *                                policies are product-scoped and existing ones are never
+     *                                touched, so a new expiry inherits the policy it already had.
+     */
+    public function register(?CarbonImmutable $asOf = null, bool $dryRun = false, bool $createPolicies = true): array
     {
         $asOf ??= CarbonImmutable::now();
         $counts = ['venues' => 0, 'schedules' => 0, 'assets' => 0, 'products' => 0,
@@ -56,7 +69,8 @@ final class FuturesIdentityRegistrar
                 $venue = $this->venue($spec['venue'], $counts);
                 $schedule = $this->schedule($spec['schedule'], $venue, $counts);
                 $asset = $this->asset($spec, $counts);
-                $product = $this->product($spec, $venue, $schedule, $asset, $capabilities, $counts);
+                $parent = $this->primaryIdentities->ensure($asset, $venue, $schedule, $spec['name'] ?? null);
+                $product = $this->product($spec, $venue, $schedule, $asset, $capabilities, $counts, $createPolicies);
 
                 $contracts = $this->contractsFor($spec, $asOf, $perAsset);
                 if ($contracts->isEmpty()) {
@@ -66,7 +80,7 @@ final class FuturesIdentityRegistrar
                 }
 
                 foreach ($contracts as $row) {
-                    $instrument = $this->instrument($row, $spec, $product, $schedule, $asset, $counts);
+                    $instrument = $this->instrument($row, $spec, $product, $schedule, $asset, $parent->id, $counts);
                     $this->capabilities($instrument, $capabilities, $counts);
                     $this->mapProviders($instrument, $spec, $row, $counts);
                 }
@@ -172,7 +186,7 @@ final class FuturesIdentityRegistrar
 
     private function product(
         array $spec, Exchange $venue, ExchangeSegment $schedule, Underlying $asset,
-        array $capabilities, array &$counts
+        array $capabilities, array &$counts, bool $createPolicies = true
     ): Product {
         $code = $spec['symbol'].'_FUT';
         $product = Product::firstOrNew(['exchange_id' => $venue->id, 'code' => $code]);
@@ -190,7 +204,7 @@ final class FuturesIdentityRegistrar
         ])->save();
 
         $wasNew && $counts['products']++;
-        $this->policies($product, $counts);
+        $createPolicies && $this->policies($product, $counts);
 
         // Declared capability, at the family level — never inferred from whether rows happen to exist.
         // insertOrIgnore: these are pure primary-key rows with nothing to update, and it returns the
@@ -259,7 +273,7 @@ final class FuturesIdentityRegistrar
 
     private function instrument(
         InstrumentMaster $row, array $spec, Product $product,
-        ExchangeSegment $schedule, Underlying $asset, array &$counts
+        ExchangeSegment $schedule, Underlying $asset, int $parentInstrumentId, array &$counts
     ): Instrument {
         $expiry = CarbonImmutable::parse($row->expiry_date)->toDateString();
         $key = $this->keys->future($spec['venue'], $spec['symbol'], $expiry);
@@ -284,6 +298,7 @@ final class FuturesIdentityRegistrar
             'display_name' => $spec['name'].' '.CarbonImmutable::parse($expiry)->format('M Y').' FUT',
             'expiry_date' => $expiry,
             'lot_size' => $row->lot_size,
+            'settles_against_instrument_id' => $parentInstrumentId,
             // tick_size is intentionally NOT copied: the scrip master reports it in an unverified
             // unit (NIFTY reads 10, BANKNIFTY 20 — plausible as paise, not confirmed). Persisting a
             // number whose unit we cannot state would be worse than leaving it null, and nothing in
@@ -368,6 +383,7 @@ final class FuturesIdentityRegistrar
                 'provider_token' => (string) $row->instrument_token,
                 'provider_symbol' => $row->symbol,
                 'provider_segment' => $row->exchange,
+                'parent_tg_id' => $this->primaryIdentities->parentTgIdForInstrument($instrument),
                 'is_active' => true,
                 'last_verified_at' => now(),
                 'updated_at' => now(),

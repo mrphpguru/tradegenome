@@ -20,7 +20,7 @@ class PriceStructureCard extends Component
 
     /** The page timeframe (PD-1) — reactive, so a chart timeframe change re-renders this card. */
     #[Reactive]
-    public string $timeframe = '15m';
+    public string $timeframe = 'm15';
 
     public function render(PriceStructureReadModel $structure)
     {

@@ -67,11 +67,39 @@
                 @endif
             </div>
         </div>
+
+        {{-- Venue tabs. The list is per instrument and grows with every onboard, but an operator
+             works one exchange at a time — NSE and MCX keep different hours and different problems.
+             Counts are of the whole set, so a tab still says how much sits behind it while another
+             is selected. Hidden below two venues, where a tab strip is just noise. --}}
+        @if (count($collectingVenues) > 1)
+            <div class="mt-3 flex flex-wrap items-center gap-1.5 border-b border-slate-100 pb-2">
+                <button type="button" wire:click="filterCollectingVenue('')"
+                        @class([
+                            'rounded-full px-2.5 py-1 text-xs font-medium transition',
+                            'bg-slate-900 text-white' => $collectingVenue === '',
+                            'text-slate-600 hover:bg-slate-100' => $collectingVenue !== '',
+                        ])>
+                    All <span class="ml-1 opacity-60">{{ array_sum($collectingVenues) }}</span>
+                </button>
+                @foreach ($collectingVenues as $venueCode => $venueCount)
+                    <button type="button" wire:click="filterCollectingVenue(@js($venueCode))"
+                            @class([
+                                'rounded-full px-2.5 py-1 text-xs font-medium transition',
+                                'bg-slate-900 text-white' => $collectingVenue === $venueCode,
+                                'text-slate-600 hover:bg-slate-100' => $collectingVenue !== $venueCode,
+                            ])>
+                        {{ $venueCode }} <span class="ml-1 opacity-60">{{ $venueCount }}</span>
+                    </button>
+                @endforeach
+            </div>
+        @endif
         <div class="overflow-x-auto">
             <table class="min-w-full text-left text-sm">
                 <thead class="bg-slate-50/60 text-xs uppercase tracking-wider text-slate-500">
                     <tr>
                         @foreach ([
+                            'tg_id' => 'TG ID',
                             'name' => 'Instrument',
                             'market_type' => 'Type',
                             'packages' => 'Packages',
@@ -95,11 +123,42 @@
                 <tbody class="divide-y divide-slate-100">
                     @forelse ($collectingRows as $row)
                         <tr class="align-top hover:bg-slate-50/60" wire:key="inst-{{ $row['key'] }}">
+                            <td class="px-3 py-3 font-mono text-xs tabular-nums text-slate-600">
+                                {{ $row['tg_id'] ?? '—' }}
+                            </td>
                             <td class="px-5 py-3">
                                 <div class="font-medium text-slate-900">{{ $row['name'] }}</div>
                                 <div class="text-[11px] text-slate-400">
                                     <span class="font-mono">{{ $row['symbol'] }}</span>@if($row['venue']) · {{ $row['venue'] }}@endif
                                 </div>
+                                {{-- Which API carries this name, under which broker id. A provider that
+                                     carries nothing is still listed: "TwelveData — no" is an answer. --}}
+                                <dl class="mt-1.5 space-y-0.5 text-[11px] leading-snug">
+                                    @foreach ($row['providers'] as $provider)
+                                        <div class="flex items-baseline gap-1.5" wire:key="prov-{{ $row['key'] }}-{{ $provider['provider'] }}">
+                                            <dt class="text-slate-500">{{ $provider['label'] }}</dt>
+                                            <dd class="flex items-baseline gap-1.5">
+                                                @if ($provider['token'])
+                                                    <span class="font-mono text-slate-700">{{ $provider['token'] }}</span>
+                                                @elseif ($provider['role'] === \App\Domain\MarketData\Onboard\ProviderResponsibilityResolver::ROLE_OTHER_LANE)
+                                                    <span class="text-slate-300">—</span>
+                                                @else
+                                                    {{-- Futures-only names (Silver) have no EQ cash id — never invent one from legs. --}}
+                                                    <span class="text-slate-400">No Cash</span>
+                                                @endif
+
+                                                @if ($provider['facts'])
+                                                    <span class="text-emerald-600">{{ implode(', ', $provider['facts']) }}</span>
+                                                @else
+                                                    <span @class([
+                                                        'text-amber-600' => $provider['role'] === \App\Domain\MarketData\Onboard\ProviderResponsibilityResolver::ROLE_UNAVAILABLE,
+                                                        'text-slate-400' => $provider['role'] !== \App\Domain\MarketData\Onboard\ProviderResponsibilityResolver::ROLE_UNAVAILABLE,
+                                                    ]) @if ($provider['note']) title="{{ $provider['note'] }}" @endif>{{ $provider['role'] }}</span>
+                                                @endif
+                                            </dd>
+                                        </div>
+                                    @endforeach
+                                </dl>
                             </td>
                             <td class="px-3 py-3 text-slate-500">{{ $row['market_type'] }}</td>
                             <td class="px-3 py-3">
@@ -119,6 +178,31 @@
                                             <span class="text-[11px] text-slate-400">
                                                 {{ $pkg['fact'] }}@if($pkg['detail']) · {{ $pkg['detail'] }}@endif
                                             </span>
+                                            {{-- An ON switch with no provider behind it collects nothing
+                                                 while looking healthy, so say so on the line itself. --}}
+                                            @if ($pkg['instrument_ids'] !== [])
+                                                <span class="font-mono text-[11px] text-slate-500">
+                                                    @foreach ($pkg['instrument_ids'] as $i => $tg)
+                                                        @if ($i > 0)<span class="text-slate-300"> · </span>@endif
+                                                        <span title="TradeGenome instruments.id{{ $tg['label'] ? ' · '.$tg['label'] : '' }}">#{{ $tg['id'] }}@if($tg['label']) <span class="font-sans text-slate-400">{{ $tg['label'] }}</span>@endif</span>
+                                                    @endforeach
+                                                </span>
+                                            @endif
+                                            @if ($pkg['collected_by'] === \App\Domain\MarketData\Onboard\ProviderResponsibilityResolver::OWNER_DERIVED)
+                                                <span class="text-[11px] text-slate-500" title="Rolled from the dated contracts above — no provider fetches this series">derived from dated contracts</span>
+                                            @elseif ($pkg['collected_by'])
+                                                <span class="text-[11px] text-slate-500">via {{ $pkg['collected_by'] }}</span>
+                                            @elseif ($pkg['on'])
+                                                <span class="rounded bg-amber-50 px-1 text-[11px] font-medium text-amber-700">no provider</span>
+                                            @endif
+                                            @if ($pkg['provider_ids'] !== [])
+                                                <span class="font-mono text-[11px] text-slate-600">
+                                                    @foreach ($pkg['provider_ids'] as $i => $id)
+                                                        @if ($i > 0)<span class="text-slate-300"> · </span>@endif
+                                                        <span title="{{ $id['label'] }}">{{ $id['token'] }}@if($id['label']) <span class="font-sans text-slate-400">{{ $id['label'] }}</span>@endif</span>
+                                                    @endforeach
+                                                </span>
+                                            @endif
                                             @if ($pkg['on'])
                                                 <button type="button" wire:click="stopPackage({{ $pkg['policy_id'] }})"
                                                         wire:confirm="Stop collecting? History will be kept."
@@ -132,19 +216,29 @@
                                 </ul>
                             </td>
                             <td class="px-3 py-3">
+                                @php
+                                    // The pill counts PACKAGES, not instruments — "3/4 on" was read as
+                                    // "3 of 4 contracts", so spell it out on hover with the actual names.
+                                    $onNames = collect($row['packages'])->where('on', true)->pluck('package')->all();
+                                    $offNames = collect($row['packages'])->where('on', false)->pluck('package')->all();
+                                    $pillTitle = $row['on_count'].' of '.$row['total'].' data packages collecting for '.$row['name']."\n"
+                                        .($onNames !== [] ? "\nCollecting:\n  · ".implode("\n  · ", $onNames) : '')
+                                        .($offNames !== [] ? "\n\nStopped:\n  · ".implode("\n  · ", $offNames) : '');
+                                @endphp
                                 @if ($row['status'] === 'ON')
-                                    <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
-                                        <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>ON
+                                    <span title="{{ $pillTitle }}" class="inline-flex cursor-help items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
+                                        <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>All {{ $row['total'] }} on
                                     </span>
                                 @elseif ($row['status'] === 'Partly on')
-                                    <span class="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">
-                                        <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>{{ $row['on_count'] }}/{{ $row['total'] }} on
+                                    <span title="{{ $pillTitle }}" class="inline-flex cursor-help items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">
+                                        <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>{{ $row['on_count'] }} of {{ $row['total'] }} on
                                     </span>
                                 @else
-                                    <span class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-500">
-                                        <span class="h-1.5 w-1.5 rounded-full bg-slate-300"></span>OFF
+                                    <span title="{{ $pillTitle }}" class="inline-flex cursor-help items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-500">
+                                        <span class="h-1.5 w-1.5 rounded-full bg-slate-300"></span>All {{ $row['total'] }} off
                                     </span>
                                 @endif
+                                <span class="mt-0.5 block text-[10px] text-slate-400">packages</span>
                             </td>
                             <td class="px-5 py-3 text-right">
                                 <button type="button"
@@ -154,8 +248,12 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="px-5 py-10 text-center text-sm text-slate-500">
-                                @if ($collectingSearch !== '')
+                            <td colspan="6" class="px-5 py-10 text-center text-sm text-slate-500">
+                                @if ($collectingVenue !== '')
+                                    Nothing collecting on {{ $collectingVenue }}@if ($collectingSearch !== '') matching “{{ $collectingSearch }}”@endif.
+                                    <button type="button" wire:click="filterCollectingVenue(@js($collectingVenue))"
+                                            class="ml-1 font-medium text-primary-600 hover:underline">Show all venues</button>
+                                @elseif ($collectingSearch !== '')
                                     Nothing matches “{{ $collectingSearch }}”.
                                     <button type="button" wire:click="clearCollectingSearch"
                                             class="ml-1 font-medium text-primary-600 hover:underline">Clear search</button>
@@ -168,9 +266,10 @@
                 </tbody>
             </table>
         </div>
-        @if ($collectingSearch !== '' && count($collectingRows) > 0)
+        @if (($collectingSearch !== '' || $collectingVenue !== '') && count($collectingRows) > 0)
             <div class="border-t border-slate-100 px-5 py-2 text-[11px] text-slate-400">
                 {{ count($collectingRows) }} {{ \Illuminate\Support\Str::plural('instrument', count($collectingRows)) }}
+                @if ($collectingVenue !== '') on {{ $collectingVenue }}@endif
             </div>
         @endif
     </div>

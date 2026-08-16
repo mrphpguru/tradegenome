@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Domain\MarketData\Acquisition\Services\LegacyCandleWriteGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -149,6 +150,7 @@ class DeriveCandlesFromCapturesCommand extends Command
         ));
 
         if (! $dry && $rows !== []) {
+            LegacyCandleWriteGuard::check('DeriveCandlesFromCapturesCommand');
             foreach (array_chunk($rows, 500) as $chunk) {
                 DB::table('market_candles')->insert($chunk);
             }

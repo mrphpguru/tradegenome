@@ -36,11 +36,11 @@ final class CsvCandleAcquisition implements CandleAcquisition
         return is_file($this->path($instrument, $granularity));
     }
 
-    public function acquire(Instrument $instrument, Granularity $granularity, TimeWindow $window): SyncCounts
+    public function fetch(Instrument $instrument, Granularity $granularity, TimeWindow $window): array
     {
         $path = $this->path($instrument, $granularity);
         if (! is_file($path)) {
-            return SyncCounts::zero();
+            return [];
         }
 
         $bars = [];
@@ -58,7 +58,7 @@ final class CsvCandleAcquisition implements CandleAcquisition
             );
         }
 
-        return $bars === [] ? SyncCounts::zero() : $this->writer->write($instrument, $granularity, DataSource::Csv, $bars);
+        return $bars;
     }
 
     private function path(Instrument $instrument, Granularity $granularity): string

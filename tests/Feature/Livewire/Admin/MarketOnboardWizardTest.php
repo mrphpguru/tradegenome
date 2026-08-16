@@ -178,6 +178,44 @@ class MarketOnboardWizardTest extends TestCase
             ->assertSee('already collecting');
     }
 
+    /**
+     * A futures selection must survive the round trip into the edit form. The saved selector
+     * carries both `current_month_role` and a dated expiry; if the prefill drops the rolling flag,
+     * the form under-reports what is collected and saving from it deactivates the futures policy —
+     * and dated futures are forward-only, so that data cannot be recovered.
+     */
+    public function test_prefill_reports_the_rolling_futures_flag_not_only_the_dated_expiry(): void
+    {
+        $admin = User::factory()->create(['is_super_admin' => true]);
+
+        Livewire::actingAs($admin)
+            ->test(MarketOnboardWizard::class)
+            ->call('selectSuggestion', 'INFY', 'NSE')
+            ->call('proposeOnboard', ['futures_current_month' => true])
+            ->call('confirmOnboard', ['futures_current_month' => true])
+            ->assertHasNoErrors();
+
+        // The quotes policy sits on the SAME futures product and carries no selector. It must not
+        // erase the contract selection that the bars policy holds — which is exactly what happened
+        // the moment quotes was resumed, because dispatch is on product kind, not fact type.
+        $futuresProduct = \Illuminate\Support\Facades\DB::table('collection_policies as cp')
+            ->join('products as p', fn ($j) => $j->on('p.id', '=', 'cp.scope_id')->where('cp.scope_type', '=', 'product'))
+            ->where('p.kind', 'future')->where('cp.fact_type', 'bars')
+            ->value('cp.scope_id');
+
+        \Illuminate\Support\Facades\DB::table('collection_policies')->insert([
+            'scope_type' => 'product', 'scope_id' => $futuresProduct, 'fact_type' => 'quotes',
+            'granularity' => null, 'selector' => null, 'cadence_seconds' => 60,
+            'provider_precedence' => json_encode(['smartapi']), 'is_prospective_only' => true,
+            'is_active' => true, 'live_enabled' => true, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        Livewire::actingAs($admin)
+            ->test(MarketOnboardWizard::class)
+            ->call('editInstrument', 'INFY', 'NSE')
+            ->assertSet('prefill.futures_current_month', true);
+    }
+
     /** Reaching a collecting instrument through search must show the same state as Edit does. */
     public function test_searching_an_already_collecting_instrument_also_prefills(): void
     {
@@ -268,6 +306,29 @@ class MarketOnboardWizardTest extends TestCase
 
         $page->call('sortCollectingBy', 'drop table')
             ->assertSet('collectingSort', 'status');
+    }
+
+    /** An operator must be able to read "which API carries this, under which id" off the row. */
+    public function test_the_collecting_row_names_each_api_and_its_instrument_id(): void
+    {
+        $admin = User::factory()->create(['is_super_admin' => true]);
+
+        Livewire::actingAs($admin)
+            ->test(MarketOnboardWizard::class)
+            ->call('selectSuggestion', 'INFY', 'NSE')
+            ->call('proposeOnboard', ['cash' => true])
+            ->call('confirmOnboard', ['cash' => true]);
+
+        // Onboard maps the broker token itself, so the row must show that same id back.
+        $token = DB::table('provider_instrument_map')->where('provider', 'smartapi')->value('provider_token');
+        $this->assertNotNull($token, 'onboarding should map a SmartAPI token');
+
+        Livewire::actingAs($admin)
+            ->test(MarketDataControlCenter::class)
+            ->assertSee('SmartAPI')
+            ->assertSee('Kotak Neo')
+            ->assertSee('TwelveData')
+            ->assertSee($token);
     }
 
     /** Cash + futures + options on one name is one instrument, so it is one row. */

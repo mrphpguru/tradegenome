@@ -28,35 +28,35 @@ class PageTimeframeWiringTest extends TestCase
     {
         // The page (its header "Analysis Timeframe" selector) is the single owner + source of truth.
         Livewire::test(MarketDetailPage::class, ['symbol' => 'NIFTY'])
-            ->assertSet('timeframe', '15m')
-            ->call('setTimeframe', '1h')
-            ->assertSet('timeframe', '1h')
-            ->assertDispatched('page-timeframe-changed', timeframe: '1h');
+            ->assertSet('timeframe', 'm15')
+            ->call('setTimeframe', 'h1')
+            ->assertSet('timeframe', 'h1')
+            ->assertDispatched('page-timeframe-changed', timeframe: 'h1');
     }
 
     public function test_the_page_rejects_an_unknown_timeframe(): void
     {
         Livewire::test(MarketDetailPage::class, ['symbol' => 'NIFTY'])
             ->call('setTimeframe', 'banana')
-            ->assertSet('timeframe', '15m');
+            ->assertSet('timeframe', 'm15');
     }
 
     public function test_the_chart_consumes_the_page_timeframe_and_reloads(): void
     {
         // The chart is a consumer — it reloads its canvas when the page timeframe changes, and it
         // exposes NO selector of its own.
-        Livewire::test(MarketChart::class, ['symbol' => 'NIFTY', 'timeframe' => '15m'])
-            ->dispatch('page-timeframe-changed', timeframe: '1h')
-            ->assertSet('timeframe', '1h')
+        Livewire::test(MarketChart::class, ['symbol' => 'NIFTY', 'timeframe' => 'm15'])
+            ->dispatch('page-timeframe-changed', timeframe: 'h1')
+            ->assertSet('timeframe', 'h1')
             ->assertDispatched('chart-reload');
     }
 
     public function test_the_price_structure_card_reads_the_page_timeframe(): void
     {
         // The card takes the timeframe as a (reactive) prop and shows it — no selector of its own.
-        Livewire::test(PriceStructureCard::class, ['symbol' => 'NIFTY', 'timeframe' => '1h'])
+        Livewire::test(PriceStructureCard::class, ['symbol' => 'NIFTY', 'timeframe' => 'h1'])
             ->assertOk()
-            ->assertSet('timeframe', '1h')
+            ->assertSet('timeframe', 'h1')
             ->assertSee('1 Hour'); // the "Viewing: 1 Hour" label
     }
 }

@@ -42,11 +42,11 @@ class ChartReadModelTest extends TestCase
     {
         $this->seedChart(6);
 
-        $read = app(ChartReadModel::class)->for('TCHART', '5m');
+        $read = app(ChartReadModel::class)->for('TCHART', 'm5');
 
         $this->assertTrue($read->hasData);
         $this->assertSame('TCHART', $read->instrument);
-        $this->assertSame('5m', $read->timeframe);
+        $this->assertSame('m5', $read->timeframe);
         $this->assertCount(6, $read->bars);
         $this->assertSame([], $read->overlays); // registry is empty in Sprint 8
 
@@ -61,7 +61,7 @@ class ChartReadModelTest extends TestCase
     public function test_empty_when_the_instrument_has_no_context(): void
     {
         // No captures seeded → MarketContext is null → honest empty read.
-        $read = app(ChartReadModel::class)->for('NOTHING', '5m');
+        $read = app(ChartReadModel::class)->for('NOTHING', 'm5');
 
         $this->assertFalse($read->hasData);
         $this->assertSame([], $read->bars);
@@ -72,14 +72,14 @@ class ChartReadModelTest extends TestCase
     {
         $this->seedChart(3);
 
-        $this->assertSame('5m', app(ChartReadModel::class)->for('TCHART', 'banana')->timeframe);
+        $this->assertSame('m5', app(ChartReadModel::class)->for('TCHART', 'banana')->timeframe);
     }
 
     public function test_tail_returns_only_the_last_bars(): void
     {
         $this->seedChart(6);
 
-        $tail = app(ChartReadModel::class)->for('TCHART', '5m')->tail(2);
+        $tail = app(ChartReadModel::class)->for('TCHART', 'm5')->tail(2);
 
         $this->assertCount(2, $tail['bars']);
         $this->assertSame([], $tail['overlays']);

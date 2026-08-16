@@ -195,6 +195,9 @@
                                     <select x-model="backfillYears" x-show="spotHistoryMode === 'backfill'" x-cloak
                                             class="rounded-lg border-slate-200 bg-white py-1 text-xs focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30">
                                         <option value="1">1 year</option>
+                                        <option value="2">2 years</option>
+                                        <option value="3">3 years</option>
+                                        <option value="4">4 years</option>
                                         <option value="5">5 years</option>
                                     </select>
                                 </div>
@@ -401,7 +404,20 @@
         init() {
             this.$watch('$wire.selected', (sel) => {
                 this.selected = sel;
-                this.resetPicksForSelection(sel, this.$wire.prefill);
+                // Livewire applies properties in declaration order, and `selected` is declared
+                // BEFORE `prefill` — so reading prefill synchronously here returns the PREVIOUS
+                // selection's value (null on a fresh pick). The form was then rebuilt as a blank
+                // slate over an instrument that is already collecting, and saving from it would
+                // deactivate the very packages it failed to show. Defer a tick so the whole
+                // round-trip has landed before the form is rebuilt from it.
+                this.$nextTick(() => this.resetPicksForSelection(sel, this.$wire.prefill));
+            });
+            // Belt and braces: a prefill that lands after its selection must still reach the form.
+            // hydrate() is idempotent, so running it twice costs nothing.
+            this.$watch('$wire.prefill', (prefill) => {
+                if (prefill) {
+                    this.hydrate(prefill);
+                }
             });
             this.$watch('$wire.suggestions', () => { this.activeIndex = -1; });
             this.resetPicksForSelection(boot.selected, boot.prefill);
