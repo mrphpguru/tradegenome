@@ -55,3 +55,11 @@ Thumbs.db
 !.env.example
 env
 env.*
+
+# Python bots — shared venv and per-bot secrets never in git
+/bots/.venv
+/bots/xau_screenshot/.env
+/storage/bot-captures/
+/storage/bot-coach/
+/bots/**/__pycache__/
+/bots/**/.pytest_cache/
