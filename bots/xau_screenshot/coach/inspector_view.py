@@ -72,8 +72,9 @@ class CandleInspector:
 
     # --- loading -------------------------------------------------------------------------------------------------
 
-    def show_candle(self, candle: Candle, wait: bool = False) -> None:
-        """Inspect `candle`. The history request and replay run off the Tk thread (or inline with wait=True)."""
+    def show_candle(self, candle: Candle, wait: bool = False, history: History | None = None) -> None:
+        """Inspect `candle`. The history request and replay run off the Tk thread (or inline with wait=True).
+        `history`: an already-fetched history that covers the candle (e.g. the timeline's whole-day request)."""
         self._token += 1
         token = self._token
         self.inspection = None
@@ -86,9 +87,13 @@ class CandleInspector:
 
         def work() -> None:
             try:
-                if self._history is None or self._history_is_stale():
-                    self._history = self.history_source()
-                result = inspect(candle, self._history, self.get, self.log_path)
+                if history is not None:
+                    source = history
+                else:
+                    if self._history is None or self._history_is_stale():
+                        self._history = self.history_source()
+                    source = self._history
+                result = inspect(candle, source, self.get, self.log_path)
             except Exception as e:  # noqa: BLE001 — shown in the window, never raised into the coach
                 result = e
             self._results.put((token, result))
@@ -114,12 +119,15 @@ class CandleInspector:
             self.top.after(100, self._poll)
 
     def _deliver(self) -> bool:
-        try:
-            token, result = self._results.get_nowait()
-        except queue.Empty:
-            return False
-        if token != self._token or not self.top.winfo_exists():
-            return True  # a newer click replaced this request
+        while True:  # results of an older click (replaced by a newer one) are dropped
+            try:
+                token, result = self._results.get_nowait()
+            except queue.Empty:
+                return False
+            if token == self._token:
+                break
+        if not self.top.winfo_exists():
+            return True
         if isinstance(result, Exception):
             self.status.configure(text=f"Could not inspect this candle: {result}. Nothing was inferred.")
             return True

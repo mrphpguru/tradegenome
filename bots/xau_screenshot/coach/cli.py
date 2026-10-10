@@ -68,6 +68,8 @@ def _parser() -> argparse.ArgumentParser:
                          help=f"Seconds after each 15m close before fetching (default {DEFAULT_CLOSE_DELAY_SECONDS})")
     desktop.add_argument("--state", type=Path, default=STATE_PATH, help=argparse.SUPPRESS)
     desktop.add_argument("--log", type=Path, default=LOG_PATH, help=argparse.SUPPRESS)
+    profile = sub.add_parser("profile", help="Your learning profile from the learning log (read-only)")
+    profile.add_argument("--log", type=Path, default=LOG_PATH, help=argparse.SUPPRESS)
     return parser
 
 
@@ -181,6 +183,11 @@ def main(argv: list[str] | None = None, ask: Callable[[str], str] = input, say: 
         opts = AutoOptions(once=args.once, ask_question=not args.no_question, close_delay=args.delay,
                            state_path=args.state, log_path=args.log)
         return run_auto(opts, fetch, sleep, clock, ask, say)
+    if args.mode == "profile":
+        from bots.xau_screenshot.coach.profile import build_profile, profile_lines
+
+        say("\n".join(profile_lines(build_profile(args.log))))
+        return 0
     if args.mode == "desktop":
         from bots.xau_screenshot.coach.desktop import run_desktop
 

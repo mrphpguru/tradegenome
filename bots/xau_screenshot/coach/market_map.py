@@ -325,3 +325,13 @@ def candle_box(chart: MarketMap, width: int, height: int, i: int) -> tuple[float
     slot = (frame.plot_right - frame.left) / (len(chart.candles) + 1)
     x0 = frame.left + slot * i
     return x0, frame.top + 1, x0 + slot, frame.plot_bottom - 1
+
+
+def candle_anchor(chart: MarketMap, width: int, height: int, i: int) -> tuple[float, float, float, float, float]:
+    """(centre x, y of high, y of low, plot top, plot bottom) for candle i — for markers drawn beside a candle."""
+    frame = Frame(width, height)
+    lo, hi = price_range(chart)
+    slot = (frame.plot_right - frame.left) / (len(chart.candles) + 1)
+    c = chart.candles[i]
+    return (frame.left + slot * (i + 0.5), price_to_y(c.high, lo, hi, frame), price_to_y(c.low, lo, hi, frame),
+            frame.top, frame.plot_bottom)

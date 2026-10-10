@@ -32,6 +32,7 @@ from bots.xau_screenshot.coach.psychology import candle_psychology
 from bots.xau_screenshot.coach.market_map import (
     MarketMap,
     build_market_map,
+    candle_anchor,
     candle_box,
     candle_index_at,
     draw_market_map,
@@ -462,6 +463,16 @@ class CoachWindow:
                                          fg="white", activebackground="#4a6380", activeforeground="white", padx=8)
         self.backtest_button.pack(side="right", padx=4)
         self.backtest_window = None
+        self.today_button = tk.Button(top, text="Today", command=self.open_timeline, relief="flat", bg="#33475b",
+                                      fg="white", activebackground="#4a6380", activeforeground="white", padx=8)
+        self.today_button.pack(side="right", padx=4)
+        self.timeline_window = None
+        self.profile_button = tk.Button(top, text="Profile", command=self.open_profile, relief="flat", bg="#33475b",
+                                        fg="white", activebackground="#4a6380", activeforeground="white", padx=8)
+        self.profile_button.pack(side="right", padx=4)
+        self.profile_window = None
+        self.profile_log_path = None  # tests point this at a temporary log; default is the learning log
+        self.timeline_builder = None  # tests inject a builder; default replays today's candles (read-only)
         self.started = datetime.now(CHART_TZ)
         self.build = build_id()
         self.identity = tk.Label(top, text=self._identity_text(), font=("Segoe UI", 8), fg="#9fb0c2", bg="#1f2a36")
@@ -479,8 +490,19 @@ class CoachWindow:
         self.left = tk.Frame(self.active_row, bg=self.BG, width=640)
         self.left.pack(side="left", fill="both", expand=True)
         self.map_box = tk.Frame(self.active_row, bg=self.BG)  # shown from the first completed candle
-        tk.Label(self.map_box, text="MARKET MAP", anchor="w", font=("Segoe UI", 9, "bold"), fg=self.MUTED,
-                 bg=self.BG).pack(fill="x")
+        map_head = tk.Frame(self.map_box, bg=self.BG)
+        map_head.pack(fill="x")
+        tk.Label(map_head, text="MARKET MAP", anchor="w", font=("Segoe UI", 9, "bold"), fg=self.MUTED,
+                 bg=self.BG, pady=0).pack(side="left")
+        # Stage 2: historical BUY/SELL markers, off by default (not persisted)
+        self.show_signals = tk.BooleanVar(value=False)
+        self.signals_toggle = tk.Checkbutton(map_head, text="Show past signals", variable=self.show_signals,
+                                             command=self._toggle_signals, font=("Segoe UI", 8), fg=self.MUTED,
+                                             bg=self.BG, activebackground=self.BG, bd=0, pady=0,
+                                             highlightthickness=0)
+        self.signals_toggle.pack(side="right")
+        self.signals_status = tk.Label(map_head, anchor="e", font=("Segoe UI", 7), fg=self.MUTED, bg=self.BG, pady=0)
+        self.signals_status.pack(side="right", padx=(0, 4))
         self.map_canvas = tk.Canvas(self.map_box, width=MAP_WIDTH, height=MAP_HEIGHT, bg="white", highlightthickness=1,
                                     highlightbackground="#d5dbe1")
         self.map_canvas.pack()
@@ -493,6 +515,13 @@ class CoachWindow:
         self.inspector = None
         self.inspector_factory = None  # tests inject a factory; default opens the real (read-only) inspector
         self._inspect_open = None
+        from bots.xau_screenshot.coach.inspector import LIVE_LOG, HistoryCache
+
+        self.history_cache = HistoryCache()  # one read-only 340-candle history shared by markers and the inspector
+        self.signals_log_path = LIVE_LOG  # read only
+        self._signals = None
+        self._signals_pending = None  # the chart candle a running reconstruction is for
+        self._signals_results = queue.Queue()
         self.map_canvas.configure(cursor="hand2")
         self.map_canvas.bind("<Button-1>", self._on_map_click)
 
@@ -712,7 +741,36 @@ class CoachWindow:
         if i is not None:
             self.inspect_candle(self._chart.candles[i])
 
-    def inspect_candle(self, candle, wait: bool = False):
+    def open_profile(self):
+        """Phase 7: the learning profile from the learning log (read-only), in a separate window."""
+        from bots.xau_screenshot.coach.profile import LOG
+        from bots.xau_screenshot.coach.profile_view import ProfileWindow
+
+        if self.profile_window is not None and self.profile_window.top.winfo_exists():
+            self.profile_window.load()
+            self.profile_window.top.deiconify()
+            self.profile_window.top.lift()
+            return self.profile_window
+        self.profile_window = ProfileWindow(self.root, self.profile_log_path or LOG)
+        return self.profile_window
+
+    def open_timeline(self):
+        """Stage 3: today's candles in a separate read-only window; a row opens the Candle Inspector."""
+        from bots.xau_screenshot.coach.timeline_view import TimelineWindow
+
+        if self.timeline_window is not None and self.timeline_window.top.winfo_exists():
+            self.timeline_window.top.deiconify()
+            self.timeline_window.top.lift()
+            return self.timeline_window
+
+        def inspect(candle) -> None:
+            tl = self.timeline_window.timeline if self.timeline_window else None
+            self.inspect_candle(candle, history=tl.history if tl else None)
+
+        self.timeline_window = TimelineWindow(self.root, on_inspect=inspect, builder=self.timeline_builder)
+        return self.timeline_window
+
+    def inspect_candle(self, candle, wait: bool = False, history=None):
         self._inspect_open = candle.opened_at
         self._draw_inspect_highlight()
         if self.inspector is None or not self.inspector.top.winfo_exists():
@@ -721,9 +779,100 @@ class CoachWindow:
             else:
                 from bots.xau_screenshot.coach.inspector_view import CandleInspector
 
-                self.inspector = CandleInspector(self.root)
-        self.inspector.show_candle(candle, wait=wait)
+                self.inspector = CandleInspector(self.root, history_source=self.history_cache.get)
+        self.inspector.show_candle(candle, wait=wait, history=history)
         return self.inspector
+
+    # --- Stage 2: past-signal markers (replayed history; never the live decision) ----------------------------------
+
+    def _toggle_signals(self) -> None:
+        if self.show_signals.get():
+            self._refresh_signals()
+        else:
+            self.map_canvas.delete("past_signal")
+            self.signals_status.configure(text="")
+
+    def _current_last(self):
+        return self._chart.candles[-1].opened_at if self._chart is not None and self._chart.candles else None
+
+    def _refresh_signals(self) -> None:
+        """Markers belong to one chart (its newest candle). A new candle makes them stale: hide and recompute."""
+        if not self.show_signals.get():
+            return
+        last = self._current_last()
+        if last is None:
+            return
+        if self._signals is not None and self._signals.for_last == last:
+            self._draw_signal_markers()
+            return
+        self.map_canvas.delete("past_signal")
+        if self._signals_pending == last:
+            return
+        self._signals_pending = last
+        self.signals_status.configure(text="loading past signals…")
+        candles = list(self._chart.candles)
+
+        def work() -> None:
+            from bots.xau_screenshot.coach.inspector import past_signals
+
+            try:
+                result = past_signals(self.history_cache.get(), candles, self.signals_log_path)
+            except Exception as e:  # noqa: BLE001 — shown beside the toggle, never raised into the coach
+                result = e
+            self._signals_results.put((last, result))
+
+        threading.Thread(target=work, name="xau-past-signals", daemon=True).start()
+        self.root.after(100, self._poll_signals)
+
+    def _poll_signals(self) -> None:
+        try:
+            last, result = self._signals_results.get_nowait()
+        except queue.Empty:
+            self.root.after(100, self._poll_signals)
+            return
+        self._signals_pending = None
+        if last != self._current_last():  # computed for an older chart: never shown
+            self._refresh_signals()
+            return
+        if isinstance(result, Exception):
+            self._signals = None
+            self.signals_status.configure(text=f"past signals unavailable: {result}")
+            return
+        self._signals = result
+        self._draw_signal_markers()
+
+    def _draw_signal_markers(self) -> None:
+        self.map_canvas.delete("past_signal")
+        sig = self._signals
+        if not self.show_signals.get() or sig is None or sig.for_last != self._current_last():
+            return
+        index = {c.opened_at: i for i, c in enumerate(self._chart.candles)}
+        for opened_at, m in sig.markers.items():
+            i = index.get(opened_at)
+            if i is None:
+                continue
+            cx, y_high, y_low, top, bottom = candle_anchor(self._chart, MAP_WIDTH, MAP_HEIGHT, i)
+            x0, _, x1, _ = candle_box(self._chart, MAP_WIDTH, MAP_HEIGHT, i)
+            half = min(5.0, (x1 - x0) * 0.45)  # stays inside its own candle slot, so a click selects this candle
+            tags = ("past_signal", f"past_signal:{i}", f"past_{(m.replay or 'none').lower()}")
+            if m.replay == "BUY":
+                my = min(y_low + 22, bottom - 2)
+                self.map_canvas.create_polygon(cx - half, my, cx + half, my, cx, my - 8, fill="#1b8a3a", outline="white",
+                                               tags=tags)
+            elif m.replay == "SELL":
+                my = max(y_high - 22, top + 2)
+                self.map_canvas.create_polygon(cx - half, my, cx + half, my, cx, my + 8, fill="#c0392b", outline="white",
+                                               tags=tags)
+            if m.differs:  # the live coach logged something else for this candle
+                ty = max(y_high - 34, top + 6)
+                self.map_canvas.create_text(cx, ty, text="!", fill="#e67e22", font=("Segoe UI", 9, "bold"),
+                                            tags=("past_signal", f"past_signal:{i}", "past_differs"))
+        parts = [f"{sig.count('BUY')} ▲ BUY · {sig.count('SELL')} ▼ SELL replayed in {sig.replayed} candles"]
+        if sig.unavailable:
+            parts.append(f"{len(sig.unavailable)} not reconstructable")
+        if sig.discrepancies:
+            parts.append(f"{sig.discrepancies} ! differ from live log")
+        self.signals_status.configure(text=" · ".join(parts))
 
     def _draw_inspect_highlight(self) -> None:
         self.map_canvas.delete("inspect_highlight")
@@ -818,6 +967,7 @@ class CoachWindow:
         self._chart = view.chart
         draw_market_map(self.map_canvas, self._chart, MAP_WIDTH, MAP_HEIGHT)
         self._draw_inspect_highlight()
+        self._refresh_signals()
         self._battle = view.battle
         draw_battle(self.battle_canvas, self._battle, MAP_WIDTH, BATTLE_HEIGHT)
         self.header.configure(text=f"Completed candle {view.candle}   ·   next close {view.next_close}")
@@ -920,6 +1070,7 @@ class CoachWindow:
             self._chart = with_live(self._chart, note.live_price, note.live_ema)
             draw_market_map(self.map_canvas, self._chart, MAP_WIDTH, MAP_HEIGHT)
             self._draw_inspect_highlight()
+            self._draw_signal_markers()
         if self._battle is not None:
             self._battle = battle_with_live(self._battle, note.live_price, note.live_ema)
             draw_battle(self.battle_canvas, self._battle, MAP_WIDTH, BATTLE_HEIGHT)

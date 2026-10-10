@@ -119,6 +119,12 @@ class BacktestReportWindow:
         self.dashboard_tab, self.details_tab = dash, details
         self._build_dashboard(dash)
         self._build_details(details)
+        from bots.xau_screenshot.coach.trade_explorer_view import TradeExplorerPanel
+
+        trades = tk.Frame(self.views, bg=BG)
+        self.views.add(trades, text="Trades (explorer)")
+        self.trades_tab = trades
+        self.explorer = TradeExplorerPanel(trades, top, cache_dir=Path(reports_dir).parent)
         self.load()
 
     # --- layout --------------------------------------------------------------------------------------------------
@@ -337,6 +343,7 @@ class BacktestReportWindow:
         self.details.delete("1.0", "end")
         self.details.insert("1.0", report.modes[mode].text)
         self.details.configure(state="disabled")  # read-only; selection and copy still work
+        self.explorer.set_source(mode, report.modes[mode].csv_path, MODE_TITLES[mode])
 
     def toggle_validation(self) -> None:
         if self.validation_text.winfo_manager():

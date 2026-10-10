@@ -52,9 +52,9 @@ class History:
     gaps: tuple[tuple[datetime, int], ...]
 
 
-def fetch_history(now: datetime | None = None, get: Callable = _http_get) -> History:
+def fetch_history(now: datetime | None = None, get: Callable = _http_get, bars: int = HISTORY_BARS) -> History:
     now = now or datetime.now(CHART_TZ)
-    rows = fetch_rows("15", now - BAR * HISTORY_BARS, now, get=get, pause=0)
+    rows = fetch_rows("15", now - BAR * bars, now, get=get, pause=0)
     check, bars = parse_series(rows, 15)
     candles = [Candle(t, *v) for t, v in bars.items()]
     completed = tuple(c for c in candles if c.closes_at <= now)
@@ -112,6 +112,7 @@ def reconstruct(history: History, candle: Candle) -> Decision:
     window, next_open, why = _window(history, candle)
     if window is None:
         return Decision(candle, UNAVAILABLE, why)
+    candle = window[-1]  # the history's own candle (same open time): the facts shown are the replayed ones
     forming = Candle(candle.closes_at, next_open, next_open, next_open, next_open)
     ctx = build_context(CandleSeries(window, forming), candle.closes_at + DECISION_DELAY)
     return Decision(candle, EXACT, "Replayed with the existing six-rule engine on the 299 completed candles a live "
@@ -165,16 +166,22 @@ def _rows(candles) -> list[dict]:
              "low": str(c.low), "close": str(c.close)} for c in candles]
 
 
-def simulate_outcome(history: History, decision: Decision, get: Callable = _http_get) -> Outcome | None:
-    """None for WAIT (no trade). One-minute data is used only where it matches the 15-minute candles exactly."""
+def simulate_outcome(history: History, decision: Decision, get: Callable = _http_get,
+                     rows1: list[dict] | None = None) -> Outcome | None:
+    """None for WAIT (no trade). One-minute data is used only where it matches the 15-minute candles exactly.
+    `rows1`: one-minute rows already fetched (e.g. one request shared by a day's signals); else fetched here."""
     if decision.signal in (None, Signal.WAIT):
         return None
     entry_at = decision.candle.closes_at
     end = min(history.fetched_at.replace(second=0, microsecond=0), entry_at + timedelta(days=OUTCOME_MAX_DAYS))
-    try:
-        rows1 = fetch_rows("1", entry_at, end, get=get, pause=0)
-    except Exception as e:  # noqa: BLE001 — any fetch failure is reported, never turned into a result
-        return Outcome("unavailable", f"One-minute history could not be fetched ({e}).")
+    if rows1 is None:
+        try:
+            rows1 = fetch_rows("1", entry_at, end, get=get, pause=0)
+        except Exception as e:  # noqa: BLE001 — any fetch failure is reported, never turned into a result
+            return Outcome("unavailable", f"One-minute history could not be fetched ({e}).")
+    else:
+        lo, hi = entry_at.timestamp() * 1000, end.timestamp() * 1000
+        rows1 = [r for r in rows1 if not isinstance(r.get("time"), (int, float)) or lo <= r["time"] <= hi]
     later = [c for c in history.completed if c.opened_at >= entry_at]
     v, _, minutes = validate(_rows(later), rows1, as_of=history.fetched_at)
     verified = {t: b for t, b in minutes.items() if (t - timedelta(minutes=t.minute % 15)) in v.valid}
@@ -237,5 +244,99 @@ def inspect(candle: Candle, history: History, get: Callable = _http_get, log_pat
     gaps = sum(n for _, n in history.gaps)
     note = (f"History: {len(history.completed)} completed 15-minute candles requested at "
             f"{history.fetched_at:%H:%M:%S} (read-only); {gaps} missing, {len(history.bad)} failed validation.")
+    candle = decision.candle
     return Inspection(candle, completed_label(candle, with_date=True), decision, rules, live_records(candle, log_path),
                       outcome, note)
+
+
+# --- Stage 2: past-signal markers (approved 2026-10-10) ------------------------------------------------------------------
+
+
+class HistoryCache:
+    """One read-only 340-candle request shared by the markers and the Candle Inspector, renewed once a newer
+    15-minute candle has closed (so markers are never computed from a stale history)."""
+
+    def __init__(self, fetch: Callable[[datetime], History] | None = None,
+                 clock: Callable[[], datetime] | None = None) -> None:
+        import threading
+
+        self._fetch = fetch or (lambda now: fetch_history(now=now))
+        self._clock = clock or (lambda: datetime.now(CHART_TZ))
+        self._history: History | None = None
+        self._lock = threading.Lock()
+
+    @staticmethod
+    def _bar(t: datetime) -> datetime:
+        return t.replace(minute=t.minute - t.minute % 15, second=0, microsecond=0)
+
+    def get(self) -> History:
+        with self._lock:
+            now = self._clock()
+            if self._history is None or self._bar(now) > self._bar(self._history.fetched_at):
+                self._history = self._fetch(now)
+            return self._history
+
+
+def live_decisions(path: Path = LIVE_LOG) -> dict[datetime, str]:
+    """Candle open -> the live coach's last logged decision (read-only; malformed lines skipped)."""
+    out: dict[datetime, str] = {}
+    if not path.exists():
+        return out
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            row = json.loads(line)
+            out[datetime.fromisoformat(row["candle"])] = row["decision"]
+        except (json.JSONDecodeError, KeyError, TypeError, ValueError):
+            continue
+    return out
+
+
+@dataclass(frozen=True)
+class Marker:
+    opened_at: datetime
+    replay: str | None  # BUY / SELL / WAIT from the replay (None: not reconstructed)
+    live: str | None  # the live coach's logged decision, when one exists
+
+    @property
+    def differs(self) -> bool:
+        return self.live is not None and self.replay is not None and self.live != self.replay
+
+
+@dataclass
+class PastSignals:
+    for_last: datetime  # the chart's newest completed candle these markers were computed for
+    markers: dict[datetime, Marker]  # BUY/SELL replays, plus any candle whose live log differs from the replay
+    replayed: int
+    unavailable: list[tuple[datetime, str]]
+
+    def count(self, signal: str) -> int:
+        return sum(1 for m in self.markers.values() if m.replay == signal)
+
+    @property
+    def discrepancies(self) -> int:
+        return sum(1 for m in self.markers.values() if m.differs)
+
+
+def past_signals(history: History, candles, log_path: Path = LIVE_LOG) -> PastSignals:
+    """Replay every chart candle with the Stage 1 reconstruction. WAIT never becomes a marker; a candle that cannot
+    be reconstructed exactly (or whose history candle differs from the chart's) is listed, not guessed."""
+    by_open = {c.opened_at: c for c in history.completed}
+    live = live_decisions(log_path)
+    markers, unavailable, replayed = {}, [], 0
+    for c in candles:
+        h = by_open.get(c.opened_at)
+        if h is None:
+            unavailable.append((c.opened_at, "not in the requested history"))
+            continue
+        if (h.open, h.high, h.low, h.close) != (c.open, c.high, c.low, c.close):
+            unavailable.append((c.opened_at, "the history candle differs from the chart's candle"))
+            continue
+        d = reconstruct(history, h)
+        if d.status != EXACT:
+            unavailable.append((c.opened_at, d.reason))
+            continue
+        replayed += 1
+        m = Marker(c.opened_at, d.signal.value, live.get(c.opened_at))
+        if m.replay != "WAIT" or m.differs:
+            markers[c.opened_at] = m
+    return PastSignals(candles[-1].opened_at, markers, replayed, unavailable)

@@ -379,7 +379,7 @@ class FakeInspector:
         self.top = type("T", (), {"winfo_exists": lambda self: True})()
         self.shown = []
 
-    def show_candle(self, candle, wait=False):
+    def show_candle(self, candle, wait=False, history=None):
         self.shown.append(candle)
 
 
