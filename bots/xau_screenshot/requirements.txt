@@ -1,0 +1,8 @@
+# Install into the shared bots venv:
+#   bots\.venv\Scripts\pip install -r bots\xau_screenshot\requirements.txt
+anthropic==1.12.*
+pydantic==2.13.*
+python-dotenv==1.2.*
+pillow==12.3.*
+pywinauto==0.6.*
+pywin32==312
