@@ -61,5 +61,6 @@ env.*
 /bots/xau_screenshot/.env
 /storage/bot-captures/
 /storage/bot-coach/
+/storage/bot-backtest/
 /bots/**/__pycache__/
 /bots/**/.pytest_cache/

@@ -1,269 +1,159 @@
-# TRADEGENOME — SENIOR EMA COACH
-# PHASE 8: SENIOR COACH COCKPIT
-## DISCOVERY / DESIGN ONLY — NO CODE
-
-Project:
-
-`D:\laragon\www\tradegenome`
+# Opus Implementation Brief: Historical Candle Inspector — Stage 1
 
-Your task is to design the unified Senior Coach Cockpit by studying the existing implementation.
+**Project:** TradeGenome Senior EMA Coach  
+**Repository:** `D:\laragon\www\tradegenome`  
+**Documentation:** `docs/AiBot/`  
+**Scope:** Save the approved plan and implement Stage 1 only. Do not implement Stages 2–4.
 
-**This is a discovery and design task only. Do not implement anything.**
+## 1. Objective
 
-## 1. Read the existing roadmap first
+Allow the trader to click a completed candle on the existing Market Map and inspect:
 
-Read:
+1. What the six-rule engine decided at that historical candle.
+2. Why it generated BUY, SELL, or WAIT.
+3. What happened afterward, simulated under the existing historical trade-management rules when applicable.
+4. What the trader answered in the coach at that time, if a matching record exists.
 
-`docs/AiBot/SENIOR_EMA_COACH_ROADMAP.md`
+This is a read-only educational feature. It must never execute or modify a live order.
 
-Inspect the current implementation and tests, including:
+## 2. Save the plan first
 
-- `coach/context.py`
-- `coach/coach.py`
-- `coach/questions.py`
-- `coach/grading.py`
-- `coach/auto.py`
-- `coach/desktop.py`
-- `coach/psychology.py`
-- `coach/battle.py`
-- `coach/location.py`
-- Existing engine, diagnostics and market-data modules
-- All relevant desktop, coach, location, battle, psychology and market-state tests
-- Existing commands and the learning log format
+Create a suitable Markdown brief under `docs/AiBot/` documenting:
 
-Confirm the actual current state of Phases 1–7 from the repository. Do not rely solely on an earlier report.
+- The four-stage roadmap.
+- The approved Stage 1 scope.
+- Historical replay and data-integrity requirements.
+- The additional 340-candle history request.
+- The user-interface decisions below.
+- Testing and acceptance criteria.
+- Explicit approval gates for Stages 2–4.
 
-## 2. Permanent rules
+Inspect the existing documentation and naming conventions before choosing the filename. Do not overwrite unrelated documentation.
 
-These principles are non-negotiable:
+## 3. Approved UI decisions
 
-1. The existing six-rule engine remains authoritative.
-2. BUY/SELL/WAIT must not change.
-3. No seventh trading rule.
-4. No predictions or hindsight-based decisions.
-5. Completed-candle facts and live facts remain distinct.
-6. No new indicators or numerical thresholds without explicit approval.
-7. No order execution or broker credentials.
-8. No AI/API dependency.
-9. No second implementation of swing detection, EMA calculations or market structure.
-10. Existing Phase 1–6A behavior must remain unchanged.
-11. Keep the desktop window at or below 900px content height.
-12. Preserve the completed-candle popup, bring-to-front behavior, beep, live notifications and question flow.
-13. Keep the coach calm, clear and educational.
+### Inspector window
+- Open a separate, small Candle Inspector window when the user clicks a completed candle.
+- Keep the existing Senior EMA Coach cockpit, Market Map, CURRENT BATTLE strip, and approximately 900px cockpit layout unchanged.
+- Highlight the selected candle on the Market Map.
+- Clearly show the selected candle's timestamp and that the window is displaying a historical inspection, not a live signal.
 
-The popup/new-candle workflow was previously reported to have a regression and subsequent fix. Verify the current code and tests. Do not assume it works merely because an earlier report said so.
+### Historical signal markers
+- Do not implement past-signal markers in Stage 1.
+- Markers will be introduced in Stage 2, with a Show Past Signals toggle and hidden-by-default behaviour.
 
-## 3. Phase 8 purpose
+### Historical data
+- Use an additional read-only 15-minute candle request with 340 candles for historical replay, as recommended in the plan.
+- Keep the existing live fetch and live coaching behaviour unchanged.
+- Fetch one-minute history for the outcome only when the selected candle has a relevant simulated trade, unless suitable validated history is already cached.
+- Handle missing, incomplete, malformed, or unverified history without inventing a result.
 
-The cockpit should bring the existing capabilities together into one coherent Senior Coach interface.
+## 4. Historical decision inspector
 
-Existing capabilities to consider:
+For the selected completed candle, display:
 
-- Visual Market Map
-- Market State
-- EMA Journey
-- Candle Psychology
-- Battle Map / CURRENT BATTLE
-- Entry Location
-- BUY/SELL/WAIT
-- WATCH THIS
-- The graded question
-- The ungraded Enter / Skip decision on BUY/SELL signals
-- Live price/EMA updates
-- Completed-candle notifications
+- Candle timestamp and OHLC values.
+- EMA5 value and price/EMA relationship.
+- Market control.
+- Market structure and transition direction.
+- Room to the nearest opposing level.
+- Structural stop-loss level.
+- Each of the six rules, with its result and factual explanation.
+- The final historical BUY, SELL, or WAIT decision.
+- Market state and EMA phase where supported.
+- The source and reliability of the reconstructed decision.
 
-Do not assume all elements must be shown at once.
+Reuse the existing engine and backtest replay functionality wherever possible. Do not create new rules, thresholds, or alternative signal logic.
 
-Determine how to present the information so the user can quickly understand:
+Label the result as replayed. If the same candle has a corresponding live coaching record, show the original live decision alongside the replayed decision and flag any discrepancy.
 
-1. What the engine decided.
-2. Why it decided that.
-3. What the market structure currently shows.
-4. Where price is relative to EMA5 and the structural range.
-5. What the current candle demonstrated and did not demonstrate.
-6. Where the EMA journey stands.
-7. What single issue deserves attention.
-8. What question the user should answer.
+If the historical decision cannot be reproduced reliably, show an explicit unavailable or approximation status. Do not present an approximation as exact parity.
 
-The cockpit is a presentation layer. It must not become another analysis engine.
+## 5. Historical correctness and look-ahead prevention
 
-## 4. Inspect the existing desktop before proposing a redesign
+The inspector must use only information that would have been available at the selected candle's decision time.
 
-Document the actual current interface:
+In particular:
 
-- Window dimensions
-- Left/right panel responsibilities
-- Canvas dimensions
-- Existing content and vertical space
-- Font sizes and spacing
-- Current layout constraints
-- Which elements are updated by completed-candle analysis
-- Which elements update during live checks
-- Question/answer and grading flow
-- How unanswered questions are handled
-- Popup and sound behavior
+- Never use future candles to establish the historical decision.
+- Respect the existing swing confirmation requirement of two candles on each side. A swing cannot be treated as known until its required confirmation candles have closed.
+- Verify the replay's candle window and warm-up history against the live engine.
+- Preserve the existing six-rule decision logic.
+- The 340-candle request must be read-only and must not alter the existing live fetch.
+- Do not silently substitute future-confirmed swing points or later market information into an earlier decision.
 
-Identify duplication, visual clutter and information that can be consolidated without removing functionality.
+The existing replay reportedly matched 16 of 16 recorded live decisions. Treat this as useful evidence, not a guarantee that every historical case will match. Add appropriate tests.
 
-Do not invent a new layout based on assumptions.
+## 6. Historical outcome simulation
 
-## 5. Required design options
+For a historical BUY or SELL signal, display the outcome only when sufficient validated one-minute history exists.
 
-Propose two layouts:
+Reuse the existing simulator and trade-management rules. Do not change their assumptions.
 
-### Option A — Minimal change
+Show, where available:
 
-Preserve the existing structure and consolidate wording/spacing where appropriate.
+- Entry time and entry price.
+- Stop-loss and booking milestones.
+- Partial bookings and stop movements.
+- Exit time, exit reason, and gross result in pips.
+- Maximum favourable and adverse excursion if already supported.
+- Whether the outcome is completed, still open/unknown, or unavailable because of data limitations.
 
-### Option B — Unified cockpit
+Label all outcomes as historical simulations, not actual executed trades.
 
-Organize the existing components into a clearer hierarchy, while preserving the same functionality and the 900px maximum.
+Explicitly warn that the order of events inside a one-minute candle is unknown when stop and target are both touched. Preserve the simulator's existing conservative handling and disclose the ambiguity.
 
-For each option, describe:
+For WAIT decisions, show the blocking rules and do not invent a trade outcome.
 
-- Information hierarchy
-- Component placement
-- Vertical space usage
-- Completed versus live information
-- How the decision and WATCH THIS stand out
-- How the question and buttons remain accessible
-- Advantages and disadvantages
-- Risks to existing behavior
+## 7. Trader's recorded answer
 
-Recommend one option and explain why.
+Read `storage/bot-coach/attempts.jsonl` without modifying it.
 
-Do not generate screenshots or modify UI files during discovery.
+If a matching record exists, show the original question/answer, decision, and recorded reasoning where available. If no matching record exists, state that no recorded answer was found.
 
-## 6. Completed-candle versus live updates
+Do not manufacture an answer or infer the trader's reasoning.
 
-Specify exactly which fields are frozen after a candle completes and which fields can change during a live check.
+## 8. Strict isolation requirements
 
-A live update must not silently rewrite completed-candle analysis.
+- Do not modify the six-rule engine or BUY/SELL/WAIT decisions.
+- Do not alter the live coaching question flow, popup behaviour, or current live marker.
+- Do not change `attempts.jsonl` or `auto_state.json`.
+- Do not place or modify orders.
+- Do not change existing backtest assumptions or historical results.
+- Do not add AI APIs, paid dependencies, databases, schedulers, or background services.
+- Keep the feature within the existing Python/Tkinter architecture.
+- Do not commit changes unless explicitly instructed.
 
-The design must preserve:
+## 9. Tests and acceptance criteria
 
-- Completed candle timestamp and OHLC facts
-- Engine decision for that completed candle
-- Six-rule evaluation
-- Market State
-- EMA Journey
-- Candle Psychology
-- Battle Map completed state
-- Entry Location facts based on that completed response
+Add tests for:
 
-Live price, live EMA5 and explicitly live distance/notification fields may update according to the existing behavior.
+1. Clicking a candle selects the correct candle and timestamp.
+2. The selected candle is visually highlighted.
+3. Historical decisions match the existing engine when the same complete input history is supplied.
+4. Historical inspection does not use future information.
+5. Swing confirmation timing is respected.
+6. Missing or insufficient history is handled explicitly.
+7. BUY, SELL, and WAIT inspections display the appropriate information.
+8. Trade outcomes use the existing simulator without changing its assumptions.
+9. Matching live coaching records are shown accurately; missing records are handled.
+10. Inspecting a candle does not change the live decision, question flow, or learning log.
+11. The cockpit dimensions and existing Market Map remain intact.
 
-If the current implementation differs from these expectations, report the discrepancy. Do not fix it in this task.
+Run the complete test suite and report exact pass/fail/skip counts. Inspect the diff for unintended changes.
 
-## 7. Entry Location and question flow
+## 10. Delivery and approval gates
 
-Phase 6A is implemented; Phase 7 is not.
+After Stage 1, report:
 
-The cockpit must preserve:
+- The documentation file created.
+- Files changed and created.
+- A screenshot or clear description of the Candle Inspector.
+- How historical data is fetched and validated.
+- Replay parity results and known limitations.
+- Test counts and any failures.
+- Confirmation that live coaching and learning logs remain unchanged.
 
-- Entry Location for BUY/SELL only
-- WAIT message when entry location does not apply
-- The approved teaching sentence
-- The existing graded rule question
-- The ungraded Enter / Skip — location / Skip — other decision
-- Optional reasoning and the existing bias check
-- Append-only learning log behavior
+**Stop after Stage 1.**
 
-Do not build the personal learning profile or invent learning claims.
-
-## 8. Popup and operational reliability
-
-Investigate:
-
-- Completed-candle detection
-- Candle timestamp semantics
-- Next-close display
-- Bring-to-front behavior
-- Sound notification
-- Error handling in the event loop
-- Automatic handling of unanswered questions
-- Clean shutdown
-- Live notification behavior
-
-In particular, verify that the displayed next-close time follows the actual candle timestamp convention and the 15-minute interval.
-
-Report any discovered defects as findings only. Do not repair them in this phase.
-
-## 9. Design-only test plan
-
-Propose tests for:
-
-- All existing components remain represented or intentionally consolidated.
-- BUY/SELL/WAIT and all six rules remain unchanged.
-- Completed-candle data stays frozen during live updates.
-- Live fields update independently.
-- Entry Location and all three ungraded decision choices remain available.
-- The graded question remains unchanged.
-- Existing learning records remain readable.
-- No duplicate market-analysis implementation.
-- Window content stays within 900px.
-- Popup, sound and bring-to-front behavior remain operational.
-- Correct timestamp and next-close display.
-- No prediction, new threshold or new trading rule.
-
-Do not run tests that modify project state unnecessarily. No code is being changed.
-
-## 10. Phase 9 and Phase 10
-
-Do not implement or design detailed feature lists for these phases yet.
-
-For Phase 9, record only that each future capability must have a clear user need, scope, cost, privacy review and explicit approval.
-
-For Phase 10, record the dependency on Phase 7's genuine learning evidence and deterministic measurements. Adaptive teaching must never alter the six-rule engine.
-
-Neither phase is authorized for implementation.
-
-## 11. Required report
-
-Return exactly these sections:
-
-A. Verified repository state by phase
-
-B. Current desktop architecture
-
-C. Existing UI problems and duplication
-
-D. Option A — Minimal change
-
-E. Option B — Unified cockpit
-
-F. Comparison and recommendation
-
-G. Completed versus live update contract
-
-H. Question and learning-log contract
-
-I. Popup, timestamp and operational findings
-
-J. Proposed implementation files
-
-K. Proposed deterministic test plan
-
-L. Risks and unresolved questions
-
-M. Explicit exclusions
-
-N. Final recommendation and implementation sequence
-
-For every finding, distinguish verified code behavior from assumptions.
-
-If the repository does not support a claim, say so.
-
-## 12. Strict stopping rules
-
-- Do not write code.
-- Do not modify files.
-- Do not modify the roadmap.
-- Do not change the engine or any existing phase.
-- Do not implement Phase 7.
-- Do not begin Phase 9 or Phase 10.
-- Do not commit anything.
-
-Finish with:
-
-**PHASE 8 DISCOVERY / DESIGN COMPLETE — WAITING FOR APPROVAL.**
+Do not implement Stage 2 historical signal markers, Stage 3 today's timeline, or Stage 4 the Backtest trade explorer until the user separately reviews and approves the completed Stage 1 implementation.

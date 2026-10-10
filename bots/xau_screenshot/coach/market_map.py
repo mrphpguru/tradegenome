@@ -303,3 +303,25 @@ def draw_market_map(canvas, chart: MarketMap | None, width: int, height: int) ->
                        fill=COLOURS["room_ref"], font=("Segoe UI", 8), tags=("axis",))
     canvas.create_text(frame.left, frame.plot_bottom + 24, anchor="nw", text=chart.room_label, fill=COLOURS["text"],
                        font=("Segoe UI", 9), tags=("room",))
+
+
+# --- Candle Inspector helpers (same slot geometry as draw_market_map; drawing itself unchanged) --------------------
+
+
+def candle_index_at(chart: MarketMap | None, width: int, x_px: float) -> int | None:
+    """Index of the completed candle whose slot contains x (the forming slot and the label margin -> None)."""
+    if chart is None or not chart.candles:
+        return None
+    frame = Frame(width, 1)
+    slot = (frame.plot_right - frame.left) / (len(chart.candles) + 1)
+    if not frame.left <= x_px < frame.left + slot * len(chart.candles):
+        return None
+    return int((x_px - frame.left) // slot)
+
+
+def candle_box(chart: MarketMap, width: int, height: int, i: int) -> tuple[float, float, float, float]:
+    """Canvas rectangle marking candle i: its slot, the full plot height (visible even for a tiny candle)."""
+    frame = Frame(width, height)
+    slot = (frame.plot_right - frame.left) / (len(chart.candles) + 1)
+    x0 = frame.left + slot * i
+    return x0, frame.top + 1, x0 + slot, frame.plot_bottom - 1

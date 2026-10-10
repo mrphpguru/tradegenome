@@ -29,7 +29,14 @@ from bots.xau_screenshot.coach.grading import Grade
 from bots.xau_screenshot.coach.journey import journey_lines
 from bots.xau_screenshot.coach.location import DECISIONS, NOT_APPLICABLE, build_location, teaching_line
 from bots.xau_screenshot.coach.psychology import candle_psychology
-from bots.xau_screenshot.coach.market_map import MarketMap, build_market_map, draw_market_map, with_live
+from bots.xau_screenshot.coach.market_map import (
+    MarketMap,
+    build_market_map,
+    candle_box,
+    candle_index_at,
+    draw_market_map,
+    with_live,
+)
 from bots.xau_screenshot.coach.questions import RuleQuestion
 from bots.xau_screenshot.config import CHART_TZ, DEFAULT_PIP_SIZE
 from bots.xau_screenshot.models import EmaPosition, MarketControl, RoomReason, RoomStatus, Signal, StructureState
@@ -451,6 +458,10 @@ class CoachWindow:
         self.copy_button = tk.Button(top, text="Copy", command=self.copy_to_clipboard, relief="flat", bg="#33475b",
                                      fg="white", activebackground="#4a6380", activeforeground="white", padx=8)
         self.copy_button.pack(side="right", padx=4)
+        self.backtest_button = tk.Button(top, text="Backtest", command=self.open_backtest, relief="flat", bg="#33475b",
+                                         fg="white", activebackground="#4a6380", activeforeground="white", padx=8)
+        self.backtest_button.pack(side="right", padx=4)
+        self.backtest_window = None
         self.started = datetime.now(CHART_TZ)
         self.build = build_id()
         self.identity = tk.Label(top, text=self._identity_text(), font=("Segoe UI", 8), fg="#9fb0c2", bg="#1f2a36")
@@ -458,7 +469,7 @@ class CoachWindow:
         root.bind_all("<Control-c>", self._ctrl_c)
         self.menu = tk.Menu(root, tearoff=0)
         self.menu.add_command(label="Copy all text", command=self.copy_to_clipboard)
-        root.bind_all("<Button-3>", lambda e: self.menu.tk_popup(e.x_root, e.y_root))
+        root.bind_all("<Button-3>", self._context_menu)
 
         self.status = tk.Label(root, anchor="w", fg=self.MUTED, bg=self.BG, font=("Segoe UI", 8), wraplength=600)
         self.status.pack(side="bottom", fill="x", padx=12, pady=4)
@@ -478,6 +489,12 @@ class CoachWindow:
         self.battle_canvas.pack()
         self._chart: MarketMap | None = None
         self._battle: Battle | None = None
+        # Historical Candle Inspector (Stage 1): click a completed candle on the map -> separate read-only window
+        self.inspector = None
+        self.inspector_factory = None  # tests inject a factory; default opens the real (read-only) inspector
+        self._inspect_open = None
+        self.map_canvas.configure(cursor="hand2")
+        self.map_canvas.bind("<Button-1>", self._on_map_click)
 
         self._build_action_bar()  # docked first, so it keeps its space in every state
 
@@ -672,10 +689,62 @@ class CoachWindow:
         status = self.status.cget("text")
         return "\n".join([*lines, *([f"Status: {status}"] if status else [])])
 
+    def _own(self, event) -> bool:
+        """Events from the coach window itself (not the Backtest Report window or a toast)."""
+        try:
+            return event.widget.winfo_toplevel() is self.root
+        except (AttributeError, KeyError):
+            return False
+
     def _ctrl_c(self, event) -> None:
-        if event.widget is self.reason:  # normal copy inside the reasoning box (its own Ctrl+C already ran)
+        if event.widget is self.reason or not self._own(event):  # normal copy in the reason box / report window
             return
         self.copy_to_clipboard()
+
+    def _context_menu(self, event) -> None:
+        if self._own(event):
+            self.menu.tk_popup(event.x_root, event.y_root)
+
+    # --- Historical Candle Inspector (read-only; never touches the live decision, question or log) ------------------
+
+    def _on_map_click(self, event) -> None:
+        i = candle_index_at(self._chart, MAP_WIDTH, event.x)
+        if i is not None:
+            self.inspect_candle(self._chart.candles[i])
+
+    def inspect_candle(self, candle, wait: bool = False):
+        self._inspect_open = candle.opened_at
+        self._draw_inspect_highlight()
+        if self.inspector is None or not self.inspector.top.winfo_exists():
+            if self.inspector_factory is not None:
+                self.inspector = self.inspector_factory(self.root)
+            else:
+                from bots.xau_screenshot.coach.inspector_view import CandleInspector
+
+                self.inspector = CandleInspector(self.root)
+        self.inspector.show_candle(candle, wait=wait)
+        return self.inspector
+
+    def _draw_inspect_highlight(self) -> None:
+        self.map_canvas.delete("inspect_highlight")
+        if self._chart is None or self._inspect_open is None:
+            return
+        index = {c.opened_at: i for i, c in enumerate(self._chart.candles)}.get(self._inspect_open)
+        if index is None:  # the inspected candle has scrolled off the map
+            return
+        self.map_canvas.create_rectangle(*candle_box(self._chart, MAP_WIDTH, MAP_HEIGHT, index), outline="#f39c12", dash=(4, 2),
+                                         width=2, tags=("inspect_highlight",))
+
+    def open_backtest(self):
+        """The historical Backtest Report (separate window; reads report files only)."""
+        from bots.xau_screenshot.coach.backtest_view import BacktestReportWindow
+
+        if self.backtest_window is not None and self.backtest_window.top.winfo_exists():
+            self.backtest_window.top.deiconify()
+            self.backtest_window.top.lift()
+            return self.backtest_window
+        self.backtest_window = BacktestReportWindow(self.root)
+        return self.backtest_window
 
     def copy_to_clipboard(self) -> str:
         text = self.copy_text()
@@ -748,6 +817,7 @@ class CoachWindow:
             self.map_box.pack(side="right", fill="y", padx=(0, 10), pady=8)
         self._chart = view.chart
         draw_market_map(self.map_canvas, self._chart, MAP_WIDTH, MAP_HEIGHT)
+        self._draw_inspect_highlight()
         self._battle = view.battle
         draw_battle(self.battle_canvas, self._battle, MAP_WIDTH, BATTLE_HEIGHT)
         self.header.configure(text=f"Completed candle {view.candle}   ·   next close {view.next_close}")
@@ -849,6 +919,7 @@ class CoachWindow:
         if self._chart is not None:
             self._chart = with_live(self._chart, note.live_price, note.live_ema)
             draw_market_map(self.map_canvas, self._chart, MAP_WIDTH, MAP_HEIGHT)
+            self._draw_inspect_highlight()
         if self._battle is not None:
             self._battle = battle_with_live(self._battle, note.live_price, note.live_ema)
             draw_battle(self.battle_canvas, self._battle, MAP_WIDTH, BATTLE_HEIGHT)
