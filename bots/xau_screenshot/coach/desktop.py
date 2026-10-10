@@ -1,0 +1,944 @@
+"""Desktop coach window (tkinter, stdlib) around the V2 auto loop. Read-only: shows and grades; never trades.
+
+The V2 loop runs unchanged on a worker thread; this module only presents what it produces.
+Every sentence here is built from the engine's evaluation; nothing in this module can change BUY/SELL/WAIT.
+"""
+from __future__ import annotations
+
+import queue
+import threading
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from decimal import Decimal
+from pathlib import Path
+
+from bots.xau_screenshot.coach.auto import AutoOptions, run_auto
+from bots.xau_screenshot.coach.coach import _STRUCTURE, _p, coach_summary
+from bots.xau_screenshot.coach.context import (
+    RULE_NAMES,
+    CoachContext,
+    MarketState,
+    completed_label,
+    next_close,
+    rule_failures,
+)
+from bots.xau_screenshot.coach.battle import Battle, build_battle, draw_battle
+from bots.xau_screenshot.coach.battle import with_live as battle_with_live
+from bots.xau_screenshot.coach.grading import Grade
+from bots.xau_screenshot.coach.journey import journey_lines
+from bots.xau_screenshot.coach.location import DECISIONS, NOT_APPLICABLE, build_location, teaching_line
+from bots.xau_screenshot.coach.psychology import candle_psychology
+from bots.xau_screenshot.coach.market_map import MarketMap, build_market_map, draw_market_map, with_live
+from bots.xau_screenshot.coach.questions import RuleQuestion
+from bots.xau_screenshot.config import CHART_TZ, DEFAULT_PIP_SIZE
+from bots.xau_screenshot.models import EmaPosition, MarketControl, RoomReason, RoomStatus, Signal, StructureState
+
+DECISION_COLOURS = {"BUY": "#1b8a3a", "SELL": "#c0392b", "WAIT": "#5d6d7e"}
+TOAST_SECONDS = 10
+
+TITLE = "🧠 SENIOR EMA COACH"
+INSTRUMENT = "XAU-USDT | 15M"
+WAITING_HEADLINE = "WAITING FOR NEXT CANDLE"
+WATCHING = ("Market control", "5 EMA", "Structure", "Room")
+WAITING_LINE = "No decision yet. Let the candle close."
+# Completed-candle rules first (fixed until the next close), the live rule last.
+WATCH_PRIORITY = (1, 4, 3, 5, 6, 2)
+LIVE_ROW = 2  # index of the live Price vs EMA row in the seeing panel
+MAP_WIDTH, MAP_HEIGHT = 440, 575
+BATTLE_HEIGHT = 205  # MAP_HEIGHT + BATTLE_HEIGHT = the Phase 1-4 map column height (780)
+CANDLE_FONT = ("Segoe UI", 8)
+REASON_HINT = "Optional: why? (observable evidence)"
+CANDLE_WIDTH = 616  # usable width of the CANDLE row (pixels); each line must fit without wrapping
+# Phase 8 B1 cockpit
+LIVE_BG, LIVE_CHANGED_BG, ACTION_BG = "#eaf2f8", "#fdebd0", "#eef2f6"
+GRID = {0: (0, 0), 2: (0, 1), 3: (0, 2), 1: (1, 0), 4: (1, 1), 5: (1, 2)}  # seeing row -> (row, col), rules 1-6
+RULE_OF_ROW = {0: 1, 2: 2, 3: 3, 1: 4, 4: 5, 5: 6}
+RULE_ORDER = (0, 2, 3, 1, 4, 5, 6)  # seeing rows in rule order 1-6, then Phase / Context
+TABS = ("EMA Journey", "What changed", "Notes")
+NO_QUESTION = "The question appears when the next candle closes."
+NO_NOTES = "No live check for this candle yet."
+INLINE_WRAP = 520  # text width beside an inline section heading
+
+
+def build_id() -> str:
+    """Newest change time of the coach's source files, to tell a stale running window from the code on disk."""
+    package = Path(__file__).resolve().parents[1]
+    newest = max((f.stat().st_mtime for f in package.rglob("*.py") if "tests" not in f.parts), default=0.0)
+    return f"{datetime.fromtimestamp(newest, CHART_TZ):%m-%d %H:%M}"
+
+
+# --- View model (pure, testable without a display) -----------------------------------------------
+
+
+@dataclass(frozen=True)
+class RuleRow:
+    number: int
+    name: str
+    value: str
+    ok: bool | None  # None = cannot be judged (no side while market control is UNCLEAR)
+
+
+@dataclass(frozen=True)
+class SeeingRow:
+    label: str
+    value: str
+    ok: bool | None
+    live: bool = False
+
+
+@dataclass(frozen=True)
+class CoachView:
+    candle: str
+    live: str
+    decision: str
+    colour: str
+    rules: tuple[RuleRow, ...]
+    room: str
+    sl: str
+    phase: str
+    context: str
+    changes: tuple[str, ...]
+    coach: str
+    question: str | None
+    seeing: tuple[SeeingRow, ...] = ()
+    senior: tuple[str, ...] = ()
+    watch: str = ""
+    next_close: str = ""
+    market_state: str = ""
+    journey: tuple[str, ...] = ()
+    psychology: tuple[str, ...] = ()
+    chart: MarketMap | None = None
+    battle: Battle | None = None
+    entry: tuple[str, ...] = ()  # Phase 6A: 3 card lines for BUY/SELL, or the single "does not apply" line
+    signal: bool = False
+    as_of: str = ""  # analysis fetch time (HH:MM:SS): when this view's live values were taken
+
+
+def _room_text(ctx: CoachContext) -> str:
+    e = ctx.evaluation
+    if e.room_reason is RoomReason.OPPOSING_LEVEL and e.room_pips is not None:
+        return f"{e.room.value} ({_p(e.room_pips, '0.1')} pips)"
+    if e.room_reason in (RoomReason.BREAKOUT_NO_RESISTANCE, RoomReason.BREAKDOWN_NO_SUPPORT):
+        return f"{e.room.value} ({e.room_reason.value})"
+    return e.room.value
+
+
+def _side(ctx: CoachContext) -> str | None:
+    control = ctx.evaluation.control
+    if control is MarketControl.BUYERS:
+        return "bullish"
+    if control is MarketControl.SELLERS:
+        return "bearish"
+    return None
+
+
+def _structure_side(ctx: CoachContext) -> str | None:
+    e = ctx.evaluation
+    if e.structure is StructureState.HH_HL:
+        return "bullish"
+    if e.structure is StructureState.LH_LL:
+        return "bearish"
+    if e.structure is StructureState.TRANSITION and e.transition_direction.value != "UNCLEAR":
+        return e.transition_direction.value.lower()
+    return None
+
+
+def _live_gap_pips(ctx: CoachContext) -> Decimal | None:
+    snap = ctx.diagnostics.snapshot
+    if snap.live_price is None or snap.live_ema is None:
+        return None
+    return abs(snap.live_price - snap.live_ema) / DEFAULT_PIP_SIZE
+
+
+def _live_value(ctx: CoachContext) -> str:
+    snap = ctx.diagnostics.snapshot
+    return f"{ctx.evaluation.price_vs_ema.value}  ({snap.live_price} vs {_p(snap.live_ema)})"
+
+
+def senior_lines(ctx: CoachContext) -> tuple[str, ...]:
+    """One or two calm, evidence-based sentences. Descriptive only; the decision is the engine's."""
+    e, d = ctx.evaluation, ctx.diagnostics
+    side = _side(ctx)
+    failing = [n for n, _ in rule_failures(e)]
+
+    if e.signal in (Signal.BUY, Signal.SELL):
+        return (f"All six rules currently support the {side} side.", teaching_line(e.signal))  # Phase 6A
+
+    if failing == [2]:
+        where = e.price_vs_ema.value.lower()
+        return (f"The completed candle supports the {side} side, but live price is {where} EMA5 right now.",
+                "Rule 2 is the only rule failing, and it is a live condition: let price show acceptance first.")
+
+    if ctx.market_state is MarketState.SIDEWAYS:
+        return ("Swing highs and lows disagree and the close is inside both; neither side has structural commitment.",
+                "This is observation time, not decision time.")
+
+    if side is None:
+        pos = "n/a" if d.close_position is None else f"{int(d.close_position * 100)}%"
+        return f"Neither side controlled the completed candle; it closed at {pos} of its range.", "No control, no decision."
+
+    sellers_or_buyers = "Sellers" if side == "bearish" else "Buyers"
+    candle_word = "bearish" if side == "bearish" else "bullish"
+    if 4 in failing:
+        return (f"{sellers_or_buyers} are appearing, but structure has not turned {side}.",
+                f"One {candle_word} candle is not enough to change the structural side.")
+    if 3 in failing:
+        other = "above" if side == "bearish" else "below"
+        return (f"{sellers_or_buyers} controlled the candle, but it still closed {other} EMA5.",
+                f"The close has not accepted the {side} side of the 5 EMA yet.")
+    if 5 in failing:
+        if e.room is RoomStatus.NO and d.room_level is not None:
+            return (f"The {side} rules line up, but the opposing level at {d.room_level} is only "
+                    f"{_p(e.room_pips, '0.1')} pips from the close.", "Room comes before entry.")
+        return (f"The {side} rules line up, but room to the opposing level cannot be measured.",
+                "Without measured room there is no setup.")
+    if 6 in failing:
+        swing = "swing low" if side == "bullish" else "swing high"
+        return (f"The {side} rules line up, but there is no valid structural {swing} for the stop.",
+                "No structural stop, no setup.")
+    return (" ".join(coach_summary(ctx)),)
+
+
+def watch_this(ctx: CoachContext) -> str:
+    """The single most important thing to watch: the first failing rule, or the live rule when all pass."""
+    e = ctx.evaluation
+    snap = ctx.diagnostics.snapshot
+    if e.signal in (Signal.BUY, Signal.SELL):
+        gap = _live_gap_pips(ctx)
+        gap_text = "" if gap is None else f", {_p(gap, '0.1')} pips from it"
+        return (f"Rule 2 — live price {snap.live_price} vs EMA5 {_p(snap.live_ema)}{gap_text}. "
+                "It is the only rule that can change before the next close.")
+    failures = dict(rule_failures(e))
+    for n in WATCH_PRIORITY:
+        if n in failures:
+            return f"Rule {n} — {RULE_NAMES[n]}: {failures[n]}."
+    return ctx.changes[0] if ctx.changes else ""
+
+
+def build_view(ctx: CoachContext, question: RuleQuestion | None) -> CoachView:
+    d, e = ctx.diagnostics, ctx.evaluation
+    snap = d.snapshot
+    failing = {n for n, _ in rule_failures(e)}
+    side_known = e.control is not MarketControl.UNCLEAR
+    structure = _STRUCTURE[e.structure] + (f" ({e.transition_direction.value})" if e.structure is StructureState.TRANSITION else "")
+    values = {
+        1: e.control.value,
+        2: f"live {e.price_vs_ema.value}",
+        3: f"close {e.close_vs_ema.value}",
+        4: structure,
+        5: _room_text(ctx),
+        6: _p(e.structural_sl) if e.structural_sl is not None else "UNCLEAR",
+    }
+    rows = tuple(RuleRow(n, RULE_NAMES[n], values[n], False if n in failing else (True if side_known else None))
+                 for n in range(1, 7))
+    ok = {r.number: r.ok for r in rows}
+    seeing = (
+        SeeingRow("Control", e.control.value, ok[1]),
+        SeeingRow("Structure", structure, ok[4]),
+        SeeingRow("Price vs EMA", _live_value(ctx), ok[2], live=True),
+        SeeingRow("Close vs EMA", f"{e.close_vs_ema.value}  ({d.latest.close if d.latest else 'n/a'} vs {_p(snap.completed_ema)})", ok[3]),
+        SeeingRow("Room", _room_text(ctx), ok[5]),
+        SeeingRow("SL", values[6], ok[6]),
+        SeeingRow("Phase / Context", f"{ctx.phase.value} / {ctx.structure_context.value}", None),
+    )
+    following = f"{next_close(d.latest):%H:%M}" if d.latest else ""
+    return CoachView(
+        candle=completed_label(d.latest, with_date=True) if d.latest else "n/a",
+        live=f"{snap.live_price if snap.live_price is not None else 'n/a'}  |  EMA5 {_p(snap.live_ema)}",
+        decision=e.signal.value,
+        colour=DECISION_COLOURS[e.signal.value],
+        rules=rows,
+        room=_room_text(ctx),
+        sl=values[6],
+        phase=ctx.phase.value,
+        context=ctx.structure_context.value,
+        changes=tuple(ctx.changes),
+        coach=" ".join(coach_summary(ctx)),
+        question=question.prompt if question else None,
+        seeing=seeing,
+        senior=senior_lines(ctx),
+        watch=watch_this(ctx),
+        next_close=following,
+        market_state=ctx.market_state_line,
+        journey=journey_lines(ctx),
+        psychology=(psych.desktop_lines() if (psych := candle_psychology(ctx)) else ()),
+        chart=build_market_map(ctx),
+        battle=build_battle(ctx),
+        entry=(("ENTRY LOCATION · " + (loc := build_location(ctx)).desktop_lines()[0], *loc.desktop_lines()[1:])
+               if ctx.evaluation.signal is not Signal.WAIT else (f"ENTRY LOCATION · {NOT_APPLICABLE}",)),
+        signal=ctx.evaluation.signal is not Signal.WAIT,
+        as_of=f"{ctx.as_of:%H:%M:%S}" if ctx.as_of else "n/a",
+    )
+
+
+@dataclass(frozen=True)
+class LiveNote:
+    title: str
+    body: str
+    changed: bool
+    senior: str = ""
+    decision: str = ""
+    previous_decision: str = ""
+    live_value: str = ""
+    live_ok: bool | None = None
+    senior_now: tuple[str, ...] = ()
+    watch_now: str = ""
+    live_price: Decimal | None = None
+    live_ema: Decimal | None = None
+    checked_at: datetime | None = None
+
+
+def live_note(before: CoachContext, after: CoachContext, at: datetime) -> LiveNote:
+    a, b = after.evaluation, before.evaluation
+    snap = after.diagnostics.snapshot
+    crossed = a.price_vs_ema is not b.price_vs_ema
+    decided = a.signal is not b.signal
+    changed = crossed or decided
+    body = f"Live {snap.live_price} vs EMA5 {_p(snap.live_ema)}: {a.price_vs_ema.value}"
+    if decided:
+        title = f"Live {at:%H:%M:%S}: decision now {a.signal.value} (was {b.signal.value})"
+        if a.signal is Signal.WAIT and a.price_vs_ema in (EmaPosition.ABOVE, EmaPosition.BELOW):
+            body += f"\nRule 2 currently fails — live price is {a.price_vs_ema.value.lower()} EMA5."
+    elif crossed:
+        title = f"Live {at:%H:%M:%S}: EMA side changed, decision {a.signal.value}"
+    else:
+        title = f"Live {at:%H:%M:%S}: {a.signal.value} unchanged"
+
+    if changed:
+        lines = ["⚠ Senior:", "The completed candle hasn't changed."]
+        if crossed:
+            if a.signal is not Signal.WAIT:
+                rule2 = ", so Rule 2 is now satisfied"
+            elif 2 in {n for n, _ in rule_failures(a)}:
+                rule2 = ", so Rule 2 is now failing"
+            else:
+                rule2 = ""
+            lines.append(f"Live price crossed EMA5 (now {a.price_vs_ema.value.lower()}){rule2}.")
+        lines.append(f"Decision changed: {b.signal.value} → {a.signal.value}." if decided
+                     else f"Decision unchanged: {a.signal.value}.")
+    else:
+        lines = ["Senior:", f"Live check {at:%H:%M:%S}: nothing changed. Decision {a.signal.value}."]
+    if a.signal is not Signal.WAIT:
+        live_ok = True
+    elif 2 in {n for n, _ in rule_failures(a)}:
+        live_ok = False
+    else:
+        live_ok = None
+    return LiveNote(title, body, changed, "\n".join(lines), a.signal.value, b.signal.value, _live_value(after), live_ok,
+                    senior_lines(after), watch_this(after), snap.live_price, snap.live_ema, at)
+
+
+# --- Bridge between the worker thread (V2 loop) and the Tk thread ---------------------------------
+
+
+class Stopped(Exception):
+    pass
+
+
+class DesktopBridge:
+    """Implements the auto Presenter. Worker-side calls enqueue UI events; answers come back from the window."""
+
+    def __init__(self, clock: Callable[[], datetime] | None = None, close_delay: int = 20) -> None:
+        self.events: queue.Queue = queue.Queue()
+        self._answers: queue.Queue = queue.Queue()
+        self._decisions: queue.Queue = queue.Queue()
+        self._stop = threading.Event()
+        self._clock = clock
+        self._close_delay = close_delay
+        self._decided_at: datetime | None = None
+
+    def _deadline(self, ctx: CoachContext) -> datetime | None:
+        """An unanswered question must not block the next candle: give up when the next candle is due."""
+        if self._clock is None or ctx.diagnostics.latest is None:
+            return None
+        return ctx.diagnostics.latest.opened_at + timedelta(minutes=30, seconds=self._close_delay)
+
+    def _wait(self, q: queue.Queue, ctx: CoachContext):
+        deadline = self._deadline(ctx)
+        while True:
+            if self._stop.is_set():
+                raise Stopped
+            if deadline is not None and self._clock() >= deadline:
+                self.events.put(("message", "No answer before the next candle closed; skipped."))
+                return "skip"
+            try:
+                return q.get(timeout=0.2)
+            except queue.Empty:
+                continue
+
+    # worker side
+    def message(self, text: str) -> None:
+        self.events.put(("message", text))
+
+    def show_candle(self, ctx: CoachContext, question: RuleQuestion | None) -> None:
+        self.events.put(("candle", build_view(ctx, question)))
+
+    def get_answer(self, ctx: CoachContext, question: RuleQuestion) -> tuple[int | None, str] | None:
+        self.events.put(("await_answer", None))
+        answer = self._wait(self._answers, ctx)
+        return None if answer == "skip" else answer
+
+    def get_decision(self, ctx: CoachContext) -> tuple[str, str, datetime] | None:
+        """Phase 6A ungraded decision (BUY/SELL candles). May already have been clicked while the question was open;
+        the third item is the click time, so the log can tell which facts were on screen at that moment."""
+        self.events.put(("await_decision", None))
+        decision = self._wait(self._decisions, ctx)
+        self.events.put(("decision_done", None if decision == "skip" else decision))
+        return None if decision == "skip" else (*decision, self._decided_at)
+
+    def show_grade(self, grade: Grade) -> None:
+        self.events.put(("grade", grade))
+
+    def show_live(self, before: CoachContext, after: CoachContext, at: datetime) -> None:
+        self.events.put(("live", live_note(before, after, at)))
+
+    def sleep(self, seconds: float) -> None:
+        if self._stop.wait(max(0.0, seconds)):
+            raise Stopped
+
+    # window side
+    def submit(self, rule: int, text: str = "") -> None:
+        self._answers.put((rule, text.strip()))
+
+    def skip(self) -> None:
+        self._answers.put("skip")
+
+    def submit_decision(self, choice: str, text: str = "") -> None:
+        self._decided_at = self._clock() if self._clock is not None else datetime.now(CHART_TZ)
+        self._decisions.put((choice, text.strip()))
+
+    def stop(self) -> None:
+        self._stop.set()
+
+    @property
+    def stopped(self) -> bool:
+        return self._stop.is_set()
+
+
+# --- Window ----------------------------------------------------------------------------------------
+
+
+class CoachWindow:
+    """Phase 8 B1 cockpit. Left column, top to bottom: the completed-candle decision band (decision, Market State,
+    WATCH THIS), LIVE NOW, the completed-candle analysis (2x3 rules grid, CANDLE, SENIOR, ENTRY LOCATION), the detail
+    tabs (EMA Journey | What changed | Notes) and the docked action bar (question, rule buttons, decision, reason,
+    grade). Right column: Market Map + CURRENT BATTLE.
+
+    A live check never rewrites what the completed candle showed: it updates LIVE NOW, the live markers on the map
+    and battle strip, the Notes tab and the toast. Nothing here computes market facts; it only places the view.
+    """
+
+    BG = "#f7f9fb"
+    MUTED = "#5f6b76"
+    MARK = {True: ("✓", "#1b8a3a"), False: ("✗", "#c0392b"), None: ("–", "#8a949c")}
+
+    def __init__(self, root, bridge: DesktopBridge) -> None:
+        import tkinter as tk
+        from tkinter import ttk
+
+        self.tk = tk
+        self.root = root
+        self.bridge = bridge
+        root.title("Senior EMA Coach · XAU-USDT 15M · read-only, no orders")
+        root.geometry("1110x900")
+        root.configure(bg=self.BG)
+
+        top = tk.Frame(root, bg="#1f2a36")
+        top.pack(fill="x")
+        tk.Label(top, text=TITLE, font=("Segoe UI Emoji", 13, "bold"), fg="white", bg="#1f2a36").pack(side="left", padx=12, pady=8)
+        tk.Label(top, text=INSTRUMENT, font=("Segoe UI", 11), fg="#cfd8e3", bg="#1f2a36").pack(side="right", padx=12)
+        self.copy_button = tk.Button(top, text="Copy", command=self.copy_to_clipboard, relief="flat", bg="#33475b",
+                                     fg="white", activebackground="#4a6380", activeforeground="white", padx=8)
+        self.copy_button.pack(side="right", padx=4)
+        self.started = datetime.now(CHART_TZ)
+        self.build = build_id()
+        self.identity = tk.Label(top, text=self._identity_text(), font=("Segoe UI", 8), fg="#9fb0c2", bg="#1f2a36")
+        self.identity.pack(side="right", padx=8)
+        root.bind_all("<Control-c>", self._ctrl_c)
+        self.menu = tk.Menu(root, tearoff=0)
+        self.menu.add_command(label="Copy all text", command=self.copy_to_clipboard)
+        root.bind_all("<Button-3>", lambda e: self.menu.tk_popup(e.x_root, e.y_root))
+
+        self.status = tk.Label(root, anchor="w", fg=self.MUTED, bg=self.BG, font=("Segoe UI", 8), wraplength=600)
+        self.status.pack(side="bottom", fill="x", padx=12, pady=4)
+
+        self.active_row = tk.Frame(root, bg=self.BG)
+        self.active_row.pack(fill="both", expand=True)
+        self.left = tk.Frame(self.active_row, bg=self.BG, width=640)
+        self.left.pack(side="left", fill="both", expand=True)
+        self.map_box = tk.Frame(self.active_row, bg=self.BG)  # shown from the first completed candle
+        tk.Label(self.map_box, text="MARKET MAP", anchor="w", font=("Segoe UI", 9, "bold"), fg=self.MUTED,
+                 bg=self.BG).pack(fill="x")
+        self.map_canvas = tk.Canvas(self.map_box, width=MAP_WIDTH, height=MAP_HEIGHT, bg="white", highlightthickness=1,
+                                    highlightbackground="#d5dbe1")
+        self.map_canvas.pack()
+        self.battle_canvas = tk.Canvas(self.map_box, width=MAP_WIDTH, height=BATTLE_HEIGHT, bg="white",
+                                       highlightthickness=1, highlightbackground="#d5dbe1")
+        self.battle_canvas.pack()
+        self._chart: MarketMap | None = None
+        self._battle: Battle | None = None
+
+        self._build_action_bar()  # docked first, so it keeps its space in every state
+
+        self.waiting = tk.Frame(self.left, bg=self.BG)
+        tk.Label(self.waiting, text=WAITING_HEADLINE, font=("Segoe UI", 20, "bold"), bg=self.BG).pack(pady=(40, 16))
+        tk.Label(self.waiting, text="What I'm watching:", font=("Segoe UI", 11, "bold"), bg=self.BG).pack()
+        for item in WATCHING:
+            tk.Label(self.waiting, text=f"•  {item}", font=("Segoe UI", 11), bg=self.BG).pack()
+        tk.Label(self.waiting, text=WAITING_LINE, font=("Segoe UI", 11, "italic"), fg=self.MUTED, bg=self.BG).pack(pady=20)
+        self.waiting.pack(fill="both", expand=True)
+
+        self.active = tk.Frame(self.left, bg=self.BG)
+        # 1. decision band (completed candle)
+        self.header = tk.Label(self.active, anchor="w", font=("Segoe UI", 10), fg=self.MUTED, bg=self.BG)
+        self.header.pack(fill="x", padx=12, pady=(4, 0))
+        self.decision = tk.Label(self.active, font=("Segoe UI", 24, "bold"), fg="white", bg=DECISION_COLOURS["WAIT"])
+        self.decision.pack(fill="x", padx=12, pady=3)
+        self.state = tk.Label(self.active, anchor="w", font=("Segoe UI", 11, "bold"), fg="#1f2a36", bg=self.BG,
+                              wraplength=600, justify="left")
+        self.state.pack(fill="x", padx=12)
+        watch_row = self._inline_section(self.active, "WATCH THIS", pady=(3, 0))
+        self.watch = tk.Label(watch_row, anchor="w", justify="left", font=("Segoe UI", 10, "bold"), fg="#9a5b00",
+                              bg=self.BG, wraplength=INLINE_WRAP)
+        self.watch.pack(side="left", fill="x")
+
+        # 2. LIVE NOW (the only place live facts change)
+        self.live_frame = tk.Frame(self.active, bg=LIVE_BG)
+        self.live_frame.pack(fill="x", padx=12, pady=(5, 0))
+        self.live_line = tk.Label(self.live_frame, anchor="w", justify="left", font=("Segoe UI", 9, "bold"),
+                                  fg="#0b5394", bg=LIVE_BG, wraplength=600)
+        self.live_line.pack(fill="x", padx=6, pady=2)
+        self.live_now = tk.Label(self.live_frame, anchor="w", justify="left", font=("Segoe UI", 10, "bold"),
+                                 bg=LIVE_BG, wraplength=600)  # packed only when the live decision differs
+
+        # 3. completed-candle analysis
+        heading = tk.Frame(self.active, bg=self.BG)
+        heading.pack(fill="x", padx=12, pady=(5, 0))
+        tk.Label(heading, text="WHAT I'M SEEING", font=("Segoe UI", 9, "bold"), fg=self.MUTED,
+                 bg=self.BG).pack(side="left")
+        self.seeing_note = tk.Label(heading, anchor="w", font=("Segoe UI", 8), fg=self.MUTED, bg=self.BG)
+        self.seeing_note.pack(side="left", padx=(6, 0))
+        self.seeing = tk.Frame(self.active, bg=self.BG)
+        self.seeing.pack(fill="x", padx=12)
+        for column in range(3):
+            self.seeing.grid_columnconfigure(column, uniform="rules", weight=1)
+        self.seeing_rows = []
+        for i in range(7):  # same order as CoachView.seeing; placed in rule order 1 2 3 / 4 5 6, Phase/Context below
+            cell = tk.Frame(self.seeing, bg=self.BG)
+            cell.grid_columnconfigure(2, weight=1)  # a long value widens the label column, not the mark column
+            if i in GRID:
+                r, c = GRID[i]
+                cell.grid(row=r, column=c, sticky="nw", pady=(0, 2))
+                tk.Label(cell, text=str(RULE_OF_ROW[i]), font=("Segoe UI", 8), fg=self.MUTED, bg=self.BG, bd=0,
+                         padx=0, pady=0).grid(row=0, column=0, sticky="w")
+            else:
+                cell.grid(row=2, column=0, columnspan=3, sticky="w")
+            mark = tk.Label(cell, width=2, font=("Segoe UI", 10, "bold"), bg=self.BG, pady=0, bd=0)
+            label = tk.Label(cell, anchor="w", font=("Segoe UI", 9), bg=self.BG, pady=0, bd=0)
+            value = tk.Label(cell, anchor="w", font=("Consolas", 9), bg=self.BG, pady=0, bd=0)
+            mark.grid(row=0, column=1, sticky="w")
+            label.grid(row=0, column=2, sticky="w")
+            if i in GRID:
+                value.grid(row=1, column=1, columnspan=2, sticky="w")
+            else:
+                value.grid(row=0, column=3, sticky="w", padx=(6, 0))
+            self.seeing_rows.append((mark, label, value))
+        self.candle = tk.Label(self.active, anchor="w", justify="left", font=CANDLE_FONT, fg="#1f2a36", bg=self.BG)
+        self.candle.pack(fill="x", padx=12, pady=(3, 0))
+        senior_row = self._inline_section(self.active, "SENIOR")
+        self.senior = tk.Label(senior_row, anchor="w", justify="left", font=("Segoe UI", 10), bg=self.BG,
+                               wraplength=INLINE_WRAP)
+        self.senior.pack(side="left", fill="x")
+        self.entry = tk.Label(self.active, anchor="w", justify="left", font=CANDLE_FONT, fg="#1f2a36", bg=self.BG)
+        self.entry.pack(fill="x", padx=12, pady=(2, 0))
+        self.entry_note = tk.Label(self.active, anchor="w", font=CANDLE_FONT, fg=self.MUTED, bg=self.BG)  # signals only
+
+        # 4. detail tabs (EMA Journey is the default)
+        style = ttk.Style(root)
+        style.configure("Coach.TNotebook", background=self.BG, borderwidth=0)
+        style.configure("Coach.TNotebook.Tab", padding=(8, 1), font=("Segoe UI", 8))
+        self.tabs = ttk.Notebook(self.active, style="Coach.TNotebook")
+        self.tabs.pack(fill="both", expand=True, padx=12, pady=(5, 2))
+        self.tab_frames = {}
+        for name in TABS:
+            frame = tk.Frame(self.tabs, bg=self.BG)
+            self.tabs.add(frame, text=name)
+            self.tab_frames[name] = frame
+        journey_tab = self.tab_frames["EMA Journey"]
+        self.journey_title = tk.Label(journey_tab, anchor="w", font=("Segoe UI", 9, "bold"), fg=self.MUTED, bg=self.BG)
+        self.journey_title.pack(fill="x", padx=4, pady=(2, 0))
+        self.journey = tk.Label(journey_tab, anchor="w", justify="left", font=("Segoe UI", 8), bg=self.BG,
+                                wraplength=590)
+        self.journey.pack(fill="x", padx=4)
+        self.changes = tk.Label(self.tab_frames["What changed"], anchor="w", justify="left", font=("Segoe UI", 9),
+                                fg=self.MUTED, bg=self.BG, wraplength=590)
+        self.changes.pack(fill="x", padx=4, pady=2)
+        notes_tab = self.tab_frames["Notes"]
+        self.live_banner = tk.Label(notes_tab, anchor="w", justify="left", font=("Segoe UI", 8, "bold"), bg=self.BG,
+                                    wraplength=590)  # the live check's senior note (also in the toast)
+        self.live_banner.pack(fill="x", padx=4, pady=(2, 0))
+        self.notes = tk.Label(notes_tab, anchor="w", justify="left", font=("Segoe UI", 8), bg=self.BG,
+                              wraplength=590, text=NO_NOTES)
+        self.notes.pack(fill="x", padx=4, pady=(0, 2))
+
+    def _build_action_bar(self) -> None:
+        tk = self.tk
+        bar = tk.Frame(self.left, bg=ACTION_BG, highlightthickness=1, highlightbackground="#d5dbe1")
+        bar.pack(side="bottom", fill="x", padx=12, pady=(2, 4))
+        self.action = bar
+        tk.Label(bar, text="QUESTION", anchor="w", font=("Segoe UI", 9, "bold"), fg=self.MUTED,
+                 bg=ACTION_BG).pack(fill="x", padx=8, pady=(3, 0))
+        self.question = tk.Label(bar, anchor="w", justify="left", font=("Segoe UI", 10, "bold"), bg=ACTION_BG,
+                                 wraplength=590, text=NO_QUESTION)
+        self.question.pack(fill="x", padx=8)
+        self.rule_row = tk.Frame(bar, bg=ACTION_BG)
+        self.rule_row.pack(fill="x", padx=8, pady=2)
+        self.rule_buttons = []
+        for n in range(1, 7):
+            b = tk.Button(self.rule_row, text=f"Rule {n}", width=7, state="disabled",
+                          command=lambda n=n: self._answer(n))
+            b.grid(row=0, column=n - 1, padx=2)
+            self.rule_buttons.append(b)
+        self.skip_button = tk.Button(self.rule_row, text="Skip", width=6, state="disabled", command=self._skip)
+        self.skip_button.grid(row=0, column=6, padx=8)
+        # Phase 6A: ungraded "Your decision" row, shown on BUY/SELL candles only
+        self.decision_row = tk.Frame(bar, bg=ACTION_BG)
+        tk.Label(self.decision_row, text="Your decision (ungraded):", fg=self.MUTED, bg=ACTION_BG,
+                 font=("Segoe UI", 9)).grid(row=0, column=0, padx=(0, 6))
+        self.decision_buttons = {}
+        for col, (key, text) in enumerate(DECISIONS.items(), start=1):
+            b = tk.Button(self.decision_row, text=text, state="disabled", command=lambda k=key: self._decide(k))
+            b.grid(row=0, column=col, padx=2)
+            self.decision_buttons[key] = b
+        self.reason = tk.Entry(bar, fg=self.MUTED)
+        self.reason.insert(0, REASON_HINT)
+        self.reason.bind("<FocusIn>", self._clear_hint)
+        self.reason.pack(fill="x", padx=8, pady=2)
+        self._signal_candle = False
+        self.result = tk.Label(bar, anchor="w", justify="left", font=("Segoe UI", 9), bg=ACTION_BG, wraplength=590)
+        self.result.pack(fill="x", padx=8, pady=(0, 3))
+
+    # --- identity (which code this window runs) -------------------------------------------------------------
+
+    def _identity_text(self, on_disk: str | None = None) -> str:
+        text = f"started {self.started:%H:%M:%S} · build {self.build}"
+        return text if on_disk in (None, self.build) else f"{text} · newer code on disk ({on_disk}): restart"
+
+    def _check_build(self) -> None:
+        on_disk = build_id()
+        self.identity.configure(text=self._identity_text(on_disk), fg="#9fb0c2" if on_disk == self.build else "#f5b041")
+
+    # --- copy (read-only: the window's current text, nothing recomputed) -------------------------------------
+
+    @staticmethod
+    def _texts(widget) -> list[str]:
+        return [c.cget("text") for c in widget.pack_slaves() if c.winfo_class() == "Label" and c.cget("text")]
+
+    @staticmethod
+    def _shown(*labels) -> list[str]:
+        return [w.cget("text") for w in labels if w.winfo_manager() and w.cget("text")]
+
+    @staticmethod
+    def _canvas_texts(canvas, tags: tuple[str, ...]) -> list[str]:
+        out = []
+        for tag in tags:
+            for item in canvas.find_withtag(tag):
+                text = canvas.itemcget(item, "text")
+                if text:
+                    out.append(text)
+        return out
+
+    def _action_texts(self) -> list[str]:
+        return ["QUESTION", *self._shown(self.question, self.result)]
+
+    def copy_text(self) -> str:
+        if self.is_waiting:
+            lines = [TITLE, INSTRUMENT, *self._texts(self.waiting), "", *self._action_texts()]
+        else:
+            rules = [f"{m.cget('text')} {l.cget('text')}: {v.cget('text')}"
+                     for m, l, v in (self.seeing_rows[i] for i in RULE_ORDER) if l.cget("text")]
+            lines = [f"{TITLE} · {INSTRUMENT}", *self._shown(self.header, self.decision, self.state),
+                     "WATCH THIS", *self._shown(self.watch),
+                     "", *self._shown(self.live_line, self.live_now),
+                     "", "WHAT I'M SEEING", *self._shown(self.seeing_note), *rules, *self._shown(self.candle),
+                     "SENIOR", *self._shown(self.senior, self.entry, self.entry_note),
+                     "", *self._shown(self.journey_title, self.journey, self.changes),
+                     "Notes:", *self._shown(self.live_banner, self.notes),
+                     "", *self._action_texts(),
+                     "", "MARKET MAP", *self._canvas_texts(self.map_canvas, ("structure", "room")),
+                     "", *self._canvas_texts(self.battle_canvas, ("title", "state", "distances", "live_line",
+                                                                   "explanation", "structure_line"))]
+        status = self.status.cget("text")
+        return "\n".join([*lines, *([f"Status: {status}"] if status else [])])
+
+    def _ctrl_c(self, event) -> None:
+        if event.widget is self.reason:  # normal copy inside the reasoning box (its own Ctrl+C already ran)
+            return
+        self.copy_to_clipboard()
+
+    def copy_to_clipboard(self) -> str:
+        text = self.copy_text()
+        self.root.clipboard_clear()
+        self.root.clipboard_append(text)
+        self.status.configure(text="Copied the coach text to the clipboard.")
+        return text
+
+    def _inline_section(self, parent, title: str, pady=(5, 0)):
+        """A section whose heading sits on the left of its text (saves a line per section)."""
+        row = self.tk.Frame(parent, bg=self.BG)
+        row.pack(fill="x", padx=12, pady=pady)
+        self.tk.Label(row, text=title, anchor="nw", width=11, font=("Segoe UI", 9, "bold"), fg=self.MUTED,
+                      bg=self.BG).pack(side="left", anchor="n", pady=(1, 0))
+        return row
+
+    @property
+    def is_waiting(self) -> bool:
+        return bool(self.waiting.winfo_manager())
+
+    def _set_buttons(self, enabled: bool) -> None:
+        state = "normal" if enabled else "disabled"
+        for b in self.rule_buttons + [self.skip_button]:
+            b.configure(state=state)
+
+    def _clear_hint(self, _event=None) -> None:
+        if self.reason.get() == REASON_HINT:
+            self.reason.delete(0, "end")
+            self.reason.configure(fg="black")
+
+    def _reason_text(self) -> str:
+        text = self.reason.get()
+        return "" if text == REASON_HINT else text
+
+    def _reset_reason(self) -> None:
+        self.reason.delete(0, "end")
+        self.reason.insert(0, REASON_HINT)
+        self.reason.configure(fg=self.MUTED)
+
+    def _set_decisions(self, enabled: bool) -> None:
+        for b in self.decision_buttons.values():
+            b.configure(state="normal" if enabled else "disabled")
+
+    def _decide(self, key: str) -> None:
+        self._set_decisions(False)
+        self.bridge.submit_decision(key, self._reason_text())
+        self._reset_reason()
+
+    def _answer(self, rule: int) -> None:
+        self._set_buttons(False)
+        self.bridge.submit(rule, self._reason_text())
+        self._reset_reason()
+
+    def _skip(self) -> None:
+        self._set_buttons(False)
+        self.bridge.skip()
+        self.result.configure(text="Skipped (not logged).")
+
+    def _pop(self) -> None:
+        self.root.deiconify()
+        self.root.lift()
+        self.root.attributes("-topmost", True)
+        self.root.after(1500, lambda: self.root.attributes("-topmost", False))
+        self.root.bell()
+
+    def show(self, view: CoachView) -> None:
+        if self.is_waiting:
+            self.waiting.pack_forget()
+            self.active.pack(fill="both", expand=True)
+            self.map_box.pack(side="right", fill="y", padx=(0, 10), pady=8)
+        self._chart = view.chart
+        draw_market_map(self.map_canvas, self._chart, MAP_WIDTH, MAP_HEIGHT)
+        self._battle = view.battle
+        draw_battle(self.battle_canvas, self._battle, MAP_WIDTH, BATTLE_HEIGHT)
+        self.header.configure(text=f"Completed candle {view.candle}   ·   next close {view.next_close}")
+        self.decision.configure(text=view.decision, bg=view.colour)
+        self.state.configure(text=view.market_state)
+        self.watch.configure(text=view.watch)
+
+        live = view.seeing[LIVE_ROW] if len(view.seeing) > LIVE_ROW else None
+        self.live_frame.configure(bg=LIVE_BG)
+        self.live_line.configure(bg=LIVE_BG, text="" if live is None else (
+            f"LIVE NOW · at analysis {view.as_of} · Price vs EMA {live.value} · Rule 2 {self.MARK[live.ok][0]}"))
+        self.live_now.configure(text="", bg=LIVE_BG)
+        self.live_now.pack_forget()
+        self.live_banner.configure(text="")
+
+        self.seeing_note.configure(text=f"completed candle, fixed until the next close · LIVE row from the "
+                                        f"analysis at {view.as_of}")
+        for (mark, label, value), row in zip(self.seeing_rows, view.seeing):
+            symbol, colour = self.MARK[row.ok]
+            mark.configure(text=symbol, fg=colour)
+            label.configure(text=("LIVE  " if row.live else "") + row.label, fg="#0b5394" if row.live else "black")
+            value.configure(text=row.value)
+        self.candle.configure(text="\n".join(view.psychology))
+        self.senior.configure(text="\n".join(view.senior))
+        self.entry.configure(text="\n".join(view.entry))
+        if view.signal:
+            self.entry_note.configure(text=f"Live values in this card are from the analysis at {view.as_of}; "
+                                           "live checks update LIVE NOW.")
+            self.entry_note.pack(fill="x", padx=12, after=self.entry)
+        else:
+            self.entry_note.configure(text="")
+            self.entry_note.pack_forget()
+
+        self.journey_title.configure(text=view.journey[0] if view.journey else "")
+        self.journey.configure(text="\n".join(view.journey[1:]))
+        others = [c for c in view.changes if not c.startswith("Control: ")]  # control change is in the CANDLE row
+        self.changes.configure(text=("What changed: " + "  ·  ".join(others)) if others else "")
+        self.notes.configure(text=NO_NOTES)
+        self.tabs.tab(self.tab_frames["Notes"], text="Notes")
+        self.tabs.select(self.tab_frames["EMA Journey"])
+
+        if not self.reason.winfo_manager():  # the reason box returns for the new candle's question
+            self.reason.pack(fill="x", padx=8, pady=2, before=self.result)
+        self._reset_reason()
+        self._signal_candle = view.signal
+        if view.signal:
+            self.decision_row.pack(fill="x", padx=8, pady=(2, 0), before=self.reason)
+            self._set_decisions(True)
+        else:
+            self.decision_row.pack_forget()
+            self._set_decisions(False)
+        self.question.configure(text=view.question or "")
+        self.result.configure(text="")
+        self._check_build()
+        self._pop()
+
+    def show_grade(self, grade: Grade) -> None:
+        if not self._signal_candle:  # answered: the grade takes the reason box's place (kept for the decision)
+            self.reason.pack_forget()
+        lines = [f"Score: {grade.score}/100", *grade.reasons, *grade.evidence_feedback]
+        self.result.configure(text="\n".join(lines))
+
+    def toast(self, note: LiveNote) -> None:
+        tk = self.tk
+        top = tk.Toplevel(self.root)
+        top.overrideredirect(True)
+        top.attributes("-topmost", True)
+        bg = LIVE_CHANGED_BG if note.changed else LIVE_BG
+        top.configure(bg=bg)
+        tk.Label(top, text=note.senior, font=("Segoe UI", 10, "bold" if note.changed else "normal"), bg=bg,
+                 anchor="w", justify="left").pack(fill="x", padx=10, pady=(8, 2))
+        tk.Label(top, text=note.body, font=("Segoe UI", 9), bg=bg, anchor="w", justify="left").pack(fill="x", padx=10, pady=(0, 8))
+        top.update_idletasks()
+        x = top.winfo_screenwidth() - top.winfo_reqwidth() - 20
+        y = top.winfo_screenheight() - top.winfo_reqheight() - 60
+        top.geometry(f"+{x}+{y}")
+        if note.changed:
+            self.root.bell()
+        top.after(TOAST_SECONDS * 1000, top.destroy)
+
+        self.live_frame.configure(bg=bg)
+        self.live_line.configure(bg=bg)
+        self.live_banner.configure(text=note.senior.replace("\n", "  "))
+        notes = [note.body]  # the title is in the status line
+        if note.changed and note.senior_now:  # the live evaluation's view, kept beside (not over) the completed one
+            notes += ["Senior (live evaluation): " + " ".join(note.senior_now),
+                      f"Watch (live evaluation): {note.watch_now}"]
+        self.notes.configure(text="\n".join(notes))
+        self.tabs.tab(self.tab_frames["Notes"], text="Notes •")
+        if note.decision:
+            self._show_live(note, bg)
+        self.status.configure(text=f"{note.title} — {note.body.splitlines()[0]}")
+
+    def _show_live(self, note: LiveNote, bg: str = LIVE_BG) -> None:
+        """LIVE NOW and the live markers move; the completed decision, rules, SENIOR and WATCH THIS stay."""
+        at = f"{note.checked_at:%H:%M:%S}" if note.checked_at else "n/a"
+        self.live_line.configure(text=f"LIVE NOW · live check {at} · Price vs EMA {note.live_value} · "
+                                      f"Rule 2 {self.MARK[note.live_ok][0]}")
+        if self._chart is not None:
+            self._chart = with_live(self._chart, note.live_price, note.live_ema)
+            draw_market_map(self.map_canvas, self._chart, MAP_WIDTH, MAP_HEIGHT)
+        if self._battle is not None:
+            self._battle = battle_with_live(self._battle, note.live_price, note.live_ema)
+            draw_battle(self.battle_canvas, self._battle, MAP_WIDTH, BATTLE_HEIGHT)
+        if note.decision != note.previous_decision:
+            why = " — Rule 2 failing (live)" if note.live_ok is False else ""
+            self.live_now.configure(text=f"Now: {note.decision}{why}. Completed-candle decision above: "
+                                         f"{note.previous_decision} (unchanged).",
+                                    fg=DECISION_COLOURS[note.decision], bg=bg)
+            if not self.live_now.winfo_manager():
+                self.live_now.pack(fill="x", padx=6, pady=(0, 2))
+        else:
+            self.live_now.configure(text="")
+            self.live_now.pack_forget()
+
+    def handle(self, kind: str, payload) -> None:
+        if kind == "candle":
+            self.show(payload)
+        elif kind == "await_answer":
+            self._set_buttons(True)
+        elif kind == "await_decision":
+            pass  # decision buttons are already enabled from the candle display
+        elif kind == "decision_done":
+            self._set_decisions(False)
+            self.reason.pack_forget()
+            if payload is not None:
+                self.result.configure(text=(self.result.cget("text") + "\n" if self.result.cget("text") else "")
+                                      + f"Your decision (ungraded): {DECISIONS[payload[0]]}")
+        elif kind == "grade":
+            self.show_grade(payload)
+        elif kind == "live":
+            self.toast(payload)
+        elif kind in ("message", "done"):
+            self.status.configure(text=str(payload))
+
+
+def run_desktop(
+    opts: AutoOptions,
+    fetch: Callable,
+    clock: Callable[[], datetime],
+    root=None,
+    exit_when_done: bool = False,
+    on_ready: Callable[[CoachWindow], None] | None = None,
+) -> int:
+    import tkinter as tk
+
+    root = root or tk.Tk()
+    bridge = DesktopBridge(clock=clock, close_delay=opts.close_delay)
+    window = CoachWindow(root, bridge)
+    result = {"code": 0}
+
+    def worker() -> None:
+        try:
+            result["code"] = run_auto(opts, fetch, bridge.sleep, clock, lambda _: "", bridge.message, presenter=bridge)
+            bridge.events.put(("done", "Finished." if opts.once else "Stopped."))
+        except Stopped:
+            pass
+        except Exception as e:  # keep the window alive and say what happened
+            bridge.events.put(("message", f"Coach stopped: {e!r}"))
+        finally:
+            bridge.events.put(("finished", None))
+
+    def poll() -> None:
+        try:
+            while True:
+                kind, payload = bridge.events.get_nowait()
+                if kind == "finished":
+                    if exit_when_done:
+                        close()
+                        return
+                    continue
+                try:
+                    window.handle(kind, payload)
+                except Exception as e:  # keep polling: one bad draw must not freeze every later candle
+                    window.status.configure(text=f"Display error ({kind}): {e!r}")
+        except queue.Empty:
+            pass
+        if not bridge.stopped:
+            root.after(100, poll)
+
+    def close() -> None:
+        bridge.stop()
+        root.destroy()
+
+    root.protocol("WM_DELETE_WINDOW", close)
+    thread = threading.Thread(target=worker, name="xau-coach-auto", daemon=True)
+    thread.start()
+    if on_ready:
+        on_ready(window)
+    root.after(100, poll)
+    root.mainloop()
+    bridge.stop()
+    thread.join(timeout=2)
+    return result["code"]

@@ -1,0 +1,37 @@
+{
+  "symbol": "XAU-USDT",
+  "timeframe": "15m",
+  "completed_candle": {
+    "timestamp": null,
+    "open": null,
+    "high": null,
+    "low": null,
+    "close": null
+  },
+  "ema_5": {
+    "visible": false,
+    "value": null,
+    "price_vs_ema": "UNCLEAR",
+    "close_vs_ema": "UNCLEAR"
+  },
+  "market_control": "UNCLEAR",
+  "structure": {
+    "state": "UNCLEAR",
+    "transition_direction": "UNCLEAR",
+    "recent_swing_high": null,
+    "recent_swing_low": null
+  },
+  "levels": {
+    "nearest_support": null,
+    "support_status": "UNCLEAR",
+    "nearest_resistance": null,
+    "resistance_status": "UNCLEAR"
+  },
+  "data_quality": {
+    "chart_readable": false,
+    "price_scale_readable": false,
+    "ema_readable": false,
+    "candle_readable": false,
+    "structure_readable": false
+  }
+}

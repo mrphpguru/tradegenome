@@ -1,0 +1,4 @@
+# Dev/test deps (not needed at runtime):
+#   bots\.venv\Scripts\pip install -r bots\xau_screenshot\requirements-dev.txt
+-r requirements.txt
+pytest==9.*
