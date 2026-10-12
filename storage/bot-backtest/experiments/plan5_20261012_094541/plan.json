@@ -1,0 +1,100 @@
+{
+  "plan_version": 5,
+  "plan_hash": "edb5754ad7e7",
+  "dataset": {
+    "id": "fc03190649f0",
+    "files": {
+      "15": {
+        "from": "2025-12-14T17:13:00+05:30",
+        "to": "2026-10-10T17:13:00+05:30",
+        "downloaded_at": "2026-10-10T17:13:23.532775+05:30"
+      },
+      "1": {
+        "from": "2025-12-14T17:13:00+05:30",
+        "to": "2026-10-10T17:13:00+05:30",
+        "downloaded_at": "2026-10-10T17:14:05.452615+05:30"
+      }
+    }
+  },
+  "primary": "fee 0.01%",
+  "conservative": "0.01% + slip 0.10",
+  "criteria": {
+    "min_closed": "200",
+    "min_closed_per_third": "50",
+    "min_positive_thirds": "2",
+    "conservative_cost": "0.01% + slip 0.10",
+    "min_gain_per_lot": "0.50",
+    "min_gain_z": "1.96",
+    "max_losing_streak": "10",
+    "min_recovery": "1.0",
+    "expectancy_z": "1.96",
+    "trim_share": "0.01",
+    "trim_min": "5",
+    "max_month_share": "0.50"
+  },
+  "control": {
+    "id": "s_control",
+    "factor": "A \u00b7 control",
+    "title": "Structural stop, canonical +5/+10/+15 (= Batch 1 structural)",
+    "overrides": {},
+    "policy": "structural",
+    "tp2": "close_all",
+    "entry_filter": "",
+    "filter_params": {}
+  },
+  "base": {
+    "id": "c_ladder",
+    "factor": "ablation",
+    "title": "c_combo with E2/E3 averaging restored",
+    "overrides": {},
+    "policy": "structural",
+    "tp2": "trail",
+    "entry_filter": "ema_retest",
+    "filter_params": {}
+  },
+  "experiments": [
+    {
+      "id": "d_runner",
+      "factor": "exit \u00b7 booking",
+      "title": "c_ladder, +5 books 15% instead of 30%",
+      "overrides": {
+        "m1_book_pct": "15"
+      },
+      "policy": "structural",
+      "tp2": "trail",
+      "entry_filter": "ema_retest",
+      "filter_params": {},
+      "config_hash": "7ff8a06ab02c",
+      "rule_hash": "6a04b3a08761"
+    },
+    {
+      "id": "d_net_be",
+      "factor": "exit \u00b7 stop",
+      "title": "c_ladder, stop after +5 = reference \u2212 2.14",
+      "overrides": {
+        "m1_stop": "-2.14"
+      },
+      "policy": "structural",
+      "tp2": "trail",
+      "entry_filter": "ema_retest",
+      "filter_params": {},
+      "config_hash": "38ef6809b69d",
+      "rule_hash": "ed2aaa91099c"
+    },
+    {
+      "id": "d_both",
+      "factor": "exit \u00b7 both",
+      "title": "c_ladder, +5 books 15% and stop after +5 = reference \u2212 2.14",
+      "overrides": {
+        "m1_book_pct": "15",
+        "m1_stop": "-2.14"
+      },
+      "policy": "structural",
+      "tp2": "trail",
+      "entry_filter": "ema_retest",
+      "filter_params": {},
+      "config_hash": "c6b8fffe534c",
+      "rule_hash": "4a5895c6a5d3"
+    }
+  ]
+}

@@ -97,8 +97,10 @@ def run_plan4(out_root: Path, pool: X.DataPool, cache_dir: Path = BACKTEST_DIR, 
     return folder
 
 
-def write_reports(folder: Path, plan: str, dataset: dict, control, results, assessments) -> None:
-    rows = [control, *results]
+def write_reports(folder: Path, plan: str, dataset: dict, control, results, assessments, *, version: int = 4,
+                  configs=P4.PLAN_4, references=()) -> None:
+    """`references`: extra (run, metrics) rows shown after the control (plan v5: its base, re-run)."""
+    rows = [control, *references, *results]
     with (folder / "comparison.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow([*HEAD, "gross_per_lot", "net_per_lot", "promoted", "failed_criteria"])
@@ -107,12 +109,13 @@ def write_reports(folder: Path, plan: str, dataset: dict, control, results, asse
             w.writerow([*_csv_row(er.experiment.id, er, m), m.cost("gross").per_lot, m.cost(P4.PRIMARY).per_lot,
                         "" if a is None else a.promoted, "" if a is None else " ".join(str(c.number)
                                                                                        for c in a.failed)])
-    lines = [f"PLAN v4 {plan} · dataset {dataset['id']} · {P4.DEVELOPMENT.label} · SCREENING RESULTS (development "
+    lines = [f"PLAN v{version} {plan} · dataset {dataset['id']} · {P4.DEVELOPMENT.label} · SCREENING RESULTS (development "
              "period only; not proof of profitability). Validation and holdout were not run.",
              "Fee 0.01% confirmed; 0.0118% = CoinDCX listed fee (0.01% + 18% GST, not confirmed); slippage assumed; "
              "funding not modelled. No INR is claimed.", "",
              f"Control: {P4.CONTROL.id} — {P4.CONTROL.title}"]
-    lines += [f"  {e.id}: {e.title}" for e in P4.PLAN_4]
+    lines += [f"  {er.experiment.id}: {er.experiment.title} (reference, re-run)" for er, _ in references]
+    lines += [f"  {e.id}: {e.title}" for e in configs]
     lines += ["", _head(), *[_line(er.experiment.id, er, m) for er, m in rows], "",
               "Per lot (price points per lot filled): " + " · ".join(
                   f"{er.experiment.id} gross {m.cost('gross').per_lot:+.3f} / net {m.cost(P4.PRIMARY).per_lot:+.3f}"

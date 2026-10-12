@@ -5,6 +5,7 @@
     python -m bots.xau_screenshot.backtest.experiment_cli batch2     # plan v2: Batch 2 (structural-stop focus)
     python -m bots.xau_screenshot.backtest.experiment_cli plan3      # plan v3: 0.01% fee recalculation + exits
     python -m bots.xau_screenshot.backtest.experiment_cli plan4      # plan v4: combined RRR candidate + ablations
+    python -m bots.xau_screenshot.backtest.experiment_cli plan5      # plan v5: exit changes on c_ladder
 
 Nothing here can evaluate the sealed holdout. Every attempted run is appended to the registry, including failures.
 """
@@ -256,7 +257,7 @@ def write_screening(folder: Path, results: list[X.Metrics], verdicts: dict, fail
 
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="experiment_cli", description=__doc__.split("\n\n")[0])
-    ap.add_argument("command", choices=("baseline", "screen", "batch2", "plan3", "plan4"))
+    ap.add_argument("command", choices=("baseline", "screen", "batch2", "plan3", "plan4", "plan5"))
     ap.add_argument("--out", type=Path, default=X.EXPERIMENT_DIR)
     args = ap.parse_args(argv)
     pool = X.DataPool()
@@ -272,6 +273,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         from bots.xau_screenshot.backtest.experiment_plan4_run import run_plan4
 
         folder = run_plan4(args.out, pool)
+    elif args.command == "plan5":
+        from bots.xau_screenshot.backtest.experiment_plan5_run import run_plan5
+
+        folder = run_plan5(args.out, pool)
     else:
         folder = baseline(args.out, pool) if args.command == "baseline" else screen(args.out, pool)
     print(folder)

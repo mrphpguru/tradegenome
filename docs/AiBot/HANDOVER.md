@@ -10,12 +10,12 @@ Everything is in price points (never pips). Detail lives in the other docs in th
 | Canonical Trading Rulebook v1.0 (hash `4f12017437a9`), Trading Rules window, one rulebook for every module | done | `TRADING_RULEBOOK.md`, `RULEBOOK_AUDIT.md` |
 | Historical Trade Simulator + canonical ladder engine | done | `HISTORICAL_TRADE_SIMULATOR.md` |
 | Ladder Backtest + Analysis Dashboard + plain-language Summary + Trade Journey Analysis | done | `LADDER_BACKTEST.md` |
-| Strategy experiment framework: baseline freeze, Batch 1, Batch 2 (plan v2), plan v3 (0.01% fee + exits), plan v4 (combined RRR candidate) | done, **under review** | `STRATEGY_EXPERIMENTS.md` |
+| Strategy experiment framework: baseline freeze, Batch 1, Batch 2 (plan v2), plan v3 (0.01% fee + exits), plan v4 (combined RRR candidate), plan v5 (exit changes on c_ladder) | done, **under review** | `STRATEGY_EXPERIMENTS.md` |
 | Tk teardown crash (destroying a root with unprocessed toast windows) | fixed (`coach.desktop.destroy_root`, conftest) | — |
 
 Research status: **no tested configuration is profitable after the confirmed 0.01% fee** on the development period.
 Best gross edge so far: plan v4 `c_ladder` (EMA5 retest + structural stop + Trail) +0.70 points per lot vs ≈ 0.95 needed
-for 0.01% fees — still net negative. Nothing has been validated; the holdout
+for 0.01% fees — still net negative. Plan v5's exit changes on it all lowered the edge. Nothing has been validated; the holdout
 (2026-08-17 →) is sealed and has never been run for any candidate. No experimental rule set is active anywhere.
 
 ## 2. Set up the office machine
@@ -68,9 +68,10 @@ Experiments (write new folders only; earlier results are verified, never rewritt
 bots\.venv\Scripts\python -m bots.xau_screenshot.backtest.experiment_cli baseline   # verifies the frozen v1.0 baseline
 bots\.venv\Scripts\python -m bots.xau_screenshot.backtest.experiment_cli plan3      # re-runs plan v3 into a new folder
 bots\.venv\Scripts\python -m bots.xau_screenshot.backtest.experiment_cli plan4      # re-runs plan v4 into a new folder
+bots\.venv\Scripts\python -m bots.xau_screenshot.backtest.experiment_cli plan5      # re-runs plan v5 into a new folder
 ```
 
-`screen` / `batch2` / `plan3` / `plan4` each append to the registry; re-running them adds new (identical) attempts, which is
+`screen` / `batch2` / `plan3` / `plan4` / `plan5` each append to the registry; re-running them adds new (identical) attempts, which is
 allowed but adds noise to the record — run them only on purpose.
 
 ## 5. What to test at the office

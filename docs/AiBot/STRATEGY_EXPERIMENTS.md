@@ -306,3 +306,36 @@ Findings:
 - **Nothing is net positive.** `c_ladder` needs ≈ +0.95 gross per lot to cover 0.01% fees and is at +0.70; its
   improvement over the control is not statistically meaningful (z +0.93, need 1.96), its expectancy lower bound is
   negative, and one month carries 53% of the gross. No candidate is promoted; validation and the holdout were not run.
+
+## Plan v5 — exit changes on `c_ladder` (plan hash `edb5754ad7e7`, fixed before running)
+
+Owner request 2026-10-12. Base: plan v4's `c_ladder` (EMA5 retest + structural stop + Trail, E1/E2/E3), re-run and
+required to equal its stored gross. One change each, chosen from c_ladder's exit breakdown (Trail EMA5 exits +15.8
+gross per lot; trades stopped after +5 −2.9 per lot) — session / side / weekday slices were deliberately not used:
+`d_runner` (+5 books 15% instead of 30%), `d_net_be` (stop after +5 = reference − 2.14), `d_both` (both). Criteria,
+costs and control are plan v4's. Code: `backtest/experiment_plan_v5.py`, `experiment_plan5_run.py`,
+`experiment_cli plan5`.
+
+### Plan v5 results (2026-10-12, development period — screening, not proof)
+
+Run: `storage/bot-backtest/experiments/plan5_20261012_094541/`. Prior records byte-identical; s_control and c_ladder
+reproduced.
+
+| Id | Closed | Gross win | Gross | Gross / lot | Net 0.01% | Net / lot | PF | Max DD | Promoted |
+|---|---|---|---|---|---|---|---|---|---|
+| c_ladder (reference) | 461 | 58.8% | +208.28 | **+0.701** | −74.91 | −0.252 | 0.95 | −174.37 | — |
+| d_runner | 461 | 58.8% | +199.78 | +0.673 | −83.41 | −0.281 | 0.95 | −201.99 | no (3,4,5,6,7) |
+| d_net_be | 489 | 86.3% | +181.56 | +0.576 | −118.60 | −0.377 | 0.91 | −206.16 | no (3,4,5,6) |
+| d_both | 489 | 52.1% | +138.65 | +0.440 | −161.51 | −0.513 | 0.89 | −245.61 | no (3,4,5,6,7) |
+
+Findings:
+- **Neither exit change adds edge; both lower it.** Booking less at +5 gives bigger wins but also bigger losses (the
+  extra runner share is stopped more often than it trails); the −2.14 stop turns reversals into ~0 trades but cuts
+  trades that would have recovered to TP1/Trail (28 more trades, −26.72 gross).
+- `d_net_be` is the only configuration so far that passes criterion 7 (no outlier / single-month dependence: 42% best
+  month) — it is smoother, not more profitable.
+- `d_both` is not a net break-even stop: −2.14 matches a 30% booking; with 15% booked the matching stop would be
+  −0.88. It was run as registered.
+- c_ladder remains the best gross configuration (+0.70 per lot vs ≈ +0.95 needed). The gap is not closed by exits;
+  the remaining levers are entry selection (to be pre-registered, then confirmed on the validation period) or
+  accepting that this signal family does not cover a 0.01% fee at this size.
