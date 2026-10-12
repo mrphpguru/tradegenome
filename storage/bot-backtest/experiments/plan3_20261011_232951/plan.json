@@ -1,0 +1,149 @@
+{
+  "plan_version": 3,
+  "plan_hash": "6607dcc6f8a1",
+  "dataset": {
+    "id": "fc03190649f0",
+    "files": {
+      "15": {
+        "from": "2025-12-14T17:13:00+05:30",
+        "to": "2026-10-10T17:13:00+05:30",
+        "downloaded_at": "2026-10-10T17:13:23.532775+05:30"
+      },
+      "1": {
+        "from": "2025-12-14T17:13:00+05:30",
+        "to": "2026-10-10T17:13:00+05:30",
+        "downloaded_at": "2026-10-10T17:14:05.452615+05:30"
+      }
+    }
+  },
+  "primary": "fee 0.01%",
+  "costs": [
+    {
+      "name": "gross",
+      "fee_pct": "0",
+      "slippage": "0"
+    },
+    {
+      "name": "fee 0.01%",
+      "fee_pct": "0.01",
+      "slippage": "0"
+    },
+    {
+      "name": "fee 0.0118%",
+      "fee_pct": "0.0118",
+      "slippage": "0"
+    },
+    {
+      "name": "0.01% + slip 0.05",
+      "fee_pct": "0.01",
+      "slippage": "0.05"
+    },
+    {
+      "name": "0.01% + slip 0.10",
+      "fee_pct": "0.01",
+      "slippage": "0.10"
+    },
+    {
+      "name": "0.01% + slip 0.25",
+      "fee_pct": "0.01",
+      "slippage": "0.25"
+    }
+  ],
+  "exits": [
+    {
+      "id": "x_base",
+      "factor": "exit \u00b7 control",
+      "title": "v1.0: +5 books 30% (stop \u22125) \u00b7 +10 books 30% (stop +5) \u00b7 +15 close",
+      "overrides": {},
+      "policy": "fixed",
+      "tp2": "close_all",
+      "entry_filter": "",
+      "filter_params": {},
+      "config_hash": "7bf0d07bfa68",
+      "rule_hash": "4f12017437a9"
+    },
+    {
+      "id": "x_be5",
+      "factor": "exit \u00b7 stop",
+      "title": "stop moved to the entry (0.00) after +5.00; bookings unchanged",
+      "overrides": {
+        "m1_stop": "0.00"
+      },
+      "policy": "fixed",
+      "tp2": "close_all",
+      "entry_filter": "",
+      "filter_params": {},
+      "config_hash": "22df02e27eee",
+      "rule_hash": "cc4d6caa41fb"
+    },
+    {
+      "id": "x_book5_be",
+      "factor": "exit \u00b7 booking",
+      "title": "+5 books 50% with the stop to the entry (0.00); +10 books 25% (stop +5); +15 closes the last 25%",
+      "overrides": {
+        "m1_book_pct": "50",
+        "m1_stop": "0.00",
+        "m2_book_pct": "25"
+      },
+      "policy": "fixed",
+      "tp2": "close_all",
+      "entry_filter": "",
+      "filter_params": {},
+      "config_hash": "62194b9a3dad",
+      "rule_hash": "e5fd9818c6e7"
+    },
+    {
+      "id": "x_book10",
+      "factor": "exit \u00b7 booking",
+      "title": "+10 books 50% instead of 30%; +15 closes the last 20%",
+      "overrides": {
+        "m2_book_pct": "50"
+      },
+      "policy": "fixed",
+      "tp2": "close_all",
+      "entry_filter": "",
+      "filter_params": {},
+      "config_hash": "d5f7f3349ddd",
+      "rule_hash": "67f1967ee45f"
+    },
+    {
+      "id": "x_runner_trail",
+      "factor": "exit \u00b7 runner",
+      "title": "bookings at +5 and +10 unchanged; the last 40% runs past +15 until a completed 15-minute close across EMA5 or the +5 stop (Trail)",
+      "overrides": {},
+      "policy": "fixed",
+      "tp2": "trail",
+      "entry_filter": "",
+      "filter_params": {},
+      "config_hash": "45eae1b57020",
+      "rule_hash": "4f12017437a9"
+    }
+  ],
+  "not_expressible": {
+    "x_runner_ema_pre15": "runner exits at +15.00 or earlier on a completed 15-minute close across EMA5 \u2014 the engine's EMA5 exit exists only after TP2 (Trail)"
+  },
+  "recost": [
+    "batch1:base",
+    "batch1:room15",
+    "batch1:room20",
+    "batch1:struct_strict",
+    "batch1:ema_retest",
+    "batch1:range_filter",
+    "batch1:e1_only",
+    "batch1:ladder_half",
+    "batch1:stop8",
+    "batch1:stop12",
+    "batch1:structural",
+    "batch1:targets_tight",
+    "batch1:targets_wide",
+    "batch1:book_heavy",
+    "batch1:trail",
+    "batch2:s_control",
+    "batch2:s_ema",
+    "batch2:s_tight",
+    "batch2:s_wide",
+    "batch2:s_book_heavy",
+    "batch2:s_m1_be",
+    "batch2:s_trail"
+  ]
+}

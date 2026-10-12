@@ -1,0 +1,53 @@
+XAU-USDT 15m historical backtest — simulation only
+Mode: BASELINE (moved stop from the next 1m bar)
+Data: downloaded 2026-10-10T17:13:23; valid 15m bars 26271 in 31 span(s)
+Candles evaluated by the engine: 24029 (2026-01-15 04:00 -> 2026-10-10 16:30); not evaluable (data): 1975; WAIT: 19966
+
+BUY
+  Engine BUY signals: 2138
+  Skipped (a position was already open): 310/2138 (14.5%)
+  Simulated: 1828/2138 (85.5%)
+  Completed: 1828/1828 (100.0%)   Unresolved: 0/1828 (0.0%) (open at end 0, data gap 0)
+  Of completed trades (denominator 1828):
+    initial stop before +5: 772/1828 (42.2%)
+    stop at +5 after the +5 booking: 53/1828 (2.9%)
+    stop at entry after the +15 booking: 864/1828 (47.3%)
+    EMA5 exit of the remaining 50%: 139/1828 (7.6%)
+    reached +5: 1056/1828 (57.8%)
+    reached +15: 1003/1828 (54.9%)
+    stop filled at a 1m open (stop already passed when active): 207/1828 (11.3%)
+    with an ambiguous 1m bar: 1593/1828 (87.1%)
+  Gross pips: total -12749.5, mean -7.0, median -5.5 (n=1828)
+  Gross pips distribution: < 0: 943/1828 (51.6%), = 0: 2/1828 (0.1%), 0 to < 5: 728/1828 (39.8%), 5 to < 10: 22/1828 (1.2%), >= 10: 133/1828 (7.3%)
+  MFE pips: mean +336.0, median +118.0 · MAE pips: mean -176.2, median -120.0
+
+SELL
+  Engine SELL signals: 1925
+  Skipped (a position was already open): 181/1925 (9.4%)
+  Simulated: 1744/1925 (90.6%)
+  Completed: 1744/1744 (100.0%)   Unresolved: 0/1744 (0.0%) (open at end 0, data gap 0)
+  Of completed trades (denominator 1744):
+    initial stop before +5: 840/1744 (48.2%)
+    stop at +5 after the +5 booking: 53/1744 (3.0%)
+    stop at entry after the +15 booking: 752/1744 (43.1%)
+    EMA5 exit of the remaining 50%: 99/1744 (5.7%)
+    reached +5: 904/1744 (51.8%)
+    reached +15: 851/1744 (48.8%)
+    stop filled at a 1m open (stop already passed when active): 184/1744 (10.6%)
+    with an ambiguous 1m bar: 1520/1744 (87.2%)
+  Gross pips: total -38155.6, mean -21.9, median -30.0 (n=1744)
+  Gross pips distribution: < 0: 986/1744 (56.5%), = 0: 1/1744 (0.1%), 0 to < 5: 635/1744 (36.4%), 5 to < 10: 26/1744 (1.5%), >= 10: 96/1744 (5.5%)
+  MFE pips: mean +317.0, median +112.5 · MAE pips: mean -196.4, median -130.0
+
+Assumptions and limitations:
+- Signals: the existing six-rule engine, evaluated per completed 15m candle on the 299 completed candles a live 300-bar fetch holds, at close + 20 s.
+- Rule 2 live price and entry price: the next 15m candle's open (history has no price from 20 s after the close).
+- Trade rules: stop -100 pips; +5 books 30% and moves the stop to +5; +15 books 20% and moves the stop to entry; the remaining 50% exits on the EMA5 proxy or the active stop. No +10 booking. EMA5 exit inactive before +15.
+- EMA5 exit proxy: 1-minute closes against the live EMA5 (EMA5 of the last completed 15m candle updated with the 1m close). This is a 1-minute-sampled approximation, not a genuine tick-level live-price crossing.
+- Event order inside a 1m bar is unknown: adverse first (stop before target), recorded as ambiguous.
+- Moved stops: effective from the next 1m bar (baseline) or inside the booking bar (pessimistic sensitivity mode).
+- Fills: exact levels, zero slippage, no spread. A stop already passed when it becomes active fills at that 1m bar's open.
+- One simulated position at a time; signals generated while one is open are counted and skipped.
+- No fees unless --fee-pct is given (applied to the entry and every exit fill). Perpetual funding is not modelled.
+- MFE / MAE: 1m highs and lows from entry through the exit bar.
+- Historical simulation only. It describes past data under these assumptions and does not indicate future results.

@@ -1,0 +1,57 @@
+XAU-USDT 15m historical backtest — simulation only
+Mode: PESSIMISTIC sensitivity (moved stop inside the booking bar)
+Data: downloaded 2026-10-10T17:13:23; valid 15m bars 26271 in 31 span(s)
+Candles evaluated by the engine: 24029 (2026-01-15 04:00 -> 2026-10-10 16:30); not evaluable (data): 1975; WAIT: 19966
+
+BUY
+  Engine BUY signals: 2138
+  Skipped (a position was already open): 20/2138 (0.9%)
+  Simulated: 2118/2138 (99.1%)
+  Completed: 2118/2118 (100.0%)   Unresolved: 0/2118 (0.0%) (open at end 0, data gap 0)
+  Of completed trades (denominator 2118):
+    initial stop before +5: 882/2118 (41.6%)
+    stop at +5 after the +5 booking: 86/2118 (4.1%)
+    stop at entry after the +15 booking: 1146/2118 (54.1%)
+    EMA5 exit of the remaining 50%: 4/2118 (0.2%)
+    reached +5: 1236/2118 (58.4%)
+    reached +15: 1150/2118 (54.3%)
+    stop filled at a 1m open (stop already passed when active): 2/2118 (0.1%)
+    stop and target touched in the same 1m bar (adverse-first applied): 617/2118 (29.1%)
+    moved stop also traded in its booking 1m bar: 1222/2118 (57.7%)
+    exited within the entry 1m bar: 1856/2118 (87.6%)
+  Gross pips: total -81837.0, mean -38.6, median +4.5 (n=2118)
+  Gross pips distribution: < 0: 882/2118 (41.6%), = 0: 0/2118 (0.0%), 0 to < 5: 1146/2118 (54.1%), 5 to < 10: 86/2118 (4.1%), >= 10: 4/2118 (0.2%)
+  MFE pips: mean +149.1, median +79.0 · MAE pips: mean -134.9, median -73.0
+
+SELL
+  Engine SELL signals: 1925
+  Skipped (a position was already open): 11/1925 (0.6%)
+  Simulated: 1914/1925 (99.4%)
+  Completed: 1914/1914 (100.0%)   Unresolved: 0/1914 (0.0%) (open at end 0, data gap 0)
+  Of completed trades (denominator 1914):
+    initial stop before +5: 914/1914 (47.8%)
+    stop at +5 after the +5 booking: 74/1914 (3.9%)
+    stop at entry after the +15 booking: 922/1914 (48.2%)
+    EMA5 exit of the remaining 50%: 4/1914 (0.2%)
+    reached +5: 1000/1914 (52.2%)
+    reached +15: 926/1914 (48.4%)
+    stop filled at a 1m open (stop already passed when active): 0/1914 (0.0%)
+    stop and target touched in the same 1m bar (adverse-first applied): 678/1914 (35.4%)
+    moved stop also traded in its booking 1m bar: 987/1914 (51.6%)
+    exited within the entry 1m bar: 1710/1914 (89.3%)
+  Gross pips: total -86569.5, mean -45.2, median +4.5 (n=1914)
+  Gross pips distribution: < 0: 914/1914 (47.8%), = 0: 0/1914 (0.0%), 0 to < 5: 922/1914 (48.2%), 5 to < 10: 74/1914 (3.9%), >= 10: 4/1914 (0.2%)
+  MFE pips: mean +161.9, median +84.0 · MAE pips: mean -161.0, median -93.0
+
+Assumptions and limitations:
+- Signals: the existing six-rule engine, evaluated per completed 15m candle on the 299 completed candles a live 300-bar fetch holds, at close + 20 s.
+- Rule 2 live price and entry price: the next 15m candle's open (history has no price from 20 s after the close).
+- Trade rules: stop -100 pips; +5 books 30% and moves the stop to +5; +15 books 20% and moves the stop to entry; the remaining 50% exits on the EMA5 proxy or the active stop. No +10 booking. EMA5 exit inactive before +15.
+- EMA5 exit proxy: 1-minute closes against the live EMA5 (EMA5 of the last completed 15m candle updated with the 1m close). This is a 1-minute-sampled approximation, not a genuine tick-level live-price crossing.
+- Event order inside a 1m bar is unknown: adverse first (stop before target), recorded as ambiguous. The +5 / +15 targets (0.05 / 0.15) are often smaller than one 1m bar's range, so many outcomes are decided inside the entry minute by this policy rather than by an observed price path.
+- Moved stops: effective from the next 1m bar (baseline) or inside the booking bar (pessimistic sensitivity mode).
+- Fills: exact levels, zero slippage, no spread. A stop already passed when it becomes active fills at that 1m bar's open.
+- One simulated position at a time; signals generated while one is open are counted and skipped.
+- No fees unless --fee-pct is given (applied to the entry and every exit fill). Perpetual funding is not modelled.
+- MFE / MAE: 1m highs and lows from entry through the exit bar.
+- Historical simulation only. It describes past data under these assumptions and does not indicate future results.

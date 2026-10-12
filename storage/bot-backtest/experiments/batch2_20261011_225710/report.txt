@@ -1,0 +1,197 @@
+BATCH 2 — SCREENING RESULTS (development period only; not proof of profitability) · batch2_20261011_225710
+Plan v2 f008ac0d0e7b · dataset fc03190649f0 · development start → 2026-06-24 · rulebook reference v1.0 · 4f12017437a9. Validation and holdout were not run.
+Historical simulation; point-lots = price points × lots. Costs are assumed, not verified; no INR is claimed.
+
+BATCH 1 REFERENCE (preserved, not regenerated):
+  Report batch1_20261011_215557 · plan 8c59eba8b6d7 · 45 Batch 1 registry entries · 28 Batch 1 / baseline files fingerprinted · checks: all passed
+  Reproduction: v1.0 equals Batch 1 base: yes, control equals Batch 1 structural: yes
+
+COMPARISON (gross unless labelled; A/B = net expectancy per trade under cost A / cost B):
+                 closed    win       95% CI     gross  g/trade    PF  A/trade  B/trade avg win avg los    maxDD B strk B
+v1.0                790  42.7%   39.3–46.1%   -343.43   -0.435  0.82   -1.808   -3.869   +4.52   -4.12  -3,059.25     10  original canonical (reference)
+B1 structural       677  58.9% 55.2–62.6%    -96.85   -0.143  0.96   -1.506   -3.552                  -2,424.08      6  Batch 1 candidate (from its report)
+s_control           677  58.9%   55.2–62.6%    -96.85   -0.143  0.96   -1.506   -3.552   +5.29   -7.95  -2,424.08      6  not promoted — fails 1, 2, 3, 4, 5, 6, 7
+s_ema               561  59.4%   55.2–63.3%    -45.35   -0.081  0.98   -1.446   -3.495   +5.36   -8.03  -1,985.53      6  not promoted — fails 1, 2, 3, 4, 5, 6, 7
+s_tight             765  60.4%   56.9–63.8%    -17.71   -0.023  0.99   -1.306   -3.229   +3.96   -6.10  -2,475.65      9  not promoted — fails 2, 3, 4, 5, 6, 7
+s_wide              629  58.0%   54.1–61.8%    -65.09   -0.103  0.97   -1.515   -3.633   +6.54   -9.29  -2,335.13      8  not promoted — fails 1, 2, 3, 4, 5, 6, 7
+s_book_heavy        677  59.2%   55.5–62.9%    -69.43   -0.103  0.96   -1.466   -3.511   +4.64   -7.00  -2,391.11      6  not promoted — fails 1, 2, 3, 4, 5, 6, 7
+s_m1_be             704  85.8%   83.0–88.2%    +13.58   +0.019  1.01   -1.332   -3.359   +3.30  -19.77  -2,382.49     13  not promoted — fails 1, 3, 4, 5, 6, 7
+s_trail             573  58.3%   54.2–62.3%    +45.52   +0.079  1.03   -1.272   -3.300   +5.19   -7.06  -1,908.09      6  not promoted — fails 3, 4, 5, 6, 7
+
+D decision (rule fixed in plan v2): D not run: no C configuration improved gross by ≥ 0.50 points per lot over the control (s_tight +0.183, s_wide +0.066, s_book_heavy +0.063, s_m1_be +0.251, s_trail +0.345)
+Gross gain per lot over the control: s_tight +0.183, s_wide +0.066, s_book_heavy +0.063, s_m1_be +0.251, s_trail +0.345
+
+
+PROMOTION CRITERIA (plan v2, fixed before running) — every candidate:
+s_control: not promoted
+  ✗ 1. positive gross expectancy in subperiods: 1 of 3 positive (+0.751, -0.773, -0.591; need ≥ 2)
+  ✗ 2. positive aggregate gross expectancy: gross -96.85 point-lots over 677 trades (-0.143 per trade)
+  ✗ 3. positive net expectancy (cost B, conservative): net -3.552 per trade under cost B (fee 0.05% + 0.25 points per lot per fill)
+  ✗ 4. meaningful gross improvement over the structural control: this is the control
+  ✗ 5. risk limits (conservative cost): losing streak 6 (limit 10); net -2404.47 / max drawdown -2424.08 = recovery -0.99 (need ≥ 1.0)
+  ✗ 6. trade count and statistical uncertainty: 677 closed (need ≥ 200); per third [255, 213, 209] (need ≥ 50 each); gross expectancy -0.143 per trade, lower bound (z 1.96) -1.016 (need > 0)
+  ✗ 7. no dependence on outliers or one month: gross without the best 6 trades -153.55 (need > 0); best month 2026-02 +88.09 = n/a of the total (limit 50%)
+s_ema: not promoted
+  ✗ 1. positive gross expectancy in subperiods: 1 of 3 positive (+0.521, -0.264, -0.587; need ≥ 2)
+  ✗ 2. positive aggregate gross expectancy: gross -45.35 point-lots over 561 trades (-0.081 per trade)
+  ✗ 3. positive net expectancy (cost B, conservative): net -3.495 per trade under cost B (fee 0.05% + 0.25 points per lot per fill)
+  ✗ 4. meaningful gross improvement over the structural control: +0.096 points per lot (need ≥ +0.50); per trade +0.062, z +0.09 (need ≥ 1.96)
+  ✗ 5. risk limits (conservative cost): losing streak 6 (limit 10); net -1960.61 / max drawdown -1985.53 = recovery -0.99 (need ≥ 1.0)
+  ✗ 6. trade count and statistical uncertainty: 561 closed (need ≥ 200); per third [205, 176, 180] (need ≥ 50 each); gross expectancy -0.081 per trade, lower bound (z 1.96) -1.064 (need > 0)
+  ✗ 7. no dependence on outliers or one month: gross without the best 5 trades -92.60 (need > 0); best month 2026-03 +69.88 = n/a of the total (limit 50%)
+s_tight: not promoted
+  ✓ 1. positive gross expectancy in subperiods: 2 of 3 positive (+0.460, +0.131, -0.703; need ≥ 2)
+  ✗ 2. positive aggregate gross expectancy: gross -17.71 point-lots over 765 trades (-0.023 per trade)
+  ✗ 3. positive net expectancy (cost B, conservative): net -3.229 per trade under cost B (fee 0.05% + 0.25 points per lot per fill)
+  ✗ 4. meaningful gross improvement over the structural control: +0.183 points per lot (need ≥ +0.50); per trade +0.120, z +0.22 (need ≥ 1.96)
+  ✗ 5. risk limits (conservative cost): losing streak 9 (limit 10); net -2470.45 / max drawdown -2475.65 = recovery -1.00 (need ≥ 1.0)
+  ✗ 6. trade count and statistical uncertainty: 765 closed (need ≥ 200); per third [270, 247, 248] (need ≥ 50 each); gross expectancy -0.023 per trade, lower bound (z 1.96) -0.666 (need > 0)
+  ✗ 7. no dependence on outliers or one month: gross without the best 7 trades -70.63 (need > 0); best month 2026-01 +50.17 = n/a of the total (limit 50%)
+s_wide: not promoted
+  ✗ 1. positive gross expectancy in subperiods: 1 of 3 positive (+0.993, -1.121, -0.411; need ≥ 2)
+  ✗ 2. positive aggregate gross expectancy: gross -65.09 point-lots over 629 trades (-0.103 per trade)
+  ✗ 3. positive net expectancy (cost B, conservative): net -3.633 per trade under cost B (fee 0.05% + 0.25 points per lot per fill)
+  ✗ 4. meaningful gross improvement over the structural control: +0.066 points per lot (need ≥ +0.50); per trade +0.040, z +0.06 (need ≥ 1.96)
+  ✗ 5. risk limits (conservative cost): losing streak 8 (limit 10); net -2284.96 / max drawdown -2335.13 = recovery -0.98 (need ≥ 1.0)
+  ✗ 6. trade count and statistical uncertainty: 629 closed (need ≥ 200); per third [239, 200, 190] (need ≥ 50 each); gross expectancy -0.103 per trade, lower bound (z 1.96) -1.166 (need > 0)
+  ✗ 7. no dependence on outliers or one month: gross without the best 6 trades -133.13 (need > 0); best month 2026-02 +174.63 = n/a of the total (limit 50%)
+s_book_heavy: not promoted
+  ✗ 1. positive gross expectancy in subperiods: 1 of 3 positive (+0.873, -0.733, -0.650; need ≥ 2)
+  ✗ 2. positive aggregate gross expectancy: gross -69.43 point-lots over 677 trades (-0.103 per trade)
+  ✗ 3. positive net expectancy (cost B, conservative): net -3.511 per trade under cost B (fee 0.05% + 0.25 points per lot per fill)
+  ✗ 4. meaningful gross improvement over the structural control: +0.063 points per lot (need ≥ +0.50); per trade +0.040, z +0.07 (need ≥ 1.96)
+  ✗ 5. risk limits (conservative cost): losing streak 6 (limit 10); net -2377.05 / max drawdown -2391.11 = recovery -0.99 (need ≥ 1.0)
+  ✗ 6. trade count and statistical uncertainty: 677 closed (need ≥ 200); per third [255, 213, 209] (need ≥ 50 each); gross expectancy -0.103 per trade, lower bound (z 1.96) -0.950 (need > 0)
+  ✗ 7. no dependence on outliers or one month: gross without the best 6 trades -116.83 (need > 0); best month 2026-02 +102.87 = n/a of the total (limit 50%)
+s_m1_be: not promoted
+  ✗ 1. positive gross expectancy in subperiods: 1 of 3 positive (+0.873, -0.139, -0.854; need ≥ 2)
+  ✓ 2. positive aggregate gross expectancy: gross +13.58 point-lots over 704 trades (+0.019 per trade)
+  ✗ 3. positive net expectancy (cost B, conservative): net -3.359 per trade under cost B (fee 0.05% + 0.25 points per lot per fill)
+  ✗ 4. meaningful gross improvement over the structural control: +0.251 points per lot (need ≥ +0.50); per trade +0.162, z +0.26 (need ≥ 1.96)
+  ✗ 5. risk limits (conservative cost): losing streak 13 (limit 10); net -2364.40 / max drawdown -2382.49 = recovery -0.99 (need ≥ 1.0)
+  ✗ 6. trade count and statistical uncertainty: 704 closed (need ≥ 200); per third [267, 215, 222] (need ≥ 50 each); gross expectancy +0.019 per trade, lower bound (z 1.96) -0.808 (need > 0)
+  ✗ 7. no dependence on outliers or one month: gross without the best 7 trades -52.57 (need > 0); best month 2026-02 +90.59 = 667% of the total (limit 50%)
+s_trail: not promoted
+  ✓ 1. positive gross expectancy in subperiods: 2 of 3 positive (+0.173, +0.185, -0.121; need ≥ 2)
+  ✓ 2. positive aggregate gross expectancy: gross +45.52 point-lots over 573 trades (+0.079 per trade)
+  ✗ 3. positive net expectancy (cost B, conservative): net -3.300 per trade under cost B (fee 0.05% + 0.25 points per lot per fill)
+  ✗ 4. meaningful gross improvement over the structural control: +0.345 points per lot (need ≥ +0.50); per trade +0.222, z +0.36 (need ≥ 1.96)
+  ✗ 5. risk limits (conservative cost): losing streak 6 (limit 10); net -1891.03 / max drawdown -1908.09 = recovery -0.99 (need ≥ 1.0)
+  ✗ 6. trade count and statistical uncertainty: 573 closed (need ≥ 200); per third [219, 165, 189] (need ≥ 50 each); gross expectancy +0.079 per trade, lower bound (z 1.96) -0.745 (need > 0)
+  ✗ 7. no dependence on outliers or one month: gross without the best 5 trades -122.55 (need > 0); best month 2026-03 +83.44 = 183% of the total (limit 50%)
+
+DETAILS:
+base · development start → 2026-06-24 · rules 4f12017437a9 · config 7bf0d07bfa68
+  Signals 1,060 · filtered 0 · skipped while a trade was open 269 · stop policy refused 0 · trades 791 (closed 790, incomplete — data gap 1, still open 0)
+  Win rate (gross realized > 0) 42.7% (337/790) · 95% 39.3–46.1% · adjusted for the tests run 37.9–47.5%
+  Costs            net  per trade  per lot  net win     PF     max DD streak  avg win  avg loss
+  gross        -343.43     -0.435   -0.665    42.7%   0.82    -400.65      8    +4.52     -4.12
+  cost A     -1,428.52     -1.808   -2.767    42.7%   0.45  -1,435.02      8    +3.43     -5.71
+  cost B     -3,056.15     -3.869   -5.919    42.0%   0.17  -3,059.25     10    +1.84     -8.01
+  BUY 416 closed, 40.9% win, gross -315.94, net -891.49 · SELL 374 closed, 44.7% win, gross -27.49, net -537.03
+  Milestones touched/booked: +1st 548/527 · TP1 347/337 · TP2 200/193 · never reached the first 263 · back to milestone 1 stop 190 · back to milestone 2 stop 144
+  Ambiguous 1-minute candles (adverse-first applied): 74 in 72 trades · stop gap fills at a 1-minute open: 19
+  Subperiods: dev 1/3 282 closed, 40.1% win, net/trade -2.201 · dev 2/3 255 closed, 40.4% win, net/trade -2.026 · dev 3/3 253 closed, 47.8% win, net/trade -1.150
+
+s_control · development start → 2026-06-24 · rules 4f12017437a9 · config 5e528039a10f
+  Signals 1,060 · filtered 0 · skipped while a trade was open 381 · stop policy refused 0 · trades 679 (closed 677, incomplete — data gap 2, still open 0)
+  Win rate (gross realized > 0) 58.9% (399/677) · 95% 55.2–62.6% · adjusted for the tests run 53.7–64.0%
+  Costs            net  per trade  per lot  net win     PF     max DD streak  avg win  avg loss
+  gross         -96.85     -0.143   -0.221    58.9%   0.96    -362.37      5    +5.29     -7.95
+  cost A     -1,019.90     -1.506   -2.325    58.8%   0.61  -1,075.24      5    +4.00     -9.37
+  cost B     -2,404.47     -3.552   -5.482    58.1%   0.25  -2,424.08      6    +2.09    -11.36
+  BUY 353 closed, 58.4% win, gross -255.58, net -740.32 · SELL 324 closed, 59.6% win, gross +158.74, net -279.58
+  Milestones touched/booked: +1st 603/603 · TP1 400/399 · TP2 227/219 · never reached the first 74 · back to milestone 1 stop 202 · back to milestone 2 stop 180
+  Ambiguous 1-minute candles (adverse-first applied): 73 in 68 trades · stop gap fills at a 1-minute open: 35
+  Subperiods: dev 1/3 255 closed, 60.0% win, net/trade -0.683 · dev 2/3 213 closed, 57.3% win, net/trade -2.155 · dev 3/3 209 closed, 59.3% win, net/trade -1.850
+
+s_ema · development start → 2026-06-24 · rules 4f12017437a9 · config dc8e1be9bebe
+  Signals 846 · filtered 214 · skipped while a trade was open 283 · stop policy refused 0 · trades 563 (closed 561, incomplete — data gap 2, still open 0)
+  Win rate (gross realized > 0) 59.4% (333/561) · 95% 55.2–63.3% · adjusted for the tests run 53.6–64.9%
+  Costs            net  per trade  per lot  net win     PF     max DD streak  avg win  avg loss
+  gross         -45.35     -0.081   -0.125    59.4%   0.98    -309.05      6    +5.36     -8.03
+  cost A       -811.45     -1.446   -2.230    59.2%   0.62    -874.03      6    +4.07     -9.44
+  cost B     -1,960.61     -3.495   -5.388    58.3%   0.26  -1,985.53      6    +2.14    -11.37
+  BUY 292 closed, 57.5% win, gross -265.81, net -668.75 · SELL 269 closed, 61.3% win, gross +220.46, net -142.70
+  Milestones touched/booked: +1st 507/507 · TP1 334/333 · TP2 192/185 · never reached the first 54 · back to milestone 1 stop 174 · back to milestone 2 stop 148
+  Ambiguous 1-minute candles (adverse-first applied): 61 in 57 trades · stop gap fills at a 1-minute open: 28
+  Subperiods: dev 1/3 205 closed, 60.0% win, net/trade -0.945 · dev 2/3 176 closed, 58.0% win, net/trade -1.644 · dev 3/3 180 closed, 60.0% win, net/trade -1.824
+
+s_tight · development start → 2026-06-24 · rules 80de4c05f2c7 · config f3969ada99f6
+  Signals 1,060 · filtered 0 · skipped while a trade was open 294 · stop policy refused 0 · trades 766 (closed 765, incomplete — data gap 1, still open 0)
+  Win rate (gross realized > 0) 60.4% (462/765) · 95% 56.9–63.8% · adjusted for the tests run 55.5–65.1%
+  Costs            net  per trade  per lot  net win     PF     max DD streak  avg win  avg loss
+  gross         -17.71     -0.023   -0.038    60.4%   0.99    -251.35      6    +3.96     -6.10
+  cost A       -998.81     -1.306   -2.140    60.1%   0.56  -1,035.09      6    +2.76     -7.44
+  cost B     -2,470.45     -3.229   -5.292    52.2%   0.15  -2,475.65      9    +1.12     -7.97
+  BUY 393 closed, 60.6% win, gross -20.81, net -528.57 · SELL 372 closed, 60.2% win, gross +3.10, net -470.24
+  Milestones touched/booked: +1st 696/696 · TP1 466/465 · TP2 238/225 · never reached the first 69 · back to milestone 1 stop 227 · back to milestone 2 stop 240
+  Ambiguous 1-minute candles (adverse-first applied): 108 in 104 trades · stop gap fills at a 1-minute open: 52
+  Subperiods: dev 1/3 270 closed, 62.6% win, net/trade -0.911 · dev 2/3 247 closed, 56.7% win, net/trade -1.146 · dev 3/3 248 closed, 61.7% win, net/trade -1.894
+
+s_wide · development start → 2026-06-24 · rules 6cb4f19b75bb · config db1759be1937
+  Signals 1,060 · filtered 0 · skipped while a trade was open 429 · stop policy refused 0 · trades 631 (closed 629, incomplete — data gap 2, still open 0)
+  Win rate (gross realized > 0) 58.0% (365/629) · 95% 54.1–61.8% · adjusted for the tests run 52.6–63.3%
+  Costs            net  per trade  per lot  net win     PF     max DD streak  avg win  avg loss
+  gross         -65.09     -0.103   -0.154    58.0%   0.97    -533.77      8    +6.54     -9.29
+  cost A       -953.04     -1.515   -2.259    57.9%   0.67  -1,096.35      8    +5.22    -10.77
+  cost B     -2,284.96     -3.633   -5.417    57.7%   0.34  -2,335.13      8    +3.23    -13.00
+  BUY 329 closed, 55.6% win, gross -128.52, net -592.63 · SELL 300 closed, 60.7% win, gross +63.43, net -360.41
+  Milestones touched/booked: +1st 547/547 · TP1 367/365 · TP2 212/211 · never reached the first 82 · back to milestone 1 stop 181 · back to milestone 2 stop 154
+  Ambiguous 1-minute candles (adverse-first applied): 51 in 48 trades · stop gap fills at a 1-minute open: 23
+  Subperiods: dev 1/3 239 closed, 58.6% win, net/trade -0.479 · dev 2/3 200 closed, 58.0% win, net/trade -2.555 · dev 3/3 190 closed, 57.4% win, net/trade -1.724
+
+s_book_heavy · development start → 2026-06-24 · rules 05fc9daeedde · config 41ff52412974
+  Signals 1,060 · filtered 0 · skipped while a trade was open 381 · stop policy refused 0 · trades 679 (closed 677, incomplete — data gap 2, still open 0)
+  Win rate (gross realized > 0) 59.2% (401/677) · 95% 55.5–62.9% · adjusted for the tests run 54.0–64.3%
+  Costs            net  per trade  per lot  net win     PF     max DD streak  avg win  avg loss
+  gross         -69.43     -0.103   -0.158    59.2%   0.96    -356.56      5    +4.64     -7.00
+  cost A       -992.48     -1.466   -2.263    58.9%   0.57  -1,043.47      5    +3.36     -8.40
+  cost B     -2,377.05     -3.511   -5.420    58.1%   0.19  -2,391.11      6    +1.44    -10.37
+  BUY 353 closed, 58.9% win, gross -247.87, net -732.61 · SELL 324 closed, 59.6% win, gross +178.44, net -259.87
+  Milestones touched/booked: +1st 603/603 · TP1 400/399 · TP2 227/219 · never reached the first 74 · back to milestone 1 stop 202 · back to milestone 2 stop 180
+  Ambiguous 1-minute candles (adverse-first applied): 73 in 68 trades · stop gap fills at a 1-minute open: 35
+  Subperiods: dev 1/3 255 closed, 60.0% win, net/trade -0.561 · dev 2/3 213 closed, 57.7% win, net/trade -2.115 · dev 3/3 209 closed, 59.8% win, net/trade -1.909
+
+s_m1_be · development start → 2026-06-24 · rules cc4d6caa41fb · config ada687ffbf5b
+  Signals 1,060 · filtered 0 · skipped while a trade was open 355 · stop policy refused 0 · trades 705 (closed 704, incomplete — data gap 1, still open 0)
+  Win rate (gross realized > 0) 85.8% (604/704) · 95% 83.0–88.2% · adjusted for the tests run 81.8–89.0%
+  Costs            net  per trade  per lot  net win     PF     max DD streak  avg win  avg loss
+  gross         +13.58     +0.019   +0.030    85.8%   1.01    -347.16      4    +3.30    -19.77
+  cost A       -937.61     -1.332   -2.075    46.9%   0.59  -1,001.65     13    +4.01     -6.05
+  cost B     -2,364.40     -3.359   -5.233    46.4%   0.22  -2,382.49     13    +2.09     -8.09
+  BUY 371 closed, 84.9% win, gross -194.18, net -697.50 · SELL 333 closed, 86.8% win, gross +207.76, net -240.10
+  Milestones touched/booked: +1st 630/630 · TP1 338/331 · TP2 194/186 · never reached the first 74 · back to milestone 1 stop 299 · back to milestone 2 stop 145
+  Ambiguous 1-minute candles (adverse-first applied): 79 in 74 trades · stop gap fills at a 1-minute open: 54
+  Subperiods: dev 1/3 267 closed, 85.4% win, net/trade -0.543 · dev 2/3 215 closed, 85.6% win, net/trade -1.513 · dev 3/3 222 closed, 86.5% win, net/trade -2.105
+
+s_trail · development start → 2026-06-24 · rules 4f12017437a9 · config 194be395d1e9
+  Signals 1,060 · filtered 0 · skipped while a trade was open 486 · stop policy refused 0 · trades 574 (closed 573, incomplete — data gap 1, still open 0)
+  Win rate (gross realized > 0) 58.3% (334/573) · 95% 54.2–62.3% · adjusted for the tests run 52.6–63.8%
+  Costs            net  per trade  per lot  net win     PF     max DD streak  avg win  avg loss
+  gross         +45.52     +0.079   +0.124    58.3%   1.03    -199.25      5    +5.19     -7.06
+  cost A       -729.10     -1.272   -1.982    58.3%   0.64    -785.30      5    +3.92     -8.53
+  cost B     -1,891.03     -3.300   -5.141    57.6%   0.26  -1,908.09      6    +2.04    -10.56
+  BUY 285 closed, 58.2% win, gross +2.80, net -381.54 · SELL 288 closed, 58.3% win, gross +42.72, net -347.56
+  Milestones touched/booked: +1st 502/502 · TP1 335/334 · TP2 191/186 · never reached the first 71 · back to milestone 1 stop 166 · back to milestone 2 stop 148
+  Ambiguous 1-minute candles (adverse-first applied): 60 in 56 trades · stop gap fills at a 1-minute open: 30
+  Subperiods: dev 1/3 219 closed, 58.0% win, net/trade -1.272 · dev 2/3 165 closed, 56.4% win, net/trade -1.183 · dev 3/3 189 closed, 60.3% win, net/trade -1.351
+
+Data quality and exclusions (the same verified data for every run):
+  Data: backtest cache (downloaded 2026-10-10T17:13); as of 2026-10-10 17:13
+  Signal period: 2026-01-15 04:00 → 2026-06-21 03:15 · candles evaluated 13924, not evaluable (data) 1645, WAIT 12864
+  15m: 26304 rows, 2026-01-09 15:45 -> 2026-10-10 16:45; gaps 1 (6 bars missing), duplicates 0, conflicting 0, misaligned 0, inconsistent OHLC 0, malformed 0, still forming at download 1
+  1m: 394684 rows, 2026-01-09 15:46 -> 2026-10-10 17:12; gaps 4 (4 bars missing), duplicates 40, conflicting 0, misaligned 0, inconsistent OHLC 0, malformed 0, still forming at download 1
+  1m->15m parity: 26298 bars checked, 27 mismatched; 5 15m bars without all fifteen 1m bars
+  Valid 15m bars: 26271 in 31 contiguous span(s)
+    span 2026-07-12 03:30 -> 2026-10-10 16:45 (8694 bars)
+    span 2026-04-13 00:15 -> 2026-06-21 03:30 (6638 bars)
+    span 2026-01-18 16:30 -> 2026-03-27 07:30 (6493 bars)
+    span 2026-06-21 04:00 -> 2026-07-12 02:00 (2009 bars)
+    span 2026-03-27 09:30 -> 2026-04-12 23:45 (1594 bars)
+  Verified 1-minute bars used: 394065 (only minutes inside 15-minute candles that passed every check, including 1m→15m parity)
+  Ambiguous 1-minute candles: 73 in 68 trades (order inside the minute unknown: adverse first)
+  Stops filled at a gapped 1-minute open: 35
+  Incomplete replays: still open — replay-window limit 0, still open — end of data 0, incomplete — data gap 2
+  Signals skipped while a trade was open: BUY 209, SELL 172
+  Refused by the stop policy: BUY 0, SELL 0

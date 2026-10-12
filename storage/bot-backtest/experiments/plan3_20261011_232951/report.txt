@@ -1,0 +1,132 @@
+PLAN v3 6607dcc6f8a1 · dataset fc03190649f0 · development start → 2026-06-24 · SCREENING RESULTS (development period only; not proof of profitability). Validation and holdout were not run.
+Confirmed: fee 0.01% per fill (stated by the trader) on every entry, partial booking and exit fill. CoinDCX's
+public instrument record for B-XAU_USDT (read 2026-10-11): unit_contract_value 1.0, quanto multiplier 1.0, not
+inverse (linear, USDT-settled) → 1 lot = 1 troy oz, notional = price × lots × 1.0 USDT, P&L in point-lots = USDT;
+maker_fee = taker_fee = 0.0118 (%). Not confirmed: that 0.0118% is 0.01% + 18% GST (shown as a second column);
+any slippage (the +0.05/+0.10/+0.25 columns: net per trade with 0.01% plus that many points per lot per fill);
+funding (every 4 h on CoinDCX) is not modelled. Net figures (columns fees … strk) use the 0.01% fee only.
+Gross figures are the engine's realized P&L, unchanged; no INR is claimed (the USDT→INR rate is illustrative).
+
+PHASE 1 — Batch 1 and Batch 2 recalculated with the 0.01% fee (strategy unchanged; closed trades and gross P&L equal the stored reports):
+                         closed    win     gross     fees       net   net/tr netwin avg win avg los    PF    max DD  strk  0.0118%   +0.05   +0.10   +0.25
+batch1:base                 790  42.7%   -343.43  -490.91   -834.34   -1.056  42.7%   +4.03   -4.84  0.62   -849.65     8   -1.168  -1.121  -1.187  -1.383
+batch1:room15               641  42.1%   -342.40  -401.53   -743.93   -1.161  42.1%   +4.04   -4.94  0.59   -763.19     7   -1.273  -1.226  -1.292  -1.490
+batch1:room20               550  42.4%   -269.70  -344.85   -614.56   -1.117  42.4%   +4.07   -4.93  0.61   -646.76     7   -1.230  -1.183  -1.249  -1.447
+batch1:struct_strict        490  41.6%   -262.08  -297.83   -559.91   -1.143  41.6%   +3.82   -4.68  0.58   -581.40     7   -1.252  -1.206  -1.270  -1.462
+batch1:ema_retest           632  43.4%   -172.59  -393.33   -565.92   -0.895  43.4%   +4.16   -4.77  0.67   -597.49     9   -1.007  -0.961  -1.026  -1.223
+batch1:range_filter         495  40.8%   -303.09  -306.76   -609.84   -1.232  40.8%   +4.05   -4.87  0.57   -611.53     8   -1.344  -1.297  -1.362  -1.558
+batch1:e1_only              781  41.0%   -182.49  -223.00   -405.49   -0.519  41.0%   +2.33   -2.50  0.65   -411.57     9   -0.571  -0.549  -0.579  -0.669
+batch1:ladder_half          787  42.2%   -233.91  -356.88   -590.80   -0.751  42.2%   +3.17   -3.61  0.64   -597.71     9   -0.832  -0.798  -0.846  -0.989
+batch1:stop8                807  39.4%   -267.45  -500.58   -768.03   -0.952  39.4%   +3.77   -4.02  0.61   -780.19    11   -1.063  -1.017  -1.082  -1.278
+batch1:stop12               774  46.5%   -307.08  -479.34   -786.42   -1.016  46.5%   +4.19   -5.54  0.66   -803.38     7   -1.128  -1.081  -1.146  -1.342
+batch1:structural           677  58.9%    -96.85  -417.67   -514.51   -0.760  58.8%   +4.72   -8.57  0.78   -654.61     5   -0.871  -0.825  -0.890  -1.084
+batch1:targets_tight        834  48.3%   -260.67  -487.08   -747.75   -0.897  48.3%   +2.98   -4.52  0.62   -771.61     8   -1.002  -0.958  -1.019  -1.204
+batch1:targets_wide         756  40.2%   -303.90  -487.50   -791.41   -1.047  40.2%   +4.99   -5.11  0.66   -809.30    15   -1.163  -1.115  -1.182  -1.386
+batch1:book_heavy           790  42.7%   -321.16  -490.92   -812.07   -1.028  42.7%   +3.47   -4.38  0.59   -823.28     8   -1.140  -1.093  -1.159  -1.355
+batch1:trail                654  43.6%   -287.68  -404.12   -691.80   -1.058  43.6%   +3.85   -4.85  0.61   -719.58     8   -1.169  -1.123  -1.188  -1.382
+batch2:s_control            677  58.9%    -96.85  -417.67   -514.51   -0.760  58.8%   +4.72   -8.57  0.78   -654.61     5   -0.871  -0.825  -0.890  -1.084
+batch2:s_ema                561  59.4%    -45.35  -346.66   -392.01   -0.699  59.2%   +4.79   -8.65  0.80   -504.47     6   -0.810  -0.764  -0.829  -1.023
+batch2:s_tight              765  60.4%    -17.71  -443.87   -461.58   -0.603  60.3%   +3.42   -6.70  0.77   -576.72     6   -0.708  -0.664  -0.725  -0.908
+batch2:s_wide               629  58.0%    -65.09  -401.79   -466.88   -0.742  58.0%   +5.94   -9.98  0.82   -769.34     8   -0.857  -0.809  -0.876  -1.078
+batch2:s_book_heavy         677  59.2%    -69.43  -417.66   -487.10   -0.719  59.1%   +4.07   -7.63  0.77   -647.73     5   -0.831  -0.784  -0.849  -1.043
+batch2:s_m1_be              704  85.8%    +13.58  -430.42   -416.83   -0.592  84.2%   +2.77  -18.57  0.80   -571.25     4   -0.702  -0.656  -0.720  -0.913
+batch2:s_trail              573  58.3%    +45.52  -350.53   -305.01   -0.532  58.3%   +4.62   -7.73  0.83   -402.53     5   -0.642  -0.596  -0.661  -0.853
+  Batch 2's D was not run (plan v2 rule) and has nothing to recalculate.
+
+PHASE 2 — exit management on identical entries (v1.0 signals, Fixed 10.00 stop):
+  x_base: v1.0: +5 books 30% (stop −5) · +10 books 30% (stop +5) · +15 close
+  x_be5: stop moved to the entry (0.00) after +5.00; bookings unchanged
+  x_book5_be: +5 books 50% with the stop to the entry (0.00); +10 books 25% (stop +5); +15 closes the last 25%
+  x_book10: +10 books 50% instead of 30%; +15 closes the last 20%
+  x_runner_trail: bookings at +5 and +10 unchanged; the last 40% runs past +15 until a completed 15-minute close across EMA5 or the +5 stop (Trail)
+  x_runner_ema_pre15: NOT RUN — runner exits at +15.00 or earlier on a completed 15-minute close across EMA5 — the engine's EMA5 exit exists only after TP2 (Trail)
+                         closed    win     gross     fees       net   net/tr netwin avg win avg los    PF    max DD  strk  0.0118%   +0.05   +0.10   +0.25
+x_base                      790  42.7%   -343.43  -490.91   -834.34   -1.056  42.7%   +4.03   -4.84  0.62   -849.65     8   -1.168  -1.121  -1.187  -1.383
+x_be5                       817  65.4%   -299.11  -504.06   -803.17   -0.983  64.1%   +2.19   -6.66  0.59   -818.17     6   -1.094  -1.048  -1.113  -1.307
+x_book5_be                  817  66.6%   -287.78  -504.06   -791.83   -0.969  66.1%   +2.11   -6.97  0.59   -802.69     6   -1.080  -1.034  -1.099  -1.294
+x_book10                    790  42.7%   -360.63  -490.92   -851.54   -1.078  42.7%   +3.98   -4.84  0.61   -866.25     8   -1.190  -1.143  -1.209  -1.405
+x_runner_trail              654  43.6%   -287.68  -404.12   -691.80   -1.058  43.6%   +3.85   -4.85  0.61   -719.58     8   -1.169  -1.123  -1.188  -1.382
+
+Milestones (touched by price / booked):
+  x_base           +1st 548/527 · TP1 347/337 · TP2 200/193 · never reached the first 263 · back to the milestone 1 stop 190 · back to the milestone 2 stop 144 · TP2 trail exits 0 / trail stops 0
+  x_be5            +1st 569/548 · TP1 284/270 · TP2 163/156 · never reached the first 269 · back to the milestone 1 stop 278 · back to the milestone 2 stop 114 · TP2 trail exits 0 / trail stops 0
+  x_book5_be       +1st 569/548 · TP1 284/270 · TP2 163/156 · never reached the first 269 · back to the milestone 1 stop 278 · back to the milestone 2 stop 114 · TP2 trail exits 0 / trail stops 0
+  x_book10         +1st 548/527 · TP1 347/337 · TP2 200/193 · never reached the first 263 · back to the milestone 1 stop 190 · back to the milestone 2 stop 144 · TP2 trail exits 0 / trail stops 0
+  x_runner_trail   +1st 460/439 · TP1 295/285 · TP2 167/162 · never reached the first 215 · back to the milestone 1 stop 154 · back to the milestone 2 stop 123 · TP2 trail exits 77 / trail stops 85
+
+DETAILS (net rows: gross, fee 0.01%, fee 0.0118%, slippage sensitivity):
+x_base · development start → 2026-06-24 · rules 4f12017437a9 · config 7bf0d07bfa68
+  Signals 1,060 · filtered 0 · skipped while a trade was open 269 · stop policy refused 0 · trades 791 (closed 790, incomplete — data gap 1, still open 0)
+  Win rate (gross realized > 0) 42.7% (337/790) · 95% 39.3–46.1% · adjusted for the tests run 38.2–47.2%
+  Costs            net  per trade  per lot  net win     PF     max DD streak  avg win  avg loss
+  gross        -343.43     -0.435   -0.665    42.7%   0.82    -400.65      8    +4.52     -4.12
+  fee 0.01%     -834.34     -1.056   -1.616    42.7%   0.62    -849.65      8    +4.03     -4.84
+  fee 0.0118%     -922.71     -1.168   -1.787    42.7%   0.59    -936.34      8    +3.94     -4.97
+  0.01% + slip 0.05     -885.97     -1.121   -1.716    42.7%   0.60    -900.20      8    +3.98     -4.91
+  0.01% + slip 0.10     -937.60     -1.187   -1.816    42.7%   0.59    -950.75      8    +3.93     -4.99
+  0.01% + slip 0.25   -1,092.49     -1.383   -2.116    42.7%   0.54  -1,102.40      8    +3.77     -5.22
+  BUY 416 closed, 40.9% win, gross -315.94, net -576.71 · SELL 374 closed, 44.7% win, gross -27.49, net -257.63
+  Milestones touched/booked: +1st 548/527 · TP1 347/337 · TP2 200/193 · never reached the first 263 · back to milestone 1 stop 190 · back to milestone 2 stop 144
+  Ambiguous 1-minute candles (adverse-first applied): 74 in 72 trades · stop gap fills at a 1-minute open: 19
+  Subperiods: dev 1/3 282 closed, 40.1% win, net/trade -1.413 · dev 2/3 255 closed, 40.4% win, net/trade -1.269 · dev 3/3 253 closed, 47.8% win, net/trade -0.444
+
+x_be5 · development start → 2026-06-24 · rules cc4d6caa41fb · config 22df02e27eee
+  Signals 1,060 · filtered 0 · skipped while a trade was open 243 · stop policy refused 0 · trades 817 (closed 817, incomplete — data gap 0, still open 0)
+  Win rate (gross realized > 0) 65.4% (534/817) · 95% 62.0–68.5% · adjusted for the tests run 61.0–69.5%
+  Costs            net  per trade  per lot  net win     PF     max DD streak  avg win  avg loss
+  gross        -299.11     -0.366   -0.564    65.4%   0.82    -327.46      6    +2.64     -6.03
+  fee 0.01%     -803.17     -0.983   -1.515    64.1%   0.59    -818.17      6    +2.19     -6.66
+  fee 0.0118%     -893.90     -1.094   -1.686    64.0%   0.55    -907.23      6    +2.11     -6.79
+  0.01% + slip 0.05     -856.18     -1.048   -1.615    64.1%   0.57    -870.10      6    +2.14     -6.75
+  0.01% + slip 0.10     -909.19     -1.113   -1.715    63.9%   0.55    -922.03      6    +2.10     -6.79
+  0.01% + slip 0.25   -1,068.22     -1.307   -2.015    55.6%   0.49  -1,078.20     15    +2.24     -5.74
+  BUY 433 closed, 63.5% win, gross -263.18, net -532.21 · SELL 384 closed, 67.4% win, gross -35.93, net -270.95
+  Milestones touched/booked: +1st 569/548 · TP1 284/270 · TP2 163/156 · never reached the first 269 · back to milestone 1 stop 278 · back to milestone 2 stop 114
+  Ambiguous 1-minute candles (adverse-first applied): 78 in 76 trades · stop gap fills at a 1-minute open: 37
+  Subperiods: dev 1/3 291 closed, 62.9% win, net/trade -1.175 · dev 2/3 259 closed, 64.5% win, net/trade -1.092 · dev 3/3 267 closed, 68.9% win, net/trade -0.668
+
+x_book5_be · development start → 2026-06-24 · rules e5fd9818c6e7 · config 62194b9a3dad
+  Signals 1,060 · filtered 0 · skipped while a trade was open 243 · stop policy refused 0 · trades 817 (closed 817, incomplete — data gap 0, still open 0)
+  Win rate (gross realized > 0) 66.6% (544/817) · 95% 63.3–69.7% · adjusted for the tests run 62.2–70.7%
+  Costs            net  per trade  per lot  net win     PF     max DD streak  avg win  avg loss
+  gross        -287.78     -0.352   -0.543    66.6%   0.83    -309.73      6    +2.59     -6.21
+  fee 0.01%     -791.83     -0.969   -1.494    66.1%   0.59    -802.69      6    +2.11     -6.97
+  fee 0.0118%     -882.56     -1.080   -1.665    65.7%   0.55    -892.54      6    +2.03     -7.05
+  0.01% + slip 0.05     -844.84     -1.034   -1.594    65.9%   0.57    -854.97      6    +2.06     -7.01
+  0.01% + slip 0.10     -897.85     -1.099   -1.694    65.7%   0.55    -907.77      6    +2.02     -7.07
+  0.01% + slip 0.25   -1,056.88     -1.294   -1.994    65.4%   0.49  -1,066.17      6    +1.87     -7.27
+  BUY 433 closed, 64.9% win, gross -259.75, net -528.78 · SELL 384 closed, 68.5% win, gross -28.02, net -263.05
+  Milestones touched/booked: +1st 569/548 · TP1 284/270 · TP2 163/156 · never reached the first 269 · back to milestone 1 stop 278 · back to milestone 2 stop 114
+  Ambiguous 1-minute candles (adverse-first applied): 78 in 76 trades · stop gap fills at a 1-minute open: 37
+  Subperiods: dev 1/3 291 closed, 65.3% win, net/trade -1.179 · dev 2/3 259 closed, 65.3% win, net/trade -1.038 · dev 3/3 267 closed, 69.3% win, net/trade -0.674
+
+x_book10 · development start → 2026-06-24 · rules 67f1967ee45f · config d5f7f3349ddd
+  Signals 1,060 · filtered 0 · skipped while a trade was open 269 · stop policy refused 0 · trades 791 (closed 790, incomplete — data gap 1, still open 0)
+  Win rate (gross realized > 0) 42.7% (337/790) · 95% 39.3–46.1% · adjusted for the tests run 38.2–47.2%
+  Costs            net  per trade  per lot  net win     PF     max DD streak  avg win  avg loss
+  gross        -360.63     -0.456   -0.698    42.7%   0.81    -417.06      8    +4.47     -4.12
+  fee 0.01%     -851.54     -1.078   -1.649    42.7%   0.61    -866.25      8    +3.98     -4.84
+  fee 0.0118%     -939.91     -1.190   -1.820    42.7%   0.58    -952.94      8    +3.89     -4.97
+  0.01% + slip 0.05     -903.17     -1.143   -1.749    42.7%   0.59    -916.80      8    +3.93     -4.91
+  0.01% + slip 0.10     -954.80     -1.209   -1.849    42.7%   0.58    -967.35      8    +3.87     -4.99
+  0.01% + slip 0.25   -1,109.69     -1.405   -2.149    42.7%   0.53  -1,119.00      8    +3.72     -5.22
+  BUY 416 closed, 40.9% win, gross -319.97, net -580.74 · SELL 374 closed, 44.7% win, gross -40.66, net -270.80
+  Milestones touched/booked: +1st 548/527 · TP1 347/337 · TP2 200/193 · never reached the first 263 · back to milestone 1 stop 190 · back to milestone 2 stop 144
+  Ambiguous 1-minute candles (adverse-first applied): 74 in 72 trades · stop gap fills at a 1-minute open: 19
+  Subperiods: dev 1/3 282 closed, 40.1% win, net/trade -1.450 · dev 2/3 255 closed, 40.4% win, net/trade -1.291 · dev 3/3 253 closed, 47.8% win, net/trade -0.448
+
+x_runner_trail · development start → 2026-06-24 · rules 4f12017437a9 · config 45eae1b57020
+  Signals 1,060 · filtered 0 · skipped while a trade was open 406 · stop policy refused 0 · trades 654 (closed 654, incomplete — data gap 0, still open 0)
+  Win rate (gross realized > 0) 43.6% (285/654) · 95% 39.8–47.4% · adjusted for the tests run 38.7–48.6%
+  Costs            net  per trade  per lot  net win     PF     max DD streak  avg win  avg loss
+  gross        -287.68     -0.440   -0.678    43.6%   0.81    -322.76      8    +4.34     -4.13
+  fee 0.01%     -691.80     -1.058   -1.630    43.6%   0.61    -719.58      8    +3.85     -4.85
+  fee 0.0118%     -764.54     -1.169   -1.801    43.6%   0.58    -791.01      8    +3.77     -4.98
+  0.01% + slip 0.05     -734.25     -1.123   -1.730    43.6%   0.60    -761.19      8    +3.80     -4.93
+  0.01% + slip 0.10     -776.70     -1.188   -1.830    43.6%   0.58    -802.80      8    +3.75     -5.00
+  0.01% + slip 0.25     -904.05     -1.382   -2.130    43.6%   0.53    -927.63      8    +3.60     -5.23
+  BUY 339 closed, 43.1% win, gross -251.19, net -460.50 · SELL 315 closed, 44.1% win, gross -36.48, net -231.30
+  Milestones touched/booked: +1st 460/439 · TP1 295/285 · TP2 167/162 · never reached the first 215 · back to milestone 1 stop 154 · back to milestone 2 stop 123
+  Ambiguous 1-minute candles (adverse-first applied): 66 in 64 trades · stop gap fills at a 1-minute open: 14
+  Subperiods: dev 1/3 245 closed, 40.4% win, net/trade -1.580 · dev 2/3 198 closed, 40.9% win, net/trade -0.914 · dev 3/3 211 closed, 49.8% win, net/trade -0.587
+

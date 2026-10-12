@@ -1,0 +1,139 @@
+{
+  "plan_version": 2,
+  "plan_hash": "f008ac0d0e7b",
+  "batch_1_plan": "8c59eba8b6d7",
+  "batch_1_reference": "batch1_20261011_215557",
+  "dataset": {
+    "id": "fc03190649f0",
+    "files": {
+      "15": {
+        "from": "2025-12-14T17:13:00+05:30",
+        "to": "2026-10-10T17:13:00+05:30",
+        "downloaded_at": "2026-10-10T17:13:23.532775+05:30"
+      },
+      "1": {
+        "from": "2025-12-14T17:13:00+05:30",
+        "to": "2026-10-10T17:13:00+05:30",
+        "downloaded_at": "2026-10-10T17:14:05.452615+05:30"
+      }
+    }
+  },
+  "criteria": {
+    "min_closed": 200,
+    "min_closed_per_third": 50,
+    "min_positive_thirds": 2,
+    "conservative_cost": "cost B",
+    "min_gain_per_lot": "0.50",
+    "min_gain_z": "1.96",
+    "max_losing_streak": 10,
+    "min_recovery": "1.0",
+    "expectancy_z": "1.96",
+    "trim_share": "0.01",
+    "trim_min": 5,
+    "max_month_share": "0.50"
+  },
+  "control": "s_control",
+  "costs": [
+    {
+      "name": "gross",
+      "fee_pct": "0",
+      "slippage": "0"
+    },
+    {
+      "name": "cost A",
+      "fee_pct": "0.02",
+      "slippage": "0.10"
+    },
+    {
+      "name": "cost B",
+      "fee_pct": "0.05",
+      "slippage": "0.25"
+    }
+  ],
+  "experiments": [
+    {
+      "id": "s_control",
+      "factor": "A \u00b7 control",
+      "title": "Structural stop, canonical +5/+10/+15 (= Batch 1 structural)",
+      "overrides": {},
+      "policy": "structural",
+      "tp2": "close_all",
+      "entry_filter": "",
+      "filter_params": {}
+    },
+    {
+      "id": "s_ema",
+      "factor": "B \u00b7 EMA",
+      "title": "Structural + EMA retest or continuation",
+      "overrides": {},
+      "policy": "structural",
+      "tp2": "close_all",
+      "entry_filter": "ema_retest",
+      "filter_params": {}
+    },
+    {
+      "id": "s_tight",
+      "factor": "C \u00b7 targets",
+      "title": "Structural + milestones +4 / +8 / +12",
+      "overrides": {
+        "m1_points": "4.00",
+        "m2_points": "8.00",
+        "m3_points": "12.00"
+      },
+      "policy": "structural",
+      "tp2": "close_all",
+      "entry_filter": "",
+      "filter_params": {}
+    },
+    {
+      "id": "s_wide",
+      "factor": "C \u00b7 targets",
+      "title": "Structural + milestones +6 / +12 / +18",
+      "overrides": {
+        "m1_points": "6.00",
+        "m2_points": "12.00",
+        "m3_points": "18.00"
+      },
+      "policy": "structural",
+      "tp2": "close_all",
+      "entry_filter": "",
+      "filter_params": {}
+    },
+    {
+      "id": "s_book_heavy",
+      "factor": "C \u00b7 booking",
+      "title": "Structural + book 50% at +5, 25% at TP1",
+      "overrides": {
+        "m1_book_pct": "50",
+        "m2_book_pct": "25"
+      },
+      "policy": "structural",
+      "tp2": "close_all",
+      "entry_filter": "",
+      "filter_params": {}
+    },
+    {
+      "id": "s_m1_be",
+      "factor": "C \u00b7 stop move",
+      "title": "Structural + stop to the reference entry (0.00) after +5",
+      "overrides": {
+        "m1_stop": "0.00"
+      },
+      "policy": "structural",
+      "tp2": "close_all",
+      "entry_filter": "",
+      "filter_params": {}
+    },
+    {
+      "id": "s_trail",
+      "factor": "C \u00b7 exit",
+      "title": "Structural + Trail at TP2",
+      "overrides": {},
+      "policy": "structural",
+      "tp2": "trail",
+      "entry_filter": "",
+      "filter_params": {}
+    }
+  ],
+  "d_decision": "D not run: no C configuration improved gross by \u2265 0.50 points per lot over the control (s_tight +0.183, s_wide +0.066, s_book_heavy +0.063, s_m1_be +0.251, s_trail +0.345)"
+}

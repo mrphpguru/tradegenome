@@ -1,0 +1,283 @@
+{
+  "kind": "baseline",
+  "rule_set": "v1.0",
+  "rule_hash": "4f12017437a9",
+  "dataset": {
+    "id": "fc03190649f0",
+    "files": {
+      "15": {
+        "from": "2025-12-14T17:13:00+05:30",
+        "to": "2026-10-10T17:13:00+05:30",
+        "downloaded_at": "2026-10-10T17:13:23.532775+05:30"
+      },
+      "1": {
+        "from": "2025-12-14T17:13:00+05:30",
+        "to": "2026-10-10T17:13:00+05:30",
+        "downloaded_at": "2026-10-10T17:14:05.452615+05:30"
+      }
+    }
+  },
+  "plan_hash": "8c59eba8b6d7",
+  "configuration": "Stop policy Fixed 10.00 \u00b7 TP2 Close All",
+  "costs": [
+    {
+      "name": "gross",
+      "fee_pct": "0",
+      "slippage": "0"
+    },
+    {
+      "name": "cost A",
+      "fee_pct": "0.02",
+      "slippage": "0.10"
+    },
+    {
+      "name": "cost B",
+      "fee_pct": "0.05",
+      "slippage": "0.25"
+    }
+  ],
+  "full": {
+    "experiment": "base",
+    "config_hash": "7bf0d07bfa68",
+    "rule_hash": "4f12017437a9",
+    "period": "full start \u2192 end of data",
+    "signals": 1688,
+    "filtered": 0,
+    "skipped_open": 500,
+    "refused": 0,
+    "trades": 1188,
+    "closed": 1187,
+    "incomplete": 1,
+    "still_open": 0,
+    "wins": 529,
+    "win_rate": 0.44566133108677336,
+    "ci95": [
+      0.4176055440842372,
+      0.4740677061616393
+    ],
+    "ci_adjusted": [
+      0.41760605476218726,
+      0.4740671826410935
+    ],
+    "gross": "-288.7956",
+    "milestones": {
+      "t1": 840,
+      "m1": 819,
+      "t2": 539,
+      "m2": 529,
+      "t3": 301,
+      "m3": 294,
+      "never": 368,
+      "m1_stop1": 290,
+      "m1_init": 0,
+      "m2_stop2": 235,
+      "m3_close": 294,
+      "m3_trail": 0,
+      "m3_stop": 0
+    },
+    "costs": [
+      {
+        "cost": "gross",
+        "net": "-288.7956",
+        "expectancy": "-0.2432987363100252737994945240",
+        "per_lot": "-0.3820047619047619047619047619",
+        "win_rate": 0.44566133108677336,
+        "profit_factor": "0.8901887474299668827334840295",
+        "max_drawdown": "-400.6512",
+        "losing_streak": 8,
+        "avg_win": "4.425579584120982986767485822",
+        "avg_loss": "-3.996849848024316109422492401"
+      },
+      {
+        "cost": "cost A",
+        "net": "-1830.61799352",
+        "expectancy": "-1.542222403976411120471777591",
+        "per_lot": "-2.421452372380952380952380952",
+        "win_rate": 0.44566133108677336,
+        "profit_factor": "0.4950988223468654159027552735",
+        "max_drawdown": "-1861.00376952",
+        "losing_streak": 8,
+        "avg_win": "3.393341468279773156899810964",
+        "avg_loss": "-5.510175729848024316109422492"
+      },
+      {
+        "cost": "cost B",
+        "net": "-4143.35158380",
+        "expectancy": "-3.490607905475989890480202190",
+        "per_lot": "-5.480623788095238095238095238",
+        "win_rate": 0.44144903117101936,
+        "profit_factor": "0.1913341468094747123841742209",
+        "max_drawdown": "-4155.51574080",
+        "losing_streak": 10,
+        "avg_win": "1.870871154961832061068702290",
+        "avg_loss": "-7.728036303167420814479638009"
+      }
+    ],
+    "sides": [
+      {
+        "side": "BUY",
+        "closed": 619,
+        "wins": 268,
+        "gross": "-329.8560",
+        "net": "-1137.81769320"
+      },
+      {
+        "side": "SELL",
+        "closed": 568,
+        "wins": 261,
+        "gross": "41.0604",
+        "net": "-692.80030032"
+      }
+    ],
+    "subperiods": []
+  },
+  "development": {
+    "experiment": "base",
+    "config_hash": "7bf0d07bfa68",
+    "rule_hash": "4f12017437a9",
+    "period": "development start \u2192 2026-06-24",
+    "signals": 1060,
+    "filtered": 0,
+    "skipped_open": 269,
+    "refused": 0,
+    "trades": 791,
+    "closed": 790,
+    "incomplete": 1,
+    "still_open": 0,
+    "wins": 337,
+    "win_rate": 0.42658227848101266,
+    "ci95": [
+      0.3925303711326005,
+      0.4613447596239636
+    ],
+    "ci_adjusted": [
+      0.39253098738681,
+      0.46134411738243963
+    ],
+    "gross": "-343.4256",
+    "milestones": {
+      "t1": 548,
+      "m1": 527,
+      "t2": 347,
+      "m2": 337,
+      "t3": 200,
+      "m3": 193,
+      "never": 263,
+      "m1_stop1": 190,
+      "m1_init": 0,
+      "m2_stop2": 144,
+      "m3_close": 193,
+      "m3_trail": 0,
+      "m3_stop": 0
+    },
+    "costs": [
+      {
+        "cost": "gross",
+        "net": "-343.4256",
+        "expectancy": "-0.4347159493670886075949367089",
+        "per_lot": "-0.6651667635095874491574665892",
+        "win_rate": 0.42658227848101266,
+        "profit_factor": "0.8160575271747513908742197221",
+        "max_drawdown": "-400.6512",
+        "losing_streak": 8,
+        "avg_win": "4.521072997032640949554896142",
+        "avg_loss": "-4.121472847682119205298013245"
+      },
+      {
+        "cost": "cost A",
+        "net": "-1428.51536592",
+        "expectancy": "-1.808247298632911392405063291",
+        "per_lot": "-2.766832008367228355607205113",
+        "win_rate": 0.42658227848101266,
+        "profit_factor": "0.4475349114313452602690979351",
+        "max_drawdown": "-1435.01652432",
+        "losing_streak": 8,
+        "avg_win": "3.433816599169139465875370920",
+        "avg_loss": "-5.707972538278145695364238411"
+      },
+      {
+        "cost": "cost B",
+        "net": "-3056.15001480",
+        "expectancy": "-3.868544322531645569620253165",
+        "per_lot": "-5.919329875653689715281812899",
+        "win_rate": 0.42025316455696204,
+        "profit_factor": "0.1668252136542074244332302678",
+        "max_drawdown": "-3059.25269280",
+        "losing_streak": 10,
+        "avg_win": "1.843156259638554216867469880",
+        "avg_loss": "-8.008903696506550218340611354"
+      }
+    ],
+    "sides": [
+      {
+        "side": "BUY",
+        "closed": 416,
+        "wins": 170,
+        "gross": "-315.9360",
+        "net": "-891.48620400"
+      },
+      {
+        "side": "SELL",
+        "closed": 374,
+        "wins": 167,
+        "gross": "-27.4896",
+        "net": "-537.02916192"
+      }
+    ],
+    "subperiods": [
+      [
+        "dev 1/3",
+        282,
+        0.40070921985815605,
+        "-2.201478276595744680851063830"
+      ],
+      [
+        "dev 2/3",
+        255,
+        0.403921568627451,
+        "-2.026497049411764705882352941"
+      ],
+      [
+        "dev 3/3",
+        253,
+        0.4782608695652174,
+        "-1.149967368853754940711462451"
+      ]
+    ]
+  },
+  "data_quality": [
+    "Data: backtest cache (downloaded 2026-10-10T17:13); as of 2026-10-10 17:13",
+    "Signal period: 2026-01-15 04:00 \u2192 2026-10-10 16:30 \u00b7 candles evaluated 24029, not evaluable (data) 1975, WAIT 22341",
+    "15m: 26304 rows, 2026-01-09 15:45 -> 2026-10-10 16:45; gaps 1 (6 bars missing), duplicates 0, conflicting 0, misaligned 0, inconsistent OHLC 0, malformed 0, still forming at download 1",
+    "1m: 394684 rows, 2026-01-09 15:46 -> 2026-10-10 17:12; gaps 4 (4 bars missing), duplicates 40, conflicting 0, misaligned 0, inconsistent OHLC 0, malformed 0, still forming at download 1",
+    "1m->15m parity: 26298 bars checked, 27 mismatched; 5 15m bars without all fifteen 1m bars",
+    "Valid 15m bars: 26271 in 31 contiguous span(s)",
+    "  span 2026-07-12 03:30 -> 2026-10-10 16:45 (8694 bars)",
+    "  span 2026-04-13 00:15 -> 2026-06-21 03:30 (6638 bars)",
+    "  span 2026-01-18 16:30 -> 2026-03-27 07:30 (6493 bars)",
+    "  span 2026-06-21 04:00 -> 2026-07-12 02:00 (2009 bars)",
+    "  span 2026-03-27 09:30 -> 2026-04-12 23:45 (1594 bars)",
+    "Verified 1-minute bars used: 394065 (only minutes inside 15-minute candles that passed every check, including 1m\u219215m parity)",
+    "Ambiguous 1-minute candles: 81 in 79 trades (order inside the minute unknown: adverse first)",
+    "Stops filled at a gapped 1-minute open: 21",
+    "Incomplete replays: still open \u2014 replay-window limit 0, still open \u2014 end of data 0, incomplete \u2014 data gap 1",
+    "Signals skipped while a trade was open: BUY 275, SELL 225",
+    "Refused by the stop policy: BUY 0, SELL 0"
+  ],
+  "not_closed": [
+    {
+      "signal_candle": "2026-04-12T19:15:00+05:30",
+      "side": "SELL",
+      "entry_at": "2026-04-12T19:30:00+05:30",
+      "entry_price": "4726.41",
+      "end": "incomplete \u2014 data gap",
+      "exit_reason": "",
+      "exit_at": null,
+      "filled_lots": "0.90",
+      "realized": "0.5400",
+      "unrealized": "1.4967",
+      "costs": {},
+      "events": null
+    }
+  ]
+}

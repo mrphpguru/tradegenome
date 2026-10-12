@@ -1,0 +1,198 @@
+{
+  "plan_hash": "6cc2cc72b2a1",
+  "dataset": {
+    "id": "fc03190649f0",
+    "files": {
+      "15": {
+        "from": "2025-12-14T17:13:00+05:30",
+        "to": "2026-10-10T17:13:00+05:30",
+        "downloaded_at": "2026-10-10T17:13:23.532775+05:30"
+      },
+      "1": {
+        "from": "2025-12-14T17:13:00+05:30",
+        "to": "2026-10-10T17:13:00+05:30",
+        "downloaded_at": "2026-10-10T17:14:05.452615+05:30"
+      }
+    }
+  },
+  "period": "development start \u2192 2026-06-24",
+  "costs": [
+    {
+      "name": "gross",
+      "fee_pct": "0",
+      "slippage": "0"
+    },
+    {
+      "name": "cost A",
+      "fee_pct": "0.02",
+      "slippage": "0.10"
+    },
+    {
+      "name": "cost B",
+      "fee_pct": "0.05",
+      "slippage": "0.25"
+    }
+  ],
+  "experiments": [
+    {
+      "id": "base",
+      "factor": "\u2014",
+      "title": "v1.0 unchanged",
+      "overrides": {},
+      "policy": "fixed",
+      "tp2": "close_all",
+      "entry_filter": ""
+    },
+    {
+      "id": "room15",
+      "factor": "A \u00b7 room",
+      "title": "Rule 5 room 15.00",
+      "overrides": {
+        "min_room": "15.00"
+      },
+      "policy": "fixed",
+      "tp2": "close_all",
+      "entry_filter": ""
+    },
+    {
+      "id": "room20",
+      "factor": "A \u00b7 room",
+      "title": "Rule 5 room 20.00",
+      "overrides": {
+        "min_room": "20.00"
+      },
+      "policy": "fixed",
+      "tp2": "close_all",
+      "entry_filter": ""
+    },
+    {
+      "id": "struct_strict",
+      "factor": "A \u00b7 structure",
+      "title": "HH/HL or LH/LL only (no transition)",
+      "overrides": {},
+      "policy": "fixed",
+      "tp2": "close_all",
+      "entry_filter": "strict_structure"
+    },
+    {
+      "id": "ema_retest",
+      "factor": "A \u00b7 EMA",
+      "title": "EMA retest or continuation reached",
+      "overrides": {},
+      "policy": "fixed",
+      "tp2": "close_all",
+      "entry_filter": "ema_retest"
+    },
+    {
+      "id": "range_filter",
+      "factor": "A \u00b7 range",
+      "title": "skip range markets (ER(20) < 0.30)",
+      "overrides": {},
+      "policy": "fixed",
+      "tp2": "close_all",
+      "entry_filter": "not_range"
+    },
+    {
+      "id": "e1_only",
+      "factor": "B \u00b7 exposure",
+      "title": "E1 only (0.30)",
+      "overrides": {
+        "e2_qty": "0",
+        "e3_qty": "0"
+      },
+      "policy": "fixed",
+      "tp2": "close_all",
+      "entry_filter": ""
+    },
+    {
+      "id": "ladder_half",
+      "factor": "B \u00b7 exposure",
+      "title": "E1 0.30 \u00b7 E2 0.15 \u00b7 E3 0.15",
+      "overrides": {
+        "e2_qty": "0.15",
+        "e3_qty": "0.15"
+      },
+      "policy": "fixed",
+      "tp2": "close_all",
+      "entry_filter": ""
+    },
+    {
+      "id": "stop8",
+      "factor": "C \u00b7 stop",
+      "title": "Fixed 8.00",
+      "overrides": {
+        "initial_stop": "8.00"
+      },
+      "policy": "fixed",
+      "tp2": "close_all",
+      "entry_filter": ""
+    },
+    {
+      "id": "stop12",
+      "factor": "C \u00b7 stop",
+      "title": "Fixed 12.00",
+      "overrides": {
+        "initial_stop": "12.00"
+      },
+      "policy": "fixed",
+      "tp2": "close_all",
+      "entry_filter": ""
+    },
+    {
+      "id": "structural",
+      "factor": "C \u00b7 stop",
+      "title": "Structural stop policy",
+      "overrides": {},
+      "policy": "structural",
+      "tp2": "close_all",
+      "entry_filter": ""
+    },
+    {
+      "id": "targets_tight",
+      "factor": "D \u00b7 targets",
+      "title": "+4 / +8 / +12",
+      "overrides": {
+        "m1_points": "4.00",
+        "m2_points": "8.00",
+        "m3_points": "12.00"
+      },
+      "policy": "fixed",
+      "tp2": "close_all",
+      "entry_filter": ""
+    },
+    {
+      "id": "targets_wide",
+      "factor": "D \u00b7 targets",
+      "title": "+6 / +12 / +18",
+      "overrides": {
+        "m1_points": "6.00",
+        "m2_points": "12.00",
+        "m3_points": "18.00"
+      },
+      "policy": "fixed",
+      "tp2": "close_all",
+      "entry_filter": ""
+    },
+    {
+      "id": "book_heavy",
+      "factor": "D \u00b7 booking",
+      "title": "book 50% at +5, 25% at TP1",
+      "overrides": {
+        "m1_book_pct": "50",
+        "m2_book_pct": "25"
+      },
+      "policy": "fixed",
+      "tp2": "close_all",
+      "entry_filter": ""
+    },
+    {
+      "id": "trail",
+      "factor": "D \u00b7 TP2",
+      "title": "Trail at TP2",
+      "overrides": {},
+      "policy": "fixed",
+      "tp2": "trail",
+      "entry_filter": ""
+    }
+  ]
+}

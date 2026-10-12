@@ -1,0 +1,56 @@
+BASELINE FREEZE — rulebook v1.0 · 4f12017437a9 · Stop policy Fixed 10.00 · TP2 Close All
+Dataset fc03190649f0 · 15m 2025-12-14T17:13:00+05:30 → 2026-10-10T17:13:00+05:30 · 1m 2025-12-14T17:13:00+05:30 → 2026-10-10T17:13:00+05:30
+Historical simulation; point-lots = price points × lots. Costs are assumed, not verified (see STRATEGY_EXPERIMENTS.md); no INR is claimed.
+
+Full period (already viewed in Phase 0; includes the holdout dates — the benchmark only):
+base · full start → end of data · rules 4f12017437a9 · config 7bf0d07bfa68
+  Signals 1,688 · filtered 0 · skipped while a trade was open 500 · stop policy refused 0 · trades 1,188 (closed 1,187, incomplete — data gap 1, still open 0)
+  Win rate (gross realized > 0) 44.6% (529/1,187) · 95% 41.8–47.4% · adjusted for the tests run 41.8–47.4%
+  Costs            net  per trade  per lot  net win     PF     max DD streak  avg win  avg loss
+  gross        -288.80     -0.243   -0.382    44.6%   0.89    -400.65      8    +4.43     -4.00
+  cost A     -1,830.62     -1.542   -2.421    44.6%   0.50  -1,861.00      8    +3.39     -5.51
+  cost B     -4,143.35     -3.491   -5.481    44.1%   0.19  -4,155.52     10    +1.87     -7.73
+  BUY 619 closed, 43.3% win, gross -329.86, net -1,137.82 · SELL 568 closed, 46.0% win, gross +41.06, net -692.80
+  Milestones touched/booked: +1st 840/819 · TP1 539/529 · TP2 301/294 · never reached the first 368 · back to milestone 1 stop 290 · back to milestone 2 stop 235
+  Position size:
+  0.30 lots filled: 404 closed, 65.8% win, gross +615.33, net (cost A) +369.09
+  0.60 lots filled: 233 closed, 67.0% win, gross +702.72, net (cost A) +420.05
+  0.90 lots filled: 550 closed, 19.5% win, gross -1,606.85, net (cost A) -2,619.76
+
+Development period (the screening benchmark):
+base · development start → 2026-06-24 · rules 4f12017437a9 · config 7bf0d07bfa68
+  Signals 1,060 · filtered 0 · skipped while a trade was open 269 · stop policy refused 0 · trades 791 (closed 790, incomplete — data gap 1, still open 0)
+  Win rate (gross realized > 0) 42.7% (337/790) · 95% 39.3–46.1% · adjusted for the tests run 39.3–46.1%
+  Costs            net  per trade  per lot  net win     PF     max DD streak  avg win  avg loss
+  gross        -343.43     -0.435   -0.665    42.7%   0.82    -400.65      8    +4.52     -4.12
+  cost A     -1,428.52     -1.808   -2.767    42.7%   0.45  -1,435.02      8    +3.43     -5.71
+  cost B     -3,056.15     -3.869   -5.919    42.0%   0.17  -3,059.25     10    +1.84     -8.01
+  BUY 416 closed, 40.9% win, gross -315.94, net -891.49 · SELL 374 closed, 44.7% win, gross -27.49, net -537.03
+  Milestones touched/booked: +1st 548/527 · TP1 347/337 · TP2 200/193 · never reached the first 263 · back to milestone 1 stop 190 · back to milestone 2 stop 144
+  Subperiods: dev 1/3 282 closed, 40.1% win, net/trade -2.201 · dev 2/3 255 closed, 40.4% win, net/trade -2.026 · dev 3/3 253 closed, 47.8% win, net/trade -1.150
+  Position size:
+  0.30 lots filled: 251 closed, 66.5% win, gross +396.60, net (cost A) +237.65
+  0.60 lots filled: 147 closed, 63.3% win, gross +400.62, net (cost A) +216.40
+  0.90 lots filled: 392 closed, 19.6% win, gross -1,140.65, net (cost A) -1,882.57
+
+Not closed (never counted as results):
+  2026-04-12 19:15 SELL · incomplete — data gap · realized +0.54 · mark +1.50
+
+Data quality and exclusions:
+  Data: backtest cache (downloaded 2026-10-10T17:13); as of 2026-10-10 17:13
+  Signal period: 2026-01-15 04:00 → 2026-10-10 16:30 · candles evaluated 24029, not evaluable (data) 1975, WAIT 22341
+  15m: 26304 rows, 2026-01-09 15:45 -> 2026-10-10 16:45; gaps 1 (6 bars missing), duplicates 0, conflicting 0, misaligned 0, inconsistent OHLC 0, malformed 0, still forming at download 1
+  1m: 394684 rows, 2026-01-09 15:46 -> 2026-10-10 17:12; gaps 4 (4 bars missing), duplicates 40, conflicting 0, misaligned 0, inconsistent OHLC 0, malformed 0, still forming at download 1
+  1m->15m parity: 26298 bars checked, 27 mismatched; 5 15m bars without all fifteen 1m bars
+  Valid 15m bars: 26271 in 31 contiguous span(s)
+    span 2026-07-12 03:30 -> 2026-10-10 16:45 (8694 bars)
+    span 2026-04-13 00:15 -> 2026-06-21 03:30 (6638 bars)
+    span 2026-01-18 16:30 -> 2026-03-27 07:30 (6493 bars)
+    span 2026-06-21 04:00 -> 2026-07-12 02:00 (2009 bars)
+    span 2026-03-27 09:30 -> 2026-04-12 23:45 (1594 bars)
+  Verified 1-minute bars used: 394065 (only minutes inside 15-minute candles that passed every check, including 1m→15m parity)
+  Ambiguous 1-minute candles: 81 in 79 trades (order inside the minute unknown: adverse first)
+  Stops filled at a gapped 1-minute open: 21
+  Incomplete replays: still open — replay-window limit 0, still open — end of data 0, incomplete — data gap 1
+  Signals skipped while a trade was open: BUY 275, SELL 225
+  Refused by the stop policy: BUY 0, SELL 0
