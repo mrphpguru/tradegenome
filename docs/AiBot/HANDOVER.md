@@ -28,11 +28,9 @@ copy bots\xau_screenshot\.env.example bots\xau_screenshot\.env   # only if the c
 
 ### Data (included in git as a snapshot)
 
-`storage/bot-backtest/` (candle cache, every experiment result, the registry, legacy reports) and
-`storage/bot-coach/` (learning log and state) were force-added in commit `443e6c8`, so `git pull` brings them. The
+`storage/bot-backtest/` (candle cache, every experiment result, the registry, legacy reports) was force-added in commit `443e6c8`, so `git pull` brings it. The
 `storage/bot-backtest/` is no longer gitignored (it is what testing needs), so new experiment results show up in
-`git status` and can be committed normally. `storage/bot-coach/` stays gitignored (a test enforces it); its snapshot
-was force-added once. All
+`git status` and can be committed normally. `storage/bot-coach/` (your learning log) stays out of git (a test enforces it); copy it by hand if wanted. All
 experiment plans are pinned to dataset `fc03190649f0`; do not run `fetch` over this cache — a fresh download is a
 different dataset and the experiment commands will (correctly) refuse to run. `attempts.jsonl` and
 `auto_state.json` formats are frozen — never edit them.
