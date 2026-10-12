@@ -26,14 +26,17 @@ bots\.venv\Scripts\pip install -r bots\xau_screenshot\requirements-dev.txt
 copy bots\xau_screenshot\.env.example bots\xau_screenshot\.env   # only if the capture/vision tools are needed
 ```
 
-### Data (included in git as a snapshot)
+### Data travels with git (owner decision 2026-10-12)
 
-`storage/bot-backtest/` (candle cache, every experiment result, the registry, legacy reports) was force-added in commit `443e6c8`, so `git pull` brings it. The
-`storage/bot-backtest/` is no longer gitignored (it is what testing needs), so new experiment results show up in
-`git status` and can be committed normally. `storage/bot-coach/` (your learning log) stays out of git (a test enforces it); copy it by hand if wanted. All
-experiment plans are pinned to dataset `fc03190649f0`; do not run `fetch` over this cache — a fresh download is a
-different dataset and the experiment commands will (correctly) refuse to run. `attempts.jsonl` and
-`auto_state.json` formats are frozen — never edit them.
+All bot data is tracked, so `git pull` on any machine brings it — nothing is copied by hand:
+`storage/bot-backtest/` (candle cache, every experiment result, the registry, legacy reports), `storage/bot-coach/`
+(learning log `attempts.jsonl` and `auto_state.json` — formats frozen, never edit), `storage/bot-captures/`
+(screenshots) and `storage/bot-rules/` (saved rulebook versions, once any exist). Commit and push new results from
+these folders like code. **Secrets never go in git:** `.env` and `bots/xau_screenshot/.env` stay ignored — recreate
+them on each machine (`bots/xau_screenshot/.env.example`; only the screenshot/vision tools need one).
+
+All experiment plans are pinned to dataset `fc03190649f0`; do not run `fetch` over this cache — a fresh download is a
+different dataset and the experiment commands will (correctly) refuse to run.
 
 Check after pulling (must print `fc03190649f0`):
 

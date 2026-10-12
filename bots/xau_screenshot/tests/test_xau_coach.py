@@ -366,12 +366,15 @@ def test_contest_writes_the_log(tmp_path):
     assert row["scenario"] == S_1730 and row["score"] == 100 and row["mistakes"] == []
 
 
-def test_log_path_is_gitignored():
+def test_log_path_travels_with_git_but_secrets_do_not():
+    """Owner decision 2026-10-12: the learning log is tracked so every machine syncs through git; secrets never are."""
     from bots.xau_screenshot.coach.grading import LOG_PATH
     from bots.xau_screenshot.config import REPO_ROOT
 
     assert LOG_PATH == REPO_ROOT / "storage" / "bot-coach" / "attempts.jsonl"
-    assert "/storage/bot-coach/" in (REPO_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+    ignored = (REPO_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert "/storage/bot-coach/" not in ignored
+    assert "/bots/xau_screenshot/.env" in ignored and ".env" in ignored
 
 
 # --- Bias challenge -------------------------------------------------------------------------------

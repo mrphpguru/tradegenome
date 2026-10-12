@@ -56,11 +56,8 @@ Thumbs.db
 env
 env.*
 
-# Python bots — shared venv and per-bot secrets never in git
+# Python bots — shared venv and per-bot secrets never in git (bot data under storage/bot-* is tracked)
 /bots/.venv
 /bots/xau_screenshot/.env
-/storage/bot-captures/
-/storage/bot-coach/
-/storage/bot-rules/
 /bots/**/__pycache__/
 /bots/**/.pytest_cache/
