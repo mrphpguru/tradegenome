@@ -208,7 +208,7 @@ def test_forming_candle_has_no_effect():
 def test_decision_market_state_and_journey_unchanged(sid):
     s = SCENARIOS[sid]
     ctx = build_context(s.series, s.now)
-    engine = evaluate(ctx.diagnostics.snapshot.facts, expected_candle=ctx.diagnostics.snapshot.expected_candle)
+    engine = evaluate(ctx.diagnostics.snapshot.facts, min_room=ctx.rules.rules.min_room, expected_candle=ctx.diagnostics.snapshot.expected_candle)
     state, journey = ctx.market_state, build_journey(ctx)
     candle_psychology(ctx)
     assert ctx.evaluation == engine and ctx.market_state is state and build_journey(ctx) == journey

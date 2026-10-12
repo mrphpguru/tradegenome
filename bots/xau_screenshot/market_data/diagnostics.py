@@ -5,16 +5,12 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import ROUND_DOWN, Decimal
 
-from bots.xau_screenshot.config import (
-    DEFAULT_MIN_ROOM_PIPS,
-    DEFAULT_PIP_SIZE,
-    LEVEL_LOOKBACK_BARS,
-    SWING_CONFIRM_BARS,
-)
+from bots.xau_screenshot.config import LEVEL_LOOKBACK_BARS, SWING_CONFIRM_BARS
 from bots.xau_screenshot.market_data.candles import Candle, CandleSeries
 from bots.xau_screenshot.market_data.facts_builder import MarketSnapshot, build_facts
 from bots.xau_screenshot.market_data.structure import Swing, swing_highs, swing_lows
 from bots.xau_screenshot.models import Direction, LevelStatus, MarketControl, RuleEvaluation
+from bots.xau_screenshot.rulebook.builtin import V1
 from bots.xau_screenshot.rules import (
     bias,
     completed_close,
@@ -89,12 +85,11 @@ def _dec(value: float | None) -> Decimal | None:
 def build_diagnostics(
     series: CandleSeries,
     now: datetime,
-    pip_size: Decimal = DEFAULT_PIP_SIZE,
-    min_room_pips: Decimal = DEFAULT_MIN_ROOM_PIPS,
+    min_room: Decimal = V1.min_room,
 ) -> MarketDiagnostics:
     snapshot = build_facts(series, now)
     facts = snapshot.facts
-    evaluation = evaluate(facts, pip_size=pip_size, min_room_pips=min_room_pips, expected_candle=snapshot.expected_candle)
+    evaluation = evaluate(facts, min_room=min_room, expected_candle=snapshot.expected_candle)
 
     completed = series.completed
     latest = completed[-1] if completed else None
@@ -125,7 +120,7 @@ def build_diagnostics(
         room_level, sl_candidate = _dec(facts.levels.nearest_support), _dec(facts.structure.recent_swing_high)
     else:
         room_level, sl_candidate = None, None
-    room_distance = None if evaluation.room_pips is None else evaluation.room_pips * pip_size
+    room_distance = evaluation.room_points
 
     return MarketDiagnostics(
         snapshot=snapshot,
@@ -192,13 +187,13 @@ def format_diagnostics(d: MarketDiagnostics) -> str:
         level_line = f"none confirmed {side} the close within the last {LEVEL_LOOKBACK_BARS} completed bars"
     else:
         level_line = "undetermined"
-    pips_line = "n/a"
+    points_line = "n/a"
     if d.room_distance is not None:
         if d.room_direction is Direction.BULLISH:
             calc = f"resistance {d.room_level} - close {d.room_close}"
         else:
             calc = f"close {d.room_close} - support {d.room_level}"
-        pips_line = f"{_p(e.room_pips, '0.1')}  ({calc} = {d.room_distance})"
+        points_line = f"{_p(e.room_points, '0.01')}  ({calc} = {d.room_distance})"
     sl_note = ""
     if d.sl_candidate is not None and e.structural_sl is None:
         sl_note = "  (rejected: not on the protective side of the close, or data not readable)"
@@ -226,7 +221,7 @@ def format_diagnostics(d: MarketDiagnostics) -> str:
         f"15. Room direction:          {d.room_direction.value if d.room_direction else 'NONE'}  via {d.room_direction_source}",
         f"16. Room:                    {e.room.value}",
         f"    Room reason:             {e.room_reason.value}",
-        f"    Room pips:               {pips_line}",
+        f"    Room points:             {points_line}",
         f"    {level_name + ':':<25}{level_line}",
         f"17. Structural SL candidate: {_p(d.sl_candidate)}  -> reported {_p(e.structural_sl)}{sl_note}",
         "-------------------",

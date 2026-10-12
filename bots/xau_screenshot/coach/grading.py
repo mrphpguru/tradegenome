@@ -8,7 +8,7 @@ from datetime import datetime
 from decimal import ROUND_DOWN, Decimal
 from pathlib import Path
 
-from bots.xau_screenshot.coach.context import CoachContext, Phase
+from bots.xau_screenshot.coach.context import EMA_LABEL, CoachContext, Phase
 from bots.xau_screenshot.coach.questions import EvidenceChoice, RuleQuestion
 from bots.xau_screenshot.config import CHART_TZ, REPO_ROOT
 
@@ -51,9 +51,9 @@ def _explain(key: str, ctx: CoachContext) -> str:
         return f"Structure is {e.structure.value}: highs {hi} ({d.high_comparison}), lows {lo} ({d.low_comparison})."
     if key == "phase":
         if ctx.phase is Phase.NONE:
-            seen = ", ".join(f"{k} {v:%H:%M}" for k, v in ctx.sequence_times.items()) or "none"
-            return f"No E1/E2/E3 event on this candle (current sequence: {seen})."
-        return f"This candle is {ctx.phase.value}."
+            seen = ", ".join(f"{EMA_LABEL[k]} {v:%H:%M}" for k, v in ctx.sequence_times.items()) or "none"
+            return f"No EMA cross / retest / continuation on this candle (current sequence: {seen})."
+        return f"This candle is the {EMA_LABEL[ctx.phase.value]} ({ctx.phase.value})."
     if e.signal.value == "WAIT":
         return "The engine says WAIT because " + "; ".join(ctx.missing) + "."
     return f"The engine says {e.signal.value}: all six rules are satisfied."

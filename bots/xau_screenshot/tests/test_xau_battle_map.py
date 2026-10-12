@@ -18,7 +18,7 @@ from bots.xau_screenshot.coach.battle import (
     bar_prices,
     build_battle,
     draw_battle,
-    pips,
+    points,
     price_to_x,
     with_live,
 )
@@ -80,14 +80,14 @@ def test_inside_range():
     assert b.explanation == ("The completed close is inside the current structural range between the latest swing low "
                              "4114.64 and swing high 4134.63.",)
     assert b.structure_line == "The swings disagree and the close is inside both."
-    assert b.distances == "close 4129.53: 510 pips below the swing high · 1489 pips above the swing low"
+    assert b.distances == "close 4129.53: 5.10 pts below the swing high · 14.89 pts above the swing low"
 
 
 def test_traded_above_closed_back_inside():
     b = build_battle(scen("20261008_1715"))
     assert b.state == TRADED_ABOVE
     assert b.explanation == ("Price traded above the swing high 4130.81 during the candle (high 4133.46), but the "
-                             "completed close 4129.39 is back inside, 142 pips below it.",)
+                             "completed close 4129.39 is back inside, 1.42 pts below it.",)
 
 
 def test_traded_below_closed_back_inside():
@@ -103,17 +103,17 @@ def test_closed_above_swing_high():
     b = build_battle(scen("20261008_1745"))
     assert b.state == CLOSED_ABOVE
     assert b.explanation == (
-        "The completed close 4136.23 is 160 pips above the latest swing high 4134.63; the engine counts this close as a break.",
-        "The map now shows that swing high as the structural level below price. The nearest opposing level is 4137.75 (152 pips).")
+        "The completed close 4136.23 is 1.60 pts above the latest swing high 4134.63; the engine counts this close as a break.",
+        "The map now shows that swing high as the structural level below price. Nearest opposing level: 4137.75 (1.52 pts away).")
     assert b.structure_line == "TRANSITION: the swings disagree, and the close already broke the swing high."
 
 
 def test_closed_below_swing_low():
     b = build_battle(scen("20261008_0115"))
     assert b.state == CLOSED_BELOW
-    assert b.explanation[0] == ("The completed close 4106.86 is 166 pips below the latest swing low 4108.52; the engine "
+    assert b.explanation[0] == ("The completed close 4106.86 is 1.66 pts below the latest swing low 4108.52; the engine "
                                 "counts this close as a break.")
-    assert b.explanation[1].endswith("The nearest opposing level is 4103.27 (359 pips).")
+    assert b.explanation[1].endswith("Nearest opposing level: 4103.27 (3.59 pts away).")
 
 
 def test_returned_inside_after_breakout_with_retrade():
@@ -121,7 +121,7 @@ def test_returned_inside_after_breakout_with_retrade():
     b = build_battle(ctx)
     assert b.state == RETURNED_INSIDE
     assert b.explanation == ("The previous candle closed above the swing high 4138.96; this candle traded above it again "
-                             "(high 4147) but closed back inside at 4137.63, 133 pips below it.",)
+                             "(high 4147) but closed back inside at 4137.63, 1.33 pts below it.",)
 
 
 def test_returned_inside_after_breakdown():
@@ -193,7 +193,7 @@ def test_live_never_changes_the_completed_battle():
     later = build_battle(ctx_at(at(18, 2, 17), live=4129.82))
     assert at_close.state == later.state == CLOSED_ABOVE
     assert at_close.explanation == later.explanation and at_close.distances == later.distances
-    assert later.live_line == ("LIVE 4129.82 is back inside the range (481 pips below the swing high), while the "
+    assert later.live_line == ("LIVE 4129.82 is back inside the range (4.81 pts below the swing high), while the "
                                "completed close remains above it.")
     moved = with_live(at_close, D("4129.82"), D("4130.43"))
     assert moved.state == at_close.state and moved.explanation == at_close.explanation and moved.live == D("4129.82")
@@ -202,9 +202,9 @@ def test_live_never_changes_the_completed_battle():
 @pytest.mark.parametrize(
     ("live", "line"),
     [
-        ("4140.00", "LIVE 4140.00: above the swing high (not a completed close), 537 pips above it."),
-        ("4110.00", "LIVE 4110.00: below the swing low (not a completed close), 464 pips below it."),
-        ("4125.00", "LIVE 4125.00: inside the range, 963 pips below the swing high · 1036 pips above the swing low."),
+        ("4140.00", "LIVE 4140.00: above the swing high (not a completed close), 5.37 pts above it."),
+        ("4110.00", "LIVE 4110.00: below the swing low (not a completed close), 4.64 pts below it."),
+        ("4125.00", "LIVE 4125.00: inside the range, 9.63 pts below the swing high · 10.36 pts above the swing low."),
     ],
 )
 def test_live_lines(live, line):
@@ -215,10 +215,10 @@ def test_live_lines(live, line):
 # --- Exact distances / engine values ---------------------------------------------------------------------------
 
 
-def test_pips_are_exact_and_truncated():
-    assert pips(D("4136.23"), D("4134.63")) == 160
-    assert pips(D("4129.539"), D("4134.63")) == 509  # 5.091 -> 509 (truncated, never rounded)
-    assert pips(D("4100"), D("4100")) == 0
+def test_points_are_exact_and_truncated():
+    assert points(D("4136.23"), D("4134.63")) == D("1.60")
+    assert points(D("4129.539"), D("4134.63")) == D("5.09")  # 5.091 -> 5.09 (truncated, never rounded)
+    assert points(D("4100"), D("4100")) == D("0.00")
 
 
 @pytest.mark.parametrize("sid", REC[::7])
@@ -262,7 +262,7 @@ def test_engine_and_coach_outputs_unchanged(sid, root):
 
     s = SCENARIOS[sid]
     ctx = build_context(s.series, s.now)
-    engine = evaluate(ctx.diagnostics.snapshot.facts, expected_candle=ctx.diagnostics.snapshot.expected_candle)
+    engine = evaluate(ctx.diagnostics.snapshot.facts, min_room=ctx.rules.rules.min_room, expected_candle=ctx.diagnostics.snapshot.expected_candle)
     before = (ctx.market_state, build_journey(ctx), candle_psychology(ctx))
     draw_battle(tk.Canvas(root, width=440, height=BATTLE_HEIGHT), build_battle(ctx), 440, BATTLE_HEIGHT)
     assert ctx.evaluation == engine

@@ -1,7 +1,8 @@
 """Phase 5 — Battle Map (approved 2026-10-10). Where the completed close and the live price sit relative to the
 current structural range (latest confirmed swing low / swing high), and whether the engine counted a break.
 
-Every value is an existing CoachContext / diagnostics fact. Distances are plain differences in pips.
+Every value is an existing CoachContext / diagnostics fact. Distances are plain differences in price points
+("pts" in the compact strip lines).
 No swing, structure, EMA, level or decision logic lives here; nothing here can produce BUY/SELL/WAIT.
 """
 from __future__ import annotations
@@ -10,7 +11,7 @@ from dataclasses import dataclass, replace
 from decimal import ROUND_DOWN, Decimal
 
 from bots.xau_screenshot.coach.context import CoachContext, MarketState, StructureContext, structure_context
-from bots.xau_screenshot.config import DEFAULT_MIN_ROOM_PIPS, DEFAULT_PIP_SIZE, LEVEL_LOOKBACK_BARS
+from bots.xau_screenshot.config import LEVEL_LOOKBACK_BARS
 from bots.xau_screenshot.models import Direction, RoomReason
 
 INSIDE = "INSIDE RANGE"
@@ -29,9 +30,9 @@ def _p(value: Decimal | None) -> str:
     return "n/a" if value is None else str(value.quantize(Decimal("0.01"), rounding=ROUND_DOWN))
 
 
-def pips(a: Decimal, b: Decimal) -> int:
-    """|a − b| in pips, truncated (1 pip = 0.01)."""
-    return int(abs(a - b) / DEFAULT_PIP_SIZE)
+def points(a: Decimal, b: Decimal) -> Decimal:
+    """|a − b| in price points, truncated to the 0.01 tick."""
+    return abs(a - b).quantize(Decimal("0.01"), rounding=ROUND_DOWN)
 
 
 @dataclass(frozen=True)
@@ -48,6 +49,7 @@ class Battle:
     opposing: Decimal | None
     opposing_name: str | None  # resistance | support
     room_ref: Decimal | None
+    room_step: Decimal | None  # the rulebook's Rule 5 room (price points) behind room_ref
     explanation: tuple[str, ...]
     structure_line: str
 
@@ -59,10 +61,10 @@ class Battle:
         parts = []
         if self.swing_high is not None:
             side = "below" if price <= self.swing_high else "above"
-            parts.append(f"{pips(price, self.swing_high)} pips {side} the swing high")
+            parts.append(f"{points(price, self.swing_high)} pts {side} the swing high")
         if self.swing_low is not None:
             side = "above" if price >= self.swing_low else "below"
-            parts.append(f"{pips(price, self.swing_low)} pips {side} the swing low")
+            parts.append(f"{points(price, self.swing_low)} pts {side} the swing low")
         return " · ".join(parts) if parts else "no confirmed swings to measure from"
 
     @property
@@ -73,16 +75,17 @@ class Battle:
         if hi is None or lo is None:
             return f"LIVE {live}: {self._where(live)}"
         if self.state == CLOSED_ABOVE and live <= hi:
-            return (f"LIVE {live} is back inside the range ({pips(live, hi)} pips below the swing high), "
+            return (f"LIVE {live} is back inside the range ({points(live, hi)} pts below the swing high), "
                     "while the completed close remains above it.")
         if self.state == CLOSED_BELOW and live >= lo:
-            return (f"LIVE {live} is back inside the range ({pips(live, lo)} pips above the swing low), "
+            return (f"LIVE {live} is back inside the range ({points(live, lo)} pts above the swing low), "
                     "while the completed close remains below it.")
         if live > hi:
-            return f"LIVE {live}: above the swing high (not a completed close), {pips(live, hi)} pips above it."
+            return f"LIVE {live}: above the swing high (not a completed close), {points(live, hi)} pts above it."
         if live < lo:
-            return f"LIVE {live}: below the swing low (not a completed close), {pips(live, lo)} pips below it."
-        return f"LIVE {live}: inside the range, {pips(live, hi)} pips below the swing high · {pips(live, lo)} pips above the swing low."
+            return f"LIVE {live}: below the swing low (not a completed close), {points(live, lo)} pts below it."
+        return (f"LIVE {live}: inside the range, {points(live, hi)} pts below the swing high · {points(live, lo)} pts "
+                "above the swing low.")
 
 
 def _structure_line(state: MarketState, direction: str) -> str:
@@ -100,8 +103,8 @@ def _opposing_sentence(ctx: CoachContext) -> str:
     if d.room_direction is None:
         return ""
     name = "resistance" if d.room_direction is Direction.BULLISH else "support"
-    if e.room_reason is RoomReason.OPPOSING_LEVEL and d.room_level is not None and e.room_pips is not None:
-        return f" The nearest opposing level is {d.room_level} ({int(e.room_pips)} pips)."
+    if e.room_reason is RoomReason.OPPOSING_LEVEL and d.room_level is not None and e.room_points is not None:
+        return f" Nearest opposing level: {d.room_level} ({points(e.room_points, Decimal(0))} pts away)."
     if e.room_reason in (RoomReason.BREAKOUT_NO_RESISTANCE, RoomReason.BREAKDOWN_NO_SUPPORT):
         return f" There is no confirmed {name} in the last {LEVEL_LOOKBACK_BARS} bars."
     return ""
@@ -142,31 +145,31 @@ def build_battle(ctx: CoachContext) -> Battle | None:
         again = (f"traded above it again (high {c.high}) but closed back inside"
                  if sc is StructureContext.BREAKOUT_ATTEMPT else "closed back inside")
         explanation = (f"The previous candle closed above the swing high {hi}; this candle {again} at {c.close}, "
-                       f"{pips(c.close, hi)} pips below it.",)
+                       f"{points(c.close, hi)} pts below it.",)
     elif returned == "below":
         state = RETURNED_INSIDE
         again = (f"traded below it again (low {c.low}) but closed back inside"
                  if sc is StructureContext.BREAKDOWN_ATTEMPT else "closed back inside")
         explanation = (f"The previous candle closed below the swing low {lo}; this candle {again} at {c.close}, "
-                       f"{pips(c.close, lo)} pips above it.",)
+                       f"{points(c.close, lo)} pts above it.",)
     elif sc is StructureContext.BREAKOUT_ACCEPTANCE:
         state = CLOSED_ABOVE
-        explanation = (f"The completed close {c.close} is {pips(c.close, hi)} pips above the latest swing high {hi}; "
+        explanation = (f"The completed close {c.close} is {points(c.close, hi)} pts above the latest swing high {hi}; "
                        "the engine counts this close as a break.",
                        "The map now shows that swing high as the structural level below price." + _opposing_sentence(ctx))
     elif sc is StructureContext.BREAKDOWN_ACCEPTANCE:
         state = CLOSED_BELOW
-        explanation = (f"The completed close {c.close} is {pips(c.close, lo)} pips below the latest swing low {lo}; "
+        explanation = (f"The completed close {c.close} is {points(c.close, lo)} pts below the latest swing low {lo}; "
                        "the engine counts this close as a break.",
                        "The map now shows that swing low as the structural level above price." + _opposing_sentence(ctx))
     elif sc is StructureContext.BREAKOUT_ATTEMPT:
         state = TRADED_ABOVE
         explanation = (f"Price traded above the swing high {hi} during the candle (high {c.high}), but the completed "
-                       f"close {c.close} is back inside, {pips(c.close, hi)} pips below it.",)
+                       f"close {c.close} is back inside, {points(c.close, hi)} pts below it.",)
     elif sc is StructureContext.BREAKDOWN_ATTEMPT:
         state = TRADED_BELOW
         explanation = (f"Price traded below the swing low {lo} during the candle (low {c.low}), but the completed "
-                       f"close {c.close} is back inside, {pips(c.close, lo)} pips above it.",)
+                       f"close {c.close} is back inside, {points(c.close, lo)} pts above it.",)
     else:
         state = INSIDE
         explanation = (f"The completed close is inside the current structural range between the latest swing low {lo} "
@@ -174,7 +177,7 @@ def build_battle(ctx: CoachContext) -> Battle | None:
 
     room_ref = None
     if d.room_direction is not None and d.room_close is not None:
-        step = DEFAULT_MIN_ROOM_PIPS * DEFAULT_PIP_SIZE
+        step = ctx.rules.rules.min_room
         room_ref = d.room_close + step if d.room_direction is Direction.BULLISH else d.room_close - step
 
     broken = "high" if e.transition_direction.value == "BULLISH" else "low"
@@ -191,6 +194,7 @@ def build_battle(ctx: CoachContext) -> Battle | None:
         opposing=d.room_level,
         opposing_name=None if d.room_direction is None else ("resistance" if d.room_direction is Direction.BULLISH else "support"),
         room_ref=room_ref,
+        room_step=ctx.rules.rules.min_room if room_ref is not None else None,
         explanation=explanation,
         structure_line=_structure_line(ctx.market_state, broken),
     )
@@ -278,7 +282,7 @@ def draw_battle(canvas, battle: Battle | None, width: int, height: int) -> None:
         canvas.create_oval(lx - 4, y - 4, lx + 4, y + 4, fill=COLOURS["live"], outline="white", tags=("live",))
 
     opposing = f" · ◆ {battle.opposing_name} {_p(battle.opposing)}" if battle.opposing is not None else ""
-    room = " · ┊ 100-pip mark" if battle.room_ref is not None else ""
+    room = f" · ┊ room {battle.room_step}" if battle.room_ref is not None else ""
     lines = [
         ("legend", f"▼ close · ● LIVE · │ EMA5 (dotted = live){opposing}{room}", COLOURS["muted"], 7),
         ("distances", battle.distances, COLOURS["text"], 8),

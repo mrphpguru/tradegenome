@@ -10,11 +10,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-from bots.xau_screenshot.config import (
-    DEFAULT_MIN_ROOM_PIPS,
-    DEFAULT_PIP_SIZE,
-    TIMEFRAME_MINUTES,
-)
+from bots.xau_screenshot.config import TIMEFRAME_MINUTES
 from bots.xau_screenshot.models import (
     Direction,
     EmaPosition,
@@ -28,6 +24,7 @@ from bots.xau_screenshot.models import (
     TransitionDirection,
     VisionFacts,
 )
+from bots.xau_screenshot.rulebook.builtin import V1
 
 
 def _dec(value: float | None) -> Decimal | None:
@@ -144,10 +141,10 @@ def rule_room(
     facts: VisionFacts,
     direction: Direction | None,
     close: Decimal | None,
-    pip_size: Decimal = DEFAULT_PIP_SIZE,
-    min_room_pips: Decimal = DEFAULT_MIN_ROOM_PIPS,
+    min_room: Decimal = V1.min_room,
 ) -> tuple[RoomStatus, Decimal | None, RoomReason]:
-    """Room from the completed close to the opposing confirmed level, in pips. Never uses the live price.
+    """Room from the completed close to the opposing confirmed level, in price points (`min_room` comes from the
+    rulebook). Never uses the live price.
 
     When the whole lookback window was checked and holds no confirmed opposing level, room is YES
     (breakout / breakdown). An undetermined level stays UNCLEAR.
@@ -167,8 +164,7 @@ def rule_room(
         return RoomStatus.YES, None, breakout
     if status is not LevelStatus.FOUND or distance is None or distance <= 0:
         return RoomStatus.UNCLEAR, None, RoomReason.UNCLEAR
-    pips = distance / pip_size
-    return (RoomStatus.YES if pips >= min_room_pips else RoomStatus.NO), pips, RoomReason.OPPOSING_LEVEL
+    return (RoomStatus.YES if distance >= min_room else RoomStatus.NO), distance, RoomReason.OPPOSING_LEVEL
 
 
 def rule_structural_sl(facts: VisionFacts, direction: Direction | None, close: Decimal | None) -> Decimal | None:
@@ -186,8 +182,7 @@ def rule_structural_sl(facts: VisionFacts, direction: Direction | None, close: D
 
 def evaluate(
     facts: VisionFacts,
-    pip_size: Decimal = DEFAULT_PIP_SIZE,
-    min_room_pips: Decimal = DEFAULT_MIN_ROOM_PIPS,
+    min_room: Decimal = V1.min_room,
     expected_candle: datetime | None = None,
 ) -> RuleEvaluation:
     control = rule_market_control(facts)
@@ -196,7 +191,7 @@ def evaluate(
     state, transition = rule_structure(facts)
     close = completed_close(facts, expected_candle)
     side = bias(control, state, transition)
-    room, room_pips, room_reason = rule_room(facts, side, close, pip_size, min_room_pips)
+    room, room_points, room_reason = rule_room(facts, side, close, min_room)
     sl = rule_structural_sl(facts, side, close)
 
     signal = Signal.WAIT
@@ -225,7 +220,7 @@ def evaluate(
         structure=state,
         transition_direction=transition,
         room=room,
-        room_pips=room_pips,
+        room_points=room_points,
         room_reason=room_reason,
         structural_sl=sl,
         signal=signal,

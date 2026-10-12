@@ -68,7 +68,8 @@ QUESTIONS = (
     Question("control", "1. Who controls the latest completed candle?", ("BUYERS", "SELLERS", "UNCLEAR")),
     Question("ema", "2. What does the 5 EMA show for the completed close?", ("ABOVE", "BELOW", "UNCLEAR")),
     Question("structure", "3. What is the structure?", ("HH_HL", "LH_LL", "TRANSITION")),
-    Question("phase", "4. What phase is the latest completed candle?", ("NONE", "E1", "E2", "E3")),
+    Question("phase", "4. What EMA phase is the latest completed candle? (E1 = EMA cross, E2 = EMA retest, E3 = EMA "
+                      "continuation — EMA-path labels, not the ladder entries)", ("NONE", "E1", "E2", "E3")),
     Question("decision", "5. Final decision?", ("BUY", "SELL", "WAIT")),
 )
 
@@ -106,7 +107,7 @@ def evidence_choices(ctx: CoachContext) -> tuple[EvidenceChoice, ...]:
         EvidenceChoice("The completed close is above the 5 EMA", e.close_vs_ema.value == "ABOVE"),
         EvidenceChoice("Live price is above the live 5 EMA", e.price_vs_ema.value == "ABOVE"),
         EvidenceChoice("A swing level was broken by a CLOSE", bool(d.broke_above or d.broke_below)),
-        EvidenceChoice("There is 100-pip room (or no opposing level in the lookback)", room_ok),
+        EvidenceChoice("There is enough room (the rulebook minimum, or no opposing level in the lookback)", room_ok),
         EvidenceChoice("It looks strong", None),
     )
 
@@ -149,8 +150,9 @@ def render_scenario(scenario: Scenario, ctx: CoachContext) -> str:
             "Confirmed swing lows:  " + (", ".join(swing(s) for s in lows) or "none"),
             f"Nearest confirmed resistance above the close: {res}",
             f"Nearest confirmed support below the close:    {sup}",
-            "E1 = first close on the other side of the 5 EMA; E2 = within 6 candles, a 20-pip EMA retest that closes on the"
-            " accepted side; E3 = a close beyond the E2 candle's high (bull) / low (bear).",
+            "E1 = EMA cross: first close on the other side of the 5 EMA; E2 = EMA retest: within 6 candles, back within"
+            " 0.20 points of the 5 EMA and closing on the accepted side; E3 = EMA continuation: a close beyond the retest"
+            " candle's high (bull) / low (bear). (EMA-path labels, not the ladder entries.)",
         ]
     )
 

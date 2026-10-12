@@ -19,41 +19,54 @@ def facts(name: str, **levels) -> VisionFacts:
 
 
 # bullish_strong: completed close 4130.50 / bearish_strong: completed close 4121.30
+# Rule 5 (rulebook v1.0): at least 10.00 actual price points of room — never pips.
 
 
-def test_buy_resistance_152_pips_is_yes():
-    e = evaluate(facts("bullish_strong", nearest_resistance=4132.02))
-    assert (e.room, e.room_pips, e.room_reason) == (RoomStatus.YES, Decimal("152"), RoomReason.OPPOSING_LEVEL)
+def test_buy_resistance_exactly_10_points_is_yes():
+    e = evaluate(facts("bullish_strong", nearest_resistance=4140.50))
+    assert (e.room, e.room_points, e.room_reason) == (RoomStatus.YES, Decimal("10.00"), RoomReason.OPPOSING_LEVEL)
     assert e.signal is Signal.BUY
 
 
-def test_buy_resistance_99_pips_is_no():
-    e = evaluate(facts("bullish_strong", nearest_resistance=4131.49))
-    assert (e.room, e.room_pips, e.room_reason) == (RoomStatus.NO, Decimal("99"), RoomReason.OPPOSING_LEVEL)
+def test_buy_resistance_9_99_points_is_no():
+    e = evaluate(facts("bullish_strong", nearest_resistance=4140.49))
+    assert (e.room, e.room_points, e.room_reason) == (RoomStatus.NO, Decimal("9.99"), RoomReason.OPPOSING_LEVEL)
     assert e.signal is Signal.WAIT
+
+
+def test_buy_resistance_1_52_points_is_no_under_the_rulebook():
+    """The old 1 pip = 0.01 setting called 1.52 '152 pips' and allowed it; the canonical 10.00 does not."""
+    e = evaluate(facts("bullish_strong", nearest_resistance=4132.02))
+    assert (e.room, e.room_points) == (RoomStatus.NO, Decimal("1.52"))
+    assert e.signal is Signal.WAIT
+
+
+def test_room_threshold_comes_from_the_rule_set():
+    e = evaluate(facts("bullish_strong", nearest_resistance=4140.50), min_room=Decimal("12.00"))
+    assert (e.room, e.room_points) == (RoomStatus.NO, Decimal("10.00"))
 
 
 def test_buy_no_resistance_in_lookback_is_breakout_yes():
     e = evaluate(facts("bullish_strong", nearest_resistance=None, resistance_status="NONE_IN_LOOKBACK"))
-    assert (e.room, e.room_pips, e.room_reason) == (RoomStatus.YES, None, RoomReason.BREAKOUT_NO_RESISTANCE)
+    assert (e.room, e.room_points, e.room_reason) == (RoomStatus.YES, None, RoomReason.BREAKOUT_NO_RESISTANCE)
     assert e.signal is Signal.BUY
 
 
-def test_sell_support_359_pips_is_yes():
-    e = evaluate(facts("bearish_strong", nearest_support=4117.71))
-    assert (e.room, e.room_pips, e.room_reason) == (RoomStatus.YES, Decimal("359"), RoomReason.OPPOSING_LEVEL)
+def test_sell_support_exactly_10_points_is_yes():
+    e = evaluate(facts("bearish_strong", nearest_support=4111.30))
+    assert (e.room, e.room_points, e.room_reason) == (RoomStatus.YES, Decimal("10.00"), RoomReason.OPPOSING_LEVEL)
     assert e.signal is Signal.SELL
 
 
-def test_sell_support_99_pips_is_no():
-    e = evaluate(facts("bearish_strong", nearest_support=4120.31))
-    assert (e.room, e.room_pips, e.room_reason) == (RoomStatus.NO, Decimal("99"), RoomReason.OPPOSING_LEVEL)
+def test_sell_support_9_99_points_is_no():
+    e = evaluate(facts("bearish_strong", nearest_support=4111.31))
+    assert (e.room, e.room_points, e.room_reason) == (RoomStatus.NO, Decimal("9.99"), RoomReason.OPPOSING_LEVEL)
     assert e.signal is Signal.WAIT
 
 
 def test_sell_no_support_in_lookback_is_breakdown_yes():
     e = evaluate(facts("bearish_strong", nearest_support=None, support_status="NONE_IN_LOOKBACK"))
-    assert (e.room, e.room_pips, e.room_reason) == (RoomStatus.YES, None, RoomReason.BREAKDOWN_NO_SUPPORT)
+    assert (e.room, e.room_points, e.room_reason) == (RoomStatus.YES, None, RoomReason.BREAKDOWN_NO_SUPPORT)
     assert e.signal is Signal.SELL
 
 

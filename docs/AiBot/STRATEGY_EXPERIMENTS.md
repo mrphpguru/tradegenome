@@ -1,0 +1,270 @@
+# Strategy Experiment Framework (research only)
+
+Question: can a robust variant of the canonical Ladder Backtest (rulebook v1.0) reach a **60% win rate** while
+keeping **positive net expectancy after modelled costs** and an **acceptable drawdown**? The 60% is an experiment
+objective, not a promise. Nothing here changes rulebook v1.0, the six-rule engine, legacy Phase 1, stored results or
+the live coach.
+
+Code: `bots/xau_screenshot/backtest/experiment.py` (framework) and `backtest/experiment_plan.py` (the frozen plan:
+periods, costs, batch definitions). CLI: `python -m bots.xau_screenshot.backtest.experiment_cli baseline|screen`.
+Outputs: `storage/bot-backtest/experiments/` (gitignored), plus an append-only `registry.jsonl` of every attempted run.
+
+## Isolation guarantees
+
+- Experimental rule sets are in-memory `Version` objects with ids `exp-<id>`, parent `v1.0`, source `experiment`.
+  They are never written to the rulebook store and can never become the active version; the live coach reads only the
+  store. A test asserts the store is untouched after a batch.
+- Run outputs carry `rules_v1.0.json` (the canonical rulebook format) only for v1.0 itself. Every experimental
+  configuration is written as `experiment_<id>.json` in a separate format (`xau-experiment-config`) that the rulebook
+  importer refuses, so an experimental rule set cannot be imported or activated by accident (a test checks this).
+- Every run uses the existing engine through the existing door (`ladder_backtest.run_points` → `ladder_inputs.run_signal`
+  → `ladder.simulate`). P&L is the engine's realized point-lots; costs are an explicit overlay on the engine's recorded
+  fills, never a second P&L engine.
+- Entry-quality filters only *remove* signals the six-rule engine produced (a removed signal is a skip, not a trade).
+  They read data available when the signal is decided (the signal's own 299-candle window), never later candles.
+
+## Data, periods and the holdout seal
+
+- Dataset id: SHA-256 (first 12 hex) of the two cache files (`xau_usdt_15m.json`, `xau_usdt_1m.json`), recorded with
+  their from/to/downloaded-at. A plan run on a different dataset id is refused.
+- Chronological periods, by signal candle open time in chart time (IST, UTC+05:30, as every candle is stamped), frozen before any experiment ran:
+
+  | Period | From (inclusive) | To (exclusive) | Use |
+  |---|---|---|---|
+  | Development | 2026-01-15 | 2026-06-24 | Screening and combination testing |
+  | Validation | 2026-06-24 | 2026-08-17 | Finalist selection (not used in screening) |
+  | Holdout | 2026-08-17 | end of data | **Sealed**: one evaluation of one finalist |
+
+  Development subperiods for stability: 2026-01-15 → 03-08, 03-08 → 04-30, 04-30 → 06-24.
+- A trade belongs to the period of its signal. A trade that is still open at a period boundary is managed on the
+  following candles (price data only; no other trade's result).
+- The holdout is sealed in code: running it needs an explicit `unseal` naming the single finalist, and the screening
+  CLI cannot pass one. Known limitation: v1.0's full-period results (which include the holdout dates) were already
+  viewed in the Phase 0 summary; the holdout is untouched for every *candidate*, not for the v1.0 benchmark.
+
+## Costs (assumed, not verified)
+
+Costs are applied to every recorded fill (entries, partial bookings and exits): `qty × (price × fee% + slippage)`.
+None of these values is verified against CoinDCX contract or fee terms; no INR figure is claimed.
+
+| Scenario | Fee per fill (% of notional) | Slippage per fill (price points per lot) |
+|---|---|---|
+| Gross | 0 | 0 |
+| Cost A (primary for screening) | 0.02% | 0.10 |
+| Cost B (stress) | 0.05% | 0.25 |
+
+## Metrics (every configuration)
+
+Signals, trades, closed and incomplete trades, and every exclusion (filtered, skipped while a trade was open, stop
+policy refused, data gaps). Win rate (a win = gross realized > 0, as in the baseline) with a Wilson 95% interval and a
+Bonferroni-adjusted interval for the number of configurations tested; net win rate per cost scenario. Gross and net
+P&L, expectancy per trade and per lot filled, profit factor, maximum drawdown (closed trades in exit order) and
+maximum losing streak, average win and loss, BUY/SELL, milestone touches/bookings/transitions (from
+`ladder_journey`), and the three development subperiods.
+
+## Batch 1 — one-factor-at-a-time screening (development period only)
+
+Every configuration is v1.0 + Fixed 10.00 + TP2 Close All with exactly one factor changed.
+
+| Id | Factor | Exact semantics |
+|---|---|---|
+| `base` | — | v1.0 unchanged |
+| `room15`, `room20` | A · Rule 5 room | `min_room` 15.00 / 20.00 (the six rules replayed with that room) |
+| `struct_strict` | A · structure | BUY only when the engine's structure state is HH/HL; SELL only when LH/LL. Signals accepted by v1.0 on a structure *transition* are skipped |
+| `ema_retest` | A · EMA confirmation | Keep a signal only when the coach's EMA sequence (`coach/context.phase_timeline` over the signal's window, retest tolerance 0.20 and window 6 from the rulebook) runs in the signal's direction and has reached at least the EMA retest. An EMA cross alone is skipped |
+| `range_filter` | A · range market | Kaufman efficiency ratio of the last 20 completed closes = abs(net change) / sum of abs(changes). ER < 0.30 is a range market: the signal is skipped (also when the sum is 0) |
+| `e1_only` | B · exposure | E2 and E3 quantity 0 (not placed). Experiment-only: a saved rulebook version cannot hold a 0 quantity |
+| `ladder_half` | B · exposure | E1 0.30, E2 0.15, E3 0.15 |
+| `stop8`, `stop12` | C · initial stop | Fixed 8.00 / 12.00 from E1 |
+| `structural` | C · initial stop | Structural stop policy (evaluated separately; refused signals are counted) |
+| `targets_tight` | D · targets | Milestones +4 / +8 / +12 |
+| `targets_wide` | D · targets | Milestones +6 / +12 / +18 |
+| `book_heavy` | D · booking | Book 50% at +5.00 and 25% at TP1 |
+| `trail` | D · TP2 | Trail instead of Close All |
+
+Values were chosen before any run and are not tuned. The ER threshold 0.30 and length 20 are the commonly used
+defaults, fixed here once.
+
+### Promotion rule (fixed before running)
+
+A configuration is **promising** (eligible for Batch 2 combinations) when, on the development period:
+
+1. it has at least 100 closed trades;
+2. its net points per lot filled under Cost A is greater than the baseline's; and
+3. its maximum drawdown under Cost A is no worse than 1.25 × the baseline's.
+
+Reaching a 60% win rate is reported but does not by itself promote a configuration. Final acceptance (Phase 4) also
+requires positive net expectancy under Cost A and B on validation, no subperiod collapse, and one holdout check.
+
+## Batch 1 results (2026-10-11, plan `8c59eba8b6d7`, dataset `fc03190649f0`, development period only)
+
+Run: `storage/bot-backtest/experiments/batch1_20261011_215557/` (two earlier attempts of the same batch are in the
+registry: one before the filter values moved into the plan, one in which `e1_only` failed on its snapshot).
+
+| Id | Closed | Win rate (95% CI) | Gross | Net per lot, cost A | Net per lot, cost B | Max DD, cost A | Rule verdict |
+|---|---|---|---|---|---|---|---|
+| base | 790 | 42.7% (39.3–46.1) | −343.43 | −2.767 | −5.919 | −1,435.02 | baseline |
+| room15 | 641 | 42.1% (38.4–46.0) | −342.40 | −2.912 | −6.064 | −1,240.38 | not promoted |
+| room20 | 550 | 42.4% (38.3–46.5) | −269.70 | −2.843 | −5.993 | −1,057.03 | not promoted |
+| struct_strict | 490 | 41.6% (37.3–46.0) | −262.08 | −2.944 | −6.102 | −933.48 | not promoted |
+| ema_retest | 632 | 43.4% (39.5–47.2) | −172.59 | −2.520 | −5.675 | −1,053.77 | promising |
+| range_filter | 495 | 40.8% (36.6–45.2) | −303.09 | −3.042 | −6.196 | −981.10 | not promoted |
+| e1_only | 781 | 41.0% (37.6–44.5) | −182.49 | −2.882 | −6.038 | −676.86 | not promoted |
+| ladder_half | 787 | 42.2% (38.8–45.7) | −233.91 | −2.725 | −5.878 | −1,025.41 | promising |
+| stop8 | 807 | 39.4% (36.1–42.8) | −267.45 | −2.610 | −5.762 | −1,380.41 | promising |
+| stop12 | 774 | 46.5% (43.0–50.0) | −307.08 | −2.711 | −5.865 | −1,373.06 | promising |
+| structural | 677 | 58.9% (55.2–62.6) | −96.85 | −2.325 | −5.482 | −1,075.24 | promising |
+| targets_tight | 834 | 48.3% (44.9–51.7) | −260.67 | −2.610 | −5.762 | −1,350.31 | promising |
+| targets_wide | 756 | 40.2% (36.8–43.7) | −303.90 | −2.696 | −5.850 | −1,390.17 | promising |
+| book_heavy | 790 | 42.7% (39.3–46.1) | −321.16 | −2.724 | −5.876 | −1,412.65 | promising |
+| trail | 654 | 43.6% (39.8–47.4) | −287.68 | −2.782 | −5.938 | −1,199.63 | not promoted |
+
+Findings (descriptive, development period only):
+
+- No configuration has a positive gross or net result. Under Cost A every configuration loses 2.3–3.0 price points
+  per lot filled; the assumed costs alone are about 2.1 points per lot per trade, more than any configuration's gross
+  edge (the best gross is −0.22 points per lot, `structural`).
+- Only `structural` reaches the 60% region (58.9%, 95% CI 55.2–62.6%; adjusted for 15 tests 53.3–64.3%), with an
+  average loss of −7.95 against an average win of +5.29 (gross), so its win rate does not translate into a positive
+  expectancy.
+- The pre-registered promotion rule turned out to be permissive: against a strongly negative baseline it promotes
+  9 of 14 configurations, several by differences of a few hundredths of a point per lot (e.g. `book_heavy` −2.724 vs
+  −2.767), which are within noise. It is reported as fixed; it was not changed after seeing the results.
+
+## Plan v2 — Batch 2, structural-stop focus (plan hash `f008ac0d0e7b`, fixed before Batch 2 ran)
+
+Code: `backtest/experiment_plan_v2.py` (a new module; `experiment_plan.py` is not edited and its hash
+`8c59eba8b6d7` is re-checked before every Batch 2 run), `backtest/experiment_criteria.py`,
+`backtest/experiment_batch2.py`. Command: `experiment_cli batch2`. Same dataset, periods and cost models as Batch 1.
+
+**Preservation first.** Before running, every Batch 1 report file and the baseline freeze are fingerprinted (SHA-256),
+the registry is checked to hold Batch 1 entries on `fc03190649f0`, the Batch 1 plan hash, rulebook v1.0's hash
+(`4f12017437a9`) and the dataset are checked; any failure stops the run before anything is written. v1.0 and the
+control are re-run and must equal Batch 1's `base` and `structural` rows exactly. After the run every fingerprint and
+the registry's earlier lines must be byte-identical (the registry is only appended to). A frozen baseline folder is
+never rewritten: re-running `baseline` verifies it and refuses on any difference.
+
+**Candidates** (all: Structural stop policy; v1.0 values for everything not listed; milestones measured from the
+frozen weighted-average filled entry; bookings are percentages of the original filled quantity rounded down to the
+lot step; after milestone 1 the stop moves to reference + `m1_stop`, after TP1 to reference + `m2_stop`, never
+loosening (D1); at TP2 Close All exits the rest, Trail keeps it until a completed 15-minute close across EMA5 or the
+stop):
+
+| Id | Changes from the control |
+|---|---|
+| `s_control` (A) | none — Structural + canonical +5/+10/+15, 30%/30%, stops −5/+5, Close All (= Batch 1 `structural`) |
+| `s_ema` (B) | + EMA retest or continuation filter (Batch 1 definition) |
+| `s_tight` (C) | milestones +4 / +8 / +12 |
+| `s_wide` (C) | milestones +6 / +12 / +18 |
+| `s_book_heavy` (C) | book 50% at +5.00 and 25% at TP1 |
+| `s_m1_be` (C) | stop after +5.00 at the reference entry (0.00) instead of −5.00 |
+| `s_trail` (C) | Trail at TP2 instead of Close All |
+| D | EMA filter + the best C: the C candidate with the highest gross points per lot among those that gain ≥ 0.50 points per lot over the control; if none gains that much, D is not run (and that is recorded) |
+
+**Promotion to validation** — every criterion must pass (development period, closed trades):
+
+1. Gross expectancy per trade > 0 in at least 2 of the 3 development subperiods.
+2. Aggregate gross expectancy per trade > 0.
+3. Net expectancy per trade > 0 under **Cost B** (0.05% per fill + 0.25 points per lot per fill) — the conservative
+   model, because neither cost model is verified and a candidate must survive the worse one.
+4. Meaningful improvement over `s_control`: gross gain ≥ **0.50 points per lot** and the per-trade gain ≥ **1.96
+   standard errors** (independent-sample formula; the runs share signals, so this overstates the noise and is
+   conservative). 0.50 is about a quarter of Cost A's per-lot cost (≈ 2.10) and more than ten times the differences
+   Batch 1's rule promoted as "better" (e.g. 0.04).
+5. Risk limits under Cost B: maximum losing streak ≤ **10** trades (v1.0: 10, structural: 6), and net P&L ≥ **1.0 ×**
+   the maximum drawdown (a development period must at least earn back its worst drawdown).
+6. At least **200** closed trades and **50** in each subperiod (a 60% win rate then has a 95% interval of about
+   ±6.8 points), and the 95% lower bound of gross expectancy per trade (mean − 1.96 × sd / √n) > 0.
+7. Gross P&L stays > 0 without the best **1%** of trades (at least the best **5**), and no calendar month holds more
+   than **50%** of the total gross P&L.
+
+A higher win rate alone promotes nothing. Passing promotes a candidate to the validation period only; validation and
+the sealed holdout are run only after review.
+
+### Batch 2 results (2026-10-11, plan v2 `f008ac0d0e7b`, development period — screening, not proof)
+
+Run: `storage/bot-backtest/experiments/batch2_20261011_225710/` (`report.txt`, `comparison.csv`, `metrics.json`,
+`plan.json`, `preservation.json`). Preservation passed before and after (28 Batch 1 / baseline files fingerprinted,
+registry 45 → 53 lines, earlier lines byte-identical); v1.0 and the control reproduced Batch 1 exactly.
+
+| Id | Closed | Win (95% CI) | Gross | Gross / trade | PF | Net / trade A | Net / trade B | Avg win / loss | Fails |
+|---|---|---|---|---|---|---|---|---|---|
+| v1.0 (reference) | 790 | 42.7% (39.3–46.1) | −343.43 | −0.435 | 0.82 | −1.808 | −3.869 | +4.52 / −4.12 | — |
+| s_control (= B1 structural) | 677 | 58.9% (55.2–62.6) | −96.85 | −0.143 | 0.96 | −1.506 | −3.552 | +5.29 / −7.95 | 1–7 |
+| s_ema | 561 | 59.4% (55.2–63.3) | −45.35 | −0.081 | 0.98 | −1.446 | −3.495 | +5.36 / −8.03 | 1–7 |
+| s_tight | 765 | 60.4% (56.9–63.8) | −17.71 | −0.023 | 0.99 | −1.306 | −3.229 | +3.96 / −6.10 | 2–7 |
+| s_wide | 629 | 58.0% (54.1–61.8) | −65.09 | −0.103 | 0.97 | −1.515 | −3.633 | +6.54 / −9.29 | 1–7 |
+| s_book_heavy | 677 | 59.2% (55.5–62.9) | −69.43 | −0.103 | 0.96 | −1.466 | −3.511 | +4.64 / −7.00 | 1–7 |
+| s_m1_be | 704 | 85.8% (83.0–88.2) | +13.58 | +0.019 | 1.01 | −1.332 | −3.359 | +3.30 / −19.77 | 1, 3–7 |
+| s_trail | 573 | 58.3% (54.2–62.3) | +45.52 | +0.079 | 1.03 | −1.272 | −3.300 | +5.19 / −7.06 | 3–7 |
+
+D was not run: no C candidate gained ≥ 0.50 gross points per lot over the control (best: `s_trail` +0.345,
+`s_m1_be` +0.251, `s_tight` +0.183). **No candidate is promoted to validation**; validation and the holdout were not
+run. The criteria were not changed after the results.
+
+Descriptive notes: the largest gross gains are within noise (z ≤ 0.36 against the required 1.96). Every candidate
+loses under both cost models (Cost B costs about 3.4 points per trade against a best gross of +0.079). `s_m1_be`
+shows why a win rate alone means nothing here: moving the stop to the reference entry after +5.00 turns most
+reversals into small wins (85.8% wins, average +3.30) while the remaining losses average −19.77.
+
+## Plan v3 — confirmed fee recalculation + exit management (plan hash `6607dcc6f8a1`, fixed before running)
+
+Code: `backtest/experiment_plan_v3.py`, `backtest/experiment_plan3_run.py`; command `experiment_cli plan3`. Plans v1
+and v2 are not edited (their hashes are re-checked). Development period only.
+
+**Costs.** Fee on every recorded fill (entries, partial bookings, stop and target exits) =
+price × lots × contract size × fee%. Facts and assumptions:
+
+| Item | Value | Status |
+|---|---|---|
+| Transaction fee | 0.01% of notional per fill | **Confirmed** by the trader (primary net figure) |
+| Contract | unit_contract_value 1.0, quanto multiplier 1.0, linear (not inverse), USDT-settled → 1 lot = 1 troy oz, notional in USDT, point-lots = USDT | CoinDCX public instrument API, read 2026-10-11; not reconciled with a real fill |
+| Listed fee | maker_fee = taker_fee = 0.0118 (%) | CoinDCX public instrument API; that it is 0.01% + 18% GST is **an interpretation**, reported as a second column |
+| Slippage | +0.05 / +0.10 / +0.25 points per lot per fill | **Assumed** — sensitivity columns only, never in the primary net |
+| Funding (every 4 h) | — | Not modelled |
+| INR | — | Not claimed (USDT→INR 102 is illustrative) |
+
+The cost models of plans v1/v2 (Cost A/B) were assumptions; their stored results are kept unchanged.
+
+**Phase 1.** Every Batch 1 and Batch 2 configuration is re-run exactly as defined; its closed-trade count and gross
+P&L must equal the stored report (else the run stops), then the plan v3 costs are applied.
+
+**Phase 2 — exit management** (registered in the registry before running). Identical entries for all: v1.0 signals,
+E1/E2/E3 0.30 at 0/−3/−6, Fixed 10.00 initial stop. Engine semantics as in plan v2 (frozen reference, bookings % of
+the original filled quantity rounded down, D1). Signals are identical; the trades taken can differ, because a trade
+that exits earlier frees the one-position slot sooner.
+
+| Id | Exit rules |
+|---|---|
+| `x_base` | v1.0: +5 books 30%, stop → −5 · +10 books 30%, stop → +5 · +15 closes the rest |
+| `x_be5` | as v1.0, but the stop moves to the entry (reference 0.00) after +5 |
+| `x_book5_be` | +5 books 50% and the stop moves to the entry · +10 books 25%, stop → +5 · +15 closes the last 25% |
+| `x_book10` | as v1.0, but +10 books 50% · +15 closes the last 20% |
+| `x_runner_trail` | as v1.0 up to +15; the last 40% then runs until a completed 15-minute close across EMA5 against the trade, or the +5 stop (Trail) |
+| `x_runner_ema_pre15` | **not run**: a runner exiting on a completed-candle EMA5 cross *before* +15 cannot be expressed — the canonical engine checks EMA5 only after TP2. Building it would be a second exit engine (needs approval) |
+
+### Plan v3 results (2026-10-11, development period — screening, not proof)
+
+Run: `storage/bot-backtest/experiments/plan3_20261011_232951/` (`report.txt`, `recost.csv`, `exits.csv`,
+`metrics.json`, `plan.json`, `preservation.json`). All 53 earlier report files byte-identical before and after;
+registry 53 → 86 lines (5 registrations before any run, 1 not-run record, 22 recalculations, 5 exit results).
+
+**Phase 1.** Every one of the 22 configurations reproduced its stored gross P&L and closed-trade count exactly. With
+the confirmed 0.01% fee (about 0.40 points per lot per fill at these prices, ≈ 0.6 per trade on average) every
+configuration is still net negative; the two with positive gross results stay negative:
+`s_trail` gross +45.52 → net −305.01 (−0.532 per trade, PF 0.83), `s_m1_be` +13.58 → −416.83. v1.0: −343.43 →
+−834.34 (−1.056 per trade). The listed 0.0118% fee and any slippage only lower these further.
+
+**Phase 2** (v1.0 entries, Fixed 10.00):
+
+| Id | Closed | Win | Gross | Fees | Net | Net / trade | PF | Avg win / loss (net) | Max DD | Streak |
+|---|---|---|---|---|---|---|---|---|---|---|
+| x_base | 790 | 42.7% | −343.43 | −490.91 | −834.34 | −1.056 | 0.62 | +4.03 / −4.84 | −849.65 | 8 |
+| x_be5 | 817 | 65.4% | −299.11 | −504.06 | −803.17 | −0.983 | 0.59 | +2.19 / −6.66 | −818.17 | 6 |
+| x_book5_be | 817 | 66.6% | −287.78 | −504.06 | −791.83 | −0.969 | 0.59 | +2.11 / −6.97 | −802.69 | 6 |
+| x_book10 | 790 | 42.7% | −360.63 | −490.92 | −851.54 | −1.078 | 0.61 | +3.98 / −4.84 | −866.25 | 8 |
+| x_runner_trail | 654 | 43.6% | −287.68 | −404.12 | −691.80 | −1.058 | 0.61 | +3.85 / −4.85 | −719.58 | 8 |
+
+Moving the stop to the entry after +5.00 lifts the win rate to 65–67% by turning reversals into small wins, while the
+average loss grows; net expectancy improves by less than 0.1 point per trade and stays negative. No exit variant
+reaches a positive gross result on v1.0's entries.

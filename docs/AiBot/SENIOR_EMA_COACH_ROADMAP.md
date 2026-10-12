@@ -54,10 +54,13 @@
 | 2 | Live price vs 5 EMA | Live price above (BUY) / below (SELL) the live EMA5 |
 | 3 | Completed close vs 5 EMA | Completed close above (BUY) / below (SELL) EMA5 |
 | 4 | Structure | HH/HL (bullish), LH/LL (bearish), or TRANSITION with a confirmed break direction |
-| 5 | Room | ≥ 100 pips clear space before the major opposing confirmed level; YES (`BREAKOUT_NO_RESISTANCE` / `BREAKDOWN_NO_SUPPORT`) when no confirmed opposing level exists in the 96-bar lookback |
+| 5 | Room | ≥ **10.00 actual XAU-USDT price points** (the active rulebook version's minimum; v1.0 = 10.00) of clear space from the completed close to the opposing confirmed level; YES (`BREAKOUT_NO_RESISTANCE` / `BREAKDOWN_NO_SUPPORT`) when no confirmed opposing level exists in the 96-bar lookback. *Legacy (before 2026-10-11): "≥ 100 pips" with 1 pip = 0.01, i.e. only 1.00 point.* |
 | 6 | Structural SL | BUY = recent confirmed swing low; SELL = recent confirmed swing high |
 
-**Pip:** 1 pip = 0.01 XAU price movement; 100 pips = 1.00 XAU.
+**Units:** all distances are actual XAU-USDT price points (1.00 = a price change of 1.00), from the canonical
+rulebook (`docs/AiBot/TRADING_RULEBOOK.md`); pips are not used. *Legacy (locked 2026-10-08, retired 2026-10-11):
+1 pip = 0.01, so "100 pips" meant 1.00 — 10× less than the world XAUUSD convention (1 pip = 0.10). Phase entries
+below dated before 2026-10-11 that quote pips or a "100-pip mark" describe that legacy unit.*
 Swings: 2-bar confirmation each side (strict). EMA5: standard, source close, offset 0.
 
 These rules are not changed by any phase in this roadmap.
@@ -161,7 +164,8 @@ Tkinter `Canvas`, no new dependency), shown as a MARKET MAP column to the right 
 in `coach/desktop.py` (window 1110×800). It draws the last 40 completed candles + the forming bar (dashed),
 the EMA5 line (+ dashed live EMA point), the LIVE price line, the latest confirmed swing high/low with ▼/▲
 markers, the structural SL (merged into one line when it equals the swing), the nearest opposing level and
-the 100-pip mark (`room_close ± 1.00`) on the side the engine measured room, a structure label and the
+the room mark (`room_close ±` the rule set's room: 10.00 in v1.0; legacy "100-pip mark" ± 1.00) on the side the
+engine measured room, a structure label and the
 engine's room explanation. After a live check only the LIVE line and live EMA point are redrawn.
 Every value is read from the engine/diagnostics (`CoachContext` now also keeps the evaluated candle series;
 the EMA line is the engine's own `ema()` over the same closes). No new market calculation.
@@ -178,7 +182,7 @@ saying BUY / SELL / WAIT?*
 - structure direction
 - structural SL when applicable
 - nearest opposing level
-- 100-pip room reference where appropriate
+- room reference (the rule set's minimum room, 10.00 in v1.0) where appropriate
 
 **Constraints.**
 - Uses the **same engine data** (the `CoachContext` / diagnostics already produced). No second
@@ -342,9 +346,9 @@ threshold (e.g. wick/body ratios) requires approval first.
 (440×205) under the Market Map in the right column (chart 780 → 575 px, so the column and the 1110×900 window are
 unchanged). Every value is an existing CoachContext / diagnostics fact — latest confirmed swing high/low
 (`bullish/bearish_break_level`), completed candle, live price, EMA5 (close + live), nearest opposing level
-(`room_level`), 100-pip mark (`room_close ± 1.00`, same as the Phase 1 map), break recognition (`structure_context`)
-and the previous candle's existing context. No swing/structure/EMA/level/decision logic; distances are plain
-differences in pips (truncated). No "approaching" label, no threshold.
+(`room_level`), room mark (`room_close ±` the rule set's room, same as the Phase 1 map; legacy ± 1.00), break
+recognition (`structure_context`) and the previous candle's existing context. No swing/structure/EMA/level/decision
+logic; distances are plain differences in price points (truncated to 0.01; legacy: whole pips). No "approaching" label, no threshold.
 
 | Completed-candle state | Exactly when |
 |---|---|
@@ -357,7 +361,7 @@ differences in pips (truncated). No "approaching" label, no threshold.
 - Live overlay (forming candle only, never changes the completed state): inside / above the swing high (not a
   completed close) / below the swing low / "back inside the range while the completed close remains above it".
 - Strip: state chip, range bar (swing low → swing high), markers ▼ close · ● LIVE · │ EMA5 (dotted = live) ·
-  ◆ opposing level · ┊ 100-pip mark · ▲/▼ candle high/low on attempts, distance line, LIVE line, explanation, and a
+  ◆ opposing level · ┊ room mark ("room 10.00"; legacy "100-pip mark") · ▲/▼ candle high/low on attempts, distance line, LIVE line, explanation, and a
   structure line (from Market State) with the engine note "a close beyond a swing is counted as a break; the
   structure state changes only when new swings confirm". A live check moves only the LIVE marker / line.
 
@@ -388,8 +392,9 @@ engine recognizes that break under its existing rules (close-based).
 only — EMA journey, Battle Map state and `_returned`, snapshot (live price, live/completed EMA5), structural SL,
 room/opposing level. No threshold, score, ATR/volatility, reward:risk or indicator; no "good/bad/late/safe/
 extended" wording; numbers are never turned into a judgment (source checks enforce it).
-- Card (3 facts): EMA path (E1 this candle · E2 observed · E3 observed · no new phase, N candles since E1) +
-  "Price has moved N pips since the E1 close X"; structural location (inside range / beyond swing high or low
+- Card (3 facts): EMA path (EMA cross this candle · EMA retest observed · EMA continuation observed · no new phase,
+  N candles since the EMA cross; legacy labels E1/E2/E3) + "Price has moved N.NN points since the EMA cross close X"
+  (legacy: whole pips); structural location (inside range / beyond swing high or low
   (engine-counted break) / traded beyond, closed back inside / returned inside); distances (live → EMA5,
   live → SL, room → opposing level or "no opposing level in 96 bars"); plus "Live is closer to the completed-candle
   EMA5 than the close was" only when true. `live_closer_to_ema(close, completed_ema5, live)` =
@@ -459,7 +464,7 @@ deterministic.
 
 ## Phase 8 — Senior Coach Cockpit
 
-**Status:** B1 (layout) COMPLETE · B2 NOT AUTHORIZED
+**Status:** PLANNED / FINAL COMPOSITION PHASE
 
 Combines the previous components into one compact desktop cockpit:
 
@@ -492,26 +497,6 @@ Combines the previous components into one compact desktop cockpit:
 ```
 
 Must remain compact — not a complex trading terminal.
-
-### As built — Stage B1 (layout only, 2026-10-10)
-
-Option B ("Unified cockpit") was approved in stages; **B1 = layout only**. B2 (wording consolidation) is not authorized.
-
-- **Left column, top to bottom:** completed-candle band (time span · next close, decision banner, MARKET STATE,
-  WATCH THIS) → **LIVE NOW** strip → WHAT I'M SEEING as a 2×3 grid in rule order (1 2 3 / 4 5 6, Phase/Context
-  below) → CANDLE → SENIOR → ENTRY LOCATION → detail tabs **EMA Journey** (default) | **What changed** | **Notes** →
-  docked **action bar** (QUESTION, Rule 1–6 + Skip, ungraded decision on BUY/SELL, reason box, grade).
-- **Right column:** Market Map + CURRENT BATTLE, unchanged (575 + 205 px). Window 1110×900; measured worst case
-  892 px for all 256 scenarios in the question, graded, decided and live states.
-- **Completed vs live contract:** a live check no longer rewrites the decision banner, the six rule cells, SENIOR or
-  WATCH THIS. It updates LIVE NOW ("Now: WAIT — Rule 2 failing (live). Completed-candle decision above: BUY
-  (unchanged)."), the map/battle live markers, the Notes tab (the live senior note, plus the live evaluation's
-  SENIOR/WATCH text) and the toast. The Entry Location card's live values carry their analysis time.
-- **Identity:** the title bar shows `started HH:MM:SS · build MM-DD HH:MM`, and flags newer code on disk (restart).
-- **Learning log:** new records add `decision_time` (`decided_at`, `facts_source` = `analysis` | `live_check`,
-  `facts_at`, live price/EMA5, `price_vs_ema`, engine decision, location facts of that fetch); `None` when no
-  ungraded decision was made. `context` stays the completed-candle analysis snapshot. Old records are not rewritten.
-- Live checks remain one per candle. Engine, rules and the market-data client are unchanged.
 
 ---
 
@@ -558,7 +543,7 @@ Updated only when a phase is actually completed.
 | 5 | Battle Map | COMPLETE | 1810 passed, 1 skipped | YES (2026-10-10, 01:15 candle) | YES |
 | 6 | Entry Location / Chasing Coach | 6A COMPLETE | 1893 passed, 1 skipped | YES (2026-10-10, 02:15 + 02:30 SELL) | YES |
 | 7 | Personal Learning Profile | DEFERRED | — | — | NO |
-| 8 | Senior Coach Cockpit | B1 COMPLETE (B2 not authorized) | 2222 passed, 1 skipped | YES (2026-10-10, 13:45 candle) | YES |
+| 8 | Senior Coach Cockpit | PLANNED | — | — | NO |
 | 9 | Future Integrations | DEFERRED | — | — | NO |
 | 10 | Adaptive Coach | FUTURE | — | — | NO |
 
@@ -579,5 +564,3 @@ Never delete previous entries. Newest at the bottom.
 | 2026-10-10 | 6A — Entry Location | Added `coach/location.py` (card, teaching line, learning context), ungraded decision step (auto presenter + desktop row + console prompt), log enrichment, console senior/auto output; desktop popup fixes (poll survives display errors; unanswered question auto-skips at the next candle); layout kept at 900 px. Tests: `tests/test_xau_entry_location.py` (BUY/SELL/WAIT, E1/E2/E3/no new phase, inside/beyond/returned/no opposing level, closer flag, exact pips, missing live, no hindsight, forming candle, all layers + rule question unchanged, ungraded decision, bias, old records untouched, deterministic context, ≤ 900 px, popup + auto-skip + display-error recovery, source checks). | 1893 passed, 1 skipped | Live CoinDCX: popup + beep + raise on each candle (02:00 WAIT 02:17, 02:15 SELL 02:30:20, 02:30 SELL 02:45:20); an unanswered 01:45 question auto-skipped and the 02:00 candle popped at 02:15:21; both SELL cards matched CoachContext exactly (e.g. 113 / 161 / 131 / 362 / 118 pips); Enter and Skip — location logged ungraded with context equal to learning_context() | Phase 6A complete | None — Phase 7 awaits owner approval |
 | 2026-10-10 | 6A correction | `live_closer_to_ema` now compares exact absolute distances to the completed-candle EMA5 (pure function in `coach/location.py`); previously truncated whole pips. Hand-calculated tests (100/90 with live 95, 105, 80, 100, 90), unavailable inputs, a sub-pip case, and formula equality in build_location. No other Entry Location calculation changed. | 1903 passed, 1 skipped | No change on the 52 recorded signals or the two live SELLs (02:15 / 02:30) | Phase 7 readiness checked: real log has 4 graded records, 0 with Phase 6A context, 0 contest, 0 free text — not ready | None — Phase 7 not started |
 | 2026-10-10 | Bug fix — completed-candle time display | Root cause: the header showed the completed bar's OPEN time ("Completed candle 09:45") beside a CLOSE time ("next close 10:15"), so it read as 15 minutes off. Both values were arithmetically right (bar 09:45–10:00; next close 10:15). Coach displays now name the completed candle by its close time with its span (desktop header, console senior/auto, live-check line, contest scenario header); engine/log/state keep open time. Tests: `tests/test_xau_candle_times.py` (CoinDCX open-time semantics, boundaries 17:59:59 / 18:00:00 / 18:00:20 / 18:14:59, the 09:45 screenshot case, midnight rollover, next close always the following candle, desktop header, console labels, log keeps open time). | 1939 passed, 1 skipped | Live CoinDCX 10:15:43: forming bar 10:15, last completed 10:00–10:15 → header "Completed candle closed 2026-10-10 10:15 (10:00–10:15) · next close 10:30" | Fixed | None — Phase 7 not started |
-| 2026-10-10 | Copy coach text | Copy button in the title bar, Ctrl+C (outside the reason box) and right-click > Copy all text copy the window text (read-only). Tests: `tests/test_xau_coach_copy.py`. | 1945 passed, 1 skipped | — | Done | None |
-| 2026-10-10 | 8 B1 — Cockpit layout | Unified cockpit layout in `coach/desktop.py` (decision band, LIVE NOW, 2x3 rules grid, tabs, docked action bar); live checks no longer overwrite completed-candle content; Entry card live values labelled with the analysis time; start/build identity. Log: additive `decision_time` (`coach/location.py` `decision_time_facts`, `coach/auto.py`), `CoachContext.as_of`. Tests: `tests/test_xau_cockpit.py`; presence/copy tests updated to the new contract. | 2222 passed, 1 skipped (2223 collected) | Live CoinDCX 13:56: 13:30-13:45 WAIT candle, popup, question, live check, 892 px | Done | B2 needs approval |

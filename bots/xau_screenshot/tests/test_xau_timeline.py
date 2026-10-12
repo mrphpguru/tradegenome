@@ -20,6 +20,9 @@ from test_xau_candle_inspector import Endpoint, market
 from test_xau_coach_auto import at
 from test_xau_coach_desktop import ctx_at
 
+# Recorded fixtures were BUY/SELL under the retired 1.00 room; see conftest.signal_rules.
+pytestmark = pytest.mark.usefixtures("signal_rules")
+
 
 @pytest.fixture(scope="module")
 def world():
@@ -46,8 +49,10 @@ def test_decisions_are_the_stage1_replay_and_the_backtest(world):
     endpoint, now = world
     tl = build(world)
     v, candles, _ = validate(endpoint.rows["15"], endpoint.rows["1"])
-    points = {p.candle.opened_at: p.signal for p in replay(candles, v.valid)}
     exact = [r for r in tl.rows if r.decision.status == EXACT]
+    room = exact[0].decision.ctx.rules.rules.min_room  # one rule set for the whole timeline
+    assert all(r.decision.ctx.rules == exact[0].decision.ctx.rules for r in exact)
+    points = {p.candle.opened_at: p.signal for p in replay(candles, v.valid, min_room=room)}
     assert exact and all(r.decision.signal is points[r.candle.opened_at] for r in exact)
     for r in exact:
         assert r.decision.ctx.evaluation == reconstruct(tl.history, r.candle).ctx.evaluation
@@ -78,8 +83,8 @@ def test_one_shared_minute_request_gives_the_same_outcomes(world):
     assert [c[0] for c in counted.calls] == ["15", "1"]  # one history request + one 1m request for the whole day
     for r in (r for r in tl.rows if r.outcome is not None):
         alone = simulate_outcome(tl.history, r.decision, get=endpoint)
-        key = lambda o: (o.status, o.note) + ((o.baseline.outcome, o.baseline.gross_pips, o.baseline.exit_at)  # noqa: E731
-                                              if o.baseline else ())
+        key = lambda o: (o.status, o.note) + ((o.exit_reason, o.final.realized, o.exit_at)  # noqa: E731
+                                              if o.final else ())
         assert key(alone) == key(r.outcome)
 
 
@@ -95,8 +100,8 @@ def test_overlaps_follow_the_one_position_rule(world):
             assert r.overlaps == opened
             continue
         assert r.overlaps is None
-        opened = r.outcome.baseline.entry_at
-        open_until = r.outcome.baseline.exit_at if r.outcome.baseline.resolved else now_max()
+        opened = r.outcome.entry_at
+        open_until = r.outcome.exit_at if r.outcome.resolved else now_max()
 
 
 def now_max():
@@ -221,7 +226,7 @@ def test_cockpit_today_button_reuses_the_day_history_and_changes_nothing_live(ro
         def show_candle(self, candle, wait=False, history=None):
             shown.append((candle, history))
 
-    coach.inspector_factory = Fake
+    coach.go_to = lambda opened_at, history=None, wait=False: shown.append((opened_at, history))
     coach.timeline_builder = lambda: tl
     assert coach.today_button.cget("text") == "Today"
     tw = coach.open_timeline()
@@ -229,7 +234,7 @@ def test_cockpit_today_button_reuses_the_day_history_and_changes_nothing_live(ro
     assert coach.open_timeline() is tw
     tw.tree.selection_set(str(len(tl.rows) - 2))
     tw.inspect_selected()
-    assert shown == [(tl.rows[-2].candle, tl.history)]
+    assert shown == [(tl.rows[-2].candle.opened_at, tl.history)]  # shown in the cockpit, on the day's history
     root.update_idletasks()
     assert (coach.decision.cget("text"), coach.question.cget("text"), [b.cget("state") for b in coach.rule_buttons],
             root.winfo_reqheight()) == state

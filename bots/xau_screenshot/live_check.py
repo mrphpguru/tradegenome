@@ -16,6 +16,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from bots.xau_screenshot.config import CHART_TZ, LIVE_CAPTURE_DIR, TIMEFRAME_MINUTES, load_settings
+from bots.xau_screenshot.rulebook import current
 from bots.xau_screenshot.formatter import format_result
 from bots.xau_screenshot.market_data.candles import parse_candles, split_forming
 from bots.xau_screenshot.market_data.coindcx_client import CandleResponse, MarketDataError, fetch_candles
@@ -78,11 +79,11 @@ def run(
         candles = parse_candles(response.payload)
     except (MarketDataError, OSError, ValueError, KeyError) as e:
         log(f"Market data unavailable, treated as UNCLEAR: {e}")
-        print(format_result(evaluate(VisionFacts.unclear())), file=out)
+        print(format_result(evaluate(VisionFacts.unclear(), min_room=current().version.rules.min_room)), file=out)
         return 1
 
     series = split_forming(candles, response.fetched_at)
-    d = build_diagnostics(series, response.fetched_at, settings.pip_size, settings.min_room_pips)
+    d = build_diagnostics(series, response.fetched_at, min_room=current().version.rules.min_room)
     expected = d.snapshot.expected_candle
     seconds_after_close = (response.fetched_at - (expected + _BAR)).total_seconds()
 

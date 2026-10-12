@@ -25,12 +25,15 @@ from market_helpers import series_with_forming, trend_bars
 from test_xau_coach_auto import at
 from test_xau_coach_desktop import ctx_at
 
+# Recorded fixtures were BUY/SELL under the retired 1.00 room; see conftest.signal_rules.
+pytestmark = pytest.mark.usefixtures("signal_rules")
+
 D = Decimal
 SCENARIOS = load_scenarios()
 
 
 def engine_eval(ctx):
-    return evaluate(ctx.diagnostics.snapshot.facts, expected_candle=ctx.diagnostics.snapshot.expected_candle)
+    return evaluate(ctx.diagnostics.snapshot.facts, min_room=ctx.rules.rules.min_room, expected_candle=ctx.diagnostics.snapshot.expected_candle)
 
 
 def level(chart, kind):
@@ -93,8 +96,8 @@ def test_opposing_level_and_room_reference_come_from_engine(buy_ctx):
     d, e = buy_ctx.diagnostics, buy_ctx.evaluation
     assert level(chart, "opposing").price == d.room_level == D(str(d.snapshot.facts.levels.nearest_resistance))
     assert level(chart, "room_ref").price == d.room_close + D("1.00") == D("4137.23")
-    assert chart.room_label == "Room YES: 152.00 pips from close 4136.23 to resistance 4137.75 (needs 100)"
-    assert e.room_pips == D("152")
+    assert chart.room_label == "Room YES: 1.52 points from close 4136.23 to resistance 4137.75 (needs 1.00)"
+    assert e.room_points == D("1.52")
 
 
 def test_bearish_room_reference_is_below_the_close():

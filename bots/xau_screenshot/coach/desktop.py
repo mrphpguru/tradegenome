@@ -8,7 +8,7 @@ from __future__ import annotations
 import queue
 import threading
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -16,6 +16,7 @@ from pathlib import Path
 from bots.xau_screenshot.coach.auto import AutoOptions, run_auto
 from bots.xau_screenshot.coach.coach import _STRUCTURE, _p, coach_summary
 from bots.xau_screenshot.coach.context import (
+    EMA_LABEL,
     RULE_NAMES,
     CoachContext,
     MarketState,
@@ -39,7 +40,7 @@ from bots.xau_screenshot.coach.market_map import (
     with_live,
 )
 from bots.xau_screenshot.coach.questions import RuleQuestion
-from bots.xau_screenshot.config import CHART_TZ, DEFAULT_PIP_SIZE
+from bots.xau_screenshot.config import CHART_TZ, TIMEFRAME_MINUTES
 from bots.xau_screenshot.models import EmaPosition, MarketControl, RoomReason, RoomStatus, Signal, StructureState
 
 DECISION_COLOURS = {"BUY": "#1b8a3a", "SELL": "#c0392b", "WAIT": "#5d6d7e"}
@@ -66,7 +67,15 @@ RULE_ORDER = (0, 2, 3, 1, 4, 5, 6)  # seeing rows in rule order 1-6, then Phase 
 TABS = ("EMA Journey", "What changed", "Notes")
 NO_QUESTION = "The question appears when the next candle closes."
 NO_NOTES = "No live check for this candle yet."
+INK_HIST = "#7a4a00"
+BAR = timedelta(minutes=TIMEFRAME_MINUTES)  # one candle step in history mode
+INK = "#1f2a36"
 INLINE_WRAP = 520  # text width beside an inline section heading
+HIST_BG = "#fdf2e0"  # history mode: the cockpit shows a past candle (amber), never confused with LIVE
+GOTO_HINT = "YYYY-MM-DD HH:MM"
+PLAY_SPEEDS = {"1 s": 1000, "2 s": 2000, "5 s": 5000}  # auto-play: time each candle stays on screen
+RULES_POLL_MS = 3000  # how often the header badge checks the rulebook files for an outside change
+TAB_HEIGHT = 108  # detail tabs: the tallest EMA Journey across all scenarios is 107 px
 
 
 def build_id() -> str:
@@ -125,8 +134,8 @@ class CoachView:
 
 def _room_text(ctx: CoachContext) -> str:
     e = ctx.evaluation
-    if e.room_reason is RoomReason.OPPOSING_LEVEL and e.room_pips is not None:
-        return f"{e.room.value} ({_p(e.room_pips, '0.1')} pips)"
+    if e.room_reason is RoomReason.OPPOSING_LEVEL and e.room_points is not None:
+        return f"{e.room.value} ({_p(e.room_points, '0.01')} points, needs {_p(ctx.rules.rules.min_room)})"
     if e.room_reason in (RoomReason.BREAKOUT_NO_RESISTANCE, RoomReason.BREAKDOWN_NO_SUPPORT):
         return f"{e.room.value} ({e.room_reason.value})"
     return e.room.value
@@ -152,11 +161,11 @@ def _structure_side(ctx: CoachContext) -> str | None:
     return None
 
 
-def _live_gap_pips(ctx: CoachContext) -> Decimal | None:
+def _live_gap_points(ctx: CoachContext) -> Decimal | None:
     snap = ctx.diagnostics.snapshot
     if snap.live_price is None or snap.live_ema is None:
         return None
-    return abs(snap.live_price - snap.live_ema) / DEFAULT_PIP_SIZE
+    return abs(snap.live_price - snap.live_ema)
 
 
 def _live_value(ctx: CoachContext) -> str:
@@ -198,7 +207,8 @@ def senior_lines(ctx: CoachContext) -> tuple[str, ...]:
     if 5 in failing:
         if e.room is RoomStatus.NO and d.room_level is not None:
             return (f"The {side} rules line up, but the opposing level at {d.room_level} is only "
-                    f"{_p(e.room_pips, '0.1')} pips from the close.", "Room comes before entry.")
+                    f"{_p(e.room_points, '0.01')} points from the close (the rulebook needs "
+                    f"{_p(ctx.rules.rules.min_room)}).", "Room comes before entry.")
         return (f"The {side} rules line up, but room to the opposing level cannot be measured.",
                 "Without measured room there is no setup.")
     if 6 in failing:
@@ -213,8 +223,8 @@ def watch_this(ctx: CoachContext) -> str:
     e = ctx.evaluation
     snap = ctx.diagnostics.snapshot
     if e.signal in (Signal.BUY, Signal.SELL):
-        gap = _live_gap_pips(ctx)
-        gap_text = "" if gap is None else f", {_p(gap, '0.1')} pips from it"
+        gap = _live_gap_points(ctx)
+        gap_text = "" if gap is None else f", {_p(gap, '0.01')} points from it"
         return (f"Rule 2 — live price {snap.live_price} vs EMA5 {_p(snap.live_ema)}{gap_text}. "
                 "It is the only rule that can change before the next close.")
     failures = dict(rule_failures(e))
@@ -248,7 +258,7 @@ def build_view(ctx: CoachContext, question: RuleQuestion | None) -> CoachView:
         SeeingRow("Close vs EMA", f"{e.close_vs_ema.value}  ({d.latest.close if d.latest else 'n/a'} vs {_p(snap.completed_ema)})", ok[3]),
         SeeingRow("Room", _room_text(ctx), ok[5]),
         SeeingRow("SL", values[6], ok[6]),
-        SeeingRow("Phase / Context", f"{ctx.phase.value} / {ctx.structure_context.value}", None),
+        SeeingRow("EMA phase / Context", f"{EMA_LABEL[ctx.phase.value]} / {ctx.structure_context.value}", None),
     )
     following = f"{next_close(d.latest):%H:%M}" if d.latest else ""
     return CoachView(
@@ -335,6 +345,60 @@ def live_note(before: CoachContext, after: CoachContext, at: datetime) -> LiveNo
         live_ok = None
     return LiveNote(title, body, changed, "\n".join(lines), a.signal.value, b.signal.value, _live_value(after), live_ok,
                     senior_lines(after), watch_this(after), snap.live_price, snap.live_ema, at)
+
+
+# --- History mode text (from the Stage 1 inspection; descriptive only) ------------------------------------------
+
+
+def history_outcome_line(ins) -> str:
+    out = ins.outcome
+    if out is None:
+        blocking = ", ".join(f"Rule {r.number}" for r in ins.rules if r.reason)
+        return f"WHAT HAPPENED NEXT · WAIT — no trade to simulate ({blocking or 'no signal'})"
+    rules = f"rules {out.version.id}" if out.version is not None else "rules n/a"
+    head = f"WHAT HAPPENED NEXT (ladder simulation, {rules}, gross point-lots, no fees) · "
+    if out.status == "completed":
+        return head + f"{out.exit_reason} · {out.final.realized:+.2f} point-lots · exit {out.exit_at:%m-%d %H:%M}"
+    if out.status == "open":
+        return head + f"still open — verified history ends {out.verified_until:%m-%d %H:%M}"
+    return head + f"unavailable — {out.note}"
+
+
+def history_answer_line(ins) -> str:
+    if not ins.records:
+        return "Your answer then: no recorded answer for this candle."
+    r = ins.records[-1]
+    rule = (r.get("answers") or {}).get("rule")
+    parts = [f"Your answer then: Rule {rule} {'✓' if r.get('score') == 100 else '✗'}" if rule is not None and
+             r.get("score") is not None else "Your answer then: not graded"]
+    if r.get("user_decision") not in (None, "none"):
+        parts.append(f"decision {r['user_decision'].replace('_', ' — ')}")
+    live = r.get("decision")
+    replay = ins.decision.signal.value if ins.decision.signal is not None else None
+    if live and replay:
+        parts.append(f"live coach logged {live}" + (" — matches the replay" if live == replay else
+                                                     f" — the replay says {replay} (discrepancy)"))
+    return " · ".join(parts)
+
+
+def history_notes(ins) -> list[str]:
+    """Compact (the Notes tab must not grow the cockpit past 900 px): source, fills, exit, checks."""
+    lines = [ins.decision.reason]
+    out = ins.outcome
+    if out is not None and out.final is not None:
+        f = out.final
+        kinds = ("fill", "book", "stop_move", "stop_keep", "stop", "close_all", "ema_exit", "trail_on")
+        lines.append("Simulation (ladder, not an executed trade): " + " · ".join(
+            f"{e.at:%m-%d %H:%M} {e.kind.replace('_', ' ')}" for e in f.events if e.kind in kinds))
+        tail = [out.summary]
+        if f.ambiguous:
+            tail.append(f"{f.ambiguous} ambiguous 1-minute candle(s), stop assumed first")
+        lines.append(" · ".join(tail))
+    if out is not None:
+        rules = f"Rule set {out.version.id} · {out.version.hash}" if out.version is not None else ""
+        lines.append(" · ".join(x for x in (out.note, rules, *out.checks) if x))
+    lines.append(ins.history_note)
+    return [x for x in lines if x]
 
 
 # --- Bridge between the worker thread (V2 loop) and the Tk thread ---------------------------------
@@ -459,10 +523,27 @@ class CoachWindow:
         self.copy_button = tk.Button(top, text="Copy", command=self.copy_to_clipboard, relief="flat", bg="#33475b",
                                      fg="white", activebackground="#4a6380", activeforeground="white", padx=8)
         self.copy_button.pack(side="right", padx=4)
-        self.backtest_button = tk.Button(top, text="Backtest", command=self.open_backtest, relief="flat", bg="#33475b",
+        self.backtest_button = tk.Button(top, text="Legacy Backtest", command=self.open_backtest, relief="flat",
+                                         bg="#33475b",
                                          fg="white", activebackground="#4a6380", activeforeground="white", padx=8)
         self.backtest_button.pack(side="right", padx=4)
         self.backtest_window = None
+        self.ladder_button = tk.Button(top, text="Ladder Backtest", command=self.open_ladder_backtest, relief="flat",
+                                       bg="#33475b", fg="white", activebackground="#4a6380", activeforeground="white",
+                                       padx=8)
+        self.ladder_button.pack(side="right", padx=4)
+        self.ladder_window = None
+        self.rules_store = None  # tests inject a store; default is storage/bot-rules (the active rule set)
+        self.rules_button = tk.Button(top, text="Trading Rules", command=self.open_rules, relief="flat",
+                                      bg="#33475b", fg="#ffe08a", activebackground="#4a6380",
+                                      activeforeground="white", padx=8)
+        self.rules_button.pack(side="right", padx=4)
+        self.rules_window = None
+        self.rules_poll_ms = RULES_POLL_MS
+        self._rules_seen = None  # the store signature last shown on the badge
+        self._rules_job = None
+        root.after_idle(self._poll_rules)
+        self._pending_sim = None  # (signal open, prepared run, policy, TP2) to open once history mode shows it
         self.today_button = tk.Button(top, text="Today", command=self.open_timeline, relief="flat", bg="#33475b",
                                       fg="white", activebackground="#4a6380", activeforeground="white", padx=8)
         self.today_button.pack(side="right", padx=4)
@@ -481,6 +562,20 @@ class CoachWindow:
         self.menu = tk.Menu(root, tearoff=0)
         self.menu.add_command(label="Copy all text", command=self.copy_to_clipboard)
         root.bind_all("<Button-3>", self._context_menu)
+        root.bind_all("<Left>", lambda e: self._arrow(e, -1))
+        root.bind_all("<Right>", lambda e: self._arrow(e, 1))
+        self.mode = "live"  # "history" while a past candle is shown
+        self.playing = False  # auto-play: step forward one candle at a time until Stop
+        self._play_job = None
+        self.play_interval_ms = None  # tests set a short interval; otherwise the chosen speed
+        self._live_view = None
+        self._live_notes: list = []
+        self._hist = None
+        self._hist_token = 0
+        self._hist_results: queue.Queue = queue.Queue()
+        from bots.xau_screenshot.coach.history_mode import HistorySession
+
+        self.session = HistorySession()
 
         self.status = tk.Label(root, anchor="w", fg=self.MUTED, bg=self.BG, font=("Segoe UI", 8), wraplength=600)
         self.status.pack(side="bottom", fill="x", padx=12, pady=4)
@@ -537,10 +632,38 @@ class CoachWindow:
 
         self.active = tk.Frame(self.left, bg=self.BG)
         # 1. decision band (completed candle)
+        # history navigation: show any past candle in the cockpit itself (read-only replay)
+        nav = tk.Frame(self.active, bg=self.BG)
+        nav.pack(fill="x", padx=12, pady=(2, 0))
+        small = {"font": ("Segoe UI", 8), "padx": 6, "pady": 0}
+        self.prev_button = tk.Button(nav, text="◀ Previous", command=lambda: self.manual_step(-1), state="disabled",
+                                     **small)
+        self.prev_button.pack(side="left")
+        self.next_button = tk.Button(nav, text="Next ▶", command=lambda: self.manual_step(1), state="disabled",
+                                     **small)
+        self.next_button.pack(side="left", padx=(3, 0))
+        self.live_button = tk.Button(nav, text="● Live", command=self.go_live, state="disabled", **small)
+        self.live_button.pack(side="left", padx=(3, 0))
+        self.play_button = tk.Button(nav, text="▶ Play", command=self.toggle_play, state="disabled", **small)
+        self.play_button.pack(side="left", padx=(8, 0))
+        from tkinter import ttk
+
+        self.play_speed = ttk.Combobox(nav, state="readonly", width=4, values=list(PLAY_SPEEDS), font=("Segoe UI", 8))
+        self.play_speed.set("2 s")
+        self.play_speed.pack(side="left", padx=(2, 0))
+        tk.Label(nav, text="Go to:", font=("Segoe UI", 8), fg=self.MUTED, bg=self.BG).pack(side="left", padx=(8, 2))
+        self.goto_entry = tk.Entry(nav, width=16, font=("Segoe UI", 8), fg=self.MUTED)
+        self.goto_entry.insert(0, GOTO_HINT)
+        self.goto_entry.bind("<FocusIn>", self._clear_goto_hint)
+        self.goto_entry.bind("<Return>", self._go_to_entry)
+        self.goto_entry.pack(side="left")
+        tk.Button(nav, text="Go", command=self._go_to_entry, **small).pack(side="left", padx=(3, 0))
+        self.nav_status = tk.Label(nav, anchor="e", font=("Segoe UI", 8, "bold"), fg="#0b5394", bg=self.BG, text="LIVE")
+        self.nav_status.pack(side="right")
         self.header = tk.Label(self.active, anchor="w", font=("Segoe UI", 10), fg=self.MUTED, bg=self.BG)
-        self.header.pack(fill="x", padx=12, pady=(4, 0))
-        self.decision = tk.Label(self.active, font=("Segoe UI", 24, "bold"), fg="white", bg=DECISION_COLOURS["WAIT"])
-        self.decision.pack(fill="x", padx=12, pady=3)
+        self.header.pack(fill="x", padx=12, pady=0)
+        self.decision = tk.Label(self.active, font=("Segoe UI", 20, "bold"), fg="white", bg=DECISION_COLOURS["WAIT"])
+        self.decision.pack(fill="x", padx=12, pady=2)
         self.state = tk.Label(self.active, anchor="w", font=("Segoe UI", 11, "bold"), fg="#1f2a36", bg=self.BG,
                               wraplength=600, justify="left")
         self.state.pack(fill="x", padx=12)
@@ -557,6 +680,10 @@ class CoachWindow:
         self.live_line.pack(fill="x", padx=6, pady=2)
         self.live_now = tk.Label(self.live_frame, anchor="w", justify="left", font=("Segoe UI", 10, "bold"),
                                  bg=LIVE_BG, wraplength=600)  # packed only when the live decision differs
+        self.sim_button = tk.Button(self.live_frame, text="Simulate trade ▸", command=self.enter_simulator,
+                                    font=("Segoe UI", 8, "bold"), padx=6, pady=0)  # history mode, BUY/SELL only
+        self.sim_panel = None
+        self.simulator_runner = None  # tests inject a runner; default = the read-only simulator loader
 
         # 3. completed-candle analysis
         heading = tk.Frame(self.active, bg=self.BG)
@@ -608,7 +735,8 @@ class CoachWindow:
         self.tabs.pack(fill="both", expand=True, padx=12, pady=(5, 2))
         self.tab_frames = {}
         for name in TABS:
-            frame = tk.Frame(self.tabs, bg=self.BG)
+            frame = tk.Frame(self.tabs, bg=self.BG, height=TAB_HEIGHT, width=590)
+            frame.pack_propagate(False)  # fixed height: a long tab can never grow the cockpit past 900 px
             self.tabs.add(frame, text=name)
             self.tab_frames[name] = frame
         journey_tab = self.tab_frames["EMA Journey"]
@@ -737,9 +865,11 @@ class CoachWindow:
     # --- Historical Candle Inspector (read-only; never touches the live decision, question or log) ------------------
 
     def _on_map_click(self, event) -> None:
+        if self.mode == "simulator":  # the map shows the simulated trade
+            return
         i = candle_index_at(self._chart, MAP_WIDTH, event.x)
         if i is not None:
-            self.inspect_candle(self._chart.candles[i])
+            self.go_to(self._chart.candles[i].opened_at)
 
     def open_profile(self):
         """Phase 7: the learning profile from the learning log (read-only), in a separate window."""
@@ -765,9 +895,19 @@ class CoachWindow:
 
         def inspect(candle) -> None:
             tl = self.timeline_window.timeline if self.timeline_window else None
-            self.inspect_candle(candle, history=tl.history if tl else None)
+            self.go_to(candle.opened_at, history=tl.history if tl else None)
+            self.root.deiconify()
+            self.root.lift()
 
-        self.timeline_window = TimelineWindow(self.root, on_inspect=inspect, builder=self.timeline_builder)
+        builder = self.timeline_builder
+        if builder is None:
+            from bots.xau_screenshot.coach.timeline import build_timeline
+
+            store = self._rules()  # captured instead of the window: the builder runs on a worker thread
+
+            def builder():
+                return build_timeline(version=store.active().version)
+        self.timeline_window = TimelineWindow(self.root, on_inspect=inspect, builder=builder)
         return self.timeline_window
 
     def inspect_candle(self, candle, wait: bool = False, history=None):
@@ -779,7 +919,8 @@ class CoachWindow:
             else:
                 from bots.xau_screenshot.coach.inspector_view import CandleInspector
 
-                self.inspector = CandleInspector(self.root, history_source=self.history_cache.get)
+                self.inspector = CandleInspector(self.root, history_source=self.history_cache.get,
+                                                 rules_source=self.active_rules)
         self.inspector.show_candle(candle, wait=wait, history=history)
         return self.inspector
 
@@ -797,7 +938,7 @@ class CoachWindow:
 
     def _refresh_signals(self) -> None:
         """Markers belong to one chart (its newest candle). A new candle makes them stale: hide and recompute."""
-        if not self.show_signals.get():
+        if not self.show_signals.get() or self.mode == "simulator":
             return
         last = self._current_last()
         if last is None:
@@ -811,15 +952,19 @@ class CoachWindow:
         self._signals_pending = last
         self.signals_status.configure(text="loading past signals…")
         candles = list(self._chart.candles)
+        # everything the worker needs is taken here, on the Tk thread: the worker never touches the window
+        source = self.session.history if self.mode == "history" and self.session.history is not None else None
+        fetch, log_path, results = self.history_cache.get, self.signals_log_path, self._signals_results
+        version = self.active_rules().version
 
         def work() -> None:
             from bots.xau_screenshot.coach.inspector import past_signals
 
             try:
-                result = past_signals(self.history_cache.get(), candles, self.signals_log_path)
+                result = past_signals(source if source is not None else fetch(), candles, log_path, version)
             except Exception as e:  # noqa: BLE001 — shown beside the toggle, never raised into the coach
                 result = e
-            self._signals_results.put((last, result))
+            results.put((last, result))
 
         threading.Thread(target=work, name="xau-past-signals", daemon=True).start()
         self.root.after(100, self._poll_signals)
@@ -842,6 +987,8 @@ class CoachWindow:
         self._draw_signal_markers()
 
     def _draw_signal_markers(self) -> None:
+        if self.mode == "simulator":
+            return
         self.map_canvas.delete("past_signal")
         sig = self._signals
         if not self.show_signals.get() or sig is None or sig.for_last != self._current_last():
@@ -874,6 +1021,289 @@ class CoachWindow:
             parts.append(f"{sig.discrepancies} ! differ from live log")
         self.signals_status.configure(text=" · ".join(parts))
 
+    # --- history mode: a past candle shown in the cockpit itself (read-only replay) ----------------------------
+
+    def _live_latest(self):
+        chart = self._live_view.chart if self._live_view is not None else None
+        return chart.candles[-1].opened_at if chart is not None and chart.candles else None
+
+    def _update_nav(self) -> None:
+        hist = self.mode == "history"
+        self.live_button.configure(state="normal" if hist else "disabled")
+        self.next_button.configure(state="normal" if hist else "disabled")
+        self.prev_button.configure(state="normal" if (hist or self._live_latest() is not None) else "disabled")
+        self.play_button.configure(state="normal" if hist else "disabled",
+                                   text="■ Stop" if self.playing else "▶ Play")
+        label = "PLAYING — not live" if self.playing else "HISTORY — not live" if hist else "LIVE"
+        self.nav_status.configure(text=label, fg=INK_HIST if hist else "#0b5394")
+
+    def _arrow(self, event, delta: int) -> None:
+        if not self._own(event) or event.widget.winfo_class() in ("Entry", "Text", "TCombobox"):
+            return
+        if self.mode == "history" or delta < 0:
+            self.manual_step(delta)
+
+    # --- auto-play -------------------------------------------------------------------------------------------
+
+    def _play_ms(self) -> int:
+        return self.play_interval_ms or PLAY_SPEEDS.get(self.play_speed.get(), 2000)
+
+    def toggle_play(self) -> None:
+        if self.playing:
+            self.stop_play()
+        else:
+            self.start_play()
+
+    def start_play(self) -> None:
+        if self.mode != "history" or self._hist is None:
+            self.nav_status.configure(text="go to a candle first (◀ Previous or Go to), then Play", fg=INK_HIST)
+            return
+        self.playing = True
+        self._update_nav()
+        self._schedule_play()
+
+    def stop_play(self) -> None:
+        self.playing = False
+        if self._play_job is not None:
+            self.root.after_cancel(self._play_job)
+            self._play_job = None
+        if hasattr(self, "play_button"):
+            self._update_nav()
+
+    def _schedule_play(self) -> None:
+        if self.playing and self._play_job is None:
+            self._play_job = self.root.after(self._play_ms(), self._play_tick)
+
+    def _play_tick(self) -> None:
+        self._play_job = None
+        if self.playing:
+            self.step(1, from_play=True)  # the next tick is scheduled once this candle has been shown
+
+    def manual_step(self, delta: int) -> None:
+        self.stop_play()
+        self.step(delta)
+
+    def step(self, delta: int, from_play: bool = False) -> None:
+        if self.mode == "history" and self._hist is not None:
+            base = self._hist.candle.opened_at
+        else:
+            base = self._live_latest()
+        if base is None:
+            return
+        target = base + BAR * delta
+        latest = self._live_latest()
+        if latest is not None and target > latest:
+            self.go_live()  # auto-play reaches the newest candle: back to live, play stops
+            return
+        self.go_to(target, from_play=from_play)
+
+    def _clear_goto_hint(self, _event=None) -> None:
+        if self.goto_entry.get() == GOTO_HINT:
+            self.goto_entry.delete(0, "end")
+            self.goto_entry.configure(fg="black")
+
+    def _go_to_entry(self, _event=None) -> None:
+        from bots.xau_screenshot.coach.history_mode import parse_close
+
+        try:
+            close = parse_close(self.goto_entry.get(), datetime.now(CHART_TZ))
+        except ValueError as e:
+            self.nav_status.configure(text=str(e), fg="#c0392b")
+            return
+        self.go_to(close - BAR)
+
+    def go_to(self, opened_at, history=None, wait: bool = False, from_play: bool = False) -> None:
+        """Show the candle that opened at `opened_at` in the cockpit, as the coach would have seen it at its close."""
+        if not from_play:
+            self.stop_play()  # a manual jump (map, Go to, timeline, trades) takes over from auto-play
+        if self.mode == "simulator":
+            self._leave_simulator()
+            self.mode = "history"
+        latest = self._live_latest()
+        if latest is not None and opened_at > latest:
+            self.nav_status.configure(text="that candle has not closed yet", fg="#c0392b")
+            return
+        self._hist_token += 1
+        token = self._hist_token
+        self.nav_status.configure(text="loading history…", fg=INK_HIST)
+
+        session, results = self.session, self._hist_results
+        version = self.active_rules().version  # resolved on the Tk thread; the worker never touches the window
+
+        def work() -> None:
+            try:
+                if history is not None:
+                    session.use(history)
+                result = session.inspect_at(opened_at, version)
+            except Exception as e:  # noqa: BLE001 — shown in the cockpit, never raised into the live loop
+                result = e
+            results.put((token, result))
+
+        if wait:
+            work()
+            self._deliver_history()
+            return
+        threading.Thread(target=work, name="xau-history-mode", daemon=True).start()
+        self.root.after(100, self._poll_history)
+
+    def _poll_history(self) -> None:
+        if not self._deliver_history():
+            self.root.after(100, self._poll_history)
+
+    def _deliver_history(self) -> bool:
+        while True:  # results of an older request (replaced by a newer one, or by a live candle) are dropped
+            try:
+                token, result = self._hist_results.get_nowait()
+            except queue.Empty:
+                return False
+            if token == self._hist_token:
+                break
+        if isinstance(result, Exception):
+            self.stop_play()
+            self._pending_sim = None
+            self.nav_status.configure(text=f"history unavailable: {result}", fg="#c0392b")
+            return True
+        self._render_history(result)
+        self._open_pending_simulation()
+        self._schedule_play()
+        return True
+
+    def go_live(self) -> None:
+        self.stop_play()
+        if self.mode == "simulator":
+            self._leave_simulator()
+            self.mode = "history"
+        if self.mode != "history":
+            return
+        self.mode, self._hist, self._inspect_open = "live", None, None
+        self._hist_token += 1
+        if self._live_view is not None:
+            view = self._live_view
+            self._render_analysis(view, f"Completed candle {view.candle}   ·   next close {view.next_close}")
+            for note in self._live_notes:  # live checks that arrived while history was shown
+                self._apply_live_note(note)
+        self._update_nav()
+
+    def _render_history(self, ins) -> None:
+        from bots.xau_screenshot.coach.context import completed_label
+
+        self.mode, self._hist = "history", ins
+        c = ins.candle
+        header = f"HISTORICAL · Candle {completed_label(c, with_date=True)} · replayed, not live"
+        if ins.decision.ctx is None:
+            self._render_unavailable(ins, header)
+            self._update_nav()
+            return
+        view = build_view(ins.decision.ctx, None)
+        if view.chart is not None:  # the replay's "live" price is the next candle's open: say so on the map
+            levels = tuple(replace(lv, label=lv.label.replace("LIVE ", "NEXT OPEN ")) if lv.kind == "live" else lv
+                           for lv in view.chart.levels)
+            view = replace(view, chart=replace(view.chart, levels=levels))
+        self._inspect_open = c.opened_at
+        self._render_analysis(view, header, historical=True)
+        for item in self.battle_canvas.find_withtag("live_line"):  # same relabel on the CURRENT BATTLE strip
+            text = self.battle_canvas.itemcget(item, "text")
+            if text.startswith("LIVE "):
+                self.battle_canvas.itemconfigure(item, text="NEXT OPEN " + text[len("LIVE "):])
+        self.live_frame.configure(bg=HIST_BG)
+        self.live_line.configure(bg=HIST_BG, fg=INK_HIST, text=history_outcome_line(ins))
+        self.live_now.configure(text=history_answer_line(ins), fg=INK, bg=HIST_BG)
+        if not self.live_now.winfo_manager():
+            self.live_now.pack(fill="x", padx=6, pady=(0, 2))
+        if view.signal:
+            self.sim_button.pack(side="right", padx=6, pady=2, before=self.live_line)
+        self.seeing_note.configure(text="historical candle · the LIVE row uses the next candle's open (replay)")
+        if view.signal:
+            self.entry_note.configure(text="Live values in this card come from the replay (the next candle's open).")
+        self.live_banner.configure(text="")
+        self.notes.configure(text="\n".join(history_notes(ins)))
+        self.tabs.tab(self.tab_frames["Notes"], text="Notes •")
+        self._update_nav()
+
+    # --- Simulator mode (historical trade simulator; read-only) --------------------------------------------------
+
+    def enter_simulator(self, wait: bool = False, run=None, policy: str | None = None, tp2: str | None = None):
+        """Simulate the historical BUY/SELL candle shown in history mode, inside the cockpit. `run`: a prepared
+        replay (a Ladder Backtest trade, with its policy and TP2 choice) instead of loading one."""
+        ins = self._hist
+        if self.mode != "history" or ins is None:
+            return None
+        if run is None and (ins.decision.signal is None or ins.decision.signal.value not in ("BUY", "SELL")):
+            return None
+        from bots.xau_screenshot.coach.simulator_view import SimulatorPanel
+
+        self.stop_play()
+        if self.sim_panel is None:
+            self.sim_panel = SimulatorPanel(self.left, self.map_canvas, self.battle_canvas, self.exit_simulator,
+                                            runner=self.simulator_runner, rules_source=self.active_rules)
+        self.mode = "simulator"
+        self.active.pack_forget()
+        self.sim_panel.frame.pack(fill="both", expand=True)
+        if run is not None:
+            self.sim_panel.start(ins.candle.opened_at, run=run, policy=policy, tp2=tp2)
+        else:
+            self.sim_panel.start(ins.decision.candle.opened_at, wait=wait)
+        return self.sim_panel
+
+    def _open_pending_simulation(self) -> None:
+        pending, self._pending_sim = self._pending_sim, None
+        if pending is None or self._hist is None or self._hist.candle.opened_at != pending[0]:
+            return
+        _, run, policy, tp2 = pending
+        self.enter_simulator(run=run, policy=policy, tp2=tp2)
+
+    def open_ladder_trade(self, trade, data, wait: bool = False):
+        """A Ladder Backtest trade, replayed in the Trade Simulator with the backtest's own inputs and configuration
+        (the same engine call), on top of the cockpit's history view of its signal candle."""
+        from bots.xau_screenshot.coach.simulator import from_backtest_trade
+
+        self._pending_sim = (trade.signal_open, from_backtest_trade(trade, data), trade.config.policy,
+                             trade.config.tp2)
+        self.go_to(trade.signal_open, wait=wait)
+        self.root.deiconify()
+        self.root.lift()
+        return self.sim_panel if self.mode == "simulator" else None
+
+    def _leave_simulator(self) -> None:
+        if self.sim_panel is not None and self.sim_panel.frame.winfo_manager():
+            self.sim_panel.stop_play()
+            self.sim_panel._token += 1  # a load still running is no longer shown
+            self.sim_panel.frame.pack_forget()
+            self.active.pack(fill="both", expand=True)
+
+    def exit_simulator(self) -> None:
+        """Back to the historical candle the simulation started from."""
+        self._leave_simulator()
+        if self._hist is not None:
+            self._render_history(self._hist)
+        else:
+            self.mode = "history"
+            self.go_live()
+
+    def _render_unavailable(self, ins, header: str) -> None:
+        self._chart, self._battle = None, None
+        draw_market_map(self.map_canvas, None, MAP_WIDTH, MAP_HEIGHT)
+        draw_battle(self.battle_canvas, None, MAP_WIDTH, BATTLE_HEIGHT)
+        self.header.configure(text=header, bg=HIST_BG, fg=INK_HIST)
+        self.decision.configure(text="UNAVAILABLE", bg=DECISION_COLOURS["WAIT"])
+        self.state.configure(text=f"Not reconstructed: {ins.decision.reason}.")
+        self.watch.configure(text="No approximation is shown.")
+        self.live_frame.configure(bg=HIST_BG)
+        self.live_line.configure(bg=HIST_BG, fg=INK_HIST, text="WHAT HAPPENED NEXT · unavailable for this candle")
+        self.live_now.configure(text=history_answer_line(ins), fg=INK, bg=HIST_BG)
+        if not self.live_now.winfo_manager():
+            self.live_now.pack(fill="x", padx=6, pady=(0, 2))
+        self.seeing_note.configure(text="")
+        for mark, label, value in self.seeing_rows:
+            mark.configure(text="")
+            label.configure(text="")
+            value.configure(text="")
+        for widget in (self.candle, self.senior, self.entry, self.entry_note, self.journey_title, self.journey,
+                       self.changes):
+            widget.configure(text="")
+        self.live_banner.configure(text="")
+        self.notes.configure(text=ins.history_note)
+
     def _draw_inspect_highlight(self) -> None:
         self.map_canvas.delete("inspect_highlight")
         if self._chart is None or self._inspect_open is None:
@@ -885,15 +1315,83 @@ class CoachWindow:
                                          width=2, tags=("inspect_highlight",))
 
     def open_backtest(self):
-        """The historical Backtest Report (separate window; reads report files only)."""
+        """The LEGACY Phase 1 pip-strategy report viewer (separate window; reads stored report files only)."""
         from bots.xau_screenshot.coach.backtest_view import BacktestReportWindow
 
         if self.backtest_window is not None and self.backtest_window.top.winfo_exists():
             self.backtest_window.top.deiconify()
             self.backtest_window.top.lift()
             return self.backtest_window
-        self.backtest_window = BacktestReportWindow(self.root)
+        def jump(opened_at) -> None:
+            self.go_to(opened_at)
+            self.root.deiconify()
+            self.root.lift()
+
+        self.backtest_window = BacktestReportWindow(self.root, on_inspect=jump)
         return self.backtest_window
+
+    def open_ladder_backtest(self):
+        """The Ladder Backtest (separate window; the Trade Simulator's engine over every historical signal)."""
+        from bots.xau_screenshot.coach.ladder_backtest_view import LadderBacktestWindow
+
+        if self.ladder_window is not None and self.ladder_window.top.winfo_exists():
+            self.ladder_window.top.deiconify()
+            self.ladder_window.top.lift()
+            return self.ladder_window
+        self.ladder_window = LadderBacktestWindow(self.root, on_inspect=self.open_ladder_trade,
+                                                  rules_source=self.active_rules)
+        return self.ladder_window
+
+    def _rules(self):
+        from bots.xau_screenshot.rulebook.store import RulebookStore
+
+        if self.rules_store is None:
+            self.rules_store = RulebookStore()
+        return self.rules_store
+
+    def active_rules(self):
+        """The active rulebook version (`Active`: version + any warning) — read fresh, so an activation applies to
+        everything opened or coached afterwards; runs already shown keep their pinned version."""
+        return self._rules().active()
+
+    def _poll_rules(self) -> None:
+        """On the Tk thread, every few seconds: re-read the badge only when the rulebook files changed (an activation
+        from the Trading Rules window, another coach window or the CLI). No thread, no restart."""
+        self._rules_job = None
+        try:
+            if not self.root.winfo_exists():
+                return
+            signature = self._rules().signature()
+        except (self.tk.TclError, OSError):
+            return
+        if signature != self._rules_seen:
+            self._rules_seen = signature
+            self.refresh_rules_badge()
+        try:
+            self._rules_job = self.root.after(self.rules_poll_ms, self._poll_rules)
+        except self.tk.TclError:  # the window is being destroyed
+            pass
+
+    def refresh_rules_badge(self) -> str:
+        """The header button names the active rulebook version (⚠ when the saved pointer is unusable)."""
+        try:
+            active = self._rules().active()
+            text = f"Rules {active.version.id}" + (" ⚠" if active.warning else "")
+        except Exception:  # noqa: BLE001 — the badge must never break the coach
+            text = "Rules ⚠"
+        self.rules_button.configure(text=text)
+        return text
+
+    def open_rules(self):
+        """The Trading Rules window: view, edit, save and activate rulebook versions."""
+        from bots.xau_screenshot.coach.rules_view import TradingRulesWindow
+
+        if self.rules_window is not None and self.rules_window.top.winfo_exists():
+            self.rules_window.top.deiconify()
+            self.rules_window.top.lift()
+            return self.rules_window
+        self.rules_window = TradingRulesWindow(self.root, self._rules(), on_change=self.refresh_rules_badge)
+        return self.rules_window
 
     def copy_to_clipboard(self) -> str:
         text = self.copy_text()
@@ -960,17 +1458,43 @@ class CoachWindow:
         self.root.bell()
 
     def show(self, view: CoachView) -> None:
+        """A new completed live candle: always shown LIVE (it ends history mode), with the popup and beep."""
         if self.is_waiting:
             self.waiting.pack_forget()
             self.active.pack(fill="both", expand=True)
             self.map_box.pack(side="right", fill="y", padx=(0, 10), pady=8)
+        self._live_view, self._live_notes = view, []
+        self._leave_simulator()
+        self.stop_play()
+        self.mode, self._hist, self._inspect_open = "live", None, None
+        self._hist_token += 1  # a history load still running is no longer shown
+        self._render_analysis(view, f"Completed candle {view.candle}   ·   next close {view.next_close}")
+        self._update_nav()
+
+        if not self.reason.winfo_manager():  # the reason box returns for the new candle's question
+            self.reason.pack(fill="x", padx=8, pady=2, before=self.result)
+        self._reset_reason()
+        self._signal_candle = view.signal
+        if view.signal:
+            self.decision_row.pack(fill="x", padx=8, pady=(2, 0), before=self.reason)
+            self._set_decisions(True)
+        else:
+            self.decision_row.pack_forget()
+            self._set_decisions(False)
+        self.question.configure(text=view.question or "")
+        self.result.configure(text="")
+        self._check_build()
+        self._pop()
+
+    def _render_analysis(self, view: CoachView, header: str, historical: bool = False) -> None:
+        """The analysis part of the cockpit (everything except the live question bar)."""
         self._chart = view.chart
         draw_market_map(self.map_canvas, self._chart, MAP_WIDTH, MAP_HEIGHT)
         self._draw_inspect_highlight()
         self._refresh_signals()
         self._battle = view.battle
         draw_battle(self.battle_canvas, self._battle, MAP_WIDTH, BATTLE_HEIGHT)
-        self.header.configure(text=f"Completed candle {view.candle}   ·   next close {view.next_close}")
+        self.header.configure(text=header, bg=HIST_BG if historical else self.BG, fg=INK_HIST if historical else self.MUTED)
         self.decision.configure(text=view.decision, bg=view.colour)
         self.state.configure(text=view.market_state)
         self.watch.configure(text=view.watch)
@@ -981,6 +1505,7 @@ class CoachWindow:
             f"LIVE NOW · at analysis {view.as_of} · Price vs EMA {live.value} · Rule 2 {self.MARK[live.ok][0]}"))
         self.live_now.configure(text="", bg=LIVE_BG)
         self.live_now.pack_forget()
+        self.sim_button.pack_forget()
         self.live_banner.configure(text="")
 
         self.seeing_note.configure(text=f"completed candle, fixed until the next close · LIVE row from the "
@@ -1009,21 +1534,6 @@ class CoachWindow:
         self.tabs.tab(self.tab_frames["Notes"], text="Notes")
         self.tabs.select(self.tab_frames["EMA Journey"])
 
-        if not self.reason.winfo_manager():  # the reason box returns for the new candle's question
-            self.reason.pack(fill="x", padx=8, pady=2, before=self.result)
-        self._reset_reason()
-        self._signal_candle = view.signal
-        if view.signal:
-            self.decision_row.pack(fill="x", padx=8, pady=(2, 0), before=self.reason)
-            self._set_decisions(True)
-        else:
-            self.decision_row.pack_forget()
-            self._set_decisions(False)
-        self.question.configure(text=view.question or "")
-        self.result.configure(text="")
-        self._check_build()
-        self._pop()
-
     def show_grade(self, grade: Grade) -> None:
         if not self._signal_candle:  # answered: the grade takes the reason box's place (kept for the decision)
             self.reason.pack_forget()
@@ -1047,7 +1557,13 @@ class CoachWindow:
         if note.changed:
             self.root.bell()
         top.after(TOAST_SECONDS * 1000, top.destroy)
+        self._live_notes.append(note)
+        if self.mode == "live":
+            self._apply_live_note(note)
+        self.status.configure(text=f"{note.title} — {note.body.splitlines()[0]}")
 
+    def _apply_live_note(self, note: LiveNote) -> None:
+        bg = LIVE_CHANGED_BG if note.changed else LIVE_BG
         self.live_frame.configure(bg=bg)
         self.live_line.configure(bg=bg)
         self.live_banner.configure(text=note.senior.replace("\n", "  "))
@@ -1059,7 +1575,6 @@ class CoachWindow:
         self.tabs.tab(self.tab_frames["Notes"], text="Notes •")
         if note.decision:
             self._show_live(note, bg)
-        self.status.configure(text=f"{note.title} — {note.body.splitlines()[0]}")
 
     def _show_live(self, note: LiveNote, bg: str = LIVE_BG) -> None:
         """LIVE NOW and the live markers move; the completed decision, rules, SENIOR and WATCH THIS stay."""
@@ -1104,6 +1619,19 @@ class CoachWindow:
             self.toast(payload)
         elif kind in ("message", "done"):
             self.status.configure(text=str(payload))
+
+
+def destroy_root(root) -> None:
+    """Process pending Tk events, then destroy. Destroying a root while a just-created borderless, topmost toast window
+    is still unprocessed crashes Tk on Windows (an access violation inside destroy); letting Tk process it first does
+    not (reproduced and verified over hundreds of create/destroy cycles)."""
+    import tkinter as tk
+
+    try:
+        root.update()
+    except tk.TclError:
+        pass
+    root.destroy()
 
 
 def run_desktop(
@@ -1152,7 +1680,7 @@ def run_desktop(
 
     def close() -> None:
         bridge.stop()
-        root.destroy()
+        destroy_root(root)
 
     root.protocol("WM_DELETE_WINDOW", close)
     thread = threading.Thread(target=worker, name="xau-coach-auto", daemon=True)

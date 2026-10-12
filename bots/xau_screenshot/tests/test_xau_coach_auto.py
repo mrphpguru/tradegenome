@@ -27,6 +27,9 @@ from bots.xau_screenshot.rules import evaluate
 
 from market_helpers import T0
 
+# Recorded fixtures were BUY/SELL under the retired 1.00 room; see conftest.signal_rules.
+pytestmark = pytest.mark.usefixtures("signal_rules")
+
 FIXTURE_1802 = MARKET_FIXTURE_DIR / "candles_20261008_180217.json"
 ROWS = json.loads(FIXTURE_1802.read_text(encoding="utf-8"))["response"]["data"]
 
@@ -138,8 +141,31 @@ def test_restart_resumes_after_the_last_processed_candle(tmp_path):
     run(World(at(17, 30, 20), answers=["1"]), tmp_path, once=True)
     w = World(at(17, 31, 0), answers=["1"])
     assert run(w, tmp_path, max_candles=1) == 0
-    assert coached_candles(w) == ["17:30"]
+    assert coached_candles(w) == ["17:15", "17:30"]  # 17:15 shown again for review, then 17:30 coached
     assert w.sleeps[0] == 14 * 60 + 20
+
+
+def test_restart_shows_the_coached_candle_for_review_without_asking_or_logging(tmp_path):
+    run(World(at(17, 30, 20), answers=["1"]), tmp_path, once=True)
+    state_before = (tmp_path / "state.json").read_text(encoding="utf-8")
+    w = World(at(17, 36, 0), answers=["2"])
+    assert run(w, tmp_path, max_candles=1) == 0
+    review = w.out.index(next(t for t in w.out if "already coached — shown again for review" in t))
+    assert "Candle: closed 17:30 (17:15–17:30)" in w.out[review - 1] and "Next candle is coached at 17:45" in w.out[review]
+    assert w.fetches[0] == at(17, 36) and w.sleeps[0] == 9 * 60 + 20  # shown at once, then the usual wait
+    assert "Answer (1-6" not in "\n".join(w.out[:review + 1])  # no question for the reviewed candle
+    assert [r["candle"] for r in log_rows(tmp_path)] == [at(17, 15).isoformat(), at(17, 30).isoformat()]
+    assert state_before == json.dumps({"last_candle": at(17, 15).isoformat()})
+
+
+def test_review_is_shown_once_and_failures_only_wait(tmp_path):
+    run(World(at(17, 30, 20), answers=["1"]), tmp_path, once=True)
+    w = World(at(17, 36, 0), provider=lambda world: OSError("offline") if world.now < at(17, 45) else
+              market_as_of(world.now))
+    w.answers = ["1"]
+    assert run(w, tmp_path, max_candles=1) == 0
+    assert "Market data unavailable (offline); waiting for the next close at 17:45." in w.text
+    assert coached_candles(w) == ["17:30"] and w.text.count("shown again for review") == 0
 
 
 # --- Failures -------------------------------------------------------------------------------------
@@ -236,7 +262,7 @@ def test_no_question_mode_waits_before_live_check(tmp_path):
 def test_compact_output_never_overrides_the_engine(sid):
     s = load_scenarios()[sid]
     ctx = build_context(s.series, s.now)
-    engine = evaluate(ctx.diagnostics.snapshot.facts, expected_candle=ctx.diagnostics.snapshot.expected_candle)
+    engine = evaluate(ctx.diagnostics.snapshot.facts, min_room=ctx.rules.rules.min_room, expected_candle=ctx.diagnostics.snapshot.expected_candle)
     text = render_compact(ctx, rule_question(ctx).prompt)
     assert f"\nDecision: {engine.signal.value}\n" in text
     assert text.count("Decision:") == 1
@@ -260,7 +286,7 @@ def test_auto_prints_the_engine_decision(tmp_path):
 def test_sideways_observation_is_description_only():
     s = load_scenarios()["candles_20261008_180217@20261006_0600"]
     ctx = build_context(s.series, s.now)
-    engine = evaluate(ctx.diagnostics.snapshot.facts, expected_candle=ctx.diagnostics.snapshot.expected_candle)
+    engine = evaluate(ctx.diagnostics.snapshot.facts, min_room=ctx.rules.rules.min_room, expected_candle=ctx.diagnostics.snapshot.expected_candle)
     assert ctx.evaluation == engine
     assert engine.signal is Signal.WAIT
     assert ctx.market_state is MarketState.SIDEWAYS
@@ -368,3 +394,28 @@ def test_cli_auto_once_wiring(tmp_path):
     code = cli.main(["auto", "--once", "--state", str(tmp_path / "s.json"), "--log", str(tmp_path / "a.jsonl")],
                     ask=w.ask, say=w.say, fetch=w.fetch, sleep=w.sleep, clock=w.clock)
     assert code == 0 and coached_candles(w) == ["17:15"]
+
+
+def test_desktop_restart_shows_the_coached_candle_at_once_without_a_question(tmp_path):
+    from bots.xau_screenshot.coach.desktop import DesktopBridge
+
+    run(World(at(17, 30, 20), answers=["1"]), tmp_path, once=True)
+    w = World(at(17, 36, 0))
+    bridge = DesktopBridge(clock=w.clock)
+    seen = []
+
+    def sleep(seconds):  # stop at the first wait: everything before it is what the window shows at startup
+        events = []
+        while not bridge.events.empty():
+            events.append(bridge.events.get())
+        seen.extend(events)
+        raise KeyboardInterrupt
+
+    options = AutoOptions(state_path=tmp_path / "state.json", log_path=tmp_path / "attempts.jsonl")
+    with pytest.raises(KeyboardInterrupt):
+        run_auto(options, w.fetch, sleep, w.clock, w.ask, w.say, presenter=bridge)
+    kinds = [k for k, _ in seen]
+    assert kinds == ["message", "candle", "message"] and "await_answer" not in kinds
+    view = seen[1][1]
+    assert view.question is None and view.candle.startswith("closed 2026-10-08 17:30")
+    assert "shown again for review" in seen[2][1] and len(log_rows(tmp_path)) == 1

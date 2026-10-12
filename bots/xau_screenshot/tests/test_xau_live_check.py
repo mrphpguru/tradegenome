@@ -1,6 +1,7 @@
 import io
 import json
 from datetime import datetime, timedelta
+from decimal import Decimal
 
 import pytest
 
@@ -11,6 +12,8 @@ from bots.xau_screenshot.market_data.candles import parse_candles, split_forming
 from bots.xau_screenshot.market_data.coindcx_client import CandleResponse, MarketDataError
 from bots.xau_screenshot.market_data.diagnostics import build_diagnostics
 from bots.xau_screenshot.rules import evaluate
+
+from rule_helpers import activate
 
 FIXTURE_1802 = MARKET_FIXTURE_DIR / "candles_20261008_180217.json"
 
@@ -71,7 +74,8 @@ def test_single_evaluation_makes_exactly_one_request_and_no_wait():
     assert code == 0
     assert rec.fetches == 1
     assert rec.sleeps == []
-    assert out.strip().splitlines()[-1] == "SIGNAL: BUY"
+    assert out.strip().splitlines()[-1] == "SIGNAL: WAIT"  # rulebook v1.0: 1.52 points of room < 10.00
+    assert "Room: NO" in out
     assert len(out.strip().splitlines()) == 7
     assert "--- diagnostics ---" in err
     assert "20s after the 18:00 close" in err
@@ -85,7 +89,13 @@ def test_output_matches_the_engine():
     series = split_forming(parse_candles(response.payload), response.fetched_at)
     d = build_diagnostics(series, response.fetched_at)
     assert d.evaluation == evaluate(d.snapshot.facts, expected_candle=d.snapshot.expected_candle)
-    assert "SIGNAL: BUY" in out
+    assert "SIGNAL: WAIT" in out
+
+
+def test_live_check_follows_the_active_rule_set():
+    activate(min_room=Decimal("1.00"))  # a saved, activated version whose room the 18:00 candle satisfies
+    _, out, _ = run([], Recorder(response_at_close(at(18, 0))))
+    assert out.strip().splitlines()[-1] == "SIGNAL: BUY"
 
 
 def test_wait_close_sleeps_once_then_requests_once():
@@ -104,6 +114,7 @@ def test_wait_close_custom_delay():
 
 
 def test_save_on_signal_saves_buy_with_suffix(tmp_path):
+    activate(min_room=Decimal("1.00"))
     rec = Recorder(response_at_close(at(18, 0)))
     run(["--save-on-signal", "--save-dir", str(tmp_path)], rec)
     saved = list(tmp_path.glob("*.json"))

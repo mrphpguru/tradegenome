@@ -10,9 +10,9 @@ from bots.xau_screenshot.coach.timeline import Timeline, build_timeline
 
 INK, MUTED, BG, WARN_BG = "#1f2a36", "#5f6b76", "#f7f9fb", "#fdf2e0"
 BANNER = "TODAY'S TIMELINE — historical replay of today's candles, not live signals. Read-only; no orders."
-NOTE = ("Outcomes are historical simulations under the backtest rules (gross pips, no fees). Each BUY/SELL is "
-        "simulated on its own; a signal marked 'overlaps' came while an earlier simulated position was still open "
-        "(the backtest would skip it).")
+NOTE = ("Outcomes are historical simulations under the active rulebook through the canonical ladder engine "
+        "(gross point-lots, no fees). Each BUY/SELL is simulated on its own; a signal marked 'overlaps' came while an "
+        "earlier simulated position was still open (the Ladder Backtest would skip it).")
 COLUMNS = (("candle", "Candle (closed)", 150), ("decision", "Decision", 70), ("why", "Why", 300),
            ("outcome", "What happened next", 260), ("answer", "Your answer", 150))
 
@@ -72,12 +72,14 @@ class TimelineWindow:
         token = self._token
         self.status.configure(text="Loading today's candles (read-only)…")
 
+        builder, results = self.builder, self._results  # the worker never holds the window (Tk objects)
+
         def work() -> None:
             try:
-                result = self.builder()
+                result = builder()
             except Exception as e:  # noqa: BLE001 — shown in the window, never raised into the coach
                 result = e
-            self._results.put((token, result))
+            results.put((token, result))
 
         if wait:
             work()

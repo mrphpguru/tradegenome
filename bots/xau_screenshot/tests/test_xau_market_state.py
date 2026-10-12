@@ -46,7 +46,7 @@ def scen(sid):
 
 
 def engine(ctx):
-    return evaluate(ctx.diagnostics.snapshot.facts, expected_candle=ctx.diagnostics.snapshot.expected_candle)
+    return evaluate(ctx.diagnostics.snapshot.facts, min_room=ctx.rules.rules.min_room, expected_candle=ctx.diagnostics.snapshot.expected_candle)
 
 
 # --- Exact mapping ------------------------------------------------------------------------------------
@@ -163,8 +163,11 @@ def test_three_of_eight_classifier_removed():
 
 
 def test_ema_flips_alone_do_not_make_sideways():
-    ctx = scen("candles_20261008_180217@20261008_1745")  # 3 EMA flips in its last 8 candles, engine BUY
-    assert ctx.evaluation.signal is Signal.BUY and ctx.market_state is MarketState.TRANSITION
+    ctx = scen("candles_20261008_180217@20261008_1745")  # 3 EMA flips in its last 8 candles
+    assert ctx.market_state is MarketState.TRANSITION
+    # rulebook v1.0: every rule but Rule 5 holds (its room is under 10.00), so the engine says WAIT
+    assert ctx.evaluation.signal is Signal.WAIT
+    assert [n for n, _ in context_module.rule_failures(ctx.evaluation)] == [5]
 
 
 # --- Determinism and no hindsight ----------------------------------------------------------------------------

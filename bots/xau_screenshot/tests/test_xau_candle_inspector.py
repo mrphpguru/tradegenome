@@ -9,7 +9,6 @@ import pytest
 
 from bots.xau_screenshot.backtest.history import validate
 from bots.xau_screenshot.backtest.replay import WINDOW, evaluate_window, replay
-from bots.xau_screenshot.backtest.simulate import BASELINE, simulate_trade
 from bots.xau_screenshot.coach.context import build_context
 from bots.xau_screenshot.coach.desktop import CoachWindow, DesktopBridge, build_view
 from bots.xau_screenshot.coach.inspector import (
@@ -35,6 +34,9 @@ from bots.xau_screenshot.models import Signal
 from test_xau_backtest import synthetic_rows
 from test_xau_coach_auto import at
 from test_xau_coach_desktop import ctx_at
+
+# Recorded fixtures were BUY/SELL under the retired 1.00 room; see conftest.signal_rules.
+pytestmark = pytest.mark.usefixtures("signal_rules")
 
 MAP_W, MAP_H = 440, 575
 
@@ -98,17 +100,18 @@ def test_decision_equals_the_engine_on_the_same_history(buy_world):
     _, h = buy_world
     rows15 = buy_world[0].rows["15"]
     v, candles, _ = validate(rows15, buy_world[0].rows["1"])
-    points = {p.candle.opened_at: p for p in replay(candles, v.valid)}
+    room = reconstruct(h, h.completed[-2]).ctx.rules.rules.min_room  # the active rule set's Rule 5
+    points = {p.candle.opened_at: p for p in replay(candles, v.valid, min_room=room)}
     for c in h.completed[-VISIBLE_CANDLES:-1]:
         d = reconstruct(h, c)
         assert d.status == EXACT
         assert d.signal is points[c.opened_at].signal  # the backtest replay on the full history
         i = h.completed.index(c)
         window = list(h.completed[i - WINDOW + 1: i + 1])
-        evaluation, _ = evaluate_window(window, h.completed[i + 1].open)
+        evaluation, _ = evaluate_window(window, h.completed[i + 1].open, room)
         assert d.ctx.evaluation == evaluation
         live = build_diagnostics(CandleSeries(window, Candle(c.closes_at, *(h.completed[i + 1].open,) * 4)),
-                                 c.closes_at + timedelta(seconds=20))
+                                 c.closes_at + timedelta(seconds=20), min_room=room)
         assert d.ctx.evaluation == live.evaluation  # the live coach's own pipeline
 
 
@@ -169,25 +172,27 @@ def test_rule_lines_are_the_cockpit_rows_and_engine_reasons(buy_world):
         assert all(bool(r.reason) == (r.ok is False) for r in lines)
 
 
-# --- outcome: existing simulator, verified minutes only ----------------------------------------------------------------------
+# --- outcome: the canonical ladder engine (the Trade Simulator's), verified minutes only ----------------------------------
 
 
-def test_buy_outcome_is_the_existing_simulator(buy_world):
+def test_buy_outcome_is_the_trade_simulator_replay(buy_world, tmp_path):
+    from bots.xau_screenshot.coach.simulator import run_simulation
+
     endpoint, h = buy_world
     c, d = first_with(h, Signal.BUY)
     out = simulate_outcome(h, d, get=endpoint)
-    assert out.status == "completed" and out.baseline.side == "BUY" and out.baseline.resolved
-    assert out.baseline.entry == d.next_open and out.baseline.entry_at == c.closes_at
-    rows15, rows1 = endpoint.rows["15"], endpoint.rows["1"]
-    v, candles, minutes = validate(rows15, rows1, as_of=h.fetched_at)
-    points = replay(candles, v.valid)
-    emas = {p.candle.opened_at: p.completed_ema for p in points if p.signal is not None}
-    expected = simulate_trade("BUY", c.closes_at, d.next_open, {t: b for t, b in minutes.items() if t >= c.closes_at},
-                              lambda t: emas.get(t.replace(minute=t.minute - t.minute % 15) - BAR),
-                              max(t for t in minutes), BASELINE, c.opened_at)
-    assert (out.baseline.outcome, out.baseline.gross_pips, out.baseline.exit_at, out.baseline.fills) == \
-           (expected.outcome, expected.gross_pips, expected.exit_at, expected.fills)
-    assert out.pessimistic is not None and out.pessimistic.side == "BUY"
+    version = d.ctx.rules
+    assert out.status == "completed" and out.resolved and out.version == version
+    assert (out.policy, out.tp2) == (version.rules.stop_policy, version.rules.tp2_mode)
+    assert out.entry_at == c.closes_at and out.final.side == "BUY" and out.final.entries[0].price == d.next_open
+    # one engine: the Inspector's outcome is exactly the Trade Simulator's replay of the same signal and rules
+    run = run_simulation(c.opened_at, get=endpoint, now=h.fetched_at, cache_dir=tmp_path, history=h, version=version)
+    assert run.runs[out.tp2][-1] == out.final
+    # rulebook v1.0 stop moves, logged with both candidates (D1)
+    moves = [e.text for e in out.final.events if e.kind == "stop_move"]
+    assert moves[0].startswith("Milestone 1 stop: proposed 4265.00 (reference 4270.00 − 5.00), active 4260.00")
+    assert moves[1].startswith("Milestone 2 stop: proposed 4275.00 (reference 4270.00 + 5.00), active 4265.00")
+    assert out.exit_reason == "TP2 Close All" and out.final.realized == Decimal("3.15")
 
 
 def test_sell_outcome_and_symmetry():
@@ -195,7 +200,8 @@ def test_sell_outcome_and_symmetry():
     h = history_at(endpoint, first + BAR * 372 + timedelta(minutes=7))
     c, d = first_with(h, Signal.SELL)
     out = simulate_outcome(h, d, get=endpoint)
-    assert out.baseline.side == "SELL" and out.baseline.fills[0].kind == "entry"
+    assert out.final.side == "SELL" and out.final.events[1].kind == "fill"
+    assert out.final.stop_plan.selected == d.next_open + Decimal("10.00")  # SELL: E1 + 10.00
 
 
 def test_wait_has_no_outcome_and_no_1m_request(buy_world):
@@ -208,19 +214,19 @@ def test_wait_has_no_outcome_and_no_1m_request(buy_world):
 def test_unverified_minutes_are_never_used(buy_world):
     endpoint, h = buy_world
     c, d = first_with(h, Signal.BUY)
-    full = simulate_outcome(h, d, get=endpoint).baseline
+    full = simulate_outcome(h, d, get=endpoint)
     assert full.exit_at - c.closes_at > BAR * 3
     corrupt_at = int((c.closes_at + BAR * 2 + timedelta(minutes=4)).timestamp() * 1000)  # before the exit
     # +50 so the corrupted minute changes its 15-minute aggregate (parity only sees errors that change OHLC)
     rows1 = [dict(r, high=str(Decimal(r["high"]) + 50)) if r["time"] == corrupt_at else r for r in endpoint.rows["1"]]
     out = simulate_outcome(h, d, get=Endpoint(endpoint.rows["15"], rows1))
-    assert out.status == "unavailable" and out.baseline.outcome == "data gap during the trade"
-    assert out.baseline.exit_at == c.closes_at + BAR * 2  # stopped where the unverified 15-minute candle begins
+    assert out.status == "unavailable" and out.final.status == "incomplete" and not out.resolved
+    assert out.final.events[-1].at == c.closes_at + BAR * 2  # stopped where the unverified 15-minute candle begins
     assert "1 mismatched" in out.checks[1] and "no result" in out.note
     entry_ms = int(c.closes_at.timestamp() * 1000)
     entry_bad = [dict(r, high=str(Decimal(r["high"]) + 50)) if r["time"] == entry_ms else r for r in endpoint.rows["1"]]
     none = simulate_outcome(h, d, get=Endpoint(endpoint.rows["15"], entry_bad))
-    assert none.status == "unavailable" and none.baseline is None
+    assert none.status == "unavailable" and none.final is None
 
 
 def test_failed_minute_request_is_reported(buy_world):
@@ -231,19 +237,19 @@ def test_failed_minute_request_is_reported(buy_world):
         raise OSError("offline")
 
     out = simulate_outcome(h, d, get=down)
-    assert out.status == "unavailable" and "could not be fetched" in out.note and out.baseline is None
+    assert out.status == "unavailable" and "could not be fetched" in out.note and out.final is None
 
 
 def test_still_open_trade_is_not_given_a_result(buy_world):
     endpoint, h = buy_world
     c, d = first_with(h, Signal.BUY)
     later = History(c.closes_at + timedelta(minutes=40), h.completed, h.forming, h.bad, h.gaps)
-    out = simulate_outcome(later, d, get=endpoint)  # two verified 15-minute candles; the trade runs until 17:13
-    assert out.status == "open" and not out.baseline.resolved and "the result is not known yet" in out.note
-    assert out.verified_until == c.closes_at + BAR * 2
+    out = simulate_outcome(later, d, get=endpoint)  # two verified 15-minute candles; the trade runs until 14:57
+    assert out.status == "open" and not out.resolved and out.final.status == "limit"
+    assert "the result is not known yet" in out.note and out.verified_until == c.closes_at + BAR * 2
     first_minutes = History(c.closes_at + timedelta(minutes=2), h.completed, h.forming, h.bad, h.gaps)
     early = simulate_outcome(first_minutes, d, get=endpoint)  # the entry's 15-minute candle is not complete yet
-    assert early.status == "unavailable" and early.baseline is None
+    assert early.status == "unavailable" and early.final is None
 
 
 # --- live coach records (read-only) ---------------------------------------------------------------------------------------
@@ -383,40 +389,34 @@ class FakeInspector:
         self.shown.append(candle)
 
 
-def test_click_selects_the_right_candle_and_highlights_it(root):
+def test_click_selects_the_right_candle_for_history_mode(root):
+    """A map click opens that candle in the cockpit's history mode (no popup)."""
     win = CoachWindow(root, DesktopBridge())
     ctx = ctx_at(at(18, 0, 20))
     win.handle("candle", build_view(ctx, rule_question(ctx)))
-    win.inspector_factory = FakeInspector
+    calls = []
+    win.go_to = lambda opened_at, history=None, wait=False: calls.append(opened_at)
     chart = win._chart
     for i in (0, 17, len(chart.candles) - 1):
         x0, _, x1, _ = candle_box(chart, MAP_W, MAP_H, i)
         win._on_map_click(type("E", (), {"x": (x0 + x1) / 2, "y": 100})())
-        assert win.inspector.shown[-1] == chart.candles[i]
-        box = win.map_canvas.find_withtag("inspect_highlight")
-        assert len(box) == 1 and win.map_canvas.coords(box[0]) == pytest.approx(list(candle_box(chart, MAP_W, MAP_H, i)))
+        assert calls[-1] == chart.candles[i].opened_at
     assert candle_index_at(chart, MAP_W, 2) is None and candle_index_at(chart, MAP_W, MAP_W - 20) is None
-    shown = len(win.inspector.shown)
+    n = len(calls)
     win._on_map_click(type("E", (), {"x": MAP_W - 20, "y": 100})())  # label margin / forming slot: nothing
-    assert len(win.inspector.shown) == shown
+    assert len(calls) == n
 
 
-def test_highlight_survives_live_redraw_and_follows_the_candle(root):
-    from bots.xau_screenshot.coach.desktop import live_note
-
+def test_a_new_live_candle_clears_the_selection(root):
     win = CoachWindow(root, DesktopBridge())
-    before, after = ctx_at(at(18, 0, 20)), ctx_at(at(18, 2, 17), live=4129.82)
-    win.handle("candle", build_view(before, rule_question(before)))
-    win.inspector_factory = FakeInspector
-    target = win._chart.candles[-5]
-    win.inspect_candle(target)
-    win.handle("live", live_note(before, after, at(18, 2, 17)))
+    ctx = ctx_at(at(18, 0, 20))
+    win.handle("candle", build_view(ctx, rule_question(ctx)))
+    win._inspect_open = win._chart.candles[-5].opened_at
+    win._draw_inspect_highlight()
     assert win.map_canvas.find_withtag("inspect_highlight")
     nxt = ctx_at(at(18, 15, 20))
     win.handle("candle", build_view(nxt, rule_question(nxt)))
-    i = [c.opened_at for c in win._chart.candles].index(target.opened_at)
-    box = win.map_canvas.find_withtag("inspect_highlight")
-    assert win.map_canvas.coords(box[0]) == pytest.approx(list(candle_box(win._chart, MAP_W, MAP_H, i)))
+    assert not win.map_canvas.find_withtag("inspect_highlight") and win.mode == "live"
 
 
 def test_inspecting_changes_nothing_live(root, buy_world, tmp_path):

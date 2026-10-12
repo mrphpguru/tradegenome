@@ -8,6 +8,9 @@ from bots.xau_screenshot.rules import evaluate
 from test_xau_coach_auto import at
 from test_xau_coach_desktop import ctx_at
 
+# Recorded fixtures were BUY/SELL under the retired 1.00 room; see conftest.signal_rules.
+pytestmark = pytest.mark.usefixtures("signal_rules")
+
 
 @pytest.fixture
 def root():
@@ -39,12 +42,12 @@ def test_copy_active_panel_has_every_section_in_order(root):
              "MARKET STATE: TRANSITION (bullish break)", "\nWATCH THIS\nRule 2 — live price 4136.23",
              "LIVE NOW · at analysis 18:00:20", "WHAT I'M SEEING", "✓ Control: BUYERS",
              "✓ LIVE  Price vs EMA: ABOVE  (4136.23 vs 4132.56)", "✓ Close vs EMA", "✓ Structure", "✓ Room", "✓ SL",
-             "– Phase / Context: E3 / BREAKOUT ACCEPTANCE", "CANDLE · Buyers controlled", "\nSENIOR\n",
-             "ENTRY LOCATION · E3 at 17:45", "Live values in this card are from the analysis at 18:00:20",
+             "– EMA phase / Context: EMA continuation / BREAKOUT ACCEPTANCE", "CANDLE · Buyers controlled", "\nSENIOR\n",
+             "ENTRY LOCATION · continuation at 17:45", "Live values in this card are from the analysis at 18:00:20",
              "EMA JOURNEY — bullish, since 16:45", "Notes:\nNo live check for this candle yet.",
              "QUESTION", "Which rule would invalidate this BUY first? (1-6)", "MARKET MAP",
-             "Room YES: 152.00 pips from close 4136.23 to resistance 4137.75 (needs 100)", "CURRENT BATTLE",
-             "CLOSED ABOVE SWING HIGH", "close 4136.23: 160 pips above the swing high"]
+             "Room YES: 1.52 points from close 4136.23 to resistance 4137.75 (needs 1.00)", "CURRENT BATTLE",
+             "CLOSED ABOVE SWING HIGH", "close 4136.23: 1.60 pts above the swing high"]
     positions = [text.index(part) for part in order]
     assert positions == sorted(positions)
 
@@ -95,7 +98,7 @@ def test_ctrl_c_in_reason_box_keeps_normal_copy(root):
 def test_copy_is_read_only_and_layout_unchanged(root):
     win = CoachWindow(root, DesktopBridge())
     ctx = ctx_at(at(18, 0, 20))
-    engine = evaluate(ctx.diagnostics.snapshot.facts, expected_candle=ctx.diagnostics.snapshot.expected_candle)
+    engine = evaluate(ctx.diagnostics.snapshot.facts, min_room=ctx.rules.rules.min_room, expected_candle=ctx.diagnostics.snapshot.expected_candle)
     win.handle("candle", build_view(ctx, rule_question(ctx)))
     root.update_idletasks()
     height = root.winfo_reqheight()

@@ -27,6 +27,9 @@ from bots.xau_screenshot.rules import evaluate
 
 from test_xau_coach import BASE, build
 
+# Recorded fixtures were BUY/SELL under the retired 1.00 room; see conftest.signal_rules.
+pytestmark = pytest.mark.usefixtures("signal_rules")
+
 SCENARIOS = load_scenarios()
 D = Decimal
 
@@ -88,15 +91,15 @@ def test_e1_only_journey_on_its_e1_candle():
     j = build_journey(scen("20261008_1630"))
     assert j.direction is Direction.BEARISH and j.this_candle is Phase.E1 and j.since_e1 == 0
     assert statuses(j) == [OBSERVED, PENDING, NEEDS_E2]
-    assert j.lines[:3] == ("✓ E1 16:30  close 4122.12 below EMA5 4124.03",
-                           "○ E2 not observed (E1 is this candle)",
-                           "– E3 needs E2 first")
+    assert j.lines[:3] == ("✓ EMA cross 16:30  close 4122.12 below EMA5 4124.03",
+                           "○ EMA retest not observed (the EMA cross is this candle)",
+                           "– EMA continuation needs the EMA retest first")
 
 
 def test_e1_inside_the_e2_window():
     j = build_journey(scen("20261007_0600"))
     assert j.since_e1 == 1 and statuses(j) == [OBSERVED, PENDING, NEEDS_E2]
-    assert j.steps[1].text == f"not observed (candle 1 of {E2_WINDOW_BARS} after E1)"
+    assert j.steps[1].text == f"not observed (candle 1 of {E2_WINDOW_BARS} after the EMA cross)"
 
 
 def test_e2_window_expiry():
@@ -106,14 +109,14 @@ def test_e2_window_expiry():
         j = build_journey(ctx)
         assert ctx.sequence.e2 is None and j.since_e1 == extra
         assert j.steps[1].status == expected
-    assert j.steps[1].text == f"not observed within {E2_WINDOW_BARS} candles after E1"
+    assert j.steps[1].text == f"not observed within {E2_WINDOW_BARS} candles after the EMA cross"
     assert j.steps[2].status == NEEDS_E2
 
 
 def test_e2_without_e3_keeps_e3_open_without_a_window():
     j = build_journey(scen("20261008_0930"))
     assert statuses(j) == [OBSERVED, OBSERVED, PENDING]
-    assert j.steps[2].text == "not observed (no completed close above the E2 high 4142.74)"
+    assert j.steps[2].text == "not observed (no completed close above the retest high 4142.74)"
     later = build_journey(scen("20261008_1730"))  # 3 candles after the 16:45 E1; E3 still not observed
     assert later.since_e1 == 3 and later.steps[2].status == PENDING
 
@@ -122,17 +125,17 @@ def test_bearish_full_journey_and_wording():
     j = build_journey(scen("20261007_0630"))
     assert statuses(j) == [OBSERVED, OBSERVED, OBSERVED] and j.this_candle is Phase.E3
     assert j.steps[1].text == "06:15  high 4166.03 came back to EMA5 4164.82; close 4159.5 held below"
-    assert j.steps[2].text == "06:30  close 4156.1 below the E2 low 4159.21"
+    assert j.steps[2].text == "06:30  close 4156.1 below the retest low 4159.21"
 
 
 def test_new_opposite_e1_resets_the_journey_and_previous_is_correct():
     j1 = build_journey(scen("20261008_1630"))
     j2 = build_journey(scen("20261008_1645"))
     assert (j1.direction, j2.direction) == (Direction.BEARISH, Direction.BULLISH)
-    assert j1.previous == "Previous: bullish journey from 16:15 lasted 1 candle (E1 only)"
-    assert j2.previous == "Previous: bearish journey from 16:30 lasted 1 candle (E1 only)"
+    assert j1.previous == "Previous: bullish journey from 16:15 lasted 1 candle (EMA cross only)"
+    assert j2.previous == "Previous: bearish journey from 16:30 lasted 1 candle (EMA cross only)"
     assert build_journey(scen("20261008_0945")).previous == (
-        "Previous: bullish journey from 08:45 lasted 4 candles (reached E2)")
+        "Previous: bullish journey from 08:45 lasted 4 candles (reached the EMA retest)")
 
 
 def test_structure_change_does_not_cancel_the_journey():
@@ -182,7 +185,7 @@ def test_decision_and_market_state_unchanged(sid, root):
 
     s = SCENARIOS[sid]
     ctx = build_context(s.series, s.now)
-    engine = evaluate(ctx.diagnostics.snapshot.facts, expected_candle=ctx.diagnostics.snapshot.expected_candle)
+    engine = evaluate(ctx.diagnostics.snapshot.facts, min_room=ctx.rules.rules.min_room, expected_candle=ctx.diagnostics.snapshot.expected_candle)
     state = ctx.market_state
     build_journey(ctx)
     draw_market_map(tk.Canvas(root, width=440, height=780), build_market_map(ctx), 440, 780)
@@ -203,14 +206,14 @@ def test_map_values_match_engine_and_context():
     assert chart.e2_ring == (completed[seq.e2].opened_at, ema_by_index(completed)[seq.e2])
     assert chart.e3_ref == (completed[seq.e2].opened_at, completed[seq.e2].high) == (chart.e3_ref[0], D("4134.63"))
     e3 = [lv for lv in chart.levels if lv.kind == "e3_ref"]
-    assert len(e3) == 1 and e3[0].label == "E2 high 4134.63 (E3 ref)"
+    assert len(e3) == 1 and e3[0].label == "retest high 4134.63 (continuation ref)"
 
 
 def test_bearish_map_reference_is_the_e2_low():
     ctx = scen("20261007_0630")
     chart = build_market_map(ctx)
     assert chart.e3_ref[1] == ctx.series.completed[ctx.sequence.e2].low == D("4159.21")
-    assert [lv.label for lv in chart.levels if lv.kind == "e3_ref"] == ["E2 low 4159.21 (E3 ref)"]
+    assert [lv.label for lv in chart.levels if lv.kind == "e3_ref"] == ["retest low 4159.21 (continuation ref)"]
 
 
 def test_no_e3_reference_before_e2():
@@ -225,7 +228,7 @@ def test_e3_reference_is_explanatory_only():
     chart = build_market_map(ctx)
     d, e = ctx.diagnostics, ctx.evaluation
     assert [lv.price for lv in chart.levels if lv.kind == "opposing"] == [d.room_level]
-    assert e.room_pips == D("152") and e.signal.value == "BUY"  # unaffected by the E3 reference at 4134.63
+    assert e.room_points == D("1.52") and e.signal.value == "BUY"  # unaffected by the E3 reference at 4134.63
 
 
 def test_canvas_journey_drawing(root):
@@ -265,13 +268,13 @@ def test_wording_has_no_prediction_or_advice(sid):
 def test_console_senior_and_auto():
     ctx = scen("20261008_1745")
     senior = render_senior(ctx)
-    assert "\nEMA JOURNEY — bullish, since 16:45   ·   this candle: E3\n" in senior
-    assert "\n✓ E3 17:45  close 4136.23 above the E2 high 4134.63\n" in senior and JOURNEY_NOTE in senior
+    assert "\nEMA JOURNEY — bullish, since 16:45   ·   this candle: EMA continuation\n" in senior
+    assert "\n✓ EMA continuation 17:45  close 4136.23 above the retest high 4134.63\n" in senior and JOURNEY_NOTE in senior
     compact = render_compact(ctx, rule_question(ctx).prompt)
-    assert "  EMA journey: E1 ✓ 16:45 → E2 ✓ 17:00 → E3 ✓ 17:45 (this candle: E3)\n" in compact
+    assert "  EMA journey: EMA cross ✓ 16:45 → EMA retest ✓ 17:00 → EMA continuation ✓ 17:45 (this candle: EMA continuation)\n" in compact
     assert JOURNEY_NOTE in compact
     pending = render_compact(scen("20261008_1645"))
-    assert "EMA journey: E1 ✓ 16:45 → E2 ○ → E3 – (this candle: E1)" in pending
+    assert "EMA journey: EMA cross ✓ 16:45 → EMA retest ○ → EMA continuation – (this candle: EMA cross)" in pending
 
 
 def test_desktop_block(root):
@@ -279,10 +282,10 @@ def test_desktop_block(root):
     view = build_view(ctx, rule_question(ctx))
     win = CoachWindow(root, DesktopBridge())
     win.handle("candle", view)
-    assert win.journey_title.cget("text") == "EMA JOURNEY — bullish, since 16:45   ·   this candle: E2"
+    assert win.journey_title.cget("text") == "EMA JOURNEY — bullish, since 16:45   ·   this candle: EMA retest"
     body = win.journey.cget("text").splitlines()
-    assert body[0] == "✓ E1 16:45  close 4127.94 above EMA5 4125.33"
-    assert body[2] == "○ E3 not observed (no completed close above the E2 high 4134.63)"
+    assert body[0] == "✓ EMA cross 16:45  close 4127.94 above EMA5 4125.33"
+    assert body[2] == "○ EMA continuation not observed (no completed close above the retest high 4134.63)"
     assert body[-1] == JOURNEY_NOTE
 
 

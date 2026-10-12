@@ -197,7 +197,7 @@ class RuleEvaluation:
     structure: StructureState
     transition_direction: TransitionDirection
     room: RoomStatus
-    room_pips: Decimal | None
+    room_points: Decimal | None  # price points from the completed close
     room_reason: RoomReason
     structural_sl: Decimal | None
     signal: Signal

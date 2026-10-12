@@ -1,5 +1,4 @@
 from datetime import datetime
-from decimal import Decimal
 
 import pytest
 
@@ -59,7 +58,8 @@ def test_1802_bullish_transition_break():
     assert d.room_direction_source == "market control (BUYERS)"
     assert (d.room_level, d.room_close) == (D("4137.75"), D("4136.23"))
     assert d.room_distance == D("1.52")
-    assert d.evaluation.room_pips == D("152")
+    assert d.evaluation.room_points == D("1.52")  # price points (the old setting called this "152 pips")
+    assert d.evaluation.room is RoomStatus.NO  # below the rulebook's 10.00
     assert d.sl_candidate == d.evaluation.structural_sl == D("4114.64")
 
 
@@ -88,8 +88,8 @@ def test_diagnostics_never_disagree_with_the_engine(path):
     series = split_forming(parse_candles(response.payload), response.fetched_at)
     d = build_diagnostics(series, response.fetched_at)
     assert d.evaluation == evaluate(d.snapshot.facts, expected_candle=d.snapshot.expected_candle)
-    if d.evaluation.room_pips is not None:
-        assert d.room_distance == d.evaluation.room_pips * Decimal("0.01")
+    if d.evaluation.room_points is not None:
+        assert d.room_distance == d.evaluation.room_points
 
 
 def test_synthetic_trend_diagnostics():
@@ -111,9 +111,9 @@ def test_format_lists_all_seventeen_items():
     for n in range(1, 18):
         assert f"\n{n}. " in text
     assert (
-        "16. Room:                    YES\n"
+        "16. Room:                    NO\n"
         "    Room reason:             OPPOSING_LEVEL\n"
-        "    Room pips:               152.0  (resistance 4137.75 - close 4136.23 = 1.52)\n"
+        "    Room points:             1.52  (resistance 4137.75 - close 4136.23 = 1.52)\n"
         "    Resistance:              4137.75\n"
     ) in text
 

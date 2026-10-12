@@ -1,36 +1,33 @@
 """Historical Candle Inspector (Stage 1, approved 2026-10-10) — read-only reconstruction of one past candle.
 
 What the six-rule engine decided at a completed candle (replayed with the coach's own pipeline on the 299-candle
-window a live fetch holds, at close + 20 s), why, what happened next under the existing backtest trade rules, and what
-the trader answered then. Nothing here trades, writes, or changes the live coach.
+window a live fetch holds, at close + 20 s, under the active rulebook version), why, what happened next under the
+canonical ladder engine (the Trade Simulator's, via the shared door), and what the trader answered then. Nothing here
+trades, writes, or changes the live coach.
 """
 from __future__ import annotations
 
 import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 
-from bots.xau_screenshot.backtest.history import MINUTE, _http_get, fetch_rows, parse_series, validate
-from bots.xau_screenshot.backtest.replay import DECISION_DELAY, WINDOW, evaluate_window
-from bots.xau_screenshot.backtest.simulate import (
-    BASELINE,
-    DATA_GAP,
-    OPEN_AT_END,
-    PESSIMISTIC,
-    Trade,
-    simulate_trade,
-)
+from bots.xau_screenshot.backtest.history import MINUTE, _http_get, fetch_rows, parse_series
+from bots.xau_screenshot.backtest.ladder import Snapshot, StopPolicyError
+from bots.xau_screenshot.backtest.ladder_backtest import END_CLOSED, END_INCOMPLETE, TP2_TITLES, classify
+from bots.xau_screenshot.backtest.ladder_inputs import run_signal
+from bots.xau_screenshot.backtest.replay import DECISION_DELAY, WINDOW
 from bots.xau_screenshot.coach.context import RULE_NAMES, CoachContext, build_context, completed_label, rule_failures
 from bots.xau_screenshot.config import CHART_TZ, REPO_ROOT
 from bots.xau_screenshot.market_data.candles import BAR, Candle, CandleSeries
 from bots.xau_screenshot.models import Signal
+from bots.xau_screenshot.rulebook import current
+from bots.xau_screenshot.rulebook.store import BUILTIN, Version
 
 HISTORY_BARS = 340  # a full 299-candle window behind each of the 40 visible Market Map candles
 LIVE_LOG = REPO_ROOT / "storage" / "bot-coach" / "attempts.jsonl"  # read only
-OUTCOME_MAX_DAYS = 7  # one-minute history requested after an entry (one page)
 EXACT = "exact"
 UNAVAILABLE = "unavailable"
 RULE_SEEING_ROW = {1: 0, 2: 2, 3: 3, 4: 1, 5: 4, 6: 5}  # rule number -> CoachView.seeing row
@@ -108,13 +105,14 @@ def _window(history: History, candle: Candle) -> tuple[list[Candle] | None, Deci
     return None, None, "the next candle's open is not available"
 
 
-def reconstruct(history: History, candle: Candle) -> Decision:
+def reconstruct(history: History, candle: Candle, version: Version | None = None) -> Decision:
+    """The engine's decision at `candle` under `version` (None = the active version)."""
     window, next_open, why = _window(history, candle)
     if window is None:
         return Decision(candle, UNAVAILABLE, why)
     candle = window[-1]  # the history's own candle (same open time): the facts shown are the replayed ones
     forming = Candle(candle.closes_at, next_open, next_open, next_open, next_open)
-    ctx = build_context(CandleSeries(window, forming), candle.closes_at + DECISION_DELAY)
+    ctx = build_context(CandleSeries(window, forming), candle.closes_at + DECISION_DELAY, version)
     return Decision(candle, EXACT, "Replayed with the existing six-rule engine on the 299 completed candles a live "
                                    "fetch holds at this close. Rule 2 uses the next candle's open as the live price "
                                    "(the live coach used the price about 20 s later).",
@@ -153,74 +151,98 @@ def live_records(candle: Candle, path: Path = LIVE_LOG) -> list[dict]:
 
 @dataclass
 class Outcome:
+    """What happened next under the canonical ladder engine and the decision's rulebook version."""
+
     status: str  # "completed" | "open" | "unavailable"
     note: str
-    baseline: Trade | None = None
-    pessimistic: Trade | None = None
+    final: Snapshot | None = None  # the engine's last snapshot
+    version: Version | None = None
+    policy: str = ""
+    tp2: str = ""
+    entry_at: datetime | None = None
+    exit_at: datetime | None = None
+    exit_reason: str = ""
     verified_until: datetime | None = None
     checks: list[str] = field(default_factory=list)
 
+    @property
+    def resolved(self) -> bool:
+        return self.status == "completed"
 
-def _rows(candles) -> list[dict]:
-    return [{"time": int(c.opened_at.timestamp() * 1000), "open": str(c.open), "high": str(c.high),
-             "low": str(c.low), "close": str(c.close)} for c in candles]
+    @property
+    def summary(self) -> str:
+        """One line: exit reason and the engine's realized (and, when open, unrealized) point-lots."""
+        f = self.final
+        if f is None:
+            return self.note
+        if self.resolved:
+            return f"{self.exit_reason} · realized {f.realized:+.2f} point-lots · exit {self.exit_at:%m-%d %H:%M}"
+        return f"{self.note} · realized {f.realized:+.2f}, unrealized {f.unrealized:+.2f} point-lots (a mark)"
 
 
 def simulate_outcome(history: History, decision: Decision, get: Callable = _http_get,
-                     rows1: list[dict] | None = None) -> Outcome | None:
-    """None for WAIT (no trade). One-minute data is used only where it matches the 15-minute candles exactly.
-    `rows1`: one-minute rows already fetched (e.g. one request shared by a day's signals); else fetched here."""
+                     rows1: list[dict] | None = None, version: Version | None = None) -> Outcome | None:
+    """None for WAIT (no trade). The decision's rulebook version (or `version`) decides every trade rule: its default
+    stop policy and TP2 choice through the canonical ladder engine. One-minute data is used only inside verified
+    15-minute candles. `rows1`: one-minute rows already fetched (one request shared by a day's signals)."""
+    from bots.xau_screenshot.backtest.ladder import horizon
+    from bots.xau_screenshot.coach.simulator import LoaderError, assemble
+
     if decision.signal in (None, Signal.WAIT):
         return None
+    version = version or (decision.ctx.rules if decision.ctx is not None else BUILTIN)
+    rules = version.rules
     entry_at = decision.candle.closes_at
-    end = min(history.fetched_at.replace(second=0, microsecond=0), entry_at + timedelta(days=OUTCOME_MAX_DAYS))
-    if rows1 is None:
-        try:
-            rows1 = fetch_rows("1", entry_at, end, get=get, pause=0)
-        except Exception as e:  # noqa: BLE001 — any fetch failure is reported, never turned into a result
-            return Outcome("unavailable", f"One-minute history could not be fetched ({e}).")
+    end = min(history.fetched_at.replace(second=0, microsecond=0), entry_at + horizon(rules))
+    try:
+        data = assemble(history, decision, end, get, cache_dir=None, rows1=rows1, pause=0)  # its own request
+    except LoaderError as e:
+        return Outcome("unavailable", str(e), version=version)
+    if entry_at not in data.minutes:
+        return Outcome("unavailable", "No verified one-minute history from the entry onward.", version=version,
+                       checks=data.checks)
+    policy, tp2 = rules.stop_policy, rules.tp2_mode
+    try:
+        snaps = run_signal(data.signal_input(), tp2, policy, rules=rules)
+    except StopPolicyError as e:
+        return Outcome("unavailable", f"Rule set {version.id}: {e}", version=version, policy=policy, tp2=tp2,
+                       checks=data.checks)
+    final = snaps[-1]
+    end_kind, reason, exit_at, _ = classify(final)
+    until = max(data.minutes) + MINUTE
+    common = dict(final=final, version=version, policy=policy, tp2=tp2, entry_at=entry_at, exit_at=exit_at,
+                  exit_reason=reason, verified_until=until, checks=data.checks)
+    if end_kind == END_CLOSED:
+        return Outcome("completed", f"Historical simulation (ladder, rules {version.id}, TP2 {TP2_TITLES[tp2]}) — "
+                                    "not an executed trade.", **common)
+    if end_kind == END_INCOMPLETE:
+        return Outcome("unavailable", f"Simulation stopped at a data gap ({final.events[-1].at:%Y-%m-%d %H:%M}); no "
+                                      "result is shown.", **common)
+    return Outcome("open", f"Still open in the simulation: verified one-minute history ends at {until:%H:%M}; the "
+                           "result is not known yet.", **common)
+
+
+def outcome_lines(out: Outcome) -> list[tuple[str, str]]:
+    """(text, style) lines describing a ladder outcome; style is "bold", "muted", "warn" or ""."""
+    lines = [(out.note, "bold")]
+    f, v = out.final, out.version
+    if v is not None:
+        lines.append((f"Rule set {v.id} · {v.hash}" + (f" · stop policy {f.stop_plan.title} · TP2 "
+                                                       f"{TP2_TITLES.get(out.tp2, out.tp2)}" if f else ""), "muted"))
+    if f is None:
+        return lines
+    lines.append((f"Entry 1 {f.entries[0].price} at {out.entry_at:%Y-%m-%d %H:%M} — the next candle's open · initial "
+                  f"stop {f.stop_plan.selected} ({f.stop_plan.distance} from E1)", "muted"))
+    lines += [(f"{e.at:%m-%d %H:%M}  {e.text}", "warn" if e.ambiguous else "") for e in f.events]
+    if out.resolved:
+        lines.append((f"Exit reason: {out.exit_reason} · realized {f.realized:+.2f} point-lots (price points × lots, "
+                      "gross, no fees)", "bold"))
     else:
-        lo, hi = entry_at.timestamp() * 1000, end.timestamp() * 1000
-        rows1 = [r for r in rows1 if not isinstance(r.get("time"), (int, float)) or lo <= r["time"] <= hi]
-    later = [c for c in history.completed if c.opened_at >= entry_at]
-    v, _, minutes = validate(_rows(later), rows1, as_of=history.fetched_at)
-    verified = {t: b for t, b in minutes.items() if (t - timedelta(minutes=t.minute % 15)) in v.valid}
-    checks = [f"{len(v.valid)} fifteen-minute candles after the entry verified against their 1-minute candles",
-              f"{len(v.parity_mismatched)} mismatched, {len(v.incomplete_minutes)} incomplete"]
-    if not verified or entry_at not in verified:
-        return Outcome("unavailable", "No verified one-minute history from the entry onward.", checks=checks)
-
-    index = {c.opened_at: i for i, c in enumerate(history.completed)}
-    emas: dict[datetime, Decimal | None] = {}
-
-    def ema_before(t: datetime) -> Decimal | None:  # EMA5 of the last completed 15m candle, same 299-candle window
-        key = t.replace(minute=t.minute - t.minute % 15, second=0, microsecond=0) - BAR
-        if key not in emas:
-            i = index.get(key)
-            emas[key] = None
-            if i is not None and i >= WINDOW - 1:
-                nxt = history.completed[i + 1].open if i + 1 < len(history.completed) else (
-                    history.forming.open if history.forming is not None else None)
-                if nxt is not None:
-                    emas[key] = evaluate_window(history.completed[i - WINDOW + 1: i + 1], nxt)[1].completed_ema
-        return emas[key]
-
-    last = max(verified)
-    side = decision.signal.value
-    base = simulate_trade(side, entry_at, decision.next_open, verified, ema_before, last, BASELINE,
-                          decision.candle.opened_at)
-    pess = simulate_trade(side, entry_at, decision.next_open, verified, ema_before, last, PESSIMISTIC,
-                          decision.candle.opened_at)
-    until = last + MINUTE
-    if base.resolved:
-        return Outcome("completed", "Historical simulation — not an executed trade.", base, pess, until, checks)
-    if base.outcome == OPEN_AT_END:
-        return Outcome("open", f"Still open in the simulation: verified one-minute history ends at {until:%H:%M}; "
-                               "the result is not known yet.", base, pess, until, checks)
-    if base.outcome == DATA_GAP:
-        return Outcome("unavailable", f"Simulation stopped at a data gap ({base.exit_at:%Y-%m-%d %H:%M}); no result "
-                                      "is shown.", base, pess, until, checks)
-    return Outcome("unavailable", base.outcome, base, pess, until, checks)
+        lines.append((f"Realized {f.realized:+.2f} · unrealized {f.unrealized:+.2f} point-lots (marked at the last "
+                      "verified close — a mark, not an exit)", "bold"))
+    if f.ambiguous:
+        lines.append((f"⚠ {f.ambiguous} ambiguous 1-minute candle(s) in this trade.", "warn"))
+    return lines
 
 
 # --- one inspection -----------------------------------------------------------------------------------------------------
@@ -237,8 +259,11 @@ class Inspection:
     history_note: str
 
 
-def inspect(candle: Candle, history: History, get: Callable = _http_get, log_path: Path = LIVE_LOG) -> Inspection:
-    decision = reconstruct(history, candle)
+def inspect(candle: Candle, history: History, get: Callable = _http_get, log_path: Path = LIVE_LOG,
+            version: Version | None = None) -> Inspection:
+    """`version`: the rulebook version to reconstruct and simulate with (None = the active version)."""
+    version = version or current().version
+    decision = reconstruct(history, candle, version)
     rules = rule_lines(decision.ctx) if decision.ctx is not None else []
     outcome = simulate_outcome(history, decision, get) if decision.status == EXACT else None
     gaps = sum(n for _, n in history.gaps)
@@ -317,9 +342,11 @@ class PastSignals:
         return sum(1 for m in self.markers.values() if m.differs)
 
 
-def past_signals(history: History, candles, log_path: Path = LIVE_LOG) -> PastSignals:
+def past_signals(history: History, candles, log_path: Path = LIVE_LOG,
+                 version: Version | None = None) -> PastSignals:
     """Replay every chart candle with the Stage 1 reconstruction. WAIT never becomes a marker; a candle that cannot
     be reconstructed exactly (or whose history candle differs from the chart's) is listed, not guessed."""
+    version = version or current().version  # one version for every marker
     by_open = {c.opened_at: c for c in history.completed}
     live = live_decisions(log_path)
     markers, unavailable, replayed = {}, [], 0
@@ -331,7 +358,7 @@ def past_signals(history: History, candles, log_path: Path = LIVE_LOG) -> PastSi
         if (h.open, h.high, h.low, h.close) != (c.open, c.high, c.low, c.close):
             unavailable.append((c.opened_at, "the history candle differs from the chart's candle"))
             continue
-        d = reconstruct(history, h)
+        d = reconstruct(history, h, version)
         if d.status != EXACT:
             unavailable.append((c.opened_at, d.reason))
             continue

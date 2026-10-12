@@ -11,6 +11,7 @@ from decimal import ROUND_DOWN, Decimal
 from pathlib import Path
 
 from bots.xau_screenshot.config import MARKET_FIXTURE_DIR, Settings, load_settings
+from bots.xau_screenshot.rulebook import current
 from bots.xau_screenshot.formatter import format_result
 from bots.xau_screenshot.models import VisionFacts
 from bots.xau_screenshot.rules import evaluate, expected_completed_candle_open
@@ -69,7 +70,7 @@ def _market_facts(args: argparse.Namespace, settings: Settings) -> tuple[VisionF
     if args.verbose:
         from bots.xau_screenshot.market_data.diagnostics import build_diagnostics, format_diagnostics
 
-        _log(format_diagnostics(build_diagnostics(series, response.fetched_at, settings.pip_size, settings.min_room_pips)))
+        _log(format_diagnostics(build_diagnostics(series, response.fetched_at, min_room=current().version.rules.min_room)))
     return snapshot.facts, snapshot.expected_candle
 
 
@@ -156,8 +157,7 @@ def main(argv: list[str] | None = None) -> int:
 
     evaluation = evaluate(
         facts,
-        pip_size=settings.pip_size,
-        min_room_pips=settings.min_room_pips,
+        min_room=current().version.rules.min_room,
         expected_candle=expected,
     )
     print(format_result(evaluation))

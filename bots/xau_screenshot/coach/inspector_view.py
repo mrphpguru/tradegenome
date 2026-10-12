@@ -11,9 +11,17 @@ from collections.abc import Callable
 from datetime import datetime
 
 from bots.xau_screenshot.backtest.history import _http_get
-from bots.xau_screenshot.backtest.simulate import BASELINE, OUTCOMES
 from bots.xau_screenshot.coach.coach import _p
-from bots.xau_screenshot.coach.inspector import EXACT, LIVE_LOG, History, Inspection, fetch_history, inspect
+from bots.xau_screenshot.coach.context import EMA_LABEL
+from bots.xau_screenshot.coach.inspector import (
+    EXACT,
+    LIVE_LOG,
+    History,
+    Inspection,
+    fetch_history,
+    inspect,
+    outcome_lines,
+)
 from bots.xau_screenshot.config import CHART_TZ
 from bots.xau_screenshot.market_data.candles import Candle
 
@@ -24,20 +32,22 @@ GEOMETRY = "620x820"
 BANNER = "HISTORICAL INSPECTION — not a live signal. Read-only; no orders."
 AMBIGUITY = ("One-minute history cannot show the order of events inside a minute: when a stop and a target fall in "
              "the same 1-minute candle, the simulation assumes the stop came first.")
-KIND_TEXT = {"entry": "Entry (100%)", "t1": "+5 reached: 30% booked, stop moved to +5",
-             "t2": "+15 reached: 20% booked, stop moved to entry", "stop": "Stop hit: remaining position closed",
-             "ema": "EMA5 exit: remaining 50% closed", "mark": "Last verified price (open position)"}
 
 
 class CandleInspector:
     def __init__(self, root, history_source: Callable[[], History] | None = None, get: Callable = _http_get,
-                 log_path=LIVE_LOG) -> None:
+                 log_path=LIVE_LOG, rules_source: Callable | None = None) -> None:
         import tkinter as tk
 
         self.tk = tk
         self.root = root
         self.get = get
         self.log_path = log_path
+        if rules_source is None:
+            from bots.xau_screenshot.rulebook import current
+
+            rules_source = current
+        self.rules_source = rules_source
         self.history_source = history_source or (lambda: fetch_history(get=get))
         self._history: History | None = None
         self._results: queue.Queue = queue.Queue()
@@ -84,19 +94,22 @@ class CandleInspector:
         self._clear()
         self.top.deiconify()
         self.top.lift()
+        version = self.rules_source().version  # pinned for this inspection
+        # everything the worker needs is taken here, on the Tk thread: the worker never holds the window
+        cached = history if history is not None else (
+            None if self._history is None or self._history_is_stale() else self._history)
+        fetch, get, log_path, results = self.history_source, self.get, self.log_path, self._results
+        keep = history is None  # a fetched history is cached by the window (on the Tk thread, in _deliver)
 
         def work() -> None:
+            source = cached
             try:
-                if history is not None:
-                    source = history
-                else:
-                    if self._history is None or self._history_is_stale():
-                        self._history = self.history_source()
-                    source = self._history
-                result = inspect(candle, source, self.get, self.log_path)
+                if source is None:
+                    source = fetch()
+                result = inspect(candle, source, get, log_path, version)
             except Exception as e:  # noqa: BLE001 — shown in the window, never raised into the coach
                 result = e
-            self._results.put((token, result))
+            results.put((token, result, source if keep else None))
 
         if wait:
             work()
@@ -121,9 +134,11 @@ class CandleInspector:
     def _deliver(self) -> bool:
         while True:  # results of an older click (replaced by a newer one) are dropped
             try:
-                token, result = self._results.get_nowait()
+                token, result, source = self._results.get_nowait()
             except queue.Empty:
                 return False
+            if source is not None:
+                self._history = source
             if token == self._token:
                 break
         if not self.top.winfo_exists():
@@ -185,11 +200,11 @@ class CandleInspector:
                          f"Market control: {e.control.value}",
                          f"Structure: {e.structure.value}" + (f" ({e.transition_direction.value})"
                                                              if e.structure.value == "TRANSITION" else ""),
-                         f"Room: {e.room.value}" + (f" — {e.room_pips} pips to {d.ctx.diagnostics.room_level}"
-                                                    if e.room_pips is not None else f" ({e.room_reason.value})"),
+                         f"Room: {e.room.value}" + (f" — {e.room_points} points to {d.ctx.diagnostics.room_level}"
+                                                    if e.room_points is not None else f" ({e.room_reason.value})"),
                          f"Structural stop-loss: {e.structural_sl if e.structural_sl is not None else 'none'}",
                          d.ctx.market_state_line,
-                         f"EMA phase / context: {d.ctx.phase.value} / {d.ctx.structure_context.value}"):
+                         f"EMA phase / context: {EMA_LABEL[d.ctx.phase.value]} / {d.ctx.structure_context.value}"):
                 self._line(facts, text)
 
             rules = self._section("THE SIX RULES")
@@ -229,23 +244,9 @@ class CandleInspector:
             for text in blocking:
                 self._line(box, text, fg="#c0392b")
             return
-        self._line(box, out.note, bold=True)
-        t = out.baseline
-        if t is not None:
-            self._line(box, f"Baseline rules (moved stop from the next 1-minute candle). Entry {t.entry} at "
-                            f"{t.entry_at:%Y-%m-%d %H:%M} — the next candle's open.", fg=MUTED)
-            for f in t.fills:
-                self._line(box, f"{f.at:%m-%d %H:%M}  {KIND_TEXT.get(f.kind, f.kind)} · {f.pips:+.1f} pips "
-                                f"at {f.price}")
-            if t.resolved:
-                self._line(box, f"Exit reason: {t.outcome} · gross {t.gross_pips:+.1f} pips (no fees) · best "
-                                f"{t.mfe_pips:+.1f} / worst {t.mae_pips:+.1f} pips", bold=True)
-            if out.pessimistic is not None and out.pessimistic.resolved:
-                p = out.pessimistic
-                self._line(box, f"Pessimistic sensitivity (moved stop inside the booking minute): {p.outcome}, "
-                                f"gross {p.gross_pips:+.1f} pips", fg=MUTED)
-            if t.ambiguities:
-                self._line(box, f"⚠ {len(t.ambiguities)} ambiguous 1-minute candle(s) in this trade.", fg="#9a5b00")
+        styles = {"bold": {"bold": True}, "muted": {"fg": MUTED}, "warn": {"fg": "#9a5b00"}, "": {}}
+        for text, style in outcome_lines(out):
+            self._line(box, text, **styles[style])
         self._line(box, AMBIGUITY, fg="#9a5b00")
         for text in out.checks:
             self._line(box, f"Data check: {text}", fg=MUTED)
@@ -268,4 +269,4 @@ class CandleInspector:
                 self._line(box, text)
 
 
-__all__ = ["CandleInspector", "BANNER", "AMBIGUITY", "OUTCOMES", "BASELINE"]
+__all__ = ["CandleInspector", "BANNER", "AMBIGUITY"]

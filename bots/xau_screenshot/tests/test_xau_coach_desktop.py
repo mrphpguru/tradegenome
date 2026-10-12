@@ -23,6 +23,9 @@ from bots.xau_screenshot.rules import evaluate
 
 from test_xau_coach_auto import World, at, market_as_of
 
+# Recorded fixtures were BUY/SELL under the retired 1.00 room; see conftest.signal_rules.
+pytestmark = pytest.mark.usefixtures("signal_rules")
+
 
 def ctx_at(now, live=None):
     r = market_as_of(now, live=live)
@@ -38,7 +41,7 @@ def test_buy_view_shows_all_six_rules_satisfied():
     assert view.decision == "BUY" and view.colour == DECISION_COLOURS["BUY"]
     assert [r.ok for r in view.rules] == [True] * 6
     assert [r.value for r in view.rules] == ["BUYERS", "live ABOVE", "close ABOVE", "TRANSITION (BULLISH)",
-                                            "YES (152.0 pips)", "4114.64"]
+                                            "YES (1.52 points, needs 1.00)", "4114.64"]
     assert view.sl == "4114.64" and view.phase == "E3" and view.context == "BREAKOUT ACCEPTANCE"
     assert view.coach == "All six rules currently support BUY."
     assert view.question == "Which rule would invalidate this BUY first? (1-6)"
@@ -63,7 +66,7 @@ def test_unclear_control_view_marks_side_dependent_rules_unjudged():
 def test_view_never_overrides_the_engine(sid):
     s = load_scenarios()[sid]
     ctx = build_context(s.series, s.now)
-    engine = evaluate(ctx.diagnostics.snapshot.facts, expected_candle=ctx.diagnostics.snapshot.expected_candle)
+    engine = evaluate(ctx.diagnostics.snapshot.facts, min_room=ctx.rules.rules.min_room, expected_candle=ctx.diagnostics.snapshot.expected_candle)
     view = build_view(ctx, rule_question(ctx))
     assert view.decision == engine.signal.value
     assert all(r.ok is not False for r in view.rules) == (engine.signal.value != "WAIT")

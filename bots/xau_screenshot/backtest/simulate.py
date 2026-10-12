@@ -1,4 +1,6 @@
-"""Trade lifecycle over 1-minute bars — the locked Phase 1 rules (approved 2026-10-10).
+"""LEGACY Phase 1 pip strategy (v0, retired 2026-10-11 — see backtest/legacy.py). Not the current rules.
+
+Trade lifecycle over 1-minute bars — the former Phase 1 rules (approved 2026-10-10).
 
 Per signal: 100% position at the next 15m open; stop -100 pips. At +5: book 30% of the original position, stop -> +5.
 At +15: book 20% of the original position, stop -> entry (0). The last 50% exits on the 1-minute-sampled EMA5
@@ -17,10 +19,10 @@ from datetime import datetime
 from decimal import Decimal
 
 from bots.xau_screenshot.backtest.history import MINUTE, Bar
-from bots.xau_screenshot.config import DEFAULT_PIP_SIZE
+from bots.xau_screenshot.backtest.legacy import LEGACY_PIP
 from bots.xau_screenshot.market_data.candles import ema_with_live
 
-PIP = DEFAULT_PIP_SIZE
+PIP = LEGACY_PIP
 INITIAL_STOP = Decimal(-100)
 T1, T2 = Decimal(5), Decimal(15)
 T1_SHARE, T2_SHARE, RUNNER_SHARE = Decimal("0.30"), Decimal("0.20"), Decimal("0.50")

@@ -20,9 +20,13 @@ from bots.xau_screenshot.config import CHART_TZ, MARKET_FIXTURE_DIR
 from bots.xau_screenshot.market_data.candles import BAR, Candle, parse_candles, split_forming
 from bots.xau_screenshot.market_data.coindcx_client import CandleResponse
 from bots.xau_screenshot.models import Direction, Signal
+from bots.xau_screenshot.rulebook import RulebookStore
 from bots.xau_screenshot.rules import evaluate
 
 from market_helpers import T0
+
+# Recorded fixtures were BUY/SELL under the retired 1.00 room; see conftest.signal_rules.
+pytestmark = pytest.mark.usefixtures("signal_rules")
 
 D = Decimal
 FIXTURE_1802 = MARKET_FIXTURE_DIR / "candles_20261008_180217.json"
@@ -148,7 +152,7 @@ def test_reconstructed_scenario_has_no_later_data():
 def test_coach_never_changes_the_engine_decision(sid):
     s = SCENARIOS[sid]
     ctx = build_context(s.series, s.now)
-    engine = evaluate(ctx.diagnostics.snapshot.facts, expected_candle=ctx.diagnostics.snapshot.expected_candle)
+    engine = evaluate(ctx.diagnostics.snapshot.facts, min_room=ctx.rules.rules.min_room, expected_candle=ctx.diagnostics.snapshot.expected_candle)
     assert ctx.evaluation == engine
     assert f"Decision:\n{engine.signal.value}\n" in render_senior(ctx)
 
@@ -174,20 +178,20 @@ Control: BUYERS
 Structure: TRANSITION (BULLISH)
 EMA: BELOW
 Close: ABOVE EMA
-Room: YES (152.0 pips)
+Room: NO (1.52 points)
 SL: 4114.64
 
-Phase: E3
+EMA phase: EMA continuation
 Context: BREAKOUT ACCEPTANCE
 MARKET STATE: TRANSITION (bullish break)
 
-EMA JOURNEY — bullish, since 16:45   ·   this candle: E3
-✓ E1 16:45  close 4127.94 above EMA5 4125.33
-✓ E2 17:00  low 4123.51 came back to EMA5 4126.14; close 4127.75 held above
-✓ E3 17:45  close 4136.23 above the E2 high 4134.63
-Previous: bearish journey from 16:30 lasted 1 candle (E1 only)
+EMA JOURNEY — bullish, since 16:45   ·   this candle: EMA continuation
+✓ EMA cross 16:45  close 4127.94 above EMA5 4125.33
+✓ EMA retest 17:00  low 4123.51 came back to EMA5 4126.14; close 4127.75 held above
+✓ EMA continuation 17:45  close 4136.23 above the retest high 4134.63
+Previous: bearish journey from 16:30 lasted 1 candle (EMA cross only)
 Bullish EMA journey inside TRANSITION structure.
-E1/E2/E3 describe the EMA path. BUY/SELL/WAIT comes only from the six rules.
+EMA cross / retest / continuation: the EMA path, not ladder entries. BUY/SELL/WAIT: six rules only.
 
 What changed:
 Control: UNCLEAR -> BUYERS
@@ -198,8 +202,8 @@ Senior Coach:
 Buyers controlled this completed candle (bullish, closed at 93% of its range — upper third — above the previous close 4129.53).
 The completed close 4136.23 is ABOVE the 5 EMA (4130.73); live price is BELOW the live 5 EMA, so the two EMA readings disagree.
 Structure: highs 4130.81 -> 4134.63 (HIGHER_HIGH), lows 4123.18 -> 4114.64 (LOWER_LOW). The latest swing high 4134.63 has been broken by a CLOSE.
-E3 on this candle: the close went beyond the E2 candle from 17:00 (E1 at 16:45).
-Missing for a signal: live price is not ABOVE the live 5 EMA (BELOW).
+EMA continuation on this candle: the close went beyond the EMA retest candle from 17:00 (EMA cross at 16:45).
+Missing for a signal: live price is not ABOVE the live 5 EMA (BELOW); room is NO.
 
 Entry location:
 No valid engine setup: entry location does not apply.
@@ -214,6 +218,7 @@ Your decision."""
 
 
 def test_senior_output_for_recorded_fixture():
+    RulebookStore().activate("v1.0")  # the canonical rulebook (this module otherwise uses conftest.signal_rules)
     lines = []
     assert cli.main(["senior", "--candles-file", str(FIXTURE_1802)], say=lines.append) == 0
     assert lines == [SENIOR_1802]

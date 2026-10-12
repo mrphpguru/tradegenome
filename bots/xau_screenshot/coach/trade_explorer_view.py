@@ -1,5 +1,6 @@
-"""Stage 4 — Trades tab of the Backtest dashboard: filter the selected mode's trade CSV, see one trade on a mini
-15-minute chart (rule levels and its fills, from the CSV), and open the Candle Inspector on its signal candle."""
+"""Trades tab of the LEGACY Backtest viewer (retired Phase 1 pip strategy, v0): filter the selected mode's trade
+CSV, see one trade on a mini 15-minute chart (its legacy rule levels and fills, from the CSV), and open the Candle
+Inspector on its signal candle (which shows the current rules)."""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -33,12 +34,14 @@ INSPECT_SPAN = timedelta(hours=8)
 
 
 class TradeExplorerPanel:
-    def __init__(self, parent, top, cache_dir: Path, inspector_factory: Callable | None = None) -> None:
+    def __init__(self, parent, top, cache_dir: Path, inspector_factory: Callable | None = None,
+                 on_inspect: Callable | None = None) -> None:
         import tkinter as tk
         from tkinter import ttk
 
         self.tk, self.top, self.cache_dir = tk, top, Path(cache_dir)
         self.inspector_factory = inspector_factory
+        self.on_inspect = on_inspect  # the cockpit's history mode, when opened from the cockpit
         self.inspector = None
         self.source: tuple[str, Path] | None = None
         self.rows: list[TradeRow] = []
@@ -82,9 +85,9 @@ class TradeExplorerPanel:
         self.inspect_button = tk.Button(actions, text="Inspect signal candle", state="disabled",
                                         command=self.inspect_selected)
         self.inspect_button.pack(side="left")
-        tk.Label(actions, text="Historical simulation trades from the report's CSV (gross pips, no fees). The chart "
-                               "shows the rule levels and the CSV's fills.", font=("Segoe UI", 8), fg=MUTED,
-                 bg=BG).pack(side="left", padx=8)
+        tk.Label(actions, text="LEGACY pip-strategy trades from the report's CSV (gross legacy pips, no fees). The "
+                               "chart shows the legacy rule levels and the CSV's fills; the Inspector shows the "
+                               "current rules.", font=("Segoe UI", 8), fg=MUTED, bg=BG).pack(side="left", padx=8)
 
     # --- data ---------------------------------------------------------------------------------------------------
 
@@ -204,6 +207,9 @@ class TradeExplorerPanel:
     def inspect_selected(self) -> None:
         row = self.selected()
         if row is None:
+            return
+        if self.on_inspect is not None:  # shown in the cockpit itself (history mode), no extra window
+            self.on_inspect(row.signal)
             return
         from bots.xau_screenshot.coach.inspector import fetch_history
 

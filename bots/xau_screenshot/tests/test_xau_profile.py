@@ -62,8 +62,8 @@ def test_counts_are_exact_with_denominators(tmp_path):
     assert p.wrong == [("answered Rule 2 when the answer was Rule 1", 3)]
     lines = profile_lines(p)
     assert "Overall rule-question accuracy: 81% (17/21)" in lines
-    assert "  Rule 1 (Market control): 57% (4/7)" in lines and "  Rule 5 (100-pip room): 100% (13/13)" in lines
-    assert "  Highest accuracy: Rule 5 (100-pip room) 100% (13/13)" in lines
+    assert "  Rule 1 (Market control): 57% (4/7)" in lines and "  Rule 5 (Room): 100% (13/13)" in lines
+    assert "  Highest accuracy: Rule 5 (Room) 100% (13/13)" in lines
     assert "  Lowest accuracy: Rule 1 (Market control) 57% (4/7)" in lines
     assert "  answered Rule 2 when the answer was Rule 1 — 3×" in lines
     kinds = dict(p.by_question)

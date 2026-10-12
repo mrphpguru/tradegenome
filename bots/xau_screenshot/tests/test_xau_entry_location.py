@@ -77,10 +77,10 @@ def test_buy_entry_location_exact():
     ctx = ctx_at(at(18, 0, 20))
     assert ctx.evaluation.signal is Signal.BUY
     assert location_lines(ctx) == (
-        "EMA path: E3 observed at 17:45 (E1 16:45, E2 17:00)",
-        "Price has moved 829 pips since the E1 close 4127.94.",
-        "Structure: close 160 pips beyond the swing high 4134.63 (engine-counted break)",
-        "Live 366 pips from EMA5 · SL 4114.64 is 2159 pips away · room 152 pips to 4137.75",
+        "EMA path: EMA continuation observed at 17:45 (EMA cross 16:45, EMA retest 17:00)",
+        "Price has moved 8.29 points since the EMA cross close 4127.94.",
+        "Structure: close 1.60 points beyond the swing high 4134.63 (engine-counted break)",
+        "Live 3.66 points from EMA5 · SL 4114.64 is 21.59 points away · room 1.52 points to 4137.75",
         teaching_line(Signal.BUY),
     )
     assert teaching_line(Signal.BUY) == ("System conditions are bullish. That does not mean you must enter here. "
@@ -92,8 +92,8 @@ def test_sell_entry_location_exact():
     ctx = scen("20261008_0115")
     assert ctx.evaluation.signal is Signal.SELL
     loc = build_location(ctx)
-    assert loc.structure == "Structure: close 166 pips beyond the swing low 4108.52 (engine-counted break)"
-    assert loc.distances == "Live 259 pips from EMA5 · SL 4126.0 is 1914 pips away · room 359 pips to 4103.27"
+    assert loc.structure == "Structure: close 1.66 points beyond the swing low 4108.52 (engine-counted break)"
+    assert loc.distances == "Live 2.59 points from EMA5 · SL 4126.0 is 19.14 points away · room 3.59 points to 4103.27"
     assert loc.teaching.startswith("System conditions are bearish. That does not mean you must enter here.")
 
 
@@ -110,23 +110,24 @@ def test_wait_does_not_apply():
 
 
 def test_e1_this_candle():
-    assert build_location(scen("20261007_0245")).path == "EMA path: E1 this candle (EMA acceptance)"
+    assert build_location(scen("20261007_0245")).path == "EMA path: EMA cross this candle (EMA acceptance)"
 
 
 def test_e2_observed():
-    ctx = find(lambda c: build_location(c).path.startswith("EMA path: E2 observed"))
+    ctx = find(lambda c: build_location(c).path.startswith("EMA path: EMA retest observed"))
     j = build_journey(ctx)
-    assert build_location(ctx).path.startswith(f"EMA path: E2 observed at {j.steps[1].opened_at:%H:%M}")
+    assert build_location(ctx).path.startswith(f"EMA path: EMA retest observed at {j.steps[1].opened_at:%H:%M}")
 
 
 def test_e3_observed():
-    assert build_location(scen("20261008_1745")).path == "EMA path: E3 observed at 17:45 (E1 16:45, E2 17:00)"
+    assert build_location(scen("20261008_1745")).path == \
+        "EMA path: EMA continuation observed at 17:45 (EMA cross 16:45, EMA retest 17:00)"
 
 
 def test_no_new_phase_candles_since_e1():
     ctx = find(lambda c: build_location(c).path.startswith("EMA path: no new phase"))
     j = build_journey(ctx)
-    assert re.fullmatch(rf"EMA path: no new phase; {j.since_e1} candles? since E1 at {j.steps[0].opened_at:%H:%M}.*",
+    assert re.fullmatch(rf"EMA path: no new phase; {j.since_e1} candles? since the EMA cross at {j.steps[0].opened_at:%H:%M}.*",
                         build_location(ctx).path)
 
 
@@ -135,7 +136,7 @@ def test_no_new_phase_candles_since_e1():
 
 def test_inside_structure():
     assert build_location(scen("20261007_0245")).structure == (
-        "Structure: inside the range, 1859 pips below the swing high 4187.4")
+        "Structure: inside the range, 18.59 points below the swing high 4187.4")
 
 
 def test_beyond_swing_high_and_low():
@@ -153,7 +154,7 @@ def test_returned_inside_uses_the_battle_map_fact():
 def test_no_opposing_level():
     ctx = find(lambda c: c.evaluation.room_reason in (RoomReason.BREAKOUT_NO_RESISTANCE, RoomReason.BREAKDOWN_NO_SUPPORT))
     loc = build_location(ctx)
-    assert "no opposing level in 96 bars" in loc.distances and loc.room_pips is None and loc.opposing_level is None
+    assert "no opposing level in 96 bars" in loc.distances and loc.room_points is None and loc.opposing_level is None
 
 
 # --- 13-15. Live closer, arithmetic, missing live -------------------------------------------------------------
@@ -171,10 +172,11 @@ def test_exact_pip_arithmetic():
     ctx = ctx_at(at(18, 0, 20))
     snap = ctx.diagnostics.snapshot
     loc = build_location(ctx)
-    assert loc.close_ema_pips == int((D("4136.23") - snap.completed_ema) / D("0.01")) == 549
-    assert loc.live_ema_pips == int((D("4136.23") - snap.live_ema) / D("0.01")) == 366
-    assert loc.live_sl_pips == 2159 and loc.moved_since_e1_pips == 829 and loc.room_pips == 152
-    assert build_location(scen("20261007_0245")).moved == "Price has moved 1 pip since the E1 close 4168.81."
+    # exact price points, truncated to the 0.01 tick (no pip conversion)
+    assert loc.close_ema_points == (D("4136.23") - snap.completed_ema).quantize(D("0.01"), "ROUND_DOWN") == D("5.49")
+    assert loc.live_ema_points == (D("4136.23") - snap.live_ema).quantize(D("0.01"), "ROUND_DOWN") == D("3.66")
+    assert (loc.live_sl_points, loc.moved_since_e1_points, loc.room_points) == (D("21.59"), D("8.29"), D("1.52"))
+    assert build_location(scen("20261007_0245")).moved == "Price has moved 0.01 points since the EMA cross close 4168.81."
 
 
 def test_missing_live_values_invent_nothing():
@@ -202,9 +204,10 @@ def test_no_hindsight():
 def test_forming_candle_only_affects_live_facts():
     a = build_location(ctx_at(at(18, 0, 30)))
     b = build_location(ctx_at(at(18, 0, 30), live=4137.0))
-    assert (a.path, a.structure, a.close_ema_pips, a.room_pips, a.e1_close) == \
-           (b.path, b.structure, b.close_ema_pips, b.room_pips, b.e1_close)
-    assert (a.live_ema_pips, a.live_sl_pips, a.moved_since_e1_pips) != (b.live_ema_pips, b.live_sl_pips, b.moved_since_e1_pips)
+    assert (a.path, a.structure, a.close_ema_points, a.room_points, a.e1_close) == \
+           (b.path, b.structure, b.close_ema_points, b.room_points, b.e1_close)
+    assert (a.live_ema_points, a.live_sl_points, a.moved_since_e1_points) != \
+           (b.live_ema_points, b.live_sl_points, b.moved_since_e1_points)
 
 
 # --- 18-23. Nothing else changes ---------------------------------------------------------------------------------
@@ -213,7 +216,7 @@ def test_forming_candle_only_affects_live_facts():
 @pytest.mark.parametrize("i", range(0, len(SIGNALS), 3))
 def test_engine_and_all_layers_unchanged(i):
     ctx = SIGNALS[i]
-    engine = evaluate(ctx.diagnostics.snapshot.facts, expected_candle=ctx.diagnostics.snapshot.expected_candle)
+    engine = evaluate(ctx.diagnostics.snapshot.facts, min_room=ctx.rules.rules.min_room, expected_candle=ctx.diagnostics.snapshot.expected_candle)
     before = (ctx.market_state, build_journey(ctx), candle_psychology(ctx), build_battle(ctx), rule_question(ctx))
     build_location(ctx)
     learning_context(ctx, rule_question(ctx).accepted)
@@ -379,10 +382,12 @@ def test_no_second_engine_indicator_or_threshold():
 def test_console_outputs():
     ctx = ctx_at(at(18, 0, 20))
     senior = render_senior(ctx)
-    assert "\nEntry location:\nEMA path: E3 observed at 17:45 (E1 16:45, E2 17:00)\n" in senior
+    assert ("\nEntry location:\nEMA path: EMA continuation observed at 17:45 (EMA cross 16:45, EMA retest 17:00)\n"
+            in senior)
     assert teaching_line(Signal.BUY) in senior
     compact = render_compact(ctx)
-    assert "  Location: E3 observed at 17:45 (E1 16:45, E2 17:00) · close 160 pips beyond the swing high" in compact
+    assert ("  Location: EMA continuation observed at 17:45 (EMA cross 16:45, EMA retest 17:00) · close 1.60 points "
+            "beyond the swing high") in compact
     assert senior_lines(ctx) == ("All six rules currently support the bullish side.", teaching_line(Signal.BUY))
 
 
@@ -423,7 +428,7 @@ def test_desktop_decision_row_only_on_signals(root):
     buy = ctx_at(at(18, 0, 20))
     win.handle("candle", build_view(buy, rule_question(buy)))
     assert win.decision_row.winfo_manager() and win.decision_buttons["enter"].cget("state") == "normal"
-    assert win.entry.cget("text").startswith("ENTRY LOCATION · E3 at 17:45")
+    assert win.entry.cget("text").startswith("ENTRY LOCATION · continuation at 17:45")
     wait = scen("20261008_1730")
     win.handle("candle", build_view(wait, rule_question(wait)))
     assert not win.decision_row.winfo_manager()
@@ -516,6 +521,9 @@ def test_display_error_does_not_stop_the_desktop_loop(tmp_path):
 # --- Phase 6A correction: live_closer_to_ema uses exact |distances| to the completed-candle EMA5 -------------------
 
 from bots.xau_screenshot.coach.location import live_closer_to_ema  # noqa: E402
+
+# Recorded fixtures were BUY/SELL under the retired 1.00 room; see conftest.signal_rules.
+pytestmark = pytest.mark.usefixtures("signal_rules")
 
 
 @pytest.mark.parametrize(

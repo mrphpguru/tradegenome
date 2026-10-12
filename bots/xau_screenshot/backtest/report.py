@@ -1,4 +1,5 @@
-"""Plain-text and CSV reports. Every percentage shows its numerator and denominator. Descriptive only."""
+"""LEGACY Phase 1 pip-strategy reports (v0). Plain text and CSV; every percentage shows its numerator and
+denominator. Descriptive only. Not the current rules — see backtest/legacy.py."""
 from __future__ import annotations
 
 import csv
@@ -19,7 +20,7 @@ from bots.xau_screenshot.backtest.simulate import (
     STOP_BEFORE_T1,
     Trade,
 )
-from bots.xau_screenshot.config import DEFAULT_PIP_SIZE
+from bots.xau_screenshot.backtest.legacy import LEGACY_ID, LEGACY_LABEL, LEGACY_PIP
 
 ASSUMPTIONS = (
     "Signals: the existing six-rule engine, evaluated per completed 15m candle on the 299 completed candles a live "
@@ -100,7 +101,7 @@ def side_lines(result: Result, side: str, fee_pct: Decimal | None = None, qty: D
         net = [t.gross_pips - t.fee_pips(fee_pct) for t in done]
         lines.append(f"  Net pips (fee {fee_pct}% per fill): {_summary(net)}")
     if qty is not None:
-        usdt = lambda v: v * DEFAULT_PIP_SIZE * qty  # noqa: E731
+        usdt = lambda v: v * LEGACY_PIP * qty  # noqa: E731
         money = f"  USDT at {qty} XAU per trade: gross {sum(map(usdt, gross)):+.2f}"
         if net is not None:
             money += f", net {sum(map(usdt, net)):+.2f}"
@@ -122,7 +123,8 @@ def side_lines(result: Result, side: str, fee_pct: Decimal | None = None, qty: D
 def report_text(result: Result, header: list[str], fee_pct=None, qty=None, usdt_inr=None) -> str:
     mode = "PESSIMISTIC sensitivity (moved stop inside the booking bar)" if result.mode == PESSIMISTIC else \
         "BASELINE (moved stop from the next 1m bar)"
-    lines = ["XAU-USDT 15m historical backtest — simulation only", f"Mode: {mode}", *header,
+    lines = ["XAU-USDT 15m historical backtest — simulation only", f"Rule set: {LEGACY_ID} — {LEGACY_LABEL}",
+             f"Mode: {mode}", *header,
              f"Candles evaluated by the engine: {result.evaluated} "
              f"({result.first_candle:%Y-%m-%d %H:%M} -> {result.last_candle:%Y-%m-%d %H:%M}); "
              f"not evaluable (data): {result.not_evaluable}; WAIT: {result.waits}" if result.evaluated else

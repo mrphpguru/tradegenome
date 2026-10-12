@@ -3,8 +3,16 @@ from __future__ import annotations
 
 from decimal import ROUND_DOWN, Decimal
 
-from bots.xau_screenshot.coach.context import CoachContext, Phase, StructureContext, completed_label, rule_failures
-from bots.xau_screenshot.coach.journey import journey_lines, journey_one_line
+from bots.xau_screenshot.coach.context import (
+    E2_TOLERANCE,
+    EMA_LABEL,
+    CoachContext,
+    Phase,
+    StructureContext,
+    completed_label,
+    rule_failures,
+)
+from bots.xau_screenshot.coach.journey import JOURNEY_NOTE, journey_lines, journey_one_line
 from bots.xau_screenshot.coach.location import location_lines, location_one_line
 from bots.xau_screenshot.coach.psychology import candle_psychology
 from bots.xau_screenshot.models import EmaPosition, MarketControl, RoomReason, RoomStatus, StructureState
@@ -63,14 +71,16 @@ def phase_sentence(ctx: CoachContext) -> str:
     t = ctx.sequence_times
     side = "above" if ctx.sequence and ctx.sequence.direction.value == "BULLISH" else "below"
     if ctx.phase is Phase.E1:
-        return f"E1 on this candle: the first close {side} the 5 EMA after a close on the other side."
+        return f"EMA cross on this candle: the first close {side} the 5 EMA after a close on the other side."
     if ctx.phase is Phase.E2:
-        return f"E2 on this candle: price came back to the 5 EMA (within 20 pips) and still closed {side} it (E1 at {t['E1']:%H:%M})."
+        return (f"EMA retest on this candle: price came back to the 5 EMA (within {E2_TOLERANCE} points) and still "
+                f"closed {side} it (EMA cross at {t['E1']:%H:%M}).")
     if ctx.phase is Phase.E3:
-        return f"E3 on this candle: the close went beyond the E2 candle from {t['E2']:%H:%M} (E1 at {t['E1']:%H:%M})."
+        return (f"EMA continuation on this candle: the close went beyond the EMA retest candle from {t['E2']:%H:%M} "
+                f"(EMA cross at {t['E1']:%H:%M}).")
     if ctx.sequence is None:
-        return "No E1 in the available candles."
-    stages = ", ".join(f"{k} {v:%H:%M}" for k, v in t.items())
+        return "No EMA cross in the available candles."
+    stages = ", ".join(f"{EMA_LABEL[k]} {v:%H:%M}" for k, v in t.items())
     return f"No new phase on this candle. Current EMA sequence: {stages}."
 
 
@@ -88,7 +98,7 @@ def teaching_question(ctx: CoachContext) -> str:
     if e.structure is StructureState.TRANSITION:
         return "Highs and lows disagree. What would need to happen for structure to become clean HH/HL or LH/LL?"
     if e.room is RoomStatus.NO:
-        return "Where is the opposing level, and how many pips away is it from the completed close?"
+        return "Where is the opposing level, and how many price points away is it from the completed close?"
     if ctx.phase is Phase.E2:
         return "Why does a retest that still closes on the accepted side of the 5 EMA matter?"
     return "Which of the six rules is the closest to failing right now, and why?"
@@ -97,8 +107,8 @@ def teaching_question(ctx: CoachContext) -> str:
 def render_senior(ctx: CoachContext) -> str:
     d, e = ctx.diagnostics, ctx.evaluation
     room = e.room.value
-    if e.room_reason is RoomReason.OPPOSING_LEVEL and e.room_pips is not None:
-        room += f" ({_p(e.room_pips, '0.1')} pips)"
+    if e.room_reason is RoomReason.OPPOSING_LEVEL and e.room_points is not None:
+        room += f" ({_p(e.room_points, '0.01')} points)"
     elif e.room_reason in (RoomReason.BREAKOUT_NO_RESISTANCE, RoomReason.BREAKDOWN_NO_SUPPORT):
         room += f" ({e.room_reason.value})"
 
@@ -122,7 +132,7 @@ def render_senior(ctx: CoachContext) -> str:
         f"Room: {room}",
         f"SL: {_p(e.structural_sl) if e.structural_sl is not None else 'UNCLEAR'}",
         "",
-        f"Phase: {ctx.phase.value}",
+        f"EMA phase: {EMA_LABEL[ctx.phase.value]}",
         f"Context: {ctx.structure_context.value}",
         ctx.market_state_line,
         "",
@@ -168,8 +178,8 @@ def render_compact(ctx: CoachContext, question: str | None = None) -> str:
     d, e = ctx.diagnostics, ctx.evaluation
     snap = d.snapshot
     room = e.room.value
-    if e.room_reason is RoomReason.OPPOSING_LEVEL and e.room_pips is not None:
-        room += f" ({_p(e.room_pips, '0.1')} pips)"
+    if e.room_reason is RoomReason.OPPOSING_LEVEL and e.room_points is not None:
+        room += f" ({_p(e.room_points, '0.01')} points)"
     elif e.room_reason in (RoomReason.BREAKOUT_NO_RESISTANCE, RoomReason.BREAKDOWN_NO_SUPPORT):
         room += f" ({e.room_reason.value})"
     structure = _STRUCTURE[e.structure] + (f" ({e.transition_direction.value})" if e.structure is StructureState.TRANSITION else "")
@@ -186,10 +196,10 @@ def render_compact(ctx: CoachContext, question: str | None = None) -> str:
         f"  Close vs EMA: {e.close_vs_ema.value}",
         f"  Room: {room}",
         f"  SL: {_p(e.structural_sl) if e.structural_sl is not None else 'UNCLEAR'}",
-        f"  Phase: {ctx.phase.value} | {ctx.structure_context.value}",
+        f"  EMA phase: {EMA_LABEL[ctx.phase.value]} | {ctx.structure_context.value}",
         f"  {journey_one_line(ctx)}",
         f"  {location_one_line(ctx)}",
-        "  (E1/E2/E3 describe the EMA path. BUY/SELL/WAIT comes only from the six rules.)",
+        f"  ({JOURNEY_NOTE})",
         "Live:",
         f"  Live price vs EMA: {e.price_vs_ema.value}",
         "",

@@ -35,6 +35,7 @@ from bots.xau_screenshot.config import CHART_TZ, LIVE_CAPTURE_DIR, MARKET_FIXTUR
 from bots.xau_screenshot.live_check import DEFAULT_CLOSE_DELAY_SECONDS, next_evaluation_time
 from bots.xau_screenshot.market_data.candles import parse_candles, split_forming
 from bots.xau_screenshot.market_data.coindcx_client import CandleResponse, MarketDataError, fetch_candles
+from bots.xau_screenshot.rulebook import current
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -88,7 +89,8 @@ def run_senior(args, fetch: Callable[[], CandleResponse], sleep: Callable[[float
         return 1
     if args.save and not args.candles_file:
         warn(f"Saved candles: {response.save(LIVE_CAPTURE_DIR)}")
-    say(render_senior(build_context(split_forming(candles, response.fetched_at), response.fetched_at)))
+    say(render_senior(build_context(split_forming(candles, response.fetched_at), response.fetched_at,
+                                    current().version)))
     return 0
 
 
@@ -137,7 +139,7 @@ def run_contest(args, ask: Callable[[str], str], say: Callable[[str], None]) -> 
             say(f"Unknown scenario {args.scenario}; use --list")
             return 2
         scenario = scenarios[args.scenario]
-        ctx = build_context(scenario.series, scenario.now)
+        ctx = build_context(scenario.series, scenario.now, current().version)
         if not usable(ctx):
             say(f"Scenario {args.scenario} has UNCLEAR structure; pick another")
             return 2
@@ -147,7 +149,7 @@ def run_contest(args, ask: Callable[[str], str], say: Callable[[str], None]) -> 
         rng.shuffle(ids)
         for sid in ids:
             scenario = scenarios[sid]
-            ctx = build_context(scenario.series, scenario.now)
+            ctx = build_context(scenario.series, scenario.now, current().version)
             if usable(ctx):
                 break
         else:

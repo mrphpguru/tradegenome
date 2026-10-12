@@ -19,7 +19,7 @@ from bots.xau_screenshot.coach.battle import (
     Battle,
     _returned,
     build_battle,
-    pips,
+    points,
 )
 from bots.xau_screenshot.coach.context import CoachContext, rule_failures
 from bots.xau_screenshot.coach.journey import OBSERVED, Journey, build_journey
@@ -58,14 +58,14 @@ class EntryLocation:
     distances: str
     closer: str | None
     # raw facts (also logged for the future learning profile)
-    close_ema_pips: int | None
-    live_ema_pips: int | None
-    live_sl_pips: int | None
-    room_pips: int | None
+    close_ema_points: Decimal | None
+    live_ema_points: Decimal | None
+    live_sl_points: Decimal | None
+    room_points: Decimal | None
     room_reason: str
     opposing_level: Decimal | None
     e1_close: Decimal | None
-    moved_since_e1_pips: int | None
+    moved_since_e1_points: Decimal | None
     live_closer_to_ema: bool | None
 
     @property
@@ -82,14 +82,17 @@ class EntryLocation:
     def desktop_lines(self) -> tuple[str, ...]:
         """Three compact lines for the desktop card (same facts as `lines`, fewer words; each fits the row)."""
         path = (self.path.replace("EMA path: ", "").replace(" (EMA acceptance)", "")
-                .replace(" observed at ", " at ").replace("; E3 not observed", ""))
-        moved = (f"moved {self.moved_since_e1_pips} pips since the E1 close {self.e1_close}"
-                 if self.moved_since_e1_pips is not None else self.moved)
+                .replace(" observed at ", " at ").replace("; EMA continuation not observed", "")
+                .replace("EMA continuation", "continuation").replace("EMA retest", "retest")
+                .replace("EMA cross", "cross"))
+        moved = (f"moved {self.moved_since_e1_points} pts since the cross close {self.e1_close}"
+                 if self.moved_since_e1_points is not None else self.moved)
         structure = (self.structure.replace("(engine-counted break)", "(engine break)")
-                     .replace(" pips beyond the swing ", " pips beyond swing "))
+                     .replace(" points beyond the swing ", " pts beyond swing ").replace(" points ", " pts "))
         if self.live_closer_to_ema:
             structure += " · live closer to completed EMA5 than the close"
-        distances = self.distances.replace(" is ", " (").replace(" pips away", " pips)")
+        distances = (self.distances.replace(" is ", " (").replace(" points away", " pts)")
+                     .replace(" points", " pts"))
         return f"{path} · {moved}", structure, distances
 
     def one_line(self) -> str:
@@ -99,18 +102,20 @@ class EntryLocation:
 
 def _path(j: Journey | None, ctx: CoachContext) -> str:
     if j is None:
-        return "EMA path: no E1 in the available candles"
+        return "EMA path: no EMA cross in the available candles"
     e1, e2, e3 = j.steps
     note = "" if (j.direction.value == "BULLISH") == (ctx.evaluation.signal is Signal.BUY) else \
         f" ({j.direction.value.lower()} journey)"
     if j.this_candle.value == "E1":
-        return f"EMA path: E1 this candle (EMA acceptance){note}"
+        return f"EMA path: EMA cross this candle (EMA acceptance){note}"
     if e3.status == OBSERVED:
-        return f"EMA path: E3 observed at {e3.opened_at:%H:%M} (E1 {e1.opened_at:%H:%M}, E2 {e2.opened_at:%H:%M}){note}"
+        return (f"EMA path: EMA continuation observed at {e3.opened_at:%H:%M} (EMA cross {e1.opened_at:%H:%M}, "
+                f"EMA retest {e2.opened_at:%H:%M}){note}")
     if e2.status == OBSERVED:
-        return f"EMA path: E2 observed at {e2.opened_at:%H:%M} (E1 {e1.opened_at:%H:%M}); E3 not observed{note}"
+        return (f"EMA path: EMA retest observed at {e2.opened_at:%H:%M} (EMA cross {e1.opened_at:%H:%M}); EMA "
+                f"continuation not observed{note}")
     candles = "candle" if j.since_e1 == 1 else "candles"
-    return f"EMA path: no new phase; {j.since_e1} {candles} since E1 at {e1.opened_at:%H:%M}{note}"
+    return f"EMA path: no new phase; {j.since_e1} {candles} since the EMA cross at {e1.opened_at:%H:%M}{note}"
 
 
 def _structure(b: Battle | None, bullish: bool, returned: str | None) -> str:
@@ -118,20 +123,20 @@ def _structure(b: Battle | None, bullish: bool, returned: str | None) -> str:
         return "Structure: range unavailable (no confirmed swing high/low)"
     hi, lo, close = b.swing_high, b.swing_low, b.close
     if b.state == CLOSED_ABOVE:
-        return f"Structure: close {pips(close, hi)} pips beyond the swing high {hi} (engine-counted break)"
+        return f"Structure: close {points(close, hi)} points beyond the swing high {hi} (engine-counted break)"
     if b.state == CLOSED_BELOW:
-        return f"Structure: close {pips(close, lo)} pips beyond the swing low {lo} (engine-counted break)"
+        return f"Structure: close {points(close, lo)} points beyond the swing low {lo} (engine-counted break)"
     if b.state == RETURNED_INSIDE:
         level = hi if returned == "above" else lo
         return f"Structure: returned inside after the previous candle's break of {level}"
     if b.state == TRADED_ABOVE:
-        return f"Structure: traded above the swing high {hi}, close back inside {pips(close, hi)} pips below it"
+        return f"Structure: traded above the swing high {hi}, close back inside {points(close, hi)} points below it"
     if b.state == TRADED_BELOW:
-        return f"Structure: traded below the swing low {lo}, close back inside {pips(close, lo)} pips above it"
+        return f"Structure: traded below the swing low {lo}, close back inside {points(close, lo)} points above it"
     if b.state == INSIDE:
         if bullish:
-            return f"Structure: inside the range, {pips(close, hi)} pips below the swing high {hi}"
-        return f"Structure: inside the range, {pips(close, lo)} pips above the swing low {lo}"
+            return f"Structure: inside the range, {points(close, hi)} points below the swing high {hi}"
+        return f"Structure: inside the range, {points(close, lo)} points above the swing low {lo}"
     return f"Structure: {b.state.lower()}"
 
 
@@ -146,22 +151,23 @@ def build_location(ctx: CoachContext) -> EntryLocation | None:
     b = build_battle(ctx)
 
     e1_close = ctx.series.completed[ctx.sequence.e1].close if ctx.sequence is not None and ctx.series else None
-    moved_pips = pips(live, e1_close) if live is not None and e1_close is not None else None
-    if moved_pips is None:
-        moved = "movement since E1: live price unavailable" if e1_close is not None else "movement since E1: no E1"
+    moved_points = points(live, e1_close) if live is not None and e1_close is not None else None
+    if moved_points is None:
+        moved = ("movement since the EMA cross: live price unavailable" if e1_close is not None
+                 else "movement since the EMA cross: no EMA cross")
     else:
-        moved = f"Price has moved {moved_pips} {'pip' if moved_pips == 1 else 'pips'} since the E1 close {e1_close}."
+        moved = f"Price has moved {moved_points} points since the EMA cross close {e1_close}."
 
-    close_ema = pips(close, snap.completed_ema) if snap.completed_ema is not None else None
-    live_ema = pips(live, snap.live_ema) if live is not None and snap.live_ema is not None else None
-    live_sl = pips(live, e.structural_sl) if live is not None and e.structural_sl is not None else None
-    room = int(e.room_pips) if e.room_pips is not None else None
+    close_ema = points(close, snap.completed_ema) if snap.completed_ema is not None else None
+    live_ema = points(live, snap.live_ema) if live is not None and snap.live_ema is not None else None
+    live_sl = points(live, e.structural_sl) if live is not None and e.structural_sl is not None else None
+    room = points(e.room_points, Decimal(0)) if e.room_points is not None else None
 
-    live_part = f"Live {live_ema} pips from EMA5" if live_ema is not None else "Live price unavailable"
-    sl_part = (f"SL {e.structural_sl} is {live_sl} pips away" if live_sl is not None
+    live_part = f"Live {live_ema} points from EMA5" if live_ema is not None else "Live price unavailable"
+    sl_part = (f"SL {e.structural_sl} is {live_sl} points away" if live_sl is not None
                else f"SL {e.structural_sl}" if e.structural_sl is not None else "no structural SL")
     if e.room_reason is RoomReason.OPPOSING_LEVEL and room is not None:
-        room_part = f"room {room} pips to {d.room_level}"
+        room_part = f"room {room} points to {d.room_level}"
     elif e.room_reason in (RoomReason.BREAKOUT_NO_RESISTANCE, RoomReason.BREAKDOWN_NO_SUPPORT):
         room_part = f"no opposing level in {LEVEL_LOOKBACK_BARS} bars"
     else:
@@ -177,14 +183,14 @@ def build_location(ctx: CoachContext) -> EntryLocation | None:
         structure=_structure(b, e.signal is Signal.BUY, _returned(ctx)),
         distances=f"{live_part} · {sl_part} · {room_part}",
         closer=closer,
-        close_ema_pips=close_ema,
-        live_ema_pips=live_ema,
-        live_sl_pips=live_sl,
-        room_pips=room,
+        close_ema_points=close_ema,
+        live_ema_points=live_ema,
+        live_sl_points=live_sl,
+        room_points=room,
         room_reason=e.room_reason.value,
         opposing_level=d.room_level,
         e1_close=e1_close,
-        moved_since_e1_pips=moved_pips,
+        moved_since_e1_points=moved_points,
         live_closer_to_ema=closer_flag,
     )
 
@@ -230,16 +236,21 @@ def learning_context(ctx: CoachContext, accepted: frozenset[int] | None) -> dict
     }
 
 
+def _hundredths(value: Decimal | None) -> int | None:
+    """attempts.jsonl keeps its frozen format: distances as whole hundredths of a price point (its *_pips fields)."""
+    return None if value is None else int(value * 100)
+
+
 def _location_facts(loc: EntryLocation | None) -> dict | None:
     return None if loc is None else {
-        "close_ema_pips": loc.close_ema_pips,
-        "live_ema_pips": loc.live_ema_pips,
-        "live_sl_pips": loc.live_sl_pips,
-        "room_pips": loc.room_pips,
+        "close_ema_pips": _hundredths(loc.close_ema_points),
+        "live_ema_pips": _hundredths(loc.live_ema_points),
+        "live_sl_pips": _hundredths(loc.live_sl_points),
+        "room_pips": _hundredths(loc.room_points),
         "room_reason": loc.room_reason,
         "opposing_level": None if loc.opposing_level is None else str(loc.opposing_level),
         "e1_close": None if loc.e1_close is None else str(loc.e1_close),
-        "moved_since_e1_pips": loc.moved_since_e1_pips,
+        "moved_since_e1_pips": _hundredths(loc.moved_since_e1_points),
         "live_closer_to_ema": loc.live_closer_to_ema,
     }
 

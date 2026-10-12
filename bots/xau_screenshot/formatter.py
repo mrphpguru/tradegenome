@@ -27,7 +27,7 @@ def format_result(result: RuleEvaluation) -> str:
             f"5 EMA: {result.price_vs_ema.value}",
             f"Candle close: {_close_label(result.close_vs_ema)}",
             f"Structure: {_STRUCTURE_LABELS[result.structure]}",
-            f"100-pip room: {result.room.value}",
+            f"Room: {result.room.value}",
             f"Structural SL: {_price(result.structural_sl)}",
             f"SIGNAL: {result.signal.value}",
         ]

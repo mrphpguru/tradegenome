@@ -1,5 +1,6 @@
-"""Stage 4 — Backtest trade explorer (approved 2026-10-10): browse a report's trade CSV (read as written, never
-recomputed), filter it, and get the 15-minute candles around one trade from the validated backtest cache."""
+"""LEGACY Phase 1 trade explorer: browse a stored legacy pip-strategy report's trade CSV (read as written, never
+recomputed), filter it, and get the 15-minute candles around one trade from the validated backtest cache. Its rule
+levels are the retired v0 strategy's (backtest/legacy.py), shown only to explain those legacy results."""
 from __future__ import annotations
 
 import csv
@@ -97,7 +98,7 @@ def filter_trades(rows: list[TradeRow], side: str = ALL, outcome: str = ALL, mon
 
 
 def rule_levels(row: TradeRow) -> dict[str, Decimal]:
-    """The locked trade rules' price levels for this entry (stop -100, +5, +15 pips), by side."""
+    """The LEGACY v0 rules' price levels for this entry (stop −100, +5, +15 legacy pips of 0.01), by side."""
     sign = 1 if row.side == "BUY" else -1
     return {"entry": row.entry, "stop": row.entry + sign * INITIAL_STOP * PIP,
             "+5": row.entry + sign * T1 * PIP, "+15": row.entry + sign * T2 * PIP}

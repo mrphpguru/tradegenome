@@ -24,6 +24,8 @@ from bots.xau_screenshot.coach.inspector import (
 from bots.xau_screenshot.config import CHART_TZ
 from bots.xau_screenshot.market_data.candles import BAR, Candle
 from bots.xau_screenshot.models import Signal
+from bots.xau_screenshot.rulebook import current
+from bots.xau_screenshot.rulebook.store import Version
 
 import json
 
@@ -57,7 +59,7 @@ class TimelineRow:
         if o is None:
             return "no trade (WAIT)"
         if o.status == "completed":
-            return f"{o.baseline.outcome} · {o.baseline.gross_pips:+.1f} pips"
+            return f"{o.exit_reason} · {o.final.realized:+.2f} point-lots"
         return "still open" if o.status == "open" else "unavailable"
 
     @property
@@ -116,31 +118,33 @@ def _why(decision: Decision) -> str:
 
 
 def build_timeline(now: datetime | None = None, get: Callable = _http_get, log_path: Path = LIVE_LOG,
-                   history: History | None = None) -> Timeline:
+                   history: History | None = None, version: Version | None = None) -> Timeline:
+    """Today's decisions and their ladder outcomes under one rulebook version (None = the active one)."""
+    version = version or current().version
     now = now or datetime.now(CHART_TZ)
     start = day_start(now)
     today = int((now - start) / BAR) + 1
     history = history or fetch_history(now=now, get=get, bars=WINDOW + today + 1)
     candles = [c for c in history.completed if c.opened_at >= start]
-    decisions = [reconstruct(history, c) for c in candles]
+    decisions = [reconstruct(history, c, version) for c in candles]
     entries = [d.candle.closes_at for d in decisions if d.status == EXACT and d.signal is not Signal.WAIT]
     rows1, failure = None, None
     if entries:
         try:
             rows1 = fetch_rows("1", entries[0], now.replace(second=0, microsecond=0), get=get, pause=0)
         except Exception as e:  # noqa: BLE001 — every outcome then says why it is unavailable
-            failure = Outcome("unavailable", f"One-minute history could not be fetched ({e}).")
+            failure = Outcome("unavailable", f"One-minute history could not be fetched ({e}).", version=version)
     logged = answers(log_path)
     rows, open_until, opened_at = [], None, None
     for d in decisions:
         outcome = None
         if d.status == EXACT and d.signal is not Signal.WAIT:
-            outcome = simulate_outcome(history, d, get, rows1) if rows1 is not None else failure
+            outcome = simulate_outcome(history, d, get, rows1, version) if rows1 is not None else failure
         decided = d.candle.closes_at + timedelta(seconds=20)
         is_signal = outcome is not None
         overlaps = opened_at if is_signal and open_until is not None and decided < open_until else None
-        if outcome is not None and overlaps is None and outcome.baseline is not None:
-            opened_at = outcome.baseline.entry_at
-            open_until = outcome.baseline.exit_at if outcome.baseline.resolved else datetime.max.replace(tzinfo=CHART_TZ)
+        if outcome is not None and overlaps is None and outcome.final is not None:
+            opened_at = outcome.entry_at
+            open_until = outcome.exit_at if outcome.resolved else datetime.max.replace(tzinfo=CHART_TZ)
         rows.append(TimelineRow(d.candle, d, _why(d), outcome, overlaps, logged.get(d.candle.opened_at)))
     return Timeline(start, history.fetched_at, rows, history)

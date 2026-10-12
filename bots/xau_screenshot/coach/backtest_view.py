@@ -1,4 +1,5 @@
-"""Backtest Report dashboard for the desktop coach — historical simulation results only.
+"""LEGACY Backtest Report viewer — the stored results of the retired Phase 1 pip strategy (v0), clearly labelled as
+not the current rules. The current rules run in the Ladder Backtest. Historical simulation results only.
 
 Every figure comes from the latest finished report as the backtest wrote it (parsed, never recomputed). One mode is
 shown at a time — Baseline or Pessimistic sensitivity — and never mixed. The complete technical report stays one
@@ -10,6 +11,7 @@ from collections.abc import Callable
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
+from bots.xau_screenshot.backtest.legacy import LEGACY_LABEL
 from bots.xau_screenshot.backtest.report_files import (
     MODES,
     REPORTS_DIR,
@@ -23,12 +25,14 @@ from bots.xau_screenshot.backtest.report_summary import OUTCOME_ROWS, ModeSummar
 from bots.xau_screenshot.backtest.simulate import BASELINE, PESSIMISTIC
 
 MODE_TITLES = {BASELINE: "Baseline", PESSIMISTIC: "Pessimistic sensitivity"}
+PHASE1_NOTE = LEGACY_LABEL
 MODE_NOTES = {BASELINE: "Baseline: a moved stop takes effect from the next 1-minute candle.",
               PESSIMISTIC: "Pessimistic sensitivity: a moved stop is applied inside the 1-minute candle that booked "
                            "the target."}
 WARNINGS = (
     "Gross results: no fees are included unless a fee was supplied when the backtest was run (net pips are then "
-    "shown separately). Pips are price points (1 pip = 0.01), not rupees or INR.",
+    "shown separately). Legacy pips: 1 pip = 0.01 price points in this retired strategy (not the world XAUUSD 0.10, "
+    "not rupees or INR).",
     "One-minute history cannot show the order of events inside a minute: when a stop and a target fall in the same "
     "1-minute candle, the simulation assumes the stop came first.",
     "Historical simulation only. These results describe past data and do not predict future performance.",
@@ -58,7 +62,8 @@ def is_negative(value: str | None) -> bool:
 
 
 class BacktestReportWindow:
-    def __init__(self, root, reports_dir: Path = REPORTS_DIR, ask_save: Callable[..., str] | None = None) -> None:
+    def __init__(self, root, reports_dir: Path = REPORTS_DIR, ask_save: Callable[..., str] | None = None,
+                 on_inspect: Callable | None = None) -> None:
         import tkinter as tk
         from tkinter import filedialog, ttk
 
@@ -68,7 +73,7 @@ class BacktestReportWindow:
         self.latest: Latest | None = None
         self.summaries: dict[str, ModeSummary] = {}
         top = self.top = tk.Toplevel(root)
-        top.title("XAU-USDT Backtest · historical simulation, no live orders")
+        top.title("LEGACY Backtest · retired Phase 1 pip strategy (v0) · not the current rules · no live orders")
         top.geometry(GEOMETRY)
         top.minsize(*MIN_SIZE)
         top.resizable(True, True)
@@ -83,6 +88,8 @@ class BacktestReportWindow:
         sub.pack(fill="x", padx=14, pady=(6, 0))
         tk.Label(sub, text="Historical simulation — no live orders", font=("Segoe UI", 10, "bold"), fg=MUTED,
                  bg=BG).pack(anchor="w")
+        tk.Label(sub, text=PHASE1_NOTE, font=("Segoe UI", 9, "bold"), fg="#7a4a00", bg=WARN_BG, anchor="w",
+                 justify="left", wraplength=940).pack(anchor="w", fill="x")
         self.dates = tk.Label(sub, anchor="w", font=("Segoe UI", 10), fg=INK, bg=BG)
         self.dates.pack(anchor="w")
 
@@ -124,7 +131,7 @@ class BacktestReportWindow:
         trades = tk.Frame(self.views, bg=BG)
         self.views.add(trades, text="Trades (explorer)")
         self.trades_tab = trades
-        self.explorer = TradeExplorerPanel(trades, top, cache_dir=Path(reports_dir).parent)
+        self.explorer = TradeExplorerPanel(trades, top, cache_dir=Path(reports_dir).parent, on_inspect=on_inspect)
         self.load()
 
     # --- layout --------------------------------------------------------------------------------------------------

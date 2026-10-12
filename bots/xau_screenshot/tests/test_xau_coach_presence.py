@@ -20,6 +20,9 @@ from bots.xau_screenshot.rules import evaluate
 from test_xau_coach_auto import at
 from test_xau_coach_desktop import ctx_at
 
+# Recorded fixtures were BUY/SELL under the retired 1.00 room; see conftest.signal_rules.
+pytestmark = pytest.mark.usefixtures("signal_rules")
+
 SCENARIOS = load_scenarios()
 PRESSURE = ("buy now", "sell now", "don't miss", "hurry", "act fast", "quick", "last chance")
 
@@ -91,7 +94,7 @@ def test_senior_rule_2_only_is_a_live_condition():
          ("Buyers controlled the candle, but it still closed below EMA5.",
           "The close has not accepted the bullish side of the 5 EMA yet."), "Rule 3"),
         ("candles_20261008_180217@20261006_0545",
-         ("The bullish rules line up, but the opposing level at 4145.05 is only 55.0 pips from the close.",
+         ("The bullish rules line up, but the opposing level at 4145.05 is only 0.55 points from the close (the rulebook needs 1.00).",
           "Room comes before entry."), "Rule 5"),
         ("candles_20261008_180217@20261007_1615",
          ("The bullish rules line up, but there is no valid structural swing low for the stop.",
@@ -117,7 +120,7 @@ def test_senior_wait_situations_and_watch_agree(sid, senior, watch):
 
 def test_sideways_is_observation_only():
     ctx = scen("candles_20261008_180217@20261006_0600")
-    engine = evaluate(ctx.diagnostics.snapshot.facts, expected_candle=ctx.diagnostics.snapshot.expected_candle)
+    engine = evaluate(ctx.diagnostics.snapshot.facts, min_room=ctx.rules.rules.min_room, expected_candle=ctx.diagnostics.snapshot.expected_candle)
     assert ctx.observation and engine.signal.value == "WAIT" and ctx.evaluation == engine
     assert senior_lines(ctx) == ("Swing highs and lows disagree and the close is inside both; neither side has "
                                  "structural commitment.", "This is observation time, not decision time.")
@@ -133,7 +136,7 @@ def test_presence_text_never_predicts_pressures_or_overrides(sid):
         assert phrase not in text, phrase
     if "observation time" in text:
         assert view.decision == "WAIT"
-    engine = evaluate(ctx.diagnostics.snapshot.facts, expected_candle=ctx.diagnostics.snapshot.expected_candle)
+    engine = evaluate(ctx.diagnostics.snapshot.facts, min_room=ctx.rules.rules.min_room, expected_candle=ctx.diagnostics.snapshot.expected_candle)
     assert view.decision == engine.signal.value
 
 
@@ -145,11 +148,11 @@ def test_seeing_rows_separate_live_from_completed():
     view = build_view(ctx, rule_question(ctx))
     rows = view.seeing
     assert [r.label for r in rows] == ["Control", "Structure", "Price vs EMA", "Close vs EMA", "Room", "SL",
-                                      "Phase / Context"]
+                                      "EMA phase / Context"]
     assert [r.live for r in rows] == [False, False, True, False, False, False, False]
     assert rows[2].value.startswith("ABOVE  (4136.23 vs 4132.56)")
     assert rows[3].value.startswith("ABOVE  (4136.23 vs 4130.73)")
-    assert rows[6].value == "E3 / BREAKOUT ACCEPTANCE"
+    assert rows[6].value == "EMA continuation / BREAKOUT ACCEPTANCE"
     assert view.next_close == "18:15"
 
 
@@ -169,7 +172,7 @@ def test_live_note_carries_the_engine_decision_and_live_row():
     before, after = ctx_at(at(18, 0, 20)), ctx_at(at(18, 2, 17), live=4129.82)
     note = live_note(before, after, at(18, 2, 17))
     assert (note.decision, note.previous_decision) == ("WAIT", "BUY")
-    engine = evaluate(after.diagnostics.snapshot.facts, expected_candle=after.diagnostics.snapshot.expected_candle)
+    engine = evaluate(after.diagnostics.snapshot.facts, min_room=after.rules.rules.min_room, expected_candle=after.diagnostics.snapshot.expected_candle)
     assert note.decision == engine.signal.value
     assert (note.live_value, note.live_ok) == ("BELOW  (4129.82 vs 4130.43)", False)
     assert note.senior_now == senior_lines(after) and note.watch_now == watch_this(after)
@@ -222,7 +225,7 @@ def test_window_live_change_banner_and_toast(root):
     assert win.seeing_rows[2][0].cget("text") == "✓"
     assert win.seeing_rows[2][2].cget("text") == "ABOVE  (4136.23 vs 4132.56)"
     assert [win.seeing_rows[i][2].cget("text") for i in (0, 1, 4, 5)] == [
-        "BUYERS", "TRANSITION (BULLISH)", "YES (152.0 pips)", "4114.64"]
+        "BUYERS", "TRANSITION (BULLISH)", "YES (1.52 points, needs 1.00)", "4114.64"]
     assert win.seeing_rows[3][2].cget("text").startswith("ABOVE  (4136.23 vs 4130.73)")
     assert win.senior.cget("text").startswith("All six rules currently support the bullish side.")
     assert win.watch.cget("text").startswith("Rule 2 — live price 4136.23")

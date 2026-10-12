@@ -219,10 +219,21 @@ def test_levels_outside_96_bar_lookback_are_ignored():
 # --- Pipeline: market data -> facts -> unchanged six-rule engine --------------------
 
 
-def _run(completed: list[Candle], live_offset: str):
+# The synthetic trend's nearest opposing level is ~8.6 points away: below the rulebook's 10.00 room. Pipeline tests
+# that exercise the other five rules use a rule set whose room the trend satisfies (SMALL_ROOM).
+SMALL_ROOM = D("1.00")
+
+
+def _run(completed: list[Candle], live_offset: str, min_room: D = SMALL_ROOM):
     series, now = series_with_forming(completed, live_offset)
     snapshot = build_facts(series, now)
-    return snapshot, evaluate(snapshot.facts, expected_candle=snapshot.expected_candle)
+    return snapshot, evaluate(snapshot.facts, min_room=min_room, expected_candle=snapshot.expected_candle)
+
+
+def test_pipeline_trend_under_the_canonical_room_is_wait():
+    _, result = _run(trend_bars(81), "1", min_room=D("10.00"))
+    assert result.room is RoomStatus.NO and result.room_points < D("10.00")
+    assert result.signal is Signal.WAIT
 
 
 def test_pipeline_bullish_trend_is_buy():
@@ -257,17 +268,17 @@ def _with_last_close(bars: list[Candle], close: str) -> list[Candle]:
     return bars[:-1] + [Candle(last.opened_at, last.open, c + D("0.3"), last.low, c)]
 
 
-def test_pipeline_100_pip_boundary():
+def test_pipeline_room_boundary_is_the_rule_set_minimum_in_points():
     base = trend_bars(81)
     resistance = D("4044.3")
     exact, result = _run(_with_last_close(base, str(resistance - D("1.00"))), "1")
     assert exact.facts.levels.nearest_resistance == float(resistance)
-    assert result.room_pips == D("100")
+    assert result.room_points == D("1.00")
     assert result.room is RoomStatus.YES
     assert result.signal is Signal.BUY
 
     _, short = _run(_with_last_close(base, str(resistance - D("0.99"))), "1")
-    assert short.room_pips == D("99")
+    assert short.room_points == D("0.99")
     assert short.room is RoomStatus.NO
     assert short.signal is Signal.WAIT
 
@@ -319,7 +330,7 @@ def test_recorded_20261008_170505_snapshot(capsys):
         "5 EMA: ABOVE\n"
         "Candle close: ABOVE EMA\n"
         "Structure: LH/LL\n"
-        "100-pip room: NO\n"
+        "Room: NO\n"
         "Structural SL: 4114.64\n"
         "SIGNAL: WAIT"
     )

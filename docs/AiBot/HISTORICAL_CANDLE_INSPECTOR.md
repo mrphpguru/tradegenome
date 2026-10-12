@@ -1,9 +1,21 @@
 # Senior EMA Coach — Historical Candle Inspector
 
-**Status:** Stages 1–4 COMPLETE (2026-10-10).
+**Status:** Stages 1–4 COMPLETE (2026-10-10). **Outcomes moved to the canonical rulebook on 2026-10-11 (Stage 3).**
 **Purpose:** let the trader click a completed candle on the Market Map and see, read-only, what the six-rule engine
-decided there, why, what happened afterwards under the existing backtest trade rules, and what the trader answered in
-the coach at that time. Educational only — it never places, modifies or cancels an order.
+decided there, why, what happened afterwards under the canonical ladder engine and the active rulebook version, and
+what the trader answered in the coach at that time. Educational only — it never places, modifies or cancels an order.
+
+> **Current behaviour (rulebook Stage 3, 2026-10-11).** The decision is reconstructed under the **active rulebook
+> version** (Rule 5 room ≥ 10.00 price points in v1.0), resolved once per inspection, marker set or timeline. "What
+> happened next" — in the Inspector, history mode, the Notes tab and Today's Timeline — is the **canonical ladder
+> engine** (the Trade Simulator's, via `ladder_inputs.run_signal`) with that version's default stop policy and TP2
+> choice: E1/E2/E3 0.30 each, initial stop 10.00, +5.00 → stop reference −5.00, +10.00 → stop reference +5.00, TP2
+> +15.00 Close All, D1 stops never loosen. Results are **point-lots (price points × lots)**, gross, with the exit
+> reason, the event log and the rule set named (`Rule set v1.0 · 4f12017437a9`). A test proves an Inspector outcome is
+> exactly the Trade Simulator's replay of the same signal. EMA-sequence phases are shown as **EMA cross / retest /
+> continuation** (E1/E2/E3 on screen mean ladder entries only). Sections below that mention pips, `simulate_trade`,
+> baseline / pessimistic modes, "−100 / +5 / +15" levels or E1/E2/E3 tags describe the **legacy (pre-2026-10-11)**
+> behaviour and are kept as history.
 
 ---
 
@@ -31,9 +43,10 @@ Each later stage needs its own explicit approval after Stage 1 has been reviewed
   2. Each of the six rules with its result and the existing factual explanation; the final BUY/SELL/WAIT.
   3. Source and reliability of the reconstructed decision; the live coach's logged decision for the same candle
      beside it, with any discrepancy flagged.
-  4. For BUY/SELL only: the simulated outcome under the existing backtest rules (entry, bookings, stop moves, exit,
-     gross pips, MFE/MAE, ambiguity), or an explicit open / unavailable status. For WAIT: the blocking rules, no
-     outcome.
+  4. For BUY/SELL only: the simulated outcome under the canonical ladder engine and the active rulebook version
+     (entries, bookings, each stop move or kept stop with both candidate levels, exit reason, realized / unrealized
+     point-lots, ambiguity, rule set), or an explicit open / unavailable status. For WAIT: the blocking rules, no
+     outcome. *(Legacy, before 2026-10-11: the Phase 1 pip strategy — gross pips, MFE/MAE, baseline + pessimistic.)*
   5. The trader's recorded answer from `attempts.jsonl` (read-only), or "no recorded answer".
 
 ## 3. Historical replay and data integrity
@@ -51,13 +64,16 @@ Each later stage needs its own explicit approval after Stage 1 has been reviewed
   beside the replay and any difference is flagged.
 - **Unavailable instead of approximate:** fewer than 299 candles behind the selected one, a gap, an inconsistent or
   conflicting candle in the window, or no next-candle open → the decision is shown as unavailable with the reason.
-- **Outcome data:** one-minute candles are fetched (read-only) only for BUY/SELL inspections, from the entry to now.
-  They are validated (alignment, duplicates, OHLC, gaps) and checked against the 15-minute candles; only minutes of
-  15-minute candles that match exactly are used. Unverifiable minutes end the simulation as "open / unknown" or
-  "data gap", never as a result.
-- **Simulator:** the existing `simulate_trade` with its locked rules and the baseline policy (pessimistic
-  sensitivity shown as one separate line). All outcomes are labelled historical simulations; same-minute stop/target
-  ambiguity is disclosed.
+- **Outcome data:** one-minute candles are fetched (read-only, the Inspector's own request — never the backtest
+  cache) only for BUY/SELL inspections, from the entry to min(now, entry + the rule set's 14-day window). They are
+  validated (alignment, duplicates, OHLC, gaps) and checked against the 15-minute candles; only minutes inside
+  15-minute candles that match exactly are used, and only candles closed by the end of the window. Unverifiable
+  minutes end the simulation as "data gap" (unavailable) and a still-running trade as "open — result not known yet",
+  never as a result.
+- **Simulator:** the canonical ladder engine (`backtest/ladder.py` through `ladder_inputs.run_signal`) under the
+  active rulebook version; adverse-first order inside a minute, a moved stop from the next minute, same-minute
+  ambiguity disclosed. *(Legacy, before 2026-10-11: `simulate_trade`, the Phase 1 pip rules, baseline with a
+  pessimistic sensitivity line.)*
 
 ## 4. Approved UI decisions
 
@@ -75,7 +91,8 @@ Each later stage needs its own explicit approval after Stage 1 has been reviewed
 3. No future information: changing later candles cannot change the inspection; swing confirmation timing holds.
 4. Missing or insufficient history is reported explicitly.
 5. BUY, SELL and WAIT inspections show the right sections.
-6. Outcomes come from the existing simulator with unchanged assumptions.
+6. Outcomes come from the canonical ladder engine under the pinned rulebook version and equal the Trade Simulator's
+   replay of the same signal (`test_buy_outcome_is_the_trade_simulator_replay`).
 7. Matching live records are shown accurately; a missing record is stated.
 8. Inspecting never changes the live decision, question flow or learning log; the cockpit and Market Map stay intact.
 
@@ -92,7 +109,7 @@ thread performs the two read-only requests so the window never freezes.
 - **Toggle:** *Show past signals* checkbox in the MARKET MAP heading row. Off by default, not persisted. Off removes
   only the markers; candles, EMA5, swings, levels, the live marker, CURRENT BATTLE and the inspector are untouched.
 - **Markers:** ▲ BUY (green) below the candle's low, ▼ SELL (red) above its high, offset past the swing triangles
-  and E1/E2/E3 tags, clamped inside the plot, and never wider than their candle's slot (so a click always selects
+  and the EMA-path tags (cross / retest / cont.; E1/E2/E3 before 2026-10-11), clamped inside the plot, and never wider than their candle's slot (so a click always selects
   that candle). WAIT candles never get a marker.
 - **Mapping:** every chart candle is matched to the Stage 1 history by open time, and its OHLC must equal the chart's
   candle; then the Stage 1 `reconstruct` (existing engine, 299-candle window, no look-ahead) decides the marker.
@@ -120,7 +137,8 @@ thread performs the two read-only requests so the window never freezes.
 - **Where:** *Today* button in the cockpit title bar → separate window (the cockpit is unchanged).
 - **Rows:** every completed 15-minute candle since 00:00 chart time, newest first: candle (close time and span),
   replayed decision, why (the engine's failing rules, or "all six rules hold"), what happened next (BUY/SELL
-  simulated with the backtest rules; WAIT "no trade"), and the trader's logged answer (rule ✓/✗, decision).
+  through the canonical ladder engine under the active rulebook version, shown as exit reason · point-lots; WAIT
+  "no trade"), and the trader's logged answer (rule ✓/✗, decision). One rule set for the whole timeline.
 - **Data:** one read-only history request covering the day plus the 299-candle window (≤ 396 candles) and one
   1-minute request shared by all of the day's signals — outcomes are identical to simulating each signal alone
   (tested). Candles without a full window are shown as n/a with the reason; nothing is approximated.
@@ -130,7 +148,12 @@ thread performs the two read-only requests so the window never freezes.
   timeline's day history so morning candles are reconstructable too.
 - **Tests:** `tests/test_xau_timeline.py` (12).
 
-## 9. Stage 4 — Backtest trade explorer (as built, 2026-10-10)
+## 9. Stage 4 — Backtest trade explorer (as built, 2026-10-10) — LEGACY
+
+> Since 2026-10-11 this explorer belongs to the **Legacy Backtest** window: it browses the stored reports of the
+> retired Phase 1 pip strategy (v0) and is labelled "LEGACY … not the current rules". Its pips, levels and modes below
+> are that legacy strategy's. Current-rule trades are browsed in the Ladder Backtest window (Trades tab → open in the
+> Trade Simulator).
 
 - **Where:** a *Trades (explorer)* tab in the Backtest dashboard; it follows the dashboard's mode selector, so
   Baseline and Pessimistic trades are never mixed.
@@ -142,3 +165,43 @@ thread performs the two read-only requests so the window never freezes.
 - **Inspect signal candle:** opens the Stage 1 Candle Inspector with a read-only history as of a few hours after the
   signal.
 - **Tests:** `tests/test_xau_trade_explorer.py` (11).
+
+---
+
+## 10. History mode in the cockpit (2026-10-10, replaces the separate inspector window)
+
+Owner feedback: no separate pop-up for historical inspection. Clicking a candle (or a past-signal marker) now shows
+that candle **in the cockpit itself**, and the trader can step through history one candle at a time.
+
+- **Navigation row** above the header: ◀ Previous · Next ▶ · ● Live · *Go to close* `YYYY-MM-DD HH:MM` (the
+  candle's close time, chart time; `HH:MM` = today; rounded down to a 15-minute close) · mode label LIVE /
+  HISTORY. ← / → keys step too (not while typing in a box).
+- **History view:** the whole cockpit analysis (decision, Market State, WATCH THIS, rules grid, CANDLE, SENIOR,
+  Entry Location, EMA Journey, What changed) is the Stage 1 replay of that candle, rendered by the cockpit's own
+  code. The Market Map and CURRENT BATTLE end at that candle (no future candles); their "LIVE" label reads
+  "NEXT OPEN" (the replay's live price). An amber "HISTORICAL · … replayed, not live" header marks the mode.
+- **The LIVE NOW strip becomes "What happened next"** (ladder simulation under the active rule set: exit reason ·
+  point-lots · exit time) and "Your answer then" (logged rule, decision, and whether the live coach's logged decision
+  matches the replay). The Notes tab holds the compact simulation detail (fills, bookings, stop moves, exit, ambiguity,
+  rule set, data checks, source). *(Legacy, before 2026-10-11: gross pips and a pessimistic sensitivity line.)*
+- **Live always wins:** a new completed live candle returns to LIVE with its usual popup and beep; a live check that
+  arrives while browsing still shows its corner notification and is applied when LIVE is shown again. The question
+  bar at the bottom stays the live question in both modes, so the coaching flow is unchanged.
+- **Data:** `coach/history_mode.py` `HistorySession` — one read-only history request reaching two days past the
+  target (never past now) is reused while stepping; loads run off the Tk thread; an unreconstructable candle shows
+  "UNAVAILABLE" with the reason.
+- **Today's Timeline** rows and the Backtest **Trades** tab's *Inspect signal candle* now open the candle in the
+  cockpit's history mode (the Inspector window remains only as a fallback when the Backtest window runs on its own).
+- **Layout:** the detail tabs have a fixed height (108 px; the tallest EMA Journey is 107 px) so a long tab can never
+  push the cockpit past 900 px; the decision banner is 20 pt. Measured worst case 898 px.
+- **Tests:** `tests/test_xau_history_mode.py` (13).
+
+### Auto-play (2026-10-10)
+
+- **▶ Play / ■ Stop** in the navigation row with a speed choice (1 s, 2 s, 5 s per candle; default 2 s). Available
+  in history mode: go to a candle (map click, ◀ Previous or Go to), then Play.
+- Steps forward one candle at a time; the next step is scheduled only after the current candle has been shown, so a
+  slow request never skips a candle. The mode label reads "PLAYING — not live".
+- Stops on: Stop; reaching the newest completed candle (returns to LIVE); any manual navigation (◀, ▶, ● Live, Go to,
+  map click, timeline or trade jump); a new live candle (shown live with its popup); a history error.
+- Tests: 5 more in `tests/test_xau_history_mode.py` (18 in total).

@@ -213,17 +213,15 @@ def test_clicking_a_marker_opens_the_inspector_for_its_candle(root, world, tmp_p
         def show_candle(self, candle, wait=False, history=None):
             shown.append(candle)
 
-    win.inspector_factory = Fake
+    win.go_to = lambda opened_at, history=None, wait=False: shown.append(opened_at)
     win.signals_toggle.invoke()
     wait_for(root, win)
     i, _ = next(iter(drawn(win).items()))
     item = win.map_canvas.find_withtag(f"past_signal:{i}")[0]
     xs = win.map_canvas.coords(item)[0::2]
     win._on_map_click(type("E", (), {"x": sum(xs) / len(xs), "y": 50})())
-    assert shown[-1] == win._chart.candles[i]
-    box = win.map_canvas.find_withtag("inspect_highlight")
-    assert len(box) == 1 and win.map_canvas.coords(box[0]) == pytest.approx(list(candle_box(win._chart, MAP_W, MAP_H, i)))
-    assert win.map_canvas.find_withtag("past_signal")  # selection does not remove the markers
+    assert shown[-1] == win._chart.candles[i].opened_at  # the marker's candle opens in history mode
+    assert win.map_canvas.find_withtag("past_signal")  # clicking does not remove the markers
 
 
 def test_live_update_keeps_markers_and_live_decision(root, world, tmp_path):

@@ -28,6 +28,9 @@ from bots.xau_screenshot.rules import evaluate
 from test_xau_coach_auto import World, at, market_as_of
 from test_xau_coach_desktop import ctx_at
 
+# Recorded fixtures were BUY/SELL under the retired 1.00 room; see conftest.signal_rules.
+pytestmark = pytest.mark.usefixtures("signal_rules")
+
 SCENARIOS = load_scenarios()
 LONG_GRADE = Grade(0, [], ["Rule question"], ["You said Rule 5. Failing now: Rule 1 (Market control): market control "
                                               "is UNCLEAR; Rule 4 (Structure): structure is TRANSITION with no direction."],
@@ -39,7 +42,7 @@ def all_ctx():
 
 
 def engine(ctx):
-    return evaluate(ctx.diagnostics.snapshot.facts, expected_candle=ctx.diagnostics.snapshot.expected_candle)
+    return evaluate(ctx.diagnostics.snapshot.facts, min_room=ctx.rules.rules.min_room, expected_candle=ctx.diagnostics.snapshot.expected_candle)
 
 
 @pytest.fixture
@@ -99,7 +102,7 @@ def test_rules_grid_is_in_rule_order(root):
     assert numbers == ["1", "2", "3", "4", "5", "6"]
     labels = [win.seeing_rows[i][1].cget("text") for i in (0, 2, 3, 1, 4, 5)]
     assert labels == ["Control", "LIVE  Price vs EMA", "Close vs EMA", "Structure", "Room", "SL"]
-    assert win.seeing_rows[6][1].cget("text") == "Phase / Context"
+    assert win.seeing_rows[6][1].cget("text") == "EMA phase / Context"
 
 
 # --- K2 · BUY/SELL/WAIT and the six rules unchanged -------------------------------------------------------------------
@@ -196,7 +199,7 @@ def test_entry_card_labels_its_live_values_with_the_analysis_time(root):
     win = CoachWindow(root, DesktopBridge())
     buy = ctx_at(at(18, 0, 20))
     win.handle("candle", build_view(buy, rule_question(buy)))
-    assert win.entry.cget("text").startswith("ENTRY LOCATION · E3 at 17:45")
+    assert win.entry.cget("text").startswith("ENTRY LOCATION · continuation at 17:45")
     assert win.entry_note.winfo_manager()
     assert win.entry_note.cget("text") == ("Live values in this card are from the analysis at 18:00:20; "
                                            "live checks update LIVE NOW.")

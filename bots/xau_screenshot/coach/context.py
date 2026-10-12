@@ -6,12 +6,21 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from decimal import Decimal
 from enum import StrEnum
 
-from bots.xau_screenshot.config import DEFAULT_PIP_SIZE, EMA_LENGTH, EMA_MIN_BARS
-from bots.xau_screenshot.market_data.candles import BAR, Candle, CandleSeries, ema
+from bots.xau_screenshot.rulebook.store import BUILTIN, Version
+from bots.xau_screenshot.market_data.candles import BAR, Candle, CandleSeries
 from bots.xau_screenshot.market_data.diagnostics import MarketDiagnostics, build_diagnostics
+from bots.xau_screenshot.market_data.ema_phases import (  # noqa: F401 — re-exported
+    E2_TOLERANCE,
+    E2_WINDOW_BARS,
+    Phase,
+    PhaseMark,
+    PhaseSequence,
+    _side,
+    ema_by_index,
+    phase_timeline,
+)
 from bots.xau_screenshot.models import (
     Direction,
     EmaPosition,
@@ -22,8 +31,6 @@ from bots.xau_screenshot.models import (
     StructureState,
     TransitionDirection,
 )
-
-E2_WINDOW_BARS = 6
 
 
 def completed_label(candle: Candle, with_date: bool = False) -> str:
@@ -40,14 +47,11 @@ def completed_label(candle: Candle, with_date: bool = False) -> str:
 def next_close(candle: Candle) -> datetime:
     """Close time of the candle that follows a completed candle (the next one the coach will process)."""
     return candle.closes_at + BAR
-E2_TOLERANCE = 20 * DEFAULT_PIP_SIZE
 
 
-class Phase(StrEnum):
-    NONE = "NONE"
-    E1 = "E1"
-    E2 = "E2"
-    E3 = "E3"
+# D4: the EMA-sequence phases are context labels, shown as these names (the codes E1/E2/E3 stay internal and in the
+# learning log). E1/E2/E3 on screen mean the ladder entries only.
+EMA_LABEL = {"E1": "EMA cross", "E2": "EMA retest", "E3": "EMA continuation", "NONE": "no EMA phase"}
 
 
 class StructureContext(StrEnum):
@@ -57,71 +61,6 @@ class StructureContext(StrEnum):
     BREAKDOWN_ATTEMPT = "BREAKDOWN ATTEMPT"
     INSIDE_STRUCTURE = "INSIDE STRUCTURE"
     UNKNOWN = "UNKNOWN"
-
-
-@dataclass(frozen=True)
-class PhaseMark:
-    phase: Phase
-    direction: Direction
-    index: int
-
-
-@dataclass(frozen=True)
-class PhaseSequence:
-    """The current EMA sequence: the latest E1 and, if they followed, its E2 and E3."""
-
-    direction: Direction
-    e1: int
-    e2: int | None
-    e3: int | None
-
-
-def ema_by_index(candles: list[Candle]) -> list[Decimal | None]:
-    values = ema([c.close for c in candles])
-    lead = EMA_LENGTH - 1
-    return [None] * min(lead, len(candles)) + values
-
-
-def _side(close: Decimal, ema_value: Decimal | None) -> Direction | None:
-    if ema_value is None or close == ema_value:
-        return None
-    return Direction.BULLISH if close > ema_value else Direction.BEARISH
-
-
-def phase_timeline(candles: list[Candle]) -> tuple[list[PhaseMark | None], PhaseSequence | None]:
-    """One forward pass; the mark at index i depends only on candles[0..i]."""
-    emas = ema_by_index(candles)
-    marks: list[PhaseMark | None] = [None] * len(candles)
-    seq: PhaseSequence | None = None
-    first = max(EMA_MIN_BARS - 1, 1)
-
-    for i in range(first, len(candles)):
-        candle, value = candles[i], emas[i]
-        prev_side = _side(candles[i - 1].close, emas[i - 1])
-        side = _side(candle.close, value)
-
-        if prev_side is not None and side is not None and side is not prev_side:
-            seq = PhaseSequence(side, i, None, None)
-            marks[i] = PhaseMark(Phase.E1, side, i)
-            continue
-        if seq is None or value is None:
-            continue
-
-        bullish = seq.direction is Direction.BULLISH
-        if seq.e2 is None:
-            if i - seq.e1 <= E2_WINDOW_BARS:
-                touched = candle.low <= value + E2_TOLERANCE if bullish else candle.high >= value - E2_TOLERANCE
-                held = candle.close > value if bullish else candle.close < value
-                if touched and held:
-                    seq = PhaseSequence(seq.direction, seq.e1, i, None)
-                    marks[i] = PhaseMark(Phase.E2, seq.direction, i)
-        elif seq.e3 is None:
-            e2_candle = candles[seq.e2]
-            if (bullish and candle.close > e2_candle.high) or (not bullish and candle.close < e2_candle.low):
-                seq = PhaseSequence(seq.direction, seq.e1, seq.e2, i)
-                marks[i] = PhaseMark(Phase.E3, seq.direction, i)
-
-    return marks, seq
 
 
 def structure_context(d: MarketDiagnostics) -> StructureContext:
@@ -144,7 +83,7 @@ RULE_NAMES = {
     2: "Live price vs 5 EMA",
     3: "Completed close vs 5 EMA",
     4: "Structure",
-    5: "100-pip room",
+    5: "Room",
     6: "Structural SL",
 }
 
@@ -181,7 +120,7 @@ def rule_failures(e: RuleEvaluation) -> list[tuple[int, str]]:
         label = e.structure.value + (f"/{e.transition_direction.value}" if e.structure is StructureState.TRANSITION else "")
         failures.append((4, f"structure does not support the {side.value.lower()} side ({label})"))
     if e.room is not RoomStatus.YES:
-        failures.append((5, f"100-pip room is {e.room.value}"))
+        failures.append((5, f"room is {e.room.value}"))
     if e.structural_sl is None:
         failures.append((6, "no valid structural SL"))
     return failures
@@ -253,6 +192,7 @@ class CoachContext:
     marks: tuple[PhaseMark | None, ...] | None = None  # the existing phase_timeline marks (for the EMA journey view)
     previous: MarketDiagnostics | None = None  # the previous completed candle's existing evaluation (candle psychology)
     as_of: datetime | None = None  # when these candles were fetched (the analysis or live-check time)
+    rules: Version = BUILTIN  # the rulebook version this context was evaluated with (Rule 5 room)
 
     @property
     def evaluation(self) -> RuleEvaluation:
@@ -292,8 +232,15 @@ def _changes(current: MarketDiagnostics, previous: MarketDiagnostics | None, cur
     return lines or ["No change in control, close vs 5 EMA, structure or break context."]
 
 
-def build_context(series: CandleSeries, now: datetime) -> CoachContext:
-    d = build_diagnostics(series, now)
+def build_context(series: CandleSeries, now: datetime, rules: Version | None = None) -> CoachContext:
+    """`rules`: the rulebook version to evaluate with; None = the active version (callers that coach or replay a run
+    pass it explicitly, so a whole run uses one version)."""
+    if rules is None:
+        from bots.xau_screenshot.rulebook import current
+
+        rules = current().version
+    min_room = rules.rules.min_room
+    d = build_diagnostics(series, now, min_room=min_room)
     completed = series.completed
     marks, seq = phase_timeline(completed)
     phase = marks[-1].phase if completed and marks[-1] is not None else Phase.NONE
@@ -309,7 +256,7 @@ def build_context(series: CandleSeries, now: datetime) -> CoachContext:
     previous = None
     prev_ctx = None
     if len(completed) >= 2:
-        previous = build_diagnostics(CandleSeries(completed[:-1], None), completed[-1].opened_at)
+        previous = build_diagnostics(CandleSeries(completed[:-1], None), completed[-1].opened_at, min_room=min_room)
         prev_ctx = structure_context(previous)
     ctx = structure_context(d)
 
@@ -326,4 +273,5 @@ def build_context(series: CandleSeries, now: datetime) -> CoachContext:
         marks=tuple(marks),
         previous=previous,
         as_of=now,
+        rules=rules,
     )

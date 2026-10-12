@@ -413,10 +413,11 @@ def test_report_window_fits_and_does_not_touch_the_cockpit(root, reports, monkey
     import bots.xau_screenshot.coach.backtest_view as view
 
     monkeypatch.setattr(view, "REPORTS_DIR", reports)
-    monkeypatch.setattr(view.BacktestReportWindow.__init__, "__defaults__", (reports, lambda **kw: str(tmp_path / "t.csv")))
+    monkeypatch.setattr(view.BacktestReportWindow.__init__, "__defaults__",
+                        (reports, lambda **kw: str(tmp_path / "t.csv"), None))
     win = CoachWindow(root, DesktopBridge())
     ctx = ctx_at(at(18, 0, 20))
-    engine = evaluate(ctx.diagnostics.snapshot.facts, expected_candle=ctx.diagnostics.snapshot.expected_candle)
+    engine = evaluate(ctx.diagnostics.snapshot.facts, min_room=ctx.rules.rules.min_room, expected_candle=ctx.diagnostics.snapshot.expected_candle)
     win.handle("candle", build_view(ctx, rule_question(ctx)))
     root.update_idletasks()
     height, decision, header = root.winfo_reqheight(), win.decision.cget("text"), win.header.cget("text")
@@ -455,4 +456,4 @@ def test_coach_shortcuts_stay_out_of_the_report_window(root, reports):
 
 def test_title_bar_has_the_backtest_button(root):
     win = CoachWindow(root, DesktopBridge())
-    assert win.backtest_button.cget("text") == "Backtest" and win.backtest_button.master is win.copy_button.master
+    assert win.backtest_button.cget("text") == "Legacy Backtest" and win.backtest_button.master is win.copy_button.master

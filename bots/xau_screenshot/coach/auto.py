@@ -30,6 +30,7 @@ from bots.xau_screenshot.live_check import DEFAULT_CLOSE_DELAY_SECONDS, next_eva
 from bots.xau_screenshot.market_data.candles import CandleSeries, parse_candles, split_forming
 from bots.xau_screenshot.market_data.coindcx_client import CandleResponse, MarketDataError
 from bots.xau_screenshot.models import EmaPosition, Signal
+from bots.xau_screenshot.rulebook import RulebookStore, Version, current
 from bots.xau_screenshot.rules import expected_completed_candle_open
 
 STATE_PATH = REPO_ROOT / "storage" / "bot-coach" / "auto_state.json"
@@ -46,6 +47,15 @@ class AutoOptions:
     close_delay: int = DEFAULT_CLOSE_DELAY_SECONDS
     state_path: Path = STATE_PATH
     log_path: Path = LOG_PATH
+    rules_dir: Path | None = None  # the rulebook store (default storage/bot-rules); read for every coached candle
+
+
+def active_version(opts: AutoOptions, ui=None) -> Version:
+    """The active rulebook version; an unusable saved pointer is reported (the built-in v1.0 is then used)."""
+    active = current(RulebookStore(opts.rules_dir))
+    if active.warning and ui is not None:
+        ui.message(f"Rulebook: {active.warning}")
+    return active.version
 
 
 def load_last_processed(path: Path) -> datetime | None:
@@ -150,7 +160,7 @@ def _live_check(ctx: CoachContext, expected: datetime, ui: Presenter, fetch) -> 
     if not series.completed or series.completed[-1].opened_at != expected:
         ui.message("Live check skipped: a newer candle has closed; it is handled next.")
         return None
-    after = build_context(series, fetched_at)
+    after = build_context(series, fetched_at, ctx.rules)  # the same rule set as the candle being coached
     ui.show_live(ctx, after, fetched_at)
     return after
 
@@ -215,6 +225,24 @@ def _coach_candle(ctx: CoachContext, expected: datetime, opts: AutoOptions, ui: 
         )
 
 
+def _show_already_coached(expected: datetime, target: datetime, ui: Presenter, fetch,
+                          opts: AutoOptions) -> None:
+    """Startup review of the newest completed candle when it was already coached: shown with no question, nothing
+    graded or logged, auto_state unchanged — so the coach is useful while the next candle forms."""
+    try:
+        series, fetched_at = _fetch_series(fetch)
+    except (MarketDataError, OSError, ValueError, KeyError) as e:
+        ui.message(f"Market data unavailable ({e}); waiting for the next close at {target:%H:%M}.")
+        return
+    if not series.completed or series.completed[-1].opened_at != expected:
+        ui.message(f"Waiting for the next close at {target:%H:%M}.")
+        return
+    ctx = build_context(series, fetched_at, active_version(opts, ui))
+    ui.show_candle(ctx, None)
+    ui.message(f"Candle {completed_label(ctx.diagnostics.latest)} was already coached — shown again for review "
+               f"(no question, nothing logged). Next candle is coached at {target:%H:%M}.")
+
+
 def run_auto(
     opts: AutoOptions,
     fetch: Callable[[], CandleResponse],
@@ -229,17 +257,21 @@ def run_auto(
     last = load_last_processed(opts.state_path)
     processed = 0
     stale_tries = 0
+    startup = True  # the first pass only: a restart inside an already-coached candle
     ui.message("XAU coach auto: one analysis per completed 15m candle. Read-only, no orders. Ctrl+C to stop.")
 
     while True:
         now = clock()
         expected = expected_completed_candle_open(now)
+        first, startup = startup, False
 
         if last is not None and expected <= last:
             if opts.once:
                 ui.message(f"Candle {expected:%H:%M} already processed.")
                 return 0
             target = next_evaluation_time(now, opts.close_delay)
+            if first and expected == last:  # a restart inside a coached candle: show it, don't re-coach it
+                _show_already_coached(expected, target, ui, fetch, opts)
             sleep((target - now).total_seconds())
             continue
 
@@ -266,7 +298,8 @@ def run_auto(
         last = expected
         save_last_processed(opts.state_path, expected)
         if latest == expected:
-            _coach_candle(build_context(series, fetched_at), expected, opts, ui, fetch, sleep, clock)
+            _coach_candle(build_context(series, fetched_at, active_version(opts, ui)), expected, opts, ui, fetch,
+                          sleep, clock)
             processed += 1
         if opts.once or (max_candles is not None and processed >= max_candles):
             return 0

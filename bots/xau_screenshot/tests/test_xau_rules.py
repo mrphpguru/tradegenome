@@ -67,7 +67,7 @@ def test_2_strong_bearish_setup_is_sell():
 def test_3_bullish_without_room_is_wait():
     result = evaluate(facts(load("bullish_no_room")))
     assert result.room is RoomStatus.NO
-    assert result.room_pips == Decimal("50")
+    assert result.room_points == Decimal("0.50")
     assert result.structural_sl == Decimal("4119.4")
     assert result.signal is Signal.WAIT
 
@@ -166,17 +166,17 @@ def test_close_equal_to_ema_is_unclear():
 # --- Room and SL ------------------------------------------------------------
 
 
-def test_room_uses_completed_close_and_pip_size():
-    result = evaluate(with_changes("bullish_strong", levels__nearest_resistance=4131.50))
-    assert result.room_pips == Decimal("100")
+def test_room_uses_completed_close_and_price_points():
+    result = evaluate(with_changes("bullish_strong", levels__nearest_resistance=4140.50))
+    assert result.room_points == Decimal("10.00")
     assert result.room is RoomStatus.YES
-    just_short = evaluate(with_changes("bullish_strong", levels__nearest_resistance=4131.49))
+    just_short = evaluate(with_changes("bullish_strong", levels__nearest_resistance=4140.49))
     assert just_short.room is RoomStatus.NO
 
 
-def test_room_respects_configured_pip_size():
-    result = evaluate(facts(load("bullish_strong")), pip_size=Decimal("1"))
-    assert result.room_pips == Decimal("16.5")
+def test_room_respects_the_rule_set_minimum():
+    result = evaluate(facts(load("bullish_strong")), min_room=Decimal("20.00"))
+    assert result.room_points == Decimal("16.5")
     assert result.room is RoomStatus.NO
     assert result.signal is Signal.WAIT
 

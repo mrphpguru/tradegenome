@@ -11,7 +11,7 @@ from decimal import ROUND_DOWN, Decimal
 
 from bots.xau_screenshot.coach.context import CoachContext, ema_by_index
 from bots.xau_screenshot.coach.journey import OBSERVED, build_journey
-from bots.xau_screenshot.config import DEFAULT_MIN_ROOM_PIPS, DEFAULT_PIP_SIZE, LEVEL_LOOKBACK_BARS
+from bots.xau_screenshot.config import LEVEL_LOOKBACK_BARS
 from bots.xau_screenshot.market_data.candles import Candle
 from bots.xau_screenshot.models import Direction, LevelStatus, RoomReason, StructureState
 
@@ -63,7 +63,7 @@ class MarketMap:
     levels: tuple[ChartLevel, ...]
     structure_label: str
     room_label: str
-    journey_marks: tuple[tuple[str, datetime], ...] = ()  # (E1/E2/E3, candle) of the current journey only
+    journey_marks: tuple[tuple[str, datetime], ...] = ()  # (code E1/E2/E3, candle) of the current journey only
     e2_ring: tuple[datetime, Decimal] | None = None  # engine EMA5 at the E2 candle
     e3_ref: tuple[datetime, Decimal] | None = None  # E2 high (bullish) / low (bearish): explanatory only
     journey_bullish: bool = True
@@ -93,13 +93,13 @@ def _room(ctx: CoachContext) -> tuple[str, list[ChartLevel]]:
     if d.room_level is not None:
         levels.append(ChartLevel("opposing", d.room_level, f"{name.capitalize()} {_p(d.room_level)}"))
     if d.room_close is not None:
-        step = DEFAULT_MIN_ROOM_PIPS * DEFAULT_PIP_SIZE
+        step = ctx.rules.rules.min_room
         ref = d.room_close + step if bullish else d.room_close - step
-        levels.append(ChartLevel("room_ref", ref, f"100-pip mark {_p(ref)}"))
+        levels.append(ChartLevel("room_ref", ref, f"{_p(step)}-point room mark {_p(ref)}"))
 
-    if e.room_reason is RoomReason.OPPOSING_LEVEL and e.room_pips is not None:
-        label = (f"Room {e.room.value}: {_p(e.room_pips)} pips from close {_p(d.room_close)} to {name} "
-                 f"{_p(d.room_level)} (needs 100)")
+    if e.room_reason is RoomReason.OPPOSING_LEVEL and e.room_points is not None:
+        label = (f"Room {e.room.value}: {_p(e.room_points)} points from close {_p(d.room_close)} to {name} "
+                 f"{_p(d.room_level)} (needs {_p(ctx.rules.rules.min_room)})")
     elif e.room_reason in (RoomReason.BREAKOUT_NO_RESISTANCE, RoomReason.BREAKDOWN_NO_SUPPORT):
         label = f"Room {e.room.value}: no confirmed {name} in the last {LEVEL_LOOKBACK_BARS} bars"
     else:
@@ -139,10 +139,10 @@ def build_market_map(ctx: CoachContext, visible: int = VISIBLE_CANDLES) -> Marke
         levels.append(ChartLevel("live", snap.live_price, f"LIVE {snap.live_price}"))
 
     journey = build_journey(ctx)
-    journey_marks = tuple((s.label, s.opened_at) for s in journey.steps if s.status == OBSERVED) if journey else ()
+    journey_marks = tuple((s.code, s.opened_at) for s in journey.steps if s.status == OBSERVED) if journey else ()
     if journey is not None and journey.e2_ref is not None and journey.e2_ref[0] >= completed[first].opened_at:
-        name = "E2 high" if journey.direction is Direction.BULLISH else "E2 low"
-        levels.append(ChartLevel("e3_ref", journey.e2_ref[1], f"{name} {_p(journey.e2_ref[1])} (E3 ref)"))
+        name = "retest high" if journey.direction is Direction.BULLISH else "retest low"
+        levels.append(ChartLevel("e3_ref", journey.e2_ref[1], f"{name} {_p(journey.e2_ref[1])} (continuation ref)"))
 
     return MarketMap(
         candles=tuple(completed[first:]),
@@ -215,6 +215,9 @@ def _spread(ys: list[float], gap: float = 13.0) -> list[float]:
     return out
 
 
+MAP_TAG = {"E1": "cross", "E2": "retest", "E3": "cont."}  # D4: EMA-path marks, never "E1/E2/E3" on the chart
+
+
 def _draw_journey(canvas, chart: MarketMap, x, y, frame: Frame) -> None:
     """Current journey only, completed candles only (the forming bar is never marked)."""
     index = {c.opened_at: i for i, c in enumerate(chart.candles)}
@@ -225,7 +228,8 @@ def _draw_journey(canvas, chart: MarketMap, x, y, frame: Frame) -> None:
             continue
         c = chart.candles[i]
         ty = y(c.low) + 10 if chart.journey_bullish else y(c.high) - 10
-        canvas.create_text(x(i), ty, text=label, fill=colour, font=("Segoe UI", 7, "bold"), tags=("journey_tag", f"journey:{label}"))
+        canvas.create_text(x(i), ty, text=MAP_TAG.get(label, label), fill=colour, font=("Segoe UI", 7, "bold"),
+                           tags=("journey_tag", f"journey:{label}"))
     if chart.e2_ring is not None and chart.e2_ring[0] in index and chart.e2_ring[1] is not None:
         rx, ry = x(index[chart.e2_ring[0]]), y(chart.e2_ring[1])
         canvas.create_oval(rx - 5, ry - 5, rx + 5, ry + 5, outline=colour, width=2, tags=("e2_ring",))

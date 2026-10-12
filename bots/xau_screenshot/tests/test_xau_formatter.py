@@ -17,7 +17,7 @@ def test_buy_output_format():
         "5 EMA: ABOVE\n"
         "Candle close: ABOVE EMA\n"
         "Structure: HH/HL\n"
-        "100-pip room: YES\n"
+        "Room: YES\n"
         "Structural SL: 4119.40\n"
         "SIGNAL: BUY"
     )
@@ -29,7 +29,7 @@ def test_sell_output_format():
         "5 EMA: BELOW\n"
         "Candle close: BELOW EMA\n"
         "Structure: LH/LL\n"
-        "100-pip room: YES\n"
+        "Room: YES\n"
         "Structural SL: 4136.49\n"
         "SIGNAL: SELL"
     )
@@ -41,7 +41,7 @@ def test_unclear_output_format():
         "5 EMA: UNCLEAR\n"
         "Candle close: UNCLEAR\n"
         "Structure: UNCLEAR\n"
-        "100-pip room: UNCLEAR\n"
+        "Room: UNCLEAR\n"
         "Structural SL: UNCLEAR\n"
         "SIGNAL: WAIT"
     )
