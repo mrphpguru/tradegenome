@@ -8,6 +8,9 @@
     python -m bots.xau_screenshot.backtest.experiment_cli plan5      # plan v5: exit changes on c_ladder
     python -m bots.xau_screenshot.backtest.experiment_cli structure-lag --case <coindcx.json>
                                                                      # exploratory diagnostic, not a candidate
+    python -m bots.xau_screenshot.backtest.experiment_cli rule5-room --case <history.json>
+                                                                     # exploratory diagnostic, not a candidate
+    python -m bots.xau_screenshot.backtest.experiment_cli timeframe  # exploratory diagnostic, not a candidate
 
 Nothing here can evaluate the sealed holdout. Every attempted run is appended to the registry, including failures.
 """
@@ -270,15 +273,23 @@ def write_screening(folder: Path, results: list[X.Metrics], verdicts: dict, fail
 
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="experiment_cli", description=__doc__.split("\n\n")[0])
-    ap.add_argument("command", choices=("baseline", "screen", "batch2", "plan3", "plan4", "plan5", "structure-lag"))
+    ap.add_argument("command", choices=("baseline", "screen", "batch2", "plan3", "plan4", "plan5", "structure-lag", "rule5-room", "timeframe"))
     ap.add_argument("--out", type=Path, default=X.EXPERIMENT_DIR)
-    ap.add_argument("--case", type=Path, help="structure-lag: a recorded CoinDCX candle response for the case day")
+    ap.add_argument("--case", type=Path, help="structure-lag: a recorded CoinDCX candle response; rule5-room: recorded 15m+1m history")
     args = ap.parse_args(argv)
     pool = X.DataPool()
     if args.command == "structure-lag":
         from bots.xau_screenshot.backtest.diagnostic_structure_lag import run_diagnostic
 
         folder = run_diagnostic(args.out, pool, case=args.case)
+    elif args.command == "timeframe":
+        from bots.xau_screenshot.backtest.diagnostic_timeframe import run_diagnostic as run_timeframe
+
+        folder = run_timeframe(args.out, pool, progress=lambda cid: print(f"running {cid}", flush=True))
+    elif args.command == "rule5-room":
+        from bots.xau_screenshot.backtest.diagnostic_rule5_room import run_diagnostic as run_rule5
+
+        folder = run_rule5(args.out, pool, case=args.case)
     elif args.command == "batch2":
         from bots.xau_screenshot.backtest.experiment_batch2 import run_batch2
 

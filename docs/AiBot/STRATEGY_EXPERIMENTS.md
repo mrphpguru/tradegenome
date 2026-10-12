@@ -416,3 +416,159 @@ Caveats: exploratory; two variants and one definition, fixed before the run but 
 (so that day is not evidence for them); development period only; slippage assumed; the case day's early candles have
 a shorter history behind them than the 299-candle replay window. An earlier ad-hoc version of these numbers in
 conversation counted one still-open trade and capped lags at 9 — the recorded figures above supersede it.
+
+## Diagnostic — Rule 5 room to opposing structure (2026-10-12, exploratory, **not a strategy candidate**)
+
+Owner request: count every setup that Rule 5 alone blocks, describe what those setups did, and test three Rule 5
+hypotheses defined before they ran. Research only — v1.0 unchanged, nothing promoted or activated. Registered as
+`batch: diag_rule5_room`, `kind: exploratory_diagnostic`, `candidate: false`; all five variants registered before any
+evaluation. Identity: dataset `fc03190649f0` · rulebook v1.0 `4f12017437a9` · definition hash `25df9bc77ae5` ·
+development period (start → 2026-06-24; validation and the sealed holdout not read) · Fixed stop · TP2 Close All ·
+room 10.00. Code: `backtest/diagnostic_rule5_room.py`, `experiment_cli rule5-room --case <history.json>`; tests:
+`tests/test_xau_diagnostic_rule5_room.py`. Run: `storage/bot-backtest/experiments/diag_rule5_room_20261012_142332/`
+(`report.txt`, `definition.json`, `setups.jsonl` — one record per blocked setup, `phase_a_summary.json`,
+`variants.csv`, `results.json` — metrics and every sequential trade, `case_20261012_history.json` +
+`case_20261012.json`, `preservation.json`). Registry appended 110 → 122 lines, prior records byte-identical, base
+reproduced Batch 1 (790 closed, −343.4256 gross).
+
+**Definitions (fixed before running; decision-time candles only; the only threshold is the rulebook's own room):**
+- *Blocked by Rule 5 alone*: the engine says WAIT, and the same facts with both opposing levels set to "none in
+  lookback" give BUY/SELL (Rules 1–4 and 6 pass).
+- *Candidate levels*: the engine's own (confirmed swings within the 96-candle lookback, opposing side of the close).
+- *Reaction*: support — highest high after the swing low, until a later candle closes below it, minus the low;
+  resistance mirrored. *Significant*: reaction ≥ `min_room` (10.00). *Broken*: a later candle closed through it
+  (the engine's own break: a close beyond the swing).
+- **H1**: the nearest opposing level blocks only if significant. **H2**: room to the nearest significant level
+  (minor levels skipped). **H3**: room to the nearest unbroken level. No qualifying level → "none in lookback", the
+  engine's breakout / breakdown case. **R5_off**: reference only (Rule 5 lifted), not a hypothesis.
+- *False entry*: closed at the initial stop without reaching +5.00.
+
+Limitations: reaction can only grow with time, so a just-confirmed swing is usually minor (an age effect built into
+the definition); other significance measures (higher-order swings, touch counts) were not tried, to avoid a
+definition search. Room UNCLEAR never occurred in development, so every Phase A setup is room NO.
+
+### Phase A — the 1,975 setups Rule 5 alone blocked (of 13,924 evaluable candles; each run on its own)
+
+| Group | Setups | Gross win | +5 / +10 / +15 reached | False entry | Level touched | Gross / trade | Net / trade (0.01%) | MFE / MAE |
+|---|---|---|---|---|---|---|---|---|
+| All | 1,975 | 48.8% | 70% / 49% / 24% | 30.0% | 78% | −0.06 | −0.64 | 8.51 / 6.77 |
+| BUY | 1,033 | 45.0% | 68% / 45% / 22% | 32.2% | 76% | −0.40 | −0.99 | 8.07 / 6.98 |
+| SELL | 942 | 52.9% | 72% / 53% / 27% | 27.5% | 81% | +0.33 | −0.25 | 9.00 / 6.53 |
+| Nearest level significant | 1,371 | 48.4% | 71% / 48% / 25% | 28.7% | 74% | +0.04 | −0.55 | 8.58 / 6.76 |
+| Nearest level minor | 604 | 49.7% | 67% / 50% / 23% | 32.9% | 88% | −0.27 | −0.86 | 8.36 / 6.77 |
+| Nearest level broken | 796 | 46.0% | 68% / 46% / 20% | 32.2% | 81% | −0.38 | −0.98 | 7.96 / 7.05 |
+| Nearest level unbroken | 1,179 | 50.6% | 72% / 51% / 27% | 28.5% | 77% | +0.16 | −0.41 | 8.88 / 6.58 |
+| SELL, passes H2 | 134 | 72.7% | 84% / 73% / 29% | 15.9% | 90% | +1.53 | +1.02 | 10.72 / 4.93 |
+| BUY, passes H2 | 136 | 44.9% | 63% / 45% / 26% | 37.5% | 82% | −0.71 | −1.30 | 7.88 / 7.01 |
+
+Gross win rate equals "+10 reached" by construction: under the v1.0 ladder a trade is gross-positive only once +10
+is reached (after +5 the stop sits at reference − 5). Setups overlap in time, so the totals are not a P&L.
+
+### Phase C — sequential Ladder Backtest (closed trades; net = confirmed 0.01% fee)
+
+| Variant | Signals | Closed | Gross win | Gross | Net 0.01% | Net / trade | PF | Max DD | False entries | Mean MAE |
+|---|---|---|---|---|---|---|---|---|---|---|
+| base (v1.0) | 1,060 | 790 | 42.7% | −343.43 | −834.34 | −1.056 | 0.62 | −849.65 | 263 | 7.81 |
+| R5_off (reference) | 3,035 | 1,623 | 45.6% | −249.75 | −1,232.45 | −0.759 | 0.70 | −1,289.67 | 493 | 7.33 |
+| H1 significant nearest | 1,664 | 906 | 42.5% | −429.17 | −991.48 | −1.094 | 0.61 | −1,014.34 | 301 | 7.75 |
+| H2 next significant | 1,330 | 811 | 42.9% | −323.02 | −825.87 | −1.018 | 0.63 | −838.15 | 267 | 7.75 |
+| H3 unbroken | 1,392 | 1,039 | 43.8% | −374.08 | −1,017.01 | −0.979 | 0.64 | −1,058.22 | 340 | 7.61 |
+
+Assumed slippage, reported separately (net with 0.01% + slip 0.05 / 0.10 / 0.25): base −885.97 / −937.60 /
+−1,092.49; R5_off −1,335.50 / −1,438.55 / −1,747.70; H1 −1,050.79 / −1,110.10 / −1,288.03; H2 −878.79 / −931.71 /
+−1,090.47; H3 −1,084.45 / −1,151.89 / −1,354.21.
+
+Net per trade by development third (0.01%): base −1.41 / −1.27 / −0.44; H1 −1.28 / −1.22 / −0.80; H2 −1.37 / −1.16 /
+−0.50; H3 −1.13 / −1.40 / −0.34.
+
+Findings:
+- **No hypothesis produces a usable edge; every variant stays clearly net negative after the 0.01% fee.**
+- **H1 and H3 lose more than v1.0 in total** (H1 −157.14, H3 −182.67 net). H3 is slightly better per trade but takes
+  249 more trades.
+- **H2 is ahead of v1.0 by a negligible amount** (+8.47 net over 811 trades). It adds 35 trades worth +21.90 gross
+  (about the fee) and displaces 13; it is better in two development thirds and worse in the third. Not evidence of an
+  edge; not carried forward.
+- In Phase A the only pocket with a positive net per trade is **SELL setups that H2 would pass** (134 setups, +1.02
+  net per trade, 16% false entries) — the same SELL/BUY asymmetry seen before, too small and too regime-exposed
+  (January–June 2026) to act on without a pre-registered test on the validation period.
+- Lifting Rule 5 entirely (R5_off) raises the gross win rate but loses more in total: Rule 5 mostly limits how many
+  trades are taken rather than separating good trades from bad.
+
+### 12 October on the canonical sequential one-minute engine
+
+Recorded CoinDCX 15m + 1m history, 8 October 00:00 → 12 October 14:22 IST (`case_20261012_history.json`; all 56
+candles of the day parity-verified and evaluable). Rule 5 alone blocked: 06:15 BUY (room 1.81), 07:15 BUY (6.19),
+07:30 BUY (4.90), and SELL at 09:15, 09:30, 10:00, 10:15, 10:30, 10:45, 11:30, 13:15 (rooms 0.17–5.39).
+
+| Variant | Trades (sequential, gross point-lots) |
+|---|---|
+| base, H2 | 06:00 BUY → Milestone 2 stop (+3.90); 13:30 SELL still open at the end of the data |
+| H1, H3 | 06:00 BUY (+3.90); **09:30 SELL @ 4203.59 → TP2 Close All 11:01 (+3.15)**; 13:30 SELL open |
+| R5_off | 06:00 BUY (+3.90); 07:15 BUY → initial stop (−6.30); 09:15 SELL → TP2 Close All (+3.15); 10:30 SELL → M1 stop (−0.60); 11:30 SELL open |
+
+The move was catchable by H1/H3 from 09:30 (gross, before fees) but not by H2 (the supports at 4205.82 and 4198.20
+were significant); lifting Rule 5 would also have taken the losing 07:15 BUY. One day — not evidence.
+
+## Diagnostic — v1.0 on other timeframes (2026-10-12, exploratory, **not a strategy candidate**)
+
+Owner question: would the same strategy behave differently on 3m, 5m, 1h or 4h candles? Step 1 of the agreed plan —
+research only: no rulebook, coach, simulator or live change. Registered as `batch: diag_timeframe`,
+`kind: exploratory_diagnostic`, `candidate: false`; all nine configurations registered before anything was built.
+Identity: dataset `fc03190649f0` · rulebook v1.0 `4f12017437a9` · definition hash `679fa090b73a` · development
+period (start → 2026-06-24; validation and the sealed holdout not read) · Fixed stop · TP2 Close All. Code:
+`backtest/diagnostic_timeframe.py`, `experiment_cli timeframe`; tests: `tests/test_xau_diagnostic_timeframe.py`.
+Run: `storage/bot-backtest/experiments/diag_timeframe_20261012_145844/` (`report.txt`, `definition.json`,
+`variants.csv`, `results.json` — metrics and every trade in real time, `preservation.json`). Registry appended
+122 → 141 lines, prior records byte-identical.
+
+**Method (no production code changed).** Each timeframe is built from the dataset's verified one-minute bars
+(midnight-aligned buckets; an incomplete bucket is dropped, never bridged), then its time axis is rescaled linearly
+onto the 15-minute grid (`synthetic = origin + (real − origin) × 15 / timeframe`) so the canonical `prepare` → six-rule
+replay → ladder engine → metrics run unchanged. At 15 minutes the mapping is the identity, and the run is refused
+unless it reproduces the canonical base — it did (790 closed, −343.4256 gross; trade-for-trade on the synthetic test
+world). Everything the engine counts in candles stays in candles: EMA5, swing confirmation, the 96-candle level
+lookback, the 299-candle window, the 1,344-candle replay limit. Fill sub-bars: 1h / 4h step through 15 sub-bars of 4 /
+16 minutes; 3m / 5m use their real minutes then flat bars at the close.
+
+**Variants (fixed before the run):** v1.0 distances unchanged, and v1.0 distances × √(timeframe / 15) — room, initial
+stop, E2/E3 offsets, milestones and milestone stops, rounded to 0.01 (3m ×0.447, 5m ×0.577, 1h ×2, 4h ×4). For
+information only, the observed median candle-range ratios to 15m were 0.41 / 0.55 / 2.14 / 4.73 (√-time: 0.45 / 0.58 /
+2 / 4) — not used to choose anything.
+
+### Results (closed trades; net = confirmed 0.01% fee)
+
+| Config | Room / stop / +15 | Closed | Gross win | Gross / trade | Net 0.01% | Net / trade | PF | Max DD | Net, slip 0.10 (assumed) |
+|---|---|---|---|---|---|---|---|---|---|
+| 3m v1.0 | 10 / 10 / 15 | 1,848 | 46.7% | −0.12 | −1,353.72 | −0.73 | 0.72 | −1,369.64 | −1,591.86 |
+| 3m scaled | 4.47 / 4.47 / 6.71 | 4,026 | 44.9% | −0.19 | −3,277.55 | −0.81 | 0.46 | −3,282.20 | −3,808.97 |
+| 5m v1.0 | 10 / 10 / 15 | 1,450 | 47.5% | +0.01 | −833.56 | −0.57 | 0.76 | −847.80 | −1,012.18 |
+| 5m scaled | 5.77 / 5.77 / 8.66 | 2,404 | 46.2% | −0.15 | −1,821.67 | −0.76 | 0.55 | −1,826.41 | −2,128.21 |
+| **15m v1.0 (baseline)** | 10 / 10 / 15 | 790 | 42.7% | −0.43 | −834.34 | −1.06 | 0.62 | −849.65 | −937.60 |
+| 1h v1.0 | 10 / 10 / 15 | 289 | 48.8% | +0.16 | −127.32 | −0.44 | 0.82 | −159.56 | −163.98 |
+| 1h scaled | 20 / 20 / 30 | 171 | 52.1% | +0.43 | −25.95 | −0.15 | 0.96 | −105.88 | −46.77 |
+| 4h v1.0 | 10 / 10 / 15 | 25 | 60.0% | +0.95 | +9.45 | +0.38 | 1.16 | −23.27 | +6.27 |
+| 4h scaled | 40 / 40 / 60 | 14 | 57.1% | +1.25 | +10.46 | +0.75 | 1.11 | −34.67 | +8.90 |
+
+Uncertainty (95% interval of gross per trade): 5m v1.0 −0.24 … +0.26; 1h v1.0 −0.41 … +0.73; 1h scaled −1.03 … +1.88;
+4h v1.0 −1.27 … +3.18; 4h scaled −7.63 … +10.13. Net per trade by development third: 1h v1.0 −0.98 / +0.06 / −0.29;
+1h scaled −0.33 / −0.20 / +0.13; 4h has **no trades in the first third** (the 299-candle window needs ~50 days of 4h
+history, so its first trade is 2026-03-12) and 14 + 11 / 9 + 5 trades in the other two.
+
+Findings:
+- **Gross edge improves as the timeframe grows** (gross per trade −0.12 → +0.01 → −0.43 → +0.16 / +0.43 → +0.95 /
+  +1.25), and fewer, larger trades pay the per-fill fee far less often — the fee is the same per trade whatever the
+  target.
+- **Shorter timeframes are worse, not better.** 3m and 5m take 2–5× the trades; scaling the distances down makes it
+  much worse (the fee eats a 6.71 or 8.66 target).
+- **1h scaled is the closest to break-even with a usable sample** (171 trades, −0.15 net per trade, PF 0.96, positive
+  in one third) — still net negative, and its gross-per-trade interval spans zero.
+- **4h is net positive but is not evidence:** 25 and 14 trades, none in the first third, every interval wide and
+  including zero. It is reported, not promoted.
+- No configuration qualifies under the plan criteria (minimum 200 closed trades, 2 of 3 positive thirds, …). The
+  direction worth a **pre-registered** next step, if any, is 1h (scaled) and 4h on a longer history — the 4h sample
+  can only grow with more data, not with more testing on this period.
+
+Caveats: lookbacks are counted in candles (4h: 16-day level lookback, 224-day replay limit; 3m: 4.8 hours and 2.8
+days); 1h / 4h fills use 4- / 16-minute sub-bars, so more trades take the adverse-first ambiguity path (4h v1.0: 7 of
+25); 3m / 5m pad with flat bars at the close; 1-minute candles are not run (no finer data); nine configurations on
+one period — expect at least one to look good by chance.
