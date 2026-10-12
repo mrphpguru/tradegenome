@@ -26,17 +26,16 @@ bots\.venv\Scripts\pip install -r bots\xau_screenshot\requirements-dev.txt
 copy bots\xau_screenshot\.env.example bots\xau_screenshot\.env   # only if the capture/vision tools are needed
 ```
 
-### Copy the data that git does not carry (important)
+### Data (included in git as a snapshot)
 
-`storage/` folders below are gitignored. Copy them from this machine (USB / cloud drive) into the same paths:
+`storage/bot-backtest/` (candle cache, every experiment result, the registry, legacy reports) and
+`storage/bot-coach/` (learning log and state) were force-added in commit `443e6c8`, so `git pull` brings them. The
+folders stay gitignored: new local results are **not** committed automatically (use `git add -f` on purpose). All
+experiment plans are pinned to dataset `fc03190649f0`; do not run `fetch` over this cache — a fresh download is a
+different dataset and the experiment commands will (correctly) refuse to run. `attempts.jsonl` and
+`auto_state.json` formats are frozen — never edit them.
 
-| Folder | Size | Needed for |
-|---|---|---|
-| `storage/bot-backtest/` | ~48 MB | **Required for the experiments.** Holds the candle cache (`xau_usdt_15m.json`, `xau_usdt_1m.json`) and every experiment result + `experiments/registry.jsonl`. All plans are pinned to dataset `fc03190649f0`; a fresh `fetch` creates a different dataset and the experiment commands will (correctly) refuse to run. |
-| `storage/bot-coach/` | small | Optional: the live coach's learning log and state. `attempts.jsonl` and `auto_state.json` formats are frozen — copy, never edit. |
-| `storage/bot-rules/` | — | Does not exist yet (no saved rulebook versions; v1.0 is built in). |
-
-Check after copying (must print `fc03190649f0`):
+Check after pulling (must print `fc03190649f0`):
 
 ```powershell
 bots\.venv\Scripts\python -c "from bots.xau_screenshot.backtest.experiment import dataset_id; print(dataset_id())"
@@ -71,7 +70,7 @@ allowed but adds noise to the record — run them only on purpose.
 
 ## 5. What to test at the office
 
-1. Data check above prints `fc03190649f0`; full suite passes.
+1. The data check above prints `fc03190649f0`; full suite passes.
 2. Coach desktop opens; Trading Rules window shows v1.0 · `4f12017437a9`.
 3. Ladder Backtest window: Run → Summary opens by default (1,188 trades, −288.80 realized, 44.6% win, −400.65 max
    drawdown for Fixed 10.00 · Close All); Trade journeys tab; Technical details collapsed.
