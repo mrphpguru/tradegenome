@@ -6,6 +6,8 @@
     python -m bots.xau_screenshot.backtest.experiment_cli plan3      # plan v3: 0.01% fee recalculation + exits
     python -m bots.xau_screenshot.backtest.experiment_cli plan4      # plan v4: combined RRR candidate + ablations
     python -m bots.xau_screenshot.backtest.experiment_cli plan5      # plan v5: exit changes on c_ladder
+    python -m bots.xau_screenshot.backtest.experiment_cli structure-lag --case <coindcx.json>
+                                                                     # exploratory diagnostic, not a candidate
 
 Nothing here can evaluate the sealed holdout. Every attempted run is appended to the registry, including failures.
 """
@@ -268,11 +270,16 @@ def write_screening(folder: Path, results: list[X.Metrics], verdicts: dict, fail
 
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="experiment_cli", description=__doc__.split("\n\n")[0])
-    ap.add_argument("command", choices=("baseline", "screen", "batch2", "plan3", "plan4", "plan5"))
+    ap.add_argument("command", choices=("baseline", "screen", "batch2", "plan3", "plan4", "plan5", "structure-lag"))
     ap.add_argument("--out", type=Path, default=X.EXPERIMENT_DIR)
+    ap.add_argument("--case", type=Path, help="structure-lag: a recorded CoinDCX candle response for the case day")
     args = ap.parse_args(argv)
     pool = X.DataPool()
-    if args.command == "batch2":
+    if args.command == "structure-lag":
+        from bots.xau_screenshot.backtest.diagnostic_structure_lag import run_diagnostic
+
+        folder = run_diagnostic(args.out, pool, case=args.case)
+    elif args.command == "batch2":
         from bots.xau_screenshot.backtest.experiment_batch2 import run_batch2
 
         folder = run_batch2(args.out, pool)

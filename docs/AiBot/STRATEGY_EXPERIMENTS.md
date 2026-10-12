@@ -339,3 +339,80 @@ Findings:
 - c_ladder remains the best gross configuration (+0.70 per lot vs ≈ +0.95 needed). The gap is not closed by exits;
   the remaining levers are entry selection (to be pre-registered, then confirmed on the validation period) or
   accepting that this signal family does not cover a 0.01% fee at this size.
+
+## Diagnostic — structure-confirmation lag (2026-10-12, exploratory, **not a strategy candidate**)
+
+Owner question: on 12 October the trader read a bearish progression from 08:00 while the structure engine said
+TRANSITION until 09:15. How long is that lag, how often does it happen, and would a faster confirmation have improved
+net results after fees? **Measured only** — no rule changed, no threshold tuned, nothing promoted, activated or carried
+to validation. Registered in `registry.jsonl` as `batch: diag_structure_lag`, `kind: exploratory_diagnostic`,
+`candidate: false`.
+
+Identity: dataset `fc03190649f0` · rulebook v1.0 `4f12017437a9` · definition hash `815707812697` · development period
+(start → 2026-06-24; validation and the sealed holdout not read) · Fixed stop · TP2 Close All · costs plan v3+
+(primary fee 0.01% per fill; conservative 0.01% + slip 0.10). Code: `backtest/diagnostic_structure_lag.py`,
+`experiment_cli structure-lag --case <coindcx.json>`; tests: `tests/test_xau_diagnostic_structure_lag.py`.
+
+Definitions (fixed in the module before it ran; all read with the engine's own swing, structure and level functions):
+- **Early read (bearish)** at a completed candle, no later candle used: the engine's latest confirmed swing high is
+  lower than the one before it; the close is below EMA5 and EMA5 is lower than one candle earlier; the candle's high
+  and low are both lower than the previous candle's. Bullish is the mirror image.
+- **Lag**: for each change of the engine's structure direction into BEARISH (BULLISH) after a stretch with no
+  direction, candles from the first early read in that stretch to the engine's confirmation. A stretch with an early
+  read that turns the other way is a false start. A data gap ends a stretch.
+- **Variant A** (early read): when the engine's structure has no direction, an early read gives it one.
+- **Variant B** (swing confirmation 1): swings confirmed by 1 candle each side instead of 2 — structure, support /
+  resistance (Rule 5 room) and the structural stop all follow. Every other rule unchanged in both variants.
+
+### Results
+
+Run: `storage/bot-backtest/experiments/diag_structure_lag_20261012_133922/` (`report.txt`, `definition.json`,
+`variants.csv`, `results.json`, `per_candle.jsonl` — every evaluable development candle with its early read and each
+variant's direction and signal, `case_20261012.csv` + the recorded CoinDCX response, `preservation.json`). Prior
+records byte-identical; registry only appended (102 → 110 lines); the unchanged engine reproduced the stored Batch 1
+base (790 closed, −343.4256 gross).
+
+**12 October case** (live CoinDCX fetch 12:59, not the dataset):
+
+| Time | What the candles showed | Engine |
+|---|---|---|
+| 08:00 | 4218.38 (07:30) confirmed as a lower high than 4222.58; close below a falling EMA5; lower high and lower low — first bearish early read | TRANSITION (lows still 4193.35 → 4205.82, a higher low) |
+| 08:15–08:45 | three more lower-high / lower-low candles, EMA5 falling | TRANSITION — a staircase forms no swing low (one needs 2 later higher lows), and no close fell below 4205.82 |
+| 09:00–09:15 | pullback (higher highs, higher lows) | 09:15: 4205.30 (08:45) confirmed, 0.52 under 4205.82 → **LH/LL** |
+
+- **Lag: 5 candles** (08:00 → 09:15); 3 from the third consecutive lower candle. By the classic break of the higher
+  low (first close below 4205.82, 09:30) the engine was one candle early.
+- **Rule 5 would still have blocked it.** Under variant A, every bearish candle with sellers in control and the close
+  below EMA5 — 08:15, 08:30, 09:15, 09:30, 10:00, 10:15, 10:30, 10:45, 11:30 — is WAIT on room (< 10.00 to the
+  nearest swing low). No variant produced a signal from 08:00.
+
+**How often (development period):**
+
+| | Bearish | Bullish |
+|---|---|---|
+| Engine confirmations after a no-direction stretch | 533 | 559 |
+| …led by an early read | 148 (28%) | 164 (29%) |
+| Lag (candles) | median 2 · mean 3.86 | median 2 · mean 3.2 |
+| Lag histogram 1/2/3/4/5/6/7/8/9+ | 37/42/21/5/5/11/2/9/16 | 51/39/26/15/7/9/2/3/12 |
+| False starts (stretch with an early read that turned the other way) | 120 of 268 | 121 of 285 |
+
+**Faster confirmation (sequential Ladder Backtest, closed trades):**
+
+| Variant | Closed | Win | Gross | Net 0.01% | Net / trade | Net 0.01% + slip 0.10 |
+|---|---|---|---|---|---|---|
+| base (v1.0) | 790 | 42.7% | −343.43 | −834.34 | −1.056 | −937.60 |
+| A early read | 833 | 43.0% | −333.11 | −852.00 | −1.023 | −961.08 |
+| B swing confirmation 1 | 657 | 41.1% | −381.49 | −791.60 | −1.205 | −878.00 |
+
+Findings:
+- **Neither variant improved net results after fees.** A adds 43 trades at about break-even gross, so its net is
+  lower; B is worse per trade, and its smaller total loss comes only from fewer trades.
+- The lag is real and mechanical — confirmed swings cannot form inside an uninterrupted staircase — but it occurs in
+  under a third of confirmations, is about 2 candles at the median, and an early read turns the other way about 45%
+  of the time.
+- Like the Rule 5 count of the same day, structure timing is not where the missing edge is.
+
+Caveats: exploratory; two variants and one definition, fixed before the run but written after looking at 12 October
+(so that day is not evidence for them); development period only; slippage assumed; the case day's early candles have
+a shorter history behind them than the 299-candle replay window. An earlier ad-hoc version of these numbers in
+conversation counted one still-open trade and capped lags at 9 — the recorded figures above supersede it.

@@ -11,6 +11,7 @@ Everything is in price points (never pips). Detail lives in the other docs in th
 | Historical Trade Simulator + canonical ladder engine | done | `HISTORICAL_TRADE_SIMULATOR.md` |
 | Ladder Backtest + Analysis Dashboard + plain-language Summary + Trade Journey Analysis | done | `LADDER_BACKTEST.md` |
 | Strategy experiment framework: baseline freeze, Batch 1, Batch 2 (plan v2), plan v3 (0.01% fee + exits), plan v4 (combined RRR candidate), plan v5 (exit changes on c_ladder) | done, **under review** | `STRATEGY_EXPERIMENTS.md` |
+| Diagnostic: structure-confirmation lag (12 Oct question) — exploratory, not a candidate; neither faster variant improved net after fees | recorded 2026-10-12, **under review** | `STRATEGY_EXPERIMENTS.md` (last section) |
 | Tk teardown crash (destroying a root with unprocessed toast windows) | fixed (`coach.desktop.destroy_root`, conftest) | — |
 
 Research status: **no tested configuration is profitable after the confirmed 0.01% fee** on the development period.
@@ -71,7 +72,8 @@ bots\.venv\Scripts\python -m bots.xau_screenshot.backtest.experiment_cli plan4  
 bots\.venv\Scripts\python -m bots.xau_screenshot.backtest.experiment_cli plan5      # re-runs plan v5 into a new folder
 ```
 
-`screen` / `batch2` / `plan3` / `plan4` / `plan5` each append to the registry; re-running them adds new (identical) attempts, which is
+`structure-lag --case <coindcx.json>` re-runs the structure-lag diagnostic into a new folder (exploratory, never a
+candidate). `screen` / `batch2` / `plan3` / `plan4` / `plan5` / `structure-lag` each append to the registry; re-running them adds new (identical) attempts, which is
 allowed but adds noise to the record — run them only on purpose.
 
 ## 5. What to test at the office

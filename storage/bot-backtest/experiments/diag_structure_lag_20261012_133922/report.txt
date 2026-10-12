@@ -1,0 +1,36 @@
+EXPLORATORY DIAGNOSTIC — structure-confirmation lag · diag_structure_lag v1 · definition 815707812697
+Not a strategy candidate: nothing is promoted, activated or carried to validation.
+Dataset fc03190649f0 · rulebook v1.0 · 4f12017437a9 · development start → 2026-06-24 · fixed stop · TP2 close_all
+
+Variants:
+  base: v1.0 unchanged (the engine as it is)
+  A_early_read: A: when the engine's structure has no direction, an early read gives it one; every other rule unchanged
+  B_swing_confirm_1: B: swings confirmed by 1 candle each side instead of 2 (structure, levels and the structural stop all follow); every other rule unchanged
+
+Early read:
+  Bearish early read at a completed candle (no later candle used): (1) the engine's latest confirmed swing high is lower than the one before it; (2) the close is below EMA5 and EMA5 is lower than one candle earlier; (3) the candle's high and low are both lower than the previous candle's. Bullish is the mirror image (higher swing low, close above a rising EMA5, higher high and higher low).
+
+Results (closed trades; net = fee 0.01% per fill; conservative = 0.01% + slip 0.10):
+  variant              closed    win      gross         net net/trade  conservative
+  base                    790  42.7%    -343.43     -834.34    -1.056       -937.60
+  A_early_read            833  43.0%    -333.11     -852.00    -1.023       -961.08
+  B_swing_confirm_1       657  41.1%    -381.49     -791.60    -1.205       -878.00
+
+Neither faster-confirmation variant improved net results after fees (net and net per trade).
+
+Lag (development period):
+  BEARISH: 533 confirmations after a no-direction stretch; 148 led by an early read · median lag 2.0 · mean 3.86 · histogram {'1': 37, '2': 42, '3': 21, '4': 5, '5': 5, '6': 11, '7': 2, '8': 9, '9+': 16} · false starts 120 of 268 stretches with an early read
+  BULLISH: 559 confirmations after a no-direction stretch; 164 led by an early read · median lag 2.0 · mean 3.2 · histogram {'1': 51, '2': 39, '3': 26, '4': 15, '5': 7, '6': 9, '7': 2, '8': 3, '9+': 12} · false starts 121 of 285 stretches with an early read
+
+Case 2026-10-12:
+  first bearish early read 08:00 · engine bearish 09:15 · lag 5 candles
+  signals from 08:00: {'base': [], 'A_early_read': [], 'B_swing_confirm_1': []}
+  variant A bearish candles with sellers in control and close below EMA5, blocked by Rule 5: ['08:15', '08:30', '09:15', '09:30', '10:00', '10:15', '10:30', '10:45', '11:30']
+
+Caveats:
+  - Exploratory diagnostic, not a strategy candidate: nothing is promoted, activated or carried to validation.
+  - Development period only; validation and the sealed holdout are not read.
+  - One question, two variants fixed before the run; the early-read definition was written after looking at 12 October, so the case day itself is not evidence for it.
+  - Net results use the plan v3+ cost models (primary: fee 0.01% per fill, confirmed by the trader); slippage figures are assumed.
+  - Results are the canonical sequential Ladder Backtest (a signal while a trade is open is skipped), Fixed stop, TP2 Close All, closed trades only.
+  - The 12 October case uses a live CoinDCX fetch (12:59, 299 completed 15m candles), not the dataset; candles early in that fetch have a shorter history behind them than the 299-candle replay window.

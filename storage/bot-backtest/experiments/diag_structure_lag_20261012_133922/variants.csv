@@ -1,0 +1,4 @@
+variant,signals,skipped_open,closed,win_rate,gross,net_primary,expectancy_primary,net_conservative,max_drawdown_primary
+base,1060,269,790,0.4266,-343.4256,-834.34048296,-1.0561,-937.60048296,-849.64932336
+A_early_read,1114,280,833,0.4298,-333.1068,-851.99857068,-1.0228,-961.07857068,-860.93414988
+B_swing_confirm_1,839,181,657,0.411,-381.4944,-791.59544496,-1.2049,-877.99544496,-829.47131016
