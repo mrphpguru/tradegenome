@@ -11,7 +11,7 @@ import pytest
 from bots.xau_screenshot.backtest.history import validate
 from bots.xau_screenshot.backtest.replay import replay
 from bots.xau_screenshot.coach.context import build_context
-from bots.xau_screenshot.coach.desktop import CoachWindow, DesktopBridge, build_view, live_note
+from bots.xau_screenshot.coach.desktop import MAP_HEIGHT, MAP_WIDTH, CoachWindow, DesktopBridge, build_view, live_note
 from bots.xau_screenshot.coach.inspector import History, HistoryCache, past_signals
 from bots.xau_screenshot.coach.market_map import candle_anchor, candle_box
 from bots.xau_screenshot.coach.questions import rule_question
@@ -20,7 +20,7 @@ from bots.xau_screenshot.market_data.candles import BAR, Candle, CandleSeries
 
 from test_xau_candle_inspector import Endpoint, history_at, market
 
-MAP_W, MAP_H = 440, 575
+MAP_W, MAP_H = MAP_WIDTH, MAP_HEIGHT  # the cockpit map canvas the markers are drawn on
 
 
 @pytest.fixture(scope="module")

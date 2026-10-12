@@ -203,8 +203,9 @@ def test_window_active_panel_hierarchy(root):
     win.handle("candle", build_view(ctx, rule_question(ctx)))
     assert not win.is_waiting
     texts = _label_texts(win.active)
-    for section in ("WHAT I'M SEEING", "SENIOR", "WATCH THIS"):
+    for section in ("SIX RULE CHECKLIST (v1.0 — unchanged)", "CURRENT DECISION (15M)", "WATCH THIS"):
         assert section in texts
+    assert "Why · Senior" in [win.tabs.tab(f, "text") for f in win.tabs.tabs()]  # SENIOR: the default detail tab
     assert "QUESTION" in _label_texts(win.action)  # Phase 8 B1: the question lives in the docked action bar
     assert win.decision.cget("text") == "BUY"
     assert win.senior.cget("text").startswith("All six rules currently support the bullish side.")

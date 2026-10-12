@@ -486,7 +486,8 @@ class SimulatorPanel:
         lo, hi = min(prices), max(prices)
         pad = max((hi - lo) * Decimal("0.04"), Decimal("0.05"))
         lo, hi = lo - pad, hi + pad
-        left, right, top, bottom = 8, CHART_W - 120, 22, CHART_H - 26
+        height = int(c.cget("height"))  # the cockpit's map canvas (its height can change with the layout)
+        left, right, top, bottom = 8, CHART_W - 120, 22, height - 26
         y = lambda p: top + float(hi - p) / float(hi - lo) * (bottom - top)  # noqa: E731
         slot = (right - left) / max(len(candles), 1)
         x = lambda i: left + slot * (i + 0.5)  # noqa: E731
@@ -538,7 +539,7 @@ class SimulatorPanel:
         c.create_text(left, 4, anchor="nw", text=f"SIMULATION · {candles[0].opened_at:%m-%d %H:%M} → "
                                                 f"{candles[-1].opened_at:%m-%d %H:%M} · {step} · later candles hidden",
                       fill=MUTED, font=("Segoe UI", 8), tags=("legend",))
-        c.create_text(left, CHART_H - 20, anchor="nw", text="EMA5 blue · ▲▼ confirmed swings · ● fills · shaded = step · "
+        c.create_text(left, height - 20, anchor="nw", text="EMA5 blue · ▲▼ confirmed swings · ● fills · shaded = step · "
                                                            "solid filled · dashed pending · dotted cancelled",
                       fill=MUTED, font=("Segoe UI", 7), tags=("legend",))
 

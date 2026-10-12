@@ -244,19 +244,26 @@ def draw_battle(canvas, battle: Battle | None, width: int, height: int) -> None:
     pad = max((hi - lo) * Decimal("0.04"), Decimal("0.05"))
     lo, hi = lo - pad, hi + pad
     x = lambda p: price_to_x(p, lo, hi, left, right)  # noqa: E731
-    y = 38
+    y = 34
 
     canvas.create_line(left, y, right, y, fill="#e5e8eb", width=2, tags=("axis",))
     if battle.swing_high is not None and battle.swing_low is not None:
         canvas.create_line(x(battle.swing_low), y, x(battle.swing_high), y, fill=COLOURS["range"], width=8,
                            capstyle="butt", tags=("range",))
+    labels = []
     for level, kind, anchor in ((battle.swing_low, "low", "nw"), (battle.swing_high, "high", "ne")):
         if level is None:
             continue
         lx = x(level)
         canvas.create_line(lx, y - 9, lx, y + 9, fill=COLOURS[kind], width=2, tags=("swing", f"swing:{kind}"))
-        canvas.create_text(lx, y + 11, anchor=anchor, text=f"Swing {kind} {_p(level)}", fill=COLOURS[kind],
-                           font=("Segoe UI", 7), tags=("swing_label", f"swing_label:{kind}"))
+        labels.append(canvas.create_text(lx, y + 11, anchor=anchor, text=f"Swing {kind} {_p(level)}",
+                                         fill=COLOURS[kind], font=("Segoe UI", 7),
+                                         tags=("swing_label", f"swing_label:{kind}")))
+    if len(labels) == 2:  # a narrow range: the two labels would overlap, so the high one drops to a second line
+        (_, _, low_right, _), (high_left, _, _, _) = canvas.bbox(labels[0]), canvas.bbox(labels[1])
+        if low_right + 4 > high_left:
+            canvas.move(labels[1], 0, 10)
+    label_bottom = max((canvas.bbox(i)[3] for i in labels), default=y + 11)
     if battle.state in (TRADED_ABOVE, RETURNED_INSIDE) and battle.swing_high is not None and battle.candle_high > battle.swing_high:
         ax = x(battle.candle_high)
         canvas.create_polygon(ax - 4, y - 6, ax + 4, y - 6, ax, y - 13, fill=COLOURS["attempt"], tags=("attempt",))
@@ -290,11 +297,11 @@ def draw_battle(canvas, battle: Battle | None, width: int, height: int) -> None:
         ("explanation", " ".join(battle.explanation), COLOURS["text"], 8),
         ("structure_line", f"{battle.structure_line} {ENGINE_NOTE}", COLOURS["muted"], 7),
     ]
-    ty = y + 24
+    ty = max(y + 24, label_bottom + 3)
     for tag, text, colour, size in lines:
         if not text:
             continue
         item = canvas.create_text(8, ty, anchor="nw", text=text, fill=colour, font=("Segoe UI", size),
                                   width=width - 16, tags=(tag,))
         x0, y0, x1, y1 = canvas.bbox(item)
-        ty = y1 + 2
+        ty = y1 + 1

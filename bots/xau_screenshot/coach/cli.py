@@ -194,5 +194,7 @@ def main(argv: list[str] | None = None, ask: Callable[[str], str] = input, say: 
         from bots.xau_screenshot.coach.desktop import run_desktop
 
         opts = AutoOptions(once=args.once, close_delay=args.delay, state_path=args.state, log_path=args.log)
-        return run_desktop(opts, fetch, clock)
+        from bots.xau_screenshot.coach.htf_context import HtfSource
+
+        return run_desktop(opts, fetch, clock, context_source=HtfSource())
     return run_contest(args, ask, say)

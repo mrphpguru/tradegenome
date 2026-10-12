@@ -122,7 +122,7 @@ def reconstruct(history: History, candle: Candle, version: Version | None = None
 def rule_lines(ctx: CoachContext) -> list[RuleLine]:
     from bots.xau_screenshot.coach.desktop import build_view  # the cockpit's own rule rows and values
 
-    view = build_view(ctx, None)
+    view = build_view(ctx, None, context=False)  # the rule rows only
     failures = dict(rule_failures(ctx.evaluation))
     return [RuleLine(r.number, RULE_NAMES[r.number], r.ok, view.seeing[RULE_SEEING_ROW[r.number]].value,
                      failures.get(r.number, "")) for r in view.rules]

@@ -315,7 +315,9 @@ def test_strip_fits_its_height_in_every_scenario(root):
 
 
 def test_window_stays_900_and_column_height_unchanged(root):
-    assert MAP_HEIGHT + BATTLE_HEIGHT == 780
+    from bots.xau_screenshot.coach.desktop import CONTEXT_HEIGHT
+
+    assert MAP_HEIGHT + BATTLE_HEIGHT + CONTEXT_HEIGHT <= 780  # map column + context band: the old column budget
     source = Path(battle_module.__file__).parent.joinpath("desktop.py").read_text(encoding="utf-8")
     assert 'root.geometry("1110x900")' in source
     win = CoachWindow(root, DesktopBridge())

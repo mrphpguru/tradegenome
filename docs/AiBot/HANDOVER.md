@@ -1,7 +1,41 @@
-# XAU Senior EMA Coach — Handover for the office machine (2026-10-12)
+# XAU Senior EMA Coach — Handover between machines (updated 2026-10-12, office → home)
 
 Read-only, educational XAU-USDT 15m manual-trading coach. No orders, no private API credentials, no live trading.
 Everything is in price points (never pips). Detail lives in the other docs in this folder.
+
+## 0. Latest from the office machine (2026-10-12) — read first at home
+
+**Rulebook v1.0 (`4f12017437a9`) is frozen and unchanged; nothing is activated; the 15M BUY/SELL/WAIT decision,
+entries, stops, targets and ladder engine are untouched.** Everything below is display or exploratory research.
+
+| What | State | Where |
+|---|---|---|
+| **Coach redesigned to the owner's light dashboard** (mockup `img/Senior EMA Coach Trading Dashboard.png`): MARKET CONTEXT band (4H / 1H / 15M cards + Timeframe Relationship), dark CURRENT DECISION panel, LIVE NOW, SIX RULE CHECKLIST with PASS/FAIL, tabs (Why · Senior default, EMA Journey, What changed, Notes, Structure details). Every existing feature kept. | built, **under owner review** | `MARKET_CONTEXT_4H_1H.md`, screenshots `img/coach_dashboard_*.png` |
+| 4H / 1H context: structure first (confirmed HH/HL, LH/LL, transition, range, unknown), EMA5 supporting only, 1H-vs-4H relation (pullback / break / range); bars derived from CoinDCX 15m on UTC boundaries (verified identical to CoinDCX native), no look-ahead; the live app fetches 16 days in the background | built | `coach/htf_context.py` |
+| **Vertical scroll** (mouse wheel / scrollbar) when the screen is shorter than the cockpit; **question bar and CURRENT BATTLE docked at the bottom, always visible** | built | `coach/desktop.py` |
+| **Market Map zoom**: mouse wheel over the map or − / + : 15–120 candles (default 40); display only | built | `coach/desktop.py` (`zoom_map`) |
+| CURRENT BATTLE: swing labels no longer overlap on a narrow range | fixed | `coach/battle.py` |
+| Play (history mode) waits until a candle is drawn before the next one | fixed | `coach/desktop.py` (`_schedule_play`) |
+| Three exploratory diagnostics (structure lag, Rule 5 room, timeframes) — no edge found | recorded | `STRATEGY_EXPERIMENTS.md` (last sections) |
+
+**Test status at handover:** the last *full* XAU suite run (before the scroll / zoom / dock change) was 2,773 passed,
+1 skipped, frozen baseline verified. After the scroll / zoom / dock change the affected files were re-run and pass
+(cockpit, history mode, battle map, HTF context: 780 passed; new `test_xau_cockpit_scroll_zoom.py`: 4 passed) — **the
+full suite was not re-run after that last change (interrupted).** First thing at home:
+
+```powershell
+git pull
+bots\.venv\Scripts\python -m pytest bots\xau_screenshot\tests -q -p no:cacheprovider
+bots\.venv\Scripts\python -m bots.xau_screenshot.backtest.experiment_cli baseline
+```
+
+Then restart the coach (desktop shortcut or `python -m bots.xau_screenshot.coach desktop`) to see the new design.
+
+**Open / not done:** full-suite confirmation (above); screenshots of the scroll / zoom / dock version (the ones in
+`img/` show the dashboard before the dock); the mockup's chart timeframe switch and "Indicators" button were not built
+(out of scope); the timeframe diagnostic aligned its 1h / 4h buckets to IST midnight, not CoinDCX's UTC boundaries
+(the coach context uses the correct ones). Office machine: Python 3.14.7 (home 3.14.8); 1366 × 768 screen — the
+900 px window does not fit there, which is why scrolling was added.
 
 ## 1. What is in this commit
 
@@ -14,6 +48,7 @@ Everything is in price points (never pips). Detail lives in the other docs in th
 | Diagnostic: structure-confirmation lag (12 Oct question) — exploratory, not a candidate; neither faster variant improved net after fees | recorded 2026-10-12, **under review** | `STRATEGY_EXPERIMENTS.md` (last section) |
 | Diagnostic: Rule 5 room to opposing structure (H1 significant / H2 next significant / H3 unbroken) — exploratory, not a candidate; no hypothesis gives an edge (H2 ahead of v1.0 by a negligible +8.47 net) | recorded 2026-10-12, **under review** | `STRATEGY_EXPERIMENTS.md` (last section) |
 | Diagnostic: v1.0 on 3m / 5m / 1h / 4h (unchanged and √-time scaled distances) — exploratory, not a candidate; shorter is worse, 1h scaled near break-even, 4h net positive on 25 / 14 trades (not evidence) | recorded 2026-10-12, **under review** | `STRATEGY_EXPERIMENTS.md` (last section) |
+| Coach: light dashboard (owner-chosen design) with read-only 4H / 1H Market Context; all features kept; never changes BUY/SELL/WAIT | built 2026-10-12, **under review** | `MARKET_CONTEXT_4H_1H.md` |
 | Tk teardown crash (destroying a root with unprocessed toast windows) | fixed (`coach.desktop.destroy_root`, conftest) | — |
 
 Research status: **no tested configuration is profitable after the confirmed 0.01% fee** on the development period.

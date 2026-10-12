@@ -13,6 +13,7 @@ from bots.xau_screenshot.coach.context import build_context
 from bots.xau_screenshot.coach.desktop import (
     NO_NOTES,
     NO_QUESTION,
+    DEFAULT_TAB,
     TABS,
     CoachWindow,
     DesktopBridge,
@@ -83,7 +84,8 @@ def test_every_component_is_placed(root):
     assert all(w.winfo_manager() for w in main)
     assert win.map_box.winfo_manager() and win.map_canvas.find_all() and win.battle_canvas.find_all()
     assert [win.tabs.tab(f, "text") for f in win.tabs.tabs()] == list(TABS)
-    assert win.tabs.select() == str(win.tab_frames["EMA Journey"])  # the default tab
+    assert win.tabs.select() == str(win.tab_frames[DEFAULT_TAB]) and DEFAULT_TAB == "Why · Senior"
+    assert all(w.master is win.tab_frames["Why · Senior"] for w in (win.senior, win.candle, win.entry, win.entry_note))
     assert win.journey.master is win.tab_frames["EMA Journey"] and win.journey_title.master is win.tab_frames["EMA Journey"]
     assert win.changes.master is win.tab_frames["What changed"]
     assert win.notes.master is win.tab_frames["Notes"] and win.live_banner.master is win.tab_frames["Notes"]
@@ -96,10 +98,11 @@ def test_rules_grid_is_in_rule_order(root):
     win = CoachWindow(root, DesktopBridge())
     ctx = ctx_at(at(18, 0, 20))
     win.handle("candle", build_view(ctx, rule_question(ctx)))
-    cells = {(int(c.grid_info()["row"]), int(c.grid_info()["column"])): c for c in win.seeing.grid_slaves()}
-    order = [cells[(r, c)] for r in (0, 1) for c in (0, 1, 2)]
-    numbers = [cell.grid_slaves(row=0, column=0)[0].cget("text") for cell in order]
+    cells = {int(c.grid_info()["row"]): c for c in win.seeing.grid_slaves()}  # one checklist row per rule
+    numbers = [cells[r].grid_slaves(row=0, column=0)[0].cget("text") for r in range(6)]
     assert numbers == ["1", "2", "3", "4", "5", "6"]
+    assert [p.cget("text") for p in win.rule_pills[:6]] and all(
+        p.cget("text") in ("PASS", "FAIL", "—") for p in win.rule_pills[:6])
     labels = [win.seeing_rows[i][1].cget("text") for i in (0, 2, 3, 1, 4, 5)]
     assert labels == ["Control", "LIVE  Price vs EMA", "Close vs EMA", "Structure", "Room", "SL"]
     assert win.seeing_rows[6][1].cget("text") == "EMA phase / Context"
@@ -189,7 +192,7 @@ def test_new_candle_resets_the_live_parts(root):
     assert win.live_line.cget("text").startswith("LIVE NOW · at analysis 18:15:20")
     assert not win.live_now.winfo_manager() and win.live_banner.cget("text") == ""
     assert win.notes.cget("text") == NO_NOTES and win.tabs.tab(win.tab_frames["Notes"], "text") == "Notes"
-    assert win.tabs.select() == str(win.tab_frames["EMA Journey"])
+    assert win.tabs.select() == str(win.tab_frames[DEFAULT_TAB])
 
 
 # --- Entry Location: live-derived values are labelled with their analysis time ----------------------------------------
