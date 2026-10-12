@@ -268,3 +268,41 @@ configuration is still net negative; the two with positive gross results stay ne
 Moving the stop to the entry after +5.00 lifts the win rate to 65–67% by turning reversals into small wins, while the
 average loss grows; net expectancy improves by less than 0.1 point per trade and stays negative. No exit variant
 reaches a positive gross result on v1.0's entries.
+
+### Owner request — net break-even stop after +5 (2026-10-12, `x_net_be`, development)
+
+After a live trade where the remaining 70% was stopped at reference −5 after +5 booked, the owner asked for a stop
+that never gives back more than the +5 booking: stop = reference − 5.00 × 30 / 70 = **reference − 2.14** (the same for
+any filled quantity). Registered and run on v1.0 entries (registry batch `owner_net_be`, not saved as a rulebook):
+790→800 closed, gross win 65.1%, gross −321.09 (v1.0 −343.43, `x_be5` −299.11), net 0.01% −817.38. It protects the
+trades that reach +5; the loss is made on trades that never reach +5. Not adopted; v1.0 unchanged.
+
+## Plan v4 — combined RRR candidate (plan hash `289e22428735`, fixed before running)
+
+Owner request 2026-10-12: combine the components that helped individually — **E1 only** (no averaging down),
+**EMA5 retest** entry filter, **structural** stop, **Trail** after TP2 — as `c_combo`, with one ablation per
+component (`c_ladder` restores E2/E3, `c_no_ema` drops the filter, `c_no_trail` uses Close All). Control: plan v2's
+`s_control` (re-run; must equal its stored gross). Criteria: plan v2's seven, values unchanged, except the
+conservative cost — **0.01% + 0.10 points per lot per fill** (fixed in the plan before running; plan v2's 0.05% +
+0.25 is still reported). Code: `backtest/experiment_plan_v4.py`, `experiment_plan4_run.py`, `experiment_cli plan4`.
+
+### Plan v4 results (2026-10-12, development period — screening, not proof)
+
+Run: `storage/bot-backtest/experiments/plan4_20261012_092445/`. Prior records byte-identical; the control reproduced.
+
+| Id | Closed | Win | Gross | Gross / lot | Fees | Net 0.01% | Net / lot | PF | Max DD | Promoted |
+|---|---|---|---|---|---|---|---|---|---|---|
+| s_control | 677 | 58.9% | −96.85 | −0.221 | −417.67 | −514.51 | −1.173 | 0.78 | −654.61 | control |
+| **c_combo** | 450 | 60.2% | **+34.68** | +0.257 | −128.15 | −93.47 | −0.692 | 0.86 | −134.11 | no (3,4,5,6,7) |
+| **c_ladder** | 461 | 58.8% | **+208.28** | **+0.701** | −283.18 | **−74.91** | **−0.252** | 0.95 | −174.37 | no (3,4,5,6,7) |
+| c_no_ema | 549 | 58.7% | −48.91 | −0.297 | −156.61 | −205.51 | −1.248 | 0.77 | −251.38 | no |
+| c_no_trail | 531 | 60.8% | +20.00 | +0.126 | −151.56 | −131.56 | −0.826 | 0.85 | −220.97 | no |
+
+Findings:
+- **EMA5 retest + structural stop + Trail together give the best gross edge so far** (`c_ladder` +0.70 per lot; the
+  earlier best, `s_trail`, was +0.08 per trade). Removing the EMA filter or the trail removes most of it.
+- **E1 only does not help in this combination**: it lowers fees but cuts the gross edge from +0.70 to +0.26 per lot.
+  With the EMA retest entry and the structural stop (E2/E3 above the swing low), averaging adds to winners too.
+- **Nothing is net positive.** `c_ladder` needs ≈ +0.95 gross per lot to cover 0.01% fees and is at +0.70; its
+  improvement over the control is not statistically meaningful (z +0.93, need 1.96), its expectancy lower bound is
+  negative, and one month carries 53% of the gross. No candidate is promoted; validation and the holdout were not run.

@@ -1,0 +1,141 @@
+{
+  "plan_version": 4,
+  "plan_hash": "289e22428735",
+  "dataset": {
+    "id": "fc03190649f0",
+    "files": {
+      "15": {
+        "from": "2025-12-14T17:13:00+05:30",
+        "to": "2026-10-10T17:13:00+05:30",
+        "downloaded_at": "2026-10-10T17:13:23.532775+05:30"
+      },
+      "1": {
+        "from": "2025-12-14T17:13:00+05:30",
+        "to": "2026-10-10T17:13:00+05:30",
+        "downloaded_at": "2026-10-10T17:14:05.452615+05:30"
+      }
+    }
+  },
+  "primary": "fee 0.01%",
+  "conservative": "0.01% + slip 0.10",
+  "criteria": {
+    "min_closed": "200",
+    "min_closed_per_third": "50",
+    "min_positive_thirds": "2",
+    "conservative_cost": "0.01% + slip 0.10",
+    "min_gain_per_lot": "0.50",
+    "min_gain_z": "1.96",
+    "max_losing_streak": "10",
+    "min_recovery": "1.0",
+    "expectancy_z": "1.96",
+    "trim_share": "0.01",
+    "trim_min": "5",
+    "max_month_share": "0.50"
+  },
+  "costs": [
+    {
+      "name": "gross",
+      "fee_pct": "0",
+      "slippage": "0"
+    },
+    {
+      "name": "fee 0.01%",
+      "fee_pct": "0.01",
+      "slippage": "0"
+    },
+    {
+      "name": "fee 0.0118%",
+      "fee_pct": "0.0118",
+      "slippage": "0"
+    },
+    {
+      "name": "0.01% + slip 0.05",
+      "fee_pct": "0.01",
+      "slippage": "0.05"
+    },
+    {
+      "name": "0.01% + slip 0.10",
+      "fee_pct": "0.01",
+      "slippage": "0.10"
+    },
+    {
+      "name": "0.01% + slip 0.25",
+      "fee_pct": "0.01",
+      "slippage": "0.25"
+    },
+    {
+      "name": "cost B",
+      "fee_pct": "0.05",
+      "slippage": "0.25"
+    }
+  ],
+  "control": {
+    "id": "s_control",
+    "factor": "A \u00b7 control",
+    "title": "Structural stop, canonical +5/+10/+15 (= Batch 1 structural)",
+    "overrides": {},
+    "policy": "structural",
+    "tp2": "close_all",
+    "entry_filter": "",
+    "filter_params": {}
+  },
+  "experiments": [
+    {
+      "id": "c_combo",
+      "factor": "candidate",
+      "title": "E1 only + EMA5 retest + structural stop + Trail after TP2",
+      "overrides": {
+        "e2_qty": "0",
+        "e3_qty": "0"
+      },
+      "policy": "structural",
+      "tp2": "trail",
+      "entry_filter": "ema_retest",
+      "filter_params": {},
+      "config_hash": "70b974c413db",
+      "rule_hash": "2d9a4071db72"
+    },
+    {
+      "id": "c_ladder",
+      "factor": "ablation",
+      "title": "c_combo with E2/E3 averaging restored",
+      "overrides": {},
+      "policy": "structural",
+      "tp2": "trail",
+      "entry_filter": "ema_retest",
+      "filter_params": {},
+      "config_hash": "2801a9ccc4e2",
+      "rule_hash": "4f12017437a9"
+    },
+    {
+      "id": "c_no_ema",
+      "factor": "ablation",
+      "title": "c_combo without the EMA5 retest filter",
+      "overrides": {
+        "e2_qty": "0",
+        "e3_qty": "0"
+      },
+      "policy": "structural",
+      "tp2": "trail",
+      "entry_filter": "",
+      "filter_params": {},
+      "config_hash": "f9966caba04d",
+      "rule_hash": "2d9a4071db72"
+    },
+    {
+      "id": "c_no_trail",
+      "factor": "ablation",
+      "title": "c_combo with Close All at TP2 instead of Trail",
+      "overrides": {
+        "e2_qty": "0",
+        "e3_qty": "0"
+      },
+      "policy": "structural",
+      "tp2": "close_all",
+      "entry_filter": "ema_retest",
+      "filter_params": {},
+      "config_hash": "fd54ce094cdd",
+      "rule_hash": "2d9a4071db72"
+    }
+  ]
+}
