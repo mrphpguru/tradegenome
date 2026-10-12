@@ -166,10 +166,21 @@ class BaselineChanged(RuntimeError):
     pass
 
 
+def _comparable(record: dict) -> dict:
+    # Costs are compared by value: the baseline was frozen while contract_size was D("1"); it is now D("1.0"),
+    # which adds a trailing zero to every cost string ("0.0000" → "0.00000") without changing any amount.
+    return record | {"costs": {k: Decimal(v) for k, v in record["costs"].items()}}
+
+
 def verify_baseline(folder: Path, full: X.ExperimentRun) -> Path:
-    expected = "".join(json.dumps(trade_record(t, P.COSTS), sort_keys=True) + "\n"
-                       for t in sorted(full.result.trades, key=lambda t: t.signal_open))
-    if (folder / "trades.jsonl").read_text(encoding="utf-8") != expected:
+    expected = [_comparable(json.loads(json.dumps(trade_record(t, P.COSTS))))
+                for t in sorted(full.result.trades, key=lambda t: t.signal_open)]
+    try:
+        frozen = [_comparable(json.loads(line))
+                  for line in (folder / "trades.jsonl").read_text(encoding="utf-8").splitlines()]
+    except (ValueError, KeyError, TypeError, AttributeError, ArithmeticError):
+        frozen = None
+    if frozen != expected:
         raise BaselineChanged(f"{folder.name}: the frozen trades differ from a fresh run — not overwritten")
     return folder
 

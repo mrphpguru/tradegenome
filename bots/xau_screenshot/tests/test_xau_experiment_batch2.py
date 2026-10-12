@@ -173,6 +173,24 @@ def test_a_frozen_baseline_is_verified_never_rewritten(cache, pool, tmp_path, mo
     assert (folder / "trades.jsonl").read_text(encoding="utf-8") == "tampered\n"
 
 
+def test_baseline_costs_are_verified_by_value_not_by_text(cache, pool, tmp_path, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(P1, "DEVELOPMENT", ALL)
+    folder = C.baseline(tmp_path, pool, cache, expected=None)
+    trades = folder / "trades.jsonl"
+    records = [json.loads(line) for line in trades.read_text(encoding="utf-8").splitlines()]
+    assert records
+
+    def rewrite(transform):
+        trades.write_text("".join(json.dumps({**r, "costs": {k: transform(v) for k, v in r["costs"].items()}},
+                                             sort_keys=True) + "\n" for r in records), encoding="utf-8")
+
+    rewrite(lambda v: v + ("0" if "." in v else ".0"))  # same amounts, one more trailing zero
+    assert C.baseline(tmp_path, pool, cache, expected=None) == folder
+    rewrite(lambda v: str(D(v) + D("0.0001")))  # a real change in an amount
+    with pytest.raises(C.BaselineChanged):
+        C.baseline(tmp_path, pool, cache, expected=None)
+
+
 def test_batch2_end_to_end_on_synthetic_data(cache, pool, tmp_path, monkeypatch):  # noqa: F811
     monkeypatch.setattr(P2, "DEVELOPMENT", ALL)
     monkeypatch.setattr(P1, "DEVELOPMENT", ALL)
