@@ -1,0 +1,17 @@
+{
+ "saved_at": "2026-10-13T11:36:23.718543+00:00",
+ "date": "2026-03-23",
+ "verdict": "match",
+ "families": {
+  "levels": "ok",
+  "pools": "ok",
+  "pdhl": "ok",
+  "events": "ok",
+  "regime": "ok"
+ },
+ "notes": "[Reviewer: Claude \u2014 candle-level evidence check (0 mismatches over all 2,013 facts) + screenshot inspection + replay-boundary test; OWNER SIGN-OFF STILL REQUIRED; details docs/AiBot/TradeGenomeSentinel/08_OBSERVER_REPLAY_REVIEW.md] Largest range (388.61). Swing low 4124.10 = day low (1H+4H). 54-pt 1M bars at 11:05-11:11 UTC are consistent with the move. Only 1 take on the day; levels sparse because price moved through old levels earlier.",
+ "as_of_utc": "2026-03-24T00:00:00.000Z",
+ "snapshot": "snapshot_lq-0.2_regime-0.1_1a0025365383.json",
+ "facts_sha256": "1a002536538320b015fab950f6c42b0ee48be5e9b027ed5615b7228ba1ea68cc",
+ "snapshot_key": "abeb1305ee15360c"
+}

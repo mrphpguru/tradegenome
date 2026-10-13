@@ -1,0 +1,17 @@
+{
+ "saved_at": "2026-10-13T11:36:23.682634+00:00",
+ "date": "2026-02-19",
+ "verdict": "match",
+ "families": {
+  "levels": "ok",
+  "pools": "ok",
+  "pdhl": "ok",
+  "events": "ok",
+  "regime": "ok"
+ },
+ "notes": "[Reviewer: Claude \u2014 candle-level evidence check (0 mismatches over all 2,013 facts) + screenshot inspection + replay-boundary test; OWNER SIGN-OFF STILL REQUIRED; details docs/AiBot/TradeGenomeSentinel/08_OBSERVER_REPLAY_REVIEW.md] Levels on visible 1H/4H swing pivots; 1H/4H pool 4962.30 and 1H EQ 5024.54 plausible. 14 facts / 10 events crossed at confirmation boundary: none visible early. Regime mixed 15M (9 ranging bars) fits a two-way day.",
+ "as_of_utc": "2026-02-20T00:00:00.000Z",
+ "snapshot": "snapshot_lq-0.2_regime-0.1_1a0025365383.json",
+ "facts_sha256": "1a002536538320b015fab950f6c42b0ee48be5e9b027ed5615b7228ba1ea68cc",
+ "snapshot_key": "abeb1305ee15360c"
+}

@@ -1,0 +1,17 @@
+{
+ "saved_at": "2026-10-13T11:36:23.730755+00:00",
+ "date": "2026-04-03",
+ "verdict": "minor",
+ "families": {
+  "levels": "wrong",
+  "pools": "wrong",
+  "pdhl": "wrong",
+  "events": "ok",
+  "regime": "wrong"
+ },
+ "notes": "[Reviewer: Claude \u2014 candle-level evidence check (0 mismatches over all 2,013 facts) + screenshot inspection + replay-boundary test; OWNER SIGN-OFF STILL REQUIRED; details docs/AiBot/TradeGenomeSentinel/08_OBSERVER_REPLAY_REVIEW.md] Good Friday: range 11.38 (11% of 100.91 median), the only such day after the cut. The session calendar treats it as a full trading day, so: Thursday's real PDH/PDL 4794.47/4557.60 expired at 04-03 21:00 UTC and were replaced by 4678.57/4667.19; the PDL was taken 1 minute after the Sunday reopen (04-05 22:01) and ran. 1H/4H levels and two 1H pools formed on the flat tape; 15M/1H/4H labels trending/transition with 15M ATR 1.25. Mechanically per spec, not meaningful. Defect D-1 (calendar).",
+ "as_of_utc": "2026-04-04T00:00:00.000Z",
+ "snapshot": "snapshot_lq-0.2_regime-0.1_1a0025365383.json",
+ "facts_sha256": "1a002536538320b015fab950f6c42b0ee48be5e9b027ed5615b7228ba1ea68cc",
+ "snapshot_key": "abeb1305ee15360c"
+}

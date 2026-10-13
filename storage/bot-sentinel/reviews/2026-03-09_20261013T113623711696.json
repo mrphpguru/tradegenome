@@ -1,0 +1,17 @@
+{
+ "saved_at": "2026-10-13T11:36:23.711742+00:00",
+ "date": "2026-03-09",
+ "verdict": "match",
+ "families": {
+  "levels": "ok",
+  "pools": "ok",
+  "pdhl": "ok",
+  "events": "ok",
+  "regime": "ok"
+ },
+ "notes": "[Reviewer: Claude \u2014 candle-level evidence check (0 mismatches over all 2,013 facts) + screenshot inspection + replay-boundary test; OWNER SIGN-OFF STILL REQUIRED; details docs/AiBot/TradeGenomeSentinel/08_OBSERVER_REPLAY_REVIEW.md] DST: session reopens 22:00 UTC Sunday, PDH/PDL now confirm at 21:00 UTC (was 22:00): correct. Reopen minute 22:00 UTC traded 4,761 units up to 5193.82 then fell ~70 pts in 7 min: a real print. It forms PDH and 1H/4H pools with the 03-05 highs (within T 3.78 / 6.97).",
+ "as_of_utc": "2026-03-10T00:00:00.000Z",
+ "snapshot": "snapshot_lq-0.2_regime-0.1_1a0025365383.json",
+ "facts_sha256": "1a002536538320b015fab950f6c42b0ee48be5e9b027ed5615b7228ba1ea68cc",
+ "snapshot_key": "abeb1305ee15360c"
+}

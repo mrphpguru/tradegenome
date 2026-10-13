@@ -104,9 +104,28 @@ final class DbPullCommand extends Command
     /**
      * @return array{incremental: array<string,int>, full: list<string>}
      */
+    /**
+     * A local table db:pull must never dump, drop or reload: the explicit ignore list, plus every table whose name
+     * starts with an ignore prefix (TradeGenome Sentinel's local-only `sentinel_*` research tables). Case-insensitive,
+     * because Windows MySQL runs with lower_case_table_names=1.
+     */
+    public static function isProtected(string $table, array $cfg): bool
+    {
+        $t = strtolower($table);
+        if (in_array($t, array_map('strtolower', $cfg['ignore'] ?? []), true)) {
+            return true;
+        }
+        foreach ($cfg['ignore_prefixes'] ?? [] as $prefix) {
+            if ($prefix !== '' && str_starts_with($t, strtolower($prefix))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private function buildPlan(array $cfg, array $local): array
     {
-        $ignore = array_flip($cfg['ignore']);
         $appendOnly = array_flip($cfg['append_only']);
 
         // Scope strictly to the local database. Schema::getTableListing() returns every
@@ -118,7 +137,7 @@ final class DbPullCommand extends Command
             [$local['database'], 'BASE TABLE']
         ))
             ->pluck('name')
-            ->reject(fn ($t) => isset($ignore[$t]))
+            ->reject(fn ($t) => self::isProtected($t, $cfg))
             ->values();
 
         // Bootstrap: a fresh/empty local DB — full-reload everything from prod.

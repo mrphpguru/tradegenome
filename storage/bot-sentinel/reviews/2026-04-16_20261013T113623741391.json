@@ -1,0 +1,17 @@
+{
+ "saved_at": "2026-10-13T11:36:23.741424+00:00",
+ "date": "2026-04-16",
+ "verdict": "match",
+ "families": {
+  "levels": "ok",
+  "pools": "ok",
+  "pdhl": "ok",
+  "events": "ok",
+  "regime": "ok"
+ },
+ "notes": "[Reviewer: Claude \u2014 candle-level evidence check (0 mismatches over all 2,013 facts) + screenshot inspection + replay-boundary test; OWNER SIGN-OFF STILL REQUIRED; details docs/AiBot/TradeGenomeSentinel/08_OBSERVER_REPLAY_REVIEW.md] 1H ranging 13 of 23 bars, matching the visible 4775-4837 1H box. Levels and the 1H/4H pool 4837.49 sit on the box highs. Regime-0.1 ranging is rare globally (O-3) but right here.",
+ "as_of_utc": "2026-04-17T00:00:00.000Z",
+ "snapshot": "snapshot_lq-0.2_regime-0.1_1a0025365383.json",
+ "facts_sha256": "1a002536538320b015fab950f6c42b0ee48be5e9b027ed5615b7228ba1ea68cc",
+ "snapshot_key": "abeb1305ee15360c"
+}

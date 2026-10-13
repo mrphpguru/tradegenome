@@ -1,0 +1,272 @@
+TradeGenome Sentinel — Master To-Do List
+Product roadmap · CoinDCX XAU-USDT first · Strategy-discovery architecture · Read-only until separately authorized
+The objective is to build a working AI scalping analyst, not spend months writing specifications and not build a bot locked to liquidity, EMA, or any other single strategy.
+This checklist separates what we have already built, what is blocked, what comes next, and what is required for a usable product. It also preserves the most important architectural boundary: the existing Senior EMA Coach stays frozen and independent.
+Current project status
+Data foundation
+Gate blocked
+
+Research strategy
+Not started
+
+Senior Analyst UI
+Concept defined
+
+Live execution
+Out of scope
+
+
+Latest reported state: 82 liquidity-bot tests passed. The data-quality gate still requires a policy decision and a versioned re-run. Passing tests does not mean the gate has passed.
+
+Phase 0 — Establish the trustworthy foundation
+First priority
+Data-quality checklist
+0/6
+
+[ ] Approve and document the session-aware lq-0.2 policy
+Define treatment of weekend closures, daily breaks, mixed buckets and open-market gaps. Preserve lq-0.1 unchanged.
+
+
+[ ] Apply the January history cut
+Use 2026-01-19 12:00 UTC as the earliest permitted source history for new research; preserve original files and provenance.
+
+
+[ ] Specify history-dependent behaviour
+Define causal rules for structure state, swing confirmation, liquidity taken status, POI touch/invalidation, level age and expiry across closures and invalid gaps.
+
+
+[ ] Re-run DQ-1 through DQ-9
+Recalculate development, validation and holdout eligibility, including history-dependent exclusions against the unchanged 2% limit.
+
+
+[ ] Verify reproducibility
+Record dataset ID, file hashes, environment, tzdata version, commands, gate results and all exclusion reasons.
+
+
+[ ] Review the gate before advancing
+If any material check fails or remains unevaluable, keep the project blocked and fix the cause; do not relax thresholds.
+
+
+Interactive checklist for planning; checking an item here does not alter your repository or certify that the work was completed.
+
+Exit condition: the revised specification is reviewed, the reproducible gate passes, and you approve moving to the next phase.
+Phase 1 — Build the Market Observer
+The Observer establishes facts. It must not make trading decisions just because it detects a pattern.
+Market Observer checklist
+0/8
+
+[ ] Time-aware market data
+Validated OHLCV, completed-bar boundaries, missing-data handling, source timestamps and immutable provenance.
+
+
+[ ] Trend and market regime
+Measure trending, ranging, compression, expansion and transitions without assuming a single classifier works everywhere.
+
+
+[ ] Swing and structure facts
+Confirmed highs/lows, breaks, transitions and protected levels, with exact confirmation timestamps.
+
+
+[ ] Liquidity facts
+Potential liquidity levels, equal highs/lows, sweeps, reclaims and sustained runs. These are features, not mandatory trade rules.
+
+
+[ ] Price-action features
+FVGs, order blocks, retests, rejection candles, breakouts and failed breakouts, each with explicit definitions.
+
+
+[ ] Momentum and volatility
+EMA, candle ranges, ATR, volume and other candidate features with documented calculations.
+
+
+[ ] Point-in-time verification
+Every fact must be reproducible using only data available at its recorded time; test truncation invariance.
+
+
+[ ] Visual fact review
+Replay selected historical periods and compare detected facts with charts before measuring trading outcomes.
+
+
+
+Exit condition: facts are tested, time-correct, reproducible and visually reviewed. No opportunity engine is allowed to hide data uncertainty.
+Phase 2 — Build the Opportunity Researcher
+This is where the bot begins discovering what might be worth trading.
+
+2.1 — Create a candidate library
+Candidate families to test, not assumptions of profitability.
+- Trend pullback and continuation
+- Breakout and breakout retest
+- Liquidity sweep and reclaim
+- Reversal after a structure change
+- Momentum expansion
+- Range rejection and mean-reversion hypotheses
+- FVG/OB-based entries and combinations with other evidence
+- No-trade and conflicting-evidence scenarios
+
+
+
+
+2.2 — Give each candidate its own lifecycle
+Detect → Developing → Awaiting confirmation → Actionable candidate → Triggered → Closed, invalidated or expired.
+Every transition has a timestamp and reason code. A candidate cannot be entered retroactively after a favourable move.
+
+
+
+
+2.3 — Compare candidates fairly
+Evaluate competing approaches on comparable data, with the same cost assumptions and evaluation periods. Test features individually and in combinations; remove features that do not add reliable value.
+
+
+
+
+2.4 — Create the opportunity-ranking engine
+Rank candidates by current evidence, counter-evidence, historical performance in comparable conditions, execution feasibility, remaining target room and risk. Keep uncertainty visible. Do not equate a ranking score with a probability of success.
+
+
+
+Exit condition: the system can generate multiple explainable candidates and a justified WAIT result, with no claim that a strategy has an edge until testing supports it.
+Phase 3 — Build the Research and Validation Engine
+This phase determines whether the bot's ideas deserve trust.
+Research checklist
+0/8
+
+[ ] Historical replay
+Replay candles in chronological order. Facts and decisions must become available only when they could have been known.
+
+
+[ ] Execution simulation
+Use eligible entry times, realistic stop/target handling, gaps, partial fills where modelled, and conservative ordering when intrabar sequence is unknown.
+
+
+[ ] Cost model
+Apply verified CoinDCX fee rules, spread and slippage assumptions. Keep uncertain contract multipliers and currency conversions explicitly unresolved.
+
+
+[ ] Performance measurement
+Report net expectancy, profit factor, win rate, average win/loss, drawdown, losing streaks, trade count and uncertainty.
+
+
+[ ] Market-condition analysis
+Break results down by trend/range, volatility, direction, session and other relevant regimes. Identify where an edge fails.
+
+
+[ ] Out-of-sample validation
+Freeze experiment definitions before validation. Use holdout once, preserve failed experiments and track every configuration version.
+
+
+[ ] Sensitivity testing
+Test whether results survive reasonable changes to parameters, costs, slippage and execution assumptions.
+
+
+[ ] Candidate promotion
+Promote only candidates that meet predefined criteria; otherwise label them rejected, inconclusive or requiring more evidence.
+
+
+
+Exit condition: each promoted candidate has an auditable research record and evidence that survives the agreed tests. Profitability is not guaranteed.
+Phase 4 — Build the TradeGenome Sentinel interface
+The interface must tell you what matters now—not bury you under dozens of indicators.
+Sentinel — Opportunity Brief
+Illustrative UI specification
+
+CURRENT ASSESSMENT
+Potential opportunity / WAIT
+CoinDCX · XAU-USDT · Assessment timestamp · Data freshness
+
+Market context
+Market regime
+Trending / Ranging / Transition
+
+
+Data quality
+Valid / Degraded / Unavailable
+
+
+
+Best-supported candidate
+- Candidate type and direction
+- Current entry condition and eligible price area
+- Target(s), invalidation and potential net reward/risk
+- Evidence supporting the idea
+- Evidence against the idea
+- Historical evidence for comparable conditions
+- Confirmation, cancellation and expiry conditions
+  What to watch next
+- The next event that could improve or weaken the setup
+- What would change the current assessment
+- Why the bot is waiting, if no candidate qualifies
+  Every price, score, confidence measure and performance statistic must be sourced from live data or clearly identified research results. No fabricated live values.
+
+Implementation tasks:
+- [ ] Create the market overview and multi-timeframe chart panels.
+- [ ] Add an opportunity scanner that can show multiple candidate types.
+- [ ] Add an evidence-for/evidence-against panel.
+- [ ] Display entry, target, stop, costs and invalidation clearly.
+- [ ] Distinguish live observations from historical research metrics.
+- [ ] Explain WAIT with actionable reason codes.
+- [ ] Display data freshness and degraded-data warnings prominently.
+- [ ] Log the exact assessment presented to the user.
+- [ ] Keep the interface responsive and useful without requiring every panel to be open.
+- [ ] Validate the interface against real replay cases before connecting it to live monitoring.
+Phase 5 — Forward shadow mode
+No live orders.
+- [ ] Connect the read-only CoinDCX data feed.
+- [ ] Monitor data freshness, disconnects, gaps and clock alignment.
+- [ ] Record each assessment, supporting facts, candidate state and timestamp.
+- [ ] Record simulated entry eligibility and subsequent price path.
+- [ ] Include costs in simulated outcomes.
+- [ ] Compare shadow outcomes with historical expectations.
+- [ ] Measure missed opportunities, false positives, invalidations and stale signals.
+- [ ] Review the results at predefined intervals without silently changing parameters mid-test.
+- [ ] Revalidate any material rule change as a new candidate version.
+Exit condition: live behaviour is reproducible, useful, and consistent enough with research to justify a separate decision about any future execution integration.
+Phase 6 — Add external market context
+This is deliberately later, after CoinDCX analysis works.
+- [ ] Investigate supported and permitted ways to obtain OANDA XAU/USD data.
+- [ ] Evaluate whether your TradingView XAU/USD reference can be integrated through an authorised data source or a manual reference workflow.
+- [ ] Record source, timestamp, price basis and freshness separately for each market.
+- [ ] Compare CoinDCX XAU-USDT with global gold without assuming their prices or candles are interchangeable.
+- [ ] Test whether external context adds useful predictive or risk-management value.
+- [ ] Add other sources only when a measured need justifies the added complexity and cost.
+
+Project-wide engineering checklist
+These tasks apply throughout every phase.
+- [ ] Keep the new bot isolated under bots/tradegenome_sentinel/ (Sentinel package name, chosen 2026-10-13).
+- [ ] Keep the Senior EMA Coach and its frozen rulebook untouched.
+- [ ] Version market-fact definitions, candidate hypotheses and research configurations independently.
+- [ ] Preserve raw data and experiment outputs; never silently overwrite history.
+- [ ] Require deterministic tests for time boundaries, state transitions and data-quality failures.
+- [ ] Keep all secrets out of source control; initially use read-only data access.
+- [ ] Log failures and provide a useful explanation rather than silently continuing with invalid data.
+- [ ] Avoid building abstractions or documents that do not unlock the next implementation milestone.
+- [ ] Review tests, diff and reports at each stage.
+- [ ] No commits, pushes, live orders or execution credentials without explicit approval.
+The immediate work order
+1. Complete Stage 2.2
+Review and explicitly approve the lq-0.2 policy and January history cut, then have Opus implement the versioned spec, tests and gate rerun.
+
+
+
+2. Review the new gate report
+Check the actual exclusion percentages, history-dependent state tests, January leakage and dataset fingerprints. Do not advance while a required check remains blocked.
+
+
+
+3. Build the Market Observer
+Start with reusable, verified facts and visual replay. Do not immediately implement a large strategy engine.
+
+
+
+4. Start opportunity research only after fact review
+Compare multiple candidate approaches with controlled experiments. Promote none unless the evidence supports it.
+
+
+
+The full checklist is intentionally staged: it gives Opus clear implementation tasks and exit criteria without asking it to build the entire product in one pass.
+My recommendation is to use this as the master delivery checklist for TradeGenome Sentinel, with the current gate as the only immediate priority. The first meaningful product milestone is not a BUY/SELL signal; it is a trustworthy Market Observer that can explain what it sees.
+
+
+
+in E:\laragon\www\tradegenome\docs\AiBot\TradeGenomeSentinel\img
+
+folder we have the refrence image of dashboard and logo or icon of bot

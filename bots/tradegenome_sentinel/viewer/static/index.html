@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sentinel Replay Review</title>
+<style>
+  :root {
+    --bg: #0b1220; --panel: #111a2c; --panel2: #0f1727; --line: #1e2a40; --text: #e6edf7; --muted: #8ea0b8;
+    --green: #22c55e; --red: #ef4444; --amber: #f5b301; --blue: #6d7cf0; --teal: #2dd4bf; --orange: #fb923c;
+    --purple: #c084fc;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 Inter, "Segoe UI", Helvetica, Arial, sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 10px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header img { height: 44px; }
+  .pill { padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 12px; }
+  .pill.replay { background: #1d2b4a; color: var(--blue); }
+  .pill.asof { background: #2a2210; color: var(--amber); font-variant-numeric: tabular-nums; }
+  .meta { color: var(--muted); font-size: 12px; margin-left: auto; text-align: right; }
+  main { display: grid; grid-template-columns: 230px 1fr 340px; gap: 12px; padding: 12px 16px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  h2 { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+  .days button { display: block; width: 100%; text-align: left; background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px; margin: 0 0 6px; cursor: pointer; }
+  .days button.on { border-color: var(--blue); }
+  .days small { display: block; color: var(--muted); }
+  .done { color: var(--green); font-weight: 700; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+  .tabs button, .ctl button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+  .tabs button.on { background: #1d2b4a; border-color: var(--blue); }
+  #chart { height: 520px; }
+  .ctl { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+  .ctl input[type=range] { flex: 1; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .reg { display: grid; grid-template-columns: 48px 1fr; gap: 6px 10px; align-items: center; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 5px; font-weight: 700; font-size: 12px; }
+  .trending_up { background: #0f2e1d; color: var(--green); } .trending_down { background: #3a1214; color: var(--red); }
+  .transition_up, .transition_down { background: #2a2210; color: var(--amber); } .ranging { background: #1b2433; color: #9fb3c8; }
+  .unknown { background: #1b2433; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: left; font-variant-numeric: tabular-nums; }
+  th { color: var(--muted); font-weight: 600; }
+  tr.pick { cursor: pointer; } tr.pick:hover, tr.sel { background: #1d2b4a; }
+  #detail a { color: var(--blue); } #detail th { width: 92px; }
+  .buy { color: var(--orange); } .sell { color: var(--teal); } .pd { color: var(--purple); }
+  .review label { display: block; margin: 4px 0; }
+  .review textarea { width: 100%; min-height: 90px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
+  .review select { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px; width: 100%; }
+  .save { background: var(--green); color: #04130a; border: 0; border-radius: 6px; padding: 8px 14px; font-weight: 700; cursor: pointer; margin-top: 8px; }
+  .legend span { margin-right: 10px; font-size: 12px; }
+  .warn { background: #2a2210; color: var(--amber); padding: 6px 8px; border-radius: 6px; font-size: 12px; margin-bottom: 8px; }
+  @media (max-width: 1200px) { main { grid-template-columns: 1fr; } #chart { height: 420px; } }
+</style>
+</head>
+<body>
+<header>
+  <img src="/sentinel-logo.svg" alt="TradeGenome Sentinel">
+  <span class="pill replay">REPLAY · READ-ONLY</span>
+  <span>CoinDCX · XAU-USDT</span>
+  <span class="pill asof" id="asof">—</span>
+  <div class="meta" id="meta">loading…</div>
+</header>
+<main>
+  <section class="panel days">
+    <h2>Review days</h2>
+    <div id="days"></div>
+    <h2 style="margin-top:12px">Any date</h2>
+    <input type="date" id="anyday" style="width:100%;background:#0f1727;color:#e6edf7;border:1px solid #1e2a40;border-radius:6px;padding:6px">
+  </section>
+  <section class="panel">
+    <div class="tabs" id="tabs"></div>
+    <div id="chart"></div>
+    <div class="ctl">
+      <button id="back" title="Back one 3M bar">◀ 3M</button>
+      <button id="play">▶ Play</button>
+      <button id="fwd" title="Forward one 3M bar">3M ▶</button>
+      <input type="range" id="slider" min="0" max="480" value="480">
+    </div>
+    <div class="note">Only bars closed and facts confirmed at or before the replay time are drawn. Times are IST (UTC+05:30).
+      Facts: <span class="buy">buy-side liquidity (above)</span>, <span class="sell">sell-side liquidity (below)</span>,
+      <span class="pd">previous-day high/low</span>; thick = equal highs/lows pool; dashed = taken/swept.
+      Markers: T taken · S sweep · R run · F sweep failed · U sweep unresolved (lq-0.4: no failure within 96 15M
+      bars; not a failure); for the selected fact (thick line) also C confirmed ·
+      P pooled · X expired. Facts describe the market; nothing here is a trade signal.</div>
+  </section>
+  <section>
+    <div class="panel" style="margin-bottom:12px">
+      <h2>Regime at replay time (regime-0.1)</h2>
+      <div class="reg" id="regime"></div>
+    </div>
+    <div class="panel" style="margin-bottom:12px">
+      <h2>Liquidity facts near price</h2>
+      <div id="facts"></div>
+    </div>
+    <div class="panel" style="margin-bottom:12px">
+      <h2>Fact inspector</h2>
+      <div id="detail"></div>
+    </div>
+    <div class="panel review">
+      <h2>Your review of this day</h2>
+      <div class="warn">Check the facts against the chart. Saved reviews are new files; nothing is overwritten.</div>
+      <select id="verdict">
+        <option value="">Overall verdict…</option>
+        <option value="match">Facts match what I see</option>
+        <option value="minor">Mostly right, some wrong</option>
+        <option value="wrong">Many facts wrong</option>
+      </select>
+      <label><input type="checkbox" data-f="levels"> Swing levels (1H/4H) look wrong</label>
+      <label><input type="checkbox" data-f="pools"> Equal-highs/lows pools look wrong</label>
+      <label><input type="checkbox" data-f="pdhl"> Previous-day high/low look wrong</label>
+      <label><input type="checkbox" data-f="events"> Taken / sweep / run timing looks wrong</label>
+      <label><input type="checkbox" data-f="regime"> Regime labels look wrong</label>
+      <textarea id="notes" placeholder="What is wrong or missing? Note the IST time and price."></textarea>
+      <button class="save" id="save">Save review</button>
+      <div class="note" id="saved"></div>
+    </div>
+  </section>
+</main>
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

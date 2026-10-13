@@ -1,0 +1,7 @@
+# TradeGenome Sentinel runtime dependencies (shared venv bots\.venv; installed 2026-10-13 with owner permission).
+#   bots\.venv\Scripts\python.exe -m pip install -r bots\tradegenome_sentinel\requirements.txt
+# tzdata supplies the IANA database for zoneinfo("America/New_York") on Windows; the pinned version fixes the DST
+# rules every session/trading-day calculation uses. A different version is a reproducibility change: record it.
+tzdata==2026.5
+# PyMySQL: pure-Python MySQL client for the Sentinel store (installed 2026-10-13 with owner approval).
+PyMySQL==1.1.1

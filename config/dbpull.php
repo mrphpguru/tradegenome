@@ -82,6 +82,13 @@ return [
         'password_reset_tokens',
     ],
 
+    // Never pulled, dropped or reloaded — any local table whose name starts with one of these prefixes.
+    // `sentinel_`: TradeGenome Sentinel's local-only research tables (shared by its Python process and Laravel;
+    // they do not exist in production, and their data must survive every pull). Matching is case-insensitive.
+    'ignore_prefixes' => [
+        'sentinel_',
+    ],
+
     // Where local safety backups are written before each pull.
     'backup_path' => storage_path('db-backups'),
 

@@ -1,0 +1,1 @@
+ALTER TABLE sentinel_regime_labels MODIFY COLUMN atr DECIMAL(40,28) NULL

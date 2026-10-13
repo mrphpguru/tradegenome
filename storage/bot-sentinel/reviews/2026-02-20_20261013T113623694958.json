@@ -1,0 +1,17 @@
+{
+ "saved_at": "2026-10-13T11:36:23.695050+00:00",
+ "date": "2026-02-20",
+ "verdict": "match",
+ "families": {
+  "levels": "ok",
+  "pools": "ok",
+  "pdhl": "ok",
+  "events": "ok",
+  "regime": "ok"
+ },
+ "notes": "[Reviewer: Claude \u2014 candle-level evidence check (0 mismatches over all 2,013 facts) + screenshot inspection + replay-boundary test; OWNER SIGN-OFF STILL REQUIRED; details docs/AiBot/TradeGenomeSentinel/08_OBSERVER_REPLAY_REVIEW.md] One-way up day (range 125.38). All 12 sweeps on this day later failed: 7 within 150-270 min, 3 only after 23-24 days (33,615-34,920 min) because sweep_failed has no time limit (spec F). Timing per spec; see review doc O-2. Big 15:02-15:06 UTC 1M bars (23-29 pts) are real trades.",
+ "as_of_utc": "2026-02-21T00:00:00.000Z",
+ "snapshot": "snapshot_lq-0.2_regime-0.1_1a0025365383.json",
+ "facts_sha256": "1a002536538320b015fab950f6c42b0ee48be5e9b027ed5615b7228ba1ea68cc",
+ "snapshot_key": "abeb1305ee15360c"
+}

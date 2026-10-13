@@ -1,0 +1,92 @@
+"""Timeframe-aware bars. Every timestamp is a timezone-aware UTC datetime; buckets are aligned to the Unix epoch."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+from enum import Enum
+
+UTC = timezone.utc
+IST = timezone(timedelta(hours=5, minutes=30))  # display only (the CoinDCX chart zone)
+
+
+class Timeframe(Enum):
+    M1 = 1
+    M3 = 3
+    M5 = 5
+    M15 = 15
+    H1 = 60
+    H4 = 240
+
+    @property
+    def minutes(self) -> int:
+        return self.value
+
+    @property
+    def delta(self) -> timedelta:
+        return timedelta(minutes=self.value)
+
+    @property
+    def label(self) -> str:
+        return f"{self.value // 60}H" if self.value >= 60 else f"{self.value}M"
+
+    @property
+    def per_bucket(self) -> int:
+        """1M bars in one bucket of this timeframe."""
+        return self.value
+
+
+AGGREGATED = (Timeframe.M3, Timeframe.M5, Timeframe.M15, Timeframe.H1, Timeframe.H4)
+
+
+def require_utc(t: datetime) -> datetime:
+    if t.tzinfo is None or t.utcoffset() != timedelta(0):
+        raise ValueError(f"timestamp must be timezone-aware UTC: {t!r}")
+    return t
+
+
+def bucket_open(t: datetime, tf: Timeframe) -> datetime:
+    """Open of the epoch-aligned `tf` bucket containing instant `t` (UTC)."""
+    seconds = int(t.timestamp())
+    step = tf.minutes * 60
+    return datetime.fromtimestamp(seconds - seconds % step, UTC)
+
+
+def is_aligned(t: datetime, tf: Timeframe) -> bool:
+    return t.timestamp() % (tf.minutes * 60) == 0
+
+
+@dataclass(frozen=True)
+class Bar:
+    """One completed candle. `valid` is False only for bars kept for reporting (they never reach a reader)."""
+
+    tf: Timeframe
+    opened_at: datetime
+    open: Decimal
+    high: Decimal
+    low: Decimal
+    close: Decimal
+    volume: Decimal | None
+    valid: bool = True
+
+    def __post_init__(self) -> None:
+        require_utc(self.opened_at)
+
+    @property
+    def closes_at(self) -> datetime:
+        return self.opened_at + self.tf.delta
+
+    @property
+    def ohlc(self) -> tuple[Decimal, Decimal, Decimal, Decimal]:
+        return self.open, self.high, self.low, self.close
+
+    def ohlc_consistent(self) -> bool:
+        return self.low <= min(self.open, self.close) and self.high >= max(self.open, self.close)
+
+
+def fmt(t: datetime | None) -> str:
+    """'2026-04-12 18:37 UTC (Sun 00:07 IST)'."""
+    if t is None:
+        return "n/a"
+    ist = t.astimezone(IST)
+    return f"{t:%Y-%m-%d %H:%M} UTC ({ist:%a %Y-%m-%d %H:%M} IST)"

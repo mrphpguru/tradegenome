@@ -1,0 +1,20 @@
+CREATE TABLE sentinel_fetches (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  source VARCHAR(32) NOT NULL,
+  endpoint VARCHAR(255) NOT NULL,
+  pair VARCHAR(32) NOT NULL,
+  resolution VARCHAR(8) NOT NULL DEFAULT '',
+  req_from_ms BIGINT NOT NULL,
+  req_to_ms BIGINT NOT NULL,
+  fetched_at_ms BIGINT NOT NULL,
+  http_status SMALLINT NULL,
+  payload_status VARCHAR(32) NOT NULL DEFAULT '',
+  rows_returned INT UNSIGNED NOT NULL DEFAULT 0,
+  response_sha256 CHAR(64) NOT NULL DEFAULT '',
+  client_version VARCHAR(64) NOT NULL,
+  archive_file VARCHAR(255) NOT NULL DEFAULT '',
+  error VARCHAR(500) NOT NULL DEFAULT '',
+  created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  UNIQUE KEY sentinel_fetches_identity (response_sha256, resolution, req_from_ms, fetched_at_ms),
+  KEY sentinel_fetches_lookup (pair, resolution, fetched_at_ms)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci

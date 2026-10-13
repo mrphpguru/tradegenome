@@ -1,0 +1,17 @@
+{
+ "saved_at": "2026-10-13T12:59:50.566020+00:00",
+ "date": "2026-06-09",
+ "verdict": "",
+ "families": {
+  "levels": "ok",
+  "pools": "ok",
+  "pdhl": "ok",
+  "events": "ok",
+  "regime": "ok"
+ },
+ "notes": "",
+ "as_of_utc": "2026-06-10T00:00:00.000Z",
+ "snapshot": "snapshot_lq-0.3_regime-0.1_39860e65c187.json",
+ "facts_sha256": "39860e65c187ad1a2ef941c7df0faa1a4e8a6f7cb7efb060f89661e50df8c989",
+ "snapshot_key": "97d77acb001cc5cc"
+}

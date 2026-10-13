@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 120" role="img" aria-label="TradeGenome Sentinel">
+  <defs>
+    <linearGradient id="sg" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#34d399"/>
+      <stop offset="1" stop-color="#6d7cf0"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(10,14)">
+    <!-- eye -->
+    <path d="M4 46 Q46 0 88 46 Q46 92 4 46 Z" fill="url(#sg)"/>
+    <circle cx="46" cy="46" r="26" fill="#0b1220"/>
+    <!-- candles in the iris -->
+    <g fill="#34d399" stroke="#34d399" stroke-width="1.6">
+      <line x1="31" y1="44" x2="31" y2="58"/><rect x="29" y="48" width="4" height="7" stroke="none"/>
+      <line x1="38" y1="40" x2="38" y2="56"/><rect x="36" y="44" width="4" height="9" stroke="none"/>
+      <line x1="45" y1="42" x2="45" y2="54"/><rect x="43" y="45" width="4" height="6" stroke="none"/>
+      <line x1="52" y1="32" x2="52" y2="50"/><rect x="50" y="36" width="4" height="10" stroke="none"/>
+      <line x1="59" y1="28" x2="59" y2="44"/><rect x="57" y="31" width="4" height="9" stroke="none"/>
+    </g>
+    <!-- sentinel nodes -->
+    <path d="M14 70 Q24 62 32 64" fill="none" stroke="#34d399" stroke-width="1.4"/>
+    <circle cx="12" cy="72" r="4" fill="#34d399"/>
+    <path d="M62 34 Q72 28 80 20" fill="none" stroke="#6d7cf0" stroke-width="1.4"/>
+    <circle cx="82" cy="17" r="6" fill="url(#sg)"/>
+  </g>
+  <text x="118" y="62" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="34" font-weight="700" fill="#e6edf7">TradeGenome</text>
+  <text x="352" y="62" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="34" font-weight="700" fill="url(#sg)">Sentinel</text>
+  <text x="120" y="88" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" letter-spacing="2" fill="#8ea0b8">LIKE A SENIOR TRADER BESIDE YOU</text>
+</svg>
