@@ -1,9 +1,33 @@
-# XAU Senior EMA Coach — Handover between machines (updated 2026-10-12, office → home)
+# XAU Senior EMA Coach — Handover between machines (updated 2026-10-13, home → office)
 
 Read-only, educational XAU-USDT 15m manual-trading coach. No orders, no private API credentials, no live trading.
 Everything is in price points (never pips). Detail lives in the other docs in this folder.
 
-## 0. Latest from the office machine (2026-10-12) — read first at home
+## 0. Latest from the home machine (2026-10-13) — read first at the office
+
+**Rulebook v1.0 (`4f12017437a9`) unchanged; BUY/SELL/WAIT, entries, stops, targets and the ladder engine untouched.
+Display-only changes to the coach, made on the owner's requests.**
+
+| What | State | Where |
+|---|---|---|
+| **Candle countdown** in the MARKET CONTEXT cards: 4H / 1H small blue `closes in 3:42:47`; **15M a bold amber pill** (`12:47`, red in the last minute). UTC-aligned via `htf_context.bucket_open`, ticks every second, live mode only (blank in history). Owner asked for it **only in the boxes** (a top-bar copy was removed). | built | `coach/desktop.py` (`candle_countdown`, `_tick_countdowns`) |
+| **CURRENT BATTLE rewritten for one glance**: coloured state pill; bold headline coloured by state (e.g. "Inside the range: no break either way yet."); two level lines ("▲ Upside break: a 15M close above X (n pts from close)" / "▼ Downside break …", or "Break stays valid while 15M closes hold above X" + next opposing level after a break); short LIVE line; one-line legend. The long engine paragraphs are no longer drawn (still on `Battle`: `explanation`, `structure_line`, `distances`, `live_line`). Level lines measure from the completed close, so the completed snapshot stays fixed while live moves. | built, **owner to review on screen** | `coach/battle.py` (`HEADLINE`, `watch_lines`, `short_live_line`, `draw_battle`) |
+| **Detail tabs for one glance, colour by weight** (strong headline → dark facts → grey notes). Why · Senior: the senior's takeaway (always line 2 of 2 in all 256 scenarios) as an 11 pt bold headline coloured BUY green / SELL red / WAIT amber; "entry location does not apply" hidden when there is no setup. EMA Journey: one-line step strip (`✓ EMA cross 16:45 → ○ EMA retest → – EMA continuation`, green/red by side); `JOURNEY_NOTE` moved to a small grey footer. What changed: one change per line with →. Structure details: per timeframe a bold header in its context colour + only real facts ("not available" lines dropped; History kept small). Notes unchanged. | built, **owner to review on screen** | `coach/desktop.py` (`journey_strip`, `change_lines`, `htf_compact`) |
+| Owner question "why did we miss the 13 Oct 07:15 → 08:45 rally (4156 → 4189)": replayed every candle with `inspector.reconstruct` — WAIT throughout; **Rule 4** (structure stayed LH/LL — a V move forms no confirmable higher low) and **Rule 5** (room 2–8 pts to resistance) blocked it; Rule 1 UNCLEAR on 07:45 / 08:00 / 08:30. Same mechanics as the 12 Oct structure-lag and Rule 5 diagnostics (no edge from faster structure or looser room). Answered in conversation only — **not recorded** as an experiment case. | answered | `STRATEGY_EXPERIMENTS.md` (12 Oct diagnostics) |
+
+**Tests:** only the affected files were run (owner preference: targeted tests, full suite only when asked). Battle
+map, cockpit, history mode, coach desktop, EMA journey, HTF context, candle psychology, coach presence, entry
+location, coaching v1 — all pass (1,030 after the tab change; 983 after the colour pass on the files it touched).
+Tests changed on purpose: battle-map drawing tags + vocabulary guard now cover the new headline / level / live text;
+cockpit snapshot reads `headline` / `watch`; EMA journey checks the footer and the step strip; a countdown unit test.
+**Known, not caused by this work:** `test_xau_simulator_view.py::test_end_to_end_with_the_loader_and_live_isolation`
+fails on the home machine with window height 907 > 900 (fails identically without these changes — fonts / DPI).
+
+**Open:** owner to look at the new Battle and tabs on screen; owner offered (not yet chosen) recording 13 Oct as an
+experiment case and a live "why no trade" line in the coach.
+
+## 0b. Previous — from the office machine (2026-10-12)
+
 
 **Rulebook v1.0 (`4f12017437a9`) is frozen and unchanged; nothing is activated; the 15M BUY/SELL/WAIT decision,
 entries, stops, targets and ladder engine are untouched.** Everything below is display or exploratory research.

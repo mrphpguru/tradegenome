@@ -27,8 +27,8 @@ from bots.xau_screenshot.coach.context import (
 from bots.xau_screenshot.coach.battle import Battle, build_battle, draw_battle
 from bots.xau_screenshot.coach.battle import with_live as battle_with_live
 from bots.xau_screenshot.coach.grading import Grade
-from bots.xau_screenshot.coach.htf_context import ROLE, TimeframeContext, build_htf_context
-from bots.xau_screenshot.coach.journey import journey_lines
+from bots.xau_screenshot.coach.htf_context import ROLE, TimeframeContext, bucket_open, build_htf_context
+from bots.xau_screenshot.coach.journey import JOURNEY_NOTE, OBSERVED, build_journey, journey_lines
 from bots.xau_screenshot.coach.location import DECISIONS, NOT_APPLICABLE, build_location, teaching_line
 from bots.xau_screenshot.coach.psychology import candle_psychology
 from bots.xau_screenshot.coach.market_map import (
@@ -46,6 +46,8 @@ from bots.xau_screenshot.config import CHART_TZ, TIMEFRAME_MINUTES
 from bots.xau_screenshot.models import EmaPosition, MarketControl, RoomReason, RoomStatus, Signal, StructureState
 
 DECISION_COLOURS = {"BUY": "#1b8a3a", "SELL": "#c0392b", "WAIT": "#5d6d7e"}
+HEADLINE_COLOURS = {"BUY": "#1b8a3a", "SELL": "#c0392b", "WAIT": "#b9770e"}  # tab headlines: WAIT reads as amber
+JOURNEY_COLOURS = {"bullish": "#1b8a3a", "bearish": "#c0392b"}
 PILL = {True: ("PASS", "#1b8a3a", "#e3f4e8"), False: ("FAIL", "#c0392b", "#fde7e7"), None: ("—", "#8a949c", "white")}
 TOAST_SECONDS = 10
 
@@ -87,7 +89,46 @@ GOTO_HINT = "YYYY-MM-DD HH:MM"
 PLAY_SPEEDS = {"1 s": 1000, "2 s": 2000, "5 s": 5000}  # auto-play: time each candle stays on screen
 RULES_POLL_MS = 3000  # how often the header badge checks the rulebook files for an outside change
 TAB_HEIGHT = 150  # detail tabs: the tallest Why · Senior (BUY/SELL with the entry card) is 147 px, EMA Journey 107
+COUNTDOWN_BG, COUNTDOWN_FINAL_BG = "#b9770e", "#c0392b"  # the 15M countdown pill; red in its last minute
+COUNTDOWN_MINUTES = {"4H": 240, "1H": 60, "15M": 15}
+
+
+def candle_countdown(now: datetime, minutes: int) -> str:
+    """Wall-clock time left until the forming candle of `minutes` closes (UTC-aligned, as the context cards)."""
+    left = int((bucket_open(now, minutes) + timedelta(minutes=minutes) - now).total_seconds())
+    h, rest = divmod(left, 3600)
+    m, sec = divmod(rest, 60)
+    return f"closes in {h}:{m:02d}:{sec:02d}" if h else f"closes in {m:02d}:{sec:02d}"
+
+
 CONTEXT_HEADING = "structure first, EMA5 supporting · completed candles · context only, never changes BUY/SELL/WAIT"
+
+
+def journey_strip(ctx: CoachContext) -> str:
+    j = build_journey(ctx)
+    if j is None:
+        return "No EMA cross yet in the available candles"
+    return "   →   ".join(f"{s.symbol} {s.label}" + (f" {s.opened_at:%H:%M}" if s.status == OBSERVED else "")
+                           for s in j.steps)
+
+
+def change_lines(changes) -> str:
+    """What changed, one fact per line (control lives in the CANDLE row)."""
+    rows = [c.replace(" -> ", " → ").replace("HH_HL", "HH/HL").replace("LH_LL", "LH/LL")
+            for c in changes if not c.startswith("Control: ")]
+    return "\n".join(f"•  {r}" for r in rows) if rows else "No other change since the previous candle."
+
+
+def htf_compact(c) -> list[tuple[str, str]]:
+    """(text, style) rows for one timeframe in Structure details: the facts, without the 'not available' noise."""
+    rows = [(f"{c.label} · {c.direction} — {c.tag}", f"head:{c.direction}"), (c.explanation, "muted")]
+    for key, value in (("Structure", c.short or c.structure), ("Now", c.now), ("Levels", c.levels),
+                       ("EMA5", c.ema_short or c.ema)):
+        if value and "not available" not in value:
+            rows.append((f"{key}: {value}", ""))
+    rows.append((f"Last close: {c.last_closed} · {c.freshness}", ""))
+    rows.append((f"History: {c.history}", "small"))
+    return rows
 
 
 def _structure_line(structure: str) -> str:
@@ -144,6 +185,7 @@ class CoachView:
     next_close: str = ""
     market_state: str = ""
     journey: tuple[str, ...] = ()
+    journey_strip: str = ""  # the three EMA steps in one line (EMA Journey tab headline)
     psychology: tuple[str, ...] = ()
     chart: MarketMap | None = None
     battle: Battle | None = None
@@ -306,6 +348,7 @@ def build_view(ctx: CoachContext, question: RuleQuestion | None, context: bool =
         next_close=following,
         market_state=ctx.market_state_line,
         journey=journey_lines(ctx),
+        journey_strip=journey_strip(ctx),
         psychology=(psych.desktop_lines() if (psych := candle_psychology(ctx)) else ()),
         chart=build_market_map(ctx),
         battle=build_battle(ctx),
@@ -803,9 +846,12 @@ class CoachWindow:
             self.tabs.add(frame, text=name)
             self.tab_frames[name] = frame
         why = self.tab_frames["Why · Senior"]  # completed candle: senior, candle psychology, entry location
+        self.senior_head = tk.Label(why, anchor="w", justify="left", font=("Segoe UI", 11, "bold"), fg=INK, bg="white",
+                                    wraplength=CARD_TEXT, pady=0)
+        self.senior_head.pack(fill="x", padx=4, pady=(3, 1))
         self.senior = tk.Label(why, anchor="w", justify="left", font=("Segoe UI", 9), bg="white", wraplength=CARD_TEXT,
                                pady=0)
-        self.senior.pack(fill="x", padx=4, pady=(1, 0))
+        self.senior.pack(fill="x", padx=4, pady=(0, 3))
         self.candle = tk.Label(why, anchor="w", justify="left", font=CANDLE_FONT, fg=self.MUTED, bg="white")
         self.candle.pack(fill="x", padx=4)
         self.entry = tk.Label(why, anchor="w", justify="left", font=CANDLE_FONT, fg=INK, bg="white")
@@ -814,11 +860,17 @@ class CoachWindow:
         journey_tab = self.tab_frames["EMA Journey"]
         self.journey_title = tk.Label(journey_tab, anchor="w", font=("Segoe UI", 9, "bold"), fg=self.MUTED, bg="white")
         self.journey_title.pack(fill="x", padx=4, pady=(2, 0))
+        self.journey_strip = tk.Label(journey_tab, anchor="w", font=("Segoe UI", 10, "bold"), fg="#0b5394", bg="white")
+        self.journey_strip.pack(fill="x", padx=4, pady=(1, 3))
         self.journey = tk.Label(journey_tab, anchor="w", justify="left", font=("Segoe UI", 8), bg="white",
                                 wraplength=590)
         self.journey.pack(fill="x", padx=4)
-        self.changes = tk.Label(self.tab_frames["What changed"], anchor="w", justify="left", font=("Segoe UI", 9),
-                                fg=self.MUTED, bg="white", wraplength=590)
+        self.journey_note = tk.Label(journey_tab, anchor="w", font=("Segoe UI", 7), fg=self.MUTED, bg="white")
+        self.journey_note.pack(fill="x", padx=4, pady=(2, 0))
+        tk.Label(self.tab_frames["What changed"], text="Since the previous candle", anchor="w",
+                 font=("Segoe UI", 9, "bold"), fg=self.MUTED, bg="white").pack(fill="x", padx=4, pady=(2, 0))
+        self.changes = tk.Label(self.tab_frames["What changed"], anchor="w", justify="left", font=("Segoe UI", 10),
+                                fg=INK, bg="white", wraplength=590)
         self.changes.pack(fill="x", padx=4, pady=2)
         notes_tab = self.tab_frames["Notes"]
         self.live_banner = tk.Label(notes_tab, anchor="w", justify="left", font=("Segoe UI", 8, "bold"), bg="white",
@@ -833,6 +885,12 @@ class CoachWindow:
         self.details = tk.Text(details, font=("Segoe UI", 8), bg="white", bd=0, wrap="word", yscrollcommand=bar.set,
                                state="disabled", padx=4)
         self.details.pack(fill="both", expand=True)
+        from bots.xau_screenshot.coach.htf_context import COLOUR as HTF_COLOUR
+
+        for direction, colour in HTF_COLOUR.items():
+            self.details.tag_configure(f"head:{direction}", font=("Segoe UI", 10, "bold"), foreground=colour)
+        self.details.tag_configure("muted", foreground=self.MUTED)
+        self.details.tag_configure("small", font=("Segoe UI", 7), foreground=self.MUTED)
         bar.configure(command=self.details.yview)
         self.body.update_idletasks()
         self._fit_body()
@@ -867,6 +925,11 @@ class CoachWindow:
             name.pack(side="left")
             role = tk.Label(title, text=ROLE[tf], font=("Segoe UI", 8), fg=self.MUTED, bg="white")
             role.pack(side="left", padx=(6, 0))
+            if tf == "15M":  # the decision candle: its close is what the trader waits for
+                countdown = tk.Label(title, font=("Consolas", 12, "bold"), fg="white", bg=COUNTDOWN_BG, padx=6, pady=0)
+            else:
+                countdown = tk.Label(title, font=("Consolas", 8, "bold"), fg="#0b5394", bg="white", pady=0)
+            countdown.pack(side="right")
             badges = tk.Frame(card, bg="white")
             badges.pack(fill="x", padx=6, pady=(0, 1))
             badge = tk.Label(badges, font=("Segoe UI", 9, "bold"), fg="white", bg=self.MUTED, padx=6, pady=0)
@@ -885,7 +948,8 @@ class CoachWindow:
                              wraplength=CARD_VALUE_WRAP, pady=0, bd=0)
                 v.grid(row=r, column=1, sticky="w")
                 values[key] = v
-            self.context_cards[tf] = {"frame": card, "parts": (card, title, name, role, badges, tag, rows),
+            self.context_cards[tf] = {"frame": card, "parts": (card, title, name, role, badges, tag) + ((countdown,) if tf != "15M" else ()) + (rows,),
+                                      "countdown": countdown,
                                       "badge": badge, "tag": tag, **values}
         rel = tk.Frame(row, bg="white", highlightthickness=1, highlightbackground=BORDER)
         rel.grid(row=0, column=3, sticky="nsew")
@@ -907,6 +971,21 @@ class CoachWindow:
         self.relation_summary.pack(fill="x", padx=6, pady=(1, 2))
         self._htf_shown: tuple = ()
         self._m15 = None
+        self._tick_countdowns()
+
+    def _tick_countdowns(self) -> None:
+        """Live time left on each forming candle (wall clock, display only; blank while a past candle is shown)."""
+        now = datetime.now(CHART_TZ)
+        for tf, minutes in COUNTDOWN_MINUTES.items():
+            text = candle_countdown(now, minutes) if self.mode == "live" else ""
+            label = self.context_cards[tf]["countdown"]
+            if tf == "15M":
+                text = text.removeprefix("closes in ")  # the pill has room for the time only
+                last_minute = text and (bucket_open(now, 15) + timedelta(minutes=15) - now).total_seconds() <= 60
+                label.configure(text=text, bg=COUNTDOWN_FINAL_BG if last_minute else COUNTDOWN_BG if text else "white")
+            else:
+                label.configure(text=text)
+        self.root.after(1000 - now.microsecond // 1000, self._tick_countdowns)
 
     def _render_card(self, tf: str, badge: str, colour: str, tint: str, tag: str, *rows: str) -> None:
         card = self.context_cards[tf]
@@ -964,8 +1043,11 @@ class CoachWindow:
         self.relation_summary.configure(text=rel.summary if htf else "")
         self.details.configure(state="normal")
         self.details.delete("1.0", "end")
-        self.details.insert("end", "\n\n".join("\n".join(x for x in c.lines() if x) for c in htf)
-                            or "Higher-timeframe context not available for this candle.")
+        if not htf:
+            self.details.insert("end", "Higher-timeframe context not available for this candle.")
+        for i, c in enumerate(htf):
+            for text, style in ([("", "")] if i else []) + htf_compact(c):
+                self.details.insert("end", text + "\n", style or ())
         self.details.configure(state="disabled")
 
     def _refit(self) -> None:
@@ -1134,14 +1216,15 @@ class CoachWindow:
                      "WATCH THIS", *self._shown(self.watch),
                      "", *self._shown(self.live_line, self.live_now),
                      "", "WHAT I'M SEEING", *self._shown(self.seeing_note), *rules, *self._shown(self.candle),
-                     "SENIOR", *self._shown(self.senior, self.entry, self.entry_note),
-                     "", *self._shown(self.journey_title, self.journey, self.changes),
+                     "SENIOR", *self._shown(self.senior_head, self.senior, self.entry, self.entry_note),
+                     "", *self._shown(self.journey_title, self.journey_strip, self.journey, self.journey_note,
+                                      self.changes),
                      "Notes:", *self._shown(self.live_banner, self.notes),
                      "", *self._context_texts(),
                      "", *self._action_texts(),
                      "", "MARKET MAP", *self._canvas_texts(self.map_canvas, ("structure", "room")),
-                     "", *self._canvas_texts(self.battle_canvas, ("title", "state", "distances", "live_line",
-                                                                   "explanation", "structure_line"))]
+                     "", *self._canvas_texts(self.battle_canvas, ("title", "state", "headline", "watch",
+                                                                   "live_line"))]
         status = self.status.cget("text")
         return "\n".join([*lines, *([f"Status: {status}"] if status else [])])
 
@@ -1606,8 +1689,8 @@ class CoachWindow:
             pill.configure(text="", bg="white")
         self._m15 = None
         self._render_card("15M", "—", self.MUTED, "white", "")
-        for widget in (self.candle, self.senior, self.entry, self.entry_note, self.journey_title, self.journey,
-                       self.changes):
+        for widget in (self.candle, self.senior_head, self.senior, self.entry, self.entry_note, self.journey_title,
+                       self.journey_strip, self.journey, self.journey_note, self.changes):
             widget.configure(text="")
         self.live_banner.configure(text="")
         self._ctx_token += 1  # a context load still running is no longer shown
@@ -1826,8 +1909,14 @@ class CoachWindow:
             text, fg, bg = PILL[row.ok]
             self.rule_pills[i].configure(text=text, fg=fg, bg=bg)
         self.candle.configure(text="\n".join(view.psychology))
-        self.senior.configure(text="\n".join(view.senior))
+        self.senior_head.configure(text=view.senior[-1] if len(view.senior) > 1 else "",
+                                   fg=HEADLINE_COLOURS.get(view.decision, INK))
+        self.senior.configure(text="\n".join(view.senior[:-1] if len(view.senior) > 1 else view.senior))
         self.entry.configure(text="\n".join(view.entry))
+        if view.signal or not view.entry or not view.entry[-1].endswith(NOT_APPLICABLE):
+            self.entry.pack(fill="x", padx=4, after=self.candle)
+        else:
+            self.entry.pack_forget()  # no setup: "entry location does not apply" is noise while trading
         if view.signal:
             self.entry_note.configure(text=f"Live values in this card are from the analysis at {view.as_of}; "
                                            "live checks update LIVE NOW.")
@@ -1837,9 +1926,11 @@ class CoachWindow:
             self.entry_note.pack_forget()
 
         self.journey_title.configure(text=view.journey[0] if view.journey else "")
-        self.journey.configure(text="\n".join(view.journey[1:]))
-        others = [c for c in view.changes if not c.startswith("Control: ")]  # control change is in the CANDLE row
-        self.changes.configure(text=("What changed: " + "  ·  ".join(others)) if others else "")
+        side = next((k for k in JOURNEY_COLOURS if view.journey and f"— {k}," in view.journey[0]), None)
+        self.journey_strip.configure(text=view.journey_strip, fg=JOURNEY_COLOURS.get(side, self.MUTED))
+        self.journey.configure(text="\n".join(x for x in view.journey[1:] if x != JOURNEY_NOTE))
+        self.journey_note.configure(text=JOURNEY_NOTE if view.journey else "")
+        self.changes.configure(text=change_lines(view.changes))
         self.notes.configure(text=NO_NOTES)
         self.tabs.tab(self.tab_frames["Notes"], text="Notes")
         self.tabs.select(self.tab_frames[DEFAULT_TAB])

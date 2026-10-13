@@ -13,6 +13,7 @@ from bots.xau_screenshot.coach.desktop import (
     LiveNote,
     Stopped,
     build_view,
+    candle_countdown,
     live_note,
     run_desktop,
 )
@@ -256,3 +257,13 @@ def test_run_desktop_end_to_end_with_button_click(tmp_path):
     assert code == 0 and clicked == [True]
     row = json.loads((tmp_path / "a.jsonl").read_text(encoding="utf-8"))
     assert row["answers"]["rule"] == 2 and row["score"] == 100 and row["decision"] == "BUY"
+
+
+def test_candle_countdown_uses_utc_aligned_boundaries():
+    from datetime import datetime, timezone
+
+    now = datetime(2026, 10, 12, 21, 7, 30, tzinfo=timezone.utc)  # forming: 4H 20:00, 1H 21:00, 15M 21:00 (UTC)
+    assert candle_countdown(now, 240) == "closes in 2:52:30"
+    assert candle_countdown(now, 60) == "closes in 52:30"
+    assert candle_countdown(now, 15) == "closes in 07:30"
+    assert candle_countdown(now.replace(minute=15, second=0), 15) == "closes in 15:00"

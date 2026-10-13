@@ -7,6 +7,9 @@ import pytest
 
 from bots.xau_screenshot.coach import battle as battle_module
 from bots.xau_screenshot.coach.battle import (
+    HEADLINE,
+    short_live_line,
+    watch_lines,
     CLOSED_ABOVE,
     CLOSED_BELOW,
     ENGINE_NOTE,
@@ -276,7 +279,8 @@ def test_engine_and_coach_outputs_unchanged(sid, root):
 @pytest.mark.parametrize("sid", list(SCENARIOS)[::3])
 def test_no_prediction_or_forbidden_concepts(sid):
     b = build_battle(build_context(SCENARIOS[sid].series, SCENARIOS[sid].now))
-    text = " ".join((*b.explanation, b.structure_line, b.distances, b.live_line or "", ENGINE_NOTE)).lower()
+    shown = (HEADLINE[b.state], *(w for _, w in watch_lines(b)), short_live_line(b) or "")
+    text = " ".join((*b.explanation, b.structure_line, b.distances, b.live_line or "", ENGINE_NOTE, *shown)).lower()
     for phrase in FORBIDDEN_PHRASES + ("approaching", "near ", "strong", "weak", "liquidity", "order block", "fair value",
                                        "fibonacci", "vwap", "smart money", "target", "will ", "expect", "likely", "enter",
                                        "buy ", "sell "):
@@ -293,7 +297,7 @@ def test_strip_draws_every_element_at_its_price(root):
     canvas = tk.Canvas(root, width=440, height=BATTLE_HEIGHT)
     draw_battle(canvas, b, 440, BATTLE_HEIGHT)
     for tag in ("range", "swing:high", "swing:low", "close", "live", "ema", "ema_live", "opposing", "room_ref",
-                "distances", "live_line", "explanation", "structure_line", "state"):
+                "headline", "watch", "live_line", "state", "state_pill", "legend"):
         assert canvas.find_withtag(tag), tag
     assert canvas.itemcget(canvas.find_withtag("state")[0], "text") == CLOSED_ABOVE
     prices = bar_prices(b)
@@ -351,3 +355,11 @@ def root():
     r.withdraw()
     yield r
     r.destroy()
+
+
+def test_strip_reads_in_one_glance():
+    b = build_battle(ctx_at(at(18, 2, 17), live=4129.82))
+    assert HEADLINE[b.state] == "Closed above the swing high: upside break."
+    kinds = [k for k, _ in watch_lines(b)]
+    assert kinds[0] == "high" and f"above {b.swing_high}" in watch_lines(b)[0][1]
+    assert short_live_line(b).startswith("LIVE 4129.82: back inside the range")

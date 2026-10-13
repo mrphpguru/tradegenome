@@ -67,8 +67,7 @@ def completed_snapshot(win):
     m = win.map_canvas
     snap.append(tuple(m.itemcget(i, "text") for i in m.find_all()
                       if m.type(i) == "text" and not m.itemcget(i, "text").startswith("LIVE")))
-    snap.append(tuple(CoachWindow._canvas_texts(win.battle_canvas, ("title", "state", "distances", "explanation",
-                                                                      "structure_line"))))
+    snap.append(tuple(CoachWindow._canvas_texts(win.battle_canvas, ("title", "state", "headline", "watch"))))
     return snap
 
 

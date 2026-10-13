@@ -286,7 +286,8 @@ def test_desktop_block(root):
     body = win.journey.cget("text").splitlines()
     assert body[0] == "✓ EMA cross 16:45  close 4127.94 above EMA5 4125.33"
     assert body[2] == "○ EMA continuation not observed (no completed close above the retest high 4134.63)"
-    assert body[-1] == JOURNEY_NOTE
+    assert JOURNEY_NOTE not in body and win.journey_note.cget("text") == JOURNEY_NOTE
+    assert win.journey_strip.cget("text").startswith("✓ EMA cross 16:45   →   ✓ EMA retest")
 
 
 @pytest.fixture

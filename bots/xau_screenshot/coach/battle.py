@@ -88,6 +88,56 @@ class Battle:
                 "above the swing low.")
 
 
+HEADLINE = {
+    INSIDE: "Inside the range: no break either way yet.",
+    TRADED_ABOVE: "Price went above the swing high but closed back inside: no break.",
+    TRADED_BELOW: "Price went below the swing low but closed back inside: no break.",
+    CLOSED_ABOVE: "Closed above the swing high: upside break.",
+    CLOSED_BELOW: "Closed below the swing low: downside break.",
+    RETURNED_INSIDE: "The last break did not hold: back inside the range.",
+    UNAVAILABLE: "No clear range yet: not enough confirmed swings.",
+}
+
+
+def watch_lines(b: Battle) -> list[tuple[str, str]]:
+    """(kind, text): the one or two closes that change the picture, measured from the completed close."""
+    hi, lo, close = b.swing_high, b.swing_low, b.close
+    if hi is None or lo is None:
+        return []
+    if b.state == CLOSED_ABOVE:
+        lines = [("high", f"▲ Break stays valid while 15M closes hold above {_p(hi)} (close is {points(close, hi)} pts above)")]
+        if b.opposing is not None:
+            lines.append(("opposing", f"◆ Next {b.opposing_name}: {_p(b.opposing)} ({points(close, b.opposing)} pts from close)"))
+        return lines
+    if b.state == CLOSED_BELOW:
+        lines = [("low", f"▼ Break stays valid while 15M closes hold below {_p(lo)} (close is {points(close, lo)} pts below)")]
+        if b.opposing is not None:
+            lines.append(("opposing", f"◆ Next {b.opposing_name}: {_p(b.opposing)} ({points(close, b.opposing)} pts from close)"))
+        return lines
+    return [("high", f"▲ Upside break: a 15M close above {_p(hi)} ({points(close, hi)} pts from close)"),
+            ("low", f"▼ Downside break: a 15M close below {_p(lo)} ({points(close, lo)} pts from close)")]
+
+
+def short_live_line(b: Battle) -> str | None:
+    """The live price in one short line: where it is now (not a completed close)."""
+    if b.live is None:
+        return None
+    hi, lo, live = b.swing_high, b.swing_low, b.live
+    if hi is None or lo is None:
+        return f"LIVE {live}"
+    if b.state == CLOSED_ABOVE and live <= hi:
+        where = f"back inside the range, {points(live, hi)} pts below the swing high"
+    elif b.state == CLOSED_BELOW and live >= lo:
+        where = f"back inside the range, {points(live, lo)} pts above the swing low"
+    elif live > hi:
+        where = f"above the swing high by {points(live, hi)} pts (not a close yet)"
+    elif live < lo:
+        where = f"below the swing low by {points(live, lo)} pts (not a close yet)"
+    else:
+        where = f"inside · {points(live, hi)} pts to swing high · {points(live, lo)} pts to swing low"
+    return f"LIVE {live}: {where}"
+
+
 def _structure_line(state: MarketState, direction: str) -> str:
     return {
         MarketState.TRENDING_BULLISH: "HH/HL: the range runs from the latest higher low to the latest higher high.",
@@ -207,6 +257,8 @@ def with_live(battle: Battle, live: Decimal | None, ema_live: Decimal | None) ->
 
 # --- Drawing (Tkinter Canvas) ---------------------------------------------------------------------------
 
+STATE_COLOURS = {CLOSED_ABOVE: "#1e8449", CLOSED_BELOW: "#b03a2e", TRADED_ABOVE: "#9a5b00", TRADED_BELOW: "#9a5b00",
+                 RETURNED_INSIDE: "#9a5b00", INSIDE: "#5f6b76", UNAVAILABLE: "#5f6b76"}
 COLOURS = {"range": "#c9d1d9", "close": "#1f2a36", "live": "#0b5394", "ema": "#1f6fd1", "opposing": "#7d3c98",
            "room_ref": "#7f8c8d", "attempt": "#9a5b00", "text": "#2c3e50", "muted": "#5f6b76",
            "high": "#b03a2e", "low": "#1e8449"}
@@ -236,8 +288,11 @@ def draw_battle(canvas, battle: Battle | None, width: int, height: int) -> None:
     left, right = 14.0, width - 14.0
     canvas.create_text(8, 4, anchor="nw", text="CURRENT BATTLE", font=("Segoe UI", 9, "bold"), fill=COLOURS["muted"],
                        tags=("title",))
-    canvas.create_text(width - 8, 4, anchor="ne", text=battle.state, font=("Segoe UI", 9, "bold"), fill=COLOURS["text"],
-                       tags=("state",))
+    state = canvas.create_text(width - 12, 5, anchor="ne", text=battle.state, font=("Segoe UI", 8, "bold"), fill="white",
+                               tags=("state",))
+    x0, y0, x1, y1 = canvas.bbox(state)
+    canvas.tag_lower(canvas.create_rectangle(x0 - 5, y0 - 1, x1 + 5, y1 + 1, fill=STATE_COLOURS[battle.state],
+                                             outline="", tags=("state_pill",)), state)
 
     prices = bar_prices(battle)
     lo, hi = min(prices), max(prices)
@@ -288,20 +343,15 @@ def draw_battle(canvas, battle: Battle | None, width: int, height: int) -> None:
         lx = x(battle.live)
         canvas.create_oval(lx - 4, y - 4, lx + 4, y + 4, fill=COLOURS["live"], outline="white", tags=("live",))
 
-    opposing = f" · ◆ {battle.opposing_name} {_p(battle.opposing)}" if battle.opposing is not None else ""
-    room = f" · ┊ room {battle.room_step}" if battle.room_ref is not None else ""
-    lines = [
-        ("legend", f"▼ close · ● LIVE · │ EMA5 (dotted = live){opposing}{room}", COLOURS["muted"], 7),
-        ("distances", battle.distances, COLOURS["text"], 8),
-        ("live_line", battle.live_line or "", COLOURS["live"], 8),
-        ("explanation", " ".join(battle.explanation), COLOURS["text"], 8),
-        ("structure_line", f"{battle.structure_line} {ENGINE_NOTE}", COLOURS["muted"], 7),
-    ]
-    ty = max(y + 24, label_bottom + 3)
-    for tag, text, colour, size in lines:
+    head_colour = COLOURS["text"] if battle.state in (INSIDE, UNAVAILABLE) else STATE_COLOURS[battle.state]
+    lines = [("headline", HEADLINE[battle.state], head_colour, ("Segoe UI", 10, "bold"))]
+    lines += [("watch", text, COLOURS[kind], ("Segoe UI", 9)) for kind, text in watch_lines(battle)]
+    lines.append(("live_line", short_live_line(battle) or "", COLOURS["live"], ("Segoe UI", 9, "bold")))
+    ty = max(y + 22, label_bottom + 4)
+    for tag, text, colour, font in lines:
         if not text:
             continue
-        item = canvas.create_text(8, ty, anchor="nw", text=text, fill=colour, font=("Segoe UI", size),
-                                  width=width - 16, tags=(tag,))
-        x0, y0, x1, y1 = canvas.bbox(item)
-        ty = y1 + 1
+        item = canvas.create_text(8, ty, anchor="nw", text=text, fill=colour, font=font, width=width - 16, tags=(tag,))
+        ty = canvas.bbox(item)[3] + 3
+    canvas.create_text(8, ty + 2, anchor="nw", text="▼ last close · ● live · │ EMA5 · ◆ next opposing level",
+                       fill=COLOURS["muted"], font=("Segoe UI", 7), tags=("legend",))
