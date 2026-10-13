@@ -1,0 +1,17 @@
+{
+ "saved_at": "2026-10-13T13:09:55.825440+00:00",
+ "date": "2026-04-13",
+ "verdict": "match",
+ "families": {
+  "levels": "ok",
+  "pools": "ok",
+  "pdhl": "ok",
+  "events": "ok",
+  "regime": "ok"
+ },
+ "notes": "[Reviewer: Claude \u00b7 definition lq-0.4 \u00b7 dataset dda7bb8865fa \u00b7 snapshot snapshot_lq-0.4_regime-0.1_9ed2bf2206df.json \u00b7 facts_sha256 9ed2bf2206df \u00b7 snapshot_key 30b4b750dc699e96 \u00b7 AUTOMATED EVIDENCE ONLY: independent candle audit (0 mismatches over 2,002 facts, incl. 96-bar window) + replay-boundary checks via the viewer API with app.js stateAt (0 failures). NO browser visual inspection (extension disconnected). OWNER VISUAL SIGN-OFF REQUIRED. Earlier lq-0.2 reviews are preserved unchanged. Details 09_OBSERVER_REPLAY_REVIEW_LQ04.md] 7 sweeps: 5 fail at bars 1-29 (unchanged); 2 that lq-0.3 failed at bars 565/577 (~8 days) are now unresolved at bar 96 (1H 4708.09, 4703.76).",
+ "as_of_utc": "2026-04-13T23:59:59Z",
+ "snapshot": "snapshot_lq-0.4_regime-0.1_9ed2bf2206df.json",
+ "facts_sha256": "9ed2bf2206dfefd172d4d080520ccd24210655eb68fa27febaf59a6e41231e47",
+ "snapshot_key": "30b4b750dc699e96"
+}
