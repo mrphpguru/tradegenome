@@ -239,7 +239,8 @@ def test_context_never_changes_a_decision_or_any_rule_evaluation(monkeypatch):
 
 
 def test_no_engine_backtest_or_live_module_imports_the_context():
-    allowed = {PACKAGE / "coach" / "desktop.py", PACKAGE / "coach" / "cli.py", PACKAGE / "coach" / "htf_context.py"}
+    allowed = {PACKAGE / "coach" / "desktop.py", PACKAGE / "coach" / "cli.py", PACKAGE / "coach" / "htf_context.py",
+               PACKAGE / "coach" / "early_watch.py"}  # display/log only; test_xau_early_watch guards the engine
     for path in PACKAGE.rglob("*.py"):
         if "tests" in path.parts or path in allowed:
             continue

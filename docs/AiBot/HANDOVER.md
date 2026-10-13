@@ -3,6 +3,23 @@
 Read-only, educational XAU-USDT 15m manual-trading coach. No orders, no private API credentials, no live trading.
 Everything is in price points (never pips). Detail lives in the other docs in this folder.
 
+## 0a. Office, 2026-10-13 afternoon — Early Watch + Candle Read tab (display and log only)
+
+The 13 October rally (4156 → 4205) was WAIT all the way: Rule 4 stayed LH/LL because `market_structure` ignores a close
+above the last lower high, and a one-way move confirms no new higher low. **Early Watch** (`coach/early_watch.py`,
+definition `ew-0.1`) now shows sweep & reclaim (with fading push and 1H/4H swing location) and structure-break alerts.
+They appear as an amber tag in the decision band and in a new *Early Watch* tab, and are logged to
+`storage/bot-coach/early_watch.jsonl`. Nothing feeds the engine; the rulebook is unchanged. Details and the evidence
+(a break alone is not an edge: 41% follow-through) are in `EARLY_WATCH.md`.
+
+Also built the same afternoon (all display only): the **Candle Read** tab; the Market Map's **price scale** (left
+margin), **time scale** and **hover crosshair**; and the **trading day at 05:30 IST** with **sessions and ICT Kill
+Zones**. Session hours are chosen in Trading Rules → *Chart display*, stored outside the rule hash. See
+`SESSIONS_AND_KILL_ZONES.md`.
+
+**Test note:** 3 tests fail at the home commit `3f3c6fd` itself, with or without Early Watch:
+`test_xau_coach_copy` ×2 (copy-panel order / live line) and `test_xau_simulator_view::test_end_to_end…` (907 > 900 px).
+
 ## 0. Latest from the home machine (2026-10-13) — read first at the office
 
 **Rulebook v1.0 (`4f12017437a9`) unchanged; BUY/SELL/WAIT, entries, stops, targets and the ladder engine untouched.

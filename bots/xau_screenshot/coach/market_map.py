@@ -5,8 +5,9 @@ latest confirmed swings, structural SL, opposing level and room. Nothing here ca
 """
 from __future__ import annotations
 
+from bisect import bisect_right
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import ROUND_DOWN, Decimal
 
 from bots.xau_screenshot.coach.context import CoachContext, ema_by_index
@@ -14,6 +15,7 @@ from bots.xau_screenshot.coach.journey import OBSERVED, build_journey
 from bots.xau_screenshot.config import LEVEL_LOOKBACK_BARS
 from bots.xau_screenshot.market_data.candles import Candle
 from bots.xau_screenshot.models import Direction, LevelStatus, RoomReason, StructureState
+from bots.xau_screenshot.sessions import KILL_ZONE, DisplaySettings, at, load_display, occurrences, trading_day_start
 
 VISIBLE_CANDLES = 40
 
@@ -29,6 +31,7 @@ COLOURS = {
     "room_ref": "#7f8c8d",
     "e3_ref": "#6c3483",
     "grid": "#e5e8eb",
+    "axis": "#95a5a6",
     "text": "#2c3e50",
 }
 
@@ -178,9 +181,9 @@ def with_live(chart: MarketMap, live_price: Decimal | None, live_ema: Decimal | 
 class Frame:
     width: int
     height: int
-    left: int = 8
+    left: int = 38  # the price scale sits in this margin, outside the candles
     right: int = 150
-    top: int = 30
+    top: int = 52  # the session strip sits above the plot (two lanes)
     bottom: int = 46
 
     @property
@@ -213,6 +216,102 @@ def _spread(ys: list[float], gap: float = 13.0) -> list[float]:
         if out[b] - out[a] < gap:
             out[b] = out[a] + gap
     return out
+
+
+TEXT_LEFT = 8  # title and footer text start at the canvas edge, not the plot
+PRICE_STEPS = tuple(Decimal(s) for s in ("0.5", "1", "2", "2.5", "5", "10", "20", "25", "50", "100"))
+TIME_STEPS = (15, 30, 60, 120, 180, 240, 360, 480, 720, 1440)  # minutes
+MIN_PRICE_GAP, MIN_TIME_GAP = 32.0, 46.0  # pixels between grid labels
+
+
+def price_ticks(lo: Decimal, hi: Decimal, frame: Frame) -> list[Decimal]:
+    """Round prices inside (lo, hi), spaced so their labels never touch."""
+    px = (frame.plot_bottom - frame.top) / float(hi - lo or 1)
+    step = next((s for s in PRICE_STEPS if float(s) * px >= MIN_PRICE_GAP), PRICE_STEPS[-1])
+    first = (lo / step).to_integral_value(rounding="ROUND_CEILING") * step
+    out = []
+    while first < hi:
+        out.append(first)
+        first += step
+    return out
+
+
+def time_ticks(candles: tuple[Candle, ...], slot: float) -> list[tuple[int, str]]:
+    """(candle index, HH:MM) at round chart times (the trading-day date is drawn on the day-start line)."""
+    per = 15
+    step = next((m for m in TIME_STEPS if m / per * slot >= MIN_TIME_GAP), TIME_STEPS[-1])
+    return [(i, f"{c.opened_at:%H:%M}") for i, c in enumerate(candles)
+            if not (c.opened_at.hour * 60 + c.opened_at.minute) % step]
+
+
+def day_starts(candles: tuple[Candle, ...]) -> list[int]:
+    """Indexes of the candles that open a trading day (05:30 IST)."""
+    return [i for i, c in enumerate(candles) if c.opened_at == trading_day_start(c.opened_at)]
+
+
+SESSION_COLOURS = {"ASIA": "#f7dc6f", "LONDON": "#85c1e9", "NEW YORK": "#82e0aa"}
+KZ_FILL, KZ_INK = "#fdebd0", "#b9770e"
+LANE = {"ASIA": 0, "NEW YORK": 0, "LONDON": 1}  # Asia and New York never overlap; London overlaps both
+
+
+def _x_at(chart: MarketMap, frame: Frame, slot: float, t: datetime) -> float:
+    """Canvas x of an instant on the candle slots (a time inside a candle falls inside its slot)."""
+    times = [c.opened_at for c in chart.candles]
+    i = bisect_right(times, t) - 1
+    if i < 0:
+        return frame.left
+    offset = min(max((t - times[i]) / timedelta(minutes=15), 0.0), 1.0)
+    return min(max(frame.left + slot * (i + offset), frame.left), frame.plot_right)
+
+
+def _draw_sessions(canvas, chart: MarketMap, frame: Frame, slot: float, settings: DisplaySettings) -> None:
+    """Kill Zones as tints behind the candles, sessions as a two-lane strip above the plot. Display only."""
+    first = chart.candles[0].opened_at
+    last = chart.candles[-1].opened_at + timedelta(minutes=30)  # through the forming slot
+    for o in occurrences(settings.kill_zones, first, last):
+        x0, x1 = _x_at(chart, frame, slot, o.start), _x_at(chart, frame, slot, o.end)
+        if x1 - x0 < 1:
+            continue
+        canvas.create_rectangle(x0, frame.top, x1, frame.plot_bottom, fill=KZ_FILL, outline="",
+                                tags=("session", "kill_zone"))
+        if x1 - x0 >= 26:
+            canvas.create_text((x0 + x1) / 2, frame.top + 2, anchor="n", text=o.window.short, fill=KZ_INK,
+                               font=("Segoe UI", 6, "bold"), tags=("session", "kill_zone_label"))
+    lane_h = (frame.top - 32) / 2
+    for o in occurrences(settings.sessions, first, last):
+        x0, x1 = _x_at(chart, frame, slot, o.start), _x_at(chart, frame, slot, o.end)
+        if x1 - x0 < 1:
+            continue
+        y0 = 31 + LANE[o.window.short] * lane_h
+        canvas.create_rectangle(x0, y0, x1, y0 + lane_h - 1, fill=SESSION_COLOURS[o.window.short], outline="white",
+                                tags=("session", "session_bar"))
+        text = o.window.short if x1 - x0 >= 44 else o.window.short.split()[0][:2] if x1 - x0 >= 14 else ""
+        if text:
+            canvas.create_text((x0 + x1) / 2, y0 + lane_h / 2, text=text, fill=COLOURS["text"],
+                               font=("Segoe UI", 6, "bold"), tags=("session", "session_label"))
+
+
+def price_at_y(chart: MarketMap, width: int, height: int, y_px: float) -> Decimal | None:
+    """The price under a canvas y (inside the plot), on the same scale draw_market_map used."""
+    if chart is None or not chart.candles:
+        return None
+    frame = Frame(width, height)
+    if not frame.top <= y_px <= frame.plot_bottom:
+        return None
+    lo, hi = price_range(chart)
+    share = Decimal(str((y_px - frame.top) / (frame.plot_bottom - frame.top)))
+    return (hi - (hi - lo) * share).quantize(Decimal("0.01"))
+
+
+def hover_text(chart: MarketMap, i: int, settings: DisplaySettings | None = None) -> str:
+    """Two lines: time · session · Kill Zone, then O/H/L/C."""
+    c = chart.candles[i]
+    settings = settings or load_display()
+    found = at(c.opened_at, settings.windows)
+    where = [o.window.name for o in found if o.window.kind != KILL_ZONE] or ["between sessions"]
+    where += [o.window.name for o in found if o.window.kind == KILL_ZONE]
+    return (f"{c.opened_at:%d %b %H:%M}–{c.opened_at + timedelta(minutes=15):%H:%M} · {' · '.join(where)}\n"
+            f"O {_p(c.open)}  H {_p(c.high)}  L {_p(c.low)}  C {_p(c.close)}")
 
 
 MAP_TAG = {"E1": "cross", "E2": "retest", "E3": "cont."}  # D4: EMA-path marks, never "E1/E2/E3" on the chart
@@ -251,8 +350,26 @@ def draw_market_map(canvas, chart: MarketMap | None, width: int, height: int) ->
     x = lambda i: frame.left + slot * (i + 0.5)  # noqa: E731
     body = max(2.0, slot * 0.6)
 
+    _draw_sessions(canvas, chart, frame, slot, load_display())
     canvas.create_rectangle(frame.left, frame.top, frame.plot_right, frame.plot_bottom, outline=COLOURS["grid"], tags=("frame",))
-    canvas.create_text(frame.left, 6, anchor="nw", text=chart.structure_label, fill=COLOURS["text"],
+    for price in price_ticks(lo, hi, frame):
+        gy = y(price)
+        canvas.create_line(frame.left, gy, frame.plot_right, gy, fill=COLOURS["grid"], tags=("grid", "price_grid"))
+        canvas.create_text(frame.left - 3, gy, anchor="e", text=f"{price:.0f}" if price == price.to_integral_value() else f"{price:.1f}",
+                           fill=COLOURS["axis"], font=("Segoe UI", 7), tags=("grid", "price_tick"))
+    for i, label in time_ticks(chart.candles, slot):
+        gx = x(i)
+        canvas.create_line(gx, frame.top, gx, frame.plot_bottom, fill=COLOURS["grid"], tags=("grid", "time_grid"))
+        canvas.create_text(gx, frame.plot_bottom + 1, anchor="n", text=label, fill=COLOURS["axis"],
+                           font=("Segoe UI", 7), tags=("grid", "time_tick"))
+    for i in day_starts(chart.candles):
+        dx = frame.left + slot * i
+        canvas.create_line(dx, frame.top, dx, frame.plot_bottom, fill="#566573", dash=(4, 3),
+                           tags=("grid", "day_start"))
+        canvas.create_text(dx + 2, frame.top + 12, anchor="nw",
+                           text=f"{chart.candles[i].opened_at:%d %b}", fill="#566573",
+                           font=("Segoe UI", 7, "bold"), tags=("grid", "day_label"))
+    canvas.create_text(TEXT_LEFT, 6, anchor="nw", text=chart.structure_label, fill=COLOURS["text"],
                        font=("Segoe UI", 10, "bold"), tags=("structure",))
 
     for i, c in enumerate(chart.candles):
@@ -301,11 +418,11 @@ def draw_market_map(canvas, chart: MarketMap | None, width: int, height: int) ->
                            font=("Segoe UI", 8, "bold" if lv.kind in ("sl", "live") else "normal"),
                            tags=("level_label", f"label:{lv.kind}"))
 
-    canvas.create_text(frame.left, frame.plot_bottom + 6, anchor="nw",
+    canvas.create_text(TEXT_LEFT, frame.plot_bottom + 14, anchor="nw",
                        text=f"{chart.candles[0].opened_at:%H:%M} → {chart.candles[-1].opened_at:%H:%M}  ·  "
                             f"EMA5 {_p(chart.completed_ema)} (close)  ·  dashed bar = live",
                        fill=COLOURS["room_ref"], font=("Segoe UI", 8), tags=("axis",))
-    canvas.create_text(frame.left, frame.plot_bottom + 24, anchor="nw", text=chart.room_label, fill=COLOURS["text"],
+    canvas.create_text(TEXT_LEFT, frame.plot_bottom + 28, anchor="nw", text=chart.room_label, fill=COLOURS["text"],
                        font=("Segoe UI", 9), tags=("room",))
 
 

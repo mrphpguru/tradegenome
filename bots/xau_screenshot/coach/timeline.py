@@ -26,6 +26,7 @@ from bots.xau_screenshot.market_data.candles import BAR, Candle
 from bots.xau_screenshot.models import Signal
 from bots.xau_screenshot.rulebook import current
 from bots.xau_screenshot.rulebook.store import Version
+from bots.xau_screenshot.sessions import trading_day_start
 
 import json
 
@@ -90,7 +91,8 @@ class Timeline:
 
 
 def day_start(now: datetime) -> datetime:
-    return now.astimezone(CHART_TZ).replace(hour=0, minute=0, second=0, microsecond=0)
+    """The trading day starts at 05:30 IST (00:00 UTC), not at IST midnight."""
+    return trading_day_start(now)
 
 
 def answers(path: Path = LIVE_LOG) -> dict[datetime, Answer]:

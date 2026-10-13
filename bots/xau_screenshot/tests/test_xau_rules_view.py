@@ -59,7 +59,7 @@ def tab_titles(w):
 def test_shows_the_active_version_tabs_formulas_and_the_stage_note(root, store):
     w = window(root, store)
     assert w.active_label.cget("text") == f"Active: v1.0 (built-in) · {V1.hash}"
-    assert tab_titles(w) == [t for _, t in SECTIONS] + ["Compare with Active", "Version History"]
+    assert tab_titles(w) == [t for _, t in SECTIONS] + ["Chart display", "Compare with Active", "Version History"]
     stops = w.formula_labels["stops"].cget("text")
     assert "BUY initial stop = E1 − 10.00" in stops and "stop 4187.76" in stops and "stop 4207.76" in stops
     assert "BUY stop = reference − 5.00" in stops and "BUY stop = reference + 5.00" in stops

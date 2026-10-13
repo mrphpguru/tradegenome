@@ -15,6 +15,11 @@ from pathlib import Path
 
 from bots.xau_screenshot.coach.auto import AutoOptions, run_auto
 from bots.xau_screenshot.coach.coach import _STRUCTURE, _p, coach_summary
+from bots.xau_screenshot.coach.candle_read import candle_read
+from bots.xau_screenshot.coach.early_watch import early_watch
+from bots.xau_screenshot.coach.early_watch import DEFINITION as EARLY_DEFINITION
+from bots.xau_screenshot.coach.early_watch import lines as early_lines
+from bots.xau_screenshot.coach.early_watch import tag as early_tag
 from bots.xau_screenshot.coach.context import (
     EMA_LABEL,
     RULE_NAMES,
@@ -76,7 +81,7 @@ LIVE_BG, LIVE_CHANGED_BG, ACTION_BG = "#eaf2f8", "#fdebd0", "#eef2f6"
 GRID = {0: (0, 0), 2: (0, 1), 3: (0, 2), 1: (1, 0), 4: (1, 1), 5: (1, 2)}  # seeing row -> (row, col), rules 1-6
 RULE_OF_ROW = {0: 1, 2: 2, 3: 3, 1: 4, 4: 5, 5: 6}
 RULE_ORDER = (0, 2, 3, 1, 4, 5, 6)  # seeing rows in rule order 1-6, then Phase / Context
-TABS = ("Why · Senior", "EMA Journey", "What changed", "Notes", "Structure details")
+TABS = ("Why · Senior", "Candle Read", "EMA Journey", "What changed", "Notes", "Structure details", "Early Watch")
 DEFAULT_TAB = TABS[0]
 NO_QUESTION = "The question appears when the next candle closes."
 NO_NOTES = "No live check for this candle yet."
@@ -182,6 +187,9 @@ class CoachView:
     seeing: tuple[SeeingRow, ...] = ()
     senior: tuple[str, ...] = ()
     watch: str = ""
+    early_watch: tuple[str, ...] = ()  # display only: possible turns the six rules cannot see yet (never a signal)
+    early_tag: str = ""  # the same alerts, one short line for the decision band
+    candle_read: tuple[str, ...] = ()  # display only: Rule 1 with the candle's own numbers + what confirms next
     next_close: str = ""
     market_state: str = ""
     journey: tuple[str, ...] = ()
@@ -345,6 +353,9 @@ def build_view(ctx: CoachContext, question: RuleQuestion | None, context: bool =
         seeing=seeing,
         senior=senior_lines(ctx),
         watch=watch_this(ctx),
+        early_watch=early_lines(alerts := early_watch(ctx.series.completed) if ctx.series else ()),
+        early_tag=early_tag(alerts),
+        candle_read=candle_read(ctx.series.completed) if ctx.series else (),
         next_close=following,
         market_state=ctx.market_state_line,
         journey=journey_lines(ctx),
@@ -726,6 +737,8 @@ class CoachWindow:
         self._signals_results = queue.Queue()
         self.map_canvas.configure(cursor="hand2")
         self.map_canvas.bind("<Button-1>", self._on_map_click)
+        self.map_canvas.bind("<Motion>", self._on_map_hover)
+        self.map_canvas.bind("<Leave>", lambda _e: self.map_canvas.delete("hover"))
 
         self._build_action_bar()  # docked first, so it keeps its space in every state
 
@@ -789,6 +802,7 @@ class CoachWindow:
         self.watch = tk.Label(watch_row, anchor="w", justify="left", font=("Segoe UI", 10), fg="white", bg=PANEL_BG,
                               wraplength=INLINE_WRAP)
         self.watch.pack(side="left", fill="x", padx=(6, 0))
+        self.early_tag = tk.Label(self.decision, font=("Segoe UI", 9, "bold"), fg="#ffcc5c", anchor="e")
 
         # 2. LIVE NOW (the only place live facts change)
         self.live_frame = tk.Frame(self.active, bg=LIVE_BG)
@@ -872,6 +886,24 @@ class CoachWindow:
         self.changes = tk.Label(self.tab_frames["What changed"], anchor="w", justify="left", font=("Segoe UI", 10),
                                 fg=INK, bg="white", wraplength=590)
         self.changes.pack(fill="x", padx=4, pady=2)
+        read_tab = self.tab_frames["Candle Read"]
+        read_bar = ttk.Scrollbar(read_tab, orient="vertical")
+        read_bar.pack(side="right", fill="y")
+        self.candle_read = tk.Text(read_tab, font=("Consolas", 8), fg=INK, bg="white", wrap="word", relief="flat",
+                                   borderwidth=0, padx=4, pady=2, yscrollcommand=read_bar.set, cursor="arrow")
+        self.candle_read.pack(side="left", fill="both", expand=True)
+        read_bar.configure(command=self.candle_read.yview)
+        self.candle_read.tag_configure("head", font=("Segoe UI", 9, "bold"))
+        self.candle_read.tag_configure("pass", foreground="#1e7e34")
+        self.candle_read.tag_configure("fail", foreground="#c0392b")
+        self.candle_read.configure(state="disabled")
+        early_tab = self.tab_frames["Early Watch"]
+        tk.Label(early_tab, text=f"Possible turns the six rules cannot see yet — display only, never a signal "
+                 f"({EARLY_DEFINITION})", anchor="w", font=("Segoe UI", 9, "bold"), fg=self.MUTED,
+                 bg="white").pack(fill="x", padx=4, pady=(2, 0))
+        self.early = tk.Label(early_tab, anchor="w", justify="left", font=("Segoe UI", 9), fg=INK, bg="white",
+                              wraplength=590)
+        self.early.pack(fill="x", padx=4, pady=2)
         notes_tab = self.tab_frames["Notes"]
         self.live_banner = tk.Label(notes_tab, anchor="w", justify="left", font=("Segoe UI", 8, "bold"), bg="white",
                                     wraplength=590)  # the live check's senior note (also in the toast)
@@ -1214,6 +1246,8 @@ class CoachWindow:
                      for m, l, v in (self.seeing_rows[i] for i in RULE_ORDER) if l.cget("text")]
             lines = [f"{TITLE} · {INSTRUMENT}", *self._shown(self.header, self.decision, self.state),
                      "WATCH THIS", *self._shown(self.watch),
+                     *(["EARLY WATCH (display only)", *self._shown(self.early)] if self.early_tag.cget("text") else []),
+                     *(["CANDLE READ", *text.splitlines()] if (text := self.candle_read.get("1.0", "end").strip()) else []),
                      "", *self._shown(self.live_line, self.live_now),
                      "", "WHAT I'M SEEING", *self._shown(self.seeing_note), *rules, *self._shown(self.candle),
                      "SENIOR", *self._shown(self.senior_head, self.senior, self.entry, self.entry_note),
@@ -1245,6 +1279,32 @@ class CoachWindow:
             self.menu.tk_popup(event.x_root, event.y_root)
 
     # --- Historical Candle Inspector (read-only; never touches the live decision, question or log) ------------------
+
+    def _on_map_hover(self, event) -> None:
+        """Crosshair: the price under the cursor and that candle's time and O/H/L/C. Display only."""
+        from bots.xau_screenshot.coach.market_map import Frame, hover_text, price_at_y
+
+        c = self.map_canvas
+        c.delete("hover")
+        if self.mode == "simulator" or self._chart is None:
+            return
+        price = price_at_y(self._chart, MAP_WIDTH, MAP_HEIGHT, event.y)
+        frame = Frame(MAP_WIDTH, MAP_HEIGHT)
+        if price is None or not frame.left <= event.x <= frame.plot_right:
+            return
+        dash, ink = (3, 3), "#7f8c8d"
+        c.create_line(frame.left, event.y, frame.plot_right, event.y, fill=ink, dash=dash, tags=("hover",))
+        c.create_line(event.x, frame.top, event.x, frame.plot_bottom, fill=ink, dash=dash, tags=("hover",))
+        tag = c.create_text(frame.plot_right - 2, event.y - 1, anchor="se", text=f"{price}", fill="white",
+                            font=("Segoe UI", 8, "bold"), tags=("hover", "hover_price"))
+        c.create_rectangle(*c.bbox(tag), fill="#34495e", outline="#34495e", tags=("hover",))
+        c.tag_raise(tag)
+        i = candle_index_at(self._chart, MAP_WIDTH, event.x)
+        if i is not None:
+            info = c.create_text(frame.left + 2, frame.top + 2, anchor="nw", text=hover_text(self._chart, i),
+                                 fill="white", font=("Segoe UI", 8), tags=("hover", "hover_candle"))
+            c.create_rectangle(*c.bbox(info), fill="#34495e", outline="#34495e", tags=("hover",))
+            c.tag_raise(info)
 
     def _on_map_click(self, event) -> None:
         if self.mode == "simulator":  # the map shows the simulated trade
@@ -1667,6 +1727,31 @@ class CoachWindow:
             self.mode = "history"
             self.go_live()
 
+    def _show_candle_read(self, lines: tuple[str, ...]) -> None:
+        t = self.candle_read
+        t.configure(state="normal")
+        t.delete("1.0", "end")
+        for i, line in enumerate(lines):
+            style = "head" if i == 0 or line == "WHAT TO WATCH NEXT" else ""
+            if "✓" in line or "✗" in line:
+                for k, part in enumerate(line.split(" · ")):
+                    t.insert("end", " · " if k else "")
+                    t.insert("end", part, "fail" if "✗" in part else "pass")
+                t.insert("end", "\n")
+            else:
+                t.insert("end", line + "\n", style)
+        t.configure(state="disabled")
+        t.yview_moveto(0)
+
+    def _show_early(self, lines: tuple[str, ...], tag: str) -> None:
+        self.early.configure(text="\n".join(lines) if lines else "Nothing forming on the completed candle.")
+        if tag:
+            self.early_tag.configure(text=f"EARLY WATCH · {tag}", bg=self.decision.cget("bg"))
+            self.early_tag.place(relx=1.0, rely=0.5, x=-8, anchor="e")
+        else:
+            self.early_tag.configure(text="")
+            self.early_tag.place_forget()
+
     def _render_unavailable(self, ins, header: str) -> None:
         self._chart, self._battle = None, None
         draw_market_map(self.map_canvas, None, MAP_WIDTH, MAP_HEIGHT)
@@ -1675,6 +1760,8 @@ class CoachWindow:
         self.decision.configure(text="UNAVAILABLE", bg=DECISION_COLOURS["WAIT"])
         self.state.configure(text=f"Not reconstructed: {ins.decision.reason}.")
         self.watch.configure(text="No approximation is shown.")
+        self._show_early((), "")
+        self._show_candle_read(())
         self.live_frame.configure(bg=HIST_BG)
         self.live_line.configure(bg=HIST_BG, fg=INK_HIST, text="WHAT HAPPENED NEXT · unavailable for this candle")
         self.live_now.configure(text=history_answer_line(ins), fg=INK, bg=HIST_BG)
@@ -1766,6 +1853,15 @@ class CoachWindow:
         except self.tk.TclError:  # the window is being destroyed
             pass
 
+    def redraw_map(self) -> None:
+        """Chart display settings changed (sessions / Kill Zones): same candles, drawn again."""
+        if self.mode == "simulator":
+            return
+        draw_market_map(self.map_canvas, self._chart, MAP_WIDTH, MAP_HEIGHT)
+        self._draw_inspect_highlight()
+        self._signals, self._signals_pending = None, None
+        self._refresh_signals()
+
     def refresh_rules_badge(self) -> str:
         """The header button names the active rulebook version (⚠ when the saved pointer is unusable)."""
         try:
@@ -1784,7 +1880,8 @@ class CoachWindow:
             self.rules_window.top.deiconify()
             self.rules_window.top.lift()
             return self.rules_window
-        self.rules_window = TradingRulesWindow(self.root, self._rules(), on_change=self.refresh_rules_badge)
+        self.rules_window = TradingRulesWindow(self.root, self._rules(), on_change=self.refresh_rules_badge,
+                                               on_display=self.redraw_map)
         return self.rules_window
 
     def copy_to_clipboard(self) -> str:
@@ -1888,6 +1985,8 @@ class CoachWindow:
         self.decision.configure(text=view.decision, bg=view.colour)
         self.state.configure(text=view.market_state)
         self.watch.configure(text=view.watch)
+        self._show_early(view.early_watch, view.early_tag)
+        self._show_candle_read(view.candle_read)
 
         live = view.seeing[LIVE_ROW] if len(view.seeing) > LIVE_ROW else None
         self.live_frame.configure(bg=LIVE_BG)

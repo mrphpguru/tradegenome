@@ -8,6 +8,7 @@ that version activated explicitly.
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from bots.xau_screenshot.rulebook.formulas import formulas
@@ -23,12 +24,44 @@ from bots.xau_screenshot.rulebook.model import (
     validate,
 )
 from bots.xau_screenshot.rulebook.store import RulebookStore, Version
+from bots.xau_screenshot.sessions import (
+    KILL_ZONES,
+    SESSION_PRESETS,
+    DisplaySettings,
+    load_display,
+    occurrences,
+    save_display,
+    trading_day_start,
+)
 
 INK, MUTED, NEGATIVE, POSITIVE, BG, CARD, WARN = ("#1f2a36", "#5f6b76", "#c0392b", "#1e7b4a", "#f7f9fb", "#ffffff",
                                                     "#fff4d6")
 STAGE_NOTE = ("The ACTIVE rule set is used everywhere: the live coach (Rule 5 room), the Candle Inspector, the "
               "Timeline, the Trade Simulator and the Ladder Backtest. A run pins the version active when it starts; "
               "activating another version applies to the next candle or run and never changes a past result.")
+
+
+DISPLAY_NOTE = ("Chart display only — not a trading rule. These settings are not part of any rule version or its "
+                "hash, never change BUY / SELL / WAIT, and apply to the Market Map at once. The trading day starts "
+                "at 05:30 IST (00:00 UTC). Each window is defined in its own city's time, so daylight saving moves "
+                "the IST times automatically.")
+
+
+def window_table(settings: DisplaySettings, now: datetime) -> str:
+    """Today's (trading day) windows in IST under `settings`."""
+    start = trading_day_start(now)
+    end = start + timedelta(days=1)
+    lines = [f"Trading day {start:%d %b %Y}: {start:%H:%M} IST → {end:%d %b} {end:%H:%M} IST", "",
+             f"Sessions — {SESSION_PRESETS[settings.session_hours][0]}"
+             + ("" if settings.show_sessions else " (hidden on the chart)")]
+    for o in occurrences(SESSION_PRESETS[settings.session_hours][1], start, end):
+        lines.append(f"  {o.window.name:<26} {o.start:%H:%M}–{o.end:%H:%M} IST   "
+                     f"({o.window.start:%H:%M}–{o.window.end:%H:%M} {o.window.tz.key})")
+    lines += ["", "ICT Kill Zones" + ("" if settings.show_kill_zones else " (hidden on the chart)")]
+    for o in occurrences(KILL_ZONES, start, end):
+        lines.append(f"  {o.window.name:<26} {o.start:%H:%M}–{o.end:%H:%M} IST   "
+                     f"({o.window.start:%H:%M}–{o.window.end:%H:%M} {o.window.tz.key})")
+    return "\n".join(lines)
 
 
 def form_text(key: str, value) -> str:
@@ -47,7 +80,9 @@ def version_title(v: Version, active_id: str) -> str:
 
 class TradingRulesWindow:
     def __init__(self, root, store: RulebookStore | None = None, ask_open: Callable[..., str] | None = None,
-                 ask_save: Callable[..., str] | None = None, on_change: Callable[[], None] | None = None) -> None:
+                 ask_save: Callable[..., str] | None = None, on_change: Callable[[], None] | None = None,
+                 on_display: Callable[[], None] | None = None,
+                 clock: Callable[[], datetime] | None = None) -> None:
         import tkinter as tk
         from tkinter import filedialog, ttk
 
@@ -56,6 +91,8 @@ class TradingRulesWindow:
         self.ask_open = ask_open or filedialog.askopenfilename
         self.ask_save = ask_save or filedialog.asksaveasfilename
         self.on_change = on_change
+        self.on_display = on_display
+        self.clock = clock or (lambda: datetime.now().astimezone())
         self.vars: dict = {}
         self.widgets: dict = {}
         self.formula_labels: dict = {}
@@ -94,6 +131,7 @@ class TradingRulesWindow:
         self.section_tabs = {}
         for key, title in SECTIONS:
             self.section_tabs[key] = self._section(key, title)
+        self._display_tab()
         self.compare_text = self._text_tab("Compare with Active")
         self.history_tab = tk.Frame(self.tabs, bg=BG)
         self.tabs.add(self.history_tab, text="Version History")
@@ -165,6 +203,51 @@ class TradingRulesWindow:
         label.pack(fill="both", expand=True, padx=6, pady=(2, 6))
         self.formula_labels[key] = label
         return frame
+
+    def _display_tab(self) -> None:
+        tk, ttk = self.tk, self.ttk
+        frame = tk.Frame(self.tabs, bg=BG)
+        self.tabs.add(frame, text="Chart display")
+        tk.Label(frame, text=DISPLAY_NOTE, font=("Segoe UI", 9), fg=INK, bg=WARN, anchor="w", justify="left",
+                 wraplength=980).pack(fill="x", padx=6, pady=(6, 4), ipady=3, ipadx=6)
+        grid = tk.Frame(frame, bg=CARD)
+        grid.pack(fill="x", padx=6, pady=4)
+        current = load_display(self.store.root)
+        names = [title for title, _ in SESSION_PRESETS.values()]
+        self.session_hours = tk.StringVar(value=SESSION_PRESETS[current.session_hours][0])
+        self.show_sessions = tk.BooleanVar(value=current.show_sessions)
+        self.show_kill_zones = tk.BooleanVar(value=current.show_kill_zones)
+        tk.Label(grid, text="Session hours", font=("Segoe UI", 9, "bold"), fg=INK, bg=CARD).grid(
+            row=0, column=0, sticky="w", padx=(8, 6), pady=4)
+        self.session_choice = ttk.Combobox(grid, textvariable=self.session_hours, values=names, width=28,
+                                           state="readonly")
+        self.session_choice.grid(row=0, column=1, sticky="w")
+        self.session_choice.bind("<<ComboboxSelected>>", lambda _e: self.apply_display())
+        self.sessions_check = tk.Checkbutton(grid, text="Show sessions (strip above the chart)",
+                                             variable=self.show_sessions, command=self.apply_display, bg=CARD)
+        self.sessions_check.grid(row=1, column=1, sticky="w")
+        self.kill_zones_check = tk.Checkbutton(grid, text="Show ICT Kill Zones (shaded behind the candles)",
+                                               variable=self.show_kill_zones, command=self.apply_display, bg=CARD)
+        self.kill_zones_check.grid(row=2, column=1, sticky="w")
+        self.display_table = tk.Text(frame, font=("Consolas", 9), wrap="none", relief="flat", height=14)
+        self.display_table.pack(fill="both", expand=True, padx=6, pady=(4, 6))
+        self._set_text(self.display_table, window_table(current, self.clock()))
+
+    def display_settings(self) -> DisplaySettings:
+        key = next(k for k, (title, _) in SESSION_PRESETS.items() if title == self.session_hours.get())
+        return DisplaySettings(key, bool(self.show_sessions.get()), bool(self.show_kill_zones.get()))
+
+    def apply_display(self) -> DisplaySettings:
+        """Saved at once (display only, no version); the coach redraws its map."""
+        settings = self.display_settings()
+        save_display(settings, self.store.root)
+        self._set_text(self.display_table, window_table(settings, self.clock()))
+        self._say(f"Chart display saved: {SESSION_PRESETS[settings.session_hours][0]}"
+                  f"{'' if settings.show_sessions else ', sessions hidden'}"
+                  f"{'' if settings.show_kill_zones else ', Kill Zones hidden'}. No rule version changed.")
+        if self.on_display:
+            self.on_display()
+        return settings
 
     def _text_tab(self, title: str):
         frame = self.tk.Frame(self.tabs, bg=BG)

@@ -13,7 +13,9 @@ from datetime import datetime
 from pathlib import Path
 
 from bots.xau_screenshot.coach.coach import _p, render_compact
-from bots.xau_screenshot.coach.context import CoachContext, build_context, completed_label
+from bots.xau_screenshot.coach.context import CoachContext, build_context, completed_label, rule_failures
+from bots.xau_screenshot.coach.early_watch import LOG_NAME as EARLY_LOG_NAME
+from bots.xau_screenshot.coach.early_watch import early_watch, log_alerts
 from bots.xau_screenshot.coach.grading import (
     BIAS_CHALLENGE,
     LOG_PATH,
@@ -48,6 +50,7 @@ class AutoOptions:
     state_path: Path = STATE_PATH
     log_path: Path = LOG_PATH
     rules_dir: Path | None = None  # the rulebook store (default storage/bot-rules); read for every coached candle
+    early_log_path: Path | None = None  # None: beside the learning log (storage/bot-coach/early_watch.jsonl)
 
 
 def active_version(opts: AutoOptions, ui=None) -> Version:
@@ -175,6 +178,10 @@ def _decision_facts(ctx: CoachContext, live: CoachContext | None, decided_at: da
 def _coach_candle(ctx: CoachContext, expected: datetime, opts: AutoOptions, ui: Presenter, fetch, sleep,
                   clock: Callable[[], datetime] | None = None) -> None:
     question = rule_question(ctx) if opts.ask_question else None
+    if ctx.series is not None and ctx.diagnostics.latest is not None:
+        log_alerts(ctx.diagnostics.latest, early_watch(ctx.series.completed), ctx.evaluation.signal.value,
+                   [n for n, _ in rule_failures(ctx.evaluation)],
+                   opts.early_log_path or opts.log_path.with_name(EARLY_LOG_NAME))
     ui.show_candle(ctx, question)
 
     rule, text, g = None, "", None

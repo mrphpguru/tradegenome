@@ -23,6 +23,8 @@ LEGACY = {"backtest/legacy.py", "backtest/simulate.py", "backtest/run.py", "back
           "coach/backtest_view.py", "coach/trade_explorer_view.py"}
 STRATEGY_LITERALS = {"0.3", "0.30", "3", "3.00", "5", "5.00", "-5", "-5.00", "6", "6.00", "10", "10.00", "15",
                      "15.00", "100", "102", "0.20", "20", "14"}
+# Not strategy values: Early Watch's display-only proximity to a higher-timeframe swing (never a trade parameter).
+NOT_STRATEGY = {("coach/early_watch.py", "5.00")}
 PIP_NAMES = {"DEFAULT_PIP_SIZE", "DEFAULT_MIN_ROOM_PIPS", "pip_size", "min_room_pips", "PIP", "LEGACY_PIP"}
 
 
@@ -47,7 +49,7 @@ def test_no_strategy_value_or_pip_conversion_outside_the_rulebook():
                 value = arg.value if isinstance(arg, ast.Constant) else None
                 if isinstance(arg, ast.UnaryOp) and isinstance(arg.op, ast.USub) and isinstance(arg.operand, ast.Constant):
                     value = f"-{arg.operand.value}"
-                if value is not None and str(value) in STRATEGY_LITERALS:
+                if value is not None and str(value) in STRATEGY_LITERALS and (rel, str(value)) not in NOT_STRATEGY:
                     found.append(f"{rel}:{node.lineno} Decimal({value!r})")
             if isinstance(node, ast.Call) and _name(node.func) == "timedelta" and any(
                     k.arg == "days" and isinstance(k.value, ast.Constant) and k.value.value == 14 for k in node.keywords):

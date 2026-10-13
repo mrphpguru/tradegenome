@@ -28,6 +28,11 @@ pytestmark = pytest.mark.usefixtures("signal_rules")
 def world():
     endpoint, first = market(3, 2)
     now = first + BAR * 372 + timedelta(minutes=7)
+    # The trading day starts at 05:30 IST: history begins 22 candles later so the day's first candles still lack a
+    # full window behind them (288 candles before the day start, as with the former IST-midnight start).
+    cut = (first + BAR * 22).timestamp() * 1000
+    endpoint = Endpoint([r for r in endpoint.rows["15"] if r["time"] >= cut],
+                        [r for r in endpoint.rows["1"] if r["time"] >= cut])
     return endpoint, now
 
 
