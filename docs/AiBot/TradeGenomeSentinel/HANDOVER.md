@@ -1,50 +1,57 @@
-# TradeGenome Sentinel — Handover (home → office), 2026-10-14
+# TradeGenome Sentinel — Handover (office → home), 2026-10-14
 
 Read this first on whichever machine picks up the work. Claude's memory is per-machine and does **not** travel, so
 every binding decision is restated in §2. The canonical detail lives in the numbered docs in this folder.
-(The first version of this file, 2026-10-13, handed the office work to the home machine.)
+(Earlier versions: 2026-10-13 office → home; 2026-10-14 morning home → office.)
 
-## 0 · Office machine — do this after pulling (2026-10-14)
+## 0 · Home machine — do this after pulling (2026-10-14 evening)
 
-Everything done on the home machine on 2026-10-13/14 is in one commit on `main`:
-- lq-0.5 (zones + `regime-0.2`), the Phase 1 review;
-- the live view and replay-from-any-candle;
-- the Phase 2 architecture and the approved module specs;
-- P2 (`instrument/`, `context/`) and P3 (`engine/`).
-
-Office path: `E:\laragon\www\tradegenome`.
+Everything done on the office machine on 2026-10-14 is in one commit on `main`: P4 (the two real modules and the
+replay), P5 (the candidate overlay, the review register and superseding verdicts) and the dealing-range correction
+(sr-0.2 / bo-0.2). Home path: `D:\…` (change the `sys.path.insert(...)` path in each command).
 
 1. **Pull:** `git pull` on `main`.
-2. **Python:** use the existing `bots\.venv` (Python 3.14). Nothing new to install: P2/P3 use the standard library
-   only. If the venv is missing, see §3 step 2 (`tzdata==2026.5` is part of the dataset identity).
-3. **Load the lq-0.5 snapshot into MySQL.** Its rows are not in git, and the viewer's `lq-0.5` view and Live mode
-   need them. The load verifies the snapshot first and is idempotent.
+2. **Python:** the existing `bots\.venv` (Python 3.14). Nothing new to install: P4 / P5 use the standard library only.
+   Node is needed for the viewer JS tests (they skip without it).
+3. **MySQL:** nothing to load. The lq-0.5 snapshot rows are already loaded at home; no migration or schema change.
+4. **Rebuild the P4 ledgers** (gitignored, 43 MB each; only their `summary.json` is in git). The viewer's candidate
+   overlay and review register need them. About 15 minutes each:
    ```
-   bots\.venv\Scripts\python.exe -I -c "import sys, runpy; sys.path.insert(0, r'E:/laragon/www/tradegenome'); sys.argv=['x', r'storage/bot-sentinel/observer/0c6c9a4616ea/snapshot_lq-0.5_regime-0.2_dcd2bbfc5e78.json']; runpy.run_module('bots.tradegenome_sentinel.store.observer_load', run_name='__main__')"
+   bots\.venv\Scripts\python.exe -I -u -c "import sys, runpy; sys.path.insert(0, r'D:/…/tradegenome'); sys.argv=['replay','--modules','0.2']; runpy.run_module('bots.tradegenome_sentinel.research.replay', run_name='__main__')"
    ```
-   Expect 2,591 facts, 6,756 events and 22,838 regime labels (dataset `0c6c9a4616ea`). No migration or schema change
-   is needed.
-4. **Verify:** `bots\.venv\Scripts\python.exe -m pytest bots/tradegenome_sentinel/tests -q -p no:cacheprovider`.
-   - Expect **271 passed** in about 3–4 minutes.
-   - The real-data P2 tests read the gated cache (`storage/bot-backtest/xau_usdt_1m.json`) and the lq-0.5 snapshot.
-   - The viewer-parity test needs Node, and the DB-backed viewer tests need MySQL; each skips cleanly if missing.
+   It writes `storage/bot-sentinel/research/p4_5578c0e3c26b/`. Optional, the historical run: the same with
+   `'--modules','0.1'` → `p4_7450d0eebdb9/`. Then restore the committed summaries (the rebuild rewrites them; only the
+   `seconds` field differs): `git checkout -- storage/bot-sentinel/research`. The ledgers must hash to
+   `bdbd888bf0e77d0d…` (0.2) and `5c886295d56ecc9f…` (0.1); the viewer checks each ledger against its summary and
+   refuses one that differs, which would mean the home data or `tzdata` differ from the office.
+5. **Verify:** `bots\.venv\Scripts\python.exe -m pytest bots/tradegenome_sentinel/tests -q -p no:cacheprovider`.
+   - Expect **366 passed** in about 9 minutes (0 skipped with Node, MySQL, the gated cache and both ledgers present).
    - PHP: `<Laragon PHP 8.3> artisan test tests/Unit/Sentinel tests/Unit/Console/DbPullSentinelProtectionTest.php`,
      expect 13 passed.
-5. **Viewer:** `bots\tradegenome_sentinel\viewer\run_viewer.cmd [port]` → `http://127.0.0.1:<port>/?mode=live` (§4b).
-   The live 1M cache is per machine and gitignored, so the office builds its own.
-6. **Archive task:** keep running the office's daily "TradeGenome Sentinel Archive" task as before. The home machine
-   has none.
+6. **Viewer:** `bots	radegenome_sentineliewerun_viewer.cmd [port]` → Replay → *Opportunity candidates* →
+   **📋 Review register** (§4c).
+7. **Archive task:** stays on the office machine only.
+8. **Candidate verdicts** are files in `storage/bot-sentinel/reviews/candidates/` and travel through git. Review on
+   one machine at a time and commit before switching; two machines recording a first verdict for the same candidate
+   would collide in git (deterministic file names), never silently.
 
 **Where the work stands:**
-- P1 (module specs), P2 (instrument + context) and P3 (engine core with fake modules) are done and approved.
-- **P4 — the real `sweep_reclaim` sr-0.1 and `breakout_retest` bo-0.1 modules — is not authorised** and waits for
-  the owner.
-- Records: `12_…` §14–§16, `13_…` §17, `14_…` §17, and §5 below.
+- **P4 done** (`12_…` §17): `sweep_reclaim` and `breakout_retest` through the frozen P3 engine, zero core edits.
+- **sr-0.2 / bo-0.2** (`12_…` §19, `13_…` §18, `14_…` §18): the 4H dealing range now uses the current structure
+  references (lq-0.1 §1.3); rules unchanged; current run `p4_5578c0e3c26b` (sr 7 SETUPs, bo 38). sr-0.1 / bo-0.1 and
+  `p4_7450d0eebdb9` stay as the historical record.
+- **P5 done** (`12_…` §18): read-only candidate overlay, run selector, review register, write-once verdicts and
+  explicit superseding verdicts.
+- **Next: the owner's P5 review** of about 10 days in the 0.2 run (no verdict recorded yet). **P6 is not authorised.**
+- Owner decisions still open: O-2 absorbing into ended survivors (`12_…` §17); an engine channel for module-level
+  UNEVALUABLE and a version-independent rank tie-break (both `eng-0.2`, §17 / §19); the ST-3 / BT-3 independent
+  oracle (before P7); a tool to resolve a verdict `conflict` (today: by hand); the credential rotation (§2).
 
-**Also in this commit:** a second Claude session on the home machine edited the viewer on 2026-10-14 08:09–08:10
-(`viewer/server.py`, `viewer/static/index.html`, `viewer/static/app.js`, `tests/test_sentinel_live.py`). Those edits
-are included as they were on disk; the full suite passed with them. The Coach's own scheduled job also updated
-`storage/bot-coach/auto_state.json` and `early_watch.jsonl`, which are tracked bot data.
+**Also in this commit:** a concurrent Claude session's viewer work on the office machine, included as it was on disk
+and tested with the suite: the session / kill-zone overlay `sess-0.1` (`viewer/static/sessions.js`, parts of
+`app.js` / `index.html`, `tests/test_sentinel_viewer_sessions.py`, `11_LIVE_VIEWER.md` §8) and candle volume
+(`live/source.py`, `viewer/server.py`). Plus the office archive task's 2026-10-13 files and the Coach's own scheduled
+state (`storage/bot-coach/`).
 
 **Sentinel** is a read-only research and analyst bot for CoinDCX `B-XAU_USDT`. It is fully isolated from the frozen
 Senior EMA Coach (`bots/xau_screenshot/`, rulebook v1.0): neither imports the other, enforced by isolation tests.
@@ -60,9 +67,9 @@ Nothing here is a trade signal.
 | Observer definitions | `lq-0.2` → `lq-0.3` (Good Friday closed, `thin_market`) → `lq-0.4` (96-bar `sweep_failed` window, `sweep_unresolved`) → **`lq-0.5`** (1H/4H FVG/OB zone facts + `regime-0.2`). **Latest: `lq-0.5`** (update 2026-10-13, home machine). |
 | Snapshots (tracked in git) | See below. |
 | Replay review | lq-0.2 review: `08_…`, visual plus automated. lq-0.4 review: `09_…`, automated only. **lq-0.5 review: `10_…`, visual (headless-Chrome screenshots) plus independent re-derivation, by Claude under owner delegation.** |
-| Phase 2 | Architecture approved; P1 specs approved; **P2 and P3 built** (2026-10-14). P4 not authorised. |
+| Phase 2 | Architecture approved; P1 specs approved; **P2–P5 built**, sr-0.2 / bo-0.2 current (2026-10-14, office). Owner's P5 review pending; P6 not authorised. |
 | **Phase 1 exit** | **PASS (owner-delegated, 2026-10-13)** — `10_OBSERVER_REPLAY_REVIEW_LQ05.md`. O-3 → `regime-0.2`; 1.6 → built. Re-open by saving a `minor`/`wrong` verdict in `viewer lq-0.5`. |
-| Tests | **271** Python tests pass (`bots/tradegenome_sentinel/tests`, 2026-10-14). 13 PHP tests pass (`tests/Unit/Sentinel`, `tests/Unit/Console/DbPullSentinelProtectionTest.php`). |
+| Tests | **366** Python tests pass (`bots/tradegenome_sentinel/tests`, 2026-10-14, ≈ 9 min). 13 PHP tests pass (`tests/Unit/Sentinel`, `tests/Unit/Console/DbPullSentinelProtectionTest.php`). |
 
 Snapshots, all in `storage/bot-sentinel/observer/`:
 
@@ -116,7 +123,11 @@ Snapshots, all in `storage/bot-sentinel/observer/`:
     approved with the P3 authorisation (2026-10-14), with their values and rationale recorded there.
   - **P2 authorised and built (2026-10-14):** `instrument/` (CoinDCX XAU-USDT adapter) and `context/`
     (point-in-time context). Record: `12_…` §15.
-  - **P3 authorised (2026-10-14):** the engine core, proven with fake modules. **P4 and later are not authorised.**
+  - **P3 authorised (2026-10-14):** the engine core, proven with fake modules.
+  - **P4 authorised (owner, 2026-10-14, "go ahead with P4") and built:** `modules/` + `research/` replay. Record:
+    `12_…` §17.
+  - **P5 authorised (owner, 2026-10-14) and built:** the read-only candidate overlay. Record: `12_…` §18. **P6 and
+    later are not authorised.**
 - **Credentials (still open):** `DB_PULL_REMOTE_DB_PASS` and four other secrets are in commit `cad0c9e` (`.env.bak-2026-08-05`) on private GitHub. A rotation plan was proposed but **not approved or executed**.
 
 ## 3 · Set up a machine from scratch
@@ -176,6 +187,15 @@ replay from any clicked candle — canonical: `11_LIVE_VIEWER.md`; verification:
   gitignored. Gated days, their snapshot and reviews are unchanged; live (post-2026-10-10) days cannot be reviewed.
 - Office machine: no migration or schema change is needed; pull and start the launcher.
 
+## 4c · Candidate review (P5)
+
+Replay → *Opportunity candidates* panel: the run selector (`p4_5578c0e3c26b` sr-0.2 + bo-0.2 by default;
+`p4_7450d0eebdb9` sr-0.1 + bo-0.1 historical), **📋 Review register** (every candidate with its verdict, counts and
+filters; a row opens the candidate in Replay), and the *Candidate inspector* (ledger records, levels, risk view,
+evidence, verdict). A verdict (`correct` / `minor` / `wrong`) is write-once per candidate and run; a correction is
+*Supersede verdict…* (a new confirmed record with a required reason; the original is kept). `minor` / `wrong` flag
+the module spec for follow-up; nothing edits a spec. Live mode shows no candidates.
+
 ## 5 · Next steps (owner)
 
 Items 1–3 were completed on the home machine on 2026-10-13 (owner instruction "complete end to end 1-3"):
@@ -205,6 +225,35 @@ Next: Phase 2.1, the first-round candidate library (master plan §Phase 2).
   - Next: P4 (`sweep_reclaim` sr-0.1 and `breakout_retest` bo-0.1 on gated data), **only on explicit owner
     approval**.
 
+- 2026-10-14 (office): **P4 done.** Record: `12_…` §17.
+  - New `modules/common.py`, `modules/sweep_reclaim/`, `modules/breakout_retest/`, `research/replay_context.py`,
+    `research/replay.py`, `tests/p4_fixtures.py`, `tests/test_sentinel_modules_p4.py` (30 tests). Zero lines changed
+    in `engine/`, `context/`, `instrument/` since the P3 freeze (tested). One P3 test widened: T5's import whitelist
+    now admits `modules.common` and a module's own `params.py`.
+  - Development replay: 40,412 instants, 0 module defects, 0 module U instants; sr 660 candidates / **7 SETUPs**,
+    bo 437 / **38 SETUPs**; the two never both pass phase 1 on a shared take group (437 groups). No outcome metric.
+  - Re-run: `python -m bots.tradegenome_sentinel.research.replay` (≈ 15 min) → `storage/bot-sentinel/research/
+    p4_<hash>/`; `summary.json` is tracked, the 43 MB `ledger.jsonl` is gitignored and reproducible.
+  - **Owner review items** (`12_…` §17): O-2 absorbed 15 of 46 contexts into a survivor that had already ended;
+    module-level UNEVALUABLE has no engine channel (an `eng-0.2` decision); the ST-3/BT-3 independent oracle is
+    not built yet (recommended before P7 reports any metric).
+- 2026-10-14 (office): **P5 built** (owner-approved): read-only candidate overlay of the P4 ledger in the replay
+  viewer, verdicts `correct` / `minor` / `wrong` as new files in `storage/bot-sentinel/reviews/candidates/`. Record:
+  `12_…` §18. Sentinel Python 331 passed, PHP 13 passed. **Next: the owner's visual review of ~10 days**; P6 is not
+  authorised.
+- 2026-10-14 (office): **sr-0.2 / bo-0.2** (owner-approved Option A): the 4H dealing range now uses the current
+  structure references (lq-0.1 §1.3); rules unchanged. New run **`p4_5578c0e3c26b`** (the viewer's default; the 0.1
+  run `p4_7450d0eebdb9` stays selectable and untouched). Same 1,097 candidates, lifecycles and levels; only the 794
+  stale dealing-range records and 66 confluence items changed, plus rank-tie leaders (id tie-break). Record: `12_…`
+  §19. Sentinel Python 347 passed, PHP 13 passed. **Review in the 0.2 run.**
+- 2026-10-14 (office): **P5 review register** in the viewer (*Opportunity candidates* → 📋 Review register): all
+  1,097 candidates of `p4_5578c0e3c26b` with verdicts, notes, counts and filters; rows open the candidate in Replay.
+  Verdicts are per run and write-once (corrections are not supported; an owner decision if wanted). Record: `12_…`
+  §18. Sentinel Python 352 passed, PHP 13 passed.
+- 2026-10-14 (office): **superseding verdicts** (owner-approved): ordinary saves stay write-once; a correction is an
+  explicit, confirmed, reasoned superseding record (`supersedes`, `supersede_reason`); originals are never touched;
+  inconsistent histories show as `conflict`. Record: `12_…` §18. Sentinel Python 366 passed, PHP 13 passed.
+
 **Office machine:** see §0.
 
 ## 6 · Doc map
@@ -224,8 +273,8 @@ Next: Phase 2.1, the first-round candidate library (master plan §Phase 2).
 | `01_DEFINITIONS_LQ_0_5.md` | lq-0.5: zones (FVG/OB/POI) and `regime-0.2` |
 | `10_OBSERVER_REPLAY_REVIEW_LQ05.md` | lq-0.5 review and the Phase 1 exit verdict (PASS) |
 | `11_LIVE_VIEWER.md` | Live market view (read-only CoinDCX poll) + Replay from any candle; feed states, start command |
-| `12_OPPORTUNITY_ENGINE_ARCHITECTURE.md` | Phase 2 design, approved (U1–U9 §11.2; amendments §14); P2 record §15; P3 record §16 |
-| `13_MODULE_SWEEP_RECLAIM_SR_0_1.md` | Approved spec: `sweep_reclaim` sr-0.1 = lq-0.1 §1.9–2.7 restated as a module; decision record §17 (not yet implemented — P4) |
-| `14_MODULE_BREAKOUT_RETEST_BO_0_1.md` | Approved spec: `breakout_retest` bo-0.1 (continuation after a `run`); decision record §17 (not yet implemented — P4) |
+| `12_OPPORTUNITY_ENGINE_ARCHITECTURE.md` | Phase 2 design, approved (U1–U9 §11.2; amendments §14); P2 record §15; P3 record §16; P4 record §17; P5 record §18; **sr-0.2 / bo-0.2 §19** |
+| `13_MODULE_SWEEP_RECLAIM_SR_0_1.md` | Approved spec: `sweep_reclaim` sr-0.1 = lq-0.1 §1.9–2.7 restated as a module; decision record §17 (implemented in P4: `modules/sweep_reclaim/`) |
+| `14_MODULE_BREAKOUT_RETEST_BO_0_1.md` | Approved spec: `breakout_retest` bo-0.1 (continuation after a `run`); decision record §17 (implemented in P4: `modules/breakout_retest/`) |
 | `OVERNIGHT_COMPLETION_REPORT.md` | 2026-10-13 overnight verification of the live/replay viewer (tests, browser runs, fixes) |
 | `todo.md` | The owner's own list |

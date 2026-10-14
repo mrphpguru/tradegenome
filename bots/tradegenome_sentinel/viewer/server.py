@@ -13,6 +13,9 @@ new files under storage/bot-sentinel/reviews/ — never overwritten.
 Live view (lq-0.5 only, live/): a read-only CoinDCX 1M poller plus the lq-0.5 builders over gated + archived + live
 minutes, served as /api/live/status, /api/live/view (latest) and /api/live/day (replay of days after the gated
 dataset). Days inside the gated dataset are always served from the loaded snapshot by /api/day, unchanged.
+
+Candidate overlay (P5, viewer/candidates.py): the P4 opportunity ledger made over the same snapshot, read-only, served
+as /api/candidates/meta and /api/candidates/day; candidate verdicts are new files under reviews/candidates/.
 """
 from __future__ import annotations
 
@@ -38,6 +41,7 @@ from bots.tradegenome_sentinel.data.gate_lq02 import identity  # noqa: E402
 from bots.tradegenome_sentinel.data.identity import file_identity  # noqa: E402
 from bots.tradegenome_sentinel.data.loader import load_cache  # noqa: E402
 from bots.tradegenome_sentinel.store.db import connect  # noqa: E402
+from bots.tradegenome_sentinel.viewer import candidates as cand_mod  # noqa: E402
 from bots.tradegenome_sentinel.viewer import db_source  # noqa: E402
 
 HOST, PORT = "127.0.0.1", 8765
@@ -75,6 +79,7 @@ class State:
                      for tf in WINDOWS}
         self.data_days = sorted({o.date().isoformat() for o, _, _ in self.bars[Timeframe.M15]})
         self.live, self.live_reason, self.stop = None, None, threading.Event()
+        self._ledgers, self._ledger_errors, self._ledger_lock = {}, {}, threading.Lock()
         # The live builder must see exactly the gated build's input: the raw cache minutes, closure-window minutes
         # included (mixed 4H buckets aggregate them), up to the raw end of the data.
         raw = load_cache(gate.CACHE_1M, Timeframe.M1) if live and definition.current() == definition.LQ05 else None
@@ -114,12 +119,28 @@ class State:
         bars = {}
         for tf, window in WINDOWS.items():
             bars[tf.label] = [{"t": int(o.timestamp()), "ct": int(c.timestamp()), "o": str(b.open), "h": str(b.high),
-                               "l": str(b.low), "c": str(b.close)}
+                               "l": str(b.low), "c": str(b.close), "v": None if b.volume is None else str(b.volume)}
                               for o, c, b in self.bars[tf] if start - window <= o and c <= end]
         view = db_source.day_view(self.source, int(start.timestamp() * 1000), int(end.timestamp() * 1000),
                                   int(WINDOWS[Timeframe.H4].total_seconds() * 1000))
         return {"date": d.isoformat(), "start": int(start.timestamp()), "end": int(end.timestamp()), "bars": bars,
                 **view}
+
+
+    def ledger(self, name: str | None = None) -> cand_mod.CandidateLedger:
+        """A P4 ledger over this snapshot (the named run, else the newest), loaded once per run on first use; a
+        refusal is remembered and re-raised."""
+        with self._ledger_lock:
+            key = name or ""
+            if key not in self._ledgers and key not in self._ledger_errors:
+                try:
+                    run = cand_mod.choose_run(self.source["facts_sha256"], name=name)
+                    self._ledgers[key] = cand_mod.CandidateLedger.load(run, self.source["facts_sha256"])
+                except cand_mod.CandidateLedgerError as e:
+                    self._ledger_errors[key] = str(e)
+            if key not in self._ledgers:
+                raise cand_mod.CandidateLedgerError(self._ledger_errors[key])
+            return self._ledgers[key]
 
 
 def gated_last_day(gated_end: datetime) -> date:
@@ -177,7 +198,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, (STATIC / "index.html").read_bytes(), "text/html; charset=utf-8")
         if url.path == "/sentinel-logo.svg":
             return self._send(200, (STATIC / "sentinel-logo.svg").read_bytes(), "image/svg+xml")
-        if url.path in ("/app.js", "/replay.js"):
+        if url.path in ("/app.js", "/replay.js", "/sessions.js", "/candidates.js"):
             return self._send(200, (STATIC / url.path[1:]).read_bytes(), "text/javascript; charset=utf-8")
         if url.path == "/api/meta":
             return self._json(self.state.meta())
@@ -188,6 +209,26 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(self.state.day(date.fromisoformat(d)))
         if url.path.startswith("/api/live/"):
             return self._live(url)
+        if url.path.startswith("/api/candidates/"):
+            return self._candidates(url)
+        self._json({"error": "not found"}, 404)
+
+    def _candidates(self, url) -> None:
+        q = parse_qs(url.query)
+        try:
+            ledger = self.state.ledger((q.get("run") or [None])[0])
+        except cand_mod.CandidateLedgerError as e:
+            return self._json({"error": str(e)}, 503)
+        if url.path == "/api/candidates/meta":
+            runs = [r for r in cand_mod.run_info() if r["facts_sha256"] == ledger.summary["versions"]["context"]["facts_sha256"]]
+            return self._json({**ledger.info(), "reviews": cand_mod.reviews(run=ledger.run.name), "runs": runs})
+        if url.path == "/api/candidates/register":
+            return self._json(cand_mod.register(ledger))
+        if url.path == "/api/candidates/day":
+            d = (q.get("date") or [""])[0]
+            if not DATE_RE.match(d):
+                return self._json({"error": "date must be YYYY-MM-DD"}, 400)
+            return self._json({**ledger.day(date.fromisoformat(d)), "reviews": cand_mod.reviews(run=ledger.run.name)["latest"]})
         self._json({"error": "not found"}, 404)
 
     def _live(self, url) -> None:
@@ -210,11 +251,27 @@ class Handler(BaseHTTPRequestHandler):
         self._json({"error": "not found"}, 404)
 
     def do_POST(self) -> None:
-        if urlparse(self.path).path != "/api/review":
+        path = urlparse(self.path).path
+        if path not in ("/api/review", "/api/candidate-review", "/api/candidate-review/supersede"):
             return self._json({"error": "not found"}, 404)
         length = int(self.headers.get("Content-Length", "0"))
         if length <= 0 or length > MAX_BODY:
             return self._json({"error": "bad length"}, HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+        if path.startswith("/api/candidate-review"):
+            write = cand_mod.supersede_review if path.endswith("/supersede") else cand_mod.save_review
+            try:
+                body = json.loads(self.rfile.read(length))
+                if not isinstance(body, dict):
+                    raise ValueError("the body must be a JSON object")
+                return self._json(write(body, self.state.ledger(body.get("ledger_run") or None)))
+            except cand_mod.CandidateLedgerError as e:
+                return self._json({"error": str(e)}, 503)
+            except cand_mod.VerdictExists as e:
+                return self._json({"error": str(e), "exists": True}, 409)
+            except cand_mod.VerdictSupersede as e:
+                return self._json({"error": str(e), "supersede_refused": True}, 409)
+            except (ValueError, json.JSONDecodeError) as e:
+                return self._json({"error": str(e)}, 400)
         try:
             name = save_review(json.loads(self.rfile.read(length)))
         except (ValueError, json.JSONDecodeError) as e:

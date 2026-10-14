@@ -530,3 +530,15 @@ These had no recommendation row in §15. The owner approved them, as proposed in
 | Counter-check list | §8 | `against.htf_class`, `against.h1_state`, `against.regime`, `against.obstacle_poi`, `against.dealing_range`, `neutral.extension`, `neutral.anchor_kind` — all record-only (O-B7) | Reuses sr-0.1's checks where they apply, and records the two continuation-specific facts |
 | Evaluation cadence | §9 | `evaluate_on = {3M}` | The same instants as sr-0.1, so both modules see identical evaluation times (U8) |
 | Baseline | §12 | Run-only: enter at the eligible open after the `run` close, stop `L` ∓ buffer, same target and risk policy | Tests whether the retest adds anything; the engine supplies the mirror baseline |
+
+---
+
+## 18 · `bo-0.2` (owner-approved 2026-10-14): implementation correction, rules unchanged
+
+`bo-0.2` is `bo-0.1` with **every rule, threshold, window, phase, reason code and parameter unchanged**. Only the
+implementation of `against.dealing_range` (§8: "4H references at `t`"; lq-0.1 §1.3) changed, so that it now
+conforms to this specification: it uses the current 4H structure references (a consumed reference is gone until a
+newer swing confirms; with either side missing there is no range, recorded as `absence`, `range: none`), not the
+latest confirmed swings that bo-0.1 used. The check is record-only (O-B7), so no decision, level or rank changes.
+The bo-0.1 run `p4_7450d0eebdb9` stays the historical record; see `12_OPPORTUNITY_ENGINE_ARCHITECTURE.md` §19. Code:
+`BreakoutRetest02` in `modules/breakout_retest/module.py`.

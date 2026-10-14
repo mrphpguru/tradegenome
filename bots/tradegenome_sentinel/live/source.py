@@ -62,7 +62,7 @@ def regime_dict(r) -> dict:
 
 def bar_row(o: datetime, c: datetime, b: Bar) -> dict:
     return {"t": int(o.timestamp()), "ct": int(c.timestamp()), "o": str(b.open), "h": str(b.high), "l": str(b.low),
-            "c": str(b.close)}
+            "c": str(b.close), "v": None if b.volume is None else str(b.volume)}
 
 
 def fact_signature(f: dict, upto_ms: int) -> tuple:

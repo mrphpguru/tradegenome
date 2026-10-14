@@ -264,10 +264,17 @@ def module_files():
 
 
 def test_t5_modules_import_only_the_engine_contract():
+    """From P4 a real module may also import the strategy-free `modules.common` (bo-0.1 §11: the take group is
+    "the same function" as sr-0.1's) and its own `params.py`; `common` itself imports only the contract (12_… §17)."""
     files = module_files()
     assert len(files) >= 3
     for f in files:
-        assert _imports(f) <= ALLOWED, (f.name, sorted(_imports(f) - ALLOWED))
+        allowed = set(ALLOWED)
+        if f.is_relative_to(PKG / "modules"):
+            allowed |= {"bisect", S + "modules", S + "modules.common"}
+            if f.parent != PKG / "modules":
+                allowed.add(f"{S}modules.{f.parent.name}.params")
+        assert _imports(f) <= allowed, (f.name, sorted(_imports(f) - allowed))
 
 
 def test_t5_modules_are_pure(scenario):

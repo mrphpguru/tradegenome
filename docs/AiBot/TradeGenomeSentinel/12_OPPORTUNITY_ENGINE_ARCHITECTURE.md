@@ -988,3 +988,207 @@ database writer exists. P2's `instrument/` and `context/` were not changed.
 **Not in P3 (later phases):** ACTIONABLE → TRIGGERED / CANCELLED (the lq-0.1 §3.1 entry recheck) and CLOSED (the
 simulator) are P6, so an ACTIONABLE candidate stays ACTIONABLE until its module ends it or its lifetime expires.
 `SESSION_END_NEAR`, `POSITION_OPEN` and `DAILY_LIMIT` need positions and `session_end_before`, so they are P6 as well.
+
+---
+
+## 17 · P4 implementation record (2026-10-14)
+
+P4 (§10) is built: the two real modules, run through the frozen P3 engine over the development period. **Zero lines
+changed in `engine/`, `context/` or `instrument/` since the P3 freeze (`b5d51c9`)**, checked by
+`test_zero_core_edits_since_the_p3_freeze` (BT-12). No simulator, entry, exit, cost outcome or metric exists (P6).
+No schema change; no fact, snapshot, definition or review record was written.
+
+| File (new) | Content |
+|---|---|
+| `modules/common.py` | Strategy-free helpers shared by both modules: the take group (O-2b; bo-0.1 §11 requires "the same function"), session-entry arithmetic, the lq-0.2 §3.3 requirements, P23 target selection, and the record-only counter-evidence both specs share |
+| `modules/sweep_reclaim/` | `sr-0.1` (13_…): `module.py`, `params.py` (§10.1) |
+| `modules/breakout_retest/` | `bo-0.1` (14_…): `module.py`, `params.py` (§10.1) |
+| `research/replay_context.py` | A replay-speed `MarketContext`: every provider runs once on the full series and is projected to `t`. Proven equal to the P2 reference context method by method, on synthetic and real data (the §15 "known limit"; `context/` itself is unchanged) |
+| `research/replay.py` | The replay driver: one engine, both modules, every open-market session 3M close of the development period; ledger + summary under `storage/bot-sentinel/research/p4_<hash>/` |
+| `tests/p4_fixtures.py`, `tests/test_sentinel_modules_p4.py` | P4 acceptance (below) |
+
+**Development-period run** (`storage/bot-sentinel/research/p4_7450d0eebdb9/summary.json`; 2026-02-19 → 06-24 IST,
+lq-0.5 snapshot `dcd2bbfc5e78`, ledger sha256 `5c886295d56e…`, 929 s):
+
+| | `sweep_reclaim` sr-0.1 | `breakout_retest` bo-0.1 |
+|---|---|---|
+| Candidates | 660 (437 take, 223 POI) | 437 |
+| Reached phase | take 437 · context_confirmed 524 · htf_confirmed 189 · ltf_break 88 · zone_set 75 · zone_retest 7 | break 437 · run_confirmed 121 · retest 62 · hold 38 |
+| SETUP transitions (ACTIONABLE) | **7** | **38** |
+| lq-0.1 WATCH (phases 3–4, C2) | 189 | — |
+| Terminal reasons | CONTEXT_INVALIDATED 192 · CONFIRMATION_EXPIRED 127 · LIQUIDITY_RUN 121 · SETUP_EXPIRED 87 · TRIGGER_EXPIRED 62 · CONFLUENCE_ABSORBED 46 · ZONE_INVALIDATED 23 · CONTEXT_EXPIRED 2 | SWEPT_NOT_RUN 316 · LIFETIME_EXPIRED 64 · CLOSE_BACK_INSIDE 55 · HOLD_EXPIRED 2 |
+| Seeds refused (rule 5) | 656 `sr.CONTEXT_USED` | 373 `bo.ANCHOR_USED` |
+
+- 40,412 instants: WAIT 39,035 · SETUP 833 · WATCH 544. **Module defects 0. Module-level UNEVALUABLE instants 0**
+  (the lq-0.2 gate's 0 % for development, re-measured by the modules' own requirements).
+- **Mutual exclusion (ST-10 / BT-10):** 437 shared take groups; the two modules never both passed phase 1 on one.
+- No outcome metric is reported, as P4 requires. The SETUP counts are counts of hypotheses, not results.
+
+**Acceptance:** the P4 tests prove the replay context equal to the reference (synthetic every 51 min over three
+days; real at four development instants, all methods and timeframes); sr-0.1 E1 (golden: transitions, levels, the
+`1.74` truncated R:R, the confluence absorption and the competing bo end), E2, E3 (`RR_TOO_LOW` is not consumption;
+timeout at 11:06 IST), E4, E6, E10 and O-2b; bo-0.1 B0 (golden, `3.62`), B2, B3, B6, B7, B8 (the 22:03 UTC seed after
+the 17:00 New York close), B9 and B5; every declared reason code reached or documented; module purity (byte-identical
+ledgers), the import whitelist and no price literal outside `params.py` (T5, T6); and on real data, determinism,
+zero defects, T1 truncation and T3 forming-bar perturbation (identical records before the cut).
+
+**Implementation decisions, within the approved specs** (each in the module docstrings):
+1. **Reason-code namespace.** The frozen engine accepts only codes under the module's prefix, so the specs'
+   engine-listed U codes are `sr.ATR_WARMUP_3M`, `bo.DATA_GAP`, etc.
+2. **Evaluability is module-evaluated.** The engine's only channel is a contiguous-entry warm-up, which cannot express
+   lq-0.2 §3.3 (`L`, `R`, the previous day, the 4H state, `FLAT_DATA`). The modules evaluate it exactly, stay with
+   the U code (O-15), end on a reset (`DATA_GAP`) and propose no seed while it fails. **Limit:** with no candidate
+   open, such an instant is assessed `WAIT NO_CANDIDATE`, not `UNEVALUABLE`; the replay therefore counts module
+   U instants separately (0 in development). An engine channel for this is an `eng-0.2` decision.
+3. **Lifetimes are module-measured.** Both run from the take / context start, which never follows detection, so
+   neither module declares `max_lifetime_minutes`; at a tie the engine's detection-based limit would hide the
+   module's own code.
+4. **ACTIONABLE until P6.** With no entry path, an ACTIONABLE candidate stays `*.ENTRY_PENDING` (an implementation
+   code); its pre-entry invalidations and lifetime keep applying ("until TRIGGERED"). Hence 833 SETUP *instants* for
+   45 SETUP *transitions*. Also added: `sr.CONTEXT_CONFIRMED`, the seed reason of a POI context.
+5. **Pre-trigger levels.** At `zone_set` the entry reference is the zone's near edge (the price a confirming close
+   must clear); at `retest` (bo) it is the latest 3M close, as B0. Inclusive windows give `expires_at` = the last
+   entry's close + 1 minute; bounds still in the future are projected with no closure, so they are the earliest
+   possible instant.
+6. **Confluence partners** are other candidates' anchors (take-group primaries with a visible sweep; POI-group
+   primaries), and "seeded first" uses each anchor's first evaluation instant, computed identically from both sides.
+   A confluence candidate keeps its own path's terminal rules.
+7. **Small gaps filled.** The O-2 POI rank's confluence count needs lq-0.1 P4's `T`, so sr-0.1 carries it as F
+   parameters (`poi_level_tolerance_atr/floor`). The 4H dealing range is the latest confirmed 4H swing high and low
+   (the context exposes no structure references). **Amended 2026-10-14 (§19): this was wrong.** The context does expose
+   enough (`structure_events` with their kinds, plus the 4H `liq.level` swing facts); the stale range was an
+   implementation error, corrected in sr-0.2 / bo-0.2. sr-0.1 / bo-0.1 keep it unchanged as their historical record. `against.conflict_context` is not a module item: only the engine
+   sees other candidates, and it records the C4 hold (`held`, 381 records).
+
+**For owner review:**
+- **O-2 absorbs into ended survivors.** Of 46 absorptions, **15** linked to a survivor that had already ended (e.g. a
+  POI context invalidated at 11:30 still absorbed sweeps confirmed at 11:45 and 12:00 on 2026-03-03). That is O-2 as
+  approved ("the candidate seeded first survives"); a stateless module cannot see whether the survivor is open. If
+  "absorb only into an open survivor" is wanted, it is an `sr-0.2` rule needing an engine-visible link.
+- **sr-0.1 is selective:** 7 SETUPs in 4 months, mostly stopped by EMA5 (stage 3: 127 expiries) and by the
+  displacement and 5M-break requirements (87 `SETUP_EXPIRED`). That is lq-0.1 unchanged; whether it is too strict
+  is a P7 question, not a P4 change.
+
+**Not in P4:** P5 (visual review of candidates in the viewer) is next and needs owner authorisation. P6 owns
+TRIGGERED / CANCELLED / CLOSED, `SESSION_END_NEAR`, `POSITION_OPEN`, `DAILY_LIMIT` and every outcome. ST-3 / BT-3,
+the independent straight-line oracle, is not built: the golden fixtures check the rules against the specs' own
+examples. A full oracle over the development period is recommended before P7 reports any metric.
+
+---
+
+## 18 · P5 implementation record (2026-10-14)
+
+P5 (§10) is built: a **read-only overlay of the P4 ledger in the existing replay viewer**, on the viewer's own replay
+clock. No engine, context, instrument, module, ledger, fact, snapshot, definition, schema or Coach change (the core
+diff against `b5d51c9` is empty). No simulation, costs, metrics or new detection.
+
+| File | Change |
+|---|---|
+| `viewer/candidates.py` (new) | Reads one P4 run over the snapshot the viewer shows. Refuses, with a stated reason: no run, a run over other facts, a ledger whose sha256 differs from its summary, a non-JSON line, an unknown record type or missing key, a module other than `sweep_reclaim@sr-0.1` / `breakout_retest@bo-0.1`, an engine other than `eng-0.1`. Serves each candidate's own records (seed, transition, stay, held) and the engine's assessments; suggests ~10 review days (every day with an sr SETUP, then the busiest). Candidate verdicts: new files only. |
+| `viewer/static/candidates.js` (new) | Pure, Node-tested causality: a candidate's state, reason, levels and markers are its last ledger record with `t ≤` the replay time; nothing later is shown, so stepping back or seeking removes it. |
+| `viewer/server.py`, `viewer/static/app.js`, `viewer/static/index.html` | Additive: `/api/candidates/meta`, `/api/candidates/day`, `POST /api/candidate-review`, `/candidates.js`; markers merged with the fact markers (which pass through untouched); the selected candidate's recorded levels as price lines; a candidate list, inspector and verdict form. Built on top of the concurrent session overlay (`sess-0.1`), unchanged. |
+| `tests/test_sentinel_viewer_candidates.py` (new) | 13 tests (below) |
+
+**Using it.** Start the viewer (`run_viewer.cmd`), stay in **Replay**. Pick a day from **Candidate review days…** in
+the *Opportunity candidates* panel (suggested ~10, or any day with candidates), or use the existing calendar. The
+replay clock, play, 3M and candle steps, and **◂ event / event ▸** (the previous / next detection or transition of the
+day) drive everything. Filters: sr-0.1, bo-0.1, ended. Click a candidate to inspect it; its levels are drawn.
+Markers: ■ sr (magenta), ● bo (sky); below the bar long, above short; phase tags, ★ ACTIONABLE, ✕ invalidated,
+⌛ expired. Live mode shows no candidates (the ledger is a replay of the development period).
+
+**Verdicts.** `correct` / `minor` / `wrong`, saved per candidate as a new file in
+`storage/bot-sentinel/reviews/candidates/` (the fact-review write-once contract, in its own folder so a candidate
+verdict never marks a fact day reviewed or re-opens Phase 1). Each record carries the module, params hash, the state
+seen at review, the ledger run and sha256. `minor` / `wrong` set `spec_follow_up` and the panel lists the flagged spec
+(`13_…` / `14_…`); nothing edits a spec, a ledger or a research result.
+
+**Verified:** 13 P5 tests (both modules served at ledger times with no invented record; future terminal state hidden;
+step / seek / play give the same overlay at the same instant; fact markers untouched; malformed payloads and ledgers
+refused; HTTP 503 with the reason; a verdict changes no ledger, summary, snapshot, fact review or spec); all 331
+Sentinel Python tests and the 13 PHP Sentinel tests pass. A headless-Edge run on the real P4 run (2026-03-03,
+2026-02-23) showed no console error, a bo SETUP at 13:39 IST hidden again one 3M step earlier, a candidate removed when
+seeking before its detection, and Live showing no candidates.
+
+**Open for the owner:** the review itself — about 10 days of candidates (`10_…` style). A `minor` or `wrong` verdict
+re-opens the module spec (P1) before P6.
+
+**Review register (2026-10-14).** *Opportunity candidates* → **📋 Review register**: every candidate of the selected
+run (`/api/candidates/register`, a read-only aggregation of the run's ledger and its verdict files) with module and
+version, direction, detection time, outcome (★ SETUP or final state and reason), verdict (`unreviewed` / `correct` /
+`minor` / `wrong`), note and review time; counts (total, reviewed, unreviewed, per verdict, per module) from the same
+data; filters by run, module, verdict and SETUP, plus a search. A row opens the candidate in Replay at its last
+ledger record with the inspector selected; the inspector's **📋 Review register** returns with the filters kept.
+Verdicts belong to (`ledger_run`, candidate id), the fields every record already holds: a verdict never shows in
+another run, even under an identical id (the reader previously keyed by id alone). A candidate has **one verdict per
+run**: a second is refused (HTTP 409) and the form says corrections are not supported; the verdict file format is
+unchanged. Tests: `tests/test_sentinel_review_register.py`.
+
+**Superseding verdicts (2026-10-14, owner-approved).** An ordinary save stays write-once (409 when any verdict
+exists). A correction is the separate *Supersede verdict* operation (`POST /api/candidate-review/supersede`): a new
+record naming the effective record it replaces; the original is never touched.
+- **Record id** = the record's file name (the existing convention). New fields, on superseding records only:
+  `supersedes` (the replaced record id) and `supersede_reason` (required, non-empty). Every other field is the
+  ordinary record's, including `candidate_id`, `ledger_run`, `module` and `direction` of the same candidate and run.
+- **Names and atomicity.** First verdict `{ledger_run}_{candidate}.json`; the one record allowed to supersede record
+  `id`: `{ledger_run}_{candidate}_s{sha256(id)[:16]}.json`. A record is written whole to a temp file and published with
+  `os.link`, which fails if the name exists: two first verdicts, or two successors of one record, cannot exist
+  whatever the concurrency, and a refused or failed write publishes nothing. Legacy `{date}_{candidate}_{stamp}.json`
+  records (none existed) read as first verdicts.
+- **Effective verdict** = the end of the single chain from the one first verdict. Two first verdicts, a reference to
+  a missing record, a record superseded twice, a cycle or an orphan make the candidate `conflict` (shown, counted
+  apart, nothing may supersede or add to it until the owner resolves the files). Refused: another run's or another
+  candidate's record, a record that is no longer effective, a missing reason or confirmation, an unsupported verdict.
+- **UI.** The inspector shows the effective verdict and the full chain (verdict, note, time, record id, what it
+  supersedes and why); *Supersede verdict…* opens a separate form that previews current → proposed and submits only
+  with a verdict, a reason and an explicit confirmation. The register shows the effective verdict, `↻n` when corrected,
+  `conflict` when inconsistent, and counts effective verdicts only (plus `corrected` and `conflict`).
+- Tests: `tests/test_sentinel_verdict_supersede.py`.
+
+---
+
+## 19 · sr-0.2 / bo-0.2: dealing-range correction (owner-approved Option A, 2026-10-14)
+
+**Problem.** P5 review of `e4712259416a8b41` and the follow-up audit found that sr-0.1 / bo-0.1 computed the 4H
+dealing range from the latest confirmed 4H swings, keeping a swing after a close had consumed it. lq-0.1 §1.3 (and
+sr-0.1 §3.3, bo-0.1 §8) define it from the **current** 4H structure references. Of 2,252 recorded observations, 794
+(233 candidates, both modules) showed premium / discount where no range existed; 66 sr confluence items carried a
+spurious `htf_*` item. No decision depended on it (record-only; no POI primary changed).
+
+**Fix (Option A, no frozen contract changed).** `modules/common.py`:
+- `structure_references(ctx, tf)`: the current references from what the modules already see, `ctx.structure_events`
+  and the `liq.level` swing facts (every confirmed 1H/4H swing is one). The high reference is the latest 4H buy-side
+  level with `confirmed_at ≥` the last `up` / `ambiguous` / `reset` close and pivot `≥` the last reset; the low
+  mirrors it with `down`. A swing confirmed at the breaking close replaces the consumed one (the walk breaks first,
+  then applies the swings confirmed at that close); a consumed swing never returns; only events and facts at or before
+  `t` are read, so a forming 4H bar never consumes and a swing counts from its `confirmed_at`.
+- `reference_range(ctx)`: `(high, low)` of those references, or None when either is missing or they are inverted.
+- `dealing_range` (the 0.1 helper) is unchanged, so sr-0.1 / bo-0.1 still reproduce `p4_7450d0eebdb9`.
+- `SweepReclaim02` / `BreakoutRetest02` differ from 0.1 only in `version` and in using `reference_range` for
+  `against.dealing_range` and the POI confluence item. Rules, parameters, phases and codes are unchanged (13_… §18,
+  14_… §18). `research.replay` runs 0.2 by default; `--modules 0.1` reproduces the historical run.
+- `ambiguous` cannot occur with k = 2 swings (the later-confirmed reference's confirming close is beyond the other,
+  which consumes it); its clearing rule is implemented and tested on a hand-written event list.
+
+**Evidence.**
+- Parity with the frozen `state/structure.py` walk (a recording copy of the loop, asserted to give `structure()`'s
+  events exactly): every gated 4H close and every historical observation, 2,708 instants, 0 differences; synthetic
+  series with up / down breaks, resets, unreplaced references and a same-close replacement, at each close and one
+  minute before it.
+- New development run **`p4_5578c0e3c26b`** (sr-0.2 + bo-0.2; ledger sha256 `bdbd888bf0e77d0dd3d3…`, equal to its
+  summary). A second independent run gave a byte-identical ledger. The 0.1 run `p4_7450d0eebdb9` is untouched
+  (`5c886295d56e…`).
+- Old against new, all 40,412 instants: the same 1,097 hypotheses (module, direction, primary anchors, secondary
+  anchors, seed phase); every lifecycle and every level identical (1,978 transitions); every record identical once
+  ids are mapped and the corrected evidence removed. Evidence: exactly the audit's 794 dealing-range records and 66
+  confluence items changed, all to `range: none` / no `htf_*` item (421 `against` became neutral); the same correction
+  appears in 224 `held` proposals; no other evidence changed. Counts, SETUPs (sr 7, bo 38), decisions and defects (0)
+  are unchanged.
+- **One version-derived difference:** 1,496 assessments differ, every one an exact tie on all rank keys broken by
+  the candidate id (§5.3 key 5), and ids include the version. The decision never changes; the leading candidate
+  differs in 938 and the leading WAIT reason in 800. This is the engine's documented tie-break, not a strategy change;
+  a version-independent tie-break would be an `eng-0.2` decision.
+- Viewer: `SUPPORTED` holds both versions; `/api/candidates/*?run=` serves any run over the snapshot (newest by
+  default) and the candidate panel has a run selector. Verified in headless Edge: the 0.2 run shows `range none` for
+  the e4712259416a8b41 take (`add05d3e5d868630`), the 0.1 run still shows its original "premium".
+- Tests: `tests/test_sentinel_dealing_range_02.py` (16); all 347 Sentinel Python tests and the 13 PHP Sentinel tests
+  pass. P5 verdicts are tied to candidate ids and runs and are not transferred (none existed at the time).

@@ -112,3 +112,56 @@ of". Times are IST.
 
 - Each machine keeps its own live cache; the office archive remains the source of truth for history.
 - Days after 2026-10-10 are ungated (no data-quality gate has run on them); they are for observation only.
+
+## 8 · Session overlay (`sess-0.1`, 2026-10-14)
+
+Chart context only. Sessions, kill zones and the Asian range are **not facts**, not observer inputs and not signals;
+lq-0.2 … lq-0.5, their builders, snapshots and reviews are unchanged (session levels stay outside the definitions,
+`01_DEFINITIONS.md` §"Session highs/lows"). Code: `viewer/static/sessions.js` (definitions + time functions, shared by
+Live and Replay) and the overlay in `app.js`; tests: `tests/test_sentinel_viewer_sessions.py`.
+
+**Controls** — header of the chart panel, **◷ Sessions**: a master switch (off = nothing drawn, no status chip) and
+five toggles — session backgrounds, session & day boundary lines, kill zones, Asian high/low, session labels. All on by
+default; remembered per browser (`localStorage`, convenience only). Toggling only redraws two overlay canvases: the
+replay clock, timeframe, markers and fact table are not touched.
+
+**Definitions** (local wall time per IANA zone, ISO weekdays Mon–Fri of the local date; analytical windows, not CoinDCX
+trading hours):
+
+| Window | Kind | Local time | Zone |
+|---|---|---|---|
+| Asian / Tokyo | session | 09:00–18:00 | `Asia/Tokyo` |
+| London | session | 08:00–17:00 | `Europe/London` |
+| New York | session | 08:00–17:00 | `America/New_York` |
+| London Kill Zone | kill zone | 07:00–10:00 | `Europe/London` |
+| New York Kill Zone | kill zone | 07:00–10:00 | `America/New_York` |
+
+- Kill zones are a methodology convention, not a claim of higher volatility or probability. No Asian kill zone.
+- Sessions may overlap; the London–New York overlap (intersection) is listed and marked by a purple strip.
+- **IST display / DST:** each boundary is converted from its own zone with the runtime's tz data (Intl), never a fixed
+  IST offset. Example IST times — winter: London 13:30–22:30, NY 18:30–03:30; summer: London 12:30–21:30, NY
+  17:30–02:30; US-on-DST/UK-not weeks (e.g. 2026-03-09 → 03-27, 2026-10-26 → 10-30): London 13:30–22:30, NY
+  17:30–02:30, so the overlap is 5 h instead of 4 h. Tokyo has no DST (always 05:30–14:30 IST).
+- **Analysis day:** D runs from 05:30 IST on D to 05:30 IST on D+1 (`Sessions.ANALYSIS_DAY`). Because IST has no DST,
+  this is exactly the UTC day the viewer already uses (`/api/day`, day stepping), so nothing about day loading
+  changed. It is **not** the market's trading day (`data/sessions.py`: 18:00 → 17:00 New York), which is unchanged. A
+  vertical line marks each 05:30 IST.
+- **Asian high/low:** from completed 15M candles inside the Asian session (15M buckets align with the session's whole
+  hours). While the session runs it is dashed and labelled *forming* (the high/low so far, from candles closed by the
+  clock). It is *complete* — and knowable — only at the session end (14:30 IST); then it is solid and extends, dotted,
+  until the next Asian session starts (Friday's range → Monday's), clipped to the clock.
+
+**Causality.** Replay uses the replay time, Live the wall clock (session status is a function of time, independent of
+the feed state pill). A window is drawn only once it has started and only up to the clock; its end line only once the
+end has passed. Every overlay value is a function of the clock alone, so stepping backwards removes it again.
+Boundaries are placed by time inside a candle, so they fall on the same instant on every timeframe (inside a market
+closure they sit on the edge after the last candle). Forming candles never enter the Asian range.
+
+## 9 · Candidate overlay (P5, 2026-10-14)
+
+Replay only. The P4 opportunity ledger (`storage/bot-sentinel/research/p4_*/`) over the same snapshot, read-only, on
+the replay clock: a candidate and each of its records appear only once their ledger time is at or before the replay
+time. Panel *Opportunity candidates · P4 ledger* (filters, ◂ event / event ▸, review days, list) and *Candidate
+inspector* (records, levels, engine risk view, evidence, verdict). Code: `viewer/candidates.py`,
+`viewer/static/candidates.js`; record: `12_OPPORTUNITY_ENGINE_ARCHITECTURE.md` §18; tests:
+`tests/test_sentinel_viewer_candidates.py`. Fact markers, the session overlay and Live are unchanged.

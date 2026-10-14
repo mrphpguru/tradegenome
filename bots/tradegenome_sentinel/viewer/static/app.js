@@ -1,6 +1,15 @@
 // TradeGenome Sentinel replay viewer. Everything drawn is filtered to the replay time `asOf` (epoch seconds, UTC).
 const IST = 19800; // display shift only
-const TFS = [["1M", 60], ["3M", 180], ["5M", 300], ["15M", 900], ["1H", 3600], ["4H", 14400]];
+const NATIVE = [["1M", 60], ["3M", 180], ["5M", 300], ["15M", 900], ["1H", 3600], ["4H", 14400]];  // built by the server
+const TFS = [...NATIVE];
+const tfSeconds = (label) => { const m = /^(\d+)([MH])$/.exec(label); return m ? +m[1] * (m[2] === "H" ? 3600 : 60) : 0; };
+const tfLabel = (sec) => (sec % 3600 === 0 ? `${sec / 3600}H` : `${sec / 60}M`);
+function addTf(label) {
+  const sec = tfSeconds(label);
+  if (!sec || sec > 86400 || TFS.some(([n]) => n === label)) return;
+  TFS.push([label, sec]); TFS.sort((a, b) => a[1] - b[1]);
+}
+const DEFAULT_DERIVED = ["30M"];
 const S = { meta: null, day: null, tf: "15M", asOf: 0, lines: [], timer: null, sel: null,
   mode: "replay", liveTimer: null, pick: null, liveFit: false };
 
@@ -9,7 +18,7 @@ const fmt = (sec) => new Date((sec + IST) * 1000).toISOString().slice(0, 16).rep
 const ts = (iso) => Math.floor(Date.parse(iso) / 1000);
 
 const chart = LightweightCharts.createChart($("chart"), {
-  layout: { background: { color: "#111a2c" }, textColor: "#c9d6e8" },
+  layout: { background: { type: "solid", color: "transparent" }, textColor: "#c9d6e8" },  // #chartwrap paints #111a2c under the session layer
   grid: { vertLines: { color: "#1a2438" }, horzLines: { color: "#1a2438" } },
   timeScale: { timeVisible: true, secondsVisible: false, borderColor: "#1e2a40" },
   rightPriceScale: { borderColor: "#1e2a40" },
@@ -18,7 +27,20 @@ const chart = LightweightCharts.createChart($("chart"), {
 const candles = chart.addCandlestickSeries({
   upColor: "#22c55e", downColor: "#ef4444", borderVisible: false, wickUpColor: "#22c55e", wickDownColor: "#ef4444",
 });
-new ResizeObserver(() => chart.applyOptions({ width: $("chart").clientWidth, height: $("chart").clientHeight })).observe($("chart"));
+// Volume as CoinDCX reports it (summed from 1M; a candle with any unknown minute volume has none), in its own strip
+// under the candles and above the session labels. Display only.
+const volume = chart.addHistogramSeries({ priceScaleId: "vol", priceFormat: { type: "volume" }, lastValueVisible: false,
+  priceLineVisible: false });
+const VOL_KEY = "sentinel.volume";
+S.vol = (() => { try { return localStorage.getItem(VOL_KEY) !== "off"; } catch { return true; } })();
+function layoutVolume() {
+  volume.applyOptions({ visible: S.vol });
+  chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.8, bottom: S.sess && S.sess.on && S.sess.labels ? 0.075 : 0.01 } });
+  candles.priceScale().applyOptions({ scaleMargins: { top: 0.06, bottom: S.vol ? 0.24 : 0.08 } });
+  $("volbtn").classList.toggle("on", S.vol);
+}
+new ResizeObserver(() => { chart.applyOptions({ width: $("chart").clientWidth, height: $("chart").clientHeight }); scheduleSessions(); }).observe($("chart"));
+chart.timeScale().subscribeVisibleLogicalRangeChange(() => scheduleSessions());
 
 // Same projection as facts/model.py Fact.state_at.
 function stateAt(f, t) {
@@ -42,6 +64,41 @@ function unfinished(tf) {
   return out;
 }
 
+// Timeframes the server does not build are display-only: merged from the largest native timeframe that divides them
+// (identical to merging 1M, with that timeframe's longer history), in epoch-aligned buckets like every timeframe. The
+// engine never sees them. A bucket counts as closed only at its bucket end, so replay never shows it early.
+function mergeBars(group, t, ct, forming) {
+  const vols = group.map((b) => b.v);
+  const out = { t, ct, o: group[0].o, h: String(Math.max(...group.map((b) => +b.h))), l: String(Math.min(...group.map((b) => +b.l))),
+    c: group[group.length - 1].c, v: vols.some((x) => x == null) ? null : String(vols.reduce((a, x) => a + +x, 0)) };
+  if (forming) out.forming = true;
+  return out;
+}
+
+const sourceTf = (sec) => [...NATIVE].reverse().find(([, n]) => sec % n === 0)[0];
+
+function deriveTf(day, label, step) {
+  const src = sourceTf(step), open = (t) => t - (t % step), groups = new Map();
+  const add = (b, prov) => {
+    const k = open(b.t);
+    if (!groups.has(k)) groups.set(k, { bars: [], prov: false });
+    const g = groups.get(k); g.bars.push(b); g.prov = g.prov || prov;
+  };
+  for (const b of (day.bars || {})[src] || []) add(b, false);
+  for (const b of [...((day.settling || {})[src] || []), ...(day.forming && day.forming[src] ? [day.forming[src]] : [])]) add(b, true);
+  const keys = [...groups.keys()].sort((a, b) => a - b);
+  for (const k of keys) groups.get(k).bars.sort((a, b) => a.t - b.t);
+  day.bars[label] = keys.filter((k) => !groups.get(k).prov).map((k) => mergeBars(groups.get(k).bars, k, k + step, false));
+  const open_ = keys.filter((k) => groups.get(k).prov).map((k) => mergeBars(groups.get(k).bars, k, k + step, true));
+  if (day.forming) day.forming[label] = open_.length ? open_[open_.length - 1] : null;
+  if (day.settling) day.settling[label] = open_.slice(0, -1);
+}
+
+function deriveAll(day) {
+  for (const [label, sec] of TFS) if (!NATIVE.some(([n]) => n === label)) deriveTf(day, label, sec);
+  return day;
+}
+
 function render() {
   if (!S.day) return;
   const degraded = S.mode === "live" && S.feedState && S.feedState !== "LIVE";
@@ -50,12 +107,17 @@ function render() {
   $("asof").classList.toggle("degraded", degraded);
   const shown = bars(S.tf);
   const data = shown.map((b) => ({ time: b.t + IST, open: +b.o, high: +b.h, low: +b.l, close: +b.c }));
+  const vols = shown.map((b) => b.v == null ? { time: b.t + IST }
+    : { time: b.t + IST, value: +b.v, color: +b.c >= +b.o ? "rgba(34,197,94,0.45)" : "rgba(239,68,68,0.45)" });
   for (const fb of S.mode === "live" ? unfinished(S.tf) : []) {  // unfinished candles: drawn faded, never a fact input
     if (shown.length && fb.t <= shown[shown.length - 1].t) continue;
     data.push({ time: fb.t + IST, open: +fb.o, high: +fb.h, low: +fb.l, close: +fb.c,
       color: "rgba(148,163,184,0.45)", wickColor: "rgba(148,163,184,0.8)", borderColor: "#c9d6e8" });
+    vols.push(fb.v == null ? { time: fb.t + IST } : { time: fb.t + IST, value: +fb.v, color: "rgba(148,163,184,0.35)" });
   }
   candles.setData(data);
+  volume.setData(vols);
+  S.drawn = data.map((d) => ({ t: d.time - IST }));
   for (const l of S.lines) candles.removePriceLine(l);
   S.lines = [];
   const last = shown.length ? +shown[shown.length - 1].c : null;
@@ -89,6 +151,10 @@ function render() {
     S.lines.push(candles.createPriceLine({ price: +f.price, color, lineWidth: f.id === S.sel ? 4 : f.kind === "liq.pool" ? 3 : 1,
       lineStyle: st === "active" ? 0 : 2, axisLabelVisible: true, title: label }));
   }
+  const candOn = S.mode !== "live" && !!S.cands;
+  const candRaw = candOn && S.candSel ? S.cands.candidates.find((c) => c.id === S.candSel) : null;
+  const cv = candRaw ? Candidates.at(candRaw, S.asOf) : null;
+  if (cv && cv.levels) candidateLines(cv);
   // Event markers on the bar of the current timeframe that contains the event.
   const tfSec = TFS.find(([n]) => n === S.tf)[1];
   const marks = [];
@@ -113,7 +179,12 @@ function render() {
     }
   }
   marks.sort((a, b) => a.time - b.time);
-  candles.setMarkers(marks);
+  const cmarks = candOn ? Candidates.markers(S.cands.candidates, S.asOf, S.cf).map((m) => {
+    const b = barAt(m.t);
+    return b ? { time: b.t + IST, position: m.position, color: m.id === S.candSel ? "#ffffff" : m.color, shape: m.shape,
+      text: m.text, id: "cand:" + m.id } : null;
+  }).filter(Boolean) : [];
+  candles.setMarkers(Candidates.merge(marks, cmarks));
   // Regime
   $("regime").innerHTML = ["15M", "1H", "4H"].map((tf) => {
     const rows = (S.day.regime[tf] || []).filter((r) => ts(r.at) <= S.asOf);
@@ -131,6 +202,494 @@ function render() {
     return `<tr data-id="${f.id}" class="pick${f.id === S.sel ? " sel" : ""}"><td class="${cls}">${name}</td><td>${px}</td><td>${st}</td><td>${fmt(ts(f.confirmed_at)).slice(5, 16)}</td></tr>`;
   }).join("")}</table>` : '<div class="note">No confirmed facts near price yet.</div>';
   $("detail").innerHTML = detail(selF, selSt);
+  renderCandidates(cv);
+  scheduleSessions();
+}
+
+// ---- P5 candidate overlay (candidates.js): the P4 opportunity ledger, read-only, as of the replay time. Replay only:
+// a candidate, transition, reason or level appears only once its ledger record's time is at or before the replay
+// time, so stepping back removes it again. Nothing is recomputed; a value the ledger does not hold says so. ---------
+const CAND_KEY = "sentinel.candidateOverlay";
+S.cf = (() => { try { return { sr: true, bo: true, ended: true, ...JSON.parse(localStorage.getItem(CAND_KEY) || "{}") }; }
+  catch { return { sr: true, bo: true, ended: true }; } })();
+S.cands = null; S.candErr = null; S.candSel = null; S.candMeta = null; S.candRun = null;  // run: null = newest
+const runQ = (sep) => (S.candRun ? `${sep}run=${encodeURIComponent(S.candRun)}` : "");
+const candTag = (id) => Candidates.STYLE[id].tag;
+const px2 = (v) => (v === null || v === undefined ? "unavailable" : (+v).toFixed(2));
+
+async function loadCandidates(d) {
+  S.cands = null; S.candErr = null;
+  if (!S.candMeta || S.candMeta.error) { S.candErr = S.candMeta ? S.candMeta.error : "the candidate ledger was not loaded"; return; }
+  let x;
+  try { x = await (await fetch(`/api/candidates/day?date=${d}${runQ("&")}`)).json(); } catch (e) { x = { error: "the viewer server did not answer" }; }
+  if (!S.day || S.day.date !== d) return;  // another day was opened meanwhile
+  const why = Candidates.validate(x);
+  if (why) S.candErr = why; else S.cands = x;
+  if (S.cands && S.regOpen && S.regOpen.run === S.cands.run && S.cands.candidates.some((c) => c.id === S.regOpen.id)) {
+    S.candSel = S.regOpen.id;
+    const t = S.regOpen.t; S.regOpen = null;
+    setAsOfSec(t);
+    return;
+  }
+  render();
+}
+
+function candidateLines(cv) {
+  const st = Candidates.STYLE[cv.module_id], lv = cv.levels, tag = st.tag;
+  const line = (price, title, style, w = 1) => S.lines.push(candles.createPriceLine({ price: +price, color: st.color,
+    lineWidth: w, lineStyle: style, axisLabelVisible: true, title }));
+  if (lv.entry_zone) { line(lv.entry_zone[0], `${tag} zone`, 1); line(lv.entry_zone[1], "", 1); }
+  line(lv.entry_ref, `${tag} entry ref`, 0, 2);
+  line(lv.stop, `${tag} stop`, 2);
+  (lv.targets || []).forEach((tg, i) => line(tg.price, `${tag} target${i ? " " + (i + 1) : ""}`, 0));
+}
+
+function renderCandidates(cv) {
+  const live = S.mode === "live";
+  $("candpanel").classList.toggle("off", live);
+  if (live) {
+    $("candengine").innerHTML = '<div class="note">Candidates come from the P4 replay ledger; they are shown in Replay only.</div>';
+    $("candlist").innerHTML = ""; $("canddetail").innerHTML = ""; return;
+  }
+  if (S.candErr) {
+    $("candengine").innerHTML = `<div class="warn">Candidate overlay unavailable: ${esc(S.candErr)}. Candles and facts are unaffected.</div>`;
+    $("candlist").innerHTML = ""; $("canddetail").innerHTML = ""; return;
+  }
+  if (!S.cands) { $("candengine").innerHTML = '<div class="note">Loading candidates…</div>'; $("candlist").innerHTML = ""; $("canddetail").innerHTML = ""; return; }
+  const cov = S.cands.covered || [];
+  const a = Candidates.assessmentAt(S.cands.assessments, S.asOf);
+  $("candengine").innerHTML = a ? `Engine at ${fmt(a.t).slice(11, 16)}: <b class="dec ${esc(a.decision)}">${esc(a.decision)}</b>` +
+    `${a.reasons.length ? " · " + a.reasons.map(esc).join(", ") : ""}`
+    : `<span class="note">No engine assessment at or before this replay time (ledger ${esc(S.cands.run)} covers ${esc((cov[0] || "").slice(0, 10))} → ${esc((cov[1] || "").slice(0, 10))}).</span>`;
+  const vis = Candidates.visible(S.cands.candidates, S.asOf, S.cf);
+  const rev = S.cands.reviews || {};
+  $("candlist").innerHTML = vis.length ? `<table><tr><th>Candidate</th><th>Phase · state</th><th>Reason</th><th>Since</th></tr>${vis.map((v) =>
+    `<tr data-cid="${esc(v.id)}" class="pick${v.id === S.candSel ? " sel" : ""}${v.terminal ? " ended" : ""}"><td><span class="tag ${candTag(v.module_id)}">${candTag(v.module_id)}</span> ${esc(v.direction)}` +
+    `${rev[v.id] ? ` <span class="vd ${esc(rev[v.id].verdict)}" title="saved verdict">${esc(rev[v.id].verdict)}</span>` : ""}</td>` +
+    `<td>${esc(v.phase)} · ${esc(v.state)}</td><td>${v.reason ? esc(v.reason) + (v.engine_reason ? " <small>(engine)</small>" : "") : "—"}</td>` +
+    `<td>${fmt(v.since).slice(11, 16)}</td></tr>`).join("")}</table>`
+    : '<div class="note">No candidate detected at or before this replay time (with the current filters).</div>';
+  $("canddetail").innerHTML = candidateDetail(cv, a);
+}
+
+function candidateDetail(cv, a) {
+  if (!S.candSel) return '<div class="note">Click a candidate in the list to inspect it; its levels are drawn on the chart.</div>';
+  if (!cv) return '<div class="note">The selected candidate is not detected at this replay time.</div>';
+  const st = Candidates.STYLE[cv.module_id], mod = S.cands.modules[cv.module_id] || {};
+  const lv = cv.levels;
+  const levels = lv ? `<table>
+      <tr><th>as recorded</th><td>${fmt(cv.levelsAt).slice(5, 16)}</td></tr>
+      <tr><th>entry ref</th><td>${px2(lv.entry_ref)}</td></tr>
+      <tr><th>stop</th><td>${px2(lv.stop)} <small>(${esc(lv.stop_basis)})</small></td></tr>
+      ${(lv.targets || []).map((t) => `<tr><th>target</th><td>${px2(t.price)} <small>${link(t.basis)}</small></td></tr>`).join("")}
+      <tr><th>entry zone</th><td>${lv.entry_zone ? `${px2(lv.entry_zone[1])}–${px2(lv.entry_zone[0])}` : "none (market at trigger)"}</td></tr>
+      <tr><th>expires at</th><td>${lv.expires_at ? fmt(ts(lv.expires_at)).slice(5, 16) : "unavailable"}</td></tr>
+      <tr><th>invalidation</th><td>${(lv.invalidation || []).map((x) => esc(Object.entries(x).map(([k, v]) => `${k} ${v}`).join(" "))).join("<br>") || "none recorded"}</td></tr></table>`
+    : '<div class="note">No levels recorded yet at this replay time (levels exist from AWAITING_CONFIRMATION on).</div>';
+  const r = a && a.risk[cv.id];
+  const risk = r ? `<table><tr><th>room</th><td>${px2(r.room)}</td></tr><tr><th>stop distance</th><td>${px2(r.stop_distance)}</td></tr>
+      <tr><th>R:R gross · net</th><td>${esc(r.rr_gross_display)} · ${esc(r.rr_net_display)} <small>(truncated)</small></td></tr>
+      ${r.checks.map(([n, ok, d]) => `<tr><th>${esc(n)}</th><td class="${ok ? "ok" : "bad"}">${ok ? "pass" : "fail"} <small>${esc(d)}</small></td></tr>`).join("")}</table>`
+    : '<div class="note">Not computed by the engine at this instant (only for candidates with levels).</div>';
+  const recs = `<table><tr><th>Time</th><th>Record</th><th>Phase · state</th><th>Reason</th></tr>${cv.seen.map((h) =>
+    `<tr><td>${fmt(h.t).slice(5, 16)}</td><td>${esc(h.kind)}</td><td>${esc(h.phase)} · ${esc(h.state)}</td><td>${h.reason ? esc(h.reason) : "—"}</td></tr>`).join("")}</table>`;
+  const ev = cv.evidence.length ? `<table>${cv.evidence.map((e) => `<tr><td>${esc(e.code)}</td><td>${esc(e.polarity)} · ${esc(e.kind)}</td>` +
+    `<td><small>${esc(Object.entries(e.inputs || {}).map(([k, v]) => `${k} ${v}`).join(" · "))}</small></td></tr>`).join("")}</table>`
+    : '<div class="note">No evidence in the latest record.</div>';
+  const saved = (S.cands.reviews || {})[cv.id];
+  return `<table>
+      <tr><th>Module</th><td><span class="tag ${st.tag}">${st.tag}</span> ${esc(cv.module_id)}@${esc(cv.version)} <small>params ${esc(cv.params_hash)}</small></td></tr>
+      <tr><th>Candidate</th><td>${esc(cv.id)}</td></tr>
+      <tr><th>Direction</th><td>${esc(cv.direction)}</td></tr>
+      <tr><th>Detected</th><td>${fmt(cv.detected)}</td></tr>
+      <tr><th>Now</th><td>${esc(cv.phase)} · <b>${esc(cv.state)}</b>${cv.reason ? " · " + esc(cv.reason) : ""} <small>since ${fmt(cv.since).slice(11, 16)}</small></td></tr>
+      <tr><th>Anchor</th><td>${cv.anchors.map(link).join("<br>")}</td></tr>
+      ${cv.secondary_anchors.length ? `<tr><th>Also</th><td>${cv.secondary_anchors.map(link).join("<br>")}</td></tr>` : ""}</table>
+    <h2 style="margin-top:10px">Levels at the replay time</h2>${levels}
+    <h2 style="margin-top:10px">Engine risk view</h2>${risk}
+    <h2 style="margin-top:10px">Ledger records up to the replay time</h2>${recs}
+    <h2 style="margin-top:10px">Evidence (latest record)</h2>${ev}
+    <h2 style="margin-top:10px">Your verdict on this candidate</h2>
+    ${saved ? verdictState(saved) : ""}
+    <div class="${saved ? "locked" : ""}"><select id="cverdict"><option value="">Verdict…</option><option value="correct">correct — matches the spec on the chart</option>
+      <option value="minor">minor — mostly right, something off</option><option value="wrong">wrong — does not follow the spec</option></select>
+    <textarea id="cnotes" placeholder="What is off? Note the IST time, phase and price."></textarea>
+    <button class="save" id="csave">Save candidate verdict</button></div>
+    <button id="cregback" title="Back to the review register">📋 Review register</button>
+    <div class="note">A minor or wrong verdict flags ${esc(mod.spec_doc || "the module spec")} for follow-up; the spec itself is never changed here. Every verdict is a new file; nothing is overwritten or deleted.</div>
+    <div class="note" id="csaved"></div>`;
+}
+
+async function saveCandidateReview() {
+  if (S.mode === "live" || !S.candSel) return;
+  const body = { candidate_id: S.candSel, date: S.day.date, verdict: $("cverdict").value, notes: $("cnotes").value,
+    as_of_utc: new Date(S.asOf * 1000).toISOString(), mode: S.mode, ledger_run: S.cands.run };
+  let r;
+  try { r = await (await fetch("/api/candidate-review", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json(); }
+  catch (e) { r = { error: "the viewer server did not answer" }; }
+  const msg = r.saved ? `Saved as ${r.saved}${r.spec_follow_up ? " · spec flagged for follow-up" : ""}` : `Not saved: ${r.error}`;
+  if (r.saved || r.exists) {
+    try { const d = await (await fetch(`/api/candidates/day?date=${S.day.date}&run=${encodeURIComponent(S.cands.run)}`)).json(); if (!d.error) S.cands.reviews = d.reviews; } catch (e) { /* the message below still shows */ }
+    await refreshCandidateMeta();
+    render();
+    if (S.reg) loadRegister();
+  }
+  if ($("csaved")) $("csaved").textContent = msg;
+}
+
+// ---- Superseding verdicts: a correction is a new record naming the effective verdict it replaces; the original stays.
+// The draft lives in S.sup (the inspector is rebuilt on every clock change). Nothing is edited or deleted. ------------
+S.sup = null;
+const vlabel = (v) => `<span class="vd ${esc(v)}">${esc(v)}</span>`;
+
+function verdictHistory(saved) {
+  const rows = saved.history.map((h, i) => `<tr><td>${i + 1}.</td><td>${vlabel(h.verdict)}</td>` +
+    `<td>${esc((h.saved_at || "").slice(0, 16).replace("T", " "))} UTC<br><small>${esc(h.id)}</small></td>` +
+    `<td>${h.notes ? esc(h.notes) : "<small>no note</small>"}${h.supersedes ? `<br><small>supersedes ${esc(h.supersedes)} · because: ${esc(h.supersede_reason || "")}</small>` : ""}</td></tr>`).join("");
+  return `<details${saved.history.length > 1 ? " open" : ""}><summary>Verdict history (${saved.history.length} record${saved.history.length > 1 ? "s" : ""}, oldest first)</summary>` +
+    `<table class="hist">${rows}</table></details>`;
+}
+
+function verdictState(saved) {
+  if (saved.status === "conflict") {
+    return `<div class="warn">The verdict history of this candidate in run ${esc(S.cands.run)} is inconsistent: ${esc(saved.problem)}. ` +
+      `No verdict is treated as effective and nothing can supersede it; the owner must resolve the files.</div>${verdictHistory(saved)}`;
+  }
+  const open = S.sup && S.sup.id === S.candSel;
+  return `<div class="warn">Effective verdict in run ${esc(S.cands.run)}: ${vlabel(saved.verdict)} (${esc(saved.saved_at.slice(0, 16))} UTC)` +
+    `${saved.notes ? ` — ${esc(saved.notes)}` : ""}. Verdicts are write-once: an ordinary save never replaces it; a correction is a separate superseding verdict.</div>` +
+    verdictHistory(saved) + (open ? supersedeForm(saved) :
+      `<button id="csupopen" title="Record a correction as a new record that replaces this verdict; the original is kept">Supersede verdict…</button>`);
+}
+
+function supersedeForm(saved) {
+  const d = S.sup, opt = (v, t) => `<option value="${v}"${d.verdict === v ? " selected" : ""}>${t}</option>`;
+  return `<div class="supform"><b>Supersede verdict</b> — replaces <code>${esc(saved.file)}</code> with a new record; the original stays on file.
+    <select id="snverdict">${opt("", "New verdict…")}${opt("correct", "correct")}${opt("minor", "minor")}${opt("wrong", "wrong")}</select>
+    <textarea id="snnotes" placeholder="Note for the new verdict (optional)">${esc(d.notes)}</textarea>
+    <textarea id="snreason" placeholder="Why is the earlier verdict being corrected? (required)">${esc(d.reason)}</textarea>
+    <div class="preview" id="snpreview">${supPreview(saved)}</div>
+    <label><input type="checkbox" id="snconfirm"${d.confirm ? " checked" : ""}> I confirm this new verdict replaces the current one</label><br>
+    <button id="snsubmit"${supReady() ? "" : " disabled"}>Record superseding verdict</button> <button id="csupcancel">Cancel</button>
+    <div class="note" id="snmsg"></div></div>`;
+}
+
+const supReady = () => !!(S.sup && S.sup.verdict && S.sup.reason.trim() && S.sup.confirm);
+
+function supPreview(saved) {
+  const d = S.sup;
+  return `Current: ${vlabel(saved.verdict)}${saved.notes ? ` “${esc(saved.notes)}”` : ""} → Proposed: ${d.verdict ? vlabel(d.verdict) : "<i>choose a verdict</i>"}` +
+    `${d.notes.trim() ? ` “${esc(d.notes.trim())}”` : ""}<br>Reason: ${d.reason.trim() ? esc(d.reason.trim()) : "<i>required</i>"}`;
+}
+
+function supInput(e) {
+  if (!S.sup || !["snverdict", "snnotes", "snreason", "snconfirm"].includes(e.target.id)) return;
+  S.sup.verdict = $("snverdict").value; S.sup.notes = $("snnotes").value; S.sup.reason = $("snreason").value;
+  S.sup.confirm = $("snconfirm").checked;
+  const saved = (S.cands.reviews || {})[S.candSel];
+  if (saved) $("snpreview").innerHTML = supPreview(saved);
+  $("snsubmit").disabled = !supReady();
+}
+
+async function submitSupersede() {
+  const saved = (S.cands.reviews || {})[S.candSel];
+  if (S.mode === "live" || !saved || !supReady()) return;
+  const body = { candidate_id: S.candSel, date: S.day.date, verdict: S.sup.verdict, notes: S.sup.notes.trim(),
+    supersede_reason: S.sup.reason.trim(), supersedes: saved.file, confirm: true,
+    as_of_utc: new Date(S.asOf * 1000).toISOString(), mode: S.mode, ledger_run: S.cands.run };
+  $("snsubmit").disabled = true;
+  let r;
+  try { r = await (await fetch("/api/candidate-review/supersede", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json(); }
+  catch (e) { r = { error: "the viewer server did not answer" }; }
+  if (r.saved) S.sup = null;
+  try { const d = await (await fetch(`/api/candidates/day?date=${S.day.date}&run=${encodeURIComponent(S.cands.run)}`)).json(); if (!d.error) S.cands.reviews = d.reviews; } catch (e) { /* the message below still shows */ }
+  await refreshCandidateMeta();
+  render();
+  if (S.reg) loadRegister();
+  const msg = r.saved ? `Recorded ${r.saved}, superseding ${r.supersedes}.` : `Not recorded: ${r.error}`;
+  if (r.saved && $("csaved")) $("csaved").textContent = msg;
+  else if ($("snmsg")) $("snmsg").textContent = msg;
+}
+
+async function refreshCandidateMeta() {
+  try { S.candMeta = await (await fetch(`/api/candidates/meta${runQ("?")}`)).json(); } catch (e) { S.candMeta = { error: "the viewer server did not answer" }; }
+  const m = S.candMeta;
+  if (m.error) { $("canddays").innerHTML = '<option value="">Candidate days unavailable</option>'; $("candfollow").innerHTML = ""; return; }
+  $("candrun").innerHTML = (m.runs || [{ run: m.run, modules: Object.entries(m.modules).map(([k, v]) => `${k}@${v.version}`) }]).map((r) =>
+    `<option value="${esc(r.run)}"${r.run === m.run ? " selected" : ""}>${esc(r.run)} · ${esc(r.modules.map((x) => x.split("@")[1]).join(" + "))}</option>`).join("");
+  const byDay = Object.fromEntries(m.days.map((r) => [r.date, r]));
+  const opt = (d) => { const r = byDay[d] || {}; return `<option value="${d}">${d} · ${r.detected || 0} cand · ${r.setups || 0} setup${r.setups === 1 ? "" : "s"}${r.sr_setups ? ` (sr ${r.sr_setups})` : ""}</option>`; };
+  $("canddays").innerHTML = '<option value="">Candidate review days…</option>' +
+    `<optgroup label="Suggested (~10)">${m.suggested.map(opt).join("")}</optgroup>` +
+    `<optgroup label="Every day with candidates">${m.days.map((r) => opt(r.date)).join("")}</optgroup>`;
+  const f = Object.entries(m.reviews.spec_follow_up || {});
+  $("candfollow").innerHTML = f.length ? `<div class="warn">Spec follow-up: ${f.map(([doc, xs]) => `${esc(doc.split("/").pop())} — ${xs.length} candidate${xs.length > 1 ? "s" : ""} marked minor/wrong`).join("; ")}. Review the spec; nothing was changed automatically.</div>` : "";
+}
+
+function stepCandidateEvent(dir) {
+  if (!S.cands || S.mode === "live") return;
+  const times = Candidates.eventTimes(S.cands.candidates, S.cf).filter((t) => t >= S.day.start && t <= S.day.end);
+  const t = dir > 0 ? Candidates.next(times, S.asOf) : Candidates.prev(times, S.asOf);
+  if (t === null) { $("pickmsg").textContent = `No ${dir > 0 ? "later" : "earlier"} candidate event on ${S.day.date}.`; return; }
+  $("pickmsg").textContent = "";
+  setAsOfSec(t);
+}
+
+async function initCandidates() {
+  document.querySelectorAll("[data-cf]").forEach((c) => {
+    c.checked = S.cf[c.dataset.cf] !== false;
+    c.onchange = () => { S.cf[c.dataset.cf] = c.checked; try { localStorage.setItem(CAND_KEY, JSON.stringify(S.cf)); } catch { /* convenience only */ } render(); };
+  });
+  $("candprev").onclick = () => stepCandidateEvent(-1);
+  $("candnext").onclick = () => stepCandidateEvent(1);
+  $("canddays").onchange = (e) => e.target.value && loadDay(e.target.value);
+  $("canddetail").addEventListener("input", supInput);
+  $("canddetail").addEventListener("change", supInput);
+  $("candrun").onchange = async (e) => {  // another P4 run: its own candidates, ids and verdicts; the clock stays
+    S.candRun = e.target.value; S.candSel = null;
+    await refreshCandidateMeta();
+    if (S.day && S.mode !== "live") loadCandidates(S.day.date);
+  };
+  $("candlist").onclick = (e) => { const r = e.target.closest("[data-cid]"); if (!r) return; S.candSel = r.dataset.cid === S.candSel ? null : r.dataset.cid; render(); };
+  $("canddetail").onclick = (e) => {
+    if (e.target.id === "csave") return saveCandidateReview();
+    if (e.target.id === "cregback") return openRegister();
+    if (e.target.id === "csupopen") { S.sup = { id: S.candSel, verdict: "", notes: "", reason: "", confirm: false }; return render(); }
+    if (e.target.id === "csupcancel") { S.sup = null; return render(); }
+    if (e.target.id === "snsubmit") return submitSupersede();
+    const a = e.target.closest("[data-id]"); if (!a) return; e.preventDefault(); S.sel = a.dataset.id; render();
+  };
+  initRegister();
+  await refreshCandidateMeta();
+}
+
+// ---- P5 review register: every candidate of a run with its verdict (read-only aggregation of the ledger and the
+// write-once verdict files, served by /api/candidates/register). Rows open the candidate in Replay. ----------------
+S.reg = null; S.regRun = null; S.regOpen = null;
+
+function regFilter(rows) {
+  const mod = $("regmod").value, verd = $("regverd").value, setup = $("regsetup").value, q = $("regq").value.trim().toLowerCase();
+  return rows.filter((r) => (!mod || r.module_id === mod) && (!verd || verd.split(",").includes(r.verdict))
+    && (!setup || (setup === "setup") === (r.setup_at !== null))
+    && (!q || r.id.includes(q) || fmt(r.detected).slice(0, 10).includes(q)));
+}
+
+function renderRegister() {
+  if (!S.reg) return;
+  if (S.reg.error) { $("regcounts").innerHTML = `<span class="warn">Register unavailable: ${esc(S.reg.error)}</span>`; $("regtable").innerHTML = ""; return; }
+  const c = S.reg.counts, rows = regFilter(S.reg.rows);
+  const mods = Object.entries(c.by_module).map(([m, x]) => `${candTag(m)} ${x.reviewed}/${x.total}`).join(" · ");
+  $("regcounts").innerHTML = `Run <b>${esc(S.reg.run)}</b> (${esc(Object.values(S.reg.modules).join(" + "))}) · <b>${c.total}</b> candidates · ` +
+    `<b>${c.reviewed}</b> reviewed · <b>${c.unreviewed}</b> unreviewed · correct <b>${c.correct}</b> · minor <b>${c.minor}</b> · wrong <b>${c.wrong}</b>` +
+    ` · corrected <b>${c.superseded}</b>${c.conflict ? ` · <span class="bad">conflict <b>${c.conflict}</b></span>` : ""}` +
+    ` · ${c.setups} reached SETUP · by module ${mods} · showing ${rows.length}`;
+  $("regtable").innerHTML = rows.length ? `<table><tr><th>Verdict</th><th>Module</th><th>Candidate</th><th>Dir</th><th>Detected (IST)</th>` +
+    `<th>Outcome</th><th>Note</th><th>Reviewed (UTC)</th></tr>${rows.map((r) =>
+      `<tr class="row" data-rid="${esc(r.id)}"><td><span class="vd ${esc(r.verdict)}"${r.problem ? ` title="${esc(r.problem)}"` : ""}>${esc(r.verdict)}</span>` +
+      `${r.history_len > 1 && r.verdict !== "conflict" ? ` <span class="sup" title="${r.history_len} records: corrected ${r.history_len - 1}×">↻${r.history_len - 1}</span>` : ""}</td>` +
+      `<td><span class="tag ${candTag(r.module_id)}">${candTag(r.module_id)}</span> ${esc(r.version)}</td><td>${esc(r.id)}</td><td>${esc(r.direction)}</td>` +
+      `<td>${fmt(r.detected).slice(0, 16)}</td><td>${r.setup_at !== null ? "★ SETUP · " : ""}${esc(r.final_state)}` +
+      `${r.final_reason ? ` <small>${esc(r.final_reason)}</small>` : ""}</td><td class="note">${esc(r.notes || "")}</td>` +
+      `<td>${r.saved_at ? esc(r.saved_at.slice(0, 16).replace("T", " ")) : ""}</td></tr>`).join("")}</table>`
+    : '<div class="note">No candidate matches these filters.</div>';
+}
+
+async function loadRegister() {
+  const run = S.regRun || (S.cands && S.cands.run) || (S.candMeta && S.candMeta.run) || "";
+  try { S.reg = await (await fetch(`/api/candidates/register${run ? `?run=${encodeURIComponent(run)}` : ""}`)).json(); }
+  catch (e) { S.reg = { error: "the viewer server did not answer" }; }
+  if (!S.reg.error) S.regRun = S.reg.run;
+  const runs = (S.candMeta && S.candMeta.runs) || [];
+  $("regrun").innerHTML = runs.map((r) => `<option value="${esc(r.run)}"${r.run === S.regRun ? " selected" : ""}>${esc(r.run)} · ` +
+    `${esc(r.modules.map((x) => x.split("@")[1]).join(" + "))}</option>`).join("");
+  renderRegister();
+}
+
+function openRegister() {
+  if (S.mode === "live") { $("pickmsg").textContent = "The review register works in Replay (candidates come from the P4 replay ledger)."; return; }
+  $("regpop").classList.add("open");
+  loadRegister();
+}
+
+// A row: switch the candidate panel to the row's run, open the day of its last record, select it there.
+async function openRegisterRow(id) {
+  const r = S.reg && S.reg.rows.find((x) => x.id === id);
+  if (!r) return;
+  $("regpop").classList.remove("open");
+  if (S.candRun !== S.reg.run) { S.candRun = S.reg.run; await refreshCandidateMeta(); }
+  S.regOpen = { run: S.reg.run, id: r.id, t: r.last_t };
+  const day = Replay.dayOf(r.last_t - 1);
+  if (S.day && S.day.date === day && S.mode !== "live") { S.candSel = null; loadCandidates(day); }
+  else if (!(await loadDay(day))) { S.regOpen = null; }
+  $("pickmsg").textContent = `Opened ${r.id} (${r.version}) from the register at its last ledger record; step back to watch it form.`;
+}
+
+function initRegister() {
+  $("candreg").onclick = openRegister;
+  $("regclose").onclick = () => $("regpop").classList.remove("open");
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("regpop").classList.remove("open"); });
+  for (const id of ["regmod", "regverd", "regsetup"]) $(id).onchange = renderRegister;
+  $("regq").oninput = renderRegister;
+  $("regrun").onchange = (e) => { S.regRun = e.target.value; loadRegister(); };
+  $("regtable").onclick = (e) => { const row = e.target.closest("[data-rid]"); if (row) openRegisterRow(row.dataset.rid); };
+}
+
+// ---- Session / kill-zone / Asian-range overlay (sessions.js). Display context only: it never touches the facts,
+// markers, replay clock or analysis, and toggling it only redraws these two canvases. -------------------------------
+const SESS_KEY = "sentinel.sessionOverlay";
+const SESS_DEFAULT = { on: true, bands: true, bounds: true, kz: true, asia: true, labels: true };
+const SESS_RGB = { asia: "109,124,240", london: "45,212,191", newyork: "245,179,1", london_kz: "45,212,191", ny_kz: "245,179,1",
+  ldn_ny: "192,132,252" };
+const ASIA_RGB = "165,180,252";
+S.sess = (() => { try { return { ...SESS_DEFAULT, ...JSON.parse(localStorage.getItem(SESS_KEY) || "{}") }; } catch { return { ...SESS_DEFAULT }; } })();
+let sessRaf = 0;
+function scheduleSessions() { if (!sessRaf) sessRaf = requestAnimationFrame(() => { sessRaf = 0; drawSessions(); }); }
+// Live follows the wall clock (sessions are a function of time, not of the feed); Replay follows the replay time.
+const sessClock = () => (S.mode === "live" ? Math.floor(Date.now() / 1000) : S.asOf);
+const hm = (sec) => fmt(sec).slice(11, 16);
+const utcOff = (sec, tz) => { const o = Sessions.offset(sec, tz) / 3600; return `UTC${o >= 0 ? "+" : "−"}${Math.abs(o)}`; };
+
+function sizeCanvas(c, w, h) {
+  const r = window.devicePixelRatio || 1;
+  if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) {
+    c.width = Math.round(w * r); c.height = Math.round(h * r); c.style.width = w + "px"; c.style.height = h + "px";
+  }
+  const ctx = c.getContext("2d");
+  ctx.setTransform(r, 0, 0, r, 0, 0); ctx.clearRect(0, 0, w, h);
+  return ctx;
+}
+
+const hatchCache = {};
+function hatch(ctx, rgb) {
+  if (hatchCache[rgb]) return hatchCache[rgb];
+  const t = document.createElement("canvas"); t.width = t.height = 8;
+  const g = t.getContext("2d"); g.strokeStyle = `rgba(${rgb},0.22)`; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(0, 8); g.lineTo(8, 0); g.moveTo(-2, 2); g.lineTo(2, -2); g.moveTo(6, 10); g.lineTo(10, 6); g.stroke();
+  return (hatchCache[rgb] = ctx.createPattern(t, "repeat"));
+}
+
+function drawSessions() {
+  if (typeof Sessions === "undefined") { $("sessbtn").title = "Session overlay unavailable: restart the viewer to serve sessions.js"; return; }
+  const el = $("chart"), W = el.clientWidth, H = el.clientHeight;
+  const bg = sizeCanvas($("sessbg"), W, H), fg = sizeCanvas($("sessfg"), W, H);
+  const o = S.sess, clock = sessClock();
+  $("sessbtn").classList.toggle("off", !o.on);
+  $("sessopts").classList.toggle("disabled", !o.on);
+  sessionStatus(clock);
+  if (!o.on || !S.day || !S.drawn || !S.drawn.length || !clock) return;
+  const tsc = chart.timeScale(), paneW = tsc.width(), paneH = H - tsc.height();
+  const tfSec = TFS.find(([n]) => n === S.tf)[1];
+  const X = (t) => Sessions.timeToX(t, S.drawn, tfSec, (i) => tsc.logicalToCoordinate(i));
+  const from = S.drawn[0].t - 86400;
+  const wins = Sessions.windowsBetween(from, clock + 1).map((w) => Sessions.clip(w, clock)).filter(Boolean);
+  const overlaps = Sessions.overlaps(wins.filter((w) => w.kind === "session")).map((w) => Sessions.clip(w, clock)).filter(Boolean);
+  for (const ctx of [bg, fg]) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, paneW, paneH); ctx.clip(); }
+  const span = (w) => { const a = X(w.start), b = X(w.shownEnd); return a === null || b === null || b < 0 || a > paneW ? null : [a, Math.max(b, a + 1)]; };
+
+  for (const w of wins) {
+    const sp = span(w); if (!sp) continue;
+    const [a, b] = sp, rgb = SESS_RGB[w.id];
+    if (w.kind === "session" && o.bands) { bg.fillStyle = `rgba(${rgb},0.07)`; bg.fillRect(a, 0, b - a, paneH); }
+    if (w.kind === "killzone" && o.kz) {
+      bg.fillStyle = hatch(bg, rgb); bg.fillRect(a, 0, b - a, paneH);
+      bg.fillStyle = `rgba(${rgb},0.55)`; bg.fillRect(a, 0, b - a, 3);
+    }
+  }
+  if (o.bands) for (const w of overlaps) {
+    const sp = span(w); if (!sp) continue;
+    bg.fillStyle = `rgba(${SESS_RGB.ldn_ny},0.55)`; bg.fillRect(sp[0], 4, sp[1] - sp[0], 2);
+  }
+  if (o.bounds) {
+    bg.lineWidth = 1;
+    for (const w of wins) {
+      if (w.kind === "killzone" && !o.kz) continue;
+      bg.strokeStyle = `rgba(${SESS_RGB[w.id]},${w.kind === "killzone" ? 0.4 : 0.5})`;
+      bg.setLineDash(w.kind === "killzone" ? [2, 3] : [5, 4]);
+      for (const t of w.complete ? [w.start, w.end] : [w.start]) {  // an end is drawn only once it has happened
+        const x = X(t); if (x === null || x < 0 || x > paneW) continue;
+        bg.beginPath(); bg.moveTo(Math.round(x) + 0.5, 0); bg.lineTo(Math.round(x) + 0.5, paneH); bg.stroke();
+      }
+    }
+    bg.setLineDash([]); bg.strokeStyle = "rgba(201,214,232,0.38)"; bg.fillStyle = "rgba(201,214,232,0.7)"; bg.font = "10px Inter, Segoe UI, sans-serif";
+    for (let d = Sessions.analysisDay(from); ; d = Sessions.shiftDate(d, 1)) {
+      const t = Sessions.analysisDayStart(d); if (t > clock) break;
+      const x = X(t); if (x === null || x < 0 || x > paneW) continue;
+      bg.beginPath(); bg.moveTo(Math.round(x) + 0.5, 0); bg.lineTo(Math.round(x) + 0.5, paneH); bg.stroke();
+      bg.fillText(`Day ${d.slice(8)}/${d.slice(5, 7)} · 05:30`, x + 4, 18);
+    }
+  }
+  if (o.labels) {
+    const lane = { asia: 0, newyork: 0, london: 1, london_kz: 2, ny_kz: 2, ldn_ny: 3 }, LH = 11;
+    fg.font = "600 9px Inter, Segoe UI, sans-serif"; fg.textBaseline = "middle";
+    for (const w of [...wins, ...(o.bands || o.bounds ? overlaps : [])]) {
+      if (w.kind === "killzone" && !o.kz) continue;
+      const sp = span(w); if (!sp) continue;
+      const a = Math.max(sp[0], 0), b = Math.min(sp[1], paneW), y = paneH - (4 - lane[w.id]) * LH - 2;
+      fg.fillStyle = `rgba(${SESS_RGB[w.id]},0.28)`; fg.fillRect(a, y, b - a, LH - 1);
+      const full = `${w.short} ${hm(w.start)}–${hm(w.end)}${w.complete ? "" : " · running"}`;
+      const txt = [full, w.short].find((x) => fg.measureText(x).width + 6 <= b - a);
+      if (txt) { fg.fillStyle = "rgba(230,237,247,0.92)"; fg.fillText(txt, a + 3, y + LH / 2); }
+    }
+  }
+  if (o.asia) {
+    fg.font = "600 10px Inter, Segoe UI, sans-serif"; fg.textBaseline = "alphabetic";
+    for (const r of Sessions.asianRanges(S.day.bars["15M"] || [], from, clock)) {
+      if (r.high === null) continue;
+      for (const [px, name, below] of [[r.high, "Asia H", false], [r.low, "Asia L", true]]) {
+        const y = candles.priceToCoordinate(+px); if (y === null) continue;
+        const a = X(r.start), e = X(r.state === "complete" ? r.end : clock), z = r.extendUntil ? X(r.extendUntil) : null;
+        if (a === null || e === null) continue;
+        fg.strokeStyle = `rgba(${ASIA_RGB},0.95)`; fg.lineWidth = 1.5;
+        fg.setLineDash(r.state === "complete" ? [] : [6, 4]);
+        fg.beginPath(); fg.moveTo(a, y); fg.lineTo(e, y); fg.stroke();
+        if (z !== null && z > e) { fg.setLineDash([2, 3]); fg.lineWidth = 1; fg.beginPath(); fg.moveTo(e, y); fg.lineTo(z, y); fg.stroke(); }
+        fg.setLineDash([]);
+        const label = `${name} ${(+px).toFixed(2)}${r.state === "complete" ? "" : " · forming"}`, lw = fg.measureText(label).width;
+        const lx = Math.min(Math.max(a + 4, 2), paneW - lw - 4);  // at the session start: clear of the fact labels on the right
+        fg.fillStyle = "rgba(17,26,44,0.75)"; fg.fillRect(lx - 2, below ? y + 2 : y - 13, lw + 4, 12);
+        fg.fillStyle = `rgba(${ASIA_RGB},1)`; fg.fillText(label, lx, below ? y + 12 : y - 3);
+      }
+    }
+  }
+  bg.restore(); fg.restore();
+}
+
+// The "what session is it" chip and the legend; independent of the feed state shown in the header.
+function sessionStatus(clock) {
+  $("sessver").textContent = Sessions.VERSION;
+  if (!S.sess.on || !clock) { $("sessnow").textContent = ""; $("sesslegend").innerHTML = ""; return; }
+  const on = Sessions.activeAt(clock).filter((w) => S.sess.kz || w.kind !== "killzone");
+  $("sessnow").innerHTML = `${S.mode === "live" ? "Now" : "At"} ${fmt(clock).slice(5, 16)} IST · ` + (on.length
+    ? on.map((w) => `<b style="color:rgb(${SESS_RGB[w.id]})">${esc(w.short)}</b>`).join(" · ") : "no session window");
+  const day = Sessions.analysisDay(clock), d0 = Sessions.analysisDayStart(day);
+  const ws = Sessions.windowsBetween(d0, d0 + 86400).filter((w) => w.start >= d0 && w.start < d0 + 86400);
+  const rows = [...ws, ...Sessions.overlaps(ws)].sort((a, b) => a.start - b.start).map((w) =>
+    `<tr><td><span class="sw" style="background:rgb(${SESS_RGB[w.id]})"></span>${esc(w.name)}</td><td>${hm(w.start)}–${hm(w.end)}</td>` +
+    `<td>${w.tz ? utcOff(w.start, w.tz) : ""}</td></tr>`).join("");
+  const r = Sessions.asianRanges(S.day ? S.day.bars["15M"] || [] : [], d0, clock).find((x) => x.start >= d0);
+  const asia = !r ? "Asian range: session not started at this time." : r.high === null ? `Asian range ${r.state}: no completed 15M candle yet.`
+    : r.state === "forming" ? `Asian range forming (so far, ${r.n} × 15M): H ${(+r.high).toFixed(2)} · L ${(+r.low).toFixed(2)}. Final only at ${hm(r.end)} IST.`
+    : `Asian range complete at ${hm(r.knowableAt)} IST (${r.n} × 15M): H ${(+r.high).toFixed(2)} (${hm(r.highAt)}) · L ${(+r.low).toFixed(2)} (${hm(r.lowAt)}); extended to the next Asian session.`;
+  $("sesslegend").innerHTML = `<table><tr><th>Analysis day ${day} (05:30 IST →)</th><th>IST</th><th>Zone</th></tr>${rows ||
+    '<tr><td colspan="3">No session windows (weekend).</td></tr>'}</table><div class="note">${asia}</div>`;
+}
+
+function initSessions() {
+  const save = () => { try { localStorage.setItem(SESS_KEY, JSON.stringify(S.sess)); } catch { /* per-viewer convenience only */ } };
+  $("sess-on").checked = S.sess.on;
+  document.querySelectorAll("[data-sess]").forEach((c) => (c.checked = !!S.sess[c.dataset.sess]));
+  $("sess-on").onchange = (e) => { S.sess.on = e.target.checked; save(); layoutVolume(); drawSessions(); };
+  document.querySelectorAll("[data-sess]").forEach((c) => (c.onchange = () => { S.sess[c.dataset.sess] = c.checked; save(); layoutVolume(); drawSessions(); }));
+  $("volbtn").onclick = () => {
+    S.vol = !S.vol;
+    try { localStorage.setItem(VOL_KEY, S.vol ? "on" : "off"); } catch { /* per-viewer convenience only */ }
+    layoutVolume(); scheduleSessions();
+  };
+  layoutVolume();
+  $("sessbtn").onclick = (e) => { e.stopPropagation(); $("sesspop").classList.toggle("open"); };
+  $("sesspop").onclick = (e) => e.stopPropagation();
+  document.addEventListener("click", () => $("sesspop").classList.remove("open"));
+  setInterval(() => { if (S.mode === "live") drawSessions(); }, 30000);  // wall-clock session changes with a quiet feed
 }
 
 const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -191,7 +750,7 @@ async function loadDay(d, at = null) {
   catch (e) { day = { error: "The viewer server did not answer; is it still running?" }; }
   if (day.error) { $("pickmsg").textContent = `Could not open ${d}: ${day.error}`; return false; }  // current view kept
   stopLive();
-  S.day = day;
+  S.day = deriveAll(day);
   $("livenote").classList.toggle("show", S.day.source === "live");
   S.cal = d.slice(0, 7);
   calendar();
@@ -199,7 +758,8 @@ async function loadDay(d, at = null) {
   navDay(d);
   $("notes").value = ""; $("verdict").value = ""; document.querySelectorAll("[data-f]").forEach((c) => (c.checked = false));
   $("saved").textContent = "";
-  S.sel = null;
+  S.sel = null; S.candSel = null;
+  loadCandidates(d);
   if (at === null) setAsOf(+$("slider").max); else setAsOfSec(at);
   chart.timeScale().fitContent();
   return true;
@@ -227,7 +787,7 @@ async function liveTick() {
     return;
   }
   $("pickmsg").textContent = "";
-  S.day = v; S.asOf = v.asof; S.feedState = v.status.state;
+  S.day = deriveAll(v); S.asOf = v.asof; S.feedState = v.status.state;
   render();
   if (!S.liveFit) { chart.timeScale().fitContent(); S.liveFit = true; }
   showStatus(v.status);
@@ -237,7 +797,7 @@ function enterLive() {
   if (!S.meta.live.enabled) { $("pickmsg").textContent = "Live view is off: " + S.meta.live.reason; return; }
   if (S.timer) $("play").click();
   stopLive();
-  S.mode = "live"; S.liveFit = false; S.sel = null;
+  S.mode = "live"; S.liveFit = false; S.sel = null; S.candSel = null;
   document.body.classList.add("live");
   $("modeLive").classList.add("on"); $("modeReplay").classList.remove("on");
   navDay(null);
@@ -249,11 +809,17 @@ function enterLive() {
 
 const istTime = (iso) => (iso ? fmt(ts(iso)).slice(5) : "—");
 
+function setFeedInfo(text) {
+  $("feedinfo").textContent = text;
+  $("feedfull").textContent = text || "—";
+  $("feed").title = text || "Live feed state";
+}
+
 function showStatus(st) {
   if (!st || st.error) {
     const off = st && st.state === "DISABLED";
     $("feed").className = "feed" + (off ? "" : " DISCONNECTED"); $("feed").textContent = off ? "LIVE OFF" : "DISCONNECTED";
-    $("feedinfo").textContent = st ? st.error || "" : ""; return;
+    setFeedInfo(st ? st.error || "" : ""); return;
   }
   $("feed").className = "feed " + st.state;
   $("feed").textContent = st.state.replace("_", " ");
@@ -261,9 +827,9 @@ function showStatus(st) {
     st.consistency && st.consistency.differing_facts ? `⚠ ${st.consistency.differing_facts} facts differ from the gated snapshot` : "",
     st.missing_open_minute_count ? `${st.missing_open_minute_count} missing open-market minute(s)` : "",
     st.last_error ? `last error: ${st.last_error}` : ""].filter(Boolean).join(" · ");
-  $("feedinfo").textContent = `last candle ${istTime(st.latest_completed_open)} (closed ${istTime(st.latest_completed_close)})` +
+  setFeedInfo(`last candle ${istTime(st.latest_completed_open)} (closed ${istTime(st.latest_completed_close)})` +
     `${st.forming_open ? ` · forming ${istTime(st.forming_open)}` : ""} · updated ${istTime(st.last_success)}` +
-    ` · facts as of ${st.facts_building && !st.facts_asof ? "building…" : istTime(st.facts_asof)}${warn ? " · " + warn : ""}`;
+    ` · facts as of ${st.facts_building && !st.facts_asof ? "building…" : istTime(st.facts_asof)}${warn ? " · " + warn : ""}`);
 }
 
 async function statusTick() {
@@ -366,19 +932,51 @@ function stepDay(dir) {
   if (next) loadDay(next);
 }
 
+const CUSTOM_KEY = "sentinel.customTfs";
+function savedTfs() { try { return JSON.parse(localStorage.getItem(CUSTOM_KEY)) || DEFAULT_DERIVED; } catch { return DEFAULT_DERIVED; } }
+function saveTfs() {
+  try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(TFS.filter(([n]) => !NATIVE.some(([x]) => x === n)).map(([n]) => n))); } catch { /* per-viewer only */ }
+}
+
+function selectTf(label) {
+  S.tf = label; tabs();
+  if (S.day) { deriveAll(S.day); render(); chart.timeScale().fitContent(); }
+}
+
 function tabs() {
-  $("tabs").innerHTML = TFS.map(([n]) => `<button data-tf="${n}" class="${n === S.tf ? "on" : ""}">${n}</button>`).join("");
-  document.querySelectorAll("#tabs button").forEach((b) => b.onclick = () => { S.tf = b.dataset.tf; tabs(); render(); chart.timeScale().fitContent(); });
+  const derived = (n) => !NATIVE.some(([x]) => x === n);
+  $("tabs").innerHTML = TFS.map(([n, sec]) => `<button data-tf="${n}" class="${n === S.tf ? "on" : ""}${derived(n) ? " derived" : ""}"` +
+    (derived(n) ? ` title="Built in the viewer from ${sourceTf(sec)} candles · display only, not a fact timeframe · right-click to remove"` : "") +
+    `>${n}</button>`).join("") +
+    `<form id="tfadd" title="Any timeframe: minutes (e.g. 45M) or hours (e.g. 2H)"><input id="tfnew" placeholder="+ TF" maxlength="5" autocomplete="off"></form>`;
+  document.querySelectorAll("#tabs button").forEach((b) => {
+    b.onclick = () => selectTf(b.dataset.tf);
+    if (b.classList.contains("derived")) b.oncontextmenu = (e) => {
+      e.preventDefault();
+      TFS.splice(TFS.findIndex(([n]) => n === b.dataset.tf), 1); saveTfs();
+      selectTf(S.tf === b.dataset.tf ? "15M" : S.tf);
+    };
+  });
+  $("tfadd").onsubmit = (e) => {
+    e.preventDefault();
+    const raw = $("tfnew").value.trim().toUpperCase().replace(/MIN$/, "M");
+    const sec = tfSeconds(/^\d+$/.test(raw) ? raw + "M" : raw);
+    if (!sec || sec > 86400) { $("tfnew").value = ""; $("tfnew").placeholder = "e.g. 45M"; return; }
+    const label = tfLabel(sec);
+    addTf(label); saveTfs(); selectTf(label);
+  };
 }
 
 async function init() {
   S.meta = await (await fetch("/api/meta")).json();
   const m = S.meta;
   $("regver").textContent = m.regime_version;
+  initSessions();
+  await initCandidates();
   $("meta").innerHTML = `dataset ${m.identity.lq02_dataset_id} · ${m.definition} · ${m.regime_version} · ${m.source.store}<br>facts ${m.facts_sha256.slice(0, 12)} · snapshot key ${m.source.snapshot_key} · ${m.source.counts.facts} facts · history from ${m.identity.history_start_utc.slice(0, 16)} UTC`;
   const pick = (e) => { const a = e.target.closest("[data-id]"); if (!a) return; e.preventDefault(); S.sel = a.dataset.id; render(); };
   $("facts").onclick = pick; $("detail").onclick = pick;
-  $("days").innerHTML = '<option value="">Choose a review day…</option>' + m.review_days.map((r) =>
+  $("days").innerHTML = '<option value="">Review days…</option>' + m.review_days.map((r) =>
     `<option value="${r.date}">${r.date}${m.reviews[r.date] ? " ✓" : ""} — ${esc(r.why)}</option>`).join("");
   $("days").onchange = (e) => e.target.value && loadDay(e.target.value);
   $("calbtn").onclick = (e) => { e.stopPropagation(); $("calpop").classList.toggle("open"); };
@@ -405,6 +1003,8 @@ async function init() {
   $("calprev").onclick = () => { S.cal = shiftMonth(S.cal, -1); calendar(); };
   $("calnext").onclick = () => { S.cal = shiftMonth(S.cal, 1); calendar(); };
   const q = new URLSearchParams(location.search);
+  savedTfs().forEach(addTf);
+  if (q.get("tf")) addTf(tfLabel(tfSeconds(q.get("tf").toUpperCase())));
   if (TFS.some(([n]) => n === q.get("tf"))) S.tf = q.get("tf");
   tabs();
   $("slider").oninput = (e) => setAsOf(+e.target.value);

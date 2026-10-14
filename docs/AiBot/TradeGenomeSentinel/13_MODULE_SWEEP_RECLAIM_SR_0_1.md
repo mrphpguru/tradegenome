@@ -867,3 +867,21 @@ These had no recommendation row in §15. The owner approved them, as proposed in
 | Reason code for the 4 h lifetime | §5.2, §7 | `sr.CONTEXT_EXPIRED` (END-E) | lq-0.1 §2.6 sets the limit but names no code. A distinct code keeps lifetime expiry apart from the window expiries in the WAIT counts. |
 | `against.regime` counter-check | §8 | Added, **record-only**: `against` when the 15M or 1H `regime-0.2` label opposes the direction | Uses an approved descriptive fact (lq-0.5 §3) without changing any gate, so preservation holds |
 | Projection instant for "active immediately before the take" | §5.1 S1 #3 | `F.state_at(take minute open)` | The last instant before the take minute's own events can count; an event stamped at the take close (e.g. `pooled`) is not seen early |
+
+---
+
+## 18 · `sr-0.2` (owner-approved 2026-10-14): implementation correction, rules unchanged
+
+`sr-0.2` is `sr-0.1` with **every rule, threshold, window, phase, reason code and parameter unchanged**. Only the
+implementation of one recorded input changed, so that it now conforms to this specification:
+
+- **The 4H dealing range** (§3.3 `dealing_range_4h`: "the current 4H reference high and low (`structure`
+  references)"; lq-0.1 §1.3) feeds `against.dealing_range` (§8) and the `htf_discount` / `htf_premium` item of the POI
+  confluence count (§8 `for.poi_confluence`, and the O-2 POI rank). sr-0.1 computed it from the latest confirmed 4H
+  swings, which kept a swing after a close had consumed it. sr-0.2 uses the current structure references: a reference
+  consumed by a break (or cleared by an ambiguous close or a reset) is gone until a newer swing confirms, and while
+  either side is missing there is no range (`absence`, `range: none`).
+- Nothing here gates in sr-0.1 or sr-0.2, so no decision, level or rank changes. The P4 development run under sr-0.1
+  (`p4_7450d0eebdb9`) stays the historical sr-0.1 record; its 0.2 run and the parity results are in
+  `12_OPPORTUNITY_ENGINE_ARCHITECTURE.md` §19.
+- Code: `SweepReclaim02` in `modules/sweep_reclaim/module.py`, `common.structure_references` / `reference_range`.

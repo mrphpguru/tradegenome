@@ -12,19 +12,32 @@
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 Inter, "Segoe UI", Helvetica, Arial, sans-serif; }
-  header { display: flex; align-items: center; gap: 16px; padding: 10px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-  header img { height: 44px; }
-  .pill { padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 12px; }
+  header.bar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 10px; padding: 6px 16px; min-height: 48px;
+    background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: nowrap; }
+  header.bar > * { flex: none; }
+  header .brand { height: 30px; flex: none; }
+  header .inst { font-weight: 600; white-space: nowrap; }
+  header .sep { width: 1px; height: 22px; background: var(--line); flex: none; }
+  .daynav { display: inline-flex; align-items: center; gap: 4px; }
+  .daynav .ib { width: 28px; padding: 5px 0; }
+  .daynav button, #days { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; font: inherit; font-size: 13px; }
+  .daynav button:hover, #days:hover, .mode button:hover { border-color: var(--blue); }
+  #days { max-width: 210px; margin-left: 4px; }
+  #days:invalid, #days option[value=""] { color: var(--muted); }
+  .pill { white-space: nowrap; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 12px; }
   .pill.replay { background: #1d2b4a; color: var(--blue); }
   .pill.asof { background: #2a2210; color: var(--amber); font-variant-numeric: tabular-nums; }
   .pill.asof.degraded { background: #3a1214; color: var(--red); }
-  .meta { color: var(--muted); font-size: 12px; margin-left: auto; text-align: right; }
+  .meta { color: var(--muted); font-size: 12px; line-height: 1.7; word-break: break-all; }
+  .info { position: relative; flex: none; margin-left: auto; }
+  .info summary { list-style: none; cursor: pointer; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%;
+    color: var(--muted); border: 1px solid var(--line); background: var(--panel2); font-size: 15px; }
+  .info summary::-webkit-details-marker { display: none; }
+  .info[open] summary, .info summary:hover { color: var(--text); border-color: var(--blue); }
+  .infopop { position: absolute; right: 0; top: calc(100% + 8px); width: 420px; max-width: calc(100vw - 32px); z-index: 40; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 10px; padding: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
   main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; padding: 12px 16px; }
-  .topnav { display: flex; align-items: center; gap: 6px; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
-  .topnav .navlabel { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; margin-right: 2px; }
-  .topnav > button, #calbtn, #days { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; font: inherit; }
   #calbtn { font-weight: 700; font-variant-numeric: tabular-nums; }
-  #days { max-width: 100%; }
   .calwrap { position: relative; }
   .calpop { display: none; position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; width: 260px; background: var(--panel);
     border: 1px solid var(--line); border-radius: 10px; padding: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
@@ -34,7 +47,31 @@
   .tabs { display: flex; gap: 6px; margin-bottom: 8px; }
   .tabs button, .ctl button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
   .tabs button.on { background: #1d2b4a; border-color: var(--blue); }
-  #chart { height: 520px; }
+  .tabs { flex-wrap: wrap; align-items: center; }
+  .tabs button.derived { border-style: dashed; }
+  .tabs button.derived.on { border-style: solid; }
+  #tfadd { margin: 0; }
+  #tfnew { width: 64px; background: transparent; color: var(--text); border: 1px dashed var(--line); border-radius: 6px; padding: 5px 8px; font: inherit; font-size: 13px; }
+  #tfnew:focus { outline: none; border-color: var(--blue); background: var(--panel2); }
+  #chartwrap { position: relative; background: var(--panel); }
+  #chart { position: relative; z-index: 1; height: clamp(420px, calc(100vh - 200px), 900px); }
+  #sessbg, #sessfg { position: absolute; left: 0; top: 0; pointer-events: none; }
+  #sessbg { z-index: 0; } #sessfg { z-index: 2; }
+  .charthead { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
+  .charthead .tabs { margin-bottom: 0; flex: 1; min-width: 0; }
+  .sessnow { color: var(--muted); font-size: 12px; padding-top: 6px; text-align: right; font-variant-numeric: tabular-nums; }
+  .sessnow b { font-weight: 700; }
+  #sessbtn { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; font: inherit; font-size: 13px; white-space: nowrap; }
+  #sessbtn.off { color: var(--muted); }
+  #volbtn { background: var(--panel2); color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; font: inherit; font-size: 13px; white-space: nowrap; }
+  #volbtn.on { color: var(--text); border-color: var(--blue); background: #1d2b4a; }
+  .sesspop { left: auto; right: 0; width: 330px; font-size: 13px; }
+  .sesspop label { display: block; margin: 3px 0; cursor: pointer; }
+  .sessmaster { font-weight: 700; border-bottom: 1px solid var(--line); padding-bottom: 6px; margin-bottom: 6px !important; }
+  #sessopts.disabled { opacity: .4; pointer-events: none; }
+  #sesslegend table { margin-top: 8px; }
+  #sesslegend td:nth-child(n+2), #sesslegend th:nth-child(n+2) { white-space: nowrap; }
+  #sesslegend .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
   .ctl { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
   .ctl input[type=range] { flex: 1; }
   .note { color: var(--muted); font-size: 12px; margin-top: 6px; }
@@ -70,10 +107,11 @@
   .mode { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
   .mode button { background: var(--panel2); color: var(--muted); border: 0; padding: 6px 14px; font-weight: 700; cursor: pointer; }
   .mode button.on { background: #1d2b4a; color: var(--text); }
-  .feed { padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 12px; background: #1b2433; color: var(--muted); }
+  .feed { white-space: nowrap; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 12px; background: #1b2433; color: var(--muted); }
   .feed.LIVE { background: #0f2e1d; color: var(--green); } .feed.STALE { background: #2a2210; color: var(--amber); }
   .feed.DISCONNECTED { background: #3a1214; color: var(--red); }
   .feedinfo { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  header.bar .feedinfo { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pickbar { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
   .pickbar button { background: #1d2b4a; color: var(--text); border: 1px solid var(--blue); border-radius: 6px; padding: 5px 10px; cursor: pointer; font-weight: 700; }
   .pickbar button:disabled { opacity: .4; cursor: default; }
@@ -81,43 +119,124 @@
   body.live .ctl button, body.live .ctl input, body.live .ctl select { opacity: .35; pointer-events: none; }
   body.live .save { opacity: .35; pointer-events: none; }
   .livenote { display: none; } body.live .livenote, .livenote.show { display: block; }
+  /* P5 candidate overlay */
+  .candctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 6px; font-size: 13px; }
+  .candctl button, #canddays { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; cursor: pointer; font: inherit; font-size: 12px; }
+  #canddays, #candrun { width: 100%; margin-bottom: 6px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font: inherit; font-size: 12px; }
+  .tag { display: inline-block; padding: 0 5px; border-radius: 4px; font-size: 11px; font-weight: 700; color: #0b1220; }
+  .tag.sr { background: #e879f9; } .tag.bo { background: #38bdf8; }
+  tr.ended td { opacity: .55; }
+  .vd { font-size: 11px; font-weight: 700; padding: 0 4px; border-radius: 4px; background: #1d2b4a; }
+  .vd.correct { color: var(--green); } .vd.minor { color: var(--amber); } .vd.wrong { color: var(--red); }
+  .dec.SETUP { color: var(--green); } .dec.WATCH { color: var(--amber); } .dec.WAIT { color: var(--muted); } .dec.UNEVALUABLE { color: var(--red); }
+  td.ok { color: var(--green); } td.bad { color: var(--red); }
+  #candpanel.off .candctl, #candpanel.off #canddays { opacity: .35; pointer-events: none; }
+  #canddetail select, #canddetail textarea { width: 100%; margin-top: 6px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px; font: inherit; font-size: 13px; }
+  body.live #csave { opacity: .35; pointer-events: none; }
+  .locked { opacity: .35; pointer-events: none; }
+  #cregback { margin-top: 6px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; cursor: pointer; font-size: 12px; }
+  .regpop { display: none; position: fixed; inset: 56px 24px 24px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.6); padding: 12px; flex-direction: column; gap: 8px; }
+  .regpop.open { display: flex; }
+  .reghead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .reghead select, .reghead input, .reghead button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font: inherit; font-size: 12px; }
+  .reghead .grow { flex: 1; }
+  #regcounts { font-size: 12px; color: var(--muted); }
+  #regcounts b { color: var(--text); }
+  #regtable { overflow: auto; flex: 1; font-size: 12px; }
+  #regtable table { width: 100%; border-collapse: collapse; }
+  #regtable th { position: sticky; top: 0; background: var(--panel); text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+  #regtable td { padding: 3px 6px; border-bottom: 1px solid #16203300; vertical-align: top; }
+  #regtable tr.row { cursor: pointer; } #regtable tr.row:hover td { background: #1d2b4a; }
+  #regtable td.note { max-width: 360px; color: var(--muted); }
+  .vd.unreviewed { color: var(--muted); } .vd.conflict { color: var(--red); }
+  .sup { font-size: 11px; color: var(--amber); font-weight: 700; } .bad { color: var(--red); }
+  .hist { width: 100%; font-size: 12px; margin-top: 6px; } .hist td { vertical-align: top; padding: 2px 4px; }
+  .supform { border: 1px dashed var(--amber); border-radius: 8px; padding: 8px; margin-top: 8px; }
+  .supform select, .supform textarea { width: 100%; margin-top: 6px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px; font: inherit; font-size: 13px; }
+  .supform button, #csupopen { margin-top: 6px; background: var(--panel2); color: var(--text); border: 1px solid var(--amber); border-radius: 6px; padding: 4px 8px; cursor: pointer; font-size: 12px; }
+  .supform button:disabled { opacity: .4; cursor: not-allowed; }
+  .preview { margin-top: 6px; padding: 6px; background: #1d2b4a; border-radius: 6px; font-size: 12px; }
   @media (max-width: 1200px) { main { grid-template-columns: 1fr; } #chart { height: 420px; } }
+  @media (max-width: 760px) { .charthead { flex-wrap: wrap; } .sessnow { order: 3; flex-basis: 100%; text-align: left; padding-top: 0; } }
+  @media (max-width: 1499px) { header .feedinfo { display: none; } }
+  @media (max-width: 1319px) { header .pill.replay, header .sep { display: none; } #days { max-width: 150px; } header .brand { height: 26px; } }
+  @media (max-width: 1179px) { header.bar { flex-wrap: wrap; } }
+  @media (max-width: 760px) { header.bar { padding: 6px 12px; } #days { max-width: 130px; } }
 </style>
 </head>
 <body>
-<header>
-  <img src="/sentinel-logo.svg" alt="TradeGenome Sentinel">
-  <span class="pill replay">REPLAY · READ-ONLY</span>
-  <span>CoinDCX · XAU-USDT</span>
+<header class="bar">
+  <img class="brand" src="/sentinel-logo.svg" alt="TradeGenome Sentinel">
+  <span class="pill replay" title="Replay review is read-only: nothing here places orders">READ-ONLY</span>
+  <span class="inst">CoinDCX · XAU-USDT</span>
+  <span class="sep"></span>
   <span class="mode"><button id="modeReplay" class="on">REPLAY</button><button id="modeLive">LIVE</button></span>
+  <span class="sep"></span>
+  <span class="daynav">
+    <button id="dayprev" class="ib" title="Previous day with data">‹</button>
+    <span class="calwrap">
+      <button id="calbtn" title="Pick any date">📅 <span id="curday">—</span> ▾</button>
+      <div class="calpop" id="calpop">
+        <div class="cal-head">
+          <button id="calprev" title="Previous month">‹</button>
+          <span id="calmonth"></span>
+          <button id="calnext" title="Next month">›</button>
+        </div>
+        <div class="cal-grid" id="calgrid"></div>
+        <div class="note"><span class="cal-key rd"></span>review day <span class="cal-key ok"></span>reviewed · grey = no data</div>
+      </div>
+    </span>
+    <button id="daynext" class="ib" title="Next day with data">›</button>
+    <select id="days" title="Preset review days"></select>
+  </span>
+  <span class="sep"></span>
   <span class="pill asof" id="asof">—</span>
   <span class="feed" id="feed" title="Live feed state">FEED …</span>
   <span class="feedinfo" id="feedinfo"></span>
-  <div class="meta" id="meta">loading…</div>
+  <details class="info" id="info">
+    <summary title="Dataset and build details">ⓘ</summary>
+    <div class="infopop"><h2>Live feed</h2><div class="meta" id="feedfull">—</div><h2 style="margin-top:12px">Dataset</h2><div class="meta" id="meta">loading…</div></div>
+  </details>
 </header>
-<nav class="topnav">
-  <span class="navlabel">Day</span>
-  <button id="dayprev" title="Previous day with data">‹</button>
-  <span class="calwrap">
-    <button id="calbtn" title="Pick any date">📅 <span id="curday">—</span> ▾</button>
-    <div class="calpop" id="calpop">
-      <div class="cal-head">
-        <button id="calprev" title="Previous month">‹</button>
-        <span id="calmonth"></span>
-        <button id="calnext" title="Next month">›</button>
-      </div>
-      <div class="cal-grid" id="calgrid"></div>
-      <div class="note"><span class="cal-key rd"></span>review day <span class="cal-key ok"></span>reviewed · grey = no data</div>
-    </div>
-  </span>
-  <button id="daynext" title="Next day with data">›</button>
-  <span class="navlabel" style="margin-left:12px">Review days</span>
-  <select id="days" title="Preset review days"></select>
-</nav>
+<div class="regpop" id="regpop" role="dialog" aria-label="P5 candidate review register">
+  <div class="reghead">
+    <b>P5 review register</b>
+    <select id="regrun" title="Run (each module-version set is its own run; verdicts belong to one run)"></select>
+    <select id="regmod"><option value="">all modules</option><option value="sweep_reclaim">sr</option><option value="breakout_retest">bo</option></select>
+    <select id="regverd"><option value="">all verdicts</option><option value="unreviewed">unreviewed</option><option value="correct">correct</option><option value="minor">minor</option><option value="wrong">wrong</option><option value="minor,wrong">minor + wrong</option><option value="conflict">conflict</option></select>
+    <select id="regsetup"><option value="">all outcomes</option><option value="setup">reached SETUP</option><option value="nosetup">no SETUP</option></select>
+    <input id="regq" placeholder="candidate id / day" class="grow" autocomplete="off">
+    <button id="regclose" title="Close (Esc)">✕</button>
+  </div>
+  <div id="regcounts"></div>
+  <div class="note">Click a row to open the candidate in Replay (its day, at its last ledger record; step back to watch it form). Verdicts are recorded in the candidate inspector, once per candidate and run.</div>
+  <div id="regtable"></div>
+</div>
 <main>
   <section class="panel">
-    <div class="tabs" id="tabs"></div>
-    <div id="chart"></div>
+    <div class="charthead">
+      <div class="tabs" id="tabs"></div>
+      <span class="sessnow" id="sessnow" title="Session context at the chart clock — analytical windows, not a signal; feed state is shown separately in the header"></span>
+      <button id="volbtn" title="Volume as reported by CoinDCX (summed from 1M candles); display only">▮ Vol</button>
+      <span class="calwrap sesswrap">
+        <button id="sessbtn" title="Session, kill-zone and Asian-range overlay">◷ Sessions ▾</button>
+        <div class="calpop sesspop" id="sesspop">
+          <label class="sessmaster"><input type="checkbox" id="sess-on"> Show session overlay</label>
+          <div id="sessopts">
+            <label><input type="checkbox" data-sess="bands"> Session backgrounds</label>
+            <label><input type="checkbox" data-sess="bounds"> Session &amp; day boundary lines</label>
+            <label><input type="checkbox" data-sess="kz"> Kill zones</label>
+            <label><input type="checkbox" data-sess="asia"> Asian high / low</label>
+            <label><input type="checkbox" data-sess="labels"> Session labels</label>
+          </div>
+          <div id="sesslegend"></div>
+          <div class="note">Analytical time windows (<span id="sessver"></span>), not CoinDCX trading hours. Kill zones are a
+            methodology convention, not a claim of higher volatility or probability. Context only — never a signal.</div>
+        </div>
+      </span>
+    </div>
+    <div id="chartwrap"><canvas id="sessbg"></canvas><div id="chart"></div><canvas id="sessfg"></canvas></div>
     <div class="ctl">
       <button id="back" title="Back one 3M bar">◀ 3M</button>
       <button id="play">▶ Play</button>
@@ -140,7 +259,12 @@
       (top and bottom); dashed once touched. Markers Z touched · I invalidated · M mitigated (usable window over).
       Markers: T taken · S sweep · R run · F sweep failed · U sweep unresolved (lq-0.4: no failure within 96 15M
       bars; not a failure); for the selected fact (thick line) also C confirmed ·
-      P pooled · X expired. Facts describe the market; nothing here is a trade signal.</div>
+      P pooled · X expired. Facts describe the market; nothing here is a trade signal.
+      <br>Candidates (P4 ledger, Replay only): <span class="tag sr">sr</span> sweep_reclaim sr-0.1 (square) ·
+      <span class="tag bo">bo</span> breakout_retest bo-0.1 (circle); below the bar = long, above = short. Tags: TK take ·
+      CX context · HT 15M confirmed · LB 5M break · ZS zone set · ZR zone retest · BK break · RC run confirmed · RT retest ·
+      HD hold; ★ actionable (a SETUP hypothesis, not a trade) · ✕ invalidated · ⌛ expired · ? unevaluable. White = the
+      selected candidate, whose recorded levels are drawn as lines.</div>
   </section>
   <section>
     <div class="panel" style="margin-bottom:12px">
@@ -154,6 +278,26 @@
     <div class="panel" style="margin-bottom:12px">
       <h2>Fact inspector</h2>
       <div id="detail"></div>
+    </div>
+    <div class="panel" style="margin-bottom:12px" id="candpanel">
+      <h2>Opportunity candidates · P4 ledger</h2>
+      <div class="candctl">
+        <label><input type="checkbox" data-cf="sr"> <span class="tag sr">sr</span></label>
+        <label><input type="checkbox" data-cf="bo"> <span class="tag bo">bo</span></label>
+        <label><input type="checkbox" data-cf="ended"> ended</label>
+        <button id="candprev" title="Move the replay clock to the previous candidate detection or transition of this day">◂ event</button>
+        <button id="candnext" title="Move the replay clock to the next candidate detection or transition of this day">event ▸</button>
+        <button id="candreg" title="Every candidate of the run with its verdict: what is reviewed, what is not">📋 Review register</button>
+      </div>
+      <select id="candrun" title="Which P4 run to show (each module version set is its own run; nothing is merged)"></select>
+      <select id="canddays" title="Days of the P4 run to review"></select>
+      <div id="candfollow"></div>
+      <div id="candengine"></div>
+      <div id="candlist"></div>
+    </div>
+    <div class="panel" style="margin-bottom:12px">
+      <h2>Candidate inspector</h2>
+      <div id="canddetail"></div>
     </div>
     <div class="panel review">
       <h2>Your review of this day</h2>
@@ -180,6 +324,11 @@
 </main>
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 <script src="/replay.js"></script>
+<script src="/sessions.js"></script>
+<script src="/candidates.js"></script>
 <script src="/app.js"></script>
+<script>
+  document.addEventListener("click", (e) => { const i = document.getElementById("info"); if (i.open && !i.contains(e.target)) i.open = false; });
+</script>
 </body>
 </html>
