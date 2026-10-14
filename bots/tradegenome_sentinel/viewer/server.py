@@ -1,6 +1,7 @@
 """Replay viewer for the visual fact review (Phase 1.8). Python standard library only; binds to 127.0.0.1.
 
-    python -m bots.tradegenome_sentinel.viewer [lq-0.2|lq-0.3]   → http://127.0.0.1:8765/   (default: the latest)
+    python -m bots.tradegenome_sentinel.viewer [lq-0.2|…|lq-0.5] [--no-live] [--port N]
+        → http://127.0.0.1:8765/   (default: the latest definition, live view on for lq-0.5)
 
 Reads the Observer facts, events and regime labels loaded into MySQL (dataset 1bc363b5ff5c, viewer/db_source.py)
 and the lq-0.2 session series of the same CoinDCX XAU-USDT dataset; it refuses to start if the two do not match.
@@ -8,12 +9,17 @@ The page shows
 only bars closed and facts confirmed at or before the chosen replay time; future events are sent with their
 timestamps and hidden by the page until the replay time reaches them (stated on screen). Review notes are saved as
 new files under storage/bot-sentinel/reviews/ — never overwritten.
+
+Live view (lq-0.5 only, live/): a read-only CoinDCX 1M poller plus the lq-0.5 builders over gated + archived + live
+minutes, served as /api/live/status, /api/live/view (latest) and /api/live/day (replay of days after the gated
+dataset). Days inside the gated dataset are always served from the loaded snapshot by /api/day, unchanged.
 """
 from __future__ import annotations
 
 import json
 import re
 import sys
+import threading
 from datetime import date, datetime, timedelta
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -25,15 +31,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from bots.tradegenome_sentinel import definition, observer  # noqa: E402
 from bots.tradegenome_sentinel.data import gate  # noqa: E402
 from bots.tradegenome_sentinel.data.bars import UTC, Timeframe  # noqa: E402
+from bots.tradegenome_sentinel.data.sessions import closed  # noqa: E402
+from bots.tradegenome_sentinel.live.feed import LiveCache, LiveFeed  # noqa: E402
+from bots.tradegenome_sentinel.live.source import LiveSource, archive_m1  # noqa: E402
 from bots.tradegenome_sentinel.data.gate_lq02 import identity  # noqa: E402
 from bots.tradegenome_sentinel.data.identity import file_identity  # noqa: E402
+from bots.tradegenome_sentinel.data.loader import load_cache  # noqa: E402
 from bots.tradegenome_sentinel.store.db import connect  # noqa: E402
 from bots.tradegenome_sentinel.viewer import db_source  # noqa: E402
 
 HOST, PORT = "127.0.0.1", 8765
 STATIC = Path(__file__).resolve().parent / "static"
 REVIEW_DIR = observer.OBSERVER_DIR.parent / "reviews"
-WINDOWS = {Timeframe.M3: timedelta(hours=8), Timeframe.M5: timedelta(hours=12), Timeframe.M15: timedelta(days=2),
+WINDOWS = {Timeframe.M1: timedelta(hours=4), Timeframe.M3: timedelta(hours=8), Timeframe.M5: timedelta(hours=12), Timeframe.M15: timedelta(days=2),
            Timeframe.H1: timedelta(days=7), Timeframe.H4: timedelta(days=30)}
 REVIEW_DAYS = [
     ("2026-02-19", "Development start"),
@@ -52,7 +62,7 @@ MAX_BODY = 64_000
 
 
 class State:
-    def __init__(self) -> None:
+    def __init__(self, live: bool = True) -> None:
         candle_identity = identity({"DQ-1": {"dataset_id": gate.dataset_id([gate.CACHE_1M, gate.CACHE_15M]),
                                              "files": [file_identity(p).__dict__ for p in (gate.CACHE_1M, gate.CACHE_15M)]}})
         conn = connect()
@@ -63,6 +73,28 @@ class State:
         series, _, _ = observer.build_all()
         self.bars = {tf: [(e.opened_at, e.closes_at, e.bar) for e in series[tf].entries if e.valid]
                      for tf in WINDOWS}
+        self.data_days = sorted({o.date().isoformat() for o, _, _ in self.bars[Timeframe.M15]})
+        self.live, self.live_reason, self.stop = None, None, threading.Event()
+        # The live builder must see exactly the gated build's input: the raw cache minutes, closure-window minutes
+        # included (mixed 4H buckets aggregate them), up to the raw end of the data.
+        raw = load_cache(gate.CACHE_1M, Timeframe.M1) if live and definition.current() == definition.LQ05 else None
+        self.gated_end = raw.last + timedelta(minutes=1) if raw else series[Timeframe.M1].entries[-1].closes_at
+        if not live:
+            self.live_reason = "live view disabled (--no-live)"
+        elif definition.current() != definition.LQ05:
+            self.live_reason = f"live view uses the lq-0.5 rules; this viewer shows {definition.current()}"
+        else:
+            conn = connect()
+            try:
+                archived = archive_m1(conn, self.gated_end)
+            finally:
+                conn.close()
+            gated_m1 = dict(raw.bars)
+            start = max([self.gated_end, *[t + timedelta(minutes=1) for t in archived]])
+            feed = LiveFeed(int(start.timestamp() * 1000), cache=LiveCache())
+            self.live = LiveSource(gated_m1, self.gated_end, archived, feed, self.source, WINDOWS)
+            self.live.request_rebuild()
+            threading.Thread(target=feed.run, args=(self.live.request_rebuild, self.stop), daemon=True).start()
 
     def meta(self) -> dict:
         s = self.source
@@ -70,7 +102,11 @@ class State:
                 "facts_sha256": s["facts_sha256"], "snapshot": Path(s["snapshot_file"]).name, "periods": s["periods"],
                 "source": {"store": "MySQL tradegenome · sentinel_*", "dataset_key": s["dataset_key"],
                            "snapshot_key": s["snapshot_key"], "counts": s["counts"]},
-                "review_days": [{"date": d, "why": w} for d, w in REVIEW_DAYS], "reviews": reviews_saved()}
+                "review_days": [{"date": d, "why": w} for d, w in REVIEW_DAYS], "reviews": reviews_saved(),
+                "data_days": self.data_days,
+                "live": {"enabled": self.live is not None, "reason": self.live_reason,
+                         "gated_end": self.gated_end.isoformat(),
+                         "gated_last_day": gated_last_day(self.gated_end).isoformat()}}
 
     def day(self, d: date) -> dict:
         start = datetime.combine(d, datetime.min.time(), UTC)
@@ -86,6 +122,18 @@ class State:
                 **view}
 
 
+def gated_last_day(gated_end: datetime) -> date:
+    """Last UTC day wholly covered by the gated dataset: the day of its last minute when every minute after the end
+    of the data, to that day's end, is a closed window (e.g. a Friday ending at the weekend close); else the day before."""
+    last = (gated_end - timedelta(minutes=1)).date()
+    t, day_end = gated_end, datetime.combine(last + timedelta(days=1), datetime.min.time(), UTC)
+    while t < day_end:
+        if closed(t) is None:
+            return last - timedelta(days=1)
+        t += timedelta(minutes=1)
+    return last
+
+
 def reviews_saved() -> dict:
     out = {}
     for p in sorted(REVIEW_DIR.glob("*.json")) if REVIEW_DIR.exists() else []:
@@ -97,6 +145,8 @@ def save_review(body: dict) -> str:
     d = body.get("date", "")
     if not DATE_RE.match(d):
         raise ValueError("bad date")
+    if body.get("mode") == "live" or body.get("source") == "live":
+        raise ValueError("reviews are saved only for gated replay days, never from Live mode or live data")
     REVIEW_DIR.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
     path = REVIEW_DIR / f"{d}_{stamp}.json"
@@ -127,8 +177,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, (STATIC / "index.html").read_bytes(), "text/html; charset=utf-8")
         if url.path == "/sentinel-logo.svg":
             return self._send(200, (STATIC / "sentinel-logo.svg").read_bytes(), "image/svg+xml")
-        if url.path == "/app.js":
-            return self._send(200, (STATIC / "app.js").read_bytes(), "text/javascript; charset=utf-8")
+        if url.path in ("/app.js", "/replay.js"):
+            return self._send(200, (STATIC / url.path[1:]).read_bytes(), "text/javascript; charset=utf-8")
         if url.path == "/api/meta":
             return self._json(self.state.meta())
         if url.path == "/api/day":
@@ -136,6 +186,27 @@ class Handler(BaseHTTPRequestHandler):
             if not DATE_RE.match(d):
                 return self._json({"error": "date must be YYYY-MM-DD"}, 400)
             return self._json(self.state.day(date.fromisoformat(d)))
+        if url.path.startswith("/api/live/"):
+            return self._live(url)
+        self._json({"error": "not found"}, 404)
+
+    def _live(self, url) -> None:
+        live = self.state.live
+        if live is None:
+            return self._json({"error": self.state.live_reason, "state": "DISABLED"}, 503)
+        if url.path == "/api/live/status":
+            return self._json(live.status())
+        if url.path == "/api/live/view":
+            return self._json(live.live_view())
+        if url.path == "/api/live/day":
+            d = (parse_qs(url.query).get("date") or [""])[0]
+            if not DATE_RE.match(d):
+                return self._json({"error": "date must be YYYY-MM-DD"}, 400)
+            start = datetime.combine(date.fromisoformat(d), datetime.min.time(), UTC)
+            view = live.day(start, start + timedelta(days=1))
+            if view is None:
+                return self._json({"error": "live facts are still being built; try again shortly"}, 503)
+            return self._json(view)
         self._json({"error": "not found"}, 404)
 
     def do_POST(self) -> None:
@@ -154,13 +225,26 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-def main() -> None:
-    definition.use(sys.argv[1] if len(sys.argv) > 1 else definition.LATEST)
+def main(argv: list[str] | None = None) -> None:
+    args = list(sys.argv[1:] if argv is None else argv)
+    port = PORT
+    if "--port" in args:
+        i = args.index("--port")
+        port = int(args[i + 1])
+        del args[i:i + 2]
+    live = "--no-live" not in args
+    args = [a for a in args if a != "--no-live"]
+    definition.use(args[0] if args else definition.LATEST)
     print(f"Definition {definition.current()}", flush=True)
     print("Loading Observer facts from MySQL and the session series (about 30 s)…", flush=True)
-    Handler.state = State()
-    server = ThreadingHTTPServer((HOST, PORT), Handler)
-    print(f"TradeGenome Sentinel replay viewer: http://{HOST}:{PORT}/  (Ctrl+C to stop)", flush=True)
+    Handler.state = State(live)
+    if Handler.state.live is None:
+        print(f"Live view off: {Handler.state.live_reason}", flush=True)
+    else:
+        print("Live view on: polling CoinDCX B-XAU_USDT 1M (public, read-only); live facts build in the background",
+              flush=True)
+    server = ThreadingHTTPServer((HOST, port), Handler)
+    print(f"TradeGenome Sentinel replay viewer: http://{HOST}:{port}/  (Ctrl+C to stop)", flush=True)
     server.serve_forever()
 
 

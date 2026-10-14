@@ -1,0 +1,18 @@
+{
+ "saved_at": "2026-10-13T15:55:28.602139+00:00",
+ "date": "2026-06-09",
+ "verdict": "match",
+ "families": {
+  "levels": "ok",
+  "pools": "ok",
+  "pdhl": "ok",
+  "events": "ok",
+  "zones": "ok",
+  "regime": "ok"
+ },
+ "notes": "lq-0.5 / dataset 0c6c9a4616ea / regime-0.2. CLAUDE REVIEW, delegated by the owner 2026-10-13 ('complete end to end'): headless-Chrome screenshots of 1H and 15M at day end + independent numeric re-derivation of all 516 FVGs, 589 zone lifecycles and 73 OB rule checks (0 mismatches); liquidity facts identical to lq-0.4. Not the owner's own visual sign-off. Bearish 1H FVG 4250.37-4259.65 inside the late sell-off gap; 4366.58 spike remains a real print. Liquidity events unchanged from lq-0.4.",
+ "as_of_utc": "2026-06-09T23:59:00+00:00",
+ "snapshot": "snapshot_lq-0.5_regime-0.2_dcd2bbfc5e78.json",
+ "facts_sha256": "dcd2bbfc5e78e8bf7eacbb9d4dcf0f1f0d81aef781df40f82876b6413dabb996",
+ "snapshot_key": "e15bc16472306f26"
+}

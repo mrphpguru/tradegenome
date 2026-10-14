@@ -1,0 +1,276 @@
+"""Live source for the replay viewer: the gated history, the archived 1M candles (MySQL) and the live 1M feed, run
+through the unchanged lq-0.5 builders. It produces exactly the shapes db_source produces (facts with
+confirmed_at_ms / events with at_ms, regime rows), so the page's existing replay clock, stateAt projection,
+markers and inspector are reused — there is no second replay engine.
+
+Precedence per minute: gated cache > archive > live (an earlier source is never overwritten; differing later copies
+are counted as conflicts). Higher timeframes are built only by data/session_series.build from completed 1M minutes,
+so a bucket that has not closed (or has a missing minute) is never a completed bar. Provisional minutes (forming, or
+closed but not yet settled — live/feed.py) make each timeframe's unfinished candle(s), for display only, flagged
+`forming`.
+
+Facts are rebuilt in the background whenever new completed minutes arrive (one build at a time; a full lq-0.5 build
+takes ~35 s). Each rebuild is checked against the previous one: a fact or event already shown that changes is
+recorded as a REVISION and surfaced — never applied silently. On the first build, facts confirmed within the gated
+period are compared with the loaded lq-0.5 snapshot (`consistency`). Live facts are NOT a gated research dataset and
+are never written to the database.
+"""
+from __future__ import annotations
+
+import threading
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+
+from bots.tradegenome_sentinel import definition
+from bots.tradegenome_sentinel.data.aggregate import MINUTE, aggregate
+from bots.tradegenome_sentinel.data.bars import AGGREGATED, Bar, Timeframe, bucket_open
+from bots.tradegenome_sentinel.data.session_series import HISTORY_START, build
+from bots.tradegenome_sentinel.data.sessions import closed
+from bots.tradegenome_sentinel.facts.liquidity import liquidity_facts
+from bots.tradegenome_sentinel.facts.regime import REGIME_TFS, regime
+from bots.tradegenome_sentinel.facts.zones import zone_facts
+from bots.tradegenome_sentinel.live.feed import LiveFeed
+from bots.tradegenome_sentinel.viewer.db_source import day_view
+
+UTC = timezone.utc
+LIVE_DEFINITION = definition.LQ05
+LIVE_SPAN = timedelta(days=1)  # the "day" a Live view covers, ending at the newest completed minute
+
+
+def ms(t: datetime) -> int:
+    return int(t.timestamp() * 1000)
+
+
+def candle_bar(c) -> Bar:
+    return Bar(Timeframe.M1, datetime.fromtimestamp(c.open_ms / 1000, UTC), c.open, c.high, c.low, c.close, c.volume)
+
+
+def fact_dict(f) -> dict:
+    return {"id": f.id, "kind": f.kind, "tf": f.tf, "side": f.side, "price": str(f.price),
+            "formed_at": f.formed_at.isoformat(), "confirmed_at": f.confirmed_at.isoformat(),
+            "confirmed_at_ms": ms(f.confirmed_at), "derived_from": list(f.derived_from),
+            "attributes": {k: (v.isoformat() if isinstance(v, datetime) else v) for k, v in f.attributes.items()},
+            "events": [{"kind": e.kind, "at": e.at.isoformat(), "at_ms": ms(e.at),
+                        "attributes": {k: str(v) if isinstance(v, Decimal) else v for k, v in e.attributes.items()}}
+                       for e in f.events]}
+
+
+def regime_dict(r) -> dict:
+    return {"opened_at": r.opened_at.isoformat(), "at": r.at.isoformat(), "at_ms": ms(r.at), "label": r.label,
+            "structure": r.structure, "volatility": r.volatility, "atr": None if r.atr is None else str(r.atr)}
+
+
+def bar_row(o: datetime, c: datetime, b: Bar) -> dict:
+    return {"t": int(o.timestamp()), "ct": int(c.timestamp()), "o": str(b.open), "h": str(b.high), "l": str(b.low),
+            "c": str(b.close)}
+
+
+def fact_signature(f: dict, upto_ms: int) -> tuple:
+    return (f["kind"], f["tf"], f["side"], Decimal(f["price"]), f["formed_at"][:19], f["confirmed_at_ms"],
+            tuple((e["kind"], e["at_ms"]) for e in f["events"] if e["at_ms"] <= upto_ms))
+
+
+def compare_facts(old: list[dict], new: list[dict], upto_ms: int) -> list[str]:
+    """Ids of facts confirmed by `upto_ms` in `old` whose content or events up to `upto_ms` differ (or vanished) in
+    `new` — plus facts in `new` that claim a confirmation by `upto_ms` but were absent from `old`."""
+    a = {f["id"]: fact_signature(f, upto_ms) for f in old if f["confirmed_at_ms"] <= upto_ms}
+    b = {f["id"]: fact_signature(f, upto_ms) for f in new if f["confirmed_at_ms"] <= upto_ms}
+    return sorted(k for k in a.keys() | b.keys() if a.get(k) != b.get(k))
+
+
+def provisional_bars(m1: dict[datetime, Bar], pending: list, tf: Timeframe) -> list[dict]:
+    """Unfinished candles of `tf` (display only), oldest first: one per bucket touched by a provisional minute (the
+    forming minute, and a closed minute still settling), built from the stored minutes of that bucket plus the
+    provisional ones. Every such candle is flagged `forming`; it is never a completed bar."""
+    by_bucket: dict[datetime, list[Bar]] = {}
+    for c in pending:
+        b = candle_bar(c)
+        by_bucket.setdefault(bucket_open(b.opened_at, tf), []).append(b)
+    out = []
+    for start, prov in sorted(by_bucket.items()):
+        last = max(b.opened_at for b in prov)
+        minutes, missing, t = [], 0, start
+        prov_at = {b.opened_at: b for b in prov}
+        while t <= last:
+            if t in prov_at:
+                minutes.append(prov_at[t])
+            elif t in m1:
+                minutes.append(m1[t])
+            elif closed(t) is None:
+                missing += 1
+            t += MINUTE
+        vol = None if any(b.volume is None for b in minutes) else sum((b.volume for b in minutes), Decimal(0))
+        out.append({"t": int(start.timestamp()), "ct": int((start + tf.delta).timestamp()), "o": str(minutes[0].open),
+                    "h": str(max(b.high for b in minutes)), "l": str(min(b.low for b in minutes)),
+                    "c": str(minutes[-1].close), "v": None if vol is None else str(vol), "forming": True,
+                    "missing_minutes": missing, "provisional_minutes": len(prov)})
+    return out
+
+
+class LiveSource:
+    def __init__(self, gated_m1: dict[datetime, Bar], gated_end: datetime, archive_m1: dict[datetime, Bar],
+                 feed: LiveFeed, gated_source: dict | None, windows: dict[Timeframe, timedelta],
+                 history_start: datetime = HISTORY_START) -> None:
+        self.history_start = history_start
+        self.gated_m1, self.gated_end, self.archive_m1 = gated_m1, gated_end, archive_m1
+        self.feed, self.gated_source, self.windows = feed, gated_source, windows
+        self.lock = threading.Lock()
+        self.snap: dict | None = None
+        self.building = False
+        self.build_error: str | None = None
+        self.revisions: list[dict] = []
+        self.consistency: dict | None = None
+        self.conflicts = 0
+        self._again = False
+        self._bars_cache: tuple | None = None
+
+    # ---- 1M history ------------------------------------------------------------------------------------------
+    def merged_m1(self) -> dict[datetime, Bar]:
+        m = dict(self.gated_m1)
+        conflicts = 0
+        for t, b in self.archive_m1.items():
+            if t >= self.gated_end and t not in m:
+                m[t] = b
+        with self.feed.lock:
+            live = list(self.feed.candles.values())
+        for c in live:
+            b = candle_bar(c)
+            if b.opened_at < self.gated_end:
+                continue
+            have = m.get(b.opened_at)
+            if have is None:
+                m[b.opened_at] = b
+            elif (have.ohlc, have.volume) != (b.ohlc, b.volume):
+                conflicts += 1
+        self.conflicts = conflicts
+        return m
+
+    # ---- facts ----------------------------------------------------------------------------------------------
+    def rebuild(self) -> dict:
+        m1 = self.merged_m1()
+        end = max(m1) + MINUTE
+        with definition.active(LIVE_DEFINITION):
+            aggs = {tf: aggregate(m1, tf) for tf in AGGREGATED}
+            series = {tf: build(tf, m1, aggs, end, start=self.history_start) for tf in (Timeframe.M1, *AGGREGATED)}
+            facts = sorted(liquidity_facts(series) + zone_facts(series), key=lambda f: (f.confirmed_at, f.kind))
+            regimes = {tf.label: [regime_dict(r) for r in regime(series[tf], definition.regime_version())]
+                       for tf in REGIME_TFS}
+        source = {"facts": [fact_dict(f) for f in facts], "regime": regimes}
+        bars = {tf: [(e.opened_at, e.closes_at, e.bar) for e in series[tf].entries if e.valid] for tf in self.windows}
+        missing = [e.opened_at.isoformat() for e in series[Timeframe.M1].entries
+                   if not e.valid and e.opened_at >= self.gated_end]
+        snap = {"asof": end, "asof_ms": ms(end), "source": source, "bars": bars, "missing_open_minutes": missing,
+                "built_at": datetime.now(UTC).isoformat()}
+        with self.lock:
+            prev = self.snap
+            if prev is not None:
+                changed = compare_facts(prev["source"]["facts"], source["facts"], prev["asof_ms"])
+                if changed:
+                    self.revisions.append({"detected_at": snap["built_at"], "upto": prev["asof"].isoformat(),
+                                           "fact_ids": changed[:50], "count": len(changed)})
+            if self.consistency is None and self.gated_source is not None:
+                upto = ms(self.gated_end)
+                diff = compare_facts(self.gated_source["facts"], source["facts"], upto)
+                self.consistency = {"compared_upto": self.gated_end.isoformat(), "differing_facts": len(diff),
+                                    "examples": diff[:10]}
+            self.snap = snap
+        return snap
+
+    def request_rebuild(self) -> None:
+        with self.lock:
+            if self.building:
+                self._again = True
+                return
+            self.building, self._again = True, False
+        threading.Thread(target=self._build_loop, daemon=True).start()
+
+    def _build_loop(self) -> None:
+        while True:
+            try:
+                self.rebuild()
+                self.build_error = None
+            except Exception as e:  # surfaced in the status, never hidden
+                self.build_error = f"{type(e).__name__}: {e}"[:300]
+            with self.lock:
+                if not getattr(self, "_again", False):
+                    self.building = False
+                    return
+                self._again = False
+
+    # ---- views ----------------------------------------------------------------------------------------------
+    def status(self) -> dict:
+        s = self.feed.status()
+        snap = self.snap
+        s.update({"facts_asof": None if snap is None else snap["asof"].isoformat(), "facts_building": self.building,
+                  "facts_error": self.build_error, "fact_revisions": self.revisions[-5:],
+                  "fact_revision_count": sum(r["count"] for r in self.revisions), "consistency": self.consistency,
+                  "source_conflicts": self.conflicts, "definition": LIVE_DEFINITION,
+                  "regime_version": definition.REGIME_VERSION[LIVE_DEFINITION], "gated_end": self.gated_end.isoformat(),
+                  "missing_open_minutes": [] if snap is None else snap["missing_open_minutes"][-20:],
+                  "missing_open_minute_count": 0 if snap is None else len(snap["missing_open_minutes"]),
+                  "label": "ungated live data — lq-0.5 rules applied for observation; not a research dataset"})
+        return s
+
+    def day(self, start: datetime, end: datetime) -> dict | None:
+        """Replay day from the latest facts build (bars and facts only up to that build's as-of time)."""
+        snap = self.snap
+        if snap is None:
+            return None
+        bars = {tf.label: [bar_row(o, c, b) for o, c, b in snap["bars"][tf] if start - w <= o and c <= end]
+                for tf, w in self.windows.items()}
+        view = day_view(snap["source"], ms(start), ms(end), int(self.windows[Timeframe.H4].total_seconds() * 1000))
+        return {"date": start.date().isoformat(), "start": int(start.timestamp()), "end": int(end.timestamp()),
+                "bars": bars, **view, "source": "live", "data_end": int(snap["asof"].timestamp())}
+
+    def latest_bars(self) -> tuple[datetime, dict, dict, dict]:
+        """Completed bars of every timeframe up to the newest completed minute (fresher than the facts build), plus
+        each timeframe's forming candle. Cached per feed version."""
+        with self.feed.lock:
+            pending = list(self.feed.pending)
+        key = (self.feed.version, tuple(c.content_sha256 for c in pending))
+        if self._bars_cache and self._bars_cache[0] == key:
+            return self._bars_cache[1]
+        m1 = self.merged_m1()
+        end = max(m1) + MINUTE
+        bars, forming, settling = {}, {}, {}
+        for tf, w in self.windows.items():
+            ws = max(self.history_start, end - LIVE_SPAN - w)
+            sub = {t: b for t, b in m1.items() if t >= ws}
+            s = build(tf, sub, {tf: aggregate(sub, tf)}, end, start=ws)
+            bars[tf.label] = [bar_row(e.opened_at, e.closes_at, e.bar) for e in s.entries if e.valid]
+            prov = provisional_bars(m1, pending, tf)
+            forming[tf.label] = prov[-1] if prov else None
+            settling[tf.label] = prov[:-1]
+        out = (end, bars, forming, settling)
+        self._bars_cache = (key, out)
+        return out
+
+    def live_view(self) -> dict:
+        end, bars, forming, settling = self.latest_bars()
+        start = end - LIVE_SPAN
+        snap = self.snap
+        if snap is None:
+            facts, regime_rows = [], {}
+        else:
+            v = day_view(snap["source"], ms(start), ms(end), int(self.windows[Timeframe.H4].total_seconds() * 1000))
+            facts, regime_rows = v["facts"], v["regime"]
+        return {"mode": "live", "date": end.date().isoformat(), "start": int(start.timestamp()),
+                "end": int(end.timestamp()), "asof": int(end.timestamp()), "bars": bars, "forming": forming,
+                "settling": settling,
+                "facts": facts, "regime": regime_rows, "source": "live", "status": self.status()}
+
+
+def archive_m1(conn, since: datetime, pair: str = "B-XAU_USDT") -> dict[datetime, Bar]:
+    """Archived 1M candles (sentinel_raw_candles, ingested from the daily archive) opening at/after `since`."""
+    c = conn.cursor()
+    try:
+        c.execute("SELECT open_ms, open, high, low, close, volume FROM sentinel_raw_candles WHERE pair=%s AND "
+                  "resolution='1' AND open_ms >= %s ORDER BY open_ms", (pair, ms(since)))
+        rows = c.fetchall()
+    finally:
+        c.close()
+    out = {}
+    for t, o, h, lo, cl, v in rows:
+        at = datetime.fromtimestamp(t / 1000, UTC)
+        out[at] = Bar(Timeframe.M1, at, Decimal(o), Decimal(h), Decimal(lo), Decimal(cl), None if v is None else Decimal(v))
+    return out

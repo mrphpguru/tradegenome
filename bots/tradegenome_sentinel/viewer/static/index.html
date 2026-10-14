@@ -17,15 +17,20 @@
   .pill { padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 12px; }
   .pill.replay { background: #1d2b4a; color: var(--blue); }
   .pill.asof { background: #2a2210; color: var(--amber); font-variant-numeric: tabular-nums; }
+  .pill.asof.degraded { background: #3a1214; color: var(--red); }
   .meta { color: var(--muted); font-size: 12px; margin-left: auto; text-align: right; }
-  main { display: grid; grid-template-columns: 230px 1fr 340px; gap: 12px; padding: 12px 16px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; padding: 12px 16px; }
+  .topnav { display: flex; align-items: center; gap: 6px; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+  .topnav .navlabel { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; margin-right: 2px; }
+  .topnav > button, #calbtn, #days { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; font: inherit; }
+  #calbtn { font-weight: 700; font-variant-numeric: tabular-nums; }
+  #days { max-width: 100%; }
+  .calwrap { position: relative; }
+  .calpop { display: none; position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; width: 260px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  .calpop.open { display: block; }
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
   h2 { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
-  .days button { display: block; width: 100%; text-align: left; background: var(--panel2); color: var(--text); border: 1px solid var(--line);
-    border-radius: 8px; padding: 8px; margin: 0 0 6px; cursor: pointer; }
-  .days button.on { border-color: var(--blue); }
-  .days small { display: block; color: var(--muted); }
-  .done { color: var(--green); font-weight: 700; }
   .tabs { display: flex; gap: 6px; margin-bottom: 8px; }
   .tabs button, .ctl button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
   .tabs button.on { background: #1d2b4a; border-color: var(--blue); }
@@ -43,13 +48,39 @@
   th { color: var(--muted); font-weight: 600; }
   tr.pick { cursor: pointer; } tr.pick:hover, tr.sel { background: #1d2b4a; }
   #detail a { color: var(--blue); } #detail th { width: 92px; }
-  .buy { color: var(--orange); } .sell { color: var(--teal); } .pd { color: var(--purple); }
+  .buy { color: var(--orange); } .sell { color: var(--teal); } .pd { color: var(--purple); } .bull { color: #4ade80; } .bear { color: #f87171; }
   .review label { display: block; margin: 4px 0; }
   .review textarea { width: 100%; min-height: 90px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
   .review select { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px; width: 100%; }
   .save { background: var(--green); color: #04130a; border: 0; border-radius: 6px; padding: 8px 14px; font-weight: 700; cursor: pointer; margin-top: 8px; }
   .legend span { margin-right: 10px; font-size: 12px; }
   .warn { background: #2a2210; color: var(--amber); padding: 6px 8px; border-radius: 6px; font-size: 12px; margin-bottom: 8px; }
+  .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-weight: 700; }
+  .cal-head button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; width: 28px; height: 26px; cursor: pointer; }
+  .cal-head button:disabled { opacity: .3; cursor: default; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+  .cal-grid .dow { color: var(--muted); font-size: 11px; text-align: center; padding: 2px 0; }
+  .cal-grid button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); cursor: pointer; margin: 0; padding: 5px 0; text-align: center; font-size: 12px; border-radius: 5px; font-variant-numeric: tabular-nums; position: relative; }
+  .cal-grid button:disabled { color: #3c4a60; background: transparent; border-color: transparent; cursor: default; }
+  .cal-grid button.rd { border-color: var(--amber); }
+  .cal-grid button.ok::after { content: ""; position: absolute; top: 2px; right: 3px; width: 5px; height: 5px; border-radius: 50%; background: var(--green); }
+  .cal-grid button.on { background: #1d2b4a; border-color: var(--blue); }
+  .cal-key { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin: 0 4px 0 6px; vertical-align: -1px; }
+  .cal-key.rd { border: 1px solid var(--amber); } .cal-key.ok { background: var(--green); border-radius: 50%; }
+  .mode { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .mode button { background: var(--panel2); color: var(--muted); border: 0; padding: 6px 14px; font-weight: 700; cursor: pointer; }
+  .mode button.on { background: #1d2b4a; color: var(--text); }
+  .feed { padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 12px; background: #1b2433; color: var(--muted); }
+  .feed.LIVE { background: #0f2e1d; color: var(--green); } .feed.STALE { background: #2a2210; color: var(--amber); }
+  .feed.DISCONNECTED { background: #3a1214; color: var(--red); }
+  .feedinfo { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .pickbar { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+  .pickbar button { background: #1d2b4a; color: var(--text); border: 1px solid var(--blue); border-radius: 6px; padding: 5px 10px; cursor: pointer; font-weight: 700; }
+  .pickbar button:disabled { opacity: .4; cursor: default; }
+  .ctl select { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px; }
+  body.live .ctl button, body.live .ctl input, body.live .ctl select { opacity: .35; pointer-events: none; }
+  body.live .save { opacity: .35; pointer-events: none; }
+  .livenote { display: none; } body.live .livenote, .livenote.show { display: block; }
   @media (max-width: 1200px) { main { grid-template-columns: 1fr; } #chart { height: 420px; } }
 </style>
 </head>
@@ -58,16 +89,32 @@
   <img src="/sentinel-logo.svg" alt="TradeGenome Sentinel">
   <span class="pill replay">REPLAY · READ-ONLY</span>
   <span>CoinDCX · XAU-USDT</span>
+  <span class="mode"><button id="modeReplay" class="on">REPLAY</button><button id="modeLive">LIVE</button></span>
   <span class="pill asof" id="asof">—</span>
+  <span class="feed" id="feed" title="Live feed state">FEED …</span>
+  <span class="feedinfo" id="feedinfo"></span>
   <div class="meta" id="meta">loading…</div>
 </header>
+<nav class="topnav">
+  <span class="navlabel">Day</span>
+  <button id="dayprev" title="Previous day with data">‹</button>
+  <span class="calwrap">
+    <button id="calbtn" title="Pick any date">📅 <span id="curday">—</span> ▾</button>
+    <div class="calpop" id="calpop">
+      <div class="cal-head">
+        <button id="calprev" title="Previous month">‹</button>
+        <span id="calmonth"></span>
+        <button id="calnext" title="Next month">›</button>
+      </div>
+      <div class="cal-grid" id="calgrid"></div>
+      <div class="note"><span class="cal-key rd"></span>review day <span class="cal-key ok"></span>reviewed · grey = no data</div>
+    </div>
+  </span>
+  <button id="daynext" title="Next day with data">›</button>
+  <span class="navlabel" style="margin-left:12px">Review days</span>
+  <select id="days" title="Preset review days"></select>
+</nav>
 <main>
-  <section class="panel days">
-    <h2>Review days</h2>
-    <div id="days"></div>
-    <h2 style="margin-top:12px">Any date</h2>
-    <input type="date" id="anyday" style="width:100%;background:#0f1727;color:#e6edf7;border:1px solid #1e2a40;border-radius:6px;padding:6px">
-  </section>
   <section class="panel">
     <div class="tabs" id="tabs"></div>
     <div id="chart"></div>
@@ -75,22 +122,33 @@
       <button id="back" title="Back one 3M bar">◀ 3M</button>
       <button id="play">▶ Play</button>
       <button id="fwd" title="Forward one 3M bar">3M ▶</button>
+      <button id="cback" title="Back to the previous candle close of the selected timeframe">◀ candle</button>
+      <button id="cfwd" title="Forward to the next candle close of the selected timeframe (continues into the next day)">candle ▶</button>
+      <select id="speed" title="Play speed (3M steps per tick)"><option value="1">1×</option><option value="4">4×</option><option value="16">16×</option></select>
       <input type="range" id="slider" min="0" max="480" value="480">
+    </div>
+    <div class="pickbar">
+      <span class="feedinfo" id="pick">Click a candle on the chart to select it.</span>
+      <button id="replayHere" disabled>Replay from here</button>
+      <button id="toLive">Return to Live</button>
+      <span class="feedinfo" id="pickmsg"></span>
     </div>
     <div class="note">Only bars closed and facts confirmed at or before the replay time are drawn. Times are IST (UTC+05:30).
       Facts: <span class="buy">buy-side liquidity (above)</span>, <span class="sell">sell-side liquidity (below)</span>,
       <span class="pd">previous-day high/low</span>; thick = equal highs/lows pool; dashed = taken/swept.
+      Zones (lq-0.5): a <span class="bull">bullish</span> / <span class="bear">bearish</span> 1H/4H FVG or OB is two lines
+      (top and bottom); dashed once touched. Markers Z touched · I invalidated · M mitigated (usable window over).
       Markers: T taken · S sweep · R run · F sweep failed · U sweep unresolved (lq-0.4: no failure within 96 15M
       bars; not a failure); for the selected fact (thick line) also C confirmed ·
       P pooled · X expired. Facts describe the market; nothing here is a trade signal.</div>
   </section>
   <section>
     <div class="panel" style="margin-bottom:12px">
-      <h2>Regime at replay time (regime-0.1)</h2>
+      <h2>Regime at replay time (<span id="regver">…</span>)</h2>
       <div class="reg" id="regime"></div>
     </div>
     <div class="panel" style="margin-bottom:12px">
-      <h2>Liquidity facts near price</h2>
+      <h2>Facts near price</h2>
       <div id="facts"></div>
     </div>
     <div class="panel" style="margin-bottom:12px">
@@ -100,6 +158,8 @@
     <div class="panel review">
       <h2>Your review of this day</h2>
       <div class="warn">Check the facts against the chart. Saved reviews are new files; nothing is overwritten.</div>
+      <div class="warn livenote" id="livenote">Reviews are saved only for gated replay days. Live mode and days served
+        from ungated live data cannot save a verdict.</div>
       <select id="verdict">
         <option value="">Overall verdict…</option>
         <option value="match">Facts match what I see</option>
@@ -110,6 +170,7 @@
       <label><input type="checkbox" data-f="pools"> Equal-highs/lows pools look wrong</label>
       <label><input type="checkbox" data-f="pdhl"> Previous-day high/low look wrong</label>
       <label><input type="checkbox" data-f="events"> Taken / sweep / run timing looks wrong</label>
+      <label><input type="checkbox" data-f="zones"> FVG / order-block zones look wrong</label>
       <label><input type="checkbox" data-f="regime"> Regime labels look wrong</label>
       <textarea id="notes" placeholder="What is wrong or missing? Note the IST time and price."></textarea>
       <button class="save" id="save">Save review</button>
@@ -118,6 +179,7 @@
   </section>
 </main>
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<script src="/replay.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

@@ -17,7 +17,7 @@ from bots.tradegenome_sentinel.data.bars import UTC
 
 DATASET_KEY = "1bc363b5ff5c"
 LOAD_DEFINITION = "observer-snapshot-load-1"
-DEAD = ("expired", "run", "sweep_failed", "sweep_unresolved", "pooled")
+DEAD = ("expired", "run", "sweep_failed", "sweep_unresolved", "pooled", "invalid", "mitigated")
 
 
 class SourceMismatch(RuntimeError):

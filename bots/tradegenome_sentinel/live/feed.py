@@ -1,0 +1,252 @@
+"""Live, read-only CoinDCX B-XAU_USDT 1M feed for the replay viewer (docs/AiBot/TradeGenomeSentinel/11_LIVE_VIEWER.md).
+
+Polls the same public candlestick endpoint the archive uses (no credentials, GET only). The documented public
+interface for candles is this REST endpoint; it returns the still-forming minute as its last row, so polling every
+POLL_SECONDS gives sub-minute freshness without a streaming client.
+
+  · incremental: each poll asks only from the newest stored completed minute − OVERLAP (a full backfill happens once,
+    from the end of the stored history, in pages of PAGE_MINUTES);
+  · every row is validated by store/candles.parse (alignment, OHLC consistency, precision); a minute is stored only
+    once it closed at least SETTLE_SECONDS before the response — CoinDCX keeps updating a closed minute for ~10 s
+    (late trades change volume, close, low; observed 2026-10-13). Younger minutes — the FORMING one and any closed
+    but still SETTLING one — are PROVISIONAL: shown faded, never stored, never used for facts;
+  · completed minutes are keyed by open time: repeats and out-of-order rows are absorbed; a re-fetch with different
+    content is a REVISION — counted and kept in the cache, never applied (first observation wins);
+  · failures (timeout, HTTP error, 429, malformed body) back off exponentially and never produce or alter a candle.
+"""
+from __future__ import annotations
+
+import json
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+from pathlib import Path
+
+from bots.tradegenome_sentinel.data import native
+from bots.tradegenome_sentinel.data.sessions import closed
+from bots.tradegenome_sentinel.store.candles import Candle, parse
+
+UTC = timezone.utc
+PAIR, RESOLUTION = native.PAIR, "1"
+MINUTE_MS = 60_000
+POLL_SECONDS = 10
+SETTLE_SECONDS = 20  # a closed minute is final only after this; revisions were seen up to ~11 s after the close
+OVERLAP_MINUTES = 5
+PAGE_MINUTES = 10_000
+MAX_PAGES_PER_POLL = 20
+MAX_BACKOFF_SECONDS = 120
+LIVE_POLL_AGE = timedelta(seconds=30)  # last successful poll at most this old for LIVE
+DISCONNECTED_AFTER = timedelta(seconds=90)  # no successful poll for this long → DISCONNECTED
+STALE_CANDLE_AGE = timedelta(minutes=3)  # newest completed minute closed longer ago than this → not LIVE
+LIVE_DIR = native.STORAGE / "live" / "1m"
+LIVE, STALE, DISCONNECTED, MARKET_CLOSED = "LIVE", "STALE", "DISCONNECTED", "MARKET_CLOSED"
+
+
+@dataclass(frozen=True)
+class Fetch:
+    status: int | None  # HTTP status; None: no response
+    payload: dict | None
+    error: str | None = None
+    retry_after: float | None = None
+
+
+def http_get(start: datetime, end: datetime) -> Fetch:
+    query = urllib.parse.urlencode({"pair": PAIR, "from": int(start.timestamp()), "to": int(end.timestamp()),
+                                    "resolution": RESOLUTION, "pcode": "f"})
+    req = urllib.request.Request(f"{native.URL}?{query}",
+                                 headers={"Accept": "application/json", "User-Agent": "tradegenome-sentinel-live/1"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return Fetch(r.status, json.loads(r.read().decode("utf-8"), parse_float=Decimal))
+    except urllib.error.HTTPError as e:
+        ra = e.headers.get("Retry-After") if e.headers else None
+        return Fetch(e.code, None, f"HTTP {e.code} {e.reason}", float(ra) if ra and ra.isdigit() else None)
+    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, UnicodeDecodeError) as e:
+        return Fetch(None, None, f"{type(e).__name__}: {e}"[:300])
+
+
+def _row(c: Candle, fetched_at_ms: int) -> dict:
+    return {"t": c.open_ms, "o": str(c.open), "h": str(c.high), "l": str(c.low), "c": str(c.close),
+            "v": None if c.volume is None else str(c.volume), "sha": c.content_sha256, "fetched_at_ms": fetched_at_ms}
+
+
+class LiveCache:
+    """Append-only local cache of completed live 1M candles: one JSONL file per UTC day. Lines are never rewritten;
+    a later line with different content for the same minute is a revision and loses to the first."""
+
+    def __init__(self, root: Path = LIVE_DIR) -> None:
+        self.root = root
+
+    def append(self, candles: list[Candle], fetched_at_ms: int) -> None:
+        by_day: dict[str, list[str]] = {}
+        for c in candles:
+            day = datetime.fromtimestamp(c.open_ms / 1000, UTC).strftime("%Y-%m-%d")
+            by_day.setdefault(day, []).append(json.dumps(_row(c, fetched_at_ms)))
+        self.root.mkdir(parents=True, exist_ok=True)
+        for day, lines in by_day.items():
+            with open(self.root / f"{day}.jsonl", "a", encoding="utf-8") as f:
+                f.write("\n".join(lines) + "\n")
+
+    def load(self) -> tuple[dict[int, Candle], set[str]]:
+        """Per minute, the canonical candle is the first observation fetched at least SETTLE_SECONDS after the minute
+        closed (lines written before the settle rule existed may be premature); if none was, the latest observation.
+        Settled observations that differ from it are revisions."""
+        lines: dict[int, list[tuple[int, Candle]]] = {}
+        for p in sorted(self.root.glob("*.jsonl")) if self.root.exists() else []:
+            for line in p.read_text(encoding="utf-8").splitlines():
+                if not line.strip():
+                    continue
+                r = json.loads(line)
+                c = Candle(PAIR, RESOLUTION, r["t"], Decimal(r["o"]), Decimal(r["h"]), Decimal(r["l"]), Decimal(r["c"]),
+                           None if r["v"] is None else Decimal(r["v"]))
+                lines.setdefault(r["t"], []).append((r["fetched_at_ms"], c))
+        out: dict[int, Candle] = {}
+        revisions: set[str] = set()
+        for t, obs in lines.items():
+            settled = [c for f, c in obs if f - (t + MINUTE_MS) >= SETTLE_SECONDS * 1000]
+            out[t] = settled[0] if settled else obs[-1][1]
+            revisions |= {c.content_sha256 for c in settled if c.content_sha256 != out[t].content_sha256}
+        return out, revisions
+
+
+@dataclass
+class LiveFeed:
+    start_ms: int  # first minute wanted (the end of the stored history)
+    get: Callable[[datetime, datetime], Fetch] = http_get
+    clock: Callable[[], datetime] = lambda: datetime.now(UTC)
+    cache: LiveCache | None = None
+    candles: dict[int, Candle] = field(default_factory=dict)
+    forming: Candle | None = None  # the newest provisional minute (normally the one still forming)
+    pending: list[Candle] = field(default_factory=list)  # provisional minutes newer than the newest stored one
+    last_attempt: datetime | None = None
+    last_success: datetime | None = None
+    last_error: str | None = None
+    failures: int = 0
+    next_due: datetime | None = None
+    revisions: int = 0
+    rejected: int = 0
+    polls: int = 0
+    version: int = 0  # increments whenever a new completed minute is stored
+    revision_shas: set = field(default_factory=set)
+    lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+
+    def __post_init__(self) -> None:
+        if self.cache is not None:
+            self.candles, self.revision_shas = self.cache.load()
+            self.revisions = len(self.revision_shas)
+            self.candles = {k: v for k, v in self.candles.items() if k >= self.start_ms}
+
+    def newest_ms(self) -> int | None:
+        return max(self.candles) if self.candles else None
+
+    def _fail(self, now: datetime, error: str, retry_after: float | None = None) -> None:
+        self.failures += 1
+        self.last_error = error
+        wait = min(POLL_SECONDS * 2 ** self.failures, MAX_BACKOFF_SECONDS)
+        self.next_due = now + timedelta(seconds=max(wait, retry_after or 0))
+
+    def poll(self) -> int:
+        """One poll (several pages while catching up). Returns the number of new completed minutes."""
+        now = self.clock()
+        self.last_attempt, self.polls = now, self.polls + 1
+        newest = self.newest_ms()
+        cursor = self.start_ms if newest is None else max(self.start_ms, newest + MINUTE_MS - OVERLAP_MINUTES * MINUTE_MS)
+        stop = int(now.timestamp() * 1000) + MINUTE_MS
+        added: list[Candle] = []
+        revised: list[Candle] = []
+        provisional: dict[int, Candle] = {}
+        fetched_ms = int(now.timestamp() * 1000)
+        for _ in range(MAX_PAGES_PER_POLL):
+            page_end = min(stop, cursor + PAGE_MINUTES * MINUTE_MS)
+            r = self.get(datetime.fromtimestamp(cursor / 1000, UTC), datetime.fromtimestamp(page_end / 1000, UTC))
+            fetched_ms = int(self.clock().timestamp() * 1000)
+            if r.payload is None or not isinstance(r.payload, dict):
+                self._fail(now, r.error or f"HTTP {r.status}: no body", r.retry_after if r.status == 429 else None)
+                self._store(added, revised, fetched_ms)
+                return len(added)
+            s = r.payload.get("s")
+            rows = r.payload.get("data") or []
+            if s not in ("ok", "no_data") or not isinstance(rows, list):
+                self._fail(now, f"unexpected payload: {str(r.payload)[:200]}")
+                self._store(added, revised, fetched_ms)
+                return len(added)
+            done, rejected, _ = parse(rows, PAIR, RESOLUTION, fetched_ms - SETTLE_SECONDS * 1000)
+            for rej in rejected:
+                if rej.reason == "unfinished_at_fetch":  # forming, or closed but not yet settled
+                    c, bad, _ = parse([rows[rej.row_index]], PAIR, RESOLUTION, 2 ** 62)  # validate all but closure
+                    if c:
+                        provisional[c[0].open_ms] = c[0]
+                    else:
+                        self.rejected += 1
+                else:
+                    self.rejected += 1
+            with self.lock:
+                for c in done:
+                    if c.open_ms < self.start_ms:
+                        continue
+                    have = self.candles.get(c.open_ms)
+                    if have is None:
+                        self.candles[c.open_ms] = c
+                        added.append(c)
+                    elif have.content_sha256 != c.content_sha256 and c.content_sha256 not in self.revision_shas:
+                        self.revision_shas.add(c.content_sha256)
+                        self.revisions += 1
+                        revised.append(c)
+            if page_end >= stop:
+                break
+            cursor = page_end
+        with self.lock:
+            newest = self.newest_ms()
+            self.pending = [c for t, c in sorted(provisional.items()) if newest is None or t > newest]
+            self.forming = self.pending[-1] if self.pending else None
+        self.failures, self.last_error = 0, None
+        self.last_success = now
+        self.next_due = now + timedelta(seconds=POLL_SECONDS)
+        self._store(added, revised, fetched_ms)
+        return len(added)
+
+    def _store(self, added: list[Candle], revised: list[Candle], fetched_ms: int) -> None:
+        if added:
+            self.version += 1
+        if self.cache is not None and (added or revised):
+            self.cache.append(sorted(added + revised, key=lambda c: c.open_ms), fetched_ms)
+
+    def status(self, now: datetime | None = None) -> dict:
+        now = now or self.clock()
+        newest = self.newest_ms()
+        newest_close = None if newest is None else datetime.fromtimestamp((newest + MINUTE_MS) / 1000, UTC)
+        fresh_poll = self.last_success is not None and now - self.last_success <= LIVE_POLL_AGE
+        fresh_candle = newest_close is not None and now - newest_close <= STALE_CANDLE_AGE
+        if self.last_success is None or now - self.last_success > DISCONNECTED_AFTER:
+            state = DISCONNECTED
+        elif fresh_poll and fresh_candle:
+            state = LIVE
+        elif closed(now) is not None:
+            state = MARKET_CLOSED
+        else:
+            state = STALE
+        iso = lambda t: None if t is None else t.isoformat()  # noqa: E731
+        return {"state": state, "now": iso(now), "last_success": iso(self.last_success),
+                "last_attempt": iso(self.last_attempt), "last_error": self.last_error, "failures": self.failures,
+                "latest_completed_open": None if newest is None else iso(datetime.fromtimestamp(newest / 1000, UTC)),
+                "latest_completed_close": iso(newest_close),
+                "forming_open": None if self.forming is None else iso(datetime.fromtimestamp(self.forming.open_ms / 1000, UTC)),
+                "provisional_minutes": len(self.pending), "settle_seconds": SETTLE_SECONDS,
+                "market_window": closed(now), "revisions": self.revisions, "rejected": self.rejected,
+                "poll_seconds": POLL_SECONDS, "completed_minutes": len(self.candles)}
+
+    def run(self, on_new: Callable[[], None], stop: threading.Event) -> None:
+        while not stop.is_set():
+            if self.next_due is None or self.clock() >= self.next_due:
+                try:
+                    if self.poll():
+                        on_new()
+                except Exception as e:  # never let the feed thread die silently
+                    self._fail(self.clock(), f"{type(e).__name__}: {e}"[:300])
+            stop.wait(1)

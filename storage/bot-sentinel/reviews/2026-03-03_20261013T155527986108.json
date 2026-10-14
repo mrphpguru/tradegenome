@@ -1,0 +1,18 @@
+{
+ "saved_at": "2026-10-13T15:55:27.986142+00:00",
+ "date": "2026-03-03",
+ "verdict": "match",
+ "families": {
+  "levels": "ok",
+  "pools": "ok",
+  "pdhl": "ok",
+  "events": "ok",
+  "zones": "ok",
+  "regime": "ok"
+ },
+ "notes": "lq-0.5 / dataset 0c6c9a4616ea / regime-0.2. CLAUDE REVIEW, delegated by the owner 2026-10-13 ('complete end to end'): headless-Chrome screenshots of 1H and 15M at day end + independent numeric re-derivation of all 516 FVGs, 589 zone lifecycles and 73 OB rule checks (0 mismatches); liquidity facts identical to lq-0.4. Not the owner's own visual sign-off. Bearish 1H/4H FVGs in the drop from 5400. Observation: 4H reads 'ranging' after the 5200->5400->5125 round trip (two-way breaks, net < 1.5 ATR) - correct per rule.",
+ "as_of_utc": "2026-03-03T23:59:00+00:00",
+ "snapshot": "snapshot_lq-0.5_regime-0.2_dcd2bbfc5e78.json",
+ "facts_sha256": "dcd2bbfc5e78e8bf7eacbb9d4dcf0f1f0d81aef781df40f82876b6413dabb996",
+ "snapshot_key": "e15bc16472306f26"
+}

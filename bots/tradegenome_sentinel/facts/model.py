@@ -14,15 +14,16 @@ from bots.tradegenome_sentinel import definition
 @dataclass(frozen=True)
 class Event:
     kind: str  # taken | sweep | run | sweep_failed | sweep_unresolved (lq-0.4) | expired | gap
+    #            zones (lq-0.5): touch | ce | fill | invalid | mitigated
     at: datetime
     attributes: dict = field(default_factory=dict)
 
 
 @dataclass
 class Fact:
-    kind: str  # liq.level | liq.pool | liq.pdh | liq.pdl
+    kind: str  # liq.level | liq.pool | liq.pdh | liq.pdl | fvg | ob (lq-0.5)
     tf: str
-    side: str  # buy_side (above price) | sell_side (below price)
+    side: str  # buy_side (above price) | sell_side (below price) | zones: bull | bear
     price: Decimal
     formed_at: datetime
     confirmed_at: datetime
@@ -41,7 +42,8 @@ class Fact:
         return hashlib.sha256(json.dumps(body).encode()).hexdigest()[:16]
 
     def state_at(self, t: datetime) -> str:
-        """pending (not yet confirmed) | active | taken | swept | run | sweep_failed | expired | pooled | unknown (gap)."""
+        """pending (not yet confirmed) | active | taken | swept | run | sweep_failed | expired | pooled | unknown (gap)
+        | zones: touched | invalidated | mitigated (ce / fill are recorded and leave the state unchanged)."""
         if self.confirmed_at > t:
             return "pending"
         state = "active"
@@ -51,7 +53,8 @@ class Fact:
             if state == "pooled":
                 continue  # absorbed into a pool: the pool carries the liquidity from here on
             state = {"pooled": "pooled", "taken": "taken", "sweep": "swept", "run": "run", "expired": "expired", "gap": "unknown",
-                     "sweep_failed": "sweep_failed", "sweep_unresolved": "swept"}.get(e.kind, state)
+                     "sweep_failed": "sweep_failed", "sweep_unresolved": "swept", "touch": "touched",
+                     "invalid": "invalidated", "mitigated": "mitigated"}.get(e.kind, state)
         return state
 
     def to_json(self) -> dict:

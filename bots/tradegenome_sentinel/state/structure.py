@@ -31,6 +31,7 @@ class Event:
     at: datetime  # close of the bar that produced it
     kind: str  # up | down | reset | ambiguous (closed beyond both references)
     states: frozenset
+    ref: datetime | None = None  # up / down: open time of the swing whose reference price was broken
 
 
 @dataclass
@@ -61,6 +62,7 @@ def structure(series: SessionSeries, swing_list: list[Swing] | None = None) -> T
     timeline = Timeline()
     states = ALL
     high = low = None  # current references (price), from swings confirmed in the current run
+    high_at = low_at = None  # their pivot entries' open times
     run_start = None
     j = 0
     for e in series.entries:
@@ -80,16 +82,16 @@ def structure(series: SessionSeries, swing_list: list[Swing] | None = None) -> T
             timeline.events.append(Event(e.closes_at, AMBIGUOUS, states))
         elif up:
             states, high = frozenset(UP_BREAK[s] for s in states), None
-            timeline.events.append(Event(e.closes_at, UP, states))
+            timeline.events.append(Event(e.closes_at, UP, states, high_at))
         elif down:
             states, low = frozenset(DOWN_BREAK[s] for s in states), None
-            timeline.events.append(Event(e.closes_at, DOWN, states))
+            timeline.events.append(Event(e.closes_at, DOWN, states, low_at))
         while j < len(pending) and pending[j].confirmed_at <= e.closes_at:  # confirmed at this close: next bar on
             s = pending[j]
             if s.opened_at >= run_start:
                 if s.kind == HIGH:
-                    high = s.price
+                    high, high_at = s.price, s.opened_at
                 else:
-                    low = s.price
+                    low, low_at = s.price, s.opened_at
             j += 1
     return timeline.freeze()

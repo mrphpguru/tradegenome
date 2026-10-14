@@ -155,11 +155,11 @@ Recommended order: smallest useful slice first.
 | 1.1 | Time-aware data, session series, as-of view | ✅ | — | — | Built in Stage 2 |
 | 1.2 | Swings and structure state per timeframe | ✅ (core) | Add protected levels and labels for display | S | Engine exists; needs a reporting layer |
 | 1.3 | Volatility and momentum features (ATR, EMA5, ranges, volume) | ✅ ATR/EMA · ⬜ rest | Documented, tested | S | Volume is reliable but slightly under-counted on 1M (Stage 2 DQ-6) |
-| 1.4 | **Regime v0**: trending / ranging / transition / compression / expansion | ⬜ | Rule-based from structure + ATR percentile, versioned | M | Start simple and descriptive; "one classifier everywhere" will not work, so report per timeframe |
-| 1.5 | **Liquidity facts**: levels, equal highs/lows, PDH/PDL, taken / sweep / reclaim / run | ⬜ | lq-0.2 definitions, truncation-invariance tests | M | Definitions are written; implementation is straightforward |
-| 1.6 | FVG / order-block facts with lifecycle | ⬜ | Same | M | Do after 1.5; most over-generation risk |
-| 1.7 | Point-in-time verification for every fact | ⬜ | Truncation, no-future and swing-stability tests | S each | Pattern already proven in Stage 2 |
-| 1.8 | **Visual fact review (replay viewer)** | ⬜ | Owner reviews about 10 chosen days and agrees the facts match the chart | M | **Most important trust step.** Needs the platform decision (D3). A static HTML replay page is the cheapest start. |
+| 1.4 | **Regime v0**: trending / ranging / transition / compression / expansion | ✅ `regime-0.2` (`01_DEFINITIONS_LQ_0_5.md` §3) | Rule-based from structure + ATR percentile, versioned | M | Start simple and descriptive; "one classifier everywhere" will not work, so report per timeframe |
+| 1.5 | **Liquidity facts**: levels, equal highs/lows, PDH/PDL, taken / sweep / reclaim / run | ✅ lq-0.4 | lq-0.2 definitions, truncation-invariance tests | M | Definitions are written; implementation is straightforward |
+| 1.6 | FVG / order-block facts with lifecycle | ✅ lq-0.5 (1H/4H POIs; `facts/zones.py`) | Same | M | Do after 1.5; most over-generation risk |
+| 1.7 | Point-in-time verification for every fact | ✅ truncation tests + independent re-derivation (09, 10) | Truncation, no-future and swing-stability tests | S each | Pattern already proven in Stage 2 |
+| 1.8 | **Visual fact review (replay viewer)** | ✅ lq-0.5, owner-delegated (`10_…`) | Owner reviews about 10 chosen days and agrees the facts match the chart | M | **Most important trust step.** Needs the platform decision (D3). A static HTML replay page is the cheapest start. |
 
 **Exit:** facts are tested, time-correct, reproducible, and visually approved by you.
 

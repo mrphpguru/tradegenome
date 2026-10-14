@@ -1,7 +1,8 @@
-"""Market Observer snapshot: lq-0.2 session series + liquidity facts + regime-0.1 for the gated dataset, saved once
+"""Market Observer snapshot: lq-0.2 session series + liquidity facts (+ zone facts from lq-0.5) + the regime of the
+definition (regime-0.1; regime-0.2 from lq-0.5) for the gated dataset, saved once
 with its identity so the replay viewer and every review read the same, hashed facts.
 
-    python -m bots.tradegenome_sentinel.observer [lq-0.2|lq-0.3]   (default: the latest definition)
+    python -m bots.tradegenome_sentinel.observer [lq-0.2|…|lq-0.5]   (default: the latest definition)
         → storage/bot-sentinel/observer/<lq02_dataset_id>/snapshot_<definition>_<regime>_<facts sha>.json
 
 The definition is selected for the whole build (calendar, fact ids, dataset identity); `lq02_dataset_id` is the
@@ -26,7 +27,8 @@ from bots.tradegenome_sentinel.data.identity import file_identity  # noqa: E402
 from bots.tradegenome_sentinel.data.loader import load_cache  # noqa: E402
 from bots.tradegenome_sentinel.data.session_series import build  # noqa: E402
 from bots.tradegenome_sentinel.facts.liquidity import liquidity_facts  # noqa: E402
-from bots.tradegenome_sentinel.facts.regime import REGIME_TFS, VERSION as REGIME_VERSION, regime  # noqa: E402
+from bots.tradegenome_sentinel.facts.regime import REGIME_TFS, regime  # noqa: E402
+from bots.tradegenome_sentinel.facts.zones import zone_facts  # noqa: E402
 
 OBSERVER_DIR = gate.nat.STORAGE / "observer"
 
@@ -36,7 +38,10 @@ def build_all():
     end = m1.last + MINUTE
     aggregates = {tf: aggregate(m1.bars, tf) for tf in AGGREGATED}
     series = {tf: build(tf, m1.bars, aggregates, end) for tf in (Timeframe.M1, *AGGREGATED)}
-    return series, liquidity_facts(series), {tf: regime(series[tf]) for tf in REGIME_TFS}
+    facts = liquidity_facts(series)
+    if definition.zone_facts():
+        facts = sorted(facts + zone_facts(series), key=lambda f: (f.confirmed_at, f.kind))
+    return series, facts, {tf: regime(series[tf], definition.regime_version()) for tf in REGIME_TFS}
 
 
 def snapshot(now: datetime | None = None) -> dict:
@@ -46,7 +51,7 @@ def snapshot(now: datetime | None = None) -> dict:
     ident = identity(stage2_like)
     series, facts, regimes = build_all()
     body = {
-        "identity": ident, "definition": definition.current(), "regime_version": REGIME_VERSION, "built_at": now.isoformat(),
+        "identity": ident, "definition": definition.current(), "regime_version": definition.regime_version(), "built_at": now.isoformat(),
         "periods": {n: [a.isoformat(), b.isoformat() if b else None] for n, (a, b) in PERIODS.items()},
         "facts": [f.to_json() for f in facts],
         "regime": {tf.label: [{"at": r.at.isoformat(), "opened_at": r.opened_at.isoformat(), "label": r.label,
