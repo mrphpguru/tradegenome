@@ -6,8 +6,8 @@ each candidate's own ledger records, unchanged in meaning, so the page can show 
 - the run must have a `summary.json`, and the ledger's sha256 must equal the one the summary recorded;
 - its facts hash must equal the snapshot the viewer shows, or the overlay is refused (candidates from another
   dataset would sit on the wrong facts);
-- every record type, key and module version is checked against the P4 ledger contract (engine `eng-0.1`,
-  `sweep_reclaim@sr-0.1`, `breakout_retest@bo-0.1`); anything else is refused, never guessed.
+- every record type, key and module version is checked against the P4 ledger contract (engines `eng-0.1` and
+  `eng-0.2`, `sweep_reclaim@sr-0.1/0.2`, `breakout_retest@bo-0.1/0.2`); anything else is refused, never guessed.
 
 Nothing is recomputed, reconstructed or invented: a record the ledger does not hold is not shown. The ledger,
 summary, facts and snapshots are opened read-only. Candidate verdicts (`correct` / `minor` / `wrong`) are saved as
@@ -30,7 +30,7 @@ UTC = timezone.utc
 REPO = Path(__file__).resolve().parents[3]
 RESEARCH = REPO / "storage/bot-sentinel/research"
 REVIEWS = REPO / "storage/bot-sentinel/reviews/candidates"
-ENGINE = "eng-0.1"
+ENGINES = ("eng-0.1", "eng-0.2")  # 0.2: the C4 conflict code on held stays (12_… §20); same record contract
 SUPPORTED = {"sweep_reclaim": ("sr-0.1", "sr-0.2"), "breakout_retest": ("bo-0.1", "bo-0.2")}  # 0.2: 12_… §19
 TERMINAL = {"INVALIDATED", "EXPIRED", "UNEVALUABLE", "CLOSED", "CANCELLED"}
 VERDICTS = ("correct", "minor", "wrong")
@@ -127,8 +127,9 @@ class CandidateLedger:
         except (OSError, ValueError) as e:
             raise CandidateLedgerError(f"The P4 run {run.name} cannot be read: {e}") from None
         versions = summary.get("versions") or {}
-        if versions.get("engine") != ENGINE:
-            raise CandidateLedgerError(f"Unsupported ledger: engine {versions.get('engine')!r}, overlay reads {ENGINE}.")
+        if versions.get("engine") not in ENGINES:
+            raise CandidateLedgerError(f"Unsupported ledger: engine {versions.get('engine')!r}, "
+                                       f"overlay reads {', '.join(ENGINES)}.")
         if (versions.get("context") or {}).get("facts_sha256") != facts_sha256:
             raise CandidateLedgerError(f"The P4 run {run.name} was made over other facts than this viewer shows.")
         digest = hashlib.sha256(raw).hexdigest()

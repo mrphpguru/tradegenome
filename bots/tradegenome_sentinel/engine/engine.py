@@ -26,14 +26,14 @@ from typing import Any
 
 from bots.tradegenome_sentinel.engine import lifecycle
 from bots.tradegenome_sentinel.engine.contracts import (
-    ACTIONABLE, AWAITING, EXPIRED, LONG, PROGRESS, REASON_KINDS, SEED_STATES, SHORT, TERMINAL, CandidateView, Evidence,
+    ACTIONABLE, AWAITING, EXPIRED, LONG, PROGRESS, REASON_KINDS, SEED_STATES, SHORT, TERMINAL, U, CandidateView, Evidence,
     Levels, ModuleManifest,
     Seed, Step, StrategyModule, TransitionView, default_params, params_hash)
 from bots.tradegenome_sentinel.engine.ledger import Ledger, jsonable
 from bots.tradegenome_sentinel.engine.rank import rank_key, rank_view
 from bots.tradegenome_sentinel.engine.risk import RiskView, risk_view
 
-ENGINE_VERSION = "eng-0.1"
+ENGINE_VERSION = "eng-0.2"  # eng-0.1 → 0.2: a held candidate's stay reports the conflict code (C4; §20)
 MINUTE = timedelta(minutes=1)
 LIFETIME_CODE = "ENGINE.LIFETIME"
 
@@ -260,6 +260,11 @@ class Engine:
             if st.kind == "advance" and self._held(m, c):
                 self.ledger.write("held", {"t": ctx.t, "candidate": cid, "code": m.conflict_code, "proposal": st})
                 self._apply(c, Step("stay", m.conflict_code, evidence=st.evidence), ctx.t, inst)
+                return
+            if st.kind == "stay" and self._held(m, c) and getattr(m.reason(st.reason), "kind", None) != U:
+                # C4: while held no stage result is reported; levels, conditions and evidence are kept, and an
+                # evaluability (U) code still outranks the conflict (13_… §5.2, O-13 order)
+                self._apply(c, replace(st, reason=m.conflict_code), ctx.t, inst)
                 return
             if st.kind == "advance" and st.to_state == ACTIONABLE:
                 rv = self._risk(c.direction, st.levels, ctx)

@@ -9,6 +9,7 @@ Synthetic tests need no data; real-data tests skip without the gated cache and t
 from __future__ import annotations
 
 import ast
+import hashlib
 import re
 import shutil
 import subprocess
@@ -40,6 +41,9 @@ PKG = Path(__file__).resolve().parents[1]
 REPO = PKG.parents[1]
 S = "bots.tradegenome_sentinel."
 P3_FREEZE = "b5d51c9"  # the commit that froze the P3 core (12_… §16)
+# eng-0.2 (12_… §20, owner-approved): the only core edit since the freeze; engine.py is pinned byte for byte
+# (LF-normalised) so any further core change still fails until it is approved and re-pinned.
+ENG02_ENGINE_PY = "ae93ce4cb1c1b13cbbbe1d635a664ed79fb148b2a632384b2c6d325042989d10"
 REAL = gate.CACHE_1M.exists() and rp.SNAPSHOT.exists()
 TFS = ("1M", "3M", "5M", "15M", "1H", "4H")
 
@@ -340,6 +344,29 @@ def test_b9_a_nearer_target_is_never_skipped_and_too_little_room_waits():
     assert bo.phase == "retest" and out[b0_at("15:24")].reasons == ("RISK.TARGET_TOO_CLOSE",)
 
 
+def test_e8_opposite_sr_contexts_are_held_with_the_conflict_code_until_one_ends():
+    """13_… §13 E8 under eng-0.2 (12_… §20): a buy-side 1H level swept at 04:45 opens a short context while E1's long
+    is at phase 2. Both report sr.CONFLICT_CONTEXT, no stage passes, and the long resumes once the short ends."""
+    a = e1_at
+    short_level = fact("liq.level", "1H", "buy_side", "4168.00", a("03:00"),
+                       [taken(a("04:41"), "4168.50"), ("sweep", a("04:45"), {"sweep_extreme": "4168.50", "depth": "0.50"}),
+                        ("sweep_failed", a("05:15"), {})])
+    sc = e1()
+    e, out, _ = fx.run(sc.but(facts=[*sc.facts, short_level]), a("04:00"), a("05:30"))
+    long = of(e, "sweep_reclaim", "long", anchor=sc.facts[0].id)
+    short = of(e, "sweep_reclaim", "short")
+    rec = [(r["t"][11:16], r["type"], "long" if r["candidate"] == long.id else "short", r.get("reason") or r["code"])
+           for r in e.ledger.records if r["type"] in ("stay", "held") and r["candidate"] in (long.id, short.id)]
+    assert rec == [  # the long steps first at 04:45, before the short reaches phase 2, so its own code is reported
+        ("04:45", "stay", "long", "sr.EMA_AGAINST"), ("04:45", "stay", "short", "sr.CONFLICT_CONTEXT"),
+        ("04:48", "stay", "long", "sr.CONFLICT_CONTEXT"),
+        *[(hm, "held", "long", "sr.CONFLICT_CONTEXT") for hm in ("05:00", "05:03", "05:06", "05:09", "05:12")],
+        ("05:18", "stay", "long", "sr.EMA_AGAINST")]  # E1's stage-3 pass (05:00) is proposed and held, never taken
+    assert path(long)[-1][:2] == ("04:45", "context_confirmed")  # no phase advanced while held
+    assert path(short)[-1] == ("05:15", "context_confirmed", "INVALIDATED", "sr.CONTEXT_INVALIDATED")
+    assert all(a_.decision != "SETUP" for t, a_ in out.items() if t <= a("05:15"))
+
+
 # ---- reason-code reachability (ST-2 / BT-2) -----------------------------------------------------------------------
 
 UNREACHED = {  # codes no fixture reaches, with the reason
@@ -347,7 +374,6 @@ UNREACHED = {  # codes no fixture reaches, with the reason
     "sr.PARITY_EXCLUDED": "the lq-0.2 gate excludes no window; a module cannot see gate windows",
     "bo.PARITY_EXCLUDED": "the lq-0.2 gate excludes no window; a module cannot see gate windows",
     "sr.NO_CONTEXT": "an engine-level absence (reported as NO_CANDIDATE), never a candidate code",
-    "sr.CONFLICT_CONTEXT": "applied by the engine's C4 hold, not returned by the module",
 }
 
 
@@ -436,17 +462,22 @@ def test_the_modules_are_pure_two_runs_give_byte_identical_ledgers(tmp_path):
     assert (tmp_path / "a.jsonl").read_bytes() == (tmp_path / "b.jsonl").read_bytes()
 
 
-def test_zero_core_edits_since_the_p3_freeze():
+def test_zero_core_edits_since_the_p3_freeze_except_the_pinned_eng_0_2_engine():
     git = shutil.which("git")
     if git is None or not (REPO / ".git").exists():
         pytest.skip("git not available")
     core = ["bots/tradegenome_sentinel/engine", "bots/tradegenome_sentinel/context",
             "bots/tradegenome_sentinel/instrument"]
+    engine_py = "bots/tradegenome_sentinel/engine/engine.py"
     if subprocess.run([git, "cat-file", "-e", P3_FREEZE], cwd=REPO, capture_output=True).returncode:
         pytest.skip("the P3 freeze commit is not in this clone")
-    diff = subprocess.run([git, "diff", "--stat", P3_FREEZE, "--", *core], cwd=REPO, capture_output=True, text=True)
-    status = subprocess.run([git, "status", "--porcelain", "--", *core], cwd=REPO, capture_output=True, text=True)
+    rest = [*core, f":(exclude){engine_py}"]
+    diff = subprocess.run([git, "diff", "--stat", P3_FREEZE, "--", *rest], cwd=REPO, capture_output=True, text=True)
+    status = subprocess.run([git, "status", "--porcelain", "--", *rest], cwd=REPO, capture_output=True, text=True)
+    assert diff.returncode == 0 and status.returncode == 0, diff.stderr + status.stderr
     assert diff.stdout.strip() == "" and status.stdout.strip() == "", diff.stdout + status.stdout
+    pinned = hashlib.sha256((REPO / engine_py).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    assert pinned == ENG02_ENGINE_PY, "engine.py differs from the approved eng-0.2 core (12_… §20)"
 
 
 # ---- real data: zero defects, determinism, mutual exclusion, causality (T1, T3) ------------------------------------

@@ -226,7 +226,8 @@ def test_t1_candidate_transitions_up_to_a_cut_do_not_depend_on_later_data():
     e_cut, _ = sc.run(hist=sc.history(trunc, cut, cut_facts), until=cut)
     upto = [r for r in e_full.ledger.records if r.get("t", "") <= cut.isoformat()]
     cut_records = [r for r in e_cut.ledger.records if r.get("t", "") <= cut.isoformat()]
-    assert upto == cut_records and len(upto) == 96  # 96 records (modules, candidates, transitions, assessments)
+    # 98 records (modules, candidates, transitions, assessments); eng-0.2 adds the beta short's two C4 stays
+    assert upto == cut_records and len(upto) == 98
     assert {r["type"] for r in upto} >= {"module", "candidate", "transition", "assessment", "held", "seed_refused"}
 
 
@@ -237,7 +238,7 @@ def test_t2_no_recorded_evidence_is_later_than_its_record(scenario):
         for ev in r.get("evidence") or []:
             assert ev["observed_at"] <= r["t"], r
             n += 1
-    assert n == 27  # every evidence item written in the scenario
+    assert n == 29  # every evidence item written in the scenario (eng-0.2: +2 on the held short's stays)
 
 
 # ---- T5 · purity and import isolation, T7 · module neutrality ---------------------------------------------------

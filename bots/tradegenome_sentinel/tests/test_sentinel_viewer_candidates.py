@@ -214,7 +214,7 @@ def test_missing_tampered_malformed_and_unsupported_ledgers_are_refused(fixture_
         "missing_key": (lambda r: (_edit_line(r, 0, lambda x: x.pop("params_hash")), _resign(r)), "unsupported record"),
         "version": (lambda r: (_edit_line(r, 0, lambda x: x.update(version="sr-0.9")), _resign(r)), "Unsupported module"),
         "engine": (lambda r: (r / "summary.json").write_text(json.dumps({**json.loads((r / "summary.json").read_text()),
-                   "versions": {**json.loads((r / "summary.json").read_text())["versions"], "engine": "eng-0.2"}})), "engine"),
+                   "versions": {**json.loads((r / "summary.json").read_text())["versions"], "engine": "eng-0.9"}})), "engine"),
         "no_summary": (lambda r: (r / "summary.json").write_text("{"), "cannot be read"),
     }
     for name, (break_it, msg) in cases.items():

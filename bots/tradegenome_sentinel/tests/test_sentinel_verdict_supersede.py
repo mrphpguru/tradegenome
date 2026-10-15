@@ -274,10 +274,44 @@ def test_the_page_offers_supersession_separately_from_the_ordinary_save():
     assert 'option value="conflict"' in (REPO / "bots/tradegenome_sentinel/viewer/static/index.html").read_text(encoding="utf-8")
 
 
-def test_no_real_verdict_exists_and_both_development_ledgers_are_unchanged():
-    assert not list((REPO / "storage/bot-sentinel/reviews/candidates").glob("*")) if \
-        (REPO / "storage/bot-sentinel/reviews/candidates").exists() else True
-    for run, sha in (("p4_7450d0eebdb9", "5c886295d56ecc9f"), ("p4_5578c0e3c26b", "bdbd888bf0e77d0d")):
-        led = REPO / "storage/bot-sentinel/research" / run / "ledger.jsonl"
+FROZEN_LEDGERS = {"p4_7450d0eebdb9": "5c886295d56ecc9f27c7ece7c7d075862fda107b6d397236e7e34e77a74cbafe",
+                  "p4_5578c0e3c26b": "bdbd888bf0e77d0dd3d351ac9200c1098e370c699ef4dcaf61fc6fd4596fbc63"}
+
+
+def test_every_real_verdict_is_a_valid_record_of_a_real_run_and_both_development_ledgers_are_unchanged():
+    """P5 review has begun, so real verdicts exist. Nothing else may sit in the folder: every file is a write-once
+    `candidate_review` named after its run and candidate (or a superseding record named after its target), recorded
+    against a real run's ledger hash, for a candidate of that ledger with its module version, and every candidate's
+    history resolves without a conflict. A test that wrote into the real folder fails here, as before."""
+    research = REPO / "storage/bot-sentinel/research"
+    for run, sha in FROZEN_LEDGERS.items():
+        led = research / run / "ledger.jsonl"
         if led.exists():
-            assert hashlib.sha256(led.read_bytes()).hexdigest().startswith(sha), run
+            assert hashlib.sha256(led.read_bytes()).hexdigest() == sha, run
+            assert json.loads((research / run / "summary.json").read_text(encoding="utf-8"))["ledger_sha256"] == sha
+    root = REPO / "storage/bot-sentinel/reviews/candidates"
+    files = sorted(root.iterdir()) if root.exists() else []
+    ledgers: dict[str, dict | None] = {}
+    for p in files:
+        assert p.is_file() and p.suffix == ".json" and not p.name.startswith("."), p.name
+        r = json.loads(p.read_text(encoding="utf-8"))
+        run, cid = r["ledger_run"], r["candidate_id"]
+        assert r["kind"] == "candidate_review" and r["verdict"] in cv.VERDICTS, p.name
+        assert r["spec_follow_up"] is (r["verdict"] in ("minor", "wrong")), p.name
+        summary = research / run / "summary.json"
+        assert summary.exists(), f"{p.name}: no run {run}"
+        sha = json.loads(summary.read_text(encoding="utf-8"))["ledger_sha256"]
+        assert r["ledger_sha256"] == sha and FROZEN_LEDGERS.get(run, sha) == sha, p.name
+        expected = f"{run}_{cid}.json" if not r.get("supersedes") else \
+            f"{run}_{cid}_s{hashlib.sha256(r['supersedes'].encode()).hexdigest()[:16]}.json"
+        assert p.name == expected, p.name
+        if run not in ledgers:
+            led = research / run / "ledger.jsonl"
+            ledgers[run] = None if not led.exists() else {
+                c["candidate"]["id"]: f"{c['candidate']['module_id']}@{c['candidate']['module_version']}"
+                for c in map(json.loads, led.read_text(encoding="utf-8").splitlines()) if c["type"] == "candidate"}
+        if ledgers[run] is not None:
+            assert ledgers[run].get(cid) == r["module"], p.name
+    for run in {json.loads(p.read_text(encoding="utf-8"))["ledger_run"] for p in files}:
+        latest = cv.reviews(root, run)["latest"]
+        assert latest and all(v["status"] == "ok" for v in latest.values()), run
