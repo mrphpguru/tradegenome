@@ -1,0 +1,21 @@
+{
+ "kind": "candidate_review",
+ "saved_at": "2026-10-14T19:10:16.816414+00:00",
+ "date": "2026-04-07",
+ "candidate_id": "cb68bd86edd61398",
+ "module": "breakout_retest@bo-0.2",
+ "params_hash": "a3a5f0c1973dbcf1",
+ "direction": "long",
+ "verdict": "correct",
+ "notes": "Delegated Claude review (P5, 2026-10-15), not the owner's own visual sign-off. Candidate cb68bd86edd61398, run p4_5578c0e3c26b (ledger sha256 bdbd888bf0e77d0d\u2026), breakout_retest@bo-0.2 (bo-0.1 rules unchanged, 14_\u2026 \u00a718).\nMethod: an independent straight-line oracle written from 14_MODULE_BREAKOUT_RETEST_BO_0_1.md (raw gated 1M cache, own 3M/5M/15M aggregation and Wilder ATR(14), snapshot facts; no module/engine/context code) replayed all 40,412 development 3M instants. Every ledger record of this candidate (time, state, phase, reason, entry_ref, stop, target id/price, expires_at) matched exactly; the take and the W judging closes were recomputed from bars; no evidence is observed after its record time; the 4H dealing range was recomputed from the frozen structure walk.\nFacts (UTC): long; anchor liq.pool 1H cc2e7368b508d546 L=4665.93 (+1 also_taken in the take group; primary by O-2b); take minute 2026-04-07 08:20 (\u00a75.1; lq-0.2 \u00a71.5); run at 2026-04-07 09:00 = 3rd judging 15M close beyond L (BO-2, \u00a75.2); retest = first 1M from run_at reaching L, 2026-04-07 09:43 (tol 0.00, \u00a76.1, O-B1/O-B2); hold 3M 2026-04-07 09:48\u219209:51 open 4661.41 close 4669.45 (close>open, close>L, \u00a76.2/BO-5). C=2026-04-07 09:51. Entry ref 4669.45 (BO-10); retest extreme 4660.05 \u2212 buffer max(0.10\u00d7ATR5M, 0.20)=0.77 \u2192 stop 4659.27 (BO-8, O-B6/O-B12); target 4694.8 = nearest active run-side liq.level 1H 1c0e3b4add098ae5 (\u00a76.3, O-B14). Risk (\u00a76.4): room 25.35 >= 10.00; stop distance 10.17 >= 0.25\u00d7ATR15M 3.13; R:R gross 2.49 >= 1.5. \nNo 15M close at/through L between run and C; C inside BO-7 (240 open-market min) and BO-6 (10 3M entries). Final: bo.CLOSE_BACK_INSIDE at 2026-04-07 10:45 UTC: the 15M bar opened 2026-04-07 10:30 closed 4663.45 <= L 4665.93 (\u00a75.2, O-B5/O-B13, 'until TRIGGERED'). Consistent with the history: after SETUP the candidate stays ACTIONABLE (bo.ENTRY_PENDING, 12_\u2026 \u00a717 decision 4) and the pre-entry rules keep applying; no entry or outcome is simulated (P6).\nRecord-only counter-evidence (O-B7): against.dealing_range, against.regime; dealing range premium of 4601.5\u20134703.87. Engine decision at C: SETUP with this candidate leading.\nVisual: not individually inspected; the viewer's inspector at C was machine-checked against the ledger (entry/stop/target, hold\u00b7ACTIONABLE). No visual sign-off is claimed for this candidate.\nVerdict correct: the recorded decisions and lifecycle conform to the frozen specification. This is specification validation, not a profitability judgement.",
+ "as_of_utc": "2026-04-07T10:45:00Z",
+ "state_at_review": [
+  "INVALIDATED",
+  "hold",
+  "bo.CLOSE_BACK_INSIDE"
+ ],
+ "spec_doc": "docs/AiBot/TradeGenomeSentinel/14_MODULE_BREAKOUT_RETEST_BO_0_1.md",
+ "spec_follow_up": false,
+ "ledger_run": "p4_5578c0e3c26b",
+ "ledger_sha256": "bdbd888bf0e77d0dd3d351ac9200c1098e370c699ef4dcaf61fc6fd4596fbc63"
+}
