@@ -1,0 +1,21 @@
+{
+ "kind": "candidate_review",
+ "saved_at": "2026-10-15T02:32:04.578939+00:00",
+ "date": "2026-06-15",
+ "candidate_id": "1cd31e1524625383",
+ "module": "breakout_retest@bo-0.2",
+ "params_hash": "a3a5f0c1973dbcf1",
+ "direction": "long",
+ "verdict": "correct",
+ "notes": "Delegated Claude review (P5 close-out on eng-0.2, 2026-10-15), not the owner's own sign-off. Candidate 1cd31e1524625383, run p4_fbb36b5102a1 (eng-0.2, ledger sha256 232fc39cc2733df3\u2026), breakout_retest@bo-0.2. Times UTC.\nProvenance: reviewed before on the frozen eng-0.1 run p4_5578c0e3c26b (ledger bdbd888bf0e77d0d\u2026), record p4_5578c0e3c26b_1cd31e1524625383.json: 'correct'. That record is unchanged and is not transferred; this is a new verdict on new evidence.\nRevalidation: this candidate's records in p4_fbb36b5102a1 are byte-identical (seq aside) to those in p4_5578c0e3c26b: seed, every transition, stay and level; the independent bo oracle (raw 1M, own session series/ATR, lq-0.5 facts; no module/engine code) re-compared with this ledger: all 437 bo candidates, 0 mismatches, 0 late evidence, W judging 0 disagreements; the viewer inspector on p4_fbb36b5102a1 at C machine-checked (ACTIONABLE, entry/stop/target), 0 JS errors. Visual inspection by eye was done on p4_5578c0e3c26b, whose records are identical (1M/3M screenshots at C).\nSETUP at C 2026-06-15 09:36: entry ref 4340.69, stop 4335.68, target 4366.58 (426632a161af8799); final INVALIDATED bo.CLOSE_BACK_INSIDE at 2026-06-15 12:15. Full stage-by-stage evidence: the p4_5578c0e3c26b record named above.\nVerdict correct: the recorded decisions and lifecycle conform to the frozen specification. Specification validation, not a profitability judgement.",
+ "as_of_utc": "2026-06-15T12:15:00Z",
+ "state_at_review": [
+  "INVALIDATED",
+  "hold",
+  "bo.CLOSE_BACK_INSIDE"
+ ],
+ "spec_doc": "docs/AiBot/TradeGenomeSentinel/14_MODULE_BREAKOUT_RETEST_BO_0_1.md",
+ "spec_follow_up": false,
+ "ledger_run": "p4_fbb36b5102a1",
+ "ledger_sha256": "232fc39cc2733df3f282a626802f0eb2d80be84d2a7e64572496760eb17f4345"
+}

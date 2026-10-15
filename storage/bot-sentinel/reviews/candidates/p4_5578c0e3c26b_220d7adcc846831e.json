@@ -1,0 +1,21 @@
+{
+ "kind": "candidate_review",
+ "saved_at": "2026-10-15T00:29:51.939599+00:00",
+ "date": "2026-03-25",
+ "candidate_id": "220d7adcc846831e",
+ "module": "sweep_reclaim@sr-0.2",
+ "params_hash": "e1d1ace3149f3a95",
+ "direction": "long",
+ "verdict": "correct",
+ "notes": "Delegated Claude review (P5, 2026-10-15), not the owner's own sign-off. Candidate 220d7adcc846831e, run p4_5578c0e3c26b (ledger sha256 bdbd888bf0e77d0d\u2026), sweep_reclaim@sr-0.2 (sr-0.1 rules, 13_\u2026 \u00a718). Times UTC.\nMethod: independent replay from 13_\u2026 and lq-0.1/0.2/0.5 (raw gated 1M cache + session calendar; own session series incl. mixed 4H buckets, Wilder ATR, EMA5, k=2 swings, structure walk, FVG rules, stages 3\u20135, targets, stop, risk, expiries; lq-0.5 snapshot facts; no module/engine/context/state/facts code) at every 3M instant of the candidate's life. Every ledger record matched (reason, phase, stage-3 close/EMA5/count/class, break, leg, PX, zone, stop and expires_at at each levelled record, target, confirming candle, retest minute, terminal); no evidence after its record time. Taken from the ledger only: other sr candidates' open intervals (conflict rule).\nSweep context (S1): 1H liq.level sell_side 25fd6cd3e522abc0 at 4534.12 active before the take; take minute 09:48 (taken 09:49) = context_start; sweep at the judging 15M close 10:00 (sweep_extreme 4528.58) = context_confirmed (\u00a75.2, lq-0.1 \u00a71.5/\u00a71.9). Class TRANSITION. Stage 3 (\u00a75.3, O-3/O-4/O-5): pass at 10:15 \u2014 15M close 4556.19 > EMA5 4555.45, window entry 2/8. Stage 4 (\u00a75.3, O-7/O-8/O-19): 5M up break closing 10:55 of the 4560.68 swing (pivot 10:00); leg origin 10:00, PX (low) 4551.15; displacement FVG(s) inside [O,b]: 3M 10:45\u201310:54. Zone (\u00a76.1): 3M FVG 4555.84\u20134558.59 (bars 10:45\u201310:54, confirmed 10:54); no 3M close beyond its far side before C. Retest (\u00a76.2): first 1M bar into the zone 10:58\u201310:59 (ledger retest_at = that bar's close; no look-ahead). Confirming 3M bar 11:00\u201311:03: O 4558.99 H 4563.75 L 4556.14 C 4563.25 \u2014 traded into the zone, close > open and beyond the near edge 4558.59 (P28). C = 2026-03-25 11:03, inside the trigger timeout (10th 3M entry after the break closes 11:27, O-19) and the 240-min lifetime.\nLevels at C: entry ref 4563.25 (P24); stop PX \u2212 max(0.10\u00d7ATR5M 7.02, 0.20) = 4550.44 (P30, O-11); target 4601.69 = nearest active trade-side 1H/4H level/pool/PDx e78bc9f7bc6535c9 (\u00a76.3, P23). Risk (\u00a76.4): room 38.44 >= 10.00; stop distance 12.80 >= 0.25\u00d7ATR15M 3.35; R:R gross 3.00 >= 1.5.\nAfter SETUP: ACTIONABLE / sr.ENTRY_PENDING (12_\u2026 \u00a717 decision 4), pre-entry rules applying; final INVALIDATED sr.ZONE_INVALIDATED at 2026-03-25 12:30: 3M bar 12:27 closed 4545.71 beyond the zone's far side 4555.84 (\u00a75.2, O-10). No entry or outcome is simulated (P6).\nVisual: viewer screenshots at C (1M from the leg origin, 3M from context_start) inspected by Claude: context, HT/LB/ZS/ZR markers, zone, retest wick, confirming candle and entry-ref/stop lines agree with the record; the inspector at C was machine-checked.\nVerdict correct: the recorded decisions and lifecycle conform to the frozen specification. Specification validation, not a profitability judgement.",
+ "as_of_utc": "2026-03-25T12:30:00Z",
+ "state_at_review": [
+  "INVALIDATED",
+  "zone_retest",
+  "sr.ZONE_INVALIDATED"
+ ],
+ "spec_doc": "docs/AiBot/TradeGenomeSentinel/13_MODULE_SWEEP_RECLAIM_SR_0_1.md",
+ "spec_follow_up": false,
+ "ledger_run": "p4_5578c0e3c26b",
+ "ledger_sha256": "bdbd888bf0e77d0dd3d351ac9200c1098e370c699ef4dcaf61fc6fd4596fbc63"
+}
