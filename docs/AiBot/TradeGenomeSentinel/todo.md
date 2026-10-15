@@ -2,6 +2,18 @@ TradeGenome Sentinel — Master To-Do List
 Product roadmap · CoinDCX XAU-USDT first · Strategy-discovery architecture · Read-only until separately authorized
 The objective is to build a working AI scalping analyst, not spend months writing specifications and not build a bot locked to liquidity, EMA, or any other single strategy.
 This checklist separates what we have already built, what is blocked, what comes next, and what is required for a usable product. It also preserves the most important architectural boundary: the existing Senior EMA Coach stays frozen and independent.
+Status update — 2026-10-15 (added by Claude; the checklist below is the owner's original list, left as written)
+- Phase 0 (data gate): PASS on lq-0.2 … lq-0.5 (`02_3_STAGE2_GATE_PASS.md`).
+- Phase 1 (Market Observer): exit PASS, owner-delegated, 2026-10-13 (`10_OBSERVER_REPLAY_REVIEW_LQ05.md`).
+- Phase 2 (Opportunity Researcher) = architecture `12_OPPORTUNITY_ENGINE_ARCHITECTURE.md` P1–P11:
+  - [x] P1 module specs (sweep_reclaim, breakout_retest) · [x] P2 instrument/context · [x] P3 engine core
+  - [x] P4 both modules on gated data (current: sr-0.2 + bo-0.2 on eng-0.2)
+  - [x] P5 candidate review — CLOSED 2026-10-15 by owner sign-off: authoritative run `p4_fbb36b5102a1`, 45 delegated
+    verdicts accepted (all correct); O-2 kept as a documented limitation (`12_…` §18 "P5 close-out")
+  - [ ] P6 simulator + costs + plan + metrics (development only) — NEXT, blocked until explicitly authorised
+  - [ ] Before P7 metrics: O-2 scratch measurement; full ST-3 / BT-3 independent oracle
+  - Open, undesigned: module-level UNEVALUABLE channel; version-independent rank tie-break
+
 Current project status
 Data foundation
 Gate blocked

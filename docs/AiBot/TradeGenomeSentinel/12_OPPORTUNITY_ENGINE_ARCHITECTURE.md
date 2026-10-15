@@ -1065,6 +1065,9 @@ zero defects, T1 truncation and T3 forming-bar perturbation (identical records b
   POI context invalidated at 11:30 still absorbed sweeps confirmed at 11:45 and 12:00 on 2026-03-03). That is O-2 as
   approved ("the candidate seeded first survives"); a stateless module cannot see whether the survivor is open. If
   "absorb only into an open survivor" is wanted, it is an `sr-0.2` rule needing an engine-visible link.
+  **Resolved 2026-10-15 (owner): Option A.** The O-2(a) rule is kept as approved and recorded as a known limitation;
+  the 0.2 counts, the consequence and the pre-P7 measurement are in §18 "P5 close-out". (The 15 above are the
+  survivors that ended at an earlier instant; 5 more ended earlier in the same instant.)
 - **sr-0.1 is selective:** 7 SETUPs in 4 months, mostly stopped by EMA5 (stage 3: 127 expiries) and by the
   displacement and 5M-break requirements (87 `SETUP_EXPIRED`). That is lq-0.1 unchanged; whether it is too strict
   is a P7 question, not a P4 change.
@@ -1144,6 +1147,58 @@ record naming the effective record it replaces; the original is never touched.
   `conflict` when inconsistent, and counts effective verdicts only (plus `corrected` and `conflict`).
 - Tests: `tests/test_sentinel_verdict_supersede.py`.
 
+
+### P5 close-out (owner sign-off, 2026-10-15)
+
+**P5 is closed.** The owner's decisions, recorded as given:
+
+**Decision 1: the authoritative P5 review run is `p4_fbb36b5102a1`** (`eng-0.2`, sr-0.2 + bo-0.2; ledger sha256
+`232fc39cc2733df3f282a626802f0eb2d80be84d2a7e64572496760eb17f4345`, §20).
+- The owner accepts the **45 delegated review verdicts** recorded against this run: 45 reviewed, 45 `correct`, 0
+  conflicts, covering every SETUP of the run (bo 38, sr 7).
+- They are **delegated Claude reviews accepted by the owner**; the owner did not personally perform the individual
+  chart inspections. Method per record: the independent straight-line replays (bo: every one of the 437 bo candidates
+  over the development period, record for record; sr: the 7 SETUP lifecycles, 341 field checks), the viewer inspector
+  machine-checked at each SETUP instant, and by-eye inspection of chart screenshots for 13 of them (bo 6, sr 7).
+- They are independent records of this run, not copies: each names the earlier record of the same candidate as
+  provenance only.
+- The verdicts on `p4_5578c0e3c26b` (`eng-0.1`) stay unchanged as historical records: 44 `correct`, 1 `minor`
+  (`8613d627bac76a0a`, the C4 reason code). That discrepancy is resolved in `eng-0.2` (§20), and the candidate's
+  verdict on the authoritative run is `correct`.
+
+**Acceptance criterion (§10 P5).** "The owner reviews ~10 days of candidates as with facts; `minor` / `wrong` verdicts
+re-open the module spec." Met in its owner-accepted, delegated form: the reviewed SETUPs fall on 34 days, including all
+7 days with an sr SETUP (the review days the overlay suggests first); the authoritative run has no `minor` or `wrong`
+verdict, so no module spec is re-opened. Scope, stated plainly: verdicts exist for the 45 SETUP candidates only. The
+other 1,052 candidates have no individual verdict; for bo, all 437 candidates matched the independent replay, while sr
+candidates without a SETUP were not individually reviewed.
+
+**Decision 2: O-2 absorption into ended survivors (§17): Option A, a documented known limitation.** The O-2(a) rule
+(`13_…` §5.1, §17.1; lq-0.1 §1.9) and the module/engine architecture are unchanged in this phase.
+- In the authoritative run, 46 contexts are absorbed: 26 into an open survivor (the intended single context), **20
+  into a survivor that had already ended**: 15 at an earlier instant (13 `CONTEXT_INVALIDATED`, 2 themselves
+  `CONFLUENCE_ABSORBED`), 5 earlier in the same instant (4 `CONTEXT_INVALIDATED`, 1 `ZONE_INVALIDATED`).
+- **Consequence:** these 20 absorbed contexts (14 sweep, 6 POI) are **not evaluated as independent hypotheses**. The
+  absorbed candidate ends `sr.CONFLUENCE_ABSORBED` and its anchor is refused afterwards (`sr.CONTEXT_USED`), while
+  the survivor it is linked to is no longer open.
+- One survivor had reached SETUP: **`77b7bf87dd0797ea`** (SETUP 2026-05-05 14:21 UTC; `ZONE_INVALIDATED` 14:27). The
+  4H bear FVG `3fad05a13b8f243c`, first touched at 14:26, was absorbed at 14:27 after the survivor had ended in that
+  instant. That SETUP's verdict is unaffected: the absorption came after it.
+- **Before P7 reports any opportunity or performance metric:** a separate scratch analysis measures how many of the 20
+  would have reached SETUP under a candidate alternative rule, without changing the approved rule or any frozen run.
+- Alternative O-2 rules (absorb only into an open survivor; absorb only when the survivor's context was not already
+  invalidated) are future work and need a separate owner decision and a new sr version.
+
+**Verified at close (2026-10-15).** Ledger sha256: `p4_fbb36b5102a1` `232fc39c…7f4345` (equal to its summary),
+`p4_5578c0e3c26b` `bdbd888b…6fbc63`, `p4_7450d0eebdb9` `5c886295…4cbafe`. Verdict files: 45 on `p4_5578c0e3c26b`
+(44 correct, 1 minor; the 38 bo files unchanged against git, the 7 sr files unchanged since saved) and 45 on
+`p4_fbb36b5102a1` (45 correct); every candidate's verdict history resolves without a conflict. Tests: Sentinel Python
+373 passed (full suite after `eng-0.2`), PHP Sentinel 13 passed; the verdict guard passes over all 90 records.
+
+**Open after P5:** the module-level UNEVALUABLE channel and a version-independent rank tie-break (`eng` decisions,
+undesigned, not implemented); the O-2 pre-P7 measurement; the full ST-3 / BT-3 independent oracle before P7 (the P5
+replays cover bo over the whole development period but sr only for its 7 SETUP lifecycles); a tool to resolve a
+verdict `conflict`; the credential rotation. **P6 stays blocked until it is explicitly authorised.**
 ---
 
 ## 19 · sr-0.2 / bo-0.2: dealing-range correction (owner-approved Option A, 2026-10-14)
@@ -1192,3 +1247,42 @@ spurious `htf_*` item. No decision depended on it (record-only; no POI primary c
   the e4712259416a8b41 take (`add05d3e5d868630`), the 0.1 run still shows its original "premium".
 - Tests: `tests/test_sentinel_dealing_range_02.py` (16); all 347 Sentinel Python tests and the 13 PHP Sentinel tests
   pass. P5 verdicts are tied to candidate ids and runs and are not transferred (none existed at the time).
+
+---
+
+## 20 · `eng-0.2`: the C4 conflict code on held stays (owner-approved 2026-10-15)
+
+**Problem (P5 review of `8613d627bac76a0a`, run `p4_5578c0e3c26b`).** C4 (§14; `13_…` §5.2, §17.2) says a held
+candidate reports `sr.CONFLICT_CONTEXT` and no stage is evaluated. `eng-0.1` held only `advance` proposals (§16:
+"checked at each proposal"), so a held candidate whose module stayed kept the module's stage code (`sr.EMA_AGAINST`
+at 15:09/15:12 for 8613d627). The documents decide for C4; §16 described the implementation, it did not amend C4.
+
+**Change (the only core edit since the P3 freeze `b5d51c9`; `engine/engine.py`).**
+- `ENGINE_VERSION = "eng-0.2"`, so every new run gets a new run directory (§8.1 "a changed engine writes a new run
+  beside the old"); the `eng-0.1` runs are untouched.
+- While held, a module `stay` is recorded as a stay with the manifest's `conflict_code`; its levels, conditions and
+  evidence are kept. An evaluability (U) code still outranks the conflict (`13_…` §5.2 order, O-13). `end` steps pass
+  as before (terminal and expiry checks). The `advance` hold path (the `held` record) is unchanged.
+- Holds are still checked at each proposal in candidate order: a candidate that steps before its partner ends in the
+  same instant is still held at that instant (7 such instants in development).
+- Not in eng-0.2: the module-level UNEVALUABLE channel (§17) and a version-independent rank tie-break (§19). Neither
+  has an approved design; both stay open owner decisions.
+
+**Evidence: run `p4_fbb36b5102a1`** (sr-0.2 + bo-0.2, eng-0.2; ledger sha256 `232fc39cc273…`, equal to its summary),
+against `p4_5578c0e3c26b` over all 40,412 instants:
+- identical in order: 1,097 candidates, 1,978 transitions (states, phases, reasons, levels), 381 `held` records,
+  1,029 refused seeds, 0 defects; decisions (SETUP 833, WATCH 544, WAIT 39,035), the leading candidate, ranking, rank
+  keys, risk, conflicts and clusters identical at every instant;
+- stays: 1,490 → 1,529 records over 116 sr candidates; at the 1,440 instants both ledgers record a stay, levels and
+  evidence are identical and only the reason differs (92, all to `sr.CONFLICT_CONTEXT`); every candidate-instant
+  whose reason differs (1,313) is held at its step;
+- assessments: `reasons` differ at 486 instants, every one a substitution of a stage code by `sr.CONFLICT_CONTEXT`
+  (the leading WAIT reason in all 486); `versions.engine` differs everywhere, as it must.
+- Viewer: `ENGINES` accepts `eng-0.1` and `eng-0.2`; the run selector serves all three runs, the newest by default.
+  Verdicts stay with their run: the 45 P5 verdicts belong to `p4_5578c0e3c26b` and are not transferred.
+- Tests: `tests/test_sentinel_engine_c4.py` (6, fake modules), the sr E8 conflict fixture in
+  `test_sentinel_modules_p4.py` (`sr.CONFLICT_CONTEXT` is no longer listed as unreached), the P3-freeze guard pins the
+  eng-0.2 `engine.py` byte for byte, and the verdict guard validates every real verdict instead of requiring none.
+
+**Owner acceptance (2026-10-15):** `p4_fbb36b5102a1` is the authoritative P5 review run; its 45 delegated verdicts
+(all `correct`) are accepted (§18 "P5 close-out").

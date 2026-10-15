@@ -28,7 +28,8 @@ replay), P5 (the candidate overlay, the review register and superseding verdicts
    - Expect **366 passed** in about 9 minutes (0 skipped with Node, MySQL, the gated cache and both ledgers present).
    - PHP: `<Laragon PHP 8.3> artisan test tests/Unit/Sentinel tests/Unit/Console/DbPullSentinelProtectionTest.php`,
      expect 13 passed.
-6. **Viewer:** `bots	radegenome_sentineliewerun_viewer.cmd [port]` → Replay → *Opportunity candidates* →
+6. **Viewer:** `bots	radegenome_sentineliewer
+un_viewer.cmd [port]` → Replay → *Opportunity candidates* →
    **📋 Review register** (§4c).
 7. **Archive task:** stays on the office machine only.
 8. **Candidate verdicts** are files in `storage/bot-sentinel/reviews/candidates/` and travel through git. Review on
@@ -42,10 +43,23 @@ replay), P5 (the candidate overlay, the review register and superseding verdicts
   `p4_7450d0eebdb9` stay as the historical record.
 - **P5 done** (`12_…` §18): read-only candidate overlay, run selector, review register, write-once verdicts and
   explicit superseding verdicts.
-- **Next: the owner's P5 review** of about 10 days in the 0.2 run (no verdict recorded yet). **P6 is not authorised.**
-- Owner decisions still open: O-2 absorbing into ended survivors (`12_…` §17); an engine channel for module-level
-  UNEVALUABLE and a version-independent rank tie-break (both `eng-0.2`, §17 / §19); the ST-3 / BT-3 independent
-  oracle (before P7); a tool to resolve a verdict `conflict` (today: by hand); the credential rotation (§2).
+- **P5 closed (owner sign-off, 2026-10-15; `12_…` §18 "P5 close-out").** Authoritative review run `p4_fbb36b5102a1`
+  (eng-0.2); its 45 delegated verdicts (all `correct`, every SETUP) are accepted by the owner. They are Claude reviews
+  under delegation; the owner did not personally perform the chart inspections. **P6 is not authorised.**
+- **eng-0.2** (`12_…` §20, owner-approved 2026-10-15): a held candidate's stay reports the C4 conflict code; new run
+  `p4_fbb36b5102a1` (decisions, transitions, levels and ranking identical to `p4_5578c0e3c26b`; only reason codes
+  differ). The 45 P5 verdicts (38 bo correct; sr 6 correct, 1 minor on 8613d627 for exactly this code) stay with
+  `p4_5578c0e3c26b` as historical records. **Authoritative P5 run (owner-accepted 2026-10-15): `p4_fbb36b5102a1`**:
+  the 45 SETUPs were revalidated on it (independent bo/sr oracles and the viewer inspector re-run against its ledger)
+  and have independent new-run verdicts there, all `correct` (8613d627: the C4 code is now recorded).
+- **O-2 (decided 2026-10-15): Option A**, the O-2(a) rule kept and documented as a known limitation (`12_…` §18):
+  20 of 46 absorptions went into an already-ended survivor (15 earlier instant, 5 same instant), so those contexts
+  are not evaluated as independent hypotheses; one survivor had reached SETUP (77b7bf87dd0797ea). **Before P7 reports
+  metrics:** a scratch measurement of how many of the 20 would reach SETUP under an alternative rule (no rule or
+  frozen-run change). Alternative rules need a separate decision.
+- Owner decisions still open: an engine channel for module-level UNEVALUABLE and a version-independent rank tie-break
+  (both undesigned, not implemented; §17 / §19 / §20); the ST-3 / BT-3 independent oracle (before P7); a tool to
+  resolve a verdict `conflict` (today: by hand); the credential rotation (§2).
 
 **Also in this commit:** a concurrent Claude session's viewer work on the office machine, included as it was on disk
 and tested with the suite: the session / kill-zone overlay `sess-0.1` (`viewer/static/sessions.js`, parts of
@@ -67,9 +81,9 @@ Nothing here is a trade signal.
 | Observer definitions | `lq-0.2` → `lq-0.3` (Good Friday closed, `thin_market`) → `lq-0.4` (96-bar `sweep_failed` window, `sweep_unresolved`) → **`lq-0.5`** (1H/4H FVG/OB zone facts + `regime-0.2`). **Latest: `lq-0.5`** (update 2026-10-13, home machine). |
 | Snapshots (tracked in git) | See below. |
 | Replay review | lq-0.2 review: `08_…`, visual plus automated. lq-0.4 review: `09_…`, automated only. **lq-0.5 review: `10_…`, visual (headless-Chrome screenshots) plus independent re-derivation, by Claude under owner delegation.** |
-| Phase 2 | Architecture approved; P1 specs approved; **P2–P5 built**, sr-0.2 / bo-0.2 current (2026-10-14, office). Owner's P5 review pending; P6 not authorised. |
+| Phase 2 | Architecture approved; P1 specs approved; **P2–P5 built**, sr-0.2 / bo-0.2 on eng-0.2 current. **P5 closed (owner sign-off 2026-10-15)** on run `p4_fbb36b5102a1`; P6 not authorised. |
 | **Phase 1 exit** | **PASS (owner-delegated, 2026-10-13)** — `10_OBSERVER_REPLAY_REVIEW_LQ05.md`. O-3 → `regime-0.2`; 1.6 → built. Re-open by saving a `minor`/`wrong` verdict in `viewer lq-0.5`. |
-| Tests | **366** Python tests pass (`bots/tradegenome_sentinel/tests`, 2026-10-14, ≈ 9 min). 13 PHP tests pass (`tests/Unit/Sentinel`, `tests/Unit/Console/DbPullSentinelProtectionTest.php`). |
+| Tests | **373** Python tests pass (`bots/tradegenome_sentinel/tests`, 2026-10-15, ≈ 10 min). 13 PHP tests pass (`tests/Unit/Sentinel`, `tests/Unit/Console/DbPullSentinelProtectionTest.php`). |
 
 Snapshots, all in `storage/bot-sentinel/observer/`:
 
@@ -189,8 +203,8 @@ replay from any clicked candle — canonical: `11_LIVE_VIEWER.md`; verification:
 
 ## 4c · Candidate review (P5)
 
-Replay → *Opportunity candidates* panel: the run selector (`p4_5578c0e3c26b` sr-0.2 + bo-0.2 by default;
-`p4_7450d0eebdb9` sr-0.1 + bo-0.1 historical), **📋 Review register** (every candidate with its verdict, counts and
+Replay → *Opportunity candidates* panel: the run selector (`p4_fbb36b5102a1` eng-0.2, the authoritative P5 run, by
+default; `p4_5578c0e3c26b` eng-0.1 sr-0.2 + bo-0.2 and `p4_7450d0eebdb9` sr-0.1 + bo-0.1, historical), **📋 Review register** (every candidate with its verdict, counts and
 filters; a row opens the candidate in Replay), and the *Candidate inspector* (ledger records, levels, risk view,
 evidence, verdict). A verdict (`correct` / `minor` / `wrong`) is write-once per candidate and run; a correction is
 *Supersede verdict…* (a new confirmed record with a required reason; the original is kept). `minor` / `wrong` flag
@@ -253,6 +267,12 @@ Next: Phase 2.1, the first-round candidate library (master plan §Phase 2).
 - 2026-10-14 (office): **superseding verdicts** (owner-approved): ordinary saves stay write-once; a correction is an
   explicit, confirmed, reasoned superseding record (`supersedes`, `supersede_reason`); originals are never touched;
   inconsistent histories show as `conflict`. Record: `12_…` §18. Sentinel Python 366 passed, PHP 13 passed.
+- 2026-10-15 (home): **P5 review and close-out.** Delegated review of every SETUP of `p4_5578c0e3c26b` (bo 38 correct;
+  sr 6 correct, 1 minor for the C4 reason code). **eng-0.2** (owner-approved) records the C4 conflict code on held
+  stays; run `p4_fbb36b5102a1` differs from the eng-0.1 run in reason codes only (`12_…` §20). The 45 SETUPs were
+  revalidated there and have 45 `correct` verdicts. **Owner sign-off:** that run is authoritative and P5 is closed;
+  O-2 kept as a documented limitation (Option A). Record: `12_…` §18 "P5 close-out". Sentinel Python 373 passed,
+  PHP 13 passed.
 
 **Office machine:** see §0.
 
@@ -273,7 +293,7 @@ Next: Phase 2.1, the first-round candidate library (master plan §Phase 2).
 | `01_DEFINITIONS_LQ_0_5.md` | lq-0.5: zones (FVG/OB/POI) and `regime-0.2` |
 | `10_OBSERVER_REPLAY_REVIEW_LQ05.md` | lq-0.5 review and the Phase 1 exit verdict (PASS) |
 | `11_LIVE_VIEWER.md` | Live market view (read-only CoinDCX poll) + Replay from any candle; feed states, start command |
-| `12_OPPORTUNITY_ENGINE_ARCHITECTURE.md` | Phase 2 design, approved (U1–U9 §11.2; amendments §14); P2 record §15; P3 record §16; P4 record §17; P5 record §18; **sr-0.2 / bo-0.2 §19** |
+| `12_OPPORTUNITY_ENGINE_ARCHITECTURE.md` | Phase 2 design, approved (U1–U9 §11.2; amendments §14); P2 record §15; P3 record §16; P4 record §17; P5 record and close-out §18; **sr-0.2 / bo-0.2 §19; eng-0.2 §20** |
 | `13_MODULE_SWEEP_RECLAIM_SR_0_1.md` | Approved spec: `sweep_reclaim` sr-0.1 = lq-0.1 §1.9–2.7 restated as a module; decision record §17 (implemented in P4: `modules/sweep_reclaim/`) |
 | `14_MODULE_BREAKOUT_RETEST_BO_0_1.md` | Approved spec: `breakout_retest` bo-0.1 (continuation after a `run`); decision record §17 (implemented in P4: `modules/breakout_retest/`) |
 | `OVERNIGHT_COMPLETION_REPORT.md` | 2026-10-13 overnight verification of the live/replay viewer (tests, browser runs, fixes) |
