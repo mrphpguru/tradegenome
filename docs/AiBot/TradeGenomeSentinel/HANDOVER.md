@@ -1,40 +1,54 @@
-# TradeGenome Sentinel — Handover (office → home), 2026-10-14
+# TradeGenome Sentinel — Handover (home → office), 2026-10-15
 
 Read this first on whichever machine picks up the work. Claude's memory is per-machine and does **not** travel, so
 every binding decision is restated in §2. The canonical detail lives in the numbered docs in this folder.
-(Earlier versions: 2026-10-13 office → home; 2026-10-14 morning home → office.)
+(Earlier versions: 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home.)
 
-## 0 · Home machine — do this after pulling (2026-10-14 evening)
+## 0 · Office machine — do this after pulling (2026-10-15)
 
-Everything done on the office machine on 2026-10-14 is in one commit on `main`: P4 (the two real modules and the
-replay), P5 (the candidate overlay, the review register and superseding verdicts) and the dealing-range correction
-(sr-0.2 / bo-0.2). Home path: `D:\…` (change the `sys.path.insert(...)` path in each command).
+Done on the home machine on 2026-10-15, in four commits on `main` (`53bcd74`, `34c1cc7`, `2df5804`, `69ae401`):
+the P5 candidate review, the **eng-0.2** engine change (`12_…` §20), the new authoritative run
+**`p4_fbb36b5102a1`**, the review history (90 verdict files: 45 on each run) and the
+**P5 close-out** with the owner's decisions (`12_…` §18 "P5 close-out"). **P5 is closed; P6 is not authorised.**
+Office path: `E:\…` (change the `sys.path.insert(...)` path in each command).
 
-1. **Pull:** `git pull` on `main`.
-2. **Python:** the existing `bots\.venv` (Python 3.14). Nothing new to install: P4 / P5 use the standard library only.
-   Node is needed for the viewer JS tests (they skip without it).
-3. **MySQL:** nothing to load. The lq-0.5 snapshot rows are already loaded at home; no migration or schema change.
-4. **Rebuild the P4 ledgers** (gitignored, 43 MB each; only their `summary.json` is in git). The viewer's candidate
-   overlay and review register need them. About 15 minutes each:
+1. **Pull:** `git pull` on `main` (expect a fast-forward to `69ae401` or later). Stop any running viewer first.
+2. **Python / Node / MySQL:** nothing new to install, load or migrate (`bots\.venv`, Python 3.14, standard library).
+3. **Build the authoritative ledger** (gitignored, 43 MB; only `summary.json` is in git), about 15 minutes:
    ```
-   bots\.venv\Scripts\python.exe -I -u -c "import sys, runpy; sys.path.insert(0, r'D:/…/tradegenome'); sys.argv=['replay','--modules','0.2']; runpy.run_module('bots.tradegenome_sentinel.research.replay', run_name='__main__')"
+   bots\.venv\Scripts\python.exe -I -u -c "import sys, runpy; sys.path.insert(0, r'E:/…/tradegenome'); sys.argv=['replay']; runpy.run_module('bots.tradegenome_sentinel.research.replay', run_name='__main__')"
    ```
-   It writes `storage/bot-sentinel/research/p4_5578c0e3c26b/`. Optional, the historical run: the same with
-   `'--modules','0.1'` → `p4_7450d0eebdb9/`. Then restore the committed summaries (the rebuild rewrites them; only the
-   `seconds` field differs): `git checkout -- storage/bot-sentinel/research`. The ledgers must hash to
-   `bdbd888bf0e77d0d…` (0.2) and `5c886295d56ecc9f…` (0.1); the viewer checks each ledger against its summary and
-   refuses one that differs, which would mean the home data or `tzdata` differ from the office.
+   With the eng-0.2 code the default (sr-0.2 + bo-0.2, development period) writes
+   `storage/bot-sentinel/research/p4_fbb36b5102a1/`. Its ledger must hash to
+   **`232fc39cc2733df3f282a626802f0eb2d80be84d2a7e64572496760eb17f4345`**. Then restore the committed summary (the
+   rebuild rewrites it; only `seconds` differs): `git checkout -- storage/bot-sentinel/research/p4_fbb36b5102a1/summary.json`.
+4. **The two eng-0.1 ledgers** (`p4_5578c0e3c26b` → `bdbd888bf0e77d0d…`, `p4_7450d0eebdb9` → `5c886295d56ecc9f…`) are
+   historical. The office built them on 2026-10-14, so they should still be on disk: check their hashes and **do not
+   delete them**. The current code cannot rebuild them (eng-0.2 writes a different run directory). Only if one is
+   missing: `git checkout 53bcd74 -- bots/tradegenome_sentinel/engine/engine.py`, run the command of step 3 with
+   `'--modules','0.2'` (→ `p4_5578c0e3c26b`) or `'--modules','0.1'` (→ `p4_7450d0eebdb9`), then
+   `git checkout HEAD -- bots/tradegenome_sentinel/engine/engine.py` and `git checkout -- storage/bot-sentinel/research`,
+   and `git status` must be clean.
 5. **Verify:** `bots\.venv\Scripts\python.exe -m pytest bots/tradegenome_sentinel/tests -q -p no:cacheprovider`.
-   - Expect **366 passed** in about 9 minutes (0 skipped with Node, MySQL, the gated cache and both ledgers present).
+   - Expect **373 passed** in about 10 minutes with Node, MySQL, the gated cache and the ledgers present.
    - PHP: `<Laragon PHP 8.3> artisan test tests/Unit/Sentinel tests/Unit/Console/DbPullSentinelProtectionTest.php`,
      expect 13 passed.
-6. **Viewer:** `bots	radegenome_sentineliewer
-un_viewer.cmd [port]` → Replay → *Opportunity candidates* →
-   **📋 Review register** (§4c).
+   - `test_every_real_verdict_is_a_valid_record_of_a_real_run_…` checks all 90 verdict files against the run
+     summaries; `test_zero_core_edits_since_the_p3_freeze_except_the_pinned_eng_0_2_engine` pins the eng-0.2 core.
+6. **Viewer:** restart it (old processes still read only eng-0.1):
+   `bots\tradegenome_sentinel\viewer\run_viewer.cmd [port]` → Replay → *Opportunity candidates*. The run selector
+   defaults to the newest summary, which is `p4_fbb36b5102a1` after step 3; **📋 Review register** shows 45 reviewed,
+   45 correct. The eng-0.1 runs stay selectable (`p4_5578c0e3c26b`: 44 correct, 1 minor, historical). Live mode as
+   before (`?mode=live`).
 7. **Archive task:** stays on the office machine only.
 8. **Candidate verdicts** are files in `storage/bot-sentinel/reviews/candidates/` and travel through git. Review on
    one machine at a time and commit before switching; two machines recording a first verdict for the same candidate
-   would collide in git (deterministic file names), never silently.
+   would collide in git (deterministic file names), never silently. New verdicts belong on `p4_fbb36b5102a1`.
+
+**Next (owner):** P6 (simulator + costs + plan + metrics, development only) **only on explicit authorisation**. Open
+and undesigned: the module-level UNEVALUABLE channel and a version-independent rank tie-break. Before P7 reports any
+metric: the O-2 scratch measurement (20 absorptions into ended survivors, `12_…` §18) and the full ST-3 / BT-3
+independent oracle. Also open: a verdict-`conflict` resolution tool and the credential rotation (§2).
 
 **Where the work stands:**
 - **P4 done** (`12_…` §17): `sweep_reclaim` and `breakout_retest` through the frozen P3 engine, zero core edits.
