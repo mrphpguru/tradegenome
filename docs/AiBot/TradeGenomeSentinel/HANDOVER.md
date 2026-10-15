@@ -1,8 +1,61 @@
-# TradeGenome Sentinel — Handover (home → office), 2026-10-15
+# TradeGenome Sentinel — Handover (office → home), 2026-10-15 evening
 
 Read this first on whichever machine picks up the work. Claude's memory is per-machine and does **not** travel, so
 every binding decision is restated in §2. The canonical detail lives in the numbered docs in this folder.
-(Earlier versions: 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home.)
+(Earlier versions: 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home; 2026-10-15 morning home → office.)
+
+## 000 · Home machine — do this after pulling (office → home, 2026-10-15 evening)
+
+1. **Pull:** `git pull` on `main`. Stop any running viewer first.
+2. **Nothing to rebuild, install, load or migrate.**
+   - The P6 run folder `storage/bot-sentinel/research/p6_682c7a465b785170/` is tracked in git (about 4 MB).
+   - The P4 ledger `p4_fbb36b5102a1` is the one home built on 2026-10-15; its sha256 must be `232fc39c…7f4345`.
+     `tests/test_sentinel_sim_p6_real.py` uses it and is skipped without it.
+3. **Verify:** `bots\.venv\Scripts\python.exe -m pytest bots/tradegenome_sentinel/tests -q -p no:cacheprovider`.
+   - Expect **461 passed** (373 + 75 P6 + 13 "nearby").
+   - PHP: 13 passed.
+4. **Also in this commit:** a concurrent office session's viewer work, included as it was on disk and tested with the
+   suite. It is "facts near price": `viewer/static/nearby.js`, `tests/test_sentinel_viewer_nearby.py` (13 tests),
+   parts of `viewer/server.py`, `app.js` and `index.html`, and `11_LIVE_VIEWER.md`. Plus the Coach's own scheduled
+   state (`storage/bot-coach/`).
+5. **Open for the owner:** the SIM-OW-1 chart spot-check (`17_P6_SIM_OW_1_REVIEW_SHEET.md`). Fill the owner rows on
+   one machine only, and commit before switching.
+
+## 00 · P6 status (office, 2026-10-15, afternoon) — read before §0
+
+**P6 `sim-0.1` is implemented and run. It is NOT closed and NOT owner-accepted.** P7 is not started.
+
+- **Spec:** `15_P6_SIMULATION_SPEC_SIM_0_1.md`. It was approved by the owner on 2026-10-15 (all G-1 … G-29); the
+  decision record is §17 and the implementation record is §18. The readiness review is `16_P6_READINESS_REVIEW.md`.
+- **Run:** `storage/bot-sentinel/research/p6_682c7a465b785170/`, plan hash `682c7a465b785170`, 641 records.
+  - `sim.jsonl` `5f51a893…21d6c`, `metrics.json` `113c07f7…cd2024`.
+  - Write-once: a re-run into the folder is refused.
+  - Input `p4_fbb36b5102a1` (`232fc39c…`) was verified. All 129 frozen P4/P5 files (ledgers, summaries, snapshot,
+    verdicts and reviews) were identical before and after.
+- **Code (new, uncommitted):** `research/{simulate,plan,metrics,p6}.py`, `tests/p6_oracle.py`,
+  `tests/test_sentinel_sim_p6.py` (61 tests) and `tests/test_sentinel_sim_p6_real.py` (14 tests). Nothing in
+  `engine/`, `context/`, `instrument/` or `modules/` changed.
+- **Automated tests, as reported:**
+  - Sentinel Python **461 passed**: the 373 baseline, 75 new P6 tests, and 13 tests from a concurrent session's
+    uncommitted viewer work (`test_sentinel_viewer_nearby.py`).
+  - PHP **13 passed**.
+  - The independent simulator oracle (SIM-OR-1) agrees record for record over all 5 variants and 5 books.
+- **SIM-OW-1, the owner chart spot-check: PENDING owner review.**
+  - Sheet: `17_P6_SIM_OW_1_REVIEW_SHEET.md`. Five trades are prepared, with blank owner rows.
+  - Claude's data-level re-walk of the raw cache agrees on all five. It is not a chart observation.
+- **The results are provisional:** "development · provisional · not evidence".
+  - The run has 45 SETUPs: 7 sr (6 trades) and 38 bo (32 trades). That is below lq-0.1 §5's 50-development-trade
+    requirement, so under that rule both modules are inconclusive whatever the outcomes. **No promotion.**
+- **Mandatory gates before P7:**
+  - (1) the owner's SIM-OW-1 review and the P6 close;
+  - (2) the O-2 scratch measurement (`12_…` §18);
+  - (3) the full ST-3 / BT-3 independent module oracle.
+- **Outstanding:**
+  - the sweep-only (sr) and run-only (bo) baselines need their own spec (G-24);
+  - module-parameter S rows (G-25);
+  - before P8: `eng-0.3` (G-1) and the module-level UNEVALUABLE channel.
+- **Unchanged rules:** no live execution, orders or broker connection. No validation or holdout access: P6 read only
+  development minutes. No commits or pushes without the owner.
 
 ## 0 · Office machine — do this after pulling (2026-10-15)
 
@@ -95,9 +148,9 @@ Nothing here is a trade signal.
 | Observer definitions | `lq-0.2` → `lq-0.3` (Good Friday closed, `thin_market`) → `lq-0.4` (96-bar `sweep_failed` window, `sweep_unresolved`) → **`lq-0.5`** (1H/4H FVG/OB zone facts + `regime-0.2`). **Latest: `lq-0.5`** (update 2026-10-13, home machine). |
 | Snapshots (tracked in git) | See below. |
 | Replay review | lq-0.2 review: `08_…`, visual plus automated. lq-0.4 review: `09_…`, automated only. **lq-0.5 review: `10_…`, visual (headless-Chrome screenshots) plus independent re-derivation, by Claude under owner delegation.** |
-| Phase 2 | Architecture approved; P1 specs approved; **P2–P5 built**, sr-0.2 / bo-0.2 on eng-0.2 current. **P5 closed (owner sign-off 2026-10-15)** on run `p4_fbb36b5102a1`; P6 not authorised. |
+| Phase 2 | Architecture approved; P1 specs approved; **P2–P5 built**, sr-0.2 / bo-0.2 on eng-0.2 current. **P5 closed (owner sign-off 2026-10-15)** on run `p4_fbb36b5102a1`. **P6 `sim-0.1` built and run (`p6_682c7a465b785170`, 2026-10-15); not closed: SIM-OW-1 pending owner review** (§00). P7 not started. |
 | **Phase 1 exit** | **PASS (owner-delegated, 2026-10-13)** — `10_OBSERVER_REPLAY_REVIEW_LQ05.md`. O-3 → `regime-0.2`; 1.6 → built. Re-open by saving a `minor`/`wrong` verdict in `viewer lq-0.5`. |
-| Tests | **373** Python tests pass (`bots/tradegenome_sentinel/tests`, 2026-10-15, ≈ 10 min). 13 PHP tests pass (`tests/Unit/Sentinel`, `tests/Unit/Console/DbPullSentinelProtectionTest.php`). |
+| Tests | **461** Python tests pass on the office machine (2026-10-15 afternoon, ≈ 10 min): 373 + 75 P6 + 13 from uncommitted concurrent viewer work. With only committed code plus P6 expect 448. 13 PHP tests pass (`tests/Unit/Sentinel`, `tests/Unit/Console/DbPullSentinelProtectionTest.php`). |
 
 Snapshots, all in `storage/bot-sentinel/observer/`:
 
@@ -154,8 +207,11 @@ Snapshots, all in `storage/bot-sentinel/observer/`:
   - **P3 authorised (2026-10-14):** the engine core, proven with fake modules.
   - **P4 authorised (owner, 2026-10-14, "go ahead with P4") and built:** `modules/` + `research/` replay. Record:
     `12_…` §17.
-  - **P5 authorised (owner, 2026-10-14) and built:** the read-only candidate overlay. Record: `12_…` §18. **P6 and
-    later are not authorised.**
+  - **P5 authorised (owner, 2026-10-14) and built:** the read-only candidate overlay. Record: `12_…` §18. Closed
+    2026-10-15.
+  - **P6 authorised (owner, 2026-10-15; all G-1 … G-29 approved) and built:** `sim-0.1`, run `p6_682c7a465b785170`.
+    Record: `15_…` §17–§18. **Not closed:** SIM-OW-1 is pending owner review (`17_…`). **P7 and later are not
+    authorised.** O-2 and ST-3 / BT-3 are mandatory before P7.
 - **Credentials (still open):** `DB_PULL_REMOTE_DB_PASS` and four other secrets are in commit `cad0c9e` (`.env.bak-2026-08-05`) on private GitHub. A rotation plan was proposed but **not approved or executed**.
 
 ## 3 · Set up a machine from scratch
@@ -310,5 +366,8 @@ Next: Phase 2.1, the first-round candidate library (master plan §Phase 2).
 | `12_OPPORTUNITY_ENGINE_ARCHITECTURE.md` | Phase 2 design, approved (U1–U9 §11.2; amendments §14); P2 record §15; P3 record §16; P4 record §17; P5 record and close-out §18; **sr-0.2 / bo-0.2 §19; eng-0.2 §20** |
 | `13_MODULE_SWEEP_RECLAIM_SR_0_1.md` | Approved spec: `sweep_reclaim` sr-0.1 = lq-0.1 §1.9–2.7 restated as a module; decision record §17 (implemented in P4: `modules/sweep_reclaim/`) |
 | `14_MODULE_BREAKOUT_RETEST_BO_0_1.md` | Approved spec: `breakout_retest` bo-0.1 (continuation after a `run`); decision record §17 (implemented in P4: `modules/breakout_retest/`) |
+| `15_P6_SIMULATION_SPEC_SIM_0_1.md` | P6 `sim-0.1` spec, approved 2026-10-15; decision record §17; implementation record §18 |
+| `16_P6_READINESS_REVIEW.md` | P6 readiness review and go/no-go (GO after the owner's approval) |
+| `17_P6_SIM_OW_1_REVIEW_SHEET.md` | SIM-OW-1 chart spot-check sheet: five trades, pending owner review |
 | `OVERNIGHT_COMPLETION_REPORT.md` | 2026-10-13 overnight verification of the live/replay viewer (tests, browser runs, fixes) |
 | `todo.md` | The owner's own list |

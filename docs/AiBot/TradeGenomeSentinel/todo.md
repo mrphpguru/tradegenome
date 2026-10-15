@@ -2,7 +2,7 @@ TradeGenome Sentinel — Master To-Do List
 Product roadmap · CoinDCX XAU-USDT first · Strategy-discovery architecture · Read-only until separately authorized
 The objective is to build a working AI scalping analyst, not spend months writing specifications and not build a bot locked to liquidity, EMA, or any other single strategy.
 This checklist separates what we have already built, what is blocked, what comes next, and what is required for a usable product. It also preserves the most important architectural boundary: the existing Senior EMA Coach stays frozen and independent.
-Status update — 2026-10-15 (added by Claude; the checklist below is the owner's original list, left as written)
+Status update — 2026-10-15, updated in the afternoon for P6 (added by Claude; the checklist below is the owner's original list, left as written)
 - Phase 0 (data gate): PASS on lq-0.2 … lq-0.5 (`02_3_STAGE2_GATE_PASS.md`).
 - Phase 1 (Market Observer): exit PASS, owner-delegated, 2026-10-13 (`10_OBSERVER_REPLAY_REVIEW_LQ05.md`).
 - Phase 2 (Opportunity Researcher) = architecture `12_OPPORTUNITY_ENGINE_ARCHITECTURE.md` P1–P11:
@@ -10,9 +10,22 @@ Status update — 2026-10-15 (added by Claude; the checklist below is the owner'
   - [x] P4 both modules on gated data (current: sr-0.2 + bo-0.2 on eng-0.2)
   - [x] P5 candidate review — CLOSED 2026-10-15 by owner sign-off: authoritative run `p4_fbb36b5102a1`, 45 delegated
     verdicts accepted (all correct); O-2 kept as a documented limitation (`12_…` §18 "P5 close-out")
-  - [ ] P6 simulator + costs + plan + metrics (development only) — NEXT, blocked until explicitly authorised
-  - [ ] Before P7 metrics: O-2 scratch measurement; full ST-3 / BT-3 independent oracle
-  - Open, undesigned: module-level UNEVALUABLE channel; version-independent rank tie-break
+  - [~] P6 simulator + costs + plan + metrics (development only). **Built and run 2026-10-15, NOT closed.**
+    - Spec: `15_P6_SIMULATION_SPEC_SIM_0_1.md`. Owner-approved (§17); implementation record §18.
+    - Run: `p6_682c7a465b785170`, plan hash `682c7a465b785170`.
+    - Automated: Sentinel Python 461 passed (incl. 75 P6 tests; the independent simulator oracle agrees record for
+      record); PHP 13 passed.
+    - [ ] **SIM-OW-1, the owner chart spot-check: pending owner review** (`17_P6_SIM_OW_1_REVIEW_SHEET.md`; 5 trades;
+      Claude's data-level re-walk agrees, which is not a chart observation).
+    - Results are provisional ("development · provisional · not evidence"). 45 SETUPs (sr 7 / 6 trades, bo 38 / 32
+      trades) is below lq-0.1 §5's 50-development-trade requirement, so under that rule both modules are inconclusive.
+      **No promotion.**
+  - [ ] **Mandatory before P7:** the P6 close (after SIM-OW-1); the O-2 scratch measurement; the full ST-3 / BT-3
+    independent module oracle
+  - [ ] Sweep-only (sr) and run-only (bo) baseline specification (P6 G-24): outstanding, before P7
+  - Open, undesigned: module-level UNEVALUABLE channel (required before P8); version-independent rank tie-break;
+    `eng-0.3` re-assessment before P8 (P6 G-1)
+  - Unchanged: no live execution, no broker connection, no validation or holdout access, no commits without the owner
 
 Current project status
 Data foundation

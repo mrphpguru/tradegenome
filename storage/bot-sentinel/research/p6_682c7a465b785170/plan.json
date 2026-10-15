@@ -1,0 +1,260 @@
+{
+ "books": [
+  "book:sweep_reclaim",
+  "book:breakout_retest",
+  "book:combined",
+  "baseline:mirror:sweep_reclaim",
+  "baseline:mirror:breakout_retest"
+ ],
+ "costs": {
+  "fee_models": [
+   {
+    "rate": "0.0001",
+    "status": "confirmed",
+    "version": "coindcx-fee-1"
+   },
+   {
+    "rate": "0.000118",
+    "status": "unconfirmed",
+    "version": "coindcx-fee-gst-1"
+   }
+  ],
+  "fee_price_basis": "model fill price before slippage (G-17)",
+  "slippage_rows": [
+   "0.00",
+   "0.10",
+   "0.25",
+   "0.50"
+  ],
+  "slippage_unit": "points per market fill",
+  "unknown": {
+   "contract_multiplier": null,
+   "funding": null,
+   "spread": null
+  }
+ },
+ "decision_delay_seconds": 20,
+ "inputs": {
+  "calendar": "lq-0.5",
+  "dataset_id": "0c6c9a4616ea",
+  "engine": "eng-0.2",
+  "facts_sha256": "dcd2bbfc5e78e8bf7eacbb9d4dcf0f1f0d81aef781df40f82876b6413dabb996",
+  "gated_cache_identity": {
+   "definition": "lq-0.5",
+   "history_cut_reason": "owner decision 2026-10-13: unexplained January open-price discrepancies; no data, state, level or POI before this instant is used",
+   "history_start_utc": "2026-01-19T12:00:00+00:00",
+   "lq02_dataset_id": "0c6c9a4616ea",
+   "periods": {
+    "development": [
+     "2026-02-19T00:00:00+05:30",
+     "2026-06-24T00:00:00+05:30"
+    ],
+    "holdout": [
+     "2026-08-17T00:00:00+05:30",
+     "end of data"
+    ],
+    "validation": [
+     "2026-06-24T00:00:00+05:30",
+     "2026-08-17T00:00:00+05:30"
+    ],
+    "warm-up": [
+     "2026-01-19T12:00:00+00:00",
+     "2026-02-19T00:00:00+05:30"
+    ]
+   },
+   "periods_amendment": "D1-2026-10-13",
+   "periods_id": "ef5d6df58cda",
+   "session_calendar": {
+    "closed_trading_days": {
+     "2026-04-03": "thin_market"
+    },
+    "daily_break": "Mon-Thu 17:00 -> 18:00",
+    "tzdata": "2026.5",
+    "weekend": "Fri 17:00 -> Sun 18:00",
+    "zone": "America/New_York"
+   },
+   "source_dataset_id": "fc03190649f0",
+   "source_files": [
+    {
+     "name": "xau_usdt_1m.json",
+     "sha256": "58fa3a120a90eb09876dad650e83352fad5292c40372b86e55e39547dad59670",
+     "size": 43534706
+    },
+    {
+     "name": "xau_usdt_15m.json",
+     "sha256": "3ed70e26ec12fe0948b055a59a4bbb415e653e9729dd7b0e968e4aa434d5ba9b",
+     "size": 2931729
+    }
+   ],
+   "sweep_failed_window_15m": 96
+  },
+  "ledger_run": "p4_fbb36b5102a1",
+  "ledger_sha256": "232fc39cc2733df3f282a626802f0eb2d80be84d2a7e64572496760eb17f4345",
+  "modules": {
+   "breakout_retest@bo-0.2": "a3a5f0c1973dbcf1",
+   "sweep_reclaim@sr-0.2": "e1d1ace3149f3a95"
+  },
+  "periods_id": "ef5d6df58cda",
+  "snapshot": "storage/bot-sentinel/observer/0c6c9a4616ea/snapshot_lq-0.5_regime-0.2_dcd2bbfc5e78.json",
+  "summary_identity": "1918e1724d9ffe353fc753ca022c27f145441b92e66a1cb9c3c2c51fe977e49d",
+  "tzdata": "2026.5"
+ },
+ "instrument": {
+  "contract_multiplier": null,
+  "instrument_id": "coindcx:B-XAU_USDT",
+  "multiplier_verified": false,
+  "spec_version": "coindcx-xau-1",
+  "tick_size": "0.01"
+ },
+ "metrics": {
+  "bootstrap": {
+   "B": 10000,
+   "bounds": "sorted means at floor(0.05*B) and ceil(0.95*B)-1",
+   "method": "percentile",
+   "rng": "random.Random(int(sha256(f'{seed}|{book}|{fee_model}|{slippage}')[:16], 16))",
+   "seed": 20261015,
+   "unit": "closed trade, iid, with replacement",
+   "variants": [
+    "base"
+   ]
+  },
+  "decimal_context": {
+   "prec": 28,
+   "rounding": "ROUND_HALF_EVEN"
+  },
+  "display": "truncated to 2 dp, never rounded",
+  "profit_factor_basis": "R (points also reported) (G-21)",
+  "slices": [
+   "direction",
+   "subperiod",
+   "setup_class",
+   "h4_state",
+   "context_type",
+   "anchor_tf",
+   "target_tf"
+  ],
+  "subperiods_ist": [
+   [
+    "SP1",
+    "2026-02-19",
+    "2026-03-24"
+   ],
+   [
+    "SP2",
+    "2026-03-24",
+    "2026-05-09"
+   ],
+   [
+    "SP3",
+    "2026-05-09",
+    "2026-06-24"
+   ]
+  ]
+ },
+ "period": {
+  "from": "2026-02-18T18:30:00+00:00",
+  "name": "development",
+  "to": "2026-06-23T18:30:00+00:00"
+ },
+ "requirements": [
+  "SIM-IN-1",
+  "SIM-IN-2",
+  "SIM-IN-3",
+  "SIM-EL-1",
+  "SIM-EL-2",
+  "SIM-BK-1",
+  "SIM-BK-2",
+  "SIM-BK-3",
+  "SIM-BK-4",
+  "SIM-BK-5",
+  "SIM-BK-6",
+  "SIM-EN-1",
+  "SIM-EN-2",
+  "SIM-EN-3",
+  "SIM-EN-4",
+  "SIM-EN-5",
+  "SIM-EN-6",
+  "SIM-PX-1",
+  "SIM-PX-2",
+  "SIM-PX-3",
+  "SIM-PX-4",
+  "SIM-PX-5",
+  "SIM-PX-6",
+  "SIM-PX-7",
+  "SIM-PX-8",
+  "SIM-PX-9",
+  "SIM-CO-1",
+  "SIM-CO-2",
+  "SIM-CO-3",
+  "SIM-CO-4",
+  "SIM-CO-5",
+  "SIM-ME-1",
+  "SIM-ME-2",
+  "SIM-ME-3",
+  "SIM-ME-4",
+  "SIM-ME-5",
+  "SIM-ME-6",
+  "SIM-ME-7",
+  "SIM-ME-8",
+  "SIM-ME-9",
+  "SIM-ME-10",
+  "SIM-DT-1",
+  "SIM-DT-2",
+  "SIM-DT-3",
+  "SIM-DT-4",
+  "SIM-DT-5",
+  "SIM-DT-6",
+  "SIM-OR-1",
+  "SIM-OR-2",
+  "SIM-OW-1",
+  "SIM-OW-2"
+ ],
+ "risk_policy": {
+  "daily_stop_basis": "gross R, inclusive (G-5)",
+  "daily_stop_r": "-3",
+  "max_entries_per_day": 4,
+  "max_hold_minutes": 180,
+  "min_room": "10.00",
+  "min_rr": "1.5",
+  "stop_sanity_atr": [
+   "15M",
+   "0.25"
+  ],
+  "version": "xau-lq01-1"
+ },
+ "sim_version": "sim-0.1",
+ "spec": "docs/AiBot/TradeGenomeSentinel/15_P6_SIMULATION_SPEC_SIM_0_1.md (approved 2026-10-15, §17)",
+ "status": "development · provisional · not evidence",
+ "variants": [
+  {
+   "id": "base",
+   "limits": true,
+   "max_hold_bars": 180,
+   "trade_through": "0"
+  },
+  {
+   "id": "S:max_hold_90",
+   "limits": true,
+   "max_hold_bars": 90,
+   "trade_through": "0"
+  },
+  {
+   "id": "S:max_hold_240",
+   "limits": true,
+   "max_hold_bars": 240,
+   "trade_through": "0"
+  },
+  {
+   "id": "S:trade_through_0.10",
+   "limits": true,
+   "max_hold_bars": 180,
+   "trade_through": "0.10"
+  },
+  {
+   "id": "S:no_limits",
+   "limits": false,
+   "max_hold_bars": 180,
+   "trade_through": "0"
+  }
+ ]
+}

@@ -11,9 +11,11 @@ function addTf(label) {
 }
 const DEFAULT_DERIVED = ["30M"];
 const S = { meta: null, day: null, tf: "15M", asOf: 0, lines: [], timer: null, sel: null,
-  mode: "replay", liveTimer: null, pick: null, liveFit: false };
+  mode: "replay", liveTimer: null, pick: null, liveFit: false, loc: null };
 
 const $ = (id) => document.getElementById(id);
+// A viewer started before nearby.js existed does not serve it: the facts table then says so instead of breaking the page.
+const NB = typeof Nearby !== "undefined";
 const fmt = (sec) => new Date((sec + IST) * 1000).toISOString().slice(0, 16).replace("T", " ") + " IST";
 const ts = (iso) => Math.floor(Date.parse(iso) / 1000);
 
@@ -115,21 +117,18 @@ function render() {
       color: "rgba(148,163,184,0.45)", wickColor: "rgba(148,163,184,0.8)", borderColor: "#c9d6e8" });
     vols.push(fb.v == null ? { time: fb.t + IST } : { time: fb.t + IST, value: +fb.v, color: "rgba(148,163,184,0.35)" });
   }
+  const loc = locTarget();
+  const locBar = loc && loc.tf === S.tf ? shown.find((b) => b.t === loc.t) : null;
+  if (locBar) Object.assign(data.find((d) => d.time === locBar.t + IST), { color: "#60a5fa", wickColor: "#bfdbfe", borderColor: "#ffffff" });
   candles.setData(data);
   volume.setData(vols);
   S.drawn = data.map((d) => ({ t: d.time - IST }));
   for (const l of S.lines) candles.removePriceLine(l);
   S.lines = [];
-  const last = shown.length ? +shown[shown.length - 1].c : null;
-  // Facts confirmed by asOf that are still relevant: active / pooled-pool, or changed in the last 2 hours.
-  const rel = S.day.facts.map((f) => ({ f, st: stateAt(f, S.asOf) })).filter(({ f, st }) => {
-    if (st === "pending" || st === "pooled" || st === "expired" || st === "unknown") return false;
-    if (st === "active" || st === "touched") return true;
-    const lastEv = f.events.filter((e) => ts(e.at) <= S.asOf).pop();
-    return lastEv && S.asOf - ts(lastEv.at) <= 7200;
-  });
-  rel.sort((a, b) => Math.abs(+a.f.price - last) - Math.abs(+b.f.price - last));
-  const near = last === null ? [] : [...rel.filter(({ f }) => !isZone(f)).slice(0, 12), ...rel.filter(({ f }) => isZone(f)).slice(0, 6)];
+  // Facts near price (nearby.js): eligible facts sorted by distance from the latest completed 1M close at asOf.
+  const ref = NB ? Nearby.refPrice(S.day, S.asOf) : null;
+  const nb = NB ? Nearby.list(S.day.facts, ref, S.asOf, stateAt, S.nf) : { rows: [], eligible: 0, matching: 0 };
+  const near = nb.rows;
   // The selected fact is drawn too, but only once it is confirmed at the replay time.
   const selF = S.sel && S.day.facts.find((f) => f.id === S.sel);
   const selSt = selF ? stateAt(selF, S.asOf) : null;
@@ -178,6 +177,8 @@ function render() {
                 touch: "Z", ce: "CE", fill: "FL", invalid: "I", mitigated: "M" }[e.kind] || e.kind });
     }
   }
+  if (locBar) marks.push({ time: locBar.t + IST, position: "aboveBar", color: "#60a5fa", shape: "square",
+    text: { source: "SOURCE", containing: "CONTAINS 1M SOURCE", event: "EVENT", inferred: "INFERRED" }[loc.kind] });
   marks.sort((a, b) => a.time - b.time);
   const cmarks = candOn ? Candidates.markers(S.cands.candidates, S.asOf, S.cf).map((m) => {
     const b = barAt(m.t);
@@ -194,13 +195,21 @@ function render() {
       : '<span class="badge unknown">no closed bar yet</span>'}</div>`;
   }).join("");
   // Facts table
-  $("facts").innerHTML = near.length ? `<table><tr><th>Fact</th><th>Price</th><th>State</th><th>Confirmed</th></tr>${near.map(({ f, st }) => {
+  $("nearref").innerHTML = ref ? `Reference: last completed 1M close <b>${(+ref.price).toFixed(2)}</b> (candle closing ` +
+    `${fmt(ref.ct).slice(5, 16)}) · ${nb.matching} of ${nb.eligible} eligible facts match the filters` +
+    `${nb.matching > near.length ? ` · nearest ${near.length} shown` : ""}. Distance is a price difference only, not a likelihood of being reached.`
+    : NB ? "No completed 1M candle in the loaded data at or before this time: distances are unavailable."
+    : "Facts near price unavailable: restart the viewer to serve nearby.js.";
+  $("facts").innerHTML = near.length ? `<table><tr><th>Fact</th><th>Price</th><th>Δ</th><th>|Δ|</th><th>State</th><th>Confirmed</th></tr>${near.map((r) => {
+    const { f, st } = r;
     const cls = isZone(f) ? f.side : f.kind.startsWith("liq.pd") ? "pd" : f.side === "buy_side" ? "buy" : "sell";
     const name = isZone(f) ? `${f.tf} ${f.kind.toUpperCase()} ${f.side === "bull" ? "▲" : "▼"}` : f.kind === "liq.pdh" ? "PDH"
       : f.kind === "liq.pdl" ? "PDL" : `${f.tf} ${f.kind === "liq.pool" ? "pool" : "level"}`;
     const px = isZone(f) ? `${(+f.attributes.bottom).toFixed(2)}–${(+f.attributes.top).toFixed(2)}` : (+f.price).toFixed(2);
-    return `<tr data-id="${f.id}" class="pick${f.id === S.sel ? " sel" : ""}"><td class="${cls}">${name}</td><td>${px}</td><td>${st}</td><td>${fmt(ts(f.confirmed_at)).slice(5, 16)}</td></tr>`;
-  }).join("")}</table>` : '<div class="note">No confirmed facts near price yet.</div>';
+    const d = r.inside ? "inside" : r.signed > 0 ? `▲ +${Nearby.price(r.signed)}` : r.signed < 0 ? `▼ −${Nearby.price(-r.signed)}` : "at";
+    return `<tr data-id="${f.id}" class="pick${f.id === S.sel ? " sel" : ""}"><td class="${cls}">${name}</td><td>${px}</td>` +
+      `<td class="dist ${r.where}">${d}</td><td>${Nearby.price(r.abs)}</td><td>${st}</td><td>${fmt(ts(f.confirmed_at)).slice(5, 16)}</td></tr>`;
+  }).join("")}</table>` : `<div class="note">${ref && nb.eligible ? "No eligible fact matches the filters." : "No confirmed facts near price yet."}</div>`;
   $("detail").innerHTML = detail(selF, selSt);
   renderCandidates(cv);
   scheduleSessions();
@@ -707,9 +716,9 @@ function detail(f, st) {
   if (!f || st === "pending") return '<div class="note">The selected fact is not confirmed at this replay time.</div>';
   const seen = f.events.filter((e) => ts(e.at) <= S.asOf);
   const attrs = Object.entries(f.attributes).map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("");
-  const evs = seen.length ? `<table><tr><th>Event</th><th>Time</th><th>Details</th></tr>${seen.map((e) =>
+  const evs = seen.length ? `<table><tr><th>Event</th><th>Time</th><th>Details</th><th>Candle</th></tr>${seen.map((e, i) =>
     `<tr><td>${esc(e.kind)}</td><td>${fmt(ts(e.at)).slice(5, 16)}</td><td>${Object.entries(e.attributes).map(([k, v]) =>
-      `${esc(k)} ${k === "pool" || k === "superseded_by" ? link(v) : esc(v)}`).join("<br>")}</td></tr>`).join("")}</table>`
+      `${esc(k)} ${k === "pool" || k === "superseded_by" ? link(v) : esc(v)}`).join("<br>")}</td><td>${eventCell(f, e, i)}</td></tr>`).join("")}</table>`
     : '<div class="note">No events yet at this replay time.</div>';
   const members = f.derived_from.length ? `<tr><th>member facts</th><td>${f.derived_from.map(link).join("<br>")}</td></tr>` : "";
   return `<table>
@@ -723,7 +732,115 @@ function detail(f, st) {
     <tr><th>Confirmed</th><td>${fmt(ts(f.confirmed_at))}</td></tr>
     <tr><th>State now</th><td>${esc(st)}</td></tr>
     <tr><th>Fact id</th><td>${esc(f.id)}</td></tr>${members}${attrs}</table>
-    <h2 style="margin-top:10px">Events up to the replay time</h2>${evs}`;
+    <h2 style="margin-top:10px">Source candle</h2>${sourceDetail(f)}
+    <h2 style="margin-top:10px">Later events up to the replay time</h2>${evs}`;
+}
+
+// ---- Source-candle navigation (nearby.js): the candle opening at formed_at and the one closing at confirmed_at, by
+// exact time only. A candle missing from the loaded data is reported, never replaced by another one. ----------------
+const ohlc = (b) => `O ${(+b.o).toFixed(2)} · H ${(+b.h).toFixed(2)} · L ${(+b.l).toFixed(2)} · C ${(+b.c).toFixed(2)}`;
+const barSpan = (b) => `${fmt(b.t).slice(5, 16)} → ${fmt(b.ct).slice(11, 16)}`;
+const missingText = (m) => `not loaded — ${esc(m.reason)}${m.loadedFrom !== null && m.loadedFrom !== undefined && /before/.test(m.reason)
+  ? ` (loaded ${esc(m.tf)} history starts ${fmt(m.loadedFrom).slice(5, 16)})` : ""}`;
+
+function candleCell(r, label) {
+  if (r.status === "missing") return `<span class="bad">${esc(r.tf)} candle ${label} ${fmt(r.at).slice(5, 16)}: ${missingText(r)}</span>`;
+  return `${esc(r.tf)} ${barSpan(r.bar)}<br><small>${ohlc(r.bar)}</small>`;
+}
+
+function sourceDetail(f) {
+  if (!NB) return '<div class="note">Unavailable: restart the viewer to serve nearby.js.</div>';
+  const r = Nearby.sources(f, S.day, S.asOf, S.day.facts);
+  if (r.status !== "ok") return '<div class="note">Not confirmed at this replay time.</div>';
+  const chk = r.source.check ? ` <small class="${r.source.check.ok ? "ok" : "bad"}">${r.source.check.ok ? "✓" : "✗"} ${esc(r.source.check.what)}</small>` : "";
+  const rows = [`<tr><th>Source</th><td>${r.source.status === "exact" ? `<b>exact</b> · opens at formed_at${chk}<br>` : ""}${candleCell(r.source, "opening")}</td></tr>`,
+    `<tr><th>Confirmed by</th><td>${r.confirm.status === "exact" ? "<b>exact</b> · closes at confirmed_at<br>" : ""}${candleCell(r.confirm, "closing")}</td></tr>`];
+  if (r.containing) rows.push(`<tr><th>Contains it</th><td>${r.containing.status === "containing"
+    ? `<b>1H candle containing the 1M source minute</b> (verified: opens ≤ ${fmt(r.containing.minute).slice(11, 16)} < closes) — not the source itself<br>${candleCell(r.containing)}`
+    : `<span class="bad">${esc(r.containing.reason)}</span>`}</td></tr>`);
+  if (r.first) rows.push(`<tr><th>First candle</th><td>${r.first.status === "inferred"
+    ? `<b>inferred</b> (not recorded: the loaded candle before the source)${r.first.contiguous ? "" : " · the three candles span a market closure"} · gap edges ${r.first.edgesMatch ? "match" : "do not match"} the zone<br>${candleCell(r.first)}`
+    : `<span class="bad">inferred, ${esc(r.first.reason)}</span>`}</td></tr>`);
+  if (r.members) rows.push(`<tr><th>${f.kind === "liq.pool" ? "Member pivots" : "Derived from"}</th><td>${r.members.map((m) =>
+    m.fact ? `${link(m.id)} · ${m.source.status === "exact" ? `${esc(m.source.tf)} ${barSpan(m.source.bar)}` : missingText(m.source)}`
+      : `${esc(m.id)} <small>(${esc(m.reason)})</small>`).join("<br>")}</td></tr>`);
+  if (f.kind === "liq.pool") rows.push('<tr><th>Note</th><td><small>A pool\'s formed_at is its earliest member\'s pivot, not the member at the pool price.</small></td></tr>');
+  const sh = r.shared;
+  if (sh.formed.length) rows.push(`<tr><th>Same source</th><td>${sh.formed.map(link).join("<br>")}</td></tr>`);
+  if (sh.confirmed.length) rows.push(`<tr><th>Same confirm</th><td>${sh.confirmed.map(link).join("<br>")}</td></tr>`);
+  const tg = Nearby.locateTarget(r);
+  return `<table>${rows.join("")}</table>` + (tg ? `<button data-loc="${esc(f.id)}">Locate on ${esc(tg.tf)} chart</button>`
+    : '<div class="note">Nothing to highlight: the source candle is not in the loaded data.</div>');
+}
+
+function eventCell(f, e, i) {
+  if (!NB) return "";
+  const c = Nearby.eventCandle(f, e, S.day, S.asOf);
+  if (!c || c.status === "none") return `<small>${c ? esc(c.reason) : ""}</small>`;
+  if (c.status === "missing" || c.status === "inferred-missing") return `<small class="bad">${c.status === "missing" ? "exact" : "inferred"}: ${esc(c.reason)}</small>`;
+  return `<a href="#" data-ev="${i}" title="${esc(c.basis)}">${c.status === "exact" ? "exact" : "inferred"} · ${esc(c.tf)} ${fmt(c.bar.t).slice(11, 16)}</a>`;
+}
+
+// The highlight is drawn only while its fact (and event) is known at the replay time and its candle has closed.
+function locTarget() {
+  const l = S.loc;
+  if (!l || !S.day) return null;
+  const f = S.day.facts.find((x) => x.id === l.id);
+  if (!f || ts(f.confirmed_at) > S.asOf || (l.evAt !== undefined && l.evAt > S.asOf)) return null;
+  return l;
+}
+
+function showLocated(tg) {
+  if (tg.tf !== S.tf) selectTf(tg.tf); else render();
+  const i = S.drawn.findIndex((d) => d.t === tg.t);
+  if (i >= 0) chart.timeScale().setVisibleLogicalRange({ from: i - 20, to: Math.max(i + 20, S.drawn.length + 2) });
+}
+
+function locate(id) {
+  const f = S.day.facts.find((x) => x.id === id);
+  if (!f) return;
+  S.sel = id;
+  if (!NB) return render();
+  const r = Nearby.sources(f, S.day, S.asOf, S.day.facts);
+  const tg = Nearby.locateTarget(r);
+  S.loc = tg ? { id, ...tg } : null;
+  $("pickmsg").textContent = tg ? (tg.kind === "containing" ? "1M source minute not loaded; highlighted the verified 1H candle containing it." : "")
+    : r.status === "ok" ? `Source candle not highlighted: ${r.source.reason}.` : "";
+  if (tg) showLocated(tg); else render();
+}
+
+function locateEvent(i) {
+  const f = S.day.facts.find((x) => x.id === S.sel);
+  const e = f && f.events.filter((x) => ts(x.at) <= S.asOf)[i];
+  const c = e && Nearby.eventCandle(f, e, S.day, S.asOf);
+  if (!c || !c.bar) return;
+  S.loc = { id: f.id, tf: c.tf, t: c.bar.t, kind: c.status === "exact" ? "event" : "inferred", evAt: ts(e.at) };
+  $("pickmsg").textContent = c.status === "exact" ? `${e.kind}: exact 1M candle from the recorded minute.`
+    : `${e.kind}: inferred candle — ${c.basis}; not a recorded identity.`;
+  showLocated(S.loc);
+}
+
+function factClick(e) {
+  const ev = e.target.closest("[data-ev]"), lc = e.target.closest("[data-loc]"), a = e.target.closest("[data-id]");
+  if (ev) { e.preventDefault(); return locateEvent(+ev.dataset.ev); }
+  if (lc) return locate(lc.dataset.loc);
+  if (!a) return;
+  e.preventDefault();
+  locate(a.dataset.id);
+}
+
+const NEAR_KEY = "sentinel.nearbyFilters";
+S.nf = !NB ? null : (() => { try { const x = JSON.parse(localStorage.getItem(NEAR_KEY) || "{}"); return { ...Nearby.DEFAULT_FILTERS, ...x,
+  groups: { ...Nearby.DEFAULT_FILTERS.groups, ...(x.groups || {}) } }; } catch { return { ...Nearby.DEFAULT_FILTERS }; } })();
+
+function initNearby() {
+  if (!NB) return;
+  const save = () => { try { localStorage.setItem(NEAR_KEY, JSON.stringify(S.nf)); } catch { /* per-viewer convenience only */ } };
+  for (const k of ["side", "tf", "state"]) { const el = $("nf-" + k); el.value = S.nf[k]; el.onchange = () => { S.nf[k] = el.value; save(); render(); }; }
+  document.querySelectorAll("[data-nfg]").forEach((c) => {
+    c.checked = S.nf.groups[c.dataset.nfg] !== false;
+    c.onchange = () => { S.nf.groups = { ...S.nf.groups, [c.dataset.nfg]: c.checked }; save(); render(); };
+  });
 }
 
 function setAsOf(v) {
@@ -758,7 +875,7 @@ async function loadDay(d, at = null) {
   navDay(d);
   $("notes").value = ""; $("verdict").value = ""; document.querySelectorAll("[data-f]").forEach((c) => (c.checked = false));
   $("saved").textContent = "";
-  S.sel = null; S.candSel = null;
+  S.sel = null; S.candSel = null; S.loc = null;
   loadCandidates(d);
   if (at === null) setAsOf(+$("slider").max); else setAsOfSec(at);
   chart.timeScale().fitContent();
@@ -797,7 +914,7 @@ function enterLive() {
   if (!S.meta.live.enabled) { $("pickmsg").textContent = "Live view is off: " + S.meta.live.reason; return; }
   if (S.timer) $("play").click();
   stopLive();
-  S.mode = "live"; S.liveFit = false; S.sel = null; S.candSel = null;
+  S.mode = "live"; S.liveFit = false; S.sel = null; S.candSel = null; S.loc = null;
   document.body.classList.add("live");
   $("modeLive").classList.add("on"); $("modeReplay").classList.remove("on");
   navDay(null);
@@ -974,8 +1091,8 @@ async function init() {
   initSessions();
   await initCandidates();
   $("meta").innerHTML = `dataset ${m.identity.lq02_dataset_id} · ${m.definition} · ${m.regime_version} · ${m.source.store}<br>facts ${m.facts_sha256.slice(0, 12)} · snapshot key ${m.source.snapshot_key} · ${m.source.counts.facts} facts · history from ${m.identity.history_start_utc.slice(0, 16)} UTC`;
-  const pick = (e) => { const a = e.target.closest("[data-id]"); if (!a) return; e.preventDefault(); S.sel = a.dataset.id; render(); };
-  $("facts").onclick = pick; $("detail").onclick = pick;
+  initNearby();
+  $("facts").onclick = factClick; $("detail").onclick = factClick;
   $("days").innerHTML = '<option value="">Review days…</option>' + m.review_days.map((r) =>
     `<option value="${r.date}">${r.date}${m.reviews[r.date] ? " ✓" : ""} — ${esc(r.why)}</option>`).join("");
   $("days").onchange = (e) => e.target.value && loadDay(e.target.value);

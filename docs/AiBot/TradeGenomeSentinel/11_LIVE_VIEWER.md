@@ -165,3 +165,39 @@ time. Panel *Opportunity candidates · P4 ledger* (filters, ◂ event / event �
 inspector* (records, levels, engine risk view, evidence, verdict). Code: `viewer/candidates.py`,
 `viewer/static/candidates.js`; record: `12_OPPORTUNITY_ENGINE_ARCHITECTURE.md` §18; tests:
 `tests/test_sentinel_viewer_candidates.py`. Fact markers, the session overlay and Live are unchanged.
+
+## 10 · Facts near price and source-candle navigation (`fnp-0.1`, 2026-10-15)
+
+Display only, in both modes: nothing feeds the fact builders, the engine or any ranking. Code:
+`viewer/static/nearby.js` (pure, Node-tested), wired into `app.js` (`render`, `detail`, `locate`); tests:
+`tests/test_sentinel_viewer_nearby.py`. Owner decisions D1–D6 (2026-10-15).
+
+- **Reference price (D1):** the close of the latest *completed 1M* candle at or before the clock, identical in Live and
+  Replay and on every timeframe tab (previously the selected tab's last close, so the 4H tab could be 4 h stale).
+  Forming / settling candles are never the reference. No completed 1M candle in the loaded data → no distances, said so.
+- **Distance:** signed = fact − reference (▲ above, ▼ below), and |Δ|. Zones (D2) to the nearest edge; 0 and *inside*
+  when the reference is within the zone. A price difference only — not a likelihood that a level is reached.
+- **List (D3):** one merged list (no longer 12 levels + 6 zones) of the same eligible facts as before, sorted by |Δ|,
+  ties by most recent confirmation, then timeframe, kind and fact id (deterministic, exact decimal comparison); capped
+  at 20; filters above/below, timeframe, state, and levels / pools / PDH-PDL / zones (remembered per browser). The
+  chart draws the listed facts plus the selected one. Re-sorted on every clock change and every Live poll.
+- **Source candle:** clicking a fact selects it and locates its source — the candle *opening* at `formed_at` on the
+  fact's timeframe (PDH/PDL: the 1M minute of the extreme) — and its confirming candle, the one *closing* at
+  `confirmed_at`. Matching is by exact time only; a candle is never chosen by price. Locate (D4) switches to that
+  timeframe, scrolls to it, paints it blue and marks it SOURCE; the fact's line stays bold. The inspector shows the
+  OHLC of both, a ✓/✗ price check where the definition fixes it (level/PD: high or low = price; OB: range = zone), pool
+  member pivots (a pool's `formed_at` is its *earliest* member's pivot), facts sharing the source or confirming candle
+  (only those already confirmed at the clock), and, for FVGs, the first candle *inferred* (not recorded) with a gap-edge
+  check.
+- **Missing source:** outside the loaded history (1M 4 h, 1H 7 d, 4H 30 d before the day; Live one day more) or absent
+  from the loaded candles → reported with the reason and the start of the loaded history; nothing is highlighted.
+- **PDH/PDL (D5):** when the 1M minute is not loaded, the 1H candle that verifiably contains it (`t ≤ minute`,
+  `minute + 1 min ≤ ct`, closed by the clock) is highlighted and labelled *CONTAINS 1M SOURCE*, never as the source.
+- **Events (D6):** each event row has a candle cell. `taken` is *exact* (its recorded `minute_utc`). Sweep / run /
+  sweep failed / unresolved (15M), touch / ce / fill (1M) and invalid (fact timeframe) are *inferred* from the
+  definition — the candle closing at the event time — and labelled so. Expired, mitigated, pooled and gap have no
+  candle.
+- **Causality:** nothing is resolved before the fact's confirmation; events, shared facts and candles appear only once
+  known at the clock; stepping back removes the highlight and inspector details again.
+- **Restart needed:** a viewer started before this change does not serve `/nearby.js`; the page then shows "restart the
+  viewer" in the facts panel instead of breaking.

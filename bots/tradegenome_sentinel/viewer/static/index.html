@@ -85,6 +85,10 @@
   th { color: var(--muted); font-weight: 600; }
   tr.pick { cursor: pointer; } tr.pick:hover, tr.sel { background: #1d2b4a; }
   #detail a { color: var(--blue); } #detail th { width: 92px; }
+  #detail small.ok { color: var(--green); } #detail button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; margin-top: 6px; }
+  .nearf { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12px; margin-bottom: 6px; }
+  .nearf select { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 3px 5px; font: inherit; font-size: 12px; }
+  #nearref { margin: 0 0 6px; } td.dist { white-space: nowrap; } td.dist.inside, td.dist.at { color: var(--amber); }
   .buy { color: var(--orange); } .sell { color: var(--teal); } .pd { color: var(--purple); } .bull { color: #4ade80; } .bear { color: #f87171; }
   .review label { display: block; margin: 4px 0; }
   .review textarea { width: 100%; min-height: 90px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
@@ -273,7 +277,23 @@
     </div>
     <div class="panel" style="margin-bottom:12px">
       <h2>Facts near price</h2>
+      <div class="nearf" id="nearfilters">
+        <select id="nf-side" title="Where the fact is relative to the reference price"><option value="all">above + below</option>
+          <option value="above">above only</option><option value="below">below only</option></select>
+        <select id="nf-tf" title="Fact timeframe"><option value="all">all tf</option><option value="1H">1H</option>
+          <option value="4H">4H</option><option value="1D">1D (PDH/PDL)</option></select>
+        <select id="nf-state" title="State at the replay time"><option value="all">any state</option><option value="active">active</option>
+          <option value="touched">touched</option><option value="taken">taken</option><option value="swept">swept</option>
+          <option value="run">run</option><option value="sweep_failed">sweep failed</option><option value="invalidated">invalidated</option>
+          <option value="mitigated">mitigated</option></select>
+        <label><input type="checkbox" data-nfg="level"> levels</label><label><input type="checkbox" data-nfg="pool"> pools</label>
+        <label><input type="checkbox" data-nfg="pd"> PDH/PDL</label><label><input type="checkbox" data-nfg="zone"> zones</label>
+      </div>
+      <div class="note" id="nearref"></div>
       <div id="facts"></div>
+      <div class="note">Click a fact to select it and locate its source candle (the candle opening at its formed time, by
+        exact time; switches to the fact's timeframe). A source outside the loaded history is reported, never replaced.
+        Zones are measured to the nearest edge (0 = inside).</div>
     </div>
     <div class="panel" style="margin-bottom:12px">
       <h2>Fact inspector</h2>
@@ -326,6 +346,7 @@
 <script src="/replay.js"></script>
 <script src="/sessions.js"></script>
 <script src="/candidates.js"></script>
+<script src="/nearby.js"></script>
 <script src="/app.js"></script>
 <script>
   document.addEventListener("click", (e) => { const i = document.getElementById("info"); if (i.open && !i.contains(e.target)) i.open = false; });

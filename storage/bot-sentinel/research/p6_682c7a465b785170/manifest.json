@@ -1,0 +1,17 @@
+{
+ "files": {
+  "metrics.json": "113c07f76bb5f62b75704795484657243e42d4dcbf7330f6f81ef74b41cd2024",
+  "plan.json": "3923b143a8165c3b487ced3e8da402899073eeba08c4b26866894dfd712615ca",
+  "sim.jsonl": "5f51a89312451fc0d773ae5987de4cbe3329fb4c85cc2a49192435112df21d6c"
+ },
+ "frozen_artefacts": {
+  "files": 129,
+  "sha256_of_listing": "3bd74a313d6c1758b7abb6fd1a83a450d2be5b2dda598b4620cc8f9d4c03055b",
+  "unchanged": true
+ },
+ "plan_hash": "682c7a465b785170",
+ "reconciliation_passed": true,
+ "records": 641,
+ "sim_version": "sim-0.1",
+ "vocabulary_guard_passed": true
+}
