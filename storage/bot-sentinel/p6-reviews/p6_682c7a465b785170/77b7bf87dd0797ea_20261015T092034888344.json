@@ -1,0 +1,33 @@
+{
+ "book": "book:sweep_reclaim",
+ "candidate": "77b7bf87dd0797ea",
+ "expected": {
+  "entry": {
+   "at": 1777990920,
+   "close": 1777990980,
+   "price": "4573.61"
+  },
+  "exit": {
+   "ambiguous": false,
+   "at": 1777991100,
+   "gap_fill": false,
+   "gap_through_target": false,
+   "known_at": 1777991160,
+   "price": "4587.30",
+   "reason": "stop"
+  },
+  "stop": "4587.294108053939876129831185",
+  "target": "4542.39"
+ },
+ "kind": "p6_trade_review",
+ "ledger_run": "p4_fbb36b5102a1",
+ "notes": "Checked against CoinDCX 1M historical chart. Entry and stop-touch sequence corroborate the P6 record. Re-fetched CoinDCX candles agree. Same-vendor verification; independent market-data confirmation unavailable.",
+ "plan_hash": "682c7a465b785170",
+ "result": "unable_to_verify",
+ "run": "p6_682c7a465b785170",
+ "saved_at": "2026-10-15T09:20:34.888344+00:00",
+ "sim_seq": 4,
+ "sim_sha256": "5f51a89312451fc0d773ae5987de4cbe3329fb4c85cc2a49192435112df21d6c",
+ "source": "viewer P6 Trade Review",
+ "variant": "base"
+}

@@ -1,0 +1,33 @@
+{
+ "book": "book:breakout_retest",
+ "candidate": "605d467449395610",
+ "expected": {
+  "entry": {
+   "at": 1772203560,
+   "close": 1772203620,
+   "price": "5224.43"
+  },
+  "exit": {
+   "ambiguous": false,
+   "at": 1772207880,
+   "gap_fill": false,
+   "gap_through_target": false,
+   "known_at": 1772207940,
+   "price": "5253.4",
+   "reason": "target"
+  },
+  "stop": "5215.741999520167144637180915",
+  "target": "5253.4"
+ },
+ "kind": "p6_trade_review",
+ "ledger_run": "p4_fbb36b5102a1",
+ "notes": "",
+ "plan_hash": "682c7a465b785170",
+ "result": "pass",
+ "run": "p6_682c7a465b785170",
+ "saved_at": "2026-10-15T09:07:51.416455+00:00",
+ "sim_seq": 10,
+ "sim_sha256": "5f51a89312451fc0d773ae5987de4cbe3329fb4c85cc2a49192435112df21d6c",
+ "source": "viewer P6 Trade Review",
+ "variant": "base"
+}

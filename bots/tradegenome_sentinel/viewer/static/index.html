@@ -135,6 +135,14 @@
   .dec.SETUP { color: var(--green); } .dec.WATCH { color: var(--amber); } .dec.WAIT { color: var(--muted); } .dec.UNEVALUABLE { color: var(--red); }
   td.ok { color: var(--green); } td.bad { color: var(--red); }
   #candpanel.off .candctl, #candpanel.off #canddays { opacity: .35; pointer-events: none; }
+  #p6panel .p6ctl { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+  #p6panel .p6ctl button, #p6q, #p6result { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; cursor: pointer; font: inherit; font-size: 12px; }
+  #p6q { width: 100%; box-sizing: border-box; cursor: text; }
+  #p6notes { width: 100%; box-sizing: border-box; min-height: 48px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: 12px; }
+  #p6panel.off .p6ctl, #p6panel.off #p6q { opacity: .35; pointer-events: none; }
+  #p6panel .pending { color: #facc15; font-weight: 600; }
+  #p6panel .masked { color: #8ea0b8; font-style: italic; }
+  #p6panel table td, #p6panel table th { padding: 2px 6px; font-size: 12px; }
   #canddetail select, #canddetail textarea { width: 100%; margin-top: 6px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px; font: inherit; font-size: 13px; }
   body.live #csave { opacity: .35; pointer-events: none; }
   .locked { opacity: .35; pointer-events: none; }
@@ -299,6 +307,20 @@
       <h2>Fact inspector</h2>
       <div id="detail"></div>
     </div>
+    <div class="panel" style="margin-bottom:12px" id="p6panel">
+      <h2>P6 Trade Review · SIM-OW-1</h2>
+      <div class="warn" id="p6status">Loading the P6 review trades…</div>
+      <input id="p6q" type="search" placeholder="Search a trade / candidate id (e.g. 2ba8090b)" autocomplete="off">
+      <div class="p6ctl">
+        <button id="p6prev" title="Open the previous review trade at its entry candle">◂ Previous trade</button>
+        <button id="p6next" title="Open the next review trade at its entry candle">Next trade ▸</button>
+        <button id="p6entry" title="Move the replay clock to the close of this trade's entry candle">Jump to entry</button>
+        <button id="p6exit" title="Advance the replay clock to the close of this trade's exit candle (reveals the exit)">Jump to exit</button>
+        <label title="Also draw the original P4 setup levels (P4 entry ref, stop, target as at the SETUP)"><input type="checkbox" id="p6p4"> show P4 setup levels</label>
+      </div>
+      <div id="p6list"></div>
+      <div id="p6detail"></div>
+    </div>
     <div class="panel" style="margin-bottom:12px" id="candpanel">
       <h2>Opportunity candidates · P4 ledger</h2>
       <div class="candctl">
@@ -347,6 +369,7 @@
 <script src="/sessions.js"></script>
 <script src="/candidates.js"></script>
 <script src="/nearby.js"></script>
+<script src="/p6review.js"></script>
 <script src="/app.js"></script>
 <script>
   document.addEventListener("click", (e) => { const i = document.getElementById("info"); if (i.open && !i.contains(e.target)) i.open = false; });

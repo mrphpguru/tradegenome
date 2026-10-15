@@ -154,6 +154,11 @@ function render() {
   const candRaw = candOn && S.candSel ? S.cands.candidates.find((c) => c.id === S.candSel) : null;
   const cv = candRaw ? Candidates.at(candRaw, S.asOf) : null;
   if (cv && cv.levels) candidateLines(cv);
+  // P6 Trade Review (p6review.js): the selected review trade's P6 lines, causal at the replay time, labelled P6.
+  const p6s = P6 && S.p6 && S.p6Sel && S.mode !== "live" ? S.p6.trades.find((x) => x.id === S.p6Sel) : null;
+  const p6t = p6s && [P6R.jump(p6s, "entry").day, P6R.jump(p6s, "exit").day].includes(S.day.date) ? p6s : null;
+  if (p6t) for (const l of P6R.lines(p6t, S.asOf)) S.lines.push(candles.createPriceLine({ price: +l.price, color: l.color,
+    lineWidth: l.width, lineStyle: l.style, axisLabelVisible: true, title: l.title }));
   // Event markers on the bar of the current timeframe that contains the event.
   const tfSec = TFS.find(([n]) => n === S.tf)[1];
   const marks = [];
@@ -176,6 +181,10 @@ function render() {
         text: { taken: "T", sweep: "S", run: "R", sweep_failed: "F", sweep_unresolved: "U", pooled: "P", expired: "X", gap: "G",
                 touch: "Z", ce: "CE", fill: "FL", invalid: "I", mitigated: "M" }[e.kind] || e.kind });
     }
+  }
+  if (p6t) for (const m of P6R.markers(p6t, S.asOf)) {
+    const b = barAt(m.at);
+    if (b) marks.push({ time: b.t + IST, position: m.position, color: m.color, shape: m.shape, text: m.text });
   }
   if (locBar) marks.push({ time: locBar.t + IST, position: "aboveBar", color: "#60a5fa", shape: "square",
     text: { source: "SOURCE", containing: "CONTAINS 1M SOURCE", event: "EVENT", inferred: "INFERRED" }[loc.kind] });
@@ -212,6 +221,7 @@ function render() {
   }).join("")}</table>` : `<div class="note">${ref && nb.eligible ? "No eligible fact matches the filters." : "No confirmed facts near price yet."}</div>`;
   $("detail").innerHTML = detail(selF, selSt);
   renderCandidates(cv);
+  renderP6();
   scheduleSessions();
 }
 
@@ -470,6 +480,145 @@ async function initCandidates() {
   };
   initRegister();
   await refreshCandidateMeta();
+}
+
+// ---- P6 Trade Review (SIM-OW-1; p6review.js, served by /api/p6/trades): the five review trades of the immutable P6
+// run. Selecting one opens its UTC day with the replay clock at the close of the entry candle; Jump to exit advances
+// the clock to the exit candle's close. Everything shown is masked until the replay time reaches it. Owner results are
+// append-only records (POST /api/p6/review); the run itself is never written. ------------------------------------
+const P6 = typeof P6R !== "undefined";
+S.p6 = null; S.p6Err = null; S.p6Sel = null; S.p6q = ""; S.p6Draft = null;
+const p6T = (sec) => (sec === null ? '<span class="masked">after replay time</span>' : esc(fmt(sec).slice(5, 16)));
+const p6P = (v) => (v === null || v === undefined ? '<span class="masked">—</span>' : esc((+v).toFixed(2)));
+const p6Label = { pass: "Pass", discrepancy: "Discrepancy", unable_to_verify: "Unable to verify" };
+
+async function initP6() {
+  if (!P6) { S.p6Err = "restart the viewer to serve p6review.js"; return renderP6(); }
+  try {
+    const x = await (await fetch("/api/p6/trades")).json();
+    if (x.error) S.p6Err = x.error; else S.p6 = x;
+  } catch (e) { S.p6Err = "the viewer server did not answer"; }
+  $("p6q").oninput = (e) => { S.p6q = e.target.value; renderP6(); };
+  $("p6list").onclick = (e) => { const r = e.target.closest("[data-p6]"); if (r) openP6(r.dataset.p6); };
+  $("p6prev").onclick = () => stepP6(-1);
+  $("p6next").onclick = () => stepP6(1);
+  $("p6entry").onclick = () => S.p6Sel && openP6(S.p6Sel, "entry");
+  $("p6exit").onclick = () => S.p6Sel && openP6(S.p6Sel, "exit");
+  $("p6p4").onchange = toggleP6P4;
+  $("p6detail").addEventListener("input", p6DraftInput);
+  $("p6detail").addEventListener("change", p6DraftInput);
+  $("p6detail").onclick = (e) => { if (e.target.id === "p6save") saveP6Review(); };
+  renderP6();
+}
+
+// Open a review trade at the close of its entry (or exit) candle: its UTC day, the 1M chart, the clock set there.
+async function openP6(id, which = "entry") {
+  const t = S.p6 && S.p6.trades.find((x) => x.id === id);
+  if (!t) return;
+  S.p6Sel = id;
+  const j = P6R.jump(t, which);
+  if ($("p6p4").checked) {
+    if (S.candRun !== S.p6.ledger_run) { S.candRun = S.p6.ledger_run; await refreshCandidateMeta(); }
+    S.regOpen = { run: S.p6.ledger_run, id, t: j.at };  // the P5 register's hook: select it once candidates load
+  }
+  if (S.tf !== "1M") { S.tf = "1M"; tabs(); }
+  if (S.mode === "live" || !S.day || S.day.date !== j.day) { if (!(await loadDay(j.day, j.at))) return; }
+  else { if ($("p6p4").checked) S.candSel = id; S.regOpen = null; setAsOfSec(j.at); }
+  try {  // the entry candle in view, with an hour of context before it
+    chart.timeScale().setVisibleRange({ from: t.entry.at - 3600 + IST, to: Math.max(j.at, t.entry.close) + 900 + IST });
+  } catch (e) { /* the default fit stays */ }
+  $("pickmsg").textContent = which === "exit" ? `P6 review: the clock is at the close of ${t.id}'s exit candle.`
+    : `P6 review: the clock is at the close of ${t.id}'s entry candle; use Jump to exit to advance to its exit.`;
+}
+
+function stepP6(dir) {
+  if (!S.p6) return;
+  const id = P6R.step(P6R.filter(S.p6.trades, S.p6q), S.p6Sel, dir);
+  if (id === null) { $("pickmsg").textContent = `No ${dir > 0 ? "next" : "previous"} P6 review trade in the list.`; return; }
+  openP6(id);
+}
+
+async function toggleP6P4() {
+  if (!S.p6Sel || !S.day) return render();
+  if (!$("p6p4").checked) { S.candSel = null; return render(); }
+  if (S.candRun !== S.p6.ledger_run) {
+    S.candRun = S.p6.ledger_run; await refreshCandidateMeta();
+    S.regOpen = { run: S.p6.ledger_run, id: S.p6Sel, t: S.asOf };
+    return loadCandidates(S.day.date);
+  }
+  S.candSel = S.p6Sel; render();
+}
+
+function p6DraftInput(e) {
+  if (!S.p6Sel || !["p6result", "p6notes"].includes(e.target.id)) return;
+  S.p6Draft = S.p6Draft && S.p6Draft.id === S.p6Sel ? S.p6Draft : { id: S.p6Sel, result: "", notes: "" };
+  S.p6Draft[e.target.id === "p6result" ? "result" : "notes"] = e.target.value;
+}
+
+async function saveP6Review() {
+  const d = S.p6Draft && S.p6Draft.id === S.p6Sel ? S.p6Draft : null;
+  if (!d || !d.result) { $("p6msg").textContent = "Choose Pass, Discrepancy or Unable to verify first."; return; }
+  let x;
+  try {
+    x = await (await fetch("/api/p6/review", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ run: S.p6.run, candidate: d.id, result: d.result, notes: d.notes }) })).json();
+  } catch (e) { x = { error: "the viewer server did not answer" }; }
+  if (x.error) { $("p6msg").textContent = `Not saved: ${x.error}`; return; }
+  S.p6.reviews[d.id] = x.history; S.p6Draft = null;
+  render();
+  $("p6msg").textContent = `Saved as a new record (${x.saved}); earlier records are kept.`;
+}
+
+function renderP6() {
+  if (!$("p6panel")) return;
+  const live = S.mode === "live";
+  $("p6panel").classList.toggle("off", live);
+  if (S.p6Err || !S.p6) {
+    $("p6status").innerHTML = S.p6Err ? `P6 Trade Review unavailable: ${esc(S.p6Err)}. Candles, facts and candidates are unaffected.`
+      : "Loading the P6 review trades…";
+    $("p6list").innerHTML = ""; $("p6detail").innerHTML = ""; return;
+  }
+  const r = S.p6;
+  $("p6status").innerHTML = `<span class="pending">Owner verification pending.</span> ${esc(r.status)} Run <b>${esc(r.run)}</b> ` +
+    `(${esc(r.sim_version)}, ${esc(r.variant)} variant, module book; sim.jsonl ${esc(r.sim_sha256.slice(0, 12))}… hash-verified). ` +
+    `Values appear only once the replay time reaches them.${live ? " Replay only." : ""}`;
+  const list = P6R.filter(r.trades, S.p6q);
+  $("p6list").innerHTML = list.length ? `<table><tr><th>Trade</th><th>Dir</th><th>Setup</th><th>Entry</th><th>Exit</th><th>Reason</th>` +
+    `<th>Fill</th><th>Stop</th><th>Target</th><th>Exit px</th><th>Review</th></tr>${list.map((t) => {
+      const v = P6R.view(t, S.asOf), rev = P6R.latest(r.reviews, t.id), tag = Candidates.STYLE[t.module_id].tag;
+      return `<tr data-p6="${esc(t.id)}" class="pick${t.id === S.p6Sel ? " sel" : ""}"><td><span class="tag ${tag}">${tag}</span> ${esc(t.id.slice(0, 8))}</td>` +
+        `<td>${esc(t.direction)}</td><td>${esc(fmt(t.C).slice(0, 16))}</td><td>${p6T(v.entry_at)}</td><td>${p6T(v.exit_at)}</td>` +
+        `<td>${v.exit_reason === null ? '<span class="masked">—</span>' : esc(v.exit_reason)}</td><td>${p6P(v.entry_price)}</td>` +
+        `<td>${p6P(v.stop)}</td><td>${p6P(v.target)}</td><td>${p6P(v.exit_price)}</td>` +
+        `<td>${rev ? `<span class="vd">${esc(p6Label[rev.result])}</span>` : '<span class="masked">pending</span>'}</td></tr>`;
+    }).join("")}</table>` : '<div class="note">No review trade matches the search.</div>';
+  const t = S.p6Sel && r.trades.find((x) => x.id === S.p6Sel);
+  if (!t) { $("p6detail").innerHTML = '<div class="note">Select a trade: its day opens at the close of the entry candle (1M).</div>'; return; }
+  const v = P6R.view(t, S.asOf), h = r.reviews[t.id] || { records: [], errors: [] };
+  const d = S.p6Draft && S.p6Draft.id === t.id ? S.p6Draft : { result: "", notes: "" };
+  const row = (k, val) => `<tr><td>${k}</td><td>${val}</td></tr>`;
+  $("p6detail").innerHTML = `<table>` +
+    row("Trade (= P4 candidate)", `${esc(t.id)} · ${esc(t.book)} · ${esc(t.module)} · ${esc(t.direction)}`) +
+    row("Source records", `P6 ${esc(r.run)} record #${t.sim_seq} · P4 ${esc(r.ledger_run)} ledger seq ${t.ledger_seq}`) +
+    row("SETUP (C) / decision (A)", `${esc(fmt(t.C))} / ${esc(fmt(t.A).slice(11))}`) +
+    row("P6 stop level / target", `${p6P(v.stop)} / ${p6P(v.target)}`) +
+    row("P6 entry (fill at the eligible open)", v.entry_at === null ? '<span class="masked">after replay time</span>'
+      : `${esc(fmt(v.entry_at))} · ${p6P(v.entry_price)}`) +
+    row("P6 exit", v.exit_at === null ? '<span class="masked">after replay time — use Jump to exit</span>'
+      : `${esc(fmt(v.exit_at))} candle · ${p6P(v.exit_price)} · ${esc(v.exit_reason)} · ${v.bars_held} bars`) +
+    row("P6 result (gross / net at fee + 0.10)", v.gross_r === null ? '<span class="masked">after replay time</span>'
+      : `${esc((+v.gross_r).toFixed(2))}R / ${esc((+v.net_r).toFixed(2))}R`) +
+    `</table><div class="note">Expected from the immutable P6 run, not an observation. The P4 setup levels (P4 entry ref = the ` +
+    `confirming close) are drawn only with "show P4 setup levels" and keep their P4 labels.</div>` +
+    `<div style="margin-top:6px"><b>Your chart check</b> (append-only; every save is a new record)</div>` +
+    `<select id="p6result"><option value="">Result…</option>${r.results.map((x) =>
+      `<option value="${x}"${d.result === x ? " selected" : ""}>${p6Label[x]}</option>`).join("")}</select>` +
+    `<textarea id="p6notes" placeholder="What the chart shows; the evidence for a discrepancy">${esc(d.notes)}</textarea>` +
+    `<button id="p6save">Save review record</button> <span id="p6msg"></span>` +
+    `<div style="margin-top:6px">${h.records.length ? `<table><tr><th>Saved (UTC)</th><th>Result</th><th>Notes</th></tr>${h.records.slice().reverse().map((x, i) =>
+      `<tr><td>${esc(x.saved_at.slice(0, 19))}${i === 0 ? " <b>(latest)</b>" : ""}</td><td>${esc(p6Label[x.result])}</td><td>${esc(x.notes)}</td></tr>`).join("")}</table>`
+      : '<div class="note">No review record yet for this trade.</div>'}` +
+    `${h.errors.length ? `<div class="warn">${h.errors.length} unreadable record(s) ignored: ${h.errors.map((x) => esc(x.record)).join(", ")}</div>` : ""}</div>`;
 }
 
 // ---- P5 review register: every candidate of a run with its verdict (read-only aggregation of the ledger and the
@@ -1090,6 +1239,7 @@ async function init() {
   $("regver").textContent = m.regime_version;
   initSessions();
   await initCandidates();
+  await initP6();
   $("meta").innerHTML = `dataset ${m.identity.lq02_dataset_id} · ${m.definition} · ${m.regime_version} · ${m.source.store}<br>facts ${m.facts_sha256.slice(0, 12)} · snapshot key ${m.source.snapshot_key} · ${m.source.counts.facts} facts · history from ${m.identity.history_start_utc.slice(0, 16)} UTC`;
   initNearby();
   $("facts").onclick = factClick; $("detail").onclick = factClick;

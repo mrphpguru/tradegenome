@@ -6,20 +6,34 @@ every binding decision is restated in §2. The canonical detail lives in the num
 
 ## 000 · Home machine — do this after pulling (office → home, 2026-10-15 evening)
 
-1. **Pull:** `git pull` on `main`. Stop any running viewer first.
+Two commits since this morning: `dc4a73e` (P6 `sim-0.1` and its run) and the evening commit (the P6 Trade Review
+viewer panel and the SIM-OW-1 review records).
+
+1. **Pull:** stop any running viewer first, then `git pull` on `main`.
 2. **Nothing to rebuild, install, load or migrate.**
-   - The P6 run folder `storage/bot-sentinel/research/p6_682c7a465b785170/` is tracked in git (about 4 MB).
-   - The P4 ledger `p4_fbb36b5102a1` is the one home built on 2026-10-15; its sha256 must be `232fc39c…7f4345`.
-     `tests/test_sentinel_sim_p6_real.py` uses it and is skipped without it.
+   - The P6 run folder `storage/bot-sentinel/research/p6_682c7a465b785170/` is tracked (about 4 MB).
+   - The owner's SIM-OW-1 review records in `storage/bot-sentinel/p6-reviews/p6_682c7a465b785170/` are tracked:
+     8 append-only files.
+   - The P4 ledger `p4_fbb36b5102a1` is the one home built on 2026-10-15; its sha256 must be `232fc39c…7f4345`. The P6
+     real-data tests and the P6 Trade Review panel need it; without it the tests skip and the panel says why.
 3. **Verify:** `bots\.venv\Scripts\python.exe -m pytest bots/tradegenome_sentinel/tests -q -p no:cacheprovider`.
-   - Expect **461 passed** (373 + 75 P6 + 13 "nearby").
+   - Expect **497 passed**: 373 + 75 P6 + 13 "nearby" + 36 P6 Trade Review.
    - PHP: 13 passed.
-4. **Also in this commit:** a concurrent office session's viewer work, included as it was on disk and tested with the
-   suite. It is "facts near price": `viewer/static/nearby.js`, `tests/test_sentinel_viewer_nearby.py` (13 tests),
-   parts of `viewer/server.py`, `app.js` and `index.html`, and `11_LIVE_VIEWER.md`. Plus the Coach's own scheduled
-   state (`storage/bot-coach/`).
-5. **Open for the owner:** the SIM-OW-1 chart spot-check (`17_P6_SIM_OW_1_REVIEW_SHEET.md`). Fill the owner rows on
-   one machine only, and commit before switching.
+4. **Viewer:** `bots\tradegenome_sentinel\viewer\run_viewer.cmd` → Replay → **P6 Trade Review · SIM-OW-1** panel
+   (`11_LIVE_VIEWER.md` §11).
+5. **SIM-OW-1: reviewed, NOT closed. The closing decision is pending with the owner.**
+   - Latest records: **Pass** `0231caf3` (sr time), `605d4674` (bo target), `f43e31f6` (bo time). **Unable to verify**
+     `77b7bf87` (sr stop) and `2ba8090b` (bo stop). No discrepancy, none missing.
+   - Both stop-exit records note: checked against CoinDCX 1M; the archive re-fetch and CoinDCX's native 15M agree;
+     same-vendor verification only, independent market-data confirmation unavailable.
+   - Claude's read-only audit (2026-10-15): every record belongs to `p6_682c7a465b785170` / plan `682c7a465b785170`;
+     the P6 run and all frozen P4/P5 artefacts are byte-identical.
+   - **The owner decides:** close SIM-OW-1 with the same-vendor limitation documented, and whether P6 is accepted.
+     Neither is recorded yet. After that, the O-2 measurement and ST-3 / BT-3 are mandatory before P7.
+   - New review records: save them on one machine only and commit before switching. Records are append-only and never
+     collide, but keep one history.
+6. **Earlier today (`dc4a73e`)** included a concurrent office session's "facts near price" viewer work and the
+   Coach's scheduled state.
 
 ## 00 · P6 status (office, 2026-10-15, afternoon) — read before §0
 
@@ -40,7 +54,15 @@ every binding decision is restated in §2. The canonical detail lives in the num
     uncommitted viewer work (`test_sentinel_viewer_nearby.py`).
   - PHP **13 passed**.
   - The independent simulator oracle (SIM-OR-1) agrees record for record over all 5 variants and 5 books.
-- **SIM-OW-1, the owner chart spot-check: PENDING owner review.**
+- **P6 Trade Review panel** (viewer-only, committed in the evening handover, office 2026-10-15; `11_LIVE_VIEWER.md` §11):
+  - search and open the five SIM-OW-1 trades at their entry candle, with Jump to exit and Previous / Next;
+  - causally masked "P6 …" lines and markers, kept apart from the P4 setup levels;
+  - append-only owner results in `storage/bot-sentinel/p6-reviews/p6_682c7a465b785170/`.
+  - New: `viewer/p6review.py`, `viewer/static/p6review.js`, `tests/test_sentinel_viewer_p6review.py` (36 tests).
+    Edited: `viewer/server.py`, `index.html`, `app.js`.
+  - Sentinel Python **497 passed** (461 + 36), PHP 13 passed. **Restart the viewer** to get the panel.
+- **SIM-OW-1, the owner chart spot-check: reviewed, NOT closed** (see §000 item 5). 3 Pass and 2 Unable to verify
+  (both stop exits, same-vendor limitation noted); the closing decision is pending with the owner.
   - Sheet: `17_P6_SIM_OW_1_REVIEW_SHEET.md`. Five trades are prepared, with blank owner rows.
   - Claude's data-level re-walk of the raw cache agrees on all five. It is not a chart observation.
 - **The results are provisional:** "development · provisional · not evidence".
@@ -150,7 +172,7 @@ Nothing here is a trade signal.
 | Replay review | lq-0.2 review: `08_…`, visual plus automated. lq-0.4 review: `09_…`, automated only. **lq-0.5 review: `10_…`, visual (headless-Chrome screenshots) plus independent re-derivation, by Claude under owner delegation.** |
 | Phase 2 | Architecture approved; P1 specs approved; **P2–P5 built**, sr-0.2 / bo-0.2 on eng-0.2 current. **P5 closed (owner sign-off 2026-10-15)** on run `p4_fbb36b5102a1`. **P6 `sim-0.1` built and run (`p6_682c7a465b785170`, 2026-10-15); not closed: SIM-OW-1 pending owner review** (§00). P7 not started. |
 | **Phase 1 exit** | **PASS (owner-delegated, 2026-10-13)** — `10_OBSERVER_REPLAY_REVIEW_LQ05.md`. O-3 → `regime-0.2`; 1.6 → built. Re-open by saving a `minor`/`wrong` verdict in `viewer lq-0.5`. |
-| Tests | **461** Python tests pass on the office machine (2026-10-15 afternoon, ≈ 10 min): 373 + 75 P6 + 13 from uncommitted concurrent viewer work. With only committed code plus P6 expect 448. 13 PHP tests pass (`tests/Unit/Sentinel`, `tests/Unit/Console/DbPullSentinelProtectionTest.php`). |
+| Tests | **497** Python tests pass on the office machine (2026-10-15 afternoon, ≈ 10 min): 373 + 75 P6 + 13 "nearby" + 36 P6 Trade Review. 13 PHP tests pass (`tests/Unit/Sentinel`, `tests/Unit/Console/DbPullSentinelProtectionTest.php`). |
 
 Snapshots, all in `storage/bot-sentinel/observer/`:
 

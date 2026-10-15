@@ -201,3 +201,70 @@ Display only, in both modes: nothing feeds the fact builders, the engine or any 
   known at the clock; stepping back removes the highlight and inspector details again.
 - **Restart needed:** a viewer started before this change does not serve `/nearby.js`; the page then shows "restart the
   viewer" in the facts panel instead of breaking.
+
+## 11 · P6 Trade Review (SIM-OW-1, `p6-review-0.1`, 2026-10-15)
+
+A panel for the owner's chart spot-check of the five SIM-OW-1 trades (`17_P6_SIM_OW_1_REVIEW_SHEET.md`) of the
+immutable P6 run `p6_682c7a465b785170`. It is viewer-only: no simulation rule, result, ledger, verdict or snapshot is
+changed.
+
+**Code:**
+- `viewer/p6review.py`: the read-only reader and the review records;
+- `viewer/static/p6review.js`: pure, Node-tested causality, search and navigation;
+- `viewer/server.py`: `GET /api/p6/trades`, `POST /api/p6/review`, `/p6review.js`;
+- `index.html` / `app.js`: the panel and a render hook;
+- tests: `tests/test_sentinel_viewer_p6review.py`.
+
+**What is served:**
+- **The five trades:** the `base` variant in the module book (`book:sweep_reclaim` / `book:breakout_retest`). Each
+  trade id is its P4 candidate id.
+- **Refusals.** The server refuses to serve when:
+  - any of `plan.json`, `sim.jsonl` or `metrics.json` differs from the run's `manifest.json` hash;
+  - the folder name is not `p6_<plan_hash>`;
+  - a record is missing, duplicated or not a closed trade;
+  - any time lies outside development, so no validation or holdout date is ever served;
+  - the mapping to the P4 ledger named by the run (`p4_fbb36b5102a1`, sha256 checked) differs: candidate id, module,
+    direction, `ledger_seq`, SETUP instant or levels.
+
+**Using it (Replay):**
+- **Find a trade:** *P6 Trade Review* panel → type part of an id in the search box (e.g. `2ba8`), or click a row.
+- **Open it:** clicking opens the trade's UTC day on **1M**, with the replay clock at the **close of the entry
+  candle**, the entry in view, and an hour of context.
+- **Move around:**
+  - **Jump to exit** advances the clock to the close of the exit candle; this is the only way the exit is revealed
+    before the clock gets there by stepping.
+  - **Jump to entry** returns to the entry.
+  - **◂ Previous trade / Next trade ▸** step through the (filtered) list.
+- **Optional P4 levels:** *show P4 setup levels* also selects the P4 candidate in run `p4_fbb36b5102a1` and draws its
+  P4 lines ("sr / bo entry ref, stop, target" as at the SETUP). The first switch to that run loads its ledger, which
+  takes a few seconds.
+- **Record the check:** pick Pass / Discrepancy / Unable to verify, write the evidence, then **Save review record**.
+
+**On the chart, everything is labelled P6** and kept apart from the P4 setup's own levels:
+- the `P6 stop level` and `P6 target` (dashed), from the SETUP instant `C`;
+- `P6 fill (entry)` and a `P6 IN` marker on the entry candle, from that candle's close;
+- `P6 exit · <reason>` and a `P6 OUT` marker on the exit candle, from that candle's close.
+
+The P4 "entry ref" (the confirming close) is not the P6 fill and is drawn only with the P4 option.
+
+**Causality.** List cells, inspector fields, lines and markers are masked ("after replay time") until the replay clock
+reaches them:
+- stop and target: at `C`;
+- the fill: at the entry candle's close;
+- exit time, price, reason, bars held, gross and net R: at the exit candle's close.
+
+Only the trade id, book, direction and SETUP time are always shown, because they are what you navigate by. Every
+panel states "Owner verification pending".
+
+**Review records** (append-only):
+- Location: `storage/bot-sentinel/p6-reviews/p6_682c7a465b785170/<candidate>_<UTC stamp>.json`. This is outside the
+  P5 verdict folder (`reviews/`) and outside the run.
+- Each save is a new file, published with `os.link`, so it never overwrites.
+- The latest record is the trade's current result, and the full history is shown. An unreadable file is listed as
+  ignored, never used.
+- A record carries the run, plan hash, `sim.jsonl` sha256, book, candidate, P6 record number, result, notes, saved
+  time and the expected entry / exit / stop / target.
+- Saving does **not** mark SIM-OW-1 complete or P6 accepted. The owner records that decision separately.
+
+**Restart needed:** a viewer started before this change does not serve `/p6review.js` or `/api/p6/*`. The panel then
+says "restart the viewer" instead of breaking.

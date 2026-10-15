@@ -2,7 +2,7 @@ TradeGenome Sentinel — Master To-Do List
 Product roadmap · CoinDCX XAU-USDT first · Strategy-discovery architecture · Read-only until separately authorized
 The objective is to build a working AI scalping analyst, not spend months writing specifications and not build a bot locked to liquidity, EMA, or any other single strategy.
 This checklist separates what we have already built, what is blocked, what comes next, and what is required for a usable product. It also preserves the most important architectural boundary: the existing Senior EMA Coach stays frozen and independent.
-Status update — 2026-10-15, updated in the afternoon for P6 (added by Claude; the checklist below is the owner's original list, left as written)
+Status update — 2026-10-15, updated in the evening for P6 and SIM-OW-1 (added by Claude; the checklist below is the owner's original list, left as written)
 - Phase 0 (data gate): PASS on lq-0.2 … lq-0.5 (`02_3_STAGE2_GATE_PASS.md`).
 - Phase 1 (Market Observer): exit PASS, owner-delegated, 2026-10-13 (`10_OBSERVER_REPLAY_REVIEW_LQ05.md`).
 - Phase 2 (Opportunity Researcher) = architecture `12_OPPORTUNITY_ENGINE_ARCHITECTURE.md` P1–P11:
@@ -15,8 +15,10 @@ Status update — 2026-10-15, updated in the afternoon for P6 (added by Claude; 
     - Run: `p6_682c7a465b785170`, plan hash `682c7a465b785170`.
     - Automated: Sentinel Python 461 passed (incl. 75 P6 tests; the independent simulator oracle agrees record for
       record); PHP 13 passed.
-    - [ ] **SIM-OW-1, the owner chart spot-check: pending owner review** (`17_P6_SIM_OW_1_REVIEW_SHEET.md`; 5 trades;
-      Claude's data-level re-walk agrees, which is not a chart observation).
+    - [ ] **SIM-OW-1, the owner chart spot-check: reviewed 2026-10-15, NOT closed** (3 Pass; 2 Unable to verify, both stop exits, same-vendor CoinDCX-only verification noted; 0 discrepancies). The decision to close it, and whether P6 is accepted, are pending with the owner (HANDOVER §000) (`17_P6_SIM_OW_1_REVIEW_SHEET.md`; 5 trades;
+      Claude's data-level re-walk agrees, which is not a chart observation). Tool: the viewer's **P6 Trade Review**
+      panel (`11_LIVE_VIEWER.md` §11): search, open at the entry, Jump to exit, append-only Pass / Discrepancy /
+      Unable to verify records. Built 2026-10-15; viewer-only; 497 Python tests pass.
     - Results are provisional ("development · provisional · not evidence"). 45 SETUPs (sr 7 / 6 trades, bo 38 / 32
       trades) is below lq-0.1 §5's 50-development-trade requirement, so under that rule both modules are inconclusive.
       **No promotion.**

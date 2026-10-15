@@ -16,6 +16,10 @@ dataset). Days inside the gated dataset are always served from the loaded snapsh
 
 Candidate overlay (P5, viewer/candidates.py): the P4 opportunity ledger made over the same snapshot, read-only, served
 as /api/candidates/meta and /api/candidates/day; candidate verdicts are new files under reviews/candidates/.
+
+P6 Trade Review (SIM-OW-1, viewer/p6review.py): the five review trades of the immutable P6 run, hash-verified and
+checked against their P4 candidates, served as /api/p6/trades; owner results are append-only files under
+storage/bot-sentinel/p6-reviews/ (POST /api/p6/review).
 """
 from __future__ import annotations
 
@@ -43,6 +47,7 @@ from bots.tradegenome_sentinel.data.loader import load_cache  # noqa: E402
 from bots.tradegenome_sentinel.store.db import connect  # noqa: E402
 from bots.tradegenome_sentinel.viewer import candidates as cand_mod  # noqa: E402
 from bots.tradegenome_sentinel.viewer import db_source  # noqa: E402
+from bots.tradegenome_sentinel.viewer import p6review as p6r_mod  # noqa: E402
 
 HOST, PORT = "127.0.0.1", 8765
 STATIC = Path(__file__).resolve().parent / "static"
@@ -80,6 +85,7 @@ class State:
         self.data_days = sorted({o.date().isoformat() for o, _, _ in self.bars[Timeframe.M15]})
         self.live, self.live_reason, self.stop = None, None, threading.Event()
         self._ledgers, self._ledger_errors, self._ledger_lock = {}, {}, threading.Lock()
+        self._p6, self._p6_error = None, None
         # The live builder must see exactly the gated build's input: the raw cache minutes, closure-window minutes
         # included (mixed 4H buckets aggregate them), up to the raw end of the data.
         raw = load_cache(gate.CACHE_1M, Timeframe.M1) if live and definition.current() == definition.LQ05 else None
@@ -143,6 +149,20 @@ class State:
             return self._ledgers[key]
 
 
+    def p6(self) -> p6r_mod.P6Review:
+        """The P6 review run, verified once on first use (hashes, the five trades, their P4 mapping); a refusal is
+        remembered and re-raised."""
+        with self._ledger_lock:
+            if self._p6 is None and self._p6_error is None:
+                try:
+                    self._p6 = p6r_mod.P6Review.load()
+                except (p6r_mod.P6ReviewError, OSError, KeyError, ValueError) as e:
+                    self._p6_error = str(e)
+            if self._p6 is None:
+                raise p6r_mod.P6ReviewError(self._p6_error)
+            return self._p6
+
+
 def gated_last_day(gated_end: datetime) -> date:
     """Last UTC day wholly covered by the gated dataset: the day of its last minute when every minute after the end
     of the data, to that day's end, is a closed window (e.g. a Friday ending at the weekend close); else the day before."""
@@ -198,7 +218,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, (STATIC / "index.html").read_bytes(), "text/html; charset=utf-8")
         if url.path == "/sentinel-logo.svg":
             return self._send(200, (STATIC / "sentinel-logo.svg").read_bytes(), "image/svg+xml")
-        if url.path in ("/app.js", "/replay.js", "/sessions.js", "/candidates.js", "/nearby.js"):
+        if url.path in ("/app.js", "/replay.js", "/sessions.js", "/candidates.js", "/nearby.js", "/p6review.js"):
             return self._send(200, (STATIC / url.path[1:]).read_bytes(), "text/javascript; charset=utf-8")
         if url.path == "/api/meta":
             return self._json(self.state.meta())
@@ -211,6 +231,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._live(url)
         if url.path.startswith("/api/candidates/"):
             return self._candidates(url)
+        if url.path == "/api/p6/trades":
+            try:
+                return self._json(self.state.p6().payload())
+            except p6r_mod.P6ReviewError as e:
+                return self._json({"error": str(e)}, 503)
         self._json({"error": "not found"}, 404)
 
     def _candidates(self, url) -> None:
@@ -252,11 +277,21 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = urlparse(self.path).path
-        if path not in ("/api/review", "/api/candidate-review", "/api/candidate-review/supersede"):
+        if path not in ("/api/review", "/api/candidate-review", "/api/candidate-review/supersede", "/api/p6/review"):
             return self._json({"error": "not found"}, 404)
         length = int(self.headers.get("Content-Length", "0"))
         if length <= 0 or length > MAX_BODY:
             return self._json({"error": "bad length"}, HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+        if path == "/api/p6/review":
+            try:
+                body = json.loads(self.rfile.read(length))
+                if not isinstance(body, dict):
+                    raise ValueError("the body must be a JSON object")
+                return self._json(self.state.p6().save(body))
+            except p6r_mod.P6ReviewError as e:
+                return self._json({"error": str(e)}, 503)
+            except (ValueError, json.JSONDecodeError) as e:
+                return self._json({"error": str(e)}, 400)
         if path.startswith("/api/candidate-review"):
             write = cand_mod.supersede_review if path.endswith("/supersede") else cand_mod.save_review
             try:
