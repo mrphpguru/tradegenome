@@ -1,0 +1,3 @@
+# Frozen research evidence (run summaries, oracle outputs, P6 runs, pre-registrations, validation records). Each file
+# is identified by the sha256 of its exact bytes, so it is stored and checked out without line-ending conversion.
+* -text

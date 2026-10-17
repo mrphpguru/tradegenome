@@ -1,0 +1,293 @@
+{
+ "addendum": {
+  "file": "preregistered_addendum_2026-10-16_v1.json",
+  "sha256": "c060e1f873bf1993a60ce178f4aad71a0c5c39bfc3b7e1c4c980ee3b66dd525f"
+ },
+ "code_sha256": "c5b5b1a5fcc6420a0ba8bcddbbd0e3d836824725f427ebb4695e71092a8534dc",
+ "failed": [],
+ "new_ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+ "new_run": "p4_e09d8d6df46b",
+ "passed": true,
+ "preregistered_sha256": "6d1c5f5839f5bcd9d88da2e6028cd1b8af2be5cb827a5fea215c80ed810bdc0b",
+ "results": {
+  "R-2": {
+   "detail": {
+    "instants": 40412,
+    "module_defects": 0,
+    "module_unevaluable_instants": 0
+   },
+   "pass": true
+  },
+  "R-3": {
+   "detail": {
+    "differ": [],
+    "new": 45,
+    "old": 45,
+    "only_new": [],
+    "only_old": []
+   },
+   "pass": true
+  },
+  "R-4": {
+   "detail": {
+    "addendum_A2_applied_to": [
+     "[\"sweep_reclaim\", \"long\", \"poi\", \"2026-02-18T18:33:00+00:00\", [\"75fd70610031b87b\"]]"
+    ],
+    "decision_differences": [],
+    "evidence_only_differences": {
+     "outside_allowed": [],
+     "total": 2
+    },
+    "leading_reason_differences_outside_allowed": [],
+    "lifecycle_differences": {
+     "outside_allowed": [],
+     "total": 18
+    },
+    "rank_differences_outside_allowed": [],
+    "unmatched_candidates": [
+     [
+      "[\"sweep_reclaim\", \"long\", \"poi\", \"2026-05-04T10:15:00+00:00\", [\"2ce9d259cf03b929\", \"6de565adeee06b61\"]]",
+      "old"
+     ],
+     [
+      "[\"sweep_reclaim\", \"short\", \"poi\", \"2026-05-11T13:21:00+00:00\", [\"ae0fb2a2d0183d7b\", \"eff2baaa1bf5abc7\"]]",
+      "old"
+     ]
+    ],
+    "unmatched_outside_allowed": []
+   },
+   "pass": true
+  },
+  "R-5": {
+   "detail": [
+    {
+     "expected": [
+      "2026-03-09T02:18:00+00:00",
+      "htf_confirmed",
+      "sr.SETUP_EXPIRED"
+     ],
+     "got": [
+      "2026-03-09T02:18:00+00:00",
+      "htf_confirmed",
+      "sr.SETUP_EXPIRED"
+     ],
+     "key": [
+      "sweep_reclaim",
+      "long",
+      "237ad7623f12e98c"
+     ],
+     "pass": true
+    },
+    {
+     "expected": [
+      "2026-05-01T10:48:00+00:00",
+      "htf_confirmed",
+      "sr.SETUP_EXPIRED"
+     ],
+     "got": [
+      "2026-05-01T10:48:00+00:00",
+      "htf_confirmed",
+      "sr.SETUP_EXPIRED"
+     ],
+     "key": [
+      "sweep_reclaim",
+      "long",
+      "poi",
+      "2026-05-01T08:27:00+00:00",
+      [
+       "2cfeef160424a81a"
+      ]
+     ],
+     "pass": true
+    },
+    {
+     "expected": [
+      "2026-05-27T08:33:00+00:00",
+      "context_confirmed",
+      "sr.CONFIRMATION_EXPIRED"
+     ],
+     "got": [
+      "2026-05-27T08:33:00+00:00",
+      "context_confirmed",
+      "sr.CONFIRMATION_EXPIRED"
+     ],
+     "key": [
+      "sweep_reclaim",
+      "long",
+      "36c0d19e727a7eff"
+     ],
+     "pass": true
+    },
+    {
+     "expected": [
+      "2026-03-26T23:03:00+00:00",
+      "context_confirmed",
+      "sr.CONFIRMATION_EXPIRED"
+     ],
+     "got": [
+      "2026-03-26T23:03:00+00:00",
+      "context_confirmed",
+      "sr.CONFIRMATION_EXPIRED"
+     ],
+     "key": [
+      "sweep_reclaim",
+      "long",
+      "4793fa300c68c559"
+     ],
+     "pass": true
+    },
+    {
+     "expected": [
+      "2026-03-12T01:03:00+00:00",
+      "context_confirmed",
+      "sr.CONFIRMATION_EXPIRED"
+     ],
+     "got": [
+      "2026-03-12T01:03:00+00:00",
+      "context_confirmed",
+      "sr.CONFIRMATION_EXPIRED"
+     ],
+     "key": [
+      "sweep_reclaim",
+      "long",
+      "63cb25f3133a9c23"
+     ],
+     "pass": true
+    },
+    {
+     "expected": [
+      "2026-02-24T15:48:00+00:00",
+      "htf_confirmed",
+      "sr.SETUP_EXPIRED"
+     ],
+     "got": [
+      "2026-02-24T15:48:00+00:00",
+      "htf_confirmed",
+      "sr.SETUP_EXPIRED"
+     ],
+     "key": [
+      "sweep_reclaim",
+      "long",
+      "ad4534435c4a086d"
+     ],
+     "pass": true
+    },
+    {
+     "expected": [
+      "2026-05-06T14:03:00+00:00",
+      "context_confirmed",
+      "sr.CONFIRMATION_EXPIRED"
+     ],
+     "got": [
+      "2026-05-06T14:03:00+00:00",
+      "context_confirmed",
+      "sr.CONFIRMATION_EXPIRED"
+     ],
+     "key": [
+      "sweep_reclaim",
+      "long",
+      "poi",
+      "2026-05-06T12:15:00+00:00",
+      [
+       "cd3ba6b2f5a65462"
+      ]
+     ],
+     "pass": true
+    },
+    {
+     "expected": [
+      "2026-03-09T02:18:00+00:00",
+      "htf_confirmed",
+      "sr.SETUP_EXPIRED"
+     ],
+     "got": [
+      "2026-03-09T02:18:00+00:00",
+      "htf_confirmed",
+      "sr.SETUP_EXPIRED"
+     ],
+     "key": [
+      "sweep_reclaim",
+      "long",
+      "f5e3d784ecf2d1af"
+     ],
+     "pass": true
+    },
+    {
+     "expected": [
+      "2026-04-16T02:33:00+00:00",
+      "context_confirmed",
+      "sr.CONFIRMATION_EXPIRED"
+     ],
+     "got": [
+      "2026-04-16T02:33:00+00:00",
+      "context_confirmed",
+      "sr.CONFIRMATION_EXPIRED"
+     ],
+     "key": [
+      "sweep_reclaim",
+      "short",
+      "36bbefc7069cd771"
+     ],
+     "pass": true
+    },
+    {
+     "expected": [
+      "2026-04-20T03:48:00+00:00",
+      "htf_confirmed",
+      "sr.SETUP_EXPIRED"
+     ],
+     "got": [
+      "2026-04-20T03:48:00+00:00",
+      "htf_confirmed",
+      "sr.SETUP_EXPIRED"
+     ],
+     "key": [
+      "sweep_reclaim",
+      "short",
+      "poi",
+      "2026-04-20T01:27:00+00:00",
+      [
+       "41e425a9080409ae"
+      ]
+     ],
+     "pass": true
+    }
+   ],
+   "pass": true
+  },
+  "R-6": {
+   "detail": {
+    "2026-05-04": {
+     "candidates": [
+      [
+       "2ce9d259cf03b929",
+       "2026-05-04T10:15:00+00:00",
+       "sr.CONTEXT_INVALIDATED"
+      ]
+     ],
+     "pass": true
+    },
+    "2026-05-11": {
+     "candidates": [
+      [
+       "ae0fb2a2d0183d7b",
+       "2026-05-11T13:15:00+00:00",
+       "sr.CONTEXT_INVALIDATED"
+      ]
+     ],
+     "pass": true
+    }
+   },
+   "pass": true
+  },
+  "R-7": {
+   "detail": {
+    "ended_earlier_instant": 15,
+    "ended_same_instant": 5,
+    "open": 26,
+    "total": 46
+   },
+   "pass": true
+  }
+ }
+}

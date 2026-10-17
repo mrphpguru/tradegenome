@@ -1,7 +1,7 @@
 """P4 replay driver (12_OPPORTUNITY_ENGINE_ARCHITECTURE.md §7.1, §10 P4, §13): `sweep_reclaim` sr-0.1 and
 `breakout_retest` bo-0.1 through one engine over the lq-0.5 snapshot and the gated 1M cache. Files only.
 
-    python -m bots.tradegenome_sentinel.research.replay [--from ISO] [--to ISO] [--out DIR] [--modules 0.2|0.1]
+    python -m bots.tradegenome_sentinel.research.replay [--from ISO] [--to ISO] [--out DIR] [--modules 0.2|0.1|0.3|0.4]
 
 The clock is every open-market session 3M close in (from, to]: the closes of 3M session entries, minus the closed
 instants (`SessionCalendar.closed`), so a closure's boundary close (17:00 New York) is never evaluated and the first
@@ -30,7 +30,8 @@ from bots.tradegenome_sentinel.engine.engine import ENGINE_VERSION, Engine
 from bots.tradegenome_sentinel.engine.ledger import Ledger, dumps
 from bots.tradegenome_sentinel.instrument import coindcx_xau as cx
 from bots.tradegenome_sentinel.modules.breakout_retest.module import BreakoutRetest, BreakoutRetest02
-from bots.tradegenome_sentinel.modules.sweep_reclaim.module import SweepReclaim, SweepReclaim02
+from bots.tradegenome_sentinel.modules.sweep_reclaim.module import (SweepReclaim, SweepReclaim02, SweepReclaim03,
+                                                                SweepReclaim04)
 from bots.tradegenome_sentinel.research.replay_context import ReplayHistory
 
 REPO = Path(__file__).resolve().parents[3]
@@ -42,7 +43,9 @@ DEVELOPMENT = PERIODS["development"]
 
 # Module sets by version. 0.1 is kept to reproduce the historical run p4_7450d0eebdb9; 0.2 corrects only the 4H
 # dealing range to the specified current structure references (12_… §19). Rules are identical.
-MODULE_SETS = {"0.1": (SweepReclaim, BreakoutRetest), "0.2": (SweepReclaim02, BreakoutRetest02)}
+MODULE_SETS = {"0.1": (SweepReclaim, BreakoutRetest), "0.2": (SweepReclaim02, BreakoutRetest02),
+               "0.3": (SweepReclaim03, BreakoutRetest02),  # 0.3: sr-0.3 (13_… §19); not the default
+               "0.4": (SweepReclaim04, BreakoutRetest02)}  # 0.4: sr-0.4 (13_… §20); not the default, S-10 open
 LATEST = "0.2"
 
 

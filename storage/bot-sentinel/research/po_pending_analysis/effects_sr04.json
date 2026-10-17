@@ -1,0 +1,110 @@
+{
+ "alternatives": {
+  "A": {
+   "best_changed": 0,
+   "decision_changed": 0,
+   "first_reason": {
+    "sr.EMA_AGAINST": -218,
+    "sr.STAGE3_PENDING": 218
+   },
+   "lead_reason_changed": {
+    "sr.EMA_AGAINST -> sr.STAGE3_PENDING": 218
+   },
+   "order_changed": 0,
+   "pending_position_moves": {
+    "0": 526
+   }
+  },
+  "B": {
+   "best_changed": 38,
+   "decision_changed": 0,
+   "first_reason": {
+    "sr.EMA_AGAINST": -246,
+    "sr.NO_DISPLACEMENT": -3,
+    "sr.STAGE3_PENDING": 249
+   },
+   "lead_reason_changed": {
+    "sr.EMA_AGAINST -> sr.STAGE3_PENDING": 246,
+    "sr.NO_DISPLACEMENT -> sr.STAGE3_PENDING": 3
+   },
+   "order_changed": 38,
+   "pending_position_moves": {
+    "0": 488,
+    "1": 38
+   }
+  },
+  "C": {
+   "best_changed": 38,
+   "decision_changed": 0,
+   "first_reason": {
+    "sr.EMA_AGAINST": -246,
+    "sr.NO_DISPLACEMENT": -3,
+    "sr.STAGE3_PENDING": 249
+   },
+   "lead_reason_changed": {
+    "sr.EMA_AGAINST -> sr.STAGE3_PENDING": 246,
+    "sr.NO_DISPLACEMENT -> sr.STAGE3_PENDING": 3
+   },
+   "order_changed": 40,
+   "pending_position_moves": {
+    "0": 486,
+    "1": 38,
+    "2": 2
+   }
+  },
+  "D": {
+   "best_changed": 38,
+   "decision_changed": 0,
+   "first_reason": {
+    "sr.EMA_AGAINST": -246,
+    "sr.NO_DISPLACEMENT": -3,
+    "sr.STAGE3_PENDING": 249
+   },
+   "lead_reason_changed": {
+    "sr.EMA_AGAINST -> sr.STAGE3_PENDING": 246,
+    "sr.NO_DISPLACEMENT -> sr.STAGE3_PENDING": 3
+   },
+   "order_changed": 40,
+   "pending_position_moves": {
+    "0": 486,
+    "1": 38,
+    "2": 2
+   }
+  }
+ },
+ "assessment_instants_with_a_pending_candidate": 515,
+ "checks": {
+  "decision_reproduced": 515,
+  "lead_reason_ok": 14791,
+  "order_reproduced": 15633
+ },
+ "label_only": {
+  "first_reason": {
+   "sr.EMA_AGAINST": -218,
+   "sr.STAGE3_PENDING": 218
+  },
+  "lead_reason_changed": {
+   "sr.EMA_AGAINST -> sr.STAGE3_PENDING": 218
+  }
+ },
+ "ledger": "storage/bot-sentinel/research/p4_960ed0f706a1/ledger.jsonl",
+ "oracle_unevaluable": 265,
+ "pending_by_current_reason": {
+  "sr.CONFLICT_CONTEXT": 105,
+  "sr.COUNTERTREND_NEEDS_SWEEP": 128,
+  "sr.EMA_AGAINST": 265,
+  "sr.NO_TARGET": 28
+ },
+ "pending_candidate_instants": 526,
+ "pending_candidates": 188,
+ "pending_matching_oracle_unevaluable": 265,
+ "pending_ranked_first_by_current_reason": {
+  "sr.CONFLICT_CONTEXT": 47,
+  "sr.COUNTERTREND_NEEDS_SWEEP": 90,
+  "sr.EMA_AGAINST": 218,
+  "sr.NO_TARGET": 26
+ },
+ "pending_unmapped_to_ledger": 0,
+ "probe": "C:/Users/MRPHPG~1/AppData/Local/Temp/claude/D--laragon-www-tradegenome/5bfb1058-6ba2-453e-b637-ef0c225115ba/scratchpad/po/probe_sr04.json",
+ "stay_record_delta_from_relabel_estimate": 84
+}

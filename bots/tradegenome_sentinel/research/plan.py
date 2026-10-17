@@ -19,6 +19,20 @@ LEDGER_SHA256 = "232fc39cc2733df3f282a626802f0eb2d80be84d2a7e64572496760eb17f434
 SNAPSHOT = REPO / "storage/bot-sentinel/observer/0c6c9a4616ea/snapshot_lq-0.5_regime-0.2_dcd2bbfc5e78.json"
 MODULES = {"sweep_reclaim@sr-0.2": "e1d1ace3149f3a95", "breakout_retest@bo-0.2": "a3a5f0c1973dbcf1"}
 ENGINE = "eng-0.2"
+# Input profiles: the default is the authoritative run above and reproduces its plan exactly. Other profiles name a
+# research ledger (e.g. the sr-0.3 validation run, 21_SR_0_3_FIX_PLAN.md §5); choosing one never changes the default.
+DEFAULT_PROFILE = "sr-0.2"
+PROFILES = {"sr-0.2": {"ledger_run": LEDGER_RUN, "ledger_sha256": LEDGER_SHA256, "modules": MODULES},
+            # experimental sr-0.3 validation run (R-1 … R-7 and O-1 … O-5 passed 2026-10-16); not authoritative (S-10)
+            "sr-0.3": {"ledger_run": "p4_e09d8d6df46b",
+                       "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+                       "modules": {"sweep_reclaim@sr-0.3": "87fd7a15e1d14082",
+                                   "breakout_retest@bo-0.2": "a3a5f0c1973dbcf1"}},
+            # experimental sr-0.4 validation run (13_… §20, CTO decision 2026-10-17); not authoritative (S-10 open)
+            "sr-0.4": {"ledger_run": "p4_960ed0f706a1",
+                       "ledger_sha256": "8620654f22239becc030c330014a15529c6444296d56b7d63bd7e9d078fa597b",
+                       "modules": {"sweep_reclaim@sr-0.4": "e0058178aa557cbf",
+                                   "breakout_retest@bo-0.2": "a3a5f0c1973dbcf1"}}}
 DATASET_ID, PERIODS_ID = "0c6c9a4616ea", "ef5d6df58cda"
 SLIPPAGE_ROWS = (Decimal("0.00"), Decimal("0.10"), Decimal("0.25"), Decimal("0.50"))  # lq-0.1 P33
 PRIMARY_SLIPPAGE = Decimal("0.10")  # the P4 engine's risk-display row; recheck arithmetic only (no outcome use)
@@ -54,14 +68,15 @@ def summary_identity(summary: dict) -> str:
 
 
 def build(*, summary: dict, gated_identity: dict, tzdata: str, period: tuple, calendar_version: str, spec, policy,
-          delay: timedelta, fee_models, snapshot_facts_sha256: str) -> dict:
+          delay: timedelta, fee_models, snapshot_facts_sha256: str, profile: str = DEFAULT_PROFILE) -> dict:
+    p = PROFILES[profile]
     return jsonable({
         "sim_version": SIM_VERSION,
         "spec": "docs/AiBot/TradeGenomeSentinel/15_P6_SIMULATION_SPEC_SIM_0_1.md (approved 2026-10-15, §17)",
         "status": STATUS,
         "inputs": {
-            "ledger_run": LEDGER_RUN, "ledger_sha256": LEDGER_SHA256, "summary_identity": summary_identity(summary),
-            "engine": ENGINE, "modules": MODULES,
+            "ledger_run": p["ledger_run"], "ledger_sha256": p["ledger_sha256"],
+            "summary_identity": summary_identity(summary), "engine": ENGINE, "modules": p["modules"],
             "snapshot": SNAPSHOT.relative_to(REPO).as_posix(), "facts_sha256": snapshot_facts_sha256,
             "dataset_id": DATASET_ID, "periods_id": PERIODS_ID, "gated_cache_identity": gated_identity,
             "tzdata": tzdata, "calendar": calendar_version,

@@ -885,3 +885,119 @@ implementation of one recorded input changed, so that it now conforms to this sp
   (`p4_7450d0eebdb9`) stays the historical sr-0.1 record; its 0.2 run and the parity results are in
   `12_OPPORTUNITY_ENGINE_ARCHITECTURE.md` §19.
 - Code: `SweepReclaim02` in `modules/sweep_reclaim/module.py`, `common.structure_references` / `reference_range`.
+
+---
+
+## 19 · `sr-0.3` (owner-approved 2026-10-16, S-1 … S-9): window expiry while held, stable POI-group identity
+
+`sr-0.3` is `sr-0.2` with the corrections below. Every other rule, threshold, window, phase, reason code and parameter
+is unchanged. They resolve oracle findings D1 and D2 (`19_ST3_BT3_MODULE_ORACLE.md` §5.1;
+`21_SR_0_3_FIX_PLAN.md`). `sr-0.2` and its run `p4_fbb36b5102a1` are unchanged and remain the historical record.
+Code: `SweepReclaim03` in `modules/sweep_reclaim/module.py`.
+
+> **Status (recorded 2026-10-17).** The text of §19 below is kept as written on 2026-10-16; it is the specification of
+> the sr-0.3 code and of its run `p4_e09d8d6df46b`, which both stay reproducible.
+> - **Implemented 2026-10-16, uncommitted.** Validation records in `storage/bot-sentinel/research/sr03_validation/`;
+>   its results were reconciled after the run by two owner-approved expectation amendments (A1, A2) and two
+>   owner-approved test-change notes (O-5 parser, P6-2 exempted field). See `22_…` §6.
+> - **CTO decision 2026-10-17:**
+>   - §19.1 (D1) is **accepted**, and carried into sr-0.4 unchanged (§20).
+>   - §19.4 (D2, time-invariant keys) is **not adopted**. It changed the governing zone of 4 development groups
+>     (2026-04-23, -05-04, -05-11, -06-04). sr-0.4 replaces it with the seed-instant rank (§20.2).
+>   - §19.3 is **not ratified**. Its statement "this states existing behaviour; there is no change" is withdrawn:
+>     the documents did not define the reason before the first stage-3 bar (`19_…` §5.3). `sr.EMA_AGAINST` there is
+>     the code's behaviour, not a defined rule. Those 265 candidate-instants stay **UNEVALUABLE** pending product-owner
+>     decisions PO-1 … PO-3 (§20.3).
+> - **S-10 stays open.** Neither sr-0.3 nor sr-0.4 is authoritative; `p4_fbb36b5102a1` (sr-0.2) remains the
+>   authoritative run.
+
+**§19.1 Window expiry (makes O-13 and E8 exact).**
+- Applies to the stage-3 window (SR-5) and the stage-4 window (SR-8).
+- Let `E` be the close of the window's last entry, and `T` the first evaluation instant at or after `E`.
+- At `t < T`, the stage is evaluated as before.
+- At `t = T`, the pass test runs before the expiry, on evidence inside the window only:
+  - stage 3: the window's last 15M bar;
+  - stage 4: 5M breaks with `closes_at ≤ E`.
+- At `t > T`, the window has ended. The candidate ends `EXPIRED` (`sr.CONFIRMATION_EXPIRED` / `sr.SETUP_EXPIRED`)
+  without a pass test, whether or not it is held.
+- A pass at `T` that the engine holds under C4 is not a transition. The candidate stays held at `T` and ends at the
+  next instant.
+- The trigger timeout (SR-13) already follows this rule.
+
+**§19.2 Stage-4 window start.** This states existing behaviour; there is no change.
+- `X3` = the close of the last session 15M entry closed by the instant of the `htf_confirmed` transition.
+- The stage-4 window is the first 12 session 5M entries opening at or after `X3`.
+
+**§19.3 Before the first stage-3 bar.** *(Not ratified, CTO 2026-10-17; see the status note above and §20.3. Kept as
+the sr-0.3 text.)* This states existing behaviour; there is no change. While no 15M entry of the
+stage-3 window has closed, the EMA condition is unmet. Stage 3 reports the first applicable code in the §5.2 order,
+which is `sr.EMA_AGAINST` when no earlier code applies.
+
+**§19.4 POI group identity** (amends O-2 and the last bullet of §5.1). *(sr-0.3 only. Not adopted by the CTO on
+2026-10-17; replaced in sr-0.4 by §20.2.)*
+- **Group.** A POI group is the set of same-direction 1H/4H POIs whose first-touch seed instant is equal.
+- **Primary.** Its primary anchor is fixed by time-invariant keys: 4H before 1H, then the newer `formed_at`, then the
+  lowest fact id. The other members are secondary anchors.
+- **Reporting.** The lq-0.1 §1.8 rank, including confluence, is computed at every instant and recorded as the
+  record-only evidence item `sr.reported_poi` (identity, reported POI, rank order, confluence per member). It never
+  changes the candidate, its anchors, its governing zone or its rules.
+- **Re-proposals.** A re-proposal of the group is a no-op while its candidate is open, and is refused
+  (`sr.CONTEXT_USED`) once it is terminal.
+- **Governing zone.** It is the primary's, as in §5.2.
+- **Tie-break.** In the lq-0.5 snapshot no two zones on one side and timeframe share a `formed_at`, so the id
+  tie-break is a last resort. Fact ids include the fact-definition version, so the order of an exact tie may change
+  under a later definition, but never under a module version.
+
+**§19.5 Unchanged.** Every other sr-0.2 rule, parameter, phase and code. sr-0.3 also records the new evidence item
+`sr.window_over` (`stage`, last entry close and instant) on a §19.1 expiry. It is record-only.
+
+---
+
+## 20 · `sr-0.4` (CTO decision 2026-10-17): window expiry as sr-0.3, POI-group primary frozen at the seed instant
+
+`sr-0.4` is `sr-0.3` with §19.4 replaced by §20.2. It is **implemented and validated, not authoritative**: S-10 stays
+open. Code: `SweepReclaim04`, `poi_groups_at_seed` and `AsOf` in `modules/sweep_reclaim/module.py`. sr-0.1 … sr-0.3,
+their code and their runs are unchanged.
+
+**§20.1 Window expiry (D1).** §19.1, unchanged. Accepted by the CTO on 2026-10-17.
+
+**§20.2 POI group identity (D2 option (b); amends O-2 and the last bullet of §5.1).**
+- **Group.** As §19.4: the same-direction 1H/4H POIs whose first-touch seed instant `s` is equal.
+- **Primary.** The full lq-0.1 §1.8 rank, evaluated **once, as of `s`**:
+  - the order is 4H before 1H, then the confluence count (O-2 items), then the newer `formed_at`, then the lowest
+    fact id;
+  - "as of `s`" means facts confirmed by `s` with their state at `s`, the 4H structure references at `s`, and ATR
+    through the last entry closed by `s`. Nothing after `s` is read.
+- **Frozen.** The primary never changes for the candidate's lifetime. Later zone states, active liquidity or
+  dealing-range changes do not alter it, so the group always proposes the same key. A re-proposal is a no-op while
+  the candidate is open, and `sr.CONTEXT_USED` once it is terminal. A group never yields a second candidate.
+- **Governing zone.** The primary's (§5.2), for the whole lifetime.
+- **Reporting.** `sr.reported_poi` records the *current* rank at every step, record-only, as in §19.4.
+- **Relation to sr-0.2.** At `t = s` this is sr-0.2's rank at `t`, so a group seeded at its seed instant keeps
+  sr-0.2's primary. sr-0.4 differs from sr-0.2 only in never re-ranking.
+- **Confluence key.** The sources leave it underdetermined (`12_…` §17 item 7). The independent oracle therefore
+  reports such primaries AMBIGUOUS. They are verified against the module's own rank at `s` (parity tests), not
+  against an independent reading.
+
+**§20.3 Before the first stage-3 bar: undefined, pending product-owner decisions.**
+- **Module behaviour (unchanged code).** The candidate stays at `context_confirmed`, reports `sr.EMA_AGAINST`, and
+  counts the EMA condition as unmet ("1 of 2", or "2 of 4" countertrend; rank key 4).
+- **Specification.** The reason is **not defined** (`19_…` §5.3). The oracle classifies these instants
+  **UNEVALUABLE**; no classification is adopted, and §19.3 is not ratified.
+- **Measured** on `p4_fbb36b5102a1`:
+  - 265 candidate-instants across 99 sr candidates, 1–4 instants each, at minutes :03 … :12 of a 15M bar;
+  - decision WAIT at 261 instants, and another candidate's SETUP at 4;
+  - ranked first at 218 instants, where `sr.EMA_AGAINST` was the leading decision reason.
+- **Product-owner decisions required:**
+  - **PO-1.** Is "pending / not yet evaluable" distinct from a failed condition in user-facing reasons?
+  - **PO-2.** Does a pending condition count as unmet for candidate ranking (rank key 4)?
+  - **PO-3.** How does the specification record the chosen definition? It is a new definition, so it belongs in a
+    new module version with an effective date. It must not be written as a restatement of historical behaviour.
+- Whatever is decided is a new sr version; the sr-0.2, sr-0.3 and sr-0.4 records stay as they are.
+- *(2026-10-17)* A proposal with quantified alternatives is in `25_PENDING_CONDITIONS_PROPOSAL.md`. It is not
+  adopted, and nothing in this section changes.
+
+**§20.4 Unchanged.** Every other sr-0.3 rule, parameter, phase and code; `sr.window_over` and `sr.reported_poi` stay
+record-only; bo-0.2 and eng-0.2 are unchanged.
+
+**§20.5 Validation.** Recorded in `22_…` §6 and `storage/bot-sentinel/research/sr04_validation/`.

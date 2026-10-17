@@ -196,7 +196,7 @@ class SweepReclaim:
                 for m in members[1:])
             out.append(Seed((f.id,), _dir_of_take(side), "take", code("TAKE_UNDECIDED"), ev,
                             tuple(m.id for m in members[1:])))
-        for members in poi_groups(ctx, params, since, self.ranger):
+        for members in self._poi_groups(ctx, params, since):
             z = members[0]
             touch = cm.event(z, "touch")
             if cm.open_minutes(ctx, touch.at, ctx.t) >= life:
@@ -206,6 +206,10 @@ class SweepReclaim:
             out.append(Seed((z.id,), _dir_of_zone(z.side), "context_confirmed", code("CONTEXT_CONFIRMED"), ev,
                             tuple(m.id for m in members[1:])))
         return out
+
+    def _poi_groups(self, ctx, params, since):
+        """POI groups with their primary first; sr-0.1 / sr-0.2 rank by the full lq-0.1 §1.8 rank at t."""
+        return poi_groups(ctx, params, since, self.ranger)
 
     def unevaluable(self, ctx) -> tuple[str, ...]:
         """The module's unmet lq-0.2 §3.3 requirements at t (for the replay report; seeds are suppressed then)."""
@@ -283,7 +287,7 @@ class SweepReclaim:
                 c.judging = [e for e in m15[i:i + 3] if sweep is None or e.closes_at <= sweep.at]
             if sweep is not None:
                 lo, hi = sweep.at - win, sweep.at + win
-                for members in poi_groups(ctx, params, lo - win, self.ranger):
+                for members in self._poi_groups(ctx, params, lo - win):
                     z = members[0]
                     touch = cm.event(z, "touch")
                     if _dir_of_zone(z.side) == cand.direction and lo <= touch.at <= hi:
@@ -623,3 +627,172 @@ class SweepReclaim02(SweepReclaim):
     item) is the current 4H structure-reference range that §3.3 and lq-0.1 §1.3 specify (13_… §18)."""
     manifest = MANIFEST_02
     ranger = staticmethod(cm.reference_range)
+
+
+# ---- sr-0.3 (13_… §19): window expiry while held (D1) and stable POI-group identity (D2) ---------------------------
+
+def poi_groups_static(ctx, since: datetime | None = None) -> list[list]:
+    """§19.4: the same groups as `poi_groups`, primary first by time-invariant keys only: 4H before 1H, then the newer
+    `formed_at`, then the lowest fact id. A group therefore always proposes the same candidate key."""
+    groups: dict[tuple, list] = {}
+    for z in poi_candidates(ctx, since):
+        groups.setdefault((_dir_of_zone(z.side), seed_instant(ctx, cm.event(z, "touch").at)), []).append(z)
+    return [sorted(groups[key], key=lambda z: (0 if z.tf == "4H" else 1, -z.formed_at.timestamp(), z.id))
+            for key in sorted(groups, key=lambda k: (k[0], k[1] or ctx.t))]
+
+
+MANIFEST_03 = replace(MANIFEST, version="sr-0.3")
+
+
+class SweepReclaim03(SweepReclaim02):
+    """sr-0.3: sr-0.2 with two corrections (13_… §19), every rule, threshold, parameter and code otherwise unchanged.
+
+    - §19.1 (D1): a stage-3 or stage-4 window whose last entry closed at E has ended at every instant after
+      T = seed_instant(E); the candidate expires there without a pass test, held or not. At T itself the pass test
+      still runs first (O-13), so a pass at T that the engine holds (C4) is followed by the expiry at the next instant.
+    - §19.4 (D2): POI-group identity uses `poi_groups_static`; the full lq-0.1 §1.8 rank is reported each step as the
+      record-only `sr.reported_poi` item and changes nothing else.
+    """
+    manifest = MANIFEST_03
+
+    def _poi_groups(self, ctx, params, since):
+        return poi_groups_static(ctx, since)
+
+    def _stage3(self, cand, ctx, c: Context, params, counter) -> Step:
+        n = params["stage3_window"]
+        m15 = ctx.entries("15M")
+        i = cm.bisect_left(m15, c.confirmed, key=lambda e: e.closes_at)
+        win = list(m15[i:i + n])
+        if len(win) == n and ctx.t > seed_instant(ctx, win[-1].closes_at):
+            return Step("end", code("CONFIRMATION_EXPIRED"), to_state=EXPIRED, evidence=counter + (
+                self._window_over("stage3", win[-1].closes_at, ctx),))
+        return super()._stage3(cand, ctx, c, params, counter)
+
+    def _stage4(self, cand, ctx, c: Context, params, counter) -> Step:
+        n = params["stage4_window"]
+        w4 = cm.window(ctx.entries("5M"), self._stage3_pass_close(cand, ctx), n)
+        if len(w4) == n and ctx.t > seed_instant(ctx, w4[-1].closes_at):
+            return Step("end", code("SETUP_EXPIRED"), to_state=EXPIRED, evidence=counter + (
+                self._window_over("stage4", w4[-1].closes_at, ctx),))
+        return super()._stage4(cand, ctx, c, params, counter)
+
+    @staticmethod
+    def _window_over(stage: str, last_close: datetime, ctx) -> Evidence:
+        return Evidence(code("window_over"), "neutral", "derived", ctx.t, provider="context:entries",
+                        inputs={"stage": stage, "last_entry_close": last_close.isoformat(),
+                                "last_entry_instant": seed_instant(ctx, last_close).isoformat()})
+
+    def _counter(self, cand, ctx, c: Context, params) -> tuple[Evidence, ...]:
+        out = super()._counter(cand, ctx, c, params)
+        pois = [c.anchor] if c.path == POI else [v for path, v, _ in c.absorbs if path == POI]
+        if not pois:
+            return out
+        anchor = pois[0]
+        key = seed_instant(ctx, cm.event(anchor, "touch").at)
+        members = [z for z in poi_candidates(ctx) if z.side == anchor.side
+                   and seed_instant(ctx, cm.event(z, "touch").at) == key]
+        conf = {z.id: poi_confluence(ctx, z, params, self.ranger) for z in members}
+        ranked = sorted(members, key=lambda z: (0 if z.tf == "4H" else 1, -conf[z.id][0], -z.formed_at.timestamp(),
+                                                z.id))
+        return out + (Evidence(code("reported_poi"), "neutral", "fact", ctx.t, tuple(z.id for z in ranked),
+                               provider="facts", inputs={
+                                   "identity": anchor.id, "reported": ranked[0].id,
+                                   "rank_order": ",".join(z.id for z in ranked),
+                                   "confluence": ";".join(f"{z.id}:{conf[z.id][0]}:{'+'.join(conf[z.id][1])}"
+                                                          for z in ranked)}),)
+
+
+# ---- sr-0.4 (13_… §20): sr-0.3's window expiry (D1) with the POI-group primary ranked once, at the seed instant ----
+
+# Fact.state_at (facts/model.py), applied to a fact view's own events; parity with the fact model is tested.
+_FACT_STATE = {"pooled": "pooled", "taken": "taken", "sweep": "swept", "run": "run", "expired": "expired",
+               "gap": "unknown", "sweep_failed": "sweep_failed", "sweep_unresolved": "swept", "touch": "touched",
+               "invalid": "invalidated", "mitigated": "mitigated"}
+_ATR_LENGTH = 14  # state/indicators.py ATR_LENGTH; parity with atr_through is tested
+
+
+def _state_at(view, s: datetime) -> str:
+    if view.confirmed_at > s:
+        return "pending"
+    state = "active"
+    for e in view.events:
+        if e.at > s:
+            break
+        if state == "pooled":
+            continue
+        state = _FACT_STATE.get(e.kind, state)
+    return state
+
+
+def _atr_at(entries, s: datetime) -> Decimal | None:
+    """Wilder ATR(14) through the last entry closed by s, as MarketContext.atr reports it at s."""
+    n = cm.closed_by(entries, s)
+    if n == 0 or not entries[n - 1].valid:
+        return None
+    i = n - 1
+    while i > 0 and entries[i - 1].valid:
+        i -= 1
+    atr, trs = None, []
+    for k in range(i + 1, n):
+        b, prev = entries[k].bar, entries[k - 1].bar
+        tr = max(b.high - b.low, abs(b.high - prev.close), abs(b.low - prev.close))
+        if atr is None:
+            trs.append(tr)
+            if len(trs) == _ATR_LENGTH:
+                atr = sum(trs, Decimal()) / _ATR_LENGTH
+        else:
+            atr = (atr * (_ATR_LENGTH - 1) + tr) / _ATR_LENGTH
+    return atr
+
+
+class AsOf:
+    """The inputs of the lq-0.1 §1.8 rank (poi_confluence, reference_range) as they were at an earlier evaluation
+    instant s <= t: facts confirmed by s with their state at s, structure events closed by s, ATR through the last
+    entry closed by s. Every input is causal, so this equals the context at s; it reads nothing after s."""
+
+    def __init__(self, ctx, s: datetime) -> None:
+        self._ctx, self.t = ctx, s
+
+    def facts(self, kinds=None):
+        s = self.t
+        return tuple(replace(f, events=tuple(e for e in f.events if e.at <= s), state=_state_at(f, s))
+                     for f in self._ctx.facts(kinds) if f.confirmed_at <= s)
+
+    def atr(self, tf: str):
+        return _atr_at(self._ctx.entries(tf), self.t)
+
+    def structure_events(self, tf: str):
+        return tuple(e for e in self._ctx.structure_events(tf) if e.at <= self.t)
+
+
+def poi_groups_at_seed(ctx, params, since: datetime | None = None, ranger=cm.reference_range) -> list[list]:
+    """§20 (D2, option (b)): the same groups as `poi_groups`; the primary of a multi-member group is the full lq-0.1
+    §1.8 rank (4H > 1H, confluence, newer, lowest id) evaluated once, as of the group's seed instant, so later zone
+    states, liquidity or dealing-range changes never change it and the group always proposes the same key."""
+    groups: dict[tuple, list] = {}
+    for z in poi_candidates(ctx, since):
+        groups.setdefault((_dir_of_zone(z.side), seed_instant(ctx, cm.event(z, "touch").at)), []).append(z)
+    out = []
+    for key in sorted(groups, key=lambda k: (k[0], k[1] or ctx.t)):
+        members = groups[key]
+        if len(members) > 1:
+            s = key[1] or ctx.t
+            view = ctx if s == ctx.t else AsOf(ctx, s)
+            conf = {z.id: poi_confluence(view, z, params, ranger)[0] for z in members}
+            members = sorted(members, key=lambda z: (0 if z.tf == "4H" else 1, -conf[z.id],
+                                                     -z.formed_at.timestamp(), z.id))
+        out.append(members)
+    return out
+
+
+MANIFEST_04 = replace(MANIFEST, version="sr-0.4")
+
+
+class SweepReclaim04(SweepReclaim03):
+    """sr-0.4: sr-0.3's §19.1 window expiry (D1, CTO-approved 2026-10-17) with POI-group identity by the full lq-0.1
+    §1.8 rank frozen at the group's seed instant (D2 option (b), 13_… §20) instead of sr-0.3's time-invariant keys.
+    The record-only `sr.reported_poi` item (the current rank) is kept. Every other rule is sr-0.3's."""
+    manifest = MANIFEST_04
+
+    def _poi_groups(self, ctx, params, since):
+        return poi_groups_at_seed(ctx, params, since, self.ranger)

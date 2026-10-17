@@ -1,0 +1,252 @@
+{
+ "code_sha256": {
+  "__init__.py": "769f4a03a36d4019cdda3387e454c2b82e74102174897a034ecdcc5a01098e2d",
+  "calendar.py": "8be8fd6c35f74eea42a28c84bd102e6a0b6380abd869656caee29d166d5a26b8",
+  "derived.py": "0554fd27312f78caee44f3019fd004ff066c5ad8fcdaf5092041a69f10ba4d2f",
+  "engine.py": "8f722a0bf1e6746507399e5b39df65f40769aaccfe19da47bccb76fb7e4b64fd",
+  "facts.py": "f11ba2959b0f48e9fbf2c6661ce3cce985d19e72886e2b29061a53898a7039e0",
+  "inputs.py": "5894d41f415fc13ba2ee23473f71eeab87d76e55d915264de88d4e9778213537",
+  "ledger.py": "f04fbdd246f25837b1203d7dbe539575154605a09d42c4c1b6b8db673359d14f",
+  "run.py": "42b981c00bbb9673b6048657226ab3c64b302bcb40e588c895bf864b7fb6c762",
+  "series.py": "ce8cd2f2561ff98b963115b1104fda57bb04905c453b4599299a1357be1d49ec"
+ },
+ "compared_run": "p4_e09d8d6df46b",
+ "counts": {
+  "candidate": {
+   "PASS": 1095
+  },
+  "candidate_instant": {
+   "AMBIGUOUS": 39,
+   "PASS": 25412
+  },
+  "decision": {
+   "PASS": 40412
+  },
+  "levels:entry_ref": {
+   "PASS": 1492
+  },
+  "levels:entry_zone": {
+   "PASS": 1492
+  },
+  "levels:expires_at (12_\u2026 \u00a717 item 5 convention)": {
+   "PASS": 1492
+  },
+  "levels:invalidation": {
+   "PASS": 1492
+  },
+  "levels:stop": {
+   "PASS": 1492
+  },
+  "levels:target": {
+   "PASS": 1492
+  },
+  "levels:target_basis": {
+   "AMBIGUOUS": 549,
+   "PASS": 943
+  },
+  "seed_refused": {
+   "PASS": 1029
+  }
+ },
+ "coverage": {
+  "bo": {
+   "break -> INVALIDATED bo.SWEPT_NOT_RUN": 316,
+   "break -> run_confirmed": 121,
+   "hold -> EXPIRED bo.LIFETIME_EXPIRED": 10,
+   "hold -> INVALIDATED bo.CLOSE_BACK_INSIDE": 28,
+   "reason RISK.RR_TOO_LOW": 4,
+   "reason RISK.STOP_TOO_TIGHT": 6,
+   "reason RISK.TARGET_TOO_CLOSE": 1,
+   "reason bo.CLOSE_BACK_INSIDE": 55,
+   "reason bo.ENTRY_PENDING": 704,
+   "reason bo.HOLD_EXPIRED": 2,
+   "reason bo.LIFETIME_EXPIRED": 64,
+   "reason bo.NO_HOLD_CANDLE": 108,
+   "reason bo.NO_RETEST": 4535,
+   "reason bo.NO_TARGET": 36,
+   "reason bo.RUN_UNDECIDED": 2792,
+   "reason bo.SWEPT_NOT_RUN": 316,
+   "retest -> EXPIRED bo.HOLD_EXPIRED": 2,
+   "retest -> EXPIRED bo.LIFETIME_EXPIRED": 2,
+   "retest -> INVALIDATED bo.CLOSE_BACK_INSIDE": 20,
+   "retest -> hold": 38,
+   "run_confirmed -> EXPIRED bo.LIFETIME_EXPIRED": 52,
+   "run_confirmed -> INVALIDATED bo.CLOSE_BACK_INSIDE": 7,
+   "run_confirmed -> retest": 62
+  },
+  "sr": {
+   "context_confirmed -> EXPIRED sr.CONFIRMATION_EXPIRED": 129,
+   "context_confirmed -> INVALIDATED sr.CONFLUENCE_ABSORBED": 31,
+   "context_confirmed -> INVALIDATED sr.CONTEXT_INVALIDATED": 175,
+   "context_confirmed -> htf_confirmed": 187,
+   "held -> htf_confirmed": 247,
+   "held -> ltf_break": 32,
+   "htf_confirmed -> EXPIRED sr.SETUP_EXPIRED": 90,
+   "htf_confirmed -> INVALIDATED sr.CONTEXT_INVALIDATED": 15,
+   "htf_confirmed -> ltf_break": 82,
+   "ltf_break -> EXPIRED sr.TRIGGER_EXPIRED": 7,
+   "ltf_break -> zone_set": 75,
+   "reason RISK.RR_TOO_LOW": 5,
+   "reason RISK.TARGET_TOO_CLOSE": 3,
+   "reason sr.CONFIRMATION_EXPIRED": 129,
+   "reason sr.CONFLICT_CONTEXT": 1513,
+   "reason sr.CONFLUENCE_ABSORBED": 46,
+   "reason sr.CONTEXT_EXPIRED": 2,
+   "reason sr.CONTEXT_INVALIDATED": 191,
+   "reason sr.COUNTERTREND_NEEDS_15M_BREAK": 1135,
+   "reason sr.COUNTERTREND_NEEDS_SWEEP": 1732,
+   "reason sr.EMA_AGAINST": 5980,
+   "reason sr.ENTRY_PENDING": 156,
+   "reason sr.LIQUIDITY_RUN": 121,
+   "reason sr.NO_3M_ZONE": 7,
+   "reason sr.NO_5M_BREAK": 1080,
+   "reason sr.NO_CONFIRMING_CANDLE": 127,
+   "reason sr.NO_DISPLACEMENT": 1009,
+   "reason sr.NO_RETEST": 304,
+   "reason sr.NO_TARGET": 327,
+   "reason sr.SETUP_EXPIRED": 90,
+   "reason sr.TAKE_UNDECIDED": 2792,
+   "reason sr.TRIGGER_EXPIRED": 56,
+   "reason sr.ZONE_INVALIDATED": 23,
+   "take -> INVALIDATED sr.CONFLUENCE_ABSORBED": 15,
+   "take -> INVALIDATED sr.LIQUIDITY_RUN": 121,
+   "take -> context_confirmed": 301,
+   "zone_retest -> EXPIRED sr.CONTEXT_EXPIRED": 2,
+   "zone_retest -> INVALIDATED sr.ZONE_INVALIDATED": 5,
+   "zone_set -> EXPIRED sr.TRIGGER_EXPIRED": 49,
+   "zone_set -> INVALIDATED sr.CONTEXT_INVALIDATED": 1,
+   "zone_set -> INVALIDATED sr.ZONE_INVALIDATED": 18,
+   "zone_set -> zone_retest": 7
+  }
+ },
+ "d1_candidates": [],
+ "deviations": {
+  "D1_window_pass_after_last_entry": "a window's own pass test (stage 3, stage 4, the confirming candle, the hold candle) still applied after the window's last entry, on evidence inside the window; seen when a C4 hold spans the window end",
+  "D2_poi_group_reranked": "a POI group's primary re-ranked after its candidate was seeded, so a second candidate is seeded for the same group (13_\u2026 \u00a75.1: the group forms one candidate)"
+ },
+ "documents_only_decisions": {
+  "AMBIGUOUS": 0,
+  "PASS": 40388,
+  "differ_from_ledger": 24,
+  "differences": {
+   "oracle ['WATCH'] ledger WAIT": 24
+  },
+  "instants": [
+   "2026-03-17T05:45:00+00:00",
+   "2026-03-17T05:48:00+00:00",
+   "2026-03-17T05:51:00+00:00",
+   "2026-03-17T05:54:00+00:00",
+   "2026-03-17T05:57:00+00:00",
+   "2026-03-17T06:00:00+00:00",
+   "2026-03-17T06:03:00+00:00",
+   "2026-03-17T06:06:00+00:00",
+   "2026-03-17T06:09:00+00:00",
+   "2026-03-17T06:12:00+00:00",
+   "2026-04-15T01:12:00+00:00",
+   "2026-04-15T01:15:00+00:00",
+   "2026-04-15T01:18:00+00:00",
+   "2026-04-15T01:21:00+00:00",
+   "2026-04-15T01:24:00+00:00",
+   "2026-04-15T01:27:00+00:00",
+   "2026-04-15T01:30:00+00:00",
+   "2026-04-15T01:33:00+00:00",
+   "2026-04-15T01:36:00+00:00",
+   "2026-04-15T01:39:00+00:00",
+   "2026-06-17T03:00:00+00:00",
+   "2026-06-17T03:03:00+00:00",
+   "2026-06-17T03:06:00+00:00",
+   "2026-06-17T03:09:00+00:00"
+  ],
+  "note": "primary readings only, no ledger choice; a difference here is the effect of an admissible reading or a named deviation, not a verdict"
+ },
+ "inputs": {
+  "cache_1m_sha256": "58fa3a120a90eb09876dad650e83352fad5292c40372b86e55e39547dad59670",
+  "cache_matches_snapshot_identity": true,
+  "facts_sha256_matches_run": true,
+  "ledger_matches_authoritative": true,
+  "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+  "m1_rows": {
+   "conflicting": 0,
+   "dropped_at_or_after_dev_end": 156568,
+   "duplicate": 24,
+   "inconsistent": 0,
+   "misaligned": 0,
+   "rows": 394684,
+   "unfinished": 0
+  },
+  "snapshot_facts_sha256": "dcd2bbfc5e78e8bf7eacbb9d4dcf0f1f0d81aef781df40f82876b6413dabb996",
+  "snapshot_sha256": "b12fe1357a8111c0c9aafa824077e5b52acb92f2a80d21b7026283901bff2537"
+ },
+ "ledger": {
+  "assessments": 40412,
+  "candidates": 1095,
+  "held": 279,
+  "seed_refused": 1029
+ },
+ "period": {
+  "from_exclusive": "2026-02-18T18:30:00+00:00",
+  "to_inclusive": "2026-06-23T18:30:00+00:00"
+ },
+ "reading_sensitivity": {
+  "('risk', 1)": 4,
+  "absorb_after_progress": 15,
+  "bo_retest_no_target": 5,
+  "ltf_break_expires_at_trigger_end": 3,
+  "stage4_from_passing_bar": 20,
+  "window_pass_only_at_exact_close": 2,
+  "zone_inval_since_confirmed": 3,
+  "zone_set_no_target": 11
+ },
+ "readings": {
+  "absorb_after_progress": "O-2 absorption evaluated after phase progress (primary: before)",
+  "bo_retest_no_target": "bo retest phase with no target reports bo.NO_TARGET (14_\u2026 \u00a76.3) rather than the hold candle code (primary)",
+  "ct_break_from_context_start": "countertrend 15M break counted from context_start (primary: inside the stage-3 window)",
+  "first_eval_clamped": "O-2 'seeded first' with first evaluation instants clamped to the development start (primary: unclamped)",
+  "ltf_break_expires_at_trigger_end": "at the trigger timeout's last entry a candidate still at ltf_break expires without trying zone_set and the confirming candle in the same instant (primary: the C3 chain may still reach the SETUP, 13_\u2026 \u00a75.2 C3, O-13)",
+  "poi_far_side_strict": "POI far-side 15M closes counted from closes_at > touch.at (primary: >= touch.at)",
+  "stage4_from_passing_bar": "stage-4 window counted from the passing 15M bar's close (primary: from the stage-3 transition instant)",
+  "window_expiry_before_lifetime": "a window expiry reported before a simultaneous lifetime expiry (primary: lifetime first)",
+  "window_pass_only_at_exact_close": "pass-before-expiry only at t == the last entry's close (primary: at the first instant >= it)",
+  "zone_inval_since_confirmed": "zone far-side 3M closes counted from the zone's confirmation (primary: from the zone_set instant)",
+  "zone_set_no_target": "zone_set with no target reports sr.NO_TARGET and keeps its levels (13_\u2026 \u00a76.3 re-selection) rather than the retest / confirming-candle code (primary)",
+  "zone_set_target_from_close": "zone_set target measured from the latest 3M close (primary: from the entry reference, the zone's near edge)"
+ },
+ "reasons": {
+  "candidate_instant AMBIGUOUS": {
+   "readings: ('risk', 1)": 4,
+   "readings: absorb_after_progress": 15,
+   "readings: bo_retest_no_target": 4,
+   "readings: ltf_break_expires_at_trigger_end": 2,
+   "readings: stage4_from_passing_bar": 1,
+   "readings: zone_inval_since_confirmed": 3,
+   "readings: zone_set_no_target": 10
+  },
+  "levels:target_basis AMBIGUOUS": {
+   "equal-price targets": 549
+  }
+ },
+ "seconds": 188,
+ "setups": {
+  "by_module_ledger": {
+   "bo": 38,
+   "sr": 7
+  },
+  "documents_only_vs_ledger": {
+   "ledger_only": [],
+   "oracle_only": [],
+   "same": 45
+  },
+  "ledger": 45,
+  "oracle_compared_run": 45,
+  "oracle_documents_only": 45
+ },
+ "status": "ST-3 / BT-3 independent module oracle for sr-0.3 (13_\u2026 \u00a719) \u00b7 development period only \u00b7 validation, not evidence of profit",
+ "versions": {
+  "engine": "eng-0.2",
+  "facts": "lq-0.5",
+  "modules": [
+   "sr-0.3",
+   "bo-0.2"
+  ]
+ }
+}

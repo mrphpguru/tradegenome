@@ -1,0 +1,113 @@
+{
+ "code_sha256": "d079fdf33e254170f57af491d1a1dd7e6b13736448cccc2e0ba63dbd6c8503bc",
+ "failed": [],
+ "new_p6": "p6_883c21c611a56be9",
+ "old_p6": "p6_682c7a465b785170",
+ "passed": true,
+ "results": {
+  "P6-1": {
+   "detail": {
+    "files": {
+     "metrics.json": "609a47a07164f32f73c7cac2799f133068eef118153af93cf61ef824052c507c",
+     "plan.json": "51ed62aa34edc702d3876b7367b854074ffa41d81b2ea192ac157987a5ca9a35",
+     "sim.jsonl": "e5a17cdb8bf4a4908f9265724ef093dc38f68bfba857b3798c811f9155e3b3d0"
+    },
+    "ledger": "p4_e09d8d6df46b",
+    "plan_hash": "883c21c611a56be9"
+   },
+   "pass": true
+  },
+  "P6-2 exempt field via C-2/C-4": {
+   "detail": {
+    "assessed_by": {
+     "C-2_C-4_passed": true,
+     "file": "comparison_p4_e09d8d6df46b_addendum_2026-10-16_v1.json"
+    },
+    "field": "decision_instants_from_p4_summary.first_reason",
+    "new": {
+     "-": 833,
+     "CONFLICT_DIRECTION": 9,
+     "NO_CANDIDATE": 24779,
+     "RISK.RR_TOO_LOW": 6,
+     "RISK.STOP_TOO_TIGHT": 6,
+     "RISK.TARGET_TOO_CLOSE": 4,
+     "bo.NO_HOLD_CANDLE": 103,
+     "bo.NO_RETEST": 2932,
+     "bo.NO_TARGET": 36,
+     "bo.RUN_UNDECIDED": 827,
+     "sr.CONFLICT_CONTEXT": 651,
+     "sr.COUNTERTREND_NEEDS_15M_BREAK": 922,
+     "sr.COUNTERTREND_NEEDS_SWEEP": 1276,
+     "sr.EMA_AGAINST": 4823,
+     "sr.NO_3M_ZONE": 7,
+     "sr.NO_5M_BREAK": 864,
+     "sr.NO_CONFIRMING_CANDLE": 112,
+     "sr.NO_DISPLACEMENT": 933,
+     "sr.NO_RETEST": 243,
+     "sr.NO_TARGET": 305,
+     "sr.TAKE_UNDECIDED": 741
+    },
+    "note": {
+     "file": "test_change_note_2026-10-16_P6-2_v1.json",
+     "sha256": "8d74bd9bc4b7d52ce317a09562b3e2bad1dac30d8f3ad933aceca47bd7cd74a1"
+    },
+    "old": {
+     "-": 833,
+     "CONFLICT_DIRECTION": 9,
+     "NO_CANDIDATE": 24756,
+     "RISK.RR_TOO_LOW": 6,
+     "RISK.STOP_TOO_TIGHT": 6,
+     "RISK.TARGET_TOO_CLOSE": 4,
+     "bo.NO_HOLD_CANDLE": 103,
+     "bo.NO_RETEST": 2927,
+     "bo.NO_TARGET": 36,
+     "bo.RUN_UNDECIDED": 785,
+     "sr.CONFLICT_CONTEXT": 733,
+     "sr.COUNTERTREND_NEEDS_15M_BREAK": 922,
+     "sr.COUNTERTREND_NEEDS_SWEEP": 1205,
+     "sr.EMA_AGAINST": 4820,
+     "sr.NO_3M_ZONE": 8,
+     "sr.NO_5M_BREAK": 864,
+     "sr.NO_CONFIRMING_CANDLE": 112,
+     "sr.NO_DISPLACEMENT": 952,
+     "sr.NO_RETEST": 243,
+     "sr.NO_TARGET": 305,
+     "sr.TAKE_UNDECIDED": 783
+    }
+   },
+   "pass": true
+  },
+  "P6-2 metrics.json": {
+   "detail": {
+    "top_level_keys_differing": []
+   },
+   "pass": true
+  },
+  "P6-2 sim.jsonl": {
+   "detail": {
+    "differ": [],
+    "only": {
+     "new": [],
+     "old": []
+    },
+    "records": [
+     641,
+     641
+    ],
+    "tie_economics_identical": true,
+    "tie_records": 25
+   },
+   "pass": true
+  },
+  "P6-4 authoritative P6 run untouched": {
+   "detail": {
+    "manifest": "48deb1835ee606f362212a13e1c54c98f056bf4834bf8734f91214b0a9c113cb"
+   },
+   "pass": true
+  }
+ },
+ "test_change_note": {
+  "file": "test_change_note_2026-10-16_P6-2_v1.json",
+  "sha256": "8d74bd9bc4b7d52ce317a09562b3e2bad1dac30d8f3ad933aceca47bd7cd74a1"
+ }
+}

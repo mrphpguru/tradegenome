@@ -1,0 +1,11 @@
+# Research code whose sha256 is recorded in committed evidence (oracle reports, validation records): keep the exact
+# bytes so that a fresh checkout reproduces the recorded hashes.
+oracle_st3/*.py -text
+oracle_st3_sr03/*.py -text
+oracle_st3_sr04/*.py -text
+compare_runs.py -text
+compare_runs_sr04.py -text
+p6_compare.py -text
+p6_compare_sr04.py -text
+p6_sr03_oracle_check.py -text
+amend_s4_8.py -text

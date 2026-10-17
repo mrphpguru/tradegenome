@@ -1,0 +1,563 @@
+{
+ "S4-8A": {
+  "expected": {
+   "ended_earlier_instant": 14,
+   "ended_same_instant": 6,
+   "open": 26,
+   "total": 46
+  },
+  "identity": {
+   "absorbed_at": true,
+   "absorbed_lifecycle_identical_sr02_sr03_sr04": true,
+   "class_moves": true,
+   "only_this_case_changes_class": true,
+   "other_survivor_changes_keep_class_and_leave_a_removed_duplicate": true,
+   "sr02_survivor": true,
+   "sr02_survivor_is_a_removed_duplicate": true,
+   "sr04_survivor": true,
+   "sr04_survivor_is_the_groups_only_candidate_with_the_frozen_primary": true
+  },
+  "observed": {
+   "ended_earlier_instant": 14,
+   "ended_same_instant": 6,
+   "open": 26,
+   "total": 46
+  },
+  "other_survivor_changes": {
+   "[\"sweep_reclaim\", \"long\", \"c433acb65ef1fdc5\"]": {
+    "class": [
+     "ended_earlier_instant",
+     "ended_earlier_instant"
+    ],
+    "sr03_survivor": "[\"sweep_reclaim\", \"long\", \"poi\", \"2026-05-04T10:06:00+00:00\", [\"2ce9d259cf03b929\", \"6de565adeee06b61\"]]",
+    "survivor": [
+     "[\"sweep_reclaim\", \"long\", \"poi\", \"2026-05-04T10:15:00+00:00\", [\"2ce9d259cf03b929\", \"6de565adeee06b61\"]]",
+     "[\"sweep_reclaim\", \"long\", \"poi\", \"2026-05-04T10:06:00+00:00\", [\"2ce9d259cf03b929\", \"6de565adeee06b61\"]]"
+    ],
+    "survivor_end": [
+     {
+      "reason": "sr.CONTEXT_INVALIDATED",
+      "state": "INVALIDATED",
+      "t": "2026-05-04T10:15:00+00:00"
+     },
+     {
+      "reason": "sr.CONTEXT_INVALIDATED",
+      "state": "INVALIDATED",
+      "t": "2026-05-04T10:15:00+00:00"
+     }
+    ]
+   }
+  },
+  "pass": true
+ },
+ "amendment_sha256": "26dea5016b92ab79752e1a1e69f4544d6de97903a8066f3644d66ee920544661",
+ "as_preregistered": {
+  "failed": [
+   "S4-8"
+  ],
+  "identical_to_original_comparison": true,
+  "original_comparison_sha256": "1f4e749ed0d7ded43046d696233983ef222a52f6e5d538c33dbd24cdf0de8207",
+  "passed": false,
+  "results": {
+   "S4-1": {
+    "detail": {
+     "ledger": "8620654f22239becc030c330014a15529c6444296d56b7d63bd7e9d078fa597b",
+     "repeat": "8620654f22239becc030c330014a15529c6444296d56b7d63bd7e9d078fa597b"
+    },
+    "pass": true
+   },
+   "S4-2": {
+    "detail": {
+     "instants": 40412,
+     "module_defects": 0,
+     "module_unevaluable_instants": 0
+    },
+    "pass": true
+   },
+   "S4-3": {
+    "detail": {
+     "differ": [],
+     "new": 45,
+     "old": 45,
+     "only_new": [],
+     "only_old": []
+    },
+    "pass": true
+   },
+   "S4-4": {
+    "detail": {
+     "[\"long\", [\"06e2532f07e49826\", \"43c85e37bb35cced\"]]": {
+      "expected_primary": "43c85e37bb35cced",
+      "got": [
+       {
+        "detected_at": "2026-04-23T14:03:00+00:00",
+        "end": [
+         "2026-04-23T16:00:00+00:00",
+         "sr.CONFIRMATION_EXPIRED"
+        ],
+        "primary": "43c85e37bb35cced"
+       }
+      ],
+      "pass": true,
+      "sr02_candidates": 1
+     },
+     "[\"long\", [\"2ce9d259cf03b929\", \"6de565adeee06b61\"]]": {
+      "expected_primary": "6de565adeee06b61",
+      "got": [
+       {
+        "detected_at": "2026-05-04T10:06:00+00:00",
+        "end": [
+         "2026-05-04T10:15:00+00:00",
+         "sr.CONTEXT_INVALIDATED"
+        ],
+        "primary": "6de565adeee06b61"
+       }
+      ],
+      "pass": true,
+      "sr02_candidates": 2
+     },
+     "[\"long\", [\"39f6c756f3e0c400\", \"b1beba51764307a4\"]]": {
+      "expected_primary": "b1beba51764307a4",
+      "got": [
+       {
+        "detected_at": "2026-03-03T11:09:00+00:00",
+        "end": [
+         "2026-03-03T11:30:00+00:00",
+         "sr.CONTEXT_INVALIDATED"
+        ],
+        "primary": "b1beba51764307a4"
+       }
+      ],
+      "pass": true,
+      "sr02_candidates": 1
+     },
+     "[\"long\", [\"709de4d460e015ba\", \"95d3f84b14cfcc61\"]]": {
+      "expected_primary": "709de4d460e015ba",
+      "got": [
+       {
+        "detected_at": "2026-03-25T06:12:00+00:00",
+        "end": [
+         "2026-03-25T08:15:00+00:00",
+         "sr.SETUP_EXPIRED"
+        ],
+        "primary": "709de4d460e015ba"
+       }
+      ],
+      "pass": true,
+      "sr02_candidates": 1
+     },
+     "[\"long\", [\"7f008db46c181ee4\", \"a60e1ad3b24ce090\"]]": {
+      "expected_primary": "7f008db46c181ee4",
+      "got": [
+       {
+        "detected_at": "2026-04-09T00:09:00+00:00",
+        "end": [
+         "2026-04-09T00:15:00+00:00",
+         "sr.CONFLUENCE_ABSORBED"
+        ],
+        "primary": "7f008db46c181ee4"
+       }
+      ],
+      "pass": true,
+      "sr02_candidates": 1
+     },
+     "[\"short\", [\"015a3aebbbcad935\", \"5155093a7ab16789\"]]": {
+      "expected_primary": "015a3aebbbcad935",
+      "got": [
+       {
+        "detected_at": "2026-05-28T14:15:00+00:00",
+        "end": [
+         "2026-05-28T14:15:00+00:00",
+         "sr.CONFLUENCE_ABSORBED"
+        ],
+        "primary": "015a3aebbbcad935"
+       }
+      ],
+      "pass": true,
+      "sr02_candidates": 1
+     },
+     "[\"short\", [\"6f7945691a3e75fc\", \"e2aa1b5f83df027a\"]]": {
+      "expected_primary": "6f7945691a3e75fc",
+      "got": [
+       {
+        "detected_at": "2026-03-10T13:27:00+00:00",
+        "end": [
+         "2026-03-10T14:00:00+00:00",
+         "sr.CONFLUENCE_ABSORBED"
+        ],
+        "primary": "6f7945691a3e75fc"
+       }
+      ],
+      "pass": true,
+      "sr02_candidates": 1
+     },
+     "[\"short\", [\"756afbe8a6924d46\", \"d7697880701d4030\"]]": {
+      "expected_primary": "d7697880701d4030",
+      "got": [
+       {
+        "detected_at": "2026-05-01T12:15:00+00:00",
+        "end": [
+         "2026-05-01T14:00:00+00:00",
+         "sr.CONTEXT_INVALIDATED"
+        ],
+        "primary": "d7697880701d4030"
+       }
+      ],
+      "pass": true,
+      "sr02_candidates": 1
+     },
+     "[\"short\", [\"8687d733a6ef2dc0\", \"edc7892a5bdb92e0\"]]": {
+      "expected_primary": "8687d733a6ef2dc0",
+      "got": [
+       {
+        "detected_at": "2026-04-28T17:42:00+00:00",
+        "end": [
+         "2026-04-28T20:00:00+00:00",
+         "sr.SETUP_EXPIRED"
+        ],
+        "primary": "8687d733a6ef2dc0"
+       }
+      ],
+      "pass": true,
+      "sr02_candidates": 1
+     },
+     "[\"short\", [\"ae0fb2a2d0183d7b\", \"eff2baaa1bf5abc7\"]]": {
+      "expected_primary": "eff2baaa1bf5abc7",
+      "got": [
+       {
+        "detected_at": "2026-05-11T13:03:00+00:00",
+        "end": [
+         "2026-05-11T13:30:00+00:00",
+         "sr.CONTEXT_INVALIDATED"
+        ],
+        "primary": "eff2baaa1bf5abc7"
+       }
+      ],
+      "pass": true,
+      "sr02_candidates": 2
+     },
+     "[\"short\", [\"beb31fe8727e44e4\", \"d793b7d8f035de0f\"]]": {
+      "expected_primary": "d793b7d8f035de0f",
+      "got": [
+       {
+        "detected_at": "2026-03-19T19:09:00+00:00",
+        "end": [
+         "2026-03-19T22:03:00+00:00",
+         "sr.CONFIRMATION_EXPIRED"
+        ],
+        "primary": "d793b7d8f035de0f"
+       }
+      ],
+      "pass": true,
+      "sr02_candidates": 1
+     },
+     "[\"short\", [\"ce3c616a8df11904\", \"ce5b7364e3d8711b\"]]": {
+      "expected_primary": "ce5b7364e3d8711b",
+      "got": [
+       {
+        "detected_at": "2026-06-04T02:57:00+00:00",
+        "end": [
+         "2026-06-04T04:45:00+00:00",
+         "sr.SETUP_EXPIRED"
+        ],
+        "primary": "ce5b7364e3d8711b"
+       }
+      ],
+      "pass": true,
+      "sr02_candidates": 1
+     }
+    },
+    "pass": true
+   },
+   "S4-5": {
+    "detail": {
+     "a2_applied_to": [
+      "[\"sweep_reclaim\", \"long\", \"poi\", \"2026-02-18T18:33:00+00:00\", [\"75fd70610031b87b\"]]"
+     ],
+     "evidence_only_differences": {
+      "keys": [
+       "[\"sweep_reclaim\", \"long\", \"c433acb65ef1fdc5\"]",
+       "[\"sweep_reclaim\", \"short\", \"baadab6e9e9edc4d\"]"
+      ],
+      "outside_allowed": [],
+      "total": 2
+     },
+     "lifecycle_differences": {
+      "keys": [
+       "[\"sweep_reclaim\", \"long\", \"237ad7623f12e98c\"]",
+       "[\"sweep_reclaim\", \"long\", \"36c0d19e727a7eff\"]",
+       "[\"sweep_reclaim\", \"long\", \"4793fa300c68c559\"]",
+       "[\"sweep_reclaim\", \"long\", \"63cb25f3133a9c23\"]",
+       "[\"sweep_reclaim\", \"long\", \"ad4534435c4a086d\"]",
+       "[\"sweep_reclaim\", \"long\", \"f5e3d784ecf2d1af\"]",
+       "[\"sweep_reclaim\", \"long\", \"poi\", \"2026-04-16T01:36:00+00:00\", [\"19da575201916ad3\"]]",
+       "[\"sweep_reclaim\", \"long\", \"poi\", \"2026-04-20T03:12:00+00:00\", [\"20271c036ae3a4d9\"]]",
+       "[\"sweep_reclaim\", \"long\", \"poi\", \"2026-05-01T08:27:00+00:00\", [\"2cfeef160424a81a\"]]",
+       "[\"sweep_reclaim\", \"long\", \"poi\", \"2026-05-06T12:15:00+00:00\", [\"cd3ba6b2f5a65462\"]]",
+       "[\"sweep_reclaim\", \"short\", \"36bbefc7069cd771\"]",
+       "[\"sweep_reclaim\", \"short\", \"poi\", \"2026-03-09T01:18:00+00:00\", [\"b8febed1fc179560\"]]",
+       "[\"sweep_reclaim\", \"short\", \"poi\", \"2026-03-12T00:30:00+00:00\", [\"0dd274b7ee491f46\"]]",
+       "[\"sweep_reclaim\", \"short\", \"poi\", \"2026-04-20T01:27:00+00:00\", [\"41e425a9080409ae\"]]",
+       "[\"sweep_reclaim\", \"short\", \"poi\", \"2026-05-01T10:30:00+00:00\", [\"cdc93b65262c837d\"]]",
+       "[\"sweep_reclaim\", \"short\", \"poi\", \"2026-05-27T08:21:00+00:00\", [\"5485eef9dea515bf\"]]"
+      ],
+      "outside_allowed": [],
+      "total": 16
+     },
+     "unmatched": [
+      [
+       "[\"sweep_reclaim\", \"long\", \"poi\", \"2026-05-04T10:15:00+00:00\", [\"2ce9d259cf03b929\", \"6de565adeee06b61\"]]",
+       "old"
+      ],
+      [
+       "[\"sweep_reclaim\", \"short\", \"poi\", \"2026-05-11T13:21:00+00:00\", [\"ae0fb2a2d0183d7b\", \"eff2baaa1bf5abc7\"]]",
+       "old"
+      ]
+     ],
+     "unmatched_outside_allowed": []
+    },
+    "pass": true
+   },
+   "S4-6": {
+    "detail": {
+     "decision_differences": [],
+     "instants": 40412,
+     "leading_reason_differences_outside_allowed": [],
+     "rank_differences_outside_allowed": []
+    },
+    "pass": true
+   },
+   "S4-7": {
+    "detail": [
+     {
+      "expected": [
+       "2026-03-09T02:18:00+00:00",
+       "htf_confirmed",
+       "sr.SETUP_EXPIRED"
+      ],
+      "got": [
+       "2026-03-09T02:18:00+00:00",
+       "htf_confirmed",
+       "sr.SETUP_EXPIRED"
+      ],
+      "key": [
+       "sweep_reclaim",
+       "long",
+       "237ad7623f12e98c"
+      ],
+      "pass": true
+     },
+     {
+      "expected": [
+       "2026-05-01T10:48:00+00:00",
+       "htf_confirmed",
+       "sr.SETUP_EXPIRED"
+      ],
+      "got": [
+       "2026-05-01T10:48:00+00:00",
+       "htf_confirmed",
+       "sr.SETUP_EXPIRED"
+      ],
+      "key": [
+       "sweep_reclaim",
+       "long",
+       "poi",
+       "2026-05-01T08:27:00+00:00",
+       [
+        "2cfeef160424a81a"
+       ]
+      ],
+      "pass": true
+     },
+     {
+      "expected": [
+       "2026-05-27T08:33:00+00:00",
+       "context_confirmed",
+       "sr.CONFIRMATION_EXPIRED"
+      ],
+      "got": [
+       "2026-05-27T08:33:00+00:00",
+       "context_confirmed",
+       "sr.CONFIRMATION_EXPIRED"
+      ],
+      "key": [
+       "sweep_reclaim",
+       "long",
+       "36c0d19e727a7eff"
+      ],
+      "pass": true
+     },
+     {
+      "expected": [
+       "2026-03-26T23:03:00+00:00",
+       "context_confirmed",
+       "sr.CONFIRMATION_EXPIRED"
+      ],
+      "got": [
+       "2026-03-26T23:03:00+00:00",
+       "context_confirmed",
+       "sr.CONFIRMATION_EXPIRED"
+      ],
+      "key": [
+       "sweep_reclaim",
+       "long",
+       "4793fa300c68c559"
+      ],
+      "pass": true
+     },
+     {
+      "expected": [
+       "2026-03-12T01:03:00+00:00",
+       "context_confirmed",
+       "sr.CONFIRMATION_EXPIRED"
+      ],
+      "got": [
+       "2026-03-12T01:03:00+00:00",
+       "context_confirmed",
+       "sr.CONFIRMATION_EXPIRED"
+      ],
+      "key": [
+       "sweep_reclaim",
+       "long",
+       "63cb25f3133a9c23"
+      ],
+      "pass": true
+     },
+     {
+      "expected": [
+       "2026-02-24T15:48:00+00:00",
+       "htf_confirmed",
+       "sr.SETUP_EXPIRED"
+      ],
+      "got": [
+       "2026-02-24T15:48:00+00:00",
+       "htf_confirmed",
+       "sr.SETUP_EXPIRED"
+      ],
+      "key": [
+       "sweep_reclaim",
+       "long",
+       "ad4534435c4a086d"
+      ],
+      "pass": true
+     },
+     {
+      "expected": [
+       "2026-05-06T14:03:00+00:00",
+       "context_confirmed",
+       "sr.CONFIRMATION_EXPIRED"
+      ],
+      "got": [
+       "2026-05-06T14:03:00+00:00",
+       "context_confirmed",
+       "sr.CONFIRMATION_EXPIRED"
+      ],
+      "key": [
+       "sweep_reclaim",
+       "long",
+       "poi",
+       "2026-05-06T12:15:00+00:00",
+       [
+        "cd3ba6b2f5a65462"
+       ]
+      ],
+      "pass": true
+     },
+     {
+      "expected": [
+       "2026-03-09T02:18:00+00:00",
+       "htf_confirmed",
+       "sr.SETUP_EXPIRED"
+      ],
+      "got": [
+       "2026-03-09T02:18:00+00:00",
+       "htf_confirmed",
+       "sr.SETUP_EXPIRED"
+      ],
+      "key": [
+       "sweep_reclaim",
+       "long",
+       "f5e3d784ecf2d1af"
+      ],
+      "pass": true
+     },
+     {
+      "expected": [
+       "2026-04-16T02:33:00+00:00",
+       "context_confirmed",
+       "sr.CONFIRMATION_EXPIRED"
+      ],
+      "got": [
+       "2026-04-16T02:33:00+00:00",
+       "context_confirmed",
+       "sr.CONFIRMATION_EXPIRED"
+      ],
+      "key": [
+       "sweep_reclaim",
+       "short",
+       "36bbefc7069cd771"
+      ],
+      "pass": true
+     },
+     {
+      "expected": [
+       "2026-04-20T03:48:00+00:00",
+       "htf_confirmed",
+       "sr.SETUP_EXPIRED"
+      ],
+      "got": [
+       "2026-04-20T03:48:00+00:00",
+       "htf_confirmed",
+       "sr.SETUP_EXPIRED"
+      ],
+      "key": [
+       "sweep_reclaim",
+       "short",
+       "poi",
+       "2026-04-20T01:27:00+00:00",
+       [
+        "41e425a9080409ae"
+       ]
+      ],
+      "pass": true
+     }
+    ],
+    "pass": true
+   },
+   "S4-8": {
+    "detail": {
+     "ended_earlier_instant": 14,
+     "ended_same_instant": 6,
+     "open": 26,
+     "total": 46
+    },
+    "pass": false
+   },
+   "S4-9": {
+    "detail": {
+     "decision_differences": [],
+     "groups_whose_primary_sr03_changed": [
+      "[\"long\", [\"06e2532f07e49826\", \"43c85e37bb35cced\"]]",
+      "[\"long\", [\"2ce9d259cf03b929\", \"6de565adeee06b61\"]]",
+      "[\"short\", [\"ae0fb2a2d0183d7b\", \"eff2baaa1bf5abc7\"]]",
+      "[\"short\", [\"ce3c616a8df11904\", \"ce5b7364e3d8711b\"]]"
+     ],
+     "lifecycle_differences": [
+      "[\"sweep_reclaim\", \"short\", \"poi\", \"2026-05-11T13:03:00+00:00\", [\"ae0fb2a2d0183d7b\", \"eff2baaa1bf5abc7\"]]",
+      "[\"sweep_reclaim\", \"short\", \"poi\", \"2026-06-04T02:57:00+00:00\", [\"ce3c616a8df11904\", \"ce5b7364e3d8711b\"]]"
+     ],
+     "outside_those_groups": []
+    },
+    "pass": true
+   }
+  }
+ },
+ "code_sha256": "765b34391962099687e000aa2e159669e5e4778858d75df2a292de045992a125",
+ "compare_code_sha256": "b174eba8a599137e894640e9cc238a7abcc118fc75f6ea3947a021533690ab95",
+ "failed_other_than_S4-8": [],
+ "new_ledger_sha256": "8620654f22239becc030c330014a15529c6444296d56b7d63bd7e9d078fa597b",
+ "new_run": "p4_960ed0f706a1",
+ "passed_with_amendment": true,
+ "preregistered_sha256": "2580e34e681e74fdea67d096ce656e47d2e5e9e1b43e271e8209281797d30cf0",
+ "repeat_run": "C:/Users/MRPHPG~1/AppData/Local/Temp/claude/D--laragon-www-tradegenome/5bfb1058-6ba2-453e-b637-ef0c225115ba/scratchpad/p4r/replay_sr04_repeat"
+}

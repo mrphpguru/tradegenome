@@ -1,0 +1,1471 @@
+[
+ {
+  "candidate_key": [
+   "sweep_reclaim",
+   "long",
+   "poi",
+   "2026-02-23T07:27:00+00:00",
+   [
+    "8cdc4d29fb258fe1"
+   ]
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "166e94be79659e54",
+  "old_candidate_id": "0231caf3e4addb45",
+  "old_record": "p4_fbb36b5102a1_0231caf3e4addb45.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "166e94be79659e54",
+   "direction": "long",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "sweep_reclaim@sr-0.3",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_0231caf3e4addb45.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 0231caf3e4addb45. Specification validation, not a profitability judgement.",
+   "params_hash": "87fd7a15e1d14082",
+   "setup": {
+    "entry_ref": "5144.94",
+    "entry_zone": [
+     "5142",
+     "5139.53"
+    ],
+    "stop": "5124.960447561309819621232115",
+    "t": "2026-02-23T09:03:00+00:00",
+    "targets": [
+     "5178.76"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "short",
+   "0e807d4109bc63ef"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "f9c759e538186c99",
+  "old_candidate_id": "f9c759e538186c99",
+  "old_record": "p4_fbb36b5102a1_f9c759e538186c99.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "f9c759e538186c99",
+   "direction": "short",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_f9c759e538186c99.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart f9c759e538186c99. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "5124.89",
+    "entry_zone": null,
+    "stop": "5130.046251599186652779305882",
+    "t": "2026-02-24T14:36:00+00:00",
+    "targets": [
+     "4994.61"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "long",
+   "949d75eedf91f447"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "e340348d5705b76d",
+  "old_candidate_id": "e340348d5705b76d",
+  "old_record": "p4_fbb36b5102a1_e340348d5705b76d.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "e340348d5705b76d",
+   "direction": "long",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_e340348d5705b76d.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart e340348d5705b76d. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "5180.06",
+    "entry_zone": null,
+    "stop": "5173.408252166683197723013287",
+    "t": "2026-02-25T02:03:00+00:00",
+    "targets": [
+     "5253.4"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "long",
+   "1edcff39de96313f"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "3560186602a28dd7",
+  "old_candidate_id": "3560186602a28dd7",
+  "old_record": "p4_fbb36b5102a1_3560186602a28dd7.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "3560186602a28dd7",
+   "direction": "long",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_3560186602a28dd7.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 3560186602a28dd7. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "5194.05",
+    "entry_zone": null,
+    "stop": "5185.412983216368618313897893",
+    "t": "2026-02-25T06:15:00+00:00",
+    "targets": [
+     "5253.4"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "long",
+   "3fd2fc65f057eb28"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "605d467449395610",
+  "old_candidate_id": "605d467449395610",
+  "old_record": "p4_fbb36b5102a1_605d467449395610.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "605d467449395610",
+   "direction": "long",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_605d467449395610.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 605d467449395610. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "5227.46",
+    "entry_zone": null,
+    "stop": "5215.741999520167144637180915",
+    "t": "2026-02-27T14:45:00+00:00",
+    "targets": [
+     "5253.4"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "short",
+   "ea5fc7dec77e3980"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "bbbdd2271649cc23",
+  "old_candidate_id": "bbbdd2271649cc23",
+  "old_record": "p4_fbb36b5102a1_bbbdd2271649cc23.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "bbbdd2271649cc23",
+   "direction": "short",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_bbbdd2271649cc23.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart bbbdd2271649cc23. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "5323.71",
+    "entry_zone": null,
+    "stop": "5334.184769178234693572611380",
+    "t": "2026-03-03T08:09:00+00:00",
+    "targets": [
+     "5258"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "short",
+   "6b3e489d5a2357ab"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "56faf450f418742c",
+  "old_candidate_id": "56faf450f418742c",
+  "old_record": "p4_fbb36b5102a1_56faf450f418742c.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "56faf450f418742c",
+   "direction": "short",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_56faf450f418742c.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 56faf450f418742c. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "5314.25",
+    "entry_zone": null,
+    "stop": "5320.691915987779863527144349",
+    "t": "2026-03-03T07:21:00+00:00",
+    "targets": [
+     "5258"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "long",
+   "fba54feb9dec9dca"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "6311b0a4a32993db",
+  "old_candidate_id": "6311b0a4a32993db",
+  "old_record": "p4_fbb36b5102a1_6311b0a4a32993db.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "6311b0a4a32993db",
+   "direction": "long",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_6311b0a4a32993db.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 6311b0a4a32993db. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "5132.14",
+    "entry_zone": null,
+    "stop": "5119.743883446829428135858147",
+    "t": "2026-03-09T22:09:00+00:00",
+    "targets": [
+     "5193.82"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "long",
+   "76b07715cfb3f3ea"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "60c9c5413c0dd1ff",
+  "old_candidate_id": "60c9c5413c0dd1ff",
+  "old_record": "p4_fbb36b5102a1_60c9c5413c0dd1ff.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "60c9c5413c0dd1ff",
+   "direction": "long",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_60c9c5413c0dd1ff.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 60c9c5413c0dd1ff. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "5176.08",
+    "entry_zone": null,
+    "stop": "5171.142526502219237534431956",
+    "t": "2026-03-12T11:24:00+00:00",
+    "targets": [
+     "5194.85"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "short",
+   "ff33ec46a0b998c2"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "4bae4166eec40995",
+  "old_candidate_id": "4bae4166eec40995",
+  "old_record": "p4_fbb36b5102a1_4bae4166eec40995.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "4bae4166eec40995",
+   "direction": "short",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_4bae4166eec40995.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 4bae4166eec40995. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "5134.34",
+    "entry_zone": null,
+    "stop": "5138.282285592031779807598342",
+    "t": "2026-03-12T16:27:00+00:00",
+    "targets": [
+     "5062.18"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "short",
+   "604d0c726c808889"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "ee4047b738f86525",
+  "old_candidate_id": "ee4047b738f86525",
+  "old_record": "p4_fbb36b5102a1_ee4047b738f86525.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "ee4047b738f86525",
+   "direction": "short",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_ee4047b738f86525.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart ee4047b738f86525. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "5004.01",
+    "entry_zone": null,
+    "stop": "5006.192078543564491391385497",
+    "t": "2026-03-17T10:57:00+00:00",
+    "targets": [
+     "4976.06"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "sweep_reclaim",
+   "long",
+   "25fd6cd3e522abc0"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "ecf68648f4a8e1ef",
+  "old_candidate_id": "220d7adcc846831e",
+  "old_record": "p4_fbb36b5102a1_220d7adcc846831e.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "ecf68648f4a8e1ef",
+   "direction": "long",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "sweep_reclaim@sr-0.3",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_220d7adcc846831e.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 220d7adcc846831e. Specification validation, not a profitability judgement.",
+   "params_hash": "87fd7a15e1d14082",
+   "setup": {
+    "entry_ref": "4563.25",
+    "entry_zone": [
+     "4558.59",
+     "4555.84"
+    ],
+    "stop": "4550.447830199846201502346946",
+    "t": "2026-03-25T11:03:00+00:00",
+    "targets": [
+     "4601.69"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "short",
+   "26d23465ec812753"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "a76fc5bad1eb89a1",
+  "old_candidate_id": "a76fc5bad1eb89a1",
+  "old_record": "p4_fbb36b5102a1_a76fc5bad1eb89a1.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "a76fc5bad1eb89a1",
+   "direction": "short",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_a76fc5bad1eb89a1.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart a76fc5bad1eb89a1. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "4521.35",
+    "entry_zone": null,
+    "stop": "4526.022364896605644167197271",
+    "t": "2026-03-25T19:51:00+00:00",
+    "targets": [
+     "4374.18"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "short",
+   "998259402f4755e8"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "6bc3dc7365ef2034",
+  "old_candidate_id": "6bc3dc7365ef2034",
+  "old_record": "p4_fbb36b5102a1_6bc3dc7365ef2034.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "6bc3dc7365ef2034",
+   "direction": "short",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_6bc3dc7365ef2034.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 6bc3dc7365ef2034. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "4455.44",
+    "entry_zone": null,
+    "stop": "4461.091283175182343802437397",
+    "t": "2026-03-26T07:03:00+00:00",
+    "targets": [
+     "4374.18"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "long",
+   "e2bf3eaabf3d4133"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "a6bf8e91cbcdc379",
+  "old_candidate_id": "a6bf8e91cbcdc379",
+  "old_record": "p4_fbb36b5102a1_a6bf8e91cbcdc379.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "a6bf8e91cbcdc379",
+   "direction": "long",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_a6bf8e91cbcdc379.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart a6bf8e91cbcdc379. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "4428.69",
+    "entry_zone": null,
+    "stop": "4422.810455675626172674287241",
+    "t": "2026-03-27T03:09:00+00:00",
+    "targets": [
+     "4479.68"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "long",
+   "09b12326c0e12a38"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "2ba8090bdbdc7547",
+  "old_candidate_id": "2ba8090bdbdc7547",
+  "old_record": "p4_fbb36b5102a1_2ba8090bdbdc7547.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "2ba8090bdbdc7547",
+   "direction": "long",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_2ba8090bdbdc7547.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 2ba8090bdbdc7547. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "4558.96",
+    "entry_zone": null,
+    "stop": "4549.978862810305654393424556",
+    "t": "2026-03-30T13:39:00+00:00",
+    "targets": [
+     "4585"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "long",
+   "758b2cc4d17831e5"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "38703d2d3e493c8b",
+  "old_candidate_id": "38703d2d3e493c8b",
+  "old_record": "p4_fbb36b5102a1_38703d2d3e493c8b.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "38703d2d3e493c8b",
+   "direction": "long",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_38703d2d3e493c8b.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 38703d2d3e493c8b. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "4558.96",
+    "entry_zone": null,
+    "stop": "4549.978862810305654393424556",
+    "t": "2026-03-30T13:39:00+00:00",
+    "targets": [
+     "4585"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "long",
+   "916566b6c9ed3798"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "912af8d108d7f49e",
+  "old_candidate_id": "912af8d108d7f49e",
+  "old_record": "p4_fbb36b5102a1_912af8d108d7f49e.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "912af8d108d7f49e",
+   "direction": "long",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_912af8d108d7f49e.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 912af8d108d7f49e. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "4580.78",
+    "entry_zone": null,
+    "stop": "4571.630022170219085241355169",
+    "t": "2026-03-31T12:21:00+00:00",
+    "targets": [
+     "4617.68"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "long",
+   "cc2e7368b508d546"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "cb68bd86edd61398",
+  "old_candidate_id": "cb68bd86edd61398",
+  "old_record": "p4_fbb36b5102a1_cb68bd86edd61398.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "cb68bd86edd61398",
+   "direction": "long",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_cb68bd86edd61398.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart cb68bd86edd61398. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "4669.45",
+    "entry_zone": null,
+    "stop": "4659.274640549251363508610499",
+    "t": "2026-04-07T09:51:00+00:00",
+    "targets": [
+     "4694.8"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "sweep_reclaim",
+   "long",
+   "b93c722a4630e0d4"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "30149d3b521fc12c",
+  "old_candidate_id": "88c9f302bba6085e",
+  "old_record": "p4_fbb36b5102a1_88c9f302bba6085e.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "30149d3b521fc12c",
+   "direction": "long",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "sweep_reclaim@sr-0.3",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_88c9f302bba6085e.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 88c9f302bba6085e. Specification validation, not a profitability judgement.",
+   "params_hash": "87fd7a15e1d14082",
+   "setup": {
+    "entry_ref": "4808.12",
+    "entry_zone": [
+     "4803.95",
+     "4802.5"
+    ],
+    "stop": "4796.109156381538060819555930",
+    "t": "2026-04-08T05:15:00+00:00",
+    "targets": [
+     "4854.98"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "short",
+   "979fb730326a422b"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "1a7f27d36c8df038",
+  "old_candidate_id": "1a7f27d36c8df038",
+  "old_record": "p4_fbb36b5102a1_1a7f27d36c8df038.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "1a7f27d36c8df038",
+   "direction": "short",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_1a7f27d36c8df038.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 1a7f27d36c8df038. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "4786.5",
+    "entry_zone": null,
+    "stop": "4790.668344458478708164174714",
+    "t": "2026-04-08T10:42:00+00:00",
+    "targets": [
+     "4612.13"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "sweep_reclaim",
+   "short",
+   "b538482da5240a21"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "2d316bdc30a8ad66",
+  "old_candidate_id": "62677be12003b0c3",
+  "old_record": "p4_fbb36b5102a1_62677be12003b0c3.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "2d316bdc30a8ad66",
+   "direction": "short",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "sweep_reclaim@sr-0.3",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_62677be12003b0c3.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 62677be12003b0c3. Specification validation, not a profitability judgement.",
+   "params_hash": "87fd7a15e1d14082",
+   "setup": {
+    "entry_ref": "4823.57",
+    "entry_zone": [
+     "4826.01",
+     "4823.73"
+    ],
+    "stop": "4830.569145992286974172885588",
+    "t": "2026-04-15T03:21:00+00:00",
+    "targets": [
+     "4755"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "long",
+   "0fb2d2ab6a1bc468"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "6e0b44d10a266d2c",
+  "old_candidate_id": "6e0b44d10a266d2c",
+  "old_record": "p4_fbb36b5102a1_6e0b44d10a266d2c.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "6e0b44d10a266d2c",
+   "direction": "long",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_6e0b44d10a266d2c.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 6e0b44d10a266d2c. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "4802.38",
+    "entry_zone": null,
+    "stop": "4798.084218330588223734866593",
+    "t": "2026-04-17T05:39:00+00:00",
+    "targets": [
+     "4824.45"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "long",
+   "3552a3ebaad3a819"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "20739a5dcf2b3ac6",
+  "old_candidate_id": "20739a5dcf2b3ac6",
+  "old_record": "p4_fbb36b5102a1_20739a5dcf2b3ac6.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "20739a5dcf2b3ac6",
+   "direction": "long",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_20739a5dcf2b3ac6.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 20739a5dcf2b3ac6. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "4827.67",
+    "entry_zone": null,
+    "stop": "4825.666916364829963828363009",
+    "t": "2026-04-20T23:00:00+00:00",
+    "targets": [
+     "4889.97"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "short",
+   "0f5f7bb72900bbce"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "dd80f1e310fa8d87",
+  "old_candidate_id": "dd80f1e310fa8d87",
+  "old_record": "p4_fbb36b5102a1_dd80f1e310fa8d87.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "dd80f1e310fa8d87",
+   "direction": "short",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_dd80f1e310fa8d87.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart dd80f1e310fa8d87. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "4692.55",
+    "entry_zone": null,
+    "stop": "4696.055118908266255764508425",
+    "t": "2026-04-23T10:48:00+00:00",
+    "targets": [
+     "4672.33"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "long",
+   "39171f2bb12c0934"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "29dbb4f8dad3fbce",
+  "old_candidate_id": "29dbb4f8dad3fbce",
+  "old_record": "p4_fbb36b5102a1_29dbb4f8dad3fbce.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "29dbb4f8dad3fbce",
+   "direction": "long",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_29dbb4f8dad3fbce.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 29dbb4f8dad3fbce. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "4729.53",
+    "entry_zone": null,
+    "stop": "4725.260828883591616904385902",
+    "t": "2026-04-23T13:18:00+00:00",
+    "targets": [
+     "4754.83"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "long",
+   "778cd60d46e2aa2f"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "f07dafe244681453",
+  "old_candidate_id": "f07dafe244681453",
+  "old_record": "p4_fbb36b5102a1_f07dafe244681453.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "f07dafe244681453",
+   "direction": "long",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_f07dafe244681453.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart f07dafe244681453. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "4702.8",
+    "entry_zone": null,
+    "stop": "4692.146867194696768896991464",
+    "t": "2026-04-24T13:00:00+00:00",
+    "targets": [
+     "4744.52"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "long",
+   "d11d1d34ecfbec77"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "67b1758d9cc46803",
+  "old_candidate_id": "67b1758d9cc46803",
+  "old_record": "p4_fbb36b5102a1_67b1758d9cc46803.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "67b1758d9cc46803",
+   "direction": "long",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_67b1758d9cc46803.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 67b1758d9cc46803. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "4689.84",
+    "entry_zone": null,
+    "stop": "4688.70",
+    "t": "2026-04-27T22:54:00+00:00",
+    "targets": [
+     "4715.21"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "short",
+   "72234ef4fbdc0425"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "3bea946a93643f89",
+  "old_candidate_id": "3bea946a93643f89",
+  "old_record": "p4_fbb36b5102a1_3bea946a93643f89.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "3bea946a93643f89",
+   "direction": "short",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_3bea946a93643f89.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 3bea946a93643f89. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "4562.71",
+    "entry_zone": null,
+    "stop": "4569.752884140434027383945396",
+    "t": "2026-05-04T10:57:00+00:00",
+    "targets": [
+     "4523.2"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "sweep_reclaim",
+   "short",
+   "b5e9e9577d32d9f2"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "a752210ffb713ea1",
+  "old_candidate_id": "77b7bf87dd0797ea",
+  "old_record": "p4_fbb36b5102a1_77b7bf87dd0797ea.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "a752210ffb713ea1",
+   "direction": "short",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "sweep_reclaim@sr-0.3",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_77b7bf87dd0797ea.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 77b7bf87dd0797ea. Specification validation, not a profitability judgement.",
+   "params_hash": "87fd7a15e1d14082",
+   "setup": {
+    "entry_ref": "4572.53",
+    "entry_zone": [
+     "4581.73",
+     "4576.03"
+    ],
+    "stop": "4587.294108053939876129831185",
+    "t": "2026-05-05T14:21:00+00:00",
+    "targets": [
+     "4542.39"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "long",
+   "7d3770ff9b453bd4"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "8ddb685189c3aa06",
+  "old_candidate_id": "8ddb685189c3aa06",
+  "old_record": "p4_fbb36b5102a1_8ddb685189c3aa06.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "8ddb685189c3aa06",
+   "direction": "long",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_8ddb685189c3aa06.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 8ddb685189c3aa06. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "4728.7",
+    "entry_zone": null,
+    "stop": "4723.612613393251186301739011",
+    "t": "2026-05-07T09:06:00+00:00",
+    "targets": [
+     "4773.59"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "long",
+   "a9a0f073ab14be18"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "479e54f613ed3033",
+  "old_candidate_id": "479e54f613ed3033",
+  "old_record": "p4_fbb36b5102a1_479e54f613ed3033.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "479e54f613ed3033",
+   "direction": "long",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_479e54f613ed3033.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 479e54f613ed3033. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "4733.44",
+    "entry_zone": null,
+    "stop": "4723.612613393251186301739011",
+    "t": "2026-05-07T09:09:00+00:00",
+    "targets": [
+     "4773.59"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "sweep_reclaim",
+   "long",
+   "2c6f8851305c054e"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "939fa04fd1a91eea",
+  "old_candidate_id": "845d5fe91978329e",
+  "old_record": "p4_fbb36b5102a1_845d5fe91978329e.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "939fa04fd1a91eea",
+   "direction": "long",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "sweep_reclaim@sr-0.3",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_845d5fe91978329e.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 845d5fe91978329e. Specification validation, not a profitability judgement.",
+   "params_hash": "87fd7a15e1d14082",
+   "setup": {
+    "entry_ref": "4709.97",
+    "entry_zone": [
+     "4708.55",
+     "4702.97"
+    ],
+    "stop": "4698.991121359672697656804480",
+    "t": "2026-05-07T18:27:00+00:00",
+    "targets": [
+     "4765.99"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "short",
+   "4d061aab5fa4b01a"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "f43e31f631d68181",
+  "old_candidate_id": "f43e31f631d68181",
+  "old_record": "p4_fbb36b5102a1_f43e31f631d68181.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "f43e31f631d68181",
+   "direction": "short",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_f43e31f631d68181.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart f43e31f631d68181. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "4705.1",
+    "entry_zone": null,
+    "stop": "4709.609834533408126506553287",
+    "t": "2026-05-11T01:27:00+00:00",
+    "targets": [
+     "4662.2"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "long",
+   "74680c0cd9e12416"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "8b9f5bd3f170bdc1",
+  "old_candidate_id": "8b9f5bd3f170bdc1",
+  "old_record": "p4_fbb36b5102a1_8b9f5bd3f170bdc1.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "8b9f5bd3f170bdc1",
+   "direction": "long",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_8b9f5bd3f170bdc1.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 8b9f5bd3f170bdc1. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "4731.04",
+    "entry_zone": null,
+    "stop": "4720.526629550751874947335847",
+    "t": "2026-05-11T14:12:00+00:00",
+    "targets": [
+     "4751.68"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "long",
+   "359a5d8ffb6c9f69"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "15122b25398032d8",
+  "old_candidate_id": "15122b25398032d8",
+  "old_record": "p4_fbb36b5102a1_15122b25398032d8.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "15122b25398032d8",
+   "direction": "long",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_15122b25398032d8.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 15122b25398032d8. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "4757.56",
+    "entry_zone": null,
+    "stop": "4749.833155442582203331871749",
+    "t": "2026-05-12T01:03:00+00:00",
+    "targets": [
+     "4832.36"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "long",
+   "f0ae5f14c5593a6f"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "5cdb24a721ff9aa9",
+  "old_candidate_id": "5cdb24a721ff9aa9",
+  "old_record": "p4_fbb36b5102a1_5cdb24a721ff9aa9.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "5cdb24a721ff9aa9",
+   "direction": "long",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_5cdb24a721ff9aa9.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 5cdb24a721ff9aa9. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "4530.17",
+    "entry_zone": null,
+    "stop": "4527.640336767181952628176338",
+    "t": "2026-05-29T10:06:00+00:00",
+    "targets": [
+     "4542.72"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "sweep_reclaim",
+   "short",
+   "poi",
+   "2026-06-01T15:09:00+00:00",
+   [
+    "38339d9b62a7b75d"
+   ]
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "98aa0d0fa8216f77",
+  "old_candidate_id": "8613d627bac76a0a",
+  "old_record": "p4_fbb36b5102a1_8613d627bac76a0a.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "98aa0d0fa8216f77",
+   "direction": "short",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "sweep_reclaim@sr-0.3",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_8613d627bac76a0a.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 8613d627bac76a0a. Specification validation, not a profitability judgement.",
+   "params_hash": "87fd7a15e1d14082",
+   "setup": {
+    "entry_ref": "4471.72",
+    "entry_zone": [
+     "4476.01",
+     "4472.34"
+    ],
+    "stop": "4481.816350244017592538953350",
+    "t": "2026-06-01T16:45:00+00:00",
+    "targets": [
+     "4379.67"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "short",
+   "8cbdf118bbeb4177"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "b6d5f908f8179655",
+  "old_candidate_id": "b6d5f908f8179655",
+  "old_record": "p4_fbb36b5102a1_b6d5f908f8179655.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "b6d5f908f8179655",
+   "direction": "short",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_b6d5f908f8179655.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart b6d5f908f8179655. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "4478.1",
+    "entry_zone": null,
+    "stop": "4482.585079893162248202573596",
+    "t": "2026-06-03T00:09:00+00:00",
+    "targets": [
+     "4451.52"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "long",
+   "c7aec25568aa81b2"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "1f40e107dcdc972b",
+  "old_candidate_id": "1f40e107dcdc972b",
+  "old_record": "p4_fbb36b5102a1_1f40e107dcdc972b.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "1f40e107dcdc972b",
+   "direction": "long",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_1f40e107dcdc972b.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 1f40e107dcdc972b. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "4458.2",
+    "entry_zone": null,
+    "stop": "4451.861119641344429477059199",
+    "t": "2026-06-04T00:18:00+00:00",
+    "targets": [
+     "4471.28"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "long",
+   "dd116ca66691118c"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "86deb9cf4b4542fe",
+  "old_candidate_id": "86deb9cf4b4542fe",
+  "old_record": "p4_fbb36b5102a1_86deb9cf4b4542fe.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "86deb9cf4b4542fe",
+   "direction": "long",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_86deb9cf4b4542fe.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 86deb9cf4b4542fe. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "4493.25",
+    "entry_zone": null,
+    "stop": "4487.991617026975781979718817",
+    "t": "2026-06-04T14:18:00+00:00",
+    "targets": [
+     "4518.36"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "long",
+   "7683009b68399e74"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "8eb0ff258ffbb6a6",
+  "old_candidate_id": "8eb0ff258ffbb6a6",
+  "old_record": "p4_fbb36b5102a1_8eb0ff258ffbb6a6.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "8eb0ff258ffbb6a6",
+   "direction": "long",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_8eb0ff258ffbb6a6.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 8eb0ff258ffbb6a6. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "4324.14",
+    "entry_zone": null,
+    "stop": "4318.593732540673385475159822",
+    "t": "2026-06-08T14:18:00+00:00",
+    "targets": [
+     "4356.71"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "short",
+   "960b2888dd66d839"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "9b56d91b94684c0a",
+  "old_candidate_id": "9b56d91b94684c0a",
+  "old_record": "p4_fbb36b5102a1_9b56d91b94684c0a.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "9b56d91b94684c0a",
+   "direction": "short",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_9b56d91b94684c0a.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 9b56d91b94684c0a. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "4078.72",
+    "entry_zone": null,
+    "stop": "4085.737334018243522589177688",
+    "t": "2026-06-11T12:51:00+00:00",
+    "targets": [
+     "4025.67"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "long",
+   "948db623d86b634d"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "1cd31e1524625383",
+  "old_candidate_id": "1cd31e1524625383",
+  "old_record": "p4_fbb36b5102a1_1cd31e1524625383.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "1cd31e1524625383",
+   "direction": "long",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_1cd31e1524625383.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 1cd31e1524625383. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "4340.69",
+    "entry_zone": null,
+    "stop": "4335.681811481567122237921433",
+    "t": "2026-06-15T09:36:00+00:00",
+    "targets": [
+     "4366.58"
+    ]
+   },
+   "verdict": "correct"
+  }
+ },
+ {
+  "candidate_key": [
+   "breakout_retest",
+   "long",
+   "1fb39443fa3c3493"
+  ],
+  "lifecycle_identical": true,
+  "new_candidate_id": "5501661e2eb36e98",
+  "old_candidate_id": "5501661e2eb36e98",
+  "old_record": "p4_fbb36b5102a1_5501661e2eb36e98.json",
+  "old_verdict": "correct",
+  "proposed_record": {
+   "candidate_id": "5501661e2eb36e98",
+   "direction": "long",
+   "kind": "candidate_review",
+   "ledger_run": "p4_e09d8d6df46b",
+   "ledger_sha256": "24201c8b1862ac93aca0f5c37a05047a5719977c9167a3994ae2dcca548101bd",
+   "module": "breakout_retest@bo-0.2",
+   "notes": "PROPOSED delegated verdict (S-7), not published and not owner-accepted. Run p4_e09d8d6df46b. Provenance: p4_fbb36b5102a1_5501661e2eb36e98.json ('correct'); this candidate's seed, transitions, stays, levels and holds are identical to its sr-0.2 counterpart 5501661e2eb36e98. Specification validation, not a profitability judgement.",
+   "params_hash": "a3a5f0c1973dbcf1",
+   "setup": {
+    "entry_ref": "4345.85",
+    "entry_zone": null,
+    "stop": "4332.565538985142373501027835",
+    "t": "2026-06-17T15:03:00+00:00",
+    "targets": [
+     "4371.13"
+    ]
+   },
+   "verdict": "correct"
+  }
+ }
+]

@@ -1,0 +1,38 @@
+{
+ "approved_by": "owner, 2026-10-16 (option (a))",
+ "assessed_by": {
+  "checks": [
+   "C-2 decision class at every instant",
+   "C-4 leading-reason set of the top tie class"
+  ],
+  "file": "comparison_p4_e09d8d6df46b_addendum_2026-10-16_v1.json",
+  "requirement": "that comparison passed, with 0 decision differences and 0 leading-reason differences outside the pre-registered allowed sets",
+  "sha256": "22dcfb1dced5d8cf52c96df7f84381f677df061c6f8042f5582c10a77e5b20f8"
+ },
+ "comparison_code": {
+  "file": "bots/tradegenome_sentinel/research/p6_compare.py",
+  "sha256_before": "4279d04c751058d2205a14421bd42ea0d1ef7996561e6012f98739159fc8f789"
+ },
+ "date": "2026-10-16",
+ "field": "decision_instants_from_p4_summary.first_reason",
+ "kind": "test-change note (narrow P6-2 metrics comparison amendment)",
+ "original_criterion": "P6-2: sim.jsonl and metrics.json identical by natural key, ignoring id and ledger-identity fields (21_SR_0_3_FIX_PLAN.md \u00a75 step 4; decision package assertion P6-2). Unchanged for every field except the one named below.",
+ "original_result": {
+  "failed": [
+   "P6-2 metrics.json"
+  ],
+  "file": "p6_comparison_p6_883c21c611a56be9.json",
+  "metrics_keys_differing": [
+   "decision_instants_from_p4_summary"
+  ],
+  "sha256": "fe18221048952d952ba2ed1eb0ecd780b4e98e65a04620923273bb277fc0ff17"
+ },
+ "unchanged": [
+  "every other metrics.json field identical, including the rest of decision_instants_from_p4_summary",
+  "sim.jsonl identical record for record by natural key and trade economics",
+  "the new run matches its own manifest hashes",
+  "no other exception"
+ ],
+ "version": 1,
+ "why_replay_identity": "copied verbatim by research/p6.py from the P4 replay summary (summary.json first_reason: the leading reason of each assessment). It is not a P6 simulation output. Its counts change when candidate lifecycles change (D1: shorter C4 holds) and when equal-rank ties are broken by version-dependent candidate ids (12_\u2026 \u00a719)."
+}

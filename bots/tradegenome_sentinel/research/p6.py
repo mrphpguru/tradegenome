@@ -149,11 +149,12 @@ def hash_files(files) -> dict:
     return {p.relative_to(pl.REPO).as_posix(): pl.sha256_file(p) for p in files}
 
 
-def load_inputs(ledger_dir: Path | None = None) -> dict:
-    ledger_dir = ledger_dir or pl.RESEARCH / pl.LEDGER_RUN
+def load_inputs(ledger_dir: Path | None = None, profile: str = pl.DEFAULT_PROFILE) -> dict:
+    prof = pl.PROFILES[profile]
+    ledger_dir = ledger_dir or pl.RESEARCH / prof["ledger_run"]
     ledger_path = ledger_dir / "ledger.jsonl"
     summary = json.loads((ledger_dir / "summary.json").read_text(encoding="utf-8"))
-    if pl.sha256_file(ledger_path) != pl.LEDGER_SHA256 or summary["ledger_sha256"] != pl.LEDGER_SHA256:
+    if pl.sha256_file(ledger_path) != prof["ledger_sha256"] or summary["ledger_sha256"] != prof["ledger_sha256"]:
         raise pl.PlanRefused("LEDGER_SHA: the authoritative ledger does not match")
     snap = snapshot_mod.load(pl.SNAPSHOT)
     if snap.facts_sha256 != summary["versions"]["context"]["facts_sha256"]:
@@ -171,7 +172,7 @@ def load_inputs(ledger_dir: Path | None = None) -> dict:
         return a15.get(upto[-1].closes_at) if upto else None
 
     cands, acts, assess = read_ledger(ledger_path)
-    setups, excluded = setups_from(cands, acts, assess, facts, pl.MODULES)
+    setups, excluded = setups_from(cands, acts, assess, facts, prof["modules"])
     for s in setups:
         if not (DEV_FROM <= s.C < DEV_TO):
             raise LedgerDefect(f"EL-4: {s.candidate} lies outside the development period")
@@ -179,7 +180,7 @@ def load_inputs(ledger_dir: Path | None = None) -> dict:
     plan = pl.build(summary=summary, gated_identity=src.identity(definition.LQ05), tzdata=version("tzdata"),
                     period=(DEV_FROM, DEV_TO), calendar_version=market.calendar.version, spec=market.spec,
                     policy=market.risk_policy, delay=cx.DECISION_DELAY, fee_models=FEE_MODELS,
-                    snapshot_facts_sha256=snap.facts_sha256)
+                    snapshot_facts_sha256=snap.facts_sha256, profile=profile)
     pl.verify(plan, ledger_path=ledger_path, summary=summary, validation_start=PERIODS["validation"][0])
     return {"plan": plan, "summary": summary, "setups": setups, "excluded": excluded, "market": market,
             "minutes": Minutes(series["1M"], DEV_TO, src.data_end), "atr15": atr15}
@@ -310,11 +311,12 @@ def render(plan, records, body) -> dict[str, bytes]:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out-root", default=str(pl.RESEARCH))
+    ap.add_argument("--profile", default=pl.DEFAULT_PROFILE, choices=sorted(pl.PROFILES))
     args = ap.parse_args(argv)
     began = time.time()
     before = hash_files(frozen_files())
     print("loading and verifying inputs ...", flush=True)
-    inputs = load_inputs()
+    inputs = load_inputs(profile=args.profile)
     print(f"{len(inputs['setups'])} SETUPs; simulating {len(VARIANTS)} variants ...", flush=True)
     plan, records, body = compute(inputs)
     after = hash_files(frozen_files())

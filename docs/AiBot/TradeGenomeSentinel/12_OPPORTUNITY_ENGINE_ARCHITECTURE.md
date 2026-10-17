@@ -1286,3 +1286,41 @@ against `p4_5578c0e3c26b` over all 40,412 instants:
 
 **Owner acceptance (2026-10-15):** `p4_fbb36b5102a1` is the authoritative P5 review run; its 45 delegated verdicts
 (all `correct`) are accepted (§18 "P5 close-out").
+
+---
+
+## 21 · `sr-0.3` (approved for implementation 2026-10-16; not authoritative)
+
+**C4 implementation note (clarifies §14 C4; no change).**
+- The module computes its full step.
+- The engine records a held `advance` as `held` and passes `end` steps.
+- So a module expresses a window's expiry as an `end` step (`13_…` §19.1).
+- "The engine calls `step` only for terminal and expiry checks" is met in outcome: a held advance is never a
+  transition.
+
+**Scope.**
+- sr-0.3 changes only `modules/sweep_reclaim/module.py`, which adds `SweepReclaim03`.
+- Small integration edits: the replay module set `0.3`, which is not the default; a P6 plan *profile*, where the
+  default reproduces the authoritative plan; and the viewer's supported versions.
+- `engine/`, `context/`, `instrument/` and bo-0.2 are unchanged; eng-0.2 stays pinned.
+- The validation record is `21_SR_0_3_FIX_PLAN.md` §8 *(never written; corrected 2026-10-17: the record is
+  `22_PRE_P7_GATE_RECORDS.md` §6)*. sr-0.3 is **not** authoritative; `p4_fbb36b5102a1` stays the
+  authoritative run until the owner decides S-10.
+
+---
+
+## 22 · `sr-0.4` (CTO decision 2026-10-17; implemented and validated, not authoritative)
+
+- **Rules.**
+  - D1 is sr-0.3's window expiry, accepted.
+  - D2 is option (b): a POI group's primary is the lq-0.1 §1.8 rank evaluated once, as of the group's seed
+    instant, and frozen (`13_…` §20.2).
+  - The instants before the first stage-3 bar stay undefined and UNEVALUABLE, pending PO-1 … PO-3
+    (`13_…` §20.3).
+- **Scope.**
+  - Module: `SweepReclaim04`, `poi_groups_at_seed` and `AsOf` in `modules/sweep_reclaim/module.py`. `AsOf` is a
+    read-only view of the context as of an earlier instant, built from causal inputs only (facts with their
+    state at `s`, structure events by `s`, ATR through the last entry closed by `s`).
+  - Integration: the replay module set `0.4` and the P6 plan profile `sr-0.4`; neither is the default.
+  - `engine/`, `context/`, `instrument/`, bo-0.2 and the pinned eng-0.2 are unchanged.
+- **Validation:** `22_PRE_P7_GATE_RECORDS.md` §6.4. sr-0.4 is **not** authoritative; S-10 is open.

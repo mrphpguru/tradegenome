@@ -1,0 +1,190 @@
+{
+ "P6-2 set-aside field via S4-6 (S4-8 amended)": {
+  "detail": {
+   "field": "decision_instants_from_p4_summary.first_reason",
+   "new": {
+    "-": 833,
+    "CONFLICT_DIRECTION": 9,
+    "NO_CANDIDATE": 24779,
+    "RISK.RR_TOO_LOW": 6,
+    "RISK.STOP_TOO_TIGHT": 6,
+    "RISK.TARGET_TOO_CLOSE": 4,
+    "bo.NO_HOLD_CANDLE": 103,
+    "bo.NO_RETEST": 2927,
+    "bo.NO_TARGET": 36,
+    "bo.RUN_UNDECIDED": 790,
+    "sr.CONFLICT_CONTEXT": 651,
+    "sr.COUNTERTREND_NEEDS_15M_BREAK": 922,
+    "sr.COUNTERTREND_NEEDS_SWEEP": 1276,
+    "sr.EMA_AGAINST": 4828,
+    "sr.NO_3M_ZONE": 7,
+    "sr.NO_5M_BREAK": 864,
+    "sr.NO_CONFIRMING_CANDLE": 112,
+    "sr.NO_DISPLACEMENT": 933,
+    "sr.NO_RETEST": 243,
+    "sr.NO_TARGET": 305,
+    "sr.TAKE_UNDECIDED": 778
+   },
+   "old": {
+    "-": 833,
+    "CONFLICT_DIRECTION": 9,
+    "NO_CANDIDATE": 24756,
+    "RISK.RR_TOO_LOW": 6,
+    "RISK.STOP_TOO_TIGHT": 6,
+    "RISK.TARGET_TOO_CLOSE": 4,
+    "bo.NO_HOLD_CANDLE": 103,
+    "bo.NO_RETEST": 2927,
+    "bo.NO_TARGET": 36,
+    "bo.RUN_UNDECIDED": 785,
+    "sr.CONFLICT_CONTEXT": 733,
+    "sr.COUNTERTREND_NEEDS_15M_BREAK": 922,
+    "sr.COUNTERTREND_NEEDS_SWEEP": 1205,
+    "sr.EMA_AGAINST": 4820,
+    "sr.NO_3M_ZONE": 8,
+    "sr.NO_5M_BREAK": 864,
+    "sr.NO_CONFIRMING_CANDLE": 112,
+    "sr.NO_DISPLACEMENT": 952,
+    "sr.NO_RETEST": 243,
+    "sr.NO_TARGET": 305,
+    "sr.TAKE_UNDECIDED": 783
+   },
+   "replay_comparison": {
+    "file": "comparison_amended_p4_960ed0f706a1.json",
+    "sha256": "c3a38c003cb7ea52474790675e016e4214db5b5bddb05ece552f16a73e15b28d"
+   }
+  },
+  "pass": true
+ },
+ "as_preregistered": {
+  "failed": [
+   "P6-2 set-aside field via S4-6"
+  ],
+  "identical_to_original_comparison": true,
+  "original_comparison_sha256": "3ce846cdaa5eb2c57d9d8806e5835a0dabff959083ca048402ccab75d2f220c4",
+  "passed": false,
+  "results": {
+   "P6-1": {
+    "detail": {
+     "files": {
+      "metrics.json": "3d336a41ab6f00425d4efce7043de3b11df4d1c713b4ea3ef98de296e5861250",
+      "plan.json": "2491b8914214c0adc6ec1f193a02e74e7753db54270aa6cb4dcac3171774e81f",
+      "sim.jsonl": "bddded29c667eea314fd2a86a3a28aab96337a51eab6f4248fc289adb2b8c309"
+     },
+     "ledger": "p4_960ed0f706a1",
+     "plan_hash": "e5e1c392e3445fcb"
+    },
+    "pass": true
+   },
+   "P6-2 metrics.json": {
+    "detail": {
+     "top_level_keys_differing": []
+    },
+    "pass": true
+   },
+   "P6-2 set-aside field via S4-6": {
+    "detail": {
+     "field": "decision_instants_from_p4_summary.first_reason",
+     "new": {
+      "-": 833,
+      "CONFLICT_DIRECTION": 9,
+      "NO_CANDIDATE": 24779,
+      "RISK.RR_TOO_LOW": 6,
+      "RISK.STOP_TOO_TIGHT": 6,
+      "RISK.TARGET_TOO_CLOSE": 4,
+      "bo.NO_HOLD_CANDLE": 103,
+      "bo.NO_RETEST": 2927,
+      "bo.NO_TARGET": 36,
+      "bo.RUN_UNDECIDED": 790,
+      "sr.CONFLICT_CONTEXT": 651,
+      "sr.COUNTERTREND_NEEDS_15M_BREAK": 922,
+      "sr.COUNTERTREND_NEEDS_SWEEP": 1276,
+      "sr.EMA_AGAINST": 4828,
+      "sr.NO_3M_ZONE": 7,
+      "sr.NO_5M_BREAK": 864,
+      "sr.NO_CONFIRMING_CANDLE": 112,
+      "sr.NO_DISPLACEMENT": 933,
+      "sr.NO_RETEST": 243,
+      "sr.NO_TARGET": 305,
+      "sr.TAKE_UNDECIDED": 778
+     },
+     "old": {
+      "-": 833,
+      "CONFLICT_DIRECTION": 9,
+      "NO_CANDIDATE": 24756,
+      "RISK.RR_TOO_LOW": 6,
+      "RISK.STOP_TOO_TIGHT": 6,
+      "RISK.TARGET_TOO_CLOSE": 4,
+      "bo.NO_HOLD_CANDLE": 103,
+      "bo.NO_RETEST": 2927,
+      "bo.NO_TARGET": 36,
+      "bo.RUN_UNDECIDED": 785,
+      "sr.CONFLICT_CONTEXT": 733,
+      "sr.COUNTERTREND_NEEDS_15M_BREAK": 922,
+      "sr.COUNTERTREND_NEEDS_SWEEP": 1205,
+      "sr.EMA_AGAINST": 4820,
+      "sr.NO_3M_ZONE": 8,
+      "sr.NO_5M_BREAK": 864,
+      "sr.NO_CONFIRMING_CANDLE": 112,
+      "sr.NO_DISPLACEMENT": 952,
+      "sr.NO_RETEST": 243,
+      "sr.NO_TARGET": 305,
+      "sr.TAKE_UNDECIDED": 783
+     },
+     "replay_comparison": {
+      "file": "comparison_p4_960ed0f706a1.json",
+      "sha256": "1f4e749ed0d7ded43046d696233983ef222a52f6e5d538c33dbd24cdf0de8207"
+     }
+    },
+    "pass": false
+   },
+   "P6-2 sim.jsonl": {
+    "detail": {
+     "differ": [],
+     "only": {
+      "new": [],
+      "old": []
+     },
+     "records": [
+      641,
+      641
+     ],
+     "tie_economics_identical": true,
+     "tie_records": 25
+    },
+    "pass": true
+   },
+   "P6-4 authoritative P6 run untouched": {
+    "detail": {
+     "manifest": "48deb1835ee606f362212a13e1c54c98f056bf4834bf8734f91214b0a9c113cb"
+    },
+    "pass": true
+   }
+  }
+ },
+ "code_sha256": "d89d1a12359dec3672fe9e731ca1d11032fe53870d29eaeaef636e7f291660be",
+ "compare_code_sha256": "db96febcde544093b2268b089eba077c7d2f086b2a1d1cc05e1af86bcb4f550c",
+ "failed_other_than_set_aside": [],
+ "new_p6": "p6_e5e1c392e3445fcb",
+ "passed_with_amendment": true,
+ "sim_or_1": {
+  "identical_to_published": true,
+  "published_sha256": "7161a4c8a23391e2db19a8b629b21f1630a308266aa8a6edb053c33594de0c05",
+  "rerun": {
+   "code_sha256": "7a2a1014a5275266bead4c4ced3f87eefef6d988bd6daa4772003df32e35ba85",
+   "compared": 641,
+   "compared_per_variant": {
+    "S:max_hold_240": 128,
+    "S:max_hold_90": 129,
+    "S:no_limits": 128,
+    "S:trade_through_0.10": 128,
+    "base": 128
+   },
+   "failures": [],
+   "ledger_sha256": "8620654f22239becc030c330014a15529c6444296d56b7d63bd7e9d078fa597b",
+   "passed": true,
+   "plan_hash": "e5e1c392e3445fcb",
+   "profile": "sr-0.4",
+   "run": "p6_e5e1c392e3445fcb"
+  }
+ }
+}
