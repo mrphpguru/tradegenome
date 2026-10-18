@@ -59,12 +59,20 @@ Only one viewer can use a port; if a port is busy, pick another number.
 |---|---|---|
 | `LIVE` | Last successful poll ≤ 30 s ago **and** the newest completed minute closed ≤ 3 min ago. | Green pill; clock pill "Live · last close …". |
 | `STALE` | Polls work (or failed < 90 s ago) but the newest completed minute is older than 3 min, or the last success is 30–90 s old, while the market calendar says open. | Amber pill; clock pill turns red: "Live view · feed STALE · last close …". |
+| `LIVE · OFF-SESSION` (`LIVE_OFF_SESSION`) | As `LIVE`, but now is a closed window (weekend, daily break, a listed closed day). CoinDCX B-XAU_USDT prints through these windows; those minutes are stored and update the forming candle, but never complete a session bar, so completed candles, facts and regime/structure labels stop at the last session bar (amendment 2026-10-18, LIVE off-session clarity). | Green pill with an amber edge; an amber session pill "Spot session closed (…) · last session bar … · off-session CoinDCX <price> @ <time> (provisional)"; a dashed amber session-break line on the chart between the last completed session candle and the off-session forming candle. |
 | `MARKET CLOSED` | Polls work, no fresh minute, and now is a closed window (weekend, daily break 21:00–22:00 UTC in EDT / 22:00–23:00 UTC in EST, a listed closed day). | Grey pill; clock pill red with "feed MARKET CLOSED". |
 | `DISCONNECTED` | No successful poll for > 90 s (or none yet), or the viewer server itself does not answer. | Red pill; clock pill red; the last error text in the status line. |
 | `LIVE OFF` | Live disabled (`--no-live`, or a definition other than lq-0.5). | Grey pill. |
 
 The status line also shows the last completed candle, the forming candle, the last successful update and "facts as
 of". Times are IST.
+
+Feed freshness and market session are reported separately (amendment 2026-10-18). `/api/live/status` adds
+`session_open`, `feed_fresh` and `last_session_bar_close` (ISO UTC; the close of the newest stored open-market minute).
+`/api/live/view` adds a `session` block in epoch seconds: `open`, `window` (the closed-window kind or null),
+`feed_fresh`, `last_session_bar_close`, `latest_price`, `latest_price_at` (the minute's open) and
+`latest_price_provisional` (true while it is the forming minute). The session-filtered completed bars and everything
+built on them are unchanged: off-session minutes never enter them.
 
 ## 4 · Using it
 

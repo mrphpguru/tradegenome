@@ -78,6 +78,21 @@ def compare_facts(old: list[dict], new: list[dict], upto_ms: int) -> list[str]:
     return sorted(k for k in a.keys() | b.keys() if a.get(k) != b.get(k))
 
 
+SESSION_LOOKBACK = timedelta(days=10)  # longer than any closed window (weekend joined to a listed closed day)
+
+
+def last_session_minute(m1: dict[datetime, Bar], end: datetime) -> datetime | None:
+    """Open time of the newest stored open-market minute before `end`: the last completed session bar closes one minute
+    later. Minutes inside a closed window (weekend, daily break, listed closed day) are skipped; they are fresh feed
+    data but never complete a session bar."""
+    t, stop = end - MINUTE, end - SESSION_LOOKBACK
+    while t >= stop:
+        if t in m1 and closed(t) is None:
+            return t
+        t -= MINUTE
+    return None
+
+
 def provisional_bars(m1: dict[datetime, Bar], pending: list, tf: Timeframe) -> list[dict]:
     """Unfinished candles of `tf` (display only), oldest first: one per bucket touched by a provisional minute (the
     forming minute, and a closed minute still settling), built from the stored minutes of that bucket plus the
@@ -123,6 +138,8 @@ class LiveSource:
         self.conflicts = 0
         self._again = False
         self._bars_cache: tuple | None = None
+        self.last_session_open: datetime | None = None  # newest open-market minute, set by latest_bars
+        self.latest_close: tuple[datetime, Decimal] | None = None  # newest completed minute (open, close)
 
     # ---- 1M history ------------------------------------------------------------------------------------------
     def merged_m1(self) -> dict[datetime, Bar]:
@@ -206,6 +223,8 @@ class LiveSource:
                   "fact_revision_count": sum(r["count"] for r in self.revisions), "consistency": self.consistency,
                   "source_conflicts": self.conflicts, "definition": LIVE_DEFINITION,
                   "regime_version": definition.REGIME_VERSION[LIVE_DEFINITION], "gated_end": self.gated_end.isoformat(),
+                  "last_session_bar_close": None if self.last_session_open is None
+                  else (self.last_session_open + MINUTE).isoformat(),
                   "missing_open_minutes": [] if snap is None else snap["missing_open_minutes"][-20:],
                   "missing_open_minute_count": 0 if snap is None else len(snap["missing_open_minutes"]),
                   "label": "ungated live data — lq-0.5 rules applied for observation; not a research dataset"})
@@ -232,6 +251,8 @@ class LiveSource:
             return self._bars_cache[1]
         m1 = self.merged_m1()
         end = max(m1) + MINUTE
+        self.last_session_open = last_session_minute(m1, end)
+        self.latest_close = (end - MINUTE, m1[end - MINUTE].close)
         bars, forming, settling = {}, {}, {}
         for tf, w in self.windows.items():
             ws = max(self.history_start, end - LIVE_SPAN - w)
@@ -254,10 +275,30 @@ class LiveSource:
         else:
             v = day_view(snap["source"], ms(start), ms(end), int(self.windows[Timeframe.H4].total_seconds() * 1000))
             facts, regime_rows = v["facts"], v["regime"]
+        status = self.status()
         return {"mode": "live", "date": end.date().isoformat(), "start": int(start.timestamp()),
                 "end": int(end.timestamp()), "asof": int(end.timestamp()), "bars": bars, "forming": forming,
                 "settling": settling,
-                "facts": facts, "regime": regime_rows, "source": "live", "status": self.status()}
+                "facts": facts, "regime": regime_rows, "source": "live",
+                "session": self.session_view(status, forming), "status": status}
+
+    def session_view(self, status: dict, forming: dict) -> dict:
+        """Market-session state beside feed freshness (epoch seconds, like the view's other times). `latest_price` is
+        the newest observed CoinDCX price — the forming minute's close, else the newest completed minute's; while the
+        session is closed it is an off-session observation and is in no completed session bar."""
+        f1 = forming.get("1M")
+        if f1 is not None:
+            price, at, provisional = f1["c"], f1["t"], True
+        elif self.latest_close is not None:
+            price, at, provisional = str(self.latest_close[1]), int(self.latest_close[0].timestamp()), False
+        else:
+            price = at = provisional = None
+        last = self.last_session_open
+        return {"open": status["session_open"], "window": status["market_window"],
+                "feed_fresh": status["feed_fresh"],
+                "last_session_bar_close": None if last is None else int((last + MINUTE).timestamp()),
+                "latest_price": price, "latest_price_at": at, "latest_price_provisional": provisional}
+
 
 
 def archive_m1(conn, since: datetime, pair: str = "B-XAU_USDT") -> dict[datetime, Bar]:

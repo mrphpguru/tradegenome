@@ -103,10 +103,11 @@ function deriveAll(day) {
 
 function render() {
   if (!S.day) return;
-  const degraded = S.mode === "live" && S.feedState && S.feedState !== "LIVE";
-  $("asof").textContent = (S.mode === "live" ? (degraded ? `Live view · feed ${S.feedState.replace("_", " ")} · last close ` : "Live · last close ")
+  const degraded = S.mode === "live" && S.feedState && !["LIVE", "LIVE_OFF_SESSION"].includes(S.feedState);
+  $("asof").textContent = (S.mode === "live" ? (degraded ? `Live view · feed ${S.feedState.replaceAll("_", " ")} · last close ` : "Live · feed last close ")
     : "Replay time ") + fmt(S.asOf);
   $("asof").classList.toggle("degraded", degraded);
+  sessionPill();
   const shown = bars(S.tf);
   const data = shown.map((b) => ({ time: b.t + IST, open: +b.o, high: +b.h, low: +b.l, close: +b.c }));
   const vols = shown.map((b) => b.v == null ? { time: b.t + IST }
@@ -734,6 +735,7 @@ function drawSessions() {
   $("sessbtn").classList.toggle("off", !o.on);
   $("sessopts").classList.toggle("disabled", !o.on);
   sessionStatus(clock);
+  drawSessionBreak(fg, H);  // independent of the session-overlay toggle
   if (!o.on || !S.day || !S.drawn || !S.drawn.length || !clock) return;
   const tsc = chart.timeScale(), paneW = tsc.width(), paneH = H - tsc.height();
   const tfSec = TFS.find(([n]) => n === S.tf)[1];
@@ -1053,10 +1055,49 @@ async function liveTick() {
     return;
   }
   $("pickmsg").textContent = "";
-  S.day = deriveAll(v); S.asOf = v.asof; S.feedState = v.status.state;
+  S.live = Replay.liveSession(v);
+  S.day = deriveAll(v); S.asOf = v.asof; S.feedState = S.live.state;
   render();
   if (!S.liveFit) { chart.timeScale().fitContent(); S.liveFit = true; }
   showStatus(v.status);
+}
+
+// Market-session pill, separate from the feed pill: a fresh feed while the spot session is closed shows the last
+// completed session bar and the newest CoinDCX price as an off-session observation (it is in no completed bar).
+function sessionPill() {
+  const el = $("session"), ls = S.live;
+  el.hidden = S.mode !== "live" || !ls;
+  if (el.hidden) return;
+  el.classList.toggle("closed", !ls.open);
+  if (ls.open) { el.textContent = "Spot session open"; el.title = "Completed candles and labels are current session bars"; return; }
+  const last = ls.lastSessionClose ? fmt(ls.lastSessionClose).slice(5) : "—";
+  const px = ls.price !== null && ls.price !== undefined ? (+ls.price).toFixed(2) : "—";
+  el.textContent = `Session closed (${(ls.window || "closed").replaceAll("_", " ")}) · last bar ${last} · ` +
+    `off-session ${px}${ls.priceAt ? ` @ ${fmt(ls.priceAt).slice(11, 16)}` : ""}${ls.provisional ? " (prov.)" : ""}`;
+  el.title = `Spot session closed (${ls.window || "closed"}). Last completed session bar ${last}. Newest CoinDCX price ` +
+    `${px}${ls.priceAt ? ` at ${fmt(ls.priceAt)}` : ""}${ls.provisional ? " (forming minute, provisional)" : ""}. ` +
+    "Completed candles, facts and regime/structure labels stop at the last session bar; off-session minutes update only " +
+    "the faded forming candle right of the dashed session-break line.";
+}
+
+// Live, spot session closed: a dashed line between the last completed session candle and the off-session observation.
+function drawSessionBreak(fg, H) {
+  const ls = S.live;
+  if (S.mode !== "live" || !ls || ls.open || !S.drawn) return;
+  const i = Replay.breakIndex(S.drawn, ls.lastSessionClose);
+  if (i < 1) return;
+  const tsc = chart.timeScale(), paneW = tsc.width(), paneH = H - tsc.height();
+  const a = tsc.logicalToCoordinate(i - 1), b = tsc.logicalToCoordinate(i);
+  if (a === null || b === null) return;
+  const x = Math.round((a + b) / 2) + 0.5;
+  if (x < 0 || x > paneW) return;
+  fg.save();
+  fg.strokeStyle = "rgba(245,158,11,0.9)"; fg.lineWidth = 1.5; fg.setLineDash([6, 4]);
+  fg.beginPath(); fg.moveTo(x, 0); fg.lineTo(x, paneH); fg.stroke(); fg.setLineDash([]);
+  fg.font = "600 10px Inter, Segoe UI, sans-serif"; fg.fillStyle = "rgba(245,158,11,0.95)"; fg.textBaseline = "top";
+  fg.textAlign = "right"; fg.fillText(`session closed ${fmt(ls.lastSessionClose).slice(5, 16)}`, x - 4, 22);
+  fg.textAlign = "left"; fg.fillText("off-session →", x + 4, 22);
+  fg.restore();
 }
 
 function enterLive() {
@@ -1087,14 +1128,17 @@ function showStatus(st) {
     $("feed").className = "feed" + (off ? "" : " DISCONNECTED"); $("feed").textContent = off ? "LIVE OFF" : "DISCONNECTED";
     setFeedInfo(st ? st.error || "" : ""); return;
   }
-  $("feed").className = "feed " + st.state;
-  $("feed").textContent = st.state.replace("_", " ");
+  const state = st.state === "LIVE" && st.market_window ? "LIVE_OFF_SESSION" : st.state;  // a pre-fix server says LIVE
+  $("feed").className = "feed " + state;
+  $("feed").textContent = state === "LIVE_OFF_SESSION" ? "LIVE · OFF-SESSION" : state.replaceAll("_", " ");
+  $("feed").title = state === "LIVE_OFF_SESSION" ? "Feed fresh; spot session closed (" + st.market_window + ")" : "Live feed state";
   const warn = [st.fact_revision_count ? `⚠ ${st.fact_revision_count} fact revision(s) detected` : "",
     st.consistency && st.consistency.differing_facts ? `⚠ ${st.consistency.differing_facts} facts differ from the gated snapshot` : "",
     st.missing_open_minute_count ? `${st.missing_open_minute_count} missing open-market minute(s)` : "",
     st.last_error ? `last error: ${st.last_error}` : ""].filter(Boolean).join(" · ");
   setFeedInfo(`last candle ${istTime(st.latest_completed_open)} (closed ${istTime(st.latest_completed_close)})` +
     `${st.forming_open ? ` · forming ${istTime(st.forming_open)}` : ""} · updated ${istTime(st.last_success)}` +
+    `${st.market_window ? ` · spot session closed (${st.market_window.replaceAll("_", " ")})${st.last_session_bar_close ? `, last session bar ${istTime(st.last_session_bar_close)}` : ""}` : ""}` +
     ` · facts as of ${st.facts_building && !st.facts_asof ? "building…" : istTime(st.facts_asof)}${warn ? " · " + warn : ""}`);
 }
 

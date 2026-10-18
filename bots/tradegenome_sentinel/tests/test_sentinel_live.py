@@ -415,3 +415,101 @@ def test_a_settling_minute_and_the_forming_minute_in_different_buckets_are_two_u
     assert [b["t"] for b in bars15] == [int(T0.timestamp()), int((T0 + M * 15).timestamp())]
     assert all(b["forming"] for b in bars15) and bars15[0]["missing_minutes"] == 0
     assert D(bars15[0]["c"]) == D("4000.5") and bars15[0]["provisional_minutes"] == 1
+
+
+# ---- off-session clarity (11_LIVE_VIEWER.md §3, amendment 2026-10-18) ----------------------------------------------
+
+def _fresh_feed(now):
+    """A feed whose last poll is now and whose newest completed minute closed one minute ago."""
+    start = now.replace(second=0) - M * 10
+    feed, *_ = make_feed(minutes(start, 11), now, start=start)
+    feed.poll()
+    return feed
+
+
+@pytest.mark.parametrize("now, window", [
+    (datetime(2026, 4, 18, 12, 0, 30, tzinfo=UTC), "weekend"),  # Saturday
+    (datetime(2026, 4, 14, 21, 30, 30, tzinfo=UTC), "daily_break"),  # Tue 17:30 New York (EDT)
+])
+def test_a_fresh_feed_in_a_closed_window_is_live_off_session(now, window):
+    st = _fresh_feed(now).status()
+    assert st["state"] == lf.LIVE_OFF_SESSION and st["market_window"] == window
+    assert st["feed_fresh"] is True and st["session_open"] is False
+
+
+def test_a_fresh_feed_on_a_listed_closed_day_is_live_off_session():
+    now = datetime(2026, 4, 3, 12, 0, 30, tzinfo=UTC)  # Good Friday 2026, listed from lq-0.3
+    with definition.active(definition.LQ05):
+        st = _fresh_feed(now).status()
+    assert st["state"] == lf.LIVE_OFF_SESSION and st["market_window"] == definition.THIN_MARKET
+
+
+def test_a_fresh_feed_in_the_open_session_stays_live():
+    st = _fresh_feed(T0 + M * 30 + timedelta(seconds=30)).status()
+    assert st["state"] == lf.LIVE and st["session_open"] is True and st["market_window"] is None
+
+
+def test_stale_and_disconnected_still_win_over_the_session_flag():
+    sat = datetime(2026, 4, 18, 12, 0, 30, tzinfo=UTC)
+    feed = _fresh_feed(sat)
+    assert feed.status(sat + timedelta(minutes=10))["state"] == lf.DISCONNECTED
+    assert feed.status(sat + timedelta(seconds=60))["state"] == lf.MARKET_CLOSED  # poll 60 s old: not fresh
+    assert feed.status(sat + timedelta(seconds=60))["feed_fresh"] is False
+
+
+def test_weekend_minutes_update_only_the_forming_candle_and_the_session_block_names_the_friday_close():
+    fri_close = datetime(2026, 4, 17, 21, 0, tzinfo=UTC)  # 17:00 New York (EDT)
+    now = datetime(2026, 4, 18, 1, 51, 30, tzinfo=UTC)
+    src, feed, *_ = live_source(now, end=now + M)
+    feed.poll()
+    end, bars, forming, _ = src.latest_bars()
+    assert end == now.replace(second=0)  # the feed clock: weekend minutes are stored
+    for tf in ("3M", "5M", "15M", "1H"):
+        assert bars[tf][-1]["ct"] == int(fri_close.timestamp()), tf  # completed session bars stop at the close
+        assert forming[tf]["forming"] and forming[tf]["t"] > int(fri_close.timestamp()), tf
+    assert D(forming["3M"]["c"]) == feed.forming.close
+    v = src.live_view()
+    s = v["session"]
+    assert s["open"] is False and s["window"] == "weekend" and s["feed_fresh"] is True
+    assert s["last_session_bar_close"] == int(fri_close.timestamp())
+    assert D(s["latest_price"]) == feed.forming.close and s["latest_price_provisional"] is True
+    assert s["latest_price_at"] == int(now.replace(second=0).timestamp())
+    assert v["status"]["state"] == lf.LIVE_OFF_SESSION
+    assert v["status"]["last_session_bar_close"] == fri_close.isoformat()
+
+
+def test_in_the_open_session_the_last_session_bar_is_the_newest_minute():
+    now = datetime(2026, 4, 14, 10, 7, 30, tzinfo=UTC)
+    src, feed, *_ = live_source(now, end=now + M)
+    feed.poll()
+    s = src.live_view()["session"]
+    assert s["open"] is True and s["window"] is None
+    assert s["last_session_bar_close"] == int(datetime(2026, 4, 14, 10, 7, tzinfo=UTC).timestamp())
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_viewer_session_state_reads_the_server_block_and_falls_back_for_an_older_server():
+    script = """
+const R = new Function(require("fs").readFileSync(process.argv[1], "utf8") + "; return Replay;")();
+const fri = 1776459600, sun = fri + 4 * 3600 + 51 * 60;
+const forming = { "1M": { t: sun, ct: sun + 60, c: "4164.95", forming: true } };
+const bars = { "1M": [], "3M": [{ t: fri - 180, ct: fri }], "4H": [{ t: fri - 3600, ct: fri + 3 * 3600 }] };
+const now = R.liveSession({ status: { state: "LIVE", market_window: "weekend" }, bars, forming,
+  session: { open: false, window: "weekend", last_session_bar_close: fri, latest_price: "4164.95",
+             latest_price_at: sun, latest_price_provisional: true } });
+const old = R.liveSession({ status: { state: "LIVE", market_window: "weekend" }, bars, forming });
+const open = R.liveSession({ status: { state: "LIVE", market_window: null }, bars, forming });
+const stale = R.liveSession({ status: { state: "STALE", market_window: null }, bars, forming });
+const drawn = [{ t: fri - 360 }, { t: fri - 180 }, { t: sun }];
+process.stdout.write(JSON.stringify({ now, old, open, stale, brk: R.breakIndex(drawn, fri),
+  none: R.breakIndex([{ t: sun }], fri), nolast: R.breakIndex(drawn, null) }));
+"""
+    out = json.loads(subprocess.run(["node", "-e", script, str(REPLAY_JS)], capture_output=True, text=True,
+                                    check=True).stdout)
+    fri = 1776459600
+    want = {"open": False, "window": "weekend", "lastSessionClose": fri, "price": "4164.95",
+            "priceAt": fri + 4 * 3600 + 51 * 60, "provisional": True, "state": "LIVE_OFF_SESSION"}
+    assert out["now"] == want and out["old"] == want  # the 4H bucket straddling the close is not a session bar
+    assert out["open"]["state"] == "LIVE" and out["open"]["open"] is True
+    assert out["stale"]["state"] == "STALE"
+    assert (out["brk"], out["none"], out["nolast"]) == (2, 0, -1)

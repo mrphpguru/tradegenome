@@ -46,6 +46,9 @@ DISCONNECTED_AFTER = timedelta(seconds=90)  # no successful poll for this long â
 STALE_CANDLE_AGE = timedelta(minutes=3)  # newest completed minute closed longer ago than this â†’ not LIVE
 LIVE_DIR = native.STORAGE / "live" / "1m"
 LIVE, STALE, DISCONNECTED, MARKET_CLOSED = "LIVE", "STALE", "DISCONNECTED", "MARKET_CLOSED"
+# Fresh feed while the spot session is closed: CoinDCX B-XAU_USDT keeps printing through weekends and breaks, but those
+# minutes never complete a session bar (data/session_series.py), so the feed is fresh while the session context is not.
+LIVE_OFF_SESSION = "LIVE_OFF_SESSION"
 
 
 @dataclass(frozen=True)
@@ -223,11 +226,12 @@ class LiveFeed:
         newest_close = None if newest is None else datetime.fromtimestamp((newest + MINUTE_MS) / 1000, UTC)
         fresh_poll = self.last_success is not None and now - self.last_success <= LIVE_POLL_AGE
         fresh_candle = newest_close is not None and now - newest_close <= STALE_CANDLE_AGE
+        window = closed(now)
         if self.last_success is None or now - self.last_success > DISCONNECTED_AFTER:
             state = DISCONNECTED
         elif fresh_poll and fresh_candle:
-            state = LIVE
-        elif closed(now) is not None:
+            state = LIVE if window is None else LIVE_OFF_SESSION
+        elif window is not None:
             state = MARKET_CLOSED
         else:
             state = STALE
@@ -238,7 +242,8 @@ class LiveFeed:
                 "latest_completed_close": iso(newest_close),
                 "forming_open": None if self.forming is None else iso(datetime.fromtimestamp(self.forming.open_ms / 1000, UTC)),
                 "provisional_minutes": len(self.pending), "settle_seconds": SETTLE_SECONDS,
-                "market_window": closed(now), "revisions": self.revisions, "rejected": self.rejected,
+                "market_window": window, "session_open": window is None,
+                "feed_fresh": fresh_poll and fresh_candle, "revisions": self.revisions, "rejected": self.rejected,
                 "poll_seconds": POLL_SECONDS, "completed_minutes": len(self.candles)}
 
     def run(self, on_new: Callable[[], None], stop: threading.Event) -> None:

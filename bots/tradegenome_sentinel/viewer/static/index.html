@@ -114,6 +114,9 @@
   .feed { white-space: nowrap; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 12px; background: #1b2433; color: var(--muted); }
   .feed.LIVE { background: #0f2e1d; color: var(--green); } .feed.STALE { background: #2a2210; color: var(--amber); }
   .feed.DISCONNECTED { background: #3a1214; color: var(--red); }
+  .feed.LIVE_OFF_SESSION { background: #0f2e1d; color: var(--green); box-shadow: inset 0 0 0 1px var(--amber); }
+  .pill.session { background: #0f2e1d; color: var(--green); font-weight: 600; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .pill.session.closed { background: #2a2210; color: var(--amber); }
   .feedinfo { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
   header.bar .feedinfo { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pickbar { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
@@ -204,6 +207,7 @@
   </span>
   <span class="sep"></span>
   <span class="pill asof" id="asof">—</span>
+  <span class="pill session" id="session" hidden></span>
   <span class="feed" id="feed" title="Live feed state">FEED …</span>
   <span class="feedinfo" id="feedinfo"></span>
   <details class="info" id="info">
