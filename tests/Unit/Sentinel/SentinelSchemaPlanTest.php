@@ -96,7 +96,7 @@ class SentinelSchemaPlanTest extends TestCase
         foreach (ddl_files() as $f) {
             $tables = array_merge($tables, $f['tables']);
         }
-        $this->assertCount(17, $tables);                                // 16 tables + the ledger
+        $this->assertCount(18, $tables);                                // 17 tables + the ledger
         foreach ($tables as $t) {
             $this->assertStringStartsWith('sentinel_', $t);
             $this->assertTrue(DbPullCommand::isProtected($t, config('dbpull')), "$t must be protected");
@@ -145,7 +145,7 @@ class SentinelSchemaPlanTest extends TestCase
     public function test_the_real_ddl_files_parse_into_the_expected_plan(): void
     {
         $files = ddl_files();
-        $this->assertCount(18, $files);
+        $this->assertCount(19, $files);
         $this->assertSame('0001_sentinel_fetches.sql', array_key_first($files));
         $this->assertCount(20, $files['0017_sentinel_append_only_triggers.sql']['statements']);
         $this->assertSame(['sentinel_fetches'], $files['0001_sentinel_fetches.sql']['tables']);

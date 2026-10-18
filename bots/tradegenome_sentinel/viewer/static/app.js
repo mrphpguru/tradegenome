@@ -2,8 +2,8 @@
 const IST = 19800; // display shift only
 const NATIVE = [["1M", 60], ["3M", 180], ["5M", 300], ["15M", 900], ["1H", 3600], ["4H", 14400]];  // built by the server
 const TFS = [...NATIVE];
-const tfSeconds = (label) => { const m = /^(\d+)([MH])$/.exec(label); return m ? +m[1] * (m[2] === "H" ? 3600 : 60) : 0; };
-const tfLabel = (sec) => (sec % 3600 === 0 ? `${sec / 3600}H` : `${sec / 60}M`);
+const tfSeconds = (label) => { const m = /^(\d+)([MHD])$/.exec(label); return m ? +m[1] * { M: 60, H: 3600, D: 86400 }[m[2]] : 0; };
+const tfLabel = (sec) => (sec % 86400 === 0 ? `${sec / 86400}D` : sec % 3600 === 0 ? `${sec / 3600}H` : `${sec / 60}M`);
 function addTf(label) {
   const sec = tfSeconds(label);
   if (!sec || sec > 86400 || TFS.some(([n]) => n === label)) return;
@@ -16,6 +16,7 @@ const S = { meta: null, day: null, tf: "15M", asOf: 0, lines: [], timer: null, s
 const $ = (id) => document.getElementById(id);
 // A viewer started before nearby.js existed does not serve it: the facts table then says so instead of breaking the page.
 const NB = typeof Nearby !== "undefined";
+const MT = typeof MTF !== "undefined";  // likewise mtf.js for the multi-timeframe regime panel
 const fmt = (sec) => new Date((sec + IST) * 1000).toISOString().slice(0, 16).replace("T", " ") + " IST";
 const ts = (iso) => Math.floor(Date.parse(iso) / 1000);
 
@@ -140,13 +141,13 @@ function render() {
       const w = f.id === S.sel ? 3 : 1;
       const style = st === "active" ? 0 : 2;
       S.lines.push(candles.createPriceLine({ price: +f.attributes.top, color, lineWidth: w, lineStyle: style, axisLabelVisible: false,
-        title: `${f.tf} ${f.kind.toUpperCase()} ${f.side === "bull" ? "▲" : "▼"}${st === "active" ? "" : " " + st}` }));
+        title: `${MT ? MTF.factTag(f) : `${f.tf} ${f.kind.toUpperCase()} ${f.side === "bull" ? "▲" : "▼"}`}${st === "active" ? "" : " " + st}` }));
       S.lines.push(candles.createPriceLine({ price: +f.attributes.bottom, color, lineWidth: w, lineStyle: style, axisLabelVisible: false, title: "" }));
       continue;
     }
     const pd = f.kind === "liq.pdh" || f.kind === "liq.pdl";
     const color = pd ? "#c084fc" : f.side === "buy_side" ? "#fb923c" : "#2dd4bf";
-    const label = (pd ? (f.kind === "liq.pdh" ? "PDH" : "PDL") : f.tf + (f.kind === "liq.pool" ? " EQ" : "")) +
+    const label = (MT ? MTF.factTag(f) : pd ? (f.kind === "liq.pdh" ? "PDH" : "PDL") : f.tf + (f.kind === "liq.pool" ? " EQ" : "")) +
       (st === "active" ? "" : " " + st);
     S.lines.push(candles.createPriceLine({ price: +f.price, color, lineWidth: f.id === S.sel ? 4 : f.kind === "liq.pool" ? 3 : 1,
       lineStyle: st === "active" ? 0 : 2, axisLabelVisible: true, title: label }));
@@ -189,6 +190,7 @@ function render() {
   }
   if (locBar) marks.push({ time: locBar.t + IST, position: "aboveBar", color: "#60a5fa", shape: "square",
     text: { source: "SOURCE", containing: "CONTAINS 1M SOURCE", event: "EVENT", inferred: "INFERRED" }[loc.kind] });
+  marks.push(...execMarkers(barAt));
   marks.sort((a, b) => a.time - b.time);
   const cmarks = candOn ? Candidates.markers(S.cands.candidates, S.asOf, S.cf).map((m) => {
     const b = barAt(m.t);
@@ -196,14 +198,7 @@ function render() {
       text: m.text, id: "cand:" + m.id } : null;
   }).filter(Boolean) : [];
   candles.setMarkers(Candidates.merge(marks, cmarks));
-  // Regime
-  $("regime").innerHTML = ["15M", "1H", "4H"].map((tf) => {
-    const rows = (S.day.regime[tf] || []).filter((r) => ts(r.at) <= S.asOf);
-    const r = rows[rows.length - 1];
-    return `<b>${tf}</b><div>${r ? `<span class="badge ${r.label}">${r.label.replace("_", " ")}</span>
-      <small style="color:#8ea0b8"> vol ${r.volatility} · ATR ${r.atr ? (+r.atr).toFixed(2) : "n/a"} · ${fmt(ts(r.at)).slice(11)}</small>`
-      : '<span class="badge unknown">no closed bar yet</span>'}</div>`;
-  }).join("");
+  renderRegime();
   // Facts table
   $("nearref").innerHTML = ref ? `Reference: last completed 1M close <b>${(+ref.price).toFixed(2)}</b> (candle closing ` +
     `${fmt(ref.ct).slice(5, 16)}) · ${nb.matching} of ${nb.eligible} eligible facts match the filters` +
@@ -213,7 +208,7 @@ function render() {
   $("facts").innerHTML = near.length ? `<table><tr><th>Fact</th><th>Price</th><th>Δ</th><th>|Δ|</th><th>State</th><th>Confirmed</th></tr>${near.map((r) => {
     const { f, st } = r;
     const cls = isZone(f) ? f.side : f.kind.startsWith("liq.pd") ? "pd" : f.side === "buy_side" ? "buy" : "sell";
-    const name = isZone(f) ? `${f.tf} ${f.kind.toUpperCase()} ${f.side === "bull" ? "▲" : "▼"}` : f.kind === "liq.pdh" ? "PDH"
+    const name = MT ? MTF.factTag(f) : isZone(f) ? `${f.tf} ${f.kind.toUpperCase()} ${f.side === "bull" ? "▲" : "▼"}` : f.kind === "liq.pdh" ? "PDH"
       : f.kind === "liq.pdl" ? "PDL" : `${f.tf} ${f.kind === "liq.pool" ? "pool" : "level"}`;
     const px = isZone(f) ? `${(+f.attributes.bottom).toFixed(2)}–${(+f.attributes.top).toFixed(2)}` : (+f.price).toFixed(2);
     const d = r.inside ? "inside" : r.signed > 0 ? `▲ +${Nearby.price(r.signed)}` : r.signed < 0 ? `▼ −${Nearby.price(-r.signed)}` : "at";
@@ -224,6 +219,195 @@ function render() {
   renderCandidates(cv);
   renderP6();
   scheduleSessions();
+}
+
+// ---- Multi-timeframe regime panel (mtf.js): the regime rows known at the replay time, grouped by role. Timeframes
+// the regime definition does not cover say so; nothing is inferred. Live and Replay read the same row shape (Live's are
+// built by the server from closed candles only). A row click switches the chart timeframe like a tab.
+const REG_LABEL = { trending_up: "▲ trending up", trending_down: "▼ trending down", transition_up: "↗ transition up",
+  transition_down: "↘ transition down", ranging: "↔ ranging", unknown: "? unknown" };
+const ALIGN_ICON = { aligned_bullish: "▲▲▲", aligned_bearish: "▼▼▼", context_up_intraday_pausing: "▲▲↔",
+  context_down_intraday_pausing: "▼▼↔", context_ranging: "↔", mixed: "≠", insufficient: "?" };
+
+const DATA_STATE = { chart_unavailable: "chart data unavailable", not_implemented: "regime not implemented",
+  pending: "computing…", invalid_source: "insufficient / invalid source", validated: "validated" };
+const BREAK_TXT = (e) => `${e.label}${e.direction === "up" ? "↑" : "↓"}`;
+
+// regime-0.2 rows (4H / 1H / 15M, frozen) win over regime-0.3 rows of the same timeframe (identical by construction);
+// regime-0.3 adds 5M / 30M. Covered timeframes without served rows are `pending`, never inferred.
+function regimeDay() {
+  const m = S.day.mtf, ready = m && m.status === "ready";
+  const regime = { ...(ready ? m.regime : {}), ...S.day.regime };
+  const pendingTfs = MTF.COVERED.filter((tf) => !(tf in regime) && !(m && m.status === "error"));
+  // R4: stale detection needs the timeframe's closed bars; a covered timeframe without a chart tab (30M removed by
+  // the viewer) gets them derived here for the panel only — closed buckets, as for a tab, and no tab is added.
+  const bars = { ...S.day.bars };
+  for (const tf of MTF.COVERED) {
+    if (bars[tf] || !(tf in MTF.TF_SEC)) continue;
+    const tmp = { bars: { ...S.day.bars } };
+    deriveTf(tmp, tf, MTF.TF_SEC[tf]);
+    bars[tf] = tmp.bars[tf];
+  }
+  return { day: { ...S.day, regime, bars }, pendingTfs, ready, error: m && m.status === "error" ? m.error : null };
+}
+
+function renderRegime() {
+  const el = $("regime");
+  if (!MT) { el.innerHTML = '<div class="note">Multi-timeframe panel unavailable: restart the viewer to serve mtf.js.</div>'; return; }
+  const live = S.mode === "live";
+  const rd = regimeDay();
+  const rows = MTF.rows(rd.day, S.asOf, { mode: S.mode, feedState: S.feedState, pendingTfs: rd.pendingTfs });
+  const al = MTF.alignment(rows);
+  const flips = MTF.flips(rd.day.regime, S.asOf, MTF.COVERED).slice(0, 4);
+  const selSec = (TFS.find(([n]) => n === S.tf) || [])[1];
+  const hm = (t) => fmt(t).slice(11, 16);
+  const dur = (s) => (s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m` : `${Math.max(0, Math.ceil(s / 60))}m`);
+  const words = (l) => l.replace("_", " ");
+  const row = (r) => {
+    let body;
+    const ds = MTF.dataState(r, rd.day);
+    if (r.status === "unavailable") {
+      const lb = EX ? ExecSel.latestBreak(S.day.mtf, r.tf, S.asOf) : null;
+      const struct = EX && S.meta.mtf && S.meta.mtf.struct_tfs.includes(r.tf)
+        ? (lb ? `<small>structure ${S.meta.mtf.struct_version}: <span class="evt ${lb.direction}">${BREAK_TXT(lb)}</span> ${hm(lb.at_ms / 1000)}${lb.qualifier ? " · " + words(lb.qualifier) : ""}${ExecSel.verified(S.day.mtf, "struct:" + r.tf, lb) ? "" : " · unverified"}</small>`
+          : `<small>structure ${S.meta.mtf.struct_version}: ${S.day.mtf && S.day.mtf.status === "ready" ? "no break yet" : DATA_STATE.pending}</small>`) : "";
+      body = `<span class="badge unknown">${DATA_STATE[ds]}</span> <small>no regime for ${r.tf} (regime covers ${MTF.COVERED.join(" · ")})</small>${struct}`;
+    } else if (r.status === "pending") {
+      body = `<span class="badge unknown">${DATA_STATE.pending}</span> <small>regime-0.3 rows not served yet</small>`;
+    } else if (r.status === "missing") {
+      body = '<span class="badge unknown">no closed bar yet</span>';
+    } else {
+      const stale = r.status === "stale" ? ` <span class="badge stale">stale</span>` : "";
+      const flip = r.flipped ? ` <span class="badge flip">changed</span>` : "";
+      // regime-0.3 rows (5M / 30M): a latest row newer than its part's last check is resumable output not yet verified
+      const fromMtf = EX && !(r.tf in S.day.regime) && S.day.mtf && S.day.mtf.status === "ready";
+      const unv = fromMtf && !ExecSel.verified(S.day.mtf, "regime:" + r.tf, { at_ms: r.at * 1000 })
+        ? ` <span class="badge unv" title="resumable output newer than the last check of regime:${r.tf}">unverified</span>` : "";
+      const why = r.status !== "stale" ? "" : r.staleReason === "feed" ? " · Live feed not current" : " · a newer bar closed without a label";
+      body = `<span class="badge ${r.label}" title="${MTF.LABEL_HELP[r.label] || ""}">${REG_LABEL[r.label] || words(r.label)}</span>${stale}${flip}${unv}
+        <small>${r.runTruncated ? "≥" : ""}${r.runBars} bar${r.runBars === 1 ? "" : "s"}${r.prev ? ` · was ${words(r.prev)}` : ""} · vol ${r.volatility} · ATR ${r.atr ? (+r.atr).toFixed(2) : "n/a"}</small>
+        <small>closed bar ${hm(r.at)}${why}${r.nextClose ? ` · next close ${hm(r.nextClose)} (in ${dur(r.nextClose - S.asOf)})` : ""}</small>`;
+    }
+    return `<div class="mtfrow ${r.status}${r.sec === selSec ? " sel" : ""}" data-tf="${r.tf}" data-state="${ds}" ` +
+      `title="Show ${r.tf} on the chart · ${DATA_STATE[ds]}"><b>${r.tf}</b><div>${body}</div></div>`;
+  };
+  const degraded = live && MTF.STALE_FEED.includes(S.feedState);
+  const offSession = live && S.live && !S.live.open;
+  const mode = live ? (degraded ? `Live · feed ${S.feedState.toLowerCase()} · labels may lag the market`
+    : offSession ? `Live · spot session closed · labels as of the last session bar ${S.live.lastSessionClose ? fmt(S.live.lastSessionClose).slice(5) : "—"}; off-session prices are not in them`
+    : "Live · labels from closed candles only (ungated)") : `Replay · as of ${fmt(S.asOf).slice(5)}`;
+  el.innerHTML =
+    `<div class="mtfsum ${al.state}"><div class="t"><span class="ic">${ALIGN_ICON[al.state]}</span> ${al.title}</div>` +
+    `<small>${al.detail}</small><small>Summary uses ${al.used.join(" · ")} · not covered: ${al.notCovered.join(", ")}</small>` +
+    `<small class="mtfmode">${mode}</small></div>` +
+    MTF.GROUPS.map((g) => `<div class="mtfgroup">${g.name}</div>` +
+      g.tfs.map((tf) => row(rows.find((r) => r.tf === tf))).join("")).join("") +
+    `<div class="mtfflips"><div class="mtfgroup">Label changes, last 4 h</div>${flips.length
+      ? flips.map((f) => {
+        const ok = !EX || ExecSel.regimeVerified(S.day.mtf, f.tf, f.at, Object.keys(S.day.regime));
+        return `<div class="${ok ? "" : "unverified"}"><small>${hm(f.at)}</small> <b>${f.tf}</b> ${words(f.from)} → ` +
+          `<span class="badge ${f.to}" title="${MTF.LABEL_HELP[f.to] || ""}">${words(f.to)}</span>` +
+          `${ok ? "" : ` <span class="badge unv" title="resumable output newer than the last check of regime:${f.tf}">unverified</span>`}</div>`;
+      }).join("")
+      : '<small class="mute">none</small>'}</div>` +
+    `<small class="mtfnote">Labels classify structure on closed bars; they are not forecasts of the next candle. Hover a label for its rule.</small>` +
+    (rd.error ? `<div class="note">regime-0.3 / struct-0.1 unavailable: ${esc(rd.error)}</div>` : "");
+  el.onclick = (e) => { const r = e.target.closest("[data-tf]"); if (r) selectTfFromPanel(r.dataset.tf); };
+  renderExec(rd);
+}
+
+// ---- Execution refinement (execsel.js): the entry / exit timeframe selector and the struct-0.1 events it lists.
+// Display only — a selection filters what is listed and marked; it changes no calculation and places no orders.
+const EX = typeof ExecSel !== "undefined";
+
+function initExec() {
+  if (!EX || !S.meta.mtf) return;
+  ExecSel.init(S.meta.mtf.selector);
+  S.exec = ExecSel.load(localStorage);
+  const c = S.meta.mtf.selector;
+  const opt = (vals, cur) => vals.map((v) => `<option value="${v}"${v === cur ? " selected" : ""}>${v}</option>`).join("");
+  const draw = () => {
+    $("execsel").innerHTML =
+      `<label>Style <select id="ex-style">${opt(c.styles, S.exec.style)}</select></label>` +
+      `<label>Entry <select id="ex-entry">${opt(c.entry_tfs, S.exec.entry)}</select></label>` +
+      `<label>Exit <select id="ex-exit">${opt(c.exit_tfs, S.exec.exit)}</select></label>` +
+      `<span class="exconf">${c.confirmations.map((x) => `<label><input type="checkbox" data-conf="${x}"${S.exec.confirmations.includes(x) ? " checked" : ""}> ${x}</label>`).join("")}` +
+      `<label title="wick attempts, exact-level closes and failed breaks (not qualifying breaks)"><input type="checkbox" id="ex-ctx"${S.exec.context ? " checked" : ""}> attempts / failed</label></span>`;
+    const set = (patch) => { S.exec = ExecSel.validate({ ...S.exec, ...patch }); ExecSel.save(localStorage, S.exec); draw(); if (S.day) render(); };
+    $("ex-style").onchange = (e) => set(ExecSel.defaults(e.target.value));
+    $("ex-entry").onchange = (e) => set({ entry: e.target.value });
+    $("ex-exit").onchange = (e) => set({ exit: e.target.value });
+    $("ex-ctx").onchange = (e) => set({ context: e.target.checked });
+    document.querySelectorAll("#execsel [data-conf]").forEach((b) => (b.onchange = () => {
+      const conf = [...document.querySelectorAll("#execsel [data-conf]")].filter((x) => x.checked).map((x) => x.dataset.conf);
+      set({ confirmations: conf.length ? conf : S.exec.confirmations });
+    }));
+  };
+  draw();
+  $("execlist").onclick = (e) => {
+    const r = e.target.closest("[data-at]");
+    if (!r) return;
+    selectTfFromPanel(r.dataset.tf);
+    const t = +r.dataset.at + IST, span = 40 * MTF.TF_SEC[r.dataset.tf];
+    try { chart.timeScale().setVisibleRange({ from: t - span, to: t + span / 4 }); } catch { /* outside the drawn data */ }
+  };
+}
+
+function renderExec(rd) {
+  const el = $("execlist");
+  if (!el) return;
+  if (!EX || !S.exec) { el.innerHTML = '<div class="note">Execution panel unavailable: restart the viewer to serve execsel.js.</div>'; return; }
+  const m = S.day.mtf;
+  if (!m || m.status !== "ready") {
+    el.innerHTML = `<div class="note">Structure events ${m && m.status === "error" ? "unavailable: " + esc(m.error) : "computing…"}</div>`;
+    return;
+  }
+  const hm = (t) => fmt(t).slice(11, 16);
+  const list = (tf, role) => {
+    const evs = ExecSel.events(m, tf, S.asOf, S.exec).slice(0, 8);
+    return `<div class="mtfgroup">${role} evidence · ${tf}</div>` + (evs.length ? evs.map((e) => {
+      // D-1: the context known at this event's own close, not at the viewing instant
+      const rel = ExecSel.relation(e, MTF.alignmentAt(rd.day, e.at_ms / 1000, { pendingTfs: rd.pendingTfs }).state);
+      const name = ExecSel.BREAKS.includes(e.label) ? BREAK_TXT(e) : e.label.replace(/_/g, " ") + (e.direction ? (e.direction === "up" ? " ↑" : " ↓") : "");
+      const ok = ExecSel.verified(m, "struct:" + tf, e);
+      return `<div class="exev pick${ok ? "" : " unverified"}" data-tf="${tf}" data-at="${e.at_ms / 1000}"><small>${hm(e.at_ms / 1000)}</small> ` +
+        `<span class="evt ${ExecSel.BREAKS.includes(e.label) ? e.direction : "ctx"}">${name}</span>` +
+        `${e.qualifier ? ` <small>${e.qualifier.replace(/_/g, " ")}</small>` : ""}` +
+        `${e.ref_price ? ` <small>@ ${(+e.ref_price).toFixed(2)}</small>` : ""}` +
+        `${rel ? ` <span class="rel ${rel}" title="relation to the ${S.meta.mtf.selector.primary_alignment.join(" + ")} summary known at this event's close">${ExecSel.RELATION_TEXT[rel]}</span>` : ""}` +
+        `${ok ? "" : ` <span class="badge unv" title="resumable output newer than the last check of struct:${tf}">unverified</span>`}</div>`;
+    }).join("") : '<small class="mute">no matching confirmed event yet</small>') + partLine(tf);
+  };
+  const partLine = (tf) => {
+    const st = ExecSel.partStatus(m, "struct:" + tf);
+    return `<small class="verif${st.full || st.current ? "" : " stale"}">struct:${tf} · ${st.text}` +
+      `${st.asof ? " · rows to " + hm(st.asof / 1000) + " verified" : ""}</small>`;
+  };
+  const warn = ExecSel.warnings(S.exec);
+  el.innerHTML = list(S.exec.entry, "Entry") + list(S.exec.exit, "Exit") +
+    (warn.length ? `<div class="note">${warn.join(" · ")}</div>` : "") +
+    `<div class="note">Context = ${S.meta.mtf.selector.primary_alignment.join(" + ")} summary (unchanged), as known at each event's own close. ${S.meta.mtf.selector.note} ` +
+    `${S.meta.mtf.struct_version}, ${m.source}.</div>` +
+    `<div class="exlegend"><div class="mtfgroup">Chart markers (entry / exit timeframe chart)</div>` +
+    ExecSel.MARKER_LEGEND.map(([k, txt]) => `<div><b>${k}</b> <small>${txt}</small></div>`).join("") + `</div>`;
+}
+
+// Chart markers for the selected entry / exit timeframes' breaks and failed breaks (only on that timeframe's chart).
+function execMarkers(barAt) {
+  if (!EX || !S.exec || !S.day.mtf || S.day.mtf.status !== "ready" || ![S.exec.entry, S.exec.exit].includes(S.tf)) return [];
+  const sel = { ...S.exec, context: false };
+  const out = [];
+  for (const e of ExecSel.events(S.day.mtf, S.tf, S.asOf, sel).concat(
+    S.exec.context ? ExecSel.events(S.day.mtf, S.tf, S.asOf, { ...S.exec, confirmations: [] }).filter((x) => x.label === "break_failed") : [])) {
+    const b = barAt(e.at_ms / 1000);
+    if (!b) continue;
+    const up = e.direction === "up", failed = e.label === "break_failed";
+    const ok = ExecSel.verified(S.day.mtf, "struct:" + S.tf, e);  // unverified resumable events: grey, with "?"
+    out.push({ time: b.t + IST, position: up !== failed ? "belowBar" : "aboveBar", shape: failed ? "circle" : up ? "arrowUp" : "arrowDown",
+      color: !ok ? "#64748b" : failed ? "#94a3b8" : e.label === "MSS" ? "#e879f9" : e.label === "CHoCH" ? "#fbbf24" : up ? "#34d399" : "#fb7185",
+      text: ExecSel.markerText(e, ok) });
+  }
+  return out;
 }
 
 // ---- P5 candidate overlay (candidates.js): the P4 opportunity ledger, read-only, as of the replay time. Replay only:
@@ -1248,9 +1432,28 @@ function saveTfs() {
   try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(TFS.filter(([n]) => !NATIVE.some(([x]) => x === n)).map(([n]) => n))); } catch { /* per-viewer only */ }
 }
 
+// Switching timeframe never moves the replay clock (S.asOf); the visible window keeps its width (at least 20 bars of
+// the new timeframe) and stays on the latest bar if it showed it, else keeps its centre (MTF.keepRange). Only a chart
+// with no window yet is fitted.
 function selectTf(label) {
+  const prev = S.day ? chart.timeScale().getVisibleRange() : null;
+  const lastT = () => (S.drawn && S.drawn.length ? S.drawn[S.drawn.length - 1].t + IST : null);
+  const prevLast = lastT();
   S.tf = label; tabs();
-  if (S.day) { deriveAll(S.day); render(); chart.timeScale().fitContent(); }
+  if (!S.day) return;
+  deriveAll(S.day); render();
+  const sec = TFS.find(([n]) => n === label)[1];
+  const r = MT ? MTF.keepRange(prev && { from: prev.from, to: prev.to }, sec, 20, { prevLast, newLast: lastT() }) : null;
+  if (!r) { chart.timeScale().fitContent(); return; }
+  try { chart.timeScale().setVisibleRange(r); } catch { chart.timeScale().fitContent(); }
+}
+
+// A regime-panel row drives the same chart timeframe control as the tabs; a timeframe without a tab gets a
+// display-only derived tab, as if typed into "+ TF".
+function selectTfFromPanel(tf) {
+  const tg = MTF.chartTarget(tf, TFS);
+  if (tg.add) { addTf(tg.label); saveTfs(); }
+  selectTf(tg.label);
 }
 
 function tabs() {
@@ -1281,6 +1484,19 @@ async function init() {
   S.meta = await (await fetch("/api/meta")).json();
   const m = S.meta;
   $("regver").textContent = m.regime_version;
+  if (m.mtf && MT) {
+    MTF.setCoverage(m.mtf.regime_tfs);
+    $("regver").textContent = `${m.regime_version} · ${m.mtf.regime_version} · ${m.mtf.struct_version}`;
+  }
+  initExec();
+  // A replay day opened while the server is still computing regime-0.3 / struct-0.1 picks them up once ready.
+  setInterval(async () => {
+    if (S.mode === "live" || !S.day || !S.day.mtf || S.day.mtf.status !== "pending") return;
+    try {
+      const d = await (await fetch(`/api/day?date=${S.day.date}`)).json();
+      if (d.mtf && S.day && S.day.date === d.date && S.mode !== "live") { S.day.mtf = d.mtf; render(); }
+    } catch { /* retried on the next tick */ }
+  }, 10000);
   initSessions();
   await initCandidates();
   await initP6();

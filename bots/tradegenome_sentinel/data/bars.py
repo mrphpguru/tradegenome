@@ -15,6 +15,7 @@ class Timeframe(Enum):
     M3 = 3
     M5 = 5
     M15 = 15
+    M30 = 30  # regime-0.3 display context only; deliberately not in AGGREGATED (gate, resolution, facts unchanged)
     H1 = 60
     H4 = 240
 

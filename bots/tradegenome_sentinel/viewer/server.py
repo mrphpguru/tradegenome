@@ -27,6 +27,7 @@ import json
 import re
 import sys
 import threading
+import time
 from datetime import date, datetime, timedelta
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -35,7 +36,7 @@ from urllib.parse import parse_qs, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from bots.tradegenome_sentinel import definition, observer  # noqa: E402
+from bots.tradegenome_sentinel import definition, execution_selector, observer, observer_mtf  # noqa: E402
 from bots.tradegenome_sentinel.data import gate  # noqa: E402
 from bots.tradegenome_sentinel.data.bars import UTC, Timeframe  # noqa: E402
 from bots.tradegenome_sentinel.data.sessions import closed  # noqa: E402
@@ -86,6 +87,12 @@ class State:
         self.live, self.live_reason, self.stop = None, None, threading.Event()
         self._ledgers, self._ledger_errors, self._ledger_lock = {}, {}, threading.Lock()
         self._p6, self._p6_error = None, None
+        # regime-0.3 + struct-0.1 for replay days: computed once, in memory, from the gated cache (not a loaded artifact)
+        self.mtf, self.mtf_error, self.mtf_seconds = None, None, None
+        if definition.current() == definition.LQ05:
+            threading.Thread(target=self._build_mtf, daemon=True).start()
+        else:
+            self.mtf_error = f"regime-0.3 / struct-0.1 use the lq-0.5 rules; this viewer shows {definition.current()}"
         # The live builder must see exactly the gated build's input: the raw cache minutes, closure-window minutes
         # included (mixed 4H buckets aggregate them), up to the raw end of the data.
         raw = load_cache(gate.CACHE_1M, Timeframe.M1) if live and definition.current() == definition.LQ05 else None
@@ -107,6 +114,28 @@ class State:
             self.live.request_rebuild()
             threading.Thread(target=feed.run, args=(self.live.request_rebuild, self.stop), daemon=True).start()
 
+    def _build_mtf(self) -> None:
+        try:
+            t0 = time.perf_counter()
+            raw = load_cache(gate.CACHE_1M, Timeframe.M1)
+            with definition.active(definition.LQ05):
+                mtf = observer_mtf.compute(observer_mtf.all_series(raw.bars, raw.last + timedelta(minutes=1)))
+            self.mtf_seconds = round(time.perf_counter() - t0, 1)
+            self.mtf = mtf
+        except Exception as e:  # surfaced in /api/meta and every day, never hidden
+            self.mtf_error = f"{type(e).__name__}: {e}"[:300]
+
+    def mtf_status(self) -> str:
+        return "ready" if self.mtf is not None else "error" if self.mtf_error else "pending"
+
+    def mtf_day(self, start: datetime, end: datetime) -> dict:
+        if self.mtf is None:
+            return {"status": self.mtf_status(), "error": self.mtf_error}
+        look = {tf.label: int(w.total_seconds() * 1000) for tf, w in WINDOWS.items()}
+        look["30M"] = look["1H"]
+        return {"status": "ready", "source": "computed at viewer start from the gated cache (not a loaded artifact)",
+                **observer_mtf.view(self.mtf, int(start.timestamp() * 1000), int(end.timestamp() * 1000), look)}
+
     def meta(self) -> dict:
         s = self.source
         return {"identity": s["identity"], "definition": s["definition"], "regime_version": s["regime_version"],
@@ -117,7 +146,12 @@ class State:
                 "data_days": self.data_days,
                 "live": {"enabled": self.live is not None, "reason": self.live_reason,
                          "gated_end": self.gated_end.isoformat(),
-                         "gated_last_day": gated_last_day(self.gated_end).isoformat()}}
+                         "gated_last_day": gated_last_day(self.gated_end).isoformat()},
+                "mtf": {"status": self.mtf_status(), "error": self.mtf_error, "build_seconds": self.mtf_seconds,
+                        "regime_version": observer_mtf.REGIME_03,
+                        "regime_tfs": [t.label for t in observer_mtf.REGIME_03_TFS],
+                        "struct_version": observer_mtf.se.VERSION, "struct_tfs": [t.label for t in observer_mtf.se.TFS],
+                        "selector": execution_selector.meta()}}
 
     def day(self, d: date) -> dict:
         start = datetime.combine(d, datetime.min.time(), UTC)
@@ -130,7 +164,7 @@ class State:
         view = db_source.day_view(self.source, int(start.timestamp() * 1000), int(end.timestamp() * 1000),
                                   int(WINDOWS[Timeframe.H4].total_seconds() * 1000))
         return {"date": d.isoformat(), "start": int(start.timestamp()), "end": int(end.timestamp()), "bars": bars,
-                **view}
+                **view, "mtf": self.mtf_day(start, end)}
 
 
     def ledger(self, name: str | None = None) -> cand_mod.CandidateLedger:
@@ -218,7 +252,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, (STATIC / "index.html").read_bytes(), "text/html; charset=utf-8")
         if url.path == "/sentinel-logo.svg":
             return self._send(200, (STATIC / "sentinel-logo.svg").read_bytes(), "image/svg+xml")
-        if url.path in ("/app.js", "/replay.js", "/sessions.js", "/candidates.js", "/nearby.js", "/p6review.js"):
+        if url.path in ("/app.js", "/replay.js", "/sessions.js", "/candidates.js", "/nearby.js", "/p6review.js", "/mtf.js", "/execsel.js"):
             return self._send(200, (STATIC / url.path[1:]).read_bytes(), "text/javascript; charset=utf-8")
         if url.path == "/api/meta":
             return self._json(self.state.meta())

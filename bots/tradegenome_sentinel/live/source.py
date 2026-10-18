@@ -18,6 +18,8 @@ are never written to the database.
 from __future__ import annotations
 
 import threading
+import time
+from types import MappingProxyType
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
@@ -30,6 +32,7 @@ from bots.tradegenome_sentinel.facts.liquidity import liquidity_facts
 from bots.tradegenome_sentinel.facts.regime import REGIME_TFS, regime
 from bots.tradegenome_sentinel.facts.zones import zone_facts
 from bots.tradegenome_sentinel.live.feed import LiveFeed
+from bots.tradegenome_sentinel import observer_mtf
 from bots.tradegenome_sentinel.viewer.db_source import day_view
 
 UTC = timezone.utc
@@ -127,7 +130,8 @@ class LiveSource:
                  feed: LiveFeed, gated_source: dict | None, windows: dict[Timeframe, timedelta],
                  history_start: datetime = HISTORY_START) -> None:
         self.history_start = history_start
-        self.gated_m1, self.gated_end, self.archive_m1 = gated_m1, gated_end, archive_m1
+        # read-only: the resumable path trusts that gated minutes never change in this process (Bars are frozen)
+        self.gated_m1, self.gated_end, self.archive_m1 = MappingProxyType(dict(gated_m1)), gated_end, archive_m1
         self.feed, self.gated_source, self.windows = feed, gated_source, windows
         self.lock = threading.Lock()
         self.snap: dict | None = None
@@ -140,6 +144,16 @@ class LiveSource:
         self._bars_cache: tuple | None = None
         self.last_session_open: datetime | None = None  # newest open-market minute, set by latest_bars
         self.latest_close: tuple[datetime, Decimal] | None = None  # newest completed minute (open, close)
+        self.mtf_cache = observer_mtf.TfCache()
+        self.timings: list[dict] = []  # last rebuilds' timings (D-8 measurement)
+        # Resumable path (state/resumable.py): keeps only rows live can serve (the live span plus each timeframe's
+        # look-back before the gated end) and re-fingerprints only entries after the gated end.
+        look = {tf.label: w for tf, w in windows.items()}
+        look.setdefault("30M", look.get("1H", timedelta(0)))
+        keep = {tf: ms(gated_end - LIVE_SPAN - w) for tf, w in look.items()}
+        self.mtf_store = observer_mtf.ResumableStore(keep, gated_end) if observer_mtf.RESUMABLE else None
+        self._mtf_full_verified = False
+        self.mtf_verify: dict | None = None
 
     # ---- 1M history ------------------------------------------------------------------------------------------
     def merged_m1(self) -> dict[datetime, Bar]:
@@ -162,8 +176,38 @@ class LiveSource:
         self.conflicts = conflicts
         return m
 
+    # ---- mtf display layer ------------------------------------------------------------------------------------
+    def _mtf(self, series: dict) -> dict:
+        """Resumable when enabled and healthy, verified against fresh full recomputations: every part on the first
+        build, then one part per rebuild in rotation (regime 5M/15M/30M/1H/4H, events 1M/3M/5M/15M — every part every
+        9 rebuilds). A mismatch or any exception disables the resumable path on the spot, and the SAME rebuild serves
+        the full recomputation — unverified resumable rows are never served after a detected problem."""
+        store = self.mtf_store
+        if store is not None and store.healthy:
+            try:
+                out = store.compute(series)
+                t0 = time.perf_counter()
+                if not self._mtf_full_verified:
+                    store.verify(series)
+                    self._mtf_full_verified, what = True, "all parts"
+                else:
+                    part = store.next_part()
+                    store.verify_part(series, part)
+                    what = store.part_name(part)
+                self.mtf_verify = {"at": datetime.now(UTC).isoformat(), "checked": what, "ok": store.healthy,
+                                   "count": store.verifications, "seconds": round(time.perf_counter() - t0, 2)}
+            except Exception as e:  # the resumable path never fails a rebuild: it is switched off instead
+                store.disable(f"error: {type(e).__name__}: {e}"[:200])
+            if store.healthy:  # status taken after this rebuild's check: verified_now / resumable_unverified per part
+                return {**out, "verification": store.status()}
+        mode = "full" if store is None else f"full (resumable disabled: {store.disabled_reason})"
+        return {**observer_mtf.compute(series, self.mtf_cache), "mode": mode,
+                "verification": {**observer_mtf.FULL_VERIFICATION, "healthy": None if store is None else store.healthy,
+                                 "disabled_reason": None if store is None else store.disabled_reason}}
+
     # ---- facts ----------------------------------------------------------------------------------------------
     def rebuild(self) -> dict:
+        t0 = time.perf_counter()
         m1 = self.merged_m1()
         end = max(m1) + MINUTE
         with definition.active(LIVE_DEFINITION):
@@ -172,12 +216,21 @@ class LiveSource:
             facts = sorted(liquidity_facts(series) + zone_facts(series), key=lambda f: (f.confirmed_at, f.kind))
             regimes = {tf.label: [regime_dict(r) for r in regime(series[tf], definition.regime_version())]
                        for tf in REGIME_TFS}
-        source = {"facts": [fact_dict(f) for f in facts], "regime": regimes}
+            t1 = time.perf_counter()
+            # regime-0.3 + struct-0.1 display layer (24_…): per-timeframe cache, recomputed only when a timeframe changes
+            mtf_series = {**series, Timeframe.M30: observer_mtf.series_m30(m1, end, start=self.history_start)}
+            mtf = self._mtf(mtf_series)
+        t2 = time.perf_counter()
+        source = {"facts": [fact_dict(f) for f in facts], "regime": regimes, "mtf": mtf}
         bars = {tf: [(e.opened_at, e.closes_at, e.bar) for e in series[tf].entries if e.valid] for tf in self.windows}
         missing = [e.opened_at.isoformat() for e in series[Timeframe.M1].entries
                    if not e.valid and e.opened_at >= self.gated_end]
         snap = {"asof": end, "asof_ms": ms(end), "source": source, "bars": bars, "missing_open_minutes": missing,
-                "built_at": datetime.now(UTC).isoformat()}
+                "built_at": datetime.now(UTC).isoformat(),
+                "timing": {"facts_and_regime_02_s": round(t1 - t0, 2), "mtf_s": round(t2 - t1, 2),
+                           "mtf_steps_s": mtf["timings"], "mtf_cache_hits": mtf["cache_hits"],
+                           "mtf_mode": mtf.get("mode"), "mtf_verify": self.mtf_verify}}
+        self.timings = (self.timings + [snap["timing"]])[-30:]
         with self.lock:
             prev = self.snap
             if prev is not None:
@@ -227,6 +280,13 @@ class LiveSource:
                   else (self.last_session_open + MINUTE).isoformat(),
                   "missing_open_minutes": [] if snap is None else snap["missing_open_minutes"][-20:],
                   "missing_open_minute_count": 0 if snap is None else len(snap["missing_open_minutes"]),
+                  "mtf": {"regime_version": observer_mtf.REGIME_03, "struct_version": observer_mtf.se.VERSION,
+                          "last_timing": self.timings[-1] if self.timings else None,
+                          "rebuilds_timed": len(self.timings),
+                          "resumable": None if self.mtf_store is None else {
+                              "healthy": self.mtf_store.healthy, "disabled_reason": self.mtf_store.disabled_reason,
+                              "mismatches": self.mtf_store.mismatches, "last_verify": self.mtf_verify,
+                              "verification": self.mtf_store.status()}},
                   "label": "ungated live data — lq-0.5 rules applied for observation; not a research dataset"})
         return s
 
@@ -239,7 +299,19 @@ class LiveSource:
                 for tf, w in self.windows.items()}
         view = day_view(snap["source"], ms(start), ms(end), int(self.windows[Timeframe.H4].total_seconds() * 1000))
         return {"date": start.date().isoformat(), "start": int(start.timestamp()), "end": int(end.timestamp()),
-                "bars": bars, **view, "source": "live", "data_end": int(snap["asof"].timestamp())}
+                "bars": bars, **view, "mtf": self.mtf_view(snap, start, end), "source": "live",
+                "data_end": int(snap["asof"].timestamp())}
+
+    def mtf_lookbacks(self) -> dict[str, int]:
+        out = {tf.label: int(w.total_seconds() * 1000) for tf, w in self.windows.items()}
+        out.setdefault("30M", out.get("1H", 0))
+        return out
+
+    def mtf_view(self, snap: dict | None, start: datetime, end: datetime) -> dict:
+        if snap is None or "mtf" not in snap["source"]:
+            return {"status": "pending"}
+        return {"status": "ready", "source": "live (ungated, closed candles only)",
+                **observer_mtf.view(snap["source"]["mtf"], ms(start), ms(end), self.mtf_lookbacks())}
 
     def latest_bars(self) -> tuple[datetime, dict, dict, dict]:
         """Completed bars of every timeframe up to the newest completed minute (fresher than the facts build), plus
@@ -279,7 +351,7 @@ class LiveSource:
         return {"mode": "live", "date": end.date().isoformat(), "start": int(start.timestamp()),
                 "end": int(end.timestamp()), "asof": int(end.timestamp()), "bars": bars, "forming": forming,
                 "settling": settling,
-                "facts": facts, "regime": regime_rows, "source": "live",
+                "facts": facts, "regime": regime_rows, "mtf": self.mtf_view(snap, start, end), "source": "live",
                 "session": self.session_view(status, forming), "status": status}
 
     def session_view(self, status: dict, forming: dict) -> dict:
@@ -298,7 +370,6 @@ class LiveSource:
                 "feed_fresh": status["feed_fresh"],
                 "last_session_bar_close": None if last is None else int((last + MINUTE).timestamp()),
                 "latest_price": price, "latest_price_at": at, "latest_price_provisional": provisional}
-
 
 
 def archive_m1(conn, since: datetime, pair: str = "B-XAU_USDT") -> dict[datetime, Bar]:

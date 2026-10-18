@@ -1,0 +1,122 @@
+// Entry / exit timeframe selector and structure-event evidence for the Sentinel viewer (execsel-0.1), shared by app.js
+// (Live and Replay) and the Node tests (tests/test_sentinel_viewer_execsel.py). 24_EXECUTION_REFINEMENT_DESIGN.md §E.
+// Display only: a selection chooses which timeframes' confirmed struct-0.1 events are LISTED as entry / exit evidence.
+// It never changes regime, structure, events or replay results, chooses nothing from market data, and places no
+// orders. The allowed values and the style defaults come from the server (execution_selector.py, /api/meta).
+// Every read is causal: an event counts only once its bar has closed (at_ms <= asOf).
+const ExecSel = {
+  VERSION: "execsel-0.1",
+  KEY: "sentinel.execSelector",
+  BREAKS: ["BOS", "CHoCH", "MSS"],
+  CONTEXT_EVENTS: ["attempt", "close_at_level", "break_failed"],
+  cfg: null,
+
+  init(meta) {
+    ExecSel.cfg = meta;
+  },
+
+  defaults(style) {
+    const c = ExecSel.cfg, s = c.styles.includes(style) ? style : c.default_style, d = c.defaults[s];
+    return { style: s, entry: d.entry, exit: d.exit, confirmations: c.default_confirmations.slice(), context: true };
+  },
+
+  // A stored or edited selection, made valid against the served config (invalid fields fall back to the style default).
+  validate(sel) {
+    const c = ExecSel.cfg, base = ExecSel.defaults(sel && sel.style);
+    const out = { ...base };
+    if (sel && c.entry_tfs.includes(sel.entry)) out.entry = sel.entry;
+    if (sel && c.exit_tfs.includes(sel.exit)) out.exit = sel.exit;
+    const conf = ((sel && sel.confirmations) || []).filter((x) => c.confirmations.includes(x));
+    if (conf.length) out.confirmations = conf;
+    if (sel && typeof sel.context === "boolean") out.context = sel.context;
+    return out;
+  },
+
+  warnings(sel) {
+    const m = { "1M": 1, "3M": 3, "5M": 5, "15M": 15 };
+    return m[sel.exit] < m[sel.entry] ? ["exit timeframe finer than entry timeframe"] : [];
+  },
+
+  load(storage) {
+    try { return ExecSel.validate(JSON.parse(storage.getItem(ExecSel.KEY) || "null")); }
+    catch { return ExecSel.defaults(); }
+  },
+
+  save(storage, sel) {
+    try { storage.setItem(ExecSel.KEY, JSON.stringify(sel)); } catch { /* per-viewer convenience only */ }
+  },
+
+  // Events of `tf` confirmed at or before asOf (epoch seconds), newest first, filtered by the selection.
+  events(mtf, tf, asOf, sel) {
+    if (!mtf || mtf.status !== "ready") return [];
+    const keep = new Set([...sel.confirmations, ...(sel.context ? ExecSel.CONTEXT_EVENTS : [])]);
+    return ((mtf.events || {})[tf] || []).filter((e) => e.at_ms <= asOf * 1000 && keep.has(e.label)).reverse();
+  },
+
+  // Context direction of the primary 4H + 1H + 15M summary (mtf.js alignment state); null when it has none.
+  contextDirection(state) {
+    return { aligned_bullish: "up", context_up_intraday_pausing: "up", aligned_bearish: "down",
+      context_down_intraday_pausing: "down" }[state] || null;
+  },
+
+  // A break's relation to the primary context: agrees | opposes (directional context) | ranging (4H ranging: neutral) |
+  // mixed (the timeframes conflict) | unavailable (insufficient data). Other events: null (not directional). The caller
+  // passes the context state known at the event's own close (MTF.alignmentAt), not at the viewing instant.
+  relation(e, alignmentState) {
+    if (!ExecSel.BREAKS.includes(e.label)) return null;
+    const ctx = ExecSel.contextDirection(alignmentState);
+    if (ctx !== null) return ctx === e.direction ? "agrees" : "opposes";
+    return { context_ranging: "ranging", mixed: "mixed" }[alignmentState] || "unavailable";
+  },
+
+  RELATION_TEXT: { agrees: "with context", opposes: "against context", ranging: "context ranging",
+    mixed: "context mixed", unavailable: "context unavailable" },
+
+  // Verification of a served row (24_… §O). Output of a full recomputation is the reference itself. A resumable row is
+  // verified only if it is confirmed at or before the data time its part was last found equal to a fresh full
+  // recomputation (`verified_asof_ms`); anything newer is resumable output not yet checked.
+  verified(mtf, part, row) {
+    const v = mtf && mtf.verification;
+    if (!v || v.mode !== "resumable") return true;
+    const p = (v.parts || {})[part];
+    return !!(p && p.verified_asof_ms !== null && row.at_ms <= p.verified_asof_ms);
+  },
+
+  // A regime row (or label change) at `atSec` of `tf`. Timeframes in `fullTfs` come from the full regime-0.2 build and
+  // are the reference; the others are regime-0.3 rows, checked like any resumable part ("regime:<tf>").
+  regimeVerified(mtf, tf, atSec, fullTfs) {
+    return (fullTfs || []).includes(tf) || ExecSel.verified(mtf, "regime:" + tf, { at_ms: atSec * 1000 });
+  },
+
+  // One line for a part: "full recomputation" or "resumable · checked this rebuild / N rebuilds ago, to <time>".
+  partStatus(mtf, part) {
+    const v = mtf && mtf.verification;
+    if (!v || v.mode !== "resumable") return { full: true, text: "full recomputation" };
+    const p = (v.parts || {})[part];
+    if (!p || p.verified_asof_ms === null) return { full: false, text: "resumable · not yet checked", asof: null };
+    return { full: false, asof: p.verified_asof_ms, current: p.state === "verified_now",
+      text: p.state === "verified_now" ? "resumable · checked this rebuild" : `resumable · checked ${p.rebuilds_ago} rebuild${p.rebuilds_ago === 1 ? "" : "s"} ago` };
+  },
+
+  // Chart marker text: CH for CHoCH, ✕ for a failed break, else the label; "?" appended when unverified.
+  markerText(e, ok) {
+    return (e.label === "break_failed" ? "✕" : e.label === "CHoCH" ? "CH" : e.label) + (ok ? "" : "?");
+  },
+
+  // Legend for every marker text above, from the struct-0.1 definitions (state/structure_events.py, 01_… §1.3).
+  MARKER_LEGEND: [
+    ["BOS", "break of structure: a close beyond a confirmed swing of the run that is not a CHoCH or MSS (continuation, failed CHoCH or initial break) · ↑ green below the bar, ↓ red above"],
+    ["CH", "CHoCH, change of character: the first close beyond a confirmed swing against a trending state; the state becomes transition (amber)"],
+    ["MSS", "market structure shift: a break in the CHoCH's direction while the state is still transition, which confirms the transition into a trend (magenta)"],
+    ["✕", "failed break: the first close back across a broken level within the next 3 completed bars of the same run; the structure state is unchanged (grey circle, above the bar for a failed up break, below for a failed down break)"],
+    ["?", "suffix on a grey marker: Live resumable output newer than the last check of that timeframe's events (unverified)"],
+  ],
+
+  // The latest confirmed break of `tf` at asOf (any of BOS / CHoCH / MSS), for the 1M / 3M rows of the context panel.
+  latestBreak(mtf, tf, asOf) {
+    if (!mtf || mtf.status !== "ready") return null;
+    const rows = ((mtf.events || {})[tf] || []).filter((e) => e.at_ms <= asOf * 1000 && ExecSel.BREAKS.includes(e.label));
+    return rows.length ? rows[rows.length - 1] : null;
+  },
+};
+if (typeof module !== "undefined") module.exports = ExecSel;

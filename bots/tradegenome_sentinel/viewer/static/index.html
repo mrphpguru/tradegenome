@@ -75,7 +75,30 @@
   .ctl { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
   .ctl input[type=range] { flex: 1; }
   .note { color: var(--muted); font-size: 12px; margin-top: 6px; }
-  .reg { display: grid; grid-template-columns: 48px 1fr; gap: 6px 10px; align-items: center; }
+  .mtfsum { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
+  .mtfsum .t { font-weight: 700; font-size: 14px; margin-bottom: 2px; } .mtfsum .ic { font-family: monospace; margin-right: 4px; }
+  .mtfsum small, .mtfrow small { display: block; color: #8ea0b8; font-size: 11px; }
+  .mtfsum.aligned_bullish .t, .mtfsum.context_up_intraday_pausing .t { color: var(--green); }
+  .mtfsum.aligned_bearish .t, .mtfsum.context_down_intraday_pausing .t { color: var(--red); }
+  .mtfsum.mixed .t { color: var(--amber); } .mtfsum.insufficient .t, .mtfsum.context_ranging .t { color: #9fb3c8; }
+  .mtfsum .mtfmode { margin-top: 3px; }
+  .mtfgroup { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .06em; margin: 8px 0 3px; }
+  .mtfrow { display: grid; grid-template-columns: 40px 1fr; gap: 2px 8px; align-items: start; padding: 4px 6px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; }
+  .mtfrow:hover { background: #18233a; } .mtfrow.sel { border-color: var(--blue); background: #1d2b4a; }
+  .mtfrow.unavailable, .mtfrow.missing { opacity: .6; } .mtfrow b { padding-top: 2px; }
+  .badge.stale { background: #2a2210; color: var(--amber); } .badge.flip { background: #1d2b4a; color: var(--blue); }
+  .mtfflips div { font-size: 12px; margin: 2px 0; } .mtfflips .mute { color: var(--muted); }
+  .execsel { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12px; }
+  .execsel select { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 3px 5px; font: inherit; font-size: 12px; }
+  .execsel .exconf label { margin-right: 6px; cursor: pointer; }
+  .exev { font-size: 12px; padding: 2px 4px; border-radius: 4px; } .exev:hover { background: #18233a; }
+  .evt { font-weight: 700; } .evt.up { color: var(--green); } .evt.down { color: var(--red); } .evt.ctx { color: var(--muted); }
+  .rel { font-size: 10px; padding: 1px 5px; border-radius: 4px; margin-left: 4px; }
+  .badge.unv { background: #2b2433; color: #c4b5fd; font-weight: 600; font-size: 10px; } .exev.unverified { opacity: .75; }
+  .verif { display: block; color: var(--muted); font-size: 10px; margin: 2px 0 4px; } .verif.stale { color: #c4b5fd; }
+  .rel.agrees { background: #0f2e1d; color: var(--green); } .rel.opposes { background: #3a1214; color: var(--red); } .rel.ranging, .rel.mixed { background: #1b2433; color: #cbd5e1; } .rel.unavailable { background: #1b2433; color: var(--muted); font-style: italic; }
+  .mtfflips .unverified { opacity: .8; } .mtfnote { display: block; color: var(--muted); font-size: 10px; margin-top: 6px; }
+  .exlegend { margin-top: 6px; font-size: 11px; } .exlegend div { margin: 1px 0; } .exlegend b { display: inline-block; min-width: 30px; }
   .badge { display: inline-block; padding: 2px 8px; border-radius: 5px; font-weight: 700; font-size: 12px; }
   .trending_up { background: #0f2e1d; color: var(--green); } .trending_down { background: #3a1214; color: var(--red); }
   .transition_up, .transition_down { background: #2a2210; color: var(--amber); } .ranging { background: #1b2433; color: #9fb3c8; }
@@ -284,8 +307,13 @@
   </section>
   <section>
     <div class="panel" style="margin-bottom:12px">
-      <h2>Regime at replay time (<span id="regver">…</span>)</h2>
-      <div class="reg" id="regime"></div>
+      <h2>Market context · multi-timeframe (<span id="regver">…</span>)</h2>
+      <div class="mtf" id="regime"></div>
+    </div>
+    <div class="panel" style="margin-bottom:12px">
+      <h2>Execution refinement · entry / exit evidence</h2>
+      <div class="execsel" id="execsel"></div>
+      <div id="execlist"></div>
     </div>
     <div class="panel" style="margin-bottom:12px">
       <h2>Facts near price</h2>
@@ -374,6 +402,8 @@
 <script src="/candidates.js"></script>
 <script src="/nearby.js"></script>
 <script src="/p6review.js"></script>
+<script src="/mtf.js"></script>
+<script src="/execsel.js"></script>
 <script src="/app.js"></script>
 <script>
   document.addEventListener("click", (e) => { const i = document.getElementById("info"); if (i.open && !i.contains(e.target)) i.open = false; });

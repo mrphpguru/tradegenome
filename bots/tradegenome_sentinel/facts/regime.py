@@ -11,6 +11,9 @@ session bar of 15M / 1H / 4H, known at that bar's close. Not a forecast and not 
               bar (O-3: sideways markets alternate transition_up / transition_down)
   volatility  ATR(14) through this bar vs the previous VOL_LOOKBACK ATR values of the same run:
               compression (below the 20th percentile) | expansion (above the 80th) | normal | unknown (too few)
+  regime-0.3  regime-0.2's rules unchanged, over REGIME_03_TFS (5M / 15M / 30M / 1H / 4H) for the viewer's
+              multi-timeframe context (24_EXECUTION_REFINEMENT_DESIGN.md). Its 4H / 1H / 15M rows equal regime-0.2's
+              exactly. The engine and every evidence path keep REGIME_TFS / regime-0.2.
 """
 from __future__ import annotations
 
@@ -34,10 +37,11 @@ from bots.tradegenome_sentinel.state.structure import (
 )
 from bots.tradegenome_sentinel.state.swings import HIGH, swings
 
-REGIME_01, REGIME_02 = "regime-0.1", "regime-0.2"
+REGIME_01, REGIME_02, REGIME_03 = "regime-0.1", "regime-0.2", "regime-0.3"
 VERSION = REGIME_01
 TWO_WAY_ATR = Decimal("1.5")
 REGIME_TFS = (Timeframe.M15, Timeframe.H1, Timeframe.H4)
+REGIME_03_TFS = (Timeframe.M5, Timeframe.M15, Timeframe.M30, Timeframe.H1, Timeframe.H4)  # 1D deferred (B-1)
 RANGE_BARS, VOL_LOOKBACK, LOW_PCT, HIGH_PCT = 20, 100, Decimal("0.20"), Decimal("0.80")
 LABEL = {BULLISH: "trending_up", BEARISH: "trending_down", TRANSITION_UP: "transition_up",
          TRANSITION_DOWN: "transition_down"}
@@ -55,8 +59,9 @@ class RegimeRow:
 
 
 def regime(series: SessionSeries, version: str = REGIME_01) -> list[RegimeRow]:
-    if version not in (REGIME_01, REGIME_02):
+    if version not in (REGIME_01, REGIME_02, REGIME_03):
         raise ValueError(f"unknown regime version {version!r}")
+    rules = REGIME_02 if version == REGIME_03 else version
     timeline = structure(series)
     breaks = [e.at for e in timeline.events if e.kind != RESET]
     ups = [e.at for e in timeline.events if e.kind == UP]
@@ -98,7 +103,7 @@ def regime(series: SessionSeries, version: str = REGIME_01) -> list[RegimeRow]:
             hi, lo = last_high.get(run), last_low.get(run)
             inside = hi is not None and lo is not None and lo <= e.bar.close <= hi
             ranging = not recent_break and inside
-            if not ranging and version == REGIME_02 and a is not None and i >= RANGE_BARS - 1:
+            if not ranging and rules == REGIME_02 and a is not None and i >= RANGE_BARS - 1:
                 first = series.entries[i - RANGE_BARS + 1]
                 if first.valid and run_of.get(first.opened_at) == run:
                     n_up = bisect.bisect_right(ups, t) - bisect.bisect_right(ups, first.opened_at)
