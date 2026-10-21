@@ -17,18 +17,24 @@ dataset). Days inside the gated dataset are always served from the loaded snapsh
 Candidate overlay (P5, viewer/candidates.py): the P4 opportunity ledger made over the same snapshot, read-only, served
 as /api/candidates/meta and /api/candidates/day; candidate verdicts are new files under reviews/candidates/.
 
+zone-0.1 overlay (viewer/zones01_overlay.py): zone-0.1 FVG / OB zones of 5M / 15M / 30M / 1H with their lifecycle and
+`known_at`, computed once in memory at viewer start over the development scope and verified against the accepted G5
+artifact; served inside /api/day as `zones01` (sealed after the development period). Its own layer, never merged with
+the lq-0.5 POI facts.
+
 P6 Trade Review (SIM-OW-1, viewer/p6review.py): the five review trades of the immutable P6 run, hash-verified and
 checked against their P4 candidates, served as /api/p6/trades; owner results are append-only files under
 storage/bot-sentinel/p6-reviews/ (POST /api/p6/review).
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sys
 import threading
 import time
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -49,8 +55,18 @@ from bots.tradegenome_sentinel.store.db import connect  # noqa: E402
 from bots.tradegenome_sentinel.viewer import candidates as cand_mod  # noqa: E402
 from bots.tradegenome_sentinel.viewer import db_source  # noqa: E402
 from bots.tradegenome_sentinel.viewer import p6review as p6r_mod  # noqa: E402
+from bots.tradegenome_sentinel.viewer import zones01_overlay as z01  # noqa: E402
+from bots.tradegenome_sentinel.viewer import entry_overlay as eo  # noqa: E402
+from bots.tradegenome_sentinel.facts import entry_zones as ez  # noqa: E402
+from bots.tradegenome_sentinel.facts.regime import REGIME_TFS, regime  # noqa: E402
+from bots.tradegenome_sentinel.instrument import pipeline  # noqa: E402
+from bots.tradegenome_sentinel.instrument import profile as ip  # noqa: E402
+from bots.tradegenome_sentinel.live.feed import http_get  # noqa: E402
+from bots.tradegenome_sentinel.live.source import fact_dict, regime_dict  # noqa: E402
 
 HOST, PORT = "127.0.0.1", 8765
+REPO = Path(__file__).resolve().parents[3]
+IST = timezone(timedelta(hours=5, minutes=30))
 STATIC = Path(__file__).resolve().parent / "static"
 REVIEW_DIR = observer.OBSERVER_DIR.parent / "reviews"
 WINDOWS = {Timeframe.M1: timedelta(hours=4), Timeframe.M3: timedelta(hours=8), Timeframe.M5: timedelta(hours=12), Timeframe.M15: timedelta(days=2),
@@ -72,6 +88,10 @@ MAX_BODY = 64_000
 
 
 class State:
+    profile = ip.get()  # gold (31_MULTI_INSTRUMENT_ARCHITECTURE.md); MarketState serves the other profiles
+    scope_to, sealed, review_days, store = z01.SCOPE_TO, z01.SEALED, REVIEW_DAYS, "MySQL tradegenome · sentinel_*"
+    synthetic: frozenset = frozenset()  # filled no-trade minutes (profile rule; gold: none)
+
     def __init__(self, live: bool = True) -> None:
         candle_identity = identity({"DQ-1": {"dataset_id": gate.dataset_id([gate.CACHE_1M, gate.CACHE_15M]),
                                              "files": [file_identity(p).__dict__ for p in (gate.CACHE_1M, gate.CACHE_15M)]}})
@@ -93,6 +113,13 @@ class State:
             threading.Thread(target=self._build_mtf, daemon=True).start()
         else:
             self.mtf_error = f"regime-0.3 / struct-0.1 use the lq-0.5 rules; this viewer shows {definition.current()}"
+        # zone-0.1 for replay days: computed once, in memory, over the development scope, verified against G5
+        self.z01, self.z01_error, self.z01_setup_error = None, None, None
+        self.ez, self.ez_error = None, None  # ez-0.1 entry / exit zones, per replay day on request
+        if definition.current() == definition.LQ05:
+            threading.Thread(target=self._build_z01, daemon=True).start()
+        else:
+            self.z01_error = f"zone-0.1 uses the lq-0.5 calendar; this viewer shows {definition.current()}"
         # The live builder must see exactly the gated build's input: the raw cache minutes, closure-window minutes
         # included (mixed 4H buckets aggregate them), up to the raw end of the data.
         raw = load_cache(gate.CACHE_1M, Timeframe.M1) if live and definition.current() == definition.LQ05 else None
@@ -125,6 +152,26 @@ class State:
         except Exception as e:  # surfaced in /api/meta and every day, never hidden
             self.mtf_error = f"{type(e).__name__}: {e}"[:300]
 
+    def _build_z01(self) -> None:
+        try:
+            expected = z01.accepted_rows_sha256()
+            raw = load_cache(gate.CACHE_1M, Timeframe.M1)
+            self.ez = eo.ReplayDays(raw.bars, z01.SCOPE_TO)
+            ov = z01.replay(raw.bars, expected)
+            # zsu-0.1 setups need the regime-0.3 rows (bias, ATR): wait for that build, never guess without it
+            while self.mtf is None and self.mtf_error is None:
+                time.sleep(1)
+            if self.mtf is not None:
+                ov.add_setups(self.source["facts"], self.mtf["regime"], z01.SCOPE_TO)
+            else:
+                self.z01_setup_error = f"zsu-0.1 setups need regime-0.3: {self.mtf_error}"
+            self.z01 = ov
+        except Exception as e:  # surfaced in /api/meta and every day, never hidden
+            self.z01_error = f"{type(e).__name__}: {e}"[:300]
+
+    def z01_status(self) -> str:
+        return "ready" if self.z01 is not None else "error" if self.z01_error else "pending"
+
     def mtf_status(self) -> str:
         return "ready" if self.mtf is not None else "error" if self.mtf_error else "pending"
 
@@ -138,11 +185,14 @@ class State:
 
     def meta(self) -> dict:
         s = self.source
-        return {"identity": s["identity"], "definition": s["definition"], "regime_version": s["regime_version"],
-                "facts_sha256": s["facts_sha256"], "snapshot": Path(s["snapshot_file"]).name, "periods": s["periods"],
-                "source": {"store": "MySQL tradegenome · sentinel_*", "dataset_key": s["dataset_key"],
+        return {"instrument": {**self.profile.to_json(), "label": f"CoinDCX · {self.profile.feed_pair.removeprefix('B-').replace('_', '-')}"},
+                "identity": s["identity"], "definition": s["definition"], "regime_version": s["regime_version"],
+                "facts_sha256": s["facts_sha256"], "snapshot": Path(s["snapshot_file"]).name if s["snapshot_file"] else None,
+                "periods": s["periods"],
+                "source": {"store": self.store, "dataset_key": s["dataset_key"],
                            "snapshot_key": s["snapshot_key"], "counts": s["counts"]},
-                "review_days": [{"date": d, "why": w} for d, w in REVIEW_DAYS], "reviews": reviews_saved(),
+                "review_days": [{"date": d, "why": w} for d, w in self.review_days],
+                "reviews": reviews_saved() if self.profile.key == ip.DEFAULT else [],
                 "data_days": self.data_days,
                 "live": {"enabled": self.live is not None, "reason": self.live_reason,
                          "gated_end": self.gated_end.isoformat(),
@@ -151,7 +201,18 @@ class State:
                         "regime_version": observer_mtf.REGIME_03,
                         "regime_tfs": [t.label for t in observer_mtf.REGIME_03_TFS],
                         "struct_version": observer_mtf.se.VERSION, "struct_tfs": [t.label for t in observer_mtf.se.TFS],
-                        "selector": execution_selector.meta()}}
+                        "selector": execution_selector.meta()},
+                "zones01": {"status": self.z01_status(), "error": self.z01_error, "layer": z01.z.VERSION,
+                            "params_hash": z01.z.params_hash(), "tfs": [t.label for t in z01.z.ZONE_TFS],
+                            "scope_end": self.scope_to.isoformat(), "sealed": self.sealed,
+                            "build_seconds": None if self.z01 is None else self.z01.seconds,
+                            "reject_seconds": None if self.z01 is None else self.z01.reject_seconds,
+                            "setup_seconds": None if self.z01 is None else self.z01.setup_seconds,
+                            "setup_error": self.z01_setup_error,
+                            "rows_sha256": None if self.z01 is None else self.z01.rows_sha256},
+                "entryzones": {"layer": ez.VERSION, "tfs": [t.label for t in ez.TFS], "rule": ez.RULE,
+                               "stop_buffer": str(self.profile.units.ez_stop_buffer), "warmup_days": ez.WARMUP_DAYS,
+                               "status": "ready" if self.ez is not None else "error" if self.z01_error else "pending"}}
 
     def day(self, d: date) -> dict:
         start = datetime.combine(d, datetime.min.time(), UTC)
@@ -159,13 +220,29 @@ class State:
         bars = {}
         for tf, window in WINDOWS.items():
             bars[tf.label] = [{"t": int(o.timestamp()), "ct": int(c.timestamp()), "o": str(b.open), "h": str(b.high),
-                               "l": str(b.low), "c": str(b.close), "v": None if b.volume is None else str(b.volume)}
+                               "l": str(b.low), "c": str(b.close), "v": None if b.volume is None else str(b.volume),
+                               **({"syn": 1} if tf is Timeframe.M1 and o in self.synthetic else {})}
                               for o, c, b in self.bars[tf] if start - window <= o and c <= end]
         view = db_source.day_view(self.source, int(start.timestamp() * 1000), int(end.timestamp() * 1000),
                                   int(WINDOWS[Timeframe.H4].total_seconds() * 1000))
         return {"date": d.isoformat(), "start": int(start.timestamp()), "end": int(end.timestamp()), "bars": bars,
-                **view, "mtf": self.mtf_day(start, end)}
+                **view, "mtf": self.mtf_day(start, end),
+                "zones01": z01.replay_day(self.z01, self.z01_error, start, end, self.scope_to, self.sealed)}
 
+
+    def entryzones(self, d: date) -> dict:
+        """ez-0.1 for one UTC day: replay days from the gated cache (development scope), live-period days from the
+        recorded live stream."""
+        start = datetime.combine(d, datetime.min.time(), UTC)
+        end = start + timedelta(days=1)
+        try:
+            if self.live is not None and end > self.gated_end:
+                return self.live.entryzones_day(start, end)
+            if self.ez is None:
+                return {"status": "error" if self.z01_error else "pending", "error": self.z01_error}
+            return self.ez.day(start, end)
+        except Exception as e:  # surfaced in the panel, never fatal
+            return {"status": "error", "error": f"{type(e).__name__}: {e}"[:300]}
 
     def ledger(self, name: str | None = None) -> cand_mod.CandidateLedger:
         """A P4 ledger over this snapshot (the named run, else the newest), loaded once per run on first use; a
@@ -232,6 +309,89 @@ def save_review(body: dict) -> str:
     return path.name
 
 
+class MarketState(State):
+    """A market other than gold (instrument/profile.py; 31_MULTI_INSTRUMENT_ARCHITECTURE.md §6). The same viewer, with
+    its facts computed in memory from the profile's gated cache through instrument/pipeline.py (no MySQL snapshot is
+    written or read), zone-0.1 and ez-0.1 over its own development period (no accepted artifact to check against),
+    its own live recording folder and no MySQL archive. Gold's research panels (P4 candidates, P6, reviews) are not
+    served: they are gold artifacts."""
+
+    store = "computed in memory at viewer start from the profile's gated cache (not written anywhere)"
+
+    def __init__(self, live: bool, p: ip.Profile) -> None:
+        self.profile = p
+        self.scope_to = p.periods["development"][1].astimezone(UTC)  # zone-0.1 works in UTC
+        self.sealed = (f"{p.name}: replay covers its development period only (data before "
+                       f"{self.scope_to.astimezone(IST):%Y-%m-%d %H:%M} IST); later data is sealed (owner decision).")
+        self.review_days = []
+        cache = REPO / p.storage.cache_1m
+        self.raw = load_cache(cache, Timeframe.M1)
+        end = self.raw.last + timedelta(minutes=1)
+        # no-trade minutes filled once, before anything is computed (profile rule D-NG6); every layer reads self.m1
+        self.m1, syn = pipeline.fill_no_trade(p, self.raw.bars)
+        self.synthetic = frozenset(syn)
+        series = observer_mtf.all_series(self.m1, end, p.history_start)
+        facts = pipeline.facts(p, series)
+        regimes = {tf.label: [regime_dict(r) for r in regime(series[tf], definition.regime_version())] for tf in REGIME_TFS}
+        file_id = file_identity(cache).__dict__
+        self.source = {
+            "dataset_key": f"{p.key}:{file_id['sha256'][:12]}", "dataset_id": file_id["sha256"], "definition": definition.current(),
+            "regime_version": definition.regime_version(), "snapshot_key": None, "snapshot_file": None,
+            "facts_sha256": hashlib.sha256(json.dumps([f.to_json() for f in facts], sort_keys=True).encode()).hexdigest(),
+            # the fields the page's dataset line reads (gold's come from the loaded snapshot)
+            "identity": {"lq02_dataset_id": f"{p.key}:{file_id['sha256'][:12]}", "history_start_utc": p.history_start.isoformat(),
+                         "instrument": p.to_json(), "cache": file_id,
+                         "no_trade_fill": {"max_run": p.no_trade_fill, "closed_fill": p.closed_fill, **pipeline.fill_counts(syn)}},
+            "periods": {k: [a.isoformat(), b.isoformat() if b else None] for k, (a, b) in p.periods.items()},
+            "facts": [fact_dict(f) for f in facts], "regime": regimes,
+            "counts": {"facts": len(facts), "events": sum(len(f.events) for f in facts), "regime": {tf: len(v) for tf, v in regimes.items()}},
+        }
+        self.bars = {tf: [(e.opened_at, e.closes_at, e.bar) for e in series[tf].entries if e.valid] for tf in WINDOWS}
+        self.data_days = sorted({o.date().isoformat() for o, _, _ in self.bars[Timeframe.M15]})
+        self.live, self.live_reason, self.stop = None, None, threading.Event()
+        self._ledgers, self._ledger_errors, self._ledger_lock = {}, {}, threading.Lock()
+        self._p6, self._p6_error = None, "P6 is gold research"
+        self.mtf, self.mtf_error, self.mtf_seconds = None, None, None
+        self.z01, self.z01_error, self.z01_setup_error = None, None, f"zsu-0.1 setups are gold research; not run for {p.name}"
+        self.ez, self.ez_error = None, None
+        self.gated_end = end
+        if definition.current() != definition.LQ05:
+            self.mtf_error = self.z01_error = f"this viewer shows {definition.current()}; other markets use lq-0.5"
+        else:
+            threading.Thread(target=self._build_mtf, daemon=True).start()
+            threading.Thread(target=self._build_z01, daemon=True).start()
+        if not live:
+            self.live_reason = "live view disabled (--no-live)"
+        elif definition.current() != definition.LQ05:
+            self.live_reason = f"live view uses the lq-0.5 rules; this viewer shows {definition.current()}"
+        else:
+            pair = p.feed_pair
+            feed = LiveFeed(int(end.timestamp() * 1000), get=lambda a, b: http_get(a, b, pair),
+                            cache=LiveCache(REPO / p.storage.live_1m, pair), pair=pair)
+            self.live = LiveSource(self.m1, end, {}, feed, self.source, WINDOWS, history_start=p.history_start, profile=p)
+            self.live.request_rebuild()
+            threading.Thread(target=feed.run, args=(self.live.request_rebuild, self.stop), daemon=True).start()
+
+    def _build_mtf(self) -> None:
+        try:
+            t0 = time.perf_counter()
+            with definition.active(definition.LQ05):
+                mtf = observer_mtf.compute(observer_mtf.all_series(self.m1, self.gated_end, self.profile.history_start))
+            self.mtf_seconds = round(time.perf_counter() - t0, 1)
+            self.mtf = mtf
+        except Exception as e:
+            self.mtf_error = f"{type(e).__name__}: {e}"[:300]
+
+    def _build_z01(self) -> None:
+        try:
+            p = self.profile
+            self.ez = eo.ReplayDays(self.m1, self.scope_to, buffer=p.units.ez_stop_buffer,
+                                    sealed=self.sealed.replace("replay", f"{ez.VERSION} replay"))
+            self.z01 = z01.replay(self.m1, None, p.history_start, scope_to=self.scope_to)
+        except Exception as e:
+            self.z01_error = f"{type(e).__name__}: {e}"[:300]
+
+
 class Handler(BaseHTTPRequestHandler):
     state: State
 
@@ -243,6 +403,11 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _gold(self) -> bool:
+        """The served market is gold (a state without a profile — older code, test doubles — is gold)."""
+        p = getattr(self.state, "profile", None)
+        return p is None or p.key == ip.DEFAULT
+
     def _json(self, obj, status: int = 200) -> None:
         self._send(status, json.dumps(obj, default=str).encode(), "application/json")
 
@@ -252,7 +417,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, (STATIC / "index.html").read_bytes(), "text/html; charset=utf-8")
         if url.path == "/sentinel-logo.svg":
             return self._send(200, (STATIC / "sentinel-logo.svg").read_bytes(), "image/svg+xml")
-        if url.path in ("/app.js", "/replay.js", "/sessions.js", "/candidates.js", "/nearby.js", "/p6review.js", "/mtf.js", "/execsel.js"):
+        if url.path in ("/app.js", "/replay.js", "/sessions.js", "/candidates.js", "/nearby.js", "/p6review.js", "/mtf.js", "/execsel.js",
+                        "/zones01.js", "/entryzones.js", "/chartnav.js", "/bias.js", "/liquidity.js", "/chain.js", "/drawings.js", "/indicators.js",
+                        "/tradeview.js"):
             return self._send(200, (STATIC / url.path[1:]).read_bytes(), "text/javascript; charset=utf-8")
         if url.path == "/api/meta":
             return self._json(self.state.meta())
@@ -261,8 +428,15 @@ class Handler(BaseHTTPRequestHandler):
             if not DATE_RE.match(d):
                 return self._json({"error": "date must be YYYY-MM-DD"}, 400)
             return self._json(self.state.day(date.fromisoformat(d)))
+        if url.path == "/api/entryzones":
+            d = (parse_qs(url.query).get("date") or [""])[0]
+            if not DATE_RE.match(d):
+                return self._json({"error": "date must be YYYY-MM-DD"}, 400)
+            return self._json(self.state.entryzones(date.fromisoformat(d)))
         if url.path.startswith("/api/live/"):
             return self._live(url)
+        if url.path.startswith(("/api/candidates/", "/api/p6/")) and not self._gold():
+            return self._json({"error": f"P4 candidates and P6 reviews are gold research; not available for {self.state.profile.name}"}, 503)
         if url.path.startswith("/api/candidates/"):
             return self._candidates(url)
         if url.path == "/api/p6/trades":
@@ -313,6 +487,8 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path not in ("/api/review", "/api/candidate-review", "/api/candidate-review/supersede", "/api/p6/review"):
             return self._json({"error": "not found"}, 404)
+        if not self._gold():
+            return self._json({"error": f"reviews are saved for gold only; not for {self.state.profile.name}"}, 503)
         length = int(self.headers.get("Content-Length", "0"))
         if length <= 0 or length > MAX_BODY:
             return self._json({"error": "bad length"}, HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
@@ -358,16 +534,26 @@ def main(argv: list[str] | None = None) -> None:
         i = args.index("--port")
         port = int(args[i + 1])
         del args[i:i + 2]
+    market = ip.DEFAULT
+    if "--instrument" in args:
+        i = args.index("--instrument")
+        market = args[i + 1]
+        del args[i:i + 2]
     live = "--no-live" not in args
     args = [a for a in args if a != "--no-live"]
     definition.use(args[0] if args else definition.LATEST)
     print(f"Definition {definition.current()}", flush=True)
-    print("Loading Observer facts from MySQL and the session series (about 30 s)…", flush=True)
-    Handler.state = State(live)
+    p = ip.get(market)
+    if p.key == ip.DEFAULT:
+        print("Loading Observer facts from MySQL and the session series (about 30 s)…", flush=True)
+        Handler.state = State(live)
+    else:
+        print(f"{p.name}: computing facts from {p.storage.cache_1m} (in memory; nothing is written to MySQL)…", flush=True)
+        Handler.state = MarketState(live, p)
     if Handler.state.live is None:
         print(f"Live view off: {Handler.state.live_reason}", flush=True)
     else:
-        print("Live view on: polling CoinDCX B-XAU_USDT 1M (public, read-only); live facts build in the background",
+        print(f"Live view on: polling CoinDCX {p.feed_pair} 1M (public, read-only); live facts build in the background",
               flush=True)
     server = ThreadingHTTPServer((HOST, port), Handler)
     print(f"TradeGenome Sentinel replay viewer: http://{HOST}:{port}/  (Ctrl+C to stop)", flush=True)

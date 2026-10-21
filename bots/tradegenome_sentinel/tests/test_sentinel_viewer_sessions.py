@@ -196,7 +196,7 @@ process.stdout.write(JSON.stringify(S.asianRanges(fri, u("2026-10-15T12:00:00Z")
 
 def test_existing_markers_and_feed_status_are_untouched_by_the_overlay():
     app = (STATIC / "app.js").read_text(encoding="utf-8")
-    letters = re.search(r'text: \{ taken: "T", sweep: "S", run: "R", sweep_failed: "F", sweep_unresolved: "U", pooled: "P", '
+    letters = re.search(r'text: TVOK \? TV.EVENT_WORD\[e.kind\] \|\| e.kind : \{ taken: "T", sweep: "S", run: "R", sweep_failed: "F", sweep_unresolved: "U", pooled: "P", '
                         r'expired: "X", gap: "G",\s+touch: "Z", ce: "CE", fill: "FL", invalid: "I", mitigated: "M" \}', app)
     assert letters, "the Z/T/S/R/F/U marker letters changed"
     assert app.count("setMarkers(") == 1  # only the fact markers; the overlay draws on its own canvases

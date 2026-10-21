@@ -2,7 +2,35 @@ TradeGenome Sentinel — Master To-Do List
 Product roadmap · CoinDCX XAU-USDT first · Strategy-discovery architecture · Read-only until separately authorized
 The objective is to build a working AI scalping analyst, not spend months writing specifications and not build a bot locked to liquidity, EMA, or any other single strategy.
 This checklist separates what we have already built, what is blocked, what comes next, and what is required for a usable product. It also preserves the most important architectural boundary: the existing Senior EMA Coach stays frozen and independent.
-Status update — 2026-10-15, updated in the evening for P6 and SIM-OW-1 (added by Claude; the checklist below is the owner's original list, left as written)
+Status update — 2026-10-21 (added by Claude): trader decision view. Owner goal: "a valid FVG / OB and a valid
+rejection, so that in one view the trader can decide to enter or not". Design, problems found (ref.png … ref4.png),
+decisions Q1–Q8 (delegated to Claude by the owner) and the full to-do list: `32_TRADER_DECISION_VIEW.md`.
+Implemented 2026-10-21, uncommitted.
+- [x] A · Readability: every chart object named, plain-language hover tips, marker words, one colour per meaning.
+- [x] B · Zones as boxes from the candle that made them; lifecycle; distance / expiry filter.
+- [x] C · Trading view (default) / Analysis view; "On this chart" list; rejection marks to Analysis view only.
+- [x] D · `ez-0.2` valid rejection (left and came back, wick ≥ 25 % in, rejection shape, first return) beside ez-0.1;
+  Stage A `stagea-0.2`; development backtest on both markets: it cleans the chart (≈ 95 % fewer marks) but does **not**
+  improve outcomes (doc 32 §6). [ ] D5 owner chart review open.
+- [x] E · Decision card (setup / wait / nothing to do), setup lines, near misses, trackers record both chain rules.
+Also (2026-10-20, doc 31): natural gas profile, data, viewer (:8768), no-trade / closed-window fill (D-NG6/7/8) and
+its Stage A chain retest (21 trades, inconclusive); Stage A forward trackers on both markets.
+
+Status update — 2026-10-17 (added by Claude): P4 oracle remediation. sr-0.3 was implemented and run on
+2026-10-16, uncommitted. The CTO then accepted D1, revised D2 to option (b) (sr-0.4: seed-instant rank, frozen)
+and kept the 265 cases UNEVALUABLE.
+- [x] sr-0.2 regression: byte-identical replay.
+- [x] sr-0.4 implemented and validated: oracle 0 discrepancies, P6 trades identical.
+- [x] S4-8 expectation amendment: CTO-approved 2026-10-17, recorded post-run and re-checked (`22_…` §6.6).
+- [ ] PO-1 … PO-5: CTO provisional decisions taken (PO-1, PO-2 = D, PO-3). The draft specification and acceptance
+  criteria are in `26_…`, awaiting approval. Proposal and quantified alternatives are in `25_…`
+  (2026-10-17), awaiting CTO / product owner; open items PO-1 … PO-5.
+- [ ] S-10: which run is authoritative. The decision package is in `27_…` (2026-10-17). Recommendation C: base =
+  sr-0.4; authority stays sr-0.2 until sr-0.5 is accepted; awaiting CTO.
+- [ ] ST-3 / BT-3 owner decision.
+Record: `22_PRE_P7_GATE_RECORDS.md` §6. P6 is not accepted and P7 is not authorised.
+
+Status update — 2026-10-15, updated in the evening for P6 and the SIM-OW-1 closure (added by Claude; the checklist below is the owner's original list, left as written)
 - Phase 0 (data gate): PASS on lq-0.2 … lq-0.5 (`02_3_STAGE2_GATE_PASS.md`).
 - Phase 1 (Market Observer): exit PASS, owner-delegated, 2026-10-13 (`10_OBSERVER_REPLAY_REVIEW_LQ05.md`).
 - Phase 2 (Opportunity Researcher) = architecture `12_OPPORTUNITY_ENGINE_ARCHITECTURE.md` P1–P11:
@@ -10,20 +38,36 @@ Status update — 2026-10-15, updated in the evening for P6 and SIM-OW-1 (added 
   - [x] P4 both modules on gated data (current: sr-0.2 + bo-0.2 on eng-0.2)
   - [x] P5 candidate review — CLOSED 2026-10-15 by owner sign-off: authoritative run `p4_fbb36b5102a1`, 45 delegated
     verdicts accepted (all correct); O-2 kept as a documented limitation (`12_…` §18 "P5 close-out")
-  - [~] P6 simulator + costs + plan + metrics (development only). **Built and run 2026-10-15, NOT closed.**
+  - [~] P6 simulator + costs + plan + metrics (development only). **Built and run 2026-10-15. SIM-OW-1 closed; P6
+    overall acceptance NOT yet decided by the owner.**
     - Spec: `15_P6_SIMULATION_SPEC_SIM_0_1.md`. Owner-approved (§17); implementation record §18.
     - Run: `p6_682c7a465b785170`, plan hash `682c7a465b785170`.
     - Automated: Sentinel Python 461 passed (incl. 75 P6 tests; the independent simulator oracle agrees record for
       record); PHP 13 passed.
-    - [ ] **SIM-OW-1, the owner chart spot-check: reviewed 2026-10-15, NOT closed** (3 Pass; 2 Unable to verify, both stop exits, same-vendor CoinDCX-only verification noted; 0 discrepancies). The decision to close it, and whether P6 is accepted, are pending with the owner (HANDOVER §000) (`17_P6_SIM_OW_1_REVIEW_SHEET.md`; 5 trades;
-      Claude's data-level re-walk agrees, which is not a chart observation). Tool: the viewer's **P6 Trade Review**
-      panel (`11_LIVE_VIEWER.md` §11): search, open at the entry, Jump to exit, append-only Pass / Discrepancy /
-      Unable to verify records. Built 2026-10-15; viewer-only; 497 Python tests pass.
+    - [x] **SIM-OW-1, the owner chart spot-check: CLOSED 2026-10-15 by owner decision, with a documented
+      limitation** (`15_…` §18.6). It is closed as an owner-reviewed mechanics check: 3 Pass, 2 Unable to verify,
+      0 Discrepancy, 0 Missing.
+      - The two stop exits (`77b7bf87`, `2ba8090b`) are corroborated by repeated CoinDCX data but not independently
+        verified against a different provider. They **remain Unable to verify**; they were not converted to Pass.
+      - The closure does not prove strategy profitability or independently validate the market feed, and it does not
+        accept P6. All 8 append-only review records are preserved unchanged.
+      - Reference: `17_P6_SIM_OW_1_REVIEW_SHEET.md`, 5 trades. Claude's data-level re-walk agrees, which is not a
+        chart observation.
+      - Tool: the viewer's **P6 Trade Review** panel (`11_LIVE_VIEWER.md` §11): search, open at the entry, Jump to
+        exit, append-only Pass / Discrepancy / Unable to verify records. Built 2026-10-15; viewer-only; 497 Python
+        tests pass.
     - Results are provisional ("development · provisional · not evidence"). 45 SETUPs (sr 7 / 6 trades, bo 38 / 32
       trades) is below lq-0.1 §5's 50-development-trade requirement, so under that rule both modules are inconclusive.
       **No promotion.**
-  - [ ] **Mandatory before P7:** the P6 close (after SIM-OW-1); the O-2 scratch measurement; the full ST-3 / BT-3
-    independent module oracle
+  - [ ] **P6 overall acceptance:** an owner decision, pending. It is separate from the SIM-OW-1 closure.
+  - [ ] **Mandatory before P7:** the O-2 scratch measurement; the full ST-3 / BT-3 independent module oracle. P7 is
+    not authorised.
+    - O-2 scratch measurement: **measured 2026-10-15, pending owner review** (`18_O2_SCRATCH_MEASUREMENT.md`). Under
+      "absorb only into an open survivor", 0 of the 20 reach SETUP under both readings. The SETUP set is unchanged
+      (45). O-2 itself is unchanged.
+    - ST-3 / BT-3 oracle: **run 2026-10-16, pending owner review** (`19_ST3_BT3_MODULE_ORACLE.md`). It agrees on all 45
+      SETUPs and all 40,412 decision classes. Two discrepancies were found for owner decision, neither changing a
+      SETUP: D1 (10 sr candidates) and D2 (2 extra candidates).
   - [ ] Sweep-only (sr) and run-only (bo) baseline specification (P6 G-24): outstanding, before P7
   - Open, undesigned: module-level UNEVALUABLE channel (required before P8); version-independent rank tie-break;
     `eng-0.3` re-assessment before P8 (P6 G-1)

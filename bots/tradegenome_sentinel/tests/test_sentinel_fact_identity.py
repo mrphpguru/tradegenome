@@ -28,9 +28,10 @@ def as_fact(f: dict) -> Fact:
                 datetime.fromisoformat(f["confirmed_at"]), tuple(f["derived_from"]), f["attributes"])
 
 
-def current_snapshot() -> dict:
-    newest = max(SNAPSHOTS.glob("snapshot_*.json"), key=lambda p: p.stat().st_mtime)
-    return json.loads(newest.read_bytes())
+def current_paths() -> list[Path]:
+    """Every snapshot of the dataset except OLD (the recorded pre-fix collisions), by name, never by file mtime: a
+    fresh checkout gives every file the same mtime, and mtime then picked OLD itself."""
+    return sorted(p for p in SNAPSHOTS.glob("snapshot_*.json") if p.name != OLD.name) if SNAPSHOTS.exists() else []
 
 
 @pytest.mark.skipif(not OLD.exists(), reason="original snapshot not present")
@@ -54,8 +55,13 @@ def check_pairs(pairs):
 
 
 @pytest.mark.skipif(not SNAPSHOTS.exists(), reason="no snapshot present")
-def test_every_fact_id_in_the_complete_current_snapshot_is_unique_and_events_resolve():
-    snap = current_snapshot()
+def test_a_current_snapshot_exists_besides_the_recorded_collision_one():
+    assert current_paths()
+
+
+@pytest.mark.parametrize("path", current_paths(), ids=lambda p: p.name)
+def test_every_fact_id_in_the_complete_current_snapshot_is_unique_and_events_resolve(path):
+    snap = json.loads(path.read_bytes())
     ids = Counter(f["id"] for f in snap["facts"])
     assert not [k for k, n in ids.items() if n > 1]
     with definition.active(snap["definition"]):

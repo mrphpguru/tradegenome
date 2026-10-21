@@ -55,8 +55,56 @@
   #tfnew:focus { outline: none; border-color: var(--blue); background: var(--panel2); }
   #chartwrap { position: relative; background: var(--panel); }
   #chart { position: relative; z-index: 1; height: clamp(420px, calc(100vh - 200px), 900px); }
-  #sessbg, #sessfg { position: absolute; left: 0; top: 0; pointer-events: none; }
+  #sessbg, #sessfg, #zonebg { position: absolute; left: 0; top: 0; pointer-events: none; }
+  /* Trader decision view (tradeview.js, doc 32) */
+  body.trading .an-only { display: none !important; }
+  body:not(.trading) .tv-only { display: none !important; }
+  #viewsw button { font-weight: 600; }
+  #viewsw button.on { background: #1d2b4a; border-color: var(--amber); color: var(--amber); }
+  #tvtip { position: absolute; z-index: 6; pointer-events: none; max-width: 380px; background: rgba(11,18,32,.96); color: var(--text);
+    border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font-size: 12px; line-height: 1.45; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+  #tvtip div + div { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
+  .tvcard { border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; border: 1px solid var(--line); }
+  .tvcard .t { font-weight: 800; font-size: 15px; margin-bottom: 3px; }
+  .tvcard.ENTER { background: #2a2210; border-color: var(--amber); } .tvcard.ENTER .t { color: var(--amber); }
+  .tvcard.WAIT { background: #10223a; border-color: #38bdf8; } .tvcard.WAIT .t { color: #7dd3fc; }
+  .tvcard.NONE { background: var(--panel2); } .tvcard.NONE .t { color: var(--muted); }
+  .tvlev { width: 100%; font-size: 13px; margin-bottom: 6px; } .tvlev td:first-child { color: var(--muted); width: 72px; }
+  .tvzone { padding: 4px 6px; border-radius: 6px; cursor: pointer; font-size: 13px; } .tvzone:hover, .tvzone.sel { background: #1d2b4a; }
+  .tvlegend { font-size: 12px; line-height: 1.9; } .tvlegend .sw { display: inline-block; width: 14px; height: 9px; border-radius: 2px; vertical-align: middle; margin: 0 2px 0 6px; }
+  #zonebg { z-index: 0; }
   #sessbg { z-index: 0; } #sessfg { z-index: 2; }
+  /* chart type, indicators and drawing tools (drawings.js, indicators.js) */
+  #drawfg { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; }
+  #drawbar { position: absolute; left: 6px; top: 8px; z-index: 4; display: flex; flex-direction: column; gap: 3px; }
+  #drawbar[hidden], #ctype[hidden], #indwrap[hidden] { display: none; }
+  #drawbar button { width: 28px; height: 26px; padding: 0; border-radius: 6px; background: rgba(15,23,39,0.88); color: var(--text);
+    border: 1px solid var(--line); font: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
+  #drawbar button:hover, #drawbar button:focus-visible { border-color: var(--blue); }
+  #drawbar button.on { background: #1d4ed8; border-color: #60a5fa; }
+  #drawbar .dsep { height: 4px; }
+  #drawbar button:disabled { opacity: .35; cursor: default; border-color: var(--line); }
+  #drawsel { position: absolute; z-index: 5; display: flex; gap: 4px; }
+  #drawsel[hidden] { display: none; }
+  #drawsel button { background: #3b0d12; color: #fecaca; border: 1px solid #ef4444; border-radius: 6px; padding: 3px 8px; font: inherit; font-size: 12px; cursor: pointer; }
+  #drawsel button:hover, #drawsel button:focus-visible { background: #7f1d1d; color: #fff; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; flex: none; }
+  .seg button { background: var(--panel2); color: var(--muted); border: 0; padding: 5px 10px; cursor: pointer; font: inherit; font-size: 13px; }
+  .seg button.on { color: var(--text); background: #1d2b4a; }
+  .hbtn { background: var(--panel2); color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; font: inherit; font-size: 13px; white-space: nowrap; }
+  .hbtn:hover, .seg button:hover { color: var(--text); }
+  .indpop { left: auto; right: 0; width: 280px; font-size: 13px; }
+  .indpop .indrow { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+  .indpop input[type=number] { width: 64px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; }
+  .indpop .sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  .indpop button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 4px; cursor: pointer; font: inherit; font-size: 12px; padding: 2px 8px; }
+  /* chart navigation (chartnav.js): − + ⟳ centred above the session labels, ≫ at the right by the price axis */
+  #chartnav { position: absolute; z-index: 3; left: 50%; bottom: 84px; transform: translateX(-50%); display: flex; gap: 4px; }
+  #navlatest { position: absolute; z-index: 3; right: 72px; bottom: 84px; }
+  #chartnav[hidden], #navlatest[hidden] { display: none; }
+  #chartnav button, #navlatest { width: 28px; height: 26px; padding: 0; border-radius: 6px; background: var(--panel2);
+    color: var(--text); border: 1px solid var(--line); font: inherit; font-size: 15px; line-height: 1; cursor: pointer; opacity: .8; }
+  #chartnav button:hover, #navlatest:hover, #chartnav button:focus-visible, #navlatest:focus-visible { opacity: 1; border-color: var(--blue); }
   .charthead { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
   .charthead .tabs { margin-bottom: 0; flex: 1; min-width: 0; }
   .sessnow { color: var(--muted); font-size: 12px; padding-top: 6px; text-align: right; font-variant-numeric: tabular-nums; }
@@ -88,12 +136,35 @@
   .mtfrow.unavailable, .mtfrow.missing { opacity: .6; } .mtfrow b { padding-top: 2px; }
   .badge.stale { background: #2a2210; color: var(--amber); } .badge.flip { background: #1d2b4a; color: var(--blue); }
   .mtfflips div { font-size: 12px; margin: 2px 0; } .mtfflips .mute { color: var(--muted); }
+  /* Stage A bias (bias.js) */
+  .biasctl { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 12px; margin-bottom: 8px; }
+  .biasctl label { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; }
+  .biasctl label.nocov { opacity: .5; }
+  .biasctl select { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; font: inherit; }
+  .biasctl .biasmsg { color: var(--amber); flex-basis: 100%; }
+  .mtfsum.bias.long .t { color: var(--green); } .mtfsum.bias.short .t { color: var(--red); } .mtfsum.bias.WAIT .t { color: #9fb3c8; }
+  .mtfrow .vote { display: block; font-size: 11px; color: var(--muted); } .mtfrow .vote.bull { color: var(--green); } .mtfrow .vote.bear { color: var(--red); }
+  .mtfsum .legacy { margin-top: 6px; padding-top: 5px; border-top: 1px dashed var(--line); color: var(--muted); }
+  .mtfsum .legacy b { color: #c9d6e8; font-weight: 600; }
+  .mtfsum.liq.pass .t { color: var(--green); } .mtfsum.liq.wait .t { color: #9fb3c8; }
+  .liqside { display: grid; grid-template-columns: 52px 1fr; gap: 2px 8px; padding: 3px 6px; font-size: 12px; }
+  .liqside .ok { color: var(--green); } .liqside .no { color: var(--muted); }
+  .stagea { background: #13311f; color: var(--green); border-radius: 4px; padding: 0 4px; font-size: 10px; font-weight: 700; margin-left: 4px; }
+  .chainfun { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--muted); margin: 4px 0 6px; }
+  .chainfun b { color: var(--text); }
+  .chainrow { padding: 4px 6px; font-size: 12px; cursor: pointer; border-radius: 6px; border: 1px solid transparent; }
+  .chainrow:hover { background: #18233a; } .chainrow.sel { border-color: var(--blue); background: #1d2b4a; }
+  .chainsteps td:first-child { white-space: nowrap; } .chainsteps .ok { color: var(--green); } .chainsteps .no { color: var(--red); }
   .execsel { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12px; }
   .execsel select { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 3px 5px; font: inherit; font-size: 12px; }
   .execsel .exconf label { margin-right: 6px; cursor: pointer; }
   .exev { font-size: 12px; padding: 2px 4px; border-radius: 4px; } .exev:hover { background: #18233a; }
   .evt { font-weight: 700; } .evt.up { color: var(--green); } .evt.down { color: var(--red); } .evt.ctx { color: var(--muted); }
   .rel { font-size: 10px; padding: 1px 5px; border-radius: 4px; margin-left: 4px; }
+  .ezv { font-weight: 700; } .ezv.bull { color: #38bdf8; } .ezv.bear { color: #f472b6; }
+  .ezmove { font-size: 10px; padding: 1px 5px; border-radius: 4px; margin-left: 4px; background: #3b2f0b; color: #fde047; font-weight: 700; }
+  .exev.ezrej { background: #1d2a17; } .exev.ezrej:hover { background: #26381e; } .exev.ezsel { outline: 1px solid #fde047; }
+  .exev.ezended { opacity: .6; } .ezst { font-size: 10px; color: var(--muted); margin-left: 4px; }
   .badge.unv { background: #2b2433; color: #c4b5fd; font-weight: 600; font-size: 10px; } .exev.unverified { opacity: .75; }
   .verif { display: block; color: var(--muted); font-size: 10px; margin: 2px 0 4px; } .verif.stale { color: #c4b5fd; }
   .rel.agrees { background: #0f2e1d; color: var(--green); } .rel.opposes { background: #3a1214; color: var(--red); } .rel.ranging, .rel.mixed { background: #1b2433; color: #cbd5e1; } .rel.unavailable { background: #1b2433; color: var(--muted); font-style: italic; }
@@ -196,6 +267,12 @@
   .supform button:disabled { opacity: .4; cursor: not-allowed; }
   .preview { margin-top: 6px; padding: 6px; background: #1d2b4a; border-radius: 6px; font-size: 12px; }
   @media (max-width: 1200px) { main { grid-template-columns: 1fr; } #chart { height: 420px; } }
+  /* two columns: the right column scrolls on its own and stays beside the chart (--hdr = header height, set by app.js) */
+  @media (min-width: 1201px) {
+    main > section.side { position: sticky; top: calc(var(--hdr, 61px) + 12px); align-self: start;
+      max-height: calc(100vh - var(--hdr, 61px) - 24px); overflow-y: auto; overscroll-behavior: contain;
+      padding-right: 4px; scrollbar-width: thin; scrollbar-color: #2a3a58 transparent; }
+  }
   @media (max-width: 760px) { .charthead { flex-wrap: wrap; } .sessnow { order: 3; flex-basis: 100%; text-align: left; padding-top: 0; } }
   @media (max-width: 1499px) { header .feedinfo { display: none; } }
   @media (max-width: 1319px) { header .pill.replay, header .sep { display: none; } #days { max-width: 150px; } header .brand { height: 26px; } }
@@ -257,6 +334,10 @@
     <div class="charthead">
       <div class="tabs" id="tabs"></div>
       <span class="sessnow" id="sessnow" title="Session context at the chart clock — analytical windows, not a signal; feed state is shown separately in the header"></span>
+      <span class="seg" id="viewsw" role="group" aria-label="View" hidden><button type="button" data-view="trading" title="Trading view: only what an entry decision needs — Stage A entry zones, liquidity near price, valid setups">Trading view</button><button type="button" data-view="analysis" title="Analysis view: every fact, zone and marker, named">Analysis view</button></span>
+      <span class="seg" id="ctype" role="group" aria-label="Chart type" hidden><button type="button" data-ctype="candles" title="Candlesticks">Candles</button><button type="button" data-ctype="line" title="Line of closes">Line</button></span>
+      <span class="calwrap" id="indwrap" hidden><button type="button" id="indbtn" class="hbtn" title="Indicators drawn over the candles (display only)">ƒ Indicators ▾</button>
+        <div class="calpop indpop" id="indpop"></div></span>
       <button id="volbtn" title="Volume as reported by CoinDCX (summed from 1M candles); display only">▮ Vol</button>
       <span class="calwrap sesswrap">
         <button id="sessbtn" title="Session, kill-zone and Asian-range overlay">◷ Sessions ▾</button>
@@ -275,7 +356,11 @@
         </div>
       </span>
     </div>
-    <div id="chartwrap"><canvas id="sessbg"></canvas><div id="chart"></div><canvas id="sessfg"></canvas></div>
+    <div id="chartwrap"><canvas id="sessbg"></canvas><canvas id="zonebg"></canvas><div id="chart"></div><canvas id="sessfg"></canvas><canvas id="drawfg"></canvas><div id="tvtip" hidden></div>
+      <div id="drawbar" role="toolbar" aria-label="Drawing tools" hidden></div>
+      <div id="drawsel" role="toolbar" aria-label="Selected drawing" hidden><button type="button" data-dsel="del" title="Delete this drawing (Delete key)">🗑 Delete</button></div>
+      <div id="chartnav" role="toolbar" aria-label="Chart navigation" hidden><button id="navout" type="button" aria-label="Zoom out" title="Zoom out: show a wider time range">−</button><button id="navin" type="button" aria-label="Zoom in" title="Zoom in: show a narrower time range">+</button><button id="navreset" type="button" aria-label="Reset chart view" title="Reset the chart view: fit the drawn candles, as when the day opens">⟳</button></div>
+      <button id="navlatest" type="button" aria-label="Scroll to the most recent bar" title="Scroll to the most recent drawn bar (never past the replay time)" hidden>≫</button></div>
     <div class="ctl">
       <button id="back" title="Back one 3M bar">◀ 3M</button>
       <button id="play">▶ Play</button>
@@ -291,31 +376,48 @@
       <button id="toLive">Return to Live</button>
       <span class="feedinfo" id="pickmsg"></span>
     </div>
-    <div class="note">Only bars closed and facts confirmed at or before the replay time are drawn. Times are IST (UTC+05:30).
+    <div class="note tv-only">Trading view: boxes = Stage A entry zones, drawn from the candle that made them (▾ = became
+      valid); lines = liquidity near price; <b>Setup ▲ / ▼</b> = every Stage A step passes on that candle, with entry, stop and
+      first target lines. Only bars closed and facts confirmed at or before the clock are drawn. Hover anything for what it
+      is; Analysis view shows every fact. Times are IST.</div>
+    <div class="note an-only">Only bars closed and facts confirmed at or before the replay time are drawn. Times are IST (UTC+05:30).
       Facts: <span class="buy">buy-side liquidity (above)</span>, <span class="sell">sell-side liquidity (below)</span>,
       <span class="pd">previous-day high/low</span>; thick = equal highs/lows pool; dashed = taken/swept.
-      Zones (lq-0.5): a <span class="bull">bullish</span> / <span class="bear">bearish</span> 1H/4H FVG or OB is two lines
-      (top and bottom); dashed once touched. Markers Z touched · I invalidated · M mitigated (usable window over).
-      Markers: T taken · S sweep · R run · F sweep failed · U sweep unresolved (lq-0.4: no failure within 96 15M
-      bars; not a failure); for the selected fact (thick line) also C confirmed ·
-      P pooled · X expired. Facts describe the market; nothing here is a trade signal.
+      Zones: named boxes from the candle that made them (dashed = FVG, solid = OB, ▾ = became valid, grey = spent).
+      Markers are plain words (Taken, Swept, Run, Touched, Invalidated, Mitigated …) and one chip per candle; "✓ Rejection"
+      = a valid rejection (ez-0.2), "R1" = a zone's first close outside it (ez-0.1). Hover any marker, box or line for its
+      meaning. Facts describe the market; nothing here is a trade signal.
       <br>Candidates (P4 ledger, Replay only): <span class="tag sr">sr</span> sweep_reclaim sr-0.1 (square) ·
       <span class="tag bo">bo</span> breakout_retest bo-0.1 (circle); below the bar = long, above = short. Tags: TK take ·
       CX context · HT 15M confirmed · LB 5M break · ZS zone set · ZR zone retest · BK break · RC run confirmed · RT retest ·
       HD hold; ★ actionable (a SETUP hypothesis, not a trade) · ✕ invalidated · ⌛ expired · ? unevaluable. White = the
       selected candidate, whose recorded levels are drawn as lines.</div>
   </section>
-  <section>
-    <div class="panel" style="margin-bottom:12px">
-      <h2>Market context · multi-timeframe (<span id="regver">…</span>)</h2>
-      <div class="mtf" id="regime"></div>
+  <section class="side">
+    <div class="panel" style="margin-bottom:12px" id="tvpanel">
+      <h2>Decision · Stage A (<span title="trader decision view tv-0.1, doc 32">entry timeframe</span>)</h2>
+      <div id="tvout"></div>
     </div>
     <div class="panel" style="margin-bottom:12px">
+      <h2>Market context · multi-timeframe (<span id="regver">…</span>)</h2>
+      <div class="biasctl" id="biasctl" title="Stage A bias-0.1: which timeframes vote, and how they must agree"></div>
+      <div class="mtf" id="regime"></div>
+    </div>
+    <div class="panel" style="margin-bottom:12px" id="liqpanel">
+      <h2>Stage A liquidity taken (lqtaken-0.1 · lq-0.5 facts)</h2>
+      <div class="biasctl" id="liqctl"></div>
+      <div id="liqout"></div>
+    </div>
+    <div class="panel" style="margin-bottom:12px" id="chainpanel">
+      <h2>Stage A chain (stagea-0.2 · bias → liquidity → structure → zone → valid rejection)</h2>
+      <div id="chainout"></div>
+    </div>
+    <div class="panel an-only" style="margin-bottom:12px">
       <h2>Execution refinement · entry / exit evidence</h2>
       <div class="execsel" id="execsel"></div>
       <div id="execlist"></div>
     </div>
-    <div class="panel" style="margin-bottom:12px">
+    <div class="panel an-only" style="margin-bottom:12px">
       <h2>Facts near price</h2>
       <div class="nearf" id="nearfilters">
         <select id="nf-side" title="Where the fact is relative to the reference price"><option value="all">above + below</option>
@@ -335,11 +437,38 @@
         exact time; switches to the fact's timeframe). A source outside the loaded history is reported, never replaced.
         Zones are measured to the nearest edge (0 = inside).</div>
     </div>
-    <div class="panel" style="margin-bottom:12px">
+    <div class="panel an-only" style="margin-bottom:12px" id="z01panel">
+      <h2>Zones · <span id="z01ver">zone-0.1</span></h2>
+      <div class="nearf">
+        <label title="Draw the zone-0.1 zones as boxes under the candles (off until the layer's visual review)"><input type="checkbox" id="z01-on"> draw on chart</label>
+        <label><input type="checkbox" data-z01tf="5M"> 5M</label><label><input type="checkbox" data-z01tf="15M"> 15M</label>
+        <label><input type="checkbox" data-z01tf="30M"> 30M</label><label><input type="checkbox" data-z01tf="1H"> 1H</label>
+        <label title="Also list and draw INVALIDATED, EXPIRED and UNKNOWN zones"><input type="checkbox" id="z01-ended"> include ended</label>
+        <label title="Only zones with a rej-0.1 rejection (closed 3M confirming candle) at this time"><input type="checkbox" id="z01-rej"> rejected only</label>
+        <label title="Only zones whose latest zsu assessment is ACTIONABLE (experimental, development, provisional, not evidence)"><input type="checkbox" id="z01-act"> actionable only</label>
+      </div>
+      <div class="note" id="z01status"></div>
+      <div id="z01list"></div>
+      <div id="z01detail"></div>
+      <div class="note">zone-0.1 (doc 28) is its own layer: boxes in sky (bullish) and pink (bearish), FVG dashed, OB solid,
+        hatched while the lifecycle is paused; the lq-0.5 POI lines (green / red) are a different definition and are not
+        merged with it (≡ lq-0.5 marks a POI with the same anchor). A zone or event is shown only once its candle has
+        closed and its known time has passed; the state uses only the events seen so far. Markers of the selected zone:
+        Z confirmed · Zt touch · Z½ 50% mitigated · ZF fully mitigated · ZI invalidated · ZX expired · Z? unknown ·
+        ZR rejection (rej-0.1: a closed 3M candle that traded into the zone, closed in the zone's direction and beyond its
+        near edge — the P28 confirming candle; shown only after that candle closed and settled).
+        Setup (zsu-0.2, experimental · development · provisional · not evidence): watching · in zone · rejected · actionable / blocked,
+        from the latest rejection's assessment — P24 entry reference, P30 stop beyond the zone's far edge, P23 nearest
+        lq-0.5 liquidity target, RiskPolicy xau-lq01-1 checks, regime-0.3 4H/1H/15M bias; a zone fully mitigated before the
+        rejection is blocked (kept for context). Price points and R only; net RR includes known costs only, the spread
+        is unknown. Distance is a price difference only, not a likelihood. Nothing here is a trade signal or an
+        order.</div>
+    </div>
+    <div class="panel an-only" style="margin-bottom:12px">
       <h2>Fact inspector</h2>
       <div id="detail"></div>
     </div>
-    <div class="panel" style="margin-bottom:12px" id="p6panel">
+    <div class="panel an-only" style="margin-bottom:12px" id="p6panel">
       <h2>P6 Trade Review · SIM-OW-1</h2>
       <div class="warn" id="p6status">Loading the P6 review trades…</div>
       <input id="p6q" type="search" placeholder="Search a trade / candidate id (e.g. 2ba8090b)" autocomplete="off">
@@ -353,7 +482,7 @@
       <div id="p6list"></div>
       <div id="p6detail"></div>
     </div>
-    <div class="panel" style="margin-bottom:12px" id="candpanel">
+    <div class="panel an-only" style="margin-bottom:12px" id="candpanel">
       <h2>Opportunity candidates · P4 ledger</h2>
       <div class="candctl">
         <label><input type="checkbox" data-cf="sr"> <span class="tag sr">sr</span></label>
@@ -369,11 +498,11 @@
       <div id="candengine"></div>
       <div id="candlist"></div>
     </div>
-    <div class="panel" style="margin-bottom:12px">
+    <div class="panel an-only" style="margin-bottom:12px">
       <h2>Candidate inspector</h2>
       <div id="canddetail"></div>
     </div>
-    <div class="panel review">
+    <div class="panel an-only review">
       <h2>Your review of this day</h2>
       <div class="warn">Check the facts against the chart. Saved reviews are new files; nothing is overwritten.</div>
       <div class="warn livenote" id="livenote">Reviews are saved only for gated replay days. Live mode and days served
@@ -404,6 +533,15 @@
 <script src="/p6review.js"></script>
 <script src="/mtf.js"></script>
 <script src="/execsel.js"></script>
+<script src="/zones01.js"></script>
+<script src="/entryzones.js"></script>
+<script src="/chartnav.js"></script>
+<script src="/bias.js"></script>
+<script src="/liquidity.js"></script>
+<script src="/chain.js"></script>
+<script src="/drawings.js"></script>
+<script src="/indicators.js"></script>
+<script src="/tradeview.js"></script>
 <script src="/app.js"></script>
 <script>
   document.addEventListener("click", (e) => { const i = document.getElementById("info"); if (i.open && !i.contains(e.target)) i.open = false; });

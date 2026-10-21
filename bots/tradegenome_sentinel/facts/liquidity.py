@@ -63,8 +63,9 @@ def _excursion(m1: SessionSeries, a: datetime, b: datetime, side: str) -> Decima
     return best
 
 
-def lifecycle(fact: Fact, m1: SessionSeries, m15: SessionSeries, expires: datetime | None) -> None:
-    out = lc.taken(m1, fact.price, fact.side, fact.confirmed_at, until=expires)
+def lifecycle(fact: Fact, m1: SessionSeries, m15: SessionSeries, expires: datetime | None,
+              tick: Decimal = lc.TICK) -> None:
+    out = lc.taken(m1, fact.price, fact.side, fact.confirmed_at, until=expires, tick=tick)
     if out is None:
         if expires is not None and expires <= m1.entries[-1].closes_at:
             fact.events.append(Event("expired", expires))
@@ -112,7 +113,9 @@ def lifecycle(fact: Fact, m1: SessionSeries, m15: SessionSeries, expires: dateti
         fact.events.append(Event("sweep_unresolved", m15.entries[first + window - 1].closes_at, {"window_bars": window}))
 
 
-def levels_and_pools(series: dict[Timeframe, SessionSeries]) -> list[Fact]:
+def levels_and_pools(series: dict[Timeframe, SessionSeries], pool_floor: Decimal = POOL_FLOOR,
+                     tick: Decimal = lc.TICK) -> list[Fact]:
+    """`pool_floor` / `tick`: the market's price-unit values (instrument/profile.py); the defaults are gold's."""
     m1, m15 = series[Timeframe.M1], series[Timeframe.M15]
     facts: list[Fact] = []
     for tf in LEVEL_TFS:
@@ -124,7 +127,7 @@ def levels_and_pools(series: dict[Timeframe, SessionSeries]) -> list[Fact]:
             side = BUY if w.kind == HIGH else SELL
             level = Fact("liq.level", tf.label, side, w.price, w.opened_at, w.confirmed_at)
             a = atr.get(w.confirmed_at)
-            tol = None if a is None else max(POOL_ATR_FRACTION * a, POOL_FLOOR)
+            tol = None if a is None else max(POOL_ATR_FRACTION * a, pool_floor)
             members = []
             if tol is not None:
                 for earlier in levels[side]:
@@ -155,12 +158,12 @@ def levels_and_pools(series: dict[Timeframe, SessionSeries]) -> list[Fact]:
         s = series[Timeframe.H1 if f.tf == "1H" else Timeframe.H4]
         pending = sorted(f.events, key=lambda e: e.at)  # pooled events (known later) kept alongside
         f.events = []
-        lifecycle(f, m1, m15, expiry_at(s, f.confirmed_at))
+        lifecycle(f, m1, m15, expiry_at(s, f.confirmed_at), tick=tick)
         f.events = sorted(f.events + pending, key=lambda e: e.at)
     return facts
 
 
-def previous_day_levels(series: dict[Timeframe, SessionSeries]) -> list[Fact]:
+def previous_day_levels(series: dict[Timeframe, SessionSeries], tick: Decimal = lc.TICK) -> list[Fact]:
     m1, m15 = series[Timeframe.M1], series[Timeframe.M15]
     days: dict = defaultdict(list)
     for e in m1.entries:
@@ -180,10 +183,12 @@ def previous_day_levels(series: dict[Timeframe, SessionSeries]) -> list[Fact]:
         expires = trading_day_close(next_trading_day(d))  # calendar, never inferred from the data's last bar
         for kind, side, e, price in (("liq.pdh", BUY, hi, hi.bar.high), ("liq.pdl", SELL, lo, lo.bar.low)):
             f = Fact(kind, "1D", side, price, e.opened_at, last.closes_at, attributes={"trading_day": d.isoformat()})
-            lifecycle(f, m1, m15, expires)
+            lifecycle(f, m1, m15, expires, tick=tick)
             facts.append(f)
     return facts
 
 
-def liquidity_facts(series: dict[Timeframe, SessionSeries]) -> list[Fact]:
-    return sorted(levels_and_pools(series) + previous_day_levels(series), key=lambda f: (f.confirmed_at, f.kind))
+def liquidity_facts(series: dict[Timeframe, SessionSeries], pool_floor: Decimal = POOL_FLOOR,
+                    tick: Decimal = lc.TICK) -> list[Fact]:
+    return sorted(levels_and_pools(series, pool_floor, tick) + previous_day_levels(series, tick),
+                  key=lambda f: (f.confirmed_at, f.kind))

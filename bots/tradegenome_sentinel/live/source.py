@@ -28,12 +28,15 @@ from bots.tradegenome_sentinel.data.aggregate import MINUTE, aggregate
 from bots.tradegenome_sentinel.data.bars import AGGREGATED, Bar, Timeframe, bucket_open
 from bots.tradegenome_sentinel.data.session_series import HISTORY_START, build
 from bots.tradegenome_sentinel.data.sessions import closed
-from bots.tradegenome_sentinel.facts.liquidity import liquidity_facts
+from bots.tradegenome_sentinel.instrument import pipeline
+from bots.tradegenome_sentinel.instrument import profile as ip
 from bots.tradegenome_sentinel.facts.regime import REGIME_TFS, regime
-from bots.tradegenome_sentinel.facts.zones import zone_facts
 from bots.tradegenome_sentinel.live.feed import LiveFeed
 from bots.tradegenome_sentinel import observer_mtf
 from bots.tradegenome_sentinel.viewer.db_source import day_view
+from bots.tradegenome_sentinel.viewer import zones01_overlay as z01
+from bots.tradegenome_sentinel.viewer import entry_overlay as eo
+from bots.tradegenome_sentinel.facts import entry_zones as ez
 
 UTC = timezone.utc
 LIVE_DEFINITION = definition.LQ05
@@ -128,8 +131,10 @@ def provisional_bars(m1: dict[datetime, Bar], pending: list, tf: Timeframe) -> l
 class LiveSource:
     def __init__(self, gated_m1: dict[datetime, Bar], gated_end: datetime, archive_m1: dict[datetime, Bar],
                  feed: LiveFeed, gated_source: dict | None, windows: dict[Timeframe, timedelta],
-                 history_start: datetime = HISTORY_START) -> None:
+                 history_start: datetime = HISTORY_START, profile: ip.Profile | None = None) -> None:
         self.history_start = history_start
+        self.profile = profile or ip.get()  # the market's price-unit values (instrument/profile.py); default gold
+        self.synthetic: list[datetime] = []  # filled no-trade minutes of the newest build (profile rule)
         # read-only: the resumable path trusts that gated minutes never change in this process (Bars are frozen)
         self.gated_m1, self.gated_end, self.archive_m1 = MappingProxyType(dict(gated_m1)), gated_end, archive_m1
         self.feed, self.gated_source, self.windows = feed, gated_source, windows
@@ -154,6 +159,11 @@ class LiveSource:
         self.mtf_store = observer_mtf.ResumableStore(keep, gated_end) if observer_mtf.RESUMABLE else None
         self._mtf_full_verified = False
         self.mtf_verify: dict | None = None
+        # zone-0.1 over the recorded live stream (viewer/zones01_overlay.py), from a fixed start
+        self.z01_start = z01.live_start(gated_end, history_start)
+        self.z01_error: str | None = None
+        self.ez_error: str | None = None  # ez-0.1 entry / exit zones (viewer/entry_overlay.py)
+        self._ez_days: dict = {}  # completed live days' payloads, by day start
 
     # ---- 1M history ------------------------------------------------------------------------------------------
     def merged_m1(self) -> dict[datetime, Bar]:
@@ -174,6 +184,7 @@ class LiveSource:
             elif (have.ohlc, have.volume) != (b.ohlc, b.volume):
                 conflicts += 1
         self.conflicts = conflicts
+        m, self.synthetic = pipeline.fill_no_trade(self.profile, m)  # no-trade minutes (profile rule; gold: none)
         return m
 
     # ---- mtf display layer ------------------------------------------------------------------------------------
@@ -205,6 +216,97 @@ class LiveSource:
                 "verification": {**observer_mtf.FULL_VERIFICATION, "healthy": None if store is None else store.healthy,
                                  "disabled_reason": None if store is None else store.disabled_reason}}
 
+    # ---- zone-0.1 ---------------------------------------------------------------------------------------------
+    def _stream(self, start: datetime):
+        """The recorded stream from `start` (LiveCache arrivals with their fetch times over the gated and archived
+        minutes, A-1/A-4) and the processing instant T (the feed clock)."""
+        with self.feed.lock:
+            live = {datetime.fromtimestamp(t / 1000, UTC): (candle_bar(c), self.feed.available_ms.get(t))
+                    for t, c in self.feed.candles.items()}
+        T = self.feed.clock()
+        archive = {t: b for t, b in self.gated_m1.items() if t >= start}
+        for t, b in self.archive_m1.items():
+            if t >= self.gated_end and t >= start and t not in archive:
+                archive[t] = b
+        bars = {t: b for t, (b, a) in live.items() if t >= self.gated_end}
+        avail = {t: datetime.fromtimestamp(a / 1000, UTC) for t, (b, a) in live.items() if a is not None}
+        if self.profile.fills:  # a filled minute is known when the next present minute after it arrives
+            full, syn = pipeline.fill_no_trade(self.profile, {**archive, **bars})
+            for t in syn:
+                if t < self.gated_end:
+                    archive[t] = full[t]
+                    continue
+                nxt = t + MINUTE
+                while nxt not in bars and nxt not in archive:
+                    nxt += MINUTE
+                bars[t] = full[t]
+                if nxt in avail:
+                    avail[t] = avail[nxt]
+        return z01.live_stream(bars, avail, archive, start), T
+
+    def _zones01(self):
+        """zone-0.1 of the recorded stream at the processing instant T (the feed clock): every row carries `known_at`
+        from the LiveCache fetch times, so nothing is shown before it was knowable. A failure is surfaced, never fatal."""
+        try:
+            stream, T = self._stream(self.z01_start)
+            ov = z01.evaluate(stream, T, z01.live_source_label(self.z01_start), self.z01_start)
+            self.z01_error = None
+            return ov
+        except Exception as e:  # surfaced in the status and the zone panel, never fatal to the facts build
+            self.z01_error = f"{type(e).__name__}: {e}"[:300]
+            return None
+
+    def _entryzones(self):
+        """ez-0.1 at the processing instant over the recorded stream from T's window start. Never fatal."""
+        try:
+            t0 = time.perf_counter()
+            start = ez.window_start(self.feed.clock(), self.history_start)
+            stream, T = self._stream(start)
+            res = ez.evaluate(stream, T, start, self.profile.units.ez_stop_buffer)
+            self.ez_error = None
+            return res, round(time.perf_counter() - t0, 2)
+        except Exception as e:  # surfaced in the panel, never fatal to the facts build
+            self.ez_error = f"{type(e).__name__}: {e}"[:300]
+            return None, None
+
+    def entryzones_view(self, snap: dict | None, start: datetime, end: datetime) -> dict:
+        r = None if snap is None else snap.get("entryzones")
+        if r is None:
+            return {"status": "error" if self.ez_error else "pending", "error": self.ez_error,
+                    "reason": f"{ez.VERSION} for live data is computed with each facts build"}
+        return eo.payload(r, start, end, eo.LIVE_SOURCE, snap["timing"].get("entryzones_s"))
+
+    def entryzones_day(self, start: datetime, end: datetime) -> dict:
+        """A live-period UTC day: the current evaluation when the window of the newest build is the day's own, else the
+        day's window over the recorded stream evaluated at the day's end (kept once the day is complete)."""
+        snap = self.snap
+        r = None if snap is None else snap.get("entryzones")
+        if r is not None and r.start == ez.window_start(start, self.history_start):
+            return self.entryzones_view(snap, start, end)
+        if start in self._ez_days:
+            return self._ez_days[start]
+        T = self.feed.clock()
+        try:
+            t0 = time.perf_counter()
+            w = ez.window_start(start, self.history_start)
+            stream, _ = self._stream(w)
+            res = ez.evaluate(stream, min(end, T), w, self.profile.units.ez_stop_buffer)
+            p = eo.payload(res, start, end, eo.LIVE_SOURCE, round(time.perf_counter() - t0, 2))
+        except Exception as e:
+            return {"status": "error", "error": f"{type(e).__name__}: {e}"[:300]}
+        if end <= T:
+            self._ez_days[start] = p
+            while len(self._ez_days) > 8:
+                self._ez_days.pop(min(self._ez_days))
+        return p
+
+    def zones01_view(self, snap: dict | None, start: datetime, end: datetime) -> dict:
+        ov = None if snap is None else snap.get("zones01")
+        if ov is None:
+            return {"status": "error" if self.z01_error else "pending", "error": self.z01_error,
+                    "reason": "zone-0.1 for live data is computed with each facts build"}
+        return ov.day(start, end)
+
     # ---- facts ----------------------------------------------------------------------------------------------
     def rebuild(self) -> dict:
         t0 = time.perf_counter()
@@ -213,7 +315,7 @@ class LiveSource:
         with definition.active(LIVE_DEFINITION):
             aggs = {tf: aggregate(m1, tf) for tf in AGGREGATED}
             series = {tf: build(tf, m1, aggs, end, start=self.history_start) for tf in (Timeframe.M1, *AGGREGATED)}
-            facts = sorted(liquidity_facts(series) + zone_facts(series), key=lambda f: (f.confirmed_at, f.kind))
+            facts = pipeline.facts(self.profile, series)  # = liquidity + zone facts, ordered; gold's values by default
             regimes = {tf.label: [regime_dict(r) for r in regime(series[tf], definition.regime_version())]
                        for tf in REGIME_TFS}
             t1 = time.perf_counter()
@@ -222,12 +324,21 @@ class LiveSource:
             mtf = self._mtf(mtf_series)
         t2 = time.perf_counter()
         source = {"facts": [fact_dict(f) for f in facts], "regime": regimes, "mtf": mtf}
+        zones = self._zones01()
+        if zones is not None:
+            try:  # zsu-0.1 over this build's facts and regime-0.3 rows: rejections closing after `end` wait
+                zones.add_setups(source["facts"], mtf["regime"], end)
+            except Exception as e:
+                self.z01_error = f"setups: {type(e).__name__}: {e}"[:300]
+        t3 = time.perf_counter()
+        entryzones, ez_s = self._entryzones()
         bars = {tf: [(e.opened_at, e.closes_at, e.bar) for e in series[tf].entries if e.valid] for tf in self.windows}
         missing = [e.opened_at.isoformat() for e in series[Timeframe.M1].entries
                    if not e.valid and e.opened_at >= self.gated_end]
         snap = {"asof": end, "asof_ms": ms(end), "source": source, "bars": bars, "missing_open_minutes": missing,
-                "built_at": datetime.now(UTC).isoformat(),
+                "built_at": datetime.now(UTC).isoformat(), "zones01": zones, "entryzones": entryzones,
                 "timing": {"facts_and_regime_02_s": round(t1 - t0, 2), "mtf_s": round(t2 - t1, 2),
+                           "zones01_s": round(t3 - t2, 2), "entryzones_s": ez_s,
                            "mtf_steps_s": mtf["timings"], "mtf_cache_hits": mtf["cache_hits"],
                            "mtf_mode": mtf.get("mode"), "mtf_verify": self.mtf_verify}}
         self.timings = (self.timings + [snap["timing"]])[-30:]
@@ -283,6 +394,8 @@ class LiveSource:
                   "mtf": {"regime_version": observer_mtf.REGIME_03, "struct_version": observer_mtf.se.VERSION,
                           "last_timing": self.timings[-1] if self.timings else None,
                           "rebuilds_timed": len(self.timings),
+                          "zones01": {"start": self.z01_start.isoformat(), "error": self.z01_error,
+                                      "last_seconds": self.timings[-1].get("zones01_s") if self.timings else None},
                           "resumable": None if self.mtf_store is None else {
                               "healthy": self.mtf_store.healthy, "disabled_reason": self.mtf_store.disabled_reason,
                               "mismatches": self.mtf_store.mismatches, "last_verify": self.mtf_verify,
@@ -300,7 +413,7 @@ class LiveSource:
         view = day_view(snap["source"], ms(start), ms(end), int(self.windows[Timeframe.H4].total_seconds() * 1000))
         return {"date": start.date().isoformat(), "start": int(start.timestamp()), "end": int(end.timestamp()),
                 "bars": bars, **view, "mtf": self.mtf_view(snap, start, end), "source": "live",
-                "data_end": int(snap["asof"].timestamp())}
+                "zones01": self.zones01_view(snap, start, end), "data_end": int(snap["asof"].timestamp())}
 
     def mtf_lookbacks(self) -> dict[str, int]:
         out = {tf.label: int(w.total_seconds() * 1000) for tf, w in self.windows.items()}
@@ -352,6 +465,8 @@ class LiveSource:
                 "end": int(end.timestamp()), "asof": int(end.timestamp()), "bars": bars, "forming": forming,
                 "settling": settling,
                 "facts": facts, "regime": regime_rows, "mtf": self.mtf_view(snap, start, end), "source": "live",
+                "zones01": self.zones01_view(snap, start, end),
+                "entryzones": self.entryzones_view(snap, start, end),
                 "session": self.session_view(status, forming), "status": status}
 
     def session_view(self, status: dict, forming: dict) -> dict:

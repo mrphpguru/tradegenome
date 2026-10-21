@@ -17,6 +17,18 @@ const $ = (id) => document.getElementById(id);
 // A viewer started before nearby.js existed does not serve it: the facts table then says so instead of breaking the page.
 const NB = typeof Nearby !== "undefined";
 const MT = typeof MTF !== "undefined";  // likewise mtf.js for the multi-timeframe regime panel
+const ZO = typeof Z01 !== "undefined";  // likewise zones01.js for the zone-0.1 overlay
+const CN = typeof ChartNav !== "undefined";  // likewise chartnav.js for the − / + / ⟳ / ≫ chart controls
+const BI = typeof Bias !== "undefined";  // likewise bias.js for the Stage A bias panel
+const LQ = typeof Liq !== "undefined";  // likewise liquidity.js for the Stage A liquidity panel
+const CH = typeof Chain !== "undefined" && BI && LQ;  // likewise chain.js for the Stage A chain (needs bias.js and liquidity.js)
+const DR = typeof Draw !== "undefined";  // likewise drawings.js for the drawing tools
+const IN = typeof Ind !== "undefined";  // likewise indicators.js for the chart type and indicators
+const TVOK = typeof TV !== "undefined";  // likewise tradeview.js for the Trading / Analysis views (doc 32)
+const VIEW_KEY = "sentinel.view";
+S.view = TVOK ? TV.view((() => { try { return localStorage.getItem(VIEW_KEY); } catch { return null; } })()) : "analysis";
+// Price decimals of the market shown (instrument profile via /api/meta; gold 2). Set once at start-up, before any render.
+let DP = 2;
 const fmt = (sec) => new Date((sec + IST) * 1000).toISOString().slice(0, 16).replace("T", " ") + " IST";
 const ts = (iso) => Math.floor(Date.parse(iso) / 1000);
 
@@ -34,6 +46,9 @@ const candles = chart.addCandlestickSeries({
 // under the candles and above the session labels. Display only.
 const volume = chart.addHistogramSeries({ priceScaleId: "vol", priceFormat: { type: "volume" }, lastValueVisible: false,
   priceLineVisible: false });
+// Line chart type: closes as a line, the candles kept (transparent) so markers and price lines stay on their series.
+const lineSeries = chart.addLineSeries({ color: "#60a5fa", lineWidth: 2, priceLineVisible: false, lastValueVisible: true, visible: false });
+const indSeries = [];  // one line series per indicator slot (indicators.js), reused across renders
 const VOL_KEY = "sentinel.volume";
 S.vol = (() => { try { return localStorage.getItem(VOL_KEY) !== "off"; } catch { return true; } })();
 function layoutVolume() {
@@ -43,6 +58,9 @@ function layoutVolume() {
   $("volbtn").classList.toggle("on", S.vol);
 }
 new ResizeObserver(() => { chart.applyOptions({ width: $("chart").clientWidth, height: $("chart").clientHeight }); scheduleSessions(); }).observe($("chart"));
+// The header's height for the right column's sticky offset (index.html section.side); it changes when the header wraps.
+new ResizeObserver(() => document.documentElement.style.setProperty("--hdr", `${document.querySelector("header.bar").offsetHeight}px`))
+  .observe(document.querySelector("header.bar"));
 chart.timeScale().subscribeVisibleLogicalRangeChange(() => scheduleSessions());
 
 // Same projection as facts/model.py Fact.state_at.
@@ -122,40 +140,52 @@ function render() {
   const loc = locTarget();
   const locBar = loc && loc.tf === S.tf ? shown.find((b) => b.t === loc.t) : null;
   if (locBar) Object.assign(data.find((d) => d.time === locBar.t + IST), { color: "#60a5fa", wickColor: "#bfdbfe", borderColor: "#ffffff" });
-  candles.setData(data);
+  const asLine = IN && S.style && S.style.type === "line", clear = "rgba(0,0,0,0)";
+  candles.setData(asLine ? data.map((d) => ({ time: d.time, open: d.open, high: d.high, low: d.low, close: d.close,
+    color: clear, wickColor: clear, borderColor: clear })) : data);
   volume.setData(vols);
   S.drawn = data.map((d) => ({ t: d.time - IST }));
+  renderStyle(data, shown);
   for (const l of S.lines) candles.removePriceLine(l);
   S.lines = [];
+  S.lineTips = []; S.factBoxes = [];
+  // Trading view (tradeview.js, the default): only what a decision needs; Analysis view: every fact, named.
+  const trading = TVOK && S.view === "trading";
+  document.body.classList.toggle("trading", trading);
   // Facts near price (nearby.js): eligible facts sorted by distance from the latest completed 1M close at asOf.
   const ref = NB ? Nearby.refPrice(S.day, S.asOf) : null;
   const nb = NB ? Nearby.list(S.day.facts, ref, S.asOf, stateAt, S.nf) : { rows: [], eligible: 0, matching: 0 };
   const near = nb.rows;
+  S.ref = ref ? +ref.price : null;
+  S.atr15 = TVOK ? TV.atr(bars("15M")) : null;
   // The selected fact is drawn too, but only once it is confirmed at the replay time.
   const selF = S.sel && S.day.facts.find((f) => f.id === S.sel);
   const selSt = selF ? stateAt(selF, S.asOf) : null;
   const drawn = selF && selSt !== "pending" && !near.some(({ f }) => f.id === S.sel) ? [...near, { f: selF, st: selSt }] : near;
-  for (const { f, st } of drawn) {
-    if (isZone(f)) {
-      const color = f.side === "bull" ? "#4ade80" : "#f87171";
-      const w = f.id === S.sel ? 3 : 1;
-      const style = st === "active" ? 0 : 2;
-      S.lines.push(candles.createPriceLine({ price: +f.attributes.top, color, lineWidth: w, lineStyle: style, axisLabelVisible: false,
-        title: `${MT ? MTF.factTag(f) : `${f.tf} ${f.kind.toUpperCase()} ${f.side === "bull" ? "▲" : "▼"}`}${st === "active" ? "" : " " + st}` }));
-      S.lines.push(candles.createPriceLine({ price: +f.attributes.bottom, color, lineWidth: w, lineStyle: style, axisLabelVisible: false, title: "" }));
-      continue;
-    }
+  // Trading view: the nearest active liquidity above and below, active levels near price and the levels taken / swept
+  // inside the Stage A liquidity window (tradeview.js liquidity); zones come from the Stage A entry zones instead.
+  const shownFacts = trading ? TV.liquidity(S.day.facts.filter((f) => !isZone(f) && ts(f.confirmed_at) <= S.asOf).map((f) => {
+    const tk = f.events.filter((e) => ["taken", "sweep"].includes(e.kind) && ts(e.at) <= S.asOf);
+    return { f, st: stateAt(f, S.asOf), price: +f.price, taken_at: tk.length ? ts(tk[tk.length - 1].at) : null };
+  }), S.ref, S.atr15, S.asOf, (S.liq ? S.liq.window_min : 240) * 60) : drawn;
+  for (const { f, st } of shownFacts) {
+    if (isZone(f)) { S.factBoxes.push({ f, st }); continue; }  // Analysis view: drawn as a named box (drawZones)
     const pd = f.kind === "liq.pdh" || f.kind === "liq.pdl";
     const color = pd ? "#c084fc" : f.side === "buy_side" ? "#fb923c" : "#2dd4bf";
     const label = (MT ? MTF.factTag(f) : pd ? (f.kind === "liq.pdh" ? "PDH" : "PDL") : f.tf + (f.kind === "liq.pool" ? " EQ" : "")) +
-      (st === "active" ? "" : " " + st);
+      (st === "active" ? "" : " " + st.replaceAll("_", " "));
     S.lines.push(candles.createPriceLine({ price: +f.price, color, lineWidth: f.id === S.sel ? 4 : f.kind === "liq.pool" ? 3 : 1,
       lineStyle: st === "active" ? 0 : 2, axisLabelVisible: true, title: label }));
+    S.lineTips.push({ price: +f.price, tip: liqTip(f, st, label) });
   }
+  if (trading) tvState();
   const candOn = S.mode !== "live" && !!S.cands;
   const candRaw = candOn && S.candSel ? S.cands.candidates.find((c) => c.id === S.candSel) : null;
   const cv = candRaw ? Candidates.at(candRaw, S.asOf) : null;
   if (cv && cv.levels) candidateLines(cv);
+  zoneSetupLines();
+  ezLines();
+  if (trading) tvLines();
   // P6 Trade Review (p6review.js): the selected review trade's P6 lines, causal at the replay time, labelled P6.
   const p6s = P6 && S.p6 && S.p6Sel && S.mode !== "live" ? S.p6.trades.find((x) => x.id === S.p6Sel) : null;
   const p6t = p6s && [P6R.jump(p6s, "entry").day, P6R.jump(p6s, "exit").day].includes(S.day.date) ? p6s : null;
@@ -165,23 +195,29 @@ function render() {
   const tfSec = TFS.find(([n]) => n === S.tf)[1];
   const marks = [];
   const barAt = (at) => shown.find((b) => b.t <= at - 1 && at - 1 < b.ct);
-  for (const { f } of drawn) {
+  const liqWindow = (S.liq ? S.liq.window_min : 240) * 60;
+  for (const { f } of shownFacts) {
     const sel = f.id === S.sel;
+    const name = MT ? MTF.factTag(f) : f.kind;
     if (sel) {
       const cb = barAt(ts(f.confirmed_at));
-      if (cb) marks.push({ time: cb.t + IST, position: "inBar", color: "#6d7cf0", shape: "circle", text: "C" });
+      if (cb) marks.push({ time: cb.t + IST, position: "inBar", color: "#6d7cf0", shape: "circle", text: TVOK ? "Confirmed" : "C",
+        tip: `${name}: the selected fact was confirmed on this candle` });
     }
     for (const e of f.events) {
       const at = ts(e.at);
       if (at > S.asOf || !(["taken", "sweep", "run", "sweep_failed", "sweep_unresolved", "touch", "invalid", "mitigated"].includes(e.kind) || sel)) continue;
+      // Trading view: only liquidity taken / swept inside the Stage A liquidity window (what the chain reads)
+      if (trading && (!["taken", "sweep"].includes(e.kind) || at < S.asOf - liqWindow)) continue;
       const bar = barAt(at);
       if (!bar) continue;
       const up = f.side === "buy_side" || f.side === "bear";
       marks.push({ time: bar.t + IST, position: up ? "aboveBar" : "belowBar", color: { taken: "#f5b301", sweep: "#22c55e",
         run: "#ef4444", sweep_failed: "#8ea0b8", sweep_unresolved: "#c9d6e8", touch: "#a3e635", invalid: "#f43f5e", mitigated: "#94a3b8" }[e.kind] || "#6d7cf0",
         shape: up ? "arrowDown" : "arrowUp",
-        text: { taken: "T", sweep: "S", run: "R", sweep_failed: "F", sweep_unresolved: "U", pooled: "P", expired: "X", gap: "G",
-                touch: "Z", ce: "CE", fill: "FL", invalid: "I", mitigated: "M" }[e.kind] || e.kind });
+        text: TVOK ? TV.EVENT_WORD[e.kind] || e.kind : { taken: "T", sweep: "S", run: "R", sweep_failed: "F", sweep_unresolved: "U", pooled: "P", expired: "X", gap: "G",
+                touch: "Z", ce: "CE", fill: "FL", invalid: "I", mitigated: "M" }[e.kind] || e.kind,
+        tip: `${name} ${f.kind.startsWith("liq") ? (+f.price).toFixed(DP) : ""}: ${TVOK ? TV.EVENT_TIP[e.kind] || e.kind : e.kind} · ${fmt(at).slice(11, 16)} IST` });
     }
   }
   if (p6t) for (const m of P6R.markers(p6t, S.asOf)) {
@@ -190,17 +226,25 @@ function render() {
   }
   if (locBar) marks.push({ time: locBar.t + IST, position: "aboveBar", color: "#60a5fa", shape: "square",
     text: { source: "SOURCE", containing: "CONTAINS 1M SOURCE", event: "EVENT", inferred: "INFERRED" }[loc.kind] });
-  marks.push(...execMarkers(barAt));
+  if (!trading) marks.push(...execMarkers(barAt));
+  marks.push(...ezMarkers(barAt, trading));
+  if (!trading) marks.push(...zoneMarkers(barAt));
+  if (trading) marks.push(...tvMarkers(barAt));
   marks.sort((a, b) => a.time - b.time);
   const cmarks = candOn ? Candidates.markers(S.cands.candidates, S.asOf, S.cf).map((m) => {
     const b = barAt(m.t);
     return b ? { time: b.t + IST, position: m.position, color: m.id === S.candSel ? "#ffffff" : m.color, shape: m.shape,
       text: m.text, id: "cand:" + m.id } : null;
   }).filter(Boolean) : [];
-  candles.setMarkers(Candidates.merge(marks, cmarks));
+  // Markers on one candle and side merge into one chip (tradeview.js); each keeps a plain-language tip for the hover.
+  const merged = TVOK ? TV.mergeMarkers(marks) : marks;
+  S.markTips = new Map(merged.map((m) => [`tv:${m.time}|${m.position}`, m.tips || [m.tip || m.text]]));
+  candles.setMarkers(Candidates.merge(merged.map((m) => ({ time: m.time, position: m.position, color: m.color, shape: m.shape,
+    text: m.text, id: `tv:${m.time}|${m.position}` })), cmarks));
   renderRegime();
+  renderZones();
   // Facts table
-  $("nearref").innerHTML = ref ? `Reference: last completed 1M close <b>${(+ref.price).toFixed(2)}</b> (candle closing ` +
+  $("nearref").innerHTML = ref ? `Reference: last completed 1M close <b>${(+ref.price).toFixed(DP)}</b> (candle closing ` +
     `${fmt(ref.ct).slice(5, 16)}) · ${nb.matching} of ${nb.eligible} eligible facts match the filters` +
     `${nb.matching > near.length ? ` · nearest ${near.length} shown` : ""}. Distance is a price difference only, not a likelihood of being reached.`
     : NB ? "No completed 1M candle in the loaded data at or before this time: distances are unavailable."
@@ -210,14 +254,15 @@ function render() {
     const cls = isZone(f) ? f.side : f.kind.startsWith("liq.pd") ? "pd" : f.side === "buy_side" ? "buy" : "sell";
     const name = MT ? MTF.factTag(f) : isZone(f) ? `${f.tf} ${f.kind.toUpperCase()} ${f.side === "bull" ? "▲" : "▼"}` : f.kind === "liq.pdh" ? "PDH"
       : f.kind === "liq.pdl" ? "PDL" : `${f.tf} ${f.kind === "liq.pool" ? "pool" : "level"}`;
-    const px = isZone(f) ? `${(+f.attributes.bottom).toFixed(2)}–${(+f.attributes.top).toFixed(2)}` : (+f.price).toFixed(2);
-    const d = r.inside ? "inside" : r.signed > 0 ? `▲ +${Nearby.price(r.signed)}` : r.signed < 0 ? `▼ −${Nearby.price(-r.signed)}` : "at";
+    const px = isZone(f) ? `${(+f.attributes.bottom).toFixed(DP)}–${(+f.attributes.top).toFixed(DP)}` : (+f.price).toFixed(DP);
+    const d = r.inside ? "inside" : r.signed > 0 ? `▲ +${Nearby.price(r.signed, DP)}` : r.signed < 0 ? `▼ −${Nearby.price(-r.signed, DP)}` : "at";
     return `<tr data-id="${f.id}" class="pick${f.id === S.sel ? " sel" : ""}"><td class="${cls}">${name}</td><td>${px}</td>` +
-      `<td class="dist ${r.where}">${d}</td><td>${Nearby.price(r.abs)}</td><td>${st}</td><td>${fmt(ts(f.confirmed_at)).slice(5, 16)}</td></tr>`;
+      `<td class="dist ${r.where}">${d}</td><td>${Nearby.price(r.abs, DP)}</td><td>${st}</td><td>${fmt(ts(f.confirmed_at)).slice(5, 16)}</td></tr>`;
   }).join("")}</table>` : `<div class="note">${ref && nb.eligible ? "No eligible fact matches the filters." : "No confirmed facts near price yet."}</div>`;
   $("detail").innerHTML = detail(selF, selSt);
   renderCandidates(cv);
   renderP6();
+  renderTrade();
   scheduleSessions();
 }
 
@@ -251,13 +296,21 @@ function regimeDay() {
   return { day: { ...S.day, regime, bars }, pendingTfs, ready, error: m && m.status === "error" ? m.error : null };
 }
 
+// regime-0.3 rows (5M / 30M): a latest row newer than its part's last check is resumable output not yet verified
+function rowUnverified(r) {
+  if (r.status !== "closed" && r.status !== "stale") return false;
+  const fromMtf = EX && !(r.tf in S.day.regime) && S.day.mtf && S.day.mtf.status === "ready";
+  return !!(fromMtf && !ExecSel.verified(S.day.mtf, "regime:" + r.tf, { at_ms: r.at * 1000 }));
+}
+
 function renderRegime() {
   const el = $("regime");
   if (!MT) { el.innerHTML = '<div class="note">Multi-timeframe panel unavailable: restart the viewer to serve mtf.js.</div>'; return; }
   const live = S.mode === "live";
   const rd = regimeDay();
   const rows = MTF.rows(rd.day, S.asOf, { mode: S.mode, feedState: S.feedState, pendingTfs: rd.pendingTfs });
-  const al = MTF.alignment(rows);
+  const al = MTF.alignment(rows);  // legacy context rule: Execution refinement context tags and zsu-0.1 still use it
+  const bias = renderBias(rows);  // Stage A bias-0.1: the panel's one direction result
   const flips = MTF.flips(rd.day.regime, S.asOf, MTF.COVERED).slice(0, 4);
   const selSec = (TFS.find(([n]) => n === S.tf) || [])[1];
   const hm = (t) => fmt(t).slice(11, 16);
@@ -279,27 +332,41 @@ function renderRegime() {
     } else {
       const stale = r.status === "stale" ? ` <span class="badge stale">stale</span>` : "";
       const flip = r.flipped ? ` <span class="badge flip">changed</span>` : "";
-      // regime-0.3 rows (5M / 30M): a latest row newer than its part's last check is resumable output not yet verified
-      const fromMtf = EX && !(r.tf in S.day.regime) && S.day.mtf && S.day.mtf.status === "ready";
-      const unv = fromMtf && !ExecSel.verified(S.day.mtf, "regime:" + r.tf, { at_ms: r.at * 1000 })
+      const unv = rowUnverified(r)
         ? ` <span class="badge unv" title="resumable output newer than the last check of regime:${r.tf}">unverified</span>` : "";
       const why = r.status !== "stale" ? "" : r.staleReason === "feed" ? " · Live feed not current" : " · a newer bar closed without a label";
       body = `<span class="badge ${r.label}" title="${MTF.LABEL_HELP[r.label] || ""}">${REG_LABEL[r.label] || words(r.label)}</span>${stale}${flip}${unv}
-        <small>${r.runTruncated ? "≥" : ""}${r.runBars} bar${r.runBars === 1 ? "" : "s"}${r.prev ? ` · was ${words(r.prev)}` : ""} · vol ${r.volatility} · ATR ${r.atr ? (+r.atr).toFixed(2) : "n/a"}</small>
+        <small>${r.runTruncated ? "≥" : ""}${r.runBars} bar${r.runBars === 1 ? "" : "s"}${r.prev ? ` · was ${words(r.prev)}` : ""} · vol ${r.volatility} · ATR ${r.atr ? (+r.atr).toFixed(DP) : "n/a"}</small>
         <small>closed bar ${hm(r.at)}${why}${r.nextClose ? ` · next close ${hm(r.nextClose)} (in ${dur(r.nextClose - S.asOf)})` : ""}</small>`;
     }
+    const v = bias && bias.votes.find((x) => x.tf === r.tf);
+    const vote = !v ? "" : `<small class="vote ${v.vote || "none"}" data-vote-tf="${r.tf}">Stage A: ${v.vote === "bull" ? "bullish vote"
+      : v.vote === "bear" ? "bearish vote" : `no vote · ${esc(Bias.why(v.tf, v).slice(v.tf.length + 1))}`}</small>`;
     return `<div class="mtfrow ${r.status}${r.sec === selSec ? " sel" : ""}" data-tf="${r.tf}" data-state="${ds}" ` +
-      `title="Show ${r.tf} on the chart · ${DATA_STATE[ds]}"><b>${r.tf}</b><div>${body}</div></div>`;
+      `title="Show ${r.tf} on the chart · ${DATA_STATE[ds]}"><b>${r.tf}</b><div>${body}${vote}</div></div>`;
   };
   const degraded = live && MTF.STALE_FEED.includes(S.feedState);
   const offSession = live && S.live && !S.live.open;
   const mode = live ? (degraded ? `Live · feed ${S.feedState.toLowerCase()} · labels may lag the market`
     : offSession ? `Live · spot session closed · labels as of the last session bar ${S.live.lastSessionClose ? fmt(S.live.lastSessionClose).slice(5) : "—"}; off-session prices are not in them`
     : "Live · labels from closed candles only (ungated)") : `Replay · as of ${fmt(S.asOf).slice(5)}`;
-  el.innerHTML =
-    `<div class="mtfsum ${al.state}"><div class="t"><span class="ic">${ALIGN_ICON[al.state]}</span> ${al.title}</div>` +
-    `<small>${al.detail}</small><small>Summary uses ${al.used.join(" · ")} · not covered: ${al.notCovered.join(", ")}</small>` +
-    `<small class="mtfmode">${mode}</small></div>` +
+  const legacyTxt = `${al.title}${al.state === "insufficient" ? ` (${al.detail})` : ""}`;
+  // which regime build each voting label comes from (regimeDay: the facts build's timeframes override the regime-0.3 rows)
+  const src = bias && S.meta && S.meta.mtf ? (() => {
+    const own = bias.config.tfs.filter((tf) => tf in (S.day.regime || {})), rest = bias.config.tfs.filter((tf) => !own.includes(tf));
+    return [own.length ? `${own.join("·")} ${S.meta.regime_version}` : "", rest.length ? `${rest.join("·")} ${S.meta.mtf.regime_version}` : ""]
+      .filter(Boolean).join(", ") + (own.length && rest.length ? ` (${S.meta.mtf.regime_version} uses the ${S.meta.regime_version} rules)` : "");
+  })() : "";
+  el.innerHTML = (bias
+    ? `<div class="mtfsum bias ${bias.direction}"><div class="t">${bias.direction === "long" ? "▲ BULLISH bias" : bias.direction === "short" ? "▼ BEARISH bias" : "WAIT"}</div>` +
+      `<small>${esc(bias.reason)}</small>` +
+      `<small>Stage A ${Bias.VERSION} · ${bias.config.mode === "ALL" ? "All agree" : "Majority"} of ${bias.config.tfs.join(" · ")} · labels below: ${src}</small>` +
+      `<small class="mtfmode">${mode}</small>` +
+      `<small class="legacy" title="The earlier fixed rule (4H / 1H / 15M pattern). The Execution refinement context tags and zsu-0.1 setups still use it.">` +
+      `Legacy context rule (fixed ${al.used.join("·")}; used by Execution refinement context tags and zsu-0.1) — a different rule, not the trade direction: <b>${esc(legacyTxt)}</b></small></div>`
+    : `<div class="mtfsum ${al.state}"><div class="t"><span class="ic">${ALIGN_ICON[al.state]}</span> ${al.title}</div>` +
+      `<small>${al.detail}</small><small>Summary uses ${al.used.join(" · ")} · not covered: ${al.notCovered.join(", ")}</small>` +
+      `<small class="mtfmode">${mode}</small></div>`) +
     MTF.GROUPS.map((g) => `<div class="mtfgroup">${g.name}</div>` +
       g.tfs.map((tf) => row(rows.find((r) => r.tf === tf))).join("")).join("") +
     `<div class="mtfflips"><div class="mtfgroup">Label changes, last 4 h</div>${flips.length
@@ -314,6 +381,184 @@ function renderRegime() {
     (rd.error ? `<div class="note">regime-0.3 / struct-0.1 unavailable: ${esc(rd.error)}</div>` : "");
   el.onclick = (e) => { const r = e.target.closest("[data-tf]"); if (r) selectTfFromPanel(r.dataset.tf); };
   renderExec(rd);
+}
+
+// ---- Stage A bias (bias.js), shown in the Market context panel: the selected timeframes' labels from that panel's own
+// rows at the replay instant, voted ALL or MAJORITY; the panel's headline and each row's vote mark. Display only. The
+// selection is a per-viewer convenience (localStorage); an invalid change (fewer than Bias.MIN_TFS timeframes) is
+// refused with a message and the previous selection stays.
+const BIAS_KEY = "sentinel.biasConfig";
+function loadBiasCfg() {
+  try { const v = Bias.validate(JSON.parse(localStorage.getItem(BIAS_KEY))); if (v.ok) return v.config; } catch { /* default */ }
+  return { tfs: Bias.DEFAULT.tfs.slice(), mode: Bias.DEFAULT.mode };
+}
+
+function syncBiasCtl() {
+  document.querySelectorAll("#biasctl [data-btf]").forEach((b) => {
+    const covered = !MT || MTF.COVERED.includes(b.dataset.btf);
+    b.checked = S.bias.tfs.includes(b.dataset.btf);
+    b.disabled = !covered && !b.checked;  // a saved uncovered timeframe stays selected (and votes nothing) until unticked
+    b.parentElement.classList.toggle("nocov", !covered);
+    b.parentElement.title = covered ? `${b.dataset.btf} regime-0.3 label` : `no regime-0.3 rows for ${b.dataset.btf} on this viewer`;
+  });
+  $("biasmode").value = S.bias.mode;
+}
+
+function initBias() {
+  if (!BI) { $("biasctl").innerHTML = '<small class="mute">Stage A bias unavailable: restart the viewer to serve bias.js (the legacy context rule is shown instead).</small>'; return; }
+  S.bias = loadBiasCfg();
+  $("biasctl").innerHTML = Bias.TFS.map((tf) => `<label><input type="checkbox" data-btf="${tf}"> ${tf}</label>`).join("") +
+    '<select id="biasmode" title="ALL: every selected timeframe agrees · MAJORITY: strictly more than half of the selected timeframes">' +
+    Bias.MODES.map((m) => `<option value="${m}">${m === "ALL" ? "All agree" : "Majority"}</option>`).join("") + "</select>" +
+    '<span class="biasmsg" id="biasmsg"></span>';
+  syncBiasCtl();
+  $("biasctl").onchange = () => {
+    const next = { tfs: [...document.querySelectorAll("#biasctl [data-btf]:checked")].map((b) => b.dataset.btf), mode: $("biasmode").value };
+    const v = Bias.validate(next);
+    if (!v.ok) { $("biasmsg").textContent = `Not applied: ${v.error}. The previous selection is kept.`; syncBiasCtl(); return; }
+    S.bias = v.config;
+    $("biasmsg").textContent = "";
+    try { localStorage.setItem(BIAS_KEY, JSON.stringify(S.bias)); } catch { /* per-viewer only */ }
+    syncBiasCtl();
+    render();
+  };
+}
+
+function renderBias(rows) {
+  if (!BI || !S.bias) return null;
+  syncBiasCtl();
+  const states = Object.fromEntries(rows.map((r) => [r.tf, { status: r.status, label: r.label === undefined ? null : r.label,
+    unverified: rowUnverified(r) }]));
+  S.biasResult = Bias.decide(S.bias, states);
+  renderLiq();
+  return S.biasResult;
+}
+
+// ---- Stage A liquidity taken (liquidity.js): opposite-side lq-0.5 liquidity taken / swept within the window, read
+// from the page's own facts at the replay instant, checked for the Stage A bias direction. Display only. The selection
+// is a per-viewer convenience (localStorage); an invalid change is refused with a message and the previous one stays.
+const LIQ_KEY = "sentinel.liqConfig";
+function loadLiqCfg() {
+  try { const v = Liq.validate(JSON.parse(localStorage.getItem(LIQ_KEY))); if (v.ok) return v.config; } catch { /* default */ }
+  return { tfs: Liq.DEFAULT.tfs.slice(), events: Liq.DEFAULT.events, window_min: Liq.DEFAULT.window_min };
+}
+
+function syncLiqCtl() {
+  document.querySelectorAll("#liqctl [data-ltf]").forEach((b) => (b.checked = S.liq.tfs.includes(b.dataset.ltf)));
+  $("liqevents").value = S.liq.events;
+  $("liqwindow").value = String(S.liq.window_min);
+}
+
+function initLiq() {
+  if (!LQ) { $("liqout").innerHTML = '<div class="note">Stage A liquidity unavailable: restart the viewer to serve liquidity.js.</div>'; return; }
+  S.liq = loadLiqCfg();
+  $("liqctl").innerHTML = Liq.TFS.map((tf) => `<label title="${tf} liq.level / liq.pool facts"><input type="checkbox" data-ltf="${tf}"> ${tf}</label>`).join("") +
+    '<select id="liqevents" title="Which lifecycle events count"><option value="SWEEP_OR_TAKEN">Sweep or taken</option><option value="SWEEP_ONLY">Sweep only</option></select>' +
+    '<select id="liqwindow" title="How recent the event must be">' +
+    Liq.WINDOWS_MIN.map((m) => `<option value="${m}">within ${Liq.windowTxt(m)}</option>`).join("") + "</select>" +
+    '<span class="biasmsg" id="liqmsg"></span>';
+  syncLiqCtl();
+  $("liqctl").onchange = () => {
+    const next = { tfs: [...document.querySelectorAll("#liqctl [data-ltf]:checked")].map((b) => b.dataset.ltf),
+      events: $("liqevents").value, window_min: +$("liqwindow").value };
+    const v = Liq.validate(next);
+    if (!v.ok) { $("liqmsg").textContent = `Not applied: ${v.error}. The previous selection is kept.`; syncLiqCtl(); return; }
+    S.liq = v.config;
+    $("liqmsg").textContent = "";
+    try { localStorage.setItem(LIQ_KEY, JSON.stringify(S.liq)); } catch { /* per-viewer only */ }
+    renderLiq();
+  };
+}
+
+function renderLiq() {
+  if (!LQ || !S.liq || !S.day) return;
+  syncLiqCtl();
+  const r = S.liqResult = Liq.evaluate(S.liq, S.day.facts, S.asOf * 1000);
+  const dir = S.biasResult ? S.biasResult.direction : "WAIT";
+  const g = S.liqGate = Liq.gate(r, dir);
+  const head = g.pass ? `✓ Liquidity step passes for ${dir}` : "WAIT";
+  const side = (d) => `<div class="liqside" data-liq-dir="${d}"><b>${d === "long" ? "▲ long" : "▼ short"}</b>` +
+    `<span class="${r[d].ok ? "ok" : "no"}">${esc(r[d].reason)}</span></div>`;
+  $("liqout").innerHTML =
+    `<div class="mtfsum liq ${g.pass ? "pass" : "wait"}"><div class="t">${head}</div><small>${esc(g.reason)}</small>` +
+    `<small>Stage A bias: ${dir === "WAIT" ? "WAIT" : dir} · ${S.liq.tfs.join("/")} liq.level / liq.pool · ` +
+    `${S.liq.events === "SWEEP_ONLY" ? "sweep only" : "sweep or taken"} · within ${Liq.windowTxt(S.liq.window_min)} of ${fmt(S.asOf).slice(5)}</small></div>` +
+    side("long") + side("short") +
+    '<small class="mtfnote">Events are lq-0.5 lifecycle events stamped when they became knowable; only those at or before the replay time count. Every sweep starts with a take. A description of recorded events, not a forecast.</small>';
+  renderChain();
+}
+
+// ---- Stage A chain (chain.js): each ez-0.1 rejection checked at its own close C — bias at C (the regime panel's rows
+// at C), liquidity at C, the break that created the zone, first rejection. Results depend only on data at C, so they
+// are cached per day and configuration. Display only.
+function chainState() {
+  const sig = JSON.stringify([S.bias, S.liq, S.mode]);
+  if (S.chainDay !== S.day || S.chainSig !== sig) {
+    S.chainDay = S.day; S.chainSig = sig; S.chainCache = new Map();
+    S.chainCands = Liq.candidates(S.liq, S.day.facts);
+  }
+  return S.chainCache;
+}
+
+function biasAt(tsec) {
+  const rd = regimeDay();
+  const rows = MTF.rows(rd.day, tsec, { pendingTfs: rd.pendingTfs });
+  return Bias.decide(S.bias, Object.fromEntries(rows.map((r) => [r.tf, { status: r.status, label: r.label === undefined ? null : r.label,
+    unverified: rowUnverified(r) }])));
+}
+
+// The page's chain rule: stagea-0.2, whose last step is the ez-0.2 valid rejection (32_TRADER_DECISION_VIEW.md §4).
+const CHAIN_RULE = "valid";
+function chainFor(z, entry, tf) {
+  if (!CH || !MT || !S.bias || !S.liq || !entry) return null;
+  const p = ezPayload();
+  if (!p || p.status !== "ready") return null;
+  const cache = chainState(), k = `${z.key}|${entry[0]}`;
+  if (!cache.has(k)) cache.set(k, Chain.evaluate(z, entry, p.zones[tf] || [], biasAt(entry[0] / 1000), S.liq, S.chainCands, CHAIN_RULE));
+  return cache.get(k);
+}
+
+function chainBadge(z, entry, tf) {
+  const c = chainFor(z, entry, tf);
+  return c && c.pass ? ` <span class="stagea" title="Stage A chain: every step passes at this close">Stage A ✓</span>` : "";
+}
+
+function chainChecklist(z, entry, tf) {
+  const c = chainFor(z, entry, tf);
+  if (!c) return "";
+  return `<div class="mtfgroup">Stage A · ${c.version} · rejection ${fmt(c.at_ms / 1000).slice(11, 16)} · ${c.pass ? "passes" : "stops at " + c.failed.replace("_", " ")}</div>` +
+    `<table class="chainsteps">${c.steps.map((x) => `<tr><td class="${x.pass ? "ok" : "no"}">${x.pass ? "✓" : "✗"} ${x.step.replace("_", " ")}</td><td>${esc(x.reason)}</td></tr>`).join("")}</table>`;
+}
+
+// The entry timeframe's rejections closing this day up to the clock: the ones that pass every step, and where the
+// others stop.
+function renderChain() {
+  const el = $("chainout");
+  if (!el) return;
+  if (!CH) { el.innerHTML = '<div class="note">Stage A chain unavailable: restart the viewer to serve chain.js.</div>'; return; }
+  const p = ezPayload();
+  if (!S.exec || !p || p.status !== "ready") { el.innerHTML = `<small class="mute">${p && p.status === "sealed" ? esc(p.reason) : "FVG / OB rejections not loaded for this day."}</small>`; return; }
+  const tf = S.exec.entry;
+  const items = EZ.items(p, tf, ezClock(), EZ.KINDS).filter((it) => it.type === "rejected" && it.at_ms >= S.day.start * 1000);  // this day's closes only
+  const STEPS = Chain.STEPS_BY_RULE[CHAIN_RULE];
+  const fun = Object.fromEntries(STEPS.map((x) => [x, 0]));
+  const pass = [];
+  for (const it of items) {
+    const c = chainFor(it.z, it.entry, tf);
+    if (!c) continue;
+    if (c.pass) pass.push([it, c]); else fun[c.failed]++;
+  }
+  const n2 = (v) => (+v).toFixed(DP);
+  el.innerHTML =
+    `<div class="mtfsum ${pass.length ? "bias long" : "bias WAIT"}"><div class="t">${pass.length ? `✓ ${pass.length} setup${pass.length === 1 ? "" : "s"} pass` : "No rejection passes"} · entry ${tf}</div>` +
+    `<small>${items.length} ${tf} rejection${items.length === 1 ? "" : "s"} today up to ${fmt(ezClock()).slice(11, 16)} IST, each checked at its own close.</small></div>` +
+    `<div class="chainfun">Stopped at: ${STEPS.map((x) => `${x.replace("_", " ")} <b>${fun[x]}</b>`).join(" · ")}</div>` +
+    pass.slice(0, 12).map(([it, c]) => { const [, , side, entry, stop, risk] = it.entry;
+      return `<div class="chainrow${it.z.key === S.ezSel ? " sel" : ""}" data-chain-ez="${esc(it.z.key)}" data-at="${it.at_ms / 1000}">` +
+        `<small>${fmt(it.at_ms / 1000).slice(11, 16)}</small> <span class="ezv ${it.z.side}">${EZ.tag(it.z)}</span> ${side === "long" ? "▲ long" : "▼ short"} ` +
+        `<small>entry ${n2(entry)} · stop ${n2(stop)} · risk ${n2(risk)} pts</small><small> · ${esc(c.steps[3].reason)}</small></div>`; }).join("") +
+    '<small class="mtfnote">Every step uses only what was known at that rejection\'s close, with the bias and liquidity settings above. Click a setup to select its zone. A description of recorded conditions, not a forecast or an order.</small>';
+  el.onclick = (e) => { const r = e.target.closest("[data-chain-ez]"); if (r) { S.ezSel = r.dataset.chainEz; render(); } };
 }
 
 // ---- Execution refinement (execsel.js): the entry / exit timeframe selector and the struct-0.1 events it lists.
@@ -332,12 +577,16 @@ function initExec() {
       `<label>Entry <select id="ex-entry">${opt(c.entry_tfs, S.exec.entry)}</select></label>` +
       `<label>Exit <select id="ex-exit">${opt(c.exit_tfs, S.exec.exit)}</select></label>` +
       `<span class="exconf">${c.confirmations.map((x) => `<label><input type="checkbox" data-conf="${x}"${S.exec.confirmations.includes(x) ? " checked" : ""}> ${x}</label>`).join("")}` +
-      `<label title="wick attempts, exact-level closes and failed breaks (not qualifying breaks)"><input type="checkbox" id="ex-ctx"${S.exec.context ? " checked" : ""}> attempts / failed</label></span>`;
+      `<label title="wick attempts, exact-level closes and failed breaks (not qualifying breaks)"><input type="checkbox" id="ex-ctx"${S.exec.context ? " checked" : ""}> attempts / failed</label>` +
+      ExecSel.ZONE_KINDS.map((k) => `<label title="ez-0.1 ${k === "FVG" ? "fair value gaps" : "order blocks"} of the entry / exit timeframe, with closed-candle rejections and trade levels">` +
+        `<input type="checkbox" data-zk="${k}"${(S.exec.zones || []).includes(k) ? " checked" : ""}> ${k}</label>`).join("") + `</span>`;
     const set = (patch) => { S.exec = ExecSel.validate({ ...S.exec, ...patch }); ExecSel.save(localStorage, S.exec); draw(); if (S.day) render(); };
     $("ex-style").onchange = (e) => set(ExecSel.defaults(e.target.value));
     $("ex-entry").onchange = (e) => set({ entry: e.target.value });
     $("ex-exit").onchange = (e) => set({ exit: e.target.value });
     $("ex-ctx").onchange = (e) => set({ context: e.target.checked });
+    document.querySelectorAll("#execsel [data-zk]").forEach((b) => (b.onchange = () =>
+      set({ zones: [...document.querySelectorAll("#execsel [data-zk]")].filter((x) => x.checked).map((x) => x.dataset.zk) })));
     document.querySelectorAll("#execsel [data-conf]").forEach((b) => (b.onchange = () => {
       const conf = [...document.querySelectorAll("#execsel [data-conf]")].filter((x) => x.checked).map((x) => x.dataset.conf);
       set({ confirmations: conf.length ? conf : S.exec.confirmations });
@@ -347,6 +596,7 @@ function initExec() {
   $("execlist").onclick = (e) => {
     const r = e.target.closest("[data-at]");
     if (!r) return;
+    if (r.dataset.ez) S.ezSel = S.ezSel === r.dataset.ez ? null : r.dataset.ez;
     selectTfFromPanel(r.dataset.tf);
     const t = +r.dataset.at + IST, span = 40 * MTF.TF_SEC[r.dataset.tf];
     try { chart.timeScale().setVisibleRange({ from: t - span, to: t + span / 4 }); } catch { /* outside the drawn data */ }
@@ -364,8 +614,12 @@ function renderExec(rd) {
   }
   const hm = (t) => fmt(t).slice(11, 16);
   const list = (tf, role) => {
-    const evs = ExecSel.events(m, tf, S.asOf, S.exec).slice(0, 8);
-    return `<div class="mtfgroup">${role} evidence · ${tf}</div>` + (evs.length ? evs.map((e) => {
+    const evs = ExecSel.events(m, tf, S.asOf, S.exec).slice(0, 10);
+    const zi = ezItems(tf).slice(0, 16);
+    const merged = [...evs.map((e) => ({ at: e.at_ms, e })), ...zi.map((it) => ({ at: it.at_ms, it }))]
+      .sort((a, b) => b.at - a.at).slice(0, 16);
+    return `<div class="mtfgroup">${role} evidence · ${tf}</div>` + (merged.length ? merged.map(({ e, it }) => {
+      if (it) return ezLine(it, tf);
       // D-1: the context known at this event's own close, not at the viewing instant
       const rel = ExecSel.relation(e, MTF.alignmentAt(rd.day, e.at_ms / 1000, { pendingTfs: rd.pendingTfs }).state);
       const name = ExecSel.BREAKS.includes(e.label) ? BREAK_TXT(e) : e.label.replace(/_/g, " ") + (e.direction ? (e.direction === "up" ? " ↑" : " ↓") : "");
@@ -373,10 +627,10 @@ function renderExec(rd) {
       return `<div class="exev pick${ok ? "" : " unverified"}" data-tf="${tf}" data-at="${e.at_ms / 1000}"><small>${hm(e.at_ms / 1000)}</small> ` +
         `<span class="evt ${ExecSel.BREAKS.includes(e.label) ? e.direction : "ctx"}">${name}</span>` +
         `${e.qualifier ? ` <small>${e.qualifier.replace(/_/g, " ")}</small>` : ""}` +
-        `${e.ref_price ? ` <small>@ ${(+e.ref_price).toFixed(2)}</small>` : ""}` +
+        `${e.ref_price ? ` <small>@ ${(+e.ref_price).toFixed(DP)}</small>` : ""}` +
         `${rel ? ` <span class="rel ${rel}" title="relation to the ${S.meta.mtf.selector.primary_alignment.join(" + ")} summary known at this event's close">${ExecSel.RELATION_TEXT[rel]}</span>` : ""}` +
         `${ok ? "" : ` <span class="badge unv" title="resumable output newer than the last check of struct:${tf}">unverified</span>`}</div>`;
-    }).join("") : '<small class="mute">no matching confirmed event yet</small>') + partLine(tf);
+    }).join("") : '<small class="mute">no matching confirmed event yet</small>') + partLine(tf) + ezNote(tf);
   };
   const partLine = (tf) => {
     const st = ExecSel.partStatus(m, "struct:" + tf);
@@ -384,7 +638,8 @@ function renderExec(rd) {
       `${st.asof ? " · rows to " + hm(st.asof / 1000) + " verified" : ""}</small>`;
   };
   const warn = ExecSel.warnings(S.exec);
-  el.innerHTML = list(S.exec.entry, "Entry") + list(S.exec.exit, "Exit") +
+  el.innerHTML = list(S.exec.entry, "Entry") + (S.exec.exit !== S.exec.entry ? list(S.exec.exit, "Exit") : "") +
+    ezDetail() +
     (warn.length ? `<div class="note">${warn.join(" · ")}</div>` : "") +
     `<div class="note">Context = ${S.meta.mtf.selector.primary_alignment.join(" + ")} summary (unchanged), as known at each event's own close. ${S.meta.mtf.selector.note} ` +
     `${S.meta.mtf.struct_version}, ${m.source}.</div>` +
@@ -419,7 +674,7 @@ S.cf = (() => { try { return { sr: true, bo: true, ended: true, ...JSON.parse(lo
 S.cands = null; S.candErr = null; S.candSel = null; S.candMeta = null; S.candRun = null;  // run: null = newest
 const runQ = (sep) => (S.candRun ? `${sep}run=${encodeURIComponent(S.candRun)}` : "");
 const candTag = (id) => Candidates.STYLE[id].tag;
-const px2 = (v) => (v === null || v === undefined ? "unavailable" : (+v).toFixed(2));
+const px2 = (v) => (v === null || v === undefined ? "unavailable" : (+v).toFixed(DP));
 
 async function loadCandidates(d) {
   S.cands = null; S.candErr = null;
@@ -674,7 +929,7 @@ async function initCandidates() {
 const P6 = typeof P6R !== "undefined";
 S.p6 = null; S.p6Err = null; S.p6Sel = null; S.p6q = ""; S.p6Draft = null;
 const p6T = (sec) => (sec === null ? '<span class="masked">after replay time</span>' : esc(fmt(sec).slice(5, 16)));
-const p6P = (v) => (v === null || v === undefined ? '<span class="masked">—</span>' : esc((+v).toFixed(2)));
+const p6P = (v) => (v === null || v === undefined ? '<span class="masked">—</span>' : esc((+v).toFixed(DP)));
 const p6Label = { pass: "Pass", discrepancy: "Discrepancy", unable_to_verify: "Unable to verify" };
 
 async function initP6() {
@@ -877,6 +1132,864 @@ function initRegister() {
   $("regtable").onclick = (e) => { const row = e.target.closest("[data-rid]"); if (row) openRegisterRow(row.dataset.rid); };
 }
 
+// ---- Chart type and indicators (indicators.js): Candles or Line, and EMA overlays of the closed candles of the shown
+// timeframe. Display only; the choice is a per-viewer convenience (localStorage).
+const STYLE_KEY = "sentinel.chartStyle";
+function loadStyle() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STYLE_KEY));
+    if (raw && (raw.type === "candles" || raw.type === "line")) return { type: raw.type, inds: Ind.load(raw.inds) };
+  } catch { /* default */ }
+  return { type: "candles", inds: Ind.load(null) };
+}
+function saveStyle() { try { localStorage.setItem(STYLE_KEY, JSON.stringify(S.style)); } catch { /* per-viewer only */ } }
+
+// `data`: the drawn candles (closed + any forming Live candle); `shown`: the closed ones only (the indicators' input)
+function renderStyle(data, shown) {
+  if (!IN || !S.style) return;
+  const line = S.style.type === "line";
+  lineSeries.applyOptions({ visible: line });
+  lineSeries.setData(line ? data.map((d) => ({ time: d.time, value: d.close })) : []);
+  const closed = shown.map((b) => ({ time: b.t + IST, close: +b.c }));
+  S.style.inds.forEach((cfg, i) => {
+    if (!indSeries[i]) indSeries[i] = chart.addLineSeries({ lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false,
+      crosshairMarkerVisible: false, priceFormat: candles.options().priceFormat });
+    indSeries[i].applyOptions({ color: Ind.PALETTE[i], visible: cfg.on, title: Ind.label(cfg) });
+    indSeries[i].setData(cfg.on ? Ind.series(cfg, closed) : []);
+  });
+  for (let i = S.style.inds.length; i < indSeries.length; i++) { indSeries[i].applyOptions({ visible: false }); indSeries[i].setData([]); }
+}
+
+function indMenu() {
+  const rows = S.style.inds.map((c, i) => `<div class="indrow" data-ind="${i}"><input type="checkbox" data-ind-on ${c.on ? "checked" : ""}>` +
+    `<span class="sw" style="background:${Ind.PALETTE[i]}"></span> ${Ind.KINDS[c.kind].label} <input type="number" data-ind-period min="${Ind.KINDS[c.kind].min}" max="${Ind.KINDS[c.kind].max}" value="${c.period}">` +
+    `<button type="button" data-ind-del title="Remove">✕</button></div>`).join("");
+  $("indpop").innerHTML = `<div class="mtfgroup">Indicators · ${Ind.VERSION}</div>${rows || '<small class="mute">none</small>'}` +
+    (S.style.inds.length < Ind.PALETTE.length ? '<div class="indrow"><button type="button" id="indadd">+ Add EMA</button></div>' : "") +
+    '<div class="note">EMA of the closed candles of the shown timeframe (first value = mean of the first n closes). Display only.</div>';
+}
+
+function initStyle() {
+  if (!IN) return;  // a viewer started before indicators.js existed does not serve it: the controls stay hidden
+  S.style = loadStyle();
+  $("ctype").hidden = false; $("indwrap").hidden = false;
+  const sync = () => document.querySelectorAll("#ctype [data-ctype]").forEach((b) => b.classList.toggle("on", b.dataset.ctype === S.style.type));
+  sync(); indMenu();
+  $("ctype").onclick = (e) => { const b = e.target.closest("[data-ctype]"); if (!b) return; S.style.type = b.dataset.ctype; saveStyle(); sync(); render(); };
+  $("indbtn").onclick = (e) => { e.stopPropagation(); $("indpop").classList.toggle("open"); };
+  $("indpop").onclick = (e) => {
+    e.stopPropagation();
+    if (e.target.id === "indadd") { S.style.inds.push({ kind: "ema", period: [9, 20, 50, 100, 200][S.style.inds.length % 5], on: true }); }
+    else if (e.target.closest("[data-ind-del]")) { S.style.inds.splice(+e.target.closest("[data-ind]").dataset.ind, 1); }
+    else return;
+    saveStyle(); indMenu(); render();
+  };
+  $("indpop").onchange = (e) => {
+    const row = e.target.closest("[data-ind]"); if (!row) return;
+    const c = S.style.inds[+row.dataset.ind];
+    if (e.target.matches("[data-ind-on]")) c.on = e.target.checked;
+    if (e.target.matches("[data-ind-period]")) {
+      const n = Math.round(+e.target.value), k = Ind.KINDS[c.kind];
+      if (Number.isInteger(n) && n >= k.min && n <= k.max) c.period = n; else e.target.value = c.period;
+    }
+    saveStyle(); indMenu(); render();
+  };
+  document.addEventListener("click", () => $("indpop").classList.remove("open"));
+}
+
+// ---- Drawing tools (drawings.js): the trader's own markup on its own canvas over the chart. Anchors are (time, price),
+// so a drawing stays at its instant on every timeframe and day. Display only; kept per viewer (localStorage). The chart
+// keeps its own pan / zoom / click unless a tool is active or the pointer grabs a drawing.
+const DRAW_KEY = "sentinel.drawings";
+let drawRaf = 0;
+function scheduleDraw() { if (!drawRaf) drawRaf = requestAnimationFrame(() => { drawRaf = 0; drawDrawings(); }); }
+
+function drawMap() {
+  if (!S.drawn || !S.drawn.length) return null;
+  const tsc = chart.timeScale(), el = $("chart"), tfSec = TFS.find(([n]) => n === S.tf)[1];
+  const c0 = tsc.logicalToCoordinate(0), c1 = tsc.logicalToCoordinate(1);
+  if (c0 === null || c1 === null) return null;
+  const sp = c1 - c0, bars = S.drawn;
+  return { bars, tfSec, W: tsc.width(), H: el.clientHeight - tsc.height(),
+    X: (t) => { const l = Draw.timeToLogical(t, bars, tfSec); return l === null ? null : c0 + l * sp; },
+    T: (x) => Draw.logicalToTime((x - c0) / sp, bars, tfSec),
+    Y: (p) => candles.priceToCoordinate(p), P: (y) => candles.coordinateToPrice(y), px: (p) => (+p).toFixed(DP), dp: DP };
+}
+
+function saveDrawings() { try { localStorage.setItem(DRAW_KEY, JSON.stringify({ version: Draw.VERSION, items: S.draw.items })); } catch { /* per-viewer only */ } }
+function snapshot() { S.draw.undo.push(JSON.stringify(S.draw.items)); if (S.draw.undo.length > 50) S.draw.undo.shift(); }
+
+function drawDrawings() {
+  const el = $("chart"), cv = $("drawfg");
+  if (!DR || !cv) return;
+  const ctx = sizeCanvas(cv, el.clientWidth, el.clientHeight);
+  const M = S.draw && !S.draw.hidden ? drawMap() : null;
+  if (!M) { $("drawsel").hidden = true; return; }
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, M.W, M.H); ctx.clip();
+  ctx.font = "600 11px Inter, Segoe UI, sans-serif"; ctx.textBaseline = "middle";
+  const items = S.draw.placing ? [...S.draw.items, S.draw.placing.d] : S.draw.items;
+  for (const d of items) {
+    const g = Draw.geometry(d, M), sel = d.id === S.draw.sel || (S.draw.placing && d === S.draw.placing.d);
+    for (const r of g.rects) { ctx.fillStyle = r.fill; ctx.fillRect(r.x, r.y, r.w, r.h); ctx.strokeStyle = r.stroke; ctx.lineWidth = 1; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w, r.h); }
+    for (const l of g.lines) {
+      ctx.strokeStyle = l.color; ctx.lineWidth = sel ? l.width + 1 : l.width; ctx.setLineDash(l.dash || []);
+      ctx.beginPath(); ctx.moveTo(l.x1, l.y1); ctx.lineTo(l.x2, l.y2); ctx.stroke(); ctx.setLineDash([]);
+    }
+    for (const t of g.texts) {
+      const w = ctx.measureText(t.s).width, x = t.align === "center" ? t.x - w / 2 : t.align === "right" ? t.x - w : t.x;
+      ctx.fillStyle = t.bg; ctx.fillRect(x - 3, t.y - 8, w + 6, 16); ctx.fillStyle = t.color; ctx.fillText(t.s, x, t.y);
+    }
+    if (sel) for (const h of g.handles) { ctx.fillStyle = "#0b1220"; ctx.strokeStyle = "#e6edf7"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(h.x, h.y, 4.5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke(); }
+  }
+  ctx.restore();
+  placeSelBar(M);
+}
+
+function placeSelBar(M) {
+  const bar = $("drawsel"), d = S.draw && !S.draw.placing && S.draw.items.find((x) => x.id === S.draw.sel);
+  const hs = d && M ? Draw.geometry(d, M).handles.filter((h) => Number.isFinite(h.x) && Number.isFinite(h.y)) : [];
+  if (!hs.length) { bar.hidden = true; return; }
+  const x = Math.min(M.W - 80, Math.max(40, Math.max(...hs.map((h) => h.x)) + 10));
+  const y = Math.min(M.H - 28, Math.max(4, Math.min(...hs.map((h) => h.y)) - 30));
+  bar.style.left = `${x}px`; bar.style.top = `${y}px`; bar.hidden = false;
+}
+
+function drawBar() {
+  const b = (id, icon, title, on = false) => `<button type="button" data-dtool="${id}" class="${on ? "on" : ""}" title="${title}" aria-label="${title}">${icon}</button>`;
+  $("drawbar").innerHTML = b("", "↖", "Cursor: select, move and resize drawings (Esc)", !S.draw.tool) +
+    Draw.TOOLS.map((t) => b(t.id, t.icon, `${t.label}${t.points === 2 ? " — click and drag, or click twice" : " — click once"}`, S.draw.tool === t.id)).join("") +
+    '<div class="dsep"></div>' + b("@undo", "↶", "Undo (Ctrl+Z)") +
+    b("@del", "🗑", S.draw.sel ? "Delete the selected drawing (Delete key)" : "Delete a drawing: click it first (or right-click it), then this").replace("<button", S.draw.sel ? "<button" : "<button disabled") +
+    b("@hide", S.draw.hidden ? "◌" : "◉", S.draw.hidden ? "Show drawings" : "Hide drawings", S.draw.hidden) + b("@clear", "⊠", "Remove ALL drawings (asks first)");
+}
+
+function select(id) {
+  if (S.draw.sel === id) return;
+  S.draw.sel = id;
+  drawBar(); scheduleDraw();
+}
+
+function drawAction(id) {
+  if (id === "@undo") { if (S.draw.undo.length) { S.draw.items = JSON.parse(S.draw.undo.pop()); S.draw.sel = null; saveDrawings(); } }
+  else if (id === "@del") { if (S.draw.sel) { snapshot(); S.draw.items = S.draw.items.filter((d) => d.id !== S.draw.sel); S.draw.sel = null; saveDrawings(); } }
+  else if (id === "@hide") { S.draw.hidden = !S.draw.hidden; }
+  else if (id === "@clear") { if (S.draw.items.length && confirm(`Remove all ${S.draw.items.length} drawings?`)) { snapshot(); S.draw.items = []; S.draw.sel = null; saveDrawings(); } }
+  else { S.draw.tool = id || null; S.draw.placing = null; S.draw.sel = null; }
+  drawBar(); scheduleDraw();
+}
+
+function initDrawings() {
+  if (!DR) return;  // a viewer started before drawings.js existed does not serve it: the toolbar stays hidden
+  let items = [];
+  try { items = Draw.load(JSON.parse(localStorage.getItem(DRAW_KEY))); } catch { /* none */ }
+  S.draw = { items, tool: null, sel: null, placing: null, drag: null, undo: [], hidden: false };
+  $("drawbar").hidden = false; drawBar();
+  $("drawbar").onclick = (e) => { const b = e.target.closest("[data-dtool]"); if (b) { e.stopPropagation(); drawAction(b.dataset.dtool); } };
+  chart.subscribeCrosshairMove(() => scheduleDraw());
+  const wrap = $("chartwrap");
+  const at = (e) => { const r = $("chart").getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const own = (e) => e.target.closest("#drawbar, #drawsel, #chartnav, #navlatest");
+  $("drawsel").onclick = (e) => { if (e.target.closest("[data-dsel=del]")) { e.stopPropagation(); drawAction("@del"); } };
+  const point = (M, q) => ({ x: q.x, t: M.T(q.x), p: M.P(q.y) });
+  const finishPlacing = () => {
+    const d = S.draw.placing.d;
+    S.draw.placing = null;
+    snapshot(); S.draw.items.push(d); S.draw.sel = d.id; S.draw.tool = null; saveDrawings(); drawBar(); scheduleDraw();
+  };
+  wrap.addEventListener("mousedown", (e) => {
+    if (e.button !== 0 || own(e) || S.draw.hidden) return;
+    const M = drawMap(), q = at(e);
+    if (!M || q.x < 0 || q.y < 0 || q.x > M.W || q.y > M.H) return;
+    const pt = point(M, q);
+    if (pt.t === null || pt.p === null) return;
+    if (S.draw.placing) { e.stopPropagation(); e.preventDefault(); S.draw.placing.d.pts[1] = { t: pt.t, p: pt.p }; finishPlacing(); return; }
+    if (S.draw.tool) {
+      e.stopPropagation(); e.preventDefault();
+      const tool = Draw.tool(S.draw.tool), d = Draw.create(tool.id, pt, pt);
+      if (tool.points === 1) {
+        if (tool.id === "text") { const s = prompt("Note text"); if (!s) return; d.text = s; }
+        S.draw.placing = { d }; finishPlacing(); return;
+      }
+      S.draw.placing = { d, start: q, moved: false };
+      scheduleDraw(); return;
+    }
+    const sel = S.draw.items.find((d) => d.id === S.draw.sel);
+    let hit = sel ? Draw.hit(sel, M, q.x, q.y, true) : null, target = hit ? sel : null;
+    if (!hit) for (const d of [...S.draw.items].reverse()) { const h = Draw.hit(d, M, q.x, q.y); if (h) { hit = h; target = d; break; } }
+    if (hit) {
+      e.stopPropagation(); e.preventDefault();
+      if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();  // Delete must reach the page
+      select(target.id);
+      S.draw.drag = { id: target.id, orig: JSON.parse(JSON.stringify(target)), part: hit, start: { x: q.x, p: pt.p }, before: JSON.stringify(S.draw.items), moved: false };
+      scheduleDraw();
+    } else if (S.draw.sel) select(null);
+  }, true);
+  // right-click on a drawing: select it and show its Delete button instead of the browser menu
+  wrap.addEventListener("contextmenu", (e) => {
+    if (own(e) || S.draw.hidden || S.draw.tool) return;
+    const M = drawMap(), q = at(e);
+    const d = M && [...S.draw.items].reverse().find((x) => Draw.hit(x, M, q.x, q.y, x.id === S.draw.sel));
+    if (!d) return;
+    e.preventDefault(); e.stopPropagation();
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    select(d.id);
+  }, true);
+  window.addEventListener("mousemove", (e) => {
+    if (!S.draw || (!S.draw.placing && !S.draw.drag)) return;
+    const M = drawMap(); if (!M) return;
+    const q = at(e), pt = point(M, q);
+    if (pt.t === null || pt.p === null) return;
+    if (S.draw.placing) {
+      S.draw.placing.d.pts[1] = { t: pt.t, p: pt.p };
+      const d = S.draw.placing.d;
+      if (d.tool === "long" || d.tool === "short") d.stop = Draw.defaultStop(d.tool, d.pts[0].p, d.pts[1].p);
+      if (S.draw.placing.start && Math.hypot(q.x - S.draw.placing.start.x, q.y - S.draw.placing.start.y) > 4) S.draw.placing.moved = true;
+    } else if (S.draw.drag) {
+      const g = S.draw.drag, i = S.draw.items.findIndex((d) => d.id === g.id);
+      if (i < 0) return;
+      S.draw.items[i] = Draw.moved(g.orig, g.part, g.start, pt, M);
+      g.moved = true;
+    }
+    scheduleDraw();
+  });
+  window.addEventListener("mouseup", () => {
+    if (!S.draw) return;
+    if (S.draw.placing && S.draw.placing.start && S.draw.placing.moved) finishPlacing();
+    else if (S.draw.placing && S.draw.placing.start) S.draw.placing.start = null;  // a click: the next click sets the second point
+    if (S.draw.drag) { if (S.draw.drag.moved) { S.draw.undo.push(S.draw.drag.before); saveDrawings(); } S.draw.drag = null; }
+  });
+  wrap.addEventListener("dblclick", (e) => {
+    const M = drawMap(), q = at(e), d = M && S.draw.items.find((x) => x.tool === "text" && Draw.hit(x, M, q.x, q.y));
+    if (!d) return;
+    e.stopPropagation();
+    const s = prompt("Note text", d.text);
+    if (s !== null) { snapshot(); d.text = s; saveDrawings(); scheduleDraw(); }
+  }, true);
+  document.addEventListener("keydown", (e) => {
+    if (!S.draw || e.target.closest("input, textarea, select")) return;
+    if (e.key === "Escape") { S.draw.placing = null; S.draw.tool = null; select(null); drawBar(); scheduleDraw(); }
+    else if ((e.key === "Delete" || e.key === "Backspace") && S.draw.sel) { e.preventDefault(); drawAction("@del"); }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); drawAction("@undo"); }
+  });
+  wrap.addEventListener("mousemove", (e) => {
+    if (S.draw.tool || S.draw.drag || S.draw.placing || own(e)) { wrap.style.cursor = S.draw.tool ? "crosshair" : ""; return; }
+    const M = drawMap(), q = at(e);
+    wrap.style.cursor = M && S.draw.items.some((d) => Draw.hit(d, M, q.x, q.y, d.id === S.draw.sel)) ? "move" : "";
+  });
+}
+
+// ---- chart navigation (chartnav.js): − / + / ≫ move the visible window only and ⟳ restores the default viewport
+// (fitContent, as when a day opens or Live starts) after redrawing the current state. None fetches, moves the replay
+// clock or changes a selection. Clicks within one frame build on the pending window, so rapid clicks never act on a
+// stale one.
+function initChartNav() {
+  if (!CN) return;  // a viewer started before chartnav.js existed does not serve it: the controls stay hidden
+  $("chartnav").hidden = false; $("navlatest").hidden = false;
+  const tsc = chart.timeScale();
+  let pending = null;
+  const apply = (fn) => {
+    const r = fn(pending || tsc.getVisibleLogicalRange(), S.drawn ? S.drawn.length : 0);
+    if (!r) return;
+    pending = r;
+    tsc.setVisibleLogicalRange(r);
+    requestAnimationFrame(() => (pending = null));
+  };
+  $("navout").onclick = () => apply((r, n) => ChartNav.zoom(r, n, -1));
+  $("navin").onclick = () => apply((r, n) => ChartNav.zoom(r, n, 1));
+  $("navlatest").onclick = () => apply(ChartNav.latest);
+  $("navreset").onclick = () => {
+    pending = null;
+    if (!S.day) return;
+    render();
+    tsc.fitContent();
+  };
+}
+
+// ---- ez-0.1 entry / exit zones (entryzones.js): FVG / OB of the entry and exit timeframes, listed with the structure
+// events, each with its closed-candle rejections (close outside the zone) and their trade levels in price points. A row
+// shows only once its market instant and known_ms are at or before the clock. Display only — no orders.
+const EZOK = typeof EZ !== "undefined";
+
+function ezPayload() {
+  if (!S.day) return null;
+  return S.day.entryzones || null;
+}
+
+function ezClock() {
+  const p = ezPayload();
+  return S.mode === "live" && p && p.as_of_ms ? Math.max(S.asOf, Math.floor(p.as_of_ms / 1000)) : S.asOf;
+}
+
+function ezItems(tf) {
+  if (!EZOK || !S.exec || !(S.exec.zones || []).length) return [];
+  return EZ.items(ezPayload(), tf, ezClock(), S.exec.zones);
+}
+
+async function loadEntryZones(d) {
+  if (!EZOK) return;
+  let x;
+  try { x = await (await fetch(`/api/entryzones?date=${d}`)).json(); } catch { x = { status: "error", error: "the viewer server did not answer" }; }
+  if (!S.day || S.day.date !== d || S.mode === "live") return;
+  S.day.entryzones = x.error && !x.status ? { status: "error", error: x.error } : x;
+  render();
+}
+
+function ezLine(it, tf) {
+  const z = it.z, hm = (ms) => fmt(ms / 1000).slice(11, 16), n = (v) => (+v).toFixed(DP);
+  const ended = EZ.ENDED.includes(it.state), sel = z.key === S.ezSel;
+  const move = it.move ? ` <span class="ezmove" title="created by the move that confirmed this ${esc(it.move)}">${esc(it.move)} move</span>` : "";
+  const st = ` <span class="ezst">${esc(it.state.replaceAll("_", " ").toLowerCase())}</span>`;
+  const attrs = `data-tf="${tf}" data-at="${it.at_ms / 1000}" data-ez="${esc(z.key)}"`;
+  const name = `<span class="ezv ${z.side}">${EZ.tag(z)}</span>`;
+  if (it.type === "rejected") {
+    const [, , side, entry, stop, risk] = it.entry;
+    return `<div class="exev pick ezrej${sel ? " ezsel" : ""}" ${attrs} title="closed ${tf} candle traded into the zone and closed outside it on the ${side} side">` +
+      `<small>${hm(it.at_ms)}</small> ✓ rejected ${name} <small>close ${n(entry)} · stop ${n(stop)} · risk ${n(risk)} pts · ${side === "long" ? "▲ long" : "▼ short"}</small>${move}${chainBadge(z, it.entry, tf)}</div>`;
+  }
+  if (it.type === "touch") return `<div class="exev pick${ended ? " ezended" : ""}${sel ? " ezsel" : ""}" ${attrs}><small>${hm(it.at_ms)}</small> touched ${name} <small>${n(z.bottom)}–${n(z.top)}</small>${move}</div>`;
+  return `<div class="exev pick${ended ? " ezended" : ""}${sel ? " ezsel" : ""}" ${attrs}><small>${hm(it.at_ms)}</small> ${name} <small>${n(z.bottom)}–${n(z.top)}</small>${move}${st}</div>`;
+}
+
+function ezNote(tf) {
+  if (!EZOK || !S.exec || !(S.exec.zones || []).length) return "";
+  const p = ezPayload();
+  if (!p) return `<small class="verif stale">${EZ.VERSION}: loading…</small>`;
+  if (p.status === "ready") return `<small class="verif">${EZ.VERSION} ${tf} zones · ${esc(p.source)}${p.seconds !== null && p.seconds !== undefined ? ` · ${p.seconds} s` : ""}</small>`;
+  if (p.status === "sealed") return `<small class="verif stale">${esc(p.reason)}</small>`;
+  if (p.status === "pending") return `<small class="verif stale">${EZ.VERSION}: computing…</small>`;
+  return `<small class="verif stale">${EZ.VERSION} unavailable: ${esc(p.error || p.reason || p.status)}</small>`;
+}
+
+// The selected zone: bounds, state, every visible rejection with entry / stop / risk, and how the levels are made.
+function ezDetail() {
+  if (!EZOK || !S.ezSel) return "";
+  const p = ezPayload();
+  if (!p || p.status !== "ready") return "";
+  const t = ezClock(), z = Object.values(p.zones).flat().find((r) => r.key === S.ezSel);
+  if (!z || !EZ.visible(z, t) || !(S.exec.zones || []).includes(z.kind.toUpperCase())) return "";
+  const rows = p.zones[z.tf], move = EZ.moveLabel(z, rows, t), n = (v) => (+v).toFixed(DP);
+  const tt = (ms) => fmt(ms / 1000).slice(5, 16), ents = EZ.entries(z, t);
+  return `<div class="mtfgroup">Selected ${z.tf} ${EZ.tag(z)} · ${EZ.VERSION}</div><table>` +
+    `<tr><td>bounds</td><td>${n(z.bottom)} – ${n(z.top)} (height ${(+z.top - +z.bottom).toFixed(DP)})</td></tr>` +
+    `<tr><td>state</td><td>${esc(EZ.state(z, t).replaceAll("_", " ").toLowerCase())}</td></tr>` +
+    `<tr><td>confirmed</td><td>${tt(z.confirmed_ms)} IST${z.known_ms !== z.confirmed_ms ? ` · known ${tt(z.known_ms).slice(6)}` : ""}</td></tr>` +
+    `<tr><td>structure move</td><td>${move ? `${esc(move)} (the zone was created by the move that confirmed it)` : "not linked to a confirmed break"}</td></tr>` +
+    `<tr><td>rejections</td><td>${ents.length ? ents.map((x) => `${tt(x[0])} · ${x[2] === "long" ? "▲ long" : "▼ short"} · entry ${n(x[3])} · stop ${n(x[4])} · risk ${n(x[5])} pts`).join("<br>")
+      : "none yet"}</td></tr></table>` + chainChecklist(z, ents[ents.length - 1], z.tf) +
+    `<div class="note">Rejection: ${esc(p.rule)}. Entry reference = that close; stop = zone far edge ${z.side === "bull" ? "−" : "+"} ${esc(p.stop_buffer)} points. ` +
+    `Price points from this feed (CoinDCX); a broker's prices may differ, so use the risk distance from your own fill. Display only — no orders.</div>`;
+}
+
+function ezLines() {
+  if (!EZOK || !S.ezSel) return;
+  const p = ezPayload();
+  if (!p || p.status !== "ready") return;
+  const t = ezClock(), z = Object.values(p.zones).flat().find((r) => r.key === S.ezSel);
+  if (!z || !EZ.visible(z, t) || !(S.exec.zones || []).includes(z.kind.toUpperCase())) return;
+  const color = z.side === "bull" ? "#38bdf8" : "#f472b6", style = z.kind === "fvg" ? 2 : 0;
+  const line = (price, c, title, st = 0, w = 1) => S.lines.push(candles.createPriceLine({ price: +price, color: c, lineWidth: w,
+    lineStyle: st, axisLabelVisible: true, title }));
+  line(z.top, color, `EZ ${z.tf} ${EZ.tag(z)}`, style);
+  line(z.bottom, color, "", style);
+  const ents = EZ.entries(z, t), x = ents[ents.length - 1];
+  if (x) { line(x[3], "#fde047", `EZ entry ${x[2]}`, 0, 2); line(x[4], "#f43f5e", `EZ stop (${p.stop_buffer} beyond)`, 2, 2); }
+}
+
+// On the entry / exit timeframe's chart. Trading view: only setups where every Stage A step passes (stagea-0.2), on the
+// entry timeframe. Analysis view: per zone created by a structure move, its ez-0.2 valid rejections ("✓ Rejection") and
+// its first ez-0.1 rejection ("R1"); later ones are collapsed into the hover (all are shown for the selected zone).
+function ezMarkers(barAt, trading = false) {
+  if (!EZOK || !S.exec || ![S.exec.entry, S.exec.exit].includes(S.tf)) return [];
+  const out = [], n2 = (v) => (+v).toFixed(DP);
+  for (const it of ezItems(S.tf)) {
+    const sel = it.z.key === S.ezSel, up = it.z.side === "bull";
+    if (trading) {
+      if (S.tf !== S.exec.entry || it.type !== "rejected") continue;
+      const c = chainFor(it.z, it.entry, S.tf);
+      const b = c && c.pass ? barAt(it.at_ms / 1000) : null;
+      if (!b) continue;
+      const [, , side, entry, stop, risk] = it.entry;
+      out.push({ time: b.t + IST, position: up ? "belowBar" : "aboveBar", color: "#fde047", shape: up ? "arrowUp" : "arrowDown",
+        text: side === "long" ? "Setup ▲" : "Setup ▼",
+        tip: `Stage A setup (${c.version}): ${c.steps[4].reason} · entry ${n2(entry)} · stop ${n2(stop)} · risk ${n2(risk)} pts` });
+      continue;
+    }
+    if (it.type === "touch" || !(sel || it.move)) continue;
+    const b = barAt(it.at_ms / 1000);
+    if (!b) continue;
+    if (it.type === "zone") {
+      if (sel) out.push({ time: b.t + IST, position: "inBar", color: "#fde047", shape: "circle", text: "Valid from here",
+        tip: `${EZ.tag(it.z)} ${it.z.tf}: the zone became valid (confirmed) on this candle` });
+      continue;
+    }
+    const q = it.entry[7], valid = !!q && q[0] === "VALID", n = it.entry[6];
+    if (!sel && !valid && n !== 1) continue;
+    const all = EZ.entries(it.z, ezClock()).length;
+    out.push({ time: b.t + IST, position: up ? "belowBar" : "aboveBar", color: valid ? "#fde047" : "#94a3b8", shape: "square",
+      text: valid ? "✓ Rejection" : `R${n}`,
+      tip: `${it.z.tf} ${EZ.tag(it.z)} ${n2(it.z.bottom)}–${n2(it.z.top)}: ${valid ? "valid rejection (ez-0.2)" : `close-outside ${n} of ${all} (ez-0.1, not a valid rejection)`}` +
+        ` — ${CH ? Chain.qualityReason(q) : ""}` });
+  }
+  return out;
+}
+
+// ---- Trader decision view (tradeview.js; 32_TRADER_DECISION_VIEW.md). Trading view (default): the Stage A entry zones
+// as boxes from the candle that made them, liquidity near price, valid setups only, and one decision with its levels.
+// Analysis view: every fact, zones as named boxes, merged markers. Hover any box, line or marker for what it is.
+// Display only — nothing here detects, decides for the trader or places an order.
+function liqTip(f, st, label) {
+  const what = f.kind === "liq.pdh" ? "previous-day high: buy-side liquidity" : f.kind === "liq.pdl" ? "previous-day low: sell-side liquidity"
+    : f.kind === "liq.pool" ? `equal ${f.side === "buy_side" ? "highs" : "lows"} pool: ${f.side === "buy_side" ? "buy" : "sell"}-side liquidity`
+    : `${f.side === "buy_side" ? "buy-side liquidity above (stops of shorts)" : "sell-side liquidity below (stops of longs)"}`;
+  return `${label} ${(+f.price).toFixed(DP)}: ${what} · ${st} · confirmed ${fmt(ts(f.confirmed_at)).slice(11, 16)} IST`;
+}
+
+function liqLevels() {
+  return S.day.facts.filter((f) => !isZone(f) && stateAt(f, S.asOf) === "active").map((f) => ({ price: f.price,
+    side: f.kind === "liq.pdh" ? "buy_side" : f.kind === "liq.pdl" ? "sell_side" : f.side, label: MT ? MTF.factTag(f) : f.kind }));
+}
+
+// Stage A entry zones at the clock (doc 32 §3): entry-timeframe FVG / OB, active, near price, whose first four chain
+// steps pass now; the newest stagea-0.2 setup of the day; and, when there is no entry zone, the furthest step reached.
+function tvState() {
+  S.tvZones = []; S.tvWhy = null; S.tvSetup = null; S.tvFresh = false;
+  if (!CH || !MT || !EZOK || !S.exec || !S.bias || !S.liq) return;
+  const p = ezPayload();
+  if (!p || p.status !== "ready") return;
+  const tf = S.exec.entry, t = ezClock(), T = t * 1000;
+  const rows = (p.zones[tf] || []).filter((z) => EZ.visible(z, t));
+  chainState();
+  const bias = biasAt(t);
+  let best = null;
+  for (const z of rows) {
+    const st = EZ.state(z, t);
+    if (EZ.ENDED.includes(st) || st === "FULLY_MITIGATED" || !TV.near(+z.bottom, +z.top, S.ref, S.atr15)) continue;
+    const c = Chain.evaluate(z, TV.probe(z, T), rows, bias, S.liq, S.chainCands, CHAIN_RULE);
+    if (TV.isEntryZone(c)) { S.tvZones.push({ z, c, ob: Chain.moveOb(z, rows, T) }); continue; }
+    const i = c.steps.findIndex((x) => !x.pass);
+    if (!best || i > best.i) best = { i, step: c.steps[i].step, reason: c.steps[i].reason };
+  }
+  S.tvZones.sort((a, b) => Math.abs((+a.z.top + +a.z.bottom) / 2 - S.ref) - Math.abs((+b.z.top + +b.z.bottom) / 2 - S.ref));
+  S.tvWhy = best || (bias.direction === "WAIT" ? { step: "bias", reason: bias.reason }
+    : { step: "zone", reason: `no active ${tf} FVG / OB near price` });
+  for (const it of EZ.items(p, tf, t, EZ.KINDS)) {  // newest first
+    if (it.type !== "rejected" || it.at_ms < S.day.start * 1000) continue;
+    const c = chainFor(it.z, it.entry, tf);
+    if (c && c.pass) { S.tvSetup = { it, c }; break; }
+  }
+  const eb = bars(tf);
+  S.tvFresh = !!S.tvSetup && eb.length > 0 && S.tvSetup.it.at_ms / 1000 >= eb[eb.length - 1].ct;
+}
+
+// The newest setup's entry, stop and next-liquidity target, unless a zone is selected (ezLines draws that one).
+function tvLines() {
+  if (!S.tvSetup || S.ezSel) return;
+  const [, , side, entry, stop] = S.tvSetup.it.entry, tg = TV.target(side, entry, liqLevels());
+  const line = (price, color, title, style = 0) => S.lines.push(candles.createPriceLine({ price: +price, color, lineWidth: 2,
+    lineStyle: style, axisLabelVisible: true, title }));
+  line(entry, "#fde047", `Entry ${side}`);
+  line(stop, "#f43f5e", "Stop", 2);
+  if (tg) line(tg.price, "#22c55e", `Target · ${tg.label}`, 1);
+  S.lineTips.push({ price: +entry, tip: `Entry reference: the setup candle's close ${(+entry).toFixed(DP)}` },
+    { price: +stop, tip: `Stop: beyond the zone's far edge ${(+stop).toFixed(DP)}` });
+  if (tg) S.lineTips.push({ price: +tg.price, tip: `First target: the next opposite-side liquidity, ${tg.label} ${(+tg.price).toFixed(DP)}` });
+}
+
+// Trading view markers: the structure break that created each entry zone.
+function tvMarkers(barAt) {
+  const out = [];
+  for (const { z, ob } of S.tvZones || []) {
+    if (!ob || ob.tf !== S.tf) continue;
+    const b = barAt(ob.confirmed_ms / 1000);
+    if (!b) continue;
+    const up = ob.side === "bull", lab = (ob.attributes || {}).break_label || "break";
+    out.push({ time: b.t + IST, position: up ? "belowBar" : "aboveBar", color: up ? "#34d399" : "#fb7185", shape: up ? "arrowUp" : "arrowDown",
+      text: `${lab} ${up ? "▲" : "▼"}`, tip: `${lab} ${up ? "up" : "down"}: the structure break that created the ${EZ.tag(z)} entry zone` });
+  }
+  return out;
+}
+
+function tvBox(ctx, X, right, paneW, o) {
+  let a = X(o.start / 1000);
+  const b = o.end !== null ? X(o.end / 1000) : right;
+  const yTop = candles.priceToCoordinate(+o.top), yBot = candles.priceToCoordinate(+o.bottom);
+  if (yTop === null || yBot === null || a === null || b === null || b < 0 || a > paneW) return;
+  const x = a, w = Math.max(b - a, 2), y = Math.min(yTop, yBot), h = Math.max(Math.abs(yBot - yTop), 2);
+  ctx.fillStyle = `rgba(${o.rgb},${o.alpha})`; ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = `rgba(${o.rgb},${o.hl ? 1 : 0.8})`; ctx.lineWidth = o.hl ? 2 : 1;
+  ctx.setLineDash(o.dash ? [4, 3] : []);
+  ctx.strokeRect(Math.round(x) + 0.5, Math.round(y) + 0.5, Math.round(w), Math.round(h));
+  ctx.setLineDash([]);
+  if (o.valid_ms !== null) {  // ▾ where the zone became valid (no look-ahead: the box is drawn back to its origin)
+    const vx = X(o.valid_ms / 1000);
+    if (vx !== null) { ctx.fillStyle = `rgba(${o.rgb},1)`; ctx.beginPath(); ctx.moveTo(vx - 4, y - 6); ctx.lineTo(vx + 4, y - 6); ctx.lineTo(vx, y - 1); ctx.fill(); }
+  }
+  if (o.origin) {  // the candle that made it (FVG middle candle / OB candle), when its timeframe is on the chart
+    const bar = (S.day.bars[S.tf] || []).find((k) => k.t * 1000 === o.origin);
+    const bx = bar ? X(bar.t) : null, bw = bar ? X(bar.t + tfSeconds(S.tf)) : null;
+    const yh = bar ? candles.priceToCoordinate(+bar.h) : null, yl = bar ? candles.priceToCoordinate(+bar.l) : null;
+    if (bx !== null && bw !== null && yh !== null && yl !== null) {
+      ctx.strokeStyle = `rgba(${o.rgb},0.9)`; ctx.setLineDash([2, 2]); ctx.strokeRect(bx + 0.5, yh - 2.5, Math.max(bw - bx, 3), yl - yh + 5); ctx.setLineDash([]);
+    }
+  }
+  ctx.fillStyle = `rgba(${o.rgb},1)`;
+  if (w > ctx.measureText(o.label).width + 6) ctx.fillText(o.label, x + 3, h >= 11 ? y + 2 : y - 11);
+  S.hoverBoxes.push({ x, y, w, h, tip: o.tip });
+}
+
+function drawTvBoxes(ctx, X, right, paneW) {
+  const hm = (ms) => fmt(ms / 1000).slice(11, 16), trading = S.view === "trading";
+  if (trading) {
+    for (const { z, ob } of S.tvZones || []) {
+      const lf = TV.life(z, EZ.events(z, ezClock()), tfSeconds(z.tf)), st = EZ.state(z, ezClock()).replaceAll("_", " ").toLowerCase();
+      const n = EZ.entries(z, ezClock()).length;
+      tvBox(ctx, X, right, paneW, { start: lf.start, end: lf.end, top: z.top, bottom: z.bottom, rgb: TV.RGB[z.side],
+        alpha: st === "active" ? 0.16 : 0.1, dash: z.kind === "fvg", hl: z.key === S.ezSel || z.key === S.tvHl, valid_ms: lf.valid_ms,
+        origin: z.tf === S.tf ? lf.origin : null, label: `Entry zone · ${TV.zoneLabel(z, DP, hm)} · ${st}`,
+        tip: `Stage A entry zone: ${TV.zoneLabel(z, DP, hm)} (formed ${hm(z.formed_ms)}, valid from ${hm(z.confirmed_ms)} IST) · ${st}` +
+          `${n ? ` · price closed outside it ${n}×` : ""} · created by ${ob ? `${(ob.attributes || {}).break_label || "a break"} ${ob.tf} ${hm(ob.confirmed_ms)}` : "a structure break"}` +
+          ` · waiting for a valid rejection candle` });
+    }
+    const su = S.tvSetup;  // the zone that delivered the newest setup (no longer waiting once rejected)
+    if (su && !(S.tvZones || []).some(({ z }) => z.key === su.it.z.key)) {
+      const z = su.it.z, lf = TV.life(z, EZ.events(z, ezClock()), tfSeconds(z.tf));
+      tvBox(ctx, X, right, paneW, { start: lf.start, end: lf.end, top: z.top, bottom: z.bottom, rgb: TV.RGB[z.side], alpha: 0.2,
+        dash: z.kind === "fvg", hl: true, valid_ms: lf.valid_ms, origin: z.tf === S.tf ? lf.origin : null,
+        label: `Setup zone · ${TV.zoneLabel(z, DP, hm)}`,
+        tip: `The zone of the setup at ${hm(su.it.at_ms)} IST: ${TV.zoneLabel(z, DP, hm)} (valid from ${hm(z.confirmed_ms)} IST) · ${su.c.steps[4].reason}` });
+    }
+    return;
+  }
+  for (const { f, st } of S.factBoxes || []) {  // lq-0.5 FVG / OB facts, named
+    const end = f.events.find((e) => ["invalid", "mitigated", "expired", "gap"].includes(e.kind) && ts(e.at) <= S.asOf);
+    const tfs = tfSeconds(f.tf), formed = ts(f.formed_at) * 1000;
+    const label = `${MT ? MTF.factTag(f) : f.kind} ${(+f.attributes.bottom).toFixed(DP)}–${(+f.attributes.top).toFixed(DP)} · ${st}`;
+    tvBox(ctx, X, right, paneW, { start: f.kind === "fvg" ? formed - tfs * 1000 : formed, end: end ? ts(end.at) * 1000 : null,
+      top: f.attributes.top, bottom: f.attributes.bottom, rgb: st === "active" || st === "touched" ? TV.RGB[f.side] : TV.RGB.spent,
+      alpha: st === "active" ? 0.12 : 0.06, dash: f.kind === "fvg", hl: f.id === S.sel, valid_ms: ts(f.confirmed_at) * 1000,
+      origin: f.tf === S.tf ? formed : null, label,
+      tip: `${label} · lq-0.5 ${f.kind === "fvg" ? "fair value gap" : "order block"} (formed ${hm(formed)}, confirmed ${hm(ts(f.confirmed_at) * 1000)} IST)` });
+  }
+  const p = ezPayload();
+  if (!EZOK || !S.exec || !p || p.status !== "ready" || ![S.exec.entry, S.exec.exit].includes(S.tf)) return;
+  const t = ezClock();
+  for (const z of (p.zones[S.tf] || []).filter((r) => EZ.visible(r, t) && (S.exec.zones || []).includes(r.kind.toUpperCase()))) {
+    const st = EZ.state(z, t);
+    if ((EZ.ENDED.includes(st) || st === "FULLY_MITIGATED") && z.key !== S.ezSel) continue;
+    if (!TV.near(+z.bottom, +z.top, S.ref, S.atr15) && z.key !== S.ezSel) continue;
+    const lf = TV.life(z, EZ.events(z, t), tfSeconds(z.tf)), n = EZ.entries(z, t).length;
+    tvBox(ctx, X, right, paneW, { start: lf.start, end: lf.end, top: z.top, bottom: z.bottom, rgb: TV.RGB[z.side], alpha: 0.07,
+      dash: z.kind === "fvg", hl: z.key === S.ezSel || z.key === S.tvHl, valid_ms: lf.valid_ms, origin: lf.origin,
+      label: `${TV.zoneLabel(z, DP, hm)} · ${st.replaceAll("_", " ").toLowerCase()}`,
+      tip: `ez-0.1 ${TV.zoneLabel(z, DP, hm)} · ${st.replaceAll("_", " ").toLowerCase()}${n ? ` · closed outside ${n}×` : ""}` });
+  }
+}
+
+// The decision card and the "On this chart" list (side panel, both views).
+function renderTrade() {
+  const el = $("tvout");
+  if (!el) return;
+  if (!TVOK) { el.innerHTML = '<div class="note">Trading view unavailable: restart the viewer to serve tradeview.js.</div>'; return; }
+  document.querySelectorAll("#viewsw [data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === S.view));
+  if (S.view !== "trading") tvState();  // the card is the same in both views
+  const tf = S.exec ? S.exec.entry : "—", n2 = (v) => (+v).toFixed(DP), hm = (ms) => fmt(ms / 1000).slice(11, 16);
+  const p = ezPayload();
+  if (!S.exec || !p || p.status !== "ready") {
+    el.innerHTML = `<div class="tvcard NONE"><div class="t">Decision unavailable</div><small>${p && p.status === "sealed" ? esc(p.reason) : "FVG / OB zones not loaded for this day yet."}</small></div>`;
+    return;
+  }
+  const d = TV.decision({ setup: S.tvSetup, fresh: S.tvFresh, zones: S.tvZones.map((x) => x.z), why: S.tvWhy, tf });
+  let body = "";
+  if (S.tvSetup) {
+    const [, , side, entry, stop, risk] = S.tvSetup.it.entry, tg = TV.target(side, entry, liqLevels());
+    const r = tg ? Math.abs(+tg.price - +entry) / +risk : null;
+    body += `<table class="tvlev"><tr><td>${d.state === "ENTER" ? "Setup" : "Last setup"}</td><td>${hm(S.tvSetup.it.at_ms)} IST · ${EZ.tag(S.tvSetup.it.z)} ${S.tvSetup.it.z.tf}</td></tr>` +
+      `<tr><td>Entry</td><td>${n2(entry)} <small>(setup close)</small></td></tr><tr><td>Stop</td><td>${n2(stop)} <small>risk ${n2(risk)} pts</small></td></tr>` +
+      `<tr><td>Target</td><td>${tg ? `${n2(tg.price)} <small>${esc(tg.label)} · ${r.toFixed(1)} R</small>` : "<small>no opposite-side liquidity beyond the entry</small>"}</td></tr></table>` +
+      `<table class="chainsteps">${S.tvSetup.c.steps.map((x) => `<tr><td class="ok">✓ ${x.step.replace("_", " ")}</td><td>${esc(x.reason)}</td></tr>`).join("")}</table>`;
+  }
+  if (S.tvZones.length) {
+    body += `<div class="mtfgroup">Entry zones (${tf}) · waiting for a valid rejection</div>` + S.tvZones.map(({ z, c }) =>
+      `<div class="tvzone pick${z.key === S.ezSel ? " sel" : ""}" data-tvz="${esc(z.key)}"><span class="ezv ${z.side}">${EZ.tag(z)}</span> ` +
+      `${n2(z.bottom)}–${n2(z.top)} <small>formed ${hm(z.formed_ms)} · ${esc(c.steps[3].reason)}</small></div>`).join("");
+  }
+  const lines = (S.lineTips || []).length, marks = S.markTips ? S.markTips.size : 0;
+  el.innerHTML = `<div class="tvcard ${d.state}"><div class="t">${esc(d.title)}</div><small>${esc(d.note)}</small></div>` + body +
+    `<div class="mtfgroup">On this chart</div><div class="tvlegend">` +
+    `<div><i class="sw" style="background:rgba(${TV.RGB.bull},.5)"></i> bullish zone <i class="sw" style="background:rgba(${TV.RGB.bear},.5)"></i> bearish zone ` +
+    `<small>(dashed = FVG, solid = OB; ▾ = became valid; dotted outline = the candle that made it)</small></div>` +
+    `<div><i class="sw" style="background:#fb923c"></i> buy-side <i class="sw" style="background:#2dd4bf"></i> sell-side <i class="sw" style="background:#c084fc"></i> previous day ` +
+    `<small>liquidity · ${lines} line${lines === 1 ? "" : "s"}</small></div>` +
+    `<div><small>${S.view === "trading" ? `${S.tvZones.length} entry zone${S.tvZones.length === 1 ? "" : "s"} · ${marks} marker${marks === 1 ? "" : "s"} · objects beyond 3 × ATR(15M) of price hidden` : `${marks} marker${marks === 1 ? "" : "s"} (same candle merged)`}. Hover anything on the chart for what it is.</small></div></div>` +
+    `<small class="mtfnote">Stage A ${Chain.VERSIONS[CHAIN_RULE]} with the bias and liquidity settings of the panels below; each step reads only what was known at its time. A description of recorded conditions, not a forecast or an order.</small>`;
+  el.onclick = (e) => { const r = e.target.closest("[data-tvz]"); if (r) { S.ezSel = S.ezSel === r.dataset.tvz ? null : r.dataset.tvz; render(); } };
+  el.onmouseover = (e) => { const r = e.target.closest("[data-tvz]"); const k = r ? r.dataset.tvz : null; if (k !== S.tvHl) { S.tvHl = k; scheduleSessions(); } };
+}
+
+function initTradeView() {
+  const sw = $("viewsw");
+  if (!TVOK || !sw) return;
+  sw.hidden = false;
+  sw.onclick = (e) => {
+    const b = e.target.closest("[data-view]");
+    if (!b) return;
+    S.view = TV.view(b.dataset.view);
+    try { localStorage.setItem(VIEW_KEY, S.view); } catch { /* per-viewer only */ }
+    render();
+  };
+  chart.subscribeCrosshairMove((param) => {
+    const tip = $("tvtip");
+    if (!tip) return;
+    if (!param.point) { tip.hidden = true; return; }
+    const lines = (S.lineTips || []).map((l) => ({ y: candles.priceToCoordinate(l.price), tip: l.tip })).filter((l) => l.y !== null);
+    let tips = TV.hit(S.hoverBoxes || [], lines, param.point.x, param.point.y);
+    if (param.hoveredObjectId && S.markTips && S.markTips.has(param.hoveredObjectId)) tips = [...S.markTips.get(param.hoveredObjectId), ...tips];
+    if (!tips.length) { tip.hidden = true; return; }
+    tip.innerHTML = tips.slice(0, 6).map((t) => `<div>${esc(t)}</div>`).join("");
+    tip.hidden = false;
+    const W = $("chart").clientWidth;
+    tip.style.left = `${Math.max(4, Math.min(param.point.x + 14, W - tip.offsetWidth - 4))}px`;
+    tip.style.top = `${param.point.y + 16}px`;
+  });
+}
+
+// ---- zone-0.1 overlay (zones01.js): its own layer, drawn as boxes under the candles and listed in its own panel. A
+// zone or event appears only once its market instant and its known_at are at or before the replay time; the state is
+// projected from the visible events only. The lq-0.5 POI lines (fvg / ob facts) are unchanged and stay a separate
+// layer; a zone with an lq-0.5 twin (same anchor) is marked as such, never merged. The chart drawing is off until
+// the owner turns it on (the layer has not had its visual review); the panel always lists the zones.
+const Z01_KEY = "sentinel.zones01";
+const Z01_DEFAULT = { on: false, tfs: ["15M", "1H"], ended: false, rejected: false, actionable: false };
+const SETUP_CLS = { ACTIONABLE: "bull", BLOCKED: "bear" };
+const SETUP_CODE_TEXT = { "ZONE.FULLY_MITIGATED": "the zone was fully mitigated before this rejection (kept on the chart for context; no new setup)",
+  "HTF.AGAINST": "the 4H/1H/15M alignment is against the trade", "HTF.UNKNOWN": "the 4H/1H/15M alignment is not known",
+  "NO_TARGET": "no active trade-side liquidity beyond the entry", "ATR.UNKNOWN": "ATR(5M) not available for the stop buffer",
+  "RISK.TARGET_TOO_CLOSE": "room below 10.00 points", "RISK.RR_TOO_LOW": "gross RR below 1.5", "RISK.STOP_TOO_TIGHT": "stop below 0.25 × ATR(15M)" };
+const setupVersion = () => ((zonePayload() || {}).setup || {}).version || "zsu";
+S.z01 = (() => { try { return { ...Z01_DEFAULT, ...JSON.parse(localStorage.getItem(Z01_KEY) || "{}") }; } catch { return { ...Z01_DEFAULT }; } })();
+const Z01_RGB = { bull: "56,189,248", bear: "244,114,182" };  // sky / pink: never the lq-0.5 green / red POI lines
+const Z01_FILL = { ACTIVE: 0.16, TOUCHED: 0.12, PARTIALLY_MITIGATED: 0.09, FULLY_MITIGATED: 0.05 };
+const zState = (st) => st.replaceAll("_", " ").toLowerCase();
+
+function zonePayload() {
+  if (!S.day) return null;
+  if (S.mode === "live" || S.day.source === "live") return S.day.zones01 || { status: "live_unavailable" };
+  return S.day.zones01 || { status: "unavailable" };
+}
+
+// Replay: the replay clock. Live: the zone evaluation instant when it is later than the newest close (rows of the
+// newest minute become knowable ~20 s after its close, at its settled fetch).
+function zoneClock() {
+  const p = zonePayload();
+  return S.mode === "live" && p && p.as_of_ms ? Math.max(S.asOf, Math.floor(p.as_of_ms / 1000)) : S.asOf;
+}
+
+function zoneRows(all = false) {
+  if (!ZO) return [];
+  return Z01.at(zonePayload(), zoneClock(), all ? { tfs: Z01.TFS, ended: true }
+    : { tfs: S.z01.tfs, ended: S.z01.ended, rejected: S.z01.rejected, actionable: S.z01.actionable });
+}
+
+function zoneMarkers(barAt) {
+  if (!ZO || !S.zSel) return [];
+  const r = zoneRows(true).find((x) => x.z.key === S.zSel);
+  if (!r) return [];
+  const out = [], up = r.z.side === "bear", color = `rgb(${Z01_RGB[r.z.side]})`;
+  const cb = barAt(r.z.confirmed_ms / 1000);
+  if (cb) out.push({ time: cb.t + IST, position: "inBar", color, shape: "circle", text: "Z" });
+  for (const e of r.evs) {
+    const b = barAt(e[1] / 1000);
+    if (b) out.push({ time: b.t + IST, position: up ? "aboveBar" : "belowBar", color, shape: up ? "arrowDown" : "arrowUp",
+      text: "Z" + Z01.EVENT_MARK[e[0]] });
+  }
+  for (const x of r.rej) {  // rej-0.1: on the bar containing the confirming 3M close
+    const b = barAt(x[0] / 1000);
+    if (b) out.push({ time: b.t + IST, position: up ? "aboveBar" : "belowBar", color: "#fde047", shape: "square", text: "ZR" });
+  }
+  return out;
+}
+
+function drawZones() {
+  const el = $("chart"), W = el.clientWidth, H = el.clientHeight, ctx = sizeCanvas($("zonebg"), W, H);
+  S.hoverBoxes = [];
+  if (!S.day || !S.drawn || !S.drawn.length || typeof Sessions === "undefined") return;
+  const tsc = chart.timeScale(), paneW = tsc.width(), paneH = H - tsc.height();
+  const tfSec = TFS.find(([n]) => n === S.tf)[1];
+  const X = (t) => Sessions.timeToX(t, S.drawn, tfSec, (i) => tsc.logicalToCoordinate(i));
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, paneW, paneH); ctx.clip();
+  ctx.font = "600 9px Inter, Segoe UI, sans-serif"; ctx.textBaseline = "top";
+  const right = X(S.asOf);
+  if (TVOK) drawTvBoxes(ctx, X, right, paneW);
+  if (!ZO || !S.z01.on) { ctx.restore(); return; }
+  for (const r of zoneRows()) {
+    const z = r.z, yTop = candles.priceToCoordinate(+z.top), yBot = candles.priceToCoordinate(+z.bottom);
+    const a = X(z.formed_ms / 1000), b = r.endMs !== null ? X(r.endMs / 1000) : right;
+    if (yTop === null || yBot === null || a === null || b === null || b < 0 || a > paneW) continue;
+    const rgb = r.ended ? "148,163,184" : Z01_RGB[z.side], sel = z.key === S.zSel;
+    const x = a, w = Math.max(b - a, 2), y = Math.min(yTop, yBot), h = Math.max(Math.abs(yBot - yTop), 1);
+    ctx.fillStyle = `rgba(${rgb},${r.ended ? 0.04 : Z01_FILL[r.state] || 0.1})`; ctx.fillRect(x, y, w, h);
+    if (r.paused) { ctx.fillStyle = hatch(ctx, "201,214,232"); ctx.fillRect(x, y, w, h); }
+    ctx.strokeStyle = `rgba(${rgb},${sel ? 1 : 0.75})`; ctx.lineWidth = sel ? 2 : 1;
+    ctx.setLineDash(z.kind === "fvg" ? [4, 3] : []);  // FVG dashed, OB solid
+    ctx.strokeRect(Math.round(x) + 0.5, Math.round(y) + 0.5, Math.round(w), Math.round(h));
+    ctx.setLineDash([]);
+    const label = `Z ${Z01.tag(z)} · ${zState(r.state)}${r.rej.length ? ` · rejected ×${r.rej.length}` : ""}${r.paused ? " · paused" : ""}`;
+    if (w > ctx.measureText(label).width + 6 && h >= 11) { ctx.fillStyle = `rgba(${rgb},1)`; ctx.fillText(label, x + 3, y + 2); }
+  }
+  ctx.restore();
+}
+
+// R5-X1 disclosure: minutes of this day that arrived after their deadline (a catch-up after a sleep or restart) and so
+// were never applied to zone-0.1 — counted only once they had arrived (known) by the clock.
+function lateNote(p) {
+  if (!p || p.status !== "ready" || !p.late) return "";
+  const T = zoneClock() * 1000, seen = p.late.in_day.filter(([m, k]) => m < T && k <= T);
+  if (!seen.length) return "";
+  const t = (ms) => fmt(ms / 1000).slice(5, 16);  // MM-DD HH:MM: a UTC day spans two IST dates
+  return `<div class="warn">${seen.length} 1M minute${seen.length > 1 ? "s" : ""} of this day (${t(seen[0][0])}–${t(seen[seen.length - 1][0])} IST) ` +
+    `arrived after their 60-open-minute deadline (a catch-up after a pause) and were not applied to zone-0.1: zones that ` +
+    `needed them end UNKNOWN. The lq-0.5 facts and the candles do include them.</div>`;
+}
+
+function zoneStatus(p) {
+  if (!p) return "";
+  if (p.status === "ready") return `${p.layer} · params ${p.params_hash} · ${p.source}` +
+    (S.mode === "live" ? ` · evaluated ${fmt(Math.floor(p.as_of_ms / 1000)).slice(11)}` : "") +
+    (p.rows_sha256 ? ` · rows ${p.rows_sha256.slice(0, 12)} = accepted G5 artifact` : "");
+  if (p.status === "sealed") return p.reason;
+  if (p.status === "pending") return "zone-0.1 is being computed by the viewer (about 40 s after start); the panel fills in when ready.";
+  if (p.status === "error") return `zone-0.1 unavailable: ${p.error}`;
+  if (p.status === "live_unavailable") return p.reason || "zone-0.1 is not served for live data by this viewer.";
+  return "zone-0.1 is not served by this viewer (restart it to load the overlay).";
+}
+
+function renderZones() {
+  if (!ZO) { $("z01status").textContent = "zone-0.1 overlay unavailable: restart the viewer to serve zones01.js."; return; }
+  const p = zonePayload();
+  const u = p && p.status === "ready" ? Z01.unresolved(p.holes, zoneClock()) : null;
+  $("z01status").innerHTML = esc(zoneStatus(p)) + (u ? `<div class="warn">1M minute ${esc(fmt(u.minute_ms / 1000).slice(11, 16))} IST has not ` +
+    `arrived: zones and events that depend on it are withheld until it arrives or its deadline ${esc(fmt(u.deadline_ms / 1000).slice(5, 16))} IST ` +
+    `(then UNKNOWN).</div>` : "") + lateNote(p);
+  const rows = zoneRows();
+  const ref = NB ? Nearby.refPrice(S.day, S.asOf) : null;
+  const px = ref ? ref.price : null;
+  const sorted = rows.map((r) => ({ ...r, d: Z01.distance(r.z, px) }))
+    .sort((a, b) => (a.d === null ? 0 : Math.abs(a.d)) - (b.d === null ? 0 : Math.abs(b.d)) || b.z.confirmed_ms - a.z.confirmed_ms);
+  const shown = sorted.slice(0, 14);
+  $("z01list").innerHTML = !p || p.status !== "ready" ? "" : shown.length ? `<table><tr><th>Zone</th><th>Bounds</th><th>Δ</th>` +
+    `<th>State</th><th>Rejection</th><th>Setup</th><th>Confirmed</th><th>Last event</th></tr>${shown.map((r) => {
+      const z = r.z, last = r.evs[r.evs.length - 1], tw = Z01.twin(z, S.day.facts);
+      const d = r.d === null ? "—" : r.d === 0 ? "inside" : r.d > 0 ? `▲ +${r.d.toFixed(DP)}` : `▼ −${(-r.d).toFixed(DP)}`;
+      return `<tr data-z="${esc(z.key)}" class="pick${z.key === S.zSel ? " sel" : ""}"><td class="${z.side}">${Z01.tag(z)}` +
+        `${tw ? ` <small title="The lq-0.5 POI layer has a ${esc(z.tf)} ${esc(z.kind)} with the same anchor (${esc(tw.id)})${tw.sameBounds ? ", same bounds" : ", different bounds"}; the two are separate definitions">≡ lq-0.5</small>` : ""}</td>` +
+        `<td>${(+z.bottom).toFixed(DP)}–${(+z.top).toFixed(DP)}</td><td>${d}</td>` +
+        `<td>${zState(r.state)}${r.paused ? ' <small title="The next 1M minute has not arrived; the lifecycle is paused until it arrives or its deadline">paused</small>' : ""}</td>` +
+        `<td>${r.rej.length ? `✓ ${fmt(r.rej[r.rej.length - 1][0] / 1000).slice(11, 16)}${r.rej.length > 1 ? ` ×${r.rej.length}` : ""}` : "—"}</td>` +
+        `<td class="${SETUP_CLS[r.setup.status] || ""}" title="${esc(r.setup.latest ? r.setup.latest.codes.join(" · ") || "every check passed" : "")}">` +
+        `${esc(r.setup.status.replaceAll("_", " ").toLowerCase())}</td>` +
+        `<td>${fmt(z.confirmed_ms / 1000).slice(5, 16)}</td><td>${last ? `${Z01.EVENT_TEXT[last[0]]} ${fmt(last[1] / 1000).slice(11, 16)}` : "—"}</td></tr>`;
+    }).join("")}</table>${sorted.length > shown.length ? `<div class="note">Nearest ${shown.length} of ${sorted.length} zones shown.</div>` : ""}`
+    : `<div class="note">No zone-0.1 zone of ${esc(S.z01.tfs.join(" / ") || "no timeframe")} is ${S.z01.ended ? "" : "live "}at this replay time.</div>`;
+  $("z01detail").innerHTML = zoneDetail();
+}
+
+function zoneDetail() {
+  if (!S.zSel) return "";
+  const all = zoneRows(true), r = all.find((x) => x.z.key === S.zSel);
+  if (!r) return `<div class="note">The selected zone is not visible at this replay time.</div>`;
+  const z = r.z, tw = Z01.twin(z, S.day.facts), ov = Z01.overlapsOf(z, all, zoneClock());
+  const t = (ms) => fmt(ms / 1000).slice(5, 16);
+  return `<table><tr><th colspan="2">${Z01.tag(z)} · ${z.kind === "fvg" ? "fair value gap" : "order block"} · ${Z01.VERSION}</th></tr>` +
+    `<tr><td>setup (${esc(setupVersion())})</td><td>${esc(r.setup.status.replaceAll("_", " ").toLowerCase())}</td></tr>` +
+    `<tr><td>state</td><td>${zState(r.state)}${r.paused ? ` · lifecycle paused: minute ${t(r.paused.minute_ms).slice(6)} not arrived (deadline ${t(r.paused.deadline_ms)})` : ""}</td></tr>` +
+    `<tr><td>bounds</td><td>${(+z.bottom).toFixed(DP)} – ${(+z.top).toFixed(DP)} (height ${(+z.top - +z.bottom).toFixed(DP)}, mid ${((+z.top + +z.bottom) / 2).toFixed(DP)})</td></tr>` +
+    `<tr><td>anchor candle opens</td><td>${t(z.formed_ms)} IST</td></tr>` +
+    `<tr><td>confirmed</td><td>${t(z.confirmed_ms)} IST${z.known_ms !== z.confirmed_ms ? ` · known ${t(z.known_ms)} IST (a minute arrived late)` : ""}</td></tr>` +
+    `<tr><td>expires</td><td>${t(z.expiry_ms)} IST (120 ${z.tf} session bars)</td></tr>` +
+    `<tr><td>events so far</td><td>${r.evs.length ? r.evs.map((e) => `${Z01.EVENT_TEXT[e[0]]} ${t(e[1])}${e[2] !== e[1] ? ` (known ${t(e[2]).slice(6)})` : ""}`).join("<br>") : "none yet"}</td></tr>` +
+    `<tr><td>rejections (${esc((zonePayload().rejection || {}).version || "rej-0.1")}, closed 3M)</td><td>${r.rej.length ? r.rej.map((x) =>
+      `${t(x[0])} · O ${(+x[2]).toFixed(DP)} H ${(+x[3]).toFixed(DP)} L ${(+x[4]).toFixed(DP)} C ${(+x[5]).toFixed(DP)}${x[1] !== x[0] ? ` (known ${t(x[1]).slice(6)})` : ""}`).join("<br>")
+      : "none yet (a closed 3M candle that trades into the zone and closes beyond its near edge in the zone's direction)"}</td></tr>` +
+    `<tr><td>overlaps (zone-0.1, live zones)</td><td>${ov.length ? ov.map(({ r: o, o: x }) => `${Z01.tag(o.z)} ${x.bottom.toFixed(DP)}–${x.top.toFixed(DP)} ` +
+      `(${(x.share_a * 100).toFixed(0)}% of this zone)`).join("<br>") : "none"}</td></tr>` +
+    `<tr><td>lq-0.5 POI layer</td><td>${tw ? `same anchor: ${esc(tw.id)} (${tw.sameBounds ? "same bounds" : `bounds ${(+tw.bottom).toFixed(DP)}–${(+tw.top).toFixed(DP)}`}); separate definition, not merged` : "no POI with this anchor"}</td></tr>` +
+    `<tr><td>key</td><td><small>${esc(z.key)}</small></td></tr></table>` + tradePrep(r);
+}
+
+// Trade preparation (zsu, experimental): the latest visible assessment's levels, costs and checks. Price points and R only (the
+// contract multiplier is unverified); the spread is unknown and shown as such; no order is ever placed from here.
+function tradePrep(r) {
+  const a = r.setup.latest, p = zonePayload(), c = (p && p.setup) || {};
+  if (!a) {
+    const why = { WATCHING: "Price has not reached the zone.", IN_ZONE: "Price is in the zone; waiting for a closed 3M rejection candle.",
+      REJECTED: "A rejection closed; its assessment waits for the facts and regime build to cover that close." }[r.setup.status];
+    return why ? `<div class="note">Trade preparation: ${why}</div>` : "";
+  }
+  const t = (ms) => fmt(ms / 1000).slice(5, 16), n = (v) => (v === null || v === undefined ? "—" : (+v).toFixed(DP));
+  const rk = a.risk;
+  const costs = rk ? rk.costs.map(([k, v]) => `${esc(k)} ${v === null ? "<b>unknown</b>" : n(v)}`).join(" · ") +
+    ` · slippage ${n(rk.slippage_per_fill)} × 2` : "";
+  const checks = rk ? rk.checks.map(([name, code, ok, detail]) => `${ok ? "✓" : "✗"} ${esc(name)}${ok ? "" : ` (${esc(code)})`}` +
+    ` <small>${esc(detail)}</small>`).join("<br>") : "";
+  return `<h3 style="margin:10px 0 4px">Trade preparation · ${esc(setupVersion())} · <span class="${SETUP_CLS[a.status] || ""}">${esc(a.status)}</span></h3>` +
+    `<div class="warn">${esc(c.status || "development · provisional · not evidence")} · ${esc(c.units || "price points and R only")} · read-only, no orders.</div>` +
+    `<table><tr><td>assessed at</td><td>rejection #${a.n} closing ${t(a.at_ms)} IST${a.known_ms !== a.at_ms ? ` (known ${t(a.known_ms).slice(6)})` : ""}</td></tr>` +
+    `<tr><td>side</td><td>${a.side === "long" ? "▲ long" : "▼ short"}</td></tr>` +
+    `<tr><td>entry reference</td><td>${n(a.entry_ref)} (the confirming 3M close, P24; an engine would enter at the next 1M open after close + 20 s)</td></tr>` +
+    `<tr><td>stop / invalidation</td><td>${a.stop === null ? "unknown (ATR(5M) not available)" : `${n(a.stop)} (zone far edge ${a.side === "long" ? "−" : "+"} max(0.10 × ATR(5M) ${n(a.atr5)}, 0.20), P30)`}</td></tr>` +
+    `<tr><td>target</td><td>${a.target ? `${n(a.target.price)} · ${esc(a.target.tf)} ${esc(a.target.kind)} (lq-0.5, P23 nearest active)` : "none (NO_TARGET)"}</td></tr>` +
+    (rk ? `<tr><td>risk / room</td><td>stop ${n(rk.stop_distance)} pts = 1R · room ${n(rk.room)} pts · RR gross ${esc(rk.rr_gross)} · RR net ${esc(rk.rr_net)} (after known costs ${n(rk.cost_total)} pts; the spread is unknown and not included)</td></tr>` +
+      `<tr><td>costs (points)</td><td>${costs}</td></tr><tr><td>checks (${esc((c.layers || {}).risk || "")})</td><td>${checks}</td></tr>` : "") +
+    `<tr><td>bias (regime-0.3)</td><td>${esc(a.bias.replaceAll("_", " "))} · ${Object.entries(a.bias_labels).map(([tf, l]) => `${tf} ${esc(l || "—")}`).join(" · ")}` +
+    `${a.codes.includes("HTF.AGAINST") ? " · <b>against the trade</b>" : ""}</td></tr>` +
+    `<tr><td>zone at the rejection</td><td>${esc((a.zone_state || "—").replaceAll("_", " ").toLowerCase())}</td></tr>` +
+    `<tr><td>blocked by</td><td>${a.codes.length ? a.codes.map((c) => `${esc(c)} — ${esc(SETUP_CODE_TEXT[c] || "")}`).join("<br>") : "nothing — every check passed"}</td></tr></table>`;
+}
+
+// The selected zone's latest assessment on the chart: entry reference, stop and target, labelled ZSU.
+function zoneSetupLines() {
+  if (!ZO || !S.zSel) return;
+  const r = zoneRows(true).find((x) => x.z.key === S.zSel), a = r && r.setup.latest;
+  if (!a) return;
+  const line = (price, color, title, style = 0) => price !== null && price !== undefined &&
+    S.lines.push(candles.createPriceLine({ price: +price, color, lineWidth: 1, lineStyle: style, axisLabelVisible: true, title }));
+  line(a.entry_ref, "#fde047", `ZSU entry ref (${a.status.toLowerCase()})`);
+  line(a.stop, "#f43f5e", "ZSU stop", 2);
+  if (a.target) line(a.target.price, "#38bdf8", `ZSU target ${a.target.tf}`, 2);
+}
+
+function initZones(meta) {
+  const save = () => { try { localStorage.setItem(Z01_KEY, JSON.stringify(S.z01)); } catch { /* per-viewer convenience only */ } };
+  const m = (meta || {}).zones01;
+  $("z01ver").textContent = m ? `${m.layer} · ${m.tfs.join(" / ")}` : "zone-0.1 · not served";
+  $("z01-on").checked = S.z01.on; $("z01-ended").checked = S.z01.ended; $("z01-rej").checked = S.z01.rejected;
+  $("z01-rej").onchange = (e) => { S.z01.rejected = e.target.checked; save(); render(); };
+  $("z01-act").checked = S.z01.actionable;
+  $("z01-act").onchange = (e) => { S.z01.actionable = e.target.checked; save(); render(); };
+  document.querySelectorAll("[data-z01tf]").forEach((c) => (c.checked = S.z01.tfs.includes(c.dataset.z01tf)));
+  $("z01-on").onchange = (e) => { S.z01.on = e.target.checked; save(); render(); };
+  $("z01-ended").onchange = (e) => { S.z01.ended = e.target.checked; save(); render(); };
+  document.querySelectorAll("[data-z01tf]").forEach((c) => (c.onchange = () => {
+    S.z01.tfs = [...document.querySelectorAll("[data-z01tf]")].filter((x) => x.checked).map((x) => x.dataset.z01tf); save(); render();
+  }));
+  $("z01list").onclick = (e) => {
+    const tr = e.target.closest("tr[data-z]"); if (!tr) return;
+    S.zSel = S.zSel === tr.dataset.z ? null : tr.dataset.z; render();
+  };
+  setInterval(() => {  // ez-0.1 for a replay day requested while the server was still loading the cache
+    const p = S.day && S.mode !== "live" ? S.day.entryzones : null;
+    if (p && p.status === "pending") loadEntryZones(S.day.date);
+  }, 10000);
+  // A replay day opened while the server is still computing zone-0.1 picks it up once ready.
+  setInterval(async () => {
+    if (S.mode === "live" || !S.day || !S.day.zones01 || S.day.zones01.status !== "pending") return;
+    try {
+      const d = await (await fetch(`/api/day?date=${S.day.date}`)).json();
+      if (d.zones01 && S.day && S.day.date === d.date && S.mode !== "live") { S.day.zones01 = d.zones01; render(); }
+    } catch { /* retried on the next tick */ }
+  }, 10000);
+}
+
 // ---- Session / kill-zone / Asian-range overlay (sessions.js). Display context only: it never touches the facts,
 // markers, replay clock or analysis, and toggling it only redraws these two canvases. -------------------------------
 const SESS_KEY = "sentinel.sessionOverlay";
@@ -886,7 +1999,7 @@ const SESS_RGB = { asia: "109,124,240", london: "45,212,191", newyork: "245,179,
 const ASIA_RGB = "165,180,252";
 S.sess = (() => { try { return { ...SESS_DEFAULT, ...JSON.parse(localStorage.getItem(SESS_KEY) || "{}") }; } catch { return { ...SESS_DEFAULT }; } })();
 let sessRaf = 0;
-function scheduleSessions() { if (!sessRaf) sessRaf = requestAnimationFrame(() => { sessRaf = 0; drawSessions(); }); }
+function scheduleSessions() { if (!sessRaf) sessRaf = requestAnimationFrame(() => { sessRaf = 0; drawSessions(); drawZones(); drawDrawings(); }); }
 // Live follows the wall clock (sessions are a function of time, not of the feed); Replay follows the replay time.
 const sessClock = () => (S.mode === "live" ? Math.floor(Date.now() / 1000) : S.asOf);
 const hm = (sec) => fmt(sec).slice(11, 16);
@@ -988,7 +2101,7 @@ function drawSessions() {
         fg.beginPath(); fg.moveTo(a, y); fg.lineTo(e, y); fg.stroke();
         if (z !== null && z > e) { fg.setLineDash([2, 3]); fg.lineWidth = 1; fg.beginPath(); fg.moveTo(e, y); fg.lineTo(z, y); fg.stroke(); }
         fg.setLineDash([]);
-        const label = `${name} ${(+px).toFixed(2)}${r.state === "complete" ? "" : " · forming"}`, lw = fg.measureText(label).width;
+        const label = `${name} ${(+px).toFixed(DP)}${r.state === "complete" ? "" : " · forming"}`, lw = fg.measureText(label).width;
         const lx = Math.min(Math.max(a + 4, 2), paneW - lw - 4);  // at the session start: clear of the fact labels on the right
         fg.fillStyle = "rgba(17,26,44,0.75)"; fg.fillRect(lx - 2, below ? y + 2 : y - 13, lw + 4, 12);
         fg.fillStyle = `rgba(${ASIA_RGB},1)`; fg.fillText(label, lx, below ? y + 12 : y - 3);
@@ -1012,8 +2125,8 @@ function sessionStatus(clock) {
     `<td>${w.tz ? utcOff(w.start, w.tz) : ""}</td></tr>`).join("");
   const r = Sessions.asianRanges(S.day ? S.day.bars["15M"] || [] : [], d0, clock).find((x) => x.start >= d0);
   const asia = !r ? "Asian range: session not started at this time." : r.high === null ? `Asian range ${r.state}: no completed 15M candle yet.`
-    : r.state === "forming" ? `Asian range forming (so far, ${r.n} × 15M): H ${(+r.high).toFixed(2)} · L ${(+r.low).toFixed(2)}. Final only at ${hm(r.end)} IST.`
-    : `Asian range complete at ${hm(r.knowableAt)} IST (${r.n} × 15M): H ${(+r.high).toFixed(2)} (${hm(r.highAt)}) · L ${(+r.low).toFixed(2)} (${hm(r.lowAt)}); extended to the next Asian session.`;
+    : r.state === "forming" ? `Asian range forming (so far, ${r.n} × 15M): H ${(+r.high).toFixed(DP)} · L ${(+r.low).toFixed(DP)}. Final only at ${hm(r.end)} IST.`
+    : `Asian range complete at ${hm(r.knowableAt)} IST (${r.n} × 15M): H ${(+r.high).toFixed(DP)} (${hm(r.highAt)}) · L ${(+r.low).toFixed(DP)} (${hm(r.lowAt)}); extended to the next Asian session.`;
   $("sesslegend").innerHTML = `<table><tr><th>Analysis day ${day} (05:30 IST →)</th><th>IST</th><th>Zone</th></tr>${rows ||
     '<tr><td colspan="3">No session windows (weekend).</td></tr>'}</table><div class="note">${asia}</div>`;
 }
@@ -1062,7 +2175,7 @@ function detail(f, st) {
     <tr><th>Timeframe</th><td>${esc(f.tf)}</td></tr>
     <tr><th>Side</th><td>${{ buy_side: "buy-side (liquidity above)", sell_side: "sell-side (liquidity below)", bull: "bullish zone",
       bear: "bearish zone" }[f.side] || esc(f.side)}</td></tr>
-    <tr><th>${isZone(f) ? "Midpoint" : "Price"}</th><td>${(+f.price).toFixed(2)}</td></tr>
+    <tr><th>${isZone(f) ? "Midpoint" : "Price"}</th><td>${(+f.price).toFixed(DP)}</td></tr>
     <tr><th>Formed</th><td>${fmt(ts(f.formed_at))}</td></tr>
     <tr><th>Confirmed</th><td>${fmt(ts(f.confirmed_at))}</td></tr>
     <tr><th>State now</th><td>${esc(st)}</td></tr>
@@ -1073,7 +2186,7 @@ function detail(f, st) {
 
 // ---- Source-candle navigation (nearby.js): the candle opening at formed_at and the one closing at confirmed_at, by
 // exact time only. A candle missing from the loaded data is reported, never replaced by another one. ----------------
-const ohlc = (b) => `O ${(+b.o).toFixed(2)} · H ${(+b.h).toFixed(2)} · L ${(+b.l).toFixed(2)} · C ${(+b.c).toFixed(2)}`;
+const ohlc = (b) => `O ${(+b.o).toFixed(DP)} · H ${(+b.h).toFixed(DP)} · L ${(+b.l).toFixed(DP)} · C ${(+b.c).toFixed(DP)}`;
 const barSpan = (b) => `${fmt(b.t).slice(5, 16)} → ${fmt(b.ct).slice(11, 16)}`;
 const missingText = (m) => `not loaded — ${esc(m.reason)}${m.loadedFrom !== null && m.loadedFrom !== undefined && /before/.test(m.reason)
   ? ` (loaded ${esc(m.tf)} history starts ${fmt(m.loadedFrom).slice(5, 16)})` : ""}`;
@@ -1210,8 +2323,9 @@ async function loadDay(d, at = null) {
   navDay(d);
   $("notes").value = ""; $("verdict").value = ""; document.querySelectorAll("[data-f]").forEach((c) => (c.checked = false));
   $("saved").textContent = "";
-  S.sel = null; S.candSel = null; S.loc = null;
+  S.sel = null; S.candSel = null; S.loc = null; S.zSel = null; S.ezSel = null;
   loadCandidates(d);
+  loadEntryZones(d);
   if (at === null) setAsOf(+$("slider").max); else setAsOfSec(at);
   chart.timeScale().fitContent();
   return true;
@@ -1255,7 +2369,7 @@ function sessionPill() {
   el.classList.toggle("closed", !ls.open);
   if (ls.open) { el.textContent = "Spot session open"; el.title = "Completed candles and labels are current session bars"; return; }
   const last = ls.lastSessionClose ? fmt(ls.lastSessionClose).slice(5) : "—";
-  const px = ls.price !== null && ls.price !== undefined ? (+ls.price).toFixed(2) : "—";
+  const px = ls.price !== null && ls.price !== undefined ? (+ls.price).toFixed(DP) : "—";
   el.textContent = `Session closed (${(ls.window || "closed").replaceAll("_", " ")}) · last bar ${last} · ` +
     `off-session ${px}${ls.priceAt ? ` @ ${fmt(ls.priceAt).slice(11, 16)}` : ""}${ls.provisional ? " (prov.)" : ""}`;
   el.title = `Spot session closed (${ls.window || "closed"}). Last completed session bar ${last}. Newest CoinDCX price ` +
@@ -1480,8 +2594,26 @@ function tabs() {
   };
 }
 
+// The market this viewer serves (instrument/profile.py): its name in the header, its price decimals and tick on the chart
+// and in every price on the page. Gold's meta gives 2 decimals and a 0.01 tick, so gold's page is unchanged.
+function applyInstrument(inst) {
+  if (!inst) return;  // a viewer started before profiles existed: gold's defaults stay
+  DP = inst.display_decimals;
+  const fmtp = { priceFormat: { type: "price", precision: DP, minMove: +inst.tick } };
+  candles.applyOptions(fmtp); lineSeries.applyOptions(fmtp);
+  indSeries.forEach((x) => x.applyOptions(fmtp));
+  const el = document.querySelector("header .inst");
+  if (el && inst.label) el.textContent = inst.label;
+  if (inst.key !== "xau") document.title = `${inst.label} · TradeGenome Sentinel`;
+}
+
 async function init() {
+  initChartNav();
+  initTradeView();
+  initStyle();
+  initDrawings();
   S.meta = await (await fetch("/api/meta")).json();
+  applyInstrument(S.meta.instrument);
   const m = S.meta;
   $("regver").textContent = m.regime_version;
   if (m.mtf && MT) {
@@ -1489,6 +2621,8 @@ async function init() {
     $("regver").textContent = `${m.regime_version} · ${m.mtf.regime_version} · ${m.mtf.struct_version}`;
   }
   initExec();
+  initBias();
+  initLiq();
   // A replay day opened while the server is still computing regime-0.3 / struct-0.1 picks them up once ready.
   setInterval(async () => {
     if (S.mode === "live" || !S.day || !S.day.mtf || S.day.mtf.status !== "pending") return;
@@ -1500,8 +2634,12 @@ async function init() {
   initSessions();
   await initCandidates();
   await initP6();
-  $("meta").innerHTML = `dataset ${m.identity.lq02_dataset_id} · ${m.definition} · ${m.regime_version} · ${m.source.store}<br>facts ${m.facts_sha256.slice(0, 12)} · snapshot key ${m.source.snapshot_key} · ${m.source.counts.facts} facts · history from ${m.identity.history_start_utc.slice(0, 16)} UTC`;
+  $("meta").innerHTML = `dataset ${m.identity.lq02_dataset_id} · ${m.definition} · ${m.regime_version} · ${m.source.store}<br>facts ${m.facts_sha256.slice(0, 12)} · snapshot key ${m.source.snapshot_key} · ${m.source.counts.facts} facts · history from ${m.identity.history_start_utc.slice(0, 16)} UTC` +
+    (m.identity.no_trade_fill && m.identity.no_trade_fill.filled_minutes ? ` · ${m.identity.no_trade_fill.filled_minutes} minutes filled` +
+      (m.identity.no_trade_fill.closed_window ? ` (${m.identity.no_trade_fill.open_market} no-trade, ${m.identity.no_trade_fill.closed_window} closed-window in mixed 4H candles)` : "") +
+      ` — flat at the previous close, volume 0, marked synthetic` : "");
   initNearby();
+  initZones(m);
   $("facts").onclick = factClick; $("detail").onclick = factClick;
   $("days").innerHTML = '<option value="">Review days…</option>' + m.review_days.map((r) =>
     `<option value="${r.date}">${r.date}${m.reviews[r.date] ? " ✓" : ""} — ${esc(r.why)}</option>`).join("");
@@ -1554,7 +2692,16 @@ async function init() {
     const r = await (await fetch("/api/review", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
     $("saved").textContent = r.saved ? `Saved as ${r.saved}` : `Not saved: ${r.error}`;
   };
-  await loadDay(/^\d{4}-\d{2}-\d{2}$/.test(q.get("date") || "") ? q.get("date") : m.review_days[0].date);
+  // ?at=<ISO instant> opens the day at that replay time; ?zones=15M,1H draws those zone-0.1 timeframes (this visit only).
+  const atQ = q.get("at") ? Math.floor(Date.parse(q.get("at")) / 1000) : NaN;
+  if (q.get("zones") !== null) {
+    S.z01 = { ...S.z01, on: true, tfs: q.get("zones").split(",").filter((x) => ZO && Z01.TFS.includes(x)) };
+    $("z01-on").checked = true;
+    document.querySelectorAll("[data-z01tf]").forEach((c) => (c.checked = S.z01.tfs.includes(c.dataset.z01tf)));
+  }
+  await loadDay(/^\d{4}-\d{2}-\d{2}$/.test(q.get("date") || "") ? q.get("date") : (m.review_days.length ? m.review_days[0].date : m.data_days[m.data_days.length - 1]),
+    Number.isFinite(atQ) ? atQ : null);
+  if (q.get("zone")) { S.zSel = q.get("zone"); render(); }  // ?zone=<zone key> selects a zone-0.1 zone
   if (q.get("mode") === "live") enterLive();
 }
 init();

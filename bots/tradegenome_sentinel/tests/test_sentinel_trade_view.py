@@ -1,0 +1,120 @@
+"""Trader decision view tv-0.1 (viewer/static/tradeview.js; app.js wiring; 32_TRADER_DECISION_VIEW.md).
+
+The page module in Node: stored view (Trading by default), ATR and the near-price filter, a zone's drawn life (FVG box
+from candle 1, OB from its candle, ended at the first terminal event), the Stage A entry-zone probe, the next-liquidity
+target, the decision (ENTER / WAIT / NONE), marker merging and hover hits. The wiring: the page serves and loads the
+module, Trading view hides the analysis panels and shows setups only, and everything stays display only.
+"""
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+STATIC = Path(__file__).resolve().parents[1] / "viewer/static"
+TV_JS, APP_JS, INDEX = STATIC / "tradeview.js", STATIC / "app.js", STATIC / "index.html"
+SERVER = Path(__file__).resolve().parents[1] / "viewer/server.py"
+need_node = pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+
+
+def node(body: str):
+    script = ('const TV = new Function(require("fs").readFileSync(process.argv[1], "utf8") + "; return TV;")();\n'
+              f"process.stdout.write(JSON.stringify((() => {{ {body} }})()));")
+    return json.loads(subprocess.run(["node", "-e", script, str(TV_JS)], capture_output=True, text=True, encoding="utf-8",
+                                     check=True).stdout)
+
+
+@need_node
+def test_trading_view_is_the_default_and_an_unknown_stored_view_falls_back():
+    assert node('return [TV.view(null), TV.view("analysis"), TV.view("trading"), TV.view("x")];') == \
+        ["trading", "analysis", "trading", "trading"]
+
+
+@need_node
+def test_atr_and_the_near_price_filter():
+    got = node('''const b = Array.from({ length: 15 }, (_, i) => ({ h: 102 + i, l: 100 + i, c: 101 + i }));
+      return [TV.atr(b), TV.atr(b.slice(0, 10)), TV.near(110, 110, 100, 2), TV.near(106, 106, 100, 2), TV.near(98, 101, 100, 1),
+              TV.near(110, 112, 100, null)];''')
+    assert got == [2, None, False, True, True, True]
+
+
+@need_node
+def test_zone_life_starts_at_the_candle_that_made_it_and_ends_at_the_first_terminal_event():
+    got = node('''const fvg = { kind: "fvg", formed_ms: 600000, confirmed_ms: 900000 }, ob = { kind: "ob", formed_ms: 600000, confirmed_ms: 1200000 };
+      return [TV.life(fvg, [["z_touch", 1e6, 1e6], ["z_mit_full", 2e6, 2e6]], 180), TV.life(ob, [["z_touch", 1e6, 1e6]], 180)];''')
+    assert got[0] == {"start": 420000, "end": 2000000, "origin": 600000, "valid_ms": 900000}  # candle 1 = middle − 1 candle
+    assert got[1] == {"start": 600000, "end": None, "origin": 600000, "valid_ms": 1200000}
+
+
+@need_node
+def test_probe_target_and_label():
+    got = node('''const z = { side: "bull", top: "100.5", bottom: "99.5", tf: "3M", kind: "fvg", formed_ms: 0 };
+      const levels = [{ price: "103", side: "buy_side", label: "1H level" }, { price: "101.2", side: "buy_side", label: "1H EQ" },
+        { price: "99", side: "buy_side", label: "below" }, { price: "98", side: "sell_side", label: "1H level" }, { price: "96", side: "sell_side", label: "PDL" }];
+      return [TV.probe(z, 5000), TV.target("long", "100.6", levels), TV.target("short", "100", levels), TV.target("long", "200", levels),
+              TV.zoneLabel(z, 2, () => "23:30"), TV.isEntryZone({ steps: [1, 2, 3, 4].map(() => ({ pass: true })).concat([{ pass: false }]) }),
+              TV.isEntryZone({ steps: [{ pass: true }, { pass: false }, { pass: true }, { pass: true }] })];''')
+    assert got[0] == [5000, 5000, "long", "100.5", "99.5", "0", 1, None]
+    assert got[1]["label"] == "1H EQ" and got[2]["price"] == "98" and got[3] is None
+    assert got[4] == "3M FVG ▲ 99.50–100.50 · 23:30" and got[5] is True and got[6] is False
+
+
+@need_node
+def test_the_decision_is_enter_on_a_fresh_setup_else_wait_at_entry_zones_else_nothing():
+    got = node('''const setup = { it: { entry: [0, 0, "long"] } }, z = { tf: "3M", kind: "fvg", side: "bull" };
+      return [TV.decision({ setup, fresh: true, zones: [], why: null, tf: "3M" }),
+              TV.decision({ setup, fresh: false, zones: [{ ...z }], why: null, tf: "3M" }),
+              TV.decision({ setup: null, fresh: false, zones: [], why: { step: "zone_side", reason: "sides differ" }, tf: "3M" })];''')
+    assert got[0]["state"] == "ENTER" and got[0]["title"] == "▲ LONG setup on the last closed 3M candle"
+    assert got[1]["state"] == "WAIT" and "3M FVG ▲" in got[1]["note"] and "valid rejection" in got[1]["note"]
+    assert got[2] == {"state": "NONE", "title": "Nothing to do", "note": "No Stage A entry zone: zone side — sides differ"}
+
+
+@need_node
+def test_markers_on_one_candle_merge_into_one_chip_and_hover_hits():
+    got = node('''const m = TV.mergeMarkers([{ time: 2, position: "aboveBar", text: "Taken", tip: "a" }, { time: 1, position: "aboveBar", text: "R1" },
+        { time: 2, position: "aboveBar", text: "Touched", tip: "b" }, { time: 2, position: "aboveBar", text: "Taken", tip: "a" },
+        { time: 2, position: "belowBar", text: "Swept", tip: "c" }]);
+      const boxes = [{ x: 0, y: 0, w: 10, h: 10, tip: "box1" }, { x: 5, y: 5, w: 10, h: 10, tip: "box2" }];
+      return [m.map((x) => [x.time, x.position, x.text, x.tips]), TV.hit(boxes, [{ y: 8, tip: "line" }], 7, 7), TV.hit(boxes, [], 50, 50)];''')
+    assert got[0] == [[1, "aboveBar", "R1", ["R1"]], [2, "aboveBar", "Taken · Touched", ["a", "b"]], [2, "belowBar", "Swept", ["c"]]]
+    assert got[1] == ["box2", "box1", "line"] and got[2] == []
+
+
+def test_the_page_serves_and_wires_the_trading_view():
+    html, app, srv = (p.read_text(encoding="utf-8") for p in (INDEX, APP_JS, SERVER))
+    assert '"/tradeview.js"' in srv and html.index('src="/tradeview.js"') < html.index('src="/app.js"')
+    assert 'id="viewsw"' in html and 'data-view="trading"' in html and 'id="tvtip"' in html and 'id="tvout"' in html
+    assert html.index('id="tvpanel"') < html.index('id="liqpanel"')  # the decision comes first in the side panel
+    # Analysis-only panels are hidden in Trading view
+    for h in ("Facts near price", "Fact inspector", "P6 Trade Review", "Opportunity candidates", "Your review of this day",
+              "Execution refinement"):
+        i = html.index(h)
+        assert "an-only" in html[html.rindex('<div class="panel', 0, i):i], h
+    assert "body.trading .an-only { display: none !important; }" in html
+    assert 'S.view = TVOK ? TV.view(' in app and "localStorage.setItem(VIEW_KEY, S.view)" in app
+    # Trading view: no zone lines, setups only, the structure break that made each entry zone; Analysis keeps the rest
+    assert "if (!trading) marks.push(...execMarkers(barAt));" in app and "if (trading) marks.push(...tvMarkers(barAt));" in app
+    assert 'text: side === "long" ? "Setup ▲" : "Setup ▼"' in app and 'text: valid ? "✓ Rejection" : `R${n}`' in app
+    assert "createPriceLine({ price: +f.attributes.top" not in app  # zones are boxes now, never two bare lines
+    assert "TV.mergeMarkers(marks)" in app and app.count("candles.setMarkers(") == 1
+
+
+def test_the_trading_view_block_is_display_only():
+    app = APP_JS.read_text(encoding="utf-8")
+    block = app[app.index("// ---- Trader decision view (tradeview.js"):app.index("// ---- zone-0.1 overlay (zones01.js)")]
+    for forbidden in ("fetch(", "setAsOf", "S.asOf =", ".setData(", "S.day =", "S.bias =", "S.liq =", "XMLHttpRequest"):
+        assert forbidden not in block, forbidden
+
+
+@need_node
+def test_trading_view_liquidity_keeps_the_nearest_levels_both_sides_and_the_window_takes():
+    got = node('''const r = (id, price, st, taken_at = null) => ({ id, price, st, taken_at });
+      const rows = [r("a", 110, "active"), r("b", 104, "active"), r("c", 102, "active"), r("d", 101, "run"), r("e", 99, "active"),
+        r("f", 90, "active"), r("g", 80, "active"), r("h", 98, "taken", 9000), r("i", 97, "taken", 1000)];
+      return TV.liquidity(rows, 100, 1, 20000, 4 * 3600, 2).map((x) => x.id);''')
+    # two nearest active above (c, b) and below (e, f), active within 3 ATR (c, e), taken inside the 4 h window (h)
+    assert got == ["b", "c", "e", "f", "h"]

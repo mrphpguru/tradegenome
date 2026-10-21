@@ -59,8 +59,8 @@ class Fetch:
     retry_after: float | None = None
 
 
-def http_get(start: datetime, end: datetime) -> Fetch:
-    query = urllib.parse.urlencode({"pair": PAIR, "from": int(start.timestamp()), "to": int(end.timestamp()),
+def http_get(start: datetime, end: datetime, pair: str = PAIR) -> Fetch:
+    query = urllib.parse.urlencode({"pair": pair, "from": int(start.timestamp()), "to": int(end.timestamp()),
                                     "resolution": RESOLUTION, "pcode": "f"})
     req = urllib.request.Request(f"{native.URL}?{query}",
                                  headers={"Accept": "application/json", "User-Agent": "tradegenome-sentinel-live/1"})
@@ -83,8 +83,9 @@ class LiveCache:
     """Append-only local cache of completed live 1M candles: one JSONL file per UTC day. Lines are never rewritten;
     a later line with different content for the same minute is a revision and loses to the first."""
 
-    def __init__(self, root: Path = LIVE_DIR) -> None:
-        self.root = root
+    def __init__(self, root: Path = LIVE_DIR, pair: str = PAIR) -> None:
+        self.root, self.pair = root, pair
+        self.available: dict[int, int] = {}  # set by load: per minute, when its canonical observation was fetched
 
     def append(self, candles: list[Candle], fetched_at_ms: int) -> None:
         by_day: dict[str, list[str]] = {}
@@ -106,15 +107,16 @@ class LiveCache:
                 if not line.strip():
                     continue
                 r = json.loads(line)
-                c = Candle(PAIR, RESOLUTION, r["t"], Decimal(r["o"]), Decimal(r["h"]), Decimal(r["l"]), Decimal(r["c"]),
+                c = Candle(self.pair, RESOLUTION, r["t"], Decimal(r["o"]), Decimal(r["h"]), Decimal(r["l"]), Decimal(r["c"]),
                            None if r["v"] is None else Decimal(r["v"]))
                 lines.setdefault(r["t"], []).append((r["fetched_at_ms"], c))
         out: dict[int, Candle] = {}
         revisions: set[str] = set()
+        self.available = {}
         for t, obs in lines.items():
-            settled = [c for f, c in obs if f - (t + MINUTE_MS) >= SETTLE_SECONDS * 1000]
-            out[t] = settled[0] if settled else obs[-1][1]
-            revisions |= {c.content_sha256 for c in settled if c.content_sha256 != out[t].content_sha256}
+            settled = [(f, c) for f, c in obs if f - (t + MINUTE_MS) >= SETTLE_SECONDS * 1000]
+            self.available[t], out[t] = settled[0] if settled else obs[-1]
+            revisions |= {c.content_sha256 for _, c in settled if c.content_sha256 != out[t].content_sha256}
         return out, revisions
 
 
@@ -124,6 +126,7 @@ class LiveFeed:
     get: Callable[[datetime, datetime], Fetch] = http_get
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)
     cache: LiveCache | None = None
+    pair: str = PAIR  # the market (instrument/profile.py feed_pair); `get` must fetch the same pair
     candles: dict[int, Candle] = field(default_factory=dict)
     forming: Candle | None = None  # the newest provisional minute (normally the one still forming)
     pending: list[Candle] = field(default_factory=list)  # provisional minutes newer than the newest stored one
@@ -137,6 +140,9 @@ class LiveFeed:
     polls: int = 0
     version: int = 0  # increments whenever a new completed minute is stored
     revision_shas: set = field(default_factory=set)
+    # per stored minute: fetched_at (ms) of the observation that made it canonical — the zone-0.1 stream's arrival
+    # (zones01_stream.recorded, A-1); in memory only, the cache lines already carry it
+    available_ms: dict[int, int] = field(default_factory=dict)
     lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
     def __post_init__(self) -> None:
@@ -144,6 +150,7 @@ class LiveFeed:
             self.candles, self.revision_shas = self.cache.load()
             self.revisions = len(self.revision_shas)
             self.candles = {k: v for k, v in self.candles.items() if k >= self.start_ms}
+            self.available_ms = {k: v for k, v in self.cache.available.items() if k in self.candles}
 
     def newest_ms(self) -> int | None:
         return max(self.candles) if self.candles else None
@@ -179,10 +186,10 @@ class LiveFeed:
                 self._fail(now, f"unexpected payload: {str(r.payload)[:200]}")
                 self._store(added, revised, fetched_ms)
                 return len(added)
-            done, rejected, _ = parse(rows, PAIR, RESOLUTION, fetched_ms - SETTLE_SECONDS * 1000)
+            done, rejected, _ = parse(rows, self.pair, RESOLUTION, fetched_ms - SETTLE_SECONDS * 1000)
             for rej in rejected:
                 if rej.reason == "unfinished_at_fetch":  # forming, or closed but not yet settled
-                    c, bad, _ = parse([rows[rej.row_index]], PAIR, RESOLUTION, 2 ** 62)  # validate all but closure
+                    c, bad, _ = parse([rows[rej.row_index]], self.pair, RESOLUTION, 2 ** 62)  # validate all but closure
                     if c:
                         provisional[c[0].open_ms] = c[0]
                     else:
@@ -196,6 +203,7 @@ class LiveFeed:
                     have = self.candles.get(c.open_ms)
                     if have is None:
                         self.candles[c.open_ms] = c
+                        self.available_ms[c.open_ms] = fetched_ms
                         added.append(c)
                     elif have.content_sha256 != c.content_sha256 and c.content_sha256 not in self.revision_shas:
                         self.revision_shas.add(c.content_sha256)

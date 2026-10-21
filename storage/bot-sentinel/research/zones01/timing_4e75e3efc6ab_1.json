@@ -1,0 +1,77 @@
+{
+ "per_tf": {
+  "5M": {
+   "detect_s": 3.02,
+   "lifecycle_s": 8.09
+  },
+  "15M": {
+   "detect_s": 0.52,
+   "lifecycle_s": 3.33
+  },
+  "30M": {
+   "detect_s": 0.19,
+   "lifecycle_s": 1.91
+  },
+  "1H": {
+   "detect_s": 0.14,
+   "lifecycle_s": 1.5
+  }
+ },
+ "series_build_s": 7.2,
+ "m7_prefix_s": 631.64,
+ "peak_mib": {
+  "5M": 12.1,
+  "15M": 3.5,
+  "30M": 1.5,
+  "1H": 0.7
+ },
+ "zones_at": {
+  "5M": {
+   "calls": 5,
+   "mean_s": 2.55,
+   "max_s": 4.05,
+   "equal_to_full_build_upto_t": true
+  },
+  "15M": {
+   "calls": 5,
+   "mean_s": 1.22,
+   "max_s": 1.86,
+   "equal_to_full_build_upto_t": true
+  },
+  "30M": {
+   "calls": 5,
+   "mean_s": 0.83,
+   "max_s": 1.22,
+   "equal_to_full_build_upto_t": true
+  },
+  "1H": {
+   "calls": 5,
+   "mean_s": 0.72,
+   "max_s": 1.06,
+   "equal_to_full_build_upto_t": true
+  }
+ },
+ "zones_at_5M_profile_tottime": [
+  "         4438057 function calls in 5.940 seconds",
+  "",
+  "   Ordered by: internal time",
+  "   List reduced from 92 to 12 due to restriction <12>",
+  "",
+  "   ncalls  tottime  percall  cumtime  percall filename:lineno(function)",
+  "     3184    0.959    0.000    2.293    0.001 D:\\laragon\\www\\tradegenome\\bots\\tradegenome_sentinel\\facts\\zones01.py:288(lifecycle)",
+  "     2896    0.744    0.000    0.744    0.000 D:\\laragon\\www\\tradegenome\\bots\\tradegenome_sentinel\\facts\\zones01.py:147(<genexpr>)",
+  "     2896    0.648    0.000    0.648    0.000 D:\\laragon\\www\\tradegenome\\bots\\tradegenome_sentinel\\facts\\zones.py:94(<genexpr>)",
+  "   686822    0.606    0.000    0.606    0.000 {method 'get' of 'dict' objects}",
+  "   303089    0.593    0.000    0.800    0.000 D:\\laragon\\www\\tradegenome\\bots\\tradegenome_sentinel\\data\\bars.py:26(delta)",
+  "   648534    0.265    0.000    0.855    0.000 D:\\laragon\\www\\tradegenome\\bots\\tradegenome_sentinel\\data\\session_series.py:66(index_of)",
+  "        2    0.259    0.129    0.619    0.310 D:\\laragon\\www\\tradegenome\\bots\\tradegenome_sentinel\\state\\swings.py:28(swings)",
+  "   294399    0.181    0.000    0.946    0.000 D:\\laragon\\www\\tradegenome\\bots\\tradegenome_sentinel\\data\\session_series.py:33(closes_at)",
+  "   315889    0.169    0.000    0.217    0.000 C:\\Users\\mrphpguru\\AppData\\Local\\Python\\pythoncore-3.14-64\\Lib\\enum.py:187(__get__)",
+  "   996780    0.168    0.000    0.168    0.000 D:\\laragon\\www\\tradegenome\\bots\\tradegenome_sentinel\\data\\session_series.py:37(valid)",
+  "        2    0.114    0.057    1.006    0.503 D:\\laragon\\www\\tradegenome\\bots\\tradegenome_sentinel\\state\\structure.py:59(structure)",
+  "    14764    0.110    0.000    0.125    0.000 {built-in method builtins.sorted}",
+  "",
+  ""
+ ],
+ "measure_sha256": "4e75e3efc6ab0e4211deaf7d229d4d9c90eb8b0058adddfd31ac223f68912e5d"
+}

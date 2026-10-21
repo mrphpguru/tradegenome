@@ -18,6 +18,7 @@ import json
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -41,7 +42,31 @@ from bots.tradegenome_sentinel.viewer import candidates as cv
 
 REAL = gate.CACHE_1M.exists() and rp.SNAPSHOT.exists()
 OLD_RUN = rp.OUT / "p4_7450d0eebdb9"
+# The frozen ledger is gitignored (43 MB); its against.dealing_range instants are kept in this fixture, bound to the
+# ledger sha256 recorded in the tracked summary.json, so a Git-only checkout runs the same assertion.
+LEDGER_INSTANTS = Path(__file__).resolve().parent / "data" / "dealing_range_02_ledger_instants.json"
 D = Decimal
+
+
+def ledger_instants() -> set[datetime]:
+    """The frozen run's observation instants: from the fixture, which must name the ledger the tracked summary names;
+    when the ledger itself is present, its bytes must have that sha256 and its instants must equal the fixture."""
+    fixture = json.loads(LEDGER_INSTANTS.read_text(encoding="utf-8"))
+    summary = json.loads((OLD_RUN / "summary.json").read_text(encoding="utf-8"))
+    assert fixture["ledger_sha256"] == summary["ledger_sha256"]
+    got = {datetime.fromisoformat(t) for t in fixture["instants"]}
+    assert len(got) == fixture["count"]
+    if (OLD_RUN / "ledger.jsonl").exists():
+        raw = (OLD_RUN / "ledger.jsonl").read_bytes()
+        assert hashlib.sha256(raw).hexdigest() == fixture["ledger_sha256"]
+        found = set()
+        for line in raw.decode("utf-8").splitlines():
+            r = json.loads(line)
+            if r["type"] in ("candidate", "transition", "stay") and \
+                    any(e["code"] == "against.dealing_range" for e in r["evidence"]):
+                found.add(datetime.fromisoformat(r["t"]))
+        assert found == got
+    return got
 H4 = timedelta(hours=4)
 M = timedelta(minutes=1)
 
@@ -239,13 +264,7 @@ def real():
 
 def test_parity_with_the_frozen_walk_at_every_gated_4h_close_and_every_historical_observation(real):
     hist, walk = real["hist"], real["walk"]
-    instants = {w[0] for w in walk}
-    if (OLD_RUN / "ledger.jsonl").exists():
-        for line in (OLD_RUN / "ledger.jsonl").read_text(encoding="utf-8").splitlines():
-            r = json.loads(line)
-            if r["type"] in ("candidate", "transition", "stay") and \
-                    any(e["code"] == "against.dealing_range" for e in r["evidence"]):
-                instants.add(datetime.fromisoformat(r["t"]))
+    instants = {w[0] for w in walk} | ledger_instants()
     assert len(instants) > 2500
     for t in sorted(instants):
         assert as_pair(cm.structure_references(hist.at(t))) == truth_at(walk, t), t

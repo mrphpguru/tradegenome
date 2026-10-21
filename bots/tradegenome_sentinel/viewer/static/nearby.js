@@ -14,7 +14,7 @@ const Nearby = {
     const u = Number(i || "0") * 1e8 + Number((f + "00000000").slice(0, 8));
     return neg ? -u : u;
   },
-  price(u) { return (u / 1e8).toFixed(2); },
+  price(u, dp = 2) { return (u / 1e8).toFixed(dp); },
 
   isZone(f) { return f.kind === "fvg" || f.kind === "ob"; },
   isPd(f) { return f.kind === "liq.pdh" || f.kind === "liq.pdl"; },

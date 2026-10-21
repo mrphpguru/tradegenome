@@ -1,0 +1,153 @@
+{
+ "version": "market-data-0.1",
+ "profile": {
+  "version": "profiles-0.1",
+  "key": "natgas",
+  "name": "Natural gas (CoinDCX NATGAS-USDT perpetual)",
+  "status": "approved",
+  "instrument_id": "coindcx:B-NATGAS_USDT",
+  "spec_version": "coindcx-natgas-1",
+  "feed_pair": "B-NATGAS_USDT",
+  "tick": "0.001",
+  "display_decimals": 3,
+  "fee_rate": "0.000118",
+  "fee_confirmed": true,
+  "risk_policy": "natgas-proposed-1",
+  "calendar": "cme-globex (data/sessions, lq-0.x definitions) \u2014 NYMEX natural gas keeps the COMEX hours; holidays to verify",
+  "history_start": "2026-04-01T10:10:00+00:00",
+  "periods": {
+   "development": [
+    "2026-04-01T10:10:00+00:00",
+    "2026-08-01T00:00:00+05:30"
+   ],
+   "sealed": [
+    "2026-08-01T00:00:00+05:30",
+    null
+   ]
+  }
+ },
+ "cache": "storage/bot-sentinel/instruments/natgas/cache/natgas_usdt_1m.json",
+ "built_at": "2026-10-20T08:41:20.694235+00:00",
+ "rows": 290588,
+ "valid_bars": 290588,
+ "first": "2026-04-01T10:14:00+00:00",
+ "last": "2026-10-20T08:40:00+00:00",
+ "loader_issues": {},
+ "calendar": "lq-0.5 session calendar (data/sessions)",
+ "window": [
+  "2026-04-01T10:10:00+00:00",
+  "2026-10-20T08:41:00+00:00"
+ ],
+ "open_market_minutes": 197251,
+ "missing_open_minutes": 104,
+ "coverage_pct": 99.9473,
+ "missing_runs": 98,
+ "longest_missing_runs": [
+  {
+   "from": "2026-04-01T10:10:00+00:00",
+   "to": "2026-04-01T10:14:00+00:00",
+   "minutes": 4
+  },
+  {
+   "from": "2026-06-19T17:36:00+00:00",
+   "to": "2026-06-19T17:38:00+00:00",
+   "minutes": 2
+  },
+  {
+   "from": "2026-07-01T20:35:00+00:00",
+   "to": "2026-07-01T20:37:00+00:00",
+   "minutes": 2
+  },
+  {
+   "from": "2026-07-20T05:09:00+00:00",
+   "to": "2026-07-20T05:11:00+00:00",
+   "minutes": 2
+  },
+  {
+   "from": "2026-05-19T00:20:00+00:00",
+   "to": "2026-05-19T00:21:00+00:00",
+   "minutes": 1
+  },
+  {
+   "from": "2026-05-19T23:49:00+00:00",
+   "to": "2026-05-19T23:50:00+00:00",
+   "minutes": 1
+  },
+  {
+   "from": "2026-05-21T02:29:00+00:00",
+   "to": "2026-05-21T02:30:00+00:00",
+   "minutes": 1
+  },
+  {
+   "from": "2026-05-21T04:44:00+00:00",
+   "to": "2026-05-21T04:45:00+00:00",
+   "minutes": 1
+  },
+  {
+   "from": "2026-05-22T02:16:00+00:00",
+   "to": "2026-05-22T02:17:00+00:00",
+   "minutes": 1
+  },
+  {
+   "from": "2026-05-22T04:02:00+00:00",
+   "to": "2026-05-22T04:03:00+00:00",
+   "minutes": 1
+  }
+ ],
+ "rows_in_closed_windows": {
+  "daily_break": 6885,
+  "thin_market": 1380,
+  "weekend": 85176
+ },
+ "off_tick_grid": {
+  "count": 0,
+  "first": []
+ },
+ "largest_1m_close_moves_ticks": [
+  [
+   "102",
+   "2026-05-30T16:02:00+00:00"
+  ],
+  [
+   "98",
+   "2026-05-30T16:03:00+00:00"
+  ],
+  [
+   "88",
+   "2026-05-31T22:00:00+00:00"
+  ],
+  [
+   "79",
+   "2026-06-27T16:00:00+00:00"
+  ],
+  [
+   "76",
+   "2026-05-11T21:34:00+00:00"
+  ],
+  [
+   "69",
+   "2026-05-11T21:36:00+00:00"
+  ],
+  [
+   "58",
+   "2026-09-27T22:00:00+00:00"
+  ],
+  [
+   "55",
+   "2026-06-21T22:00:00+00:00"
+  ],
+  [
+   "54",
+   "2026-06-07T21:51:00+00:00"
+  ],
+  [
+   "48",
+   "2026-06-07T22:00:00+00:00"
+  ]
+ ],
+ "median_1m_range_ticks": "1",
+ "zero_range_share": 0.3499,
+ "flags": [
+  "104 open-market minutes missing in 98 runs"
+ ]
+}

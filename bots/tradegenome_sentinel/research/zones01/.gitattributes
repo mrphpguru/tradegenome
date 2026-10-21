@@ -1,0 +1,3 @@
+# zone-0.1 research scripts whose sha256 is recorded in their outputs (doc 28 §10, A-11): keep the exact bytes so that a
+# fresh checkout reproduces the recorded hashes.
+*.py -text

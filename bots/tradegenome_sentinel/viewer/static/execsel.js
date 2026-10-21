@@ -9,6 +9,7 @@ const ExecSel = {
   KEY: "sentinel.execSelector",
   BREAKS: ["BOS", "CHoCH", "MSS"],
   CONTEXT_EVENTS: ["attempt", "close_at_level", "break_failed"],
+  ZONE_KINDS: ["FVG", "OB"],  // ez-0.1 entry / exit zones (entryzones.js); an empty list shows none
   cfg: null,
 
   init(meta) {
@@ -17,7 +18,8 @@ const ExecSel = {
 
   defaults(style) {
     const c = ExecSel.cfg, s = c.styles.includes(style) ? style : c.default_style, d = c.defaults[s];
-    return { style: s, entry: d.entry, exit: d.exit, confirmations: c.default_confirmations.slice(), context: true };
+    return { style: s, entry: d.entry, exit: d.exit, confirmations: c.default_confirmations.slice(), context: true,
+      zones: ExecSel.ZONE_KINDS.slice() };
   },
 
   // A stored or edited selection, made valid against the served config (invalid fields fall back to the style default).
@@ -29,6 +31,7 @@ const ExecSel = {
     const conf = ((sel && sel.confirmations) || []).filter((x) => c.confirmations.includes(x));
     if (conf.length) out.confirmations = conf;
     if (sel && typeof sel.context === "boolean") out.context = sel.context;
+    if (sel && Array.isArray(sel.zones)) out.zones = sel.zones.filter((x) => ExecSel.ZONE_KINDS.includes(x));
     return out;
   },
 

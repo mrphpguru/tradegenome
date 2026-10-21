@@ -1,0 +1,192 @@
+"""zone-0.1 on live data (doc 30 Stage 2): the live source evaluates the recorded stream — LiveCache arrivals with their
+fetch times (A-1 settled-first, A-4 live over archive) — at the processing instant, and the page shows each row only
+once its `known_at` has passed. Covers the feed's arrival times (poll and cache reload), equality with an independent
+`zones01_stream` evaluation, live / replay parity at every instant, the payloads and timing the viewer serves, and the
+fixed-start contract (later start: same zones after the first day, only the `atr` attribute's decimals differ).
+Deterministic fixtures, fake API, manual clock — no network."""
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+
+import pytest
+
+from bots.tradegenome_sentinel.data.bars import UTC
+from bots.tradegenome_sentinel.data.session_series import HISTORY_START
+from bots.tradegenome_sentinel.facts import zones01 as z, zones01_stream as zs
+from bots.tradegenome_sentinel.live import feed as lf
+from bots.tradegenome_sentinel.live.source import candle_bar
+from bots.tradegenome_sentinel.tests.test_sentinel_facts import noisy
+from bots.tradegenome_sentinel.tests.test_sentinel_live import GATED_END, START, live_source, ms
+from bots.tradegenome_sentinel.tests.test_sentinel_viewer_zones01 import expected_at, need_node, page_at, sec
+from bots.tradegenome_sentinel.viewer import zones01_overlay as zo
+
+FETCH_DELAY = timedelta(seconds=25)  # each poll runs 25 s after a minute closes: settled (>= 20 s), like the real feed
+RUN_END = GATED_END + timedelta(hours=6)
+
+
+def stepwise(src, feed, clock, until):
+    """Poll once per minute at close + FETCH_DELAY until `until`."""
+    t = GATED_END + timedelta(minutes=1) + FETCH_DELAY
+    while t <= until:
+        clock.t = t
+        feed.poll()
+        t += timedelta(minutes=1)
+
+
+def independent_stream(feed, src) -> zs.Stream:
+    obs = [zs.Observation(candle_bar(c), datetime.fromtimestamp(feed.available_ms[t] / 1000, UTC))
+           for t, c in feed.candles.items()]
+    archive = {t: b for t, b in src.gated_m1.items() if t >= src.z01_start}
+    return zs.recorded(obs, archive)
+
+
+@pytest.fixture(scope="module")
+def run():
+    T = RUN_END + FETCH_DELAY + timedelta(seconds=5)
+    src, feed, api, clock = live_source(T, end=RUN_END + timedelta(minutes=1))
+    stepwise(src, feed, clock, RUN_END + FETCH_DELAY)
+    clock.t = T
+    snap = src.rebuild()
+    return src, feed, clock, snap, T
+
+
+def test_the_feed_records_each_minutes_settled_fetch_time_and_a_reload_restores_it(tmp_path):
+    T = GATED_END + timedelta(minutes=30)
+    src, feed, api, clock = live_source(T, end=T)
+    feed.cache = lf.LiveCache(tmp_path)
+    stepwise(src, feed, clock, GATED_END + timedelta(minutes=20) + FETCH_DELAY)
+    assert feed.candles and set(feed.available_ms) == set(feed.candles)
+    for t, a in feed.available_ms.items():
+        assert a == t + 60_000 + FETCH_DELAY.total_seconds() * 1000  # fetched exactly at close + 25 s
+    reloaded = lf.LiveFeed(ms(GATED_END), get=api, clock=clock, cache=lf.LiveCache(tmp_path))
+    assert reloaded.available_ms == feed.available_ms
+
+
+def test_live_zone_rows_equal_an_independent_stream_evaluation_and_none_is_known_after_T(run):
+    src, feed, clock, snap, T = run
+    ov = snap["zones01"]
+    assert src.z01_error is None and ov is not None and ov.view.T == T
+    want = zs.evaluate(independent_stream(feed, src), T, src.z01_start)
+    assert zs.rows(ov.view) == zs.rows(want)
+    assert {k.zone.key: k.state for rs in ov.view.zones.values() for k in rs} == \
+           {k.zone.key: k.state for rs in want.zones.values() for k in rs}
+    rows = [k for rs in ov.view.zones.values() for k in rs]
+    assert all(k.known_at <= T and all(e.known_at <= T for e in k.events) for k in rows)
+    live = [k for k in rows if k.zone.confirmed_at > GATED_END]
+    assert live and all(k.known_at == k.zone.confirmed_at + FETCH_DELAY for k in live)  # known at the settled fetch
+    assert all(e.known_at >= e.event.at + FETCH_DELAY for k in rows for e in k.events if e.event.at > GATED_END)
+
+
+def test_the_viewer_serves_live_zone_payloads_and_times_the_zone_build(run):
+    src, feed, clock, snap, T = run
+    assert snap["timing"]["zones01_s"] >= 0
+    view = src.live_view()
+    p = view["zones01"]
+    assert p["status"] == "ready" and p["as_of_ms"] == ms(T) and p["layer"] == z.VERSION
+    assert "live (ungated)" in p["source"] and src.z01_start.strftime("%Y-%m-%d") in p["source"]
+    day = src.day(datetime(2026, 4, 14, tzinfo=UTC), datetime(2026, 4, 15, tzinfo=UTC))
+    assert day["zones01"]["status"] == "ready"
+    assert all(r["known_ms"] <= ms(T) for rs in day["zones01"]["zones"].values() for r in rs)
+    st = src.status()["mtf"]["zones01"]
+    assert st == {"start": src.z01_start.isoformat(), "error": None, "last_seconds": snap["timing"]["zones01_s"]}
+
+
+def test_a_zone_failure_is_surfaced_and_never_breaks_the_facts_build(run, monkeypatch):
+    src, feed, clock, snap, T = run
+    monkeypatch.setattr(zo, "evaluate", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
+    snap2 = src.rebuild()
+    assert snap2["zones01"] is None and snap2["source"]["facts"] == snap["source"]["facts"]
+    assert src.live_view()["zones01"] == {"status": "error", "error": "RuntimeError: boom",
+                                          "reason": "zone-0.1 for live data is computed with each facts build"}
+    src.snap = snap  # restore for the other tests
+    src.z01_error = None
+
+
+@need_node
+def test_live_and_replay_of_the_recorded_stream_show_the_same_rows_at_every_instant(run):
+    src, feed, clock, snap, T = run
+    ov = snap["zones01"]
+    stream = independent_stream(feed, src)
+    p = ov.day(GATED_END, T)
+    marks = sorted({k.known_at for rs in ov.view.zones.values() for k in rs if k.zone.confirmed_at > GATED_END})[:6]
+    ts = sorted({sec(t + d) for t in marks for d in (-timedelta(seconds=1), timedelta(0))})
+    got = page_at(p, ts, [tf.label for tf in z.ZONE_TFS])
+    for t, g in zip(ts, got):
+        want = expected_at(zs.evaluate(stream, datetime.fromtimestamp(t, UTC), src.z01_start))
+        sent = {r["key"] for rs in p["zones"].values() for r in rs}
+        assert g == {"zs": {k: v for k, v in want["zs"].items() if k in sent}, "u": want["u"]}, t
+
+
+def test_the_live_start_is_a_fixed_utc_midnight_two_weeks_before_the_gated_end():
+    assert zo.live_start(datetime(2026, 10, 10, 13, 7, tzinfo=UTC)) == datetime(2026, 9, 26, tzinfo=UTC)
+    assert zo.live_start(HISTORY_START + timedelta(days=3)) == HISTORY_START
+    assert zo.live_start(GATED_END, START) == START
+
+
+def test_a_later_start_gives_the_same_zones_after_the_first_day_except_the_atr_attribute():
+    """The contract behind the fixed live start (measured on the development data in doc 30 Stage 2)."""
+    end = START + timedelta(days=8)
+    data = noisy(START, end)
+    late = START + timedelta(days=2)
+    full = zs.evaluate(zs.final(data), end, START)
+    part = zs.evaluate(zs.final({t: b for t, b in data.items() if t >= late}), end, late)
+
+    def sig(view, after):
+        return {k.zone.key: (k.zone.top, k.zone.bottom, k.zone.formed_at, k.zone.confirmed_at, k.zone.derived_from,
+                             tuple((n, v) for n, v in k.zone.attributes if n != "atr"),
+                             tuple(e.event for e in k.events))
+                for rs in view.zones.values() for k in rs if k.zone.confirmed_at >= after}
+
+    after = late + timedelta(days=1)
+    assert sig(part, after) == sig(full, after) and len(sig(full, after)) > 50
+
+
+# ---- sleep / resume: a catch-up poll after a pause (doc 30 stabilization, Step 3) ------------------------------------------
+
+def test_after_a_sleep_the_catch_up_never_rewrites_what_was_known_and_discloses_what_it_did_not_apply():
+    asleep, resume = GATED_END + timedelta(hours=3), GATED_END + timedelta(hours=5, minutes=30)
+    end = resume + timedelta(minutes=1)
+    src, feed, api, clock = live_source(resume, end=end)
+    stepwise(src, feed, clock, asleep + FETCH_DELAY)  # polls every minute until the machine sleeps
+    clock.t = asleep + FETCH_DELAY + timedelta(seconds=5)
+    before = src.rebuild()
+    shown = before["zones01"].day(GATED_END, end)
+    clock.t = resume  # wakes 150 minutes later, before its first poll
+    assert feed.status()["state"] == "DISCONNECTED"
+    feed.poll()  # one catch-up poll pages through the whole gap, every minute fetched now
+    assert feed.status()["state"] == "LIVE"
+    clock.t = resume + timedelta(seconds=5)
+    after = src.rebuild()
+    ov = after["zones01"]
+
+    gap = sorted(t for t in (datetime.fromtimestamp(k / 1000, UTC) for k in feed.candles) if t >= asleep)
+    late = [t for t in gap if z.deadline(t) < resume]
+    applied = [t for t in gap if z.deadline(t) >= resume and t + z.MINUTE <= resume - timedelta(seconds=20)]
+    assert late and applied
+    # disclosed, never applied (A-3): every late minute is counted with its arrival, nothing else is
+    got = {datetime.fromtimestamp(m / 1000, UTC): datetime.fromtimestamp(k / 1000, UTC)
+           for m, k in ov.late(GATED_END, end)["in_day"]}
+    assert sorted(got) == late and set(got.values()) == {resume}
+    # a zone live when the pause began ends UNKNOWN at the first late minute's deadline, known at the resume
+    live_then = [k for rs in before["zones01"].view.zones.values() for k in rs
+                 if not any(e.event.kind in z.TERMINAL for e in k.events) and k.zone.confirmed_at < asleep]
+    assert live_then
+    by = {k.zone.key: k for rs in ov.view.zones.values() for k in rs}
+    first_gap_end = [k for k in live_then if by[k.zone.key].state == z.UNKNOWN]
+    assert first_gap_end
+    for k in first_gap_end:
+        g = by[k.zone.key].events[-1]
+        assert g.event.kind == z.Z_GAP and g.event.at == z.deadline(datetime.fromisoformat(dict(g.event.attributes)["minute"]))
+        assert g.known_at <= resume + timedelta(seconds=5)
+    # nothing already published changed: every row known before the sleep is identical after it
+    old = {r["key"]: r for rs in shown["zones"].values() for r in rs}
+    new = {r["key"]: r for rs in ov.day(GATED_END, end)["zones"].values() for r in rs}
+    for key, r in old.items():
+        assert key in new
+        cut = before["zones01"].view.T.timestamp() * 1000
+        assert [e for e in new[key]["events"] if e[2] <= cut] == [e for e in r["events"] if e[2] <= cut]
+        assert (new[key]["confirmed_ms"], new[key]["known_ms"], new[key]["top"], new[key]["bottom"]) == \
+               (r["confirmed_ms"], r["known_ms"], r["top"], r["bottom"])
+    # lq-0.5: the catch-up only adds after the last as-of; nothing shown is revised, and the candles have the gap
+    assert src.revisions == []
+    assert all(t in src.merged_m1() for t in gap)
