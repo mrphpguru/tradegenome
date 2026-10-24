@@ -31,6 +31,7 @@ class StrategyExecution extends Model
         'trade_plan_id',
         'symbol',
         'market',
+        'currency',
         'direction',
         'session_type',
         'market_regime',
@@ -64,6 +65,8 @@ class StrategyExecution extends Model
         'planned_at',
         'opened_at',
         'closed_at',
+        'time_basis',
+        'plan_recorded',
     ];
 
     protected function casts(): array
@@ -98,6 +101,29 @@ class StrategyExecution extends Model
             'opened_at'             => 'datetime',
             'closed_at'             => 'datetime',
         ];
+    }
+
+    public const TIME_BASIS_UTC = 'utc';
+    public const PLAN_RECORDED_AFTER_TRADE = 'after_trade';
+    public const PLAN_RECORDED_AT_ENTRY = 'at_entry';
+
+    /**
+     * A timestamp of this execution or its legs as the trader reads it: converted to the trader's timezone when the
+     * execution's times are verified UTC (time_basis = utc); legacy rows (basis unverified, see the timestamp audit)
+     * are returned exactly as stored, as every surface showed them before.
+     */
+    public function localTime(?\Carbon\CarbonInterface $at): ?\Carbon\CarbonInterface
+    {
+        if ($at === null || $this->time_basis !== self::TIME_BASIS_UTC) {
+            return $at;
+        }
+
+        return $at->copy()->setTimezone($this->user?->timezone ?? config('app.timezone', 'UTC'));
+    }
+
+    public function currencyLabel(): string
+    {
+        return $this->currency ?? 'INR';
     }
 
     public function user(): BelongsTo

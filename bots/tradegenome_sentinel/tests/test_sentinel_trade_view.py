@@ -105,7 +105,7 @@ def test_the_page_serves_and_wires_the_trading_view():
 
 def test_the_trading_view_block_is_display_only():
     app = APP_JS.read_text(encoding="utf-8")
-    block = app[app.index("// ---- Trader decision view (tradeview.js"):app.index("// ---- zone-0.1 overlay (zones01.js)")]
+    block = app[app.index("// ---- Trader decision view (tradeview.js"):app.index("// ---- The trader's journal trades")]
     for forbidden in ("fetch(", "setAsOf", "S.asOf =", ".setData(", "S.day =", "S.bias =", "S.liq =", "XMLHttpRequest"):
         assert forbidden not in block, forbidden
 

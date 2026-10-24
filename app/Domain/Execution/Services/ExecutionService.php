@@ -10,6 +10,10 @@ use App\Domain\Execution\Actions\OpenExecutionAction;
 use App\Domain\Execution\Actions\PlanExecutionAction;
 use App\Domain\Execution\Actions\RecordTradeAction;
 use App\Domain\Execution\DTOs\AddLegData;
+use App\Domain\Execution\DTOs\CompletedTradeData;
+use App\Domain\Execution\Enums\Direction;
+use App\Domain\Execution\Enums\LegKind;
+use App\Domain\Execution\Enums\LegSide;
 use App\Domain\Execution\DTOs\CloseExecutionData;
 use App\Domain\Execution\DTOs\ExecutionGroupData;
 use App\Domain\Execution\DTOs\ExecutionPlanData;
@@ -68,6 +72,44 @@ final class ExecutionService
 
         $this->events->record('execution.planned', $execution->user_id, $execution);
         $this->events->record('execution.opened', $execution->user_id, $execution);
+
+        return $execution;
+    }
+
+    /**
+     * Log a completed trade: plan + entry fill, then every exit fill in order (partial exits; the last one closes the
+     * trade when it flattens the position), all in one transaction, replayed by the orchestrator after each fill.
+     */
+    public function recordCompletedTrade(CompletedTradeData $data): StrategyExecution
+    {
+        $execution = DB::transaction(function () use ($data): StrategyExecution {
+            $execution = ($this->recordTrade)($data->plan, $data->entry);
+            $execution = $this->orchestrator->replay($execution);
+            $exitSide = $execution->direction === Direction::Long ? LegSide::Sell : LegSide::Buy;
+            $last = count($data->exits) - 1;
+            foreach ($data->exits as $i => $exit) {
+                if ($i === $last && $data->closesFlat()) {
+                    $execution = ($this->close)($execution, new CloseExecutionData(
+                        price: $exit['price'], executedAt: $exit['executedAt'], kind: $exit['kind'], quantity: $exit['quantity'],
+                        fees: $exit['fees'], brokerOrderId: $exit['brokerOrderId'] ?? null,
+                    ));
+                } else {
+                    ($this->addLeg)($execution, new AddLegData(
+                        kind: LegKind::PartialExit, side: $exitSide, quantity: $exit['quantity'], price: $exit['price'],
+                        executedAt: $exit['executedAt'], fees: $exit['fees'], brokerOrderId: $exit['brokerOrderId'] ?? null,
+                    ));
+                }
+                $execution = $this->orchestrator->replay($execution->refresh());
+            }
+
+            return $execution;
+        });
+
+        $this->events->record('execution.planned', $execution->user_id, $execution);
+        $this->events->record('execution.opened', $execution->user_id, $execution);
+        if ($execution->closed_at !== null) {
+            $this->events->record('execution.closed', $execution->user_id, $execution, ['reason' => $data->exits[array_key_last($data->exits)]['kind']->value]);
+        }
 
         return $execution;
     }

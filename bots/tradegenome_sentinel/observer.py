@@ -33,11 +33,17 @@ from bots.tradegenome_sentinel.facts.zones import zone_facts  # noqa: E402
 OBSERVER_DIR = gate.nat.STORAGE / "observer"
 
 
-def build_all():
-    m1 = load_cache(gate.CACHE_1M, Timeframe.M1)
+def session_series(m1=None) -> dict:
+    """The session series of the gated 1M cache. `m1`: that cache already loaded (load_cache(gate.CACHE_1M)), so a
+    caller holding it does not keep a second copy of every minute."""
+    m1 = m1 or load_cache(gate.CACHE_1M, Timeframe.M1)
     end = m1.last + MINUTE
     aggregates = {tf: aggregate(m1.bars, tf) for tf in AGGREGATED}
-    series = {tf: build(tf, m1.bars, aggregates, end) for tf in (Timeframe.M1, *AGGREGATED)}
+    return {tf: build(tf, m1.bars, aggregates, end) for tf in (Timeframe.M1, *AGGREGATED)}
+
+
+def build_all():
+    series = session_series()
     facts = liquidity_facts(series)
     if definition.zone_facts():
         facts = sorted(facts + zone_facts(series), key=lambda f: (f.confirmed_at, f.kind))

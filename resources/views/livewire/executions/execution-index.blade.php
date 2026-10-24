@@ -14,6 +14,11 @@
             </p>
         </div>
         <div class="flex items-center gap-2">
+            <a href="{{ route('executions.log') }}" wire:navigate
+               class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+               title="Record a trade that already happened: its entry fill and exit fills, with the broker's fees">
+                Log a completed trade
+            </a>
             <a
                 href="{{ route('executions.create') }}"
                 wire:navigate
@@ -139,8 +144,8 @@
                             @endphp
                             <tr class="transition {{ $bgHover }} border-l-4 {{ $groupColor }}">
                                 <td class="whitespace-nowrap px-4 py-3.5 text-slate-500 tabular-nums">
-                                    {{ $e->planned_at->format('M j, Y') }}
-                                    <span class="block text-xs text-slate-400">{{ $e->planned_at->format('H:i') }}</span>
+                                    {{ $e->localTime($e->planned_at)->format('M j, Y') }}
+                                    <span class="block text-xs text-slate-400">{{ $e->localTime($e->planned_at)->format('H:i') }}</span>
                                 </td>
                                 <td class="px-5 py-3.5">
                                     <span class="font-semibold text-slate-900">{{ $e->symbol }}</span>

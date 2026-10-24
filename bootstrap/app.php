@@ -21,7 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\EstablishMarketContext::class,
         ]);
         // Internal machine-to-machine ingest (sidecar -> Laravel) is shared-secret authed, not CSRF.
-        $middleware->validateCsrfTokens(except: ['internal/market-data/*']);
+        $middleware->validateCsrfTokens(except: ['internal/market-data/*', 'internal/sentinel/*']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

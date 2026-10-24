@@ -27,6 +27,9 @@ final class ExecutionPlanData
         public readonly ?string $plannedTarget = null,
         public readonly ?int $executionGroupId = null,
         public readonly ?int $tradePlanId = null,
+        public readonly ?string $currency = null,
+        public readonly ?string $timeBasis = null,
+        public readonly ?string $planRecorded = null,
     ) {
     }
 
@@ -48,6 +51,9 @@ final class ExecutionPlanData
             'planned_stop'          => $this->plannedStop,
             'planned_target'        => $this->plannedTarget,
             'planned_at'            => $this->plannedAt,
+            'currency'              => $this->currency,
+            'time_basis'            => $this->timeBasis,
+            'plan_recorded'         => $this->planRecorded,
         ];
     }
 
@@ -69,6 +75,9 @@ final class ExecutionPlanData
             plannedTarget:        $this->plannedTarget,
             executionGroupId:     $groupId,
             tradePlanId:          $this->tradePlanId,
+            currency:             $this->currency,
+            timeBasis:            $this->timeBasis,
+            planRecorded:         $this->planRecorded,
         );
     }
 }

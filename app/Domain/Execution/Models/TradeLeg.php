@@ -18,6 +18,7 @@ class TradeLeg extends Model
         'quantity',
         'price',
         'fees',
+        'fees_pending',
         'executed_at',
         'broker_order_id',
         'notes',
@@ -31,6 +32,7 @@ class TradeLeg extends Model
             'quantity'    => 'decimal:8',
             'price'       => 'decimal:8',
             'fees'        => 'decimal:8',
+            'fees_pending' => 'boolean',
             'executed_at' => 'datetime',
         ];
     }

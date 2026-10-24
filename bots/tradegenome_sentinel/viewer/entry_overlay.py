@@ -58,22 +58,24 @@ class ReplayDays:
     """Per-day replay payloads, computed on first request and kept for the last few days."""
 
     def __init__(self, m1: dict, scope_to: datetime, keep: int = 8, buffer: Decimal = ez.STOP_BUFFER,
-                 sealed: str | None = None) -> None:
-        """`buffer`, `sealed`: the market's stop buffer and sealed-period text (instrument/profile.py); gold's by default."""
-        self.m1, self.scope_to, self.keep, self.buffer = m1, scope_to, keep, buffer
+                 sealed: str | None = None, forward_from: datetime | None = None) -> None:
+        """`buffer`, `sealed`: the market's stop buffer and sealed-period text (instrument/profile.py); gold's by default.
+        `forward_from`: days from the start of the live forward period on are replayable again (doc 33 Option A)."""
+        self.m1, self.scope_to, self.keep, self.buffer, self.forward_from = m1, scope_to, keep, buffer, forward_from
         self.sealed = sealed or zo.SEALED.replace("zone-0.1", ez.VERSION)
         self.cache: OrderedDict = OrderedDict()
         self.lock = threading.Lock()
 
     def day(self, start: datetime, end: datetime) -> dict:
-        if start >= self.scope_to:
+        if start >= self.scope_to and not (self.forward_from is not None and start >= self.forward_from):
             return {"status": "sealed", "reason": self.sealed}
         with self.lock:
             if start in self.cache:
                 self.cache.move_to_end(start)
                 return self.cache[start]
             t0 = time.perf_counter()
-            res = ez.final_window(self.m1, start, min(end, self.scope_to), self.buffer)
+            forward = self.forward_from is not None and start >= self.forward_from
+            res = ez.final_window(self.m1, start, end if forward else min(end, self.scope_to), self.buffer)
             p = payload(res, start, end, REPLAY_SOURCE, round(time.perf_counter() - t0, 2), self.buffer)
             self.cache[start] = p
             while len(self.cache) > self.keep:

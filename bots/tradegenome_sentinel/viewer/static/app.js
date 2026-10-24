@@ -25,6 +25,7 @@ const CH = typeof Chain !== "undefined" && BI && LQ;  // likewise chain.js for t
 const DR = typeof Draw !== "undefined";  // likewise drawings.js for the drawing tools
 const IN = typeof Ind !== "undefined";  // likewise indicators.js for the chart type and indicators
 const TVOK = typeof TV !== "undefined";  // likewise tradeview.js for the Trading / Analysis views (doc 32)
+const JNOK = typeof JN !== "undefined";  // likewise journal.js for the trader's journal trades (doc 33)
 const VIEW_KEY = "sentinel.view";
 S.view = TVOK ? TV.view((() => { try { return localStorage.getItem(VIEW_KEY); } catch { return null; } })()) : "analysis";
 // Price decimals of the market shown (instrument profile via /api/meta; gold 2). Set once at start-up, before any render.
@@ -186,6 +187,7 @@ function render() {
   zoneSetupLines();
   ezLines();
   if (trading) tvLines();
+  jnLines();
   // P6 Trade Review (p6review.js): the selected review trade's P6 lines, causal at the replay time, labelled P6.
   const p6s = P6 && S.p6 && S.p6Sel && S.mode !== "live" ? S.p6.trades.find((x) => x.id === S.p6Sel) : null;
   const p6t = p6s && [P6R.jump(p6s, "entry").day, P6R.jump(p6s, "exit").day].includes(S.day.date) ? p6s : null;
@@ -230,6 +232,7 @@ function render() {
   marks.push(...ezMarkers(barAt, trading));
   if (!trading) marks.push(...zoneMarkers(barAt));
   if (trading) marks.push(...tvMarkers(barAt));
+  marks.push(...jnMarkers(barAt));
   marks.sort((a, b) => a.time - b.time);
   const cmarks = candOn ? Candidates.markers(S.cands.candidates, S.asOf, S.cf).map((m) => {
     const b = barAt(m.t);
@@ -263,6 +266,7 @@ function render() {
   renderCandidates(cv);
   renderP6();
   renderTrade();
+  renderJournal();
   scheduleSessions();
 }
 
@@ -1552,33 +1556,43 @@ function liqLevels() {
 // Stage A entry zones at the clock (doc 32 §3): entry-timeframe FVG / OB, active, near price, whose first four chain
 // steps pass now; the newest stagea-0.2 setup of the day; and, when there is no entry zone, the furthest step reached.
 function tvState() {
-  S.tvZones = []; S.tvWhy = null; S.tvSetup = null; S.tvFresh = false;
-  if (!CH || !MT || !EZOK || !S.exec || !S.bias || !S.liq) return;
+  const r = tvCompute(ezClock(), S.ref, S.atr15);
+  S.tvZones = r.zones; S.tvWhy = r.why; S.tvSetup = r.setup; S.tvFresh = r.fresh;
+}
+
+// The Stage A picture at instant t (s): entry zones near `ref` (within 3 x `atr`), the furthest step reached when
+// there are none, and the newest setup of the day closed by t. Reads only rows known at t, so it is the same for a
+// past instant (the journal's "system at entry") as it was live.
+function tvCompute(t, ref, atr) {
+  const out = { zones: [], why: null, setup: null, fresh: false };
+  if (!CH || !MT || !EZOK || !S.exec || !S.bias || !S.liq) return out;
   const p = ezPayload();
-  if (!p || p.status !== "ready") return;
-  const tf = S.exec.entry, t = ezClock(), T = t * 1000;
+  if (!p || p.status !== "ready") return out;
+  const tf = S.exec.entry, T = t * 1000;
   const rows = (p.zones[tf] || []).filter((z) => EZ.visible(z, t));
   chainState();
   const bias = biasAt(t);
   let best = null;
   for (const z of rows) {
     const st = EZ.state(z, t);
-    if (EZ.ENDED.includes(st) || st === "FULLY_MITIGATED" || !TV.near(+z.bottom, +z.top, S.ref, S.atr15)) continue;
+    if (EZ.ENDED.includes(st) || st === "FULLY_MITIGATED" || !TV.near(+z.bottom, +z.top, ref, atr)) continue;
     const c = Chain.evaluate(z, TV.probe(z, T), rows, bias, S.liq, S.chainCands, CHAIN_RULE);
-    if (TV.isEntryZone(c)) { S.tvZones.push({ z, c, ob: Chain.moveOb(z, rows, T) }); continue; }
+    if (TV.isEntryZone(c)) { out.zones.push({ z, c, ob: Chain.moveOb(z, rows, T) }); continue; }
     const i = c.steps.findIndex((x) => !x.pass);
     if (!best || i > best.i) best = { i, step: c.steps[i].step, reason: c.steps[i].reason };
   }
-  S.tvZones.sort((a, b) => Math.abs((+a.z.top + +a.z.bottom) / 2 - S.ref) - Math.abs((+b.z.top + +b.z.bottom) / 2 - S.ref));
-  S.tvWhy = best || (bias.direction === "WAIT" ? { step: "bias", reason: bias.reason }
+  out.zones.sort((a, b) => Math.abs((+a.z.top + +a.z.bottom) / 2 - ref) - Math.abs((+b.z.top + +b.z.bottom) / 2 - ref));
+  out.why = best || (bias.direction === "WAIT" ? { step: "bias", reason: bias.reason }
     : { step: "zone", reason: `no active ${tf} FVG / OB near price` });
   for (const it of EZ.items(p, tf, t, EZ.KINDS)) {  // newest first
     if (it.type !== "rejected" || it.at_ms < S.day.start * 1000) continue;
     const c = chainFor(it.z, it.entry, tf);
-    if (c && c.pass) { S.tvSetup = { it, c }; break; }
+    if (c && c.pass) { out.setup = { it, c }; break; }
   }
-  const eb = bars(tf);
-  S.tvFresh = !!S.tvSetup && eb.length > 0 && S.tvSetup.it.at_ms / 1000 >= eb[eb.length - 1].ct;
+  const eb = (S.day.bars[tf] || []).filter((b) => b.ct <= t);
+  out.fresh = !!out.setup && eb.length > 0 && out.setup.it.at_ms / 1000 >= eb[eb.length - 1].ct;
+  out.bias = bias;
+  return out;
 }
 
 // The newest setup's entry, stop and next-liquidity target, unless a zone is selected (ezLines draws that one).
@@ -1753,6 +1767,300 @@ function initTradeView() {
   });
 }
 
+// ---- The trader's journal trades (journal.js; viewer/journal.py, read-only; 33_JOURNAL_TRADE_REVIEW.md). Each fill is
+// drawn once it has happened at the clock; the selected trade gets its position box, levels, a replay card with jumps,
+// the result at the clock and what the system showed at the entry. Nothing is written from here: the review is written
+// in the journal (links), the chart image is saved locally.
+S.jn = { meta: null, date: null, trades: [], sel: null };
+
+async function initJournal() {
+  if (!JNOK) return;
+  try { S.jn.meta = await (await fetch("/api/journal/meta")).json(); } catch { S.jn.meta = null; }
+  const log = $("logHere");
+  if (log) log.onclick = () => {
+    if (!S.pick || !S.jn.meta || S.jn.meta.error) return;
+    // a popup beside the chart (one reused window), so the chart stays in view while logging
+    const w = Math.min(820, screen.availWidth - 40), h = Math.min(980, screen.availHeight - 40);
+    window.open(JN.logUrl(S.jn.meta.log_url, S.jn.meta.symbol, S.pick, "long", null), "tg_journal_log",
+      `popup,width=${w},height=${h},left=${Math.max(0, screen.availWidth - w - 20)},top=20`);
+  };
+  renderJournal();
+}
+
+async function loadJournal(d) {
+  if (!JNOK || S.jn.date === d) return;
+  S.jn.date = d;
+  let r;
+  try { r = await (await fetch(`/api/journal?date=${d}`)).json(); } catch { r = { error: "the viewer server did not answer" }; }
+  if (S.jn.date !== d) return;
+  S.jn.trades = r.trades || [];
+  S.jn.error = r.error || null;
+  if (S.mode === "live") loadTicket();
+  if (!S.jn.sel) S.jn.sel = S.jn.trades.find((t) => t.status === "open") || null;  // an open position is shown by default
+  if (S.jn.sel &&!S.jn.trades.some((t) => t.id === S.jn.sel.id)) S.jn.trades.push(S.jn.sel);
+  render();
+}
+
+async function openTrade(id) {
+  let r;
+  try { r = await (await fetch(`/api/journal/trade?id=${id}`)).json(); } catch { r = { error: "the viewer server did not answer" }; }
+  if (!r.trade) { $("pickmsg").textContent = `Journal trade ${id}: ${r.error || "not found"}`; return; }
+  const t = r.trade, end = t.closed_ms || Date.now();
+  S.jn.sel = t;
+  if (S.exec && !["1M", "3M", "5M"].includes(S.tf)) selectTf(S.exec.entry);
+  await loadDay(new Date(t.opened_ms).toISOString().slice(0, 10), Math.floor(Math.min(end, Date.now()) / 1000) + 60);
+  S.jn.date = null;
+  await loadJournal(S.day.date);
+  try {
+    const sec = tfSeconds(S.tf), from = Math.floor(t.opened_ms / 1000) - 40 * sec + IST, to = Math.floor(end / 1000) + 20 * sec + IST;
+    chart.timeScale().setVisibleRange({ from, to });
+  } catch { /* outside the drawn data */ }
+}
+
+function jnTrades() { return JNOK && S.day ? S.jn.trades.filter((t) => t.opened_ms <= S.asOf * 1000) : []; }
+
+function jnMarkers(barAt) {
+  const out = [];
+  for (const t of jnTrades()) for (const l of t.legs) {
+    if (l.at_ms > S.asOf * 1000) continue;
+    const b = barAt(l.at_ms / 1000);
+    if (b) out.push({ time: b.t + IST, ...JN.marker(t, l, DP) });
+  }
+  return out;
+}
+
+// The price a position is marked at: the live forming 1M close, else the last closed 1M close at the clock.
+function jnPrice() {
+  const f = S.mode === "live" && S.day.forming && S.day.forming["1M"];
+  const b = f || (S.day.bars["1M"] || []).filter((x) => x.ct <= S.asOf).pop();
+  return b ? +b.c : null;
+}
+
+// Broker-style position lines (owner's reference, CoinDCX app): every position open at the clock gets a solid blue
+// line at its average entry with TP / SL lines when recorded; a selected closed trade gets its entry / stop / target.
+function jnLines() {
+  if (!JNOK || !S.day) return;
+  const n = (v) => (+v).toFixed(DP), now = S.asOf * 1000;
+  const line = (price, color, title, style, width = 1) => S.lines.push(candles.createPriceLine({ price: +price, color, lineWidth: width,
+    lineStyle: style, axisLabelVisible: true, title }));
+  for (const t of jnTrades()) {
+    const pos = JN.position(t, now);
+    if (!pos.open || pos.avg == null) continue;
+    line(pos.avg, "#3b82f6", "", 0, 2);
+    S.lineTips.push({ price: pos.avg, tip: `Your open ${t.direction} #${t.id}: ${pos.open} @ ${n(pos.avg)} (average entry) · ${esc(t.strategy)}` });
+    if (t.target != null) { line(t.target, "#22c55e", "TP", 2); S.lineTips.push({ price: +t.target, tip: `Take profit ${n(t.target)} (journal #${t.id})` }); }
+    if (t.stop != null) { line(t.stop, "#ef4444", "SL", 2); S.lineTips.push({ price: +t.stop, tip: `Stop loss ${n(t.stop)} (journal #${t.id}; the time it was set is not recorded)` }); }
+  }
+  const t = S.jn.sel;
+  if (!t || t.opened_ms > now || JN.position(t, now).open) return;
+  const e = t.legs.find((l) => l.kind === "entry");
+  if (e) { line(e.price, "#22d3ee", `Your entry ${n(e.price)}`, 2); S.lineTips.push({ price: +e.price, tip: `Your entry fill ${n(e.price)} (journal #${t.id})` }); }
+  if (t.stop != null) { line(t.stop, "#f43f5e", "Your stop", 2); S.lineTips.push({ price: +t.stop, tip: `Your stop ${n(t.stop)} — the time it was set is not recorded` }); }
+  if (t.target != null) { line(t.target, "#22c55e", "Your target", 2); S.lineTips.push({ price: +t.target, tip: `Your target ${n(t.target)}` }); }
+}
+
+function drawJnBoxes(ctx, X, right, paneW) {
+  const n = (v) => (+v).toFixed(DP), now = S.asOf * 1000, px = jnPrice();
+  const top = $("sessfg").getContext("2d");  // the position chip sits above the candles, like the broker app's
+  for (const t of jnTrades()) {
+    const e = t.legs.find((l) => l.kind === "entry");
+    if (!e) continue;
+    const pos = JN.position(t, now);
+    if (pos.open && pos.avg != null) {
+      const y = candles.priceToCoordinate(pos.avg);
+      if (y === null) continue;
+      const sign = t.direction === "long" ? 1 : -1, pnl = px == null ? null : sign * (px - pos.avg) * pos.open;
+      const qty = `${sign < 0 ? "−" : ""}${pos.open}`, money = pnl == null ? "—" : `${JN.money(pnl)} ${t.currency}`;
+      top.save();
+      top.font = "600 12px Inter, Segoe UI, sans-serif"; top.textBaseline = "middle";
+      const x0 = Math.max(8, Math.round(paneW * 0.08)), h = 22, wq = top.measureText(qty).width + 16, wm = top.measureText(money).width + 16;
+      top.fillStyle = "#2563eb"; top.fillRect(x0, y - h / 2, wq, h);
+      top.fillStyle = "#f8fafc"; top.fillRect(x0 + wq, y - h / 2, wm, h);
+      top.strokeStyle = "#2563eb"; top.lineWidth = 1; top.strokeRect(x0 + 0.5, y - h / 2 + 0.5, wq + wm, h);
+      top.fillStyle = "#ffffff"; top.fillText(qty, x0 + 8, y + 0.5);
+      top.fillStyle = pnl == null ? "#475569" : pnl >= 0 ? "#16a34a" : "#dc2626"; top.fillText(money, x0 + wq + 8, y + 0.5);
+      top.restore();
+      S.hoverBoxes.push({ x: x0, y: y - h / 2, w: wq + wm, h, tip: `Your open ${t.direction} #${t.id}: ${pos.open} @ ${n(pos.avg)} · open P&L ${money}` +
+        `${px == null ? "" : ` at ${n(px)}`} · realized ${JN.money(pos.realized)} ${t.currency}${t.legs.some((l) => l.fees_pending) ? " · fees pending" : ""}` });
+      continue;
+    }
+    const endMs = t.closed_ms && t.closed_ms <= now ? t.closed_ms : null;
+    const a = X(e.at_ms / 1000), b = endMs ? X(endMs / 1000) : right, ye = candles.priceToCoordinate(+e.price);
+    if (a === null || b === null || ye === null || b < 0 || a > paneW) continue;
+    const w = Math.max(b - a, 2), sel = S.jn.sel && S.jn.sel.id === t.id;
+    const band = (price, rgb) => { const yy = candles.priceToCoordinate(+price); if (yy === null) return;
+      ctx.fillStyle = `rgba(${rgb},${sel ? 0.16 : 0.08})`; ctx.fillRect(a, Math.min(ye, yy), w, Math.abs(yy - ye)); };
+    if (t.target != null) band(t.target, "34,197,94");
+    if (t.stop != null) band(t.stop, "244,63,94");
+    ctx.strokeStyle = `rgba(34,211,238,${sel ? 1 : 0.7})`; ctx.lineWidth = sel ? 2 : 1;
+    ctx.beginPath(); ctx.moveTo(a, ye + 0.5); ctx.lineTo(a + w, ye + 0.5); ctx.stroke();
+    const label = `#${t.id} ${t.direction.toUpperCase()} ${+t.planned_quantity || ""} · ${JN.money(pos.realized)} ${t.currency}${t.legs.some((l) => l.fees_pending) ? " before fees" : ""}`;
+    ctx.fillStyle = "rgba(34,211,238,1)"; ctx.fillText(label, a + 3, ye + 3);
+    S.hoverBoxes.push({ x: a, y: ye - 6, w, h: 12, tip: `Journal trade #${t.id} (${t.strategy}): ${t.direction} from ${n(e.price)} · ${label}` });
+  }
+}
+
+function renderJournal() {
+  const el = $("jnout");
+  if (!el) return;
+  renderTicket();
+  if (!JNOK) { el.innerHTML = '<div class="note">Journal trades unavailable: restart the viewer to serve journal.js.</div>'; return; }
+  if (S.day) loadJournal(S.day.date);
+  const m = S.jn.meta, hm = (ms) => fmt(ms / 1000).slice(11, 16), n = (v) => (+v).toFixed(DP);
+  if (!m || m.error) { el.innerHTML = `<small class="mute">Journal not reachable${m && m.error ? `: ${esc(m.error)}` : ""}.</small>`; return; }
+  const list = S.jn.trades;
+  let html = list.length ? list.map((t) => `<div class="tvzone pick${S.jn.sel && S.jn.sel.id === t.id ? " sel" : ""}" data-jn="${t.id}">` +
+      `#${t.id} ${t.direction === "long" ? "▲" : "▼"} ${esc(t.symbol)} <small>${hm(t.opened_ms)}${t.closed_ms ? `–${hm(t.closed_ms)}` : " · open"} · ` +
+      `${t.realized_pnl != null ? `${JN.money(t.realized_pnl)} ${t.currency}` : "—"}${t.realized_r != null ? ` · ${t.realized_r} R` : ""}</small></div>`).join("")
+    : `<small class="mute">${S.jn.error ? esc(S.jn.error) : "No journal trades on this day."}</small>`;
+  const t = S.jn.sel;
+  if (t) {
+    const now = S.asOf * 1000, pos = JN.position(t, now), last = (S.day.bars["1M"] || []).filter((b) => b.ct * 1000 <= now).pop();
+    const ex = JN.excursion(t, S.day.bars["1M"] || [], now), risk = JN.risk(t), sign = t.direction === "long" ? 1 : -1;
+    const mark = jnPrice(), unreal = pos.open && mark != null && pos.avg != null ? sign * (mark - pos.avg) * pos.open : 0;  // same price as the chip
+    const e = t.legs.find((l) => l.kind === "entry");
+    html += `<div class="mtfgroup">Trade #${t.id} · ${esc(t.strategy)} · ${t.environment}</div><table class="tvlev">` +
+      t.legs.map((l) => `<tr${l.at_ms > now ? ' style="opacity:.4"' : ""}><td>${hm(l.at_ms)}</td><td>${JN.KIND[l.kind] || l.kind} ${l.side} ${+l.quantity} @ ${n(l.price)}` +
+        ` <small>fee ${l.fees_pending ? "pending" : l.fees == null ? "—" : +l.fees}</small></td></tr>`).join("") +
+      `<tr><td>Stop</td><td>${t.stop != null ? `${n(t.stop)} <small>(time set: unknown)</small>` : "<small>none recorded — no R</small>"}</td></tr>` +
+      `<tr><td>Result</td><td>${t.realized_pnl != null ? `${JN.money(t.realized_pnl)} ${t.currency}` : "—"}${t.realized_r != null ? ` · ${t.realized_r} R` : ""} <small>(journal)</small></td></tr>` +
+      `<tr><td>At ${hm(now)}</td><td>${pos.legs.length ? `open ${pos.open} · realized ${JN.money(pos.realized)} · open P&amp;L ${JN.money(unreal)} ${t.currency}` : "before the entry"}</td></tr>` +
+      (ex ? `<tr><td>Best / worst</td><td>${ex.best >= 0 ? "+" : ""}${n(ex.best)} / ${n(ex.worst)} pts${risk ? ` · ${ex.best_r.toFixed(2)} / ${ex.worst_r.toFixed(2)} R` : ""} <small>(closed 1M candles to the clock)</small></td></tr>` : "") +
+      `</table><div class="jnjumps">${JN.jumps(t).map((j) => `<button type="button" data-jnat="${Math.floor(j.at_ms / 1000) + 60}">${esc(j.label)} ${hm(j.at_ms)}</button>`).join("")}</div>`;
+    if (e && TVOK) {
+      const at = Math.floor(e.at_ms / 1000);
+      const atr = TV.atr((S.day.bars["15M"] || []).filter((b) => b.ct <= at));
+      const c = tvCompute(at, +e.price, atr), d = TV.decision({ setup: c.setup, fresh: c.fresh, zones: c.zones.map((x) => x.z), why: c.why, tf: S.exec ? S.exec.entry : "" });
+      html += `<div class="mtfgroup">System at your entry (${hm(e.at_ms)}, ${S.exec ? S.exec.entry : ""} entry timeframe)</div>` +
+        `<div class="tvcard ${d.state}"><div class="t">${esc(d.title)}</div><small>${esc(d.note)}</small>` +
+        `${c.bias ? `<br><small>Bias: ${esc(c.bias.direction)} — ${esc(c.bias.reason)}</small>` : ""}</div>`;
+    }
+    html += `<div class="jnlinks"><a href="${t.review_url}" target="_blank" rel="noopener">Write review in Journal ↗</a>` +
+      `<a href="${t.journal_url}" target="_blank" rel="noopener">Open in Journal ↗</a>` +
+      `<button type="button" id="jnshot">Save chart image</button></div>`;
+  }
+  html += `<small class="mtfnote">Your journal trades (account #${m.user_id}, read-only; only trades with verified UTC times). ` +
+    `Select a candle and use "Log a trade here" to open the journal form prefilled.</small>`;
+  el.innerHTML = html;
+  el.onclick = (ev) => {
+    const r = ev.target.closest("[data-jn]");
+    if (r) { const t2 = S.jn.trades.find((x) => x.id === +r.dataset.jn); S.jn.sel = S.jn.sel && S.jn.sel.id === t2.id ? null : t2; render(); return; }
+    const j = ev.target.closest("[data-jnat]");
+    if (j) { setAsOfSec(+j.dataset.jnat); return; }
+    if (ev.target.id === "jnshot") saveChartImage();
+  };
+}
+
+// ---- Trade ticket (Live mode): capture fills without leaving the chart. The page posts to this viewer's server, which
+// forwards to the journal with the shared key (viewer/journal.py ticket; the key never reaches the browser); the journal
+// stores them through its own service. A fill sent without a fee is "fee pending" until the actual fee is entered in
+// the journal. The form is rebuilt only when its shape changes, so typing survives the live refresh.
+S.tk = { strategies: null, open: [], sig: null, busy: false, msg: "" };
+
+async function loadTicket() {
+  if (!S.jn.meta || !S.jn.meta.ticket) return;
+  try {
+    if (!S.tk.strategies) S.tk.strategies = (await (await fetch("/api/journal/strategies")).json()).strategies || [];
+    S.tk.open = (await (await fetch("/api/journal/open")).json()).trades || [];
+  } catch { S.tk.msg = "journal not reachable"; }
+  renderTicket();
+}
+
+function tkLastPrice() {
+  const f = S.day && S.day.forming && (S.day.forming["1M"] || S.day.forming[S.tf]);
+  const b = f || (S.day ? (S.day.bars["1M"] || []).filter((x) => x.ct <= S.asOf).pop() : null);
+  return b ? (+b.c).toFixed(DP) : "";
+}
+
+function tkDefaultStrategy() {
+  const want = (S.jn.meta.symbol || "").startsWith("XAU") ? "gold" : "natural gas";
+  const s = S.tk.strategies.find((x) => x.name.toLowerCase().includes(want) && x.name.toLowerCase().includes("coindcx")) ||
+    S.tk.strategies.find((x) => x.name.toLowerCase().includes(want)) || S.tk.strategies[0];
+  return s ? s.version_id : null;
+}
+
+function renderTicket() {
+  const el = $("jnticket");
+  if (!el) return;
+  const live = S.mode === "live", m = S.jn.meta;
+  if (!JNOK || !m || m.error || !m.ticket) { el.innerHTML = m && !m.ticket ? '<small class="mute">Trade ticket off (no key configured).</small>' : ""; S.tk.sig = null; return; }
+  if (!live) { el.innerHTML = '<small class="mute">Trade ticket: switch to LIVE to capture fills from the chart.</small>'; S.tk.sig = null; return; }
+  if (!S.tk.loading && (S.tk.strategies === null || Date.now() - (S.tk.at || 0) > 30000)) {  // first use, then open trades every 30 s
+    S.tk.loading = true; S.tk.at = Date.now();
+    loadTicket().finally(() => { S.tk.loading = false; });
+  }
+  const o = S.tk.open[0] || null;
+  const sig = JSON.stringify([o && o.id, o && o.open_quantity, (S.tk.strategies || []).length]);
+  if (sig !== S.tk.sig) {
+    S.tk.sig = sig;
+    const strat = (S.tk.strategies || []).map((s) => `<option value="${s.version_id}"${s.version_id === tkDefaultStrategy() ? " selected" : ""}>${esc(s.name)} · v${s.version}</option>`).join("");
+    el.innerHTML = o
+      ? `<div class="mtfgroup">Ticket · open #${o.id} ${o.direction === "long" ? "▲ LONG" : "▼ SHORT"} · ${+o.open_quantity} open</div>` +
+        `<div class="tkrow"><label>Qty <input id="tk-qty" inputmode="decimal" placeholder="${+o.open_quantity}"></label>` +
+        `<label>Price <input id="tk-px" inputmode="decimal"></label><label>Fee <input id="tk-fee" inputmode="decimal" placeholder="pending"></label>` +
+        `<label>As <select id="tk-kind"><option value="exit">exit</option><option value="target">target</option><option value="stop">stop</option></select></label></div>` +
+        `<div class="tkrow"><button type="button" data-tk="half">Exit ½</button><button type="button" data-tk="all">Exit all</button><button type="button" data-tk="qty">Exit qty</button></div>`
+      : `<div class="mtfgroup">Ticket · new trade (${esc(m.symbol || "")})</div>` +
+        `<div class="tkrow"><label class="wide">Strategy <select id="tk-strat">${strat}</select></label>` +
+        `<label>Account <select id="tk-env"><option value="live">Live</option><option value="paper">Paper</option></select></label></div>` +
+        `<div class="tkrow"><label>Qty <input id="tk-qty" inputmode="decimal"></label><label>Price <input id="tk-px" inputmode="decimal"></label>` +
+        `<label>Stop <input id="tk-stop" inputmode="decimal"></label><label>Target <input id="tk-tgt" inputmode="decimal"></label>` +
+        `<label>Fee <input id="tk-fee" inputmode="decimal" placeholder="pending"></label></div>` +
+        `<div class="tkrow"><button type="button" class="buy" data-tk="buy">▲ Buy</button><button type="button" class="sell" data-tk="sell">▼ Sell</button></div>`;
+    el.insertAdjacentHTML("beforeend", '<small class="mute" id="tk-msg"></small>');
+    $("tk-px").oninput = (e) => (e.target.dataset.dirty = "1");
+    el.onclick = (e) => { const b = e.target.closest("[data-tk]"); if (b) submitTicket(b.dataset.tk); };
+  }
+  const px = $("tk-px");
+  if (px && !px.dataset.dirty) px.value = tkLastPrice();
+  if ($("tk-msg")) $("tk-msg").textContent = S.tk.msg;
+}
+
+async function submitTicket(action) {
+  if (S.tk.busy) return;
+  const v = (id) => ($(id) ? $(id).value.trim() : "");
+  const o = S.tk.open[0] || null, now = new Date().toISOString();
+  let url, body;
+  if (o) {
+    const qty = action === "half" ? String(+o.open_quantity / 2) : action === "all" ? String(+o.open_quantity) : v("tk-qty");
+    url = "/api/journal/ticket/fill";
+    body = { trade_id: o.id, quantity: qty, price: v("tk-px"), executed_at: now, fee: v("tk-fee") || null, kind: v("tk-kind") || "exit" };
+  } else {
+    url = "/api/journal/ticket/open";
+    body = { strategy_version_id: +v("tk-strat"), side: action === "buy" ? "long" : "short", quantity: v("tk-qty"), price: v("tk-px"),
+      executed_at: now, stop: v("tk-stop") || null, target: v("tk-tgt") || null, fee: v("tk-fee") || null, environment: v("tk-env") || "live" };
+  }
+  S.tk.busy = true; S.tk.msg = "Saving…"; renderTicket();
+  let r, out;
+  try { r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); out = await r.json(); }
+  catch { r = { ok: false }; out = { message: "the viewer server did not answer" }; }
+  S.tk.busy = false;
+  if (!r.ok) { S.tk.msg = `Not saved: ${out.message || "error"}${out.errors ? " — " + Object.values(out.errors).flat().join(" ") : ""}`; renderTicket(); return; }
+  S.tk.msg = `Saved #${out.trade.id} (${out.trade.status})${body.fee ? "" : " · fee pending: enter it in the journal"}`;
+  S.tk.sig = null;
+  S.jn.date = null;
+  await loadJournal(S.day.date);
+  const t = S.jn.trades.find((x) => x.id === out.trade.id);
+  if (t) S.jn.sel = t;
+  await loadTicket();
+  render();
+}
+
+// The chart as the trader sees it (candles, zones, sessions, drawings) as a PNG, to attach to the journal review.
+function saveChartImage() {
+  const shot = chart.takeScreenshot(), out = document.createElement("canvas");
+  out.width = shot.width; out.height = shot.height;
+  const g = out.getContext("2d");
+  g.fillStyle = "#111a2c"; g.fillRect(0, 0, out.width, out.height);
+  for (const id of ["sessbg", "zonebg"]) { const c = $(id); if (c && c.width) g.drawImage(c, 0, 0, out.width, out.height * c.height / shot.height); }
+  g.drawImage(shot, 0, 0);
+  for (const id of ["sessfg", "drawfg"]) { const c = $(id); if (c && c.width) g.drawImage(c, 0, 0, out.width, out.height * c.height / shot.height); }
+  const a = document.createElement("a");
+  a.download = `sentinel_${(S.jn.sel ? `trade${S.jn.sel.id}_` : "")}${fmt(S.asOf).slice(0, 16).replace(/[ :]/g, "-")}.png`;
+  a.href = out.toDataURL("image/png");
+  a.click();
+}
+
 // ---- zone-0.1 overlay (zones01.js): its own layer, drawn as boxes under the candles and listed in its own panel. A
 // zone or event appears only once its market instant and its known_at are at or before the replay time; the state is
 // projected from the visible events only. The lq-0.5 POI lines (fvg / ob facts) are unchanged and stay a separate
@@ -1820,6 +2128,7 @@ function drawZones() {
   ctx.font = "600 9px Inter, Segoe UI, sans-serif"; ctx.textBaseline = "top";
   const right = X(S.asOf);
   if (TVOK) drawTvBoxes(ctx, X, right, paneW);
+  if (JNOK) drawJnBoxes(ctx, X, right, paneW);
   if (!ZO || !S.z01.on) { ctx.restore(); return; }
   for (const r of zoneRows()) {
     const z = r.z, yTop = candles.priceToCoordinate(+z.top), yBot = candles.priceToCoordinate(+z.bottom);
@@ -2456,6 +2765,7 @@ function selectCandle(p) {
     (S.pick.forming ? " (forming)" : "") : "No candle at that point.";
   S.pickTf = S.tf;
   $("replayHere").disabled = !S.pick;
+  if ($("logHere")) $("logHere").disabled = !S.pick || !S.jn || !S.jn.meta || !!S.jn.meta.error;
   $("pickmsg").textContent = "";
 }
 
@@ -2702,6 +3012,8 @@ async function init() {
   await loadDay(/^\d{4}-\d{2}-\d{2}$/.test(q.get("date") || "") ? q.get("date") : (m.review_days.length ? m.review_days[0].date : m.data_days[m.data_days.length - 1]),
     Number.isFinite(atQ) ? atQ : null);
   if (q.get("zone")) { S.zSel = q.get("zone"); render(); }  // ?zone=<zone key> selects a zone-0.1 zone
-  if (q.get("mode") === "live") enterLive();
+  initJournal();
+  if (/^\d+$/.test(q.get("trade") || "")) await openTrade(+q.get("trade"));  // ?trade=<journal id>: Analyze in Sentinel
+  else if (q.get("mode") === "live") enterLive();
 }
 init();

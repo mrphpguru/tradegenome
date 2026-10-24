@@ -54,6 +54,7 @@ from bots.tradegenome_sentinel.data.loader import load_cache  # noqa: E402
 from bots.tradegenome_sentinel.store.db import connect  # noqa: E402
 from bots.tradegenome_sentinel.viewer import candidates as cand_mod  # noqa: E402
 from bots.tradegenome_sentinel.viewer import db_source  # noqa: E402
+from bots.tradegenome_sentinel.viewer import journal as journal_mod  # noqa: E402
 from bots.tradegenome_sentinel.viewer import p6review as p6r_mod  # noqa: E402
 from bots.tradegenome_sentinel.viewer import zones01_overlay as z01  # noqa: E402
 from bots.tradegenome_sentinel.viewer import entry_overlay as eo  # noqa: E402
@@ -100,7 +101,10 @@ class State:
             self.source = db_source.read(conn, candle_identity, candle_identity["lq02_dataset_id"])
         finally:
             conn.close()
-        series, _, _ = observer.build_all()
+        # the gated 1M cache, loaded once and shared by the session bars, the live base and the replay layers, so
+        # each minute is held in memory once
+        self.raw = load_cache(gate.CACHE_1M, Timeframe.M1)
+        series = observer.session_series(self.raw)
         self.bars = {tf: [(e.opened_at, e.closes_at, e.bar) for e in series[tf].entries if e.valid]
                      for tf in WINDOWS}
         self.data_days = sorted({o.date().isoformat() for o, _, _ in self.bars[Timeframe.M15]})
@@ -109,20 +113,19 @@ class State:
         self._p6, self._p6_error = None, None
         # regime-0.3 + struct-0.1 for replay days: computed once, in memory, from the gated cache (not a loaded artifact)
         self.mtf, self.mtf_error, self.mtf_seconds = None, None, None
-        if definition.current() == definition.LQ05:
-            threading.Thread(target=self._build_mtf, daemon=True).start()
-        else:
-            self.mtf_error = f"regime-0.3 / struct-0.1 use the lq-0.5 rules; this viewer shows {definition.current()}"
         # zone-0.1 for replay days: computed once, in memory, over the development scope, verified against G5
         self.z01, self.z01_error, self.z01_setup_error = None, None, None
         self.ez, self.ez_error = None, None  # ez-0.1 entry / exit zones, per replay day on request
         if definition.current() == definition.LQ05:
-            threading.Thread(target=self._build_z01, daemon=True).start()
+            # one after the other: the builds are CPU-bound (no gain from running both at once) and zsu-0.1 waits
+            # for regime-0.3 anyway; one at a time keeps the startup memory peak lower
+            threading.Thread(target=lambda: (self._build_mtf(), self._build_z01()), daemon=True).start()
         else:
+            self.mtf_error = f"regime-0.3 / struct-0.1 use the lq-0.5 rules; this viewer shows {definition.current()}"
             self.z01_error = f"zone-0.1 uses the lq-0.5 calendar; this viewer shows {definition.current()}"
         # The live builder must see exactly the gated build's input: the raw cache minutes, closure-window minutes
         # included (mixed 4H buckets aggregate them), up to the raw end of the data.
-        raw = load_cache(gate.CACHE_1M, Timeframe.M1) if live and definition.current() == definition.LQ05 else None
+        raw = self.raw if live and definition.current() == definition.LQ05 else None
         self.gated_end = raw.last + timedelta(minutes=1) if raw else series[Timeframe.M1].entries[-1].closes_at
         if not live:
             self.live_reason = "live view disabled (--no-live)"
@@ -144,7 +147,7 @@ class State:
     def _build_mtf(self) -> None:
         try:
             t0 = time.perf_counter()
-            raw = load_cache(gate.CACHE_1M, Timeframe.M1)
+            raw = self.raw
             with definition.active(definition.LQ05):
                 mtf = observer_mtf.compute(observer_mtf.all_series(raw.bars, raw.last + timedelta(minutes=1)))
             self.mtf_seconds = round(time.perf_counter() - t0, 1)
@@ -155,8 +158,8 @@ class State:
     def _build_z01(self) -> None:
         try:
             expected = z01.accepted_rows_sha256()
-            raw = load_cache(gate.CACHE_1M, Timeframe.M1)
-            self.ez = eo.ReplayDays(raw.bars, z01.SCOPE_TO)
+            raw = self.raw
+            self.ez = eo.ReplayDays(raw.bars, z01.SCOPE_TO, forward_from=ip.get().forward_from)
             ov = z01.replay(raw.bars, expected)
             # zsu-0.1 setups need the regime-0.3 rows (bias, ATR): wait for that build, never guess without it
             while self.mtf is None and self.mtf_error is None:
@@ -385,7 +388,7 @@ class MarketState(State):
     def _build_z01(self) -> None:
         try:
             p = self.profile
-            self.ez = eo.ReplayDays(self.m1, self.scope_to, buffer=p.units.ez_stop_buffer,
+            self.ez = eo.ReplayDays(self.m1, self.scope_to, forward_from=p.forward_from, buffer=p.units.ez_stop_buffer,
                                     sealed=self.sealed.replace("replay", f"{ez.VERSION} replay"))
             self.z01 = z01.replay(self.m1, None, p.history_start, scope_to=self.scope_to)
         except Exception as e:
@@ -419,7 +422,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, (STATIC / "sentinel-logo.svg").read_bytes(), "image/svg+xml")
         if url.path in ("/app.js", "/replay.js", "/sessions.js", "/candidates.js", "/nearby.js", "/p6review.js", "/mtf.js", "/execsel.js",
                         "/zones01.js", "/entryzones.js", "/chartnav.js", "/bias.js", "/liquidity.js", "/chain.js", "/drawings.js", "/indicators.js",
-                        "/tradeview.js"):
+                        "/tradeview.js", "/journal.js"):
             return self._send(200, (STATIC / url.path[1:]).read_bytes(), "text/javascript; charset=utf-8")
         if url.path == "/api/meta":
             return self._json(self.state.meta())
@@ -435,6 +438,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(self.state.entryzones(date.fromisoformat(d)))
         if url.path.startswith("/api/live/"):
             return self._live(url)
+        if url.path.startswith("/api/journal"):
+            return self._journal(url)
         if url.path.startswith(("/api/candidates/", "/api/p6/")) and not self._gold():
             return self._json({"error": f"P4 candidates and P6 reviews are gold research; not available for {self.state.profile.name}"}, 503)
         if url.path.startswith("/api/candidates/"):
@@ -464,6 +469,60 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({**ledger.day(date.fromisoformat(d)), "reviews": cand_mod.reviews(run=ledger.run.name)["latest"]})
         self._json({"error": "not found"}, 404)
 
+    def _journal(self, url) -> None:
+        """The trader's journal trades of this market (viewer/journal.py; read-only)."""
+        p = getattr(self.state, "profile", None)
+        market = p.key if p is not None else ip.DEFAULT
+        q = parse_qs(url.query)
+        try:
+            if url.path == "/api/journal/meta":
+                return self._json(journal_mod.meta(market))
+            if url.path == "/api/journal/strategies":
+                code, out = journal_mod.ticket("GET", "strategies")
+                return self._json(out, code)
+            if url.path == "/api/journal/open":
+                code, out = journal_mod.ticket("GET", "trades/open?symbol=" + (journal_mod.SYMBOLS.get(market, ("",))[0]))
+                return self._json(out, code)
+            if url.path == "/api/journal":
+                d = (q.get("date") or [""])[0]
+                if not DATE_RE.match(d):
+                    return self._json({"error": "date must be YYYY-MM-DD"}, 400)
+                start = datetime.combine(date.fromisoformat(d), datetime.min.time(), UTC)
+                return self._json({"trades": journal_mod.trades_between(market, start, start + timedelta(days=1))})
+            if url.path == "/api/journal/trade":
+                tid = (q.get("id") or [""])[0]
+                if not tid.isdigit():
+                    return self._json({"error": "id must be a number"}, 400)
+                t = journal_mod.trade(market, int(tid))
+                return self._json({"trade": t} if t else {"error": f"trade {tid} is not a {market} journal trade with verified UTC times"}, 200 if t else 404)
+        except Exception as e:  # the journal is optional for the viewer: report, never fail the page
+            return self._json({"error": f"journal unavailable: {type(e).__name__}: {e}"[:300]}, 503)
+        self._json({"error": "not found"}, 404)
+
+    def _ticket(self, path: str) -> None:
+        """The trade ticket: the page posts a fill here; it is forwarded to the journal (viewer/journal.py ticket) for
+        this market's symbol only. The journal validates and stores it; nothing is stored here."""
+        length = int(self.headers.get("Content-Length", "0"))
+        if length <= 0 or length > MAX_BODY:
+            return self._json({"message": "bad length"}, HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+        try:
+            body = json.loads(self.rfile.read(length))
+            if not isinstance(body, dict):
+                raise ValueError("the body must be a JSON object")
+        except (ValueError, json.JSONDecodeError) as e:
+            return self._json({"message": str(e)}, 400)
+        p = getattr(self.state, "profile", None)
+        symbol = journal_mod.SYMBOLS.get(p.key if p is not None else ip.DEFAULT, (None,))[0]
+        if path.endswith("/open"):
+            body = {**body, "symbol": symbol}
+            code, out = journal_mod.ticket("POST", "trades", body)
+        else:
+            tid = str(body.pop("trade_id", ""))
+            if not tid.isdigit():
+                return self._json({"message": "trade_id must be a number"}, 400)
+            code, out = journal_mod.ticket("POST", f"trades/{tid}/fills", body)
+        return self._json(out, code)
+
     def _live(self, url) -> None:
         live = self.state.live
         if live is None:
@@ -485,6 +544,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = urlparse(self.path).path
+        if path in ("/api/journal/ticket/open", "/api/journal/ticket/fill"):
+            return self._ticket(path)
         if path not in ("/api/review", "/api/candidate-review", "/api/candidate-review/supersede", "/api/p6/review"):
             return self._json({"error": "not found"}, 404)
         if not self._gold():

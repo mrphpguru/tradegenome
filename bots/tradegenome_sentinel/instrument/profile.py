@@ -84,6 +84,9 @@ class Profile:
     # minutes exist; when the feed does not print through the closed window, its missing minutes are filled the same
     # way (flat at the previous close, volume 0, synthetic). False = off (gold, which prints through).
     closed_fill: bool = False
+    # Live forward period (owner decision 2026-10-21, doc 33 Option A): from this instant on, data is the live forward
+    # record — replayable for trade review and forward tracking, never used to fit a rule. The sealed periods end here.
+    forward_from: datetime | None = None
 
     @property
     def fills(self) -> bool:
@@ -95,6 +98,7 @@ class Profile:
                 "feed_pair": self.feed_pair, "tick": str(self.units.tick), "display_decimals": self.display_decimals,
                 "fee_rate": str(self.fee_rate), "fee_confirmed": self.fee_confirmed, "no_trade_fill": self.no_trade_fill,
                 "closed_fill": self.closed_fill,
+                "forward_from": self.forward_from.isoformat() if self.forward_from else None,
                 "risk_policy": self.risk_policy.version, "calendar": self.calendar,
                 "history_start": self.history_start.isoformat(),
                 "periods": {k: [a.isoformat(), b.isoformat() if b else None] for k, (a, b) in self.periods.items()}}
@@ -113,6 +117,7 @@ def _gold() -> Profile:
                                daily_stop_r=Decimal("-3"), max_hold=timedelta(hours=3)),
         calendar="cme-globex (data/sessions, lq-0.x definitions)",
         history_start=datetime(2026, 1, 19, 12, 0, tzinfo=UTC),
+        forward_from=datetime(2026, 10, 10, 11, 44, tzinfo=UTC),  # the end of the gated dataset; holdout before it
         periods={"warm-up": (datetime(2026, 1, 19, 12, 0, tzinfo=UTC), datetime(2026, 2, 19, tzinfo=IST)),
                  "development": (datetime(2026, 2, 19, tzinfo=IST), datetime(2026, 6, 24, tzinfo=IST)),
                  "validation": (datetime(2026, 6, 24, tzinfo=IST), datetime(2026, 8, 17, tzinfo=IST)),
@@ -167,6 +172,7 @@ def _natgas() -> Profile:
         ),
         no_trade_fill=2,  # runs of up to 2 minutes (owner decision D-NG8, 2026-10-20)
         closed_fill=True,
+        forward_from=datetime(2026, 10, 20, 8, 41, tzinfo=UTC),  # the live recording's start; sealed 1 Aug to here
     )
 
 

@@ -71,6 +71,16 @@
   .tvcard.NONE { background: var(--panel2); } .tvcard.NONE .t { color: var(--muted); }
   .tvlev { width: 100%; font-size: 13px; margin-bottom: 6px; } .tvlev td:first-child { color: var(--muted); width: 72px; }
   .tvzone { padding: 4px 6px; border-radius: 6px; cursor: pointer; font-size: 13px; } .tvzone:hover, .tvzone.sel { background: #1d2b4a; }
+  .jnjumps { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; } .jnjumps button, .jnlinks button { background: var(--panel2); color: var(--text);
+    border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; cursor: pointer; font-size: 12px; } .jnjumps button:hover { border-color: #22d3ee; }
+  .jnlinks { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0; font-size: 12px; } .jnlinks a { color: #22d3ee; }
+  #jnticket .tkrow { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; align-items: end; }
+  #jnticket label { display: flex; flex-direction: column; font-size: 11px; color: var(--muted); }
+  #jnticket label.wide { flex: 1 1 100%; }
+  #jnticket input, #jnticket select { width: 74px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; font: inherit; font-size: 12px; }
+  #jnticket label.wide select { width: 100%; }
+  #jnticket button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 12px; cursor: pointer; font-weight: 700; }
+  #jnticket button.buy { border-color: #22c55e; color: #4ade80; } #jnticket button.sell { border-color: #ef4444; color: #f87171; }
   .tvlegend { font-size: 12px; line-height: 1.9; } .tvlegend .sw { display: inline-block; width: 14px; height: 9px; border-radius: 2px; vertical-align: middle; margin: 0 2px 0 6px; }
   #zonebg { z-index: 0; }
   #sessbg { z-index: 0; } #sessfg { z-index: 2; }
@@ -373,6 +383,7 @@
     <div class="pickbar">
       <span class="feedinfo" id="pick">Click a candle on the chart to select it.</span>
       <button id="replayHere" disabled>Replay from here</button>
+      <button id="logHere" disabled title="Open the journal's Log a completed trade form, prefilled with this candle's time and close (you add the real fills and fees)">Log a trade here ↗</button>
       <button id="toLive">Return to Live</button>
       <span class="feedinfo" id="pickmsg"></span>
     </div>
@@ -394,6 +405,11 @@
       selected candidate, whose recorded levels are drawn as lines.</div>
   </section>
   <section class="side">
+    <div class="panel" style="margin-bottom:12px" id="jnpanel">
+      <h2>Your trades · journal</h2>
+      <div id="jnticket"></div>
+      <div id="jnout"></div>
+    </div>
     <div class="panel" style="margin-bottom:12px" id="tvpanel">
       <h2>Decision · Stage A (<span title="trader decision view tv-0.1, doc 32">entry timeframe</span>)</h2>
       <div id="tvout"></div>
@@ -542,6 +558,7 @@
 <script src="/drawings.js"></script>
 <script src="/indicators.js"></script>
 <script src="/tradeview.js"></script>
+<script src="/journal.js"></script>
 <script src="/app.js"></script>
 <script>
   document.addEventListener("click", (e) => { const i = document.getElementById("info"); if (i.open && !i.contains(e.target)) i.open = false; });

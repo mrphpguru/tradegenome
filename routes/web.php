@@ -12,6 +12,7 @@ use App\Http\Controllers\CockpitQuoteController;
 use App\Http\Controllers\FuturesCurveController;
 use App\Http\Controllers\FyersCallbackController;
 use App\Http\Controllers\Internal\CandleIngestController;
+use App\Http\Controllers\Internal\SentinelTradeController;
 use App\Http\Controllers\LiquidityChartController;
 use App\Http\Controllers\StructureChartController;
 use App\Livewire\Actions\Logout;
@@ -34,6 +35,15 @@ Route::view('/', 'welcome');
 // Internal producer->ACK candle ingest (sidecar -> Laravel). Shared-secret authed in the controller,
 // CSRF-excepted in bootstrap/app.php. Localhost-only in production.
 Route::post('/internal/market-data/candles', [CandleIngestController::class, 'store']);
+
+// Sentinel trade ticket (Sentinel viewer server -> Laravel): shared-secret authed in the controller, bound to one
+// journal account, CSRF-excepted in bootstrap/app.php (33_JOURNAL_TRADE_REVIEW.md §8).
+Route::prefix('internal/sentinel')->group(function () {
+    Route::get('/strategies', [SentinelTradeController::class, 'strategies']);
+    Route::get('/trades/open', [SentinelTradeController::class, 'open']);
+    Route::post('/trades', [SentinelTradeController::class, 'store']);
+    Route::post('/trades/{execution}/fills', [SentinelTradeController::class, 'fill'])->whereNumber('execution');
+});
 
 // Fyers OAuth redirect target (the app's registered redirect_uri). Unauthenticated by necessity —
 // an OAuth redirect cannot assume an app session, and bouncing to login would discard the code.
@@ -94,6 +104,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::middleware('verified')->prefix('executions')->name('executions.')->group(function () {
         Route::view('/', 'admin.executions.index')->name('index');
         Route::view('/create', 'admin.executions.create')->name('create');
+        Route::view('/log', 'admin.executions.log')->name('log');
 
         Route::get('/{execution}', fn (StrategyExecution $execution) => view('admin.executions.show', ['execution' => $execution]))
             ->can('view', 'execution')

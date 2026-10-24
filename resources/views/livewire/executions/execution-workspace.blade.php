@@ -248,17 +248,32 @@
                     · v{{ $execution->strategyVersion->version_number }}
                     @if ($execution->strategyVersion->timeframe) · {{ $execution->strategyVersion->timeframe }} @endif
                 </p>
+                @php $sentinelUrl = \App\Domain\Execution\Support\SentinelLink::forExecution($execution); @endphp
+                @if ($sentinelUrl || $execution->currency || $execution->plan_recorded)
+                    <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                        @if ($sentinelUrl)
+                            <a href="{{ $sentinelUrl }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 font-semibold text-white hover:bg-slate-700"
+                               title="Opens the local Sentinel viewer at this trade: the candles, your fills and a point-in-time replay. Works on the machine running Sentinel.">Analyze in Sentinel ↗</a>
+                        @endif
+                        @if ($execution->currency)
+                            <span class="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-600">P&amp;L in {{ $execution->currency }}</span>
+                        @endif
+                        @if ($execution->plan_recorded === \App\Domain\Execution\Models\StrategyExecution::PLAN_RECORDED_AFTER_TRADE)
+                            <span class="rounded-full bg-amber-50 px-2 py-0.5 text-amber-700" title="Logged after the trade: planned time = entry fill time; the time the stop was set is unknown">Logged after the trade · stop time unknown</span>
+                        @endif
+                    </div>
+                @endif
                 <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
                     @if ($execution->opened_at)
                         <span class="inline-flex items-center gap-1.5">
                             <span class="h-1.5 w-1.5 rounded-full bg-primary-500"></span>
-                            Started <span class="font-mono tabular-nums text-slate-700">{{ $execution->opened_at->format('M j · H:i') }}</span>
+                            Started <span class="font-mono tabular-nums text-slate-700">{{ $execution->localTime($execution->opened_at)->format('M j · H:i') }}</span>
                         </span>
                     @endif
                     @if ($execution->closed_at)
                         <span class="inline-flex items-center gap-1.5">
                             <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-                            Closed <span class="font-mono tabular-nums text-slate-700">{{ $execution->closed_at->format('M j · H:i') }}</span>
+                            Closed <span class="font-mono tabular-nums text-slate-700">{{ $execution->localTime($execution->closed_at)->format('M j · H:i') }}</span>
                         </span>
                     @endif
                     @if ($metrics->executionDurationMinutes !== null && $metrics->executionDurationMinutes > 0)
@@ -314,6 +329,9 @@
     {{-- =========================================================
          OUTCOME CARD (historical only — surfaced above the timeline)
          ========================================================= --}}
+    @if ($execution->legs->contains('fees_pending', true))
+        @livewire('executions.pending-fees-form', ['execution' => $execution], key('pending-fees-'.$execution->id))
+    @endif
     @if ($isClosed)
         @php
             $pnlIsWin  = PnlCalculator::isWin((string) ($execution->realized_pnl ?? '0'));
@@ -332,7 +350,7 @@
                 </div>
             </header>
             <div class="grid grid-cols-1 gap-4 px-6 py-5 sm:grid-cols-3">
-                <x-stat-card label="Realized P&L"
+                <x-stat-card :label="'Realized P&L'.($execution->currency ? ' ('.$execution->currency.')' : '').($execution->legs->contains('fees_pending', true) ? ' · before fees' : '')"
                     :tone="$pnlIsWin ? 'long' : ($pnlIsLoss ? 'short' : 'default')"
                     :value="$signed((string) $execution->realized_pnl)"
                     :meta="'Net: '.$signed($metrics->netPnl)" />
@@ -432,7 +450,7 @@
                                     {{-- Body — single compact line --}}
                                     <div class="min-w-0 flex-1 rounded-lg border-l-2 {{ $rowBorder }} py-1 pl-3">
                                         <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                                            <span class="font-mono text-xs tabular-nums text-slate-500">{{ optional($leg->executed_at)->format('M j · H:i') }}</span>
+                                            <span class="font-mono text-xs tabular-nums text-slate-500">{{ optional($execution->localTime($leg->executed_at))->format('M j · H:i') }}</span>
                                             <span class="text-[11px] font-semibold uppercase tracking-wider {{ $v['label'] }}">{{ str_replace('_', ' ', $leg->kind->value) }}</span>
                                             <span class="font-mono text-sm tabular-nums text-slate-900">
                                                 <span class="text-slate-400">{{ $leg->kind->isOpening() ? '+' : '−' }}</span>{{ $fmt((string) $leg->quantity) }}

@@ -3,7 +3,7 @@
 //
 //   node bots/tradegenome_sentinel/research/stagea_forward.mjs [viewer url] [poll seconds] [output folder]
 //   (defaults http://127.0.0.1:8766, 60 and storage/bot-sentinel/stagea_forward — gold; another market passes its
-//   profile's folder, e.g. storage/bot-sentinel/instruments/natgas/stagea_forward, and its own STAGEA_CDP_PORT)
+//   profile's folder, e.g. storage/bot-sentinel/instruments/natgas/stagea_forward; trackers on one STAGEA_CDP_PORT share a browser)
 //
 // It opens the viewer's own page in Live mode in a headless Chrome and, every poll, reads the page's Stage A chain
 // (chain.js via app.js chainFor) for the entry timeframes 1M / 3M / 5M — the exact code and data the trader sees, with
@@ -26,7 +26,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const OUT = resolve(ROOT, process.argv[4] || "storage/bot-sentinel/stagea_forward");
 const CHROME = process.env.CHROME || "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const PORT = +(process.env.STAGEA_CDP_PORT || 9341);
-const PROFILE = join(tmpdir(), `sentinel_stagea_forward_chrome_${PORT}`).replaceAll("\\", "/");  // one browser profile per tracker
+const PROFILE = join(tmpdir(), `sentinel_stagea_forward_chrome_${PORT}`).replaceAll("\\", "/");  // one browser profile per port
 const ENTRY_TFS = ["1M", "3M", "5M"];
 const VERSION = "stagea-forward-0.1";
 mkdirSync(OUT, { recursive: true });
@@ -53,15 +53,28 @@ async function ev(expr) {
   return r.result.value;
 }
 
+// Trackers on the same STAGEA_CDP_PORT share one headless Chrome, one tab each (the viewers' origins differ, so their
+// saved settings stay apart). Whichever tracker finds no browser on the port starts it; the others attach. A tracker
+// kills only a browser it started; otherwise it closes just its own tab and reconnects.
+let tab = null;
+const cdp = async (path, method = "GET") => (await fetch(`http://127.0.0.1:${PORT}${path}`, { method })).json();
+
 async function open() {
-  if (chrome) { try { chrome.kill(); } catch { /* gone */ } }
-  chrome = spawn(CHROME, ["--headless=new", "--disable-gpu", `--remote-debugging-port=${PORT}`, `--user-data-dir=${PROFILE}`,
-    "--window-size=1600,1200", "about:blank"], { stdio: "ignore" });
+  if (tab) { try { await fetch(`http://127.0.0.1:${PORT}/json/close/${tab}`); } catch { /* browser gone */ } tab = null; }
+  let up = false;
+  try { up = !!(await cdp("/json/version")).Browser; } catch { /* no browser on the port */ }
+  if (!up) {
+    if (chrome) { try { chrome.kill(); } catch { /* gone */ } }
+    chrome = spawn(CHROME, ["--headless=new", "--disable-gpu", `--remote-debugging-port=${PORT}`, `--user-data-dir=${PROFILE}`,
+      "--window-size=1600,1200", "about:blank"], { stdio: "ignore" });
+    log(`started shared Chrome on port ${PORT}`);
+  }
   let target;
   for (let k = 0; k < 120 && !target; k++) {
-    try { target = await (await fetch(`http://127.0.0.1:${PORT}/json/new?about:blank`, { method: "PUT" })).json(); } catch { await sleep(500); }
+    try { target = await cdp("/json/new?about:blank", "PUT"); } catch { await sleep(500); }
   }
   if (!target || !target.webSocketDebuggerUrl) throw new Error(`no Chrome DevTools endpoint on port ${PORT}`);
+  tab = target.id;
   ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
   ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { pending.get(d.id).res(d.result || {}); pending.delete(d.id); } };
