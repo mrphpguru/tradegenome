@@ -2,5 +2,38 @@
  "setups_seen": [
   "1M|b4dbd32a490f2c15|1792420980000"
  ],
- "alerts": {}
+ "alerts": {
+  "8292cb99a4b7": {
+   "armed": false,
+   "cursor_ms": 1792857960000
+  },
+  "e746bb36a339": {
+   "armed": true,
+   "cursor_ms": 1792857960000
+  },
+  "81bea4a123a5": {
+   "armed": true,
+   "cursor_ms": 1792857960000
+  },
+  "d334826395f3": {
+   "armed": false,
+   "cursor_ms": 1792857300000
+  },
+  "37a84d500e1b": {
+   "armed": false,
+   "cursor_ms": 1792857300000
+  },
+  "08584c65ba41": {
+   "armed": false,
+   "cursor_ms": 1792856220000
+  },
+  "fde924b11bdd": {
+   "armed": true,
+   "cursor_ms": 1792857960000
+  }
+ },
+ "trades_error": null,
+ "trades_checked_utc": "2026-10-24T16:07:43+00:00",
+ "trade_events": [],
+ "trades_watch": []
 }

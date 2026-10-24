@@ -1,0 +1,95 @@
+{
+ "settings": {
+  "setup_tfs": [
+   "15M"
+  ],
+  "sound": true,
+  "session_only": false,
+  "trades": true,
+  "near": "0.005",
+  "pnl_loss": "",
+  "pnl_gain": "",
+  "toast": true,
+  "telegram": true,
+  "snooze_until": null
+ },
+ "alerts": [
+  {
+   "paused": false,
+   "id": "8292cb99a4b7",
+   "kind": "price",
+   "created_utc": "2026-10-24T15:22:23+00:00",
+   "repeat": true,
+   "note": "",
+   "level": "3.068",
+   "direction": "below",
+   "price_at_create": "3.069"
+  },
+  {
+   "paused": false,
+   "id": "e746bb36a339",
+   "kind": "price",
+   "created_utc": "2026-10-24T15:22:48+00:00",
+   "repeat": false,
+   "note": "",
+   "level": "3.095",
+   "direction": "above",
+   "price_at_create": "3.068"
+  },
+  {
+   "paused": false,
+   "id": "81bea4a123a5",
+   "kind": "price",
+   "created_utc": "2026-10-24T15:26:10+00:00",
+   "repeat": false,
+   "note": "",
+   "level": "3.025",
+   "direction": "below",
+   "price_at_create": "3.068"
+  },
+  {
+   "paused": false,
+   "id": "d334826395f3",
+   "kind": "price",
+   "created_utc": "2026-10-24T15:27:10+00:00",
+   "repeat": false,
+   "note": "",
+   "level": "3.067",
+   "direction": "below",
+   "price_at_create": "3.068"
+  },
+  {
+   "paused": false,
+   "id": "37a84d500e1b",
+   "kind": "price",
+   "created_utc": "2026-10-24T15:36:57+00:00",
+   "repeat": false,
+   "note": "",
+   "level": "3.068",
+   "direction": "below",
+   "price_at_create": "3.069"
+  },
+  {
+   "paused": false,
+   "id": "08584c65ba41",
+   "kind": "price",
+   "created_utc": "2026-10-24T15:38:21+00:00",
+   "repeat": false,
+   "note": "",
+   "level": "3.070",
+   "direction": "above",
+   "price_at_create": "3.069"
+  },
+  {
+   "id": "fde924b11bdd",
+   "kind": "price",
+   "created_utc": "2026-10-24T15:44:36+00:00",
+   "repeat": false,
+   "note": "",
+   "paused": false,
+   "level": "3.054",
+   "direction": "below",
+   "price_at_create": "3.07"
+  }
+ ]
+}
