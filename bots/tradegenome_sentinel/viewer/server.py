@@ -55,6 +55,7 @@ from bots.tradegenome_sentinel.store.db import connect  # noqa: E402
 from bots.tradegenome_sentinel.viewer import candidates as cand_mod  # noqa: E402
 from bots.tradegenome_sentinel.viewer import db_source  # noqa: E402
 from bots.tradegenome_sentinel.viewer import journal as journal_mod  # noqa: E402
+from bots.tradegenome_sentinel.account import live as account_live  # noqa: E402
 from bots.tradegenome_sentinel.alerts import engine as alerts_engine  # noqa: E402
 from bots.tradegenome_sentinel.alerts import notify as alerts_notify  # noqa: E402
 from bots.tradegenome_sentinel.alerts import store as alerts_store  # noqa: E402
@@ -89,6 +90,8 @@ REVIEW_DAYS = [
 ]
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 MAX_BODY = 64_000
+ACCOUNTS: dict = {}  # pair → account_live.AccountCache (the CoinDCX account view, P1)
+ACCOUNT_LOCK = threading.Lock()
 
 
 class State:
@@ -445,6 +448,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._journal(url)
         if url.path == "/api/alerts":
             return self._json(self._alerts_view(self._alert_market()))
+        if url.path == "/api/account":
+            # the CoinDCX account of this market (36_COINDCX_ACCOUNT_SYNC.md P1): read-only, cached, display only
+            m = self._alert_market()
+            with ACCOUNT_LOCK:
+                cache = ACCOUNTS.get(m.pair) or ACCOUNTS.setdefault(m.pair, account_live.AccountCache(m.pair))
+            return self._json(cache.get())
         if url.path == "/api/alerts/levels":
             # for the alert loop: the live chart's untouched key levels at its newest facts build (34_ALERTS.md)
             live = self.state.live

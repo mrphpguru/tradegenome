@@ -191,6 +191,7 @@ function render() {
   ezLines();
   if (trading) tvLines();
   jnLines();
+  acctLines();
   alertMarkLines();
   // P6 Trade Review (p6review.js): the selected review trade's P6 lines, causal at the replay time, labelled P6.
   const p6s = P6 && S.p6 && S.p6Sel && S.mode !== "live" ? S.p6.trades.find((x) => x.id === S.p6Sel) : null;
@@ -237,6 +238,7 @@ function render() {
   if (!trading) marks.push(...zoneMarkers(barAt));
   if (trading) marks.push(...tvMarkers(barAt));
   marks.push(...jnMarkers(barAt));
+  marks.push(...acctMarkers(barAt));
   marks.push(...alertMarks());
   marks.sort((a, b) => a.time - b.time);
   const cmarks = candOn ? Candidates.markers(S.cands.candidates, S.asOf, S.cf).map((m) => {
@@ -2151,6 +2153,108 @@ function alertMenu(e) {
   setTimeout(() => document.addEventListener("pointerdown", (ev) => { if (!m.contains(ev.target)) m.hidden = true; }, { once: true }), 0);
 }
 
+// ---- CoinDCX account (36_COINDCX_ACCOUNT_SYNC.md P1): your live position, open orders and fills, read-only from the
+// viewer's /api/account (cached server-side; CoinDCX is read at most every 8 s). Display only: nothing is written to the
+// journal. The position, its TP / SL / liquidation and open orders are drawn in Live mode (they are "now"); fills are
+// drawn as markers on their candles in both modes, up to the clock.
+S.acct = null;
+
+async function loadAccount() {
+  try { S.acct = await (await fetch("/api/account")).json(); } catch { S.acct = { enabled: true, error: "the viewer server did not answer", position: null, orders: [], fills: [] }; }
+  renderAccount();
+  if (S.day) render();
+}
+
+function acctLive() { return S.mode === "live" && S.acct && S.acct.enabled; }
+
+function acctPnl(p, px) {
+  if (!p || px == null) return null;
+  return (p.side === "long" ? 1 : -1) * (px - +p.entry) * +p.qty;
+}
+
+function acctLines() {
+  if (!acctLive()) return;
+  const n = (v) => (+v).toFixed(DP), p = S.acct.position;
+  const line = (price, color, title, style, width = 1) => S.lines.push(candles.createPriceLine({ price: +price, color, lineWidth: width,
+    lineStyle: style, axisLabelVisible: true, title }));
+  if (p) {
+    line(p.entry, "#3b82f6", "", 0, 2);
+    S.lineTips.push({ price: +p.entry, tip: `CoinDCX: your open ${p.side} ${p.qty} @ ${n(p.entry)} (average entry) · ${p.leverage}× · ${p.margin}-margined` });
+    if (p.take_profit) { line(p.take_profit, "#22c55e", "TP", 2); S.lineTips.push({ price: +p.take_profit, tip: `CoinDCX take profit ${n(p.take_profit)} (whole position)` }); }
+    if (p.stop_loss) { line(p.stop_loss, "#ef4444", "SL", 2); S.lineTips.push({ price: +p.stop_loss, tip: `CoinDCX stop loss ${n(p.stop_loss)} (whole position)` }); }
+    if (p.liquidation) { line(p.liquidation, "#f97316", "Liq", 1); S.lineTips.push({ price: +p.liquidation, tip: `CoinDCX liquidation price ${n(p.liquidation)}` }); }
+  }
+  const tpsl = new Set([p && p.take_profit, p && p.stop_loss].filter(Boolean).map((v) => (+v).toFixed(DP)));
+  for (const o of S.acct.orders) {  // a position's own TP / SL are already drawn above
+    if (!o.level || (o.whole_position && tpsl.has((+o.level).toFixed(DP)))) continue;
+    line(o.level, "#a78bfa", `${o.name} ${o.side.toUpperCase()}${o.qty ? " " + o.qty : ""}`, 2);
+    S.lineTips.push({ price: +o.level, tip: `CoinDCX open order: ${o.name} ${o.side} ${o.whole_position ? "whole position" : o.qty} at ${n(o.level)} (${o.status})` });
+  }
+}
+
+function acctMarkers(barAt) {
+  if (!S.acct || !S.acct.enabled) return [];
+  const n = (v) => (+v).toFixed(DP), out = [];
+  for (const f of S.acct.fills || []) {
+    if (f.at_ms > S.asOf * 1000 + (S.mode === "live" ? 120000 : 0)) continue;
+    const b = barAt(f.at_ms / 1000 + 1);
+    if (!b) continue;
+    const buy = f.side === "buy";
+    out.push({ time: b.t + IST, position: buy ? "belowBar" : "aboveBar", color: buy ? "#3b82f6" : "#f97316",
+      shape: buy ? "arrowUp" : "arrowDown", text: `${buy ? "B" : "S"} ${f.qty}`,
+      tip: `CoinDCX fill: ${f.side.toUpperCase()} ${f.qty} @ ${n(f.price)} · fee ${f.fee} · ${fmt(f.at_ms / 1000).slice(5, 19)} IST` +
+        `${f.pieces > 1 ? ` (${f.pieces} pieces of one order)` : ""}${f.maker ? " · maker" : ""}` });
+  }
+  return out;
+}
+
+// The position chip (quantity | open P&L), like the journal's and the CoinDCX app's, on the entry line.
+function drawAccountChip(fg) {
+  if (!acctLive() || !S.acct.position) return;
+  const p = S.acct.position, y = candles.priceToCoordinate(+p.entry), px = jnPrice();
+  if (y === null) return;
+  const pnl = acctPnl(p, px), qty = `${p.side === "short" ? "−" : ""}${p.qty}`;
+  const money = pnl == null ? "—" : `${pnl >= 0 ? "+" : "−"}${Math.abs(pnl).toFixed(2)} USDT`;
+  const paneW = chart.timeScale().width();
+  fg.save();
+  fg.font = "600 12px Inter, Segoe UI, sans-serif"; fg.textBaseline = "middle";
+  const x0 = Math.max(8, Math.round(paneW * 0.08)), h = 22, wq = fg.measureText(qty).width + 16, wm = fg.measureText(money).width + 16;
+  fg.fillStyle = "#2563eb"; fg.fillRect(x0, y - h / 2, wq, h);
+  fg.fillStyle = "#f8fafc"; fg.fillRect(x0 + wq, y - h / 2, wm, h);
+  fg.strokeStyle = "#2563eb"; fg.lineWidth = 1; fg.strokeRect(x0 + 0.5, y - h / 2 + 0.5, wq + wm, h);
+  fg.fillStyle = "#ffffff"; fg.fillText(qty, x0 + 8, y + 0.5);
+  fg.fillStyle = pnl == null ? "#475569" : pnl >= 0 ? "#16a34a" : "#dc2626"; fg.fillText(money, x0 + wq + 8, y + 0.5);
+  fg.restore();
+  S.hoverBoxes.push({ x: x0, y: y - h / 2, w: wq + wm, h, tip: `CoinDCX: your open ${p.side} ${p.qty} @ ${(+p.entry).toFixed(DP)}` +
+    ` · open P&L ${money}${px == null ? "" : ` at ${(+px).toFixed(DP)}`} (quantity × move, before fees and funding)` });
+}
+
+function renderAccount() {
+  const el = $("acctout"), a = S.acct;
+  if (!el) return;
+  if (!a) { el.innerHTML = '<small class="mute">loading…</small>'; return; }
+  if (!a.enabled) { el.innerHTML = `<small class="mute">off: ${esc(a.reason || "")}</small>`; return; }
+  const n = (v) => (+v).toFixed(DP), p = a.position, px = jnPrice(), pnl = acctPnl(p, px);
+  const today = (a.fills || []).filter((f) => f.at_ms >= Date.now() - 24 * 3600 * 1000).reverse();
+  el.innerHTML =
+    (a.error ? `<div class="alerr">${esc(a.error)} · showing the last good read</div>` : "") +
+    (p ? `<div class="acctpos ${p.side}"><b>${p.side === "long" ? "▲ LONG" : "▼ SHORT"} ${esc(p.qty)} @ ${n(p.entry)}</b>` +
+      `${pnl == null ? "" : ` · open <b class="${pnl >= 0 ? "up" : "down"}">${pnl >= 0 ? "+" : "−"}${Math.abs(pnl).toFixed(2)} USDT</b> at ${n(px)}`}` +
+      `<br><small>SL ${p.stop_loss ? n(p.stop_loss) : "—"} · TP ${p.take_profit ? n(p.take_profit) : "—"} · liq ${p.liquidation ? n(p.liquidation) : "—"} · ${esc(String(p.leverage))}× · ${esc(p.margin || "")}</small></div>`
+      : '<small class="mute">no open position</small>') +
+    ((a.orders || []).length ? `<div class="mtfgroup">Open orders (${a.orders.length})</div>` + a.orders.map((o) =>
+      `<div class="alitem">${esc(o.name)} ${esc(o.side.toUpperCase())} ${o.whole_position ? "whole position" : esc(o.qty || "")} at ${o.level ? n(o.level) : "market"} <small>${esc(o.status)}</small></div>`).join("") : "") +
+    `<div class="mtfgroup">Fills · last 24 h (${today.length})</div>` +
+    (today.length ? today.slice(0, 8).map((f) => `<div class="alitem fired"><small>${fmt(f.at_ms / 1000).slice(11, 19)}</small> ${f.side === "buy" ? "BUY" : "SELL"} ${esc(f.qty)} @ ${n(f.price)} <small>fee ${esc(f.fee)}${f.pieces > 1 ? ` · ${f.pieces} pieces` : ""}</small></div>`).join("")
+      : '<small class="mute">none</small>') +
+    `<div><small class="mute">CoinDCX, read-only · updated ${a.checked_ms ? fmt(a.checked_ms / 1000).slice(11, 19) : "—"} IST · not written to the journal yet</small></div>`;
+}
+
+function initAccount() {
+  loadAccount();
+  setInterval(loadAccount, 10000);
+}
+
 // "show" on a fired alert, in place: a 🔔 above the candle it happened on, a dashed line at its price(s), the chart
 // scrolled there. Live mode holds the recent days; an older moment opens its day in Replay in this tab. The chart draws
 // session candles only (off-session minutes are one faded forming candle), so an off-session moment gets the line and
@@ -2702,6 +2806,7 @@ function drawSessions() {
   sessionStatus(clock);
   drawSessionBreak(fg, H);  // independent of the session-overlay toggle
   drawAlertMark(fg, H);
+  drawAccountChip(fg);
   if (!o.on || !S.day || !S.drawn || !S.drawn.length || !clock) return;
   const tsc = chart.timeScale(), paneW = tsc.width(), paneH = H - tsc.height();
   const tfSec = TFS.find(([n]) => n === S.tf)[1];
@@ -3375,6 +3480,7 @@ async function init() {
   if (q.get("zone")) { S.zSel = q.get("zone"); render(); }  // ?zone=<zone key> selects a zone-0.1 zone
   initJournal();
   initAlerts();
+  initAccount();
   // ?show=<ISO>&tf=&levels=a,b (an alert's Windows / Telegram link): the Live chart with that moment marked
   const showQ = q.get("show") ? Math.floor(Date.parse(q.get("show")) / 1000) : NaN;
   if (Number.isFinite(showQ)) {

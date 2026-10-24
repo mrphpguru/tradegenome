@@ -72,6 +72,12 @@
   #alout input.alnum { width: 64px; }
   #alout input#al-e-note { width: 150px; }
   #alout .alitem.paused { color: var(--muted); }
+  #acctout { font-size: 12px; line-height: 1.5; }
+  #acctout .acctpos { padding: 6px 8px; border-left: 3px solid #3b82f6; background: var(--panel2); border-radius: 4px; margin: 4px 0; }
+  #acctout .acctpos.short { border-left-color: #f97316; }
+  #acctout .up { color: #16a34a; } #acctout .down { color: #dc2626; }
+  #acctout .alitem { font-size: 12px; margin: 3px 0; } #acctout .alitem.fired { color: var(--muted); }
+  #acctout .alerr { color: #f87171; font-size: 12px; }
   #alout button.allink, #alertbanner button { background: none; border: 0; padding: 0 2px; color: #60a5fa; cursor: pointer; font-size: 11px; text-decoration: underline; white-space: nowrap; }
   #almenu { position: absolute; z-index: 50; transform: translate(4px, 4px); }
   #almenu button { background: var(--panel2); color: var(--text); border: 1px solid #60a5fa; border-radius: 6px; padding: 6px 10px; cursor: pointer; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
@@ -428,6 +434,10 @@
     <div class="panel" style="margin-bottom:12px" id="alpanel">
       <h2>🔔 Alerts</h2>
       <div id="alout"></div>
+    </div>
+    <div class="panel" style="margin-bottom:12px" id="acctpanel">
+      <h2>CoinDCX · your account</h2>
+      <div id="acctout"></div>
     </div>
     <div class="panel" style="margin-bottom:12px" id="jnpanel">
       <h2>Your trades · journal</h2>

@@ -1,0 +1,93 @@
+"""CoinDCX futures account client, READ-ONLY (docs.coindcx.com, "Futures End Points").
+
+Auth: POST with a JSON body that carries `timestamp` (epoch ms); headers X-AUTH-APIKEY and X-AUTH-SIGNATURE =
+HMAC-SHA256(compact JSON body, secret).hexdigest(). The key and secret come from bots/tradegenome_sentinel/.env
+(COINDCX_API_KEY / COINDCX_API_SECRET, gitignored) and never leave this process.
+
+Only the paths in READ_ONLY can be called: positions, orders (list), trades (fill history), position transactions.
+Any other path is refused before a request is built, so this module cannot place, edit or cancel an order.
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import time
+import urllib.error
+import urllib.request
+
+from bots.tradegenome_sentinel.store.db import SENTINEL_ENV, _read_env
+
+BASE = "https://api.coindcx.com"
+READ_ONLY = frozenset({
+    "/exchange/v1/derivatives/futures/positions",
+    "/exchange/v1/derivatives/futures/orders",
+    "/exchange/v1/derivatives/futures/trades",
+    "/exchange/v1/derivatives/futures/positions/transactions",
+})
+
+
+class AccountError(RuntimeError):
+    pass
+
+
+def credentials() -> tuple[str, str]:
+    env = _read_env(SENTINEL_ENV)
+    return env.get("COINDCX_API_KEY", ""), env.get("COINDCX_API_SECRET", "")
+
+
+def sign(body: dict, secret: str) -> tuple[bytes, str]:
+    payload = json.dumps(body, separators=(",", ":")).encode()
+    return payload, hmac.new(secret.encode(), payload, hashlib.sha256).hexdigest()
+
+
+def call(path: str, params: dict, opener=urllib.request.urlopen, creds: tuple[str, str] | None = None):
+    if path not in READ_ONLY:
+        raise AccountError(f"refused: {path} is not a read-only account endpoint")
+    key, secret = creds or credentials()
+    if not key or not secret:
+        raise AccountError("COINDCX_API_KEY / COINDCX_API_SECRET are not set in bots/tradegenome_sentinel/.env")
+    payload, sig = sign({**params, "timestamp": int(time.time() * 1000)}, secret)
+    req = urllib.request.Request(BASE + path, data=payload, method="POST",
+                                 headers={"Content-Type": "application/json", "X-AUTH-APIKEY": key,
+                                          "X-AUTH-SIGNATURE": sig, "User-Agent": "tradegenome-sentinel-account/1"})
+    try:
+        with opener(req, timeout=20) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:  # never echo headers: they hold the key
+        try:
+            msg = e.read().decode("utf-8")[:300]
+        except OSError:
+            msg = ""
+        raise AccountError(f"CoinDCX refused {path}: HTTP {e.code} {msg}") from None
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+        raise AccountError(f"CoinDCX not reachable for {path}: {type(e).__name__}") from None
+
+
+def pages(path: str, params: dict, size: int = 100, max_pages: int = 20, **kw) -> list:
+    out = []
+    for page in range(1, max_pages + 1):
+        rows = call(path, {**params, "page": str(page), "size": str(size)}, **kw)
+        if isinstance(rows, dict):  # some endpoints wrap the list
+            rows = rows.get("data") or rows.get("trades") or []
+        out += rows
+        if len(rows) < size:
+            break
+    return out
+
+
+MARGIN = ["INR", "USDT"]  # the owner's account is INR-margined (P0, 2026-10-24); USDT kept so nothing is missed
+
+
+def positions(pairs: list[str] | None = None, **kw) -> list:
+    return pages("/exchange/v1/derivatives/futures/positions",
+                 {"margin_currency_short_name": MARGIN, **({"pairs": ",".join(pairs)} if pairs else {})}, **kw)
+
+
+def orders(status: str = "open,partially_filled,untriggered", **kw) -> list:
+    return pages("/exchange/v1/derivatives/futures/orders", {"status": status, "margin_currency_short_name": MARGIN}, **kw)
+
+
+def trades(pair: str, from_date: str, to_date: str, **kw) -> list:
+    return pages("/exchange/v1/derivatives/futures/trades",
+                 {"pair": pair, "from_date": from_date, "to_date": to_date, "margin_currency_short_name": MARGIN}, **kw)
