@@ -4,6 +4,8 @@
   zone    fires when a candle trades inside [bottom, top] after price was outside it
   setup   fires for each new Stage A setup the forward tracker recorded on a switched-on timeframe, when it passes
           the page's chain rule (the exact setups the page shows: research/stagea_forward.mjs)
+  trade   the trader's open journal trades: near / at the recorded stop and target, open P&L at a chosen loss / gain;
+          each event once per trade and level (a changed stop or target is a new level)
 
 Firing may use the forming 1M candle (price alerts are about price); re-arming a repeating alert uses completed
 candles only, and each completed candle is processed once (a per-alert cursor), so nothing fires twice for one move.
@@ -13,7 +15,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
+from decimal import ROUND_DOWN, Decimal
 
 IST = timedelta(hours=5, minutes=30)
 LATE_SETUP = timedelta(minutes=15)  # a setup first seen later than this after its close is recorded, not pushed
@@ -134,3 +136,160 @@ def setup_text(label: str, rec: dict, dp: int) -> str:
     return (f"{label} {rec.get('tf')} · {side} setup · valid rejection at {str(z.get('kind', '')).upper()} "
             f"{_p(z['bottom'], dp)}–{_p(z['top'], dp)} · entry {_p(rec['entry'], dp)} · stop {_p(rec['stop'], dp)} · "
             f"{ist(close_ms)} IST")
+
+
+# ---- the trader's open journal trades -----------------------------------------------------------------------------
+
+ENTRY_KINDS = ("entry", "scale_in")
+TRADE_EVENTS = ("near_stop", "stop", "near_target", "target", "pnl_loss", "pnl_gain")
+
+
+@dataclass(frozen=True)
+class Position:
+    id: int
+    long: bool
+    qty: Decimal  # still open
+    entry: Decimal  # quantity-weighted average of the entry / scale-in fills
+    stop: Decimal | None
+    target: Decimal | None
+    opened_ms: int
+    currency: str
+
+    def pnl(self, price: Decimal) -> Decimal:
+        """Open P&L at a price, before fees: quantity × the move (CoinDCX USDT futures; matches the journal)."""
+        return (price - self.entry) * self.qty if self.long else (self.entry - price) * self.qty
+
+
+def position(t: dict) -> Position | None:
+    """An open journal trade (viewer/journal.py) as a position, or None when nothing is left open."""
+    try:
+        ins = [(Decimal(x["quantity"]), Decimal(x["price"])) for x in t["legs"] if x["kind"] in ENTRY_KINDS]
+        out = sum((Decimal(x["quantity"]) for x in t["legs"] if x["kind"] not in ENTRY_KINDS), Decimal(0))
+        q_in = sum((q for q, _ in ins), Decimal(0))
+        if q_in <= 0 or q_in - out <= 0 or not t.get("opened_ms"):
+            return None
+        return Position(int(t["id"]), t["direction"] == "long", q_in - out, sum((q * p for q, p in ins), Decimal(0)) / q_in,
+                        Decimal(t["stop"]) if t.get("stop") else None, Decimal(t["target"]) if t.get("target") else None,
+                        int(t["opened_ms"]), t.get("currency") or "USDT")
+    except (KeyError, TypeError, ValueError, ArithmeticError):
+        return None
+
+
+def _key(pos: Position, event: str, level) -> str:
+    return f"{pos.id}|{event}|{level}"
+
+
+def trade_events(pos: Position, candles: list[Candle], s: dict, sent: set[str]) -> list[dict]:
+    """The new events for one open trade, in time order: [{"key", "event", "candle", "level", "price"}]. Only candles
+    after the opening minute count (the opening minute holds prices from before the fill). Each key fires once: an
+    event at a level reached on the same candle as its "near" one sends only the reached one. `sent` is updated."""
+    near = Decimal(s.get("near") or "0")
+    loss = Decimal(s["pnl_loss"]) if s.get("pnl_loss") else None
+    gain = Decimal(s["pnl_gain"]) if s.get("pnl_gain") else None
+    start = (pos.opened_ms // 60_000 + 1) * 60_000
+    out = []
+
+    def emit(event, level, c, price, also=None):
+        k = _key(pos, event, level)
+        if k in sent:
+            return
+        sent.add(k)
+        if also:
+            sent.add(_key(pos, also, level))
+        out.append({"key": k, "event": event, "candle": c, "level": level, "price": price})
+
+    for c in candles:
+        if c.open_ms < start:
+            continue
+        worst, best = (c.low, c.high) if pos.long else (c.high, c.low)
+        if pos.stop is not None:
+            sign = 1 if pos.long else -1  # long: the stop is below; short: above
+            if sign * (worst - pos.stop) <= 0:
+                emit("stop", pos.stop, c, worst, also="near_stop")
+            elif near > 0 and sign * (worst - pos.stop) <= near:
+                emit("near_stop", pos.stop, c, worst)
+        if pos.target is not None:
+            sign = 1 if pos.long else -1  # long: the target is above; short: below
+            if sign * (best - pos.target) >= 0:
+                emit("target", pos.target, c, best, also="near_target")
+            elif near > 0 and sign * (pos.target - best) <= near:
+                emit("near_target", pos.target, c, best)
+        if loss is not None and pos.pnl(worst) <= -loss:
+            emit("pnl_loss", loss, c, worst)
+        if gain is not None and pos.pnl(best) >= gain:
+            emit("pnl_gain", gain, c, best)
+    return out
+
+
+def money(v: Decimal) -> str:
+    """Signed, 2 decimals, truncated (never rounded), e.g. +1.45 / −0.30."""
+    q = abs(v).quantize(Decimal("0.01"), rounding=ROUND_DOWN)
+    return f"{'−' if v < 0 and q > 0 else '+'}{q}"
+
+
+def trade_text(label: str, pos: Position, ev: dict, dp: int) -> str:
+    head = f"{label} {'▲ LONG' if pos.long else '▼ SHORT'} #{pos.id}"
+    c, price, lv, e = ev["candle"], ev["price"], ev["level"], ev["event"]
+    pnl = f"open P&L {money(pos.pnl(price))} {pos.currency}"
+    hl = "high" if price == c.high else "low"
+    if e in ("near_stop", "near_target"):
+        what = "stop" if e == "near_stop" else "target"
+        body = f"price {_p(price, dp)} is {_p(abs(price - lv), dp)} from your {what} {_p(lv, dp)} · {pnl}"
+    elif e in ("stop", "target"):
+        body = f"{e} {_p(lv, dp)} reached ({hl} {_p(price, dp)}) · {pnl}"
+    else:
+        sign = "−" if e == "pnl_loss" else "+"
+        body = f"{pnl} reached your {'loss' if e == 'pnl_loss' else 'gain'} alert {sign}{lv} · price {_p(price, dp)}"
+    return f"{head} · {body} · {ist(c.open_ms)} IST"
+
+
+def watch_row(pos: Position, last: Decimal | None, dp: int) -> dict:
+    """What the page lists for a watched trade."""
+    return {"id": pos.id, "side": "long" if pos.long else "short", "qty": format(pos.qty.normalize(), "f"),
+            "entry": _p(pos.entry, dp), "stop": None if pos.stop is None else _p(pos.stop, dp),
+            "target": None if pos.target is None else _p(pos.target, dp), "currency": pos.currency,
+            "last": None if last is None else _p(last, dp), "open_pnl": None if last is None else money(pos.pnl(last))}
+
+
+# ---- key levels: price nearing an untouched level, before anything happens there --------------------------------
+# Owner 2026-10-24: "just want to get alert ... before event occure ... keep simple". One alert per level, nothing for
+# taken / swept / run: the previous day's high / low, equal highs / lows (EQ pools) and 4H levels (1H levels left out:
+# too many). The levels are the live chart's own facts (facts/liquidity.py), untouched = no event yet.
+
+def key_levels(facts: list[dict], asof_ms: int) -> list[dict]:
+    """The key liquidity levels still untouched at `asof_ms`, from the viewer's fact rows (confirmed_at_ms, events[at_ms])."""
+    out = []
+    for f in facts:
+        k, tf = f.get("kind"), f.get("tf")
+        if not (k in ("liq.pdh", "liq.pdl", "liq.pool") or (k == "liq.level" and tf == "4H")):
+            continue
+        if f.get("confirmed_at_ms", asof_ms + 1) > asof_ms or any(e["at_ms"] <= asof_ms for e in f.get("events") or []):
+            continue
+        out.append({"id": f["id"], "kind": k, "tf": tf, "side": f["side"], "price": str(f["price"]),
+                    "confirmed_at_ms": f["confirmed_at_ms"]})
+    return out
+
+
+def level_name(lv: dict) -> str:
+    k = lv["kind"]
+    if k in ("liq.pdh", "liq.pdl"):
+        return "1D " + k[-3:].upper()
+    if k == "liq.pool":
+        return f"{lv['tf']} EQ {'highs' if lv['side'] == 'buy_side' else 'lows'}"
+    return f"{lv['tf']} level"
+
+
+def level_near(lv: dict, c: Candle, near: Decimal) -> Decimal | None:
+    """The candle's price within `near` of the level without trading beyond it (beyond = taken: no longer "before"),
+    or None. Buy-side levels sit above price (the high comes up to them), sell-side below (the low comes down)."""
+    p = Decimal(lv["price"])
+    if lv["side"] == "buy_side":
+        return c.high if p - near <= c.high < p else None
+    return c.low if p < c.low <= p + near else None
+
+
+def level_text(label: str, lv: dict, price: Decimal, c: Candle, dp: int) -> str:
+    p = Decimal(lv["price"])
+    where = "below" if lv["side"] == "buy_side" else "above"
+    return (f"{label} {_p(price, dp)} is {_p(abs(p - price), dp)} {where} {level_name(lv)} {_p(p, dp)} · untouched · "
+            f"{ist(c.open_ms)} IST")

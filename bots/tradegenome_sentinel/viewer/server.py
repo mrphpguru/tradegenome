@@ -55,6 +55,7 @@ from bots.tradegenome_sentinel.store.db import connect  # noqa: E402
 from bots.tradegenome_sentinel.viewer import candidates as cand_mod  # noqa: E402
 from bots.tradegenome_sentinel.viewer import db_source  # noqa: E402
 from bots.tradegenome_sentinel.viewer import journal as journal_mod  # noqa: E402
+from bots.tradegenome_sentinel.alerts import engine as alerts_engine  # noqa: E402
 from bots.tradegenome_sentinel.alerts import notify as alerts_notify  # noqa: E402
 from bots.tradegenome_sentinel.alerts import store as alerts_store  # noqa: E402
 from bots.tradegenome_sentinel.viewer import p6review as p6r_mod  # noqa: E402
@@ -444,6 +445,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._journal(url)
         if url.path == "/api/alerts":
             return self._json(self._alerts_view(self._alert_market()))
+        if url.path == "/api/alerts/levels":
+            # for the alert loop: the live chart's untouched key levels at its newest facts build (34_ALERTS.md)
+            live = self.state.live
+            snap = live.snap if live is not None else None
+            if snap is None:
+                return self._json({"error": "live facts are not built yet"}, 503)
+            asof_ms = int(snap["asof"].timestamp() * 1000)
+            return self._json({"asof_ms": asof_ms, "levels": alerts_engine.key_levels(snap["source"]["facts"], asof_ms)})
         if url.path.startswith(("/api/candidates/", "/api/p6/")) and not self._gold():
             return self._json({"error": f"P4 candidates and P6 reviews are gold research; not available for {self.state.profile.name}"}, 503)
         if url.path.startswith("/api/candidates/"):
@@ -554,8 +563,9 @@ class Handler(BaseHTTPRequestHandler):
         return {**alerts_store.view(m), "telegram": all(alerts_notify.telegram_config())}
 
     def _alerts_post(self, path: str) -> None:
-        """The page's alert actions (34_ALERTS.md): add a price / zone alert, delete one, change the settings. The
-        viewer is the only writer of alerts.json; the alert loop only reads it."""
+        """The page's alert actions (34_ALERTS.md): add / edit / delete a price or zone alert, change the settings, send
+        a test. The viewer is the only writer of alerts.json; the alert loop only reads it. The test runs the alerts
+        `test` command in its own process, which records it in fired.jsonl like the loop does."""
         length = int(self.headers.get("Content-Length", "0"))
         if length <= 0 or length > MAX_BODY:
             return self._json({"error": "bad length"}, HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
@@ -564,16 +574,25 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(body, dict):
                 raise ValueError("the body must be a JSON object")
             m = self._alert_market()
+            live = self.state.live
+            last = live.latest_close[1] if live is not None and live.latest_close else body.get("last")
             if path.endswith("/add"):
-                live = self.state.live
-                last = live.latest_close[1] if live is not None and live.latest_close else body.get("last")
                 alerts_store.add(m, body, last)
+            elif path.endswith("/edit"):
+                alerts_store.edit(m, body, last)
             elif path.endswith("/delete"):
                 if not alerts_store.delete(m, str(body.get("id") or "")):
                     return self._json({"error": "no such alert"}, 404)
+            elif path.endswith("/test"):
+                import subprocess
+                subprocess.Popen([sys.executable, "-m", "bots.tradegenome_sentinel.alerts", "test", m.key],
+                                 cwd=str(Path(__file__).resolve().parents[3]), stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             else:
                 alerts_store.set_settings(m, body)
             return self._json(self._alerts_view(m))
+        except LookupError as e:
+            return self._json({"error": str(e)}, 404)
         except (ValueError, json.JSONDecodeError) as e:
             return self._json({"error": str(e)}, 400)
 
@@ -581,7 +600,7 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path in ("/api/journal/ticket/open", "/api/journal/ticket/fill"):
             return self._ticket(path)
-        if path in ("/api/alerts/add", "/api/alerts/delete", "/api/alerts/settings"):
+        if path in ("/api/alerts/add", "/api/alerts/edit", "/api/alerts/delete", "/api/alerts/settings", "/api/alerts/test"):
             return self._alerts_post(path)
         if path not in ("/api/review", "/api/candidate-review", "/api/candidate-review/supersede", "/api/p6/review"):
             return self._json({"error": "not found"}, 404)

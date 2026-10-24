@@ -68,7 +68,13 @@
   #alertArm.armed { background: #1e3a5f; border-color: #60a5fa; color: #fff; }
   #alout .alrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0; font-size: 12px; }
   #alout .alrow > span { color: var(--muted); }
-  #alout input#al-price { width: 90px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; font: inherit; font-size: 12px; }
+  #alout input:not([type=checkbox]) { width: 90px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; font: inherit; font-size: 12px; }
+  #alout input.alnum { width: 64px; }
+  #alout input#al-e-note { width: 150px; }
+  #alout .alitem.paused { color: var(--muted); }
+  #alout button.allink, #alertbanner button { background: none; border: 0; padding: 0 2px; color: #60a5fa; cursor: pointer; font-size: 11px; text-decoration: underline; white-space: nowrap; }
+  #almenu { position: absolute; z-index: 50; transform: translate(4px, 4px); }
+  #almenu button { background: var(--panel2); color: var(--text); border: 1px solid #60a5fa; border-radius: 6px; padding: 6px 10px; cursor: pointer; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
   #alout button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
   #alout .alitem { font-size: 12px; margin: 3px 0; line-height: 1.5; }
   #alout .alitem.fired { color: var(--muted); }

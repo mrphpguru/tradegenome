@@ -79,7 +79,9 @@ def rec(i, tf="15M", passes=True, late=False):
 def market(tmp_path, monkeypatch):
     sent = []
     monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"):
-                        sent.append(text) or {"toast": "shown", "telegram": "off"})
+                        sent.append(text) or {ch: "shown" if ch == "toast" else "off" for ch in channels})
+    monkeypatch.setattr(loop, "open_trades", lambda *a: [])  # never the real journal
+    monkeypatch.setattr(loop, "key_levels", lambda *a: [])  # never the real viewer
     m = replace(store.MARKETS["natgas"], tracker=tmp_path / "tracker")
     m.tracker.mkdir()
     return m, tmp_path / "alerts", sent
@@ -136,7 +138,8 @@ def test_off_session_price_alerts_wait_and_settings_are_validated(market):
     saturday = datetime(2026, 10, 24, 12, 0, tzinfo=UTC)
     loop.pass_market(m, {"setups_seen": [], "alerts": {}}, saturday, NoFetch(), root)  # session only: no fetch
     s = store.set_settings(m, {"setup_tfs": ["15M", "4H", "5M"], "sound": False}, root)
-    assert s == {"setup_tfs": ["5M", "15M"], "sound": False, "session_only": True}
+    assert s == store.default_settings(m) | {"setup_tfs": ["5M", "15M"], "sound": False}
+    assert store.default_settings(m)["near"] == "0.005" and store.default_settings(store.MARKETS["xau"])["near"] == "1.00"
     assert store.load(store.MARKETS["xau"], root)["settings"]["setup_tfs"] == ["5M"]  # owner defaults: gold 5M
     assert store.load(m, tmpdir_root := root / "fresh")["settings"]["setup_tfs"] == ["15M"] and tmpdir_root
     with pytest.raises(ValueError):
@@ -160,3 +163,200 @@ def test_the_page_wires_the_panel_the_arm_button_and_the_chart_click():
     assert "chart.subscribeClick((p) => { if (!alertClick(p)) selectCandle(p); });" in app  # armed click → alert, else select
     assert "initAlerts();" in app and "setInterval(loadAlerts, 10000)" in app
     assert "S.hoverBoxes.push({ x, y, w, h, tip: o.tip, zone: o.zone || null });" in app  # zone boxes are clickable targets
+
+
+# ---- open journal trades, edit / pause, pause-all, channels ------------------------------------------------------
+
+def trade(tid=74, side="long", stop="3.140", target="3.200", legs=None, opened=T0):
+    return {"id": tid, "direction": side, "status": "open", "currency": "USDT", "stop": stop, "target": target,
+            "opened_ms": int(opened.timestamp() * 1000), "journal_url": f"http://tradegenome.test/admin/executions/{tid}",
+            "legs": legs or [{"kind": "entry", "side": "buy" if side == "long" else "sell", "quantity": "100", "price": "3.160"}]}
+
+
+def test_position_from_the_journal_legs():
+    p = engine.position(trade(legs=[{"kind": "entry", "quantity": "100", "price": "3.160"},
+                                    {"kind": "scale_in", "quantity": "100", "price": "3.150"},
+                                    {"kind": "partial_exit", "quantity": "50", "price": "3.170"}]))
+    assert p.qty == Decimal("150") and p.entry == Decimal("3.155") and p.pnl(Decimal("3.165")) == Decimal("1.5")
+    assert engine.position(trade(legs=[{"kind": "entry", "quantity": "1", "price": "3"}, {"kind": "exit", "quantity": "1", "price": "3"}])) is None
+
+
+def test_trade_events_near_then_reached_once_each_and_the_opening_minute_never_counts():
+    s = store.default_settings(store.MARKETS["natgas"])  # near 0.005
+    pos, sent = engine.position(trade()), set()
+    evs = engine.trade_events(pos, [c(0, "3.170", "3.100", "3.150")], s, sent)  # the opening minute: prices before the fill
+    assert evs == []
+    evs = engine.trade_events(pos, [c(1, "3.165", "3.144", "3.150"), c(2, "3.160", "3.143", "3.150")], s, sent)
+    assert [e["event"] for e in evs] == ["near_stop"]  # once, not on every candle near it
+    assert engine.trade_text("NATGAS", pos, evs[0], 3) == \
+        "NATGAS ▲ LONG #74 · price 3.144 is 0.004 from your stop 3.140 · open P&L −1.60 USDT · 15:31 IST"
+    evs = engine.trade_events(pos, [c(3, "3.150", "3.139", "3.141")], s, sent)
+    assert [e["event"] for e in evs] == ["stop"]
+    assert "stop 3.140 reached (low 3.139) · open P&L −2.10 USDT" in engine.trade_text("NATGAS", pos, evs[0], 3)
+    target_hit = engine.trade_events(pos, [c(4, "3.201", "3.150", "3.199")], s, sent)
+    assert [e["event"] for e in target_hit] == ["target"]  # reached in one candle: no separate "near" alert
+    moved = engine.position(trade(stop="3.130"))  # a changed stop is a new level
+    assert [e["event"] for e in engine.trade_events(moved, [c(5, "3.150", "3.134", "3.140")], s, sent)] == ["near_stop"]
+
+
+def test_short_trades_and_open_pnl_alerts():
+    s = store.default_settings(store.MARKETS["xau"]) | {"pnl_loss": "5", "pnl_gain": "10"}
+    pos = engine.position(trade(side="short", stop=None, target=None, legs=[{"kind": "entry", "quantity": "0.5", "price": "4120"}]))
+    sent = set()
+    evs = engine.trade_events(pos, [c(1, "4131", "4119", "4125")], s, sent)
+    assert [e["event"] for e in evs] == ["pnl_loss"]
+    assert engine.trade_text("GOLD", pos, evs[0], 2) == \
+        "GOLD ▼ SHORT #74 · open P&L −5.50 USDT reached your loss alert −5 · price 4131.00 · 15:31 IST"
+    evs = engine.trade_events(pos, [c(2, "4110", "4099", "4100")], s, sent)
+    assert [e["event"] for e in evs] == ["pnl_gain"] and engine.money(Decimal("10.509")) == "+10.50"  # truncated
+
+
+def test_open_trades_through_the_loop_around_the_clock(market):
+    m, root, sent = market
+    saturday = datetime(2026, 10, 24, 12, 0, tzinfo=UTC)  # the market calendar is closed; CoinDCX still trades
+    t = trade(opened=saturday - timedelta(minutes=5))
+    sat_ms = int(saturday.timestamp() * 1000)
+    payload = {"data": [{"time": sat_ms - 120_000, "open": 3.15, "high": 3.15, "low": 3.143, "close": 3.146, "volume": 1}]}
+    fetch = lambda *x: type("F", (), {"payload": payload, "error": None})()  # noqa: E731
+    st = loop.pass_market(m, {"setups_seen": [], "alerts": {}}, saturday, fetch, root, trades=lambda *a: [t])
+    assert sent == ["NATGAS ▲ LONG #74 · price 3.143 is 0.003 from your stop 3.140 · open P&L −1.70 USDT · 17:28 IST"]
+    assert st["trades_watch"] == [{"id": 74, "side": "long", "qty": "100", "entry": "3.160", "stop": "3.140",
+                                   "target": "3.200", "currency": "USDT", "last": "3.146", "open_pnl": "−1.40",
+                                   "journal_url": t["journal_url"]}]
+    loop.pass_market(m, st, saturday, fetch, root, trades=lambda *a: [t])
+    assert len(sent) == 1  # once
+    st = loop.pass_market(m, st, saturday, fetch, root, trades=lambda *a: [])  # closed in the journal
+    assert st["trade_events"] == [] and st["trades_watch"] == []
+
+    def down(*a):
+        raise ConnectionError("mysql down")
+    st = loop.pass_market(m, st, saturday, NoFetch(), root, trades=down)
+    assert st["trades_error"] == "journal not reachable: ConnectionError"  # reported, the pass goes on
+    store.set_settings(m, {"trades": False}, root)
+    st = loop.pass_market(m, st, saturday, NoFetch(), root, trades=down)
+    assert st["trades_error"] is None and st["trades_watch"] == []
+
+
+def test_edit_pause_and_the_paused_alert_waits(market):
+    m, root, sent = market
+    a = store.add(m, {"kind": "price", "level": "3.200", "note": "old"}, "3.150", root)
+    e = store.edit(m, {"id": a["id"], "note": "round number", "repeat": True}, "3.150", root)
+    assert e["id"] == a["id"] and e["note"] == "round number" and e["repeat"]
+    moved = store.edit(m, {"id": a["id"], "level": "3.100"}, "3.150", root)
+    assert moved["id"] != a["id"] and moved["direction"] == "below" and moved["note"] == "round number" and moved["repeat"]
+    assert [x["id"] for x in store.load(m, root)["alerts"]] == [moved["id"]]  # replaced in place
+    store.edit(m, {"id": moved["id"], "paused": True}, "3.150", root)
+    loop.pass_market(m, {"setups_seen": [], "alerts": {}}, T0 + timedelta(minutes=3), NoFetch(), root)  # paused: no fetch
+    assert store.view(m, root)["alerts"][0]["paused"] and sent == []
+    with pytest.raises(LookupError):
+        store.edit(m, {"id": "nope"}, "3.150", root)
+
+
+def test_pause_all_and_channel_switches_record_but_do_not_push(market):
+    m, root, sent = market
+    store.set_settings(m, {"snooze_minutes": 30}, root, now=T0)
+    assert store.load(m, root)["settings"]["snooze_until"] == (T0 + timedelta(minutes=30)).isoformat()
+    write_tracker(m, [rec(1)])
+    st = loop.pass_market(m, {"setups_seen": [], "alerts": {}}, T0 + timedelta(minutes=16), NoFetch(), root)
+    assert sent == [] and store.fired(m, root)[-1]["notified"] == {"skipped": "paused"}
+    store.set_settings(m, {"snooze_minutes": 0, "telegram": False}, root)
+    write_tracker(m, [rec(2)])
+    loop.pass_market(m, st, T0 + timedelta(minutes=31), NoFetch(), root)
+    assert len(sent) == 1 and store.fired(m, root)[-1]["notified"] == {"toast": "shown"}  # Telegram switched off
+    store.set_settings(m, {"toast": False}, root)
+    write_tracker(m, [rec(3)])
+    loop.pass_market(m, st, T0 + timedelta(minutes=46), NoFetch(), root)
+    assert store.fired(m, root)[-1]["notified"] == {"skipped": "channels off"}
+    with pytest.raises(ValueError):
+        store.set_settings(m, {"snooze_minutes": 45}, root)
+    with pytest.raises(ValueError):
+        store.set_settings(m, {"near": "0"}, root)
+    assert store.set_settings(m, {"pnl_loss": "5.50", "pnl_gain": ""}, root)["pnl_loss"] == "5.5"
+
+
+def test_trade_messages_state_facts_not_instructions():
+    s = store.default_settings(store.MARKETS["natgas"]) | {"pnl_loss": "1", "pnl_gain": "1"}
+    pos = engine.position(trade())
+    evs = engine.trade_events(pos, [c(1, "3.199", "3.139", "3.15")], s, set())
+    assert {e["event"] for e in evs} == {"stop", "near_target", "pnl_loss", "pnl_gain"}
+    for e in evs:
+        t = engine.trade_text("NATGAS", pos, e, 3).lower()
+        assert not any(w in t for w in ("buy now", "sell now", "exit now", "close now", "you should", "move your stop"))
+
+
+def test_the_page_wires_alert_management():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    app = (root / "viewer" / "static" / "app.js").read_text(encoding="utf-8")
+    server = (root / "viewer" / "server.py").read_text(encoding="utf-8")
+    for hook in ("data-aledit", "data-alpause", "data-alsnooze", "al-test", "al-trades", "al-near", "al-loss", "al-gain",
+                 "al-tlist", "al-toast", "al-telegram", 'wrap.addEventListener("contextmenu", alertMenu)', "al-levels",
+                 "al-lnear", "level_near"):
+        assert hook in app, hook
+    for path in ("/api/alerts/edit", "/api/alerts/test"):
+        assert path in server and path in app
+
+
+def test_fired_alerts_carry_the_mark_and_the_link_opens_live_not_a_day_rebuild(market):
+    m, root, sent = market
+    write_tracker(m, [rec(1)])
+    loop.pass_market(m, {"setups_seen": [], "alerts": {}}, T0 + timedelta(minutes=16), NoFetch(), root)
+    r = store.fired(m, root)[-1]
+    assert r["at_ms"] == MS and r["tf"] == "15M" and r["levels"] == ["3.163", "3.148"]  # the setup candle opened at T0
+    assert r["url"] == "http://127.0.0.1:8768/?mode=live&show=2026-10-26T10:00:00Z&tf=15M&levels=3.163,3.148"
+    assert "date=" not in r["url"]
+
+
+def fact(fid, kind, tf, side, price, events=(), confirmed=MS - 3_600_000):
+    return {"id": fid, "kind": kind, "tf": tf, "side": side, "price": price, "confirmed_at_ms": confirmed,
+            "events": [{"kind": k, "at_ms": at} for k, at in events]}
+
+
+def test_key_levels_are_the_untouched_pdh_pdl_eq_and_4h_levels_only():
+    facts = [fact("pdh", "liq.pdh", "1D", "buy_side", "3.200"), fact("eq", "liq.pool", "1H", "sell_side", "3.100"),
+             fact("4h", "liq.level", "4H", "buy_side", "3.250"), fact("1h", "liq.level", "1H", "buy_side", "3.180"),
+             fact("tk", "liq.pdl", "1D", "sell_side", "3.050", events=[("taken", MS - 60_000)]),
+             fact("later", "liq.pdl", "1D", "sell_side", "3.040", events=[("taken", MS + 60_000)]),
+             fact("new", "liq.level", "4H", "sell_side", "3.000", confirmed=MS + 60_000),
+             fact("z", "fvg", "15M", "bull", "3.100")]
+    assert [x["id"] for x in engine.key_levels(facts, MS)] == ["pdh", "eq", "4h", "later"]  # 1H levels: too many
+    names = [engine.level_name(x) for x in engine.key_levels(facts, MS)]
+    assert names == ["1D PDH", "1H EQ lows", "4H level", "1D PDL"]
+
+
+def test_one_alert_before_the_level_is_reached_never_after(market):
+    m, root, sent = market
+    lv = engine.key_levels([fact("pdh", "liq.pdh", "1D", "buy_side", "3.200")], MS)
+    pay = lambda *rows: (lambda *x: type("F", (), {"payload": {"data": [  # noqa: E731
+        {"time": MS + i * 60_000, "open": 3.1, "high": h, "low": 3.1, "close": 3.15, "volume": 1} for i, h in rows]}, "error": None})())
+    st = {"setups_seen": [], "alerts": {}}
+    st = loop.pass_market(m, st, T0 + timedelta(minutes=2), pay((1, 3.185)), root, levels=lambda *a: lv)
+    assert sent == []  # 0.015 away: not near yet (natural gas near = 0.010)
+    st = loop.pass_market(m, st, T0 + timedelta(minutes=3), pay((1, 3.185), (2, 3.193)), root, levels=lambda *a: lv)
+    assert sent == ["NATGAS 3.193 is 0.007 below 1D PDH 3.200 · untouched · 15:32 IST"]
+    r = store.fired(m, root)[-1]
+    assert r["kind"] == "level" and r["levels"] == ["3.200"] and r["at_ms"] == MS + 120_000
+    st = loop.pass_market(m, st, T0 + timedelta(minutes=4), pay((3, 3.196)), root, levels=lambda *a: lv)
+    assert len(sent) == 1  # once per level
+    other = engine.key_levels([fact("pdl", "liq.pdl", "1D", "sell_side", "3.100")], MS)
+    loop.pass_market(m, st, T0 + timedelta(minutes=5), pay((4, 3.15)), root, levels=lambda *a: other)
+    assert st["levels_sent"] == []  # the PDH is no longer untouched: dropped for good
+    beyond = {"data": [{"time": MS + 300_000, "open": 3.1, "high": 3.15, "low": 3.095, "close": 3.12, "volume": 1}]}
+    loop.pass_market(m, st, T0 + timedelta(minutes=6), lambda *x: type("F", (), {"payload": beyond, "error": None})(), root,
+                     levels=lambda *a: other)
+    assert len(sent) == 1  # traded through it: that is a take, not "before"
+    saturday = datetime(2026, 10, 24, 12, 0, tzinfo=UTC)
+
+    def boom(*a):
+        raise AssertionError("no levels off-session")
+    loop.pass_market(m, st, saturday, NoFetch(), root, levels=boom)
+
+
+def test_show_marks_the_candle_in_the_page():
+    from pathlib import Path
+    app = (Path(__file__).resolve().parents[1] / "viewer" / "static" / "app.js").read_text(encoding="utf-8")
+    assert 'target="_blank" rel="noopener">show</a>' not in app  # "show" no longer opens a new tab
+    for hook in ("data-alshow", "data-alhide", "data-albanner", "marks.push(...alertMarks());", "alertMarkLines();",
+                 'q.get("show")', "if (S.al.mark && S.al.mark.pending) alertFocus();", "drawAlertMark(fg, H);",
+                 "market closed, no candle", 'if (alD) Object.assign(alD, { color: "#facc15"'):
+        assert hook in app, hook

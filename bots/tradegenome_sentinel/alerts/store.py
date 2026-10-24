@@ -1,8 +1,9 @@
 """Alert storage per market (34_ALERTS.md), under storage/bot-sentinel/alerts/<market>/ (in git, daily backup):
 
   alerts.json   settings + the trader's price / zone alerts      written ONLY by the viewer server (the page)
-  fired.jsonl   every alert that fired, append-only             written ONLY by the alert loop (alerts/__main__.py)
-  state.json    the loop's bookkeeping (setups seen, arming)     written ONLY by the alert loop
+  fired.jsonl   every alert that fired, append-only             written by the alert loop (and its `test` command)
+  state.json    the loop's bookkeeping (setups seen, arming, trade events sent, the open trades it watches)
+                                                                 written ONLY by the alert loop
 
 One writer per file, so the page and the loop never overwrite each other: a one-time alert is "done" when its id is
 in fired.jsonl, never by editing alerts.json. Writes go to a temporary file and are renamed into place.
@@ -14,7 +15,7 @@ import os
 import secrets
 import threading
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
@@ -22,6 +23,7 @@ from bots.tradegenome_sentinel.data import native
 
 ROOT = native.STORAGE / "alerts"
 SETUP_TFS = ("1M", "3M", "5M", "15M")
+SNOOZE_MINUTES = (30, 120)
 
 
 @dataclass(frozen=True)
@@ -33,12 +35,14 @@ class Market:
     dp: int
     tracker: Path  # the Stage A forward tracker's folder (research/stagea_forward.mjs)
     setup_tfs: tuple[str, ...]  # default setup alerts (owner decision 2026-10-24)
+    near: str = "1"  # default "near your stop / target" distance, in price points
+    level_near: str = "2"  # default "near a key level" distance, in price points
 
 
 MARKETS = {
-    "xau": Market("xau", "GOLD", "B-XAU_USDT", 8766, 2, native.STORAGE / "stagea_forward", ("5M",)),
+    "xau": Market("xau", "GOLD", "B-XAU_USDT", 8766, 2, native.STORAGE / "stagea_forward", ("5M",), "1.00", "2.00"),
     "natgas": Market("natgas", "NATGAS", "B-NATGAS_USDT", 8768, 3,
-                     native.STORAGE / "instruments" / "natgas" / "stagea_forward", ("15M",)),
+                     native.STORAGE / "instruments" / "natgas" / "stagea_forward", ("15M",), "0.005", "0.010"),
 }
 _lock = threading.Lock()
 
@@ -66,7 +70,13 @@ def _read(path: Path, default):
 
 
 def default_settings(m: Market) -> dict:
-    return {"setup_tfs": list(m.setup_tfs), "sound": True, "session_only": True}
+    """trades: alerts on the trader's open journal trades; near: their "near stop / target" distance (price points);
+    pnl_loss / pnl_gain: open-P&L alerts in the trade's currency ("" = off); toast / telegram: the push channels;
+    snooze_until: no pushes before this UTC time (alerts are still recorded and listed); levels / level_near: price
+    nearing an untouched key level (PDH / PDL, EQ, 4H), within level_near price points."""
+    return {"setup_tfs": list(m.setup_tfs), "sound": True, "session_only": True, "trades": True, "near": m.near,
+            "pnl_loss": "", "pnl_gain": "", "toast": True, "telegram": True, "snooze_until": None,
+            "levels": True, "level_near": m.level_near}
 
 
 def load(m: Market, root: Path = ROOT) -> dict:
@@ -74,14 +84,22 @@ def load(m: Market, root: Path = ROOT) -> dict:
     d = _read(folder(m, root) / "alerts.json", {})
     s = {**default_settings(m), **(d.get("settings") or {})}
     s["setup_tfs"] = [t for t in s["setup_tfs"] if t in SETUP_TFS]
-    return {"settings": s, "alerts": [a for a in d.get("alerts") or [] if isinstance(a, dict) and a.get("id")]}
+    alerts = [{"paused": False, **a} for a in d.get("alerts") or [] if isinstance(a, dict) and a.get("id")]
+    return {"settings": s, "alerts": alerts}
+
+
+def snoozed(settings: dict, now: datetime) -> bool:
+    try:
+        return bool(settings.get("snooze_until")) and datetime.fromisoformat(settings["snooze_until"]) > now
+    except (TypeError, ValueError):
+        return False
 
 
 # ---- the viewer's writes (page actions) ---------------------------------------------------------------------------
 
 def _price(v) -> Decimal:
     try:
-        p = Decimal(str(v))
+        p = Decimal(str(v).strip())
     except (InvalidOperation, ValueError):
         raise ValueError("price must be a number") from None
     if not p.is_finite() or p <= 0:
@@ -89,13 +107,24 @@ def _price(v) -> Decimal:
     return p
 
 
-def add(m: Market, body: dict, last_price, root: Path = ROOT) -> dict:
+def _amount(v, what: str, allow_blank: bool = False) -> str:
+    if allow_blank and (v is None or str(v).strip() == ""):
+        return ""
+    try:
+        p = Decimal(str(v).strip())
+    except (InvalidOperation, ValueError):
+        raise ValueError(f"{what} must be a number") from None
+    if not p.is_finite() or p <= 0:
+        raise ValueError(f"{what} must be positive")
+    return format(p.normalize(), "f")
+
+
+def _new(kind, body: dict, last_price) -> dict:
     """A price alert ({kind: price, level}) or a zone alert ({kind: zone, zone: {key, tf, kind, side, top, bottom}}).
     The direction of a price alert is set from the last price: a level above it fires on the way up, below it on the
     way down. `repeat` False (default) = once."""
-    kind = body.get("kind")
     a = {"id": secrets.token_hex(6), "kind": kind, "created_utc": now_iso(), "repeat": bool(body.get("repeat")),
-         "note": str(body.get("note") or "")[:120]}
+         "note": str(body.get("note") or "")[:120], "paused": False}
     last = _price(last_price) if last_price not in (None, "") else None
     if kind == "price":
         level = _price(body.get("level"))
@@ -114,11 +143,40 @@ def add(m: Market, body: dict, last_price, root: Path = ROOT) -> dict:
                  price_at_create=None if last is None else str(last))
     else:
         raise ValueError("kind must be price or zone")
+    return a
+
+
+def add(m: Market, body: dict, last_price, root: Path = ROOT) -> dict:
+    a = _new(body.get("kind"), body, last_price)
     with _lock:
         d = load(m, root)
         d["alerts"].append(a)
         _write(folder(m, root) / "alerts.json", d)
     return a
+
+
+def edit(m: Market, body: dict, last_price, root: Path = ROOT) -> dict:
+    """Change an alert: note, every time / once, paused. A new price level is a new alert (new id, direction from the
+    last price, counted from now) in the same place in the list, so the loop never carries the old level's arming
+    over and the history keeps what the old one did."""
+    with _lock:
+        d = load(m, root)
+        i = next((i for i, a in enumerate(d["alerts"]) if a["id"] == str(body.get("id") or "")), None)
+        if i is None:
+            raise LookupError("no such alert")
+        a = dict(d["alerts"][i])
+        if body.get("level") not in (None, "") and a["kind"] == "price" and _price(body["level"]) != Decimal(a["level"]):
+            a = {**_new("price", {"level": body["level"], "repeat": a["repeat"], "note": a.get("note")}, last_price),
+                 "paused": a["paused"]}
+        if "repeat" in body:
+            a["repeat"] = bool(body["repeat"])
+        if "note" in body:
+            a["note"] = str(body["note"] or "")[:120]
+        if "paused" in body:
+            a["paused"] = bool(body["paused"])
+        d["alerts"][i] = a
+        _write(folder(m, root) / "alerts.json", d)
+        return a
 
 
 def delete(m: Market, alert_id: str, root: Path = ROOT) -> bool:
@@ -132,15 +190,31 @@ def delete(m: Market, alert_id: str, root: Path = ROOT) -> bool:
         return True
 
 
-def set_settings(m: Market, patch: dict, root: Path = ROOT) -> dict:
+def set_settings(m: Market, patch: dict, root: Path = ROOT, now: datetime | None = None) -> dict:
     with _lock:
         d = load(m, root)
         s = d["settings"]
         if "setup_tfs" in patch:
             s["setup_tfs"] = [t for t in SETUP_TFS if t in (patch["setup_tfs"] or [])]
-        for k in ("sound", "session_only"):
+        for k in ("sound", "session_only", "trades", "toast", "telegram", "levels"):
             if k in patch:
                 s[k] = bool(patch[k])
+        if "near" in patch:
+            s["near"] = _amount(patch["near"], "the near distance")
+        if "level_near" in patch:
+            s["level_near"] = _amount(patch["level_near"], "the key-level distance")
+        for k, what in (("pnl_loss", "the loss alert"), ("pnl_gain", "the gain alert")):
+            if k in patch:
+                s[k] = _amount(patch[k], what, allow_blank=True)
+        if "snooze_minutes" in patch:
+            try:
+                mins = int(patch["snooze_minutes"] or 0)
+            except (TypeError, ValueError):
+                mins = -1
+            if mins and mins not in SNOOZE_MINUTES:
+                raise ValueError(f"pause for {' or '.join(map(str, SNOOZE_MINUTES))} minutes")
+            until = (now or datetime.now(UTC)) + timedelta(minutes=mins)
+            s["snooze_until"] = until.isoformat(timespec="seconds") if mins else None
         _write(folder(m, root) / "alerts.json", d)
         return s
 
@@ -172,10 +246,16 @@ def save_state(m: Market, state: dict, root: Path = ROOT) -> None:
 
 
 def view(m: Market, root: Path = ROOT, limit: int = 30) -> dict:
-    """What the page shows: settings, alerts still active (one-time alerts that fired are listed as done), history."""
+    """What the page shows: settings, alerts still active (one-time alerts that fired are listed as done), history,
+    and the open trades the loop watched on its last pass."""
     d = load(m, root)
     hist = fired(m, root)
     done = {r.get("alert_id") for r in hist if r.get("alert_id")}
     for a in d["alerts"]:
         a["active"] = a["repeat"] or a["id"] not in done
-    return {"market": m.key, "label": m.label, **d, "fired": hist[-limit:][::-1]}
+    if not snoozed(d["settings"], datetime.now(UTC)):
+        d["settings"]["snooze_until"] = None
+    st = load_state(m, root) or {}
+    return {"market": m.key, "label": m.label, **d, "fired": hist[-limit:][::-1], "trades": st.get("trades_watch") or [],
+            "trades_checked_utc": st.get("trades_checked_utc"), "trades_error": st.get("trades_error"),
+            "levels_error": st.get("levels_error")}

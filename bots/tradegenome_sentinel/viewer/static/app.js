@@ -141,6 +141,9 @@ function render() {
   const loc = locTarget();
   const locBar = loc && loc.tf === S.tf ? shown.find((b) => b.t === loc.t) : null;
   if (locBar) Object.assign(data.find((d) => d.time === locBar.t + IST), { color: "#60a5fa", wickColor: "#bfdbfe", borderColor: "#ffffff" });
+  const alBar = S.al.mark && !S.al.mark.pending ? alertBarAt(S.al.mark.at) : null;  // "show": the alert's candle in yellow
+  const alD = alBar && data.find((d) => d.time === alBar.t + IST);
+  if (alD) Object.assign(alD, { color: "#facc15", wickColor: "#fde68a", borderColor: "#ffffff" });
   const asLine = IN && S.style && S.style.type === "line", clear = "rgba(0,0,0,0)";
   candles.setData(asLine ? data.map((d) => ({ time: d.time, open: d.open, high: d.high, low: d.low, close: d.close,
     color: clear, wickColor: clear, borderColor: clear })) : data);
@@ -188,6 +191,7 @@ function render() {
   ezLines();
   if (trading) tvLines();
   jnLines();
+  alertMarkLines();
   // P6 Trade Review (p6review.js): the selected review trade's P6 lines, causal at the replay time, labelled P6.
   const p6s = P6 && S.p6 && S.p6Sel && S.mode !== "live" ? S.p6.trades.find((x) => x.id === S.p6Sel) : null;
   const p6t = p6s && [P6R.jump(p6s, "entry").day, P6R.jump(p6s, "exit").day].includes(S.day.date) ? p6s : null;
@@ -233,6 +237,7 @@ function render() {
   if (!trading) marks.push(...zoneMarkers(barAt));
   if (trading) marks.push(...tvMarkers(barAt));
   marks.push(...jnMarkers(barAt));
+  marks.push(...alertMarks());
   marks.sort((a, b) => a.time - b.time);
   const cmarks = candOn ? Candidates.markers(S.cands.candidates, S.asOf, S.cf).map((m) => {
     const b = barAt(m.t);
@@ -2069,7 +2074,9 @@ function alertChime() {
 function alertBanner(rows) {
   const b = $("alertbanner");
   if (!b || !rows.length) return;
-  b.innerHTML = rows.slice(0, 3).map((r) => `<div>🔔 ${esc(r.text)}</div>`).join("") + '<small>click to close</small>';
+  S.al.bannerRows = rows;
+  b.innerHTML = rows.slice(0, 3).map((r, i) => `<div>🔔 ${esc(r.text)}${r.kind === "health" || r.kind === "test" ? ""
+    : ` <button type="button" data-albanner="${i}">show</button>`}</div>`).join("") + '<small>click to close</small>';
   b.hidden = false;
   clearTimeout(S.al.bannerTimer);
   S.al.bannerTimer = setTimeout(() => (b.hidden = true), 30000);
@@ -2105,21 +2112,167 @@ function alertArm(on) {
   if (b) { b.classList.toggle("armed", on); b.textContent = on ? "🔔 Click the chart… (Esc)" : "🔔 Alert"; }
 }
 
+// What an alert at a chart point would be: the zone box under it, else the price at that height (null: off the scale).
+function alertTarget(x, y) {
+  const box = [...(S.hoverBoxes || [])].reverse().find((b) => b.zone && x >= b.x && x <= b.x + b.w && y >= b.y - 2 && y <= b.y + b.h + 2);
+  if (box) {
+    const z = box.zone;
+    return { kind: "zone", zone: { key: z.key, tf: z.tf, kind: z.kind, side: z.side, top: z.top, bottom: z.bottom } };
+  }
+  const p = candles.coordinateToPrice(y);
+  return p === null ? null : { kind: "price", level: (+p).toFixed(DP) };
+}
+
+function alertAddAt(t) {
+  if (t) alertPost("/api/alerts/add", { ...t, last: tkLastPrice() });
+}
+
 // The chart click while armed: a zone box under the pointer → zone alert, else a price alert at that height.
 function alertClick(param) {
   if (!S.al.arm || !param || !param.point) return false;
   alertArm(false);
-  const { x, y } = param.point;
-  const box = [...(S.hoverBoxes || [])].reverse().find((b) => b.zone && x >= b.x && x <= b.x + b.w && y >= b.y - 2 && y <= b.y + b.h + 2);
-  if (box) {
-    const z = box.zone;
-    alertPost("/api/alerts/add", { kind: "zone", last: tkLastPrice(), zone: { key: z.key, tf: z.tf, kind: z.kind, side: z.side, top: z.top, bottom: z.bottom } });
-  } else {
-    const p = candles.coordinateToPrice(y);
-    if (p === null) return true;
-    alertPost("/api/alerts/add", { kind: "price", level: (+p).toFixed(DP), last: tkLastPrice() });
-  }
+  alertAddAt(alertTarget(param.point.x, param.point.y));
   return true;
+}
+
+// Right-click on the chart (not on a drawing, which has its own menu): a one-line menu to set an alert right there.
+function alertMenu(e) {
+  if (e.defaultPrevented || (S.draw && S.draw.tool)) return;
+  const host = $("chart"), r = host.getBoundingClientRect();
+  const t = alertTarget(e.clientX - r.left, e.clientY - r.top);
+  if (!t) return;
+  e.preventDefault();
+  let m = $("almenu");
+  if (!m) { m = document.createElement("div"); m.id = "almenu"; document.body.appendChild(m); }
+  const n = (v) => (+v).toFixed(DP);
+  m.innerHTML = `<button type="button">🔔 Alert ${t.kind === "zone" ? `on ${esc(t.zone.tf)} ${esc(String(t.zone.kind).toUpperCase())} ${n(t.zone.bottom)}–${n(t.zone.top)}` : `at ${esc(t.level)}`}</button>`;
+  m.style.left = `${e.clientX + window.scrollX}px`; m.style.top = `${e.clientY + window.scrollY}px`; m.hidden = false;
+  m.firstChild.onclick = () => { m.hidden = true; alertAddAt(t); };
+  setTimeout(() => document.addEventListener("pointerdown", (ev) => { if (!m.contains(ev.target)) m.hidden = true; }, { once: true }), 0);
+}
+
+// "show" on a fired alert, in place: a 🔔 above the candle it happened on, a dashed line at its price(s), the chart
+// scrolled there. Live mode holds the recent days; an older moment opens its day in Replay in this tab. The chart draws
+// session candles only (off-session minutes are one faded forming candle), so an off-session moment gets the line and
+// a note instead of a candle.
+function alertMarkOf(r) {
+  let at = r.at_ms ? Math.floor(r.at_ms / 1000) : NaN, tf = r.tf || null, levels = r.levels || null;
+  if (!Number.isFinite(at) && r.url) {  // alerts recorded before the mark fields: read the old link
+    try {
+      const u = new URL(r.url, location.href), a = u.searchParams.get("show") || u.searchParams.get("at");
+      at = a ? Math.floor(Date.parse(a) / 1000) : NaN; tf = tf || u.searchParams.get("tf");
+    } catch { /* not a link */ }
+  }
+  if (!levels) {
+    const a = r.alert_id && S.al.data && S.al.data.alerts.find((x) => x.id === r.alert_id);
+    const m = /reached (\d+(?:\.\d+)?)/.exec(r.text || "");
+    levels = a ? (a.kind === "price" ? [a.level] : [a.zone.bottom, a.zone.top]) : m ? [m[1]] : [];
+  }
+  return Number.isFinite(at) ? { id: r.id, at, tf, levels, text: r.text || "", pending: true } : null;
+}
+
+function alertBarAt(at) {
+  const sec = TFS.find(([n]) => n === S.tf)[1];
+  return [...bars(S.tf), ...(S.mode === "live" ? unfinished(S.tf) : [])].find((b) => b.t <= at && at < (b.ct || b.t + sec)) || null;
+}
+
+function alertMarks() {
+  const m = S.al.mark, b = m && !m.pending ? alertBarAt(m.at) : null;
+  return b ? [{ time: b.t + IST, position: "aboveBar", color: "#facc15", shape: "arrowDown", text: "🔔", tip: m.text }] : [];
+}
+
+function alertMarkLines() {
+  const m = S.al.mark;
+  if (!m) return;
+  for (const p of m.levels) S.lines.push(candles.createPriceLine({ price: +p, color: "#facc15", lineWidth: 2, lineStyle: 2,
+    axisLabelVisible: true, title: "🔔 alert" }));
+}
+
+function alertNote(html) {
+  const b = $("alertbanner");
+  if (!b) return;
+  b.innerHTML = html + "<small>click to close</small>";
+  b.hidden = false;
+  clearTimeout(S.al.bannerTimer);
+  S.al.bannerTimer = setTimeout(() => (b.hidden = true), 20000);
+}
+
+async function alertShow(r) {
+  const m = alertMarkOf(r);
+  if (!m) { alertNote("<div>This alert has no time to show.</div>"); return; }
+  S.al.mark = m; S.al.sig = null;
+  if (m.tf && m.tf !== S.tf && MT) selectTfFromPanel(m.tf);  // a 15M setup is marked on 15M
+  if (S.mode === "live" || (S.day && m.at >= S.day.start && m.at < S.day.end)) alertFocus();
+  else if (S.meta.live.enabled) enterLive();  // alertFocus runs when the live data arrives (liveTick)
+  else { await loadDay(new Date(m.at * 1000).toISOString().slice(0, 10), m.at + 60); alertFocus(); }
+  renderAlerts();
+}
+
+function alertFocus() {
+  const m = S.al.mark;
+  if (!m) return;
+  m.pending = false;
+  if (!m.id && S.al.data) {  // opened from a notification link: the alert's own words from the history
+    const r = S.al.data.fired.find((x) => x.at_ms === m.at * 1000);
+    if (r) { m.id = r.id; m.text = r.text; S.al.sig = null; renderAlerts(); }
+  }
+  render();
+  const b = alertBarAt(m.at), when = fmt(m.at).slice(5, 16);
+  if (b) {
+    // by candle count, not by time: a time window across a weekend holds almost no candles and stretches them
+    const i = (S.drawn || []).findIndex((d) => d.t === b.t);
+    if (i >= 0) { try { chart.timeScale().setVisibleLogicalRange({ from: i - 80, to: i + 20 }); } catch { /* none */ } }
+    const off = S.mode === "live" && S.live && !S.live.open && unfinished(S.tf).some((x) => x.t === b.t);
+    alertNote(`<div>🔔 ${esc(m.text)}</div><div><small>marked on the ${esc(S.tf)} candle of ${fmt(b.t).slice(5, 16)} IST` +
+      `${off ? " (the faded off-session candle: the market is closed, so it holds the newest prices)" : ""}</small></div>`);
+    return;
+  }
+  const first = (bars(S.tf)[0] || {}).t;
+  if (first !== undefined && m.at < first) {
+    const d = new Date(m.at * 1000).toISOString().slice(0, 10);
+    alertNote(`<div>🔔 ${esc(m.text)}</div><div><small>${when} IST is before the candles this view holds.</small> ` +
+      `<button type="button" id="al-openday">Open ${d} in Replay</button></div>`);
+    $("al-openday").onclick = async (e) => { e.stopPropagation(); if (await loadDay(d, m.at + 60)) alertFocus(); };
+    return;
+  }
+  try { chart.timeScale().scrollToRealTime(); } catch { /* none */ }
+  alertNote(`<div>🔔 ${esc(m.text)}</div><div><small>${when} IST was off-session: the chart draws session candles only, ` +
+    `so the dashed 🔔 line marks the price.</small></div>`);
+}
+
+// The marked moment as a dashed yellow vertical line with its time: through the alert's candle, or, when the market was
+// closed then (no candle exists for that minute), just right of the last candle with "market closed, no candle".
+function drawAlertMark(fg, H) {
+  const m = S.al.mark;
+  if (!m || m.pending || !S.drawn || !S.drawn.length) return;
+  const tsc = chart.timeScale(), paneW = tsc.width(), paneH = H - tsc.height(), hm = fmt(m.at).slice(11, 16);
+  const b = alertBarAt(m.at);
+  let x, label;
+  if (b) {
+    const i = S.drawn.findIndex((d) => d.t === b.t);
+    x = i >= 0 ? tsc.logicalToCoordinate(i) : null;
+    label = `🔔 ${hm} IST`;
+  } else {
+    if (m.at < S.drawn[0].t) return;
+    const n = S.drawn.length, a = tsc.logicalToCoordinate(n - 1), c = tsc.logicalToCoordinate(n);
+    x = a === null ? null : a + (c === null ? 8 : (c - a) * 0.6);
+    label = `🔔 ${hm} IST · market closed, no candle`;
+  }
+  if (x === null || x < 0 || x > paneW) return;
+  x = Math.round(x) + 0.5;
+  fg.save();
+  fg.strokeStyle = "rgba(250,204,21,0.95)"; fg.lineWidth = 1.5; fg.setLineDash([5, 4]);
+  fg.beginPath(); fg.moveTo(x, 0); fg.lineTo(x, paneH); fg.stroke(); fg.setLineDash([]);
+  fg.font = "600 11px Inter, Segoe UI, sans-serif"; fg.textBaseline = "middle";
+  const w = fg.measureText(label).width + 10, left = x + w + 4 > paneW ? x - w - 4 : x + 4, y = 40;
+  fg.fillStyle = "rgba(250,204,21,0.95)"; fg.fillRect(left, y - 9, w, 18);
+  fg.fillStyle = "#111827"; fg.textAlign = "left"; fg.fillText(label, left + 5, y);
+  fg.restore();
+}
+
+function alertUnmark() {
+  S.al.mark = null; S.al.sig = null;
+  render(); renderAlerts();
 }
 
 function renderAlerts() {
@@ -2130,40 +2283,121 @@ function renderAlerts() {
   const hm = (iso) => fmt(Date.parse(iso) / 1000).slice(11, 16);
   const desc = (a) => a.kind === "price" ? `Price ${n(a.level)} ${a.direction === "above" ? "↑" : "↓"}`
     : `Zone ${esc(a.zone.tf)} ${esc(String(a.zone.kind).toUpperCase())} ${n(a.zone.bottom)}–${n(a.zone.top)}`;
-  const active = d.alerts.filter((a) => a.active), sig = JSON.stringify([s, d.alerts.map((a) => [a.id, a.active]), (d.fired[0] || {}).id, S.al.err, d.telegram]);
-  if (sig === S.al.sig) return;  // keeps a half-typed price while the list refreshes
+  renderAlertTrades();
+  const active = d.alerts.filter((a) => a.active);
+  const sig = JSON.stringify([s, d.alerts.map((a) => [a.id, a.active, a.paused, a.repeat, a.note, a.level]), (d.fired[0] || {}).id,
+    S.al.err, d.telegram, S.al.edit, d.trades_error, !!d.trades.length, S.al.mark && S.al.mark.id, d.levels_error]);
+  if (sig === S.al.sig) return;  // keeps half-typed values while the list refreshes
   S.al.sig = sig;
-  const typed = $("al-price") ? $("al-price").value : "";
+  const keep = {};
+  el.querySelectorAll("input[id]:not([type=checkbox])").forEach((i) => (keep[i.id] = i.value));
+  const val = (id, dflt) => esc(id in keep ? keep[id] : dflt);
+  const chk = (on) => (on ? " checked" : "");
+  const pausedTill = s.snooze_until ? hm(s.snooze_until) : null;
+  const skipped = { late: "late: not pushed", paused: "paused: not pushed", "channels off": "channels off: not pushed" };
+  const row = (a) => {
+    if (S.al.edit === a.id) {
+      return `<div class="alitem aledit">${a.kind === "price" ? `Price <input id="al-e-level" inputmode="decimal" value="${val("al-e-level", n(a.level))}">` : desc(a)}` +
+        ` <input id="al-e-note" placeholder="note (optional)" maxlength="120" value="${val("al-e-note", a.note || "")}">` +
+        ` <label><input type="checkbox" id="al-e-repeat"${chk(a.repeat)}> every time</label>` +
+        ` <button type="button" id="al-e-save">Save</button> <button type="button" id="al-e-cancel">Cancel</button></div>`;
+    }
+    return `<div class="alitem${a.paused ? " paused" : ""}">${a.paused ? "⏸" : "●"} ${desc(a)}${a.note ? ` <i>${esc(a.note)}</i>` : ""}` +
+      ` <small>${a.repeat ? "every time" : "once"} · set ${hm(a.created_utc)}${a.paused ? " · paused" : ""}</small>` +
+      ` <button type="button" class="alx" data-aledit="${esc(a.id)}" title="Change this alert">✎</button>` +
+      `<button type="button" class="alx" data-alpause="${esc(a.id)}" data-on="${a.paused ? 0 : 1}" title="${a.paused ? "Resume" : "Pause"} this alert">${a.paused ? "▶" : "⏸"}</button>` +
+      `<button type="button" class="alx" data-aldel="${esc(a.id)}" title="Delete this alert">✕</button></div>`;
+  };
   el.innerHTML =
-    `<div class="alrow"><span>Setups</span>${["1M", "3M", "5M", "15M"].map((tf) => `<label><input type="checkbox" data-alsetup="${tf}"${s.setup_tfs.includes(tf) ? " checked" : ""}> ${tf}</label>`).join("")}</div>` +
-    `<div class="alrow"><label><input type="checkbox" id="al-sound"${s.sound ? " checked" : ""}> chime</label>` +
-    `<label title="Price and zone alerts are checked only while the market is open"><input type="checkbox" id="al-session"${s.session_only ? " checked" : ""}> market hours only</label>` +
-    `<small class="mute">Windows ✓ · Telegram ${d.telegram ? "✓" : "off (not set up)"}</small></div>` +
-    `<div class="alrow"><input id="al-price" inputmode="decimal" placeholder="price" value="${esc(typed)}">` +
+    `<div class="alrow">${pausedTill
+      ? `<b>⏸ Paused until ${pausedTill}</b> <small class="mute">alerts are recorded and listed, not pushed</small> <button type="button" id="al-resume">Resume</button>`
+      : `<span>Pause pushes</span><button type="button" data-alsnooze="30">30 min</button><button type="button" data-alsnooze="120">2 h</button>`}` +
+    ` <button type="button" id="al-test" title="Send one test alert through the switched-on channels">Send test</button></div>` +
+    `<div class="alrow"><span>Send to</span><label><input type="checkbox" id="al-toast"${chk(s.toast)}> Windows</label>` +
+    `<label${d.telegram ? "" : ' title="Not set up: see 34_ALERTS.md (telegram-setup)"'}><input type="checkbox" id="al-telegram"${chk(s.telegram && d.telegram)}${d.telegram ? "" : " disabled"}> Telegram${d.telegram ? "" : " (not set up)"}</label>` +
+    `<label><input type="checkbox" id="al-sound"${chk(s.sound)}> chime</label></div>` +
+    `<div class="alrow"><span>Setups</span>${["1M", "3M", "5M", "15M"].map((tf) => `<label><input type="checkbox" data-alsetup="${tf}"${chk(s.setup_tfs.includes(tf))}> ${tf}</label>`).join("")}</div>` +
+    `<div class="alrow"><label title="One alert per level when price comes near an untouched PDH / PDL, EQ highs / lows or 4H level, before it is taken. Market hours only.">` +
+    `<input type="checkbox" id="al-levels"${chk(s.levels)}> Key levels</label><span>near</span>` +
+    `<input id="al-lnear" class="alnum" inputmode="decimal" value="${val("al-lnear", s.level_near)}"><small class="mute">pts · PDH/PDL, EQ, 4H</small>` +
+    `<button type="button" id="al-lsave">Save</button></div>` +
+    (d.levels_error && s.levels ? `<div class="alerr">${esc(d.levels_error)}</div>` : "") +
+    `<div class="mtfgroup">Your open trades</div>` +
+    `<div class="alrow"><label title="Near / at your recorded stop and target, and open P&L at the amounts below. Checked around the clock."><input type="checkbox" id="al-trades"${chk(s.trades)}> alert on my open trades</label></div>` +
+    `<div class="alrow"><span>near =</span><input id="al-near" class="alnum" inputmode="decimal" value="${val("al-near", s.near)}"><small class="mute">points from stop / target</small></div>` +
+    `<div class="alrow"><span>open P&L at</span>−<input id="al-loss" class="alnum" inputmode="decimal" placeholder="off" value="${val("al-loss", s.pnl_loss)}">` +
+    ` +<input id="al-gain" class="alnum" inputmode="decimal" placeholder="off" value="${val("al-gain", s.pnl_gain)}"><small class="mute">USDT, before fees</small>` +
+    ` <button type="button" id="al-tsave">Save</button></div>` +
+    `<div id="al-tlist"></div>` +
+    `<div class="mtfgroup">Price / zone alerts</div>` +
+    `<div class="alrow"><input id="al-price" inputmode="decimal" placeholder="price" value="${val("al-price", "")}">` +
     `<label><input type="checkbox" id="al-repeat"> every time</label><button type="button" id="al-add">Add price alert</button></div>` +
+    `<div class="alrow"><label title="Price and zone alerts are checked only while the market is open"><input type="checkbox" id="al-session"${chk(s.session_only)}> market hours only</label>` +
+    `<small class="mute">or 🔔 Alert under the chart · or right-click the chart</small></div>` +
     (S.al.err ? `<div class="alerr">${esc(S.al.err)}</div>` : "") +
     `<div class="mtfgroup">Active (${active.length})</div>` +
-    (active.length ? active.map((a) => `<div class="alitem">● ${desc(a)} <small>${a.repeat ? "every time" : "once"} · set ${hm(a.created_utc)}</small>` +
-      ` <button type="button" class="alx" data-aldel="${esc(a.id)}" title="Delete this alert">✕</button></div>`).join("")
-      : '<small class="mute">none · use 🔔 Alert under the chart, or type a price</small>') +
+    (active.length ? active.map(row).join("") : '<small class="mute">none</small>') +
     `<div class="mtfgroup">Fired</div>` +
     (d.fired.length ? d.fired.slice(0, 12).map((r) => `<div class="alitem fired"><small>${hm(r.at_utc)}</small> ${esc(r.text)}` +
-      `${(r.notified || {}).telegram === "sent" ? " <small>📱</small>" : ""}${(r.notified || {}).skipped ? " <small>(late: not pushed)</small>" : ""}` +
-      `${r.url ? ` <a href="${esc(r.url)}" target="_blank" rel="noopener">show</a>` : ""}</div>`).join("") : '<small class="mute">nothing yet</small>');
+      `${(r.notified || {}).telegram === "sent" ? " <small>📱</small>" : ""}${(r.notified || {}).skipped ? ` <small>(${esc(skipped[r.notified.skipped] || r.notified.skipped)})</small>` : ""}` +
+      (S.al.mark && S.al.mark.id === r.id ? ` <button type="button" class="allink" data-alhide="1" title="Remove the 🔔 mark from the chart">hide</button>`
+        : r.kind === "health" || r.kind === "test" ? "" : ` <button type="button" class="allink" data-alshow="${esc(r.id)}" title="Mark this moment on the chart">show</button>`) +
+      `</div>`).join("") : '<small class="mute">nothing yet</small>');
+  renderAlertTrades(true);
+  const set = (patch) => alertPost("/api/alerts/settings", patch);
   el.querySelectorAll("[data-alsetup]").forEach((c) => (c.onchange = () =>
-    alertPost("/api/alerts/settings", { setup_tfs: [...el.querySelectorAll("[data-alsetup]")].filter((x) => x.checked).map((x) => x.dataset.alsetup) })));
-  $("al-sound").onchange = (e) => { if (e.target.checked) alertChime(); alertPost("/api/alerts/settings", { sound: e.target.checked }); };
-  $("al-session").onchange = (e) => alertPost("/api/alerts/settings", { session_only: e.target.checked });
+    set({ setup_tfs: [...el.querySelectorAll("[data-alsetup]")].filter((x) => x.checked).map((x) => x.dataset.alsetup) })));
+  el.querySelectorAll("[data-alsnooze]").forEach((b) => (b.onclick = () => set({ snooze_minutes: +b.dataset.alsnooze })));
+  if ($("al-resume")) $("al-resume").onclick = () => set({ snooze_minutes: 0 });
+  $("al-test").onclick = () => alertPost("/api/alerts/test", {}).then(() => setTimeout(loadAlerts, 3000));
+  $("al-sound").onchange = (e) => { if (e.target.checked) alertChime(); set({ sound: e.target.checked }); };
+  $("al-lsave").onclick = () => set({ level_near: $("al-lnear").value.trim() });
+  for (const k of ["toast", "telegram", "trades", "session", "levels"]) {
+    $(`al-${k}`).onchange = (e) => set({ [k === "session" ? "session_only" : k]: e.target.checked });
+  }
+  $("al-tsave").onclick = () => set({ near: $("al-near").value.trim(), pnl_loss: $("al-loss").value.trim(), pnl_gain: $("al-gain").value.trim() });
   $("al-add").onclick = () => alertPost("/api/alerts/add", { kind: "price", level: $("al-price").value.trim(), repeat: $("al-repeat").checked, last: tkLastPrice() })
     .then(() => { if (!S.al.err && $("al-price")) $("al-price").value = ""; });
   el.querySelectorAll("[data-aldel]").forEach((b) => (b.onclick = () => alertPost("/api/alerts/delete", { id: b.dataset.aldel })));
+  el.querySelectorAll("[data-alshow]").forEach((b) => (b.onclick = () => alertShow(d.fired.find((r) => r.id === b.dataset.alshow))));
+  el.querySelectorAll("[data-alhide]").forEach((b) => (b.onclick = alertUnmark));
+  el.querySelectorAll("[data-alpause]").forEach((b) => (b.onclick = () => alertPost("/api/alerts/edit", { id: b.dataset.alpause, paused: b.dataset.on === "1" })));
+  el.querySelectorAll("[data-aledit]").forEach((b) => (b.onclick = () => { S.al.edit = b.dataset.aledit; renderAlerts(); }));
+  if ($("al-e-save")) {
+    const a = d.alerts.find((x) => x.id === S.al.edit);
+    $("al-e-save").onclick = () => alertPost("/api/alerts/edit", { id: S.al.edit, note: $("al-e-note").value, repeat: $("al-e-repeat").checked, last: tkLastPrice(),
+      ...(a && a.kind === "price" ? { level: $("al-e-level").value.trim() } : {}) }).then(() => { if (!S.al.err) { S.al.edit = null; renderAlerts(); } });
+    $("al-e-cancel").onclick = () => { S.al.edit = null; S.al.err = ""; renderAlerts(); };
+  }
+}
+
+// The open trades the alert loop watched on its last pass (own container: refreshed every poll without touching the
+// inputs above it).
+function renderAlertTrades(force) {
+  const el = $("al-tlist"), d = S.al.data;
+  if (!el || !d) return;
+  const s = d.settings, html = !s.trades ? '<small class="mute">off</small>'
+    : (d.trades_error ? `<div class="alerr">${esc(d.trades_error)}</div>` : "") +
+      (d.trades.length ? d.trades.map((t) => `<div class="alitem">${t.side === "long" ? "▲ LONG" : "▼ SHORT"} #${t.id} ${esc(t.qty)} @ ${esc(t.entry)}` +
+        ` · stop ${t.stop ? esc(t.stop) : "—"} · target ${t.target ? esc(t.target) : "—"}` +
+        `${t.last ? ` · now ${esc(t.last)} · open P&L ${esc(t.open_pnl)} ${esc(t.currency)}` : ""}` +
+        `${t.journal_url ? ` <a href="${esc(t.journal_url)}" target="_blank" rel="noopener">journal</a>` : ""}` +
+        `${!t.stop && !t.target ? '<br><small class="mute">no stop or target recorded: only the open-P&L alerts apply</small>' : ""}</div>`).join("")
+        : '<small class="mute">no open trades in the journal</small>');
+  if (force || el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
 }
 
 function initAlerts() {
   const b = $("alertArm");
   if (b) b.onclick = () => alertArm(!S.al.arm);
+  const wrap = $("chartwrap");
+  if (wrap) wrap.addEventListener("contextmenu", alertMenu);
   const ban = $("alertbanner");
-  if (ban) ban.onclick = () => (ban.hidden = true);
+  if (ban) ban.onclick = (e) => {
+    const s = e.target.closest("[data-albanner]");
+    if (s) { alertShow(S.al.bannerRows[+s.dataset.albanner]); return; }  // the banner turns into the mark's note
+    ban.hidden = true;
+  };
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && S.al.arm) alertArm(false); });
   // browsers allow sound only after the first click on the page
   document.addEventListener("pointerdown", () => { try { if (S.al.audio && S.al.audio.state === "suspended") S.al.audio.resume(); } catch { /* none */ } }, { once: true });
@@ -2467,6 +2701,7 @@ function drawSessions() {
   $("sessopts").classList.toggle("disabled", !o.on);
   sessionStatus(clock);
   drawSessionBreak(fg, H);  // independent of the session-overlay toggle
+  drawAlertMark(fg, H);
   if (!o.on || !S.day || !S.drawn || !S.drawn.length || !clock) return;
   const tsc = chart.timeScale(), paneW = tsc.width(), paneH = H - tsc.height();
   const tfSec = TFS.find(([n]) => n === S.tf)[1];
@@ -2791,6 +3026,7 @@ async function liveTick() {
   S.day = deriveAll(v); S.asOf = v.asof; S.feedState = S.live.state;
   render();
   if (!S.liveFit) { chart.timeScale().fitContent(); S.liveFit = true; }
+  if (S.al.mark && S.al.mark.pending) alertFocus();  // "show" from a notification: the live data has arrived
   showStatus(v.status);
 }
 
@@ -3139,6 +3375,13 @@ async function init() {
   if (q.get("zone")) { S.zSel = q.get("zone"); render(); }  // ?zone=<zone key> selects a zone-0.1 zone
   initJournal();
   initAlerts();
+  // ?show=<ISO>&tf=&levels=a,b (an alert's Windows / Telegram link): the Live chart with that moment marked
+  const showQ = q.get("show") ? Math.floor(Date.parse(q.get("show")) / 1000) : NaN;
+  if (Number.isFinite(showQ)) {
+    S.al.mark = { id: null, at: showQ, tf: q.get("tf"), levels: (q.get("levels") || "").split(",").filter((x) => x && Number.isFinite(+x)),
+      text: "alert", pending: true };
+    if (S.al.mark.tf && S.al.mark.tf !== S.tf && MT) selectTfFromPanel(S.al.mark.tf);
+  }
   if (/^\d+$/.test(q.get("trade") || "")) await openTrade(+q.get("trade"));  // ?trade=<journal id>: Analyze in Sentinel
   else if (q.get("mode") === "live") enterLive();
 }

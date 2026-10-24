@@ -7,10 +7,12 @@
 """
 from __future__ import annotations
 
+import secrets
 import sys
 import time
 import traceback
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
@@ -48,18 +50,71 @@ def tracker_records(m: store.Market, since_day: str | None = None) -> list[dict]
     return out
 
 
-def chart_url(m: store.Market, at_ms: int, tf: str | None = None) -> str:
+TF_MS = {"1M": 60_000, "3M": 180_000, "5M": 300_000, "15M": 900_000}
+
+
+def mark(m: store.Market, at_ms: int, tf: str | None = None, levels=()) -> dict:
+    """Where the alert happened, for "show": the candle that opened at `at_ms` (on `tf`, else the page's timeframe) and
+    the price levels to draw. The link opens the Live chart with that mark (the page's ?show=), never a day rebuild."""
     t = datetime.fromtimestamp(at_ms / 1000, UTC)
-    return f"http://127.0.0.1:{m.port}/?date={t:%Y-%m-%d}&at={t.isoformat()}" + (f"&tf={tf}" if tf else "")
+    lv = [str(x) for x in levels if x is not None]
+    url = (f"http://127.0.0.1:{m.port}/?mode=live&show={t.isoformat().replace('+00:00', 'Z')}" + (f"&tf={tf}" if tf else "")
+           + (f"&levels={','.join(lv)}" if lv else ""))
+    return {"url": url, "at_ms": at_ms, "tf": tf, "levels": lv}
 
 
-def fire(m: store.Market, kind: str, title: str, text: str, url: str, root: Path, push: bool = True, **ids) -> dict:
-    row = {"id": f"{kind}-{int(time.time() * 1000)}", "kind": kind, "at_utc": store.now_iso(), "title": title,
-           "text": text, "url": url, **ids}
-    row["notified"] = notify.send(title, text, url) if push else {"skipped": "late"}
+def fire(m: store.Market, kind: str, title: str, text: str, url: str, root: Path, push: bool = True,
+         settings: dict | None = None, now: datetime | None = None, where: dict | None = None, **ids) -> dict:
+    """Record one alert and push it through the switched-on channels. Not pushed (recorded, listed on the page): a
+    late setup, while alerts are paused, or with both channels off. `settings` None = every channel (health).
+    `where` (mark()) = the candle and levels the page marks on "show"; its link replaces `url`."""
+    if where:
+        url = where["url"]
+        ids = {"at_ms": where["at_ms"], "tf": where["tf"], "levels": where["levels"], **ids}
+    row = {"id": f"{kind}-{int(time.time() * 1000)}-{secrets.token_hex(2)}", "kind": kind, "at_utc": store.now_iso(),
+           "title": title, "text": text, "url": url, **ids}
+    channels = ("toast", "telegram") if settings is None else tuple(ch for ch in ("toast", "telegram") if settings.get(ch, True))
+    if not push:
+        row["notified"] = {"skipped": "late"}
+    elif settings is not None and store.snoozed(settings, now or datetime.now(UTC)):
+        row["notified"] = {"skipped": "paused"}
+    elif not channels:
+        row["notified"] = {"skipped": "channels off"}
+    else:
+        row["notified"] = notify.send(title, text, url, channels)
     store.record(m, row, root)
     log("ALERT", m.key, text, row["notified"])
     return row
+
+
+def open_trades(market_key: str, now: datetime) -> list[dict]:
+    """The trader's open journal trades of this market (viewer/journal.py: verified UTC times, read-only)."""
+    from bots.tradegenome_sentinel.viewer import journal
+    return [t for t in journal.trades_between(market_key, now - timedelta(minutes=1), now + timedelta(minutes=1))
+            if t.get("status") == "open"]
+
+
+def pass_trades(m: store.Market, state: dict, s: dict, now: datetime, cs: list[engine.Candle] | None,
+                trades: list[dict], root: Path) -> None:
+    """Open-trade alerts: each event once per trade and level; the watched list goes to state for the page."""
+    sent = set(state.get("trade_events") or [])
+    rows = []
+    last = cs[-1].close if cs else None
+    for t in trades:
+        pos = engine.position(t)
+        if pos is None:
+            continue
+        rows.append({**engine.watch_row(pos, last, m.dp), "journal_url": t.get("journal_url")})
+        if not cs:
+            continue
+        for ev in engine.trade_events(pos, cs, s, sent):
+            state["trade_events"] = sorted(sent)  # before sending: a failure later never re-sends this one
+            fire(m, "trade", f"TradeGenome · {m.label} trade #{pos.id}", engine.trade_text(m.label, pos, ev, m.dp),
+                 None, root, settings=s, now=now, where=mark(m, ev["candle"].open_ms, None, [ev["level"]]),
+                 trade_id=pos.id, event=ev["event"])
+    open_ids = {f"{r['id']}|" for r in rows}
+    state["trade_events"] = sorted(k for k in sent if any(k.startswith(p) for p in open_ids))  # closed trades: dropped
+    state["trades_watch"] = rows
 
 
 def initial_state(m: store.Market) -> dict:
@@ -67,7 +122,41 @@ def initial_state(m: store.Market) -> dict:
     return {"setups_seen": [r["id"] for r in tracker_records(m) if r.get("id")], "alerts": {}}
 
 
-def pass_market(m: store.Market, state: dict, now: datetime, get, root: Path = store.ROOT) -> dict:
+def key_levels(m: store.Market) -> list[dict]:
+    """The live chart's untouched key levels, from this market's viewer (GET /api/alerts/levels)."""
+    import json
+    import urllib.request
+    with urllib.request.urlopen(f"http://127.0.0.1:{m.port}/api/alerts/levels", timeout=10) as r:
+        return json.loads(r.read().decode("utf-8"))["levels"]
+
+
+def pass_levels(m: store.Market, state: dict, s: dict, now: datetime, cs: list[engine.Candle], levels: list[dict],
+                root: Path) -> None:
+    """One alert per untouched key level when price comes within level_near of it (the last few minutes' candles only;
+    never on a candle that traded beyond it, which is a take, not "before")."""
+    sent = set(state.get("levels_sent") or [])
+    near = Decimal(s["level_near"])
+    recent = [c for c in cs if c.open_ms >= int(now.timestamp() * 1000) - 3 * 60_000]
+    for lv in levels:
+        if lv["id"] in sent:
+            continue
+        for c in recent:
+            p = engine.level_near(lv, c, near) if c.open_ms >= lv["confirmed_at_ms"] else None
+            if p is None:
+                continue
+            sent.add(lv["id"])
+            state["levels_sent"] = sorted(sent)  # before sending: never twice
+            fire(m, "level", f"TradeGenome · {m.label} key level", engine.level_text(m.label, lv, p, c, m.dp), None, root,
+                 settings=s, now=now, where=mark(m, c.open_ms, None, [lv["price"]]), level_id=lv["id"])
+            break
+    untouched = {lv["id"] for lv in levels}
+    state["levels_sent"] = sorted(k for k in sent if k in untouched)  # taken / expired levels leave the list for good
+
+
+def pass_market(m: store.Market, state: dict, now: datetime, get, root: Path = store.ROOT, trades=None,
+                levels=None) -> dict:
+    trades = trades or open_trades
+    levels = levels or key_levels
     d = store.load(m, root)
     s = d["settings"]
     # Stage A setups (the tracker's records), on the switched-on timeframes
@@ -81,33 +170,69 @@ def pass_market(m: store.Market, state: dict, now: datetime, get, root: Path = s
         if rec.get("tf") in s["setup_tfs"] and engine.page_pass(rec):
             close_ms = int(datetime.fromisoformat(rec["close_utc"].replace("Z", "+00:00")).timestamp() * 1000)
             fire(m, "setup", f"TradeGenome · {m.label} {rec['tf']} setup", engine.setup_text(m.label, rec, m.dp),
-                 chart_url(m, close_ms, rec["tf"]), root, push=not engine.is_late(rec), setup_id=sid)
+                 None, root, push=not engine.is_late(rec), settings=s, now=now, setup_id=sid,
+                 where=mark(m, close_ms - TF_MS.get(rec["tf"], 0), rec["tf"], [rec.get("entry"), rec.get("stop")]))
     state["setups_seen"] = sorted(seen)[-5000:] if len(seen) > 5000 else sorted(seen)
-    # the trader's price / zone alerts
+    # the trader's open journal trades: checked around the clock (CoinDCX trades on weekends too)
+    open_now = None
+    if s["trades"]:
+        try:
+            open_now = trades(m.key, now)
+            if state.get("trades_error"):
+                log("journal reachable again", m.key)
+            state["trades_error"] = None
+        except Exception as e:  # the journal is optional: report once, keep the other alerts going
+            err = f"journal not reachable: {type(e).__name__}"
+            if state.get("trades_error") != err:
+                log(err, m.key, str(e)[:200])
+            state["trades_error"] = err
+        state["trades_checked_utc"] = now.isoformat(timespec="seconds")
+    else:
+        state["trades_watch"], state["trades_error"] = [], None
+    # the trader's price / zone alerts (paused ones wait; they keep their place)
     done = {r.get("alert_id") for r in store.fired(m, root) if r.get("alert_id")}
-    active = [a for a in d["alerts"] if a["repeat"] or a["id"] not in done]
+    active = [a for a in d["alerts"] if (a["repeat"] or a["id"] not in done) and not a.get("paused")]
     st_all = state.setdefault("alerts", {})
     for k in [k for k in st_all if k not in {a["id"] for a in d["alerts"]}]:
         del st_all[k]  # deleted on the page
-    if active and not (s["session_only"] and closed(now)):
-        now_ms = int(now.timestamp() * 1000)
+    price_on = bool(active) and not (s["session_only"] and closed(now))
+    # key levels: market hours only (the levels are session facts)
+    lv_now = None
+    if s["levels"] and not closed(now):
+        try:
+            lv_now = levels(m)
+            if state.get("levels_error"):
+                log("key levels reachable again", m.key)
+            state["levels_error"] = None
+        except Exception as e:  # the viewer may be restarting: report once, keep the other alerts going
+            err = f"key levels not available: {type(e).__name__}"
+            if state.get("levels_error") != err:
+                log(err, m.key, str(e)[:200])
+            state["levels_error"] = err
+    cs = None
+    if price_on or open_now or lv_now:
         fetch = get(now - WINDOW, now, m.pair)
         if fetch.payload is None:
             log("price fetch failed", m.key, fetch.error)
         else:
-            cs = engine.candles_from(fetch.payload, now_ms)
-            for a in active:
-                c, st_all[a["id"]] = engine.step(a, st_all.get(a["id"]), cs)
-                if c is None:
-                    continue
-                if a["kind"] == "price":
-                    text, tf = engine.price_text(m.label, a, c, m.dp), None
-                else:
-                    text, tf = engine.zone_text(m.label, a, c, m.dp), a["zone"].get("tf") or None
-                if a.get("note"):
-                    text += f" · {a['note']}"
-                fire(m, a["kind"], f"TradeGenome · {m.label} {a['kind']} alert", text, chart_url(m, c.open_ms, tf), root,
-                     alert_id=a["id"])
+            cs = engine.candles_from(fetch.payload, int(now.timestamp() * 1000))
+    if open_now is not None:
+        pass_trades(m, state, s, now, cs, open_now, root)
+    if lv_now is not None and cs is not None:
+        pass_levels(m, state, s, now, cs, lv_now, root)
+    for a in active if price_on and cs is not None else []:
+        c, st_all[a["id"]] = engine.step(a, st_all.get(a["id"]), cs)
+        if c is None:
+            continue
+        if a["kind"] == "price":
+            text, tf = engine.price_text(m.label, a, c, m.dp), None
+        else:
+            text, tf = engine.zone_text(m.label, a, c, m.dp), a["zone"].get("tf") or None
+        if a.get("note"):
+            text += f" · {a['note']}"
+        levels = [a["level"]] if a["kind"] == "price" else [a["zone"]["bottom"], a["zone"]["top"]]
+        fire(m, a["kind"], f"TradeGenome · {m.label} {a['kind']} alert", text, None, root, settings=s, now=now,
+             where=mark(m, c.open_ms, tf, levels), alert_id=a["id"])
     return state
 
 
@@ -156,8 +281,9 @@ def main(argv: list[str]) -> int:
     cmd = argv[0]
     if cmd == "test":
         m = store.MARKETS.get(argv[1] if len(argv) > 1 else "natgas", store.MARKETS["natgas"])
+        s = {**store.load(m)["settings"], "snooze_until": None}  # the market's channels; a pause never hides a test
         fire(m, "test", f"TradeGenome · {m.label} test alert", f"{m.label} test alert · alerts reach you here",
-             f"http://127.0.0.1:{m.port}/?mode=live", store.ROOT)
+             f"http://127.0.0.1:{m.port}/?mode=live", store.ROOT, settings=s)
         return 0
     if cmd == "telegram-setup":
         return telegram_setup()
