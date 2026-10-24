@@ -144,9 +144,11 @@ def pass_levels(m: store.Market, state: dict, s: dict, now: datetime, cs: list[e
             p = engine.level_near(lv, c, near) if c.open_ms >= lv["confirmed_at_ms"] else None
             if p is None:
                 continue
-            sent.add(lv["id"])
+            # levels at the same price and side (e.g. a PDL that is also a 4H level): one alert naming them all
+            same = [x for x in levels if x["side"] == lv["side"] and Decimal(x["price"]) == Decimal(lv["price"])]
+            sent.update(x["id"] for x in same)
             state["levels_sent"] = sorted(sent)  # before sending: never twice
-            fire(m, "level", f"TradeGenome · {m.label} key level", engine.level_text(m.label, lv, p, c, m.dp), None, root,
+            fire(m, "level", f"TradeGenome · {m.label} key level", engine.level_text(m.label, same, p, c, m.dp), None, root,
                  settings=s, now=now, where=mark(m, c.open_ms, None, [lv["price"]]), level_id=lv["id"])
             break
     untouched = {lv["id"] for lv in levels}

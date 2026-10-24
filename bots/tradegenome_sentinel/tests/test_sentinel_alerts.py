@@ -345,6 +345,12 @@ def test_one_alert_before_the_level_is_reached_never_after(market):
     loop.pass_market(m, st, T0 + timedelta(minutes=6), lambda *x: type("F", (), {"payload": beyond, "error": None})(), root,
                      levels=lambda *a: other)
     assert len(sent) == 1  # traded through it: that is a take, not "before"
+    twins = engine.key_levels([fact("pdl", "liq.pdl", "1D", "sell_side", "3.050"),
+                               fact("4h", "liq.level", "4H", "sell_side", "3.05")], MS)  # one price, two levels
+    pay2 = {"data": [{"time": MS + 360_000, "open": 3.07, "high": 3.07, "low": 3.055, "close": 3.06, "volume": 1}]}
+    loop.pass_market(m, st, T0 + timedelta(minutes=7), lambda *x: type("F", (), {"payload": pay2, "error": None})(), root,
+                     levels=lambda *a: twins)
+    assert sent[1:] == ["NATGAS 3.055 is 0.005 above 1D PDL + 4H level 3.050 · untouched · 15:36 IST"]  # one alert
     saturday = datetime(2026, 10, 24, 12, 0, tzinfo=UTC)
 
     def boom(*a):

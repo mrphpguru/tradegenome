@@ -288,8 +288,11 @@ def level_near(lv: dict, c: Candle, near: Decimal) -> Decimal | None:
     return c.low if p < c.low <= p + near else None
 
 
-def level_text(label: str, lv: dict, price: Decimal, c: Candle, dp: int) -> str:
+def level_text(label: str, same: list[dict], price: Decimal, c: Candle, dp: int) -> str:
+    """`same`: the untouched levels at one price and side (one alert names them all)."""
+    lv = same[0]
     p = Decimal(lv["price"])
     where = "below" if lv["side"] == "buy_side" else "above"
-    return (f"{label} {_p(price, dp)} is {_p(abs(p - price), dp)} {where} {level_name(lv)} {_p(p, dp)} · untouched · "
+    names = " + ".join(dict.fromkeys(level_name(x) for x in same))
+    return (f"{label} {_p(price, dp)} is {_p(abs(p - price), dp)} {where} {names} {_p(p, dp)} · untouched · "
             f"{ist(c.open_ms)} IST")
