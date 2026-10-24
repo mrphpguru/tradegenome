@@ -1,7 +1,8 @@
 # TradeGenome Sentinel supervisor: keeps the gold and natural gas viewers and their Stage A forward trackers running,
 # as ordinary Windows processes (not Claude Code background jobs, which Claude Code stops under memory pressure).
-# Every 30 s it starts whatever is not running; a tracker starts only once its viewer answers. Logs:
-# storage/bot-sentinel/logs/. Read-only market data, no orders. Stop everything with stop_sentinel.ps1.
+# Every 30 s it starts whatever is not running; a tracker starts only once its viewer answers; and it checks both live
+# feeds (Check-Feeds: alert when one stalls during the session). Logs: storage/bot-sentinel/logs/. Read-only market
+# data, no orders. Stop everything with stop_sentinel.ps1.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File bots\tradegenome_sentinel\ops\start_sentinel.ps1
 #   (add -Once to start what is missing and exit)
@@ -39,6 +40,48 @@ function Running($job) {
     [bool](Get-CimInstance Win32_Process -Filter "Name='$exe'" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($job.Match) })
 }
 
+# Feed watch: during the session, a viewer whose newest completed minute is more than $staleMinutes old (or that has
+# not answered for that long) is STALE. Each change is logged once to supervisor.log and feed_alerts.log and shown as
+# a Windows message; feed_health.json holds the latest check for both markets.
+$staleMinutes = 5
+$feeds = @{ 8766 = @{ Name = 'gold'; Stale = $false; Session = $true; LastAnswer = Get-Date }
+            8768 = @{ Name = 'natural gas'; Stale = $false; Session = $true; LastAnswer = Get-Date } }
+
+function Alert($msg) {
+    Log $msg
+    Add-Content -Path (Join-Path $logs 'feed_alerts.log') -Value ("{0:u} {1}" -f (Get-Date).ToUniversalTime(), $msg)
+    try { & msg.exe $env:USERNAME /TIME:3600 "TradeGenome Sentinel: $msg" 2>$null } catch { }
+}
+
+function Check-Feeds {
+    $now = Get-Date
+    $health = @{}
+    foreach ($port in $feeds.Keys) {
+        $f = $feeds[$port]
+        $s = $null
+        try { $s = Invoke-RestMethod -TimeoutSec 10 "http://127.0.0.1:$port/api/live/status" } catch { }
+        if ($s -and $s.latest_completed_close) {
+            $f.LastAnswer = $now
+            $f.Session = [bool]$s.session_open
+            $age = ($now.ToUniversalTime() - ([datetimeoffset]::Parse($s.latest_completed_close)).UtcDateTime).TotalMinutes
+            $why = if (-not $s.feed_fresh) { "feed not fresh ($($s.last_error))" } elseif ($age -gt $staleMinutes) { "newest minute $([int]$age) min old" } else { $null }
+        } else {
+            $age = $null
+            $down = ($now - $f.LastAnswer).TotalMinutes
+            $why = if ($down -gt $staleMinutes) { "viewer :$port not answering for $([int]$down) min" } else { $null }
+        }
+        $stale = $f.Session -and $why
+        if ($stale -and -not $f.Stale) { Alert "$($f.Name) FEED STALE: $why" }
+        if (-not $stale -and $f.Stale) { Alert "$($f.Name) feed OK again" }
+        $f.Stale = [bool]$stale
+        $health[$f.Name] = @{ port = $port; state = if ($s) { $s.state } else { 'NO ANSWER' }; session_open = $f.Session
+            latest_completed_close = if ($s) { $s.latest_completed_close } else { $null }
+            age_minutes = if ($null -ne $age) { [math]::Round($age, 1) } else { $null }; stale = [bool]$stale; reason = $why }
+    }
+    @{ checked_utc = $now.ToUniversalTime().ToString('o'); stale_after_minutes = $staleMinutes; markets = $health } |
+        ConvertTo-Json -Depth 4 | Set-Content -Path (Join-Path $logs 'feed_health.json') -Encoding utf8
+}
+
 function Start-Job1($job) {
     $stamp = (Get-Date).ToUniversalTime().ToString('yyyyMMdd_HHmmss')
     if ($job.Env) { foreach ($k in $job.Env.Keys) { Set-Item "env:$k" $job.Env[$k] } }
@@ -59,6 +102,7 @@ do {
         if ($job.Needs -and -not (Answers $job.Needs)) { continue }  # a tracker waits for its viewer
         Start-Job1 $job
     }
+    try { Check-Feeds } catch { Log "feed check failed: $_" }
     if ($Once) { break }
     Start-Sleep -Seconds 30
 } while ($true)

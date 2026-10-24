@@ -1,4 +1,5 @@
-"""Daily read-only, append-only archive of CoinDCX XAU-USDT candles (owner decision D2, 2026-10-13).
+"""Daily read-only, append-only archive of CoinDCX candles (owner decision D2, 2026-10-13): gold (XAU-USDT), and natural
+gas (NATGAS-USDT) since 2026-10-24 in its own folder (MARKETS).
 
 One file per complete UTC day and resolution: archive/<res>/<YYYY>/<MM>/<YYYY-MM-DD>.json, holding the HTTP response
 body verbatim (exact source text) plus its provenance and a quality summary. Rules:
@@ -20,6 +21,7 @@ import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -39,14 +41,31 @@ CLIENT_VERSION = "sentinel-archive/1"
 
 
 @dataclass(frozen=True)
+class Market:
+    key: str
+    pair: str
+    root: Path
+    first: date
+    prefix: str  # prefix of this market's archive_file paths in MySQL; "" for gold, whose files came first
+
+
+MARKETS = {
+    "gold": Market("gold", native.PAIR, ARCHIVE_DIR, FIRST_DAY, ""),
+    # first data ~27-31 Mar 2026 (31_MULTI_INSTRUMENT_ARCHITECTURE.md); earlier days are archived as no_data
+    "natgas": Market("natgas", "B-NATGAS_USDT", native.STORAGE / "instruments" / "natgas" / "archive", date(2026, 3, 27),
+                     "natgas/"),
+}
+
+
+@dataclass(frozen=True)
 class Raw:
     status: int | None
     body: str | None
     error: str | None = None
 
 
-def http_raw(resolution: str, start: datetime, end: datetime) -> Raw:
-    query = urllib.parse.urlencode({"pair": native.PAIR, "from": int(start.timestamp()), "to": int(end.timestamp()),
+def http_raw(resolution: str, start: datetime, end: datetime, pair: str = native.PAIR) -> Raw:
+    query = urllib.parse.urlencode({"pair": pair, "from": int(start.timestamp()), "to": int(end.timestamp()),
                                     "resolution": resolution, "pcode": "f"})
     request = urllib.request.Request(f"{native.URL}?{query}",
                                      headers={"Accept": "application/json", "User-Agent": native.USER_AGENT})
@@ -88,7 +107,8 @@ def summarise(rows: list[dict], resolution: str, day: date) -> dict:
             "outside_day_rows": len(series.bars) - len(in_day)}
 
 
-def fetch_day(resolution: str, day: date, get: Callable = http_raw) -> tuple[dict, str | None, list[dict]]:
+def fetch_day(resolution: str, day: date, get: Callable = http_raw,
+              pair: str = native.PAIR) -> tuple[dict, str | None, list[dict]]:
     start = datetime.combine(day, datetime.min.time(), UTC)
     end = start + timedelta(days=1)
     fetched = datetime.now(UTC)
@@ -101,7 +121,7 @@ def fetch_day(resolution: str, day: date, get: Callable = http_raw) -> tuple[dic
             rows = payload.get("data") or []
         except json.JSONDecodeError:
             payload_status = "invalid_json"
-    fetch = {"source": "coindcx_public", "endpoint": native.URL, "pair": native.PAIR, "resolution": resolution,
+    fetch = {"source": "coindcx_public", "endpoint": native.URL, "pair": pair, "resolution": resolution,
              "pcode": "f", "req_from": start.isoformat(), "req_to": (end - timedelta(seconds=1)).isoformat(),
              "fetched_at": fetched.isoformat(), "http_status": raw.status, "payload_status": payload_status,
              "rows_returned": len(rows), "response_sha256": None if raw.body is None else _sha(raw.body),
@@ -127,10 +147,10 @@ def _manifest(root: Path, entry: dict) -> None:
         f.write(json.dumps(entry, sort_keys=True) + "\n")
 
 
-def archive_day(root: Path, resolution: str, day: date, get: Callable = http_raw) -> dict:
+def archive_day(root: Path, resolution: str, day: date, get: Callable = http_raw, pair: str = native.PAIR) -> dict:
     """Archive one complete day if not yet archived, or re-verify an archived one. Returns what happened."""
     path = day_path(root, resolution, day)
-    fetch, body, rows = fetch_day(resolution, day, get)
+    fetch, body, rows = fetch_day(resolution, day, get, pair)
     if fetch["error"] or fetch["payload_status"] not in ("ok", "no_data"):
         return {"day": day.isoformat(), "resolution": resolution, "action": "fetch_failed", "fetch": fetch}
     record = {"provenance": fetch, "candles_sha256": candles_key(rows), "summary": summarise(rows, resolution, day),
@@ -167,8 +187,10 @@ def complete_days(now: datetime, first: date = FIRST_DAY) -> list[date]:
 
 
 def run(root: Path = ARCHIVE_DIR, now: datetime | None = None, get: Callable = http_raw,
-        pause: float = PAUSE_SECONDS, first: date = FIRST_DAY) -> dict:
+        pause: float = PAUSE_SECONDS, first: date = FIRST_DAY, pair: str = native.PAIR) -> dict:
     now = now or datetime.now(UTC)
+    if get is http_raw and pair != native.PAIR:
+        get = partial(http_raw, pair=pair)
     results = []
     for resolution in RESOLUTIONS:
         days = complete_days(now, first)
@@ -176,7 +198,7 @@ def run(root: Path = ARCHIVE_DIR, now: datetime | None = None, get: Callable = h
         todo = [d for d in days if d not in archived]
         recheck = archived[-REVERIFY_DAYS:]
         for d in todo + recheck:
-            results.append(archive_day(root, resolution, d, get))
+            results.append(archive_day(root, resolution, d, get, pair))
             if pause:
                 time.sleep(pause)
     summary = {"run_at": now.isoformat(), "results": [{k: v for k, v in r.items() if k != "fetch"} | (

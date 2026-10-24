@@ -4,6 +4,23 @@ Read this first on whichever machine picks up the work. Claude's memory is per-m
 every binding decision is restated in §2. The canonical detail lives in the numbered docs in this folder.
 (Earlier versions: 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home; 2026-10-15 morning home → office.)
 
+## 00000 · 2026-10-24 owner decision: the HOME machine is primary — read first on the office machine
+
+> "this machine is main i do not want to loose any dat from here office machine is secondry only for dev in office"
+
+- **Home (D:\laragon\www\tradegenome) is the primary.** It owns all market data and runs everything live:
+  - the supervisor task "TradeGenome Sentinel" (viewers 8766 / 8768, both Stage A trackers, the feed watch);
+  - the daily task "TradeGenome Sentinel Archive" (06:00 IST, gold + natural gas → archive files + MySQL);
+  - its gitignored `bots/tradegenome_sentinel/.env` holds `SENTINEL_ARCHIVE_PRIMARY=1`.
+- **Office is secondary, development only.** On the office machine:
+  - **disable** its "TradeGenome Sentinel Archive" task. Even if it fires, the archive now writes nothing there (no
+    `SENTINEL_ARCHIVE_PRIMARY`; exit 4). Never set that key on the office machine.
+  - **pull** data, never produce it: do not commit or push anything under `storage/bot-sentinel/`, `storage/bot-coach/`
+    or the MySQL-derived reports from the office. Run viewers there with `--no-live` (natural gas live recordings are
+    tracked files; an office recorder would write diverging copies of the same days).
+  - office code changes reach home by push → pull as usual; data flows home → git → office only.
+- Details: `06_ARCHIVE_INGESTION.md` (last two sections).
+
 ## 0000 · 2026-10-17: P4 oracle remediation (sr-0.3 → sr-0.4), uncommitted — read first
 
 Full record: `22_PRE_P7_GATE_RECORDS.md` §6; rules: `13_…` §19 (status note) and §20.

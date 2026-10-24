@@ -96,3 +96,16 @@ def test_file_bytes_hash_to_the_manifest_sha(tmp_path):
     for line in (tmp_path / "manifest.jsonl").read_text().splitlines():
         entry = json.loads(line)
         assert hashlib.sha256((tmp_path / entry["path"]).read_bytes()).hexdigest() == entry["sha256"]
+
+
+def test_another_market_records_its_pair_and_requests_it(tmp_path, monkeypatch):
+    s = daily.run(tmp_path, NOW, fake(), pause=0, first=FIRST, pair="B-NATGAS_USDT")
+    assert s["counts"]["archived"] == 6
+    rec = json.loads(daily.day_path(tmp_path, "1", FIRST).read_text(encoding="utf-8"))
+    assert rec["provenance"]["pair"] == "B-NATGAS_USDT"
+    seen = []
+    monkeypatch.setattr(daily.urllib.request, "urlopen", lambda req, timeout: seen.append(req.full_url) or (_ for _ in ()).throw(daily.urllib.error.URLError("offline")))
+    daily.run(tmp_path / "x", NOW, pause=0, first=NOW.date() - timedelta(days=1), pair="B-NATGAS_USDT")
+    assert seen and all("pair=B-NATGAS_USDT" in u for u in seen)
+    assert daily.MARKETS["gold"].pair == "B-XAU_USDT" and daily.MARKETS["gold"].prefix == ""
+    assert daily.MARKETS["natgas"].prefix == "natgas/" and daily.MARKETS["natgas"].root != daily.ARCHIVE_DIR

@@ -1,5 +1,7 @@
 """Archive → MySQL ingestion (`sentinel_fetches`, `sentinel_raw_candles`, `sentinel_candle_observations`, and the
 dataset / quality records). Resumable and idempotent; never updates or deletes; archive files are read-only inputs.
+One market per run (archive/daily.py MARKETS): its pair, its archive folder and its `archive_file` prefix; the state
+report, dataset snapshot and quality run describe that pair only, so another market's rows never change gold's.
 
     python -m bots.tradegenome_sentinel.store.ingest
 
@@ -26,7 +28,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from bots.tradegenome_sentinel.archive.daily import ARCHIVE_DIR  # noqa: E402
+from bots.tradegenome_sentinel.archive.daily import ARCHIVE_DIR, MARKETS  # noqa: E402
+from bots.tradegenome_sentinel.data.native import REPO_ROOT  # noqa: E402
 from bots.tradegenome_sentinel.data.bars import UTC  # noqa: E402
 from bots.tradegenome_sentinel.data.sessions import closed  # noqa: E402
 from bots.tradegenome_sentinel.store.candles import Candle, Rejection, parse  # noqa: E402
@@ -119,28 +122,34 @@ class MySQLStore:
                       (pair, resolution))
             return [r[0] for r in c.fetchall()]
 
-    def candle_digest(self) -> tuple[int, int, str]:
-        """(rows, max id, sha256 over every candle's identity + content, in key order)."""
+    def candle_digest(self, pair: str = "B-XAU_USDT") -> tuple[int, int, str]:
+        """(rows, max id, sha256 over every candle's identity + content, in key order) for one pair."""
         h = hashlib.sha256()
         n = max_id = 0
         with self.conn.cursor() as c:
-            c.execute("SELECT id, pair, resolution, open_ms, content_sha256 FROM sentinel_raw_candles "
-                      "ORDER BY pair, resolution, open_ms")
+            c.execute("SELECT id, pair, resolution, open_ms, content_sha256 FROM sentinel_raw_candles WHERE pair=%s "
+                      "ORDER BY pair, resolution, open_ms", (pair,))
             for rid, pair, res, open_ms, sha in c.fetchall():
                 h.update(f"{pair}|{res}|{open_ms}|{sha}\n".encode())
                 n += 1
                 max_id = max(max_id, rid)
         return n, max_id, h.hexdigest()
 
-    def counts(self) -> dict:
+    def counts(self, pair: str = "B-XAU_USDT") -> dict:
+        """Fetches, candles, observations and coverage of one pair; the dataset / quality tables in total."""
         with self.conn.cursor() as c:
             out = {}
-            for t in ("sentinel_fetches", "sentinel_raw_candles", "sentinel_candle_observations", "sentinel_datasets",
-                      "sentinel_quality_runs", "sentinel_quality_findings"):
+            for t, sql in (("sentinel_fetches", "SELECT COUNT(*) FROM sentinel_fetches WHERE pair=%s"),
+                           ("sentinel_raw_candles", "SELECT COUNT(*) FROM sentinel_raw_candles WHERE pair=%s"),
+                           ("sentinel_candle_observations", "SELECT COUNT(*) FROM sentinel_candle_observations o "
+                            "JOIN sentinel_raw_candles r ON r.id = o.raw_candle_id WHERE r.pair=%s")):
+                c.execute(sql, (pair,))
+                out[t] = c.fetchone()[0]
+            for t in ("sentinel_datasets", "sentinel_quality_runs", "sentinel_quality_findings"):
                 c.execute(f"SELECT COUNT(*) FROM {t}")
                 out[t] = c.fetchone()[0]
-            c.execute("SELECT resolution, COUNT(*), MIN(opened_at), MAX(opened_at) FROM sentinel_raw_candles "
-                      "GROUP BY resolution ORDER BY resolution+0")
+            c.execute("SELECT resolution, COUNT(*), MIN(opened_at), MAX(opened_at) FROM sentinel_raw_candles WHERE pair=%s "
+                      "GROUP BY resolution ORDER BY resolution+0", (pair,))
             out["coverage"] = {r[0]: {"rows": r[1], "first_utc": str(r[2]), "last_utc": str(r[3])} for r in c.fetchall()}
             return out
 
@@ -208,18 +217,19 @@ def verify_file(root: Path, entry: dict) -> tuple[bool, str, dict | None]:
     return True, "", rec
 
 
-def ingest_file(store, root: Path, entry: dict) -> FileResult:
+def ingest_file(store, root: Path, entry: dict, prefix: str = "") -> FileResult:
     ok, reason, rec = verify_file(root, entry)
     res = entry.get("resolution", "?")
+    name = prefix + norm(entry["path"]) if prefix else entry["path"]
     if not ok:
-        return FileResult(entry["path"], res, "rejected", reason)
+        return FileResult(name, res, "rejected", reason)
     p = rec["provenance"]
     payload = json.loads(rec["response_body"], parse_float=Decimal)
     rows = payload.get("data") or []
     fetch = {**p, "req_from_ms": _ms(p["req_from"]), "req_to_ms": _ms(p["req_to"]), "fetched_at_ms": _ms(p["fetched_at"]),
-             "archive_file": entry["path"].replace("\\", "/")}
+             "archive_file": prefix + norm(entry["path"])}
     candles, rejected, warnings = parse(rows, p["pair"], p["resolution"], fetch["fetched_at_ms"])
-    out = FileResult(entry["path"], p["resolution"], "ingested", rows_read=len(rows), rejected_rows=rejected,
+    out = FileResult(name, p["resolution"], "ingested", rows_read=len(rows), rejected_rows=rejected,
                      warnings=warnings)
     try:
         fetch_id, created = store.fetch_id(fetch)
@@ -281,18 +291,30 @@ def norm(path: str) -> str:
     return path.replace("\\", "/")
 
 
-def pending_paths(store, root: Path = ARCHIVE_DIR) -> set[str]:
-    """Manifest entries not yet recorded in sentinel_fetches (new days, new observations, or days a failed run missed)."""
+def pending_paths(store, root: Path = ARCHIVE_DIR, prefix: str = "") -> set[str]:
+    """Manifest entries not yet recorded in sentinel_fetches (new days, new observations, or days a failed run missed),
+    as stored names (`prefix` + normalised path)."""
     done = store.ingested_files()
-    return {norm(e["path"]) for e in manifest_entries(root)} - done
+    return {prefix + norm(e["path"]) for e in manifest_entries(root)} - done
 
 
-def run(store, root: Path = ARCHIVE_DIR, write_reports: bool = True, only: set[str] | None = None) -> dict:
-    """Ingest every manifest entry, or only those in `only` (normalised paths). The state report, dataset snapshot and
-    quality run always describe the whole database, so a run that adds nothing writes nothing."""
+def _mine(f: dict, prefix: str) -> bool:
+    """A recorded ingestion finding belongs to this market: its file carries the market's prefix (gold: no other's)."""
+    file = str((f.get("detail") or {}).get("file", ""))
+    if prefix:
+        return file.startswith(prefix)
+    return not any(m.prefix and file.startswith(m.prefix) for m in MARKETS.values())
+
+
+def run(store, root: Path = ARCHIVE_DIR, write_reports: bool = True, only: set[str] | None = None,
+        pair: str = "B-XAU_USDT", prefix: str = "") -> dict:
+    """Ingest every manifest entry of one market, or only those in `only` (stored names, see pending_paths). The state
+    report, dataset snapshot and quality run always describe that pair's whole data, so a run that adds nothing writes
+    nothing. Gold (the defaults) keeps its identities from before natural gas was added."""
     entries = manifest_entries(root)
-    selected = entries if only is None else [e for e in entries if norm(e["path"]) in only]
-    results = [ingest_file(store, root, e) for e in sorted(selected, key=lambda e: (e.get("kind", ""), e["path"]))]
+    selected = entries if only is None else [e for e in entries if prefix + norm(e["path"]) in only]
+    results = [ingest_file(store, root, e, prefix) for e in sorted(selected, key=lambda e: (e.get("kind", ""), e["path"]))]
+    report_dir = root.parent / "reports" / "ingest"
     findings = []
     for r in results:
         if r.status == "rejected":
@@ -305,10 +327,9 @@ def run(store, root: Path = ARCHIVE_DIR, write_reports: bool = True, only: set[s
     # ingestion findings are cumulative: those already recorded by earlier runs plus this run's (de-duplicated), so
     # every quality run is a full snapshot and an unchanged database reproduces the same state
     merged = {}
-    for f in store.known_ingest_findings() + findings:
+    for f in [f for f in store.known_ingest_findings() if _mine(f, prefix)] + findings:
         merged[(f["kind"], f.get("at_ms"), json.dumps(f.get("detail"), sort_keys=True, default=str))] = f
     findings = [merged[k] for k in sorted(merged, key=lambda k: (k[0], k[1] or 0, k[2]))]
-    pair = "B-XAU_USDT"
     gaps = {}
     for res in sorted(store.resolutions(pair), key=int):
         open_mkt, closed_n = missing_bars(store.open_times(pair, res), res)
@@ -316,8 +337,8 @@ def run(store, root: Path = ARCHIVE_DIR, write_reports: bool = True, only: set[s
         findings += [{"check": "COVERAGE", "kind": "missing_bar_open_market", "at_ms": t,
                       "detail": {"resolution": res}} for t in open_mkt]
     conflicts_total = sum(r.conflicts for r in results)  # this run; the DB total is in counts
-    counts = store.counts()
-    n, max_id, digest = store.candle_digest()
+    counts = store.counts(pair)
+    n, max_id, digest = store.candle_digest(pair)
     # state report: describes the database + archive, not this run, so an unchanged rerun hashes identically
     state = {
         "definition": DEFINITION,
@@ -333,14 +354,15 @@ def run(store, root: Path = ARCHIVE_DIR, write_reports: bool = True, only: set[s
         else "findings"
     state_text = json.dumps(state, sort_keys=True, indent=1, default=str)
     state_sha = hashlib.sha256(state_text.encode()).hexdigest()
-    report_file = f"storage/bot-sentinel/reports/ingest/state_{state_sha[:12]}.json"
+    rel = report_dir.relative_to(REPO_ROOT).as_posix() if report_dir.is_relative_to(REPO_ROOT) else report_dir.name
+    report_file = f"{rel}/state_{state_sha[:12]}.json"
     if write_reports:
-        REPORT_DIR.mkdir(parents=True, exist_ok=True)
-        path = REPORT_DIR / f"state_{state_sha[:12]}.json"
+        report_dir.mkdir(parents=True, exist_ok=True)
+        path = report_dir / f"state_{state_sha[:12]}.json"
         if not path.exists():
             path.write_bytes(state_text.encode())
     first = min((t for res in counts["coverage"] for t in store.open_times(pair, res)[:1]), default=0)
-    dataset = {"dataset_key": f"arc-{digest[:12]}", "definition": DEFINITION, "history_start_ms": first,
+    dataset = {"dataset_key": f"arc-{prefix.rstrip('/')}-{digest[:12]}" if prefix else f"arc-{digest[:12]}", "definition": DEFINITION, "history_start_ms": first,
                "params": {"pair": pair, "resolutions": sorted(counts["coverage"], key=int), "files": len(entries),
                           "manifest_sha256": state["manifest_sha256"]},
                "raw_max_id": max_id, "content_sha256": digest}
@@ -360,7 +382,7 @@ def run(store, root: Path = ARCHIVE_DIR, write_reports: bool = True, only: set[s
                "findings": len(findings)}
     if write_reports:
         stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-        (REPORT_DIR / f"run_{stamp}.json").write_text(json.dumps(summary, indent=1, default=str), encoding="utf-8")
+        (report_dir / f"run_{stamp}.json").write_text(json.dumps(summary, indent=1, default=str), encoding="utf-8")
     return summary
 
 

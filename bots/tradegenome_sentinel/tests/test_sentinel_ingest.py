@@ -17,7 +17,7 @@ class FakeStore:
     def __init__(self):
         self.fetches, self.raw, self.obs, self.datasets, self.runs, self.findings = [], {}, {}, {}, {}, []
         self.pending, self.fail_on_insert = None, False
-        self.files_done = []
+        self.files_done, self.fetch_pairs = [], []
 
     def _begin(self):
         if self.pending is None:
@@ -31,6 +31,7 @@ class FakeStore:
                 return i + 1, False
         self.fetches.append(key)
         self.files_done.append(f["archive_file"])
+        self.fetch_pairs.append(f["pair"])
         return len(self.fetches), True
 
     def existing(self, pair, res, keys):
@@ -61,6 +62,7 @@ class FakeStore:
     def rollback(self):
         self.fetches, self.raw, self.obs = self.pending
         self.files_done = self.files_done[:len(self.fetches)]
+        self.fetch_pairs = self.fetch_pairs[:len(self.fetches)]
         self.pending = None
 
     def resolutions(self, pair):
@@ -79,19 +81,21 @@ class FakeStore:
     def open_times(self, pair, res):
         return sorted(k[2] for k in self.raw if k[0] == pair and k[1] == res)
 
-    def candle_digest(self):
+    def candle_digest(self, pair="B-XAU_USDT"):
         h = hashlib.sha256()
-        for k in sorted(self.raw):
+        for k in sorted(k for k in self.raw if k[0] == pair):
             h.update(f"{k[0]}|{k[1]}|{k[2]}|{self.raw[k]['sha']}\n".encode())
-        return len(self.raw), len(self.raw), h.hexdigest()
+        n = sum(1 for k in self.raw if k[0] == pair)
+        return n, n, h.hexdigest()
 
-    def counts(self):
+    def counts(self, pair="B-XAU_USDT"):
         cov = {}
-        for res in {k[1] for k in self.raw}:
-            t = self.open_times("B-XAU_USDT", res)
+        for res in {k[1] for k in self.raw if k[0] == pair}:
+            t = self.open_times(pair, res)
             cov[res] = {"rows": len(t), "first_utc": t[0], "last_utc": t[-1]}
-        return {"sentinel_fetches": len(self.fetches), "sentinel_raw_candles": len(self.raw),
-                "sentinel_candle_observations": len(self.obs), "coverage": cov}
+        ids = {v["id"] for k, v in self.raw.items() if k[0] == pair}
+        return {"sentinel_fetches": self.fetch_pairs.count(pair), "sentinel_raw_candles": sum(1 for k in self.raw if k[0] == pair),
+                "sentinel_candle_observations": sum(1 for rid, _ in self.obs if rid in ids), "coverage": cov}
 
     def record_state(self, dataset, report, sha, report_file, findings):
         new_ds = dataset["dataset_key"] not in self.datasets
@@ -109,13 +113,13 @@ def row(i, close="4100.25", **over):
     return r
 
 
-def write_archive(root, files):
+def write_archive(root, files, pair="B-XAU_USDT"):
     """files: {relative path: list of row dicts}; writes LF files + manifest like the archiver."""
     (root / "1").mkdir(parents=True, exist_ok=True)
     lines = []
     for i, (path, rows) in enumerate(files.items()):
         text_body = json.dumps({"s": "ok", "data": rows})
-        rec = {"provenance": {"source": "coindcx_public", "endpoint": "x", "pair": "B-XAU_USDT", "resolution": "1",
+        rec = {"provenance": {"source": "coindcx_public", "endpoint": "x", "pair": pair, "resolution": "1",
                               "pcode": "f", "req_from": "2026-04-13T00:00:00+00:00", "req_to": "2026-04-13T23:59:59+00:00",
                               "fetched_at": f"2026-04-14T00:1{i}:00+00:00", "http_status": 200, "payload_status": "ok",
                               "rows_returned": len(rows), "response_sha256": hashlib.sha256(text_body.encode()).hexdigest(),
@@ -242,3 +246,31 @@ def test_rejections_stay_in_the_state_after_later_runs(tmp_path):
     assert s1["state"]["rejected_rows"] == {"row_malformed": 1}
     s2 = ingest.run(store, tmp_path, write_reports=False, only=set())
     assert s2["state"]["rejected_rows"] == {"row_malformed": 1} and not s2["new_quality_run"]
+
+
+def test_a_second_market_is_kept_apart_and_never_changes_gold(tmp_path):
+    gold, gas = tmp_path / "gold", tmp_path / "gas"
+    write_archive(gold, {"1/2026/04/a.json": [row(0), row(1)]})
+    write_archive(gas, {"1/2026/04/a.json": [row(0, close="3.25", open="3.20", high="3.30", low="3.10")]},
+                  pair="B-NATGAS_USDT")
+    store = FakeStore()
+    g1 = ingest.run(store, gold, write_reports=False)
+    assert ingest.pending_paths(store, gas, "natgas/") == {"natgas/1/2026/04/a.json"}  # same file name, other market
+    n1 = ingest.run(store, gas, write_reports=False, only=ingest.pending_paths(store, gas, "natgas/"),
+                    pair="B-NATGAS_USDT", prefix="natgas/")
+    assert n1["by_resolution"]["1"]["inserted"] == 1 and n1["state"]["raw_candles"] == 1
+    assert n1["dataset_key"].startswith("arc-natgas-") and not g1["dataset_key"].startswith("arc-natgas")
+    assert ("B-NATGAS_USDT", "1", T0) in store.raw and ("B-XAU_USDT", "1", T0) in store.raw
+    assert ingest.pending_paths(store, gold) == set() and ingest.pending_paths(store, gas, "natgas/") == set()
+    g2 = ingest.run(store, gold, write_reports=False, only=set())  # gold's identities are untouched by natural gas
+    assert g2["dataset_key"] == g1["dataset_key"] and g2["state_sha256"] == g1["state_sha256"]
+    assert not g2["new_quality_run"] and not g2["new_dataset_row"]
+
+
+def test_only_the_primary_machine_archives(monkeypatch):
+    from bots.tradegenome_sentinel.archive import __main__ as entry
+
+    called = []
+    monkeypatch.setattr(entry.daily, "run", lambda *a, **k: called.append(1))
+    assert entry.main(["gold", "natgas"], primary=False) == 4 and not called  # nothing fetched, nothing written
+    assert entry.main(["oil"], primary=True) == 2

@@ -63,5 +63,7 @@ env.*
 /bots/**/.pytest_cache/
 # Sentinel live-view 1M cache: per-machine, changes every minute; the daily archive is the canonical record
 /storage/bot-sentinel/live/
+# Sentinel supervisor / viewer / backup run logs: per-machine process output, not data
+/storage/bot-sentinel/logs/
 # Sentinel research ledgers: large and reproducible from the code, snapshot and gated cache; summary.json is tracked
 /storage/bot-sentinel/research/**/ledger.jsonl
