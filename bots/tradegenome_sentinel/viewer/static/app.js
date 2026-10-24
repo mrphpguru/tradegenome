@@ -1648,7 +1648,7 @@ function tvBox(ctx, X, right, paneW, o) {
   }
   ctx.fillStyle = `rgba(${o.rgb},1)`;
   if (w > ctx.measureText(o.label).width + 6) ctx.fillText(o.label, x + 3, h >= 11 ? y + 2 : y - 11);
-  S.hoverBoxes.push({ x, y, w, h, tip: o.tip });
+  S.hoverBoxes.push({ x, y, w, h, tip: o.tip, zone: o.zone || null });
 }
 
 function drawTvBoxes(ctx, X, right, paneW) {
@@ -1658,7 +1658,7 @@ function drawTvBoxes(ctx, X, right, paneW) {
       const lf = TV.life(z, EZ.events(z, ezClock()), tfSeconds(z.tf)), st = EZ.state(z, ezClock()).replaceAll("_", " ").toLowerCase();
       const n = EZ.entries(z, ezClock()).length;
       tvBox(ctx, X, right, paneW, { start: lf.start, end: lf.end, top: z.top, bottom: z.bottom, rgb: TV.RGB[z.side],
-        alpha: st === "active" ? 0.16 : 0.1, dash: z.kind === "fvg", hl: z.key === S.ezSel || z.key === S.tvHl, valid_ms: lf.valid_ms,
+        alpha: st === "active" ? 0.16 : 0.1, dash: z.kind === "fvg", hl: z.key === S.ezSel || z.key === S.tvHl, valid_ms: lf.valid_ms, zone: z,
         origin: z.tf === S.tf ? lf.origin : null, label: `Entry zone · ${TV.zoneLabel(z, DP, hm)} · ${st}`,
         tip: `Stage A entry zone: ${TV.zoneLabel(z, DP, hm)} (formed ${hm(z.formed_ms)}, valid from ${hm(z.confirmed_ms)} IST) · ${st}` +
           `${n ? ` · price closed outside it ${n}×` : ""} · created by ${ob ? `${(ob.attributes || {}).break_label || "a break"} ${ob.tf} ${hm(ob.confirmed_ms)}` : "a structure break"}` +
@@ -1693,7 +1693,7 @@ function drawTvBoxes(ctx, X, right, paneW) {
     if (!TV.near(+z.bottom, +z.top, S.ref, S.atr15) && z.key !== S.ezSel) continue;
     const lf = TV.life(z, EZ.events(z, t), tfSeconds(z.tf)), n = EZ.entries(z, t).length;
     tvBox(ctx, X, right, paneW, { start: lf.start, end: lf.end, top: z.top, bottom: z.bottom, rgb: TV.RGB[z.side], alpha: 0.07,
-      dash: z.kind === "fvg", hl: z.key === S.ezSel || z.key === S.tvHl, valid_ms: lf.valid_ms, origin: lf.origin,
+      dash: z.kind === "fvg", hl: z.key === S.ezSel || z.key === S.tvHl, valid_ms: lf.valid_ms, origin: lf.origin, zone: z,
       label: `${TV.zoneLabel(z, DP, hm)} · ${st.replaceAll("_", " ").toLowerCase()}`,
       tip: `ez-0.1 ${TV.zoneLabel(z, DP, hm)} · ${st.replaceAll("_", " ").toLowerCase()}${n ? ` · closed outside ${n}×` : ""}` });
   }
@@ -1807,7 +1807,7 @@ async function openTrade(id) {
   if (!r.trade) { $("pickmsg").textContent = `Journal trade ${id}: ${r.error || "not found"}`; return; }
   const t = r.trade, end = t.closed_ms || Date.now();
   S.jn.sel = t;
-  if (S.exec && !["1M", "3M", "5M"].includes(S.tf)) selectTf(S.exec.entry);
+  if (S.exec && !S.meta.mtf.selector.entry_tfs.includes(S.tf)) selectTf(S.exec.entry);
   await loadDay(new Date(t.opened_ms).toISOString().slice(0, 10), Math.floor(Math.min(end, Date.now()) / 1000) + 60);
   S.jn.date = null;
   await loadJournal(S.day.date);
@@ -2044,6 +2044,131 @@ async function submitTicket(action) {
   if (t) S.jn.sel = t;
   await loadTicket();
   render();
+}
+
+// ---- Alerts (34_ALERTS.md): the page side. The alert loop (alerts/__main__.py) checks Stage A setups, price levels and
+// zones every 10 s, also when no page is open, and sends the Windows notification and Telegram; this page lists them,
+// adds / deletes the trader's alerts (the viewer writes alerts.json), and plays one chime + shows a banner for each new
+// one. "🔔 Alert" arms the chart: the next click sets a price alert there, or a zone alert when it lands on a zone box.
+S.al = { data: null, arm: false, last: undefined, err: "", audio: null };
+
+function alertChime() {
+  try {
+    S.al.audio = S.al.audio || new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = S.al.audio, t = ctx.currentTime;
+    for (const [f, at] of [[880, 0], [1320, 0.16]]) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "sine"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(0.25, t + at + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.5);
+      o.connect(g).connect(ctx.destination); o.start(t + at); o.stop(t + at + 0.55);
+    }
+  } catch { /* no audio on this browser */ }
+}
+
+function alertBanner(rows) {
+  const b = $("alertbanner");
+  if (!b || !rows.length) return;
+  b.innerHTML = rows.slice(0, 3).map((r) => `<div>🔔 ${esc(r.text)}</div>`).join("") + '<small>click to close</small>';
+  b.hidden = false;
+  clearTimeout(S.al.bannerTimer);
+  S.al.bannerTimer = setTimeout(() => (b.hidden = true), 30000);
+}
+
+async function loadAlerts() {
+  let d;
+  try { d = await (await fetch("/api/alerts")).json(); S.al.err = ""; } catch { S.al.err = "alerts not reachable"; renderAlerts(); return; }
+  const fired = d.fired || [];
+  if (S.al.last !== undefined) {  // new since the last poll (the first load only remembers where it is)
+    const fresh = [];
+    for (const r of fired) { if (r.id === S.al.last) break; fresh.push(r); }
+    if (fresh.length) { if (d.settings.sound) alertChime(); alertBanner(fresh); }
+  }
+  S.al.last = fired.length ? fired[0].id : null;
+  S.al.data = d;
+  renderAlerts();
+}
+
+async function alertPost(path, body) {
+  let r, out;
+  try {
+    r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    out = await r.json();
+  } catch { r = { ok: false }; out = { error: "the viewer server did not answer" }; }
+  if (!r.ok) { S.al.err = out.error || "not saved"; renderAlerts(); return; }
+  S.al.err = ""; S.al.data = { ...out, telegram: S.al.data && S.al.data.telegram }; renderAlerts();
+}
+
+function alertArm(on) {
+  S.al.arm = on;
+  const b = $("alertArm");
+  if (b) { b.classList.toggle("armed", on); b.textContent = on ? "🔔 Click the chart… (Esc)" : "🔔 Alert"; }
+}
+
+// The chart click while armed: a zone box under the pointer → zone alert, else a price alert at that height.
+function alertClick(param) {
+  if (!S.al.arm || !param || !param.point) return false;
+  alertArm(false);
+  const { x, y } = param.point;
+  const box = [...(S.hoverBoxes || [])].reverse().find((b) => b.zone && x >= b.x && x <= b.x + b.w && y >= b.y - 2 && y <= b.y + b.h + 2);
+  if (box) {
+    const z = box.zone;
+    alertPost("/api/alerts/add", { kind: "zone", last: tkLastPrice(), zone: { key: z.key, tf: z.tf, kind: z.kind, side: z.side, top: z.top, bottom: z.bottom } });
+  } else {
+    const p = candles.coordinateToPrice(y);
+    if (p === null) return true;
+    alertPost("/api/alerts/add", { kind: "price", level: (+p).toFixed(DP), last: tkLastPrice() });
+  }
+  return true;
+}
+
+function renderAlerts() {
+  const el = $("alout"), d = S.al.data;
+  if (!el) return;
+  if (!d) { el.innerHTML = `<small class="mute">${esc(S.al.err || "loading…")}</small>`; return; }
+  const s = d.settings, n = (v) => (+v).toFixed(DP);
+  const hm = (iso) => fmt(Date.parse(iso) / 1000).slice(11, 16);
+  const desc = (a) => a.kind === "price" ? `Price ${n(a.level)} ${a.direction === "above" ? "↑" : "↓"}`
+    : `Zone ${esc(a.zone.tf)} ${esc(String(a.zone.kind).toUpperCase())} ${n(a.zone.bottom)}–${n(a.zone.top)}`;
+  const active = d.alerts.filter((a) => a.active), sig = JSON.stringify([s, d.alerts.map((a) => [a.id, a.active]), (d.fired[0] || {}).id, S.al.err, d.telegram]);
+  if (sig === S.al.sig) return;  // keeps a half-typed price while the list refreshes
+  S.al.sig = sig;
+  const typed = $("al-price") ? $("al-price").value : "";
+  el.innerHTML =
+    `<div class="alrow"><span>Setups</span>${["1M", "3M", "5M", "15M"].map((tf) => `<label><input type="checkbox" data-alsetup="${tf}"${s.setup_tfs.includes(tf) ? " checked" : ""}> ${tf}</label>`).join("")}</div>` +
+    `<div class="alrow"><label><input type="checkbox" id="al-sound"${s.sound ? " checked" : ""}> chime</label>` +
+    `<label title="Price and zone alerts are checked only while the market is open"><input type="checkbox" id="al-session"${s.session_only ? " checked" : ""}> market hours only</label>` +
+    `<small class="mute">Windows ✓ · Telegram ${d.telegram ? "✓" : "off (not set up)"}</small></div>` +
+    `<div class="alrow"><input id="al-price" inputmode="decimal" placeholder="price" value="${esc(typed)}">` +
+    `<label><input type="checkbox" id="al-repeat"> every time</label><button type="button" id="al-add">Add price alert</button></div>` +
+    (S.al.err ? `<div class="alerr">${esc(S.al.err)}</div>` : "") +
+    `<div class="mtfgroup">Active (${active.length})</div>` +
+    (active.length ? active.map((a) => `<div class="alitem">● ${desc(a)} <small>${a.repeat ? "every time" : "once"} · set ${hm(a.created_utc)}</small>` +
+      ` <button type="button" class="alx" data-aldel="${esc(a.id)}" title="Delete this alert">✕</button></div>`).join("")
+      : '<small class="mute">none · use 🔔 Alert under the chart, or type a price</small>') +
+    `<div class="mtfgroup">Fired</div>` +
+    (d.fired.length ? d.fired.slice(0, 12).map((r) => `<div class="alitem fired"><small>${hm(r.at_utc)}</small> ${esc(r.text)}` +
+      `${(r.notified || {}).telegram === "sent" ? " <small>📱</small>" : ""}${(r.notified || {}).skipped ? " <small>(late: not pushed)</small>" : ""}` +
+      `${r.url ? ` <a href="${esc(r.url)}" target="_blank" rel="noopener">show</a>` : ""}</div>`).join("") : '<small class="mute">nothing yet</small>');
+  el.querySelectorAll("[data-alsetup]").forEach((c) => (c.onchange = () =>
+    alertPost("/api/alerts/settings", { setup_tfs: [...el.querySelectorAll("[data-alsetup]")].filter((x) => x.checked).map((x) => x.dataset.alsetup) })));
+  $("al-sound").onchange = (e) => { if (e.target.checked) alertChime(); alertPost("/api/alerts/settings", { sound: e.target.checked }); };
+  $("al-session").onchange = (e) => alertPost("/api/alerts/settings", { session_only: e.target.checked });
+  $("al-add").onclick = () => alertPost("/api/alerts/add", { kind: "price", level: $("al-price").value.trim(), repeat: $("al-repeat").checked, last: tkLastPrice() })
+    .then(() => { if (!S.al.err && $("al-price")) $("al-price").value = ""; });
+  el.querySelectorAll("[data-aldel]").forEach((b) => (b.onclick = () => alertPost("/api/alerts/delete", { id: b.dataset.aldel })));
+}
+
+function initAlerts() {
+  const b = $("alertArm");
+  if (b) b.onclick = () => alertArm(!S.al.arm);
+  const ban = $("alertbanner");
+  if (ban) ban.onclick = () => (ban.hidden = true);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && S.al.arm) alertArm(false); });
+  // browsers allow sound only after the first click on the page
+  document.addEventListener("pointerdown", () => { try { if (S.al.audio && S.al.audio.state === "suspended") S.al.audio.resume(); } catch { /* none */ } }, { once: true });
+  loadAlerts();
+  setInterval(loadAlerts, 10000);
 }
 
 // The chart as the trader sees it (candles, zones, sessions, drawings) as a PNG, to attach to the journal review.
@@ -2970,7 +3095,7 @@ async function init() {
   $("modeLive").onclick = enterLive;
   $("toLive").onclick = enterLive;
   $("replayHere").onclick = replayFromHere;
-  chart.subscribeClick(selectCandle);
+  chart.subscribeClick((p) => { if (!alertClick(p)) selectCandle(p); });
   $("cback").onclick = () => stepCandle(-1);
   $("cfwd").onclick = () => stepCandle(1);
   statusTick();
@@ -3013,6 +3138,7 @@ async function init() {
     Number.isFinite(atQ) ? atQ : null);
   if (q.get("zone")) { S.zSel = q.get("zone"); render(); }  // ?zone=<zone key> selects a zone-0.1 zone
   initJournal();
+  initAlerts();
   if (/^\d+$/.test(q.get("trade") || "")) await openTrade(+q.get("trade"));  // ?trade=<journal id>: Analyze in Sentinel
   else if (q.get("mode") === "live") enterLive();
 }

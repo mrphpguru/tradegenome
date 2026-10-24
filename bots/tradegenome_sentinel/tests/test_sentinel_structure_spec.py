@@ -279,7 +279,9 @@ def test_provisional_swings_are_never_confirmed_events():
 
 def test_execution_timeframe_selector():
     sel = _pending("bots.tradegenome_sentinel.execution_selector", "24_EXECUTION_REFINEMENT_DESIGN.md §E, D-3")
-    assert sel.ENTRY_TFS == ("1M", "3M", "5M") and sel.EXIT_TFS == ("1M", "3M", "5M", "15M")
+    assert sel.ENTRY_TFS == ("1M", "3M", "5M", "15M") and sel.EXIT_TFS == ("1M", "3M", "5M", "15M")  # D-3a: 15M entry
     with pytest.raises(ValueError):
-        sel.Selection(entry="15M", exit="5M", style="intraday")
+        sel.Selection(entry="30M", exit="5M", style="intraday")
+    assert sel.Selection(entry="15M", exit="15M", style="swing").warnings == ()
+    assert sel.Selection(entry="15M", exit="5M", style="swing").warnings == ("exit timeframe finer than entry timeframe",)
     assert sel.PRIMARY_ALIGNMENT == ("4H", "1H", "15M")

@@ -12,7 +12,11 @@ $log = Join-Path $logs 'backup.log'
 function Log($msg) { Add-Content -Path $log -Value ("{0:u} {1}" -f (Get-Date).ToUniversalTime(), $msg) }
 function Fail($msg) {
     Log "FAILED: $msg"
-    try { & msg.exe $env:USERNAME /TIME:3600 "TradeGenome data backup failed: $msg (see storage\bot-sentinel\logs\backup.log)" 2>$null } catch { }
+    $text = "Data backup failed: $msg (see storage\bot-sentinel\logs\backup.log)"
+    $py = Join-Path $repo 'bots\.venv\Scripts\python.exe'
+    $code = "import sys, runpy; sys.path.insert(0, r'$repo'); sys.argv=['alerts', 'notify', 'system', 'TradeGenome - backup', sys.argv[1]]; runpy.run_module('bots.tradegenome_sentinel.alerts', run_name='__main__')"
+    & $py -I -c $code $text *> $null
+    if ($LASTEXITCODE -ne 0) { try { & msg.exe $env:USERNAME /TIME:3600 "TradeGenome $text" 2>$null } catch { } }
     exit 1
 }
 

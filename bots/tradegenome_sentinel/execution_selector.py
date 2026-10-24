@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-ENTRY_TFS = ("1M", "3M", "5M")
+ENTRY_TFS = ("1M", "3M", "5M", "15M")  # 15M added 2026-10-24 (owner: natural gas is traded on 15M entries; D-3a)
 EXIT_TFS = ("1M", "3M", "5M", "15M")
 STYLES = ("scalping", "intraday", "swing")
 DEFAULTS = {"scalping": ("1M", "1M"), "intraday": ("3M", "5M"), "swing": ("5M", "15M")}  # (entry, exit), D-3

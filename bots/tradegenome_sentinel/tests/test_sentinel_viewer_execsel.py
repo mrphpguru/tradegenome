@@ -45,7 +45,7 @@ def test_style_defaults_are_the_approved_d3_values_from_the_server_config():
 
 
 def test_invalid_selections_fall_back_and_never_reach_disallowed_timeframes():
-    out = node('process.stdout.write(JSON.stringify([ExecSel.validate({ style: "swing", entry: "15M", exit: "4H", confirmations: ["XX"] }),'
+    out = node('process.stdout.write(JSON.stringify([ExecSel.validate({ style: "swing", entry: "30M", exit: "4H", confirmations: ["XX"] }),'
                ' ExecSel.validate({ style: "scalping", entry: "5M", exit: "1M", confirmations: ["CHoCH"], context: false }),'
                ' ExecSel.validate(null)]));')
     assert (out[0]["entry"], out[0]["exit"], out[0]["confirmations"]) == ("5M", "15M", ["MSS", "BOS"])
@@ -287,3 +287,8 @@ def test_d4_marker_legend_covers_every_marker_text_with_the_struct_definitions()
     assert "CHoCH" in legend["CH"] and "transition" in legend["MSS"] and "unverified" in legend["?"]
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     assert "text: ExecSel.markerText(e, ok) });" in app and "ExecSel.MARKER_LEGEND.map(" in app
+
+
+def test_15m_is_an_allowed_entry_timeframe_d3a():
+    out = node('process.stdout.write(JSON.stringify(ExecSel.validate({ style: "swing", entry: "15M", exit: "15M" })));')
+    assert (out["entry"], out["exit"]) == ("15M", "15M")

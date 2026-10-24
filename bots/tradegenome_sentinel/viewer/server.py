@@ -55,6 +55,8 @@ from bots.tradegenome_sentinel.store.db import connect  # noqa: E402
 from bots.tradegenome_sentinel.viewer import candidates as cand_mod  # noqa: E402
 from bots.tradegenome_sentinel.viewer import db_source  # noqa: E402
 from bots.tradegenome_sentinel.viewer import journal as journal_mod  # noqa: E402
+from bots.tradegenome_sentinel.alerts import notify as alerts_notify  # noqa: E402
+from bots.tradegenome_sentinel.alerts import store as alerts_store  # noqa: E402
 from bots.tradegenome_sentinel.viewer import p6review as p6r_mod  # noqa: E402
 from bots.tradegenome_sentinel.viewer import zones01_overlay as z01  # noqa: E402
 from bots.tradegenome_sentinel.viewer import entry_overlay as eo  # noqa: E402
@@ -440,6 +442,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._live(url)
         if url.path.startswith("/api/journal"):
             return self._journal(url)
+        if url.path == "/api/alerts":
+            return self._json(self._alerts_view(self._alert_market()))
         if url.path.startswith(("/api/candidates/", "/api/p6/")) and not self._gold():
             return self._json({"error": f"P4 candidates and P6 reviews are gold research; not available for {self.state.profile.name}"}, 503)
         if url.path.startswith("/api/candidates/"):
@@ -542,10 +546,43 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(view)
         self._json({"error": "not found"}, 404)
 
+    def _alert_market(self) -> alerts_store.Market:
+        p = getattr(self.state, "profile", None)
+        return alerts_store.MARKETS.get(p.key if p else ip.DEFAULT, alerts_store.MARKETS[ip.DEFAULT])
+
+    def _alerts_view(self, m: alerts_store.Market) -> dict:
+        return {**alerts_store.view(m), "telegram": all(alerts_notify.telegram_config())}
+
+    def _alerts_post(self, path: str) -> None:
+        """The page's alert actions (34_ALERTS.md): add a price / zone alert, delete one, change the settings. The
+        viewer is the only writer of alerts.json; the alert loop only reads it."""
+        length = int(self.headers.get("Content-Length", "0"))
+        if length <= 0 or length > MAX_BODY:
+            return self._json({"error": "bad length"}, HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+        try:
+            body = json.loads(self.rfile.read(length))
+            if not isinstance(body, dict):
+                raise ValueError("the body must be a JSON object")
+            m = self._alert_market()
+            if path.endswith("/add"):
+                live = self.state.live
+                last = live.latest_close[1] if live is not None and live.latest_close else body.get("last")
+                alerts_store.add(m, body, last)
+            elif path.endswith("/delete"):
+                if not alerts_store.delete(m, str(body.get("id") or "")):
+                    return self._json({"error": "no such alert"}, 404)
+            else:
+                alerts_store.set_settings(m, body)
+            return self._json(self._alerts_view(m))
+        except (ValueError, json.JSONDecodeError) as e:
+            return self._json({"error": str(e)}, 400)
+
     def do_POST(self) -> None:
         path = urlparse(self.path).path
         if path in ("/api/journal/ticket/open", "/api/journal/ticket/fill"):
             return self._ticket(path)
+        if path in ("/api/alerts/add", "/api/alerts/delete", "/api/alerts/settings"):
+            return self._alerts_post(path)
         if path not in ("/api/review", "/api/candidate-review", "/api/candidate-review/supersede", "/api/p6/review"):
             return self._json({"error": "not found"}, 404)
         if not self._gold():

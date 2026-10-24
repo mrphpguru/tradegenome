@@ -23,6 +23,9 @@ $jobs = @(
     # both trackers share one headless Chrome (default STAGEA_CDP_PORT 9341), one tab each
     @{ Name = 'tracker-natgas'; Needs = 8768; Match = 'stagea_forward.mjs http://127.0.0.1:8768'; Exe = 'node';
        Args = @('bots/tradegenome_sentinel/research/stagea_forward.mjs', 'http://127.0.0.1:8768', '60', 'storage/bot-sentinel/instruments/natgas/stagea_forward') }
+    # alerts (34_ALERTS.md): setups, price and zone alerts for both markets → Windows notification + Telegram
+    @{ Name = 'alerts'; Match = "run_module('bots.tradegenome_sentinel.alerts'"; Exe = $py;
+       Args = @('-I', '-c', ('"' + "import sys, runpy; sys.path.insert(0, r'$repo'); sys.argv=['alerts']; runpy.run_module('bots.tradegenome_sentinel.alerts', run_name='__main__')" + '"')) }
 )
 
 function Log($msg) { Add-Content -Path (Join-Path $logs 'supervisor.log') -Value ("{0:u} {1}" -f (Get-Date).ToUniversalTime(), $msg) }
@@ -36,7 +39,7 @@ function Answers($port) {
 # Running = its process exists (a viewer needs a minute or more to load before it opens its port), or its port listens.
 function Running($job) {
     if ($job.Port -and (Listening $job.Port)) { return $true }
-    $exe = if ($job.Port) { 'python.exe' } else { 'node.exe' }
+    $exe = [IO.Path]::GetFileNameWithoutExtension($job.Exe) + '.exe'
     [bool](Get-CimInstance Win32_Process -Filter "Name='$exe'" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($job.Match) })
 }
 
@@ -44,13 +47,17 @@ function Running($job) {
 # not answered for that long) is STALE. Each change is logged once to supervisor.log and feed_alerts.log and shown as
 # a Windows message; feed_health.json holds the latest check for both markets.
 $staleMinutes = 5
-$feeds = @{ 8766 = @{ Name = 'gold'; Stale = $false; Session = $true; LastAnswer = Get-Date }
-            8768 = @{ Name = 'natural gas'; Stale = $false; Session = $true; LastAnswer = Get-Date } }
+$feeds = @{ 8766 = @{ Name = 'gold'; Key = 'xau'; Stale = $false; Session = $true; LastAnswer = Get-Date }
+            8768 = @{ Name = 'natural gas'; Key = 'natgas'; Stale = $false; Session = $true; LastAnswer = Get-Date } }
 
-function Alert($msg) {
+# A health alert goes out like every alert (alerts notify: Windows notification + Telegram, listed on the page); if
+# that fails, the plain Windows message box.
+function Alert($msg, $market = 'system') {
     Log $msg
     Add-Content -Path (Join-Path $logs 'feed_alerts.log') -Value ("{0:u} {1}" -f (Get-Date).ToUniversalTime(), $msg)
-    try { & msg.exe $env:USERNAME /TIME:3600 "TradeGenome Sentinel: $msg" 2>$null } catch { }
+    $code = "import sys, runpy; sys.path.insert(0, r'$repo'); sys.argv=['alerts', 'notify', '$market', 'TradeGenome - health', sys.argv[1]]; runpy.run_module('bots.tradegenome_sentinel.alerts', run_name='__main__')"
+    & $py -I -c $code $msg *> $null
+    if ($LASTEXITCODE -ne 0) { try { & msg.exe $env:USERNAME /TIME:3600 "TradeGenome Sentinel: $msg" 2>$null } catch { } }
 }
 
 function Check-Feeds {
@@ -71,8 +78,8 @@ function Check-Feeds {
             $why = if ($down -gt $staleMinutes) { "viewer :$port not answering for $([int]$down) min" } else { $null }
         }
         $stale = $f.Session -and $why
-        if ($stale -and -not $f.Stale) { Alert "$($f.Name) FEED STALE: $why" }
-        if (-not $stale -and $f.Stale) { Alert "$($f.Name) feed OK again" }
+        if ($stale -and -not $f.Stale) { Alert "$($f.Name) FEED STALE: $why" $f.Key }
+        if (-not $stale -and $f.Stale) { Alert "$($f.Name) feed OK again" $f.Key }
         $f.Stale = [bool]$stale
         $health[$f.Name] = @{ port = $port; state = if ($s) { $s.state } else { 'NO ANSWER' }; session_open = $f.Session
             latest_completed_close = if ($s) { $s.latest_completed_close } else { $null }

@@ -186,7 +186,7 @@ at 103.5 → break_failed.
 | Setting | Values | Default (proposed, needs approval D-3) |
 |---|---|---|
 | Trading style | scalping · intraday · swing | intraday |
-| Entry signal TF | 1M · 3M · 5M | style default |
+| Entry signal TF | 1M · 3M · 5M · 15M (15M since 2026-10-24, D-3a) | style default |
 | Exit signal TF | 1M · 3M · 5M · 15M | style default |
 | Required confirmation | BOS · CHoCH · MSS (any subset) | MSS + BOS |
 | Show attempts / failed breaks | on/off | on |
@@ -397,6 +397,10 @@ counts events; it says nothing about their usefulness.
 - **D-1** 1D boundary (= B-1). Deferred.
 - **D-2** MSS definition: (a) transition-confirmed BOS [recommended] · (b) CHoCH + displacement · (c) synonym.
 - **D-3** Selector style defaults (E.1) and the default confirmation filter.
+- **D-3a** (owner, 2026-10-24: "i also want 15 min in entry as i do nat gas in 15 mins entry"): **15M is an allowed
+  entry timeframe** (entry 1M · 3M · 5M · 15M). Style defaults unchanged; the choice is saved per viewer, so natural
+  gas (8768) can keep 15M while gold keeps its own. Display only, as before. ez-0.1 zones and struct-0.1 events
+  already covered 15M (it was an exit timeframe), so nothing new is computed.
 - **D-4** break_failed window `N` (proposal 3 bars) and whether attempts are stored or display-only.
 - **D-5** Show provisional swings in the viewer (proposal: yes, dotted, never as events).
 - **D-6** Storage: new table + artifact (F) or artifact-only for a first slice.

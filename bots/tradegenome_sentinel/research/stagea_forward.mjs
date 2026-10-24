@@ -6,7 +6,7 @@
 //   profile's folder, e.g. storage/bot-sentinel/instruments/natgas/stagea_forward; trackers on one STAGEA_CDP_PORT share a browser)
 //
 // It opens the viewer's own page in Live mode in a headless Chrome and, every poll, reads the page's Stage A chain
-// (chain.js via app.js chainFor) for the entry timeframes 1M / 3M / 5M — the exact code and data the trader sees, with
+// (chain.js via app.js chainFor) for the entry timeframes 1M / 3M / 5M / 15M — the exact code and data the trader sees, with
 // the default bias-0.1 and lqtaken-0.1 settings (its own browser profile; the trader's saved settings are not used).
 // Nothing is recomputed here. Read-only towards the viewer: no orders, no database, no viewer state is changed.
 // Writes only:
@@ -27,7 +27,7 @@ const OUT = resolve(ROOT, process.argv[4] || "storage/bot-sentinel/stagea_forwar
 const CHROME = process.env.CHROME || "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const PORT = +(process.env.STAGEA_CDP_PORT || 9341);
 const PROFILE = join(tmpdir(), `sentinel_stagea_forward_chrome_${PORT}`).replaceAll("\\", "/");  // one browser profile per port
-const ENTRY_TFS = ["1M", "3M", "5M"];
+const ENTRY_TFS = ["1M", "3M", "5M", "15M"];  // 15M since 2026-10-24 (D-3a: natural gas is traded on 15M entries; 15M setup alerts)
 const VERSION = "stagea-forward-0.1";
 mkdirSync(OUT, { recursive: true });
 

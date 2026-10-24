@@ -1,14 +1,14 @@
 {
  "version": "stagea-forward-0.1",
- "polled_utc": "2026-10-24T06:43:11.786Z",
+ "polled_utc": "2026-10-24T07:19:03.684Z",
  "viewer": "http://127.0.0.1:8768",
- "page_clock_utc": "2026-10-24T06:42:13.000Z",
+ "page_clock_utc": "2026-10-24T07:18:17.000Z",
  "mode": "live",
  "feed": "LIVE_OFF_SESSION",
  "payload": {
   "status": "ready",
   "source": "live (ungated): LiveCache arrivals evaluated at the processing instant; display only, never stored",
-  "as_of_ms": 1792824133300
+  "as_of_ms": 1792826297001
  },
  "settings": {
   "bias": {
@@ -36,19 +36,19 @@
  },
  "tfs": {
   "1M": {
-   "rejections": 337,
+   "rejections": 333,
    "first_failed": {
-    "liquidity": 168,
-    "zone_side": 114,
+    "liquidity": 167,
+    "zone_side": 111,
     "bias": 55
    }
   },
   "3M": {
-   "rejections": 101,
+   "rejections": 100,
    "first_failed": {
     "zone_side": 31,
     "liquidity": 39,
-    "bias": 31
+    "bias": 30
    }
   },
   "5M": {
@@ -57,6 +57,13 @@
     "liquidity": 17,
     "zone_side": 8,
     "bias": 19
+   }
+  },
+  "15M": {
+   "rejections": 20,
+   "first_failed": {
+    "liquidity": 4,
+    "bias": 16
    }
   }
  },

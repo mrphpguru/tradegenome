@@ -61,6 +61,19 @@
   body:not(.trading) .tv-only { display: none !important; }
   #viewsw button { font-weight: 600; }
   #viewsw button.on { background: #1d2b4a; border-color: var(--amber); color: var(--amber); }
+  #alertbanner { position: absolute; z-index: 7; top: 8px; left: 50%; transform: translateX(-50%); max-width: min(560px, 92%);
+    background: #1e3a5f; color: #fff; border: 1px solid #60a5fa; border-radius: 8px; padding: 8px 12px; font-size: 13px;
+    box-shadow: 0 6px 20px rgba(0,0,0,.4); cursor: pointer; }
+  #alertbanner small { opacity: .7; }
+  #alertArm.armed { background: #1e3a5f; border-color: #60a5fa; color: #fff; }
+  #alout .alrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0; font-size: 12px; }
+  #alout .alrow > span { color: var(--muted); }
+  #alout input#al-price { width: 90px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; font: inherit; font-size: 12px; }
+  #alout button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+  #alout .alitem { font-size: 12px; margin: 3px 0; line-height: 1.5; }
+  #alout .alitem.fired { color: var(--muted); }
+  #alout .alx { padding: 0 6px; margin-left: 4px; }
+  #alout .alerr { color: #f87171; font-size: 12px; }
   #tvtip { position: absolute; z-index: 6; pointer-events: none; max-width: 380px; background: rgba(11,18,32,.96); color: var(--text);
     border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font-size: 12px; line-height: 1.45; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
   #tvtip div + div { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
@@ -366,7 +379,7 @@
         </div>
       </span>
     </div>
-    <div id="chartwrap"><canvas id="sessbg"></canvas><canvas id="zonebg"></canvas><div id="chart"></div><canvas id="sessfg"></canvas><canvas id="drawfg"></canvas><div id="tvtip" hidden></div>
+    <div id="chartwrap"><canvas id="sessbg"></canvas><canvas id="zonebg"></canvas><div id="chart"></div><canvas id="sessfg"></canvas><canvas id="drawfg"></canvas><div id="tvtip" hidden></div><div id="alertbanner" hidden></div>
       <div id="drawbar" role="toolbar" aria-label="Drawing tools" hidden></div>
       <div id="drawsel" role="toolbar" aria-label="Selected drawing" hidden><button type="button" data-dsel="del" title="Delete this drawing (Delete key)">🗑 Delete</button></div>
       <div id="chartnav" role="toolbar" aria-label="Chart navigation" hidden><button id="navout" type="button" aria-label="Zoom out" title="Zoom out: show a wider time range">−</button><button id="navin" type="button" aria-label="Zoom in" title="Zoom in: show a narrower time range">+</button><button id="navreset" type="button" aria-label="Reset chart view" title="Reset the chart view: fit the drawn candles, as when the day opens">⟳</button></div>
@@ -384,6 +397,7 @@
       <span class="feedinfo" id="pick">Click a candle on the chart to select it.</span>
       <button id="replayHere" disabled>Replay from here</button>
       <button id="logHere" disabled title="Open the journal's Log a completed trade form, prefilled with this candle's time and close (you add the real fills and fees)">Log a trade here ↗</button>
+      <button id="alertArm" type="button" title="Then click the chart: a price level, or a zone box, to be alerted when price gets there">🔔 Alert</button>
       <button id="toLive">Return to Live</button>
       <span class="feedinfo" id="pickmsg"></span>
     </div>
@@ -405,6 +419,10 @@
       selected candidate, whose recorded levels are drawn as lines.</div>
   </section>
   <section class="side">
+    <div class="panel" style="margin-bottom:12px" id="alpanel">
+      <h2>🔔 Alerts</h2>
+      <div id="alout"></div>
+    </div>
     <div class="panel" style="margin-bottom:12px" id="jnpanel">
       <h2>Your trades · journal</h2>
       <div id="jnticket"></div>
