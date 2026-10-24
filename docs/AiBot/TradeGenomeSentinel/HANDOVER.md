@@ -4,6 +4,38 @@ Read this first on whichever machine picks up the work. Claude's memory is per-m
 every binding decision is restated in §2. The canonical detail lives in the numbered docs in this folder.
 (Earlier versions: 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home; 2026-10-15 morning home → office.)
 
+## 0000 · 2026-10-17: P4 oracle remediation (sr-0.3 → sr-0.4), uncommitted — read first
+
+Full record: `22_PRE_P7_GATE_RECORDS.md` §6; rules: `13_…` §19 (status note) and §20.
+
+- **2026-10-16 (home):** sr-0.3 was implemented and run, uncommitted.
+  - Run `p4_e09d8d6df46b`, oracle `oracle_st3_bt3_sr03/`, P6 `p6_883c21c611a56be9`.
+  - S-1 … S-9 are recorded as owner-approved.
+  - Two expectation amendments and two test-change notes were made after the run (`22_…` §6.1).
+- **CTO decision, 2026-10-17:**
+  - D1 accepted;
+  - D2 revised to option (b), the seed-instant rank frozen for the candidate's lifetime: **sr-0.4**;
+  - the 265 instants before the first stage-3 bar stay **UNEVALUABLE** (§19.3 not ratified; product-owner
+    decisions PO-1 … PO-3 pending);
+  - **S-10 open.** `p4_fbb36b5102a1` (sr-0.2) remains authoritative.
+- **sr-0.2 regression:** the refactored code replays `p4_fbb36b5102a1` byte for byte. sr-0.1 is unchanged by the
+  refactor. Its historical run `p4_7450d0eebdb9` needs eng-0.1, so it is not reproducible by current code.
+- **sr-0.4 records:**
+  - run `p4_960ed0f706a1` (deterministic);
+  - oracle `oracle_st3_bt3_sr04/` (0 discrepancies; 265 UNEVALUABLE; 4 AMBIGUOUS primaries);
+  - P6 `p6_e5e1c392e3445fcb` (641 of 641 trades identical);
+  - validation `sr04_validation/`.
+  - One pre-registered check, S4-8 (the absorption split), failed. The cause is explained; its amendment awaits
+    the CTO.
+  - *(Later, 2026-10-17:)* the CTO approved the amendment (26 / 14 / 6). It is recorded post-run in
+    `sr04_validation/amendment_s4_8.json`, and the re-checks pass; see `22_…` §6.6. The original failure files are
+    unchanged.
+- **New code, all uncommitted:**
+  - `SweepReclaim04` (module);
+  - `research/compare_runs_sr04.py`, `research/p6_compare_sr04.py`, `research/oracle_st3_sr04/`;
+  - `tests/test_sentinel_sr04.py`, `tests/test_sentinel_oracle_sr04.py`;
+  - the replay module set `0.4` and the P6 profile `sr-0.4`.
+
 ## 000 · Home machine — do this after pulling (office → home, 2026-10-15 evening)
 
 Two commits since this morning: `dc4a73e` (P6 `sim-0.1` and its run) and the evening commit (the P6 Trade Review
@@ -21,7 +53,14 @@ viewer panel and the SIM-OW-1 review records).
    - PHP: 13 passed.
 4. **Viewer:** `bots\tradegenome_sentinel\viewer\run_viewer.cmd` → Replay → **P6 Trade Review · SIM-OW-1** panel
    (`11_LIVE_VIEWER.md` §11).
-5. **SIM-OW-1: reviewed, NOT closed. The closing decision is pending with the owner.**
+5. **SIM-OW-1: CLOSED (owner decision, recorded on the home machine 2026-10-15 evening) as an owner-reviewed mechanics
+   check, with a documented limitation.** Record: `15_…` §18.6. **P6 overall acceptance is still pending with the
+   owner; P7 is not authorised.** This decision is in uncommitted docs only, and Git publication needs the owner.
+   - The two "Unable to verify" results stay as they are; they were not converted to Pass. The two stop exits are
+     corroborated by repeated CoinDCX data but not independently verified against a different provider.
+   - The closure does not prove strategy profitability and does not independently validate the market feed.
+   - All 8 review records are preserved unchanged; none was edited, deleted or superseded.
+   - The text below in this item is the pre-decision state, kept for the record.
    - Latest records: **Pass** `0231caf3` (sr time), `605d4674` (bo target), `f43e31f6` (bo time). **Unable to verify**
      `77b7bf87` (sr stop) and `2ba8090b` (bo stop). No discrepancy, none missing.
    - Both stop-exit records note: checked against CoinDCX 1M; the archive re-fetch and CoinDCX's native 15M agree;
@@ -37,7 +76,8 @@ viewer panel and the SIM-OW-1 review records).
 
 ## 00 · P6 status (office, 2026-10-15, afternoon) — read before §0
 
-**P6 `sim-0.1` is implemented and run. It is NOT closed and NOT owner-accepted.** P7 is not started.
+**P6 `sim-0.1` is implemented and run. It is NOT closed and NOT owner-accepted** (its SIM-OW-1 check is closed;
+§000 item 5). P7 is not started.
 
 - **Spec:** `15_P6_SIMULATION_SPEC_SIM_0_1.md`. It was approved by the owner on 2026-10-15 (all G-1 … G-29); the
   decision record is §17 and the implementation record is §18. The readiness review is `16_P6_READINESS_REVIEW.md`.
@@ -61,17 +101,27 @@ viewer panel and the SIM-OW-1 review records).
   - New: `viewer/p6review.py`, `viewer/static/p6review.js`, `tests/test_sentinel_viewer_p6review.py` (36 tests).
     Edited: `viewer/server.py`, `index.html`, `app.js`.
   - Sentinel Python **497 passed** (461 + 36), PHP 13 passed. **Restart the viewer** to get the panel.
-- **SIM-OW-1, the owner chart spot-check: reviewed, NOT closed** (see §000 item 5). 3 Pass and 2 Unable to verify
-  (both stop exits, same-vendor limitation noted); the closing decision is pending with the owner.
-  - Sheet: `17_P6_SIM_OW_1_REVIEW_SHEET.md`. Five trades are prepared, with blank owner rows.
+- **SIM-OW-1, the owner chart spot-check: CLOSED 2026-10-15 with a documented limitation** (owner decision; `15_…`
+  §18.6; §000 item 5). 3 Pass and 2 Unable to verify; the two stop exits are corroborated by repeated CoinDCX data
+  only, not by an independent provider, and remain Unable to verify. **Closing it does not accept P6.**
+  - Sheet: `17_P6_SIM_OW_1_REVIEW_SHEET.md` (prepared before the review; its header still reads "pending"). The owner's
+    results are in the review records, not in the sheet.
   - Claude's data-level re-walk of the raw cache agrees on all five. It is not a chart observation.
 - **The results are provisional:** "development · provisional · not evidence".
   - The run has 45 SETUPs: 7 sr (6 trades) and 38 bo (32 trades). That is below lq-0.1 §5's 50-development-trade
     requirement, so under that rule both modules are inconclusive whatever the outcomes. **No promotion.**
 - **Mandatory gates before P7:**
-  - (1) the owner's SIM-OW-1 review and the P6 close;
-  - (2) the O-2 scratch measurement (`12_…` §18);
-  - (3) the full ST-3 / BT-3 independent module oracle.
+  - (1) the P6 close: the owner's overall acceptance of P6, still pending (SIM-OW-1 itself is closed, §18.6);
+  - (2) the O-2 scratch measurement (`12_…` §18): **measured 2026-10-15 on the home machine, pending owner review**
+    (`18_O2_SCRATCH_MEASUREMENT.md`). 0 of the 20 reach SETUP under either alternative reading, and the SETUP set is
+    unchanged. New, uncommitted: `research/o2_scratch.py`, `tests/test_sentinel_o2_scratch.py` (5 tests) and
+    `storage/bot-sentinel/research/o2_scratch/`. Its ledgers are gitignored; rebuild them with the doc's commands.
+  - (3) the full ST-3 / BT-3 independent module oracle: **run 2026-10-16 on the home machine, pending owner review**
+    (`19_ST3_BT3_MODULE_ORACLE.md`). The 45 SETUPs and all 40,412 decision classes agree. There are two named
+    discrepancies, D1 (a window's pass test applied after a C4 hold spans the window end; 10 sr candidates) and D2 (a
+    POI group re-ranked after seeding; 2 extra candidates). Neither changes a SETUP. New, uncommitted:
+    `research/oracle_st3/`, `tests/test_sentinel_oracle_st3.py` (29 tests) and
+    `storage/bot-sentinel/research/oracle_st3_bt3/`.
 - **Outstanding:**
   - the sweep-only (sr) and run-only (bo) baselines need their own spec (G-24);
   - module-parameter S rows (G-25);
@@ -170,7 +220,7 @@ Nothing here is a trade signal.
 | Observer definitions | `lq-0.2` → `lq-0.3` (Good Friday closed, `thin_market`) → `lq-0.4` (96-bar `sweep_failed` window, `sweep_unresolved`) → **`lq-0.5`** (1H/4H FVG/OB zone facts + `regime-0.2`). **Latest: `lq-0.5`** (update 2026-10-13, home machine). |
 | Snapshots (tracked in git) | See below. |
 | Replay review | lq-0.2 review: `08_…`, visual plus automated. lq-0.4 review: `09_…`, automated only. **lq-0.5 review: `10_…`, visual (headless-Chrome screenshots) plus independent re-derivation, by Claude under owner delegation.** |
-| Phase 2 | Architecture approved; P1 specs approved; **P2–P5 built**, sr-0.2 / bo-0.2 on eng-0.2 current. **P5 closed (owner sign-off 2026-10-15)** on run `p4_fbb36b5102a1`. **P6 `sim-0.1` built and run (`p6_682c7a465b785170`, 2026-10-15); not closed: SIM-OW-1 pending owner review** (§00). P7 not started. |
+| Phase 2 | Architecture approved; P1 specs approved; **P2–P5 built**, sr-0.2 / bo-0.2 on eng-0.2 current. **P5 closed (owner sign-off 2026-10-15)** on run `p4_fbb36b5102a1`. **P6 `sim-0.1` built and run (`p6_682c7a465b785170`, 2026-10-15). SIM-OW-1 closed 2026-10-15 with a documented limitation (`15_…` §18.6); P6 overall acceptance pending with the owner** (§00). P7 not started. |
 | **Phase 1 exit** | **PASS (owner-delegated, 2026-10-13)** — `10_OBSERVER_REPLAY_REVIEW_LQ05.md`. O-3 → `regime-0.2`; 1.6 → built. Re-open by saving a `minor`/`wrong` verdict in `viewer lq-0.5`. |
 | Tests | **497** Python tests pass on the office machine (2026-10-15 afternoon, ≈ 10 min): 373 + 75 P6 + 13 "nearby" + 36 P6 Trade Review. 13 PHP tests pass (`tests/Unit/Sentinel`, `tests/Unit/Console/DbPullSentinelProtectionTest.php`). |
 
@@ -232,7 +282,8 @@ Snapshots, all in `storage/bot-sentinel/observer/`:
   - **P5 authorised (owner, 2026-10-14) and built:** the read-only candidate overlay. Record: `12_…` §18. Closed
     2026-10-15.
   - **P6 authorised (owner, 2026-10-15; all G-1 … G-29 approved) and built:** `sim-0.1`, run `p6_682c7a465b785170`.
-    Record: `15_…` §17–§18. **Not closed:** SIM-OW-1 is pending owner review (`17_…`). **P7 and later are not
+    Record: `15_…` §17–§18. **SIM-OW-1 closed** (owner, 2026-10-15, documented same-vendor limitation; `15_…` §18.6). **P6 overall acceptance
+    is pending. P7 and later are not
     authorised.** O-2 and ST-3 / BT-3 are mandatory before P7.
 - **Credentials (still open):** `DB_PULL_REMOTE_DB_PASS` and four other secrets are in commit `cad0c9e` (`.env.bak-2026-08-05`) on private GitHub. A rotation plan was proposed but **not approved or executed**.
 
@@ -388,8 +439,10 @@ Next: Phase 2.1, the first-round candidate library (master plan §Phase 2).
 | `12_OPPORTUNITY_ENGINE_ARCHITECTURE.md` | Phase 2 design, approved (U1–U9 §11.2; amendments §14); P2 record §15; P3 record §16; P4 record §17; P5 record and close-out §18; **sr-0.2 / bo-0.2 §19; eng-0.2 §20** |
 | `13_MODULE_SWEEP_RECLAIM_SR_0_1.md` | Approved spec: `sweep_reclaim` sr-0.1 = lq-0.1 §1.9–2.7 restated as a module; decision record §17 (implemented in P4: `modules/sweep_reclaim/`) |
 | `14_MODULE_BREAKOUT_RETEST_BO_0_1.md` | Approved spec: `breakout_retest` bo-0.1 (continuation after a `run`); decision record §17 (implemented in P4: `modules/breakout_retest/`) |
-| `15_P6_SIMULATION_SPEC_SIM_0_1.md` | P6 `sim-0.1` spec, approved 2026-10-15; decision record §17; implementation record §18 |
+| `15_P6_SIMULATION_SPEC_SIM_0_1.md` | P6 `sim-0.1` spec, approved 2026-10-15; decision record §17; implementation record §18; SIM-OW-1 closure §18.6 |
 | `16_P6_READINESS_REVIEW.md` | P6 readiness review and go/no-go (GO after the owner's approval) |
-| `17_P6_SIM_OW_1_REVIEW_SHEET.md` | SIM-OW-1 chart spot-check sheet: five trades, pending owner review |
+| `17_P6_SIM_OW_1_REVIEW_SHEET.md` | SIM-OW-1 chart spot-check sheet: five trades, prepared before the review (the closure is in `15_…` §18.6) |
+| `18_O2_SCRATCH_MEASUREMENT.md` | O-2 pre-P7 scratch measurement (impact only; no rule change), pending owner review |
+| `19_ST3_BT3_MODULE_ORACLE.md` | ST-3 / BT-3 independent module oracle over development (D1, D2 found; SETUPs agree), pending owner review |
 | `OVERNIGHT_COMPLETION_REPORT.md` | 2026-10-13 overnight verification of the live/replay viewer (tests, browser runs, fixes) |
 | `todo.md` | The owner's own list |

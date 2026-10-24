@@ -847,10 +847,49 @@ reports 0 hits.
 
 ### 18.5 Not done or open
 
-- **SIM-OW-1, the owner's spot-check of ~5 trade records against the chart.** No P6 overlay exists in the viewer, by
-  scope.
+- ~~**SIM-OW-1, the owner's spot-check of ~5 trade records against the chart.**~~ **Closed 2026-10-15 with a
+  documented limitation; see §18.6.** (A viewer-only P6 Trade Review panel was added later for this check;
+  `11_LIVE_VIEWER.md` §11.)
 - **Before any number is quoted (G-27):** the O-2 scratch measurement and the ST-3 / BT-3 module oracle.
 - **The sweep-only and run-only baselines** need a separate spec (G-24).
 - **The module-parameter S rows and the P29 limit-entry row** are not in P6 (G-25).
 - **Before P8:** G-1 (`eng-0.3`) and the module-level UNEVALUABLE channel.
 - **`HANDOVER.md` and `todo.md` are not updated** by this record.
+
+### 18.6 SIM-OW-1 closure (owner decision, 2026-10-15)
+
+**Owner decision: SIM-OW-1 is closed as an owner-reviewed mechanics check, with a documented limitation.** This
+decision is not acceptance of P6 as a whole, and it does not authorise P7.
+
+**Basis:** the owner's review records plus Claude's read-only audit of them.
+
+| Trade | Module, exit | Latest owner result |
+|---|---|---|
+| `0231caf3e4addb45` | sr, time | **Pass** |
+| `77b7bf87dd0797ea` | sr, stop | **Unable to verify** |
+| `605d467449395610` | bo, target | **Pass** |
+| `2ba8090bdbdc7547` | bo, stop | **Unable to verify** |
+| `f43e31f631d68181` | bo, time | **Pass** |
+
+- **Totals:** 3 Pass, 2 Unable to verify, 0 Discrepancy, 0 Missing. All five trades have saved review records.
+- **History:** 8 append-only files in `storage/bot-sentinel/p6-reviews/p6_682c7a465b785170/`. Every file names run
+  `p6_682c7a465b785170` and plan hash `682c7a465b785170`. The files are preserved as written: none is edited,
+  deleted or superseded by this closure.
+- **Integrity at closure:** the P6 run files and the 129 frozen P4/P5 files (134 files in all) are byte-identical to
+  their recorded hashes.
+
+**Documented limitation: the two stop exits.**
+- Both stop-exit records (`77b7bf87`, `2ba8090b`) state that they were checked against CoinDCX's 1M historical chart,
+  that the entry and stop-touch sequence corroborate the P6 record, and that re-fetched CoinDCX candles agree.
+- That is **same-vendor corroboration from repeated CoinDCX data**. They were **not** verified independently against a
+  different market-data provider, and none was available.
+- **Both results stay "Unable to verify".** This closure does not convert them to Pass.
+
+**What this closure does not establish:**
+- It does not prove that either strategy is profitable.
+- It does not independently validate the underlying market feed.
+- It does not accept P6. P6's overall acceptance is a separate owner decision, still pending.
+
+**Still mandatory before P7:** the O-2 scratch measurement (`12_…` §18) and the full ST-3 / BT-3 independent module
+oracle. The other open items in §18.5 are unchanged. The P6 results keep the label "development · provisional · not
+evidence" (G-27).

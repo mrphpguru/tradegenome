@@ -796,3 +796,42 @@ class SweepReclaim04(SweepReclaim03):
 
     def _poi_groups(self, ctx, params, since):
         return poi_groups_at_seed(ctx, params, since, self.ranger)
+
+
+# ---- sr-0.5 (13_… §21): sr-0.4 with the stage-3 EMA condition PENDING until the window's first 15M entry closes ----
+
+MANIFEST_05 = replace(MANIFEST, version="sr-0.5",
+                      reason_codes=MANIFEST.reason_codes + (ReasonCode(code("STAGE3_PENDING"), "WAIT"),))
+
+
+class SweepReclaim05(SweepReclaim04):
+    """sr-0.5: sr-0.4 plus the approved pending-condition semantics (26_… §5; CTO 2026-10-17), nothing else.
+
+    - The stage-3 EMA condition is PENDING while no entry of the stage-3 window has closed, then MET or UNMET; it never
+      returns to PENDING. A pending condition is neither met nor failed: the step reports (met, declared, 1), which
+      eng-0.3's rank key 4 reads.
+    - `sr.STAGE3_PENDING` (WAIT) takes `sr.EMA_AGAINST`'s place in the §5.2 order. It is reported only when no earlier
+      code applies, so `sr.EMA_AGAINST` always means an evaluated failure. Under a C4 hold the engine still reports
+      `sr.CONFLICT_CONTEXT`.
+    - The `sr.stage3` evidence item records `ema_state` (pending | met | unmet); record-only.
+    - Window expiry (§19.1 / §20.1), stage 4 (no pending state there) and every other rule are sr-0.4's.
+    """
+    manifest = MANIFEST_05
+
+    def _stage3(self, cand, ctx, c: Context, params, counter) -> Step:
+        st = super()._stage3(cand, ctx, c, params, counter)
+        m15 = ctx.entries("15M")
+        pending = cm.bisect_left(m15, c.confirmed, key=lambda e: e.closes_at) >= len(m15)
+        evidence = tuple(self._with_ema_state(e, pending) for e in st.evidence)
+        if not pending or st.kind != "stay":
+            return replace(st, evidence=evidence)
+        reason = code("STAGE3_PENDING") if st.reason == code("EMA_AGAINST") else st.reason
+        met, declared = st.conditions
+        return replace(st, reason=reason, evidence=evidence, conditions=(met, declared, 1))
+
+    @staticmethod
+    def _with_ema_state(e: Evidence, pending: bool) -> Evidence:
+        if e.code != code("stage3"):
+            return e
+        state = "pending" if pending else ("met" if e.polarity == "for" else "unmet")
+        return replace(e, inputs={**e.inputs, "ema_state": state})

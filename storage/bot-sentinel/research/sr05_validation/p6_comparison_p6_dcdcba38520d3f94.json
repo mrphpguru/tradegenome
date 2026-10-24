@@ -1,0 +1,113 @@
+{
+ "code_sha256": "8803f4616cd1318066a036ecbe61481adc896448ced08899ba2418f239e0c6aa",
+ "diagnostics": {
+  "id_aware_prediction": {
+   "expected_delta": {
+    "bo.RUN_UNDECIDED": 48,
+    "sr.EMA_AGAINST": -246,
+    "sr.NO_DISPLACEMENT": -3,
+    "sr.STAGE3_PENDING": 249,
+    "sr.TAKE_UNDECIDED": -48
+   },
+   "matches": true,
+   "note": "not an acceptance criterion",
+   "observed_delta": {
+    "bo.RUN_UNDECIDED": 48,
+    "sr.EMA_AGAINST": -246,
+    "sr.NO_DISPLACEMENT": -3,
+    "sr.STAGE3_PENDING": 249,
+    "sr.TAKE_UNDECIDED": -48
+   }
+  }
+ },
+ "failed": [
+  "AC-13 first_reason delta"
+ ],
+ "new_p6": "p6_dcdcba38520d3f94",
+ "passed": false,
+ "preregistered_p6_sha256": "f476a537bf85905160dac2cf11cdef9ad63bc081557befc2f5ae59b1de0df212",
+ "results": {
+  "AC-13 SIM-OR-1": {
+   "detail": {
+    "compared": 641,
+    "compared_per_variant": {
+     "S:max_hold_240": 128,
+     "S:max_hold_90": 129,
+     "S:no_limits": 128,
+     "S:trade_through_0.10": 128,
+     "base": 128
+    },
+    "failures": [],
+    "passed": true
+   },
+   "pass": true
+  },
+  "AC-13 authoritative P6 untouched": {
+   "detail": {
+    "run": "p6_682c7a465b785170"
+   },
+   "pass": true
+  },
+  "AC-13 first_reason delta": {
+   "detail": {
+    "delta": {
+     "bo.RUN_UNDECIDED": 48,
+     "sr.EMA_AGAINST": -246,
+     "sr.NO_DISPLACEMENT": -3,
+     "sr.STAGE3_PENDING": 249,
+     "sr.TAKE_UNDECIDED": -48
+    },
+    "expected": {
+     "sr.EMA_AGAINST": -246,
+     "sr.NO_DISPLACEMENT": -3,
+     "sr.STAGE3_PENDING": 249
+    }
+   },
+   "pass": false
+  },
+  "AC-13 metrics.json otherwise identical": {
+   "detail": {
+    "top_level_keys_differing": []
+   },
+   "pass": true
+  },
+  "AC-13 sim.jsonl": {
+   "detail": {
+    "differ": [],
+    "only_base": [],
+    "only_new": [],
+    "records": [
+     641,
+     641
+    ]
+   },
+   "pass": true
+  },
+  "P6 run integrity": {
+   "detail": {
+    "engine": "eng-0.3",
+    "ledger_run": "p4_7ac915c02603",
+    "plan_hash": "dcdcba38520d3f94",
+    "vocabulary_guard_passed": true
+   },
+   "pass": true
+  }
+ },
+ "sim_or_1": {
+  "code_sha256": "7a2a1014a5275266bead4c4ced3f87eefef6d988bd6daa4772003df32e35ba85",
+  "compared": 641,
+  "compared_per_variant": {
+   "S:max_hold_240": 128,
+   "S:max_hold_90": 129,
+   "S:no_limits": 128,
+   "S:trade_through_0.10": 128,
+   "base": 128
+  },
+  "failures": [],
+  "ledger_sha256": "50e6cb754bafdb3249586fa54b467b076e75115deff9b2ab91fb529e9736df12",
+  "passed": true,
+  "plan_hash": "dcdcba38520d3f94",
+  "profile": "sr-0.5",
+  "run": "p6_dcdcba38520d3f94"
+ }
+}

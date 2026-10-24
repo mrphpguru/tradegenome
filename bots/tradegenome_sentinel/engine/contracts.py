@@ -136,7 +136,8 @@ class Step:
     evidence: tuple[Evidence, ...] = ()
     levels: Levels | None = None
     watch: tuple[WatchItem, ...] = ()
-    conditions: tuple[int, int] | None = None  # matched / declared conditions of the current phase (rank key 4)
+    # matched / declared conditions of the current phase (rank key 4); eng-0.3 also accepts (met, declared, pending)
+    conditions: tuple[int, int] | tuple[int, int, int] | None = None
 
 
 @dataclass(frozen=True)

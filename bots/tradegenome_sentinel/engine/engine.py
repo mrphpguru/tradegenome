@@ -30,10 +30,13 @@ from bots.tradegenome_sentinel.engine.contracts import (
     Levels, ModuleManifest,
     Seed, Step, StrategyModule, TransitionView, default_params, params_hash)
 from bots.tradegenome_sentinel.engine.ledger import Ledger, jsonable
-from bots.tradegenome_sentinel.engine.rank import rank_key, rank_view
+from bots.tradegenome_sentinel.engine.rank import rank_key, rank_key_03, rank_view, rank_view_03
 from bots.tradegenome_sentinel.engine.risk import RiskView, risk_view
 
 ENGINE_VERSION = "eng-0.2"  # eng-0.1 → 0.2: a held candidate's stay reports the conflict code (C4; §20)
+# eng-0.3 (§23): rank key 4 counts a pending condition as neither met nor failed. Only module sets that ask for it run
+# under it; the default stays eng-0.2, so every earlier run replays unchanged.
+RANKERS = {"eng-0.2": (rank_key, rank_view), "eng-0.3": (rank_key_03, rank_view_03)}
 MINUTE = timedelta(minutes=1)
 LIFETIME_CODE = "ENGINE.LIFETIME"
 
@@ -116,7 +119,10 @@ class _Instant:
 
 class Engine:
     def __init__(self, instrument_id: str, calendar, costs, policy, decision_delay: timedelta,
-                 slippage_per_fill: Decimal, ledger: Ledger, context_versions: Mapping[str, Any]) -> None:
+                 slippage_per_fill: Decimal, ledger: Ledger, context_versions: Mapping[str, Any],
+                 version: str = ENGINE_VERSION) -> None:
+        self.version = version
+        self._rank_key, self._rank_view = RANKERS[version]
         self.instrument_id, self.calendar, self.costs, self.policy = instrument_id, calendar, costs, policy
         self.decision_delay, self.slippage = decision_delay, slippage_per_fill
         self.ledger = ledger
@@ -158,7 +164,7 @@ class Engine:
 
     @property
     def versions(self) -> dict[str, Any]:
-        return {"engine": ENGINE_VERSION, "instrument": self.instrument_id, "calendar": self.calendar.version,
+        return {"engine": self.version, "instrument": self.instrument_id, "calendar": self.calendar.version,
                 "cost_model": self.costs.version, "risk_policy": self.policy.version,
                 "slippage_per_fill": str(self.slippage), "context": self._context_versions,
                 "modules": {f"{r.module.manifest.module_id}@{r.module.manifest.version}": r.params_hash
@@ -361,7 +367,7 @@ class Engine:
             for c in open_:
                 if c.levels is not None and c.direction in (LONG, SHORT) and c.state in (AWAITING, ACTIONABLE):
                     risks[c.id] = self._risk(c.direction, c.levels, ctx)
-        ranked = sorted(open_, key=lambda c: rank_key(c, risks.get(c.id)))
+        ranked = sorted(open_, key=lambda c: self._rank_key(c, risks.get(c.id)))
         conflicts = self._conflicts(open_)
         clusters = self._clusters(open_)
         reasons: list[str] = []
@@ -386,7 +392,7 @@ class Engine:
                 decision, reasons = "WAIT", [best.last_reason] + u_reasons
         a = Assessment(self.instrument_id, t, t + self.decision_delay, decision, tuple(r for r in reasons if r),
                        None if best is None else best.id, tuple(c.id for c in ranked),
-                       tuple(rank_view(c, risks.get(c.id)) for c in ranked), risks, tuple(conflicts),
+                       tuple(self._rank_view(c, risks.get(c.id)) for c in ranked), risks, tuple(conflicts),
                        tuple(clusters), u, tuple(inst.closed), inst.defects, self.versions)
         self.ledger.write("assessment", jsonable(a))
         return a

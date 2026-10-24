@@ -1324,3 +1324,26 @@ against `p4_5578c0e3c26b` over all 40,412 instants:
   - Integration: the replay module set `0.4` and the P6 plan profile `sr-0.4`; neither is the default.
   - `engine/`, `context/`, `instrument/`, bo-0.2 and the pinned eng-0.2 are unchanged.
 - **Validation:** `22_PRE_P7_GATE_RECORDS.md` §6.4. sr-0.4 is **not** authoritative; S-10 is open.
+
+---
+
+## 23 · `eng-0.3` (CTO approval 2026-10-17; accepted with sr-0.5 2026-10-18; not the default): three-valued conditions in rank key 4
+
+- **Why.** A pending condition (nothing to judge yet) is neither met nor failed (`26_PENDING_CONDITIONS_SPEC_DRAFT.md`
+  §5.3, option D).
+- **Contract.** A step may report `conditions = (met, declared, pending)`, with `0 ≤ met`, `0 ≤ pending` and
+  `met + pending ≤ declared`; `(met, declared)` means `pending = 0`. Validation lives in `engine/lifecycle.py`.
+- **Rank key 4.** It becomes `(−met/declared, +failed/declared)` as exact fractions, with
+  `failed = declared − met − pending`, and `(0, 0)` when there are no declared conditions. Keys 1–3 and 5 are unchanged.
+  - With `pending = 0` and `declared > 0`, this orders exactly as eng-0.2.
+  - One difference holds even with nothing pending, as the spec defines it: a candidate with no declared conditions
+    ties with "0 of d" under eng-0.2, but ranks above it under eng-0.3, because "0 of d" has `d` failed conditions.
+- **Display.** `rank_view` shows "m of d" and appends ", p pending" when `p > 0`.
+- **Coexistence.**
+  - `Engine(..., version)` selects the ranker; the default is **eng-0.2**.
+  - Only the replay module set `0.5` runs on eng-0.3. Every earlier module set and run replays unchanged under
+    eng-0.2 (`22_…` §6; `sr05_validation` AC-2).
+- **Core edit and re-pin.** This is the second approved core edit since the P3 freeze, after eng-0.2. It touches
+  `engine/engine.py`, `engine/rank.py`, `engine/lifecycle.py` and `engine/contracts.py` (type annotation only). The
+  four files are pinned byte for byte in `tests/test_sentinel_modules_p4.py`. Every other core file must still equal
+  the freeze.

@@ -1,7 +1,15 @@
 # 17 · P6 SIM-OW-1 review sheet — owner chart spot-check of `p6_682c7a465b785170`
 
-Prepared 2026-10-15 (office) by Claude for the owner's review. **Status: pending owner review.** This sheet does not
-record owner acceptance. P6 is not closed. P7 is not started.
+Prepared 2026-10-15 (office) by Claude for the owner's review.
+
+**Status: SIM-OW-1 CLOSED** by owner decision, 2026-10-15, with a documented limitation. The record is
+`15_P6_SIMULATION_SPEC_SIM_0_1.md` §18.6.
+- **Results:** 3 Pass; 2 Unable to verify; 0 Discrepancy; 0 Missing.
+- **The two stop exits** are corroborated by CoinDCX data, but independent market-data confirmation was unavailable.
+  Both remain Unable to verify.
+- **Closing SIM-OW-1 does not accept P6 as a whole** and does not authorise P7.
+- The owner's results live in the append-only review records
+  (`storage/bot-sentinel/p6-reviews/p6_682c7a465b785170/`). The owner rows below are left as prepared.
 
 | Item | Value |
 |---|---|

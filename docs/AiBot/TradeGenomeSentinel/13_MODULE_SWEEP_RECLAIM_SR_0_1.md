@@ -1001,3 +1001,49 @@ their code and their runs are unchanged.
 record-only; bo-0.2 and eng-0.2 are unchanged.
 
 **§20.5 Validation.** Recorded in `22_…` §6 and `storage/bot-sentinel/research/sr04_validation/`.
+
+---
+
+## 21 · `sr-0.5` (specification approved 2026-10-17; implemented 2026-10-17; accepted by the CTO 2026-10-18, not authoritative): pending stage-3 EMA condition, on eng-0.3
+
+`sr-0.5` is `sr-0.4` (§20) with the approved pending-condition semantics (`26_PENDING_CONDITIONS_SPEC_DRAFT.md` §5).
+It runs on `eng-0.3` (`12_…` §23). This is a **new definition**: sr-0.1 … sr-0.4 have no defined reason before the
+first stage-3 window entry (§20.3), and their records stay as they are. Code: `SweepReclaim05` in
+`modules/sweep_reclaim/module.py`. **Not authoritative**: `p4_fbb36b5102a1` (sr-0.2) remains authoritative until
+the CTO approves an authority switch (`27_…` option C). The acceptance record is
+`storage/bot-sentinel/research/sr05_validation/acceptance_sr05.json` (`22_…` §7.7); it sets no effective date,
+which belongs to the authority decision.
+
+**§21.1 Condition states (stage 3).**
+- **PENDING:** no entry of the stage-3 window (§5.3) has closed by `t`. The EMA condition has nothing to judge, so it
+  is neither met nor failed.
+- **MET / UNMET:** the latest closed window entry closes on / not on the setup side of EMA5(15M).
+- **Transitions:**
+  - PENDING → MET or UNMET when the window's first entry closes; once only, never back.
+  - MET ↔ UNMET may alternate at each later window entry.
+  - Window expiry is §19.1, unchanged.
+- **Scope.** Only the EMA condition can be PENDING. Every other stage-3 condition, and every stage-4 and stage-5
+  condition, is evaluable from the first instant, unchanged.
+  - The countertrend 15M break, the sweep-confluence check and the target are all evaluable from the first instant.
+  - Stage 4's break is searched from the context start, so `sr.NO_5M_BREAK` before the first stage-4 window entry is
+    an evaluated result (PO-4).
+
+**§21.2 Reason precedence (stage 3).**
+- **Order:**
+  1. `COUNTERTREND_NEEDS_SWEEP`
+  2. `NO_TARGET`
+  3. **EMA slot:** `STAGE3_PENDING` if PENDING, `EMA_AGAINST` if UNMET
+  4. `COUNTERTREND_NEEDS_15M_BREAK`
+- **Reporting.** The first applicable code is reported (PO-1b).
+- **The new code.** `sr.STAGE3_PENDING` is kind **WAIT**. `sr.EMA_AGAINST` is never reported while EMA is PENDING.
+- **C4 hold.** Under a hold the reason is `sr.CONFLICT_CONTEXT` (engine C4, unchanged); the pending count is kept.
+- **Evidence.** The `sr.stage3` item records `ema_state: pending | met | unmet` (record-only).
+
+**§21.3 Condition count.** While EMA is PENDING the stage-3 step reports `(met, declared, 1)` with
+`met = declared − blockers`. EMA is not counted as met. Otherwise it reports `(met, declared)` as before.
+
+**§21.4 Unchanged.** Every other sr-0.4 rule, parameter, phase and code, including §20.1 (D1) and §20.2 (D2 option
+(b)). Cross-phase ranking is unchanged (PO-5 is a separate decision).
+
+**§21.5 Validation.** Pre-registered acceptance contract `26_…` §6 (AC-1 … AC-19), in
+`storage/bot-sentinel/research/sr05_validation/`.

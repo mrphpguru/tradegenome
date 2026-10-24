@@ -1,6 +1,6 @@
 # 26 · Pending conditions: round-2 analysis and draft specification (PO-1 … PO-5)
 
-> **Status: DRAFT FOR CTO APPROVAL, 2026-10-17. Analysis only; nothing is implemented.**
+> **Status: DRAFT FOR CTO APPROVAL, 2026-10-17. Analysis only; nothing is implemented.** *(Later: approved in principle and implemented as sr-0.5 / eng-0.3; the acceptance record is `22_…` §7. AC-7, AC-9 and AC-13 fail as written, for the candidate-id tie-break effect recorded there. On 2026-10-18 the CTO approved the post-run amendment AC-7A / AC-9A / AC-13A and accepted sr-0.5 / eng-0.3; the §6 criteria below stay as pre-registered. Authority is unchanged.)*
 > - No module, engine, oracle, run, database, viewer or frozen artifact is changed.
 > - The 265 candidate-instants stay **UNEVALUABLE** in every record.
 > - `p4_fbb36b5102a1` (sr-0.2) stays authoritative, and **S-10 stays open**.

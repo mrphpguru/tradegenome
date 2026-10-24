@@ -1,7 +1,7 @@
 """P4 replay driver (12_OPPORTUNITY_ENGINE_ARCHITECTURE.md §7.1, §10 P4, §13): `sweep_reclaim` sr-0.1 and
 `breakout_retest` bo-0.1 through one engine over the lq-0.5 snapshot and the gated 1M cache. Files only.
 
-    python -m bots.tradegenome_sentinel.research.replay [--from ISO] [--to ISO] [--out DIR] [--modules 0.2|0.1|0.3|0.4]
+    python -m bots.tradegenome_sentinel.research.replay [--from ISO] [--to ISO] [--out DIR] [--modules 0.2|0.1|0.3|0.4|0.5]
 
 The clock is every open-market session 3M close in (from, to]: the closes of 3M session entries, minus the closed
 instants (`SessionCalendar.closed`), so a closure's boundary close (17:00 New York) is never evaluated and the first
@@ -31,7 +31,7 @@ from bots.tradegenome_sentinel.engine.ledger import Ledger, dumps
 from bots.tradegenome_sentinel.instrument import coindcx_xau as cx
 from bots.tradegenome_sentinel.modules.breakout_retest.module import BreakoutRetest, BreakoutRetest02
 from bots.tradegenome_sentinel.modules.sweep_reclaim.module import (SweepReclaim, SweepReclaim02, SweepReclaim03,
-                                                                SweepReclaim04)
+                                                                SweepReclaim04, SweepReclaim05)
 from bots.tradegenome_sentinel.research.replay_context import ReplayHistory
 
 REPO = Path(__file__).resolve().parents[3]
@@ -45,7 +45,9 @@ DEVELOPMENT = PERIODS["development"]
 # dealing range to the specified current structure references (12_… §19). Rules are identical.
 MODULE_SETS = {"0.1": (SweepReclaim, BreakoutRetest), "0.2": (SweepReclaim02, BreakoutRetest02),
                "0.3": (SweepReclaim03, BreakoutRetest02),  # 0.3: sr-0.3 (13_… §19); not the default
-               "0.4": (SweepReclaim04, BreakoutRetest02)}  # 0.4: sr-0.4 (13_… §20); not the default, S-10 open
+               "0.4": (SweepReclaim04, BreakoutRetest02),  # 0.4: sr-0.4 (13_… §20); not the default, S-10 open
+               "0.5": (SweepReclaim05, BreakoutRetest02)}  # 0.5: sr-0.5 (13_… §21) on eng-0.3; not the default
+ENGINE_FOR = {"0.5": "eng-0.3"}  # 12_… §23; every other set runs on eng-0.2 (ENGINE_VERSION)
 LATEST = "0.2"
 
 
@@ -60,9 +62,9 @@ def history(market: cx.CoinDcxXau, snapshot_path: Path = SNAPSHOT) -> ReplayHist
     return ReplayHistory(series, m1, snapshot_mod.load(snapshot_path), PROVIDERS)
 
 
-def engine(market: cx.CoinDcxXau, hist, ledger: Ledger, mods=None) -> Engine:
+def engine(market: cx.CoinDcxXau, hist, ledger: Ledger, mods=None, version: str = ENGINE_VERSION) -> Engine:
     e = Engine(market.spec.instrument_id, market.calendar, market.costs, market.risk_policy, cx.DECISION_DELAY,
-               SLIPPAGE_PER_FILL, ledger, hist.versions)
+               SLIPPAGE_PER_FILL, ledger, hist.versions, version)
     for m in mods if mods is not None else modules():
         e.register(m)
     return e
@@ -81,12 +83,12 @@ def instants(hist, calendar, start: datetime, end: datetime):
 
 
 def run(start: datetime, end: datetime, ledger_path: Path | None, hist=None, market=None, mods=None,
-        progress=None) -> dict:
+        progress=None, engine_version: str = ENGINE_VERSION) -> dict:
     market = market or cx.CoinDcxXau()
     hist = hist or history(market)
     mods = mods if mods is not None else modules()
     ledger = Ledger(ledger_path)
-    e = engine(market, hist, ledger, mods)
+    e = engine(market, hist, ledger, mods, engine_version)
     decisions, reasons, module_u = Counter(), Counter(), Counter()
     u_instants = 0
     n = 0
@@ -167,8 +169,8 @@ def mutual_exclusion(cands) -> dict:
     return {"shared_anchors": len(shared), "both_past_phase_1": both}
 
 
-def run_dir(start: datetime, end: datetime, hist, mods=None) -> Path:
-    body = json.dumps([ENGINE_VERSION, start.isoformat(), end.isoformat(), dict(hist.versions),
+def run_dir(start: datetime, end: datetime, hist, mods=None, engine_version: str = ENGINE_VERSION) -> Path:
+    body = json.dumps([engine_version, start.isoformat(), end.isoformat(), dict(hist.versions),
                        [f"{m.manifest.module_id}@{m.manifest.version}" for m in (mods or modules())]], sort_keys=True)
     return OUT / f"p4_{hashlib.sha256(body.encode()).hexdigest()[:12]}"
 
@@ -186,10 +188,12 @@ def main(argv=None) -> int:
     print("loading the gated cache, series and lq-0.5 snapshot ...", flush=True)
     hist = history(market)
     mods = modules(args.modules)
-    out = Path(args.out) if args.out else run_dir(start, end, hist, mods)
+    version = ENGINE_FOR.get(args.modules, ENGINE_VERSION)
+    out = Path(args.out) if args.out else run_dir(start, end, hist, mods, version)
     out.mkdir(parents=True, exist_ok=True)
     began = time.time()
-    summary = run(start, end, out / "ledger.jsonl", hist, market, mods, progress=lambda s: print(s, flush=True))
+    summary = run(start, end, out / "ledger.jsonl", hist, market, mods, progress=lambda s: print(s, flush=True),
+                  engine_version=version)
     summary["seconds"] = round(time.time() - began)
     ledger_bytes = (out / "ledger.jsonl").read_bytes()
     summary["ledger_sha256"] = hashlib.sha256(ledger_bytes).hexdigest()

@@ -465,3 +465,60 @@ These are pre-existing test fragilities in files outside the group. Fixing them 
    - or approve a separate fix of those two tests (outside the Phase 1 group).
 3. Approve or reject staging and committing the §11.2 candidate.
 4. Sign the Phase 1 closure record. **Phase 1 is not closed until that signature.**
+
+---
+
+## 13 · Phase 1 commit outcome (2026-10-18, CTO-approved for the exact 25-path manifest)
+
+This section was written **after** the commit, so it is not part of commit `77c707ec` and is left uncommitted.
+
+### 13.1 Pre-commit verification (all passed)
+
+| Check | Result |
+|---|---|
+| `HEAD` before | `cf2cda31247b9df28d1cd59ccfd4bd1b28b9a5d3` |
+| Shared index | 47 staged sr-0.5 paths; `sha256(git diff --cached --raw)` = `f7386b40e119f908941c69f5666211e7b05f0a0f0abedeeb69140a73045f8ea7`; `.git/index` sha256 `ccd0c570…1bea`, mtime 09:47:37 IST |
+| Working-tree blobs of the 25 paths | all equal the reviewed manifest hashes (0 mismatches); none overlaps the staged set |
+| Candidate tree, rebuilt in a fresh temporary index | `36b50e6e61f3dd6b85622f5c5a3861a7f47d8c9d`, **identical** to the reviewed tree (§11); exactly the 25 manifest paths against `HEAD` (18 added, 7 modified, no mode change) |
+| `0019` sha256 | `b433d83c1b0f67cf51632e762eb960cf8c3511e245f000188767d6e45f108334` (unchanged) |
+| Artifact | 53,049,589 bytes, sha256 `84e685657599f1c37b9e8b02414584eec07a631edf6db23d47803488161a060f`; untracked and absent from the tree |
+| Frozen files in git | lq-0.5 snapshot, `reports/` (14), `reviews/` (122), P4 `p4_fbb36b5102a1` / `p4_e09d8d6df46b`, P6 `p6_682c7a465b785170` / `p6_883c21c611a56be9`, oracles `oracle_st3_bt3`, `_sr03`, `_sr04`, `sr03_validation` (10), `sr04_validation` (8): **0 changed, 0 untracked** |
+| Phase 1 suites + E-2 on a fresh export of `36b50e6e` | **164 passed, 1 skipped** (1D), as reviewed |
+| PHP `SentinelSchemaPlanTest` | **10 passed** (75 assertions); DDL folder and test byte-identical to the tree |
+
+### 13.2 Commit
+
+| Item | Value |
+|---|---|
+| Commit | `77c707ecc992630238aea6e8c45f52c5e9c528c2` |
+| Parent | `cf2cda31247b9df28d1cd59ccfd4bd1b28b9a5d3` |
+| Tree | `36b50e6e61f3dd6b85622f5c5a3861a7f47d8c9d` |
+| Paths | **25** (the §11.2 manifest exactly) |
+| Method | `commit-tree` from the temporary index, then `update-ref HEAD <new> <old>`; then only the 25 paths synced in the shared index with `update-index --cacheinfo` |
+| Push / deploy | **none** |
+
+### 13.3 Post-commit verification
+
+| Check | Result |
+|---|---|
+| Staged set | the same 47 sr-0.5 paths; `sha256(git diff --cached --raw)` = `f7386b40…8ea7`, **unchanged**. (`.git/index` bytes changed only by the 25 synced entries.) |
+| Phase 1 files left uncommitted | **none** (`git status` on the 25 paths is clean); only this §13 edit of doc 29 |
+| Full Sentinel suite on the committed tree (export) | **706 passed, 2 failed, 50 skipped** (21 min) — identical to §11.5. The 2 failures are exactly the documented, pre-existing ones: `dealing_range_02` parity (`assert 1168 > 2500`, git-ignored ledger) and `fact_identity` (old lq-0.2 snapshot by mtime, the 6 documented colliding ids). Not modified, per the CTO. |
+| Database | not touched (no migration, no load) |
+
+### 13.4 Phase 1 closure record
+
+| ID | Status |
+|---|---|
+| P1-B1, B2, B4 | resolved by the CTO (§6) |
+| P1-B3 | Gate 7B record §9; Gate 7A undocumented |
+| P1-B5 | done (doc 23 §8.1, doc 24 §G.1) |
+| P1-B6 | **committed** `77c707ec`; artifact out of git, hash and reproducibility recorded |
+| P1-B7 | handover done; parallel session's staged set intact |
+| E-1, E-2 | pass (§7, §10) |
+| Known exceptions | two environment-dependent tests outside the group (§11.5), accepted as documented |
+| Deferred | 1D (T-8/T-10 1D parts, T-11) |
+
+**All checks passed.** Phase 1 is ready for closure; it is **closed on the CTO's signature** below.
+
+CTO signature: CTO (approved, CTO directive "Phase 2B, Slice 0 and Slice 1") Date: 2026-10-18

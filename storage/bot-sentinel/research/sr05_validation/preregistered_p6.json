@@ -1,0 +1,27 @@
+{
+ "authoritative_p6": "p6_682c7a465b785170",
+ "authoritative_p6_manifest_sha256": "48deb1835ee606f362212a13e1c54c98f056bf4834bf8734f91214b0a9c113cb",
+ "base_p6": "p6_e5e1c392e3445fcb",
+ "base_p6_manifest_sha256": "ecf22fe2d6c26e1f5da5b2cc877c94e97d8ddb3f8bb17c456fd51233b7e5893e",
+ "expected": {
+  "SIM-OR-1": "0 failures",
+  "authoritative P6 run": "untouched",
+  "decision_instants_from_p4_summary.first_reason delta": {
+   "sr.EMA_AGAINST": -246,
+   "sr.NO_DISPLACEMENT": -3,
+   "sr.STAGE3_PENDING": 249
+  },
+  "metrics.json": "identical to p6_e5e1c392e3445fcb except decision_instants_from_p4_summary.first_reason",
+  "sim.jsonl": "identical to p6_e5e1c392e3445fcb by natural key, 641 records"
+ },
+ "id_aware_prediction (diagnostic, not a criterion)": {
+  "decision_instants_from_p4_summary.first_reason delta": {
+   "bo.RUN_UNDECIDED": 48,
+   "sr.EMA_AGAINST": -246,
+   "sr.NO_DISPLACEMENT": -3,
+   "sr.STAGE3_PENDING": 249,
+   "sr.TAKE_UNDECIDED": -48
+  }
+ },
+ "status": "pre-registered before the sr-0.5 P6 run exists; never edited"
+}

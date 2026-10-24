@@ -32,6 +32,12 @@ PROFILES = {"sr-0.2": {"ledger_run": LEDGER_RUN, "ledger_sha256": LEDGER_SHA256,
             "sr-0.4": {"ledger_run": "p4_960ed0f706a1",
                        "ledger_sha256": "8620654f22239becc030c330014a15529c6444296d56b7d63bd7e9d078fa597b",
                        "modules": {"sweep_reclaim@sr-0.4": "e0058178aa557cbf",
+                                   "breakout_retest@bo-0.2": "a3a5f0c1973dbcf1"}},
+            # sr-0.5 on eng-0.3 (13_… §21, 12_… §23; acceptance in sr05_validation); not authoritative, not the default
+            "sr-0.5": {"ledger_run": "p4_7ac915c02603",
+                       "ledger_sha256": "50e6cb754bafdb3249586fa54b467b076e75115deff9b2ab91fb529e9736df12",
+                       "engine": "eng-0.3",
+                       "modules": {"sweep_reclaim@sr-0.5": "487932def4df119b",
                                    "breakout_retest@bo-0.2": "a3a5f0c1973dbcf1"}}}
 DATASET_ID, PERIODS_ID = "0c6c9a4616ea", "ef5d6df58cda"
 SLIPPAGE_ROWS = (Decimal("0.00"), Decimal("0.10"), Decimal("0.25"), Decimal("0.50"))  # lq-0.1 P33
@@ -76,7 +82,7 @@ def build(*, summary: dict, gated_identity: dict, tzdata: str, period: tuple, ca
         "status": STATUS,
         "inputs": {
             "ledger_run": p["ledger_run"], "ledger_sha256": p["ledger_sha256"],
-            "summary_identity": summary_identity(summary), "engine": ENGINE, "modules": p["modules"],
+            "summary_identity": summary_identity(summary), "engine": p.get("engine", ENGINE), "modules": p["modules"],
             "snapshot": SNAPSHOT.relative_to(REPO).as_posix(), "facts_sha256": snapshot_facts_sha256,
             "dataset_id": DATASET_ID, "periods_id": PERIODS_ID, "gated_cache_identity": gated_identity,
             "tzdata": tzdata, "calendar": calendar_version,

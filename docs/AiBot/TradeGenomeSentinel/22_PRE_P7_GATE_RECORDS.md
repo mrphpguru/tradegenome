@@ -248,3 +248,154 @@ hash as before.
 - **Re-simulation.** The P6 run re-simulated into a scratch directory is byte-identical to `p6_e5e1c392e3445fcb`
   (plan, sim, metrics and manifest).
 - **Still open.** S-10 (sr-0.2 stays authoritative), PO-1 … PO-3, the 265 UNEVALUABLE, and the viewer's default run.
+
+---
+
+## 7 · sr-0.5 / eng-0.3 implementation and acceptance (2026-10-17/18; uncommitted, not authoritative)
+
+**Status.**
+- **Implemented and run against the pre-registered contract** (`26_…` §6). **AC-7, AC-9 and AC-13 fail as written.**
+  The cause is identified (§7.3) and was predicted before the run. Every other criterion passes.
+- **Accepted by the CTO, 2026-10-18** (§7.7), with the post-run amendment AC-7A / AC-9A / AC-13A approved.
+- **Authority is unchanged:** `p4_fbb36b5102a1` / `p6_682c7a465b785170` (sr-0.2). A switch needs a separate decision.
+
+§7.3 – §7.6 are kept as written when reported; §7.7 records the decision.
+
+### 7.1 What was built
+- **Module.** `SweepReclaim05` (13_… §21): the EMA condition is PENDING until the first stage-3 window entry closes;
+  `sr.STAGE3_PENDING` is a WAIT code in the EMA slot; `ema_state` is record-only evidence.
+- **Engine.** `eng-0.3` (12_… §23): three-valued conditions in rank key 4, selected per engine instance. The default
+  stays eng-0.2. Four core files are re-pinned in the freeze test.
+- **Integration (not the defaults).** The replay module set `0.5` runs on eng-0.3; the P6 profile `sr-0.5` carries
+  `engine: eng-0.3`; the viewer lists eng-0.3 / sr-0.5 as supported.
+- **Oracle.** `oracle_st3_sr05`, the sr-0.4 oracle with one rule defined.
+- **Tools and tests.** The acceptance tool `research/compare_runs_sr05.py`; tests `test_sentinel_sr05.py` (26) and
+  `test_sentinel_oracle_sr05.py` (4).
+
+### 7.2 Runs and records (`storage/bot-sentinel/research/`)
+
+| Record | Identity |
+|---|---|
+| Pre-registration, written before any sr-0.5 run | `sr05_validation/preregistered.json` `43e93c9e…`; `preregistered_p6.json` `f476a537…` |
+| sr-0.5 run | `p4_7ac915c02603`, ledger `50e6cb75…`; repeat byte-identical |
+| P6 run | `p6_dcdcba38520d3f94` (manifest `553905a2…`) |
+| Oracle | `oracle_st3_bt3_sr05/` (report `c3d320ff…`) |
+| Comparisons | `comparison_p4_7ac915c02603.json` `fb84053b…`; `p6_comparison_p6_dcdcba38520d3f94.json` `ff713566…` |
+
+### 7.3 Results
+
+| AC | Result | Evidence |
+|---|---|---|
+| 1 | pass | two replays `50e6cb75…` |
+| 2 | pass | sr-0.2 → `232fc39c…`, sr-0.4 → `8620654f…`, byte-identical under the new code |
+| 3 | pass | exactly the 526 pending candidate-instants; rank views otherwise equal to the base |
+| 4 | pass | `STAGE3_PENDING` at exactly the 265; `EMA_AGAINST` never while pending |
+| 5 | pass | PO-1b: 20:09 and 20:12 `STAGE3_PENDING`, 20:15 `EMA_AGAINST` |
+| 6 | pass | the 105 held pending instants keep `sr.CONFLICT_CONTEXT` |
+| **7** | **FAIL as written** | order differs at 989 instants (criterion: 40); best at 556 (criterion: 38) |
+| 8 | pass | decision class equal at all 40,412 |
+| **9** | **FAIL as written** | leading reason differs at 695 (criterion: 249: 246 + 3); the extra 446 are `sr.TAKE_UNDECIDED` ↔ `bo.RUN_UNDECIDED` (247 + 199) |
+| 10 | pass | 1,095 natural keys; 0 lifecycle and 0 evidence differences. 1,190 records differ only by the record-only `ema_state` input (pre-registered clarification). `ema_state` follows its definition everywhere. |
+| 11 | pass | the 48 early stage-4 passes are unchanged; no pending count past stage 3 |
+| 12 | pass | the same 45 SETUPs |
+| **13** | **FAIL as written** (one sub-check) | sim.jsonl 641 / 641 identical; metrics otherwise identical; SIM-OR-1 641 compared, 0 failures; authoritative P6 untouched. `first_reason` delta: `TAKE_UNDECIDED −48` / `RUN_UNDECIDED +48` on top of the required −246 / −3 / +249 |
+| 14 | pass | sr-0.5 oracle: 0 DISCREPANCY; 0 UNEVALUABLE (25,417 PASS, 39 AMBIGUOUS); decisions 40,412 PASS; 45 SETUPs, also documents-only |
+| 15 | pass | the sr-0.2 and sr-0.4 oracles: stored files unchanged; re-runs reproduce their findings byte for byte; 265 UNEVALUABLE |
+| 16 | pass | bo relative order equal at every instant |
+| 17 | pass | unit fixtures (lifecycle, precedence including PO-1b, hold, rank, validation) |
+| 18 | pass | P6 vocabulary guard passed; viewer ledger-contract tests pass. The viewer has no reason-label map, so no label text was added. The viewer default is unchanged. |
+| 19 | pass | full Sentinel suite 761 passed, 1 skipped (1D / B-1); PHP `SentinelSchemaPlanTest` 10 passed; protected state unchanged |
+
+**Cause of the three failures (pre-registered, `preregistered.json` → `id_aware_prediction`).**
+- **What 26_ assumed.** 26_'s figures for AC-7, AC-9 and AC-13 were computed with candidate ids held fixed.
+- **What actually changes.** The engine breaks exact rank ties by candidate id, and the id includes the module version,
+  so every sr id changes. The base run has 2,747 instants with exact ties involving sr candidates, mostly sr
+  `TAKE_UNDECIDED` against bo `RUN_UNDECIDED` at the same rank.
+- **The prediction.** The sr-0.5 ids were computed before the run with the engine's own formula, verified against
+  all 658 sr-0.4 ids. The run equals that exact prediction **at every instant**, in both order and reasons, and in the
+  P6 `first_reason` delta.
+- **Semantic effect.** It is exactly as approved: 246 + 3 leading reasons, and the 38 top-candidate changes.
+- **Effect on outcomes.** The tie flips change no decision, SETUP, lifecycle or P6 trade. The same effect is behind
+  the `TAKE_UNDECIDED` / `RUN_UNDECIDED` shifts between sr-0.2 and sr-0.4.
+
+**Observation on eng-0.3 (spec-conformant).**
+- **The behaviour.** With nothing pending, "no declared conditions" ranks above "0 of d" under eng-0.3 (26_ §5.3:
+  `(0, 0)` when declared = 0), whereas eng-0.2 ties them.
+- **Effect here.** It is covered by the exact prediction above. No top-candidate change arises from it alone.
+
+**Open for the CTO.**
+- How to treat AC-7, AC-9 and AC-13. The criteria are not changed here.
+- Acceptance of sr-0.5.
+- Any authority switch. None is made.
+
+### 7.4 Post-run amendment of AC-7, AC-9 and AC-13 (proposal; CTO decision 2026-10-18 authorised its preparation)
+
+- **Not pre-registered; not yet approved.** Record: `sr05_validation/amendment_ac7_ac9_ac13.json` (`f6746694…`),
+  produced by `research/amend_sr05.py`.
+- **Originals unchanged.** The original pre-registration (`43e93c9e…`, `f476a537…`) and the failed comparisons
+  (`fb84053b…`, `ff713566…`) are byte-unchanged and pinned by hash in the amendment.
+- **Basis.** The pre-run id-aware prediction (`preregistered.json` → `id_aware_prediction`), which the run matched at
+  every instant and in the P6 `first_reason` delta.
+- **Amended expectations.** Exact natural-key sets, each change classed as the approved semantic change or as an exact
+  tie on every eng-0.3 rank key broken by candidate id. The builder asserts this class for every change.
+  - **AC-7A.** Order differs at exactly 989 instants (40 semantic + 949 id ties). The best candidate changes at exactly
+    556, each to the listed natural key: the 38 semantic ones with their pre-registered new best, plus 518 id ties.
+  - **AC-9A.** Reasons equal the id-aware prediction everywhere. The leading reason differs at exactly 695 instants:
+    249 semantic (246 `EMA_AGAINST` and 3 `NO_DISPLACEMENT` → `STAGE3_PENDING`) and 446 id ties
+    (247 `TAKE_UNDECIDED` → `RUN_UNDECIDED` and 199 the other way).
+  - **AC-13A.** The `first_reason` delta is exactly −246 / −3 / +249 plus `TAKE_UNDECIDED` −48 / `RUN_UNDECIDED` +48.
+- **Retained unchanged.** AC-8 decision parity; AC-12's 45 SETUPs; AC-13's 641 identical trade records, metrics
+  otherwise identical, 0 SIM-OR-1 failures and the authoritative P6 run untouched; and every other criterion as
+  pre-registered.
+- **Re-checks.**
+  - `comparison_amended_p4_7ac915c02603.json` (`325cfc0b…`) and `p6_comparison_amended_p6_dcdcba38520d3f94.json`
+    (`e4a4c185…`) re-run the original comparisons and reproduce their results exactly: AC-7, AC-9 and the AC-13
+    delta still fail as written.
+  - AC-7A, AC-9A and AC-13A then pass, and no other check fails.
+
+### 7.5 eng-0.3 zero-condition behaviour (26_ §5.3: key 4 is (0, 0) when declared = 0)
+
+- **Record.** `sr05_validation/zero_condition_report.json` (`2129e20f…`). Every recorded assessment was re-ranked
+  from its recorded rank inputs.
+- **Result in both runs.** Ordering by the rule as specified versus the eng-0.2-equivalent alternative gives
+  **0 instants, 0 candidate pairs and 0 top-candidate changes**, in the sr-0.4 base (nothing pending) and in the
+  sr-0.5 run (as recorded). It therefore has no effect on decisions, lifecycles, SETUPs or P6 trades.
+- **Side check.** Re-ranking the sr-0.5 run by the specified eng-0.3 key reproduces its recorded order at every
+  instant.
+- **Who has no declared conditions.** 1,139 candidate-instants, identical in both runs: ACTIONABLE `ENTRY_PENDING`
+  candidates (bo 704, sr 156), which rank only among ACTIONABLE candidates; and held sr stays whose held proposal
+  carries no count (`CONFLICT_CONTEXT`: 247 at `context_confirmed`, 32 at `htf_confirmed`). None of them ties with a
+  "0 of d" candidate on keys 1–3.
+- **Recommendation.** Keep the rule as specified for sr-0.5; it is the literal reading of option D (a candidate with
+  nothing declared has nothing failed). The one population it could ever affect is held stays whose proposal
+  carried no count. A later version could decide whether a held stay should carry its proposal's count. That belongs
+  with the separate PO-5 ranking review, not sr-0.5.
+
+### 7.6 Acceptance status
+
+**sr-0.5 is pending acceptance.** Authority is unchanged.
+
+| AC | Original contract (pre-registered) | With the amendment (pending approval) |
+|---|---|---|
+| 1–6, 8, 10–12, 14–19 | pass | pass (unchanged) |
+| 7 | fail as written (989 / 556 vs 40 / 38) | AC-7A pass |
+| 9 | fail as written (695 vs 249) | AC-9A pass |
+| 13 | fail as written (`first_reason` delta only; other sub-checks pass) | AC-13A pass |
+
+### 7.7 CTO decision, 2026-10-18: amendment approved; sr-0.5 / eng-0.3 accepted
+
+- **Decision.** The CTO approved `sr05_validation/amendment_ac7_ac9_ac13.json` (`f6746694…`) and accepted sr-0.5 /
+  eng-0.3 on the reported evidence (§7.3 – §7.6).
+- **Record.** `sr05_validation/acceptance_sr05.json` (`dfe9837c…`), written once by `research/accept_sr05.py`.
+  - It pins, by hash: the original pre-registrations, the failed comparisons, the amendment, both re-checks, the
+    zero-condition report, the three oracle reports, the run summary and ledger, and the P6 manifest.
+  - The amendment file itself still reads `amendment_approved: false`, its state when written and reviewed. It is
+    write-once, and its hash is recorded in the re-checks, so the approval is recorded here rather than in it.
+  - It is a post-run amendment and is **not** pre-registered. The original criteria and their failed results stand.
+- **Acceptance matrix.** 19 criteria. 16 pass as pre-registered. AC-7, AC-9 and AC-13 fail as written and pass under
+  the approved amendments AC-7A, AC-9A and AC-13A. AC-17 – AC-19 rest on test runs (§7.3), not on stored files.
+- **eng-0.3 zero-condition rule.** Kept as specified, as part of accepting eng-0.3 (§7.5). The suggestion to take the
+  held-stay count question to the PO-5 review is not separately decided.
+- **Not changed.** Authority (`p4_fbb36b5102a1` / `p6_682c7a465b785170`, sr-0.2 on eng-0.2), replay `LATEST` `0.2`, the
+  P6 `DEFAULT_PROFILE` `sr-0.2`, the engine default eng-0.2, the viewer defaults and the review records.
+- **Open.** The authority switch and sr-0.5's effective date; the commit.

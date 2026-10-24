@@ -9,6 +9,20 @@ The owner approved every recommendation below, including all "decide first" item
 decisions are recorded in spec §17, which also holds the pre-coding consistency check and six implementation
 clarifications (C-1 … C-6). The original verdict is kept below for the record.
 
+## SIM-OW-1 closed (owner, 2026-10-15); P6 acceptance pending
+
+SIM-OW-1, the owner's chart spot-check from the spec §14 test matrix, is **closed as an owner-reviewed mechanics
+check, with a documented limitation**. The record is spec §18.6.
+
+- **Results:** 3 Pass and 2 Unable to verify; 0 Discrepancy and 0 Missing.
+- **The two stop exits** (`77b7bf87`, `2ba8090b`) are corroborated by repeated CoinDCX data only. They are not
+  independently verified against a different provider, and they remain **Unable to verify**.
+- **Not established by the check:** strategy profitability, and independent validation of the market feed.
+- **Not decided by the closure:** P6's overall acceptance, which is still pending with the owner. P7 is not
+  authorised.
+- **Still required before P7:** the O-2 scratch measurement and the full ST-3 / BT-3 oracle, as in the dependency
+  table below.
+
 ## Verdict at writing: **NO-GO for implementation until the owner decides the "decide first" items. Then GO.**
 
 The inputs are ready and verified. The rules are mostly fixed by approved documents. What blocks implementation is a

@@ -41,9 +41,17 @@ PKG = Path(__file__).resolve().parents[1]
 REPO = PKG.parents[1]
 S = "bots.tradegenome_sentinel."
 P3_FREEZE = "b5d51c9"  # the commit that froze the P3 core (12_… §16)
-# eng-0.2 (12_… §20, owner-approved): the only core edit since the freeze; engine.py is pinned byte for byte
-# (LF-normalised) so any further core change still fails until it is approved and re-pinned.
+# eng-0.2 (12_… §20, owner-approved) was the first core edit since the freeze (engine.py, pin kept for the record).
+# eng-0.3 (12_… §23, CTO-approved 2026-10-17) is the second: the four files below are pinned byte for byte
+# (LF-normalised), every other core file must still equal the freeze, so any further core change fails until it is
+# approved and re-pinned.
 ENG02_ENGINE_PY = "ae93ce4cb1c1b13cbbbe1d635a664ed79fb148b2a632384b2c6d325042989d10"
+ENG03_CORE = {
+    "bots/tradegenome_sentinel/engine/engine.py": "9bf9991c9fc1e54504ad99158c104691130acea897bbb33e48b6ff3f1291b814",
+    "bots/tradegenome_sentinel/engine/contracts.py": "b3f2c88c0a7fdd66cf4be7a1663869330a7dda8ffdca986aa6ddd2e4c9ac8391",
+    "bots/tradegenome_sentinel/engine/lifecycle.py": "af5390423291a3abb8e2468d0cde6cb505804d324ac7ba706020e54363e385ab",
+    "bots/tradegenome_sentinel/engine/rank.py": "5b3bdbb5bd7b5c79563478853b3e2609f512c9212178172eb9a67e7b3e2fcc0b",
+}
 REAL = gate.CACHE_1M.exists() and rp.SNAPSHOT.exists()
 TFS = ("1M", "3M", "5M", "15M", "1H", "4H")
 
@@ -462,22 +470,22 @@ def test_the_modules_are_pure_two_runs_give_byte_identical_ledgers(tmp_path):
     assert (tmp_path / "a.jsonl").read_bytes() == (tmp_path / "b.jsonl").read_bytes()
 
 
-def test_zero_core_edits_since_the_p3_freeze_except_the_pinned_eng_0_2_engine():
+def test_zero_core_edits_since_the_p3_freeze_except_the_pinned_eng_0_3_files():
     git = shutil.which("git")
     if git is None or not (REPO / ".git").exists():
         pytest.skip("git not available")
     core = ["bots/tradegenome_sentinel/engine", "bots/tradegenome_sentinel/context",
             "bots/tradegenome_sentinel/instrument"]
-    engine_py = "bots/tradegenome_sentinel/engine/engine.py"
     if subprocess.run([git, "cat-file", "-e", P3_FREEZE], cwd=REPO, capture_output=True).returncode:
         pytest.skip("the P3 freeze commit is not in this clone")
-    rest = [*core, f":(exclude){engine_py}"]
+    rest = [*core, *(f":(exclude){p}" for p in ENG03_CORE)]
     diff = subprocess.run([git, "diff", "--stat", P3_FREEZE, "--", *rest], cwd=REPO, capture_output=True, text=True)
     status = subprocess.run([git, "status", "--porcelain", "--", *rest], cwd=REPO, capture_output=True, text=True)
     assert diff.returncode == 0 and status.returncode == 0, diff.stderr + status.stderr
     assert diff.stdout.strip() == "" and status.stdout.strip() == "", diff.stdout + status.stdout
-    pinned = hashlib.sha256((REPO / engine_py).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
-    assert pinned == ENG02_ENGINE_PY, "engine.py differs from the approved eng-0.2 core (12_… §20)"
+    for path, want in ENG03_CORE.items():
+        pinned = hashlib.sha256((REPO / path).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+        assert pinned == want, f"{path} differs from the approved eng-0.3 core (12_… §23)"
 
 
 # ---- real data: zero defects, determinism, mutual exclusion, causality (T1, T3) ------------------------------------

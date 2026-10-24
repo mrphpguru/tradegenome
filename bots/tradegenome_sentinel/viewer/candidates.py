@@ -6,8 +6,9 @@ each candidate's own ledger records, unchanged in meaning, so the page can show 
 - the run must have a `summary.json`, and the ledger's sha256 must equal the one the summary recorded;
 - its facts hash must equal the snapshot the viewer shows, or the overlay is refused (candidates from another
   dataset would sit on the wrong facts);
-- every record type, key and module version is checked against the P4 ledger contract (engines `eng-0.1` and
-  `eng-0.2`, `sweep_reclaim@sr-0.1/0.2/0.3/0.4`, `breakout_retest@bo-0.1/0.2`); anything else is refused, never guessed.
+- every record type, key and module version is checked against the P4 ledger contract (engines `eng-0.1`,
+  `eng-0.2` and `eng-0.3`, `sweep_reclaim@sr-0.1/0.2/0.3/0.4/0.5`, `breakout_retest@bo-0.1/0.2`); anything else is refused,
+  never guessed.
 
 Nothing is recomputed, reconstructed or invented: a record the ledger does not hold is not shown. The ledger,
 summary, facts and snapshots are opened read-only. Candidate verdicts (`correct` / `minor` / `wrong`) are saved as
@@ -30,8 +31,10 @@ UTC = timezone.utc
 REPO = Path(__file__).resolve().parents[3]
 RESEARCH = REPO / "storage/bot-sentinel/research"
 REVIEWS = REPO / "storage/bot-sentinel/reviews/candidates"
-ENGINES = ("eng-0.1", "eng-0.2")  # 0.2: the C4 conflict code on held stays (12_… §20); same record contract
-SUPPORTED = {"sweep_reclaim": ("sr-0.1", "sr-0.2", "sr-0.3", "sr-0.4"), "breakout_retest": ("bo-0.1", "bo-0.2")}  # 0.2: 12_… §19; sr-0.3: 13_… §19; sr-0.4: 13_… §20
+ENGINES = ("eng-0.1", "eng-0.2", "eng-0.3")  # 0.2: C4 conflict code on held stays (12_… §20); 0.3: pending
+# conditions in rank key 4 (12_… §23). Same record contract.
+SUPPORTED = {"sweep_reclaim": ("sr-0.1", "sr-0.2", "sr-0.3", "sr-0.4", "sr-0.5"),  # sr-0.3/0.4/0.5: 13_… §19/§20/§21
+             "breakout_retest": ("bo-0.1", "bo-0.2")}  # 0.2: 12_… §19
 TERMINAL = {"INVALIDATED", "EXPIRED", "UNEVALUABLE", "CLOSED", "CANCELLED"}
 VERDICTS = ("correct", "minor", "wrong")
 REQUIRED = {

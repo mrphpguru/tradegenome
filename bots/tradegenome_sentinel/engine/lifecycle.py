@@ -148,6 +148,13 @@ def step(m: ModuleManifest, c: CandidateView, st: Step, ctx: Any) -> list[Violat
         out.append(("step_kind", str(st.kind)))
     for ev in st.evidence:
         out += evidence(ev, ctx)
-    if st.conditions is not None and not (0 <= st.conditions[0] <= st.conditions[1]):
+    if st.conditions is not None and not _conditions_ok(st.conditions):
         out.append(("conditions", str(st.conditions)))
     return out
+
+
+def _conditions_ok(c) -> bool:
+    """(met, declared) with 0 ≤ met ≤ declared, or eng-0.3's (met, declared, pending) with met + pending ≤ declared."""
+    if len(c) == 2:
+        return 0 <= c[0] <= c[1]
+    return len(c) == 3 and 0 <= c[0] and 0 <= c[2] and c[0] + c[2] <= c[1]
