@@ -60,9 +60,15 @@ Q = Decimal("0.0001")
 def portfolio(rows: list[dict], rate: str | None, prices: dict | None = None) -> dict:
     """Every open position on the account, whatever the instrument, with its open P&L as CoinDCX's app shows it:
     quantity × (last price − entry), before fees and funding, in USDT and, at CoinDCX's USDT → INR rate, in INR;
-    ROE = P&L / locked margin; plus the totals. Amounts are truncated to 4 dp; ROE is rounded to 2 dp as the app shows it."""
+    ROE = P&L / locked margin; what the position makes if its stop-loss or take-profit trigger is hit (quantity × (level −
+    entry), before fees, funding and slippage: a triggered stop fills at market); plus the totals. Amounts are truncated
+    to 4 dp; ROE is rounded to 2 dp as the app shows it."""
     r = _d(rate)
     out, total, complete = [], Decimal(0), True
+    at = {"sl": [Decimal(0), True], "tp": [Decimal(0), True]}  # sum, every position has that level
+
+    def money(v: Decimal | None, cur: Decimal | None = Decimal(1)) -> str | None:
+        return _s((v * cur).quantize(Q, "ROUND_DOWN")) if v is not None and cur else None
     for row in rows:
         q, entry = _d(row.get("active_pos")), _d(row.get("avg_price"))
         if not q:
@@ -74,18 +80,29 @@ def portfolio(rows: list[dict], rate: str | None, prices: dict | None = None) ->
             complete = False
         else:
             total += pnl
+        sl, tp = _d(row.get("stop_loss_trigger")) or None, _d(row.get("take_profit_trigger")) or None
+        lv = {"sl": (sl - entry) * q if sl and entry is not None else None, "tp": (tp - entry) * q if tp and entry is not None else None}
+        for k, v in lv.items():
+            if v is None:
+                at[k][1] = False
+            else:
+                at[k][0] += v
         out.append({"pair": row.get("pair"), "market": market(str(row.get("pair") or "")), "side": "long" if q > 0 else "short",
                     "qty": _s(abs(q)), "entry": _s(entry), "last": _s(last), "mark": _s(mark), "margin_usdt": _s(margin),
                     "pnl_usdt": _s(pnl.quantize(Q, "ROUND_DOWN")) if pnl is not None else None,
                     "pnl_inr": _s((pnl * r).quantize(Q, "ROUND_DOWN")) if pnl is not None and r else None,
                     "roe_pct": _s((pnl / margin * 100).quantize(Decimal("0.01"), "ROUND_HALF_UP")) if pnl is not None and margin else None,
-                    "stop_loss": _s(_d(row.get("stop_loss_trigger"))), "take_profit": _s(_d(row.get("take_profit_trigger"))),
+                    "stop_loss": _s(sl), "take_profit": _s(tp),
+                    "at_sl_usdt": money(lv["sl"]), "at_sl_inr": money(lv["sl"], r),
+                    "at_tp_usdt": money(lv["tp"]), "at_tp_inr": money(lv["tp"], r),
                     "liquidation": _s(_d(row.get("liquidation_price"))), "margin": row.get("margin_currency_short_name"),
                     "updated_ms": row.get("updated_at")})
     out.sort(key=lambda p: p["market"])
     return {"positions": out, "rate": _s(r), "complete": complete,
             "total_usdt": _s(total.quantize(Q, "ROUND_DOWN")),
-            "total_inr": _s((total * r).quantize(Q, "ROUND_DOWN")) if r else None}
+            "total_inr": _s((total * r).quantize(Q, "ROUND_DOWN")) if r else None,
+            **{f"total_at_{k}_{c}": money(v[0], cur) for k, v in at.items() for c, cur in (("usdt", Decimal(1)), ("inr", r))},
+            "all_have_sl": at["sl"][1], "all_have_tp": at["tp"][1]}
 
 
 ORDER_NAMES = {"stop_market": "Stop loss", "stop_limit": "Stop loss (limit)", "take_profit_market": "Take profit",

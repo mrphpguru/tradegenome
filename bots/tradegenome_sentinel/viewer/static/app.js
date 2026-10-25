@@ -2409,6 +2409,15 @@ const inr = (v) => (v == null ? "" : `${+v >= 0 ? "+" : "−"}₹${Math.abs(+v).
 const roe = (v) => (v == null ? "" : `${+v >= 0 ? "+" : "−"}${Math.abs(+v).toFixed(2)}%`);
 const sgn = (v) => (v == null ? "" : +v >= 0 ? "up" : "down");
 
+// One "if this level is hit" line under a position: the amount in USD and ₹ (blank when the level is not set).
+function ifRow(label, u, r, none, extra = "") {
+  return `<tr class="if"><td colspan="4">${label}: ${u == null ? `<small class="mute">${none || "—"}</small>`
+    : `<b class="${sgn(u)}">${usd(u)}</b>${r != null ? ` · <b class="${sgn(r)}">${inr(r)}</b>` : ""}`}${extra}</td></tr>`;
+}
+
+// Reward : risk of a position from its TP and SL amounts ("R:R 1 : 0.74" = TP makes 0.74 × what SL loses).
+const rr = (tp, sl) => (tp == null || sl == null || +sl >= 0 ? "" : ` <small class="mute" title="what the TP makes per 1 the SL loses">· reward : risk ${(+tp / -+sl).toFixed(2)} : 1</small>`);
+
 function renderPortfolio() {
   const btn = $("hdr-pf"), txt = $("hdr-pf-txt"), el = $("pfout"), pf = S.pf;
   if (!btn) return;
@@ -2425,17 +2434,22 @@ function renderPortfolio() {
   const n = (v, dp) => (v == null ? "—" : dp == null ? String(+v) : (+v).toFixed(dp));
   el.innerHTML = (pf.error ? `<div class="alerr">${esc(pf.error)} · showing the last good read</div>` : "") +
     (ps.length ? `<table><tr><th>Instrument</th><th>Position</th><th class="r">LTP</th><th class="r">Open P&amp;L</th></tr>` +
-      ps.map((p) => `<tr><td><b>${p.url ? `<a href="${esc(p.url)}" title="Open the ${esc(p.label)} chart">${esc(p.label)}</a>` : esc(p.label)}</b>` +
+      ps.map((p) => `<tr class="pos"><td><b>${p.url ? `<a href="${esc(p.url)}" title="Open the ${esc(p.label)} chart">${esc(p.label)}</a>` : esc(p.label)}</b>` +
         `<br><small class="mute">${esc(p.margin || "")}</small></td>` +
         `<td><span class="side ${p.side}">${p.side === "long" ? "▲ LONG" : "▼ SHORT"}</span> ${esc(p.qty)} @ ${n(p.entry, p.dp)}` +
         `<br><small class="mute">SL ${n(p.stop_loss, p.dp)} · TP ${n(p.take_profit, p.dp)} · Liq ${n(p.liquidation, p.dp)}</small></td>` +
         `<td class="r" title="${p.mark != null ? `mark ${esc(p.mark)}` : ""}">${n(p.last, p.dp)}</td>` +
         `<td class="r"><b class="${sgn(p.pnl_usdt)}">${usd(p.pnl_usdt)}</b><br><span class="${sgn(p.pnl_inr)}">${inr(p.pnl_inr)}</span>` +
-        `${p.roe_pct != null ? `<br><small class="${sgn(p.roe_pct)}" title="ROE = P&amp;L / margin${p.margin_usdt ? ` (${(+p.margin_usdt).toFixed(2)} USD${pf.rate ? ` = ₹${(+p.margin_usdt * +pf.rate).toFixed(2)}` : ""})` : ""}">ROE ${roe(p.roe_pct)}</small>` : ""}</td></tr>`).join("") +
-      `<tr class="total"><td colspan="3">Combined (${ps.length})${pf.complete === false ? " <small>· some without a price</small>" : ""}</td>` +
-      `<td class="r"><span class="${sgn(pf.total_usdt)}">${usd(pf.total_usdt)}</span><br><span class="${sgn(pf.total_inr)}">${inr(pf.total_inr)}</span></td></tr></table>`
+        `${p.roe_pct != null ? `<br><small class="${sgn(p.roe_pct)}" title="ROE = P&amp;L / margin${p.margin_usdt ? ` (${(+p.margin_usdt).toFixed(2)} USD${pf.rate ? ` = ₹${(+p.margin_usdt * +pf.rate).toFixed(2)}` : ""})` : ""}">ROE ${roe(p.roe_pct)}</small>` : ""}</td></tr>` +
+        ifRow(`If SL ${n(p.stop_loss, p.dp)} hits`, p.at_sl_usdt, p.at_sl_inr, "no stop-loss set") +
+        ifRow(`If TP ${n(p.take_profit, p.dp)} hits`, p.at_tp_usdt, p.at_tp_inr, "no take-profit set", rr(p.at_tp_usdt, p.at_sl_usdt))).join("") +
+      `<tr class="total pos"><td colspan="3">Combined (${ps.length})${pf.complete === false ? " <small>· some without a price</small>" : ""}</td>` +
+      `<td class="r"><span class="${sgn(pf.total_usdt)}">${usd(pf.total_usdt)}</span><br><span class="${sgn(pf.total_inr)}">${inr(pf.total_inr)}</span></td></tr>` +
+      (ps.length > 1 ? ifRow(`If every SL hits${pf.all_have_sl ? "" : " <small>(of those set)</small>"}`, pf.total_at_sl_usdt, pf.total_at_sl_inr, "") +
+        ifRow(`If every TP hits${pf.all_have_tp ? "" : " <small>(of those set)</small>"}`, pf.total_at_tp_usdt, pf.total_at_tp_inr, "") : "") + `</table>`
       : '<small class="mute">No open positions.</small>') +
     `<div class="note">Open P&amp;L = quantity × (LTP − entry), at CoinDCX's last traded price as its app shows it, before fees and funding. ` +
+    `If SL / TP hits = quantity × (level − entry): the whole position closed at that trigger, before fees and funding; a triggered stop fills at market, so it can slip. ` +
     `₹ at CoinDCX's USDT → INR rate ${pf.rate ? `<b>${esc(pf.rate)}</b>` : "(not read yet)"}. ` +
     `Updated ${pf.checked_ms ? fmt(pf.checked_ms / 1000).slice(11) : "—"} · read-only.</div>`;
 }

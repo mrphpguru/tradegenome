@@ -99,6 +99,17 @@ def test_portfolio_values_pnl_at_the_live_last_price_like_the_coindcx_app():
     assert p["total_usdt"] == "-2.1" and p["total_inr"] == "-214.2"
 
 
+def test_portfolio_shows_what_each_position_makes_at_its_stop_and_target():
+    # short 100 @ 3.052: SL 3.083 → −3.1 USDT = −₹316.20; TP 3.029 → +2.3 USDT = +₹234.60 (before fees)
+    rows = POS + [{"pair": "B-XAU_USDT", "active_pos": 0.5, "avg_price": 4000.0, "stop_loss_trigger": 3990.0}]
+    p = view.portfolio(rows, "102.0", {NG: {"last": "3.073"}, "B-XAU_USDT": {"last": "4001"}})
+    ng, xau = p["positions"]
+    assert (ng["at_sl_usdt"], ng["at_sl_inr"], ng["at_tp_usdt"], ng["at_tp_inr"]) == ("-3.1", "-316.2", "2.3", "234.6")
+    assert (xau["at_sl_usdt"], xau["at_tp_usdt"]) == ("-5", None)  # no target set
+    assert (p["total_at_sl_usdt"], p["total_at_sl_inr"], p["all_have_sl"]) == ("-8.1", "-826.2", True)
+    assert (p["total_at_tp_usdt"], p["all_have_tp"]) == ("2.3", False)
+
+
 def test_prices_read_the_public_last_and_mark():
     class R:
         def __init__(self, body): self.body = body

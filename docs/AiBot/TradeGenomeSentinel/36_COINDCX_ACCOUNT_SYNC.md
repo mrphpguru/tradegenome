@@ -178,6 +178,11 @@ conversion rate from CoinDCX (102 now)."
   - its drawer: each position (instrument, linked to its viewer when there is one; side, quantity, entry; SL / TP /
     Liq; LTP, mark on hover; P&L in USD and ₹, ROE) and the combined line;
   - the right column's position card shows the same row: USD, ₹ and ROE.
+- **If SL / TP hits (2026-10-25):** under each position in the drawer, what it makes if its stop-loss or take-profit
+  trigger is hit — quantity × (level − entry), in USD and ₹, before fees and funding (a triggered stop fills at market,
+  so it can slip) — plus reward : risk (TP amount / SL loss). With 2+ positions, combined "if every SL / TP hits"
+  lines (of those set). E.g. short 100 @ 3.052: SL 3.083 → −3.10 USD / −₹316.20; TP 3.029 → +2.30 USD / +₹234.60;
+  0.74 : 1. `view.portfolio()` `at_sl_* / at_tp_* / total_at_*`.
 - **One price everywhere:** in Live, a market with an open CoinDCX position is valued at CoinDCX's LTP on its chart
   chip, its position card and the journal panel too (`jnPrice`), so every number matches the header and the app.
 - A new instrument appears in the list as soon as it has a position; it gets a link once it has a viewer

@@ -318,6 +318,9 @@
   #pfout td { padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
   #pfout td.r, #pfout th.r { text-align: right; }
   #pfout tr.total td { font-weight: 700; border-bottom: 0; }
+  #pfout tr.pos td { border-bottom: 0; padding-bottom: 2px; }
+  #pfout tr.if td { border-bottom: 0; padding: 1px 4px 1px 12px; font-size: 11.5px; color: var(--muted); }
+  #pfout tr.if + tr:not(.if) td { border-top: 1px solid var(--line); }
   #pfout a { color: #60a5fa; }
   #pfout .side.long { color: var(--green); } #pfout .side.short { color: #f97316; }
   .drawer { position: fixed; top: var(--hdr, 61px); right: 0; bottom: 0; z-index: 45; width: 420px; max-width: 100vw; overflow-y: auto;
