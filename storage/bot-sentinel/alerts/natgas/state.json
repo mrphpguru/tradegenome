@@ -5,15 +5,15 @@
  "alerts": {
   "8292cb99a4b7": {
    "armed": true,
-   "cursor_ms": 1792862160000
+   "cursor_ms": 1792888140000
   },
   "e746bb36a339": {
    "armed": true,
-   "cursor_ms": 1792862160000
+   "cursor_ms": 1792888140000
   },
   "81bea4a123a5": {
    "armed": true,
-   "cursor_ms": 1792862160000
+   "cursor_ms": 1792888140000
   },
   "d334826395f3": {
    "armed": false,
@@ -29,11 +29,24 @@
   },
   "fde924b11bdd": {
    "armed": true,
-   "cursor_ms": 1792862160000
+   "cursor_ms": 1792888140000
   }
  },
  "trades_error": null,
- "trades_checked_utc": "2026-10-24T17:17:44+00:00",
+ "trades_checked_utc": "2026-10-25T00:30:31+00:00",
  "trade_events": [],
- "trades_watch": []
+ "trades_watch": [
+  {
+   "id": 222,
+   "side": "short",
+   "qty": "100",
+   "entry": "3.052",
+   "stop": "3.083",
+   "target": "3.029",
+   "currency": "USDT",
+   "last": "3.074",
+   "open_pnl": "\u22122.20",
+   "journal_url": "http://tradegenome.test/admin/executions/222"
+  }
+ ]
 }
