@@ -5,15 +5,15 @@
  "alerts": {
   "8292cb99a4b7": {
    "armed": true,
-   "cursor_ms": 1792915620000
+   "cursor_ms": 1792925940000
   },
   "e746bb36a339": {
    "armed": true,
-   "cursor_ms": 1792915620000
+   "cursor_ms": 1792925940000
   },
   "81bea4a123a5": {
    "armed": true,
-   "cursor_ms": 1792915620000
+   "cursor_ms": 1792925940000
   },
   "d334826395f3": {
    "armed": false,
@@ -29,11 +29,11 @@
   },
   "fde924b11bdd": {
    "armed": true,
-   "cursor_ms": 1792915620000
+   "cursor_ms": 1792925940000
   }
  },
  "trades_error": null,
- "trades_checked_utc": "2026-10-25T08:08:29+00:00",
+ "trades_checked_utc": "2026-10-25T11:00:23+00:00",
  "trade_events": [],
  "trades_watch": [
   {
