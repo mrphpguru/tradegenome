@@ -9,6 +9,7 @@ enum ExecutionStatus: string
     case Closed    = 'closed';
     case Cancelled = 'cancelled';
     case Abandoned = 'abandoned';
+    case Voided    = 'voided';
 
     public function label(): string
     {
@@ -18,6 +19,7 @@ enum ExecutionStatus: string
             self::Closed    => 'Closed',
             self::Cancelled => 'Cancelled',
             self::Abandoned => 'Abandoned',
+            self::Voided    => 'Voided',
         };
     }
 }

@@ -156,6 +156,7 @@ function render() {
   // Trading view (tradeview.js, the default): only what a decision needs; Analysis view: every fact, named.
   const trading = TVOK && S.view === "trading";
   document.body.classList.toggle("trading", trading);
+  applySideTab();
   // Facts near price (nearby.js): eligible facts sorted by distance from the latest completed 1M close at asOf.
   const ref = NB ? Nearby.refPrice(S.day, S.asOf) : null;
   const nb = NB ? Nearby.list(S.day.facts, ref, S.asOf, stateAt, S.nf) : { rows: [], eligible: 0, matching: 0 };
@@ -327,34 +328,41 @@ function renderRegime() {
   const hm = (t) => fmt(t).slice(11, 16);
   const dur = (s) => (s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m` : `${Math.max(0, Math.ceil(s / 60))}m`);
   const words = (l) => l.replace("_", " ");
+  // one line per timeframe (doc 37): the label and the Stage A vote; the details (run, volatility, ATR, bar times,
+  // structure) are in the row's tooltip
+  const strip = (h) => h.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
   const row = (r) => {
-    let body;
+    let body, det;
     const ds = MTF.dataState(r, rd.day);
     if (r.status === "unavailable") {
       const lb = EX ? ExecSel.latestBreak(S.day.mtf, r.tf, S.asOf) : null;
       const struct = EX && S.meta.mtf && S.meta.mtf.struct_tfs.includes(r.tf)
         ? (lb ? `<small>structure ${S.meta.mtf.struct_version}: <span class="evt ${lb.direction}">${BREAK_TXT(lb)}</span> ${hm(lb.at_ms / 1000)}${lb.qualifier ? " · " + words(lb.qualifier) : ""}${ExecSel.verified(S.day.mtf, "struct:" + r.tf, lb) ? "" : " · unverified"}</small>`
           : `<small>structure ${S.meta.mtf.struct_version}: ${S.day.mtf && S.day.mtf.status === "ready" ? "no break yet" : DATA_STATE.pending}</small>`) : "";
-      body = `<span class="badge unknown">${DATA_STATE[ds]}</span> <small>no regime for ${r.tf} (regime covers ${MTF.COVERED.join(" · ")})</small>${struct}`;
+      body = `<span class="badge unknown">${DATA_STATE[ds]}</span>`;
+      det = `no regime for ${r.tf} (regime covers ${MTF.COVERED.join(" · ")})${struct ? " · " + strip(struct) : ""}`;
     } else if (r.status === "pending") {
-      body = `<span class="badge unknown">${DATA_STATE.pending}</span> <small>regime-0.3 rows not served yet</small>`;
+      body = `<span class="badge unknown">${DATA_STATE.pending}</span>`;
+      det = "regime-0.3 rows not served yet";
     } else if (r.status === "missing") {
       body = '<span class="badge unknown">no closed bar yet</span>';
+      det = "";
     } else {
       const stale = r.status === "stale" ? ` <span class="badge stale">stale</span>` : "";
       const flip = r.flipped ? ` <span class="badge flip">changed</span>` : "";
       const unv = rowUnverified(r)
         ? ` <span class="badge unv" title="resumable output newer than the last check of regime:${r.tf}">unverified</span>` : "";
       const why = r.status !== "stale" ? "" : r.staleReason === "feed" ? " · Live feed not current" : " · a newer bar closed without a label";
-      body = `<span class="badge ${r.label}" title="${MTF.LABEL_HELP[r.label] || ""}">${REG_LABEL[r.label] || words(r.label)}</span>${stale}${flip}${unv}
-        <small>${r.runTruncated ? "≥" : ""}${r.runBars} bar${r.runBars === 1 ? "" : "s"}${r.prev ? ` · was ${words(r.prev)}` : ""} · vol ${r.volatility} · ATR ${r.atr ? (+r.atr).toFixed(DP) : "n/a"}</small>
-        <small>closed bar ${hm(r.at)}${why}${r.nextClose ? ` · next close ${hm(r.nextClose)} (in ${dur(r.nextClose - S.asOf)})` : ""}</small>`;
+      body = `<span class="badge ${r.label}" title="${MTF.LABEL_HELP[r.label] || ""}">${REG_LABEL[r.label] || words(r.label)}</span>${stale}${flip}${unv}`;
+      det = `${r.runTruncated ? "≥" : ""}${r.runBars} bar${r.runBars === 1 ? "" : "s"}${r.prev ? ` · was ${words(r.prev)}` : ""} · vol ${r.volatility} · ATR ${r.atr ? (+r.atr).toFixed(DP) : "n/a"}` +
+        `\nclosed bar ${hm(r.at)}${why}${r.nextClose ? ` · next close ${hm(r.nextClose)} (in ${dur(r.nextClose - S.asOf)})` : ""}`;
     }
     const v = bias && bias.votes.find((x) => x.tf === r.tf);
-    const vote = !v ? "" : `<small class="vote ${v.vote || "none"}" data-vote-tf="${r.tf}">Stage A: ${v.vote === "bull" ? "bullish vote"
-      : v.vote === "bear" ? "bearish vote" : `no vote · ${esc(Bias.why(v.tf, v).slice(v.tf.length + 1))}`}</small>`;
+    const voteTxt = !v ? "" : `Stage A: ${v.vote === "bull" ? "bullish vote"
+      : v.vote === "bear" ? "bearish vote" : `no vote · ${Bias.why(v.tf, v).slice(v.tf.length + 1)}`}`;
+    const vote = !v ? "" : `<small class="vote ${v.vote || "none"}" data-vote-tf="${r.tf}">${v.vote === "bull" ? "▲ vote" : v.vote === "bear" ? "▼ vote" : "no vote"}</small>`;
     return `<div class="mtfrow ${r.status}${r.sec === selSec ? " sel" : ""}" data-tf="${r.tf}" data-state="${ds}" ` +
-      `title="Show ${r.tf} on the chart · ${DATA_STATE[ds]}"><b>${r.tf}</b><div>${body}${vote}</div></div>`;
+      `title="${esc([`${r.tf} · ${DATA_STATE[ds]}`, det, voteTxt, `Click: show ${r.tf} on the chart`].filter(Boolean).join("\n"))}"><b>${r.tf}</b><div>${body}${vote}</div></div>`;
   };
   const degraded = live && MTF.STALE_FEED.includes(S.feedState);
   const offSession = live && S.live && !S.live.open;
@@ -368,27 +376,31 @@ function renderRegime() {
     return [own.length ? `${own.join("·")} ${S.meta.regime_version}` : "", rest.length ? `${rest.join("·")} ${S.meta.mtf.regime_version}` : ""]
       .filter(Boolean).join(", ") + (own.length && rest.length ? ` (${S.meta.mtf.regime_version} uses the ${S.meta.regime_version} rules)` : "");
   })() : "";
+  // the headline is the answer; how it was reached (rule, sources, mode, the legacy rule) is behind its ⓘ (doc 37)
+  const votes = bias ? bias.votes.filter((x) => x.vote === (bias.direction === "long" ? "bull" : "bear")).length : 0;
+  const hint = (html) => `<span class="hint" tabindex="0" aria-label="How this is reached">ⓘ<span class="hintpop">${html}</span></span>`;
   el.innerHTML = (bias
-    ? `<div class="mtfsum bias ${bias.direction}"><div class="t">${bias.direction === "long" ? "▲ BULLISH bias" : bias.direction === "short" ? "▼ BEARISH bias" : "WAIT"}</div>` +
-      `<small>${esc(bias.reason)}</small>` +
+    ? `<div class="mtfsum bias ${bias.direction}"><div class="t"><span>${bias.direction === "long" ? "▲ BULLISH bias" : bias.direction === "short" ? "▼ BEARISH bias" : "WAIT"}` +
+      `${bias.direction === "long" || bias.direction === "short" ? ` <small class="cnt">${votes}/${bias.config.tfs.length}</small>` : ""}</span>` +
+      hint(`<small>${esc(bias.reason)}</small>` +
       `<small>Stage A ${Bias.VERSION} · ${bias.config.mode === "ALL" ? "All agree" : "Majority"} of ${bias.config.tfs.join(" · ")} · labels below: ${src}</small>` +
       `<small class="mtfmode">${mode}</small>` +
       `<small class="legacy" title="The earlier fixed rule (4H / 1H / 15M pattern). The Execution refinement context tags and zsu-0.1 setups still use it.">` +
-      `Legacy context rule (fixed ${al.used.join("·")}; used by Execution refinement context tags and zsu-0.1) — a different rule, not the trade direction: <b>${esc(legacyTxt)}</b></small></div>`
-    : `<div class="mtfsum ${al.state}"><div class="t"><span class="ic">${ALIGN_ICON[al.state]}</span> ${al.title}</div>` +
-      `<small>${al.detail}</small><small>Summary uses ${al.used.join(" · ")} · not covered: ${al.notCovered.join(", ")}</small>` +
-      `<small class="mtfmode">${mode}</small></div>`) +
+      `Legacy context rule (fixed ${al.used.join("·")}; used by Execution refinement context tags and zsu-0.1) — a different rule, not the trade direction: <b>${esc(legacyTxt)}</b></small>`) + `</div></div>`
+    : `<div class="mtfsum ${al.state}"><div class="t"><span><span class="ic">${ALIGN_ICON[al.state]}</span> ${al.title}</span>` +
+      hint(`<small>${al.detail}</small><small>Summary uses ${al.used.join(" · ")} · not covered: ${al.notCovered.join(", ")}</small>` +
+      `<small class="mtfmode">${mode}</small>`) + `</div></div>`) +
     MTF.GROUPS.map((g) => `<div class="mtfgroup">${g.name}</div>` +
       g.tfs.map((tf) => row(rows.find((r) => r.tf === tf))).join("")).join("") +
-    `<div class="mtfflips"><div class="mtfgroup">Label changes, last 4 h</div>${flips.length
+    `<details class="why mtfflips"><summary>Label changes, last 4 h (${flips.length})</summary>${flips.length
       ? flips.map((f) => {
         const ok = !EX || ExecSel.regimeVerified(S.day.mtf, f.tf, f.at, Object.keys(S.day.regime));
         return `<div class="${ok ? "" : "unverified"}"><small>${hm(f.at)}</small> <b>${f.tf}</b> ${words(f.from)} → ` +
           `<span class="badge ${f.to}" title="${MTF.LABEL_HELP[f.to] || ""}">${words(f.to)}</span>` +
           `${ok ? "" : ` <span class="badge unv" title="resumable output newer than the last check of regime:${f.tf}">unverified</span>`}</div>`;
       }).join("")
-      : '<small class="mute">none</small>'}</div>` +
-    `<small class="mtfnote">Labels classify structure on closed bars; they are not forecasts of the next candle. Hover a label for its rule.</small>` +
+      : '<small class="mute">none</small>'}</details>` +
+    `<small class="mtfnote">Labels classify structure on closed bars; they are not forecasts of the next candle. Hover a label for its rule, a row for its details.</small>` +
     (rd.error ? `<div class="note">regime-0.3 / struct-0.1 unavailable: ${esc(rd.error)}</div>` : "");
   el.onclick = (e) => { const r = e.target.closest("[data-tf]"); if (r) selectTfFromPanel(r.dataset.tf); };
   renderExec(rd);
@@ -488,14 +500,18 @@ function renderLiq() {
   const dir = S.biasResult ? S.biasResult.direction : "WAIT";
   const g = S.liqGate = Liq.gate(r, dir);
   const head = g.pass ? `✓ Liquidity step passes for ${dir}` : "WAIT";
-  const side = (d) => `<div class="liqside" data-liq-dir="${d}"><b>${d === "long" ? "▲ long" : "▼ short"}</b>` +
-    `<span class="${r[d].ok ? "ok" : "no"}">${esc(r[d].reason)}</span></div>`;
+  // compact (doc 37): the headline, then one line per side; the reason and the rule are behind the ⓘ, each side's
+  // full reason in its tooltip
+  const side = (d) => `<div class="liqside" data-liq-dir="${d}" title="${esc(r[d].reason)}"><b>${d === "long" ? "▲ long" : "▼ short"}</b>` +
+    `<span class="${r[d].ok ? "ok" : "no"}">${r[d].ok ? "✓" : "✗"} ${esc(r[d].reason)}</span></div>`;
   $("liqout").innerHTML =
-    `<div class="mtfsum liq ${g.pass ? "pass" : "wait"}"><div class="t">${head}</div><small>${esc(g.reason)}</small>` +
+    `<div class="mtfsum liq ${g.pass ? "pass" : "wait"}"><div class="t"><span>${head}</span>` +
+    `<span class="hint" tabindex="0" aria-label="How this is reached">ⓘ<span class="hintpop"><small>${esc(g.reason)}</small>` +
     `<small>Stage A bias: ${dir === "WAIT" ? "WAIT" : dir} · ${S.liq.tfs.join("/")} liq.level / liq.pool · ` +
-    `${S.liq.events === "SWEEP_ONLY" ? "sweep only" : "sweep or taken"} · within ${Liq.windowTxt(S.liq.window_min)} of ${fmt(S.asOf).slice(5)}</small></div>` +
-    side("long") + side("short") +
-    '<small class="mtfnote">Events are lq-0.5 lifecycle events stamped when they became knowable; only those at or before the replay time count. Every sweep starts with a take. A description of recorded events, not a forecast.</small>';
+    `${S.liq.events === "SWEEP_ONLY" ? "sweep only" : "sweep or taken"} · within ${Liq.windowTxt(S.liq.window_min)} of ${fmt(S.asOf).slice(5)}</small>` +
+    '<small>Events are lq-0.5 lifecycle events stamped when they became knowable; only those at or before the replay time count. Every sweep starts with a take. A description of recorded events, not a forecast.</small>' +
+    `</span></span></div></div>` +
+    side("long") + side("short");
   renderChain();
 }
 
@@ -1727,16 +1743,20 @@ function renderTrade() {
     body += `<table class="tvlev"><tr><td>${d.state === "ENTER" ? "Setup" : "Last setup"}</td><td>${hm(S.tvSetup.it.at_ms)} IST · ${EZ.tag(S.tvSetup.it.z)} ${S.tvSetup.it.z.tf}</td></tr>` +
       `<tr><td>Entry</td><td>${n2(entry)} <small>(setup close)</small></td></tr><tr><td>Stop</td><td>${n2(stop)} <small>risk ${n2(risk)} pts</small></td></tr>` +
       `<tr><td>Target</td><td>${tg ? `${n2(tg.price)} <small>${esc(tg.label)} · ${r.toFixed(1)} R</small>` : "<small>no opposite-side liquidity beyond the entry</small>"}</td></tr></table>` +
-      `<table class="chainsteps">${S.tvSetup.c.steps.map((x) => `<tr><td class="ok">✓ ${x.step.replace("_", " ")}</td><td>${esc(x.reason)}</td></tr>`).join("")}</table>`;
+      `<details class="why"><summary>Setup steps (${S.tvSetup.c.steps.length} ✓)</summary>` +
+      `<table class="chainsteps">${S.tvSetup.c.steps.map((x) => `<tr><td class="ok">✓ ${x.step.replace("_", " ")}</td><td>${esc(x.reason)}</td></tr>`).join("")}</table></details>`;
   }
+  // compact (doc 37): one line per entry zone, its step reason in the tooltip; the decision's note cut to two lines,
+  // in full in its tooltip
   if (S.tvZones.length) {
     body += `<div class="mtfgroup">Entry zones (${tf}) · waiting for a valid rejection</div>` + S.tvZones.map(({ z, c }) =>
-      `<div class="tvzone pick${z.key === S.ezSel ? " sel" : ""}" data-tvz="${esc(z.key)}"><span class="ezv ${z.side}">${EZ.tag(z)}</span> ` +
-      `${n2(z.bottom)}–${n2(z.top)} <small>formed ${hm(z.formed_ms)} · ${esc(c.steps[3].reason)}</small></div>`).join("");
+      `<div class="tvzone pick${z.key === S.ezSel ? " sel" : ""}" data-tvz="${esc(z.key)}" title="${esc(`formed ${hm(z.formed_ms)} IST · ${c.steps[3].reason}`)}"><span class="ezv ${z.side}">${EZ.tag(z)}</span> ` +
+      `${n2(z.bottom)}–${n2(z.top)} <small>formed ${hm(z.formed_ms)}</small></div>`).join("");
   }
   const lines = (S.lineTips || []).length, marks = S.markTips ? S.markTips.size : 0;
-  el.innerHTML = `<div class="tvcard ${d.state}"><div class="t">${esc(d.title)}</div><small>${esc(d.note)}</small></div>` + body +
-    `<div class="mtfgroup">On this chart</div><div class="tvlegend">` +
+  el.innerHTML = `<div class="tvcard ${d.state}" title="${esc(`${d.title}\n${d.note}`)}"><div class="t">${esc(d.title)}</div><small class="clamp">${esc(d.note)}</small></div>` + body;
+  // the legend is reference, not decision: it sits behind the ⓘ in the card's title (doc 37)
+  $("tvlegend").innerHTML = `<div class="mtfgroup">On this chart</div><div class="tvlegend">` +
     `<div><i class="sw" style="background:rgba(${TV.RGB.bull},.5)"></i> bullish zone <i class="sw" style="background:rgba(${TV.RGB.bear},.5)"></i> bearish zone ` +
     `<small>(dashed = FVG, solid = OB; ▾ = became valid; dotted outline = the candle that made it)</small></div>` +
     `<div><i class="sw" style="background:#fb923c"></i> buy-side <i class="sw" style="background:#2dd4bf"></i> sell-side <i class="sw" style="background:#c084fc"></i> previous day ` +
@@ -1836,8 +1856,12 @@ function jnMarkers(barAt) {
   return out;
 }
 
-// The price a position is marked at: the live forming 1M close, else the last closed 1M close at the clock.
+// The price a position is marked at: in Live, CoinDCX's mark price while this market has an open position (the same
+// number as the header's positions and the CoinDCX app); else the live forming 1M close, else the last closed 1M
+// close at the clock.
 function jnPrice() {
+  const mk = S.mode === "live" && S.acct && S.acct.position && S.acct.position.mark;
+  if (mk) return +mk;
   const f = S.mode === "live" && S.day.forming && S.day.forming["1M"];
   const b = f || (S.day.bars["1M"] || []).filter((x) => x.ct <= S.asOf).pop();
   return b ? +b.c : null;
@@ -1949,6 +1973,7 @@ function renderJournal() {
   html += `<small class="mtfnote">Your journal trades (account #${m.user_id}, read-only; only trades with verified UTC times). ` +
     `Select a candle and use "Log a trade here" to open the journal form prefilled.</small>`;
   el.innerHTML = html;
+  renderHdr();
   el.onclick = (ev) => {
     const r = ev.target.closest("[data-jn]");
     if (r) { const t2 = S.jn.trades.find((x) => x.id === +r.dataset.jn); S.jn.sel = S.jn.sel && S.jn.sel.id === t2.id ? null : t2; render(); return; }
@@ -2167,6 +2192,19 @@ async function loadAccount() {
 
 function acctLive() { return S.mode === "live" && S.acct && S.acct.enabled; }
 
+// Since P2 every CoinDCX trade is also a journal trade: its fills are drawn once (as journal fills) and its open
+// position by the journal (line, chip, TP / SL); this layer then adds only what the journal lacks.
+function acctJournalOrders() {
+  const ids = new Set();
+  for (const t of (S.jn && S.jn.trades) || []) for (const l of t.legs) if (l.order_id) ids.add(l.order_id);
+  return ids;
+}
+
+function acctPositionInJournal() {
+  const now = S.asOf * 1000;
+  return JNOK && ((S.jn && S.jn.trades) || []).some((t) => t.imported_from === "coindcx_futures" && JN.position(t, now).open);
+}
+
 function acctPnl(p, px) {
   if (!p || px == null) return null;
   return (p.side === "long" ? 1 : -1) * (px - +p.entry) * +p.qty;
@@ -2177,7 +2215,10 @@ function acctLines() {
   const n = (v) => (+v).toFixed(DP), p = S.acct.position;
   const line = (price, color, title, style, width = 1) => S.lines.push(candles.createPriceLine({ price: +price, color, lineWidth: width,
     lineStyle: style, axisLabelVisible: true, title }));
-  if (p) {
+  const inJournal = acctPositionInJournal();
+  if (p && inJournal) {
+    if (p.liquidation) { line(p.liquidation, "#f97316", "Liq", 1); S.lineTips.push({ price: +p.liquidation, tip: `CoinDCX liquidation price ${n(p.liquidation)}` }); }
+  } else if (p) {
     line(p.entry, "#3b82f6", "", 0, 2);
     S.lineTips.push({ price: +p.entry, tip: `CoinDCX: your open ${p.side} ${p.qty} @ ${n(p.entry)} (average entry) · ${p.leverage}× · ${p.margin}-margined` });
     if (p.take_profit) { line(p.take_profit, "#22c55e", "TP", 2); S.lineTips.push({ price: +p.take_profit, tip: `CoinDCX take profit ${n(p.take_profit)} (whole position)` }); }
@@ -2194,8 +2235,9 @@ function acctLines() {
 
 function acctMarkers(barAt) {
   if (!S.acct || !S.acct.enabled) return [];
-  const n = (v) => (+v).toFixed(DP), out = [];
+  const n = (v) => (+v).toFixed(DP), out = [], journaled = acctJournalOrders();
   for (const f of S.acct.fills || []) {
+    if (journaled.has(f.order_id)) continue;  // already drawn as a journal fill
     if (f.at_ms > S.asOf * 1000 + (S.mode === "live" ? 120000 : 0)) continue;
     const b = barAt(f.at_ms / 1000 + 1);
     if (!b) continue;
@@ -2210,7 +2252,7 @@ function acctMarkers(barAt) {
 
 // The position chip (quantity | open P&L), like the journal's and the CoinDCX app's, on the entry line.
 function drawAccountChip(fg) {
-  if (!acctLive() || !S.acct.position) return;
+  if (!acctLive() || !S.acct.position || acctPositionInJournal()) return;  // the journal draws its own chip
   const p = S.acct.position, y = candles.priceToCoordinate(+p.entry), px = jnPrice();
   if (y === null) return;
   const pnl = acctPnl(p, px), qty = `${p.side === "short" ? "−" : ""}${p.qty}`;
@@ -2232,6 +2274,7 @@ function drawAccountChip(fg) {
 function renderAccount() {
   const el = $("acctout"), a = S.acct;
   if (!el) return;
+  renderPos();
   if (!a) { el.innerHTML = '<small class="mute">loading…</small>'; return; }
   if (!a.enabled) { el.innerHTML = `<small class="mute">off: ${esc(a.reason || "")}</small>`; return; }
   const n = (v) => (+v).toFixed(DP), p = a.position, px = jnPrice(), pnl = acctPnl(p, px);
@@ -2247,12 +2290,145 @@ function renderAccount() {
     `<div class="mtfgroup">Fills · last 24 h (${today.length})</div>` +
     (today.length ? today.slice(0, 8).map((f) => `<div class="alitem fired"><small>${fmt(f.at_ms / 1000).slice(11, 19)}</small> ${f.side === "buy" ? "BUY" : "SELL"} ${esc(f.qty)} @ ${n(f.price)} <small>fee ${esc(f.fee)}${f.pieces > 1 ? ` · ${f.pieces} pieces` : ""}</small></div>`).join("")
       : '<small class="mute">none</small>') +
-    `<div><small class="mute">CoinDCX, read-only · updated ${a.checked_ms ? fmt(a.checked_ms / 1000).slice(11, 19) : "—"} IST · not written to the journal yet</small></div>`;
+    `<div><small class="mute">CoinDCX, read-only · updated ${a.checked_ms ? fmt(a.checked_ms / 1000).slice(11, 19) : "—"} IST · trades go to the journal automatically (account sync)</small></div>`;
+}
+
+// ---- Layout (37_PAGE_LAYOUT.md): your trades and alerts live in header drawers; the right column is analysis only,
+// with one short position line on top while a position is open; the chart footer says how today went.
+const STAB_KEY = "sentinel.sidetab";
+S.stab = (() => { try { return localStorage.getItem(STAB_KEY) || "now"; } catch { return "now"; } })();
+
+function applySideTab() {
+  const tab = TVOK && S.view === "trading" ? "now" : S.stab;
+  document.querySelectorAll(".side > .panel[data-tab]").forEach((p) => p.classList.toggle("tabhide", p.dataset.tab !== tab));
+  document.querySelectorAll("#sidetabs [data-stab]").forEach((b) => b.classList.toggle("on", b.dataset.stab === tab));
+}
+
+function openDrawer(id) {
+  document.querySelectorAll(".drawer").forEach((d) => (d.hidden = d.id !== id || !d.hidden));
+  document.querySelectorAll(".hdrbtn[data-drawer]").forEach((b) => b.classList.toggle("on", !$(b.dataset.drawer).hidden));
+}
+
+function initLayout() {
+  document.querySelectorAll(".hdrbtn[data-drawer]").forEach((b) => (b.onclick = () => openDrawer(b.dataset.drawer)));
+  document.querySelectorAll(".drawclose").forEach((b) => (b.onclick = () => openDrawer(null)));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") openDrawer(null); });
+  $("sidetabs").onclick = (e) => {
+    const b = e.target.closest("[data-stab]");
+    if (!b) return;
+    S.stab = b.dataset.stab;
+    try { localStorage.setItem(STAB_KEY, S.stab); } catch { /* per-viewer only */ }
+    applySideTab();
+  };
+  $("todaystrip").onclick = (e) => {
+    const b = e.target.closest("[data-open]");
+    if (b) openDrawer(b.dataset.open);
+    const s = e.target.closest("[data-alshow]");
+    if (s && S.al.data) alertShow(S.al.data.fired.find((r) => r.id === s.dataset.alshow));
+  };
+  applySideTab();
+  loadPortfolio();  // positions are not tied to the chart: shown while the day still loads
+  setInterval(loadPortfolio, 10000);
+}
+
+// The open position in one or two lines: CoinDCX's in Live mode, else the journal's at the clock.
+function renderPos() {
+  const el = $("poscard");
+  if (!el || !S.day) return;
+  const n = (v) => (+v).toFixed(DP), px = jnPrice();
+  let p = null;
+  if (acctLive() && S.acct.position) {
+    const a = S.acct.position;
+    p = { side: a.side, qty: +a.qty, entry: +a.entry, stop: a.stop_loss, target: a.take_profit, liq: a.liquidation, cur: "USDT" };
+  } else if (JNOK && S.jn && S.jn.trades) {
+    const now = S.asOf * 1000;
+    for (const t of S.jn.trades) {
+      const pos = JN.position(t, now);
+      if (pos.open) { p = { side: t.direction, qty: pos.open, entry: pos.avg, stop: t.stop, target: t.target, liq: null, cur: t.currency, id: t.id }; break; }
+    }
+  }
+  el.hidden = !p;
+  if (!p) return;
+  const sign = p.side === "long" ? 1 : -1, pnl = px == null ? null : sign * (px - p.entry) * p.qty;
+  const pts = (lvl) => (px == null ? "" : ` <small>(${(Math.abs(px - lvl)).toFixed(DP)})</small>`);
+  el.className = `poscard ${p.side}`;
+  el.title = `Open ${p.side} ${p.qty} @ ${n(p.entry)}${p.id ? ` (journal #${p.id})` : " (CoinDCX)"} · open P&L = quantity × move at ${px == null ? "—" : n(px)}, before fees and funding. (distance) = price points from the last price.`;
+  // in Replay the position is the journal's at the replay clock; with no candle at that clock (market closed, or a
+  // clock past the newest data) there is no price to mark it at
+  const where = S.mode === "live" ? "" : `<small> · at replay ${fmt(S.asOf).slice(5, 16)}</small>`;
+  el.innerHTML = `<div class="l1"><span>${p.side === "long" ? "▲ LONG" : "▼ SHORT"} ${p.qty} @ ${n(p.entry)}${where}</span>` +
+    `<span class="${pnl == null ? "" : pnl >= 0 ? "up" : "down"}">${pnl == null ? '<small title="No candle at the replay clock to price it (market closed, or no data yet)">no price</small>' : usd(pnl)}</span></div>` +
+    (pnl != null && S.pf && S.pf.rate ? `<div class="l2" style="text-align:right"><span class="inr ${sgn(pnl)}">${inr(pnl * +S.pf.rate)}</span> <small>at ₹${esc(S.pf.rate)} / USD</small></div>` : "") +
+    `<div class="l2">SL ${p.stop != null ? n(p.stop) + pts(+p.stop) : "—"} · TP ${p.target != null ? n(p.target) + pts(+p.target) : "—"}${p.liq ? ` · Liq ${n(p.liq)}` : ""}</div>`;
+}
+
+// Header badges and the footer's "today" line.
+function renderHdr() {
+  const jb = $("hdr-jn-badge"), ab = $("hdr-al-badge"), strip = $("todaystrip");
+  if (!jb) return;
+  const trades = (JNOK && S.jn && S.jn.trades) || [];
+  const closed = trades.filter((t) => t.realized_pnl != null), sum = closed.reduce((s, t) => s + +t.realized_pnl, 0);
+  const cur = (trades[0] && trades[0].currency) || "USDT";
+  jb.textContent = trades.length ? `${trades.length}${closed.length ? ` · ${sum >= 0 ? "+" : "−"}${Math.abs(sum).toFixed(2)}` : ""}` : "";
+  jb.className = `badge${closed.length ? (sum >= 0 ? " up" : " down") : ""}`;
+  const fired = (S.al.data && S.al.data.fired) || [], today = fmt(Date.now() / 1000).slice(0, 10);
+  const firedToday = fired.filter((r) => fmt(Date.parse(r.at_utc) / 1000).slice(0, 10) === today);
+  const last = fired[0], fresh = last && Date.now() - Date.parse(last.at_utc) < 5 * 60 * 1000;
+  ab.textContent = firedToday.length ? String(firedToday.length) : "";
+  ab.className = `badge${fresh ? " hot" : ""}`;
+  const day = S.day ? S.day.date : "";
+  strip.innerHTML = `<button type="button" data-open="drawer-journal">${day ? esc(day.slice(5)) : "Day"}</button>: ` +
+    (trades.length ? `${trades.length} trade${trades.length === 1 ? "" : "s"}${closed.length ? ` · <b class="${sum >= 0 ? "up" : "down"}">${sum >= 0 ? "+" : "−"}${Math.abs(sum).toFixed(2)} ${esc(cur)}</b> closed` : ""}` : "no trades") +
+    (last ? ` · last alert ${fmt(Date.parse(last.at_utc) / 1000).slice(11, 16)} ${esc(last.text)} <button type="button" data-alshow="${esc(last.id)}">show</button>` : "");
 }
 
 function initAccount() {
   loadAccount();
   setInterval(loadAccount, 10000);
+}
+
+// ---- Open positions, every instrument (header ◉ + drawer): CoinDCX's open positions with open P&L at its mark price
+// in USD (USDT) and ₹ at CoinDCX's USDT → INR rate, and the combined total. Read-only, from /api/portfolio.
+S.pf = null;
+
+async function loadPortfolio() {
+  try { S.pf = await (await fetch("/api/portfolio")).json(); } catch { S.pf = S.pf ? { ...S.pf, error: "the viewer server did not answer" } : { enabled: true, positions: [], error: "the viewer server did not answer" }; }
+  renderPortfolio();
+  renderPos();
+}
+
+const usd = (v) => (v == null ? "—" : `${+v >= 0 ? "+" : "−"}${Math.abs(+v).toFixed(2)} USD`);
+const inr = (v) => (v == null ? "" : `${+v >= 0 ? "+" : "−"}₹${Math.abs(+v).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+const sgn = (v) => (v == null ? "" : +v >= 0 ? "up" : "down");
+
+function renderPortfolio() {
+  const btn = $("hdr-pf"), txt = $("hdr-pf-txt"), el = $("pfout"), pf = S.pf;
+  if (!btn) return;
+  if (!pf || !pf.enabled) {
+    txt.textContent = "Positions"; btn.classList.add("flat");
+    el.innerHTML = `<small class="mute">${pf ? `off: ${esc(pf.reason || "")}` : "loading…"}</small>`;
+    return;
+  }
+  const ps = pf.positions || [];
+  btn.classList.toggle("flat", !ps.length);
+  txt.innerHTML = ps.length
+    ? `${ps.length} open · <b class="${sgn(pf.total_usdt)}">${usd(pf.total_usdt)}</b>${pf.total_inr != null ? ` · <span class="${sgn(pf.total_inr)}">${inr(pf.total_inr)}</span>` : ""}`
+    : "Flat";
+  const n = (v, dp) => (v == null ? "—" : dp == null ? String(+v) : (+v).toFixed(dp));
+  el.innerHTML = (pf.error ? `<div class="alerr">${esc(pf.error)} · showing the last good read</div>` : "") +
+    (ps.length ? `<table><tr><th>Instrument</th><th>Position</th><th class="r">Mark</th><th class="r">Open P&amp;L</th></tr>` +
+      ps.map((p) => `<tr><td><b>${p.url ? `<a href="${esc(p.url)}" title="Open the ${esc(p.label)} chart">${esc(p.label)}</a>` : esc(p.label)}</b>` +
+        `<br><small class="mute">${esc(p.margin || "")}</small></td>` +
+        `<td><span class="side ${p.side}">${p.side === "long" ? "▲ LONG" : "▼ SHORT"}</span> ${esc(p.qty)} @ ${n(p.entry, p.dp)}` +
+        `<br><small class="mute">SL ${n(p.stop_loss, p.dp)} · TP ${n(p.take_profit, p.dp)} · Liq ${n(p.liquidation, p.dp)}</small></td>` +
+        `<td class="r">${n(p.mark, p.dp)}</td>` +
+        `<td class="r"><b class="${sgn(p.pnl_usdt)}">${usd(p.pnl_usdt)}</b><br><span class="${sgn(p.pnl_inr)}">${inr(p.pnl_inr)}</span></td></tr>`).join("") +
+      `<tr class="total"><td colspan="3">Combined (${ps.length})${pf.complete === false ? " <small>· some without a mark price</small>" : ""}</td>` +
+      `<td class="r"><span class="${sgn(pf.total_usdt)}">${usd(pf.total_usdt)}</span><br><span class="${sgn(pf.total_inr)}">${inr(pf.total_inr)}</span></td></tr></table>`
+      : '<small class="mute">No open positions.</small>') +
+    `<div class="note">Open P&amp;L = quantity × (mark − entry), at CoinDCX's mark price, before fees and funding. ` +
+    `₹ at CoinDCX's USDT → INR rate ${pf.rate ? `<b>${esc(pf.rate)}</b>` : "(not read yet)"}. ` +
+    `Updated ${pf.checked_ms ? fmt(pf.checked_ms / 1000).slice(11) : "—"} · read-only.</div>`;
 }
 
 // "show" on a fired alert, in place: a 🔔 above the candle it happened on, a dashed line at its price(s), the chart
@@ -2382,6 +2558,7 @@ function alertUnmark() {
 function renderAlerts() {
   const el = $("alout"), d = S.al.data;
   if (!el) return;
+  renderHdr();
   if (!d) { el.innerHTML = `<small class="mute">${esc(S.al.err || "loading…")}</small>`; return; }
   const s = d.settings, n = (v) => (+v).toFixed(DP);
   const hm = (iso) => fmt(Date.parse(iso) / 1000).slice(11, 16);
@@ -2807,6 +2984,7 @@ function drawSessions() {
   drawSessionBreak(fg, H);  // independent of the session-overlay toggle
   drawAlertMark(fg, H);
   drawAccountChip(fg);
+  renderPos();
   if (!o.on || !S.day || !S.drawn || !S.drawn.length || !clock) return;
   const tsc = chart.timeScale(), paneW = tsc.width(), paneH = H - tsc.height();
   const tfSec = TFS.find(([n]) => n === S.tf)[1];
@@ -3384,6 +3562,7 @@ function applyInstrument(inst) {
 }
 
 async function init() {
+  initLayout();  // first: drawers, side tabs and open positions work while the day loads
   initChartNav();
   initTradeView();
   initStyle();

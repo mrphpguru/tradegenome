@@ -74,3 +74,47 @@ def test_the_page_wires_the_account_panel():
         assert hook in app, hook
     server = (static.parent / "server.py").read_text(encoding="utf-8")
     assert '"/api/account"' in server
+
+
+# ---- every open position, all instruments, P&L in USDT and INR (positions everywhere, 2026-10-25) ----------------
+
+def test_portfolio_lists_every_open_position_with_pnl_in_usdt_and_inr():
+    rows = POS + [{"pair": "B-XAU_USDT", "active_pos": 0.5, "avg_price": 4000.0, "mark_price": 4010.25, "margin_currency_short_name": "INR"}]
+    p = view.portfolio(rows, "102.0")
+    assert [(x["market"], x["side"], x["qty"], x["pnl_usdt"], x["pnl_inr"]) for x in p["positions"]] == [
+        ("NATGAS", "short", "100", "-0.0547", "-5.5879"),  # (3.05254784 − 3.052) × −100 = −0.054784; × 102, truncated
+        ("XAU", "long", "0.5", "5.125", "522.75")]
+    assert p["total_usdt"] == "5.0702" and p["total_inr"] == "517.162" and p["rate"] == "102" and p["complete"]
+    assert view.portfolio(POS[:1], "102.0")["positions"] == []  # flat: nothing listed
+    assert view.portfolio(rows, None)["total_inr"] is None  # no rate: USDT only
+
+
+def test_inr_rate_reads_the_public_usdtinr_conversion():
+    class R:
+        def __init__(self, body): self.body = body
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): return self.body
+    body = b'[{"symbol":"USDTINR","margin_currency_short_name":"INR","target_currency_short_name":"USDT","conversion_price":102.0}]'
+    seen = []
+    assert client.inr_rate(opener=lambda req, timeout: (seen.append(req), R(body))[1]) == "102.0"
+    assert "X-auth-apikey" not in dict(seen[0].header_items())  # public: the key is never sent
+
+
+def test_the_portfolio_cache_reads_once_per_ttl_and_keeps_the_last_good_view(monkeypatch):
+    monkeypatch.setattr(client, "credentials", lambda: ("k", "s"))
+    calls, t = [], [0.0]
+
+    def positions():
+        calls.append(1)
+        if len(calls) == 2:
+            raise client.AccountError("CoinDCX not reachable")
+        return POS
+    c = live.PortfolioCache(positions=positions, rate=lambda: "102.0", clock=lambda: t[0])
+    first = c.get()
+    assert first["total_usdt"] == "-0.0547" and first["error"] is None
+    t[0] = 5.0
+    assert c.get() is first and len(calls) == 1
+    t[0] = 9.0
+    stale = c.get()
+    assert stale["positions"] == first["positions"] and stale["error"] == "CoinDCX not reachable"

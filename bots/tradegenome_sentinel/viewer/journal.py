@@ -52,18 +52,20 @@ def _s(v) -> str | None:
 
 EXEC_COLS = ("e.id, e.symbol, e.market, e.direction, e.currency, e.status, e.execution_environment, e.planned_quantity, "
              "e.planned_entry, e.planned_stop, e.planned_target, e.realized_pnl, e.realized_r, e.planned_at, e.opened_at, "
-             "e.closed_at, e.plan_recorded, s.name")
+             "e.closed_at, e.plan_recorded, s.name, e.imported_from")
 
 
 def _trade(row: tuple, legs: list[tuple]) -> dict:
+    """`imported_from` 'coindcx_futures' = synced from the CoinDCX account (36_COINDCX_ACCOUNT_SYNC.md P2); each leg's
+    `order_id` is the broker order, so the page draws a CoinDCX fill once (as the journal fill) and not twice."""
     (eid, symbol, market, direction, currency, status, env, pq, pe, ps, pt, pnl, r, planned, opened, closed, recorded,
-     strategy) = row
+     strategy, imported) = row
     return {"id": eid, "symbol": symbol, "market": market, "direction": direction, "currency": currency or "INR",
             "status": status, "environment": env, "strategy": strategy, "planned_quantity": _s(pq), "planned_entry": _s(pe),
             "stop": _s(ps), "target": _s(pt), "realized_pnl": _s(pnl), "realized_r": _s(r), "planned_ms": _ms(planned),
-            "opened_ms": _ms(opened), "closed_ms": _ms(closed), "plan_recorded": recorded,
+            "opened_ms": _ms(opened), "closed_ms": _ms(closed), "plan_recorded": recorded, "imported_from": imported,
             "legs": [{"kind": k, "side": side, "quantity": _s(q), "price": _s(p), "fees": _s(f), "fees_pending": bool(pend),
-                      "at_ms": _ms(at)} for k, side, q, p, f, pend, at in legs],
+                      "at_ms": _ms(at), "order_id": oid} for k, side, q, p, f, pend, at, oid in legs],
             "journal_url": f"{portal_url()}{EXECUTIONS}/{eid}", "review_url": f"{portal_url()}{EXECUTIONS}/{eid}/review"}
 
 
@@ -77,7 +79,7 @@ def _rows(where: str, args: tuple, profile_key: str, connect=db.connect) -> list
             rows = [r for r in cur.fetchall() if key(r[1]) in SYMBOLS.get(profile_key, ())]
             out = []
             for r in rows:
-                cur.execute("SELECT kind, side, quantity, price, fees, fees_pending, executed_at FROM trade_legs "
+                cur.execute("SELECT kind, side, quantity, price, fees, fees_pending, executed_at, broker_order_id FROM trade_legs "
                             "WHERE strategy_execution_id = %s ORDER BY executed_at, id", (r[0],))
                 out.append(_trade(r, list(cur.fetchall())))
         return out

@@ -39,6 +39,42 @@ def position(rows: list[dict], pair: str) -> dict | None:
     return None
 
 
+def market(pair: str) -> str:
+    """B-NATGAS_USDT → NATGAS."""
+    return pair.removeprefix("B-").split("_")[0]
+
+
+Q = Decimal("0.0001")
+
+
+def portfolio(rows: list[dict], rate: str | None) -> dict:
+    """Every open position on the account, whatever the instrument, with its open P&L at CoinDCX's mark price
+    (quantity × move, before fees and funding) in USDT and, at CoinDCX's USDT → INR rate, in INR; plus the totals.
+    Amounts are truncated to 4 dp."""
+    r = _d(rate)
+    out, total, complete = [], Decimal(0), True
+    for row in rows:
+        q, entry, mark = _d(row.get("active_pos")), _d(row.get("avg_price")), _d(row.get("mark_price"))
+        if not q:
+            continue
+        pnl = (mark - entry) * q if mark is not None and entry is not None else None
+        if pnl is None:
+            complete = False
+        else:
+            total += pnl
+        out.append({"pair": row.get("pair"), "market": market(str(row.get("pair") or "")), "side": "long" if q > 0 else "short",
+                    "qty": _s(abs(q)), "entry": _s(entry), "mark": _s(mark),
+                    "pnl_usdt": _s(pnl.quantize(Q, "ROUND_DOWN")) if pnl is not None else None,
+                    "pnl_inr": _s((pnl * r).quantize(Q, "ROUND_DOWN")) if pnl is not None and r else None,
+                    "stop_loss": _s(_d(row.get("stop_loss_trigger"))), "take_profit": _s(_d(row.get("take_profit_trigger"))),
+                    "liquidation": _s(_d(row.get("liquidation_price"))), "margin": row.get("margin_currency_short_name"),
+                    "updated_ms": row.get("updated_at")})
+    out.sort(key=lambda p: p["market"])
+    return {"positions": out, "rate": _s(r), "complete": complete,
+            "total_usdt": _s(total.quantize(Q, "ROUND_DOWN")),
+            "total_inr": _s((total * r).quantize(Q, "ROUND_DOWN")) if r else None}
+
+
 ORDER_NAMES = {"stop_market": "Stop loss", "stop_limit": "Stop loss (limit)", "take_profit_market": "Take profit",
                "take_profit_limit": "Take profit (limit)", "limit_order": "Limit", "market_order": "Market"}
 TRIGGERED = ("stop_market", "stop_limit", "take_profit_market", "take_profit_limit")

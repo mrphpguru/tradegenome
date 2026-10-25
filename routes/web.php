@@ -43,6 +43,7 @@ Route::prefix('internal/sentinel')->group(function () {
     Route::get('/trades/open', [SentinelTradeController::class, 'open']);
     Route::post('/trades', [SentinelTradeController::class, 'store']);
     Route::post('/trades/{execution}/fills', [SentinelTradeController::class, 'fill'])->whereNumber('execution');
+    Route::post('/trades/sync', [SentinelTradeController::class, 'sync']);
 });
 
 // Fyers OAuth redirect target (the app's registered redirect_uri). Unauthenticated by necessity —

@@ -65,6 +65,8 @@ class StrategyExecution extends Model
         'planned_at',
         'opened_at',
         'closed_at',
+        'voided_at',
+        'void_reason',
         'time_basis',
         'plan_recorded',
     ];
@@ -100,6 +102,7 @@ class StrategyExecution extends Model
             'planned_at'            => 'datetime',
             'opened_at'             => 'datetime',
             'closed_at'             => 'datetime',
+            'voided_at'             => 'datetime',
         ];
     }
 

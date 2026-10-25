@@ -84,6 +84,96 @@ matched. **Backfill from 2026-04-01.** Fees in ₹ per the app; the unit is conf
 - Until P2 voids #70–73, their journal markers can show beside the CoinDCX fills of the same trades.
 - **Tests:** `test_sentinel_account_view.py` (5) plus `test_sentinel_account.py` (4).
 
+## P2 · journal (built and run 2026-10-24)
+
+**Fee unit settled.** The owner saw ₹12.4 in the app for the fill that the API gives as 0.14669. So the API fee is
+**USDT**, and it is stored as given: the journal's prices and P&L for these trades are USDT, and no exchange rate is
+assumed.
+
+**Journal (Laravel):**
+- **Void:**
+  - migration `2026_10_24_120000` adds `voided_at` and `void_reason`;
+  - `ExecutionStatus::Voided`;
+  - the state machine allows open / closed / abandoned → voided;
+  - `VoidExecutionAction` and `ExecutionService::void` record the workflow event `execution.voided` (allowlisted);
+  - `php artisan executions:void {ids} --user= --reason=`;
+  - analytics count `closed` only and the chart draws `open` / `closed` only, so voided trades drop out with no
+    other change.
+- **Sync:**
+  - `BrokerTradeSyncService` with `BrokerTradeData` / `BrokerFillData`, endpoint
+    `POST internal/sentinel/trades/sync` (shared key, one account);
+  - a trade is found by `dedup_key` (`dcx:<pair>:<first order id>`), and only fills whose `broker_order_id` is not
+    on it yet are added, through `ExecutionService` (plan / open / add leg / close and the orchestrator replay);
+  - actual fees, never pending; `imported_from = coindcx_futures`; `plan_recorded = after_trade`; times UTC;
+  - stop / target of the open trade come from the position's TP / SL triggers;
+  - a voided trade is never revived; a fill that does not fit (no entry first, an exit larger than the open
+    quantity, before the last fill) is refused with nothing half-written.
+
+**Sentinel:**
+- `account/sync.py`:
+  - merges an order's pieces into one fill;
+  - sends an order only when it is **settled** (not open on CoinDCX, last piece ≥ 20 s old);
+  - groups flat → flat;
+  - splits a flipping order with its fee pro rata;
+  - checks that the position rebuilt from the fills since the last flat moment equals CoinDCX's, or nothing is
+    written.
+- `python -m bots.tradegenome_sentinel.account sync [--dry-run]` runs one pass.
+- The supervisor job **account-sync** (`sync --loop`) runs every 15 s. It logs a market only when something
+  changes. Its state is `storage/bot-sentinel/logs/account_sync_state.json` (gitignored; losing it only means
+  re-sending, which is idempotent).
+- The viewer's journal reader now gives `imported_from` and each fill's `order_id`, so the chart draws a CoinDCX
+  fill once (as the journal fill) and the open position once (the journal's line, chip, TP / SL, plus CoinDCX's
+  liquidation line).
+
+**Run on 2026-10-24:**
+1. Backup `storage/app/backups/journal_before_coindcx_sync_20261024_172836.sql` (gitignored).
+2. Only the void migration was run; three unrelated market-data migrations stay pending on this machine.
+3. #70–73 voided.
+4. Backfill from 2026-04-01:
+   - gold 332 orders → 143 trades (first 2026-04-05);
+   - natural gas 12 orders → 6 trades (first 2026-10-20);
+   - 148 closed + 1 open (#222, natural gas short 100 @ 3.052, SL 3.083, TP 3.029);
+   - 348 fills, 0 fees pending;
+   - the position check matched (gold 0, natural gas −100);
+   - a second run added nothing.
+5. The real #71 is #206: +2.67 USDT after fees (the ticket had +1.21 before fees).
+6. The symbols were renamed to the journal's `XAUUSDT` / `NATGASUSDT` (metadata only); the sync now sends those.
+
+**Tests:**
+- `tests/Feature/Domain/Execution/BrokerTradeSyncTest.php` (3);
+- `test_sentinel_account_sync.py` (5);
+- the journal view test extended;
+- the execution suite: 62 pass and the 1 known unrelated failure (`ComputeExecutionExcursionActionTest`, warehouse);
+- state machine and workflow event unit tests: 13 pass.
+
+**Still open (P3):**
+- retire the ticket's Buy / Sell;
+- funding fees: `cumulative_funding_fee` is null so far, and the transaction stages are still to be read;
+- stop / target for past trades from their TP / SL order history;
+- a daily journal ↔ CoinDCX check.
+
+## Open positions everywhere (2026-10-25)
+
+Owner: "everywhere I want to see all active positions, the active P&L of each and combined, in USD and INR; the
+conversion rate from CoinDCX (102 now)."
+
+- **`GET /api/portfolio`** on every viewer: every open CoinDCX position, whatever the instrument (one positions read,
+  all pairs, INR + USDT margin), cached `PortfolioCache` (8 s; the rate 5 min; last good view kept with the error).
+- **P&L** = quantity × (mark − entry) at CoinDCX's **mark price**, before fees and funding, in USDT (= USD) and in ₹ at
+  CoinDCX's public **USDTINR conversion** (`/api/v1/derivatives/futures/data/conversions`, no key; 102.0 on
+  2026-10-25). Amounts truncated to 4 dp. `account/view.py portfolio()`, `client.inr_rate()`.
+- **Page:**
+  - header **◉** button on every viewer page: `1 open · −0.05 USD · −₹5.59` (or `Flat`);
+  - its drawer: each position (instrument, linked to its viewer when there is one; side, quantity, entry; SL / TP /
+    Liq; mark; P&L in USD and ₹) and the combined line;
+  - the right column's position line adds ₹.
+- **One price everywhere:** in Live, a market with an open CoinDCX position is marked at CoinDCX's mark price on its
+  chart chip, its position line and the journal panel too (`jnPrice`), so every number matches the header and the
+  CoinDCX app. Off-hours the mark follows the underlying and can differ from the last traded price.
+- A new instrument appears in the list as soon as it has a position; it gets a link once it has a viewer
+  (`alerts/store.py MARKETS`).
+- Tests: `test_sentinel_account_view.py` (portfolio, rate read without the key, cache).
+
 ## P0 · how to run
 
 1. The owner creates the API key on CoinDCX and adds `COINDCX_API_KEY=` and `COINDCX_API_SECRET=` to

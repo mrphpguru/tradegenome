@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers\Internal;
 
+use App\Domain\Execution\DTOs\BrokerFillData;
+use App\Domain\Execution\DTOs\BrokerTradeData;
 use App\Domain\Execution\Enums\Direction;
 use App\Domain\Execution\Enums\ExecutionEnvironment;
 use App\Domain\Execution\Enums\ExecutionStatus;
 use App\Domain\Execution\Enums\LegKind;
 use App\Domain\Execution\Models\StrategyExecution;
+use App\Domain\Execution\Services\BrokerTradeSyncService;
 use App\Domain\Execution\Services\TradeTicketService;
 use App\Domain\Execution\Support\SentinelLink;
 use App\Domain\Strategy\Models\StrategyVersion;
@@ -25,7 +28,10 @@ use InvalidArgumentException;
  */
 final class SentinelTradeController extends Controller
 {
-    public function __construct(private readonly TradeTicketService $ticket) {}
+    public function __construct(
+        private readonly TradeTicketService $ticket,
+        private readonly BrokerTradeSyncService $sync,
+    ) {}
 
     public function strategies(Request $request): JsonResponse
     {
@@ -98,6 +104,47 @@ final class SentinelTradeController extends Controller
         }
 
         return response()->json(['trade' => ['id' => $e->id, 'status' => $e->status->value]]);
+    }
+
+    /**
+     * A broker trade, flat to flat, synced idempotently (36_COINDCX_ACCOUNT_SYNC.md P2): created on first sight by its
+     * key, then only fills of orders not yet on it are added. Sending it again changes nothing.
+     */
+    public function sync(Request $request): JsonResponse
+    {
+        $userId = $this->authorizeKey($request);
+        $v = $request->validate([
+            'key' => ['required', 'string', 'max:64'],
+            'strategy_version_id' => ['required', 'integer'],
+            'symbol' => ['required', 'string', 'max:32'],
+            'side' => ['required', Rule::in(['long', 'short'])],
+            'stop' => ['nullable', 'numeric', 'gt:0'],
+            'target' => ['nullable', 'numeric', 'gt:0'],
+            'fills' => ['required', 'array', 'min:1', 'max:500'],
+            'fills.*.order_id' => ['required', 'string', 'max:64'],
+            'fills.*.kind' => ['required', Rule::in(['entry', 'scale_in', 'partial_exit', 'exit'])],
+            'fills.*.quantity' => ['required', 'numeric', 'gt:0'],
+            'fills.*.price' => ['required', 'numeric', 'gt:0'],
+            'fills.*.fee' => ['required', 'numeric', 'gte:0'],
+            'fills.*.executed_at' => ['required', 'date'],
+        ]);
+        abort_unless(StrategyVersion::query()->whereKey((int) $v['strategy_version_id'])
+            ->whereHas('strategy', fn ($q) => $q->where('user_id', $userId))->exists(), 422, 'Unknown strategy for the journal account.');
+        try {
+            $out = $this->sync->sync($userId, new BrokerTradeData(
+                key: $v['key'], strategyVersionId: (int) $v['strategy_version_id'], symbol: $v['symbol'],
+                direction: Direction::from($v['side']), stop: $this->num($v['stop'] ?? null), target: $this->num($v['target'] ?? null),
+                fills: array_map(fn (array $f) => new BrokerFillData(orderId: $f['order_id'], kind: LegKind::from($f['kind']),
+                    quantity: (string) $f['quantity'], price: (string) $f['price'], fee: (string) $f['fee'],
+                    executedAt: $this->instant($f['executed_at'])), array_values($v['fills'])),
+            ));
+        } catch (InvalidArgumentException $ex) {
+            return response()->json(['message' => $ex->getMessage()], 422);
+        }
+        $e = $out['execution'];
+
+        return response()->json(['trade' => ['id' => $e->id, 'status' => $e->status->value, 'added' => $out['added'],
+            'realized_pnl' => $e->realized_pnl]]);
     }
 
     private function authorizeKey(Request $request): int

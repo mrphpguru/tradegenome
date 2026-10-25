@@ -27,6 +27,7 @@ class WorkflowEventRecorder
         'execution.closed',
         'execution.cancelled',
         'execution.abandoned',
+        'execution.voided',
         'execution.action_failed',
         'execution.replay_mutated',
         'workspace.viewed',

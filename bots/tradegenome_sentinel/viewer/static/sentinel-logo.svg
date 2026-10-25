@@ -1,11 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 120" role="img" aria-label="TradeGenome Sentinel">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 476 66" role="img" aria-label="TradeGenome Sentinel">
   <defs>
     <linearGradient id="sg" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0" stop-color="#34d399"/>
       <stop offset="1" stop-color="#6d7cf0"/>
     </linearGradient>
   </defs>
-  <g transform="translate(10,14)">
+  <!-- header lockup: the eye scaled to the text height; the tagline is left out (unreadable at 30 px) -->
+  <g transform="translate(0,1) scale(0.7)">
     <!-- eye -->
     <path d="M4 46 Q46 0 88 46 Q46 92 4 46 Z" fill="url(#sg)"/>
     <circle cx="46" cy="46" r="26" fill="#0b1220"/>
@@ -23,7 +24,5 @@
     <path d="M62 34 Q72 28 80 20" fill="none" stroke="#6d7cf0" stroke-width="1.4"/>
     <circle cx="82" cy="17" r="6" fill="url(#sg)"/>
   </g>
-  <text x="118" y="62" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="34" font-weight="700" fill="#e6edf7">TradeGenome</text>
-  <text x="352" y="62" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="34" font-weight="700" fill="url(#sg)">Sentinel</text>
-  <text x="120" y="88" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" letter-spacing="2" fill="#8ea0b8">LIKE A SENIOR TRADER BESIDE YOU</text>
+  <text x="74" y="46" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="38" font-weight="700" fill="#e6edf7">TradeGenome<tspan dx="10" fill="url(#sg)">Sentinel</tspan></text>
 </svg>

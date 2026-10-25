@@ -3,6 +3,8 @@ fills with the journal. READ-ONLY on both sides; writes only a local report unde
 (gitignored: it holds account data).
 
   python -m bots.tradegenome_sentinel.account probe [days=7]
+  python -m bots.tradegenome_sentinel.account sync [--dry-run]   one pass: CoinDCX fills → journal trades (P2)
+  python -m bots.tradegenome_sentinel.account sync --loop        the supervisor job: every 15 s
 """
 from __future__ import annotations
 
@@ -89,7 +91,128 @@ def probe(days: int) -> int:
     return 0 if ok else 1
 
 
+SYNC_STATE = native.STORAGE / "logs" / "account_sync_state.json"  # gitignored; losing it only means re-sending (idempotent)
+BACKFILL_FROM = "2026-04-01"  # owner, 2026-10-24
+STRATEGY_NAMES = {"xau": "CoinDCX Gold", "natgas": "CoinDCX Natural Gas"}
+LOOP_SECONDS = 15
+
+
+def _strategies() -> dict[str, int]:
+    from bots.tradegenome_sentinel.viewer import journal
+    code, out = journal.ticket("GET", "strategies")
+    if code != 200:
+        raise client.AccountError(f"journal strategies: HTTP {code} {out.get('message', '')}")
+    found = {}
+    for mk, name in STRATEGY_NAMES.items():
+        ids = [s["version_id"] for s in out.get("strategies") or [] if str(s.get("name", "")).startswith(name)]
+        if not ids:
+            raise client.AccountError(f"no active journal strategy named '{name} …'")
+        found[mk] = max(ids)
+    return found
+
+
+def sync_once(state: dict, dry: bool, log=print) -> bool:
+    """One pass over both markets. Returns False when anything was refused or did not add up (nothing after that
+    point is sent for that market; the next pass tries again)."""
+    from bots.tradegenome_sentinel.account import sync
+    from bots.tradegenome_sentinel.viewer import journal
+    now = datetime.now(UTC)
+    now_ms = int(now.timestamp() * 1000)
+    positions = client.positions(list(PAIRS.values()))
+    open_ids = {o.get("id") for o in client.orders()}
+    versions = _strategies()
+    ok = True
+    for mk, pair in PAIRS.items():
+        st = state.setdefault(mk, {"anchor_ms": int(datetime.fromisoformat(BACKFILL_FROM).replace(tzinfo=UTC).timestamp() * 1000) - 1,
+                                   "sent": {}})
+        since = datetime.fromtimestamp(st["anchor_ms"] / 1000, UTC)
+        rows = []
+        for a, b in sync.date_chunks(since, now + timedelta(days=1)):
+            rows += client.trades(pair, a, b)
+        orders = [o for o in sync.merge(rows, pair) if o.first_ms > st["anchor_ms"]]
+        total = sum((o.qty if o.side == "buy" else -o.qty for o in orders), Decimal(0))
+        live = sync.live_position(positions, pair)
+        if total != live:
+            log(f"{mk}: the fills since {since:%Y-%m-%d %H:%M} add up to {total}, CoinDCX shows {live}: nothing written "
+                f"(a fill still arriving, or the start was not flat)")
+            ok = False
+            continue
+        trades, pos, flat_ms, waiting = sync.group(orders, pair, open_ids, now_ms)
+        stop, target = sync.tpsl(positions, pair)
+        summary = (f"{mk}: {len(orders)} orders since {since:%Y-%m-%d} → {len(trades)} trades"
+                   f"{f' · waiting on order {waiting.order_id[:8]}…' if waiting else ''} · position {pos}")
+        if summary != st.get("summary"):  # the loop logs a market only when something changed
+            log(summary)
+        st["summary"] = summary
+        all_sent = True
+        for t in trades:
+            ids = [f"{f['order_id']}:{f['kind']}" for f in t.fills]
+            if st["sent"].get(t.key) == ids:
+                continue
+            body = {"key": t.key, "strategy_version_id": versions[mk], "symbol": journal.SYMBOLS[mk][0], "side": t.direction, "fills": t.fills,
+                    **({"stop": stop, "target": target} if not t.closed and t is trades[-1] else {})}
+            if dry:
+                log(f"   would send {t.key[-12:]} {t.direction:5} {'closed' if t.closed else 'OPEN  '} " + " · ".join(
+                    f"{f['kind']} {f['quantity']}@{f['price']}" for f in t.fills))
+                continue
+            code, out = journal.ticket("POST", "trades/sync", body)
+            if code != 200:
+                log(f"   refused {t.key}: HTTP {code} {out.get('message', '')} {out.get('errors') or ''}")
+                ok = all_sent = False
+                break
+            st["sent"][t.key] = ids
+            tr = out["trade"]
+            if tr["added"]:
+                log(f"   #{tr['id']} {t.direction} {tr['status']} +{tr['added']} fills · realized {tr.get('realized_pnl')}")
+        if not dry and all_sent and flat_ms is not None:  # everything up to the last flat moment is in the journal
+            st["anchor_ms"] = flat_ms
+            st["sent"] = {k: v for k, v in st["sent"].items() if any(t.key == k and not t.closed for t in trades)}
+    state["last_utc"] = now.isoformat(timespec="seconds")
+    return ok
+
+
+def sync_main(argv: list[str]) -> int:
+    dry, loop = "--dry-run" in argv, "--loop" in argv
+    state = {} if dry else (json.loads(SYNC_STATE.read_text(encoding="utf-8")) if SYNC_STATE.exists() else {})
+
+    def save():
+        if not dry:
+            SYNC_STATE.parent.mkdir(parents=True, exist_ok=True)
+            SYNC_STATE.write_text(json.dumps(state, indent=1), encoding="utf-8")
+
+    def log(*a):
+        print(datetime.now(UTC).isoformat(timespec="seconds"), *a, flush=True)
+    if not loop:
+        try:
+            ok = sync_once(state, dry, log)
+        except client.AccountError as e:
+            log(f"stopped: {e}")
+            return 1
+        save()
+        return 0 if ok else 1
+    import time
+    log(f"account sync up: every {LOOP_SECONDS} s, both markets")
+    last_err = None
+    while True:
+        try:
+            sync_once(state, False, log)
+            save()
+            last_err = None
+        except Exception as e:  # CoinDCX or the journal unreachable: say it once, keep trying
+            msg = f"{type(e).__name__}: {e}"[:300]
+            if msg != last_err:
+                log("sync failed:", msg)
+            last_err = msg
+        time.sleep(LOOP_SECONDS)
+
+
 def main(argv: list[str]) -> int:
+    if argv and argv[0] == "sync":
+        try:
+            sys.stdout.reconfigure(encoding="utf-8")
+        except (AttributeError, ValueError):
+            pass
+        return sync_main(argv[1:])
     try:  # the Windows console's code page cannot print → / …
         sys.stdout.reconfigure(encoding="utf-8")
     except (AttributeError, ValueError):

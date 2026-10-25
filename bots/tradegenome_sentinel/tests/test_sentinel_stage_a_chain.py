@@ -234,7 +234,8 @@ def test_the_chain_at_c_is_the_same_from_data_ending_at_c():
 
 def test_the_chain_is_wired_display_only():
     html, app, srv = INDEX.read_text(encoding="utf-8"), APP_JS.read_text(encoding="utf-8"), SERVER.read_text(encoding="utf-8")
-    assert html.index('id="liqpanel"') < html.index('id="chainpanel"') < html.index("Execution refinement · entry / exit evidence")
+    # doc 37: the chain is the "why" inside the Now card, above liquidity and the analysis tabs
+    assert html.index('id="tvpanel"') < html.index('id="chainpanel"') < html.index('id="liqpanel"') < html.index("Execution refinement · entry / exit evidence")
     assert html.index('src="/liquidity.js"') < html.index('src="/chain.js"') < html.index('src="/app.js"')
     assert '"/chain.js"' in srv
     block = app[app.index("// ---- Stage A chain (chain.js)"):app.index("// ---- Execution refinement (execsel.js)")]

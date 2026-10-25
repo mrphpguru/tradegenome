@@ -281,7 +281,7 @@ def test_the_page_loads_nearby_js_and_keeps_its_single_marker_merge():
     assert app.count("candles.setMarkers(") == 1
     for el in ("nearref", "nf-side", "nf-tf", "nf-state", "facts", "detail"):
         assert f'id="{el}"' in html, el
-    panel = html[html.index("<h2>Facts near price</h2>"):html.index("<h2>Fact inspector</h2>")]
+    panel = html[html.index("<span>Facts near price</span>"):html.index("<h2>Fact inspector</h2>")]  # doc 37: title with ⓘ / ⚙
     added = app[app.index("// Facts near price (nearby.js)"):app.index("// Event markers on the bar")] + \
         app[app.index('$("nearref").innerHTML'):app.index('$("detail").innerHTML = detail(')] + \
         app[app.index("// ---- Source-candle navigation"):app.index("function initNearby()")]

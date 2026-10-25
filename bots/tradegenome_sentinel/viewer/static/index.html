@@ -15,7 +15,7 @@
   header.bar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 10px; padding: 6px 16px; min-height: 48px;
     background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: nowrap; }
   header.bar > * { flex: none; }
-  header .brand { height: 30px; flex: none; }
+  header .brand { height: 32px; flex: none; }
   header .inst { font-weight: 600; white-space: nowrap; }
   header .sep { width: 1px; height: 22px; background: var(--line); flex: none; }
   .daynav { display: inline-flex; align-items: center; gap: 4px; }
@@ -301,6 +301,98 @@
   .supform button, #csupopen { margin-top: 6px; background: var(--panel2); color: var(--text); border: 1px solid var(--amber); border-radius: 6px; padding: 4px 8px; cursor: pointer; font-size: 12px; }
   .supform button:disabled { opacity: .4; cursor: not-allowed; }
   .preview { margin-top: 6px; padding: 6px; background: #1d2b4a; border-radius: 6px; font-size: 12px; }
+  /* Layout (doc 37): the header carries your trades and alerts (drawers); the chart footer carries the clock, the
+     selection actions and today's summary; the right column holds analysis only (plus a short position line). */
+  .hdrbtns { display: inline-flex; gap: 6px; flex: none; margin-left: auto; }
+  .hdrbtns + .info { margin-left: 0; }
+  .hdrbtn { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; font: inherit; font-size: 13px; white-space: nowrap; }
+  .hdrbtn:hover, .hdrbtn.on { border-color: var(--blue); }
+  .hdrbtn .badge:empty { display: none; }
+  .hdrbtn .badge { margin-left: 4px; padding: 0 6px; border-radius: 9px; background: #1d2b4a; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .hdrbtn .badge.up { color: var(--green); } .hdrbtn .badge.down { color: var(--red); } .hdrbtn .badge.hot { background: var(--amber); color: #0b1220; }
+  .pfbtn { font-variant-numeric: tabular-nums; }
+  .pfbtn .up, #pfout .up, .poscard .inr.up { color: var(--green); } .pfbtn .down, #pfout .down, .poscard .inr.down { color: var(--red); }
+  .pfbtn.flat { color: var(--muted); }
+  #pfout table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+  #pfout th { text-align: left; color: var(--muted); font-weight: 600; padding: 4px; border-bottom: 1px solid var(--line); }
+  #pfout td { padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  #pfout td.r, #pfout th.r { text-align: right; }
+  #pfout tr.total td { font-weight: 700; border-bottom: 0; }
+  #pfout a { color: #60a5fa; }
+  #pfout .side.long { color: var(--green); } #pfout .side.short { color: #f97316; }
+  .drawer { position: fixed; top: var(--hdr, 61px); right: 0; bottom: 0; z-index: 45; width: 420px; max-width: 100vw; overflow-y: auto;
+    background: var(--bg); border-left: 1px solid var(--line); box-shadow: -12px 0 30px rgba(0,0,0,.5); padding: 0 12px 12px; }
+  .drawer[hidden] { display: none; }
+  .drawhead { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 10px 2px; background: var(--bg); }
+  .drawclose { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 3px 9px; cursor: pointer; }
+  .dpanel { margin-bottom: 12px; }
+  #alpanel > h2 { display: none; }
+  .sidetabs { display: none; gap: 4px; margin-bottom: 10px; flex-wrap: wrap; }
+  body:not(.trading) .sidetabs { display: flex; }
+  .sidetabs button { flex: 1; background: var(--panel2); color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 5px 4px; cursor: pointer; font: inherit; font-size: 12px; }
+  .sidetabs button.on { color: var(--text); border-color: var(--blue); background: #1d2b4a; }
+  .side > .panel { margin-bottom: 12px; }
+  .side > .panel.tabhide { display: none; }
+  .poscard { margin-bottom: 12px; padding: 8px 12px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid #3b82f6; font-variant-numeric: tabular-nums; }
+  .poscard.short { border-left-color: #f97316; }
+  .poscard .l1 { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; }
+  .poscard .l2 { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .poscard .up { color: var(--green); } .poscard .down { color: var(--red); }
+  h2.hgear { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  h2 .ver { display: none; }  /* rule versions: in ⓘ Dataset, not in the trader's way */
+  .gear { position: relative; text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .gear summary { list-style: none; cursor: pointer; padding: 0 4px; border-radius: 4px; color: var(--muted); }
+  .gear summary::-webkit-details-marker { display: none; }
+  .gear[open] summary, .gear summary:hover { color: var(--text); }
+  .gear > div { position: absolute; right: 0; top: calc(100% + 4px); z-index: 25; width: 280px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.5); color: var(--text); }
+  .hint { position: relative; cursor: help; color: var(--muted); font-size: 14px; text-transform: none; letter-spacing: 0; font-weight: 400; padding: 0 4px; }
+  .hint:hover, .hint:focus { color: var(--text); outline: none; }
+  .hintpop { display: none; position: absolute; right: 0; top: calc(100% + 4px); z-index: 25; width: 300px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px 10px; box-shadow: 0 10px 30px rgba(0,0,0,.5); color: var(--text); font-size: 12px; line-height: 1.5; cursor: default; }
+  .hint:hover .hintpop, .hint:focus-within .hintpop { display: block; }
+  .hintpop .mtfgroup:first-child { margin-top: 0; }
+  /* Bias card, compact (doc 37): headline + ⓘ, one line per timeframe, details in tooltips */
+  .mtfsum .t { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 0; }
+  .mtfsum .t .cnt { display: inline; font-size: 11px; font-weight: 600; color: var(--muted); margin-left: 4px; }
+  .mtfsum .hintpop small { display: block; margin: 2px 0; }
+  .mtfsum .hintpop .legacy { margin-top: 6px; }
+  #regime .mtfrow { padding: 2px 6px; align-items: center; }
+  #regime .mtfrow > div { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+  #regime .mtfrow .vote { display: inline; margin-left: auto; }
+  #regime .mtfrow b { padding-top: 0; }
+  #regime .mtfgroup { margin: 6px 0 2px; }
+  #regime .mtfflips { margin-top: 6px; }
+  /* settings behind ⚙, notes behind ⓘ, in every panel title (doc 37) */
+  h2 .hbtns { display: inline-flex; align-items: center; gap: 2px; }
+  .gear > div { max-height: 60vh; overflow-y: auto; font-size: 12px; }
+  .gear .nearf, .gear .candctl, .gear .execsel { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 10px; }
+  .gear select { max-width: 100%; }
+  .hintpop.wide { width: 360px; }
+  /* Now · Stage A card, compact (doc 37): the note in two lines (in full on hover), zones one line each */
+  #tvout .tvcard small.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  #tvout .tvzone { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #tvout .why summary { font-size: 12px; }
+  /* Liquidity taken card, compact (doc 37): one line per side, the full reason in its tooltip */
+  #liqout .mtfsum { margin-bottom: 4px; }
+  #liqout .liqside { align-items: center; padding: 2px 6px; }
+  #liqout .liqside span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .why { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; }
+  .why summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+  .why[open] summary { margin-bottom: 6px; }
+  .chartfoot { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; }
+  body.live .chartfoot .ctl { display: none; }
+  .chartfoot .pickbar { margin-top: 6px; }
+  .footrow { display: flex; align-items: center; gap: 10px; margin-top: 6px; font-size: 12px; color: var(--muted); }
+  .footrow .today { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .footrow .today button { background: none; border: 0; padding: 0; color: #60a5fa; cursor: pointer; font: inherit; text-decoration: underline; }
+  .footrow .today b.up { color: var(--green); } .footrow .today b.down { color: var(--red); }
+  .legend { position: relative; flex: none; }
+  .legend summary { list-style: none; cursor: pointer; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel2); }
+  .legend summary::-webkit-details-marker { display: none; }
+  .legendpop { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 25; width: min(640px, 90vw); background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px 12px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  .legendpop .note { margin: 0; }
   @media (max-width: 1200px) { main { grid-template-columns: 1fr; } #chart { height: 420px; } }
   /* two columns: the right column scrolls on its own and stays beside the chart (--hdr = header height, set by app.js) */
   @media (min-width: 1201px) {
@@ -310,14 +402,14 @@
   }
   @media (max-width: 760px) { .charthead { flex-wrap: wrap; } .sessnow { order: 3; flex-basis: 100%; text-align: left; padding-top: 0; } }
   @media (max-width: 1499px) { header .feedinfo { display: none; } }
-  @media (max-width: 1319px) { header .pill.replay, header .sep { display: none; } #days { max-width: 150px; } header .brand { height: 26px; } }
+  @media (max-width: 1319px) { header .pill.replay, header .sep { display: none; } #days { max-width: 150px; } header .brand { height: 28px; } }
   @media (max-width: 1179px) { header.bar { flex-wrap: wrap; } }
   @media (max-width: 760px) { header.bar { padding: 6px 12px; } #days { max-width: 130px; } }
 </style>
 </head>
 <body>
 <header class="bar">
-  <img class="brand" src="/sentinel-logo.svg" alt="TradeGenome Sentinel">
+  <img class="brand" src="/sentinel-logo.svg" alt="TradeGenome Sentinel" title="TradeGenome Sentinel · like a senior trader beside you">
   <span class="pill replay" title="Replay review is read-only: nothing here places orders">READ-ONLY</span>
   <span class="inst">CoinDCX · XAU-USDT</span>
   <span class="sep"></span>
@@ -345,6 +437,11 @@
   <span class="pill session" id="session" hidden></span>
   <span class="feed" id="feed" title="Live feed state">FEED …</span>
   <span class="feedinfo" id="feedinfo"></span>
+  <span class="hdrbtns">
+    <button type="button" class="hdrbtn pfbtn" id="hdr-pf" data-drawer="drawer-pf" title="All your open CoinDCX positions, every instrument: open P&amp;L in USD and ₹">◉ <span id="hdr-pf-txt">Positions</span></button>
+    <button type="button" class="hdrbtn" id="hdr-journal" data-drawer="drawer-journal" title="Your trades: CoinDCX position, orders, fills and the journal">📒 Trades <span class="badge" id="hdr-jn-badge"></span></button>
+    <button type="button" class="hdrbtn" id="hdr-alerts" data-drawer="drawer-alerts" title="Alerts: fired list, price / zone alerts and alert settings">🔔 Alerts <span class="badge" id="hdr-al-badge"></span></button>
+  </span>
   <details class="info" id="info">
     <summary title="Dataset and build details">ⓘ</summary>
     <div class="infopop"><h2>Live feed</h2><div class="meta" id="feedfull">—</div><h2 style="margin-top:12px">Dataset</h2><div class="meta" id="meta">loading…</div></div>
@@ -364,6 +461,29 @@
   <div class="note">Click a row to open the candidate in Replay (its day, at its last ledger record; step back to watch it form). Verdicts are recorded in the candidate inspector, once per candidate and run.</div>
   <div id="regtable"></div>
 </div>
+<aside class="drawer" id="drawer-pf" aria-label="Open positions" hidden>
+  <div class="drawhead"><b>◉ Open positions · all instruments</b><button type="button" class="drawclose" title="Close (Esc)">✕</button></div>
+  <div class="panel dpanel" id="pfout"></div>
+</aside>
+<aside class="drawer" id="drawer-alerts" aria-label="Alerts" hidden>
+  <div class="drawhead"><b>🔔 Alerts</b><button type="button" class="drawclose" title="Close (Esc)">✕</button></div>
+    <div class="panel dpanel" id="alpanel">
+      <h2>🔔 Alerts</h2>
+      <div id="alout"></div>
+    </div>
+</aside>
+<aside class="drawer" id="drawer-journal" aria-label="Your trades" hidden>
+  <div class="drawhead"><b>📒 Your trades</b><button type="button" class="drawclose" title="Close (Esc)">✕</button></div>
+    <div class="panel dpanel" id="acctpanel">
+      <h2>CoinDCX · your account</h2>
+      <div id="acctout"></div>
+    </div>
+    <div class="panel dpanel" id="jnpanel">
+      <h2>Your trades · journal</h2>
+      <div id="jnticket"></div>
+      <div id="jnout"></div>
+    </div>
+</aside>
 <main>
   <section class="panel">
     <div class="charthead">
@@ -396,6 +516,7 @@
       <div id="drawsel" role="toolbar" aria-label="Selected drawing" hidden><button type="button" data-dsel="del" title="Delete this drawing (Delete key)">🗑 Delete</button></div>
       <div id="chartnav" role="toolbar" aria-label="Chart navigation" hidden><button id="navout" type="button" aria-label="Zoom out" title="Zoom out: show a wider time range">−</button><button id="navin" type="button" aria-label="Zoom in" title="Zoom in: show a narrower time range">+</button><button id="navreset" type="button" aria-label="Reset chart view" title="Reset the chart view: fit the drawn candles, as when the day opens">⟳</button></div>
       <button id="navlatest" type="button" aria-label="Scroll to the most recent bar" title="Scroll to the most recent drawn bar (never past the replay time)" hidden>≫</button></div>
+    <div class="chartfoot">
     <div class="ctl">
       <button id="back" title="Back one 3M bar">◀ 3M</button>
       <button id="play">▶ Play</button>
@@ -413,6 +534,9 @@
       <button id="toLive">Return to Live</button>
       <span class="feedinfo" id="pickmsg"></span>
     </div>
+    <div class="footrow">
+      <span class="today" id="todaystrip"></span>
+      <details class="legend"><summary title="What the boxes, lines and markers mean">ⓘ Legend</summary><div class="legendpop">
     <div class="note tv-only">Trading view: boxes = Stage A entry zones, drawn from the candle that made them (▾ = became
       valid); lines = liquidity near price; <b>Setup ▲ / ▼</b> = every Stage A step passes on that candle, with entry, stop and
       first target lines. Only bars closed and facts confirmed at or before the clock are drawn. Hover anything for what it
@@ -429,47 +553,43 @@
       CX context · HT 15M confirmed · LB 5M break · ZS zone set · ZR zone retest · BK break · RC run confirmed · RT retest ·
       HD hold; ★ actionable (a SETUP hypothesis, not a trade) · ✕ invalidated · ⌛ expired · ? unevaluable. White = the
       selected candidate, whose recorded levels are drawn as lines.</div>
+      </div></details>
+    </div>
+    </div>
   </section>
   <section class="side">
-    <div class="panel" style="margin-bottom:12px" id="alpanel">
-      <h2>🔔 Alerts</h2>
-      <div id="alout"></div>
+    <div class="sidetabs" id="sidetabs" role="tablist" aria-label="Analysis tools">
+      <button type="button" data-stab="now">Now</button><button type="button" data-stab="facts">Facts</button><button type="button" data-stab="zones">Zones</button><button type="button" data-stab="evidence">Evidence</button><button type="button" data-stab="research">Research</button>
     </div>
-    <div class="panel" style="margin-bottom:12px" id="acctpanel">
-      <h2>CoinDCX · your account</h2>
-      <div id="acctout"></div>
-    </div>
-    <div class="panel" style="margin-bottom:12px" id="jnpanel">
-      <h2>Your trades · journal</h2>
-      <div id="jnticket"></div>
-      <div id="jnout"></div>
-    </div>
-    <div class="panel" style="margin-bottom:12px" id="tvpanel">
-      <h2>Decision · Stage A (<span title="trader decision view tv-0.1, doc 32">entry timeframe</span>)</h2>
+    <div class="poscard" id="poscard" hidden></div>
+    <div class="panel" data-tab="now" id="tvpanel">
+      <h2 class="hgear"><span title="Stage A on the entry timeframe (trader decision view tv-0.1, doc 32)">Now · Stage A</span>
+        <span class="hint" tabindex="0" aria-label="What is on the chart">ⓘ<span class="hintpop" id="tvlegend"></span></span></h2>
       <div id="tvout"></div>
+      <details class="why" id="chainpanel"><summary title="stagea-0.2: bias → liquidity → structure → zone → valid rejection">Why · the Stage A chain</summary>
+        <div id="chainout"></div></details>
     </div>
-    <div class="panel" style="margin-bottom:12px">
-      <h2>Market context · multi-timeframe (<span id="regver">…</span>)</h2>
-      <div class="biasctl" id="biasctl" title="Stage A bias-0.1: which timeframes vote, and how they must agree"></div>
+    <div class="panel" data-tab="now">
+      <h2 class="hgear"><span>Bias · multi-timeframe <span class="ver" id="regver">…</span></span>
+        <details class="gear"><summary title="Which timeframes vote, and how they must agree (bias-0.1)">⚙</summary><div class="biasctl" id="biasctl"></div></details></h2>
       <div class="mtf" id="regime"></div>
     </div>
-    <div class="panel" style="margin-bottom:12px" id="liqpanel">
-      <h2>Stage A liquidity taken (lqtaken-0.1 · lq-0.5 facts)</h2>
-      <div class="biasctl" id="liqctl"></div>
+    <div class="panel" data-tab="now" id="liqpanel">
+      <h2 class="hgear"><span title="lqtaken-0.1 on lq-0.5 facts">Liquidity taken</span>
+        <details class="gear"><summary title="Timeframes and window">⚙</summary><div class="biasctl" id="liqctl"></div></details></h2>
       <div id="liqout"></div>
     </div>
-    <div class="panel" style="margin-bottom:12px" id="chainpanel">
-      <h2>Stage A chain (stagea-0.2 · bias → liquidity → structure → zone → valid rejection)</h2>
-      <div id="chainout"></div>
-    </div>
-    <div class="panel an-only" style="margin-bottom:12px">
-      <h2>Execution refinement · entry / exit evidence</h2>
-      <div class="execsel" id="execsel"></div>
+    <div class="panel an-only" data-tab="evidence">
+      <h2 class="hgear"><span>Execution refinement · entry / exit evidence</span>
+        <details class="gear"><summary title="Style, entry / exit timeframes and which evidence is shown">⚙</summary><div class="execsel" id="execsel"></div></details></h2>
       <div id="execlist"></div>
     </div>
-    <div class="panel an-only" style="margin-bottom:12px">
-      <h2>Facts near price</h2>
-      <div class="nearf" id="nearfilters">
+    <div class="panel an-only" data-tab="facts">
+      <h2 class="hgear"><span>Facts near price</span><span class="hbtns">
+        <span class="hint" tabindex="0" aria-label="How to use this list">ⓘ<span class="hintpop">Click a fact to select it and locate its source candle (the candle opening at its formed time, by
+        exact time; switches to the fact's timeframe). A source outside the loaded history is reported, never replaced.
+        Zones are measured to the nearest edge (0 = inside).</span></span>
+        <details class="gear"><summary title="Side, timeframe, state and kinds of fact">⚙</summary><div class="nearf" id="nearfilters">
         <select id="nf-side" title="Where the fact is relative to the reference price"><option value="all">above + below</option>
           <option value="above">above only</option><option value="below">below only</option></select>
         <select id="nf-tf" title="Fact timeframe"><option value="all">all tf</option><option value="1H">1H</option>
@@ -480,27 +600,13 @@
           <option value="mitigated">mitigated</option></select>
         <label><input type="checkbox" data-nfg="level"> levels</label><label><input type="checkbox" data-nfg="pool"> pools</label>
         <label><input type="checkbox" data-nfg="pd"> PDH/PDL</label><label><input type="checkbox" data-nfg="zone"> zones</label>
-      </div>
+      </div></details></span></h2>
       <div class="note" id="nearref"></div>
       <div id="facts"></div>
-      <div class="note">Click a fact to select it and locate its source candle (the candle opening at its formed time, by
-        exact time; switches to the fact's timeframe). A source outside the loaded history is reported, never replaced.
-        Zones are measured to the nearest edge (0 = inside).</div>
     </div>
-    <div class="panel an-only" style="margin-bottom:12px" id="z01panel">
-      <h2>Zones · <span id="z01ver">zone-0.1</span></h2>
-      <div class="nearf">
-        <label title="Draw the zone-0.1 zones as boxes under the candles (off until the layer's visual review)"><input type="checkbox" id="z01-on"> draw on chart</label>
-        <label><input type="checkbox" data-z01tf="5M"> 5M</label><label><input type="checkbox" data-z01tf="15M"> 15M</label>
-        <label><input type="checkbox" data-z01tf="30M"> 30M</label><label><input type="checkbox" data-z01tf="1H"> 1H</label>
-        <label title="Also list and draw INVALIDATED, EXPIRED and UNKNOWN zones"><input type="checkbox" id="z01-ended"> include ended</label>
-        <label title="Only zones with a rej-0.1 rejection (closed 3M confirming candle) at this time"><input type="checkbox" id="z01-rej"> rejected only</label>
-        <label title="Only zones whose latest zsu assessment is ACTIONABLE (experimental, development, provisional, not evidence)"><input type="checkbox" id="z01-act"> actionable only</label>
-      </div>
-      <div class="note" id="z01status"></div>
-      <div id="z01list"></div>
-      <div id="z01detail"></div>
-      <div class="note">zone-0.1 (doc 28) is its own layer: boxes in sky (bullish) and pink (bearish), FVG dashed, OB solid,
+    <div class="panel an-only" data-tab="zones" id="z01panel">
+      <h2 class="hgear"><span>Zones <span class="ver" id="z01ver">zone-0.1</span></span><span class="hbtns">
+        <span class="hint" tabindex="0" aria-label="What the zones and markers mean">ⓘ<span class="hintpop wide">zone-0.1 (doc 28) is its own layer: boxes in sky (bullish) and pink (bearish), FVG dashed, OB solid,
         hatched while the lifecycle is paused; the lq-0.5 POI lines (green / red) are a different definition and are not
         merged with it (≡ lq-0.5 marks a POI with the same anchor). A zone or event is shown only once its candle has
         closed and its known time has passed; the state uses only the events seen so far. Markers of the selected zone:
@@ -512,13 +618,24 @@
         lq-0.5 liquidity target, RiskPolicy xau-lq01-1 checks, regime-0.3 4H/1H/15M bias; a zone fully mitigated before the
         rejection is blocked (kept for context). Price points and R only; net RR includes known costs only, the spread
         is unknown. Distance is a price difference only, not a likelihood. Nothing here is a trade signal or an
-        order.</div>
+        order.</span></span>
+        <details class="gear"><summary title="Draw on chart, timeframes and filters">⚙</summary><div class="nearf">
+        <label title="Draw the zone-0.1 zones as boxes under the candles (off until the layer's visual review)"><input type="checkbox" id="z01-on"> draw on chart</label>
+        <label><input type="checkbox" data-z01tf="5M"> 5M</label><label><input type="checkbox" data-z01tf="15M"> 15M</label>
+        <label><input type="checkbox" data-z01tf="30M"> 30M</label><label><input type="checkbox" data-z01tf="1H"> 1H</label>
+        <label title="Also list and draw INVALIDATED, EXPIRED and UNKNOWN zones"><input type="checkbox" id="z01-ended"> include ended</label>
+        <label title="Only zones with a rej-0.1 rejection (closed 3M confirming candle) at this time"><input type="checkbox" id="z01-rej"> rejected only</label>
+        <label title="Only zones whose latest zsu assessment is ACTIONABLE (experimental, development, provisional, not evidence)"><input type="checkbox" id="z01-act"> actionable only</label>
+      </div></details></span></h2>
+      <div class="note" id="z01status"></div>
+      <div id="z01list"></div>
+      <div id="z01detail"></div>
     </div>
-    <div class="panel an-only" style="margin-bottom:12px">
+    <div class="panel an-only" data-tab="facts">
       <h2>Fact inspector</h2>
       <div id="detail"></div>
     </div>
-    <div class="panel an-only" style="margin-bottom:12px" id="p6panel">
+    <div class="panel an-only" data-tab="research" id="p6panel">
       <h2>P6 Trade Review · SIM-OW-1</h2>
       <div class="warn" id="p6status">Loading the P6 review trades…</div>
       <input id="p6q" type="search" placeholder="Search a trade / candidate id (e.g. 2ba8090b)" autocomplete="off">
@@ -532,27 +649,31 @@
       <div id="p6list"></div>
       <div id="p6detail"></div>
     </div>
-    <div class="panel an-only" style="margin-bottom:12px" id="candpanel">
-      <h2>Opportunity candidates · P4 ledger</h2>
+    <div class="panel an-only" data-tab="research" id="candpanel">
+      <h2 class="hgear"><span>Opportunity candidates · P4 ledger</span>
+        <details class="gear"><summary title="Modules, ended candidates, run and days">⚙</summary><div>
+          <div class="candctl">
+            <label><input type="checkbox" data-cf="sr"> <span class="tag sr">sr</span></label>
+            <label><input type="checkbox" data-cf="bo"> <span class="tag bo">bo</span></label>
+            <label><input type="checkbox" data-cf="ended"> ended</label>
+          </div>
+          <select id="candrun" title="Which P4 run to show (each module version set is its own run; nothing is merged)"></select>
+          <select id="canddays" title="Days of the P4 run to review"></select>
+        </div></details></h2>
       <div class="candctl">
-        <label><input type="checkbox" data-cf="sr"> <span class="tag sr">sr</span></label>
-        <label><input type="checkbox" data-cf="bo"> <span class="tag bo">bo</span></label>
-        <label><input type="checkbox" data-cf="ended"> ended</label>
         <button id="candprev" title="Move the replay clock to the previous candidate detection or transition of this day">◂ event</button>
         <button id="candnext" title="Move the replay clock to the next candidate detection or transition of this day">event ▸</button>
         <button id="candreg" title="Every candidate of the run with its verdict: what is reviewed, what is not">📋 Review register</button>
       </div>
-      <select id="candrun" title="Which P4 run to show (each module version set is its own run; nothing is merged)"></select>
-      <select id="canddays" title="Days of the P4 run to review"></select>
       <div id="candfollow"></div>
       <div id="candengine"></div>
       <div id="candlist"></div>
     </div>
-    <div class="panel an-only" style="margin-bottom:12px">
+    <div class="panel an-only" data-tab="research">
       <h2>Candidate inspector</h2>
       <div id="canddetail"></div>
     </div>
-    <div class="panel an-only review">
+    <div class="panel an-only review" data-tab="research">
       <h2>Your review of this day</h2>
       <div class="warn">Check the facts against the chart. Saved reviews are new files; nothing is overwritten.</div>
       <div class="warn livenote" id="livenote">Reviews are saved only for gated replay days. Live mode and days served

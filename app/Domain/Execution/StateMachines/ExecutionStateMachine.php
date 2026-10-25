@@ -15,6 +15,8 @@ use App\Domain\Execution\Models\StrategyExecution;
  *      ↓                  ├──close()──→ closed
  *   cancelled              │
  *                         └──abandon()──→ abandoned
+ *
+ *   open / closed / abandoned ──void()──→ voided   (recorded, but did not happen as recorded; kept with a reason)
  */
 final class ExecutionStateMachine
 {
@@ -41,6 +43,13 @@ final class ExecutionStateMachine
     public function assertCanAbandon(StrategyExecution $execution): void
     {
         $this->require($execution, ExecutionStatus::Open, 'abandon');
+    }
+
+    public function assertCanVoid(StrategyExecution $execution): void
+    {
+        if (! in_array($execution->status, [ExecutionStatus::Open, ExecutionStatus::Closed, ExecutionStatus::Abandoned], true)) {
+            throw InvalidExecutionStateTransition::cannot('void', $execution->status, ExecutionStatus::Closed);
+        }
     }
 
     private function require(StrategyExecution $execution, ExecutionStatus $required, string $verb): void

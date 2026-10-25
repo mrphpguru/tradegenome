@@ -88,6 +88,23 @@ def orders(status: str = "open,partially_filled,untriggered", **kw) -> list:
     return pages("/exchange/v1/derivatives/futures/orders", {"status": status, "margin_currency_short_name": MARGIN}, **kw)
 
 
+RATES = BASE + "/api/v1/derivatives/futures/data/conversions"  # public market data: no key, nothing signed
+
+
+def inr_rate(opener=urllib.request.urlopen) -> str:
+    """CoinDCX's USDT → INR conversion for INR-margined futures (USDTINR conversion_price, e.g. "102.0")."""
+    req = urllib.request.Request(RATES, headers={"User-Agent": "tradegenome-sentinel-account/1"})
+    try:
+        with opener(req, timeout=20) as r:
+            rows = json.loads(r.read().decode("utf-8"))
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+        raise AccountError(f"CoinDCX conversion rate not reachable: {type(e).__name__}") from None
+    for row in rows if isinstance(rows, list) else []:
+        if row.get("symbol") == "USDTINR" and row.get("conversion_price"):
+            return str(row["conversion_price"])
+    raise AccountError("CoinDCX conversion rate: no USDTINR row")
+
+
 def trades(pair: str, from_date: str, to_date: str, **kw) -> list:
     return pages("/exchange/v1/derivatives/futures/trades",
                  {"pair": pair, "from_date": from_date, "to_date": to_date, "margin_currency_short_name": MARGIN}, **kw)

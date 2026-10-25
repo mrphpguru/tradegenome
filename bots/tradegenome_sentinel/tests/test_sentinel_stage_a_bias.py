@@ -251,8 +251,8 @@ def test_market_context_and_stage_a_bias_are_one_panel():
     the legacy 4H/1H/15M rule stays as one labelled secondary line for its remaining consumers."""
     html, app = INDEX.read_text(encoding="utf-8"), APP_JS.read_text(encoding="utf-8")
     assert 'id="biaspanel"' not in html and 'id="biasout"' not in html and "Stage A bias (bias-0.1" not in html
-    panel = html[html.index("Market context · multi-timeframe"):html.index('id="regime"')]
-    assert 'id="biasctl"' in panel  # the controls sit in the Market context panel
+    panel = html[html.index("Bias · multi-timeframe"):html.index('id="regime"')]
+    assert 'id="biasctl"' in panel  # the controls sit in the Bias panel, behind its gear (doc 37)
     regime = app[app.index("function renderRegime() {"):app.index("// ---- Stage A bias (bias.js)")]
     assert "const bias = renderBias(rows);" in regime and "const al = MTF.alignment(rows);" in regime
     assert regime.count("mtfrow") == 1  # one row per timeframe, nowhere else

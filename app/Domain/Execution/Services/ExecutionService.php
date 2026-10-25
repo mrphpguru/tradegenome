@@ -9,6 +9,7 @@ use App\Domain\Execution\Actions\CloseExecutionAction;
 use App\Domain\Execution\Actions\OpenExecutionAction;
 use App\Domain\Execution\Actions\PlanExecutionAction;
 use App\Domain\Execution\Actions\RecordTradeAction;
+use App\Domain\Execution\Actions\VoidExecutionAction;
 use App\Domain\Execution\DTOs\AddLegData;
 use App\Domain\Execution\DTOs\CompletedTradeData;
 use App\Domain\Execution\Enums\Direction;
@@ -42,6 +43,7 @@ final class ExecutionService
         private readonly CloseExecutionAction $close,
         private readonly CancelExecutionAction $cancel,
         private readonly AbandonExecutionAction $abandon,
+        private readonly VoidExecutionAction $void,
         private readonly RecordTradeAction $recordTrade,
         private readonly ExecutionGroupService $groups,
         private readonly StrategyExecutionRepository $executions,
@@ -173,6 +175,17 @@ final class ExecutionService
         $execution = DB::transaction(fn (): StrategyExecution => ($this->abandon)($execution));
 
         $this->events->record('execution.abandoned', $execution->user_id, $execution);
+
+        return $execution;
+    }
+
+    /** Retire a recorded trade that did not happen as recorded (kept, with the reason; analytics skip it). */
+    public function void(StrategyExecution $execution, string $reason): StrategyExecution
+    {
+        $before = $execution->status->value;
+        $execution = DB::transaction(fn (): StrategyExecution => ($this->void)($execution, $reason));
+
+        $this->events->record('execution.voided', $execution->user_id, $execution, ['from' => $before, 'reason' => $execution->void_reason]);
 
         return $execution;
     }

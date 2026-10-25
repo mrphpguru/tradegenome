@@ -92,6 +92,7 @@ DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 MAX_BODY = 64_000
 ACCOUNTS: dict = {}  # pair → account_live.AccountCache (the CoinDCX account view, P1)
 ACCOUNT_LOCK = threading.Lock()
+PORTFOLIO = account_live.PortfolioCache()  # all open positions, every instrument (doc 36 · positions everywhere)
 
 
 class State:
@@ -454,6 +455,15 @@ class Handler(BaseHTTPRequestHandler):
             with ACCOUNT_LOCK:
                 cache = ACCOUNTS.get(m.pair) or ACCOUNTS.setdefault(m.pair, account_live.AccountCache(m.pair))
             return self._json(cache.get())
+        if url.path == "/api/portfolio":
+            # every open CoinDCX position (all instruments) with open P&L in USDT and INR: read-only, cached
+            pf = PORTFOLIO.get()
+            by_pair = {m.pair: m for m in alerts_store.MARKETS.values()}
+            for p in pf.get("positions") or []:  # a market with a viewer gets its name, decimals and link
+                m = by_pair.get(p["pair"])
+                p.update({"label": m.label, "dp": m.dp, "url": f"http://127.0.0.1:{m.port}/?mode=live"} if m else
+                         {"label": p["market"], "dp": None, "url": None})
+            return self._json(pf)
         if url.path == "/api/alerts/levels":
             # for the alert loop: the live chart's untouched key levels at its newest facts build (34_ALERTS.md)
             live = self.state.live
