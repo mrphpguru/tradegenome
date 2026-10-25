@@ -82,6 +82,18 @@ class BrokerTradeSyncTest extends TestCase
         $this->assertSame(1, StrategyExecution::count());
     }
 
+    public function test_a_stop_and_target_placed_after_the_entry_are_recorded_once_and_never_replaced(): void
+    {
+        $f = $this->fills();
+        $id = $this->postJson('/internal/sentinel/trades/sync', $this->trade([$f[0]]), $this->h())->assertOk()->json('trade.id');
+        $this->assertNull(StrategyExecution::findOrFail($id)->planned_stop);
+        $this->postJson('/internal/sentinel/trades/sync', $this->trade([$f[0]]) + ['stop' => '4150', 'target' => '4120'], $this->h())
+            ->assertOk()->assertJsonPath('trade.added', 0);
+        $this->postJson('/internal/sentinel/trades/sync', $this->trade([$f[0]]) + ['stop' => '4160'], $this->h())->assertOk();
+        $e = StrategyExecution::findOrFail($id);
+        $this->assertSame([0, 0], [bccomp((string) $e->planned_stop, '4150', 8), bccomp((string) $e->planned_target, '4120', 8)]);
+    }
+
     public function test_fills_that_do_not_fit_are_refused(): void
     {
         $f = $this->fills();

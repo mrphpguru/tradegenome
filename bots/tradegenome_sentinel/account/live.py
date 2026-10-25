@@ -14,6 +14,30 @@ FILL_DAYS = 3  # fills drawn on the chart: today and the two days before
 
 
 RATE_TTL = 300.0  # the USDT → INR conversion changes rarely
+LOTS_STALE_MS = 90_000  # the account-sync job writes the lots every 15 s; older than this it is not running
+
+
+def lot_views(path=None, now_ms=None) -> tuple[dict, str | None]:
+    """pair → the lots view the account-sync job wrote (38_COINDCX_LOTS.md), or ({}, why)."""
+    import json
+    from bots.tradegenome_sentinel.account.lots import LOT_LEVELS, LOTS_VIEW
+    try:
+        d = json.loads((path or LOTS_VIEW).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}, "lots not available yet (the account-sync job writes them)"
+    try:  # typed levels show at once, not after the next sync
+        manual = json.loads(LOT_LEVELS.read_text(encoding="utf-8")) if path is None else {}
+    except (OSError, ValueError):
+        manual = {}
+    for v in (d.get("markets") or {}).values():
+        for r in v.get("lots") or []:
+            if r.get("key") in manual:
+                r["manual"] = manual[r["key"]]
+            elif path is None:
+                r["manual"] = None
+    age = (now_ms or int(time.time() * 1000)) - int(d.get("updated_ms") or 0)
+    views = {v.get("pair"): v for v in (d.get("markets") or {}).values() if v.get("pair")}
+    return views, (f"lots last updated {age // 1000} s ago: is the account-sync job running?" if age > LOTS_STALE_MS else None)
 
 
 def live_prices(fetch) -> tuple[dict | None, str | None]:
@@ -29,8 +53,9 @@ class PortfolioCache:
     every PRICE_TTL (public, no key) and P&L recomputed; the positions themselves (signed, rate-limited) once per TTL,
     the conversion rate per RATE_TTL. A failed read keeps the last good rows with the error."""
 
-    def __init__(self, positions=None, rate=None, prices=None, clock=time.monotonic) -> None:
+    def __init__(self, positions=None, rate=None, prices=None, clock=time.monotonic, lots=None) -> None:
         self.positions, self.rate_fn, self.clock = positions or client.positions, rate or client.inr_rate, clock
+        self.lots = lots or lot_views
         self.prices = prices or client.prices
         self.lock, self.at, self.rows_at, self.rate_at = threading.Lock(), -1e9, -1e9, -1e9
         self.rows, self.rows_err, self.rate, self.data = None, None, None, None
@@ -58,8 +83,9 @@ class PortfolioCache:
                     self.rows_err = str(e)
             open_ = [r for r in self.rows or [] if r.get("active_pos")]
             px, perr = live_prices(self.prices) if open_ else (None, None)
+            lv, lerr = self.lots() if open_ else ({}, None)
             self.data = {"enabled": True, "checked_ms": int(time.time() * 1000), "error": self.rows_err or err or perr,
-                         **view.portfolio(self.rows or [], self.rate, px)}
+                         "lots_error": lerr, **view.portfolio(self.rows or [], self.rate, px, lv)}
             return self.data
 
 

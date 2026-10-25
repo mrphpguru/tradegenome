@@ -59,6 +59,7 @@ final class BrokerTradeSyncService
                 $known[] = $fill->orderId;
                 $added++;
             }
+            $execution = $this->fillPlan($execution->refresh(), $trade);
 
             return ['execution' => $execution->refresh(), 'added' => $added];
         });
@@ -78,6 +79,23 @@ final class BrokerTradeSyncService
         );
 
         return $this->repository->update($execution, ['imported_from' => $source, 'dedup_key' => $trade->key]);
+    }
+
+    /**
+     * A stop / target placed after the entry (38_COINDCX_LOTS.md: a lot's own orders) is recorded while the trade is
+     * open and has none yet. A recorded one is never replaced: it is the plan the trade's R is measured against.
+     */
+    private function fillPlan(StrategyExecution $execution, BrokerTradeData $trade): StrategyExecution
+    {
+        if ($execution->status !== ExecutionStatus::Open) {
+            return $execution;
+        }
+        $set = array_filter([
+            'planned_stop' => $execution->planned_stop === null ? $trade->stop : null,
+            'planned_target' => $execution->planned_target === null ? $trade->target : null,
+        ], fn ($v) => $v !== null);
+
+        return $set ? $this->repository->update($execution, $set) : $execution;
     }
 
     private function append(StrategyExecution $execution, BrokerFillData $fill): StrategyExecution

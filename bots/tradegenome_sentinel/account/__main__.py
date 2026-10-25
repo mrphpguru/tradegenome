@@ -95,6 +95,29 @@ SYNC_STATE = native.STORAGE / "logs" / "account_sync_state.json"  # gitignored; 
 BACKFILL_FROM = "2026-04-01"  # owner, 2026-10-24
 STRATEGY_NAMES = {"xau": "CoinDCX Gold", "natgas": "CoinDCX Natural Gas"}
 LOOP_SECONDS = 15
+from bots.tradegenome_sentinel.account.lots import LOT_LEVELS, LOTS_VIEW  # noqa: E402
+
+
+def _read_json(path: Path, default):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return default
+
+
+def _write_json(path: Path, obj) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(obj, indent=1), encoding="utf-8")
+    tmp.replace(path)
+
+
+def _lot_levels(row: dict | None, manual: dict) -> tuple[str | None, str | None]:
+    """A lot's stop and target: its CoinDCX orders first, else what was typed on the page."""
+    m = manual.get(row["key"], {}) if row else {}
+    sl = (row or {}).get("sl") or {}
+    tp = (row or {}).get("tp") or {}
+    return sl.get("level") or m.get("stop"), tp.get("level") or m.get("target")
 
 
 def _strategies() -> dict[str, int]:
@@ -114,13 +137,17 @@ def _strategies() -> dict[str, int]:
 def sync_once(state: dict, dry: bool, log=print) -> bool:
     """One pass over both markets. Returns False when anything was refused or did not add up (nothing after that
     point is sent for that market; the next pass tries again)."""
-    from bots.tradegenome_sentinel.account import sync
+    from bots.tradegenome_sentinel.account import lots, sync
     from bots.tradegenome_sentinel.viewer import journal
     now = datetime.now(UTC)
     now_ms = int(now.timestamp() * 1000)
     positions = client.positions(list(PAIRS.values()))
-    open_ids = {o.get("id") for o in client.orders()}
+    open_orders = client.orders()
+    open_ids = {o.get("id") for o in open_orders}
     versions = _strategies()
+    split_ms = int(datetime.fromisoformat(lots.LOTS_FROM.replace("Z", "+00:00")).timestamp() * 1000)
+    manual = _read_json(LOT_LEVELS, {})
+    lot_views = {}
     ok = True
     for mk, pair in PAIRS.items():
         st = state.setdefault(mk, {"anchor_ms": int(datetime.fromisoformat(BACKFILL_FROM).replace(tzinfo=UTC).timestamp() * 1000) - 1,
@@ -132,12 +159,21 @@ def sync_once(state: dict, dry: bool, log=print) -> bool:
         orders = [o for o in sync.merge(rows, pair) if o.first_ms > st["anchor_ms"]]
         total = sum((o.qty if o.side == "buy" else -o.qty for o in orders), Decimal(0))
         live = sync.live_position(positions, pair)
+        # the lots as they stand (every order, settled or not) → links for the open orders → the page's view
+        every, _, _, _ = lots.build(orders, pair, set(), 10 ** 15, st.get("links", {}), split_ms)
+        st["links"] = {o: k for o, k in lots.link(every, open_orders, pair, st.get("links", {})).items()
+                       if any(x.key == k for x in every)}  # links of lots before the last flat moment are of no use
+        lv = lots.view(every, open_orders, pair, st["links"], live, now_ms, sync.tpsl(positions, pair))
+        for r in lv["lots"]:
+            r["manual"] = manual.get(r["key"])
+        lot_views[mk] = lv
         if total != live:
             log(f"{mk}: the fills since {since:%Y-%m-%d %H:%M} add up to {total}, CoinDCX shows {live}: nothing written "
                 f"(a fill still arriving, or the start was not flat)")
             ok = False
             continue
-        trades, pos, flat_ms, waiting = sync.group(orders, pair, open_ids, now_ms)
+        trades, pos, flat_ms, waiting = lots.build(orders, pair, open_ids, now_ms, st["links"], split_ms)
+        rows = {r["key"]: r for r in lv["lots"]}
         stop, target = sync.tpsl(positions, pair)
         summary = (f"{mk}: {len(orders)} orders since {since:%Y-%m-%d} → {len(trades)} trades"
                    f"{f' · waiting on order {waiting.order_id[:8]}…' if waiting else ''} · position {pos}")
@@ -147,10 +183,19 @@ def sync_once(state: dict, dry: bool, log=print) -> bool:
         all_sent = True
         for t in trades:
             ids = [f"{f['order_id']}:{f['kind']}" for f in t.fills]
+            if not t.closed and t.split:  # a lot whose stop / target appears later is sent again so the journal gets it
+                ids.append("levels:" + "|".join(str(x) for x in _lot_levels(rows.get(t.key), manual)))
             if st["sent"].get(t.key) == ids:
                 continue
-            body = {"key": t.key, "strategy_version_id": versions[mk], "symbol": journal.SYMBOLS[mk][0], "side": t.direction, "fills": t.fills,
-                    **({"stop": stop, "target": target} if not t.closed and t is trades[-1] else {})}
+            if t.closed:
+                levels = {}
+            elif t.split:  # a lot: its own orders (or what was typed for it)
+                ls, lt = _lot_levels(rows.get(t.key), manual)
+                levels = {k: v for k, v in (("stop", ls), ("target", lt)) if v}
+            else:  # a cycle kept whole (before LOTS_FROM): the position's TP / SL, as in P2
+                levels = {"stop": stop, "target": target} if t is trades[-1] else {}
+            body = {"key": t.key, "strategy_version_id": versions[mk], "symbol": journal.SYMBOLS[mk][0], "side": t.direction,
+                    "fills": t.fills, **levels}
             if dry:
                 log(f"   would send {t.key[-12:]} {t.direction:5} {'closed' if t.closed else 'OPEN  '} " + " · ".join(
                     f"{f['kind']} {f['quantity']}@{f['price']}" for f in t.fills))
@@ -168,6 +213,8 @@ def sync_once(state: dict, dry: bool, log=print) -> bool:
             st["anchor_ms"] = flat_ms
             st["sent"] = {k: v for k, v in st["sent"].items() if any(t.key == k and not t.closed for t in trades)}
     state["last_utc"] = now.isoformat(timespec="seconds")
+    if not dry:
+        _write_json(LOTS_VIEW, {"updated_ms": now_ms, "lots_from": lots.LOTS_FROM, "markets": lot_views})
     return ok
 
 

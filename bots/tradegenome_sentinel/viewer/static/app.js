@@ -2227,9 +2227,21 @@ function acctLines() {
     if (p.liquidation) { line(p.liquidation, "#f97316", "Liq", 1); S.lineTips.push({ price: +p.liquidation, tip: `CoinDCX liquidation price ${n(p.liquidation)}` }); }
   }
   const tpsl = new Set([p && p.take_profit, p && p.stop_loss].filter(Boolean).map((v) => (+v).toFixed(DP)));
+  // lots (38): each lot's entry, and its name on its own SL / TP orders; typed levels dotted
+  const pr = S.pf && (S.pf.positions || []).find((x) => x.pair === S.acct.pair);
+  const lots = pr && (pr.lots || []).length && (pr.lots.length > 1 || pr.lots.some((l) => l.split)) ? pr.lots : [];
+  const lotOf = new Map();
+  for (const l of lots) {
+    line(l.entry, "#60a5fa", `Lot ${l.name} ${l.qty}`, 1, 1);
+    S.lineTips.push({ price: +l.entry, tip: `Lot ${l.name}: ${l.side} ${l.qty} @ ${n(l.entry)} · open ${usd(l.pnl_usdt)}` });
+    for (const o of [l.sl, l.tp, ...(l.extra || [])]) if (o && o.id) lotOf.set(o.id, l.name);
+    if (l.sl_source === "manual") { line(l.stop_loss, "#ef4444", `Lot ${l.name} SL (typed)`, 1); S.lineTips.push({ price: +l.stop_loss, tip: `Lot ${l.name} stop typed in Sentinel: there is NO stop order on CoinDCX` }); }
+    if (l.tp_source === "manual") { line(l.take_profit, "#22c55e", `Lot ${l.name} TP (typed)`, 1); S.lineTips.push({ price: +l.take_profit, tip: `Lot ${l.name} target typed in Sentinel: no order on CoinDCX` }); }
+  }
   for (const o of S.acct.orders) {  // a position's own TP / SL are already drawn above
     if (!o.level || (o.whole_position && tpsl.has((+o.level).toFixed(DP)))) continue;
-    line(o.level, "#a78bfa", `${o.name} ${o.side.toUpperCase()}${o.qty ? " " + o.qty : ""}`, 2);
+    const ln = lotOf.get(o.id);
+    line(o.level, "#a78bfa", `${ln ? `Lot ${ln} ` : ""}${o.name} ${o.side.toUpperCase()}${o.qty ? " " + o.qty : ""}`, 2);
     S.lineTips.push({ price: +o.level, tip: `CoinDCX open order: ${o.name} ${o.side} ${o.whole_position ? "whole position" : o.qty} at ${n(o.level)} (${o.status})` });
   }
 }
@@ -2415,6 +2427,44 @@ function ifRow(label, u, r, none, extra = "") {
     : `<b class="${sgn(u)}">${usd(u)}</b>${r != null ? ` · <b class="${sgn(r)}">${inr(r)}</b>` : ""}`}${extra}</td></tr>`;
 }
 
+// ---- Lots (38_COINDCX_LOTS.md): each entry order its own trade inside CoinDCX's one netted position. Its SL / TP are
+// its own CoinDCX orders (matched by quantity), else levels typed here (recorded only: Sentinel places no orders).
+const LOT_WARN = { danger: "⛔", warn: "⚠", info: "ⓘ" }, LOT_RANK = { danger: 0, warn: 1, info: 2 };
+const lotsShown = (p) => (p.lots || []).length > 1 || (p.lots || []).some((l) => l.split);
+
+function lotRows(p, n) {
+  const lots = p.lots || [], warns = [...(p.warnings || [])].sort((a, b) => (LOT_RANK[a.level] ?? 3) - (LOT_RANK[b.level] ?? 3));
+  const show = lotsShown(p);
+  let h = warns.map((w) => `<tr class="if lotwarn ${esc(w.level)}"><td colspan="4">${LOT_WARN[w.level] || ""} ${esc(w.text)}</td></tr>`).join("");
+  if (!show) return h;
+  const src = (s) => (s === "manual" ? ' <small class="mute" title="typed here; there is no such order on CoinDCX">(typed, no order)</small>' : "");
+  for (const l of lots) {
+    h += `<tr class="if lot"><td colspan="4"><b title="opened ${fmt(l.opened_ms / 1000).slice(5, 16)} IST · ${esc(l.key)}">Lot ${esc(l.name)}</b> <button type="button" class="lotedit" data-lot="${esc(l.key)}" data-stop="${esc(l.manual && l.manual.stop || "")}" ` +
+      `data-target="${esc(l.manual && l.manual.target || "")}" data-name="${esc(l.name)}" title="Type this lot's SL / TP (used when it has no order on CoinDCX)">✎</button> · <span class="side ${l.side}">${l.side === "long" ? "▲" : "▼"}</span> ` +
+      `${esc(l.qty)}${l.qty !== l.qty_in ? ` <small class="mute">of ${esc(l.qty_in)}</small>` : ""} @ ${n(l.entry, p.dp)} · ` +
+      `open ` +
+      `<b class="${sgn(l.pnl_usdt)}">${usd(l.pnl_usdt)}</b>${l.pnl_inr != null ? ` · <span class="${sgn(l.pnl_inr)}">${inr(l.pnl_inr)}</span>` : ""}</td></tr>` +
+      ifRow(`&nbsp;&nbsp;SL ${l.stop_loss ? n(l.stop_loss, p.dp) + src(l.sl_source) : ""}`, l.at_sl_usdt, l.at_sl_inr, "no stop-loss order") +
+      ifRow(`&nbsp;&nbsp;TP ${l.take_profit ? n(l.take_profit, p.dp) + src(l.tp_source) : ""}`, l.at_tp_usdt, l.at_tp_inr, "no target order", rr(l.at_tp_usdt, l.at_sl_usdt));
+  }
+  return h;
+}
+
+async function lotEdit(b) {
+  const stop = prompt(`Lot ${b.dataset.name}: stop-loss level (blank = none).
+Recorded in Sentinel only; place the order on CoinDCX yourself.`, b.dataset.stop);
+  if (stop === null) return;
+  const target = prompt(`Lot ${b.dataset.name}: target level (blank = none).`, b.dataset.target);
+  if (target === null) return;
+  try {
+    const r = await fetch("/api/lots/levels", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: b.dataset.lot, stop: stop.trim(), target: target.trim() }) });
+    const out = await r.json();
+    if (!r.ok) alert(out.error || "not saved");
+  } catch { alert("the viewer server did not answer"); }
+  loadPortfolio();
+}
+
 // Reward : risk of a position from its TP and SL amounts ("R:R 1 : 0.74" = TP makes 0.74 × what SL loses).
 const rr = (tp, sl) => (tp == null || sl == null || +sl >= 0 ? "" : ` <small class="mute" title="what the TP makes per 1 the SL loses">· reward : risk ${(+tp / -+sl).toFixed(2)} : 1</small>`);
 
@@ -2441,8 +2491,9 @@ function renderPortfolio() {
         `<td class="r" title="${p.mark != null ? `mark ${esc(p.mark)}` : ""}">${n(p.last, p.dp)}</td>` +
         `<td class="r"><b class="${sgn(p.pnl_usdt)}">${usd(p.pnl_usdt)}</b><br><span class="${sgn(p.pnl_inr)}">${inr(p.pnl_inr)}</span>` +
         `${p.roe_pct != null ? `<br><small class="${sgn(p.roe_pct)}" title="ROE = P&amp;L / margin${p.margin_usdt ? ` (${(+p.margin_usdt).toFixed(2)} USD${pf.rate ? ` = ₹${(+p.margin_usdt * +pf.rate).toFixed(2)}` : ""})` : ""}">ROE ${roe(p.roe_pct)}</small>` : ""}</td></tr>` +
-        ifRow(`If SL ${n(p.stop_loss, p.dp)} hits`, p.at_sl_usdt, p.at_sl_inr, "no stop-loss set") +
-        ifRow(`If TP ${n(p.take_profit, p.dp)} hits`, p.at_tp_usdt, p.at_tp_inr, "no take-profit set", rr(p.at_tp_usdt, p.at_sl_usdt))).join("") +
+        (lotsShown(p) && !p.stop_loss ? "" : ifRow(`If SL ${n(p.stop_loss, p.dp)} hits`, p.at_sl_usdt, p.at_sl_inr, "no stop-loss set")) +
+        (lotsShown(p) && !p.take_profit ? "" : ifRow(`If TP ${n(p.take_profit, p.dp)} hits`, p.at_tp_usdt, p.at_tp_inr, "no take-profit set", rr(p.at_tp_usdt, p.at_sl_usdt))) +
+        lotRows(p, n)).join("") +
       `<tr class="total pos"><td colspan="3">Combined (${ps.length})${pf.complete === false ? " <small>· some without a price</small>" : ""}</td>` +
       `<td class="r"><span class="${sgn(pf.total_usdt)}">${usd(pf.total_usdt)}</span><br><span class="${sgn(pf.total_inr)}">${inr(pf.total_inr)}</span></td></tr>` +
       (ps.length > 1 ? ifRow(`If every SL hits${pf.all_have_sl ? "" : " <small>(of those set)</small>"}`, pf.total_at_sl_usdt, pf.total_at_sl_inr, "") +
@@ -2451,7 +2502,10 @@ function renderPortfolio() {
     `<div class="note">Open P&amp;L = quantity × (LTP − entry), at CoinDCX's last traded price as its app shows it, before fees and funding. ` +
     `If SL / TP hits = quantity × (level − entry): the whole position closed at that trigger, before fees and funding; a triggered stop fills at market, so it can slip. ` +
     `₹ at CoinDCX's USDT → INR rate ${pf.rate ? `<b>${esc(pf.rate)}</b>` : "(not read yet)"}. ` +
-    `Updated ${pf.checked_ms ? fmt(pf.checked_ms / 1000).slice(11) : "—"} · read-only.</div>`;
+    `Updated ${pf.checked_ms ? fmt(pf.checked_ms / 1000).slice(11) : "—"} · read-only.` +
+    `${ps.some((p) => (p.lots || []).some((l) => l.split)) ? " Lots: each entry order is its own trade; a close goes to the lot whose own order it was, else the oldest lot first." : ""}` +
+    `${pf.lots_error ? ` <span class="down">${esc(pf.lots_error)}</span>` : ""}</div>`;
+  el.querySelectorAll(".lotedit").forEach((b) => (b.onclick = () => lotEdit(b)));
 }
 
 // "show" on a fired alert, in place: a 🔔 above the candle it happened on, a dashed line at its price(s), the chart

@@ -2,6 +2,16 @@ TradeGenome Sentinel — Master To-Do List
 Product roadmap · CoinDCX XAU-USDT first · Strategy-discovery architecture · Read-only until separately authorized
 The objective is to build a working AI scalping analyst, not spend months writing specifications and not build a bot locked to liquidity, EMA, or any other single strategy.
 This checklist separates what we have already built, what is blocked, what comes next, and what is required for a usable product. It also preserves the most important architectural boundary: the existing Senior EMA Coach stays frozen and independent.
+Status update — 2026-10-26 (added by Claude): CoinDCX lots (`38_COINDCX_LOTS.md`). Owner trades several entries
+into one netted CoinDCX position and wants each managed separately.
+- [x] Step 1 (read-only): each entry order its own lot / journal trade (from 2026-10-26), its own SL / TP orders
+  matched by quantity, closes to the linked lot else oldest first, checks (left-over order, over-covering, no stop,
+  position TP / SL over several lots) on the page and Windows / Telegram, per-lot P&L and "if hit" amounts.
+- [ ] Verify Step 1 on the first real two-lot position.
+- [ ] **Step 2 — LATER, owner go-ahead required:** 2a Sentinel auto-cancels a closed lot's left-over order (OCO);
+  2b places a lot's SL / TP. Reverses the read-only rule; separate trade key, one-action allow-list, kill switch
+  (default off), dry-run first, audit + Telegram per action. Full plan in doc 38 "Step 2".
+
 Status update — 2026-10-21 (added by Claude): trader decision view. Owner goal: "a valid FVG / OB and a valid
 rejection, so that in one view the trader can decide to enter or not". Design, problems found (ref.png … ref4.png),
 decisions Q1–Q8 (delegated to Claude by the owner) and the full to-do list: `32_TRADER_DECISION_VIEW.md`.

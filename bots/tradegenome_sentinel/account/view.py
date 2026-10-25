@@ -57,7 +57,32 @@ def market(pair: str) -> str:
 Q = Decimal("0.0001")
 
 
-def portfolio(rows: list[dict], rate: str | None, prices: dict | None = None) -> dict:
+def lot_rows(lv: dict | None, last: Decimal | None, rate: Decimal | None) -> list[dict]:
+    """The account-sync job's open lots of one pair (38_COINDCX_LOTS.md) with live P&L and what each makes at its own
+    SL / TP: the lot's CoinDCX order, else the level typed on the page (`manual`)."""
+    out = []
+
+    def money(v: Decimal | None, cur: Decimal | None = Decimal(1)) -> str | None:
+        return _s((v * cur).quantize(Q, "ROUND_DOWN")) if v is not None and cur else None
+    for r in (lv or {}).get("lots") or []:
+        q, entry = _d(r.get("qty")), _d(r.get("entry"))
+        if not q or entry is None:
+            continue
+        sq = q if r.get("side") == "long" else -q
+        man = r.get("manual") or {}
+        sl = _d((r.get("sl") or {}).get("level")) or _d(man.get("stop"))
+        tp = _d((r.get("tp") or {}).get("level")) or _d(man.get("target"))
+        pnl = (last - entry) * sq if last is not None else None
+        at_sl, at_tp = ((sl - entry) * sq if sl else None), ((tp - entry) * sq if tp else None)
+        out.append({**r, "stop_loss": _s(sl), "take_profit": _s(tp),
+                    "sl_source": "order" if r.get("sl") else "manual" if man.get("stop") else None,
+                    "tp_source": "order" if r.get("tp") else "manual" if man.get("target") else None,
+                    "pnl_usdt": money(pnl), "pnl_inr": money(pnl, rate), "at_sl_usdt": money(at_sl), "at_sl_inr": money(at_sl, rate),
+                    "at_tp_usdt": money(at_tp), "at_tp_inr": money(at_tp, rate)})
+    return out
+
+
+def portfolio(rows: list[dict], rate: str | None, prices: dict | None = None, lot_views: dict | None = None) -> dict:
     """Every open position on the account, whatever the instrument, with its open P&L as CoinDCX's app shows it:
     quantity × (last price − entry), before fees and funding, in USDT and, at CoinDCX's USDT → INR rate, in INR;
     ROE = P&L / locked margin; what the position makes if its stop-loss or take-profit trigger is hit (quantity × (level −
@@ -96,7 +121,9 @@ def portfolio(rows: list[dict], rate: str | None, prices: dict | None = None) ->
                     "at_sl_usdt": money(lv["sl"]), "at_sl_inr": money(lv["sl"], r),
                     "at_tp_usdt": money(lv["tp"]), "at_tp_inr": money(lv["tp"], r),
                     "liquidation": _s(_d(row.get("liquidation_price"))), "margin": row.get("margin_currency_short_name"),
-                    "updated_ms": row.get("updated_at")})
+                    "updated_ms": row.get("updated_at"),
+                    "lots": lot_rows((lot_views or {}).get(row.get("pair")), last, r),
+                    "warnings": ((lot_views or {}).get(row.get("pair")) or {}).get("warnings") or []})
     out.sort(key=lambda p: p["market"])
     return {"positions": out, "rate": _s(r), "complete": complete,
             "total_usdt": _s(total.quantize(Q, "ROUND_DOWN")),

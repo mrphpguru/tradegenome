@@ -27,9 +27,9 @@ need_node = pytest.mark.skipif(shutil.which("node") is None, reason="node not in
 
 EXEC = (7, "XAUUSDT", "crypto", "long", "USDT", "closed", "live", Decimal("0.50000000"), Decimal("4123"), Decimal("4113"), None,
         Decimal("7.10000000"), Decimal("1.42"), datetime(2026, 10, 21, 6, 48), datetime(2026, 10, 21, 6, 48),
-        datetime(2026, 10, 21, 8, 48), "after_trade", "CoinDCX Gold — Discretionary", "coindcx_futures")
+        datetime(2026, 10, 21, 8, 48), "after_trade", "CoinDCX Gold — Discretionary", "coindcx_futures", "dcx:B-XAU_USDT:o-1")
 OTHER = (8, "NIFTY", "nse", "long", None, "closed", "live", None, None, None, None, None, None,
-         datetime(2026, 10, 21, 4, 0), datetime(2026, 10, 21, 4, 0), datetime(2026, 10, 21, 5, 0), None, "Nifty", None)
+         datetime(2026, 10, 21, 4, 0), datetime(2026, 10, 21, 4, 0), datetime(2026, 10, 21, 5, 0), None, "Nifty", None, None)
 LEGS = [("entry", "buy", Decimal("0.5"), Decimal("4123"), Decimal("0.2"), 0, datetime(2026, 10, 21, 6, 48), "o-1"),
         ("partial_exit", "sell", Decimal("0.25"), Decimal("4133"), Decimal("0.1"), 0, datetime(2026, 10, 21, 7, 18), "o-2"),
         ("exit", "sell", Decimal("0.25"), Decimal("4143"), None, 1, datetime(2026, 10, 21, 8, 48), None)]
@@ -77,7 +77,7 @@ def test_reader_selects_the_owners_verified_utc_trades_of_this_market_only():
     assert t["opened_ms"] == int(datetime(2026, 10, 21, 6, 48, tzinfo=UTC).timestamp() * 1000)
     assert [l["kind"] for l in t["legs"]] == ["entry", "partial_exit", "exit"] and t["legs"][1]["price"] == "4133"
     assert [l["fees_pending"] for l in t["legs"]] == [False, False, True] and t["legs"][2]["fees"] is None
-    assert t["imported_from"] == "coindcx_futures" and [l["order_id"] for l in t["legs"]] == ["o-1", "o-2", None]
+    assert t["imported_from"] == "coindcx_futures" and t["key"] == "dcx:B-XAU_USDT:o-1" and [l["order_id"] for l in t["legs"]] == ["o-1", "o-2", None]
     assert t["review_url"].endswith("/admin/executions/7/review") and t["journal_url"].endswith("/admin/executions/7")
     assert jn.meta("xau")["log_url"].endswith("/admin/executions/log")
     assert jn.trade("natgas", 7, connect=lambda: FakeConn()) is None

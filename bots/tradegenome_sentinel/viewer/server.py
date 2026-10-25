@@ -621,6 +621,19 @@ class Handler(BaseHTTPRequestHandler):
             return self._ticket(path)
         if path in ("/api/alerts/add", "/api/alerts/edit", "/api/alerts/delete", "/api/alerts/settings", "/api/alerts/test"):
             return self._alerts_post(path)
+        if path == "/api/lots/levels":  # a lot's SL / TP typed on the page (38_COINDCX_LOTS.md): recorded, never ordered
+            from bots.tradegenome_sentinel.account import lots as lots_mod
+            length = int(self.headers.get("Content-Length", "0"))
+            if length <= 0 or length > 4096:
+                return self._json({"error": "bad length"}, HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+            try:
+                body = json.loads(self.rfile.read(length))
+                if not isinstance(body, dict):
+                    raise ValueError("the body must be a JSON object")
+                lots_mod.save_levels(body.get("key"), body.get("stop"), body.get("target"))
+            except (ValueError, json.JSONDecodeError) as e:
+                return self._json({"error": str(e)}, 400)
+            return self._json({"saved": True, "note": "shown at once; the journal and alerts pick it up on the next sync (≤15 s)"})
         if path not in ("/api/review", "/api/candidate-review", "/api/candidate-review/supersede", "/api/p6/review"):
             return self._json({"error": "not found"}, 404)
         if not self._gold():

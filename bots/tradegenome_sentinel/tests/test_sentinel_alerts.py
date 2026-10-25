@@ -82,6 +82,7 @@ def market(tmp_path, monkeypatch):
                         sent.append(text) or {ch: "shown" if ch == "toast" else "off" for ch in channels})
     monkeypatch.setattr(loop, "open_trades", lambda *a: [])  # never the real journal
     monkeypatch.setattr(loop, "key_levels", lambda *a: [])  # never the real viewer
+    monkeypatch.setattr(loop, "lot_view", lambda *a: None)  # never the real account-sync file
     m = replace(store.MARKETS["natgas"], tracker=tmp_path / "tracker")
     m.tracker.mkdir()
     return m, tmp_path / "alerts", sent
@@ -235,6 +236,28 @@ def test_open_trades_through_the_loop_around_the_clock(market):
     store.set_settings(m, {"trades": False}, root)
     st = loop.pass_market(m, st, saturday, NoFetch(), root, trades=down)
     assert st["trades_error"] is None and st["trades_watch"] == []
+
+
+def test_a_lot_alerts_on_its_current_stop_order_and_account_checks_fire_once_while_they_last(market):
+    m, root, sent = market
+    saturday = datetime(2026, 10, 24, 12, 0, tzinfo=UTC)
+    t = {**trade(stop="3.100", opened=saturday - timedelta(minutes=5)), "key": "dcx:B-NATGAS_USDT:b"}
+    sat_ms = int(saturday.timestamp() * 1000)
+    payload = {"data": [{"time": sat_ms - 120_000, "open": 3.15, "high": 3.15, "low": 3.143, "close": 3.146, "volume": 1}]}
+    fetch = lambda *x: type("F", (), {"payload": payload, "error": None})()  # noqa: E731
+    leftover = {"key": "leftover|s1", "level": "danger", "text": "Lot A is closed, but its stop order (sell 100 @ 3.55) is still open on CoinDCX."}
+    lv = {"pair": m.pair, "lots": [{"key": "dcx:B-NATGAS_USDT:b", "sl": {"level": "3.140"}, "tp": None, "manual": None}],
+          "warnings": [leftover, {"key": "unlinked|x", "level": "info", "text": "matches no lot"}]}
+    st = loop.pass_market(m, {"setups_seen": [], "alerts": {}}, saturday, fetch, root, trades=lambda *a: [t], lots_view=lambda *a: lv)
+    # the journal recorded 3.100 at entry; the lot's stop order is now at 3.140, and that is what is watched
+    assert sent[0].startswith("NATGAS ▲ LONG #74 · price 3.143 is 0.003 from your stop 3.140")
+    assert sent[1] == "NATGAS · Lot A is closed, but its stop order (sell 100 @ 3.55) is still open on CoinDCX."
+    assert len(sent) == 2 and "_lot_view" not in st  # "info" stays on the page
+    loop.pass_market(m, st, saturday, fetch, root, trades=lambda *a: [t], lots_view=lambda *a: lv)
+    assert len(sent) == 2  # once while it lasts
+    st = loop.pass_market(m, st, saturday, fetch, root, trades=lambda *a: [t], lots_view=lambda *a: {**lv, "warnings": []})
+    loop.pass_market(m, st, saturday, fetch, root, trades=lambda *a: [t], lots_view=lambda *a: lv)
+    assert len(sent) == 3  # fixed, then back: told again
 
 
 def test_edit_pause_and_the_paused_alert_waits(market):

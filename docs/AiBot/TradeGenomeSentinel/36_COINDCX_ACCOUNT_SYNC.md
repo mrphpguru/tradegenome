@@ -202,3 +202,8 @@ conversion rate from CoinDCX (102 now)."
 
 Tests: `test_sentinel_account.py` (4): only read-only endpoints, the documented signature, no key, a refusal never
 echoes the key, paging.
+
+## Lots (2026-10-26)
+
+Several entries into one netted CoinDCX position are tracked as separate lots, each its own journal trade with its own
+SL / TP, plus checks for left-over and over-covering orders: see `38_COINDCX_LOTS.md`.

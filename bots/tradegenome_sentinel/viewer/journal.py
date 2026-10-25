@@ -52,18 +52,19 @@ def _s(v) -> str | None:
 
 EXEC_COLS = ("e.id, e.symbol, e.market, e.direction, e.currency, e.status, e.execution_environment, e.planned_quantity, "
              "e.planned_entry, e.planned_stop, e.planned_target, e.realized_pnl, e.realized_r, e.planned_at, e.opened_at, "
-             "e.closed_at, e.plan_recorded, s.name, e.imported_from")
+             "e.closed_at, e.plan_recorded, s.name, e.imported_from, e.dedup_key")
 
 
 def _trade(row: tuple, legs: list[tuple]) -> dict:
     """`imported_from` 'coindcx_futures' = synced from the CoinDCX account (36_COINDCX_ACCOUNT_SYNC.md P2); each leg's
     `order_id` is the broker order, so the page draws a CoinDCX fill once (as the journal fill) and not twice."""
     (eid, symbol, market, direction, currency, status, env, pq, pe, ps, pt, pnl, r, planned, opened, closed, recorded,
-     strategy, imported) = row
+     strategy, imported, key) = row
     return {"id": eid, "symbol": symbol, "market": market, "direction": direction, "currency": currency or "INR",
             "status": status, "environment": env, "strategy": strategy, "planned_quantity": _s(pq), "planned_entry": _s(pe),
             "stop": _s(ps), "target": _s(pt), "realized_pnl": _s(pnl), "realized_r": _s(r), "planned_ms": _ms(planned),
             "opened_ms": _ms(opened), "closed_ms": _ms(closed), "plan_recorded": recorded, "imported_from": imported,
+            "key": key,
             "legs": [{"kind": k, "side": side, "quantity": _s(q), "price": _s(p), "fees": _s(f), "fees_pending": bool(pend),
                       "at_ms": _ms(at), "order_id": oid} for k, side, q, p, f, pend, at, oid in legs],
             "journal_url": f"{portal_url()}{EXECUTIONS}/{eid}", "review_url": f"{portal_url()}{EXECUTIONS}/{eid}/review"}

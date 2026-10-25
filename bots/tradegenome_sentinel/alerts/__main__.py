@@ -100,7 +100,10 @@ def pass_trades(m: store.Market, state: dict, s: dict, now: datetime, cs: list[e
     sent = set(state.get("trade_events") or [])
     rows = []
     last = cs[-1].close if cs else None
+    levels = lot_levels(state.get("_lot_view"))
     for t in trades:
+        if t.get("key") in levels:  # a lot: its current SL / TP orders
+            t = {**t, "stop": levels[t["key"]][0], "target": levels[t["key"]][1]}
         pos = engine.position(t)
         if pos is None:
             continue
@@ -115,6 +118,46 @@ def pass_trades(m: store.Market, state: dict, s: dict, now: datetime, cs: list[e
     open_ids = {f"{r['id']}|" for r in rows}
     state["trade_events"] = sorted(k for k in sent if any(k.startswith(p) for p in open_ids))  # closed trades: dropped
     state["trades_watch"] = rows
+
+
+def lot_view(m: store.Market) -> dict | None:
+    """This market's lots as the account-sync job last wrote them (38_COINDCX_LOTS.md), or None when missing or stale."""
+    from bots.tradegenome_sentinel.account import live as account_live
+    views, stale = account_live.lot_views()
+    return None if stale else views.get(m.pair)
+
+
+def lot_levels(lv: dict | None) -> dict[str, tuple[str | None, str | None]]:
+    """journal trade key → the lot's current stop / target: its CoinDCX orders, else what was typed on the page. The
+    journal keeps the first stop (the plan R is measured against); alerts follow where the orders are now."""
+    out = {}
+    for r in (lv or {}).get("lots") or []:
+        man = r.get("manual") or {}
+        out[r["key"]] = ((r.get("sl") or {}).get("level") or man.get("stop"), (r.get("tp") or {}).get("level") or man.get("target"))
+    return out
+
+
+LOT_ALERT_LEVELS = ("danger", "warn")  # "info" (an order matching no lot) stays on the page only
+
+
+def pass_lots(m: store.Market, state: dict, s: dict, now: datetime, lv: dict | None, root: Path) -> None:
+    """Account checks (an order left over from a closed lot, orders closing more than is held, a lot with no stop, a
+    position-level TP / SL over several lots): each once, while it lasts; it can fire again after it was fixed."""
+    if lv is None:
+        return
+    seen = set(state.get("lot_warnings") or [])
+    now_keys = set()
+    for w in lv.get("warnings") or []:
+        if w.get("level") not in LOT_ALERT_LEVELS:
+            continue
+        now_keys.add(w["key"])
+        if w["key"] in seen:
+            continue
+        seen.add(w["key"])
+        state["lot_warnings"] = sorted(seen)  # before sending: a failure later never re-sends this one
+        fire(m, "account", f"TradeGenome · {m.label} {'⚠ ' if w['level'] == 'danger' else ''}CoinDCX orders",
+             f"{m.label} · {w['text']}", f"http://127.0.0.1:{m.port}/?mode=live", root, settings=s, now=now, warning=w["key"])
+    state["lot_warnings"] = sorted(seen & now_keys)
 
 
 def initial_state(m: store.Market) -> dict:
@@ -156,8 +199,9 @@ def pass_levels(m: store.Market, state: dict, s: dict, now: datetime, cs: list[e
 
 
 def pass_market(m: store.Market, state: dict, now: datetime, get, root: Path = store.ROOT, trades=None,
-                levels=None) -> dict:
+                levels=None, lots_view=None) -> dict:
     trades = trades or open_trades
+    lots_view = lots_view or lot_view
     levels = levels or key_levels
     d = store.load(m, root)
     s = d["settings"]
@@ -218,8 +262,16 @@ def pass_market(m: store.Market, state: dict, now: datetime, get, root: Path = s
             log("price fetch failed", m.key, fetch.error)
         else:
             cs = engine.candles_from(fetch.payload, int(now.timestamp() * 1000))
+    lv = None
+    try:
+        lv = lots_view(m)
+    except Exception as e:  # the lots are optional: never stop the other alerts
+        log("lots not read", m.key, f"{type(e).__name__}: {e}"[:200])
+    state["_lot_view"] = lv
     if open_now is not None:
         pass_trades(m, state, s, now, cs, open_now, root)
+    state.pop("_lot_view", None)
+    pass_lots(m, state, s, now, lv, root)
     if lv_now is not None and cs is not None:
         pass_levels(m, state, s, now, cs, lv_now, root)
     for a in active if price_on and cs is not None else []:
