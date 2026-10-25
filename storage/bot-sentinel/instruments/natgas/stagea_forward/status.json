@@ -1,14 +1,14 @@
 {
  "version": "stagea-forward-0.1",
- "polled_utc": "2026-10-25T17:34:18.967Z",
+ "polled_utc": "2026-10-25T18:49:43.054Z",
  "viewer": "http://127.0.0.1:8768",
- "page_clock_utc": "2026-10-25T17:33:30.000Z",
+ "page_clock_utc": "2026-10-25T18:49:02.000Z",
  "mode": "live",
  "feed": "LIVE_OFF_SESSION",
  "payload": {
   "status": "ready",
   "source": "live (ungated): LiveCache arrivals evaluated at the processing instant; display only, never stored",
-  "as_of_ms": 1792949610006
+  "as_of_ms": 1792954142953
  },
  "settings": {
   "bias": {
