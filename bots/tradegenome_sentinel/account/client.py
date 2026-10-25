@@ -105,6 +105,25 @@ def inr_rate(opener=urllib.request.urlopen) -> str:
     raise AccountError("CoinDCX conversion rate: no USDTINR row")
 
 
+PRICES = "https://public.coindcx.com/market_data/v3/current_prices/futures/rt"  # public market data: no key
+
+
+def prices(opener=urllib.request.urlopen) -> dict:
+    """Live futures prices per pair: {"B-NATGAS_USDT": {"last": "3.073", "mark": "3.0734"}}. The positions API's
+    mark_price is a snapshot that can be a day old, so open P&L uses these (CoinDCX's app shows P&L at the last price)."""
+    req = urllib.request.Request(PRICES, headers={"User-Agent": "tradegenome-sentinel-account/1"})
+    try:
+        with opener(req, timeout=20) as r:
+            data = json.loads(r.read().decode("utf-8"))
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+        raise AccountError(f"CoinDCX prices not reachable: {type(e).__name__}") from None
+    rows = data.get("prices") if isinstance(data, dict) else None
+    if not isinstance(rows, dict):
+        raise AccountError("CoinDCX prices: unexpected reply")
+    return {p: {"last": None if v.get("ls") is None else str(v["ls"]), "mark": None if v.get("mp") is None else str(v["mp"])}
+            for p, v in rows.items() if isinstance(v, dict)}
+
+
 def trades(pair: str, from_date: str, to_date: str, **kw) -> list:
     return pages("/exchange/v1/derivatives/futures/trades",
                  {"pair": pair, "from_date": from_date, "to_date": to_date, "margin_currency_short_name": MARGIN}, **kw)

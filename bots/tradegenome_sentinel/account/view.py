@@ -25,15 +25,25 @@ def _s(v: Decimal | None) -> str | None:
     return None if v is None else format(v.normalize(), "f")
 
 
-def position(rows: list[dict], pair: str) -> dict | None:
+def _price(row: dict, prices: dict | None) -> tuple[Decimal | None, Decimal | None]:
+    """(last, mark) of the row's pair from the live public prices; the positions row's own mark_price (a snapshot
+    that can be a day old) only when there are none."""
+    p = (prices or {}).get(row.get("pair")) or {}
+    mark = _d(p.get("mark")) or _d(row.get("mark_price"))
+    return _d(p.get("last")) or mark, mark
+
+
+def position(rows: list[dict], pair: str, prices: dict | None = None) -> dict | None:
     """The open position of `pair` or None. CoinDCX: `active_pos` > 0 long, < 0 short (sign checked against the
-    first real open position)."""
+    first real open position). `last` is the price P&L is valued at (as in CoinDCX's app)."""
     for r in rows:
         q = _d(r.get("active_pos"))
         if r.get("pair") != pair or not q:
             continue
+        last, mark = _price(r, prices)
         return {"side": "long" if q > 0 else "short", "qty": _s(abs(q)), "entry": _s(_d(r.get("avg_price"))),
-                "liquidation": _s(_d(r.get("liquidation_price"))), "mark": _s(_d(r.get("mark_price"))),
+                "liquidation": _s(_d(r.get("liquidation_price"))), "mark": _s(mark), "last": _s(last),
+                "margin_usdt": _s(_d(r.get("locked_margin"))),
                 "take_profit": _s(_d(r.get("take_profit_trigger"))), "stop_loss": _s(_d(r.get("stop_loss_trigger"))),
                 "leverage": r.get("leverage"), "margin": r.get("margin_currency_short_name"), "updated_ms": r.get("updated_at")}
     return None
@@ -47,25 +57,28 @@ def market(pair: str) -> str:
 Q = Decimal("0.0001")
 
 
-def portfolio(rows: list[dict], rate: str | None) -> dict:
-    """Every open position on the account, whatever the instrument, with its open P&L at CoinDCX's mark price
-    (quantity × move, before fees and funding) in USDT and, at CoinDCX's USDT → INR rate, in INR; plus the totals.
-    Amounts are truncated to 4 dp."""
+def portfolio(rows: list[dict], rate: str | None, prices: dict | None = None) -> dict:
+    """Every open position on the account, whatever the instrument, with its open P&L as CoinDCX's app shows it:
+    quantity × (last price − entry), before fees and funding, in USDT and, at CoinDCX's USDT → INR rate, in INR;
+    ROE = P&L / locked margin; plus the totals. Amounts are truncated to 4 dp; ROE is rounded to 2 dp as the app shows it."""
     r = _d(rate)
     out, total, complete = [], Decimal(0), True
     for row in rows:
-        q, entry, mark = _d(row.get("active_pos")), _d(row.get("avg_price")), _d(row.get("mark_price"))
+        q, entry = _d(row.get("active_pos")), _d(row.get("avg_price"))
         if not q:
             continue
-        pnl = (mark - entry) * q if mark is not None and entry is not None else None
+        last, mark = _price(row, prices)
+        margin = _d(row.get("locked_margin"))
+        pnl = (last - entry) * q if last is not None and entry is not None else None
         if pnl is None:
             complete = False
         else:
             total += pnl
         out.append({"pair": row.get("pair"), "market": market(str(row.get("pair") or "")), "side": "long" if q > 0 else "short",
-                    "qty": _s(abs(q)), "entry": _s(entry), "mark": _s(mark),
+                    "qty": _s(abs(q)), "entry": _s(entry), "last": _s(last), "mark": _s(mark), "margin_usdt": _s(margin),
                     "pnl_usdt": _s(pnl.quantize(Q, "ROUND_DOWN")) if pnl is not None else None,
                     "pnl_inr": _s((pnl * r).quantize(Q, "ROUND_DOWN")) if pnl is not None and r else None,
+                    "roe_pct": _s((pnl / margin * 100).quantize(Decimal("0.01"), "ROUND_HALF_UP")) if pnl is not None and margin else None,
                     "stop_loss": _s(_d(row.get("stop_loss_trigger"))), "take_profit": _s(_d(row.get("take_profit_trigger"))),
                     "liquidation": _s(_d(row.get("liquidation_price"))), "margin": row.get("margin_currency_short_name"),
                     "updated_ms": row.get("updated_at")})

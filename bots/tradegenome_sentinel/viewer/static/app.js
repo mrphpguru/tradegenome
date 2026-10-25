@@ -1856,11 +1856,12 @@ function jnMarkers(barAt) {
   return out;
 }
 
-// The price a position is marked at: in Live, CoinDCX's mark price while this market has an open position (the same
-// number as the header's positions and the CoinDCX app); else the live forming 1M close, else the last closed 1M
-// close at the clock.
+// The price a position is valued at: in Live, CoinDCX's last traded price while this market has an open position (the
+// same number as the header's positions and the CoinDCX app's LTP); else the live forming 1M close, else the last
+// closed 1M close at the clock.
 function jnPrice() {
-  const mk = S.mode === "live" && S.acct && S.acct.position && S.acct.position.mark;
+  const pr = S.mode === "live" && S.acct && S.acct.position && S.pf && (S.pf.positions || []).find((x) => x.pair === S.acct.pair);
+  const mk = (pr && pr.last) || (S.mode === "live" && S.acct && S.acct.position && S.acct.position.last);  // the 2 s price first
   if (mk) return +mk;
   const f = S.mode === "live" && S.day.forming && S.day.forming["1M"];
   const b = f || (S.day.bars["1M"] || []).filter((x) => x.ct <= S.asOf).pop();
@@ -2328,7 +2329,7 @@ function initLayout() {
   };
   applySideTab();
   loadPortfolio();  // positions are not tied to the chart: shown while the day still loads
-  setInterval(loadPortfolio, 10000);
+  setInterval(loadPortfolio, 2000);
 }
 
 // The open position in one or two lines: CoinDCX's in Live mode, else the journal's at the clock.
@@ -2349,7 +2350,10 @@ function renderPos() {
   }
   el.hidden = !p;
   if (!p) return;
-  const sign = p.side === "long" ? 1 : -1, pnl = px == null ? null : sign * (px - p.entry) * p.qty;
+  // CoinDCX's own position: the header's numbers (LTP, ₹ at its rate, ROE on margin), so card, drawer and app agree
+  const row = acctLive() && S.acct.position && S.pf && (S.pf.positions || []).find((x) => x.pair === S.acct.pair);
+  const sign = p.side === "long" ? 1 : -1, pnl = row && row.pnl_usdt != null ? +row.pnl_usdt : px == null ? null : sign * (px - p.entry) * p.qty;
+  const pnlInr = row && row.pnl_inr != null ? +row.pnl_inr : pnl != null && S.pf && S.pf.rate ? pnl * +S.pf.rate : null;
   const pts = (lvl) => (px == null ? "" : ` <small>(${(Math.abs(px - lvl)).toFixed(DP)})</small>`);
   el.className = `poscard ${p.side}`;
   el.title = `Open ${p.side} ${p.qty} @ ${n(p.entry)}${p.id ? ` (journal #${p.id})` : " (CoinDCX)"} · open P&L = quantity × move at ${px == null ? "—" : n(px)}, before fees and funding. (distance) = price points from the last price.`;
@@ -2358,7 +2362,7 @@ function renderPos() {
   const where = S.mode === "live" ? "" : `<small> · at replay ${fmt(S.asOf).slice(5, 16)}</small>`;
   el.innerHTML = `<div class="l1"><span>${p.side === "long" ? "▲ LONG" : "▼ SHORT"} ${p.qty} @ ${n(p.entry)}${where}</span>` +
     `<span class="${pnl == null ? "" : pnl >= 0 ? "up" : "down"}">${pnl == null ? '<small title="No candle at the replay clock to price it (market closed, or no data yet)">no price</small>' : usd(pnl)}</span></div>` +
-    (pnl != null && S.pf && S.pf.rate ? `<div class="l2" style="text-align:right"><span class="inr ${sgn(pnl)}">${inr(pnl * +S.pf.rate)}</span> <small>at ₹${esc(S.pf.rate)} / USD</small></div>` : "") +
+    (pnlInr != null ? `<div class="l2" style="text-align:right"><span class="inr ${sgn(pnlInr)}">${inr(pnlInr)}</span>${row && row.roe_pct != null ? ` <span class="${sgn(row.roe_pct)}">${roe(row.roe_pct)}</span>` : ""} <small>at ₹${esc(S.pf.rate)} / USD</small></div>` : "") +
     `<div class="l2">SL ${p.stop != null ? n(p.stop) + pts(+p.stop) : "—"} · TP ${p.target != null ? n(p.target) + pts(+p.target) : "—"}${p.liq ? ` · Liq ${n(p.liq)}` : ""}</div>`;
 }
 
@@ -2387,18 +2391,22 @@ function initAccount() {
   setInterval(loadAccount, 10000);
 }
 
-// ---- Open positions, every instrument (header ◉ + drawer): CoinDCX's open positions with open P&L at its mark price
+// ---- Open positions, every instrument (header ◉ + drawer): CoinDCX's open positions with open P&L at the last price
 // in USD (USDT) and ₹ at CoinDCX's USDT → INR rate, and the combined total. Read-only, from /api/portfolio.
 S.pf = null;
 
 async function loadPortfolio() {
+  if (S.pfBusy) return;  // polled every 2 s: never stack requests behind a slow one
+  S.pfBusy = true;
   try { S.pf = await (await fetch("/api/portfolio")).json(); } catch { S.pf = S.pf ? { ...S.pf, error: "the viewer server did not answer" } : { enabled: true, positions: [], error: "the viewer server did not answer" }; }
+  S.pfBusy = false;
   renderPortfolio();
   renderPos();
 }
 
 const usd = (v) => (v == null ? "—" : `${+v >= 0 ? "+" : "−"}${Math.abs(+v).toFixed(2)} USD`);
 const inr = (v) => (v == null ? "" : `${+v >= 0 ? "+" : "−"}₹${Math.abs(+v).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+const roe = (v) => (v == null ? "" : `${+v >= 0 ? "+" : "−"}${Math.abs(+v).toFixed(2)}%`);
 const sgn = (v) => (v == null ? "" : +v >= 0 ? "up" : "down");
 
 function renderPortfolio() {
@@ -2416,17 +2424,18 @@ function renderPortfolio() {
     : "Flat";
   const n = (v, dp) => (v == null ? "—" : dp == null ? String(+v) : (+v).toFixed(dp));
   el.innerHTML = (pf.error ? `<div class="alerr">${esc(pf.error)} · showing the last good read</div>` : "") +
-    (ps.length ? `<table><tr><th>Instrument</th><th>Position</th><th class="r">Mark</th><th class="r">Open P&amp;L</th></tr>` +
+    (ps.length ? `<table><tr><th>Instrument</th><th>Position</th><th class="r">LTP</th><th class="r">Open P&amp;L</th></tr>` +
       ps.map((p) => `<tr><td><b>${p.url ? `<a href="${esc(p.url)}" title="Open the ${esc(p.label)} chart">${esc(p.label)}</a>` : esc(p.label)}</b>` +
         `<br><small class="mute">${esc(p.margin || "")}</small></td>` +
         `<td><span class="side ${p.side}">${p.side === "long" ? "▲ LONG" : "▼ SHORT"}</span> ${esc(p.qty)} @ ${n(p.entry, p.dp)}` +
         `<br><small class="mute">SL ${n(p.stop_loss, p.dp)} · TP ${n(p.take_profit, p.dp)} · Liq ${n(p.liquidation, p.dp)}</small></td>` +
-        `<td class="r">${n(p.mark, p.dp)}</td>` +
-        `<td class="r"><b class="${sgn(p.pnl_usdt)}">${usd(p.pnl_usdt)}</b><br><span class="${sgn(p.pnl_inr)}">${inr(p.pnl_inr)}</span></td></tr>`).join("") +
-      `<tr class="total"><td colspan="3">Combined (${ps.length})${pf.complete === false ? " <small>· some without a mark price</small>" : ""}</td>` +
+        `<td class="r" title="${p.mark != null ? `mark ${esc(p.mark)}` : ""}">${n(p.last, p.dp)}</td>` +
+        `<td class="r"><b class="${sgn(p.pnl_usdt)}">${usd(p.pnl_usdt)}</b><br><span class="${sgn(p.pnl_inr)}">${inr(p.pnl_inr)}</span>` +
+        `${p.roe_pct != null ? `<br><small class="${sgn(p.roe_pct)}" title="ROE = P&amp;L / margin${p.margin_usdt ? ` (${(+p.margin_usdt).toFixed(2)} USD${pf.rate ? ` = ₹${(+p.margin_usdt * +pf.rate).toFixed(2)}` : ""})` : ""}">ROE ${roe(p.roe_pct)}</small>` : ""}</td></tr>`).join("") +
+      `<tr class="total"><td colspan="3">Combined (${ps.length})${pf.complete === false ? " <small>· some without a price</small>" : ""}</td>` +
       `<td class="r"><span class="${sgn(pf.total_usdt)}">${usd(pf.total_usdt)}</span><br><span class="${sgn(pf.total_inr)}">${inr(pf.total_inr)}</span></td></tr></table>`
       : '<small class="mute">No open positions.</small>') +
-    `<div class="note">Open P&amp;L = quantity × (mark − entry), at CoinDCX's mark price, before fees and funding. ` +
+    `<div class="note">Open P&amp;L = quantity × (LTP − entry), at CoinDCX's last traded price as its app shows it, before fees and funding. ` +
     `₹ at CoinDCX's USDT → INR rate ${pf.rate ? `<b>${esc(pf.rate)}</b>` : "(not read yet)"}. ` +
     `Updated ${pf.checked_ms ? fmt(pf.checked_ms / 1000).slice(11) : "—"} · read-only.</div>`;
 }

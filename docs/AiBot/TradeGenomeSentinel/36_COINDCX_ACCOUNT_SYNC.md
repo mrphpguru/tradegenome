@@ -159,20 +159,31 @@ conversion rate from CoinDCX (102 now)."
 
 - **`GET /api/portfolio`** on every viewer: every open CoinDCX position, whatever the instrument (one positions read,
   all pairs, INR + USDT margin), cached `PortfolioCache` (8 s; the rate 5 min; last good view kept with the error).
-- **P&L** = quantity × (mark − entry) at CoinDCX's **mark price**, before fees and funding, in USDT (= USD) and in ₹ at
-  CoinDCX's public **USDTINR conversion** (`/api/v1/derivatives/futures/data/conversions`, no key; 102.0 on
-  2026-10-25). Amounts truncated to 4 dp. `account/view.py portfolio()`, `client.inr_rate()`.
+- **P&L — as CoinDCX's app shows it (corrected 2026-10-25):** quantity × (**LTP** − entry), at the **last traded
+  price**, before fees and funding, in USDT (= USD) and in ₹ at CoinDCX's public **USDTINR conversion**
+  (`/api/v1/derivatives/futures/data/conversions`, no key; 102.0). **ROE** = P&L / `locked_margin` (rounded to 2 dp
+  as the app does; amounts truncated to 4 dp). Checked against the owner's app: short 100 @ 3.052, LTP 3.073, margin
+  ₹3,114.06 → **−₹214.20, ROE −6.88 %** (test `test_portfolio_values_pnl_at_the_live_last_price_like_the_coindcx_app`).
+  - Prices come from the public `public.coindcx.com/market_data/v3/current_prices/futures/rt` (`ls` last, `mp`
+    mark; no key) via `client.prices()`.
+  - **Refresh (2026-10-25):** the live price every **2 s** (`PRICE_TTL`; the page polls `/api/portfolio` every 2 s,
+    one request at a time) — P&L follows the market within ~2–4 s. Positions / SL / TP / margin (signed, rate-limited)
+    stay at **8 s** (`TTL`), open orders and chart fills ~10 s, the ₹ rate 5 min, fills → journal 15 s (account-sync).
+    No price read while flat.
+  - **Why not the positions API's `mark_price`:** it is a snapshot written when the position last changed — on
+    2026-10-25 it was 34 h old (3.0525 while the market was at 3.073), so the first version showed −₹5.59 instead of
+    −₹214.20. It is now only the fallback when the public prices cannot be read, and the error line says so.
 - **Page:**
-  - header **◉** button on every viewer page: `1 open · −0.05 USD · −₹5.59` (or `Flat`);
+  - header **◉** button on every viewer page: `1 open · −2.10 USD · −₹214.20` (or `Flat`);
   - its drawer: each position (instrument, linked to its viewer when there is one; side, quantity, entry; SL / TP /
-    Liq; mark; P&L in USD and ₹) and the combined line;
-  - the right column's position line adds ₹.
-- **One price everywhere:** in Live, a market with an open CoinDCX position is marked at CoinDCX's mark price on its
-  chart chip, its position line and the journal panel too (`jnPrice`), so every number matches the header and the
-  CoinDCX app. Off-hours the mark follows the underlying and can differ from the last traded price.
+    Liq; LTP, mark on hover; P&L in USD and ₹, ROE) and the combined line;
+  - the right column's position card shows the same row: USD, ₹ and ROE.
+- **One price everywhere:** in Live, a market with an open CoinDCX position is valued at CoinDCX's LTP on its chart
+  chip, its position card and the journal panel too (`jnPrice`), so every number matches the header and the app.
 - A new instrument appears in the list as soon as it has a position; it gets a link once it has a viewer
   (`alerts/store.py MARKETS`).
-- Tests: `test_sentinel_account_view.py` (portfolio, rate read without the key, cache).
+- Tests: `test_sentinel_account_view.py` (portfolio at LTP + ROE, prices and rate read without the key, cache,
+  snapshot fallback).
 
 ## P0 · how to run
 
