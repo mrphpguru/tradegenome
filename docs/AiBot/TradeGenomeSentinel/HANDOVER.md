@@ -1,8 +1,54 @@
-# TradeGenome Sentinel — Handover (office → home), 2026-10-15 evening
+# TradeGenome Sentinel — Handover (office → home), 2026-10-26 evening
 
 Read this first on whichever machine picks up the work. Claude's memory is per-machine and does **not** travel, so
 every binding decision is restated in §2. The canonical detail lives in the numbered docs in this folder.
-(Earlier versions: 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home; 2026-10-15 morning home → office.)
+(Earlier versions: 2026-10-15 evening office → home; 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home; 2026-10-15 morning home → office.)
+
+## 0000000 · Home machine — do this after pulling (office → home, 2026-10-26 evening) — read first
+
+What the office did today (all pushed to `main`; no data from the office was committed):
+
+| Commit | What |
+|---|---|
+| 84da548 | office parity: `ops/sync_office.ps1`, Telegram only from the primary, `stop_sentinel.ps1` stops alerts + account sync, Chrome lookup |
+| 7f7ef0a, 0c6b45d, 0cb2e10 | viewer works over `tailscale serve` (phone): request backlog 128 (was 5 → 502s, no chart), supervisor checks only 127.0.0.1, positions links keep the page's host |
+| 940ea7f, b19ead9, 23ff947 | phone layout: swipeable timeframes, full-width chart, one **⚙ Chart** menu (type, volume, indicators, sessions; a bottom sheet on a phone), one-button Trading/Analysis switch, 2-row header, 1-row player |
+| 0a78dbf | `db:pull` never touches the trade journal (12 tables in `config/dbpull.php` `ignore`) |
+
+**Production (done 2026-10-26, by the owner's command):** the three additive journal migrations
+(2026_10_21_120000, 2026_10_21_130000, 2026_10_24_120000) ran on prod. Their files sit untracked in prod's tree, identical
+to `main`. Prod still 69 executions / 141 legs; capture services untouched.
+
+Steps on home:
+
+1. `git pull --ff-only origin main` (D:\laragon\www	radegenome). Composer and pip locks did not change; there are no new
+   Laravel migrations or Sentinel DDL beyond what home already has.
+2. Restart the stack so the new viewer (`server.py` backlog) and `start_sentinel.ps1` load:
+   `powershell -File bots	radegenome_sentinel\ops\stop_sentinel.ps1`, then start the "TradeGenome Sentinel" task
+   (or `ops\start_sentinel.ps1`). Then hard-reload the viewer pages.
+3. **Does home have the "TradeGenome DB Sync" task (daily `db:pull`)?** If yes, before today's fix it reloaded
+   `strategy_executions` / `trade_legs` from prod, which:
+   - dropped the journal columns: if the Sentinel journal answers 503 "Unknown column e.currency", delete the three
+     rows above from the local `migrations` table and run `php artisan migrate`;
+   - replaced locally-synced CoinDCX trades with prod's rows: check the journal against CoinDCX; the account sync
+     can re-import recent fills.
+   From this pull on, `db:pull` leaves those tables alone (check with `php artisan db:pull --dry-run`).
+4. **Phone access (optional, owner decision option C):** install Tailscale on home, log in to the same tailnet
+   (`mrranjeetmca@gmail.com`), then as admin:
+   `tailscale serve --bg --https=8766 http://127.0.0.1:8766` and `tailscale serve --bg --https=8768 http://127.0.0.1:8768`.
+   The phone (`oneplus-nord-ce-3-lite-5g`) opens `https://<home-node>.<tailnet>.ts.net:8766/`. Tailnet only:
+   **never `tailscale funnel`**. Office node: `desktop-4m3h02i.taila10275.ts.net`.
+5. Telegram now goes out only where `SENTINEL_ARCHIVE_PRIMARY=1` (home): confirm a test alert still arrives there.
+
+Why Sentinel is not hosted on the prod server: Cloudflare blocks CoinDCX (and Fyers) from the Hetzner IP (403 "you
+have been blocked", even coindcx.com). A future test could be a small VM in an Indian region.
+
+Known, not from today: `tests/test_sentinel_review_register.py::test_the_page_carries_the_register_filters_and_navigation`
+fails (expects `candles.setMarkers(Candidates.merge(marks, cmarks))` in `app.js`); it failed before today's changes.
+
+Office still to do (owner): copy home's `bots/tradegenome_sentinel/.env` to the office without the
+`SENTINEL_ARCHIVE_PRIMARY` line (account sync needs the CoinDCX keys), and register the office "TradeGenome Sentinel"
+logon task in an admin PowerShell.
 
 ## 000000 · 2026-10-26 owner decision: office runs the same stack as home — read first
 
