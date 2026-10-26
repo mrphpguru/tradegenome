@@ -389,3 +389,13 @@ def test_show_marks_the_candle_in_the_page():
                  'q.get("show")', "if (S.al.mark && S.al.mark.pending) alertFocus();", "drawAlertMark(fg, H);",
                  "market closed, no candle", 'if (alD) Object.assign(alD, { color: "#facc15"'):
         assert hook in app, hook
+
+
+def test_only_the_primary_machine_sends_telegram(monkeypatch):
+    from bots.tradegenome_sentinel.alerts import notify
+    keys = {"SENTINEL_TELEGRAM_TOKEN": "t", "SENTINEL_TELEGRAM_CHAT_ID": "c"}
+    monkeypatch.delenv("SENTINEL_ARCHIVE_PRIMARY", raising=False)
+    monkeypatch.setattr(notify, "_read_env", lambda path: dict(keys))
+    assert notify.telegram_config() == ("", "")  # office: same .env, no Telegram
+    monkeypatch.setattr(notify, "_read_env", lambda path: {**keys, "SENTINEL_ARCHIVE_PRIMARY": "1"})
+    assert notify.telegram_config() == ("t", "c")

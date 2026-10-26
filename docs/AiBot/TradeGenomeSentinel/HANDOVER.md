@@ -4,6 +4,28 @@ Read this first on whichever machine picks up the work. Claude's memory is per-m
 every binding decision is restated in §2. The canonical detail lives in the numbered docs in this folder.
 (Earlier versions: 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home; 2026-10-15 morning home → office.)
 
+## 000000 · 2026-10-26 owner decision: office runs the same stack as home — read first
+
+> "i want my home and office machine must work exactly same if possible"
+
+This refines §00000 below. Home stays the primary and the only producer of kept data; the office now runs the
+same Sentinel stack live, and its own copies of tracked data are throwaway.
+
+- **Office runs everything** (`ops/start_sentinel.ps1`: both viewers live, both Stage A trackers, alerts, account
+  sync). Still never on the office: `SENTINEL_ARCHIVE_PRIMARY`, the archive task, or `ops/backup_data.ps1`.
+- **Telegram goes out only from the primary** (`alerts/notify.py`, test `test_only_the_primary_machine_sends_telegram`).
+  The office shows the same alerts as Windows notifications and on the page, so you can copy home's
+  `bots/tradegenome_sentinel/.env` to the office whole; just delete the `SENTINEL_ARCHIVE_PRIMARY` line.
+- **Office sync = one command**, `ops/sync_office.ps1` (refuses to run on the primary): stops the stack, backs up
+  the office's changes under `storage/bot-*` to `%USERPROFILE%\tg-office-backup\<time>\` and discards them (home's
+  copy wins), `git pull --ff-only`, composer/pip installs if their locks changed, Laravel migrations, Sentinel DDL,
+  loads the pulled archive files into the office MySQL, and restarts the stack. First run 2026-10-26: gold +24 files
+  (18,432 rows), natural gas +426 files (318,635 rows), 0 conflicts.
+- Office code changes are committed (code and docs only, never `storage/`) and pushed as usual.
+- `stop_sentinel.ps1` now also stops the alerts loop and the account sync; the tracker finds Chrome in the usual
+  install folders (the office has it under `Program Files (x86)`).
+- Office task "TradeGenome Sentinel" (supervisor at logon) must be registered by the owner on the office.
+
 ## 00000 · 2026-10-24 owner decision: the HOME machine is primary — read first on the office machine
 
 > "this machine is main i do not want to loose any dat from here office machine is secondry only for dev in office"

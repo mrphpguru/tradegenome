@@ -1,6 +1,7 @@
 """Alert delivery (34_ALERTS.md): a Windows notification (clicking it opens the chart at that moment) and Telegram.
 The page shows alerts and plays the chime itself (it polls /api/alerts). Telegram needs SENTINEL_TELEGRAM_TOKEN and
-SENTINEL_TELEGRAM_CHAT_ID in the gitignored bots/tradegenome_sentinel/.env; without them Telegram is "off". A failed
+SENTINEL_TELEGRAM_CHAT_ID in the gitignored bots/tradegenome_sentinel/.env, and only the primary machine
+(SENTINEL_ARCHIVE_PRIMARY=1) sends it; without them Telegram is "off". A failed
 channel is reported in the fired record, never retried in a loop and never blocks the other channel.
 """
 from __future__ import annotations
@@ -37,7 +38,11 @@ def toast(title: str, text: str, url: str) -> str:
 
 
 def telegram_config() -> tuple[str, str]:
+    # Only the primary machine sends Telegram (owner 2026-10-26): the office runs the same alerts as Windows
+    # notifications, so one event never reaches the phone twice.
     env = _read_env(SENTINEL_ENV)
+    if (os.environ.get("SENTINEL_ARCHIVE_PRIMARY") or env.get("SENTINEL_ARCHIVE_PRIMARY")) != "1":
+        return "", ""
     return env.get("SENTINEL_TELEGRAM_TOKEN", ""), env.get("SENTINEL_TELEGRAM_CHAT_ID", "")
 
 

@@ -24,7 +24,9 @@ const BASE = process.argv[2] || "http://127.0.0.1:8766";
 const POLL = Math.max(15, +(process.argv[3] || 60)) * 1000;
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const OUT = resolve(ROOT, process.argv[4] || "storage/bot-sentinel/stagea_forward");
-const CHROME = process.env.CHROME || "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const CHROME = process.env.CHROME || ["C:/Program Files/Google/Chrome/Application/chrome.exe",  // first found: home and office differ
+  "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe", `${process.env.LOCALAPPDATA}/Google/Chrome/Application/chrome.exe`,
+  "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"].find(existsSync) || "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const PORT = +(process.env.STAGEA_CDP_PORT || 9341);
 const PROFILE = join(tmpdir(), `sentinel_stagea_forward_chrome_${PORT}`).replaceAll("\\", "/");  // one browser profile per port
 const ENTRY_TFS = ["1M", "3M", "5M", "15M"];  // 15M since 2026-10-24 (D-3a: natural gas is traded on 15M entries; 15M setup alerts)
