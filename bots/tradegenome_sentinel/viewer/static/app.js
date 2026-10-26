@@ -124,8 +124,8 @@ function deriveAll(day) {
 function render() {
   if (!S.day) return;
   const degraded = S.mode === "live" && S.feedState && !["LIVE", "LIVE_OFF_SESSION"].includes(S.feedState);
-  $("asof").textContent = (S.mode === "live" ? (degraded ? `Live view · feed ${S.feedState.replaceAll("_", " ")} · last close ` : "Live · feed last close ")
-    : "Replay time ") + fmt(S.asOf);
+  $("asof").innerHTML = `<span class="lbl">${S.mode === "live" ? (degraded ? `Live view · feed ${S.feedState.replaceAll("_", " ")} · last close ` : "Live · feed last close ")
+    : "Replay time "}</span>${S.mode === "live" ? `<span class="lbl">${fmt(S.asOf).slice(0, 11)}</span>${fmt(S.asOf).slice(11)}` : fmt(S.asOf)}`;
   $("asof").classList.toggle("degraded", degraded);
   sessionPill();
   const shown = bars(S.tf);
@@ -2472,14 +2472,14 @@ function renderPortfolio() {
   const btn = $("hdr-pf"), txt = $("hdr-pf-txt"), el = $("pfout"), pf = S.pf;
   if (!btn) return;
   if (!pf || !pf.enabled) {
-    txt.textContent = "Positions"; btn.classList.add("flat");
+    txt.innerHTML = '<span class="lbl">Positions</span>'; btn.classList.add("flat");
     el.innerHTML = `<small class="mute">${pf ? `off: ${esc(pf.reason || "")}` : "loading…"}</small>`;
     return;
   }
   const ps = pf.positions || [];
   btn.classList.toggle("flat", !ps.length);
   txt.innerHTML = ps.length
-    ? `${ps.length} open · <b class="${sgn(pf.total_usdt)}">${usd(pf.total_usdt)}</b>${pf.total_inr != null ? ` · <span class="${sgn(pf.total_inr)}">${inr(pf.total_inr)}</span>` : ""}`
+    ? `${ps.length} open · <b class="${sgn(pf.total_usdt)}">${usd(pf.total_usdt)}</b>${pf.total_inr != null ? `<span class="lbl"> · <span class="${sgn(pf.total_inr)}">${inr(pf.total_inr)}</span></span>` : ""}`
     : "Flat";
   const n = (v, dp) => (v == null ? "—" : dp == null ? String(+v) : (+v).toFixed(dp));
   el.innerHTML = (pf.error ? `<div class="alerr">${esc(pf.error)} · showing the last good read</div>` : "") +
@@ -3397,11 +3397,11 @@ function sessionPill() {
   el.hidden = S.mode !== "live" || !ls;
   if (el.hidden) return;
   el.classList.toggle("closed", !ls.open);
-  if (ls.open) { el.textContent = "Spot session open"; el.title = "Completed candles and labels are current session bars"; return; }
+  if (ls.open) { el.innerHTML = '<span class="lbl">Spot session </span>open'; el.title = "Completed candles and labels are current session bars"; return; }
   const last = ls.lastSessionClose ? fmt(ls.lastSessionClose).slice(5) : "—";
   const px = ls.price !== null && ls.price !== undefined ? (+ls.price).toFixed(DP) : "—";
-  el.textContent = `Session closed (${(ls.window || "closed").replaceAll("_", " ")}) · last bar ${last} · ` +
-    `off-session ${px}${ls.priceAt ? ` @ ${fmt(ls.priceAt).slice(11, 16)}` : ""}${ls.provisional ? " (prov.)" : ""}`;
+  el.innerHTML = `Session closed<span class="lbl"> (${esc((ls.window || "closed").replaceAll("_", " "))}) · last bar ${last} · ` +
+    `off-session ${px}${ls.priceAt ? ` @ ${fmt(ls.priceAt).slice(11, 16)}` : ""}${ls.provisional ? " (prov.)" : ""}</span>`;
   el.title = `Spot session closed (${ls.window || "closed"}). Last completed session bar ${last}. Newest CoinDCX price ` +
     `${px}${ls.priceAt ? ` at ${fmt(ls.priceAt)}` : ""}${ls.provisional ? " (forming minute, provisional)" : ""}. ` +
     "Completed candles, facts and regime/structure labels stop at the last session bar; off-session minutes update only " +
@@ -3634,7 +3634,8 @@ function applyInstrument(inst) {
   candles.applyOptions(fmtp); lineSeries.applyOptions(fmtp);
   indSeries.forEach((x) => x.applyOptions(fmtp));
   const el = document.querySelector("header .inst");
-  if (el && inst.label) el.textContent = inst.label;
+  // the venue ("CoinDCX · ") drops on a phone, the instrument stays
+  if (el && inst.label) el.innerHTML = esc(inst.label).replace(/^(.+? · )/, '<span class="lbl">$1</span>');
   if (inst.key !== "xau") document.title = `${inst.label} · TradeGenome Sentinel`;
 }
 
@@ -3708,10 +3709,10 @@ async function init() {
   $("back").onclick = () => setAsOf(+$("slider").value - 1);
   $("fwd").onclick = () => setAsOf(+$("slider").value + 1);
   $("play").onclick = () => {
-    if (S.timer) { clearInterval(S.timer); S.timer = null; $("play").textContent = "▶ Play"; return; }
+    if (S.timer) { clearInterval(S.timer); S.timer = null; $("play").innerHTML = '▶<span class="lbl"> Play</span>'; return; }
     if (+$("slider").value >= +$("slider").max) setAsOf(0);
     S.timer = setInterval(() => { if (+$("slider").value >= +$("slider").max) $("play").click(); else setAsOf(+$("slider").value + +$("speed").value); }, 250);
-    $("play").textContent = "❚❚ Pause";
+    $("play").innerHTML = '❚❚<span class="lbl"> Pause</span>';
   };
   $("save").onclick = async () => {
     if (S.mode === "live" || S.day.source === "live") {
