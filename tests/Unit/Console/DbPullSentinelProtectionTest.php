@@ -31,6 +31,20 @@ class DbPullSentinelProtectionTest extends TestCase
         }
     }
 
+    public function test_the_trade_journal_and_everything_pointing_at_a_trade_stay_local(): void
+    {
+        $cfg = config('dbpull');
+
+        foreach (['execution_groups', 'strategy_executions', 'trade_legs', 'execution_reviews', 'execution_review_versions', 'execution_checklists',
+            'execution_evidence', 'trade_screenshots', 'journal_entries', 'behavioral_signals', 'ai_insights',
+            'legacy_trade_migrations'] as $table) {
+            $this->assertTrue(DbPullCommand::isProtected($table, $cfg), $table);
+        }
+        foreach (['strategies', 'strategy_versions', 'instruments'] as $pulled) {
+            $this->assertFalse(DbPullCommand::isProtected($pulled, $cfg), $pulled);
+        }
+    }
+
     public function test_an_empty_prefix_never_protects_everything(): void
     {
         $this->assertFalse(DbPullCommand::isProtected('users', ['ignore' => [], 'ignore_prefixes' => ['']]));

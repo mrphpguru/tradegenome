@@ -80,6 +80,21 @@ return [
         'job_batches',
         'failed_jobs',
         'password_reset_tokens',
+        // The trade journal is local to each machine (owner decision 2026-10-26): the Sentinel account sync and trade
+        // ticket write CoinDCX trades here, and a reload from prod would replace them daily (and drop columns prod
+        // lacks). Everything that points at a trade is kept with it, so no local row refers to a prod-only trade.
+        'execution_groups',
+        'strategy_executions',
+        'trade_legs',
+        'execution_reviews',
+        'execution_review_versions',
+        'execution_checklists',
+        'execution_evidence',
+        'trade_screenshots',
+        'journal_entries',
+        'behavioral_signals',
+        'ai_insights',
+        'legacy_trade_migrations',
     ],
 
     // Never pulled, dropped or reloaded — any local table whose name starts with one of these prefixes.
