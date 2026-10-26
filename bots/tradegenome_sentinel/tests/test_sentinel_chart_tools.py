@@ -186,7 +186,10 @@ def test_controls_are_on_the_chart_and_served():
     assert wrap.index('id="sessfg"') < wrap.index('id="drawfg"')
     head = html[html.index('<div class="charthead">'):html.index('<div id="chartwrap">')]
     assert 'id="ctype" role="group" aria-label="Chart type"' in head and 'data-ctype="candles"' in head and 'data-ctype="line"' in head
-    assert 'id="indbtn"' in head and 'id="indpop"' in head
+    # one ⚙ Chart menu holds chart type, volume, indicators and the session overlay (one control to reach on a phone)
+    menu = head[head.index('id="cfgpop"'):]
+    for el in ('id="ctype"', 'id="vol-on"', 'id="indpop"', 'id="sess-on"'):
+        assert el in menu, el
     assert html.index('src="/drawings.js"') < html.index('src="/app.js"') and html.index('src="/indicators.js"') < html.index('src="/app.js"')
     assert '"/drawings.js"' in srv and '"/indicators.js"' in srv
 

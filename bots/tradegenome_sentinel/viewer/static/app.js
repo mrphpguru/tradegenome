@@ -56,7 +56,7 @@ function layoutVolume() {
   volume.applyOptions({ visible: S.vol });
   chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.8, bottom: S.sess && S.sess.on && S.sess.labels ? 0.075 : 0.01 } });
   candles.priceScale().applyOptions({ scaleMargins: { top: 0.06, bottom: S.vol ? 0.24 : 0.08 } });
-  $("volbtn").classList.toggle("on", S.vol);
+  $("vol-on").checked = S.vol;
 }
 new ResizeObserver(() => { chart.applyOptions({ width: $("chart").clientWidth, height: $("chart").clientHeight }); scheduleSessions(); }).observe($("chart"));
 // The header's height for the right column's sticky offset (index.html section.side); it changes when the header wraps.
@@ -1199,11 +1199,10 @@ function indMenu() {
 function initStyle() {
   if (!IN) return;  // a viewer started before indicators.js existed does not serve it: the controls stay hidden
   S.style = loadStyle();
-  $("ctype").hidden = false; $("indwrap").hidden = false;
+  $("ctype").hidden = false; $("indpop").hidden = false;
   const sync = () => document.querySelectorAll("#ctype [data-ctype]").forEach((b) => b.classList.toggle("on", b.dataset.ctype === S.style.type));
   sync(); indMenu();
   $("ctype").onclick = (e) => { const b = e.target.closest("[data-ctype]"); if (!b) return; S.style.type = b.dataset.ctype; saveStyle(); sync(); render(); };
-  $("indbtn").onclick = (e) => { e.stopPropagation(); $("indpop").classList.toggle("open"); };
   $("indpop").onclick = (e) => {
     e.stopPropagation();
     if (e.target.id === "indadd") { S.style.inds.push({ kind: "ema", period: [9, 20, 50, 100, 200][S.style.inds.length % 5], on: true }); }
@@ -1221,7 +1220,6 @@ function initStyle() {
     }
     saveStyle(); indMenu(); render();
   };
-  document.addEventListener("click", () => $("indpop").classList.remove("open"));
 }
 
 // ---- Drawing tools (drawings.js): the trader's own markup on its own canvas over the chart. Anchors are (time, price),
@@ -1727,7 +1725,8 @@ function renderTrade() {
   const el = $("tvout");
   if (!el) return;
   if (!TVOK) { el.innerHTML = '<div class="note">Trading view unavailable: restart the viewer to serve tradeview.js.</div>'; return; }
-  document.querySelectorAll("#viewsw [data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === S.view));
+  const sw = $("viewsw");
+  sw.dataset.view = S.view; sw.textContent = S.view === "trading" ? "Trading view" : "Analysis view";
   if (S.view !== "trading") tvState();  // the card is the same in both views
   const tf = S.exec ? S.exec.entry : "—", n2 = (v) => (+v).toFixed(DP), hm = (ms) => fmt(ms / 1000).slice(11, 16);
   const p = ezPayload();
@@ -1771,10 +1770,8 @@ function initTradeView() {
   const sw = $("viewsw");
   if (!TVOK || !sw) return;
   sw.hidden = false;
-  sw.onclick = (e) => {
-    const b = e.target.closest("[data-view]");
-    if (!b) return;
-    S.view = TV.view(b.dataset.view);
+  sw.onclick = () => {
+    S.view = TV.view(S.view === "trading" ? "analysis" : "trading");
     try { localStorage.setItem(VIEW_KEY, S.view); } catch { /* per-viewer only */ }
     render();
   };
@@ -3054,11 +3051,10 @@ function hatch(ctx, rgb) {
 }
 
 function drawSessions() {
-  if (typeof Sessions === "undefined") { $("sessbtn").title = "Session overlay unavailable: restart the viewer to serve sessions.js"; return; }
+  if (typeof Sessions === "undefined") { $("sesssec").title = "Session overlay unavailable: restart the viewer to serve sessions.js"; return; }
   const el = $("chart"), W = el.clientWidth, H = el.clientHeight;
   const bg = sizeCanvas($("sessbg"), W, H), fg = sizeCanvas($("sessfg"), W, H);
   const o = S.sess, clock = sessClock();
-  $("sessbtn").classList.toggle("off", !o.on);
   $("sessopts").classList.toggle("disabled", !o.on);
   sessionStatus(clock);
   drawSessionBreak(fg, H);  // independent of the session-overlay toggle
@@ -3169,15 +3165,16 @@ function initSessions() {
   document.querySelectorAll("[data-sess]").forEach((c) => (c.checked = !!S.sess[c.dataset.sess]));
   $("sess-on").onchange = (e) => { S.sess.on = e.target.checked; save(); layoutVolume(); drawSessions(); };
   document.querySelectorAll("[data-sess]").forEach((c) => (c.onchange = () => { S.sess[c.dataset.sess] = c.checked; save(); layoutVolume(); drawSessions(); }));
-  $("volbtn").onclick = () => {
-    S.vol = !S.vol;
+  $("vol-on").onchange = (e) => {
+    S.vol = e.target.checked;
     try { localStorage.setItem(VOL_KEY, S.vol ? "on" : "off"); } catch { /* per-viewer convenience only */ }
     layoutVolume(); scheduleSessions();
   };
   layoutVolume();
-  $("sessbtn").onclick = (e) => { e.stopPropagation(); $("sesspop").classList.toggle("open"); };
-  $("sesspop").onclick = (e) => e.stopPropagation();
-  document.addEventListener("click", () => $("sesspop").classList.remove("open"));
+  $("cfgbtn").onclick = (e) => { e.stopPropagation(); $("cfgpop").classList.toggle("open"); };
+  $("cfgpop").onclick = (e) => e.stopPropagation();
+  document.addEventListener("click", () => $("cfgpop").classList.remove("open"));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("cfgpop").classList.remove("open"); });
   setInterval(() => { if (S.mode === "live") drawSessions(); }, 30000);  // wall-clock session changes with a quiet feed
 }
 

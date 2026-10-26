@@ -151,7 +151,7 @@ def test_the_page_carries_the_register_filters_and_navigation():
     html = (STATIC / "index.html").read_text(encoding="utf-8")
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     for el in ("candreg", "regpop", "regrun", "regmod", "regverd", "regsetup", "regq", "regclose", "regcounts",
-               "regtable", "modeReplay", "modeLive", "slider", "play", "sessbtn", "candrun", "canddays", "verdict", "save"):
+               "regtable", "modeReplay", "modeLive", "slider", "play", "cfgbtn", "candrun", "canddays", "verdict", "save"):
         assert f'id="{el}"' in html, el
     for v in ("unreviewed", "correct", "minor", "wrong"):
         assert f'<option value="{v}">' in html

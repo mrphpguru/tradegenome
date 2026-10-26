@@ -59,8 +59,7 @@
   /* Trader decision view (tradeview.js, doc 32) */
   body.trading .an-only { display: none !important; }
   body:not(.trading) .tv-only { display: none !important; }
-  #viewsw button { font-weight: 600; }
-  #viewsw button.on { background: #1d2b4a; border-color: var(--amber); color: var(--amber); }
+  #viewsw { font-weight: 600; color: var(--amber); border-color: var(--amber); background: #1d2b4a; }
   #alertbanner { position: absolute; z-index: 7; top: 8px; left: 50%; transform: translateX(-50%); max-width: min(560px, 92%);
     background: #1e3a5f; color: #fff; border: 1px solid #60a5fa; border-radius: 8px; padding: 8px 12px; font-size: 13px;
     box-shadow: 0 6px 20px rgba(0,0,0,.4); cursor: pointer; }
@@ -112,7 +111,7 @@
   /* chart type, indicators and drawing tools (drawings.js, indicators.js) */
   #drawfg { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; }
   #drawbar { position: absolute; left: 6px; top: 8px; z-index: 4; display: flex; flex-direction: column; gap: 3px; }
-  #drawbar[hidden], #ctype[hidden], #indwrap[hidden] { display: none; }
+  #drawbar[hidden], #ctype[hidden], #indpop[hidden] { display: none; }
   #drawbar button { width: 28px; height: 26px; padding: 0; border-radius: 6px; background: rgba(15,23,39,0.88); color: var(--text);
     border: 1px solid var(--line); font: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
   #drawbar button:hover, #drawbar button:focus-visible { border-color: var(--blue); }
@@ -128,7 +127,6 @@
   .seg button.on { color: var(--text); background: #1d2b4a; }
   .hbtn { background: var(--panel2); color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; font: inherit; font-size: 13px; white-space: nowrap; }
   .hbtn:hover, .seg button:hover { color: var(--text); }
-  .indpop { left: auto; right: 0; width: 280px; font-size: 13px; }
   .indpop .indrow { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
   .indpop input[type=number] { width: 64px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; }
   .indpop .sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
@@ -144,12 +142,11 @@
   .charthead .tabs { margin-bottom: 0; flex: 1; min-width: 0; }
   .sessnow { color: var(--muted); font-size: 12px; padding-top: 6px; text-align: right; font-variant-numeric: tabular-nums; }
   .sessnow b { font-weight: 700; }
-  #sessbtn { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; font: inherit; font-size: 13px; white-space: nowrap; }
-  #sessbtn.off { color: var(--muted); }
-  #volbtn { background: var(--panel2); color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; font: inherit; font-size: 13px; white-space: nowrap; }
-  #volbtn.on { color: var(--text); border-color: var(--blue); background: #1d2b4a; }
-  .sesspop { left: auto; right: 0; width: 330px; font-size: 13px; }
-  .sesspop label { display: block; margin: 3px 0; cursor: pointer; }
+  /* one ⚙ Chart menu: chart type, volume, indicators and the session overlay */
+  .cfgpop { left: auto; right: 0; width: 340px; max-height: calc(100vh - 140px); overflow-y: auto; font-size: 13px; }
+  .cfgpop label { display: block; margin: 3px 0; cursor: pointer; }
+  .cfgpop .mtfgroup { margin-top: 10px; }
+  .cfgpop .mtfgroup:first-child { margin-top: 0; }
   .sessmaster { font-weight: 700; border-bottom: 1px solid var(--line); padding-bottom: 6px; margin-bottom: 6px !important; }
   #sessopts.disabled { opacity: .4; pointer-events: none; }
   #sesslegend table { margin-top: 8px; }
@@ -422,7 +419,10 @@
     .hdrbtn { padding: 4px 8px; }
     main { padding: 6px 0; gap: 8px; grid-template-columns: minmax(0, 1fr); }
     .charthead > .tabs ~ * { max-width: 100%; }
-    #viewsw, #ctype { overflow-x: auto; }
+    .cfgpop { position: fixed; top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 75svh; z-index: 40;
+      border-radius: 14px 14px 0 0; padding: 12px 14px calc(14px + env(safe-area-inset-bottom)); }
+    .cfgpop label, .cfgpop .indrow { min-height: 32px; align-items: center; }
+    .cfgpop input[type=checkbox] { width: 18px; height: 18px; }
     main > section > .panel, main > .panel, section.panel { border-radius: 0; border-left: 0; border-right: 0; padding: 6px; }
     .charthead { gap: 6px; margin-bottom: 4px; }
     .charthead .tabs { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
@@ -520,25 +520,27 @@
     <div class="charthead">
       <div class="tabs" id="tabs"></div>
       <span class="sessnow" id="sessnow" title="Session context at the chart clock — analytical windows, not a signal; feed state is shown separately in the header"></span>
-      <span class="seg" id="viewsw" role="group" aria-label="View" hidden><button type="button" data-view="trading" title="Trading view: only what an entry decision needs — Stage A entry zones, liquidity near price, valid setups">Trading view</button><button type="button" data-view="analysis" title="Analysis view: every fact, zone and marker, named">Analysis view</button></span>
-      <span class="seg" id="ctype" role="group" aria-label="Chart type" hidden><button type="button" data-ctype="candles" title="Candlesticks">Candles</button><button type="button" data-ctype="line" title="Line of closes">Line</button></span>
-      <span class="calwrap" id="indwrap" hidden><button type="button" id="indbtn" class="hbtn" title="Indicators drawn over the candles (display only)">ƒ Indicators ▾</button>
-        <div class="calpop indpop" id="indpop"></div></span>
-      <button id="volbtn" title="Volume as reported by CoinDCX (summed from 1M candles); display only">▮ Vol</button>
-      <span class="calwrap sesswrap">
-        <button id="sessbtn" title="Session, kill-zone and Asian-range overlay">◷ Sessions ▾</button>
-        <div class="calpop sesspop" id="sesspop">
-          <label class="sessmaster"><input type="checkbox" id="sess-on"> Show session overlay</label>
-          <div id="sessopts">
-            <label><input type="checkbox" data-sess="bands"> Session backgrounds</label>
-            <label><input type="checkbox" data-sess="bounds"> Session &amp; day boundary lines</label>
-            <label><input type="checkbox" data-sess="kz"> Kill zones</label>
-            <label><input type="checkbox" data-sess="asia"> Asian high / low</label>
-            <label><input type="checkbox" data-sess="labels"> Session labels</label>
+      <button type="button" class="hbtn" id="viewsw" data-view="trading" hidden title="Switch between Trading view (only what an entry decision needs — Stage A entry zones, liquidity near price, valid setups) and Analysis view (every fact, zone and marker, named)">Trading view</button>
+      <span class="calwrap" id="cfgwrap"><button type="button" id="cfgbtn" class="hbtn" title="Chart type, volume, indicators and the session overlay (display only)">⚙ Chart ▾</button>
+        <div class="calpop cfgpop" id="cfgpop" role="dialog" aria-label="Chart settings">
+          <div class="mtfgroup">Chart</div>
+          <span class="seg" id="ctype" role="group" aria-label="Chart type" hidden><button type="button" data-ctype="candles" title="Candlesticks">🕯 Candles</button><button type="button" data-ctype="line" title="Line of closes">〰 Line</button></span>
+          <label title="Volume as reported by CoinDCX (summed from 1M candles); display only"><input type="checkbox" id="vol-on"> ▮ Volume</label>
+          <div class="indpop" id="indpop" hidden></div>
+          <div id="sesssec">
+            <div class="mtfgroup">Sessions</div>
+            <label class="sessmaster"><input type="checkbox" id="sess-on"> Show session overlay</label>
+            <div id="sessopts">
+              <label><input type="checkbox" data-sess="bands"> Session backgrounds</label>
+              <label><input type="checkbox" data-sess="bounds"> Session &amp; day boundary lines</label>
+              <label><input type="checkbox" data-sess="kz"> Kill zones</label>
+              <label><input type="checkbox" data-sess="asia"> Asian high / low</label>
+              <label><input type="checkbox" data-sess="labels"> Session labels</label>
+            </div>
+            <div id="sesslegend"></div>
+            <div class="note">Analytical time windows (<span id="sessver"></span>), not CoinDCX trading hours. Kill zones are a
+              methodology convention, not a claim of higher volatility or probability. Context only — never a signal.</div>
           </div>
-          <div id="sesslegend"></div>
-          <div class="note">Analytical time windows (<span id="sessver"></span>), not CoinDCX trading hours. Kill zones are a
-            methodology convention, not a claim of higher volatility or probability. Context only — never a signal.</div>
         </div>
       </span>
     </div>

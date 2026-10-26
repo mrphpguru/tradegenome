@@ -316,7 +316,7 @@ def test_the_page_keeps_its_controls_fact_legend_and_session_overlay():
     html = (STATIC / "index.html").read_text(encoding="utf-8")
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     for el in ("modeReplay", "modeLive", "slider", "play", "back", "fwd", "cback", "cfwd", "replayHere", "toLive",
-               "dayprev", "daynext", "calbtn", "days", "sessbtn", "volbtn", "verdict", "save", "facts", "detail",
+               "dayprev", "daynext", "calbtn", "days", "cfgbtn", "vol-on", "sess-on", "verdict", "save", "facts", "detail",
                "candpanel", "canddays", "candlist", "canddetail", "candprev", "candnext"):
         assert f'id="{el}"' in html, el
     assert html.index('src="/replay.js"') < html.index('src="/sessions.js"') < html.index('src="/candidates.js"') < \
