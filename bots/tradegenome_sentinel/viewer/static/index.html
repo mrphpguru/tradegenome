@@ -413,6 +413,29 @@
   @media (max-width: 1319px) { header .pill.replay, header .sep { display: none; } #days { max-width: 150px; } header .brand { height: 28px; } }
   @media (max-width: 1179px) { header.bar { flex-wrap: wrap; } }
   @media (max-width: 760px) { header.bar { padding: 6px 12px; } #days { max-width: 130px; } }
+  /* phone (opened over `tailscale serve`): one swipeable timeframe row, the chart fills the screen, the drawing tools
+     run along the top of the chart instead of down its left edge */
+  @media (max-width: 760px) {
+    header.bar { gap: 6px; padding: 4px 8px; min-height: 0; }
+    header .brand { height: 22px; }
+    .hdrbtns { margin-left: 0; }
+    .hdrbtn { padding: 4px 8px; }
+    main { padding: 6px 0; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+    .charthead > .tabs ~ * { max-width: 100%; }
+    #viewsw, #ctype { overflow-x: auto; }
+    main > section > .panel, main > .panel, section.panel { border-radius: 0; border-left: 0; border-right: 0; padding: 6px; }
+    .charthead { gap: 6px; margin-bottom: 4px; }
+    .charthead .tabs { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+    .charthead .tabs::-webkit-scrollbar { display: none; }
+    .charthead .tabs > * { flex: none; }
+    #chart { height: max(340px, calc(100svh - 250px)); }
+    #drawbar { flex-direction: row; top: 4px; left: 4px; right: 4px; overflow-x: auto; scrollbar-width: none; }
+    #drawbar::-webkit-scrollbar { display: none; }
+    #drawbar button { flex: none; }
+    #drawbar .dsep { width: 4px; height: auto; }
+    .ctl { flex-wrap: wrap; }
+    .ctl input[type=range] { flex-basis: 100%; }
+  }
 </style>
 </head>
 <body>
