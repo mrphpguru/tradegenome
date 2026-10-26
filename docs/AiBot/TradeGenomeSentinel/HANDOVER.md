@@ -21,10 +21,10 @@ to `main`. Prod still 69 executions / 141 legs; capture services untouched.
 
 Steps on home:
 
-1. `git pull --ff-only origin main` (D:\laragon\www	radegenome). Composer and pip locks did not change; there are no new
+1. `git pull --ff-only origin main` (D:\laragon\www\tradegenome). Composer and pip locks did not change; there are no new
    Laravel migrations or Sentinel DDL beyond what home already has.
 2. Restart the stack so the new viewer (`server.py` backlog) and `start_sentinel.ps1` load:
-   `powershell -File bots	radegenome_sentinel\ops\stop_sentinel.ps1`, then start the "TradeGenome Sentinel" task
+   `powershell -File bots\tradegenome_sentinel\ops\stop_sentinel.ps1`, then start the "TradeGenome Sentinel" task
    (or `ops\start_sentinel.ps1`). Then hard-reload the viewer pages.
 3. **Does home have the "TradeGenome DB Sync" task (daily `db:pull`)?** If yes, before today's fix it reloaded
    `strategy_executions` / `trade_legs` from prod, which:
