@@ -78,7 +78,7 @@ class ViewerHTTPServer(ThreadingHTTPServer):
     request_queue_size = 128
 
 
-REPO =Path(__file__).resolve().parents[3]
+REPO = Path(__file__).resolve().parents[3]
 IST = timezone(timedelta(hours=5, minutes=30))
 STATIC = Path(__file__).resolve().parent / "static"
 REVIEW_DIR = observer.OBSERVER_DIR.parent / "reviews"
