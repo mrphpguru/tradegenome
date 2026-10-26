@@ -2468,6 +2468,9 @@ Recorded in Sentinel only; place the order on CoinDCX yourself.`, b.dataset.stop
 // Reward : risk of a position from its TP and SL amounts ("R:R 1 : 0.74" = TP makes 0.74 × what SL loses).
 const rr = (tp, sl) => (tp == null || sl == null || +sl >= 0 ? "" : ` <small class="mute" title="what the TP makes per 1 the SL loses">· reward : risk ${(+tp / -+sl).toFixed(2)} : 1</small>`);
 
+// the server links a market's viewer as http://127.0.0.1:<port>; opened from another address (a phone over
+// `tailscale serve`, which keeps the port numbers) the link keeps this page's scheme and host
+const sameHost = (url) => { const u = new URL(url); u.protocol = location.protocol; u.hostname = location.hostname; return u.href; };
 function renderPortfolio() {
   const btn = $("hdr-pf"), txt = $("hdr-pf-txt"), el = $("pfout"), pf = S.pf;
   if (!btn) return;
@@ -2484,7 +2487,7 @@ function renderPortfolio() {
   const n = (v, dp) => (v == null ? "—" : dp == null ? String(+v) : (+v).toFixed(dp));
   el.innerHTML = (pf.error ? `<div class="alerr">${esc(pf.error)} · showing the last good read</div>` : "") +
     (ps.length ? `<table><tr><th>Instrument</th><th>Position</th><th class="r">LTP</th><th class="r">Open P&amp;L</th></tr>` +
-      ps.map((p) => `<tr class="pos"><td><b>${p.url ? `<a href="${esc(p.url)}" title="Open the ${esc(p.label)} chart">${esc(p.label)}</a>` : esc(p.label)}</b>` +
+      ps.map((p) => `<tr class="pos"><td><b>${p.url ? `<a href="${esc(sameHost(p.url))}" title="Open the ${esc(p.label)} chart">${esc(p.label)}</a>` : esc(p.label)}</b>` +
         `<br><small class="mute">${esc(p.margin || "")}</small></td>` +
         `<td><span class="side ${p.side}">${p.side === "long" ? "▲ LONG" : "▼ SHORT"}</span> ${esc(p.qty)} @ ${n(p.entry, p.dp)}` +
         `<br><small class="mute">SL ${n(p.stop_loss, p.dp)} · TP ${n(p.take_profit, p.dp)} · Liq ${n(p.liquidation, p.dp)}</small></td>` +
