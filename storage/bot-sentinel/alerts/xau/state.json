@@ -2,8 +2,10 @@
  "setups_seen": [],
  "alerts": {},
  "trades_error": null,
- "trades_checked_utc": "2026-10-25T18:50:32+00:00",
+ "trades_checked_utc": "2026-10-26T00:30:37+00:00",
  "trade_events": [],
  "trades_watch": [],
- "lot_warnings": []
+ "lot_warnings": [],
+ "levels_error": null,
+ "levels_sent": []
 }

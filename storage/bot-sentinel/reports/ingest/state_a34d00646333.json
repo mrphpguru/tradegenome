@@ -1,0 +1,36 @@
+{
+ "candle_digest": "cac350e1460bfe8bd708c25806c35e5f848f50e010a85705307367d4d54edd40",
+ "coverage": {
+  "1": {
+   "first_utc": "2026-01-09 10:16:00",
+   "last_utc": "2026-10-25 23:59:00",
+   "rows": 416980
+  },
+  "15": {
+   "first_utc": "2026-01-09 10:15:00",
+   "last_utc": "2026-10-25 23:45:00",
+   "rows": 27793
+  }
+ },
+ "definition": "archive-ingest-1",
+ "fetches": 580,
+ "files": 580,
+ "files_rejected": [],
+ "manifest_sha256": "f983f5bb2ee823b449331880dfad9d6d1a8143da0b67b8371a81d4edfd1592fa",
+ "missing_bars": {
+  "1": {
+   "closed_window": 4,
+   "open_market": 0
+  },
+  "15": {
+   "closed_window": 0,
+   "open_market": 6
+  }
+ },
+ "observations": 0,
+ "raw_candles": 444773,
+ "raw_max_id": 761872,
+ "rejected_rows": {},
+ "verdict": "clean",
+ "warnings": {}
+}
