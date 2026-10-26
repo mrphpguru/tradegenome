@@ -33,7 +33,8 @@ $jobs = @(
 
 function Log($msg) { Add-Content -Path (Join-Path $logs 'supervisor.log') -Value ("{0:u} {1}" -f (Get-Date).ToUniversalTime(), $msg) }
 
-function Listening($port) { [bool](Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue) }
+# the viewers bind 127.0.0.1; `tailscale serve` (phone access) listens on the same port numbers on the tailnet address
+function Listening($port) { [bool](Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort $port -State Listen -ErrorAction SilentlyContinue) }
 
 function Answers($port) {
     try { (Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 "http://127.0.0.1:$port/api/meta").StatusCode -eq 200 } catch { $false }

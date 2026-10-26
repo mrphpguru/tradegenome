@@ -70,7 +70,15 @@ from bots.tradegenome_sentinel.live.feed import http_get  # noqa: E402
 from bots.tradegenome_sentinel.live.source import fact_dict, regime_dict  # noqa: E402
 
 HOST, PORT = "127.0.0.1", 8765
-REPO = Path(__file__).resolve().parents[3]
+
+
+class ViewerHTTPServer(ThreadingHTTPServer):
+    # the stdlib default backlog is 5: a page opened through `tailscale serve` (a phone) asks for its ~20 scripts at
+    # once, the overflow is refused and the proxy answers 502, so the chart never loads
+    request_queue_size = 128
+
+
+REPO =Path(__file__).resolve().parents[3]
 IST = timezone(timedelta(hours=5, minutes=30))
 STATIC = Path(__file__).resolve().parent / "static"
 REVIEW_DIR = observer.OBSERVER_DIR.parent / "reviews"
@@ -704,7 +712,7 @@ def main(argv: list[str] | None = None) -> None:
     else:
         print(f"Live view on: polling CoinDCX {p.feed_pair} 1M (public, read-only); live facts build in the background",
               flush=True)
-    server = ThreadingHTTPServer((HOST, port), Handler)
+    server = ViewerHTTPServer((HOST, port), Handler)
     print(f"TradeGenome Sentinel replay viewer: http://{HOST}:{port}/  (Ctrl+C to stop)", flush=True)
     server.serve_forever()
 

@@ -8,6 +8,6 @@ Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.Comm
 Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -like "*run_module('bots.tradegenome_sentinel.alerts'*" -or $_.CommandLine -like "*run_module('bots.tradegenome_sentinel.account'*" } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -Confirm:$false; "stopped alerts/account $($_.ProcessId)" }
 foreach ($port in 8766, 8768) {
-    Get-NetTCPConnection -LocalPort $port -State Listen | Select-Object -ExpandProperty OwningProcess -Unique |
+    Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique |
         ForEach-Object { Stop-Process -Id $_ -Force -Confirm:$false; "stopped viewer :$port ($_)" }
 }
