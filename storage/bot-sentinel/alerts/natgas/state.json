@@ -5,11 +5,11 @@
  "alerts": {
   "8292cb99a4b7": {
    "armed": false,
-   "cursor_ms": 1792974540000
+   "cursor_ms": 1793060940000
   },
   "e746bb36a339": {
    "armed": true,
-   "cursor_ms": 1792974540000
+   "cursor_ms": 1793060940000
   },
   "81bea4a123a5": {
    "armed": false,
@@ -33,10 +33,12 @@
   }
  },
  "trades_error": null,
- "trades_checked_utc": "2026-10-26T00:30:37+00:00",
+ "trades_checked_utc": "2026-10-27T00:30:37+00:00",
  "trade_events": [],
  "trades_watch": [],
  "lot_warnings": [],
  "levels_error": null,
- "levels_sent": []
+ "levels_sent": [
+  "ccd2cb9518481bb2"
+ ]
 }
