@@ -62,10 +62,11 @@ review has not started; no market-structure accuracy figure exists.** Recommenda
 - Branch `exp/structure-15m` on origin. The validation scripts are in the branch at
   `bots/tradegenome_sentinel/research/structure_validation/` (README there; no machine paths; the candle folder comes
   from `TG_LIVE_DIR`).
-- Not in git, by design: the isolated candle copy (rebuild it), the worktree `.env` (create it), and the reports / review
-  HTML (office scratchpad and Downloads; regenerate them with the scripts, or take them from the backup zip
-  `C:\Users\Sunanda\Downloads\tg-structure-handover-2026-10-27.zip`, office path, if wanted). The copied 20–27 Oct
-  candles: at home use a **copy** of home's own `storage/bot-sentinel/live/1m` (home is the data owner).
+- In git on the branch: the review HTML and reports, in `docs/AiBot/TradeGenomeSentinel/structure_reviews/` (README
+  there). Owner rule (2026-10-27): every new review HTML / report is saved there too, not only in Downloads.
+- Not in git, by design: the isolated candle copy (rebuild it) and the worktree `.env` (create it). The copied 20–27 Oct
+  candles: at home use a **copy** of home's own `storage/bot-sentinel/live/1m` (home is the data owner). Backup zip:
+  `C:\Users\Sunanda\Downloads\tg-structure-handover-2026-10-27.zip` (office path).
 
 ### Home resume checklist
 1. `git pull` the operational repo (`main`): this handover and doc 40 arrive; no code changes.
