@@ -26,8 +26,11 @@ const DR = typeof Draw !== "undefined";  // likewise drawings.js for the drawing
 const IN = typeof Ind !== "undefined";  // likewise indicators.js for the chart type and indicators
 const TVOK = typeof TV !== "undefined";  // likewise tradeview.js for the Trading / Analysis views (doc 32)
 const JNOK = typeof JN !== "undefined";  // likewise journal.js for the trader's journal trades (doc 33)
-const VIEW_KEY = "sentinel.view";
-S.view = TVOK ? TV.view((() => { try { return localStorage.getItem(VIEW_KEY); } catch { return null; } })()) : "analysis";
+// Every page opens in Analysis view (owner 2026-10-27); ?view=trading opens Trading. The switch lasts for the page.
+S.view = TVOK ? TV.view(new URLSearchParams(location.search).get("view")) : "analysis";
+// Phone layout (index.html max-width 760px): level labels show the price only, and only the levels nearest price
+const PHONE = () => matchMedia("(max-width: 760px)").matches;
+const PHONE_LABELS = 3;  // per side of price
 // Price decimals of the market shown (instrument profile via /api/meta; gold 2). Set once at start-up, before any render.
 let DP = 2;
 const fmt = (sec) => new Date((sec + IST) * 1000).toISOString().slice(0, 16).replace("T", " ") + " IST";
@@ -153,7 +156,7 @@ function render() {
   for (const l of S.lines) candles.removePriceLine(l);
   S.lines = [];
   S.lineTips = []; S.factBoxes = [];
-  // Trading view (tradeview.js, the default): only what a decision needs; Analysis view: every fact, named.
+  // Trading view (tradeview.js): only what a decision needs; Analysis view: every fact, named.
   const trading = TVOK && S.view === "trading";
   document.body.classList.toggle("trading", trading);
   applySideTab();
@@ -173,6 +176,7 @@ function render() {
     const tk = f.events.filter((e) => ["taken", "sweep"].includes(e.kind) && ts(e.at) <= S.asOf);
     return { f, st: stateAt(f, S.asOf), price: +f.price, taken_at: tk.length ? ts(tk[tk.length - 1].at) : null };
   }), S.ref, S.atr15, S.asOf, (S.liq ? S.liq.window_min : 240) * 60) : drawn;
+  const labelled = phoneLabels(shownFacts.filter(({ f }) => !isZone(f)).map(({ f }) => +f.price), S.ref);
   for (const { f, st } of shownFacts) {
     if (isZone(f)) { S.factBoxes.push({ f, st }); continue; }  // Analysis view: drawn as a named box (drawZones)
     const pd = f.kind === "liq.pdh" || f.kind === "liq.pdl";
@@ -180,7 +184,8 @@ function render() {
     const label = (MT ? MTF.factTag(f) : pd ? (f.kind === "liq.pdh" ? "PDH" : "PDL") : f.tf + (f.kind === "liq.pool" ? " EQ" : "")) +
       (st === "active" ? "" : " " + st.replaceAll("_", " "));
     S.lines.push(candles.createPriceLine({ price: +f.price, color, lineWidth: f.id === S.sel ? 4 : f.kind === "liq.pool" ? 3 : 1,
-      lineStyle: st === "active" ? 0 : 2, axisLabelVisible: true, title: label }));
+      lineStyle: st === "active" ? 0 : 2, axisLabelVisible: !labelled || f.id === S.sel || labelled.delete(+f.price),  // one label per price
+      title: labelled ? "" : label }));
     S.lineTips.push({ price: +f.price, tip: liqTip(f, st, label) });
   }
   if (trading) tvState();
@@ -1311,9 +1316,20 @@ function placeSelBar(M) {
   bar.style.left = `${x}px`; bar.style.top = `${y}px`; bar.hidden = false;
 }
 
+// On a phone: null keeps every label; else the prices of the PHONE_LABELS nearest distinct levels above and below ref.
+function phoneLabels(prices, ref) {
+  if (!PHONE()) return null;
+  if (ref === null || ref === undefined) return new Set(prices);
+  const u = [...new Set(prices)];
+  const side = (xs) => xs.sort((a, b) => Math.abs(a - ref) - Math.abs(b - ref)).slice(0, PHONE_LABELS);
+  return new Set([...side(u.filter((p) => p >= ref)), ...side(u.filter((p) => p < ref))]);
+}
+
 function drawBar() {
   const b = (id, icon, title, on = false) => `<button type="button" data-dtool="${id}" class="${on ? "on" : ""}" title="${title}" aria-label="${title}">${icon}</button>`;
-  $("drawbar").innerHTML = b("", "↖", "Cursor: select, move and resize drawings (Esc)", !S.draw.tool) +
+  $("drawbar").classList.toggle("open", !!S.draw.open);
+  $("drawbar").innerHTML = `<button type="button" data-dtool="@pen" class="dpen${S.draw.open ? " on" : ""}" title="Drawing tools" aria-label="Drawing tools">✎</button>` +
+    b("", "↖", "Cursor: select, move and resize drawings (Esc)", !S.draw.tool) +
     Draw.TOOLS.map((t) => b(t.id, t.icon, `${t.label}${t.points === 2 ? " — click and drag, or click twice" : " — click once"}`, S.draw.tool === t.id)).join("") +
     '<div class="dsep"></div>' + b("@undo", "↶", "Undo (Ctrl+Z)") +
     b("@del", "🗑", S.draw.sel ? "Delete the selected drawing (Delete key)" : "Delete a drawing: click it first (or right-click it), then this").replace("<button", S.draw.sel ? "<button" : "<button disabled") +
@@ -1330,6 +1346,7 @@ function drawAction(id) {
   if (id === "@undo") { if (S.draw.undo.length) { S.draw.items = JSON.parse(S.draw.undo.pop()); S.draw.sel = null; saveDrawings(); } }
   else if (id === "@del") { if (S.draw.sel) { snapshot(); S.draw.items = S.draw.items.filter((d) => d.id !== S.draw.sel); S.draw.sel = null; saveDrawings(); } }
   else if (id === "@hide") { S.draw.hidden = !S.draw.hidden; }
+  else if (id === "@pen") { S.draw.open = !S.draw.open; if (!S.draw.open) { S.draw.tool = null; S.draw.placing = null; } }
   else if (id === "@clear") { if (S.draw.items.length && confirm(`Remove all ${S.draw.items.length} drawings?`)) { snapshot(); S.draw.items = []; S.draw.sel = null; saveDrawings(); } }
   else { S.draw.tool = id || null; S.draw.placing = null; S.draw.sel = null; }
   drawBar(); scheduleDraw();
@@ -1339,7 +1356,7 @@ function initDrawings() {
   if (!DR) return;  // a viewer started before drawings.js existed does not serve it: the toolbar stays hidden
   let items = [];
   try { items = Draw.load(JSON.parse(localStorage.getItem(DRAW_KEY))); } catch { /* none */ }
-  S.draw = { items, tool: null, sel: null, placing: null, drag: null, undo: [], hidden: false };
+  S.draw = { items, tool: null, sel: null, placing: null, drag: null, undo: [], hidden: false, open: false };
   $("drawbar").hidden = false; drawBar();
   $("drawbar").onclick = (e) => { const b = e.target.closest("[data-dtool]"); if (b) { e.stopPropagation(); drawAction(b.dataset.dtool); } };
   chart.subscribeCrosshairMove(() => scheduleDraw());
@@ -1590,7 +1607,7 @@ function ezMarkers(barAt, trading = false) {
   return out;
 }
 
-// ---- Trader decision view (tradeview.js; 32_TRADER_DECISION_VIEW.md). Trading view (default): the Stage A entry zones
+// ---- Trader decision view (tradeview.js; 32_TRADER_DECISION_VIEW.md). Trading view: the Stage A entry zones
 // as boxes from the candle that made them, liquidity near price, valid setups only, and one decision with its levels.
 // Analysis view: every fact, zones as named boxes, merged markers. Hover any box, line or marker for what it is.
 // Display only — nothing here detects, decides for the trader or places an order.
@@ -1804,7 +1821,6 @@ function initTradeView() {
   sw.hidden = false;
   sw.onclick = () => {
     S.view = TV.view(S.view === "trading" ? "analysis" : "trading");
-    try { localStorage.setItem(VIEW_KEY, S.view); } catch { /* per-viewer only */ }
     render();
   };
   chart.subscribeCrosshairMove((param) => {
@@ -3779,6 +3795,7 @@ async function init() {
     if (S.al.mark.tf && S.al.mark.tf !== S.tf && MT) selectTfFromPanel(S.al.mark.tf);
   }
   if (/^\d+$/.test(q.get("trade") || "")) await openTrade(+q.get("trade"));  // ?trade=<journal id>: Analyze in Sentinel
-  else if (q.get("mode") === "live") enterLive();
+  // Live by default (owner 2026-10-27); Replay with ?mode=replay or a replay link (?date= / ?at= / ?zone=)
+  else if (q.get("mode") !== "replay" && !q.get("date") && !q.get("at") && !q.get("zone")) enterLive();
 }
 init();

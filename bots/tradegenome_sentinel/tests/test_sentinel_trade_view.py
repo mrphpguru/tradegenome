@@ -28,9 +28,9 @@ def node(body: str):
 
 
 @need_node
-def test_trading_view_is_the_default_and_an_unknown_stored_view_falls_back():
+def test_analysis_view_is_the_default_and_an_unknown_view_falls_back():
     assert node('return [TV.view(null), TV.view("analysis"), TV.view("trading"), TV.view("x")];') == \
-        ["trading", "analysis", "trading", "trading"]
+        ["analysis", "analysis", "trading", "analysis"]
 
 
 @need_node
@@ -95,7 +95,8 @@ def test_the_page_serves_and_wires_the_trading_view():
         i = html.index(h)
         assert "an-only" in html[html.rindex('<div class="panel', 0, i):i], h
     assert "body.trading .an-only { display: none !important; }" in html
-    assert 'S.view = TVOK ? TV.view(' in app and "localStorage.setItem(VIEW_KEY, S.view)" in app
+    # every page opens in Analysis view (?view=trading opens Trading); the switch is not remembered
+    assert 'S.view = TVOK ? TV.view(new URLSearchParams(location.search).get("view"))' in app and "VIEW_KEY" not in app
     # Trading view: no zone lines, setups only, the structure break that made each entry zone; Analysis keeps the rest
     assert "if (!trading) marks.push(...execMarkers(barAt));" in app and "if (trading) marks.push(...tvMarkers(barAt));" in app
     assert 'text: side === "long" ? "Setup ▲" : "Setup ▼"' in app and 'text: valid ? "✓ Rejection" : `R${n}`' in app
@@ -118,3 +119,20 @@ def test_trading_view_liquidity_keeps_the_nearest_levels_both_sides_and_the_wind
       return TV.liquidity(rows, 100, 1, 20000, 4 * 3600, 2).map((x) => x.id);''')
     # two nearest active above (c, b) and below (e, f), active within 3 ATR (c, e), taken inside the 4 h window (h)
     assert got == ["b", "c", "e", "f", "h"]
+
+
+def test_the_page_opens_live_and_the_phone_shows_fewer_labels_and_a_pen_button():
+    app = (STATIC / "app.js").read_text(encoding="utf-8")
+    html = (STATIC / "index.html").read_text(encoding="utf-8")
+    assert 'else if (q.get("mode") !== "replay" && !q.get("date") && !q.get("at") && !q.get("zone")) enterLive();' in app
+    assert "phoneLabels(shownFacts" in app and 'title: labelled ? "" : label' in app
+    assert 'data-dtool="@pen"' in app and "#drawbar:not(.open) > :not(.dpen) { display: none; }" in html
+    assert "html, body { overflow-x: clip; max-width: 100%; }" in html
+
+
+@need_node
+def test_phone_labels_keep_the_three_nearest_distinct_levels_each_side():
+    src = (STATIC / "app.js").read_text(encoding="utf-8")
+    fn = src[src.index("function phoneLabels"):src.index("function drawBar")]
+    out = node(f"const PHONE = () => true, PHONE_LABELS = 3; {fn} return [...phoneLabels([1, 2, 3, 3, 4, 6, 7, 8, 9], 5)].sort();")
+    assert out == [2, 3, 4, 6, 7, 8]

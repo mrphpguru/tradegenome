@@ -1,11 +1,11 @@
 // Trader decision view tv-0.1 (32_TRADER_DECISION_VIEW.md), shared by app.js and the Node tests
 // (tests/test_sentinel_trade_view.py). Display only: it reads what the server and the other page modules already
-// computed and never detects a fact, a zone or a rejection. Trading view (the default) shows the Stage A entry zones,
-// the valid setups and one decision; Analysis view shows every fact with names, plain words and merged markers.
+// computed and never detects a fact, a zone or a rejection. Trading view shows the Stage A entry zones,
+// the valid setups and one decision; Analysis view (the default) shows every fact with names, plain words and merged markers.
 const TV = {
   VERSION: "tv-0.1",
   VIEWS: ["trading", "analysis"],
-  DEFAULT_VIEW: "trading",
+  DEFAULT_VIEW: "analysis",
   NEAR_ATR: 3,  // Trading view: objects farther than 3 x ATR(15M) from the reference price are hidden
   RGB: { bull: "56,189,248", bear: "244,114,182", spent: "148,163,184", setup: "253,224,71" },
   LIQ_COLOR: { buy_side: "#fb923c", sell_side: "#2dd4bf", pd: "#c084fc" },

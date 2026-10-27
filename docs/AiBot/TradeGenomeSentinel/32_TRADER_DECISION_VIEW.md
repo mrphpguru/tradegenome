@@ -29,7 +29,7 @@ signal: after costs all rejections average ≈ −0.4 R on both markets (gold de
 
 ## 2. Agreed principles
 
-1. **Trading view is the default** (owner, 2026-10-20). Analysis view (everything the engine knows) is one click away.
+1. ~~Trading view is the default (owner, 2026-10-20).~~ **Superseded 2026-10-27 (owner): every page opens in Analysis view and on Live**, desktop and phone; the switch is not remembered. `?view=trading` opens Trading view; `?mode=replay` (or a `?date=` / `?at=` / `?zone=` link) opens Replay.
 2. **Nothing on the chart without a name.** Every line, box and marker says what it is (axis tag or label) and has a
    plain-language hover tooltip: *what · timeframe · when formed · state · why it matters*.
 3. **Zones are boxes anchored at their origin candle** (owner, 2026-10-20), not lines across the chart.
@@ -177,7 +177,7 @@ Mean net R per trade [90 % bootstrap range].
 - [x] B5 Every ez / lq-0.5 zone stores its origin (`formed_at`); none missing.
 
 ### C. Trading view / Analysis view
-- [x] C1 View switch in the chart toolbar; **Trading view default**; the choice is remembered per browser.
+- [x] C1 View switch in the chart toolbar; Trading view default until 2026-10-27, now **Analysis view on every open** (not remembered).
 - [x] C2 Trading view: Stage A entry zones, liquidity, `Setup ▲/▼` markers only, entry / stop / first-target lines;
       analysis-only side panels hidden.
 - [x] C3 Analysis view: every fact as before, zones as named boxes (no bare lines), all markers.

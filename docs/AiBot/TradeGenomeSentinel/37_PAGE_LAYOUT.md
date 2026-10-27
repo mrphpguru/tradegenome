@@ -47,3 +47,17 @@ trader. If in a trade, the position P&L in short, no extra."
 
 Every panel keeps its element ids, so the code that fills them is unchanged; only where they sit moved
 (`index.html`, and `initLayout` / `applySideTab` / `renderPos` / `renderHdr` in `app.js`).
+
+## 2026-10-27 · Opening state and phone fixes (owner, from a phone screenshot over Tailscale)
+
+- **Every page opens on Live, in Analysis view**, on the desktop and the phone. Replay opens only from `?mode=replay`
+  or a replay link (`?date=`, `?at=`, `?zone=`, `?trade=`); `?view=trading` opens Trading view. The view switch is no
+  longer remembered between visits.
+- **Phone (≤ 760 px) only:**
+  - the level labels on the price scale show **the price only**, for the **3 nearest distinct levels above and 3 below
+    price** (one label per price; the selected level always keeps its label). Every line is still drawn;
+  - the drawing tools sit behind **one ✎ button** in the chart's top-left corner (tap again to close; closing ends any
+    tool in use);
+  - the page cannot be dragged sideways (`overflow-x: clip`).
+- Code: `phoneLabels()`, `drawBar()` / `drawAction("@pen")` and the start-up in `app.js`; `TV.DEFAULT_VIEW` in
+  `tradeview.js`; phone CSS in `index.html`. Tests: `test_sentinel_trade_view.py`.

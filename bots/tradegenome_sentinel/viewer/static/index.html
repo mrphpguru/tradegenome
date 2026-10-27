@@ -118,6 +118,7 @@
   #drawbar button:hover, #drawbar button:focus-visible { border-color: var(--blue); }
   #drawbar button.on { background: #1d4ed8; border-color: #60a5fa; }
   #drawbar .dsep { height: 4px; }
+  #drawbar .dpen { display: none; }
   #drawbar button:disabled { opacity: .35; cursor: default; border-color: var(--line); }
   #drawsel { position: absolute; z-index: 5; display: flex; gap: 4px; }
   #drawsel[hidden] { display: none; }
@@ -434,6 +435,11 @@
     #drawbar::-webkit-scrollbar { display: none; }
     #drawbar button { flex: none; }
     #drawbar .dsep { width: 4px; height: auto; }
+    /* the tools sit behind one ✎ button; the page never scrolls sideways */
+    #drawbar .dpen { display: inline-block; }
+    #drawbar:not(.open) { right: auto; }
+    #drawbar:not(.open) > :not(.dpen) { display: none; }
+    html, body { overflow-x: clip; max-width: 100%; }
     /* compact header: two rows (mode, instrument, drawers · day, clock, feed); words drop to their icons */
     header .brand, #days, header .info { display: none; }
     header .inst { font-size: 12px; }
