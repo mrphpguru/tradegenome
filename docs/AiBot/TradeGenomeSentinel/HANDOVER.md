@@ -4,7 +4,24 @@ Read this first on whichever machine picks up the work. Claude's memory is per-m
 every binding decision is restated in §2. The canonical detail lives in the numbered docs in this folder.
 (Earlier versions: 2026-10-26 evening office → home; 2026-10-15 evening office → home; 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home; 2026-10-15 morning home → office.)
 
-## 00000000 · Office machine — do this after pulling (home → office, 2026-10-27 morning) — read first
+## 00000000 · Office done (2026-10-27, before noon IST)
+
+The office ran §00000000 below (`sync_office.ps1`: pulled `8e48ffb`, gold +1,536 / natgas +1,536 rows, 0 conflicts)
+and now runs the account sync too:
+- `bots/tradegenome_sentinel/.env` holds the CoinDCX key and secret (no `SENTINEL_ARCHIVE_PRIMARY`) and the office's own
+  `SENTINEL_JOURNAL_KEY`. That key is per machine: it is also in the office's root `.env`, with
+  `SENTINEL_JOURNAL_USER_ID=14` and `APP_URL=http://tradegenome.test`.
+- Office Laragon nginx did not serve TradeGenome, so `tradegenome.test` fell through to GlobeTrader. It now has the
+  hand-written site `E:\laragon\etc\nginx\sites-enabled\tradegenome.conf` (machine config, not in git).
+- Created on the office journal (carol, user 14): "CoinDCX Gold — Discretionary" and "CoinDCX Natural Gas —
+  Discretionary". The account sync rebuilt the office journal from CoinDCX (146 gold and 6 natgas trades since
+  2026-03-31). Execution ids differ from home's, so `?trade=` links from one machine don't open on the other.
+- `78e1b41`: `db:pull` also keeps `strategies` and `strategy_versions` local, because every journal trade points at a
+  strategy version. The office's 16:00 pull on 2026-10-26 had started before `0a78dbf` and dropped the journal columns
+  again; they were re-added on the office, and with prod now carrying them this can't recur.
+- Nothing for home to do; it has no DB Sync task.
+
+## 00000000 · Office machine — do this after pulling (home → office, 2026-10-27 morning)
 
 Home followed §0000000 on 2026-10-26 evening: pulled `eb6a78f`, restarted the stack, Telegram test sent from home
 (`toast: shown, telegram: sent`). Home has **no** "TradeGenome DB Sync" task; the three journal migrations show Ran.
