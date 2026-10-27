@@ -122,7 +122,7 @@ def test_the_handlers_change_the_viewport_only():
     for bid in ("navout", "navin", "navreset", "navlatest"):
         assert f'$("{bid}").onclick' in body
     assert "ChartNav.zoom(r, n, -1)" in body and "ChartNav.zoom(r, n, 1)" in body and "ChartNav.latest" in body
-    assert "recentView();" in body and "function recentView()" in body and "ChartNav.recent(" in body  # ⟳ = recent bars, as the first Live tick
+    assert "recentView();" in body and "function recentView(" in body and "ChartNav.recent(" in body  # ⟳ = recent bars, as the first Live tick
     for forbidden in ("fetch(", "setAsOf", "S.asOf =", ".setData(", "S.day =", "S.sel =", "S.tf =", "loadDay("):
         assert forbidden not in body
     assert "initChartNav();" in app[app.index("async function init() {"):]
@@ -130,9 +130,9 @@ def test_the_handlers_change_the_viewport_only():
 
 @need_node
 def test_recent_shows_a_readable_window_ending_at_the_latest_bar():
-    # phone pane ~348 px → 29 bars; desktop 1200 px → 100 bars; both end at the last drawn bar plus the right padding
-    assert run("ChartNav.recent(480, 348)") == {"from": 453, "to": 482}
-    assert run("ChartNav.recent(480, 1200)") == {"from": 382, "to": 482}
+    # phone pane ~288 px → 16 bars; desktop 1200 px → 67 bars; both end at the last drawn bar plus the right padding
+    assert run("ChartNav.recent(480, 288)") == {"from": 466, "to": 482}
+    assert run("ChartNav.recent(480, 1200)") == {"from": 415, "to": 482}
     assert run("ChartNav.recent(480, 60)") == {"from": 472, "to": 482}  # never fewer than MIN_BARS
     assert run("ChartNav.recent(12, 1200)") == {"from": -3, "to": 14}  # a short day: all of it from the left edge
     assert run("[ChartNav.recent(0, 348), ChartNav.recent(10, 0)]") == [None, None]

@@ -12,7 +12,7 @@ const ChartNav = {
   STEP: 1.25,
   MIN_BARS: 10,
   RIGHT_PAD: 3,
-  PX_PER_BAR: 12,
+  PX_PER_BAR: 18,
 
   valid(range, n) {
     return !!range && Number.isFinite(range.from) && Number.isFinite(range.to) && range.to > range.from && n > 0;
