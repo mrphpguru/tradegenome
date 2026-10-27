@@ -1218,7 +1218,7 @@ function renderStyle(data, shown) {
   S.style.inds.forEach((cfg, i) => {
     if (!indSeries[i]) indSeries[i] = chart.addLineSeries({ lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false,
       crosshairMarkerVisible: false, priceFormat: candles.options().priceFormat });
-    indSeries[i].applyOptions({ color: Ind.PALETTE[i], visible: cfg.on, title: Ind.label(cfg) });
+    indSeries[i].applyOptions({ color: Ind.PALETTE[i], visible: cfg.on, title: "" });  // no name on the chart (owner, 2026-10-27); the ⚙ Chart menu names it
     indSeries[i].setData(cfg.on ? Ind.series(cfg, closed) : []);
   });
   for (let i = S.style.inds.length; i < indSeries.length; i++) { indSeries[i].applyOptions({ visible: false }); indSeries[i].setData([]); }
@@ -1475,8 +1475,16 @@ function initChartNav() {
     pending = null;
     if (!S.day) return;
     render();
-    tsc.fitContent();
+    recentView();
   };
+}
+
+// ⟳ and the first Live tick: the recent bars at a readable density (ChartNav.recent), not the whole day.
+function recentView(tries = 10) {
+  const tsc = chart.timeScale();
+  if (CN && !tsc.width() && tries > 0) { requestAnimationFrame(() => recentView(tries - 1)); return; }  // pane not laid out yet
+  const r = CN ? ChartNav.recent(S.drawn ? S.drawn.length : 0, tsc.width()) : null;
+  if (r) tsc.setVisibleLogicalRange(r); else tsc.fitContent();
 }
 
 // ---- ez-0.1 entry / exit zones (entryzones.js): FVG / OB of the entry and exit timeframes, listed with the structure
@@ -1891,9 +1899,40 @@ async function openTrade(id) {
 
 function jnTrades() { return JNOK && S.day ? S.jn.trades.filter((t) => t.opened_ms <= S.asOf * 1000) : []; }
 
+// Which of your trades get buy / sell markers and closed-trade boxes (⚙ Chart → Your trades; per viewer). The open
+// position's line, chip and TP / SL are risk, not history: they are drawn in every mode. A trade picked in the journal
+// list is always drawn.
+const TMODE_KEY = "sentinel.trademarks", TMODES = ["off", "open", "today", "all"];
+S.tmode = (() => { try { const v = localStorage.getItem(TMODE_KEY); return TMODES.includes(v) ? v : "today"; } catch { return "today"; } })();
+function clockDayStartMs() { return (Math.floor((S.asOf + IST) / 86400) * 86400 - IST) * 1000; }
+function tradeShown(t) {
+  if (S.jn.sel && S.jn.sel.id === t.id) return true;
+  if (S.tmode === "all") return true;
+  if (S.tmode === "off") return false;
+  if (JN.position(t, S.asOf * 1000).open) return true;
+  return S.tmode === "today" && (t.closed_ms || t.opened_ms) >= clockDayStartMs();
+}
+function fillShown(atMs) {
+  if (S.tmode === "all") return true;
+  if (S.tmode === "off") return false;
+  if (S.tmode === "open") return !!(S.acct && S.acct.position);
+  return atMs >= clockDayStartMs();
+}
+function initTradeMarks() {
+  const el = $("tmode");
+  const sync = () => el.querySelectorAll("[data-tmode]").forEach((b) => b.classList.toggle("on", b.dataset.tmode === S.tmode));
+  sync();
+  el.onclick = (e) => {
+    const b = e.target.closest("[data-tmode]"); if (!b) return;
+    S.tmode = b.dataset.tmode; sync();
+    try { localStorage.setItem(TMODE_KEY, S.tmode); } catch { /* per-viewer convenience only */ }
+    if (S.day) render();
+  };
+}
+
 function jnMarkers(barAt) {
   const out = [];
-  for (const t of jnTrades()) for (const l of t.legs) {
+  for (const t of jnTrades()) if (tradeShown(t)) for (const l of t.legs) {
     if (l.at_ms > S.asOf * 1000) continue;
     const b = barAt(l.at_ms / 1000);
     if (b) out.push({ time: b.t + IST, ...JN.marker(t, l, DP) });
@@ -1961,6 +2000,7 @@ function drawJnBoxes(ctx, X, right, paneW) {
         `${px == null ? "" : ` at ${n(px)}`} · realized ${JN.money(pos.realized)} ${t.currency}${t.legs.some((l) => l.fees_pending) ? " · fees pending" : ""}` });
       continue;
     }
+    if (!tradeShown(t)) continue;
     const endMs = t.closed_ms && t.closed_ms <= now ? t.closed_ms : null;
     const a = X(e.at_ms / 1000), b = endMs ? X(endMs / 1000) : right, ye = candles.priceToCoordinate(+e.price);
     if (a === null || b === null || ye === null || b < 0 || a > paneW) continue;
@@ -2295,7 +2335,7 @@ function acctMarkers(barAt) {
   if (!S.acct || !S.acct.enabled) return [];
   const n = (v) => (+v).toFixed(DP), out = [], journaled = acctJournalOrders();
   for (const f of S.acct.fills || []) {
-    if (journaled.has(f.order_id)) continue;  // already drawn as a journal fill
+    if (journaled.has(f.order_id) || !fillShown(f.at_ms)) continue;  // journal fills are drawn as journal fills
     if (f.at_ms > S.asOf * 1000 + (S.mode === "live" ? 120000 : 0)) continue;
     const b = barAt(f.at_ms / 1000 + 1);
     if (!b) continue;
@@ -3433,7 +3473,7 @@ async function liveTick() {
   S.live = Replay.liveSession(v);
   S.day = deriveAll(v); S.asOf = v.asof; S.feedState = S.live.state;
   render();
-  if (!S.liveFit) { chart.timeScale().fitContent(); S.liveFit = true; }
+  if (!S.liveFit) { recentView(); S.liveFit = true; }
   if (S.al.mark && S.al.mark.pending) alertFocus();  // "show" from a notification: the live data has arrived
   showStatus(v.status);
 }
@@ -3690,6 +3730,7 @@ function applyInstrument(inst) {
 async function init() {
   initLayout();  // first: drawers, side tabs and open positions work while the day loads
   initChartNav();
+  initTradeMarks();
   initTradeView();
   initStyle();
   initDrawings();
