@@ -219,6 +219,7 @@ class State:
                         "regime_version": observer_mtf.REGIME_03,
                         "regime_tfs": [t.label for t in observer_mtf.REGIME_03_TFS],
                         "struct_version": observer_mtf.se.VERSION, "struct_tfs": [t.label for t in observer_mtf.se.TFS],
+                        **observer_mtf.v2_header(),
                         "selector": execution_selector.meta()},
                 "zones01": {"status": self.z01_status(), "error": self.z01_error, "layer": z01.z.VERSION,
                             "params_hash": z01.z.params_hash(), "tfs": [t.label for t in z01.z.ZONE_TFS],

@@ -18,6 +18,10 @@ CONFIRMATIONS = ("BOS", "CHoCH", "MSS")
 DEFAULT_CONFIRMATIONS = ("MSS", "BOS")
 PRIMARY_ALIGNMENT = ("4H", "1H", "15M")
 MINUTES = {"1M": 1, "3M": 3, "5M": 5, "15M": 15}
+# Which structure-event version the chart markers and evidence lists show (39_STRUCT_0_2_CHOCH_SPEC.md). struct-0.2
+# is proposed, not accepted: struct-0.1 stays the default until a formal owner acceptance (O-6).
+STRUCT_VERSIONS = ("struct-0.1", "struct-0.2")
+DEFAULT_STRUCT = "struct-0.1"
 NOTE = "Configurable starting defaults, not claims of profitability. Display only: no orders, no automatic execution."
 
 
@@ -54,4 +58,5 @@ def meta() -> dict:
     return {"entry_tfs": list(ENTRY_TFS), "exit_tfs": list(EXIT_TFS), "styles": list(STYLES),
             "defaults": {k: {"entry": e, "exit": x} for k, (e, x) in DEFAULTS.items()}, "default_style": DEFAULT_STYLE,
             "confirmations": list(CONFIRMATIONS), "default_confirmations": list(DEFAULT_CONFIRMATIONS),
-            "primary_alignment": list(PRIMARY_ALIGNMENT), "note": NOTE}
+            "primary_alignment": list(PRIMARY_ALIGNMENT), "note": NOTE,
+            "struct_versions": list(STRUCT_VERSIONS), "default_struct": DEFAULT_STRUCT}

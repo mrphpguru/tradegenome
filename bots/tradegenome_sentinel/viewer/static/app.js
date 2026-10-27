@@ -335,10 +335,11 @@ function renderRegime() {
     let body, det;
     const ds = MTF.dataState(r, rd.day);
     if (r.status === "unavailable") {
-      const lb = EX ? ExecSel.latestBreak(S.day.mtf, r.tf, S.asOf) : null;
+      const lb = EX ? ExecSel.latestBreak(S.day.mtf, r.tf, S.asOf, S.exec) : null;
+      const sv = EX ? ExecSel.versionLabel(S.exec) : "";
       const struct = EX && S.meta.mtf && S.meta.mtf.struct_tfs.includes(r.tf)
-        ? (lb ? `<small>structure ${S.meta.mtf.struct_version}: <span class="evt ${lb.direction}">${BREAK_TXT(lb)}</span> ${hm(lb.at_ms / 1000)}${lb.qualifier ? " · " + words(lb.qualifier) : ""}${ExecSel.verified(S.day.mtf, "struct:" + r.tf, lb) ? "" : " · unverified"}</small>`
-          : `<small>structure ${S.meta.mtf.struct_version}: ${S.day.mtf && S.day.mtf.status === "ready" ? "no break yet" : DATA_STATE.pending}</small>`) : "";
+        ? (lb ? `<small>structure ${sv}: <span class="evt ${lb.direction}">${BREAK_TXT(lb)}</span> ${hm(lb.at_ms / 1000)}${lb.qualifier ? " · " + words(lb.qualifier) : ""}${ExecSel.verified(S.day.mtf, "struct:" + r.tf, lb) ? "" : " · unverified"}</small>`
+          : `<small>structure ${sv}: ${S.day.mtf && S.day.mtf.status === "ready" ? "no break yet" : DATA_STATE.pending}</small>`) : "";
       body = `<span class="badge unknown">${DATA_STATE[ds]}</span>`;
       det = `no regime for ${r.tf} (regime covers ${MTF.COVERED.join(" · ")})${struct ? " · " + strip(struct) : ""}`;
     } else if (r.status === "pending") {
@@ -603,12 +604,16 @@ function initExec() {
       `<label>Style <select id="ex-style">${opt(c.styles, S.exec.style)}</select></label>` +
       `<label>Entry <select id="ex-entry">${opt(c.entry_tfs, S.exec.entry)}</select></label>` +
       `<label>Exit <select id="ex-exit">${opt(c.exit_tfs, S.exec.exit)}</select></label>` +
+      `<label title="which structure-event version the chart markers and evidence lists show; struct-0.2 is proposed and not accepted, ${c.default_struct || ExecSel.V1} stays the default. Regime and structure-state rows always use ${S.meta.mtf.struct_version}">` +
+      `Structure <select id="ex-struct">${(c.struct_versions || [ExecSel.V1]).map((v) => `<option value="${v}"${v === S.exec.struct ? " selected" : ""}>` +
+        `${v}${v === (c.default_struct || ExecSel.V1) ? " (default)" : " (proposed)"}</option>`).join("")}</select></label>` +
       `<span class="exconf">${c.confirmations.map((x) => `<label><input type="checkbox" data-conf="${x}"${S.exec.confirmations.includes(x) ? " checked" : ""}> ${x}</label>`).join("")}` +
       `<label title="wick attempts, exact-level closes and failed breaks (not qualifying breaks)"><input type="checkbox" id="ex-ctx"${S.exec.context ? " checked" : ""}> attempts / failed</label>` +
       ExecSel.ZONE_KINDS.map((k) => `<label title="ez-0.1 ${k === "FVG" ? "fair value gaps" : "order blocks"} of the entry / exit timeframe, with closed-candle rejections and trade levels">` +
         `<input type="checkbox" data-zk="${k}"${(S.exec.zones || []).includes(k) ? " checked" : ""}> ${k}</label>`).join("") + `</span>`;
-    const set = (patch) => { S.exec = ExecSel.validate({ ...S.exec, ...patch }); ExecSel.save(localStorage, S.exec); draw(); if (S.day) render(); };
-    $("ex-style").onchange = (e) => set(ExecSel.defaults(e.target.value));
+    const set = (patch) => { S.exec = ExecSel.validate({ ...S.exec, ...patch }); ExecSel.save(localStorage, S.exec); draw(); regverText(); if (S.day) render(); };
+    $("ex-style").onchange = (e) => set({ ...ExecSel.defaults(e.target.value), struct: S.exec.struct });
+    $("ex-struct").onchange = (e) => set({ struct: e.target.value });
     $("ex-entry").onchange = (e) => set({ entry: e.target.value });
     $("ex-exit").onchange = (e) => set({ exit: e.target.value });
     $("ex-ctx").onchange = (e) => set({ context: e.target.checked });
@@ -640,12 +645,21 @@ function renderExec(rd) {
     return;
   }
   const hm = (t) => fmt(t).slice(11, 16);
+  const v2 = ExecSel.isV2(S.exec);
+  // struct-0.2 internal break: its leg in ATR units, the display significance (39_… §2.9) and the transition range it
+  // happened in (origin and confirming level); never a state change
+  const range = (e) => !e.transition ? "" : ` <small>inside origin ${(+e.transition.origin).toFixed(DP)} · confirm ` +
+    `${e.transition.confirm == null ? "not set yet" : (+e.transition.confirm).toFixed(DP)}</small>`;
+  const intl = (e) => e.label !== ExecSel.INTERNAL ? "" : (e.leg == null
+    ? ` <small>${e.significance} (no leg / ATR)</small>`
+    : e.atr == null ? ` <small>leg ${(+e.leg).toFixed(DP)} · ATR warming up · ${e.significance}</small>`
+    : ` <small>leg ${(+e.leg).toFixed(DP)} = ${(+e.leg / +e.atr).toFixed(2)} × ATR · ${e.significance} (m ${e.atr_m})</small>`) + range(e);
   const list = (tf, role) => {
     const evs = ExecSel.events(m, tf, S.asOf, S.exec).slice(0, 10);
     const zi = ezItems(tf).slice(0, 16);
     const merged = [...evs.map((e) => ({ at: e.at_ms, e })), ...zi.map((it) => ({ at: it.at_ms, it }))]
       .sort((a, b) => b.at - a.at).slice(0, 16);
-    return `<div class="mtfgroup">${role} evidence · ${tf}</div>` + (merged.length ? merged.map(({ e, it }) => {
+    return `<div class="mtfgroup">${role} evidence · ${tf} · ${ExecSel.versionLabel(S.exec)}</div>` + (merged.length ? merged.map(({ e, it }) => {
       if (it) return ezLine(it, tf);
       // D-1: the context known at this event's own close, not at the viewing instant
       const rel = ExecSel.relation(e, MTF.alignmentAt(rd.day, e.at_ms / 1000, { pendingTfs: rd.pendingTfs }).state);
@@ -654,24 +668,36 @@ function renderExec(rd) {
       return `<div class="exev pick${ok ? "" : " unverified"}" data-tf="${tf}" data-at="${e.at_ms / 1000}"><small>${hm(e.at_ms / 1000)}</small> ` +
         `<span class="evt ${ExecSel.BREAKS.includes(e.label) ? e.direction : "ctx"}">${name}</span>` +
         `${e.qualifier ? ` <small>${e.qualifier.replace(/_/g, " ")}</small>` : ""}` +
-        `${e.ref_price ? ` <small>@ ${(+e.ref_price).toFixed(DP)}</small>` : ""}` +
+        `${e.ref_price ? ` <small>@ ${(+e.ref_price).toFixed(DP)}</small>` : ""}` + intl(e) +
         `${rel ? ` <span class="rel ${rel}" title="relation to the ${S.meta.mtf.selector.primary_alignment.join(" + ")} summary known at this event's close">${ExecSel.RELATION_TEXT[rel]}</span>` : ""}` +
-        `${ok ? "" : ` <span class="badge unv" title="resumable output newer than the last check of struct:${tf}">unverified</span>`}</div>`;
+        `${ok ? "" : ` <span class="badge unv" title="resumable output newer than the last check of ${ExecSel.structPart(tf, S.exec)}">unverified</span>`}</div>`;
     }).join("") : '<small class="mute">no matching confirmed event yet</small>') + partLine(tf) + ezNote(tf);
   };
   const partLine = (tf) => {
-    const st = ExecSel.partStatus(m, "struct:" + tf);
-    return `<small class="verif${st.full || st.current ? "" : " stale"}">struct:${tf} · ${st.text}` +
+    const part = ExecSel.structPart(tf, S.exec);
+    const st = ExecSel.partStatus(m, part);
+    return `<small class="verif${st.full || st.current ? "" : " stale"}">${part} · ${st.text}` +
       `${st.asof ? " · rows to " + hm(st.asof / 1000) + " verified" : ""}</small>`;
   };
   const warn = ExecSel.warnings(S.exec);
-  el.innerHTML = list(S.exec.entry, "Entry") + (S.exec.exit !== S.exec.entry ? list(S.exec.exit, "Exit") : "") +
+  const missing = v2 && !m.events_v2 ? `<div class="note">${ExecSel.V2} rows are not served by this viewer process: restart the viewer.</div>` : "";
+  el.innerHTML = missing + list(S.exec.entry, "Entry") + (S.exec.exit !== S.exec.entry ? list(S.exec.exit, "Exit") : "") +
     ezDetail() +
     (warn.length ? `<div class="note">${warn.join(" · ")}</div>` : "") +
     `<div class="note">Context = ${S.meta.mtf.selector.primary_alignment.join(" + ")} summary (unchanged), as known at each event's own close. ${S.meta.mtf.selector.note} ` +
-    `${S.meta.mtf.struct_version}, ${m.source}.</div>` +
-    `<div class="exlegend"><div class="mtfgroup">Chart markers (entry / exit timeframe chart)</div>` +
-    ExecSel.MARKER_LEGEND.map(([k, txt]) => `<div><b>${k}</b> <small>${txt}</small></div>`).join("") + `</div>`;
+    `Structure events: ${ExecSel.versionLabel(S.exec)}${v2 ? `; regime and structure-state rows stay on ${S.meta.mtf.struct_version}` : ""}, ${m.source}.</div>` +
+    `<div class="exlegend"><div class="mtfgroup">Chart markers (entry / exit timeframe chart) · ${ExecSel.versionLabel(S.exec)}</div>` +
+    ExecSel.MARKER_LEGEND.map(([k, txt]) => `<div><b>${k}</b> <small>${txt}</small></div>`).join("") +
+    (v2 ? ExecSel.MARKER_LEGEND_V2.map(([k, txt]) => `<div><b>${k}</b> <small>${txt.replace("m × ATR", `${m.struct_v2_atr_m || S.meta.mtf.struct_v2_atr_m} × ATR`)}</small></div>`).join("") : "") +
+    `</div>`;
+}
+
+// The regime panel's version line: the state rows' versions, plus the marker version when it is not the default.
+function regverText() {
+  const m = S.meta;
+  if (!m || !m.mtf || !MT) return;
+  $("regver").textContent = `${m.regime_version} · ${m.mtf.regime_version} · ${m.mtf.struct_version}` +
+    (EX && ExecSel.isV2(S.exec) ? ` · markers ${ExecSel.versionLabel(S.exec)}` : "");
 }
 
 // Chart markers for the selected entry / exit timeframes' breaks and failed breaks (only on that timeframe's chart).
@@ -685,6 +711,12 @@ function execMarkers(barAt) {
     if (!b) continue;
     const up = e.direction === "up", failed = e.label === "break_failed";
     const ok = ExecSel.verified(S.day.mtf, "struct:" + S.tf, e);  // unverified resumable events: grey, with "?"
+    if (e.label === ExecSel.INTERNAL) {  // struct-0.2: a square "i" only when ATR-qualified; minor ones: no marker
+      const text = ExecSel.markerText(e, ok);
+      if (text && e.direction) out.push({ time: b.t + IST, position: up ? "belowBar" : "aboveBar", shape: ExecSel.INTERNAL_MARK.shape,
+        color: ok ? ExecSel.INTERNAL_MARK.color : "#64748b", text });
+      continue;
+    }
     out.push({ time: b.t + IST, position: up !== failed ? "belowBar" : "aboveBar", shape: failed ? "circle" : up ? "arrowUp" : "arrowDown",
       color: !ok ? "#64748b" : failed ? "#94a3b8" : e.label === "MSS" ? "#e879f9" : e.label === "CHoCH" ? "#fbbf24" : up ? "#34d399" : "#fb7185",
       text: ExecSel.markerText(e, ok) });
@@ -3654,6 +3686,7 @@ async function init() {
     $("regver").textContent = `${m.regime_version} · ${m.mtf.regime_version} · ${m.mtf.struct_version}`;
   }
   initExec();
+  regverText();
   initBias();
   initLiq();
   // A replay day opened while the server is still computing regime-0.3 / struct-0.1 picks them up once ready.

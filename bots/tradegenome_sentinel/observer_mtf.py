@@ -29,6 +29,7 @@ from bots.tradegenome_sentinel.data.bars import AGGREGATED, UTC, Timeframe  # no
 from bots.tradegenome_sentinel.data.session_series import HISTORY_START, SessionSeries, build  # noqa: E402
 from bots.tradegenome_sentinel.facts.regime import REGIME_03, REGIME_03_TFS, regime  # noqa: E402
 from bots.tradegenome_sentinel.state import structure_events as se  # noqa: E402
+from bots.tradegenome_sentinel.state import structure_events_v2 as se2  # noqa: E402
 
 PKG = Path(__file__).resolve().parent
 CODE = [PKG / p for p in ("facts/regime.py", "state/swings.py", "state/structure.py", "state/structure_events.py",
@@ -86,8 +87,9 @@ class TfCache:
 
 
 def compute(series: dict[Timeframe, SessionSeries], cache: TfCache | None = None) -> dict:
-    """regime-0.3 rows and struct-0.1 events (JSON rows), with per-timeframe timings (seconds) and cache hits."""
-    timings, hits, regimes, events = {}, [], {}, {}
+    """regime-0.3 rows and struct-0.1 events (JSON rows), with per-timeframe timings (seconds) and cache hits; the
+    proposed struct-0.2 events beside them under `events_v2` (display only; never in rows_sha256 or the artifact)."""
+    timings, hits, regimes, events, events_v2, hits_v2 = {}, [], {}, {}, {}, []
     for tf in REGIME_03_TFS:
         t0 = time.perf_counter()
         fn = lambda s: [regime_row(r) for r in regime(s, REGIME_03)]
@@ -102,9 +104,21 @@ def compute(series: dict[Timeframe, SessionSeries], cache: TfCache | None = None
         timings["struct:" + tf.label] = round(time.perf_counter() - t0, 3)
         if hit:
             hits.append("struct:" + tf.label)
+    for tf in se.TFS:
+        t0 = time.perf_counter()
+        fn = lambda s: [e.to_json() for e in se2.classify_v2(s)]
+        events_v2[tf.label], hit = cache.get("struct2:" + tf.label, series[tf], fn) if cache else (fn(series[tf]), False)
+        timings["struct2:" + tf.label] = round(time.perf_counter() - t0, 3)
+        if hit:
+            hits_v2.append("struct2:" + tf.label)
     return {"regime_version": REGIME_03, "regime_tfs": [t.label for t in REGIME_03_TFS],
             "struct_version": se.VERSION, "struct_tfs": [t.label for t in se.TFS],
-            "regime": regimes, "events": events, "timings": timings, "cache_hits": hits}
+            "regime": regimes, "events": events, "timings": timings, "cache_hits": hits, **v2_header(),
+            "events_v2": events_v2, "cache_hits_v2": hits_v2}
+
+
+def v2_header() -> dict:
+    return {"struct_v2_version": se2.VERSION, "struct_v2_atr_m": str(se2.INTERNAL_ATR_M)}
 
 
 # Output of a full recomputation is verified by construction (it IS the reference).
@@ -128,8 +142,12 @@ class ResumableStore:
         tfs = sorted({*REGIME_03_TFS, *se.TFS}, key=lambda t: t.minutes)
         self.tfs = {tf: ResumableTf(tf.label, tf in se.TFS, tf in REGIME_03_TFS,
                                     keep_from_ms=(keep_from_ms or {}).get(tf.label), trusted_until=trusted_until,
-                                    to_regime=regime_row) for tf in tfs}
+                                    to_regime=regime_row, events_v2=tf in se.TFS) for tf in tfs}
         self.parts = [("regime", tf) for tf in REGIME_03_TFS] + [("struct", tf) for tf in se.TFS]
+        # struct-0.2 (proposed) is verified the same way but in its own rotation and status, so the struct-0.1 parts,
+        # their rotation and their status are exactly what they were
+        self.parts_v2 = [("struct2", tf) for tf in se.TFS]
+        self._next_v2 = 0
         self.healthy, self.disabled_reason, self.verifications, self.mismatches = True, None, 0, []
         # per part: when it was last found equal to a fresh full recomputation, on which rebuild, and up to which data
         # time (`asof_ms`: rows confirmed at or before it are verified). A rollback re-scans rows, so it lowers asof_ms.
@@ -144,19 +162,22 @@ class ResumableStore:
     def status(self) -> dict:
         """Per part: `verified_now` (compared equal on this rebuild), `resumable_unverified` (resumable rows newer than
         the last check; `verified_asof_ms` says up to where rows were checked) or `never_verified`."""
-        parts = {}
-        for part in self.parts:
-            name = self.part_name(part)
-            v = self.verified.get(name)
-            if v is None:
-                parts[name] = {"state": "never_verified", "verified_asof_ms": None, "verified_at": None, "rebuilds_ago": None}
-            else:
-                ago = self.rebuild - v["rebuild"]
-                parts[name] = {"state": "verified_now" if ago == 0 and v["asof_ms"] == v["series_end_ms"] else
-                               "resumable_unverified", "verified_asof_ms": v["asof_ms"], "verified_at": v["at"],
-                               "rebuilds_ago": ago}
+        def states(parts):
+            out = {}
+            for part in parts:
+                name = self.part_name(part)
+                v = self.verified.get(name)
+                if v is None:
+                    out[name] = {"state": "never_verified", "verified_asof_ms": None, "verified_at": None,
+                                 "rebuilds_ago": None}
+                else:
+                    ago = self.rebuild - v["rebuild"]
+                    out[name] = {"state": "verified_now" if ago == 0 and v["asof_ms"] == v["series_end_ms"] else
+                                 "resumable_unverified", "verified_asof_ms": v["asof_ms"], "verified_at": v["at"],
+                                 "rebuilds_ago": ago}
+            return out
         return {"mode": "resumable", "healthy": self.healthy, "disabled_reason": self.disabled_reason,
-                "rotation_parts": len(self.parts), "parts": parts}
+                "rotation_parts": len(self.parts), "parts": states(self.parts), "parts_v2": states(self.parts_v2)}
 
     def compute(self, series: dict[Timeframe, SessionSeries]) -> dict:
         timings = {}
@@ -167,7 +188,7 @@ class ResumableStore:
             if info["rolled_back_to"] is not None:  # rows from the first re-scanned entry on are no longer verified
                 entries = series[tf].entries
                 mark = (ms(entries[info["rolled_back_to"]].closes_at) - 1) if info["rolled_back_to"] < len(entries) else None
-                for kind in ("regime", "struct"):
+                for kind in ("regime", "struct", "struct2"):
                     v = self.verified.get(f"{kind}:{tf.label}")
                     if v is not None and mark is not None:
                         v["asof_ms"] = min(v["asof_ms"], mark)
@@ -177,7 +198,8 @@ class ResumableStore:
                 "regime": {tf.label: list(self.tfs[tf].regime_rows) for tf in REGIME_03_TFS},
                 "events": {tf.label: list(self.tfs[tf].event_rows) for tf in se.TFS},
                 "timings": timings, "cache_hits": [], "mode": "resumable",
-                "stats": {tf.label: dict(r.stats) for tf, r in self.tfs.items()}}
+                "stats": {tf.label: dict(r.stats) for tf, r in self.tfs.items()}, **v2_header(),
+                "events_v2": {tf.label: list(self.tfs[tf].event_rows_v2) for tf in se.TFS}, "cache_hits_v2": []}
 
     @staticmethod
     def part_name(part) -> str:
@@ -187,6 +209,8 @@ class ResumableStore:
         kind, tf = part
         if kind == "regime":
             return [regime_row(r) for r in regime(series[tf], REGIME_03)]
+        if kind == "struct2":
+            return [e.to_json() for e in se2.classify_v2(series[tf])]
         return [e.to_json() for e in se.classify(series[tf])]
 
     def verify_part(self, series: dict[Timeframe, SessionSeries], part, full_rows: list[dict] | None = None) -> bool:
@@ -195,7 +219,7 @@ class ResumableStore:
         rows = self._full_part(series, part) if full_rows is None else full_rows
         if r.keep_from_ms is not None:
             rows = [x for x in rows if x["at_ms"] >= r.keep_from_ms]
-        ok = rows == (r.regime_rows if kind == "regime" else r.event_rows)
+        ok = rows == {"regime": r.regime_rows, "struct": r.event_rows, "struct2": r.event_rows_v2}[kind]
         self.verifications += 1
         if ok:
             end = ms(series[tf].entries[-1].closes_at) if series[tf].entries else 0
@@ -216,6 +240,16 @@ class ResumableStore:
                if not self.verify_part(series, p, full["regime" if p[0] == "regime" else "events"][p[1].label])]
         return bad, full
 
+    def next_part_v2(self):
+        part = self.parts_v2[self._next_v2 % len(self.parts_v2)]
+        self._next_v2 += 1
+        return part
+
+    def verify_v2(self, series: dict[Timeframe, SessionSeries], full: dict | None = None) -> tuple[list[str], dict]:
+        full = full or compute(series)
+        bad = [self.part_name(p) for p in self.parts_v2 if not self.verify_part(series, p, full["events_v2"][p[1].label])]
+        return bad, full
+
     def disable(self, reason: str, parts: list[str] | None = None) -> None:
         self.healthy, self.disabled_reason = False, reason
         self.mismatches = sorted(set(self.mismatches) | set(parts or []))
@@ -224,11 +258,16 @@ class ResumableStore:
 def view(mtf: dict, start_ms: int, end_ms: int, lookback_ms: dict[str, int]) -> dict:
     """The rows a viewer day needs: regime rows and events closed within [start - lookback(tf), end]."""
     lo = lambda tf: start_ms - lookback_ms.get(tf, 0)
-    return {"regime_version": mtf["regime_version"], "struct_version": mtf["struct_version"],
-            "regime_tfs": mtf["regime_tfs"], "struct_tfs": mtf["struct_tfs"],
-            "regime": {tf: [r for r in rows if lo(tf) <= r["at_ms"] <= end_ms] for tf, rows in mtf["regime"].items()},
-            "events": {tf: [e for e in rows if lo(tf) <= e["at_ms"] <= end_ms] for tf, rows in mtf["events"].items()},
-            "verification": mtf.get("verification", FULL_VERIFICATION)}
+    out = {"regime_version": mtf["regime_version"], "struct_version": mtf["struct_version"],
+           "regime_tfs": mtf["regime_tfs"], "struct_tfs": mtf["struct_tfs"],
+           "regime": {tf: [r for r in rows if lo(tf) <= r["at_ms"] <= end_ms] for tf, rows in mtf["regime"].items()},
+           "events": {tf: [e for e in rows if lo(tf) <= e["at_ms"] <= end_ms] for tf, rows in mtf["events"].items()},
+           "verification": mtf.get("verification", FULL_VERIFICATION)}
+    if "events_v2" in mtf:
+        out.update({"struct_v2_version": mtf["struct_v2_version"], "struct_v2_atr_m": mtf["struct_v2_atr_m"],
+                    "events_v2": {tf: [e for e in rows if lo(tf) <= e["at_ms"] <= end_ms]
+                                  for tf, rows in mtf["events_v2"].items()}})
+    return out
 
 
 def rows_sha256(mtf: dict) -> str:

@@ -191,22 +191,30 @@ class LiveSource:
     def _mtf(self, series: dict) -> dict:
         """Resumable when enabled and healthy, verified against fresh full recomputations: every part on the first
         build, then one part per rebuild in rotation (regime 5M/15M/30M/1H/4H, events 1M/3M/5M/15M — every part every
-        9 rebuilds). A mismatch or any exception disables the resumable path on the spot, and the SAME rebuild serves
-        the full recomputation — unverified resumable rows are never served after a detected problem."""
+        9 rebuilds; the proposed struct-0.2 events in their own rotation, one of 1M/3M/5M/15M per rebuild). A mismatch
+        or any exception disables the resumable path on the spot, and the SAME rebuild serves the full recomputation —
+        unverified resumable rows are never served after a detected problem."""
         store = self.mtf_store
         if store is not None and store.healthy:
             try:
                 out = store.compute(series)
                 t0 = time.perf_counter()
                 if not self._mtf_full_verified:
-                    store.verify(series)
-                    self._mtf_full_verified, what = True, "all parts"
+                    _, full = store.verify(series)
+                    if store.healthy:
+                        store.verify_v2(series, full)
+                    self._mtf_full_verified, what, what_v2 = True, "all parts", "all parts"
                 else:
                     part = store.next_part()
                     store.verify_part(series, part)
-                    what = store.part_name(part)
+                    what, what_v2 = store.part_name(part), None
+                    if store.healthy:
+                        part_v2 = store.next_part_v2()
+                        store.verify_part(series, part_v2)
+                        what_v2 = store.part_name(part_v2)
                 self.mtf_verify = {"at": datetime.now(UTC).isoformat(), "checked": what, "ok": store.healthy,
-                                   "count": store.verifications, "seconds": round(time.perf_counter() - t0, 2)}
+                                   "count": store.verifications, "seconds": round(time.perf_counter() - t0, 2),
+                                   "checked_v2": what_v2}
             except Exception as e:  # the resumable path never fails a rebuild: it is switched off instead
                 store.disable(f"error: {type(e).__name__}: {e}"[:200])
             if store.healthy:  # status taken after this rebuild's check: verified_now / resumable_unverified per part
@@ -392,6 +400,7 @@ class LiveSource:
                   "missing_open_minutes": [] if snap is None else snap["missing_open_minutes"][-20:],
                   "missing_open_minute_count": 0 if snap is None else len(snap["missing_open_minutes"]),
                   "mtf": {"regime_version": observer_mtf.REGIME_03, "struct_version": observer_mtf.se.VERSION,
+                          **observer_mtf.v2_header(),
                           "last_timing": self.timings[-1] if self.timings else None,
                           "rebuilds_timed": len(self.timings),
                           "zones01": {"start": self.z01_start.isoformat(), "error": self.z01_error,
