@@ -1,14 +1,14 @@
 {
  "version": "stagea-forward-0.1",
- "polled_utc": "2026-10-27T03:05:41.918Z",
+ "polled_utc": "2026-10-27T03:26:08.389Z",
  "viewer": "http://127.0.0.1:8766",
- "page_clock_utc": "2026-10-27T03:05:22.000Z",
+ "page_clock_utc": "2026-10-27T03:25:12.000Z",
  "mode": "live",
  "feed": "LIVE",
  "payload": {
   "status": "ready",
   "source": "live (ungated): LiveCache arrivals evaluated at the processing instant; display only, never stored",
-  "as_of_ms": 1793070322110
+  "as_of_ms": 1793071512718
  },
  "settings": {
   "bias": {
@@ -36,28 +36,28 @@
  },
  "tfs": {
   "1M": {
-   "rejections": 420,
+   "rejections": 422,
    "first_failed": {
-    "bias": 256,
-    "zone_side": 80,
+    "zone_side": 84,
     "structure": 25,
     "liquidity": 57,
+    "bias": 254,
     "valid_rejection": 2
    }
   },
   "3M": {
-   "rejections": 138,
+   "rejections": 141,
    "first_failed": {
-    "zone_side": 25,
+    "zone_side": 28,
     "structure": 4,
     "liquidity": 28,
     "bias": 81
    }
   },
   "5M": {
-   "rejections": 75,
+   "rejections": 77,
    "first_failed": {
-    "zone_side": 27,
+    "zone_side": 29,
     "structure": 2,
     "liquidity": 11,
     "bias": 35
@@ -66,10 +66,10 @@
   "15M": {
    "rejections": 18,
    "first_failed": {
-    "bias": 8,
+    "zone_side": 7,
     "structure": 2,
-    "zone_side": 6,
-    "liquidity": 2
+    "liquidity": 2,
+    "bias": 7
    }
   }
  },
