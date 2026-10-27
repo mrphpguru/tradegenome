@@ -21,6 +21,18 @@ Do **not** use the position's TP / SL. Place separate orders with the lot's quan
 | A — 100 @ 3.572 | sell **100** @ SL_A | sell **100** @ TP_A |
 | B — 200 @ 3.610 | sell **200** @ SL_B | sell **200** @ TP_B |
 
+**Stop = a Stop order, target = a Limit order. Never a Limit order for a stop.** A limit fills at its price *or
+better*, so a limit priced through the market fills at once. Owner, 2026-10-26: short 100 @ 3.052 with the market at
+3.074; a "stop" placed as Limit BUY 100 @ 3.083 filled immediately at ~3.074 and closed the short.
+
+| Position | Stop loss | Target |
+|---|---|---|
+| Long | **Stop Market SELL**, trigger below the market | **Limit SELL** above the market |
+| Short | **Stop Market BUY**, trigger above the market | **Limit BUY** below the market |
+
+A correctly placed stop shows under Orders as *untriggered*. If it fills at once, it was the wrong type. Stop Market
+always closes the position; Stop Limit can miss the fill in a fast move.
+
 CoinDCX does not pair them (no OCO): when TP_A fills, SL_A stays open and would later sell 100 more (cutting lot B,
 or opening a short once flat). **Cancel the partner by hand** — Sentinel now warns when one is left over.
 
