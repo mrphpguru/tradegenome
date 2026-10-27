@@ -1,8 +1,43 @@
-# TradeGenome Sentinel — Handover (office → home), 2026-10-26 evening
+# TradeGenome Sentinel — Handover (home → office), 2026-10-27 morning
 
 Read this first on whichever machine picks up the work. Claude's memory is per-machine and does **not** travel, so
 every binding decision is restated in §2. The canonical detail lives in the numbered docs in this folder.
-(Earlier versions: 2026-10-15 evening office → home; 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home; 2026-10-15 morning home → office.)
+(Earlier versions: 2026-10-26 evening office → home; 2026-10-15 evening office → home; 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home; 2026-10-15 morning home → office.)
+
+## 00000000 · Office machine — do this after pulling (home → office, 2026-10-27 morning) — read first
+
+Home followed §0000000 on 2026-10-26 evening: pulled `eb6a78f`, restarted the stack, Telegram test sent from home
+(`toast: shown, telegram: sent`). Home has **no** "TradeGenome DB Sync" task; the three journal migrations show Ran.
+`test_the_page_carries_the_register_filters_and_navigation` still fails (known, unchanged).
+
+What home did since (all pushed to `main`):
+
+| Commit | What |
+|---|---|
+| — (no code) | **Tailscale on home:** node `desktop-eulmnmo.taila10275.ts.net` (100.70.99.119), same tailnet as the office (`desktop-4m3h02i`) and the phone. `tailscale serve --bg` for 8766 / 8768 — tailnet only, no admin needed, persists across reboots. Never `funnel`. Phone links: `https://desktop-eulmnmo.taila10275.ts.net:8766/` (gold), `:8768/` (natural gas). |
+| 423f3f3 | struct-0.2 (CH boundaries, ATR-qualified internal breaks) — spec `39_STRUCT_0_2_CHOCH_SPEC.md`; touches `viewer/server.py`, `observer_mtf.py`, `state/` |
+| bd51239 | doc 38: **a stop loss is a Stop order, never a Limit order** (owner's live case: short 100 @ 3.052, market 3.074, "SL" placed as Limit BUY 3.083 filled at once and closed the short). Short: Stop Market BUY above / Limit BUY below; long: the reverse |
+| d81f35f | viewer, owner decision 2026-10-27 (from a phone screenshot): **every page opens on Live, in Analysis view** (desktop + phone). Replay from `?mode=replay` or a replay link (`?date=` / `?at=` / `?zone=` / `?trade=`); `?view=trading` opens Trading; the view switch is no longer remembered. **Phone (≤ 760 px):** price-scale labels price-only for the 3 nearest distinct levels each side; drawing tools behind one ✎ button; no sideways drag. Docs 32 (default superseded) and 37 (new section) |
+
+Data commits (`8a36b55`, `a89cc2f`, `7ce6a38`, `3b5ef18`, `5221a7b`) are home's runtime files — home wins.
+
+Steps on the office:
+
+1. `powershell -File bots\tradegenome_sentinel\ops\sync_office.ps1` (stops the stack, backs up and discards the
+   office's `storage/bot-*` changes, pulls, installs if locks changed, migrates, loads the archive, restarts). No new
+   migrations, dependencies or Sentinel DDL today.
+2. Hard-reload (Ctrl+F5) the viewer tabs. Expect: Live + "Analysis view" on open; with the browser narrower than
+   760 px, the ✎ button and short price labels.
+3. Still open from §0000000 (owner): copy home's `bots/tradegenome_sentinel/.env` to the office **without** the
+   `SENTINEL_ARCHIVE_PRIMARY` line, and register the office "TradeGenome Sentinel" logon task (admin PowerShell).
+4. Optional: the office's own `tailscale serve` (§0000000 step 4) only if the phone should reach the office too; home
+   is the one to use from the phone.
+
+Open owner items (unchanged): verify lots Step 1 on the first real two-lot position; Step 2 (Sentinel cancels / places
+orders) only on the owner's explicit go-ahead (doc 38); CoinDCX sync P3 (retire ticket Buy / Sell, funding fees,
+past-trade SL / TP, daily journal ↔ CoinDCX check); office Nginx switch if it serves the journal; tidy the natgas test
+price alerts; delete `Downloads\ref1.png` on home (shows the Telegram token). No open position at handover (natgas
+short #222 was closed by that limit order).
 
 ## 0000000 · Home machine — do this after pulling (office → home, 2026-10-26 evening) — read first
 
