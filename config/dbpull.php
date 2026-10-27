@@ -83,6 +83,10 @@ return [
         // The trade journal is local to each machine (owner decision 2026-10-26): the Sentinel account sync and trade
         // ticket write CoinDCX trades here, and a reload from prod would replace them daily (and drop columns prod
         // lacks). Everything that points at a trade is kept with it, so no local row refers to a prod-only trade.
+        // Strategies too (2026-10-27): every trade points at a strategy version, and the Sentinel account sync needs its
+        // locally created "CoinDCX Gold / Natural Gas" strategies, which prod does not have.
+        'strategies',
+        'strategy_versions',
         'execution_groups',
         'strategy_executions',
         'trade_legs',

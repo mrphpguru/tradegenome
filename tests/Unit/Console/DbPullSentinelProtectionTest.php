@@ -35,12 +35,12 @@ class DbPullSentinelProtectionTest extends TestCase
     {
         $cfg = config('dbpull');
 
-        foreach (['execution_groups', 'strategy_executions', 'trade_legs', 'execution_reviews', 'execution_review_versions', 'execution_checklists',
+        foreach (['strategies', 'strategy_versions', 'execution_groups', 'strategy_executions', 'trade_legs', 'execution_reviews', 'execution_review_versions', 'execution_checklists',
             'execution_evidence', 'trade_screenshots', 'journal_entries', 'behavioral_signals', 'ai_insights',
             'legacy_trade_migrations'] as $table) {
             $this->assertTrue(DbPullCommand::isProtected($table, $cfg), $table);
         }
-        foreach (['strategies', 'strategy_versions', 'instruments'] as $pulled) {
+        foreach (['instruments', 'trade_plans', 'users'] as $pulled) {
             $this->assertFalse(DbPullCommand::isProtected($pulled, $cfg), $pulled);
         }
     }
