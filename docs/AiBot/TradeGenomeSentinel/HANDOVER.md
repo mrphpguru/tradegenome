@@ -1,8 +1,105 @@
-# TradeGenome Sentinel — Handover (home → office), 2026-10-27 morning
+# TradeGenome Sentinel — Handover (office → home), 2026-10-27 evening
 
 Read this first on whichever machine picks up the work. Claude's memory is per-machine and does **not** travel, so
 every binding decision is restated in §2. The canonical detail lives in the numbered docs in this folder.
-(Earlier versions: 2026-10-26 evening office → home; 2026-10-15 evening office → home; 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home; 2026-10-15 morning home → office.)
+(Earlier versions: 2026-10-27 morning home → office; 2026-10-26 evening office → home; 2026-10-15 evening office → home; 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home; 2026-10-15 morning home → office.)
+
+## 000000000 · Office → home, 2026-10-27 evening: 15M structure-engine experiment — read first
+
+**How it travels (owner decision 2026-10-27 evening):** the experiment is on its own git branch
+**`exp/structure-15m`** (commits `a75f241` code + `5d3c4dc` reviews, pushed to origin; parent `16cd57c`). This handover and doc 40 are committed
+to `main`. `main` contains **no** experiment code; nothing on the branch is merged or deployed. Home gets everything with
+`git fetch` (§T). The zip package in the office Downloads folder is only a backup.
+
+### Verified facts (office, 2026-10-27 ~18:00 IST)
+| | Operational repo `E:\laragon\www\tradegenome` (office path) | Experimental worktree `E:\laragon\www\tg-exp-hhll` (office path) |
+|---|---|---|
+| Branch / HEAD | `main`; code at `16cd57c` + this docs-only handover commit | branch `exp/structure-15m` @ `5d3c4dc` (tracking origin), clean |
+| Code changes | none. The tracked code hash `0737368bb505f7f5` (before this docs commit) equals this morning's baseline; the gold cache hash `58fa3a120a90eb09` is unchanged | `a75f241`: `observer_mtf.py`, `viewer/static/app.js`, `viewer/static/index.html` + 5 state modules, 5 tests, `experimental/`, `research/structure_validation/`, docs 41–44; `5d3c4dc`: review HTML + reports in `docs/AiBot/TradeGenomeSentinel/structure_reviews/` |
+| Uncommitted | 12 runtime files under `storage/bot-sentinel` written by the office stack (never commit them; home owns data) | none. The isolated candle copy was restored to the tracked file; rebuild it locally with `make_isolated_cache.py` (never commit it) |
+| Safety | office viewers 8766 / 8768 answer 200; the Sentinel logon task runs (registered today) | `.env` (gitignored) points the DB and the journal at `127.0.0.1:1`, so no database is reachable; nothing in it is imported by production |
+
+Also done on the office today (committed and pushed earlier): ⟳ reset to the recent bars (18 px a bar), no EMA name on
+the chart, ⚙ Chart → Your trades (Off / Open / Today / All); office account sync live (own `SENTINEL_JOURNAL_KEY`,
+nginx site `tradegenome.test`, strategies kept local by `db:pull`, `78e1b41`).
+
+### What the experiment is (display-only; not production)
+A trader-oriented 15M market-structure engine for XAU-USDT. Structure changes only on a candle **close** beyond the top /
+bottom or the protected level. Everything between them is internal; a stall there is a **range** (box, no labels). A
+wick beyond = **sweep**. States: transitional / bullish / bearish / ranging. Every event records its candle,
+confirmation close, level, margin, states, protected before / after, reason and version.
+- Engine: `bots/tradegenome_sentinel/state/trader_structure.py` (`trader-structure-0.1`); served display-only as
+  `trader_structure["15M"]` by `observer_mtf.py`.
+- Spec: `docs/AiBot/TradeGenomeSentinel/44_STRUCTURE_ENGINE_15M_SPEC.md` (reconciles docs 40 and 43).
+- Tests: `tests/test_trader_structure.py` (20 required cases + a pinned 26 Oct sequence).
+- Comparison baselines kept: `state/swing_labels.py` (Option B swing labels, doc 41), `state/leg_structure.py` (doc 42),
+  `experimental/hhll.py`. Doc 43 = the owner-reviewed trader spec; doc 40 = protected-swing spec (in the operational repo, untracked).
+- Reports (office scratchpad, temporary; copies in the package): `STRUCTURE_VALIDATION_REPORT.md` (latest: discrepancy
+  table, five windows, start-point sensitivity, two-reviewer worksheet), `STRUCTURE_ENGINE_REPORT.md`, `AUDIT_REPORT.md`.
+- Review charts (office Downloads; copies in the package): `structure-engine-15M-validation.html` (latest, W1–W5, ⚑ flags),
+  `structure-engine-15M-review.html` (earlier, kept).
+
+### Previous validation results (for `trader-structure-0.1`, BEFORE F-1 / F-2; not results for new changes)
+20 focused tests passed · full regression (18 suites) 345 passed, 0 failed, 11 skipped · 0 rule violations over the whole
+copied week in both scopes · 491 no-look-ahead cuts, 0 mismatches · deterministic · live = replay. **Independent human
+review has not started; no market-structure accuracy figure exists.** Recommendation was REVISE, for F-1 and F-2.
+
+### Owner decisions approved 2026-10-27 (isolated worktree only; NOT production approval)
+- **F-1 Failed breakouts → Option B.** When a confirmed close-break is reversed back through the relevant structural
+  level within N subsequent completed candles, record an explicit **failed-break correction** that references the
+  original event. The original event is preserved, dependent state and labels are corrected deterministically, nothing
+  is rewritten silently, and there is no look-ahead (the correction is known only at the reversing close). **Still to
+  establish and test:** N, what "reversed through" means (close back inside vs beyond the opposite level), and how
+  dependent labels are re-derived. Evidence cases: 23 Oct 18:30 (0.48-point break, undone at 20:00), 26 Oct 19:15 → 20:15, 20 Oct 20:00.
+- **F-2 Seed from ongoing structure.** At a session boundary, carry the ongoing state (protected levels with their
+  provenance, top / bottom, range) forward instead of restarting at TRANSITIONAL. Define cold start (no history) and
+  missing data (a gap still resets). Test session vs continuous replay, restart / resume, determinism, no look-ahead.
+  Evidence: 22 Oct 04:30–10:30 was "unresolved" for 5.5 h; 23 / 26 Oct afternoon labels depend on the seed time.
+**Neither F-1 nor F-2 is implemented yet.** Other open rule choices (doc 44 §7, report §4): D-3 (the owner's 16:45
+"HL"), D-4, D-5 (no equal tolerance), D-6, scope display.
+
+### §T · Getting the experiment at home (git)
+- Branch `exp/structure-15m` on origin. The validation scripts are in the branch at
+  `bots/tradegenome_sentinel/research/structure_validation/` (README there; no machine paths; the candle folder comes
+  from `TG_LIVE_DIR`).
+- Not in git, by design: the isolated candle copy (rebuild it), the worktree `.env` (create it), and the reports / review
+  HTML (office scratchpad and Downloads; regenerate them with the scripts, or take them from the backup zip
+  `C:\Users\Sunanda\Downloads\tg-structure-handover-2026-10-27.zip`, office path, if wanted). The copied 20–27 Oct
+  candles: at home use a **copy** of home's own `storage/bot-sentinel/live/1m` (home is the data owner).
+
+### Home resume checklist
+1. `git pull` the operational repo (`main`): this handover and doc 40 arrive; no code changes.
+2. `git fetch origin` and create the experimental worktree outside the repo:
+   `git -C <home repo> worktree add <home path>\tg-exp-hhll exp/structure-15m`.
+3. In it, create `.env` with `DB_HOST=127.0.0.1`, `DB_PORT=1`, `DB_DATABASE=isolated_none`, `APP_URL=http://127.0.0.1:1`
+   (no database, no journal). Do not create `bots/tradegenome_sentinel/.env` there.
+4. Verify: `git rev-parse --show-toplevel` (the worktree), `git branch --show-current` (= `exp/structure-15m`), `git log
+   -1` (= `5d3c4dc` or later), `git status` clean.
+5. Copy home's `storage/bot-sentinel/live/1m` to a scratch folder, set `TG_LIVE_DIR` to it, and run
+   `python bots/tradegenome_sentinel/research/structure_validation/make_isolated_cache.py <home repo> <home worktree>`
+   (only the worktree's candle copy changes; never commit it).
+6. Read this section, doc 44 and `STRUCTURE_VALIDATION_REPORT.md`; re-read F-1 / F-2 above.
+7. Run the focused tests (`pytest tests/test_trader_structure.py`) to confirm 20 pass at home before any change.
+8. Implement F-1 and F-2 in the worktree only, with tests (failed-break correction incl. its window and dependent
+   labels; ongoing-state seeding incl. cold start, gap, restart / resume, session vs continuous, no look-ahead, determinism).
+9. Run the focused tests and the full 18-suite regression after the final change; regenerate the five-window
+   validation (`tsvalidate2.py`) and the review HTML (`tsview2.py`, new file name); report before / after differences and
+   any remaining rule ambiguity.
+10. Commit the work to `exp/structure-15m` only and push that branch (the owner allowed the branch 2026-10-27). Stop for
+    owner review. Never merge into `main` or deploy without the owner's explicit go-ahead.
+
+Copyable instruction for Claude Code at home:
+> Read `docs/AiBot/TradeGenomeSentinel/HANDOVER.md` section "000000000". Set up the experimental worktree on branch
+> `exp/structure-15m` exactly as in its checklist (steps 1–7) and verify it. Then implement the owner-approved F-1
+> (failed-break correction, option B) and F-2 (seed from ongoing structure) in that worktree only, per doc 44 and the
+> validation report, with tests, and rerun the five-window validation. Do not touch the operational repo's code,
+> database or services. Commit only to `exp/structure-15m`; never merge or deploy. Stop and report.
+
+### Unverified / assumptions
+- The home machine has Python 3.14 + `bots/.venv`, the gold gated cache at `storage/bot-backtest/xau_usdt_1m.json`, and
+  Chrome (only for screenshots).
+- The office scratchpad (`C:\Users\Sunanda\AppData\Local\Temp\claude\…\scratchpad\hhll`) is temporary and may be cleaned;
+  the package is the durable copy.
 
 ## 00000000 · Office done (2026-10-27, before noon IST)
 
