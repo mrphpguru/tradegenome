@@ -11,7 +11,9 @@
   "pnl_gain": "",
   "toast": true,
   "telegram": true,
-  "snooze_until": null
+  "snooze_until": null,
+  "levels": true,
+  "level_near": "0.010"
  },
  "alerts": [
   {
@@ -81,15 +83,48 @@
    "price_at_create": "3.069"
   },
   {
+   "paused": false,
    "id": "fde924b11bdd",
    "kind": "price",
    "created_utc": "2026-10-24T15:44:36+00:00",
    "repeat": false,
    "note": "",
-   "paused": false,
    "level": "3.054",
    "direction": "below",
    "price_at_create": "3.07"
+  },
+  {
+   "paused": false,
+   "id": "c509b117bd2a",
+   "kind": "price",
+   "created_utc": "2026-10-27T15:01:35+00:00",
+   "repeat": false,
+   "note": "",
+   "level": "3.016",
+   "direction": "above",
+   "price_at_create": "3.013"
+  },
+  {
+   "paused": false,
+   "id": "31b576f9e1b1",
+   "kind": "price",
+   "created_utc": "2026-10-27T15:02:50+00:00",
+   "repeat": false,
+   "note": "",
+   "level": "3.020",
+   "direction": "above",
+   "price_at_create": "3.017"
+  },
+  {
+   "id": "a468d646854f",
+   "kind": "price",
+   "created_utc": "2026-10-27T15:03:06+00:00",
+   "repeat": false,
+   "note": "",
+   "paused": false,
+   "level": "3.011",
+   "direction": "below",
+   "price_at_create": "3.017"
   }
  ]
 }
