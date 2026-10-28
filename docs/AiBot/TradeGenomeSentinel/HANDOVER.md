@@ -45,10 +45,26 @@ threshold over each break's window, full correction evidence in hover / table). 
 
 ### Office: to look at it
 1. `git pull` on `main` (this handover plus home's data; no code).
-2. In the office worktree `E:\laragon\www\tg-exp-hhll`: `git pull` → HEAD `0d9ae5e`, clean apart from the candle copy.
-3. Open `docs\AiBot\TradeGenomeSentinel\structure_reviews\structure-engine-15M-validation-0.2b.html` in a browser.
+2. In the office worktree `E:\laragon\www\tg-exp-hhll`: `git pull` → HEAD `b3a6c28`, clean apart from the candle copy.
+   (`840c4aa` "table follows the window" was reverted by `b3a6c28` at the owner's request, so the files equal `0d9ae5e`.)
+3. Open `docs\AiBot\TradeGenomeSentinel\structure_reviews\structure-engine-15M-validation-0.2b.html` in a browser,
+   or serve it on a local port (step 5).
 4. Optional rerun: rebuild the candle copy (`make_isolated_cache.py`, `TG_LIVE_DIR` = a copy of the live 1m folder),
    then `pytest bots/tradegenome_sentinel/tests/test_trader_structure.py` (expect 46 passed).
+5. **Review pages on `http://127.0.0.1:<port>`** (owner wants the same as home, 2026-10-28). Serve only the
+   `structure_reviews` folder (the worktree holds a `.env`), bound to 127.0.0.1, as a hidden process outside Claude
+   Code so it survives the session. Home runs it on **8790** (PID changes per start). In PowerShell, adjusting the
+   Python path if the office venv lives elsewhere:
+   ```powershell
+   $p = 8790; while (Get-NetTCPConnection -LocalPort $p -State Listen -ErrorAction SilentlyContinue) { $p++ }
+   $dir = 'E:\laragon\www\tg-exp-hhll\docs\AiBot\TradeGenomeSentinel\structure_reviews'
+   $proc = Start-Process -FilePath 'E:\laragon\www\tradegenome\bots\.venv\Scripts\python.exe' `
+     -ArgumentList '-I','-m','http.server',"$p",'--bind','127.0.0.1','--directory',"`"$dir`"" -WindowStyle Hidden -PassThru
+   "http://127.0.0.1:$p/structure-engine-15M-validation-0.2b.html  (pid $($proc.Id))"
+   ```
+   Open the printed URL; `http://127.0.0.1:<port>/` lists all review pages. A refresh shows file changes at once
+   (e.g. after `git pull`). It does not restart after a reboot; stop it with `Stop-Process -Id <pid>`.
+   Never `--bind 0.0.0.0` and never put it on Tailscale funnel.
 
 Rules unchanged: never commit the worktree's `storage/bot-backtest/xau_usdt_1m.json`; experiment commits only on
 `exp/structure-15m`; never merge into `main` or deploy without the owner's explicit go-ahead.
