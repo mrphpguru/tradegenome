@@ -1,8 +1,57 @@
-# TradeGenome Sentinel — Handover (office → home), 2026-10-27 evening
+# TradeGenome Sentinel — Handover (home → office), 2026-10-28
 
 Read this first on whichever machine picks up the work. Claude's memory is per-machine and does **not** travel, so
 every binding decision is restated in §2. The canonical detail lives in the numbered docs in this folder.
-(Earlier versions: 2026-10-27 morning home → office; 2026-10-26 evening office → home; 2026-10-15 evening office → home; 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home; 2026-10-15 morning home → office.)
+(Earlier versions: 2026-10-27 evening office → home; 2026-10-27 morning home → office; 2026-10-26 evening office → home; 2026-10-15 evening office → home; 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home; 2026-10-15 morning home → office.)
+
+## 0000000000 · Home → office, 2026-10-28: structure experiment F-1 / F-2 done — read first
+
+**State:** branch **`exp/structure-15m` @ `0d9ae5e`** (pushed). On top of the office's `5d3c4dc`: `566fcf8` (F-1 + F-2
+implemented) and `0d9ae5e` (0.2b: threshold recorded, boundary tests). `main` still has **no** experiment code; nothing
+merged or deployed. Status: **READY FOR INDEPENDENT HUMAN REVIEW** (D-7 flagged). Not an accuracy claim.
+
+### What `trader-structure-0.2` does (spec doc 44 §8 / §9 on the branch)
+- **F-1 failed break (owner: option B, threshold = the opposite structural level, N = 8).** Threshold = the protected
+  level the break created (new HL after a continuation up; the bottom turned protected low after a reversal up; lowest
+  low since the seed for a first break up; mirrored down), recorded on the break as `fail_threshold`. Failure = a
+  completed candle **closing strictly beyond** it on candle 1…8 after the break (equal close or wick only: no failure).
+  Candle 9 onward: the break is final and the same close is an ordinary reversal. A second break inside the window makes
+  the first final. The `failed_break` correction appears only at the failing close, references the original
+  (`supersedes`, kept in the record), carries `threshold`, `threshold_margin`, `break_close`, `window_end_ms`, before /
+  after state and the re-derived window events (`rederived`). `effective(events)` gives the corrected reading.
+- **F-2 carried sessions.** One walk across trading-day opens (22:00 UTC); each session opens with `session_open`
+  carrying the full state with provenance. Cold start only at data start or a gap. `walk()` returns a JSON checkpoint;
+  resume is exact. Session replay = continuous replay. `carry=False, fail_mode=None` reproduces 0.1 exactly.
+
+### Results (home, 2026-10-27/28)
+- Focused `tests/test_trader_structure.py`: **46 passed, 0 skipped** (the pinned 26 Oct test ran on home's candles).
+- 18-suite regression: **378 passed, 0 failed, 11 skipped** (3 struct02: no live folder in the worktree; 1 candidates:
+  no P4 run; 7 viewer source: no MySQL, by design).
+- Real week: 0 rule violations; no-look-ahead 518 cuts, 0 mismatches; deterministic; resume 21 cuts, 0 mismatches;
+  live = replay.
+- W1 22 Oct reads BEARISH·RANGING from the open (F-2); W3 23 Oct 20:00 is a failed break (threshold 3994.52, close
+  3987.29, candle 5 of 8); W5 26 Oct has **no labels**: it sits inside the carried 23 Oct range (D-7); W2 / W4 unchanged.
+
+### Review files (on the branch, `docs/AiBot/TradeGenomeSentinel/structure_reviews/`)
+`STRUCTURE_VALIDATION_REPORT_0.2b.md` + `structure-engine-15M-validation-0.2b.html` (latest: amber dotted F-1
+threshold over each break's window, full correction evidence in hover / table). The 0.2 report and HTML are kept.
+
+### Open for the owner
+- **D-7:** 26 Oct shows no structure inside the carried range; 59 % of the week reads BEARISH·RANGING. Decide before
+  human review of 26 Oct is meaningful.
+- **D-9:** how re-derived window events are drawn on the review page.
+- 20 Oct 20:00 stays a standing reversal. D-3 … D-6 unchanged.
+- Independent two-reviewer human review has not started.
+
+### Office: to look at it
+1. `git pull` on `main` (this handover plus home's data; no code).
+2. In the office worktree `E:\laragon\www\tg-exp-hhll`: `git pull` → HEAD `0d9ae5e`, clean apart from the candle copy.
+3. Open `docs\AiBot\TradeGenomeSentinel\structure_reviews\structure-engine-15M-validation-0.2b.html` in a browser.
+4. Optional rerun: rebuild the candle copy (`make_isolated_cache.py`, `TG_LIVE_DIR` = a copy of the live 1m folder),
+   then `pytest bots/tradegenome_sentinel/tests/test_trader_structure.py` (expect 46 passed).
+
+Rules unchanged: never commit the worktree's `storage/bot-backtest/xau_usdt_1m.json`; experiment commits only on
+`exp/structure-15m`; never merge into `main` or deploy without the owner's explicit go-ahead.
 
 ## 000000000 · Office → home, 2026-10-27 evening: 15M structure-engine experiment — read first
 

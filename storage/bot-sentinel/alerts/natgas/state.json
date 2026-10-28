@@ -4,12 +4,12 @@
  ],
  "alerts": {
   "8292cb99a4b7": {
-   "armed": true,
-   "cursor_ms": 1793147340000
+   "armed": false,
+   "cursor_ms": 1793150160000
   },
   "e746bb36a339": {
    "armed": true,
-   "cursor_ms": 1793147340000
+   "cursor_ms": 1793150160000
   },
   "81bea4a123a5": {
    "armed": false,
@@ -45,7 +45,7 @@
   }
  },
  "trades_error": null,
- "trades_checked_utc": "2026-10-28T00:30:32+00:00",
+ "trades_checked_utc": "2026-10-28T01:17:07+00:00",
  "trade_events": [],
  "trades_watch": [],
  "lot_warnings": [],
