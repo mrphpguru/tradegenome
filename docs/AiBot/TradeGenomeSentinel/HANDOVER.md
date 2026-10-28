@@ -1,8 +1,43 @@
-# TradeGenome Sentinel — Handover (home → office), 2026-10-28
+# TradeGenome Sentinel — Handover (office → home), 2026-10-28 evening
 
 Read this first on whichever machine picks up the work. Claude's memory is per-machine and does **not** travel, so
 every binding decision is restated in §2. The canonical detail lives in the numbered docs in this folder.
-(Earlier versions: 2026-10-27 evening office → home; 2026-10-27 morning home → office; 2026-10-26 evening office → home; 2026-10-15 evening office → home; 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home; 2026-10-15 morning home → office.)
+(Earlier versions: 2026-10-28 home → office; 2026-10-27 evening office → home; 2026-10-27 morning home → office; 2026-10-26 evening office → home; 2026-10-15 evening office → home; 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home; 2026-10-15 morning home → office.)
+
+## 00000000000 · Office → home, 2026-10-28 evening: independent review package — read first
+
+**State:** branch **`exp/structure-15m` @ `e15c0ce`** (pushed) = `b3a6c28` + the independent review package. No engine,
+rule, F-1 / F-2 or output change; `main` still has **no** experiment code; nothing merged or deployed. D-7 still open.
+
+### What was added (on the branch, `docs/AiBot/TradeGenomeSentinel/structure_reviews/`)
+- `independent_review_0.2b/` (36 files) + `structure-independent-review-0.2b.zip` (same folder, 2.0 MB,
+  SHA-256 `3a23bd5ed7092cabd5539a607455e882c8bfefe4edf50c5a0e4254aac8feb2e0`).
+- `index.html` works offline from disk: 10 views (raw candles first, blinded), W1–W5 / All, side by side with raw,
+  view 9 = original break vs F-1 correction on its own range (23 Oct 05:30–22:00 IST). `README.md` explains the rest.
+- `data/`: 1M source minutes (file, line, record hash), 518 15M bars, 0.2 events (44 + 2 re-derived), 0.1 events (58),
+  old swing labels (82 of 134), state, protected levels (F-2 provenance), ranges, the 1 correction, comparison.
+- `generator/`: `build_package.py`, `verify_package.py`, `make_manifest.py`, `index_template.html` (export only).
+- `.gitattributes` on the branch marks the folder `-text`, so a checkout stays byte-identical to `manifest.json`.
+
+### Verified at the office (2026-10-28)
+- Engine + `tsvalidate2` / `tsview2` / `tscheck` rerun unchanged on a cut copy of the office 1M recordings
+  (t < 2026-10-27T14:30Z, 10 950 minutes) rebuild the published 0.2b page byte for byte (after CRLF → LF).
+- Rerun: 0 rule violations; no-look-ahead 518 cuts, 0 mismatches; deterministic; resume 21 / 0; live = replay.
+- `verify_package.py`: 18 / 18 PASS. In-page self-check passes offline (staged, Downloads copy, unzipped copy); the
+  visible-range readback reports "not checked" in headless Edge (no animation frames) and runs in a normal browser.
+- No pytest run for the package; 46 / 378-0-11 are home's results, quoted, not rerun.
+- natgas `live/1m/2026-10-27.jsonl` "CRLF will be replaced" warning: the operational recorder appends in text mode;
+  git normalises it. Not a test side effect; the worktree copy is unchanged.
+
+### Home: to pick up
+1. `git pull` on `main` (this handover; docs only; the office never commits `storage/`).
+2. In the home worktree: `git pull` → `e15c0ce`. Open
+   `docs\AiBot\TradeGenomeSentinel\structure_reviews\independent_review_0.2b\index.html` (or via the 8790 server).
+3. Optional check: `python -I generator/verify_package.py <package folder> <uncut copy of the 20–27 Oct 1M files>
+   <published 0.2b page>`. It rewrites `evidence/package_checks.json`, so run it on a copy of the folder, not the
+   tracked one (or `git checkout --` that file afterwards).
+4. Next for the owner: **D-7** (26 Oct inside the carried range), D-8 (F-1 N = 8 / "opposite"), D-9 (drawing of
+   re-derived events); then hand the zip to two independent reviewers.
 
 ## 0000000000 · Home → office, 2026-10-28: structure experiment F-1 / F-2 done — read first
 
