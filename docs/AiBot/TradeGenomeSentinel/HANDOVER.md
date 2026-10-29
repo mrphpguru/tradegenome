@@ -13,11 +13,11 @@ labels so far (38 engine ticks / crosses, 2 trend marks). No engine change; noth
 and ticks or crosses each engine label with a note. These marks become the answer key for scoring the engine.
 
 ### Home: open it (3 steps)
-1. In the operational repo: `git pull` (this handover). In the worktree (`D:\laragon\www	g-exp-hhll`): `git pull`
+1. In the operational repo: `git pull` (this handover). In the worktree (`D:\laragon\www\tg-exp-hhll`): `git pull`
    → `cc783f9`.
 2. In PowerShell:
    ```powershell
-   powershell -ExecutionPolicy Bypass -File D:\laragon\www	g-exp-hhllots	radegenome_sentinelesearch\structure_labeller\start_labeller.ps1
+   powershell -ExecutionPolicy Bypass -File D:\laragon\www\tg-exp-hhll\bots\tradegenome_sentinel\research\structure_labeller\start_labeller.ps1
    ```
    It finds the repo and Python by itself, copies the newest 1M recordings (read only) into the worktree's gitignored
    `storage/bot-sentinel/live/labeller_copy/`, runs the engine and opens the browser (about 10 s).
@@ -27,7 +27,7 @@ and ticks or crosses each engine label with a note. These marks become the answe
 - Right panel shows "Loaded structure_reviews/labels/owner.json" and the 38 ticks / crosses (tick a 22 Oct dot: it
   shows `✓`).
 - Put a label: HH button → click a candle → green ◆HH appears and the panel says "Saved … at <time>".
-- The file `D:\laragon\www	g-exp-hhll\docs\AiBot\TradeGenomeSentinel\structure_reviews\labels\owner.json` has it.
+- The file `D:\laragon\www\tg-exp-hhll\docs\AiBot\TradeGenomeSentinel\structure_reviews\labels\owner.json` has it.
 
 ### Moving labels between office and home
 Labels are files on the branch. Before leaving a machine: commit and push `structure_reviews/labels/` on
