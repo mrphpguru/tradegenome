@@ -2,7 +2,33 @@
 
 Read this first on whichever machine picks up the work. Claude's memory is per-machine and does **not** travel, so
 every binding decision is restated in §2. The canonical detail lives in the numbered docs in this folder.
-(Earlier versions: 2026-10-28 evening office → home; 2026-10-28 home → office; 2026-10-27 evening office → home; 2026-10-27 morning home → office; 2026-10-26 evening office → home; 2026-10-15 evening office → home; 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home; 2026-10-15 morning home → office.)
+(Earlier versions: 2026-10-29 office → home (labeller); 2026-10-28 evening office → home; 2026-10-28 home → office; 2026-10-27 evening office → home; 2026-10-27 morning home → office; 2026-10-26 evening office → home; 2026-10-15 evening office → home; 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home; 2026-10-15 morning home → office.)
+
+## 0000000000000 · Office → home, 2026-10-29 evening: multi-timeframe structure research — read first
+
+**State:** `exp/structure-15m` @ **`0b583bd`** (pushed). It adds the research package
+`docs/AiBot/TradeGenomeSentinel/structure_reviews/research_mtf_2026-10-29/` (plus the owner's `.rar` of it). Labels are
+unchanged since `2429285` (`owner.json` 9 labels / 4 trend marks / 38 verdicts; `owner-1H.json` 180 verdicts), so
+nothing is left at the office. No engine change; nothing merged or deployed.
+**Status: RESEARCH READY FOR OWNER REVIEW — IMPLEMENTATION NOT AUTHORIZED.**
+
+### Home: to pick up (3 steps)
+1. Operational repo: `git pull` on `main` (this note). Worktree `D:\laragon\www\tg-exp-hhll`: `git pull` → `0b583bd`.
+2. Read `research_mtf_2026-10-29\README.md`, then `A_executive_report.md` and `F_decision_register.md`.
+3. Open `research_mtf_2026-10-29\review\index.html` by double-click (offline; no server needed). It opens blinded
+   (raw candles only); untick **Raw candles only** to see swings, protected levels and the events table.
+
+### Findings in one breath
+- Accept the architecture: independent per-timeframe walks + read-only context layer (causal: 240 cuts, 0 mismatches).
+- Candidates: 1D 1.0 (low confidence), 4H 1.5, 1H 1.5. Open: 30M (test 1.25), 15M (role first; not 0.75), 3M 1.5–2.0.
+- Against: the protected level shown is not the flip level in 44–72 % of trend changes; fast-structure lacks
+  F-1 / sweeps / ranges / gap reset (so do not replace 0.2 as is); ~1 in 5 provisional names withdrawn.
+- Owner decisions waiting (ranked): D-ENG-1, D-PROT-1, D-INT-1, D-ROLE-15M, D-ATR-30M, D-WD-1 / D-ATR-SMOOTH, D-RNG-1,
+  D-DATA-1, D-VAL-1.
+
+Re-running is optional (results are committed): `python -I scripts/mtf_research.py` then `scenarios.py`,
+`build_review.py`, `make_tables.py`, with the operational repo's venv; it reads home's own gated cache and archive, so
+numbers after 10 Oct may differ slightly from the office run (frozen live copy is in `data/live1m/`).
 
 ## 000000000000 · Office → home, 2026-10-29: structure labeller — read first
 
