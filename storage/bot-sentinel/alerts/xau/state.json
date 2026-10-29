@@ -1,11 +1,13 @@
 {
  "setups_seen": [
+  "1M|05a25eac3b77ede3|1793198580000",
   "1M|87895f7b90ef5ffb|1793071560000",
-  "1M|e368494186e5805b|1793041920000"
+  "1M|e368494186e5805b|1793041920000",
+  "1M|e8382a267006d227|1793198700000"
  ],
  "alerts": {},
  "trades_error": null,
- "trades_checked_utc": "2026-10-28T01:17:07+00:00",
+ "trades_checked_utc": "2026-10-29T00:30:32+00:00",
  "trade_events": [],
  "trades_watch": [],
  "lot_warnings": [],
