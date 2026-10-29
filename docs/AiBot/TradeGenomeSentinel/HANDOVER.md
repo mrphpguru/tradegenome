@@ -1,8 +1,41 @@
-# TradeGenome Sentinel — Handover (office → home), 2026-10-28 evening
+# TradeGenome Sentinel — Handover (office → home), 2026-10-29
 
 Read this first on whichever machine picks up the work. Claude's memory is per-machine and does **not** travel, so
 every binding decision is restated in §2. The canonical detail lives in the numbered docs in this folder.
-(Earlier versions: 2026-10-28 home → office; 2026-10-27 evening office → home; 2026-10-27 morning home → office; 2026-10-26 evening office → home; 2026-10-15 evening office → home; 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home; 2026-10-15 morning home → office.)
+(Earlier versions: 2026-10-28 evening office → home; 2026-10-28 home → office; 2026-10-27 evening office → home; 2026-10-27 morning home → office; 2026-10-26 evening office → home; 2026-10-15 evening office → home; 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home; 2026-10-15 morning home → office.)
+
+## 000000000000 · Office → home, 2026-10-29: structure labeller — read first
+
+**State:** `exp/structure-15m` @ **`cc783f9`** (pushed): `8e1a3eb` adds the structure labeller, `cc783f9` the owner's
+labels so far (38 engine ticks / crosses, 2 trend marks). No engine change; nothing merged or deployed.
+
+**What it is:** a page where the owner marks their own HH / HL / LH / LL (main 15M and internal / scalp), trend changes,
+and ticks or crosses each engine label with a note. These marks become the answer key for scoring the engine.
+
+### Home: open it (3 steps)
+1. In the operational repo: `git pull` (this handover). In the worktree (`D:\laragon\www	g-exp-hhll`): `git pull`
+   → `cc783f9`.
+2. In PowerShell:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File D:\laragon\www	g-exp-hhllots	radegenome_sentinelesearch\structure_labeller\start_labeller.ps1
+   ```
+   It finds the repo and Python by itself, copies the newest 1M recordings (read only) into the worktree's gitignored
+   `storage/bot-sentinel/live/labeller_copy/`, runs the engine and opens the browser (about 10 s).
+3. Link: **http://127.0.0.1:8791/?who=owner&tool=HH** (internal: `...?who=owner&tool=HL&level=internal`).
+
+### Check it works
+- Right panel shows "Loaded structure_reviews/labels/owner.json" and the 38 ticks / crosses (tick a 22 Oct dot: it
+  shows `✓`).
+- Put a label: HH button → click a candle → green ◆HH appears and the panel says "Saved … at <time>".
+- The file `D:\laragon\www	g-exp-hhll\docs\AiBot\TradeGenomeSentinel\structure_reviews\labels\owner.json` has it.
+
+### Moving labels between office and home
+Labels are files on the branch. Before leaving a machine: commit and push `structure_reviews/labels/` on
+`exp/structure-15m` (ask Claude: "commit labels"). On the other machine `git pull` in the worktree before labelling,
+or the two copies of `owner.json` will conflict.
+
+Rules: binds 127.0.0.1 only (no phone, no tailscale); no restart after a reboot (run step 2 again). The engine runs
+from the first recorded day (14 Oct at the office), so labels from 20–27 Oct can differ from the 0.2b package.
 
 ## 00000000000 · Office → home, 2026-10-28 evening: independent review package — read first
 
