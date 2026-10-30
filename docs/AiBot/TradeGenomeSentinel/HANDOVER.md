@@ -1,8 +1,122 @@
-# TradeGenome Sentinel — Handover (office → home), 2026-10-29
+# TradeGenome Sentinel — Handover (office → home), 2026-10-30
 
 Read this first on whichever machine picks up the work. Claude's memory is per-machine and does **not** travel, so
 every binding decision is restated in §2. The canonical detail lives in the numbered docs in this folder.
-(Earlier versions: 2026-10-29 office → home (labeller); 2026-10-28 evening office → home; 2026-10-28 home → office; 2026-10-27 evening office → home; 2026-10-27 morning home → office; 2026-10-26 evening office → home; 2026-10-15 evening office → home; 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home; 2026-10-15 morning home → office.)
+(Earlier versions: 2026-10-29 evening office → home (multi-timeframe research); 2026-10-29 office → home (labeller); 2026-10-28 evening office → home; 2026-10-28 home → office; 2026-10-27 evening office → home; 2026-10-27 morning home → office; 2026-10-26 evening office → home; 2026-10-15 evening office → home; 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home; 2026-10-15 morning home → office.)
+
+## 00000000000000 · Office → home, 2026-10-30: new structure engine, silver, EMA5 experiment — read first
+
+R&D continues at home. Everything below is committed and pushed. Nothing is merged into another branch beyond what
+§A says, and **nothing is deployed**. The office never commits `storage/`: home owns the data.
+
+### A · Branches and where each piece lives
+
+| Branch | Head | What | Merge state |
+|---|---|---|---|
+| `main` | `f8303f4` | Header-wrap fix (`549356b`) · "Engine:" line in the bias panel (`d311e9f`) · doc 46 engine map (`2ad3f8f`) · doc 47 EMA5 spec (`77097d5`, `f8303f4`) · this handover | live code: only the two viewer fixes |
+| `exp/structure-15m` | `546d7bc` | trader-structure-0.2 + **swing-naming-0.1** (spec 45 v2) + research (D-PROT, §11 naming) + labeller (all six TFs, live review, replay, "since your last look") + today's labels | experiment, never merged |
+| `feat/silver` | `b1c6cd1` (+ merge of main) | Silver `xag` profile (PROPOSED) · `Profile.regime_engine` · **regime-n0.1** (silver's bias labels and votes from trader-structure-0.2) · swing names on silver's chart (⚙ Chart → Off / On · with other markers / On · names only) | **not merged into main**: owner go needed |
+| `exp/ema5-snapback` | `9e92c4a` | EMA5 snap-back backtest on gold (doc 47): script, results, trades CSV | research only |
+
+**Which engine drives what:** `docs/AiBot/TradeGenomeSentinel/46_ENGINE_MAP.md`. Keep it current. Each Sentinel page
+also says it in the bias panel's last line.
+
+### B · Home: pick up (in order)
+
+1. **Operational repo:** `git pull` on `main`. This brings the header fix and the engine line into the running gold /
+   natural-gas viewers (static files: a page reload is enough).
+2. **Worktrees.** Create each one only if home does not have it yet:
+   ```powershell
+   cd D:\laragon\www\tradegenome
+   git fetch origin
+   git worktree add D:\laragon\www\tg-silver feat/silver              # or: git -C D:\laragon\www\tg-silver pull
+   git worktree add D:\laragon\www\tg-ema5 exp/ema5-snapback          # or: git -C D:\laragon\www\tg-ema5 pull
+   git -C D:\laragon\www\tg-exp-hhll pull                            # → 546d7bc
+   ```
+3. **Labeller** (new engine on all six timeframes, live review, replay):
+   - Start it:
+     `powershell -ExecutionPolicy Bypass -File D:\laragon\www\tg-exp-hhll\bots\tradegenome_sentinel\research\structure_labeller\start_labeller.ps1`
+   - Open **http://127.0.0.1:8791/?struct=1H&who=owner**.
+   - Check: "● live" at the top; header **naming-0.1** on; at the bottom of the page, "How sure is this page".
+4. **Silver** (test viewer, Replay; needs silver's data first):
+   ```powershell
+   cd D:\laragon\www\tg-silver
+   D:\laragon\www\tradegenome\bots\.venv\Scripts\python.exe -I -c "import sys, runpy; sys.path.insert(0, r'D:/laragon/www/tg-silver'); sys.argv=['m','download','xag']; runpy.run_module('bots.tradegenome_sentinel.data.market_data', run_name='__main__')"
+   D:\laragon\www\tradegenome\bots\.venv\Scripts\python.exe -I -c "import sys, runpy; sys.path.insert(0, r'D:/laragon/www/tg-silver'); sys.argv=['m','gate','xag']; runpy.run_module('bots.tradegenome_sentinel.data.market_data', run_name='__main__')"
+   D:\laragon\www\tradegenome\bots\.venv\Scripts\python.exe -I -c "import sys; sys.path.insert(0, r'D:/laragon/www/tg-silver'); from bots.tradegenome_sentinel.viewer import server; server.main(['lq-0.5', '--port', '8770', '--instrument', 'xag', '--no-live'])"
+   ```
+   - Open **http://127.0.0.1:8770/**: the first build takes about 2 minutes; wait about 20 s on the page.
+   - The bias panel's last line should read "Engine: trader-structure-0.2 (new engine)".
+   - On 1H / 15M, swing names appear; ⚙ Chart → Swing names switches them.
+   - **Run only ONE silver viewer at a time.** At the office, three at once starved memory: the page looked frozen
+     and Claude Code killed the viewers. It was memory, not a code bug: with one viewer, a render takes 12–40 ms.
+5. **EMA5 results:** `D:\laragon\www\tg-ema5\docs\AiBot\TradeGenomeSentinel\research_ema5_2026-10-30\README.md`;
+   every trade in `results/trades_*.csv` (IST).
+
+### C · What was done today (2026-10-30)
+
+1. **D-PROT-1 research** (`research_dprot_2026-10-30`):
+   - trader-structure-0.2 shows the level it tests: **0 mismatches** on 1D…3M. The 44–75 % defect belongs to
+     fast-structure only.
+   - Rule scenarios: 8 / 8 pass.
+   - Track record: breaks survive F-1 94–100 %; an internal turn is followed by a trend change in 43–65 % of legs,
+     against a 25–42 % base. That is weak, slow context.
+2. **Spec 45 v2 + CTO decisions N-1…N-7:**
+   - N-1: the main label is structural (label flips at a break: 1–2.5 %, against 11–14 % under the v1 rule).
+   - N-2: no wick withdrawal on 0.2's levels.
+   - N-3: the "named at break" hand-over is shown.
+   - N-4: 30M = 1.25 ATR.
+   - N-5: ATR stays SMA.
+   - N-6: trust rules on the page.
+   - N-7: all six TFs (1D 1.0 · 4H 1.5 · 1H 1.5 · 30M 1.25 · 15M 1.0 · 3M 1.5).
+3. **swing-naming-0.1 built** (`state/swing_naming.py`):
+   - Tests: 17 new; the 0.2 suite unchanged.
+   - Acceptance on the real history: label changes at promotion 0.3–1.2 % (limit 3 %); causality and resume cuts
+     0 mismatches on all six.
+4. **Labeller:**
+   - naming-0.1 is the default on every timeframe (`?engine=fast` for the old engine).
+   - Live auto-update after every 30M close.
+   - Verdicts are stamped with the engine status then and a mode: live / replay / past.
+   - Replay without hindsight.
+   - "Since your last look".
+5. **Sentinel review:**
+   - Gold and natural gas identify trades with **struct-0.1** everywhere: zones, bias (regime-0.2 / 0.3), the Stage A
+     structure step, breaks.
+   - Header bug fixed: Live mode widened the page.
+6. **Silver:**
+   - CoinDCX B-XAG_USDT: tick 0.01, listed fee 0.0118 %, data from 19 Jan 2026 14:22 UTC.
+   - Gate: 99.95 %; only 4 missing minutes besides the start; prints through closed windows, so no fills are needed.
+   - Gold's unit values / 32.4.
+   - Bias labels and votes come from trader-structure-0.2 (regime-n0.1), including a 3M row.
+   - Fixed: the page let struct-0.1 rows overwrite 4H / 1H / 15M on a naming market.
+   - Swing names on the chart with the 3-way switch.
+   - Gold / natural-gas outputs are byte-identical (tests). Targeted suites: 309 passed, 0 failed.
+7. **EMA5 snap-back (doc 47, gold, 3M):**
+   - Owner's rule: two candles touching the EMA → 2+ away → C5 with ≥ 50 % of its body (then the whole candle) back
+     across the EMA → C6 closes beyond C5's low / high → entry at the open of C7 (or a limit at the EMA). One trade at
+     a time, 0.40 lots. Stop 10 points, target 10 (11 tested: "buy 3966, SL 3956, TP 3977").
+   - Result on development data: **41 trades, 43.9 % wins (break-even 54.8 %), −$35.52**; 11 / 10: 41.5 % (52.1 %
+     needed), −$36.72. Fees are about 0.95 points a trade.
+
+### D · Open for the owner (R&D at home)
+
+| # | Item | Notes |
+|---|---|---|
+| 1 | **Gate-2 review on the labeller** (live first, then replay) | Tick / cross names; verdicts are stamped live / replay / past |
+| 2 | **Silver decisions** | Fee 0.0118 % (unconfirmed) · periods as gold (development to 31 Jul, sealed from 1 Aug) · unit values gold / 32.4. Then: supervisor job (8770 + tracker), alerts, archive, `forward_from`; Stage A shows "Decision unavailable" on silver until then |
+| 3 | **Merge feat/silver into main** | Owner go |
+| 4 | **EMA5 next step** | Review chart of the 41 trades (recommended first) · 1H / 4H trend filter · stop beyond C5 with 2 : 1 target · New York only |
+| 5 | **Gold / natural gas onto the new engine** | Plan (from the Sentinel review): one structure interface → 5M (and 1M?) naming → new versions of regime / bias / zones / Stage A (Python + JS parity) → backtest old vs new → live shadow → switch alerts. Decide first: zones born from structural breaks only, or structural + internal; "transition" mapping; 1M |
+| 6 | Labeller: stack table and context strips | Still fast-structure-0.1 → switch to trader-structure-0.2 |
+| 7 | Silver label hover text | Still describes struct-0.1 (CHoCH wording) |
+| 8 | Earlier open items | D-7 (26 Oct inside the carried range), D-8 / D-9, second reviewer (protocol E), D-ROLE-15M / D-ATR-3M now provisionally 1.0 / 1.5 |
+
+### E · Rules (unchanged)
+
+- Experiment work stays on its own branches. Never merge into `main` or deploy without the owner's go.
+- The office never commits `storage/`.
+- No full XAU suite without "go for full": targeted tests only.
+- Development data only for research; validation and holdout stay sealed.
 
 ## 0000000000000 · Office → home, 2026-10-29 evening: multi-timeframe structure research — read first
 
