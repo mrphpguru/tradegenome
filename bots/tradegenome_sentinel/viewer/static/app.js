@@ -406,6 +406,9 @@ function renderRegime() {
           `${ok ? "" : ` <span class="badge unv" title="resumable output newer than the last check of regime:${f.tf}">unverified</span>`}</div>`;
       }).join("")
       : '<small class="mute">none</small>'}</details>` +
+    `<small class="mtfnote"><b>Engine:</b> ${S.day.mtf && S.day.mtf.regime_engine === "naming-0.1"
+      ? "trader-structure-0.2 (new engine) · labels regime-n0.1 · every row and the bias votes"
+      : "struct-0.1 (old engine) · labels regime-0.2 (4H / 1H / 15M) and regime-0.3 (30M / 5M)"}</small>` +
     `<small class="mtfnote">Labels classify structure on closed bars; they are not forecasts of the next candle. Hover a label for its rule, a row for its details.</small>` +
     (rd.error ? `<div class="note">regime-0.3 / struct-0.1 unavailable: ${esc(rd.error)}</div>` : "");
   el.onclick = (e) => { const r = e.target.closest("[data-tf]"); if (r) selectTfFromPanel(r.dataset.tf); };
