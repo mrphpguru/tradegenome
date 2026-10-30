@@ -5,7 +5,7 @@
  "alerts": {
   "8292cb99a4b7": {
    "armed": false,
-   "cursor_ms": 1793233740000
+   "cursor_ms": 1793320140000
   },
   "e746bb36a339": {
    "armed": false,
@@ -49,7 +49,7 @@
   }
  },
  "trades_error": null,
- "trades_checked_utc": "2026-10-29T00:30:32+00:00",
+ "trades_checked_utc": "2026-10-30T00:30:31+00:00",
  "trade_events": [],
  "trades_watch": [],
  "lot_warnings": [],
