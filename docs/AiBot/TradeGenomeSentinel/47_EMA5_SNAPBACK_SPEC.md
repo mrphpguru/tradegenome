@@ -1,6 +1,6 @@
 # 47 · Experiment "EMA5 snap-back" — gold XAU-USDT, 3M (`ema5-snapback-0.1`)
 
-Status: **SPEC DRAFT (owner answers 2026-10-30) — one open point (§6 #8). Research only: a backtest on its own
+Status: **SPEC (owner answers 2026-10-30, all decided); backtested on development data: no edge after costs. Research only: a backtest on its own
 branch. Not part of Sentinel's live logic, never an order, and it does not touch the Senior EMA Coach
 (`bots/xau_screenshot/`, rulebook v1.0 frozen).**
 
@@ -61,7 +61,7 @@ at the open of C7 (E1) or a buy limit at the EMA (E2) → target `entry + TP`, s
 | 5 | Entry | **Open of C7 (E1)**, and test a **limit at the EMA (E2)** ("better, close to the EMA") |
 | 6 | Same-candle target and stop | 1M decides; still unclear → loss |
 | 7 | Position | **One trade at a time, 0.40 lots** |
-| 8 | Target / stop | **"0.10 TP and 0.10 SL as set in CoinDCX" — unit to confirm** (below) |
+| 8 | Target / stop | **Stop 10 points, target 10 points** (owner, 2026-10-30: "buy 3966.00, SL 3956.00, target 3977.00", i.e. target 11 / stop 10 is tested too). Result: `research_ema5_2026-10-30/README.md` on exp/ema5-snapback |
 
 **#8, the open point.** At gold ≈ 4,000 and 0.40 lots (0.40 XAU per CoinDCX's 1-unit contract, to verify), the fee
 at 0.01 % per fill is about **USD 0.16 per fill, USD 0.32 per round trip**:
