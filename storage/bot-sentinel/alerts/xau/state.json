@@ -7,12 +7,9 @@
  ],
  "alerts": {},
  "trades_error": null,
- "trades_checked_utc": "2026-10-30T00:30:30+00:00",
+ "trades_checked_utc": "2026-10-31T00:30:29+00:00",
+ "levels_error": null,
  "trade_events": [],
  "trades_watch": [],
- "lot_warnings": [],
- "levels_error": null,
- "levels_sent": [
-  "594e62707040541d"
- ]
+ "levels_sent": []
 }
