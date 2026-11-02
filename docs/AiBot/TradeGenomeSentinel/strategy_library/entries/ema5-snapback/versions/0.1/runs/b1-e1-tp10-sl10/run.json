@@ -1,0 +1,161 @@
+{
+ "format": "tg-library-run/1",
+ "id": "b1-e1-tp10-sl10",
+ "entry": "ema5-snapback",
+ "version": "0.1",
+ "title": "B1 · E1 · target 10 / stop 10",
+ "created": "2026-10-30",
+ "primary": true,
+ "market": "xau",
+ "timeframe": "3M",
+ "period": {
+  "name": "development",
+  "from": "2026-02-19T00:00:00Z",
+  "to": "2026-06-24T00:00:00Z"
+ },
+ "settings": {
+  "body_test": "B1",
+  "entry": "E1",
+  "target_pts": "10",
+  "stop_pts": "10",
+  "one_trade_at_a_time": true,
+  "lots": "0.4",
+  "describe": "body ≥ 50 % across (B1); entry at open of C7 (E1); target 10 / stop 10 points"
+ },
+ "costs": {
+  "fee_per_fill": "0.0001",
+  "slippage_pts": "0",
+  "spread": "unknown, not included",
+  "usd_per_point": "0.4"
+ },
+ "data": {
+  "market": "xau",
+  "instrument": "B-XAU_USDT",
+  "source": "storage/bot-backtest/xau_usdt_1m.json (gated 1M cache, read only)",
+  "sha256": "58fa3a120a90eb09876dad650e83352fad5292c40372b86e55e39547dad59670",
+  "m1_valid": 268424,
+  "m3_valid": 89474,
+  "series_builder": "lq-0.5"
+ },
+ "code": {
+  "branch": "exp/ema5-snapback",
+  "commit": "9e92c4a",
+  "script": "docs/AiBot/TradeGenomeSentinel/research_ema5_2026-10-30/scripts/ema5_snapback.py",
+  "exporter": "docs/AiBot/TradeGenomeSentinel/research_ema5_2026-10-30/scripts/export_library.py",
+  "uncommitted_changes": false
+ },
+ "engines": {
+  "series": "lq-0.5",
+  "structure": null
+ },
+ "counts": {
+  "signals_in_period": 42,
+  "skipped_one_at_a_time": 1,
+  "not_filled": 0
+ },
+ "sensitivity": {
+  "slippage 0.1": {
+   "trades": 41,
+   "wins": 18,
+   "total_net_usd": "-36.44"
+  },
+  "slippage 0.25": {
+   "trades": 41,
+   "wins": 18,
+   "total_net_usd": "-37.82"
+  }
+ },
+ "chart": "../../chart.json",
+ "measures": {
+  "trades": 41,
+  "wins": 18,
+  "losses": 23,
+  "other": 0,
+  "win_pct": 43.9,
+  "win_pct_noise": 15.2,
+  "breakeven_win_pct": 54.72,
+  "breakeven_note": null,
+  "avg_net_pts": -2.17,
+  "total_net_pts": -88.8,
+  "total_net_usd": -35.52,
+  "avg_net_r": -0.22,
+  "avg_fees_pts": 0.95,
+  "profit_factor": 0.65,
+  "max_drawdown_usd": 37.01,
+  "worst_losing_streak": 5,
+  "median_minutes": 33.0,
+  "by_session": {
+   "Asia": {
+    "trades": 12,
+    "wins": 3,
+    "win_pct": 25.0,
+    "net_usd": -28.58
+   },
+   "London": {
+    "trades": 12,
+    "wins": 5,
+    "win_pct": 41.67,
+    "net_usd": -12.5
+   },
+   "New York": {
+    "trades": 15,
+    "wins": 8,
+    "win_pct": 53.33,
+    "net_usd": -1.67
+   },
+   "other": {
+    "trades": 2,
+    "wins": 2,
+    "win_pct": 100.0,
+    "net_usd": 7.23
+   }
+  },
+  "by_side": {
+   "long": {
+    "trades": 22,
+    "wins": 8,
+    "win_pct": 36.36,
+    "net_usd": -32.38
+   },
+   "short": {
+    "trades": 19,
+    "wins": 10,
+    "win_pct": 52.63,
+    "net_usd": -3.14
+   }
+  },
+  "by_month": {
+   "2026-02": {
+    "trades": 2,
+    "wins": 0,
+    "win_pct": 0.0,
+    "net_usd": -8.82
+   },
+   "2026-03": {
+    "trades": 10,
+    "wins": 4,
+    "win_pct": 40.0,
+    "net_usd": -12.04
+   },
+   "2026-04": {
+    "trades": 12,
+    "wins": 5,
+    "win_pct": 41.67,
+    "net_usd": -12.52
+   },
+   "2026-05": {
+    "trades": 11,
+    "wins": 7,
+    "win_pct": 63.64,
+    "net_usd": 7.95
+   },
+   "2026-06": {
+    "trades": 6,
+    "wins": 2,
+    "win_pct": 33.33,
+    "net_usd": -10.09
+   }
+  }
+ },
+ "comparable_key": "a7b3a8d604"
+}

@@ -1,0 +1,1201 @@
+{
+ "format": "tg-library-trades/1",
+ "trades": [
+  {
+   "id": "T001",
+   "signal": "short-20260220T0324",
+   "side": "short",
+   "entry_time": "2026-02-20T03:30:00Z",
+   "exit_time": "2026-02-20T03:43:00Z",
+   "entry": "4997.643317515670690293741832",
+   "exit": "4987.643317515670690293741832",
+   "stop": "5007.643317515670690293741832",
+   "target": "4987.643317515670690293741832",
+   "risk_pts": "10",
+   "result": "win",
+   "gross_pts": "10",
+   "fees_pts": "0.998529",
+   "net_pts": "9.001471",
+   "net_usd": "3.600589",
+   "minutes": 13.0,
+   "marks": [
+    {
+     "time": "2026-02-20T03:12:00Z",
+     "label": "C1"
+    },
+    {
+     "time": "2026-02-20T03:15:00Z",
+     "label": "C2"
+    },
+    {
+     "time": "2026-02-20T03:18:00Z",
+     "label": "A"
+    },
+    {
+     "time": "2026-02-20T03:21:00Z",
+     "label": "A"
+    },
+    {
+     "time": "2026-02-20T03:24:00Z",
+     "label": "C5"
+    },
+    {
+     "time": "2026-02-20T03:27:00Z",
+     "label": "C6"
+    },
+    {
+     "time": "2026-02-20T03:30:00Z",
+     "label": "C7"
+    }
+   ],
+   "facts": {
+    "away_candles": 2,
+    "ema_at_c6": "4997.6433",
+    "away_clearance_min_pts": "0.04",
+    "c5_cross_pts": "0.08",
+    "c6_break_pts": "2.75"
+   },
+   "explain": [
+    {
+     "candle": "C1",
+     "time": "08:42",
+     "rule": "touches the EMA (low ≤ EMA ≤ high)",
+     "values": "low 4996.86 ≤ EMA 4997.27 ≤ high 4999.17",
+     "ok": true
+    },
+    {
+     "candle": "C2",
+     "time": "08:45",
+     "rule": "touches the EMA (low ≤ EMA ≤ high)",
+     "values": "low 4997.05 ≤ EMA 4997.88 ≤ high 4999.46",
+     "ok": true
+    },
+    {
+     "candle": "away",
+     "time": "08:48",
+     "rule": "entirely above the EMA (low > EMA)",
+     "values": "low 4999.03 > EMA 4998.87",
+     "margin": "0.16",
+     "ok": true
+    },
+    {
+     "candle": "away",
+     "time": "08:51",
+     "rule": "entirely above the EMA (low > EMA)",
+     "values": "low 4998.94 > EMA 4998.90",
+     "margin": "0.04",
+     "ok": true
+    },
+    {
+     "candle": "C5",
+     "time": "08:54",
+     "rule": "body middle back at or below the EMA",
+     "values": "body middle 4998.62 ≤ EMA 4998.69",
+     "margin": "0.08",
+     "ok": true
+    },
+    {
+     "candle": "C6",
+     "time": "08:57",
+     "rule": "closes below C5's low",
+     "values": "close 4995.54 < C5 low 4998.29",
+     "margin": "2.75",
+     "ok": true
+    },
+    {
+     "candle": "C7",
+     "time": "09:00",
+     "rule": "sell at the open",
+     "values": "open 4995.55",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "id": "T002",
+   "signal": "long-20260225T0615",
+   "side": "long",
+   "entry_time": "2026-02-25T06:21:00Z",
+   "exit_time": "2026-02-25T07:23:00Z",
+   "entry": "5195.784054963835577631563005",
+   "exit": "5185.784054963835577631563005",
+   "stop": "5185.784054963835577631563005",
+   "target": "5205.784054963835577631563005",
+   "risk_pts": "10",
+   "result": "loss",
+   "gross_pts": "-10",
+   "fees_pts": "1.038157",
+   "net_pts": "-11.038157",
+   "net_usd": "-4.415263",
+   "minutes": 62.0,
+   "marks": [
+    {
+     "time": "2026-02-25T05:57:00Z",
+     "label": "C1"
+    },
+    {
+     "time": "2026-02-25T06:00:00Z",
+     "label": "C2"
+    },
+    {
+     "time": "2026-02-25T06:03:00Z",
+     "label": "A"
+    },
+    {
+     "time": "2026-02-25T06:06:00Z",
+     "label": "A"
+    },
+    {
+     "time": "2026-02-25T06:09:00Z",
+     "label": "A"
+    },
+    {
+     "time": "2026-02-25T06:12:00Z",
+     "label": "A"
+    },
+    {
+     "time": "2026-02-25T06:15:00Z",
+     "label": "C5"
+    },
+    {
+     "time": "2026-02-25T06:18:00Z",
+     "label": "C6"
+    },
+    {
+     "time": "2026-02-25T06:21:00Z",
+     "label": "C7"
+    }
+   ],
+   "facts": {
+    "away_candles": 4,
+    "ema_at_c6": "5195.7841",
+    "away_clearance_min_pts": "0.04",
+    "c5_cross_pts": "0.04",
+    "c6_break_pts": "0.1"
+   },
+   "explain": [
+    {
+     "candle": "C1",
+     "time": "11:27",
+     "rule": "touches the EMA (low ≤ EMA ≤ high)",
+     "values": "low 5203.00 ≤ EMA 5204.91 ≤ high 5205.65",
+     "ok": true
+    },
+    {
+     "candle": "C2",
+     "time": "11:30",
+     "rule": "touches the EMA (low ≤ EMA ≤ high)",
+     "values": "low 5198.05 ≤ EMA 5203.04 ≤ high 5203.21",
+     "ok": true
+    },
+    {
+     "candle": "away",
+     "time": "11:33",
+     "rule": "entirely below the EMA (high < EMA)",
+     "values": "high 5199.30 < EMA 5200.33",
+     "margin": "1.03",
+     "ok": true
+    },
+    {
+     "candle": "away",
+     "time": "11:36",
+     "rule": "entirely below the EMA (high < EMA)",
+     "values": "high 5196.24 < EMA 5196.28",
+     "margin": "0.04",
+     "ok": true
+    },
+    {
+     "candle": "away",
+     "time": "11:39",
+     "rule": "entirely below the EMA (high < EMA)",
+     "values": "high 5192.64 < EMA 5195.07",
+     "margin": "2.43",
+     "ok": true
+    },
+    {
+     "candle": "away",
+     "time": "11:42",
+     "rule": "entirely below the EMA (high < EMA)",
+     "values": "high 5194.45 < EMA 5194.73",
+     "margin": "0.28",
+     "ok": true
+    },
+    {
+     "candle": "C5",
+     "time": "11:45",
+     "rule": "body middle back at or above the EMA",
+     "values": "body middle 5195.38 ≥ EMA 5195.34",
+     "margin": "0.04",
+     "ok": true
+    },
+    {
+     "candle": "C6",
+     "time": "11:48",
+     "rule": "closes above C5's high",
+     "values": "close 5196.68 > C5 high 5196.58",
+     "margin": "0.10",
+     "ok": true
+    },
+    {
+     "candle": "C7",
+     "time": "11:51",
+     "rule": "buy at the open",
+     "values": "open 5196.68",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "id": "T003",
+   "signal": "long-20260304T0530",
+   "side": "long",
+   "entry_time": "2026-03-04T05:36:00Z",
+   "exit_time": "2026-03-04T06:02:00Z",
+   "entry": "5159.033367697995509587398969",
+   "exit": "5149.033367697995509587398969",
+   "stop": "5149.033367697995509587398969",
+   "target": "5169.033367697995509587398969",
+   "risk_pts": "10",
+   "result": "loss",
+   "gross_pts": "-10",
+   "fees_pts": "1.030807",
+   "net_pts": "-11.030807",
+   "net_usd": "-4.412323",
+   "minutes": 26.0,
+   "marks": [
+    {
+     "time": "2026-03-04T05:18:00Z",
+     "label": "C1"
+    },
+    {
+     "time": "2026-03-04T05:21:00Z",
+     "label": "C2"
+    },
+    {
+     "time": "2026-03-04T05:24:00Z",
+     "label": "A"
+    },
+    {
+     "time": "2026-03-04T05:27:00Z",
+     "label": "A"
+    },
+    {
+     "time": "2026-03-04T05:30:00Z",
+     "label": "C5"
+    },
+    {
+     "time": "2026-03-04T05:33:00Z",
+     "label": "C6"
+    },
+    {
+     "time": "2026-03-04T05:36:00Z",
+     "label": "C7"
+    }
+   ],
+   "facts": {
+    "away_candles": 2,
+    "ema_at_c6": "5159.0334",
+    "away_clearance_min_pts": "0.59",
+    "c5_cross_pts": "0.47",
+    "c6_break_pts": "0.42"
+   },
+   "explain": [
+    {
+     "candle": "C1",
+     "time": "10:48",
+     "rule": "touches the EMA (low ≤ EMA ≤ high)",
+     "values": "low 5154.31 ≤ EMA 5159.97 ≤ high 5164.79",
+     "ok": true
+    },
+    {
+     "candle": "C2",
+     "time": "10:51",
+     "rule": "touches the EMA (low ≤ EMA ≤ high)",
+     "values": "low 5152.51 ≤ EMA 5158.03 ≤ high 5158.37",
+     "ok": true
+    },
+    {
+     "candle": "away",
+     "time": "10:54",
+     "rule": "entirely below the EMA (high < EMA)",
+     "values": "high 5155.00 < EMA 5156.46",
+     "margin": "1.46",
+     "ok": true
+    },
+    {
+     "candle": "away",
+     "time": "10:57",
+     "rule": "entirely below the EMA (high < EMA)",
+     "values": "high 5155.51 < EMA 5156.10",
+     "margin": "0.59",
+     "ok": true
+    },
+    {
+     "candle": "C5",
+     "time": "11:00",
+     "rule": "body middle back at or above the EMA",
+     "values": "body middle 5158.25 ≥ EMA 5157.78",
+     "margin": "0.47",
+     "ok": true
+    },
+    {
+     "candle": "C6",
+     "time": "11:03",
+     "rule": "closes above C5's high",
+     "values": "close 5161.55 > C5 high 5161.13",
+     "margin": "0.42",
+     "ok": true
+    },
+    {
+     "candle": "C7",
+     "time": "11:06",
+     "rule": "buy at the open",
+     "values": "open 5161.55",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "id": "T004",
+   "signal": "short-20260401T1712",
+   "side": "short",
+   "entry_time": "2026-04-01T17:20:00Z",
+   "exit_time": "2026-04-01T17:36:00Z",
+   "entry": "4784.658721333012552962758113",
+   "exit": "4774.658721333012552962758113",
+   "stop": "4794.658721333012552962758113",
+   "target": "4774.658721333012552962758113",
+   "risk_pts": "10",
+   "result": "win",
+   "gross_pts": "10",
+   "fees_pts": "0.955932",
+   "net_pts": "9.044068",
+   "net_usd": "3.617627",
+   "minutes": 16.0,
+   "marks": [
+    {
+     "time": "2026-04-01T16:57:00Z",
+     "label": "C1"
+    },
+    {
+     "time": "2026-04-01T17:00:00Z",
+     "label": "C2"
+    },
+    {
+     "time": "2026-04-01T17:03:00Z",
+     "label": "A"
+    },
+    {
+     "time": "2026-04-01T17:06:00Z",
+     "label": "A"
+    },
+    {
+     "time": "2026-04-01T17:09:00Z",
+     "label": "A"
+    },
+    {
+     "time": "2026-04-01T17:12:00Z",
+     "label": "C5"
+    },
+    {
+     "time": "2026-04-01T17:15:00Z",
+     "label": "C6"
+    },
+    {
+     "time": "2026-04-01T17:18:00Z",
+     "label": "C7"
+    }
+   ],
+   "facts": {
+    "away_candles": 3,
+    "ema_at_c6": "4784.6587",
+    "away_clearance_min_pts": "0.09",
+    "c5_cross_pts": "0.13",
+    "c6_break_pts": "3.5"
+   },
+   "explain": [
+    {
+     "candle": "C1",
+     "time": "22:27",
+     "rule": "touches the EMA (low ≤ EMA ≤ high)",
+     "values": "low 4779.80 ≤ EMA 4781.23 ≤ high 4785.37",
+     "ok": true
+    },
+    {
+     "candle": "C2",
+     "time": "22:30",
+     "rule": "touches the EMA (low ≤ EMA ≤ high)",
+     "values": "low 4783.02 ≤ EMA 4783.62 ≤ high 4788.74",
+     "ok": true
+    },
+    {
+     "candle": "away",
+     "time": "22:33",
+     "rule": "entirely above the EMA (low > EMA)",
+     "values": "low 4785.84 > EMA 4785.15",
+     "margin": "0.69",
+     "ok": true
+    },
+    {
+     "candle": "away",
+     "time": "22:36",
+     "rule": "entirely above the EMA (low > EMA)",
+     "values": "low 4788.26 > EMA 4786.51",
+     "margin": "1.75",
+     "ok": true
+    },
+    {
+     "candle": "away",
+     "time": "22:39",
+     "rule": "entirely above the EMA (low > EMA)",
+     "values": "low 4786.65 > EMA 4786.56",
+     "margin": "0.09",
+     "ok": true
+    },
+    {
+     "candle": "C5",
+     "time": "22:42",
+     "rule": "body middle back at or below the EMA",
+     "values": "body middle 4786.08 ≤ EMA 4786.21",
+     "margin": "0.13",
+     "ok": true
+    },
+    {
+     "candle": "C6",
+     "time": "22:45",
+     "rule": "closes below C5's low",
+     "values": "close 4781.56 < C5 low 4785.06",
+     "margin": "3.50",
+     "ok": true
+    },
+    {
+     "candle": "C7",
+     "time": "22:48",
+     "rule": "sell at the open",
+     "values": "open 4781.62",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "id": "T005",
+   "signal": "short-20260409T0745",
+   "side": "short",
+   "entry_time": "2026-04-09T07:52:00Z",
+   "exit_time": "2026-04-09T08:39:00Z",
+   "entry": "4719.213548568220784170911294",
+   "exit": "4729.213548568220784170911294",
+   "stop": "4729.213548568220784170911294",
+   "target": "4709.213548568220784170911294",
+   "risk_pts": "10",
+   "result": "loss",
+   "gross_pts": "-10",
+   "fees_pts": "0.944843",
+   "net_pts": "-10.944843",
+   "net_usd": "-4.377937",
+   "minutes": 47.0,
+   "marks": [
+    {
+     "time": "2026-04-09T07:33:00Z",
+     "label": "C1"
+    },
+    {
+     "time": "2026-04-09T07:36:00Z",
+     "label": "C2"
+    },
+    {
+     "time": "2026-04-09T07:39:00Z",
+     "label": "A"
+    },
+    {
+     "time": "2026-04-09T07:42:00Z",
+     "label": "A"
+    },
+    {
+     "time": "2026-04-09T07:45:00Z",
+     "label": "C5"
+    },
+    {
+     "time": "2026-04-09T07:48:00Z",
+     "label": "C6"
+    },
+    {
+     "time": "2026-04-09T07:51:00Z",
+     "label": "C7"
+    }
+   ],
+   "facts": {
+    "away_candles": 2,
+    "ema_at_c6": "4719.2135",
+    "away_clearance_min_pts": "0.5",
+    "c5_cross_pts": "0.02",
+    "c6_break_pts": "3.26"
+   },
+   "explain": [
+    {
+     "candle": "C1",
+     "time": "13:03",
+     "rule": "touches the EMA (low ≤ EMA ≤ high)",
+     "values": "low 4714.94 ≤ EMA 4716.85 ≤ high 4722.42",
+     "ok": true
+    },
+    {
+     "candle": "C2",
+     "time": "13:06",
+     "rule": "touches the EMA (low ≤ EMA ≤ high)",
+     "values": "low 4719.68 ≤ EMA 4720.58 ≤ high 4728.30",
+     "ok": true
+    },
+    {
+     "candle": "away",
+     "time": "13:09",
+     "rule": "entirely above the EMA (low > EMA)",
+     "values": "low 4723.56 > EMA 4721.81",
+     "margin": "1.75",
+     "ok": true
+    },
+    {
+     "candle": "away",
+     "time": "13:12",
+     "rule": "entirely above the EMA (low > EMA)",
+     "values": "low 4722.73 > EMA 4722.23",
+     "margin": "0.50",
+     "ok": true
+    },
+    {
+     "candle": "C5",
+     "time": "13:15",
+     "rule": "body middle back at or below the EMA",
+     "values": "body middle 4721.33 ≤ EMA 4721.35",
+     "margin": "0.02",
+     "ok": true
+    },
+    {
+     "candle": "C6",
+     "time": "13:18",
+     "rule": "closes below C5's low",
+     "values": "close 4714.94 < C5 low 4718.20",
+     "margin": "3.26",
+     "ok": true
+    },
+    {
+     "candle": "C7",
+     "time": "13:21",
+     "rule": "sell at the open",
+     "values": "open 4714.95",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "id": "T006",
+   "signal": "short-20260424T1639",
+   "side": "short",
+   "entry_time": "2026-04-24T16:45:00Z",
+   "exit_time": "2026-04-24T20:03:00Z",
+   "entry": "4725.636477652380910152302855",
+   "exit": "4715.636477652380910152302855",
+   "stop": "4735.636477652380910152302855",
+   "target": "4715.636477652380910152302855",
+   "risk_pts": "10",
+   "result": "win",
+   "gross_pts": "10",
+   "fees_pts": "0.944127",
+   "net_pts": "9.055873",
+   "net_usd": "3.622349",
+   "minutes": 198.0,
+   "marks": [
+    {
+     "time": "2026-04-24T16:27:00Z",
+     "label": "C1"
+    },
+    {
+     "time": "2026-04-24T16:30:00Z",
+     "label": "C2"
+    },
+    {
+     "time": "2026-04-24T16:33:00Z",
+     "label": "A"
+    },
+    {
+     "time": "2026-04-24T16:36:00Z",
+     "label": "A"
+    },
+    {
+     "time": "2026-04-24T16:39:00Z",
+     "label": "C5"
+    },
+    {
+     "time": "2026-04-24T16:42:00Z",
+     "label": "C6"
+    },
+    {
+     "time": "2026-04-24T16:45:00Z",
+     "label": "C7"
+    }
+   ],
+   "facts": {
+    "away_candles": 2,
+    "ema_at_c6": "4725.6365",
+    "away_clearance_min_pts": "0.23",
+    "c5_cross_pts": "0.02",
+    "c6_break_pts": "0.33"
+   },
+   "explain": [
+    {
+     "candle": "C1",
+     "time": "21:57",
+     "rule": "touches the EMA (low ≤ EMA ≤ high)",
+     "values": "low 4725.08 ≤ EMA 4725.76 ≤ high 4727.40",
+     "ok": true
+    },
+    {
+     "candle": "C2",
+     "time": "22:00",
+     "rule": "touches the EMA (low ≤ EMA ≤ high)",
+     "values": "low 4725.67 ≤ EMA 4726.08 ≤ high 4728.99",
+     "ok": true
+    },
+    {
+     "candle": "away",
+     "time": "22:03",
+     "rule": "entirely above the EMA (low > EMA)",
+     "values": "low 4726.46 > EMA 4726.22",
+     "margin": "0.24",
+     "ok": true
+    },
+    {
+     "candle": "away",
+     "time": "22:06",
+     "rule": "entirely above the EMA (low > EMA)",
+     "values": "low 4726.62 > EMA 4726.39",
+     "margin": "0.23",
+     "ok": true
+    },
+    {
+     "candle": "C5",
+     "time": "22:09",
+     "rule": "body middle back at or below the EMA",
+     "values": "body middle 4725.98 ≤ EMA 4726.00",
+     "margin": "0.02",
+     "ok": true
+    },
+    {
+     "candle": "C6",
+     "time": "22:12",
+     "rule": "closes below C5's low",
+     "values": "close 4724.90 < C5 low 4725.23",
+     "margin": "0.33",
+     "ok": true
+    },
+    {
+     "candle": "C7",
+     "time": "22:15",
+     "rule": "sell at the open",
+     "values": "open 4724.89",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "id": "T007",
+   "signal": "short-20260429T1509",
+   "side": "short",
+   "entry_time": "2026-04-29T15:16:00Z",
+   "exit_time": "2026-04-29T15:37:00Z",
+   "entry": "4542.536376396356522344011283",
+   "exit": "4552.536376396356522344011283",
+   "stop": "4552.536376396356522344011283",
+   "target": "4532.536376396356522344011283",
+   "risk_pts": "10",
+   "result": "loss",
+   "gross_pts": "-10",
+   "fees_pts": "0.909507",
+   "net_pts": "-10.909507",
+   "net_usd": "-4.363803",
+   "minutes": 21.0,
+   "marks": [
+    {
+     "time": "2026-04-29T14:57:00Z",
+     "label": "C1"
+    },
+    {
+     "time": "2026-04-29T15:00:00Z",
+     "label": "C2"
+    },
+    {
+     "time": "2026-04-29T15:03:00Z",
+     "label": "A"
+    },
+    {
+     "time": "2026-04-29T15:06:00Z",
+     "label": "A"
+    },
+    {
+     "time": "2026-04-29T15:09:00Z",
+     "label": "C5"
+    },
+    {
+     "time": "2026-04-29T15:12:00Z",
+     "label": "C6"
+    },
+    {
+     "time": "2026-04-29T15:15:00Z",
+     "label": "C7"
+    }
+   ],
+   "facts": {
+    "away_candles": 2,
+    "ema_at_c6": "4542.5364",
+    "away_clearance_min_pts": "0.08",
+    "c5_cross_pts": "0.04",
+    "c6_break_pts": "0.75"
+   },
+   "explain": [
+    {
+     "candle": "C1",
+     "time": "20:27",
+     "rule": "touches the EMA (low ≤ EMA ≤ high)",
+     "values": "low 4540.70 ≤ EMA 4540.86 ≤ high 4543.51",
+     "ok": true
+    },
+    {
+     "candle": "C2",
+     "time": "20:30",
+     "rule": "touches the EMA (low ≤ EMA ≤ high)",
+     "values": "low 4542.48 ≤ EMA 4542.55 ≤ high 4549.16",
+     "ok": true
+    },
+    {
+     "candle": "away",
+     "time": "20:33",
+     "rule": "entirely above the EMA (low > EMA)",
+     "values": "low 4544.00 > EMA 4543.92",
+     "margin": "0.08",
+     "ok": true
+    },
+    {
+     "candle": "away",
+     "time": "20:36",
+     "rule": "entirely above the EMA (low > EMA)",
+     "values": "low 4545.14 > EMA 4544.33",
+     "margin": "0.81",
+     "ok": true
+    },
+    {
+     "candle": "C5",
+     "time": "20:39",
+     "rule": "body middle back at or below the EMA",
+     "values": "body middle 4543.37 ≤ EMA 4543.41",
+     "margin": "0.04",
+     "ok": true
+    },
+    {
+     "candle": "C6",
+     "time": "20:42",
+     "rule": "closes below C5's low",
+     "values": "close 4540.78 < C5 low 4541.53",
+     "margin": "0.75",
+     "ok": true
+    },
+    {
+     "candle": "C7",
+     "time": "20:45",
+     "rule": "sell at the open",
+     "values": "open 4540.79",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "id": "T008",
+   "signal": "long-20260601T2000",
+   "side": "long",
+   "entry_time": "2026-06-01T20:06:00Z",
+   "exit_time": "2026-06-02T00:30:00Z",
+   "entry": "4485.428968102818154327949038",
+   "exit": "4495.428968102818154327949038",
+   "stop": "4475.428968102818154327949038",
+   "target": "4495.428968102818154327949038",
+   "risk_pts": "10",
+   "result": "win",
+   "gross_pts": "10",
+   "fees_pts": "0.898086",
+   "net_pts": "9.101914",
+   "net_usd": "3.640766",
+   "minutes": 264.0,
+   "marks": [
+    {
+     "time": "2026-06-01T19:48:00Z",
+     "label": "C1"
+    },
+    {
+     "time": "2026-06-01T19:51:00Z",
+     "label": "C2"
+    },
+    {
+     "time": "2026-06-01T19:54:00Z",
+     "label": "A"
+    },
+    {
+     "time": "2026-06-01T19:57:00Z",
+     "label": "A"
+    },
+    {
+     "time": "2026-06-01T20:00:00Z",
+     "label": "C5"
+    },
+    {
+     "time": "2026-06-01T20:03:00Z",
+     "label": "C6"
+    },
+    {
+     "time": "2026-06-01T20:06:00Z",
+     "label": "C7"
+    }
+   ],
+   "facts": {
+    "away_candles": 2,
+    "ema_at_c6": "4485.429",
+    "away_clearance_min_pts": "0.23",
+    "c5_cross_pts": "0.25",
+    "c6_break_pts": "0.34"
+   },
+   "explain": [
+    {
+     "candle": "C1",
+     "time": "01:18",
+     "rule": "touches the EMA (low ≤ EMA ≤ high)",
+     "values": "low 4484.30 ≤ EMA 4485.81 ≤ high 4486.53",
+     "ok": true
+    },
+    {
+     "candle": "C2",
+     "time": "01:21",
+     "rule": "touches the EMA (low ≤ EMA ≤ high)",
+     "values": "low 4482.42 ≤ EMA 4484.69 ≤ high 4485.19",
+     "ok": true
+    },
+    {
+     "candle": "away",
+     "time": "01:24",
+     "rule": "entirely below the EMA (high < EMA)",
+     "values": "high 4483.53 < EMA 4484.13",
+     "margin": "0.60",
+     "ok": true
+    },
+    {
+     "candle": "away",
+     "time": "01:27",
+     "rule": "entirely below the EMA (high < EMA)",
+     "values": "high 4483.79 < EMA 4484.02",
+     "margin": "0.23",
+     "ok": true
+    },
+    {
+     "candle": "C5",
+     "time": "01:30",
+     "rule": "body middle back at or above the EMA",
+     "values": "body middle 4485.00 ≥ EMA 4484.75",
+     "margin": "0.25",
+     "ok": true
+    },
+    {
+     "candle": "C6",
+     "time": "01:33",
+     "rule": "closes above C5's high",
+     "values": "close 4486.78 > C5 high 4486.44",
+     "margin": "0.34",
+     "ok": true
+    },
+    {
+     "candle": "C7",
+     "time": "01:36",
+     "rule": "buy at the open",
+     "values": "open 4486.65",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "id": "T009",
+   "signal": "short-20260602T0230",
+   "side": "short",
+   "entry_time": "2026-06-02T02:36:00Z",
+   "exit_time": "2026-06-02T03:02:00Z",
+   "entry": "4484.014849330036435420312084",
+   "exit": "4494.014849330036435420312084",
+   "stop": "4494.014849330036435420312084",
+   "target": "4474.014849330036435420312084",
+   "risk_pts": "10",
+   "result": "loss",
+   "gross_pts": "-10",
+   "fees_pts": "0.897803",
+   "net_pts": "-10.897803",
+   "net_usd": "-4.359121",
+   "minutes": 26.0,
+   "marks": [
+    {
+     "time": "2026-06-02T02:09:00Z",
+     "label": "C1"
+    },
+    {
+     "time": "2026-06-02T02:12:00Z",
+     "label": "C2"
+    },
+    {
+     "time": "2026-06-02T02:15:00Z",
+     "label": "A"
+    },
+    {
+     "time": "2026-06-02T02:18:00Z",
+     "label": "A"
+    },
+    {
+     "time": "2026-06-02T02:21:00Z",
+     "label": "A"
+    },
+    {
+     "time": "2026-06-02T02:24:00Z",
+     "label": "A"
+    },
+    {
+     "time": "2026-06-02T02:27:00Z",
+     "label": "A"
+    },
+    {
+     "time": "2026-06-02T02:30:00Z",
+     "label": "C5"
+    },
+    {
+     "time": "2026-06-02T02:33:00Z",
+     "label": "C6"
+    },
+    {
+     "time": "2026-06-02T02:36:00Z",
+     "label": "C7"
+    }
+   ],
+   "facts": {
+    "away_candles": 5,
+    "ema_at_c6": "4484.0148",
+    "away_clearance_min_pts": "0.03",
+    "c5_cross_pts": "0.01",
+    "c6_break_pts": "0.46"
+   },
+   "explain": [
+    {
+     "candle": "C1",
+     "time": "07:39",
+     "rule": "touches the EMA (low ≤ EMA ≤ high)",
+     "values": "low 4476.12 ≤ EMA 4477.73 ≤ high 4479.49",
+     "ok": true
+    },
+    {
+     "candle": "C2",
+     "time": "07:42",
+     "rule": "touches the EMA (low ≤ EMA ≤ high)",
+     "values": "low 4478.43 ≤ EMA 4479.37 ≤ high 4482.64",
+     "ok": true
+    },
+    {
+     "candle": "away",
+     "time": "07:45",
+     "rule": "entirely above the EMA (low > EMA)",
+     "values": "low 4481.11 > EMA 4480.81",
+     "margin": "0.30",
+     "ok": true
+    },
+    {
+     "candle": "away",
+     "time": "07:48",
+     "rule": "entirely above the EMA (low > EMA)",
+     "values": "low 4483.01 > EMA 4482.47",
+     "margin": "0.54",
+     "ok": true
+    },
+    {
+     "candle": "away",
+     "time": "07:51",
+     "rule": "entirely above the EMA (low > EMA)",
+     "values": "low 4485.21 > EMA 4483.92",
+     "margin": "1.29",
+     "ok": true
+    },
+    {
+     "candle": "away",
+     "time": "07:54",
+     "rule": "entirely above the EMA (low > EMA)",
+     "values": "low 4485.28 > EMA 4484.53",
+     "margin": "0.75",
+     "ok": true
+    },
+    {
+     "candle": "away",
+     "time": "07:57",
+     "rule": "entirely above the EMA (low > EMA)",
+     "values": "low 4484.69 > EMA 4484.66",
+     "margin": "0.03",
+     "ok": true
+    },
+    {
+     "candle": "C5",
+     "time": "08:00",
+     "rule": "body middle back at or below the EMA",
+     "values": "body middle 4484.36 ≤ EMA 4484.37",
+     "margin": "0.01",
+     "ok": true
+    },
+    {
+     "candle": "C6",
+     "time": "08:03",
+     "rule": "closes below C5's low",
+     "values": "close 4483.30 < C5 low 4483.76",
+     "margin": "0.46",
+     "ok": true
+    },
+    {
+     "candle": "C7",
+     "time": "08:06",
+     "rule": "sell at the open",
+     "values": "open 4483.31",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "id": "T010",
+   "signal": "short-20260617T1436",
+   "side": "short",
+   "entry_time": "2026-06-17T14:43:00Z",
+   "exit_time": "2026-06-17T14:48:00Z",
+   "entry": "4354.883927168718050409303953",
+   "exit": "4344.883927168718050409303953",
+   "stop": "4364.883927168718050409303953",
+   "target": "4344.883927168718050409303953",
+   "risk_pts": "10",
+   "result": "win",
+   "gross_pts": "10",
+   "fees_pts": "0.869977",
+   "net_pts": "9.130023",
+   "net_usd": "3.652009",
+   "minutes": 5.0,
+   "marks": [
+    {
+     "time": "2026-06-17T14:18:00Z",
+     "label": "C1"
+    },
+    {
+     "time": "2026-06-17T14:21:00Z",
+     "label": "C2"
+    },
+    {
+     "time": "2026-06-17T14:24:00Z",
+     "label": "A"
+    },
+    {
+     "time": "2026-06-17T14:27:00Z",
+     "label": "A"
+    },
+    {
+     "time": "2026-06-17T14:30:00Z",
+     "label": "A"
+    },
+    {
+     "time": "2026-06-17T14:33:00Z",
+     "label": "A"
+    },
+    {
+     "time": "2026-06-17T14:36:00Z",
+     "label": "C5"
+    },
+    {
+     "time": "2026-06-17T14:39:00Z",
+     "label": "C6"
+    },
+    {
+     "time": "2026-06-17T14:42:00Z",
+     "label": "C7"
+    }
+   ],
+   "facts": {
+    "away_candles": 4,
+    "ema_at_c6": "4354.8839",
+    "away_clearance_min_pts": "1.83",
+    "c5_cross_pts": "0.01",
+    "c6_break_pts": "2.06"
+   },
+   "explain": [
+    {
+     "candle": "C1",
+     "time": "19:48",
+     "rule": "touches the EMA (low ≤ EMA ≤ high)",
+     "values": "low 4342.88 ≤ EMA 4343.71 ≤ high 4344.54",
+     "ok": true
+    },
+    {
+     "candle": "C2",
+     "time": "19:51",
+     "rule": "touches the EMA (low ≤ EMA ≤ high)",
+     "values": "low 4344.39 ≤ EMA 4347.44 ≤ high 4355.66",
+     "ok": true
+    },
+    {
+     "candle": "away",
+     "time": "19:54",
+     "rule": "entirely above the EMA (low > EMA)",
+     "values": "low 4355.05 > EMA 4351.31",
+     "margin": "3.74",
+     "ok": true
+    },
+    {
+     "candle": "away",
+     "time": "19:57",
+     "rule": "entirely above the EMA (low > EMA)",
+     "values": "low 4357.20 > EMA 4355.00",
+     "margin": "2.20",
+     "ok": true
+    },
+    {
+     "candle": "away",
+     "time": "20:00",
+     "rule": "entirely above the EMA (low > EMA)",
+     "values": "low 4360.50 > EMA 4358.04",
+     "margin": "2.46",
+     "ok": true
+    },
+    {
+     "candle": "away",
+     "time": "20:03",
+     "rule": "entirely above the EMA (low > EMA)",
+     "values": "low 4360.79 > EMA 4358.96",
+     "margin": "1.83",
+     "ok": true
+    },
+    {
+     "candle": "C5",
+     "time": "20:06",
+     "rule": "body middle back at or below the EMA",
+     "values": "body middle 4357.10 ≤ EMA 4357.11",
+     "margin": "0.01",
+     "ok": true
+    },
+    {
+     "candle": "C6",
+     "time": "20:09",
+     "rule": "closes below C5's low",
+     "values": "close 4350.44 < C5 low 4352.50",
+     "margin": "2.06",
+     "ok": true
+    },
+    {
+     "candle": "C7",
+     "time": "20:12",
+     "rule": "sell at the open",
+     "values": "open 4350.45",
+     "ok": true
+    }
+   ]
+  }
+ ]
+}

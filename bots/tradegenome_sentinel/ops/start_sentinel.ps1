@@ -16,7 +16,8 @@ New-Item -ItemType Directory -Force $logs | Out-Null
 $viewer = "import sys; sys.path.insert(0, r'$repo'); from bots.tradegenome_sentinel.viewer import server; server.main({0})"
 
 $jobs = @(
-    @{ Name = 'viewer-xau';     Port = 8766; Match = "'--port', '8766']"; Exe = $py;     Args = @('-I', '-c', ('"' + ($viewer -f "['lq-0.5', '--port', '8766']") + '"')) },
+    # only gold's viewer needs MySQL to start (natural gas computes its facts in memory)
+    @{ Name = 'viewer-xau';     Port = 8766; NeedsDb = $true; Match = "'--port', '8766']"; Exe = $py;     Args = @('-I', '-c', ('"' + ($viewer -f "['lq-0.5', '--port', '8766']") + '"')) },
     @{ Name = 'viewer-natgas';  Port = 8768; Match = "'--port', '8768', '--instrument'"; Exe = $py;     Args = @('-I', '-c', ('"' + ($viewer -f "['lq-0.5', '--port', '8768', '--instrument', 'natgas']") + '"')) },
     @{ Name = 'tracker-xau';    Needs = 8766; Match = 'stagea_forward.mjs http://127.0.0.1:8766'; Exe = 'node';
        Args = @('bots/tradegenome_sentinel/research/stagea_forward.mjs', 'http://127.0.0.1:8766', '60') },
@@ -35,6 +36,29 @@ function Log($msg) { Add-Content -Path (Join-Path $logs 'supervisor.log') -Value
 
 # the viewers bind 127.0.0.1; `tailscale serve` (phone access) listens on the same port numbers on the tailnet address
 function Listening($port) { [bool](Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort $port -State Listen -ErrorAction SilentlyContinue) }
+
+# Laragon starts MySQL (port from .env, 3306 on both machines); after a boot that can take minutes, or need Start All.
+$dbPort = 3306
+$dbAlertMinutes = 3
+$dbDownSince = $null
+$dbAlerted = $false
+function DbUp {
+    $tcp = New-Object Net.Sockets.TcpClient
+    try { $tcp.ConnectAsync('127.0.0.1', $dbPort).Wait(2000) -and $tcp.Connected } catch { $false } finally { $tcp.Close() }
+}
+
+function Check-Db {
+    if (DbUp) {
+        if ($script:dbAlerted) { Alert 'MySQL is running again' }
+        $script:dbDownSince, $script:dbAlerted = $null, $false
+        return
+    }
+    if (-not $script:dbDownSince) { $script:dbDownSince = Get-Date; Log 'MySQL not running; gold viewer waits for it' }
+    if (-not $script:dbAlerted -and ((Get-Date) - $script:dbDownSince).TotalMinutes -ge $dbAlertMinutes) {
+        Alert "MySQL NOT RUNNING for $dbAlertMinutes min: the gold viewer is waiting. Open Laragon and press Start All."
+        $script:dbAlerted = $true
+    }
+}
 
 function Answers($port) {
     try { (Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 "http://127.0.0.1:$port/api/meta").StatusCode -eq 200 } catch { $false }
@@ -111,8 +135,10 @@ do {
     foreach ($job in $jobs) {
         if (Running $job) { continue }
         if ($job.Needs -and -not (Answers $job.Needs)) { continue }  # a tracker waits for its viewer
+        if ($job.NeedsDb -and -not (DbUp)) { continue }  # waiting here beats a crash and a new log every 35 s
         Start-Job1 $job
     }
+    try { Check-Db } catch { Log "database check failed: $_" }
     try { Check-Feeds } catch { Log "feed check failed: $_" }
     if ($Once) { break }
     Start-Sleep -Seconds 30

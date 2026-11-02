@@ -17,6 +17,8 @@ POLL_SECONDS gives sub-minute freshness without a streaming client.
 from __future__ import annotations
 
 import json
+import os
+import sys
 import threading
 import time
 import urllib.error
@@ -41,6 +43,7 @@ OVERLAP_MINUTES = 5
 PAGE_MINUTES = 10_000
 MAX_PAGES_PER_POLL = 20
 MAX_BACKOFF_SECONDS = 120
+REFILL_DAYS = 10  # startup looks this far back for holes in the recording
 LIVE_POLL_AGE = timedelta(seconds=30)  # last successful poll at most this old for LIVE
 DISCONNECTED_AFTER = timedelta(seconds=90)  # no successful poll for this long → DISCONNECTED
 STALE_CANDLE_AGE = timedelta(minutes=3)  # newest completed minute closed longer ago than this → not LIVE
@@ -79,6 +82,34 @@ def _row(c: Candle, fetched_at_ms: int) -> dict:
             "v": None if c.volume is None else str(c.volume), "sha": c.content_sha256, "fetched_at_ms": fetched_at_ms}
 
 
+def read_rows(path: Path) -> tuple[list[dict], int]:
+    """The usable rows of one recording file, and how many lines were damaged. A power cut can leave NUL bytes or half
+    a line: NULs are removed, because a good row may have been appended straight after them; what still does not parse
+    is skipped. Raises OSError if the file cannot be read."""
+    rows, bad = [], 0
+    for raw in path.read_bytes().split(b"\n"):
+        line = raw.replace(b"\0", b"").strip()
+        if not line:
+            bad += b"\0" in raw
+            continue
+        try:
+            r = json.loads(line)
+            int(r["t"]), int(r["fetched_at_ms"]), [Decimal(r[x]) for x in "ohlc"]
+            rows.append(r)
+        except (ValueError, KeyError, TypeError, ArithmeticError):
+            bad += 1
+    return rows, bad
+
+
+def _ends_with_newline(path: Path) -> bool:
+    try:
+        with open(path, "rb") as f:
+            f.seek(-1, os.SEEK_END)
+            return f.read(1) == b"\n"
+    except OSError:  # missing or empty
+        return True
+
+
 class LiveCache:
     """Append-only local cache of completed live 1M candles: one JSONL file per UTC day. Lines are never rewritten;
     a later line with different content for the same minute is a revision and loses to the first."""
@@ -86,6 +117,7 @@ class LiveCache:
     def __init__(self, root: Path = LIVE_DIR, pair: str = PAIR) -> None:
         self.root, self.pair = root, pair
         self.available: dict[int, int] = {}  # set by load: per minute, when its canonical observation was fetched
+        self.damaged = 0  # set by load: lines that could not be read
 
     def append(self, candles: list[Candle], fetched_at_ms: int) -> None:
         by_day: dict[str, list[str]] = {}
@@ -94,19 +126,25 @@ class LiveCache:
             by_day.setdefault(day, []).append(json.dumps(_row(c, fetched_at_ms)))
         self.root.mkdir(parents=True, exist_ok=True)
         for day, lines in by_day.items():
-            with open(self.root / f"{day}.jsonl", "a", encoding="utf-8") as f:
-                f.write("\n".join(lines) + "\n")
+            path = self.root / f"{day}.jsonl"
+            start = "" if _ends_with_newline(path) else "\n"  # never glue a row onto a line torn by a power cut
+            with open(path, "a", encoding="utf-8") as f:
+                f.write(start + "\n".join(lines) + "\n")
+                f.flush()
+                os.fsync(f.fileno())
 
     def load(self) -> tuple[dict[int, Candle], set[str]]:
         """Per minute, the canonical candle is the first observation fetched at least SETTLE_SECONDS after the minute
         closed (lines written before the settle rule existed may be premature); if none was, the latest observation.
         Settled observations that differ from it are revisions."""
         lines: dict[int, list[tuple[int, Candle]]] = {}
+        self.damaged = 0
         for p in sorted(self.root.glob("*.jsonl")) if self.root.exists() else []:
-            for line in p.read_text(encoding="utf-8").splitlines():
-                if not line.strip():
-                    continue
-                r = json.loads(line)
+            rows, bad = read_rows(p)
+            if bad:
+                self.damaged += bad
+                print(f"live recording {p.name}: skipped {bad} damaged line(s)", file=sys.stderr, flush=True)
+            for r in rows:
                 c = Candle(self.pair, RESOLUTION, r["t"], Decimal(r["o"]), Decimal(r["h"]), Decimal(r["l"]), Decimal(r["c"]),
                            None if r["v"] is None else Decimal(r["v"]))
                 lines.setdefault(r["t"], []).append((r["fetched_at_ms"], c))
@@ -144,16 +182,57 @@ class LiveFeed:
     # (zones01_stream.recorded, A-1); in memory only, the cache lines already carry it
     available_ms: dict[int, int] = field(default_factory=dict)
     lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+    recorded: set = field(default_factory=set, repr=False)  # every minute in the recording, older than start_ms too
+    refilled: int = 0
 
     def __post_init__(self) -> None:
         if self.cache is not None:
             self.candles, self.revision_shas = self.cache.load()
+            self.recorded = set(self.candles)
             self.revisions = len(self.revision_shas)
             self.candles = {k: v for k, v in self.candles.items() if k >= self.start_ms}
             self.available_ms = {k: v for k, v in self.cache.available.items() if k in self.candles}
 
     def newest_ms(self) -> int | None:
         return max(self.candles) if self.candles else None
+
+    def refill_holes(self) -> int:
+        """Fetch the minutes missing inside the recording, once, before anything is built from the feed. poll() only
+        moves forward from start_ms, but the strategy engines read the files: if the machine was off while the archive
+        moved start_ms past the outage, nothing else would ever fill that hole. A fresh recording is left alone, and a
+        minute CoinDCX has no row for (no trades) stays missing. Failing here costs nothing but the refill."""
+        if not self.recorded:
+            return 0
+        hi = max(max(self.recorded) + MINUTE_MS, self.start_ms)
+        lo = max(min(self.recorded), hi - REFILL_DAYS * 1440 * MINUTE_MS)
+        holes = {t for t in range(lo, hi, MINUTE_MS) if t not in self.recorded}
+        if not holes:
+            return 0
+        wanted, added = len(holes), []
+        cursor, stop = min(holes), max(holes) + MINUTE_MS
+        fetched_ms = int(self.clock().timestamp() * 1000)
+        try:
+            while cursor < stop:
+                page_end = min(stop, cursor + PAGE_MINUTES * MINUTE_MS)
+                r = self.get(datetime.fromtimestamp(cursor / 1000, UTC), datetime.fromtimestamp(page_end / 1000, UTC))
+                fetched_ms = int(self.clock().timestamp() * 1000)
+                if not isinstance(r.payload, dict) or r.payload.get("s") not in ("ok", "no_data"):
+                    raise ValueError(r.error or f"HTTP {r.status}: unexpected response")
+                done, _, _ = parse(r.payload.get("data") or [], self.pair, RESOLUTION, fetched_ms - SETTLE_SECONDS * 1000)
+                for c in done:
+                    if c.open_ms in holes:
+                        holes.discard(c.open_ms)
+                        added.append(c)
+                        if c.open_ms >= self.start_ms:
+                            self.candles[c.open_ms] = c
+                            self.available_ms[c.open_ms] = fetched_ms
+                cursor = page_end
+        except Exception as e:
+            print(f"live recording refill stopped: {type(e).__name__}: {e}"[:300], file=sys.stderr, flush=True)
+        self._store(added, [], fetched_ms)
+        self.refilled = len(added)
+        print(f"live recording {self.pair}: refilled {len(added)} of {wanted} missing minutes", file=sys.stderr, flush=True)
+        return len(added)
 
     def _fail(self, now: datetime, error: str, retry_after: float | None = None) -> None:
         self.failures += 1
@@ -252,7 +331,8 @@ class LiveFeed:
                 "provisional_minutes": len(self.pending), "settle_seconds": SETTLE_SECONDS,
                 "market_window": window, "session_open": window is None,
                 "feed_fresh": fresh_poll and fresh_candle, "revisions": self.revisions, "rejected": self.rejected,
-                "poll_seconds": POLL_SECONDS, "completed_minutes": len(self.candles)}
+                "poll_seconds": POLL_SECONDS, "completed_minutes": len(self.candles), "refilled_minutes": self.refilled,
+                "damaged_lines": self.cache.damaged if self.cache is not None else 0}
 
     def run(self, on_new: Callable[[], None], stop: threading.Event) -> None:
         while not stop.is_set():

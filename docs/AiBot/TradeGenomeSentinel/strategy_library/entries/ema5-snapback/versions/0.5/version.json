@@ -1,0 +1,56 @@
+{
+ "format": "tg-library-version/1",
+ "id": "0.5",
+ "name": "ema5-snapback-0.5",
+ "created": "2026-11-01",
+ "parent": "0.3",
+ "changes": "New rule in the owner's own words, agreed on nine marked charts (28–29 Oct 2026, 39 of 41 decisions): a gap candle (no touch) instead of an away run; return candle by body share; cancel and confirm margins. Replaces the 0.4 / 0.4b candidates (never built).",
+ "rules": "Short (long mirrored), 3M, each candle against its own EMA(5). Watch while candles touch the EMA (low ≤ EMA ≤ high). A candle whose low is more than the minimum gap above the EMA arms a sell; any number of gap candles, the newest is the last gap candle. With no setup waiting, a gap below the EMA arms a buy; while a sell waits, a gap below is a waiting candle. Return candle: the first red candle with at least the body share of its body below the EMA; anything else waits. Cancel while waiting: a candle closes at least the cancel break above the last gap candle's high. Confirm: the next candle closes at least the confirm margin below the return candle's close, else the setup ends (a later candle never counts). Sell 0.40 lots at the open of the candle after the confirm candle. Target 10 / stop 10 points; both in one 1M candle = loss. One trade at a time; signals during an open trade are skipped.",
+ "parameters": {
+  "ema_period": 5,
+  "timeframe": "3M",
+  "min_gap_pts": [
+   "0",
+   "0.25",
+   "0.5",
+   "1"
+  ],
+  "return_body_share": [
+   "0.40",
+   "0.45",
+   "0.50"
+  ],
+  "cancel_break_pts": [
+   "0",
+   "0.25",
+   "0.5"
+  ],
+  "confirm_margin_pts": [
+   "0.25",
+   "0.35",
+   "0.5"
+  ],
+  "primary": {
+   "min_gap_pts": "0",
+   "return_body_share": "0.45",
+   "cancel_break_pts": "0.25",
+   "confirm_margin_pts": "0.35"
+  },
+  "entry": "open of the candle after the confirm candle",
+  "target_stop_pts": [
+   [
+    "10",
+    "10"
+   ]
+  ],
+  "lots": "0.40",
+  "series_builder": "lq-0.5",
+  "exit_resolution": "1M; both levels in one minute = loss"
+ },
+ "spec": "docs/AiBot/TradeGenomeSentinel/47_EMA5_SNAPBACK_SPEC.md §10.14",
+ "code": {
+  "branch": "exp/ema5-snapback",
+  "script": "docs/AiBot/TradeGenomeSentinel/research_ema5_2026-10-30/scripts/ema5_snapback_05.py"
+ },
+ "fingerprint": "63fdb0c1ff06"
+}

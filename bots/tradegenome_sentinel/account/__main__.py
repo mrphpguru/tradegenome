@@ -9,6 +9,7 @@ fills with the journal. READ-ONLY on both sides; writes only a local report unde
 from __future__ import annotations
 
 import json
+import os
 import sys
 from collections import Counter
 from datetime import UTC, datetime, timedelta
@@ -108,7 +109,10 @@ def _read_json(path: Path, default):
 def _write_json(path: Path, obj) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(obj, indent=1), encoding="utf-8")
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(json.dumps(obj, indent=1))
+        f.flush()
+        os.fsync(f.fileno())  # or a power cut can leave the renamed file full of NUL bytes
     tmp.replace(path)
 
 
@@ -220,12 +224,11 @@ def sync_once(state: dict, dry: bool, log=print) -> bool:
 
 def sync_main(argv: list[str]) -> int:
     dry, loop = "--dry-run" in argv, "--loop" in argv
-    state = {} if dry else (json.loads(SYNC_STATE.read_text(encoding="utf-8")) if SYNC_STATE.exists() else {})
+    state = {} if dry else _read_json(SYNC_STATE, {})
 
     def save():
         if not dry:
-            SYNC_STATE.parent.mkdir(parents=True, exist_ok=True)
-            SYNC_STATE.write_text(json.dumps(state, indent=1), encoding="utf-8")
+            _write_json(SYNC_STATE, state)
 
     def log(*a):
         print(datetime.now(UTC).isoformat(timespec="seconds"), *a, flush=True)

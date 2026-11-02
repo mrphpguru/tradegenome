@@ -19,7 +19,9 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
+from bots.tradegenome_sentinel.alerts import ema5, emabuy
 from bots.tradegenome_sentinel.data import native
+from bots.tradegenome_sentinel.live.feed import LIVE_DIR
 
 ROOT = native.STORAGE / "alerts"
 SETUP_TFS = ("1M", "3M", "5M", "15M")
@@ -37,10 +39,11 @@ class Market:
     setup_tfs: tuple[str, ...]  # default setup alerts (owner decision 2026-10-24)
     near: str = "1"  # default "near your stop / target" distance, in price points
     level_near: str = "2"  # default "near a key level" distance, in price points
+    live_dir: Path | None = None  # the live recorder's 1M folder: EMA5 live signals run on this market (gold only)
 
 
 MARKETS = {
-    "xau": Market("xau", "GOLD", "B-XAU_USDT", 8766, 2, native.STORAGE / "stagea_forward", ("5M",), "1.00", "2.00"),
+    "xau": Market("xau", "GOLD", "B-XAU_USDT", 8766, 2, native.STORAGE / "stagea_forward", ("5M",), "1.00", "2.00", LIVE_DIR),
     "natgas": Market("natgas", "NATGAS", "B-NATGAS_USDT", 8768, 3,
                      native.STORAGE / "instruments" / "natgas" / "stagea_forward", ("15M",), "0.005", "0.010"),
 }
@@ -58,7 +61,10 @@ def now_iso() -> str:
 def _write(path: Path, obj) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(obj, indent=1, default=str), encoding="utf-8", newline="\n")
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(obj, indent=1, default=str))
+        f.flush()
+        os.fsync(f.fileno())  # or a power cut can leave the renamed file full of NUL bytes
     os.replace(tmp, path)
 
 
@@ -73,8 +79,10 @@ def default_settings(m: Market) -> dict:
     """trades: alerts on the trader's open journal trades; near: their "near stop / target" distance (price points);
     pnl_loss / pnl_gain: open-P&L alerts in the trade's currency ("" = off); toast / telegram: the push channels;
     snooze_until: no pushes before this UTC time (alerts are still recorded and listed); levels / level_near: price
-    nearing an untouched key level (PDH / PDL, EQ, 4H), within level_near price points."""
-    return {"setup_tfs": list(m.setup_tfs), "sound": True, "session_only": True, "trades": True, "near": m.near,
+    nearing an untouched key level (PDH / PDL, EQ, 4H), within level_near price points; ema5: the EMA5 live signals
+    (alerts/ema5.py), and emabuy: the EMA buy 15M live signals (alerts/emabuy.py), on markets with a live recorder
+    folder only."""
+    return {**({"ema5": dict(ema5.DEFAULTS), "emabuy": dict(emabuy.DEFAULTS)} if m.live_dir else {}),"setup_tfs": list(m.setup_tfs), "sound": True, "session_only": True, "trades": True, "near": m.near,
             "pnl_loss": "", "pnl_gain": "", "toast": True, "telegram": True, "snooze_until": None,
             "levels": True, "level_near": m.level_near}
 
@@ -84,6 +92,12 @@ def load(m: Market, root: Path = ROOT) -> dict:
     d = _read(folder(m, root) / "alerts.json", {})
     s = {**default_settings(m), **(d.get("settings") or {})}
     s["setup_tfs"] = [t for t in s["setup_tfs"] if t in SETUP_TFS]
+    if m.live_dir:
+        s["ema5"] = ema5.settings_of(s.get("ema5"))
+        s["emabuy"] = emabuy.settings_of(s.get("emabuy"))
+    else:
+        s.pop("ema5", None)
+        s.pop("emabuy", None)
     alerts = [{"paused": False, **a} for a in d.get("alerts") or [] if isinstance(a, dict) and a.get("id")]
     return {"settings": s, "alerts": alerts}
 
@@ -203,6 +217,10 @@ def set_settings(m: Market, patch: dict, root: Path = ROOT, now: datetime | None
             s["near"] = _amount(patch["near"], "the near distance")
         if "level_near" in patch:
             s["level_near"] = _amount(patch["level_near"], "the key-level distance")
+        if "ema5" in patch and m.live_dir:
+            s["ema5"] = ema5.clean(patch["ema5"] or {}, s.get("ema5"))
+        if "emabuy" in patch and m.live_dir:
+            s["emabuy"] = emabuy.clean(patch["emabuy"] or {}, s.get("emabuy"))
         for k, what in (("pnl_loss", "the loss alert"), ("pnl_gain", "the gain alert")):
             if k in patch:
                 s[k] = _amount(patch[k], what, allow_blank=True)
@@ -224,9 +242,16 @@ def set_settings(m: Market, patch: dict, root: Path = ROOT, now: datetime | None
 def fired(m: Market, root: Path = ROOT, limit: int | None = None) -> list[dict]:
     p = folder(m, root) / "fired.jsonl"
     try:
-        rows = [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()]
-    except (OSError, ValueError):
+        lines = p.read_text(encoding="utf-8", errors="replace").replace("\0", "").splitlines()
+    except OSError:
         return []
+    rows = []
+    for x in lines:
+        try:
+            if x.strip():
+                rows.append(json.loads(x))
+        except ValueError:  # one line torn by a power cut must not hide the whole history
+            continue
     return rows[-limit:] if limit else rows
 
 
@@ -258,4 +283,17 @@ def view(m: Market, root: Path = ROOT, limit: int = 30) -> dict:
     st = load_state(m, root) or {}
     return {"market": m.key, "label": m.label, **d, "fired": hist[-limit:][::-1], "trades": st.get("trades_watch") or [],
             "trades_checked_utc": st.get("trades_checked_utc"), "trades_error": st.get("trades_error"),
-            "levels_error": st.get("levels_error")}
+            "levels_error": st.get("levels_error"),
+            **({"ema5": ema5_view(st.get("ema5") or {}), "emabuy": emabuy_view(st.get("emabuy") or {})} if m.live_dir else {})}
+
+
+def ema5_view(st: dict) -> dict:
+    trades = st.get("trades") or []
+    return {"status": st.get("status") or {"state": "starting"}, "score": ema5.score(trades), "trades": trades[-15:][::-1],
+            "error": st.get("error")}
+
+
+def emabuy_view(st: dict) -> dict:
+    trades = st.get("trades") or []
+    return {"status": st.get("status") or {"state": "starting"}, "score": emabuy.score(trades),
+            "trades": [{k: v for k, v in t.items() if k != "steps"} for t in trades[-15:][::-1]], "error": st.get("error")}

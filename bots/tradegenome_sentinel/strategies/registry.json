@@ -1,0 +1,258 @@
+{
+ "format": "tg-sentinel-strategies/1",
+ "markets": [
+  {
+   "key": "xau",
+   "label": "Gold",
+   "state": "connected",
+   "note": "CoinDCX XAU-USDT · live recorder running"
+  },
+  {
+   "key": "silver",
+   "label": "Silver",
+   "state": "branch",
+   "note": "built on branch feat/silver, not merged into main yet"
+  },
+  {
+   "key": "natgas",
+   "label": "Natural gas",
+   "state": "connected",
+   "note": "CoinDCX NATGAS-USDT"
+  },
+  {
+   "key": "crude",
+   "label": "Crude oil",
+   "state": "planned",
+   "note": "not added to Sentinel yet"
+  }
+ ],
+ "strategies": [
+  {
+   "id": "ema5-snapback",
+   "name": "EMA5 snap-back",
+   "version": "0.6",
+   "timeframe": "3M",
+   "engine": "ema5",
+   "idea": "Price runs away from the EMA(5) without touching it, then snaps back: trade the return to the EMA once the next candle confirms.",
+   "spec": "docs/AiBot/TradeGenomeSentinel/47_EMA5_SNAPBACK_SPEC.md §10.19",
+   "research": "branch exp/ema5-snapback · research_ema5_2026-10-30/REPORT_FLIP_2026-11-01.md §10–12",
+   "rules": [
+    {
+     "step": "Chart",
+     "text": "3-minute candles with EMA(5). A candle touches the EMA when its high–low range contains it."
+    },
+    {
+     "step": "1 · Watch",
+     "text": "While candles keep touching the EMA, nothing happens."
+    },
+    {
+     "step": "2 · Gap",
+     "text": "A candle whose low is more than 1 point above the EMA arms a sell. Any number of gap candles; the newest is the last gap candle."
+    },
+    {
+     "step": "3 · Return",
+     "text": "The first red candle with at least 45 % of its body below the EMA. Less than 45 %: keep waiting."
+    },
+    {
+     "step": "Cancel",
+     "text": "While waiting, a candle that closes 0.25 or more above the last gap candle's high ends the setup (back to 1)."
+    },
+    {
+     "step": "4 · Confirm",
+     "text": "The very next candle closes at least 0.35 below the return candle's close. If not, the setup ends; a later candle never counts."
+    },
+    {
+     "step": "5 · Entry",
+     "text": "Sell 0.40 lots at the open of the next candle."
+    },
+    {
+     "step": "Stop",
+     "text": "The highest high from the first gap candle to the confirm candle, + 1 point. If that is not above the entry, the setup is void."
+    },
+    {
+     "step": "Target",
+     "text": "The same distance as the stop (1 × risk). Stop and target in the same minute counts as the stop."
+    },
+    {
+     "step": "Manage",
+     "text": "Sells only (buy setups are watched, never traded). One trade at a time. No flip, no early exit."
+    }
+   ],
+   "settings": {
+    "sells": true,
+    "buys": false,
+    "min_gap": "1",
+    "body_pct": "45",
+    "cancel": "0.25",
+    "confirm": "0.35",
+    "stop_mode": "setup",
+    "stop_buffer": "1",
+    "target_mode": "risk",
+    "target_r": "1"
+   },
+   "markets": {
+    "xau": {
+     "status": "live",
+     "since": "2026-11-01",
+     "baseline": "baselines/ema5-snapback_0.6_xau.json"
+    },
+    "silver": {
+     "status": "not tested"
+    },
+    "natgas": {
+     "status": "not tested"
+    },
+    "crude": {
+     "status": "not tested"
+    }
+   },
+   "evidence": [
+    {
+     "period": "Development · 19 Feb – 24 Jun",
+     "result": "+$140 · 286 trades · PF 1.19",
+     "note": "this exit was chosen here (best of several)"
+    },
+    {
+     "period": "Validation · 24 Jun – 17 Aug",
+     "result": "+$21 · 105 trades · PF 1.10",
+     "note": ""
+    },
+    {
+     "period": "Holdout · 17 Aug – 10 Oct",
+     "result": "+$11 · 102 trades · PF 1.05",
+     "note": "the pre-registered target-10 version failed here (−$33)"
+    }
+   ],
+   "verdict": "No confirmed edge yet: positive in every period but small after the development period. The live test decides.",
+   "history": [
+    {
+     "version": "0.1",
+     "date": "2026-10-30",
+     "change": "first EMA5 idea (C5/C6 pair), 41 trades, no edge"
+    },
+    {
+     "version": "0.5",
+     "date": "2026-11-01",
+     "change": "rule agreed on 9 owner charts (39/41 decisions); stop 10 / target 10, both sides; validation FAIL"
+    },
+    {
+     "version": "0.6",
+     "date": "2026-11-01",
+     "change": "sells only · gap 1 · stop setup high + 1 · target 1 × risk (stop study + month-by-month, REPORT_FLIP §10–12)"
+    }
+   ]
+  },
+  {
+   "id": "ema-buy-15m",
+   "name": "EMA buy 15M",
+   "version": "1.0",
+   "timeframe": "15M",
+   "engine": "emabuy",
+   "idea": "The EMA5 sell turned upside down on a slower chart: price drops away below the EMA(34) without touching it, then snaps back; buy once the next candle confirms, skip setups whose stop is too wide for the day's candles, and let winners run on a trailing stop.",
+   "spec": "docs/AiBot/TradeGenomeSentinel/50_EMA_BUY_15M.md",
+   "research": "branch exp/ema5-snapback · research_ema_buy_reverse_2026-11-01/REPORT.md §9–18",
+   "rules": [
+    {
+     "step": "Chart",
+     "text": "15-minute candles with EMA(34). Only complete candles; gold's daily-break candles are left out."
+    },
+    {
+     "step": "1 · Gap",
+     "text": "A candle whose high is more than 1 point below the EMA arms a buy. Any number of gap candles; the newest is the last gap candle."
+    },
+    {
+     "step": "2 · Return",
+     "text": "The first green candle with at least 45 % of its body above the EMA. Less than 45 %: keep waiting."
+    },
+    {
+     "step": "Cancel",
+     "text": "While waiting, a candle that closes 0.25 or more below the last gap candle's low ends the setup."
+    },
+    {
+     "step": "3 · Confirm",
+     "text": "The very next candle closes at least 0.35 above the return candle's close. If not, the setup ends."
+    },
+    {
+     "step": "4 · Entry",
+     "text": "Buy 0.40 lots at the open of the next candle."
+    },
+    {
+     "step": "Stop",
+     "text": "The lowest low from the first gap candle to the confirm candle, − 1 point. If that is not below the entry, the setup is void."
+    },
+    {
+     "step": "Skip",
+     "text": "No trade when that stop is more than 4 × ATR below the entry (ATR = average high − low of the 14 candles up to the confirm candle)."
+    },
+    {
+     "step": "Exit",
+     "text": "At 1 × risk above the entry the stop moves to the entry; then after every 15M candle it moves up to the lowest low of the last 3 candles (never down). Exit when price reaches it."
+    },
+    {
+     "step": "Manage",
+     "text": "Buys only. One trade at a time; a skipped or void setup does not block the next. No early exit, no break-even before 1R."
+    }
+   ],
+   "settings": {
+    "min_gap": "1",
+    "body_pct": "45",
+    "cancel": "0.25",
+    "confirm": "0.35",
+    "stop_buffer": "1",
+    "atr_skip": "4",
+    "trail": true
+   },
+   "markets": {
+    "xau": {
+     "status": "live",
+     "since": "2026-11-02",
+     "baseline": "baselines/ema-buy-15m_1.0_xau.json"
+    },
+    "silver": {
+     "status": "not tested"
+    },
+    "natgas": {
+     "status": "not tested"
+    },
+    "crude": {
+     "status": "not tested"
+    }
+   },
+   "evidence": [
+    {
+     "period": "Gold · 19 Feb – 31 Oct (all data)",
+     "result": "+$284 · 87 trades · 55 % won · worst month −$12",
+     "note": "in-sample: the timeframe, EMA, exit and ATR skip were all chosen on this data"
+    },
+    {
+     "period": "Silver · Feb – Oct (price-scaled)",
+     "result": "+$336 gold-equivalent · 123 trades",
+     "note": "cross-check; also read during the research"
+    },
+    {
+     "period": "Natural gas · Feb – Sep (price-scaled)",
+     "result": "+$98 gold-equivalent · 74 trades",
+     "note": "cross-check; also read during the research"
+    }
+   ],
+   "verdict": "Not proven: every stored month shaped this rule. The live test from 2 Nov 2026 is the first clean evidence.",
+   "history": [
+    {
+     "version": "0.1",
+     "date": "2026-11-01",
+     "change": "buy when an EMA5 sell fails (3M) · small pass, not robust"
+    },
+    {
+     "version": "mirror",
+     "date": "2026-11-01",
+     "change": "the EMA5 sell 0.6 mirrored on 3M: loses; 15M EMA34 the only positive cell of a 24-cell grid"
+    },
+    {
+     "version": "1.0",
+     "date": "2026-11-01",
+     "change": "15M EMA34 · trail after 1R (REPORT §13–14) · skip stop > 4 ATR (§15–17, owner kept it) · no break-even (§18)"
+    }
+   ]
+  }
+ ]
+}

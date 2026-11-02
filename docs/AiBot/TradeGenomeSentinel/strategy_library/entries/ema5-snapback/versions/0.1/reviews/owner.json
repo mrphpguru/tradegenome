@@ -1,0 +1,12 @@
+{
+ "format": "tg-library-reviews/1",
+ "who": "owner",
+ "signals": {
+  "short-20260220T0324": {
+   "verdict": "match",
+   "note": "",
+   "saved": "2026-10-30T16:08:40Z",
+   "run": "b1-e1-tp0_1-sl0_1"
+  }
+ }
+}

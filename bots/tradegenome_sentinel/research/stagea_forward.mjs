@@ -38,7 +38,9 @@ const log = (...a) => console.log(new Date().toISOString(), ...a);
 
 const seen = new Set();
 for (const f of readdirSync(OUT).filter((x) => x.endsWith(".jsonl"))) {
-  for (const line of readFileSync(join(OUT, f), "utf8").split("\n")) if (line.trim()) seen.add(JSON.parse(line).id);
+  for (const line of readFileSync(join(OUT, f), "utf8").split("\n")) if (line.trim()) {
+    try { seen.add(JSON.parse(line).id); } catch { log(`skipped a damaged line in ${f}`); }
+  }
 }
 log(`${VERSION}: ${seen.size} setups already recorded in ${OUT}`);
 

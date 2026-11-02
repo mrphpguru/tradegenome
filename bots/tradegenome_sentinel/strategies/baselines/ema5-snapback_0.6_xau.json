@@ -1,0 +1,4172 @@
+{
+ "format": "tg-sentinel-baseline/1",
+ "strategy": "ema5-snapback",
+ "version": "0.6",
+ "market": "xau",
+ "settings": {
+  "on": true,
+  "sells": true,
+  "buys": false,
+  "heads_up": true,
+  "min_gap": "1",
+  "body_pct": "45",
+  "cancel": "0.25",
+  "confirm": "0.35",
+  "stop": "10",
+  "target": "10",
+  "stop_mode": "setup",
+  "stop_buffer": "1",
+  "target_mode": "risk",
+  "target_r": "1"
+ },
+ "engine": "alerts/ema5.py past (the live engine's code)",
+ "built_utc": "2026-11-01T10:18:57Z",
+ "data": {
+  "file": "storage/bot-backtest/xau_usdt_1m.json",
+  "sha256": "58fa3a120a90eb09",
+  "from_ms": 1771439400000,
+  "to_ms": 1791632640000
+ },
+ "stats": {
+  "trades": 494,
+  "weeks": 33.4,
+  "wins": 269,
+  "losses": 225,
+  "win_pct": 54.45,
+  "net_pts": 414.45,
+  "net_usd": 165.78,
+  "avg_pts": 0.84,
+  "sd_pts": 14.49,
+  "avg_win_pts": 12.4,
+  "avg_loss_pts": -12.99,
+  "pf": 1.14,
+  "worst_dd_usd": 73.64,
+  "worst_streak": 6,
+  "avg_risk_pts": 12.75,
+  "per_week": 14.8
+ },
+ "periods": {
+  "development": {
+   "trades": 287,
+   "weeks": 17.9,
+   "wins": 158,
+   "losses": 129,
+   "win_pct": 55.05,
+   "net_pts": 319.4,
+   "net_usd": 127.76,
+   "avg_pts": 1.11,
+   "sd_pts": 15.8,
+   "avg_win_pts": 13.68,
+   "avg_loss_pts": -14.28,
+   "pf": 1.17,
+   "worst_dd_usd": 73.64,
+   "worst_streak": 6,
+   "avg_risk_pts": 14.04,
+   "per_week": 16.1,
+   "from_ms": 1771439400000,
+   "to_ms": 1782239400000
+  },
+  "validation": {
+   "trades": 105,
+   "weeks": 7.7,
+   "wins": 55,
+   "losses": 50,
+   "win_pct": 52.38,
+   "net_pts": 51.76,
+   "net_usd": 20.7,
+   "avg_pts": 0.49,
+   "sd_pts": 11.38,
+   "avg_win_pts": 10.42,
+   "avg_loss_pts": -10.43,
+   "pf": 1.1,
+   "worst_dd_usd": 52.66,
+   "worst_streak": 5,
+   "avg_risk_pts": 10.46,
+   "per_week": 13.6,
+   "from_ms": 1782239400000,
+   "to_ms": 1786905000000
+  },
+  "holdout": {
+   "trades": 102,
+   "weeks": 7.8,
+   "wins": 56,
+   "losses": 46,
+   "win_pct": 54.9,
+   "net_pts": 43.29,
+   "net_usd": 17.32,
+   "avg_pts": 0.42,
+   "sd_pts": 13.59,
+   "avg_win_pts": 10.76,
+   "avg_loss_pts": -12.16,
+   "pf": 1.08,
+   "worst_dd_usd": 26.74,
+   "worst_streak": 4,
+   "avg_risk_pts": 11.48,
+   "per_week": 13.0,
+   "from_ms": 1786905000000,
+   "to_ms": 1791632640000
+  }
+ },
+ "by_month": {
+  "2026-02": {
+   "trades": 27,
+   "wins": 17,
+   "win_pct": 62.96,
+   "net_usd": -5.62,
+   "avg_pts": -0.52,
+   "pf": 0.93
+  },
+  "2026-03": {
+   "trades": 90,
+   "wins": 50,
+   "win_pct": 55.56,
+   "net_usd": 101.61,
+   "avg_pts": 2.82,
+   "pf": 1.38
+  },
+  "2026-04": {
+   "trades": 71,
+   "wins": 36,
+   "win_pct": 50.7,
+   "net_usd": -9.33,
+   "avg_pts": -0.33,
+   "pf": 0.95
+  },
+  "2026-05": {
+   "trades": 66,
+   "wins": 33,
+   "win_pct": 50.0,
+   "net_usd": -19.04,
+   "avg_pts": -0.72,
+   "pf": 0.88
+  },
+  "2026-06": {
+   "trades": 49,
+   "wins": 34,
+   "win_pct": 69.39,
+   "net_usd": 91.74,
+   "avg_pts": 4.68,
+   "pf": 2.47
+  },
+  "2026-07": {
+   "trades": 59,
+   "wins": 30,
+   "win_pct": 50.85,
+   "net_usd": 14.33,
+   "avg_pts": 0.61,
+   "pf": 1.12
+  },
+  "2026-08": {
+   "trades": 57,
+   "wins": 26,
+   "win_pct": 45.61,
+   "net_usd": -25.83,
+   "avg_pts": -1.13,
+   "pf": 0.83
+  },
+  "2026-09": {
+   "trades": 62,
+   "wins": 38,
+   "win_pct": 61.29,
+   "net_usd": 39.85,
+   "avg_pts": 1.61,
+   "pf": 1.36
+  },
+  "2026-10": {
+   "trades": 13,
+   "wins": 5,
+   "win_pct": 38.46,
+   "net_usd": -21.92,
+   "avg_pts": -4.22,
+   "pf": 0.38
+  }
+ },
+ "by_session": {
+  "Asia": {
+   "trades": 172,
+   "wins": 99,
+   "win_pct": 57.56,
+   "net_usd": 52.01,
+   "avg_pts": 0.76,
+   "pf": 1.14
+  },
+  "London": {
+   "trades": 93,
+   "wins": 39,
+   "win_pct": 41.94,
+   "net_usd": -74.28,
+   "avg_pts": -2.0,
+   "pf": 0.7
+  },
+  "New York": {
+   "trades": 204,
+   "wins": 121,
+   "win_pct": 59.31,
+   "net_usd": 215.88,
+   "avg_pts": 2.65,
+   "pf": 1.46
+  },
+  "other": {
+   "trades": 25,
+   "wins": 10,
+   "win_pct": 40.0,
+   "net_usd": -27.82,
+   "avg_pts": -2.78,
+   "pf": 0.63
+  }
+ },
+ "trades": [
+  {
+   "side": "short",
+   "entry_ms": 1771443000000,
+   "exit_ms": 1771462260000,
+   "status": "win",
+   "net_pts": "16.11",
+   "risk_pts": "17.10"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1771504920000,
+   "exit_ms": 1771506120000,
+   "status": "win",
+   "net_pts": "6.84",
+   "risk_pts": "7.84"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1771509960000,
+   "exit_ms": 1771510440000,
+   "status": "win",
+   "net_pts": "12.00",
+   "risk_pts": "13.00"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1771516260000,
+   "exit_ms": 1771517820000,
+   "status": "win",
+   "net_pts": "10.49",
+   "risk_pts": "11.49"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1771520040000,
+   "exit_ms": 1771522620000,
+   "status": "win",
+   "net_pts": "8.63",
+   "risk_pts": "9.63"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1771535340000,
+   "exit_ms": 1771542480000,
+   "status": "loss",
+   "net_pts": "-7.84",
+   "risk_pts": "6.84"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1771579980000,
+   "exit_ms": 1771582260000,
+   "status": "win",
+   "net_pts": "10.61",
+   "risk_pts": "11.62"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1771599960000,
+   "exit_ms": 1771605180000,
+   "status": "loss",
+   "net_pts": "-48.90",
+   "risk_pts": "47.89"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1771610940000,
+   "exit_ms": 1771612020000,
+   "status": "win",
+   "net_pts": "7.49",
+   "risk_pts": "8.5"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1771805160000,
+   "exit_ms": 1771811040000,
+   "status": "loss",
+   "net_pts": "-24.85",
+   "risk_pts": "23.82"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1771816320000,
+   "exit_ms": 1771829700000,
+   "status": "win",
+   "net_pts": "15.12",
+   "risk_pts": "16.15"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1771845300000,
+   "exit_ms": 1771850700000,
+   "status": "loss",
+   "net_pts": "-10.81",
+   "risk_pts": "9.78"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1771852140000,
+   "exit_ms": 1771853160000,
+   "status": "win",
+   "net_pts": "9.23",
+   "risk_pts": "10.26"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1771865100000,
+   "exit_ms": 1771868100000,
+   "status": "win",
+   "net_pts": "8.59",
+   "risk_pts": "9.63"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1771881300000,
+   "exit_ms": 1771887720000,
+   "status": "loss",
+   "net_pts": "-8.85",
+   "risk_pts": "7.80"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1771889400000,
+   "exit_ms": 1771891260000,
+   "status": "win",
+   "net_pts": "14.09",
+   "risk_pts": "15.14"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1771914240000,
+   "exit_ms": 1771914540000,
+   "status": "win",
+   "net_pts": "6.26",
+   "risk_pts": "7.30"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1771922880000,
+   "exit_ms": 1771929420000,
+   "status": "win",
+   "net_pts": "7.89",
+   "risk_pts": "8.92"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1771945380000,
+   "exit_ms": 1771946460000,
+   "status": "loss",
+   "net_pts": "-19.87",
+   "risk_pts": "18.84"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1771957080000,
+   "exit_ms": 1771958040000,
+   "status": "win",
+   "net_pts": "6.50",
+   "risk_pts": "7.53"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1771966440000,
+   "exit_ms": 1771968720000,
+   "status": "win",
+   "net_pts": "10.21",
+   "risk_pts": "11.24"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1771977960000,
+   "exit_ms": 1771979880000,
+   "status": "loss",
+   "net_pts": "-12.46",
+   "risk_pts": "11.43"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1771980660000,
+   "exit_ms": 1771981380000,
+   "status": "loss",
+   "net_pts": "-13.65",
+   "risk_pts": "12.62"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1772047620000,
+   "exit_ms": 1772048940000,
+   "status": "loss",
+   "net_pts": "-12.09",
+   "risk_pts": "11.05"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1772121960000,
+   "exit_ms": 1772128560000,
+   "status": "win",
+   "net_pts": "13.72",
+   "risk_pts": "14.75"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1772159040000,
+   "exit_ms": 1772186640000,
+   "status": "win",
+   "net_pts": "11.23",
+   "risk_pts": "12.27"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1772199540000,
+   "exit_ms": 1772207880000,
+   "status": "loss",
+   "net_pts": "-29.74",
+   "risk_pts": "28.69"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1772412660000,
+   "exit_ms": 1772412840000,
+   "status": "win",
+   "net_pts": "13.13",
+   "risk_pts": "14.20"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1772473500000,
+   "exit_ms": 1772478240000,
+   "status": "loss",
+   "net_pts": "-17.62",
+   "risk_pts": "16.56"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1772523000000,
+   "exit_ms": 1772523480000,
+   "status": "loss",
+   "net_pts": "-10.06",
+   "risk_pts": "9.00"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1772543160000,
+   "exit_ms": 1772548500000,
+   "status": "win",
+   "net_pts": "54.73",
+   "risk_pts": "55.76"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1772587800000,
+   "exit_ms": 1772588700000,
+   "status": "loss",
+   "net_pts": "-19.50",
+   "risk_pts": "18.47"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1772591400000,
+   "exit_ms": 1772592900000,
+   "status": "win",
+   "net_pts": "14.25",
+   "risk_pts": "15.28"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1772609760000,
+   "exit_ms": 1772611440000,
+   "status": "win",
+   "net_pts": "8.49",
+   "risk_pts": "9.52"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1772614800000,
+   "exit_ms": 1772617140000,
+   "status": "loss",
+   "net_pts": "-17.41",
+   "risk_pts": "16.38"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1772632620000,
+   "exit_ms": 1772635680000,
+   "status": "win",
+   "net_pts": "20.83",
+   "risk_pts": "21.86"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1772639100000,
+   "exit_ms": 1772645040000,
+   "status": "win",
+   "net_pts": "22.20",
+   "risk_pts": "23.23"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1772670780000,
+   "exit_ms": 1772672880000,
+   "status": "loss",
+   "net_pts": "-10.64",
+   "risk_pts": "9.61"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1772680500000,
+   "exit_ms": 1772685840000,
+   "status": "win",
+   "net_pts": "9.40",
+   "risk_pts": "10.44"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1772702820000,
+   "exit_ms": 1772703540000,
+   "status": "win",
+   "net_pts": "10.74",
+   "risk_pts": "11.77"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1772710380000,
+   "exit_ms": 1772712300000,
+   "status": "loss",
+   "net_pts": "-7.59",
+   "risk_pts": "6.56"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1772736840000,
+   "exit_ms": 1772741760000,
+   "status": "loss",
+   "net_pts": "-17.04",
+   "risk_pts": "16.02"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1772742960000,
+   "exit_ms": 1772751600000,
+   "status": "loss",
+   "net_pts": "-18.69",
+   "risk_pts": "17.67"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1772805240000,
+   "exit_ms": 1772805540000,
+   "status": "win",
+   "net_pts": "26.22",
+   "risk_pts": "27.24"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1772814420000,
+   "exit_ms": 1772818560000,
+   "status": "loss",
+   "net_pts": "-15.60",
+   "risk_pts": "14.57"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1772819100000,
+   "exit_ms": 1772822340000,
+   "status": "loss",
+   "net_pts": "-16.53",
+   "risk_pts": "15.50"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1772825400000,
+   "exit_ms": 1772829300000,
+   "status": "win",
+   "net_pts": "11.00",
+   "risk_pts": "12.03"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773017280000,
+   "exit_ms": 1773018060000,
+   "status": "win",
+   "net_pts": "21.64",
+   "risk_pts": "22.65"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773044100000,
+   "exit_ms": 1773045120000,
+   "status": "win",
+   "net_pts": "9.74",
+   "risk_pts": "10.76"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773049500000,
+   "exit_ms": 1773063780000,
+   "status": "win",
+   "net_pts": "27.23",
+   "risk_pts": "28.25"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773073080000,
+   "exit_ms": 1773074520000,
+   "status": "loss",
+   "net_pts": "-14.44",
+   "risk_pts": "13.42"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773079560000,
+   "exit_ms": 1773080220000,
+   "status": "loss",
+   "net_pts": "-6.19",
+   "risk_pts": "5.17"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773085140000,
+   "exit_ms": 1773086760000,
+   "status": "loss",
+   "net_pts": "-18.73",
+   "risk_pts": "17.7"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773198720000,
+   "exit_ms": 1773199800000,
+   "status": "win",
+   "net_pts": "7.26",
+   "risk_pts": "8.30"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773249480000,
+   "exit_ms": 1773250440000,
+   "status": "win",
+   "net_pts": "5.67",
+   "risk_pts": "6.7"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773255060000,
+   "exit_ms": 1773255360000,
+   "status": "win",
+   "net_pts": "2.20",
+   "risk_pts": "3.23"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773303840000,
+   "exit_ms": 1773309720000,
+   "status": "loss",
+   "net_pts": "-12.24",
+   "risk_pts": "11.20"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773321660000,
+   "exit_ms": 1773322980000,
+   "status": "win",
+   "net_pts": "13.73",
+   "risk_pts": "14.76"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773334620000,
+   "exit_ms": 1773337260000,
+   "status": "win",
+   "net_pts": "13.08",
+   "risk_pts": "14.10"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773355140000,
+   "exit_ms": 1773356340000,
+   "status": "loss",
+   "net_pts": "-9.15",
+   "risk_pts": "8.13"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773388260000,
+   "exit_ms": 1773388860000,
+   "status": "win",
+   "net_pts": "5.71",
+   "risk_pts": "6.73"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773393660000,
+   "exit_ms": 1773399180000,
+   "status": "loss",
+   "net_pts": "-9.80",
+   "risk_pts": "8.78"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773400320000,
+   "exit_ms": 1773402960000,
+   "status": "loss",
+   "net_pts": "-12.67",
+   "risk_pts": "11.65"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773410400000,
+   "exit_ms": 1773411420000,
+   "status": "win",
+   "net_pts": "14.00",
+   "risk_pts": "15.02"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773415620000,
+   "exit_ms": 1773416580000,
+   "status": "win",
+   "net_pts": "10.65",
+   "risk_pts": "11.66"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773661860000,
+   "exit_ms": 1773662340000,
+   "status": "win",
+   "net_pts": "13.63",
+   "risk_pts": "14.63"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773678240000,
+   "exit_ms": 1773678420000,
+   "status": "win",
+   "net_pts": "8.72",
+   "risk_pts": "9.72"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773704880000,
+   "exit_ms": 1773705360000,
+   "status": "loss",
+   "net_pts": "-9.15",
+   "risk_pts": "8.15"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773718920000,
+   "exit_ms": 1773721740000,
+   "status": "loss",
+   "net_pts": "-6.98",
+   "risk_pts": "5.97"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773723960000,
+   "exit_ms": 1773724560000,
+   "status": "loss",
+   "net_pts": "-8.96",
+   "risk_pts": "7.95"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773755640000,
+   "exit_ms": 1773761760000,
+   "status": "win",
+   "net_pts": "19.90",
+   "risk_pts": "20.9"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773774180000,
+   "exit_ms": 1773787500000,
+   "status": "win",
+   "net_pts": "5.45",
+   "risk_pts": "6.45"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773833400000,
+   "exit_ms": 1773835260000,
+   "status": "win",
+   "net_pts": "24.96",
+   "risk_pts": "25.95"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773843480000,
+   "exit_ms": 1773854640000,
+   "status": "loss",
+   "net_pts": "-22.16",
+   "risk_pts": "21.18"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773905040000,
+   "exit_ms": 1773906240000,
+   "status": "win",
+   "net_pts": "17.00",
+   "risk_pts": "17.95"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773937080000,
+   "exit_ms": 1773940200000,
+   "status": "win",
+   "net_pts": "23.62",
+   "risk_pts": "24.54"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773959580000,
+   "exit_ms": 1773960240000,
+   "status": "win",
+   "net_pts": "16.78",
+   "risk_pts": "17.71"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773968400000,
+   "exit_ms": 1773968400000,
+   "status": "loss",
+   "net_pts": "-13.39",
+   "risk_pts": "12.46"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1773978660000,
+   "exit_ms": 1773984660000,
+   "status": "win",
+   "net_pts": "14.40",
+   "risk_pts": "15.34"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774003860000,
+   "exit_ms": 1774006860000,
+   "status": "loss",
+   "net_pts": "-19.64",
+   "risk_pts": "18.71"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774024380000,
+   "exit_ms": 1774030920000,
+   "status": "win",
+   "net_pts": "35.35",
+   "risk_pts": "36.26"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774230660000,
+   "exit_ms": 1774234380000,
+   "status": "win",
+   "net_pts": "44.78",
+   "risk_pts": "45.66"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774279080000,
+   "exit_ms": 1774281120000,
+   "status": "win",
+   "net_pts": "46.39",
+   "risk_pts": "47.27"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774292580000,
+   "exit_ms": 1774293060000,
+   "status": "win",
+   "net_pts": "21.41",
+   "risk_pts": "22.30"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774298160000,
+   "exit_ms": 1774299000000,
+   "status": "loss",
+   "net_pts": "-17.22",
+   "risk_pts": "16.34"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774316700000,
+   "exit_ms": 1774319760000,
+   "status": "loss",
+   "net_pts": "-49.74",
+   "risk_pts": "48.87"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774332000000,
+   "exit_ms": 1774332600000,
+   "status": "loss",
+   "net_pts": "-26.12",
+   "risk_pts": "25.25"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774337220000,
+   "exit_ms": 1774338720000,
+   "status": "loss",
+   "net_pts": "-19.58",
+   "risk_pts": "18.70"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774339560000,
+   "exit_ms": 1774349700000,
+   "status": "loss",
+   "net_pts": "-23.24",
+   "risk_pts": "22.35"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774350360000,
+   "exit_ms": 1774358940000,
+   "status": "win",
+   "net_pts": "41.11",
+   "risk_pts": "41.99"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774368000000,
+   "exit_ms": 1774372080000,
+   "status": "win",
+   "net_pts": "19.34",
+   "risk_pts": "20.22"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774391400000,
+   "exit_ms": 1774394160000,
+   "status": "loss",
+   "net_pts": "-19.44",
+   "risk_pts": "18.54"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774400580000,
+   "exit_ms": 1774400880000,
+   "status": "loss",
+   "net_pts": "-16.33",
+   "risk_pts": "15.42"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774404540000,
+   "exit_ms": 1774408560000,
+   "status": "win",
+   "net_pts": "15.17",
+   "risk_pts": "16.09"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774424160000,
+   "exit_ms": 1774425660000,
+   "status": "win",
+   "net_pts": "12.25",
+   "risk_pts": "13.16"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774446300000,
+   "exit_ms": 1774446660000,
+   "status": "win",
+   "net_pts": "16.23",
+   "risk_pts": "17.14"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774453500000,
+   "exit_ms": 1774454220000,
+   "status": "loss",
+   "net_pts": "-10.40",
+   "risk_pts": "9.49"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774511640000,
+   "exit_ms": 1774512840000,
+   "status": "win",
+   "net_pts": "10.04",
+   "risk_pts": "10.93"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774521900000,
+   "exit_ms": 1774522860000,
+   "status": "loss",
+   "net_pts": "-20.71",
+   "risk_pts": "19.82"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774533960000,
+   "exit_ms": 1774534920000,
+   "status": "loss",
+   "net_pts": "-16.31",
+   "risk_pts": "15.42"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774545840000,
+   "exit_ms": 1774549200000,
+   "status": "win",
+   "net_pts": "13.47",
+   "risk_pts": "14.35"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774558260000,
+   "exit_ms": 1774576800000,
+   "status": "loss",
+   "net_pts": "-27.22",
+   "risk_pts": "26.34"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774578240000,
+   "exit_ms": 1774579620000,
+   "status": "loss",
+   "net_pts": "-14.70",
+   "risk_pts": "13.81"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774591020000,
+   "exit_ms": 1774598520000,
+   "status": "win",
+   "net_pts": "15.64",
+   "risk_pts": "16.53"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774616580000,
+   "exit_ms": 1774617000000,
+   "status": "win",
+   "net_pts": "9.33",
+   "risk_pts": "10.22"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774626120000,
+   "exit_ms": 1774629600000,
+   "status": "win",
+   "net_pts": "24.21",
+   "risk_pts": "25.11"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774640520000,
+   "exit_ms": 1774821600000,
+   "status": "win",
+   "net_pts": "17.85",
+   "risk_pts": "18.75"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774824300000,
+   "exit_ms": 1774825560000,
+   "status": "win",
+   "net_pts": "19.19",
+   "risk_pts": "20.09"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774854000000,
+   "exit_ms": 1774870920000,
+   "status": "loss",
+   "net_pts": "-20.06",
+   "risk_pts": "19.15"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774872180000,
+   "exit_ms": 1774880460000,
+   "status": "win",
+   "net_pts": "32.73",
+   "risk_pts": "33.64"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774886580000,
+   "exit_ms": 1774890780000,
+   "status": "win",
+   "net_pts": "14.47",
+   "risk_pts": "15.38"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774901520000,
+   "exit_ms": 1774906980000,
+   "status": "loss",
+   "net_pts": "-12.94",
+   "risk_pts": "12.04"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774908900000,
+   "exit_ms": 1774915320000,
+   "status": "loss",
+   "net_pts": "-18.12",
+   "risk_pts": "17.22"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774922760000,
+   "exit_ms": 1774927440000,
+   "status": "win",
+   "net_pts": "28.11",
+   "risk_pts": "29.03"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774936800000,
+   "exit_ms": 1774937940000,
+   "status": "win",
+   "net_pts": "12.07",
+   "risk_pts": "12.98"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774958220000,
+   "exit_ms": 1774958820000,
+   "status": "loss",
+   "net_pts": "-14.02",
+   "risk_pts": "13.10"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774961280000,
+   "exit_ms": 1774965000000,
+   "status": "loss",
+   "net_pts": "-21.14",
+   "risk_pts": "20.22"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1774987920000,
+   "exit_ms": 1774988820000,
+   "status": "win",
+   "net_pts": "8.30",
+   "risk_pts": "9.23"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1775003940000,
+   "exit_ms": 1775007600000,
+   "status": "win",
+   "net_pts": "18.15",
+   "risk_pts": "19.09"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1775023020000,
+   "exit_ms": 1775024640000,
+   "status": "loss",
+   "net_pts": "-14.80",
+   "risk_pts": "13.86"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1775027340000,
+   "exit_ms": 1775028780000,
+   "status": "loss",
+   "net_pts": "-15.94",
+   "risk_pts": "15"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1775063880000,
+   "exit_ms": 1775066220000,
+   "status": "win",
+   "net_pts": "8.91",
+   "risk_pts": "9.87"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1775073060000,
+   "exit_ms": 1775082900000,
+   "status": "loss",
+   "net_pts": "-18.49",
+   "risk_pts": "17.54"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1775095560000,
+   "exit_ms": 1775097120000,
+   "status": "win",
+   "net_pts": "18.09",
+   "risk_pts": "19.03"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1775101140000,
+   "exit_ms": 1775102760000,
+   "status": "win",
+   "net_pts": "13.80",
+   "risk_pts": "14.74"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1775106720000,
+   "exit_ms": 1775107560000,
+   "status": "loss",
+   "net_pts": "-9.20",
+   "risk_pts": "8.27"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1775117340000,
+   "exit_ms": 1775120280000,
+   "status": "win",
+   "net_pts": "14.36",
+   "risk_pts": "15.28"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1775134080000,
+   "exit_ms": 1775134800000,
+   "status": "win",
+   "net_pts": "14.51",
+   "risk_pts": "15.43"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1775157660000,
+   "exit_ms": 1775166240000,
+   "status": "loss",
+   "net_pts": "-13.64",
+   "risk_pts": "12.71"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1775169180000,
+   "exit_ms": 1775196000000,
+   "status": "loss",
+   "net_pts": "-6.26",
+   "risk_pts": "5.33"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1775442960000,
+   "exit_ms": 1775452200000,
+   "status": "loss",
+   "net_pts": "-26.95",
+   "risk_pts": "26.02"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1775453400000,
+   "exit_ms": 1775455140000,
+   "status": "win",
+   "net_pts": "11.58",
+   "risk_pts": "12.51"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1775563560000,
+   "exit_ms": 1775564460000,
+   "status": "loss",
+   "net_pts": "-9.24",
+   "risk_pts": "8.31"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1775600460000,
+   "exit_ms": 1775601120000,
+   "status": "loss",
+   "net_pts": "-23.35",
+   "risk_pts": "22.40"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1775604960000,
+   "exit_ms": 1775606280000,
+   "status": "loss",
+   "net_pts": "-21.66",
+   "risk_pts": "20.70"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1775607660000,
+   "exit_ms": 1775611200000,
+   "status": "win",
+   "net_pts": "27.13",
+   "risk_pts": "28.09"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1775614680000,
+   "exit_ms": 1775616960000,
+   "status": "win",
+   "net_pts": "9.20",
+   "risk_pts": "10.16"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1775623860000,
+   "exit_ms": 1775624820000,
+   "status": "loss",
+   "net_pts": "-7.73",
+   "risk_pts": "6.77"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1775648340000,
+   "exit_ms": 1775649180000,
+   "status": "loss",
+   "net_pts": "-18.39",
+   "risk_pts": "17.43"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1775658240000,
+   "exit_ms": 1775658660000,
+   "status": "win",
+   "net_pts": "15.42",
+   "risk_pts": "16.37"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1775668140000,
+   "exit_ms": 1775668980000,
+   "status": "win",
+   "net_pts": "8.64",
+   "risk_pts": "9.59"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1775686500000,
+   "exit_ms": 1775725920000,
+   "status": "loss",
+   "net_pts": "-21.88",
+   "risk_pts": "20.94"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1775741580000,
+   "exit_ms": 1775741700000,
+   "status": "loss",
+   "net_pts": "-8.91",
+   "risk_pts": "7.96"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1775742840000,
+   "exit_ms": 1775745360000,
+   "status": "win",
+   "net_pts": "12.31",
+   "risk_pts": "13.26"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1775762460000,
+   "exit_ms": 1775767320000,
+   "status": "win",
+   "net_pts": "9.36",
+   "risk_pts": "10.31"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1775832300000,
+   "exit_ms": 1775835360000,
+   "status": "win",
+   "net_pts": "15.28",
+   "risk_pts": "16.23"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1776049740000,
+   "exit_ms": 1776051660000,
+   "status": "loss",
+   "net_pts": "-10.35",
+   "risk_pts": "9.41"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1776083040000,
+   "exit_ms": 1776084540000,
+   "status": "loss",
+   "net_pts": "-13.61",
+   "risk_pts": "12.67"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1776087720000,
+   "exit_ms": 1776088140000,
+   "status": "loss",
+   "net_pts": "-13.74",
+   "risk_pts": "12.79"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1776099600000,
+   "exit_ms": 1776101160000,
+   "status": "loss",
+   "net_pts": "-15.47",
+   "risk_pts": "14.52"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1776102660000,
+   "exit_ms": 1776117600000,
+   "status": "loss",
+   "net_pts": "-14.59",
+   "risk_pts": "13.64"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1776122460000,
+   "exit_ms": 1776126960000,
+   "status": "loss",
+   "net_pts": "-10.51",
+   "risk_pts": "9.56"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1776136140000,
+   "exit_ms": 1776144900000,
+   "status": "win",
+   "net_pts": "7.52",
+   "risk_pts": "8.47"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1776151440000,
+   "exit_ms": 1776173820000,
+   "status": "loss",
+   "net_pts": "-22.95",
+   "risk_pts": "21.99"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1776177900000,
+   "exit_ms": 1776186300000,
+   "status": "loss",
+   "net_pts": "-21.73",
+   "risk_pts": "20.77"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1776299040000,
+   "exit_ms": 1776300000000,
+   "status": "loss",
+   "net_pts": "-8.29",
+   "risk_pts": "7.32"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1776301380000,
+   "exit_ms": 1776302280000,
+   "status": "win",
+   "net_pts": "5.16",
+   "risk_pts": "6.13"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1776306600000,
+   "exit_ms": 1776308820000,
+   "status": "loss",
+   "net_pts": "-8.06",
+   "risk_pts": "7.10"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1776317220000,
+   "exit_ms": 1776319140000,
+   "status": "win",
+   "net_pts": "7.25",
+   "risk_pts": "8.22"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1776435120000,
+   "exit_ms": 1776456300000,
+   "status": "win",
+   "net_pts": "17.49",
+   "risk_pts": "18.46"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1776670380000,
+   "exit_ms": 1776685980000,
+   "status": "loss",
+   "net_pts": "-12.61",
+   "risk_pts": "11.65"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1776731400000,
+   "exit_ms": 1776736500000,
+   "status": "win",
+   "net_pts": "10.06",
+   "risk_pts": "11.02"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1776750840000,
+   "exit_ms": 1776751320000,
+   "status": "win",
+   "net_pts": "8.65",
+   "risk_pts": "9.61"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1776769920000,
+   "exit_ms": 1776771600000,
+   "status": "loss",
+   "net_pts": "-10.21",
+   "risk_pts": "9.25"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1776785400000,
+   "exit_ms": 1776788040000,
+   "status": "win",
+   "net_pts": "12.31",
+   "risk_pts": "13.26"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1776800340000,
+   "exit_ms": 1776800520000,
+   "status": "win",
+   "net_pts": "15.36",
+   "risk_pts": "16.30"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1776810060000,
+   "exit_ms": 1776813180000,
+   "status": "loss",
+   "net_pts": "-12.61",
+   "risk_pts": "11.66"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1776866760000,
+   "exit_ms": 1776875400000,
+   "status": "win",
+   "net_pts": "16.60",
+   "risk_pts": "17.55"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1776885120000,
+   "exit_ms": 1776898860000,
+   "status": "win",
+   "net_pts": "11.32",
+   "risk_pts": "12.27"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1776906720000,
+   "exit_ms": 1776909660000,
+   "status": "win",
+   "net_pts": "14.80",
+   "risk_pts": "15.75"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1776958380000,
+   "exit_ms": 1776959100000,
+   "status": "win",
+   "net_pts": "8.23",
+   "risk_pts": "9.18"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1776963960000,
+   "exit_ms": 1776964200000,
+   "status": "win",
+   "net_pts": "13.45",
+   "risk_pts": "14.39"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1776969900000,
+   "exit_ms": 1776970860000,
+   "status": "win",
+   "net_pts": "10.50",
+   "risk_pts": "11.44"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1776988620000,
+   "exit_ms": 1776990240000,
+   "status": "loss",
+   "net_pts": "-7.93",
+   "risk_pts": "6.99"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1776993840000,
+   "exit_ms": 1776994320000,
+   "status": "win",
+   "net_pts": "8.80",
+   "risk_pts": "9.74"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1777046940000,
+   "exit_ms": 1777061460000,
+   "status": "win",
+   "net_pts": "11.87",
+   "risk_pts": "12.81"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1777255740000,
+   "exit_ms": 1777256280000,
+   "status": "loss",
+   "net_pts": "-9.47",
+   "risk_pts": "8.53"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1777259520000,
+   "exit_ms": 1777261140000,
+   "status": "loss",
+   "net_pts": "-7.32",
+   "risk_pts": "6.38"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1777313160000,
+   "exit_ms": 1777326780000,
+   "status": "loss",
+   "net_pts": "-6.87",
+   "risk_pts": "5.93"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1777366260000,
+   "exit_ms": 1777368300000,
+   "status": "win",
+   "net_pts": "9.59",
+   "risk_pts": "10.51"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1777381560000,
+   "exit_ms": 1777386960000,
+   "status": "win",
+   "net_pts": "16.81",
+   "risk_pts": "17.73"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1777389840000,
+   "exit_ms": 1777391340000,
+   "status": "loss",
+   "net_pts": "-14.14",
+   "risk_pts": "13.22"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1777399020000,
+   "exit_ms": 1777419540000,
+   "status": "win",
+   "net_pts": "6.57",
+   "risk_pts": "7.49"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1777455000000,
+   "exit_ms": 1777467060000,
+   "status": "win",
+   "net_pts": "14.19",
+   "risk_pts": "15.1"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1777480560000,
+   "exit_ms": 1777485600000,
+   "status": "win",
+   "net_pts": "11.29",
+   "risk_pts": "12.2"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1777491000000,
+   "exit_ms": 1777493220000,
+   "status": "loss",
+   "net_pts": "-10.26",
+   "risk_pts": "9.35"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1777510980000,
+   "exit_ms": 1777512480000,
+   "status": "loss",
+   "net_pts": "-7.41",
+   "risk_pts": "6.5"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1777533660000,
+   "exit_ms": 1777535040000,
+   "status": "loss",
+   "net_pts": "-11.62",
+   "risk_pts": "10.70"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1777639320000,
+   "exit_ms": 1777643100000,
+   "status": "loss",
+   "net_pts": "-17.62",
+   "risk_pts": "16.70"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1777645980000,
+   "exit_ms": 1777647900000,
+   "status": "win",
+   "net_pts": "17.20",
+   "risk_pts": "18.13"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1777847040000,
+   "exit_ms": 1777854120000,
+   "status": "win",
+   "net_pts": "10.79",
+   "risk_pts": "11.71"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1777865940000,
+   "exit_ms": 1777866360000,
+   "status": "loss",
+   "net_pts": "-9.48",
+   "risk_pts": "8.56"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1777872780000,
+   "exit_ms": 1777881900000,
+   "status": "win",
+   "net_pts": "18.04",
+   "risk_pts": "18.96"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1777898160000,
+   "exit_ms": 1777904520000,
+   "status": "loss",
+   "net_pts": "-18.12",
+   "risk_pts": "17.21"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1777958460000,
+   "exit_ms": 1777959240000,
+   "status": "loss",
+   "net_pts": "-10.41",
+   "risk_pts": "9.5"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1777966200000,
+   "exit_ms": 1777966560000,
+   "status": "loss",
+   "net_pts": "-8.59",
+   "risk_pts": "7.68"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1777985100000,
+   "exit_ms": 1777986240000,
+   "status": "loss",
+   "net_pts": "-9.21",
+   "risk_pts": "8.30"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1778096520000,
+   "exit_ms": 1778099520000,
+   "status": "win",
+   "net_pts": "3.95",
+   "risk_pts": "4.89"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1778119920000,
+   "exit_ms": 1778127300000,
+   "status": "win",
+   "net_pts": "12.52",
+   "risk_pts": "13.46"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1778138640000,
+   "exit_ms": 1778141160000,
+   "status": "loss",
+   "net_pts": "-12.30",
+   "risk_pts": "11.35"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1778161680000,
+   "exit_ms": 1778163900000,
+   "status": "loss",
+   "net_pts": "-18.73",
+   "risk_pts": "17.78"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1778185080000,
+   "exit_ms": 1778186220000,
+   "status": "win",
+   "net_pts": "8.32",
+   "risk_pts": "9.26"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1778193360000,
+   "exit_ms": 1778197080000,
+   "status": "loss",
+   "net_pts": "-10.82",
+   "risk_pts": "9.88"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1778199660000,
+   "exit_ms": 1778202060000,
+   "status": "loss",
+   "net_pts": "-14.92",
+   "risk_pts": "13.98"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1778203800000,
+   "exit_ms": 1778204280000,
+   "status": "win",
+   "net_pts": "5.92",
+   "risk_pts": "6.86"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1778206680000,
+   "exit_ms": 1778207880000,
+   "status": "win",
+   "net_pts": "10.32",
+   "risk_pts": "11.26"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1778212260000,
+   "exit_ms": 1778215380000,
+   "status": "win",
+   "net_pts": "9.33",
+   "risk_pts": "10.27"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1778461020000,
+   "exit_ms": 1778461500000,
+   "status": "loss",
+   "net_pts": "-21.12",
+   "risk_pts": "20.18"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1778463360000,
+   "exit_ms": 1778464500000,
+   "status": "win",
+   "net_pts": "10.31",
+   "risk_pts": "11.25"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1778470740000,
+   "exit_ms": 1778472180000,
+   "status": "win",
+   "net_pts": "8.03",
+   "risk_pts": "8.97"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1778483520000,
+   "exit_ms": 1778485620000,
+   "status": "win",
+   "net_pts": "5.36",
+   "risk_pts": "6.30"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1778522220000,
+   "exit_ms": 1778522580000,
+   "status": "loss",
+   "net_pts": "-4.66",
+   "risk_pts": "3.71"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1778523840000,
+   "exit_ms": 1778524560000,
+   "status": "loss",
+   "net_pts": "-8.18",
+   "risk_pts": "7.23"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1778591340000,
+   "exit_ms": 1778594340000,
+   "status": "win",
+   "net_pts": "17.05",
+   "risk_pts": "17.99"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1778644440000,
+   "exit_ms": 1778652240000,
+   "status": "loss",
+   "net_pts": "-9.84",
+   "risk_pts": "8.9"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1778673420000,
+   "exit_ms": 1778674560000,
+   "status": "win",
+   "net_pts": "6.51",
+   "risk_pts": "7.45"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1778729940000,
+   "exit_ms": 1778732700000,
+   "status": "loss",
+   "net_pts": "-13.45",
+   "risk_pts": "12.51"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1778742900000,
+   "exit_ms": 1778743620000,
+   "status": "loss",
+   "net_pts": "-8.77",
+   "risk_pts": "7.83"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1778745060000,
+   "exit_ms": 1778766060000,
+   "status": "win",
+   "net_pts": "20.45",
+   "risk_pts": "21.39"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1778769360000,
+   "exit_ms": 1778774820000,
+   "status": "win",
+   "net_pts": "10.98",
+   "risk_pts": "11.92"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1778819040000,
+   "exit_ms": 1778821320000,
+   "status": "win",
+   "net_pts": "10.10",
+   "risk_pts": "11.02"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1778841000000,
+   "exit_ms": 1778842260000,
+   "status": "loss",
+   "net_pts": "-12.25",
+   "risk_pts": "11.34"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1778852160000,
+   "exit_ms": 1778852640000,
+   "status": "win",
+   "net_pts": "17.63",
+   "risk_pts": "18.54"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1778858100000,
+   "exit_ms": 1778860320000,
+   "status": "win",
+   "net_pts": "12.84",
+   "risk_pts": "13.75"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1778864220000,
+   "exit_ms": 1778864460000,
+   "status": "loss",
+   "net_pts": "-6.80",
+   "risk_pts": "5.89"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1779078420000,
+   "exit_ms": 1779082020000,
+   "status": "loss",
+   "net_pts": "-14.10",
+   "risk_pts": "13.19"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1779088500000,
+   "exit_ms": 1779089340000,
+   "status": "loss",
+   "net_pts": "-7.96",
+   "risk_pts": "7.05"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1779090480000,
+   "exit_ms": 1779100380000,
+   "status": "win",
+   "net_pts": "11.73",
+   "risk_pts": "12.64"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1779113160000,
+   "exit_ms": 1779115200000,
+   "status": "win",
+   "net_pts": "21.58",
+   "risk_pts": "22.49"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1779125760000,
+   "exit_ms": 1779128700000,
+   "status": "win",
+   "net_pts": "8.77",
+   "risk_pts": "9.68"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1779155820000,
+   "exit_ms": 1779156900000,
+   "status": "win",
+   "net_pts": "8.94",
+   "risk_pts": "9.85"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1779178140000,
+   "exit_ms": 1779187380000,
+   "status": "win",
+   "net_pts": "12.79",
+   "risk_pts": "13.70"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1779207120000,
+   "exit_ms": 1779208260000,
+   "status": "loss",
+   "net_pts": "-12.88",
+   "risk_pts": "11.98"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1779238620000,
+   "exit_ms": 1779238980000,
+   "status": "win",
+   "net_pts": "7.81",
+   "risk_pts": "8.71"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1779256080000,
+   "exit_ms": 1779260460000,
+   "status": "loss",
+   "net_pts": "-13.59",
+   "risk_pts": "12.69"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1779266700000,
+   "exit_ms": 1779270900000,
+   "status": "loss",
+   "net_pts": "-11.12",
+   "risk_pts": "10.22"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1779274260000,
+   "exit_ms": 1779276360000,
+   "status": "loss",
+   "net_pts": "-8.20",
+   "risk_pts": "7.30"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1779338340000,
+   "exit_ms": 1779340620000,
+   "status": "win",
+   "net_pts": "4.80",
+   "risk_pts": "5.71"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1779372540000,
+   "exit_ms": 1779382800000,
+   "status": "loss",
+   "net_pts": "-18.08",
+   "risk_pts": "17.18"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1779386760000,
+   "exit_ms": 1779389700000,
+   "status": "win",
+   "net_pts": "14.73",
+   "risk_pts": "15.64"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1779429600000,
+   "exit_ms": 1779443760000,
+   "status": "loss",
+   "net_pts": "-23.69",
+   "risk_pts": "22.78"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1779445260000,
+   "exit_ms": 1779445920000,
+   "status": "win",
+   "net_pts": "6.43",
+   "risk_pts": "7.34"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1779464880000,
+   "exit_ms": 1779467100000,
+   "status": "loss",
+   "net_pts": "-6.69",
+   "risk_pts": "5.79"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1779468120000,
+   "exit_ms": 1779471000000,
+   "status": "loss",
+   "net_pts": "-9.31",
+   "risk_pts": "8.4"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1779666660000,
+   "exit_ms": 1779667080000,
+   "status": "win",
+   "net_pts": "4.95",
+   "risk_pts": "5.86"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1779693660000,
+   "exit_ms": 1779702480000,
+   "status": "loss",
+   "net_pts": "-12.63",
+   "risk_pts": "11.72"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1779751620000,
+   "exit_ms": 1779752100000,
+   "status": "win",
+   "net_pts": "10.75",
+   "risk_pts": "11.66"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1779839820000,
+   "exit_ms": 1779846240000,
+   "status": "win",
+   "net_pts": "7.98",
+   "risk_pts": "8.88"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1779948180000,
+   "exit_ms": 1779948660000,
+   "status": "win",
+   "net_pts": "8.74",
+   "risk_pts": "9.62"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1779971040000,
+   "exit_ms": 1779971460000,
+   "status": "loss",
+   "net_pts": "-12.60",
+   "risk_pts": "11.72"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1780018380000,
+   "exit_ms": 1780034520000,
+   "status": "loss",
+   "net_pts": "-18.28",
+   "risk_pts": "17.38"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1780038900000,
+   "exit_ms": 1780040640000,
+   "status": "loss",
+   "net_pts": "-9.44",
+   "risk_pts": "8.54"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1780064460000,
+   "exit_ms": 1780066320000,
+   "status": "loss",
+   "net_pts": "-15.93",
+   "risk_pts": "15.02"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1780068600000,
+   "exit_ms": 1780069680000,
+   "status": "win",
+   "net_pts": "16.51",
+   "risk_pts": "17.42"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1780281000000,
+   "exit_ms": 1780281000000,
+   "status": "win",
+   "net_pts": "4.38",
+   "risk_pts": "5.29"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1780306200000,
+   "exit_ms": 1780310520000,
+   "status": "loss",
+   "net_pts": "-11.58",
+   "risk_pts": "10.68"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1780318800000,
+   "exit_ms": 1780319460000,
+   "status": "win",
+   "net_pts": "7.48",
+   "risk_pts": "8.38"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1780328880000,
+   "exit_ms": 1780332840000,
+   "status": "loss",
+   "net_pts": "-10.87",
+   "risk_pts": "9.97"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1780360920000,
+   "exit_ms": 1780362060000,
+   "status": "win",
+   "net_pts": "8.71",
+   "risk_pts": "9.61"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1780367760000,
+   "exit_ms": 1780368480000,
+   "status": "win",
+   "net_pts": "4.83",
+   "risk_pts": "5.73"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1780374780000,
+   "exit_ms": 1780375560000,
+   "status": "loss",
+   "net_pts": "-8.53",
+   "risk_pts": "7.63"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1780448220000,
+   "exit_ms": 1780448460000,
+   "status": "win",
+   "net_pts": "8.83",
+   "risk_pts": "9.73"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1780492860000,
+   "exit_ms": 1780494120000,
+   "status": "win",
+   "net_pts": "12.33",
+   "risk_pts": "13.22"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1780496820000,
+   "exit_ms": 1780498380000,
+   "status": "loss",
+   "net_pts": "-12.50",
+   "risk_pts": "11.61"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1780524900000,
+   "exit_ms": 1780527360000,
+   "status": "loss",
+   "net_pts": "-13.48",
+   "risk_pts": "12.59"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1780567560000,
+   "exit_ms": 1780571280000,
+   "status": "loss",
+   "net_pts": "-6.79",
+   "risk_pts": "5.89"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1780651980000,
+   "exit_ms": 1780660260000,
+   "status": "loss",
+   "net_pts": "-9.73",
+   "risk_pts": "8.84"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1780672500000,
+   "exit_ms": 1780675140000,
+   "status": "win",
+   "net_pts": "19.56",
+   "risk_pts": "20.43"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1780879320000,
+   "exit_ms": 1780881240000,
+   "status": "win",
+   "net_pts": "11.64",
+   "risk_pts": "12.51"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1780904700000,
+   "exit_ms": 1780909740000,
+   "status": "win",
+   "net_pts": "15.19",
+   "risk_pts": "16.05"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1780923420000,
+   "exit_ms": 1780925520000,
+   "status": "loss",
+   "net_pts": "-10.40",
+   "risk_pts": "9.53"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1780982280000,
+   "exit_ms": 1780983060000,
+   "status": "loss",
+   "net_pts": "-7.34",
+   "risk_pts": "6.47"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1781047080000,
+   "exit_ms": 1781049060000,
+   "status": "win",
+   "net_pts": "16.47",
+   "risk_pts": "17.31"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1781065080000,
+   "exit_ms": 1781066100000,
+   "status": "win",
+   "net_pts": "6.82",
+   "risk_pts": "7.66"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1781096040000,
+   "exit_ms": 1781097600000,
+   "status": "win",
+   "net_pts": "18.83",
+   "risk_pts": "19.66"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1781115660000,
+   "exit_ms": 1781117400000,
+   "status": "win",
+   "net_pts": "8.29",
+   "risk_pts": "9.11"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1781132220000,
+   "exit_ms": 1781133120000,
+   "status": "win",
+   "net_pts": "17.96",
+   "risk_pts": "18.77"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1781186760000,
+   "exit_ms": 1781187120000,
+   "status": "win",
+   "net_pts": "19.08",
+   "risk_pts": "19.89"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1781524080000,
+   "exit_ms": 1781527800000,
+   "status": "loss",
+   "net_pts": "-16.24",
+   "risk_pts": "15.37"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1781534520000,
+   "exit_ms": 1781540280000,
+   "status": "win",
+   "net_pts": "9.67",
+   "risk_pts": "10.54"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1781583120000,
+   "exit_ms": 1781588340000,
+   "status": "win",
+   "net_pts": "7.53",
+   "risk_pts": "8.39"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1781707320000,
+   "exit_ms": 1781707620000,
+   "status": "win",
+   "net_pts": "15.52",
+   "risk_pts": "16.39"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1781790480000,
+   "exit_ms": 1781796600000,
+   "status": "win",
+   "net_pts": "21.96",
+   "risk_pts": "22.81"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1781875080000,
+   "exit_ms": 1781877600000,
+   "status": "win",
+   "net_pts": "16.01",
+   "risk_pts": "16.84"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1782120600000,
+   "exit_ms": 1782122040000,
+   "status": "loss",
+   "net_pts": "-7.60",
+   "risk_pts": "6.76"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1782188460000,
+   "exit_ms": 1782190560000,
+   "status": "win",
+   "net_pts": "7.45",
+   "risk_pts": "8.28"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1782211320000,
+   "exit_ms": 1782212460000,
+   "status": "win",
+   "net_pts": "6.88",
+   "risk_pts": "7.70"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1782242460000,
+   "exit_ms": 1782246120000,
+   "status": "win",
+   "net_pts": "8.28",
+   "risk_pts": "9.10"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1782260640000,
+   "exit_ms": 1782262860000,
+   "status": "win",
+   "net_pts": "11.02",
+   "risk_pts": "11.84"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1782273420000,
+   "exit_ms": 1782274680000,
+   "status": "win",
+   "net_pts": "7.62",
+   "risk_pts": "8.43"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1782339300000,
+   "exit_ms": 1782341700000,
+   "status": "win",
+   "net_pts": "8.65",
+   "risk_pts": "9.45"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1782361080000,
+   "exit_ms": 1782368340000,
+   "status": "win",
+   "net_pts": "12.33",
+   "risk_pts": "13.13"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1782377460000,
+   "exit_ms": 1782386160000,
+   "status": "win",
+   "net_pts": "10.17",
+   "risk_pts": "10.97"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1782388800000,
+   "exit_ms": 1782390600000,
+   "status": "loss",
+   "net_pts": "-9.28",
+   "risk_pts": "8.48"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1782394020000,
+   "exit_ms": 1782395160000,
+   "status": "win",
+   "net_pts": "12.62",
+   "risk_pts": "13.42"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1782427860000,
+   "exit_ms": 1782432300000,
+   "status": "win",
+   "net_pts": "12.26",
+   "risk_pts": "13.06"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1782460080000,
+   "exit_ms": 1782465000000,
+   "status": "loss",
+   "net_pts": "-11.17",
+   "risk_pts": "10.36"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1782484380000,
+   "exit_ms": 1782488340000,
+   "status": "loss",
+   "net_pts": "-11.46",
+   "risk_pts": "10.64"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1782688680000,
+   "exit_ms": 1782692940000,
+   "status": "win",
+   "net_pts": "10.81",
+   "risk_pts": "11.62"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1782744300000,
+   "exit_ms": 1782744960000,
+   "status": "loss",
+   "net_pts": "-9.17",
+   "risk_pts": "8.36"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1782754020000,
+   "exit_ms": 1782759360000,
+   "status": "win",
+   "net_pts": "8.80",
+   "risk_pts": "9.60"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1782772200000,
+   "exit_ms": 1782777780000,
+   "status": "win",
+   "net_pts": "6.74",
+   "risk_pts": "7.54"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1782783900000,
+   "exit_ms": 1782785460000,
+   "status": "win",
+   "net_pts": "10.77",
+   "risk_pts": "11.56"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1782858240000,
+   "exit_ms": 1782863160000,
+   "status": "win",
+   "net_pts": "4.82",
+   "risk_pts": "5.62"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1782891180000,
+   "exit_ms": 1782891900000,
+   "status": "loss",
+   "net_pts": "-9.63",
+   "risk_pts": "8.84"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1782894960000,
+   "exit_ms": 1782899340000,
+   "status": "loss",
+   "net_pts": "-9.21",
+   "risk_pts": "8.41"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1782907380000,
+   "exit_ms": 1782910800000,
+   "status": "win",
+   "net_pts": "7.44",
+   "risk_pts": "8.25"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1782917100000,
+   "exit_ms": 1782925500000,
+   "status": "win",
+   "net_pts": "22.36",
+   "risk_pts": "23.18"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1782955440000,
+   "exit_ms": 1782964320000,
+   "status": "loss",
+   "net_pts": "-15.17",
+   "risk_pts": "14.36"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1782974340000,
+   "exit_ms": 1782976740000,
+   "status": "win",
+   "net_pts": "7.48",
+   "risk_pts": "8.29"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1782979020000,
+   "exit_ms": 1782980520000,
+   "status": "loss",
+   "net_pts": "-10.65",
+   "risk_pts": "9.84"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1783001160000,
+   "exit_ms": 1783009800000,
+   "status": "win",
+   "net_pts": "15.53",
+   "risk_pts": "16.35"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1783018080000,
+   "exit_ms": 1783019760000,
+   "status": "win",
+   "net_pts": "5.93",
+   "risk_pts": "6.75"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1783043100000,
+   "exit_ms": 1783059300000,
+   "status": "win",
+   "net_pts": "16.30",
+   "risk_pts": "17.13"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1783074960000,
+   "exit_ms": 1783077180000,
+   "status": "loss",
+   "net_pts": "-6.52",
+   "risk_pts": "5.68"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1783336320000,
+   "exit_ms": 1783336680000,
+   "status": "loss",
+   "net_pts": "-5.66",
+   "risk_pts": "4.83"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1783353240000,
+   "exit_ms": 1783356600000,
+   "status": "loss",
+   "net_pts": "-8.61",
+   "risk_pts": "7.78"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1783358280000,
+   "exit_ms": 1783358580000,
+   "status": "loss",
+   "net_pts": "-6.09",
+   "risk_pts": "5.26"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1783389960000,
+   "exit_ms": 1783392720000,
+   "status": "win",
+   "net_pts": "6.34",
+   "risk_pts": "7.17"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1783398060000,
+   "exit_ms": 1783401600000,
+   "status": "win",
+   "net_pts": "9.37",
+   "risk_pts": "10.20"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1783427220000,
+   "exit_ms": 1783429200000,
+   "status": "loss",
+   "net_pts": "-13.30",
+   "risk_pts": "12.47"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1783432620000,
+   "exit_ms": 1783437480000,
+   "status": "win",
+   "net_pts": "18.64",
+   "risk_pts": "19.47"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1783472220000,
+   "exit_ms": 1783472700000,
+   "status": "win",
+   "net_pts": "10.60",
+   "risk_pts": "11.42"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1783481940000,
+   "exit_ms": 1783484220000,
+   "status": "win",
+   "net_pts": "4.29",
+   "risk_pts": "5.12"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1783599660000,
+   "exit_ms": 1783600680000,
+   "status": "loss",
+   "net_pts": "-14.46",
+   "risk_pts": "13.64"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1783606500000,
+   "exit_ms": 1783669380000,
+   "status": "win",
+   "net_pts": "14.34",
+   "risk_pts": "15.16"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1783920240000,
+   "exit_ms": 1783922700000,
+   "status": "win",
+   "net_pts": "11.43",
+   "risk_pts": "12.24"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1784000520000,
+   "exit_ms": 1784003520000,
+   "status": "loss",
+   "net_pts": "-5.89",
+   "risk_pts": "5.09"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1784023740000,
+   "exit_ms": 1784028000000,
+   "status": "loss",
+   "net_pts": "-6.78",
+   "risk_pts": "5.98"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1784033640000,
+   "exit_ms": 1784054460000,
+   "status": "win",
+   "net_pts": "27.56",
+   "risk_pts": "28.37"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1784141100000,
+   "exit_ms": 1784143980000,
+   "status": "win",
+   "net_pts": "15.27",
+   "risk_pts": "16.08"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1784171700000,
+   "exit_ms": 1784172840000,
+   "status": "loss",
+   "net_pts": "-4.82",
+   "risk_pts": "4.01"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1784182680000,
+   "exit_ms": 1784202300000,
+   "status": "loss",
+   "net_pts": "-7.91",
+   "risk_pts": "7.1"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1784203920000,
+   "exit_ms": 1784204160000,
+   "status": "win",
+   "net_pts": "12.23",
+   "risk_pts": "13.04"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1784209140000,
+   "exit_ms": 1784215500000,
+   "status": "loss",
+   "net_pts": "-23.39",
+   "risk_pts": "22.59"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1784216880000,
+   "exit_ms": 1784217840000,
+   "status": "win",
+   "net_pts": "8.18",
+   "risk_pts": "8.98"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1784240280000,
+   "exit_ms": 1784246220000,
+   "status": "loss",
+   "net_pts": "-8.03",
+   "risk_pts": "7.23"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1784259540000,
+   "exit_ms": 1784262060000,
+   "status": "win",
+   "net_pts": "9.90",
+   "risk_pts": "10.70"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1784270520000,
+   "exit_ms": 1784290800000,
+   "status": "win",
+   "net_pts": "9.32",
+   "risk_pts": "10.12"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1784576700000,
+   "exit_ms": 1784593440000,
+   "status": "loss",
+   "net_pts": "-11.35",
+   "risk_pts": "10.55"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1784602440000,
+   "exit_ms": 1784602920000,
+   "status": "loss",
+   "net_pts": "-9.15",
+   "risk_pts": "8.34"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1784605500000,
+   "exit_ms": 1784610900000,
+   "status": "loss",
+   "net_pts": "-11.42",
+   "risk_pts": "10.61"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1784613600000,
+   "exit_ms": 1784614260000,
+   "status": "loss",
+   "net_pts": "-8.10",
+   "risk_pts": "7.29"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1784617560000,
+   "exit_ms": 1784620980000,
+   "status": "win",
+   "net_pts": "8.20",
+   "risk_pts": "9.02"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1784628540000,
+   "exit_ms": 1784632020000,
+   "status": "win",
+   "net_pts": "6.40",
+   "risk_pts": "7.21"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1784644920000,
+   "exit_ms": 1784646900000,
+   "status": "loss",
+   "net_pts": "-12.37",
+   "risk_pts": "11.56"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1784659860000,
+   "exit_ms": 1784678820000,
+   "status": "loss",
+   "net_pts": "-9.14",
+   "risk_pts": "8.32"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1784680560000,
+   "exit_ms": 1784682000000,
+   "status": "loss",
+   "net_pts": "-11.89",
+   "risk_pts": "11.07"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1784705940000,
+   "exit_ms": 1784721600000,
+   "status": "loss",
+   "net_pts": "-8.61",
+   "risk_pts": "7.79"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1784765520000,
+   "exit_ms": 1784766420000,
+   "status": "loss",
+   "net_pts": "-8.34",
+   "risk_pts": "7.51"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1784814480000,
+   "exit_ms": 1784815680000,
+   "status": "win",
+   "net_pts": "12.75",
+   "risk_pts": "13.56"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1784858220000,
+   "exit_ms": 1784861220000,
+   "status": "win",
+   "net_pts": "5.50",
+   "risk_pts": "6.31"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1785106800000,
+   "exit_ms": 1785108180000,
+   "status": "win",
+   "net_pts": "4.14",
+   "risk_pts": "4.96"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1785112020000,
+   "exit_ms": 1785158880000,
+   "status": "win",
+   "net_pts": "19.43",
+   "risk_pts": "20.25"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1785170880000,
+   "exit_ms": 1785171780000,
+   "status": "win",
+   "net_pts": "8.48",
+   "risk_pts": "9.30"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1785182400000,
+   "exit_ms": 1785185580000,
+   "status": "win",
+   "net_pts": "6.45",
+   "risk_pts": "7.27"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1785290040000,
+   "exit_ms": 1785291720000,
+   "status": "loss",
+   "net_pts": "-9.37",
+   "risk_pts": "8.56"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1785336300000,
+   "exit_ms": 1785338880000,
+   "status": "loss",
+   "net_pts": "-10.11",
+   "risk_pts": "9.31"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1785349440000,
+   "exit_ms": 1785350640000,
+   "status": "loss",
+   "net_pts": "-18.06",
+   "risk_pts": "17.24"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1785374280000,
+   "exit_ms": 1785382020000,
+   "status": "win",
+   "net_pts": "18.01",
+   "risk_pts": "18.82"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1785479760000,
+   "exit_ms": 1785483120000,
+   "status": "win",
+   "net_pts": "8.36",
+   "risk_pts": "9.18"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1785505140000,
+   "exit_ms": 1785509580000,
+   "status": "loss",
+   "net_pts": "-15.20",
+   "risk_pts": "14.39"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1785528000000,
+   "exit_ms": 1785531360000,
+   "status": "win",
+   "net_pts": "4.67",
+   "risk_pts": "5.48"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1785531420000,
+   "exit_ms": 1785618120000,
+   "status": "loss",
+   "net_pts": "-11.34",
+   "risk_pts": "10.53"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1785709440000,
+   "exit_ms": 1785719760000,
+   "status": "win",
+   "net_pts": "15.25",
+   "risk_pts": "16.06"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1785737700000,
+   "exit_ms": 1785738240000,
+   "status": "loss",
+   "net_pts": "-6.38",
+   "risk_pts": "5.56"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1785803040000,
+   "exit_ms": 1785805200000,
+   "status": "win",
+   "net_pts": "10.29",
+   "risk_pts": "11.10"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1785812220000,
+   "exit_ms": 1785814200000,
+   "status": "win",
+   "net_pts": "3.69",
+   "risk_pts": "4.50"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1785831660000,
+   "exit_ms": 1785831900000,
+   "status": "win",
+   "net_pts": "4.40",
+   "risk_pts": "5.21"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1785845340000,
+   "exit_ms": 1785849780000,
+   "status": "loss",
+   "net_pts": "-21.40",
+   "risk_pts": "20.58"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1785884220000,
+   "exit_ms": 1785884460000,
+   "status": "win",
+   "net_pts": "6.03",
+   "risk_pts": "6.85"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1785904740000,
+   "exit_ms": 1785907440000,
+   "status": "loss",
+   "net_pts": "-8.12",
+   "risk_pts": "7.29"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1785911040000,
+   "exit_ms": 1785911700000,
+   "status": "loss",
+   "net_pts": "-10.30",
+   "risk_pts": "9.46"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1785913740000,
+   "exit_ms": 1785921660000,
+   "status": "win",
+   "net_pts": "9.81",
+   "risk_pts": "10.64"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1785937860000,
+   "exit_ms": 1785938340000,
+   "status": "loss",
+   "net_pts": "-15.01",
+   "risk_pts": "14.17"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1785978900000,
+   "exit_ms": 1785982080000,
+   "status": "loss",
+   "net_pts": "-20.64",
+   "risk_pts": "19.78"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1786001760000,
+   "exit_ms": 1786003800000,
+   "status": "loss",
+   "net_pts": "-7.70",
+   "risk_pts": "6.85"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1786061700000,
+   "exit_ms": 1786063200000,
+   "status": "win",
+   "net_pts": "8.61",
+   "risk_pts": "9.46"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1786070160000,
+   "exit_ms": 1786070760000,
+   "status": "win",
+   "net_pts": "6.97",
+   "risk_pts": "7.82"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1786080420000,
+   "exit_ms": 1786080780000,
+   "status": "loss",
+   "net_pts": "-6.92",
+   "risk_pts": "6.07"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1786097160000,
+   "exit_ms": 1786100580000,
+   "status": "loss",
+   "net_pts": "-8.18",
+   "risk_pts": "7.32"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1786341960000,
+   "exit_ms": 1786344180000,
+   "status": "loss",
+   "net_pts": "-10.04",
+   "risk_pts": "9.17"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1786412700000,
+   "exit_ms": 1786412880000,
+   "status": "loss",
+   "net_pts": "-9.52",
+   "risk_pts": "8.64"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1786414140000,
+   "exit_ms": 1786416600000,
+   "status": "win",
+   "net_pts": "10.34",
+   "risk_pts": "11.22"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1786436460000,
+   "exit_ms": 1786436820000,
+   "status": "loss",
+   "net_pts": "-8.21",
+   "risk_pts": "7.34"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1786438800000,
+   "exit_ms": 1786443720000,
+   "status": "loss",
+   "net_pts": "-8.90",
+   "risk_pts": "8.02"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1786519260000,
+   "exit_ms": 1786520340000,
+   "status": "loss",
+   "net_pts": "-9.13",
+   "risk_pts": "8.25"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1786540500000,
+   "exit_ms": 1786553760000,
+   "status": "win",
+   "net_pts": "19.16",
+   "risk_pts": "20.04"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1786633560000,
+   "exit_ms": 1786635000000,
+   "status": "win",
+   "net_pts": "12.23",
+   "risk_pts": "13.10"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1786661640000,
+   "exit_ms": 1786664820000,
+   "status": "loss",
+   "net_pts": "-8.78",
+   "risk_pts": "7.91"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1786723920000,
+   "exit_ms": 1786725180000,
+   "status": "win",
+   "net_pts": "6.67",
+   "risk_pts": "7.55"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1786733280000,
+   "exit_ms": 1786743600000,
+   "status": "loss",
+   "net_pts": "-10.60",
+   "risk_pts": "9.72"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1786950720000,
+   "exit_ms": 1786951800000,
+   "status": "loss",
+   "net_pts": "-6.82",
+   "risk_pts": "5.94"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1786953420000,
+   "exit_ms": 1786956180000,
+   "status": "win",
+   "net_pts": "6.43",
+   "risk_pts": "7.31"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1787121180000,
+   "exit_ms": 1787122740000,
+   "status": "loss",
+   "net_pts": "-11.47",
+   "risk_pts": "10.60"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1787190120000,
+   "exit_ms": 1787190660000,
+   "status": "win",
+   "net_pts": "6.04",
+   "risk_pts": "6.94"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1787214600000,
+   "exit_ms": 1787220000000,
+   "status": "win",
+   "net_pts": "8.09",
+   "risk_pts": "8.99"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1787276700000,
+   "exit_ms": 1787285640000,
+   "status": "loss",
+   "net_pts": "-17.46",
+   "risk_pts": "16.55"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1787287320000,
+   "exit_ms": 1787289420000,
+   "status": "win",
+   "net_pts": "6.19",
+   "risk_pts": "7.1"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1787323140000,
+   "exit_ms": 1787325900000,
+   "status": "loss",
+   "net_pts": "-22.74",
+   "risk_pts": "21.82"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1787528700000,
+   "exit_ms": 1787529240000,
+   "status": "loss",
+   "net_pts": "-12.50",
+   "risk_pts": "11.58"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1787531040000,
+   "exit_ms": 1787531160000,
+   "status": "win",
+   "net_pts": "20.60",
+   "risk_pts": "21.52"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1787534640000,
+   "exit_ms": 1787536680000,
+   "status": "loss",
+   "net_pts": "-21.88",
+   "risk_pts": "20.95"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1787553000000,
+   "exit_ms": 1787571300000,
+   "status": "loss",
+   "net_pts": "-19.05",
+   "risk_pts": "18.12"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1787583060000,
+   "exit_ms": 1787586960000,
+   "status": "win",
+   "net_pts": "16.11",
+   "risk_pts": "17.04"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1787625540000,
+   "exit_ms": 1787626260000,
+   "status": "win",
+   "net_pts": "15.55",
+   "risk_pts": "16.48"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1787636700000,
+   "exit_ms": 1787638200000,
+   "status": "loss",
+   "net_pts": "-10.59",
+   "risk_pts": "9.66"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1787647320000,
+   "exit_ms": 1787658600000,
+   "status": "loss",
+   "net_pts": "-18.97",
+   "risk_pts": "18.04"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1787713020000,
+   "exit_ms": 1787713860000,
+   "status": "win",
+   "net_pts": "10.24",
+   "risk_pts": "11.17"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1787742000000,
+   "exit_ms": 1787745600000,
+   "status": "loss",
+   "net_pts": "-5.74",
+   "risk_pts": "4.81"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1787753340000,
+   "exit_ms": 1787755920000,
+   "status": "win",
+   "net_pts": "10.80",
+   "risk_pts": "11.72"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1787797620000,
+   "exit_ms": 1787797980000,
+   "status": "win",
+   "net_pts": "6.19",
+   "risk_pts": "7.12"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1787876460000,
+   "exit_ms": 1787880420000,
+   "status": "win",
+   "net_pts": "8.74",
+   "risk_pts": "9.66"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1787901120000,
+   "exit_ms": 1787902560000,
+   "status": "loss",
+   "net_pts": "-15.62",
+   "risk_pts": "14.7"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1787920560000,
+   "exit_ms": 1787922480000,
+   "status": "loss",
+   "net_pts": "-14.54",
+   "risk_pts": "13.62"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1787925960000,
+   "exit_ms": 1787933880000,
+   "status": "win",
+   "net_pts": "72.00",
+   "risk_pts": "72.91"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1788137820000,
+   "exit_ms": 1788138000000,
+   "status": "win",
+   "net_pts": "8.54",
+   "risk_pts": "9.43"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1788188760000,
+   "exit_ms": 1788189300000,
+   "status": "loss",
+   "net_pts": "-9.92",
+   "risk_pts": "9.03"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1788199380000,
+   "exit_ms": 1788204300000,
+   "status": "loss",
+   "net_pts": "-9.75",
+   "risk_pts": "8.86"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1788207300000,
+   "exit_ms": 1788218400000,
+   "status": "win",
+   "net_pts": "6.12",
+   "risk_pts": "7.01"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1788223140000,
+   "exit_ms": 1788224700000,
+   "status": "win",
+   "net_pts": "6.32",
+   "risk_pts": "7.21"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1788259680000,
+   "exit_ms": 1788264060000,
+   "status": "win",
+   "net_pts": "7.09",
+   "risk_pts": "7.97"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1788317640000,
+   "exit_ms": 1788318180000,
+   "status": "win",
+   "net_pts": "7.08",
+   "risk_pts": "7.94"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1788335100000,
+   "exit_ms": 1788340800000,
+   "status": "win",
+   "net_pts": "10.64",
+   "risk_pts": "11.50"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1788441480000,
+   "exit_ms": 1788443160000,
+   "status": "win",
+   "net_pts": "15.12",
+   "risk_pts": "16.02"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1788449760000,
+   "exit_ms": 1788450360000,
+   "status": "win",
+   "net_pts": "9.43",
+   "risk_pts": "10.33"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1788488640000,
+   "exit_ms": 1788493860000,
+   "status": "win",
+   "net_pts": "6.36",
+   "risk_pts": "7.26"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1788509520000,
+   "exit_ms": 1788513300000,
+   "status": "win",
+   "net_pts": "10.32",
+   "risk_pts": "11.22"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1788526980000,
+   "exit_ms": 1788528540000,
+   "status": "loss",
+   "net_pts": "-25.67",
+   "risk_pts": "24.79"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1788535980000,
+   "exit_ms": 1788542940000,
+   "status": "win",
+   "net_pts": "9.81",
+   "risk_pts": "10.70"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1788770520000,
+   "exit_ms": 1788773400000,
+   "status": "win",
+   "net_pts": "8.39",
+   "risk_pts": "9.27"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1788782400000,
+   "exit_ms": 1788783180000,
+   "status": "loss",
+   "net_pts": "-8.71",
+   "risk_pts": "7.83"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1788833160000,
+   "exit_ms": 1788834480000,
+   "status": "win",
+   "net_pts": "7.20",
+   "risk_pts": "8.09"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1788861960000,
+   "exit_ms": 1788862800000,
+   "status": "loss",
+   "net_pts": "-10.01",
+   "risk_pts": "9.13"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1788911640000,
+   "exit_ms": 1788915420000,
+   "status": "loss",
+   "net_pts": "-10.75",
+   "risk_pts": "9.88"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1788961500000,
+   "exit_ms": 1788966180000,
+   "status": "win",
+   "net_pts": "17.19",
+   "risk_pts": "18.07"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1788969600000,
+   "exit_ms": 1788972180000,
+   "status": "loss",
+   "net_pts": "-10.91",
+   "risk_pts": "10.03"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1788975360000,
+   "exit_ms": 1788977520000,
+   "status": "loss",
+   "net_pts": "-9.73",
+   "risk_pts": "8.85"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1789003980000,
+   "exit_ms": 1789007940000,
+   "status": "loss",
+   "net_pts": "-12.08",
+   "risk_pts": "11.20"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1789009740000,
+   "exit_ms": 1789018200000,
+   "status": "loss",
+   "net_pts": "-10.38",
+   "risk_pts": "9.50"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1789020540000,
+   "exit_ms": 1789021260000,
+   "status": "win",
+   "net_pts": "10.64",
+   "risk_pts": "11.52"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1789055280000,
+   "exit_ms": 1789063080000,
+   "status": "win",
+   "net_pts": "9.27",
+   "risk_pts": "10.14"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1789089840000,
+   "exit_ms": 1789096860000,
+   "status": "win",
+   "net_pts": "15.00",
+   "risk_pts": "15.86"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1789138980000,
+   "exit_ms": 1789143840000,
+   "status": "win",
+   "net_pts": "15.72",
+   "risk_pts": "16.59"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1789345620000,
+   "exit_ms": 1789350480000,
+   "status": "loss",
+   "net_pts": "-14.93",
+   "risk_pts": "14.06"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1789352280000,
+   "exit_ms": 1789354260000,
+   "status": "win",
+   "net_pts": "6.22",
+   "risk_pts": "7.09"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1789393320000,
+   "exit_ms": 1789393620000,
+   "status": "loss",
+   "net_pts": "-10.27",
+   "risk_pts": "9.41"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1789399080000,
+   "exit_ms": 1789399920000,
+   "status": "loss",
+   "net_pts": "-13.20",
+   "risk_pts": "12.34"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1789436520000,
+   "exit_ms": 1789437660000,
+   "status": "loss",
+   "net_pts": "-11.92",
+   "risk_pts": "11.06"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1789529580000,
+   "exit_ms": 1789552980000,
+   "status": "loss",
+   "net_pts": "-13.38",
+   "risk_pts": "12.51"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1789565760000,
+   "exit_ms": 1789566960000,
+   "status": "win",
+   "net_pts": "11.55",
+   "risk_pts": "12.42"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1789599240000,
+   "exit_ms": 1789603740000,
+   "status": "loss",
+   "net_pts": "-11.11",
+   "risk_pts": "10.25"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1789609680000,
+   "exit_ms": 1789610700000,
+   "status": "win",
+   "net_pts": "9.73",
+   "risk_pts": "10.59"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1789651800000,
+   "exit_ms": 1789652460000,
+   "status": "win",
+   "net_pts": "7.97",
+   "risk_pts": "8.84"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1789654860000,
+   "exit_ms": 1789670040000,
+   "status": "win",
+   "net_pts": "14.19",
+   "risk_pts": "15.06"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1789705080000,
+   "exit_ms": 1789706520000,
+   "status": "loss",
+   "net_pts": "-8.55",
+   "risk_pts": "7.68"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1789744320000,
+   "exit_ms": 1789747920000,
+   "status": "loss",
+   "net_pts": "-14.27",
+   "risk_pts": "13.4"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1789754580000,
+   "exit_ms": 1789756260000,
+   "status": "win",
+   "net_pts": "4.06",
+   "risk_pts": "4.94"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1790020080000,
+   "exit_ms": 1790026980000,
+   "status": "win",
+   "net_pts": "7.24",
+   "risk_pts": "8.11"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1790045280000,
+   "exit_ms": 1790054580000,
+   "status": "win",
+   "net_pts": "11.26",
+   "risk_pts": "12.13"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1790054640000,
+   "exit_ms": 1790055300000,
+   "status": "win",
+   "net_pts": "13.85",
+   "risk_pts": "14.72"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1790056980000,
+   "exit_ms": 1790062320000,
+   "status": "win",
+   "net_pts": "10.40",
+   "risk_pts": "11.26"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1790065080000,
+   "exit_ms": 1790065980000,
+   "status": "win",
+   "net_pts": "8.80",
+   "risk_pts": "9.66"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1790091180000,
+   "exit_ms": 1790095860000,
+   "status": "loss",
+   "net_pts": "-14.12",
+   "risk_pts": "13.25"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1790101980000,
+   "exit_ms": 1790105460000,
+   "status": "loss",
+   "net_pts": "-7.32",
+   "risk_pts": "6.45"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1790107200000,
+   "exit_ms": 1790110740000,
+   "status": "win",
+   "net_pts": "6.57",
+   "risk_pts": "7.44"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1790201880000,
+   "exit_ms": 1790211060000,
+   "status": "loss",
+   "net_pts": "-8.31",
+   "risk_pts": "7.45"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1790218440000,
+   "exit_ms": 1790229360000,
+   "status": "win",
+   "net_pts": "8.41",
+   "risk_pts": "9.27"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1790249760000,
+   "exit_ms": 1790251980000,
+   "status": "loss",
+   "net_pts": "-8.11",
+   "risk_pts": "7.26"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1790315820000,
+   "exit_ms": 1790316900000,
+   "status": "loss",
+   "net_pts": "-10.31",
+   "risk_pts": "9.45"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1790327880000,
+   "exit_ms": 1790330880000,
+   "status": "loss",
+   "net_pts": "-7.46",
+   "risk_pts": "6.60"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1790335260000,
+   "exit_ms": 1790336340000,
+   "status": "win",
+   "net_pts": "6.12",
+   "risk_pts": "6.98"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1790353260000,
+   "exit_ms": 1790546400000,
+   "status": "win",
+   "net_pts": "11.68",
+   "risk_pts": "12.54"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1790604360000,
+   "exit_ms": 1790606400000,
+   "status": "win",
+   "net_pts": "16.10",
+   "risk_pts": "16.93"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1790613900000,
+   "exit_ms": 1790628180000,
+   "status": "win",
+   "net_pts": "15.63",
+   "risk_pts": "16.46"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1790647740000,
+   "exit_ms": 1790649960000,
+   "status": "loss",
+   "net_pts": "-10.44",
+   "risk_pts": "9.61"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1790681940000,
+   "exit_ms": 1790682540000,
+   "status": "win",
+   "net_pts": "4.96",
+   "risk_pts": "5.79"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1790692740000,
+   "exit_ms": 1790695560000,
+   "status": "win",
+   "net_pts": "10.26",
+   "risk_pts": "11.09"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1790707860000,
+   "exit_ms": 1790711940000,
+   "status": "loss",
+   "net_pts": "-11.64",
+   "risk_pts": "10.80"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1790743860000,
+   "exit_ms": 1790745300000,
+   "status": "win",
+   "net_pts": "5.85",
+   "risk_pts": "6.69"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1790772840000,
+   "exit_ms": 1790774340000,
+   "status": "win",
+   "net_pts": "10.65",
+   "risk_pts": "11.49"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1790852940000,
+   "exit_ms": 1790854980000,
+   "status": "loss",
+   "net_pts": "-9.21",
+   "risk_pts": "8.37"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1790870040000,
+   "exit_ms": 1790870760000,
+   "status": "loss",
+   "net_pts": "-13.45",
+   "risk_pts": "12.62"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1790899560000,
+   "exit_ms": 1790900220000,
+   "status": "win",
+   "net_pts": "7.02",
+   "risk_pts": "7.86"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1790916120000,
+   "exit_ms": 1790917920000,
+   "status": "loss",
+   "net_pts": "-9.82",
+   "risk_pts": "8.98"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1791182340000,
+   "exit_ms": 1791183960000,
+   "status": "loss",
+   "net_pts": "-7.82",
+   "risk_pts": "6.99"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1791259020000,
+   "exit_ms": 1791266220000,
+   "status": "win",
+   "net_pts": "5.42",
+   "risk_pts": "6.25"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1791359640000,
+   "exit_ms": 1791363060000,
+   "status": "win",
+   "net_pts": "6.64",
+   "risk_pts": "7.47"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1791375480000,
+   "exit_ms": 1791375780000,
+   "status": "win",
+   "net_pts": "4.96",
+   "risk_pts": "5.78"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1791388440000,
+   "exit_ms": 1791389160000,
+   "status": "loss",
+   "net_pts": "-10.65",
+   "risk_pts": "9.83"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1791394200000,
+   "exit_ms": 1791400080000,
+   "status": "win",
+   "net_pts": "9.82",
+   "risk_pts": "10.64"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1791422280000,
+   "exit_ms": 1791424140000,
+   "status": "loss",
+   "net_pts": "-15.48",
+   "risk_pts": "14.65"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1791468360000,
+   "exit_ms": 1791469260000,
+   "status": "loss",
+   "net_pts": "-10.36",
+   "risk_pts": "9.53"
+  },
+  {
+   "side": "short",
+   "entry_ms": 1791554760000,
+   "exit_ms": 1791568320000,
+   "status": "loss",
+   "net_pts": "-11.87",
+   "risk_pts": "11.03"
+  }
+ ]
+}

@@ -59,6 +59,8 @@ from bots.tradegenome_sentinel.account import live as account_live  # noqa: E402
 from bots.tradegenome_sentinel.alerts import engine as alerts_engine  # noqa: E402
 from bots.tradegenome_sentinel.alerts import notify as alerts_notify  # noqa: E402
 from bots.tradegenome_sentinel.alerts import store as alerts_store  # noqa: E402
+from bots.tradegenome_sentinel.alerts import ema5, emabuy  # noqa: E402
+from bots.tradegenome_sentinel.strategies import tracker  # noqa: E402
 from bots.tradegenome_sentinel.viewer import p6review as p6r_mod  # noqa: E402
 from bots.tradegenome_sentinel.viewer import zones01_overlay as z01  # noqa: E402
 from bots.tradegenome_sentinel.viewer import entry_overlay as eo  # noqa: E402
@@ -70,6 +72,11 @@ from bots.tradegenome_sentinel.live.feed import http_get  # noqa: E402
 from bots.tradegenome_sentinel.live.source import fact_dict, regime_dict  # noqa: E402
 
 HOST, PORT = "127.0.0.1", 8765
+
+
+def strategies_live() -> dict:
+    """market key → (live recorder folder, the market's alert settings), for the strategy tracker."""
+    return {key: (m.live_dir, alerts_store.load(m)["settings"]) for key, m in alerts_store.MARKETS.items() if m.live_dir}
 
 
 class ViewerHTTPServer(ThreadingHTTPServer):
@@ -155,6 +162,7 @@ class State:
             gated_m1 = dict(raw.bars)
             start = max([self.gated_end, *[t + timedelta(minutes=1) for t in archived]])
             feed = LiveFeed(int(start.timestamp() * 1000), cache=LiveCache())
+            feed.refill_holes()
             self.live = LiveSource(gated_m1, self.gated_end, archived, feed, self.source, WINDOWS)
             self.live.request_rebuild()
             threading.Thread(target=feed.run, args=(self.live.request_rebuild, self.stop), daemon=True).start()
@@ -387,6 +395,7 @@ class MarketState(State):
             pair = p.feed_pair
             feed = LiveFeed(int(end.timestamp() * 1000), get=lambda a, b: http_get(a, b, pair),
                             cache=LiveCache(REPO / p.storage.live_1m, pair), pair=pair)
+            feed.refill_holes()
             self.live = LiveSource(self.m1, end, {}, feed, self.source, WINDOWS, history_start=p.history_start, profile=p)
             self.live.request_rebuild()
             threading.Thread(target=feed.run, args=(self.live.request_rebuild, self.stop), daemon=True).start()
@@ -434,6 +443,12 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         if url.path in ("/", "/index.html"):
             return self._send(200, (STATIC / "index.html").read_bytes(), "text/html; charset=utf-8")
+        if url.path in ("/strategies", "/strategies.html"):
+            return self._send(200, (STATIC / "strategies.html").read_bytes(), "text/html; charset=utf-8")
+        if url.path == "/strategies.js":
+            return self._send(200, (STATIC / "strategies.js").read_bytes(), "text/javascript; charset=utf-8")
+        if url.path in ("/api/strategies", "/api/strategies/detail"):
+            return self._strategies(url)
         if url.path == "/sentinel-logo.svg":
             return self._send(200, (STATIC / "sentinel-logo.svg").read_bytes(), "image/svg+xml")
         if url.path in ("/app.js", "/replay.js", "/sessions.js", "/candidates.js", "/nearby.js", "/p6review.js", "/mtf.js", "/execsel.js",
@@ -458,6 +473,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._journal(url)
         if url.path == "/api/alerts":
             return self._json(self._alerts_view(self._alert_market()))
+        if url.path == "/api/alerts/ema5/past":
+            return self._ema5_past(url)
+        if url.path == "/api/alerts/emabuy/past":
+            return self._emabuy_past(url)
         if url.path == "/api/account":
             # the CoinDCX account of this market (36_COINDCX_ACCOUNT_SYNC.md P1): read-only, cached, display only
             m = self._alert_market()
@@ -583,12 +602,62 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(view)
         self._json({"error": "not found"}, 404)
 
+    def _strategies(self, url) -> None:
+        """The strategies page (strategies/tracker.py, 49_STRATEGY_TRACKING.md): backtest vs paper vs real per strategy
+        and market. Read-only: the registry, the baselines, the live recorder's minutes and the journal; answered from
+        the tracker's cache (refreshed in the background, at most a minute old)."""
+        live = strategies_live()
+        now = datetime.now(UTC)
+        try:
+            if url.path == "/api/strategies":
+                return self._json(tracker.overview(now, live, journal_mod.trades_between))
+            q = parse_qs(url.query)
+            sid, market = (q.get("id") or [""])[0], (q.get("market") or ["xau"])[0]
+            ld, ls = live.get(market, (None, None))
+            return self._json(tracker.detail_cached(sid, market, ld, ls, journal_mod.trades_between))
+        except KeyError as e:
+            return self._json({"error": f"unknown strategy or market: {e}"}, 404)
+
     def _alert_market(self) -> alerts_store.Market:
         p = getattr(self.state, "profile", None)
         return alerts_store.MARKETS.get(p.key if p else ip.DEFAULT, alerts_store.MARKETS[ip.DEFAULT])
 
     def _alerts_view(self, m: alerts_store.Market) -> dict:
         return {**alerts_store.view(m), "telegram": all(alerts_notify.telegram_config())}
+
+    def _ema5_past(self, url) -> None:
+        """EMA5 setups of the last `days` trading days (1–30) with the saved settings, each followed to its result on
+        the live recorder's minutes (alerts/ema5.py past): read-only, for the chart overlay."""
+        m = self._alert_market()
+        if not m.live_dir:
+            return self._json({"error": "EMA5 signals run on gold only"}, 404)
+        try:
+            days = int((parse_qs(url.query).get("days") or ["2"])[0])
+        except ValueError:
+            return self._json({"error": "days must be a whole number"}, 400)
+        if not 1 <= days <= 30:
+            return self._json({"error": "days must be 1 to 30"}, 400)
+        s = alerts_store.load(m)["settings"]["ema5"]
+        now = datetime.now(UTC)
+        minutes = ema5.recent_minutes(now, days=days * 2 + 3, root=m.live_dir)
+        return self._json({**ema5.past(minutes, s, days), "settings": s})
+
+    def _emabuy_past(self, url) -> None:
+        """EMA buy 15M setups of the last `days` trading days (1–30) with the saved settings, each followed to its
+        result on the live recorder's minutes (alerts/emabuy.py past): read-only, for the chart overlay."""
+        m = self._alert_market()
+        if not m.live_dir:
+            return self._json({"error": "EMA buy signals run on gold only"}, 404)
+        try:
+            days = int((parse_qs(url.query).get("days") or ["5"])[0])
+        except ValueError:
+            return self._json({"error": "days must be a whole number"}, 400)
+        if not 1 <= days <= 30:
+            return self._json({"error": "days must be 1 to 30"}, 400)
+        s = alerts_store.load(m)["settings"]["emabuy"]
+        now = datetime.now(UTC)
+        minutes = ema5.recent_minutes(now, days=days * 2 + 7, root=m.live_dir)
+        return self._json({**emabuy.past(minutes, s, days), "settings": s})
 
     def _alerts_post(self, path: str) -> None:
         """The page's alert actions (34_ALERTS.md): add / edit / delete a price or zone alert, change the settings, send
@@ -714,6 +783,8 @@ def main(argv: list[str] | None = None) -> None:
         print(f"Live view on: polling CoinDCX {p.feed_pair} 1M (public, read-only); live facts build in the background",
               flush=True)
     server = ViewerHTTPServer((HOST, port), Handler)
+    if getattr(alerts_store.MARKETS.get(p.key), "live_dir", None):  # this market's strategies answer from a warm cache
+        threading.Thread(target=lambda: tracker.warm(strategies_live(), journal_mod.trades_between), daemon=True).start()
     print(f"TradeGenome Sentinel replay viewer: http://{HOST}:{port}/  (Ctrl+C to stop)", flush=True)
     server.serve_forever()
 

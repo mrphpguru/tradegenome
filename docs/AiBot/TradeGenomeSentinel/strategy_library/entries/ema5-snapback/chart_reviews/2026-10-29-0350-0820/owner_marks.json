@@ -1,0 +1,12 @@
+{
+ "title": "Chart 1 · 29 Oct 2026 03:50 – 08:20 IST (owner's 1.png)",
+ "source": "Owner screenshot 1.png (corrected version with time axis), CoinDCX XAU-USDT 3M EMA(5), 2026-10-31",
+ "period": "holdout",
+ "window": {"from": "2026-10-29 03:50", "to": "2026-10-29 08:20"},
+ "marks": [
+  {"id": "O1", "side": "short", "time": "2026-10-29 05:30", "label": "trade and succss", "verdict": "trade-success"},
+  {"id": "O2", "side": "long", "time": "2026-10-29 05:57", "label": "no up trade as 2d candel not close above", "verdict": "no-trade"},
+  {"id": "O3", "side": "short", "time": "2026-10-29 07:03", "label": "trade and succss", "verdict": "trade-success"},
+  {"id": "O4", "side": "short", "time": "2026-10-29 07:39", "label": "trade and succss", "verdict": "trade-success"}
+ ]
+}

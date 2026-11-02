@@ -276,3 +276,22 @@ panel states "Owner verification pending".
 
 **Restart needed:** a viewer started before this change does not serve `/p6review.js` or `/api/p6/*`. The panel then
 says "restart the viewer" instead of breaking.
+
+## Power cuts and restarts (2026-11-02)
+
+What happened: a hard power-off at about 03:33 IST on 2 Nov left NUL bytes at the end of gold's recording, and the
+viewer crash-looped on them. MySQL started 11 min after Laragon, and the archive moved the feed's start past the
+outage, which left a 118-minute hole in the recording that the strategy engines read.
+
+| Failure | What happens now | Where |
+|---|---|---|
+| NUL bytes or half a line in a recording | Skipped and logged; a good row after NUL bytes is kept. Lines are not rewritten, so the damage stays visible as `damaged_lines` in `/api/live/status` | `live/feed.py read_rows`, used by `LiveCache.load` and `alerts/ema5.py recent_minutes` |
+| A row appended after a torn line | Starts on its own line; each append is flushed to disk | `LiveCache.append` |
+| Hole in the recording | At viewer start, minutes missing in the last 10 days (`REFILL_DAYS`) are fetched once from CoinDCX with their real fetch time, before anything is built; count in `refilled_minutes` | `LiveFeed.refill_holes` |
+| Minute with no trades | Stays missing; never invented, asked for again at the next start | same |
+| MySQL not up | The supervisor holds gold's viewer until port 3306 answers; after 3 min a health alert says to press Start All | `ops/start_sentinel.ps1` (`DbUp`, `Check-Db`) |
+| Alert or account state file | Written to a temporary file, flushed, renamed; a damaged file reads as empty, and `alerts` will not re-push old setups | `alerts/store.py`, `account/__main__.py` |
+| Torn line in tracker records or `fired.jsonl` | That line is skipped, the rest is kept | `research/stagea_forward.mjs`, `alerts/store.py fired` |
+
+Deliberately still strict: archive day files and `manifest.jsonl` are the original record, so damage there fails loudly.
+A hole refill cannot change research data: recordings are "ungated live data", and MySQL takes its candles from the archive.

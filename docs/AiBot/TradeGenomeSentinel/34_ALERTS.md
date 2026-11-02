@@ -116,3 +116,51 @@ settings validation, facts-not-instructions, page wiring; open trades (position 
 opening minute, changed stop, short + P&L, truncation, around the clock, closed trade dropped, journal down, switch
 off), edit / pause, pause-all + channel switches, trade messages facts-only, management wiring; "show" marks; key levels
 (which levels, near before reached, once, dropped when taken, never through, market hours only).
+
+## EMA5 strategy signals (gold, 2026-11-01)
+
+Owner request: the EMA5 rule 0.5 (47_EMA5_SNAPBACK_SPEC.md §10.14) as live signals, to test it on the live market.
+Code `alerts/ema5.py` (pure rule, same logic as the backtest) + `pass_ema5` in the loop; gold only (markets with a
+live recorder folder, `Market.live_dir`). Settings in `alerts.json` → `settings.ema5`, set on the page (Alerts →
+"EMA5 strategy signals"): on, sells, buys, heads-up, gap, body %, cancel, confirm, stop, target (defaults = rule 0.5:
+0 / 45 / 0.25 / 0.35, stop 10 / target 10, all on).
+
+- Candles: the gold viewer's live recorder (`storage/bot-sentinel/live/1m/`, settled minutes) → 3M candles of three
+  recorded minutes, spot session only (as the backtest's session series), EMA(5) of 3M closes. Checked each pass;
+  recomputed only when a new minute was recorded (≈ 20–80 s after a minute closes).
+- Messages (Windows + Telegram, the usual channel switches and pause): **forming** when a return candle closes
+  (heads-up, with the close the confirm candle needs); **setup ready** when the confirm candle closes (entry candle,
+  ≈ entry, stop, target); **result** when the followed trade reaches its stop or target, with the live score.
+  Each once (`state.json` → `ema5.sent`); a setup seen more than 3 minutes after its candle closed is recorded, not
+  pushed; the first pass after a restart pushes nothing.
+- Live test: every ready setup is followed on recorded 1M (fill at the entry candle's first-minute open; both levels
+  in one minute = the stop; fee 0.01 % per fill; 0.40 lots). The score counts trades taken one at a time, as the
+  backtest; a setup during an open EMA5 trade is messaged and followed but marked overlap.
+- Facts only, never an order. The backtests found no edge (§10.15–10.18): this is a live test, not a strategy.
+- Rule 0.6 exits (2026-11-01, 47 §10.19): stop "fixed pts" or "setup high/low ± buffer" (void when that stop is not beyond the entry: a "void" message, no trade); target "fixed pts" or "× risk"; a "Use rule 0.6" button sets every 0.6 value. Gold switched to 0.6 on 2026-11-01. Tracking page: `/strategies` (49_STRATEGY_TRACKING.md); its "chart ↗" links open `/?mode=live&ema5past=30&e5sel=<entry ms>` (past setups now 1–30 days).
+- Past setups on the chart (owner request 2026-11-01): under the EMA5 settings, "Show past setups on the chart" +
+  last 1 / 2 / 3 / 5 / 7 / 10 days (IST dates holding candles, so a weekend is skipped). This browser's own choice
+  (localStorage `sentinel.ema5past`; a link with `?ema5past=N` opens with it on), never sent to the alert loop.
+  `GET /api/alerts/ema5/past?days=N` runs `ema5.past` with the saved settings on the recorder's minutes: the same
+  scan as the loop, each ready setup followed to its stop / target one trade at a time (a setup entering while the
+  previous trade is open is marked skipped, followed for reference, not counted). The page shows a summary (net
+  points and $, trades, won / lost, win %, sells / buys, best / worst, skipped), a list of every setup (time, side,
+  entry → exit, result) and, on a click, the setup candle by candle (gap, last gap = cancel level, waiting candles,
+  return with its body share, confirm with its margin, entry, stop / target hit) while the chart moves to it
+  (a timeframe above 3M switches to 3M; a day the chart does not hold — Live over a weekend holds no 3M candles —
+  opens in Replay at once, at that day's end so all its setups show). The clicked setup gets a yellow band from its
+  first gap candle to its entry candle with a label (side, gap → entry time, result), framed on screen with the
+  formation first. On the chart: markers
+  G (gap) / R n% (return) / C (confirm) / SELL·BUY price (entry) / ±points (exit), each with its sentence on hover;
+  a position box per trade (green entry → target, red entry → stop, entry → exit in time), dashed grey for skipped;
+  a dashed amber line at the cancel level from the first gap candle to the return candle. Replay shows only what
+  happened by the replay time.
+
+## EMA buy 15M signals (gold, 2026-11-01)
+
+Owner request: the researched buy (rule 1.0, 50_EMA_BUY_15M.md) live on Sentinel like EMA5. Code `alerts/emabuy.py`
++ `pass_emabuy` in the loop; gold only (`Market.live_dir`). Settings `settings.emabuy` on the page (Alerts → "EMA buy
+15M signals"): on, heads-up, trail after 1R, gap, body %, cancel, confirm, stop buffer, ATR skip ("Use rule 1.0"
+restores them). Messages (kind `emabuy`): forming, setup ready, skipped (stop over the ATR limit), void, 1R reached
+(stop to entry, trailing), result. Past setups: `GET /api/alerts/emabuy/past?days=N`, its own "Show past EMA buy
+setups on the chart" (15M, trail stop drawn), deep link `?ebpast=N&ebsel=<entry ms>`.

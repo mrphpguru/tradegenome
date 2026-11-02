@@ -1,0 +1,45 @@
+{
+ "format": "tg-library-version/1",
+ "id": "0.2",
+ "name": "ema5-snapback-0.2",
+ "created": "2026-10-30",
+ "parent": "0.1",
+ "changes": "Away = closes ≥ 1 point beyond the EMA (wick may touch); EMA must move ≥ R points from C2 to its extreme; up to 2 turn candles allowed before C5; C5 = closes back at or across the EMA (body test kept for comparison); entry E1 only. From the owner's two chart examples (30 Oct 2026).",
+ "rules": "Short (long mirrored): C1 and C2 touch the 3M EMA(5) (low ≤ EMA ≤ high), any colour; C2 does not itself close 1 point or more above the EMA. Then 2 or more consecutive candles closing at least 1 point above the EMA (the wick may touch). Then 0 to 2 turn candles closing above the EMA by less than 1 point. Then C5 closes at or below the EMA (comparison test: the body middle at or below the EMA). The EMA rises at least R points from C2 to its highest value before C5. Then C6 closes below C5's low. Sell at the open of C7. Fixed target / stop in points; target and stop in the same 1M candle counts as a loss. One trade at a time; signals during an open trade are skipped. No time exit.",
+ "parameters": {
+  "ema_period": 5,
+  "timeframe": "3M",
+  "away_close_pts": "1.0",
+  "min_away_candles": 2,
+  "max_turn_candles": 2,
+  "ema_move_pts": [
+   "2",
+   "3",
+   "4"
+  ],
+  "c5_test": [
+   "close",
+   "body"
+  ],
+  "entry": "E1",
+  "target_stop_pts": [
+   [
+    "10",
+    "10"
+   ],
+   [
+    "11",
+    "10"
+   ]
+  ],
+  "lots": "0.40",
+  "series_builder": "lq-0.5",
+  "exit_resolution": "1M; both levels in one minute = loss"
+ },
+ "spec": "docs/AiBot/TradeGenomeSentinel/47_EMA5_SNAPBACK_SPEC.md §7",
+ "code": {
+  "branch": "exp/ema5-snapback",
+  "script": "docs/AiBot/TradeGenomeSentinel/research_ema5_2026-10-30/scripts/ema5_snapback_02.py"
+ },
+ "fingerprint": "7ba147851454"
+}

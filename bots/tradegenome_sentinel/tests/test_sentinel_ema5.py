@@ -1,0 +1,218 @@
+"""EMA5 live signals (alerts/ema5.py, 47_EMA5_SNAPBACK_SPEC.md §10.14 / §11): the rule on fake 3M candles, the
+heads-up / ready / result messages through the alert loop (each once, nothing on the first pass, late = not pushed),
+the paper trade (both levels in one minute = the stop), the settings checks, and the owner's agreed chart entries on
+the 28–29 Oct recordings. No network, no popups."""
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+
+import pytest
+
+from bots.tradegenome_sentinel.alerts import __main__ as loop
+from bots.tradegenome_sentinel.alerts import ema5, store
+from bots.tradegenome_sentinel.live.feed import LIVE_DIR
+
+T0 = datetime(2026, 10, 26, 10, 0, tzinfo=UTC)  # Monday, market open
+MS = int(T0.timestamp() * 1000)
+D = Decimal
+
+
+def m3(rows, ema="100"):
+    """fake 3M candles (o, h, l, c) from T0, every one against a flat EMA"""
+    return [(MS + i * ema5.STEP, tuple(D(x) for x in r)) for i, r in enumerate(rows)], [D(ema)] * len(rows)
+
+
+TOUCH = ("100", "100.5", "99.5", "100.2")
+GAP = ("100.6", "102", "100.6", "101.5")  # low 100.6 above the EMA 100: arms a sell, last gap high 102
+
+
+def test_sell_gap_return_confirm_is_ready_at_the_next_open():
+    c, e = m3([TOUCH, GAP, ("101.5", "101.6", "99.9", "100.1"), ("100.6", "100.7", "98.9", "99"), ("99", "99.2", "98.4", "98.6")])
+    ready, pending, status = ema5.scan(c, e, ema5.DEFAULTS)
+    assert len(ready) == 1 and pending is None
+    r = ready[0]
+    assert r["side"] == "short" and r["ret_ms"] == MS + 3 * ema5.STEP and r["entry_ms"] == MS + 5 * ema5.STEP
+    assert r["share"] == D("0.625") and r["need"] == D("98.65") and r["margin"] == D("0.4")
+    assert r["waits"] == 1  # 100.1 closed above the EMA: a waiting candle, no cancel (needs ≥ 102.25)
+
+
+def test_return_candle_waiting_for_its_confirm_is_the_heads_up():
+    c, e = m3([TOUCH, GAP, ("100.6", "100.7", "98.9", "99")])
+    ready, pending, status = ema5.scan(c, e, ema5.DEFAULTS)
+    assert not ready and pending["need"] == D("98.65") and status["state"] == "confirm"
+
+
+def test_confirm_too_small_ends_the_setup_and_a_later_candle_never_counts():
+    c, e = m3([TOUCH, GAP, ("100.6", "100.7", "98.9", "99"), ("99", "99.2", "98.6", "98.7"), ("98.7", "98.8", "97", "97.2")])
+    ready, _, status = ema5.scan(c, e, ema5.DEFAULTS)
+    assert not ready  # 98.70 is only 0.30 below 99 (needs 0.35)
+
+
+def test_cancel_and_colour_and_body_share():
+    cancel, e = m3([TOUCH, GAP, ("101.5", "102.4", "99.9", "102.3"), ("100.6", "100.7", "98.9", "99"), ("99", "99", "98", "98.2")])
+    assert not ema5.scan(cancel, e, ema5.DEFAULTS)[0]  # 102.30 ≥ last gap high 102 + 0.25: back to watching
+    green, e = m3([TOUCH, GAP, ("99", "100.7", "98.9", "100.6"), ("99.5", "99.6", "98", "98.1")])
+    assert not ema5.scan(green, e, ema5.DEFAULTS)[0]  # a green candle is never a sell's return candle
+    thin, e = m3([TOUCH, GAP, ("101", "101.1", "99.4", "99.5"), ("99.5", "99.6", "98", "98.1")])
+    assert not ema5.scan(thin, e, ema5.DEFAULTS)[0]  # 101 → 99.5: 33 % below the EMA (needs 45 %)
+    assert ema5.scan(thin, e, {**ema5.DEFAULTS, "body_pct": "30"})[0]
+
+
+def test_buy_is_the_mirror_and_sides_switch():
+    c, e = m3([TOUCH, ("99.4", "99.4", "98", "98.5"), ("99.4", "101.1", "99.3", "101"), ("101", "101.6", "100.8", "101.5")])
+    ready, _, _ = ema5.scan(c, e, ema5.DEFAULTS)
+    assert [r["side"] for r in ready] == ["long"]
+    assert not ema5.side_on({**ema5.DEFAULTS, "buys": False}, "long")
+
+
+def test_paper_trade_fills_at_the_entry_open_and_both_levels_in_one_minute_is_the_stop():
+    tr = ema5.open_trade({"side": "short", "ret_ms": MS, "conf_ms": MS + ema5.STEP, "entry_ms": MS + 2 * ema5.STEP},
+                         ema5.DEFAULTS, False)
+    e0 = MS + 2 * ema5.STEP
+    tr = ema5.step_trade(tr, {})
+    assert tr["status"] == "waiting"
+    mins = {e0: (D("100"), D("101"), D("99"), D("100.5")), e0 + 60_000: (D("100.5"), D("110"), D("90"), D("95"))}
+    tr = ema5.step_trade(tr, mins)
+    assert tr["entry"] == "100" and tr["stop"] == "110" and tr["status"] == "loss" and tr["exit_ms"] == e0 + 60_000
+    assert tr["net_pts"] == "-10.02"  # 10 points + 0.01 % on 100 and on 110
+    win = ema5.step_trade(ema5.open_trade({"side": "long", "ret_ms": MS, "conf_ms": MS, "entry_ms": e0}, ema5.DEFAULTS, False),
+                          {e0: (D("100"), D("100.5"), D("99"), D("100")), e0 + 60_000: (D("100"), D("110.2"), D("99.5"), D("110"))})
+    assert win["status"] == "win" and win["exit"] == "110"
+    assert ema5.score([win, {**tr, "overlap": True}]) == {"trades": 1, "wins": 1, "net_pts": "9.98", "net_usd": "3.99", "open": 0}
+
+
+def minutes_of(rows, start=MS):
+    """3M candles (o, h, l, c) → three recorded minutes each that build exactly that candle"""
+    out = {}
+    for i, (o, h, lo, c) in enumerate(rows):
+        o, h, lo, c = (D(x) for x in (o, h, lo, c))
+        t = start + i * ema5.STEP
+        out[t], out[t + 60_000], out[t + 120_000] = (o, h, lo, o), (o, o, o, o), (o, max(o, c), min(o, c), c)
+    return out
+
+
+def test_loop_heads_up_ready_result_each_once(tmp_path, monkeypatch):
+    sent = []
+    monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"):
+                        sent.append(text) or {c: "sent" for c in channels})
+    m = replace(store.MARKETS["xau"], tracker=tmp_path / "tracker", live_dir=tmp_path / "live")
+    root = tmp_path / "alerts"
+    s = store.load(m, root)["settings"]
+    flat = [("100", "100.2", "99.8", "100")] * 12
+    rows = flat + [("100.6", "101.5", "100.6", "101")]  # gap: low 100.6 above EMA 100.33
+    st = {}
+    end = lambda n: datetime.fromtimestamp((MS + n * ema5.STEP) / 1000, UTC) + timedelta(seconds=30)
+    loop.pass_ema5(m, st, s, end(len(rows)), root, minutes_of(rows))
+    assert st["ema5"]["status"]["state"] == "armed" and st["ema5"]["status"]["side"] == "short" and not sent  # first pass: silent
+    rows.append(("101", "101", "98.7", "98.8"))  # return: 46 % of the body below the EMA 99.82
+    loop.pass_ema5(m, st, s, end(len(rows)), root, minutes_of(rows))
+    assert len(sent) == 1 and "EMA5 SELL forming" in sent[0] and "≤ 98.45" in sent[0]
+    loop.pass_ema5(m, st, s, end(len(rows)) + timedelta(seconds=10), root, minutes_of(rows))
+    assert len(sent) == 1  # nothing new: never twice
+    rows.append(("98.8", "98.9", "98.2", "98.3"))  # confirm 0.50 below
+    loop.pass_ema5(m, st, s, end(len(rows)), root, minutes_of(rows))
+    assert len(sent) == 2 and "EMA5 SELL setup ready" in sent[1] and "stop ≈ 108.30" in sent[1]
+    assert st["ema5"]["trades"][0]["status"] == "waiting"
+    rows += [("98.3", "98.4", "93", "93.5"), ("93.5", "93.6", "88", "88.4")]  # entry 98.30, target 88.30
+    loop.pass_ema5(m, st, s, end(len(rows)), root, minutes_of(rows))
+    assert len(sent) == 3 and "→ target 88.30" in sent[2] and "live score 1/1 wins" in sent[2]
+    assert st["ema5"]["trades"][0]["status"] == "win"
+    store.save_state(m, st, root)
+    view = store.view(m, root)["ema5"]
+    assert view["score"]["wins"] == 1 and [r["event"] for r in store.fired(m, root)] == ["heads_up", "ready", "result"]
+
+
+def test_late_setup_is_recorded_not_pushed_and_off_stops_signals(tmp_path, monkeypatch):
+    sent = []
+    monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"):
+                        sent.append(text) or {c: "sent" for c in channels})
+    m = replace(store.MARKETS["xau"], tracker=tmp_path / "tracker", live_dir=tmp_path / "live")
+    root = tmp_path / "alerts"
+    s = store.load(m, root)["settings"]
+    rows = [("100", "100.2", "99.8", "100")] * 12 + [("100.6", "101.5", "100.6", "101")]
+    st = {}
+    loop.pass_ema5(m, st, s, T0 + timedelta(hours=1), root, minutes_of(rows))
+    rows += [("101", "101", "98.7", "98.8"), ("98.8", "98.9", "98.2", "98.3")]
+    loop.pass_ema5(m, st, s, T0 + timedelta(hours=2), root, minutes_of(rows))
+    assert not sent and store.fired(m, root)[-1]["notified"] == {"skipped": "late"} and not st["ema5"]["trades"]
+    off = {**s, "ema5": {**s["ema5"], "on": False}}
+    loop.pass_ema5(m, st, off, T0 + timedelta(hours=2), root, minutes_of(rows))
+    assert st["ema5"]["status"] == {"state": "off"}
+
+
+def test_settings_defaults_and_checks(tmp_path):
+    xau, gas = store.MARKETS["xau"], store.MARKETS["natgas"]
+    assert store.load(xau, tmp_path)["settings"]["ema5"] == ema5.DEFAULTS and "ema5" not in store.load(gas, tmp_path)["settings"]
+    s = store.set_settings(xau, {"ema5": {"min_gap": "1", "body_pct": "40", "buys": False}}, tmp_path)
+    assert s["ema5"]["min_gap"] == "1" and s["ema5"]["body_pct"] == "40" and s["ema5"]["buys"] is False
+    assert store.load(xau, tmp_path)["settings"]["ema5"]["confirm"] == "0.35"
+    for bad in ({"stop": "0"}, {"body_pct": "120"}, {"min_gap": "-1"}, {"target": "x"}):
+        with pytest.raises(ValueError):
+            store.set_settings(xau, {"ema5": bad}, tmp_path)
+
+
+@pytest.mark.skipif(not (LIVE_DIR / "2026-10-29.jsonl").exists(), reason="the 28–29 Oct live recordings are not on this machine")
+def test_owner_charts_28_29_oct():
+    """The nine charts' agreed entries (doc 47 §10.14): the backtest's 26 minus 02:33, whose confirm candle (02:30 IST)
+    lies in the daily break and is never built (the backtest's session series drops it too)."""
+    mins = ema5.recent_minutes(datetime(2026, 10, 29, 12, 30, tzinfo=UTC), days=3)
+    c = ema5.m3_candles(mins)
+    ready, _, _ = ema5.scan(c, ema5.ema(c), ema5.DEFAULTS)
+    lo, hi = int(datetime(2026, 10, 27, 23, 0, tzinfo=UTC).timestamp() * 1000), int(datetime(2026, 10, 29, 12, 30, tzinfo=UTC).timestamp() * 1000)
+    got = [f"{r['side'][0].upper()}{ema5.hm(r['entry_ms'])}" for r in ready if lo <= r["entry_ms"] < hi]
+    assert got == ["L05:21", "S05:51", "L08:45", "L14:51", "L15:12", "L17:39", "S18:06", "L20:21", "S00:27", "S01:48",
+                   "L02:12", "S05:36", "S07:09", "S07:42", "L08:24", "S08:36", "L09:09", "S09:27", "L10:15", "S10:30",
+                   "S11:03", "S12:48", "L13:36", "S14:09", "S14:51"]
+
+
+def test_past_setups_one_trade_at_a_time_with_candle_facts_and_summary():
+    """Past setups (the page overlay): the same scan, each setup followed to its result; a setup whose entry comes
+    while the previous trade is open is skipped and not counted; a switched-off side is left out."""
+    flat = [("100", "100.2", "99.8", "100")] * 12
+    sell = [("100.6", "101.5", "100.6", "101"), ("101", "101", "98.7", "98.8"), ("98.8", "98.9", "98.2", "98.3")]
+    rows = flat + sell + [("98.3", "98.4", "93", "93.5"), ("93.5", "93.6", "88", "88.4")]  # entry 98.30 → target 88.30
+    p = ema5.past(minutes_of(rows), ema5.DEFAULTS, 2)
+    assert p["since_ms"] <= MS and len(p["setups"]) == 1
+    x = p["setups"][0]
+    assert x["side"] == "short" and x["status"] == "win" and x["entry"] == "98.3" and x["exit"] == "88.3" and not x["skipped"]
+    assert x["gap"]["ms"] == MS + 12 * ema5.STEP and x["gap_level"] == "101.5" and x["ret"]["c"] == "98.8" and x["share"] == "46"
+    sm = p["summary"]
+    assert sm["trades"] == 1 and sm["wins"] == 1 and sm["sells"]["trades"] == 1 and sm["buys"]["trades"] == 0
+    assert sm["net_pts"] == x["net_pts"] and sm["net_usd"] == str(round(D(x["net_pts"]) * ema5.LOTS, 2))
+    assert not ema5.past(minutes_of(rows), {**ema5.DEFAULTS, "sells": False}, 2)["setups"]
+    # a second sell while the first is still open (wide target): skipped, followed for reference, not counted
+    twice = flat + sell + [("98.3", "99.5", "97.5", "97.6")] + flat + sell  # touches the EMA, closes under the buy armed by
+    # the confirm candle: cancels it, so the second gap arms a new sell
+    q = ema5.past(minutes_of(twice), {**ema5.DEFAULTS, "target": "50"}, 2)
+    assert [s["skipped"] for s in q["setups"]] == [False, True] and q["summary"]["skipped"] == 1 and q["summary"]["open"] == 1
+
+
+def test_since_days_counts_dates_with_candles():
+    fri = int(datetime(2026, 10, 30, 6, 0, tzinfo=UTC).timestamp() * 1000)
+    mon = int(datetime(2026, 11, 2, 6, 0, tzinfo=UTC).timestamp() * 1000)
+    c = [(fri, None), (mon, None)]
+    assert ema5.since_days(c, 1) == int(datetime(2026, 11, 1, 18, 30, tzinfo=UTC).timestamp() * 1000)  # Mon 00:00 IST
+    assert ema5.since_days(c, 2) == int(datetime(2026, 10, 29, 18, 30, tzinfo=UTC).timestamp() * 1000)  # Fri 00:00 IST
+
+
+def test_rule_06_setup_stop_one_r_target_and_void():
+    c, e = m3([TOUCH, GAP, ("101.5", "101.6", "99.9", "100.1"), ("100.6", "100.7", "98.9", "99"), ("99", "99.2", "98.4", "98.6")])
+    r = ema5.scan(c, e, ema5.DEFAULTS)[0][0]
+    assert r["setup_extreme"] == D("102")  # highest high from the first gap candle to the confirm candle
+    s = ema5.settings_of(ema5.RULE_06)
+    e0 = r["entry_ms"]
+    tr = ema5.step_trade(ema5.open_trade(r, s, False), {e0: (D("100"), D("100.2"), D("99.5"), D("99.6")),
+                                                        e0 + 60_000: (D("99.6"), D("99.7"), D("96.9"), D("97"))})
+    assert tr["stop"] == "103" and tr["target"] == "97" and tr["status"] == "win"  # risk 3 → target 3 below
+    void = ema5.step_trade(ema5.open_trade(r, s, False), {e0: (D("103.5"), D("104"), D("103"), D("103.2"))})
+    assert void["status"] == "void" and ema5.score([void])["trades"] == 0
+    assert "void" in ema5.void_text("GOLD", void) and "stop ≈ 103.00 · target ≈ 94.20" in ema5.ready_text("GOLD", r, s, False)
+
+
+def test_rule_06_settings_checks():
+    s = ema5.clean({"stop_mode": "setup", "target_mode": "risk", "target_r": "1.5", "stop_buffer": "0"}, ema5.DEFAULTS)
+    assert s["stop_mode"] == "setup" and s["target_r"] == "1.5" and s["stop_buffer"] == "0"
+    with pytest.raises(ValueError):
+        ema5.clean({"stop_mode": "trailing"}, ema5.DEFAULTS)
+    with pytest.raises(ValueError):
+        ema5.clean({"target_r": "0"}, ema5.DEFAULTS)

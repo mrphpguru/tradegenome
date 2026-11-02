@@ -246,6 +246,8 @@ function render() {
   marks.push(...jnMarkers(barAt));
   marks.push(...acctMarkers(barAt));
   marks.push(...alertMarks());
+  marks.push(...e5Marks(barAt));
+  marks.push(...ebMarks(barAt));
   marks.sort((a, b) => a.time - b.time);
   const cmarks = candOn ? Candidates.markers(S.cands.candidates, S.asOf, S.cf).map((m) => {
     const b = barAt(m.t);
@@ -2210,6 +2212,8 @@ async function loadAlerts() {
   S.al.last = fired.length ? fired[0].id : null;
   S.al.data = d;
   renderAlerts();
+  if (d.ema5) e5pTick(d);
+  if (d.emabuy) ebpTick(d);
 }
 
 async function alertPost(path, body) {
@@ -2408,6 +2412,7 @@ function applySideTab() {
 function openDrawer(id) {
   document.querySelectorAll(".drawer").forEach((d) => (d.hidden = d.id !== id || !d.hidden));
   document.querySelectorAll(".hdrbtn[data-drawer]").forEach((b) => b.classList.toggle("on", !$(b.dataset.drawer).hidden));
+  document.body.classList.toggle("drawer-open", [...document.querySelectorAll(".drawer")].some((d) => !d.hidden));
 }
 
 function initLayout() {
@@ -2735,7 +2740,7 @@ function renderAlerts() {
   renderAlertTrades();
   const active = d.alerts.filter((a) => a.active);
   const sig = JSON.stringify([s, d.alerts.map((a) => [a.id, a.active, a.paused, a.repeat, a.note, a.level]), (d.fired[0] || {}).id,
-    S.al.err, d.telegram, S.al.edit, d.trades_error, !!d.trades.length, S.al.mark && S.al.mark.id, d.levels_error]);
+    S.al.err, d.telegram, S.al.edit, d.trades_error, !!d.trades.length, S.al.mark && S.al.mark.id, d.levels_error, d.ema5 || null, d.emabuy || null]);
   if (sig === S.al.sig) return;  // keeps half-typed values while the list refreshes
   S.al.sig = sig;
   const keep = {};
@@ -2771,6 +2776,8 @@ function renderAlerts() {
     `<input id="al-lnear" class="alnum" inputmode="decimal" value="${val("al-lnear", s.level_near)}"><small class="mute">pts · PDH/PDL, EQ, 4H</small>` +
     `<button type="button" id="al-lsave">Save</button></div>` +
     (d.levels_error && s.levels ? `<div class="alerr">${esc(d.levels_error)}</div>` : "") +
+    (d.ema5 ? ema5Html(s.ema5, d.ema5, val, chk) : "") +
+    (d.emabuy ? emaBuyHtml(s.emabuy, d.emabuy, val, chk) : "") +
     `<div class="mtfgroup">Your open trades</div>` +
     `<div class="alrow"><label title="Near / at your recorded stop and target, and open P&L at the amounts below. Checked around the clock."><input type="checkbox" id="al-trades"${chk(s.trades)}> alert on my open trades</label></div>` +
     `<div class="alrow"><span>near =</span><input id="al-near" class="alnum" inputmode="decimal" value="${val("al-near", s.near)}"><small class="mute">points from stop / target</small></div>` +
@@ -2805,6 +2812,22 @@ function renderAlerts() {
     $(`al-${k}`).onchange = (e) => set({ [k === "session" ? "session_only" : k]: e.target.checked });
   }
   $("al-tsave").onclick = () => set({ near: $("al-near").value.trim(), pnl_loss: $("al-loss").value.trim(), pnl_gain: $("al-gain").value.trim() });
+  if (d.ema5) {
+    for (const k of ["on", "sells", "buys", "heads_up"]) $(`al-e5-${k}`).onchange = (e) => set({ ema5: { [k]: e.target.checked } });
+    $("al-e5-save").onclick = () => set({ ema5: Object.fromEntries(["min_gap", "body_pct", "cancel", "confirm", "stop", "target", "stop_buffer", "target_r"]
+      .filter((k) => $(`al-e5-${k}`)).map((k) => [k, $(`al-e5-${k}`).value.trim()])) });
+    for (const k of ["stop_mode", "target_mode"]) $(`al-e5-${k}`).onchange = (e) => set({ ema5: { [k]: e.target.value } });
+    if ($("al-e5-r06")) $("al-e5-r06").onclick = () => set({ ema5: { sells: true, buys: false, min_gap: "1", body_pct: "45", cancel: "0.25",
+      confirm: "0.35", stop_mode: "setup", stop_buffer: "1", target_mode: "risk", target_r: "1" } });
+    $("al-e5-past").onchange = (e) => {
+      S.e5p.on = e.target.checked; e5pSave();
+      if (S.e5p.on) { S.e5p.key = null; e5pTick(d); } else { S.e5p.sel = S.e5p.open = null; render(); }
+      renderE5Past();
+    };
+    $("al-e5-days").onchange = (e) => { S.e5p.days = +e.target.value; S.e5p.data = null; e5pSave(); renderE5Past(); e5pTick(d); };
+    renderE5Past();
+  }
+  if (d.emabuy) emaBuyBind(d, set);
   $("al-add").onclick = () => alertPost("/api/alerts/add", { kind: "price", level: $("al-price").value.trim(), repeat: $("al-repeat").checked, last: tkLastPrice() })
     .then(() => { if (!S.al.err && $("al-price")) $("al-price").value = ""; });
   el.querySelectorAll("[data-aldel]").forEach((b) => (b.onclick = () => alertPost("/api/alerts/delete", { id: b.dataset.aldel })));
@@ -2818,6 +2841,517 @@ function renderAlerts() {
       ...(a && a.kind === "price" ? { level: $("al-e-level").value.trim() } : {}) }).then(() => { if (!S.al.err) { S.al.edit = null; renderAlerts(); } });
     $("al-e-cancel").onclick = () => { S.al.edit = null; S.al.err = ""; renderAlerts(); };
   }
+}
+
+// EMA5 live signals (alerts/ema5.py, 47_EMA5_SNAPBACK_SPEC.md §11): settings, the watch status at the newest 3M
+// candle, and the live test (each ready setup followed to its stop / target; score counts one trade at a time).
+function ema5Html(s, v, val, chk) {
+  const hm = (ms) => fmt(ms / 1000).slice(11, 16), w = (side) => (side === "short" ? "▼ SELL" : "▲ BUY");
+  const st = v.status || {};
+  const status = v.error ? `<span class="alerr">${esc(v.error)}</span>`
+    : st.state === "off" ? "off"
+    : st.state === "armed" ? `<b>${w(st.side)}</b> armed since ${hm(st.since_ms)} · last gap ${hm(st.last_gap_ms)} (${st.side === "short" ? "high" : "low"} ${esc(st.gap_level)}) · ${st.gaps} gap, ${st.waits} waiting · waiting for the return candle`
+    : st.state === "confirm" ? `<b>${w(st.side)}</b> return candle closed · waiting for the confirm candle`
+    : st.state === "watching" ? "watching: no setup armed" : esc(st.state || "starting");
+  const num = (k, label, unit) => `<span>${label}</span><input id="al-e5-${k}" class="alnum" inputmode="decimal" value="${val(`al-e5-${k}`, s[k])}">${unit ? `<small class="mute">${unit}</small>` : ""}`;
+  const sc = v.score || {};
+  const tr = (t) => `<div class="alitem">${w(t.side)} ${hm(t.entry_ms)}` +
+    (t.status === "waiting" ? " · waiting for the entry candle"
+      : ` @ ${esc(t.entry)} · ${t.status === "void" ? '<span class="mute">void · setup stop not beyond the entry</span>' : t.status === "open" ? `open · stop ${esc(t.stop)} · target ${esc(t.target)}`
+        : `<b class="${t.status === "win" ? "pos" : "neg"}">${t.status}</b> ${esc(t.net_pts)} pts`}`) +
+    `${t.overlap ? ' <small class="mute">(overlap, not counted)</small>' : ""}</div>`;
+  const r06 = s.sells && !s.buys && s.min_gap === "1" && s.body_pct === "45" && s.cancel === "0.25" && s.confirm === "0.35" &&
+    s.stop_mode === "setup" && s.stop_buffer === "1" && s.target_mode === "risk" && s.target_r === "1";
+  const sel = (k, opts) => `<select id="al-e5-${k}">${opts.map(([v, l]) => `<option value="${v}"${s[k] === v ? " selected" : ""}>${l}</option>`).join("")}</select>`;
+  return `<div class="mtfgroup">EMA5 strategy signals <small class="mute">${r06 ? "rule 0.6" : "rule 0.5 · custom settings"} · gold 3M · research: never an order · <a href="/strategies?id=ema5-snapback">tracking page</a></small></div>` +
+    `<div class="alrow"><label><input type="checkbox" id="al-e5-on"${chk(s.on)}> on</label>` +
+    `<label><input type="checkbox" id="al-e5-sells"${chk(s.sells)}> sells</label><label><input type="checkbox" id="al-e5-buys"${chk(s.buys)}> buys</label>` +
+    `<label title="A message when the return candle closes, 3 minutes before the setup can be ready"><input type="checkbox" id="al-e5-heads_up"${chk(s.heads_up)}> heads-up</label></div>` +
+    `<div class="alrow">${num("min_gap", "gap >", "pts")}${num("body_pct", "body ≥", "%")}${num("cancel", "cancel", "")}${num("confirm", "confirm", "pts")}</div>` +
+    `<div class="alrow"><span>stop</span>${sel("stop_mode", [["fixed", "fixed pts"], ["setup", "setup high/low ±"]])}` +
+    (s.stop_mode === "setup" ? num("stop_buffer", "", "pts") : num("stop", "", "pts")) + `</div>` +
+    `<div class="alrow"><span>target</span>${sel("target_mode", [["points", "fixed pts"], ["risk", "× risk"]])}` +
+    (s.target_mode === "risk" ? num("target_r", "", "R") : num("target", "", "pts")) +
+    `<button type="button" id="al-e5-save">Save</button>${r06 ? "" : '<button type="button" id="al-e5-r06" title="sells only · gap 1 · body 45 % · cancel 0.25 · confirm 0.35 · stop setup high + 1 · target 1 × risk">Use rule 0.6</button>'}</div>` +
+    `<div class="alrow"><small>${status}</small></div>` +
+    `<div class="alrow"><small>Live test: ${sc.trades || 0} trades · ${sc.wins || 0} wins · ${esc(sc.net_pts || "0")} pts ($${esc(sc.net_usd || "0")}, 0.40 lots, after fees)${sc.open ? ` · ${sc.open} open` : ""}</small></div>` +
+    ((v.trades || []).length ? v.trades.slice(0, 8).map(tr).join("") : "") +
+    `<div class="alrow e5pastbar"><label title="Every setup these settings find in the recorded candles, marked candle by candle on the chart with its trade and result">` +
+    `<input type="checkbox" id="al-e5-past"${chk(S.e5p.on)}> Show past setups on the chart</label><span>last</span>` +
+    `<select id="al-e5-days">${E5P_DAYS.map((n) => `<option value="${n}"${n === S.e5p.days ? " selected" : ""}>${n} day${n > 1 ? "s" : ""}</option>`).join("")}</select></div>` +
+    `<div id="al-e5-pastout"></div>`;
+}
+
+// ---- EMA5 past setups (alerts/ema5.py past, /api/alerts/ema5/past): every ready setup of the last N trading days with
+// the saved settings, followed to its stop / target on the recorded minutes, one trade at a time like the live test.
+// Drawn on the chart (gap / return / confirm / entry / exit markers with a sentence each, and a position box from the
+// entry to the exit) and listed under the EMA5 settings with a summary; a row opens the setup candle by candle and
+// moves the chart to it. Display only: the page's own choice (this browser), never sent to the alert loop.
+const E5P_KEY = "sentinel.ema5past", E5P_DAYS = [1, 2, 3, 5, 7, 10, 20, 30];
+S.e5p = (() => {
+  try { const o = JSON.parse(localStorage.getItem(E5P_KEY) || "{}"); return { on: !!o.on, days: E5P_DAYS.includes(o.days) ? o.days : 2 }; }
+  catch { return { on: false, days: 2 }; }
+})();
+Object.assign(S.e5p, { data: null, err: "", at: 0, key: null, sel: null, open: null, busy: false });
+{ const u = new URLSearchParams(location.search), q = +u.get("ema5past"); if (E5P_DAYS.includes(q)) Object.assign(S.e5p, { on: true, days: q, go: +u.get("e5sel") || null }); }  // a link that opens with them on (e5sel = one setup's entry ms: the strategies page lands on it)
+
+function e5pSave() { try { localStorage.setItem(E5P_KEY, JSON.stringify({ on: S.e5p.on, days: S.e5p.days })); } catch { /* private mode */ } }
+
+async function loadE5Past() {
+  const p = S.e5p;
+  if (!p.on || p.busy) return;
+  p.busy = true; p.at = Date.now();
+  try {
+    const d = await (await fetch(`/api/alerts/ema5/past?days=${p.days}`)).json();
+    if (d.error) { p.err = d.error; p.data = null; } else { p.err = ""; p.data = d; }
+  } catch { p.err = "the viewer server did not answer"; }
+  p.busy = false;
+  renderE5Past(); render();
+  const go = p.go && p.data && p.data.setups.find((x) => x.entry_ms === p.go);
+  if (go) {  // a deep link: wait for the page's own start (meta + first chart) before moving the chart
+    p.go = null; p.sel = p.open = go.entry_ms; renderE5Past();
+    for (let i = 0; i < 60 && !(S.meta && S.drawn && S.drawn.length); i++) await new Promise((r) => setTimeout(r, 500));
+    e5Focus(go);
+  }
+}
+
+// Called on every alerts poll: refetch when the settings changed, else once a minute in Live (new setups / results).
+function e5pTick(d) {
+  const p = S.e5p, key = JSON.stringify([d.settings.ema5, p.days]);
+  if (!p.on) return;
+  if (key !== p.key || (S.mode === "live" && Date.now() - p.at > 60000)) { p.key = key; loadE5Past(); }
+}
+
+const e5Side = (x) => (x.side === "short" ? "SELL" : "BUY");
+const e5Pts = (v) => (v == null ? "" : `${+v > 0 ? "+" : +v < 0 ? "−" : ""}${Math.abs(+v).toFixed(2)}`);
+const e5Hm = (ms) => fmt(ms / 1000).slice(11, 16), e5Day = (ms) => fmt(ms / 1000).slice(5, 10);
+const e5Shown = () => (S.e5p.on && S.e5p.data ? S.e5p.data.setups : []);
+
+// The setup's story, one line per candle that mattered (also the chart tips): [ms, label, sentence].
+function e5Exits(s) {
+  return `stop ${s.stop_mode === "setup" ? `setup high/low ± ${esc(s.stop_buffer)}` : esc(s.stop)} / target ${s.target_mode === "risk" ? `${esc(s.target_r)} × risk` : esc(s.target)}`;
+}
+
+function e5Story(x) {
+  const sh = x.side === "short", rel = sh ? "above" : "below", n = (v) => (+v).toFixed(DP);
+  const out = [[x.gap.ms, "Gap", `gap candle: ${sh ? "low" : "high"} ${n(sh ? x.gap.l : x.gap.h)} ${rel} EMA ${n(x.gap.ema)}, the candle does not touch it → ${e5Side(x)} armed`]];
+  if (x.gaps > 1) out.push([x.last_gap_ms, "Last gap", `last of ${x.gaps} gap candles: its ${sh ? "high" : "low"} ${n(x.gap_level)} is the cancel level`]);
+  if (x.waits) out.push([x.ret.ms, "", `${x.waits} candle${x.waits > 1 ? "s" : ""} waited near the EMA without cancelling`]);
+  out.push([x.ret.ms, "Return", `return candle: ${sh ? "red" : "green"}, ${x.share}% of its body ${sh ? "below" : "above"} EMA ${n(x.ret.ema)}, closed ${n(x.ret.c)} · ready if the next close is ${sh ? "≤" : "≥"} ${n(x.need)}`]);
+  out.push([x.conf.ms, "Confirm", `confirm candle closed ${n(x.conf.c)}, ${n(x.margin)} ${sh ? "below" : "above"} the return close → setup ready`]);
+  if (x.entry == null) { out.push([x.entry_ms, "Entry", `entry candle ${e5Hm(x.entry_ms)} not recorded yet`]); return out; }
+  if (x.status === "void") { out.push([x.entry_ms, "Void", `entry candle opened ${n(x.entry)}; the setup stop ${n(x.setup_extreme)} ${sh ? "+" : "−"} buffer is not ${sh ? "above" : "below"} it → no trade`]); return out; }
+  out.push([x.entry_ms, e5Side(x), `${x.skipped ? "not taken (an EMA5 trade was still open) · would " : ""}${sh ? "sell" : "buy"} at the open ${n(x.entry)} · stop ${n(x.stop)} · target ${n(x.target)}`]);
+  if (x.status === "win" || x.status === "loss") {
+    out.push([x.exit_ms, x.status === "win" ? "Target" : "Stop", `${x.status === "win" ? "target" : "stop"} ${n(x.exit)} reached ${e5Hm(x.exit_ms)} → ${e5Pts(x.net_pts)} pts after fees ($${x.net_usd}, 0.40 lots)${x.skipped ? " · not counted" : ""}`]);
+  } else out.push([null, "Open", "still open: neither stop nor target reached in the recorded minutes"]);
+  return out;
+}
+
+function e5Marks(barAt) {
+  const out = [];
+  for (const x of e5Shown()) {
+    const sh = x.side === "short", sel = S.e5p.sel === x.entry_ms, dim = x.skipped && !sel;
+    const add = (ms, position, color, shape, text, tip) => {
+      if (ms == null || ms / 1000 > S.asOf) return;
+      const b = barAt(ms / 1000 + 1);
+      if (b) out.push({ time: b.t + IST, position, color: dim ? "#64748b" : color, shape, text, tip: `EMA5 ${e5Side(x)} ${e5Day(x.entry_ms)}: ${tip}` });
+    };
+    const story = e5Story(x), tip = (label) => (story.find((s) => s[1] === label) || [])[2] || "";
+    const side = sh ? "aboveBar" : "belowBar", far = sh ? "belowBar" : "aboveBar";
+    add(x.gap.ms, side, "#f59e0b", "circle", "G", tip("Gap"));
+    add(x.ret.ms, far, "#a78bfa", "circle", `R ${x.share}%`, tip("Return"));
+    add(x.conf.ms, far, "#38bdf8", "circle", "C", tip("Confirm"));
+    if (x.entry != null) add(x.entry_ms, side, sh ? "#f43f5e" : "#22c55e", sh ? "arrowDown" : "arrowUp",
+      `${x.skipped ? "skip " : ""}${e5Side(x)} ${(+x.entry).toFixed(DP)}`, tip(e5Side(x)));
+    if (x.exit_ms && x.status !== "void") add(x.exit_ms, x.status === "win" ? far : side, x.status === "win" ? "#22c55e" : "#ef4444", "square",
+      `${e5Pts(x.net_pts)}`, tip(x.status === "win" ? "Target" : "Stop"));
+  }
+  return out;
+}
+
+// Position boxes like a trading platform's: green from entry to target, red from entry to stop, entry → exit in time.
+// Skipped setups: a faint dashed outline. The selected one is brighter. A dashed amber line marks the cancel level
+// (the last gap candle's high / low) from the first gap candle to the return candle.
+function drawE5Boxes(ctx, X, right, paneW, paneH) {
+  const pick = e5Shown().find((x) => x.entry_ms === S.e5p.sel);
+  if (pick && pick.gap.ms / 1000 <= S.asOf) {  // the clicked setup: a highlighted band from its first gap candle to its entry candle
+    const a = X(pick.gap.ms / 1000), b = X(pick.entry_ms / 1000 + 180);
+    if (a !== null && b !== null && b > 0 && a < paneW) {
+      const w = Math.max(b - a, 6), sh = pick.side === "short";
+      ctx.fillStyle = "rgba(250,204,21,0.10)"; ctx.fillRect(a, 0, w, paneH);
+      ctx.strokeStyle = "rgba(250,204,21,0.85)"; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
+      ctx.strokeRect(Math.round(a) + 0.5, 1.5, Math.round(w), paneH - 3); ctx.setLineDash([]);
+      const label = `${sh ? "▼" : "▲"} EMA5 ${e5Side(pick)} setup · gap ${e5Hm(pick.gap.ms)} → entry ${e5Hm(pick.entry_ms)}` +
+        (pick.status === "win" || pick.status === "loss" ? ` · ${e5Pts(pick.net_pts)} pts` : "") + (pick.skipped ? " · skipped" : "");
+      ctx.save(); ctx.font = "700 11px Inter, Segoe UI, sans-serif";
+      const lw = ctx.measureText(label).width + 12, lx = Math.min(Math.max(a, 2), paneW - lw - 2);
+      ctx.fillStyle = "rgba(250,204,21,0.95)"; ctx.fillRect(lx, paneH - 26, lw, 20);
+      ctx.fillStyle = "#111827"; ctx.textBaseline = "middle"; ctx.fillText(label, lx + 6, paneH - 16); ctx.restore();
+    }
+  }
+  for (const x of e5Shown()) {
+    const sel = S.e5p.sel === x.entry_ms, gy = candles.priceToCoordinate(+x.gap_level);
+    const ga = X(x.gap.ms / 1000), gb = X(x.ret.ms / 1000);
+    if (gy !== null && ga !== null && gb !== null && x.gap.ms / 1000 <= S.asOf) {
+      ctx.strokeStyle = `rgba(245,158,11,${sel ? 0.9 : 0.45})`; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(ga, gy + 0.5); ctx.lineTo(Math.max(gb, ga + 4), gy + 0.5); ctx.stroke(); ctx.setLineDash([]);
+    }
+    if (x.entry == null || x.status === "void" || x.entry_ms / 1000 > S.asOf) continue;
+    const done = x.exit_ms && x.exit_ms / 1000 <= S.asOf;
+    const a = X(x.entry_ms / 1000), b = done ? X(x.exit_ms / 1000 + 60) : right;
+    const ye = candles.priceToCoordinate(+x.entry), yt = candles.priceToCoordinate(+x.target), ys = candles.priceToCoordinate(+x.stop);
+    if (a === null || b === null || ye === null || yt === null || ys === null || b < 0 || a > paneW) continue;
+    const w = Math.max(b - a, 3);
+    if (x.skipped) {
+      ctx.strokeStyle = `rgba(148,163,184,${sel ? 0.8 : 0.35})`; ctx.setLineDash([2, 3]);
+      ctx.strokeRect(a + 0.5, Math.min(yt, ys) + 0.5, w, Math.abs(yt - ys)); ctx.setLineDash([]);
+    } else {
+      ctx.fillStyle = `rgba(34,197,94,${sel ? 0.22 : 0.11})`; ctx.fillRect(a, Math.min(ye, yt), w, Math.abs(yt - ye));
+      ctx.fillStyle = `rgba(244,63,94,${sel ? 0.22 : 0.11})`; ctx.fillRect(a, Math.min(ye, ys), w, Math.abs(ys - ye));
+      ctx.strokeStyle = x.side === "short" ? "rgba(244,63,94,0.9)" : "rgba(34,197,94,0.9)"; ctx.lineWidth = sel ? 2 : 1;
+      ctx.beginPath(); ctx.moveTo(a, ye + 0.5); ctx.lineTo(a + w, ye + 0.5); ctx.stroke();
+      const label = `${e5Side(x)} ${done ? `${e5Pts(x.net_pts)} pts` : "open"}`;
+      if (w > ctx.measureText(label).width + 6) {
+        ctx.fillStyle = !done ? "#c9d6e8" : x.status === "win" ? "#4ade80" : "#f87171";
+        ctx.fillText(label, a + 3, (x.side === "short" ? Math.min(ye, ys) : Math.min(ye, yt)) + 2);
+      }
+    }
+    const story = e5Story(x);
+    S.hoverBoxes.push({ x: a, y: Math.min(yt, ys), w, h: Math.abs(yt - ys), tip: `EMA5 ${e5Side(x)} ${e5Day(x.entry_ms)} ${e5Hm(x.entry_ms)}: ${story[story.length - 1][2]}` });
+  }
+}
+
+function renderE5Past() {
+  const el = $("al-e5-pastout"), p = S.e5p;
+  if (!el) return;
+  if (!p.on) { el.innerHTML = ""; return; }
+  if (p.err) { el.innerHTML = `<div class="alerr">${esc(p.err)}</div>`; return; }
+  if (!p.data) { el.innerHTML = '<small class="mute">reading the recorded candles…</small>'; return; }
+  const d = p.data, sm = d.summary, n = (v) => (+v).toFixed(DP);
+  const cls = (v) => (+v > 0 ? "pos" : +v < 0 ? "neg" : "");
+  const side = (t, label) => (t.trades ? `${label} ${t.wins}/${t.trades} · <b class="${cls(t.net_pts)}">${e5Pts(t.net_pts)}</b>` : `${label} —`);
+  const head = `<div class="e5sum"><div class="e5big"><b class="${cls(sm.net_pts)}">${e5Pts(sm.net_pts)} pts</b>` +
+    `<span class="${cls(sm.net_usd)}">${+sm.net_usd < 0 ? "−" : "+"}$${Math.abs(+sm.net_usd).toFixed(2)}</span></div>` +
+    `<div><b>${sm.trades}</b> trades · <b>${sm.wins}</b> won · <b>${sm.losses}</b> lost${sm.win_pct ? ` · ${sm.win_pct}%` : ""}</div>` +
+    `<div class="mute">${side(sm.sells, "▼ sells")} · ${side(sm.buys, "▲ buys")}${sm.best ? ` · best ${e5Pts(sm.best)} · worst ${e5Pts(sm.worst)}` : ""}</div>` +
+    `<div class="mute">since ${fmt(d.since_ms / 1000).slice(0, 10)} · ${d.setups.length} setup${d.setups.length === 1 ? "" : "s"}` +
+    `${sm.skipped ? ` · ${sm.skipped} skipped (a trade was open)` : ""}${sm.open ? ` · ${sm.open} open` : ""}${sm.void ? ` · ${sm.void} void` : ""} · after fees, 0.40 lots, ${e5Exits(d.settings)}</div></div>`;
+  const legend = '<div class="e5legend"><i style="background:#f59e0b"></i>gap <i style="background:#a78bfa"></i>return <i style="background:#38bdf8"></i>confirm ' +
+    '<i style="background:#f43f5e"></i>sell <i style="background:#22c55e"></i>buy / target <i style="background:#ef4444"></i>stop · hover a marker for its candle</div>';
+  const rows = [...d.setups].reverse().map((x) => {
+    const res = x.status === "win" || x.status === "loss" ? `<b class="${cls(x.net_pts)}">${e5Pts(x.net_pts)}</b>` : x.status === "void" ? '<small class="mute">void</small>' : x.entry == null ? "waiting" : "open";
+    const open = p.open === x.entry_ms;
+    return `<div class="e5row${x.skipped ? " skip" : ""}${p.sel === x.entry_ms ? " sel" : ""}" data-e5="${x.entry_ms}">` +
+      `<span class="e5t">${e5Day(x.entry_ms)} ${e5Hm(x.entry_ms)}</span><span class="e5s ${x.side}">${x.side === "short" ? "▼ SELL" : "▲ BUY"}</span>` +
+      `<span class="e5p">${x.entry == null ? "—" : `${n(x.entry)} → ${x.exit ? n(x.exit) : "…"}`}</span><span class="e5r">${x.skipped ? `<small>skipped</small> ` : ""}${res}</span>` +
+      `<span class="e5c">${open ? "▾" : "▸"}</span></div>` +
+      (open ? `<div class="e5story">${e5Story(x).map(([ms, label, txt]) => `<div><span class="e5t">${ms ? e5Hm(ms) : ""}</span><b>${esc(label)}</b> ${esc(txt)}</div>`).join("")}</div>` : "");
+  }).join("");
+  el.innerHTML = head + legend + (rows ? `<div class="e5list">${rows}</div>` : '<small class="mute">No setup in these days with these settings.</small>');
+  el.querySelectorAll("[data-e5]").forEach((r) => (r.onclick = () => {
+    const ms = +r.dataset.e5;
+    p.open = p.open === ms ? null : ms; p.sel = ms;
+    renderE5Past(); e5Focus(d.setups.find((x) => x.entry_ms === ms));
+  }));
+}
+
+// Move the chart to a setup: from a few candles before its gap candle to a few after its exit. 3M or finer keeps the
+// candles readable; a larger timeframe switches to 3M. A setup the chart does not hold (Live over a weekend holds no
+// 3M candles; Replay may be on another day) opens its day in Replay at once, at the day's end, so every setup of that
+// day is marked; "Return to Live" goes back.
+async function e5Focus(x, loaded = false) {
+  if (!x) return;
+  if (TFS.find(([n]) => n === S.tf)[1] > 180 && MT) selectTfFromPanel("3M");
+  const sec = () => TFS.find(([n]) => n === S.tf)[1];
+  const idx = (ms) => (S.drawn || []).findIndex((b) => b.t <= ms / 1000 && ms / 1000 < b.t + sec());
+  render();
+  let i = idx(x.gap.ms);
+  if (i < 0 && !loaded) {
+    const day = new Date(x.gap.ms).toISOString().slice(0, 10);
+    alertNote(`<div>Opening ${day} in Replay for EMA5 ${e5Side(x)} ${e5Day(x.entry_ms)} ${e5Hm(x.entry_ms)}…</div>`);
+    if (await loadDay(day)) {
+      alertNote(`<div>EMA5 ${e5Side(x)} ${e5Day(x.entry_ms)} ${e5Hm(x.entry_ms)} · ${day} opened in Replay with all its setups marked.</div>` +
+        `<div><small>Return to Live (under the chart) goes back.</small></div>`);
+      return e5Focus(x, true);
+    }
+    alertNote(`<div>Could not open ${day} in Replay.</div>`);
+    return;
+  }
+  if (i < 0) return;
+  const end = (x.exit_ms || x.entry_ms) / 1000 + 60;
+  if (S.mode !== "live" && S.asOf < end) { setAsOf(+$("slider").max); render(); i = idx(x.gap.ms); }
+  const j = x.exit_ms ? idx(x.exit_ms) : -1;
+  const k = idx(x.entry_ms);  // the setup's formation in view first; a late exit is a scroll away
+  const range = { from: i - 18, to: Math.max(k >= 0 ? k : i + 4, Math.min(j, (k >= 0 ? k : i) + 25)) + 15 };
+  const zoom = () => { try { chart.timeScale().setVisibleLogicalRange(range); } catch { /* none */ } };
+  zoom(); setTimeout(zoom, 150); setTimeout(zoom, 600);  // after a day load's fitContent and its first renders
+}
+
+// ---- EMA buy 15M (alerts/emabuy.py, 50_EMA_BUY_15M.md): settings, the watch status at the newest 15M candle, the live
+// test (each ready buy followed: ATR skip / void at the entry, 1R → stop to entry → trail, the exit) and past setups on
+// the chart. Same layout as the EMA5 block; its own state (S.ebp), endpoint and colours (the trail stop in violet).
+function emaBuyHtml(s, v, val, chk) {
+  const hm = (ms) => fmt(ms / 1000).slice(11, 16);
+  const st = v.status || {};
+  const status = v.error ? `<span class="alerr">${esc(v.error)}</span>`
+    : st.state === "off" ? "off"
+    : st.state === "armed" ? `<b>▲ BUY</b> armed since ${hm(st.since_ms)} · last gap ${hm(st.last_gap_ms)} (low ${esc(st.gap_level)}) · ${st.gaps} gap, ${st.waits} waiting · waiting for the return candle`
+    : st.state === "confirm" ? "<b>▲ BUY</b> return candle closed · waiting for the confirm candle"
+    : st.state === "watching" ? `watching: no buy armed${st.ema ? ` · EMA34 ${esc(st.ema)}` : ""}` : esc(st.state || "starting");
+  const num = (k, label, unit, tip) => `<span${tip ? ` title="${tip}"` : ""}>${label}</span><input id="al-eb-${k}" class="alnum" inputmode="decimal" value="${val(`al-eb-${k}`, s[k])}">${unit ? `<small class="mute">${unit}</small>` : ""}`;
+  const sc = v.score || {};
+  const tr = (t) => `<div class="alitem">▲ BUY ${hm(t.entry_ms)}` +
+    (t.status === "waiting" ? " · waiting for the entry candle"
+      : ` @ ${esc(t.entry)} · ${t.status === "void" ? '<span class="mute">void · setup stop not below the entry</span>'
+        : t.status === "skip" ? `<span class="mute">skipped · stop ${esc(t.risk)} pts = ${esc(t.ratio)} × ATR</span>`
+        : t.status === "open" ? `open · ${t.armed_ms ? `1R reached, trail stop ${esc(t.trail_stop)}` : `stop ${esc(t.stop)} · 1R ${esc(t.target)}`}`
+        : `<b class="${t.status === "win" ? "pos" : "neg"}">${t.status}</b> ${esc(t.net_pts)} pts`}`) +
+    `${t.overlap ? ' <small class="mute">(overlap, not counted)</small>' : ""}</div>`;
+  const rule = s.min_gap === "1" && s.body_pct === "45" && s.cancel === "0.25" && s.confirm === "0.35" && s.stop_buffer === "1" && s.atr_skip === "4" && s.trail;
+  return `<div class="mtfgroup">EMA buy 15M signals <small class="mute">${rule ? "rule 1.0" : "custom settings"} · gold 15M EMA34 · buys only · research: never an order · <a href="/strategies?id=ema-buy-15m">tracking page</a></small></div>` +
+    `<div class="alrow"><label><input type="checkbox" id="al-eb-on"${chk(s.on)}> on</label>` +
+    `<label title="A message when the return candle closes, 15 minutes before the setup can be ready"><input type="checkbox" id="al-eb-heads_up"${chk(s.heads_up)}> heads-up</label>` +
+    `<label title="On: at 1R the stop moves to the entry and then trails under the last 3 candles' low. Off: exit at the 1R target"><input type="checkbox" id="al-eb-trail"${chk(s.trail)}> trail after 1R</label></div>` +
+    `<div class="alrow">${num("min_gap", "gap >", "pts")}${num("body_pct", "body ≥", "%")}${num("cancel", "cancel", "")}${num("confirm", "confirm", "pts")}</div>` +
+    `<div class="alrow">${num("stop_buffer", "stop setup low −", "pts")}${num("atr_skip", "skip stop >", "× ATR", "No trade when the stop is more than this many ATR (average 15M range of the last 14 candles) below the entry; 0 = never skip")}` +
+    `<button type="button" id="al-eb-save">Save</button>${rule ? "" : '<button type="button" id="al-eb-r10" title="gap 1 · body 45 % · cancel 0.25 · confirm 0.35 · stop setup low − 1 · skip > 4 ATR · trail after 1R">Use rule 1.0</button>'}</div>` +
+    `<div class="alrow"><small>${status}</small></div>` +
+    `<div class="alrow"><small>Live test: ${sc.trades || 0} trades · ${sc.wins || 0} wins · ${esc(sc.net_pts || "0")} pts ($${esc(sc.net_usd || "0")}, 0.40 lots, after fees)${sc.open ? ` · ${sc.open} open` : ""}</small></div>` +
+    ((v.trades || []).length ? v.trades.slice(0, 8).map(tr).join("") : "") +
+    `<div class="alrow e5pastbar"><label title="Every buy setup these settings find in the recorded candles, marked on the chart with its trade, trail and result">` +
+    `<input type="checkbox" id="al-eb-past"${chk(S.ebp.on)}> Show past EMA buy setups on the chart</label><span>last</span>` +
+    `<select id="al-eb-days">${EBP_DAYS.map((n) => `<option value="${n}"${n === S.ebp.days ? " selected" : ""}>${n} day${n > 1 ? "s" : ""}</option>`).join("")}</select></div>` +
+    `<div id="al-eb-pastout"></div>`;
+}
+
+function emaBuyBind(d, set) {
+  for (const k of ["on", "heads_up", "trail"]) $(`al-eb-${k}`).onchange = (e) => set({ emabuy: { [k]: e.target.checked } });
+  $("al-eb-save").onclick = () => set({ emabuy: Object.fromEntries(["min_gap", "body_pct", "cancel", "confirm", "stop_buffer", "atr_skip"]
+    .map((k) => [k, $(`al-eb-${k}`).value.trim()])) });
+  if ($("al-eb-r10")) $("al-eb-r10").onclick = () => set({ emabuy: { min_gap: "1", body_pct: "45", cancel: "0.25", confirm: "0.35", stop_buffer: "1", atr_skip: "4", trail: true } });
+  $("al-eb-past").onchange = (e) => {
+    S.ebp.on = e.target.checked; ebpSave();
+    if (S.ebp.on) { S.ebp.key = null; ebpTick(d); } else { S.ebp.sel = S.ebp.open = null; render(); }
+    renderEbPast();
+  };
+  $("al-eb-days").onchange = (e) => { S.ebp.days = +e.target.value; S.ebp.data = null; ebpSave(); renderEbPast(); ebpTick(d); };
+  renderEbPast();
+}
+
+const EBP_KEY = "sentinel.emabuypast", EBP_DAYS = [1, 2, 3, 5, 7, 10, 20, 30];
+S.ebp = (() => {
+  try { const o = JSON.parse(localStorage.getItem(EBP_KEY) || "{}"); return { on: !!o.on, days: EBP_DAYS.includes(o.days) ? o.days : 5 }; }
+  catch { return { on: false, days: 5 }; }
+})();
+Object.assign(S.ebp, { data: null, err: "", at: 0, key: null, sel: null, open: null, busy: false });
+{ const u = new URLSearchParams(location.search), q = +u.get("ebpast"); if (EBP_DAYS.includes(q)) Object.assign(S.ebp, { on: true, days: q, go: +u.get("ebsel") || null }); }  // the strategies page's chart ↗ link
+
+function ebpSave() { try { localStorage.setItem(EBP_KEY, JSON.stringify({ on: S.ebp.on, days: S.ebp.days })); } catch { /* private mode */ } }
+
+async function loadEbPast() {
+  const p = S.ebp;
+  if (!p.on || p.busy) return;
+  p.busy = true; p.at = Date.now();
+  try {
+    const d = await (await fetch(`/api/alerts/emabuy/past?days=${p.days}`)).json();
+    if (d.error) { p.err = d.error; p.data = null; } else { p.err = ""; p.data = d; }
+  } catch { p.err = "the viewer server did not answer"; }
+  p.busy = false;
+  renderEbPast(); render();
+  const go = p.go && p.data && p.data.setups.find((x) => x.entry_ms === p.go);
+  if (go) {
+    p.go = null; p.sel = p.open = go.entry_ms; renderEbPast();
+    for (let i = 0; i < 60 && !(S.meta && S.drawn && S.drawn.length); i++) await new Promise((r) => setTimeout(r, 500));
+    ebFocus(go);
+  }
+}
+
+function ebpTick(d) {
+  const p = S.ebp, key = JSON.stringify([d.settings.emabuy, p.days]);
+  if (!p.on) return;
+  if (key !== p.key || (S.mode === "live" && Date.now() - p.at > 60000)) { p.key = key; loadEbPast(); }
+}
+
+const ebShown = () => (S.ebp.on && S.ebp.data ? S.ebp.data.setups : []);
+const EB_KIND = { stop: "stop", entry: "stop at entry", trail: "trail stop", target: "1R target" };
+
+function ebStory(x) {
+  const n = (v) => (+v).toFixed(DP);
+  const out = [[x.gap.ms, "Gap", `gap candle: high ${n(x.gap.h)} below EMA34 ${n(x.gap.ema)}, the candle does not touch it → BUY armed`]];
+  if (x.gaps > 1) out.push([x.last_gap_ms, "Last gap", `last of ${x.gaps} gap candles: its low ${n(x.gap_level)} is the cancel level`]);
+  if (x.waits) out.push([x.ret.ms, "", `${x.waits} candle${x.waits > 1 ? "s" : ""} waited near the EMA without cancelling`]);
+  out.push([x.ret.ms, "Return", `return candle: green, ${x.share}% of its body above EMA34 ${n(x.ret.ema)}, closed ${n(x.ret.c)} · ready if the next close is ≥ ${n(x.need)}`]);
+  out.push([x.conf.ms, "Confirm", `confirm candle closed ${n(x.conf.c)}, ${n(x.margin)} above the return close → setup ready`]);
+  if (x.entry == null) { out.push([x.entry_ms, "Entry", `entry candle ${e5Hm(x.entry_ms)} not recorded yet`]); return out; }
+  if (x.status === "void") { out.push([x.entry_ms, "Void", `entry opened ${n(x.entry)}; the setup low ${n(x.setup_extreme)} − buffer is not below it → no trade`]); return out; }
+  if (x.status === "skip") {
+    out.push([x.entry_ms, "Skip", `entry opened ${n(x.entry)}; stop ${n(x.stop)} is ${x.risk} pts = ${x.ratio} × ATR ${(+x.atr).toFixed(1)}, over the ${S.ebp.data.settings.atr_skip} × ATR limit → no trade`]);
+    return out;
+  }
+  out.push([x.entry_ms, "BUY", `${x.skipped ? "not taken (an EMA buy trade was still open) · would " : ""}buy at the open ${n(x.entry)} · stop ${n(x.stop)} (${x.risk} pts = ${x.ratio} × ATR) · 1R ${n(x.target)}`]);
+  const raises = Math.max((x.steps || []).length - 1, 0);
+  if (x.armed_ms) out.push([x.armed_ms, "1R", `1R ${n(x.target)} reached: stop moved to the entry, then trailed under the last 3 candles' low (${raises} raise${raises === 1 ? "" : "s"})`]);
+  if (x.status === "win" || x.status === "loss") {
+    out.push([x.exit_ms, "Exit", `${EB_KIND[x.exit_kind] || "exit"} ${n(x.exit)} reached ${e5Hm(x.exit_ms)} → ${e5Pts(x.net_pts)} pts after fees ($${x.net_usd}, 0.40 lots)${x.skipped ? " · not counted" : ""}`]);
+  } else out.push([null, "Open", x.armed_ms ? `still open: trail stop ${n(x.trail_stop)}` : "still open: neither the stop nor 1R reached in the recorded minutes"]);
+  return out;
+}
+
+function ebMarks(barAt) {
+  const out = [];
+  for (const x of ebShown()) {
+    const sel = S.ebp.sel === x.entry_ms, dim = (x.skipped || x.status === "skip") && !sel;
+    const add = (ms, position, color, shape, text, tip) => {
+      if (ms == null || ms / 1000 > S.asOf) return;
+      const b = barAt(ms / 1000 + 1);
+      if (b) out.push({ time: b.t + IST, position, color: dim ? "#64748b" : color, shape, text, tip: `EMA buy ${e5Day(x.entry_ms)}: ${tip}` });
+    };
+    const story = ebStory(x), tip = (label) => (story.find((s) => s[1] === label) || [])[2] || "";
+    if (sel || x.status !== "skip") {
+      add(x.gap.ms, "belowBar", "#f59e0b", "circle", "G", tip("Gap"));
+      add(x.ret.ms, "aboveBar", "#a78bfa", "circle", `R ${x.share}%`, tip("Return"));
+      add(x.conf.ms, "aboveBar", "#38bdf8", "circle", "C", tip("Confirm"));
+    }
+    if (x.entry == null) continue;
+    if (x.status === "skip") add(x.entry_ms, "belowBar", "#fb923c", "circle", `skip ${x.ratio}×ATR`, tip("Skip"));
+    else if (x.status !== "void") add(x.entry_ms, "belowBar", "#22c55e", "arrowUp", `${x.skipped ? "skip " : ""}EB BUY ${(+x.entry).toFixed(DP)}`, tip("BUY"));
+    if (x.exit_ms && (x.status === "win" || x.status === "loss")) add(x.exit_ms, x.status === "win" ? "aboveBar" : "belowBar", x.status === "win" ? "#c084fc" : "#ef4444", "square", `${e5Pts(x.net_pts)}`, tip("Exit"));
+  }
+  return out;
+}
+
+// Boxes as the EMA5 ones (green entry → 1R, red entry → stop, up to 1R in time) plus the trail stop as a violet step
+// line from 1R to the exit. An ATR-skipped setup: its stop (red) and the ATR limit (dashed orange) at the entry candle.
+function drawEbBoxes(ctx, X, right, paneW, paneH) {
+  const pick = ebShown().find((x) => x.entry_ms === S.ebp.sel);
+  if (pick && pick.gap.ms / 1000 <= S.asOf) {
+    const a = X(pick.gap.ms / 1000), b = X(pick.entry_ms / 1000 + 900);
+    if (a !== null && b !== null && b > 0 && a < paneW) {
+      const w = Math.max(b - a, 6);
+      ctx.fillStyle = "rgba(250,204,21,0.10)"; ctx.fillRect(a, 0, w, paneH);
+      ctx.strokeStyle = "rgba(250,204,21,0.85)"; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
+      ctx.strokeRect(Math.round(a) + 0.5, 1.5, Math.round(w), paneH - 3); ctx.setLineDash([]);
+      const label = `▲ EMA buy 15M setup · gap ${e5Hm(pick.gap.ms)} → entry ${e5Hm(pick.entry_ms)}` +
+        (pick.status === "win" || pick.status === "loss" ? ` · ${e5Pts(pick.net_pts)} pts` : pick.status === "skip" ? ` · skipped (${pick.ratio} × ATR)` : "") + (pick.skipped ? " · not taken" : "");
+      ctx.save(); ctx.font = "700 11px Inter, Segoe UI, sans-serif";
+      const lw = ctx.measureText(label).width + 12, lx = Math.min(Math.max(a, 2), paneW - lw - 2);
+      ctx.fillStyle = "rgba(250,204,21,0.95)"; ctx.fillRect(lx, paneH - 26, lw, 20);
+      ctx.fillStyle = "#111827"; ctx.textBaseline = "middle"; ctx.fillText(label, lx + 6, paneH - 16); ctx.restore();
+    }
+  }
+  for (const x of ebShown()) {
+    if (x.entry == null || x.status === "void" || x.entry_ms / 1000 > S.asOf) continue;
+    const sel = S.ebp.sel === x.entry_ms;
+    const a = X(x.entry_ms / 1000);
+    const ye = candles.priceToCoordinate(+x.entry), ys = candles.priceToCoordinate(+x.stop);
+    if (a === null || ye === null || ys === null || a > paneW) continue;
+    if (x.status === "skip") {
+      const lim = +x.entry - +S.ebp.data.settings.atr_skip * +x.atr, yl = candles.priceToCoordinate(lim), w = sel ? 90 : 40;
+      if (yl !== null) { ctx.fillStyle = `rgba(251,146,60,${sel ? 0.16 : 0.07})`; ctx.fillRect(a, Math.min(yl, ys), w, Math.abs(ys - yl)); }
+      ctx.strokeStyle = "rgba(239,68,68,0.9)"; ctx.lineWidth = sel ? 2 : 1; ctx.beginPath(); ctx.moveTo(a, ys + 0.5); ctx.lineTo(a + w, ys + 0.5); ctx.stroke();
+      if (yl !== null) { ctx.strokeStyle = "rgba(251,146,60,0.95)"; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(a, yl + 0.5); ctx.lineTo(a + w, yl + 0.5); ctx.stroke(); ctx.setLineDash([]); }
+      if (sel && yl !== null) {
+        ctx.fillStyle = "#fdba74"; ctx.fillText(`${S.ebp.data.settings.atr_skip} × ATR limit ${lim.toFixed(DP)}`, a + w + 4, yl - 4);
+        ctx.fillStyle = "#fca5a5"; ctx.fillText(`stop ${(+x.stop).toFixed(DP)} = ${x.ratio} × ATR → skip`, a + w + 4, ys - 4);
+      }
+      S.hoverBoxes.push({ x: a, y: Math.min(ye, ys), w, h: Math.abs(ys - ye), tip: `EMA buy ${e5Day(x.entry_ms)} ${e5Hm(x.entry_ms)}: ${ebStory(x).slice(-1)[0][2]}` });
+      continue;
+    }
+    const done = x.exit_ms && x.exit_ms / 1000 <= S.asOf;
+    const b = done ? X(x.exit_ms / 1000 + 60) : right, yt = candles.priceToCoordinate(+x.target);
+    if (b === null || yt === null || b < 0) continue;
+    const w = Math.max(b - a, 3);
+    if (x.skipped) {
+      ctx.strokeStyle = `rgba(148,163,184,${sel ? 0.8 : 0.35})`; ctx.setLineDash([2, 3]);
+      ctx.strokeRect(a + 0.5, Math.min(yt, ys) + 0.5, w, Math.abs(yt - ys)); ctx.setLineDash([]);
+    } else {
+      const ab = x.armed_ms && x.armed_ms / 1000 <= S.asOf ? X(x.armed_ms / 1000) : null, wb = ab !== null ? Math.max(ab - a, 3) : w;
+      ctx.fillStyle = `rgba(34,197,94,${sel ? 0.22 : 0.11})`; ctx.fillRect(a, Math.min(ye, yt), wb, Math.abs(yt - ye));
+      ctx.fillStyle = `rgba(244,63,94,${sel ? 0.22 : 0.11})`; ctx.fillRect(a, Math.min(ye, ys), wb, Math.abs(ys - ye));
+      ctx.strokeStyle = "rgba(34,197,94,0.9)"; ctx.lineWidth = sel ? 2 : 1;
+      ctx.beginPath(); ctx.moveTo(a, ye + 0.5); ctx.lineTo(a + w, ye + 0.5); ctx.stroke();
+      const steps = (x.steps || []).filter(([ms]) => ms / 1000 <= S.asOf);
+      if (steps.length) {
+        ctx.strokeStyle = sel ? "#e9d5ff" : "rgba(192,132,252,0.85)"; ctx.lineWidth = sel ? 2 : 1.2; ctx.beginPath();
+        steps.forEach(([ms, v], i) => {
+          const sx = X(ms / 1000), sy = candles.priceToCoordinate(+v);
+          if (sx === null || sy === null) return;
+          const nx = i + 1 < steps.length ? X(steps[i + 1][0] / 1000) : a + w;
+          if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+          ctx.lineTo(nx ?? a + w, sy);
+        });
+        ctx.stroke();
+      }
+      const label = `EB ${done ? `${e5Pts(x.net_pts)} pts` : "open"}`;
+      if (w > ctx.measureText(label).width + 6) { ctx.fillStyle = !done ? "#c9d6e8" : x.status === "win" ? "#4ade80" : "#f87171"; ctx.fillText(label, a + 3, Math.min(ye, yt) + 2); }
+    }
+    S.hoverBoxes.push({ x: a, y: Math.min(yt, ys), w, h: Math.abs(yt - ys), tip: `EMA buy ${e5Day(x.entry_ms)} ${e5Hm(x.entry_ms)}: ${ebStory(x).slice(-1)[0][2]}` });
+  }
+}
+
+function renderEbPast() {
+  const el = $("al-eb-pastout"), p = S.ebp;
+  if (!el) return;
+  if (!p.on) { el.innerHTML = ""; return; }
+  if (p.err) { el.innerHTML = `<div class="alerr">${esc(p.err)}</div>`; return; }
+  if (!p.data) { el.innerHTML = '<small class="mute">reading the recorded candles…</small>'; return; }
+  const d = p.data, sm = d.summary, n = (v) => (+v).toFixed(DP);
+  const cls = (v) => (+v > 0 ? "pos" : +v < 0 ? "neg" : "");
+  const head = `<div class="e5sum"><div class="e5big"><b class="${cls(sm.net_pts)}">${e5Pts(sm.net_pts)} pts</b>` +
+    `<span class="${cls(sm.net_usd)}">${+sm.net_usd < 0 ? "−" : "+"}$${Math.abs(+sm.net_usd).toFixed(2)}</span></div>` +
+    `<div><b>${sm.trades}</b> buys · <b>${sm.wins}</b> won · <b>${sm.losses}</b> lost${sm.win_pct ? ` · ${sm.win_pct}%` : ""}${sm.best ? ` · best ${e5Pts(sm.best)} · worst ${e5Pts(sm.worst)}` : ""}</div>` +
+    `<div class="mute">since ${fmt(d.since_ms / 1000).slice(0, 10)} · ${d.setups.length} setup${d.setups.length === 1 ? "" : "s"}` +
+    `${sm.atr_skipped ? ` · ${sm.atr_skipped} skipped (stop over ${esc(d.settings.atr_skip)} × ATR)` : ""}${sm.skipped ? ` · ${sm.skipped} not taken (a trade was open)` : ""}${sm.open ? ` · ${sm.open} open` : ""}${sm.void ? ` · ${sm.void} void` : ""}` +
+    ` · after fees, 0.40 lots, ${d.settings.trail ? "trail after 1R" : "1R target"}</div></div>`;
+  const legend = '<div class="e5legend"><i style="background:#f59e0b"></i>gap <i style="background:#a78bfa"></i>return <i style="background:#38bdf8"></i>confirm ' +
+    '<i style="background:#22c55e"></i>buy / 1R <i style="background:#c084fc"></i>trail stop <i style="background:#ef4444"></i>stop <i style="background:#fb923c"></i>ATR skip · hover a marker for its candle</div>';
+  const rows = [...d.setups].reverse().map((x) => {
+    const res = x.status === "win" || x.status === "loss" ? `<b class="${cls(x.net_pts)}">${e5Pts(x.net_pts)}</b>` : x.status === "void" ? '<small class="mute">void</small>'
+      : x.status === "skip" ? `<small class="mute">ATR skip ${esc(x.ratio)}×</small>` : x.entry == null ? "waiting" : "open";
+    const open = p.open === x.entry_ms;
+    return `<div class="e5row${x.skipped || x.status === "skip" ? " skip" : ""}${p.sel === x.entry_ms ? " sel" : ""}" data-eb="${x.entry_ms}">` +
+      `<span class="e5t">${e5Day(x.entry_ms)} ${e5Hm(x.entry_ms)}</span><span class="e5s long">▲ BUY</span>` +
+      `<span class="e5p">${x.entry == null ? "—" : `${n(x.entry)} → ${x.exit ? n(x.exit) : "…"}`}</span><span class="e5r">${x.skipped ? "<small>not taken</small> " : ""}${res}</span>` +
+      `<span class="e5c">${open ? "▾" : "▸"}</span></div>` +
+      (open ? `<div class="e5story">${ebStory(x).map(([ms, label, txt]) => `<div><span class="e5t">${ms ? e5Hm(ms) : ""}</span><b>${esc(label)}</b> ${esc(txt)}</div>`).join("")}</div>` : "");
+  }).join("");
+  el.innerHTML = head + legend + (rows ? `<div class="e5list">${rows}</div>` : '<small class="mute">No buy setup in these days with these settings.</small>');
+  el.querySelectorAll("[data-eb]").forEach((r) => (r.onclick = () => {
+    const ms = +r.dataset.eb;
+    p.open = p.open === ms ? null : ms; p.sel = ms;
+    renderEbPast(); ebFocus(d.setups.find((x) => x.entry_ms === ms));
+  }));
+}
+
+// Move the chart to a buy setup on 15M (switching to 15M when the chart is on another timeframe), from a few candles
+// before its gap candle to a few after its exit; a setup the chart does not hold opens its day in Replay (as EMA5).
+async function ebFocus(x, loaded = false) {
+  if (!x) return;
+  if (S.tf !== "15M" && MT) selectTfFromPanel("15M");
+  const sec = () => TFS.find(([n]) => n === S.tf)[1];
+  const idx = (ms) => (S.drawn || []).findIndex((b) => b.t <= ms / 1000 && ms / 1000 < b.t + sec());
+  render();
+  const last = x.exit_ms || x.entry_ms;  // a 15M setup often spans midnight: the day that holds its exit (with its look-back)
+  const first = () => { const g = idx(x.gap.ms); return g >= 0 ? g : idx(x.entry_ms); };
+  let i = idx(last) >= 0 ? first() : -1;
+  if (i < 0 && !loaded) {
+    const day = new Date(last).toISOString().slice(0, 10);
+    alertNote(`<div>Opening ${day} in Replay for EMA buy ${e5Day(x.entry_ms)} ${e5Hm(x.entry_ms)}…</div>`);
+    if (await loadDay(day)) {
+      alertNote(`<div>EMA buy ${e5Day(x.entry_ms)} ${e5Hm(x.entry_ms)} · ${day} opened in Replay with all its setups marked.</div><div><small>Return to Live (under the chart) goes back.</small></div>`);
+      return ebFocus(x, true);
+    }
+    alertNote(`<div>Could not open ${day} in Replay.</div>`);
+    return;
+  }
+  if (i < 0) return;
+  const end = (x.exit_ms || x.entry_ms) / 1000 + 60;
+  if (S.mode !== "live" && S.asOf < end) { setAsOf(+$("slider").max); render(); i = first(); }
+  const j = x.exit_ms ? idx(x.exit_ms) : -1, k = idx(x.entry_ms);
+  const range = { from: i - 12, to: Math.max(k >= 0 ? k : i + 4, Math.min(j, (k >= 0 ? k : i) + 30)) + 8 };
+  const zoom = () => { try { chart.timeScale().setVisibleLogicalRange(range); } catch { /* none */ } };
+  zoom(); setTimeout(zoom, 150); setTimeout(zoom, 600);
 }
 
 // The open trades the alert loop watched on its last pass (own container: refreshed every poll without touching the
@@ -2937,6 +3471,8 @@ function drawZones() {
   const right = X(S.asOf);
   if (TVOK) drawTvBoxes(ctx, X, right, paneW);
   if (JNOK) drawJnBoxes(ctx, X, right, paneW);
+  drawE5Boxes(ctx, X, right, paneW, paneH);
+  drawEbBoxes(ctx, X, right, paneW, paneH);
   if (!ZO || !S.z01.on) { ctx.restore(); return; }
   for (const r of zoneRows()) {
     const z = r.z, yTop = candles.priceToCoordinate(+z.top), yBot = candles.priceToCoordinate(+z.bottom);

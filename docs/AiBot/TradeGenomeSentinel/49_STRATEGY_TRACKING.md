@@ -1,0 +1,90 @@
+# 49 · Strategy tracking — `/strategies` on the Sentinel viewer
+
+Status: **built 2026-11-01** (owner: "list all the strategies which we are going to track and implement in Sentinel
+… see the rules … track how a strategy is working in the market, any deviation from past results, what the trader
+really did"). Owner decisions 2026-11-01: real trades come from the journal with auto-link; EMA5 first with slots for
+more; live EMA5 switched to rule 0.6 (47 §10.19). Read-only: nothing here places an order or changes a live process.
+
+## 1 · The idea: three measurements per strategy and market
+
+| Track | What | Source |
+|---|---|---|
+| **Backtest** (expected) | the live engine's own code run over the stored history | `strategies/baselines/<id>_<version>_<market>.json` |
+| **Paper live** | the same code on the live recorder's settled 1M candles, trades entering **after the backtest data ends** | `storage/bot-sentinel/live/1m/*.jsonl` |
+| **Real** | the trader's journal executions of that market (verified UTC times), linked to a paper trade | `viewer/journal.py trades_between` |
+
+Gap backtest → paper = **the market changed** (or the backtest flattered the rule). Gap paper → real = **execution**:
+skipped signals, entry slippage, exits different from the rule. Because backtest and paper run the same code, a
+difference never comes from the code.
+
+## 2 · Where things live
+
+| What | Where |
+|---|---|
+| Registry (strategies, rules in plain words, settings, markets, evidence, versions) | `bots/tradegenome_sentinel/strategies/registry.json` |
+| Tracker (measures, linking, health, views) | `bots/tradegenome_sentinel/strategies/tracker.py` |
+| Baselines | `bots/tradegenome_sentinel/strategies/baselines/` — build: `bots/.venv/Scripts/python.exe -m bots.tradegenome_sentinel.strategies.tracker build <id> <market>` |
+| Page | `viewer/static/strategies.html` + `strategies.js`; `GET /strategies`, `/api/strategies`, `/api/strategies/detail?id=&market=` |
+
+Markets in the registry: gold (connected), silver (branch `feat/silver`, not merged), natural gas (connected),
+crude oil (planned). A strategy without a baseline on a market shows "not tested".
+
+## 3 · The page
+
+- **List** (`/strategies`): strategy × market matrix; each cell: status, health light, backtest / paper / real headline.
+- **Strategy** (`/strategies?id=…&market=…`): market tabs; a red warning when the live engine's saved settings differ
+  from the version's; the health banner with every check; rules, backtest evidence, verdict and version history;
+  expected vs live table (backtest · paper after the backtest · since the version went live); backtest by period;
+  real trades vs the rule; month by month (IST); sessions (UTC hours); every live setup with your linked trade and a
+  **chart ↗** link that opens the chart on that setup in one click (`/?mode=live&ema5past=30&e5sel=<entry ms>`; within
+  the chart overlay's 30 days); your other trades on that market (not linked to a signal).
+
+## 4 · Health checks (paper vs backtest; real vs paper)
+
+Each check is ok / too early / watch / alert; the banner shows the worst (too early when fewer than 10 paper trades).
+
+| Check | Watch | Alert |
+|---|---|---|
+| Live settings = version settings | — | differ |
+| Win % within backtest p ± 1.96·√(p(1−p)/n) | — | below the range |
+| Points per trade within backtest mean ± 1.96·sd/√n | — | below the range |
+| Worst drawdown vs backtest worst | > 100 % | > 150 % |
+| Longest losing run | > backtest longest | — |
+| Trades a week (after ≥ 1 week) | < 50 % or > 150 % of backtest | — |
+| Average stop (candle size) | < 70 % or > 130 % of backtest | — |
+| Last 20 trades, points per trade | below the range | — |
+| Entry slippage (≥ 5 linked trades) | > 0.5 pts worse | — |
+| Real result vs paper (≥ 5 linked trades) | < −1 pt a trade | — |
+
+**Linking:** a journal trade links to a paper trade on the same side opened within 6 minutes of the paper entry
+(nearest first, each journal trade once). Results compare points before fees.
+
+## 5 · Adding a strategy or a market
+
+1. Give it a live engine (`ema5`, `emabuy`; listed in `tracker.ENGINES`) and backtest it on that market.
+2. Add it to `registry.json` (rules in plain words, settings, `markets.<key>` with status, `since`, `baseline`).
+3. Build the baseline (command above), commit the registry + baseline on main.
+4. Crude oil: add the instrument profile, recorder and alerts market first; then step 1–3.
+
+## 6 · State on 2026-11-01
+
+EMA5 0.6 on gold: baseline 494 trades, 54.5 % won, +0.84 pts a trade, +$165.78 over 33 weeks, worst drawdown $73.64.
+Paper after the backtest (recordings 13 Oct → 31 Oct): 35 trades, 68.6 % won, +1.79 pts a trade, +$25.00 — every
+check in line. Real: 33 journal trades in the period, 1 linked (discretionary trades, not EMA5).
+
+## 7 · EMA buy 15M added (2026-11-01)
+
+Second strategy: `ema-buy-15m` 1.0 (engine `emabuy`, 50_EMA_BUY_15M.md), live on gold from 2 Nov. Baseline (stored
+history to 10 Oct): 83 trades, 55.4 % won, +8.58 pts a trade, +$285.00 over 33 weeks, worst drawdown $78.56, 2.5
+trades a week. Its paper rows also list ATR skips (filter "ATR skips"); its chart ↗ links open
+`/?mode=live&ebpast=30&ebsel=<entry ms>`. Real-trade linking is per side, so a journal buy near an EMA buy entry links
+to this strategy and a journal sell to EMA5.
+
+## 8 · Cache (2026-11-01)
+
+Inside the viewer a detail took 8 s and the list 17 s: the viewer's background threads share the CPU with it (alone
+it takes about 0.5 s). `tracker.detail_cached` keeps every strategy × market answer and serves it at once; an answer
+older than 60 s is still served while a background thread computes a fresh one. A change of the engine's live
+settings, the registry or the baseline file computes at once. The gold viewer warms the cache at start
+(`tracker.warm`); a request during the warm-up waits for it instead of computing twice. The page shows
+"updated hh:mm:ss IST". Measured after a restart: first request 5.9 s (the warm-up), then 0.2–0.6 s.

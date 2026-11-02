@@ -1,0 +1,368 @@
+"""EMA5 snap-back live signals (47_EMA5_SNAPBACK_SPEC.md §10.14 rule 0.5, §11 live) — gold 3M, read-only, no orders.
+
+The rule, sell (buy mirrored: below ↔ above, red ↔ green, high ↔ low), each 3M candle against its own EMA(5):
+  1. watch while candles touch the EMA (low ≤ EMA ≤ high);
+  2. gap: a candle whose low is more than min_gap above the EMA arms a sell; any number of gap candles, the newest is
+     the "last gap candle"; with no setup waiting, a gap below the EMA arms a buy (while a sell waits, a gap below
+     is a waiting candle);
+  3. return candle: the first red candle with ≥ body_pct of its body below the EMA (anything else waits);
+     cancel while waiting: a candle closes ≥ cancel above the last gap candle's high → back to 1;
+  4. confirm: the next candle closes ≥ confirm below the return candle's close, else the setup ends;
+  5. entry at the open of the candle after the confirm candle. Stop: fixed points from the entry, or (rule 0.6,
+     stop_mode "setup") the setup's extreme from the first gap candle to the confirm candle ± stop_buffer; a setup
+     whose setup stop is not beyond the entry is void (not traded). Target: fixed points, or (target_mode "risk")
+     target_r × the stop distance.
+
+Same logic as the backtest (research_ema5_2026-10-30/scripts/ema5_snapback_05.py), on the live recorder's settled 1M
+candles (live/feed.py) built into 3M candles of three recorded minutes, spot-session candles only (data/sessions.py,
+as the backtest's session series). Pure functions; the alert loop (alerts/__main__.py) owns state and messages.
+"""
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from pathlib import Path
+
+from bots.tradegenome_sentinel.data.sessions import closed
+from bots.tradegenome_sentinel.live.feed import LIVE_DIR, MINUTE_MS, SETTLE_SECONDS, read_rows
+
+STEP = 180_000
+ALPHA = Decimal(2) / Decimal(6)
+FEE = Decimal("0.0001")  # per fill (CoinDCX gold, as the backtest)
+LOTS = Decimal("0.40")
+DEFAULTS = {"on": True, "sells": True, "buys": True, "heads_up": True, "min_gap": "0", "body_pct": "45",
+            "cancel": "0.25", "confirm": "0.35", "stop": "10", "target": "10",
+            "stop_mode": "fixed", "stop_buffer": "1", "target_mode": "points", "target_r": "1"}
+NUMBERS = {"min_gap": (0, False), "body_pct": (1, True), "cancel": (0, False), "confirm": (0, False),
+           "stop": (0, True), "target": (0, True), "stop_buffer": (0, False), "target_r": (0, True)}  # name: (lowest, must be above it)
+MODES = {"stop_mode": ("fixed", "setup"), "target_mode": ("points", "risk")}
+# rule 0.6 (47 §10.19): sells only · gap 1 · stop = setup high + 1 · target 1 × risk
+RULE_06 = {"sells": True, "buys": False, "min_gap": "1", "body_pct": "45", "cancel": "0.25", "confirm": "0.35",
+           "stop_mode": "setup", "stop_buffer": "1", "target_mode": "risk", "target_r": "1"}
+
+
+def settings_of(saved: dict | None) -> dict:
+    return {**DEFAULTS, **{k: v for k, v in (saved or {}).items() if k in DEFAULTS}}
+
+
+def clean(patch: dict, current: dict) -> dict:
+    """Validate a page change of the EMA5 settings; returns the new settings or raises ValueError."""
+    s = settings_of(current)
+    for k in ("on", "sells", "buys", "heads_up"):
+        if k in patch:
+            s[k] = bool(patch[k])
+    for k, allowed in MODES.items():
+        if k in patch:
+            if patch[k] not in allowed:
+                raise ValueError(f"EMA5 {k.replace('_', ' ')} must be one of {', '.join(allowed)}")
+            s[k] = patch[k]
+    for k, (lo, strict) in NUMBERS.items():
+        if k not in patch:
+            continue
+        try:
+            v = Decimal(str(patch[k]).strip())
+        except ArithmeticError:
+            raise ValueError(f"EMA5 {k.replace('_', ' ')} must be a number") from None
+        if not v.is_finite() or v < lo or (strict and v == lo) or (k == "body_pct" and v > 100):
+            raise ValueError(f"EMA5 {k.replace('_', ' ')} is out of range")
+        s[k] = format(v.normalize(), "f")
+    return s
+
+
+# ---- candles -------------------------------------------------------------------------------------------------------
+
+def recent_minutes(now: datetime, days: int = 3, root: Path = LIVE_DIR) -> dict[int, tuple[Decimal, ...]]:
+    """open ms → (open, high, low, close) of the recorder's settled minutes of the last `days` UTC days (the first
+    observation fetched SETTLE_SECONDS after the minute closed, as LiveCache.load; else the latest)."""
+    obs: dict[int, list[tuple[int, dict]]] = {}
+    for d in range(days - 1, -1, -1):
+        p = root / f"{(now - timedelta(days=d)).strftime('%Y-%m-%d')}.jsonl"
+        try:
+            rows, _ = read_rows(p)
+        except OSError:
+            continue
+        for r in rows:
+            obs.setdefault(int(r["t"]), []).append((int(r["fetched_at_ms"]), r))
+    out = {}
+    for t, rows in obs.items():
+        settled = [r for f, r in rows if f - (t + MINUTE_MS) >= SETTLE_SECONDS * 1000]
+        r = settled[0] if settled else rows[-1][1]
+        out[t] = tuple(Decimal(r[x]) for x in ("o", "h", "l", "c"))
+    return out
+
+
+def m3_candles(minutes: dict[int, tuple[Decimal, ...]], step: int | None = None) -> list[tuple[int, tuple[Decimal, ...]]]:
+    """3M candles (open ms, (o, h, l, c)) made of three recorded minutes, spot session only, in time order. `step`
+    (ms) builds another timeframe the same way (alerts/emabuy.py: 15M of fifteen recorded minutes)."""
+    step = step or STEP
+    n = step // MINUTE_MS
+    b: dict[int, list] = {}
+    for t in sorted(minutes):
+        o, h, lo, c = minutes[t]
+        k = t - t % step
+        if k in b:
+            x = b[k]
+            x[1], x[2], x[3], x[4] = max(x[1], h), min(x[2], lo), c, x[4] + 1
+        else:
+            b[k] = [o, h, lo, c, 1]
+    return [(k, tuple(v[:4])) for k, v in sorted(b.items())
+            if v[4] == n and not closed(datetime.fromtimestamp(k / 1000, UTC))]
+
+
+def ema(m3, alpha: Decimal | None = None) -> list[Decimal]:
+    a = alpha or ALPHA
+    out, e = [], None
+    for _, (_, _, _, c) in m3:
+        e = c if e is None else e + a * (c - e)
+        out.append(e)
+    return out
+
+
+# ---- the rule ------------------------------------------------------------------------------------------------------
+
+def _share(o, c, e, short) -> Decimal:
+    top, bot = max(o, c), min(o, c)
+    body = top - bot
+    if not body:
+        return Decimal(0)
+    return (min(top, e) - bot) / body if short else (top - max(bot, e)) / body
+
+
+def scan(m3, em, s: dict, step: int | None = None) -> tuple[list[dict], dict | None, dict]:
+    """(ready setups, the return candle now waiting for its confirm candle or None, the watch status at the newest
+    candle). A ready setup: side, ret_ms / conf_ms / entry_ms (candle opens), the return candle's facts. `step` = the
+    candles' timeframe in ms (default 3M)."""
+    step = step or STEP
+    gap, body = Decimal(s["min_gap"]), Decimal(s["body_pct"]) / 100
+    brk, conf = Decimal(s["cancel"]), Decimal(s["confirm"])
+    ready, pending, st, n = [], None, None, len(m3)
+    i = 0
+    while i < n:
+        t, (o, h, lo, c) = m3[i]
+        e = em[i]
+        if i and t - m3[i - 1][0] != step:
+            st = None
+        if st:
+            short = st["side"] == "short"
+            share = _share(o, c, e, short)
+            if (c < o if short else c > o) and share >= body:
+                need = c - conf if short else c + conf
+                fact = {"side": st["side"], "ret_ms": t, "ret_close": c, "ret_ema": e, "share": share, "need": need,
+                        "gap_ms": st["gaps"][0], "last_gap_ms": st["gaps"][-1], "gaps": len(st["gaps"]), "waits": st["waits"],
+                        "gap_level": st["ext"]}
+                if i + 1 == n:
+                    pending = fact
+                    st = {**st, "returned": t}
+                    break
+                ct, (_, _, _, cc) = m3[i + 1]
+                if ct - t == step and ((cc <= need) if short else (cc >= need)):
+                    span = [m3[k][1] for k in range(st["gi"], i + 2)]
+                    extreme = max(b[1] for b in span) if short else min(b[2] for b in span)
+                    ready.append({**fact, "conf_ms": ct, "conf_close": cc, "margin": abs(cc - c), "entry_ms": ct + step,
+                                  "setup_extreme": extreme})
+                st = None
+                i += 1  # the confirm candle is read again as a fresh candle (it may arm a new setup)
+                continue
+            if (lo > e + gap) if short else (h < e - gap):
+                st["ext"] = h if short else lo
+                st["gaps"].append(t)
+                i += 1
+                continue
+            if (c >= st["ext"] + brk) if short else (c <= st["ext"] - brk):
+                st = None
+            else:
+                st["waits"] += 1
+        if not st:
+            if lo > e + gap:
+                st = {"side": "short", "ext": h, "gaps": [t], "waits": 0, "gi": i}
+            elif h < e - gap:
+                st = {"side": "long", "ext": lo, "gaps": [t], "waits": 0, "gi": i}
+        i += 1
+    status = {"state": "watching"} if not st else {
+        "state": "confirm" if st.get("returned") else "armed", "side": st["side"], "since_ms": st["gaps"][0],
+        "last_gap_ms": st["gaps"][-1], "gap_level": str(st["ext"]), "gaps": len(st["gaps"]), "waits": st["waits"]}
+    if m3:
+        status |= {"newest_ms": m3[-1][0], "ema": str(round(em[-1], 2)), "close": str(m3[-1][1][3])}
+    return ready, pending, status
+
+
+def side_on(s: dict, side: str) -> bool:
+    return bool(s["sells"] if side == "short" else s["buys"])
+
+
+# ---- paper trades (the live test) ----------------------------------------------------------------------------------
+
+def open_trade(r: dict, s: dict, overlap: bool) -> dict:
+    """A tracked trade for a ready setup: entry at the entry candle's first minute open once recorded."""
+    short = r["side"] == "short"
+    level = None
+    if s.get("stop_mode") == "setup" and r.get("setup_extreme") is not None:
+        b = Decimal(s["stop_buffer"])
+        level = str(r["setup_extreme"] + b if short else r["setup_extreme"] - b)
+    return {"key": key(r), "side": r["side"], "ret_ms": r["ret_ms"], "conf_ms": r["conf_ms"], "entry_ms": r["entry_ms"],
+            "stop_pts": s["stop"], "target_pts": s["target"], "stop_level": level,
+            "target_r": s["target_r"] if s.get("target_mode") == "risk" else None,
+            "overlap": overlap, "status": "waiting", "entry": None}
+
+
+def levels(tr: dict, p: Decimal) -> tuple[Decimal, Decimal] | None:
+    """(stop, target) for a fill at p, or None when a setup stop is not beyond the entry (void, not traded)."""
+    short = tr["side"] == "short"
+    if tr.get("stop_level") is not None:
+        stop = Decimal(tr["stop_level"])
+        risk = stop - p if short else p - stop
+        if risk <= 0:
+            return None
+    else:
+        risk = Decimal(tr["stop_pts"])
+        stop = p + risk if short else p - risk
+    reward = risk * Decimal(tr["target_r"]) if tr.get("target_r") is not None else Decimal(tr["target_pts"])
+    return stop, (p - reward if short else p + reward)
+
+
+def step_trade(tr: dict, minutes: dict) -> dict:
+    """Advance a tracked trade on the recorded minutes: fill at the entry minute's open, then stop / target on each
+    later minute (both in one minute = the stop). Returns the updated trade."""
+    tr = dict(tr)
+    short = tr["side"] == "short"
+    if tr["entry"] is None:
+        first = minutes.get(tr["entry_ms"])
+        if first is None:
+            return tr
+        p = first[0]
+        lv = levels(tr, p)
+        if lv is None:
+            return tr | {"entry": str(p), "status": "void", "exit_ms": tr["entry_ms"]}
+        tr |= {"entry": str(p), "stop": str(lv[0]), "target": str(lv[1]), "status": "open",
+               "cursor_ms": tr["entry_ms"] - MINUTE_MS}
+    stop, target, p = Decimal(tr["stop"]), Decimal(tr["target"]), Decimal(tr["entry"])
+    for t in sorted(x for x in minutes if x > tr["cursor_ms"]):
+        _, h, lo, _ = minutes[t]
+        hit_s = h >= stop if short else lo <= stop
+        hit_t = lo <= target if short else h >= target
+        tr["cursor_ms"] = t
+        if hit_s or hit_t:
+            x = stop if hit_s else target
+            gross = (p - x) if short else (x - p)
+            net = gross - (p + x) * FEE
+            tr |= {"status": "loss" if hit_s else "win", "exit": str(x), "exit_ms": t,
+                   "net_pts": str(round(net, 2)), "net_usd": str(round(net * LOTS, 2))}
+            break
+    return tr
+
+
+def score(trades: list[dict]) -> dict:
+    """The live test's score: closed trades taken one at a time (as the backtest)."""
+    done = [t for t in trades if t["status"] in ("win", "loss") and not t["overlap"]]
+    pts = sum((Decimal(t["net_pts"]) for t in done), Decimal(0))
+    return {"trades": len(done), "wins": sum(t["status"] == "win" for t in done), "net_pts": str(round(pts, 2)),
+            "net_usd": str(round(pts * LOTS, 2)),
+            "open": sum(t["status"] in ("waiting", "open") for t in trades)}
+
+
+# ---- past setups (the page's "past setups on the chart") -----------------------------------------------------------
+
+IST = timedelta(hours=5, minutes=30)
+
+
+def since_days(m3, days: int) -> int:
+    """Open ms of the IST midnight that starts the newest `days` IST dates holding a candle (weekends hold none, so
+    "2 days" on a Monday morning reaches back to Friday)."""
+    dates = sorted({(datetime.fromtimestamp(t / 1000, UTC) + IST).date() for t, _ in m3})[-days:]
+    if not dates:
+        return 0
+    return int((datetime(dates[0].year, dates[0].month, dates[0].day, tzinfo=UTC) - IST).timestamp() * 1000)
+
+
+def past(minutes: dict, s: dict, days: int) -> dict:
+    """Every ready setup of the last `days` IST dates with the given settings, each followed to its stop / target on
+    the recorded minutes, one trade at a time as the live test (a setup whose entry comes before the open trade's exit
+    is marked skipped and still followed, for reference). Candle facts per setup for the chart; a summary of the taken
+    trades. Same scan as the live loop, so a past setup is what the loop would have messaged."""
+    m3 = m3_candles(minutes)
+    em = ema(m3)
+    ready, _, _ = scan(m3, em, s)
+    since = since_days(m3, days)
+    at = {t: (bar, em[i]) for i, (t, bar) in enumerate(m3)}
+    rows, busy = [], -1
+    for r in ready:
+        if r["ret_ms"] < since or not side_on(s, r["side"]):
+            continue
+        skipped = r["entry_ms"] <= busy
+        tr = step_trade(open_trade(r, s, skipped), minutes)
+        if not skipped and tr["status"] != "void":
+            busy = tr.get("exit_ms", float("inf")) if tr["status"] in ("win", "loss") else float("inf")
+
+        def candle(ms):
+            bar, e = at[ms]
+            return {"ms": ms, "o": str(bar[0]), "h": str(bar[1]), "l": str(bar[2]), "c": str(bar[3]),
+                    "ema": str(round(e, 2))}
+        rows.append({**{k: tr.get(k) for k in ("side", "entry_ms", "entry", "stop", "target", "status", "exit",
+                                                "exit_ms", "net_pts", "net_usd")},
+                     "skipped": skipped, "gap_ms": r["gap_ms"], "last_gap_ms": r["last_gap_ms"], "gaps": r["gaps"],
+                     "waits": r["waits"], "gap_level": str(r["gap_level"]), "share": str(round(r["share"] * 100)),
+                     "need": str(round(r["need"], 2)), "margin": str(round(r["margin"], 2)),
+                     "setup_extreme": str(r["setup_extreme"]), "ret_ms": r["ret_ms"], "conf_ms": r["conf_ms"],
+                     "gap": candle(r["gap_ms"]), "ret": candle(r["ret_ms"]), "conf": candle(r["conf_ms"])})
+    taken = [x for x in rows if not x["skipped"] and x["status"] in ("win", "loss")]
+
+    def tally(xs):
+        pts = sum((Decimal(x["net_pts"]) for x in xs), Decimal(0))
+        wins = sum(x["status"] == "win" for x in xs)
+        return {"trades": len(xs), "wins": wins, "losses": len(xs) - wins,
+                "win_pct": str(round(Decimal(wins * 100) / len(xs), 1)) if xs else None,
+                "net_pts": str(round(pts, 2)), "net_usd": str(round(pts * LOTS, 2))}
+    return {"since_ms": since, "days": days, "newest_ms": m3[-1][0] if m3 else None, "setups": rows,
+            "summary": {**tally(taken), "sells": tally([x for x in taken if x["side"] == "short"]),
+                        "buys": tally([x for x in taken if x["side"] == "long"]),
+                        "skipped": sum(x["skipped"] for x in rows),
+                        "void": sum(not x["skipped"] and x["status"] == "void" for x in rows),
+                        "open": sum(not x["skipped"] and x["status"] in ("waiting", "open") for x in rows),
+                        "best": max((x["net_pts"] for x in taken), key=Decimal, default=None),
+                        "worst": min((x["net_pts"] for x in taken), key=Decimal, default=None)}}
+
+
+# ---- messages (facts, never instructions) --------------------------------------------------------------------------
+
+def key(r: dict) -> str:
+    return f"{r['side']}|{r['ret_ms']}"
+
+
+def hm(ms: int) -> str:
+    return (datetime.fromtimestamp(ms / 1000, UTC) + timedelta(hours=5, minutes=30)).strftime("%H:%M")
+
+
+def word(side: str) -> str:
+    return "SELL" if side == "short" else "BUY"
+
+
+def heads_text(label: str, p: dict) -> str:
+    rel = "below" if p["side"] == "short" else "above"
+    return (f"{label} EMA5 {word(p['side'])} forming · return candle {hm(p['ret_ms'])} closed {p['ret_close']:.2f} "
+            f"({round(p['share'] * 100)} % {rel} EMA {p['ret_ema']:.2f}) · ready if the {hm(p['ret_ms'] + STEP)} candle "
+            f"closes {'≤' if p['side'] == 'short' else '≥'} {p['need']:.2f}")
+
+
+def ready_text(label: str, r: dict, s: dict, overlap: bool) -> str:
+    short = r["side"] == "short"
+    p = r["conf_close"]
+    lv = levels(open_trade(r, s, overlap), p)
+    exits = (f"stop ≈ {lv[0]:.2f} · target ≈ {lv[1]:.2f}" if lv else
+             f"setup stop {open_trade(r, s, overlap)['stop_level']} is not {'above' if short else 'below'} this price "
+             f"(void unless the entry opens {'below' if short else 'above'} it)")
+    return (f"{label} EMA5 {word(r['side'])} setup ready · confirm {hm(r['conf_ms'])} closed {p:.2f} "
+            f"({r['margin']:.2f} {'below' if short else 'above'} the return candle) · entry candle {hm(r['entry_ms'])} "
+            f"opens ≈ {p:.2f} · {exits}"
+            + (" · an EMA5 trade is still open (not counted in the live score)" if overlap else ""))
+
+
+def void_text(label: str, tr: dict) -> str:
+    return (f"{label} EMA5 {word(tr['side'])} {hm(tr['entry_ms'])} void · entry opened {Decimal(tr['entry']):.2f}, "
+            f"setup stop {tr['stop_level']} is not beyond it · no trade")
+
+
+def result_text(label: str, tr: dict, sc: dict) -> str:
+    what = "target" if tr["status"] == "win" else "stop"
+    return (f"{label} EMA5 {word(tr['side'])} {hm(tr['entry_ms'])} @ {Decimal(tr['entry']):.2f} → {what} "
+            f"{Decimal(tr['exit']):.2f} reached {hm(tr['exit_ms'])} · {tr['net_pts']} pts after fees "
+            f"(${tr['net_usd']}) · live score {sc['wins']}/{sc['trades']} wins, {sc['net_pts']} pts")

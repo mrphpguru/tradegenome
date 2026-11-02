@@ -186,3 +186,9 @@ machine's copy when merging.
   commit or push (no network, origin moved on) is logged to `logs/backup.log` and shown as a Windows message; nothing
   is forced, rebased or reset, and the next run pushes what is waiting. Pushing `main` also pushes any other local
   commits on it. Run logs (`storage/bot-sentinel/logs/`) are gitignored.
+
+## Waiting for MySQL after a boot (2026-11-02)
+
+On 2 Nov the task ran at 06:26 after a power cut, MySQL only started at 06:33, and the load failed until it was run by
+hand. `archive/__main__.py wait_for_mysql` now waits up to 20 min (every 30 s) before the first market, then carries
+on either way: the files never depend on MySQL, and the next run still catches up.

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Strategy library</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><h1>Strategy library</h1><span class="crumbs">Ideas, versions and backtest runs · research only, never an order</span></header>
+<main>
+ <div id="msgs"></div>
+ <div id="list">Loading…</div>
+ <p class="meta">Full Library, Strategy and Compare views are steps 3–4 of doc 48. Every run opens in its review chart.</p>
+</main>
+<script>
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const money = v => v == null ? "—" : `<span class="${v < 0 ? "neg" : v > 0 ? "pos" : ""}">${v < 0 ? "−" : ""}$${Math.abs(v).toFixed(2)}</span>`;
+const pct = v => v == null ? "—" : v.toFixed(1) + " %";
+const period = p => `<span class="badge ${["validation","holdout"].includes(p.name) ? "sealed" : p.name === "development" ? "dev" : ""}">${esc(p.name)}</span>`;
+fetch("/api/library").then(r => r.json()).then(d => {
+  document.getElementById("msgs").innerHTML =
+    d.errors.map(e => `<div class="banner sealed">Format error: ${esc(e)}</div>`).join("") +
+    d.warnings.map(w => `<div class="banner warn">${esc(w)}</div>`).join("");
+  document.getElementById("list").innerHTML = d.entries.map(e => `
+   <div class="card">
+    <h2>${esc(e.name)} <span class="badge">${esc(e.kind)}</span> <span class="badge status">${esc(e.status)}</span></h2>
+    <div class="meta">${esc((e.markets || []).join(", "))} · ${esc((e.timeframes || []).join(", "))} · created ${esc(e.created)} · updated ${esc(e.updated || e.created)}</div>
+    <p>${esc(e.idea)}</p>
+    ${e.status_note ? `<p class="dim">${esc(e.status_note)}</p>` : ""}
+    ${e.versions.map(v => `
+     <h3 style="margin:10px 0 4px;font-size:14px">Version ${esc(v.id)} <span class="meta">${esc(v.name || "")} · ${esc(v.changes || "")} · rules ${esc(v.fingerprint || "")}</span></h3>
+     <table><thead><tr><th>Run</th><th>Period</th><th>Trades</th><th>Win %</th><th>Break-even %</th><th>Avg net pts</th><th>Total</th><th>Profit factor</th><th>Worst drawdown</th></tr></thead><tbody>
+     ${v.runs.map(r => `<tr onclick="location.href='/run?path=${encodeURIComponent(r.path)}'">
+       <td>${r.primary ? "★ " : ""}<a href="/run?path=${encodeURIComponent(r.path)}">${esc(r.title)}</a></td><td>${period(r.period)}</td>
+       <td>${r.measures.trades ?? "—"}</td><td>${pct(r.measures.win_pct)}</td><td>${pct(r.measures.breakeven_win_pct)}</td>
+       <td>${r.measures.avg_net_pts ?? "—"}</td><td>${money(r.measures.total_net_usd)}</td><td>${r.measures.profit_factor ?? "—"}</td>
+       <td>${money(r.measures.max_drawdown_usd == null ? null : -r.measures.max_drawdown_usd)}</td></tr>`).join("")}
+     </tbody></table>`).join("")}
+    ${(e.chart_reviews || []).length ? `<h3 style="margin:10px 0 4px;font-size:14px">Chart reviews: owner's chart vs the rule</h3>
+     <ul>${e.chart_reviews.map(c => `<li><a href="/compare?path=${encodeURIComponent(c.path)}">${esc(c.title || c.id)}</a></li>`).join("")}</ul>` : ""}
+   </div>`).join("") || "The library is empty.";
+});
+</script>
+</body>
+</html>

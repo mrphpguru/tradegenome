@@ -1,0 +1,57 @@
+{
+ "format": "tg-library-version/1",
+ "id": "0.1",
+ "name": "ema5-snapback-0.1",
+ "created": "2026-10-30",
+ "parent": null,
+ "changes": "First version (doc 47).",
+ "rules": "Short (long mirrored): C1 and C2 touch or cross the 3M EMA(5) (low ≤ EMA ≤ high), any colour. Then 2 or more consecutive candles entirely above the EMA (low > EMA). Then C5 comes back across: B1 = the body's midpoint at or below the EMA; B2 = (high + low) / 2 at or below the EMA. Then C6 closes below C5's low. Entry E1 = sell at the open of C7; E2 = sell limit at the EMA (value at C6's close) during C7 only, no fill = no trade. Exit at a fixed target or stop in points; target and stop in the same 1M candle counts as a loss. One trade at a time; signals during an open trade are skipped. No time exit.",
+ "parameters": {
+  "ema_period": 5,
+  "timeframe": "3M",
+  "min_away_candles": 2,
+  "body_test": [
+   "B1",
+   "B2"
+  ],
+  "entry": [
+   "E1",
+   "E2"
+  ],
+  "target_stop_pts": [
+   [
+    "0.10",
+    "0.10"
+   ],
+   [
+    "1",
+    "1"
+   ],
+   [
+    "2",
+    "2"
+   ],
+   [
+    "4",
+    "4"
+   ],
+   [
+    "10",
+    "10"
+   ],
+   [
+    "11",
+    "10"
+   ]
+  ],
+  "lots": "0.40",
+  "series_builder": "lq-0.5",
+  "exit_resolution": "1M; both levels in one minute = loss"
+ },
+ "spec": "docs/AiBot/TradeGenomeSentinel/47_EMA5_SNAPBACK_SPEC.md",
+ "code": {
+  "branch": "exp/ema5-snapback",
+  "script": "docs/AiBot/TradeGenomeSentinel/research_ema5_2026-10-30/scripts/ema5_snapback.py"
+ },
+ "fingerprint": "e3bcc541ba83"
+}

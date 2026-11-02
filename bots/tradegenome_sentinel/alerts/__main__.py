@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from bots.tradegenome_sentinel.alerts import engine, notify, store  # noqa: E402
+from bots.tradegenome_sentinel.alerts import ema5, emabuy, engine, notify, store  # noqa: E402
 from bots.tradegenome_sentinel.data.sessions import closed  # noqa: E402
 
 POLL_SECONDS = 10
@@ -198,8 +198,150 @@ def pass_levels(m: store.Market, state: dict, s: dict, now: datetime, cs: list[e
     state["levels_sent"] = sorted(k for k in sent if k in untouched)  # taken / expired levels leave the list for good
 
 
+EMA5_LATE = timedelta(minutes=3)  # an EMA5 candle seen later than this after its close is recorded, not pushed
+
+
+def pass_ema5(m: store.Market, state: dict, s: dict, now: datetime, root: Path, minutes=None) -> None:
+    """EMA5 live signals (alerts/ema5.py): a heads-up when a return candle closes, "setup ready" when its confirm
+    candle closes, then the trade followed on 1M until its stop or target (the live test's score). Each message once
+    (state ema5.sent); setups older than EMA5_LATE (loop restarted, recorder behind) are recorded, never pushed."""
+    es, st = s["ema5"], state.setdefault("ema5", {"sent": [], "trades": []})
+    minutes = ema5.recent_minutes(now, root=m.live_dir) if minutes is None else minutes
+    now_ms = int(now.timestamp() * 1000)
+    trades = list(st.get("trades") or [])
+    for i, tr in enumerate(trades):
+        if tr["status"] not in ("waiting", "open"):
+            continue
+        trades[i] = tr = ema5.step_trade(tr, minutes)
+        st["trades"] = trades  # before sending: a closed trade is never reported twice
+        if tr["status"] in ("win", "loss"):
+            fire(m, "ema5", f"TradeGenome · {m.label} EMA5 result", ema5.result_text(m.label, tr, ema5.score(trades)),
+                 None, root, settings=s, now=now, where=mark(m, tr["exit_ms"], "1M", [tr["entry"], tr["exit"]]),
+                 ema5_key=tr["key"], event="result")
+        elif tr["status"] == "void":
+            fire(m, "ema5", f"TradeGenome · {m.label} EMA5 void", ema5.void_text(m.label, tr), None, root, settings=s,
+                 now=now, where=mark(m, tr["entry_ms"], "1M", [tr["entry"]]), ema5_key=tr["key"], event="void")
+    st["trades"] = trades[-200:]
+    if not es["on"]:
+        st["status"] = {"state": "off"}
+        return
+    newest = max(minutes) if minutes else None
+    if newest is not None and newest == st.get("newest_minute") and st.get("status", {}).get("state") != "off":
+        return  # no new minute since the last pass
+    st["newest_minute"] = newest
+    m3 = ema5.m3_candles(minutes)
+    em = ema5.ema(m3)
+    ready, pending, status = ema5.scan(m3, em, es)
+    st["status"] = status
+    sent = set(st.get("sent") or [])
+    first = not st.get("started")
+    for r in ready:
+        k = "R|" + ema5.key(r)
+        if k in sent:
+            continue
+        sent.add(k)
+        st["sent"] = sorted(sent)  # before sending: never twice
+        if first or not ema5.side_on(es, r["side"]):
+            continue
+        fresh = now_ms - (r["conf_ms"] + ema5.STEP) <= EMA5_LATE.total_seconds() * 1000
+        overlap = any(t["status"] in ("waiting", "open") and not t["overlap"] for t in st["trades"])
+        if fresh:
+            st["trades"] = [*st["trades"], ema5.open_trade(r, es, overlap)][-200:]
+        fire(m, "ema5", f"TradeGenome · {m.label} EMA5 {ema5.word(r['side'])}", ema5.ready_text(m.label, r, es, overlap),
+             None, root, push=fresh, settings=s, now=now, where=mark(m, r["conf_ms"], "3M", [str(r["conf_close"])]),
+             ema5_key=ema5.key(r), event="ready")
+    if pending and es["heads_up"] and ema5.side_on(es, pending["side"]):
+        k = "H|" + ema5.key(pending)
+        if k not in sent:
+            sent.add(k)
+            st["sent"] = sorted(sent)
+            if not first:
+                fresh = now_ms - (pending["ret_ms"] + ema5.STEP) <= EMA5_LATE.total_seconds() * 1000
+                fire(m, "ema5", f"TradeGenome · {m.label} EMA5 {ema5.word(pending['side'])} forming",
+                     ema5.heads_text(m.label, pending), None, root, push=fresh, settings=s, now=now,
+                     where=mark(m, pending["ret_ms"], "3M", [str(pending["need"])]), ema5_key=ema5.key(pending), event="heads_up")
+    st["sent"] = sorted(sent)[-500:]
+    st["started"] = True
+
+
+EMABUY_LATE = timedelta(minutes=5)  # an EMA buy 15M candle seen later than this after its close is recorded, not pushed
+EMABUY_DAYS = 7  # UTC days of recorded minutes read: EMA 34 on 15M candles settles over a few days
+
+
+def pass_emabuy(m: store.Market, state: dict, s: dict, now: datetime, root: Path, minutes=None) -> None:
+    """EMA buy 15M live signals (alerts/emabuy.py): a heads-up when a buy return candle closes, "setup ready" when its
+    confirm candle closes, then the buy followed on 1M: skip / void at the entry, "1R reached" when the stop moves to
+    the entry, the result at the exit. Each message once (state emabuy.sent); setups older than EMABUY_LATE are
+    recorded, never pushed."""
+    es, st = s["emabuy"], state.setdefault("emabuy", {"sent": [], "trades": []})
+    minutes = ema5.recent_minutes(now, days=EMABUY_DAYS, root=m.live_dir) if minutes is None else minutes
+    now_ms = int(now.timestamp() * 1000)
+    bars = emabuy.candles(minutes)
+    lows = emabuy.trail_lows(bars)
+    trades = list(st.get("trades") or [])
+    for i, tr in enumerate(trades):
+        if tr["status"] not in ("waiting", "open"):
+            continue
+        was_armed = tr.get("armed_ms")
+        trades[i] = tr = emabuy.step_trade(tr, minutes, lows)
+        st["trades"] = trades  # before sending: a change is never reported twice
+        title = f"TradeGenome · {m.label} {emabuy.NAME}"
+        if tr["status"] in ("win", "loss"):
+            fire(m, "emabuy", f"{title} result", emabuy.result_text(m.label, tr, emabuy.score(trades)), None, root, settings=s,
+                 now=now, where=mark(m, tr["exit_ms"], "1M", [tr["entry"], tr["exit"]]), emabuy_key=tr["key"], event="result")
+        elif tr["status"] == "void":
+            fire(m, "emabuy", f"{title} void", emabuy.void_text(m.label, tr), None, root, settings=s, now=now,
+                 where=mark(m, tr["entry_ms"], "1M", [tr["entry"]]), emabuy_key=tr["key"], event="void")
+        elif tr["status"] == "skip":
+            fire(m, "emabuy", f"{title} skipped", emabuy.skip_text(m.label, tr), None, root, settings=s, now=now,
+                 where=mark(m, tr["entry_ms"], "15M", [tr["entry"], tr["stop"]]), emabuy_key=tr["key"], event="skip")
+        elif tr.get("armed_ms") and not was_armed:
+            fire(m, "emabuy", f"{title} 1R reached", emabuy.armed_text(m.label, tr), None, root, settings=s, now=now,
+                 where=mark(m, tr["armed_ms"], "1M", [tr["entry"], tr["target"]]), emabuy_key=tr["key"], event="armed")
+    st["trades"] = trades[-200:]
+    if not es["on"]:
+        st["status"] = {"state": "off"}
+        return
+    newest = max(minutes) if minutes else None
+    if newest is not None and newest == st.get("newest_minute") and st.get("status", {}).get("state") != "off":
+        return  # no new minute since the last pass
+    st["newest_minute"] = newest
+    em = emabuy.ema(bars)
+    ready, pending, status = emabuy.scan(bars, em, es)
+    st["status"] = status
+    sent = set(st.get("sent") or [])
+    first = not st.get("started")
+    for r in ready:
+        k = "R|" + emabuy.key(r)
+        if k in sent:
+            continue
+        sent.add(k)
+        st["sent"] = sorted(sent)  # before sending: never twice
+        if first:
+            continue
+        fresh = now_ms - (r["conf_ms"] + emabuy.STEP) <= EMABUY_LATE.total_seconds() * 1000
+        overlap = any(t["status"] in ("waiting", "open") and not t["overlap"] for t in st["trades"])
+        if fresh:
+            st["trades"] = [*st["trades"], emabuy.open_trade(r, es, overlap)][-200:]
+        fire(m, "emabuy", f"TradeGenome · {m.label} {emabuy.NAME} BUY", emabuy.ready_text(m.label, r, es, overlap), None, root,
+             push=fresh, settings=s, now=now, where=mark(m, r["conf_ms"], "15M", [str(r["conf_close"])]),
+             emabuy_key=emabuy.key(r), event="ready")
+    if pending and es["heads_up"]:
+        k = "H|" + emabuy.key(pending)
+        if k not in sent:
+            sent.add(k)
+            st["sent"] = sorted(sent)
+            if not first:
+                fresh = now_ms - (pending["ret_ms"] + emabuy.STEP) <= EMABUY_LATE.total_seconds() * 1000
+                fire(m, "emabuy", f"TradeGenome · {m.label} {emabuy.NAME} BUY forming", emabuy.heads_text(m.label, pending),
+                     None, root, push=fresh, settings=s, now=now, where=mark(m, pending["ret_ms"], "15M", [str(pending["need"])]),
+                     emabuy_key=emabuy.key(pending), event="heads_up")
+    st["sent"] = sorted(sent)[-500:]
+    st["started"] = True
+
+
 def pass_market(m: store.Market, state: dict, now: datetime, get, root: Path = store.ROOT, trades=None,
-                levels=None, lots_view=None) -> dict:
+                levels=None, lots_view=None, ema5_minutes=None, emabuy_minutes=None) -> dict:
     trades = trades or open_trades
     lots_view = lots_view or lot_view
     levels = levels or key_levels
@@ -287,6 +429,23 @@ def pass_market(m: store.Market, state: dict, now: datetime, get, root: Path = s
         levels = [a["level"]] if a["kind"] == "price" else [a["zone"]["bottom"], a["zone"]["top"]]
         fire(m, a["kind"], f"TradeGenome · {m.label} {a['kind']} alert", text, None, root, settings=s, now=now,
              where=mark(m, c.open_ms, tf, levels), alert_id=a["id"])
+    if m.live_dir:
+        try:
+            pass_ema5(m, state, s, now, root, ema5_minutes)
+            state.setdefault("ema5", {})["error"] = None
+        except Exception as e:  # EMA5 is an experiment: its problem never stops the other alerts
+            err = f"EMA5 pass failed: {type(e).__name__}: {e}"[:200]
+            if (state.get("ema5") or {}).get("error") != err:
+                log(err, m.key, traceback.format_exc(limit=3))
+            state.setdefault("ema5", {})["error"] = err
+        try:
+            pass_emabuy(m, state, s, now, root, emabuy_minutes)
+            state.setdefault("emabuy", {})["error"] = None
+        except Exception as e:  # the EMA buy is an experiment: its problem never stops the other alerts
+            err = f"EMA buy pass failed: {type(e).__name__}: {e}"[:200]
+            if (state.get("emabuy") or {}).get("error") != err:
+                log(err, m.key, traceback.format_exc(limit=3))
+            state.setdefault("emabuy", {})["error"] = err
     return state
 
 

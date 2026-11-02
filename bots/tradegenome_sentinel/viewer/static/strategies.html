@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sentinel · Strategies</title>
+<link rel="icon" href="/sentinel-logo.svg">
+<style>
+  :root {
+    --bg: #0b1220; --panel: #111a2c; --panel2: #0f1727; --line: #1e2a40; --text: #e6edf7; --muted: #8ea0b8;
+    --green: #22c55e; --red: #ef4444; --amber: #f5b301; --blue: #6d7cf0; --teal: #2dd4bf; --grey: #64748b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 Inter, "Segoe UI", system-ui, sans-serif; }
+  a { color: #93c5fd; text-decoration: none; } a:hover { text-decoration: underline; }
+  header { display: flex; align-items: center; gap: 14px; padding: 12px 22px; border-bottom: 1px solid var(--line); background: var(--panel2); position: sticky; top: 0; z-index: 5; }
+  header img { width: 26px; height: 26px; } header h1 { font-size: 17px; margin: 0; } header .sp { flex: 1; }
+  main { max-width: 1320px; margin: 0 auto; padding: 18px 22px 60px; }
+  .mute { color: var(--muted); } .pos { color: var(--green); } .neg { color: var(--red); } small { font-size: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }
+  .card h2 { font-size: 15px; margin: 0 0 10px; } .card h3 { font-size: 13px; margin: 14px 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 14px; }
+  @media (max-width: 1000px) { .grid2 { grid-template-columns: 1fr; } }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; } th:first-child, td:first-child { text-align: left; }
+  tr.click { cursor: pointer; } tr.click:hover td { background: #16223a; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; border: 1px solid var(--line); }
+  .pill.live { background: #052e1a; color: #4ade80; border-color: #166534; } .pill.shadow, .pill.testing { background: #1e1b4b; color: #a5b4fc; border-color: #3730a3; }
+  .pill.nt { color: var(--muted); } .pill.planned, .pill.branch { color: #fbbf24; border-color: #78350f; }
+  .light { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+  .l-ok { background: var(--green); } .l-early { background: var(--grey); } .l-watch { background: var(--amber); } .l-alert { background: var(--red); }
+  .matrix td { vertical-align: top; text-align: left; white-space: normal; } .matrix th { text-align: left; }
+  .cell { display: block; padding: 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2); min-height: 92px; color: var(--text); }
+  a.cell:hover { border-color: #3b82f6; text-decoration: none; } .cell .n { font-size: 12px; color: var(--muted); margin-top: 4px; } .cell b { font-weight: 700; }
+  .tracks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .tracks div { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+  .banner { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; border: 1px solid; }
+  .banner.ok { background: #052e1a; border-color: #166534; } .banner.early { background: #111827; border-color: #334155; }
+  .banner.watch { background: #2a1f05; border-color: #854d0e; } .banner.alert { background: #2a0a0a; border-color: #991b1b; }
+  .banner .big { font-size: 16px; font-weight: 700; } .checks { margin: 6px 0 0; padding: 0; list-style: none; } .checks li { margin: 3px 0; }
+  .rules { margin: 0; padding: 0; list-style: none; } .rules li { display: grid; grid-template-columns: 92px 1fr; gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+  .rules b { color: #fbbf24; font-size: 12px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 14px; } .tabs a { padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--text); font-size: 13px; }
+  .tabs a.on { background: #1d4ed8; border-color: #1d4ed8; } .tabs a.off { color: var(--muted); }
+  .warn { background: #2a0a0a; border: 1px solid #991b1b; color: #fecaca; padding: 10px 12px; border-radius: 8px; margin-bottom: 14px; }
+  .kv { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; } .tag { font-size: 11px; color: var(--muted); }
+  .scroll { max-height: 560px; overflow: auto; } .scroll thead th { position: sticky; top: 0; background: var(--panel); }
+  .filters { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; font-size: 13px; } .filters label { cursor: pointer; }
+  .side-short { color: #fb7185; font-weight: 700; } .side-long { color: #4ade80; font-weight: 700; }
+  .bar { display: inline-block; height: 8px; border-radius: 2px; vertical-align: middle; }
+</style>
+</head>
+<body>
+<header>
+  <img src="/sentinel-logo.svg" alt="">
+  <h1><a href="/strategies" style="color:inherit">Sentinel · Strategies</a></h1>
+  <span class="mute" id="sub">backtest vs live paper vs your real trades · research only, never an order</span>
+  <span class="sp"></span>
+  <a href="/">← chart</a>
+</header>
+<main id="app"><p class="mute">Loading…</p></main>
+<script src="/strategies.js"></script>
+</body>
+</html>

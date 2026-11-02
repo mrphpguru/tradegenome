@@ -189,6 +189,80 @@ def test_cache_is_append_only_jsonl(tmp_path):
     assert (tmp_path / "2026-04-13.jsonl").read_text(encoding="utf-8") == text  # nothing new → nothing written
 
 
+# ---- power cut: damaged recordings and holes ---------------------------------------------------------------------
+
+
+def recorded_row(t, fetched=None):
+    c, _, _ = lf.parse([row(t)], lf.PAIR, lf.RESOLUTION, 2 ** 62)
+    return json.dumps(lf._row(c[0], fetched or ms(t) + 90_000))
+
+
+def test_load_survives_a_power_cut_tail_and_rescues_a_row_glued_after_it(tmp_path):
+    good = [recorded_row(T0 + M * i) for i in range(3)]
+    (tmp_path / "2026-04-13.jsonl").write_bytes(
+        (good[0] + "\n").encode() + b"\0" * 200 + (good[1] + "\n").encode() + b'{"t": 12, "o":\n' + (good[2] + "\n").encode())
+    cache = lf.LiveCache(tmp_path)
+    candles, _ = cache.load()
+    assert sorted(candles) == [ms(T0 + M * i) for i in range(3)]
+    assert cache.damaged == 1
+
+
+def test_a_file_of_only_nul_bytes_counts_as_damaged(tmp_path):
+    (tmp_path / "2026-04-13.jsonl").write_bytes(b"\0" * 500)
+    cache = lf.LiveCache(tmp_path)
+    assert cache.load()[0] == {} and cache.damaged == 1
+
+
+def test_append_never_glues_a_row_onto_a_torn_line(tmp_path):
+    p = tmp_path / "2026-04-13.jsonl"
+    p.write_bytes(b"\0" * 50)
+    cache = lf.LiveCache(tmp_path)
+    c, _, _ = lf.parse([row(T0)], lf.PAIR, lf.RESOLUTION, 2 ** 62)
+    cache.append(c, ms(T0) + 90_000)
+    assert ms(T0) in cache.load()[0]
+    assert p.read_bytes().splitlines()[0] == b"\0" * 50  # the file itself is not rewritten
+
+
+def _hole_feed(tmp_path, recorded, start, now, rows):
+    (tmp_path / "2026-04-13.jsonl").write_text("".join(recorded_row(T0 + M * i) + "\n" for i in recorded), encoding="utf-8")
+    return make_feed(rows, now, start=start, cache=lf.LiveCache(tmp_path))
+
+
+def test_refill_fills_a_hole_behind_start_for_the_files_but_not_the_feed(tmp_path):
+    """The 2026-11-02 case: the archive moved start past the outage, so poll() would never ask for those minutes."""
+    start = T0 + M * 10
+    feed, api, _ = _hole_feed(tmp_path, [0, 1], start, T0 + M * 20, minutes(T0, 20))
+    assert feed.refill_holes() == 8
+    assert sorted(lf.LiveCache(tmp_path).load()[0]) == [ms(T0 + M * i) for i in range(10)]
+    assert feed.candles == {}  # below start: the archive serves them to the viewer
+    assert feed.refilled == 8 and len(api.calls) == 1
+
+
+def test_refill_inside_the_live_range_joins_the_feed_with_its_real_fetch_time(tmp_path):
+    feed, _, clock = _hole_feed(tmp_path, [0, 1, 4], T0, T0 + M * 20, minutes(T0, 5))
+    assert feed.refill_holes() == 2
+    assert sorted(feed.candles) == [ms(T0 + M * i) for i in range(5)]
+    assert feed.available_ms[ms(T0 + M * 2)] == ms(clock.t)
+
+
+def test_refill_asks_nothing_without_holes_or_on_a_fresh_recording(tmp_path):
+    feed, api, _ = _hole_feed(tmp_path, [0, 1, 2], T0, T0 + M * 20, minutes(T0, 3))
+    assert feed.refill_holes() == 0 and api.calls == []
+    fresh, api2, _ = make_feed(minutes(T0, 3), T0 + M * 20, cache=lf.LiveCache(tmp_path / "new"))
+    assert fresh.refill_holes() == 0 and api2.calls == []
+
+
+def test_refill_leaves_a_no_trade_minute_missing_and_survives_a_failed_fetch(tmp_path):
+    rows = minutes(T0, 5)
+    del rows[T0 + M * 3]
+    feed, _, _ = _hole_feed(tmp_path, [0, 1, 4], T0, T0 + M * 20, rows)
+    assert feed.refill_holes() == 1 and ms(T0 + M * 3) not in feed.candles
+    (tmp_path / "x").mkdir()
+    down, api, _ = _hole_feed(tmp_path / "x", [0, 4], T0, T0 + M * 20, rows)
+    api.script = [lf.Fetch(None, None, "URLError")]
+    assert down.refill_holes() == 0
+
+
 # ---- live source: aggregation, no premature completion, replay views ------------------------------------------
 
 WINDOWS = {Timeframe.M1: timedelta(hours=4), Timeframe.M3: timedelta(hours=8), Timeframe.M5: timedelta(hours=12), Timeframe.M15: timedelta(days=2),

@@ -1,0 +1,475 @@
+"""Strategy tracker for the /strategies page (49_STRATEGY_TRACKING.md): each tracked strategy measured three times.
+
+  backtest  the live engine's own code run over the stored backtest history (baselines/*.json, built by
+            `python -m bots.tradegenome_sentinel.strategies.tracker build <id> <market>`), so live and backtest
+            differ only by the market, never by the code;
+  paper     the same code on the live recorder's settled minutes after the backtest data ends ("forward"), and from
+            the day the version went live ("since live");
+  real      the trader's journal executions of that market, linked to the paper trade they follow (same side,
+            opened within LINK_MINUTES of the paper entry).
+
+Health compares paper with backtest (is the market still giving what the backtest saw?) and real with paper (is the
+trader doing what the rule does?). Descriptive facts only; read-only; nothing here places an order or changes a live
+process.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import sys
+import threading
+import time
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from pathlib import Path
+
+from bots.tradegenome_sentinel.alerts import ema5, emabuy
+
+ENGINES = {"ema5": ema5, "emabuy": emabuy}  # registry "engine" → the live engine module (settings_of, past)
+WARMUP_DAYS = {"ema5": 0, "emabuy": 7}  # extra recorded days read before the paper period (EMA 34 on 15M settles slowly)
+
+ROOT = Path(__file__).resolve().parent
+REGISTRY = ROOT / "registry.json"
+REPO = ROOT.parents[2]
+IST = timedelta(hours=5, minutes=30)
+LINK_MINUTES = 6
+EARLY = 10  # fewer paper trades than this: every check is "too early to judge"
+ROLL = 20
+LEVELS = ["ok", "early", "watch", "alert"]
+
+
+def registry() -> dict:
+    return json.loads(REGISTRY.read_text(encoding="utf-8"))
+
+
+def find(sid: str) -> dict | None:
+    return next((s for s in registry()["strategies"] if s["id"] == sid), None)
+
+
+# ---- trades and their measures --------------------------------------------------------------------------------------
+
+def session(ms: int) -> str:
+    h = datetime.fromtimestamp(ms / 1000, UTC).hour
+    return "Asia" if h >= 23 or h < 7 else "London" if h < 12 else "New York" if h < 21 else "other"
+
+
+def month(ms: int) -> str:
+    return (datetime.fromtimestamp(ms / 1000, UTC) + IST).strftime("%Y-%m")
+
+
+def ist_midnight_ms(day: str) -> int:
+    y, m, d = map(int, day.split("-"))
+    return int((datetime(y, m, d, tzinfo=UTC) - IST).timestamp() * 1000)
+
+
+def setups(past_out: dict, after_ms: int = 0) -> list[dict]:
+    """Every setup of an engine's past result entering after `after_ms`, with its risk; closed, open, skipped, void
+    and (EMA buy) ATR-skipped."""
+    out = []
+    for x in past_out["setups"]:
+        if x["entry_ms"] <= after_ms:
+            continue
+        risk = (abs(Decimal(x["stop"]) - Decimal(x["entry"])) if x.get("stop") and x.get("entry") else None)
+        out.append({k: x.get(k) for k in ("side", "entry_ms", "exit_ms", "entry", "stop", "target", "exit", "status",
+                                          "net_pts", "net_usd", "skipped", "gap_ms", "ret_ms", "conf_ms", "exit_kind", "ratio")}
+                   | {"risk_pts": None if risk is None else str(risk)})
+    return out
+
+
+def taken(rows: list[dict]) -> list[dict]:
+    """The trades the rule counts: not skipped, closed at the stop or the target."""
+    return [x for x in rows if not x["skipped"] and x["status"] in ("win", "loss")]
+
+
+def stats(trades: list[dict], weeks: float | None = None) -> dict:
+    n = len(trades)
+    out = {"trades": n, "weeks": None if weeks is None else round(weeks, 1)}
+    if not n:
+        return out
+    pts = [Decimal(t["net_pts"]) for t in trades]
+    wins = [p for t, p in zip(trades, pts) if t["status"] == "win"]
+    losses = [p for t, p in zip(trades, pts) if t["status"] != "win"]
+    total = sum(pts, Decimal(0))
+    mean = total / n
+    sd = math.sqrt(sum(float(p - mean) ** 2 for p in pts) / (n - 1)) if n > 1 else 0.0
+    eq = peak = dd = Decimal(0)
+    streak = worst = 0
+    for p in pts:
+        eq += p
+        peak, dd = max(peak, eq), max(dd, peak - eq)
+        streak = streak + 1 if p <= 0 else 0
+        worst = max(worst, streak)
+    gw, gl = sum((p for p in pts if p > 0), Decimal(0)), -sum((p for p in pts if p <= 0), Decimal(0))
+    risks = [Decimal(t["risk_pts"]) for t in trades if t.get("risk_pts")]
+    r2 = lambda v: float(round(v, 2))
+    out |= {"wins": len(wins), "losses": len(losses), "win_pct": r2(Decimal(100 * len(wins)) / n), "net_pts": r2(total),
+            "net_usd": r2(total * ema5.LOTS), "avg_pts": r2(mean), "sd_pts": round(sd, 2),
+            "avg_win_pts": r2(sum(wins, Decimal(0)) / len(wins)) if wins else None,
+            "avg_loss_pts": r2(sum(losses, Decimal(0)) / len(losses)) if losses else None,
+            "pf": r2(gw / gl) if gl else None, "worst_dd_usd": r2(dd * ema5.LOTS), "worst_streak": worst,
+            "avg_risk_pts": r2(sum(risks, Decimal(0)) / len(risks)) if risks else None,
+            "per_week": round(n / weeks, 1) if weeks else None}
+    return out
+
+
+def split(trades: list[dict], by) -> dict:
+    groups: dict[str, list] = {}
+    for t in trades:
+        groups.setdefault(by(t["entry_ms"]), []).append(t)
+    return {k: {kk: v for kk, v in stats(g).items() if kk in ("trades", "wins", "win_pct", "net_usd", "avg_pts", "pf")}
+            for k, g in sorted(groups.items())}
+
+
+# ---- baseline (backtest through the live engine) --------------------------------------------------------------------
+
+def build_baseline(sid: str, market: str) -> Path:
+    """Run the live engine over the stored backtest history from the development start; write the baseline file."""
+    from bots.tradegenome_sentinel.instrument import profile as ip
+
+    st = find(sid)
+    if not st or st["engine"] not in ENGINES or market != "xau":
+        raise SystemExit(f"no baseline builder for {sid} on {market}")
+    eng = ENGINES[st["engine"]]
+    src = REPO / "storage/bot-backtest/xau_usdt_1m.json"
+    raw = src.read_bytes()
+    rows = json.loads(raw)["rows"]
+    minutes = {int(r["time"]): tuple(Decimal(str(r[k])) for k in ("open", "high", "low", "close")) for r in rows}
+    settings = eng.settings_of(st["settings"])
+    periods = ip.get(market).periods
+    start = int(periods["development"][0].timestamp() * 1000)
+    rows_all = setups(eng.past(minutes, settings, 10_000), start)
+    end_ms = max(minutes) + 60_000
+    weeks = (end_ms - start) / (7 * 86_400_000)
+    bounds = [("development", periods["development"]), ("validation", periods["validation"]), ("holdout", periods["holdout"])]
+    tk = taken(rows_all)
+    per = {}
+    for name, (a, b) in bounds:
+        lo, hi = int(a.timestamp() * 1000), int(b.timestamp() * 1000) if b else end_ms
+        part = [t for t in tk if lo <= t["entry_ms"] < hi]
+        per[name] = stats(part, (hi - lo) / (7 * 86_400_000)) | {"from_ms": lo, "to_ms": hi}
+    out = {"format": "tg-sentinel-baseline/1", "strategy": sid, "version": st["version"], "market": market,
+           "settings": settings, "engine": f"alerts/{st['engine']}.py past (the live engine's code)",
+           "built_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+           "data": {"file": "storage/bot-backtest/xau_usdt_1m.json", "sha256": hashlib.sha256(raw).hexdigest()[:16],
+                    "from_ms": start, "to_ms": end_ms},
+           "stats": stats(tk, weeks), "periods": per, "by_month": split(tk, month), "by_session": split(tk, session),
+           "trades": [{k: t[k] for k in ("side", "entry_ms", "exit_ms", "status", "net_pts", "risk_pts")} for t in tk]}
+    p = ROOT / st["markets"][market]["baseline"]
+    p.write_text(json.dumps(out, indent=1), encoding="utf-8")
+    return p
+
+
+def baseline(st: dict, market: str) -> dict | None:
+    rel = (st["markets"].get(market) or {}).get("baseline")
+    if not rel:
+        return None
+    try:
+        return json.loads((ROOT / rel).read_text(encoding="utf-8"))
+    except OSError:
+        return None
+
+
+# ---- real trades (journal) ------------------------------------------------------------------------------------------
+
+def _avg(legs, side):
+    q = sum((Decimal(l["quantity"]) for l in legs if l["side"] == side), Decimal(0))
+    if not q:
+        return None, Decimal(0)
+    return sum((Decimal(l["quantity"]) * Decimal(l["price"]) for l in legs if l["side"] == side), Decimal(0)) / q, q
+
+
+def real_trade(j: dict) -> dict:
+    short = j["direction"] == "short"
+    legs = [l for l in j["legs"] if l.get("price") and l.get("quantity")]
+    entry, qty = _avg(legs, "sell" if short else "buy")
+    exit_, _ = _avg(legs, "buy" if short else "sell")
+    pts = None if entry is None or exit_ is None or j["status"] != "closed" else ((entry - exit_) if short else (exit_ - entry))
+    return {"id": j["id"], "side": "short" if short else "long", "opened_ms": j["opened_ms"], "closed_ms": j["closed_ms"],
+            "status": j["status"], "entry": None if entry is None else str(round(entry, 2)),
+            "exit": None if exit_ is None else str(round(exit_, 2)), "quantity": str(qty), "gross_pts": None if pts is None else str(round(pts, 2)),
+            "realized_pnl": j["realized_pnl"], "currency": j["currency"], "strategy": j["strategy"], "url": j["journal_url"]}
+
+
+def link(paper: list[dict], real: list[dict]) -> tuple[dict, list[dict]]:
+    """paper entry_ms → real trade (same side, opened within LINK_MINUTES of the paper entry, nearest first, each real
+    trade used once); and the real trades that follow no paper trade."""
+    used, out = set(), {}
+    win = LINK_MINUTES * 60_000
+    for p in sorted(paper, key=lambda x: x["entry_ms"]):
+        best = min((r for r in real if r["id"] not in used and r["side"] == p["side"] and r["opened_ms"] is not None
+                    and abs(r["opened_ms"] - p["entry_ms"]) <= win), key=lambda r: abs(r["opened_ms"] - p["entry_ms"]), default=None)
+        if best:
+            used.add(best["id"])
+            out[p["entry_ms"]] = best
+    return out, [r for r in real if r["id"] not in used]
+
+
+def execution_gap(paper: list[dict], links: dict) -> dict:
+    """Linked pairs: entry slippage (points against the trader: + = worse than the paper entry) and the result gap."""
+    pairs = [(p, links[p["entry_ms"]]) for p in paper if p["entry_ms"] in links]
+    slips, gaps = [], []
+    for p, r in pairs:
+        if r["entry"] and p["entry"]:
+            d = Decimal(r["entry"]) - Decimal(p["entry"])
+            slips.append(-d if p["side"] == "short" else d)
+        if r["gross_pts"] is not None and p["status"] in ("win", "loss"):
+            paper_gross = Decimal(p["net_pts"]) + (Decimal(p["entry"]) + Decimal(p["exit"])) * ema5.FEE
+            gaps.append(Decimal(r["gross_pts"]) - paper_gross)
+    avg = lambda xs: float(round(sum(xs, Decimal(0)) / len(xs), 2)) if xs else None
+    return {"signals": len(paper), "taken": len(pairs), "skipped": len(paper) - len(pairs),
+            "taken_pct": round(100 * len(pairs) / len(paper), 1) if paper else None,
+            "avg_entry_slip_pts": avg(slips), "avg_result_gap_pts": avg(gaps),
+            "result_gap_usd": float(round(sum(gaps, Decimal(0)) * ema5.LOTS, 2)) if gaps else None}
+
+
+# ---- health ---------------------------------------------------------------------------------------------------------
+
+def health(base: dict, live: dict, live_trades: list[dict], settings_ok: bool, gap: dict | None) -> dict:
+    """Checks of paper against backtest (and real against paper), each ok / early / watch / alert with a plain fact."""
+    checks = []
+    add = lambda key, level, text: checks.append({"key": key, "level": level, "text": text})
+    if not settings_ok:
+        add("settings", "alert", "The live engine is not running this version's settings: its signals are not this strategy.")
+    n = live.get("trades", 0)
+    if base.get("trades"):
+        p0, mu, sd = base["win_pct"] / 100, base["avg_pts"], base["sd_pts"]
+        if not n:
+            add("sample", "early", "No closed paper trade yet.")
+        else:
+            early = n < EARLY
+            lo, hi = 100 * (p0 - 1.96 * math.sqrt(p0 * (1 - p0) / n)), 100 * (p0 + 1.96 * math.sqrt(p0 * (1 - p0) / n))
+            w = live["win_pct"]
+            lvl = "early" if early else "alert" if w < lo else "ok"
+            add("win_pct", lvl, f"Won {w} % of {n} trades; the backtest won {base['win_pct']} % "
+                f"(expected range for {n} trades: {max(lo, 0):.0f}–{min(hi, 100):.0f} %)."
+                + (" Below the range." if w < lo else " Above the range." if w > hi else ""))
+            m_lo = mu - 1.96 * sd / math.sqrt(n)
+            lvl = "early" if early else "alert" if live["avg_pts"] < m_lo else "ok"
+            add("avg_pts", lvl, f"Average {live['avg_pts']:+} pts per trade after fees; backtest {mu:+} "
+                f"(range for {n} trades: {m_lo:+.2f} to {mu + 1.96 * sd / math.sqrt(n):+.2f}).")
+            if live.get("worst_dd_usd") is not None:
+                r = live["worst_dd_usd"] / base["worst_dd_usd"] if base["worst_dd_usd"] else 0
+                add("drawdown", "alert" if r > 1.5 else "watch" if r > 1 else "ok",
+                    f"Worst drawdown ${live['worst_dd_usd']:.2f}; the backtest's worst in {base['trades']} trades was "
+                    f"${base['worst_dd_usd']:.2f} ({r:.0%} of it).")
+            add("streak", "watch" if live["worst_streak"] > base["worst_streak"] else "ok",
+                f"Longest losing run {live['worst_streak']}; backtest longest {base['worst_streak']}.")
+            if live.get("per_week") is not None and base.get("per_week") and (live.get("weeks") or 0) >= 1:
+                r = live["per_week"] / base["per_week"]
+                add("frequency", "watch" if r < 0.5 or r > 1.5 else "ok",
+                    f"{live['per_week']} trades a week; backtest {base['per_week']} ({r:.0%}).")
+            if live.get("avg_risk_pts") and base.get("avg_risk_pts"):
+                r = live["avg_risk_pts"] / base["avg_risk_pts"]
+                add("stop_size", "watch" if r < 0.7 or r > 1.3 else "ok",
+                    f"Average stop {live['avg_risk_pts']} pts; backtest {base['avg_risk_pts']} pts ({r:.0%}): "
+                    + ("candles are bigger than in the backtest." if r > 1.3 else "candles are smaller than in the backtest." if r < 0.7
+                       else "candle size is like the backtest."))
+            if len(live_trades) >= ROLL:
+                last = stats(live_trades[-ROLL:])
+                add("last_20", "watch" if last["avg_pts"] < m_lo else "ok",
+                    f"Last {ROLL} trades: won {last['win_pct']} %, {last['avg_pts']:+} pts a trade, ${last['net_usd']:+.2f}.")
+    if gap and gap["taken"]:
+        few = gap["taken"] < 5
+        s = gap["avg_entry_slip_pts"]
+        if s is not None:
+            add("slippage", "early" if few else "watch" if s > 0.5 else "ok", f"Your entries average {abs(s)} pts {'worse' if s > 0 else 'better'} than the rule's entry "
+                f"({gap['taken']} linked trade{'s' if gap['taken'] != 1 else ''}).")
+        if gap["avg_result_gap_pts"] is not None:
+            g = gap["avg_result_gap_pts"]
+            add("result_gap", "early" if few else "watch" if g < -1 else "ok", f"Your linked trades made {g:+} pts a trade compared with the rule's paper trade "
+                f"(${gap['result_gap_usd']:+.2f} at 0.40 lots).")
+    worst = max((LEVELS.index(c["level"]) for c in checks if c["level"] != "early"), default=0)
+    if worst == LEVELS.index("ok") and n < EARLY:
+        worst = LEVELS.index("early")
+    words = {"ok": "In line with the backtest", "early": "Too early to judge", "watch": "Watch: something differs from the backtest",
+             "alert": "Outside the backtest range: stop and review"}
+    return {"level": LEVELS[worst], "text": words[LEVELS[worst]], "checks": checks}
+
+
+# ---- views ----------------------------------------------------------------------------------------------------------
+
+def _settings_diff(want: dict, live: dict | None) -> list[str]:
+    if live is None:
+        return ["the live engine has no settings on this market"]
+    return [f"{k}: live {live.get(k)} · version {v}" for k, v in want.items() if str(live.get(k)) != str(v)]
+
+
+def detail(sid: str, market: str, now: datetime, live_dir: Path | None, live_all: dict | None, journal=None) -> dict:
+    """live_all: the market's alert settings (alerts/store.py load), each engine's under its own key."""
+    st = find(sid)
+    if not st:
+        raise KeyError(sid)
+    live_settings = (live_all or {}).get(st["engine"])
+    reg = registry()
+    mk = next((m for m in reg["markets"] if m["key"] == market), None)
+    if mk is None:
+        raise KeyError(market)
+    ms = st["markets"].get(market) or {"status": "not tested"}
+    out = {"strategy": st, "market": mk, "market_status": ms, "now_ms": int(now.timestamp() * 1000)}
+    base = baseline(st, market)
+    out["baseline"] = None if base is None else {k: base[k] for k in ("version", "settings", "engine", "built_utc", "data", "stats",
+                                                                      "periods", "by_month", "by_session")}
+    if base is None or live_dir is None or st["engine"] not in ENGINES:
+        out["paper"] = None
+        return out
+    eng = ENGINES[st["engine"]]
+    diffs = _settings_diff(st["settings"], live_settings)
+    after = base["data"]["to_ms"]
+    days = max(3, (now - datetime.fromtimestamp(after / 1000, UTC)).days + 3) + WARMUP_DAYS[st["engine"]]
+    minutes = ema5.recent_minutes(now, days=days, root=live_dir)
+    rows = setups(eng.past(minutes, eng.settings_of(st["settings"]), 10_000), after) if minutes else []
+    first_ms = min(minutes) if minutes else None
+    weeks = (out["now_ms"] - max(after, first_ms or after)) / (7 * 86_400_000)
+    since = ist_midnight_ms(ms["since"]) if ms.get("since") else None
+    fwd = taken(rows)
+    live_rows = [x for x in rows if since and x["entry_ms"] >= since]
+    out["paper"] = {"first_ms": first_ms, "after_ms": after, "since_ms": since, "stats": stats(fwd, weeks),
+                    "since_live": stats(taken(live_rows), max((out["now_ms"] - since) / (7 * 86_400_000), 0.01) if since else None),
+                    "by_month": split(fwd, month), "by_session": split(fwd, session), "setups": rows[::-1],
+                    "open": sum(not x["skipped"] and x["status"] in ("waiting", "open") for x in rows),
+                    "void": sum(not x["skipped"] and x["status"] == "void" for x in rows),
+                    "atr_skipped": sum(not x["skipped"] and x["status"] == "skip" for x in rows),
+                    "skipped": sum(x["skipped"] for x in rows)}
+    out["settings"] = {"ok": not diffs, "diffs": diffs, "live": live_settings}
+    real, gap, links, off = None, None, {}, []
+    if journal is not None:
+        try:
+            start = datetime.fromtimestamp((first_ms or after) / 1000, UTC)
+            real = [real_trade(j) for j in journal(market, start, now)]
+            candidates = [x for x in rows if not x["skipped"] and x["entry"] is not None and x["status"] not in ("void", "skip")]
+            links, off = link(candidates, real)
+            gap = execution_gap(candidates, links)
+            out["real"] = {"trades": len(real), "linked": len(links), "off_rule": off, "gap": gap}
+            for x in out["paper"]["setups"]:
+                x["real"] = links.get(x["entry_ms"])
+        except Exception as e:  # the journal database may be off; the page still shows backtest vs paper
+            out["real"] = {"error": f"journal not reachable: {type(e).__name__}"}
+    else:
+        out["real"] = None
+    out["health"] = health(base["stats"], out["paper"]["stats"], fwd, not diffs, gap)
+    return out
+
+
+# ---- cache (the page answers from memory; the work runs off the request) --------------------------------------------
+#
+# Inside the viewer a detail costs seconds (its background threads share the CPU), so every strategy × market answer is
+# kept and served at once. Older than CACHE_SECONDS: the kept answer is still served and a background thread computes
+# a fresh one. The key holds the live settings of the strategy's engine and the registry / baseline file times, so a
+# settings change or a new version computes at once instead of serving the old answer.
+
+CACHE_SECONDS = 60
+_cache: dict = {}
+_refreshing: set = set()
+_first: dict = {}  # key → Event while the first answer is being computed (a second request waits for it)
+_lock = threading.Lock()
+
+
+def _key(st: dict, market: str, live_dir: Path | None, live_all: dict | None, journal) -> tuple:
+    rel = (st["markets"].get(market) or {}).get("baseline")
+    files = [REGISTRY] + ([ROOT / rel] if rel else [])
+    stamp = tuple(f.stat().st_mtime_ns if f.exists() else 0 for f in files)
+    return (st["id"], market, str(live_dir), json.dumps((live_all or {}).get(st["engine"]), sort_keys=True, default=str),
+            stamp, journal is not None)
+
+
+def _compute(key: tuple, sid: str, market: str, live_dir, live_all, journal) -> dict:
+    out = detail(sid, market, datetime.now(UTC), live_dir, live_all, journal)
+    out["computed_ms"] = int(time.time() * 1000)
+    with _lock:
+        _cache[key] = (time.time(), out)
+    return out
+
+
+def _refresh(key: tuple, *args) -> None:
+    try:
+        _compute(key, *args)
+    except Exception:  # a failed refresh keeps the last answer; the next request tries again
+        pass
+    finally:
+        with _lock:
+            _refreshing.discard(key)
+
+
+def detail_cached(sid: str, market: str, live_dir: Path | None, live_all: dict | None, journal=None) -> dict:
+    """detail() through the cache: fresh → kept answer; stale → kept answer + a refresh in the background; none → now."""
+    st = find(sid)
+    if not st:
+        raise KeyError(sid)
+    if not any(m["key"] == market for m in registry()["markets"]):
+        raise KeyError(market)
+    key = _key(st, market, live_dir, live_all, journal)
+    args = (sid, market, live_dir, live_all, journal)
+    with _lock:
+        hit = _cache.get(key)
+        stale = hit is not None and time.time() - hit[0] >= CACHE_SECONDS
+        start = stale and key not in _refreshing
+        if start:
+            _refreshing.add(key)
+        wait, mine = (_first.get(key), None) if hit is None else (None, None)
+        if hit is None and wait is None:
+            mine = _first[key] = threading.Event()
+    if wait is not None:  # the same answer is already being computed (the start-up warm-up): wait for it
+        wait.wait(120)
+        with _lock:
+            hit = _cache.get(key)
+        if hit is not None:
+            return hit[1]
+    if hit is None:
+        try:
+            return _compute(key, *args)
+        finally:
+            if mine is not None:
+                mine.set()
+                with _lock:
+                    _first.pop(key, None)
+    if start:
+        threading.Thread(target=_refresh, args=(key, *args), daemon=True).start()
+    return hit[1]
+
+
+def warm(markets_live: dict, journal=None) -> None:
+    """Fill the cache for every strategy × market with a baseline (the viewer calls it in a thread at start)."""
+    for st in registry()["strategies"]:
+        for key, ms in st["markets"].items():
+            if ms.get("baseline"):
+                live_dir, live_all = markets_live.get(key, (None, None))
+                try:
+                    detail_cached(st["id"], key, live_dir, live_all, journal)
+                except Exception:
+                    pass
+
+
+def overview(now: datetime, markets_live: dict, journal=None) -> dict:
+    """Every strategy × market: status, health and the three headline numbers. markets_live: key → (live_dir, the
+    market's alert settings with each engine's under its key)."""
+    reg = registry()
+    cards = []
+    for st in reg["strategies"]:
+        for mk in reg["markets"]:
+            ms = st["markets"].get(mk["key"]) or {"status": "not tested"}
+            card = {"id": st["id"], "name": st["name"], "version": st["version"], "timeframe": st["timeframe"], "market": mk,
+                    "status": ms["status"], "since": ms.get("since")}
+            live_dir, live_settings = markets_live.get(mk["key"], (None, None))
+            if ms.get("baseline"):
+                try:
+                    d = detail_cached(st["id"], mk["key"], live_dir, live_settings, journal)
+                    card |= {"backtest": d["baseline"]["stats"] if d["baseline"] else None,
+                             "paper": d["paper"]["stats"] if d.get("paper") else None,
+                             "since_live": d["paper"]["since_live"] if d.get("paper") else None,
+                             "real": d.get("real"), "health": d.get("health")}
+                except Exception as e:
+                    card["error"] = f"{type(e).__name__}: {e}"[:200]
+            cards.append(card)
+    return {"markets": reg["markets"], "strategies": [{k: s[k] for k in ("id", "name", "version", "timeframe", "idea", "verdict")}
+                                                      for s in reg["strategies"]], "cards": cards}
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 4 and sys.argv[1] == "build":
+        sys.stdout.reconfigure(encoding="utf-8")
+        p = build_baseline(sys.argv[2], sys.argv[3])
+        b = json.loads(p.read_text(encoding="utf-8"))
+        print("written", p, json.dumps(b["stats"]), json.dumps({k: (v["trades"], v.get("net_usd")) for k, v in b["periods"].items()}))
+    else:
+        raise SystemExit("usage: python -m bots.tradegenome_sentinel.strategies.tracker build <strategy> <market>")

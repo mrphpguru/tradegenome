@@ -14,11 +14,14 @@ from __future__ import annotations
 
 import json
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from bots.tradegenome_sentinel.archive import daily  # noqa: E402
+
+MYSQL_WAIT_SECONDS, MYSQL_WAIT_STEP = 20 * 60, 30
 
 
 def sync_to_mysql(connect=None, market: daily.Market = daily.MARKETS["gold"]) -> dict:
@@ -40,6 +43,21 @@ def sync_to_mysql(connect=None, market: daily.Market = daily.MARKETS["gold"]) ->
         conn.close()
 
 
+def wait_for_mysql(connect=None, seconds: int | None = None, sleep=time.sleep) -> bool:
+    """After a boot the task can run before MySQL is up. Waiting here loads today's files today instead of tomorrow."""
+    from bots.tradegenome_sentinel.store.db import connect as default_connect
+
+    seconds = MYSQL_WAIT_SECONDS if seconds is None else seconds
+    for waited in range(0, seconds + 1, MYSQL_WAIT_STEP):
+        try:
+            (connect or default_connect)().close()
+            return True
+        except Exception:
+            if waited < seconds:
+                sleep(MYSQL_WAIT_STEP)
+    return False
+
+
 def is_primary() -> bool:
     import os
 
@@ -57,6 +75,7 @@ def main(names: list[str], primary: bool | None = None) -> int:
               "nothing archived. The primary machine owns the archive.")
         return 4
     code = 0
+    wait_for_mysql()
     for name in names or ["gold"]:
         m = daily.MARKETS[name]
         s = daily.run(m.root, first=m.first, pair=m.pair)

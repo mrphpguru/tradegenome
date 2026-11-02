@@ -274,3 +274,29 @@ def test_only_the_primary_machine_archives(monkeypatch):
     monkeypatch.setattr(entry.daily, "run", lambda *a, **k: called.append(1))
     assert entry.main(["gold", "natgas"], primary=False) == 4 and not called  # nothing fetched, nothing written
     assert entry.main(["oil"], primary=True) == 2
+
+
+def test_the_archive_waits_for_mysql_after_a_boot_and_gives_up_in_the_end():
+    from bots.tradegenome_sentinel.archive import __main__ as entry
+
+    class Conn:
+        def close(self):
+            pass
+
+    calls, slept = [], []
+
+    def up_on_third():
+        calls.append(1)
+        if len(calls) < 3:
+            raise OSError("refused")
+        return Conn()
+
+    assert entry.wait_for_mysql(up_on_third, seconds=300, sleep=slept.append) is True
+    assert len(slept) == 2
+
+    def never():
+        raise OSError("refused")
+
+    slept.clear()
+    assert entry.wait_for_mysql(never, seconds=60, sleep=slept.append) is False
+    assert sum(slept) == 60
