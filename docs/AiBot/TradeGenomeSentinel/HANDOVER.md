@@ -1,8 +1,96 @@
-# TradeGenome Sentinel — Handover (office → home), 2026-10-30
+# TradeGenome Sentinel — Handover (home → office), 2026-11-02
 
 Read this first on whichever machine picks up the work. Claude's memory is per-machine and does **not** travel, so
 every binding decision is restated in §2. The canonical detail lives in the numbered docs in this folder.
-(Earlier versions: 2026-10-29 evening office → home (multi-timeframe research); 2026-10-29 office → home (labeller); 2026-10-28 evening office → home; 2026-10-28 home → office; 2026-10-27 evening office → home; 2026-10-27 morning home → office; 2026-10-26 evening office → home; 2026-10-15 evening office → home; 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home; 2026-10-15 morning home → office.)
+(Earlier versions: 2026-10-30 office → home (new engine, silver, EMA5); 2026-10-29 evening office → home (multi-timeframe research); 2026-10-29 office → home (labeller); 2026-10-28 evening office → home; 2026-10-28 home → office; 2026-10-27 evening office → home; 2026-10-27 morning home → office; 2026-10-26 evening office → home; 2026-10-15 evening office → home; 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home; 2026-10-15 morning home → office.)
+
+## 000000000000000 · Home → office, 2026-11-02: two live gold strategies, power-cut recovery — read first
+
+Everything below is committed and pushed. Home stays the primary and owns the data (§00000, §000000). Rules for the
+office have not changed: no `SENTINEL_ARCHIVE_PRIMARY`, no archive task, no `backup_data.ps1`, never commit `storage/`.
+No live orders anywhere: both new strategies are paper signals.
+
+### A · Office: pick up (in order)
+
+1. **Sync main.** This stops the stack, backs up and discards the office's `storage/` changes, pulls, runs migrations
+   and DDL, loads the archive into MySQL and restarts the stack. Laragon's MySQL must be running first.
+   ```powershell
+   cd <office repo>
+   powershell -NoProfile -ExecutionPolicy Bypass -File bots\tradegenome_sentinel\ops\sync_office.ps1
+   ```
+   If you changed code at the office, commit and push it first: the pull is `--ff-only`. Log:
+   `storage\bot-sentinel\logs\sync.log`.
+2. **Check it came up.**
+   - `http://127.0.0.1:8766/api/live/status` and `http://127.0.0.1:8768/api/live/status` both say `"state": "LIVE"`.
+     `refilled_minutes` shows what the first start filled in; a large number is normal if the office was off.
+   - `http://127.0.0.1:8766/strategies` lists EMA5 snap-back 0.6 and EMA buy 15M 1.0.
+   - The gold page has the two signal panels, with past setups on the chart.
+3. **Research branch** (only to read the reports or re-run them):
+   ```powershell
+   git fetch origin
+   git worktree add D:\laragon\www\tg-ema5 exp/ema5-snapback      # or: git -C <worktree> pull
+   ```
+   The reports are `research_ema5_2026-10-30/REPORT_FLIP_2026-11-01.md` and
+   `research_ema_buy_reverse_2026-11-01/REPORT.md`.
+
+### B · Branches
+
+| Branch | Head | What | Merge state |
+|---|---|---|---|
+| `main` | this commit | Live strategies, strategy tracking, power-cut recovery (`3089188`) | live |
+| `exp/ema5-snapback` | `1025899` | All EMA5 and EMA buy research, new since 2026-10-30 | research only, never merged |
+| `exp/structure-15m` | `546d7bc` | Unchanged | experiment |
+| `feat/silver` | `f8e50f4` | Unchanged | **not merged**: owner go needed |
+
+Home has two things on no branch: silver's downloaded data (`tg-silver`, re-download per §00000000000000 B.4) and a
+modified `storage/bot-backtest/xau_usdt_1m.json` in `tg-exp-hhll`.
+
+### C · What is new on main
+
+**Two paper strategies, gold only.** Telegram, toast and page alerts go heads-up → ready → result.
+
+| Strategy | Chart | Rule in short | Evidence so far | Doc |
+|---|---|---|---|---|
+| EMA5 snap-back 0.6 (live since 2026-11-01) | 3M, EMA5 | Sells only; gap 1; stop setup high + 1; target 1R | Validation and holdout of the earlier 10-point versions **failed**. 0.6 was chosen afterwards and has no untouched data left | 47 §10.19, 34 |
+| EMA buy 15M 1.0 (live since 2026-11-02) | 15M, EMA34 | Mirror of the sell; skip stop > 4 ATR; trail after 1R | +$284, 87 trades, but **in-sample**: every stored month shaped the rule | 50 |
+
+Neither has a proven edge, and all gold history is now used, so only forward data counts. Don't tune either rule on
+stored history and call that evidence. A rule change means a new version. As of 2026-11-02 08:30 IST: one EMA buy
+heads-up and one EMA5 heads-up, no trades yet.
+
+**`/strategies` page** (doc 49): backtest against paper per strategy, from `strategies/registry.json`,
+`strategies/tracker.py` and `strategies/baselines/`. **Compare live scores on home only.** The office's alert state is
+throwaway and will drift from home's between syncs.
+
+**Power-cut recovery** (doc 11, "Power cuts and restarts"; doc 06). A hard power-off on 2026-11-02 left NUL bytes in
+gold's recording, which crash-looped the gold viewer, plus a 118-minute hole and a failed MySQL load. Home's data is
+repaired. Now:
+- Damaged recording lines are skipped and counted (`damaged_lines` in `/api/live/status`); recordings and state files
+  are fsynced.
+- At start, the viewer refills holes from the last 10 days (`refilled_minutes`). A no-trade minute stays missing, and
+  that is correct.
+- The supervisor holds the gold viewer until MySQL answers, on port 3306, and alerts after 3 minutes. If the office's
+  MySQL uses another port, change `$dbPort` in `ops/start_sentinel.ps1`.
+- The archive waits up to 20 minutes for MySQL (primary only).
+
+**Not yet proven:** the rehearsal on a copy refilled 118 of 118 minutes, matching the real recording, but the supervisor
+hold and alert and the archive wait have **never run with MySQL really down**. Check them the first time it happens.
+
+After any unclean shutdown, read `supervisor.log` and the two status fields above. To restart: stop the supervisor's
+powershell process, then `Start-ScheduledTask "TradeGenome Sentinel"`.
+
+### D · Open owner items
+
+1. **CoinDCX API key expired on 2026-10-28 14:09 UTC.** Account sync, journal import and the positions drawer are down
+   until it is replaced in `bots/tradegenome_sentinel/.env` on **both** machines. After the first good sync on home,
+   check that the fills missed since 10-28 were imported.
+2. **Laragon does not start MySQL by itself at boot** on home (11 minutes late on 2026-11-02). Turn on auto Start All;
+   worth doing at the office too.
+
+### E · Tests
+
+Targeted only: `tests/test_sentinel_live.py`, `test_sentinel_ingest.py`, `test_sentinel_alerts.py`,
+`test_sentinel_ema5.py`, `test_sentinel_emabuy.py`, `test_sentinel_strategies.py`.
 
 ## 00000000000000 · Office → home, 2026-10-30: new structure engine, silver, EMA5 experiment — read first
 
