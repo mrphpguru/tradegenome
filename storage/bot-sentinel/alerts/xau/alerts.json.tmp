@@ -1,0 +1,46 @@
+{
+ "settings": {
+  "ema5": {
+   "on": true,
+   "sells": true,
+   "buys": false,
+   "heads_up": true,
+   "min_gap": "1",
+   "body_pct": "45",
+   "cancel": "0.25",
+   "confirm": "0.35",
+   "stop": "10",
+   "target": "10",
+   "stop_mode": "setup",
+   "stop_buffer": "1",
+   "target_mode": "risk",
+   "target_r": "1"
+  },
+  "emabuy": {
+   "on": false,
+   "heads_up": true,
+   "min_gap": "1",
+   "body_pct": "45",
+   "cancel": "0.25",
+   "confirm": "0.35",
+   "stop_buffer": "1",
+   "atr_skip": "4",
+   "trail": true
+  },
+  "setup_tfs": [
+   "3M"
+  ],
+  "sound": true,
+  "session_only": true,
+  "trades": true,
+  "near": "1.00",
+  "pnl_loss": "",
+  "pnl_gain": "",
+  "toast": true,
+  "telegram": true,
+  "snooze_until": null,
+  "levels": true,
+  "level_near": "2.00"
+ },
+ "alerts": []
+}

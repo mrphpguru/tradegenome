@@ -5,13 +5,14 @@
  "alerts": {
   "8292cb99a4b7": {
    "armed": false,
-   "cursor_ms": 1793492940000
+   "cursor_ms": 1793580900000
   }
  },
- "trades_error": null,
- "trades_checked_utc": "2026-11-01T00:30:34+00:00",
+ "trades_error": "journal not reachable: OperationalError",
+ "trades_checked_utc": "2026-11-02T00:56:53+00:00",
  "levels_error": null,
- "trade_events": [],
- "trades_watch": [],
- "levels_sent": []
+ "levels_sent": [
+  "6ca226a1e6ff7f4d",
+  "dd4165b1202b4167"
+ ]
 }
