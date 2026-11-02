@@ -42,5 +42,17 @@
   "levels": true,
   "level_near": "2.00"
  },
- "alerts": []
+ "alerts": [
+  {
+   "id": "4316d906ce8a",
+   "kind": "price",
+   "created_utc": "2026-11-02T04:52:47+00:00",
+   "repeat": false,
+   "note": "",
+   "paused": false,
+   "level": "3911.14",
+   "direction": "above",
+   "price_at_create": "3906.4"
+  }
+ ]
 }

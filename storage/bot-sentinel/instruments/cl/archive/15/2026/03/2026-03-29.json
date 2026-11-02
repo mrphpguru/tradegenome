@@ -1,0 +1,38 @@
+{
+ "provenance": {
+  "source": "coindcx_public",
+  "endpoint": "https://public.coindcx.com/market_data/candlesticks",
+  "pair": "B-CL_USDT",
+  "resolution": "15",
+  "pcode": "f",
+  "req_from": "2026-03-29T00:00:00+00:00",
+  "req_to": "2026-03-29T23:59:59+00:00",
+  "fetched_at": "2026-11-02T14:50:27.154770+00:00",
+  "http_status": 200,
+  "payload_status": "no_data",
+  "rows_returned": 0,
+  "response_sha256": "ee63a2d210ddf8b1753496c3ab1dda32f37051f8a7af159d79c166c4b5621e59",
+  "client_version": "sentinel-archive/1",
+  "user_agent": "tradegenome-sentinel-reader/1",
+  "error": null
+ },
+ "candles_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+ "summary": {
+  "expected": 96,
+  "valid": 0,
+  "missing_open_market_utc": [
+   "2026-03-29T22:00:00+00:00",
+   "2026-03-29T22:15:00+00:00",
+   "2026-03-29T22:30:00+00:00",
+   "2026-03-29T22:45:00+00:00",
+   "2026-03-29T23:00:00+00:00",
+   "2026-03-29T23:15:00+00:00",
+   "2026-03-29T23:30:00+00:00",
+   "2026-03-29T23:45:00+00:00"
+  ],
+  "missing_closed_window": 88,
+  "issues": {},
+  "outside_day_rows": 0
+ },
+ "response_body": "{\"s\":\"no_data\",\"data\":[]}"
+}
