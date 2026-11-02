@@ -28,7 +28,7 @@ No live orders anywhere: both new strategies are paper signals.
 3. **Research branch** (only to read the reports or re-run them):
    ```powershell
    git fetch origin
-   git worktree add D:\laragon\www\tg-ema5 exp/ema5-snapback      # or: git -C <worktree> pull
+   git worktree add ..\tg-ema5 exp/ema5-snapback      # from the office repo; or: git -C ..\tg-ema5 pull
    ```
    The reports are `research_ema5_2026-10-30/REPORT_FLIP_2026-11-01.md` and
    `research_ema_buy_reverse_2026-11-01/REPORT.md`.
