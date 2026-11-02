@@ -48,6 +48,23 @@
   .filters { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; font-size: 13px; } .filters label { cursor: pointer; }
   .side-short { color: #fb7185; font-weight: 700; } .side-long { color: #4ade80; font-weight: 700; }
   .bar { display: inline-block; height: 8px; border-radius: 2px; vertical-align: middle; }
+  @media (max-width: 760px) {
+    header { flex-wrap: wrap; gap: 4px 10px; padding: 10px 12px; }
+    header h1 { font-size: 15px; } #sub { order: 3; flex: 1 0 100%; font-size: 12px; }
+    main { padding: 12px 10px 40px; } .card { padding: 12px; }
+    th, td { white-space: normal; } .scroll th, .scroll td { white-space: nowrap; }
+    .card > table:not(.matrix), .scroll { display: block; overflow-x: auto; }
+    /* the strategy x market table becomes one card per strategy; each cell names its market */
+    .matrix, .matrix tbody, .matrix tr, .matrix td { display: block; width: 100%; }
+    .matrix tr:first-child { display: none; }
+    .matrix tr { padding: 10px 0; border-bottom: 1px solid var(--line); } .matrix tr:last-child { border-bottom: 0; }
+    .matrix td { border: 0; padding: 4px 0; }
+    .matrix td[data-m]::before { content: attr(data-m); display: block; margin-bottom: 3px; font-size: 12px; font-weight: 600; color: var(--muted); }
+    .matrix td.untested { display: inline-block; width: auto; margin-right: 6px; }
+    .matrix td.untested .cell { min-height: 0; padding: 5px 8px; } .matrix td.untested .n { display: none; }
+    .cell { min-height: 0; } .tracks { grid-template-columns: 1fr; }
+    .rules li { grid-template-columns: 76px 1fr; } .banner .light { flex: none; }
+  }
 </style>
 </head>
 <body>

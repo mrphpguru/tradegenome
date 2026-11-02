@@ -33,10 +33,10 @@ async function list() {
     const cells = mk.map((m) => {
       const c = d.cards.find((x) => x.id === s.id && x.market.key === m.key) || {};
       const href = `/strategies?id=${encodeURIComponent(s.id)}&market=${m.key}`;
-      if (c.error) return `<td><a class="cell" href="${href}">${pill(c.status)}<div class="n neg">${esc(c.error)}</div></a></td>`;
-      if (!c.backtest) return `<td><a class="cell" href="${href}">${pill(c.status || "not tested")}<div class="n">no backtest on this market yet</div></a></td>`;
+      if (c.error) return `<td data-m="${esc(m.label)}"><a class="cell" href="${href}">${pill(c.status)}<div class="n neg">${esc(c.error)}</div></a></td>`;
+      if (!c.backtest) return `<td data-m="${esc(m.label)}" class="${c.status && c.status !== "not tested" ? "" : "untested"}"><a class="cell" href="${href}">${pill(c.status || "not tested")}<div class="n">no backtest on this market yet</div></a></td>`;
       const p = c.paper || {}, b = c.backtest, r = c.real || {};
-      return `<td><a class="cell" href="${href}">${light(c.health)}${pill(c.status)} <small class="mute">${c.since ? `since ${esc(c.since)}` : ""}</small>` +
+      return `<td data-m="${esc(m.label)}"><a class="cell" href="${href}">${light(c.health)}${pill(c.status)} <small class="mute">${c.since ? `since ${esc(c.since)}` : ""}</small>` +
         `<div class="n">${esc(c.health ? c.health.text : "")}</div>` +
         `<div class="n">Backtest <b>${b.trades}</b> · ${pct(b.win_pct)} · ${pts(b.avg_pts)} pts/trade</div>` +
         `<div class="n">Paper live <b>${p.trades || 0}</b> · ${pct(p.win_pct)} · ${usd(p.net_usd)}</div>` +

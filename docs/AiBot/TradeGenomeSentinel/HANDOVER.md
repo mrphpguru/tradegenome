@@ -89,7 +89,7 @@ powershell process, then `Start-ScheduledTask "TradeGenome Sentinel"`.
 
 ### E · Tests
 
-Targeted only: `tests/test_sentinel_live.py`, `test_sentinel_ingest.py`, `test_sentinel_alerts.py`,
+Targeted only, in `bots/tradegenome_sentinel/tests/`: `test_sentinel_live.py`, `test_sentinel_ingest.py`, `test_sentinel_alerts.py`,
 `test_sentinel_ema5.py`, `test_sentinel_emabuy.py`, `test_sentinel_strategies.py`.
 
 ## 00000000000000 · Office → home, 2026-10-30: new structure engine, silver, EMA5 experiment — read first
