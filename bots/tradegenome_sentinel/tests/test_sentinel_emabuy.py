@@ -126,6 +126,15 @@ def test_loop_heads_up_ready_armed_result_each_once(tmp_path, monkeypatch):
     assert st["emabuy"]["status"] == {"state": "off"}
 
 
+def test_past_lists_buys_that_failed_to_confirm_and_one_still_forming():
+    no_conf = ("101", "101.6", "100.9", "101.1")
+    out = emabuy.past(minutes_of([FLAT] * 20 + [GAP, RET, no_conf]), emabuy.DEFAULTS, 1)
+    assert [(x["state"], x["ret_ms"]) for x in out["watch"]] == [("failed", MS + 21 * STEP)] and not out["setups"]
+    assert out["watch"][0]["conf"]["c"] == "101.1"
+    out = emabuy.past(minutes_of([FLAT] * 20 + [GAP, RET]), emabuy.DEFAULTS, 1)
+    assert [x["state"] for x in out["watch"]] == ["forming"]
+
+
 def test_past_counts_taken_trades_and_atr_skips_do_not_block():
     rows = setup_rows() + [("101.5", "103", "101", "102.8"), ("102.8", "106.5", "102.5", "106.2"),
                            ("106.2", "108", "105.5", "107.8"), ("107.8", "109", "107", "108.5"),

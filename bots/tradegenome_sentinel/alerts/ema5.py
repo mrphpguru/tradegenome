@@ -128,10 +128,11 @@ def _share(o, c, e, short) -> Decimal:
     return (min(top, e) - bot) / body if short else (top - max(bot, e)) / body
 
 
-def scan(m3, em, s: dict, step: int | None = None) -> tuple[list[dict], dict | None, dict]:
+def scan(m3, em, s: dict, step: int | None = None, failed: list | None = None) -> tuple[list[dict], dict | None, dict]:
     """(ready setups, the return candle now waiting for its confirm candle or None, the watch status at the newest
     candle). A ready setup: side, ret_ms / conf_ms / entry_ms (candle opens), the return candle's facts. `step` = the
-    candles' timeframe in ms (default 3M)."""
+    candles' timeframe in ms (default 3M). `failed` collects the setups whose next candle did not confirm: the loop sends
+    these a heads-up, and they never become ready."""
     step = step or STEP
     gap, body = Decimal(s["min_gap"]), Decimal(s["body_pct"]) / 100
     brk, conf = Decimal(s["cancel"]), Decimal(s["confirm"])
@@ -160,6 +161,8 @@ def scan(m3, em, s: dict, step: int | None = None) -> tuple[list[dict], dict | N
                     extreme = max(b[1] for b in span) if short else min(b[2] for b in span)
                     ready.append({**fact, "conf_ms": ct, "conf_close": cc, "margin": abs(cc - c), "entry_ms": ct + step,
                                   "setup_extreme": extreme})
+                elif ct - t == step and failed is not None:
+                    failed.append({**fact, "conf_ms": ct, "conf_close": cc})
                 st = None
                 i += 1  # the confirm candle is read again as a fresh candle (it may arm a new setup)
                 continue
@@ -274,6 +277,23 @@ def since_days(m3, days: int) -> int:
     return int((datetime(dates[0].year, dates[0].month, dates[0].day, tzinfo=UTC) - IST).timestamp() * 1000)
 
 
+def watch_rows(failed: list[dict], pending: dict | None, at: dict, since: int, keep) -> list[dict]:
+    """The setups at the heads-up stage that are not ready: "forming" (the confirm candle is still to close) and "failed"
+    (it closed without confirming), newest last, with the candle facts the chart marks them with."""
+    def candle(ms):
+        bar, e = at[ms]
+        return {"ms": ms, "o": str(bar[0]), "h": str(bar[1]), "l": str(bar[2]), "c": str(bar[3]), "ema": str(round(e, 2))}
+    rows = []
+    for state, r in [("failed", x) for x in failed] + ([("forming", pending)] if pending else []):
+        if r["ret_ms"] < since or not keep(r["side"]):
+            continue
+        row = {"state": state, "side": r["side"], "gaps": r["gaps"], "waits": r["waits"], "gap_level": str(r["gap_level"]),
+               "share": str(round(r["share"] * 100)), "need": str(round(r["need"], 2)), "ret_ms": r["ret_ms"],
+               "gap": candle(r["gap_ms"]), "ret": candle(r["ret_ms"])}
+        rows.append(row | {"conf": candle(r["conf_ms"])} if state == "failed" else row)
+    return rows
+
+
 def past(minutes: dict, s: dict, days: int) -> dict:
     """Every ready setup of the last `days` IST dates with the given settings, each followed to its stop / target on
     the recorded minutes, one trade at a time as the live test (a setup whose entry comes before the open trade's exit
@@ -281,7 +301,8 @@ def past(minutes: dict, s: dict, days: int) -> dict:
     trades. Same scan as the live loop, so a past setup is what the loop would have messaged."""
     m3 = m3_candles(minutes)
     em = ema(m3)
-    ready, _, _ = scan(m3, em, s)
+    failed: list[dict] = []
+    ready, pending, _ = scan(m3, em, s, failed=failed)
     since = since_days(m3, days)
     at = {t: (bar, em[i]) for i, (t, bar) in enumerate(m3)}
     rows, busy = [], -1
@@ -313,6 +334,7 @@ def past(minutes: dict, s: dict, days: int) -> dict:
                 "win_pct": str(round(Decimal(wins * 100) / len(xs), 1)) if xs else None,
                 "net_pts": str(round(pts, 2)), "net_usd": str(round(pts * LOTS, 2))}
     return {"since_ms": since, "days": days, "newest_ms": m3[-1][0] if m3 else None, "setups": rows,
+            "watch": watch_rows(failed, pending, at, since, lambda side: side_on(s, side)),
             "summary": {**tally(taken), "sells": tally([x for x in taken if x["side"] == "short"]),
                         "buys": tally([x for x in taken if x["side"] == "long"]),
                         "skipped": sum(x["skipped"] for x in rows),

@@ -246,8 +246,8 @@ function render() {
   marks.push(...jnMarkers(barAt));
   marks.push(...acctMarkers(barAt));
   marks.push(...alertMarks());
-  marks.push(...e5Marks(barAt));
-  marks.push(...ebMarks(barAt));
+  marks.push(...e5Marks(barAt), ...watchMarks((S.e5p.data && S.e5p.data.watch) || [], "EMA5", barAt));
+  marks.push(...ebMarks(barAt), ...watchMarks((S.ebp.data && S.ebp.data.watch) || [], "EMA buy", barAt));
   marks.sort((a, b) => a.time - b.time);
   const cmarks = candOn ? Candidates.markers(S.cands.candidates, S.asOf, S.cf).map((m) => {
     const b = barAt(m.t);
@@ -2208,6 +2208,8 @@ async function loadAlerts() {
     const fresh = [];
     for (const r of fired) { if (r.id === S.al.last) break; fresh.push(r); }
     if (fresh.length) { if (d.settings.sound) alertChime(); alertBanner(fresh); }
+    if (fresh.some((r) => r.kind === "ema5")) S.e5p.at = 0;  // a new message: its marks now, not within the minute
+    if (fresh.some((r) => r.kind === "emabuy")) S.ebp.at = 0;
   }
   S.al.last = fired.length ? fired[0].id : null;
   S.al.data = d;
@@ -2821,7 +2823,8 @@ function renderAlerts() {
       confirm: "0.35", stop_mode: "setup", stop_buffer: "1", target_mode: "risk", target_r: "1" } });
     $("al-e5-past").onchange = (e) => {
       S.e5p.on = e.target.checked; e5pSave();
-      if (S.e5p.on) { S.e5p.key = null; e5pTick(d); } else { S.e5p.sel = S.e5p.open = null; render(); }
+      if (!S.e5p.on) { S.e5p.sel = S.e5p.open = null; renderE5Past(); }
+      S.e5p.data = null; S.e5p.key = null; e5pTick(d); render();
       renderE5Past();
     };
     $("al-e5-days").onchange = (e) => { S.e5p.days = +e.target.value; S.e5p.data = null; e5pSave(); renderE5Past(); e5pTick(d); };
@@ -2876,8 +2879,8 @@ function ema5Html(s, v, val, chk) {
     `<div class="alrow"><small>${status}</small></div>` +
     `<div class="alrow"><small>Live test: ${sc.trades || 0} trades · ${sc.wins || 0} wins · ${esc(sc.net_pts || "0")} pts ($${esc(sc.net_usd || "0")}, 0.40 lots, after fees)${sc.open ? ` · ${sc.open} open` : ""}</small></div>` +
     ((v.trades || []).length ? v.trades.slice(0, 8).map(tr).join("") : "") +
-    `<div class="alrow e5pastbar"><label title="Every setup these settings find in the recorded candles, marked candle by candle on the chart with its trade and result">` +
-    `<input type="checkbox" id="al-e5-past"${chk(S.e5p.on)}> Show past setups on the chart</label><span>last</span>` +
+    `<div class="alrow e5pastbar"><label title="The newest trading day is always on the chart. This adds earlier days and the list with results">` +
+    `<input type="checkbox" id="al-e5-past"${chk(S.e5p.on)}> Show earlier days and the list</label><span>last</span>` +
     `<select id="al-e5-days">${E5P_DAYS.map((n) => `<option value="${n}"${n === S.e5p.days ? " selected" : ""}>${n} day${n > 1 ? "s" : ""}</option>`).join("")}</select></div>` +
     `<div id="al-e5-pastout"></div>`;
 }
@@ -2899,10 +2902,10 @@ function e5pSave() { try { localStorage.setItem(E5P_KEY, JSON.stringify({ on: S.
 
 async function loadE5Past() {
   const p = S.e5p;
-  if (!p.on || p.busy) return;
+  if (p.busy) return;
   p.busy = true; p.at = Date.now();
   try {
-    const d = await (await fetch(`/api/alerts/ema5/past?days=${p.days}`)).json();
+    const d = await (await fetch(`/api/alerts/ema5/past?days=${p.on ? p.days : 1}`)).json();
     if (d.error) { p.err = d.error; p.data = null; } else { p.err = ""; p.data = d; }
   } catch { p.err = "the viewer server did not answer"; }
   p.busy = false;
@@ -2917,15 +2920,45 @@ async function loadE5Past() {
 
 // Called on every alerts poll: refetch when the settings changed, else once a minute in Live (new setups / results).
 function e5pTick(d) {
-  const p = S.e5p, key = JSON.stringify([d.settings.ema5, p.days]);
-  if (!p.on) return;
+  const p = S.e5p, key = JSON.stringify([d.settings.ema5, p.on, p.days]);
   if (key !== p.key || (S.mode === "live" && Date.now() - p.at > 60000)) { p.key = key; loadE5Past(); }
 }
 
 const e5Side = (x) => (x.side === "short" ? "SELL" : "BUY");
 const e5Pts = (v) => (v == null ? "" : `${+v > 0 ? "+" : +v < 0 ? "−" : ""}${Math.abs(+v).toFixed(2)}`);
 const e5Hm = (ms) => fmt(ms / 1000).slice(11, 16), e5Day = (ms) => fmt(ms / 1000).slice(5, 10);
-const e5Shown = () => (S.e5p.on && S.e5p.data ? S.e5p.data.setups : []);
+const e5Shown = () => (S.e5p.data ? S.e5p.data.setups : []);
+
+// Setups that reached the heads-up stage but are not ready: always on the chart, so every message can be found on it. "forming"
+// also draws the close its confirm candle needs; "failed" keeps its marks, greyed, with the close that missed.
+function watchMarks(rows, name, barAt) {
+  const out = [];
+  for (const x of rows) {
+    const sh = x.side === "short", failed = x.state === "failed", rel = sh ? "≤" : "≥", n = (v) => (+v).toFixed(DP);
+    const add = (ms, position, color, shape, text, tip) => {
+      if (ms / 1000 > S.asOf) return;
+      const b = barAt(ms / 1000 + 1);
+      if (b) out.push({ time: b.t + IST, position, color: failed ? "#64748b" : color, shape, text, tip: `${name} ${e5Side(x)} ${e5Day(x.ret_ms)}: ${tip}` });
+    };
+    const side = sh ? "aboveBar" : "belowBar", far = sh ? "belowBar" : "aboveBar";
+    add(x.gap.ms, side, "#f59e0b", "circle", "G", `gap candle ${e5Hm(x.gap.ms)}: the candle does not touch the EMA → ${e5Side(x)} armed`);
+    add(x.ret.ms, far, "#a78bfa", "circle", `R ${x.share}%${failed ? "" : " forming"}`, `return candle closed ${n(x.ret.c)}, ${x.share}% of its body ${sh ? "below" : "above"} EMA ${n(x.ret.ema)} · ready if the next close is ${rel} ${n(x.need)}`);
+    if (failed) add(x.conf.ms, far, "#64748b", "square", "✕ no confirm", `next candle closed ${n(x.conf.c)}, needed ${rel} ${n(x.need)} → setup ended, no trade`);
+  }
+  return out;
+}
+
+function drawWatchLevels(ctx, rows, name, X, right, paneW) {
+  for (const x of rows) {
+    if (x.state !== "forming" || x.ret.ms / 1000 > S.asOf) continue;
+    const a = X(x.ret.ms / 1000), y = candles.priceToCoordinate(+x.need);
+    if (a === null || y === null || a > paneW) continue;
+    const label = `${name} ${e5Side(x)} forming · ready if the next close is ${x.side === "short" ? "≤" : "≥"} ${(+x.need).toFixed(DP)}`;
+    ctx.strokeStyle = "rgba(167,139,250,0.9)"; ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.moveTo(a, y + 0.5); ctx.lineTo(right, y + 0.5); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = "#c4b5fd"; ctx.fillText(label, Math.max(2, Math.min(a, paneW - ctx.measureText(label).width - 4)), y - 12);
+  }
+}
 
 // The setup's story, one line per candle that mattered (also the chart tips): [ms, label, sentence].
 function e5Exits(s) {
@@ -3120,7 +3153,7 @@ function emaBuyHtml(s, v, val, chk) {
     `<div class="alrow"><small>Live test: ${sc.trades || 0} trades · ${sc.wins || 0} wins · ${esc(sc.net_pts || "0")} pts ($${esc(sc.net_usd || "0")}, 0.40 lots, after fees)${sc.open ? ` · ${sc.open} open` : ""}</small></div>` +
     ((v.trades || []).length ? v.trades.slice(0, 8).map(tr).join("") : "") +
     `<div class="alrow e5pastbar"><label title="Every buy setup these settings find in the recorded candles, marked on the chart with its trade, trail and result">` +
-    `<input type="checkbox" id="al-eb-past"${chk(S.ebp.on)}> Show past EMA buy setups on the chart</label><span>last</span>` +
+    `<input type="checkbox" id="al-eb-past"${chk(S.ebp.on)}> Show earlier days and the list</label><span>last</span>` +
     `<select id="al-eb-days">${EBP_DAYS.map((n) => `<option value="${n}"${n === S.ebp.days ? " selected" : ""}>${n} day${n > 1 ? "s" : ""}</option>`).join("")}</select></div>` +
     `<div id="al-eb-pastout"></div>`;
 }
@@ -3132,7 +3165,8 @@ function emaBuyBind(d, set) {
   if ($("al-eb-r10")) $("al-eb-r10").onclick = () => set({ emabuy: { min_gap: "1", body_pct: "45", cancel: "0.25", confirm: "0.35", stop_buffer: "1", atr_skip: "4", trail: true } });
   $("al-eb-past").onchange = (e) => {
     S.ebp.on = e.target.checked; ebpSave();
-    if (S.ebp.on) { S.ebp.key = null; ebpTick(d); } else { S.ebp.sel = S.ebp.open = null; render(); }
+    if (!S.ebp.on) { S.ebp.sel = S.ebp.open = null; renderEbPast(); }
+      S.ebp.data = null; S.ebp.key = null; ebpTick(d); render();
     renderEbPast();
   };
   $("al-eb-days").onchange = (e) => { S.ebp.days = +e.target.value; S.ebp.data = null; ebpSave(); renderEbPast(); ebpTick(d); };
@@ -3151,10 +3185,10 @@ function ebpSave() { try { localStorage.setItem(EBP_KEY, JSON.stringify({ on: S.
 
 async function loadEbPast() {
   const p = S.ebp;
-  if (!p.on || p.busy) return;
+  if (p.busy) return;
   p.busy = true; p.at = Date.now();
   try {
-    const d = await (await fetch(`/api/alerts/emabuy/past?days=${p.days}`)).json();
+    const d = await (await fetch(`/api/alerts/emabuy/past?days=${p.on ? p.days : 1}`)).json();
     if (d.error) { p.err = d.error; p.data = null; } else { p.err = ""; p.data = d; }
   } catch { p.err = "the viewer server did not answer"; }
   p.busy = false;
@@ -3168,12 +3202,11 @@ async function loadEbPast() {
 }
 
 function ebpTick(d) {
-  const p = S.ebp, key = JSON.stringify([d.settings.emabuy, p.days]);
-  if (!p.on) return;
+  const p = S.ebp, key = JSON.stringify([d.settings.emabuy, p.on, p.days]);
   if (key !== p.key || (S.mode === "live" && Date.now() - p.at > 60000)) { p.key = key; loadEbPast(); }
 }
 
-const ebShown = () => (S.ebp.on && S.ebp.data ? S.ebp.data.setups : []);
+const ebShown = () => (S.ebp.data ? S.ebp.data.setups : []);
 const EB_KIND = { stop: "stop", entry: "stop at entry", trail: "trail stop", target: "1R target" };
 
 function ebStory(x) {
@@ -3473,6 +3506,8 @@ function drawZones() {
   if (JNOK) drawJnBoxes(ctx, X, right, paneW);
   drawE5Boxes(ctx, X, right, paneW, paneH);
   drawEbBoxes(ctx, X, right, paneW, paneH);
+  drawWatchLevels(ctx, (S.e5p.data && S.e5p.data.watch) || [], "EMA5", X, right, paneW);
+  drawWatchLevels(ctx, (S.ebp.data && S.ebp.data.watch) || [], "EMA buy", X, right, paneW);
   if (!ZO || !S.z01.on) { ctx.restore(); return; }
   for (const r of zoneRows()) {
     const z = r.z, yTop = candles.priceToCoordinate(+z.top), yBot = candles.priceToCoordinate(+z.bottom);

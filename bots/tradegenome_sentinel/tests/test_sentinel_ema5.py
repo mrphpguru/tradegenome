@@ -165,6 +165,37 @@ def test_owner_charts_28_29_oct():
                    "S11:03", "S12:48", "L13:36", "S14:09", "S14:51"]
 
 
+RED = ("100.4", "100.5", "98.9", "99")  # 71 % of its body below the EMA 100: a return candle, confirm needs ≤ 98.65
+
+
+def test_scan_reports_a_setup_whose_next_candle_did_not_confirm():
+    bars, em = m3([GAP, RED, ("99", "99.2", "98.5", "98.8")])
+    failed = []
+    ready, pending, _ = ema5.scan(bars, em, ema5.DEFAULTS, failed=failed)
+    assert not ready and pending is None
+    assert [(x["ret_ms"], x["conf_ms"], x["conf_close"]) for x in failed] == [(MS + ema5.STEP, MS + 2 * ema5.STEP, D("98.8"))]
+    bars, em = m3([GAP, RED, ("99", "99.2", "98.5", "98.6")])
+    failed.clear()
+    assert ema5.scan(bars, em, ema5.DEFAULTS, failed=failed)[0] and not failed
+
+
+def test_watch_rows_cover_forming_and_failed_and_leave_out_a_side_that_is_off():
+    bars, em = m3([GAP, RED, ("99", "99.2", "98.5", "98.8")])
+    at = {t: (b, em[i]) for i, (t, b) in enumerate(bars)}
+    failed = []
+    ema5.scan(bars, em, ema5.DEFAULTS, failed=failed)
+    row = ema5.watch_rows(failed, None, at, 0, lambda side: True)[0]
+    assert row["state"] == "failed" and row["need"] == "98.65"
+    assert row["gap"]["ms"] == MS and row["ret"]["ms"] == MS + ema5.STEP and row["conf"]["c"] == "98.8"
+    assert ema5.watch_rows(failed, None, at, 0, lambda side: False) == []
+    assert ema5.watch_rows(failed, None, at, MS + 9 * ema5.STEP, lambda side: True) == []
+    bars, em = m3([GAP, RED])
+    at = {t: (b, em[i]) for i, (t, b) in enumerate(bars)}
+    _, pending, _ = ema5.scan(bars, em, ema5.DEFAULTS)
+    row = ema5.watch_rows([], pending, at, 0, lambda side: True)[0]
+    assert row["state"] == "forming" and "conf" not in row
+
+
 def test_past_setups_one_trade_at_a_time_with_candle_facts_and_summary():
     """Past setups (the page overlay): the same scan, each setup followed to its result; a setup whose entry comes
     while the previous trade is open is skipped and not counted; a switched-off side is left out."""

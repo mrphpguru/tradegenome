@@ -138,7 +138,11 @@ live recorder folder, `Market.live_dir`). Settings in `alerts.json` → `setting
   backtest; a setup during an open EMA5 trade is messaged and followed but marked overlap.
 - Facts only, never an order. The backtests found no edge (§10.15–10.18): this is a live test, not a strategy.
 - Rule 0.6 exits (2026-11-01, 47 §10.19): stop "fixed pts" or "setup high/low ± buffer" (void when that stop is not beyond the entry: a "void" message, no trade); target "fixed pts" or "× risk"; a "Use rule 0.6" button sets every 0.6 value. Gold switched to 0.6 on 2026-11-01. Tracking page: `/strategies` (49_STRATEGY_TRACKING.md); its "chart ↗" links open `/?mode=live&ema5past=30&e5sel=<entry ms>` (past setups now 1–30 days).
-- Past setups on the chart (owner request 2026-11-01): under the EMA5 settings, "Show past setups on the chart" +
+- Every message is on the chart (owner request 2026-11-02): the newest trading day's setups of both strategies are
+  always drawn, whatever the checkbox says. The API's `watch` list adds the ones that had a heads-up but never became
+  ready (a minute the loop was not running has no message): `forming` (G and R marks, dashed line at the close the confirm candle needs) and `failed` (grey marks and
+  "✕ no confirm"). They come from the same scan as the loop.
+- Earlier days (owner request 2026-11-01): under the EMA5 settings, "Show earlier days and the list" +
   last 1 / 2 / 3 / 5 / 7 / 10 days (IST dates holding candles, so a weekend is skipped). This browser's own choice
   (localStorage `sentinel.ema5past`; a link with `?ema5past=N` opens with it on), never sent to the alert loop.
   `GET /api/alerts/ema5/past?days=N` runs `ema5.past` with the saved settings on the recorder's minutes: the same
@@ -162,5 +166,5 @@ Owner request: the researched buy (rule 1.0, 50_EMA_BUY_15M.md) live on Sentinel
 + `pass_emabuy` in the loop; gold only (`Market.live_dir`). Settings `settings.emabuy` on the page (Alerts → "EMA buy
 15M signals"): on, heads-up, trail after 1R, gap, body %, cancel, confirm, stop buffer, ATR skip ("Use rule 1.0"
 restores them). Messages (kind `emabuy`): forming, setup ready, skipped (stop over the ATR limit), void, 1R reached
-(stop to entry, trailing), result. Past setups: `GET /api/alerts/emabuy/past?days=N`, its own "Show past EMA buy
-setups on the chart" (15M, trail stop drawn), deep link `?ebpast=N&ebsel=<entry ms>`.
+(stop to entry, trailing), result. Past setups: `GET /api/alerts/emabuy/past?days=N`, its own "Show earlier days and
+the list" (15M, trail stop drawn), deep link `?ebpast=N&ebsel=<entry ms>`.

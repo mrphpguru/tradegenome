@@ -83,11 +83,11 @@ def trail_lows(bars) -> dict[int, Decimal]:
     return {bars[i][0]: min(bars[j][1][2] for j in range(i - TRAIL_N + 1, i + 1)) for i in range(TRAIL_N - 1, len(bars))}
 
 
-def scan(bars, em, s: dict) -> tuple[list[dict], dict | None, dict]:
+def scan(bars, em, s: dict, failed: list | None = None) -> tuple[list[dict], dict | None, dict]:
     """The EMA5 scan on 15M / EMA 34, buys kept: (ready buy setups with their ATR, the buy return candle waiting for
     its confirm or None, the watch status). Sell-side gaps still arm in the scan (as the research ran it) but are
     never reported."""
-    ready, pending, status = ema5.scan(bars, em, s, STEP)
+    ready, pending, status = ema5.scan(bars, em, s, STEP, failed)
     idx = {t: i for i, (t, _) in enumerate(bars)}
     out = []
     for r in ready:
@@ -182,7 +182,8 @@ def past(minutes: dict, s: dict, days: int) -> dict:
     ATR-skipped and void setups never block). Candle facts per setup for the chart; a summary of the taken trades."""
     bars = candles(minutes)
     em = ema(bars)
-    ready, _, _ = scan(bars, em, s)
+    failed: list[dict] = []
+    ready, pending, _ = scan(bars, em, s, failed)
     lows = trail_lows(bars)
     since = ema5.since_days(bars, days)
     at = {t: (bar, em[i]) for i, (t, bar) in enumerate(bars)}
@@ -212,6 +213,7 @@ def past(minutes: dict, s: dict, days: int) -> dict:
     pts = sum((Decimal(x["net_pts"]) for x in taken), Decimal(0))
     wins = sum(x["status"] == "win" for x in taken)
     return {"since_ms": since, "days": days, "newest_ms": bars[-1][0] if bars else None, "setups": rows,
+            "watch": ema5.watch_rows(failed, pending, at, since, lambda side: side == "long"),
             "summary": {"trades": len(taken), "wins": wins, "losses": len(taken) - wins,
                         "win_pct": str(round(Decimal(wins * 100) / len(taken), 1)) if taken else None,
                         "net_pts": str(round(pts, 2)), "net_usd": str(round(pts * LOTS, 2)),
