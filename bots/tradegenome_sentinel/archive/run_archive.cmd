@@ -1,8 +1,8 @@
 @echo off
 rem TradeGenome Sentinel daily archive (read-only, append-only). Registered as the Windows task
-rem "TradeGenome Sentinel Archive" on the primary machine only: gold + natural gas (the command writes nothing on a
+rem "TradeGenome Sentinel Archive" on the primary machine only: gold, natural gas, silver, crude (the command writes nothing on a
 rem machine without SENTINEL_ARCHIVE_PRIMARY=1). Output is appended to storage\bot-sentinel\archive\task.log.
 cd /d "%~dp0..\..\.."
-"bots\.venv\Scripts\python.exe" -I -c "import sys, runpy; sys.path.insert(0, r'%CD%'); sys.argv=['archive', 'gold', 'natgas']; runpy.run_module('bots.tradegenome_sentinel.archive', run_name='__main__')" >> "storage\bot-sentinel\archive\task.log" 2>&1
+"bots\.venv\Scripts\python.exe" -I -c "import sys, runpy; sys.path.insert(0, r'%CD%'); sys.argv=['archive', 'gold', 'natgas', 'silver', 'crude']; runpy.run_module('bots.tradegenome_sentinel.archive', run_name='__main__')" >> "storage\bot-sentinel\archive\task.log" 2>&1
 rem then the off-machine backup: commit the data folders only and push main (ops\backup_data.ps1, primary machine only)
 "bots\.venv\Scripts\python.exe" -I -c "import sys; sys.path.insert(0, r'%CD%'); from bots.tradegenome_sentinel.archive.__main__ import is_primary; raise SystemExit(0 if is_primary() else 4)" && powershell -NoProfile -ExecutionPolicy Bypass -File "bots\tradegenome_sentinel\ops\backup_data.ps1"

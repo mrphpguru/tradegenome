@@ -1,6 +1,7 @@
 """Daily archive: write-once, complete days only, verbatim body, revision observations, gap report (fake HTTP)."""
 import json
 from datetime import date, datetime, timedelta
+from pathlib import Path
 
 from bots.tradegenome_sentinel.archive import daily
 from bots.tradegenome_sentinel.data.bars import UTC
@@ -109,3 +110,12 @@ def test_another_market_records_its_pair_and_requests_it(tmp_path, monkeypatch):
     assert seen and all("pair=B-NATGAS_USDT" in u for u in seen)
     assert daily.MARKETS["gold"].pair == "B-XAU_USDT" and daily.MARKETS["gold"].prefix == ""
     assert daily.MARKETS["natgas"].prefix == "natgas/" and daily.MARKETS["natgas"].root != daily.ARCHIVE_DIR
+
+
+def test_every_market_has_its_own_pair_folder_and_prefix_and_the_daily_task_runs_them_all():
+    ms = list(daily.MARKETS.values())
+    assert {m.key: m.pair for m in ms} == {"gold": "B-XAU_USDT", "natgas": "B-NATGAS_USDT", "silver": "B-XAG_USDT",
+                                           "crude": "B-CL_USDT"}
+    assert len({m.root for m in ms}) == len({m.prefix for m in ms}) == len({m.pair for m in ms}) == 4
+    cmd = (Path(daily.__file__).parent / "run_archive.cmd").read_text(encoding="utf-8")
+    assert "sys.argv=['archive', " + ", ".join(f"'{k}'" for k in daily.MARKETS) + "]" in cmd

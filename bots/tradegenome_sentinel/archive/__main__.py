@@ -1,4 +1,4 @@
-"""python -m bots.tradegenome_sentinel.archive [gold] [natgas] — run the daily archive once per named market (default:
+"""python -m bots.tradegenome_sentinel.archive [gold] [natgas] [silver] [crude] — run the daily archive once per named market (default:
 gold only, as before): append-only files first (see daily.py), then load every not-yet-ingested manifest entry into
 MySQL (store/ingest.py; idempotent, catches up after a missed day). The files remain the original record: a MySQL
 failure never affects them and is retried by the next run.

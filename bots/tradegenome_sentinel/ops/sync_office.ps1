@@ -81,7 +81,7 @@ $ddl = $LASTEXITCODE
 Remove-Item Env:\SENTINEL_ADMIN_PASSWORD -ErrorAction SilentlyContinue
 if ($ddl -ne 0) { Fail 'sentinel_db.php migrate' }
 
-$ingest = "import sys, json; sys.path.insert(0, r'$repo'); from bots.tradegenome_sentinel.archive import daily; from bots.tradegenome_sentinel.archive.__main__ import sync_to_mysql; [print(n, json.dumps(sync_to_mysql(market=daily.MARKETS[n]), default=str)) for n in ('gold', 'natgas')]"
+$ingest = "import sys, json; sys.path.insert(0, r'$repo'); from bots.tradegenome_sentinel.archive import daily; from bots.tradegenome_sentinel.archive.__main__ import sync_to_mysql; [print(n, json.dumps(sync_to_mysql(market=daily.MARKETS[n]), default=str)) for n in ('gold', 'natgas', 'silver', 'crude') if daily.MARKETS[n].root.joinpath('manifest.jsonl').exists()]"
 & $py -I -c $ingest 2>&1 | ForEach-Object { Log "mysql: $_" }
 if ($LASTEXITCODE -ne 0) { Fail 'archive load into MySQL' }
 

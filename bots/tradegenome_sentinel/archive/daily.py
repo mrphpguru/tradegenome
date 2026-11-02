@@ -1,5 +1,7 @@
-"""Daily read-only, append-only archive of CoinDCX candles (owner decision D2, 2026-10-13): gold (XAU-USDT), and natural
-gas (NATGAS-USDT) since 2026-10-24 in its own folder (MARKETS).
+"""Daily read-only, append-only archive of CoinDCX candles (owner decision D2, 2026-10-13): gold (XAU-USDT), natural gas
+(NATGAS-USDT) since 2026-10-24, and silver (XAG-USDT) and WTI crude (CL-USDT) since 2026-11-02, each of the others in its
+own folder (MARKETS). Owner rule 2026-11-02: every market's candles are kept in MySQL, day by day, so our history does
+not depend on CoinDCX continuing to serve it.
 
 One file per complete UTC day and resolution: archive/<res>/<YYYY>/<MM>/<YYYY-MM-DD>.json, holding the HTTP response
 body verbatim (exact source text) plus its provenance and a quality summary. Rules:
@@ -54,6 +56,9 @@ MARKETS = {
     # first data ~27-31 Mar 2026 (31_MULTI_INSTRUMENT_ARCHITECTURE.md); earlier days are archived as no_data
     "natgas": Market("natgas", "B-NATGAS_USDT", native.STORAGE / "instruments" / "natgas" / "archive", date(2026, 3, 27),
                      "natgas/"),
+    # the archive needs only the pair, so these do not wait for the feat/silver and feat/crude profiles
+    "silver": Market("silver", "B-XAG_USDT", native.STORAGE / "instruments" / "xag" / "archive", date(2026, 1, 19), "xag/"),
+    "crude": Market("crude", "B-CL_USDT", native.STORAGE / "instruments" / "cl" / "archive", date(2026, 3, 27), "cl/"),
 }
 
 
