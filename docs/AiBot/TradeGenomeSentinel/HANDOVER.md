@@ -1,8 +1,134 @@
-# TradeGenome Sentinel — Handover (home → office), 2026-11-02
+# TradeGenome Sentinel — Handover (office → home), 2026-11-02 evening
 
 Read this first on whichever machine picks up the work. Claude's memory is per-machine and does **not** travel, so
 every binding decision is restated in §2. The canonical detail lives in the numbered docs in this folder.
-(Earlier versions: 2026-10-30 office → home (new engine, silver, EMA5); 2026-10-29 evening office → home (multi-timeframe research); 2026-10-29 office → home (labeller); 2026-10-28 evening office → home; 2026-10-28 home → office; 2026-10-27 evening office → home; 2026-10-27 morning home → office; 2026-10-26 evening office → home; 2026-10-15 evening office → home; 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home; 2026-10-15 morning home → office.)
+(Earlier versions: 2026-11-02 home → office (live EMA strategies, power-cut recovery); 2026-10-30 office → home (new engine, silver, EMA5); 2026-10-29 evening office → home (multi-timeframe research); 2026-10-29 office → home (labeller); 2026-10-28 evening office → home; 2026-10-28 home → office; 2026-10-27 evening office → home; 2026-10-27 morning home → office; 2026-10-26 evening office → home; 2026-10-15 evening office → home; 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home; 2026-10-15 morning home → office.)
+
+## 0000000000000000 · Office → home, 2026-11-02 evening: silver and crude in the database, crude market, Four Green Break — read first
+
+Everything below is committed and pushed. The office synced to home's data this morning (`48e48de`) with no problems.
+Home stays the primary and owns the data. **Nothing is deployed, no live strategy changed, and no order is placed.**
+
+### A · Home: pick up (in order)
+
+1. **Pull main, before the next archive run.** The stack can keep running: the supervisor, viewers, alerts and trackers
+   are untouched by this code, which changes only the daily archive.
+   ```powershell
+   cd D:\laragon\www\tradegenome
+   git pull --ff-only origin main
+   ```
+   If `git pull` refuses because of `storage/` files, the daily backup has not pushed them yet. Run the archive task or
+   `ops\backup_data.ps1` first, then pull. Do not discard home's data: home owns it.
+2. **Let the daily archive run.** Its next run, or a run started by hand, adds silver and crude:
+   ```powershell
+   Start-ScheduledTask "TradeGenome Sentinel Archive"
+   ```
+   - The first run fetches all their history: about 1,000 day files, roughly 10 to 15 minutes more than usual. Later
+     runs add one day. MySQL must be up.
+   - Files land in `storage/bot-sentinel/instruments/xag/archive` and `.../cl/archive`.
+   - The backup then pushes them to GitHub, which is the second copy.
+3. **Check the database.** The rule is not met until home's table shows this:
+   ```sql
+   SELECT pair, resolution, COUNT(*) n, MIN(opened_at) first_utc, MAX(opened_at) last_utc
+   FROM tradegenome.sentinel_raw_candles GROUP BY pair, resolution;
+   ```
+   | Pair | Resolution | First (UTC) | Rows at the office to 1 Nov |
+   |---|---|---|---:|
+   | `B-XAG_USDT` | 1 | 19 Jan 14:22 | 412,398 |
+   | `B-XAG_USDT` | 15 | 19 Jan 14:15 | 27,495 |
+   | `B-CL_USDT` | 1 | 1 Apr 10:30 | 308,965 |
+   | `B-CL_USDT` | 15 | 1 Apr 10:30 | 20,598 |
+
+   Home's rows run a day or more further. Also read `storage\bot-sentinel\archive\task.log`: no `fetch_failed`, no
+   `error`, `conflicts` 0, `files_rejected` empty.
+4. **Worktrees**, only for what you want to look at:
+   ```powershell
+   git fetch origin
+   git worktree add D:\laragon\www\tg-crude feat/crude
+   git worktree add D:\laragon\www\tg-fourgreen exp/four-green-break
+   ```
+5. **Crude viewer** (optional). Its data is not on any branch, so download it first. One viewer at a time, as silver:
+   ```powershell
+   cd D:\laragon\www\tg-crude
+   D:\laragon\www\tradegenome\bots\.venv\Scripts\python.exe -I -c "import sys, runpy; sys.path.insert(0, r'D:/laragon/www/tg-crude'); sys.argv=['m','download','cl']; runpy.run_module('bots.tradegenome_sentinel.data.market_data', run_name='__main__')"
+   D:\laragon\www\tradegenome\bots\.venv\Scripts\python.exe -I -c "import sys, runpy; sys.path.insert(0, r'D:/laragon/www/tg-crude'); sys.argv=['m','gate','cl']; runpy.run_module('bots.tradegenome_sentinel.data.market_data', run_name='__main__')"
+   D:\laragon\www\tradegenome\bots\.venv\Scripts\python.exe -I -c "import sys; sys.path.insert(0, r'D:/laragon/www/tg-crude'); from bots.tradegenome_sentinel.viewer import server; server.main(['lq-0.5', '--port', '8771', '--instrument', 'cl', '--no-live'])"
+   ```
+   Open **http://127.0.0.1:8771/**. The gate should show 100 % coverage and no flags. The bias panel's last line should
+   read "Engine: trader-structure-0.2 (new engine)". The first build takes about 80 seconds.
+6. **Four Green Break chart.** Open
+   `D:\laragon\www\tg-fourgreen\docs\AiBot\TradeGenomeSentinel\research_four_green_2026-11-02\results\chart_v02_2026-01.html`
+   in Chrome (internet needed once). Click a trade, press Replay, then → for the next candle. Another month: run
+   `scripts/chart_v02.py <YYYY-MM>` with `TG_REPO=D:\laragon\www\tradegenome` set, because it reads MySQL through the main
+   checkout's `.env`.
+
+### B · Branches
+
+| Branch | Head | What | Merge state |
+|---|---|---|---|
+| `main` | this commit | Silver + crude in the daily archive (`3aa5912`), the database rule (§2), this handover | live |
+| `feat/crude` | `33ce13f` | Crude `cl` profile, on top of `feat/silver`; doc 46 | **not merged**: owner go needed |
+| `exp/four-green-break` | `e63f3b5` | Doc 51, backtests, 80 % study, chart | research only, never merged |
+| `feat/silver` | `f8e50f4` | Unchanged | **not merged**: owner go needed |
+| `exp/ema5-snapback` | `1025899` | Unchanged | research only |
+| `exp/structure-15m` | `546d7bc` | Unchanged | experiment |
+
+`feat/silver` and `feat/crude` do not have main's work since 2026-10-30 (live EMA strategies, power-cut recovery). That
+does not matter to their replay viewers. It will when they are merged.
+
+### C · What was done
+
+**New binding rule (§2, owner 2026-11-02):** every market's candles must be in MySQL, added day by day. Caches and JSON
+files are allowed as a working copy, never as the only copy. The reason is data security: if CoinDCX stops serving data,
+we keep our history.
+
+**Silver and crude in the archive.** `archive/daily.py` `MARKETS` has `silver` (`B-XAG_USDT`, from 19 Jan, prefix `xag/`)
+and `crude` (`B-CL_USDT`, from 27 Mar, prefix `cl/`); the days before crude's first row are stored as no_data, as natural
+gas's were. `run_archive.cmd` runs all four. `sync_office.ps1` loads them once their files exist.
+
+The office loaded their full history into **its own** MySQL (574 + 440 day files, 0 conflicts, 0 rejected). To respect
+the primary rule, it fetched the day files into a scratch folder, so **the office wrote no archive files**. Those scratch
+files are not kept. MySQL records each file by name (`xag/1/2026/...`), so home's real files will be treated as already
+loaded at the office. Candle values at home should match; any difference would appear as a conflict observation, never
+an overwrite.
+
+**Crude oil.** WTI, `B-CL_USDT`, chosen over Brent `B-BZ_USDT`. Profile status PROPOSED, new engine as silver: bias labels,
+votes and swing names on naming-0.1; zones, the Stage A structure step and break markers on struct-0.1. Tick 0.01, listed
+fee 0.0118 %, unit values gold / 20.2, data from 1 Apr 10:30 UTC, 100 % of open-market minutes, no roll gaps, no fills
+needed. Replay only: no live feed, alerts or tracker. `/strategies` still shows it as planned.
+
+**Four Green Break** (doc 51, research only, branch `exp/four-green-break`, folder `research_four_green_2026-11-02`):
+
+| Version | Rule | Trades | Won | Net |
+|---|---|---:|---:|---:|
+| 0.1 | Buys, all day | 1,131 | 29.1 % | −$458.86 |
+| 0.2 | Buy + sell, entries 12:00–22:00 IST | 1,000 | 26.5 % | −$508.77 |
+
+- Gold 9 Jan – 1 Nov, 0.40 lots, 0.01 % fee per fill, a trailing stop one R behind, no fixed target. Rule fixed before each run; nothing tuned. Every
+  month lost on both versions. Both are near flat to slightly negative before fees, so the rule shows no edge.
+- **The 80 % claim:** the strategy's owner claims 80 %. The best count for the rule as written is 51.6 %. A 0.25R target
+  gives about 80 % on random entries, because that is its break-even; four green with a 0.25R target won 79.4 % and still
+  lost $268.93. 84,672 filter combinations were searched; 48 held 80 % on later data, all with a 0.25R target, 42 of them
+  sells, none with the owner's trailing stop. They are leads at most (`DEEP_RESEARCH.md`).
+- All gold history has now been seen. Only forward data counts.
+
+### D · Open owner items
+
+1. **WTI or Brent, and crude's values:** fee 0.0118 %, development to 31 Jul, August on sealed, units / 20.2.
+2. **Silver's values** and merging `feat/silver`, then `feat/crude` (§00000000000000 D).
+3. **Four Green Break:** waiting on the owner's manual test of January, and on the six questions for the strategy's owner
+   (`DEEP_RESEARCH.md` §5). Their trade list is what would explain the gap.
+4. **CoinDCX API key expired on 2026-10-28** (§000000000000000 D): still refused at the office on 2 Nov.
+5. **MySQL backup:** §2 says no local backup is needed (2026-10-13), but MySQL is now the safety copy. A dead disk at
+   home leaves GitHub's archive files only. Owner to decide.
+6. **Laragon auto Start All** (§000000000000000 D): not checked or changed at the office.
+
+### E · Not verified
+
+- The chart and replay were checked in headless Chrome, not by the owner in a real browser.
+- Tests were targeted only: `test_sentinel_archive.py` (9), `test_sentinel_instrument_profile.py` +
+  `test_sentinel_regime_naming.py` on `feat/crude` (21). `run_archive.cmd` itself has **not** been run with four markets,
+  because the office is not the primary. Check it on its first run at home (step 3).
 
 ## 000000000000000 · Home → office, 2026-11-02: two live gold strategies, power-cut recovery — read first
 
@@ -838,6 +964,7 @@ Snapshots, all in `storage/bot-sentinel/observer/`:
   - `db:pull` never touches `sentinel_*` (`config/dbpull.php` `ignore_prefixes`).
   - **Locally, use `root` from the Laravel `.env`.** Don't set up runtime accounts or grants locally.
   - No backup is needed locally (owner, 2026-10-13).
+  - **Every market's candles must be in MySQL, added day by day (owner, 2026-11-02).** Data security: if CoinDCX stops serving data, we still hold our own history. Caches and JSON files are allowed as a working copy, never as the only copy. A market is not finished until its daily load into `sentinel_raw_candles` runs. Silver (`B-XAG_USDT`) and crude (`B-CL_USDT`) were added to `archive/daily.py` `MARKETS` on 2026-11-02. Their first run on the primary backfills all their history (about 1,000 day files) and loads it. The office's MySQL was loaded the same day from day files fetched outside the repository, so the office wrote no archive files of its own.
 - **Coach:** never modify the Senior EMA Coach, its rulebook or its cache.
 - **Restrictions:**
   - Never run the full XAU suite unless the owner says "go for full".
