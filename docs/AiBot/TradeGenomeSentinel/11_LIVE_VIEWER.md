@@ -277,6 +277,29 @@ panel states "Owner verification pending".
 **Restart needed:** a viewer started before this change does not serve `/p6review.js` or `/api/p6/*`. The panel then
 says "restart the viewer" instead of breaking.
 
+## 12 · Live price from CoinDCX's trade stream (2026-11-03)
+
+The polled feed (§2) moves the chart in steps of 10 s or more. So the viewer also listens to CoinDCX's public futures
+stream (`wss://stream.coindcx.com`, channel `<pair>@trades-futures`, event `new-trade`, no key; `live/ticks.py`), and the
+page reads it from `/api/live/ticks` twice a second. The page cannot connect itself: CoinDCX answers HTTP 400 to a websocket
+with another site's Origin (checked 2026-11-03). So the price passes through the machine running the viewer. The stream
+starts at the first page that asks. It needs `websocket-client` (`requirements.txt`); without it the page stays on the feed.
+
+| | Polled feed (§2) | Live price (`livetick.js`) |
+|---|---|---|
+| Used for | Stored candles, facts, strategies, alerts, trackers, closed candles | Only the drawn forming candle, the price line and open P&L on the page |
+| Written anywhere | Yes | Never. Trades are held in memory (the last 2,000) and `S.day` is not changed |
+
+A new candle starts on the page from the first trade in it, and a closed candle is always redrawn from the server's
+settled data, so a closed candle can differ slightly from what the forming one last showed.
+
+**Header pill:** `PRICE LIVE` (stream on, forming candle green or red), `PRICE DELAYED` (stream reconnecting or the viewer not
+answering: the chart is back on the 10 s feed by itself; a quiet market with no trades stays `PRICE LIVE`), `PRICE 10 S` (switched off). **Tap the pill to switch**: off goes
+back to the 10 s feed alone with the old grey forming candle. Each browser remembers its choice. `?ticks=0` turns it off
+with no pill; the Stage A trackers open the page that way.
+
+Other markets in the header's total keep the server's price; only this page's market is revalued.
+
 ## Power cuts and restarts (2026-11-02)
 
 What happened: a hard power-off at about 03:33 IST on 2 Nov left NUL bytes at the end of gold's recording, and the

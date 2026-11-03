@@ -83,11 +83,11 @@ async function open() {
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
   ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { pending.get(d.id).res(d.result || {}); pending.delete(d.id); } };
   ws.onclose = () => { ws = null; };
-  await send("Page.navigate", { url: `${BASE}/?mode=live` });
+  await send("Page.navigate", { url: `${BASE}/?mode=live&ticks=0` });  // ticks=0: the live price is display only, the tracker has no use for it
   // the tracker always uses the default settings: clear this profile's saved ones, then reload
   for (let k = 0; k < 240; k++) { try { if (await ev(`return typeof S !== "undefined" && !!S.meta;`)) break; } catch { /* loading */ } await sleep(1000); }
   await ev(`try { ["sentinel.biasConfig", "sentinel.liqConfig"].forEach((x) => localStorage.removeItem(x)); } catch {} return true;`);
-  await send("Page.navigate", { url: `${BASE}/?mode=live` });
+  await send("Page.navigate", { url: `${BASE}/?mode=live&ticks=0` });
   for (let k = 0; k < 600; k++) {
     try { if (await ev(`return S.mode === "live" && !!S.day && !!S.day.entryzones && !!S.liqResult && typeof Chain !== "undefined";`)) return; } catch { /* loading */ }
     await sleep(1000);

@@ -28,6 +28,7 @@ storage/bot-sentinel/p6-reviews/ (POST /api/p6/review).
 """
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import re
@@ -48,6 +49,7 @@ from bots.tradegenome_sentinel.data.bars import UTC, Timeframe  # noqa: E402
 from bots.tradegenome_sentinel.data.sessions import closed  # noqa: E402
 from bots.tradegenome_sentinel.live.feed import LiveCache, LiveFeed  # noqa: E402
 from bots.tradegenome_sentinel.live.source import LiveSource, archive_m1  # noqa: E402
+from bots.tradegenome_sentinel.live.ticks import TickStream  # noqa: E402
 from bots.tradegenome_sentinel.data.gate_lq02 import identity  # noqa: E402
 from bots.tradegenome_sentinel.data.identity import file_identity  # noqa: E402
 from bots.tradegenome_sentinel.data.loader import load_cache  # noqa: E402
@@ -108,6 +110,9 @@ MAX_BODY = 64_000
 ACCOUNTS: dict = {}  # pair → account_live.AccountCache (the CoinDCX account view, P1)
 ACCOUNT_LOCK = threading.Lock()
 PORTFOLIO = account_live.PortfolioCache()  # all open positions, every instrument (doc 36 · positions everywhere)
+
+
+TICKS_LOCK = threading.Lock()
 
 
 class State:
@@ -208,6 +213,14 @@ class State:
         look["30M"] = look["1H"]
         return {"status": "ready", "source": "computed at viewer start from the gated cache (not a loaded artifact)",
                 **observer_mtf.view(self.mtf, int(start.timestamp() * 1000), int(end.timestamp() * 1000), look)}
+
+    def ticks(self, pair: str) -> TickStream:
+        """The live price stream of this viewer's market: connected at the first page that asks for it."""
+        with TICKS_LOCK:
+            if getattr(self, "_ticks", None) is None:
+                self._ticks = TickStream(pair)
+                self._ticks.start()
+            return self._ticks
 
     def meta(self) -> dict:
         s = self.source
@@ -420,12 +433,21 @@ class MarketState(State):
             self.z01_error = f"{type(e).__name__}: {e}"[:300]
 
 
+GZIP_MIN_BYTES, GZIP_LEVEL = 1024, 3
+
+
 class Handler(BaseHTTPRequestHandler):
     state: State
 
     def _send(self, status: int, body: bytes, ctype: str) -> None:
+        zipped = len(body) >= GZIP_MIN_BYTES and not ctype.startswith("image/png") and "gzip" in self.headers.get("Accept-Encoding", "")
+        if zipped:  # a phone downloads /api/live/view every 5 s: 2.4 MB plain is 0.35 MB this way
+            body = gzip.compress(body, GZIP_LEVEL)
         self.send_response(status)
         self.send_header("Content-Type", ctype)
+        self.send_header("Vary", "Accept-Encoding")
+        if zipped:
+            self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
@@ -453,7 +475,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, (STATIC / "sentinel-logo.svg").read_bytes(), "image/svg+xml")
         if url.path in ("/app.js", "/replay.js", "/sessions.js", "/candidates.js", "/nearby.js", "/p6review.js", "/mtf.js", "/execsel.js",
                         "/zones01.js", "/entryzones.js", "/chartnav.js", "/bias.js", "/liquidity.js", "/chain.js", "/drawings.js", "/indicators.js",
-                        "/tradeview.js", "/journal.js"):
+                        "/tradeview.js", "/journal.js", "/livetick.js"):
             return self._send(200, (STATIC / url.path[1:]).read_bytes(), "text/javascript; charset=utf-8")
         if url.path == "/api/meta":
             return self._json(self.state.meta())
@@ -589,6 +611,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"error": self.state.live_reason, "state": "DISABLED"}, 503)
         if url.path == "/api/live/status":
             return self._json(live.status())
+        if url.path == "/api/live/ticks":
+            q = (parse_qs(url.query).get("since") or ["0"])[0]
+            return self._json(self.state.ticks(live.feed.pair).since(int(q) if q.isdigit() else 0))
         if url.path == "/api/live/view":
             return self._json(live.live_view())
         if url.path == "/api/live/day":

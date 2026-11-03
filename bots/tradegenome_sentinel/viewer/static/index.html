@@ -257,6 +257,7 @@
   .mode button { background: var(--panel2); color: var(--muted); border: 0; padding: 6px 14px; font-weight: 700; cursor: pointer; }
   .mode button.on { background: #1d2b4a; color: var(--text); }
   .feed { white-space: nowrap; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 12px; background: #1b2433; color: var(--muted); }
+  .feed.PRICE_LIVE { background: #0f2e1d; color: var(--green); } .feed.PRICE_DELAYED { background: #2a2210; color: var(--amber); } #tickpill { cursor: pointer; }
   .feed.LIVE { background: #0f2e1d; color: var(--green); } .feed.STALE { background: #2a2210; color: var(--amber); }
   .feed.DISCONNECTED { background: #3a1214; color: var(--red); }
   .feed.LIVE_OFF_SESSION { background: #0f2e1d; color: var(--green); box-shadow: inset 0 0 0 1px var(--amber); }
@@ -512,6 +513,7 @@
   <span class="pill asof" id="asof">—</span>
   <span class="pill session" id="session" hidden></span>
   <span class="feed" id="feed" title="Live feed state">FEED …</span>
+  <span class="feed" id="tickpill" role="button" hidden></span>
   <span class="feedinfo" id="feedinfo"></span>
   <span class="hdrbtns">
     <button type="button" class="hdrbtn pfbtn" id="hdr-pf" data-drawer="drawer-pf" title="All your open CoinDCX positions, every instrument: open P&amp;L in USD and ₹">◉ <span id="hdr-pf-txt"><span class="lbl">Positions</span></span></button>
@@ -794,6 +796,7 @@
 <script src="/indicators.js"></script>
 <script src="/tradeview.js"></script>
 <script src="/journal.js"></script>
+<script src="/livetick.js"></script>
 <script src="/app.js"></script>
 <script>
   document.addEventListener("click", (e) => { const i = document.getElementById("info"); if (i.open && !i.contains(e.target)) i.open = false; });

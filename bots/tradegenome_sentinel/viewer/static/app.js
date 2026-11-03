@@ -1,5 +1,6 @@
 // TradeGenome Sentinel replay viewer. Everything drawn is filtered to the replay time `asOf` (epoch seconds, UTC).
 const IST = 19800; // display shift only
+const LIVE_TIMEOUT_MS = 20000; // a request stuck on a dropped phone connection must not freeze the chart while it says LIVE
 const NATIVE = [["1M", 60], ["3M", 180], ["5M", 300], ["15M", 900], ["1H", 3600], ["4H", 14400]];  // built by the server
 const TFS = [...NATIVE];
 const tfSeconds = (label) => { const m = /^(\d+)([MHD])$/.exec(label); return m ? +m[1] * { M: 60, H: 3600, D: 86400 }[m[2]] : 0; };
@@ -28,6 +29,7 @@ const TVOK = typeof TV !== "undefined";  // likewise tradeview.js for the Tradin
 const JNOK = typeof JN !== "undefined";  // likewise journal.js for the trader's journal trades (doc 33)
 // Every page opens in Analysis view (owner 2026-10-27); ?view=trading opens Trading. The switch lasts for the page.
 S.view = TVOK ? TV.view(new URLSearchParams(location.search).get("view")) : "analysis";
+S.tick = { st: null, on: false, connected: false, seq: 0, busy: false, timer: null, poll: null, dirty: false, lastInfo: 0, wasLive: false };
 // Phone layout (index.html max-width 760px): level labels show the price only, and only the levels nearest price
 const PHONE = () => matchMedia("(max-width: 760px)").matches;
 const PHONE_LABELS = 3;  // per side of price
@@ -86,7 +88,9 @@ function bars(tf) { return (S.day.bars[tf] || []).filter((b) => b.ct <= S.asOf);
 function unfinished(tf) {
   const out = [...((S.day.settling || {})[tf] || [])];
   if (S.day.forming && S.day.forming[tf]) out.push(S.day.forming[tf]);
-  return out;
+  if (!tickFresh()) return out;
+  const closed = (S.day.bars[tf] || []), sec = (TFS.find(([n]) => n === tf) || [])[1];
+  return sec ? LiveTick.bars(out, S.tick.st, closed.length ? closed[closed.length - 1].ct : 0, sec) : out;
 }
 
 // Timeframes the server does not build are display-only: merged from the largest native timeframe that divides them
@@ -124,6 +128,14 @@ function deriveAll(day) {
   return day;
 }
 
+// An unfinished candle: green or red by its move, faded with a light border so it still reads as not final (grey off-session).
+function formingPoint(fb) {
+  const up = +fb.c >= +fb.o, off = (S.live && !S.live.open) || tickChosenOff();
+  const rgb = off ? "148,163,184" : up ? "34,197,94" : "239,68,68";
+  return { time: fb.t + IST, open: +fb.o, high: +fb.h, low: +fb.l, close: +fb.c,
+    color: `rgba(${rgb},0.5)`, wickColor: `rgba(${rgb},0.85)`, borderColor: "#c9d6e8" };
+}
+
 function render() {
   if (!S.day) return;
   const degraded = S.mode === "live" && S.feedState && !["LIVE", "LIVE_OFF_SESSION"].includes(S.feedState);
@@ -137,8 +149,7 @@ function render() {
     : { time: b.t + IST, value: +b.v, color: +b.c >= +b.o ? "rgba(34,197,94,0.45)" : "rgba(239,68,68,0.45)" });
   for (const fb of S.mode === "live" ? unfinished(S.tf) : []) {  // unfinished candles: drawn faded, never a fact input
     if (shown.length && fb.t <= shown[shown.length - 1].t) continue;
-    data.push({ time: fb.t + IST, open: +fb.o, high: +fb.h, low: +fb.l, close: +fb.c,
-      color: "rgba(148,163,184,0.45)", wickColor: "rgba(148,163,184,0.8)", borderColor: "#c9d6e8" });
+    data.push(formingPoint(fb));
     vols.push(fb.v == null ? { time: fb.t + IST } : { time: fb.t + IST, value: +fb.v, color: "rgba(148,163,184,0.35)" });
   }
   const loc = locTarget();
@@ -1950,8 +1961,10 @@ function jnMarkers(barAt) {
 // closed 1M close at the clock.
 function jnPrice() {
   const pr = S.mode === "live" && S.acct && S.acct.position && S.pf && (S.pf.positions || []).find((x) => x.pair === S.acct.pair);
+  if (tickFresh()) return S.tick.st.price;
   const mk = (pr && pr.last) || (S.mode === "live" && S.acct && S.acct.position && S.acct.position.last);  // the 2 s price first
   if (mk) return +mk;
+  if (tickFresh()) return S.tick.st.price;
   const f = S.mode === "live" && S.day.forming && S.day.forming["1M"];
   const b = f || (S.day.bars["1M"] || []).filter((x) => x.ct <= S.asOf).pop();
   return b ? +b.c : null;
@@ -2505,8 +2518,9 @@ S.pf = null;
 async function loadPortfolio() {
   if (S.pfBusy) return;  // polled every 2 s: never stack requests behind a slow one
   S.pfBusy = true;
-  try { S.pf = await (await fetch("/api/portfolio")).json(); } catch { S.pf = S.pf ? { ...S.pf, error: "the viewer server did not answer" } : { enabled: true, positions: [], error: "the viewer server did not answer" }; }
+  try { S.pfRaw = await (await fetch("/api/portfolio", { signal: AbortSignal.timeout(LIVE_TIMEOUT_MS) })).json(); } catch { S.pfRaw = S.pfRaw ? { ...S.pfRaw, error: "the viewer server did not answer" } : { enabled: true, positions: [], error: "the viewer server did not answer" }; }
   S.pfBusy = false;
+  S.pf = tickFresh() ? LiveTick.revalue(S.pfRaw, S.meta && S.meta.instrument.feed_pair, S.tick.st.price) : S.pfRaw;
   renderPortfolio();
   renderPos();
 }
@@ -4025,6 +4039,7 @@ async function loadDay(d, at = null) {
 // ---- Live mode: the latest completed candles + the forming one, polled from /api/live/view -------------------------
 function stopLive() {
   if (S.liveTimer) { clearInterval(S.liveTimer); S.liveTimer = null; }
+  tickStop();
   S.mode = "replay";
   document.body.classList.remove("live");
   $("modeReplay").classList.add("on"); $("modeLive").classList.remove("on");
@@ -4034,7 +4049,7 @@ async function liveTick() {
   if (S.liveBusy) return;  // never overlap polls (a facts rebuild can slow a response)
   S.liveBusy = true;
   let v;
-  try { v = await (await fetch("/api/live/view")).json(); } catch (e) { v = { error: "the viewer server did not answer" }; }
+  try { v = await (await fetch("/api/live/view", { signal: AbortSignal.timeout(LIVE_TIMEOUT_MS) })).json(); } catch (e) { v = { error: "the viewer server did not answer" }; }
   finally { S.liveBusy = false; }
   if (S.mode !== "live") return;
   if (v.error) {
@@ -4051,6 +4066,11 @@ async function liveTick() {
   if (S.al.mark && S.al.mark.pending) alertFocus();  // "show" from a notification: the live data has arrived
   showStatus(v.status);
 }
+
+// Back on the page (phone unlocked, app switched, network back): show the newest data now, not at the next timer.
+const liveNow = () => { if (S.mode === "live" && !document.hidden) liveTick(); };
+document.addEventListener("visibilitychange", liveNow);
+window.addEventListener("online", liveNow);
 
 // Market-session pill, separate from the feed pill: a fresh feed while the spot session is closed shows the last
 // completed session bar and the newest CoinDCX price as an off-session observation (it is in no completed bar).
@@ -4102,6 +4122,111 @@ function enterLive() {
   S.cal = new Date().toISOString().slice(0, 7); calendar();
   liveTick();
   S.liveTimer = setInterval(liveTick, 5000);
+  tickStart();
+}
+
+// ---- Live price: CoinDCX's public trades, relayed by this viewer (live/ticks.py; CoinDCX refuses the stream from a web
+// page). Moves the forming candle, the price line and the P&L; see livetick.js for what it may not touch.
+const TICK_POLL_MS = 500, TICK_PAINT_MS = 250, TICK_INFO_MS = 1000, TICK_TIMEOUT_MS = 5000;
+
+function tickFresh() { return !!S.tick.st && S.mode === "live" && LiveTick.fresh(S.tick.st, S.tick.connected, Date.now()); }
+
+// The polled feed always runs underneath. Tapping the pill goes back to it alone, as it was before the live price
+// (grey forming candle included), and back again; each browser remembers its choice.
+const TICK_KEY = "sentinel.livePrice", tickUrlOff = () => new URLSearchParams(location.search).get("ticks") === "0";
+function tickChosenOff() { try { return localStorage.getItem(TICK_KEY) === "off"; } catch { return false; } }
+
+function tickToggle() {
+  const off = !tickChosenOff();
+  try { off ? localStorage.setItem(TICK_KEY, "off") : localStorage.removeItem(TICK_KEY); } catch { /* private mode: this page only */ }
+  tickStop();
+  if (!off) tickStart();
+  tickFallback();
+}
+$("tickpill").onclick = tickToggle;
+
+function tickStart() {
+  if (tickUrlOff() || tickChosenOff() || typeof LiveTick === "undefined") { tickPill(); return; }
+  const k = S.tick;
+  k.st = LiveTick.empty(); k.on = true; k.seq = 0; k.wasLive = false; k.busy = false;
+  k.poll = setInterval(tickPoll, TICK_POLL_MS);
+  k.timer = setInterval(tickPaint, TICK_PAINT_MS);
+  tickPoll();
+  tickPill();
+}
+
+async function tickPoll() {
+  const k = S.tick;
+  if (k.busy || !k.on || document.hidden) return;
+  k.busy = true;
+  let d = null;
+  try { d = await (await fetch(`/api/live/ticks?since=${k.seq}`, { signal: AbortSignal.timeout(TICK_TIMEOUT_MS) })).json(); } catch { d = null; }
+  k.busy = false;
+  if (!k.on) return;
+  const was = k.connected;
+  k.connected = !!(d && d.connected);
+  if (d && !d.error && d.seq !== undefined) {
+    k.seq = d.seq;
+    const now = Date.now();
+    for (const [T, p] of d.trades || []) if (LiveTick.add(k.st, p, T, now)) k.dirty = true;
+    if (k.connected) k.st.lastRecv = now;  // a quiet market is not a dead stream: the viewer watches for that (live/ticks.py)
+  }
+  if (was && !k.connected) { k.wasLive = false; tickFallback(); }
+}
+
+function tickStop() {
+  const k = S.tick;
+  for (const n of ["timer", "poll"]) if (k[n]) { clearInterval(k[n]); k[n] = null; }
+  k.on = false; k.connected = false; k.st = null;
+  tickPill();
+}
+
+// Back to the polled feed: redraw from the server's numbers at once, so nothing stays on an old trade.
+function tickFallback() {
+  tickPill();
+  if (S.pfRaw) { S.pf = S.pfRaw; renderPortfolio(); renderPos(); }
+  if (S.mode === "live" && S.day) render();
+}
+
+function tickPill() {
+  const el = $("tickpill");
+  if (!el) return;
+  el.hidden = S.mode !== "live" || tickUrlOff();
+  if (el.hidden) return;
+  const live = tickFresh(), chosen = !S.tick.on;
+  el.className = `feed ${live ? "PRICE_LIVE" : chosen ? "" : "PRICE_DELAYED"}`;
+  el.textContent = live ? "PRICE LIVE" : chosen ? "PRICE 10 S" : "PRICE DELAYED";
+  el.title = (live ? "Forming candle and P&L move with CoinDCX's trades. Closed candles, facts and alerts stay on the settled feed."
+    : chosen ? "Showing only the feed polled every 10 s."
+    : "The live price is not reaching this page (stream reconnecting, or no answer from the viewer). Showing the feed polled every 10 s.") +
+    (chosen ? " Tap to turn the live price on." : " Tap to use only the 10 s feed.");
+}
+
+function tickPaint() {
+  const k = S.tick, now = Date.now();
+  if (S.mode !== "live" || !S.day || !k.st || document.hidden) return;
+  const live = tickFresh();
+  if (now - k.lastInfo >= TICK_INFO_MS) {
+    const wasLive = k.wasLive;
+    k.wasLive = live; k.lastInfo = now;
+    tickPill();
+    if (wasLive && !live) return tickFallback();
+    if (live && S.pfRaw && (S.pfRaw.positions || []).length) {
+      S.pf = LiveTick.revalue(S.pfRaw, S.meta.instrument.feed_pair, k.st.price);
+      renderPortfolio(); renderPos(); scheduleSessions();
+    }
+  }
+  if (!k.dirty || !live) return;
+  k.dirty = false;
+  const list = unfinished(S.tf), bar = list[list.length - 1], last = S.drawn && S.drawn[S.drawn.length - 1];
+  if (!bar) return;
+  if (!last || last.t !== bar.t) { render(); return; }  // a new candle: a full draw keeps every overlay's indexes right
+  const pt = formingPoint(bar);
+  if (IN && S.style && S.style.type === "line") {
+    const clear = "rgba(0,0,0,0)";
+    candles.update({ ...pt, color: clear, wickColor: clear, borderColor: clear });
+    lineSeries.update({ time: pt.time, value: pt.close });
+  } else candles.update(pt);
 }
 
 const istTime = (iso) => (iso ? fmt(ts(iso)).slice(5) : "—");
