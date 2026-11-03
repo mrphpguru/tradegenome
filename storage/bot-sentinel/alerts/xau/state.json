@@ -12,7 +12,7 @@
   }
  },
  "trades_error": null,
- "trades_checked_utc": "2026-11-03T00:31:05+00:00",
+ "trades_checked_utc": "2026-11-03T04:09:56+00:00",
  "levels_error": null,
  "ema5": {
   "sent": [
@@ -25,6 +25,7 @@
    "R|long|1793588580000",
    "R|long|1793608380000",
    "R|long|1793610180000",
+   "R|long|1793672640000",
    "R|short|1793593620000",
    "R|short|1793598840000",
    "R|short|1793622420000"
@@ -94,12 +95,12 @@
     "net_usd": "-3.06"
    }
   ],
-  "newest_minute": 1793665740000,
+  "newest_minute": 1793678880000,
   "status": {
    "state": "watching",
-   "newest_ms": 1793665620000,
-   "ema": "3963.45",
-   "close": "3965.48"
+   "newest_ms": 1793678760000,
+   "ema": "3935.89",
+   "close": "3938.33"
   },
   "started": true,
   "error": null
@@ -196,12 +197,18 @@
     "net_usd": "19.61"
    }
   ],
-  "newest_minute": 1793665740000,
+  "newest_minute": 1793678880000,
   "status": {
-   "newest_ms": 1793664900000,
-   "ema": "3954.02",
-   "close": "3965.48",
-   "state": "watching"
+   "state": "armed",
+   "side": "long",
+   "since_ms": 1793675700000,
+   "last_gap_ms": 1793677500000,
+   "gap_level": "3933.2",
+   "gaps": 3,
+   "waits": 0,
+   "newest_ms": 1793677500000,
+   "ema": "3952.77",
+   "close": "3934.83"
   },
   "started": true,
   "error": null
