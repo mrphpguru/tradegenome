@@ -12,7 +12,7 @@
   }
  },
  "trades_error": null,
- "trades_checked_utc": "2026-11-02T14:54:05+00:00",
+ "trades_checked_utc": "2026-11-03T00:31:05+00:00",
  "levels_error": null,
  "ema5": {
   "sent": [
@@ -21,6 +21,7 @@
    "H|short|1793598840000",
    "H|short|1793622420000",
    "H|short|1793627820000",
+   "H|short|1793631600000",
    "R|long|1793588580000",
    "R|long|1793608380000",
    "R|long|1793610180000",
@@ -93,18 +94,12 @@
     "net_usd": "-3.06"
    }
   ],
-  "newest_minute": 1793631120000,
+  "newest_minute": 1793665740000,
   "status": {
-   "state": "armed",
-   "side": "short",
-   "since_ms": 1793630160000,
-   "last_gap_ms": 1793630340000,
-   "gap_level": "3972.86",
-   "gaps": 2,
-   "waits": 3,
-   "newest_ms": 1793630880000,
-   "ema": "3967.34",
-   "close": "3971.43"
+   "state": "watching",
+   "newest_ms": 1793665620000,
+   "ema": "3963.45",
+   "close": "3965.48"
   },
   "started": true,
   "error": null
@@ -159,13 +154,13 @@
     "atr_skip": "4",
     "trail": true,
     "overlap": false,
-    "status": "open",
+    "status": "win",
     "entry": "3912.35",
     "risk": "14.17",
     "ratio": "2.72",
     "stop": "3898.18",
     "target": "3926.52",
-    "trail_stop": "3943.5",
+    "trail_stop": "3962.15",
     "armed_ms": 1793626620000,
     "steps": [
      [
@@ -179,16 +174,33 @@
      [
       1793629800000,
       "3943.5"
+     ],
+     [
+      1793631600000,
+      "3943.91"
+     ],
+     [
+      1793632500000,
+      "3954.82"
+     ],
+     [
+      1793633400000,
+      "3962.15"
      ]
     ],
-    "cursor_ms": 1793631120000
+    "cursor_ms": 1793633400000,
+    "exit": "3962.15",
+    "exit_ms": 1793633400000,
+    "exit_kind": "trail",
+    "net_pts": "49.01",
+    "net_usd": "19.61"
    }
   ],
-  "newest_minute": 1793631120000,
+  "newest_minute": 1793665740000,
   "status": {
-   "newest_ms": 1793629800000,
-   "ema": "3921.31",
-   "close": "3962.47",
+   "newest_ms": 1793664900000,
+   "ema": "3954.02",
+   "close": "3965.48",
    "state": "watching"
   },
   "started": true,
@@ -196,5 +208,6 @@
  },
  "trade_events": [],
  "trades_watch": [],
- "levels_sent": []
+ "levels_sent": [],
+ "lot_warnings": []
 }
