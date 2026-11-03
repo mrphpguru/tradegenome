@@ -24,9 +24,9 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from bots.tradegenome_sentinel import definition
-from bots.tradegenome_sentinel.data.aggregate import MINUTE, aggregate
+from bots.tradegenome_sentinel.data.aggregate import MINUTE, Aggregated, aggregate
 from bots.tradegenome_sentinel.data.bars import AGGREGATED, Bar, Timeframe, bucket_open
-from bots.tradegenome_sentinel.data.session_series import HISTORY_START, build
+from bots.tradegenome_sentinel.data.session_series import HISTORY_START, SessionSeries, build
 from bots.tradegenome_sentinel.data.sessions import closed
 from bots.tradegenome_sentinel.instrument import pipeline
 from bots.tradegenome_sentinel.instrument import profile as ip
@@ -147,6 +147,7 @@ class LiveSource:
         self.conflicts = 0
         self._again = False
         self._bars_cache: tuple | None = None
+        self._series_cache: tuple | None = None  # the previous build's (m1, aggregated bars, series, end), see _series
         self.last_session_open: datetime | None = None  # newest open-market minute, set by latest_bars
         self.latest_close: tuple[datetime, Decimal] | None = None  # newest completed minute (open, close)
         self.mtf_cache = observer_mtf.TfCache()
@@ -186,6 +187,37 @@ class LiveSource:
         self.conflicts = conflicts
         m, self.synthetic = pipeline.fill_no_trade(self.profile, m)  # no-trade minutes (profile rule; gold: none)
         return m
+
+    # ---- session series ---------------------------------------------------------------------------------------
+    def _series(self, m1: dict[datetime, Bar], end: datetime) -> dict[Timeframe, SessionSeries]:
+        """aggregate + build over `m1`, reusing the previous build for every 4H bucket before the first minute that
+        differs from it (every timeframe's buckets fit inside a 4H bucket). A removed minute, or a change at the start
+        of the history, recomputes everything. The result equals the full computation (tests/test_sentinel_live.py)."""
+        prev = self._series_cache
+        cut = None
+        if prev is not None and all(t in m1 for t in prev[0]):
+            old = prev[0]
+            first = min((t for t, b in m1.items() if (was := old.get(t)) is not b and was != b), default=end)
+            cut = bucket_open(min(first, prev[3] - MINUTE), Timeframe.H4)  # never past the old end: a hole keeps its entries
+            if cut <= self.history_start:
+                cut = None
+        if cut is None:
+            bars = {tf: aggregate(m1, tf).bars for tf in AGGREGATED}
+            series = {tf: build(tf, m1, {t: Aggregated(t, bars[t]) for t in AGGREGATED}, end, start=self.history_start)
+                      for tf in (Timeframe.M1, *AGGREGATED)}
+        else:
+            recent = {t: b for t, b in m1.items() if t >= cut}
+            bars = {}
+            for tf in AGGREGATED:
+                bars[tf] = {t: b for t, b in prev[1][tf].items() if t < cut}
+                bars[tf].update(aggregate(recent, tf).bars)
+            aggs = {tf: Aggregated(tf, bars[tf]) for tf in AGGREGATED}
+            series = {}
+            for tf in (Timeframe.M1, *AGGREGATED):
+                kept = prev[2][tf]
+                series[tf] = SessionSeries(tf, kept.entries[:kept.first_index_from(cut)] + build(tf, m1, aggs, end, start=cut).entries)
+        self._series_cache = (m1, bars, series, end)
+        return series
 
     # ---- mtf display layer ------------------------------------------------------------------------------------
     def _mtf(self, series: dict) -> dict:
@@ -321,8 +353,7 @@ class LiveSource:
         m1 = self.merged_m1()
         end = max(m1) + MINUTE
         with definition.active(LIVE_DEFINITION):
-            aggs = {tf: aggregate(m1, tf) for tf in AGGREGATED}
-            series = {tf: build(tf, m1, aggs, end, start=self.history_start) for tf in (Timeframe.M1, *AGGREGATED)}
+            series = self._series(m1, end)
             facts = pipeline.facts(self.profile, series)  # = liquidity + zone facts, ordered; gold's values by default
             regimes = {tf.label: [regime_dict(r) for r in regime(series[tf], definition.regime_version())]
                        for tf in REGIME_TFS}

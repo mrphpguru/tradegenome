@@ -7,6 +7,7 @@ GAP is returned with that entry's time (the caller drops the level / zone — §
 """
 from __future__ import annotations
 
+import bisect
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -26,16 +27,15 @@ class Outcome:
 
 
 def _scan(series: SessionSeries, after: datetime, until: datetime | None, hit) -> Outcome | None:
-    entries = series.entries
-    for i in range(series.first_index_from(after), len(entries)):
-        e = entries[i]
-        if until is not None and e.closes_at > until:
-            return None
-        if not e.valid:
-            return Outcome(GAP, e.closes_at)
-        kind = hit(e.bar)
+    entries, closes = series.entries, series._closes  # the hot loop of a live rebuild: no per-entry property reads
+    stop = len(entries) if until is None else bisect.bisect_right(closes, until)
+    for i in range(series.first_index_from(after), stop):
+        bar = entries[i].bar
+        if bar is None:
+            return Outcome(GAP, closes[i])
+        kind = hit(bar)
         if kind:
-            return Outcome(kind, e.closes_at)
+            return Outcome(kind, closes[i])
     return None
 
 

@@ -4,6 +4,7 @@ no network, no dependence on the market being open."""
 import json
 import shutil
 import subprocess
+from dataclasses import replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -14,6 +15,8 @@ from bots.tradegenome_sentinel import definition
 from bots.tradegenome_sentinel.data.bars import UTC, Timeframe
 from bots.tradegenome_sentinel.facts.liquidity import liquidity_facts
 from bots.tradegenome_sentinel.facts.zones import zone_facts
+from bots.tradegenome_sentinel.instrument import pipeline
+from bots.tradegenome_sentinel.instrument import profile as ip
 from bots.tradegenome_sentinel.live import feed as lf
 from bots.tradegenome_sentinel.live.source import LiveSource, compare_facts, fact_dict
 from bots.tradegenome_sentinel.tests.test_sentinel_facts import noisy, series_from
@@ -341,6 +344,65 @@ def test_live_facts_equal_a_direct_lq05_build_and_rebuilds_never_revise_what_was
     snap2 = src.rebuild()
     assert snap2["asof"] > snap1["asof"] and src.revisions == []
     assert compare_facts(snap1["source"]["facts"], snap2["source"]["facts"], snap1["asof_ms"]) == []
+
+
+def test_a_rebuild_reusing_the_old_candles_equals_the_full_computation():
+    end = datetime(2026, 4, 16, 12, 0, tzinfo=UTC)
+    src, *_ = live_source(end, end=end)
+    data = noisy(START, end)
+
+    def same(m1, upto):
+        got = src._series(m1, upto)
+        want = series_from(m1, START, upto)
+        for tf in want:
+            assert got[tf].entries == want[tf].entries, tf
+
+    def upto(t, drop=()):
+        return {k: b for k, b in data.items() if k < t and k not in drop}
+
+    t = datetime(2026, 4, 15, 9, 7, tzinfo=UTC)
+    same(upto(t), t)  # first build: nothing to reuse
+    assert src._series_cache[3] == t
+    kept = src._series_cache[2][Timeframe.M1].entries[0]
+    same(upto(t), t)  # no new minute
+    assert src._series_cache[2][Timeframe.M1].entries[0] is kept  # reused, not recomputed
+    t += M
+    same(upto(t), t)  # one new minute
+    t += 3 * M
+    same(upto(t), t)
+    t += timedelta(hours=9)  # a hole of hours in the feed: its minutes stay invalid entries
+    hole = {k for k in data if t - timedelta(hours=9) <= k < t - M}
+    same(upto(t, hole), t)
+    assert src._series_cache[2][Timeframe.M1].entries[0] is kept
+    filled = upto(t)  # the hole is refilled: an older minute changed
+    same(filled, t)
+    assert src._series_cache[2][Timeframe.M1].entries[0] is kept
+    old = datetime(2026, 4, 15, 8, 0, tzinfo=UTC)
+    changed = {**filled, old: replace(filled[old], close=filled[old].close + D("0.01"))}  # a different copy of an old minute
+    same(changed, t)
+    gone = {k: b for k, b in changed.items() if k != old}  # a minute removed: all of it again
+    same(gone, t)
+    assert src._series_cache[2][Timeframe.M1].entries[0] is not kept
+
+
+@pytest.mark.parametrize("key", sorted(ip.PROFILES))  # a new instrument joins this test by being in PROFILES
+def test_every_instrument_reuses_old_candles_with_the_full_result_and_filled_minutes(key):
+    end = datetime(2026, 4, 16, 12, 0, tzinfo=UTC)
+    src, *_ = live_source(end, end=end)
+    src.profile = ip.get(key)
+    assert src.profile.key == key
+    data = noisy(START, end)
+    t = datetime(2026, 4, 15, 9, 7, tzinfo=UTC)
+    hole = t + 2 * M  # one missing minute: a filling profile fills it only once the minute after it exists
+    first = None
+    for upto in (t, t + M, t + 2 * M, t + 3 * M, t + 4 * M):
+        m1, _ = pipeline.fill_no_trade(src.profile, {k: b for k, b in data.items() if k < upto and k != hole})
+        got = src._series(m1, upto)
+        want = series_from(m1, START, upto)
+        for tf in want:
+            assert got[tf].entries == want[tf].entries, (key, tf, upto)
+        first = first or got[Timeframe.M1].entries[0]
+        assert got[Timeframe.M1].entries[0] is first  # old candles reused for this instrument too
 
 
 def test_compare_facts_detects_a_silent_revision():

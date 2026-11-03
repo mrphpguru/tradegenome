@@ -25,7 +25,7 @@ class Timeframe(Enum):
 
     @property
     def delta(self) -> timedelta:
-        return timedelta(minutes=self.value)
+        return _DELTAS[self._value_]
 
     @property
     def label(self) -> str:
@@ -44,6 +44,9 @@ def require_utc(t: datetime) -> datetime:
     if t.tzinfo is None or t.utcoffset() != timedelta(0):
         raise ValueError(f"timestamp must be timezone-aware UTC: {t!r}")
     return t
+
+
+_DELTAS = {tf.value: timedelta(minutes=tf.value) for tf in Timeframe}  # read millions of times per live rebuild
 
 
 def bucket_open(t: datetime, tf: Timeframe) -> datetime:
