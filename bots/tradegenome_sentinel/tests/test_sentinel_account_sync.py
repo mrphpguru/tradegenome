@@ -56,3 +56,6 @@ def test_live_position_tpsl_and_date_chunks_overlap():
     assert sync.tpsl(pos, "B-NATGAS_USDT") == ("3.083", "3.029") and sync.tpsl(pos, P) == (None, None)
     ch = sync.date_chunks(datetime(2026, 4, 1, tzinfo=UTC), datetime(2026, 4, 20, tzinfo=UTC))
     assert ch == [("2026-04-01", "2026-04-08"), ("2026-04-08", "2026-04-15"), ("2026-04-15", "2026-04-20")]
+    # a 7-day step landing on the last day, earlier in that day: no chunk may start there (CoinDCX: "From Date not in range")
+    ch = sync.date_chunks(datetime(2026, 10, 27, 8, 25, tzinfo=UTC), datetime(2026, 11, 3, 15, 55, tzinfo=UTC))
+    assert ch == [("2026-10-27", "2026-11-03")]

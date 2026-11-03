@@ -125,6 +125,6 @@ def date_chunks(since: datetime, until: datetime, days: int = 7) -> list[tuple[s
     while True:
         b = min(a + timedelta(days=days), until)
         out.append((a.strftime("%Y-%m-%d"), b.strftime("%Y-%m-%d")))
-        if b >= until:
+        if b.date() >= until.date():  # a further chunk would start on the last day, which CoinDCX refuses when that is tomorrow
             return out
         a = b
