@@ -32,8 +32,10 @@ FEE = Decimal("0.0001")  # per fill (CoinDCX gold, as the backtest)
 LOTS = Decimal("0.40")
 DEFAULTS = {"on": True, "sells": True, "buys": True, "heads_up": True, "min_gap": "0", "body_pct": "45",
             "cancel": "0.25", "confirm": "0.35", "stop": "10", "target": "10",
-            "stop_mode": "fixed", "stop_buffer": "1", "target_mode": "points", "target_r": "1"}
-NUMBERS = {"min_gap": (0, False), "body_pct": (1, True), "cancel": (0, False), "confirm": (0, False),
+            "stop_mode": "fixed", "stop_buffer": "1", "target_mode": "points", "target_r": "1",
+            # near misses (messages only, never the rule): a gap above near_min but not above min_gap
+            "near_miss": True, "near_gaps": True, "near_min": "0.5"}
+NUMBERS = {"near_min": (0, False), "min_gap": (0, False), "body_pct": (1, True), "cancel": (0, False), "confirm": (0, False),
            "stop": (0, True), "target": (0, True), "stop_buffer": (0, False), "target_r": (0, True)}  # name: (lowest, must be above it)
 MODES = {"stop_mode": ("fixed", "setup"), "target_mode": ("points", "risk")}
 # rule 0.6 (47 §10.19): sells only · gap 1 · stop = setup high + 1 · target 1 × risk
@@ -48,7 +50,7 @@ def settings_of(saved: dict | None) -> dict:
 def clean(patch: dict, current: dict) -> dict:
     """Validate a page change of the EMA5 settings; returns the new settings or raises ValueError."""
     s = settings_of(current)
-    for k in ("on", "sells", "buys", "heads_up"):
+    for k in ("on", "sells", "buys", "heads_up", "near_miss", "near_gaps"):
         if k in patch:
             s[k] = bool(patch[k])
     for k, allowed in MODES.items():
@@ -191,6 +193,57 @@ def scan(m3, em, s: dict, step: int | None = None, failed: list | None = None) -
 
 def side_on(s: dict, side: str) -> bool:
     return bool(s["sells"] if side == "short" else s["buys"])
+
+
+# ---- near misses: setups the gap filter refused. Never in the rule, the live test or the strategy tracking ----------
+
+def near_view(m3, em, s: dict, status: dict, ready: list[dict]) -> tuple[dict | None, dict | None, list[dict]]:
+    """(a gap under the filter on the newest candle or None, a return candle under it waiting for its confirm or None, the setups
+    that only a smaller filter would have made). The same scan with min_gap = near_min; empty when near_min is not below min_gap."""
+    low, high = Decimal(s["near_min"]), Decimal(s["min_gap"])
+    if not m3 or low >= high:
+        return None, None, []
+    mirror, waiting, st = scan(m3, em, {**s, "min_gap": s["near_min"]})
+    real = {key(r) for r in ready}
+    at = {t: i for i, (t, _) in enumerate(m3)}
+
+    def size(side, t):
+        i = at[t]
+        _, (_, h, lo, _) = m3[i]
+        return lo - em[i] if side == "short" else em[i] - h
+    would = [{**r, "gap_size": size(r["side"], r["gap_ms"])} for r in mirror if key(r) not in real and side_on(s, r["side"])]
+    gap = None
+    if (st.get("state") == "armed" and st["since_ms"] == m3[-1][0] and side_on(s, st["side"])
+            and not (status.get("state") in ("armed", "confirm") and status.get("side") == st["side"])):
+        i = at[st["since_ms"]]
+        _, (_, h, lo, _) = m3[i]
+        gap = {"side": st["side"], "at_ms": st["since_ms"], "size": size(st["side"], st["since_ms"]), "ema": em[i], "level": lo if st["side"] == "short" else h}
+    forming = None
+    if waiting and side_on(s, waiting["side"]) and not (status.get("state") in ("armed", "confirm") and status.get("side") == waiting["side"]):
+        forming = {**waiting, "gap_size": size(waiting["side"], waiting["gap_ms"])}
+    return gap, forming, would
+
+
+def near_gap_text(label: str, g: dict, s: dict) -> str:
+    short = g["side"] == "short"
+    return (f"{label} EMA5 small gap · {hm(g['at_ms'])} {'low' if short else 'high'} {g['size']:.2f} {'above' if short else 'below'} EMA "
+            f"{g['ema']:.2f}, under the {Decimal(s['min_gap']):.2f} filter · not a Sentinel setup")
+
+
+def near_forming_text(label: str, p: dict, s: dict) -> str:
+    short = p["side"] == "short"
+    return (f"{label} EMA5 near miss forming · {word(p['side'])} return candle {hm(p['ret_ms'])} closed {p['ret_close']:.2f} "
+            f"({round(p['share'] * 100)} % {'below' if short else 'above'} EMA {p['ret_ema']:.2f}) · the {hm(p['gap_ms'])} gap was {p['gap_size']:.2f}, under the "
+            f"{Decimal(s['min_gap']):.2f} filter · would be ready if the {hm(p['ret_ms'] + STEP)} candle closes {'≤' if short else '≥'} {p['need']:.2f} · not a Sentinel setup")
+
+
+def near_ready_text(label: str, r: dict, s: dict) -> str:
+    p = r["conf_close"]
+    lv = levels(open_trade(r, s, False), p)
+    exits = f"stop ≈ {lv[0]:.2f} · target ≈ {lv[1]:.2f}" if lv else "setup stop not beyond this price"
+    return (f"{label} EMA5 near miss · {word(r['side'])} would be ready, but the {hm(r['gap_ms'])} gap was {r['gap_size']:.2f}, under the "
+            f"{Decimal(s['min_gap']):.2f} filter · confirm {hm(r['conf_ms'])} closed {p:.2f} · entry candle {hm(r['entry_ms'])} opens ≈ {p:.2f} · "
+            f"{exits} · not a Sentinel setup, result recorded only")
 
 
 # ---- paper trades (the live test) ----------------------------------------------------------------------------------

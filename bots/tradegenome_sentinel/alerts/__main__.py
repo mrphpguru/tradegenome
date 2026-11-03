@@ -222,6 +222,7 @@ def pass_ema5(m: store.Market, state: dict, s: dict, now: datetime, root: Path, 
             fire(m, "ema5", f"TradeGenome · {m.label} EMA5 void", ema5.void_text(m.label, tr), None, root, settings=s,
                  now=now, where=mark(m, tr["entry_ms"], "1M", [tr["entry"]]), ema5_key=tr["key"], event="void")
     st["trades"] = trades[-200:]
+    st["near"] = [ema5.step_trade(tr, minutes) if tr["status"] in ("waiting", "open") else tr for tr in st.get("near") or []]  # recorded, no message
     if not es["on"]:
         st["status"] = {"state": "off"}
         return
@@ -260,8 +261,49 @@ def pass_ema5(m: store.Market, state: dict, s: dict, now: datetime, root: Path, 
                 fire(m, "ema5", f"TradeGenome · {m.label} EMA5 {ema5.word(pending['side'])} forming",
                      ema5.heads_text(m.label, pending), None, root, push=fresh, settings=s, now=now,
                      where=mark(m, pending["ret_ms"], "3M", [str(pending["need"])]), ema5_key=ema5.key(pending), event="heads_up")
+    if es["near_miss"]:
+        pass_near(m, st, es, s, m3, em, status, ready, sent, first, now, now_ms, root)
     st["sent"] = sorted(sent)[-500:]
     st["started"] = True
+
+
+def pass_near(m, st, es, s, m3, em, status, ready, sent, first, now, now_ms, root) -> None:
+    """Near misses (alerts/ema5.py near_view): kind "ema5_near", so they stay out of the live test, its score and the chart's
+    EMA5 marks. Each message once; old ones are recorded, never pushed; a would-be trade's result is recorded with no message."""
+    gap, forming, would = ema5.near_view(m3, em, es, status, ready)
+    late = EMA5_LATE.total_seconds() * 1000
+    first = first or not st.get("near_started")  # switched on: what is already in the recording is not news
+    st["near_started"] = True
+    if gap and es["near_gaps"]:
+        k = f"N|{gap['side']}|{gap['at_ms']}"
+        if k not in sent:
+            sent.add(k)
+            st["sent"] = sorted(sent)
+            if not first:
+                fire(m, "ema5_near", f"TradeGenome · {m.label} EMA5 small gap", ema5.near_gap_text(m.label, gap, es), None, root,
+                     push=now_ms - (gap["at_ms"] + ema5.STEP) <= late, settings=s, now=now, where=mark(m, gap["at_ms"], "3M", [str(gap["level"])]), event="near_gap")
+    if forming:
+        k = "F|" + ema5.key(forming)
+        if k not in sent:
+            sent.add(k)
+            st["sent"] = sorted(sent)
+            if not first:
+                fire(m, "ema5_near", f"TradeGenome · {m.label} EMA5 near miss forming", ema5.near_forming_text(m.label, forming, es), None, root,
+                     push=now_ms - (forming["ret_ms"] + ema5.STEP) <= late, settings=s, now=now, where=mark(m, forming["ret_ms"], "3M", [str(forming["need"])]), event="near_forming")
+    for r in would:
+        k = "Q|" + ema5.key(r)
+        if k in sent:
+            continue
+        sent.add(k)
+        st["sent"] = sorted(sent)
+        if first:
+            continue
+        fresh = now_ms - (r["conf_ms"] + ema5.STEP) <= late
+        if fresh:
+            busy = any(t["status"] in ("waiting", "open") and not t["overlap"] for t in st.get("near") or [])
+            st["near"] = [*(st.get("near") or []), ema5.open_trade(r, es, busy)][-200:]
+        fire(m, "ema5_near", f"TradeGenome · {m.label} EMA5 near miss", ema5.near_ready_text(m.label, r, es), None, root, push=fresh,
+             settings=s, now=now, where=mark(m, r["conf_ms"], "3M", [str(r["conf_close"])]), event="near_ready")
 
 
 EMABUY_LATE = timedelta(minutes=5)  # an EMA buy 15M candle seen later than this after its close is recorded, not pushed

@@ -168,3 +168,16 @@ Owner request: the researched buy (rule 1.0, 50_EMA_BUY_15M.md) live on Sentinel
 restores them). Messages (kind `emabuy`): forming, setup ready, skipped (stop over the ATR limit), void, 1R reached
 (stop to entry, trailing), result. Past setups: `GET /api/alerts/emabuy/past?days=N`, its own "Show earlier days and
 the list" (15M, trail stop drawn), deep link `?ebpast=N&ebsel=<entry ms>`.
+
+## EMA5 near misses (2026-11-03)
+
+Owner: a visible gap under the filter gave no message, so moves looked missed. Settings, EMA5 panel: **near-miss messages** (default on), **every
+small gap** (default on), **from gap > 0.50 pts**. Off when "from gap" is not below the gap filter, so natural gas, with no filter, gets none.
+
+- **Small gap:** a gap candle above "from gap" and not above the filter, when the rule itself is not armed that way. About 9 a day on gold, late Oct to 3 Nov.
+- **Near miss forming:** the return candle has closed, one candle before the setup could be ready. This is the owner's time to react.
+- **Near miss:** a setup that the same rule would make with the filter at "from gap". About 2 to 3 a day. Entry, stop and target as the rule would set them.
+- **Result:** followed on 1M and shown in the panel. No message.
+
+`alerts/ema5.py near_view`, `alerts/__main__.py pass_near`. Fired kind `ema5_near`, state `ema5.near`. They are messages only: never in the rule, the live
+test, its score, the chart's EMA5 marks or the strategy tracking. A setup is sent once, and what was already in the recording when switched on is not sent.

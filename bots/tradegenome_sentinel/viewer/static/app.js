@@ -2829,8 +2829,8 @@ function renderAlerts() {
   }
   $("al-tsave").onclick = () => set({ near: $("al-near").value.trim(), pnl_loss: $("al-loss").value.trim(), pnl_gain: $("al-gain").value.trim() });
   if (d.ema5) {
-    for (const k of ["on", "sells", "buys", "heads_up"]) $(`al-e5-${k}`).onchange = (e) => set({ ema5: { [k]: e.target.checked } });
-    $("al-e5-save").onclick = () => set({ ema5: Object.fromEntries(["min_gap", "body_pct", "cancel", "confirm", "stop", "target", "stop_buffer", "target_r"]
+    for (const k of ["on", "sells", "buys", "heads_up", "near_miss", "near_gaps"]) $(`al-e5-${k}`).onchange = (e) => set({ ema5: { [k]: e.target.checked } });
+    $("al-e5-save").onclick = () => set({ ema5: Object.fromEntries(["near_min", "min_gap", "body_pct", "cancel", "confirm", "stop", "target", "stop_buffer", "target_r"]
       .filter((k) => $(`al-e5-${k}`)).map((k) => [k, $(`al-e5-${k}`).value.trim()])) });
     for (const k of ["stop_mode", "target_mode"]) $(`al-e5-${k}`).onchange = (e) => set({ ema5: { [k]: e.target.value } });
     if ($("al-e5-r06")) $("al-e5-r06").onclick = () => set({ ema5: { sells: true, buys: false, min_gap: "1", body_pct: "45", cancel: "0.25",
@@ -2890,6 +2890,10 @@ function ema5Html(s, v, val, chk) {
     `<div class="alrow"><span>target</span>${sel("target_mode", [["points", "fixed pts"], ["risk", "× risk"]])}` +
     (s.target_mode === "risk" ? num("target_r", "", "R") : num("target", "", "pts")) +
     `<button type="button" id="al-e5-save">Save</button>${r06 ? "" : '<button type="button" id="al-e5-r06" title="sells only · gap 1 · body 45 % · cancel 0.25 · confirm 0.35 · stop setup high + 1 · target 1 × risk">Use rule 0.6</button>'}</div>` +
+    `<div class="alrow"><label title="A message when a setup would be ready if the gap filter were lower, and its result recorded here. Never in the live test"><input type="checkbox" id="al-e5-near_miss"${chk(s.near_miss)}> near-miss messages</label>` +
+    `<label title="Also a message at each gap candle under the filter. Busier"><input type="checkbox" id="al-e5-near_gaps"${chk(s.near_gaps)}> every small gap</label>` +
+    `${num("near_min", "from gap >", "pts")}</div>` +
+    `<div class="alrow"><small>${+s.near_min >= +s.min_gap ? "Near misses are off: the from-gap value is not below the gap filter. " : ""}Near misses (not in the live test): ${(v.near_score || {}).trades || 0} trades · ${(v.near_score || {}).wins || 0} wins · ${esc((v.near_score || {}).net_pts || "0")} pts${(v.near_score || {}).open ? ` · ${v.near_score.open} open` : ""}</small></div>` +
     `<div class="alrow"><small>${status}</small></div>` +
     `<div class="alrow"><small>Live test: ${sc.trades || 0} trades · ${sc.wins || 0} wins · ${esc(sc.net_pts || "0")} pts ($${esc(sc.net_usd || "0")}, 0.40 lots, after fees)${sc.open ? ` · ${sc.open} open` : ""}</small></div>` +
     ((v.trades || []).length ? v.trades.slice(0, 8).map(tr).join("") : "") +

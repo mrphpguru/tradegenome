@@ -247,3 +247,89 @@ def test_rule_06_settings_checks():
         ema5.clean({"stop_mode": "trailing"}, ema5.DEFAULTS)
     with pytest.raises(ValueError):
         ema5.clean({"target_r": "0"}, ema5.DEFAULTS)
+
+
+# ---- near misses: messages only, never the rule ----------------------------------------------------------------------
+
+def near_case(tmp_path, monkeypatch, patch=None):
+    sent = []
+    monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"):
+                        sent.append(text) or {c: "sent" for c in channels})
+    m = replace(store.MARKETS["xau"], tracker=tmp_path / "tracker", live_dir=tmp_path / "live")
+    root = tmp_path / "alerts"
+    s = store.set_settings(m, {"ema5": {"min_gap": "1", "buys": False, "stop_mode": "setup", "target_mode": "risk", **(patch or {})}}, root)
+    return sent, m, root, s
+
+
+NEAR_FLAT = [("100", "100.2", "99.8", "100")] * 12
+NEAR_GAP = ("101.1", "101.5", "101.1", "101.2")  # low 101.10, EMA 100.40: a gap of 0.70, under the filter of 1
+NEAR_RET = ("101.2", "101.2", "98.5", "98.7")  # 45 % of the body below the EMA
+NEAR_CONF = ("98.7", "98.8", "98", "98.2")
+
+
+def near_end(n):
+    return datetime.fromtimestamp((MS + n * ema5.STEP) / 1000, UTC) + timedelta(seconds=30)
+
+
+def test_near_miss_messages_a_small_gap_and_the_setup_and_records_the_result_outside_the_live_test(tmp_path, monkeypatch):
+    sent, m, root, s = near_case(tmp_path, monkeypatch)
+    st = {}
+    rows = list(NEAR_FLAT)
+    loop.pass_ema5(m, st, s, near_end(len(rows)), root, minutes_of(rows))  # first pass: silent
+    assert not sent
+    rows.append(NEAR_GAP)
+    loop.pass_ema5(m, st, s, near_end(len(rows)), root, minutes_of(rows))
+    assert len(sent) == 1 and "EMA5 small gap" in sent[0] and "low 0.70 above EMA 100.40" in sent[0] and "under the 1.00 filter" in sent[0] and "not a Sentinel setup" in sent[0]
+    assert st["ema5"]["status"]["state"] == "watching"  # the rule did not arm
+    loop.pass_ema5(m, st, s, near_end(len(rows)) + timedelta(seconds=10), root, minutes_of(rows))
+    assert len(sent) == 1  # never twice
+    rows.append(NEAR_RET)
+    loop.pass_ema5(m, st, s, near_end(len(rows)), root, minutes_of(rows))
+    assert len(sent) == 2 and "near miss forming" in sent[1] and "SELL return candle" in sent[1] and "gap was 0.70" in sent[1] and "closes ≤ 98.35" in sent[1]
+    assert not st["ema5"]["near"]  # no trade until it would be ready
+    rows.append(NEAR_CONF)
+    loop.pass_ema5(m, st, s, near_end(len(rows)), root, minutes_of(rows))
+    near = [x for x in sent if "would be ready" in x and "forming" not in x]
+    assert len(near) == 1 and "SELL would be ready" in near[0] and "gap was 0.70" in near[0] and "stop ≈ 102.50" in near[0] and "result recorded only" in near[0]
+    assert not st["ema5"]["trades"] and not [x for x in sent if "setup ready" in x or "EMA5 SELL forming" in x]  # nothing in the live test
+    assert st["ema5"]["near"][0]["status"] == "waiting"
+    count = len(sent)
+    rows += [("98.2", "98.3", "93", "93.5"), ("93.5", "93.6", "90", "90.4")]  # entry 98.20, risk 4.30, target 93.90
+    loop.pass_ema5(m, st, s, near_end(len(rows)), root, minutes_of(rows))
+    assert st["ema5"]["near"][0]["status"] == "win" and len(sent) == count  # the result has no message
+    store.save_state(m, st, root)
+    view = store.view(m, root)["ema5"]
+    assert view["near_score"]["wins"] == 1 and view["score"]["trades"] == 0
+    kinds = {(r["kind"], r["event"]) for r in store.fired(m, root)}
+    assert kinds == {("ema5_near", "near_gap"), ("ema5_near", "near_forming"), ("ema5_near", "near_ready")}
+
+
+def test_near_miss_settings_switch_it_off_and_a_real_setup_is_not_a_near_miss(tmp_path, monkeypatch):
+    for patch, expect in (({"near_miss": False}, 0), ({"near_gaps": False}, 2), ({"near_min": "0.8"}, 0), ({"near_min": "1"}, 0)):
+        d = tmp_path / str(patch).replace(":", "").replace("'", "").replace("{", "").replace("}", "").replace(" ", "")
+        sent, m, root, s = near_case(d, monkeypatch, patch)
+        st = {}
+        rows = list(NEAR_FLAT)
+        loop.pass_ema5(m, st, s, near_end(len(rows)), root, minutes_of(rows))
+        rows += [NEAR_GAP, NEAR_RET, NEAR_CONF]
+        for n in (13, 14, 15):
+            loop.pass_ema5(m, st, s, near_end(n), root, minutes_of(rows[:n]))
+        assert len(sent) == expect, (patch, sent)
+    # a gap the rule itself accepts: the real messages only
+    sent, m, root, s = near_case(tmp_path / "real", monkeypatch)
+    st = {}
+    rows = list(NEAR_FLAT)
+    loop.pass_ema5(m, st, s, near_end(len(rows)), root, minutes_of(rows))
+    rows += [("102", "102.5", "102", "102.2"), ("102.2", "102.2", "97", "97"), ("97", "97.1", "96", "96.2")]  # gap 1.27
+    for n in (13, 14, 15):
+        loop.pass_ema5(m, st, s, near_end(n), root, minutes_of(rows[:n]))
+    assert sent and not [x for x in sent if "small gap" in x or "near miss" in x] and st["ema5"]["trades"]
+
+
+def test_near_miss_settings_are_checked_and_defaults_keep_the_rule(tmp_path):
+    m = replace(store.MARKETS["xau"], live_dir=tmp_path / "live")
+    with pytest.raises(ValueError):
+        store.set_settings(m, {"ema5": {"near_min": "-1"}}, tmp_path / "alerts")
+    s = store.set_settings(m, {"ema5": {"near_min": "0.25", "near_gaps": False}}, tmp_path / "alerts")["ema5"]
+    assert s["near_min"] == "0.25" and s["near_gaps"] is False and s["near_miss"] is True
+    assert ema5.DEFAULTS["near_min"] == "0.5" and all(k not in ema5.RULE_06 for k in ("near_miss", "near_gaps", "near_min"))

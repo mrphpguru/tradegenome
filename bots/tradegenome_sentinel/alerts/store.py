@@ -289,7 +289,9 @@ def view(m: Market, root: Path = ROOT, limit: int = 30) -> dict:
 
 def ema5_view(st: dict) -> dict:
     trades = st.get("trades") or []
+    near = st.get("near") or []
     return {"status": st.get("status") or {"state": "starting"}, "score": ema5.score(trades), "trades": trades[-15:][::-1],
+            "near_score": ema5.score(near), "near": near[-8:][::-1],
             "error": st.get("error")}
 
 
