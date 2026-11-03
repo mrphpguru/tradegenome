@@ -4,7 +4,7 @@ Read this first on whichever machine picks up the work. Claude's memory is per-m
 every binding decision is restated in §2. The canonical detail lives in the numbered docs in this folder.
 (Earlier versions: 2026-11-02 evening office → home (silver and crude in the database, Four Green Break); 2026-11-02 home → office (live EMA strategies, power-cut recovery); 2026-10-30 office → home (new engine, silver, EMA5); 2026-10-29 evening office → home (multi-timeframe research); 2026-10-29 office → home (labeller); 2026-10-28 evening office → home; 2026-10-28 home → office; 2026-10-27 evening office → home; 2026-10-27 morning home → office; 2026-10-26 evening office → home; 2026-10-15 evening office → home; 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home; 2026-10-15 morning home → office.)
 
-## 00000000000000000 · Home → office, 2026-11-03: live price, phone fixes, FCR Break — read first
+## 00000000000000000 · Home → office, 2026-11-03: live price, phone fixes, FCR Break A, B, C on paper — read first
 
 Everything below is committed and pushed. Home stays the primary and owns the data (§00000, §000000). Rules for the
 office have not changed: no `SENTINEL_ARCHIVE_PRIMARY`, no archive task, no `backup_data.ps1`, never commit `storage/`.
@@ -43,7 +43,7 @@ office have not changed: no `SENTINEL_ARCHIVE_PRIMARY`, no archive task, no `bac
 | Branch | Head | What | Merge state |
 |---|---|---|---|
 | `main` | this commit | Live price and phone fixes (`52c1e79`), account sync date fix (`cf83dfb`) | live |
-| `exp/fcr-break` | `429cf4a` | **New.** Doc 52, backtest, independent check, replay chart | research only, never merged |
+| `exp/fcr-break` | `d5dbe90` | **New.** Docs 52, 53, 54: 0.1, frozen 0.2-A, 0.2-B, 0.2-C; backtest, studies, paper record, replay charts | research only, never merged |
 | `exp/four-green-break` | `e63f3b5` | Unchanged. Dropped by the owner on 2 Nov | research only |
 | `feat/crude` | `33ce13f` | Unchanged | **not merged**: owner go needed |
 | `feat/silver` | `f8e50f4` | Unchanged | **not merged**: owner go needed |
@@ -90,6 +90,33 @@ candles with 0 problems. It tests our reading of one frame, not the author's ful
 seen before. **Do not tune on this data and call it evidence.** Review question: do the entries look like what the video
 teaches? If not, name the trades and a v0.2 is fair. If they do, drop it.
 
+### D2 · Later on 3 Nov: three frozen versions on paper (gold only, owner's instruction)
+
+Searching after 0.1's result, over more than 200 ideas on all stored gold data, gave three versions, frozen before any new data.
+**The history is seen data, not evidence.** Do not tune A, B or C; a change is a new version.
+
+| Version | Rule added to 0.1 | Trades | Won | Net R | Jan–Jun | Jul–Nov |
+|---|---|---:|---:|---:|---:|---:|
+| 0.2-A (doc 53) | First candle closes with the break; target 2R | 72 | 51.4 % | +24.6 | +11.4 | +13.2 |
+| 0.2-B (doc 53) | First candle; stop behind the broken FCR level; entry more than 0.50 beyond it; target 3R | 44 | 47.7 % | +27.1 | +8.5 | +18.6 |
+| 0.2-C (doc 54) | A + entry on the break's side of the VWAP since 18:00 New York | 51 | 58.8 % | +29.6 | +14.7 | +14.9 |
+
+- **C's retest label** is recorded and decides nothing. History: yes 29 trades, 62.1 %, +19.8R; no 22, 54.5 %, +9.9R.
+- **Other findings:** VWAP split the most at 2R (right side 49.4 %, +22.3R; wrong side 22.7 %, −23.8R). Prior day and week levels
+  did not block trades. Trading the refused days the other way won 77.6 % for only +2.9R, so judge by net R, not win rate.
+- **Forward record:** days from 2 Nov on, each version judged at its 30th finished trade: net R above 0 after fees with 0.25
+  slippage per fill. The pass line is Claude's proposal; the owner may change it before the first read. As of 2 Nov's candles: 1
+  trade, a buy, stopped, about −1.1R in all three. Do not read anything into that.
+- **It does not run by itself.** Run it by hand (`--history` first checks it still matches the frozen figures). It reads MySQL, so
+  a day appears after the daily archive has loaded it:
+  ```powershell
+  git fetch origin; git -C ..	g-fcr pull --ff-only     # or add the worktree as in A3
+  $env:TG_REPO = "<office repo>"
+  <venv python> -I ..	g-fcr\docs\AiBot\TradeGenomeSentinelesearch_fcr_2026-11-02\scriptsorward.py
+  ```
+- **Charts** to open in Chrome from that `results` folder: `chart_A.html`, `chart_B.html`, `chart_C.html`, `chart_B_room.html` (an idea, not
+  frozen). On home they are also served to the tailnet on port 8770 by a plain web server that does not survive a reboot.
+
 ### E · Open: owner decisions (do not act without them)
 
 1. **EMA5 near-miss message.** The owner missed the 3 Nov 08:36 IST sell and saw a gap on the chart. It was not a system
@@ -105,7 +132,7 @@ teaches? If not, name the trades and a v0.2 is fair. If they do, drop it.
    Offered: (1) a Telegram near-miss message with the rule unchanged (recommended), (2) lower the filter to 0.5, (3) no
    change. Not answered yet; **the setting stays at 1**.
 2. **MySQL backup:** proposed as the next build, with a restore test. Not approved yet.
-3. **FCR Break verdict:** see D.
+3. **FCR Break:** the owner's review of the A, B and C charts (D2), and whether Claude should make the record run daily.
 4. **Office CoinDCX access:** a second key for the office's IP, or ask CoinDCX support to add it.
 5. **Waiting from earlier:** silver and crude merges and values; `TgExpe` folder reorganisation (option A); a Tailscale
    address with no port.
