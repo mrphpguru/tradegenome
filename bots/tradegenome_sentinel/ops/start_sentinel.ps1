@@ -32,6 +32,12 @@ $jobs = @(
        Args = @('-I', '-c', ('"' + "import sys, runpy; sys.path.insert(0, r'$repo'); sys.argv=['account', 'sync', '--loop']; runpy.run_module('bots.tradegenome_sentinel.account', run_name='__main__')" + '"')) }
 )
 
+# FCR Break research pages for phone and PC (`tailscale serve` on 8770 points here): only where that research worktree exists
+$fcrPages = Join-Path (Split-Path -Parent $repo) 'tg-fcr\docs\AiBot\TradeGenomeSentinel\research_fcr_2026-11-02\results'
+if (Test-Path $fcrPages) {
+    $jobs += @{ Name = 'fcr-pages'; Port = 8770; Match = 'http.server 8770'; Exe = $py; Args = @('-I', '-m', 'http.server', '8770', '--bind', '127.0.0.1', '--directory', ('"' + $fcrPages + '"')) }
+}
+
 function Log($msg) { Add-Content -Path (Join-Path $logs 'supervisor.log') -Value ("{0:u} {1}" -f (Get-Date).ToUniversalTime(), $msg) }
 
 # the viewers bind 127.0.0.1; `tailscale serve` (phone access) listens on the same port numbers on the tailnet address

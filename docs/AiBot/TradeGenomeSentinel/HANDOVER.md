@@ -43,7 +43,7 @@ office have not changed: no `SENTINEL_ARCHIVE_PRIMARY`, no archive task, no `bac
 | Branch | Head | What | Merge state |
 |---|---|---|---|
 | `main` | this commit | Live price and phone fixes (`52c1e79`), account sync date fix (`cf83dfb`) | live |
-| `exp/fcr-break` | `d5dbe90` | **New.** Docs 52, 53, 54: 0.1, frozen 0.2-A, 0.2-B, 0.2-C; backtest, studies, paper record, replay charts | research only, never merged |
+| `exp/fcr-break` | `e5f64da` | **New.** Docs 52, 53, 54: 0.1, frozen 0.2-A, 0.2-B, 0.2-C; backtest, studies, paper record, replay charts | research only, never merged |
 | `exp/four-green-break` | `e63f3b5` | Unchanged. Dropped by the owner on 2 Nov | research only |
 | `feat/crude` | `33ce13f` | Unchanged | **not merged**: owner go needed |
 | `feat/silver` | `f8e50f4` | Unchanged | **not merged**: owner go needed |
@@ -107,15 +107,19 @@ Searching after 0.1's result, over more than 200 ideas on all stored gold data, 
 - **Forward record:** days from 2 Nov on, each version judged at its 30th finished trade: net R above 0 after fees with 0.25
   slippage per fill. The pass line is Claude's proposal; the owner may change it before the first read. As of 2 Nov's candles: 1
   trade, a buy, stopped, about −1.1R in all three. Do not read anything into that.
-- **It does not run by itself.** Run it by hand (`--history` first checks it still matches the frozen figures). It reads MySQL, so
-  a day appears after the daily archive has loaded it:
+- **It runs by itself on home.** After the 06:00 archive, `archive\run_archive.cmd` runs the branch's `forward_daily.py`. It scores the
+  three versions, writes `storage/bot-sentinel/fcr_paper/` (backed up as usual), builds `forward.html` and sends one Telegram message
+  per new day of candles, also when there was no trade. Failure or stale candles send a message too. Log:
+  `storage\bot-sentinel\logs\fcr_paper.log`. **The office sends nothing:** the job stops on a machine that is not the primary.
+  To read the record at the office, pull and run this; it prints and sends nothing, and `--history` checks the frozen figures:
   ```powershell
   git fetch origin; git -C ..\tg-fcr pull --ff-only     # or add the worktree as in A3
   $env:TG_REPO = "<office repo>"
-  <venv python> -I ..\tg-fcr\docs\AiBot\TradeGenomeSentinel\research_fcr_2026-11-02\scripts\forward.py
+  <venv python> -I ..\tg-fcr\docs\AiBot\TradeGenomeSentinel\research_fcr_2026-11-02\scripts\forward_daily.py --dry
   ```
+  The office's MySQL only knows what its last sync loaded, so home's Telegram message and `fcr_paper/forward.json` are the record.
 - **Charts** to open in Chrome from that `results` folder: `chart_A.html`, `chart_B.html`, `chart_C.html`, `chart_B_room.html` (an idea, not
-  frozen). On home they are also served to the tailnet on port 8770 by a plain web server that does not survive a reboot.
+  frozen). On home they are served to the tailnet on port 8770 (`forward.html` is the paper record); the supervisor keeps that server up (`fcr-pages`). `tailscale serve` for 8770 is set on home only.
 
 ### E · Open: owner decisions (do not act without them)
 
@@ -132,7 +136,7 @@ Searching after 0.1's result, over more than 200 ideas on all stored gold data, 
    Offered: (1) a Telegram near-miss message with the rule unchanged (recommended), (2) lower the filter to 0.5, (3) no
    change. Not answered yet; **the setting stays at 1**.
 2. **MySQL backup:** proposed as the next build, with a restore test. Not approved yet.
-3. **FCR Break:** the owner's review of the A, B and C charts (D2), and whether Claude should make the record run daily.
+3. **FCR Break:** the owner's review of the A, B and C charts (D2).
 4. **Office CoinDCX access:** a second key for the office's IP, or ask CoinDCX support to add it.
 5. **Waiting from earlier:** silver and crude merges and values; `TgExpe` folder reorganisation (option A); a Tailscale
    address with no port.

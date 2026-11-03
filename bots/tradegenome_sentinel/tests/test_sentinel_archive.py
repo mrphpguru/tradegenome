@@ -119,3 +119,12 @@ def test_every_market_has_its_own_pair_folder_and_prefix_and_the_daily_task_runs
     assert len({m.root for m in ms}) == len({m.prefix for m in ms}) == len({m.pair for m in ms}) == 4
     cmd = (Path(daily.__file__).parent / "run_archive.cmd").read_text(encoding="utf-8")
     assert "sys.argv=['archive', " + ", ".join(f"'{k}'" for k in daily.MARKETS) + "]" in cmd
+
+
+def test_the_fcr_paper_record_runs_before_the_backup_and_only_where_its_worktree_exists():
+    root = Path(__file__).resolve().parents[1]
+    cmd = (root / "archive/run_archive.cmd").read_text(encoding="utf-8")
+    assert cmd.index('sys.argv=[\'archive\'') < cmd.index("forward_daily.py") < cmd.index("backup_data")
+    assert 'if exist "%FCR_DAILY%"' in cmd and "fcr_paper.log" in cmd
+    ops = (root / "ops/start_sentinel.ps1").read_text(encoding="utf-8")
+    assert "if (Test-Path $fcrPages)" in ops and "'--bind', '127.0.0.1'" in ops
