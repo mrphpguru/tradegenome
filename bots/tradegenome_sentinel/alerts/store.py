@@ -46,6 +46,9 @@ MARKETS = {
     "xau": Market("xau", "GOLD", "B-XAU_USDT", 8766, 2, native.STORAGE / "stagea_forward", ("5M",), "1.00", "2.00", LIVE_DIR),
     "natgas": Market("natgas", "NATGAS", "B-NATGAS_USDT", 8768, 3,
                      native.STORAGE / "instruments" / "natgas" / "stagea_forward", ("15M",), "0.005", "0.010"),
+    # near / level distances: gold's divided by the ATR(5M) ratio in the profile (32.4, 20.2), on the 0.01 grid
+    "xag": Market("xag", "SILVER", "B-XAG_USDT", 8772, 2, native.STORAGE / "instruments" / "xag" / "stagea_forward", ("15M",), "0.03", "0.06"),
+    "cl": Market("cl", "CRUDE", "B-CL_USDT", 8774, 2, native.STORAGE / "instruments" / "cl" / "stagea_forward", ("15M",), "0.05", "0.10"),
 }
 _lock = threading.Lock()
 

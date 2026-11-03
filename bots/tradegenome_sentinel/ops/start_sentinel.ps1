@@ -19,11 +19,17 @@ $jobs = @(
     # only gold's viewer needs MySQL to start (natural gas computes its facts in memory)
     @{ Name = 'viewer-xau';     Port = 8766; NeedsDb = $true; Match = "'--port', '8766']"; Exe = $py;     Args = @('-I', '-c', ('"' + ($viewer -f "['lq-0.5', '--port', '8766']") + '"')) },
     @{ Name = 'viewer-natgas';  Port = 8768; Match = "'--port', '8768', '--instrument'"; Exe = $py;     Args = @('-I', '-c', ('"' + ($viewer -f "['lq-0.5', '--port', '8768', '--instrument', 'natgas']") + '"')) },
+    @{ Name = 'viewer-xag';     Port = 8772; Match = "'--port', '8772', '--instrument'"; Exe = $py;     Args = @('-I', '-c', ('"' + ($viewer -f "['lq-0.5', '--port', '8772', '--instrument', 'xag']") + '"')) },
+    @{ Name = 'viewer-cl';      Port = 8774; Match = "'--port', '8774', '--instrument'"; Exe = $py;     Args = @('-I', '-c', ('"' + ($viewer -f "['lq-0.5', '--port', '8774', '--instrument', 'cl']") + '"')) },
     @{ Name = 'tracker-xau';    Needs = 8766; Match = 'stagea_forward.mjs http://127.0.0.1:8766'; Exe = 'node';
        Args = @('bots/tradegenome_sentinel/research/stagea_forward.mjs', 'http://127.0.0.1:8766', '60') },
-    # both trackers share one headless Chrome (default STAGEA_CDP_PORT 9341), one tab each
+    # the trackers share one headless Chrome (default STAGEA_CDP_PORT 9341), one tab each
     @{ Name = 'tracker-natgas'; Needs = 8768; Match = 'stagea_forward.mjs http://127.0.0.1:8768'; Exe = 'node';
        Args = @('bots/tradegenome_sentinel/research/stagea_forward.mjs', 'http://127.0.0.1:8768', '60', 'storage/bot-sentinel/instruments/natgas/stagea_forward') }
+    @{ Name = 'tracker-xag'; Needs = 8772; Match = 'stagea_forward.mjs http://127.0.0.1:8772'; Exe = 'node';
+       Args = @('bots/tradegenome_sentinel/research/stagea_forward.mjs', 'http://127.0.0.1:8772', '60', 'storage/bot-sentinel/instruments/xag/stagea_forward') }
+    @{ Name = 'tracker-cl'; Needs = 8774; Match = 'stagea_forward.mjs http://127.0.0.1:8774'; Exe = 'node';
+       Args = @('bots/tradegenome_sentinel/research/stagea_forward.mjs', 'http://127.0.0.1:8774', '60', 'storage/bot-sentinel/instruments/cl/stagea_forward') }
     # alerts (34_ALERTS.md): setups, price and zone alerts for both markets → Windows notification + Telegram
     @{ Name = 'alerts'; Match = "run_module('bots.tradegenome_sentinel.alerts'"; Exe = $py;
        Args = @('-I', '-c', ('"' + "import sys, runpy; sys.path.insert(0, r'$repo'); sys.argv=['alerts']; runpy.run_module('bots.tradegenome_sentinel.alerts', run_name='__main__')" + '"')) }
@@ -82,7 +88,9 @@ function Running($job) {
 # a Windows message; feed_health.json holds the latest check for both markets.
 $staleMinutes = 5
 $feeds = @{ 8766 = @{ Name = 'gold'; Key = 'xau'; Stale = $false; Session = $true; LastAnswer = Get-Date }
-            8768 = @{ Name = 'natural gas'; Key = 'natgas'; Stale = $false; Session = $true; LastAnswer = Get-Date } }
+            8768 = @{ Name = 'natural gas'; Key = 'natgas'; Stale = $false; Session = $true; LastAnswer = Get-Date }
+            8772 = @{ Name = 'silver'; Key = 'xag'; Stale = $false; Session = $true; LastAnswer = Get-Date }
+            8774 = @{ Name = 'crude'; Key = 'cl'; Stale = $false; Session = $true; LastAnswer = Get-Date } }
 
 # A health alert goes out like every alert (alerts notify: Windows notification + Telegram, listed on the page); if
 # that fails, the plain Windows message box.

@@ -1,6 +1,8 @@
 # 46 · Engine map — which structure engine drives what (Sentinel markets and the experiment)
 
-Status as of **2026-10-30**. Keep this file current whenever an engine is switched anywhere: it is the one place that
+Status as of **2026-11-03**: **gold, natural gas, silver and crude all run struct-0.1 live on main** (owner: all four
+behave the same, ports 8766, 8768, 8772, 8774). The silver column below describes `feat/silver` / `feat/crude` only:
+naming-0.1 is not on main. Keep this file current whenever an engine is switched anywhere: it is the one place that
 answers "which engine is this on?". Each page also says it: the **Bias · multi-timeframe** panel ends with an
 **Engine:** line (main `d311e9f`).
 

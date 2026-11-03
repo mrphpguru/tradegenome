@@ -83,8 +83,8 @@ def test_natural_gas_is_approved_with_its_own_data_identity_and_periods():
 
 
 def test_profiles_are_looked_up_by_key_and_unknown_markets_are_refused():
-    assert ip.get() is GOLD and set(ip.PROFILES) == {"xau", "natgas"}
-    with pytest.raises(KeyError, match="unknown instrument 'silver'; known: natgas, xau"):
+    assert ip.get() is GOLD and set(ip.PROFILES) == {"xau", "natgas", "xag", "cl"}
+    with pytest.raises(KeyError, match="unknown instrument 'silver'; known: cl, natgas, xag, xau"):
         ip.get("silver")
     assert GAS.to_json()["status"] == "approved" and GOLD.to_json()["tick"] == "0.01"
 
@@ -165,3 +165,28 @@ def test_natural_gas_zone_fills_use_its_tick_and_the_frozen_module_value_is_rest
         assert bar.low <= bottom - GAS.units.tick if f.side == "bull" else bar.high >= top + GAS.units.tick
     n_fills = lambda fs: sum(e.kind == "fill" for f in fs for e in f.events)
     assert n_fills(zones_ng) > n_fills(zf.zone_facts(gas_series))  # gold's 0.01 needs 10 gas ticks through
+
+
+@pytest.mark.parametrize("key", sorted(ip.PROFILES))  # a new market fails here until it is wired like the others
+def test_every_market_is_wired_the_same(key):
+    import json
+    from pathlib import Path
+
+    from bots.tradegenome_sentinel.account import __main__ as account
+    from bots.tradegenome_sentinel.alerts import store
+    from bots.tradegenome_sentinel.archive import daily
+    from bots.tradegenome_sentinel.viewer import journal
+
+    pkg = Path(__file__).resolve().parents[1]
+    p, m = ip.get(key), store.MARKETS[key]
+    assert m.pair == p.feed_pair == account.PAIRS[key]
+    assert p.feed_pair in {x.pair for x in daily.MARKETS.values()}  # daily archive and MySQL
+    assert journal.SYMBOLS[key][0] == p.feed_pair.removeprefix("B-").replace("_", "")
+    assert key in account.STRATEGY_NAMES
+    assert next(x for x in json.loads((pkg / "strategies/registry.json").read_text(encoding="utf-8"))["markets"] if x["key"] == key)["state"] == "connected"
+    start = (pkg / "ops/start_sentinel.ps1").read_text(encoding="utf-8")
+    assert f"'--port', '{m.port}'" in start  # viewer
+    assert f"stagea_forward.mjs http://127.0.0.1:{m.port}" in start  # Stage A tracker
+    assert f"{m.port} = @{{ Name = " in start and f"Key = '{key}'" in start  # feed watch
+    assert str(m.port) in (pkg / "ops/stop_sentinel.ps1").read_text(encoding="utf-8")
+    assert p.forward_from or key == ip.DEFAULT  # the live recording's start

@@ -26,7 +26,7 @@ from bots.tradegenome_sentinel.instrument.spec import InstrumentSpec
 
 UTC = timezone.utc
 VERSION = "profiles-0.1"
-ACCEPTED, APPROVED = "accepted", "approved"
+ACCEPTED, APPROVED, PROPOSED = "accepted", "approved", "proposed"
 IST = timezone(timedelta(hours=5, minutes=30))
 
 
@@ -176,7 +176,92 @@ def _natgas() -> Profile:
     )
 
 
-PROFILES = {p.key: p for p in (_gold(), _natgas())}
+def _silver() -> Profile:
+    tick = Decimal("0.01")
+    root = "storage/bot-sentinel/instruments/xag"
+    return Profile(
+        key="xag", name="Silver (CoinDCX XAG-USDT perpetual)", status=PROPOSED,
+        spec=InstrumentSpec(instrument_id="coindcx:B-XAG_USDT", venue="coindcx", symbol="B-XAG_USDT", quote_ccy="USDT",
+                            tick_size=tick, price_scale=6, contract_multiplier=None, multiplier_verified=False,
+                            spec_version="coindcx-xag-1"),
+        feed_pair="B-XAG_USDT", display_decimals=2, fee_rate=Decimal("0.000118"), fee_confirmed=False,
+        risk_policy=RiskPolicy(version="xag-proposed-1", min_room=Decimal("0.31"), min_rr=Decimal("1.5"),
+                               stop_sanity_atr=("15M", Decimal("0.25")), max_entries_per_day=4,
+                               daily_stop_r=Decimal("-3"), max_hold=timedelta(hours=3)),
+        calendar="cme-globex (data/sessions, lq-0.x definitions) — COMEX silver keeps gold's hours; holidays as gold",
+        history_start=datetime(2026, 1, 19, 14, 22, tzinfo=UTC),  # the first CoinDCX 1M row (gate 2026-10-30)
+        # proposed (owner to decide), as gold: a month of warm-up, development to the end of July, August onward sealed
+        periods={"warm-up": (datetime(2026, 1, 19, 14, 22, tzinfo=UTC), datetime(2026, 2, 19, tzinfo=IST)),
+                 "development": (datetime(2026, 2, 19, tzinfo=IST), datetime(2026, 8, 1, tzinfo=IST)),
+                 "sealed": (datetime(2026, 8, 1, tzinfo=IST), None)},
+        # gold's values / 32.4 (median ATR(5M) XAU / XAG, CoinDCX 1 Apr - 20 Oct 2026), on the 0.01 grid, one tick minimum
+        units=UnitParams(tick=tick, ez_stop_buffer=Decimal("0.02"), pool_floor=Decimal("0.01"),
+                         slippage_rows=(Decimal("0.00"), Decimal("0.01"), Decimal("0.02"), Decimal("0.03")),
+                         primary_slippage=Decimal("0.01"), zsu_slippage=Decimal("0.01"), zsu_buffer_min=Decimal("0.01"),
+                         sr_stop_buffer_floor=Decimal("0.01"), sr_poi_tolerance_floor=Decimal("0.01"),
+                         parity_material=Decimal("0.01")),
+        storage=Storage(native=f"{root}/native", cache_1m=f"{root}/cache/xag_usdt_1m.json", live_1m=f"{root}/live/1m",
+                        observer=f"{root}/observer", research=f"{root}/research", stagea_forward=f"{root}/stagea_forward"),
+        notes=(
+            "Measured 2026-10-30 (CoinDCX public candles, 1 Apr - 20 Oct): median price 66.0, ATR(5M) 0.101 (~10 ticks), "
+            "ATR(15M) 0.189; volatility ratio XAU/XAG 32.4 (5M), 33.1 (15M). 58,177 5M bars, as gold: printed continuously.",
+            "Fee is CoinDCX's listed 0.0118% per fill; not yet confirmed by the owner.",
+            "Slippage rows are 0 / 1 / 2 / 3 ticks (gold's rows scale to a fraction of a tick at the small end).",
+            "Live on main from 2026-11-03 (owner: all four markets behave the same): struct-0.1, as gold and natural gas. The "
+            "naming-0.1 bias of the earlier silver decision stays on feat/silver.",
+            "Data gate 2026-10-30: 408,685 rows to 30 Oct, 99.95% of open-market minutes; besides the minutes before the first "
+            "row, 4 missing minutes in 2 runs (27 May, 15 Jun); prints through weekends and the daily break as gold; 0 prices "
+            "off the 0.01 grid. So no-trade and closed-window fills stay off, as for gold.",
+        ),
+        forward_from=datetime(2026, 11, 3, 10, 38, tzinfo=UTC),  # the live recording's start, as natural gas
+    )
+
+
+def _crude() -> Profile:
+    tick = Decimal("0.01")
+    root = "storage/bot-sentinel/instruments/cl"
+    return Profile(
+        key="cl", name="Crude oil WTI (CoinDCX CL-USDT perpetual)", status=PROPOSED,
+        spec=InstrumentSpec(instrument_id="coindcx:B-CL_USDT", venue="coindcx", symbol="B-CL_USDT", quote_ccy="USDT",
+                            tick_size=tick, price_scale=6, contract_multiplier=None, multiplier_verified=False,
+                            spec_version="coindcx-cl-1"),
+        feed_pair="B-CL_USDT", display_decimals=2, fee_rate=Decimal("0.000118"), fee_confirmed=False,
+        risk_policy=RiskPolicy(version="cl-proposed-1", min_room=Decimal("0.50"), min_rr=Decimal("1.5"),
+                               stop_sanity_atr=("15M", Decimal("0.25")), max_entries_per_day=4,
+                               daily_stop_r=Decimal("-3"), max_hold=timedelta(hours=3)),
+        calendar="cme-globex (data/sessions, lq-0.x definitions) — NYMEX WTI keeps the COMEX hours; holidays to verify",
+        history_start=datetime(2026, 4, 1, 10, 30, tzinfo=UTC),  # the first CoinDCX 1M row (gate 2026-11-02)
+        # proposed (owner to decide), as natural gas: development to the end of July, August onward sealed; the first
+        # days of development double as warm-up
+        periods={"development": (datetime(2026, 4, 1, 10, 30, tzinfo=UTC), datetime(2026, 8, 1, tzinfo=IST)),
+                 "sealed": (datetime(2026, 8, 1, tzinfo=IST), None)},
+        # gold's values / 20.2 (median ATR(5M) XAU / CL, CoinDCX 1 Apr - 10 Oct 2026), on the 0.01 grid, one tick minimum
+        units=UnitParams(tick=tick, ez_stop_buffer=Decimal("0.02"), pool_floor=Decimal("0.01"),
+                         slippage_rows=(Decimal("0.00"), Decimal("0.01"), Decimal("0.02"), Decimal("0.03")),
+                         primary_slippage=Decimal("0.01"), zsu_slippage=Decimal("0.01"), zsu_buffer_min=Decimal("0.01"),
+                         sr_stop_buffer_floor=Decimal("0.01"), sr_poi_tolerance_floor=Decimal("0.01"),
+                         parity_material=Decimal("0.01")),
+        storage=Storage(native=f"{root}/native", cache_1m=f"{root}/cache/cl_usdt_1m.json", live_1m=f"{root}/live/1m",
+                        observer=f"{root}/observer", research=f"{root}/research", stagea_forward=f"{root}/stagea_forward"),
+        notes=(
+            "WTI, not Brent: CoinDCX also lists B-BZ_USDT; B-CL_USDT is the owner's 'crude oil' until they say otherwise.",
+            "Measured 2026-11-02 (CoinDCX public candles, 1 Apr - 10 Oct, the end of gold's cache): median price 90.2, "
+            "ATR(5M) 0.164 (~16 ticks), ATR(15M) 0.302; volatility ratio XAU/CL 20.2 (5M), 21.2 (15M).",
+            "Fee is CoinDCX's listed 0.0118% per fill (instrument API 2026-11-02); not yet confirmed by the owner.",
+            "Slippage rows are 0 / 1 / 2 / 3 ticks, as silver.",
+            "Live on main from 2026-11-03 (owner: all four markets behave the same): struct-0.1, as gold and natural gas.",
+            "Data gate 2026-11-02: 309,577 rows, 0 missing open-market minutes after the first row; prints through the "
+            "daily break and thin market (100%) and weekends (5 of 91,200 missing); 0 prices off the 0.01 grid. So no-trade "
+            "and closed-window fills stay off, as for gold.",
+            "No roll gaps: the largest 1M open-vs-previous-close move is 0.25 (25 ticks), at a weekend reopen.",
+            "Heavy prints inside the daily break exist (10 Sep 21:42-21:43 UTC, 6.14 in two minutes): the perpetual trades "
+            "there while the session calendar calls it closed, so such moves are not session bars.",
+        ),
+        forward_from=datetime(2026, 11, 3, 10, 39, tzinfo=UTC),  # the live recording's start, as natural gas
+    )
+
+
+PROFILES = {p.key: p for p in (_gold(), _natgas(), _silver(), _crude())}
 DEFAULT = "xau"
 
 

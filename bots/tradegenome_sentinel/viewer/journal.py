@@ -20,7 +20,7 @@ from bots.tradegenome_sentinel.store import db
 
 UTC = timezone.utc
 DEFAULT_USER_ID = 14  # carol@tradegenome.test: the owner's journal account (owner decision 2026-10-21, replacing alice)
-SYMBOLS = {"xau": ("XAUUSDT",), "natgas": ("NATGASUSDT",)}
+SYMBOLS = {"xau": ("XAUUSDT",), "natgas": ("NATGASUSDT",), "xag": ("XAGUSDT",), "cl": ("CLUSDT",)}
 EXECUTIONS = "/admin/executions"  # the portal's execution routes (routes/web.php, admin prefix)
 
 

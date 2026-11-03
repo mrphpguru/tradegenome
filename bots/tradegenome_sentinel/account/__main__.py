@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from bots.tradegenome_sentinel.account import client  # noqa: E402
 from bots.tradegenome_sentinel.data import native  # noqa: E402
 
-PAIRS = {"xau": "B-XAU_USDT", "natgas": "B-NATGAS_USDT"}
+PAIRS = {"xau": "B-XAU_USDT", "natgas": "B-NATGAS_USDT", "xag": "B-XAG_USDT", "cl": "B-CL_USDT"}
 IST = timedelta(hours=5, minutes=30)
 
 
@@ -94,7 +94,9 @@ def probe(days: int) -> int:
 
 SYNC_STATE = native.STORAGE / "logs" / "account_sync_state.json"  # gitignored; losing it only means re-sending (idempotent)
 BACKFILL_FROM = "2026-04-01"  # owner, 2026-10-24
-STRATEGY_NAMES = {"xau": "CoinDCX Gold", "natgas": "CoinDCX Natural Gas"}
+# no orders on these since 2026-03-31 (checked 2026-11-03), so a market with no trades does not rescan seven empty months every pass
+BACKFILL_FROM_MARKET = {"xag": "2026-11-03", "cl": "2026-11-03"}
+STRATEGY_NAMES = {"xau": "CoinDCX Gold", "natgas": "CoinDCX Natural Gas", "xag": "CoinDCX Silver", "cl": "CoinDCX Crude Oil"}
 LOOP_SECONDS = 15
 from bots.tradegenome_sentinel.account.lots import LOT_LEVELS, LOTS_VIEW  # noqa: E402
 
@@ -132,14 +134,13 @@ def _strategies() -> dict[str, int]:
     found = {}
     for mk, name in STRATEGY_NAMES.items():
         ids = [s["version_id"] for s in out.get("strategies") or [] if str(s.get("name", "")).startswith(name)]
-        if not ids:
-            raise client.AccountError(f"no active journal strategy named '{name} …'")
-        found[mk] = max(ids)
+        if ids:  # a market without one only keeps its own trades out of the journal (sync_once), never another market's
+            found[mk] = max(ids)
     return found
 
 
 def sync_once(state: dict, dry: bool, log=print) -> bool:
-    """One pass over both markets. Returns False when anything was refused or did not add up (nothing after that
+    """One pass over every market. Returns False when anything was refused or did not add up (nothing after that
     point is sent for that market; the next pass tries again)."""
     from bots.tradegenome_sentinel.account import lots, sync
     from bots.tradegenome_sentinel.viewer import journal
@@ -154,7 +155,7 @@ def sync_once(state: dict, dry: bool, log=print) -> bool:
     lot_views = {}
     ok = True
     for mk, pair in PAIRS.items():
-        st = state.setdefault(mk, {"anchor_ms": int(datetime.fromisoformat(BACKFILL_FROM).replace(tzinfo=UTC).timestamp() * 1000) - 1,
+        st = state.setdefault(mk, {"anchor_ms": int(datetime.fromisoformat(BACKFILL_FROM_MARKET.get(mk, BACKFILL_FROM)).replace(tzinfo=UTC).timestamp() * 1000) - 1,
                                    "sent": {}})
         since = datetime.fromtimestamp(st["anchor_ms"] / 1000, UTC)
         rows = []
@@ -184,6 +185,14 @@ def sync_once(state: dict, dry: bool, log=print) -> bool:
         if summary != st.get("summary"):  # the loop logs a market only when something changed
             log(summary)
         st["summary"] = summary
+        if mk not in versions:
+            if trades:
+                note = f"{mk}: no active journal strategy named '{STRATEGY_NAMES[mk]} …': its trades are not written"
+                if note != st.get("no_strategy"):
+                    log(note)
+                st["no_strategy"] = note
+                ok = False
+            continue
         all_sent = True
         for t in trades:
             ids = [f"{f['order_id']}:{f['kind']}" for f in t.fills]
@@ -241,7 +250,7 @@ def sync_main(argv: list[str]) -> int:
         save()
         return 0 if ok else 1
     import time
-    log(f"account sync up: every {LOOP_SECONDS} s, both markets")
+    log(f"account sync up: every {LOOP_SECONDS} s, all markets")
     last_err = None
     while True:
         try:

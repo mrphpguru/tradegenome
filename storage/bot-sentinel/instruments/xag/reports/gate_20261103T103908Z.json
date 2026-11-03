@@ -1,0 +1,131 @@
+{
+ "version": "market-data-0.1",
+ "profile": {
+  "version": "profiles-0.1",
+  "key": "xag",
+  "name": "Silver (CoinDCX XAG-USDT perpetual)",
+  "status": "proposed",
+  "instrument_id": "coindcx:B-XAG_USDT",
+  "spec_version": "coindcx-xag-1",
+  "feed_pair": "B-XAG_USDT",
+  "tick": "0.01",
+  "display_decimals": 2,
+  "fee_rate": "0.000118",
+  "fee_confirmed": false,
+  "no_trade_fill": 0,
+  "closed_fill": false,
+  "forward_from": null,
+  "risk_policy": "xag-proposed-1",
+  "calendar": "cme-globex (data/sessions, lq-0.x definitions) \u2014 COMEX silver keeps gold's hours; holidays as gold",
+  "history_start": "2026-01-19T14:22:00+00:00",
+  "periods": {
+   "warm-up": [
+    "2026-01-19T14:22:00+00:00",
+    "2026-02-19T00:00:00+05:30"
+   ],
+   "development": [
+    "2026-02-19T00:00:00+05:30",
+    "2026-08-01T00:00:00+05:30"
+   ],
+   "sealed": [
+    "2026-08-01T00:00:00+05:30",
+    null
+   ]
+  }
+ },
+ "cache": "storage/bot-sentinel/instruments/xag/cache/xag_usdt_1m.json",
+ "built_at": "2026-11-03T10:39:07.585205+00:00",
+ "rows": 414477,
+ "valid_bars": 414476,
+ "first": "2026-01-19T14:22:00+00:00",
+ "last": "2026-11-03T10:37:00+00:00",
+ "loader_issues": {
+  "unfinished_at_download": 1
+ },
+ "calendar": "lq-0.5 session calendar (data/sessions)",
+ "window": [
+  "2026-01-19T14:22:00+00:00",
+  "2026-11-03T10:38:00+00:00"
+ ],
+ "open_market_minutes": 282676,
+ "missing_open_minutes": 4,
+ "coverage_pct": 99.9986,
+ "missing_runs": 2,
+ "longest_missing_runs": [
+  {
+   "from": "2026-06-15T08:26:00+00:00",
+   "to": "2026-06-15T08:29:00+00:00",
+   "minutes": 3
+  },
+  {
+   "from": "2026-05-27T04:13:00+00:00",
+   "to": "2026-05-27T04:14:00+00:00",
+   "minutes": 1
+  }
+ ],
+ "rows_in_closed_windows": {
+  "daily_break": 9900,
+  "weekend": 120524,
+  "thin_market": 1380
+ },
+ "off_tick_grid": {
+  "count": 0,
+  "first": []
+ },
+ "largest_1m_close_moves_ticks": [
+  [
+   "300",
+   "2026-01-30T18:20:00+00:00"
+  ],
+  [
+   "297",
+   "2026-01-30T18:36:00+00:00"
+  ],
+  [
+   "295",
+   "2026-01-29T15:27:00+00:00"
+  ],
+  [
+   "265",
+   "2026-02-01T23:11:00+00:00"
+  ],
+  [
+   "234",
+   "2026-01-29T15:18:00+00:00"
+  ],
+  [
+   "227",
+   "2026-02-01T23:02:00+00:00"
+  ],
+  [
+   "226",
+   "2026-01-30T18:23:00+00:00"
+  ],
+  [
+   "223",
+   "2026-01-30T18:45:00+00:00"
+  ],
+  [
+   "218",
+   "2026-02-11T13:30:00+00:00"
+  ],
+  [
+   "214",
+   "2026-02-01T23:00:00+00:00"
+  ]
+ ],
+ "median_1m_range_ticks": "4",
+ "zero_range_share": 0.0339,
+ "flags": [
+  "4 open-market minutes missing in 2 runs"
+ ],
+ "no_trade_fill": {
+  "max_run": 0,
+  "closed_fill": false,
+  "filled_minutes": 0,
+  "open_market": 0,
+  "closed_window": 0,
+  "still_missing_open_minutes": 4,
+  "rule": "a run of at most max_run missing open-market minutes between two present open-market minutes = no trades: flat at the previous close, volume 0, synthetic; with closed_fill, also missing closed-window minutes inside a mixed 4H bucket"
+ }
+}

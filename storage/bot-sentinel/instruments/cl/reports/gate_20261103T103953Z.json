@@ -1,0 +1,114 @@
+{
+ "version": "market-data-0.1",
+ "profile": {
+  "version": "profiles-0.1",
+  "key": "cl",
+  "name": "Crude oil WTI (CoinDCX CL-USDT perpetual)",
+  "status": "proposed",
+  "instrument_id": "coindcx:B-CL_USDT",
+  "spec_version": "coindcx-cl-1",
+  "feed_pair": "B-CL_USDT",
+  "tick": "0.01",
+  "display_decimals": 2,
+  "fee_rate": "0.000118",
+  "fee_confirmed": false,
+  "no_trade_fill": 0,
+  "closed_fill": false,
+  "forward_from": null,
+  "risk_policy": "cl-proposed-1",
+  "calendar": "cme-globex (data/sessions, lq-0.x definitions) \u2014 NYMEX WTI keeps the COMEX hours; holidays to verify",
+  "history_start": "2026-04-01T10:30:00+00:00",
+  "periods": {
+   "development": [
+    "2026-04-01T10:30:00+00:00",
+    "2026-08-01T00:00:00+05:30"
+   ],
+   "sealed": [
+    "2026-08-01T00:00:00+05:30",
+    null
+   ]
+  }
+ },
+ "cache": "storage/bot-sentinel/instruments/cl/cache/cl_usdt_1m.json",
+ "built_at": "2026-11-03T10:39:52.778961+00:00",
+ "rows": 311045,
+ "valid_bars": 311044,
+ "first": "2026-04-01T10:30:00+00:00",
+ "last": "2026-11-03T10:38:00+00:00",
+ "loader_issues": {
+  "unfinished_at_download": 1
+ },
+ "calendar": "lq-0.5 session calendar (data/sessions)",
+ "window": [
+  "2026-04-01T10:30:00+00:00",
+  "2026-11-03T10:39:00+00:00"
+ ],
+ "open_market_minutes": 211089,
+ "missing_open_minutes": 0,
+ "coverage_pct": 100.0,
+ "missing_runs": 0,
+ "longest_missing_runs": [],
+ "rows_in_closed_windows": {
+  "daily_break": 7380,
+  "thin_market": 1380,
+  "weekend": 91195
+ },
+ "off_tick_grid": {
+  "count": 0,
+  "first": []
+ },
+ "largest_1m_close_moves_ticks": [
+  [
+   "337",
+   "2026-09-10T21:43:00+00:00"
+  ],
+  [
+   "296",
+   "2026-04-14T23:34:00+00:00"
+  ],
+  [
+   "277",
+   "2026-09-10T21:42:00+00:00"
+  ],
+  [
+   "277",
+   "2026-05-06T08:50:00+00:00"
+  ],
+  [
+   "265",
+   "2026-05-05T22:52:00+00:00"
+  ],
+  [
+   "257",
+   "2026-05-20T15:15:00+00:00"
+  ],
+  [
+   "249",
+   "2026-07-26T22:00:00+00:00"
+  ],
+  [
+   "246",
+   "2026-04-21T20:09:00+00:00"
+  ],
+  [
+   "2.4E+2",
+   "2026-09-10T21:41:00+00:00"
+  ],
+  [
+   "233",
+   "2026-04-07T19:45:00+00:00"
+  ]
+ ],
+ "median_1m_range_ticks": "6",
+ "zero_range_share": 0.0103,
+ "flags": [],
+ "no_trade_fill": {
+  "max_run": 0,
+  "closed_fill": false,
+  "filled_minutes": 0,
+  "open_market": 0,
+  "closed_window": 0,
+  "still_missing_open_minutes": 0,
+  "rule": "a run of at most max_run missing open-market minutes between two present open-market minutes = no trades: flat at the previous close, volume 0, synthetic; with closed_fill, also missing closed-window minutes inside a mixed 4H bucket"
+ }
+}

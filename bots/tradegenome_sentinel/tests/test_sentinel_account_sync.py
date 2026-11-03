@@ -59,3 +59,40 @@ def test_live_position_tpsl_and_date_chunks_overlap():
     # a 7-day step landing on the last day, earlier in that day: no chunk may start there (CoinDCX: "From Date not in range")
     ch = sync.date_chunks(datetime(2026, 10, 27, 8, 25, tzinfo=UTC), datetime(2026, 11, 3, 15, 55, tzinfo=UTC))
     assert ch == [("2026-10-27", "2026-11-03")]
+
+
+def test_a_market_without_a_journal_strategy_does_not_stop_the_other_markets(monkeypatch, tmp_path):
+    from types import SimpleNamespace as NS
+
+    from bots.tradegenome_sentinel.account import __main__ as am
+    from bots.tradegenome_sentinel.account import client as cl
+    from bots.tradegenome_sentinel.account import lots as lo
+    from bots.tradegenome_sentinel.viewer import journal as jn
+
+    posted = []
+
+    def ticket(method, path, body=None):
+        if method == "GET":
+            return 200, {"strategies": [{"name": "CoinDCX Gold — Discretionary", "version_id": 15}]}
+        posted.append(body["symbol"])
+        return 200, {"trade": {"id": 1, "added": 0, "status": "closed"}}
+
+    monkeypatch.setattr(jn, "ticket", ticket)
+    monkeypatch.setattr(am, "PAIRS", {"xau": "B-XAU_USDT", "xag": "B-XAG_USDT"})
+    monkeypatch.setattr(am, "STRATEGY_NAMES", {"xau": "CoinDCX Gold", "xag": "CoinDCX Silver"})
+    monkeypatch.setattr(am, "LOTS_VIEW", tmp_path / "lots.json")
+    monkeypatch.setattr(am, "LOT_LEVELS", tmp_path / "levels.json")
+    monkeypatch.setattr(cl, "positions", lambda pairs: [])
+    monkeypatch.setattr(cl, "orders", lambda: [])
+    monkeypatch.setattr(cl, "trades", lambda pair, a, b: [])
+    monkeypatch.setattr(lo, "link", lambda *a, **k: {})
+    monkeypatch.setattr(lo, "view", lambda *a, **k: {"lots": []})
+    trade = NS(key="k", fills=[], closed=True, split=False, direction="long")
+    monkeypatch.setattr(lo, "build", lambda *a, **k: ([trade], 0, None, None))
+    assert set(am._strategies()) == {"xau"}
+    lines, state = [], {}
+    assert am.sync_once(state, False, lines.append) is False
+    assert posted == ["XAUUSDT"]  # gold still written, silver is not
+    assert sum("no active journal strategy named 'CoinDCX Silver" in x for x in lines) == 1
+    am.sync_once(state, False, lines.append)
+    assert sum("no active journal strategy" in x for x in lines) == 1  # logged once, not every 15 s

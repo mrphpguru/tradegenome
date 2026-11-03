@@ -3,6 +3,7 @@ the registry / baseline files. No network, no database."""
 import json
 from datetime import UTC, datetime
 
+from bots.tradegenome_sentinel.instrument import profile as ip
 from bots.tradegenome_sentinel.strategies import tracker
 
 T = int(datetime(2026, 11, 2, 4, 0, tzinfo=UTC).timestamp() * 1000)  # Monday 09:30 IST
@@ -58,7 +59,7 @@ def test_health_levels():
 def test_registry_and_baseline_files_agree():
     reg = tracker.registry()
     keys = {m["key"] for m in reg["markets"]}
-    assert keys == {"xau", "silver", "natgas", "crude"}
+    assert keys == {"xau", "xag", "natgas", "cl"} and keys == set(ip.PROFILES)
     st = tracker.find("ema5-snapback")
     assert set(st["markets"]) <= keys and st["markets"]["xau"]["status"] == "live"
     b = tracker.baseline(st, "xau")

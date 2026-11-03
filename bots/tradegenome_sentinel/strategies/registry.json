@@ -8,10 +8,10 @@
    "note": "CoinDCX XAU-USDT · live recorder running"
   },
   {
-   "key": "silver",
+   "key": "xag",
    "label": "Silver",
-   "state": "branch",
-   "note": "built on branch feat/silver, not merged into main yet"
+   "state": "connected",
+   "note": "CoinDCX XAG-USDT"
   },
   {
    "key": "natgas",
@@ -20,10 +20,10 @@
    "note": "CoinDCX NATGAS-USDT"
   },
   {
-   "key": "crude",
+   "key": "cl",
    "label": "Crude oil",
-   "state": "planned",
-   "note": "not added to Sentinel yet"
+   "state": "connected",
+   "note": "CoinDCX CL-USDT"
   }
  ],
  "strategies": [
@@ -96,13 +96,13 @@
      "since": "2026-11-01",
      "baseline": "baselines/ema5-snapback_0.6_xau.json"
     },
-    "silver": {
+    "xag": {
      "status": "not tested"
     },
     "natgas": {
      "status": "not tested"
     },
-    "crude": {
+    "cl": {
      "status": "not tested"
     }
    },
@@ -208,13 +208,13 @@
      "since": "2026-11-02",
      "baseline": "baselines/ema-buy-15m_1.0_xau.json"
     },
-    "silver": {
+    "xag": {
      "status": "not tested"
     },
     "natgas": {
      "status": "not tested"
     },
-    "crude": {
+    "cl": {
      "status": "not tested"
     }
    },

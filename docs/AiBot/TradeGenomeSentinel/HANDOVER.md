@@ -2,6 +2,16 @@
 
 Read this first on whichever machine picks up the work. Claude's memory is per-machine and does **not** travel, so
 every binding decision is restated in §2. The canonical detail lives in the numbered docs in this folder.
+**Added 2026-11-03 evening: silver and crude are live on main, wired as natural gas (viewers 8772 and 8774, Stage A trackers,
+alerts, account sync, journal, feed watch). Same engine as gold and natural gas: struct-0.1. EMA5 and EMA buy stay gold only.
+Markers are now about a minute after the close (`a0100b41`).** On the office after `ops\sync_office.ps1`:
+
+1. Create the two journal strategies, as "CoinDCX Natural Gas — Discretionary": "CoinDCX Silver — Discretionary" and "CoinDCX Crude
+   Oil — Discretionary" (carol, user 14, version 1, timeframe intraday, markets crypto). Until then only those two markets' trades stay
+   out of the journal, and the account sync logs it once; gold and natural gas are not affected.
+2. Phone: `tailscale serve --bg --https=8772 http://127.0.0.1:8772`, the same for 8774.
+3. Memory: all four viewers with Chrome leave about 3 GB free of 16 GB at home. Check the office has room.
+
 (Earlier versions: 2026-11-02 evening office → home (silver and crude in the database, Four Green Break); 2026-11-02 home → office (live EMA strategies, power-cut recovery); 2026-10-30 office → home (new engine, silver, EMA5); 2026-10-29 evening office → home (multi-timeframe research); 2026-10-29 office → home (labeller); 2026-10-28 evening office → home; 2026-10-28 home → office; 2026-10-27 evening office → home; 2026-10-27 morning home → office; 2026-10-26 evening office → home; 2026-10-15 evening office → home; 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home; 2026-10-15 morning home → office.)
 
 ## 00000000000000000 · Home → office, 2026-11-03: live price, phone fixes, FCR Break A, B, C on paper — read first

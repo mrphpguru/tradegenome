@@ -2109,7 +2109,7 @@ function tkLastPrice() {
 }
 
 function tkDefaultStrategy() {
-  const want = (S.jn.meta.symbol || "").startsWith("XAU") ? "gold" : "natural gas";
+  const want = { XAU: "gold", NAT: "natural gas", XAG: "silver", CLU: "crude" }[(S.jn.meta.symbol || "").slice(0, 3)] || "";
   const s = S.tk.strategies.find((x) => x.name.toLowerCase().includes(want) && x.name.toLowerCase().includes("coindcx")) ||
     S.tk.strategies.find((x) => x.name.toLowerCase().includes(want)) || S.tk.strategies[0];
   return s ? s.version_id : null;
