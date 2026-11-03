@@ -110,9 +110,9 @@ Searching after 0.1's result, over more than 200 ideas on all stored gold data, 
 - **It does not run by itself.** Run it by hand (`--history` first checks it still matches the frozen figures). It reads MySQL, so
   a day appears after the daily archive has loaded it:
   ```powershell
-  git fetch origin; git -C ..	g-fcr pull --ff-only     # or add the worktree as in A3
+  git fetch origin; git -C ..\tg-fcr pull --ff-only     # or add the worktree as in A3
   $env:TG_REPO = "<office repo>"
-  <venv python> -I ..	g-fcr\docs\AiBot\TradeGenomeSentinelesearch_fcr_2026-11-02\scriptsorward.py
+  <venv python> -I ..\tg-fcr\docs\AiBot\TradeGenomeSentinel\research_fcr_2026-11-02\scripts\forward.py
   ```
 - **Charts** to open in Chrome from that `results` folder: `chart_A.html`, `chart_B.html`, `chart_C.html`, `chart_B_room.html` (an idea, not
   frozen). On home they are also served to the tailnet on port 8770 by a plain web server that does not survive a reboot.
