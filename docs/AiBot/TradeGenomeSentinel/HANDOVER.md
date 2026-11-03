@@ -1,8 +1,132 @@
-# TradeGenome Sentinel — Handover (office → home), 2026-11-02 evening
+# TradeGenome Sentinel — Handover (home → office), 2026-11-03
 
 Read this first on whichever machine picks up the work. Claude's memory is per-machine and does **not** travel, so
 every binding decision is restated in §2. The canonical detail lives in the numbered docs in this folder.
-(Earlier versions: 2026-11-02 home → office (live EMA strategies, power-cut recovery); 2026-10-30 office → home (new engine, silver, EMA5); 2026-10-29 evening office → home (multi-timeframe research); 2026-10-29 office → home (labeller); 2026-10-28 evening office → home; 2026-10-28 home → office; 2026-10-27 evening office → home; 2026-10-27 morning home → office; 2026-10-26 evening office → home; 2026-10-15 evening office → home; 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home; 2026-10-15 morning home → office.)
+(Earlier versions: 2026-11-02 evening office → home (silver and crude in the database, Four Green Break); 2026-11-02 home → office (live EMA strategies, power-cut recovery); 2026-10-30 office → home (new engine, silver, EMA5); 2026-10-29 evening office → home (multi-timeframe research); 2026-10-29 office → home (labeller); 2026-10-28 evening office → home; 2026-10-28 home → office; 2026-10-27 evening office → home; 2026-10-27 morning home → office; 2026-10-26 evening office → home; 2026-10-15 evening office → home; 2026-10-13 office → home; 2026-10-14 morning home → office; 2026-10-14 evening office → home; 2026-10-15 morning home → office.)
+
+## 00000000000000000 · Home → office, 2026-11-03: live price, phone fixes, FCR Break — read first
+
+Everything below is committed and pushed. Home stays the primary and owns the data (§00000, §000000). Rules for the
+office have not changed: no `SENTINEL_ARCHIVE_PRIMARY`, no archive task, no `backup_data.ps1`, never commit `storage/`.
+**No live orders anywhere. No strategy, rule, setting or stored candle changed.**
+
+### A · Office: pick up (in order)
+
+1. **Sync main.** This stops the stack, backs up and discards the office's `storage/` changes, pulls, installs the new
+   Python library (`websocket-client`, because `requirements.txt` changed), runs migrations and DDL, loads the archive and
+   restarts the stack. Laragon's MySQL must be running first. If you changed code at the office, commit and push it first.
+   ```powershell
+   cd <office repo>
+   powershell -NoProfile -ExecutionPolicy Bypass -File bots\tradegenome_sentinel\ops\sync_office.ps1
+   ```
+   Log: `storage\bot-sentinel\logs\sync.log`.
+2. **Check the stack and the live price.**
+   - `http://127.0.0.1:8766/api/live/status` and `:8768` both say `"state": "LIVE"`.
+   - `http://127.0.0.1:8766/api/live/ticks` says `"connected": true` within a few seconds of the first request.
+   - Open the gold page in Live. The header shows **PRICE LIVE** and the forming candle is green or red, moving with
+     CoinDCX. A viewer started before the sync would not have this.
+   - Tap the pill: **PRICE 10 S** and a grey forming candle. Tap it again to go back. Each browser remembers its choice.
+   - If `/api/live/ticks` answers with `error`, read it. If `websocket-client` is missing, install it:
+     `bots\.venv\Scripts\python.exe -m pip install -r bots\tradegenome_sentinel\requirements.txt`. The page stays on the
+     10 s feed meanwhile, and nothing else is affected.
+3. **FCR Break** (the owner's detailed review at the office):
+   ```powershell
+   git fetch origin
+   git worktree add ..\tg-fcr exp/fcr-break        # from the office repo
+   ```
+   Open `..\tg-fcr\docs\AiBot\TradeGenomeSentinel\research_fcr_2026-11-02\results\chart_all.html` in Chrome (internet
+   needed once). Click a trade, press Replay, step with →. The write-up is `README.md` in that folder; the rule is doc 52.
+   To re-run: set `TG_REPO` to the office's main checkout and run `scripts/fcr.py` with the venv python and `-I`.
+
+### B · Branches
+
+| Branch | Head | What | Merge state |
+|---|---|---|---|
+| `main` | this commit | Live price and phone fixes (`52c1e79`), account sync date fix (`cf83dfb`) | live |
+| `exp/fcr-break` | `429cf4a` | **New.** Doc 52, backtest, independent check, replay chart | research only, never merged |
+| `exp/four-green-break` | `e63f3b5` | Unchanged. Dropped by the owner on 2 Nov | research only |
+| `feat/crude` | `33ce13f` | Unchanged | **not merged**: owner go needed |
+| `feat/silver` | `f8e50f4` | Unchanged | **not merged**: owner go needed |
+| `exp/ema5-snapback` | `1025899` | Unchanged | research only |
+| `exp/structure-15m` | `546d7bc` | Unchanged | experiment |
+
+### C · What changed on main
+
+**Live price (`11_LIVE_VIEWER.md` §12).** The chart moved in steps of 10 s or more because the feed polls candles, so it
+looked frozen and disagreed with CoinDCX. The viewer now also holds CoinDCX's public trade stream (`live/ticks.py`) and the
+page reads it twice a second from `/api/live/ticks` (`viewer/static/livetick.js`).
+- **Display only:** it moves the drawn forming candle, the price line and open P&L. Trades stay in memory. Stored candles,
+  facts, strategies, alerts and trackers stay on the polled feed, which keeps running. Trackers open the page with `ticks=0`.
+- **A web page cannot connect to the stream itself:** CoinDCX answers HTTP 400 to another site's Origin (checked 2026-11-03).
+  So the price passes through the machine running the viewer, and goes with it if that machine goes down.
+- **Pill:** `PRICE LIVE`, `PRICE DELAYED` (stream or viewer not reaching the page, back on the 10 s feed by itself),
+  `PRICE 10 S` (switched off by tapping).
+
+Measured on gold over Tailscale, Chrome slowed 6×, against a separate CoinDCX connection: difference typically 0.00, worst
+0.56; a new 1M candle 1 s after the minute. The owner confirmed on the real phone that prices match. Not yet seen: a real
+CoinDCX stream outage (the drop was simulated on the page) and a real open position (P&L tested with a simulated one).
+
+**Phone.** Responses are gzipped (live view 2.37 MB to 0.35 MB). A stuck request shows DISCONNECTED after about 20 s instead
+of freezing the chart under a LIVE label. Returning to the page refreshes at once.
+
+**Account sync (`cf83dfb`).** `date_chunks` could produce a chunk starting tomorrow UTC, which CoinDCX refuses with "From
+Date not in range".
+
+**CoinDCX key: home only.** It was replaced on 2 Nov in home's `.env` and is bound to home's IP, `49.37.0.59`, so account
+sync cannot work from the office. If home's IP changes, it fails there too until the key is redone. Never copy the key.
+
+### D · FCR Break and Retest 0.1 (doc 52): no edge
+
+From one frame of a video: first-candle range, a break leaving a gap, a touch of the gap, an engulfing candle, a 3R target.
+The rule was frozen at `92a765d` before any test, with one run and no tuning.
+
+| Trades | Won | Net R | Avg R | Net at 0.40 lots | Worst losing run |
+|---:|---:|---:|---:|---:|---:|
+| 121 | 24.0 % | −29.6 | −0.244 | −$13.17 | 22 |
+
+Read R, not dollars: 13 wide-stop trades made +$79.58 and flatter the total. Before fees it is −5R, about what a random entry
+gives at 3R. January to February made +19.4R; March to October lost 49.0R. `verify.py` re-derived all 121 trades from raw
+candles with 0 problems. It tests our reading of one frame, not the author's full method, and all this gold data has been
+seen before. **Do not tune on this data and call it evidence.** Review question: do the entries look like what the video
+teaches? If not, name the trades and a v0.2 is fair. If they do, drop it.
+
+### E · Open: owner decisions (do not act without them)
+
+1. **EMA5 near-miss message.** The owner missed the 3 Nov 08:36 IST sell and saw a gap on the chart. It was not a system
+   fault: the 08:21 candle's low was 3956.41, only 0.53 above EMA 3955.88, and rule 0.6 needs more than 1, so nothing armed.
+   With `min_gap` 0 or 0.5 it enters at 3952.35, stop 3960.19, target at 08:53, +7.05 pts after fees.
+
+   | `min_gap` | Last 7 days | Last 21 days |
+   |---:|---:|---:|
+   | **1 (live)** | 14 trades, −11.76 pts | 38 trades, +52.03 pts |
+   | 0.5 | 24 trades, −8.10 pts | 61 trades, +6.69 pts |
+   | 0 | 33 trades, +6.34 pts | 98 trades, +20.59 pts |
+
+   Offered: (1) a Telegram near-miss message with the rule unchanged (recommended), (2) lower the filter to 0.5, (3) no
+   change. Not answered yet; **the setting stays at 1**.
+2. **MySQL backup:** proposed as the next build, with a restore test. Not approved yet.
+3. **FCR Break verdict:** see D.
+4. **Office CoinDCX access:** a second key for the office's IP, or ask CoinDCX support to add it.
+5. **Waiting from earlier:** silver and crude merges and values; `TgExpe` folder reorganisation (option A); a Tailscale
+   address with no port.
+
+### F · Owner's own items
+
+- **Home's Desktop `key.txt` holds the CoinDCX key and secret in plain text:** delete it.
+- **Laragon auto Start All on home:** MySQL came up 11 minutes late after the 2 Nov power cut.
+- **Compare journal #229–#236 (total −1.59) with CoinDCX's history.**
+
+### G · Tests
+
+Targeted only, as usual: `test_sentinel_live_tick`, `test_sentinel_viewer_gzip`, `test_sentinel_live`, `test_sentinel_chart_nav`,
+`test_sentinel_chart_tools`, `test_sentinel_journal_view`: **83 passed**. `test_sentinel_account_sync`: 5 passed. The full suite
+was not run.
+
+### H · Left uncommitted on home, on purpose
+
+`tg-exp-hhll`: a changed `storage/bot-backtest/xau_usdt_1m.json`, cause unknown. `tg-silver`: untracked
+`storage/bot-sentinel/instruments/xag/` (41 MB), not compared with main's archive. `tg-ema5`: `__pycache__` folders. Nothing
+at the office depends on them.
 
 ## 0000000000000000 · Office → home, 2026-11-02 evening: silver and crude in the database, crude market, Four Green Break — read first
 
