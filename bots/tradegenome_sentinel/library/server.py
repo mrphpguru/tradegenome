@@ -121,7 +121,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(400, {"error": str(e)})
 
     def do_POST(self):
-        if self.headers.get("Origin") not in (None, f"http://127.0.0.1:{self.server.server_port}"):
+        origin = self.headers.get("Origin")
+        if origin is not None and urlparse(origin).netloc != self.headers.get("Host"):  # same page only: this PC or Tailscale
             return self.send(HTTPStatus.FORBIDDEN, {"error": "other origin"})
         try:
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0)) or 0) or b"{}")

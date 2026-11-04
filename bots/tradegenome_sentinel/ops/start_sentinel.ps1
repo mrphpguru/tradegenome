@@ -38,6 +38,10 @@ $jobs = @(
        Args = @('-I', '-c', ('"' + "import sys, runpy; sys.path.insert(0, r'$repo'); sys.argv=['account', 'sync', '--loop']; runpy.run_module('bots.tradegenome_sentinel.account', run_name='__main__')" + '"')) }
 )
 
+# Home page (53_HOME_PAGE.md) and strategy library: read-only pages, one address for everything on phone and PC
+$jobs += @{ Name = 'home'; Port = 8760; Match = "home import server; server.main()"; Exe = $py; Args = @('-I', '-c', ('"' + "import sys; sys.path.insert(0, r'$repo'); from bots.tradegenome_sentinel.home import server; server.main()" + '"')) }
+$jobs += @{ Name = 'library'; Port = 8795; Match = 'library\server.py'; Exe = $py; Args = @('-I', ('"' + (Join-Path $repo 'bots\tradegenome_sentinel\library\server.py') + '"'), '--port', '8795') }
+
 # FCR Break research pages for phone and PC (`tailscale serve` on 8770 points here): only where that research worktree exists
 $fcrPages = Join-Path (Split-Path -Parent $repo) 'tg-fcr\docs\AiBot\TradeGenomeSentinel\research_fcr_2026-11-02\results'
 if (Test-Path $fcrPages) {

@@ -4541,5 +4541,6 @@ async function init() {
   if (/^\d+$/.test(q.get("trade") || "")) await openTrade(+q.get("trade"));  // ?trade=<journal id>: Analyze in Sentinel
   // Live by default (owner 2026-10-27); Replay with ?mode=replay or a replay link (?date= / ?at= / ?zone=)
   else if (q.get("mode") !== "replay" && !q.get("date") && !q.get("at") && !q.get("zone")) enterLive();
+  document.querySelector(`.hdrbtn[data-drawer="drawer-${q.get("drawer")}"]`)?.click();  // ?drawer=pf|journal|alerts: links from the home page
 }
 init();

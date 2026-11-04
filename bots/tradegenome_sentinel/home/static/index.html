@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a101c">
+<title>TradeGenome Sentinel</title>
+<link rel="icon" href="/sentinel-logo.svg">
+<style>
+  :root {
+    --bg: #0a101c; --s1: #111a2c; --s2: #162238; --s3: #1c2a44; --line: #233149; --line2: #30415f;
+    --ink: #eef3fa; --ink2: #b4c1d4; --ink3: #8496ae;
+    --accent: #4c6ef5; --accent2: #93b4ff; --line-mark: #8aa2f8;
+    --good: #2fce74; --warn: #f5b301; --bad: #f4615f; --idle: #71829b;
+    --r: 14px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { scroll-behavior: smooth; scroll-padding-top: 118px; }
+  body { margin: 0; background: radial-gradient(1100px 480px at 12% -80px, #1a2850 0%, transparent 70%), var(--bg); background-repeat: no-repeat;
+    color: var(--ink); font: 14px/1.5 Inter, "Segoe UI", system-ui, -apple-system, sans-serif; font-variant-numeric: tabular-nums; }
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; border-radius: 6px; }
+
+  .top { position: sticky; top: 0; z-index: 20; background: rgba(10, 16, 28, .9); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 0 22px; }
+  .brandrow { display: flex; align-items: center; gap: 12px; padding: 12px 0 8px; }
+  .brandrow img { height: 30px; width: auto; flex: 0 1 auto; min-width: 0; }
+  .brand { font-size: 16px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
+  .brand small { display: block; font-size: 11.5px; font-weight: 500; color: var(--ink3); letter-spacing: 0; }
+  .clock { margin-left: auto; color: var(--ink2); font-weight: 600; white-space: nowrap; }
+  .clock small { color: var(--ink3); font-weight: 500; }
+  .navrow { display: flex; align-items: center; gap: 12px; padding-bottom: 10px; }
+  nav { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0; }
+  nav::-webkit-scrollbar { display: none; }
+  nav a { padding: 7px 12px; border-radius: 999px; color: var(--ink2); font-weight: 600; font-size: 13px; white-space: nowrap; }
+  nav a:hover { background: var(--s2); color: var(--ink); }
+  .search { position: relative; flex: 0 1 280px; min-width: 150px; }
+  .search input { width: 100%; height: 36px; padding: 0 12px 0 32px; border-radius: 999px; border: 1px solid var(--line); background: var(--s1); color: var(--ink); font: inherit; font-size: 13px; }
+  .search input:focus { outline: 0; border-color: var(--accent); }
+  .search svg { position: absolute; left: 11px; top: 11px; color: var(--ink3); pointer-events: none; }
+
+  main.wrap { padding-top: 22px; padding-bottom: 70px; }
+  section { margin-bottom: 38px; }
+  h2 { font-size: 18px; margin: 0; letter-spacing: -.01em; }
+  .sechead { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 14px; }
+  .sechead p { margin: 0; color: var(--ink3); font-size: 13px; }
+
+  .status { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding: 14px 18px; margin-bottom: 26px; border-radius: var(--r); background: linear-gradient(120deg, #15213a, #111a2c); border: 1px solid var(--line); }
+  .status .big { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 9px; margin-right: 8px; }
+  .sys { display: inline-flex; align-items: center; gap: 7px; color: var(--ink2); font-size: 13px; white-space: nowrap; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--idle); }
+  .dot.good { background: var(--good); box-shadow: 0 0 0 3px rgba(47, 206, 116, .16); }
+  .dot.warn { background: var(--warn); box-shadow: 0 0 0 3px rgba(245, 179, 1, .16); }
+  .dot.bad { background: var(--bad); box-shadow: 0 0 0 3px rgba(244, 97, 95, .18); }
+
+  .grid { display: grid; gap: 14px; }
+  .g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card { background: var(--s1); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; min-width: 0; }
+
+  .mk { display: flex; flex-direction: column; gap: 10px; }
+  .mkhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .mkname { font-weight: 700; font-size: 15px; }
+  .mkstate { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--ink2); white-space: nowrap; }
+  .price { font-size: 28px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; display: inline-block; padding: 0 5px; margin-left: -5px; border-radius: 6px; }
+  .price.fup { animation: fup .7s ease-out; } .price.fdn { animation: fdn .7s ease-out; }
+  @keyframes fup { from { background: rgba(47, 206, 116, .38); } to { background: transparent; } }
+  @keyframes fdn { from { background: rgba(244, 97, 95, .38); } to { background: transparent; } }
+  .heard { display: block; font-size: 11.5px; color: var(--ink3); min-height: 17px; }
+  .chg { font-size: 13px; color: var(--ink2); min-height: 20px; }
+  .chg i { font-style: normal; font-size: 10px; margin-right: 3px; }
+  .chg i.up { color: var(--good); } .chg i.dn { color: var(--bad); }
+  .spark { position: relative; height: 62px; touch-action: pan-y; cursor: crosshair; }
+  .spark svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .read { position: absolute; top: -2px; right: 0; font-size: 11.5px; color: var(--ink2); background: var(--s2); padding: 1px 7px; border-radius: 5px; pointer-events: none; }
+  .btnrow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .btn { display: flex; align-items: center; justify-content: center; min-height: 38px; padding: 6px 4px; border-radius: 9px; border: 1px solid var(--line); background: var(--s2); color: var(--ink2); font-weight: 600; font-size: 12.5px; text-align: center; }
+  .btn:hover { border-color: var(--line2); background: var(--s3); color: var(--ink); }
+  .btn.primary { grid-column: 1 / -1; background: var(--accent); border-color: var(--accent); color: #fff; font-size: 14px; min-height: 42px; }
+  .btn.primary:hover { background: #5c7cfa; color: #fff; }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+  .tile { display: flex; gap: 12px; align-items: flex-start; padding: 13px 14px; border-radius: 12px; background: var(--s1); border: 1px solid var(--line); }
+  .tile:hover { border-color: var(--accent); background: var(--s2); }
+  .tile .ic { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 9px; background: var(--s3); color: var(--accent2); }
+  .tile b { display: block; font-size: 14px; }
+  .tile span { display: block; font-size: 12.5px; color: var(--ink3); line-height: 1.35; margin-top: 1px; }
+
+  .alert { display: grid; grid-template-columns: 96px 168px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .alert:last-child { border-bottom: 0; }
+  a.alert:hover { background: var(--s2); }
+  .alist { padding: 0; overflow: hidden; }
+  .atime { color: var(--ink3); font-size: 12.5px; white-space: nowrap; }
+  .atag { font-size: 12px; font-weight: 600; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .atext { font-size: 13.5px; color: var(--ink); overflow-wrap: anywhere; }
+  .arrow { color: var(--ink3); }
+
+  .strat h3 { font-size: 15.5px; margin: 0; }
+  .strat .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 7px 0 9px; }
+  .tag { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line2); color: var(--ink2); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+  .strat p { margin: 0 0 12px; color: var(--ink2); font-size: 13px; }
+  .strat .verdict { padding: 8px 11px; border-left: 3px solid var(--accent); background: var(--s2); border-radius: 0 8px 8px 0; color: var(--ink); }
+  .nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .num { background: var(--s2); border-radius: 9px; padding: 8px 10px; min-width: 0; }
+  .num small { display: block; font-size: 11px; color: var(--ink3); font-weight: 600; }
+  .num b { display: block; font-size: 16px; }
+  .num span { display: block; font-size: 11.5px; color: var(--ink3); }
+
+  .exp { display: flex; flex-direction: column; }
+  .exp h3 { font-size: 15px; margin: 0; line-height: 1.3; overflow-wrap: anywhere; }
+  .exp .blurb { margin: 6px 0 10px; font-size: 13px; color: var(--ink2); }
+  .exp .meta { font-size: 12px; color: var(--ink3); margin-top: 4px; overflow-wrap: anywhere; }
+  .links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chip { display: inline-flex; align-items: center; min-height: 34px; padding: 5px 11px; border-radius: 8px; background: var(--s2); border: 1px solid var(--line); font-size: 12.5px; font-weight: 600; color: var(--ink2); overflow-wrap: anywhere; }
+  .chip:hover { border-color: var(--accent); color: var(--ink); }
+  .chip.doc { background: transparent; }
+  .chip.paper { border-color: var(--accent); color: var(--accent2); }
+  .more { background: none; border: 0; color: var(--accent2); font-weight: 600; font-size: 12.5px; cursor: pointer; padding: 6px 4px; }
+
+  .doclist { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px; }
+  .doc { display: block; padding: 10px 13px; border-radius: 10px; background: var(--s1); border: 1px solid var(--line); min-width: 0; }
+  .doc:hover { border-color: var(--accent); background: var(--s2); }
+  .doc b { display: block; font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+  .doc span { display: block; font-size: 12.5px; color: var(--ink3); overflow-wrap: anywhere; }
+  details.all { margin-top: 12px; }
+  details.all summary { cursor: pointer; color: var(--accent2); font-weight: 600; font-size: 13px; padding: 8px 2px; }
+  details.all .doclist { margin-top: 8px; }
+
+  .phone { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 16px; }
+  .phone b { display: block; }
+  .phone code { color: var(--ink2); font: 13px Consolas, monospace; overflow-wrap: anywhere; }
+  .phone button { margin-left: auto; min-height: 38px; padding: 6px 16px; border-radius: 9px; border: 1px solid var(--line2); background: var(--s2); font-weight: 600; cursor: pointer; }
+  .phone button:hover { background: var(--s3); }
+  .none { color: var(--ink3); padding: 14px; }
+  .skel { color: var(--ink3); padding: 20px 2px; }
+  [hidden] { display: none !important; }
+
+  @media (max-width: 1120px) { .g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 760px) {
+    html { scroll-padding-top: 136px; }
+    .wrap { padding: 0 14px; }
+    .g4, .g2 { grid-template-columns: minmax(0, 1fr); }
+    .navrow { flex-direction: column-reverse; align-items: stretch; gap: 8px; }
+    .search { flex: none; }
+    nav { margin: 0 -14px; padding: 0 14px; }
+    nav a { padding: 8px 13px; background: var(--s1); }
+    .btn { min-height: 44px; }
+    .btn.primary { min-height: 48px; }
+    .chip { min-height: 42px; }
+    .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .tile { flex-direction: column; gap: 8px; }
+    .alert { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "tag time" "text text"; gap: 3px 10px; padding: 12px 14px; }
+    .atag { grid-area: tag; } .atime { grid-area: time; } .atext { grid-area: text; } .arrow { display: none; }
+    .status { padding: 13px 14px; gap: 8px 16px; }
+    .status .big { width: 100%; }
+    .brand small { display: none; }
+    .doclist { grid-template-columns: minmax(0, 1fr); }
+    .phone button { margin-left: 0; width: 100%; min-height: 44px; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .price.fup, .price.fdn { animation: none; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="brandrow">
+    <img src="/sentinel-logo.svg" alt="TradeGenome Sentinel">
+    <div class="brand"><small>Everything in one place. Read-only, never places an order.</small></div>
+    <div class="clock"><span id="clock">--:--</span> <small>IST</small></div>
+  </div>
+  <div class="navrow">
+    <nav aria-label="Sections">
+      <a href="#markets">Markets</a><a href="#tools">Quick links</a><a href="#alerts">Latest alerts</a><a href="#strategies">Strategies</a><a href="#experiments">Experiments</a><a href="#docs">Docs</a>
+    </nav>
+    <label class="search"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Find a page, experiment or doc" aria-label="Find a page, experiment or doc"></label>
+  </div>
+</div></header>
+
+<main class="wrap">
+  <div class="status" id="status"><div class="big"><span class="dot"></span>Checking…</div></div>
+
+  <section id="markets" data-sec>
+    <div class="sechead"><h2>Markets</h2><p>Open any market's live chart, replay, strategies, trades or alerts.</p></div>
+    <div class="grid g4" id="mk"><div class="skel">Loading…</div></div>
+  </section>
+
+  <section id="tools" data-sec>
+    <div class="sechead"><h2>Quick links</h2><p>The pages you use most.</p></div>
+    <div class="tiles" id="tl"></div>
+  </section>
+
+  <section id="alerts" data-sec>
+    <div class="sechead"><h2>Latest alerts</h2><p>Across all markets. Tap one to open its candle on the chart.</p></div>
+    <div class="card alist" id="al"><div class="none">Loading…</div></div>
+  </section>
+
+  <section id="strategies" data-sec>
+    <div class="sechead"><h2>Strategies</h2><p>Backtest result against the live paper test. Tap for rules, health and every trade.</p></div>
+    <div class="grid g2" id="st"><div class="skel">Loading…</div></div>
+  </section>
+
+  <section id="experiments" data-sec>
+    <div class="sechead"><h2>Experiments</h2><p>Research only, newest first. New experiments appear here by themselves.</p></div>
+    <div class="grid g2" id="ex"><div class="skel">Loading…</div></div>
+  </section>
+
+  <section id="docs" data-sec>
+    <div class="sechead"><h2>Docs</h2><p>Written to be read on a phone too.</p></div>
+    <div class="doclist" id="dk"></div>
+    <details class="all" id="dallw"><summary id="dalls">All docs</summary><div class="doclist" id="da"></div></details>
+  </section>
+
+  <section id="phonebox" hidden>
+    <div class="card phone"><div><b>Open this page on your phone</b><code id="phoneurl"></code></div><button type="button" id="copy">Copy link</button></div>
+  </section>
+  <div class="none" id="nofind" hidden>Nothing matches that search.</div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const isLocal = ["127.0.0.1", "localhost"].includes(location.hostname);
+// One page for both machines: every link keeps the address this page was opened on, so it works on the PC and over Tailscale.
+const at = (port, path = "/") => `${location.protocol}//${location.hostname}:${port}${path}`;
+const rehost = (url) => { try { const u = new URL(url); return at(u.port, u.pathname + u.search + u.hash); } catch { return null; } };
+const IST = { timeZone: "Asia/Kolkata" };
+const hm = (ms) => new Date(ms).toLocaleTimeString("en-GB", { ...IST, hour: "2-digit", minute: "2-digit" });
+const dayKey = (d) => d.toLocaleDateString("en-GB", IST);
+const when = (iso) => { const d = new Date(iso); return dayKey(d) === dayKey(new Date()) ? hm(d) : d.toLocaleDateString("en-GB", { ...IST, day: "numeric", month: "short" }) + " " + hm(d); };
+const sign = (n, dp = 2) => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(dp);
+const KIND = { ema5: "EMA5", ema5_near: "EMA5 near miss", emabuy: "EMA buy", level: "Key level", health: "System", price: "Price", zone: "Zone", setup: "Setup", position: "Position" };
+const ICON = {
+  list: '<path d="M4 6h16M4 12h16M4 18h10"/>', pos: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>', chart: '<path d="M4 20V4M4 20h16"/><path d="m8 15 4-5 3 3 5-7"/>',
+  lib: '<path d="M5 4h4v16H5zM11 4h4v16h-4z"/><path d="m17 5 3 .8-3.6 14-3-.8"/>', flask: '<path d="M9 3h6M10 3v6l-5 10a1.5 1.5 0 0 0 1.3 2h11.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/><path d="M7.5 15h9"/>', app: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/>',
+};
+const svg = (name) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name]}</svg>`;
+
+function marketState(m) {
+  if (m.state === "DOWN") return ["bad", "Not running"];
+  if (m.state === "STARTING") return ["warn", "Starting"];
+  if (m.session === false) return ["idle", "Market closed"];
+  if (!m.fresh) return ["warn", "Feed late"];
+  return ["good", m.building ? "Live · levels loading" : "Live"];
+}
+
+function sparkSvg(points) {
+  const ys = points.map((p) => p[1]), lo = Math.min(...ys), hi = Math.max(...ys), span = hi - lo || 1;
+  const X = (i) => (i / Math.max(points.length - 1, 1)) * 100, Y = (v) => 3 + (1 - (v - lo) / span) * 54;
+  const line = points.map((p, i) => `${X(i).toFixed(2)},${Y(p[1]).toFixed(2)}`).join(" ");
+  const last = points[points.length - 1];
+  return `<svg viewBox="0 0 100 60" preserveAspectRatio="none" role="img" aria-label="Price, last three hours">` +
+    `<polygon points="0,60 ${line} 100,60" fill="#8aa2f8" opacity=".09"/>` +
+    `<polyline points="${line}" fill="none" stroke="var(--line-mark)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>` +
+    `<line class="cross" x1="0" x2="0" y1="0" y2="60" stroke="var(--ink3)" stroke-width="1" vector-effect="non-scaling-stroke" visibility="hidden"/></svg>` +
+    `<div class="read" data-default="3 hours">3 hours</div>` +
+    `<span style="position:absolute;right:-1px;top:${(Y(last[1]) / 60 * 100).toFixed(1)}%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:var(--line-mark);box-shadow:0 0 0 2px var(--s1)"></span>`;
+}
+
+function wireSpark(el, points, dp) {
+  const read = el.querySelector(".read"), cross = el.querySelector(".cross");
+  const show = (e) => {
+    const r = el.getBoundingClientRect(), f = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    const p = points[Math.round(f * (points.length - 1))];
+    cross.setAttribute("x1", f * 100); cross.setAttribute("x2", f * 100); cross.setAttribute("visibility", "visible");
+    read.textContent = `${hm(p[0])} · ${p[1].toFixed(dp)}`;
+  };
+  const hide = () => { cross.setAttribute("visibility", "hidden"); read.textContent = read.dataset.default; };
+  el.onpointermove = show; el.onpointerdown = show; el.onpointerleave = hide; el.onpointerup = (e) => { if (e.pointerType !== "mouse") hide(); };
+}
+
+function renderMarkets(ms) {
+  $("mk").innerHTML = ms.map((m) => {
+    const [cls, label] = marketState(m);
+    const up = m.change > 0, dn = m.change < 0;
+    const chg = m.change == null ? "" : `<i class="${up ? "up" : dn ? "dn" : ""}" aria-hidden="true">${up ? "▲" : dn ? "▼" : "•"}</i>${sign(m.change, Math.min(m.dp, 3))} (${sign(m.change_pct)}%) <span style="color:var(--ink3)">since 05:30</span>`;
+    const p = m.port;
+    return `<article class="card mk" data-search="${esc(m.name + " " + m.label + " " + m.pair)} market chart live replay">
+      <div class="mkhead"><span class="mkname">${esc(m.name)}</span><span class="mkstate"><span class="dot ${cls}"></span>${label}</span></div>
+      <div><div class="price" data-p="${esc(m.key)}">${m.price == null ? "—" : Number(m.price).toFixed(m.dp)}</div><div class="chg" data-c="${esc(m.key)}">${chg}</div><span class="heard" data-h="${esc(m.key)}"></span></div>
+      <div class="spark" data-k="${esc(m.key)}">${m.spark && m.spark.length > 1 ? sparkSvg(m.spark) : ""}</div>
+      <div class="btnrow">
+        <a class="btn primary" href="${at(p, "/?mode=live")}">Open live chart</a>
+        <a class="btn" href="${at(p, "/?mode=replay")}">Replay</a>
+        <a class="btn" href="${at(p, "/strategies")}">Strategies</a>
+        <a class="btn" href="${at(p, "/?mode=live&drawer=journal")}">Trades</a>
+        <a class="btn" href="${at(p, "/?mode=live&drawer=alerts")}">Alerts</a>
+      </div></article>`;
+  }).join("") || '<div class="none">No market is answering yet.</div>';
+  ms.forEach((m) => { const el = document.querySelector(`.spark[data-k="${m.key}"]`); if (el && m.spark && m.spark.length > 1) wireSpark(el, m.spark, m.dp); });
+}
+
+function renderStatus(d) {
+  const ms = d.markets || [], sys = d.system || {};
+  const open = ms.filter((m) => m.state !== "DOWN" && m.state !== "STARTING" && (m.fresh || m.session === false));
+  const issues = [];
+  ms.forEach((m) => { const c = marketState(m)[0]; if (c === "bad" || c === "warn") issues.push(`${m.name}: ${marketState(m)[1].toLowerCase()}`); });
+  if (sys.mysql === false) issues.push("MySQL is off (open Laragon, press Start All)");
+  if (sys.alerts_age != null && sys.alerts_age > 10) issues.push("alerts look stopped");
+  const ok = !issues.length && ms.length;
+  const row = (cls, label) => `<span class="sys"><span class="dot ${cls}"></span>${label}</span>`;
+  $("status").innerHTML = `<div class="big"><span class="dot ${ok ? "good" : issues.length ? "warn" : ""}"></span>${ok ? "Everything is running" : esc(issues.join(" · ") || "Checking…")}</div>` +
+    row(open.length === ms.length && ms.length ? "good" : "warn", `Feeds ${open.length} of ${ms.length}`) +
+    row(sys.mysql ? "good" : "bad", sys.mysql ? "MySQL" : "MySQL off") +
+    row(sys.alerts_age != null && sys.alerts_age <= 10 ? "good" : "warn", "Alerts") +
+    row(sys.sync_age != null && sys.sync_age <= 10 ? "good" : "warn", "Account sync");
+}
+
+let alertsOpen = false;
+const ALERTS_SHOWN = 6;
+function renderAlerts(all) {
+  const rows = alertsOpen ? all : all.slice(0, ALERTS_SHOWN);
+  $("al").innerHTML = rows.map((a) => {
+    const href = rehost(a.url), tag = `${esc(a.market)} · ${esc(KIND[a.kind] || a.kind || "")}`;
+    const inner = `<span class="atime">${esc(when(a.at))}</span><span class="atag" title="${tag}">${tag}</span><span class="atext">${esc(a.text)}</span><span class="arrow" aria-hidden="true">›</span>`;
+    return href ? `<a class="alert" href="${esc(href)}">${inner}</a>` : `<div class="alert">${inner}</div>`;
+  }).join("") + (!alertsOpen && all.length > ALERTS_SHOWN ? '<button type="button" class="more" id="almore" style="padding:12px 14px">Show more alerts</button>' : "") || '<div class="none">No alerts yet.</div>';
+  const more = $("almore");
+  if (more) more.onclick = () => { alertsOpen = true; renderAlerts(all); };
+}
+
+let firstPort = 8766, catalogKey = "";
+function renderTools(d) {
+  const p = firstPort;
+  const paper = (d.experiments || []).flatMap((e) => e.pages.filter((x) => x.path.endsWith("forward.html")).map((x) => ({ e, x })))[0];
+  const tiles = [
+    [at(p, "/?mode=live&drawer=pf"), "pos", "Positions", "All open CoinDCX positions and P&L"],
+    [at(p, "/?mode=live&drawer=journal"), "list", "Trades", "Your orders, fills and journal"],
+    [at(p, "/?mode=live&drawer=alerts"), "bell", "Alerts and settings", "Set price alerts, change what fires"],
+    [at(p, "/strategies"), "chart", "All strategies", "Backtest, paper and real side by side"],
+    [at(d.library_port || 8795, "/"), "lib", "Strategy library", "Ideas, versions, runs, your reviews"],
+  ];
+  if (paper) tiles.push([`/x/${encodeURIComponent(paper.e.id)}/${paper.x.path}`, "flask", "FCR paper test", "Daily paper record, updates after 06:00"]);
+  if (isLocal) tiles.push(["http://tradegenome.test/admin/today", "app", "Trading app", "Today cockpit (this PC only)"]);
+  $("tl").innerHTML = tiles.map(([href, ic, t, s]) => `<a class="tile" href="${esc(href)}" data-search="${esc(t + " " + s)}"><span class="ic">${svg(ic)}</span><div><b>${esc(t)}</b><span>${esc(s)}</span></div></a>`).join("");
+}
+
+function renderStrategies(rows) {
+  const stat = (label, m) => `<div class="num"><small>${label}</small>${m && m.trades ? `<b>${m.win_pct.toFixed(0)}%</b><span>${m.trades} trades · ${sign(m.net_pts, 1)} pts</span>` : `<b>—</b><span>no trades yet</span>`}</div>`;
+  const LIGHT = { ok: "good", early: "", watch: "warn", alert: "bad" };
+  $("st").innerHTML = rows.flatMap((s) => s.markets.map((m) => {
+    const h = m.health || {};
+    const lvl = h.level || h.state || h.status || "";
+    const href = at(firstPortFor(m.key), `/strategies?id=${encodeURIComponent(s.id)}&market=${m.key}`);
+    return `<a class="card strat" href="${esc(href)}" data-search="${esc(s.name + " " + m.label + " strategy " + (s.idea || ""))}">
+      <h3>${esc(s.name)}</h3>
+      <div class="tags"><span class="tag">${esc(m.label)}</span><span class="tag">Rule ${esc(s.version)}</span><span class="tag">${esc(s.timeframe)}</span>${m.since ? `<span class="tag">Live since ${esc(m.since)}</span>` : ""}${h.text ? `<span class="tag"><span class="dot ${LIGHT[lvl] ?? ""}"></span>${esc(h.text)}</span>` : ""}</div>
+      <div class="nums">${stat("Backtest", m.backtest)}${stat("Paper", m.paper)}${stat("Since live", m.live)}</div>
+      <p>${esc(s.idea)}</p><p class="verdict">${esc(s.verdict)}</p></a>`;
+  })).join("") || '<div class="none">Strategies load once the gold chart is ready.</div>';
+}
+let marketPorts = {};
+const firstPortFor = (k) => marketPorts[k] || firstPort;
+
+// Live price: real CoinDCX trades, through the viewers' relay. Display only; a closed candle is always the server's.
+const TICK_MS = 500, TICK_GONE_MS = 15000;
+let markets = {}, ticks = {}, tickNow = 0, tickBusy = false;
+
+function chgHtml(m, price) {
+  if (m.open == null || price == null) return "";
+  const c = price - +m.open, pct = c / +m.open * 100, up = c > 0, dn = c < 0;
+  return `<i class="${up ? "up" : dn ? "dn" : ""}" aria-hidden="true">${up ? "▲" : dn ? "▼" : "•"}</i>${sign(c, Math.min(m.dp, 3))} (${sign(pct)}%) <span style="color:var(--ink3)">since 05:30</span>`;
+}
+
+function agoText(ms) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return s < 60 ? `${s} s ago` : s < 3600 ? `${Math.floor(s / 60)} min ago` : "over an hour ago";
+}
+
+function drawTick(k, flash) {
+  const m = markets[k], t = ticks[k], el = document.querySelector(`[data-p="${k}"]`);
+  if (!m || !el) return;
+  const heard = document.querySelector(`[data-h="${k}"]`);
+  const usable = t && t.price != null && t.connected && tickNow - t.heard < TICK_GONE_MS;
+  if (!usable) { heard.textContent = "Price from the 1-minute feed"; return; }
+  heard.textContent = `Last trade ${agoText(tickNow - t.t)}`;
+  const price = +t.price, was = +el.dataset.v;
+  el.textContent = price.toFixed(m.dp);
+  el.dataset.v = price;
+  document.querySelector(`[data-c="${k}"]`).innerHTML = chgHtml(m, price);
+  if (flash && Number.isFinite(was) && price !== was) {
+    el.classList.remove("fup", "fdn");
+    void el.offsetWidth;  // restart the flash when two trades land close together
+    el.classList.add(price > was ? "fup" : "fdn");
+  }
+  const sp = document.querySelector(`.spark[data-k="${k}"]`);
+  if (sp && m.spark && m.spark.length > 1 && !sp.matches(":hover") && (price !== was || !flash)) {
+    const pts = [...m.spark, [t.t, price]];
+    sp.innerHTML = sparkSvg(pts);
+    wireSpark(sp, pts, m.dp);
+  }
+}
+
+async function tickPoll() {
+  if (tickBusy || document.hidden) return;
+  tickBusy = true;
+  try {
+    const d = await (await fetch("/api/ticks", { cache: "no-store", signal: AbortSignal.timeout(4000) })).json();
+    ticks = d.markets || {}; tickNow = d.now;
+    Object.keys(markets).forEach((k) => drawTick(k, true));
+  } catch { /* the 15 s page refresh reports a lost connection */ }
+  tickBusy = false;
+}
+
+const SHOW = 6;
+function renderExperiments(rows) {
+  $("ex").innerHTML = rows.map((e) => {
+    const base = `/x/${encodeURIComponent(e.id)}/`;
+    const pages = [...e.pages].sort((a, b) => (b.path.endsWith("forward.html") - a.path.endsWith("forward.html")) || (b.paper - a.paper));
+    const pageLinks = pages.map((p, i) => `<a class="chip ${p.path.endsWith("forward.html") ? "paper" : ""}" ${i >= SHOW ? 'data-extra hidden' : ""} href="${base}${p.path}" data-search="${esc(p.title)}">${esc(p.title)}</a>`).join("");
+    const docLinks = e.docs.map((p) => `<a class="chip doc" href="${base}${p.path}" data-search="${esc(p.title)}">${esc(p.title)}</a>`).join("");
+    const extra = pages.length - SHOW;
+    const date = new Date(e.updated * 1000).toLocaleDateString("en-GB", { ...IST, day: "numeric", month: "short" });
+    return `<article class="card exp" data-search="${esc(e.name + " " + e.id + " " + e.blurb + " " + e.branch + " experiment")}">
+      <h3>${esc(e.name)}</h3><div class="meta">Updated ${date} · ${esc(e.branch)}</div>
+      ${e.blurb ? `<p class="blurb">${esc(e.blurb)}</p>` : ""}
+      <div class="links">${docLinks}${pageLinks}${extra > 0 ? `<button type="button" class="more" data-more>Show ${extra} more</button>` : ""}</div></article>`;
+  }).join("") || '<div class="none">No experiments found on this machine.</div>';
+}
+
+function renderDocs(rows) {
+  const row = (d) => `<a class="doc" href="/doc/${d.path.split("/").map(encodeURIComponent).join("/")}" data-search="${esc(d.title + " " + d.path + " " + (d.note || ""))}"><b>${esc(d.title)}</b><span>${esc(d.note || d.path)}</span></a>`;
+  $("dk").innerHTML = rows.filter((d) => d.key).map(row).join("");
+  const rest = rows.filter((d) => !d.key);
+  $("da").innerHTML = rest.map(row).join("");
+  $("dalls").textContent = `All other docs (${rest.length})`;
+}
+
+function applySearch() {
+  const q = $("q").value.trim().toLowerCase();
+  const words = q.split(/\s+/).filter(Boolean);
+  let any = false;
+  document.querySelectorAll("[data-sec]").forEach((sec) => {
+    let hits = 0;
+    const items = sec.querySelectorAll("[data-search]");
+    items.forEach((el) => {
+      if (el.parentElement.closest("[data-search]")) return;
+      const inner = [...el.querySelectorAll("[data-search]")];
+      const own = words.every((w) => el.dataset.search.toLowerCase().includes(w));
+      const kid = inner.filter((c) => words.every((w) => c.dataset.search.toLowerCase().includes(w)));
+      const show = !words.length || own || kid.length > 0;
+      el.hidden = !show;
+      inner.forEach((c) => {
+        if (words.length) c.hidden = !(own || kid.includes(c));
+        else if (!("extra" in c.dataset) || !c.closest(".links")?.dataset.open) c.hidden = "extra" in c.dataset;
+      });
+      if (show) hits++;
+    });
+    if (words.length) { const d = sec.querySelector("details.all"); if (d) d.open = true; }
+    sec.hidden = words.length > 0 && hits === 0;
+    any = any || hits > 0;
+  });
+  $("nofind").hidden = !words.length || any;
+  document.querySelectorAll("[data-more]").forEach((b) => (b.hidden = words.length > 0));
+  $("phonebox").hidden = words.length > 0 || !isLocal || !$("phoneurl").textContent;
+}
+
+$("ex").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-more]");
+  if (!b) return;
+  const box = b.closest(".links");
+  box.dataset.open = "1";
+  box.querySelectorAll("[data-extra]").forEach((x) => (x.hidden = false));
+  b.remove();
+});
+$("q").addEventListener("input", applySearch);
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("phoneurl").textContent); $("copy").textContent = "Copied"; setTimeout(() => ($("copy").textContent = "Copy link"), 1500); } catch { $("copy").textContent = "Select and copy above"; }
+};
+
+function tick() { $("clock").textContent = new Date().toLocaleTimeString("en-GB", { ...IST, hour: "2-digit", minute: "2-digit", second: "2-digit" }); }
+tick(); setInterval(tick, 1000);
+
+async function load() {
+  let d;
+  try { d = await (await fetch("/api/home", { cache: "no-store" })).json(); }
+  catch { $("status").innerHTML = '<div class="big"><span class="dot bad"></span>This page has lost contact with the home machine</div>'; return; }
+  (d.markets || []).forEach((m) => { marketPorts[m.key] = m.port; });
+  if (d.markets && d.markets[0]) firstPort = d.markets[0].port;
+  renderStatus(d);
+  const hovering = document.querySelector(".spark:hover");
+  (d.markets || []).forEach((m) => { markets[m.key] = m; });
+  if (!hovering) { renderMarkets(d.markets || []); Object.keys(markets).forEach((k) => drawTick(k, false)); }
+  renderAlerts(d.alerts || []);
+  // these hold open lists and search results: redraw only when their content really changed
+  const key = JSON.stringify([d.strategies, d.experiments, d.docs, d.library_port, firstPort]);
+  if (key !== catalogKey) {
+    catalogKey = key;
+    renderTools(d); renderStrategies(d.strategies || []); renderExperiments(d.experiments || []); renderDocs(d.docs || []);
+  }
+  if (d.phone) $("phoneurl").textContent = `https://${d.phone}:${location.port || 8760}/`;
+  applySearch();
+}
+load();
+setInterval(() => { if (!document.hidden) load(); }, 15000);
+setInterval(tickPoll, TICK_MS);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+</script>
+</body>
+</html>

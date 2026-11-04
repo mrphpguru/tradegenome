@@ -2,6 +2,8 @@
 
 Read this first on whichever machine picks up the work. Claude's memory is per-machine and does **not** travel, so
 every binding decision is restated in §2. The canonical detail lives in the numbered docs in this folder.
+**Added 2026-11-03 night: home page on 8760 (53_HOME_PAGE.md): every market, strategy, experiment and doc in one place. The supervisor starts it and the library. Office, once: `tailscale serve --bg --https=8760 http://127.0.0.1:8760` and the same for 8795.**
+
 **Added 2026-11-03 evening: silver and crude are live on main, wired as natural gas (viewers 8772 and 8774, Stage A trackers,
 alerts, account sync, journal, feed watch). Same engine as gold and natural gas: struct-0.1. EMA5 and EMA buy stay gold only.
 Markers are now about a minute after the close (`a0100b41`).** On the office after `ops\sync_office.ps1`:

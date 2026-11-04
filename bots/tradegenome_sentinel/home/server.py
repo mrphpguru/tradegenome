@@ -1,0 +1,375 @@
+"""TradeGenome Sentinel home page (53_HOME_PAGE.md): one address for every market, strategy, alert, experiment and
+doc, on this machine and on the phone. Read-only: it only reads files and the viewers' status, never places an order
+and never changes a live process."""
+from __future__ import annotations
+
+import argparse
+import gzip
+import json
+import socket
+import subprocess
+import threading
+import time
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import unquote, urlparse
+from urllib.request import urlopen
+
+from bots.tradegenome_sentinel.alerts import store as alerts_store
+from bots.tradegenome_sentinel.home import catalog, mdview
+
+STATIC = Path(__file__).parent / "static"
+STORAGE = catalog.REPO / "storage" / "bot-sentinel"
+PORT = 8760
+LIBRARY_PORT = 8795
+NAMES = {"xau": "Gold", "natgas": "Natural gas", "xag": "Silver", "cl": "Crude oil"}
+TYPES = {".html": "text/html; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+         ".svg": "image/svg+xml", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+         ".json": "application/json; charset=utf-8", ".webp": "image/webp"}
+HOME_BUTTON = (b'<a href="/" title="TradeGenome home" style="position:fixed;left:12px;bottom:12px;z-index:99999;display:flex;'
+               b'align-items:center;gap:6px;padding:9px 13px;border-radius:999px;background:#2a3a5e;color:#fff;font:600 13px '
+               b'Segoe UI,system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.5)">&#8962; Home</a>')
+SPARK_MINUTES = 180
+
+
+def live_folder(m) -> Path:
+    return m.live_dir if m.live_dir else m.tracker.parent / "live" / "1m"
+
+
+def _tail_rows(path: Path, count: int) -> list[dict]:
+    try:
+        size = path.stat().st_size
+        with open(path, "rb") as f:
+            f.seek(max(0, size - (count + 2) * 260))
+            lines = f.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return []
+    rows = []
+    for line in lines[-count:]:
+        try:
+            rows.append(json.loads(line))
+        except ValueError:  # a line torn by a power cut, or the seek landing mid-line
+            continue
+    return rows
+
+
+def _first_row(path: Path) -> dict | None:
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return json.loads(f.readline())
+    except (OSError, ValueError):
+        return None
+
+
+def candles(m) -> dict:
+    """Newest price, the move since the day's first minute (05:30 IST, where the recorder's UTC day starts), and the
+    last three hours of closes for the small line on the card."""
+    files = sorted(live_folder(m).glob("*.jsonl"))[-2:]
+    if not files:
+        return {}
+    rows = _tail_rows(files[-1], SPARK_MINUTES)
+    if len(rows) < SPARK_MINUTES and len(files) > 1:
+        rows = _tail_rows(files[0], SPARK_MINUTES - len(rows)) + rows
+    if not rows:
+        return {}
+    first, last = _first_row(files[-1]), float(rows[-1]["c"])
+    base = float(first["o"]) if first else None
+    return {"price": rows[-1]["c"], "open": first["o"] if first else None,
+            "change": round(last - base, m.dp + 2) if base else None,
+            "change_pct": round((last - base) / base * 100, 2) if base else None,
+            "spark": [[r["t"], float(r["c"])] for r in rows]}
+
+
+def _get_json(port: int, path: str, timeout: float):
+    with urlopen(f"http://127.0.0.1:{port}{path}", timeout=timeout) as r:
+        return json.load(r)
+
+
+def port_open(port: int) -> bool:
+    with socket.socket() as s:
+        s.settimeout(1)
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
+def market_row(m) -> dict:
+    row = {"key": m.key, "name": NAMES.get(m.key, m.label.title()), "label": m.label, "pair": m.pair, "port": m.port, "dp": m.dp}
+    try:
+        s = _get_json(m.port, "/api/live/status", 6)
+        row.update(state=s.get("state"), fresh=bool(s.get("feed_fresh")), session=bool(s.get("session_open")),
+                   last_close=s.get("latest_completed_close"), error=s.get("last_error"), building=not s.get("facts_asof"))
+    except Exception:  # noqa: BLE001  - a viewer that is starting or stopped is what this card reports, not an error
+        row.update(state="STARTING" if port_open(m.port) else "DOWN", fresh=False, session=None, last_close=None, error=None, building=True)
+    row.update(candles(m))
+    return row
+
+
+def recent_alerts(limit: int = 14) -> list[dict]:
+    rows = []
+    for m in alerts_store.MARKETS.values():
+        for r in alerts_store.fired(m, limit=limit):
+            rows.append({"market": NAMES.get(m.key, m.label), "key": m.key, "kind": r.get("kind"), "text": r.get("text"),
+                         "at": r.get("at_utc"), "url": r.get("url")})
+    rows = [r for r in rows if r["at"]]
+    return sorted(rows, key=lambda r: r["at"], reverse=True)[:limit]
+
+
+def _measure(m: dict | None) -> dict | None:
+    return {k: m.get(k) for k in ("trades", "win_pct", "net_pts", "net_usd")} if m else None
+
+
+def strategy_cards(port: int) -> list[dict]:
+    d = _get_json(port, "/api/strategies", 25)
+    rows = []
+    for s in d.get("strategies", []):
+        cards = [c for c in d.get("cards", []) if c.get("id") == s["id"]]
+        live = [c for c in cards if c.get("status") == "live"]
+        rows.append({
+            "id": s["id"], "name": s["name"], "version": s.get("version"), "timeframe": s.get("timeframe"),
+            "idea": s.get("idea"), "verdict": s.get("verdict"),
+            "markets": [{"key": c["market"]["key"], "label": c["market"]["label"], "status": c.get("status"),
+                         "since": c.get("since"), "health": c.get("health") or {},
+                         "backtest": _measure(c.get("backtest")), "paper": _measure(c.get("paper")),
+                         "live": _measure(c.get("since_live"))} for c in (live or cards[:1])],
+            "untested": [c["market"]["label"] for c in cards if c.get("status") == "not tested"],
+        })
+    return rows
+
+
+def _age_minutes(iso: str | None) -> float | None:
+    if not iso:
+        return None
+    try:
+        return round((datetime.now(timezone.utc) - datetime.fromisoformat(iso.replace("Z", "+00:00"))).total_seconds() / 60, 1)
+    except ValueError:
+        return None
+
+
+def _read_json(p: Path):
+    try:
+        return json.loads(p.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return None
+
+
+def system_row() -> dict:
+    sync = _read_json(STORAGE / "logs" / "account_sync_state.json") or {}
+    try:
+        alerts_age = (time.time() - max((alerts_store.folder(m) / "state.json").stat().st_mtime for m in alerts_store.MARKETS.values())) / 60
+    except (OSError, ValueError):
+        alerts_age = None
+    return {"mysql": port_open(3306), "library": port_open(LIBRARY_PORT), "sync_age": _age_minutes(sync.get("last_utc")),
+            "alerts_age": round(alerts_age, 1) if alerts_age is not None else None}
+
+
+def phone_host() -> str | None:
+    exe = Path(r"C:\Program Files\Tailscale\tailscale.exe")
+    try:
+        out = subprocess.run([str(exe) if exe.exists() else "tailscale", "status", "--json"], capture_output=True, text=True,
+                             timeout=10, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+        return json.loads(out)["Self"]["DNSName"].rstrip(".")
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+        return None
+
+
+class TickBook:
+    """Latest real trade per market, read from each viewer's trade relay (live/ticks.py). Display only. The viewers are
+    only asked while someone has the page open, so an unwatched home page adds no load."""
+    ACTIVE_SECONDS = 20
+    POLL_SECONDS = 0.5
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.prices: dict[str, dict] = {}
+        self.seqs: dict[str, int] = {}
+        self.asked = 0.0
+
+    def absorb(self, key: str, d: dict, now_ms: int) -> None:
+        """One relay answer. Trades can arrive out of order, so the newest exchange time wins, not the last row."""
+        with self.lock:
+            self.seqs[key] = int(d.get("seq") or 0)
+            row = self.prices.get(key, {"price": None, "t": 0})
+            for at, price in d.get("trades") or []:
+                if at >= row["t"]:
+                    row = {"price": price, "t": at}
+            self.prices[key] = {"price": row["price"], "t": row["t"], "connected": bool(d.get("connected")), "heard": now_ms}
+
+    def view(self) -> dict:
+        self.asked = time.time()
+        with self.lock:
+            return {k: dict(v) for k, v in self.prices.items()}
+
+    def _watch(self, m) -> None:
+        while True:
+            if time.time() - self.asked > self.ACTIVE_SECONDS:
+                time.sleep(1)
+                continue
+            try:
+                self.absorb(m.key, _get_json(m.port, f"/api/live/ticks?since={self.seqs.get(m.key, 0)}", 5), int(time.time() * 1000))
+            except Exception:  # noqa: BLE001  - a viewer that is starting or busy: the page falls back to the candle price
+                with self.lock:
+                    if m.key in self.prices:
+                        self.prices[m.key]["connected"] = False
+                time.sleep(1)
+            time.sleep(self.POLL_SECONDS)
+
+    def start(self) -> None:
+        for m in alerts_store.MARKETS.values():
+            threading.Thread(target=self._watch, args=(m,), daemon=True).start()
+
+
+TICKS = TickBook()
+
+
+class State:
+    """Status is collected in the background, so the page opens at once even while a viewer is busy rebuilding."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.live: dict = {"markets": [], "alerts": [], "system": {}}
+        self.strategies: list[dict] = []
+        self.exps: dict[str, dict] = {}
+        self.doc_rows: list[dict] = []
+        self.phone: str | None = None
+        self._strategies_at = self._catalog_at = self._phone_at = 0.0
+
+    def refresh_live(self) -> None:
+        results: dict[str, dict] = {}
+
+        def one(m):
+            results[m.key] = market_row(m)
+
+        threads = [threading.Thread(target=one, args=(m,), daemon=True) for m in alerts_store.MARKETS.values()]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(10)
+        rows = [results[k] for k in alerts_store.MARKETS if k in results]
+        data = {"markets": rows, "alerts": recent_alerts(), "system": system_row(), "at": datetime.now(timezone.utc).isoformat()}
+        with self.lock:
+            self.live = data
+
+    def refresh_slow(self) -> None:
+        now = time.time()
+        if now - self._catalog_at > 60:
+            exps, docs = catalog.experiments(), catalog.docs()
+            with self.lock:
+                self.exps, self.doc_rows = exps, docs
+            self._catalog_at = now
+        if now - self._strategies_at > 60:
+            try:
+                cards = strategy_cards(next(iter(alerts_store.MARKETS.values())).port)
+                with self.lock:
+                    self.strategies = cards
+                self._strategies_at = now
+            except Exception:  # noqa: BLE001  - keep the last good list while the gold viewer is busy or starting
+                self._strategies_at = now - 45
+        if now - self._phone_at > 600:
+            self.phone = phone_host() or self.phone
+            self._phone_at = now
+
+    def loop(self) -> None:
+        while True:
+            for job in (self.refresh_slow, self.refresh_live):
+                try:
+                    job()
+                except Exception as e:  # noqa: BLE001  - the page must outlive any one bad read
+                    print("home refresh:", repr(e), flush=True)
+            time.sleep(10)
+
+    def payload(self) -> dict:
+        with self.lock:
+            exps = sorted(self.exps.values(), key=lambda e: -e["updated"])
+            return {**self.live, "strategies": self.strategies, "docs": self.doc_rows, "phone": self.phone,
+                    "library_port": LIBRARY_PORT, "experiments": [{k: v for k, v in e.items() if k != "folder"} for e in exps]}
+
+
+STATE = State()
+
+
+def inside(folder: Path, rel: str) -> Path | None:
+    """The file `rel` under `folder`, or None for anything that would step outside it."""
+    p = (folder / unquote(rel)).resolve()
+    root = folder.resolve()
+    return p if root in p.parents and p.is_file() else None
+
+
+def md_page(path: Path) -> bytes:
+    body = mdview.render(path.read_text(encoding="utf-8", errors="replace"))
+    shell = (STATIC / "doc.html").read_text(encoding="utf-8")
+    return shell.replace("{{title}}", catalog.md_title(path).replace("<", "&lt;")).replace("{{body}}", body).encode("utf-8")
+
+
+def with_home_button(page: bytes) -> bytes:
+    at = page.rfind(b"</body>")
+    return page[:at] + HOME_BUTTON + page[at:] if at >= 0 else page + HOME_BUTTON
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *args):
+        pass
+
+    def reply(self, code: int, body: bytes, ctype: str) -> None:
+        zipped = len(body) > 2048 and "gzip" in self.headers.get("Accept-Encoding", "") and not ctype.startswith(("image/png", "image/jpeg", "image/webp"))
+        if zipped:
+            body = gzip.compress(body, 5)
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        if zipped:
+            self.send_header("Content-Encoding", "gzip")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def missing(self) -> None:
+        self.reply(404, (STATIC / "missing.html").read_bytes(), TYPES[".html"])
+
+    def file(self, p: Path | None) -> None:
+        if p is None:
+            return self.missing()
+        if p.suffix == ".md":
+            return self.reply(200, with_home_button(md_page(p)), TYPES[".html"])
+        ctype = TYPES.get(p.suffix.lower())
+        if not ctype:
+            return self.missing()
+        body = p.read_bytes()
+        self.reply(200, with_home_button(body) if p.suffix == ".html" else body, ctype)
+
+    def do_GET(self):
+        path = urlparse(self.path).path
+        try:
+            if path in ("/", "/index.html"):
+                return self.reply(200, (STATIC / "index.html").read_bytes(), TYPES[".html"])
+            if path == "/sentinel-logo.svg":
+                return self.reply(200, (STATIC.parents[1] / "viewer" / "static" / "sentinel-logo.svg").read_bytes(), TYPES[".svg"])
+            if path == "/api/home":
+                return self.reply(200, json.dumps(STATE.payload(), default=str).encode("utf-8"), TYPES[".json"])
+            if path == "/api/ticks":
+                return self.reply(200, json.dumps({"now": int(time.time() * 1000), "markets": TICKS.view()}).encode("utf-8"), TYPES[".json"])
+            if path.startswith("/x/"):
+                exp, _, rel = path[3:].partition("/")
+                e = STATE.exps.get(unquote(exp))
+                return self.file(inside(e["folder"], rel) if e and rel else None)
+            if path.startswith("/doc/"):
+                return self.file(inside(catalog.AIBOT_DOCS, path[5:]))
+            return self.missing()
+        except (BrokenPipeError, ConnectionError):
+            return None
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--port", type=int, default=PORT)
+    a = ap.parse_args(argv)
+    try:  # first read before the port opens, so the first visitor sees a full page
+        STATE.refresh_slow()
+        STATE.refresh_live()
+    except Exception as e:  # noqa: BLE001
+        print("home first read:", repr(e), flush=True)
+    threading.Thread(target=STATE.loop, daemon=True).start()
+    TICKS.start()
+    print(f"TradeGenome home: http://127.0.0.1:{a.port}/", flush=True)
+    ThreadingHTTPServer(("127.0.0.1", a.port), Handler).serve_forever()

@@ -1,0 +1,129 @@
+"""Home page (53_HOME_PAGE.md): experiments are found by themselves, nothing outside a folder can be read, a doc cannot
+inject a script, and every market reaches the page without a list to edit."""
+from __future__ import annotations
+
+import time
+from pathlib import Path
+
+from bots.tradegenome_sentinel.alerts import store as alerts_store
+from bots.tradegenome_sentinel.home import catalog, mdview, server
+
+
+def _tree(root: Path, branch: str = "exp/x") -> catalog.Tree:
+    return catalog.Tree(root, branch)
+
+
+def _research(root: Path, name: str = "research_demo_2026-01-01") -> Path:
+    d = root / catalog.SENTINEL_DOCS / name
+    (d / "results").mkdir(parents=True)
+    (d / "scripts").mkdir()
+    (d / "README.md").write_text("# Demo idea\n\nFirst paragraph here.\n\n## More\n", encoding="utf-8")
+    (d / "results" / "chart.html").write_text("<html><title>Demo &amp; chart</title><body></body></html>", encoding="utf-8")
+    (d / "results" / "chart_template.html").write_text("<title>no</title>", encoding="utf-8")
+    (d / "scripts" / "page.html").write_text("<title>no</title>", encoding="utf-8")
+    return d
+
+
+def test_a_new_research_folder_is_listed_without_editing_anything(tmp_path):
+    _research(tmp_path)
+    e = catalog.experiments([_tree(tmp_path)])["research_demo_2026-01-01"]
+    assert e["name"] == "Demo idea" and e["blurb"] == "First paragraph here." and e["branch"] == "exp/x"
+    assert [p["path"] for p in e["pages"]] == ["results/chart.html"]  # never templates or scripts
+    assert e["pages"][0]["title"] == "Demo & chart"
+    assert e["docs"] == [{"title": "Read me", "path": "README.md"}]
+
+
+def test_an_experiment_in_two_worktrees_is_listed_once_from_the_newest(tmp_path):
+    import os
+    old, new = _research(tmp_path / "a"), _research(tmp_path / "b")
+    for f in old.rglob("*"):
+        if f.is_file():
+            os.utime(f, (1_000_000, 1_000_000))
+    rows = catalog.experiments([_tree(tmp_path / "a", "old"), _tree(tmp_path / "b", "new")])
+    assert len(rows) == 1 and rows["research_demo_2026-01-01"]["folder"] == new and rows["research_demo_2026-01-01"]["branch"] == "new"
+
+
+def test_nothing_outside_the_folder_can_be_read(tmp_path):
+    d = tmp_path / "exp"
+    d.mkdir()
+    (d / "page.html").write_text("ok", encoding="utf-8")
+    (tmp_path / ".env").write_text("SECRET=1", encoding="utf-8")
+    assert server.inside(d, "page.html") == (d / "page.html").resolve()
+    for bad in ("../.env", "..%2f.env", "%2e%2e/.env", str(tmp_path / ".env"), "", "."):
+        assert server.inside(d, bad) is None
+
+
+def test_only_listed_file_types_have_a_content_type():
+    for secret in (".env", ".py", ".key", ".log", ".jsonl", ".txt"):
+        assert secret not in server.TYPES
+
+
+def test_a_doc_cannot_inject_a_script():
+    out = mdview.render('# T <script>x</script>\n\n<img src=x onerror=y>\n\n[a](javascript:alert(1)) `<b>` ![i](data:text/html,x)\n\n| h |\n|---|\n| <i>c</i> |\n')
+    assert "<script" not in out and "<img src=x" not in out and "javascript:" not in out and "data:text" not in out
+    assert "&lt;script&gt;" in out and "<code>&lt;b&gt;</code>" in out and "&lt;i&gt;c" in out
+
+
+def test_markdown_shapes_the_docs_use():
+    out = mdview.render("## H\n\ntext **bold** `code`\nsame para\n\n- a\n  more\n- b\n\n1. x\n\n| a | b |\n|---|:--|\n| 1 | 2 |\n\n```\n# not a heading\n```\n\n> q\n\n---\n")
+    for piece in ("<h2>H</h2>", "<p>text <b>bold</b> <code>code</code> same para</p>", "<li>a more</li>", "<ol><li>x</li></ol>", "<th>a</th>", "<td>2</td>",
+                  "<pre><code># not a heading</code></pre>", "<blockquote>q</blockquote>", "<hr>"):
+        assert piece in out
+
+
+def test_home_button_lands_on_every_served_page():
+    assert server.HOME_BUTTON in server.with_home_button(b"<html><body>x</body></html>")
+    assert server.with_home_button(b"<p>no body tag</p>").endswith(server.HOME_BUTTON)
+
+
+def test_every_market_has_a_live_folder_and_a_name():
+    for m in alerts_store.MARKETS.values():
+        assert m.key in server.NAMES
+        assert server.live_folder(m).parts[-2:] == ("live", "1m") or m.live_dir is not None
+
+
+def test_candles_reads_price_change_and_ignores_a_torn_line(tmp_path, monkeypatch):
+    d = tmp_path / "live" / "1m"
+    d.mkdir(parents=True)
+    rows = [f'{{"t": {i * 60000}, "o": "{100 + i}", "h": "1", "l": "1", "c": "{100 + i + 1}"}}' for i in range(5)]
+    (d / "2026-01-01.jsonl").write_text("\n".join(rows) + '\n{"t": 9, "o', encoding="utf-8")
+    m = alerts_store.Market("t", "T", "B-T", 1, 2, tmp_path / "stagea_forward", ("15M",), live_dir=d)
+    out = server.candles(m)
+    assert out["price"] == "105" and out["open"] == "100" and out["change"] == 5 and out["change_pct"] == 5
+    assert [p[1] for p in out["spark"]] == [101, 102, 103, 104, 105]
+
+
+def test_home_starts_with_sentinel_and_stops_with_it():
+    ops = Path(server.__file__).resolve().parents[1] / "ops"
+    start, stop = (ops / "start_sentinel.ps1").read_text(encoding="utf-8"), (ops / "stop_sentinel.ps1").read_text(encoding="utf-8")
+    assert "Port = 8760" in start and "Port = 8795" in start
+    assert "8760" in stop and "8795" in stop
+
+
+def test_home_page_never_hard_codes_an_address():
+    page = (server.STATIC / "index.html").read_text(encoding="utf-8")
+    assert "ts.net" not in page  # links keep the address the page was opened on, so home and office both work
+    assert "127.0.0.1:" not in page
+
+
+def test_ticks_keep_the_newest_trade_even_out_of_order():
+    book = server.TickBook()
+    book.absorb("xau", {"seq": 3, "connected": True, "trades": [[100, "1.0"], [300, "3.0"], [200, "2.0"]]}, 999)
+    assert book.view()["xau"] == {"price": "3.0", "t": 300, "connected": True, "heard": 999}
+    assert book.seqs["xau"] == 3
+
+
+def test_a_quiet_answer_keeps_the_last_price_and_a_lost_stream_says_so():
+    book = server.TickBook()
+    book.absorb("xau", {"seq": 1, "connected": True, "trades": [[100, "1.0"]]}, 1)
+    book.absorb("xau", {"seq": 1, "connected": True, "trades": []}, 2)
+    assert book.view()["xau"]["price"] == "1.0" and book.view()["xau"]["heard"] == 2
+    book.absorb("xau", {"seq": 1, "connected": False, "trades": []}, 3)
+    assert book.view()["xau"]["connected"] is False
+
+
+def test_viewers_are_only_asked_while_the_page_is_open():
+    book = server.TickBook()
+    assert time.time() - book.asked > book.ACTIVE_SECONDS  # nobody has looked yet
+    book.view()
+    assert time.time() - book.asked < book.ACTIVE_SECONDS
