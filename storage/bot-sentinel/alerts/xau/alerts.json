@@ -14,7 +14,10 @@
    "stop_mode": "setup",
    "stop_buffer": "1",
    "target_mode": "risk",
-   "target_r": "1"
+   "target_r": "1",
+   "near_miss": true,
+   "near_gaps": true,
+   "near_min": "0.5"
   },
   "emabuy": {
    "on": true,
@@ -44,12 +47,12 @@
  },
  "alerts": [
   {
+   "paused": false,
    "id": "4316d906ce8a",
    "kind": "price",
    "created_utc": "2026-11-02T04:52:47+00:00",
    "repeat": false,
    "note": "",
-   "paused": false,
    "level": "3911.14",
    "direction": "above",
    "price_at_create": "3906.4"
