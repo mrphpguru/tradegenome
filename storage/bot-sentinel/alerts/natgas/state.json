@@ -5,11 +5,11 @@
  "alerts": {
   "8292cb99a4b7": {
    "armed": false,
-   "cursor_ms": 1793763600000
+   "cursor_ms": 1793838600000
   }
  },
  "trades_error": null,
- "trades_checked_utc": "2026-11-04T03:41:55+00:00",
+ "trades_checked_utc": "2026-11-05T00:31:40+00:00",
  "levels_error": null,
  "levels_sent": [],
  "trade_events": [],
