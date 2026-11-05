@@ -127,12 +127,12 @@
    "price_at_create": "3.017"
   },
   {
+   "paused": false,
    "id": "9101f82be907",
    "kind": "price",
    "created_utc": "2026-10-28T03:54:03+00:00",
    "repeat": false,
    "note": "",
-   "paused": false,
    "level": "3.066",
    "direction": "below",
    "price_at_create": "3.068"

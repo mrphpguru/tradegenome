@@ -1,0 +1,39 @@
+{
+ "built_utc": "2026-11-05T11:07:52.006585+00:00",
+ "start_day": "2026-11-06",
+ "session": "23:00-05:30",
+ "markets": {
+  "natgas": {
+   "label": "Natural gas",
+   "port": 8768,
+   "qty": 100,
+   "dp": 3,
+   "data_to": 1793836740,
+   "summary": {
+    "signals": 0,
+    "trades": 0,
+    "open": 0,
+    "won": 0,
+    "net_r": 0,
+    "usdt": 0
+   },
+   "rows": []
+  },
+  "cl": {
+   "label": "Crude",
+   "port": 8774,
+   "qty": 3,
+   "dp": 2,
+   "data_to": 1793836740,
+   "summary": {
+    "signals": 0,
+    "trades": 0,
+    "open": 0,
+    "won": 0,
+    "net_r": 0,
+    "usdt": 0
+   },
+   "rows": []
+  }
+ }
+}

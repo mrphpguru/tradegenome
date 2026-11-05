@@ -5,14 +5,28 @@
  "alerts": {
   "8292cb99a4b7": {
    "armed": false,
-   "cursor_ms": 1793838600000
+   "cursor_ms": 1793882160000
   }
  },
  "trades_error": null,
- "trades_checked_utc": "2026-11-05T00:31:40+00:00",
+ "trades_checked_utc": "2026-11-05T12:37:18+00:00",
  "levels_error": null,
- "levels_sent": [],
+ "levels_sent": [
+  "48239b41ce9cc6c4"
+ ],
  "trade_events": [],
  "trades_watch": [],
- "lot_warnings": []
+ "lot_warnings": [],
+ "ngfvg": {
+  "sent": [],
+  "started_ms": 1793869313131,
+  "score": {
+   "trades": 0,
+   "won": 0,
+   "net_r": 0
+  },
+  "last": [],
+  "newest_minute": 1793882100000,
+  "error": null
+ }
 }

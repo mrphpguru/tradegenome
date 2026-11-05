@@ -1,0 +1,127 @@
+{
+ "built_utc": "2026-11-05T07:41:23.327980+00:00",
+ "start_day": "2026-11-06",
+ "data_to": 1793836740,
+ "rules": {
+  "A": {
+   "main_session": "18:00-23:00",
+   "sessions": {
+    "05:30-13:30": {
+     "summary": {
+      "signals": 0,
+      "trades": 0,
+      "open": 0,
+      "won": 0,
+      "net_r": 0,
+      "usdt_100": 0
+     },
+     "rows": []
+    },
+    "13:30-18:00": {
+     "summary": {
+      "signals": 0,
+      "trades": 0,
+      "open": 0,
+      "won": 0,
+      "net_r": 0,
+      "usdt_100": 0
+     },
+     "rows": []
+    },
+    "18:00-23:00": {
+     "summary": {
+      "signals": 0,
+      "trades": 0,
+      "open": 0,
+      "won": 0,
+      "net_r": 0,
+      "usdt_100": 0
+     },
+     "rows": []
+    },
+    "23:00-05:30": {
+     "summary": {
+      "signals": 0,
+      "trades": 0,
+      "open": 0,
+      "won": 0,
+      "net_r": 0,
+      "usdt_100": 0
+     },
+     "rows": []
+    },
+    "All day": {
+     "summary": {
+      "signals": 0,
+      "trades": 0,
+      "open": 0,
+      "won": 0,
+      "net_r": 0,
+      "usdt_100": 0
+     },
+     "rows": []
+    }
+   }
+  },
+  "B": {
+   "main_session": "18:00-23:00",
+   "sessions": {
+    "05:30-13:30": {
+     "summary": {
+      "signals": 0,
+      "trades": 0,
+      "open": 0,
+      "won": 0,
+      "net_r": 0,
+      "usdt_100": 0
+     },
+     "rows": []
+    },
+    "13:30-18:00": {
+     "summary": {
+      "signals": 0,
+      "trades": 0,
+      "open": 0,
+      "won": 0,
+      "net_r": 0,
+      "usdt_100": 0
+     },
+     "rows": []
+    },
+    "18:00-23:00": {
+     "summary": {
+      "signals": 0,
+      "trades": 0,
+      "open": 0,
+      "won": 0,
+      "net_r": 0,
+      "usdt_100": 0
+     },
+     "rows": []
+    },
+    "23:00-05:30": {
+     "summary": {
+      "signals": 0,
+      "trades": 0,
+      "open": 0,
+      "won": 0,
+      "net_r": 0,
+      "usdt_100": 0
+     },
+     "rows": []
+    },
+    "All day": {
+     "summary": {
+      "signals": 0,
+      "trades": 0,
+      "open": 0,
+      "won": 0,
+      "net_r": 0,
+      "usdt_100": 0
+     },
+     "rows": []
+    }
+   }
+  }
+ }
+}
