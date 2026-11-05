@@ -44,6 +44,7 @@ const chart = LightweightCharts.createChart($("chart"), {
   timeScale: { timeVisible: true, secondsVisible: false, borderColor: "#1e2a40" },
   rightPriceScale: { borderColor: "#1e2a40" },
   crosshair: { mode: 0 },
+  localization: { dateFormat: "dd-MM-yyyy" },
 });
 const candles = chart.addCandlestickSeries({
   upColor: "#22c55e", downColor: "#ef4444", borderVisible: false, wickUpColor: "#22c55e", wickDownColor: "#ef4444",

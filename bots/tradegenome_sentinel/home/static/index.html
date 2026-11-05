@@ -160,6 +160,35 @@
   }
   @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .price.fup, .price.fdn { animation: none; } }
 </style>
+<script>
+// Shows dates on the page as dd-mm-yyyy (owner 2026-11-05). Only the text on screen changes: stored dates, links and data stay yyyy-mm-dd.
+(function () {
+  const STAMP = /\b(20\d\d)-(\d\d)-(\d\d)T(\d\d):(\d\d)(?::\d\d(?:\.\d+)?)?(?:Z|\+00:00)(?![\w.])/g;
+  const DAY = /(^|[^\w.-])(20\d\d)-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(?![\w-]|\.\w)/g;
+  const MONTH = /(^|[^\w.-])(20\d\d)-(0[1-9]|1[0-2])(?![\w-]|\.\w)/g;
+  const fix = (s) => s.replace(STAMP, "$3-$2-$1 $4:$5 UTC").replace(DAY, "$1$4-$3-$2").replace(MONTH, "$1$3-$2");
+  const SKIP = new Set(["SCRIPT", "STYLE", "TEXTAREA", "INPUT", "CODE", "PRE"]);
+  const text = (n) => { if (n.parentNode && !SKIP.has(n.parentNode.nodeName) && /20\d\d-/.test(n.nodeValue)) { const v = fix(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; } };
+  const title = (el) => { const t = el.getAttribute && el.getAttribute("title"); if (t && /20\d\d-/.test(t)) { const v = fix(t); if (v !== t) el.setAttribute("title", v); } };
+  const walk = (root) => {
+    if (root.nodeType === 3) return text(root);
+    if (root.nodeType !== 1 || SKIP.has(root.nodeName)) return;
+    title(root);
+    if (root.querySelectorAll) root.querySelectorAll("[title]").forEach(title);
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) text(n);
+  };
+  const start = () => {
+    walk(document.body);
+    new MutationObserver((list) => list.forEach((m) => {
+      if (m.type === "characterData") text(m.target);
+      else if (m.type === "attributes") title(m.target);
+      else m.addedNodes.forEach(walk);
+    })).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["title"] });
+  };
+  if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+})();
+</script>
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -226,7 +255,7 @@ const rehost = (url) => { try { const u = new URL(url); return at(u.port, u.path
 const IST = { timeZone: "Asia/Kolkata" };
 const hm = (ms) => new Date(ms).toLocaleTimeString("en-GB", { ...IST, hour: "2-digit", minute: "2-digit" });
 const dayKey = (d) => d.toLocaleDateString("en-GB", IST);
-const when = (iso) => { const d = new Date(iso); return dayKey(d) === dayKey(new Date()) ? hm(d) : d.toLocaleDateString("en-GB", { ...IST, day: "numeric", month: "short" }) + " " + hm(d); };
+const when = (iso) => { const d = new Date(iso); return dayKey(d) === dayKey(new Date()) ? hm(d) : d.toLocaleDateString("en-GB", { ...IST, day: "2-digit", month: "2-digit", year: "numeric" }).replaceAll("/", "-") + " " + hm(d); };
 const sign = (n, dp = 2) => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(dp);
 const KIND = { ema5: "EMA5", ema5_near: "EMA5 near miss", emabuy: "EMA buy", level: "Key level", health: "System", price: "Price", zone: "Zone", setup: "Setup", position: "Position" };
 const ICON = {
@@ -410,7 +439,7 @@ function renderExperiments(rows) {
     const pageLinks = pages.map((p, i) => `<a class="chip ${p.path.endsWith("forward.html") ? "paper" : ""}" ${i >= SHOW ? 'data-extra hidden' : ""} href="${base}${p.path}" data-search="${esc(p.title)}">${esc(p.title)}</a>`).join("");
     const docLinks = e.docs.map((p) => `<a class="chip doc" href="${base}${p.path}" data-search="${esc(p.title)}">${esc(p.title)}</a>`).join("");
     const extra = pages.length - SHOW;
-    const date = new Date(e.updated * 1000).toLocaleDateString("en-GB", { ...IST, day: "numeric", month: "short" });
+    const date = new Date(e.updated * 1000).toLocaleDateString("en-GB", { ...IST, day: "2-digit", month: "2-digit", year: "numeric" }).replaceAll("/", "-");
     return `<article class="card exp" data-search="${esc(e.name + " " + e.id + " " + e.blurb + " " + e.branch + " experiment")}">
       <h3>${esc(e.name)}</h3><div class="meta">Updated ${date} · ${esc(e.branch)}</div>
       ${e.blurb ? `<p class="blurb">${esc(e.blurb)}</p>` : ""}

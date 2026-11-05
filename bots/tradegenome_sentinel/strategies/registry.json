@@ -304,10 +304,257 @@
     },
     "natgas": {
      "status": "live",
-     "since": "2026-11-05"
+     "since": "2026-11-05",
+     "baseline": "baselines/ng-fvg-choch_A_natgas.json",
+     "sessions": {
+      "data_to": "2026-11-04",
+      "signals": 425,
+      "qty": 100,
+      "rows": [
+       {
+        "session": "05:30-13:30",
+        "A": {
+         "trades": 79,
+         "won": 34,
+         "net_r": -18.6,
+         "usdt": -28.52,
+         "win_pct": 43.0,
+         "avg_stop": 16.4,
+         "random_median": -8.3,
+         "random_as_good": 19
+        },
+        "B": {
+         "trades": 17,
+         "won": 7,
+         "net_r": -4.3,
+         "usdt": -9.43,
+         "win_pct": 41.2,
+         "avg_stop": 18.5,
+         "random_median": -2.3,
+         "random_as_good": 14
+        }
+       },
+       {
+        "session": "13:30-18:00",
+        "A": {
+         "trades": 82,
+         "won": 46,
+         "net_r": 5.0,
+         "usdt": 12.09,
+         "win_pct": 56.1,
+         "avg_stop": 22.2,
+         "random_median": -3.3,
+         "random_as_good": 3
+        },
+        "B": {
+         "trades": 24,
+         "won": 13,
+         "net_r": 0.7,
+         "usdt": -2.52,
+         "win_pct": 54.2,
+         "avg_stop": 25.0,
+         "random_median": 0.7,
+         "random_as_good": 9
+        }
+       },
+       {
+        "session": "18:00-23:00",
+        "A": {
+         "trades": 78,
+         "won": 46,
+         "net_r": 10.6,
+         "usdt": 49.74,
+         "win_pct": 59.0,
+         "avg_stop": 36.3,
+         "random_median": 2.6,
+         "random_as_good": 1
+        },
+        "B": {
+         "trades": 25,
+         "won": 11,
+         "net_r": -4.0,
+         "usdt": -16.2,
+         "win_pct": 44.0,
+         "avg_stop": 37.2,
+         "random_median": 0.1,
+         "random_as_good": 14
+        }
+       },
+       {
+        "session": "23:00-05:30",
+        "A": {
+         "trades": 49,
+         "won": 30,
+         "net_r": 8.8,
+         "usdt": 30.31,
+         "win_pct": 61.2,
+         "avg_stop": 34.6,
+         "random_median": -3.4,
+         "random_as_good": 0
+        },
+        "B": {
+         "trades": 10,
+         "won": 3,
+         "net_r": -4.3,
+         "usdt": -24.9,
+         "win_pct": 30.0,
+         "avg_stop": 45.1,
+         "random_median": -0.3,
+         "random_as_good": 18
+        }
+       },
+       {
+        "session": "All day",
+        "A": {
+         "trades": 226,
+         "won": 120,
+         "net_r": 0.0,
+         "usdt": 47.59,
+         "win_pct": 53.1,
+         "avg_stop": 28.4,
+         "random_median": -15.5,
+         "random_as_good": 4
+        },
+        "B": {
+         "trades": 69,
+         "won": 32,
+         "net_r": -8.5,
+         "usdt": -49.26,
+         "win_pct": 46.4,
+         "avg_stop": 30.4,
+         "random_median": -0.5,
+         "random_as_good": 16
+        }
+       }
+      ]
+     }
     },
     "cl": {
-     "status": "not tested"
+     "status": "live",
+     "since": "2026-11-05",
+     "baseline": "baselines/ng-fvg-choch_A_cl.json",
+     "sessions": {
+      "data_to": "2026-11-04",
+      "signals": 445,
+      "qty": 3,
+      "rows": [
+       {
+        "session": "05:30-13:30",
+        "A": {
+         "trades": 122,
+         "won": 45,
+         "net_r": -39.4,
+         "usdt": -71.2,
+         "win_pct": 36.9,
+         "avg_stop": 69.1,
+         "random_median": -8.9,
+         "random_as_good": 20
+        },
+        "B": {
+         "trades": 59,
+         "won": 21,
+         "net_r": -20.3,
+         "usdt": -37.67,
+         "win_pct": 35.6,
+         "avg_stop": 70.9,
+         "random_median": -2.1,
+         "random_as_good": 20
+        }
+       },
+       {
+        "session": "13:30-18:00",
+        "A": {
+         "trades": 73,
+         "won": 37,
+         "net_r": -2.8,
+         "usdt": -8.9,
+         "win_pct": 50.7,
+         "avg_stop": 81.6,
+         "random_median": -2.9,
+         "random_as_good": 9
+        },
+        "B": {
+         "trades": 35,
+         "won": 16,
+         "net_r": -4.2,
+         "usdt": -12.77,
+         "win_pct": 45.7,
+         "avg_stop": 100.1,
+         "random_median": -0.2,
+         "random_as_good": 14
+        }
+       },
+       {
+        "session": "18:00-23:00",
+        "A": {
+         "trades": 86,
+         "won": 44,
+         "net_r": -0.7,
+         "usdt": 31.92,
+         "win_pct": 51.2,
+         "avg_stop": 118.4,
+         "random_median": -2.7,
+         "random_as_good": 7
+        },
+        "B": {
+         "trades": 46,
+         "won": 24,
+         "net_r": 0.7,
+         "usdt": 8.2,
+         "win_pct": 52.2,
+         "avg_stop": 125.3,
+         "random_median": -1.3,
+         "random_as_good": 8
+        }
+       },
+       {
+        "session": "23:00-05:30",
+        "A": {
+         "trades": 64,
+         "won": 41,
+         "net_r": 15.8,
+         "usdt": 60.06,
+         "win_pct": 64.1,
+         "avg_stop": 107.3,
+         "random_median": -0.4,
+         "random_as_good": 0
+        },
+        "B": {
+         "trades": 29,
+         "won": 22,
+         "net_r": 14.0,
+         "usdt": 46.14,
+         "win_pct": 75.9,
+         "avg_stop": 98.0,
+         "random_median": -2.1,
+         "random_as_good": 0
+        }
+       },
+       {
+        "session": "All day",
+        "A": {
+         "trades": 278,
+         "won": 132,
+         "net_r": -26.8,
+         "usdt": -15.74,
+         "win_pct": 47.5,
+         "avg_stop": 94.2,
+         "random_median": -6.7,
+         "random_as_good": 18
+        },
+        "B": {
+         "trades": 149,
+         "won": 76,
+         "net_r": -2.5,
+         "usdt": 19.23,
+         "win_pct": 51.0,
+         "avg_stop": 100.6,
+         "random_median": -4.4,
+         "random_as_good": 8
+        }
+       }
+      ]
+     }
     }
    },
    "evidence": [
@@ -315,14 +562,24 @@
      "period": "Natural gas · 1 Apr – 3 Nov 2026 (all data)",
      "result": "+11.7R · 77 trades · 59.7 % won · Apr–Jul +9.4R · Aug–3 Nov +2.3R",
      "note": "in-sample: the session and conditions were chosen on this data; 1 of 20 random-direction runs did as well"
+    },
+    {
+     "period": "Crude oil · 1 Apr – 4 Nov 2026 (clean: never shaped the rule)",
+     "result": "−0.7R · 86 trades · 51.2 % won · Apr–Jul −14.7R · Aug–4 Nov +14.0R · stop 118 ticks",
+     "note": "same rule in crude's own ticks; 8 of 20 random-direction runs did as well, so no edge shown"
     }
    ],
-   "verdict": "Not proven: every stored day shaped this rule, and the wider searches did not beat random directions. The paper record from 6 Nov 2026 is the first clean evidence, judged after 30 closed trades.",
+   "verdict": "Not proven: every stored natural gas day shaped this rule, and on crude, which it never saw, it came out flat. The paper records are the evidence, judged after 30 closed trades in each market.",
    "history": [
     {
      "version": "A",
      "date": "2026-11-05",
      "change": "frozen in doc 58 with rule B (5 ticks or clear bodies, within 30 minutes), which is on paper only · live messages from 5 Nov at the owner's request"
+    },
+    {
+     "version": "A",
+     "date": "2026-11-05",
+     "change": "same rule on crude at the owner's request, with its report window on Wednesdays"
     }
    ]
   }

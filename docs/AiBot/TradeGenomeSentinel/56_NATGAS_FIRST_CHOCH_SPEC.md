@@ -52,3 +52,10 @@ Each version is judged alone. No other stop, target, session or gap size is to b
 | Paper with Telegram | New CoinDCX candles | Verdict at the 30th trade |
 
 A version that fails any step stays failed. It is not tuned on that data, and a new version needs its own clean data.
+
+## 5 · Results
+
+Build check, 1 Apr to 31 Jul 2026, run 2026-11-04: **both versions failed.** A: 8 trades, 50.0 % won, −0.7R, −1.1R at 2 ticks. B: 3 trades, 66.7 % won, −0.4R, −0.7R at 2 ticks.
+No trade reached its target (best move 45 ticks of the 60 needed). Of 88 weekdays, 48 had a first CHoCH in the session and 15 of those had a gap as defined. A's stops before the
+20-tick minimum were 3 to 10 ticks. Too few trades to say much about the idea; under section 4 they stay failed.
+

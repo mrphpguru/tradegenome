@@ -301,8 +301,10 @@ def md_page(path: Path) -> bytes:
 
 
 def with_home_button(page: bytes) -> bytes:
+    """Every page served here gets the home button and dates shown as dd-mm-yyyy."""
+    extra = HOME_BUTTON + b"<script>" + (STATIC / "indian_dates.js").read_bytes() + b"</script>"
     at = page.rfind(b"</body>")
-    return page[:at] + HOME_BUTTON + page[at:] if at >= 0 else page + HOME_BUTTON
+    return page[:at] + extra + page[at:] if at >= 0 else page + extra
 
 
 class Handler(BaseHTTPRequestHandler):

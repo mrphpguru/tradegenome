@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Night session paper record: FVG after CHoCH</title>
+<style>
+  :root { color-scheme: dark; --bg:#0b1220; --panel:#111a2c; --line:#1e2a40; --text:#e6edf7; --muted:#8ea0b8; --up:#2fce74; --down:#f4615f; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:14px; background:var(--bg); color:var(--text); font:14px/1.45 Inter,"Segoe UI",system-ui,sans-serif; }
+  h1 { font-size:18px; margin:0 0 6px; } h2 { font-size:15px; margin:18px 0 6px; }
+  a { color:#60a5fa; } .mute { color:var(--muted); font-size:13px; } .up { color:var(--up); } .down { color:var(--down); }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:10px; margin:12px 0; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:9px; padding:10px 12px; }
+  .big { font-size:22px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .wrap { overflow-x:auto; border:1px solid var(--line); border-radius:8px; }
+  table { border-collapse:collapse; width:100%; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  th, td { padding:7px 10px; border-bottom:1px solid var(--line); text-align:left; } th { background:var(--panel); font-weight:600; }
+  tr:last-child td { border-bottom:0; } td.why { white-space:normal; min-width:220px; } td.n, th.n { text-align:right; }
+  tfoot th { border-top:2px solid var(--line); }
+  .totals { max-width:560px; margin-bottom:10px; }
+</style>
+</head>
+<body>
+<h1>Night session paper record: FVG after CHoCH</h1>
+<div class="mute">Rule N, frozen in doc 59: Rule A with the first touch from 23:00 to 05:30 IST. Natural gas and crude, judged after 30 closed trades each. Counts CHoCH from 6 Nov 2026 only. Updated after the 06:00 IST archive. After fees and slippage, without funding. Paper only, no messages, no orders.</div>
+<div class="cards" id="cards"></div>
+<div id="out"></div>
+<h1 style="margin-top:26px">Backtest: 1 Apr to 4 Nov 2026</h1>
+<div class="mute">Past data, and this session was chosen after seeing it, so it describes and does not prove. Tap “chart” to see the trade with its CHoCH, FVG, entry, stop, target and exit.</div>
+<div id="back"><div class="mute" style="margin-top:8px">Loading.</div></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const R = (v) => `<span class="${v > 0 ? "up" : v < 0 ? "down" : ""}">${v > 0 ? "+" : ""}${v.toFixed(2)}R</span>`;
+fetch("paper_night.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((d) => {
+  const list = Object.values(d.markets);
+  $("cards").innerHTML = list.map((m) => { const s = m.summary; return `<div class="card"><b>${esc(m.label)}</b><div class="big">${R(s.net_r)}</div><div class="mute">${s.trades} of 30 closed, ${s.won} won${s.open ? `, ${s.open} open` : ""}. ${s.signals} signals. ${s.usdt > 0 ? "+" : ""}${s.usdt.toFixed(2)} USDT at ${m.qty} qty</div></div>`; }).join("");
+  $("out").innerHTML = list.map((m) => {
+    const f = (x) => (x === undefined ? "" : x.toFixed(m.dp));
+    const chart = (x) => { if (!x.fill_ms && !x.candle_ms) return ""; const t = new Date(x.fill_ms || x.candle_ms).toISOString().replace(".000Z", "Z"); return `<a href="${location.protocol}//${location.hostname}:${m.port}/?mode=live&show=${t}&tf=3M&levels=${[x.entry, x.stop, x.target].filter((y) => y !== undefined).join(",")}" target="_blank" rel="noopener">chart ↗</a>`; };
+    const rows = [...m.rows].reverse().map((x) => `<tr><td>${esc(x.day)}</td><td>${esc(x.signal)}</td><td>${x.side === "buy" ? "BUY" : "SELL"}</td><td>${x.gap ? `${f(x.gap[0])} to ${f(x.gap[1])} (${x.gap_ticks})` : "None"}</td><td>${f(x.entry)}</td><td>${x.stop !== undefined ? `${f(x.stop)} (${x.stop_ticks})` : ""}</td><td>${f(x.target)}</td><td>${esc(x.fill || "")}</td><td>${esc(x.exit || "")}</td><td>${x.r !== undefined ? R(x.r) : x.stage === "open" ? "Open" : ""}</td><td class="why">${esc(x.reason)}</td><td>${chart(x)}</td></tr>`).join("");
+    return `<h2>${esc(m.label)}</h2><div class="wrap"><table><thead><tr><th>Day</th><th>CHoCH</th><th>Side</th><th>FVG (ticks)</th><th>Entry</th><th>Stop (ticks)</th><th>Target</th><th>Filled</th><th>Out</th><th>Result</th><th>What happened</th><th></th></tr></thead><tbody>${rows || `<tr><td colspan="12" class="mute">No signals yet. The record starts on 6 Nov 2026.</td></tr>`}</tbody></table></div>`;
+  }).join("");
+}).catch(() => { $("cards").textContent = "Could not load the record. Please reload the page."; });
+</script>
+<script>
+const BOOK = "23:00-05:30";
+const USDT = (v) => `<span class="${v > 0 ? "up" : v < 0 ? "down" : ""}">${v > 0 ? "+" : ""}${v.toFixed(2)}</span>`;
+function totals(list) {
+  const v = list.map((x) => x.mark_r !== undefined ? x.mark_r : x.r), sum = (a) => a.reduce((s, y) => s + y, 0);
+  const wins = v.filter((y) => y > 0), losses = v.filter((y) => y <= 0);
+  let eq = 0, peak = 0, dd = 0, run = 0, worst = 0;
+  v.forEach((y) => { eq += y; peak = Math.max(peak, eq); dd = Math.max(dd, peak - eq); run = y <= 0 ? run + 1 : 0; worst = Math.max(worst, run); });
+  const holds = list.map((x) => x.exit_ms - x.fill_ms);
+  return { n: v.length, won: wins.length, lost: losses.length, total: sum(v), usdt: sum(list.map((x) => x.usdt)), avg: v.length ? sum(v) / v.length : 0, avgWin: wins.length ? sum(wins) / wins.length : null, avgLoss: losses.length ? sum(losses) / losses.length : null, best: v.length ? Math.max(...v) : 0, low: v.length ? Math.min(...v) : 0, pf: losses.length && sum(losses) ? sum(wins) / -sum(losses) : null, stop: v.length ? sum(list.map((x) => x.stop_ticks)) / v.length : 0, hold: holds.length ? sum(holds) / holds.length : 0, dd, run: worst };
+}
+const hours = (ms) => { const m = Math.round(ms / 60000); return m < 60 ? `${m} min` : m < 2880 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${(m / 1440).toFixed(1)} days`; };
+function totalsTable(list, qty) {
+  const cols = [["All", totals(list)], ["Buys", totals(list.filter((x) => x.side === "buy"))], ["Sells", totals(list.filter((x) => x.side === "sell"))]];
+  const row = (label, f) => `<tr><td>${label}</td>${cols.map(([, s]) => `<td class="n">${s.n ? f(s) : "—"}</td>`).join("")}</tr>`;
+  return `<div class="wrap totals"><table><thead><tr><th></th>${cols.map(([n]) => `<th class="n">${n}</th>`).join("")}</tr></thead><tbody>` +
+    row("Trades", (s) => s.n) + row("Won / lost", (s) => `${s.won} / ${s.lost}`) + row("Win rate", (s) => `${(100 * s.won / s.n).toFixed(1)} %`) + row("Total", (s) => R(s.total)) + row(`USDT at ${qty} qty`, (s) => USDT(s.usdt)) +
+    row("Average per trade", (s) => R(s.avg)) + row("Average win", (s) => s.avgWin === null ? "—" : R(s.avgWin)) + row("Average loss", (s) => s.avgLoss === null ? "—" : R(s.avgLoss)) + row("Largest win", (s) => R(s.best)) + row("Largest loss", (s) => R(s.low)) +
+    row("Profit factor", (s) => s.pf === null ? "—" : s.pf.toFixed(2)) + row("Average stop", (s) => `${s.stop.toFixed(1)} ticks`) + row("Average time in trade", (s) => hours(s.hold)) + row("Worst drawdown", (s) => `${s.dd.toFixed(2)}R`) + row("Longest losing run", (s) => s.run) + `</tbody></table></div>`;
+}
+Promise.all([["Natural gas", "coindcx", 100, 3], ["Crude", "crude", 3, 2]].map(async ([label, source, qty, dp]) => {
+  const r = await fetch(`backtest/${source}.json`);
+  if (!r.ok) throw new Error(r.status);
+  const d = await r.json();
+  const list = d.rules.A[BOOK].rows.filter((x) => x.status === "closed").sort((a, b) => a.fill_ms - b.fill_ms);
+  let cum = 0, cumR = 0;
+  const rows = list.map((x, i) => {
+    cum += x.usdt; cumR += x.mark_r !== undefined ? x.mark_r : x.r;
+    const link = `backtest.html?source=${source}&rule=A&session=${encodeURIComponent(BOOK)}&at=${x.at}`;
+    return `<tr><td class="n">${i + 1}</td><td>${esc(x.day)}</td><td>${esc(x.signal)}</td><td>${x.side === "buy" ? "BUY" : "SELL"}</td><td>${x.gap[0].toFixed(dp)} to ${x.gap[1].toFixed(dp)} (${x.gap_ticks})</td><td>${x.entry.toFixed(dp)}</td><td>${x.stop.toFixed(dp)} (${x.stop_ticks})</td><td>${x.target.toFixed(dp)}</td><td>${esc(x.fill)}</td><td>${esc(x.exit)}${x.exit_day !== x.day ? ` <span class="mute">${esc(x.exit_day.slice(8) + "-" + x.exit_day.slice(5, 7))}</span>` : ""}</td><td>${esc(x.exit_kind)}</td><td class="n">${R(x.r)}</td><td class="n">${USDT(x.usdt)}</td><td class="n">${R(cumR)}</td><td><a href="${link}" target="_blank" rel="noopener">chart ↗</a></td></tr>`;
+  }).reverse().join("");
+  const s = totals(list);
+  return `<h2>${esc(label)}: ${list.length} trades</h2>` + totalsTable(list, qty) +
+    `<div class="wrap"><table><thead><tr><th class="n">#</th><th>Day</th><th>CHoCH</th><th>Side</th><th>FVG (ticks)</th><th>Entry</th><th>Stop (ticks)</th><th>Target</th><th>Filled</th><th>Out</th><th>By</th><th class="n">Result</th><th class="n">USDT</th><th class="n">Running</th><th></th></tr></thead><tbody>${rows}</tbody>` +
+    `<tfoot><tr><th colspan="11" class="n">Total</th><th class="n">${R(s.total)}</th><th class="n">${USDT(s.usdt)}</th><th></th><th></th></tr></tfoot></table></div>`;
+})).then((parts) => { $("back").innerHTML = parts.join(""); }).catch(() => { $("back").textContent = "Could not load the backtest. Please reload the page."; });
+</script>
+</body>
+</html>

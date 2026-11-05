@@ -61,7 +61,7 @@ from bots.tradegenome_sentinel.account import live as account_live  # noqa: E402
 from bots.tradegenome_sentinel.alerts import engine as alerts_engine  # noqa: E402
 from bots.tradegenome_sentinel.alerts import notify as alerts_notify  # noqa: E402
 from bots.tradegenome_sentinel.alerts import store as alerts_store  # noqa: E402
-from bots.tradegenome_sentinel.alerts import ema5, emabuy  # noqa: E402
+from bots.tradegenome_sentinel.alerts import ema5, emabuy, ngfvg  # noqa: E402
 from bots.tradegenome_sentinel.strategies import tracker  # noqa: E402
 from bots.tradegenome_sentinel.viewer import p6review as p6r_mod  # noqa: E402
 from bots.tradegenome_sentinel.viewer import zones01_overlay as z01  # noqa: E402
@@ -78,7 +78,10 @@ HOST, PORT = "127.0.0.1", 8765
 
 def strategies_live() -> dict:
     """market key → (live recorder folder, the market's alert settings), for the strategy tracker."""
-    return {key: (m.live_dir, alerts_store.load(m)["settings"]) for key, m in alerts_store.MARKETS.items() if m.live_dir}
+    out = {key: (m.live_dir, alerts_store.load(m)["settings"]) for key, m in alerts_store.MARKETS.items() if m.live_dir}
+    for key, eng in ngfvg.MARKETS.items():
+        out[key] = (eng.live_dir(), {**alerts_store.load(alerts_store.MARKETS[key])["settings"], "ngfvg": ngfvg.settings_of()})
+    return out
 
 
 class ViewerHTTPServer(ThreadingHTTPServer):

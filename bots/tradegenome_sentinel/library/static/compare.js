@@ -55,7 +55,7 @@ function score() {
 }
 
 function buildChart() {
-  chart = LightweightCharts.createChart($("chart"), { autoSize: true, layout: { background: { color: "#0f1115" }, textColor: "#cfd3dc" },
+  chart = LightweightCharts.createChart($("chart"), { autoSize: true, localization: { dateFormat: "dd-MM-yyyy" }, layout: { background: { color: "#0f1115" }, textColor: "#cfd3dc" },
     grid: { vertLines: { color: "#1b1f28" }, horzLines: { color: "#1b1f28" } },
     timeScale: { timeVisible: true, secondsVisible: false, rightOffset: 3 }, crosshair: { mode: 0 } });
   candles = chart.addCandlestickSeries({ upColor: "#2fbf71", downColor: "#e5534b", wickUpColor: "#2fbf71", wickDownColor: "#e5534b", borderVisible: false });

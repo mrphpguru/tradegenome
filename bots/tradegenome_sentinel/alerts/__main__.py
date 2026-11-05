@@ -382,24 +382,30 @@ def pass_emabuy(m: store.Market, state: dict, s: dict, now: datetime, root: Path
     st["started"] = True
 
 
-NGFVG_LATE = timedelta(minutes=10)  # a natural gas FVG message older than this is recorded, not pushed
-_ngfvg_seen: dict[str, int] = {}  # market -> the newest minute already worked on
+NGFVG_LATE = timedelta(minutes=10)  # an FVG after CHoCH message older than this is recorded, not pushed
+_ngfvg_seen: dict[str, int] = {}  # market -> the clock minute of the last read, so the files are read once a minute
+_ngfvg_newest: dict[str, int] = {}  # market -> the newest minute already worked on
 
 
 def pass_ngfvg(m: store.Market, state: dict, s: dict, now: datetime, root: Path, minutes=None) -> None:
-    """Natural gas FVG after CHoCH, rule A (alerts/ngfvg.py, doc 58): one message for each step of a signal, each once (state ngfvg.sent).
+    """FVG after CHoCH, rule A (alerts/ngfvg.py, doc 58): one message for each step of a signal, each once (state ngfvg.sent).
     Works once for each new recorded minute. Signals before the first pass are ignored, so a restart never sends old setups."""
+    eng = ngfvg.for_market(m.key)
     st = state.setdefault("ngfvg", {"sent": [], "started_ms": int(now.timestamp() * 1000)})
-    minutes = ema5.recent_minutes(now, days=ngfvg.WINDOW_DAYS, root=ngfvg.live_dir()) if minutes is None else minutes
+    if minutes is None and _ngfvg_seen.get(m.key) == int(now.timestamp() * 1000) // 60000:
+        return
+    minutes = eng.minutes(now) if minutes is None else minutes
     if not minutes:
         return
     newest = max(minutes)
-    if _ngfvg_seen.get(m.key) == newest:
+    if _ngfvg_newest.get(m.key) == newest:
+        _ngfvg_seen[m.key] = int(now.timestamp() * 1000) // 60000
         return
-    _ngfvg_seen[m.key] = newest
-    rows, marks, b3, b15 = ngfvg.structure(minutes)
-    sigs, times = ngfvg.signals(rows, marks, b3, b15, st["started_ms"])
-    book = ngfvg.book(rows, times, sigs)
+    _ngfvg_newest[m.key] = newest
+    _ngfvg_seen[m.key] = int(now.timestamp() * 1000) // 60000
+    rows, marks, b3, b15 = eng.structure(minutes)
+    sigs, times = eng.signals(rows, marks, b3, b15, st["started_ms"])
+    book = eng.book(rows, times, sigs)
     st["score"] = ngfvg.score(book)
     st["last"] = book[-20:]
     st["newest_minute"] = newest
@@ -422,19 +428,24 @@ def pass_ngfvg(m: store.Market, state: dict, s: dict, now: datetime, root: Path,
         levels = [x["entry"], x["stop"], x["target"]]
         if x["stage"] == "dead" and x["touch_ms"] < x["open_ms"] and f"{x['key']}|setup" not in sent:
             continue
-        send("setup", x, x["ready"], ngfvg.setup_text(m.label, x, x["ready"]), "3M", levels)
+        send("setup", x, x["ready"], eng.setup_text(m.label, x, x["ready"]), "3M", levels)
         if x["stage"] == "setup" and x["ready"] < x["open_ms"] <= newest + 60_000:
-            send("place", x, x["open_ms"], ngfvg.place_text(m.label, x), "3M", levels)
+            send("place", x, x["open_ms"], eng.place_text(m.label, x), "3M", levels)
+        window = eng.report_window(x["open_ms"])
+        if x["stage"] == "setup" and window and x["ready"] < window[0] and x["open_ms"] <= window[0] - ngfvg.REPORT_WARN_MS <= newest + 60_000 < window[1]:
+            send(eng.report_step, x, window[0] - ngfvg.REPORT_WARN_MS, eng.report_pull_text(m.label, x), "3M", levels)
+        if x["stage"] == "setup" and window and x["ready"] < window[1] and window[1] <= newest + 60_000 and window[1] < x["close_ms"]:
+            send("limit back", x, window[1], eng.report_back_text(m.label, x), "3M", levels)
         if x["stage"] in ("open", "closed"):
-            send("filled", x, x["fill_ms"], ngfvg.filled_text(m.label, x), "3M", levels)
+            send("filled", x, x["fill_ms"], eng.filled_text(m.label, x), "3M", levels)
         if x["stage"] == "closed":
-            send("result", x, x["exit_ms"], ngfvg.result_text(m.label, x, st["score"]), "3M", levels)
+            send("result", x, x["exit_ms"], eng.result_text(m.label, x, st["score"]), "3M", levels)
         elif x["stage"] == "cancelled":
-            send("cancelled", x, x["cancel_ms"], ngfvg.cancelled_text(m.label, x), "3M", levels)
+            send("cancelled", x, x["cancel_ms"], eng.cancelled_text(m.label, x), "3M", levels)
         elif x["stage"] == "dead":
-            send("no trade", x, x.get("touch_ms", x["ready"]), ngfvg.dead_text(m.label, x), "3M", levels)
+            send("no trade", x, x.get("touch_ms", x["ready"]), eng.dead_text(m.label, x), "3M", levels)
         elif x["stage"] == "skipped":
-            send("skipped", x, x["touch_ms"], ngfvg.skipped_text(m.label, x), "3M", levels)
+            send("skipped", x, x["touch_ms"], eng.skipped_text(m.label, x), "3M", levels)
     st["sent"] = sorted(sent)[-1000:]
 
 
@@ -544,12 +555,12 @@ def pass_market(m: store.Market, state: dict, now: datetime, get, root: Path = s
             if (state.get("emabuy") or {}).get("error") != err:
                 log(err, m.key, traceback.format_exc(limit=3))
             state.setdefault("emabuy", {})["error"] = err
-    if m.key == "natgas":
+    if m.key in ngfvg.MARKETS:
         try:
             pass_ngfvg(m, state, s, now, root, ngfvg_minutes)
             state.setdefault("ngfvg", {})["error"] = None
         except Exception as e:  # research on paper and by hand: its problem never stops the other alerts
-            err = f"natural gas FVG pass failed: {type(e).__name__}: {e}"[:200]
+            err = f"FVG after CHoCH pass failed: {type(e).__name__}: {e}"[:200]
             if (state.get("ngfvg") or {}).get("error") != err:
                 log(err, m.key, traceback.format_exc(limit=3))
             state.setdefault("ngfvg", {})["error"] = err

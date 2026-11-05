@@ -53,8 +53,16 @@ Owner: "i want to test it all session and there performance so we need to keep t
 
 Owner: "make it live as other startegy I want to take trade too alsong with paper". Rule A in 18:00 to 23:00 now sends messages like the other strategies, through `alerts/ngfvg.py` and `pass_ngfvg` in the alert loop (natural gas only, research on the owner's own decision). Sentinel still places no orders: the trader places them by hand.
 
-Messages, each once: setup (WAIT before 18:00, PLACE NOW inside the session), place at 18:00, filled, result, cancel, no trade and skipped. Rule B and the other sessions stay paper only. Signals before the first pass are ignored, so a restart sends no old setups.
+Messages, each once: setup (WAIT before 18:00, PLACE NOW inside the session), place at 18:00, filled, result, cancel, no trade and skipped. On Thursdays, messages also warn about the gas report window of rule 6. A waiting limit gets "pull" 5 minutes before the window and "place back" when it ends, because a real limit could fill when the rule ignores fills. The rule itself does not change. Rule B and the other sessions stay paper only. Signals before the first pass are ignored, so a restart sends no old setups.
 
 The paper record stays the evidence. It starts on 6 Nov, and it assumes every limit fills at its price, so hand trades may differ. Messages from 5 Nov are for practice and do not count.
 
-Checked before going live: over 26 Oct to 4 Nov the live engine gives the paper code's 4 trades, entry, stop and result. In an hour-by-hour replay nothing known changed later. One run takes under 2 seconds and about 65 MB.
+Checked before going live, natural gas: over 26 Oct to 4 Nov the live engine gives the paper code's 4 trades, entry, stop and result. In an hour-by-hour replay nothing known changed later. One run takes under 2 seconds and about 65 MB.
+
+## 7 · The same rule on crude (owner 2026-11-05)
+
+Owner: "now implement it in crude same strategy in crude". `B-CL_USDT`, rule A, live messages and the strategy page, from 5 Nov. Every number in ticks is crude's own tick of 0.01: gap at least 1 tick, stop at least 5 ticks. Sessions, fees and all other rules are unchanged. Sentinel places no orders.
+
+Two choices by the assistant, for the owner to overrule: the report window of rule 6 moves to crude's own weekly report, Wednesday 10:15 to 10:45 New York (EIA petroleum status, 10:30), and messages quote 3 quantity, about natural gas's notional at 100.
+
+Crude never shaped this rule, so its history is a clean test. Result, 1 Apr to 4 Nov 2026: 86 trades, 51.2 % won, Apr to Jul −14.7R, Aug to 4 Nov +14.0R, total −0.7R, average stop 118 ticks. 8 of 20 random-direction runs did as well. So the rule shows no edge on crude's history, and rule B makes +0.7R on 46 trades. Paper starts with the new candles, and the strategy page tracks it.

@@ -67,3 +67,6 @@ env.*
 /storage/bot-sentinel/logs/
 # Sentinel research ledgers: large and reproducible from the code, snapshot and gated cache; summary.json is tracked
 /storage/bot-sentinel/research/**/ledger.jsonl
+
+# Third-party research data, kept apart from Sentinel data and out of git (storage/external-data/*/SOURCE.md)
+/storage/external-data/

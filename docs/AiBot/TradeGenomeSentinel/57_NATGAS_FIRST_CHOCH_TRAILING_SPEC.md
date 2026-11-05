@@ -44,3 +44,10 @@ No other gap, stop, session or trailing method is to be chosen from these result
 | Paper with Telegram | New CoinDCX candles | Verdict at the 30th trade |
 
 A failure at any step stays a failure. It is not tuned on that data, and a new version needs its own clean data.
+
+## 4 · Results
+
+Build check, 1 Apr to 31 Jul 2026, run 2026-11-04: **failed.** 31 trades, 22.6 % won, −4.0R after costs, −5.5R at 2 ticks, −1.3R before costs. Average win +2.24R, average loss −0.82R, worst run 10.
+Apr–May +1.4R (11), Jun–Jul −5.3R (20). Without the best 3 trades −15.0R. Every first stop was at the 20-tick minimum, so candle b's low never set the stop. 9 of the 24 losers first reached +1R or more.
+The average of −0.127R is about the cost of a 20-tick stop, the same as random entries. The owner's chart look was not reached. Under section 3 it stays failed.
+

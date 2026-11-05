@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Natural gas: 310 rules profitable in both periods</title>
+<style>
+  :root { color-scheme: dark; --bg: #11151c; --panel: #1a2029; --line: #2b3440; --text: #e6eaf0; --mute: #9aa6b4; --green: #2fce74; --red: #f4615f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 14px; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 8px; }
+  .note { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; color: var(--mute); }
+  .note b { color: var(--text); }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: end; }
+  label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--mute); }
+  select { min-height: 38px; padding: 4px 8px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px; font-size: 14px; }
+  #count { color: var(--mute); margin-bottom: 8px; }
+  .wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+  table { border-collapse: collapse; width: 100%; white-space: nowrap; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+  th { background: var(--panel); position: sticky; top: 0; font-weight: 600; cursor: pointer; user-select: none; }
+  th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  th.on::after { content: " ▼"; font-size: 10px; }
+  th.on.asc::after { content: " ▲"; }
+  tr:last-child td { border-bottom: 0; }
+  .up { color: var(--green); }
+  .down { color: var(--red); }
+</style>
+</head>
+<body>
+<h1>Natural gas: 310 rules profitable in both periods</h1>
+<div class="note"><b>These are not proven winners.</b> Every one of the 20 random-direction runs found more rules like these (311 to 2052). Results are after fees and slippage, without funding. CoinDCX data, 1 Apr to 3 Nov 2026. Backtest only, no orders. Tap a column heading to sort.</div>
+<div class="filters">
+  <label>Trigger <select id="f-trigger"></select></label>
+  <label>Session (IST) <select id="f-session"></select></label>
+  <label>Entry <select id="f-entry"></select></label>
+  <label>Stop <select id="f-stop"></select></label>
+  <label>Target <select id="f-target"></select></label>
+</div>
+<div id="count"></div>
+<div class="wrap"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table></div>
+<script>
+const ENTRY = { mid: "Middle of gap", near: "Near edge of gap", market: "Market" };
+const STOP = { "origin+1": "Start of move + 1 tick", "B+0.5ATR3": "FVG candle + 0.5 × 3M ATR", "B+1ATR3": "FVG candle + 1 × 3M ATR", "1ATR15": "1 × 15M ATR", "2ATR15": "2 × 15M ATR" };
+const TREND = { 0: "Any", 1: "With", "-1": "Against" };
+const signed = (v) => `<span class="${v > 0 ? "up" : "down"}">${v > 0 ? "+" : ""}${v.toFixed(1)}R</span>`;
+const COLS = [
+  ["#", null, (x) => x.rank, true],
+  ["Apr–Jul + Aug–Nov", "total", (x) => signed(x.total), true],
+  ["Trigger", "trigger", (x) => x.trigger],
+  ["Entry", "entry", (x) => ENTRY[x.entry]],
+  ["Stop", "stop", (x) => STOP[x.stop]],
+  ["Target", "target", (x) => x.target + "R", true],
+  ["Time limit", "limit_min", (x) => x.limit_min ? x.limit_min / 60 + " hours" : "None"],
+  ["Session (IST)", "session", (x) => x.session],
+  ["Min break × 15M ATR", "strength", (x) => x.strength || "None", true],
+  ["Trend", "trend", (x) => TREND[x.trend]],
+  ["Min stop", "min_stop", (x) => x.min_stop ? x.min_stop + " ticks" : "None", true],
+  ["Apr–Jul trades", "dev_n", (x) => x.dev_n, true],
+  ["Apr–Jul won", "dev_won", (x) => x.dev_won + "%", true],
+  ["Apr–Jul result", "dev_r", (x) => signed(x.dev_r), true],
+  ["Apr–Jul score", "dev_t", (x) => x.dev_t.toFixed(2), true],
+  ["Aug–Nov trades", "hold_n", (x) => x.hold_n, true],
+  ["Aug–Nov won", "hold_won", (x) => x.hold_won + "%", true],
+  ["Aug–Nov result", "hold_r", (x) => signed(x.hold_r), true],
+];
+let rows = [], sortKey = "total", asc = false;
+const FILTERS = { trigger: (v) => v, session: (v) => v, entry: (v) => ENTRY[v], stop: (v) => STOP[v], target: (v) => v + "R" };
+
+function draw() {
+  const picked = Object.keys(FILTERS).map((k) => [k, document.getElementById("f-" + k).value]).filter(([, v]) => v);
+  const shown = rows.filter((x) => picked.every(([k, v]) => String(x[k]) === v));
+  const value = (x) => (x[sortKey] === null ? -1 : x[sortKey]);
+  shown.sort((a, b) => (value(a) < value(b) ? -1 : value(a) > value(b) ? 1 : 0) * (asc ? 1 : -1));
+  document.getElementById("count").textContent = `Showing ${shown.length} of ${rows.length} rules`;
+  document.getElementById("head").innerHTML = COLS.map(([n, k, , num]) => `<th data-k="${k || ""}" class="${num ? "num " : ""}${k === sortKey ? "on" + (asc ? " asc" : "") : ""}">${n}</th>`).join("");
+  document.getElementById("body").innerHTML = shown.map((x) => "<tr>" + COLS.map(([, , f, num]) => `<td class="${num ? "num" : ""}">${f(x)}</td>`).join("") + "</tr>").join("");
+}
+
+fetch("rules_both_periods.json").then((r) => r.json()).then((data) => {
+  rows = data.map((x, i) => ({ ...x, rank: i + 1, total: Math.round((x.dev_r + x.hold_r) * 10) / 10 }));
+  for (const [k, label] of Object.entries(FILTERS)) {
+    const el = document.getElementById("f-" + k);
+    const values = [...new Set(rows.map((x) => x[k]))].sort((a, b) => (a < b ? -1 : 1));
+    el.innerHTML = `<option value="">All</option>` + values.map((v) => `<option value="${v}">${label(v)}</option>`).join("");
+    el.addEventListener("change", draw);
+  }
+  document.getElementById("head").addEventListener("click", (e) => {
+    const k = e.target.dataset && e.target.dataset.k;
+    if (!k) return;
+    if (k === sortKey) asc = !asc; else { sortKey = k; asc = false; }
+    draw();
+  });
+  draw();
+}).catch(() => { document.getElementById("count").textContent = "Could not load the rules. Please reload the page."; });
+</script>
+</body>
+</html>

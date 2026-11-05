@@ -126,13 +126,13 @@ def record(minutes, times, sigs, test, session=MAIN_SESSION):
     rows, waiting = [], []
     for g in sigs:
         s = g["s"]
-        row = {"day": datetime.fromtimestamp((g["at"] - 1) / 1000, UTC).date().isoformat(), "signal": ist(g["at"]), "at": g["at"] // 1000, "side": "buy" if s == 1 else "sell", "broke": g["price"], "level": g["level"], "status": "no trade"}
+        row = {"day": datetime.fromtimestamp((g["at"] - 1) / 1000, UTC).date().isoformat(), "signal": ist(g["at"]), "at": g["at"] // 1000, "t_ms": g["t"], "side": "buy" if s == 1 else "sell", "broke": g["price"], "level": g["level"], "status": "no trade"}
         rows.append(row)
         c = next((x for x in g["cands"] if test(x)), None)
         if c is None:
             row["reason"] = "No valid FVG."
             continue
-        row.update(gap=[c["low"], c["high"]], gap_ticks=c["gap"], fvg_candle=ist(c["candle"]), ready=ist(c["ready"]))
+        row.update(gap=[c["low"], c["high"]], gap_ticks=c["gap"], fvg_candle=ist(c["candle"]), candle_ms=c["candle"], ready=ist(c["ready"]))
         m = round((c["low"] + c["high"]) / 2 / TICK, 6)
         entry = round((math.floor(m) if s == 1 else math.ceil(m)) * TICK, 3)
         row["entry"] = entry
@@ -158,7 +158,7 @@ def record(minutes, times, sigs, test, session=MAIN_SESSION):
     free = -1
     for fill, _, row, s, entry, d in sorted(waiting, key=lambda x: (x[0], x[1])):
         res = run(minutes, s, fill, entry, d)
-        row.update(fill=ist(times[fill]), stop=res["stop"], target=res["target"], stop_ticks=d)
+        row.update(fill=ist(times[fill]), fill_ms=times[fill], stop=res["stop"], target=res["target"], stop_ticks=d)
         if fill < free:
             row["reason"] = "An earlier trade was still open."
             continue
@@ -167,7 +167,7 @@ def record(minutes, times, sigs, test, session=MAIN_SESSION):
         row["status"] = "open" if res["open"] else "closed"
         row["mark_r"] = round(res["r"], 4)
         if not res["open"]:
-            row.update(exit=ist(times[res["x"]]), exit_day=datetime.fromtimestamp(times[res["x"]] / 1000, UTC).date().isoformat(), exit_kind=res["kind"], px=res["px"], r=round(res["r"], 2), usdt=round(res["r"] * d * TICK * 100, 2))
+            row.update(exit=ist(times[res["x"]]), exit_ms=times[res["x"]], exit_day=datetime.fromtimestamp(times[res["x"]] / 1000, UTC).date().isoformat(), exit_kind=res["kind"], px=res["px"], r=round(res["r"], 2), usdt=round(res["r"] * d * TICK * 100, 2))
     return rows
 
 

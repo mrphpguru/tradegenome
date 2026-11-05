@@ -46,3 +46,11 @@ Times are New York clock and follow US clock changes. 1 tick = 0.001. "Candle hh
 | Paper with Telegram | New candles | Verdict at each rule's 30th trade |
 
 A rule that fails any step stays failed. It is not tuned on that data, and a new version needs its own clean data.
+
+## 5 · Results
+
+- **NG-R1 0.1 failed development:** 12 trades, 58.3 % won, −0.2R, −1.0R at 2 ticks. Not run on the sealed data.
+- **NG-R2 0.1 passed development** (80 trades, 45.0 %, +19.6R, +17.2R at 2 ticks) **and failed the sealed test, run 2026-11-04:** 1 Aug to 3 Nov, 64 trades,
+  34.4 % won, −5.1R, −7.4R at 2 ticks. Both rules stay failed. The sealed test ran before the spread record finished, on the assumed costs: the owner asked
+  for the test first, and a loss before any cost update cannot become a pass by this rule at realistic spreads.
+

@@ -24,10 +24,10 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from bots.tradegenome_sentinel.alerts import ema5, emabuy
+from bots.tradegenome_sentinel.alerts import ema5, emabuy, ngfvg
 
-ENGINES = {"ema5": ema5, "emabuy": emabuy}  # registry "engine" → the live engine module (settings_of, past)
-WARMUP_DAYS = {"ema5": 0, "emabuy": 7}  # extra recorded days read before the paper period (EMA 34 on 15M settles slowly)
+ENGINES = {"ema5": ema5, "emabuy": emabuy, "ngfvg": ngfvg}  # registry "engine" → the live engine module (settings_of, past)
+WARMUP_DAYS = {"ema5": 0, "emabuy": 7, "ngfvg": ngfvg.WINDOW_DAYS}  # extra recorded days read before the paper period (EMA 34 on 15M settles slowly)
 
 ROOT = Path(__file__).resolve().parent
 REGISTRY = ROOT / "registry.json"
@@ -82,7 +82,8 @@ def taken(rows: list[dict]) -> list[dict]:
     return [x for x in rows if not x["skipped"] and x["status"] in ("win", "loss")]
 
 
-def stats(trades: list[dict], weeks: float | None = None) -> dict:
+def stats(trades: list[dict], weeks: float | None = None, lots=None, dp: int = 2) -> dict:
+    lots = ema5.LOTS if lots is None else lots
     n = len(trades)
     out = {"trades": n, "weeks": None if weeks is None else round(weeks, 1)}
     if not n:
@@ -102,22 +103,23 @@ def stats(trades: list[dict], weeks: float | None = None) -> dict:
         worst = max(worst, streak)
     gw, gl = sum((p for p in pts if p > 0), Decimal(0)), -sum((p for p in pts if p <= 0), Decimal(0))
     risks = [Decimal(t["risk_pts"]) for t in trades if t.get("risk_pts")]
-    r2 = lambda v: float(round(v, 2))
-    out |= {"wins": len(wins), "losses": len(losses), "win_pct": r2(Decimal(100 * len(wins)) / n), "net_pts": r2(total),
-            "net_usd": r2(total * ema5.LOTS), "avg_pts": r2(mean), "sd_pts": round(sd, 2),
+    r2 = lambda v: float(round(v, dp))
+    money = lambda v: float(round(v, 2))
+    out |= {"wins": len(wins), "losses": len(losses), "win_pct": money(Decimal(100 * len(wins)) / n), "net_pts": r2(total),
+            "net_usd": money(total * lots), "avg_pts": r2(mean), "sd_pts": round(sd, dp),
             "avg_win_pts": r2(sum(wins, Decimal(0)) / len(wins)) if wins else None,
             "avg_loss_pts": r2(sum(losses, Decimal(0)) / len(losses)) if losses else None,
-            "pf": r2(gw / gl) if gl else None, "worst_dd_usd": r2(dd * ema5.LOTS), "worst_streak": worst,
+            "pf": money(gw / gl) if gl else None, "worst_dd_usd": money(dd * lots), "worst_streak": worst,
             "avg_risk_pts": r2(sum(risks, Decimal(0)) / len(risks)) if risks else None,
             "per_week": round(n / weeks, 1) if weeks else None}
     return out
 
 
-def split(trades: list[dict], by) -> dict:
+def split(trades: list[dict], by, lots=None, dp: int = 2) -> dict:
     groups: dict[str, list] = {}
     for t in trades:
         groups.setdefault(by(t["entry_ms"]), []).append(t)
-    return {k: {kk: v for kk, v in stats(g).items() if kk in ("trades", "wins", "win_pct", "net_usd", "avg_pts", "pf")}
+    return {k: {kk: v for kk, v in stats(g, None, lots, dp).items() if kk in ("trades", "wins", "win_pct", "net_usd", "avg_pts", "pf")}
             for k, g in sorted(groups.items())}
 
 
@@ -128,6 +130,8 @@ def build_baseline(sid: str, market: str) -> Path:
     from bots.tradegenome_sentinel.instrument import profile as ip
 
     st = find(sid)
+    if st and st["engine"] == "ngfvg" and market in ngfvg.MARKETS:
+        return _build_ngfvg_baseline(st, market)
     if not st or st["engine"] not in ENGINES or market != "xau":
         raise SystemExit(f"no baseline builder for {sid} on {market}")
     eng = ENGINES[st["engine"]]
@@ -155,6 +159,33 @@ def build_baseline(sid: str, market: str) -> Path:
                     "from_ms": start, "to_ms": end_ms},
            "stats": stats(tk, weeks), "periods": per, "by_month": split(tk, month), "by_session": split(tk, session),
            "trades": [{k: t[k] for k in ("side", "entry_ms", "exit_ms", "status", "net_pts", "risk_pts")} for t in tk]}
+    p = ROOT / st["markets"][market]["baseline"]
+    p.write_text(json.dumps(out, indent=1), encoding="utf-8")
+    return p
+
+
+def _build_ngfvg_baseline(st: dict, market: str) -> Path:
+    """FVG after CHoCH: the live engine over the market's archived minutes in the database."""
+    from bots.tradegenome_sentinel.instrument import profile as ip
+
+    eng = ngfvg.for_market(market)
+    minutes = eng.history_minutes()
+    periods = ip.get(market).periods
+    start = int(periods["development"][0].timestamp() * 1000)
+    end_ms = max(minutes) + 60_000
+    rows_all = setups(eng.past(minutes))
+    tk = taken(rows_all)
+    unit = (eng.LOTS, eng.PTS_DP)
+    per = {}
+    for name, (a, b) in periods.items():
+        lo, hi = int(a.timestamp() * 1000), int(b.timestamp() * 1000) if b else end_ms
+        per[name] = stats([t for t in tk if lo <= t["entry_ms"] < hi], (hi - lo) / (7 * 86_400_000), *unit) | {"from_ms": lo, "to_ms": hi}
+    stamp = hashlib.sha256(json.dumps([[t, *map(str, v)] for t, v in sorted(minutes.items())]).encode()).hexdigest()[:16]
+    out = {"format": "tg-sentinel-baseline/1", "strategy": st["id"], "version": st["version"], "market": market, "settings": ngfvg.settings_of(),
+           "engine": "alerts/ngfvg.py past (the live engine's code)", "built_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+           "data": {"file": f"sentinel_raw_candles {eng.pair}", "sha256": stamp, "from_ms": start, "to_ms": end_ms},
+           "stats": stats(tk, (end_ms - start) / (7 * 86_400_000), *unit), "periods": per, "by_month": split(tk, month, *unit), "by_session": split(tk, session, *unit),
+           "trades": [{k: t[k] for k in ("side", "entry_ms", "exit_ms", "status", "net_pts", "net_usd", "risk_pts", "entry", "stop", "target", "exit", "exit_kind", "conf_ms")} for t in tk]}
     p = ROOT / st["markets"][market]["baseline"]
     p.write_text(json.dumps(out, indent=1), encoding="utf-8")
     return p
@@ -205,7 +236,7 @@ def link(paper: list[dict], real: list[dict]) -> tuple[dict, list[dict]]:
     return out, [r for r in real if r["id"] not in used]
 
 
-def execution_gap(paper: list[dict], links: dict) -> dict:
+def execution_gap(paper: list[dict], links: dict, fee=None, lots=None, dp: int = 2) -> dict:
     """Linked pairs: entry slippage (points against the trader: + = worse than the paper entry) and the result gap."""
     pairs = [(p, links[p["entry_ms"]]) for p in paper if p["entry_ms"] in links]
     slips, gaps = [], []
@@ -214,13 +245,13 @@ def execution_gap(paper: list[dict], links: dict) -> dict:
             d = Decimal(r["entry"]) - Decimal(p["entry"])
             slips.append(-d if p["side"] == "short" else d)
         if r["gross_pts"] is not None and p["status"] in ("win", "loss"):
-            paper_gross = Decimal(p["net_pts"]) + (Decimal(p["entry"]) + Decimal(p["exit"])) * ema5.FEE
+            paper_gross = Decimal(p["net_pts"]) + (Decimal(p["entry"]) + Decimal(p["exit"])) * (ema5.FEE if fee is None else fee)
             gaps.append(Decimal(r["gross_pts"]) - paper_gross)
-    avg = lambda xs: float(round(sum(xs, Decimal(0)) / len(xs), 2)) if xs else None
+    avg = lambda xs: float(round(sum(xs, Decimal(0)) / len(xs), dp)) if xs else None
     return {"signals": len(paper), "taken": len(pairs), "skipped": len(paper) - len(pairs),
             "taken_pct": round(100 * len(pairs) / len(paper), 1) if paper else None,
             "avg_entry_slip_pts": avg(slips), "avg_result_gap_pts": avg(gaps),
-            "result_gap_usd": float(round(sum(gaps, Decimal(0)) * ema5.LOTS, 2)) if gaps else None}
+            "result_gap_usd": float(round(sum(gaps, Decimal(0)) * (ema5.LOTS if lots is None else lots), 2)) if gaps else None}
 
 
 # ---- health ---------------------------------------------------------------------------------------------------------
@@ -310,23 +341,30 @@ def detail(sid: str, market: str, now: datetime, live_dir: Path | None, live_all
     base = baseline(st, market)
     out["baseline"] = None if base is None else {k: base[k] for k in ("version", "settings", "engine", "built_utc", "data", "stats",
                                                                       "periods", "by_month", "by_session")}
+    if base is not None and st["engine"] == "ngfvg":
+        out["backtest_trades"] = base["trades"]
     if base is None or live_dir is None or st["engine"] not in ENGINES:
         out["paper"] = None
         return out
     eng = ENGINES[st["engine"]]
+    if st["engine"] == "ngfvg":
+        eng = eng.for_market(market)
+    lots, dp = getattr(eng, "LOTS", None), getattr(eng, "PTS_DP", 2)
+    if hasattr(eng, "UNITS"):
+        out["units"] = eng.UNITS
     diffs = _settings_diff(st["settings"], live_settings)
     after = base["data"]["to_ms"]
     days = max(3, (now - datetime.fromtimestamp(after / 1000, UTC)).days + 3) + WARMUP_DAYS[st["engine"]]
-    minutes = ema5.recent_minutes(now, days=days, root=live_dir)
+    minutes = eng.minutes(now, days) if hasattr(eng, "minutes") else ema5.recent_minutes(now, days=days, root=live_dir)
     rows = setups(eng.past(minutes, eng.settings_of(st["settings"]), 10_000), after) if minutes else []
     first_ms = min(minutes) if minutes else None
     weeks = (out["now_ms"] - max(after, first_ms or after)) / (7 * 86_400_000)
     since = ist_midnight_ms(ms["since"]) if ms.get("since") else None
     fwd = taken(rows)
     live_rows = [x for x in rows if since and x["entry_ms"] >= since]
-    out["paper"] = {"first_ms": first_ms, "after_ms": after, "since_ms": since, "stats": stats(fwd, weeks),
-                    "since_live": stats(taken(live_rows), max((out["now_ms"] - since) / (7 * 86_400_000), 0.01) if since else None),
-                    "by_month": split(fwd, month), "by_session": split(fwd, session), "setups": rows[::-1],
+    out["paper"] = {"first_ms": first_ms, "after_ms": after, "since_ms": since, "stats": stats(fwd, weeks, lots, dp),
+                    "since_live": stats(taken(live_rows), max((out["now_ms"] - since) / (7 * 86_400_000), 0.01) if since else None, lots, dp),
+                    "by_month": split(fwd, month, lots, dp), "by_session": split(fwd, session, lots, dp), "setups": rows[::-1],
                     "open": sum(not x["skipped"] and x["status"] in ("waiting", "open") for x in rows),
                     "void": sum(not x["skipped"] and x["status"] == "void" for x in rows),
                     "atr_skipped": sum(not x["skipped"] and x["status"] == "skip" for x in rows),
@@ -339,7 +377,7 @@ def detail(sid: str, market: str, now: datetime, live_dir: Path | None, live_all
             real = [real_trade(j) for j in journal(market, start, now)]
             candidates = [x for x in rows if not x["skipped"] and x["entry"] is not None and x["status"] not in ("void", "skip")]
             links, off = link(candidates, real)
-            gap = execution_gap(candidates, links)
+            gap = execution_gap(candidates, links, getattr(eng, "FEE_RATE", None), lots, dp)
             out["real"] = {"trades": len(real), "linked": len(links), "off_rule": off, "gap": gap}
             for x in out["paper"]["setups"]:
                 x["real"] = links.get(x["entry_ms"])

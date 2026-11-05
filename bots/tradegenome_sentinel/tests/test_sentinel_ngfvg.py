@@ -23,7 +23,7 @@ def sig(fvg, s=1, level=2.95, at=None, end_i=None, count=None, cancel=None):
 
 
 def fvg(ready, low=2.99, high=3.01):
-    return {"gap": round((high - low) / ngfvg.TICK), "low": low, "high": high, "candle": ready - 2 * ngfvg.M3, "ready": ready, "rule_b": True}
+    return {"gap": round((high - low) / ngfvg.NATGAS.tick), "low": low, "high": high, "candle": ready - 2 * ngfvg.M3, "ready": ready, "rule_b": True}
 
 
 def test_no_fvg_waits_then_ends():
@@ -74,11 +74,110 @@ def test_one_trade_at_a_time():
     assert [x["stage"] for x in got] == ["open", "skipped"]
 
 
+def test_first_limit_to_fill_takes_the_slot_not_the_oldest_signal():
+    n = int(ngfvg.OPEN_AFTER / MIN)
+    rows = minutes_flat(n, 3.2)
+    rows += [(DAY0 + n * MIN, 3.0, 3.0, 2.998, 3.0)]  # reaches the newer signal's limit at 3.000
+    rows += [(DAY0 + (n + 1) * MIN, 3.0, 3.0, 2.99, 2.99)]  # later reaches the older signal's limit at 2.992
+    rows += [(DAY0 + (n + 2) * MIN, 2.99, 2.995, 2.985, 2.99)]
+    times = [m[0] for m in rows]
+    older = sig(fvg(DAY0 + 5 * MIN, low=2.985, high=2.999), at=DAY0 + MIN, count=len(rows), level=2.90)
+    newer = sig(fvg(DAY0 + 6 * MIN), at=DAY0 + 2 * MIN, count=len(rows))
+    got = ngfvg.book(rows, times, [older, newer])
+    assert got[0]["entry"] == 2.992 and got[1]["entry"] == 3.0
+    assert [got[0]["stage"], got[1]["stage"]] == ["skipped", "open"]
+
+
+def test_past_has_the_tracker_shape(monkeypatch):
+    n = int(ngfvg.OPEN_AFTER / MIN)
+    rows = minutes_flat(n, 3.2) + [(DAY0 + n * MIN, 3.0, 3.0, 2.998, 3.0), (DAY0 + (n + 1) * MIN, 3.0, 3.06, 3.0, 3.05)]
+    times = [m[0] for m in rows]
+    monkeypatch.setattr(ngfvg.NATGAS, "structure", lambda minutes: (rows, [], {}, {}))
+    monkeypatch.setattr(ngfvg.NATGAS, "signals", lambda *a: ([sig(fvg(DAY0 + 5 * MIN), at=DAY0 + MIN, count=len(rows))], times))
+    x = ngfvg.past({})["setups"][0]
+    assert x["side"] == "long" and x["status"] == "win" and x["entry"] == "3.000" and x["stop"] == "2.949" and x["exit"] == "3.051" and not x["skipped"]
+    assert x["entry_ms"] == DAY0 + n * MIN and float(x["net_usd"]) > 0 and abs(float(x["net_usd"]) - float(x["net_pts"]) * 100) < 0.01
+
+
 def test_thursday_report_window():
     thursday = int(datetime(2026, 11, 12, 15, 20, tzinfo=UTC).timestamp() * 1000)  # 10:20 New York
     assert ngfvg.blackout(thursday)
     assert not ngfvg.blackout(thursday + 3_600_000)
     assert not ngfvg.blackout(thursday - 3 * 86_400_000)
+
+
+def test_report_window_warning_in_messages():
+    thursday = int(datetime(2026, 11, 12, tzinfo=UTC).timestamp() * 1000)
+    x = {"side": "buy", "at": thursday, "broke": 2.99, "low": 2.99, "high": 3.01, "gap": 20, "entry": 3.0, "stop": 2.949, "target": 3.051, "ticks": 51, "open_ms": thursday + ngfvg.OPEN_AFTER, "rule_b": False}
+    a, z = ngfvg.report_window(thursday)
+    assert ngfvg.ist(a) == "20:45" and ngfvg.ist(z) == "21:15"
+    assert "pull the limit from 20:45 to 21:15 IST" in ngfvg.setup_text("NATGAS", x, thursday)
+    assert "do not place the limit until 21:15 IST" in ngfvg.setup_text("NATGAS", x, a + MIN)
+    assert "GAS REPORT" not in ngfvg.setup_text("NATGAS", x, z + MIN) and "THURSDAY" not in ngfvg.setup_text("NATGAS", x, z + MIN)
+    assert "THURSDAY GAS REPORT" in ngfvg.place_text("NATGAS", x)
+    assert "PULL your limit at 3.000" in ngfvg.report_pull_text("NATGAS", x) and "PLACE the limit back" in ngfvg.report_back_text("NATGAS", x)
+    monday = {**x, "open_ms": DAY0 + ngfvg.OPEN_AFTER}
+    assert "GAS REPORT" not in ngfvg.setup_text("NATGAS", monday, DAY0)
+
+
+def test_pass_sends_pull_and_back_once(monkeypatch):
+    from bots.tradegenome_sentinel.alerts import __main__ as A
+    from bots.tradegenome_sentinel.alerts import store
+
+    thursday = int(datetime(2026, 11, 12, tzinfo=UTC).timestamp() * 1000)
+    a, z = ngfvg.report_window(thursday)
+    sent = []
+    monkeypatch.setattr(A, "fire", lambda m, kind, title, text, url, root, push=True, settings=None, now=None, where=None, **ids: sent.append(ids["event"]))
+    monkeypatch.setattr(A, "mark", lambda *x, **y: {"url": "", "at_ms": 0, "tf": "3M", "levels": []})
+    m = store.MARKETS["natgas"]
+    state = {"ngfvg": {"sent": [], "started_ms": thursday}}
+
+    def walk(minute):
+        count = (minute - thursday) // MIN + 1
+        rows = [(thursday + i * MIN, 3.2, 3.201, 3.199, 3.2) for i in range(count)]
+        monkeypatch.setattr(ngfvg.NATGAS, "structure", lambda minutes: (rows, [], {}, {}))
+        monkeypatch.setattr(ngfvg.NATGAS, "signals", lambda *x: ([{**sig(fvg(thursday + 5 * MIN), at=thursday + MIN, count=count), "day": thursday}], [r[0] for r in rows]))
+        A._ngfvg_seen.clear()
+        A._ngfvg_newest.clear()
+        A.pass_ngfvg(m, state, {}, datetime.fromtimestamp((minute + MIN) / 1000, UTC), store.ROOT, {minute: ()})
+
+    walk(thursday + 10 * MIN)
+    assert sent == ["setup"]
+    walk(thursday + ngfvg.OPEN_AFTER)
+    assert sent == ["setup", "place"]
+    walk(a - ngfvg.REPORT_WARN_MS)
+    assert sent == ["setup", "place", "gas report"]
+    walk(a + 2 * MIN)
+    assert sent == ["setup", "place", "gas report"]
+    walk(z)
+    assert sent == ["setup", "place", "gas report", "limit back"]
+    walk(z + 3 * MIN)
+    assert sent == ["setup", "place", "gas report", "limit back"]
+
+
+def test_crude_has_its_own_numbers():
+    e = ngfvg.CRUDE
+    wednesday = int(datetime(2026, 11, 11, tzinfo=UTC).timestamp() * 1000)
+    a, z = e.report_window(wednesday)
+    assert ngfvg.ist(a) == "20:45" and ngfvg.ist(z) == "21:15" and e.blackout(a) and not ngfvg.NATGAS.blackout(a)
+    assert e.report_window(wednesday + 86_400_000) is None
+    rows = [(DAY0 + i * MIN, 88.5, 88.51, 88.49, 88.5) for i in range(800)]
+    times = [m[0] for m in rows]
+    g = {"s": 1, "at": DAY0 + MIN, "t": DAY0 - 899_000, "price": 88.0, "level": 87.0, "day": DAY0, "end_i": 800, "cancel_ms": None, "fvg": {"gap": 10, "low": 87.9, "high": 88.0, "candle": DAY0, "ready": DAY0 + 5 * MIN, "rule_b": True}}
+    x = e.book(rows, times, [g])[0]
+    assert x["entry"] == 87.95 and x["stop"] == 86.99 and x["target"] == 88.91 and x["ticks"] == 96 and x["stage"] == "setup"
+    text = e.setup_text("CRUDE", x, DAY0)
+    assert "87.95" in text and "86.99" in text and "at 3 qty" in text and "GAS" not in text
+
+
+def test_a_session_book_uses_its_own_hours():
+    n = 2 * 60
+    rows = minutes_flat(n, 3.2) + [(DAY0 + n * MIN, 3.0, 3.0, 2.998, 3.0)] + [(DAY0 + (n + 1 + i) * MIN, 3.0, 3.001, 2.999, 3.0) for i in range(3)]
+    times = [m[0] for m in rows]
+    g = sig(fvg(DAY0 + 5 * MIN), at=DAY0 + MIN, count=len(rows))
+    assert ngfvg.NATGAS.book(rows, times, [g])[0]["stage"] == "dead"
+    assert ngfvg.NATGAS.book(rows, times, [g], session="05:30-13:30")[0]["stage"] == "open"
+    assert ngfvg.NATGAS.book(rows, times, [g], rule="B")[0]["stage"] == "waiting"  # no rule B FVG yet, and the day is not over
 
 
 def test_messages_name_the_levels():

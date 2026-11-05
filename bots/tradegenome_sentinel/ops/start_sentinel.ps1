@@ -91,6 +91,9 @@ function Running($job) {
 # not answered for that long) is STALE. Each change is logged once to supervisor.log and feed_alerts.log and shown as
 # a Windows message; feed_health.json holds the latest check for both markets.
 $staleMinutes = 5
+# A viewer that has just opened reports "not fresh" with no error until its first poll catches up (38 s seen on 3 Nov), so
+# that answer must last this long before it alerts. An answer with an error, or no answer, follows its own rule above.
+$quietGraceMinutes = 2
 $feeds = @{ 8766 = @{ Name = 'gold'; Key = 'xau'; Stale = $false; Session = $true; LastAnswer = Get-Date }
             8768 = @{ Name = 'natural gas'; Key = 'natgas'; Stale = $false; Session = $true; LastAnswer = Get-Date }
             8772 = @{ Name = 'silver'; Key = 'xag'; Stale = $false; Session = $true; LastAnswer = Get-Date }
@@ -106,6 +109,13 @@ function Alert($msg, $market = 'system') {
     if ($LASTEXITCODE -ne 0) { try { & msg.exe $env:USERNAME /TIME:3600 "TradeGenome Sentinel: $msg" 2>$null } catch { } }
 }
 
+# True while "not fresh, no error" is younger than the grace. Once a market is already stale it stays stale.
+function Hold-Quiet($f, $notFresh, $lastError, $now) {
+    if (-not $notFresh -or $lastError) { $f.QuietSince = $null; return $false }
+    if (-not $f.QuietSince) { $f.QuietSince = $now }
+    (-not $f.Stale) -and (($now - $f.QuietSince).TotalMinutes -lt $quietGraceMinutes)
+}
+
 function Check-Feeds {
     $now = Get-Date
     $health = @{}
@@ -118,12 +128,14 @@ function Check-Feeds {
             $f.Session = [bool]$s.session_open
             $age = ($now.ToUniversalTime() - ([datetimeoffset]::Parse($s.latest_completed_close)).UtcDateTime).TotalMinutes
             $why = if (-not $s.feed_fresh) { "feed not fresh ($($s.last_error))" } elseif ($age -gt $staleMinutes) { "newest minute $([int]$age) min old" } else { $null }
+            $hold = Hold-Quiet $f (-not $s.feed_fresh) $s.last_error $now
         } else {
             $age = $null
+            $hold = Hold-Quiet $f $false $null $now
             $down = ($now - $f.LastAnswer).TotalMinutes
             $why = if ($down -gt $staleMinutes) { "viewer :$port not answering for $([int]$down) min" } else { $null }
         }
-        $stale = $f.Session -and $why
+        $stale = $f.Session -and $why -and -not $hold
         if ($stale -and -not $f.Stale) { Alert "$($f.Name) FEED STALE: $why" $f.Key }
         if (-not $stale -and $f.Stale) { Alert "$($f.Name) feed OK again" $f.Key }
         $f.Stale = [bool]$stale

@@ -159,7 +159,8 @@ no-trade minutes the D-NG6/8 fill rule covers); natural gas 15M 0 missing.
 
 **Feed watch** (`ops/start_sentinel.ps1`, `Check-Feeds`, every 30 s): during the session, a viewer whose newest
 completed minute is more than 5 minutes old, whose feed is not fresh, or that has not answered for 5 minutes is
-STALE. Each change (stale / OK again) is written once to `logs/supervisor.log` and `logs/feed_alerts.log` and shown
+STALE. Not fresh with no error must last 2 minutes first, because a viewer that has just opened reports it until its
+first poll catches up; not fresh with an error is STALE at once. Each change (stale / OK again) is written once to `logs/supervisor.log` and `logs/feed_alerts.log` and shown
 as a Windows message (`msg.exe`); `logs/feed_health.json` holds the latest check. Off-session (weekend, daily break)
 never alerts. Tested against a fake viewer: one alert per change, no repeats, recovery reported.
 

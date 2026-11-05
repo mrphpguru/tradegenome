@@ -67,7 +67,7 @@ function splits() {
 function buildChart() {
   const opts = { layout: { background: { color: "#0f1115" }, textColor: "#cfd3dc" },
     grid: { vertLines: { color: "#1b1f28" }, horzLines: { color: "#1b1f28" } },
-    timeScale: { timeVisible: true, secondsVisible: false, rightOffset: 4 }, crosshair: { mode: 0 } };
+    timeScale: { timeVisible: true, secondsVisible: false, rightOffset: 4 }, crosshair: { mode: 0 }, localization: { dateFormat: "dd-MM-yyyy" } };
   chart = LightweightCharts.createChart($("chart"), { ...opts, autoSize: true });
   candles = chart.addCandlestickSeries({ upColor: "#2fbf71", downColor: "#e5534b", wickUpColor: "#2fbf71", wickDownColor: "#e5534b", borderVisible: false });
   const cols = B.chart ? B.chart.columns : [];
@@ -105,7 +105,7 @@ function paintCandles(entryT, side) {
 }
 
 function buildEquity() {
-  const ch = LightweightCharts.createChart($("equity"), { autoSize: true, layout: { background: { color: "#0f1115" }, textColor: "#cfd3dc" },
+  const ch = LightweightCharts.createChart($("equity"), { autoSize: true, localization: { dateFormat: "dd-MM-yyyy" }, layout: { background: { color: "#0f1115" }, textColor: "#cfd3dc" },
     grid: { vertLines: { visible: false }, horzLines: { color: "#1b1f28" } }, timeScale: { timeVisible: false } });
   eq = ch.addBaselineSeries({ baseValue: { type: "price", price: 0 }, lineWidth: 2 });
   let cum = 0, last = 0;

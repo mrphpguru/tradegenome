@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Natural gas day by day</title>
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  :root { --bg:#0b1220; --panel:#111a2c; --line:#1e2a40; --text:#e6edf7; --muted:#8ea0b8; --up:#2fce74; --down:#f4615f; --amber:#facc15; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 Inter,"Segoe UI",system-ui,sans-serif; display:flex; flex-direction:column; }
+  header { padding:8px 12px; border-bottom:1px solid var(--line); display:flex; gap:8px 14px; align-items:center; flex-wrap:wrap; }
+  header b { font-size:15px; } .mute { color:var(--muted); } .up { color:var(--up); } .down { color:var(--down); }
+  button, select, input[type=date] { font:inherit; color:var(--text); background:#24324b; border:1px solid transparent; border-radius:7px; padding:6px 10px; min-height:36px; cursor:pointer; }
+  button:hover { border-color:#3b82f6; } button:focus-visible, input:focus-visible { outline:2px solid #fff; outline-offset:1px; } button:disabled { opacity:.4; cursor:default; border-color:transparent; }
+  button.on { background:#1d4ed8; } input[type=date] { color-scheme:dark; }
+  #wrap { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) 340px; }
+  #left { min-height:0; display:flex; flex-direction:column; min-width:0; }
+  #summary { padding:8px 12px; border-bottom:1px solid var(--line); }
+  #summary h2 { font-size:15px; margin:0 0 2px; }
+  #facts { display:flex; gap:3px 14px; flex-wrap:wrap; font-size:13px; }
+  #stage { flex:1; min-height:260px; position:relative; } #chart { position:absolute; inset:0; }
+  #tf { position:absolute; left:8px; top:8px; z-index:5; display:flex; gap:4px; } #tf button { min-height:28px; padding:2px 9px; font-size:12px; background:rgba(36,50,75,.92); } #tf button.on { background:#1d4ed8; }
+  #key { padding:4px 12px 4px 100px; font-size:11.5px; color:var(--muted); border-top:1px solid var(--line); } #key span { margin-right:12px; white-space:nowrap; display:inline-block; }
+  aside { border-left:1px solid var(--line); min-height:0; display:flex; flex-direction:column; }
+  #totals { padding:8px 12px; border-bottom:1px solid var(--line); font-size:13px; }
+  #filters { padding:6px 12px; display:flex; gap:6px; border-bottom:1px solid var(--line); } #filters button { min-height:30px; padding:3px 9px; font-size:12.5px; }
+  #list { overflow:auto; flex:1; }
+  .row { display:grid; grid-template-columns:96px 1fr 62px 58px; gap:6px; width:100%; text-align:left; padding:7px 12px; border:0; border-bottom:1px solid var(--line); border-radius:0; background:transparent; min-height:38px; font-size:13px; }
+  .row.sel { background:#1b2a4a; } .row .n { text-align:right; font-variant-numeric:tabular-nums; }
+  @media (max-width:820px) { html, body { height:auto; } #wrap { display:block; } #stage { height:58vh; min-height:320px; flex:none; } aside { border-left:0; border-top:1px solid var(--line); } #list { max-height:60vh; } }
+</style>
+</head>
+<body>
+<header>
+  <b>Natural gas day by day</b>
+  <button id="prev" aria-label="Previous day">◀ Older</button>
+  <input type="date" id="pick" aria-label="Choose a day">
+  <button id="next" aria-label="Next day">Newer ▶</button>
+  <a href="one_setup.html" style="color:#60a5fa">One setup, step by step</a>
+  <span class="mute">Rule: first CHoCH, 3M gap, fixed 1:2, no trail, stop = FVG candle + 0.5 ATR. CoinDCX day, 05:30 to 05:30 IST. Exploring, not a frozen test. No orders.</span>
+</header>
+<div id="wrap">
+  <div id="left">
+    <div id="summary"><h2 id="title"></h2><div id="facts"></div></div>
+    <div id="stage"><div id="tf"><button data-tf="m15" class="on">15M</button><button data-tf="m3">3M</button><button id="whole">Whole day</button></div><div id="chart"></div></div>
+    <div id="key"><span>1st C: the only CHoCH the rule uses</span><span>Grey candles: not this day</span><span>C CHoCH</span><span>B BOS</span><span>M MSS</span><span>ENTRY arrow</span><span>EXIT dot, with the result</span><span>Blue dotted: gap</span><span>Yellow: entry</span><span>Red: stop</span><span>Green: target</span><span>Times are IST</span></div>
+  </div>
+  <aside>
+    <div id="totals"></div>
+    <div id="filters"><button data-f="trades" class="on">Trade days</button><button data-f="all">All days</button></div>
+    <div id="list" role="list"></div>
+  </aside>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const IST = 19800;
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const sign = (v, d = 2) => (v > 0 ? "+" : "") + v.toFixed(d);
+const when = (ms) => new Date(ms + IST * 1000).toISOString().slice(5, 16).replace("T", " ").replace(/^(\d\d)-(\d\d)/, "$2-$1");
+const hm = (t) => new Date(t * 1000).toISOString().slice(11, 16);
+let index, cur, home, width = 0, tf = "m15", filter = "trades", lines = [];
+const chart = LightweightCharts.createChart($("chart"), {
+  autoSize: true, layout: { background: { color: "#0b1220" }, textColor: "#8ea0b8" }, grid: { vertLines: { color: "#141e30" }, horzLines: { color: "#141e30" } },
+  rightPriceScale: { borderColor: "#1e2a40" }, timeScale: { borderColor: "#1e2a40", timeVisible: true, secondsVisible: false, tickMarkFormatter: (t) => { const s = new Date(t * 1000).toISOString(); return s.slice(11, 16) === "00:00" ? s.slice(8, 10) + "/" + s.slice(5, 7) : s.slice(11, 16); } },
+  localization: { timeFormatter: (t) => new Date(t * 1000).toISOString().slice(5, 16).replace("T", " ").replace(/^(\d\d)-(\d\d)/, "$2-$1") + " IST", priceFormatter: (p) => p.toFixed(3) },
+});
+const candles = chart.addCandlestickSeries({ upColor: "#2fce74", downColor: "#f4615f", borderVisible: false, wickUpColor: "#2fce74", wickDownColor: "#f4615f", lastValueVisible: false, priceLineVisible: false, priceFormat: { type: "price", precision: 3, minMove: 0.001 } });
+const trail = chart.addLineSeries({ color: "#f4615f", lineWidth: 2, lineType: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+
+function totals() {
+  const t = index.days.filter((d) => d.status === "win" || d.status === "loss");
+  const wins = t.filter((d) => d.r > 0).length, net = t.reduce((a, d) => a + d.r, 0), usd = t.reduce((a, d) => a + d.usdt, 0);
+  const open = index.days.filter((d) => d.status === "open").length;
+  $("totals").innerHTML = `<b>All ${t.length} trades:</b> ${t.length ? Math.round(100 * wins / t.length) : 0}% won · <b class="${net >= 0 ? "up" : "down"}">${sign(net, 1)}R</b> · ${sign(usd, 1)} USDT at ${index.qty} qty${open ? ` · ${open} open` : ""}<br><span class="mute">After fee and 1 tick on stops. Funding not included.</span>`;
+}
+function list() {
+  const rows = [...index.days].reverse().filter((d) => filter === "all" || ["win", "loss", "open"].includes(d.status));
+  $("list").innerHTML = rows.map((d) => {
+    const res = d.status === "open" ? "open" : d.r == null ? "–" : sign(d.r) + "R";
+    const cls = d.r > 0 ? "up" : d.r < 0 ? "down" : "mute";
+    const side = d.side ? d.side.toUpperCase() : "no trade";
+    return `<button class="row ${cur && cur.day === d.day ? "sel" : ""}" data-day="${d.day}" role="listitem"><span>${esc(d.day.slice(8))}-${esc(d.day.slice(5, 7))}-${esc(d.day.slice(0, 4))} ${esc(d.weekday)}</span><span class="${d.side === "buy" ? "up" : d.side === "sell" ? "down" : "mute"}">${side}</span><span class="n ${cls}">${res}</span><span class="n mute">${d.status === "win" || d.status === "loss" ? sign(d.cum, 1) : ""}</span></button>`;
+  }).join("");
+  const sel = $("list").querySelector(".sel");
+  if (sel) sel.scrollIntoView({ block: "nearest" });
+}
+function draw() {
+  const size = tf === "m15" ? 900 : 180, rows = cur[tf];
+  const inDay = (sec) => sec >= cur.start && sec < cur.end;
+  candles.setData(rows.map(([t, o, h, l, c]) => ({ time: t + IST, open: o, high: h, low: l, close: c, ...(inDay(t) ? {} : { color: "#3a475c", wickColor: "#3a475c" }) })));
+  lines.forEach((l) => candles.removePriceLine(l)); lines = [];
+  const P = (price, color, title, lineStyle = 2, lineWidth = 1) => lines.push(candles.createPriceLine({ price, color, title, lineStyle, lineWidth, axisLabelVisible: true }));
+  const su = cur.setup, tr = cur.trade;
+  const snap = (sec) => Math.floor(sec / size) * size + IST;
+  const have = new Set(rows.map((r) => r[0] + IST));
+  const marks = [];
+  if (tf === "m15") {
+    const first = cur.events.find((e) => e.label === "CHoCH" && inDay(e.at / 1000));
+    cur.events.forEach((e) => { const up = e.dir === "up", t = Math.floor(e.t / 1000) + IST, here = inDay(e.at / 1000); if (have.has(t)) marks.push({ time: t, position: up ? "belowBar" : "aboveBar", color: !here ? "#3a475c" : e.label === "CHoCH" ? "#facc15" : e.label === "MSS" ? "#c084fc" : "#64748b", shape: up ? "arrowUp" : "arrowDown", text: e === first ? "1st C" : e.label[0] }); });
+  }
+  if (su) { P(su.gap[0], "#60a5fa", "Gap"); P(su.gap[1], "#60a5fa", "Gap"); }
+  trail.setData([]);
+  if (tr) {
+    const buy = tr.s === 1;
+    P(tr.entry, "#facc15", "Entry", 0, 2);
+    P(tr.first_stop, "#f4615f", "Stop", 2, 1); P(tr.target, "#2fce74", "Target", 2, 1);
+    if (!tr.open) P(tr.exit, tr.r > 0 ? "#2fce74" : "#f4615f", "Exit", 0, 1);
+    const t0 = snap(tr.signal_ms / 1000);
+    if (have.has(t0)) marks.push({ time: t0, position: buy ? "belowBar" : "aboveBar", color: "#facc15", shape: buy ? "arrowUp" : "arrowDown", text: "ENTRY" });
+    if (!tr.open) { const t1 = snap(tr.exit_ms / 1000); if (have.has(t1)) marks.push({ time: t1, position: buy ? "aboveBar" : "belowBar", color: tr.r > 0 ? "#2fce74" : "#f4615f", shape: "circle", text: "EXIT " + sign(tr.r) + "R" }); }
+    const pts = [], endT = tr.open ? rows[rows.length - 1][0] : tr.exit_ms / 1000;
+    tr.steps.forEach(([ms, p]) => { const t = Math.floor(ms / 1000 / 60) * 60 + IST; if (!pts.length || t > pts[pts.length - 1].time) pts.push({ time: t, value: p }); else pts[pts.length - 1].value = p; });
+    const e = Math.floor(endT / 60) * 60 + IST; if (e > pts[pts.length - 1].time) pts.push({ time: e, value: pts[pts.length - 1].value });
+    trail.setData(pts);
+  }
+  marks.sort((a, b) => a.time - b.time);
+  candles.setMarkers(marks);
+  const a = cur.start + IST, z = (tr && !tr.open ? Math.max(cur.end, tr.exit_ms / 1000 + 3600) : cur.end) + IST;
+  home = { from: a - size * 4, to: z + size * 2 };
+  showDay();
+}
+function showDay() { if (home) chart.timeScale().setVisibleRange(home); }
+function summary() {
+  const d = cur.day, tr = cur.trade, wd = new Date(d + "T00:00:00Z").toUTCString().slice(0, 3);
+  $("title").textContent = `${wd} ${d.slice(8)}-${d.slice(5, 7)}-${d.slice(0, 4)}: ${tr ? (tr.open ? "trade still open" : tr.r > 0 ? "profit" : "loss") : "no trade"}`;
+  $("title").className = tr ? (tr.open ? "" : tr.r > 0 ? "up" : "down") : "mute";
+  if (!tr) { $("facts").innerHTML = `<span>${esc(cur.reason)}</span>`; return; }
+  const side = tr.s === 1 ? '<b class="up">BUY</b>' : '<b class="down">SELL</b>';
+  const res = tr.open ? `<span>Open: ${sign(tr.float_r)}R at the last candle · stop ${tr.last_stop.toFixed(3)}</span>` : `<span class="${tr.r > 0 ? "up" : "down"}"><b>${sign(tr.r)}R</b> · ${sign(tr.usdt)} USDT at ${index.qty} qty</span><span>${tr.exit_kind === "target" ? "Target" : "Stop"} hit ${tr.exit.toFixed(3)} at ${when(tr.exit_ms)} IST</span><span>Held ${(tr.hold_min / 60).toFixed(1)} h</span>`;
+  $("facts").innerHTML = `${side}<span>Entry ${tr.entry.toFixed(3)} at ${when(tr.signal_ms)} IST</span><span>Stop ${tr.first_stop.toFixed(3)} (${tr.stop_ticks} ticks, buffer ${tr.buffer_ticks})</span><span>Target ${tr.target.toFixed(3)}</span><span>Best move ${tr.best_ticks} ticks</span>${res}`;
+}
+async function open(day) {
+  cur = await (await fetch(`days_atr/${day}.json`)).json();
+  $("pick").value = day;
+  summary(); draw(); list();
+  const i = index.days.findIndex((d) => d.day === day);
+  $("prev").disabled = i <= 0; $("next").disabled = i >= index.days.length - 1;
+  history.replaceState(null, "", "#" + day);
+}
+function step(by) { const i = index.days.findIndex((d) => d.day === cur.day) + by; if (index.days[i]) open(index.days[i].day); }
+$("prev").onclick = () => step(-1);
+$("next").onclick = () => step(1);
+$("pick").onchange = () => { if (index.days.some((d) => d.day === $("pick").value)) open($("pick").value); };
+$("list").onclick = (e) => { const b = e.target.closest("[data-day]"); if (b) open(b.dataset.day); };
+$("whole").onclick = showDay;
+new ResizeObserver(() => { const w = $("chart").clientWidth; if (w && w !== width) { width = w; requestAnimationFrame(showDay); } }).observe($("chart"));
+document.querySelectorAll("#tf [data-tf]").forEach((b) => { b.onclick = () => { tf = b.dataset.tf; document.querySelectorAll("#tf [data-tf]").forEach((x) => x.classList.toggle("on", x === b)); draw(); }; });
+document.querySelectorAll("#filters button").forEach((b) => { b.onclick = () => { filter = b.dataset.f; document.querySelectorAll("#filters button").forEach((x) => x.classList.toggle("on", x === b)); list(); }; });
+addEventListener("hashchange", () => { const want = location.hash.slice(1); if (cur && want !== cur.day && index.days.some((d) => d.day === want)) open(want); });
+document.addEventListener("keydown", (e) => { if (e.target.tagName === "INPUT") return; if (e.key === "ArrowLeft") step(-1); if (e.key === "ArrowRight") step(1); });
+(async () => {
+  index = await (await fetch("days_atr_index.json")).json();
+  totals();
+  $("pick").min = index.days[0].day; $("pick").max = index.days[index.days.length - 1].day;
+  const want = location.hash.slice(1);
+  await open(index.days.some((d) => d.day === want) ? want : index.days[index.days.length - 1].day);
+})();
+</script>
+</body>
+</html>
