@@ -3,41 +3,62 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Natural gas paper record: rules A and B</title>
+<title>Natural gas paper record: rules A and B by session</title>
 <style>
   :root { color-scheme: dark; --bg:#0b1220; --panel:#111a2c; --line:#1e2a40; --text:#e6edf7; --muted:#8ea0b8; --up:#2fce74; --down:#f4615f; }
   * { box-sizing:border-box; }
   body { margin:0; padding:14px; background:var(--bg); color:var(--text); font:14px/1.45 Inter,"Segoe UI",system-ui,sans-serif; }
   h1 { font-size:18px; margin:0 0 6px; } h2 { font-size:15px; margin:18px 0 6px; }
   .mute { color:var(--muted); font-size:13px; } .up { color:var(--up); } .down { color:var(--down); }
-  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; margin:12px 0; }
-  .card { background:var(--panel); border:1px solid var(--line); border-radius:9px; padding:10px 12px; }
-  .card b { font-size:16px; } .big { font-size:22px; font-weight:700; font-variant-numeric:tabular-nums; }
   .wrap { overflow-x:auto; border:1px solid var(--line); border-radius:8px; }
   table { border-collapse:collapse; width:100%; white-space:nowrap; font-variant-numeric:tabular-nums; }
-  th, td { padding:7px 10px; border-bottom:1px solid var(--line); text-align:left; } th { background:var(--panel); font-weight:600; }
-  tr:last-child td { border-bottom:0; } td.why { white-space:normal; min-width:220px; }
+  th, td { padding:8px 10px; border-bottom:1px solid var(--line); text-align:left; } th { background:var(--panel); font-weight:600; }
+  tr:last-child td { border-bottom:0; } td.why { white-space:normal; min-width:220px; } td.n, th.n { text-align:right; }
+  tr.main td { background:#14213a; font-weight:600; }
+  button { font:inherit; color:var(--text); background:#24324b; border:1px solid transparent; border-radius:7px; padding:6px 10px; min-height:38px; cursor:pointer; }
+  button:hover { border-color:#3b82f6; } button:focus-visible { outline:2px solid #fff; outline-offset:1px; } button.on { background:#1d4ed8; }
+  .pick { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 8px; }
 </style>
 </head>
 <body>
-<h1>Natural gas paper record: rules A and B</h1>
-<div class="mute">Frozen rules from doc 58. Counts CHoCH from 6 Nov 2026 only, new data that shaped nothing. Updated after the 06:00 IST archive. After fees and slippage, without funding. No orders.</div>
-<div class="cards" id="cards"></div>
-<div class="mute" id="stamp"></div>
-<div id="tables"></div>
+<h1>Natural gas paper record: rules A and B by session</h1>
+<div class="mute">Frozen rules from doc 58, judged on 18:00 to 23:00 (highlighted). Other sessions are tracking only. Each session is its own book, so they overlap with All day. Counts CHoCH from 6 Nov 2026 only. Updated after the 06:00 IST archive. After fees and slippage, without funding. No orders.</div>
+<div class="mute" id="stamp" style="margin-top:6px"></div>
+<div id="out"></div>
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const R = (v) => `<span class="${v > 0 ? "up" : v < 0 ? "down" : ""}">${v > 0 ? "+" : ""}${v.toFixed(2)}R</span>`;
 const NAMES = { A: "Rule A: FVG of at least 1 tick, any time", B: "Rule B: 5 ticks or clear bodies, within 30 minutes" };
-fetch("paper_forward.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((d) => {
-  $("stamp").textContent = `Data to ${new Date(d.data_to * 1000 + 60000).toLocaleString("en-GB", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })} IST.`;
-  $("cards").innerHTML = Object.entries(d.rules).map(([k, v]) => { const s = v.summary; return `<div class="card"><b>${esc(NAMES[k])}</b><div class="big">${R(s.net_r)}</div><div class="mute">${s.trades} closed, ${s.won} won${s.open ? `, ${s.open} open` : ""}. ${s.signals} signals. ${s.usdt_100 > 0 ? "+" : ""}${s.usdt_100.toFixed(2)} USDT at 100 qty</div></div>`; }).join("");
-  $("tables").innerHTML = Object.entries(d.rules).map(([k, v]) => {
-    const rows = [...v.rows].reverse().map((x) => `<tr><td>${esc(x.day)}</td><td>${esc(x.signal)}</td><td>${x.side === "buy" ? "BUY" : "SELL"}</td><td>${x.gap ? `${x.gap[0].toFixed(3)} to ${x.gap[1].toFixed(3)} (${x.gap_ticks})` : "None"}</td><td>${x.entry !== undefined ? x.entry.toFixed(3) : ""}</td><td>${x.stop !== undefined ? `${x.stop.toFixed(3)} (${x.stop_ticks})` : ""}</td><td>${x.target !== undefined ? x.target.toFixed(3) : ""}</td><td>${esc(x.fill || "")}</td><td>${esc(x.exit || "")}</td><td>${x.r !== undefined ? R(x.r) : x.status === "open" ? "Open" : ""}</td><td class="why">${esc(x.reason)}</td></tr>`).join("");
-    return `<h2>${esc(NAMES[k])}</h2><div class="wrap"><table><thead><tr><th>Day</th><th>CHoCH</th><th>Side</th><th>FVG (ticks)</th><th>Entry</th><th>Stop (ticks)</th><th>Target</th><th>Filled</th><th>Out</th><th>Result</th><th>What happened</th></tr></thead><tbody>${rows || `<tr><td colspan="11" class="mute">No signals yet. The record starts on 6 Nov 2026.</td></tr>`}</tbody></table></div>`;
+let doc;
+const chosen = {};
+
+function draw() {
+  $("out").innerHTML = Object.entries(doc.rules).map(([k, v]) => {
+    const summary = Object.entries(v.sessions).map(([name, b]) => {
+      const s = b.summary;
+      return `<tr class="${name === v.main_session ? "main" : ""}"><td>${esc(name)}</td><td class="n">${s.trades}</td><td class="n">${s.open}</td><td class="n">${s.trades ? Math.round(100 * s.won / s.trades) + "%" : "–"}</td><td class="n">${R(s.net_r)}</td><td class="n">${s.usdt_100 > 0 ? "+" : ""}${s.usdt_100.toFixed(2)}</td></tr>`;
+    }).join("");
+    const current = chosen[k] || v.main_session;
+    const buttons = Object.keys(v.sessions).map((name) => `<button data-rule="${k}" data-session="${esc(name)}" class="${name === current ? "on" : ""}" aria-pressed="${name === current}">${esc(name)}</button>`).join("");
+    const rows = [...v.sessions[current].rows].reverse().map((x) => `<tr><td>${esc(x.day)}</td><td>${esc(x.signal)}</td><td>${x.side === "buy" ? "BUY" : "SELL"}</td><td>${x.gap ? `${x.gap[0].toFixed(3)} to ${x.gap[1].toFixed(3)} (${x.gap_ticks})` : "None"}</td><td>${x.entry !== undefined ? x.entry.toFixed(3) : ""}</td><td>${x.stop !== undefined ? `${x.stop.toFixed(3)} (${x.stop_ticks})` : ""}</td><td>${x.target !== undefined ? x.target.toFixed(3) : ""}</td><td>${esc(x.fill || "")}</td><td>${esc(x.exit || "")}</td><td>${x.r !== undefined ? R(x.r) : x.status === "open" ? "Open" : ""}</td><td class="why">${esc(x.reason)}</td></tr>`).join("");
+    return `<h2>${esc(NAMES[k])}</h2>
+      <div class="wrap"><table><thead><tr><th>Session (IST)</th><th class="n">Closed trades</th><th class="n">Open</th><th class="n">Won</th><th class="n">Result</th><th class="n">USDT at 100 qty</th></tr></thead><tbody>${summary}</tbody></table></div>
+      <div class="pick">${buttons}</div>
+      <div class="wrap"><table><thead><tr><th>Day</th><th>CHoCH</th><th>Side</th><th>FVG (ticks)</th><th>Entry</th><th>Stop (ticks)</th><th>Target</th><th>Filled</th><th>Out</th><th>Result</th><th>What happened</th></tr></thead><tbody>${rows || `<tr><td colspan="11" class="mute">No signals yet. The record starts on 6 Nov 2026.</td></tr>`}</tbody></table></div>`;
   }).join("");
-}).catch(() => { $("cards").textContent = "Could not load the record. Please reload the page."; });
+}
+
+$("out").addEventListener("click", (e) => {
+  if (!e.target.dataset.session) return;
+  chosen[e.target.dataset.rule] = e.target.dataset.session;
+  draw();
+});
+fetch("paper_forward.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((d) => {
+  doc = d;
+  $("stamp").textContent = `Data to ${new Date(d.data_to * 1000 + 60000).toLocaleString("en-GB", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })} IST.`;
+  draw();
+}).catch(() => { $("out").textContent = "Could not load the record. Please reload the page."; });
 </script>
 </body>
 </html>

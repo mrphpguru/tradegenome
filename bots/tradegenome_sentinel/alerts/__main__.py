@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from bots.tradegenome_sentinel.alerts import ema5, emabuy, engine, notify, store  # noqa: E402
+from bots.tradegenome_sentinel.alerts import ema5, emabuy, engine, ngfvg, notify, store  # noqa: E402
 from bots.tradegenome_sentinel.data.sessions import closed  # noqa: E402
 
 POLL_SECONDS = 10
@@ -382,8 +382,64 @@ def pass_emabuy(m: store.Market, state: dict, s: dict, now: datetime, root: Path
     st["started"] = True
 
 
+NGFVG_LATE = timedelta(minutes=10)  # a natural gas FVG message older than this is recorded, not pushed
+_ngfvg_seen: dict[str, int] = {}  # market -> the newest minute already worked on
+
+
+def pass_ngfvg(m: store.Market, state: dict, s: dict, now: datetime, root: Path, minutes=None) -> None:
+    """Natural gas FVG after CHoCH, rule A (alerts/ngfvg.py, doc 58): one message for each step of a signal, each once (state ngfvg.sent).
+    Works once for each new recorded minute. Signals before the first pass are ignored, so a restart never sends old setups."""
+    st = state.setdefault("ngfvg", {"sent": [], "started_ms": int(now.timestamp() * 1000)})
+    minutes = ema5.recent_minutes(now, days=ngfvg.WINDOW_DAYS, root=ngfvg.live_dir()) if minutes is None else minutes
+    if not minutes:
+        return
+    newest = max(minutes)
+    if _ngfvg_seen.get(m.key) == newest:
+        return
+    _ngfvg_seen[m.key] = newest
+    rows, marks, b3, b15 = ngfvg.structure(minutes)
+    sigs, times = ngfvg.signals(rows, marks, b3, b15, st["started_ms"])
+    book = ngfvg.book(rows, times, sigs)
+    st["score"] = ngfvg.score(book)
+    st["last"] = book[-20:]
+    st["newest_minute"] = newest
+    sent = set(st.get("sent") or [])
+    now_ms = int(now.timestamp() * 1000)
+    title = f"TradeGenome · {m.label} {ngfvg.NAME}"
+
+    def send(step: str, x: dict, at_ms: int, text: str, tf: str, levels) -> None:
+        k = f"{x['key']}|{step}"
+        if k in sent:
+            return
+        sent.add(k)
+        st["sent"] = sorted(sent)  # before sending: never twice
+        fire(m, "ngfvg", f"{title} {step}", text, None, root, push=now_ms - at_ms <= NGFVG_LATE.total_seconds() * 1000, settings=s, now=now,
+             where=mark(m, at_ms, tf, levels), ngfvg_key=x["key"], event=step)
+
+    for x in book:
+        if "entry" not in x or x["ready"] >= x["close_ms"] or x["ticks"] < ngfvg.MIN_STOP:
+            continue
+        levels = [x["entry"], x["stop"], x["target"]]
+        if x["stage"] == "dead" and x["touch_ms"] < x["open_ms"] and f"{x['key']}|setup" not in sent:
+            continue
+        send("setup", x, x["ready"], ngfvg.setup_text(m.label, x, x["ready"]), "3M", levels)
+        if x["stage"] == "setup" and x["ready"] < x["open_ms"] <= newest + 60_000:
+            send("place", x, x["open_ms"], ngfvg.place_text(m.label, x), "3M", levels)
+        if x["stage"] in ("open", "closed"):
+            send("filled", x, x["fill_ms"], ngfvg.filled_text(m.label, x), "3M", levels)
+        if x["stage"] == "closed":
+            send("result", x, x["exit_ms"], ngfvg.result_text(m.label, x, st["score"]), "3M", levels)
+        elif x["stage"] == "cancelled":
+            send("cancelled", x, x["cancel_ms"], ngfvg.cancelled_text(m.label, x), "3M", levels)
+        elif x["stage"] == "dead":
+            send("no trade", x, x.get("touch_ms", x["ready"]), ngfvg.dead_text(m.label, x), "3M", levels)
+        elif x["stage"] == "skipped":
+            send("skipped", x, x["touch_ms"], ngfvg.skipped_text(m.label, x), "3M", levels)
+    st["sent"] = sorted(sent)[-1000:]
+
+
 def pass_market(m: store.Market, state: dict, now: datetime, get, root: Path = store.ROOT, trades=None,
-                levels=None, lots_view=None, ema5_minutes=None, emabuy_minutes=None) -> dict:
+                levels=None, lots_view=None, ema5_minutes=None, emabuy_minutes=None, ngfvg_minutes=None) -> dict:
     trades = trades or open_trades
     lots_view = lots_view or lot_view
     levels = levels or key_levels
@@ -488,6 +544,15 @@ def pass_market(m: store.Market, state: dict, now: datetime, get, root: Path = s
             if (state.get("emabuy") or {}).get("error") != err:
                 log(err, m.key, traceback.format_exc(limit=3))
             state.setdefault("emabuy", {})["error"] = err
+    if m.key == "natgas":
+        try:
+            pass_ngfvg(m, state, s, now, root, ngfvg_minutes)
+            state.setdefault("ngfvg", {})["error"] = None
+        except Exception as e:  # research on paper and by hand: its problem never stops the other alerts
+            err = f"natural gas FVG pass failed: {type(e).__name__}: {e}"[:200]
+            if (state.get("ngfvg") or {}).get("error") != err:
+                log(err, m.key, traceback.format_exc(limit=3))
+            state.setdefault("ngfvg", {})["error"] = err
     return state
 
 

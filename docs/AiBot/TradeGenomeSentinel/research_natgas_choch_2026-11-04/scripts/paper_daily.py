@@ -21,7 +21,8 @@ DAY = 86_400_000
 START = int(datetime(2026, 11, 6, tzinfo=UTC).timestamp() * 1000)
 CHECK_CUT = int(datetime(2026, 11, 4, tzinfo=UTC).timestamp() * 1000)
 HORIZON = 14_400
-SESSION = (1080, 1380)
+MAIN_SESSION = "18:00-23:00"
+SESSIONS = {"05:30-13:30": (330, 810), "13:30-18:00": (810, 1080), "18:00-23:00": (1080, 1380), "23:00-05:30": (1380, 330), "All day": (0, 1440)}
 MIN_STOP = 5
 TARGET_R = 1
 RESULTS = HERE.parent / "results" / "paper_forward.json"
@@ -92,6 +93,11 @@ def signals(minutes, marks, b3, b15, since):
     return out, times
 
 
+def in_session(minute, session):
+    a, z = SESSIONS[session]
+    return a <= minute < z if a < z else minute >= a or minute < z
+
+
 def net(s, entry, px, risk, slip):
     x = px - s * slip
     return (s * (x - entry) - (entry + x) * FEE) / risk
@@ -116,7 +122,7 @@ def run(minutes, s, i, entry, d):
     return {"stop": stop, "target": target, "x": z - 1, "px": px, "kind": "open" if z == len(minutes) else "time", "open": z == len(minutes), "r": net(s, entry, px, risk, TICK)}
 
 
-def record(minutes, times, sigs, test):
+def record(minutes, times, sigs, test, session=MAIN_SESSION):
     rows, waiting = [], []
     for g in sigs:
         s = g["s"]
@@ -141,8 +147,8 @@ def record(minutes, times, sigs, test):
             row["reason"] = "Price did not come back before the cancel."
             continue
         minute = (times[fill] // 60000 + 330) % 1440
-        if not SESSION[0] <= minute < SESSION[1]:
-            row["reason"] = f"Reached the limit at {ist(times[fill])}, outside 18:00 to 23:00."
+        if not in_session(minute, session):
+            row["reason"] = f"Reached the limit at {ist(times[fill])}, outside {session}."
             continue
         d = round(s * (entry - round(g["level"] - s * TICK, 3)) / TICK)
         if d < MIN_STOP:
@@ -187,6 +193,9 @@ def check():
         won = sum(x["mark_r"] > 0 for x in taken)
         print("rule", name, "trades", len(taken), "won", won, "total", total, "open at the end", sum(x["status"] == "open" for x in taken), "expected", expected[name], flush=True)
         ok = ok and (len(taken), won, total) == expected[name]
+        for session in SESSIONS:
+            done = [x for x in record(minutes, times, sigs, test, session) if x["status"] in ("closed", "open")]
+            print("  ", session, "trades", len(done), "won", sum(x["mark_r"] > 0 for x in done), "total", round(sum(x["mark_r"] for x in done), 1), "avg stop", round(sum(x["stop_ticks"] for x in done) / max(1, len(done)), 1), flush=True)
     print("CHECK OK" if ok else "CHECK FAILED", "peak MB", round(guard.peak_mb()))
     sys.exit(0 if ok else 1)
 
@@ -199,9 +208,12 @@ def main():
     sigs, times = signals(minutes, marks, b3, b15, START)
     doc = {"built_utc": datetime.now(UTC).isoformat(), "start_day": "2026-11-06", "data_to": minutes[-1][0] // 1000, "rules": {}}
     for name, test in RULES.items():
-        rows = record(minutes, times, sigs, test)
-        doc["rules"][name] = {"summary": summary(rows), "rows": rows}
-        print(datetime.now(UTC).isoformat(), "rule", name, doc["rules"][name]["summary"], flush=True)
+        books = {}
+        for session in SESSIONS:
+            rows = record(minutes, times, sigs, test, session)
+            books[session] = {"summary": summary(rows), "rows": rows}
+            print(datetime.now(UTC).isoformat(), "rule", name, session, books[session]["summary"], flush=True)
+        doc["rules"][name] = {"main_session": MAIN_SESSION, "sessions": books}
     text = json.dumps(doc, indent=1)
     BACKUP.parent.mkdir(parents=True, exist_ok=True)
     for path in (RESULTS, BACKUP):

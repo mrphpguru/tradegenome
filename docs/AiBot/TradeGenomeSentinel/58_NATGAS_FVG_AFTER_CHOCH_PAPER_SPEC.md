@@ -44,3 +44,17 @@ Rule B's "or" follows the owner's words: "min 5 ticks or all 3 candles no one ov
 `research_natgas_choch_2026-11-04/scripts/paper_daily.py` runs from `archive/run_archive.cmd` after the 06:00 IST archive. It recomputes from the start date, so a missed day fills itself in, and stops itself under 3 GB of free memory. It writes `research_natgas_choch_2026-11-04/results/paper_forward.json` and `storage/bot-sentinel/natgas_paper/record.json`. Page: `results/paper_forward.html`.
 
 A rule is judged after at least 30 closed trades, using net R and the win rate against the break-even rate. Rule A is judged first, as it trades more often.
+
+## 5 · Every session is tracked (owner 2026-11-05)
+
+Owner: "i want to test it all session and there performance so we need to keep track those". Rules A and B stay as frozen, judged on 18:00 to 23:00. The record also keeps each rule in 05:30-13:30, 13:30-18:00, 23:00-05:30 and all day, with the session test (rule 5) as the only change. Each session is its own book with one trade at a time, so a trade in one never blocks another, and the books overlap with "all day". These extra books are tracking only. Moving a rule to another session would be a new version.
+
+## 6 · Live messages (owner 2026-11-05)
+
+Owner: "make it live as other startegy I want to take trade too alsong with paper". Rule A in 18:00 to 23:00 now sends messages like the other strategies, through `alerts/ngfvg.py` and `pass_ngfvg` in the alert loop (natural gas only, research on the owner's own decision). Sentinel still places no orders: the trader places them by hand.
+
+Messages, each once: setup (WAIT before 18:00, PLACE NOW inside the session), place at 18:00, filled, result, cancel, no trade and skipped. Rule B and the other sessions stay paper only. Signals before the first pass are ignored, so a restart sends no old setups.
+
+The paper record stays the evidence. It starts on 6 Nov, and it assumes every limit fills at its price, so hand trades may differ. Messages from 5 Nov are for practice and do not count.
+
+Checked before going live: over 26 Oct to 4 Nov the live engine gives the paper code's 4 trades, entry, stop and result. In an hour-by-hour replay nothing known changed later. One run takes under 2 seconds and about 65 MB.

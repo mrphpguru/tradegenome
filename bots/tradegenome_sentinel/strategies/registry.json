@@ -253,6 +253,78 @@
      "change": "15M EMA34 · trail after 1R (REPORT §13–14) · skip stop > 4 ATR (§15–17, owner kept it) · no break-even (§18)"
     }
    ]
+  },
+  {
+   "id": "ng-fvg-choch",
+   "name": "FVG after CHoCH",
+   "version": "A",
+   "timeframe": "15M + 3M",
+   "engine": "ngfvg",
+   "idea": "After a 15M change of character, wait for the first clean 3M fair value gap in the same direction and buy or sell the return to its middle, in the evening session only, for 1R.",
+   "spec": "docs/AiBot/TradeGenomeSentinel/58_NATGAS_FVG_AFTER_CHOCH_PAPER_SPEC.md",
+   "research": "docs/AiBot/TradeGenomeSentinel/research_natgas_choch_2026-11-04",
+   "rules": [
+    {
+     "step": "1 · Signal",
+     "text": "Every 15M CHoCH (struct-0.1), known when its candle closes."
+    },
+    {
+     "step": "2 · FVG",
+     "text": "The first 3M FVG whose third candle opens at or after that close. Gap of at least 1 tick in the CHoCH direction, second candle closes in that direction, third candle not inside the second."
+    },
+    {
+     "step": "3 · Entry",
+     "text": "Limit at the middle of the FVG. It fills when a 1M candle trades 1 tick through it. The first touch must be from 18:00 to before 23:00 IST, or there is no trade."
+    },
+    {
+     "step": "4 · Cancel",
+     "text": "A 15M close beyond the start of the move, or the end of the CoinDCX day at 05:30 IST."
+    },
+    {
+     "step": "5 · Stop",
+     "text": "1 tick beyond the start of the move. Under 5 ticks is no trade."
+    },
+    {
+     "step": "6 · Exit",
+     "text": "Target 1R or the stop, no trail. Stop and target in one minute counts as the stop. One trade at a time."
+    }
+   ],
+   "settings": {
+    "rule": "A",
+    "session": "18:00-23:00 IST",
+    "target_r": "1",
+    "min_gap_ticks": "1"
+   },
+   "markets": {
+    "xau": {
+     "status": "not tested"
+    },
+    "xag": {
+     "status": "not tested"
+    },
+    "natgas": {
+     "status": "live",
+     "since": "2026-11-05"
+    },
+    "cl": {
+     "status": "not tested"
+    }
+   },
+   "evidence": [
+    {
+     "period": "Natural gas · 1 Apr – 3 Nov 2026 (all data)",
+     "result": "+11.7R · 77 trades · 59.7 % won · Apr–Jul +9.4R · Aug–3 Nov +2.3R",
+     "note": "in-sample: the session and conditions were chosen on this data; 1 of 20 random-direction runs did as well"
+    }
+   ],
+   "verdict": "Not proven: every stored day shaped this rule, and the wider searches did not beat random directions. The paper record from 6 Nov 2026 is the first clean evidence, judged after 30 closed trades.",
+   "history": [
+    {
+     "version": "A",
+     "date": "2026-11-05",
+     "change": "frozen in doc 58 with rule B (5 ticks or clear bodies, within 30 minutes), which is on paper only · live messages from 5 Nov at the owner's request"
+    }
+   ]
   }
  ]
 }
