@@ -2,14 +2,17 @@
  "setups_seen": [],
  "alerts": {},
  "trades_error": null,
- "trades_checked_utc": "2026-11-06T00:32:41+00:00",
+ "trades_checked_utc": "2026-11-06T08:08:32+00:00",
  "levels_error": null,
  "trade_events": [],
  "trades_watch": [],
  "lot_warnings": [],
  "levels_sent": [],
  "ngfvg": {
-  "sent": [],
+  "sent": [
+   "1793941200000|no trade",
+   "1793941200000|setup"
+  ],
   "started_ms": 1793875569802,
   "score": {
    "trades": 0,
@@ -39,9 +42,32 @@
     "ticks": 78,
     "touch_ms": 1793905380000,
     "stage": "dead"
+   },
+   {
+    "key": "1793941200000",
+    "side": "sell",
+    "s": -1,
+    "at": 1793941200000,
+    "t": 1793940300000,
+    "broke": 91.64,
+    "level": 92.18,
+    "open_ms": 1793968200000,
+    "close_ms": 1793986200000,
+    "low": 91.54,
+    "high": 91.73,
+    "gap": 19,
+    "candle": 1793947680000,
+    "ready": 1793948040000,
+    "rule_b": false,
+    "entry": 91.64,
+    "stop": 92.19,
+    "target": 91.09,
+    "ticks": 55,
+    "touch_ms": 1793951280000,
+    "stage": "dead"
    }
   ],
-  "newest_minute": 1793925000000,
+  "newest_minute": 1793952360000,
   "error": null
  }
 }

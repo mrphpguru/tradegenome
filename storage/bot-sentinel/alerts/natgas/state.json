@@ -6,12 +6,12 @@
  ],
  "alerts": {
   "8292cb99a4b7": {
-   "armed": false,
-   "cursor_ms": 1793925060000
+   "armed": true,
+   "cursor_ms": 1793952420000
   }
  },
  "trades_error": null,
- "trades_checked_utc": "2026-11-06T00:32:40+00:00",
+ "trades_checked_utc": "2026-11-06T08:08:31+00:00",
  "levels_error": null,
  "levels_sent": [],
  "trade_events": [],
@@ -77,9 +77,21 @@
     "ticks": 37,
     "touch_ms": 1793915760000,
     "stage": "dead"
+   },
+   {
+    "key": "1793941200000",
+    "side": "sell",
+    "s": -1,
+    "at": 1793941200000,
+    "t": 1793940300000,
+    "broke": 3.006,
+    "level": 3.024,
+    "open_ms": 1793968200000,
+    "close_ms": 1793986200000,
+    "stage": "none"
    }
   ],
-  "newest_minute": 1793925000000,
+  "newest_minute": 1793952360000,
   "error": null
  }
 }
