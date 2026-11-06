@@ -78,7 +78,7 @@ def rec(i, tf="15M", passes=True, late=False):
 @pytest.fixture
 def market(tmp_path, monkeypatch):
     sent = []
-    monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"):
+    monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"), buttons=None:
                         sent.append(text) or {ch: "shown" if ch == "toast" else "off" for ch in channels})
     monkeypatch.setattr(loop, "open_trades", lambda *a: [])  # never the real journal
     monkeypatch.setattr(loop, "key_levels", lambda *a: [])  # never the real viewer
@@ -106,7 +106,7 @@ def test_setup_alerts_new_page_rule_passes_on_switched_on_timeframes_only(market
     write_tracker(m, [rec(1), rec(2, tf="5M"), rec(3, passes=False), rec(4, late=True)])
     st = loop.pass_market(m, st, T0 + timedelta(hours=2), NoFetch(), root)
     assert sent == [engine.setup_text("NATGAS", rec(1), 3)]
-    assert sent[0].startswith("NATGAS 15M · ▲ LONG setup · valid rejection at OB 3.150–3.162 · entry 3.163 · stop 3.148")
+    assert sent[0].startswith("🟢 BUY NATGAS: 15M setup\nEntry 3.163\nSL 3.148\nTarget not set by this rule\nValid rejection at OB 3.150–3.162")
     kinds = [(r["kind"], r["notified"]) for r in store.fired(m, root)]
     assert kinds == [("setup", {"toast": "shown", "telegram": "off"}), ("setup", {"skipped": "late"})]  # late: recorded only
     loop.pass_market(m, st, T0 + timedelta(hours=2), NoFetch(), root)
@@ -190,10 +190,10 @@ def test_trade_events_near_then_reached_once_each_and_the_opening_minute_never_c
     evs = engine.trade_events(pos, [c(1, "3.165", "3.144", "3.150"), c(2, "3.160", "3.143", "3.150")], s, sent)
     assert [e["event"] for e in evs] == ["near_stop"]  # once, not on every candle near it
     assert engine.trade_text("NATGAS", pos, evs[0], 3) == \
-        "NATGAS ▲ LONG #74 · price 3.144 is 0.004 from your stop 3.140 · open P&L −1.60 USDT · 15:31 IST"
+        "🟢 LONG NATGAS #74: near your SL\nPrice 3.144 is 0.004 from SL 3.140\nOpen P&L −1.60 USDT\n15:31 IST"
     evs = engine.trade_events(pos, [c(3, "3.150", "3.139", "3.141")], s, sent)
     assert [e["event"] for e in evs] == ["stop"]
-    assert "stop 3.140 reached (low 3.139) · open P&L −2.10 USDT" in engine.trade_text("NATGAS", pos, evs[0], 3)
+    assert "SL reached\nSL 3.140 (candle low 3.139)\nOpen P&L −2.10 USDT" in engine.trade_text("NATGAS", pos, evs[0], 3)
     target_hit = engine.trade_events(pos, [c(4, "3.201", "3.150", "3.199")], s, sent)
     assert [e["event"] for e in target_hit] == ["target"]  # reached in one candle: no separate "near" alert
     moved = engine.position(trade(stop="3.130"))  # a changed stop is a new level
@@ -207,7 +207,7 @@ def test_short_trades_and_open_pnl_alerts():
     evs = engine.trade_events(pos, [c(1, "4131", "4119", "4125")], s, sent)
     assert [e["event"] for e in evs] == ["pnl_loss"]
     assert engine.trade_text("GOLD", pos, evs[0], 2) == \
-        "GOLD ▼ SHORT #74 · open P&L −5.50 USDT reached your loss alert −5 · price 4131.00 · 15:31 IST"
+        "🔴 SHORT GOLD #74: loss alert reached\nOpen P&L −5.50 USDT, your alert −5\nPrice 4131.00\n15:31 IST"
     evs = engine.trade_events(pos, [c(2, "4110", "4099", "4100")], s, sent)
     assert [e["event"] for e in evs] == ["pnl_gain"] and engine.money(Decimal("10.509")) == "+10.50"  # truncated
 
@@ -220,7 +220,7 @@ def test_open_trades_through_the_loop_around_the_clock(market):
     payload = {"data": [{"time": sat_ms - 120_000, "open": 3.15, "high": 3.15, "low": 3.143, "close": 3.146, "volume": 1}]}
     fetch = lambda *x: type("F", (), {"payload": payload, "error": None})()  # noqa: E731
     st = loop.pass_market(m, {"setups_seen": [], "alerts": {}}, saturday, fetch, root, trades=lambda *a: [t])
-    assert sent == ["NATGAS ▲ LONG #74 · price 3.143 is 0.003 from your stop 3.140 · open P&L −1.70 USDT · 17:28 IST"]
+    assert sent == ["🟢 LONG NATGAS #74: near your SL\nPrice 3.143 is 0.003 from SL 3.140\nOpen P&L −1.70 USDT\n17:28 IST"]
     assert st["trades_watch"] == [{"id": 74, "side": "long", "qty": "100", "entry": "3.160", "stop": "3.140",
                                    "target": "3.200", "currency": "USDT", "last": "3.146", "open_pnl": "−1.40",
                                    "journal_url": t["journal_url"]}]
@@ -250,7 +250,7 @@ def test_a_lot_alerts_on_its_current_stop_order_and_account_checks_fire_once_whi
           "warnings": [leftover, {"key": "unlinked|x", "level": "info", "text": "matches no lot"}]}
     st = loop.pass_market(m, {"setups_seen": [], "alerts": {}}, saturday, fetch, root, trades=lambda *a: [t], lots_view=lambda *a: lv)
     # the journal recorded 3.100 at entry; the lot's stop order is now at 3.140, and that is what is watched
-    assert sent[0].startswith("NATGAS ▲ LONG #74 · price 3.143 is 0.003 from your stop 3.140")
+    assert sent[0].startswith("🟢 LONG NATGAS #74: near your SL\nPrice 3.143 is 0.003 from SL 3.140")
     assert sent[1] == "NATGAS · Lot A is closed, but its stop order (sell 100 @ 3.55) is still open on CoinDCX."
     assert len(sent) == 2 and "_lot_view" not in st  # "info" stays on the page
     loop.pass_market(m, st, saturday, fetch, root, trades=lambda *a: [t], lots_view=lambda *a: lv)

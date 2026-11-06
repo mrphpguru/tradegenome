@@ -185,3 +185,15 @@ def test_messages_name_the_levels():
     text = ngfvg.setup_text("NATGAS", x, DAY0)
     assert "WAIT" in text and "3.000" in text and "2.949" in text and "3.051" in text and "no orders" in text
     assert "PLACE NOW" in ngfvg.setup_text("NATGAS", x, DAY0 + ngfvg.OPEN_AFTER + MIN)
+
+
+def test_every_message_opens_with_the_direction():
+    x = {"side": "sell", "at": DAY0, "broke": 3.01, "low": 2.99, "high": 3.01, "gap": 20, "entry": 3.0, "stop": 3.051, "target": 2.949, "ticks": 51, "open_ms": DAY0 + ngfvg.OPEN_AFTER, "rule_b": False,
+         "fill_ms": DAY0, "touch_ms": DAY0, "cancel_ms": DAY0, "exit_ms": DAY0, "exit_kind": "stop", "px": 3.051, "r": -1.0, "usdt": -5.1}
+    e = ngfvg.NATGAS
+    score = {"trades": 1, "won": 0, "net_r": -1.0}
+    texts = [e.setup_text("NATGAS", x, DAY0), e.place_text("NATGAS", x), e.filled_text("NATGAS", x), e.result_text("NATGAS", x, score), e.cancelled_text("NATGAS", x),
+             e.dead_text("NATGAS", x), e.skipped_text("NATGAS", x)]
+    assert all(t.startswith("\U0001F534 SELL NATGAS: ") for t in texts)
+    assert e.setup_text("NATGAS", {**x, "side": "buy"}, DAY0).startswith("\U0001F7E2 BUY NATGAS: ")
+    assert "\nEntry limit 3.000\nSL 3.051 (51 ticks)\nTarget 2.949 (1R)\n" in texts[1]

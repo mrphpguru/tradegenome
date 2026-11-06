@@ -92,7 +92,7 @@ def test_trail_after_1r_and_the_1r_target_option():
 
 def test_loop_heads_up_ready_armed_result_each_once(tmp_path, monkeypatch):
     sent = []
-    monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"):
+    monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"), buttons=None:
                         sent.append(text) or {c: "sent" for c in channels})
     m = replace(store.MARKETS["xau"], tracker=tmp_path / "tracker", live_dir=tmp_path / "live")
     root = tmp_path / "alerts"
@@ -104,19 +104,19 @@ def test_loop_heads_up_ready_armed_result_each_once(tmp_path, monkeypatch):
     assert st["emabuy"]["status"]["state"] == "armed" and not sent  # first pass: silent
     rows.append(RET)
     loop.pass_emabuy(m, st, s, end(len(rows)), root, minutes_of(rows))
-    assert len(sent) == 1 and "EMA buy 15M BUY forming" in sent[0] and "≥ 101.35" in sent[0]
+    assert len(sent) == 1 and "EMA buy 15M forming" in sent[0] and sent[0].startswith("🟢 BUY ") and "≥ 101.35" in sent[0]
     loop.pass_emabuy(m, st, s, end(len(rows)) + timedelta(seconds=10), root, minutes_of(rows))
     assert len(sent) == 1
     rows.append(CONF)
     loop.pass_emabuy(m, st, s, end(len(rows)), root, minutes_of(rows))
-    assert len(sent) == 2 and "setup ready" in sent[1] and "stop ≈ 97.00 (4.5 pts = 2.4 × ATR" in sent[1]
+    assert len(sent) == 2 and "setup ready" in sent[1] and "SL ≈ 97.00 (4.5 pts = 2.4 × ATR" in sent[1]
     rows += [("101.5", "103", "101", "102.8"), ("102.8", "106.5", "102.5", "106.2")]
     loop.pass_emabuy(m, st, s, end(len(rows)), root, minutes_of(rows))
-    assert len(sent) == 3 and "reached 1R 106.0" in sent[2] and st["emabuy"]["trades"][0]["status"] == "open"
+    assert len(sent) == 3 and "1R 106.0" in sent[2] and st["emabuy"]["trades"][0]["status"] == "open"
     rows += [("106.2", "108", "105.5", "107.8"), ("107.8", "109", "107", "108.5"), ("108.5", "108.6", "104", "104.5"),
              ("104.5", "104.6", "103", "103.2")]
     loop.pass_emabuy(m, st, s, end(len(rows)), root, minutes_of(rows))
-    assert len(sent) == 4 and "→ trail stop 104.00" in sent[3] and "live score 1/1 wins" in sent[3]
+    assert len(sent) == 4 and "Trailing SL reached" in sent[3] and "Exit 104.00" in sent[3] and "Live score 1/1 wins" in sent[3]
     store.save_state(m, st, root)
     view = store.view(m, root)["emabuy"]
     assert view["score"]["wins"] == 1 and "steps" not in view["trades"][0]

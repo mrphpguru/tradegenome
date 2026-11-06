@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from bots.tradegenome_sentinel.alerts import ema5, emabuy, engine, ngfvg, notify, store  # noqa: E402
 from bots.tradegenome_sentinel.data.sessions import closed  # noqa: E402
+from bots.tradegenome_sentinel.decisions import core as decisions  # noqa: E402
 
 POLL_SECONDS = 10
 WINDOW = timedelta(minutes=15)  # candles fetched per pass (covers a missed pass or two)
@@ -73,6 +74,8 @@ def fire(m: store.Market, kind: str, title: str, text: str, url: str, root: Path
         ids = {"at_ms": where["at_ms"], "tf": where["tf"], "levels": where["levels"], **ids}
     row = {"id": f"{kind}-{int(time.time() * 1000)}-{secrets.token_hex(2)}", "kind": kind, "at_utc": store.now_iso(),
            "title": title, "text": text, "url": url, **ids}
+    # Left and Took it under a trade the trader could place (decisions/, 60_TRADE_DECISIONS.md)
+    buttons = decisions.keyboard(row["id"]) if decisions.asks(row) else None
     channels = ("toast", "telegram") if settings is None else tuple(ch for ch in ("toast", "telegram") if settings.get(ch, True))
     if not push:
         row["notified"] = {"skipped": "late"}
@@ -81,7 +84,9 @@ def fire(m: store.Market, kind: str, title: str, text: str, url: str, root: Path
     elif not channels:
         row["notified"] = {"skipped": "channels off"}
     else:
-        row["notified"] = notify.send(title, text, url, channels)
+        row["notified"] = notify.send(title, text, url, channels, buttons=buttons)
+        if buttons and row["notified"].get("telegram") == "sent":  # counted as asked only when the buttons reached the phone
+            row["ask"] = True
     store.record(m, row, root)
     log("ALERT", m.key, text, row["notified"])
     return row
@@ -112,7 +117,7 @@ def pass_trades(m: store.Market, state: dict, s: dict, now: datetime, cs: list[e
             continue
         for ev in engine.trade_events(pos, cs, s, sent):
             state["trade_events"] = sorted(sent)  # before sending: a failure later never re-sends this one
-            fire(m, "trade", f"TradeGenome · {m.label} trade #{pos.id}", engine.trade_text(m.label, pos, ev, m.dp),
+            fire(m, "trade", f"TradeGenome · {m.label} {'LONG' if pos.long else 'SHORT'} · trade #{pos.id}", engine.trade_text(m.label, pos, ev, m.dp),
                  None, root, settings=s, now=now, where=mark(m, ev["candle"].open_ms, None, [ev["level"]]),
                  trade_id=pos.id, event=ev["event"])
     open_ids = {f"{r['id']}|" for r in rows}
@@ -215,11 +220,11 @@ def pass_ema5(m: store.Market, state: dict, s: dict, now: datetime, root: Path, 
         trades[i] = tr = ema5.step_trade(tr, minutes)
         st["trades"] = trades  # before sending: a closed trade is never reported twice
         if tr["status"] in ("win", "loss"):
-            fire(m, "ema5", f"TradeGenome · {m.label} EMA5 result", ema5.result_text(m.label, tr, ema5.score(trades)),
+            fire(m, "ema5", f"TradeGenome · {m.label} {ema5.word(tr['side'])} · EMA5 result", ema5.result_text(m.label, tr, ema5.score(trades)),
                  None, root, settings=s, now=now, where=mark(m, tr["exit_ms"], "1M", [tr["entry"], tr["exit"]]),
-                 ema5_key=tr["key"], event="result")
+                 ema5_key=tr["key"], event="result", result=decisions.result_of_trade(tr))
         elif tr["status"] == "void":
-            fire(m, "ema5", f"TradeGenome · {m.label} EMA5 void", ema5.void_text(m.label, tr), None, root, settings=s,
+            fire(m, "ema5", f"TradeGenome · {m.label} {ema5.word(tr['side'])} · EMA5 void", ema5.void_text(m.label, tr), None, root, settings=s,
                  now=now, where=mark(m, tr["entry_ms"], "1M", [tr["entry"]]), ema5_key=tr["key"], event="void")
     st["trades"] = trades[-200:]
     st["near"] = [ema5.step_trade(tr, minutes) if tr["status"] in ("waiting", "open") else tr for tr in st.get("near") or []]  # recorded, no message
@@ -248,7 +253,7 @@ def pass_ema5(m: store.Market, state: dict, s: dict, now: datetime, root: Path, 
         overlap = any(t["status"] in ("waiting", "open") and not t["overlap"] for t in st["trades"])
         if fresh:
             st["trades"] = [*st["trades"], ema5.open_trade(r, es, overlap)][-200:]
-        fire(m, "ema5", f"TradeGenome · {m.label} EMA5 {ema5.word(r['side'])}", ema5.ready_text(m.label, r, es, overlap),
+        fire(m, "ema5", f"TradeGenome · {m.label} {ema5.word(r['side'])} · EMA5 setup", ema5.ready_text(m.label, r, es, overlap),
              None, root, push=fresh, settings=s, now=now, where=mark(m, r["conf_ms"], "3M", [str(r["conf_close"])]),
              ema5_key=ema5.key(r), event="ready")
     if pending and es["heads_up"] and ema5.side_on(es, pending["side"]):
@@ -258,7 +263,7 @@ def pass_ema5(m: store.Market, state: dict, s: dict, now: datetime, root: Path, 
             st["sent"] = sorted(sent)
             if not first:
                 fresh = now_ms - (pending["ret_ms"] + ema5.STEP) <= EMA5_LATE.total_seconds() * 1000
-                fire(m, "ema5", f"TradeGenome · {m.label} EMA5 {ema5.word(pending['side'])} forming",
+                fire(m, "ema5", f"TradeGenome · {m.label} {ema5.word(pending['side'])} · EMA5 forming",
                      ema5.heads_text(m.label, pending), None, root, push=fresh, settings=s, now=now,
                      where=mark(m, pending["ret_ms"], "3M", [str(pending["need"])]), ema5_key=ema5.key(pending), event="heads_up")
     if es["near_miss"]:
@@ -327,10 +332,10 @@ def pass_emabuy(m: store.Market, state: dict, s: dict, now: datetime, root: Path
         was_armed = tr.get("armed_ms")
         trades[i] = tr = emabuy.step_trade(tr, minutes, lows)
         st["trades"] = trades  # before sending: a change is never reported twice
-        title = f"TradeGenome · {m.label} {emabuy.NAME}"
+        title = f"TradeGenome · {m.label} BUY · {emabuy.NAME}"
         if tr["status"] in ("win", "loss"):
             fire(m, "emabuy", f"{title} result", emabuy.result_text(m.label, tr, emabuy.score(trades)), None, root, settings=s,
-                 now=now, where=mark(m, tr["exit_ms"], "1M", [tr["entry"], tr["exit"]]), emabuy_key=tr["key"], event="result")
+                 now=now, where=mark(m, tr["exit_ms"], "1M", [tr["entry"], tr["exit"]]), emabuy_key=tr["key"], event="result", result=decisions.result_of_trade(tr))
         elif tr["status"] == "void":
             fire(m, "emabuy", f"{title} void", emabuy.void_text(m.label, tr), None, root, settings=s, now=now,
                  where=mark(m, tr["entry_ms"], "1M", [tr["entry"]]), emabuy_key=tr["key"], event="void")
@@ -365,7 +370,7 @@ def pass_emabuy(m: store.Market, state: dict, s: dict, now: datetime, root: Path
         overlap = any(t["status"] in ("waiting", "open") and not t["overlap"] for t in st["trades"])
         if fresh:
             st["trades"] = [*st["trades"], emabuy.open_trade(r, es, overlap)][-200:]
-        fire(m, "emabuy", f"TradeGenome · {m.label} {emabuy.NAME} BUY", emabuy.ready_text(m.label, r, es, overlap), None, root,
+        fire(m, "emabuy", f"TradeGenome · {m.label} BUY · {emabuy.NAME} setup", emabuy.ready_text(m.label, r, es, overlap), None, root,
              push=fresh, settings=s, now=now, where=mark(m, r["conf_ms"], "15M", [str(r["conf_close"])]),
              emabuy_key=emabuy.key(r), event="ready")
     if pending and es["heads_up"]:
@@ -375,7 +380,7 @@ def pass_emabuy(m: store.Market, state: dict, s: dict, now: datetime, root: Path
             st["sent"] = sorted(sent)
             if not first:
                 fresh = now_ms - (pending["ret_ms"] + emabuy.STEP) <= EMABUY_LATE.total_seconds() * 1000
-                fire(m, "emabuy", f"TradeGenome · {m.label} {emabuy.NAME} BUY forming", emabuy.heads_text(m.label, pending),
+                fire(m, "emabuy", f"TradeGenome · {m.label} BUY · {emabuy.NAME} forming", emabuy.heads_text(m.label, pending),
                      None, root, push=fresh, settings=s, now=now, where=mark(m, pending["ret_ms"], "15M", [str(pending["need"])]),
                      emabuy_key=emabuy.key(pending), event="heads_up")
     st["sent"] = sorted(sent)[-500:]
@@ -411,16 +416,15 @@ def pass_ngfvg(m: store.Market, state: dict, s: dict, now: datetime, root: Path,
     st["newest_minute"] = newest
     sent = set(st.get("sent") or [])
     now_ms = int(now.timestamp() * 1000)
-    title = f"TradeGenome · {m.label} {ngfvg.NAME}"
 
-    def send(step: str, x: dict, at_ms: int, text: str, tf: str, levels) -> None:
+    def send(step: str, x: dict, at_ms: int, text: str, tf: str, levels, **extra) -> None:
         k = f"{x['key']}|{step}"
         if k in sent:
             return
         sent.add(k)
         st["sent"] = sorted(sent)  # before sending: never twice
-        fire(m, "ngfvg", f"{title} {step}", text, None, root, push=now_ms - at_ms <= NGFVG_LATE.total_seconds() * 1000, settings=s, now=now,
-             where=mark(m, at_ms, tf, levels), ngfvg_key=x["key"], event=step)
+        fire(m, "ngfvg", f"TradeGenome · {m.label} {x['side'].upper()} · {ngfvg.NAME} {step}", text, None, root, push=now_ms - at_ms <= NGFVG_LATE.total_seconds() * 1000, settings=s, now=now,
+             where=mark(m, at_ms, tf, levels), ngfvg_key=x["key"], event=step, **extra)
 
     for x in book:
         if "entry" not in x or x["ready"] >= x["close_ms"] or x["ticks"] < ngfvg.MIN_STOP:
@@ -439,7 +443,7 @@ def pass_ngfvg(m: store.Market, state: dict, s: dict, now: datetime, root: Path,
         if x["stage"] in ("open", "closed"):
             send("filled", x, x["fill_ms"], eng.filled_text(m.label, x), "3M", levels)
         if x["stage"] == "closed":
-            send("result", x, x["exit_ms"], eng.result_text(m.label, x, st["score"]), "3M", levels)
+            send("result", x, x["exit_ms"], eng.result_text(m.label, x, st["score"]), "3M", levels, result=decisions.result_of_book(x))
         elif x["stage"] == "cancelled":
             send("cancelled", x, x["cancel_ms"], eng.cancelled_text(m.label, x), "3M", levels)
         elif x["stage"] == "dead":
@@ -466,7 +470,7 @@ def pass_market(m: store.Market, state: dict, now: datetime, get, root: Path = s
         state["setups_seen"] = sorted(seen)  # before sending: a failure later in the pass never re-sends this one
         if rec.get("tf") in s["setup_tfs"] and engine.page_pass(rec):
             close_ms = int(datetime.fromisoformat(rec["close_utc"].replace("Z", "+00:00")).timestamp() * 1000)
-            fire(m, "setup", f"TradeGenome · {m.label} {rec['tf']} setup", engine.setup_text(m.label, rec, m.dp),
+            fire(m, "setup", f"TradeGenome · {m.label} {'BUY' if rec.get('side') == 'long' else 'SELL'} · {rec['tf']} setup", engine.setup_text(m.label, rec, m.dp),
                  None, root, push=not engine.is_late(rec), settings=s, now=now, setup_id=sid,
                  where=mark(m, close_ms - TF_MS.get(rec["tf"], 0), rec["tf"], [rec.get("entry"), rec.get("stop")]))
     state["setups_seen"] = sorted(seen)[-5000:] if len(seen) > 5000 else sorted(seen)

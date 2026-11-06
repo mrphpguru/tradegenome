@@ -23,6 +23,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
+from bots.tradegenome_sentinel.alerts.engine import NOT_A_SETUP, side_head
 from bots.tradegenome_sentinel.data.sessions import closed
 from bots.tradegenome_sentinel.live.feed import LIVE_DIR, MINUTE_MS, SETTLE_SECONDS, read_rows
 
@@ -226,24 +227,24 @@ def near_view(m3, em, s: dict, status: dict, ready: list[dict]) -> tuple[dict | 
 
 def near_gap_text(label: str, g: dict, s: dict) -> str:
     short = g["side"] == "short"
-    return (f"{label} EMA5 small gap · {hm(g['at_ms'])} {'low' if short else 'high'} {g['size']:.2f} {'above' if short else 'below'} EMA "
-            f"{g['ema']:.2f}, under the {Decimal(s['min_gap']):.2f} filter · not a Sentinel setup")
+    return (f"{NOT_A_SETUP} {label}: EMA5 small gap\n{hm(g['at_ms'])} {'low' if short else 'high'} {g['size']:.2f} {'above' if short else 'below'} EMA "
+            f"{g['ema']:.2f}\nUnder the {Decimal(s['min_gap']):.2f} filter")
 
 
 def near_forming_text(label: str, p: dict, s: dict) -> str:
     short = p["side"] == "short"
-    return (f"{label} EMA5 near miss forming · {word(p['side'])} return candle {hm(p['ret_ms'])} closed {p['ret_close']:.2f} "
-            f"({round(p['share'] * 100)} % {'below' if short else 'above'} EMA {p['ret_ema']:.2f}) · the {hm(p['gap_ms'])} gap was {p['gap_size']:.2f}, under the "
-            f"{Decimal(s['min_gap']):.2f} filter · would be ready if the {hm(p['ret_ms'] + STEP)} candle closes {'≤' if short else '≥'} {p['need']:.2f} · not a Sentinel setup")
+    return (f"{NOT_A_SETUP} {label}: EMA5 near miss forming\n{word(p['side'])} return candle {hm(p['ret_ms'])} closed {p['ret_close']:.2f} "
+            f"({round(p['share'] * 100)} % {'below' if short else 'above'} EMA {p['ret_ema']:.2f})\nThe {hm(p['gap_ms'])} gap was {p['gap_size']:.2f}, under the "
+            f"{Decimal(s['min_gap']):.2f} filter\nReady only if the {hm(p['ret_ms'] + STEP)} candle closes {'≤' if short else '≥'} {p['need']:.2f}")
 
 
 def near_ready_text(label: str, r: dict, s: dict) -> str:
     p = r["conf_close"]
     lv = levels(open_trade(r, s, False), p)
-    exits = f"stop ≈ {lv[0]:.2f} · target ≈ {lv[1]:.2f}" if lv else "setup stop not beyond this price"
-    return (f"{label} EMA5 near miss · {word(r['side'])} would be ready, but the {hm(r['gap_ms'])} gap was {r['gap_size']:.2f}, under the "
-            f"{Decimal(s['min_gap']):.2f} filter · confirm {hm(r['conf_ms'])} closed {p:.2f} · entry candle {hm(r['entry_ms'])} opens ≈ {p:.2f} · "
-            f"{exits} · not a Sentinel setup, result recorded only")
+    exits = f"SL ≈ {lv[0]:.2f}\nTarget ≈ {lv[1]:.2f}" if lv else "Setup SL not beyond this price"
+    return (f"{NOT_A_SETUP} {label}: EMA5 near miss\n{word(r['side'])} would be ready, but the {hm(r['gap_ms'])} gap was {r['gap_size']:.2f}, under the "
+            f"{Decimal(s['min_gap']):.2f} filter\nConfirm {hm(r['conf_ms'])} closed {p:.2f}\nEntry candle {hm(r['entry_ms'])} opens ≈ {p:.2f}\n"
+            f"{exits}\nResult recorded only")
 
 
 # ---- paper trades (the live test) ----------------------------------------------------------------------------------
@@ -411,10 +412,14 @@ def word(side: str) -> str:
     return "SELL" if side == "short" else "BUY"
 
 
+def _head(label: str, side: str) -> str:
+    return side_head(label, side != "short")
+
+
 def heads_text(label: str, p: dict) -> str:
     rel = "below" if p["side"] == "short" else "above"
-    return (f"{label} EMA5 {word(p['side'])} forming · return candle {hm(p['ret_ms'])} closed {p['ret_close']:.2f} "
-            f"({round(p['share'] * 100)} % {rel} EMA {p['ret_ema']:.2f}) · ready if the {hm(p['ret_ms'] + STEP)} candle "
+    return (f"{_head(label, p['side'])}: EMA5 forming, not ready yet\nReturn candle {hm(p['ret_ms'])} closed {p['ret_close']:.2f} "
+            f"({round(p['share'] * 100)} % {rel} EMA {p['ret_ema']:.2f})\nReady if the {hm(p['ret_ms'] + STEP)} candle "
             f"closes {'≤' if p['side'] == 'short' else '≥'} {p['need']:.2f}")
 
 
@@ -422,22 +427,20 @@ def ready_text(label: str, r: dict, s: dict, overlap: bool) -> str:
     short = r["side"] == "short"
     p = r["conf_close"]
     lv = levels(open_trade(r, s, overlap), p)
-    exits = (f"stop ≈ {lv[0]:.2f} · target ≈ {lv[1]:.2f}" if lv else
-             f"setup stop {open_trade(r, s, overlap)['stop_level']} is not {'above' if short else 'below'} this price "
+    exits = (f"SL ≈ {lv[0]:.2f}\nTarget ≈ {lv[1]:.2f}" if lv else
+             f"Setup SL {open_trade(r, s, overlap)['stop_level']} is not {'above' if short else 'below'} this price "
              f"(void unless the entry opens {'below' if short else 'above'} it)")
-    return (f"{label} EMA5 {word(r['side'])} setup ready · confirm {hm(r['conf_ms'])} closed {p:.2f} "
-            f"({r['margin']:.2f} {'below' if short else 'above'} the return candle) · entry candle {hm(r['entry_ms'])} "
-            f"opens ≈ {p:.2f} · {exits}"
-            + (" · an EMA5 trade is still open (not counted in the live score)" if overlap else ""))
+    return (f"{_head(label, r['side'])}: EMA5 setup ready\nEntry ≈ {p:.2f} at the {hm(r['entry_ms'])} candle open\n{exits}\n"
+            f"Confirm {hm(r['conf_ms'])} closed {p:.2f} ({r['margin']:.2f} {'below' if short else 'above'} the return candle)"
+            + ("\nAn EMA5 trade is still open (not counted in the live score)" if overlap else ""))
 
 
 def void_text(label: str, tr: dict) -> str:
-    return (f"{label} EMA5 {word(tr['side'])} {hm(tr['entry_ms'])} void · entry opened {Decimal(tr['entry']):.2f}, "
-            f"setup stop {tr['stop_level']} is not beyond it · no trade")
+    return (f"{_head(label, tr['side'])}: EMA5 void, no trade\nEntry {hm(tr['entry_ms'])} opened {Decimal(tr['entry']):.2f}\n"
+            f"Setup SL {tr['stop_level']} is not beyond it")
 
 
 def result_text(label: str, tr: dict, sc: dict) -> str:
-    what = "target" if tr["status"] == "win" else "stop"
-    return (f"{label} EMA5 {word(tr['side'])} {hm(tr['entry_ms'])} @ {Decimal(tr['entry']):.2f} → {what} "
-            f"{Decimal(tr['exit']):.2f} reached {hm(tr['exit_ms'])} · {tr['net_pts']} pts after fees "
-            f"(${tr['net_usd']}) · live score {sc['wins']}/{sc['trades']} wins, {sc['net_pts']} pts")
+    what = "Target" if tr["status"] == "win" else "SL"
+    return (f"{_head(label, tr['side'])}: EMA5 {what} reached at {hm(tr['exit_ms'])}\nEntry {hm(tr['entry_ms'])} @ {Decimal(tr['entry']):.2f}\n{what} "
+            f"{Decimal(tr['exit']):.2f}\n{tr['net_pts']} pts after fees (${tr['net_usd']})\nLive score {sc['wins']}/{sc['trades']} wins, {sc['net_pts']} pts")

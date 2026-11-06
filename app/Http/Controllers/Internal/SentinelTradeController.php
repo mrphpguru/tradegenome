@@ -12,6 +12,8 @@ use App\Domain\Execution\Models\StrategyExecution;
 use App\Domain\Execution\Services\BrokerTradeSyncService;
 use App\Domain\Execution\Services\TradeTicketService;
 use App\Domain\Execution\Support\SentinelLink;
+use App\Domain\Journal\DTOs\JournalEntryData;
+use App\Domain\Journal\Services\JournalEntryService;
 use App\Domain\Strategy\Models\StrategyVersion;
 use App\Http\Controllers\Controller;
 use Carbon\CarbonImmutable;
@@ -23,14 +25,15 @@ use InvalidArgumentException;
 /**
  * The Sentinel trade ticket (viewer server -> Laravel, machine to machine; 33_JOURNAL_TRADE_REVIEW.md §8). Shared-secret
  * authenticated like the candle ingest (X-Sentinel-Key) and bound to one journal account (config sentinel.journal):
- * it can list that account's active strategy versions and open ticket trades, open a trade and add exit fills —
- * nothing else. Every write goes through TradeTicketService -> ExecutionService.
+ * it can list that account's active strategy versions and open ticket trades, open a trade, add exit fills and add a
+ * note to a trade's journal entry — nothing else. Every write goes through TradeTicketService -> ExecutionService.
  */
 final class SentinelTradeController extends Controller
 {
     public function __construct(
         private readonly TradeTicketService $ticket,
         private readonly BrokerTradeSyncService $sync,
+        private readonly JournalEntryService $journal,
     ) {}
 
     public function strategies(Request $request): JsonResponse
@@ -104,6 +107,30 @@ final class SentinelTradeController extends Controller
         }
 
         return response()->json(['trade' => ['id' => $e->id, 'status' => $e->status->value]]);
+    }
+
+    /**
+     * A note from a Telegram reply (60_TRADE_DECISIONS.md), added to the end of the trade's journal notes. The upsert
+     * writes every field, so the entry's other fields are passed back unchanged.
+     */
+    public function note(Request $request, int $execution): JsonResponse
+    {
+        $userId = $this->authorizeKey($request);
+        $v = $request->validate(['text' => ['required', 'string', 'max:2000']]);
+        $e = StrategyExecution::query()->with('journalEntry')->whereKey($execution)->where('user_id', $userId)->firstOrFail();
+        $old = $e->journalEntry;
+        $this->journal->save(new JournalEntryData(
+            executionId: $e->id,
+            setupType: $old?->setup_type,
+            confidenceRating: $old?->confidence_rating,
+            emotionBefore: $old?->emotion_before,
+            emotionAfter: $old?->emotion_after,
+            executionNotes: trim(($old?->execution_notes ?? '')."\n".$v['text']),
+            mistakes: $old?->mistakes,
+            lessons: $old?->lessons,
+        ));
+
+        return response()->json(['trade' => ['id' => $e->id]]);
     }
 
     /**

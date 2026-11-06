@@ -17,6 +17,7 @@ from urllib.parse import unquote, urlparse
 from urllib.request import urlopen
 
 from bots.tradegenome_sentinel.alerts import store as alerts_store
+from bots.tradegenome_sentinel.decisions import core as decisions
 from bots.tradegenome_sentinel.home import catalog, mdview
 
 STATIC = Path(__file__).parent / "static"
@@ -349,6 +350,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, (STATIC.parents[1] / "viewer" / "static" / "sentinel-logo.svg").read_bytes(), TYPES[".svg"])
             if path == "/api/home":
                 return self.reply(200, json.dumps(STATE.payload(), default=str).encode("utf-8"), TYPES[".json"])
+            if path == "/decisions":
+                return self.reply(200, with_home_button((STATIC / "decisions.html").read_bytes()), TYPES[".html"])
+            if path == "/api/decisions":
+                return self.reply(200, json.dumps(decisions.review(), default=str).encode("utf-8"), TYPES[".json"])
             if path == "/api/ticks":
                 return self.reply(200, json.dumps({"now": int(time.time() * 1000), "markets": TICKS.view()}).encode("utf-8"), TYPES[".json"])
             if path.startswith("/x/"):

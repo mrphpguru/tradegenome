@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Your decisions · TradeGenome Sentinel</title>
+<link rel="icon" href="/sentinel-logo.svg">
+<style>
+  :root { --bg: #0a101c; --s1: #111a2c; --s2: #162238; --line: #233149; --ink: #eef3fa; --ink2: #b4c1d4; --ink3: #8496ae; --accent2: #93b4ff; --good: #2fce74; --warn: #f5b301; --bad: #f4615f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 Inter, "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  main { max-width: 1100px; margin: 0 auto; padding: 22px 16px 80px; }
+  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -.01em; }
+  h2 { font-size: 16px; margin: 30px 0 4px; }
+  p { margin: 0 0 10px; color: var(--ink2); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 16px 0; }
+  .card { background: var(--s1); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .card span { display: block; color: var(--ink3); font-size: 12px; }
+  .card b { display: block; font-size: 22px; margin: 2px 0; }
+  .card small { color: var(--ink2); }
+  .note { background: var(--s1); border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: 8px; padding: 9px 12px; color: var(--ink2); margin: 10px 0; }
+  .tw { overflow-x: auto; background: var(--s1); border: 1px solid var(--line); border-radius: 12px; }
+  table { border-collapse: collapse; width: 100%; min-width: 640px; }
+  th, td { padding: 8px 12px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th { color: var(--ink3); font-size: 12px; font-weight: 600; }
+  th:first-child, td:first-child { text-align: left; }
+  td.l, th.l { text-align: left; white-space: normal; min-width: 210px; }
+  tr:last-child td { border-bottom: 0; }
+  a { color: var(--accent2); }
+  .up { color: var(--good); } .dn { color: var(--bad); } .mute { color: var(--ink3); }
+  .tabs { display: flex; gap: 6px; margin: 10px 0; }
+  .tabs button { background: var(--s2); color: var(--ink2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font: inherit; cursor: pointer; }
+  .tabs button[aria-pressed="true"] { color: var(--ink); border-color: var(--accent2); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Your decisions</h1>
+  <p>What you did with each setup, against what the rule's paper trade did. Press Left or Took it on Telegram, or reply with your reason.</p>
+  <div class="cards" id="cards"></div>
+  <div class="note" id="sample"></div>
+  <h2>By period</h2>
+  <p>Left R is what the trades you left made on paper. Plus means you missed that much, minus means you avoided it. Won / lost leaves out setups still open or that ended with no trade.</p>
+  <div class="tabs" id="tabs"></div>
+  <div class="tw"><table><thead><tr><th>Period</th><th>Setups</th><th>Took</th><th>Left</th><th>No decision</th><th>Took won / lost</th><th>Took R</th><th>Left won / lost</th><th>Left R</th><th>All setups R</th></tr></thead><tbody id="periods"></tbody></table></div>
+  <h2>Every trade</h2>
+  <p>R and USD are the rule's paper result after fees and slippage, not your real fill. Tap a date to see it on the chart.</p>
+  <div class="tw"><table><thead><tr><th>Setup (IST)</th><th class="l">Trade</th><th class="l">You</th><th class="l">Your notes</th><th>Result</th><th>R</th><th>USD</th></tr></thead><tbody id="trades"></tbody></table></div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const sgn = (v) => (v > 0 ? "+" : "") + Number(v).toFixed(2);
+const cls = (v) => (v > 0 ? "up" : v < 0 ? "dn" : "mute");
+const rehost = (url) => { try { const u = new URL(url); return `${location.protocol}//${location.hostname}:${u.port}${u.pathname}${u.search}`; } catch { return null; } };
+const ist = (iso) => { const s = new Date(new Date(iso).getTime() + 19800000).toISOString(); return `${s.slice(8, 10)}-${s.slice(5, 7)}-${s.slice(0, 4)} ${s.slice(11, 16)}`; };
+const wl = (g) => `${g.won} / ${g.lost}` + (g.breakeven ? ` (+${g.breakeven} even)` : "");
+const rest = (g) => [g.open ? `${g.open} open` : "", g.no_trade ? `${g.no_trade} no trade` : ""].filter(Boolean).join(", ");
+const OUT = { won: "Won", lost: "Lost", breakeven: "Breakeven" };
+const NAMES = { week: "Weekly", month: "Monthly", quarter: "Quarterly" };
+let data, kind = "week";
+function periods() {
+  $("tabs").innerHTML = Object.entries(NAMES).map(([k, n]) => `<button type="button" data-k="${k}" aria-pressed="${k === kind}">${n}</button>`).join("");
+  $("tabs").querySelectorAll("button").forEach((b) => { b.onclick = () => { kind = b.dataset.k; periods(); }; });
+  $("periods").innerHTML = data.periods[kind].map((p) => `<tr><td>${kind === "week" ? "Week of " : ""}${esc(p.period)}</td><td>${p.all.n}</td><td>${p.took.n}</td><td>${p.left.n}</td><td>${p.open_choice.n}</td>
+    <td>${wl(p.took)}</td><td class="${cls(p.took.r)}">${sgn(p.took.r)}</td><td>${wl(p.left)}</td><td class="${cls(p.left.r)}">${sgn(p.left.r)}</td><td class="${cls(p.all.r)}">${sgn(p.all.r)}</td></tr>`).join("") || '<tr><td colspan="10" class="mute">No setups yet</td></tr>';
+}
+async function load() {
+  data = await (await fetch("/api/decisions", { cache: "no-store" })).json();
+  const t = data.total;
+  const left = t.left.r_n ? `missed ${t.left.missed.toFixed(2)}R on ${t.left.missed_n}, avoided ${t.left.avoided.toFixed(2)}R on ${t.left.avoided_n}` : "no effect yet";
+  $("cards").innerHTML = [["Setups", t.all.n, [`${t.all.closed} closed`, rest(t.all)].filter(Boolean).join(", ")], ["Took", t.took.n, `${wl(t.took)} won / lost, ${sgn(t.took.r)}R on paper`],
+    ["Left", t.left.n, `${wl(t.left)} won / lost`], ["Effect of leaving", `${sgn(t.left.r)}R`, left], ["No decision", t.open_choice.n, "Setups you did not mark"]]
+    .map(([a, b, c]) => `<div class="card"><span>${esc(a)}</span><b>${esc(b)}</b><small>${esc(c)}</small></div>`).join("");
+  $("sample").textContent = t.all.closed < data.small_sample ? `Small sample: ${t.all.closed} closed, need ${data.small_sample} before reading much into this.` : `${t.all.closed} closed trades in this record.`;
+  periods();
+  $("trades").innerHTML = data.trades.map((r) => {
+    const href = r.url ? rehost(r.url) : null, res = r.result && !r.result.no_trade ? r.result : null;
+    const out = r.result && r.result.no_trade ? `No trade (${esc(r.result.no_trade)})` : res ? OUT[res.won ? "won" : res.r === 0 ? "breakeven" : "lost"] : '<span class="mute">Open or no record</span>';
+    const when = r.at ? ist(r.at) : "";
+    return `<tr><td>${href ? `<a href="${esc(href)}">${esc(when)}</a>` : esc(when)}</td><td class="l">${esc(r.label)} ${esc(r.side)} ${esc(r.name)}</td><td class="l">${r.action === "left" ? "Left" : r.action === "took" ? "Took it" : r.setup ? '<span class="mute">No decision</span>' : '<span class="mute">Note only, not counted</span>'}</td>
+      <td class="l">${r.notes.map((n) => esc(n.text)).join("<br>") || '<span class="mute">None</span>'}</td><td>${out}</td>
+      <td class="${res ? cls(res.r) : ""}">${res && res.r != null ? sgn(res.r) : ""}</td><td class="${res ? cls(res.usd) : ""}">${res && res.usd != null ? sgn(res.usd) : ""}</td></tr>`;
+  }).join("") || '<tr><td colspan="7" class="mute">Nothing recorded yet</td></tr>';
+}
+load();
+</script>
+</body>
+</html>

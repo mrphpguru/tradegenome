@@ -33,6 +33,9 @@ $jobs = @(
     # alerts (34_ALERTS.md): setups, price and zone alerts for both markets → Windows notification + Telegram
     @{ Name = 'alerts'; Match = "run_module('bots.tradegenome_sentinel.alerts'"; Exe = $py;
        Args = @('-I', '-c', ('"' + "import sys, runpy; sys.path.insert(0, r'$repo'); sys.argv=['alerts']; runpy.run_module('bots.tradegenome_sentinel.alerts', run_name='__main__')" + '"')) }
+    # decisions (60_TRADE_DECISIONS.md): Telegram buttons, reply notes and reviews; saves notes only, no orders
+    @{ Name = 'decisions'; Match = "run_module('bots.tradegenome_sentinel.decisions'"; Exe = $py;
+       Args = @('-I', '-c', ('"' + "import sys, runpy; sys.path.insert(0, r'$repo'); sys.argv=['decisions']; runpy.run_module('bots.tradegenome_sentinel.decisions', run_name='__main__')" + '"')) },
     # account sync (36_COINDCX_ACCOUNT_SYNC.md P2): CoinDCX fills → journal trades every 15 s (read-only on CoinDCX)
     @{ Name = 'account-sync'; Match = "run_module('bots.tradegenome_sentinel.account'"; Exe = $py;
        Args = @('-I', '-c', ('"' + "import sys, runpy; sys.path.insert(0, r'$repo'); sys.argv=['account', 'sync', '--loop']; runpy.run_module('bots.tradegenome_sentinel.account', run_name='__main__')" + '"')) }

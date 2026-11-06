@@ -93,7 +93,7 @@ def minutes_of(rows, start=MS):
 
 def test_loop_heads_up_ready_result_each_once(tmp_path, monkeypatch):
     sent = []
-    monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"):
+    monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"), buttons=None:
                         sent.append(text) or {c: "sent" for c in channels})
     m = replace(store.MARKETS["xau"], tracker=tmp_path / "tracker", live_dir=tmp_path / "live")
     root = tmp_path / "alerts"
@@ -106,16 +106,16 @@ def test_loop_heads_up_ready_result_each_once(tmp_path, monkeypatch):
     assert st["ema5"]["status"]["state"] == "armed" and st["ema5"]["status"]["side"] == "short" and not sent  # first pass: silent
     rows.append(("101", "101", "98.7", "98.8"))  # return: 46 % of the body below the EMA 99.82
     loop.pass_ema5(m, st, s, end(len(rows)), root, minutes_of(rows))
-    assert len(sent) == 1 and "EMA5 SELL forming" in sent[0] and "≤ 98.45" in sent[0]
+    assert len(sent) == 1 and "EMA5 forming" in sent[0] and sent[0].startswith("🔴 SELL ") and "≤ 98.45" in sent[0]
     loop.pass_ema5(m, st, s, end(len(rows)) + timedelta(seconds=10), root, minutes_of(rows))
     assert len(sent) == 1  # nothing new: never twice
     rows.append(("98.8", "98.9", "98.2", "98.3"))  # confirm 0.50 below
     loop.pass_ema5(m, st, s, end(len(rows)), root, minutes_of(rows))
-    assert len(sent) == 2 and "EMA5 SELL setup ready" in sent[1] and "stop ≈ 108.30" in sent[1]
+    assert len(sent) == 2 and "EMA5 setup ready" in sent[1] and "SL ≈ 108.30" in sent[1] and sent[1].startswith("🔴 SELL ")
     assert st["ema5"]["trades"][0]["status"] == "waiting"
     rows += [("98.3", "98.4", "93", "93.5"), ("93.5", "93.6", "88", "88.4")]  # entry 98.30, target 88.30
     loop.pass_ema5(m, st, s, end(len(rows)), root, minutes_of(rows))
-    assert len(sent) == 3 and "→ target 88.30" in sent[2] and "live score 1/1 wins" in sent[2]
+    assert len(sent) == 3 and "Target 88.30" in sent[2] and "Live score 1/1 wins" in sent[2]
     assert st["ema5"]["trades"][0]["status"] == "win"
     store.save_state(m, st, root)
     view = store.view(m, root)["ema5"]
@@ -124,7 +124,7 @@ def test_loop_heads_up_ready_result_each_once(tmp_path, monkeypatch):
 
 def test_late_setup_is_recorded_not_pushed_and_off_stops_signals(tmp_path, monkeypatch):
     sent = []
-    monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"):
+    monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"), buttons=None:
                         sent.append(text) or {c: "sent" for c in channels})
     m = replace(store.MARKETS["xau"], tracker=tmp_path / "tracker", live_dir=tmp_path / "live")
     root = tmp_path / "alerts"
@@ -237,7 +237,7 @@ def test_rule_06_setup_stop_one_r_target_and_void():
     assert tr["stop"] == "103" and tr["target"] == "97" and tr["status"] == "win"  # risk 3 → target 3 below
     void = ema5.step_trade(ema5.open_trade(r, s, False), {e0: (D("103.5"), D("104"), D("103"), D("103.2"))})
     assert void["status"] == "void" and ema5.score([void])["trades"] == 0
-    assert "void" in ema5.void_text("GOLD", void) and "stop ≈ 103.00 · target ≈ 94.20" in ema5.ready_text("GOLD", r, s, False)
+    assert "void" in ema5.void_text("GOLD", void) and "SL ≈ 103.00\nTarget ≈ 94.20" in ema5.ready_text("GOLD", r, s, False)
 
 
 def test_rule_06_settings_checks():
@@ -253,7 +253,7 @@ def test_rule_06_settings_checks():
 
 def near_case(tmp_path, monkeypatch, patch=None):
     sent = []
-    monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"):
+    monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"), buttons=None:
                         sent.append(text) or {c: "sent" for c in channels})
     m = replace(store.MARKETS["xau"], tracker=tmp_path / "tracker", live_dir=tmp_path / "live")
     root = tmp_path / "alerts"
@@ -279,7 +279,7 @@ def test_near_miss_messages_a_small_gap_and_the_setup_and_records_the_result_out
     assert not sent
     rows.append(NEAR_GAP)
     loop.pass_ema5(m, st, s, near_end(len(rows)), root, minutes_of(rows))
-    assert len(sent) == 1 and "EMA5 small gap" in sent[0] and "low 0.70 above EMA 100.40" in sent[0] and "under the 1.00 filter" in sent[0] and "not a Sentinel setup" in sent[0]
+    assert len(sent) == 1 and "EMA5 small gap" in sent[0] and "low 0.70 above EMA 100.40" in sent[0] and "Under the 1.00 filter" in sent[0] and "NOT A SETUP" in sent[0]
     assert st["ema5"]["status"]["state"] == "watching"  # the rule did not arm
     loop.pass_ema5(m, st, s, near_end(len(rows)) + timedelta(seconds=10), root, minutes_of(rows))
     assert len(sent) == 1  # never twice
@@ -290,8 +290,8 @@ def test_near_miss_messages_a_small_gap_and_the_setup_and_records_the_result_out
     rows.append(NEAR_CONF)
     loop.pass_ema5(m, st, s, near_end(len(rows)), root, minutes_of(rows))
     near = [x for x in sent if "would be ready" in x and "forming" not in x]
-    assert len(near) == 1 and "SELL would be ready" in near[0] and "gap was 0.70" in near[0] and "stop ≈ 102.50" in near[0] and "result recorded only" in near[0]
-    assert not st["ema5"]["trades"] and not [x for x in sent if "setup ready" in x or "EMA5 SELL forming" in x]  # nothing in the live test
+    assert len(near) == 1 and "SELL would be ready" in near[0] and "gap was 0.70" in near[0] and "SL ≈ 102.50" in near[0] and "Result recorded only" in near[0]
+    assert not st["ema5"]["trades"] and not [x for x in sent if "setup ready" in x or "EMA5 forming" in x]  # nothing in the live test
     assert st["ema5"]["near"][0]["status"] == "waiting"
     count = len(sent)
     rows += [("98.2", "98.3", "93", "93.5"), ("93.5", "93.6", "90", "90.4")]  # entry 98.20, risk 4.30, target 93.90

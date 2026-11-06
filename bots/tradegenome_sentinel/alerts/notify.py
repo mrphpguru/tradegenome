@@ -53,24 +53,27 @@ def _api(token: str, method: str, params: dict) -> dict:
         return json.loads(r.read().decode("utf-8"))
 
 
-def telegram(text: str) -> str:
+def telegram(text: str, buttons: dict | None = None) -> str:
     token, chat = telegram_config()
     if not token or not chat:
         return "off"
+    params = {"chat_id": chat, "text": text, "disable_web_page_preview": "true"}
+    if buttons:
+        params["reply_markup"] = json.dumps(buttons)
     try:
-        out = _api(token, "sendMessage", {"chat_id": chat, "text": text, "disable_web_page_preview": "true"})
+        out = _api(token, "sendMessage", params)
         return "sent" if out.get("ok") else f"error: {str(out.get('description'))[:160]}"
     except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
         # never echo the URL: it holds the token
         return f"error: {type(e).__name__}"
 
 
-def send(title: str, text: str, url: str, channels: tuple[str, ...] = ("toast", "telegram")) -> dict:
+def send(title: str, text: str, url: str, channels: tuple[str, ...] = ("toast", "telegram"), buttons: dict | None = None) -> dict:
     out = {}
     if "toast" in channels:
         out["toast"] = toast(title, text, url)
     if "telegram" in channels:
-        out["telegram"] = telegram(f"{title}\n{text}")
+        out["telegram"] = telegram(f"{title}\n{text}", buttons)
     return out
 
 

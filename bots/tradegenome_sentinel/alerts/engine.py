@@ -129,12 +129,20 @@ def zone_text(label: str, a: dict, c: Candle, dp: int) -> str:
     return f"{label} entered {zone_name(a['zone'], dp)} (price {_p(c.close, dp)}) · {ist(c.open_ms)} IST"
 
 
+def side_head(label: str, buy: bool, words: tuple[str, str] = ("BUY", "SELL")) -> str:
+    """Every trade message opens with the direction, the first thing a trader needs (owner 2026-11-05)."""
+    return f"{'\U0001F7E2' if buy else '\U0001F534'} {words[0] if buy else words[1]} {label}"
+
+
+NOT_A_SETUP = "\u26AA NOT A SETUP"
+
+
 def setup_text(label: str, rec: dict, dp: int) -> str:
     z = rec.get("zone") or {}
-    side = "▲ LONG" if rec.get("side") == "long" else "▼ SHORT"
     close_ms = int(datetime.fromisoformat(rec["close_utc"].replace("Z", "+00:00")).timestamp() * 1000)
-    return (f"{label} {rec.get('tf')} · {side} setup · valid rejection at {str(z.get('kind', '')).upper()} "
-            f"{_p(z['bottom'], dp)}–{_p(z['top'], dp)} · entry {_p(rec['entry'], dp)} · stop {_p(rec['stop'], dp)} · "
+    return (f"{side_head(label, rec.get('side') == 'long')}: {rec.get('tf')} setup\n"
+            f"Entry {_p(rec['entry'], dp)}\nSL {_p(rec['stop'], dp)}\nTarget not set by this rule\n"
+            f"Valid rejection at {str(z.get('kind', '')).upper()} {_p(z['bottom'], dp)}–{_p(z['top'], dp)}\n"
             f"{ist(close_ms)} IST")
 
 
@@ -228,19 +236,21 @@ def money(v: Decimal) -> str:
 
 
 def trade_text(label: str, pos: Position, ev: dict, dp: int) -> str:
-    head = f"{label} {'▲ LONG' if pos.long else '▼ SHORT'} #{pos.id}"
+    # LONG and SHORT here, not BUY and SELL: this reports a trade already open and must not read as an instruction
+    head = f"{side_head(label, pos.long, ('LONG', 'SHORT'))} #{pos.id}"
     c, price, lv, e = ev["candle"], ev["price"], ev["level"], ev["event"]
-    pnl = f"open P&L {money(pos.pnl(price))} {pos.currency}"
+    pnl = f"Open P&L {money(pos.pnl(price))} {pos.currency}"
     hl = "high" if price == c.high else "low"
     if e in ("near_stop", "near_target"):
-        what = "stop" if e == "near_stop" else "target"
-        body = f"price {_p(price, dp)} is {_p(abs(price - lv), dp)} from your {what} {_p(lv, dp)} · {pnl}"
+        what = "SL" if e == "near_stop" else "target"
+        body = f"near your {what}\nPrice {_p(price, dp)} is {_p(abs(price - lv), dp)} from {what} {_p(lv, dp)}\n{pnl}"
     elif e in ("stop", "target"):
-        body = f"{e} {_p(lv, dp)} reached ({hl} {_p(price, dp)}) · {pnl}"
+        what = "SL" if e == "stop" else "Target"
+        body = f"{what} reached\n{what} {_p(lv, dp)} (candle {hl} {_p(price, dp)})\n{pnl}"
     else:
         sign = "−" if e == "pnl_loss" else "+"
-        body = f"{pnl} reached your {'loss' if e == 'pnl_loss' else 'gain'} alert {sign}{lv} · price {_p(price, dp)}"
-    return f"{head} · {body} · {ist(c.open_ms)} IST"
+        body = f"{'loss' if e == 'pnl_loss' else 'gain'} alert reached\n{pnl}, your alert {sign}{lv}\nPrice {_p(price, dp)}"
+    return f"{head}: {body}\n{ist(c.open_ms)} IST"
 
 
 def watch_row(pos: Position, last: Decimal | None, dp: int) -> dict:

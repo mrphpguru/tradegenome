@@ -14,6 +14,8 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
+from bots.tradegenome_sentinel.alerts.engine import side_head
+
 DAY = 86_400_000
 M3, M15 = 180_000, 900_000
 HORIZON, MIN_STOP = 14_400, 5
@@ -268,8 +270,12 @@ class Engine:
             row.update(stage="closed", exit_ms=times[res["x"]], exit_kind=res["kind"], px=res["px"], r_exact=res["r"], r=round(res["r"], 2), usdt=round(res["r"] * d * self.tick * self.qty, 2))
         return out
 
+    @staticmethod
+    def _head(label: str, x: dict) -> str:
+        return side_head(label, x["side"] == "buy")
+
     def _levels(self, x: dict) -> str:
-        return f"Entry limit {self.p(x['entry'])} · Stop {self.p(x['stop'])} ({x['ticks']} ticks) · Target {self.p(x['target'])} (1R) · Risk {x['ticks'] * self.tick * self.qty:.2f} USDT at {self.qty} qty"
+        return f"Entry limit {self.p(x['entry'])}\nSL {self.p(x['stop'])} ({x['ticks']} ticks)\nTarget {self.p(x['target'])} (1R)\nRisk {x['ticks'] * self.tick * self.qty:.2f} USDT at {self.qty} qty"
 
     def _report(self, x: dict, now_ms: int) -> str:
         """A warning while the signal's day still has its report window ahead. The rule ignores fills in it, so a limit left in the market could fill when the rule's does not."""
@@ -277,47 +283,47 @@ class Engine:
         if w is None or now_ms >= w[1]:
             return ""
         if now_ms >= w[0]:
-            return f" {self.report} REPORT NOW: do not place the limit until {ist(w[1])} IST, the rule ignores fills until then."
-        return f" {WEEKDAYS[self.report_day]} {self.report} REPORT: pull the limit from {ist(w[0])} to {ist(w[1])} IST, the rule ignores fills then."
+            return f"\n{self.report} REPORT NOW: do not place the limit until {ist(w[1])} IST, the rule ignores fills until then."
+        return f"\n{WEEKDAYS[self.report_day]} {self.report} REPORT: pull the limit from {ist(w[0])} to {ist(w[1])} IST, the rule ignores fills then."
 
     def report_pull_text(self, label: str, x: dict) -> str:
         w = self.report_window(x["open_ms"])
-        return f"{label} {NAME} {x['side'].upper()}: {self.report} REPORT at {ist(w[0])} IST. PULL your limit at {self.p(x['entry'])} now, and any trade already open stays as it is. Place it back at {ist(w[1])} IST if the setup is still alive."
+        return f"{self._head(label, x)}: PULL your limit at {self.p(x['entry'])} now\n{self.report} REPORT at {ist(w[0])} IST. Any trade already open stays as it is.\nPlace it back at {ist(w[1])} IST if the setup is still alive."
 
     def report_back_text(self, label: str, x: dict) -> str:
         w = self.report_window(x["open_ms"])
-        return f"{label} {NAME} {x['side'].upper()}: {self.report.lower()} report window ended at {ist(w[1])} IST. PLACE the limit back. {self._levels(x)}. Cancel at 23:00 IST if not filled."
+        return f"{self._head(label, x)}: PLACE the limit back\n{self._levels(x)}\nCancel at 23:00 IST if not filled.\nThe {self.report.lower()} report window ended at {ist(w[1])} IST."
 
     @staticmethod
     def _rule_b(x: dict) -> str:
         return "Also meets rule B." if x.get("rule_b") else "Does not meet rule B."
 
     def setup_text(self, label: str, x: dict, now_ms: int) -> str:
-        head = f"{label} {NAME} {x['side'].upper()}: 15M CHoCH at {ist(x['at'])} IST broke {self.p(x['broke'])}. 3M FVG {self.p(x['low'])} to {self.p(x['high'])} ({x['gap']} ticks)."
+        why = f"{NAME}: 15M CHoCH at {ist(x['at'])} IST broke {self.p(x['broke'])}. 3M FVG {self.p(x['low'])} to {self.p(x['high'])} ({x['gap']} ticks). {self._rule_b(x)} Sentinel places no orders."
         if now_ms < x["open_ms"]:
-            return f"{head} {self._levels(x)}. WAIT: place it at 18:00 IST only if price has not reached it before then.{self._report(x, now_ms)} {self._rule_b(x)} Sentinel places no orders."
-        return f"{head} {self._levels(x)}. PLACE NOW, cancel at 23:00 IST if not filled.{self._report(x, now_ms)} {self._rule_b(x)} Sentinel places no orders."
+            return f"{self._head(label, x)}: WAIT, place it at 18:00 IST only if price has not reached it before then\n{self._levels(x)}{self._report(x, now_ms)}\n{why}"
+        return f"{self._head(label, x)}: PLACE NOW\n{self._levels(x)}\nCancel at 23:00 IST if not filled.{self._report(x, now_ms)}\n{why}"
 
     def place_text(self, label: str, x: dict) -> str:
-        return f"{label} {NAME} {x['side'].upper()}: 18:00 IST, price has not reached the limit. PLACE NOW. {self._levels(x)}. Cancel at 23:00 IST if not filled.{self._report(x, x['open_ms'])}"
+        return f"{self._head(label, x)}: PLACE NOW\n{self._levels(x)}\nCancel at 23:00 IST if not filled.{self._report(x, x['open_ms'])}\n18:00 IST, price has not reached the limit."
 
     def filled_text(self, label: str, x: dict) -> str:
-        return f"{label} {NAME} {x['side'].upper()}: limit reached at {ist(x['fill_ms'])} IST. In the trade at {self.p(x['entry'])}. Stop {self.p(x['stop'])}, target {self.p(x['target'])}."
+        return f"{self._head(label, x)}: IN THE TRADE\nEntry {self.p(x['entry'])}\nSL {self.p(x['stop'])}\nTarget {self.p(x['target'])}\nLimit reached at {ist(x['fill_ms'])} IST."
 
     def result_text(self, label: str, x: dict, sc: dict) -> str:
-        word = {"target": "Target hit", "stop": "Stop hit", "time": "Closed after 10 days"}[x["exit_kind"]]
-        return f"{label} {NAME}: {word} at {ist(x['exit_ms'])} IST, {self.p(x['px'])}. {x['r']:+.2f}R, {x['usdt']:+.2f} USDT at {self.qty} qty, after fees and slippage. Live score: {sc['trades']} closed, {sc['won']} won, {sc['net_r']:+.2f}R."
+        word = {"target": "Target hit", "stop": "SL hit", "time": "Closed after 10 days"}[x["exit_kind"]]
+        return f"{self._head(label, x)}: {word} at {ist(x['exit_ms'])} IST, {self.p(x['px'])}\n{x['r']:+.2f}R, {x['usdt']:+.2f} USDT at {self.qty} qty, after fees and slippage.\nLive score: {sc['trades']} closed, {sc['won']} won, {sc['net_r']:+.2f}R."
 
     def cancelled_text(self, label: str, x: dict) -> str:
-        return f"{label} {NAME} {x['side'].upper()}: CANCEL the limit at {self.p(x['entry'])}. Not filled at {ist(x['cancel_ms'])} IST."
+        return f"{self._head(label, x)}: CANCEL the limit at {self.p(x['entry'])}\nNot filled at {ist(x['cancel_ms'])} IST."
 
     def dead_text(self, label: str, x: dict) -> str:
         if x.get("small_stop"):
-            return f"{label} {NAME} {x['side'].upper()}: no trade, the stop would be {x['ticks']} ticks, under {MIN_STOP}."
-        return f"{label} {NAME} {x['side'].upper()}: no trade. Price reached {self.p(x['entry'])} at {ist(x['touch_ms'])} IST, outside 18:00 to 23:00."
+            return f"{self._head(label, x)}: NO TRADE\nThe stop would be {x['ticks']} ticks, under {MIN_STOP}."
+        return f"{self._head(label, x)}: NO TRADE\nPrice reached {self.p(x['entry'])} at {ist(x['touch_ms'])} IST, outside 18:00 to 23:00."
 
     def skipped_text(self, label: str, x: dict) -> str:
-        return f"{label} {NAME} {x['side'].upper()}: skipped at {ist(x['touch_ms'])} IST, an earlier trade is still open. Cancel the limit at {self.p(x['entry'])}."
+        return f"{self._head(label, x)}: SKIPPED, cancel the limit at {self.p(x['entry'])}\nAn earlier trade was still open at {ist(x['touch_ms'])} IST."
 
     def settings_of(self, saved: dict | None = None) -> dict:
         return dict(DEFAULTS)

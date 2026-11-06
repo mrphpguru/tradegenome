@@ -1,0 +1,183 @@
+"""The Telegram listener (supervisor job "decisions", 60_TRADE_DECISIONS.md): the Left and Took it buttons, reply notes and
+/review. It saves notes and sends messages, nothing else: no orders, no rule or setting changes, and it never edits a
+paper record. It answers only the configured chat, and only on the primary machine (notify.telegram_config).
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+import time
+import urllib.error
+from datetime import UTC, datetime
+from pathlib import Path
+
+from bots.tradegenome_sentinel.alerts import notify, store
+from bots.tradegenome_sentinel.decisions import core
+
+REF = re.compile(r"^Ref: (\S+)$", re.M)
+HELP = ("Reply to a Sentinel message to save a note on that trade. Press Left or Took it under a setup.\n"
+        "/review shows this week, month and quarter.")
+REVIEW_HOUR = 7  # IST: after the 06:00 archive
+SLEEP_ERROR = 5
+
+
+def log(*a) -> None:
+    line = " ".join(str(x) for x in (datetime.now(UTC).isoformat(timespec="seconds"), *a))
+    print(line.encode("ascii", "backslashreplace").decode("ascii"), flush=True)
+
+
+def journal_note(trade_id: str, text: str, ticket=None) -> str:
+    """A note on a real trade goes in the journal too. Kept in the decisions file whatever the journal answers."""
+    if ticket is None:
+        from bots.tradegenome_sentinel.viewer.journal import ticket  # noqa: PLC0415 - only for real trades
+    code, out = ticket("POST", f"trades/{trade_id}/note", {"text": text})
+    return "saved" if code == 200 else f"failed: {str(out.get('message'))[:120]}"
+
+
+def describe(market: str, row: dict) -> str:
+    kind, _ = core.trade_of(row)
+    label = store.MARKETS[market].label if market in store.MARKETS else market
+    at = core._ist(row["at_utc"]).strftime("%d-%m-%Y %H:%M") if row.get("at_utc") else ""
+    return f"{label} {core.side_of(row)} {core.NAMES.get(kind, kind)}, {at} IST".replace("  ", " ")
+
+
+def review_text(now: datetime | None = None, root: Path = core.ROOT, alerts_root: Path = store.ROOT) -> str:
+    r = core.review(root, alerts_root)
+    today = (now or datetime.now(UTC)).astimezone(UTC) + core.IST
+    parts = []
+    for kind, title in (("week", "This week"), ("month", "This month"), ("quarter", "This quarter")):
+        p = next((x for x in r["periods"][kind] if x["period"] == core.period_of(today, kind)), None)
+        parts.append(core.summary_text(title, p) if p else f"{title}: no setups yet")
+    return "\n\n".join(parts)
+
+
+class Listener:
+    def __init__(self, token: str, chat: str, api, root: Path = core.ROOT, alerts_root: Path = store.ROOT, ticket=None):
+        self.token, self.chat, self.api, self.root, self.alerts_root, self.ticket = token, chat, api, root, alerts_root, ticket
+
+    def say(self, text: str, reply_to: int | None = None, markup: dict | None = None) -> None:
+        params = {"chat_id": self.chat, "text": text, "disable_web_page_preview": "true"}
+        if reply_to:
+            params["reply_to_message_id"] = str(reply_to)
+        if markup:
+            params["reply_markup"] = json.dumps(markup)
+        self.api(self.token, "sendMessage", params)
+
+    def press(self, cb: dict) -> None:
+        msg = cb.get("message") or {}
+        if str((msg.get("chat") or {}).get("id")) != self.chat:
+            return
+        action, _, row_id = str(cb.get("data")).partition("|")
+        found = core.find_row(row_id, self.alerts_root) if action in core.ACTIONS else None
+        if not found or not core.trade_of(found[1]):
+            self.api(self.token, "answerCallbackQuery", {"callback_query_id": cb["id"], "text": "Not saved: I could not find that trade."})
+            return
+        market, row = found
+        core.record(market, row, action, root=self.root)
+        word = "LEFT" if action == "left" else "TOOK"
+        self.api(self.token, "answerCallbackQuery", {"callback_query_id": cb["id"], "text": f"Saved: {word}"})
+        try:
+            self.api(self.token, "editMessageReplyMarkup", {"chat_id": self.chat, "message_id": str(msg["message_id"]), "reply_markup": json.dumps(core.keyboard(row_id, action))})
+        except urllib.error.HTTPError:
+            pass  # Telegram answers 400 "message is not modified" when the same button is pressed again; the decision is saved
+        self.say(f"Saved: {word}, {describe(market, row)}.\nReply to this message with your reason.\nRef: {row_id}", msg["message_id"])
+
+    def row_for_reply(self, replied: dict) -> tuple[str, dict] | None:
+        text = replied.get("text") or ""
+        ref = REF.search(text)
+        found = core.find_row(ref.group(1), self.alerts_root) if ref else core.find_by_text(text, self.alerts_root)
+        return found if found and core.trade_of(found[1]) else None
+
+    def message(self, msg: dict) -> None:
+        if str((msg.get("chat") or {}).get("id")) != self.chat:
+            return
+        text = (msg.get("text") or "").strip()
+        replied = msg.get("reply_to_message")
+        if text.lower().startswith("/review"):
+            self.say(review_text(root=self.root, alerts_root=self.alerts_root))
+            return
+        if not replied:
+            self.say(HELP, msg["message_id"])
+            return
+        if not text:
+            self.say("Not saved: I can only save text notes for now.", msg["message_id"])
+            return
+        found = self.row_for_reply(replied)
+        if not found:
+            self.say("Not saved: that message is not linked to a trade. Reply to the trade's own message.", msg["message_id"])
+            return
+        market, row = found
+        kind, key = core.trade_of(row)
+        journal = journal_note(key, text, self.ticket) if kind == "trade" else None
+        core.record(market, row, "note", text, root=self.root, journal=journal)
+        decided = any(d["action"] in core.ACTIONS and d["market"] == market and d["engine"] == kind and str(d["key"]) == key for d in core.load(self.root))
+        lines = [f"Saved on {describe(market, row)}:", text]
+        if journal == "saved":
+            lines.append("Also saved in your journal.")
+        elif journal:
+            lines.append(f"Kept here, but NOT in your journal ({journal}).")
+        if kind == "trade" or decided:
+            self.say("\n".join(lines), msg["message_id"])
+        else:
+            lines.append("Did you leave it or take it?")
+            self.say("\n".join(lines), msg["message_id"], core.keyboard(row["id"]))
+
+    def handle(self, update: dict) -> None:
+        if update.get("callback_query"):
+            self.press(update["callback_query"])
+        elif update.get("message"):
+            self.message(update["message"])
+
+    def due_reviews(self, st: dict, now: datetime) -> None:
+        """A review once each finished week (Monday), month and quarter, at 07:00 IST, if that period had a setup."""
+        today = now.astimezone(UTC) + core.IST
+        sent = st.setdefault("reviews", {})
+        if not sent:  # first run: nothing already finished is sent
+            sent.update({k: core.last_finished(k, today) for k in ("week", "month", "quarter")})
+        if today.hour < REVIEW_HOUR:
+            return
+        r = None
+        for kind, title in (("week", "Weekly review"), ("month", "Monthly review"), ("quarter", "Quarterly review")):
+            p = core.last_finished(kind, today)
+            if sent.get(kind) == p:
+                continue
+            r = r or core.review(self.root, self.alerts_root)
+            row = next((x for x in r["periods"][kind] if x["period"] == p), None)
+            if row:
+                self.say(core.summary_text(f"{title}: {p}", row))  # a failure raises before the mark: retried next loop
+            sent[kind] = p
+
+
+def main() -> int:
+    token, chat = notify.telegram_config()
+    if not token or not chat:
+        log("telegram off here (not the primary machine, or no token): nothing to listen to")
+        while True:  # the supervisor would only restart it every 30 s
+            time.sleep(3600)
+    path = core.ROOT / "listener.json"
+    st = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    me = Listener(token, chat, notify._api)
+    log("listening")
+    while True:
+        try:
+            out = notify._api(token, "getUpdates", {"timeout": "10", "offset": str(st.get("offset", 0)), "allowed_updates": '["message","callback_query"]'})
+            for u in out.get("result") or []:
+                st["offset"] = u["update_id"] + 1
+                try:
+                    me.handle(u)
+                except Exception as e:  # noqa: BLE001 - one bad update must not stop the next
+                    log("update failed:", type(e).__name__, str(e)[:200])
+            try:
+                me.due_reviews(st, datetime.now(UTC))
+            except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+                log("review not sent, will retry:", type(e).__name__)
+            core.ROOT.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(st), encoding="utf-8")
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:  # the URL holds the token: type only
+            log("poll failed:", type(e).__name__)
+            time.sleep(SLEEP_ERROR)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -57,6 +57,23 @@ class SentinelTradeTicketTest extends TestCase
         $this->assertSame(0, StrategyExecution::count());
     }
 
+    public function test_a_note_is_added_to_the_journal_entry_and_keeps_its_other_fields(): void
+    {
+        $id = $this->openTrade();
+        $this->postJson("/internal/sentinel/trades/{$id}/note", ['text' => 'SL hit, entered late'], $this->h())->assertOk();
+        $e = StrategyExecution::findOrFail($id);
+        $e->journalEntry->update(['lessons' => 'Wait for the limit', 'confidence_rating' => 3]);
+        $this->postJson("/internal/sentinel/trades/{$id}/note", ['text' => 'Second note'], $this->h())->assertOk();
+        $entry = $e->fresh()->journalEntry;
+        $this->assertSame("SL hit, entered late\nSecond note", $entry->execution_notes);
+        $this->assertSame('Wait for the limit', $entry->lessons);
+        $this->assertSame(3, $entry->confidence_rating);
+        $this->postJson("/internal/sentinel/trades/{$id}/note", ['text' => 'x'], $this->h('wrong'))->assertUnauthorized();
+        $other = User::factory()->create();
+        config(['sentinel.journal.user_id' => $other->id]);
+        $this->postJson("/internal/sentinel/trades/{$id}/note", ['text' => 'x'], $this->h())->assertNotFound();
+    }
+
     public function test_lists_only_the_journal_accounts_active_strategies(): void
     {
         $other = Strategy::create(['user_id' => User::factory()->create()->id, 'name' => 'Not mine']);

@@ -23,6 +23,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from bots.tradegenome_sentinel.alerts import ema5
+from bots.tradegenome_sentinel.alerts.engine import side_head
 from bots.tradegenome_sentinel.live.feed import MINUTE_MS
 
 STEP = 900_000
@@ -231,8 +232,8 @@ hm = ema5.hm
 
 
 def heads_text(label: str, p: dict) -> str:
-    return (f"{label} {NAME} BUY forming · return candle {hm(p['ret_ms'])} closed {p['ret_close']:.2f} "
-            f"({round(p['share'] * 100)} % above EMA34 {p['ret_ema']:.2f}) · ready if the {hm(p['ret_ms'] + STEP)} "
+    return (f"{side_head(label, True)}: {NAME} forming, not ready yet\nReturn candle {hm(p['ret_ms'])} closed {p['ret_close']:.2f} "
+            f"({round(p['share'] * 100)} % above EMA34 {p['ret_ema']:.2f})\nReady if the {hm(p['ret_ms'] + STEP)} "
             f"candle closes ≥ {p['need']:.2f}")
 
 
@@ -242,36 +243,34 @@ def ready_text(label: str, r: dict, s: dict, overlap: bool) -> str:
     risk = p - stop
     cap = Decimal(s["atr_skip"])
     if risk <= 0:
-        exits = f"setup stop {stop:.2f} is not below this price (void unless the entry opens above it)"
+        exits = f"Setup SL {stop:.2f} is not below this price (void unless the entry opens above it)"
     else:
         ratio = risk / r["atr"]
-        exits = (f"stop ≈ {stop:.2f} ({risk:.1f} pts = {ratio:.1f} × ATR {r['atr']:.1f}) · 1R ≈ {p + risk:.2f}"
-                 + (", then the stop trails" if s["trail"] else " target"))
+        exits = (f"SL ≈ {stop:.2f} ({risk:.1f} pts = {ratio:.1f} × ATR {r['atr']:.1f})\n"
+                 + (f"Target none fixed: at 1R ≈ {p + risk:.2f} the SL moves to the entry, then trails" if s["trail"] else f"Target ≈ {p + risk:.2f} (1R)"))
         if cap > 0 and ratio > cap:
-            exits += f" · over {cap} × ATR: skipped unless the entry opens {risk - cap * r['atr']:.1f} pts higher"
-    return (f"{label} {NAME} BUY setup ready · confirm {hm(r['conf_ms'])} closed {p:.2f} ({r['margin']:.2f} above the "
-            f"return candle) · entry candle {hm(r['entry_ms'])} opens ≈ {p:.2f} · {exits}"
-            + (" · an EMA buy trade is still open (not counted in the live score)" if overlap else ""))
+            exits += f"\nOver {cap} × ATR: skipped unless the entry opens {risk - cap * r['atr']:.1f} pts higher"
+    return (f"{side_head(label, True)}: {NAME} setup ready\nEntry ≈ {p:.2f} at the {hm(r['entry_ms'])} candle open\n{exits}\n"
+            f"Confirm {hm(r['conf_ms'])} closed {p:.2f} ({r['margin']:.2f} above the return candle)"
+            + ("\nAn EMA buy trade is still open (not counted in the live score)" if overlap else ""))
 
 
 def void_text(label: str, tr: dict) -> str:
-    return (f"{label} {NAME} BUY {hm(tr['entry_ms'])} void · entry opened {Decimal(tr['entry']):.2f}, setup stop "
-            f"{tr['stop_level']} is not below it · no trade")
+    return (f"{side_head(label, True)}: {NAME} void, no trade\nEntry {hm(tr['entry_ms'])} opened {Decimal(tr['entry']):.2f}\n"
+            f"Setup SL {tr['stop_level']} is not below it")
 
 
 def skip_text(label: str, tr: dict) -> str:
-    return (f"{label} {NAME} BUY {hm(tr['entry_ms'])} skipped · entry opened {Decimal(tr['entry']):.2f}, stop "
-            f"{Decimal(tr['stop']):.2f} is {tr['risk']} pts = {tr['ratio']} × ATR {Decimal(tr['atr']):.1f} "
-            f"(over {tr['atr_skip']}) · no trade")
+    return (f"{side_head(label, True)}: {NAME} skipped, no trade\nEntry {hm(tr['entry_ms'])} opened {Decimal(tr['entry']):.2f}\nSL "
+            f"{Decimal(tr['stop']):.2f} is {tr['risk']} pts = {tr['ratio']} × ATR {Decimal(tr['atr']):.1f} (over {tr['atr_skip']})")
 
 
 def armed_text(label: str, tr: dict) -> str:
-    return (f"{label} {NAME} BUY {hm(tr['entry_ms'])} @ {Decimal(tr['entry']):.2f} reached 1R {Decimal(tr['target']):.2f} "
-            f"at {hm(tr['armed_ms'])} · stop moved to the entry, now trailing under the last 3 candles' low")
+    return (f"{side_head(label, True)}: {NAME} reached 1R at {hm(tr['armed_ms'])}\nEntry {hm(tr['entry_ms'])} @ {Decimal(tr['entry']):.2f}\n1R {Decimal(tr['target']):.2f}\n"
+            f"SL moved to the entry, now trailing under the last 3 candles' low")
 
 
 def result_text(label: str, tr: dict, sc: dict) -> str:
-    what = {"stop": "stop", "entry": "stop at entry", "trail": "trail stop", "target": "1R target"}.get(tr.get("exit_kind"), "exit")
-    return (f"{label} {NAME} BUY {hm(tr['entry_ms'])} @ {Decimal(tr['entry']):.2f} → {what} {Decimal(tr['exit']):.2f} "
-            f"reached {hm(tr['exit_ms'])} · {tr['net_pts']} pts after fees (${tr['net_usd']}) · live score "
-            f"{sc['wins']}/{sc['trades']} wins, {sc['net_pts']} pts")
+    what = {"stop": "SL", "entry": "SL at entry", "trail": "Trailing SL", "target": "1R target"}.get(tr.get("exit_kind"), "exit")
+    return (f"{side_head(label, True)}: {NAME} {what} reached at {hm(tr['exit_ms'])}\nEntry {hm(tr['entry_ms'])} @ {Decimal(tr['entry']):.2f}\nExit {Decimal(tr['exit']):.2f}\n"
+            f"{tr['net_pts']} pts after fees (${tr['net_usd']})\nLive score {sc['wins']}/{sc['trades']} wins, {sc['net_pts']} pts")

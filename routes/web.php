@@ -43,6 +43,7 @@ Route::prefix('internal/sentinel')->group(function () {
     Route::get('/trades/open', [SentinelTradeController::class, 'open']);
     Route::post('/trades', [SentinelTradeController::class, 'store']);
     Route::post('/trades/{execution}/fills', [SentinelTradeController::class, 'fill'])->whereNumber('execution');
+    Route::post('/trades/{execution}/note', [SentinelTradeController::class, 'note'])->whereNumber('execution');
     Route::post('/trades/sync', [SentinelTradeController::class, 'sync']);
 });
 
