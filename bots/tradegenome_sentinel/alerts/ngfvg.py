@@ -308,7 +308,7 @@ class Engine:
         return f"{self._head(label, x)}: PLACE NOW\n{self._levels(x)}\nCancel at 23:00 IST if not filled.{self._report(x, x['open_ms'])}\n18:00 IST, price has not reached the limit."
 
     def filled_text(self, label: str, x: dict) -> str:
-        return f"{self._head(label, x)}: IN THE TRADE\nEntry {self.p(x['entry'])}\nSL {self.p(x['stop'])}\nTarget {self.p(x['target'])}\nLimit reached at {ist(x['fill_ms'])} IST."
+        return f"{self._head(label, x)}: IN THE TRADE\nEntry {self.p(x['entry'])}\nSL {self.p(x['stop'])}\nTarget {self.p(x['target'])}\nEntry filled at {ist(x['fill_ms'])} IST, trade open."
 
     def result_text(self, label: str, x: dict, sc: dict) -> str:
         word = {"target": "Target hit", "stop": "SL hit", "time": "Closed after 10 days"}[x["exit_kind"]]
