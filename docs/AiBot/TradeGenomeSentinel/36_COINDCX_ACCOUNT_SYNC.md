@@ -28,6 +28,8 @@ no need to go to the CoinDCX chart". The owner approved the recommendations belo
 - **Auth:**
   - POST with a JSON body holding `timestamp` (epoch ms);
   - headers `X-AUTH-APIKEY`, and `X-AUTH-SIGNATURE` = HMAC-SHA256(compact JSON body, secret) hex.
+- **06-11-2026:** `account/client.py` stays read-only. The one exception, a position SL after the owner's PIN, has its
+  own key and module (doc 61, `protect/orders.py`).
 - **Read-only endpoints used** (`account/client.py` `READ_ONLY`; every other path is refused in code):
   - `/exchange/v1/derivatives/futures/positions`: `active_pos`, `avg_price`, `take_profit_trigger`,
     `stop_loss_trigger`, `liquidation_price`, `mark_price`, …

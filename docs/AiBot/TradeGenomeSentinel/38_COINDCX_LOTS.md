@@ -87,6 +87,9 @@ Tests: `test_sentinel_account_lots.py` (engine, links, checks, typed levels, por
 
 ## Step 2 — Sentinel cancels / places orders (PLANNED, NOT BUILT)
 
+**06-11-2026:** one narrower action is built instead, with the owner's go-ahead: the position's own SL after the
+owner's PIN, single-lot positions only (doc 61). 2a and 2b below are still not built.
+
 Owner 2026-10-26: "ok clear … NOTE it properly as we will implement it later." Explained and accepted; to be built
 later, after Step 1 has run for a while. **Do not start it without the owner's explicit go-ahead in that session.**
 

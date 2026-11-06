@@ -17,7 +17,7 @@ from bots.tradegenome_sentinel.decisions import core
 
 REF = re.compile(r"^Ref: (\S+)$", re.M)
 HELP = ("Reply to a Sentinel message to save a note on that trade. Press Left or Took it under a setup.\n"
-        "/review shows this week, month and quarter.")
+        "/review shows this week, month and quarter. /lock turns SL placing off.")
 REVIEW_HOUR = 7  # IST: after the 06:00 archive
 SLEEP_ERROR = 5
 
@@ -53,8 +53,9 @@ def review_text(now: datetime | None = None, root: Path = core.ROOT, alerts_root
 
 
 class Listener:
-    def __init__(self, token: str, chat: str, api, root: Path = core.ROOT, alerts_root: Path = store.ROOT, ticket=None):
+    def __init__(self, token: str, chat: str, api, root: Path = core.ROOT, alerts_root: Path = store.ROOT, ticket=None, protector=None):
         self.token, self.chat, self.api, self.root, self.alerts_root, self.ticket = token, chat, api, root, alerts_root, ticket
+        self.protector = protector  # Place SL with the PIN (protect/, 61_PLACE_SL.md)
 
     def say(self, text: str, reply_to: int | None = None, markup: dict | None = None) -> None:
         params = {"chat_id": self.chat, "text": text, "disable_web_page_preview": "true"}
@@ -94,6 +95,9 @@ class Listener:
             return
         text = (msg.get("text") or "").strip()
         replied = msg.get("reply_to_message")
+        if text.lower().startswith("/lock") and self.protector:
+            self.protector.lock()
+            return
         if text.lower().startswith("/review"):
             self.say(review_text(root=self.root, alerts_root=self.alerts_root))
             return
@@ -124,8 +128,11 @@ class Listener:
             self.say("\n".join(lines), msg["message_id"], core.keyboard(row["id"]))
 
     def handle(self, update: dict) -> None:
-        if update.get("callback_query"):
-            self.press(update["callback_query"])
+        cb = update.get("callback_query")
+        if cb and self.protector and self.protector.owns(str(cb.get("data"))):
+            self.protector.press(cb)
+        elif cb:
+            self.press(cb)
         elif update.get("message"):
             self.message(update["message"])
 
@@ -157,7 +164,9 @@ def main() -> int:
             time.sleep(3600)
     path = core.ROOT / "listener.json"
     st = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-    me = Listener(token, chat, notify._api)
+    from bots.tradegenome_sentinel.account import live as account_live
+    from bots.tradegenome_sentinel.protect.flow import Protector
+    me = Listener(token, chat, notify._api, protector=Protector(notify._api, token, chat))
     log("listening")
     while True:
         try:
@@ -172,6 +181,12 @@ def main() -> int:
                 me.due_reviews(st, datetime.now(UTC))
             except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
                 log("review not sent, will retry:", type(e).__name__)
+            try:
+                views, stale = account_live.lot_views()
+                if not stale:
+                    me.protector.tick(views)
+            except Exception as e:  # noqa: BLE001 - Place SL must never stop the listener
+                log("place SL check failed:", type(e).__name__, str(e)[:200])
             core.ROOT.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(st), encoding="utf-8")
         except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:  # the URL holds the token: type only

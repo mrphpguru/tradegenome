@@ -14,6 +14,7 @@ import json
 import os
 import secrets
 import threading
+import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -61,6 +62,9 @@ def now_iso() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
+REPLACE_WAITS = (0.05, 0.1, 0.2, 0.4)
+
+
 def _write(path: Path, obj) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
@@ -68,6 +72,12 @@ def _write(path: Path, obj) -> None:
         f.write(json.dumps(obj, indent=1, default=str))
         f.flush()
         os.fsync(f.fileno())  # or a power cut can leave the renamed file full of NUL bytes
+    for wait in REPLACE_WAITS:  # Windows refuses the rename while a reader (viewer, home page) has the file open
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            time.sleep(wait)
     os.replace(tmp, path)
 
 

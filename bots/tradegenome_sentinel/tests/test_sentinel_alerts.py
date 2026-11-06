@@ -399,3 +399,17 @@ def test_only_the_primary_machine_sends_telegram(monkeypatch):
     assert notify.telegram_config() == ("", "")  # office: same .env, no Telegram
     monkeypatch.setattr(notify, "_read_env", lambda path: {**keys, "SENTINEL_ARCHIVE_PRIMARY": "1"})
     assert notify.telegram_config() == ("t", "c")
+
+
+def test_a_state_save_waits_for_a_reader_to_let_go(tmp_path, monkeypatch):
+    real, tries = store.os.replace, []
+
+    def busy(src, dst):
+        tries.append(1)
+        if len(tries) < 3:
+            raise PermissionError(5, "Access is denied")
+        real(src, dst)
+    monkeypatch.setattr(store.os, "replace", busy)
+    monkeypatch.setattr(store.time, "sleep", lambda s: None)
+    store._write(tmp_path / "state.json", {"a": 1})
+    assert len(tries) == 3 and store._read(tmp_path / "state.json", None) == {"a": 1}
