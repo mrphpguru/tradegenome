@@ -2,7 +2,7 @@
  "setups_seen": [],
  "alerts": {},
  "trades_error": null,
- "trades_checked_utc": "2026-11-06T15:10:05+00:00",
+ "trades_checked_utc": "2026-11-07T00:31:55+00:00",
  "levels_error": null,
  "trade_events": [],
  "trades_watch": [],
@@ -65,9 +65,32 @@
     "ticks": 55,
     "touch_ms": 1793951280000,
     "stage": "dead"
+   },
+   {
+    "key": "1793991600000",
+    "side": "buy",
+    "s": 1,
+    "at": 1793991600000,
+    "t": 1793990700000,
+    "broke": 90.38,
+    "level": 89.44,
+    "open_ms": 1793968200000,
+    "close_ms": 1793986200000,
+    "low": 90.48,
+    "high": 90.51,
+    "gap": 3,
+    "candle": 1793992140000,
+    "ready": 1793992500000,
+    "rule_b": false,
+    "entry": 90.49,
+    "stop": 89.43,
+    "target": 91.55,
+    "ticks": 106,
+    "touch_ms": 1793997120000,
+    "stage": "dead"
    }
   ],
-  "newest_minute": 1793977680000,
+  "newest_minute": 1794011340000,
   "error": null
  }
 }
