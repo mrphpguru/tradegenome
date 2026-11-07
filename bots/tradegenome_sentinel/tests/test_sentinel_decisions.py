@@ -254,3 +254,12 @@ def test_only_setups_that_reached_telegram_count_as_asked(tmp_path, monkeypatch)
     loop.fire(GOLD, "ema5", "t", "x", None, tmp_path, ema5_key="short|2", event="ready")
     loop.fire(GOLD, "ema5", "t", "x", None, tmp_path, push=False, ema5_key="short|3", event="ready")
     assert [r.get("ask", False) for r in store.fired(GOLD, tmp_path)] == [True, False, False]
+
+
+def test_news_command_answers_with_the_calendar(tmp_path, monkeypatch):
+    from bots.tradegenome_sentinel.news import board
+    monkeypatch.setattr(board, "text", lambda now, q: f"NEWS for {q}")
+    me, calls, _, _ = setup(tmp_path)
+    me.message({"chat": {"id": CHAT}, "message_id": 5, "text": "/news week"})
+    me.message({"chat": {"id": CHAT}, "message_id": 6, "text": "/events"})
+    assert said(calls) == ["NEWS for /news week", "NEWS for /events"]

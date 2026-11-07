@@ -143,14 +143,14 @@ PRICES = {"xau": 4067.1}
 
 
 def _decide(st, t, positions=None, forming=None, sent=()):
-    return alerts.decide(st, t, positions or {}, forming or {}, PRICES, {("us_jobs", "xau"): {"n": 7, "median": 38.0, "max": 110.0, "max_ms": T}}, set(sent))
+    return alerts.decide(st, t, positions or {}, forming or {}, PRICES, {("us_jobs", "xau"): {"n": 7, "median": 38.0, "max": 110.0, "max_ms": T, "median_x": 20.0, "up": 3, "down": 4, "back": 2}}, set(sent))
 
 
 def test_stage_by_stage_for_an_open_trade():
     st, _, _ = _ff_state(1)
     t60 = _decide(st, T - 60 * MIN, POS)
     assert len(t60) == 1 and t60[0].title.startswith("🟠 NEWS IN 60 MIN") and "SL 4043.00 (24.10 away)" in t60[0].text
-    assert "n 7, median 1-min move 38.00, biggest 110.00" in t60[0].text
+    assert "past 7 · median 1-min move 38.00" in t60[0].text and "max 110.00" in t60[0].text
     t15 = _decide(st, T - 15 * MIN, POS)
     assert t15[0].red and t15[0].title.startswith("🔴 NEWS IN 15 MIN")
     t5 = _decide(st, T - 4 * MIN, POS)
@@ -304,3 +304,38 @@ def test_news_writes_only_inside_its_own_folder():
     src = (NEWS / "__main__.py").read_text(encoding="utf-8")
     for target in re.findall(r"(\w+)\.(?:write_text|write_bytes|open\(\"a\")", src):
         assert target in ("f", "LOG", "RAW", "p", "path") or target.isupper(), target
+
+
+# ---- /news on Telegram -----------------------------------------------------------------------------------------------
+
+def test_news_command_lists_today_and_tomorrow_and_filters():
+    from bots.tradegenome_sentinel.news import board
+    st, _, _ = _ff_state(1)
+    st["fetch"]["ff_ok_ms"] = T - 200 * MIN
+    out = board.text(T - 180 * MIN, "/news", st, {("us_jobs", "xau"): {"n": 7, "median": 38.0, "max": 110.0, "max_ms": T, "median_x": 20.0, "up": 3, "down": 4, "back": 2}})
+    assert "Today" in out and "19:00 · US jobs report · GOLD, SILVER · in 3h 00m" in out
+    assert "Natural Gas" not in out and "EIA natural gas storage" not in out  # Thursday's, already past
+    assert "US jobs report" not in board.text(T - 180 * MIN, "/news natgas", st, {})
+    assert "Nothing scheduled" in board.text(T - 180 * MIN, "/news crude", st, {})
+    assert board.parse("/news week gold all") == {"days": 7, "markets": ["xau"], "tier2": True}
+
+
+def test_news_command_without_a_calendar_says_so(tmp_path, monkeypatch):
+    from bots.tradegenome_sentinel.news import board
+    monkeypatch.setattr(board, "STATE", tmp_path / "none.json")
+    assert "not available yet" in board.text(T, "/news")
+
+
+def test_news_lines_carry_past_impact_and_reactions_are_kept_locally(tmp_path):
+    from bots.tradegenome_sentinel.news import board, impact
+    st, _, _ = _ff_state(1)
+    out = board.text(T - 180 * MIN, "/news gold", st, {("us_jobs", "xau"): {"n": 7, "median": 38.0, "max": 110.0, "max_ms": T,
+                                                                          "median_x": 20.0, "up": 3, "down": 4, "back": 2}})
+    assert "gold: past 7 · median 1-min move 38.00 (20× normal) · max 110.00" in out and "↑3 ↓4" in out
+    p = tmp_path / "r.json"
+    r = reactions.measure("xau", T, _minutes(T))
+    impact.add([{"event_key": "us_jobs:2026-11", **r}], p)
+    impact.add([{"event_key": "us_jobs:2026-11", **r}], p)  # same release again: replaced, not counted twice
+    s = impact.summary("us_jobs", "xau", impact.load(p))
+    assert s["n"] == 1 and s["down"] == 1 and s["median"] == 11.0
+    assert "no past release measured yet" in impact.line({"n": 0}, "natgas")

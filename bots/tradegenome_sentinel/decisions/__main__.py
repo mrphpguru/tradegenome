@@ -17,7 +17,11 @@ from bots.tradegenome_sentinel.decisions import core
 
 REF = re.compile(r"^Ref: (\S+)$", re.M)
 HELP = ("Reply to a Sentinel message to save a note on that trade. Press Left or Took it under a setup.\n"
-        "/review shows this week, month and quarter. /lock turns SL placing off.")
+        "/news shows the coming news (/news week, /news gold, /news all). /review shows this week, month and quarter.\n"
+        "/lock turns SL placing off.")
+COMMANDS = [{"command": "news", "description": "Coming news: today and tomorrow (add week, gold, silver, natgas, crude, all)"},
+            {"command": "review", "description": "Your decisions: this week, month and quarter"},
+            {"command": "lock", "description": "Turn SL placing off"}]
 REVIEW_HOUR = 7  # IST: after the 06:00 archive
 SLEEP_ERROR = 5
 
@@ -98,6 +102,10 @@ class Listener:
         if text.lower().startswith("/lock") and self.protector:
             self.protector.lock()
             return
+        if text.lower().startswith(("/news", "/events", "/event")):
+            from bots.tradegenome_sentinel.news import board
+            self.say(board.text(int(time.time() * 1000), text))
+            return
         if text.lower().startswith("/review"):
             self.say(review_text(root=self.root, alerts_root=self.alerts_root))
             return
@@ -167,6 +175,10 @@ def main() -> int:
     from bots.tradegenome_sentinel.account import live as account_live
     from bots.tradegenome_sentinel.protect.flow import Protector
     me = Listener(token, chat, notify._api, protector=Protector(notify._api, token, chat))
+    try:  # the "/" menu in Telegram
+        notify._api(token, "setMyCommands", {"commands": json.dumps(COMMANDS)})
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+        log("command menu not set:", type(e).__name__)
     log("listening")
     while True:
         try:

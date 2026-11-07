@@ -1,0 +1,74 @@
+"""Past impact of each kind of release, per market, from our own CoinDCX candles (62_NEWS_RISK.md §10, §14).
+
+Every measured reaction is also kept in storage/bot-sentinel/news/reactions.json (derived numbers only, no Forex
+Factory text, synced to the office by git), so the impact shown in /news and in the warnings works without MySQL.
+Descriptive: how big the release minute was, which way it closed, whether price came back. No prediction.
+"""
+from __future__ import annotations
+
+import json
+import statistics
+from pathlib import Path
+
+from bots.tradegenome_sentinel.alerts import store as alert_store
+from bots.tradegenome_sentinel.data import native
+from bots.tradegenome_sentinel.news import catalog, reactions
+
+PATH = native.STORAGE / "news" / "reactions.json"
+KEEP = ("release_ms", "max_1m_range_pts", "range_x", "volume_x", "direction", "move_30m_pts", "back_inside_ms",
+        "first_open", "first_close", "method_version")
+
+
+def load(path: Path = PATH) -> dict:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def add(rows: list[dict], path: Path = PATH) -> None:
+    """rows: reaction records with event_key and market. Same event + market + method replaces (re-measured)."""
+    if not rows:
+        return
+    d = load(path)
+    for r in rows:
+        d[f"{r['event_key']}|{r['market']}|{r['method_version']}"] = {"event_key": r["event_key"], "market": r["market"],
+                                                                     **{k: r.get(k) for k in KEEP}}
+    alert_store._write(path, d)
+
+
+def summary(type_key: str, market: str, data: dict | None = None, before_ms: int | None = None) -> dict:
+    """n, median / max of the biggest 1-minute range, median × a normal minute, closes up / down, came back in 30 min."""
+    data = load() if data is None else data
+    rows = [r for r in data.values() if r["market"] == market and r["event_key"].split(":", 1)[0] == type_key
+            and r.get("method_version") == reactions.METHOD_VERSION and (before_ms is None or r["release_ms"] < before_ms)]
+    if not rows:
+        return {"n": 0}
+    rows.sort(key=lambda r: r["release_ms"])
+    xs = [float(r["max_1m_range_pts"]) for r in rows]
+    top = max(rows, key=lambda r: float(r["max_1m_range_pts"]))
+    return {"n": len(rows), "median": statistics.median(xs), "max": max(xs), "max_ms": int(top["release_ms"]),
+            "median_x": statistics.median(float(r["range_x"]) for r in rows),
+            "up": sum(r["direction"] > 0 for r in rows), "down": sum(r["direction"] < 0 for r in rows),
+            "back": sum(r.get("back_inside_ms") is not None for r in rows),
+            "last": [(int(r["release_ms"]), float(r["max_1m_range_pts"]), int(r["direction"])) for r in rows[-3:]]}
+
+
+def all_stats(data: dict | None = None) -> dict:
+    data = load() if data is None else data
+    keys = {(r["event_key"].split(":", 1)[0], r["market"]) for r in data.values()}
+    return {k: summary(k[0], k[1], data) for k in keys}
+
+
+def line(st: dict, market: str, short: bool = False) -> str:
+    """One line for /news and the warnings. Plain facts with n always shown."""
+    dp = 3 if market == "natgas" else 2
+    f = lambda v: f"{v:.{dp}f}"  # noqa: E731
+    lbl = {"xau": "gold", "xag": "silver", "natgas": "natgas", "cl": "crude"}[market]
+    if not st or not st.get("n"):
+        return f"{lbl}: no past release measured yet"
+    s = (f"{lbl}: past {st['n']} · median 1-min move {f(st['median'])} ({st['median_x']:.0f}× normal) · "
+         f"max {f(st['max'])} ({catalog.ist(st['max_ms'], '%d %b')})")
+    if short:
+        return s
+    return s + f" · closed ↑{st['up']} ↓{st['down']} · back inside within 30 min {st['back']} of {st['n']}"

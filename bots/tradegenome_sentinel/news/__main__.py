@@ -22,7 +22,7 @@ from datetime import UTC, date, datetime, timedelta
 
 from bots.tradegenome_sentinel.alerts import notify, store
 from bots.tradegenome_sentinel.data import native
-from bots.tradegenome_sentinel.news import alerts, calendar, candles, catalog, db, reactions, review, sources
+from bots.tradegenome_sentinel.news import alerts, calendar, candles, catalog, db, impact, reactions, review, sources
 
 ROOT = native.STORAGE / "news"
 STATE = ROOT / "calendar.json"
@@ -183,6 +183,7 @@ def do_reactions(state: dict, t: int) -> list[dict]:
             r = reactions.measure(m, ms)
             if r is not None:
                 recs.append({"kind": "reaction", "event_key": key, **r, "measured_ms": t})
+                impact.add([recs[-1]])
                 done[m] = "ok"
             elif t - ms > 3 * 24 * 60 * MIN - 30 * MIN:
                 done[m] = "gap"
@@ -204,17 +205,9 @@ def forming_setups(t: int) -> dict[str, str]:
 
 
 def load_stats() -> dict:
-    """(event type, market) → n / median / max of the biggest 1-minute range, from MySQL. {} when MySQL is down."""
-    try:
-        rows = db.query("SELECT e.event_type, r.market, r.max_1m_range_pts, r.release_ms FROM sentinel_news_reactions r "
-                        "JOIN sentinel_news_events e ON e.id = r.event_id WHERE r.method_version=%s", (reactions.METHOD_VERSION,))
-    except Exception as e:  # noqa: BLE001
-        log("stats unavailable:", type(e).__name__)
-        return {}
-    by: dict = {}
-    for typ, m, rng, rel in rows:
-        by.setdefault((typ, m), []).append({"max_1m_range_pts": float(rng), "release_ms": int(rel)})
-    return {k: reactions.stats(v) for k, v in by.items()}
+    """(event type, market) → past impact, from the local reactions file (works without MySQL)."""
+    from bots.tradegenome_sentinel.news import impact
+    return impact.all_stats()
 
 
 def cycle(state: dict, sent: dict, send: bool, cache: dict) -> list[alerts.Message]:
@@ -345,6 +338,7 @@ def cmd_backfill(a) -> int:
                 done[m] = "ok" if r else "gap"
                 if r:
                     recs.append({"kind": "reaction", "event_key": key, **r, "measured_ms": t})
+                    impact.add([recs[-1]])
     releases = [(k, e["scheduled_ms"]) for k, e in state["events"].items() if e.get("scheduled_ms")]
     start = int(datetime.combine(since, datetime.min.time(), catalog.NY).timestamp() * 1000)
     for m in ("xau", "xag"):

@@ -1,9 +1,29 @@
 {
- "note": "Hand-kept BLS release dates, New York local time (62_NEWS_RISK.md D2(b): BLS refuses automated reads). Only dates confirmed from a BLS page or listing are here; add the rest from https://www.bls.gov/schedule/ in a browser.",
+ "note": "Hand-kept BLS release dates, New York local time (62_NEWS_RISK.md D2(b): BLS refuses automated reads). 'confirmed_from' says where each date came from; 'third-party' dates should be checked on https://www.bls.gov/schedule/ in a browser. Every 2026 date below also lines up with a measured gold shock or a quiet release in our own candles.",
  "releases": [
+  {"type": "us_jobs", "local": "2026-01-09T08:30", "title": "Employment Situation (December 2025)", "confirmed_from": "BLS 2025-lapse revised-dates page (no change), via search 2026-11-07"},
+  {"type": "us_jobs", "local": "2026-02-11T08:30", "title": "Employment Situation (January 2026)", "confirmed_from": "BLS revised-dates page: moved from 6 Feb, via search 2026-11-07"},
+  {"type": "us_jobs", "local": "2026-03-06T08:30", "title": "Employment Situation (February 2026)", "confirmed_from": "third-party (jmmresearch.com), via search 2026-11-07"},
+  {"type": "us_jobs", "local": "2026-04-03T08:30", "title": "Employment Situation (March 2026)", "confirmed_from": "BLS April 2026 schedule, via search 2026-11-07"},
+  {"type": "us_jobs", "local": "2026-05-08T08:30", "title": "Employment Situation (April 2026)", "confirmed_from": "third-party (jmmresearch.com), via search 2026-11-07"},
+  {"type": "us_jobs", "local": "2026-06-05T08:30", "title": "Employment Situation (May 2026)", "confirmed_from": "third-party (jmmresearch.com), via search 2026-11-07"},
+  {"type": "us_jobs", "local": "2026-07-02T08:30", "title": "Employment Situation (June 2026)", "confirmed_from": "BLS July 2026 schedule, via search 2026-11-07"},
+  {"type": "us_jobs", "local": "2026-08-07T08:30", "title": "Employment Situation (July 2026)", "confirmed_from": "third-party (jmmresearch.com), via search 2026-11-07"},
+  {"type": "us_jobs", "local": "2026-09-04T08:30", "title": "Employment Situation (August 2026)", "confirmed_from": "BLS September 2026 schedule, via search 2026-11-07"},
   {"type": "us_jobs", "local": "2026-10-02T08:30", "title": "Employment Situation (September 2026)", "confirmed_from": "BLS CPS release calendar, via search 2026-11-06"},
   {"type": "us_jobs", "local": "2026-11-06T08:30", "title": "Employment Situation (October 2026)", "confirmed_from": "BLS CPS release calendar, via search 2026-11-06"},
-  {"type": "us_jobs", "local": "2026-12-04T08:30", "title": "Employment Situation (November 2026)", "confirmed_from": "BLS CPS release calendar, via search 2026-11-06"},
-  {"type": "us_cpi", "local": "2026-10-14T08:30", "title": "Consumer Price Index (September 2026)", "confirmed_from": "BLS October 2026 schedule, via search 2026-11-06"}
+  {"type": "us_jobs", "local": "2026-12-04T08:30", "title": "Employment Situation (November 2026)", "confirmed_from": "BLS empsit release page, via search 2026-11-07"},
+  {"type": "us_cpi", "local": "2026-01-13T08:30", "title": "Consumer Price Index (December 2025)", "confirmed_from": "several CPI calendars agree, via search 2026-11-07"},
+  {"type": "us_cpi", "local": "2026-02-13T08:30", "title": "Consumer Price Index (January 2026)", "confirmed_from": "several CPI calendars agree (moved from 11 Feb by the lapse), via search 2026-11-07"},
+  {"type": "us_cpi", "local": "2026-03-11T08:30", "title": "Consumer Price Index (February 2026)", "confirmed_from": "several CPI calendars agree, via search 2026-11-07"},
+  {"type": "us_cpi", "local": "2026-04-10T08:30", "title": "Consumer Price Index (March 2026)", "confirmed_from": "several CPI calendars agree, via search 2026-11-07"},
+  {"type": "us_cpi", "local": "2026-05-12T08:30", "title": "Consumer Price Index (April 2026)", "confirmed_from": "several CPI calendars agree, via search 2026-11-07"},
+  {"type": "us_cpi", "local": "2026-06-10T08:30", "title": "Consumer Price Index (May 2026)", "confirmed_from": "several CPI calendars agree, via search 2026-11-07"},
+  {"type": "us_cpi", "local": "2026-07-14T08:30", "title": "Consumer Price Index (June 2026)", "confirmed_from": "several CPI calendars agree, via search 2026-11-07"},
+  {"type": "us_cpi", "local": "2026-08-12T08:30", "title": "Consumer Price Index (July 2026)", "confirmed_from": "several CPI calendars agree, via search 2026-11-07"},
+  {"type": "us_cpi", "local": "2026-09-11T08:30", "title": "Consumer Price Index (August 2026)", "confirmed_from": "several CPI calendars agree, via search 2026-11-07"},
+  {"type": "us_cpi", "local": "2026-10-14T08:30", "title": "Consumer Price Index (September 2026)", "confirmed_from": "BLS October 2026 schedule, via search 2026-11-06"},
+  {"type": "us_cpi", "local": "2026-11-10T08:30", "title": "Consumer Price Index (October 2026)", "confirmed_from": "several CPI calendars agree, via search 2026-11-07"},
+  {"type": "us_cpi", "local": "2026-12-10T08:30", "title": "Consumer Price Index (November 2026)", "confirmed_from": "several CPI calendars agree, via search 2026-11-07"}
  ]
 }

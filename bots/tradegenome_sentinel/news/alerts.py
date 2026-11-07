@@ -67,10 +67,8 @@ def _verdict(ev: dict) -> str:
 
 
 def _stat_line(name: str, market: str, st: dict | None) -> str:
-    if not st or not st.get("n"):
-        return f"Past {name} on CoinDCX {LABEL[market].lower()}: no measured record yet."
-    return (f"Past {name} on CoinDCX {LABEL[market].lower()}: n {st['n']}, median 1-min move {_p(market, st['median'])}, "
-            f"biggest {_p(market, st['max'])} ({catalog.ist(st['max_ms'], '%d %b %Y')})")
+    from bots.tradegenome_sentinel.news import impact
+    return f"Past {name} on CoinDCX " + impact.line(st or {}, market)
 
 
 def _trade_line(p: Position, price: float | None) -> str:
