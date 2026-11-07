@@ -1,0 +1,9 @@
+{
+ "note": "Hand-kept BLS release dates, New York local time (62_NEWS_RISK.md D2(b): BLS refuses automated reads). Only dates confirmed from a BLS page or listing are here; add the rest from https://www.bls.gov/schedule/ in a browser.",
+ "releases": [
+  {"type": "us_jobs", "local": "2026-10-02T08:30", "title": "Employment Situation (September 2026)", "confirmed_from": "BLS CPS release calendar, via search 2026-11-06"},
+  {"type": "us_jobs", "local": "2026-11-06T08:30", "title": "Employment Situation (October 2026)", "confirmed_from": "BLS CPS release calendar, via search 2026-11-06"},
+  {"type": "us_jobs", "local": "2026-12-04T08:30", "title": "Employment Situation (November 2026)", "confirmed_from": "BLS CPS release calendar, via search 2026-11-06"},
+  {"type": "us_cpi", "local": "2026-10-14T08:30", "title": "Consumer Price Index (September 2026)", "confirmed_from": "BLS October 2026 schedule, via search 2026-11-06"}
+ ]
+}

@@ -42,7 +42,10 @@ const RUNTIME = [
 const WRITER_UPDATABLE = ['sentinel_research_runs'];
 const APPEND_ONLY = ['sentinel_fetches', 'sentinel_raw_candles', 'sentinel_candle_observations',
     'sentinel_orderbook_samples', 'sentinel_datasets', 'sentinel_quality_runs', 'sentinel_quality_findings',
-    'sentinel_fact_events', 'sentinel_shadow_observations', 'sentinel_reviews'];
+    'sentinel_fact_events', 'sentinel_shadow_observations', 'sentinel_reviews',
+    'sentinel_news_fetches', 'sentinel_news_events', 'sentinel_news_event_versions', 'sentinel_news_verifications',
+    'sentinel_news_overrides', 'sentinel_news_alerts', 'sentinel_news_shocks', 'sentinel_news_reactions',
+    'sentinel_news_actuals'];
 
 function opts(array $argv): array
 {

@@ -1,0 +1,21 @@
+CREATE TABLE sentinel_news_event_versions (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  event_id BIGINT UNSIGNED NOT NULL,
+  fetch_id BIGINT UNSIGNED NULL,
+  source VARCHAR(32) NOT NULL,
+  source_uid VARCHAR(64) NOT NULL DEFAULT '',
+  title VARCHAR(160) NOT NULL,
+  status VARCHAR(16) NOT NULL,
+  scheduled_utc_ms BIGINT NULL,
+  tz_name VARCHAR(40) NOT NULL,
+  local_time VARCHAR(25) NOT NULL,
+  ff_impact VARCHAR(10) NOT NULL DEFAULT '',
+  forecast VARCHAR(24) NOT NULL DEFAULT '',
+  previous VARCHAR(24) NOT NULL DEFAULT '',
+  observed_ms BIGINT NOT NULL,
+  created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  KEY sentinel_news_event_versions_lookup (event_id, observed_ms),
+  KEY sentinel_news_event_versions_time (scheduled_utc_ms),
+  CONSTRAINT sentinel_news_event_versions_event_fk FOREIGN KEY (event_id) REFERENCES sentinel_news_events (id),
+  CONSTRAINT sentinel_news_event_versions_fetch_fk FOREIGN KEY (fetch_id) REFERENCES sentinel_news_fetches (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci

@@ -208,7 +208,8 @@ def view(lots: list[Lot], orders: list[dict], pair: str, links: dict[str, str], 
                       "text": f"The fills add up to {_num(total)}, CoinDCX shows {_num(live_qty)}: lots may be "
                               f"incomplete until the next sync."})
     return {"pair": pair, "lots": sorted(rows.values(), key=lambda r: r["opened_ms"]), "unlinked": unlinked,
-            "leftover": leftover, "warnings": warns, "complete": total == live_qty}
+            "leftover": leftover, "warnings": warns, "complete": total == live_qty,
+            "position_tpsl": list(position_tpsl)}  # the position's own SL / TP, read by the news warnings
 
 
 def save_levels(key: str, stop, target, path=None) -> dict:
