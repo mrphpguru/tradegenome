@@ -73,6 +73,7 @@ def text(now_ms: int, query: str = "/news", state: dict | None = None, stats: di
         lines.append(f"{'🔴' if tier == 1 else '⚪'} {catalog.ist(e['scheduled_ms'])} · {e['name']} · "
                      f"{', '.join(alerts.LABEL[m] for m in ms)} · {_until(e['scheduled_ms'], now_ms)} · "
                      f"{MARK.get(e.get('verdict'), e.get('verdict', ''))}")
+        lines.append(impact.severity_line(e["type"], stats, indent="   "))
         for m in ms:
             lines.append("   " + impact.line(stats.get((e["type"], m), {}), m, short=len(ms) > 1))
             past = impact.excursions(e["type"], m, exc)
@@ -88,5 +89,6 @@ def text(now_ms: int, query: str = "/news", state: dict | None = None, stats: di
         foot += " ⚠ (stale)"
     foot += ". FF has this week only; later weeks come from the Fed, EIA and BLS dates."
     lines.append(foot)
+    lines.append(impact.SEVERITY_NOTE)
     lines.append("/news week · /news gold · /news all")
     return "\n".join(lines)

@@ -42,6 +42,9 @@ $jobs = @(
     # news (62_NEWS_RISK.md): economic calendar, warnings before releases, reactions; warns only, no orders
     @{ Name = 'news'; Match = "run_module('bots.tradegenome_sentinel.news'"; Exe = $py;
        Args = @('-I', '-c', ('"' + "import sys, runpy; sys.path.insert(0, r'$repo'); sys.argv=['news', 'run']; runpy.run_module('bots.tradegenome_sentinel.news', run_name='__main__')" + '"')) }
+    # trail (64_TRAILING_SL.md): moves an armed position's own SL on CoinDCX, tighter only; follows the Close switch
+    @{ Name = 'trail'; Match = "run_module('bots.tradegenome_sentinel.trail'"; Exe = $py;
+       Args = @('-I', '-c', ('"' + "import sys, runpy; sys.path.insert(0, r'$repo'); sys.argv=['trail', 'run']; runpy.run_module('bots.tradegenome_sentinel.trail', run_name='__main__')" + '"')) }
 )
 
 # Home page (53_HOME_PAGE.md) and strategy library: read-only pages, one address for everything on phone and PC

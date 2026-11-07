@@ -423,3 +423,31 @@ def test_review_says_when_the_sl_was_reached_and_when_price_came_back(monkeypatc
     out = review.text(tr, st, exc={})
     assert "it reached your SL 80.00 at 19:00 and closed back past it at 19:03" in out
     assert not FORBIDDEN.search(out)
+
+
+# ---- severity (descriptive: the size of past release minutes on CoinDCX) ---------------------------------------------
+
+def test_severity_levels_and_not_rated_below_five():
+    from bots.tradegenome_sentinel.news import impact
+    st = lambda x, n=10: {"n": n, "median": 30.0, "median_x": x}  # noqa: E731
+    assert impact.severity(st(12.2))[1] == "HIGH" and impact.severity(st(8.0))[1] == "HIGH"
+    assert impact.severity(st(4.5))[1] == "MEDIUM" and impact.severity(st(3.5))[1] == "LOW"
+    assert impact.severity(st(20.0, 4))[1] == "NOT RATED" and impact.severity(None)[1] == "NOT RATED"
+
+
+def test_severity_line_covers_all_four_markets_hardest_first():
+    from bots.tradegenome_sentinel.news import impact
+    stats = {("us_cpi", "xau"): {"n": 10, "median": 34.23, "median_x": 12.2}, ("us_cpi", "xag"): {"n": 9, "median": 1.28, "median_x": 13.8},
+             ("us_cpi", "cl"): {"n": 7, "median": 0.32, "median_x": 2.9}, ("us_cpi", "natgas"): {"n": 3, "median": 0.009, "median_x": 2.4}}
+    line = impact.severity_line("us_cpi", stats)
+    assert line == ("Severity:\n   🔴 SILVER HIGH (1.28, 14×)\n   🔴 GOLD HIGH (34.23, 12×)\n   🟢 CRUDE LOW (0.32, 2.9×)\n"
+                    "   ⚪ NATGAS not rated (n 3)")
+    assert not FORBIDDEN.search(line)
+
+
+def test_severity_shows_in_news_price_and_warnings():
+    from bots.tradegenome_sentinel.news import board
+    st, _, _ = _ff_state(1)
+    stats = {("us_jobs", "xau"): {"n": 10, "median": 38.6, "median_x": 19.0, "max": 110.0, "max_ms": T, "up": 4, "down": 6, "back": 1}}
+    assert "Severity:\n      🔴 GOLD HIGH (38.60, 19×)" in board.text(T - 180 * MIN, "/news", st, stats, {}, {})
+    assert "Severity:\n   🔴 GOLD HIGH (38.60, 19×)" in alerts.decide(st, T - 60 * MIN, {}, {}, PRICES, stats, set())[0].text

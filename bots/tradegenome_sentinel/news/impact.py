@@ -132,3 +132,40 @@ def stop_line(risk: dict, market: str, label: str, side: str | None = None) -> s
 def rule_stops(path: Path = RULE_STOPS) -> dict:
     """market → strategy → {median, n, computed_ms}: each rule's typical stop from its own past trades."""
     return load(path)
+
+
+# ---- severity: how big this release has been on each market, from our own candles (descriptive, never a forecast) ----
+
+SEVERITY = ((8.0, "🔴", "HIGH"), (4.0, "🟠", "MEDIUM"), (0.0, "🟢", "LOW"))
+MIN_RATED = 5
+SHORT = {"xau": "GOLD", "xag": "SILVER", "natgas": "NATGAS", "cl": "CRUDE"}
+
+
+def severity(st: dict | None) -> tuple[str, str]:
+    """(icon, word) from the median release minute × a normal minute. Fewer than MIN_RATED releases: not rated.
+    Owner, 07-11-2026: "I want severity of news always to take decision"."""
+    if not st or st.get("n", 0) < MIN_RATED:
+        return "⚪", "NOT RATED"
+    x = float(st["median_x"])
+    return next((icon, word) for cut, icon, word in SEVERITY if x >= cut)
+
+
+def severity_part(st: dict | None, market: str) -> str:
+    icon, word = severity(st)
+    if word == "NOT RATED":
+        return f"{icon} {SHORT[market]} not rated (n {(st or {}).get('n', 0)})"
+    dp = 3 if market == "natgas" else 2
+    x = float(st["median_x"])
+    xs = f"{x:.0f}×" if x >= 10 else f"{x:.1f}×"
+    return f"{icon} {SHORT[market]} {word} ({float(st['median']):.{dp}f}, {xs})"
+
+
+def severity_line(type_key: str, stats: dict, markets=("xau", "xag", "natgas", "cl"), indent: str = "") -> str:
+    """All four markets, one per line, highest first, so the market it hits hardest leads."""
+    rank = {"HIGH": 0, "MEDIUM": 1, "LOW": 2, "NOT RATED": 3}
+    ms = sorted(markets, key=lambda m: (rank[severity(stats.get((type_key, m)))[1]],
+                                         -float((stats.get((type_key, m)) or {}).get("median_x") or 0)))
+    return f"{indent}Severity:" + "".join(f"\n{indent}   {severity_part(stats.get((type_key, m)), m)}" for m in ms)
+
+
+SEVERITY_NOTE = "Severity = median size of the release minute vs a normal minute, past releases on CoinDCX (≥8× HIGH, ≥4× MEDIUM)."

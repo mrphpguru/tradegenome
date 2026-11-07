@@ -45,6 +45,8 @@ def load(path: Path = STATE) -> dict:
     except (OSError, ValueError):
         st = {}
     st.setdefault("mode", "off")
+    st.setdefault("close_mode", "off")  # Close from Telegram (63_CLOSE_FROM_TELEGRAM.md) has its own switch
+    st.setdefault("closes", {})
     st.setdefault("locked", False)
     st.setdefault("wrong", 0)
     st.setdefault("proposals", {})
@@ -55,6 +57,7 @@ def load(path: Path = STATE) -> dict:
 def save(st: dict, path: Path = STATE, now_ms: int | None = None) -> None:
     cut = (now_ms or _now_ms()) - 2 * 86_400_000
     st["proposals"] = {k: v for k, v in st["proposals"].items() if v.get("at_ms", 0) >= cut}
+    st["closes"] = {k: v for k, v in st["closes"].items() if v.get("at_ms", 0) >= cut}
     store._write(path, st)
 
 
@@ -70,6 +73,10 @@ def _now_ms() -> int:
 
 def active(st: dict) -> bool:
     return st["mode"] in ("dry", "live") and not st["locked"]
+
+
+def close_active(st: dict) -> bool:
+    return st.get("close_mode") in ("dry", "live") and not st["locked"]
 
 
 # ---- the PIN -----------------------------------------------------------------------------------------------------------
@@ -100,7 +107,7 @@ def wrong_pin(st: dict) -> bool:
     """Counts a wrong PIN; True when that locks placing."""
     st["wrong"] = st.get("wrong", 0) + 1
     if st["wrong"] >= MAX_WRONG:
-        st["locked"], st["mode"] = True, "off"
+        st["locked"], st["mode"], st["close_mode"] = True, "off", "off"
         return True
     return False
 

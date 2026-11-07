@@ -138,6 +138,8 @@ def next_news(now_ms: int, markets: list[str], limit: int = 1) -> list[str]:
         st = json.loads((native.STORAGE / "news" / "calendar.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return []
+    from bots.tradegenome_sentinel.news import impact
+    stats = impact.all_stats()
     out = []
     for _, e in calendar.upcoming(st, now_ms, 8 * 24 * 60 * MIN):
         ms = [m for m in markets if catalog.tier(e["type"], m) == 1]
@@ -146,7 +148,8 @@ def next_news(now_ms: int, markets: list[str], limit: int = 1) -> list[str]:
             when = f"in {mins} min" if mins < 60 else f"in {mins // 60}h {mins % 60:02d}m" if mins < 2880 else f"in {mins // 1440}d {mins % 1440 // 60:02d}h"
             out.append(f"📅 {catalog.ist(e['scheduled_ms'], '%a %d %b %H:%M')} · {e['name']} · "
                        f"{', '.join(LABEL[m] for m in ms)} · {when}")
-            if len(out) >= limit:
+            out.append(impact.severity_line(e["type"], stats, indent="   "))
+            if len(out) >= 2 * limit:
                 break
     return out
 
@@ -183,8 +186,19 @@ def text(query: str, now_ms: int, views: dict | None = None, stale: str | None =
     if stale:
         lines.append(f"⚠ {stale}")
     if mine:
+        try:
+            from bots.tradegenome_sentinel.trail import live as trail_live, styles as trail_styles
+            trails = trail_live.active()
+        except Exception:  # noqa: BLE001 - a status line must never fail the answer
+            trails = {}
+        shown = set()
         for t in mine:
             lines += trade_lines(t, price.get(t["market"]), t["qty"])
+            tr = trails.get(store.MARKETS[t["market"]].pair)
+            if tr and t["market"] not in shown:
+                shown.add(t["market"])
+                lines.append(f"   📈 trailing · {trail_styles.NAMES[tr['style']]} · SL {tr['sl_plan']}"
+                             + (" (dry run)" if tr.get("mode") == "dry" else ""))
     elif not stale:
         lines.append("none open")
     rules = rule_trades() if rules is None else rules
@@ -212,6 +226,7 @@ def text(query: str, now_ms: int, views: dict | None = None, stale: str | None =
     return "\n".join(lines)
 
 
-def keyboard(query: str) -> dict:
+def keyboard(query: str, rows: list | None = None) -> dict:
+    """🔄 Refresh, then any extra rows (the ✖ Close buttons while Close from Telegram is on)."""
     q = " ".join(query.split()[:2])[:50]
-    return {"inline_keyboard": [[{"text": "🔄 Refresh", "callback_data": f"now|{q}"}]]}
+    return {"inline_keyboard": [[{"text": "🔄 Refresh", "callback_data": f"now|{q}"}], *(rows or [])]}

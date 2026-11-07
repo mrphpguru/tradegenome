@@ -19,12 +19,13 @@ REF = re.compile(r"^Ref: (\S+)$", re.M)
 HELP = ("Reply to a Sentinel message to save a note on that trade. Press Left or Took it under a setup.\n"
         "/price shows prices and your trades (/price gold, /trades). /news shows the coming news (/news week, /news gold).\n"
         "/review shows this week, month and quarter.\n"
-        "/lock turns SL placing off.")
+        "✖ Close under /trades closes a whole position with your PIN (when switched on at home).\n"
+        "/lock turns SL placing and Close off.")
 COMMANDS = [{"command": "price", "description": "Prices, your trades, rule trades, next news (add gold, silver, natgas, crude)"},
             {"command": "trades", "description": "Only the open trades: P&L, SL and target distance"},
             {"command": "news", "description": "Coming news: today and tomorrow (add week, gold, silver, natgas, crude, all)"},
             {"command": "review", "description": "Your decisions: this week, month and quarter"},
-            {"command": "lock", "description": "Turn SL placing off"}]
+            {"command": "lock", "description": "Turn SL placing and Close off"}]
 REVIEW_HOUR = 7  # IST: after the 06:00 archive
 SLEEP_ERROR = 5
 
@@ -59,10 +60,28 @@ def review_text(now: datetime | None = None, root: Path = core.ROOT, alerts_root
     return "\n\n".join(parts)
 
 
+def core_protect_state(closer) -> dict:
+    from bots.tradegenome_sentinel.protect import core as protect_core
+    return protect_core.load(closer.path)
+
+
 class Listener:
-    def __init__(self, token: str, chat: str, api, root: Path = core.ROOT, alerts_root: Path = store.ROOT, ticket=None, protector=None):
+    def __init__(self, token: str, chat: str, api, root: Path = core.ROOT, alerts_root: Path = store.ROOT, ticket=None, protector=None,
+                 closer=None):
         self.token, self.chat, self.api, self.root, self.alerts_root, self.ticket = token, chat, api, root, alerts_root, ticket
         self.protector = protector  # Place SL with the PIN (protect/, 61_PLACE_SL.md)
+        self.closer = closer  # Close from Telegram with the same PIN (protect/close.py, 63_CLOSE_FROM_TELEGRAM.md)
+
+    def close_rows(self) -> list:
+        if not self.closer:
+            return []
+        try:
+            from bots.tradegenome_sentinel.account import live as account_live
+            from bots.tradegenome_sentinel.protect import close
+            views, _ = account_live.lot_views()
+            return close.buttons(views, core_protect_state(self.closer))
+        except Exception:  # noqa: BLE001 - the status answer must never fail for the buttons
+            return []
 
     def say(self, text: str, reply_to: int | None = None, markup: dict | None = None) -> None:
         params = {"chat_id": self.chat, "text": text, "disable_web_page_preview": "true"}
@@ -81,7 +100,7 @@ class Listener:
         query = str(cb.get("data")).partition("|")[2] or "/price"
         self.api(self.token, "editMessageText", {"chat_id": self.chat, "message_id": str(msg.get("message_id")),
                                                  "text": now.text(query, int(time.time() * 1000)),
-                                                 "reply_markup": json.dumps(now.keyboard(query)),
+                                                 "reply_markup": json.dumps(now.keyboard(query, self.close_rows())),
                                                  "disable_web_page_preview": "true"})
         self.api(self.token, "answerCallbackQuery", {"callback_query_id": cb["id"], "text": "Updated"})
 
@@ -115,12 +134,14 @@ class Listener:
             return
         text = (msg.get("text") or "").strip()
         replied = msg.get("reply_to_message")
+        if self.closer and self.closer.typed_pin(msg):
+            return
         if text.lower().startswith("/lock") and self.protector:
             self.protector.lock()
             return
         if text.lower().startswith(("/price", "/now", "/trades")):
             from bots.tradegenome_sentinel.status import now
-            self.say(now.text(text, int(time.time() * 1000)), markup=now.keyboard(text))
+            self.say(now.text(text, int(time.time() * 1000)), markup=now.keyboard(text, self.close_rows()))
             return
         if text.lower().startswith(("/news", "/events", "/event")):
             from bots.tradegenome_sentinel.news import board
@@ -159,6 +180,8 @@ class Listener:
         cb = update.get("callback_query")
         if cb and self.protector and self.protector.owns(str(cb.get("data"))):
             self.protector.press(cb)
+        elif cb and self.closer and self.closer.owns(str(cb.get("data"))):
+            self.closer.press(cb)
         elif cb and str(cb.get("data")).startswith("now|"):
             self.refresh(cb)
         elif cb:
@@ -195,8 +218,9 @@ def main() -> int:
     path = core.ROOT / "listener.json"
     st = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     from bots.tradegenome_sentinel.account import live as account_live
+    from bots.tradegenome_sentinel.protect.close import Closer
     from bots.tradegenome_sentinel.protect.flow import Protector
-    me = Listener(token, chat, notify._api, protector=Protector(notify._api, token, chat))
+    me = Listener(token, chat, notify._api, protector=Protector(notify._api, token, chat), closer=Closer(notify._api, token, chat))
     try:  # the "/" menu in Telegram
         notify._api(token, "setMyCommands", {"commands": json.dumps(COMMANDS)})
     except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:

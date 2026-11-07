@@ -66,6 +66,11 @@ def _verdict(ev: dict) -> str:
             }.get(v, v)
 
 
+def _sev(type_key: str, stats: dict) -> str:
+    from bots.tradegenome_sentinel.news import impact
+    return impact.severity_line(type_key, stats, indent="   ")
+
+
 def _stat_line(name: str, market: str, st: dict | None) -> str:
     from bots.tradegenome_sentinel.news import impact
     return f"Past {name} on CoinDCX " + impact.line(st or {}, market)
@@ -137,7 +142,8 @@ def decide(state: dict, now_ms: int, positions: dict[str, list[Position]], formi
         rows = [_row(k, e, "all", "digest", "always", now_ms, extra=f"|{today}") for k, e in evs]
         lines = [f"• {catalog.ist(e['scheduled_ms'])} IST · {e['name']} · "
                  f"{', '.join(LABEL[m] for m in catalog.MARKETS if catalog.tier(e['type'], m, tier2))}"
-                 + ("" if e.get("verdict") == "verified" else f" · {_verdict(e)}") for _, e in evs]
+                 + ("" if e.get("verdict") == "verified" else f" · {_verdict(e)}")
+                 + "\n" + _sev(e["type"], stats) for _, e in evs]
         if fresh(rows) or (not evs and f"digest|{today}" not in sent):
             text = "\n".join(lines) if lines else "No tier-1 news in the next 24 hours."
             out.append(Message(f"📅 NEWS TODAY · {today:%a %d %b}", text, url,
@@ -150,7 +156,8 @@ def decide(state: dict, now_ms: int, positions: dict[str, list[Position]], formi
             continue
         held = [p for m in markets for p in positions.get(m, [])]
         name = ev["name"]
-        head = f"{name} · {_when(t)} · {_verdict(ev)}"
+        from bots.tradegenome_sentinel.news import impact
+        head = f"{name} · {_when(t)} · {_verdict(ev)}\n{impact.severity_line(ev['type'], stats)}"
         # T-60: always
         if _in(now_ms, t + STAGES["t60"][0] * MIN, STAGES["t60"][1]):
             rows = [_row(key, ev, m, "t60", "always", now_ms) for m in markets]

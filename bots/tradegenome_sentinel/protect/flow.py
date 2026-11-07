@@ -94,11 +94,11 @@ class Protector:
 
     def lock(self) -> None:
         st = core.load(self.path)
-        st["mode"] = "off"
+        st["mode"], st["close_mode"] = "off", "off"
         core.save(st, self.path, self.now_ms())
         self.typed.clear()
         self._audit("locked from phone")
-        self.say("🔒 Order placing is OFF. It can be turned on again only on the home machine.")
+        self.say("🔒 Order placing (Place SL and Close) is OFF. It can be turned on again only on the home machine.")
 
     def press(self, cb: dict) -> None:
         msg = cb.get("message") or {}

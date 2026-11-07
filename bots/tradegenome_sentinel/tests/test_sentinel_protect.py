@@ -63,10 +63,10 @@ def offer_and_pin(pr, views, pin=PIN):
 
 
 def test_only_the_position_stop_loss_can_be_sent():
-    assert orders.ALLOWED == {orders.TPSL_PATH}
+    assert orders.ALLOWED == {orders.TPSL_PATH, orders.EXIT_PATH, orders.CANCEL_PATH, orders.ORDER_PATH}
     assert orders.body("pos1", "4060.00") == {"id": "pos1", "stop_loss": {"stop_price": "4060.00", "order_type": "stop_market"}}
     with pytest.raises(orders.OrderError, match="refused"):
-        orders._post("/exchange/v1/derivatives/futures/orders/create", {}, None, ("k", "s"))
+        orders._post("/exchange/v1/derivatives/futures/orders/edit", {}, None, ("k", "s"))
     with pytest.raises(client.AccountError, match="refused"):  # the read-only client still cannot reach it
         client.call(orders.TPSL_PATH, {}, creds=("k", "s"))
     with pytest.raises(orders.OrderError, match="no trade key"):

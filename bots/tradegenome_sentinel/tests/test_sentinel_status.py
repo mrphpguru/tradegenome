@@ -34,7 +34,7 @@ def test_price_shows_four_markets_your_trades_and_distances():
 
 def test_one_market_in_detail_and_trades_only():
     one = now.text("/price gold", T, VIEWS, None, [], MK)
-    assert "today (from 05:30 IST): high 4062.84 · low 4052.84" in one and "NATGAS" not in one
+    assert "today (from 05:30 IST): high 4062.84 · low 4052.84" in one and "NATGAS  3.051" not in one
     tr = now.text("/trades", T, VIEWS, None, [], MK)
     assert "SILVER  52.31" not in tr and "GOLD SHORT 0.4" in tr
 
