@@ -77,6 +77,29 @@ def _trade_line(p: Position, price: float | None) -> str:
     return f"Your trade: {p.side.upper()} {p.qty} @ {_p(p.market, p.entry)} · now {_p(p.market, price)} · {sl}"
 
 
+def _risk(type_key: str, market: str, side: str | None, stop: float | None, exc: dict | None, label: str) -> str | None:
+    """The stop comparison (risk assessment only): how often past releases of this kind went past this stop."""
+    if stop is None or stop <= 0 or exc is None:
+        return None
+    from bots.tradegenome_sentinel.news import impact
+    rows = impact.excursions(type_key, market, exc)
+    return "   " + impact.stop_line(impact.stop_risk(rows, stop), market, label, side)
+
+
+def _setup(f) -> dict:
+    return f if isinstance(f, dict) else {"title": str(f)}
+
+
+def _setup_risk(type_key: str, market: str, f: dict, exc: dict | None, rule: dict | None) -> str | None:
+    """A forming / ready setup: its own rule stop when the message gave it, else that rule's typical stop."""
+    if f.get("stop_dist"):
+        return _risk(type_key, market, f.get("side"), float(f["stop_dist"]), exc, "this setup's rule stop")
+    r = ((rule or {}).get(market) or {}).get(f.get("engine") or "")
+    if r:
+        return _risk(type_key, market, f.get("side"), float(r["median"]), exc, f"{r['label']} (median of {r['n']} rule trades)")
+    return None
+
+
 def _row(key: str, ev: dict, market: str, stage: str, reason: str, now_ms: int, p: Position | None = None,
          price: float | None = None, extra: str = "") -> dict:
     dedup = f"{key}|v{ev['version']}|{market}|{stage}{extra}" + (f"|{p.key}" if p else "")
@@ -90,9 +113,17 @@ def _in(now_ms: int, at_ms: int, minutes: int) -> bool:
     return at_ms <= now_ms < at_ms + minutes * MIN
 
 
-def decide(state: dict, now_ms: int, positions: dict[str, list[Position]], forming: dict[str, str], prices: dict,
-           stats: dict, sent: set[str], tier2: frozenset = frozenset(), url: str = "") -> list[Message]:
+def decide(state: dict, now_ms: int, positions: dict[str, list[Position]], forming: dict, prices: dict,
+           stats: dict, sent: set[str], tier2: frozenset = frozenset(), url: str = "", exc: dict | None = None,
+           rule: dict | None = None) -> list[Message]:
     out: list[Message] = []
+    forming = {m: _setup(f) for m, f in (forming or {}).items() if f}
+
+    def trade(p: Position, type_key: str) -> list[str]:
+        price = prices.get(p.market)
+        lines = [_trade_line(p, price)]
+        r = _risk(type_key, p.market, p.side, p.stop_distance(price), exc, "your SL")
+        return lines + ([r] if r else [])
 
     def fresh(rows: list[dict]) -> list[dict]:
         return [r for r in rows if r["dedup_key"] not in sent]
@@ -125,7 +156,7 @@ def decide(state: dict, now_ms: int, positions: dict[str, list[Position]], formi
             rows = [_row(key, ev, m, "t60", "always", now_ms) for m in markets]
             rows += [_row(key, ev, p.market, "t60", "position", now_ms, p, prices.get(p.market)) for p in held]
             if fresh(rows):
-                body = [head] + [_trade_line(p, prices.get(p.market)) for p in held]
+                body = [head] + [x for p in held for x in trade(p, ev["type"])]
                 body += [_stat_line(name, m, stats.get((ev["type"], m))) for m in markets]
                 icon = "🟠" if held else "⚠️"
                 out.append(Message(f"{icon} NEWS IN 60 MIN · {', '.join(LABEL[m] for m in markets)}",
@@ -136,8 +167,12 @@ def decide(state: dict, now_ms: int, positions: dict[str, list[Position]], formi
             rows = [_row(key, ev, p.market, "t15", "position", now_ms, p, prices.get(p.market)) for p in held]
             rows += [_row(key, ev, m, "t15", "setup", now_ms) for m in form]
             if fresh(rows):
-                body = [head] + [_trade_line(p, prices.get(p.market)) for p in held]
-                body += [f"{LABEL[m]} setup forming: {forming[m]}" for m in form]
+                body = [head] + [x for p in held for x in trade(p, ev["type"])]
+                for m in form:
+                    body.append(f"{LABEL[m]} setup: {forming[m]['title']}")
+                    r = _setup_risk(ev["type"], m, forming[m], exc, rule)
+                    if r:
+                        body.append(r)
                 body += [_stat_line(name, p.market, stats.get((ev["type"], p.market))) for p in held]
                 icon = "🔴" if held else "🟠"
                 out.append(Message(f"{icon} NEWS IN 15 MIN · {', '.join(sorted({LABEL[m] for m in [p.market for p in held] + form}))}",
@@ -146,7 +181,7 @@ def decide(state: dict, now_ms: int, positions: dict[str, list[Position]], formi
         if held and _in(now_ms, t + STAGES["t5"][0] * MIN, STAGES["t5"][1]):
             rows = [_row(key, ev, p.market, "t5", "position", now_ms, p, prices.get(p.market)) for p in held]
             if fresh(rows):
-                body = [head] + [_trade_line(p, prices.get(p.market)) for p in held] + [FOOT]
+                body = [head] + [x for p in held for x in trade(p, ev["type"])] + [FOOT]
                 out.append(Message(f"🔴🔴 NEWS IN 5 MIN · LAST WARNING · {', '.join(sorted({LABEL[p.market] for p in held}))}",
                                    "\n".join(body), url, fresh(rows), red=True))
         # T+3: what happened, position only

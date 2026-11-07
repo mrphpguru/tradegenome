@@ -170,7 +170,7 @@ def test_always_warned_at_t60_without_a_trade_but_no_red_stages():
 def test_a_forming_setup_gets_t15():
     st, _, _ = _ff_state(1)
     out = _decide(st, T - 14 * MIN, forming={"xag": "SILVER SELL · EMA5 forming"})
-    assert len(out) == 1 and "SILVER setup forming" in out[0].text and not out[0].red
+    assert len(out) == 1 and "SILVER setup: SILVER SELL · EMA5 forming" in out[0].text and not out[0].red
 
 
 def test_each_warning_goes_once_and_a_missed_stage_is_never_sent_late():
@@ -339,3 +339,87 @@ def test_news_lines_carry_past_impact_and_reactions_are_kept_locally(tmp_path):
     s = impact.summary("us_jobs", "xau", impact.load(p))
     assert s["n"] == 1 and s["down"] == 1 and s["median"] == 11.0
     assert "no past release measured yet" in impact.line({"n": 0}, "natgas")
+
+
+# ---- stop comparison (risk assessment only; the stop is always the strategy's rule stop) ---------------------------
+
+def _exc_minutes(drop: float, back_at: int | None):
+    """A release that drops `drop` in its first minute from 100, closing back above 100 - drop/2 at minute back_at."""
+    m = {T - MIN: (100.0, 100.2, 99.8, 100.0, 10.0)}
+    for i in range(31):
+        c = 100.0 - drop / 2 if back_at is not None and i >= back_at else 100.0 - drop
+        m[T + i * MIN] = (100.0, 100.3, 100.0 - drop if i == 0 else c - 0.1, c, 10.0)
+    return m
+
+
+def test_excursion_measures_each_side_and_finds_the_stop_and_the_return():
+    x = reactions.excursion("xau", T, _exc_minutes(30.0, 3))
+    assert x["down_1m"] == 30.0 and x["up_1m"] == pytest.approx(0.3) and len(x["path"]) == 31
+    assert reactions.stop_hit(x, "long", 20.0) == (0, 3)        # reached in the release minute, back at minute 3
+    assert reactions.stop_hit(x, "long", 40.0) == (None, None)  # beyond the move: not reached
+    assert reactions.stop_hit(x, "short", 5.0) == (None, None)
+    assert reactions.level_hit(x, "long", 80.0) == (0, 3)
+    assert reactions.excursion("xau", T, {T - MIN: (1, 1, 1, 1, 1)}) is None  # a gap is never filled in
+
+
+def test_stop_risk_counts_per_side_with_n_and_says_nothing_about_what_to_do():
+    from bots.tradegenome_sentinel.news import impact
+    rows = [reactions.excursion("xau", T, _exc_minutes(d, b)) for d, b in ((30.0, 3), (25.0, None), (5.0, None))]
+    r = impact.stop_risk(rows, 20.0)
+    assert r["n"] == 3 and r["long"] == {"1m": 2, "5m": 2, "back": 1} and r["short"]["5m"] == 0
+    both = impact.stop_line(r, "xau", "EMA5 rule stop (median of 640)")
+    one = impact.stop_line(r, "xau", "your SL", "long")
+    assert "against a long 2 of 3, against a short 0 of 3 within 5 min" in both
+    assert "moved past it against a long in 2 of 3 within 5 min (2 in the first minute)" in one
+    for s in (both, one):
+        assert not FORBIDDEN.search(s) and not re.search(r"\b(hold|close it|tighten|widen|skip|avoid|reduce)\b", s, re.I)
+
+
+def test_setup_messages_give_their_own_rule_stop():
+    from bots.tradegenome_sentinel.news.__main__ import setup_of
+    s = setup_of({"kind": "ema5", "title": "TradeGenome · GOLD SELL · EMA5 setup", "text": "Entry ≈ 4055.31 at the 19:03 open\nSL ≈ 4076.25"})
+    assert s["side"] == "short" and s["stop_dist"] == pytest.approx(20.94) and s["engine"] == "ema5"
+    g = setup_of({"kind": "ngfvg", "title": "TradeGenome · NATGAS SELL · FVG", "text": "Entry limit 3.012\nSL 3.067 (55 ticks)"})
+    assert g["stop_dist"] == pytest.approx(0.055)
+    assert setup_of({"kind": "emabuy", "title": "TradeGenome · GOLD BUY · forming", "text": "Return candle closed"})["stop_dist"] is None
+
+
+def _exc_store():
+    from bots.tradegenome_sentinel.news import impact
+    rows = [reactions.excursion("xau", T, _exc_minutes(30.0, 3)) | {"event_key": "us_jobs:2026-10"}]
+    p = Path(__import__("tempfile").mkdtemp()) / "e.json"
+    impact.add_exc(rows, p)
+    return impact.load_exc(p)
+
+
+RULE = {"xau": {"ema5": {"median": 11.4, "n": 640, "label": "EMA5 rule stop", "computed_ms": 1}}}
+
+
+def test_warnings_compare_the_trade_sl_and_the_setup_rule_stop():
+    st, _, _ = _ff_state(1)
+    exc = _exc_store()
+    out = alerts.decide(st, T - 15 * MIN, POS, {}, PRICES, {}, set(), exc=exc, rule=RULE)
+    assert "vs your SL 24.10 (LONG): moved past it against a long in 1 of 1 within 5 min" in out[0].text
+    setup = {"xau": {"title": "GOLD BUY · EMA buy 15M forming", "engine": "ema5", "side": "long", "stop_dist": None}}
+    out = alerts.decide(st, T - 15 * MIN, {}, setup, PRICES, {}, set(), exc=exc, rule=RULE)
+    assert "vs EMA5 rule stop (median of 640 rule trades) 11.40 (LONG)" in out[0].text
+    setup["xau"]["stop_dist"] = 20.94
+    out = alerts.decide(st, T - 15 * MIN, {}, setup, PRICES, {}, set(), exc=exc, rule=RULE)
+    assert "vs this setup's rule stop 20.94 (LONG)" in out[0].text
+
+
+def test_news_board_shows_each_rule_stop_on_that_market():
+    from bots.tradegenome_sentinel.news import board
+    st, _, _ = _ff_state(1)
+    out = board.text(T - 180 * MIN, "/news gold", st, {}, _exc_store(), RULE)
+    assert "vs EMA5 rule stop (median of 640) 11.40: against a long 1 of 1, against a short 0 of 1 within 5 min" in out
+
+
+def test_review_says_when_the_sl_was_reached_and_when_price_came_back(monkeypatch):
+    st, _, _ = _ff_state(1)
+    m = _exc_minutes(30.0, 3)
+    monkeypatch.setattr(reactions.candles, "minutes", lambda mk, a, b: {**_minutes(T), **m})
+    tr = review.Trade("xau", T - 60 * MIN, T + 10 * MIN, "long", 100.0, 80.0)
+    out = review.text(tr, st, exc={})
+    assert "it reached your SL 80.00 at 19:00 and closed back past it at 19:03" in out
+    assert not FORBIDDEN.search(out)

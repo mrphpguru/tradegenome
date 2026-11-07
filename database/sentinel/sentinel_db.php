@@ -45,7 +45,7 @@ const APPEND_ONLY = ['sentinel_fetches', 'sentinel_raw_candles', 'sentinel_candl
     'sentinel_fact_events', 'sentinel_shadow_observations', 'sentinel_reviews',
     'sentinel_news_fetches', 'sentinel_news_events', 'sentinel_news_event_versions', 'sentinel_news_verifications',
     'sentinel_news_overrides', 'sentinel_news_alerts', 'sentinel_news_shocks', 'sentinel_news_reactions',
-    'sentinel_news_actuals'];
+    'sentinel_news_actuals', 'sentinel_news_excursions'];
 
 function opts(array $argv): array
 {

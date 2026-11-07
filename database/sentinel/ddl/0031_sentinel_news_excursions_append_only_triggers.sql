@@ -1,0 +1,2 @@
+CREATE TRIGGER sentinel_news_excursions_no_update BEFORE UPDATE ON sentinel_news_excursions FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'sentinel_news_excursions is append-only: UPDATE refused';
+CREATE TRIGGER sentinel_news_excursions_no_delete BEFORE DELETE ON sentinel_news_excursions FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'sentinel_news_excursions is append-only: DELETE refused'

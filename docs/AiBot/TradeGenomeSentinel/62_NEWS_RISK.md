@@ -543,7 +543,62 @@ The same forbidden-word test as the analytics layer applies to this block.
   the bot data does.
 - The office never writes; it only reads that copy.
 
-## 15 · Unsupported assumptions and limits
+## 15 · Stop comparison: risk assessment only (BUILT 07-11-2026)
+
+Owner, 07-11-2026: "we have our stop rules. we will follow as in all strategy. news engine will suggest only provide
+risk assessment", then "yes go ahead" on the plan.
+
+**The rule:**
+- **Every stop comes from its strategy's own rule.** The news engine never proposes, changes or prefers a stop, a
+  size or an action. It reports only how often past releases of the same kind moved price past that stop distance,
+  on each side, and how often price came back past it. n is always shown.
+- **Which stop:**
+
+| Where | Stop compared |
+|---|---|
+| Warning with a trade open | that trade's real SL distance now (CoinDCX lot SL, page level or position SL) |
+| Warning with a setup ready | that setup's rule stop, read from its own message (Entry / SL) |
+| Warning with a setup forming (no SL yet) | that rule's typical stop |
+| `/news` | each rule's typical stop on that market |
+| Review | the trade's actual SL price |
+
+- **Typical rule stop** (`news/rule_stops.py`, `news/rule_stops.json`): the median stop of the rule's own past trades
+  since 9 Jan, from the rule's own replay with its live settings. It is refreshed daily after 06:45 IST in a separate
+  process. First values, 07-11-2026:
+
+| Rule | Market | Median stop | Rule trades |
+|---|---|---|---|
+| EMA5 | gold | 11.41 | 640 |
+| EMA buy 15M | gold | 27.89 | 108 |
+| FVG after CHoCH | natural gas | 0.035 | 79 |
+| FVG after CHoCH | crude | 1.05 | 86 |
+
+- **Measurement** (`reactions.excursion`, method `exc-1.0`): from the close of the minute before the release, the
+  largest move down and up within 1 and 5 minutes, plus the 31-minute path (low, high, close). A stop counts as
+  reached when the path touches it within 5 minutes. "Came back" means a later close back past it within 30
+  minutes. The review uses the trade's absolute SL over all 31 minutes.
+- **Storage:** DDL `0030_sentinel_news_excursions.sql` + `0031_…_append_only_triggers.sql`, applied 07-11-2026
+  (check intact), plus `news/excursions.json` locally. 427 releases backfilled since 9 Jan.
+
+**Example (`/news`, 07-11-2026):**
+
+```
+🔴 19:00 · US CPI (inflation) · GOLD, SILVER · in 3d 04h
+   gold: past 10 · median 1-min move 34.23 (12× normal) · max 68.00 (11 Sep)
+      vs EMA5 rule stop (median of 640) 11.40: against a long 4 of 10, against a short 7 of 10 within 5 min ·
+         came back within 30 min 3 of 4 / 6 of 7
+      vs EMA buy 15M rule stop (median of 108) 27.89: against a long 3 of 10, against a short 3 of 10 within 5 min ·
+         came back within 30 min 3 of 3 / 2 of 3
+```
+
+**Example (review of the 6 Nov gold long):** "Price moved 41.19 against the long in the release minute; it reached
+your SL 4042.05 at 19:00 and closed back past it at 19:01 · Before it: vs your SL 25.16 (LONG): moved past it against
+a long in 2 of 10 within 5 min."
+
+Tests: `test_sentinel_news.py` (excursion, stop reached and came back, per-side counts, setup rule stop parsing, the
+lines in warnings / `/news` / review, and a guard against action words such as hold, tighten, skip).
+
+## 16 · Unsupported assumptions and limits
 
 - FF's rate limit, rollover time and UID stability are **unknown**; measured during the shadow week.
 - FF's terms were read only through a search summary (the page refuses automated reads).

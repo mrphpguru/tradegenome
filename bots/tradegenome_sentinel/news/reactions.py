@@ -87,3 +87,46 @@ def stats(rows: list[dict]) -> dict:
         return {"n": 0}
     top = max(rows, key=lambda r: float(r["max_1m_range_pts"]))
     return {"n": len(xs), "median": statistics.median(xs), "max": max(xs), "max_ms": int(top["release_ms"])}
+
+
+EXC_VERSION = "exc-1.0"
+
+
+def excursion(market: str, release_ms: int, m: dict | None = None) -> dict | None:
+    """From the close of the minute before the release (ref): the largest move down and up within 1 and 5 minutes,
+    and the 31-minute path (low, high, close) from the release minute, so any stop distance can be checked later.
+    None when a minute of the 31 is missing."""
+    if m is None:
+        m = candles.minutes(market, release_ms - MINUTE, release_ms + 31 * MINUTE)
+    ts = [release_ms + i * MINUTE for i in range(31)]
+    if release_ms - MINUTE not in m or any(t not in m for t in ts):
+        return None
+    ref = m[release_ms - MINUTE][3]
+    path = [[m[t][2], m[t][1], m[t][3]] for t in ts]
+    lo1, hi1 = path[0][0], path[0][1]
+    lo5, hi5 = min(p[0] for p in path[:5]), max(p[1] for p in path[:5])
+    return {"market": market, "release_ms": release_ms, "ref_close": ref,
+            "down_1m": round(max(0.0, ref - lo1), 6), "up_1m": round(max(0.0, hi1 - ref), 6),
+            "down_5m": round(max(0.0, ref - lo5), 6), "up_5m": round(max(0.0, hi5 - ref), 6),
+            "path": path, "method_version": EXC_VERSION}
+
+
+def stop_hit(exc: dict, side: str, stop: float, minutes: int = 5) -> tuple[int | None, int | None]:
+    """For a stop `stop` points from the release price: (minute the stop was reached within `minutes`, minute price
+    closed back past it afterwards within 30), or (None, None). Minute 0 is the release minute."""
+    ref, path = float(exc["ref_close"]), exc["path"]
+    level = ref - stop if side == "long" else ref + stop
+    hit = next((i for i, (lo, hi, _) in enumerate(path[:minutes]) if (lo <= level if side == "long" else hi >= level)), None)
+    if hit is None:
+        return None, None
+    back = next((i for i in range(hit + 1, len(path)) if (path[i][2] > level if side == "long" else path[i][2] < level)), None)
+    return hit, back
+
+
+def level_hit(exc: dict, side: str, level: float) -> tuple[int | None, int | None]:
+    """The same, for an absolute SL price (the review of a real trade)."""
+    ref = float(exc["ref_close"])
+    dist = (ref - level) if side == "long" else (level - ref)
+    if dist <= 0:
+        return 0, None
+    return stop_hit(exc, side, dist, minutes=31)

@@ -72,3 +72,63 @@ def line(st: dict, market: str, short: bool = False) -> str:
     if short:
         return s
     return s + f" · closed ↑{st['up']} ↓{st['down']} · back inside within 30 min {st['back']} of {st['n']}"
+
+
+# ---- stop comparison (risk assessment only: the stop always comes from the strategy's own rule) ----------------------
+
+EXC_PATH = native.STORAGE / "news" / "excursions.json"
+RULE_STOPS = native.STORAGE / "news" / "rule_stops.json"
+RULE_NAMES = {"ema5": "EMA5 rule stop", "emabuy": "EMA buy 15M rule stop", "ngfvg": "FVG after CHoCH rule stop"}
+
+
+def load_exc(path: Path = EXC_PATH) -> dict:
+    return load(path)
+
+
+def add_exc(rows: list[dict], path: Path = EXC_PATH) -> None:
+    if not rows:
+        return
+    d = load(path)
+    for r in rows:
+        d[f"{r['event_key']}|{r['market']}|{r['method_version']}"] = {"event_key": r["event_key"], "market": r["market"],
+                                                                     **{k: r[k] for k in ("release_ms", "ref_close", "down_1m", "up_1m",
+                                                                                          "down_5m", "up_5m", "path", "method_version")}}
+    alert_store._write(path, d)
+
+
+def excursions(type_key: str, market: str, data: dict | None = None, before_ms: int | None = None) -> list[dict]:
+    data = load_exc() if data is None else data
+    return sorted((r for r in data.values() if r["market"] == market and r["event_key"].split(":", 1)[0] == type_key
+                   and r.get("method_version") == reactions.EXC_VERSION and (before_ms is None or r["release_ms"] < before_ms)),
+                  key=lambda r: r["release_ms"])
+
+
+def stop_risk(rows: list[dict], stop: float) -> dict:
+    """For a stop `stop` points from the release price: per side, how many past releases reached it within 1 and 5
+    minutes, and of those within 5, how many closed back past it within 30 minutes."""
+    out = {"n": len(rows), "stop": stop}
+    for side in ("long", "short"):
+        hits = [reactions.stop_hit(r, side, stop, 5) for r in rows]
+        h5 = [h for h in hits if h[0] is not None]
+        out[side] = {"1m": sum(h[0] == 0 for h in h5), "5m": len(h5), "back": sum(h[1] is not None for h in h5)}
+    return out
+
+
+def stop_line(risk: dict, market: str, label: str, side: str | None = None) -> str:
+    """Plain facts with n. `side` given (a trade or setup): only that side; else both."""
+    dp = 3 if market == "natgas" else 2
+    if not risk.get("n"):
+        return f"vs {label} {risk.get('stop', 0):.{dp}f}: no past release measured yet"
+    n = risk["n"]
+    part = lambda s, w: (f"moved past it against a {w} in {risk[s]['5m']} of {n} within 5 min "  # noqa: E731
+                         f"({risk[s]['1m']} in the first minute) · came back past it within 30 min {risk[s]['back']} of {risk[s]['5m']}")
+    if side:
+        return f"vs {label} {risk['stop']:.{dp}f} ({side.upper()}): " + part(side, side)
+    return (f"vs {label} {risk['stop']:.{dp}f}: against a long {risk['long']['5m']} of {n}, against a short "
+            f"{risk['short']['5m']} of {n} within 5 min · came back within 30 min {risk['long']['back']} of "
+            f"{risk['long']['5m']} / {risk['short']['back']} of {risk['short']['5m']}")
+
+
+def rule_stops(path: Path = RULE_STOPS) -> dict:
+    """market → strategy → {median, n, computed_ms}: each rule's typical stop from its own past trades."""
+    return load(path)

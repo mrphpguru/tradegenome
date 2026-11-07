@@ -16,6 +16,8 @@ import argparse
 import hashlib
 import json
 import os
+import re
+import subprocess
 import sys
 import time
 from datetime import UTC, date, datetime, timedelta
@@ -187,10 +189,42 @@ def do_reactions(state: dict, t: int) -> list[dict]:
                 done[m] = "ok"
             elif t - ms > 3 * 24 * 60 * MIN - 30 * MIN:
                 done[m] = "gap"
+        recs += excursions_for(key, ev, t)
     return recs
 
 
-def forming_setups(t: int) -> dict[str, str]:
+def excursions_for(key: str, ev: dict, t: int) -> list[dict]:
+    """The stop-comparison path of a release on each market, once (62 §15)."""
+    out = []
+    ms = ev.get("scheduled_ms")
+    done = ev.setdefault("excursion", {})
+    for m in catalog.MARKETS:
+        if m in done or ms is None:
+            continue
+        x = reactions.excursion(m, ms)
+        if x is not None:
+            out.append({"kind": "excursion", "event_key": key, **x, "measured_ms": t})
+            done[m] = "ok"
+        elif t - ms > 3 * 24 * 60 * MIN - 30 * MIN:
+            done[m] = "gap"
+    impact.add_exc(out)
+    return out
+
+
+ENTRY_RE = re.compile(r"Entry(?: limit)?:? ≈? ?(-?[0-9]+(?:\.[0-9]+)?)")
+SL_RE = re.compile(r"(?<![A-Za-z])SL:? ≈? ?(-?[0-9]+(?:\.[0-9]+)?)")
+
+
+def setup_of(row: dict) -> dict:
+    """What a setup message says, read-only: strategy, side, and its rule stop distance when the message gives it."""
+    title = row.get("title", "").replace("TradeGenome · ", "")
+    side = "long" if " BUY" in title else "short" if " SELL" in title else None
+    e, s = ENTRY_RE.search(row.get("text") or ""), SL_RE.search(row.get("text") or "")
+    dist = abs(float(e.group(1)) - float(s.group(1))) if e and s else None
+    return {"title": title, "engine": row.get("kind"), "side": side, "stop_dist": dist}
+
+
+def forming_setups(t: int) -> dict[str, dict]:
     """market → the latest setup message of the last 20 minutes that is still forming / ready (read-only)."""
     out = {}
     for k, m in store.MARKETS.items():
@@ -199,7 +233,7 @@ def forming_setups(t: int) -> dict[str, str]:
             if t - at > 20 * MIN:
                 break
             if row.get("kind") in ("ema5", "emabuy", "ngfvg") and row.get("event") in ("heads_up", "ready", "setup"):
-                out[k] = row.get("title", "").replace("TradeGenome · ", "")
+                out[k] = setup_of(row)
                 break
     return out
 
@@ -208,6 +242,22 @@ def load_stats() -> dict:
     """(event type, market) → past impact, from the local reactions file (works without MySQL)."""
     from bots.tradegenome_sentinel.news import impact
     return impact.all_stats()
+
+
+def rule_stops_due(t: int, cache: dict) -> None:
+    """Each strategy's typical rule stop, refreshed once a day after 06:45 IST in its own process (it replays every
+    rule, about 90 s), so the warnings are never held up."""
+    rs = impact.rule_stops()
+    newest = max((int(v["computed_ms"]) for m in rs.values() for v in m.values()), default=0)
+    after = int(datetime.combine(datetime.fromtimestamp(t / 1000, catalog.IST).date(),
+                                 datetime.min.time().replace(hour=6, minute=45), catalog.IST).timestamp() * 1000)
+    if newest >= after or t < after or t - cache.get("rule_spawned", 0) < 60 * MIN:
+        return
+    cache["rule_spawned"] = t
+    subprocess.Popen([sys.executable, "-I", "-c", "import sys, runpy; sys.path.insert(0, r'%s'); sys.argv=['news', 'rule-stops'];"
+                      " runpy.run_module('bots.tradegenome_sentinel.news', run_name='__main__')" % native.REPO_ROOT],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    log("rule stops refresh started")
 
 
 def cycle(state: dict, sent: dict, send: bool, cache: dict) -> list[alerts.Message]:
@@ -220,6 +270,8 @@ def cycle(state: dict, sent: dict, send: bool, cache: dict) -> list[alerts.Messa
     recs += do_reactions(state, t)
     if t - cache.get("stats_ms", 0) > 60 * MIN:
         cache["stats"], cache["stats_ms"] = load_stats(), t
+        cache["exc"], cache["rule"] = impact.load_exc(), impact.rule_stops()
+    rule_stops_due(t, cache)
     from bots.tradegenome_sentinel.account import live as account_live
     views, stale = account_live.lot_views()
     positions = {} if stale else alerts.positions_from_lots(views, {k: m.pair for k, m in store.MARKETS.items()})
@@ -229,7 +281,8 @@ def cycle(state: dict, sent: dict, send: bool, cache: dict) -> list[alerts.Messa
             log("positions unknown:", stale)
             cache["stale_logged"] = t
     prices = {m: (candles.last_price(m, t) or (0, None))[1] for m in catalog.MARKETS}
-    msgs = alerts.decide(state, t, positions, forming_setups(t), prices, cache.get("stats", {}), set(sent), url=URL)
+    msgs = alerts.decide(state, t, positions, forming_setups(t), prices, cache.get("stats", {}), set(sent), url=URL,
+                         exc=cache.get("exc"), rule=cache.get("rule"))
     for msg in msgs:
         tg = "dry"
         if send:
@@ -316,7 +369,8 @@ def cmd_review(a) -> int:
             actuals.setdefault(k, {})[ti] = v
     except Exception as e:  # noqa: BLE001
         print(f"(MySQL not available: {type(e).__name__}; measured from the candles instead)")
-    print(review.text(tr, state, measured, warned, load_stats(), {k: list(v.items()) for k, v in actuals.items()}))
+    print(review.text(tr, state, measured, warned, load_stats(), {k: list(v.items()) for k, v in actuals.items()},
+                      impact.load_exc()))
     return 0
 
 
@@ -370,10 +424,40 @@ def cmd_actual(a) -> int:
     return 0
 
 
+def cmd_rule_stops() -> int:
+    from bots.tradegenome_sentinel.news import rule_stops
+    d = rule_stops.compute()
+    rule_stops.save(d)
+    log("rule stops:", {m: {k: (v["median"], v["n"]) for k, v in x.items()} for m, x in d.items()})
+    for m, x in d.items():
+        for k, v in x.items():
+            print(f"{m} {v['label']}: median {v['median']} over {v['n']} rule trades")
+    return 0
+
+
+def cmd_excursions(a) -> int:
+    """The stop-comparison path for every stored release since `since` (history; live releases get it automatically)."""
+    state = _load(STATE, calendar.empty())
+    t = now_ms()
+    lo = int(datetime.combine(date.fromisoformat(a.since), datetime.min.time(), catalog.NY).timestamp() * 1000)
+    recs = []
+    for key, ev in state["events"].items():
+        ms = ev.get("scheduled_ms")
+        if ms is None or ev.get("status") == "cancelled" or not (lo <= ms <= t - reactions.WAIT_AFTER_MS):
+            continue
+        recs += excursions_for(key, ev, t)
+    _save(STATE, state)
+    print(f"excursions: {len(recs)} → {persist(recs)}")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     p = argparse.ArgumentParser(prog="news")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("run")
+    sub.add_parser("rule-stops")
+    ex = sub.add_parser("excursions")
+    ex.add_argument("--since", required=True)
     o = sub.add_parser("once")
     o.add_argument("--send", action="store_true")
     sub.add_parser("status")
@@ -408,7 +492,8 @@ def main(argv: list[str]) -> int:
             print(f"--- {msg.title}\n{msg.text}\n")
         return 0
     return {"status": lambda: cmd_status(), "review": lambda: cmd_review(a), "backfill": lambda: cmd_backfill(a),
-            "override": lambda: cmd_override(a), "actual": lambda: cmd_actual(a)}[a.cmd]()
+            "override": lambda: cmd_override(a), "actual": lambda: cmd_actual(a), "rule-stops": cmd_rule_stops,
+            "excursions": lambda: cmd_excursions(a)}[a.cmd]()
 
 
 if __name__ == "__main__":

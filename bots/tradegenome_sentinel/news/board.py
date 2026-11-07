@@ -37,7 +37,8 @@ def _until(ms: int, now_ms: int) -> str:
     return f"in {m // 60}h {m % 60:02d}m" if m < 48 * 60 else f"in {m // 1440}d {m % 1440 // 60:02d}h"
 
 
-def text(now_ms: int, query: str = "/news", state: dict | None = None, stats: dict | None = None) -> str:
+def text(now_ms: int, query: str = "/news", state: dict | None = None, stats: dict | None = None,
+         exc: dict | None = None, rule: dict | None = None) -> str:
     if state is None:
         try:
             state = json.loads(Path(STATE).read_text(encoding="utf-8"))
@@ -60,6 +61,8 @@ def text(now_ms: int, query: str = "/news", state: dict | None = None, stats: di
              f"Now {catalog.ist(now_ms, '%a %d %b %H:%M')} IST"]
     day = None
     stats = impact.all_stats() if stats is None else stats
+    exc = impact.load_exc() if exc is None else exc
+    rule = impact.rule_stops() if rule is None else rule
     for e, ms in evs:
         d = datetime.fromtimestamp(e["scheduled_ms"] / 1000, catalog.IST).date()
         if d != day:
@@ -72,6 +75,10 @@ def text(now_ms: int, query: str = "/news", state: dict | None = None, stats: di
                      f"{MARK.get(e.get('verdict'), e.get('verdict', ''))}")
         for m in ms:
             lines.append("   " + impact.line(stats.get((e["type"], m), {}), m, short=len(ms) > 1))
+            past = impact.excursions(e["type"], m, exc)
+            for v in (rule.get(m) or {}).values():
+                lines.append("      " + impact.stop_line(impact.stop_risk(past, float(v["median"])), m,
+                                                       f"{v['label']} (median of {v['n']})"))
     if not evs:
         lines.append("\nNothing scheduled" + (" at tier 1. /news all shows tier 2 too." if not q["tier2"] else "."))
     f = state.get("fetch") or {}

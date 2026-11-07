@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from bots.tradegenome_sentinel.news import alerts, catalog, reactions
+from bots.tradegenome_sentinel.news import alerts, catalog, impact, reactions
 
 MIN = 60_000
 
@@ -35,7 +35,7 @@ def events_in(state: dict, market: str, start_ms: int, end_ms: int) -> list[tupl
 
 
 def text(tr: Trade, state: dict, measured: dict | None = None, warned: list[dict] | None = None,
-         stats: dict | None = None, actuals: dict | None = None) -> str:
+         stats: dict | None = None, actuals: dict | None = None, exc: dict | None = None) -> str:
     """measured: (event_key, market) → reaction row (else measured now from the candles);
     warned: sentinel_news_alerts rows for this market; actuals: event_key → [(title, actual)]."""
     m, dp = tr.market, alerts.DP.get(tr.market, 2)
@@ -73,6 +73,20 @@ def text(tr: Trade, state: dict, measured: dict | None = None, warned: list[dict
                 at = float(r["first_open"])
                 dist = (at - tr.stop) if tr.side == "long" else (tr.stop - at)
                 lines.append(f"    Your SL was {f(dist)} away when it came out")
+                x = reactions.excursion(m, t)
+                if x is not None:
+                    hit, back = reactions.level_hit(x, tr.side, tr.stop)
+                    if hit is None:
+                        lines.append(f"    Price did not reach your SL {f(tr.stop)} within 30 min of the release")
+                    else:
+                        moved = x["down_1m"] if tr.side == "long" else x["up_1m"]
+                        lines.append(f"    Price moved {f(moved)} against the {tr.side} in the release minute; "
+                                     f"it reached your SL {f(tr.stop)} at {catalog.ist(t + hit * MIN)}"
+                                     + (f" and closed back past it at {catalog.ist(t + back * MIN)}" if back is not None
+                                        else " and did not close back past it within 30 min"))
+                if exc is not None and dist > 0:
+                    past = impact.excursions(e["type"], m, exc, before_ms=t)  # only releases before this one
+                    lines.append("    Before it: " + impact.stop_line(impact.stop_risk(past, dist), m, "your SL", tr.side))
         st = (stats or {}).get((e["type"], m))
         if st and st.get("n"):
             lines.append("    " + alerts._stat_line(e["name"], m, st))

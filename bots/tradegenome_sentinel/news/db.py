@@ -6,6 +6,7 @@ order next time; foreign keys are resolved from event keys at write time, so a r
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -88,6 +89,13 @@ def _one(c, r: dict) -> None:
                   (eid, r["market"], r["release_ms"], r["pre5_pts"], r["first_open"], r["first_high"], r["first_low"], r["first_close"],
                    r["max_1m_range_pts"], r["max_1m_at_ms"], r["direction"], r["range_x"], r.get("volume_x"), r["move_30m_pts"],
                    r.get("back_inside_ms"), r["candles_sha256"], r["method_version"], r["measured_ms"]))
+    elif k == "excursion":
+        eid = _event_id(c, r["event_key"], r)
+        path = json.dumps(r["path"], separators=(",", ":"))
+        c.execute("INSERT IGNORE INTO sentinel_news_excursions (event_id, market, release_ms, ref_close, down_1m, up_1m, down_5m, up_5m, "
+                  "path_json, path_sha256, method_version, measured_ms) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                  (eid, r["market"], r["release_ms"], r["ref_close"], r["down_1m"], r["up_1m"], r["down_5m"], r["up_5m"],
+                   path, hashlib.sha256(path.encode()).hexdigest(), r["method_version"], r["measured_ms"]))
     elif k == "shock":
         eid = _event_id(c, r["event_key"], r) if r.get("event_key") else None
         c.execute("INSERT IGNORE INTO sentinel_news_shocks (market, shock_ms, range_pts, range_x, volume_x, net_pts, nearest_event_id, "
