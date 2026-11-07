@@ -17,9 +17,12 @@ from bots.tradegenome_sentinel.decisions import core
 
 REF = re.compile(r"^Ref: (\S+)$", re.M)
 HELP = ("Reply to a Sentinel message to save a note on that trade. Press Left or Took it under a setup.\n"
-        "/news shows the coming news (/news week, /news gold, /news all). /review shows this week, month and quarter.\n"
+        "/price shows prices and your trades (/price gold, /trades). /news shows the coming news (/news week, /news gold).\n"
+        "/review shows this week, month and quarter.\n"
         "/lock turns SL placing off.")
-COMMANDS = [{"command": "news", "description": "Coming news: today and tomorrow (add week, gold, silver, natgas, crude, all)"},
+COMMANDS = [{"command": "price", "description": "Prices, your trades, rule trades, next news (add gold, silver, natgas, crude)"},
+            {"command": "trades", "description": "Only the open trades: P&L, SL and target distance"},
+            {"command": "news", "description": "Coming news: today and tomorrow (add week, gold, silver, natgas, crude, all)"},
             {"command": "review", "description": "Your decisions: this week, month and quarter"},
             {"command": "lock", "description": "Turn SL placing off"}]
 REVIEW_HOUR = 7  # IST: after the 06:00 archive
@@ -69,6 +72,19 @@ class Listener:
             params["reply_markup"] = json.dumps(markup)
         self.api(self.token, "sendMessage", params)
 
+    def refresh(self, cb: dict) -> None:
+        """🔄 under a /price answer: the same message is edited in place (light on a weak network)."""
+        msg = cb.get("message") or {}
+        if str((msg.get("chat") or {}).get("id")) != self.chat:
+            return
+        from bots.tradegenome_sentinel.status import now
+        query = str(cb.get("data")).partition("|")[2] or "/price"
+        self.api(self.token, "editMessageText", {"chat_id": self.chat, "message_id": str(msg.get("message_id")),
+                                                 "text": now.text(query, int(time.time() * 1000)),
+                                                 "reply_markup": json.dumps(now.keyboard(query)),
+                                                 "disable_web_page_preview": "true"})
+        self.api(self.token, "answerCallbackQuery", {"callback_query_id": cb["id"], "text": "Updated"})
+
     def press(self, cb: dict) -> None:
         msg = cb.get("message") or {}
         if str((msg.get("chat") or {}).get("id")) != self.chat:
@@ -101,6 +117,10 @@ class Listener:
         replied = msg.get("reply_to_message")
         if text.lower().startswith("/lock") and self.protector:
             self.protector.lock()
+            return
+        if text.lower().startswith(("/price", "/now", "/trades")):
+            from bots.tradegenome_sentinel.status import now
+            self.say(now.text(text, int(time.time() * 1000)), markup=now.keyboard(text))
             return
         if text.lower().startswith(("/news", "/events", "/event")):
             from bots.tradegenome_sentinel.news import board
@@ -139,6 +159,8 @@ class Listener:
         cb = update.get("callback_query")
         if cb and self.protector and self.protector.owns(str(cb.get("data"))):
             self.protector.press(cb)
+        elif cb and str(cb.get("data")).startswith("now|"):
+            self.refresh(cb)
         elif cb:
             self.press(cb)
         elif update.get("message"):
