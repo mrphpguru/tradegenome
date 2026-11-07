@@ -7,11 +7,11 @@
  "alerts": {
   "8292cb99a4b7": {
    "armed": true,
-   "cursor_ms": 1794047160000
+   "cursor_ms": 1794073740000
   }
  },
  "trades_error": null,
- "trades_checked_utc": "2026-11-07T10:27:04+00:00",
+ "trades_checked_utc": "2026-11-07T17:50:54+00:00",
  "levels_error": null,
  "levels_sent": [],
  "trade_events": [],
@@ -124,7 +124,7 @@
     "usdt": -5.67
    }
   ],
-  "newest_minute": 1794047100000,
+  "newest_minute": 1794073680000,
   "error": null
  }
 }
