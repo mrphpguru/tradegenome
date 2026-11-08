@@ -12,7 +12,7 @@
   }
  },
  "trades_error": null,
- "trades_checked_utc": "2026-11-07T17:50:54+00:00",
+ "trades_checked_utc": "2026-11-08T00:31:33+00:00",
  "levels_error": null,
  "ema5": {
   "sent": [
@@ -557,7 +557,7 @@
     "net_usd": "-4.12"
    }
   ],
-  "newest_minute": 1794073740000,
+  "newest_minute": 1794097800000,
   "status": {
    "state": "watching",
    "newest_ms": 1794002220000,
@@ -878,7 +878,7 @@
     "exit_ms": 1793954700000
    }
   ],
-  "newest_minute": 1794073740000,
+  "newest_minute": 1794097800000,
   "status": {
    "newest_ms": 1794001500000,
    "ema": "4070.91",
@@ -898,7 +898,7 @@
    "stop": null,
    "target": null,
    "currency": "USDT",
-   "last": "4078.84",
+   "last": "4077.11",
    "open_pnl": "+0.00",
    "journal_url": "http://tradegenome.test/admin/executions/255"
   },
@@ -910,7 +910,7 @@
    "stop": null,
    "target": null,
    "currency": "USDT",
-   "last": "4078.84",
+   "last": "4077.11",
    "open_pnl": "+0.00",
    "journal_url": "http://tradegenome.test/admin/executions/256"
   }
@@ -919,6 +919,6 @@
  "lot_warnings": [
   "nosl|dcx:B-XAU_USDT:19c168c8-6c51-4ca4-b54b-9b4d76d6c824",
   "nosl|dcx:B-XAU_USDT:33cb9976-dbb0-4882-9be3-bc2befb7dec0",
-  "postpsl|4095|None"
+  "postpsl|4095|4032.03"
  ]
 }
