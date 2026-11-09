@@ -1,0 +1,27 @@
+<?php
+
+namespace App\Domain\Execution\Enums;
+
+/**
+ * The setup a real trade came from, as the trader tagged it on Telegram (66_TRADE_SETUP_TAG.md). The values are the
+ * Sentinel rule ids the alerts use; `own` is the trader's own idea. Not a judgement of the trade, only its source.
+ */
+enum SentinelSetup: string
+{
+    case Ema5 = 'ema5';
+    case EmaBuy = 'emabuy';
+    case FvgChoch = 'ngfvg';
+    case StageA = 'stagea';
+    case Own = 'own';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Ema5 => 'EMA5',
+            self::EmaBuy => 'EMA buy 15M',
+            self::FvgChoch => 'FVG after CHoCH',
+            self::StageA => 'Stage A',
+            self::Own => 'Own idea',
+        };
+    }
+}

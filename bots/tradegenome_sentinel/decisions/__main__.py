@@ -18,13 +18,16 @@ from bots.tradegenome_sentinel.decisions import core
 REF = re.compile(r"^Ref: (\S+)$", re.M)
 HELP = ("Reply to a Sentinel message to save a note on that trade. Press Left or Took it under a setup.\n"
         "/price shows prices and your trades (/price gold, /trades). /news shows the coming news (/news week, /news gold).\n"
-        "/review shows this week, month and quarter.\n"
+        "/review shows this week, month and quarter. /setups shows your real trades per setup and wallet (/setups help).\n"
+        "/tag asks the setup of recent trades that have none.\n"
         "✖ Close under /trades closes a whole position with your PIN (when switched on at home).\n"
         "/lock turns SL placing and Close off.")
 COMMANDS = [{"command": "price", "description": "Prices, your trades, rule trades, next news (add gold, silver, natgas, crude)"},
             {"command": "trades", "description": "Only the open trades: P&L, SL and target distance"},
             {"command": "news", "description": "Coming news: today and tomorrow (add week, gold, silver, natgas, crude, all)"},
             {"command": "review", "description": "Your decisions: this week, month and quarter"},
+            {"command": "setups", "description": "Your real trades per setup / wallet (add week, month, all, both, wallet, ema5, usdt, help)"},
+            {"command": "tag", "description": "Tag the setup of recent trades that have none"},
             {"command": "lock", "description": "Turn SL placing and Close off"}]
 REVIEW_HOUR = 7  # IST: after the 06:00 archive
 SLEEP_ERROR = 5
@@ -67,10 +70,11 @@ def core_protect_state(closer) -> dict:
 
 class Listener:
     def __init__(self, token: str, chat: str, api, root: Path = core.ROOT, alerts_root: Path = store.ROOT, ticket=None, protector=None,
-                 closer=None):
+                 closer=None, tagger=None):
         self.token, self.chat, self.api, self.root, self.alerts_root, self.ticket = token, chat, api, root, alerts_root, ticket
         self.protector = protector  # Place SL with the PIN (protect/, 61_PLACE_SL.md)
         self.closer = closer  # Close from Telegram with the same PIN (protect/close.py, 63_CLOSE_FROM_TELEGRAM.md)
+        self.tagger = tagger  # which setup a real trade came from (decisions/setup_tag.py, 66_TRADE_SETUP_TAG.md)
 
     def close_rows(self) -> list:
         if not self.closer:
@@ -148,7 +152,19 @@ class Listener:
             self.say(board.text(int(time.time() * 1000), text))
             return
         if text.lower().startswith("/review"):
-            self.say(review_text(root=self.root, alerts_root=self.alerts_root))
+            from bots.tradegenome_sentinel.decisions import real_results
+            today = datetime.now(UTC) + core.IST
+            real = ["📊 Your real trades (journal), this week by setup:",
+                    *real_results.review_lines("week", core.period_of(today, "week"), self.ticket)[1:],
+                    "More: /setups month · /setups all both · /setups help"]
+            self.say(review_text(root=self.root, alerts_root=self.alerts_root) + "\n\n" + "\n".join(real))
+            return
+        if text.lower().startswith("/setups"):
+            from bots.tradegenome_sentinel.decisions import real_results
+            self.say(real_results.text(text, ticket=self.ticket))
+            return
+        if text.lower().startswith("/tag") and self.tagger:
+            self.say(self.tagger.ask_untagged())
             return
         if not replied:
             self.say(HELP, msg["message_id"])
@@ -182,6 +198,8 @@ class Listener:
             self.protector.press(cb)
         elif cb and self.closer and self.closer.owns(str(cb.get("data"))):
             self.closer.press(cb)
+        elif cb and self.tagger and self.tagger.owns(str(cb.get("data"))):
+            self.tagger.press(cb)
         elif cb and str(cb.get("data")).startswith("now|"):
             self.refresh(cb)
         elif cb:
@@ -205,7 +223,9 @@ class Listener:
             r = r or core.review(self.root, self.alerts_root)
             row = next((x for x in r["periods"][kind] if x["period"] == p), None)
             if row:
-                self.say(core.summary_text(f"{title}: {p}", row))  # a failure raises before the mark: retried next loop
+                from bots.tradegenome_sentinel.decisions import real_results
+                real = real_results.review_lines(kind, p, self.ticket)  # your real trades of the same period, from the journal (doc 66)
+                self.say(core.summary_text(f"{title}: {p}", row) + "\n\n" + "\n".join(real))  # a failure raises: retried
             sent[kind] = p
 
 
@@ -220,7 +240,9 @@ def main() -> int:
     from bots.tradegenome_sentinel.account import live as account_live
     from bots.tradegenome_sentinel.protect.close import Closer
     from bots.tradegenome_sentinel.protect.flow import Protector
-    me = Listener(token, chat, notify._api, protector=Protector(notify._api, token, chat), closer=Closer(notify._api, token, chat))
+    from bots.tradegenome_sentinel.decisions.setup_tag import Tagger
+    me = Listener(token, chat, notify._api, protector=Protector(notify._api, token, chat), closer=Closer(notify._api, token, chat),
+                  tagger=Tagger(notify._api, token, chat))
     try:  # the "/" menu in Telegram
         notify._api(token, "setMyCommands", {"commands": json.dumps(COMMANDS)})
     except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
@@ -239,12 +261,18 @@ def main() -> int:
                 me.due_reviews(st, datetime.now(UTC))
             except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
                 log("review not sent, will retry:", type(e).__name__)
+            views, stale = {}, "not read"
             try:
                 views, stale = account_live.lot_views()
                 if not stale:
                     me.protector.tick(views)
             except Exception as e:  # noqa: BLE001 - Place SL must never stop the listener
                 log("place SL check failed:", type(e).__name__, str(e)[:200])
+            try:
+                if not stale:
+                    me.tagger.tick(views)
+            except Exception as e:  # noqa: BLE001 - the setup question must never stop the listener
+                log("setup question failed:", type(e).__name__, str(e)[:200])
             core.ROOT.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(st), encoding="utf-8")
         except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:  # the URL holds the token: type only

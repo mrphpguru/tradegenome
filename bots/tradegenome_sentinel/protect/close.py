@@ -17,6 +17,7 @@ import secrets
 from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 from pathlib import Path
 
+from bots.tradegenome_sentinel.account import wallets
 from bots.tradegenome_sentinel.alerts import store
 from bots.tradegenome_sentinel.protect import core
 
@@ -63,7 +64,7 @@ def rule_target(market: str, side: str, alerts_root: Path = store.ROOT) -> str |
     """The fixed target of an open rule trade on this side (EMA5, EMA buy without trail, FVG), from the alerts state."""
     m = store.MARKETS.get(market)
     st = (store.load_state(m, alerts_root) or {}) if m else {}
-    for eng in ("ema5", "emabuy"):
+    for eng in ("ema5", "emabuy", "trend200"):
         for tr in reversed((st.get(eng) or {}).get("trades") or []):
             if tr.get("status") == "open" and tr.get("side") == side and tr.get("target") and not tr.get("trail"):
                 return str(tr["target"])
@@ -80,15 +81,17 @@ def buttons(views: dict, st: dict | None = None) -> list[list[dict]]:
         return []
     out = []
     for key, m in store.MARKETS.items():
-        if (views.get(m.pair) or {}).get("lots"):
-            out.append([{"text": f"✖ Close {m.label}", "callback_data": f"cx|{key}"},
-                        {"text": "🛡 SL", "callback_data": f"cs|{key}"},
-                        {"text": "🎯 Target", "callback_data": f"cg|{key}"}])
+        for w in wallets.WALLETS:  # one row per position: a market can hold one per wallet (65_TWO_WALLETS.md)
+            if (views.get(wallets.book(m.pair, w)) or {}).get("lots"):
+                out.append([{"text": f"✖ Close {m.label} {wallets.tag(w)}", "callback_data": f"cx|{key}|{w}"},
+                            {"text": "🛡 SL", "callback_data": f"cs|{key}|{w}"},
+                            {"text": "🎯 Target", "callback_data": f"cg|{key}|{w}"}])
     return out
 
 
-def _position(rows: list[dict], pair: str) -> dict | None:
-    return next((r for r in rows if r.get("pair") == pair and core._d(r.get("active_pos"))), None)
+def _position(rows: list[dict], pair: str, wallet: str | None = None) -> dict | None:
+    """The open position of `pair` in `wallet`; without a wallet only when exactly one is open (wallets.find)."""
+    return wallets.find(rows, pair, wallet)
 
 
 def _sl(row: dict) -> Decimal | None:
@@ -370,8 +373,8 @@ class Closer:
             trail_live.request("stop", self.trail_requests, id=parts[1])
             self.say("⏹ Stopping the trail. The SL on CoinDCX stays where it is.")
             return
-        if parts[0] in ("cx", "cs", "cg") and len(parts) == 2:
-            return self.start(parts[1], {"cx": "close", "cs": "sl", "cg": "tp"}[parts[0]])
+        if parts[0] in ("cx", "cs", "cg") and len(parts) in (2, 3):  # a button from before 09-11-2026 has no wallet: INR
+            return self.start(parts[1], {"cx": "close", "cs": "sl", "cg": "tp"}[parts[0]], parts[2] if len(parts) == 3 else wallets.DEFAULT)
         st = core.load(self.path)
         c = st["closes"].get(parts[1]) if len(parts) > 1 else None
         if not c or c["state"] not in ("pin", "choose"):
@@ -425,7 +428,7 @@ class Closer:
 
     # ---- the steps -----------------------------------------------------------------------------------------------------
 
-    def start(self, market: str, kind: str = "close") -> None:
+    def start(self, market: str, kind: str = "close", wallet: str = wallets.DEFAULT) -> None:
         st = core.load(self.path)
         m = store.MARKETS.get(market)
         if m is None:
@@ -436,11 +439,14 @@ class Closer:
             return self.say("No PIN is set on the home machine. Use the CoinDCX app.")
         reads = self.reads or _reads()
         try:
-            row, prices = _position(reads["positions"](m.pair), m.pair), reads["prices"]()
+            wallet = str(wallet).upper()
+            if wallet not in wallets.WALLETS:
+                return
+            row, prices = _position(reads["positions"](m.pair), m.pair, wallet), reads["prices"]()
         except Exception as e:  # noqa: BLE001
             return self.say(f"CoinDCX could not be read ({type(e).__name__}). Nothing done. Use the CoinDCX app.")
         if row is None:
-            return self.say(f"No open {m.label} position on CoinDCX.")
+            return self.say(f"No open {m.label} position in the {wallet} wallet on CoinDCX.")
         size = core._d(row["active_pos"])
         now = self.now_ms()
         for old in st["closes"].values():  # one waiting offer at a time: a new one replaces an older one
@@ -448,7 +454,8 @@ class Closer:
                 old["state"], old["why"] = "replaced", "a newer one was started"
         cid = "c" + secrets.token_hex(4)
         sl = _sl(row)
-        c = {"id": cid, "kind": kind, "market": market, "pair": m.pair, "label": m.label, "side": "long" if size > 0 else "short",
+        c = {"id": cid, "kind": kind, "market": market, "pair": m.pair, "wallet": wallet, "label": f"{m.label} {wallets.tag(wallet)}",
+             "side": "long" if size > 0 else "short",
              "qty": str(abs(size)), "entry": str(row.get("avg_price")), "last": str((prices.get(m.pair) or {}).get("last") or ""),
              "sl": str(sl) if sl is not None else None, "at_ms": now, "expires_ms": now + EXPIRE_MS,
              "state": "pin" if kind == "close" else "choose", "mode": st["close_mode"]}
@@ -584,7 +591,7 @@ class Closer:
             return "this was already handled", None
         if self.now_ms() > c["expires_ms"]:
             return "the 2 minutes to approve it are over", None
-        row = _position(rows, c["pair"])
+        row = _position(rows, c["pair"], c.get("wallet") or wallets.DEFAULT)
         if row is None:
             return "the position is already closed", None
         size = core._d(row["active_pos"])
@@ -640,7 +647,8 @@ class Closer:
             tp_order = None
             if c["kind"] == "tp" and c.get("action") in ("remove", "trail"):
                 from bots.tradegenome_sentinel.protect import orders as order_kinds
-                tp_order = next((o for o in reads["orders"]() if o.get("pair") == c["pair"] and o.get("status") == "untriggered"
+                tp_order = next((o for o in wallets.orders_of(reads["orders"](), c["pair"], c.get("wallet") or wallets.DEFAULT)
+                                 if o.get("status") == "untriggered"
                                  and o.get("order_type") in order_kinds.TP_TYPES), None)
         except Exception as e:  # noqa: BLE001 - any failed read means nothing is sent
             return self._finish(st, c, "refused", f"CoinDCX could not be read ({type(e).__name__})")
@@ -654,7 +662,8 @@ class Closer:
         if c.get("trail") and c["kind"] == "sl":
             from bots.tradegenome_sentinel.trail import live as trail_live
             tid = trail_live.new_id()
-            trail_live.request("arm", self.trail_requests, id=tid, market=c["market"], pair=c["pair"], label=c["label"],
+            trail_live.request("arm", self.trail_requests, id=tid, market=c["market"], pair=c["pair"], wallet=c.get("wallet") or wallets.DEFAULT,
+                               label=c["label"],
                                side=c["side"], qty=c["qty"], entry=c["entry"], sl=str(core._d(c["sl"])), style=c["trail"],
                                rule_key=c.get("rule_key"), position=position_id)
             self._audit("trail armed", c, position=position_id, trail=c["trail"], trail_id=tid)
@@ -675,7 +684,7 @@ class Closer:
             return self._finish(st, c, "failed", str(e)[:200])
         self._audit("sent", c, position=position_id, reply=str(reply)[:500])
         try:
-            left = _position(reads["positions"](c["pair"]), c["pair"])
+            left = _position(reads["positions"](c["pair"]), c["pair"], c.get("wallet") or wallets.DEFAULT)
             if c["kind"] == "close":
                 seen = "closed" if left is None else f"still {abs(core._d(left['active_pos']))} open"
             else:
@@ -698,7 +707,7 @@ class Closer:
                 self._audit("order failed", c, error=str(e)[:300])
                 return self._finish(st, c, "failed", f"the backstop target could not be set ({str(e)[:150]}), so nothing was armed")
             try:
-                left = _position(reads["positions"](c["pair"]), c["pair"])
+                left = _position(reads["positions"](c["pair"]), c["pair"], c.get("wallet") or wallets.DEFAULT)
                 seen = "closed" if left is None else str(_tp(left) or "none")
             except Exception:  # noqa: BLE001
                 seen = None
@@ -718,7 +727,7 @@ class Closer:
             return self._finish(st, c, "failed", str(e)[:200])
         self._audit("sent", c, position=position_id, reply=str(reply)[:500])
         try:
-            left = _position(reads["positions"](c["pair"]), c["pair"])
+            left = _position(reads["positions"](c["pair"]), c["pair"], c.get("wallet") or wallets.DEFAULT)
             seen = "closed" if left is None else str(_tp(left) or "none")
         except Exception:  # noqa: BLE001
             seen = None
@@ -734,7 +743,8 @@ class Closer:
         start_r = float(abs(tp - entry) / abs(entry - sl))
         tid = trail_live.new_id()
         book = {"at": c["at"], "frac": str(BOOK), "backstop": c["backstop"]} if c["action"] == "book" else None
-        trail_live.request("arm", self.trail_requests, id=tid, market=c["market"], pair=c["pair"], label=c["label"],
+        trail_live.request("arm", self.trail_requests, id=tid, market=c["market"], pair=c["pair"], wallet=c.get("wallet") or wallets.DEFAULT,
+                               label=c["label"],
                            side=c["side"], qty=c["qty"], entry=c["entry"], sl=str(sl), style=c.get("trail") or "candle",
                            rule_key=None, position=position_id, start_r=round(start_r, 4), start_at=c["at"], book=book)
         self._audit("trail armed at target", c, position=position_id, trail_id=tid, start_r=round(start_r, 4))

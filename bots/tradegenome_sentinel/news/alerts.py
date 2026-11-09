@@ -272,16 +272,17 @@ def _reopen(now_ms: int, positions: dict, prices: dict, sent: set, url: str) -> 
 
 def positions_from_lots(views: dict, pairs: dict[str, str]) -> dict[str, list[Position]]:
     """market → open lots, with the SL from the lot's stop order, the page's typed level, or the position's own SL."""
+    from bots.tradegenome_sentinel.account import wallets
     out: dict[str, list[Position]] = {}
     for market, pair in pairs.items():
-        v = views.get(pair) or {}
-        pos_sl = (v.get("position_tpsl") or [None, None])[0]
-        for lot in v.get("lots") or []:
-            stop = (lot.get("sl") or {}).get("level") or (lot.get("manual") or {}).get("stop") or pos_sl
-            try:
-                stop_f = float(stop) if stop not in (None, "") else None
-            except (TypeError, ValueError):
-                stop_f = None
-            out.setdefault(market, []).append(Position(market, str(lot.get("key")), str(lot.get("side")), str(lot.get("qty")),
-                                                       float(lot.get("entry")), stop_f))
+        for v in (views.get(b) or {} for b in wallets.books(pair)):  # every wallet's position (65_TWO_WALLETS.md)
+            pos_sl = (v.get("position_tpsl") or [None, None])[0]
+            for lot in v.get("lots") or []:
+                stop = (lot.get("sl") or {}).get("level") or (lot.get("manual") or {}).get("stop") or pos_sl
+                try:
+                    stop_f = float(stop) if stop not in (None, "") else None
+                except (TypeError, ValueError):
+                    stop_f = None
+                out.setdefault(market, []).append(Position(market, str(lot.get("key")), str(lot.get("side")), str(lot.get("qty")),
+                                                           float(lot.get("entry")), stop_f))
     return out

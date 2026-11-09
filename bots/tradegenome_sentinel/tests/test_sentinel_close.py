@@ -97,8 +97,8 @@ def test_buttons_only_while_close_is_on(tmp_path):
     assert buttons(VIEWS, core.load(cl.path)) == []
     st = core.load(cl.path)
     st["close_mode"] = "dry"
-    assert buttons(VIEWS, st) == [[{"text": "✖ Close GOLD", "callback_data": "cx|xau"}, {"text": "🛡 SL", "callback_data": "cs|xau"},
-                                   {"text": "🎯 Target", "callback_data": "cg|xau"}]]
+    assert buttons(VIEWS, st) == [[{"text": "✖ Close GOLD ₹ INR", "callback_data": "cx|xau|INR"}, {"text": "🛡 SL", "callback_data": "cs|xau|INR"},
+                                   {"text": "🎯 Target", "callback_data": "cg|xau|INR"}]]
     assert buttons({}, st) == []
     st["locked"] = True
     assert buttons(VIEWS, st) == []
@@ -139,7 +139,7 @@ def test_offer_shows_the_fresh_position_and_pnl(tmp_path):
     cl, calls, sent, _ = world(tmp_path, "dry")
     tap(cl, "cx|xau")
     text = said(calls)[-1]
-    assert "DRY RUN" in text and "CLOSE LONG GOLD 0.4 at market" in text and "+10.33 pts ≈ +4.13 USDT" in text
+    assert "DRY RUN" in text and "CLOSE LONG GOLD ₹ INR 0.4 at market" in text and "+10.33 pts ≈ +4.13 USDT" in text
     assert not sent
 
 
@@ -152,7 +152,7 @@ def test_dry_run_checks_everything_and_sends_nothing(tmp_path):
 def test_live_closes_once_and_reads_it_back(tmp_path):
     cl, calls, sent, _ = world(tmp_path, "live", after=[])
     cid = start_and_pin(cl)
-    assert sent == ["pos1"] and "✅ Closed LONG GOLD 0.4" in said(calls)[-1]
+    assert sent == ["pos1"] and "✅ Closed LONG GOLD ₹ INR 0.4" in said(calls)[-1]
     for d in PIN:  # the same PIN again sends nothing
         tap(cl, f"cxp|{cid}|{d}")
     assert sent == ["pos1"]

@@ -18,7 +18,8 @@ LOTS_STALE_MS = 90_000  # the account-sync job writes the lots every 15 s; older
 
 
 def lot_views(path=None, now_ms=None) -> tuple[dict, str | None]:
-    """pair → the lots view the account-sync job wrote (38_COINDCX_LOTS.md), or ({}, why)."""
+    """book → the lots view the account-sync job wrote (38_COINDCX_LOTS.md), or ({}, why). A book is the pair for the
+    INR wallet and pair@WALLET for any other (account/wallets.py, 65_TWO_WALLETS.md)."""
     import json
     from bots.tradegenome_sentinel.account.lots import LOT_LEVELS, LOTS_VIEW
     try:
@@ -36,7 +37,7 @@ def lot_views(path=None, now_ms=None) -> tuple[dict, str | None]:
             elif path is None:
                 r["manual"] = None
     age = (now_ms or int(time.time() * 1000)) - int(d.get("updated_ms") or 0)
-    views = {v.get("pair"): v for v in (d.get("markets") or {}).values() if v.get("pair")}
+    views = {v.get("book") or v.get("pair"): v for v in (d.get("markets") or {}).values() if v.get("pair")}
     return views, (f"lots last updated {age // 1000} s ago: is the account-sync job running?" if age > LOTS_STALE_MS else None)
 
 

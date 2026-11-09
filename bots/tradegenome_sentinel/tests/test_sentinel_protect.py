@@ -136,7 +136,7 @@ def test_the_phone_can_turn_off_but_never_on(tmp_path):
 def test_dry_run_checks_everything_and_sends_nothing(tmp_path):
     pr, views, calls, placed = world(tmp_path)
     pr.tick(views)
-    assert "LONG GOLD filled" in said(calls)[0] and "SL by the rule: 4060.00" in said(calls)[0] and "DRY RUN" in said(calls)[0]
+    assert "LONG GOLD ₹ INR filled" in said(calls)[0] and "SL by the rule: 4060.00" in said(calls)[0] and "DRY RUN" in said(calls)[0]
     pr.tick(views)  # a lot is offered once
     assert len(said(calls)) == 1
     pid = next(iter(core.load(pr.path)["proposals"]))

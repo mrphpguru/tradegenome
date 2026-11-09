@@ -66,6 +66,14 @@ final class EloquentStrategyExecutionRepository implements StrategyExecutionRepo
             ->when(!empty($filters['market']), function (Builder $q) use ($filters) {
                 $q->where('market', $filters['market']);
             })
+            ->when(!empty($filters['setup']), function (Builder $q) use ($filters) {  // 66_TRADE_SETUP_TAG.md
+                $filters['setup'] === 'untagged'
+                    ? $q->whereNull('sentinel_setup')->where('imported_from', 'coindcx_futures')
+                    : $q->where('sentinel_setup', $filters['setup']);
+            })
+            ->when(!empty($filters['wallet']), function (Builder $q) use ($filters) {
+                $q->where('funding_wallet', $filters['wallet']);
+            })
             ->orderByDesc('planned_at')
             ->paginate($perPage);
     }

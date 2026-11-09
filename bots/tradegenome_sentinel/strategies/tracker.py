@@ -24,10 +24,10 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from bots.tradegenome_sentinel.alerts import ema5, emabuy, ngfvg
+from bots.tradegenome_sentinel.alerts import ema5, emabuy, ngfvg, trend200
 
-ENGINES = {"ema5": ema5, "emabuy": emabuy, "ngfvg": ngfvg}  # registry "engine" → the live engine module (settings_of, past)
-WARMUP_DAYS = {"ema5": 0, "emabuy": 7, "ngfvg": ngfvg.WINDOW_DAYS}  # extra recorded days read before the paper period (EMA 34 on 15M settles slowly)
+ENGINES = {"ema5": ema5, "emabuy": emabuy, "ngfvg": ngfvg, "trend200": trend200}  # registry "engine" → the live engine module (settings_of, past)
+WARMUP_DAYS = {"ema5": 0, "emabuy": 7, "ngfvg": ngfvg.WINDOW_DAYS, "trend200": trend200.WINDOW_DAYS}  # extra recorded days read before the paper period (EMA 34 / 200 on 15M settle slowly)
 
 ROOT = Path(__file__).resolve().parent
 REGISTRY = ROOT / "registry.json"
@@ -73,6 +73,7 @@ def setups(past_out: dict, after_ms: int = 0) -> list[dict]:
         risk = (abs(Decimal(x["stop"]) - Decimal(x["entry"])) if x.get("stop") and x.get("entry") else None)
         out.append({k: x.get(k) for k in ("side", "entry_ms", "exit_ms", "entry", "stop", "target", "exit", "status",
                                           "net_pts", "net_usd", "skipped", "gap_ms", "ret_ms", "conf_ms", "exit_kind", "ratio")}
+                   | {k: x[k] for k in ("r", "level", "why", "strength", "best_r") if k in x}  # EMA200 trendline F1 facts
                    | {"risk_pts": None if risk is None else str(risk)})
     return out
 
@@ -132,6 +133,8 @@ def build_baseline(sid: str, market: str) -> Path:
     st = find(sid)
     if st and st["engine"] == "ngfvg" and market in ngfvg.MARKETS:
         return _build_ngfvg_baseline(st, market)
+    if st and st["engine"] == "trend200" and market == "xau":
+        return _build_trend200_baseline(st, market)
     if not st or st["engine"] not in ENGINES or market != "xau":
         raise SystemExit(f"no baseline builder for {sid} on {market}")
     eng = ENGINES[st["engine"]]
@@ -186,6 +189,39 @@ def _build_ngfvg_baseline(st: dict, market: str) -> Path:
            "data": {"file": f"sentinel_raw_candles {eng.pair}", "sha256": stamp, "from_ms": start, "to_ms": end_ms},
            "stats": stats(tk, (end_ms - start) / (7 * 86_400_000), *unit), "periods": per, "by_month": split(tk, month, *unit), "by_session": split(tk, session, *unit),
            "trades": [{k: t[k] for k in ("side", "entry_ms", "exit_ms", "status", "net_pts", "net_usd", "risk_pts", "entry", "stop", "target", "exit", "exit_kind", "conf_ms")} for t in tk]}
+    p = ROOT / st["markets"][market]["baseline"]
+    p.write_text(json.dumps(out, indent=1), encoding="utf-8")
+    return p
+
+
+TREND200_PERIODS = {"Jan – Jul 2026": ("2026-01-09", "2026-08-01"), "Aug – 8 Nov 2026": ("2026-08-01", "2026-11-09")}
+TREND200_TO = "2026-11-09"  # the research data ended 8 Nov 23:59 UTC; paper (forward) starts here
+
+
+def _build_trend200_baseline(st: dict, market: str) -> Path:
+    """EMA200 trendline F1: the live engine over gold's archived minutes in the database, to the end of the research data."""
+    ms = lambda d: int(datetime.fromisoformat(d).replace(tzinfo=UTC).timestamp() * 1000)  # noqa: E731
+    end_ms = ms(TREND200_TO)
+    minutes = trend200.history_minutes(0, end_ms)
+    start = min(minutes)
+    rows_all = setups(trend200.past(minutes))
+    tk = taken(rows_all)
+    unit = (trend200.LOTS, trend200.PTS_DP)
+    per = {}
+    for name, (a, b) in TREND200_PERIODS.items():
+        lo, hi = max(ms(a), start), ms(b)
+        per[name] = stats([t for t in tk if lo <= t["entry_ms"] < hi], (hi - lo) / (7 * 86_400_000), *unit) | {"from_ms": lo, "to_ms": hi}
+    stamp = hashlib.sha256(json.dumps([[t, *map(str, v)] for t, v in sorted(minutes.items())]).encode()).hexdigest()[:16]
+    keep = ("side", "entry_ms", "exit_ms", "status", "net_pts", "net_usd", "risk_pts", "entry", "stop", "target", "exit", "exit_kind", "conf_ms")
+    out = {"format": "tg-sentinel-baseline/1", "strategy": st["id"], "version": st["version"], "market": market,
+           "settings": trend200.settings_of(), "engine": "alerts/trend200.py past (the live engine's code)",
+           "built_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+           "data": {"file": f"sentinel_raw_candles {trend200.PAIR}", "sha256": stamp, "from_ms": start, "to_ms": end_ms},
+           "stats": stats(tk, (end_ms - start) / (7 * 86_400_000), *unit) | {"net_r": round(sum(float(t["r"]) for t in tk), 2)},
+           "periods": per, "by_month": split(tk, month, *unit), "by_session": split(tk, session, *unit),
+           "trades": [{k: t[k] for k in keep} | {"r": t["r"], "level": t["level"]} for t in tk],
+           "no_trade": {"weak": sum(x["why"] == "weak" for x in rows_all), "stop": sum(x["why"] == "stop" for x in rows_all),
+                        "busy": sum(bool(x["skipped"]) for x in rows_all)}}
     p = ROOT / st["markets"][market]["baseline"]
     p.write_text(json.dumps(out, indent=1), encoding="utf-8")
     return p
@@ -341,7 +377,7 @@ def detail(sid: str, market: str, now: datetime, live_dir: Path | None, live_all
     base = baseline(st, market)
     out["baseline"] = None if base is None else {k: base[k] for k in ("version", "settings", "engine", "built_utc", "data", "stats",
                                                                       "periods", "by_month", "by_session")}
-    if base is not None and st["engine"] == "ngfvg":
+    if base is not None and st["engine"] in ("ngfvg", "trend200"):
         out["backtest_trades"] = base["trades"]
     if base is None or live_dir is None or st["engine"] not in ENGINES:
         out["paper"] = None

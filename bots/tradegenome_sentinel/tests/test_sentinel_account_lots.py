@@ -157,3 +157,13 @@ def test_the_page_and_server_wire_the_lots():
     for hook in ("lotRows(p, n)", '"/api/lots/levels"', "lotOf.set(o.id, l.name)", 'class="lotedit"'):
         assert hook in app, hook
     assert '"/api/lots/levels"' in server and "save_levels" in server
+
+
+def test_a_sentinel_trail_quiets_the_whole_position_warnings():
+    ls, *_ = build([o("a", "buy", "100", "3.572"), o("b", "buy", "200", "3.610", ms=1)])
+    oo = [order("s1", "sell", "stop_market", 100, 3.55), order("odd", "sell", "limit_order", 150, 3.7)]
+    links = lots.link(ls, oo, NG, {})
+    v = lots.view(ls, oo, NG, links, D(300), T0 + 10 * 60_000, ("3.4", "3.9"), managed=True)
+    assert {w["key"].split("|")[0] for w in v["warnings"]} == {"unlinked"}
+    v = lots.view(ls, oo, NG, links, D(300), T0 + 10 * 60_000, (None, None), managed=True)
+    assert {w["key"].split("|")[0] for w in v["warnings"]} == {"nosl", "unlinked"}  # no position SL: still told

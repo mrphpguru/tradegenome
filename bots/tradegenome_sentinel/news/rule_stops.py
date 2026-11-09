@@ -12,11 +12,11 @@ import time
 from datetime import UTC, datetime
 from decimal import Decimal
 
-from bots.tradegenome_sentinel.alerts import ema5, emabuy, ngfvg, store
+from bots.tradegenome_sentinel.alerts import ema5, emabuy, ngfvg, store, trend200
 from bots.tradegenome_sentinel.news import candles, impact
 
 SINCE = datetime(2026, 1, 9, tzinfo=UTC)  # the start of the gold archive used for the news history
-PLAN = {"xau": ("ema5", "emabuy"), "natgas": ("ngfvg",), "cl": ("ngfvg",)}
+PLAN = {"xau": ("ema5", "emabuy", "trend200"), "natgas": ("ngfvg",), "cl": ("ngfvg",)}
 
 
 def _minutes(market: str, now_ms: int) -> dict:
@@ -56,6 +56,8 @@ def compute(now_ms: int | None = None) -> dict:
                 rows = ema5.past(m, ema5.settings_of(saved.get("ema5")), days)["setups"]
             elif name == "emabuy":
                 rows = emabuy.past(m, emabuy.settings_of(saved.get("emabuy")), days)["setups"]
+            elif name == "trend200":
+                rows = trend200.past(m)["setups"]
             else:
                 rows = ngfvg.for_market(market).past(m)["setups"]
             d = _distances(rows)

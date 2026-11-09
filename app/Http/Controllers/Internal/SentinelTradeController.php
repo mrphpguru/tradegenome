@@ -2,12 +2,19 @@
 
 namespace App\Http\Controllers\Internal;
 
+use App\Domain\Analytics\DTOs\Period;
+use App\Domain\Analytics\DTOs\Scope;
+use App\Domain\Analytics\Enums\PeriodGranularity;
+use App\Domain\Analytics\Reports\SetupOutcomesReport;
+use App\Domain\Analytics\Services\AnalyticsService;
 use App\Domain\Execution\DTOs\BrokerFillData;
 use App\Domain\Execution\DTOs\BrokerTradeData;
 use App\Domain\Execution\Enums\Direction;
 use App\Domain\Execution\Enums\ExecutionEnvironment;
 use App\Domain\Execution\Enums\ExecutionStatus;
+use App\Domain\Execution\Enums\FundingWallet;
 use App\Domain\Execution\Enums\LegKind;
+use App\Domain\Execution\Enums\SentinelSetup;
 use App\Domain\Execution\Models\StrategyExecution;
 use App\Domain\Execution\Services\BrokerTradeSyncService;
 use App\Domain\Execution\Services\TradeTicketService;
@@ -16,6 +23,7 @@ use App\Domain\Journal\DTOs\JournalEntryData;
 use App\Domain\Journal\Services\JournalEntryService;
 use App\Domain\Strategy\Models\StrategyVersion;
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -34,7 +42,67 @@ final class SentinelTradeController extends Controller
         private readonly TradeTicketService $ticket,
         private readonly BrokerTradeSyncService $sync,
         private readonly JournalEntryService $journal,
+        private readonly AnalyticsService $analytics,
     ) {}
+
+    /**
+     * Real closed CoinDCX trades split by setup / wallet / setup_wallet / symbol (66_TRADE_SETUP_TAG.md), for Sentinel's
+     * Telegram reviews and questions. `from` / `to` are dates in the account's timezone (to inclusive); default: the last
+     * 30 days. Read-only, through the analytics facade.
+     */
+    public function setupOutcomes(Request $request): JsonResponse
+    {
+        $userId = $this->authorizeKey($request);
+        $v = $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
+            'by' => ['nullable', Rule::in(SetupOutcomesReport::DIMENSIONS)],
+            'setup' => ['nullable', Rule::in([...array_column(SentinelSetup::cases(), 'value'), SetupOutcomesReport::UNTAGGED])],
+            'wallet' => ['nullable', Rule::enum(FundingWallet::class)],
+            'symbol' => ['nullable', 'string', 'max:32'],
+        ]);
+        $tz = (string) (User::query()->whereKey($userId)->value('timezone') ?: 'Asia/Kolkata');
+        $to = isset($v['to']) ? CarbonImmutable::parse($v['to'], $tz)->addDay()->startOfDay() : CarbonImmutable::now($tz)->addDay()->startOfDay();
+        $from = isset($v['from']) ? CarbonImmutable::parse($v['from'], $tz)->startOfDay() : $to->subDays(30);
+        abort_unless($from->lt($to), 422, 'from must be before to.');
+        $label = $from->toDateString().' to '.$to->subDay()->toDateString();
+        $result = $this->analytics->setupOutcomes(new Period($from, $to, PeriodGranularity::Custom, $label),
+            new Scope($userId, symbol: isset($v['symbol']) ? strtoupper($v['symbol']) : null),
+            $v['by'] ?? 'setup', $v['setup'] ?? null, $v['wallet'] ?? null, BrokerTradeSyncService::SOURCE_COINDCX);
+
+        return response()->json($result->toArray());
+    }
+
+    /** Tags one synced broker trade by its key (an older trade, tagged later from Telegram). */
+    public function tag(Request $request): JsonResponse
+    {
+        $userId = $this->authorizeKey($request);
+        $v = $request->validate([
+            'key' => ['required', 'string', 'max:64'],
+            'setup' => ['required', Rule::enum(SentinelSetup::class)],
+            'setup_key' => ['nullable', 'string', 'max:64'],
+        ]);
+        $e = $this->sync->tagTrade($userId, $v['key'], SentinelSetup::from($v['setup']), $v['setup_key'] ?? null);
+        abort_if($e === null, 404, 'No trade with that key in the journal yet.');
+
+        return response()->json(['trade' => ['id' => $e->id, 'setup' => $e->sentinel_setup, 'status' => $e->status->value]]);
+    }
+
+    /** Recent CoinDCX trades with no setup tag yet, newest first (so the trader can tag them from Telegram). */
+    public function untagged(Request $request): JsonResponse
+    {
+        $userId = $this->authorizeKey($request);
+        $days = max(1, min(90, (int) $request->query('days', 14)));
+        $rows = StrategyExecution::query()->where('user_id', $userId)->where('imported_from', BrokerTradeSyncService::SOURCE_COINDCX)
+            ->whereNull('sentinel_setup')->where('status', '!=', ExecutionStatus::Voided->value)
+            ->where('opened_at', '>=', CarbonImmutable::now()->subDays($days))->orderByDesc('opened_at')->limit(20)->get();
+
+        return response()->json(['trades' => $rows->map(fn (StrategyExecution $e) => [
+            'id' => $e->id, 'key' => $e->dedup_key, 'symbol' => $e->symbol, 'direction' => $e->direction->value,
+            'wallet' => $e->funding_wallet, 'status' => $e->status->value, 'quantity' => $e->planned_quantity,
+            'entry' => $e->planned_entry, 'realized_pnl' => $e->realized_pnl, 'opened_at' => $e->opened_at?->toIso8601String(),
+        ])->values()]);
+    }
 
     public function strategies(Request $request): JsonResponse
     {
@@ -154,6 +222,9 @@ final class SentinelTradeController extends Controller
             'fills.*.price' => ['required', 'numeric', 'gt:0'],
             'fills.*.fee' => ['required', 'numeric', 'gte:0'],
             'fills.*.executed_at' => ['required', 'date'],
+            'wallet' => ['nullable', Rule::enum(FundingWallet::class)],
+            'setup' => ['nullable', Rule::enum(SentinelSetup::class)],
+            'setup_key' => ['nullable', 'string', 'max:64'],
         ]);
         abort_unless(StrategyVersion::query()->whereKey((int) $v['strategy_version_id'])
             ->whereHas('strategy', fn ($q) => $q->where('user_id', $userId))->exists(), 422, 'Unknown strategy for the journal account.');
@@ -164,6 +235,9 @@ final class SentinelTradeController extends Controller
                 fills: array_map(fn (array $f) => new BrokerFillData(orderId: $f['order_id'], kind: LegKind::from($f['kind']),
                     quantity: (string) $f['quantity'], price: (string) $f['price'], fee: (string) $f['fee'],
                     executedAt: $this->instant($f['executed_at'])), array_values($v['fills'])),
+                wallet: isset($v['wallet']) ? FundingWallet::from($v['wallet']) : null,
+                setup: isset($v['setup']) ? SentinelSetup::from($v['setup']) : null,
+                setupKey: $v['setup_key'] ?? null,
             ));
         } catch (InvalidArgumentException $ex) {
             return response()->json(['message' => $ex->getMessage()], 422);

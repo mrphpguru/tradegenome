@@ -3,7 +3,9 @@
 namespace App\Domain\Execution\DTOs;
 
 use App\Domain\Execution\Enums\Direction;
+use App\Domain\Execution\Enums\FundingWallet;
 use App\Domain\Execution\Enums\LegKind;
+use App\Domain\Execution\Enums\SentinelSetup;
 use InvalidArgumentException;
 
 /**
@@ -22,6 +24,9 @@ final class BrokerTradeData
         public readonly array $fills,
         public readonly ?string $stop = null,
         public readonly ?string $target = null,
+        public readonly ?FundingWallet $wallet = null,
+        public readonly ?SentinelSetup $setup = null,
+        public readonly ?string $setupKey = null,
     ) {
         if ($fills === [] || $fills[0]->kind !== LegKind::Entry) {
             throw new InvalidArgumentException('A broker trade starts with its entry fill.');

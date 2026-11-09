@@ -223,6 +223,7 @@
                     <x-direction-badge :direction="$execution->direction" />
                     <span class="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">{{ strtoupper($execution->market->value) }}</span>
                     <x-execution-status-badge :status="$execution->status" />
+                    <x-trade-source-badges :execution="$execution" />
                     <span @class([
                         'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1',
                         'bg-amber-50 text-amber-700 ring-amber-100' => $isPaper,

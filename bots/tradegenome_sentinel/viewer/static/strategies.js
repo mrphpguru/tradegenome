@@ -89,6 +89,7 @@ async function detail(id, market) {
   if (b && p) html += monthCard(b, p) + sessionCard(b, p, d.market_status, market);
   if (p) html += tradesCard(p, market, s.engine);
   if (s.engine === "ngfvg" && d.backtest_trades) html += backtestTradesCard(d.backtest_trades, market);
+  if (s.engine === "trend200" && d.backtest_trades) html += trendBacktestCard(d.backtest_trades);
   if (real && real.off_rule && real.off_rule.length) html += offCard(real);
   if (b) html += `<p class="mute"><small>Backtest: ${esc(b.engine)} on ${esc(b.data.file)} (sha ${esc(b.data.sha256)}), ${day(b.data.from_ms)} → ${day(b.data.to_ms)}, built ${esc(b.built_utc)}. ` +
     `Paper: recorded live candles from ${p && p.first_ms ? day(p.first_ms) : "—"}, only trades entering after the backtest data ends. Fees ${esc(UNITS.fee)} per fill, ${esc(UNITS.size)}, both levels in one minute = the stop.</small></p>`;
@@ -173,9 +174,12 @@ function tradesCard(p, market, engine) {
   const closed = p.setups.filter((x) => !x.skipped && (x.status === "win" || x.status === "loss")).slice().reverse();
   const rows = p.setups.map((x) => {
     const res = x.status === "win" || x.status === "loss" ? `${pts(x.net_pts)}` : x.status === "void" ? '<span class="mute">void</span>'
+      : x.status === "skip" && x.why === "weak" ? `<span class="mute" title="the break close was less than 1 ATR from the 15M EMA 20">weak break${x.strength != null ? ` ${esc(x.strength)} ATR` : ""}</span>`
+      : x.status === "skip" && x.why === "stop" ? `<span class="mute" title="the stop would be under 2 points or over 3 ATR">stop out of range${x.ratio ? ` ${esc(x.ratio)} ATR` : ""}</span>`
       : x.status === "skip" ? `<span class="mute" title="stop more than the ATR limit below the entry">ATR skip${x.ratio ? ` ${esc(x.ratio)}×` : ""}</span>` : x.entry == null ? "waiting" : "open";
     const r = x.real;
-    const link = engine === "ngfvg" ? `/?mode=live&show=${new Date(x.entry_ms).toISOString().replace(".000Z", "Z")}&tf=3M&levels=${[x.entry, x.stop, x.target].filter(Boolean).join(",")}` : engine === "emabuy" ? `/?mode=live&ebpast=30&ebsel=${x.entry_ms}` : `/?mode=live&ema5past=30&e5sel=${x.entry_ms}`;
+    const link = engine === "ngfvg" ? `/?mode=live&show=${new Date(x.entry_ms).toISOString().replace(".000Z", "Z")}&tf=3M&levels=${[x.entry, x.stop, x.target].filter(Boolean).join(",")}`
+      : engine === "trend200" ? trendLink(x) : engine === "emabuy" ? `/?mode=live&ebpast=30&ebsel=${x.entry_ms}` : `/?mode=live&ema5past=30&e5sel=${x.entry_ms}`;
     const chart = (market === "xau" || engine === "ngfvg") && now - x.entry_ms < 28 * 86400e3 ? `<a href="${link}" title="Open the chart at this setup">chart ↗</a>` : '<span class="mute" title="Older than the chart\'s 30-day overlay">—</span>';
     const kind = x.skipped ? "skipped" : x.status === "void" ? "void" : x.status === "skip" ? "atrskip" : x.status === "win" ? "win" : x.status === "loss" ? "loss" : "open";
     return `<tr data-kind="${kind}" data-real="${r ? 1 : 0}"${x.entry_ms >= (p.since_ms || Infinity) ? ' style="background:#0f1f17"' : ""}>` +
@@ -188,6 +192,7 @@ function tradesCard(p, market, engine) {
     `<div class="filters"><label><input type="checkbox" data-filter="win" checked> wins</label><label><input type="checkbox" data-filter="loss" checked> losses</label>` +
     `<label><input type="checkbox" data-filter="open" checked> open</label><label><input type="checkbox" data-filter="skipped"> skipped</label><label><input type="checkbox" data-filter="void"> void</label>` +
     (engine === "emabuy" ? `<label><input type="checkbox" data-filter="atrskip" checked> ATR skips</label>` : "") +
+    (engine === "trend200" ? `<label><input type="checkbox" data-filter="atrskip" checked> no-trade breaks</label>` : "") +
     `<label><input type="checkbox" data-filter="realonly"> only the ones I took</label></div>` +
     `<div class="scroll"><table id="trades"><thead><tr><th>Entry (IST)</th><th>Side</th><th>Entry</th><th>Stop</th><th>Target</th><th>Risk</th><th>Exit</th><th>Exit at</th><th>Pts</th><th>$</th><th>Your trade</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="12" class="mute">No setup yet.</td></tr>'}</tbody></table></div>${closed.length ? totalsTable(closed) : ""}</div>`;
 }
@@ -226,6 +231,31 @@ function totalsTable(list) {
     row("Average stop pts", (s) => (s.stop == null ? "—" : s.stop.toFixed(UNITS.dp))) + row("Average time in trade", (s) => holdText(s.hold)) +
     row("Worst drawdown", (s) => `$${s.dd.toFixed(2)}`) + row("Longest losing run", (s) => s.run) + `</table>` +
     `<p class="mute"><small>After fees and slippage, without funding, at ${esc(UNITS.size)}. Drawdown and losing run are in trade order within each column.</small></p>`;
+}
+
+// EMA200 trendline F1: the live chart at the break candle with the line level, entry and stop drawn
+function trendLink(x) {
+  const at = new Date(x.conf_ms).toISOString().replace(".000Z", "Z");
+  return `/?mode=live&show=${at}&tf=15M&levels=${[x.level, x.entry, x.stop].filter((v) => v != null).join(",")}`;
+}
+
+function trendBacktestCard(list) {
+  const lots = parseFloat(UNITS.size), now = Date.now();
+  let total = 0, totalR = 0;
+  const running = list.map((x) => (total += +x.net_pts * lots));
+  const by = { stop: "SL", "1R": "SL at entry", "2R": "+1R lock", "3R": "+2R lock", trail: "trail", time: "3 days" };
+  const rows = list.map((x, i) => {
+    totalR += +x.r;
+    const chart = now - x.entry_ms < 28 * 86400e3 ? `<a href="${trendLink(x)}" title="Open the chart at the break">chart ↗</a>` : '<span class="mute" title="Older than the live chart\'s 30 days">—</span>';
+    return `<tr><td>${i + 1}</td><td>${dt(x.entry_ms)}</td><td class="side-${x.side}">${x.side === "short" ? "▼ SELL" : "▲ BUY"}</td><td>${esc(x.level)}</td>` +
+      `<td>${esc(x.entry)}</td><td>${esc(x.stop)}</td><td>${(+x.risk_pts).toFixed(UNITS.dp)}</td><td>${esc(x.exit)}</td><td>${dt(x.exit_ms)}</td><td>${esc(by[x.exit_kind] || x.exit_kind)}</td>` +
+      `<td>${(+x.r >= 0 ? "+" : "") + (+x.r).toFixed(2)}R</td><td>${pts(x.net_pts)}</td><td>${usd(x.net_usd)}</td><td>${usd(running[i])}</td><td>${chart}</td></tr>`;
+  }).reverse().join("");
+  return `<div class="card"><h2>Every backtest trade <small class="mute">(${list.length} trades, 9 Jan – 8 Nov 2026, newest first)</small></h2>` +
+    `<div class="scroll"><table><thead><tr><th>#</th><th>Entry (IST)</th><th>Side</th><th>Line</th><th>Entry</th><th>Stop</th><th>Risk</th><th>Exit</th><th>Exit at</th><th>By</th><th>R</th><th>Pts</th><th>$</th><th>Running $</th><th></th></tr></thead><tbody>${rows}</tbody>` +
+    `<tfoot><tr><th colspan="10" style="text-align:right">Total</th><th>${(totalR >= 0 ? "+" : "") + totalR.toFixed(1)}R</th><th>${pts(list.reduce((s, x) => s + +x.net_pts, 0))}</th><th>${usd(total)}</th><th></th><th></th></tr></tfoot></table></div>` +
+    totalsTable(list) +
+    `<p class="mute"><small>The live engine's own code over the archived gold minutes (the research lab gives the same 102 trades). “chart” opens the break candle with the line, entry and stop for the last 30 days; older trades are in the research lab (research_gold_trendline_2026-11-09/results/lab.html).</small></p></div>`;
 }
 
 function backtestTradesCard(list, market) {

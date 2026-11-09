@@ -45,6 +45,10 @@ Route::prefix('internal/sentinel')->group(function () {
     Route::post('/trades/{execution}/fills', [SentinelTradeController::class, 'fill'])->whereNumber('execution');
     Route::post('/trades/{execution}/note', [SentinelTradeController::class, 'note'])->whereNumber('execution');
     Route::post('/trades/sync', [SentinelTradeController::class, 'sync']);
+    // the setup behind a real trade, and real results per setup / wallet (66_TRADE_SETUP_TAG.md)
+    Route::post('/trades/tag', [SentinelTradeController::class, 'tag']);
+    Route::get('/trades/untagged', [SentinelTradeController::class, 'untagged']);
+    Route::get('/analytics/setups', [SentinelTradeController::class, 'setupOutcomes']);
 });
 
 // Fyers OAuth redirect target (the app's registered redirect_uri). Unauthenticated by necessity —

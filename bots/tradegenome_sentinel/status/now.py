@@ -24,7 +24,7 @@ DP = {"xau": 2, "xag": 2, "natgas": 3, "cl": 2}
 WORDS = {"gold": "xau", "xau": "xau", "silver": "xag", "xag": "xag", "natgas": "natgas", "gas": "natgas", "ng": "natgas",
          "crude": "cl", "oil": "cl", "cl": "cl"}
 STALE_MS = 3 * MIN
-RULES = {"ema5": "EMA5", "emabuy": "EMA buy 15M", "ngfvg": "FVG after CHoCH"}
+RULES = {"ema5": "EMA5", "emabuy": "EMA buy 15M", "ngfvg": "FVG after CHoCH", "trend200": "EMA200 trendline F1"}
 
 
 def _p(m: str, v) -> str:
@@ -68,16 +68,19 @@ def _level(x) -> float | None:
 def your_trades(views: dict) -> list[dict]:
     """Open lots from the account-sync view, with SL / target from the lot's orders, the page's typed level, or the
     position's own SL / TP."""
+    from bots.tradegenome_sentinel.account import wallets
     out = []
     for m, mk in store.MARKETS.items():
-        v = views.get(mk.pair) or {}
-        pos_sl, pos_tp = (list(v.get("position_tpsl") or []) + [None, None])[:2]
-        for lot in v.get("lots") or []:
-            man = lot.get("manual") or {}
-            sl = _level((lot.get("sl") or {}).get("level")) or _level(man.get("stop")) or _level(pos_sl)
-            tp = _level((lot.get("tp") or {}).get("level")) or _level(man.get("target")) or _level(pos_tp)
-            out.append({"market": m, "side": lot.get("side"), "qty": float(lot.get("qty") or 0), "entry": float(lot.get("entry")),
-                        "sl": sl, "tp": tp, "name": lot.get("name"), "opened_ms": lot.get("opened_ms")})
+        for w in wallets.WALLETS:  # each wallet is its own position (65_TWO_WALLETS.md)
+            v = views.get(wallets.book(mk.pair, w)) or {}
+            pos_sl, pos_tp = (list(v.get("position_tpsl") or []) + [None, None])[:2]
+            for lot in v.get("lots") or []:
+                man = lot.get("manual") or {}
+                sl = _level((lot.get("sl") or {}).get("level")) or _level(man.get("stop")) or _level(pos_sl)
+                tp = _level((lot.get("tp") or {}).get("level")) or _level(man.get("target")) or _level(pos_tp)
+                out.append({"market": m, "wallet": w, "side": lot.get("side"), "qty": float(lot.get("qty") or 0),
+                            "entry": float(lot.get("entry")), "sl": sl, "tp": tp, "name": lot.get("name"),
+                            "opened_ms": lot.get("opened_ms"), "lots": len(v.get("lots") or [])})
     return out
 
 
@@ -86,7 +89,7 @@ def rule_trades(root=store.ROOT) -> list[dict]:
     out = []
     for m in store.MARKETS.values():
         st = store.load_state(m, root) or {}
-        for eng in ("ema5", "emabuy"):
+        for eng in ("ema5", "emabuy", "trend200"):
             for tr in (st.get(eng) or {}).get("trades") or []:
                 if tr.get("status") in ("open", "waiting"):
                     stop = _level(tr.get("trail_stop")) or _level(tr.get("stop")) or _level(tr.get("stop_level"))
@@ -105,6 +108,9 @@ def trade_lines(t: dict, price: float | None, qty: float | None = None) -> list[
     m = t["market"]
     sign = 1 if t["side"] == "long" else -1
     head = f"{LABEL[m]} {str(t['side']).upper()}" + (f" {qty:g}" if qty else "") + f" @ {_p(m, t['entry'])}"
+    if t.get("wallet"):  # your CoinDCX trades: which wallet's position (and lot) this is
+        from bots.tradegenome_sentinel.account import wallets
+        head = f"{wallets.tag(t['wallet'])} · " + head + (f" · lot {t['name']}" if t.get("lots", 0) > 1 and t.get("name") else "")
     if price is None or t["entry"] is None:
         return [head + " · price not available"]
     if t.get("status") == "waiting":
@@ -191,12 +197,20 @@ def text(query: str, now_ms: int, views: dict | None = None, stale: str | None =
             trails = trail_live.active()
         except Exception:  # noqa: BLE001 - a status line must never fail the answer
             trails = {}
+        from bots.tradegenome_sentinel.account import wallets
         shown = set()
+        sides = {}
+        for t in mine:
+            sides.setdefault(t["market"], set()).add(t["side"])
+        for m_, s_ in sides.items():
+            if len(s_) > 1:
+                lines.append(f"↔ {LABEL[m_]}: one wallet LONG and one SHORT. Each keeps its own SL and target.")
         for t in mine:
             lines += trade_lines(t, price.get(t["market"]), t["qty"])
-            tr = trails.get(store.MARKETS[t["market"]].pair)
-            if tr and t["market"] not in shown:
-                shown.add(t["market"])
+            bk = wallets.book(store.MARKETS[t["market"]].pair, t.get("wallet"))
+            tr = trails.get(bk)
+            if tr and bk not in shown:
+                shown.add(bk)
                 lines.append(f"   📈 trailing · {trail_styles.NAMES[tr['style']]} · SL {tr['sl_plan']}"
                              + (" (dry run)" if tr.get("mode") == "dry" else ""))
     elif not stale:

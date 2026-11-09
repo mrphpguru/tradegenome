@@ -13,7 +13,7 @@ import json
 import time
 from datetime import UTC, datetime
 
-from bots.tradegenome_sentinel.alerts import ema5, emabuy, ngfvg, store
+from bots.tradegenome_sentinel.alerts import ema5, emabuy, ngfvg, store, trend200
 from bots.tradegenome_sentinel.data import native
 from bots.tradegenome_sentinel.news import candles, rule_stops
 from bots.tradegenome_sentinel.trail import styles
@@ -22,8 +22,8 @@ OUT = native.STORAGE / "trail" / "replay.json"
 MIN = 60_000
 Q = 15 * MIN
 SPLIT = datetime(2026, 6, 1, tzinfo=UTC)  # first half / second half, to see if a result holds in both
-PLAN = {"xau": ("ema5", "emabuy"), "natgas": ("ngfvg",), "cl": ("ngfvg",)}
-RULE_NAMES = {"ema5": "EMA5", "emabuy": "EMA buy 15M", "ngfvg": "FVG after CHoCH"}
+PLAN = {"xau": ("ema5", "emabuy", "trend200"), "natgas": ("ngfvg",), "cl": ("ngfvg",)}
+RULE_NAMES = {"ema5": "EMA5", "emabuy": "EMA buy 15M", "ngfvg": "FVG after CHoCH", "trend200": "EMA200 trendline F1"}
 
 
 def _minutes(market: str, now_ms: int) -> dict:
@@ -39,6 +39,8 @@ def rule_rows(market: str, engine: str, now_ms: int) -> list[dict]:
         rows = ema5.past(m, ema5.settings_of(saved.get("ema5")), days)["setups"]
     elif engine == "emabuy":
         rows = emabuy.past(m, emabuy.settings_of(saved.get("emabuy")), days)["setups"]
+    elif engine == "trend200":
+        rows = trend200.past(m)["setups"]
     else:
         rows = ngfvg.for_market(market).past(m)["setups"]
     return [r for r in rows if not r.get("skipped") and r.get("status") in ("win", "loss") and r.get("entry_ms")]

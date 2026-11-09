@@ -90,7 +90,22 @@
                         @endforeach
                     </select>
 
-                    @if($search !== '' || $status !== '' || $environment !== '' || $market !== '')
+                    <select wire:model.live="setup" class="rounded-md border-slate-300 py-2 pl-3 pr-8 text-sm focus:border-primary-500 focus:ring-primary-500">
+                        <option value="">All Setups</option>
+                        @foreach(App\Domain\Execution\Enums\SentinelSetup::cases() as $su)
+                            <option value="{{ $su->value }}">{{ $su->label() }}</option>
+                        @endforeach
+                        <option value="untagged">Not tagged</option>
+                    </select>
+
+                    <select wire:model.live="wallet" class="rounded-md border-slate-300 py-2 pl-3 pr-8 text-sm focus:border-primary-500 focus:ring-primary-500">
+                        <option value="">All Wallets</option>
+                        @foreach(App\Domain\Execution\Enums\FundingWallet::cases() as $w)
+                            <option value="{{ $w->value }}">{{ $w->label() }}</option>
+                        @endforeach
+                    </select>
+
+                    @if($search !== '' || $status !== '' || $environment !== '' || $market !== '' || $setup !== '' || $wallet !== '')
                         <button wire:click="resetFilters" type="button" class="text-sm font-medium text-slate-500 hover:text-slate-700">
                             Clear
                         </button>
@@ -149,6 +164,7 @@
                                 </td>
                                 <td class="px-5 py-3.5">
                                     <span class="font-semibold text-slate-900">{{ $e->symbol }}</span>
+                                    <x-trade-source-badges :execution="$e" class="mt-1 flex" />
                                     @if ($e->execution_group_id)
                                         <a href="{{ route('groups.show', $e->execution_group_id) }}" class="mt-1 flex items-center gap-1 text-[10px] font-medium text-slate-500 hover:text-slate-700">
                                             <svg viewBox="0 0 20 20" fill="currentColor" class="h-3 w-3"><path fill-rule="evenodd" d="M12.586 4.586a2 2 0 112.828 2.828l-3 3a2 2 0 01-2.828 0 1 1 0 00-1.414 1.414 4 4 0 005.656 0l3-3a4 4 0 00-5.656-5.656l-1.5 1.5a1 1 0 101.414 1.414l1.5-1.5zm-5 5a2 2 0 012.828 0 1 1 0 101.414-1.414 4 4 0 00-5.656 0l-3 3a4 4 0 105.656 5.656l1.5-1.5a1 1 0 10-1.414-1.414l-1.5 1.5a2 2 0 11-2.828-2.828l3-3z" clip-rule="evenodd"/></svg>

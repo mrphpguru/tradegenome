@@ -17,9 +17,10 @@ from bots.tradegenome_sentinel.data import native
 
 ROOT = native.STORAGE / "decisions"
 IST = timedelta(hours=5, minutes=30)
-KEYS = {"ema5": "ema5_key", "emabuy": "emabuy_key", "ngfvg": "ngfvg_key", "setup": "setup_id", "trade": "trade_id"}
-NAMES = {"ema5": "EMA5", "emabuy": "EMA buy 15M", "ngfvg": "FVG after CHoCH", "setup": "Stage A setup", "trade": "Your trade"}
-ASK_EVENTS = {"ema5": ("ready",), "emabuy": ("ready",), "ngfvg": ("setup", "place")}
+KEYS = {"ema5": "ema5_key", "emabuy": "emabuy_key", "ngfvg": "ngfvg_key", "trend200": "trend200_key", "setup": "setup_id", "trade": "trade_id"}
+NAMES = {"ema5": "EMA5", "emabuy": "EMA buy 15M", "ngfvg": "FVG after CHoCH", "trend200": "EMA200 trendline F1", "setup": "Stage A setup",
+         "trade": "Your trade"}
+ASK_EVENTS = {"ema5": ("ready",), "emabuy": ("ready",), "ngfvg": ("setup", "place"), "trend200": ("ready",)}
 ACTIONS = ("left", "took")
 SMALL_SAMPLE = 30
 
@@ -115,7 +116,7 @@ def _results(alerts_root: Path) -> dict[tuple, dict]:
     out: dict[tuple, dict] = {}
     for k, m in store.MARKETS.items():
         st = store.load_state(m, alerts_root) or {}
-        for eng in ("ema5", "emabuy"):
+        for eng in ("ema5", "emabuy", "trend200"):
             for tr in (st.get(eng) or {}).get("trades") or []:
                 if tr.get("status") in ("win", "loss"):
                     out[(k, eng, str(tr["key"]))] = result_of_trade(tr)

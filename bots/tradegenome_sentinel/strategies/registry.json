@@ -255,6 +255,53 @@
    ]
   },
   {
+   "id": "ema200-trendline",
+   "name": "EMA200 trendline F1",
+   "version": "F1",
+   "timeframe": "15M + 1M",
+   "engine": "trend200",
+   "idea": "Trade only with the 15M EMA 200: a flat line through two swings, drawn while every close stayed on the trend side, broken by a strong 15M close; enter on the next 1M open, protect the trade in steps and ride it.",
+   "spec": "docs/AiBot/TradeGenomeSentinel/67_EMA200_TRENDLINE_F1.md",
+   "research": "branch exp/gold-trendline · research_gold_trendline_2026-11-09/RULE.md §10a · results/strong_break_test.txt",
+   "rules": [
+    {"step": "Chart", "text": "15-minute candles with EMA 200, EMA 20 and ATR 14; entry and stop on the 1-minute chart. No new trade in the weekend (Friday 17:00 to Sunday 18:00 New York)."},
+    {"step": "1 · Trend", "text": "Above the EMA 200 only buys, below only sells. Every 15M close from the line's first swing to the break must be on that side."},
+    {"step": "2 · Swings", "text": "A swing high is a 15M high above the 2 candles before it and the highest of the 5 around it (swing low mirrored). It is known 2 candles later."},
+    {"step": "3 · Line", "text": "The newest swing and one of the 3 swings before it (45 minutes to 2 days earlier) within 0.25 ATR. Buy level = the higher high, sell level = the lower low. No 15M close beyond it since the first swing. The line lives 2 days and is traded once."},
+    {"step": "4 · Break", "text": "A 15M close beyond the level."},
+    {"step": "5 · Strong", "text": "The break close is at least 1 ATR away from the 15M EMA 20. Closer: weak break, no trade."},
+    {"step": "6 · Entry", "text": "Buy or sell 0.40 lots at the open of the next 1M candle."},
+    {"step": "Stop", "text": "The lowest 1M low (sell: highest high) from the second swing to the entry, ∓ 0.1 ATR. No trade if it is under 2 points or over 3 ATR away."},
+    {"step": "Manage", "text": "No target. +1R: stop to entry + 1 point. +2R: lock +1R. +3R: lock +2R. From +1R the stop also follows each new 15M swing ∓ 0.1 ATR, tighter only. Longest hold 3 days."},
+    {"step": "One", "text": "One trade at a time. A weak break or a stop out of range does not block the next. Cost counted: 1 point a trade."}
+   ],
+   "settings": {
+    "version": "F1"
+   },
+   "markets": {
+    "xau": {
+     "status": "live",
+     "since": "2026-11-09",
+     "baseline": "baselines/ema200-trendline_F1_xau.json"
+    },
+    "xag": {"status": "not tested"},
+    "natgas": {"status": "not tested"},
+    "cl": {"status": "not tested"}
+   },
+   "evidence": [
+    {"period": "Gold · 9 Jan – 8 Nov 2026 (all data)", "result": "+48.8R · 102 trades · 45 % won · PF 2.17 · drawdown 7.6R", "note": "in-sample: the strong-break filter was found on this data after about 20 tries"},
+    {"period": "Weak breaks it drops", "result": "20 trades · 5 % won · −14.7R", "note": "20 random trades are never that bad (0 of 10,000 draws)"},
+    {"period": "Walk-forward (threshold picked on part of the year)", "result": "+8.4R, +1.6R, +7.5R better on the unseen months", "note": "1 ATR picked 2 of 3 times"},
+    {"period": "Random entries, same stops and management", "result": "reach +48.8R in 0.2 % of 1000 runs", "note": "still +41.3R at 2 points cost"},
+    {"period": "Other CoinDCX markets", "result": "silver, natgas, crude, ETH, BTC: the base rule loses", "note": "gold only"}
+   ],
+   "verdict": "Gold-only edge in-sample (0.48R a trade). Not proven until the paper record from 9 Nov 2026 shows it on new candles: judged after 30 closed trades.",
+   "history": [
+    {"version": "T1", "date": "2026-11-09", "change": "research paper record: flat + sloped lines, 2nd-close confirm, step management (+37.0R, random 20 %)"},
+    {"version": "F1", "date": "2026-11-09", "change": "flat lines only + strong break (1 ATR from EMA 20); Sentinel live engine, line-for-line parity with the research (102 trades, +48.8R)"}
+   ]
+  },
+  {
    "id": "ng-fvg-choch",
    "name": "FVG after CHoCH",
    "version": "A",

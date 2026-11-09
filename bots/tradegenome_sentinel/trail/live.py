@@ -65,22 +65,32 @@ def save(st: dict, path: Path = STATE, now_ms: int | None = None) -> None:
 
 def active(path: Path = STATE) -> dict:
     """pair → the active trail (for /trades and the 🛡 SL menu)."""
-    return {t["pair"]: t for t in load(path)["trails"].values() if t.get("state") == "active"}
+    """book (pair, or pair@WALLET: account/wallets.py) → its active trail."""
+    from bots.tradegenome_sentinel.account import wallets
+    return {wallets.book(t["pair"], t.get("wallet")): t for t in load(path)["trails"].values() if t.get("state") == "active"}
+
+
+TRAIL_RULES = ("emabuy", "trend200")  # rules with their own trailing stop (trail_stop in the alerts state); keys never collide
+
+
+def _rule_trades(m, alerts_root: Path) -> list[dict]:
+    st = store.load_state(m, alerts_root) or {}
+    return [t for eng in TRAIL_RULES for t in (st.get(eng) or {}).get("trades") or []]
 
 
 def rule_key(market: str, side: str, alerts_root: Path = store.ROOT) -> str | None:
-    """The open EMA buy rule trade on this side, whose own trail style A follows (gold only)."""
+    """The newest open rule trade on this side with its own trail (EMA buy, EMA200 trendline F1), which style A follows (gold only)."""
     m = store.MARKETS.get(market)
     if m is None:
         return None
-    trades = ((store.load_state(m, alerts_root) or {}).get("emabuy") or {}).get("trades") or []
-    open_ = [t for t in trades if t.get("status") == "open" and t.get("side") == side]
+    open_ = sorted((t for t in _rule_trades(m, alerts_root) if t.get("status") == "open" and t.get("side") == side),
+                   key=lambda t: int(t.get("entry_ms") or 0))
     return str(open_[-1]["key"]) if open_ else None
 
 
 def rule_stop(tr: dict, alerts_root: Path = store.ROOT) -> float | None:
     m = store.MARKETS[tr["market"]]
-    for t in ((store.load_state(m, alerts_root) or {}).get("emabuy") or {}).get("trades") or []:
+    for t in _rule_trades(m, alerts_root):
         if str(t.get("key")) == tr.get("rule_key") and t.get("status") == "open":
             v = t.get("trail_stop") or t.get("stop")
             return float(v) if v not in (None, "") else None
@@ -162,8 +172,10 @@ def _place(position_id: str, stop: str) -> dict:
     return orders.place_stop(position_id, stop)
 
 
-def _position(rows: list[dict], pair: str) -> dict | None:
-    return next((r for r in rows if r.get("pair") == pair and core._d(r.get("active_pos"))), None)
+def _position(rows: list[dict], pair: str, wallet: str | None = None) -> dict | None:
+    """The position the trail follows: its wallet's (a trail armed before 09-11-2026 has none: INR)."""
+    from bots.tradegenome_sentinel.account import wallets
+    return wallets.find(rows, pair, wallet or wallets.DEFAULT)
 
 
 def _sl(row: dict) -> Decimal | None:
@@ -231,11 +243,14 @@ class Trailer:
             except ValueError:
                 continue
             if r.get("kind") == "arm":
-                for old in st["trails"].values():  # one trail per position: a new one replaces the old
-                    if old["pair"] == r["pair"] and old["state"] == "active":
+                from bots.tradegenome_sentinel.account import wallets
+                w = (r.get("wallet") or wallets.DEFAULT).upper()
+                for old in st["trails"].values():  # one trail per position (pair + wallet): a new one replaces the old
+                    if old["pair"] == r["pair"] and (old.get("wallet") or wallets.DEFAULT) == w and old["state"] == "active":
                         self.end(old, "a new trail was armed")
                 tr = {k: r[k] for k in ("id", "market", "pair", "label", "side", "qty", "entry", "style", "rule_key", "start_r",
-                                        "start_at") if k in r}
+                                        "start_at", "position") if k in r}
+                tr["wallet"] = w
                 tr.update({"risk": str(abs(Decimal(r["entry"]) - Decimal(r["sl"]))), "sl_first": r["sl"], "sl_plan": r["sl"],
                            "sl_real": r["sl"], "best": None, "armed_ms": self.now_ms(), "last_bar_ms": 0, "moves": [], "fails": 0,
                            "state": "active", "mode": None})
@@ -302,7 +317,7 @@ class Trailer:
             return
         ops = self.ops or _ops()
         try:
-            row = _position(reads["positions"](tr["pair"]), tr["pair"])
+            row = _position(reads["positions"](tr["pair"]), tr["pair"], tr.get("wallet"))
         except Exception:  # noqa: BLE001 - try again in 10 s
             return
         if row is None:
@@ -339,7 +354,7 @@ class Trailer:
         if self.settle_s:
             time.sleep(self.settle_s)
         try:
-            after = _position(reads["positions"](tr["pair"]), tr["pair"])
+            after = _position(reads["positions"](tr["pair"]), tr["pair"], tr.get("wallet"))
         except Exception:  # noqa: BLE001
             after = "unread"
         if after == "unread":
@@ -379,7 +394,9 @@ class Trailer:
                 notes.append(f"⚠ the SL could NOT be moved to entry ({str(e)[:80]}): it stays {tr['sl_real']}")
         try:
             from bots.tradegenome_sentinel.protect import orders as order_kinds
-            tp = next((o for o in reads["orders"]() if o.get("pair") == tr["pair"] and o.get("status") == "untriggered"
+            from bots.tradegenome_sentinel.account import wallets
+            tp = next((o for o in wallets.orders_of(reads["orders"](), tr["pair"], tr.get("wallet") or wallets.DEFAULT)
+                       if o.get("status") == "untriggered"
                        and o.get("order_type") in order_kinds.TP_TYPES), None)
             if tp is not None:
                 ops["cancel"](tp, tr["pair"])
@@ -407,7 +424,7 @@ class Trailer:
         tr["best"], tr["last_bar_ms"] = str(_q(tr["market"], best)), max(new_bars)
         reads = self.reads or _reads()
         try:
-            row = _position(reads["positions"](tr["pair"]), tr["pair"])
+            row = _position(reads["positions"](tr["pair"]), tr["pair"], tr.get("wallet"))
         except Exception as e:  # noqa: BLE001 - try again next minute; the SL on CoinDCX is unchanged
             self._audit("read failed", tr, error=type(e).__name__)
             return
@@ -460,7 +477,7 @@ class Trailer:
             return
         tr["fails"] = 0
         try:
-            seen = _sl(_position(reads["positions"](tr["pair"]), tr["pair"]) or {})
+            seen = _sl(_position(reads["positions"](tr["pair"]), tr["pair"], tr.get("wallet")) or {})
         except Exception:  # noqa: BLE001
             seen = None
         if seen is not None and seen != newq:

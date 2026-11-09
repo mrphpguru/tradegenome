@@ -8,7 +8,7 @@ from pathlib import Path
 from bots.tradegenome_sentinel.alerts import store
 from bots.tradegenome_sentinel.protect import core
 
-NAMES = {"ema5": "EMA5", "emabuy": "EMA buy 15M", "ngfvg": "FVG after CHoCH"}
+NAMES = {"ema5": "EMA5", "emabuy": "EMA buy 15M", "ngfvg": "FVG after CHoCH", "trend200": "EMA200 trendline F1"}
 
 
 def _reads():
@@ -177,7 +177,8 @@ class Protector:
         core.count_placed(st, self.now_ms())
         self._audit("placed", p, position=position_id, reply=str(reply)[:500])
         try:
-            row = next((r for r in reads["positions"](p["pair"]) if r.get("pair") == p["pair"]), {})
+            from bots.tradegenome_sentinel.account import wallets
+            row = wallets.find(reads["positions"](p["pair"]), p["pair"], p.get("wallet") or wallets.DEFAULT) or {}
             seen = row.get("stop_loss_trigger")
         except Exception:  # noqa: BLE001
             seen = None

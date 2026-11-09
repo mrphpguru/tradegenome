@@ -131,7 +131,7 @@ def setups(market: str, alerts_root: Path = store.ROOT) -> list[dict]:
     m = store.MARKETS[market]
     st = store.load_state(m, alerts_root) or {}
     levels: dict[tuple, dict] = {}
-    for eng in ("ema5", "emabuy"):
+    for eng in ("ema5", "emabuy", "trend200"):
         for tr in (st.get(eng) or {}).get("trades") or []:
             levels[(eng, str(tr.get("key")))] = {"side": _side(tr.get("side", "")), "entry": tr.get("entry"), "stop": tr.get("stop")}
     for x in (st.get("ngfvg") or {}).get("last") or []:
@@ -140,7 +140,7 @@ def setups(market: str, alerts_root: Path = store.ROOT) -> list[dict]:
     out = []
     for r in store.fired(m, alerts_root):
         kind, ev = r.get("kind"), r.get("event")
-        key = r.get({"ema5": "ema5_key", "emabuy": "emabuy_key", "ngfvg": "ngfvg_key"}.get(kind, ""), None)
+        key = r.get({"ema5": "ema5_key", "emabuy": "emabuy_key", "ngfvg": "ngfvg_key", "trend200": "trend200_key"}.get(kind, ""), None)
         if key is None or ev not in ("ready", "setup", "place") or (r.get("notified") or {}).get("skipped"):
             continue
         lv = levels.get((kind, str(key)))
@@ -175,8 +175,9 @@ def propose(st: dict, views: dict, now_ms: int, alerts_root: Path = store.ROOT) 
         return []
     seen = {p["lot"] for p in st["proposals"].values()}
     out = []
-    for market, m in store.MARKETS.items():
-        v = views.get(m.pair) or {}
+    from bots.tradegenome_sentinel.account import wallets
+    for market, m, w in ((k, mm, w) for k, mm in store.MARKETS.items() for w in wallets.WALLETS):
+        v = views.get(wallets.book(m.pair, w)) or {}  # each wallet is its own position (65_TWO_WALLETS.md)
         lots = v.get("lots") or []
         if len(lots) != 1:
             continue
@@ -187,7 +188,8 @@ def propose(st: dict, views: dict, now_ms: int, alerts_root: Path = store.ROOT) 
         if not c:
             continue
         pid = "p" + secrets.token_hex(4)
-        p = {"id": pid, "lot": lot["key"], "market": market, "pair": m.pair, "label": m.label, "side": lot["side"], "qty": lot["qty"],
+        p = {"id": pid, "lot": lot["key"], "market": market, "pair": m.pair, "wallet": w, "label": f"{m.label} {wallets.tag(w)}",
+             "side": lot["side"], "qty": lot["qty"],
              "entry": lot["entry"], "stop": str(c["stop"]), "engine": c["engine"], "setup_key": c["key"], "at_ms": now_ms,
              "expires_ms": now_ms + EXPIRE_MS, "state": "offered", "mode": st["mode"]}
         st["proposals"][pid] = p
@@ -209,7 +211,8 @@ def check(st: dict, p: dict, positions: list[dict], orders: list[dict], prices: 
     day = (datetime.fromtimestamp(now_ms / 1000, UTC) + IST).strftime("%Y-%m-%d")
     if st["day"].get("date") == day and st["day"].get("count", 0) >= DAILY_CAP:
         return f"the daily limit of {DAILY_CAP} SLs is reached", None
-    row = next((r for r in positions if r.get("pair") == p["pair"] and _d(r.get("active_pos"))), None)
+    from bots.tradegenome_sentinel.account import wallets
+    row = wallets.find(positions, p["pair"], p.get("wallet") or wallets.DEFAULT)
     if row is None:
         return "the position is closed", None
     size = _d(row["active_pos"])
@@ -219,7 +222,7 @@ def check(st: dict, p: dict, positions: list[dict], orders: list[dict], prices: 
         return f"the position is now {abs(size)}, not {p['qty']} (another entry or a part close)", None
     if _d(row.get("stop_loss_trigger")):
         return f"the position already has an SL at {row['stop_loss_trigger']}", None
-    stops = [o for o in orders if o.get("pair") == p["pair"] and o.get("order_type") in STOP_TYPES]
+    stops = [o for o in wallets.orders_of(orders, p["pair"], p.get("wallet") or wallets.DEFAULT) if o.get("order_type") in STOP_TYPES]
     if stops:
         return f"a stop order is already open at {stops[0].get('stop_price')}", None
     last = _d((prices.get(p["pair"]) or {}).get("last"))

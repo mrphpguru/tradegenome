@@ -95,6 +95,7 @@ def probe(days: int) -> int:
 SYNC_STATE = native.STORAGE / "logs" / "account_sync_state.json"  # gitignored; losing it only means re-sending (idempotent)
 BACKFILL_FROM = "2026-04-01"  # owner, 2026-10-24
 # no orders on these since 2026-03-31 (checked 2026-11-03), so a market with no trades does not rescan seven empty months every pass
+WALLET_FROM = "2026-11-09"  # the first USDT futures trade (65_TWO_WALLETS.md): other wallets start here
 BACKFILL_FROM_MARKET = {"xag": "2026-11-03", "cl": "2026-11-03"}
 STRATEGY_NAMES = {"xau": "CoinDCX Gold", "natgas": "CoinDCX Natural Gas", "xag": "CoinDCX Silver", "cl": "CoinDCX Crude Oil"}
 LOOP_SECONDS = 15
@@ -152,79 +153,98 @@ def sync_once(state: dict, dry: bool, log=print) -> bool:
     versions = _strategies()
     split_ms = int(datetime.fromisoformat(lots.LOTS_FROM.replace("Z", "+00:00")).timestamp() * 1000)
     manual = _read_json(LOT_LEVELS, {})
+    from bots.tradegenome_sentinel.decisions import setup_tag
+    tagged = setup_tag.tags()  # lot key → the setup the trader tapped on Telegram (66_TRADE_SETUP_TAG.md)
+    from bots.tradegenome_sentinel.trail import live as trail_live
+    trailing = trail_live.active()  # the books (pair + wallet) a Sentinel trail / booking manages
+    from bots.tradegenome_sentinel.account import wallets
     lot_views = {}
     ok = True
     for mk, pair in PAIRS.items():
-        st = state.setdefault(mk, {"anchor_ms": int(datetime.fromisoformat(BACKFILL_FROM_MARKET.get(mk, BACKFILL_FROM)).replace(tzinfo=UTC).timestamp() * 1000) - 1,
-                                   "sent": {}})
-        since = datetime.fromtimestamp(st["anchor_ms"] / 1000, UTC)
-        rows = []
-        for a, b in sync.date_chunks(since, now + timedelta(days=1)):
-            rows += client.trades(pair, a, b)
-        orders = [o for o in sync.merge(rows, pair) if o.first_ms > st["anchor_ms"]]
-        total = sum((o.qty if o.side == "buy" else -o.qty for o in orders), Decimal(0))
-        live = sync.live_position(positions, pair)
-        # the lots as they stand (every order, settled or not) → links for the open orders → the page's view
-        every, _, _, _ = lots.build(orders, pair, set(), 10 ** 15, st.get("links", {}), split_ms)
-        st["links"] = {o: k for o, k in lots.link(every, open_orders, pair, st.get("links", {})).items()
-                       if any(x.key == k for x in every)}  # links of lots before the last flat moment are of no use
-        lv = lots.view(every, open_orders, pair, st["links"], live, now_ms, sync.tpsl(positions, pair))
-        for r in lv["lots"]:
-            r["manual"] = manual.get(r["key"])
-        lot_views[mk] = lv
-        if total != live:
-            log(f"{mk}: the fills since {since:%Y-%m-%d %H:%M} add up to {total}, CoinDCX shows {live}: nothing written "
-                f"(a fill still arriving, or the start was not flat)")
-            ok = False
-            continue
-        trades, pos, flat_ms, waiting = lots.build(orders, pair, open_ids, now_ms, st["links"], split_ms)
-        rows = {r["key"]: r for r in lv["lots"]}
-        stop, target = sync.tpsl(positions, pair)
-        summary = (f"{mk}: {len(orders)} orders since {since:%Y-%m-%d} → {len(trades)} trades"
-                   f"{f' · waiting on order {waiting.order_id[:8]}…' if waiting else ''} · position {pos}")
-        if summary != st.get("summary"):  # the loop logs a market only when something changed
-            log(summary)
-        st["summary"] = summary
-        if mk not in versions:
-            if trades:
-                note = f"{mk}: no active journal strategy named '{STRATEGY_NAMES[mk]} …': its trades are not written"
-                if note != st.get("no_strategy"):
-                    log(note)
-                st["no_strategy"] = note
+        # one position per wallet (65_TWO_WALLETS.md): each wallet's fills make their own lots and journal trades
+        books = {}
+        for w in wallets.WALLETS:
+            bk = mk if w == wallets.DEFAULT else f"{mk}@{w}"
+            first = BACKFILL_FROM_MARKET.get(mk, BACKFILL_FROM) if w == wallets.DEFAULT else WALLET_FROM
+            books[w] = (bk, state.setdefault(bk, {"anchor_ms": int(datetime.fromisoformat(first).replace(tzinfo=UTC).timestamp() * 1000) - 1,
+                                                  "sent": {}}))
+        since_all = datetime.fromtimestamp(min(s["anchor_ms"] for _, s in books.values()) / 1000, UTC)
+        fetched = []
+        for a, b in sync.date_chunks(since_all, now + timedelta(days=1)):
+            fetched += client.trades(pair, a, b)
+        for w, (bk, st) in books.items():
+            since = datetime.fromtimestamp(st["anchor_ms"] / 1000, UTC)
+            orders = [o for o in sync.merge(fetched, pair, w) if o.first_ms > st["anchor_ms"]]
+            live = sync.live_position(positions, pair, w)
+            if w != wallets.DEFAULT and not orders and not live:
+                continue  # this wallet holds nothing here: no empty book on the pages
+            total = sum((o.qty if o.side == "buy" else -o.qty for o in orders), Decimal(0))
+            # the lots as they stand (every order, settled or not) → links for the open orders → the page's view
+            every, _, _, _ = lots.build(orders, pair, set(), 10 ** 15, st.get("links", {}), split_ms)
+            st["links"] = {o: k for o, k in lots.link(every, wallets.orders_of(open_orders, pair, w), pair, st.get("links", {})).items()
+                           if any(x.key == k for x in every)}  # links of lots before the last flat moment are of no use
+            lv = lots.view(every, wallets.orders_of(open_orders, pair, w), pair, st["links"], live, now_ms,
+                           sync.tpsl(positions, pair, w), managed=wallets.book(pair, w) in trailing)
+            for r in lv["lots"]:
+                r["manual"] = manual.get(r["key"])
+            lv.update(wallet=w, book=wallets.book(pair, w))
+            lot_views[bk] = lv
+            if total != live:
+                log(f"{bk}: the fills since {since:%Y-%m-%d %H:%M} add up to {total}, CoinDCX shows {live}: nothing written "
+                    f"(a fill still arriving, or the start was not flat)")
                 ok = False
-            continue
-        all_sent = True
-        for t in trades:
-            ids = [f"{f['order_id']}:{f['kind']}" for f in t.fills]
-            if not t.closed and t.split:  # a lot whose stop / target appears later is sent again so the journal gets it
-                ids.append("levels:" + "|".join(str(x) for x in _lot_levels(rows.get(t.key), manual)))
-            if st["sent"].get(t.key) == ids:
                 continue
-            if t.closed:
-                levels = {}
-            elif t.split:  # a lot: its own orders (or what was typed for it)
-                ls, lt = _lot_levels(rows.get(t.key), manual)
-                levels = {k: v for k, v in (("stop", ls), ("target", lt)) if v}
-            else:  # a cycle kept whole (before LOTS_FROM): the position's TP / SL, as in P2
-                levels = {"stop": stop, "target": target} if t is trades[-1] else {}
-            body = {"key": t.key, "strategy_version_id": versions[mk], "symbol": journal.SYMBOLS[mk][0], "side": t.direction,
-                    "fills": t.fills, **levels}
-            if dry:
-                log(f"   would send {t.key[-12:]} {t.direction:5} {'closed' if t.closed else 'OPEN  '} " + " · ".join(
-                    f"{f['kind']} {f['quantity']}@{f['price']}" for f in t.fills))
+            trades, pos, flat_ms, waiting = lots.build(orders, pair, open_ids, now_ms, st["links"], split_ms)
+            rows = {r["key"]: r for r in lv["lots"]}
+            stop, target = sync.tpsl(positions, pair, w)
+            summary = (f"{bk}: {len(orders)} orders since {since:%Y-%m-%d} → {len(trades)} trades"
+                       f"{f' · waiting on order {waiting.order_id[:8]}…' if waiting else ''} · position {pos}")
+            if summary != st.get("summary"):  # the loop logs a market only when something changed
+                log(summary)
+            st["summary"] = summary
+            if mk not in versions:
+                if trades:
+                    note = f"{mk}: no active journal strategy named '{STRATEGY_NAMES[mk]} …': its trades are not written"
+                    if note != st.get("no_strategy"):
+                        log(note)
+                    st["no_strategy"] = note
+                    ok = False
                 continue
-            code, out = journal.ticket("POST", "trades/sync", body)
-            if code != 200:
-                log(f"   refused {t.key}: HTTP {code} {out.get('message', '')} {out.get('errors') or ''}")
-                ok = all_sent = False
-                break
-            st["sent"][t.key] = ids
-            tr = out["trade"]
-            if tr["added"]:
-                log(f"   #{tr['id']} {t.direction} {tr['status']} +{tr['added']} fills · realized {tr.get('realized_pnl')}")
-        if not dry and all_sent and flat_ms is not None:  # everything up to the last flat moment is in the journal
-            st["anchor_ms"] = flat_ms
-            st["sent"] = {k: v for k, v in st["sent"].items() if any(t.key == k and not t.closed for t in trades)}
+            all_sent = True
+            for t in trades:
+                ids = [f"{f['order_id']}:{f['kind']}" for f in t.fills]
+                setup, setup_key = tagged.get(t.key, (None, None))
+                ids.append(f"tag:{w}:{setup}:{setup_key}")  # the wallet, and a tag given or changed later, reach the journal
+                if not t.closed and t.split:  # a lot whose stop / target appears later is sent again so the journal gets it
+                    ids.append("levels:" + "|".join(str(x) for x in _lot_levels(rows.get(t.key), manual)))
+                if st["sent"].get(t.key) == ids:
+                    continue
+                if t.closed:
+                    levels = {}
+                elif t.split:  # a lot: its own orders (or what was typed for it)
+                    ls, lt = _lot_levels(rows.get(t.key), manual)
+                    levels = {k: v for k, v in (("stop", ls), ("target", lt)) if v}
+                else:  # a cycle kept whole (before LOTS_FROM): the position's TP / SL, as in P2
+                    levels = {"stop": stop, "target": target} if t is trades[-1] else {}
+                body = {"key": t.key, "strategy_version_id": versions[mk], "symbol": journal.SYMBOLS[mk][0], "side": t.direction,
+                        "fills": t.fills, **levels, "wallet": w,
+                        **({"setup": setup, **({"setup_key": setup_key} if setup_key else {})} if setup else {})}
+                if dry:
+                    log(f"   would send {t.key[-12:]} {t.direction:5} {'closed' if t.closed else 'OPEN  '} " + " · ".join(
+                        f"{f['kind']} {f['quantity']}@{f['price']}" for f in t.fills))
+                    continue
+                code, out = journal.ticket("POST", "trades/sync", body)
+                if code != 200:
+                    log(f"   refused {t.key}: HTTP {code} {out.get('message', '')} {out.get('errors') or ''}")
+                    ok = all_sent = False
+                    break
+                st["sent"][t.key] = ids
+                tr = out["trade"]
+                if tr["added"]:
+                    log(f"   #{tr['id']} {t.direction} {tr['status']} +{tr['added']} fills · realized {tr.get('realized_pnl')}")
+            if not dry and all_sent and flat_ms is not None:  # everything up to the last flat moment is in the journal
+                st["anchor_ms"] = flat_ms
+                st["sent"] = {k: v for k, v in st["sent"].items() if any(t.key == k and not t.closed for t in trades)}
     state["last_utc"] = now.isoformat(timespec="seconds")
     if not dry:
         _write_json(LOTS_VIEW, {"updated_ms": now_ms, "lots_from": lots.LOTS_FROM, "markets": lot_views})

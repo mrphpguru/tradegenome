@@ -11,8 +11,10 @@ use App\Domain\Execution\DTOs\OpenExecutionData;
 use App\Domain\Execution\Enums\Direction;
 use App\Domain\Execution\Enums\ExecutionEnvironment;
 use App\Domain\Execution\Enums\ExecutionStatus;
+use App\Domain\Execution\Enums\FundingWallet;
 use App\Domain\Execution\Enums\LegKind;
 use App\Domain\Execution\Enums\LegSide;
+use App\Domain\Execution\Enums\SentinelSetup;
 use App\Domain\Execution\Models\StrategyExecution;
 use App\Domain\Execution\Repositories\Contracts\StrategyExecutionRepository;
 use App\Domain\Execution\Support\PositionMath;
@@ -60,6 +62,7 @@ final class BrokerTradeSyncService
                 $added++;
             }
             $execution = $this->fillPlan($execution->refresh(), $trade);
+            $execution = $this->tag($execution, $trade);
 
             return ['execution' => $execution->refresh(), 'added' => $added];
         });
@@ -79,6 +82,44 @@ final class BrokerTradeSyncService
         );
 
         return $this->repository->update($execution, ['imported_from' => $source, 'dedup_key' => $trade->key]);
+    }
+
+    /**
+     * The wallet and the trader's setup tag (65_TWO_WALLETS.md, 66_TRADE_SETUP_TAG.md): set when sent, and a newer tag
+     * replaces an older one (the trader can change it). Not sent = left as it is; never cleared by a sync.
+     */
+    private function tag(StrategyExecution $execution, BrokerTradeData $trade): StrategyExecution
+    {
+        return $this->applyTag($execution, $trade->wallet, $trade->setup, $trade->setupKey);
+    }
+
+    /**
+     * Tags an already-synced broker trade by its key, whatever its status (an older trade tagged later from Telegram).
+     * Null when the user has no trade with that key. A voided trade is left as it is.
+     */
+    public function tagTrade(int $userId, string $key, SentinelSetup $setup, ?string $setupKey = null): ?StrategyExecution
+    {
+        $execution = StrategyExecution::query()->where('user_id', $userId)->where('dedup_key', $key)->first();
+        if ($execution === null || $execution->status === ExecutionStatus::Voided) {
+            return $execution;
+        }
+
+        return $this->applyTag($execution, null, $setup, $setupKey);
+    }
+
+    private function applyTag(StrategyExecution $execution, ?FundingWallet $wallet, ?SentinelSetup $setup, ?string $setupKey): StrategyExecution
+    {
+        $set = array_filter([
+            'funding_wallet' => $wallet?->value,
+            'sentinel_setup' => $setup?->value,
+            'sentinel_setup_key' => $setup !== null ? $setupKey : null,
+        ], fn ($v) => $v !== null);
+        if ($setup !== null && $setupKey === null) {
+            $set['sentinel_setup_key'] = null;  // re-tagged to a setup with no alert (own idea): the old link goes
+        }
+        $changed = array_filter($set, fn ($v, $k) => $execution->getAttribute($k) !== $v, ARRAY_FILTER_USE_BOTH);
+
+        return $changed ? $this->repository->update($execution, $changed) : $execution;
     }
 
     /**

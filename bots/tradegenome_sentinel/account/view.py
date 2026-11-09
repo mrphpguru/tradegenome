@@ -49,6 +49,11 @@ def position(rows: list[dict], pair: str, prices: dict | None = None) -> dict | 
     return None
 
 
+def _book(row: dict) -> str:
+    from bots.tradegenome_sentinel.account import wallets
+    return wallets.book(str(row.get("pair") or ""), wallets.wallet(row))
+
+
 def market(pair: str) -> str:
     """B-NATGAS_USDT → NATGAS."""
     return pair.removeprefix("B-").split("_")[0]
@@ -122,9 +127,9 @@ def portfolio(rows: list[dict], rate: str | None, prices: dict | None = None, lo
                     "at_tp_usdt": money(lv["tp"]), "at_tp_inr": money(lv["tp"], r),
                     "liquidation": _s(_d(row.get("liquidation_price"))), "margin": row.get("margin_currency_short_name"),
                     "updated_ms": row.get("updated_at"),
-                    "lots": lot_rows((lot_views or {}).get(row.get("pair")), last, r),
-                    "warnings": ((lot_views or {}).get(row.get("pair")) or {}).get("warnings") or []})
-    out.sort(key=lambda p: p["market"])
+                    "lots": lot_rows((lot_views or {}).get(_book(row)), last, r),
+                    "warnings": ((lot_views or {}).get(_book(row)) or {}).get("warnings") or []})
+    out.sort(key=lambda p: (p["market"], p.get("margin") != "INR"))
     return {"positions": out, "rate": _s(r), "complete": complete,
             "total_usdt": _s(total.quantize(Q, "ROUND_DOWN")),
             "total_inr": _s((total * r).quantize(Q, "ROUND_DOWN")) if r else None,

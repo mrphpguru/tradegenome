@@ -16,12 +16,16 @@ class ExecutionIndex extends Component
     public string $status = '';
     public string $environment = '';
     public string $market = '';
+    public string $setup = '';
+    public string $wallet = '';
 
     protected $queryString = [
         'search' => ['except' => ''],
         'status' => ['except' => ''],
         'environment' => ['except' => ''],
         'market' => ['except' => ''],
+        'setup' => ['except' => ''],
+        'wallet' => ['except' => ''],
     ];
 
     public function updatingSearch()
@@ -44,9 +48,19 @@ class ExecutionIndex extends Component
         $this->resetPage();
     }
 
+    public function updatingSetup()
+    {
+        $this->resetPage();
+    }
+
+    public function updatingWallet()
+    {
+        $this->resetPage();
+    }
+
     public function resetFilters()
     {
-        $this->reset(['search', 'status', 'environment', 'market']);
+        $this->reset(['search', 'status', 'environment', 'market', 'setup', 'wallet']);
         $this->resetPage();
     }
 
@@ -57,6 +71,8 @@ class ExecutionIndex extends Component
             'status' => $this->status,
             'environment' => $this->environment,
             'market' => $this->market,
+            'setup' => $this->setup,
+            'wallet' => $this->wallet,
         ];
 
         return view('livewire.executions.execution-index', [

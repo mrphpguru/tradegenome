@@ -20,7 +20,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-from bots.tradegenome_sentinel.alerts import ema5, emabuy
+from bots.tradegenome_sentinel.alerts import ema5, emabuy, trend200
 from bots.tradegenome_sentinel.data import native
 from bots.tradegenome_sentinel.live.feed import LIVE_DIR
 
@@ -95,7 +95,7 @@ def default_settings(m: Market) -> dict:
     nearing an untouched key level (PDH / PDL, EQ, 4H), within level_near price points; ema5: the EMA5 live signals
     (alerts/ema5.py), and emabuy: the EMA buy 15M live signals (alerts/emabuy.py), on markets with a live recorder
     folder only."""
-    return {**({"ema5": dict(ema5.DEFAULTS), "emabuy": dict(emabuy.DEFAULTS)} if m.live_dir else {}),"setup_tfs": list(m.setup_tfs), "sound": True, "session_only": True, "trades": True, "near": m.near,
+    return {**({"ema5": dict(ema5.DEFAULTS), "emabuy": dict(emabuy.DEFAULTS), "trend200": dict(trend200.DEFAULTS)} if m.live_dir else {}),"setup_tfs": list(m.setup_tfs), "sound": True, "session_only": True, "trades": True, "near": m.near,
             "pnl_loss": "", "pnl_gain": "", "toast": True, "telegram": True, "snooze_until": None,
             "levels": True, "level_near": m.level_near}
 
@@ -108,9 +108,11 @@ def load(m: Market, root: Path = ROOT) -> dict:
     if m.live_dir:
         s["ema5"] = ema5.settings_of(s.get("ema5"))
         s["emabuy"] = emabuy.settings_of(s.get("emabuy"))
+        s["trend200"] = trend200.settings_of(s.get("trend200"))
     else:
         s.pop("ema5", None)
         s.pop("emabuy", None)
+        s.pop("trend200", None)
     alerts = [{"paused": False, **a} for a in d.get("alerts") or [] if isinstance(a, dict) and a.get("id")]
     return {"settings": s, "alerts": alerts}
 
@@ -234,6 +236,8 @@ def set_settings(m: Market, patch: dict, root: Path = ROOT, now: datetime | None
             s["ema5"] = ema5.clean(patch["ema5"] or {}, s.get("ema5"))
         if "emabuy" in patch and m.live_dir:
             s["emabuy"] = emabuy.clean(patch["emabuy"] or {}, s.get("emabuy"))
+        if "trend200" in patch and m.live_dir:
+            s["trend200"] = trend200.clean(patch["trend200"] or {}, s.get("trend200"))
         for k, what in (("pnl_loss", "the loss alert"), ("pnl_gain", "the gain alert")):
             if k in patch:
                 s[k] = _amount(patch[k], what, allow_blank=True)
@@ -297,7 +301,8 @@ def view(m: Market, root: Path = ROOT, limit: int = 30) -> dict:
     return {"market": m.key, "label": m.label, **d, "fired": hist[-limit:][::-1], "trades": st.get("trades_watch") or [],
             "trades_checked_utc": st.get("trades_checked_utc"), "trades_error": st.get("trades_error"),
             "levels_error": st.get("levels_error"),
-            **({"ema5": ema5_view(st.get("ema5") or {}), "emabuy": emabuy_view(st.get("emabuy") or {})} if m.live_dir else {})}
+            **({"ema5": ema5_view(st.get("ema5") or {}), "emabuy": emabuy_view(st.get("emabuy") or {}),
+                "trend200": trend200_view(st.get("trend200") or {})} if m.live_dir else {})}
 
 
 def ema5_view(st: dict) -> dict:
@@ -306,6 +311,11 @@ def ema5_view(st: dict) -> dict:
     return {"status": st.get("status") or {"state": "starting"}, "score": ema5.score(trades), "trades": trades[-15:][::-1],
             "near_score": ema5.score(near), "near": near[-8:][::-1],
             "error": st.get("error")}
+
+
+def trend200_view(st: dict) -> dict:
+    trades = [t for t in st.get("trades") or [] if t.get("status") in ("waiting", "open", "win", "loss")]
+    return {"score": st.get("score") or trend200.score([]), "trades": trades[-15:][::-1], "error": st.get("error")}
 
 
 def emabuy_view(st: dict) -> dict:

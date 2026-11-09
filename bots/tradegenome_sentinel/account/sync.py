@@ -48,11 +48,13 @@ class Trade:
         return self.open_qty == 0 and len(self.fills) > 1
 
 
-def merge(rows: list[dict], pair: str) -> list[Order]:
+def merge(rows: list[dict], pair: str, wallet: str | None = None) -> list[Order]:
+    """Fills → orders. With `wallet`, only that wallet's fills (each wallet is its own position: 65_TWO_WALLETS.md)."""
+    from bots.tradegenome_sentinel.account import wallets
     by: dict[str, Order] = {}
     seen = set()
     for r in rows:
-        if r.get("pair") != pair or r.get("fill_id") in seen:
+        if r.get("pair") != pair or r.get("fill_id") in seen or (wallet and wallets.wallet(r) != wallet):
             continue
         seen.add(r.get("fill_id"))
         q, p, f, ts = Decimal(str(r["quantity"])), Decimal(str(r["price"])), Decimal(str(r.get("fee_amount") or 0)), int(float(r["timestamp"]))
@@ -106,16 +108,19 @@ def group(orders: list[Order], pair: str, open_ids: set[str], now_ms: int) -> tu
     return trades, pos, flat_ms, None
 
 
-def tpsl(positions: list[dict], pair: str) -> tuple[str | None, str | None]:
+def tpsl(positions: list[dict], pair: str, wallet: str | None = None) -> tuple[str | None, str | None]:
+    from bots.tradegenome_sentinel.account import wallets
     for p in positions:
-        if p.get("pair") == pair and p.get("active_pos"):
+        if p.get("pair") == pair and p.get("active_pos") and (wallet is None or wallets.wallet(p) == wallet):
             s, t = p.get("stop_loss_trigger"), p.get("take_profit_trigger")
             return (_num(Decimal(str(s))) if s else None, _num(Decimal(str(t))) if t else None)
     return None, None
 
 
-def live_position(positions: list[dict], pair: str) -> Decimal:
-    return next((Decimal(str(p.get("active_pos") or 0)) for p in positions if p.get("pair") == pair), Decimal(0))
+def live_position(positions: list[dict], pair: str, wallet: str | None = None) -> Decimal:
+    from bots.tradegenome_sentinel.account import wallets
+    return next((Decimal(str(p.get("active_pos") or 0)) for p in positions if p.get("pair") == pair
+                 and (wallet is None or wallets.wallet(p) == wallet)), Decimal(0))
 
 
 def date_chunks(since: datetime, until: datetime, days: int = 7) -> list[tuple[str, str]]:

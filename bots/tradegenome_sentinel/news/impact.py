@@ -78,7 +78,8 @@ def line(st: dict, market: str, short: bool = False) -> str:
 
 EXC_PATH = native.STORAGE / "news" / "excursions.json"
 RULE_STOPS = native.STORAGE / "news" / "rule_stops.json"
-RULE_NAMES = {"ema5": "EMA5 rule stop", "emabuy": "EMA buy 15M rule stop", "ngfvg": "FVG after CHoCH rule stop"}
+RULE_NAMES = {"ema5": "EMA5 rule stop", "emabuy": "EMA buy 15M rule stop", "ngfvg": "FVG after CHoCH rule stop",
+              "trend200": "EMA200 trendline F1 rule stop"}
 
 
 def load_exc(path: Path = EXC_PATH) -> dict:

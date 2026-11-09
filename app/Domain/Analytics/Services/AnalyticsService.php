@@ -11,6 +11,7 @@ use App\Domain\Analytics\DTOs\OutcomeBaselineResult;
 use App\Domain\Analytics\DTOs\Period;
 use App\Domain\Analytics\DTOs\PlanAdherenceReportResult;
 use App\Domain\Analytics\DTOs\Scope;
+use App\Domain\Analytics\DTOs\SetupOutcomesResult;
 use App\Domain\Analytics\Queries\TradeCardsForDay;
 use App\Domain\Analytics\DTOs\SignalCorrelationReportResult;
 use App\Domain\Analytics\DTOs\StrategyEvolutionReportResult;
@@ -21,6 +22,7 @@ use App\Domain\Analytics\Reports\InstrumentOutcomesReport;
 use App\Domain\Analytics\Reports\OutcomeBaselineReport;
 use App\Domain\Analytics\Reports\PlanAdherenceReport;
 use App\Domain\Analytics\Reports\PortfolioCalendarReport;
+use App\Domain\Analytics\Reports\SetupOutcomesReport;
 use App\Domain\Analytics\Reports\SignalCorrelationReport;
 use App\Domain\Analytics\Reports\StrategyEvolutionReport;
 use App\Domain\Analytics\Reports\WorkflowFrictionReport;
@@ -50,6 +52,7 @@ final class AnalyticsService
         private readonly TradeCardsForDay $tradeCardsForDay,
         private readonly PlanAdherenceReport $planAdherence,
         private readonly InstrumentOutcomesReport $instrumentOutcomes,
+        private readonly SetupOutcomesReport $setupOutcomes,
     ) {
     }
 
@@ -129,5 +132,15 @@ final class AnalyticsService
     public function instrumentOutcomes(Period $period, Scope $scope): InstrumentOutcomesResult
     {
         return $this->instrumentOutcomes->build($period, $scope);
+    }
+
+    /**
+     * Real closed trades split by the setup the trader tagged, the funding wallet, both, or the symbol
+     * (66_TRADE_SETUP_TAG.md). Optional filters narrow to one setup ('untagged' for none) or one wallet.
+     */
+    public function setupOutcomes(Period $period, Scope $scope, string $by = 'setup', ?string $setup = null, ?string $wallet = null,
+        ?string $source = null): SetupOutcomesResult
+    {
+        return $this->setupOutcomes->build($period, $scope, $by, $setup, $wallet, $source);
     }
 }

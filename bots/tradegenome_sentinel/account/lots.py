@@ -149,7 +149,7 @@ def link(lots: list[Lot], orders: list[dict], pair: str, prev: dict[str, str]) -
 
 
 def view(lots: list[Lot], orders: list[dict], pair: str, links: dict[str, str], live_qty: Decimal, now_ms: int,
-         position_tpsl: tuple[str | None, str | None] = (None, None)) -> dict:
+         position_tpsl: tuple[str | None, str | None] = (None, None), managed: bool = False) -> dict:
     """What the page shows and the alerts check: the open lots with their SL / TP orders, the unlinked and left-over
     orders, and the warnings (each with a stable key, so an alert fires once)."""
     by = {x.key: x for x in lots}
@@ -192,10 +192,11 @@ def view(lots: list[Lot], orders: list[dict], pair: str, links: dict[str, str], 
                           "text": f"{what} orders on CoinDCX would close {_num(cover[k])}, but you hold {_num(held)}: "
                                   f"the extra {_num(cover[k] - held)} would open a position the other way."})
     for r in rows.values():
-        if r["sl"] is None and now_ms - r["opened_ms"] >= GRACE_MS and (len(rows) > 1 or not position_tpsl[0]):
+        if r["sl"] is None and now_ms - r["opened_ms"] >= GRACE_MS and (len(rows) > 1 and not managed or not position_tpsl[0]):
             warns.append({"key": f"nosl|{r['key']}", "level": "warn",
                           "text": f"Lot {r['name']} ({r['side']} {r['qty']} @ {r['entry']}) has no stop-loss order on CoinDCX."})
-    if len(rows) > 1 and (position_tpsl[0] or position_tpsl[1]):
+    # a Sentinel trail / booking (doc 64) manages the position as one: its own TP / SL closing all lots is intended
+    if len(rows) > 1 and not managed and (position_tpsl[0] or position_tpsl[1]):
         warns.append({"key": f"postpsl|{position_tpsl[0]}|{position_tpsl[1]}", "level": "warn",
                       "text": "The position's own TP / SL is set: it closes ALL lots at once. Use a separate stop / "
                               "target order per lot instead."})

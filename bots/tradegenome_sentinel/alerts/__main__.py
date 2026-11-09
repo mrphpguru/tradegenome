@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from bots.tradegenome_sentinel.alerts import ema5, emabuy, engine, ngfvg, notify, store  # noqa: E402
+from bots.tradegenome_sentinel.alerts import ema5, emabuy, engine, ngfvg, notify, store, trend200  # noqa: E402
 from bots.tradegenome_sentinel.data.sessions import closed  # noqa: E402
 from bots.tradegenome_sentinel.decisions import core as decisions  # noqa: E402
 
@@ -128,8 +128,14 @@ def pass_trades(m: store.Market, state: dict, s: dict, now: datetime, cs: list[e
 def lot_view(m: store.Market) -> dict | None:
     """This market's lots as the account-sync job last wrote them (38_COINDCX_LOTS.md), or None when missing or stale."""
     from bots.tradegenome_sentinel.account import live as account_live
+    from bots.tradegenome_sentinel.account import wallets
     views, stale = account_live.lot_views()
-    return None if stale else views.get(m.pair)
+    if stale:
+        return None
+    found = [views[b] for b in wallets.books(m.pair) if b in views]  # every wallet's lots (65_TWO_WALLETS.md)
+    if not found:
+        return None
+    return {**found[0], "lots": [lot for v in found for lot in v.get("lots") or []]}
 
 
 def lot_levels(lv: dict | None) -> dict[str, tuple[str | None, str | None]]:
@@ -453,8 +459,70 @@ def pass_ngfvg(m: store.Market, state: dict, s: dict, now: datetime, root: Path,
     st["sent"] = sorted(sent)[-1000:]
 
 
+TREND200_LATE = timedelta(minutes=10)  # an EMA200 trendline F1 message older than this is recorded, not pushed
+_trend200_seen: dict[str, int] = {}
+_trend200_newest: dict[str, int] = {}
+
+
+def pass_trend200(m: store.Market, state: dict, s: dict, now: datetime, root: Path, minutes=None) -> None:
+    """EMA200 trendline F1 (alerts/trend200.py, doc 67): ready when a strong flat-line break closes on the EMA200 side,
+    in the trade when the entry minute is recorded, each step (+1R, +2R, +3R) and the result; no trade for a weak break
+    or an out-of-range stop. Each message once (state trend200.sent); breaks before the first pass are never sent."""
+    st = state.setdefault("trend200", {"sent": [], "started_ms": int(now.timestamp() * 1000)})
+    if not s.get("trend200", {}).get("on", True):
+        return
+    if minutes is None and _trend200_seen.get(m.key) == int(now.timestamp() * 1000) // 60000:
+        return
+    minutes = trend200.minutes(now) if minutes is None else minutes
+    _trend200_seen[m.key] = int(now.timestamp() * 1000) // 60000
+    if not minutes:
+        return
+    newest = max(minutes)
+    if _trend200_newest.get(m.key) == newest:
+        return
+    _trend200_newest[m.key] = newest
+    rows = trend200.book(trend200.prep(minutes))
+    trades = [trend200.trade(x) for x in rows if x["stage"] != "busy"]
+    st["trades"] = trades[-60:]
+    st["score"] = trend200.score([t for t in trades if t["entry_ms"] >= st["started_ms"]])
+    st["newest_minute"] = newest
+    sent = set(st.get("sent") or [])
+    now_ms = int(now.timestamp() * 1000)
+
+    def send(step: str, x: dict, at_ms: int, text: str, tf: str, levels, **extra) -> None:
+        k = f"{x['key']}|{step}"
+        if k in sent:
+            return
+        sent.add(k)
+        st["sent"] = sorted(sent)  # before sending: never twice
+        fire(m, "trend200", f"TradeGenome · {m.label} {'BUY' if x['side'] == 'long' else 'SELL'} · {trend200.NAME} {step}", text, None, root,
+             push=now_ms - at_ms <= TREND200_LATE.total_seconds() * 1000, settings=s, now=now,
+             where=mark(m, at_ms, tf, levels), trend200_key=x["key"], event=step, **extra)
+
+    for x in rows:
+        if x["conf_ms"] + trend200.M15 < st["started_ms"] or x["stage"] == "busy":
+            continue
+        broke = x["conf_ms"] + trend200.M15
+        if x["stage"] in ("weak", "stop"):
+            send("no trade", x, broke, trend200.no_trade_text(m.label, x), "15M", [x["level"], x.get("stop")])
+            continue
+        send("ready", x, broke, trend200.ready_text(m.label, x), "15M", [x["level"], x.get("stop")])
+        if x["stage"] == "waiting":
+            continue
+        send("filled", x, x["entry_ms"], trend200.filled_text(m.label, x), "1M", [x["entry"], x["stop"]])
+        for step in x.get("steps") or []:
+            if step[2] != "trail":  # trail moves are on the trade card and in the state, not a message each
+                send(step[2], x, step[0], trend200.step_text(m.label, x, step), "1M", [x["entry"], step[1]])
+        if x["stage"] == "closed":
+            tr = trend200.trade(x)
+            send("result", x, x["exit_ms"], trend200.result_text(m.label, x, st["score"]), "1M", [x["entry"], x["exit"]],
+                 result=decisions.result_of_trade(tr))
+    st["sent"] = sorted(sent)[-1000:]
+
+
 def pass_market(m: store.Market, state: dict, now: datetime, get, root: Path = store.ROOT, trades=None,
-                levels=None, lots_view=None, ema5_minutes=None, emabuy_minutes=None, ngfvg_minutes=None) -> dict:
+                levels=None, lots_view=None, ema5_minutes=None, emabuy_minutes=None, ngfvg_minutes=None,
+                trend200_minutes=None) -> dict:
     trades = trades or open_trades
     lots_view = lots_view or lot_view
     levels = levels or key_levels
@@ -559,6 +627,15 @@ def pass_market(m: store.Market, state: dict, now: datetime, get, root: Path = s
             if (state.get("emabuy") or {}).get("error") != err:
                 log(err, m.key, traceback.format_exc(limit=3))
             state.setdefault("emabuy", {})["error"] = err
+    if m.key == "xau":
+        try:
+            pass_trend200(m, state, s, now, root, trend200_minutes)
+            state.setdefault("trend200", {})["error"] = None
+        except Exception as e:  # paper and by hand: its problem never stops the other alerts
+            err = f"EMA200 trendline pass failed: {type(e).__name__}: {e}"[:200]
+            if (state.get("trend200") or {}).get("error") != err:
+                log(err, m.key, traceback.format_exc(limit=3))
+            state.setdefault("trend200", {})["error"] = err
     if m.key in ngfvg.MARKETS:
         try:
             pass_ngfvg(m, state, s, now, root, ngfvg_minutes)
