@@ -1,6 +1,7 @@
 """Daily read-only, append-only archive of CoinDCX candles (owner decision D2, 2026-10-13): gold (XAU-USDT), natural gas
-(NATGAS-USDT) since 2026-10-24, and silver (XAG-USDT) and WTI crude (CL-USDT) since 2026-11-02, each of the others in its
-own folder (MARKETS). Owner rule 2026-11-02: every market's candles are kept in MySQL, day by day, so our history does
+(NATGAS-USDT) since 2026-10-24, silver (XAG-USDT) and WTI crude (CL-USDT) since 2026-11-02, and ether (ETH-USDT) and
+bitcoin (BTC-USDT) since 2026-11-09, each of the others in its own folder (MARKETS). Crypto trades around the clock, so
+for those two every missing minute counts as a gap (no closed-market window). Owner rule 2026-11-02: every market's candles are kept in MySQL, day by day, so our history does
 not depend on CoinDCX continuing to serve it.
 
 One file per complete UTC day and resolution: archive/<res>/<YYYY>/<MM>/<YYYY-MM-DD>.json, holding the HTTP response
@@ -49,6 +50,7 @@ class Market:
     root: Path
     first: date
     prefix: str  # prefix of this market's archive_file paths in MySQL; "" for gold, whose files came first
+    always_open: bool = False  # crypto: no weekend or daily break, every missing minute is an open-market gap
 
 
 MARKETS = {
@@ -59,6 +61,9 @@ MARKETS = {
     # the archive needs only the pair, so these do not wait for the feat/silver and feat/crude profiles
     "silver": Market("silver", "B-XAG_USDT", native.STORAGE / "instruments" / "xag" / "archive", date(2026, 1, 19), "xag/"),
     "crude": Market("crude", "B-CL_USDT", native.STORAGE / "instruments" / "cl" / "archive", date(2026, 3, 27), "cl/"),
+    # owner 2026-11-09; CoinDCX serves both from 2024, started at gold's first day so the markets line up
+    "eth": Market("eth", "B-ETH_USDT", native.STORAGE / "instruments" / "eth" / "archive", FIRST_DAY, "eth/", True),
+    "btc": Market("btc", "B-BTC_USDT", native.STORAGE / "instruments" / "btc" / "archive", FIRST_DAY, "btc/", True),
 }
 
 
@@ -98,16 +103,17 @@ def candles_key(rows: list[dict]) -> str:
     return _sha(json.dumps(norm))
 
 
-def summarise(rows: list[dict], resolution: str, day: date) -> dict:
+def summarise(rows: list[dict], resolution: str, day: date, always_open: bool = False) -> dict:
     tf = RESOLUTIONS[resolution]
+    shut = (lambda t: None) if always_open else closed
     start = datetime.combine(day, datetime.min.time(), UTC)
     series = parse_rows(rows, tf)
     in_day = {t: b for t, b in series.bars.items() if start <= t < start + timedelta(days=1)}
     expected = [start + tf.delta * k for k in range(int(timedelta(days=1) / tf.delta))]
     missing = [t for t in expected if t not in in_day and t not in series.excluded]
     return {"expected": len(expected), "valid": len(in_day),
-            "missing_open_market_utc": [t.isoformat() for t in missing if closed(t) is None],
-            "missing_closed_window": sum(1 for t in missing if closed(t)),
+            "missing_open_market_utc": [t.isoformat() for t in missing if shut(t) is None],
+            "missing_closed_window": sum(1 for t in missing if shut(t)),
             "issues": {k: series.count(k) for k in {i.kind for i in series.issues}},
             "outside_day_rows": len(series.bars) - len(in_day)}
 
@@ -152,13 +158,14 @@ def _manifest(root: Path, entry: dict) -> None:
         f.write(json.dumps(entry, sort_keys=True) + "\n")
 
 
-def archive_day(root: Path, resolution: str, day: date, get: Callable = http_raw, pair: str = native.PAIR) -> dict:
+def archive_day(root: Path, resolution: str, day: date, get: Callable = http_raw, pair: str = native.PAIR,
+                always_open: bool = False) -> dict:
     """Archive one complete day if not yet archived, or re-verify an archived one. Returns what happened."""
     path = day_path(root, resolution, day)
     fetch, body, rows = fetch_day(resolution, day, get, pair)
     if fetch["error"] or fetch["payload_status"] not in ("ok", "no_data"):
         return {"day": day.isoformat(), "resolution": resolution, "action": "fetch_failed", "fetch": fetch}
-    record = {"provenance": fetch, "candles_sha256": candles_key(rows), "summary": summarise(rows, resolution, day),
+    record = {"provenance": fetch, "candles_sha256": candles_key(rows), "summary": summarise(rows, resolution, day, always_open),
               "response_body": body}
     if not path.exists():
         text = json.dumps(record, indent=1, default=str)
@@ -192,7 +199,7 @@ def complete_days(now: datetime, first: date = FIRST_DAY) -> list[date]:
 
 
 def run(root: Path = ARCHIVE_DIR, now: datetime | None = None, get: Callable = http_raw,
-        pause: float = PAUSE_SECONDS, first: date = FIRST_DAY, pair: str = native.PAIR) -> dict:
+        pause: float = PAUSE_SECONDS, first: date = FIRST_DAY, pair: str = native.PAIR, always_open: bool = False) -> dict:
     now = now or datetime.now(UTC)
     if get is http_raw and pair != native.PAIR:
         get = partial(http_raw, pair=pair)
@@ -203,7 +210,7 @@ def run(root: Path = ARCHIVE_DIR, now: datetime | None = None, get: Callable = h
         todo = [d for d in days if d not in archived]
         recheck = archived[-REVERIFY_DAYS:]
         for d in todo + recheck:
-            results.append(archive_day(root, resolution, d, get, pair))
+            results.append(archive_day(root, resolution, d, get, pair, always_open))
             if pause:
                 time.sleep(pause)
     summary = {"run_at": now.isoformat(), "results": [{k: v for k, v in r.items() if k != "fetch"} | (

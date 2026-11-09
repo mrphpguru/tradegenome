@@ -1,4 +1,4 @@
-"""python -m bots.tradegenome_sentinel.archive [gold] [natgas] [silver] [crude] — run the daily archive once per named market (default:
+"""python -m bots.tradegenome_sentinel.archive [gold] [natgas] [silver] [crude] [eth] [btc] — run the daily archive once per named market (default:
 gold only, as before): append-only files first (see daily.py), then load every not-yet-ingested manifest entry into
 MySQL (store/ingest.py; idempotent, catches up after a missed day). The files remain the original record: a MySQL
 failure never affects them and is retried by the next run.
@@ -78,7 +78,7 @@ def main(names: list[str], primary: bool | None = None) -> int:
     wait_for_mysql()
     for name in names or ["gold"]:
         m = daily.MARKETS[name]
-        s = daily.run(m.root, first=m.first, pair=m.pair)
+        s = daily.run(m.root, first=m.first, pair=m.pair, always_open=m.always_open)
         print(json.dumps({"market": name, "counts": s["counts"], "open_market_gaps": s["open_market_gaps"]}, indent=1))
         if any(r["action"] == "fetch_failed" for r in s["results"]):
             code = max(code, 1)

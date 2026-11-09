@@ -115,8 +115,9 @@ def test_another_market_records_its_pair_and_requests_it(tmp_path, monkeypatch):
 def test_every_market_has_its_own_pair_folder_and_prefix_and_the_daily_task_runs_them_all():
     ms = list(daily.MARKETS.values())
     assert {m.key: m.pair for m in ms} == {"gold": "B-XAU_USDT", "natgas": "B-NATGAS_USDT", "silver": "B-XAG_USDT",
-                                           "crude": "B-CL_USDT"}
-    assert len({m.root for m in ms}) == len({m.prefix for m in ms}) == len({m.pair for m in ms}) == 4
+                                           "crude": "B-CL_USDT", "eth": "B-ETH_USDT", "btc": "B-BTC_USDT"}
+    assert len({m.root for m in ms}) == len({m.prefix for m in ms}) == len({m.pair for m in ms}) == 6
+    assert [m.key for m in ms if m.always_open] == ["eth", "btc"]
     cmd = (Path(daily.__file__).parent / "run_archive.cmd").read_text(encoding="utf-8")
     assert "sys.argv=['archive', " + ", ".join(f"'{k}'" for k in daily.MARKETS) + "]" in cmd
 
@@ -128,3 +129,13 @@ def test_the_fcr_paper_record_runs_before_the_backup_and_only_where_its_worktree
     assert 'if exist "%FCR_DAILY%"' in cmd and "fcr_paper.log" in cmd
     ops = (root / "ops/start_sentinel.ps1").read_text(encoding="utf-8")
     assert "if (Test-Path $fcrPages)" in ops and "'--bind', '127.0.0.1'" in ops
+
+
+def test_crypto_counts_weekend_minutes_as_open_market_gaps():
+    sat = date(2026, 11, 7)   # COMEX shut all day; crypto trades
+    rows = [{"time": int(datetime(2026, 11, 7, 0, m, tzinfo=UTC).timestamp() * 1000), "open": 1, "high": 1, "low": 1,
+             "close": 1, "volume": 1} for m in range(10)]
+    metal = daily.summarise(rows, "1", sat)
+    crypto = daily.summarise(rows, "1", sat, always_open=True)
+    assert metal["missing_open_market_utc"] == [] and metal["missing_closed_window"] == 1430
+    assert len(crypto["missing_open_market_utc"]) == 1430 and crypto["missing_closed_window"] == 0
