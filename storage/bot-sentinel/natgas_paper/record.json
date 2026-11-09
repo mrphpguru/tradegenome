@@ -1,65 +1,251 @@
 {
- "built_utc": "2026-11-06T00:31:57.554452+00:00",
+ "built_utc": "2026-11-09T00:32:02.010190+00:00",
  "start_day": "2026-11-06",
- "data_to": 1793923140,
+ "data_to": 1794182340,
  "rules": {
   "A": {
    "main_session": "18:00-23:00",
    "sessions": {
     "05:30-13:30": {
      "summary": {
-      "signals": 0,
+      "signals": 2,
       "trades": 0,
       "open": 0,
       "won": 0,
       "net_r": 0,
       "usdt_100": 0
      },
-     "rows": []
+     "rows": [
+      {
+       "day": "2026-11-06",
+       "signal": "10:30",
+       "at": 1793941200,
+       "t_ms": 1793940300000,
+       "side": "sell",
+       "broke": 3.006,
+       "level": 3.024,
+       "status": "no trade",
+       "reason": "No valid FVG."
+      },
+      {
+       "day": "2026-11-06",
+       "signal": "21:00",
+       "at": 1793979000,
+       "t_ms": 1793978100000,
+       "side": "sell",
+       "broke": 3.037,
+       "level": 3.066,
+       "status": "no trade",
+       "gap": [
+        3.011,
+        3.012
+       ],
+       "gap_ticks": 1,
+       "fvg_candle": "21:09",
+       "candle_ms": 1793979540000,
+       "ready": "21:15",
+       "entry": 3.012,
+       "reason": "Reached the limit at 21:28, outside 05:30-13:30."
+      }
+     ]
     },
     "13:30-18:00": {
      "summary": {
-      "signals": 0,
+      "signals": 2,
       "trades": 0,
       "open": 0,
       "won": 0,
       "net_r": 0,
       "usdt_100": 0
      },
-     "rows": []
+     "rows": [
+      {
+       "day": "2026-11-06",
+       "signal": "10:30",
+       "at": 1793941200,
+       "t_ms": 1793940300000,
+       "side": "sell",
+       "broke": 3.006,
+       "level": 3.024,
+       "status": "no trade",
+       "reason": "No valid FVG."
+      },
+      {
+       "day": "2026-11-06",
+       "signal": "21:00",
+       "at": 1793979000,
+       "t_ms": 1793978100000,
+       "side": "sell",
+       "broke": 3.037,
+       "level": 3.066,
+       "status": "no trade",
+       "gap": [
+        3.011,
+        3.012
+       ],
+       "gap_ticks": 1,
+       "fvg_candle": "21:09",
+       "candle_ms": 1793979540000,
+       "ready": "21:15",
+       "entry": 3.012,
+       "reason": "Reached the limit at 21:28, outside 13:30-18:00."
+      }
+     ]
     },
     "18:00-23:00": {
      "summary": {
-      "signals": 0,
-      "trades": 0,
+      "signals": 2,
+      "trades": 1,
       "open": 0,
       "won": 0,
-      "net_r": 0,
-      "usdt_100": 0
+      "net_r": -1.03,
+      "usdt_100": -5.67
      },
-     "rows": []
+     "rows": [
+      {
+       "day": "2026-11-06",
+       "signal": "10:30",
+       "at": 1793941200,
+       "t_ms": 1793940300000,
+       "side": "sell",
+       "broke": 3.006,
+       "level": 3.024,
+       "status": "no trade",
+       "reason": "No valid FVG."
+      },
+      {
+       "day": "2026-11-06",
+       "signal": "21:00",
+       "at": 1793979000,
+       "t_ms": 1793978100000,
+       "side": "sell",
+       "broke": 3.037,
+       "level": 3.066,
+       "status": "closed",
+       "gap": [
+        3.011,
+        3.012
+       ],
+       "gap_ticks": 1,
+       "fvg_candle": "21:09",
+       "candle_ms": 1793979540000,
+       "ready": "21:15",
+       "entry": 3.012,
+       "fill": "21:28",
+       "fill_ms": 1793980680000,
+       "stop": 3.067,
+       "target": 2.957,
+       "stop_ticks": 55,
+       "reason": "Taken.",
+       "mark_r": -1.0312,
+       "exit": "21:52",
+       "exit_ms": 1793982120000,
+       "exit_day": "2026-11-06",
+       "exit_kind": "stop",
+       "px": 3.067,
+       "r": -1.03,
+       "usdt": -5.67
+      }
+     ]
     },
     "23:00-05:30": {
      "summary": {
-      "signals": 0,
+      "signals": 2,
       "trades": 0,
       "open": 0,
       "won": 0,
       "net_r": 0,
       "usdt_100": 0
      },
-     "rows": []
+     "rows": [
+      {
+       "day": "2026-11-06",
+       "signal": "10:30",
+       "at": 1793941200,
+       "t_ms": 1793940300000,
+       "side": "sell",
+       "broke": 3.006,
+       "level": 3.024,
+       "status": "no trade",
+       "reason": "No valid FVG."
+      },
+      {
+       "day": "2026-11-06",
+       "signal": "21:00",
+       "at": 1793979000,
+       "t_ms": 1793978100000,
+       "side": "sell",
+       "broke": 3.037,
+       "level": 3.066,
+       "status": "no trade",
+       "gap": [
+        3.011,
+        3.012
+       ],
+       "gap_ticks": 1,
+       "fvg_candle": "21:09",
+       "candle_ms": 1793979540000,
+       "ready": "21:15",
+       "entry": 3.012,
+       "reason": "Reached the limit at 21:28, outside 23:00-05:30."
+      }
+     ]
     },
     "All day": {
      "summary": {
-      "signals": 0,
-      "trades": 0,
+      "signals": 2,
+      "trades": 1,
       "open": 0,
       "won": 0,
-      "net_r": 0,
-      "usdt_100": 0
+      "net_r": -1.03,
+      "usdt_100": -5.67
      },
-     "rows": []
+     "rows": [
+      {
+       "day": "2026-11-06",
+       "signal": "10:30",
+       "at": 1793941200,
+       "t_ms": 1793940300000,
+       "side": "sell",
+       "broke": 3.006,
+       "level": 3.024,
+       "status": "no trade",
+       "reason": "No valid FVG."
+      },
+      {
+       "day": "2026-11-06",
+       "signal": "21:00",
+       "at": 1793979000,
+       "t_ms": 1793978100000,
+       "side": "sell",
+       "broke": 3.037,
+       "level": 3.066,
+       "status": "closed",
+       "gap": [
+        3.011,
+        3.012
+       ],
+       "gap_ticks": 1,
+       "fvg_candle": "21:09",
+       "candle_ms": 1793979540000,
+       "ready": "21:15",
+       "entry": 3.012,
+       "fill": "21:28",
+       "fill_ms": 1793980680000,
+       "stop": 3.067,
+       "target": 2.957,
+       "stop_ticks": 55,
+       "reason": "Taken.",
+       "mark_r": -1.0312,
+       "exit": "21:52",
+       "exit_ms": 1793982120000,
+       "exit_day": "2026-11-06",
+       "exit_kind": "stop",
+       "px": 3.067,
+       "r": -1.03,
+       "usdt": -5.67
+      }
+     ]
     }
    }
   },
@@ -68,58 +254,244 @@
    "sessions": {
     "05:30-13:30": {
      "summary": {
-      "signals": 0,
+      "signals": 2,
       "trades": 0,
       "open": 0,
       "won": 0,
       "net_r": 0,
       "usdt_100": 0
      },
-     "rows": []
+     "rows": [
+      {
+       "day": "2026-11-06",
+       "signal": "10:30",
+       "at": 1793941200,
+       "t_ms": 1793940300000,
+       "side": "sell",
+       "broke": 3.006,
+       "level": 3.024,
+       "status": "no trade",
+       "reason": "No valid FVG."
+      },
+      {
+       "day": "2026-11-06",
+       "signal": "21:00",
+       "at": 1793979000,
+       "t_ms": 1793978100000,
+       "side": "sell",
+       "broke": 3.037,
+       "level": 3.066,
+       "status": "no trade",
+       "gap": [
+        3.011,
+        3.012
+       ],
+       "gap_ticks": 1,
+       "fvg_candle": "21:09",
+       "candle_ms": 1793979540000,
+       "ready": "21:15",
+       "entry": 3.012,
+       "reason": "Reached the limit at 21:28, outside 05:30-13:30."
+      }
+     ]
     },
     "13:30-18:00": {
      "summary": {
-      "signals": 0,
+      "signals": 2,
       "trades": 0,
       "open": 0,
       "won": 0,
       "net_r": 0,
       "usdt_100": 0
      },
-     "rows": []
+     "rows": [
+      {
+       "day": "2026-11-06",
+       "signal": "10:30",
+       "at": 1793941200,
+       "t_ms": 1793940300000,
+       "side": "sell",
+       "broke": 3.006,
+       "level": 3.024,
+       "status": "no trade",
+       "reason": "No valid FVG."
+      },
+      {
+       "day": "2026-11-06",
+       "signal": "21:00",
+       "at": 1793979000,
+       "t_ms": 1793978100000,
+       "side": "sell",
+       "broke": 3.037,
+       "level": 3.066,
+       "status": "no trade",
+       "gap": [
+        3.011,
+        3.012
+       ],
+       "gap_ticks": 1,
+       "fvg_candle": "21:09",
+       "candle_ms": 1793979540000,
+       "ready": "21:15",
+       "entry": 3.012,
+       "reason": "Reached the limit at 21:28, outside 13:30-18:00."
+      }
+     ]
     },
     "18:00-23:00": {
      "summary": {
-      "signals": 0,
-      "trades": 0,
+      "signals": 2,
+      "trades": 1,
       "open": 0,
       "won": 0,
-      "net_r": 0,
-      "usdt_100": 0
+      "net_r": -1.03,
+      "usdt_100": -5.67
      },
-     "rows": []
+     "rows": [
+      {
+       "day": "2026-11-06",
+       "signal": "10:30",
+       "at": 1793941200,
+       "t_ms": 1793940300000,
+       "side": "sell",
+       "broke": 3.006,
+       "level": 3.024,
+       "status": "no trade",
+       "reason": "No valid FVG."
+      },
+      {
+       "day": "2026-11-06",
+       "signal": "21:00",
+       "at": 1793979000,
+       "t_ms": 1793978100000,
+       "side": "sell",
+       "broke": 3.037,
+       "level": 3.066,
+       "status": "closed",
+       "gap": [
+        3.011,
+        3.012
+       ],
+       "gap_ticks": 1,
+       "fvg_candle": "21:09",
+       "candle_ms": 1793979540000,
+       "ready": "21:15",
+       "entry": 3.012,
+       "fill": "21:28",
+       "fill_ms": 1793980680000,
+       "stop": 3.067,
+       "target": 2.957,
+       "stop_ticks": 55,
+       "reason": "Taken.",
+       "mark_r": -1.0312,
+       "exit": "21:52",
+       "exit_ms": 1793982120000,
+       "exit_day": "2026-11-06",
+       "exit_kind": "stop",
+       "px": 3.067,
+       "r": -1.03,
+       "usdt": -5.67
+      }
+     ]
     },
     "23:00-05:30": {
      "summary": {
-      "signals": 0,
+      "signals": 2,
       "trades": 0,
       "open": 0,
       "won": 0,
       "net_r": 0,
       "usdt_100": 0
      },
-     "rows": []
+     "rows": [
+      {
+       "day": "2026-11-06",
+       "signal": "10:30",
+       "at": 1793941200,
+       "t_ms": 1793940300000,
+       "side": "sell",
+       "broke": 3.006,
+       "level": 3.024,
+       "status": "no trade",
+       "reason": "No valid FVG."
+      },
+      {
+       "day": "2026-11-06",
+       "signal": "21:00",
+       "at": 1793979000,
+       "t_ms": 1793978100000,
+       "side": "sell",
+       "broke": 3.037,
+       "level": 3.066,
+       "status": "no trade",
+       "gap": [
+        3.011,
+        3.012
+       ],
+       "gap_ticks": 1,
+       "fvg_candle": "21:09",
+       "candle_ms": 1793979540000,
+       "ready": "21:15",
+       "entry": 3.012,
+       "reason": "Reached the limit at 21:28, outside 23:00-05:30."
+      }
+     ]
     },
     "All day": {
      "summary": {
-      "signals": 0,
-      "trades": 0,
+      "signals": 2,
+      "trades": 1,
       "open": 0,
       "won": 0,
-      "net_r": 0,
-      "usdt_100": 0
+      "net_r": -1.03,
+      "usdt_100": -5.67
      },
-     "rows": []
+     "rows": [
+      {
+       "day": "2026-11-06",
+       "signal": "10:30",
+       "at": 1793941200,
+       "t_ms": 1793940300000,
+       "side": "sell",
+       "broke": 3.006,
+       "level": 3.024,
+       "status": "no trade",
+       "reason": "No valid FVG."
+      },
+      {
+       "day": "2026-11-06",
+       "signal": "21:00",
+       "at": 1793979000,
+       "t_ms": 1793978100000,
+       "side": "sell",
+       "broke": 3.037,
+       "level": 3.066,
+       "status": "closed",
+       "gap": [
+        3.011,
+        3.012
+       ],
+       "gap_ticks": 1,
+       "fvg_candle": "21:09",
+       "candle_ms": 1793979540000,
+       "ready": "21:15",
+       "entry": 3.012,
+       "fill": "21:28",
+       "fill_ms": 1793980680000,
+       "stop": 3.067,
+       "target": 2.957,
+       "stop_ticks": 55,
+       "reason": "Taken.",
+       "mark_r": -1.0312,
+       "exit": "21:52",
+       "exit_ms": 1793982120000,
+       "exit_day": "2026-11-06",
+       "exit_kind": "stop",
+       "px": 3.067,
+       "r": -1.03,
+       "usdt": -5.67
+      }
+     ]
     }
    }
   }

@@ -4,14 +4,14 @@
    "median": 11.405,
    "n": 640,
    "since": "2026-01-09",
-   "computed_ms": 1794043503405,
+   "computed_ms": 1794100503641,
    "label": "EMA5 rule stop"
   },
   "emabuy": {
    "median": 27.89,
    "n": 108,
    "since": "2026-01-09",
-   "computed_ms": 1794043503405,
+   "computed_ms": 1794100503641,
    "label": "EMA buy 15M rule stop"
   }
  },
@@ -20,7 +20,7 @@
    "median": 0.035,
    "n": 79,
    "since": "2026-01-09",
-   "computed_ms": 1794043503405,
+   "computed_ms": 1794100503641,
    "label": "FVG after CHoCH rule stop"
   }
  },
@@ -29,7 +29,7 @@
    "median": 1.05,
    "n": 86,
    "since": "2026-01-09",
-   "computed_ms": 1794043503405,
+   "computed_ms": 1794100503641,
    "label": "FVG after CHoCH rule stop"
   }
  }

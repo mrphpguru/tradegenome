@@ -12,7 +12,7 @@
   }
  },
  "trades_error": null,
- "trades_checked_utc": "2026-11-08T00:31:33+00:00",
+ "trades_checked_utc": "2026-11-09T00:32:45+00:00",
  "levels_error": null,
  "ema5": {
   "sent": [
@@ -75,6 +75,7 @@
    "H|short|1793978820000",
    "H|short|1793982600000",
    "H|short|1793984400000",
+   "H|short|1794180600000",
    "N|short|1793698560000",
    "N|short|1793704140000",
    "N|short|1793705940000",
@@ -136,6 +137,7 @@
    "R|long|1793894940000",
    "R|long|1793921040000",
    "R|long|1793943360000",
+   "R|long|1794179700000",
    "R|short|1793593620000",
    "R|short|1793598840000",
    "R|short|1793622420000",
@@ -154,7 +156,8 @@
    "R|short|1793971620000",
    "R|short|1793978820000",
    "R|short|1793982600000",
-   "R|short|1793984400000"
+   "R|short|1793984400000",
+   "R|short|1794180600000"
   ],
   "trades": [
    {
@@ -555,14 +558,41 @@
     "exit_ms": 1793990640000,
     "net_pts": "-10.30",
     "net_usd": "-4.12"
+   },
+   {
+    "key": "short|1794180600000",
+    "side": "short",
+    "ret_ms": 1794180600000,
+    "conf_ms": 1794180780000,
+    "entry_ms": 1794180960000,
+    "stop_pts": "10",
+    "target_pts": "10",
+    "stop_level": "4081.27",
+    "target_r": "1",
+    "overlap": false,
+    "status": "win",
+    "entry": "4073.1",
+    "stop": "4081.27",
+    "target": "4064.93",
+    "cursor_ms": 1794182100000,
+    "exit": "4064.93",
+    "exit_ms": 1794182100000,
+    "net_pts": "7.36",
+    "net_usd": "2.94"
    }
   ],
-  "newest_minute": 1794097800000,
+  "newest_minute": 1794184260000,
   "status": {
-   "state": "watching",
-   "newest_ms": 1794002220000,
-   "ema": "4077.42",
-   "close": "4079.52"
+   "state": "armed",
+   "side": "short",
+   "since_ms": 1794183120000,
+   "last_gap_ms": 1794183300000,
+   "gap_level": "4083.7",
+   "gaps": 2,
+   "waits": 4,
+   "newest_ms": 1794184020000,
+   "ema": "4078.45",
+   "close": "4079.91"
   },
   "started": true,
   "error": null,
@@ -878,47 +908,18 @@
     "exit_ms": 1793954700000
    }
   ],
-  "newest_minute": 1794097800000,
+  "newest_minute": 1794184260000,
   "status": {
-   "newest_ms": 1794001500000,
-   "ema": "4070.91",
-   "close": "4079.52",
-   "state": "watching"
+   "state": "watching",
+   "newest_ms": 1794183300000,
+   "ema": "4071.99",
+   "close": "4079.91"
   },
   "started": true,
   "error": null
  },
  "trade_events": [],
- "trades_watch": [
-  {
-   "id": 255,
-   "side": "short",
-   "qty": "0.002",
-   "entry": "4078.87",
-   "stop": null,
-   "target": null,
-   "currency": "USDT",
-   "last": "4077.11",
-   "open_pnl": "+0.00",
-   "journal_url": "http://tradegenome.test/admin/executions/255"
-  },
-  {
-   "id": 256,
-   "side": "short",
-   "qty": "0.002",
-   "entry": "4079.21",
-   "stop": null,
-   "target": null,
-   "currency": "USDT",
-   "last": "4077.11",
-   "open_pnl": "+0.00",
-   "journal_url": "http://tradegenome.test/admin/executions/256"
-  }
- ],
+ "trades_watch": [],
  "levels_sent": [],
- "lot_warnings": [
-  "nosl|dcx:B-XAU_USDT:19c168c8-6c51-4ca4-b54b-9b4d76d6c824",
-  "nosl|dcx:B-XAU_USDT:33cb9976-dbb0-4882-9be3-bc2befb7dec0",
-  "postpsl|4095|4032.03"
- ]
+ "lot_warnings": []
 }
