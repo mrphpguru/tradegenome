@@ -1,20 +1,20 @@
 {
- "as_of": "2026-11-08T23:59:00+00:00",
+ "as_of": "2026-11-09T23:59:00+00:00",
  "judge_at": 30,
  "summary": {
   "A": {
-   "finished": 3,
+   "finished": 4,
    "open": 0,
    "won_pct": 0.0,
-   "net_r": -3.5,
-   "net_r_slip_025": -3.6
+   "net_r": -4.9,
+   "net_r_slip_025": -5.0
   },
   "B": {
-   "finished": 3,
+   "finished": 4,
    "open": 0,
    "won_pct": 0.0,
-   "net_r": -3.7,
-   "net_r_slip_025": -3.8
+   "net_r": -5.4,
+   "net_r_slip_025": -5.6
   },
   "C": {
    "finished": 2,
@@ -106,6 +106,33 @@
     "kind": "stop",
     "r": -1.172,
     "r_slip_025": -1.213
+   },
+   {
+    "day": "2026-11-09",
+    "side": "sell",
+    "s": -1,
+    "signal_ms": 1794235380000,
+    "entry": 4127.74,
+    "stop": 4129.95,
+    "target": 4123.32,
+    "retest": false,
+    "risk": 2.21,
+    "fcr_ms": 1794234600000,
+    "fcr_high": 4137.42,
+    "fcr_low": 4128.86,
+    "break_ms": 1794234900000,
+    "gap": [
+     4127.99,
+     4131.04
+    ],
+    "touch_ms": 1794235140000,
+    "entry_ms": 1794235440000,
+    "open": false,
+    "exit": 4129.95,
+    "exit_ms": 1794235800000,
+    "kind": "stop",
+    "r": -1.374,
+    "r_slip_025": -1.437
    }
   ],
   "B": [
@@ -189,6 +216,33 @@
     "kind": "stop",
     "r": -1.152,
     "r_slip_025": -1.19
+   },
+   {
+    "day": "2026-11-09",
+    "side": "sell",
+    "s": -1,
+    "signal_ms": 1794235380000,
+    "entry": 4127.74,
+    "stop": 4128.87,
+    "target": 4124.35,
+    "retest": false,
+    "risk": 1.13,
+    "fcr_ms": 1794234600000,
+    "fcr_high": 4137.42,
+    "fcr_low": 4128.86,
+    "break_ms": 1794234900000,
+    "gap": [
+     4127.99,
+     4131.04
+    ],
+    "touch_ms": 1794235140000,
+    "entry_ms": 1794235440000,
+    "open": false,
+    "exit": 4128.87,
+    "exit_ms": 1794235440000,
+    "kind": "stop",
+    "r": -1.731,
+    "r_slip_025": -1.779
    }
   ],
   "C": [

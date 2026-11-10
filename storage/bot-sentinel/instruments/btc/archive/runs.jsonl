@@ -1,0 +1,2 @@
+{"run_at": "2026-11-09T08:22:21.515819+00:00", "counts": {"archived": 608}, "open_market_gaps": [{"day": "2026-02-05", "resolution": "1", "missing": 1}, {"day": "2026-05-21", "resolution": "1", "missing": 1}]}
+{"run_at": "2026-11-10T00:31:52.795349+00:00", "counts": {"archived": 2, "verified_identical": 4}, "open_market_gaps": []}

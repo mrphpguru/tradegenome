@@ -1,0 +1,70 @@
+{
+ "lots": {
+  "dcx:B-XAU_USDT:da319229-8a36-4d3e-bfa4-ac2011334d35": {
+   "id": "s7fd401cb",
+   "market": "xau",
+   "label": "GOLD",
+   "wallet": "INR",
+   "side": "short",
+   "qty": "0.002",
+   "entry": "4130.89",
+   "opened_ms": 1794189484062,
+   "setup": null,
+   "setup_key": null,
+   "asked": false
+  },
+  "dcx:B-XAU_USDT:2befedb1-d931-423e-a3c2-a7edb72f2fb3": {
+   "id": "sa107d1a2",
+   "market": "xau",
+   "label": "GOLD",
+   "wallet": "USDT",
+   "side": "long",
+   "qty": "0.002",
+   "entry": "4132.3",
+   "opened_ms": 1794189394197,
+   "setup": null,
+   "setup_key": null,
+   "asked": false
+  },
+  "dcx:B-CL_USDT:38e99e70-6295-48eb-8422-ae2d60c126a9": {
+   "id": "sa5d98051",
+   "market": "cl",
+   "label": "CRUDE",
+   "wallet": "INR",
+   "side": "short",
+   "qty": "1",
+   "entry": "90.34",
+   "opened_ms": 1794201774451,
+   "setup": null,
+   "setup_key": null,
+   "match": {
+    "engine": "ngfvg",
+    "key": "1794201300000",
+    "at_ms": 1794201612000,
+    "side": "short",
+    "entry": 90.64,
+    "stop": 91.16,
+    "url": "http://127.0.0.1:8774/?mode=live&show=2026-11-09T05:18:00Z&tf=3M&levels=90.64,91.16,90.12"
+   },
+   "asked": true,
+   "message_id": 619
+  },
+  "dcx:B-XAU_USDT:4aaeddd8-67c3-4ec1-93d7-ffb80c172be2": {
+   "id": "s439ecb88",
+   "market": "xau",
+   "label": "GOLD",
+   "wallet": "INR",
+   "side": "short",
+   "qty": "0.4",
+   "entry": "4112.5",
+   "opened_ms": 1794244313127,
+   "setup": "own",
+   "setup_key": null,
+   "match": null,
+   "asked": true,
+   "message_id": 666,
+   "tagged_ms": 1794245498389,
+   "journal": "saved"
+  }
+ }
+}

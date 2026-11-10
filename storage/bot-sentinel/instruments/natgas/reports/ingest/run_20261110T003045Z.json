@@ -1,0 +1,68 @@
+{
+ "by_resolution": {
+  "1": {
+   "files": 1,
+   "files_ingested": 1,
+   "rows_read": 1440,
+   "inserted": 1440,
+   "identical": 0,
+   "conflicts": 0,
+   "in_file_duplicates": 0,
+   "rejected_rows": 0,
+   "missing_volume": 0
+  },
+  "15": {
+   "files": 1,
+   "files_ingested": 1,
+   "rows_read": 96,
+   "inserted": 96,
+   "identical": 0,
+   "conflicts": 0,
+   "in_file_duplicates": 0,
+   "rejected_rows": 0,
+   "missing_volume": 0
+  }
+ },
+ "conflicts_this_run": 0,
+ "state": {
+  "definition": "archive-ingest-1",
+  "manifest_sha256": "f1eacc26d83059f8d9586b2860628c1c280b6eecd7a2ae8051c2ffc00928c728",
+  "files": 456,
+  "files_rejected": [],
+  "raw_candles": 341674,
+  "raw_max_id": 2534333,
+  "candle_digest": "01876341df93851db7a8b6fe4d2676507bb2b9e8d28b55cc157f931b3375046b",
+  "observations": 0,
+  "fetches": 456,
+  "coverage": {
+   "1": {
+    "rows": 320306,
+    "first_utc": "2026-04-01 10:14:00",
+    "last_utc": "2026-11-09 23:59:00"
+   },
+   "15": {
+    "rows": 21368,
+    "first_utc": "2026-04-01 10:00:00",
+    "last_utc": "2026-11-09 23:45:00"
+   }
+  },
+  "missing_bars": {
+   "1": {
+    "open_market": 100,
+    "closed_window": 100
+   },
+   "15": {
+    "open_market": 0,
+    "closed_window": 0
+   }
+  },
+  "rejected_rows": {},
+  "warnings": {},
+  "verdict": "clean"
+ },
+ "state_sha256": "177e4088749cf01c8a7eb3bc1d86ad31a9cd37a718dc7db4d7c099ebf26ea800",
+ "new_dataset_row": true,
+ "new_quality_run": true,
+ "dataset_key": "arc-natgas-01876341df93",
+ "findings": 100
+}

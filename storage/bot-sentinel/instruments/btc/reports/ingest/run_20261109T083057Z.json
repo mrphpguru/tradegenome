@@ -1,0 +1,68 @@
+{
+ "by_resolution": {
+  "1": {
+   "files": 304,
+   "files_ingested": 304,
+   "rows_read": 437758,
+   "inserted": 437758,
+   "identical": 0,
+   "conflicts": 0,
+   "in_file_duplicates": 0,
+   "rejected_rows": 0,
+   "missing_volume": 0
+  },
+  "15": {
+   "files": 304,
+   "files_ingested": 304,
+   "rows_read": 29184,
+   "inserted": 29184,
+   "identical": 0,
+   "conflicts": 0,
+   "in_file_duplicates": 0,
+   "rejected_rows": 0,
+   "missing_volume": 0
+  }
+ },
+ "conflicts_this_run": 0,
+ "state": {
+  "definition": "archive-ingest-1",
+  "manifest_sha256": "94ba983b436db973437224bf5373e71f0bf00a70e377b94aba1e3ea5243d9c1c",
+  "files": 608,
+  "files_rejected": [],
+  "raw_candles": 466942,
+  "raw_max_id": 2531261,
+  "candle_digest": "f3c9cb374ca674c3d7bce9ae67349f788ae34409d40bab10ece77bf74a94149f",
+  "observations": 0,
+  "fetches": 608,
+  "coverage": {
+   "1": {
+    "rows": 437758,
+    "first_utc": "2026-01-09 00:00:00",
+    "last_utc": "2026-11-08 23:59:00"
+   },
+   "15": {
+    "rows": 29184,
+    "first_utc": "2026-01-09 00:00:00",
+    "last_utc": "2026-11-08 23:45:00"
+   }
+  },
+  "missing_bars": {
+   "1": {
+    "open_market": 2,
+    "closed_window": 0
+   },
+   "15": {
+    "open_market": 0,
+    "closed_window": 0
+   }
+  },
+  "rejected_rows": {},
+  "warnings": {},
+  "verdict": "clean"
+ },
+ "state_sha256": "e14fd1f3aa748b78c662d41d064cf487b06428f3bf13866ea23da89be27f39af",
+ "new_dataset_row": true,
+ "new_quality_run": true,
+ "dataset_key": "arc-btc-f3c9cb374ca6",
+ "findings": 2
+}

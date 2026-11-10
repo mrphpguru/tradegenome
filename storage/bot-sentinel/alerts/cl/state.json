@@ -2,7 +2,7 @@
  "setups_seen": [],
  "alerts": {},
  "trades_error": null,
- "trades_checked_utc": "2026-11-09T00:32:48+00:00",
+ "trades_checked_utc": "2026-11-10T00:32:45+00:00",
  "levels_error": null,
  "trade_events": [],
  "trades_watch": [],
@@ -11,7 +11,13 @@
  "ngfvg": {
   "sent": [
    "1793941200000|no trade",
-   "1793941200000|setup"
+   "1793941200000|setup",
+   "1794201300000|cancelled",
+   "1794201300000|place",
+   "1794201300000|setup",
+   "1794222000000|cancelled",
+   "1794222000000|place",
+   "1794222000000|setup"
   ],
   "started_ms": 1793875569802,
   "score": {
@@ -88,9 +94,55 @@
     "ticks": 106,
     "touch_ms": 1793997120000,
     "stage": "dead"
+   },
+   {
+    "key": "1794201300000",
+    "side": "sell",
+    "s": -1,
+    "at": 1794201300000,
+    "t": 1794200400000,
+    "broke": 90.83,
+    "level": 91.15,
+    "open_ms": 1794227400000,
+    "close_ms": 1794245400000,
+    "low": 90.58,
+    "high": 90.7,
+    "gap": 12,
+    "candle": 1794201120000,
+    "ready": 1794201480000,
+    "rule_b": true,
+    "entry": 90.64,
+    "stop": 91.16,
+    "target": 90.12,
+    "ticks": 52,
+    "stage": "cancelled",
+    "cancel_ms": 1794245400000
+   },
+   {
+    "key": "1794222000000",
+    "side": "sell",
+    "s": -1,
+    "at": 1794222000000,
+    "t": 1794221100000,
+    "broke": 89.34,
+    "level": 90.32,
+    "open_ms": 1794227400000,
+    "close_ms": 1794245400000,
+    "low": 89.03,
+    "high": 89.14,
+    "gap": 11,
+    "candle": 1794222540000,
+    "ready": 1794222900000,
+    "rule_b": true,
+    "entry": 89.09,
+    "stop": 90.33,
+    "target": 87.85,
+    "ticks": 124,
+    "stage": "cancelled",
+    "cancel_ms": 1794245400000
    }
   ],
-  "newest_minute": 1794184200000,
+  "newest_minute": 1794270600000,
   "error": null
  }
 }

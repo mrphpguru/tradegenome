@@ -7,11 +7,11 @@
  "alerts": {
   "8292cb99a4b7": {
    "armed": true,
-   "cursor_ms": 1794184260000
+   "cursor_ms": 1794270660000
   }
  },
  "trades_error": null,
- "trades_checked_utc": "2026-11-09T00:32:47+00:00",
+ "trades_checked_utc": "2026-11-10T00:32:45+00:00",
  "levels_error": null,
  "levels_sent": [],
  "trade_events": [],
@@ -26,7 +26,11 @@
    "1793885400000|setup",
    "1793979000000|filled",
    "1793979000000|result",
-   "1793979000000|setup"
+   "1793979000000|setup",
+   "1794207600000|no trade",
+   "1794207600000|setup",
+   "1794223800000|no trade",
+   "1794223800000|setup"
   ],
   "started_ms": 1793869313131,
   "score": {
@@ -122,9 +126,67 @@
     "r_exact": -1.0312261818181827,
     "r": -1.03,
     "usdt": -5.67
+   },
+   {
+    "key": "1794207600000",
+    "side": "sell",
+    "s": -1,
+    "at": 1794207600000,
+    "t": 1794206700000,
+    "broke": 3.138,
+    "level": 3.158,
+    "open_ms": 1794227400000,
+    "close_ms": 1794245400000,
+    "low": 3.119,
+    "high": 3.121,
+    "gap": 2,
+    "candle": 1794208860000,
+    "ready": 1794209220000,
+    "rule_b": false,
+    "entry": 3.12,
+    "stop": 3.159,
+    "target": 3.081,
+    "ticks": 39,
+    "touch_ms": 1794209400000,
+    "stage": "dead"
+   },
+   {
+    "key": "1794223800000",
+    "side": "sell",
+    "s": -1,
+    "at": 1794223800000,
+    "t": 1794222900000,
+    "broke": 3.135,
+    "level": 3.157,
+    "open_ms": 1794227400000,
+    "close_ms": 1794245400000,
+    "low": 3.132,
+    "high": 3.136,
+    "gap": 4,
+    "candle": 1794224880000,
+    "ready": 1794225240000,
+    "rule_b": false,
+    "entry": 3.134,
+    "stop": 3.158,
+    "target": 3.11,
+    "ticks": 24,
+    "touch_ms": 1794225300000,
+    "stage": "dead"
+   },
+   {
+    "key": "1794267000000",
+    "side": "sell",
+    "s": -1,
+    "at": 1794267000000,
+    "t": 1794266100000,
+    "broke": 3.37,
+    "level": 3.391,
+    "open_ms": 1794227400000,
+    "close_ms": 1794245400000,
+    "stage": "none"
    }
   ],
-  "newest_minute": 1794184200000,
+  "newest_minute": 1794270600000,
   "error": null
  }
 }
