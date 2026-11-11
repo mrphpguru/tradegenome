@@ -65,6 +65,40 @@
    "message_id": 666,
    "tagged_ms": 1794245498389,
    "journal": "saved"
+  },
+  "dcx:B-XAU_USDT:1ab0f7e0-3bc3-43dc-9a35-b2d410185018": {
+   "id": "s7a051ce2",
+   "market": "xau",
+   "label": "GOLD",
+   "wallet": "INR",
+   "side": "long",
+   "qty": "0.2",
+   "entry": "4142",
+   "opened_ms": 1794273354759,
+   "setup": "trend200",
+   "setup_key": null,
+   "match": null,
+   "asked": true,
+   "message_id": 709,
+   "tagged_ms": 1794273383506,
+   "journal": "The selected setup is invalid."
+  },
+  "dcx:B-XAU_USDT:9d979516-8b5f-47e3-8685-4cf227a4c3af": {
+   "id": "s1f25515c",
+   "market": "xau",
+   "label": "GOLD",
+   "wallet": "INR",
+   "side": "long",
+   "qty": "0.2",
+   "entry": "4122.41",
+   "opened_ms": 1794284392421,
+   "setup": "own",
+   "setup_key": null,
+   "match": null,
+   "asked": true,
+   "message_id": 720,
+   "tagged_ms": 1794284540514,
+   "journal": "later"
   }
  }
 }

@@ -1,18 +1,25 @@
 {
  "xau": {
   "ema5": {
-   "median": 11.39,
-   "n": 641,
+   "median": 11.35,
+   "n": 645,
    "since": "2026-01-09",
-   "computed_ms": 1794186900994,
+   "computed_ms": 1794273319169,
    "label": "EMA5 rule stop"
   },
   "emabuy": {
    "median": 27.89,
    "n": 108,
    "since": "2026-01-09",
-   "computed_ms": 1794186900994,
+   "computed_ms": 1794273319169,
    "label": "EMA buy 15M rule stop"
+  },
+  "trend200": {
+   "median": 15.87,
+   "n": 103,
+   "since": "2026-01-09",
+   "computed_ms": 1794273319169,
+   "label": "EMA200 trendline F1 rule stop"
   }
  },
  "natgas": {
@@ -20,7 +27,7 @@
    "median": 0.035,
    "n": 79,
    "since": "2026-01-09",
-   "computed_ms": 1794186900994,
+   "computed_ms": 1794273319169,
    "label": "FVG after CHoCH rule stop"
   }
  },
@@ -29,7 +36,7 @@
    "median": 1.05,
    "n": 86,
    "since": "2026-01-09",
-   "computed_ms": 1794186900994,
+   "computed_ms": 1794273319169,
    "label": "FVG after CHoCH rule stop"
   }
  }

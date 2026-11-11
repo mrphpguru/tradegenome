@@ -5710,5 +5710,61 @@
   "first_open": 100.89,
   "first_close": 100.99,
   "method_version": "react-1.0"
+ },
+ "us_cpi:2026-11|xau|react-1.0": {
+  "event_key": "us_cpi:2026-11",
+  "market": "xau",
+  "release_ms": 1794317400000,
+  "max_1m_range_pts": 46.32,
+  "range_x": 27.49,
+  "volume_x": 40.51,
+  "direction": -1,
+  "move_30m_pts": -13.46,
+  "back_inside_ms": null,
+  "first_open": 4078.34,
+  "first_close": 4056.93,
+  "method_version": "react-1.0"
+ },
+ "us_cpi:2026-11|xag|react-1.0": {
+  "event_key": "us_cpi:2026-11",
+  "market": "xag",
+  "release_ms": 1794317400000,
+  "max_1m_range_pts": 0.89,
+  "range_x": 17.8,
+  "volume_x": 39.15,
+  "direction": -1,
+  "move_30m_pts": -0.35,
+  "back_inside_ms": null,
+  "first_open": 52.33,
+  "first_close": 51.86,
+  "method_version": "react-1.0"
+ },
+ "us_cpi:2026-11|natgas|react-1.0": {
+  "event_key": "us_cpi:2026-11",
+  "market": "natgas",
+  "release_ms": 1794317400000,
+  "max_1m_range_pts": 0.012,
+  "range_x": 2.0,
+  "volume_x": 1.6,
+  "direction": 0,
+  "move_30m_pts": -0.007,
+  "back_inside_ms": 1794317580000,
+  "first_open": 3.455,
+  "first_close": 3.455,
+  "method_version": "react-1.0"
+ },
+ "us_cpi:2026-11|cl|react-1.0": {
+  "event_key": "us_cpi:2026-11",
+  "market": "cl",
+  "release_ms": 1794317400000,
+  "max_1m_range_pts": 0.38,
+  "range_x": 3.8,
+  "volume_x": 4.47,
+  "direction": -1,
+  "move_30m_pts": -0.64,
+  "back_inside_ms": null,
+  "first_open": 84.66,
+  "first_close": 84.59,
+  "method_version": "react-1.0"
  }
 }

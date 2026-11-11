@@ -7,13 +7,16 @@
  "alerts": {
   "8292cb99a4b7": {
    "armed": true,
-   "cursor_ms": 1794270660000
+   "cursor_ms": 1794359460000
   }
  },
  "trades_error": null,
- "trades_checked_utc": "2026-11-10T00:32:45+00:00",
+ "trades_checked_utc": "2026-11-11T01:12:16+00:00",
  "levels_error": null,
- "levels_sent": [],
+ "levels_sent": [
+  "a512903891efe30d",
+  "bb176fb9145c6f83"
+ ],
  "trade_events": [],
  "trades_watch": [],
  "lot_warnings": [],
@@ -184,9 +187,21 @@
     "open_ms": 1794227400000,
     "close_ms": 1794245400000,
     "stage": "none"
+   },
+   {
+    "key": "1794324600000",
+    "side": "sell",
+    "s": -1,
+    "at": 1794324600000,
+    "t": 1794323700000,
+    "broke": 3.431,
+    "level": 3.465,
+    "open_ms": 1794313800000,
+    "close_ms": 1794331800000,
+    "stage": "none"
    }
   ],
-  "newest_minute": 1794270600000,
+  "newest_minute": 1794359400000,
   "error": null
  }
 }
