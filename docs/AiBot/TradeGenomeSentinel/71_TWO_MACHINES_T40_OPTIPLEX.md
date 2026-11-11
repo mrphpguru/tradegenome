@@ -27,7 +27,11 @@ Started 2026-11-11. This doc covers the whole TradeGenome stack, not just Sentin
 - [x] Check memory: the full Dell memory test passed, and both 8 GB sticks are in
 - [ ] Fit a new CR2032 coin battery (the clock resets on every unplug) *(owner)*
 - [x] Memory: 2 × SK hynix HMA81GU7DJR8N-XN 8 GB ECC UDIMM, a matched pair at 2666. ECC is active (ie31200_edac). The feed watch alerts on any new corrected or uncorrected error (0/0 since boot on 11 Nov)
-- [ ] **Replace DIMM2** *(owner)*. BIOS → Dell Reliable Memory Technology Events shows DIMM1 = 0 and **DIMM2 = 7 defects** (seen 11 Nov). The BIOS blocks those bad spots before Linux starts, which is why Linux counts 0 errors, but it shows "Memory is experiencing errors and needs to be replaced" at every boot. Clearing the log does not stop it, because the count is stored on the stick. Buy one 8 GB DDR4 ECC **unbuffered** (UDIMM) stick, 2666 or faster (e.g. SK hynix HMA81GU7…), and fit it in DIMM2's slot. Running on DIMM1 alone (8 GB) is too tight: the T40 uses about 9 GB
+- [ ] **DIMM2: keep using it, replace it only if it gets worse** *(owner decision, 11 Nov)*. BIOS → Dell Reliable Memory Technology Events shows DIMM1 = 0 and **DIMM2 = 7 defects** (seen 11 Nov). The BIOS blocks those spots at every start, so all 16 GB can be used and Linux counts 0 errors. The boot message "needs to be replaced" stays, because the count is stored on the stick; the BIOS is set to continue past it. **Replace DIMM2 if:**
+  - (a) Telegram sends "MEMORY ERROR on the T40" (the feed watch reports any new ECC error, corrected or not), or
+  - (b) the BIOS shows DIMM2 above 7 the next time you are in F2.
+
+  Replacement: one 8 GB DDR4 ECC **unbuffered** (UDIMM) stick, 2666 or faster (e.g. SK hynix HMA81GU7…). DIMM1 alone (8 GB) is too tight: the T40 uses about 9 GB.
 - [ ] BIOS (owner, F2):
   - Clear the BIOS Events log (done 11 Nov; the warning still shows until DIMM2 is replaced).
   - POST Behavior → Warnings and Errors → **Continue on Warnings and Errors** (the memory message is an error, so plain "Continue on Warnings" still stops). Otherwise the T40 waits for F1 after a power cut.
