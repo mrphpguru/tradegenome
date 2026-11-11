@@ -5,4 +5,7 @@
 tzdata==2026.5
 # PyMySQL: pure-Python MySQL client for the Sentinel store (installed 2026-10-13 with owner approval).
 PyMySQL==1.1.1
+# cryptography: MySQL 8 caching_sha2_password login over TCP needs it right after a MySQL restart (T40 reboot 11 Nov:
+# the gold viewer crashed once on start-up without it).
+cryptography>=46
 websocket-client>=1.8,<2  # live price on the page (live/ticks.py); without it the page stays on the 10 s feed
