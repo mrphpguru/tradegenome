@@ -52,6 +52,17 @@ def db_up() -> bool:
         return False
 
 
+def ecc_counts() -> tuple[int, int] | None:
+    """Corrected and uncorrected memory errors counted by the ECC driver (EDAC) since boot; None where there is none."""
+    mcs = list(Path("/sys/devices/system/edac/mc").glob("mc*"))
+    if not mcs:
+        return None
+    try:
+        return (sum(int((m / "ce_count").read_text()) for m in mcs), sum(int((m / "ue_count").read_text()) for m in mcs))
+    except (OSError, ValueError):
+        return None
+
+
 def status(port: int) -> dict | None:
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/live/status", timeout=10) as r:
@@ -68,7 +79,8 @@ def main() -> None:
     state = {p: {"stale": False, "session": True, "last_answer": now(), "quiet_since": None,
                  "build_bad_since": None, "build_alerted": False} for p in FEEDS}
     db_down_since, db_alerted = None, False
-    log("feed watch up (linux)")
+    ecc_seen = ecc_counts()  # the T40 BIOS warned about memory errors (doc 71): any new ECC error alerts at once
+    log(f"feed watch up (linux); ECC errors since boot (corrected, uncorrected): {ecc_seen}")
     while True:
         t = now()
         if db_up():
@@ -80,6 +92,11 @@ def main() -> None:
             if not db_alerted and minutes(t, db_down_since) >= DB_ALERT_MINUTES:
                 alert(f"MySQL NOT RUNNING for {DB_ALERT_MINUTES} min: check `systemctl status mysql` on the T40.")
                 db_alerted = True
+        ecc = ecc_counts()
+        if ecc and ecc_seen and ecc != ecc_seen:
+            alert(f"MEMORY ERROR on the T40: ECC counted {ecc[0] - ecc_seen[0]} corrected and {ecc[1] - ecc_seen[1]} "
+                  f"uncorrected new error(s) (total since boot {ecc[0]}/{ecc[1]}). See doc 71; a stick may need replacing.")
+            ecc_seen = ecc
         health = {}
         for port, (name, key) in FEEDS.items():
             f, s = state[port], status(port)
@@ -125,7 +142,7 @@ def main() -> None:
                             "age_minutes": round(age, 1) if age is not None else None, "stale": stale, "reason": why,
                             "build": b.get("state") if b else None, "build_reason": b.get("reason") if b else None}
         (LOGS / "feed_health.json").write_text(json.dumps({"checked_utc": t.isoformat(), "stale_after_minutes": STALE_MINUTES,
-                                                           "markets": health}, indent=2), encoding="utf-8")
+                                                           "markets": health, "ecc_errors_since_boot": ecc}, indent=2), encoding="utf-8")
         time.sleep(30)
 
 

@@ -26,7 +26,12 @@ Started 2026-11-11. This doc covers the whole TradeGenome stack, not just Sentin
 - [x] Fix the display (DP-to-VGA adapter)
 - [x] Check memory: the full Dell memory test passed, and both 8 GB sticks are in
 - [ ] Fit a new CR2032 coin battery (the clock resets on every unplug) *(owner)*
-- [ ] Watch the memory error counters (EDAC) for several days (live since 11 Nov at the owner's go-ahead)
+- [x] Memory: 2 × SK hynix HMA81GU7DJR8N-XN 8 GB ECC UDIMM, a matched pair at 2666. ECC is active (ie31200_edac). The feed watch alerts on any new corrected or uncorrected error (0/0 since boot on 11 Nov)
+- [ ] BIOS (owner, F2):
+  - Clear the BIOS Events log. The old 2021 memory entries make it show "Memory is experiencing errors" at every boot.
+  - POST Behavior → Warnings and Errors → **Continue on Warnings**. Otherwise the T40 waits for F1 after a power cut.
+  - Power Management → AC Recovery → **Power On**.
+  - Then restart it once without touching the keyboard.
 - [ ] Get a UPS for the T40 and router (two power cuts in November) *(owner)*
 - [ ] Update the BIOS from 1.6.0 to the latest, on a day with stable power *(owner, at the console)*
 
@@ -46,7 +51,7 @@ Started 2026-11-11. This doc covers the whole TradeGenome stack, not just Sentin
 - [x] Windows-only parts checked: the desktop alert fails harmlessly on Linux (Telegram still sends); the home page finds `tailscale` on PATH
 - [x] "Who is live" guard on both machines (`ops/live_guard.py`)
 - [x] HTTPS links on `t40` for all eight ports and the app (443)
-- [x] Nightly MySQL backup on the T40 (03:30 IST); [ ] the owner registers the OptiPlex pull task (one command, blocked for me)
+- [x] Nightly MySQL backup on the T40 (03:30 IST), pulled to the OptiPlex at 05:15 (task "TradeGenome DB backup pull", registered 11 Nov)
 
 ### D. Shadow day (T40 records, no Telegram, no trading)
 - [x] Shortened at the owner's go-ahead: recording ran side by side from about 18:05 to 19:04 IST on 11 Nov
