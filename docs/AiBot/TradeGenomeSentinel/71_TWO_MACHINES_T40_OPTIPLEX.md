@@ -26,7 +26,7 @@ Started 2026-11-11. This doc covers the whole TradeGenome stack, not just Sentin
 - [x] Fix the display (DP-to-VGA adapter)
 - [x] Check memory: the full Dell memory test passed, and both 8 GB sticks are in
 - [ ] Fit a new CR2032 coin battery (the clock resets on every unplug) *(owner)*
-- [ ] Watch the memory error counters (EDAC) for several days with zero errors before going live
+- [ ] Watch the memory error counters (EDAC) for several days (live since 11 Nov at the owner's go-ahead)
 - [ ] Get a UPS for the T40 and router (two power cuts in November) *(owner)*
 - [ ] Update the BIOS from 1.6.0 to the latest, on a day with stable power *(owner, at the console)*
 
@@ -35,36 +35,36 @@ Started 2026-11-11. This doc covers the whole TradeGenome stack, not just Sentin
 - [x] Code from GitHub (deploy key), PHP 8.3 + Composer, Node 24, Python 3.15.2, MySQL 8.0, nginx
 - [x] App settings `.env` copied (own DB login, `db:pull` off, `APP_DEBUG=false`); `http://t40/` loads
 - [x] Database: all 113 tables, with matching row counts for the trading tables
-- [ ] Finish copying `option_chain_strikes` (11.9 M of 45 M rows; run in its own window)
-- [ ] Ubuntu 22.04 → 24.04 (later → 26.04): install pending updates and restart first, then upgrade at the console *(owner)*, then I re-enable the PHP and Tailscale package sources
-- [ ] Install the pending Ubuntu updates and turn on automatic security updates
+- [ ] Finish copying `option_chain_strikes`: resumable copy in its own window on the OptiPlex (21.9 M of 45 M rows at 19:03 on 11 Nov)
+- [ ] Ubuntu 22.04 → 24.04 (later → 26.04) at the console *(owner)*, then I re-enable the PHP and Tailscale package sources
+- [x] Pending Ubuntu updates installed (except 3 PHP-source packages: Launchpad unreachable on 11 Nov); automatic security updates on; restart test passed
 
 ### C. Make it run by itself (Linux services)
-- [ ] Replace `ops/start_sentinel.ps1` / `stop_sentinel.ps1` with systemd services that restart on failure and start after a power cut
-- [ ] `ops/backup_data.ps1` → a systemd timer for the daily data push from the T40
-- [ ] Laravel scheduler (`schedule:run` every minute) and queue worker as services, keeping `db:pull` OFF on the T40
-- [ ] Linux versions of the Windows-only parts: the desktop alert (`alerts/notify.py`) and the Tailscale path in `home/server.py`
-- [ ] "Who is live" guard: a machine refuses to start live jobs while the other one is live
-- [ ] HTTPS links for the viewers on `t40` (as on the OptiPlex today)
-- [ ] Nightly MySQL backup copied to the OptiPlex
+- [x] systemd services that restart on failure and start after a power cut (tested with a restart)
+- [x] Daily archive and data push from the T40 (`sentinel-archive.timer`, 06:00:30 IST)
+- [x] Queue worker running; scheduler timer installed but off until §G is decided (`db:pull` off in `.env`)
+- [x] Windows-only parts checked: the desktop alert fails harmlessly on Linux (Telegram still sends); the home page finds `tailscale` on PATH
+- [x] "Who is live" guard on both machines (`ops/live_guard.py`)
+- [x] HTTPS links on `t40` for all eight ports and the app (443)
+- [x] Nightly MySQL backup on the T40 (03:30 IST); [ ] the owner registers the OptiPlex pull task (one command, blocked for me)
 
 ### D. Shadow day (T40 records, no Telegram, no trading)
-- [ ] Run recording and viewers on the T40 for one full day next to the OptiPlex
-- [ ] Compare the 1-minute recordings of all six markets minute by minute; they must match
-- [ ] Check memory, CPU and disk on the T40 during a busy session
+- [x] Shortened at the owner's go-ahead: recording ran side by side from about 18:05 to 19:04 IST on 11 Nov
+- [x] All six markets: 786 of 786 minutes identical on both machines
+- [x] Memory: the desktop is off and 8 GB swap added; about 4.6 GB free after the restart (keep watching on busy sessions)
 
 ### E. Switch-over (only when no trade is open)
-- [ ] Stop the live jobs on the OptiPlex and turn off their auto-start
-- [ ] Copy the Sentinel `.env` (Telegram and CoinDCX keys) to the T40 over SSH, never through git
-- [ ] Set a fresh trade PIN on the T40's command line *(owner)*
-- [ ] Start live on the T40, then check the Telegram buttons, `/price`, `/trades`, the trailing stop and the alerts
-- [ ] Give the owner the new phone links (`t40`) and update the home page
+- [x] OptiPlex live jobs stopped and both Windows tasks disabled; its phone links are off (research ports kept)
+- [x] Sentinel `.env` and trade state copied over SSH. The T40 now prefers IPv4, because the CoinDCX key is bound to 49.37.0.59
+- [x] The PIN hash was copied, so the same PIN works. Place SL and Close are **OFF** until the owner runs `protect live` on the T40
+- [x] Live on the T40 from 11 Nov ~19:05 IST: decisions listening, account sync reading CoinDCX, trail and alerts running. [ ] The owner checks `/price` and `/trades` on Telegram
+- [x] New links: https://t40.taila10275.ts.net:8760/ (home), app https://t40.taila10275.ts.net/
 
 ### F. After the switch
-- [ ] OptiPlex as standby: write a failover runbook (pull the data, restore the last DB backup, start live there)
-- [ ] Update Python on the OptiPlex to 3.15 so both machines use the same version
-- [ ] Fix the 3 out-of-date Sentinel tests (they fail on both machines)
-- [ ] Rule for code updates: test on the OptiPlex → push → pull on the T40 → restart only the affected job
+- [x] Failover runbook (below)
+- [ ] OptiPlex Python 3.15: blocked, because `pydantic-core` (used by `anthropic`) has no Python 3.15 Windows build yet. Retry when it ships
+- [x] 2 out-of-date tests fixed. [ ] The third is the P3 core-freeze guard: `instrument/pipeline.py` and `profile.py` changed since the freeze, and it needs owner/CTO approval to re-pin
+- [x] Code update rule (below)
 
 ### G. Owner decisions
 - [ ] Restart MCX/NSE data collection on the T40? Laravel market capture has been stopped since September.
