@@ -179,6 +179,20 @@ function Check-Feeds {
         ConvertTo-Json -Depth 4 | Set-Content -Path (Join-Path $logs 'feed_health.json') -Encoding utf8
 }
 
+# One live machine only (doc 71): a job that talks to Telegram or CoinDCX does not start while the other machine (the
+# T40) serves the home page. Asked at most every 5 minutes.
+$liveJobs = @('alerts', 'decisions', 'account-sync', 'trail')
+$guardAt = [datetime]::MinValue
+$guardPeer = $null
+function OtherLive {
+    if (((Get-Date) - $script:guardAt).TotalMinutes -lt 5) { return $script:guardPeer }
+    $script:guardAt = Get-Date
+    $out = & $py -I (Join-Path $PSScriptRoot 'live_guard.py') 2>$null
+    $script:guardPeer = if ($LASTEXITCODE -eq 1) { "$out" } else { $null }
+    if ($script:guardPeer) { Log "live jobs held: $($script:guardPeer)" }
+    $script:guardPeer
+}
+
 function Start-Job1($job) {
     $stamp = (Get-Date).ToUniversalTime().ToString('yyyyMMdd_HHmmss')
     if ($job.Env) { foreach ($k in $job.Env.Keys) { Set-Item "env:$k" $job.Env[$k] } }
@@ -198,6 +212,7 @@ do {
         if (Running $job) { continue }
         if ($job.Needs -and -not (Answers $job.Needs)) { continue }  # a tracker waits for its viewer
         if ($job.NeedsDb -and -not (DbUp)) { continue }  # waiting here beats a crash and a new log every 35 s
+        if ($liveJobs -contains $job.Name -and (OtherLive)) { continue }
         Start-Job1 $job
     }
     try { Check-Db } catch { Log "database check failed: $_" }

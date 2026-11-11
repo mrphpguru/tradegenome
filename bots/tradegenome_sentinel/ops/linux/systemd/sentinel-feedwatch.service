@@ -1,0 +1,15 @@
+[Unit]
+Description=TradeGenome Sentinel feed and MySQL watch
+After=network-online.target
+PartOf=sentinel.target
+
+[Service]
+User=sunanda
+WorkingDirectory=/home/sunanda/sentinel/tradegenome
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/sunanda/sentinel/tradegenome/bots/.venv/bin/python -I /home/sunanda/sentinel/tradegenome/bots/tradegenome_sentinel/ops/linux/feed_watch.py
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=sentinel.target

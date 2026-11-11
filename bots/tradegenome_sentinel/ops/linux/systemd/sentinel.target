@@ -1,0 +1,7 @@
+# All Sentinel jobs: systemctl start|stop|status sentinel.target  (enabled = starts after every boot / power cut)
+[Unit]
+Description=TradeGenome Sentinel (all jobs)
+After=network-online.target mysql.service
+
+[Install]
+WantedBy=multi-user.target

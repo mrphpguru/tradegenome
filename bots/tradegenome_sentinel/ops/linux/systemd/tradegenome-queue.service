@@ -1,0 +1,13 @@
+[Unit]
+Description=TradeGenome Laravel queue worker
+After=network-online.target mysql.service
+
+[Service]
+User=sunanda
+WorkingDirectory=/home/sunanda/sentinel/tradegenome
+ExecStart=/usr/bin/php /home/sunanda/sentinel/tradegenome/artisan queue:work --sleep=3 --tries=3 --max-time=3600
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

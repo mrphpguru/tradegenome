@@ -73,7 +73,8 @@ def test_markdown_shapes_the_docs_use():
 
 def test_home_button_lands_on_every_served_page():
     assert server.HOME_BUTTON in server.with_home_button(b"<html><body>x</body></html>")
-    assert server.with_home_button(b"<p>no body tag</p>").endswith(server.HOME_BUTTON)
+    out = server.with_home_button(b"<p>no body tag</p>")  # no <body>: button and Indian-date script go at the end
+    assert out.startswith(b"<p>no body tag</p>" + server.HOME_BUTTON) and out.endswith(b"</script>")
 
 
 def test_every_market_has_a_live_folder_and_a_name():

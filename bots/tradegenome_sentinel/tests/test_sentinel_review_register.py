@@ -157,5 +157,5 @@ def test_the_page_carries_the_register_filters_and_navigation():
         assert f'<option value="{v}">' in html
     for hook in ("function openRegister", "function openRegisterRow", "function loadRegister", "/api/candidates/register",
                  "S.regOpen", "Verdicts are write-once", 'e.target.id === "cregback"', "initRegister();",
-                 "initSessions();", 'candles.setMarkers(Candidates.merge(marks, cmarks))'):
+                 "initSessions();", 'candles.setMarkers(Candidates.merge(', 'cmarks));'):  # trade-view chips (merged) + candidates
         assert hook in app, hook

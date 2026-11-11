@@ -1,0 +1,20 @@
+# One Sentinel job (doc 71): viewer-xau … viewer-eth, tracker-*, alerts, decisions, account, news, trail, home, library.
+# Restarts on exit, which replaces the 30 s loop of start_sentinel.ps1. Output: storage/bot-sentinel/logs/<job>.log
+[Unit]
+Description=TradeGenome Sentinel %i
+After=network-online.target mysql.service tailscaled.service
+Wants=network-online.target
+PartOf=sentinel.target
+
+[Service]
+User=sunanda
+WorkingDirectory=/home/sunanda/sentinel/tradegenome
+Environment=PYTHONUNBUFFERED=1 CHROME=/usr/bin/google-chrome
+ExecStart=/home/sunanda/sentinel/tradegenome/bots/.venv/bin/python -I /home/sunanda/sentinel/tradegenome/bots/tradegenome_sentinel/ops/linux/sentinel_job.py %i
+Restart=always
+RestartSec=30
+StandardOutput=append:/home/sunanda/sentinel/tradegenome/storage/bot-sentinel/logs/%i.log
+StandardError=append:/home/sunanda/sentinel/tradegenome/storage/bot-sentinel/logs/%i.log
+
+[Install]
+WantedBy=sentinel.target

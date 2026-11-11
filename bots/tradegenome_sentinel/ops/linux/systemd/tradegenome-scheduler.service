@@ -1,0 +1,9 @@
+[Unit]
+Description=TradeGenome Laravel scheduler (one run)
+After=mysql.service
+
+[Service]
+Type=oneshot
+User=sunanda
+WorkingDirectory=/home/sunanda/sentinel/tradegenome
+ExecStart=/usr/bin/php /home/sunanda/sentinel/tradegenome/artisan schedule:run

@@ -222,3 +222,17 @@ Mean net R per trade [90 % bootstrap range].
 Unchanged: zone-0.1, lq-0.5, `facts/zones.py`, the ez-0.1 rejection set, regime / structure engines, accepted
 artifacts, database. The ez payload gains the verdict element and the `quality` block; ez-0.1 rows are otherwise
 unchanged.
+
+## Only what can still happen (2026-11-11, owner)
+
+Trading view draws an EMA5 / EMA buy setup only while it can still lead to a trade: a heads-up still **forming**
+(gap + return printed, waiting for the confirm candle, with its "ready if the next close is …" line) or a signal trade
+still **waiting / open**. Failed setups (grey G · R · ✕ no confirm) and finished ones (win, loss, void, skipped) are
+hidden there and stay in Analysis view for review. A **picked** setup always draws in Trading view too: the one whose
+🔔 alert was shown from Telegram or the alerts list (the alert time falls between its gap candle and 15 min after its
+end), or the one clicked in a strategy list — so every message still lands on its marks. Code: `setupOnChart()` in
+`viewer/static/app.js`; test `test_trading_view_draws_only_setups_that_can_still_happen`.
+
+Same day, same idea for your own trades: the **Active only | Full day** switch beside the Trading view button
+(⚙ Chart → Your trades holds Off / Active only / Full day / All). Active only draws just the open position and its own
+fills (from its oldest open lot), never the fills of closed trades.

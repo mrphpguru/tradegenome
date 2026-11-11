@@ -136,3 +136,29 @@ def test_phone_labels_keep_the_three_nearest_distinct_levels_each_side():
     fn = src[src.index("function phoneLabels"):src.index("function drawBar")]
     out = node(f"const PHONE = () => true, PHONE_LABELS = 3; {fn} return [...phoneLabels([1, 2, 3, 3, 4, 6, 7, 8, 9], 5)].sort();")
     assert out == [2, 3, 4, 6, 7, 8]
+
+
+@need_node
+def test_trading_view_draws_only_setups_that_can_still_happen():
+    """Owner 2026-11-11: failed and finished EMA5 / EMA buy setups leave Trading view (Analysis keeps them); a setup
+    still forming or a signal trade still waiting / open stays; a picked setup (🔔 alert shown, or clicked) always draws."""
+    app = APP_JS.read_text(encoding="utf-8")
+    fn = app[app.index("function setupOnChart("):app.index("function watchMarks(")]
+    for call in ("rows.filter((r) => setupOnChart(r, null))", "e5Shown().filter((r) => setupOnChart(r, S.e5p.sel))",
+                 "ebShown().filter((r) => setupOnChart(r, S.ebp.sel))"):
+        assert call in app, call
+    assert app.count("e5Shown().filter((r) => setupOnChart(") == 2 and app.count("ebShown().filter((r) => setupOnChart(") == 2
+    script = (f"const S = {{ view: 'trading', al: {{}} }}; let TVOK = true;\n{fn}\n"
+              "const g = 1e12, w = (state) => ({ state, gap: { ms: g }, ret: { ms: g + 6e5 }, conf: { ms: g + 9e5 } });\n"
+              "const t = (status, extra = {}) => ({ status, entry_ms: g + 9e5, gap: { ms: g }, ret: { ms: g + 6e5 }, ...extra });\n"
+              "const r = { failed: setupOnChart(w('failed'), null), forming: setupOnChart(w('forming'), null),\n"
+              "  win: setupOnChart(t('win', { exit_ms: g + 2e6 }), null), open: setupOnChart(t('open'), null),\n"
+              "  waiting: setupOnChart(t('waiting'), null), skipped: setupOnChart(t('open', { skipped: true }), null),\n"
+              "  selected: setupOnChart(t('loss', { exit_ms: g + 2e6 }), g + 9e5) };\n"
+              "S.al.mark = { at: (g + 9e5) / 1000 }; r.alerted = setupOnChart(w('failed'), null);\n"
+              "S.al.mark = { at: (g + 9e6) / 1000 }; r.otherAlert = setupOnChart(w('failed'), null);\n"
+              "S.al.mark = null; S.view = 'analysis'; r.analysis = setupOnChart(w('failed'), null) && setupOnChart(t('win'), null);\n"
+              "process.stdout.write(JSON.stringify(r));")
+    r = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+    assert r == {"failed": False, "forming": True, "win": False, "open": True, "waiting": True, "skipped": False,
+                 "selected": True, "alerted": True, "otherAlert": False, "analysis": True}

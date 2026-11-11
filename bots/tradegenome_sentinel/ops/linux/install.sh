@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Install / switch the T40 services (doc 71). Run with sudo from the repo root.
+#   sudo bots/tradegenome_sentinel/ops/linux/install.sh shadow   recording, viewers, trackers, home, library, news, feed watch
+#   sudo bots/tradegenome_sentinel/ops/linux/install.sh live     shadow + alerts, decisions, account sync, trail, daily archive,
+#                                                                and the phone links (tailscale serve) incl. home :8760
+#   sudo bots/tradegenome_sentinel/ops/linux/install.sh stop     stop and disable every Sentinel job (standby)
+# The Laravel queue worker is enabled in every mode; the Laravel scheduler timer is installed but never enabled here.
+set -euo pipefail
+MODE=${1:?usage: install.sh shadow|live|stop}
+HERE=$(cd "$(dirname "$0")" && pwd)
+RECORD=(viewer-xau viewer-natgas viewer-xag viewer-cl viewer-btc viewer-eth
+        tracker-xau tracker-natgas tracker-xag tracker-cl tracker-btc tracker-eth home library news)
+LIVE=(alerts decisions account trail)
+PORTS=(8760 8766 8768 8772 8774 8776 8778 8795)
+
+cp "$HERE"/systemd/* /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now tradegenome-queue.service
+
+if [ "$MODE" = stop ]; then
+  systemctl disable --now sentinel.target sentinel-feedwatch.service sentinel-archive.timer 2>/dev/null || true
+  for j in "${RECORD[@]}" "${LIVE[@]}"; do systemctl disable --now "sentinel@$j.service" 2>/dev/null || true; done
+  for p in "${PORTS[@]}"; do tailscale serve --https="$p" off 2>/dev/null || true; done
+  echo "standby: no Sentinel jobs run"; exit 0
+fi
+
+JOBS=("${RECORD[@]}")
+if [ "$MODE" = live ]; then
+  JOBS+=("${LIVE[@]}")
+else
+  for j in "${LIVE[@]}"; do systemctl disable --now "sentinel@$j.service" 2>/dev/null || true; done
+  systemctl disable --now sentinel-archive.timer 2>/dev/null || true
+fi
+for j in "${JOBS[@]}"; do systemctl enable "sentinel@$j.service"; done
+systemctl enable sentinel-feedwatch.service sentinel.target
+systemctl start sentinel.target sentinel-feedwatch.service
+for j in "${JOBS[@]}"; do systemctl start "sentinel@$j.service"; done
+
+if [ "$MODE" = live ]; then
+  systemctl enable --now sentinel-archive.timer
+  for p in "${PORTS[@]}"; do tailscale serve --bg --https="$p" "http://127.0.0.1:$p" >/dev/null; done
+  tailscale serve --bg --https=443 http://127.0.0.1:80 >/dev/null   # the TradeGenome app: https://t40.<tailnet>/
+else
+  # shadow: no phone links, and above all no :8760 on the tailnet, which the live guard reads as "this machine is live"
+  for p in "${PORTS[@]}"; do tailscale serve --https="$p" off 2>/dev/null || true; done
+fi
+echo "mode $MODE: ${#JOBS[@]} jobs enabled"

@@ -2006,14 +2006,29 @@ function tradeShown(t) {
 function fillShown(atMs) {
   if (S.tmode === "all") return true;
   if (S.tmode === "off") return false;
-  if (S.tmode === "open") return !!(S.acct && S.acct.position);
+  if (S.tmode === "open") { const since = activeSinceMs(); return since != null && atMs >= since; }
   return atMs >= clockDayStartMs();
 }
+// When the open CoinDCX position began: its oldest open lot, else the last fill that left the account flat. null = no
+// open position (or it cannot be told), so "Active only" draws no fills of closed trades.
+function activeSinceMs() {
+  const p = S.acct && S.acct.position;
+  if (!p) return null;
+  const pr = S.pf && (S.pf.positions || []).find((x) => x.pair === S.acct.pair);
+  const ts = ((pr && pr.lots) || []).map((l) => +l.opened_ms).filter((v) => v > 0);
+  if (ts.length) return Math.min(...ts);
+  let net = (p.side === "long" ? 1 : -1) * +p.qty;
+  for (const f of [...(S.acct.fills || [])].sort((a, b) => b.at_ms - a.at_ms)) {
+    net -= (f.side === "buy" ? 1 : -1) * +f.qty;
+    if (Math.abs(net) < 1e-9) return f.at_ms;
+  }
+  return null;
+}
 function initTradeMarks() {
-  const el = $("tmode");
-  const sync = () => el.querySelectorAll("[data-tmode]").forEach((b) => b.classList.toggle("on", b.dataset.tmode === S.tmode));
+  const groups = ["tmode", "tmodeq"].map($).filter(Boolean);
+  const sync = () => groups.forEach((g) => g.querySelectorAll("[data-tmode]").forEach((b) => b.classList.toggle("on", b.dataset.tmode === S.tmode)));
   sync();
-  el.onclick = (e) => {
+  for (const el of groups) el.onclick = (e) => {
     const b = e.target.closest("[data-tmode]"); if (!b) return;
     S.tmode = b.dataset.tmode; sync();
     try { localStorage.setItem(TMODE_KEY, S.tmode); } catch { /* per-viewer convenience only */ }
@@ -3024,9 +3039,24 @@ const e5Shown = () => (S.e5p.data ? S.e5p.data.setups : []);
 
 // Setups that reached the heads-up stage but are not ready: always on the chart, so every message can be found on it. "forming"
 // also draws the close its confirm candle needs; "failed" keeps its marks, greyed, with the close that missed.
+// Trading view shows only what can still happen: a setup still forming, or a signal trade still waiting / open. Failed
+// and finished setups stay in Analysis view. A picked setup (its 🔔 alert shown from Telegram or the alerts list, or
+// clicked in a strategy list) is always drawn, so every message still lands on its marks.
+function setupOnChart(x, selMs) {
+  if (!(TVOK && S.view === "trading")) return true;
+  if (selMs != null && x.entry_ms === selMs) return true;
+  const m = S.al.mark;
+  if (m) {
+    const at = m.at * 1000, end = x.exit_ms || (x.conf && x.conf.ms) || x.ret.ms;
+    if (at >= x.gap.ms - 60000 && at <= end + 900000) return true;
+  }
+  if (x.state) return x.state === "forming";  // a watch row (heads-up stage)
+  return !x.skipped && ["waiting", "open"].includes(x.status);
+}
+
 function watchMarks(rows, name, barAt) {
   const out = [];
-  for (const x of rows) {
+  for (const x of rows.filter((r) => setupOnChart(r, null))) {
     const sh = x.side === "short", failed = x.state === "failed", rel = sh ? "≤" : "≥", n = (v) => (+v).toFixed(DP);
     const add = (ms, position, color, shape, text, tip) => {
       if (ms / 1000 > S.asOf) return;
@@ -3076,7 +3106,7 @@ function e5Story(x) {
 
 function e5Marks(barAt) {
   const out = [];
-  for (const x of e5Shown()) {
+  for (const x of e5Shown().filter((r) => setupOnChart(r, S.e5p.sel))) {
     const sh = x.side === "short", sel = S.e5p.sel === x.entry_ms, dim = x.skipped && !sel;
     const add = (ms, position, color, shape, text, tip) => {
       if (ms == null || ms / 1000 > S.asOf) return;
@@ -3116,7 +3146,7 @@ function drawE5Boxes(ctx, X, right, paneW, paneH) {
       ctx.fillStyle = "#111827"; ctx.textBaseline = "middle"; ctx.fillText(label, lx + 6, paneH - 16); ctx.restore();
     }
   }
-  for (const x of e5Shown()) {
+  for (const x of e5Shown().filter((r) => setupOnChart(r, S.e5p.sel))) {
     const sel = S.e5p.sel === x.entry_ms, gy = candles.priceToCoordinate(+x.gap_level);
     const ga = X(x.gap.ms / 1000), gb = X(x.ret.ms / 1000);
     if (gy !== null && ga !== null && gb !== null && x.gap.ms / 1000 <= S.asOf) {
@@ -3326,7 +3356,7 @@ function ebStory(x) {
 
 function ebMarks(barAt) {
   const out = [];
-  for (const x of ebShown()) {
+  for (const x of ebShown().filter((r) => setupOnChart(r, S.ebp.sel))) {
     const sel = S.ebp.sel === x.entry_ms, dim = (x.skipped || x.status === "skip") && !sel;
     const add = (ms, position, color, shape, text, tip) => {
       if (ms == null || ms / 1000 > S.asOf) return;
@@ -3366,7 +3396,7 @@ function drawEbBoxes(ctx, X, right, paneW, paneH) {
       ctx.fillStyle = "#111827"; ctx.textBaseline = "middle"; ctx.fillText(label, lx + 6, paneH - 16); ctx.restore();
     }
   }
-  for (const x of ebShown()) {
+  for (const x of ebShown().filter((r) => setupOnChart(r, S.ebp.sel))) {
     if (x.entry == null || x.status === "void" || x.entry_ms / 1000 > S.asOf) continue;
     const sel = S.ebp.sel === x.entry_ms;
     const a = X(x.entry_ms / 1000);

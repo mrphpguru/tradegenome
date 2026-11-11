@@ -1,0 +1,9 @@
+[Unit]
+Description=TradeGenome Sentinel daily archive at 06:00:30 IST
+
+[Timer]
+OnCalendar=*-*-* 06:00:30 Asia/Kolkata
+Persistent=true
+
+[Install]
+WantedBy=timers.target

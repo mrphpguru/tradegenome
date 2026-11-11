@@ -599,13 +599,14 @@
       <div class="tabs" id="tabs"></div>
       <span class="sessnow" id="sessnow" title="Session context at the chart clock — analytical windows, not a signal; feed state is shown separately in the header"></span>
       <button type="button" class="hbtn" id="viewsw" data-view="trading" hidden title="Switch between Trading view (only what an entry decision needs — Stage A entry zones, liquidity near price, valid setups) and Analysis view (every fact, zone and marker, named)">Trading view</button>
+      <span class="seg" id="tmodeq" role="group" aria-label="Your trades on the chart"><button type="button" data-tmode="open" title="Only the trade you are in now: its fills, line, chip and TP / SL; closed trades hidden">Active only</button><button type="button" data-tmode="today" title="Every trade of today (closed ones too) and the open position">Full day</button></span>
       <span class="calwrap" id="cfgwrap"><button type="button" id="cfgbtn" class="hbtn" title="Chart type, volume, indicators and the session overlay (display only)">⚙ Chart ▾</button>
         <div class="calpop cfgpop" id="cfgpop" role="dialog" aria-label="Chart settings">
           <div class="mtfgroup">Chart</div>
           <span class="seg" id="ctype" role="group" aria-label="Chart type" hidden><button type="button" data-ctype="candles" title="Candlesticks">🕯 Candles</button><button type="button" data-ctype="line" title="Line of closes">〰 Line</button></span>
           <label title="Volume as reported by CoinDCX (summed from 1M candles); display only"><input type="checkbox" id="vol-on"> ▮ Volume</label>
           <div class="mtfgroup">Your trades</div>
-          <span class="seg" id="tmode" role="group" aria-label="Your trades on the chart"><button type="button" data-tmode="off" title="No buy / sell markers or past-trade boxes (an open position's line and TP / SL stay)">Off</button><button type="button" data-tmode="open" title="Only the open position">Open</button><button type="button" data-tmode="today" title="Today's trades and the open position">Today</button><button type="button" data-tmode="all" title="Every trade">All</button></span>
+          <span class="seg" id="tmode" role="group" aria-label="Your trades on the chart"><button type="button" data-tmode="off" title="No buy / sell markers or past-trade boxes (an open position's line and TP / SL stay)">Off</button><button type="button" data-tmode="open" title="Only the trade you are in now; closed trades hidden">Active only</button><button type="button" data-tmode="today" title="Every trade of today (closed ones too) and the open position">Full day</button><button type="button" data-tmode="all" title="Every trade">All</button></span>
           <div class="indpop" id="indpop" hidden></div>
           <div id="sesssec">
             <div class="mtfgroup">Sessions</div>
