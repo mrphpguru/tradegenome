@@ -69,7 +69,7 @@ def main(name: str) -> None:
         os.execvp("node", args)
     elif name == "home":
         from bots.tradegenome_sentinel.home import server
-        server.main()
+        server.main([])
     elif name == "library":
         sys.argv = ["server.py", "--port", "8795"]
         runpy.run_path(str(REPO / "bots/tradegenome_sentinel/library/server.py"), run_name="__main__")
