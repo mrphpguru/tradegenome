@@ -1,0 +1,11 @@
+{
+ "setups_seen": [],
+ "alerts": {},
+ "trades_error": null,
+ "trades_checked_utc": "2026-11-11T13:33:30+00:00",
+ "levels_error": null,
+ "trade_events": [],
+ "trades_watch": [],
+ "lot_warnings": [],
+ "levels_sent": []
+}

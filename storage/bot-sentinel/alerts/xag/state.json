@@ -2,10 +2,23 @@
  "setups_seen": [],
  "alerts": {},
  "trades_error": null,
- "trades_checked_utc": "2026-11-11T03:37:55+00:00",
+ "trades_checked_utc": "2026-11-11T13:33:29+00:00",
  "levels_error": null,
  "trade_events": [],
- "trades_watch": [],
+ "trades_watch": [
+  {
+   "id": 268,
+   "side": "short",
+   "qty": "0.2",
+   "entry": "52.82",
+   "stop": null,
+   "target": null,
+   "currency": "USDT",
+   "last": "52.85",
+   "open_pnl": "+0.00",
+   "journal_url": "http://tradegenome.test/admin/executions/268"
+  }
+ ],
  "lot_warnings": [],
  "levels_sent": []
 }
