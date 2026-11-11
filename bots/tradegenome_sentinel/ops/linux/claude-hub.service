@@ -1,0 +1,21 @@
+[Unit]
+Description=Claude Code hub (Remote Control from the phone), capped so it never starves the Sentinel jobs (doc 71)
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=forking
+User=sunanda
+WorkingDirectory=/home/sunanda/work/tradegenome
+Environment=PATH=/home/sunanda/.npm-global/bin:/home/sunanda/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=HOME=/home/sunanda
+ExecStart=/usr/bin/tmux new-session -d -s hub "claude remote-control --name t40-hub --spawn=same-dir"
+ExecStop=/usr/bin/tmux kill-session -t hub
+Restart=on-failure
+RestartSec=30
+MemoryHigh=1200M
+MemoryMax=1536M
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

@@ -130,3 +130,14 @@ If the T40's daily data push is rejected because origin moved on (new code was p
 4. Enable and start the Windows task "TradeGenome Sentinel" (`start_sentinel.ps1`), and check `tailscale serve status` (ports 8760…8795).
 5. Phone links go back to `desktop-eulmnmo…`.
 6. When the T40 is back: stop the OptiPlex jobs, commit and push the OptiPlex data, `git pull` on the T40, and run `install.sh live`.
+
+## Claude hub on the T40 (owner decision, 11 Nov)
+
+The T40 is the one place to run Claude from the phone, because it is always on. The OptiPlex can sleep.
+
+- **Service:** `claude-hub.service` (copy in `ops/linux/claude-hub.service`) runs `claude remote-control --name t40-hub --spawn=same-dir` inside tmux session `hub`. It starts at boot. It is capped at 1.5 GB of memory (`MemoryMax`), so it can never starve the Sentinel jobs.
+- **Phone:** in the Claude app → Code, open **t40-hub**.
+- **Working copy:** `~/work/tradegenome`, with its own Python 3.15 in `bots/.venv` for tests. Claude edits only this copy. The live copy `~/sentinel/tradegenome` changes only through the deploy rule above (push to main, then `git pull` in the live copy).
+- **Login:** Claude Code is installed with npm in `~/.npm-global`. The login renews itself. If it ever asks again, run `claude auth login` in a tmux window and paste the code from the phone.
+- **Other machines:** the hub reaches them over Tailscale SSH with the key `~/.ssh/hub_ed25519` (`t40-hub`). Each Windows PC (`homedesk` OptiPlex, `homelapi` laptop, `officedesk` office) needs, once, in an admin PowerShell: install OpenSSH Server, start `sshd` automatically, and add the `t40-hub` public key to `C:\ProgramData\ssh\administrators_authorized_keys` (admins only). [ ] homedesk [ ] homelapi [ ] officedesk
+- **Watch it:** `ssh sunanda@t40 tmux attach -t hub` (detach with Ctrl+B then D).
