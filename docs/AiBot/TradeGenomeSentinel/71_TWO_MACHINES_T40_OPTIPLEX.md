@@ -70,3 +70,53 @@ Started 2026-11-11. This doc covers the whole TradeGenome stack, not just Sentin
 - [ ] Restart MCX/NSE data collection on the T40? Laravel market capture has been stopped since September.
 - [ ] Kotak sidecar: GitHub disabled Kotak's code repository, so wait for Kotak or drop the sidecar?
 - [ ] Ubuntu 24.04 → 26.04: when?
+
+## How the T40 runs (built 2026-11-11)
+
+Everything is in `bots/tradegenome_sentinel/ops/linux/`.
+
+**Jobs:**
+- Each job is a systemd service: `sentinel@<job>.service`. They are grouped under `sentinel.target`, which starts after every boot or power cut.
+- systemd restarts any job that stops, after 30 s.
+- `sentinel_job.py <job>` starts one job. It uses the same job list as `start_sentinel.ps1`, and a test keeps the two lists the same.
+- `sentinel-feedwatch.service` runs `feed_watch.py`: the Linux version of Check-Feeds/Check-Db, with the same thresholds.
+
+**Daily and nightly runs:**
+- `sentinel-archive.timer` (06:00:30 IST, live mode only) runs `run_archive.sh`: the archive, the paper records, then `backup_data.sh`, which pushes the data folders.
+- `tradegenome-dbbackup.timer` (03:30 IST) runs `db_backup.sh`: a full MySQL dump to `~/backups`, keeping the newest 3.
+- The OptiPlex copies the newest dump each morning (`ops/pull_db_backup.ps1`, Windows task "TradeGenome DB backup pull" at 05:15).
+
+**Laravel:**
+- `tradegenome-queue.service` runs the queue worker.
+- `tradegenome-scheduler.timer` is installed but **not enabled** (see §G).
+- nginx serves the app on `http://t40/`.
+
+**Modes:** `sudo bots/tradegenome_sentinel/ops/linux/install.sh shadow|live|stop`
+- `shadow`: recording, viewers, trackers, home, library, news and feed watch. There are no phone links and no `:8760` on the tailnet.
+- `live`: shadow plus alerts, decisions, account sync, trail and the daily archive, and the phone links (`tailscale serve` on 8760/8766/8768/8772/8774/8776/8778/8795, and 443 for the app).
+- `stop`: standby, with no Sentinel jobs.
+
+**Live guard:** `ops/live_guard.py`. A machine holds back alerts, decisions, account sync and trail while the other live-capable machine (`t40` or `desktop-eulmnmo`) serves the home page `:8760` on the tailnet. Both machines use it: the Linux launcher and `start_sentinel.ps1`.
+
+**Machine setup:**
+- 8 GB swap, with swappiness 10.
+- Logs: `storage/bot-sentinel/logs/<job>.service.log`, rotated weekly.
+- Desktop off: the T40 boots to `multi-user.target`. Turn the desktop back on with `sudo systemctl set-default graphical.target`.
+- Automatic Ubuntu security updates (`unattended-upgrades`).
+
+## Deploying code to the T40
+
+1. Change and test on the OptiPlex, then commit and push to main.
+2. Run `ssh sunanda@t40 'cd ~/sentinel/tradegenome && git pull --ff-only'`.
+3. Restart only what changed, for example `sudo systemctl restart sentinel@viewer-xau`. Static viewer files (app.js) are served from disk, so they need no restart.
+
+If the T40's daily data push is rejected because origin moved on (new code was pushed), it alerts. A `git pull` on the T40 fixes it, and the next run pushes.
+
+## Failover: the T40 is down, run live on the OptiPlex
+
+1. Make sure the T40 is really off or stopped: `sudo .../install.sh stop`, or it is offline in Tailscale. Only one live machine is allowed.
+2. On the OptiPlex, `git pull` (data up to the last daily push).
+3. Restore the newest dump from `D:\tradegenome-db-backups` into Laragon MySQL. This is needed only if the database is needed newer than the OptiPlex's own copy.
+4. Enable and start the Windows task "TradeGenome Sentinel" (`start_sentinel.ps1`), and check `tailscale serve status` (ports 8760…8795).
+5. Phone links go back to `desktop-eulmnmo…`.
+6. When the T40 is back: stop the OptiPlex jobs, commit and push the OptiPlex data, `git pull` on the T40, and run `install.sh live`.

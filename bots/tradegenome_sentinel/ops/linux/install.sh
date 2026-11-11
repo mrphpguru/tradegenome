@@ -15,7 +15,7 @@ PORTS=(8760 8766 8768 8772 8774 8776 8778 8795)
 
 cp "$HERE"/systemd/* /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable --now tradegenome-queue.service
+systemctl enable --now tradegenome-queue.service tradegenome-dbbackup.timer
 
 if [ "$MODE" = stop ]; then
   systemctl disable --now sentinel.target sentinel-feedwatch.service sentinel-archive.timer 2>/dev/null || true

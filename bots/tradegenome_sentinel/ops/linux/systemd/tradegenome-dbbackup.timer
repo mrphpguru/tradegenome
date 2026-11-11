@@ -1,0 +1,9 @@
+[Unit]
+Description=TradeGenome nightly MySQL backup at 03:30 IST (markets quiet; before the 06:00 archive)
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 Asia/Kolkata
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=TradeGenome nightly MySQL backup
+After=mysql.service
+
+[Service]
+Type=oneshot
+User=sunanda
+Nice=10
+IOSchedulingClass=idle
+ExecStart=/home/sunanda/sentinel/tradegenome/bots/tradegenome_sentinel/ops/linux/db_backup.sh
