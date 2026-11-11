@@ -18,8 +18,8 @@ from bots.tradegenome_sentinel.news import calendar, catalog
 MIN = 60_000
 STAGES = {"t60": (-60, 5), "t15": (-15, 3), "t5": (-5, 2), "after": (3, 7)}  # start offset (min), window (min)
 DIGEST_IST = time(7, 0)
-LABEL = {"xau": "GOLD", "xag": "SILVER", "natgas": "NATGAS", "cl": "CRUDE"}
-DP = {"xau": 2, "xag": 2, "natgas": 3, "cl": 2}
+LABEL = {"xau": "GOLD", "xag": "SILVER", "natgas": "NATGAS", "cl": "CRUDE", "btc": "BTC", "eth": "ETH"}
+DP = {"xau": 2, "xag": 2, "natgas": 3, "cl": 2, "btc": 1, "eth": 2}
 FOOT = "Sentinel only warns. It never closes or changes a trade."
 
 

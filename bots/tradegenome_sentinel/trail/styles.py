@@ -13,7 +13,7 @@ from __future__ import annotations
 
 STYLES = ("rule", "rsteps", "candle", "distance")
 NAMES = {"rule": "A · Rule trail", "rsteps": "B · R-steps", "candle": "C · 15M candle trail", "distance": "D · 1R behind best"}
-BUFFER = {"xau": 1.0, "xag": 0.05, "natgas": 0.005, "cl": 0.05}  # beyond the candle's low/high for style C
+BUFFER = {"xau": 1.0, "xag": 0.05, "natgas": 0.005, "cl": 0.05, "btc": 28.0, "eth": 1.1}  # beyond the candle's low/high for style C
 DISTANCE_R = 1.0
 
 

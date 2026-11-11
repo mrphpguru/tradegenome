@@ -83,8 +83,8 @@ def test_natural_gas_is_approved_with_its_own_data_identity_and_periods():
 
 
 def test_profiles_are_looked_up_by_key_and_unknown_markets_are_refused():
-    assert ip.get() is GOLD and set(ip.PROFILES) == {"xau", "natgas", "xag", "cl"}
-    with pytest.raises(KeyError, match="unknown instrument 'silver'; known: cl, natgas, xag, xau"):
+    assert ip.get() is GOLD and set(ip.PROFILES) == {"xau", "natgas", "xag", "cl", "btc", "eth"}
+    with pytest.raises(KeyError, match="unknown instrument 'silver'; known: btc, cl, eth, natgas, xag, xau"):
         ip.get("silver")
     assert GAS.to_json()["status"] == "approved" and GOLD.to_json()["tick"] == "0.01"
 

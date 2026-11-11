@@ -139,7 +139,7 @@ def rule_stops(path: Path = RULE_STOPS) -> dict:
 
 SEVERITY = ((8.0, "🔴", "HIGH"), (4.0, "🟠", "MEDIUM"), (0.0, "🟢", "LOW"))
 MIN_RATED = 5
-SHORT = {"xau": "GOLD", "xag": "SILVER", "natgas": "NATGAS", "cl": "CRUDE"}
+SHORT = {"xau": "GOLD", "xag": "SILVER", "natgas": "NATGAS", "cl": "CRUDE", "btc": "BTC", "eth": "ETH"}
 
 
 def severity(st: dict | None) -> tuple[str, str]:

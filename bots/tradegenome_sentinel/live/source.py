@@ -141,6 +141,8 @@ class LiveSource:
         self.lock = threading.Lock()
         self.snap: dict | None = None
         self.building = False
+        self.building_since: datetime | None = None  # when the running build started (live/build_watch.py)
+        self.watch = None  # live/build_watch.BuildWatch, started by the viewer
         self.build_error: str | None = None
         self.revisions: list[dict] = []
         self.consistency: dict | None = None
@@ -402,26 +404,47 @@ class LiveSource:
                 self._again = True
                 return
             self.building, self._again = True, False
-        threading.Thread(target=self._build_loop, daemon=True).start()
+            self.building_since = datetime.now(UTC)
+            gen = self._gen = getattr(self, "_gen", 0) + 1
+        threading.Thread(target=self._build_loop, args=(gen,), daemon=True).start()
 
-    def _build_loop(self) -> None:
+    def force_rebuild(self) -> None:
+        """A fresh build beside a hung one (live/build_watch.py): the hung thread, if it ever ends, changes nothing."""
+        with self.lock:
+            self.building, self._again = True, False
+            self.building_since = datetime.now(UTC)
+            gen = self._gen = getattr(self, "_gen", 0) + 1
+        threading.Thread(target=self._build_loop, args=(gen,), daemon=True).start()
+
+    def _build_loop(self, gen: int = 0) -> None:
         while True:
             try:
                 self.rebuild()
                 self.build_error = None
-            except Exception as e:  # surfaced in the status, never hidden
+            except Exception as e:  # surfaced in the status and the build log (live/build_watch.py), never hidden
                 self.build_error = f"{type(e).__name__}: {e}"[:300]
             with self.lock:
+                if gen != getattr(self, "_gen", 0):
+                    return  # a fresh build replaced this (hung) one
                 if not getattr(self, "_again", False):
                     self.building = False
+                    self.building_since = None
                     return
                 self._again = False
+                self.building_since = datetime.now(UTC)
+
+    def feed_newest_minute(self) -> datetime | None:
+        """Close time of the newest recorded minute (what a complete build reaches: rebuild's `asof`)."""
+        newest = self.feed.newest_ms()
+        return None if newest is None else datetime.fromtimestamp(newest / 1000, UTC) + MINUTE
 
     # ---- views ----------------------------------------------------------------------------------------------
     def status(self) -> dict:
         s = self.feed.status()
         snap = self.snap
-        s.update({"facts_asof": None if snap is None else snap["asof"].isoformat(), "facts_building": self.building,
+        watch = getattr(self, "watch", None)
+        s.update({"build_health": None if watch is None else watch.health(),
+                  "facts_asof": None if snap is None else snap["asof"].isoformat(), "facts_building": self.building,
                   "facts_error": self.build_error, "fact_revisions": self.revisions[-5:],
                   "fact_revision_count": sum(r["count"] for r in self.revisions), "consistency": self.consistency,
                   "source_conflicts": self.conflicts, "definition": LIVE_DEFINITION,

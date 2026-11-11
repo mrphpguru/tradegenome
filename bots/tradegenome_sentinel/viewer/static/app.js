@@ -1219,9 +1219,40 @@ const STYLE_KEY = "sentinel.chartStyle";
 function loadStyle() {
   try {
     const raw = JSON.parse(localStorage.getItem(STYLE_KEY));
-    if (raw && (raw.type === "candles" || raw.type === "line")) return { type: raw.type, inds: Ind.load(raw.inds) };
+    if (raw && (raw.type === "candles" || raw.type === "line")) return { type: raw.type, inds: Ind.load(raw.inds), fema: Ind.femaLoad(raw.fema) };
   } catch { /* default */ }
-  return { type: "candles", inds: Ind.load(null) };
+  return { type: "candles", inds: Ind.load(null), fema: [] };
+}
+
+// Fixed-timeframe EMA (indicators.js FEMA, /api/fema): values over the full history from the server, cached per
+// (timeframe, length, source); fetched again when the shown span grows or, live, once a minute at most.
+const femaSeries = [], femaCache = new Map();
+function femaPoints(c, from, to) {
+  const key = `${c.tf}|${c.period}|${c.src}`, e = femaCache.get(key), now = Date.now();
+  const covered = e && e.from <= from && e.to >= to;
+  if (!covered && !(e && e.busy) && !(e && now - e.at < 15000 && e.from <= from)) {
+    const next = { from: Math.min(from, e ? e.from : from), to, at: now, busy: true, pts: e ? e.pts : [], err: null };
+    femaCache.set(key, next);
+    fetch(`/api/fema?tf=${c.tf}&n=${c.period}&src=${c.src}&from=${next.from}&to=${to}`)
+      .then((r) => r.json())
+      .then((d) => { if (d.error) throw new Error(d.error); next.pts = d.points; })
+      .catch((err) => { next.err = String(err.message || err); next.to = -1; })
+      .finally(() => { next.busy = false; render(); });
+  }
+  return e ? e.pts : [];
+}
+
+function renderFema(data) {
+  const list = (S.style && S.style.fema) || [], chartSec = TFS.find(([n]) => n === S.tf)[1];
+  const from = data.length ? data[0].time - IST : S.asOf, to = Math.max(S.asOf, S.day.end || 0);
+  list.forEach((c, i) => {
+    if (!femaSeries[i]) femaSeries[i] = chart.addLineSeries({ priceLineVisible: false, lastValueVisible: false,
+      crosshairMarkerVisible: false, priceFormat: candles.options().priceFormat });
+    const fsec = tfSeconds(c.tf);
+    femaSeries[i].applyOptions({ color: c.color, lineWidth: c.width, visible: c.on, lineType: fsec > chartSec ? 1 : 0, title: "" });
+    femaSeries[i].setData(c.on ? Ind.femaLine(femaPoints(c, from - fsec, to), data, chartSec, S.asOf, IST) : []);
+  });
+  for (let i = list.length; i < femaSeries.length; i++) { femaSeries[i].applyOptions({ visible: false }); femaSeries[i].setData([]); }
 }
 function saveStyle() { try { localStorage.setItem(STYLE_KEY, JSON.stringify(S.style)); } catch { /* per-viewer only */ } }
 
@@ -1239,6 +1270,26 @@ function renderStyle(data, shown) {
     indSeries[i].setData(cfg.on ? Ind.series(cfg, closed) : []);
   });
   for (let i = S.style.inds.length; i < indSeries.length; i++) { indSeries[i].applyOptions({ visible: false }); indSeries[i].setData([]); }
+  renderFema(data);
+}
+
+function femaMenu() {
+  const F = Ind.FEMA, opt = (xs, v, f = (x) => x) => xs.map((x) => `<option value="${x}"${x === v ? " selected" : ""}>${f(x)}</option>`).join("");
+  const rows = S.style.fema.map((c, i) => {
+    const e = femaCache.get(`${c.tf}|${c.period}|${c.src}`);
+    return `<div class="indrow femarow" data-fema="${i}"><input type="checkbox" data-f="on" ${c.on ? "checked" : ""} title="Show">` +
+      `<input type="color" data-f="color" value="${c.color}" title="Colour">` +
+      `<select data-f="tf" title="Timeframe (always this one)">${opt(F.TFS, c.tf)}</select>` +
+      `<input type="number" data-f="period" min="${F.MIN}" max="${F.MAX}" value="${c.period}" title="Length (candles)">` +
+      `<select data-f="src" title="Source">${opt(F.SOURCES, c.src)}</select>` +
+      `<select data-f="width" title="Thickness">${opt(F.WIDTHS, c.width, (w) => `${w}px`)}</select>` +
+      `<button type="button" data-fema-del title="Remove">✕</button>` +
+      (e && e.err ? `<small class="mute"> ${esc(e.err)}</small>` : "") + "</div>";
+  }).join("");
+  return `<div class="mtfgroup">Fixed timeframe EMA · fema-0.1</div>${rows || '<small class="mute">none</small>'}` +
+    '<div class="indrow"><button type="button" id="femaadd">+ Add fixed timeframe EMA</button></div>' +
+    '<div class="note">Always calculated on the timeframe you pick, over the full history, from closed candles only: on a lower ' +
+    'timeframe it steps when that candle closes; it never shows a value early. Display only.</div>';
 }
 
 function indMenu() {
@@ -1247,7 +1298,8 @@ function indMenu() {
     `<button type="button" data-ind-del title="Remove">✕</button></div>`).join("");
   $("indpop").innerHTML = `<div class="mtfgroup">Indicators · ${Ind.VERSION}</div>${rows || '<small class="mute">none</small>'}` +
     (S.style.inds.length < Ind.PALETTE.length ? '<div class="indrow"><button type="button" id="indadd">+ Add EMA</button></div>' : "") +
-    '<div class="note">EMA of the closed candles of the shown timeframe (first value = mean of the first n closes). Display only.</div>';
+    '<div class="note">EMA of the closed candles of the shown timeframe (first value = mean of the first n closes). Display only.</div>' +
+    femaMenu();
 }
 
 function initStyle() {
@@ -1261,10 +1313,32 @@ function initStyle() {
     e.stopPropagation();
     if (e.target.id === "indadd") { S.style.inds.push({ kind: "ema", period: [9, 20, 50, 100, 200][S.style.inds.length % 5], on: true }); }
     else if (e.target.closest("[data-ind-del]")) { S.style.inds.splice(+e.target.closest("[data-ind]").dataset.ind, 1); }
+    else if (e.target.id === "femaadd") { S.style.fema.push({ ...Ind.FEMA.DEFAULT }); }
+    else if (e.target.closest("[data-fema-del]")) { S.style.fema.splice(+e.target.closest("[data-fema]").dataset.fema, 1); }
     else return;
     saveStyle(); indMenu(); render();
   };
+  $("indpop").oninput = (e) => {  // colour: the line follows the picker as it moves
+    const fr = e.target.closest("[data-fema]");
+    if (!fr || e.target.dataset.f !== "color") return;
+    S.style.fema[+fr.dataset.fema].color = e.target.value; saveStyle(); render();
+  };
   $("indpop").onchange = (e) => {
+    const fr = e.target.closest("[data-fema]");
+    if (fr) {
+      const c = S.style.fema[+fr.dataset.fema], f = e.target.dataset.f, F = Ind.FEMA;
+      if (f === "on") c.on = e.target.checked;
+      if (f === "color" && /^#[0-9a-fA-F]{6}$/.test(e.target.value)) c.color = e.target.value;
+      if (f === "tf" && F.TFS.includes(e.target.value)) c.tf = e.target.value;
+      if (f === "src" && F.SOURCES.includes(e.target.value)) c.src = e.target.value;
+      if (f === "width") c.width = +e.target.value;
+      if (f === "period") {
+        const n = Math.round(+e.target.value);
+        if (Number.isInteger(n) && n >= F.MIN && n <= F.MAX) c.period = n; else e.target.value = c.period;
+      }
+      saveStyle(); if (f !== "color") indMenu(); render();
+      return;
+    }
     const row = e.target.closest("[data-ind]"); if (!row) return;
     const c = S.style.inds[+row.dataset.ind];
     if (e.target.matches("[data-ind-on]")) c.on = e.target.checked;
@@ -2110,7 +2184,7 @@ function tkLastPrice() {
 }
 
 function tkDefaultStrategy() {
-  const want = { XAU: "gold", NAT: "natural gas", XAG: "silver", CLU: "crude" }[(S.jn.meta.symbol || "").slice(0, 3)] || "";
+  const want = { XAU: "gold", NAT: "natural gas", XAG: "silver", CLU: "crude", BTC: "bitcoin", ETH: "ether" }[(S.jn.meta.symbol || "").slice(0, 3)] || "";
   const s = S.tk.strategies.find((x) => x.name.toLowerCase().includes(want) && x.name.toLowerCase().includes("coindcx")) ||
     S.tk.strategies.find((x) => x.name.toLowerCase().includes(want)) || S.tk.strategies[0];
   return s ? s.version_id : null;
@@ -4424,7 +4498,7 @@ function applyInstrument(inst) {
   DP = inst.display_decimals;
   const fmtp = { priceFormat: { type: "price", precision: DP, minMove: +inst.tick } };
   candles.applyOptions(fmtp); lineSeries.applyOptions(fmtp);
-  indSeries.forEach((x) => x.applyOptions(fmtp));
+  indSeries.forEach((x) => x.applyOptions(fmtp)); femaSeries.forEach((x) => x.applyOptions(fmtp));
   const el = document.querySelector("header .inst");
   // the venue ("CoinDCX · ") drops on a phone, the instrument stays
   if (el && inst.label) el.innerHTML = esc(inst.label).replace(/^(.+? · )/, '<span class="lbl">$1</span>');

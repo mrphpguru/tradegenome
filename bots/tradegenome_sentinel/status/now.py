@@ -2,7 +2,7 @@
 Owner, 07-11-2026: "in low network Sentinel connect not able to load heavy viewer. So want best way to get market and
 trade information".
 
-    /price            all four markets, your open trades, Sentinel's open rule trades, the next news
+    /price            all four markets + bitcoin and ether, your open trades, Sentinel's open rule trades, the next news
     /price gold       one market in detail (today's range, last 15M candle, a setup forming, its next news)
     /trades           only the trades
 A 🔄 button under each answer updates the same message in place.
@@ -19,10 +19,13 @@ from bots.tradegenome_sentinel.data import native
 from bots.tradegenome_sentinel.news import calendar, candles, catalog
 
 MIN = 60_000
-LABEL = {"xau": "GOLD", "xag": "SILVER", "natgas": "NATGAS", "cl": "CRUDE"}
-DP = {"xau": 2, "xag": 2, "natgas": 3, "cl": 2}
+LABEL = {"xau": "GOLD", "xag": "SILVER", "natgas": "NATGAS", "cl": "CRUDE", "btc": "BTC", "eth": "ETH"}
+DP = {"xau": 2, "xag": 2, "natgas": 3, "cl": 2, "btc": 1, "eth": 2}
 WORDS = {"gold": "xau", "xau": "xau", "silver": "xag", "xag": "xag", "natgas": "natgas", "gas": "natgas", "ng": "natgas",
-         "crude": "cl", "oil": "cl", "cl": "cl"}
+         "crude": "cl", "oil": "cl", "cl": "cl", "btc": "btc", "bitcoin": "btc", "eth": "eth", "ether": "eth",
+         "ethereum": "eth"}
+# recorded by their viewers (8776, 8778); while a recording is behind, /price reads CoinDCX's public candles itself
+CRYPTO = {"btc": "B-BTC_USDT", "eth": "B-ETH_USDT"}
 STALE_MS = 3 * MIN
 RULES = {"ema5": "EMA5", "emabuy": "EMA buy 15M", "ngfvg": "FVG after CHoCH", "trend200": "EMA200 trendline F1"}
 
@@ -46,9 +49,25 @@ def day_start_ms(now_ms: int) -> int:
     return now_ms - now_ms % 86_400_000
 
 
+def crypto_minutes(m: str, day0: int, now_ms: int) -> dict:
+    """Today's 1-minute candles for bitcoin / ether from CoinDCX's public candles (the same feed as the recorder); the
+    newest one is the minute still forming. Empty when the fetch fails."""
+    from datetime import UTC, datetime
+
+    from bots.tradegenome_sentinel.live import feed
+    r = feed.http_get(datetime.fromtimestamp(day0 / 1000, UTC), datetime.fromtimestamp(now_ms / 1000, UTC), CRYPTO[m])
+    rows = (r.payload or {}).get("data") or [] if r.status == 200 else []
+    return dict(sorted((int(x["time"]), (float(x["open"]), float(x["high"]), float(x["low"]), float(x["close"])))
+                       for x in rows if day0 <= int(x["time"]) <= now_ms))
+
+
 def market_now(m: str, now_ms: int, minutes: dict | None = None) -> dict | None:
     day0 = day_start_ms(now_ms)
-    mm = minutes if minutes is not None else candles.minutes(m, day0, now_ms + MIN)
+    if minutes is None:
+        minutes = candles.minutes(m, day0, now_ms + MIN)
+        if m in CRYPTO and (not minutes or now_ms - (max(minutes) + MIN) > STALE_MS):
+            minutes = crypto_minutes(m, day0, now_ms) or minutes
+    mm = minutes
     if not mm:
         return None
     t = max(mm)
@@ -167,6 +186,8 @@ def text(query: str, now_ms: int, views: dict | None = None, stale: str | None =
         from bots.tradegenome_sentinel.account import live as account_live
         views, stale = account_live.lot_views()
     keys = [q["market"]] if q["market"] else list(LABEL)
+    if q["trades_only"]:
+        keys = [m for m in keys if m not in CRYPTO]
     mk = markets if markets is not None else {m: market_now(m, now_ms) for m in keys}
     price = {m: (v or {}).get("price") for m, v in mk.items()}
     lines = [f"💹 NOW · {catalog.ist(now_ms, '%a %d %b %H:%M:%S')} IST"]
@@ -187,6 +208,8 @@ def text(query: str, now_ms: int, views: dict | None = None, stale: str | None =
                 if bar:
                     lines.append(f"   this 15M candle ({catalog.ist(t15)}): O {_p(m, bar[0][0])} H {_p(m, max(b[1] for b in bar))} "
                                  f"L {_p(m, min(b[2] for b in bar))} C {_p(m, bar[-1][3])}")
+    if not q["trades_only"] and not q["market"]:
+        lines.insert(1 + len([m for m in keys if m not in CRYPTO]), "")
     mine = [t for t in your_trades(views or {}) if t["market"] in keys]
     lines.append("\n📍 YOUR TRADES (CoinDCX)")
     if stale:
@@ -233,7 +256,7 @@ def text(query: str, now_ms: int, views: dict | None = None, stale: str | None =
                 lines.append(f"\n🔔 Setup in the last 20 min: {f['title']}")
         except Exception:  # noqa: BLE001 - a status line must never fail the answer
             pass
-    news = next_news(now_ms, keys, 2 if q["market"] else 1)
+    news = next_news(now_ms, [m for m in keys if m not in CRYPTO], 2 if q["market"] else 1)
     if news and not q["trades_only"]:
         lines.append("")
         lines += news

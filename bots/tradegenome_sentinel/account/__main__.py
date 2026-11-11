@@ -21,7 +21,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from bots.tradegenome_sentinel.account import client  # noqa: E402
 from bots.tradegenome_sentinel.data import native  # noqa: E402
 
-PAIRS = {"xau": "B-XAU_USDT", "natgas": "B-NATGAS_USDT", "xag": "B-XAG_USDT", "cl": "B-CL_USDT"}
+PAIRS = {"xau": "B-XAU_USDT", "natgas": "B-NATGAS_USDT", "xag": "B-XAG_USDT", "cl": "B-CL_USDT", "btc": "B-BTC_USDT",
+         "eth": "B-ETH_USDT"}
 IST = timedelta(hours=5, minutes=30)
 
 
@@ -96,8 +97,9 @@ SYNC_STATE = native.STORAGE / "logs" / "account_sync_state.json"  # gitignored; 
 BACKFILL_FROM = "2026-04-01"  # owner, 2026-10-24
 # no orders on these since 2026-03-31 (checked 2026-11-03), so a market with no trades does not rescan seven empty months every pass
 WALLET_FROM = "2026-11-09"  # the first USDT futures trade (65_TWO_WALLETS.md): other wallets start here
-BACKFILL_FROM_MARKET = {"xag": "2026-11-03", "cl": "2026-11-03"}
-STRATEGY_NAMES = {"xau": "CoinDCX Gold", "natgas": "CoinDCX Natural Gas", "xag": "CoinDCX Silver", "cl": "CoinDCX Crude Oil"}
+BACKFILL_FROM_MARKET = {"xag": "2026-11-03", "cl": "2026-11-03", "btc": "2026-11-10", "eth": "2026-11-10"}
+STRATEGY_NAMES = {"xau": "CoinDCX Gold", "natgas": "CoinDCX Natural Gas", "xag": "CoinDCX Silver", "cl": "CoinDCX Crude Oil",
+                  "btc": "CoinDCX Bitcoin", "eth": "CoinDCX Ether"}
 LOOP_SECONDS = 15
 from bots.tradegenome_sentinel.account.lots import LOT_LEVELS, LOTS_VIEW  # noqa: E402
 

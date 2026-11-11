@@ -1,5 +1,5 @@
 {
- "built_utc": "2026-11-06T00:31:57.867178+00:00",
+ "built_utc": "2026-11-09T00:32:02.344568+00:00",
  "start_day": "2026-11-06",
  "session": "23:00-05:30",
  "markets": {
@@ -8,32 +8,99 @@
    "port": 8768,
    "qty": 100,
    "dp": 3,
-   "data_to": 1793923140,
+   "data_to": 1794182340,
    "summary": {
-    "signals": 0,
+    "signals": 2,
     "trades": 0,
     "open": 0,
     "won": 0,
     "net_r": 0,
     "usdt": 0
    },
-   "rows": []
+   "rows": [
+    {
+     "day": "2026-11-06",
+     "signal": "10:30",
+     "side": "sell",
+     "stage": "none",
+     "reason": "No valid FVG."
+    },
+    {
+     "day": "2026-11-06",
+     "signal": "21:00",
+     "side": "sell",
+     "stage": "dead",
+     "reason": "Reached the limit at 21:28, outside 23:00 to 05:30.",
+     "gap": [
+      3.011,
+      3.012
+     ],
+     "gap_ticks": 1,
+     "entry": 3.012,
+     "stop": 3.067,
+     "target": 2.957,
+     "stop_ticks": 55,
+     "candle_ms": 1793979540000
+    }
+   ]
   },
   "cl": {
    "label": "Crude",
    "port": 8774,
    "qty": 3,
    "dp": 2,
-   "data_to": 1793923140,
+   "data_to": 1794182340,
    "summary": {
-    "signals": 0,
-    "trades": 0,
+    "signals": 2,
+    "trades": 1,
     "open": 0,
     "won": 0,
-    "net_r": 0,
-    "usdt": 0
+    "net_r": -1.03,
+    "usdt": -3.27
    },
-   "rows": []
+   "rows": [
+    {
+     "day": "2026-11-06",
+     "signal": "10:30",
+     "side": "sell",
+     "stage": "dead",
+     "reason": "Reached the limit at 13:18, outside 23:00 to 05:30.",
+     "gap": [
+      91.54,
+      91.73
+     ],
+     "gap_ticks": 19,
+     "entry": 91.64,
+     "stop": 92.19,
+     "target": 91.09,
+     "stop_ticks": 55,
+     "candle_ms": 1793947680000
+    },
+    {
+     "day": "2026-11-06",
+     "signal": "00:30",
+     "side": "buy",
+     "stage": "closed",
+     "reason": "Taken.",
+     "gap": [
+      90.48,
+      90.51
+     ],
+     "gap_ticks": 3,
+     "entry": 90.49,
+     "stop": 89.43,
+     "target": 91.55,
+     "stop_ticks": 106,
+     "candle_ms": 1793992140000,
+     "fill": "02:02",
+     "fill_ms": 1793997120000,
+     "exit": "23:52",
+     "exit_ms": 1794162120000,
+     "exit_kind": "stop",
+     "r": -1.03,
+     "usdt": -3.27
+    }
+   ]
   }
  }
 }

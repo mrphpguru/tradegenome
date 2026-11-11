@@ -73,3 +73,23 @@ def test_listener_answers_and_refresh_edits_the_same_message(tmp_path, monkeypat
     assert calls[0][0] == "sendMessage" and calls[0][1]["text"] == "STATUS /price gold"
     assert calls[1][0] == "editMessageText" and calls[1][1]["message_id"] == "9" and calls[1][1]["text"] == "STATUS /price gold"
     assert calls[2][0] == "answerCallbackQuery"
+
+
+def test_price_adds_bitcoin_and_ether_from_coindcx_public_candles(monkeypatch):
+    from bots.tradegenome_sentinel.live import feed
+    asked = []
+
+    def get(start, end, pair):
+        asked.append(pair)
+        day0 = T - T % 86_400_000
+        return feed.Fetch(200, {"data": [{"time": day0, "open": 70000, "high": 70100, "low": 69900, "close": 70050},
+                                         {"time": T - MIN, "open": 70050, "high": 72000, "low": 70000, "close": 71500.5}]})
+    monkeypatch.setattr(feed, "http_get", get)
+    monkeypatch.setattr(now.candles, "minutes", lambda m, a, b: {})  # nothing recorded: /price fetches itself
+    out = now.text("/price", T, VIEWS, None, [], {**MK, "btc": now.market_now("btc", T)})
+    assert "BTC     71500.5 (+1500.5 today)" in out and "ETH     " in out
+    assert "\n\nBTC" in out  # a blank line between the four markets and the crypto pair
+    one = now.text("/price bitcoin", T, VIEWS, None, [])
+    assert "BTC     71500.5" in one and "high 72000.0 · low 69900.0" in one and "GOLD" not in one.split("📍")[0]
+    assert set(asked) == {"B-BTC_USDT"}  # markets passed in are not fetched again
+    assert "BTC" not in now.text("/trades", T, VIEWS, None, [], MK)

@@ -24,7 +24,7 @@ STATIC = Path(__file__).parent / "static"
 STORAGE = catalog.REPO / "storage" / "bot-sentinel"
 PORT = 8760
 LIBRARY_PORT = 8795
-NAMES = {"xau": "Gold", "natgas": "Natural gas", "xag": "Silver", "cl": "Crude oil"}
+NAMES = {"xau": "Gold", "natgas": "Natural gas", "xag": "Silver", "cl": "Crude oil", "btc": "Bitcoin", "eth": "Ether"}
 TYPES = {".html": "text/html; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
          ".svg": "image/svg+xml", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
          ".json": "application/json; charset=utf-8", ".webp": "image/webp"}

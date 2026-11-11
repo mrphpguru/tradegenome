@@ -42,5 +42,43 @@ const Ind = {
   },
 
   label(cfg) { return `${Ind.KINDS[cfg.kind].label} ${cfg.period}`; },
+
+  // ---- Fixed-timeframe EMA fema-0.1 (viewer/fixed_ema.py computes it over the full history; owner 11 Nov 2026): an
+  // EMA always on the chosen timeframe. Each chart candle carries the newest value whose candle closed at or before that
+  // chart candle's close and the replay time: a staircase on lower timeframes, never a value early.
+  FEMA: {
+    TFS: ["1M", "3M", "5M", "15M", "30M", "1H", "2H", "4H", "1D"],
+    SOURCES: ["close", "open", "high", "low", "hl2", "hlc3", "ohlc4"],
+    WIDTHS: [1, 2, 3, 4],
+    MIN: 2, MAX: 1000,
+    DEFAULT: { tf: "15M", period: 200, src: "close", color: "#f97316", width: 2, on: true },
+  },
+
+  femaValid(c) {
+    const F = Ind.FEMA;
+    return !!c && F.TFS.includes(c.tf) && Number.isInteger(c.period) && c.period >= F.MIN && c.period <= F.MAX &&
+      F.SOURCES.includes(c.src) && /^#[0-9a-fA-F]{6}$/.test(c.color || "") && F.WIDTHS.includes(c.width) && typeof c.on === "boolean";
+  },
+
+  femaLoad(raw) {
+    if (!Array.isArray(raw)) return [];
+    return raw.filter(Ind.femaValid).map((c) => ({ tf: c.tf, period: c.period, src: c.src, color: c.color, width: c.width, on: c.on }));
+  },
+
+  femaLabel(c) { return `${c.tf} EMA ${c.period}${c.src === "close" ? "" : ` (${c.src})`}`; },
+
+  // pts: [[closeTime, value]] oldest first; bars: [{time (epoch s, chart open), ...}]; returns [{time, value}] in the
+  // bars' own time axis. `shift` = the axis offset added to epoch seconds (IST display shift).
+  femaLine(pts, bars, chartSec, asOf, shift) {
+    const out = [];
+    if (!pts || !pts.length) return out;
+    let j = -1;
+    for (const b of bars) {
+      const ct = Math.min(b.time - shift + chartSec, asOf);
+      while (j + 1 < pts.length && pts[j + 1][0] <= ct) j++;
+      if (j >= 0) out.push({ time: b.time, value: pts[j][1] });
+    }
+    return out;
+  },
 };
 if (typeof module !== "undefined") module.exports = Ind;

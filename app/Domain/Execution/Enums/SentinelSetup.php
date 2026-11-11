@@ -11,6 +11,7 @@ enum SentinelSetup: string
     case Ema5 = 'ema5';
     case EmaBuy = 'emabuy';
     case FvgChoch = 'ngfvg';
+    case Trend200 = 'trend200';
     case StageA = 'stagea';
     case Own = 'own';
 
@@ -20,6 +21,7 @@ enum SentinelSetup: string
             self::Ema5 => 'EMA5',
             self::EmaBuy => 'EMA buy 15M',
             self::FvgChoch => 'FVG after CHoCH',
+            self::Trend200 => 'EMA200 trendline F1',
             self::StageA => 'Stage A',
             self::Own => 'Own idea',
         };

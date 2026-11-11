@@ -12,7 +12,7 @@
   }
  },
  "trades_error": null,
- "trades_checked_utc": "2026-11-11T01:12:26+00:00",
+ "trades_checked_utc": "2026-11-11T03:38:05+00:00",
  "levels_error": null,
  "ema5": {
   "sent": [
@@ -37,6 +37,7 @@
    "F|short|1794313620000",
    "F|short|1794336480000",
    "F|short|1794340620000",
+   "F|short|1794367260000",
    "H|short|1793584260000",
    "H|short|1793593620000",
    "H|short|1793598840000",
@@ -93,6 +94,7 @@
    "H|short|1794273300000",
    "H|short|1794320820000",
    "H|short|1794324240000",
+   "H|short|1794361860000",
    "N|short|1793698560000",
    "N|short|1793704140000",
    "N|short|1793705940000",
@@ -758,12 +760,12 @@
     "net_usd": "-4.13"
    }
   ],
-  "newest_minute": 1794359460000,
+  "newest_minute": 1794368160000,
   "status": {
    "state": "watching",
-   "newest_ms": 1794359340000,
-   "ema": "4038.94",
-   "close": "4037.59"
+   "newest_ms": 1794367980000,
+   "ema": "4053.69",
+   "close": "4053.06"
   },
   "started": true,
   "error": null,
@@ -1185,31 +1187,18 @@
     "exit_ms": 1794254400000
    }
   ],
-  "newest_minute": 1794359460000,
+  "newest_minute": 1794368160000,
   "status": {
-   "state": "watching",
-   "newest_ms": 1794357900000,
-   "ema": "4045.20",
-   "close": "4039.99"
+   "newest_ms": 1794366900000,
+   "ema": "4047.78",
+   "close": "4054.2",
+   "state": "watching"
   },
   "started": true,
   "error": null
  },
  "trade_events": [],
- "trades_watch": [
-  {
-   "id": 261,
-   "side": "long",
-   "qty": "0.2",
-   "entry": "4142.00",
-   "stop": null,
-   "target": null,
-   "currency": "USDT",
-   "last": "4036.81",
-   "open_pnl": "\u221221.03",
-   "journal_url": "http://tradegenome.test/admin/executions/261"
-  }
- ],
+ "trades_watch": [],
  "levels_sent": [],
  "lot_warnings": [],
  "trend200": {
@@ -1441,7 +1430,7 @@
    "net_pts": "0.00",
    "net_r": 0
   },
-  "newest_minute": 1794359400000,
+  "newest_minute": 1794368160000,
   "error": null
  }
 }

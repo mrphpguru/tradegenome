@@ -87,6 +87,9 @@ class Profile:
     # Live forward period (owner decision 2026-10-21, doc 33 Option A): from this instant on, data is the live forward
     # record — replayable for trade review and forward tracking, never used to fit a rule. The sealed periods end here.
     forward_from: datetime | None = None
+    # crypto (bitcoin, ether): trades 24/7. The live recorder has no session window (feed status and the supervisor's
+    # feed watch); the session bars still follow the lq-0.x calendar (data/sessions is global, one calendar for all).
+    always_open: bool = False
 
     @property
     def fills(self) -> bool:
@@ -261,7 +264,56 @@ def _crude() -> Profile:
     )
 
 
-PROFILES = {p.key: p for p in (_gold(), _natgas(), _silver(), _crude())}
+def _crypto(key: str, pair: str, name: str, tick: Decimal, scale: Decimal, measured: str) -> Profile:
+    """Bitcoin and ether (owner 2026-11-10: "create viewer for both as we have other instrument"). Unit values are gold's
+    times the measured ATR(5M) ratio (CoinDCX 1 Apr - 20 Oct 2026), on the market's tick, one tick minimum."""
+    root = f"storage/bot-sentinel/instruments/{key}"
+
+    def u(gold: str) -> Decimal:
+        v = (Decimal(gold) * scale / tick).to_integral_value() * tick
+        return max(v, tick) if Decimal(gold) else Decimal(0) * tick
+    start = datetime(2026, 1, 9, tzinfo=UTC)  # the archive's first common day with the metals; older days are archived only
+    return Profile(
+        key=key, name=name, status=PROPOSED,
+        spec=InstrumentSpec(instrument_id=f"coindcx:{pair}", venue="coindcx", symbol=pair, quote_ccy="USDT",
+                            tick_size=tick, price_scale=6, contract_multiplier=Decimal(1), multiplier_verified=False,
+                            spec_version=f"coindcx-{key}-1"),
+        feed_pair=pair, display_decimals=-tick.as_tuple().exponent, fee_rate=Decimal("0.00059"), fee_confirmed=False,
+        risk_policy=RiskPolicy(version=f"{key}-proposed-1", min_room=u("10.00"), min_rr=Decimal("1.5"),
+                               stop_sanity_atr=("15M", Decimal("0.25")), max_entries_per_day=4,
+                               daily_stop_r=Decimal("-3"), max_hold=timedelta(hours=3)),
+        calendar="cme-globex (data/sessions, lq-0.x definitions) — the metals' session bars; the coin trades 24/7",
+        history_start=start,
+        periods={"development": (start, datetime(2026, 8, 1, tzinfo=IST)), "sealed": (datetime(2026, 8, 1, tzinfo=IST), None)},
+        units=UnitParams(tick=tick, ez_stop_buffer=u("0.5"), pool_floor=u("0.20"),
+                         slippage_rows=tuple(u(x) for x in ("0.00", "0.10", "0.25", "0.50")),
+                         primary_slippage=u("0.10"), zsu_slippage=u("0.25"), zsu_buffer_min=u("0.20"),
+                         sr_stop_buffer_floor=u("0.20"), sr_poi_tolerance_floor=u("0.20"), parity_material=u("0.10")),
+        storage=Storage(native=f"{root}/native", cache_1m=f"{root}/cache/{key}_usdt_1m.json", live_1m=f"{root}/live/1m",
+                        observer=f"{root}/observer", research=f"{root}/research", stagea_forward=f"{root}/stagea_forward"),
+        notes=(
+            measured,
+            "Fee is CoinDCX's listed taker fee 0.059% per fill (maker 0.0236%; instrument API 2026-11-10); not yet "
+            "confirmed by the owner.",
+            "Chart only: no Stage A tracker, alerts or strategy yet. Session bars follow the metals' calendar (weekends "
+            "and the daily break are closed windows) although the coin trades 24/7; every minute is still recorded.",
+        ),
+        forward_from=datetime(2026, 11, 10, 17, 53, tzinfo=UTC),  # the live recording's start (10 Nov 2026)
+        always_open=True,
+    )
+
+
+def _btc() -> Profile:
+    return _crypto("btc", "B-BTC_USDT", "Bitcoin (CoinDCX BTC-USDT perpetual)", Decimal("0.1"), Decimal("27.88"),
+                   "Measured 2026-11-10 (CoinDCX 1M, 1 Apr - 20 Oct): median price 74,687, ATR(5M) 91.1; ratio BTC/XAU 27.88.")
+
+
+def _eth() -> Profile:
+    return _crypto("eth", "B-ETH_USDT", "Ether (CoinDCX ETH-USDT perpetual)", Decimal("0.01"), Decimal("1.10"),
+                   "Measured 2026-11-10 (CoinDCX 1M, 1 Apr - 20 Oct): median price 2,172.6, ATR(5M) 3.59; ratio ETH/XAU 1.10.")
+
+
+PROFILES = {p.key: p for p in (_gold(), _natgas(), _silver(), _crude(), _btc(), _eth())}
 DEFAULT = "xau"
 
 

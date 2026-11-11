@@ -179,3 +179,14 @@ def test_tag_asks_about_older_untagged_trades_and_tags_the_journal(tmp_path):
     assert "Saved in the journal." in [p for m, p in calls if m == "editMessageText"][-1]["text"]
     tg.ticket = lambda method, path, body=None: (200, {"trades": []}) if method == "GET" else (404, {})
     assert tg.ask_untagged().startswith("Every CoinDCX trade of the last 14 days has a setup")
+
+
+def test_every_telegram_setup_is_accepted_by_the_journal():
+    """Each Telegram setup button must be a SentinelSetup value: on 10 Nov 'trend200' was missing from the PHP enum, so
+    the journal refused (HTTP 422) every update of that trade, its exit included, and it showed open for a day."""
+    import re
+    from pathlib import Path
+
+    from bots.tradegenome_sentinel.decisions import setup_tag
+    php = (Path(__file__).resolve().parents[3] / "app/Domain/Execution/Enums/SentinelSetup.php").read_text(encoding="utf-8")
+    assert {k for k, _ in setup_tag.CHOICES} <= set(re.findall(r"case \w+ = '([a-z0-9_]+)';", php))

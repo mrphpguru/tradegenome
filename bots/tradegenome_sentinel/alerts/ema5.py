@@ -247,6 +247,54 @@ def near_ready_text(label: str, r: dict, s: dict) -> str:
             f"{exits}\nResult recorded only")
 
 
+# ---- 15M EMA 200 side (a recorded fact, never a filter: research_ema5_sell_ema200_2026-11-09) -----------------------
+
+M15 = 900_000
+EMA200_DAYS = 21  # recorded days read for the tag: EMA 200 on 15M settles well inside this
+EMA200_MIN_BARS = 216  # as the research's split: no tag before 216 closed 15M candles
+
+
+def ema200_side(minutes: dict, ms: int) -> dict | None:
+    """The side of the newest 15M candle closed by `ms` against its EMA 200, exactly as the research labelled every
+    backtest trade (scripts/split.py context): 15M candles of fifteen recorded minutes, spot session only, EMA 200
+    from the first close, ATR 14 = plain mean of the true range. None while too few candles are recorded."""
+    bars = m3_candles(minutes, step=M15)
+    ends = [t + M15 for t, _ in bars]
+    j = next((i for i in range(len(ends) - 1, -1, -1) if ends[i] <= ms), -1)
+    if j < EMA200_MIN_BARS:
+        return None
+    a = 2 / 201
+    x = None
+    for _, b in bars[:j + 1]:
+        v = float(b[3])
+        x = v if x is None else x + a * (v - x)
+    tr = [float(max(bars[i][1][1], bars[i - 1][1][3]) - min(bars[i][1][2], bars[i - 1][1][3])) for i in range(j - 13, j + 1)]
+    atr = sum(tr) / 14
+    c = float(bars[j][1][3])
+    return {"side": "above" if c > x else "below", "close": round(c, 2), "ema200": round(x, 2),
+            "dist_atr": round((c - x) / atr, 2) if atr else None, "bar_ms": bars[j][0]}
+
+
+def ema200_line(tag: dict | None) -> str:
+    if not tag:
+        return "15M EMA200: not enough candles recorded"
+    return (f"15M EMA200: {tag['side'].upper()} (15M close {tag['close']:.2f}, EMA200 {tag['ema200']:.2f}"
+            + (f", {abs(tag['dist_atr']):.2f} ATR {tag['side']})" if tag.get("dist_atr") is not None else ")"))
+
+
+def ema200_split(trades: list[dict]) -> dict:
+    """Closed live trades (taken one at a time, as score) split by the EMA 200 tag recorded at the setup."""
+    def tally(xs):
+        pts = sum((Decimal(t["net_pts"]) for t in xs), Decimal(0))
+        wins = sum(t["status"] == "win" for t in xs)
+        return {"trades": len(xs), "wins": wins, "win_pct": round(wins * 100 / len(xs), 1) if xs else None,
+                "net_pts": str(round(pts, 2))}
+    done = [t for t in trades if t["status"] in ("win", "loss") and not t["overlap"]]
+    side = lambda t: (t.get("ema200") or {}).get("side")  # noqa: E731
+    return {"all": tally(done), "above": tally([t for t in done if side(t) == "above"]),
+            "below": tally([t for t in done if side(t) == "below"]), "untagged": sum(side(t) is None for t in done)}
+
+
 # ---- paper trades (the live test) ----------------------------------------------------------------------------------
 
 def open_trade(r: dict, s: dict, overlap: bool) -> dict:
@@ -423,7 +471,7 @@ def heads_text(label: str, p: dict) -> str:
             f"closes {'≤' if p['side'] == 'short' else '≥'} {p['need']:.2f}")
 
 
-def ready_text(label: str, r: dict, s: dict, overlap: bool) -> str:
+def ready_text(label: str, r: dict, s: dict, overlap: bool, tag: dict | None | bool = False) -> str:
     short = r["side"] == "short"
     p = r["conf_close"]
     lv = levels(open_trade(r, s, overlap), p)
@@ -432,6 +480,7 @@ def ready_text(label: str, r: dict, s: dict, overlap: bool) -> str:
              f"(void unless the entry opens {'below' if short else 'above'} it)")
     return (f"{_head(label, r['side'])}: EMA5 setup ready\nEntry ≈ {p:.2f} at the {hm(r['entry_ms'])} candle open\n{exits}\n"
             f"Confirm {hm(r['conf_ms'])} closed {p:.2f} ({r['margin']:.2f} {'below' if short else 'above'} the return candle)"
+            + (f"\n{ema200_line(tag)}" if tag is not False else "")
             + ("\nAn EMA5 trade is still open (not counted in the live score)" if overlap else ""))
 
 
@@ -440,7 +489,14 @@ def void_text(label: str, tr: dict) -> str:
             f"Setup SL {tr['stop_level']} is not beyond it")
 
 
-def result_text(label: str, tr: dict, sc: dict) -> str:
+def result_text(label: str, tr: dict, sc: dict, sp: dict | None = None) -> str:
     what = "Target" if tr["status"] == "win" else "SL"
-    return (f"{_head(label, tr['side'])}: EMA5 {what} reached at {hm(tr['exit_ms'])}\nEntry {hm(tr['entry_ms'])} @ {Decimal(tr['entry']):.2f}\n{what} "
+    text = (f"{_head(label, tr['side'])}: EMA5 {what} reached at {hm(tr['exit_ms'])}\nEntry {hm(tr['entry_ms'])} @ {Decimal(tr['entry']):.2f}\n{what} "
             f"{Decimal(tr['exit']):.2f}\n{tr['net_pts']} pts after fees (${tr['net_usd']})\nLive score {sc['wins']}/{sc['trades']} wins, {sc['net_pts']} pts")
+    if "ema200" in tr:
+        side = (tr["ema200"] or {}).get("side")
+        text += f"\n15M EMA200 at setup: {side.upper() if side else 'not tagged'}"
+        if sp:
+            text += "".join(f"\n{k.capitalize()} EMA200: {v['wins']}/{v['trades']} wins, {v['net_pts']} pts"
+                            for k, v in ((k, sp[k]) for k in ("above", "below")) if v["trades"])
+    return text

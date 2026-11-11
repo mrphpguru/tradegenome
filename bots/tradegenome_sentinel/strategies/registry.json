@@ -24,6 +24,18 @@
    "label": "Crude oil",
    "state": "connected",
    "note": "CoinDCX CL-USDT"
+  },
+  {
+   "key": "btc",
+   "label": "Bitcoin",
+   "state": "connected",
+   "note": "CoinDCX BTC-USDT"
+  },
+  {
+   "key": "eth",
+   "label": "Ether",
+   "state": "connected",
+   "note": "CoinDCX ETH-USDT"
   }
  ],
  "strategies": [

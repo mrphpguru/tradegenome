@@ -24,7 +24,8 @@ from bots.tradegenome_sentinel.protect import core
 EXPIRE_MS = 2 * 60_000  # on a weak network an old tap must never act later
 PIN_RE = re.compile(r"^\d{6}$")
 PRICE_RE = re.compile(r"^(?:sl\s*)?(\d{1,5}(?:\.\d+)?)$", re.IGNORECASE)
-STEP = {"xau": Decimal("5"), "xag": Decimal("0.2"), "natgas": Decimal("0.02"), "cl": Decimal("0.2")}  # "tighter" button
+STEP = {"xau": Decimal("5"), "xag": Decimal("0.2"), "natgas": Decimal("0.02"), "cl": Decimal("0.2"), "btc": Decimal("140"),
+        "eth": Decimal("5.5")}  # "tighter" button
 TIGHTEN = (Decimal("0.25"), Decimal("0.5"))  # of the gap between the SL and the price
 LOCK = Decimal("0.5")  # of the open profit
 R_STEPS = (Decimal("1"), Decimal("1.5"), Decimal("2"), Decimal("3"))  # target buttons, from entry

@@ -184,6 +184,7 @@ class LiveFeed:
     lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
     recorded: set = field(default_factory=set, repr=False)  # every minute in the recording, older than start_ms too
     refilled: int = 0
+    always_open: bool = False  # crypto (instrument/profile.py always_open): trades 24/7, no session window
 
     def __post_init__(self) -> None:
         if self.cache is not None:
@@ -313,7 +314,7 @@ class LiveFeed:
         newest_close = None if newest is None else datetime.fromtimestamp((newest + MINUTE_MS) / 1000, UTC)
         fresh_poll = self.last_success is not None and now - self.last_success <= LIVE_POLL_AGE
         fresh_candle = newest_close is not None and now - newest_close <= STALE_CANDLE_AGE
-        window = closed(now)
+        window = None if self.always_open else closed(now)
         if self.last_success is None or now - self.last_success > DISCONNECTED_AFTER:
             state = DISCONNECTED
         elif fresh_poll and fresh_candle:

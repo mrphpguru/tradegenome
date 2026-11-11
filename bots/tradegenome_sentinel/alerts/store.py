@@ -50,6 +50,10 @@ MARKETS = {
     # near / level distances: gold's divided by the ATR(5M) ratio in the profile (32.4, 20.2), on the 0.01 grid
     "xag": Market("xag", "SILVER", "B-XAG_USDT", 8772, 2, native.STORAGE / "instruments" / "xag" / "stagea_forward", ("15M",), "0.03", "0.06"),
     "cl": Market("cl", "CRUDE", "B-CL_USDT", 8774, 2, native.STORAGE / "instruments" / "cl" / "stagea_forward", ("15M",), "0.05", "0.10"),
+    # crypto (68_CRYPTO_LIVE_RECORDING.md): viewers and alerts, no Stage A tracker; gold's distances x the ATR(5M) ratio
+    # in the profile (27.88, 1.10), on the tick
+    "btc": Market("btc", "BTC", "B-BTC_USDT", 8776, 1, native.STORAGE / "instruments" / "btc" / "stagea_forward", ("15M",), "27.9", "55.8"),
+    "eth": Market("eth", "ETH", "B-ETH_USDT", 8778, 2, native.STORAGE / "instruments" / "eth" / "stagea_forward", ("15M",), "1.10", "2.20"),
 }
 _lock = threading.Lock()
 

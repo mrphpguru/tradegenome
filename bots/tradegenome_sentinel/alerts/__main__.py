@@ -212,6 +212,16 @@ def pass_levels(m: store.Market, state: dict, s: dict, now: datetime, cs: list[e
 EMA5_LATE = timedelta(minutes=3)  # an EMA5 candle seen later than this after its close is recorded, not pushed
 
 
+def ema200_tag(m: store.Market, now: datetime, ms: int) -> dict | None:
+    """The 15M EMA 200 side for an EMA5 setup (a recorded fact for the forward split, never a filter). A failure to
+    read the recordings leaves the setup untagged; it never stops the setup's message."""
+    try:
+        return ema5.ema200_side(ema5.recent_minutes(now, days=ema5.EMA200_DAYS, root=m.live_dir), ms)
+    except Exception as e:
+        log(f"EMA5 EMA200 tag failed: {type(e).__name__}: {e}"[:200], m.key)
+        return None
+
+
 def pass_ema5(m: store.Market, state: dict, s: dict, now: datetime, root: Path, minutes=None) -> None:
     """EMA5 live signals (alerts/ema5.py): a heads-up when a return candle closes, "setup ready" when its confirm
     candle closes, then the trade followed on 1M until its stop or target (the live test's score). Each message once
@@ -226,9 +236,11 @@ def pass_ema5(m: store.Market, state: dict, s: dict, now: datetime, root: Path, 
         trades[i] = tr = ema5.step_trade(tr, minutes)
         st["trades"] = trades  # before sending: a closed trade is never reported twice
         if tr["status"] in ("win", "loss"):
-            fire(m, "ema5", f"TradeGenome · {m.label} {ema5.word(tr['side'])} · EMA5 result", ema5.result_text(m.label, tr, ema5.score(trades)),
+            fire(m, "ema5", f"TradeGenome · {m.label} {ema5.word(tr['side'])} · EMA5 result",
+                 ema5.result_text(m.label, tr, ema5.score(trades), ema5.ema200_split(trades)),
                  None, root, settings=s, now=now, where=mark(m, tr["exit_ms"], "1M", [tr["entry"], tr["exit"]]),
-                 ema5_key=tr["key"], event="result", result=decisions.result_of_trade(tr))
+                 ema5_key=tr["key"], event="result", result=decisions.result_of_trade(tr),
+                 **({"ema200": tr["ema200"]} if "ema200" in tr else {}))
         elif tr["status"] == "void":
             fire(m, "ema5", f"TradeGenome · {m.label} {ema5.word(tr['side'])} · EMA5 void", ema5.void_text(m.label, tr), None, root, settings=s,
                  now=now, where=mark(m, tr["entry_ms"], "1M", [tr["entry"]]), ema5_key=tr["key"], event="void")
@@ -257,11 +269,12 @@ def pass_ema5(m: store.Market, state: dict, s: dict, now: datetime, root: Path, 
             continue
         fresh = now_ms - (r["conf_ms"] + ema5.STEP) <= EMA5_LATE.total_seconds() * 1000
         overlap = any(t["status"] in ("waiting", "open") and not t["overlap"] for t in st["trades"])
+        tag = ema200_tag(m, now, r["entry_ms"])
         if fresh:
-            st["trades"] = [*st["trades"], ema5.open_trade(r, es, overlap)][-200:]
-        fire(m, "ema5", f"TradeGenome · {m.label} {ema5.word(r['side'])} · EMA5 setup", ema5.ready_text(m.label, r, es, overlap),
+            st["trades"] = [*st["trades"], ema5.open_trade(r, es, overlap) | {"ema200": tag}][-200:]
+        fire(m, "ema5", f"TradeGenome · {m.label} {ema5.word(r['side'])} · EMA5 setup", ema5.ready_text(m.label, r, es, overlap, tag),
              None, root, push=fresh, settings=s, now=now, where=mark(m, r["conf_ms"], "3M", [str(r["conf_close"])]),
-             ema5_key=ema5.key(r), event="ready")
+             ema5_key=ema5.key(r), event="ready", ema200=tag)
     if pending and es["heads_up"] and ema5.side_on(es, pending["side"]):
         k = "H|" + ema5.key(pending)
         if k not in sent:

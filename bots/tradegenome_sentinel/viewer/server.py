@@ -72,6 +72,8 @@ from bots.tradegenome_sentinel.instrument import pipeline  # noqa: E402
 from bots.tradegenome_sentinel.instrument import profile as ip  # noqa: E402
 from bots.tradegenome_sentinel.live.feed import http_get  # noqa: E402
 from bots.tradegenome_sentinel.live.source import fact_dict, regime_dict  # noqa: E402
+from bots.tradegenome_sentinel.viewer import fixed_ema  # noqa: E402
+from bots.tradegenome_sentinel.live import build_watch  # noqa: E402
 
 HOST, PORT = "127.0.0.1", 8765
 
@@ -174,6 +176,7 @@ class State:
             self.live = LiveSource(gated_m1, self.gated_end, archived, feed, self.source, WINDOWS)
             self.live.request_rebuild()
             threading.Thread(target=feed.run, args=(self.live.request_rebuild, self.stop), daemon=True).start()
+            self.live.watch = build_watch.start(self.live, self.profile.key, self.stop)  # every market (bw-0.1)
 
     def _build_mtf(self) -> None:
         try:
@@ -256,6 +259,38 @@ class State:
                 "entryzones": {"layer": ez.VERSION, "tfs": [t.label for t in ez.TFS], "rule": ez.RULE,
                                "stop_buffer": str(self.profile.units.ez_stop_buffer), "warmup_days": ez.WARMUP_DAYS,
                                "status": "ready" if self.ez is not None else "error" if self.z01_error else "pending"}}
+
+    def fixed_ema(self, step: int, n: int, src: str, frm: int, to: int) -> dict:
+        """fema-0.1 (viewer/fixed_ema.py): the EMA of one fixed timeframe over this viewer's full history (live: the
+        newest facts build plus the fresher completed bars), points closing in [frm, to]."""
+        live = self.live
+        snap = live.snap if live is not None else None
+        if live is not None and snap is None:  # the gated bars end weeks ago: no line rather than an old flat one
+            return {"error": "live history is still loading; the line appears in a minute or two"}
+        fresh: dict = {}
+        if snap is not None:
+            try:
+                fresh = live.latest_bars()[1]
+            except Exception:  # the build's bars still serve
+                fresh = {}
+
+        def rows_for(tf):
+            rows = [(int(o.timestamp()), int(c.timestamp()), float(b.open), float(b.high), float(b.low), float(b.close))
+                    for o, c, b in (snap["bars"][tf] if snap is not None else self.bars[tf])]
+            last = rows[-1][0] if rows else 0
+            rows += [(r["t"], r["ct"], float(r["o"]), float(r["h"]), float(r["l"]), float(r["c"]))
+                     for r in fresh.get(tf.label, []) if r["t"] > last]
+            return rows
+
+        native = fixed_ema.NATIVE[fixed_ema.source_step(step)]
+        tail = fresh.get(native.label) or [{}]
+        version = ("gated",) if snap is None else (snap["asof_ms"], tail[-1].get("ct"))
+        if not hasattr(self, "_fema"):
+            self._fema = fixed_ema.FixedEma()
+        pts = self._fema.get(rows_for, version, step, n, src)
+        return {"version": fixed_ema.VERSION, "tf_seconds": step, "n": n, "src": src,
+                "last_ct": pts[-1][0] if pts else None,
+                "points": [[ct, round(v, 6)] for ct, v in fixed_ema.window(pts, frm, to)]}
 
     def day(self, d: date) -> dict:
         start = datetime.combine(d, datetime.min.time(), UTC)
@@ -410,11 +445,12 @@ class MarketState(State):
         else:
             pair = p.feed_pair
             feed = LiveFeed(int(end.timestamp() * 1000), get=lambda a, b: http_get(a, b, pair),
-                            cache=LiveCache(REPO / p.storage.live_1m, pair), pair=pair)
+                            cache=LiveCache(REPO / p.storage.live_1m, pair), pair=pair, always_open=p.always_open)
             feed.refill_holes()
             self.live = LiveSource(self.m1, end, {}, feed, self.source, WINDOWS, history_start=p.history_start, profile=p)
             self.live.request_rebuild()
             threading.Thread(target=feed.run, args=(self.live.request_rebuild, self.stop), daemon=True).start()
+            self.live.watch = build_watch.start(self.live, self.profile.key, self.stop)  # every market (bw-0.1)
 
     def _build_mtf(self) -> None:
         try:
@@ -487,6 +523,12 @@ class Handler(BaseHTTPRequestHandler):
             if not DATE_RE.match(d):
                 return self._json({"error": "date must be YYYY-MM-DD"}, 400)
             return self._json(self.state.day(date.fromisoformat(d)))
+        if url.path == "/api/fema":
+            q = fixed_ema.parse(parse_qs(url.query))
+            if isinstance(q, str):
+                return self._json({"error": q}, 400)
+            r = self.state.fixed_ema(*q)
+            return self._json(r, 503 if "error" in r else 200)
         if url.path == "/api/entryzones":
             d = (parse_qs(url.query).get("date") or [""])[0]
             if not DATE_RE.match(d):

@@ -333,3 +333,49 @@ def test_near_miss_settings_are_checked_and_defaults_keep_the_rule(tmp_path):
     s = store.set_settings(m, {"ema5": {"near_min": "0.25", "near_gaps": False}}, tmp_path / "alerts")["ema5"]
     assert s["near_min"] == "0.25" and s["near_gaps"] is False and s["near_miss"] is True
     assert ema5.DEFAULTS["near_min"] == "0.5" and all(k not in ema5.RULE_06 for k in ("near_miss", "near_gaps", "near_min"))
+
+
+def test_ema200_tag_is_the_research_label_on_15m_candles_and_needs_216_closed():
+    """15M of fifteen recorded minutes, EMA 200 from the first close, side of the newest 15M closed by the time asked
+    (research_ema5_sell_ema200_2026-11-09 scripts/split.py context); recorded on the setup, never a filter."""
+    minutes = {MS + i * 60_000: (D("100"), D("100.5"), D("99.5"), D("100")) for i in range(15 * 230)}
+    up = MS + 15 * 225 * 60_000
+    for i in range(15 * 5):  # the last five 15M candles close at 103
+        minutes[up + i * 60_000] = (D("103"), D("103.5"), D("102.5"), D("103"))
+    end = MS + 15 * 230 * 60_000
+    tag = ema5.ema200_side(minutes, end)
+    assert tag["side"] == "above" and tag["close"] == 103.0 and tag["bar_ms"] == end - ema5.M15
+    assert 100 < tag["ema200"] < 100.2 and tag["dist_atr"] > 0
+    assert ema5.ema200_side(minutes, up) == {**ema5.ema200_side(minutes, up), "side": "below"}  # 100 not above 100
+    assert ema5.ema200_side(minutes, MS + 15 * 216 * 60_000) is None  # 216 candles closed: index 215, too few
+    assert "ABOVE" in ema5.ema200_line(tag) and "not enough" in ema5.ema200_line(None)
+    trades = [{"status": "win", "overlap": False, "net_pts": "5", "ema200": {"side": "below"}},
+              {"status": "loss", "overlap": False, "net_pts": "-5", "ema200": {"side": "above"}},
+              {"status": "win", "overlap": True, "net_pts": "5", "ema200": {"side": "above"}},
+              {"status": "win", "overlap": False, "net_pts": "4"}]
+    sp = ema5.ema200_split(trades)
+    assert sp["below"]["wins"] == 1 and sp["above"]["trades"] == 1 and sp["all"]["trades"] == 3 and sp["untagged"] == 1
+
+
+def test_loop_records_the_ema200_tag_on_the_setup_trade_and_result(tmp_path, monkeypatch):
+    sent = []
+    monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"), buttons=None:
+                        sent.append(text) or {c: "sent" for c in channels})
+    fake = {"side": "below", "close": 98.0, "ema200": 99.5, "dist_atr": -1.2, "bar_ms": MS}
+    monkeypatch.setattr(loop, "ema200_tag", lambda m, now, ms: fake)
+    m = replace(store.MARKETS["xau"], tracker=tmp_path / "tracker", live_dir=tmp_path / "live")
+    root = tmp_path / "alerts"
+    s = store.load(m, root)["settings"]
+    rows = [("100", "100.2", "99.8", "100")] * 12 + [("100.6", "101.5", "100.6", "101")]
+    st = {}
+    end = lambda n: datetime.fromtimestamp((MS + n * ema5.STEP) / 1000, UTC) + timedelta(seconds=30)
+    loop.pass_ema5(m, st, s, end(len(rows)), root, minutes_of(rows))
+    rows += [("101", "101", "98.7", "98.8"), ("98.8", "98.9", "98.2", "98.3")]
+    loop.pass_ema5(m, st, s, end(len(rows)), root, minutes_of(rows))
+    assert "15M EMA200: BELOW (15M close 98.00, EMA200 99.50, 1.20 ATR below)" in sent[-1]
+    assert st["ema5"]["trades"][0]["ema200"] == fake
+    rows += [("98.3", "98.4", "93", "93.5"), ("93.5", "93.6", "88", "88.4")]
+    loop.pass_ema5(m, st, s, end(len(rows)), root, minutes_of(rows))
+    assert "15M EMA200 at setup: BELOW" in sent[-1] and "Below EMA200: 1/1 wins" in sent[-1]
+    fired = {r["event"]: r for r in store.fired(m, root)}
+    assert fired["ready"]["ema200"] == fake and fired["result"]["ema200"] == fake

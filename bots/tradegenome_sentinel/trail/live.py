@@ -29,7 +29,8 @@ REQUESTS = core.LOGS / "trail_requests.jsonl"
 MIN = 60_000
 Q = 15 * MIN
 POLL_S = 10
-MIN_STEP = {"xau": Decimal("1"), "xag": Decimal("0.05"), "natgas": Decimal("0.005"), "cl": Decimal("0.05")}
+MIN_STEP = {"xau": Decimal("1"), "xag": Decimal("0.05"), "natgas": Decimal("0.005"), "cl": Decimal("0.05"), "btc": Decimal("28"),
+            "eth": Decimal("1.1")}
 CARD_EVERY_MS = 5 * MIN
 MAX_FAILS = 3
 MIN_ORDER_INR = Decimal("612")  # CoinDCX's minimum order value (07-11-2026)

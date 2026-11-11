@@ -21,6 +21,9 @@ $jobs = @(
     @{ Name = 'viewer-natgas';  Port = 8768; Match = "'--port', '8768', '--instrument'"; Exe = $py;     Args = @('-I', '-c', ('"' + ($viewer -f "['lq-0.5', '--port', '8768', '--instrument', 'natgas']") + '"')) },
     @{ Name = 'viewer-xag';     Port = 8772; Match = "'--port', '8772', '--instrument'"; Exe = $py;     Args = @('-I', '-c', ('"' + ($viewer -f "['lq-0.5', '--port', '8772', '--instrument', 'xag']") + '"')) },
     @{ Name = 'viewer-cl';      Port = 8774; Match = "'--port', '8774', '--instrument'"; Exe = $py;     Args = @('-I', '-c', ('"' + ($viewer -f "['lq-0.5', '--port', '8774', '--instrument', 'cl']") + '"')) },
+    # bitcoin and ether (68_CRYPTO_LIVE_RECORDING.md): 24/7 recording, wired as the four markets
+    @{ Name = 'viewer-btc';     Port = 8776; Match = "'--port', '8776', '--instrument'"; Exe = $py;     Args = @('-I', '-c', ('"' + ($viewer -f "['lq-0.5', '--port', '8776', '--instrument', 'btc']") + '"')) },
+    @{ Name = 'viewer-eth';     Port = 8778; Match = "'--port', '8778', '--instrument'"; Exe = $py;     Args = @('-I', '-c', ('"' + ($viewer -f "['lq-0.5', '--port', '8778', '--instrument', 'eth']") + '"')) },
     @{ Name = 'tracker-xau';    Needs = 8766; Match = 'stagea_forward.mjs http://127.0.0.1:8766'; Exe = 'node';
        Args = @('bots/tradegenome_sentinel/research/stagea_forward.mjs', 'http://127.0.0.1:8766', '60') },
     # the trackers share one headless Chrome (default STAGEA_CDP_PORT 9341), one tab each
@@ -30,6 +33,10 @@ $jobs = @(
        Args = @('bots/tradegenome_sentinel/research/stagea_forward.mjs', 'http://127.0.0.1:8772', '60', 'storage/bot-sentinel/instruments/xag/stagea_forward') }
     @{ Name = 'tracker-cl'; Needs = 8774; Match = 'stagea_forward.mjs http://127.0.0.1:8774'; Exe = 'node';
        Args = @('bots/tradegenome_sentinel/research/stagea_forward.mjs', 'http://127.0.0.1:8774', '60', 'storage/bot-sentinel/instruments/cl/stagea_forward') }
+    @{ Name = 'tracker-btc'; Needs = 8776; Match = 'stagea_forward.mjs http://127.0.0.1:8776'; Exe = 'node';
+       Args = @('bots/tradegenome_sentinel/research/stagea_forward.mjs', 'http://127.0.0.1:8776', '60', 'storage/bot-sentinel/instruments/btc/stagea_forward') }
+    @{ Name = 'tracker-eth'; Needs = 8778; Match = 'stagea_forward.mjs http://127.0.0.1:8778'; Exe = 'node';
+       Args = @('bots/tradegenome_sentinel/research/stagea_forward.mjs', 'http://127.0.0.1:8778', '60', 'storage/bot-sentinel/instruments/eth/stagea_forward') }
     # alerts (34_ALERTS.md): setups, price and zone alerts for both markets → Windows notification + Telegram
     @{ Name = 'alerts'; Match = "run_module('bots.tradegenome_sentinel.alerts'"; Exe = $py;
        Args = @('-I', '-c', ('"' + "import sys, runpy; sys.path.insert(0, r'$repo'); sys.argv=['alerts']; runpy.run_module('bots.tradegenome_sentinel.alerts', run_name='__main__')" + '"')) }
@@ -103,10 +110,13 @@ $staleMinutes = 5
 # A viewer that has just opened reports "not fresh" with no error until its first poll catches up (38 s seen on 3 Nov), so
 # that answer must last this long before it alerts. An answer with an error, or no answer, follows its own rule above.
 $quietGraceMinutes = 2
+$buildAlertMinutes = 5  # live/build_watch.py ALERT_AFTER
 $feeds = @{ 8766 = @{ Name = 'gold'; Key = 'xau'; Stale = $false; Session = $true; LastAnswer = Get-Date }
             8768 = @{ Name = 'natural gas'; Key = 'natgas'; Stale = $false; Session = $true; LastAnswer = Get-Date }
             8772 = @{ Name = 'silver'; Key = 'xag'; Stale = $false; Session = $true; LastAnswer = Get-Date }
-            8774 = @{ Name = 'crude'; Key = 'cl'; Stale = $false; Session = $true; LastAnswer = Get-Date } }
+            8774 = @{ Name = 'crude'; Key = 'cl'; Stale = $false; Session = $true; LastAnswer = Get-Date }
+            8776 = @{ Name = 'bitcoin'; Key = 'btc'; Stale = $false; Session = $true; LastAnswer = Get-Date }
+            8778 = @{ Name = 'ether'; Key = 'eth'; Stale = $false; Session = $true; LastAnswer = Get-Date } }
 
 # A health alert goes out like every alert (alerts notify: Windows notification + Telegram, listed on the page); if
 # that fails, the plain Windows message box.
@@ -148,9 +158,22 @@ function Check-Feeds {
         if ($stale -and -not $f.Stale) { Alert "$($f.Name) FEED STALE: $why" $f.Key }
         if (-not $stale -and $f.Stale) { Alert "$($f.Name) feed OK again" $f.Key }
         $f.Stale = [bool]$stale
+        # Live history build (live/build_watch.py bw-0.1, in every viewer): the viewer logs and repairs it itself; one
+        # alert when it stays not ok for $buildAlertMinutes, one when it is OK again. Any hour, any market.
+        $b = if ($s) { $s.build_health } else { $null }
+        if ($b) {
+            $bad = $b.state -notin @('ok', 'loading')
+            if ($bad) { if (-not $f.BuildBadSince) { $f.BuildBadSince = $now } } else { $f.BuildBadSince = $null }
+            if ($bad -and -not $f.BuildAlerted -and ($now - $f.BuildBadSince).TotalMinutes -ge $buildAlertMinutes) {
+                Alert "$($f.Name) LIVE HISTORY $($b.state.ToUpper()): $($b.reason) - the viewer is repairing it (repairs $($b.repairs)); log: storage/bot-sentinel/logs/live_build.log" $f.Key
+                $f.BuildAlerted = $true
+            }
+            if (-not $bad -and $b.state -eq 'ok' -and $f.BuildAlerted) { Alert "$($f.Name) live history OK again ($($b.reason))" $f.Key; $f.BuildAlerted = $false }
+        }
         $health[$f.Name] = @{ port = $port; state = if ($s) { $s.state } else { 'NO ANSWER' }; session_open = $f.Session
             latest_completed_close = if ($s) { $s.latest_completed_close } else { $null }
-            age_minutes = if ($null -ne $age) { [math]::Round($age, 1) } else { $null }; stale = [bool]$stale; reason = $why }
+            age_minutes = if ($null -ne $age) { [math]::Round($age, 1) } else { $null }; stale = [bool]$stale; reason = $why
+            build = if ($b) { $b.state } else { $null }; build_reason = if ($b) { $b.reason } else { $null } }
     }
     @{ checked_utc = $now.ToUniversalTime().ToString('o'); stale_after_minutes = $staleMinutes; markets = $health } |
         ConvertTo-Json -Depth 4 | Set-Content -Path (Join-Path $logs 'feed_health.json') -Encoding utf8

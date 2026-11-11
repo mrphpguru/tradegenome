@@ -197,9 +197,11 @@ def test_controls_are_on_the_chart_and_served():
 def test_page_wiring_is_display_only():
     app = APP_JS.read_text(encoding="utf-8")
     block = app[app.index("// ---- Chart type and indicators (indicators.js)"):app.index("// ---- chart navigation (chartnav.js)")]
-    for forbidden in ("fetch(", "setAsOf", "S.asOf =", "S.day =", "S.tf =", "S.sel ="):
+    assert block.count("fetch(") == 1 and "fetch(`/api/fema?" in block  # fema-0.1: one read-only GET (11 Nov 2026)
+    for forbidden in ("setAsOf", "S.asOf =", "S.day =", "S.tf =", "S.sel ="):
         assert forbidden not in block
-    assert ".setData(" not in block.replace("lineSeries.setData(", "").replace("indSeries[i].setData(", "")  # only its own series
+    assert ".setData(" not in block.replace("lineSeries.setData(", "").replace("indSeries[i].setData(", "").replace(
+        "femaSeries[i].setData(", "")  # only its own series
     assert "Ind.series(cfg, closed)" in block and "const closed = shown.map(" in block  # indicators from closed candles only
     assert 'localStorage.setItem(DRAW_KEY, JSON.stringify({ version: Draw.VERSION, items: S.draw.items }))' in block
     assert "chart.subscribeCrosshairMove(() => scheduleDraw());" in block

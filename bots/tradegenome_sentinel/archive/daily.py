@@ -61,9 +61,10 @@ MARKETS = {
     # the archive needs only the pair, so these do not wait for the feat/silver and feat/crude profiles
     "silver": Market("silver", "B-XAG_USDT", native.STORAGE / "instruments" / "xag" / "archive", date(2026, 1, 19), "xag/"),
     "crude": Market("crude", "B-CL_USDT", native.STORAGE / "instruments" / "cl" / "archive", date(2026, 3, 27), "cl/"),
-    # owner 2026-11-09; CoinDCX serves both from 2024, started at gold's first day so the markets line up
-    "eth": Market("eth", "B-ETH_USDT", native.STORAGE / "instruments" / "eth" / "archive", FIRST_DAY, "eth/", True),
-    "btc": Market("btc", "B-BTC_USDT", native.STORAGE / "instruments" / "btc" / "archive", FIRST_DAY, "btc/", True),
+    # owner 2026-11-09; owner 2026-11-10 "back fill all the data": from CoinDCX's first day (probed 10 Nov: bitcoin's
+    # first row 31 Dec 2020, ether's 31 Jul 2022; nothing the day before)
+    "eth": Market("eth", "B-ETH_USDT", native.STORAGE / "instruments" / "eth" / "archive", date(2022, 7, 31), "eth/", True),
+    "btc": Market("btc", "B-BTC_USDT", native.STORAGE / "instruments" / "btc" / "archive", date(2020, 12, 31), "btc/", True),
 }
 
 

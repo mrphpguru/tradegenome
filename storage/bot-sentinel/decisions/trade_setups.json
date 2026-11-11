@@ -99,6 +99,23 @@
    "message_id": 720,
    "tagged_ms": 1794284540514,
    "journal": "later"
+  },
+  "dcx:B-XAU_USDT:91240d23-bc98-4325-9b2e-009477ea3f94": {
+   "id": "s72a2461f",
+   "market": "xau",
+   "label": "GOLD",
+   "wallet": "INR",
+   "side": "long",
+   "qty": "0.2",
+   "entry": "4041.86",
+   "opened_ms": 1794360160955,
+   "setup": "own",
+   "setup_key": null,
+   "match": null,
+   "asked": true,
+   "message_id": 765,
+   "tagged_ms": 1794360629006,
+   "journal": "later"
   }
  }
 }
