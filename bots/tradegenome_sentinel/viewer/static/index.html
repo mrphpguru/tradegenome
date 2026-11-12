@@ -525,6 +525,13 @@
     #viewsw { font-size: 0; padding: 4px 8px; } #viewsw::before { font-size: 16px; content: "🔬"; } #viewsw[data-view="trading"]::before { content: "🎯"; }
     #cfgbtn { padding: 4px 9px; }
     .charthead { flex-wrap: nowrap; } .charthead .tabs { flex: 1 1 0; min-width: 0; }
+    header #homelink { display: none !important; }
+    body.is-live header.bar { flex-wrap: nowrap; }
+    header .hdrbtn { padding: 4px 6px; } header .hdrbtn .badge { font-size: 11px; padding: 1px 5px; } .jcnt { display: none; }
+    .mktbtn { padding: 4px 7px; } .livechip { padding: 4px 9px; }
+    #viewsw { color: var(--text); border-color: var(--line); background: var(--panel2); }
+    /* under the chart: the chip already switches Live / Replay; Replay-from-here and Log appear once a candle is picked */
+    #toLive, .pickbar button:disabled, .pickbar:has(#replayHere:disabled) #pick { display: none; }
     .hdrbtn { padding: 4px 7px; }
     .daynav button { padding: 4px 8px; }
     .pill, .feed { padding: 3px 7px; font-size: 11px; }

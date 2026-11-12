@@ -525,7 +525,9 @@ function syncChip() {
   const fstate = live ? (feed.className || "").replace(/\bfeed\b/, "").trim() : "";
   c.className = `m-only livechip${live ? " live " + fstate : ""}`;
   const d = S.day && S.day.date;
-  c.querySelector(".txt").textContent = live ? "LIVE" : `⏪ ${d ? d.slice(8, 10) + "-" + d.slice(5, 7) : "REPLAY"}`;
+  // the clock lives in the chip (the time pill is hidden on a phone in Live): the last closed minute, IST
+  c.querySelector(".txt").textContent = live ? `LIVE ${S.asOf ? fmt(S.asOf).slice(11, 16) : ""}`.trim()
+    : `⏪ ${d ? d.slice(8, 10) + "-" + d.slice(5, 7) : "REPLAY"}`;
   $("chipzap").classList.toggle("off", !tp || tp.hidden || !tp.classList.contains("PRICE_LIVE"));
   c.title = live ? `Live · ${feed.textContent}${tp && !tp.hidden ? " · " + tp.textContent : ""} · tap for Replay` : "Replay · tap for Live";
   const pf = ($("hdr-pf-txt") || {}).textContent || "";
@@ -2772,7 +2774,9 @@ function renderHdr() {
   const trades = (JNOK && S.jn && S.jn.trades) || [];
   const closed = trades.filter((t) => t.realized_pnl != null), sum = closed.reduce((s, t) => s + +t.realized_pnl, 0);
   const cur = (trades[0] && trades[0].currency) || "USDT";
-  jb.textContent = trades.length ? `${trades.length}${closed.length ? ` · ${sum >= 0 ? "+" : "−"}${Math.abs(sum).toFixed(2)}` : ""}` : "";
+  jb.innerHTML = !trades.length ? "" : !closed.length ? String(trades.length)
+    : `<span class="jcnt">${trades.length} · </span>${sum >= 0 ? "+" : "−"}${Math.abs(sum).toFixed(2)}`;  // the count drops on a phone
+  jb.title = trades.length ? `${trades.length} trade${trades.length === 1 ? "" : "s"} today${closed.length ? ` · closed P&L ${sum >= 0 ? "+" : "−"}${Math.abs(sum).toFixed(2)} ${cur}` : ""}` : "";
   jb.className = `badge${closed.length ? (sum >= 0 ? " up" : " down") : ""}`;
   const fired = (S.al.data && S.al.data.fired) || [], today = fmt(Date.now() / 1000).slice(0, 10);
   const firedToday = fired.filter((r) => fmt(Date.parse(r.at_utc) / 1000).slice(0, 10) === today);
