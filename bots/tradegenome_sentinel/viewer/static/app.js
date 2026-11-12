@@ -1610,6 +1610,8 @@ function phoneLabels(prices, ref) {
 function drawBar() {
   const b = (id, icon, title, on = false) => `<button type="button" data-dtool="${id}" class="${on ? "on" : ""}" title="${title}" aria-label="${title}">${icon}</button>`;
   $("drawbar").classList.toggle("open", !!S.draw.open);
+  $("chartwrap").classList.toggle("drawing", !!(S.draw.open && S.draw.tool));
+  if ($("penbtn")) $("penbtn").classList.toggle("on", !!S.draw.open);
   $("drawbar").innerHTML = `<button type="button" data-dtool="@pen" class="dpen${S.draw.open ? " on" : ""}" title="Drawing tools" aria-label="Drawing tools">✎</button>` +
     b("", "↖", "Cursor: select, move and resize drawings (Esc)", !S.draw.tool) +
     Draw.TOOLS.map((t) => b(t.id, t.icon, `${t.label}${t.points === 2 ? " — click and drag, or click twice" : " — click once"}`, S.draw.tool === t.id)).join("") +
@@ -1640,6 +1642,7 @@ function initDrawings() {
   try { items = Draw.load(JSON.parse(localStorage.getItem(DRAW_KEY))); } catch { /* none */ }
   S.draw = { items, tool: null, sel: null, placing: null, drag: null, undo: [], hidden: false, open: false };
   $("drawbar").hidden = false; drawBar();
+  if ($("penbtn")) { $("penbtn").hidden = false; $("penbtn").onclick = () => drawAction("@pen"); }
   $("drawbar").onclick = (e) => { const b = e.target.closest("[data-dtool]"); if (b) { e.stopPropagation(); drawAction(b.dataset.dtool); } };
   chart.subscribeCrosshairMove(() => scheduleDraw());
   const wrap = $("chartwrap");
@@ -1652,8 +1655,19 @@ function initDrawings() {
     S.draw.placing = null;
     snapshot(); S.draw.items.push(d); S.draw.sel = d.id; S.draw.tool = null; saveDrawings(); drawBar(); scheduleDraw();
   };
-  wrap.addEventListener("mousedown", (e) => {
+  // pointer events (doc 73): one path for mouse, finger and pen. A finger gets a wider hit area, and while a tool is
+  // active or a drawing is being placed / dragged the chart does not pan or zoom under it (touch blocker below).
+  const drawing = () => S.draw && !S.draw.hidden && !!(S.draw.tool || S.draw.placing || S.draw.drag);
+  const block = (e) => { if (drawing() && !own(e)) { e.preventDefault(); e.stopPropagation(); } };
+  wrap.addEventListener("touchstart", block, { capture: true, passive: false });
+  wrap.addEventListener("touchmove", block, { capture: true, passive: false });
+  wrap.addEventListener("pointerdown", (e) => {
     if (e.button !== 0 || own(e) || S.draw.hidden) return;
+    const HIT0 = Draw.HIT;
+    if (e.pointerType === "touch") Draw.HIT = Math.max(HIT0, 16);
+    try { downAt(e); } finally { Draw.HIT = HIT0; }
+  }, true);
+  const downAt = (e) => {
     const M = drawMap(), q = at(e);
     if (!M || q.x < 0 || q.y < 0 || q.x > M.W || q.y > M.H) return;
     const pt = point(M, q);
@@ -1679,7 +1693,7 @@ function initDrawings() {
       S.draw.drag = { id: target.id, orig: JSON.parse(JSON.stringify(target)), part: hit, start: { x: q.x, p: pt.p }, before: JSON.stringify(S.draw.items), moved: false };
       scheduleDraw();
     } else if (S.draw.sel) select(null);
-  }, true);
+  };
   // right-click on a drawing: select it and show its Delete button instead of the browser menu
   wrap.addEventListener("contextmenu", (e) => {
     if (own(e) || S.draw.hidden || S.draw.tool) return;
@@ -1690,7 +1704,7 @@ function initDrawings() {
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
     select(d.id);
   }, true);
-  window.addEventListener("mousemove", (e) => {
+  window.addEventListener("pointermove", (e) => {
     if (!S.draw || (!S.draw.placing && !S.draw.drag)) return;
     const M = drawMap(); if (!M) return;
     const q = at(e), pt = point(M, q);
@@ -1708,12 +1722,14 @@ function initDrawings() {
     }
     scheduleDraw();
   });
-  window.addEventListener("mouseup", () => {
+  const up = () => {
     if (!S.draw) return;
     if (S.draw.placing && S.draw.placing.start && S.draw.placing.moved) finishPlacing();
     else if (S.draw.placing && S.draw.placing.start) S.draw.placing.start = null;  // a click: the next click sets the second point
     if (S.draw.drag) { if (S.draw.drag.moved) { S.draw.undo.push(S.draw.drag.before); saveDrawings(); } S.draw.drag = null; }
-  });
+  };
+  window.addEventListener("pointerup", up);
+  window.addEventListener("pointercancel", up);
   wrap.addEventListener("dblclick", (e) => {
     const M = drawMap(), q = at(e), d = M && S.draw.items.find((x) => x.tool === "text" && Draw.hit(x, M, q.x, q.y));
     if (!d) return;

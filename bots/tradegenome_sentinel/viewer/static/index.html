@@ -130,6 +130,7 @@
   #drawfg { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; }
   #drawbar { position: absolute; left: 6px; top: 8px; z-index: 4; display: flex; flex-direction: column; gap: 3px; }
   #drawbar[hidden], #ctype[hidden], #indpop[hidden] { display: none; }
+  #chartwrap.drawing { touch-action: none; }
   #drawbar button { width: 28px; height: 26px; padding: 0; border-radius: 6px; background: rgba(15,23,39,0.88); color: var(--text);
     border: 1px solid var(--line); font: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
   #drawbar button:hover, #drawbar button:focus-visible { border-color: var(--blue); }
@@ -524,6 +525,8 @@
     .sessnow, #tmodeq { display: none; }
     #viewsw { font-size: 0; padding: 4px 8px; } #viewsw::before { font-size: 16px; content: "🔬"; } #viewsw[data-view="trading"]::before { content: "🎯"; }
     #cfgbtn { padding: 4px 9px; }
+    #penbtn { padding: 4px 9px; font-size: 15px; } #penbtn.on { background: #1d4ed8; border-color: #60a5fa; color: #fff; } #penbtn[hidden] { display: none; }
+    #drawbar .dpen { display: none !important; }
     .charthead { flex-wrap: nowrap; } .charthead .tabs { flex: 1 1 0; min-width: 0; }
     header #homelink { display: none !important; }
     body.is-live header.bar { flex-wrap: nowrap; }
@@ -664,6 +667,7 @@
     <div class="charthead">
       <div class="tabs" id="tabs"></div>
       <span class="sessnow" id="sessnow" title="Session context at the chart clock — analytical windows, not a signal; feed state is shown separately in the header"></span>
+      <button type="button" class="hbtn m-only" id="penbtn" hidden title="Drawing tools" aria-label="Drawing tools">✎</button>
       <button type="button" class="hbtn" id="viewsw" data-view="trading" hidden title="Switch between Trading view (only what an entry decision needs — Stage A entry zones, liquidity near price, valid setups) and Analysis view (every fact, zone and marker, named)">Trading view</button>
       <span class="seg" id="tmodeq" role="group" aria-label="Your trades on the chart"><button type="button" data-tmode="open" title="Only the trade you are in now: its fills, line, chip and TP / SL; closed trades hidden">Active only</button><button type="button" data-tmode="today" title="Every trade of today (closed ones too) and the open position">Full day</button></span>
       <span class="calwrap" id="cfgwrap"><button type="button" id="cfgbtn" class="hbtn" title="Chart type, volume, indicators, your trades and the session overlay (display only)">⚙<span class="lbl"> Chart ▾</span></button>
