@@ -60,9 +60,13 @@ class Config:
 DEFAULT = Config(("4H", "1H", "30M", "15M"), "MAJORITY")
 
 
-def tf_state(rows: Sequence[Mapping] | None, t_ms: int, last_close_ms: int | None = None) -> dict:
+LAG_GRACE_MS = {"1M": 120_000, "3M": 180_000}  # = viewer/static/mtf.js MTF.LAG_GRACE (doc 72): build lag, not stale
+
+
+def tf_state(rows: Sequence[Mapping] | None, t_ms: int, last_close_ms: int | None = None, tf: str | None = None) -> dict:
     """One timeframe at t: rows oldest first ({at_ms, label[, known_at_ms]}); `last_close_ms` = the close of the newest
-    closed bar of that timeframe at t (None when unknown). None rows = the timeframe has no regime rows."""
+    closed bar of that timeframe at t (None when unknown). None rows = the timeframe has no regime rows. For 1M / 3M
+    (`tf`) a newer bar within LAG_GRACE_MS of the label's bar is the build's lag and does not make the row stale."""
     if rows is None:
         return {"status": "unavailable", "label": None}
     i = bisect_right(rows, t_ms, key=lambda r: r["at_ms"])
@@ -71,7 +75,7 @@ def tf_state(rows: Sequence[Mapping] | None, t_ms: int, last_close_ms: int | Non
     if not i:
         return {"status": "missing", "label": None}
     r = rows[i - 1]
-    stale = last_close_ms is not None and last_close_ms > r["at_ms"]
+    stale = last_close_ms is not None and last_close_ms - r["at_ms"] > LAG_GRACE_MS.get(tf, 0)
     return {"status": "stale" if stale else "closed", "label": r["label"]}
 
 

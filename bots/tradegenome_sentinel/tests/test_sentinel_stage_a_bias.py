@@ -268,3 +268,22 @@ def test_market_context_and_stage_a_bias_are_one_panel():
     assert "innerHTML" not in fn and "return S.biasResult;" in fn  # no separate bias panel any more
     # the legacy rule's consumers are untouched
     assert "ExecSel.relation(e, MTF.alignmentAt(rd.day, e.at_ms / 1000, { pendingTfs: rd.pendingTfs }).state)" in app
+
+
+@need_node
+def test_1m_3m_allow_one_build_lag_and_match_python():
+    """doc 72: 1M / 3M labels lag the chart by about one candle; within LAG_GRACE that is not stale; later it is."""
+    t0 = 1_776_000_000
+    for tf, sec in (("1M", 60), ("3M", 180), ("5M", 300)):
+        rows = [{"opened_at": datetime.fromtimestamp(t0, UTC).isoformat(), "at": datetime.fromtimestamp(t0 + sec, UTC).isoformat(),
+                 "at_ms": (t0 + sec) * 1000, "label": DOWN, "volatility": "normal", "atr": "1"}]
+        bars = [{"t": t0 + i * sec, "ct": t0 + (i + 1) * sec} for i in range(4)]
+        asofs = [t0 + 2 * sec, t0 + 3 * sec, t0 + 4 * sec]
+        got = node(f"""MTF.setCoverage(["{tf}"]);
+          process.stdout.write(JSON.stringify(P.asofs.map((a) => {{ const r = MTF.row("{tf}", {{ regime: {{ "{tf}": P.rows }}, bars: {{ "{tf}": P.bars }} }}, a);
+            return {{ status: r.status, label: r.label === undefined ? null : r.label }}; }})));""",
+                   {"rows": rows, "bars": bars, "asofs": asofs})
+        want = [sb.tf_state(rows, a * 1000, max(b["ct"] for b in bars if b["ct"] <= a) * 1000, tf) for a in asofs]
+        assert got == want, tf
+        assert [g["status"] for g in got] == {"1M": ["closed", "closed", "stale"], "3M": ["closed", "stale", "stale"],
+                                              "5M": ["stale", "stale", "stale"]}[tf]

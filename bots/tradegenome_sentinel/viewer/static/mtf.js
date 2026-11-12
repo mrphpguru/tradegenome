@@ -18,6 +18,9 @@ const MTF = {
   // Live feed states (live/feed.py) under which the latest labels may lag the market.
   STALE_FEED: ["STALE", "DISCONNECTED"],
   FLIP_LOOKBACK: 4 * 3600,
+  // 1M / 3M (doc 72): the labels come from the per-minute build, which runs about one candle behind the chart's own
+  // candles. A newer closed candle within this many seconds of the label's bar is that build lag, not stale data.
+  LAG_GRACE: { "1M": 120, "3M": 180 },
 
   _ts: (iso) => Math.floor(Date.parse(iso) / 1000),
 
@@ -64,7 +67,7 @@ const MTF = {
     const closedBars = ((day.bars || {})[tf] || []).filter((b) => b.ct <= asOf);
     const newestBar = closedBars.length ? closedBars[closedBars.length - 1].ct : null;
     const feedStale = opts.mode === "live" && MTF.STALE_FEED.includes(opts.feedState);
-    const stale = feedStale || (newestBar !== null && newestBar > at);
+    const stale = feedStale || (newestBar !== null && newestBar - at > (MTF.LAG_GRACE[tf] || 0));
     const reliableClock = !stale && (opts.mode !== "live" || opts.feedState === "LIVE");
     return { ...base, status: stale ? "stale" : "closed", staleReason: feedStale ? "feed" : stale ? "unlabelled_bar" : null,
       label: r.label, dir: MTF.direction(r.label), volatility: r.volatility, atr: r.atr, at, opened: MTF._ts(r.opened_at),
