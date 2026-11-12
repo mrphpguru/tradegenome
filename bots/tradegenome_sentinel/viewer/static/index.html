@@ -188,6 +188,23 @@
   .mtfrow.unavailable, .mtfrow.missing { opacity: .6; } .mtfrow b { padding-top: 2px; }
   .badge.stale { background: #2a2210; color: var(--amber); } .badge.flip { background: #1d2b4a; color: var(--blue); }
   .mtfflips div { font-size: 12px; margin: 2px 0; } .mtfflips .mute { color: var(--muted); }
+  /* Trader view (doc 72): one-line reading, agreement meter, range location, label age */
+  .tview { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
+  .tview .tsum { font-size: 13px; font-weight: 600; line-height: 1.35; margin-bottom: 6px; }
+  .tview .tsum.up { color: var(--green); } .tview .tsum.down { color: var(--red); } .tview .tsum.split { color: var(--amber); }
+  .tview small { display: block; color: var(--muted); font-size: 11px; } .tview small b.up { color: var(--green); } .tview small b.down { color: var(--red); }
+  .tmeter, .tloc { margin: 5px 0; }
+  .mbar, .lbar { position: relative; height: 8px; border-radius: 4px; margin: 3px 0; }
+  .mbar { background: linear-gradient(90deg, var(--red), #3a4558 50%, var(--green)); }
+  .lbar { background: #1e2a40; } .lbar .lz { position: absolute; left: 33.3%; width: 33.4%; top: 0; bottom: 0; background: #2a3650; }
+  .mmark, .lmark { position: absolute; top: -3px; width: 4px; height: 14px; margin-left: -2px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 1px var(--bg); }
+  .lmark { font-size: 10px; line-height: 14px; } .lmark.above, .lmark.below { background: var(--amber); }
+  .tloc .lw.high, .tloc .lw.above { color: #f0a0a0; } .tloc .lw.low, .tloc .lw.below { color: #8fe0a8; }
+  .tview .trec { margin-top: 6px; border-top: 1px dashed var(--line); padding-top: 5px; font-size: 12px; }
+  .tview .trec summary { cursor: pointer; color: #c9d6e8; } .tview .trec > small { margin-top: 4px; }
+  .tview .trow { display: grid; grid-template-columns: 110px 1fr; gap: 6px; align-items: baseline; margin: 2px 0; }
+  .tview .trow.with span { color: var(--green); } .tview .trow.against span { color: var(--red); } .tview .trow small { display: inline; color: var(--text); }
+  .mtfrow .age { display: inline; margin-left: 6px; color: var(--muted); font-size: 11px; }
   /* Stage A bias (bias.js) */
   .biasctl { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 12px; margin-bottom: 8px; }
   .biasctl label { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; }

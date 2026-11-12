@@ -337,7 +337,8 @@ def test_the_page_loads_mtf_js_and_renders_the_panel_from_the_replay_instant():
     block = app[app.index("// ---- Multi-timeframe regime panel"):app.index("// ---- P5 candidate overlay")]
     # Gate 5 (24_…): rows come from regime-0.2 (frozen 4H/1H/15M) merged with regime-0.3 (5M/30M), still at S.asOf
     assert "MTF.rows(rd.day, S.asOf, { mode: S.mode, feedState: S.feedState, pendingTfs: rd.pendingTfs })" in block
-    assert "const regime = { ...(ready ? m.regime : {}), ...S.day.regime };" in block  # regime-0.2 rows win
+    # regime-0.2 rows win; regime-0.4 extras (1M / 3M / 1D, doc 72) sit beside regime-0.3, never over it
+    assert "const regime = { ...(ready ? { ...m.regime, ...(m.regime_x || {}) } : {}), ...S.day.regime };" in block
     assert "MTF.flips(rd.day.regime, S.asOf, MTF.COVERED)" in block and "selectTfFromPanel(r.dataset.tf)" in block
     assert "Date.now" not in block and "Date.now" not in MTF_JS.read_text(encoding="utf-8")
     assert "S.cands" not in block and "S.p6" not in block  # replay-only overlays stay out of the panel

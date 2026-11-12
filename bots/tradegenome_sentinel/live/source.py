@@ -258,6 +258,24 @@ class LiveSource:
                 "verification": {**observer_mtf.FULL_VERIFICATION, "healthy": None if store is None else store.healthy,
                                  "disabled_reason": None if store is None else store.disabled_reason}}
 
+    def _mtf_x(self, series: dict) -> dict:
+        """regime-0.4 extras (1M / 3M / 1D, doc 72) beside the regime-0.3 rows: resumable 1M / 3M scanners checked
+        against full recomputations (all on the first build, then one every X_VERIFY_EVERY rebuilds); a mismatch or
+        an exception switches the extras to full recomputation in the same rebuild, as for the main parts."""
+        store = self.mtf_store
+        if store is not None and store.x_healthy:
+            try:
+                out = store.compute_x(series)
+                store.check_x(series)
+            except Exception as e:  # never fails a rebuild
+                store.disable_x(f"error: {type(e).__name__}: {e}"[:200])
+            if store.x_healthy:
+                return {**out, "verification_x": store.status_x()}
+        reason = None if store is None else store.x_disabled_reason
+        return {**observer_mtf.compute_x(series, self.mtf_cache),
+                "verification_x": {**observer_mtf.FULL_VERIFICATION, "healthy": None if store is None else store.x_healthy,
+                                   "disabled_reason": reason}}
+
     # ---- zone-0.1 ---------------------------------------------------------------------------------------------
     def _stream(self, start: datetime):
         """The recorded stream from `start` (LiveCache arrivals with their fetch times over the gated and archived
@@ -362,7 +380,7 @@ class LiveSource:
             t1 = time.perf_counter()
             # regime-0.3 + struct-0.1 display layer (24_…): per-timeframe cache, recomputed only when a timeframe changes
             mtf_series = {**series, Timeframe.M30: observer_mtf.series_m30(m1, end, start=self.history_start)}
-            mtf = self._mtf(mtf_series)
+            mtf = {**self._mtf(mtf_series), **self._mtf_x(mtf_series)}
         t2 = time.perf_counter()
         source = {"facts": [fact_dict(f) for f in facts], "regime": regimes, "mtf": mtf}
         zones = self._zones01()
@@ -454,7 +472,7 @@ class LiveSource:
                   "missing_open_minutes": [] if snap is None else snap["missing_open_minutes"][-20:],
                   "missing_open_minute_count": 0 if snap is None else len(snap["missing_open_minutes"]),
                   "mtf": {"regime_version": observer_mtf.REGIME_03, "struct_version": observer_mtf.se.VERSION,
-                          **observer_mtf.v2_header(),
+                          **observer_mtf.v2_header(), **observer_mtf.x_header(),
                           "last_timing": self.timings[-1] if self.timings else None,
                           "rebuilds_timed": len(self.timings),
                           "zones01": {"start": self.z01_start.isoformat(), "error": self.z01_error,
@@ -531,6 +549,42 @@ class LiveSource:
                 "zones01": self.zones01_view(snap, start, end),
                 "entryzones": self.entryzones_view(snap, start, end),
                 "session": self.session_view(status, forming), "status": status}
+
+    def bias_view(self) -> dict:
+        """The trader view (context/trader_view.py, doc 72) at the newest completed minute: every timeframe's newest
+        closed label (regime-0.3 rows + regime-0.4 extras), the sentence, the meter and yesterday / last-days location.
+        A few hundred bytes for Telegram /bias; read-only."""
+        from bots.tradegenome_sentinel.context import trader_view
+        from bots.tradegenome_sentinel.data.sessions import last_open_start
+        end, bars, forming, _ = self.latest_bars()
+        snap = self.snap
+        if snap is None or "mtf" not in snap["source"]:
+            return {"status": "pending"}
+        mtf = snap["source"]["mtf"]
+        now_s = int(end.timestamp())
+        f1 = forming.get("1M")
+        price = float(f1["c"]) if f1 else float(bars["1M"][-1]["c"]) if bars.get("1M") else None
+        try:
+            open_s = int(last_open_start(end).timestamp())
+        except ValueError:
+            open_s = now_s
+        m1 = [b for b in bars.get("1M", []) if b["t"] >= open_s] + ([f1] if f1 and f1["t"] >= open_s else [])
+        today = ({"open": float(m1[0]["o"]), "high": max(float(b["h"]) for b in m1), "low": min(float(b["l"]) for b in m1)}
+                 if m1 else None)
+        out = trader_view.view({**mtf.get("regime", {}), **mtf.get("regime_x", {})}, mtf.get("bars_1d", []), price, now_s, today)
+        status = self.status()
+        return {"status": "ready", "feed": status.get("state"), "session_open": status.get("session_open"), **out}
+
+    def record_view(self, trades: list[dict], days: int) -> dict:
+        """Your closed journal trades of this market (last `days`) against the labels known at each entry: 4H, and the
+        agreement meter of 1D / 4H / 1H / 30M / 15M (context/trader_view.py::record, doc 72 §7). Read-only."""
+        from bots.tradegenome_sentinel.context import trader_view
+        snap = self.snap
+        if snap is None or "mtf" not in snap["source"]:
+            return {"status": "pending"}
+        mtf = snap["source"]["mtf"]
+        regime = {**mtf.get("regime", {}), **mtf.get("regime_x", {}), **snap["source"].get("regime", {})}  # regime-0.2 wins
+        return {"status": "ready", "days": days, **trader_view.record(trades, regime)}
 
     def session_view(self, status: dict, forming: dict) -> dict:
         """Market-session state beside feed freshness (epoch seconds, like the view's other times). `latest_price` is

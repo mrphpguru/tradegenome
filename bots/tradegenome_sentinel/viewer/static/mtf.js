@@ -157,6 +157,103 @@ const MTF = {
     return { from: Math.round(mid - width / 2), to: Math.round(mid + width / 2) };
   },
 
+  // ---- Trader view (72_MTF_BIAS_DAILY_AND_TRADER_VIEW.md §3–§5). Display only, from the rows above; descriptive
+  // words for the structure the labels already classify, never an instruction.
+  BIG: ["1D", "4H", "1H"],
+  INTRADAY: ["30M", "15M"],
+  DIR_SCORE: { up: 1, turning_up: 0.5, neutral: 0, turning_down: -0.5, down: -1 },
+  ARROW: { up: "▲", turning_up: "↗", neutral: "↔", turning_down: "↘", down: "▼", na: "·" },
+
+  // One group's direction from its rows: up / down (average score ≥ 0.5 / ≤ -0.5), sideways (every known row
+  // ranging), split (anything else), na (no row with a label).
+  groupDir(rows) {
+    const known = rows.filter((r) => r && (r.status === "closed" || r.status === "stale") && r.dir !== "na");
+    if (!known.length) return { dir: "na", known };
+    const avg = known.reduce((s, r) => s + MTF.DIR_SCORE[r.dir], 0) / known.length;
+    const dir = avg >= 0.5 ? "up" : avg <= -0.5 ? "down" : known.every((r) => r.dir === "neutral") ? "sideways" : "split";
+    return { dir, known };
+  },
+
+  // The one-line reading of the panel: big picture (1D · 4H · 1H) and intraday (30M · 15M), then what the pair
+  // describes. { big, intraday, text, phrase }
+  summary(rows) {
+    const by = Object.fromEntries(rows.map((r) => [r.tf, r]));
+    const big = MTF.groupDir(MTF.BIG.map((tf) => by[tf])), intra = MTF.groupDir(MTF.INTRADAY.map((tf) => by[tf]));
+    const list = (g) => g.known.map((r) => `${r.tf} ${MTF.ARROW[r.dir]}`).join(" ");
+    const W = { up: "up", down: "down", sideways: "sideways", split: "split", na: "no data" };
+    const P = {
+      "up|up": "trend and intraday both up", "up|down": "a pullback inside an uptrend", "up|sideways": "a pause inside an uptrend",
+      "up|split": "intraday undecided inside an uptrend", "down|down": "trend and intraday both down",
+      "down|up": "a bounce inside a downtrend", "down|sideways": "a pause inside a downtrend",
+      "down|split": "intraday undecided inside a downtrend", "sideways|up": "intraday moving up inside a sideways market",
+      "sideways|down": "intraday moving down inside a sideways market", "sideways|sideways": "sideways on every frame",
+      "sideways|split": "a sideways market, intraday undecided",
+    };
+    let phrase;
+    if (big.dir === "na") phrase = "not enough closed bars yet";
+    else if (big.dir === "split") phrase = "the higher timeframes disagree";
+    else phrase = P[`${big.dir}|${intra.dir}`] || `big picture ${W[big.dir]}, intraday ${W[intra.dir]}`;
+    const text = `Big picture ${W[big.dir]}${big.known.length ? ` (${list(big)})` : ""} · intraday ${W[intra.dir]}` +
+      `${intra.known.length ? ` (${list(intra)})` : ""} = ${phrase}.`;
+    return { big: big.dir, intraday: intra.dir, phrase, text };
+  },
+
+  // Agreement meter: weighted average of the context and intraday directions, −100 (all down) … +100 (all up).
+  // Trending counts 1, transition 0.5, ranging 0; a timeframe without a label is left out (and listed).
+  METER_WEIGHTS: { "1D": 3, "4H": 3, "1H": 2, "30M": 1, "15M": 1 },
+  meter(rows) {
+    const by = Object.fromEntries(rows.map((r) => [r.tf, r]));
+    let sum = 0, w = 0;
+    const used = [], missing = [];
+    for (const [tf, wt] of Object.entries(MTF.METER_WEIGHTS)) {
+      const r = by[tf];
+      if (!r || !(r.status === "closed" || r.status === "stale") || r.dir === "na") { missing.push(tf); continue; }
+      sum += wt * MTF.DIR_SCORE[r.dir]; w += wt; used.push(tf);
+    }
+    if (!w) return { score: null, word: "no data", used, missing };
+    const score = Math.round((100 * sum) / w), a = Math.abs(score);
+    const word = a >= 60 ? (score > 0 ? "strong up" : "strong down") : a >= 25 ? (score > 0 ? "leaning up" : "leaning down") : "mixed";
+    const up = used.filter((tf) => by[tf].dir === "up" || by[tf].dir === "turning_up").length;
+    const down = used.filter((tf) => by[tf].dir === "down" || by[tf].dir === "turning_down").length;
+    return { score, word, used, missing, up, down };
+  },
+
+  // How long the current label has held, as short text ("3d 4h", "45m"); "≥" when the run reaches the history start.
+  age(r, asOf) {
+    if (!r || !r.runSince) return "";
+    const s = Math.max(0, asOf - r.runSince), d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+    return (r.runTruncated ? "≥" : "") + (d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`);
+  },
+
+  // Where the price sits in yesterday's range and in the last five trading days' range (closed 1D bars of the CME
+  // trading day, plus today's bars so far). bars1d: closed day bars ({t, ct, h, l, o, c}); today: { open, high, low }
+  // of the current trading day so far (or null). { yesterday, week, todayOpen }
+  location(bars1d, price, asOf, today = null) {
+    const done = (bars1d || []).filter((b) => b.ct <= asOf);
+    if (price == null || !done.length) return null;
+    const place = (lo, hi) => {
+      const pos = hi > lo ? (price - lo) / (hi - lo) : 0.5;
+      const zone = price > hi ? "above" : price < lo ? "below" : pos < 1 / 3 ? "low" : pos > 2 / 3 ? "high" : "middle";
+      return { lo, hi, pos: Math.max(0, Math.min(1, pos)), raw: pos, zone };
+    };
+    const y = done[done.length - 1];
+    const last5 = done.slice(-4);
+    let hi = Math.max(...last5.map((b) => +b.h)), lo = Math.min(...last5.map((b) => +b.l));
+    if (today) { hi = Math.max(hi, today.high); lo = Math.min(lo, today.low); }
+    return { yesterday: { ...place(+y.l, +y.h), day: y.day || null }, week: { ...place(lo, hi), days: last5.length + (today ? 1 : 0) },
+      todayOpen: today ? today.open : null, price };
+  },
+
+  ZONE_WORD: { above: "above the range", below: "below the range", low: "low part (cheap end)", high: "high part (expensive end)",
+    middle: "middle" },
+
+  // Open of the CME trading day containing `sec` (18:00 New York), the 1D bucket of data/daily.py.
+  tradingDayOpen(sec) {
+    const tz = "America/New_York", S = Sessions;  // sessions.js (loaded before mtf.js on the page)
+    const d = S.localDate(sec, tz), open = S.localToUtc(d, "18:00", tz);
+    return sec >= open ? open : S.localToUtc(S.shiftDate(d, -1), "18:00", tz);
+  },
+
   // Chart and table name of a fact, always prefixed with the fact's own (source) timeframe.
   factTag(f) {
     if (f.kind === "fvg" || f.kind === "ob") return `${f.tf} ${f.kind.toUpperCase()} ${f.side === "bull" ? "▲" : "▼"}`;

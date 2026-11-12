@@ -18,12 +18,14 @@ from bots.tradegenome_sentinel.decisions import core
 REF = re.compile(r"^Ref: (\S+)$", re.M)
 HELP = ("Reply to a Sentinel message to save a note on that trade. Press Left or Took it under a setup.\n"
         "/price shows prices and your trades (/price gold, /trades). /news shows the coming news (/news week, /news gold).\n"
+        "/bias shows every market's trend on 1D…15M in one message (/bias gold: every timeframe).\n"
         "/review shows this week, month and quarter. /setups shows your real trades per setup and wallet (/setups help).\n"
         "/tag asks the setup of recent trades that have none.\n"
         "✖ Close under /trades closes a whole position with your PIN (when switched on at home).\n"
         "/lock turns SL placing and Close off.")
 COMMANDS = [{"command": "price", "description": "Prices, your trades, rule trades, next news (add gold, silver, natgas, crude)"},
             {"command": "trades", "description": "Only the open trades: P&L, SL and target distance"},
+            {"command": "bias", "description": "Trend on every timeframe, agreement meter, where price sits (add gold, silver…)"},
             {"command": "news", "description": "Coming news: today and tomorrow (add week, gold, silver, natgas, crude, all)"},
             {"command": "review", "description": "Your decisions: this week, month and quarter"},
             {"command": "setups", "description": "Your real trades per setup / wallet (add week, month, all, both, wallet, ema5, usdt, help)"},
@@ -108,6 +110,22 @@ class Listener:
                                                  "disable_web_page_preview": "true"})
         self.api(self.token, "answerCallbackQuery", {"callback_query_id": cb["id"], "text": "Updated"})
 
+    def refresh_bias(self, cb: dict) -> None:
+        """🔄 under a /bias answer: the same message is edited in place."""
+        msg = cb.get("message") or {}
+        if str((msg.get("chat") or {}).get("id")) != self.chat:
+            return
+        from bots.tradegenome_sentinel.status import bias
+        query = str(cb.get("data")).partition("|")[2] or "/bias"
+        try:
+            self.api(self.token, "editMessageText", {"chat_id": self.chat, "message_id": str(msg.get("message_id")),
+                                                     "text": bias.text(query, int(time.time() * 1000)),
+                                                     "reply_markup": json.dumps(bias.keyboard(query)),
+                                                     "disable_web_page_preview": "true"})
+        except urllib.error.HTTPError:
+            pass  # 400 "message is not modified": nothing changed since the last refresh
+        self.api(self.token, "answerCallbackQuery", {"callback_query_id": cb["id"], "text": "Updated"})
+
     def press(self, cb: dict) -> None:
         msg = cb.get("message") or {}
         if str((msg.get("chat") or {}).get("id")) != self.chat:
@@ -146,6 +164,10 @@ class Listener:
         if text.lower().startswith(("/price", "/now", "/trades")):
             from bots.tradegenome_sentinel.status import now
             self.say(now.text(text, int(time.time() * 1000)), markup=now.keyboard(text, self.close_rows()))
+            return
+        if text.lower().startswith("/bias"):
+            from bots.tradegenome_sentinel.status import bias
+            self.say(bias.text(text, int(time.time() * 1000)), markup=bias.keyboard(text))
             return
         if text.lower().startswith(("/news", "/events", "/event")):
             from bots.tradegenome_sentinel.news import board
@@ -202,6 +224,8 @@ class Listener:
             self.tagger.press(cb)
         elif cb and str(cb.get("data")).startswith("now|"):
             self.refresh(cb)
+        elif cb and str(cb.get("data")).startswith("bias|"):
+            self.refresh_bias(cb)
         elif cb:
             self.press(cb)
         elif update.get("message"):

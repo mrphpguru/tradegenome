@@ -449,3 +449,26 @@ def test_served_payloads_say_how_they_were_produced():
         replay = om.view(om.compute(s), 0, 2**62, {})
     assert third["verification"] == {"mode": "full", "healthy": False, "disabled_reason": "mismatch test", "parts": {}}
     assert replay["verification"]["mode"] == "full"  # replay serves full recomputations
+
+
+def test_regime_04_extras_resume_exactly_and_a_mismatch_switches_only_the_extras_to_full():
+    """doc 72: 1M / 3M / 1D rows beside regime-0.3; their own scanners, check and verification_x."""
+    from bots.tradegenome_sentinel.live.source import LiveSource
+    start, end = utc(2026, 4, 13), utc(2026, 4, 15)
+    data = noisy(start, end)
+    with definition.active(definition.LQ05):
+        store = om.ResumableStore()
+        for cut in (utc(2026, 4, 14), utc(2026, 4, 14, 9), end):  # successive live series
+            s = build(data, start, cut)
+            got = store.compute_x(s)
+            assert got["regime_x"] == om.compute_x(s)["regime_x"] and sorted(got["regime_x"]) == ["1D", "1M", "3M"]
+        assert store.check_x(s) == "all extras" and store.x_healthy
+        assert {p["state"] for p in store.status_x()["parts"].values()} == {"verified_now"}
+        assert len(store.parts) == 9 and store.healthy  # the regime-0.3 / struct rotation is untouched
+        fake = SimpleNamespace(mtf_store=store, mtf_cache=om.TfCache())
+        store.xtfs[Timeframe.M1].regime_rows[5] = {**store.xtfs[Timeframe.M1].regime_rows[5], "label": "bogus"}
+        store._next_x, store.x_rebuild = 0, om.X_VERIFY_EVERY - 1  # the next rebuild checks 1M
+        served = LiveSource._mtf_x(fake, s)
+    assert not store.x_healthy and store.x_disabled_reason == "mismatch regime:1M" and store.healthy
+    assert served["verification_x"]["mode"] == "full" and served["regime_x"] == om.compute_x(s)["regime_x"]
+    assert all(r["label"] != "bogus" for r in served["regime_x"]["1M"])

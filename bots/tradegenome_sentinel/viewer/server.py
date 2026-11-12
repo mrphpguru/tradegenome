@@ -98,6 +98,7 @@ STATIC = Path(__file__).resolve().parent / "static"
 REVIEW_DIR = observer.OBSERVER_DIR.parent / "reviews"
 WINDOWS = {Timeframe.M1: timedelta(hours=4), Timeframe.M3: timedelta(hours=8), Timeframe.M5: timedelta(hours=12), Timeframe.M15: timedelta(days=2),
            Timeframe.H1: timedelta(days=7), Timeframe.H4: timedelta(days=30)}
+RECORD_CACHE_S = 300  # /api/live/record: the journal is read at most every 5 minutes per window
 REVIEW_DAYS = [
     ("2026-02-19", "Development start"),
     ("2026-02-20", "Strongest one-way trend"),
@@ -183,7 +184,8 @@ class State:
             t0 = time.perf_counter()
             raw = self.raw
             with definition.active(definition.LQ05):
-                mtf = observer_mtf.compute(observer_mtf.all_series(raw.bars, raw.last + timedelta(minutes=1)))
+                series = observer_mtf.all_series(raw.bars, raw.last + timedelta(minutes=1))
+                mtf = {**observer_mtf.compute(series), **observer_mtf.compute_x(series)}
             self.mtf_seconds = round(time.perf_counter() - t0, 1)
             self.mtf = mtf
         except Exception as e:  # surfaced in /api/meta and every day, never hidden
@@ -246,7 +248,7 @@ class State:
                         "regime_version": observer_mtf.REGIME_03,
                         "regime_tfs": [t.label for t in observer_mtf.REGIME_03_TFS],
                         "struct_version": observer_mtf.se.VERSION, "struct_tfs": [t.label for t in observer_mtf.se.TFS],
-                        **observer_mtf.v2_header(),
+                        **observer_mtf.v2_header(), **observer_mtf.x_header(),
                         "selector": execution_selector.meta()},
                 "zones01": {"status": self.z01_status(), "error": self.z01_error, "layer": z01.z.VERSION,
                             "params_hash": z01.z.params_hash(), "tfs": [t.label for t in z01.z.ZONE_TFS],
@@ -456,7 +458,8 @@ class MarketState(State):
         try:
             t0 = time.perf_counter()
             with definition.active(definition.LQ05):
-                mtf = observer_mtf.compute(observer_mtf.all_series(self.m1, self.gated_end, self.profile.history_start))
+                series = observer_mtf.all_series(self.m1, self.gated_end, self.profile.history_start)
+                mtf = {**observer_mtf.compute(series), **observer_mtf.compute_x(series)}
             self.mtf_seconds = round(time.perf_counter() - t0, 1)
             self.mtf = mtf
         except Exception as e:
@@ -661,6 +664,24 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(self.state.ticks(live.feed.pair).since(int(q) if q.isdigit() else 0))
         if url.path == "/api/live/view":
             return self._json(live.live_view())
+        if url.path == "/api/live/bias":
+            return self._json(live.bias_view())
+        if url.path == "/api/live/record":
+            q = (parse_qs(url.query).get("days") or ["90"])[0]
+            days = min(max(int(q), 1), 365) if q.isdigit() else 90
+            cache = self.state.__dict__.setdefault("record_cache", {})
+            hit = cache.get(days)
+            if hit and time.time() - hit[0] < RECORD_CACHE_S:
+                return self._json(hit[1])
+            now = datetime.now(UTC)
+            try:
+                trades = journal_mod.trades_between(self.state.profile.key, now - timedelta(days=days), now)
+            except Exception as e:  # noqa: BLE001 - the journal (MySQL) may be away; said, never hidden
+                return self._json({"status": "error", "error": f"journal: {type(e).__name__}"}, 503)
+            out = live.record_view(trades, days)
+            if out.get("status") == "ready":
+                cache[days] = (time.time(), out)
+            return self._json(out)
         if url.path == "/api/live/day":
             d = (parse_qs(url.query).get("date") or [""])[0]
             if not DATE_RE.match(d):

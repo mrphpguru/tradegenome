@@ -14,6 +14,9 @@ session bar of 15M / 1H / 4H, known at that bar's close. Not a forecast and not 
   regime-0.3  regime-0.2's rules unchanged, over REGIME_03_TFS (5M / 15M / 30M / 1H / 4H) for the viewer's
               multi-timeframe context (24_EXECUTION_REFINEMENT_DESIGN.md). Its 4H / 1H / 15M rows equal regime-0.2's
               exactly. The engine and every evidence path keep REGIME_TFS / regime-0.2.
+  regime-0.4  regime-0.2's rules unchanged, over REGIME_04_TFS (1M / 3M) plus 1D, the CME trading day of data/daily.py
+              (72_MTF_BIAS_DAILY_AND_TRADER_VIEW.md, owner decision 2026-11-12): display rows served BESIDE regime-0.3
+              (observer_mtf `regime_x`), never inside it — regime-0.3's rows, artifact, loader and checks are unchanged.
 """
 from __future__ import annotations
 
@@ -37,11 +40,12 @@ from bots.tradegenome_sentinel.state.structure import (
 )
 from bots.tradegenome_sentinel.state.swings import HIGH, swings
 
-REGIME_01, REGIME_02, REGIME_03 = "regime-0.1", "regime-0.2", "regime-0.3"
+REGIME_01, REGIME_02, REGIME_03, REGIME_04 = "regime-0.1", "regime-0.2", "regime-0.3", "regime-0.4"
 VERSION = REGIME_01
 TWO_WAY_ATR = Decimal("1.5")
 REGIME_TFS = (Timeframe.M15, Timeframe.H1, Timeframe.H4)
 REGIME_03_TFS = (Timeframe.M5, Timeframe.M15, Timeframe.M30, Timeframe.H1, Timeframe.H4)  # 1D deferred (B-1)
+REGIME_04_TFS = (Timeframe.M1, Timeframe.M3)  # + "1D" (data/daily.py), which is not a Timeframe
 RANGE_BARS, VOL_LOOKBACK, LOW_PCT, HIGH_PCT = 20, 100, Decimal("0.20"), Decimal("0.80")
 LABEL = {BULLISH: "trending_up", BEARISH: "trending_down", TRANSITION_UP: "transition_up",
          TRANSITION_DOWN: "transition_down"}
@@ -59,9 +63,9 @@ class RegimeRow:
 
 
 def regime(series: SessionSeries, version: str = REGIME_01) -> list[RegimeRow]:
-    if version not in (REGIME_01, REGIME_02, REGIME_03):
+    if version not in (REGIME_01, REGIME_02, REGIME_03, REGIME_04):
         raise ValueError(f"unknown regime version {version!r}")
-    rules = REGIME_02 if version == REGIME_03 else version
+    rules = REGIME_02 if version in (REGIME_03, REGIME_04) else version
     timeline = structure(series)
     breaks = [e.at for e in timeline.events if e.kind != RESET]
     ups = [e.at for e in timeline.events if e.kind == UP]

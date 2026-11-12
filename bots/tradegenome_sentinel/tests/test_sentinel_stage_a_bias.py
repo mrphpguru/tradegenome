@@ -54,11 +54,15 @@ def test_default_is_4h_1h_30m_15m_majority_and_reported_with_versions():
 
 
 @pytest.mark.parametrize("tfs,mode,msg", [
-    (("4H",), "MAJORITY", "at least 2"), ((), "ALL", "at least 2"), (("4H", "1M"), "ALL", "1M"),
-    (("4H", "4H"), "ALL", "twice"), (("4H", "1H"), "ANY", "mode"), (("1D", "4H"), "ALL", "1D")])
+    (("4H",), "MAJORITY", "at least 2"), ((), "ALL", "at least 2"), (("4H", "2H"), "ALL", "2H"),
+    (("4H", "4H"), "ALL", "twice"), (("4H", "1H"), "ANY", "mode"), (("1W", "4H"), "ALL", "1W")])
 def test_invalid_configurations_are_refused(tfs, mode, msg):
     with pytest.raises(sb.ConfigError, match=msg):
         sb.Config(tfs, mode)
+
+
+def test_1d_3m_1m_are_selectable_and_the_default_is_unchanged():  # doc 72, owner decision 2026-11-12
+    assert cfg(("1M", "1D", "3M")).tfs == ("1D", "3M", "1M") and sb.DEFAULT.tfs == FOUR
 
 
 def test_the_selection_is_kept_as_chosen_only_put_in_display_order():
@@ -201,7 +205,7 @@ def test_page_and_python_give_identical_results_and_reasons():
 
 @need_node
 def test_page_validation_matches_python():
-    bad = [{"tfs": ["4H"], "mode": "MAJORITY"}, {"tfs": ["4H", "1M"], "mode": "ALL"}, {"tfs": ["4H", "4H"], "mode": "ALL"},
+    bad = [{"tfs": ["4H"], "mode": "MAJORITY"}, {"tfs": ["4H", "2H"], "mode": "ALL"}, {"tfs": ["4H", "4H"], "mode": "ALL"},
            {"tfs": ["4H", "1H"], "mode": "ANY"}]
     got = node("process.stdout.write(JSON.stringify([Bias.DEFAULT, ...P.map((c) => Bias.validate(c)), Bias.validate({ tfs: ['15M', '4H'], mode: 'ALL' })]));",
                bad)

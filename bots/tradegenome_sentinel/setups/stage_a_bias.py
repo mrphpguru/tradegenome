@@ -26,7 +26,7 @@ from dataclasses import dataclass
 
 VERSION = "bias-0.1"
 REGIME_VERSION = "regime-0.3"
-BIAS_TFS = ("4H", "1H", "30M", "15M", "5M")
+BIAS_TFS = ("1D", "4H", "1H", "30M", "15M", "5M", "3M", "1M")  # 1D / 3M / 1M selectable (doc 72); DEFAULT unchanged
 MODES = ("ALL", "MAJORITY")
 MIN_TFS = 2
 VOTES = {"trending_up": "bull", "trending_down": "bear"}

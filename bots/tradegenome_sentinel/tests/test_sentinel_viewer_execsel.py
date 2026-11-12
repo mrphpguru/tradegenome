@@ -151,7 +151,7 @@ def test_page_wiring_is_display_only():
     assert html.index('src="/mtf.js"') < html.index('src="/execsel.js"') < html.index('src="/app.js"')
     assert 'id="execsel"' in html and 'id="execlist"' in html and '"/execsel.js"' in server
     assert app.count("candles.setMarkers(") == 1 and "marks.push(...execMarkers(barAt));" in app
-    assert "MTF.setCoverage(m.mtf.regime_tfs)" in app and "initExec();" in app and "renderExec(rd);" in app
+    assert "MTF.setCoverage([...m.mtf.regime_tfs, ...(m.mtf.regime_x_tfs || [])])" in app and "initExec();" in app and "renderExec(rd);" in app
     assert '"selector": execution_selector.meta()' in server
     block = app[app.index("// ---- Execution refinement"):app.index("// ---- P5 candidate overlay")]
     assert "fetch(" not in block and "method" not in block  # nothing is sent anywhere from the panel

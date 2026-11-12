@@ -8,7 +8,8 @@
 const Bias = {
   VERSION: "bias-0.1",
   REGIME_VERSION: "regime-0.3",
-  TFS: ["4H", "1H", "30M", "15M", "5M"],
+  // 1D / 3M / 1M (regime-0.4 extras, doc 72) can be ticked; the default and the setup chain's bias-0.1 are unchanged
+  TFS: ["1D", "4H", "1H", "30M", "15M", "5M", "3M", "1M"],
   MODES: ["ALL", "MAJORITY"],
   MIN_TFS: 2,
   DEFAULT: { tfs: ["4H", "1H", "30M", "15M"], mode: "MAJORITY" },

@@ -107,8 +107,11 @@ const ExecSel = {
   // recomputation (`verified_asof_ms`); anything newer is resumable output not yet checked.
   // A struct-0.2 row (row.version) is checked against its own part, struct2:<tf>, in `parts_v2`.
   verified(mtf, part, row) {
-    const v = mtf && mtf.verification;
+    // regime-0.4 extras (1M / 3M / 1D, doc 72) carry their own check (verification_x); 1D is a full recomputation
+    const x = !!(mtf && mtf.regime_x_tfs && part.startsWith("regime:") && mtf.regime_x_tfs.includes(part.slice(7)));
+    const v = mtf && (x ? mtf.verification_x : mtf.verification);
     if (!v || v.mode !== "resumable") return true;
+    if (x && !((v.parts || {})[part])) return true;
     const name = row && row.version === ExecSel.V2 ? part.replace(/^struct:/, "struct2:") : part;
     const p = (v.parts || {})[name] || (v.parts_v2 || {})[name];
     return !!(p && p.verified_asof_ms !== null && row.at_ms <= p.verified_asof_ms);

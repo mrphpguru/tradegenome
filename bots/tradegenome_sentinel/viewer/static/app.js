@@ -107,7 +107,32 @@ function mergeBars(group, t, ct, forming) {
 
 const sourceTf = (sec) => [...NATIVE].reverse().find(([, n]) => sec % n === 0)[0];
 
+// 1D (doc 72): the CME trading day (18:00 → 17:00 New York) of data/daily.py, never a UTC-midnight bucket. Closed days
+// are the server's 1D bars (mtf.bars_1d); today's candle is built here from 1H bars (a 4H bucket crosses the 18:00 open).
+function deriveDay(day) {
+  const served = (((day.mtf || {}).bars_1d) || []).map((b) => ({ t: b.t, ct: b.ct, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v, day: b.day }));
+  const after = served.length ? served[served.length - 1].ct : 0, groups = new Map();
+  const add = (b, prov) => {
+    if (b.t < after) return;
+    const k = MTF.tradingDayOpen(b.t);
+    if (!groups.has(k)) groups.set(k, { bars: [], prov: false });
+    const g = groups.get(k); g.bars.push(b); g.prov = g.prov || prov;
+  };
+  const h1 = (day.bars || {})["1H"] || [];
+  for (const b of h1) add(b, false);
+  for (const b of [...((day.settling || {})["1H"] || []), ...(day.forming && day.forming["1H"] ? [day.forming["1H"]] : [])]) add(b, true);
+  const end = h1.length ? h1[h1.length - 1].ct : 0, DAY = 82800;
+  const keys = [...groups.keys()].sort((a, b) => a - b);
+  for (const k of keys) groups.get(k).bars.sort((a, b) => a.t - b.t);
+  const closed = (k) => !groups.get(k).prov && k + DAY <= end;
+  day.bars["1D"] = [...served, ...keys.filter(closed).map((k) => mergeBars(groups.get(k).bars, k, k + DAY, false))];
+  const open_ = keys.filter((k) => !closed(k)).map((k) => mergeBars(groups.get(k).bars, k, k + DAY, true));
+  if (day.forming) day.forming["1D"] = open_.length ? open_[open_.length - 1] : null;
+  if (day.settling) day.settling["1D"] = open_.slice(0, -1);
+}
+
 function deriveTf(day, label, step) {
+  if (label === "1D" && MT) return deriveDay(day);
   const src = sourceTf(step), open = (t) => t - (t % step), groups = new Map();
   const add = (b, prov) => {
     const k = open(b.t);
@@ -313,14 +338,19 @@ const BREAK_TXT = (e) => `${e.label}${e.direction === "up" ? "↑" : "↓"}`;
 // regime-0.3 adds 5M / 30M. Covered timeframes without served rows are `pending`, never inferred.
 function regimeDay() {
   const m = S.day.mtf, ready = m && m.status === "ready";
-  const regime = { ...(ready ? m.regime : {}), ...S.day.regime };
+  const regime = { ...(ready ? { ...m.regime, ...(m.regime_x || {}) } : {}), ...S.day.regime };
   const pendingTfs = MTF.COVERED.filter((tf) => !(tf in regime) && !(m && m.status === "error"));
   // R4: stale detection needs the timeframe's closed bars; a covered timeframe without a chart tab (30M removed by
   // the viewer) gets them derived here for the panel only — closed buckets, as for a tab, and no tab is added.
   const bars = { ...S.day.bars };
+  if (ready && m.bars_1d && !bars["1D"]) {  // the CME trading day (doc 72): served closed days + today's from 1H
+    const tmp = { bars: { ...S.day.bars }, mtf: m };
+    deriveDay(tmp);
+    bars["1D"] = tmp.bars["1D"];
+  }
   for (const tf of MTF.COVERED) {
     if (bars[tf] || !(tf in MTF.TF_SEC)) continue;
-    const tmp = { bars: { ...S.day.bars } };
+    const tmp = { bars: { ...S.day.bars }, mtf: S.day.mtf };
     deriveTf(tmp, tf, MTF.TF_SEC[tf]);
     bars[tf] = tmp.bars[tf];
   }
@@ -373,7 +403,9 @@ function renderRegime() {
       const unv = rowUnverified(r)
         ? ` <span class="badge unv" title="resumable output newer than the last check of regime:${r.tf}">unverified</span>` : "";
       const why = r.status !== "stale" ? "" : r.staleReason === "feed" ? " · Live feed not current" : " · a newer bar closed without a label";
-      body = `<span class="badge ${r.label}" title="${MTF.LABEL_HELP[r.label] || ""}">${REG_LABEL[r.label] || words(r.label)}</span>${stale}${flip}${unv}`;
+      const age = MTF.age ? MTF.age(r, S.asOf) : "";
+      body = `<span class="badge ${r.label}" title="${MTF.LABEL_HELP[r.label] || ""}">${REG_LABEL[r.label] || words(r.label)}</span>` +
+        `${age ? ` <small class="age" title="this label has held for ${age}${r.prev ? `; before it: ${words(r.prev)}` : ""}">${age}</small>` : ""}${stale}${flip}${unv}`;
       det = `${r.runTruncated ? "≥" : ""}${r.runBars} bar${r.runBars === 1 ? "" : "s"}${r.prev ? ` · was ${words(r.prev)}` : ""} · vol ${r.volatility} · ATR ${r.atr ? (+r.atr).toFixed(DP) : "n/a"}` +
         `\nclosed bar ${hm(r.at)}${why}${r.nextClose ? ` · next close ${hm(r.nextClose)} (in ${dur(r.nextClose - S.asOf)})` : ""}`;
     }
@@ -399,7 +431,7 @@ function renderRegime() {
   // the headline is the answer; how it was reached (rule, sources, mode, the legacy rule) is behind its ⓘ (doc 37)
   const votes = bias ? bias.votes.filter((x) => x.vote === (bias.direction === "long" ? "bull" : "bear")).length : 0;
   const hint = (html) => `<span class="hint" tabindex="0" aria-label="How this is reached">ⓘ<span class="hintpop">${html}</span></span>`;
-  el.innerHTML = (bias
+  el.innerHTML = traderView(rows, rd) + (bias
     ? `<div class="mtfsum bias ${bias.direction}"><div class="t"><span>${bias.direction === "long" ? "▲ BULLISH bias" : bias.direction === "short" ? "▼ BEARISH bias" : "WAIT"}` +
       `${bias.direction === "long" || bias.direction === "short" ? ` <small class="cnt">${votes}/${bias.config.tfs.length}</small>` : ""}</span>` +
       hint(`<small>${esc(bias.reason)}</small>` +
@@ -427,6 +459,71 @@ function renderRegime() {
     (rd.error ? `<div class="note">regime-0.3 / struct-0.1 unavailable: ${esc(rd.error)}</div>` : "");
   el.onclick = (e) => { const r = e.target.closest("[data-tf]"); if (r) selectTfFromPanel(r.dataset.tf); };
   renderExec(rd);
+}
+
+// ---- Trader view (doc 72 §3–§5): the panel in one sentence, the agreement meter and where the price sits in yesterday's
+// and the last five trading days' range. Display only, from the panel's own rows and closed bars at the replay time.
+function traderToday(asOf) {
+  const open = MTF.tradingDayOpen(asOf);
+  const m1 = ((S.day.bars || {})["1M"] || []).filter((b) => b.t >= open && b.ct <= asOf);
+  const f = S.mode === "live" && S.day.forming && S.day.forming["1M"] && S.day.forming["1M"].t >= open ? S.day.forming["1M"] : null;
+  const all = f ? [...m1, f] : m1;
+  if (!all.length) return { today: null, price: null };
+  return { today: { open: +all[0].o, high: Math.max(...all.map((b) => +b.h)), low: Math.min(...all.map((b) => +b.l)) },
+    price: +all[all.length - 1].c };
+}
+
+function locBar(p, label, extra) {
+  const pct = (p.pos * 100).toFixed(0), side = p.zone === "above" ? "▶" : p.zone === "below" ? "◀" : "";
+  return `<div class="tloc"><small>${label}</small><div class="lbar" title="${esc(`${label}: low ${p.lo.toFixed(DP)} · high ${p.hi.toFixed(DP)}`)}">` +
+    `<span class="lz"></span><span class="lmark ${p.zone}" style="left:${pct}%">${side}</span></div>` +
+    `<small class="lw ${p.zone}">${MTF.ZONE_WORD[p.zone]}${p.zone === "above" || p.zone === "below" ? "" : ` · ${pct}%`}${extra || ""}</small></div>`;
+}
+
+function traderView(rows, rd) {
+  if (!MT || !MTF.summary) return "";
+  const sm = MTF.summary(rows), mt = MTF.meter(rows);
+  const { today, price } = traderToday(S.asOf);
+  const loc = MTF.location(((rd.day.mtf || {}).bars_1d) || (S.day.mtf || {}).bars_1d || [], price, S.asOf, today);
+  const meter = mt.score == null ? '<small class="mute">Agreement: no labels yet</small>'
+    : `<div class="tmeter" title="${esc(`Weighted: ${Object.entries(MTF.METER_WEIGHTS).map(([t, w]) => `${t}×${w}`).join(" ")} · trending 1, transition ½, ranging 0` +
+      (mt.missing.length ? ` · no label: ${mt.missing.join(", ")}` : ""))}"><div class="mbar"><span class="mmark" style="left:${(mt.score + 100) / 2}%"></span></div>` +
+      `<small><b class="${mt.score > 0 ? "up" : mt.score < 0 ? "down" : ""}">${mt.word}</b> · ${mt.down} down · ${mt.up} up of ${mt.used.length} (score ${mt.score > 0 ? "+" : ""}${mt.score})</small></div>`;
+  const vsOpen = loc && loc.todayOpen != null ? ` · ${price >= loc.todayOpen ? "above" : "below"} today's open ${loc.todayOpen.toFixed(DP)}` : "";
+  const locs = loc ? locBar(loc.yesterday, `Yesterday${loc.yesterday.day ? ` (${loc.yesterday.day.slice(5)})` : ""}`, vsOpen) +
+    locBar(loc.week, `Last ${loc.week.days} days`) : '<small class="mute">Range: no closed 1D bar yet</small>';
+  return `<div class="tview"><div class="tsum ${sm.big}">${esc(sm.text)}</div>${meter}${locs}${recordBlock()}</div>`;
+}
+
+// Your closed journal trades of this market (last 90 days) read against the labels known at each entry
+// (/api/live/record, context/trader_view.py::record). Cohort counts and sums, fetched only while open, Live only.
+const TREC = { open: false, at: 0, data: null, busy: false, days: 90 };
+function recordLine(c) {
+  if (!c || !c.n) return "0 trades";
+  const pnl = Object.entries(c.pnl).map(([cur, v]) => `${v >= 0 ? "+" : ""}${(+v).toFixed(2)} ${cur}`).join(" ");
+  return `${c.n} trade${c.n === 1 ? "" : "s"} · ${c.won} won · ${pnl}${c.n_r ? ` · ${c.r >= 0 ? "+" : ""}${(+c.r).toFixed(1)}R (${c.n_r})` : ""}`;
+}
+function recordBlock() {
+  if (S.mode !== "live") return "";
+  const d = TREC.data, cohort = (book, k, label) => `<div class="trow ${k}"><span>${label}</span><small>${recordLine(book[k])}</small></div>`;
+  const body = !d ? `<small class="mute">${TREC.busy ? "reading your journal…" : "open to read your journal"}</small>`
+    : d.status !== "ready" ? `<small class="mute">not available: ${esc(d.error || d.status)}</small>`
+    : !d.trades ? '<small class="mute">no closed trades of this market in the window</small>'
+    : `<small>By the 4H label at entry (${d.trades} trades):</small>` +
+      cohort(d.by_4h, "with", "with 4H") + cohort(d.by_4h, "against", "against 4H") + cohort(d.by_4h, "sideways", "4H sideways") +
+      (d.by_4h["no label"].n ? cohort(d.by_4h, "no label", "no 4H label") : "") +
+      `<small>By the agreement meter at entry (|score| ≥ 25):</small>` +
+      cohort(d.by_meter, "with", "with the meter") + cohort(d.by_meter, "against", "against the meter") +
+      cohort(d.by_meter, "sideways", "meter mixed") +
+      '<small class="mute">Labels known at each entry minute only. Counts and sums, not a forecast; small samples say little.</small>';
+  return `<details class="trec"${TREC.open ? " open" : ""} ontoggle="recordToggle(this.open)"><summary>Your record vs the bias · last ${TREC.days} days</summary>${body}</details>`;
+}
+function recordToggle(open) {
+  TREC.open = open;
+  if (!open || TREC.busy || (TREC.data && performance.now() - TREC.at < 300000)) return;  // cache age only, never panel data
+  TREC.busy = true;
+  fetch(`/api/live/record?days=${TREC.days}`).then((r) => r.json()).catch((e) => ({ status: "error", error: String(e) }))
+    .then((d) => { TREC.data = d; TREC.at = performance.now(); TREC.busy = false; renderRegime(); });
 }
 
 // ---- Stage A bias (bias.js), shown in the Market context panel: the selected timeframes' labels from that panel's own
@@ -4547,7 +4644,7 @@ async function init() {
   const m = S.meta;
   $("regver").textContent = m.regime_version;
   if (m.mtf && MT) {
-    MTF.setCoverage(m.mtf.regime_tfs);
+    MTF.setCoverage([...m.mtf.regime_tfs, ...(m.mtf.regime_x_tfs || [])]);
     $("regver").textContent = `${m.regime_version} · ${m.mtf.regime_version} · ${m.mtf.struct_version}`;
   }
   initExec();

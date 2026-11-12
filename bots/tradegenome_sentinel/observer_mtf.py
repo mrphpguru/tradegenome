@@ -27,7 +27,8 @@ from bots.tradegenome_sentinel import definition  # noqa: E402
 from bots.tradegenome_sentinel.data.aggregate import MINUTE, aggregate  # noqa: E402
 from bots.tradegenome_sentinel.data.bars import AGGREGATED, UTC, Timeframe  # noqa: E402
 from bots.tradegenome_sentinel.data.session_series import HISTORY_START, SessionSeries, build  # noqa: E402
-from bots.tradegenome_sentinel.facts.regime import REGIME_03, REGIME_03_TFS, regime  # noqa: E402
+from bots.tradegenome_sentinel.data import daily  # noqa: E402
+from bots.tradegenome_sentinel.facts.regime import REGIME_03, REGIME_03_TFS, REGIME_04, REGIME_04_TFS, regime  # noqa: E402
 from bots.tradegenome_sentinel.state import structure_events as se  # noqa: E402
 from bots.tradegenome_sentinel.state import structure_events_v2 as se2  # noqa: E402
 
@@ -43,6 +44,41 @@ def ms(t: datetime) -> int:
 def regime_row(r) -> dict:
     return {"opened_at": r.opened_at.isoformat(), "at": r.at.isoformat(), "at_ms": ms(r.at), "label": r.label,
             "structure": r.structure, "volatility": r.volatility, "atr": None if r.atr is None else str(r.atr)}
+
+
+# ---- regime-0.4 display extras (72_MTF_BIAS_DAILY_AND_TRADER_VIEW.md §1–§2): 1M / 3M / 1D rows served BESIDE the
+# regime-0.3 rows under `regime_x`, with the 1D bars. compute(), the artifact, the loader and the 9-part rotation are
+# untouched; the extras have their own resumable scanners, their own check and their own `verification_x`.
+X_LABELS = [t.label for t in REGIME_04_TFS] + [daily.LABEL]
+DAY_LOOKBACK_MS = 120 * 86_400_000  # 1D rows and bars a viewer day carries (label age, yesterday / last-days ranges)
+X_VERIFY_EVERY = 5  # live: one extras part (a full 1M or 3M recomputation) checked every 5th rebuild
+
+
+def x_header() -> dict:
+    return {"regime_x_version": REGIME_04, "regime_x_tfs": list(X_LABELS)}
+
+
+def day_part(series: dict[Timeframe, SessionSeries]) -> tuple[list[dict], list[dict]]:
+    """1D regime-0.4 rows and 1D bars from the 1H series (data/daily.py). Always a full recomputation: ~200 entries."""
+    h1 = series[Timeframe.H1]
+    if not h1.entries:
+        return [], []
+    d = daily.series_1d(h1, h1.entries[-1].closes_at)
+    return [regime_row(r) for r in regime(d, REGIME_04)], daily.bar_rows(d)
+
+
+def compute_x(series: dict[Timeframe, SessionSeries], cache: "TfCache | None" = None) -> dict:
+    """The full recomputation of the extras (the reference for the live scanners, and what replay serves)."""
+    rows, timings = {}, {}
+    for tf in REGIME_04_TFS:
+        t0 = time.perf_counter()
+        fn = lambda s: [regime_row(r) for r in regime(s, REGIME_04)]
+        rows[tf.label] = cache.get("regimex:" + tf.label, series[tf], fn)[0] if cache else fn(series[tf])
+        timings[tf.label] = round(time.perf_counter() - t0, 3)
+    t0 = time.perf_counter()
+    rows[daily.LABEL], bars_1d = day_part(series)
+    timings[daily.LABEL] = round(time.perf_counter() - t0, 3)
+    return {**x_header(), "regime_x": rows, "bars_1d": bars_1d, "timings_x": timings}
 
 
 def series_m30(m1: dict, end: datetime, start: datetime = HISTORY_START) -> SessionSeries:
@@ -154,6 +190,12 @@ class ResumableStore:
         self.verified: dict[str, dict] = {}
         self.rebuild = 0
         self._next = 0
+        # regime-0.4 extras: regime-only scanners for 1M / 3M (the 1D rows are a full recomputation every time)
+        self.xtfs = {tf: ResumableTf(tf.label, False, True, keep_from_ms=(keep_from_ms or {}).get(tf.label),
+                                     trusted_until=trusted_until, to_regime=regime_row) for tf in REGIME_04_TFS}
+        self.parts_x = [("regimex", tf) for tf in REGIME_04_TFS]
+        self._next_x, self.x_rebuild, self.x_checked_all = 0, 0, False
+        self.x_healthy, self.x_disabled_reason, self.x_verified = True, None, {}
 
     @property
     def verified_at(self) -> dict[str, str]:
@@ -200,6 +242,68 @@ class ResumableStore:
                 "timings": timings, "cache_hits": [], "mode": "resumable",
                 "stats": {tf.label: dict(r.stats) for tf, r in self.tfs.items()}, **v2_header(),
                 "events_v2": {tf.label: list(self.tfs[tf].event_rows_v2) for tf in se.TFS}, "cache_hits_v2": []}
+
+    def compute_x(self, series: dict[Timeframe, SessionSeries]) -> dict:
+        timings = {}
+        self.x_rebuild += 1
+        for tf, r in self.xtfs.items():
+            t0 = time.perf_counter()
+            info = r.update(series[tf])
+            v = self.x_verified.get(tf.label)
+            if info["rolled_back_to"] is not None and v is not None:
+                entries = series[tf].entries
+                if info["rolled_back_to"] < len(entries):
+                    v["asof_ms"] = min(v["asof_ms"], ms(entries[info["rolled_back_to"]].closes_at) - 1)
+            timings[tf.label] = round(time.perf_counter() - t0, 3)
+        t0 = time.perf_counter()
+        day_rows, bars_1d = day_part(series)
+        timings[daily.LABEL] = round(time.perf_counter() - t0, 3)
+        return {**x_header(), "regime_x": {**{tf.label: list(r.regime_rows) for tf, r in self.xtfs.items()},
+                                           daily.LABEL: day_rows}, "bars_1d": bars_1d, "timings_x": timings}
+
+    def verify_x(self, series: dict[Timeframe, SessionSeries], tf: Timeframe) -> bool:
+        r = self.xtfs[tf]
+        rows = [regime_row(x) for x in regime(series[tf], REGIME_04)]
+        if r.keep_from_ms is not None:
+            rows = [x for x in rows if x["at_ms"] >= r.keep_from_ms]
+        ok = rows == r.regime_rows
+        if ok:
+            end = ms(series[tf].entries[-1].closes_at) if series[tf].entries else 0
+            self.x_verified[tf.label] = {"at": datetime.now(UTC).isoformat(), "rebuild": self.x_rebuild, "asof_ms": end,
+                                         "series_end_ms": end}
+        else:
+            self.disable_x(f"mismatch regime:{tf.label}")
+        return ok
+
+    def check_x(self, series: dict[Timeframe, SessionSeries]) -> str | None:
+        """Every extras part on the first build, then one part every X_VERIFY_EVERY rebuilds. Returns what was checked."""
+        if not self.x_checked_all:
+            self.x_checked_all = True
+            for tf in REGIME_04_TFS:
+                if not self.verify_x(series, tf):
+                    break
+            return "all extras"
+        if self.x_rebuild % X_VERIFY_EVERY:
+            return None
+        tf = REGIME_04_TFS[self._next_x % len(REGIME_04_TFS)]
+        self._next_x += 1
+        self.verify_x(series, tf)
+        return "regime:" + tf.label
+
+    def disable_x(self, reason: str) -> None:
+        self.x_healthy, self.x_disabled_reason = False, reason
+
+    def status_x(self) -> dict:
+        parts = {}
+        for tf in REGIME_04_TFS:
+            v = self.x_verified.get(tf.label)
+            parts["regime:" + tf.label] = ({"state": "never_verified", "verified_asof_ms": None, "verified_at": None,
+                                             "rebuilds_ago": None} if v is None else
+                                            {"state": "verified_now" if v["rebuild"] == self.x_rebuild and
+                                             v["asof_ms"] == v["series_end_ms"] else "resumable_unverified",
+                                             "verified_asof_ms": v["asof_ms"], "verified_at": v["at"],
+                                             "rebuilds_ago": self.x_rebuild - v["rebuild"]})
+        return {"mode": "resumable", "healthy": self.x_healthy, "disabled_reason": self.x_disabled_reason, "parts": parts}
 
     @staticmethod
     def part_name(part) -> str:
@@ -263,6 +367,12 @@ def view(mtf: dict, start_ms: int, end_ms: int, lookback_ms: dict[str, int]) -> 
            "regime": {tf: [r for r in rows if lo(tf) <= r["at_ms"] <= end_ms] for tf, rows in mtf["regime"].items()},
            "events": {tf: [e for e in rows if lo(tf) <= e["at_ms"] <= end_ms] for tf, rows in mtf["events"].items()},
            "verification": mtf.get("verification", FULL_VERIFICATION)}
+    if "regime_x" in mtf:
+        look = {daily.LABEL: DAY_LOOKBACK_MS, **lookback_ms}
+        lox = lambda tf: start_ms - look.get(tf, 0)
+        out.update({**x_header(), "verification_x": mtf.get("verification_x", FULL_VERIFICATION),
+                    "regime_x": {tf: [r for r in rows if lox(tf) <= r["at_ms"] <= end_ms] for tf, rows in mtf["regime_x"].items()},
+                    "bars_1d": [b for b in mtf.get("bars_1d", []) if lox(daily.LABEL) <= b["ct"] * 1000 <= end_ms]})
     if "events_v2" in mtf:
         out.update({"struct_v2_version": mtf["struct_v2_version"], "struct_v2_atr_m": mtf["struct_v2_atr_m"],
                     "events_v2": {tf: [e for e in rows if lo(tf) <= e["at_ms"] <= end_ms]
