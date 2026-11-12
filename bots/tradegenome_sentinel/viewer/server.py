@@ -666,6 +666,21 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(live.live_view())
         if url.path == "/api/live/bias":
             return self._json(live.bias_view())
+        if url.path == "/api/markets":  # the command bar's market sheet (doc 73): every market's price and meter
+            from bots.tradegenome_sentinel.alerts import store as alert_store
+            from bots.tradegenome_sentinel.status import bias as tg_bias
+            own = self.state.profile.key
+            keys = list(alert_store.MARKETS)
+            views = tg_bias.fetch_all([k for k in keys if k != own], lambda port: tg_bias.fetch(port, timeout=3))
+            views[own] = live.bias_view()
+            out = []
+            for k in keys:
+                m, v = alert_store.MARKETS[k], views.get(k) or {}
+                ok = v.get("status") == "ready"
+                out.append({"key": k, "label": m.label, "port": m.port, "dp": m.dp, "price": v.get("price") if ok else None,
+                            "score": v["meter"]["score"] if ok else None, "word": v["meter"]["word"] if ok else None,
+                            "error": None if ok else (v.get("error") or v.get("status"))})
+            return self._json({"markets": out})
         if url.path == "/api/live/record":
             q = (parse_qs(url.query).get("days") or ["90"])[0]
             days = min(max(int(q), 1), 365) if q.isdigit() else 90

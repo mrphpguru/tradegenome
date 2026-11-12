@@ -492,7 +492,99 @@ function traderView(rows, rd) {
   const vsOpen = loc && loc.todayOpen != null ? ` · ${price >= loc.todayOpen ? "above" : "below"} today's open ${loc.todayOpen.toFixed(DP)}` : "";
   const locs = loc ? locBar(loc.yesterday, `Yesterday${loc.yesterday.day ? ` (${loc.yesterday.day.slice(5)})` : ""}`, vsOpen) +
     locBar(loc.week, `Last ${loc.week.days} days`) : '<small class="mute">Range: no closed 1D bar yet</small>';
+  biasRibbon(rows, mt);
   return `<div class="tview"><div class="tsum ${sm.big}">${esc(sm.text)}</div>${meter}${locs}${recordBlock()}</div>`;
+}
+
+// ---- Command bar (doc 73): GOLD ▾ market sheet, the ● LIVE ⚡ chip (one tap Live ⇄ Replay), ☰ menu sheet and the
+// bias ribbon above the chart. They drive the existing controls (mode buttons, tick toggle, drawers, side tab); nothing
+// here owns state of its own except which sheet is open.
+const CMD = { key: "xau", NAMES: { xau: "GOLD", xag: "SILVER", natgas: "NATGAS", cl: "CRUDE", btc: "BTC", eth: "ETH" } };
+const ARW = { up: "▲", turning_up: "↗", neutral: "↔", turning_down: "↘", down: "▼", na: "·" };
+
+function biasRibbon(rows, mt) {
+  const el = $("biasribbon");
+  if (!el) return;
+  el.hidden = mt.score == null;
+  if (el.hidden) return;
+  const cls = mt.score >= 25 ? "up" : mt.score <= -25 ? "down" : "";
+  const tfs = ["1D", "4H", "1H", "30M", "15M"].map((tf) => { const r = rows.find((x) => x.tf === tf); return `${tf}${ARW[r ? r.dir : "na"]}`; }).join(" ");
+  el.className = `biasribbon ${cls}`;
+  el.innerHTML = `<b class="${cls}">${cls === "up" ? "▲" : cls === "down" ? "▼" : "↔"} ${mt.word} ${mt.score > 0 ? "+" : ""}${mt.score}</b>` +
+    `<span class="tfs">${tfs}</span><span class="mbar"><span class="mmark" style="left:${(mt.score + 100) / 2}%"></span></span>`;
+}
+
+function sheet(id, open) {
+  document.querySelectorAll(".msheet").forEach((s) => (s.hidden = s.id !== id || !open));
+}
+
+function syncChip() {
+  const c = $("livechip");
+  if (!c) return;
+  const live = S.mode === "live", feed = $("feed"), tp = $("tickpill");
+  const fstate = live ? (feed.className || "").replace(/\bfeed\b/, "").trim() : "";
+  c.className = `m-only livechip${live ? " live " + fstate : ""}`;
+  const d = S.day && S.day.date;
+  c.querySelector(".txt").textContent = live ? "LIVE" : `⏪ ${d ? d.slice(8, 10) + "-" + d.slice(5, 7) : "REPLAY"}`;
+  $("chipzap").classList.toggle("off", !tp || tp.hidden || !tp.classList.contains("PRICE_LIVE"));
+  c.title = live ? `Live · ${feed.textContent}${tp && !tp.hidden ? " · " + tp.textContent : ""} · tap for Replay` : "Replay · tap for Live";
+  const pf = ($("hdr-pf-txt") || {}).textContent || "";
+  $("menudot").hidden = !pf || /flat/i.test(pf);
+}
+
+async function openMarkets() {
+  sheet("mktsheet", true);
+  const host = `${location.protocol}//${location.hostname}`;
+  let d;
+  try { d = await (await fetch("/api/markets")).json(); } catch (e) { d = { markets: [], error: String(e) }; }
+  const rows = (d.markets || []).map((m) => {
+    const sc = m.score, cls = sc == null ? "flat" : sc >= 25 ? "up" : sc <= -25 ? "down" : "flat";
+    const px = m.price == null ? "—" : (+m.price).toLocaleString("en-IN", { maximumFractionDigits: m.dp });
+    return `<a class="msrow${m.key === CMD.key ? " cur" : ""}" href="${host}:${m.port}/"><b>${esc(m.label)}</b>` +
+      `<span>${px} <span class="${cls}">${sc == null ? (m.error ? "off" : "—") : `${sc >= 25 ? "▲" : sc <= -25 ? "▼" : "↔"} ${sc > 0 ? "+" : ""}${sc}`}</span></span></a>`;
+  }).join("");
+  $("mktlist").innerHTML = (rows || `<small class="mute">markets not available${d.error ? ": " + esc(d.error) : ""}</small>`) +
+    `<a class="msrow" href="${host}:8760/"><span>⌂ Home</span><small>every market, strategy and doc</small></a>`;
+}
+
+function openMenu() {
+  const pf = ($("hdr-pf-txt") || {}).textContent || "";
+  const fi = ($("feedfull") || {}).innerText || "", line = ($("feedinfo") || {}).textContent || "";
+  $("menulist").innerHTML =
+    `<button type="button" class="msrow" data-act="pf"><span>◉ Positions · all markets</span><small>${esc(pf || "—")}</small></button>` +
+    `<button type="button" class="msrow" data-act="live"><span>${S.mode === "live" ? "⏪ Replay a day" : "● Back to Live"}</span><small>${S.mode === "live" ? "calendar" : ""}</small></button>` +
+    `<a class="msrow" href="${location.protocol}//${location.hostname}:8760/"><span>⌂ Home</span><small>every market, strategy and doc</small></a>` +
+    `<div class="msinfo"><b>Feed</b> · ${esc($("feed").textContent)}${$("tickpill").hidden ? "" : " · " + esc($("tickpill").textContent)}` +
+    `${line ? "\n" + esc(line) : ""}${fi && fi !== "—" ? "\n" + esc(fi.slice(0, 600)) : ""}</div>`;
+  sheet("menusheet", true);
+}
+
+function initCommandBar() {
+  if (!$("livechip")) return;
+  $("livechip").onclick = (e) => {
+    if (e.target.id === "chipzap" && S.mode === "live") { tickToggle(); syncChip(); return; }
+    (S.mode === "live" ? $("modeReplay") : $("modeLive")).click();
+    setTimeout(syncChip, 50);
+  };
+  $("mktbtn").onclick = openMarkets;
+  $("menubtn").onclick = openMenu;
+  $("menulist").onclick = (e) => {
+    const b = e.target.closest("[data-act]");
+    if (!b) return;
+    sheet(null, false);
+    if (b.dataset.act === "pf") openDrawer("drawer-pf");
+    if (b.dataset.act === "live") (S.mode === "live" ? $("modeReplay") : $("modeLive")).click();
+  };
+  document.querySelectorAll(".msheet").forEach((s) => (s.onclick = (e) => { if (e.target.closest("[data-close]")) sheet(null, false); }));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") sheet(null, false); });
+  $("biasribbon").onclick = () => {
+    S.stab = "now";
+    try { localStorage.setItem(STAB_KEY, S.stab); } catch { /* per-viewer only */ }
+    applySideTab();
+    $("regime").scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  syncChip();
+  setInterval(syncChip, 1000);
 }
 
 // Your closed journal trades of this market (last 90 days) read against the labels known at each entry
@@ -4629,6 +4721,8 @@ function applyInstrument(inst) {
   const el = document.querySelector("header .inst");
   // the venue ("CoinDCX · ") drops on a phone, the instrument stays
   if (el && inst.label) el.innerHTML = esc(inst.label).replace(/^(.+? · )/, '<span class="lbl">$1</span>');
+  CMD.key = inst.key || "xau";
+  if ($("mktbtn")) $("mktbtn").textContent = `${CMD.NAMES[CMD.key] || inst.label} ▾`;
   if (inst.key !== "xau") document.title = `${inst.label} · TradeGenome Sentinel`;
 }
 
@@ -4686,6 +4780,7 @@ async function init() {
   S.dataDays = new Set(m.data_days);
   $("modeReplay").onclick = () => { if (S.mode === "live") loadDay(Replay.dayOf(S.asOf - 1), S.asOf); };
   $("modeLive").onclick = enterLive;
+  initCommandBar();
   $("toLive").onclick = enterLive;
   $("replayHere").onclick = replayFromHere;
   chart.subscribeClick((p) => { if (!alertClick(p)) selectCandle(p); });
@@ -4697,6 +4792,7 @@ async function init() {
   $("calnext").onclick = () => { S.cal = shiftMonth(S.cal, 1); calendar(); };
   const q = new URLSearchParams(location.search);
   savedTfs().forEach(addTf);
+  if (MT) addTf("1D");  // the CME trading day (doc 72), always offered
   if (q.get("tf")) addTf(tfLabel(tfSeconds(q.get("tf").toUpperCase())));
   if (TFS.some(([n]) => n === q.get("tf"))) S.tf = q.get("tf");
   tabs();

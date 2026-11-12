@@ -204,6 +204,34 @@
   .tview .trec summary { cursor: pointer; color: #c9d6e8; } .tview .trec > small { margin-top: 4px; }
   .tview .trow { display: grid; grid-template-columns: 110px 1fr; gap: 6px; align-items: baseline; margin: 2px 0; }
   .tview .trow.with span { color: var(--green); } .tview .trow.against span { color: var(--red); } .tview .trow small { display: inline; color: var(--text); }
+  /* command bar pieces (doc 73): phone only, except the bias ribbon */
+  .m-only { display: none; }
+  .mktbtn { align-items: center; gap: 4px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 4px 9px; font: inherit; font-weight: 800; font-size: 13px; cursor: pointer; }
+  .livechip { align-items: center; gap: 5px; border: 0; border-radius: 999px; padding: 4px 10px; font: inherit; font-weight: 800; font-size: 12px; cursor: pointer; background: #1d2b4a; color: #c9d6e8; }
+  .livechip .dot { font-size: 11px; color: var(--muted); } .livechip .zap { display: none; padding-left: 2px; }
+  .livechip.live { background: #0f2e1d; color: var(--green); } .livechip.live .dot { color: var(--green); } .livechip.live .zap { display: inline; }
+  .livechip.live.STALE .dot, .livechip.live.LIVE_OFF_SESSION .dot { color: var(--amber); } .livechip.live.DISCONNECTED .dot { color: var(--red); }
+  .livechip.live.DISCONNECTED { background: #3a1214; color: #fca5a5; }
+  .livechip .zap.off { filter: grayscale(1); opacity: .6; }
+  .hdrbtn { position: relative; } .mdot { position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+  .biasribbon { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0 0 6px; padding: 5px 9px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--panel2); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; text-align: left; white-space: nowrap; overflow: hidden; }
+  .biasribbon.down { background: #1d1012; border-color: #3a1a1e; } .biasribbon.up { background: #0f1d14; border-color: #1a3a24; }
+  .biasribbon b.down { color: var(--red); } .biasribbon b.up { color: var(--green); } .biasribbon b { flex: none; }
+  .biasribbon .tfs { color: #c9d6e8; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+  .biasribbon .mbar { flex: 1 0 60px; margin: 0; height: 6px; }
+  .msheet { position: fixed; inset: 0; z-index: 60; } .msheet[hidden] { display: none; }
+  .msbg { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+  .mspanel { position: absolute; left: 0; right: 0; bottom: 0; max-height: 80svh; overflow-y: auto; background: var(--panel); border-top: 1px solid var(--line);
+    border-radius: 14px 14px 0 0; padding: 8px 12px calc(12px + env(safe-area-inset-bottom)); }
+  @media (min-width: 761px) { .mspanel { left: auto; right: 16px; top: 56px; bottom: auto; width: 360px; border: 1px solid var(--line); border-radius: 12px; } }
+  .mshead { display: flex; justify-content: space-between; align-items: center; font-weight: 800; padding: 4px 0 8px; }
+  .mshead button { background: none; border: 0; color: var(--muted); font-size: 18px; cursor: pointer; }
+  .msrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 11px 6px; border-top: 1px solid var(--line);
+    color: var(--text); text-decoration: none; font-size: 14px; cursor: pointer; background: none; border-left: 0; border-right: 0; border-bottom: 0; width: 100%; font-family: inherit; }
+  .msrow.cur { background: #16213a; border-radius: 8px; } .msrow small { color: var(--muted); }
+  .msrow .up { color: var(--green); } .msrow .down { color: var(--red); } .msrow .flat { color: var(--muted); }
+  .msinfo { font-size: 12px; color: var(--muted); padding: 8px 6px; border-top: 1px solid var(--line); white-space: pre-wrap; }
   .mtfrow .age { display: inline; margin-left: 6px; color: var(--muted); font-size: 11px; }
   /* Stage A bias (bias.js) */
   .biasctl { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 12px; margin-bottom: 8px; }
@@ -485,20 +513,18 @@
     header .inst { font-size: 12px; }
     .mode button { padding: 4px 9px; font-size: 12px; }
     .hdrbtns { margin-left: auto; gap: 4px; }
-    /* phone header, two rows (owner 12-11-2026: "same things coming multiple times"):
-       row 1  instrument · REPLAY|LIVE · clock · ● feed · ⚡ price (· closed)   row 2  the drawer buttons
-       Live: the day picker is Replay's tool, so it is hidden; feed and live price become coloured dots (the full
-       words stay in their tooltips, the price dot still taps); "open" is the normal state, so only "closed" shows. */
-    header .hdrbtns { order: 3; flex: 1 1 100%; justify-content: space-between; }
-    header .daynav { order: 2; }
-    body.is-live header .daynav { display: none; }
-    body.is-live header .pill.session:not(.closed) { display: none; }
-    body.is-live header .pill.asof { padding: 3px 6px; }
-    header .feed { font-size: 0; padding: 0; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; }
-    header #feed::before { content: "●"; font-size: 13px; }
-    header #tickpill::before { content: "⚡"; font-size: 12px; }
-    header #tickpill:not(.PRICE_LIVE) { filter: grayscale(1); }
-    header .feed.LIVE_OFF_SESSION { box-shadow: inset 0 0 0 2px var(--amber); }
+    /* phone command bar (owner 12-11-2026, doc 73): one header row in Live — GOLD ▾ (markets) · ● LIVE ⚡ chip
+       (tap = Live ⇄ Replay, dot = feed, ⚡ = live price) · 📒 · 🔔 · ☰ (positions, info, Home). The two mode buttons,
+       feed / price / session pills, ⌂ and ◉ are reached through these; Replay adds its day picker and clock row. */
+    .m-only { display: inline-flex; }
+    header .inst, header .mode, header #feed, header #tickpill, header #homelink, header #hdr-pf, header .pill.session { display: none; }
+    body.is-live header .daynav, body.is-live header .pill.asof { display: none; }
+    header .daynav, header .pill.asof { order: 2; }
+    header .hdrbtns { margin-left: auto; gap: 4px; }
+    .sessnow, #tmodeq { display: none; }
+    #viewsw { font-size: 0; padding: 4px 8px; } #viewsw::before { font-size: 16px; content: "🔬"; } #viewsw[data-view="trading"]::before { content: "🎯"; }
+    #cfgbtn { padding: 4px 9px; }
+    .charthead { flex-wrap: nowrap; } .charthead .tabs { flex: 1 1 0; min-width: 0; }
     .hdrbtn { padding: 4px 7px; }
     .daynav button { padding: 4px 8px; }
     .pill, .feed { padding: 3px 7px; font-size: 11px; }
@@ -549,8 +575,10 @@
   <img class="brand" src="/sentinel-logo.svg" alt="TradeGenome Sentinel" title="TradeGenome Sentinel · like a senior trader beside you">
   <span class="pill replay" title="Replay review is read-only: nothing here places orders">READ-ONLY</span>
   <span class="inst"><span class="lbl">CoinDCX · </span>XAU-USDT</span>
+  <button type="button" class="m-only mktbtn" id="mktbtn" title="Markets: price and bias of every market, one tap to switch">GOLD ▾</button>
   <span class="sep"></span>
   <span class="mode"><button id="modeReplay" class="on">REPLAY</button><button id="modeLive">LIVE</button></span>
+  <button type="button" class="m-only livechip" id="livechip" title="Tap: switch Live ⇄ Replay"><span class="dot">●</span><span class="txt">REPLAY</span><span class="zap" id="chipzap" title="Live price: tap to switch the live stream / 10 s feed">⚡</span></button>
   <span class="sep"></span>
   <span class="daynav">
     <button id="dayprev" class="ib" title="Previous day with data">‹</button>
@@ -580,6 +608,7 @@
     <button type="button" class="hdrbtn pfbtn" id="hdr-pf" data-drawer="drawer-pf" title="All your open CoinDCX positions, every instrument: open P&amp;L in USD and ₹">◉ <span id="hdr-pf-txt"><span class="lbl">Positions</span></span></button>
     <button type="button" class="hdrbtn" id="hdr-journal" data-drawer="drawer-journal" title="Your trades: CoinDCX position, orders, fills and the journal">📒<span class="lbl"> Trades</span> <span class="badge" id="hdr-jn-badge"></span></button>
     <button type="button" class="hdrbtn" id="hdr-alerts" data-drawer="drawer-alerts" title="Alerts: fired list, price / zone alerts and alert settings">🔔<span class="lbl"> Alerts</span> <span class="badge" id="hdr-al-badge"></span></button>
+    <button type="button" class="hdrbtn m-only" id="menubtn" title="Positions, feed info, Home">☰<i class="mdot" id="menudot" hidden></i></button>
   </span>
   <details class="info" id="info">
     <summary title="Dataset and build details">ⓘ</summary>
@@ -630,7 +659,7 @@
       <span class="sessnow" id="sessnow" title="Session context at the chart clock — analytical windows, not a signal; feed state is shown separately in the header"></span>
       <button type="button" class="hbtn" id="viewsw" data-view="trading" hidden title="Switch between Trading view (only what an entry decision needs — Stage A entry zones, liquidity near price, valid setups) and Analysis view (every fact, zone and marker, named)">Trading view</button>
       <span class="seg" id="tmodeq" role="group" aria-label="Your trades on the chart"><button type="button" data-tmode="open" title="Only the trade you are in now: its fills, line, chip and TP / SL; closed trades hidden">Active only</button><button type="button" data-tmode="today" title="Every trade of today (closed ones too) and the open position">Full day</button></span>
-      <span class="calwrap" id="cfgwrap"><button type="button" id="cfgbtn" class="hbtn" title="Chart type, volume, indicators and the session overlay (display only)">⚙ Chart ▾</button>
+      <span class="calwrap" id="cfgwrap"><button type="button" id="cfgbtn" class="hbtn" title="Chart type, volume, indicators, your trades and the session overlay (display only)">⚙<span class="lbl"> Chart ▾</span></button>
         <div class="calpop cfgpop" id="cfgpop" role="dialog" aria-label="Chart settings">
           <div class="mtfgroup">Chart</div>
           <span class="seg" id="ctype" role="group" aria-label="Chart type" hidden><button type="button" data-ctype="candles" title="Candlesticks">🕯 Candles</button><button type="button" data-ctype="line" title="Line of closes">〰 Line</button></span>
@@ -655,6 +684,7 @@
         </div>
       </span>
     </div>
+    <button type="button" class="biasribbon" id="biasribbon" hidden title="Multi-timeframe bias (doc 72): tap for the full Market context panel"></button>
     <div id="chartwrap"><canvas id="sessbg"></canvas><canvas id="zonebg"></canvas><div id="chart"></div><canvas id="sessfg"></canvas><canvas id="drawfg"></canvas><div id="tvtip" hidden></div><div id="alertbanner" hidden></div>
       <div id="drawbar" role="toolbar" aria-label="Drawing tools" hidden></div>
       <div id="drawsel" role="toolbar" aria-label="Selected drawing" hidden><button type="button" data-dsel="del" title="Delete this drawing (Delete key)">🗑 Delete</button></div>
@@ -863,5 +893,9 @@
 <script>
   document.addEventListener("click", (e) => { const i = document.getElementById("info"); if (i.open && !i.contains(e.target)) i.open = false; });
 </script>
+<div class="msheet" id="mktsheet" hidden><div class="msbg" data-close></div><div class="mspanel" role="dialog" aria-label="Markets">
+  <div class="mshead">Markets <button type="button" data-close>✕</button></div><div id="mktlist"><small class="mute">reading…</small></div></div></div>
+<div class="msheet" id="menusheet" hidden><div class="msbg" data-close></div><div class="mspanel" role="dialog" aria-label="Menu">
+  <div class="mshead">Menu <button type="button" data-close>✕</button></div><div id="menulist"></div></div></div>
 </body>
 </html>
