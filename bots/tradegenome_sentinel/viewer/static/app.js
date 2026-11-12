@@ -4248,7 +4248,7 @@ function stopLive() {
   tickStop();
   S.mode = "replay";
   document.body.classList.remove("live");
-  $("modeReplay").classList.add("on"); $("modeLive").classList.remove("on");
+  $("modeReplay").classList.add("on"); $("modeLive").classList.remove("on"); document.body.classList.remove("is-live");
 }
 
 async function liveTick() {
@@ -4322,7 +4322,7 @@ function enterLive() {
   stopLive();
   S.mode = "live"; S.liveFit = false; S.sel = null; S.candSel = null; S.loc = null;
   document.body.classList.add("live");
-  $("modeLive").classList.add("on"); $("modeReplay").classList.remove("on");
+  $("modeLive").classList.add("on"); $("modeReplay").classList.remove("on"); document.body.classList.add("is-live");
   navDay(null);
   $("pickmsg").textContent = "";
   S.cal = new Date().toISOString().slice(0, 7); calendar();

@@ -485,7 +485,20 @@
     header .inst { font-size: 12px; }
     .mode button { padding: 4px 9px; font-size: 12px; }
     .hdrbtns { margin-left: auto; gap: 4px; }
-    header .daynav, header .pill.asof, header .pill.session, header .feed { order: 1; }
+    /* phone header, two rows (owner 12-11-2026: "same things coming multiple times"):
+       row 1  instrument · REPLAY|LIVE · clock · ● feed · ⚡ price (· closed)   row 2  the drawer buttons
+       Live: the day picker is Replay's tool, so it is hidden; feed and live price become coloured dots (the full
+       words stay in their tooltips, the price dot still taps); "open" is the normal state, so only "closed" shows. */
+    header .hdrbtns { order: 3; flex: 1 1 100%; justify-content: space-between; }
+    header .daynav { order: 2; }
+    body.is-live header .daynav { display: none; }
+    body.is-live header .pill.session:not(.closed) { display: none; }
+    body.is-live header .pill.asof { padding: 3px 6px; }
+    header .feed { font-size: 0; padding: 0; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; }
+    header #feed::before { content: "●"; font-size: 13px; }
+    header #tickpill::before { content: "⚡"; font-size: 12px; }
+    header #tickpill:not(.PRICE_LIVE) { filter: grayscale(1); }
+    header .feed.LIVE_OFF_SESSION { box-shadow: inset 0 0 0 2px var(--amber); }
     .hdrbtn { padding: 4px 7px; }
     .daynav button { padding: 4px 8px; }
     .pill, .feed { padding: 3px 7px; font-size: 11px; }
@@ -563,7 +576,7 @@
   <span class="feed" id="tickpill" role="button" hidden></span>
   <span class="feedinfo" id="feedinfo"></span>
   <span class="hdrbtns">
-    <a id="homelink" title="TradeGenome home: every market, strategy, experiment and doc" style="display:inline-flex;align-items:center;padding:5px 10px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--text);text-decoration:none;font-size:13px;font-weight:600;white-space:nowrap">&#8962; Home</a><script>document.getElementById("homelink").href = location.protocol + "//" + location.hostname + ":8760/";</script>
+    <a id="homelink" title="TradeGenome home: every market, strategy, experiment and doc" style="display:inline-flex;align-items:center;padding:5px 10px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--text);text-decoration:none;font-size:13px;font-weight:600;white-space:nowrap">&#8962;<span class="lbl">&nbsp;Home</span></a><script>document.getElementById("homelink").href = location.protocol + "//" + location.hostname + ":8760/";</script>
     <button type="button" class="hdrbtn pfbtn" id="hdr-pf" data-drawer="drawer-pf" title="All your open CoinDCX positions, every instrument: open P&amp;L in USD and ₹">◉ <span id="hdr-pf-txt"><span class="lbl">Positions</span></span></button>
     <button type="button" class="hdrbtn" id="hdr-journal" data-drawer="drawer-journal" title="Your trades: CoinDCX position, orders, fills and the journal">📒<span class="lbl"> Trades</span> <span class="badge" id="hdr-jn-badge"></span></button>
     <button type="button" class="hdrbtn" id="hdr-alerts" data-drawer="drawer-alerts" title="Alerts: fired list, price / zone alerts and alert settings">🔔<span class="lbl"> Alerts</span> <span class="badge" id="hdr-al-badge"></span></button>
