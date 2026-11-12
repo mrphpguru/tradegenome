@@ -89,6 +89,63 @@ const Sessions = {
     return [...on, ...Sessions.overlaps(on).filter((o) => o.start <= clock && clock < o.end)];
   },
 
+  // ---- Clocks and the session board (doc 73 §4): the chip's clock in a chosen zone, the sheet's sessions with
+  // countdowns, and the ribbon's one session line. A function of `clock` alone (Live: now; Replay: the replay time).
+  ZONES: [{ id: "ist", tz: "Asia/Kolkata", short: "IST" }, { id: "ny", tz: "America/New_York", short: "NY" },
+    { id: "ldn", tz: "Europe/London", short: "LDN" }, { id: "utc", tz: "UTC", short: "UTC" }],
+  BOARD: ["newyork", "london", "ldn_ny", "asia", "ny_kz"],
+  CME: { tz: "America/New_York", close: "17:00", reopen: "18:00" },
+
+  hhmm(sec, tz) {
+    const p = Sessions._parts(sec, tz);
+    return `${String(p.hh).padStart(2, "0")}:${String(p.mm).padStart(2, "0")}`;
+  },
+
+  dur(s) {
+    s = Math.max(0, Math.round(s / 60)) * 60;
+    const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+    return d ? `${d}d ${h}h` : h ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`;
+  },
+
+  // Per board window: the one running at `clock`, else the next to start. { id, short, name, kind, on, start, end, left }
+  board(clock) {
+    const ws = Sessions.windowsBetween(clock - 86400, clock + 6 * 86400);
+    const all = [...ws, ...Sessions.overlaps(ws)];
+    return Sessions.BOARD.map((id) => {
+      const mine = all.filter((w) => w.id === id && w.end > clock).sort((a, b) => a.start - b.start);
+      const w = mine[0];
+      if (!w) return { id, on: false, start: null, end: null };
+      const on = w.start <= clock;
+      return { id, short: w.short, name: w.name, kind: w.kind, on, start: w.start, end: w.end, left: on ? w.end - clock : w.start - clock };
+    });
+  },
+
+  // The next CME daily close (17:00 New York, Mon–Fri) and reopen (18:00 New York, Sun–Thu) after `clock` — the 1D
+  // candle boundary of data/daily.py. Calendar only: listed holidays are not applied here.
+  cme(clock) {
+    const tz = Sessions.CME.tz, d0 = Sessions.localDate(clock, tz);
+    let close = null, reopen = null;
+    for (let i = 0; i < 8 && (close === null || reopen === null); i++) {
+      const d = Sessions.shiftDate(d0, i), wd = Sessions.isoWeekday(d);
+      const c = Sessions.localToUtc(d, Sessions.CME.close, tz), r = Sessions.localToUtc(d, Sessions.CME.reopen, tz);
+      if (close === null && wd <= 5 && c > clock) close = c;
+      if (reopen === null && (wd <= 4 || wd === 7) && r > clock) reopen = r;
+    }
+    return { close, reopen };
+  },
+
+  // The ribbon's session line: a running kill zone, else the overlap, else the open session ending last, else the next
+  // window to open. { text, on }
+  headline(clock) {
+    const b = Sessions.board(clock).filter((w) => w.start !== null);
+    const on = b.filter((w) => w.on);
+    const pick = on.find((w) => w.kind === "killzone") || on.find((w) => w.kind === "overlap") ||
+      on.filter((w) => w.kind === "session").sort((a, c) => c.end - a.end)[0];
+    if (pick) return { on: true, id: pick.id, text: `${pick.short} · ${Sessions.dur(pick.left)} left` };
+    const next = b.filter((w) => w.kind === "session").sort((a, c) => a.start - c.start)[0];
+    return next ? { on: false, id: next.id, text: `${next.short} opens in ${Sessions.dur(next.left)}` } : { on: false, id: null, text: "" };
+  },
+
   // Asian high/low per Asian session that has started by `clock`, from completed candles closed by `clock` only
   // (forming candles and candles outside the session are ignored), so later candles can never change the result.
   asianRanges(bars, from, clock) {

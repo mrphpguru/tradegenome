@@ -214,6 +214,16 @@
   .livechip.live.STALE .dot, .livechip.live.LIVE_OFF_SESSION .dot { color: var(--amber); } .livechip.live.DISCONNECTED .dot { color: var(--red); }
   .livechip.live.DISCONNECTED { background: #3a1214; color: #fca5a5; }
   .livechip .zap.off { filter: grayscale(1); opacity: .6; }
+  .livechip .clk { display: none; padding: 1px 5px; margin-left: -1px; border-radius: 6px; background: rgba(255,255,255,.08); font-variant-numeric: tabular-nums; }
+  .livechip.live .clk { display: inline; }
+  .pill.asof { cursor: pointer; }
+  .biasribbon .sess { flex: none; margin-left: auto; padding-left: 6px; border-left: 1px solid var(--line); color: var(--muted); }
+  .biasribbon .sess.on { color: #2dd4bf; }
+  .cknow { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 4px 6px 8px; font-variant-numeric: tabular-nums; font-size: 14px; }
+  .cknow span { white-space: nowrap; } .cknow b { color: var(--amber); }
+  .ckt { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .ckt td { padding: 7px 6px; border-top: 1px solid var(--line); white-space: nowrap; } .ckt td.r { text-align: right; color: var(--muted); }
+  .ckt .on { color: var(--green); } .ckt .off { color: var(--muted); } .ckt th { text-align: left; font-size: 11px; color: var(--muted); font-weight: 600; padding: 8px 6px 2px; }
   .hdrbtn { position: relative; } .mdot { position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
   .biasribbon { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0 0 6px; padding: 5px 9px; border-radius: 8px; border: 1px solid var(--line);
     background: var(--panel2); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; text-align: left; white-space: nowrap; overflow: hidden; }
@@ -525,6 +535,7 @@
     .sessnow, #tmodeq { display: none; }
     #viewsw { font-size: 0; padding: 4px 8px; } #viewsw::before { font-size: 16px; content: "🔬"; } #viewsw[data-view="trading"]::before { content: "🎯"; }
     #cfgbtn { padding: 4px 9px; }
+    .biasribbon .mbar { display: none; } .biasribbon .tfs { flex: 1 1 auto; }
     #penbtn { padding: 4px 9px; font-size: 15px; } #penbtn.on { background: #1d4ed8; border-color: #60a5fa; color: #fff; } #penbtn[hidden] { display: none; }
     #drawbar .dpen { display: none !important; }
     .charthead { flex-wrap: nowrap; } .charthead .tabs { flex: 1 1 0; min-width: 0; }
@@ -588,7 +599,7 @@
   <button type="button" class="m-only mktbtn" id="mktbtn" title="Markets: price and bias of every market, one tap to switch">GOLD ▾</button>
   <span class="sep"></span>
   <span class="mode"><button id="modeReplay" class="on">REPLAY</button><button id="modeLive">LIVE</button></span>
-  <button type="button" class="m-only livechip" id="livechip" title="Tap: switch Live ⇄ Replay"><span class="dot">●</span><span class="txt">REPLAY</span><span class="zap" id="chipzap" title="Live price: tap to switch the live stream / 10 s feed">⚡</span></button>
+  <button type="button" class="m-only livechip" id="livechip" title="Tap: switch Live ⇄ Replay"><span class="dot">●</span><span class="txt">REPLAY</span><span class="clk" id="chipclk" title="Tap: IST → NY → London → UTC · hold: sessions and key times"></span><span class="zap" id="chipzap" title="Live price: tap to switch the live stream / 10 s feed">⚡</span></button>
   <span class="sep"></span>
   <span class="daynav">
     <button id="dayprev" class="ib" title="Previous day with data">‹</button>
@@ -906,6 +917,8 @@
 </script>
 <div class="msheet" id="mktsheet" hidden><div class="msbg" data-close></div><div class="mspanel" role="dialog" aria-label="Markets">
   <div class="mshead">Markets <button type="button" data-close>✕</button></div><div id="mktlist"><small class="mute">reading…</small></div></div></div>
+<div class="msheet" id="clocksheet" hidden><div class="msbg" data-close></div><div class="mspanel" role="dialog" aria-label="Sessions and key times">
+  <div class="mshead">Sessions &amp; key times <button type="button" data-close>✕</button></div><div id="clocklist"></div></div></div>
 <div class="msheet" id="menusheet" hidden><div class="msbg" data-close></div><div class="mspanel" role="dialog" aria-label="Menu">
   <div class="mshead">Menu <button type="button" data-close>✕</button></div><div id="menulist"></div></div></div>
 </body>

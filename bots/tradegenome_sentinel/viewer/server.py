@@ -666,6 +666,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(live.live_view())
         if url.path == "/api/live/bias":
             return self._json(live.bias_view())
+        if url.path == "/api/news/next":  # the sessions sheet's news row (doc 73 §4): next tier-1 event for this market
+            try:
+                from bots.tradegenome_sentinel.data import native
+                from bots.tradegenome_sentinel.news import calendar as ncal, catalog
+                st = json.loads((native.STORAGE / "news" / "calendar.json").read_text(encoding="utf-8"))
+                now_ms, key = int(time.time() * 1000), self.state.profile.key
+                ev = next((e for _, e in ncal.upcoming(st, now_ms, 8 * 86_400_000) if catalog.tier(e["type"], key) == 1), None)
+                return self._json({"event": None if ev is None else {"name": ev["name"], "scheduled_ms": ev["scheduled_ms"]}})
+            except Exception as e:  # noqa: BLE001 - no news row, never a broken sheet
+                return self._json({"event": None, "error": type(e).__name__})
         if url.path == "/api/markets":  # the command bar's market sheet (doc 73): every market's price and meter
             from bots.tradegenome_sentinel.alerts import store as alert_store
             from bots.tradegenome_sentinel.status import bias as tg_bias

@@ -501,6 +501,40 @@ function traderView(rows, rd) {
 // here owns state of its own except which sheet is open.
 const CMD = { key: "xau", NAMES: { xau: "GOLD", xag: "SILVER", natgas: "NATGAS", cl: "CRUDE", btc: "BTC", eth: "ETH" } };
 const ARW = { up: "▲", turning_up: "↗", neutral: "↔", turning_down: "↘", down: "▼", na: "·" };
+const CLK_KEY = "sentinel.clockzone";
+const CLK = { zone: (() => { try { const v = +localStorage.getItem(CLK_KEY); return Number.isInteger(v) && v >= 0 ? v : 0; } catch { return 0; } })(),
+  news: null, newsAt: 0 };
+
+// Sessions & key times (doc 73 §4): every zone's clock, each session open / closed with its countdown, and today's key
+// times in IST and New York time, at the chart clock (Live: now; Replay: the replay time). Display only.
+function clockSheet() {
+  const t = S.asOf, H = Sessions.hhmm, NY = "America/New_York", IST_TZ = "Asia/Kolkata";
+  const now = Sessions.ZONES.map((z) => `<span>${z.short} <b>${H(t, z.tz)}</b></span>`).join("") + '<span>Tokyo <b>' + H(t, "Asia/Tokyo") + "</b></span>";
+  const rows = Sessions.board(t).filter((w) => w.start !== null).map((w) =>
+    `<tr><td class="${w.on ? "on" : "off"}">${w.on ? "●" : "○"} ${esc(w.short)}</td><td>${H(w.start, IST_TZ)}–${H(w.end, IST_TZ)} <small class="mute">IST</small></td>` +
+    `<td class="r">${w.on ? "ends in" : "opens in"} ${Sessions.dur(w.left)}</td></tr>`).join("");
+  const c = Sessions.cme(t);
+  const key = (label, s, note = "") => s ? `<tr><td>${label}${note ? ` <small class="mute">${note}</small>` : ""}</td><td>${H(s, IST_TZ)}</td><td class="r">${H(s, NY)} NY</td></tr>` : "";
+  const day = Sessions.board(t).filter((w) => w.start !== null);
+  const at = (id) => (day.find((w) => w.id === id) || {}).start;
+  const n = CLK.news;
+  const news = n && n.scheduled_ms ? `<tr><td>📅 ${esc(n.name)}</td><td>${H(n.scheduled_ms / 1000, IST_TZ)}</td><td class="r">in ${Sessions.dur(n.scheduled_ms / 1000 - t)}</td></tr>` : "";
+  if (!t) { $("clocklist").innerHTML = '<small class="mute">no chart time yet</small>'; return; }
+  $("clocklist").innerHTML = `<div class="cknow">${now}</div><table class="ckt"><tr><th>Session</th><th>Hours</th><th></th></tr>${rows}</table>` +
+    `<table class="ckt"><tr><th>Key times</th><th>IST</th><th class="r">New York</th></tr>` +
+    key("London open", at("london")) + key("NY open", at("newyork")) + key("NY kill zone", at("ny_kz")) +
+    key("CME daily close", c.close, "1D candle closes") + key("CME reopen", c.reopen) + news + "</table>" +
+    '<div class="msinfo">Analytical session windows, not exchange hours; the CME close is the 1D candle boundary. Holidays are not applied here.</div>';
+}
+
+function openClock() {
+  sheet("clocksheet", true);
+  clockSheet();
+  if (!CLK.newsAt || performance.now() - CLK.newsAt > 300000) {  // cache age only
+    CLK.newsAt = performance.now();
+    fetch("/api/news/next").then((r) => r.json()).then((d) => { CLK.news = d && d.event; clockSheet(); }).catch(() => {});
+  }
+}
 
 function biasRibbon(rows, mt) {
   const el = $("biasribbon");
@@ -511,7 +545,8 @@ function biasRibbon(rows, mt) {
   const tfs = ["1D", "4H", "1H", "30M", "15M"].map((tf) => { const r = rows.find((x) => x.tf === tf); return `${tf}${ARW[r ? r.dir : "na"]}`; }).join(" ");
   el.className = `biasribbon ${cls}`;
   el.innerHTML = `<b class="${cls}">${cls === "up" ? "▲" : cls === "down" ? "▼" : "↔"} ${mt.word} ${mt.score > 0 ? "+" : ""}${mt.score}</b>` +
-    `<span class="tfs">${tfs}</span><span class="mbar"><span class="mmark" style="left:${(mt.score + 100) / 2}%"></span></span>`;
+    `<span class="tfs">${tfs}</span><span class="mbar"><span class="mmark" style="left:${(mt.score + 100) / 2}%"></span></span>` +
+    (() => { const h = Sessions.headline(S.asOf); return h.text ? `<span class="sess${h.on ? " on" : ""}">${esc(h.text)}</span>` : ""; })();
 }
 
 function sheet(id, open) {
@@ -526,8 +561,11 @@ function syncChip() {
   c.className = `m-only livechip${live ? " live " + fstate : ""}`;
   const d = S.day && S.day.date;
   // the clock lives in the chip (the time pill is hidden on a phone in Live): the last closed minute, IST
-  c.querySelector(".txt").textContent = live ? `LIVE ${S.asOf ? fmt(S.asOf).slice(11, 16) : ""}`.trim()
-    : `⏪ ${d ? d.slice(8, 10) + "-" + d.slice(5, 7) : "REPLAY"}`;
+  // the clock lives in the chip (the time pill is hidden on a phone in Live), in the zone picked by tapping it
+  const z = Sessions.ZONES[CLK.zone] || Sessions.ZONES[0];
+  c.querySelector(".txt").textContent = live ? "LIVE" : `⏪ ${d ? d.slice(8, 10) + "-" + d.slice(5, 7) : "REPLAY"}`;
+  $("chipclk").textContent = live && S.asOf ? `${Sessions.hhmm(S.asOf, z.tz)} ${z.short}` : "";
+  if (!$("clocksheet").hidden) clockSheet();
   $("chipzap").classList.toggle("off", !tp || tp.hidden || !tp.classList.contains("PRICE_LIVE"));
   c.title = live ? `Live · ${feed.textContent}${tp && !tp.hidden ? " · " + tp.textContent : ""} · tap for Replay` : "Replay · tap for Live";
   const pf = ($("hdr-pf-txt") || {}).textContent || "";
@@ -563,7 +601,17 @@ function openMenu() {
 
 function initCommandBar() {
   if (!$("livechip")) return;
+  // the chip's clock: tap = next zone, hold = the sessions sheet (desktop: the time pill opens the sheet)
+  let hold = null, held = false;
+  $("chipclk").addEventListener("pointerdown", () => { held = false; hold = setTimeout(() => { held = true; openClock(); }, 500); });
+  ["pointerup", "pointerleave", "pointercancel"].forEach((t) => $("chipclk").addEventListener(t, () => clearTimeout(hold)));
+  $("chipclk").addEventListener("contextmenu", (e) => e.preventDefault());
+  $("asof").onclick = openClock;
   $("livechip").onclick = (e) => {
+    if (e.target.id === "chipclk") {
+      if (!held) { CLK.zone = (CLK.zone + 1) % Sessions.ZONES.length; try { localStorage.setItem(CLK_KEY, String(CLK.zone)); } catch { /* per-viewer */ } syncChip(); }
+      return;
+    }
     if (e.target.id === "chipzap" && S.mode === "live") { tickToggle(); syncChip(); return; }
     (S.mode === "live" ? $("modeReplay") : $("modeLive")).click();
     setTimeout(syncChip, 50);
@@ -579,7 +627,8 @@ function initCommandBar() {
   };
   document.querySelectorAll(".msheet").forEach((s) => (s.onclick = (e) => { if (e.target.closest("[data-close]")) sheet(null, false); }));
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") sheet(null, false); });
-  $("biasribbon").onclick = () => {
+  $("biasribbon").onclick = (e) => {
+    if (e.target.closest(".sess")) { openClock(); return; }
     S.stab = "now";
     try { localStorage.setItem(STAB_KEY, S.stab); } catch { /* per-viewer only */ }
     applySideTab();
