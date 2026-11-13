@@ -1,0 +1,64 @@
+{
+ "format": "tg-library-entry/1",
+ "id": "sbr",
+ "kind": "strategy",
+ "name": "SBR · Sweep · Break · Retest (with the trend)",
+ "markets": [
+  "xau",
+  "natgas",
+  "xag",
+  "cl"
+ ],
+ "timeframes": [
+  "1M",
+  "3M",
+  "5M",
+  "15M"
+ ],
+ "status": "specced",
+ "status_note": "Formerly 'Stage A' (stagea-0.1 / 0.2). Specced from the code as it runs (doc 74). No backtest yet. Forward tracker 26 Oct to 13 Nov, gold: 4 setups passed 0.1, 1 passed 0.2, all on 1M, outcomes not recorded. 0 owner trades tagged.",
+ "created": "2026-11-13",
+ "updated": "2026-11-13",
+ "idea": "Trade with the multi-timeframe trend after a stop-run against it: opposite-side liquidity is swept, structure then breaks in the trend direction and leaves an FVG or order block, and price retests that zone once and rejects it. Enter on the rejection, stop beyond the zone, target at the next liquidity in the trade direction.",
+ "docs": [
+  "docs/AiBot/TradeGenomeSentinel/74_SBR_SWEEP_BREAK_RETEST_SPEC.md",
+  "docs/AiBot/TradeGenomeSentinel/32_TRADER_DECISION_VIEW.md"
+ ],
+ "decisions": [
+  {
+   "date": "2026-10-20",
+   "by": "owner",
+   "decision": "Stage A chain: bias, zone side, liquidity, structure, first rejection (stagea-0.1); bias-0.1 4H/1H/30M/15M majority; lqtaken-0.1 1H, 240 min, sweep or taken."
+  },
+  {
+   "date": "2026-10-21",
+   "by": "owner",
+   "decision": "Valid rejection (ez-0.2) replaces first rejection on the page (stagea-0.2)."
+  },
+  {
+   "date": "2026-10-24",
+   "by": "owner",
+   "decision": "Setup alerts on gold 5M and natgas 15M."
+  },
+  {
+   "date": "2026-11-13",
+   "by": "owner",
+   "decision": "Move Stage A to the strategy section as a strategy to test; name it SBR (Sweep · Break · Retest). Phase 1: spec only."
+  }
+ ],
+ "focus_run": null,
+ "next_ideas": [
+  "Phase 0: label 'SBR · experiment' on the page, 🧪 on setup alerts (to confirm)",
+  "Phase 2: backtest on exp/sbr, gold first, each entry timeframe its own run, gates of doc 74 §8",
+  "Phase 3: the owner's 200 journal trades against the chain at entry",
+  "Later versions only after the holdout: e.g. transition labels as half votes, 5M/15M only"
+ ],
+ "tags": [
+  "structure",
+  "liquidity",
+  "fvg",
+  "order-block",
+  "continuation",
+  "gold"
+ ]
+}

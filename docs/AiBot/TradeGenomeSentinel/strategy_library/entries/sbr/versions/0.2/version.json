@@ -1,0 +1,63 @@
+{
+ "format": "tg-library-version/1",
+ "id": "0.2",
+ "name": "sbr-0.2",
+ "created": "2026-11-13",
+ "parent": "0.1",
+ "changes": "Step 5 = ez-0.2 valid rejection instead of the first rejection (= stagea-0.2, the page's rule since 2026-10-21).",
+ "rules": "Evaluated at the close C of a rejection candle on the entry timeframe (1M / 3M / 5M / 15M), closed data only. 1 bias: bias-0.1, a strict majority of 4H / 1H / 30M / 15M labelled trending the same way (transition, ranging, unknown, stale count as no vote). 2 zone side: the zone's trade side equals the bias. 3 sweep: lqtaken-0.1, opposite-side 1H liq.level / liq.pool taken or swept within 240 min before C (PDH / PDL never count). 4 break: the zone (ez-0.1 FVG / OB of the entry timeframe) was created by a struct-0.1 break in the trade direction that closed at or after a qualifying sweep event and at or before C. 5 retest: ez-0.2 VALID — price left the zone for ≥ 2 closed candles and ≥ max(zone height, 0.5 ATR), this is the first return and its first rejection, the wick reaches ≥ 25 % into the zone, and the candle has a rejection-wick or reclaim shape. Levels: entry = rejection close; stop = zone far edge ± instrument buffer (gold 0.5); risk = |entry − stop|; target = nearest active liquidity level in the trade direction beyond entry (none = no target). Backtest-only choices (fill, exit, costs, overlaps) are run settings: doc 74 §7.",
+ "parameters": {
+  "bias": {
+   "version": "bias-0.1",
+   "tfs": [
+    "4H",
+    "1H",
+    "30M",
+    "15M"
+   ],
+   "mode": "MAJORITY"
+  },
+  "liquidity": {
+   "version": "lqtaken-0.1",
+   "facts": "lq-0.5",
+   "tfs": [
+    "1H"
+   ],
+   "kinds": [
+    "liq.level",
+    "liq.pool"
+   ],
+   "events": "SWEEP_OR_TAKEN",
+   "window_min": 240
+  },
+  "structure": "struct-0.1",
+  "zones": "ez-0.1 (zone-0.1 FVG / OB on the entry timeframe)",
+  "entry_timeframes": [
+   "1M",
+   "3M",
+   "5M",
+   "15M"
+  ],
+  "stop_buffer": {
+   "xau": "0.5"
+  },
+  "target": "nearest active liquidity in the trade direction (lq-0.5)",
+  "retest": {
+   "version": "ez-0.2",
+   "depart_bars": 2,
+   "depart_atr": "0.5",
+   "returns": 1,
+   "min_depth": "0.25",
+   "wick_range": "0.4",
+   "close_zone": "0.4",
+   "body_range": "0.6",
+   "reclaim_close": "0.25"
+  }
+ },
+ "spec": "docs/AiBot/TradeGenomeSentinel/74_SBR_SWEEP_BREAK_RETEST_SPEC.md",
+ "code": {
+  "branch": "main",
+  "script": "bots/tradegenome_sentinel/setups/stage_a_chain.py (rule 'valid')"
+ },
+ "fingerprint": "9a94d2cd207f"
+}

@@ -1,0 +1,53 @@
+{
+ "format": "tg-library-version/1",
+ "id": "0.1",
+ "name": "sbr-0.1",
+ "created": "2026-11-13",
+ "parent": null,
+ "changes": "First version = stagea-0.1 (owner 2026-10-20), renamed SBR on 2026-11-13; rules unchanged.",
+ "rules": "Evaluated at the close C of a rejection candle on the entry timeframe (1M / 3M / 5M / 15M), closed data only. 1 bias: bias-0.1, a strict majority of 4H / 1H / 30M / 15M labelled trending the same way (transition, ranging, unknown, stale count as no vote). 2 zone side: the zone's trade side equals the bias. 3 sweep: lqtaken-0.1, opposite-side 1H liq.level / liq.pool taken or swept within 240 min before C (PDH / PDL never count). 4 break: the zone (ez-0.1 FVG / OB of the entry timeframe) was created by a struct-0.1 break in the trade direction that closed at or after a qualifying sweep event and at or before C. 5 retest: the rejection (ez-0.1: trades into the zone and closes outside it on the trade side) is the zone's first (n = 1). Levels: entry = rejection close; stop = zone far edge ± instrument buffer (gold 0.5); risk = |entry − stop|; target = nearest active liquidity level in the trade direction beyond entry (none = no target). Backtest-only choices (fill, exit, costs, overlaps) are run settings: doc 74 §7.",
+ "parameters": {
+  "bias": {
+   "version": "bias-0.1",
+   "tfs": [
+    "4H",
+    "1H",
+    "30M",
+    "15M"
+   ],
+   "mode": "MAJORITY"
+  },
+  "liquidity": {
+   "version": "lqtaken-0.1",
+   "facts": "lq-0.5",
+   "tfs": [
+    "1H"
+   ],
+   "kinds": [
+    "liq.level",
+    "liq.pool"
+   ],
+   "events": "SWEEP_OR_TAKEN",
+   "window_min": 240
+  },
+  "structure": "struct-0.1",
+  "zones": "ez-0.1 (zone-0.1 FVG / OB on the entry timeframe)",
+  "entry_timeframes": [
+   "1M",
+   "3M",
+   "5M",
+   "15M"
+  ],
+  "stop_buffer": {
+   "xau": "0.5"
+  },
+  "target": "nearest active liquidity in the trade direction (lq-0.5)",
+  "retest": "first ez-0.1 rejection (n = 1)"
+ },
+ "spec": "docs/AiBot/TradeGenomeSentinel/74_SBR_SWEEP_BREAK_RETEST_SPEC.md",
+ "code": {
+  "branch": "main",
+  "script": "bots/tradegenome_sentinel/setups/stage_a_chain.py (rule 'first')"
+ },
+ "fingerprint": "2c16cc3d6874"
+}
