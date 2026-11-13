@@ -15,8 +15,8 @@
   "5M",
   "15M"
  ],
- "status": "tested",
- "status_note": "Gold backtest 13 Nov (exp/sbr, research_sbr_2026-11-13): development 19 Jan-24 Jun + forward 13 Oct-13 Nov, sealed period not read; reproduces the 4 live tracker setups exactly. sbr-0.1: 37 trades, 4 wins (11 %), -37.0 R, no better than random. sbr-0.2 (page rule): 5 trades, 0 wins, -6.2 R, too few. Liquidity target median 5.5 R away; costs 0.2-0.6 R per trade. By the fixed gates: 0.1 rejected, 0.2 at best parked. Verdict on the page and alerts: owner.",
+ "status": "parked",
+ "status_note": "Parked 13 Nov 2026 (owner): removed from every view and from alerts after the gold backtest (sbr-0.1 37 trades, 4 wins, -37.0 R; sbr-0.2 5 trades, 0 wins). Research only: research_sbr_2026-11-13 on exp/sbr.",
  "created": "2026-11-13",
  "updated": "2026-11-13",
  "idea": "Trade with the multi-timeframe trend after a stop-run against it: opposite-side liquidity is swept, structure then breaks in the trend direction and leaves an FVG or order block, and price retests that zone once and rejects it. Enter on the rejection, stop beyond the zone, target at the next liquidity in the trade direction.",
@@ -45,6 +45,11 @@
    "date": "2026-11-13",
    "by": "owner",
    "decision": "Move Stage A to the strategy section as a strategy to test; name it SBR (Sweep · Break · Retest). Phase 1: spec only."
+  },
+  {
+   "date": "2026-11-13",
+   "by": "owner",
+   "decision": "No edge: remove SBR from every view and from alerts; keep it as research under Experiments (research_sbr_2026-11-13, day by day). Trading view stays, for a strategy chosen later."
   }
  ],
  "focus_run": null,

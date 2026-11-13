@@ -26,6 +26,8 @@ WINDOW = timedelta(minutes=15)  # candles fetched per pass (covers a missed pass
 SYSTEM = store.Market("system", "SENTINEL", "", 8766, 2, store.ROOT, ())
 
 
+SETUP_ALERTS = False  # SBR removed from alerts (owner, 13 Nov 2026)
+
 def log(*a) -> None:
     try:  # a log file opened in the Windows code page cannot take ▲ / ↑: never let logging break an alert pass
         print(datetime.now(UTC).isoformat(timespec="seconds"), *a, flush=True)
@@ -541,7 +543,8 @@ def pass_market(m: store.Market, state: dict, now: datetime, get, root: Path = s
     levels = levels or key_levels
     d = store.load(m, root)
     s = d["settings"]
-    # Stage A setups (the tracker's records), on the switched-on timeframes
+    # SBR (formerly Stage A) setups: alerts off since 13 Nov 2026 (owner: removed from every view; research only, doc 74).
+    # Records are still marked seen, so turning SETUP_ALERTS back on never floods old setups.
     seen = set(state.get("setups_seen") or [])
     for rec in tracker_records(m, (now - timedelta(days=2)).strftime("%Y-%m-%d")):
         sid = rec.get("id")
@@ -549,7 +552,7 @@ def pass_market(m: store.Market, state: dict, now: datetime, get, root: Path = s
             continue
         seen.add(sid)
         state["setups_seen"] = sorted(seen)  # before sending: a failure later in the pass never re-sends this one
-        if rec.get("tf") in s["setup_tfs"] and engine.page_pass(rec):
+        if SETUP_ALERTS and rec.get("tf") in s["setup_tfs"] and engine.page_pass(rec):
             close_ms = int(datetime.fromisoformat(rec["close_utc"].replace("Z", "+00:00")).timestamp() * 1000)
             fire(m, "setup", f"TradeGenome · {m.label} {'BUY' if rec.get('side') == 'long' else 'SELL'} · {rec['tf']} setup", engine.setup_text(m.label, rec, m.dp),
                  None, root, push=not engine.is_late(rec), settings=s, now=now, setup_id=sid,

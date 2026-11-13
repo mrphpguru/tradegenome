@@ -489,7 +489,7 @@ function renderDeck() {
       `<span class="ar ${dir}">${dir === "up" ? "▲" : "▼"}</span><b>${l.price.toFixed(DP)}</b><span class="nm">${esc(l.name)}</span>` +
       `<span class="ds">${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(DP)}${atr ? ` · ${(Math.abs(d) / atr).toFixed(1)} ATR` : ""}</span></div>`;
   };
-  const dec = S.tvDec;
+  const dec = SBR_ON ? S.tvDec : null;
   let sa = '<div class="sa NONE"><b>🧪 SBR</b><small>not loaded for this day</small></div>', setup = "";
   if (dec) {
     // SBR (formerly Stage A) is an experiment until its verdict (doc 74): every line says so
@@ -506,7 +506,7 @@ function renderDeck() {
   }
   const n = CLK.news, left = n && n.scheduled_ms ? n.scheduled_ms / 1000 - S.asOf : null;
   const news = left != null && left > 0 && left <= 7200 ? `<span class="nw" title="${esc(n.name)}">📅 ${esc(n.name.length > 18 ? n.name.slice(0, 17) + "…" : n.name)} ${Sessions.dur(left)}</span>` : "";
-  el.innerHTML = pick || `<div class="dk1">${sa}${news}</div>${setup}${row(up, "up")}${row(dn, "dn")}`;
+  el.innerHTML = pick || `${SBR_ON || news ? `<div class="dk1">${SBR_ON ? sa : ""}${news}</div>` : ""}${setup}${row(up, "up")}${row(dn, "dn")}`;
 }
 
 // ---- Multi-timeframe regime panel (mtf.js): the regime rows known at the replay time, grouped by role. Timeframes
@@ -2147,7 +2147,7 @@ function ezMarkers(barAt, trading = false) {
   for (const it of ezItems(S.tf)) {
     const sel = it.z.key === S.ezSel, up = it.z.side === "bull";
     if (trading) {
-      if (S.tf !== S.exec.entry || it.type !== "rejected") continue;
+      if (!SBR_ON || S.tf !== S.exec.entry || it.type !== "rejected") continue;
       const c = chainFor(it.z, it.entry, S.tf);
       const b = c && c.pass ? barAt(it.at_ms / 1000) : null;
       if (!b) continue;
@@ -2194,7 +2194,13 @@ function liqLevels() {
 
 // Stage A entry zones at the clock (doc 32 §3): entry-timeframe FVG / OB, active, near price, whose first four chain
 // steps pass now; the newest stagea-0.2 setup of the day; and, when there is no entry zone, the furthest step reached.
+// SBR (formerly Stage A) was removed from every view on 13 Nov 2026 (owner): it is now a research experiment
+// (research_sbr_2026-11-13, doc 74). The Trading view keeps liquidity near price and your position; a strategy chosen
+// later will add its own signals there.
+const SBR_ON = false;
+
 function tvState() {
+  if (!SBR_ON) { S.tvZones = []; S.tvWhy = null; S.tvSetup = null; S.tvFresh = false; return; }
   const r = tvCompute(ezClock(), S.ref, S.atr15);
   S.tvZones = r.zones; S.tvWhy = r.why; S.tvSetup = r.setup; S.tvFresh = r.fresh;
 }
@@ -2346,6 +2352,7 @@ function renderTrade() {
   const sw = $("viewsw");
   sw.dataset.view = S.view; sw.textContent = S.view === "trading" ? "Trading view" : "Analysis view";
   if (S.view !== "trading") tvState();  // the card is the same in both views
+  $("tvsbr").hidden = !SBR_ON;
   const tf = S.exec ? S.exec.entry : "—", n2 = (v) => (+v).toFixed(DP), hm = (ms) => fmt(ms / 1000).slice(11, 16);
   const p = ezPayload();
   S.tvDec = null;
@@ -3368,7 +3375,7 @@ function renderAlerts() {
     `<div class="alrow"><span>Send to</span><label><input type="checkbox" id="al-toast"${chk(s.toast)}> Windows</label>` +
     `<label${d.telegram ? "" : ' title="Not set up: see 34_ALERTS.md (telegram-setup)"'}><input type="checkbox" id="al-telegram"${chk(s.telegram && d.telegram)}${d.telegram ? "" : " disabled"}> Telegram${d.telegram ? "" : " (not set up)"}</label>` +
     `<label><input type="checkbox" id="al-sound"${chk(s.sound)}> chime</label></div>` +
-    `<div class="alrow"><span>Setups</span>${["1M", "3M", "5M", "15M"].map((tf) => `<label><input type="checkbox" data-alsetup="${tf}"${chk(s.setup_tfs.includes(tf))}> ${tf}</label>`).join("")}</div>` +
+    (SBR_ON ? `<div class="alrow"><span>Setups</span>${["1M", "3M", "5M", "15M"].map((tf) => `<label><input type="checkbox" data-alsetup="${tf}"${chk(s.setup_tfs.includes(tf))}> ${tf}</label>`).join("")}</div>` : "") +
     `<div class="alrow"><label title="One alert per level when price comes near an untouched PDH / PDL, EQ highs / lows or 4H level, before it is taken. Market hours only.">` +
     `<input type="checkbox" id="al-levels"${chk(s.levels)}> Key levels</label><span>near</span>` +
     `<input id="al-lnear" class="alnum" inputmode="decimal" value="${val("al-lnear", s.level_near)}"><small class="mute">pts · PDH/PDL, EQ, 4H</small>` +

@@ -99,7 +99,8 @@ class NoFetch:
         raise AssertionError("no price fetch expected")
 
 
-def test_setup_alerts_new_page_rule_passes_on_switched_on_timeframes_only(market):
+def test_setup_alerts_new_page_rule_passes_on_switched_on_timeframes_only(market, monkeypatch):
+    monkeypatch.setattr(loop, "SETUP_ALERTS", True)  # SBR alerts are off since 13 Nov 2026; these test the alert plumbing
     m, root, sent = market
     write_tracker(m, [rec(0)])
     st = loop.initial_state(m)  # the existing record is not alerted when the loop starts
@@ -275,7 +276,8 @@ def test_edit_pause_and_the_paused_alert_waits(market):
         store.edit(m, {"id": "nope"}, "3.150", root)
 
 
-def test_pause_all_and_channel_switches_record_but_do_not_push(market):
+def test_pause_all_and_channel_switches_record_but_do_not_push(market, monkeypatch):
+    monkeypatch.setattr(loop, "SETUP_ALERTS", True)  # SBR alerts are off since 13 Nov 2026; these test the alert plumbing
     m, root, sent = market
     store.set_settings(m, {"snooze_minutes": 30}, root, now=T0)
     assert store.load(m, root)["settings"]["snooze_until"] == (T0 + timedelta(minutes=30)).isoformat()
@@ -320,7 +322,8 @@ def test_the_page_wires_alert_management():
         assert path in server and path in app
 
 
-def test_fired_alerts_carry_the_mark_and_the_link_opens_live_not_a_day_rebuild(market):
+def test_fired_alerts_carry_the_mark_and_the_link_opens_live_not_a_day_rebuild(market, monkeypatch):
+    monkeypatch.setattr(loop, "SETUP_ALERTS", True)  # SBR alerts are off since 13 Nov 2026; these test the alert plumbing
     m, root, sent = market
     write_tracker(m, [rec(1)])
     loop.pass_market(m, {"setups_seen": [], "alerts": {}}, T0 + timedelta(minutes=16), NoFetch(), root)
@@ -413,3 +416,8 @@ def test_a_state_save_waits_for_a_reader_to_let_go(tmp_path, monkeypatch):
     monkeypatch.setattr(store.time, "sleep", lambda s: None)
     store._write(tmp_path / "state.json", {"a": 1})
     assert len(tries) == 3 and store._read(tmp_path / "state.json", None) == {"a": 1}
+
+
+def test_sbr_setup_alerts_are_off_by_default():
+    """Owner, 13 Nov 2026: SBR (formerly Stage A) removed from every view and from alerts (doc 74)."""
+    assert loop.SETUP_ALERTS is False

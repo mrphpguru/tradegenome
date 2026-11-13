@@ -745,7 +745,7 @@
       <div class="tabs" id="tabs"></div>
       <span class="sessnow" id="sessnow" title="Session context at the chart clock — analytical windows, not a signal; feed state is shown separately in the header"></span>
       <button type="button" class="hbtn m-only" id="penbtn" hidden title="Drawing tools" aria-label="Drawing tools">✎</button>
-      <button type="button" class="hbtn" id="viewsw" data-view="trading" hidden title="Switch between Trading view (only what an entry decision needs — Stage A entry zones, liquidity near price, valid setups) and Analysis view (every fact, zone and marker, named)">Trading view</button>
+      <button type="button" class="hbtn" id="viewsw" data-view="trading" hidden title="Switch between Trading view (liquidity near price and your position; later the signals of a strategy you choose) and Analysis view (every fact, zone and marker, named)">Trading view</button>
       <span class="seg" id="tmodeq" role="group" aria-label="Your trades on the chart"><button type="button" data-tmode="open" title="Only the trade you are in now: its fills, line, chip and TP / SL; closed trades hidden">Active only</button><button type="button" data-tmode="today" title="Every trade of today (closed ones too) and the open position">Full day</button></span>
       <span class="calwrap" id="cfgwrap"><button type="button" id="cfgbtn" class="hbtn" title="Chart type, volume, indicators, your trades and the session overlay (display only)">⚙<span class="lbl"> Chart ▾</span></button>
         <div class="calpop cfgpop" id="cfgpop" role="dialog" aria-label="Chart settings">
@@ -771,9 +771,8 @@
           </div>
           <div class="mtfgroup">Legend</div>
 <details class="legend inset"><summary title="What the boxes, lines and markers mean">ⓘ Legend</summary><div class="legendpop">
-    <div class="note tv-only">Trading view: boxes = Stage A entry zones, drawn from the candle that made them (▾ = became
-      valid); lines = liquidity near price; <b>Setup ▲ / ▼</b> = every Stage A step passes on that candle, with entry, stop and
-      first target lines. Only bars closed and facts confirmed at or before the clock are drawn. Hover anything for what it
+    <div class="note tv-only">Trading view: lines = liquidity near price, and your open position. A strategy you choose later
+      adds its signals here. Only bars closed and facts confirmed at or before the clock are drawn. Hover anything for what it
       is; Analysis view shows every fact. Times are IST.</div>
     <div class="note an-only">Only bars closed and facts confirmed at or before the replay time are drawn. Times are IST (UTC+05:30).
       Facts: <span class="buy">buy-side liquidity (above)</span>, <span class="sell">sell-side liquidity (below)</span>,
@@ -825,11 +824,12 @@
     </div>
     <div class="poscard" id="poscard" hidden></div>
     <div class="panel" data-tab="now" id="tvpanel">
-      <h2 class="hgear"><span title="SBR · Sweep · Break · Retest (formerly Stage A) on the entry timeframe — an experiment until its backtest verdict (doc 74)">Now · SBR <small class="expbadge">🧪 experiment</small></span>
+      <h2 class="hgear"><span title="What the chart shows in this view">On this chart</span>
         <span class="hint" tabindex="0" aria-label="What is on the chart">ⓘ<span class="hintpop" id="tvlegend"></span></span></h2>
-      <div id="tvout"></div>
+      <div id="tvsbr" hidden><div id="tvout"></div>
       <details class="why" id="chainpanel"><summary title="stagea-0.2: bias → liquidity → structure → zone → valid rejection">Why · the Stage A chain</summary>
-        <div id="chainout"></div></details>
+        <div id="chainout"></div></details></div>
+      <div class="note">Trading view: liquidity near price and your position. A strategy you choose later will add its signals here.</div>
     </div>
     <div class="panel" data-tab="now">
       <h2 class="hgear"><span>Bias · multi-timeframe <span class="ver" id="regver">…</span></span>

@@ -8,8 +8,8 @@
 set -euo pipefail
 MODE=${1:?usage: install.sh shadow|live|stop}
 HERE=$(cd "$(dirname "$0")" && pwd)
-RECORD=(viewer-xau viewer-natgas viewer-xag viewer-cl viewer-btc viewer-eth
-        tracker-xau tracker-natgas tracker-xag tracker-cl tracker-btc tracker-eth home library news)
+# the SBR forward trackers (tracker-*) are no longer installed: SBR is research only since 13 Nov 2026 (doc 74)
+RECORD=(viewer-xau viewer-natgas viewer-xag viewer-cl viewer-btc viewer-eth home library news)
 LIVE=(alerts decisions account trail)
 PORTS=(8760 8766 8768 8772 8774 8776 8778 8795)
 
