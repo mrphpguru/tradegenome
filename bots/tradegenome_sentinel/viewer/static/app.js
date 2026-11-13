@@ -503,7 +503,7 @@ const CMD = { key: "xau", NAMES: { xau: "GOLD", xag: "SILVER", natgas: "NATGAS",
 const ARW = { up: "▲", turning_up: "↗", neutral: "↔", turning_down: "↘", down: "▼", na: "·" };
 const CLK_KEY = "sentinel.clockzone";
 const CLK = { zone: (() => { try { const v = +localStorage.getItem(CLK_KEY); return Number.isInteger(v) && v >= 0 ? v : 0; } catch { return 0; } })(),
-  news: null, newsAt: 0 };
+  news: null, newsAt: 0, openedAt: 0 };
 
 // Sessions & key times (doc 73 §4): every zone's clock, each session open / closed with its countdown, and today's key
 // times in IST and New York time, at the chart clock (Live: now; Replay: the replay time). Display only.
@@ -528,6 +528,7 @@ function clockSheet() {
 }
 
 function openClock() {
+  CLK.openedAt = performance.now();
   sheet("clocksheet", true);
   clockSheet();
   if (!CLK.newsAt || performance.now() - CLK.newsAt > 300000) {  // cache age only
@@ -625,7 +626,10 @@ function initCommandBar() {
     if (b.dataset.act === "pf") openDrawer("drawer-pf");
     if (b.dataset.act === "live") (S.mode === "live" ? $("modeReplay") : $("modeLive")).click();
   };
-  document.querySelectorAll(".msheet").forEach((s) => (s.onclick = (e) => { if (e.target.closest("[data-close]")) sheet(null, false); }));
+  // a sheet opened by a press-and-hold must not close on that same finger's release (its click lands on the backdrop)
+  document.querySelectorAll(".msheet").forEach((s) => (s.onclick = (e) => {
+    if (e.target.closest("[data-close]") && !(e.target.classList.contains("msbg") && performance.now() - CLK.openedAt < 600)) sheet(null, false);
+  }));
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") sheet(null, false); });
   $("biasribbon").onclick = (e) => {
     if (e.target.closest(".sess")) { openClock(); return; }
