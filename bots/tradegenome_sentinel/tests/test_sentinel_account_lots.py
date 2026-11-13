@@ -167,3 +167,18 @@ def test_a_sentinel_trail_quiets_the_whole_position_warnings():
     assert {w["key"].split("|")[0] for w in v["warnings"]} == {"unlinked"}
     v = lots.view(ls, oo, NG, links, D(300), T0 + 10 * 60_000, (None, None), managed=True)
     assert {w["key"].split("|")[0] for w in v["warnings"]} == {"nosl", "unlinked"}  # no position SL: still told
+
+
+def test_lot_without_its_own_orders_shows_the_position_sl_tp():
+    """13-11-2026: CoinDCX's SL / TP set on the position (create_tpsl) showed as "no stop-loss order" on the lot."""
+    from decimal import Decimal
+    from bots.tradegenome_sentinel.account import view
+    lv = {"lots": [{"name": "A", "side": "short", "qty": "0.2", "entry": "3919.66", "sl": None, "tp": None, "manual": None}],
+          "position_tpsl": ["3931.47", "3898.43"]}
+    r = view.lot_rows(lv, Decimal("3919.46"), Decimal("102"))[0]
+    assert (r["stop_loss"], r["take_profit"], r["sl_source"], r["tp_source"]) == ("3931.47", "3898.43", "position", "position")
+    assert r["at_sl_usdt"] == "-2.362" and r["at_tp_usdt"] == "4.246"
+    typed = view.lot_rows({**lv, "lots": [{**lv["lots"][0], "manual": {"stop": "3925"}}]}, Decimal("3919.46"), None)[0]
+    assert typed["stop_loss"] == "3925" and typed["sl_source"] == "manual" and typed["tp_source"] == "position"
+    none = view.lot_rows({**lv, "position_tpsl": [None, None]}, None, None)[0]
+    assert none["stop_loss"] is None and none["sl_source"] is None

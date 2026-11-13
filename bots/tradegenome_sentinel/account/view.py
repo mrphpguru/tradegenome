@@ -64,8 +64,10 @@ Q = Decimal("0.0001")
 
 def lot_rows(lv: dict | None, last: Decimal | None, rate: Decimal | None) -> list[dict]:
     """The account-sync job's open lots of one pair (38_COINDCX_LOTS.md) with live P&L and what each makes at its own
-    SL / TP: the lot's CoinDCX order, else the level typed on the page (`manual`)."""
+    SL / TP: the lot's CoinDCX order, else the level typed on the page (`manual`), else the position's own SL / TP
+    (`position`: CoinDCX's position-level trigger, which closes the whole position — as /trades reads it)."""
     out = []
+    pos_sl, pos_tp = (list((lv or {}).get("position_tpsl") or []) + [None, None])[:2]
 
     def money(v: Decimal | None, cur: Decimal | None = Decimal(1)) -> str | None:
         return _s((v * cur).quantize(Q, "ROUND_DOWN")) if v is not None and cur else None
@@ -75,13 +77,13 @@ def lot_rows(lv: dict | None, last: Decimal | None, rate: Decimal | None) -> lis
             continue
         sq = q if r.get("side") == "long" else -q
         man = r.get("manual") or {}
-        sl = _d((r.get("sl") or {}).get("level")) or _d(man.get("stop"))
-        tp = _d((r.get("tp") or {}).get("level")) or _d(man.get("target"))
+        sl = _d((r.get("sl") or {}).get("level")) or _d(man.get("stop")) or _d(pos_sl)
+        tp = _d((r.get("tp") or {}).get("level")) or _d(man.get("target")) or _d(pos_tp)
         pnl = (last - entry) * sq if last is not None else None
         at_sl, at_tp = ((sl - entry) * sq if sl else None), ((tp - entry) * sq if tp else None)
         out.append({**r, "stop_loss": _s(sl), "take_profit": _s(tp),
-                    "sl_source": "order" if r.get("sl") else "manual" if man.get("stop") else None,
-                    "tp_source": "order" if r.get("tp") else "manual" if man.get("target") else None,
+                    "sl_source": "order" if r.get("sl") else "manual" if man.get("stop") else "position" if sl else None,
+                    "tp_source": "order" if r.get("tp") else "manual" if man.get("target") else "position" if tp else None,
                     "pnl_usdt": money(pnl), "pnl_inr": money(pnl, rate), "at_sl_usdt": money(at_sl), "at_sl_inr": money(at_sl, rate),
                     "at_tp_usdt": money(at_tp), "at_tp_inr": money(at_tp, rate)})
     return out

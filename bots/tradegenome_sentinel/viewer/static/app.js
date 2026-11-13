@@ -2895,6 +2895,12 @@ function acctLines() {
     lineStyle: style, axisLabelVisible: true, title }));
   const inJournal = acctPositionInJournal();
   if (p && inJournal) {
+    // the journal draws its own stop / target; CoinDCX's real triggers are drawn too unless the journal shows the same
+    // level (a synced trade often has none: then these were missing from the chart — owner 13-11-2026)
+    const jt = JNOK && ((S.jn && S.jn.trades) || []).find((t) => t.imported_from === "coindcx_futures" && JN.position(t, S.asOf * 1000).open);
+    const same = (a, b) => a != null && b != null && (+a).toFixed(DP) === (+b).toFixed(DP);
+    if (p.take_profit && !same(jt && jt.target, p.take_profit)) { line(p.take_profit, "#22c55e", "TP", 2); S.lineTips.push({ price: +p.take_profit, tip: `CoinDCX take profit ${n(p.take_profit)} (whole position)` }); }
+    if (p.stop_loss && !same(jt && jt.stop, p.stop_loss)) { line(p.stop_loss, "#ef4444", "SL", 2); S.lineTips.push({ price: +p.stop_loss, tip: `CoinDCX stop loss ${n(p.stop_loss)} (whole position)` }); }
     if (p.liquidation) { line(p.liquidation, "#f97316", "Liq", 1); S.lineTips.push({ price: +p.liquidation, tip: `CoinDCX liquidation price ${n(p.liquidation)}` }); }
   } else if (p) {
     line(p.entry, "#3b82f6", "", 0, 2);
@@ -3114,7 +3120,8 @@ function lotRows(p, n) {
   const show = lotsShown(p);
   let h = warns.map((w) => `<tr class="if lotwarn ${esc(w.level)}"><td colspan="4">${LOT_WARN[w.level] || ""} ${esc(w.text)}</td></tr>`).join("");
   if (!show) return h;
-  const src = (s) => (s === "manual" ? ' <small class="mute" title="typed here; there is no such order on CoinDCX">(typed, no order)</small>' : "");
+  const src = (s) => (s === "manual" ? ' <small class="mute" title="typed here; there is no such order on CoinDCX">(typed, no order)</small>'
+    : s === "position" ? ' <small class="mute" title="CoinDCX\'s position-level trigger: it closes the whole position">(position SL / TP)</small>' : "");
   for (const l of lots) {
     h += `<tr class="if lot"><td colspan="4"><b title="opened ${fmt(l.opened_ms / 1000).slice(5, 16)} IST · ${esc(l.key)}">Lot ${esc(l.name)}</b> <button type="button" class="lotedit" data-lot="${esc(l.key)}" data-stop="${esc(l.manual && l.manual.stop || "")}" ` +
       `data-target="${esc(l.manual && l.manual.target || "")}" data-name="${esc(l.name)}" title="Type this lot's SL / TP (used when it has no order on CoinDCX)">✎</button> · <span class="side ${l.side}">${l.side === "long" ? "▲" : "▼"}</span> ` +
