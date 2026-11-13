@@ -360,7 +360,8 @@ function renderDeck() {
   let sa = '<div class="sa NONE"><b>Stage A</b><small>not loaded for this day</small></div>', setup = "";
   if (dec) {
     const head = dec.state === "ENTER" ? (dec.side === "long" ? "▲ ENTER LONG" : "▼ ENTER SHORT") : dec.state === "WAIT" ? "WAIT" : "No setup";
-    const sub = dec.state === "ENTER" ? `${dec.tf} · every step passes` : dec.state === "WAIT" ? dec.title.replace(/^Wait for /, "") : dec.note.replace(/^No Stage A entry zone: /, "");
+    const sub = dec.state === "ENTER" ? `${dec.tf} · every step passes` : dec.state === "WAIT" ? dec.title.replace(/^Wait for /, "")
+      : S.tvWhy ? `stopped at ${S.tvWhy.step.replaceAll("_", " ")}` : "no entry zone";
     sa = `<div class="sa ${dec.state}" title="${esc(`${dec.title}\n${dec.note}`)}"><b>${head}</b><small>${esc(sub)}</small></div>`;
     if (dec.state === "ENTER" && S.tvSetup) {
       const [, , side, entry, stop, risk] = S.tvSetup.it.entry, tg = TV.target(side, entry, liqLevels());
