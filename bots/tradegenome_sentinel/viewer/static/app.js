@@ -1571,16 +1571,20 @@ const femaSeries = [], femaCache = new Map();
 function femaPoints(c, from, to) {
   const key = `${c.tf}|${c.period}|${c.src}`, e = femaCache.get(key), now = Date.now();
   const covered = e && e.from <= from && e.to >= to;
-  if (!covered && !(e && e.busy) && !(e && now - e.at < 15000 && e.from <= from)) {
-    const next = { from: Math.min(from, e ? e.from : from), to, at: now, busy: true, pts: e ? e.pts : [], err: null };
+  // the 15 s guard only spares live's minute-by-minute top-ups; a jump to another day (page load: the first replay day,
+  // then Live) fetches at once — never a stale day's last value drawn flat across this one (owner, 13-11-2026)
+  const topUp = e && e.from <= from && to - e.to <= 3600;
+  if (!covered && !(e && e.busy) && !(topUp && now - e.at < 15000)) {
+    const next = { from: Math.min(from, e ? e.from : from), to, at: now, busy: true, pts: e ? e.pts : [], err: null,
+      gotFrom: e ? e.gotFrom : null, gotTo: e ? e.gotTo : null };  // the span the points really cover
     femaCache.set(key, next);
     fetch(`/api/fema?tf=${c.tf}&n=${c.period}&src=${c.src}&from=${next.from}&to=${to}`)
       .then((r) => r.json())
-      .then((d) => { if (d.error) throw new Error(d.error); next.pts = d.points; })
+      .then((d) => { if (d.error) throw new Error(d.error); next.pts = d.points; next.gotFrom = next.from; next.gotTo = next.to; })
       .catch((err) => { next.err = String(err.message || err); next.to = -1; })
       .finally(() => { next.busy = false; render(); });
   }
-  return e ? e.pts : [];
+  return e && e.gotTo != null && e.gotTo >= from && e.gotFrom <= to ? e.pts : [];  // nothing until the shown span is fetched
 }
 
 function renderFema(data) {
