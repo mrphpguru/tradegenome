@@ -15,14 +15,15 @@
   "5M",
   "15M"
  ],
- "status": "specced",
- "status_note": "Formerly 'Stage A' (stagea-0.1 / 0.2). Specced from the code as it runs (doc 74). No backtest yet. Forward tracker 26 Oct to 13 Nov, gold: 4 setups passed 0.1, 1 passed 0.2, all on 1M, outcomes not recorded. 0 owner trades tagged.",
+ "status": "tested",
+ "status_note": "Gold backtest 13 Nov (exp/sbr, research_sbr_2026-11-13): development 19 Jan-24 Jun + forward 13 Oct-13 Nov, sealed period not read; reproduces the 4 live tracker setups exactly. sbr-0.1: 37 trades, 4 wins (11 %), -37.0 R, no better than random. sbr-0.2 (page rule): 5 trades, 0 wins, -6.2 R, too few. Liquidity target median 5.5 R away; costs 0.2-0.6 R per trade. By the fixed gates: 0.1 rejected, 0.2 at best parked. Verdict on the page and alerts: owner.",
  "created": "2026-11-13",
  "updated": "2026-11-13",
  "idea": "Trade with the multi-timeframe trend after a stop-run against it: opposite-side liquidity is swept, structure then breaks in the trend direction and leaves an FVG or order block, and price retests that zone once and rejects it. Enter on the rejection, stop beyond the zone, target at the next liquidity in the trade direction.",
  "docs": [
   "docs/AiBot/TradeGenomeSentinel/74_SBR_SWEEP_BREAK_RETEST_SPEC.md",
-  "docs/AiBot/TradeGenomeSentinel/32_TRADER_DECISION_VIEW.md"
+  "docs/AiBot/TradeGenomeSentinel/32_TRADER_DECISION_VIEW.md",
+  "docs/AiBot/TradeGenomeSentinel/research_sbr_2026-11-13/README.md (branch exp/sbr)"
  ],
  "decisions": [
   {
@@ -48,10 +49,9 @@
  ],
  "focus_run": null,
  "next_ideas": [
-  "Phase 0: label 'SBR · experiment' on the page, 🧪 on setup alerts (to confirm)",
-  "Phase 2: backtest on exp/sbr, gold first, each entry timeframe its own run, gates of doc 74 §8",
-  "Phase 3: the owner's 200 journal trades against the chain at entry",
-  "Later versions only after the holdout: e.g. transition labels as half votes, 5M/15M only"
+  "Owner: phase 4 verdict (remove from the page / alerts, or keep labelled)",
+  "Phase 3: the owner's journal trades against the chain at entry",
+  "If kept as an idea: a new version with a fixed-R target (all2r hinted the target, not the entry, is the first weakness) judged only on new forward data"
  ],
  "tags": [
   "structure",
