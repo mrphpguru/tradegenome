@@ -131,6 +131,12 @@
   #drawbar { position: absolute; left: 6px; top: 8px; z-index: 4; display: flex; flex-direction: column; gap: 3px; }
   #drawbar[hidden], #ctype[hidden], #indpop[hidden] { display: none; }
   #chartwrap.drawing { touch-action: none; }
+  #armbar, #chtoast { position: absolute; left: 50%; transform: translateX(-50%); z-index: 6; border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  #armbar { top: 8px; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; background: #1e3a5f; color: #fff; border: 1px solid #60a5fa; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+  #armbar button { background: rgba(255,255,255,.12); color: #fff; border: 0; border-radius: 999px; padding: 4px 10px; font: inherit; cursor: pointer; }
+  #chtoast { bottom: 44px; padding: 7px 14px; background: #0f2e1d; color: var(--green); border: 1px solid #1f6b3a; }
+  #chtoast.bad { background: #3a1214; color: #fca5a5; border-color: #7f1d1d; }
+  #armbar[hidden], #chtoast[hidden] { display: none; }
   #drawbar button { width: 28px; height: 26px; padding: 0; border-radius: 6px; background: rgba(15,23,39,0.88); color: var(--text);
     border: 1px solid var(--line); font: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
   #drawbar button:hover, #drawbar button:focus-visible { border-color: var(--blue); }
@@ -777,7 +783,7 @@
       </span>
     </div>
     <button type="button" class="biasribbon" id="biasribbon" hidden title="Multi-timeframe bias (doc 72): tap for the full Market context panel"></button>
-    <div id="chartwrap"><canvas id="sessbg"></canvas><canvas id="zonebg"></canvas><div id="chart"></div><canvas id="sessfg"></canvas><canvas id="drawfg"></canvas><div id="tvtip" hidden></div><div id="alertbanner" hidden></div>
+    <div id="chartwrap"><canvas id="sessbg"></canvas><canvas id="zonebg"></canvas><div id="chart"></div><canvas id="sessfg"></canvas><canvas id="drawfg"></canvas><div id="tvtip" hidden></div><div id="alertbanner" hidden></div><div id="armbar" hidden>🔔 Tap the chart where you want the alert <button type="button">✕ Cancel</button></div><div id="chtoast" hidden></div>
       <div id="drawbar" role="toolbar" aria-label="Drawing tools" hidden></div>
       <div id="drawsel" role="toolbar" aria-label="Selected drawing" hidden><button type="button" data-dsel="del" title="Delete this drawing (Delete key)">🗑 Delete</button></div>
       <div id="chartnav" role="toolbar" aria-label="Chart navigation" hidden><button id="navout" type="button" aria-label="Zoom out" title="Zoom out: show a wider time range">−</button><button id="navin" type="button" aria-label="Zoom in" title="Zoom in: show a narrower time range">+</button><button id="navreset" type="button" aria-label="Reset chart view" title="Reset the chart view: fit the drawn candles, as when the day opens">⟳</button></div>

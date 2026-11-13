@@ -431,6 +431,7 @@ function renderSize() {
 }
 
 function initTools() {
+  $("armbar").onclick = (e) => { if (e.target.closest("button")) alertArm(false); };
   $("alertpicks").onclick = (e) => {
     const b = e.target.closest("[data-alv], [data-alarm]");
     if (!b) return;
@@ -2778,14 +2779,28 @@ async function alertPost(path, body) {
     r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     out = await r.json();
   } catch { r = { ok: false }; out = { error: "the viewer server did not answer" }; }
-  if (!r.ok) { S.al.err = out.error || "not saved"; renderAlerts(); return; }
+  if (!r.ok) { S.al.err = out.error || "not saved"; renderAlerts(); if (path.endsWith("/add")) chartToast(`Alert not saved: ${S.al.err}`, true); return false; }
   S.al.err = ""; S.al.data = { ...out, telegram: S.al.data && S.al.data.telegram }; renderAlerts();
+  if (path.endsWith("/add")) {  // say where it went: on a phone the alert list is out of sight (doc 73)
+    const a = (out.alerts || [])[out.alerts ? out.alerts.length - 1 : 0];
+    chartToast(a ? `🔔 Alert set · ${a.kind === "price" ? `${(+a.level).toFixed(DP)} (${a.direction})` : esc(a.label || a.kind)}` : "🔔 Alert set");
+  }
+  return true;
+}
+
+// A short message over the chart (alert set / not saved), gone after 3 s.
+function chartToast(text, bad = false) {
+  const el = $("chtoast");
+  if (!el) return;
+  el.textContent = text; el.className = bad ? "bad" : ""; el.hidden = false;
+  clearTimeout(chartToast.t); chartToast.t = setTimeout(() => (el.hidden = true), 3000);
 }
 
 function alertArm(on) {
   S.al.arm = on;
   const b = $("alertArm");
   if (b) { b.classList.toggle("armed", on); b.textContent = on ? "＋ Tap the chart… (Esc)" : "＋ Alert here"; }
+  if ($("armbar")) $("armbar").hidden = !on;  // on the chart itself, where the finger is (doc 73)
 }
 
 // What an alert at a chart point would be: the zone box under it, else the price at that height (null: off the scale).
