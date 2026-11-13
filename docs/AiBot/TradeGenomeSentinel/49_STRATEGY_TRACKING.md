@@ -65,6 +65,7 @@ Each check is ok / too early / watch / alert; the banner shows the worst (too ea
 2. Add it to `registry.json` (rules in plain words, settings, `markets.<key>` with status, `since`, `baseline`).
 3. Build the baseline (command above), commit the registry + baseline on main.
 4. Crude oil: add the instrument profile, recorder and alerts market first; then step 1–3.
+5. **Session analysis is required (doc 76):** every strategy gets the by-session table (backtest, paper, since live, your trades). A rule with its own time window also needs `HAS_WINDOW`, `past_all()` and an all-session baseline (`tracker build-sessions <id> <market>`).
 
 ## 6 · State on 2026-11-01
 

@@ -86,7 +86,7 @@ async function detail(id, market) {
       `Next steps: backtest it on this market's history, then add a baseline and switch the live engine on.</p></div>`;
   }
   html += `<div class="grid2"><div>` + rulesCard(s) + `</div><div>` + (b ? compareCard(b, p, real) : "") + (real ? gapCard(real) : "") + `</div></div>`;
-  if (b && p) html += monthCard(b, p) + sessionCard(b, p, d.market_status, market);
+  if (b && p) html += monthCard(b, p) + sessionsCard(d.sessions, d.market_status, market);
   if (p) html += tradesCard(p, market, s.engine);
   if (s.engine === "ngfvg" && d.backtest_trades) html += backtestTradesCard(d.backtest_trades, market);
   if (s.engine === "trend200" && d.backtest_trades) html += trendBacktestCard(d.backtest_trades);
@@ -157,8 +157,27 @@ function istSessionTable(ms, market) {
   const link = (rule, session) => `${site}/backtest.html?source=${source}&rule=${rule}&session=${encodeURIComponent(session)}`;
   const note = (s) => (s === "18:00-23:00" ? "live rule" : s === "23:00-05:30" ? `<a href="${site}/paper_night.html" target="_blank" rel="noopener">Rule N paper ↗</a>` : s === "All day" ? '<span class="mute">overlaps the others</span>' : '<span class="mute">tracking</span>');
   const rows = t.rows.map((x) => { const a = x.A, c = x.B; return `<tr${x.session === "18:00-23:00" ? ' style="background:#0f1f17"' : ""}><td>${esc(x.session)}</td><td>${a.trades}</td><td>${pct(a.win_pct)}</td><td>${r(a.net_r)}</td><td>${usd(a.usdt)}</td><td>${a.avg_stop ?? "—"}</td><td>${a.random_as_good == null ? "—" : `${a.random_as_good} of 20`}</td><td><a href="${link("A", x.session)}" target="_blank" rel="noopener">trades ↗</a></td><td>${c.trades} · ${r(c.net_r)}</td><td><a href="${link("B", x.session)}" target="_blank" rel="noopener">trades ↗</a></td><td style="text-align:left">${note(x.session)}</td></tr>`; }).join("");
-  return `<h3>Backtest by session (IST)</h3><div class="scroll"><table><tr><th>Session</th><th>Rule A trades</th><th>Won</th><th>Total</th><th>$</th><th>Avg stop, ticks</th><th>Random as good</th><th></th><th>Rule B trades · total</th><th></th><th></th></tr>${rows}</table></div>` +
+  return `<h3>Earlier backtest by IST block (doc 58)</h3><div class="scroll"><table><tr><th>Session</th><th>Rule A trades</th><th>Won</th><th>Total</th><th>$</th><th>Avg stop, ticks</th><th>Random as good</th><th></th><th>Rule B trades · total</th><th></th><th></th></tr>${rows}</table></div>` +
     `<p class="mute"><small>Data to ${esc(t.data_to)}, ${t.signals} CHoCH signals, at ${t.qty} quantity, after fees and slippage, without funding. “Trades” opens that session's table and charts. “Random as good” counts 20 runs with coin-flip directions that did as well, so a low number is better. Sessions were read after seeing the data, so this describes and does not prove.</small></p><h3>World session</h3>`;
+}
+
+// Doc 76: the same session table for every strategy — backtest · paper · since live · your trades, by the market's
+// sessions from the one session catalog (doc 75). Flags describe; dropping a session is a new version (owner).
+function sessionsCard(t, ms, market) {
+  if (!t || t.error) return `<div class="card"><h2>Sessions</h2><p class="mute">${esc(t && t.error ? `Session table unavailable: ${t.error}` : "Session table unavailable.")}</p></div>`;
+  const R = (v) => (v == null ? "—" : `<span class="${v > 0 ? "pos" : v < 0 ? "neg" : ""}">${v > 0 ? "+" : ""}${(+v).toFixed(1)}R</span>`);
+  const c = (x) => (!x || !x.trades ? '<span class="mute">—</span>' : `${x.trades} · ${pct(x.win_pct)} · ${R(x.total_r)}${x.net_usd != null ? ` · ${usd(x.net_usd)}` : ""}`);
+  const real = (x) => (!x ? '<span class="mute">—</span>' : !x.trades ? '<span class="mute">—</span>' :
+    `${x.trades}${x.closed !== x.trades ? ` (${x.closed} closed)` : ""} · ${pct(x.win_pct)} · ${usd(x.pnl)}`);
+  const flag = (f) => (!f ? "" : `<span class="${f.includes("confirmed") ? "neg" : "sflag"}" title="${esc(t.rule)}">⚠ ${esc(f)}</span>`);
+  const set = { world: "world sessions", nse: "NSE sessions (IST)", mcx: "MCX sessions (IST)" }[t.set] || t.set;
+  return `<div class="card"><h2>Sessions · backtest vs paper vs live vs your trades</h2><div class="scroll"><table>` +
+    `<tr><th>Session</th><th>Backtest · trades · won · R · $</th><th>Paper</th><th>Since live</th><th>Your trades</th><th></th></tr>` +
+    t.rows.map((x) => `<tr${x.flag ? ' class="flagged"' : ""}><td title="${esc(x.name)}">${esc(x.label)}</td><td>${c(x.backtest)}</td><td>${c(x.paper)}</td>` +
+      `<td>${c(x.live)}</td><td>${real(x.real)}</td><td style="text-align:left">${flag(x.flag)}</td></tr>`).join("") + "</table></div>" +
+    `<p class="mute"><small>${esc(set)} from the one session catalog (doc 75); a trade counts in the session of its entry. ${esc(t.rule)}` +
+    `${t.backtest_note ? ` · ${esc(t.backtest_note)}.` : ""} A rule with its own time window is compared over every hour here (its signals at any hour), so each session shows how the rule would do there. Flags describe; dropping a session is your decision and a new version (doc 76).</small></p>` +
+    (ms && ms.sessions ? istSessionTable(ms, market).replace("<h3>World session</h3>", "") : "") + "</div>";
 }
 
 function sessionCard(b, p, ms, market) {

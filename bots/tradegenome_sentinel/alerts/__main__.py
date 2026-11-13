@@ -431,12 +431,26 @@ def pass_ngfvg(m: store.Market, state: dict, s: dict, now: datetime, root: Path,
     _ngfvg_seen[m.key] = int(now.timestamp() * 1000) // 60000
     rows, marks, b3, b15 = eng.structure(minutes)
     sigs, times = eng.signals(rows, marks, b3, b15, st["started_ms"])
-    book = eng.book(rows, times, sigs)
-    st["score"] = ngfvg.score(book)
+    now_ms = int(now.timestamp() * 1000)
+    # Owner 13-11-2026 (doc 76): signals from all_from_ms on are alerted in every session, each its own trade, tagged with
+    # its session; older ones keep rule A's 18:00-23:00 book. The rule's live score stays rule A's.
+    all_from = st.setdefault("all_from_ms", now_ms)
+    main = eng.book(rows, times, sigs)
+    every = {x["key"]: x for x in eng.book(rows, times, sigs, session=ngfvg.ALL_DAY, exclusive=False) if x["at"] >= all_from}
+    for x in every.values():
+        x["all_day"] = True
+    book = [every.get(x["key"], x) for x in main]
+    for x in every.values():
+        others = [o for o in every.values() if o is not x and o.get("fill_ms") is not None and o["fill_ms"] <= x.get("ready", 0)
+                  and (o["stage"] == "open" or o.get("exit_ms", 0) > x.get("ready", 0))]
+        if others:
+            o = others[-1]
+            x["open_note"] = f"Note: the {o['side'].upper()} FVG trade at {eng.p(o['entry'])} is still open. Rule A takes one at a time; this one is recorded either way."
+    st["score"] = ngfvg.score(main)
+    st["score_all"] = ngfvg.score(list(every.values()))
     st["last"] = book[-20:]
     st["newest_minute"] = newest
     sent = set(st.get("sent") or [])
-    now_ms = int(now.timestamp() * 1000)
 
     def send(step: str, x: dict, at_ms: int, text: str, tf: str, levels, **extra) -> None:
         k = f"{x['key']}|{step}"
@@ -464,7 +478,7 @@ def pass_ngfvg(m: store.Market, state: dict, s: dict, now: datetime, root: Path,
         if x["stage"] in ("open", "closed"):
             send("filled", x, x["fill_ms"], eng.filled_text(m.label, x), "3M", levels)
         if x["stage"] == "closed":
-            send("result", x, x["exit_ms"], eng.result_text(m.label, x, st["score"]), "3M", levels, result=decisions.result_of_book(x))
+            send("result", x, x["exit_ms"], eng.result_text(m.label, x, st["score_all"] if x.get("all_day") else st["score"]), "3M", levels, result=decisions.result_of_book(x))
         elif x["stage"] == "cancelled":
             send("cancelled", x, x["cancel_ms"], eng.cancelled_text(m.label, x), "3M", levels)
         elif x["stage"] == "dead":

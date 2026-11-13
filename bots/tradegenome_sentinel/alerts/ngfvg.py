@@ -54,6 +54,20 @@ def backtest_line(market: str, session: str) -> str:
             _REG["rows"] = {k: {r["session"]: r["A"] for r in (v.get("sessions") or {}).get("rows", [])} for k, v in st["markets"].items()}
         except Exception:  # noqa: BLE001 - the message still goes out without the line
             _REG["rows"] = {}
+    if market not in _REG:  # doc 76: the all-session baseline, by world session
+        _REG[market] = {}
+        try:
+            path = _P(__file__).resolve().parents[1] / "strategies" / "baselines" / f"ng-fvg-choch_A_{market}_sessions.json"
+            for t in json.loads(path.read_text(encoding="utf-8"))["trades"]:
+                if t.get("entry_ms") and t.get("status") in ("win", "loss"):
+                    _REG[market].setdefault(session_of(int(t["entry_ms"])), []).append(t)
+        except Exception:  # noqa: BLE001 - no all-session baseline yet
+            pass
+    ts = _REG[market].get(session)
+    if ts:
+        won = sum(t["status"] == "win" for t in ts)
+        r = sum(float(t["net_pts"]) / float(t["risk_pts"]) for t in ts if t.get("net_pts") is not None and t.get("risk_pts"))
+        return f"all-session backtest here: {len(ts)} trades, {100 * won / len(ts):.0f}% won, {r:+.1f}R"
     a = (_REG["rows"].get(market) or {}).get(session)
     if not a:
         return ""
@@ -333,14 +347,15 @@ class Engine:
 
     def report_back_text(self, label: str, x: dict) -> str:
         w = self.report_window(x["open_ms"])
-        return f"{self._head(label, x)}: PLACE the limit back\n{self._levels(x)}\nCancel at 23:00 IST if not filled.\nThe {self.report.lower()} report window ended at {ist(w[1])} IST."
+        return f"{self._head(label, x)}: PLACE the limit back\n{self._levels(x)}\n{self._cancel_at(x)}\nThe {self.report.lower()} report window ended at {ist(w[1])} IST."
 
     def session_line(self, x: dict, at_ms: int) -> str:
         """Owner 13-11-2026: every session is alerted; the message says which one and how rule A did there in the backtest."""
         sess = x.get("session") or session_of(at_ms)
-        tag = "the tested session" if sess == MAIN_SESSION else f"outside the tested {MAIN_SESSION}"
+        at = x.get("fill_ms") or at_ms
+        tag = "inside the tested 18:00-23:00 IST window" if session_catalog.in_strategy_window("ngfvg_a", at) else "outside the tested 18:00-23:00 IST window"
         bt = backtest_line(self.key, sess)
-        return f"\n🕘 Session {sess} IST · {tag}{' · ' + bt if bt else ''}"
+        return f"\n🕘 Session {sess} · {tag}{' · ' + bt if bt else ''}"
 
     def _cancel_at(self, x: dict) -> str:
         return "Cancel at 05:30 IST (end of the CoinDCX day) if not filled." if x.get("all_day") else "Cancel at 23:00 IST if not filled."
@@ -365,8 +380,9 @@ class Engine:
 
     def result_text(self, label: str, x: dict, sc: dict) -> str:
         word = {"target": "Target hit", "stop": "SL hit", "time": "Closed after 10 days"}[x["exit_kind"]]
-        sess = f"\n🕘 Filled in the {x['session']} IST session." if x.get("all_day") and x.get("session") else ""
-        return f"{self._head(label, x)}: {word} at {ist(x['exit_ms'])} IST, {self.p(x['px'])}\n{x['r']:+.2f}R, {x['usdt']:+.2f} USDT at {self.qty} qty, after fees and slippage.{sess}\nLive score: {sc['trades']} closed, {sc['won']} won, {sc['net_r']:+.2f}R."
+        sess = f"\n🕘 Filled in the {x['session']} session." if x.get("all_day") and x.get("session") else ""
+        which = "All-session score" if x.get("all_day") else "Live score"
+        return f"{self._head(label, x)}: {word} at {ist(x['exit_ms'])} IST, {self.p(x['px'])}\n{x['r']:+.2f}R, {x['usdt']:+.2f} USDT at {self.qty} qty, after fees and slippage.{sess}\n{which}: {sc['trades']} closed, {sc['won']} won, {sc['net_r']:+.2f}R."
 
     def cancelled_text(self, label: str, x: dict) -> str:
         return f"{self._head(label, x)}: CANCEL the limit at {self.p(x['entry'])}\nNot filled at {ist(x['cancel_ms'])} IST."
@@ -382,12 +398,14 @@ class Engine:
     def settings_of(self, saved: dict | None = None) -> dict:
         return dict(DEFAULTS)
 
-    def past(self, minutes: dict, s: dict | None = None, days: int = 10_000) -> dict:
+    HAS_WINDOW = True  # rule A trades only 18:00-23:00 IST: session analysis needs past_all (doc 76)
+
+    def past(self, minutes: dict, s: dict | None = None, days: int = 10_000, session: str = MAIN_SESSION, exclusive: bool = True) -> dict:
         """Every setup on the given minutes for the strategy tracker, in the shape of the other engines' past. A signal with no FVG, a limit that was cancelled and a touch outside the session are not setups."""
         rows, marks, b3, b15 = self.structure(minutes)
         sigs, times = self.signals(rows, marks, b3, b15, 0)
         out = []
-        for x in self.book(rows, times, sigs):
+        for x in self.book(rows, times, sigs, session=session, exclusive=exclusive):
             side = "long" if x["s"] == 1 else "short"
             base = {"side": side, "skipped": False, "gap_ms": x.get("candle"), "ret_ms": x["t"], "conf_ms": x["at"], "exit": None, "exit_ms": None, "exit_kind": None, "net_pts": None, "net_usd": None, "ratio": None}
             if x["stage"] == "setup":
@@ -404,6 +422,10 @@ class Engine:
                 pts = Decimal(str(round(x["r_exact"] * x["ticks"] * self.tick, 6)))
                 out.append({**base, "status": "win" if pts > 0 else "loss", "exit": self.p(x["px"]), "exit_ms": x["exit_ms"], "exit_kind": x["exit_kind"], "net_pts": str(pts), "net_usd": str(round(pts * self.LOTS, 2))})
         return {"setups": out}
+
+    def past_all(self, minutes: dict) -> dict:
+        """Session analysis (doc 76): every signal as its own trade at any hour of the CoinDCX day, rule A otherwise unchanged."""
+        return self.past(minutes, session="All day", exclusive=False)
 
 
 NATGAS = Engine("natgas", "B-NATGAS_USDT", 0.001, 3, 100, 3, "GAS")  # Thursday: EIA gas storage report

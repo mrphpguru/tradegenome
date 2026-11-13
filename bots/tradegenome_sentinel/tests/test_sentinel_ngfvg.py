@@ -197,3 +197,42 @@ def test_every_message_opens_with_the_direction():
     assert all(t.startswith("\U0001F534 SELL NATGAS: ") for t in texts)
     assert e.setup_text("NATGAS", {**x, "side": "buy"}, DAY0).startswith("\U0001F7E2 BUY NATGAS: ")
     assert "\nEntry limit 3.000\nSL 3.051 (51 ticks)\nTarget 2.949 (1R)\n" in texts[1]
+
+
+def test_past_all_trades_every_signal_at_any_hour(monkeypatch):
+    """Doc 76: the all-session book fills a touch before 18:00 IST and lets a second signal trade beside the first."""
+    rows = minutes_flat(10, 3.2) + [(DAY0 + (10 + i) * MIN, 3.0, 3.0, 2.998, 3.0) for i in range(4)]
+    times = [m[0] for m in rows]
+    one = sig(fvg(DAY0 + 5 * MIN), at=DAY0 + MIN, count=len(rows))
+    two = sig(fvg(DAY0 + 6 * MIN), at=DAY0 + 2 * MIN, count=len(rows))
+    assert [x["stage"] for x in ngfvg.book(rows, times, [one, two])] == ["dead", "dead"]
+    got = ngfvg.book(rows, times, [one, two], session="All day", exclusive=False)
+    assert [x["stage"] for x in got] == ["open", "open"] and got[0]["fill_ms"] == DAY0 + 10 * MIN
+    monkeypatch.setattr(ngfvg.NATGAS, "structure", lambda minutes: (rows, [], {}, {}))
+    monkeypatch.setattr(ngfvg.NATGAS, "signals", lambda *a: ([one, two], times))
+    assert len(ngfvg.NATGAS.past_all({})["setups"]) == 2 and ngfvg.NATGAS.past({})["setups"] == []
+
+
+def test_pass_alerts_every_session_after_all_from(monkeypatch):
+    """Doc 76: a new signal touching at 05:40 IST is PLACE NOW + filled, tagged outside the tested window; one older than
+    all_from_ms keeps rule A (touched before 18:00, never sent)."""
+    from bots.tradegenome_sentinel.alerts import __main__ as A
+    from bots.tradegenome_sentinel.alerts import store
+
+    texts = []
+    monkeypatch.setattr(A, "fire", lambda m, kind, title, text, url, root, push=True, settings=None, now=None, where=None, **ids: texts.append((ids["event"], text)))
+    monkeypatch.setattr(A, "mark", lambda *x, **y: {"url": "", "at_ms": 0, "tf": "3M", "levels": []})
+    m = store.MARKETS["natgas"]
+    rows = minutes_flat(10, 3.2) + [(DAY0 + (10 + i) * MIN, 3.0, 3.0, 2.998, 3.0) for i in range(3)]
+    old, new = sig(fvg(DAY0 + 5 * MIN), at=DAY0 + MIN, count=len(rows)), sig(fvg(DAY0 + 6 * MIN), at=DAY0 + 3 * MIN, count=len(rows))
+    monkeypatch.setattr(ngfvg.NATGAS, "structure", lambda minutes: (rows, [], {}, {}))
+    monkeypatch.setattr(ngfvg.NATGAS, "signals", lambda *x: ([old, new], [r[0] for r in rows]))
+    state = {"ngfvg": {"sent": [], "started_ms": DAY0, "all_from_ms": DAY0 + 2 * MIN}}
+    A._ngfvg_seen.clear()
+    A._ngfvg_newest.clear()
+    A.pass_ngfvg(m, state, {}, datetime.fromtimestamp((DAY0 + 13 * MIN) / 1000, UTC), store.ROOT, {rows[-1][0]: ()})
+    events = [e for e, _ in texts]
+    assert events == ["setup", "filled"] and all(new["at"] == int(k.split("|")[0]) for k in state["ngfvg"]["sent"])
+    place = texts[0][1]
+    assert "PLACE NOW" in place and "Cancel at 05:30 IST" in place and "outside the tested 18:00-23:00 IST window" in place
+    assert "🕘 Session" in texts[1][1] and state["ngfvg"]["score_all"]["trades"] == 0

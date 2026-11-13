@@ -229,6 +229,31 @@ def _build_trend200_baseline(st: dict, market: str) -> Path:
     return p
 
 
+def sessions_baseline_path(st: dict, market: str) -> Path | None:
+    rel = (st["markets"].get(market) or {}).get("baseline")
+    return None if not rel else ROOT / rel.replace(".json", "_sessions.json")
+
+
+def build_sessions_baseline(sid: str, market: str, out: Path | None = None) -> Path:
+    """Doc 76: a rule with its own time window (engine HAS_WINDOW) gets an all-session baseline for its session table —
+    the live engine's past_all over the same history as its baseline. Other rules' baselines already cover every hour."""
+    st = find(sid)
+    if not st or st["engine"] != "ngfvg" or market not in ngfvg.MARKETS:
+        raise SystemExit(f"{sid} on {market}: no time window, its baseline already covers every session")
+    base = baseline(st, market)
+    eng = ngfvg.for_market(market)
+    minutes = {t: v for t, v in eng.history_minutes().items() if t < base["data"]["to_ms"]}
+    tk = taken(setups(eng.past_all(minutes), base["data"]["from_ms"]))
+    keep = ("side", "entry_ms", "exit_ms", "status", "net_pts", "net_usd", "risk_pts", "entry", "stop", "target", "exit", "exit_kind", "conf_ms")
+    body = {"format": "tg-sentinel-sessions-baseline/1", "strategy": sid, "version": st["version"], "market": market,
+            "rule": "every signal its own trade at any hour (past_all), rule otherwise unchanged",
+            "built_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "data": base["data"],
+            "trades": [{k: t[k] for k in keep} for t in tk]}
+    p = out or sessions_baseline_path(st, market)
+    p.write_text(json.dumps(body, indent=1), encoding="utf-8")
+    return p
+
+
 def baseline(st: dict, market: str) -> dict | None:
     rel = (st["markets"].get(market) or {}).get("baseline")
     if not rel:
@@ -428,6 +453,23 @@ def detail(sid: str, market: str, now: datetime, live_dir: Path | None, live_all
     else:
         out["real"] = None
     out["health"] = health(base["stats"], out["paper"]["stats"], fwd, not diffs, gap)
+    # doc 76: the session table, the same for every strategy (backtest · paper · live · your trades by session)
+    try:
+        from bots.tradegenome_sentinel.strategies import sessions as sess_mod
+        bt = base["trades"]
+        if getattr(eng, "HAS_WINDOW", False):
+            sp = sessions_baseline_path(st, market)
+            bt = json.loads(sp.read_text(encoding="utf-8"))["trades"] if sp and sp.exists() else None
+            all_rows = taken(setups(eng.past_all(minutes), after)) if minutes else []
+        else:
+            all_rows = fwd
+        real_all = None
+        if journal is not None and isinstance(out.get("real"), dict) and "error" not in out["real"]:
+            real_all = real
+        out["sessions"] = sess_mod.table(market, bt or [], all_rows, [x for x in all_rows if since and x["entry_ms"] >= since],
+                                         real_all, lots) | {"backtest_note": None if bt is not None else "all-session backtest not built yet"}
+    except Exception as e:  # noqa: BLE001 - the rest of the page never depends on it
+        out["sessions"] = {"error": f"{type(e).__name__}: {e}"[:200]}
     return out
 
 
@@ -546,6 +588,9 @@ def overview(now: datetime, markets_live: dict, journal=None) -> dict:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) in (4, 5) and sys.argv[1] == "build-sessions":
+        print(build_sessions_baseline(sys.argv[2], sys.argv[3], Path(sys.argv[4]) if len(sys.argv) == 5 else None))
+        raise SystemExit(0)
     if len(sys.argv) == 4 and sys.argv[1] == "build":
         sys.stdout.reconfigure(encoding="utf-8")
         p = build_baseline(sys.argv[2], sys.argv[3])

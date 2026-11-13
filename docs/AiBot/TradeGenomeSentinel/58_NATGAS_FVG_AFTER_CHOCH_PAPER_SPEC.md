@@ -66,3 +66,7 @@ Owner: "now implement it in crude same strategy in crude". `B-CL_USDT`, rule A, 
 Two choices by the assistant, for the owner to overrule: the report window of rule 6 moves to crude's own weekly report, Wednesday 10:15 to 10:45 New York (EIA petroleum status, 10:30), and messages quote 3 quantity, about natural gas's notional at 100.
 
 Crude never shaped this rule, so its history is a clean test. Result, 1 Apr to 4 Nov 2026: 86 trades, 51.2 % won, Apr to Jul −14.7R, Aug to 4 Nov +14.0R, total −0.7R, average stop 118 ticks. 8 of 20 random-direction runs did as well. So the rule shows no edge on crude's history, and rule B makes +0.7R on 46 trades. Paper starts with the new candles, and the strategy page tracks it.
+
+## 8 · Every session alerted (owner 2026-11-13)
+
+Owner: "I will also take trade which is outside trading session… analyse session wise backtest, paper and live". From 13 Nov, every new signal is alerted in every session, as its own trade. Each message is tagged with its world session (doc 75) and with whether it is inside or outside 18:00–23:00 IST. Rule A, its backtest and its live score do not change. The by-session table and the standing rule for every strategy are in doc 76.
