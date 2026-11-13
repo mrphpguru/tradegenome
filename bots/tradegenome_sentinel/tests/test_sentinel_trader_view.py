@@ -144,3 +144,12 @@ def test_record_reads_only_labels_known_at_entry_and_splits_by_cohort():
     from bots.tradegenome_sentinel.status import bias
     lines = bias.record_lines("xau", {"status": "ready", "days": 90, **out})
     assert lines[0] == "Your gold trades, last 90 days, by the 4H label at entry:" and "  against 4H: 1 trade · 0 won · -2.00 USDT" in lines
+
+
+def test_command_bar_endpoints_are_routed_outside_the_live_only_branch():
+    """13-11-2026: /api/markets and /api/news/next sat inside _live (reached only for /api/live/...): 'not found'."""
+    src = (Path(__file__).resolve().parents[1] / "viewer/server.py").read_text(encoding="utf-8")
+    live = src.index("    def _live(self, url)")
+    for route in ('"/api/markets"', '"/api/news/next"', '"/api/deck"', '"/api/instrument"'):
+        assert src.index(route) < live, route
+    assert src.index('"/api/live/record"') > live and src.index('"/api/live/bias"') > live

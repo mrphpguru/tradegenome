@@ -600,6 +600,38 @@ class Handler(BaseHTTPRequestHandler):
             m = self._alert_market()
             return self._json({"pair": m.pair, "min_order_inr": 612,
                                "wallets": {w: instrument_rules(m.pair, w) for w in ("INR", "USDT")}})
+        if url.path == "/api/news/next":  # the sessions sheet's news row (doc 73 §4): next tier-1 event for this market
+            try:
+                from bots.tradegenome_sentinel.data import native
+                from bots.tradegenome_sentinel.news import calendar as ncal, catalog
+                st = json.loads((native.STORAGE / "news" / "calendar.json").read_text(encoding="utf-8"))
+                now_ms, key = int(time.time() * 1000), self.state.profile.key
+                ev = next((e for _, e in ncal.upcoming(st, now_ms, 8 * 86_400_000) if catalog.tier(e["type"], key) == 1), None)
+                return self._json({"event": None if ev is None else {"name": ev["name"], "scheduled_ms": ev["scheduled_ms"]}})
+            except Exception as e:  # noqa: BLE001 - no news row, never a broken sheet
+                return self._json({"event": None, "error": type(e).__name__})
+        if url.path == "/api/markets":  # the command bar's market sheet (doc 73): every market's price and meter
+            from bots.tradegenome_sentinel.alerts import store as alert_store
+            from bots.tradegenome_sentinel.status import bias as tg_bias
+            own = self.state.profile.key
+            keys = list(alert_store.MARKETS)
+            views = tg_bias.fetch_all([k for k in keys if k != own], lambda port: tg_bias.fetch(port, timeout=3))
+            live = self.state.live
+            views[own] = live.bias_view() if live is not None else {"status": "error", "error": "live off"}
+            pos = {p["pair"]: p for p in (PORTFOLIO.get().get("positions") or [])}
+            out = []
+            for k in keys:
+                m, v = alert_store.MARKETS[k], views.get(k) or {}
+                ok = v.get("status") == "ready"
+                loc, pp = (v.get("location") or {}) if ok else {}, pos.get(m.pair)
+                chg = (v["price"] - loc["todayOpen"]) if ok and v.get("price") is not None and loc.get("todayOpen") else None
+                out.append({"key": k, "label": m.label, "port": m.port, "dp": m.dp, "price": v.get("price") if ok else None,
+                            "chg": chg, "chg_pct": None if chg is None else 100 * chg / loc["todayOpen"],
+                            "position": None if not pp else {"side": pp.get("side"), "qty": pp.get("qty"), "pnl_usdt": pp.get("pnl_usdt"),
+                                                            "pnl_inr": pp.get("pnl_inr")},
+                            "score": v["meter"]["score"] if ok else None, "word": v["meter"]["word"] if ok else None,
+                            "error": None if ok else (v.get("error") or v.get("status"))})
+            return self._json({"markets": out})
         if url.path == "/api/deck":
             # the trade deck's position card (doc 73 step 2): this market's active trail and the Telegram bot's username
             # for the one-tap links into the PIN flows (never the token). Read-only.
@@ -725,31 +757,6 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(live.live_view())
         if url.path == "/api/live/bias":
             return self._json(live.bias_view())
-        if url.path == "/api/news/next":  # the sessions sheet's news row (doc 73 §4): next tier-1 event for this market
-            try:
-                from bots.tradegenome_sentinel.data import native
-                from bots.tradegenome_sentinel.news import calendar as ncal, catalog
-                st = json.loads((native.STORAGE / "news" / "calendar.json").read_text(encoding="utf-8"))
-                now_ms, key = int(time.time() * 1000), self.state.profile.key
-                ev = next((e for _, e in ncal.upcoming(st, now_ms, 8 * 86_400_000) if catalog.tier(e["type"], key) == 1), None)
-                return self._json({"event": None if ev is None else {"name": ev["name"], "scheduled_ms": ev["scheduled_ms"]}})
-            except Exception as e:  # noqa: BLE001 - no news row, never a broken sheet
-                return self._json({"event": None, "error": type(e).__name__})
-        if url.path == "/api/markets":  # the command bar's market sheet (doc 73): every market's price and meter
-            from bots.tradegenome_sentinel.alerts import store as alert_store
-            from bots.tradegenome_sentinel.status import bias as tg_bias
-            own = self.state.profile.key
-            keys = list(alert_store.MARKETS)
-            views = tg_bias.fetch_all([k for k in keys if k != own], lambda port: tg_bias.fetch(port, timeout=3))
-            views[own] = live.bias_view()
-            out = []
-            for k in keys:
-                m, v = alert_store.MARKETS[k], views.get(k) or {}
-                ok = v.get("status") == "ready"
-                out.append({"key": k, "label": m.label, "port": m.port, "dp": m.dp, "price": v.get("price") if ok else None,
-                            "score": v["meter"]["score"] if ok else None, "word": v["meter"]["word"] if ok else None,
-                            "error": None if ok else (v.get("error") or v.get("status"))})
-            return self._json({"markets": out})
         if url.path == "/api/live/record":
             q = (parse_qs(url.query).get("days") or ["90"])[0]
             days = min(max(int(q), 1), 365) if q.isdigit() else 90

@@ -751,7 +751,8 @@ function syncChip() {
   // the clock lives in the chip (the time pill is hidden on a phone in Live), in the zone picked by tapping it
   const z = Sessions.ZONES[CLK.zone] || Sessions.ZONES[0];
   c.querySelector(".txt").textContent = live ? "LIVE" : `⏪ ${d ? d.slice(8, 10) + "-" + d.slice(5, 7) : "REPLAY"}`;
-  $("chipclk").textContent = live && S.asOf ? `${Sessions.hhmm(S.asOf, z.tz)} ${z.short}` : "";
+  // IST is the default zone: the label shows only for the others (keeps row 1 on a phone screen)
+  $("chipclk").textContent = live && S.asOf ? `${Sessions.hhmm(S.asOf, z.tz)}${z.id === "ist" ? "" : " " + z.short}` : "";
   if (!$("clocksheet").hidden) clockSheet();
   $("chipzap").classList.toggle("off", !tp || tp.hidden || !tp.classList.contains("PRICE_LIVE"));
   c.title = live ? `Live · ${feed.textContent}${tp && !tp.hidden ? " · " + tp.textContent : ""} · tap for Replay` : "Replay · tap for Live";
@@ -767,10 +768,14 @@ async function openMarkets() {
   const rows = (d.markets || []).map((m) => {
     const sc = m.score, cls = sc == null ? "flat" : sc >= 25 ? "up" : sc <= -25 ? "down" : "flat";
     const px = m.price == null ? "—" : (+m.price).toLocaleString("en-IN", { maximumFractionDigits: m.dp });
-    return `<a class="msrow${m.key === CMD.key ? " cur" : ""}" href="${host}:${m.port}/"><b>${esc(m.label)}</b>` +
-      `<span>${px} <span class="${cls}">${sc == null ? (m.error ? "off" : "—") : `${sc >= 25 ? "▲" : sc <= -25 ? "▼" : "↔"} ${sc > 0 ? "+" : ""}${sc}`}</span></span></a>`;
+    const chg = m.chg == null ? "" : `<small class="${m.chg >= 0 ? "up" : "down"}">${m.chg >= 0 ? "+" : "−"}${Math.abs(m.chg).toFixed(m.dp)} (${m.chg >= 0 ? "+" : "−"}${Math.abs(m.chg_pct).toFixed(2)}%)</small>`;
+    const ps = m.position;
+    const pos = ps ? `<small class="mpos ${+ps.pnl_usdt >= 0 ? "up" : "down"}" title="your open CoinDCX position">● ${ps.side === "long" ? "LONG" : "SHORT"} ${esc(ps.qty)} · ${usd(ps.pnl_usdt)}</small>` : "";
+    return `<a class="msrow mkrow${m.key === CMD.key ? " cur" : ""}" href="${host}:${m.port}/"><span class="mkname"><b>${esc(m.label)}</b>${pos}</span>` +
+      `<span class="mkpx">${px} ${chg}</span><span class="mkb ${cls}" title="bias meter (1D ×3 · 4H ×3 · 1H ×2 · 30M · 15M)">${sc == null ? (m.error ? "off" : "—") : `${sc >= 25 ? "▲" : sc <= -25 ? "▼" : "↔"} ${sc > 0 ? "+" : ""}${sc}`}</span></a>`;
   }).join("");
-  $("mktlist").innerHTML = (rows || `<small class="mute">markets not available${d.error ? ": " + esc(d.error) : ""}</small>`) +
+  $("mktlist").innerHTML = '<div class="mkhead"><span>Market</span><span>Price · since today\'s open</span><span>Bias</span></div>' +
+    (rows || `<small class="mute">markets not available${d.error ? ": " + esc(d.error) : ""}</small>`) +
     `<a class="msrow" href="${host}:8760/"><span>⌂ Home</span><small>every market, strategy and doc</small></a>`;
 }
 
