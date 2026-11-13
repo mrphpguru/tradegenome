@@ -512,6 +512,9 @@
   .deck .sa { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 4px 8px; border-radius: 6px; background: var(--panel2); border: 1px solid var(--line); }
   .deck .sa b { margin-right: 6px; } .deck .sa.ENTER { border-color: var(--amber); background: #2a2210; } .deck .sa.ENTER b { color: var(--amber); }
   .deck .sa.WAIT b { color: #60a5fa; } .deck .sa.NONE b { color: var(--muted); }
+  /* SBR is an experiment until its verdict (doc 74 phase 0): ENTER is a note, not a highlighted instruction */
+  .deck .sa.ENTER { border-style: dashed; background: var(--panel2); } .deck .sa.ENTER b { color: #e6c46a; }
+  .expbadge { font-size: 11px; font-weight: 600; color: #e6c46a; margin-left: 4px; text-transform: none; letter-spacing: 0; }
   .deck .sa small { color: var(--muted); }
   .deck .nw { flex: none; padding: 4px 8px; border-radius: 6px; background: #2a1d10; color: var(--orange); font-weight: 600; }
   .deck .lv { display: grid; grid-template-columns: 18px 82px 1fr auto; gap: 6px; align-items: baseline; padding: 5px 8px; border-radius: 6px; background: var(--panel2); cursor: pointer; border: 1px solid transparent; }
@@ -822,7 +825,7 @@
     </div>
     <div class="poscard" id="poscard" hidden></div>
     <div class="panel" data-tab="now" id="tvpanel">
-      <h2 class="hgear"><span title="Stage A on the entry timeframe (trader decision view tv-0.1, doc 32)">Now · Stage A</span>
+      <h2 class="hgear"><span title="SBR · Sweep · Break · Retest (formerly Stage A) on the entry timeframe — an experiment until its backtest verdict (doc 74)">Now · SBR <small class="expbadge">🧪 experiment</small></span>
         <span class="hint" tabindex="0" aria-label="What is on the chart">ⓘ<span class="hintpop" id="tvlegend"></span></span></h2>
       <div id="tvout"></div>
       <details class="why" id="chainpanel"><summary title="stagea-0.2: bias → liquidity → structure → zone → valid rejection">Why · the Stage A chain</summary>

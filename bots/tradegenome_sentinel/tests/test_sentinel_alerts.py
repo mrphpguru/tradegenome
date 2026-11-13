@@ -106,7 +106,7 @@ def test_setup_alerts_new_page_rule_passes_on_switched_on_timeframes_only(market
     write_tracker(m, [rec(1), rec(2, tf="5M"), rec(3, passes=False), rec(4, late=True)])
     st = loop.pass_market(m, st, T0 + timedelta(hours=2), NoFetch(), root)
     assert sent == [engine.setup_text("NATGAS", rec(1), 3)]
-    assert sent[0].startswith("🟢 BUY NATGAS: 15M setup\nEntry 3.163\nSL 3.148\nTarget not set by this rule\nValid rejection at OB 3.150–3.162")
+    assert sent[0].startswith("🧪 SBR (experiment, untested)\n🟢 BUY NATGAS: 15M setup\nEntry 3.163\nSL 3.148\nTarget not set by this rule\nValid rejection at OB 3.150–3.162")
     kinds = [(r["kind"], r["notified"]) for r in store.fired(m, root)]
     assert kinds == [("setup", {"toast": "shown", "telegram": "off"}), ("setup", {"skipped": "late"})]  # late: recorded only
     loop.pass_market(m, st, T0 + timedelta(hours=2), NoFetch(), root)

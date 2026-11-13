@@ -1,6 +1,7 @@
 # 74 · SBR — Sweep · Break · Retest (with the trend) · spec
 
-Status: **specced, 13 Nov 2026** (Phase 1 of the plan the owner approved on 13 Nov).
+Status: **specced, 13 Nov 2026** (Phase 1 of the plan the owner approved on 13 Nov). Owner accepted every §7 answer
+on 13 Nov; Q9 was then corrected to the project's seal rule (see Q9).
 - **Former name:** "Stage A". The owner renamed it: "use SBR".
 - **Former versions:** `stagea-0.1` and `stagea-0.2`, now **`sbr-0.1`** and **`sbr-0.2`**, with the rules unchanged.
 - **Library entry:** `strategy_library/entries/sbr/`.
@@ -96,15 +97,15 @@ The owner decides these before Phase 2. Each has a **suggested** answer.
 | Q6 | Sessions | None (as live); results also **reported by session** |
 | Q7 | Entry timeframes | 1M, 3M, 5M and 15M, **each its own run** (no mixing) |
 | Q8 | Markets | **Gold first** (most data, the owner's trades); silver, natgas and crude after |
-| Q9 | Periods | Library periods: **development** (first ~50 %), **validation** (next ~20 %), **holdout** (last ~30%, sealed until the verdict) |
+| Q9 | Periods | **Corrected 13 Nov** to the project's binding seal (01_DEFINITIONS: the holdout is opened once, for one finalist, by an explicit `unseal`). Gold: **development** 19 Jan → 24 Jun 2026 (open) · **forward** 10 Oct → run date (open, never seen by any rule; the validation check) · **holdout** 24 Jun → 10 Oct (zone-0.1's sealed period: stays sealed; opened once by the owner only if SBR passes development and forward) |
 | Q10 | Settings vs versions | Bias timeframes or mode, the liquidity window or events, or the entry timeframe as **run settings** of a version; any change to a step's logic = a **new version** |
 
 ## 8 · Verdict gates (fixed now, before results)
 
 | Gate | Pass when |
 |---|---|
-| Sample | ≥ **30 trades** on that entry timeframe in development + validation |
-| Edge | Expectancy **> 0 R after costs** in development, validation **and** holdout |
+| Sample | ≥ **30 trades** on that entry timeframe in development + forward |
+| Edge | Expectancy **> 0 R after costs** in development **and** forward; then, once unsealed by the owner, in the holdout |
 | Not luck | Beats a **random-entry baseline** with the same sides, times of day and stop sizes, at the 95th percentile of 1,000 random runs |
 | Stability | No single month contributes more than 50 % of the total R |
 
@@ -121,7 +122,7 @@ judged on the holdout. No version is tuned on the data that judges it.
 
 | Phase | What |
 |---|---|
-| 0 | Label it "SBR · experiment" on the page; setup alerts prefixed 🧪 (owner to confirm) |
+| 0 | **Done 13 Nov:** "Now · SBR 🧪 experiment" panel, "🧪 SBR" deck lines (ENTER as a dashed note), "SBR ▲/▼" chart markers, a "not an instruction" line on the card, and setup alerts starting "🧪 SBR (experiment, untested)" |
 | 2 | Backtest on branch `exp/sbr`, worktree `../tg-sbr`, folder `research_sbr/`, linked from the home page |
 | 3 | The owner's 200 journal trades checked against the chain at their entry minute: groups by steps passed, with P&L |
 | 4 | Verdict by §8 |

@@ -99,7 +99,7 @@ def test_the_page_serves_and_wires_the_trading_view():
     assert 'S.view = TVOK ? TV.view(new URLSearchParams(location.search).get("view"))' in app and "VIEW_KEY" not in app
     # Trading view: no zone lines, setups only, the structure break that made each entry zone; Analysis keeps the rest
     assert "if (!trading) marks.push(...execMarkers(barAt));" in app and "if (trading) marks.push(...tvMarkers(barAt));" in app
-    assert 'text: side === "long" ? "Setup ▲" : "Setup ▼"' in app and 'text: valid ? "✓ Rejection" : `R${n}`' in app
+    assert 'text: side === "long" ? "SBR ▲" : "SBR ▼"' in app and 'text: valid ? "✓ Rejection" : `R${n}`' in app
     assert "createPriceLine({ price: +f.attributes.top" not in app  # zones are boxes now, never two bare lines
     assert "TV.mergeMarkers(marks)" in app and app.count("candles.setMarkers(") == 1
 

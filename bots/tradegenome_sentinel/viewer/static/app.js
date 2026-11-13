@@ -490,9 +490,10 @@ function renderDeck() {
       `<span class="ds">${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(DP)}${atr ? ` · ${(Math.abs(d) / atr).toFixed(1)} ATR` : ""}</span></div>`;
   };
   const dec = S.tvDec;
-  let sa = '<div class="sa NONE"><b>Stage A</b><small>not loaded for this day</small></div>', setup = "";
+  let sa = '<div class="sa NONE"><b>🧪 SBR</b><small>not loaded for this day</small></div>', setup = "";
   if (dec) {
-    const head = dec.state === "ENTER" ? (dec.side === "long" ? "▲ ENTER LONG" : "▼ ENTER SHORT") : dec.state === "WAIT" ? "WAIT" : "No setup";
+    // SBR (formerly Stage A) is an experiment until its verdict (doc 74): every line says so
+    const head = dec.state === "ENTER" ? (dec.side === "long" ? "🧪 SBR ▲ LONG" : "🧪 SBR ▼ SHORT") : dec.state === "WAIT" ? "🧪 SBR · WAIT" : "🧪 SBR · no setup";
     const sub = dec.state === "ENTER" ? `${dec.tf} · every step passes` : dec.state === "WAIT" ? dec.title.replace(/^Wait for /, "")
       : S.tvWhy ? `stopped at ${S.tvWhy.step.replaceAll("_", " ")}` : "no entry zone";
     sa = `<div class="sa ${dec.state}" title="${esc(`${dec.title}\n${dec.note}`)}"><b>${head}</b><small>${esc(sub)}</small></div>`;
@@ -2152,7 +2153,7 @@ function ezMarkers(barAt, trading = false) {
       if (!b) continue;
       const [, , side, entry, stop, risk] = it.entry;
       out.push({ time: b.t + IST, position: up ? "belowBar" : "aboveBar", color: "#fde047", shape: up ? "arrowUp" : "arrowDown",
-        text: side === "long" ? "Setup ▲" : "Setup ▼",
+        text: side === "long" ? "SBR ▲" : "SBR ▼",  // SBR (formerly Stage A), an experiment (doc 74)
         tip: `Stage A setup (${c.version}): ${c.steps[4].reason} · entry ${n2(entry)} · stop ${n2(stop)} · risk ${n2(risk)} pts` });
       continue;
     }
@@ -2372,7 +2373,8 @@ function renderTrade() {
       `${n2(z.bottom)}–${n2(z.top)} <small>formed ${hm(z.formed_ms)}</small></div>`).join("");
   }
   const lines = (S.lineTips || []).length, marks = S.markTips ? S.markTips.size : 0;
-  el.innerHTML = `<div class="tvcard ${d.state}" title="${esc(`${d.title}\n${d.note}`)}"><div class="t">${esc(d.title)}</div><small class="clamp">${esc(d.note)}</small></div>` + body;
+  el.innerHTML = `<div class="tvcard ${d.state}" title="${esc(`${d.title}\n${d.note}`)}"><div class="t">${esc(d.title)}</div><small class="clamp">${esc(d.note)}</small>` +
+    '<small class="expbadge">🧪 SBR is an experiment: no backtest verdict yet (doc 74). Not an instruction.</small></div>' + body;
   // the legend is reference, not decision: it sits behind the ⓘ in the card's title (doc 37)
   $("tvlegend").innerHTML = `<div class="mtfgroup">On this chart</div><div class="tvlegend">` +
     `<div><i class="sw" style="background:rgba(${TV.RGB.bull},.5)"></i> bullish zone <i class="sw" style="background:rgba(${TV.RGB.bear},.5)"></i> bearish zone ` +

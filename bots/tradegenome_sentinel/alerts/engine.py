@@ -140,7 +140,8 @@ NOT_A_SETUP = "\u26AA NOT A SETUP"
 def setup_text(label: str, rec: dict, dp: int) -> str:
     z = rec.get("zone") or {}
     close_ms = int(datetime.fromisoformat(rec["close_utc"].replace("Z", "+00:00")).timestamp() * 1000)
-    return (f"{side_head(label, rec.get('side') == 'long')}: {rec.get('tf')} setup\n"
+    # SBR (formerly Stage A) is an untested strategy until its verdict (doc 74 phase 0): the alert says so first
+    return (f"🧪 SBR (experiment, untested)\n{side_head(label, rec.get('side') == 'long')}: {rec.get('tf')} setup\n"
             f"Entry {_p(rec['entry'], dp)}\nSL {_p(rec['stop'], dp)}\nTarget not set by this rule\n"
             f"Valid rejection at {str(z.get('kind', '')).upper()} {_p(z['bottom'], dp)}–{_p(z['top'], dp)}\n"
             f"{ist(close_ms)} IST")
