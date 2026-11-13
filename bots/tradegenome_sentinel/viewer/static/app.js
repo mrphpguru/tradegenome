@@ -1850,16 +1850,22 @@ function phoneLabels(prices, ref) {
   return new Set([...side(u.filter((p) => p >= ref)), ...side(u.filter((p) => p < ref))]);
 }
 
+const DRAW_LOCK_KEY = "sentinel.drawLock";
+// Existing drawings can be selected / moved only when unlocked — and on a phone only while ✎ is open — so a finger
+// scrolling the chart never grabs a line. New drawings can always be placed with a tool.
+function drawEditable() { return S.draw && !S.draw.locked && (!PHONE() || S.draw.open); }
+
 function drawBar() {
   const b = (id, icon, title, on = false) => `<button type="button" data-dtool="${id}" class="${on ? "on" : ""}" title="${title}" aria-label="${title}">${icon}</button>`;
   $("drawbar").classList.toggle("open", !!S.draw.open);
   $("chartwrap").classList.toggle("drawing", !!(S.draw.open && S.draw.tool));
-  if ($("penbtn")) $("penbtn").classList.toggle("on", !!S.draw.open);
+  if ($("penbtn")) { $("penbtn").classList.toggle("on", !!S.draw.open); $("penbtn").textContent = S.draw.locked ? "✎🔒" : "✎"; }
   $("drawbar").innerHTML = `<button type="button" data-dtool="@pen" class="dpen${S.draw.open ? " on" : ""}" title="Drawing tools" aria-label="Drawing tools">✎</button>` +
     b("", "↖", "Cursor: select, move and resize drawings (Esc)", !S.draw.tool) +
     Draw.TOOLS.map((t) => b(t.id, t.icon, `${t.label}${t.points === 2 ? " — click and drag, or click twice" : " — click once"}`, S.draw.tool === t.id)).join("") +
     '<div class="dsep"></div>' + b("@undo", "↶", "Undo (Ctrl+Z)") +
     b("@del", "🗑", S.draw.sel ? "Delete the selected drawing (Delete key)" : "Delete a drawing: click it first (or right-click it), then this").replace("<button", S.draw.sel ? "<button" : "<button disabled") +
+    b("@lock", S.draw.locked ? "🔒" : "🔓", S.draw.locked ? "Drawings locked: they cannot be moved. Tap to unlock and move / resize them" : "Drawings unlocked: drag to move / resize. Tap to lock", !S.draw.locked) +
     b("@hide", S.draw.hidden ? "◌" : "◉", S.draw.hidden ? "Show drawings" : "Hide drawings", S.draw.hidden) + b("@clear", "⊠", "Remove ALL drawings (asks first)");
 }
 
@@ -1873,6 +1879,10 @@ function drawAction(id) {
   if (id === "@undo") { if (S.draw.undo.length) { S.draw.items = JSON.parse(S.draw.undo.pop()); S.draw.sel = null; saveDrawings(); } }
   else if (id === "@del") { if (S.draw.sel) { snapshot(); S.draw.items = S.draw.items.filter((d) => d.id !== S.draw.sel); S.draw.sel = null; saveDrawings(); } }
   else if (id === "@hide") { S.draw.hidden = !S.draw.hidden; }
+  else if (id === "@lock") {
+    S.draw.locked = !S.draw.locked; S.draw.sel = null; S.draw.drag = null;
+    try { localStorage.setItem(DRAW_LOCK_KEY, S.draw.locked ? "1" : "0"); } catch { /* per-viewer only */ }
+  }
   else if (id === "@pen") { S.draw.open = !S.draw.open; if (!S.draw.open) { S.draw.tool = null; S.draw.placing = null; } }
   else if (id === "@clear") { if (S.draw.items.length && confirm(`Remove all ${S.draw.items.length} drawings?`)) { snapshot(); S.draw.items = []; S.draw.sel = null; saveDrawings(); } }
   else { S.draw.tool = id || null; S.draw.placing = null; S.draw.sel = null; }
@@ -1883,7 +1893,9 @@ function initDrawings() {
   if (!DR) return;  // a viewer started before drawings.js existed does not serve it: the toolbar stays hidden
   let items = [];
   try { items = Draw.load(JSON.parse(localStorage.getItem(DRAW_KEY))); } catch { /* none */ }
-  S.draw = { items, tool: null, sel: null, placing: null, drag: null, undo: [], hidden: false, open: false };
+  let locked = true;  // 🔒 (owner 13-11-2026): drawings stay put unless unlocked; remembered per device
+  try { locked = localStorage.getItem(DRAW_LOCK_KEY) !== "0"; } catch { /* default locked */ }
+  S.draw = { items, tool: null, sel: null, placing: null, drag: null, undo: [], hidden: false, open: false, locked };
   $("drawbar").hidden = false; drawBar();
   if ($("penbtn")) { $("penbtn").hidden = false; $("penbtn").onclick = () => drawAction("@pen"); }
   $("drawbar").onclick = (e) => { const b = e.target.closest("[data-dtool]"); if (b) { e.stopPropagation(); drawAction(b.dataset.dtool); } };
@@ -1926,6 +1938,7 @@ function initDrawings() {
       S.draw.placing = { d, start: q, moved: false };
       scheduleDraw(); return;
     }
+    if (!drawEditable()) { if (S.draw.sel) select(null); return; }  // locked: the touch goes to the chart
     const sel = S.draw.items.find((d) => d.id === S.draw.sel);
     let hit = sel ? Draw.hit(sel, M, q.x, q.y, true) : null, target = hit ? sel : null;
     if (!hit) for (const d of [...S.draw.items].reverse()) { const h = Draw.hit(d, M, q.x, q.y); if (h) { hit = h; target = d; break; } }
@@ -1939,7 +1952,7 @@ function initDrawings() {
   };
   // right-click on a drawing: select it and show its Delete button instead of the browser menu
   wrap.addEventListener("contextmenu", (e) => {
-    if (own(e) || S.draw.hidden || S.draw.tool) return;
+    if (own(e) || S.draw.hidden || S.draw.tool || !drawEditable()) return;
     const M = drawMap(), q = at(e);
     const d = M && [...S.draw.items].reverse().find((x) => Draw.hit(x, M, q.x, q.y, x.id === S.draw.sel));
     if (!d) return;
@@ -1974,6 +1987,7 @@ function initDrawings() {
   window.addEventListener("pointerup", up);
   window.addEventListener("pointercancel", up);
   wrap.addEventListener("dblclick", (e) => {
+    if (!drawEditable()) return;
     const M = drawMap(), q = at(e), d = M && S.draw.items.find((x) => x.tool === "text" && Draw.hit(x, M, q.x, q.y));
     if (!d) return;
     e.stopPropagation();
@@ -1987,7 +2001,7 @@ function initDrawings() {
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); drawAction("@undo"); }
   });
   wrap.addEventListener("mousemove", (e) => {
-    if (S.draw.tool || S.draw.drag || S.draw.placing || own(e)) { wrap.style.cursor = S.draw.tool ? "crosshair" : ""; return; }
+    if (S.draw.tool || S.draw.drag || S.draw.placing || own(e) || !drawEditable()) { wrap.style.cursor = S.draw.tool ? "crosshair" : ""; return; }
     const M = drawMap(), q = at(e);
     wrap.style.cursor = M && S.draw.items.some((d) => Draw.hit(d, M, q.x, q.y, d.id === S.draw.sel)) ? "move" : "";
   });
