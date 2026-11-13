@@ -2,6 +2,7 @@
 
 namespace App\Domain\MarketData\Greeks;
 
+use App\Domain\MarketData\Sessions\SessionCatalog;
 use App\Domain\MarketData\DTOs\OptionGreeks;
 use App\Domain\MarketData\DTOs\StrikeGreeks;
 use App\Domain\MarketData\Models\OptionChainCapture;
@@ -94,7 +95,7 @@ final class OptionGreeksCalculator
     private function expiryInstant(OptionChainCapture $capture): CarbonImmutable
     {
         $closes = (array) config('marketdata.greeks.expiry_close', []);
-        $close = $closes[$capture->exchange] ?? '15:30';
+        $close = $closes[$capture->exchange] ?? SessionCatalog::marketHours((string) $capture->exchange)['close'];  // doc 75
         [$h, $m] = array_map('intval', explode(':', $close));
 
         // Build the instant from the date STRING in IST — expiry_date is cast in the app

@@ -158,15 +158,16 @@ function istSessionTable(ms, market) {
   const note = (s) => (s === "18:00-23:00" ? "live rule" : s === "23:00-05:30" ? `<a href="${site}/paper_night.html" target="_blank" rel="noopener">Rule N paper ↗</a>` : s === "All day" ? '<span class="mute">overlaps the others</span>' : '<span class="mute">tracking</span>');
   const rows = t.rows.map((x) => { const a = x.A, c = x.B; return `<tr${x.session === "18:00-23:00" ? ' style="background:#0f1f17"' : ""}><td>${esc(x.session)}</td><td>${a.trades}</td><td>${pct(a.win_pct)}</td><td>${r(a.net_r)}</td><td>${usd(a.usdt)}</td><td>${a.avg_stop ?? "—"}</td><td>${a.random_as_good == null ? "—" : `${a.random_as_good} of 20`}</td><td><a href="${link("A", x.session)}" target="_blank" rel="noopener">trades ↗</a></td><td>${c.trades} · ${r(c.net_r)}</td><td><a href="${link("B", x.session)}" target="_blank" rel="noopener">trades ↗</a></td><td style="text-align:left">${note(x.session)}</td></tr>`; }).join("");
   return `<h3>Backtest by session (IST)</h3><div class="scroll"><table><tr><th>Session</th><th>Rule A trades</th><th>Won</th><th>Total</th><th>$</th><th>Avg stop, ticks</th><th>Random as good</th><th></th><th>Rule B trades · total</th><th></th><th></th></tr>${rows}</table></div>` +
-    `<p class="mute"><small>Data to ${esc(t.data_to)}, ${t.signals} CHoCH signals, at ${t.qty} quantity, after fees and slippage, without funding. “Trades” opens that session's table and charts. “Random as good” counts 20 runs with coin-flip directions that did as well, so a low number is better. Sessions were read after seeing the data, so this describes and does not prove.</small></p><h3>Session, UTC hours</h3>`;
+    `<p class="mute"><small>Data to ${esc(t.data_to)}, ${t.signals} CHoCH signals, at ${t.qty} quantity, after fees and slippage, without funding. “Trades” opens that session's table and charts. “Random as good” counts 20 runs with coin-flip directions that did as well, so a low number is better. Sessions were read after seeing the data, so this describes and does not prove.</small></p><h3>World session</h3>`;
 }
 
 function sessionCard(b, p, ms, market) {
-  const names = ["Asia", "London", "New York", "other"].filter((k) => b.by_session[k] || p.by_session[k]);
+  // world sessions of the one session catalog (config/sessions.json, doc 75), in time-of-day order
+  const names = ["Asia", "London", "LDN/NY overlap", "NY", "After-hours"].filter((k) => b.by_session[k] || p.by_session[k]);
   const cell = (x) => (x ? `${x.trades} · ${pct(x.win_pct)} · ${pts(x.avg_pts)} pts` : '<span class="mute">—</span>');
-  return `<div class="card"><h2>When it happens (session, UTC hours)</h2>${ms && ms.sessions ? istSessionTable(ms, market) : ""}<table><tr><th>Session</th><th>Backtest · trades · won · per trade</th><th>Paper live · trades · won · per trade</th></tr>` +
+  return `<div class="card"><h2>When it happens (world session)</h2>${ms && ms.sessions ? istSessionTable(ms, market) : ""}<table><tr><th>Session</th><th>Backtest · trades · won · per trade</th><th>Paper live · trades · won · per trade</th></tr>` +
     names.map((k) => `<tr><td>${k}</td><td>${cell(b.by_session[k])}</td><td>${cell(p.by_session[k])}</td></tr>`).join("") +
-    `</table><p class="mute"><small>Asia 23–07 · London 07–12 · New York 12–21 UTC. A session that does worse live than in the backtest is a place to look first.</small></p></div>`;
+    `</table><p class="mute"><small>World sessions from the one session catalog (doc 75), in each city's local time with daylight saving: Asia (Tokyo 09–18), London (08–17), the London–New York overlap, New York (08–17), and after-hours. A session that does worse live than in the backtest is a place to look first.</small></p></div>`;
 }
 
 function tradesCard(p, market, engine) {

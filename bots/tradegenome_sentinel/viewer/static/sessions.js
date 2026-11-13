@@ -3,18 +3,15 @@
 // observer input or a signal, and the lq-0.x definitions never read it. Times are epoch seconds (UTC); local wall
 // times are converted per IANA zone with the runtime's tz data (Intl), so daylight saving is followed automatically.
 const Sessions = {
-  VERSION: "sess-0.1",
+  // Every window, the overlap and the analysis day come from the one session catalog (config/sessions.json, doc 75),
+  // served as /session-catalog.js (SESSION_CATALOG) before this file; Python and Laravel read the same file.
+  VERSION: SESSION_CATALOG.version,
   // The analysis day D runs from 05:30 IST on D to 05:30 IST on D+1 (= the UTC day, since IST has no DST).
-  ANALYSIS_DAY: { tz: "Asia/Kolkata", time: "05:30" },
+  ANALYSIS_DAY: { tz: SESSION_CATALOG.days.analysis.tz, time: SESSION_CATALOG.days.analysis.start },
   // Analytical windows, not exchange hours. `days`: ISO weekdays (1 = Mon) of the window's local start date.
-  WINDOWS: [
-    { id: "asia", kind: "session", name: "Asian / Tokyo", short: "Asia", tz: "Asia/Tokyo", start: "09:00", end: "18:00", days: [1, 2, 3, 4, 5] },
-    { id: "london", kind: "session", name: "London", short: "London", tz: "Europe/London", start: "08:00", end: "17:00", days: [1, 2, 3, 4, 5] },
-    { id: "newyork", kind: "session", name: "New York", short: "NY", tz: "America/New_York", start: "08:00", end: "17:00", days: [1, 2, 3, 4, 5] },
-    { id: "london_kz", kind: "killzone", name: "London Kill Zone", short: "London KZ", tz: "Europe/London", start: "07:00", end: "10:00", days: [1, 2, 3, 4, 5] },
-    { id: "ny_kz", kind: "killzone", name: "New York Kill Zone", short: "NY KZ", tz: "America/New_York", start: "07:00", end: "10:00", days: [1, 2, 3, 4, 5] },
-  ],
-  OVERLAP: { id: "ldn_ny", name: "London–New York overlap", short: "LDN/NY overlap", of: ["london", "newyork"] },
+  WINDOWS: SESSION_CATALOG.world.windows,
+  OVERLAP: SESSION_CATALOG.world.overlap,
+  PARTITION: SESSION_CATALOG.world.partition,
   // Asian range: high/low of the completed 15M candles inside the Asian session; complete (knowable) at the session
   // end; the completed levels extend until the next Asian session starts.
   ASIAN_RANGE: { session: "asia", tf: "15M" },
@@ -83,6 +80,39 @@ const Sessions = {
     if (w.start >= clock) return null;
     return { ...w, shownEnd: Math.min(w.end, clock), complete: w.end <= clock };
   },
+  // THE session of an instant for every session table (doc 75): the first of overlap → London → New York → Asia whose
+  // window is open, else after-hours. Same answer as session_catalog.session_of (Python) and SessionCatalog::sessionOf (PHP).
+  // NSE / MCX use their fixed IST sessions (catalog `indian`); every other market the world sessions.
+  sessionOf(sec, market) {
+    const kind = (SESSION_CATALOG.market_sets || {})[String(market || "").toLowerCase()] || "world";
+    if (kind !== "world") return Sessions.indianOf(kind, sec);
+    const on = Sessions.activeAt(sec).filter((w) => w.kind !== "killzone").map((w) => w.id);
+    return Sessions.PARTITION.order.find((id) => on.includes(id)) || Sessions.PARTITION.rest.id;
+  },
+  mcxClose(sec) {
+    const c = SESSION_CATALOG.indian.mcx.close, std = Math.max(Sessions.offset(Date.UTC(2026, 0, 15) / 1000, c.follows), Sessions.offset(Date.UTC(2026, 6, 15) / 1000, c.follows));
+    return Sessions.offset(sec, c.follows) === std ? c.us_dst : c.us_standard;
+  },
+  indianOf(kind, sec) {
+    const cfg = SESSION_CATALOG.indian[kind], p = Sessions._parts(sec, cfg.tz);
+    const wd = Sessions.isoWeekday(Sessions.localDate(sec, cfg.tz)), m = p.hh * 60 + p.mm;
+    const mins = (hm) => { const [h, x] = hm.split(":").map(Number); return h * 60 + x; };
+    if (cfg.days.includes(wd)) {
+      for (const b of cfg.buckets) if (mins(b.start) <= m && m < mins(b.end === "close" ? Sessions.mcxClose(sec) : b.end)) return b.id;
+    }
+    return cfg.rest.id;
+  },
+  sessionLabel(id) {
+    for (const cfg of Object.values(SESSION_CATALOG.indian)) {
+      if (!cfg || !cfg.buckets) continue;
+      const b = [...cfg.buckets, cfg.rest].find((x) => x.id === id);
+      if (b) return b.short;
+    }
+    if (id === Sessions.OVERLAP.id) return Sessions.OVERLAP.short;
+    if (id === Sessions.PARTITION.rest.id) return Sessions.PARTITION.rest.short;
+    return (Sessions.WINDOWS.find((w) => w.id === id) || { short: id }).short;
+  },
+
   activeAt(clock) {
     const ws = Sessions.windowsBetween(clock - 86400, clock + 1);
     const on = ws.filter((w) => w.start <= clock && clock < w.end);

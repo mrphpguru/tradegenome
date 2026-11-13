@@ -10,6 +10,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
+CATALOG_PRELUDE = ('globalThis.SESSION_CATALOG = JSON.parse(require("fs").readFileSync(%r, "utf8"));\n'
+                   % str(__import__("pathlib").Path(__file__).resolve().parents[3] / "config" / "sessions.json"))  # doc 75
+
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 JS = Path(__file__).resolve().parents[1] / "viewer/static/sessions.js"
@@ -18,7 +21,7 @@ UTC = timezone.utc
 
 def node(body: str):
     script = 'const S = new Function(require("fs").readFileSync(process.argv[1], "utf8") + "; return Sessions;")();\n' + body
-    return json.loads(subprocess.run(["node", "-e", script, str(JS)], capture_output=True, text=True, check=True).stdout)
+    return json.loads(subprocess.run(["node", "-e", CATALOG_PRELUDE + script, str(JS)], capture_output=True, text=True, check=True).stdout)
 
 
 def ts(*a) -> int:

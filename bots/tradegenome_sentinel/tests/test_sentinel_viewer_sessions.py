@@ -13,6 +13,9 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
+CATALOG_PRELUDE = ('globalThis.SESSION_CATALOG = JSON.parse(require("fs").readFileSync(%r, "utf8"));\n'
+                   % str(__import__("pathlib").Path(__file__).resolve().parents[3] / "config" / "sessions.json"))  # doc 75
+
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 
@@ -33,7 +36,7 @@ SPEC = {
 def node(body: str):
     script = ('const S = new Function(require("fs").readFileSync(process.argv[1], "utf8") + "; return Sessions;")();\n'
               'const u = (iso) => Date.parse(iso) / 1000;\n' + body)
-    out = subprocess.run(["node", "-e", script, str(SESSIONS_JS)], capture_output=True, text=True, check=True).stdout
+    out = subprocess.run(["node", "-e", CATALOG_PRELUDE + script, str(SESSIONS_JS)], capture_output=True, text=True, check=True).stdout
     return json.loads(out)
 
 

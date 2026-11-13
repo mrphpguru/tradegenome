@@ -15,8 +15,11 @@ from zoneinfo import ZoneInfo
 from bots.tradegenome_sentinel import definition
 from bots.tradegenome_sentinel.data.bars import UTC, Bar, Timeframe, require_utc
 
-NEW_YORK = ZoneInfo("America/New_York")
-CLOSE, OPEN = time(17, 0), time(18, 0)
+from bots.tradegenome_sentinel import session_catalog as _sc  # noqa: E402  the one session catalog (doc 75)
+
+_CME = _sc.market("cme")
+NEW_YORK = ZoneInfo(_CME["tz"])
+CLOSE, OPEN = (time(*map(int, x.split(":"))) for x in _CME["daily_break"])
 WEEKEND, DAILY_BREAK = "weekend", "daily_break"
 MON, THU, FRI, SAT, SUN = 0, 3, 4, 5, 6
 SESSION_OPEN_DAYS = (SUN, MON, 1, 2, THU)  # 18:00 New York opens a session Sun–Thu (Friday 18:00 is weekend)

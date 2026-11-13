@@ -2,6 +2,7 @@
 
 namespace App\Domain\MarketData\Onboard;
 
+use App\Domain\MarketData\Sessions\SessionCatalog;
 use App\Domain\MarketData\Acquisition\Models\WatchSetEntry;
 use App\Domain\MarketData\ControlCenter\MarketUniverseService;
 use App\Domain\MarketData\Identity\Models\Exchange;
@@ -597,8 +598,8 @@ final class MarketOnboardService
                 'exchange_id' => $venue->id,
                 'name' => $code,
                 'kind' => str_ends_with($code, '_CM') || str_ends_with($code, '_IDX') ? 'cash' : 'derivatives',
-                'session_open' => '09:15',
-                'session_close' => $venue->code === 'MCX' ? '23:30' : '15:30',
+                'session_open' => SessionCatalog::marketHours($venue->code === 'MCX' ? 'mcx' : 'nse')['open'],  // doc 75
+                'session_close' => SessionCatalog::marketHours($venue->code === 'MCX' ? 'mcx' : 'nse')['close'],
                 'is_active' => true,
             ],
         );

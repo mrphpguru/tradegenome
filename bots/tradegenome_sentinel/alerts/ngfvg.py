@@ -19,9 +19,45 @@ from bots.tradegenome_sentinel.alerts.engine import side_head
 DAY = 86_400_000
 M3, M15 = 180_000, 900_000
 HORIZON, MIN_STOP = 14_400, 5
-OPEN_AFTER, CLOSE_AFTER = 45_000_000, 63_000_000  # 18:00 and 23:00 IST, from the CoinDCX day's start at 05:30 IST
+def _ist_offset(hm: str) -> int:
+    """HH:MM IST as milliseconds after the CoinDCX day's start (05:30 IST)."""
+    h, m = map(int, hm.split(":"))
+    return ((h * 60 + m - 330) % 1440) * 60_000
+
+
+from bots.tradegenome_sentinel import session_catalog  # noqa: E402  the one session catalog (doc 75)
+
+_TESTED = session_catalog.strategy_window("ngfvg_a")  # rule A's frozen window, 18:00 to 23:00 IST
+OPEN_AFTER, CLOSE_AFTER = _ist_offset(_TESTED["start"]), _ist_offset(_TESTED["end"])
 MAIN_SESSION = "18:00-23:00"
-SESSIONS = {"05:30-13:30": (0, 28_800_000), "13:30-18:00": (28_800_000, OPEN_AFTER), MAIN_SESSION: (OPEN_AFTER, CLOSE_AFTER), "23:00-05:30": (CLOSE_AFTER, DAY), "All day": (0, DAY)}
+# The IST blocks of the backtest rows (doc 58), from the catalog's ist_blocks; a book's window. Not the analysis standard.
+SESSIONS = {name: (_ist_offset(a), _ist_offset(b) or DAY) for name, a, b in session_catalog.catalog()["ist_blocks"]["blocks"]} | {"All day": (0, DAY)}
+ALL_DAY = "All day"
+
+
+def session_of(ms: int) -> str:
+    """The world session of an instant (the catalog's standard, doc 75), as its short label."""
+    return session_catalog.label(session_catalog.session_of(ms))
+
+
+_REG: dict = {}
+
+
+def backtest_line(market: str, session: str) -> str:
+    """Rule A's backtest in that session, from the strategy registry (sessions rows, data to 4 Nov 2026)."""
+    import json
+    from pathlib import Path as _P
+    if "rows" not in _REG:
+        try:
+            reg = json.loads((_P(__file__).resolve().parents[1] / "strategies" / "registry.json").read_text(encoding="utf-8"))
+            st = next(x for x in reg["strategies"] if x["id"] == "ng-fvg-choch")
+            _REG["rows"] = {k: {r["session"]: r["A"] for r in (v.get("sessions") or {}).get("rows", [])} for k, v in st["markets"].items()}
+        except Exception:  # noqa: BLE001 - the message still goes out without the line
+            _REG["rows"] = {}
+    a = (_REG["rows"].get(market) or {}).get(session)
+    if not a:
+        return ""
+    return f"backtest A: {a['trades']} trades, {a['win_pct']:.0f}% won, {a['net_r']:+.1f}R"
 NAME = "FVG after CHoCH"
 VERSION = "A"
 WINDOW_DAYS = 21  # days read: the structure settles well inside this
@@ -216,8 +252,10 @@ class Engine:
             return None
         return {"x": z - 1, "px": rows[z - 1][4], "kind": "time", "r": self.net(s, entry, rows[z - 1][4], risk, self.tick)}
 
-    def book(self, rows, times, sigs, rule: str = "A", session: str = MAIN_SESSION) -> list[dict]:
-        """One dict per signal, as far as the minutes show: stage waiting (no FVG yet), none, setup, dead, cancelled, skipped, open or closed."""
+    def book(self, rows, times, sigs, rule: str = "A", session: str = MAIN_SESSION, exclusive: bool = True) -> list[dict]:
+        """One dict per signal, as far as the minutes show: stage waiting (no FVG yet), none, setup, dead, cancelled, skipped, open or closed.
+        `exclusive`: one trade at a time (the rule, the backtest); False = every signal its own trade (the all-session alerts and the
+        signal record, owner 13-11-2026). Each filled row carries `session`, the IST session of its fill."""
         out, waiting, free = [], [], -1
         last = times[-1] if times else 0
         a, z = SESSIONS[session]
@@ -257,16 +295,19 @@ class Engine:
                 continue
             waiting.append((fill, len(waiting), row, s, entry, d))
         for fill, _, row, s, entry, d in sorted(waiting, key=lambda x: (x[0], x[1])):  # the first limit to fill takes the slot, not the oldest signal
-            if fill < free:
+            row["session"] = session_of(times[fill])
+            if exclusive and fill < free:
                 row["stage"] = "skipped"
                 continue
             row["fill_ms"] = times[fill]
             res = self.run(rows, s, fill, entry, d)
             if res is None:
                 row["stage"] = "open"
-                free = 2 ** 62
+                if exclusive:
+                    free = 2 ** 62
                 continue
-            free = res["x"] + 1
+            if exclusive:
+                free = res["x"] + 1
             row.update(stage="closed", exit_ms=times[res["x"]], exit_kind=res["kind"], px=res["px"], r_exact=res["r"], r=round(res["r"], 2), usdt=round(res["r"] * d * self.tick * self.qty, 2))
         return out
 
@@ -294,6 +335,16 @@ class Engine:
         w = self.report_window(x["open_ms"])
         return f"{self._head(label, x)}: PLACE the limit back\n{self._levels(x)}\nCancel at 23:00 IST if not filled.\nThe {self.report.lower()} report window ended at {ist(w[1])} IST."
 
+    def session_line(self, x: dict, at_ms: int) -> str:
+        """Owner 13-11-2026: every session is alerted; the message says which one and how rule A did there in the backtest."""
+        sess = x.get("session") or session_of(at_ms)
+        tag = "the tested session" if sess == MAIN_SESSION else f"outside the tested {MAIN_SESSION}"
+        bt = backtest_line(self.key, sess)
+        return f"\n🕘 Session {sess} IST · {tag}{' · ' + bt if bt else ''}"
+
+    def _cancel_at(self, x: dict) -> str:
+        return "Cancel at 05:30 IST (end of the CoinDCX day) if not filled." if x.get("all_day") else "Cancel at 23:00 IST if not filled."
+
     @staticmethod
     def _rule_b(x: dict) -> str:
         return "Also meets rule B." if x.get("rule_b") else "Does not meet rule B."
@@ -302,17 +353,20 @@ class Engine:
         why = f"{NAME}: 15M CHoCH at {ist(x['at'])} IST broke {self.p(x['broke'])}. 3M FVG {self.p(x['low'])} to {self.p(x['high'])} ({x['gap']} ticks). {self._rule_b(x)} Sentinel places no orders."
         if now_ms < x["open_ms"]:
             return f"{self._head(label, x)}: WAIT, place it at 18:00 IST only if price has not reached it before then\n{self._levels(x)}{self._report(x, now_ms)}\n{why}"
-        return f"{self._head(label, x)}: PLACE NOW\n{self._levels(x)}\nCancel at 23:00 IST if not filled.{self._report(x, now_ms)}\n{why}"
+        extra = self.session_line(x, now_ms) + (f"\n{x['open_note']}" if x.get("open_note") else "") if x.get("all_day") else ""
+        return f"{self._head(label, x)}: PLACE NOW\n{self._levels(x)}\n{self._cancel_at(x)}{self._report(x, now_ms)}{extra}\n{why}"
 
     def place_text(self, label: str, x: dict) -> str:
         return f"{self._head(label, x)}: PLACE NOW\n{self._levels(x)}\nCancel at 23:00 IST if not filled.{self._report(x, x['open_ms'])}\n18:00 IST, price has not reached the limit."
 
     def filled_text(self, label: str, x: dict) -> str:
-        return f"{self._head(label, x)}: IN THE TRADE\nEntry {self.p(x['entry'])}\nSL {self.p(x['stop'])}\nTarget {self.p(x['target'])}\nEntry filled at {ist(x['fill_ms'])} IST, trade open."
+        return (f"{self._head(label, x)}: IN THE TRADE\nEntry {self.p(x['entry'])}\nSL {self.p(x['stop'])}\nTarget {self.p(x['target'])}\nEntry filled at {ist(x['fill_ms'])} IST, trade open."
+                + (self.session_line(x, x["fill_ms"]) if x.get("all_day") else ""))
 
     def result_text(self, label: str, x: dict, sc: dict) -> str:
         word = {"target": "Target hit", "stop": "SL hit", "time": "Closed after 10 days"}[x["exit_kind"]]
-        return f"{self._head(label, x)}: {word} at {ist(x['exit_ms'])} IST, {self.p(x['px'])}\n{x['r']:+.2f}R, {x['usdt']:+.2f} USDT at {self.qty} qty, after fees and slippage.\nLive score: {sc['trades']} closed, {sc['won']} won, {sc['net_r']:+.2f}R."
+        sess = f"\n🕘 Filled in the {x['session']} IST session." if x.get("all_day") and x.get("session") else ""
+        return f"{self._head(label, x)}: {word} at {ist(x['exit_ms'])} IST, {self.p(x['px'])}\n{x['r']:+.2f}R, {x['usdt']:+.2f} USDT at {self.qty} qty, after fees and slippage.{sess}\nLive score: {sc['trades']} closed, {sc['won']} won, {sc['net_r']:+.2f}R."
 
     def cancelled_text(self, label: str, x: dict) -> str:
         return f"{self._head(label, x)}: CANCEL the limit at {self.p(x['entry'])}\nNot filled at {ist(x['cancel_ms'])} IST."

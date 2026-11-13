@@ -1,0 +1,81 @@
+# 75 · One session catalog for Sentinel and TradeGenome
+
+Status: **built 13 Nov 2026** (catalog version `sess-1.1`).
+
+Owner: "create a global session management so that everywhere we use and maintain consistency in sentinel and
+tradegenome"; then "in Indian market session defines otherway, NSE fix and MCX fix".
+
+## Why
+
+Four ideas were all called "session" and were defined in eight places:
+- market hours (CME rules in code; NSE/MCX partly in the database, partly hard-coded);
+- world sessions (the chart used local city time; the Strategies page and library used fixed UTC hours, ignoring
+  daylight saving);
+- the FVG strategy's IST blocks;
+- two unnamed day boundaries.
+
+The same trade could be "London" on one page and "New York" on another.
+
+## The file and its readers
+
+`config/sessions.json` is the only definition. Three readers give the same answers:
+
+| Reader | For |
+|---|---|
+| `bots/tradegenome_sentinel/session_catalog.py` | Sentinel Python (tracker, library, FVG engine, CME calendar) |
+| `/session-catalog.js` (served by the viewer) + `viewer/static/sessions.js` | The chart and the pages |
+| `app/Domain/MarketData/Sessions/SessionCatalog.php` | TradeGenome (Laravel) |
+
+`tests/test_sentinel_session_catalog.py` runs about 3,500 instants through all three, including every half hour around
+the four 2026 daylight-saving changes, for world, NSE and MCX. They must agree exactly.
+
+## Session sets (owner decisions, 13 Nov 2026)
+
+`session_of(time, market)` returns exactly one session, from the market's set (`market_sets`):
+
+| Set | Markets | Sessions (in order) |
+|---|---|---|
+| **world** (the standard) | CoinDCX gold, silver, crude, natural gas, BTC, ETH; anything unlisted | **Asia** (Tokyo 09–18) · **London** (08–17) · **LDN/NY overlap** · **NY** (08–17) · **After-hours**, each in its city's local time with daylight saving followed, Monday–Friday |
+| **nse** | NSE, BSE, NFO | **Pre-open** 09:00–09:15 · **Opening** 09:15–10:15 · **Mid-day** 10:15–14:30 · **Closing** 14:30–15:30 IST · Closed |
+| **mcx** | MCX | **India day** 09:00–13:30 · **Europe** 13:30–18:00 · **US evening** 18:00–close · Closed. The close is **23:30 IST while New York is on daylight saving time, 23:55 IST on standard time** |
+
+**World partition rule:** the first of overlap → London → New York → Asia that is open, else after-hours. The kill zones
+(London 07–10, NY 07–10 local) stay in the catalog for the chart, but are not session buckets.
+
+## What else lives there
+
+| Key | What |
+|---|---|
+| `days.analysis` | The analysis / CoinDCX day, 05:30 → 05:30 IST (the UTC day). |
+| `days.cme` | The CME trading day of the 1D candle and PDH / PDL: 18:00 → 17:00 New York. |
+| `markets.cme` | CoinDCX metals and energy hours: daily break 17:00–18:00 NY, weekend Fri 17:00 → Sun 18:00 NY. `data/sessions.py` reads its times from here, with values unchanged. |
+| `markets.nse`, `markets.mcx` | Laravel's **default** hours (NSE 09:15–15:30; MCX 09:00 open, 23:30 stored close). The database trading calendar stays the authority per date. |
+| `ist_blocks` | The four IST blocks, only so the FVG backtest rows made with them keep their labels (doc 58). Not a standard. |
+| `strategy_windows.ngfvg_a` | FVG rule A's frozen tested window, 18:00–23:00 IST: part of the rule, not a session. |
+
+## What changed in the code
+
+**Sentinel:**
+- `strategies/tracker.py` and `library/metrics.py` group by world session. Stored baselines keep their files; the page
+  regroups their trades by the catalog when it loads.
+- The Strategies page shows the new labels.
+- `alerts/ngfvg.py` reads its tested window and IST blocks from the catalog, with offsets unchanged.
+- `sessions.js` takes its windows from the catalog and adds `sessionOf()` and `sessionLabel()`.
+
+**Laravel:** the hard-coded defaults in `ReasonBIdentityRegistrar`, `TradingCalendarBootstrapper`,
+`MarketOnboardService` and `OptionGreeksCalculator` now come from `SessionCatalog`. One real change: **new MCX segments
+default to a 09:00 open** (was 09:15), as MCX opens at 09:00.
+
+## Changing a session
+
+Edit `config/sessions.json` only, raise its `version`, and run `test_sentinel_session_catalog.py`. Then restart the
+viewers and the alert loop (they read the file when they start), and reload PHP-FPM and the queue worker for Laravel.
+
+## Next (doc 58 follow-up)
+
+FVG after CHoCH (natural gas, crude):
+- alerts for every session, tagged with its world session and marked inside or outside the tested window;
+- the signal record;
+- a by-session table of backtest vs paper vs live vs your trades.
+
+All of it on this catalog.

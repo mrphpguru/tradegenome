@@ -1,0 +1,319 @@
+{
+ "version": "sess-1.1",
+ "about": "The one session catalog for Sentinel (Python, viewer JavaScript) and TradeGenome (Laravel). Owner 13-11-2026: 'create a global session management so that everywhere we use and maintain consistency'. Readers: bots/tradegenome_sentinel/session_catalog.py, viewer /session-catalog.js + sessions.js, app/Domain/MarketData/Sessions/SessionCatalog.php. A cross-language test (tests/test_sentinel_session_catalog.py) keeps the three identical. Times are local wall times in each tz (IANA), so daylight saving is followed. Doc 75.",
+ "world": {
+  "about": "The standard for session-wise analysis everywhere (owner 13-11-2026: world sessions). Analytical windows, not exchange hours. days = ISO weekdays (1 = Mon) of the window's local start date.",
+  "windows": [
+   {
+    "id": "asia",
+    "kind": "session",
+    "name": "Asian / Tokyo",
+    "short": "Asia",
+    "tz": "Asia/Tokyo",
+    "start": "09:00",
+    "end": "18:00",
+    "days": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   {
+    "id": "london",
+    "kind": "session",
+    "name": "London",
+    "short": "London",
+    "tz": "Europe/London",
+    "start": "08:00",
+    "end": "17:00",
+    "days": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   {
+    "id": "newyork",
+    "kind": "session",
+    "name": "New York",
+    "short": "NY",
+    "tz": "America/New_York",
+    "start": "08:00",
+    "end": "17:00",
+    "days": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   {
+    "id": "london_kz",
+    "kind": "killzone",
+    "name": "London Kill Zone",
+    "short": "London KZ",
+    "tz": "Europe/London",
+    "start": "07:00",
+    "end": "10:00",
+    "days": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   {
+    "id": "ny_kz",
+    "kind": "killzone",
+    "name": "New York Kill Zone",
+    "short": "NY KZ",
+    "tz": "America/New_York",
+    "start": "07:00",
+    "end": "10:00",
+    "days": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  ],
+  "overlap": {
+   "id": "ldn_ny",
+   "name": "London–New York overlap",
+   "short": "LDN/NY overlap",
+   "of": [
+    "london",
+    "newyork"
+   ]
+  },
+  "partition": {
+   "about": "session_of(instant): exactly one bucket, the first that applies in this order. Used by every session table (backtest, paper, live, your trades).",
+   "order": [
+    "ldn_ny",
+    "london",
+    "newyork",
+    "asia"
+   ],
+   "rest": {
+    "id": "off",
+    "name": "After hours",
+    "short": "After-hours"
+   }
+  }
+ },
+ "days": {
+  "analysis": {
+   "about": "The analysis / CoinDCX day: 05:30 IST to 05:30 IST (= the UTC day).",
+   "tz": "Asia/Kolkata",
+   "start": "05:30"
+  },
+  "cme": {
+   "about": "The CME trading day of the 1D candle and PDH / PDL: 18:00 New York (the day before) to 17:00 New York.",
+   "tz": "America/New_York",
+   "open": "18:00",
+   "close": "17:00"
+  }
+ },
+ "markets": {
+  "cme": {
+   "about": "Spot metals and energy as CoinDCX quotes them (data/sessions.py): daily break and weekend in New York time; listed closed days come from definition.py.",
+   "tz": "America/New_York",
+   "daily_break": [
+    "17:00",
+    "18:00"
+   ],
+   "break_days": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "weekend_from": [
+    5,
+    "17:00"
+   ],
+   "weekend_to": [
+    7,
+    "18:00"
+   ]
+  },
+  "nse": {
+   "about": "Default NSE hours (Laravel); the database trading calendar is the authority per date.",
+   "tz": "Asia/Kolkata",
+   "open": "09:15",
+   "close": "15:30",
+   "days": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "mcx": {
+   "about": "Default MCX hours (Laravel): 09:00 open; the close follows the indian.mcx rule (23:30 / 23:55), 23:30 kept as the stored default. The database trading calendar is the authority per date.",
+   "tz": "Asia/Kolkata",
+   "open": "09:00",
+   "close": "23:30",
+   "days": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  }
+ },
+ "ist_blocks": {
+  "about": "Fixed IST blocks of the CoinDCX day, kept only to label the FVG after CHoCH backtest rows made with them (doc 58). Not a standard for new analysis.",
+  "blocks": [
+   [
+    "05:30-13:30",
+    "05:30",
+    "13:30"
+   ],
+   [
+    "13:30-18:00",
+    "13:30",
+    "18:00"
+   ],
+   [
+    "18:00-23:00",
+    "18:00",
+    "23:00"
+   ],
+   [
+    "23:00-05:30",
+    "23:00",
+    "05:30"
+   ]
+  ]
+ },
+ "strategy_windows": {
+  "about": "A strategy's own trading window is part of its frozen rule, not a session (owner 13-11-2026).",
+  "ngfvg_a": {
+   "name": "FVG after CHoCH rule A · tested window",
+   "tz": "Asia/Kolkata",
+   "start": "18:00",
+   "end": "23:00"
+  }
+ },
+ "indian": {
+  "about": "Indian exchanges run on fixed IST hours, so their session tables use these fixed sessions, not the world sessions (owner 13-11-2026).",
+  "nse": {
+   "name": "NSE / BSE",
+   "tz": "Asia/Kolkata",
+   "days": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "buckets": [
+    {
+     "id": "nse_pre",
+     "name": "Pre-open",
+     "short": "Pre-open",
+     "start": "09:00",
+     "end": "09:15"
+    },
+    {
+     "id": "nse_open",
+     "name": "Opening hour",
+     "short": "Opening",
+     "start": "09:15",
+     "end": "10:15"
+    },
+    {
+     "id": "nse_mid",
+     "name": "Mid-day",
+     "short": "Mid-day",
+     "start": "10:15",
+     "end": "14:30"
+    },
+    {
+     "id": "nse_close",
+     "name": "Closing",
+     "short": "Closing",
+     "start": "14:30",
+     "end": "15:30"
+    }
+   ],
+   "rest": {
+    "id": "closed",
+    "name": "Market closed",
+    "short": "Closed"
+   }
+  },
+  "mcx": {
+   "name": "MCX",
+   "tz": "Asia/Kolkata",
+   "days": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "buckets": [
+    {
+     "id": "mcx_day",
+     "name": "India day",
+     "short": "India day",
+     "start": "09:00",
+     "end": "13:30"
+    },
+    {
+     "id": "mcx_europe",
+     "name": "Europe",
+     "short": "Europe",
+     "start": "13:30",
+     "end": "18:00"
+    },
+    {
+     "id": "mcx_us",
+     "name": "US evening",
+     "short": "US evening",
+     "start": "18:00",
+     "end": "close"
+    }
+   ],
+   "close": {
+    "about": "MCX non-agri closes 23:30 IST while New York is on daylight saving time, 23:55 IST while it is on standard time.",
+    "follows": "America/New_York",
+    "us_dst": "23:30",
+    "us_standard": "23:55"
+   },
+   "rest": {
+    "id": "closed",
+    "name": "Market closed",
+    "short": "Closed"
+   }
+  }
+ },
+ "market_sets": {
+  "about": "Which session set a market's session tables use. Anything not listed uses world.",
+  "xau": "world",
+  "xag": "world",
+  "cl": "world",
+  "natgas": "world",
+  "btc": "world",
+  "eth": "world",
+  "nse": "nse",
+  "bse": "nse",
+  "nfo": "nse",
+  "nse_fo": "nse",
+  "bse_fo": "nse",
+  "mcx": "mcx",
+  "mcx_fo": "mcx"
+ }
+}

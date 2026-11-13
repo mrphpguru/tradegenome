@@ -12,6 +12,9 @@ import subprocess
 from pathlib import Path
 
 import pytest
+CATALOG_PRELUDE = ('globalThis.SESSION_CATALOG = JSON.parse(require("fs").readFileSync(%r, "utf8"));\n'
+                   % str(__import__("pathlib").Path(__file__).resolve().parents[3] / "config" / "sessions.json"))  # doc 75
+
 
 STATIC = Path(__file__).resolve().parents[1] / "viewer/static"
 DRAW_JS, IND_JS, SESS_JS, APP_JS, INDEX = (STATIC / "drawings.js", STATIC / "indicators.js", STATIC / "sessions.js",
@@ -24,7 +27,7 @@ def node(body: str, payload=None):
     script = ('const load = (i, name) => new Function(require("fs").readFileSync(process.argv[i], "utf8") + `; return ${name};`)();\n'
               'const Draw = load(1, "Draw"), Ind = load(2, "Ind"), Sessions = load(3, "Sessions");\n'
               'const P = JSON.parse(require("fs").readFileSync(0, "utf8"));\n' + body)
-    out = subprocess.run(["node", "-e", script, str(DRAW_JS), str(IND_JS), str(SESS_JS)], input=json.dumps(payload),
+    out = subprocess.run(["node", "-e", CATALOG_PRELUDE + script, str(DRAW_JS), str(IND_JS), str(SESS_JS)], input=json.dumps(payload),
                          capture_output=True, text=True, encoding="utf-8", check=True).stdout
     return json.loads(out)
 

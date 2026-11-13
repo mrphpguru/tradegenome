@@ -13,6 +13,9 @@ from pathlib import Path
 import pytest
 
 from bots.tradegenome_sentinel.context import trader_view as tv
+CATALOG_PRELUDE = ('globalThis.SESSION_CATALOG = JSON.parse(require("fs").readFileSync(%r, "utf8"));\n'
+                   % str(__import__("pathlib").Path(__file__).resolve().parents[3] / "config" / "sessions.json"))  # doc 75
+
 
 STATIC = Path(__file__).resolve().parents[1] / "viewer/static"
 need_node = pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
@@ -25,7 +28,7 @@ def node(body: str, data) -> object:
               'globalThis.Sessions = new Function(fs.readFileSync(process.argv[2], "utf8") + "; return Sessions;")();\n'
               'const MTF = new Function(fs.readFileSync(process.argv[1], "utf8") + "; return MTF;")();\n'
               'const D = JSON.parse(fs.readFileSync(0, "utf8"));\n' + body)
-    out = subprocess.run(["node", "-e", script, str(STATIC / "mtf.js"), str(STATIC / "sessions.js")], input=json.dumps(data),
+    out = subprocess.run(["node", "-e", CATALOG_PRELUDE + script, str(STATIC / "mtf.js"), str(STATIC / "sessions.js")], input=json.dumps(data),
                          capture_output=True, text=True, encoding="utf-8", check=True).stdout
     return json.loads(out)
 

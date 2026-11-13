@@ -23,9 +23,10 @@ def parse_time(s):
 
 
 def session(t):
-    """UTC hours, approximate, for grouping only: Asia 23–07, London 07–12, New York 12–21, other 21–23."""
-    h = t.hour
-    return "Asia" if h >= 23 or h < 7 else "London" if h < 12 else "New York" if h < 21 else "other"
+    """The world session from the one session catalog (config/sessions.json, doc 75), daylight saving followed."""
+    from bots.tradegenome_sentinel import session_catalog
+    return session_catalog.label(session_catalog.session_of(t if isinstance(t, int) else int(t.timestamp() * 1000)))
+
 
 
 def _group(trades):

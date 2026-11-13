@@ -2,6 +2,7 @@
 
 namespace App\Domain\MarketData\Identity\Services;
 
+use App\Domain\MarketData\Sessions\SessionCatalog;
 use App\Domain\Dataset\Models\MarketCandle;
 use App\Domain\MarketData\Identity\Models\ExchangeSegment;
 use App\Domain\MarketData\Identity\Models\Instrument;
@@ -26,8 +27,8 @@ final class TradingCalendarBootstrapper
             return 0;
         }
 
-        $open = $segment->session_open ? (string) $segment->session_open : '09:15:00';
-        $close = $segment->session_close ? (string) $segment->session_close : '15:30:00';
+        $open = $segment->session_open ? (string) $segment->session_open : SessionCatalog::defaultOpen('nse');  // doc 75
+        $close = $segment->session_close ? (string) $segment->session_close : SessionCatalog::defaultClose('nse');
 
         $dates = MarketCandle::query()
             ->whereIn('instrument', $symbols)

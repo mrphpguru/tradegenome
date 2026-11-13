@@ -2,6 +2,7 @@
 
 namespace App\Domain\MarketData\Identity\Services;
 
+use App\Domain\MarketData\Sessions\SessionCatalog;
 use App\Domain\MarketData\Identity\Models\Exchange;
 use App\Domain\MarketData\Identity\Models\ExchangeSegment;
 use App\Domain\MarketData\Identity\Models\Instrument;
@@ -76,8 +77,8 @@ final class ReasonBIdentityRegistrar
             'name' => $exchange->code.' Index',
             'kind' => 'index',
             'is_continuous' => false,
-            'session_open' => '09:15:00',
-            'session_close' => '15:30:00',
+            'session_open' => SessionCatalog::defaultOpen('nse'),  // the one session catalog (doc 75)
+            'session_close' => SessionCatalog::defaultClose('nse'),
             'is_active' => true,
         ]);
     }

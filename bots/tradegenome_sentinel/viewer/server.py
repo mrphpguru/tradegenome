@@ -550,6 +550,17 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, (STATIC / "index.html").read_bytes(), "text/html; charset=utf-8")
         if url.path in ("/strategies", "/strategies.html"):
             return self._send(200, (STATIC / "strategies.html").read_bytes(), "text/html; charset=utf-8")
+        if url.path == "/session-catalog.js":  # the one session catalog (config/sessions.json, doc 75) for sessions.js
+            from bots.tradegenome_sentinel import session_catalog
+            body = ("const SESSION_CATALOG = " + json.dumps(session_catalog.catalog(), ensure_ascii=False) + ";\n"
+                    "if (typeof module !== \"undefined\") module.exports = SESSION_CATALOG;\n").encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/javascript; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if url.path == "/strategies.js":
             return self._send(200, (STATIC / "strategies.js").read_bytes(), "text/javascript; charset=utf-8")
         if url.path in ("/api/strategies", "/api/strategies/detail"):

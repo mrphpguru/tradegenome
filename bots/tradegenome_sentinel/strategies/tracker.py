@@ -50,8 +50,10 @@ def find(sid: str) -> dict | None:
 # ---- trades and their measures --------------------------------------------------------------------------------------
 
 def session(ms: int) -> str:
-    h = datetime.fromtimestamp(ms / 1000, UTC).hour
-    return "Asia" if h >= 23 or h < 7 else "London" if h < 12 else "New York" if h < 21 else "other"
+    """The world session of an instant, from the one session catalog (config/sessions.json, doc 75): Asia, London,
+    LDN/NY overlap, NY or After-hours, in each city's local time (daylight saving followed)."""
+    from bots.tradegenome_sentinel import session_catalog
+    return session_catalog.label(session_catalog.session_of(ms))
 
 
 def month(ms: int) -> str:
@@ -377,6 +379,10 @@ def detail(sid: str, market: str, now: datetime, live_dir: Path | None, live_all
     base = baseline(st, market)
     out["baseline"] = None if base is None else {k: base[k] for k in ("version", "settings", "engine", "built_utc", "data", "stats",
                                                                       "periods", "by_month", "by_session")}
+    if base is not None:  # stored baselines grouped by the old UTC hours: regrouped by the catalog's sessions (doc 75)
+        u = (ENGINES[st["engine"]].for_market(market) if st["engine"] == "ngfvg" else ENGINES.get(st["engine"])) if st["engine"] in ENGINES else None
+        out["baseline"]["by_session"] = split(taken([{**t, "skipped": False} for t in base["trades"] if t.get("entry_ms")]), session,
+                                              getattr(u, "LOTS", None), getattr(u, "PTS_DP", 2))
     if base is not None and st["engine"] in ("ngfvg", "trend200"):
         out["backtest_trades"] = base["trades"]
     if base is None or live_dir is None or st["engine"] not in ENGINES:
