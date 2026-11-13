@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(tailscale status)",
+      "Bash(tailscale status *)",
+      "Bash(tailscale ping *)"
+    ]
+  }
+}
