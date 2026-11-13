@@ -184,6 +184,9 @@ function render() {
   const alBar = S.al.mark && !S.al.mark.pending ? alertBarAt(S.al.mark.at) : null;  // "show": the alert's candle in yellow
   const alD = alBar && data.find((d) => d.time === alBar.t + IST);
   if (alD) Object.assign(alD, { color: "#facc15", wickColor: "#fde68a", borderColor: "#ffffff" });
+  // the candle shown in the trade deck (doc 73 step 3): violet with a white outline, on its own timeframe only
+  const pkD = S.pick && (S.pickTf || S.tf) === S.tf ? data.find((d) => d.time === S.pick.t + IST) : null;
+  if (pkD) Object.assign(pkD, { color: "#a78bfa", wickColor: "#ddd6fe", borderColor: "#ffffff" });
   const asLine = IN && S.style && S.style.type === "line", clear = "rgba(0,0,0,0)";
   candles.setData(asLine ? data.map((d) => ({ time: d.time, open: d.open, high: d.high, low: d.low, close: d.close,
     color: clear, wickColor: clear, borderColor: clear })) : data);
@@ -273,6 +276,9 @@ function render() {
   if (p6t) for (const m of P6R.markers(p6t, S.asOf)) {
     const b = barAt(m.at);
     if (b) marks.push({ time: b.t + IST, position: m.position, color: m.color, shape: m.shape, text: m.text });
+  }
+  if (S.pick && (S.pickTf || S.tf) === S.tf && (S.drawn || []).some((d) => d.t === S.pick.t)) {
+    marks.push({ time: S.pick.t + IST, position: "aboveBar", color: "#a78bfa", shape: "arrowDown", text: "selected" });
   }
   if (locBar) marks.push({ time: locBar.t + IST, position: "aboveBar", color: "#60a5fa", shape: "square",
     text: { source: "SOURCE", containing: "CONTAINS 1M SOURCE", event: "EVENT", inferred: "INFERRED" }[loc.kind] });
@@ -4735,7 +4741,7 @@ function selectCandle(p) {
   $("replayHere").disabled = !S.pick;
   if ($("logHere")) $("logHere").disabled = !S.pick || !S.jn || !S.jn.meta || !!S.jn.meta.error;
   $("pickmsg").textContent = "";
-  renderDeck();
+  render();  // recolours the selected candle and fills the deck
 }
 
 function clearPick() {
@@ -4743,7 +4749,7 @@ function clearPick() {
   $("pick").textContent = "";
   $("replayHere").disabled = true;
   if ($("logHere")) $("logHere").disabled = true;
-  renderDeck();
+  render();
 }
 
 // The selected candle (doc 73 step 3): its window, OHLC, range against ATR(14) of its own timeframe at its close, body
