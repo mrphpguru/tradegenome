@@ -379,7 +379,8 @@ function deckLevels() {
 function renderDeck() {
   const el = $("deck");
   if (!el) return;
-  if (S.day && S.posNow) { el.hidden = false; el.innerHTML = positionCard(S.posNow); return; }  // in a trade: the card replaces the deck
+  const pick = S.day && S.pick ? candleCard(S.pick, S.pickTf || S.tf) : "";
+  if (S.day && S.posNow) { el.hidden = false; el.innerHTML = pick + positionCard(S.posNow); return; }  // in a trade: the card replaces the deck
   const ref = S.ref, atr = S.atr15 ? +S.atr15 : null;
   if (!S.day || ref == null) { el.hidden = true; return; }
   el.hidden = false;
@@ -409,7 +410,7 @@ function renderDeck() {
   }
   const n = CLK.news, left = n && n.scheduled_ms ? n.scheduled_ms / 1000 - S.asOf : null;
   const news = left != null && left > 0 && left <= 7200 ? `<span class="nw" title="${esc(n.name)}">📅 ${esc(n.name.length > 18 ? n.name.slice(0, 17) + "…" : n.name)} ${Sessions.dur(left)}</span>` : "";
-  el.innerHTML = `<div class="dk1">${sa}${news}</div>${setup}${row(up, "up")}${row(dn, "dn")}`;
+  el.innerHTML = pick || `<div class="dk1">${sa}${news}</div>${setup}${row(up, "up")}${row(dn, "dn")}`;
 }
 
 // ---- Multi-timeframe regime panel (mtf.js): the regime rows known at the replay time, grouped by role. Timeframes
@@ -2686,7 +2687,7 @@ async function alertPost(path, body) {
 function alertArm(on) {
   S.al.arm = on;
   const b = $("alertArm");
-  if (b) { b.classList.toggle("armed", on); b.textContent = on ? "🔔 Click the chart… (Esc)" : "🔔 Alert"; }
+  if (b) { b.classList.toggle("armed", on); b.textContent = on ? "＋ Tap the chart… (Esc)" : "＋ Alert here"; }
 }
 
 // What an alert at a chart point would be: the zone box under it, else the price at that height (null: off the scale).
@@ -4734,6 +4735,29 @@ function selectCandle(p) {
   $("replayHere").disabled = !S.pick;
   if ($("logHere")) $("logHere").disabled = !S.pick || !S.jn || !S.jn.meta || !!S.jn.meta.error;
   $("pickmsg").textContent = "";
+  renderDeck();
+}
+
+function clearPick() {
+  S.pick = null;
+  $("pick").textContent = "";
+  $("replayHere").disabled = true;
+  if ($("logHere")) $("logHere").disabled = true;
+  renderDeck();
+}
+
+// The selected candle (doc 73 step 3): its window, OHLC, range against ATR(14) of its own timeframe at its close, body
+// and wicks. Display only; ✕ clears it. In a trade it sits above the position card.
+function candleCard(k, tf) {
+  const n = (v) => (+v).toFixed(DP), o = +k.o, h = +k.h, l = +k.l, c = +k.c, rng = h - l;
+  const prior = bars(tf).filter((b) => b.ct <= k.ct && b.t !== k.t);
+  const atr = TVOK ? TV.atr([...prior, k]) : null;
+  const body = Math.abs(c - o), up = h - Math.max(o, c), dn = Math.min(o, c) - l, pct = (x) => (rng > 0 ? Math.round((100 * x) / rng) : 0);
+  const dir = c > o ? "up" : c < o ? "down" : "";
+  return `<div class="ccard"><div class="c1"><b>${esc(tf)}</b> ${fmt(k.t).slice(5, 16)} → ${fmt(k.ct).slice(11, 16)}${k.forming ? " <small>(forming)</small>" : ""}` +
+    `<button type="button" class="cx" data-deck="unpick" title="Clear the selection">✕</button></div>` +
+    `<div class="c2"><span>O ${n(o)}</span><span>H ${n(h)}</span><span>L ${n(l)}</span><span class="${dir}">C ${n(c)}</span></div>` +
+    `<div class="c3">range ${n(rng)}${atr ? ` · <b>${(rng / atr).toFixed(1)} ATR</b>` : ""} · body ${pct(body)}% <span class="${dir}">${dir === "up" ? "▲" : dir === "down" ? "▼" : "·"}</span> · wicks ↑${pct(up)}% ↓${pct(dn)}%</div></div>`;
 }
 
 async function replayFromHere() {
@@ -4943,7 +4967,10 @@ async function init() {
   $("modeLive").onclick = enterLive;
   initCommandBar();
   loadDeckInfo(); setInterval(() => { if (S.mode === "live") loadDeckInfo(); }, 30000);
-  $("deck").onclick = (e) => { const r = e.target.closest("[data-fid]"); if (r) { S.sel = S.sel === r.dataset.fid ? null : r.dataset.fid; render(); } };
+  $("deck").onclick = (e) => {
+    if (e.target.closest("[data-deck=unpick]")) { clearPick(); return; }
+    const r = e.target.closest("[data-fid]"); if (r) { S.sel = S.sel === r.dataset.fid ? null : r.dataset.fid; render(); }
+  };
   const deckNews = () => fetch("/api/news/next").then((r) => r.json()).then((d) => { CLK.news = d && d.event; CLK.newsAt = performance.now(); }).catch(() => {});
   deckNews(); setInterval(deckNews, 300000);
   $("toLive").onclick = enterLive;

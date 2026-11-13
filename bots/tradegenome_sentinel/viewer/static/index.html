@@ -470,6 +470,14 @@
   .chartfoot { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; }
   body.live .chartfoot .ctl { display: none; }
   .chartfoot .pickbar { margin-top: 6px; }
+  /* doc 73 step 3: the replay player first (thumb reach), then the deck, then the candle actions; the deck carries the
+     selected candle, so the pick line itself stays empty */
+  .chartfoot { display: flex; flex-direction: column; } .chartfoot .ctl { order: -1; } #pick { display: none !important; }
+  .ccard { display: grid; gap: 3px; padding: 7px 10px; border-radius: 8px; background: #16213a; border: 1px solid var(--blue); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .ccard .c1 { display: flex; align-items: center; gap: 6px; } .ccard .c1 small { color: var(--muted); }
+  .ccard .cx { margin-left: auto; background: none; border: 0; color: var(--muted); font-size: 16px; cursor: pointer; padding: 0 2px; }
+  .ccard .c2 { display: grid; grid-template-columns: repeat(4, 1fr); } .ccard .c3 { font-size: 12px; color: #c9d6e8; }
+  .ccard .up { color: var(--green); } .ccard .down { color: var(--red); }
   /* the day line now opens the 📒 drawer (doc 73 step 0: the header badge already carries its summary) */
   .daytoday { padding: 6px 10px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); }
   .daytoday button { background: none; border: 0; padding: 0; color: #60a5fa; cursor: pointer; font: inherit; text-decoration: underline; }
@@ -778,7 +786,7 @@
       <span class="feedinfo" id="pick">Click a candle on the chart to select it.</span>
       <button id="replayHere" disabled><span class="lbl">Replay from here</span><span class="ph">↺ Replay</span></button>
       <button id="logHere" disabled title="Open the journal's Log a completed trade form, prefilled with this candle's time and close (you add the real fills and fees)"><span class="lbl">Log a trade here ↗</span><span class="ph">📝 Log</span></button>
-      <button id="alertArm" type="button" title="Then click the chart: a price level, or a zone box, to be alerted when price gets there">🔔 Alert</button>
+      <button id="alertArm" type="button" title="Then tap the chart: a price level, or a zone box, to be alerted when price gets there">＋ Alert here</button>
       <button id="toLive"><span class="lbl">Return to Live</span><span class="ph">● Live</span></button>
       <span class="feedinfo" id="pickmsg"></span>
     </div>
