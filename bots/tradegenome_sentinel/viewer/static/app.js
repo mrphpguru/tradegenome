@@ -323,6 +323,42 @@ function render() {
   scheduleSessions();
 }
 
+// ---- Position card (doc 73 step 2): while this market has an open position it replaces the deck — P&L in points, R
+// and money, time in trade, an SL → TP bar with the price on it, the active trail, and 🛡 / 🎯 / ✖ that open the same
+// Telegram flows as /trades (the PIN is asked there; this page never places or changes an order).
+S.deckInfo = { bot: null, trails: [] };
+function loadDeckInfo() {
+  fetch("/api/deck").then((r) => r.json()).then((d) => { S.deckInfo = d || S.deckInfo; renderDeck(); }).catch(() => {});
+}
+
+function positionCard(p) {
+  const n = (v) => (+v).toFixed(DP), sign = p.side === "long" ? 1 : -1, px = p.px;
+  const stop = p.stop != null ? +p.stop : null, tgt = p.target != null ? +p.target : null;
+  const risk = stop != null ? Math.abs(p.entry - stop) : null;
+  const pts = px == null ? null : sign * (px - p.entry), rr = pts != null && risk ? pts / risk : null;
+  const age = p.opened && S.asOf ? Sessions.dur(S.asOf - p.opened / 1000) : "";
+  const money = p.pnl == null ? "" : `${usd(p.pnl)}${p.pnlInr != null ? ` · ${inr(p.pnlInr)}` : ""}${p.roe != null ? ` · ${roe(p.roe)}` : ""}`;
+  const cls = pts == null ? "" : pts >= 0 ? "up" : "down";
+  let bar = "";
+  if (stop != null && tgt != null && px != null && tgt !== stop) {
+    const pos = Math.max(0, Math.min(1, (px - stop) / (tgt - stop))), ent = Math.max(0, Math.min(1, (p.entry - stop) / (tgt - stop)));
+    bar = `<div class="pbar"><span class="pent" style="left:${(ent * 100).toFixed(1)}%"></span><span class="ppx" style="left:${(pos * 100).toFixed(1)}%"></span></div>`;
+  }
+  const dist = (lvl, lab) => lvl == null ? `<span class="warn">no ${lab}</span>`
+    : `<span>${lab} ${n(lvl)}${px != null ? ` <small>${Math.abs(px - lvl).toFixed(DP)} away${risk ? ` · ${(Math.abs(lvl - p.entry) / risk).toFixed(1)}R` : ""}</small>` : ""}</span>`;
+  const tr = (S.deckInfo.trails || []).find((t) => !t.wallet || t.wallet === p.wallet);
+  const trail = tr ? `<div class="ptrail">📈 ${esc(tr.name)} · SL ${tr.sl != null ? n(tr.sl) : "—"} · ${tr.moves} move${tr.moves === 1 ? "" : "s"}${tr.mode && tr.mode !== "live" ? ` · ${esc(tr.mode)}` : ""}</div>` : "";
+  const live = S.mode === "live" && p.acct, bot = S.deckInfo.bot, w = p.wallet || "INR";
+  const link = (kind, label) => bot ? `<a class="pbtn ${kind}" href="https://t.me/${encodeURIComponent(bot)}?start=${kind}_${CMD.key}_${w}" target="_blank" rel="noopener">${label}</a>`
+    : `<span class="pbtn off" title="Telegram bot not known on this machine: send /trades">${label}</span>`;
+  const acts = live ? `<div class="pacts">${link("sl", "🛡 Move SL")}${link("tp", "🎯 Target")}${link("close", "✖ Close")}</div>` +
+    '<small class="mute">Opens Telegram: tap START, then your PIN. Nothing is placed from this page.</small>' : "";
+  return `<div class="pcard ${p.side}"><div class="p1"><b>${p.side === "long" ? "▲ LONG" : "▼ SHORT"} ${p.qty} @ ${n(p.entry)}</b>` +
+    `${age ? `<small>${age}</small>` : ""}<span class="${cls}">${pts == null ? "no price" : `${pts >= 0 ? "+" : "−"}${Math.abs(pts).toFixed(DP)} pts${rr != null ? ` · ${rr >= 0 ? "+" : "−"}${Math.abs(rr).toFixed(1)}R` : ""}`}</span></div>` +
+    (money ? `<div class="p2 ${p.pnl >= 0 ? "up" : "down"}">${money}</div>` : "") + bar +
+    `<div class="p3">${dist(stop, "SL")}${dist(tgt, "TP")}</div>${trail}${acts}</div>`;
+}
+
 // ---- Trade deck (doc 73 steps 0–1): under the chart, only what the header and the ribbon do not already show — the
 // Stage A verdict in one line (entry / stop / target / R on ENTER), the nearest level above and below price with the
 // distance in points and ATR(15M), and a news countdown inside two hours. Display only; tapping a level selects it.
@@ -343,6 +379,7 @@ function deckLevels() {
 function renderDeck() {
   const el = $("deck");
   if (!el) return;
+  if (S.day && S.posNow) { el.hidden = false; el.innerHTML = positionCard(S.posNow); return; }  // in a trade: the card replaces the deck
   const ref = S.ref, atr = S.atr15 ? +S.atr15 : null;
   if (!S.day || ref == null) { el.hidden = true; return; }
   el.hidden = false;
@@ -2865,30 +2902,26 @@ function renderPos() {
   let p = null;
   if (acctLive() && S.acct.position) {
     const a = S.acct.position;
-    p = { side: a.side, qty: +a.qty, entry: +a.entry, stop: a.stop_loss, target: a.take_profit, liq: a.liquidation, cur: "USDT" };
+    p = { side: a.side, qty: +a.qty, entry: +a.entry, stop: a.stop_loss, target: a.take_profit, liq: a.liquidation, cur: "USDT",
+      wallet: a.margin || "INR", acct: true };
+    const jt = JNOK && S.jn && (S.jn.trades || []).find((t) => t.imported_from === "coindcx_futures" && JN.position(t, S.asOf * 1000).open);
+    if (jt) p.opened = jt.opened_ms;
   } else if (JNOK && S.jn && S.jn.trades) {
     const now = S.asOf * 1000;
     for (const t of S.jn.trades) {
       const pos = JN.position(t, now);
-      if (pos.open) { p = { side: t.direction, qty: pos.open, entry: pos.avg, stop: t.stop, target: t.target, liq: null, cur: t.currency, id: t.id }; break; }
+      if (pos.open) { p = { side: t.direction, qty: pos.open, entry: pos.avg, stop: t.stop, target: t.target, liq: null, cur: t.currency, id: t.id, opened: t.opened_ms }; break; }
     }
   }
-  el.hidden = !p;
-  if (!p) return;
+  S.posNow = null;
+  el.hidden = true;  // the trade deck under the chart shows the open position now (doc 73 step 2)
+  if (!p) { renderDeck(); return; }
   // CoinDCX's own position: the header's numbers (LTP, ₹ at its rate, ROE on margin), so card, drawer and app agree
   const row = acctLive() && S.acct.position && S.pf && (S.pf.positions || []).find((x) => x.pair === S.acct.pair);
   const sign = p.side === "long" ? 1 : -1, pnl = row && row.pnl_usdt != null ? +row.pnl_usdt : px == null ? null : sign * (px - p.entry) * p.qty;
   const pnlInr = row && row.pnl_inr != null ? +row.pnl_inr : pnl != null && S.pf && S.pf.rate ? pnl * +S.pf.rate : null;
-  const pts = (lvl) => (px == null ? "" : ` <small>(${(Math.abs(px - lvl)).toFixed(DP)})</small>`);
-  el.className = `poscard ${p.side}`;
-  el.title = `Open ${p.side} ${p.qty} @ ${n(p.entry)}${p.id ? ` (journal #${p.id})` : " (CoinDCX)"} · open P&L = quantity × move at ${px == null ? "—" : n(px)}, before fees and funding. (distance) = price points from the last price.`;
-  // in Replay the position is the journal's at the replay clock; with no candle at that clock (market closed, or a
-  // clock past the newest data) there is no price to mark it at
-  const where = S.mode === "live" ? "" : `<small> · at replay ${fmt(S.asOf).slice(5, 16)}</small>`;
-  el.innerHTML = `<div class="l1"><span>${p.side === "long" ? "▲ LONG" : "▼ SHORT"} ${p.qty} @ ${n(p.entry)}${where}</span>` +
-    `<span class="${pnl == null ? "" : pnl >= 0 ? "up" : "down"}">${pnl == null ? '<small title="No candle at the replay clock to price it (market closed, or no data yet)">no price</small>' : usd(pnl)}</span></div>` +
-    (pnlInr != null ? `<div class="l2" style="text-align:right"><span class="inr ${sgn(pnlInr)}">${inr(pnlInr)}</span>${row && row.roe_pct != null ? ` <span class="${sgn(row.roe_pct)}">${roe(row.roe_pct)}</span>` : ""} <small>at ₹${esc(S.pf.rate)} / USD</small></div>` : "") +
-    `<div class="l2">SL ${p.stop != null ? n(p.stop) + pts(+p.stop) : "—"} · TP ${p.target != null ? n(p.target) + pts(+p.target) : "—"}${p.liq ? ` · Liq ${n(p.liq)}` : ""}</div>`;
+  S.posNow = { ...p, px, pnl, pnlInr, roe: row && row.roe_pct != null ? +row.roe_pct : null };
+  renderDeck();
 }
 
 // Header badges and the footer's "today" line.
@@ -4909,6 +4942,7 @@ async function init() {
   $("modeReplay").onclick = () => { if (S.mode === "live") loadDay(Replay.dayOf(S.asOf - 1), S.asOf); };
   $("modeLive").onclick = enterLive;
   initCommandBar();
+  loadDeckInfo(); setInterval(() => { if (S.mode === "live") loadDeckInfo(); }, 30000);
   $("deck").onclick = (e) => { const r = e.target.closest("[data-fid]"); if (r) { S.sel = S.sel === r.dataset.fid ? null : r.dataset.fid; render(); } };
   const deckNews = () => fetch("/api/news/next").then((r) => r.json()).then((d) => { CLK.news = d && d.event; CLK.newsAt = performance.now(); }).catch(() => {});
   deckNews(); setInterval(deckNews, 300000);

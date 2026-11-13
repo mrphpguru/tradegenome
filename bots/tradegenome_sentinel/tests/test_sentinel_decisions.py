@@ -263,3 +263,24 @@ def test_news_command_answers_with_the_calendar(tmp_path, monkeypatch):
     me.message({"chat": {"id": CHAT}, "message_id": 5, "text": "/news week"})
     me.message({"chat": {"id": CHAT}, "message_id": 6, "text": "/events"})
     assert said(calls) == ["NEWS for /news week", "NEWS for /events"]
+
+
+def test_start_links_from_the_position_card_open_the_pin_flows(tmp_path, monkeypatch):
+    """doc 73 step 2: t.me/<bot>?start=sl_xau_USDT sends '/start sl_xau_USDT'; it starts the same flow as 🛡 under /trades."""
+    calls = []
+    closer = type("C", (), {"start": lambda self, m, k, w: calls.append((m, k, w)), "typed_pin": lambda self, msg: False})()
+    sent = []
+    me = Listener("t", CHAT, lambda tok, method, params: sent.append((method, params)) or {"ok": True}, tmp_path / "d", tmp_path / "a",
+                  None, closer=closer)
+    for arg, want in (("sl_xau_USDT", ("xau", "sl", "USDT")), ("tp_natgas_INR", ("natgas", "tp", "INR")), ("close_cl", ("cl", "close", "INR"))):
+        me.message({"chat": {"id": CHAT}, "message_id": 1, "text": f"/start {arg}"})
+        assert calls[-1] == want
+    n = len(calls)
+    me.message({"chat": {"id": CHAT}, "message_id": 1, "text": "/start sl_nowhere_INR"})
+    me.message({"chat": {"id": "999"}, "message_id": 1, "text": "/start close_xau_INR"})  # not the owner's chat
+    assert len(calls) == n
+    from bots.tradegenome_sentinel.status import now
+    monkeypatch.setattr(now, "text", lambda q, ms: f"TEXT {q}")
+    monkeypatch.setattr(now, "keyboard", lambda q, rows: {})
+    me.message({"chat": {"id": CHAT}, "message_id": 1, "text": "/start trades"})
+    assert sent[-1][1]["text"] == "TEXT /trades"

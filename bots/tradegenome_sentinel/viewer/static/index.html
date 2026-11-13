@@ -491,6 +491,19 @@
   .deck .lv .nm { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .deck .lv .ds { color: #c9d6e8; }
   .deck .setup { display: grid; grid-template-columns: repeat(4, auto); gap: 2px 12px; padding: 4px 8px; font-size: 12px; color: #c9d6e8; }
   .deck .setup small { color: var(--muted); display: block; }
+  .pcard { display: grid; gap: 5px; padding: 8px 10px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--line); }
+  .pcard.long { border-left: 3px solid var(--green); } .pcard.short { border-left: 3px solid var(--red); }
+  .pcard .p1 { display: flex; align-items: baseline; gap: 8px; } .pcard .p1 span { margin-left: auto; font-weight: 700; }
+  .pcard small { color: var(--muted); } .pcard .up { color: var(--green); } .pcard .down { color: var(--red); }
+  .pcard .p2 { font-size: 12px; text-align: right; }
+  .pcard .pbar { position: relative; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #5b1f24, #3a4558 50%, #14532d); margin: 4px 0; }
+  .pcard .pent { position: absolute; top: -2px; width: 2px; height: 12px; background: #93a4bd; margin-left: -1px; }
+  .pcard .ppx { position: absolute; top: -4px; width: 6px; height: 16px; margin-left: -3px; border-radius: 3px; background: var(--text); box-shadow: 0 0 0 1px var(--bg); }
+  .pcard .p3 { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; } .pcard .warn { color: var(--red); font-weight: 700; }
+  .pcard .ptrail { font-size: 12px; color: #c9d6e8; }
+  .pcard .pacts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 2px; }
+  .pcard .pbtn { text-align: center; padding: 9px 4px; border-radius: 8px; border: 1px solid var(--line); background: #16213a; color: var(--text); text-decoration: none; font-weight: 600; font-size: 13px; }
+  .pcard .pbtn.close { border-color: #5b1f24; color: #fca5a5; } .pcard .pbtn.off { opacity: .5; }
   .legend { position: relative; flex: none; }
   .legend summary { list-style: none; cursor: pointer; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel2); }
   .legend summary::-webkit-details-marker { display: none; }

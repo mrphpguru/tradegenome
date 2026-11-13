@@ -98,6 +98,23 @@ STATIC = Path(__file__).resolve().parent / "static"
 REVIEW_DIR = observer.OBSERVER_DIR.parent / "reviews"
 WINDOWS = {Timeframe.M1: timedelta(hours=4), Timeframe.M3: timedelta(hours=8), Timeframe.M5: timedelta(hours=12), Timeframe.M15: timedelta(days=2),
            Timeframe.H1: timedelta(days=7), Timeframe.H4: timedelta(days=30)}
+_BOT = {"name": None, "at": 0.0}
+
+
+def bot_username() -> str | None:
+    """The Telegram bot's @username (getMe, cached an hour) for t.me links; None off the primary machine or on error."""
+    if _BOT["name"] is None and time.time() - _BOT["at"] > 3600:
+        _BOT["at"] = time.time()
+        try:
+            from bots.tradegenome_sentinel.alerts import notify
+            token, _ = notify.telegram_config()
+            if token:
+                _BOT["name"] = (notify._api(token, "getMe", {}).get("result") or {}).get("username")
+        except Exception:  # noqa: BLE001 - the card then says to send /trades
+            pass
+    return _BOT["name"]
+
+
 RECORD_CACHE_S = 300  # /api/live/record: the journal is read at most every 5 minutes per window
 REVIEW_DAYS = [
     ("2026-02-19", "Development start"),
@@ -553,6 +570,18 @@ class Handler(BaseHTTPRequestHandler):
             with ACCOUNT_LOCK:
                 cache = ACCOUNTS.get(m.pair) or ACCOUNTS.setdefault(m.pair, account_live.AccountCache(m.pair))
             return self._json(cache.get())
+        if url.path == "/api/deck":
+            # the trade deck's position card (doc 73 step 2): this market's active trail and the Telegram bot's username
+            # for the one-tap links into the PIN flows (never the token). Read-only.
+            from bots.tradegenome_sentinel.trail import live as trail_live, styles as trail_styles
+            m = self._alert_market()
+            try:
+                trails = [{"name": trail_styles.NAMES.get(t.get("style"), t.get("style")), "style": t.get("style"),
+                           "wallet": t.get("wallet"), "sl": t.get("sl_real"), "best": t.get("best"), "mode": t.get("mode"),
+                           "moves": len(t.get("moves") or [])} for t in trail_live.active().values() if t.get("pair") == m.pair]
+            except Exception:  # noqa: BLE001 - no trail line, never a broken card
+                trails = []
+            return self._json({"bot": bot_username(), "trails": trails})
         if url.path == "/api/portfolio":
             # every open CoinDCX position (all instruments) with open P&L in USDT and INR: read-only, cached
             pf = PORTFOLIO.get()

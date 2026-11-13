@@ -161,6 +161,14 @@ class Listener:
         if text.lower().startswith("/lock") and self.protector:
             self.protector.lock()
             return
+        if text.lower().startswith("/start"):  # t.me/<bot>?start=sl_xau_INR from the viewer's position card (doc 73)
+            arg = text.split(maxsplit=1)[1].strip() if len(text.split()) > 1 else ""
+            kind, _, rest = arg.partition("_")
+            market, _, wallet = rest.partition("_")
+            if kind in ("sl", "tp", "close") and self.closer and market in store.MARKETS:
+                self.closer.start(market, kind, wallet or "INR")
+                return
+            text = "/trades" if arg == "trades" else text
         if text.lower().startswith(("/price", "/now", "/trades")):
             from bots.tradegenome_sentinel.status import now
             self.say(now.text(text, int(time.time() * 1000)), markup=now.keyboard(text, self.close_rows()))
