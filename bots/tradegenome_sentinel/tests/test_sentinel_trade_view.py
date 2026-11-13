@@ -162,3 +162,32 @@ def test_trading_view_draws_only_setups_that_can_still_happen():
     r = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
     assert r == {"failed": False, "forming": True, "win": False, "open": True, "waiting": True, "skipped": False,
                  "selected": True, "alerted": True, "otherAlert": False, "analysis": True}
+
+
+def test_position_size_rounds_down_to_the_lot_and_checks_coindcx_minimums():
+    """doc 73 step 4 (tradeview.js TV.size): qty = risk / stop distance, rounded DOWN to the step; minimums flagged."""
+    import json as _j, subprocess as _s
+    from pathlib import Path as _P
+    js = _P(__file__).resolve().parents[1] / "viewer/static/tradeview.js"
+    cases = [
+        {"entry": 3920, "stop": 3935, "risk": 500, "riskCur": "INR", "rate": 88, "step": 0.001, "minQty": 0.001, "minNotional": 6, "minInr": 612},
+        {"entry": 3920, "stop": 3900, "risk": 2, "riskCur": "USDT", "rate": 88, "step": 0.001, "minQty": 0.001, "minNotional": 6, "minInr": 612},
+        {"entry": 3.66, "stop": 3.60, "risk": 10, "riskCur": "USDT", "rate": None, "step": 0.1, "minQty": 0.1, "minNotional": 6, "minInr": 612},
+        {"entry": 3920, "stop": 3920, "risk": 500, "riskCur": "INR", "rate": 88, "step": 0.001},
+    ]
+    script = ('const TV = new Function(require("fs").readFileSync(process.argv[1], "utf8") + "; return TV;")();'
+              'const D = JSON.parse(require("fs").readFileSync(0, "utf8"));'
+              'process.stdout.write(JSON.stringify(D.map((c) => TV.size(c))));')
+    got = _j.loads(_s.run(["node", "-e", script, str(js)], input=_j.dumps(cases), capture_output=True, text=True, check=True).stdout)
+    a, b, c, d = got
+    # 500 INR / 88 = 5.68 USDT over 15 pts -> 0.3787 -> 0.378 (down), short (stop above)
+    assert a["side"] == "short" and a["qty"] == 0.378 and a["ok"] and abs(a["riskUsdt"] - 5.67) < 1e-9
+    assert [round(x, 2) for x in a["targets"]] == [3905, 3890, 3875]
+    # 2 USDT / 20 pts = 0.1 / 20 ... = 0.1 -> long 0.1 ok; min by 612 INR at 88 and 3920 = 0.00178 -> 0.002
+    assert b["side"] == "long" and b["qty"] == 0.1 and b["minQty"] == 0.002
+    # natgas: 10 / 0.06 = 166.6 -> 166.6 (step 0.1); no INR rate: INR minimum skipped, 6 USDT -> 1.7
+    assert c["qty"] == 166.6 and c["minQty"] == 1.7 and c["notionalInr"] is None
+    assert not d["ok"] and d["warn"] == ["the stop equals the entry"]
+    small = _j.loads(_s.run(["node", "-e", script, str(js)], input=_j.dumps([{**cases[1], "risk": 0.01}]), capture_output=True, text=True,
+                            check=True).stdout)[0]
+    assert small["qty"] == 0 and not small["ok"] and small["warn"][0].startswith("below CoinDCX's minimum: the smallest order is 0.002")

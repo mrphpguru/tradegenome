@@ -30,6 +30,29 @@ const TV = {
   view(stored) { return TV.VIEWS.includes(stored) ? stored : TV.DEFAULT_VIEW; },
 
   // Simple mean true range of the last n closed bars ({h, l, c} strings or numbers); null with fewer than n.
+  // Position size (doc 73 step 4): the quantity whose loss at `stop` is at most `risk`, rounded DOWN to the lot step,
+  // checked against CoinDCX's minimums (min_quantity, min_notional USDT, and 612 INR seen enforced on 07-11-2026).
+  // Prices in USDT; `rate` = INR per USDT (null: the INR checks and figures are skipped). Display only.
+  size({ entry, stop, risk, riskCur = "INR", rate = null, step, minQty = 0, minNotional = 0, minInr = 612 }) {
+    const out = { ok: false, warn: [] };
+    if (!(entry > 0) || !(stop > 0) || !(risk > 0) || !(step > 0)) { out.warn.push("enter the entry, stop and risk"); return out; }
+    const dist = Math.abs(entry - stop);
+    if (!(dist > 0)) { out.warn.push("the stop equals the entry"); return out; }
+    if (riskCur === "INR" && !(rate > 0)) { out.warn.push("no INR rate yet: set the risk in USDT"); return out; }
+    const dp = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+    const fl = (q) => +(Math.floor(q / step + 1e-9) * step).toFixed(dp), ce = (q) => +(Math.ceil(q / step - 1e-9) * step).toFixed(dp);
+    const riskUsdt = riskCur === "INR" ? risk / rate : risk;
+    const qty = fl(riskUsdt / dist);
+    const need = Math.max(minQty || 0, minNotional ? ce(minNotional / entry) : 0, rate > 0 && minInr ? ce(minInr / rate / entry) : 0);
+    const side = stop < entry ? "long" : "short", sgn = side === "long" ? 1 : -1;
+    Object.assign(out, { ok: qty > 0 && qty >= need, side, dist, dp, qty, minQty: +need.toFixed(dp),
+      notional: qty * entry, notionalInr: rate > 0 ? qty * entry * rate : null, riskUsdt: qty * dist, riskInr: rate > 0 ? qty * dist * rate : null,
+      minRiskUsdt: need * dist, minRiskInr: rate > 0 ? need * dist * rate : null,
+      targets: [1, 2, 3].map((r) => entry + sgn * r * dist) });
+    if (qty < need) out.warn.push(`below CoinDCX's minimum: the smallest order is ${need.toFixed(dp)}`);
+    return out;
+  },
+
   atr(bars, n = 14) {
     if (!bars || bars.length < n + 1) return null;
     const xs = bars.slice(-(n + 1));

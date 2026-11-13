@@ -35,6 +35,8 @@ import re
 import sys
 import threading
 import time
+import urllib.parse
+import urllib.request
 from datetime import date, datetime, timedelta, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -98,6 +100,28 @@ STATIC = Path(__file__).resolve().parent / "static"
 REVIEW_DIR = observer.OBSERVER_DIR.parent / "reviews"
 WINDOWS = {Timeframe.M1: timedelta(hours=4), Timeframe.M3: timedelta(hours=8), Timeframe.M5: timedelta(hours=12), Timeframe.M15: timedelta(days=2),
            Timeframe.H1: timedelta(days=7), Timeframe.H4: timedelta(days=30)}
+_RULES: dict = {}
+
+
+def instrument_rules(pair: str, wallet: str) -> dict:
+    """CoinDCX's public futures instrument data (quantity_increment, min_quantity, min_notional, price_increment)."""
+    key = (pair, wallet)
+    hit = _RULES.get(key)
+    if hit and time.time() - hit[0] < 6 * 3600:
+        return hit[1]
+    url = ("https://api.coindcx.com/exchange/v1/derivatives/futures/data/instrument?"
+           + urllib.parse.urlencode({"pair": pair, "margin_currency_short_name": wallet}))
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=8) as r:
+            i = (json.loads(r.read().decode("utf-8")) or {}).get("instrument") or {}
+        out = {k: i.get(k) for k in ("quantity_increment", "min_quantity", "max_quantity", "min_notional", "price_increment")}
+    except Exception as e:  # noqa: BLE001 - the calculator then says the rules are unknown
+        return {"error": type(e).__name__}
+    _RULES[key] = (time.time(), out)
+    return out
+
+
 _BOT = {"name": None, "at": 0.0}
 
 
@@ -570,6 +594,12 @@ class Handler(BaseHTTPRequestHandler):
             with ACCOUNT_LOCK:
                 cache = ACCOUNTS.get(m.pair) or ACCOUNTS.setdefault(m.pair, account_live.AccountCache(m.pair))
             return self._json(cache.get())
+        if url.path == "/api/instrument":
+            # the position-size calculator's order rules (doc 73 step 4): CoinDCX's public instrument data per wallet
+            # (quantity step, minimums), cached 6 h, plus the 612 INR minimum CoinDCX enforced on 07-11-2026
+            m = self._alert_market()
+            return self._json({"pair": m.pair, "min_order_inr": 612,
+                               "wallets": {w: instrument_rules(m.pair, w) for w in ("INR", "USDT")}})
         if url.path == "/api/deck":
             # the trade deck's position card (doc 73 step 2): this market's active trail and the Telegram bot's username
             # for the one-tap links into the PIN flows (never the token). Read-only.

@@ -243,6 +243,17 @@
     color: var(--text); text-decoration: none; font-size: 14px; cursor: pointer; background: none; border-left: 0; border-right: 0; border-bottom: 0; width: 100%; font-family: inherit; }
   .msrow.cur { background: #16213a; border-radius: 8px; } .msrow small { color: var(--muted); }
   .msrow .up { color: var(--green); } .msrow .down { color: var(--red); } .msrow .flat { color: var(--muted); }
+  .szform { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: end; padding: 4px 2px 8px; }
+  .szform label { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
+  .szform input { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; font: inherit; font-size: 16px; }
+  .szform .seg { align-self: end; } .szform .seg button { padding: 9px 14px; }
+  .szfill { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+  .szfill button, .alpick { background: #16213a; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+  .alpick { display: flex; justify-content: space-between; width: 100%; margin: 5px 0; padding: 11px 12px; } .alpick small { color: var(--muted); }
+  .szout { display: grid; gap: 6px; padding: 8px 4px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  .szout .q { font-size: 22px; font-weight: 800; } .szout .q small { font-size: 13px; font-weight: 600; color: var(--muted); }
+  .szout .long { color: var(--green); } .szout .short { color: var(--red); } .szout .warn { color: var(--amber); font-weight: 600; }
+  .szout table { width: 100%; font-size: 13px; border-collapse: collapse; } .szout td { padding: 4px 2px; } .szout td.r { text-align: right; }
   .msinfo { font-size: 12px; color: var(--muted); padding: 8px 6px; border-top: 1px solid var(--line); white-space: pre-wrap; }
   .mtfrow .age { display: inline; margin-left: 6px; color: var(--muted); font-size: 11px; }
   /* Stage A bias (bias.js) */
@@ -787,6 +798,7 @@
       <button id="replayHere" disabled><span class="lbl">Replay from here</span><span class="ph">↺ Replay</span></button>
       <button id="logHere" disabled title="Open the journal's Log a completed trade form, prefilled with this candle's time and close (you add the real fills and fees)"><span class="lbl">Log a trade here ↗</span><span class="ph">📝 Log</span></button>
       <button id="alertArm" type="button" title="Then tap the chart: a price level, or a zone box, to be alerted when price gets there">＋ Alert here</button>
+      <button id="sizeBtn" type="button" title="Position size: your risk and stop give the quantity (CoinDCX lot rules)">📏 Size</button>
       <button id="toLive"><span class="lbl">Return to Live</span><span class="ph">● Live</span></button>
       <span class="feedinfo" id="pickmsg"></span>
     </div>
@@ -958,6 +970,18 @@
   <div class="mshead">Markets <button type="button" data-close>✕</button></div><div id="mktlist"><small class="mute">reading…</small></div></div></div>
 <div class="msheet" id="clocksheet" hidden><div class="msbg" data-close></div><div class="mspanel" role="dialog" aria-label="Sessions and key times">
   <div class="mshead">Sessions &amp; key times <button type="button" data-close>✕</button></div><div id="clocklist"></div></div></div>
+<div class="msheet" id="alertsheet" hidden><div class="msbg" data-close></div><div class="mspanel" role="dialog" aria-label="Add an alert">
+  <div class="mshead">＋ Alert at <button type="button" data-close>✕</button></div><div id="alertpicks"></div></div></div>
+<div class="msheet" id="sizesheet" hidden><div class="msbg" data-close></div><div class="mspanel" role="dialog" aria-label="Position size">
+  <div class="mshead">📏 Position size <button type="button" data-close>✕</button></div>
+  <div class="szform">
+    <label>Entry<input id="sz-entry" inputmode="decimal"></label>
+    <label>Stop<input id="sz-stop" inputmode="decimal" placeholder="price"></label>
+    <div class="szfill" id="sz-fill"></div>
+    <label>Risk<input id="sz-risk" inputmode="decimal"></label>
+    <span class="seg" id="sz-cur"><button type="button" data-cur="INR">₹</button><button type="button" data-cur="USDT">USDT</button></span>
+  </div>
+  <div id="sz-out"></div></div></div>
 <div class="msheet" id="menusheet" hidden><div class="msbg" data-close></div><div class="mspanel" role="dialog" aria-label="Menu">
   <div class="mshead">Menu <button type="button" data-close>✕</button></div><div id="menulist"></div></div></div>
 </body>

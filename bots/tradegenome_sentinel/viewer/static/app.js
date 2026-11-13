@@ -365,6 +365,94 @@ function positionCard(p) {
     `<div class="p3">${dist(stop, "SL")}${dist(tgt, "TP")}</div>${trail}${acts}</div>`;
 }
 
+// ---- Quick tools (doc 73 step 4): "+ Alert here" presets and the position-size calculator. The alert presets post the
+// same /api/alerts/add as the alert drawer; the calculator only computes (nothing is ordered from this page).
+const SZ_KEY = "sentinel.sizer";
+S.sz = (() => { try { return { risk: 500, cur: "INR", ...JSON.parse(localStorage.getItem(SZ_KEY)) }; } catch { return { risk: 500, cur: "INR" }; } })();
+S.rules = null;
+
+function deckNear() {
+  const ref = S.ref, lv = S.day ? deckLevels() : [];
+  return { ref, up: lv.filter((l) => l.price > ref).sort((a, b) => a.price - b.price)[0], dn: lv.filter((l) => l.price < ref).sort((a, b) => b.price - a.price)[0] };
+}
+
+function openAlertSheet() {
+  if (S.al.arm) { alertArm(false); return; }
+  const { ref, up, dn } = deckNear(), atr = S.atr15 ? +S.atr15 : null, n = (v) => (+v).toFixed(DP);
+  const pick = (lvl, label, sub) => lvl == null ? "" : `<button type="button" class="alpick" data-alv="${n(lvl)}"><span>${label} <b>${n(lvl)}</b></span><small>${sub}</small></button>`;
+  $("alertpicks").innerHTML = ref == null ? '<small class="mute">no price yet</small>' :
+    pick(atr ? ref + atr / 2 : null, "▲ Price +½ ATR", `${n(atr / 2)} above ${n(ref)}`) + pick(atr ? ref - atr / 2 : null, "▼ Price −½ ATR", `${n(atr / 2)} below`) +
+    (up ? pick(up.price, `▲ ${esc(up.name)}`, `+${n(up.price - ref)}`) : "") + (dn ? pick(dn.price, `▼ ${esc(dn.name)}`, `−${n(ref - dn.price)}`) : "") +
+    (S.pick ? pick(+S.pick.h, "Selected candle high", S.tf) + pick(+S.pick.l, "Selected candle low", S.tf) : "") +
+    '<button type="button" class="alpick" data-alarm="1"><span>✎ Tap a price or zone on the chart…</span><small>as before</small></button>';
+  sheet("alertsheet", true);
+}
+
+async function loadRules() {
+  if (S.rules) return S.rules;
+  try { S.rules = await (await fetch("/api/instrument")).json(); } catch { S.rules = null; }
+  return S.rules;
+}
+
+function openSize() {
+  const { ref } = deckNear();
+  const pos = S.posNow;
+  $("sz-entry").value = ref != null ? (+ref).toFixed(DP) : "";
+  $("sz-stop").value = pos && pos.stop != null ? (+pos.stop).toFixed(DP) : "";
+  $("sz-risk").value = S.sz.risk;
+  sheet("sizesheet", true);
+  loadRules().then(renderSize);
+  renderSize();
+}
+
+function renderSize() {
+  if ($("sizesheet").hidden) return;
+  const n = (v) => (+v).toFixed(DP), { up, dn } = deckNear();
+  document.querySelectorAll("#sz-cur [data-cur]").forEach((b) => b.classList.toggle("on", b.dataset.cur === S.sz.cur));
+  const fills = [dn && ["▼ " + dn.name, dn.price], up && ["▲ " + up.name, up.price],
+    S.pick && ["candle low", +S.pick.l], S.pick && ["candle high", +S.pick.h]].filter(Boolean);
+  $("sz-fill").innerHTML = fills.map(([l, v]) => `<button type="button" data-szstop="${n(v)}">${esc(l)} ${n(v)}</button>`).join("");
+  const wallet = (S.posNow && S.posNow.wallet) || S.sz.wallet || "INR";
+  const r = S.rules && S.rules.wallets ? S.rules.wallets[wallet] || {} : {};
+  const rate = S.pf && S.pf.rate ? +S.pf.rate : null, atr = S.atr15 ? +S.atr15 : null;
+  if (!S.rules || r.error || !r.quantity_increment) { $("sz-out").innerHTML = `<div class="szout"><span class="warn">${S.rules ? "CoinDCX's lot rules could not be read" : "reading CoinDCX's lot rules…"}</span></div>`; return; }
+  const z = TV.size({ entry: +$("sz-entry").value, stop: +$("sz-stop").value, risk: +$("sz-risk").value, riskCur: S.sz.cur, rate,
+    step: +r.quantity_increment, minQty: +r.min_quantity, minNotional: +r.min_notional, minInr: S.rules.min_order_inr });
+  if (!z.dist) { $("sz-out").innerHTML = `<div class="szout"><span class="warn">${esc(z.warn.join(" · "))}</span></div>`; return; }
+  const inrS = (v) => (v == null ? "" : ` · ₹${Math.round(v).toLocaleString("en-IN")}`);
+  $("sz-out").innerHTML = `<div class="szout"><div class="q"><span class="${z.side}">${z.side === "long" ? "▲ LONG" : "▼ SHORT"}</span> ${z.qty.toFixed(z.dp)} <small>${esc(wallet)} wallet</small></div>` +
+    (z.warn.length ? `<span class="warn">${esc(z.warn.join(" · "))}${z.minRiskInr != null ? ` (risks ₹${Math.round(z.minRiskInr).toLocaleString("en-IN")})` : ` (risks ${z.minRiskUsdt.toFixed(2)} USDT)`}</span>` : "") +
+    `<table><tr><td>Risk at this size</td><td class="r">${z.riskUsdt.toFixed(2)} USDT${inrS(z.riskInr)}</td></tr>` +
+    `<tr><td>Stop distance</td><td class="r">${n(z.dist)}${atr ? ` · ${(z.dist / atr).toFixed(1)} ATR` : ""}</td></tr>` +
+    `<tr><td>Order value</td><td class="r">${z.notional.toFixed(2)} USDT${inrS(z.notionalInr)}</td></tr>` +
+    `<tr><td>1R · 2R · 3R</td><td class="r">${z.targets.map(n).join(" · ")}</td></tr></table>` +
+    `<small class="mute">Step ${r.quantity_increment} · min ${z.minQty.toFixed(z.dp)} (CoinDCX: min qty, ${r.min_notional} USDT, ₹${S.rules.min_order_inr}). ` +
+    `${rate ? `₹${rate} / USDT. ` : ""}Before fees and funding. Nothing is ordered from here.</small></div>`;
+}
+
+function initTools() {
+  $("alertpicks").onclick = (e) => {
+    const b = e.target.closest("[data-alv], [data-alarm]");
+    if (!b) return;
+    sheet(null, false);
+    if (b.dataset.alarm) { alertArm(true); return; }
+    alertPost("/api/alerts/add", { kind: "price", level: b.dataset.alv, repeat: false, last: tkLastPrice() });
+  };
+  $("sizeBtn").onclick = openSize;
+  ["sz-entry", "sz-stop", "sz-risk"].forEach((id) => ($(id).oninput = () => {
+    if (id === "sz-risk") { S.sz.risk = +$(id).value; try { localStorage.setItem(SZ_KEY, JSON.stringify(S.sz)); } catch { /* per-viewer */ } }
+    renderSize();
+  }));
+  $("sz-fill").onclick = (e) => { const b = e.target.closest("[data-szstop]"); if (b) { $("sz-stop").value = b.dataset.szstop; renderSize(); } };
+  $("sz-cur").onclick = (e) => {
+    const b = e.target.closest("[data-cur]");
+    if (!b) return;
+    S.sz.cur = b.dataset.cur;
+    try { localStorage.setItem(SZ_KEY, JSON.stringify(S.sz)); } catch { /* per-viewer */ }
+    renderSize();
+  };
+}
+
 // ---- Trade deck (doc 73 steps 0–1): under the chart, only what the header and the ribbon do not already show — the
 // Stage A verdict in one line (entry / stop / target / R on ENTER), the nearest level above and below price with the
 // distance in points and ATR(15M), and a news countdown inside two hours. Display only; tapping a level selects it.
@@ -3889,7 +3977,7 @@ function renderAlertTrades(force) {
 
 function initAlerts() {
   const b = $("alertArm");
-  if (b) b.onclick = () => alertArm(!S.al.arm);
+  if (b) b.onclick = openAlertSheet;  // presets first; "tap the chart" is one of them (doc 73 step 4)
   const wrap = $("chartwrap");
   if (wrap) wrap.addEventListener("contextmenu", alertMenu);
   const ban = $("alertbanner");
@@ -4976,6 +5064,7 @@ async function init() {
   $("modeReplay").onclick = () => { if (S.mode === "live") loadDay(Replay.dayOf(S.asOf - 1), S.asOf); };
   $("modeLive").onclick = enterLive;
   initCommandBar();
+  initTools();
   loadDeckInfo(); setInterval(() => { if (S.mode === "live") loadDeckInfo(); }, 30000);
   $("deck").onclick = (e) => {
     if (e.target.closest("[data-deck=unpick]")) { clearPick(); return; }
