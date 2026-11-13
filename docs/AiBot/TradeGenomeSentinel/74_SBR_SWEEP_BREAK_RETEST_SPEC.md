@@ -1,6 +1,12 @@
 # 74 · SBR — Sweep · Break · Retest (with the trend) · spec
 
-Status: **specced, 13 Nov 2026** (Phase 1 of the plan the owner approved on 13 Nov). Owner accepted every §7 answer
+Status: **parked, research only (13 Nov 2026).** After the gold backtest (no edge: sbr-0.1 37 trades, 4 wins, −37.0 R;
+sbr-0.2 5 trades, 0 wins) the owner removed SBR from every view and from alerts (`SBR_ON = false` in app.js,
+`SETUP_ALERTS = False` in alerts/__main__.py, tracker-* services stopped and no longer installed). The Trading view stays,
+for a strategy chosen later. Research: `research_sbr_2026-11-13` on `exp/sbr`, listed under Experiments on the home page
+(the T40 live copy holds it as the sparse worktree `~/sentinel/tg-sbr`; after a push to exp/sbr run `git -C ~/sentinel/tg-sbr pull`).
+
+Earlier status: specced, 13 Nov 2026 (Phase 1 of the plan the owner approved on 13 Nov). Owner accepted every §7 answer
 on 13 Nov; Q9 was then corrected to the project's seal rule (see Q9).
 - **Former name:** "Stage A". The owner renamed it: "use SBR".
 - **Former versions:** `stagea-0.1` and `stagea-0.2`, now **`sbr-0.1`** and **`sbr-0.2`**, with the rules unchanged.
