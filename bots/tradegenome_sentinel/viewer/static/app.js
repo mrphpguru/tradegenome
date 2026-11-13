@@ -318,8 +318,60 @@ function render() {
   renderCandidates(cv);
   renderP6();
   renderTrade();
+  renderDeck();
   renderJournal();
   scheduleSessions();
+}
+
+// ---- Trade deck (doc 73 steps 0–1): under the chart, only what the header and the ribbon do not already show — the
+// Stage A verdict in one line (entry / stop / target / R on ENTER), the nearest level above and below price with the
+// distance in points and ATR(15M), and a news countdown inside two hours. Display only; tapping a level selects it.
+function deckLevels() {
+  const out = [];
+  for (const f of S.day.facts) {
+    if (isZone(f) || f.price == null || stateAt(f, S.asOf) !== "active") continue;
+    out.push({ price: +f.price, name: MT ? MTF.factTag(f) : f.kind, id: f.id });
+  }
+  const r = Sessions.asianRanges(S.day.bars["15M"] || [], S.asOf - 86400, S.asOf).filter((x) => x.high !== null).pop();
+  if (r) {
+    const tag = r.state === "forming" ? "Asia H (forming)" : "Asia H";
+    out.push({ price: +r.high, name: tag, id: null }, { price: +r.low, name: tag.replace("H", "L"), id: null });
+  }
+  return out;
+}
+
+function renderDeck() {
+  const el = $("deck");
+  if (!el) return;
+  const ref = S.ref, atr = S.atr15 ? +S.atr15 : null;
+  if (!S.day || ref == null) { el.hidden = true; return; }
+  el.hidden = false;
+  const lv = deckLevels();
+  const up = lv.filter((l) => l.price > ref).sort((a, b) => a.price - b.price)[0];
+  const dn = lv.filter((l) => l.price < ref).sort((a, b) => b.price - a.price)[0];
+  const row = (l, dir) => {
+    if (!l) return `<div class="lv"><span class="ar ${dir}">${dir === "up" ? "▲" : "▼"}</span><span class="nm">no active level ${dir === "up" ? "above" : "below"}</span></div>`;
+    const d = l.price - ref;
+    return `<div class="lv${l.id && l.id === S.sel ? " sel" : ""}"${l.id ? ` data-fid="${esc(l.id)}"` : ""} title="${esc(`${l.name} ${l.price.toFixed(DP)} · ${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(DP)} from ${ref.toFixed(DP)}`)}">` +
+      `<span class="ar ${dir}">${dir === "up" ? "▲" : "▼"}</span><b>${l.price.toFixed(DP)}</b><span class="nm">${esc(l.name)}</span>` +
+      `<span class="ds">${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(DP)}${atr ? ` · ${(Math.abs(d) / atr).toFixed(1)} ATR` : ""}</span></div>`;
+  };
+  const dec = S.tvDec;
+  let sa = '<div class="sa NONE"><b>Stage A</b><small>not loaded for this day</small></div>', setup = "";
+  if (dec) {
+    const head = dec.state === "ENTER" ? (dec.side === "long" ? "▲ ENTER LONG" : "▼ ENTER SHORT") : dec.state === "WAIT" ? "WAIT" : "No setup";
+    const sub = dec.state === "ENTER" ? `${dec.tf} · every step passes` : dec.state === "WAIT" ? dec.title.replace(/^Wait for /, "") : dec.note.replace(/^No Stage A entry zone: /, "");
+    sa = `<div class="sa ${dec.state}" title="${esc(`${dec.title}\n${dec.note}`)}"><b>${head}</b><small>${esc(sub)}</small></div>`;
+    if (dec.state === "ENTER" && S.tvSetup) {
+      const [, , side, entry, stop, risk] = S.tvSetup.it.entry, tg = TV.target(side, entry, liqLevels());
+      const r = tg ? Math.abs(+tg.price - +entry) / +risk : null;
+      setup = `<div class="setup"><span><small>Entry</small>${(+entry).toFixed(DP)}</span><span><small>Stop</small>${(+stop).toFixed(DP)}</span>` +
+        `<span><small>Target</small>${tg ? (+tg.price).toFixed(DP) : "—"}</span><span><small>R</small>${r ? r.toFixed(1) : "—"}</span></div>`;
+    }
+  }
+  const n = CLK.news, left = n && n.scheduled_ms ? n.scheduled_ms / 1000 - S.asOf : null;
+  const news = left != null && left > 0 && left <= 7200 ? `<span class="nw" title="${esc(n.name)}">📅 ${esc(n.name.length > 18 ? n.name.slice(0, 17) + "…" : n.name)} ${Sessions.dur(left)}</span>` : "";
+  el.innerHTML = `<div class="dk1">${sa}${news}</div>${setup}${row(up, "up")}${row(dn, "dn")}`;
 }
 
 // ---- Multi-timeframe regime panel (mtf.js): the regime rows known at the replay time, grouped by role. Timeframes
@@ -2138,11 +2190,13 @@ function renderTrade() {
   if (S.view !== "trading") tvState();  // the card is the same in both views
   const tf = S.exec ? S.exec.entry : "—", n2 = (v) => (+v).toFixed(DP), hm = (ms) => fmt(ms / 1000).slice(11, 16);
   const p = ezPayload();
+  S.tvDec = null;
   if (!S.exec || !p || p.status !== "ready") {
     el.innerHTML = `<div class="tvcard NONE"><div class="t">Decision unavailable</div><small>${p && p.status === "sealed" ? esc(p.reason) : "FVG / OB zones not loaded for this day yet."}</small></div>`;
     return;
   }
   const d = TV.decision({ setup: S.tvSetup, fresh: S.tvFresh, zones: S.tvZones.map((x) => x.z), why: S.tvWhy, tf });
+  S.tvDec = { ...d, tf };  // the trade deck's one-line verdict (doc 73)
   let body = "";
   if (S.tvSetup) {
     const [, , side, entry, stop, risk] = S.tvSetup.it.entry, tg = TV.target(side, entry, liqLevels());
@@ -4854,6 +4908,9 @@ async function init() {
   $("modeReplay").onclick = () => { if (S.mode === "live") loadDay(Replay.dayOf(S.asOf - 1), S.asOf); };
   $("modeLive").onclick = enterLive;
   initCommandBar();
+  $("deck").onclick = (e) => { const r = e.target.closest("[data-fid]"); if (r) { S.sel = S.sel === r.dataset.fid ? null : r.dataset.fid; render(); } };
+  const deckNews = () => fetch("/api/news/next").then((r) => r.json()).then((d) => { CLK.news = d && d.event; CLK.newsAt = performance.now(); }).catch(() => {});
+  deckNews(); setInterval(deckNews, 300000);
   $("toLive").onclick = enterLive;
   $("replayHere").onclick = replayFromHere;
   chart.subscribeClick((p) => { if (!alertClick(p)) selectCandle(p); });

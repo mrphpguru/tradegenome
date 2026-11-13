@@ -470,10 +470,27 @@
   .chartfoot { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; }
   body.live .chartfoot .ctl { display: none; }
   .chartfoot .pickbar { margin-top: 6px; }
-  .footrow { display: flex; align-items: center; gap: 10px; margin-top: 6px; font-size: 12px; color: var(--muted); }
-  .footrow .today { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .footrow .today button { background: none; border: 0; padding: 0; color: #60a5fa; cursor: pointer; font: inherit; text-decoration: underline; }
-  .footrow .today b.up { color: var(--green); } .footrow .today b.down { color: var(--red); }
+  /* the day line now opens the 📒 drawer (doc 73 step 0: the header badge already carries its summary) */
+  .daytoday { padding: 6px 10px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); }
+  .daytoday button { background: none; border: 0; padding: 0; color: #60a5fa; cursor: pointer; font: inherit; text-decoration: underline; }
+  .daytoday b.up { color: var(--green); } .daytoday b.down { color: var(--red); }
+  .legend.inset .legendpop { position: static; width: auto; max-height: none; box-shadow: none; margin-top: 6px; }
+  .pickbar:has(#replayHere:disabled) #pick { display: none; }
+  /* trade deck (doc 73): what nothing in the header shows — the Stage A verdict, the nearest levels, news soon */
+  .deck { display: grid; gap: 4px; padding: 6px 2px 2px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .deck[hidden] { display: none; }
+  .deck .dk1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .deck .sa { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 4px 8px; border-radius: 6px; background: var(--panel2); border: 1px solid var(--line); }
+  .deck .sa b { margin-right: 6px; } .deck .sa.ENTER { border-color: var(--amber); background: #2a2210; } .deck .sa.ENTER b { color: var(--amber); }
+  .deck .sa.WAIT b { color: #60a5fa; } .deck .sa.NONE b { color: var(--muted); }
+  .deck .sa small { color: var(--muted); }
+  .deck .nw { flex: none; padding: 4px 8px; border-radius: 6px; background: #2a1d10; color: var(--orange); font-weight: 600; }
+  .deck .lv { display: grid; grid-template-columns: 18px 82px 1fr auto; gap: 6px; align-items: baseline; padding: 5px 8px; border-radius: 6px; background: var(--panel2); cursor: pointer; border: 1px solid transparent; }
+  .deck .lv:hover, .deck .lv.sel { border-color: var(--blue); }
+  .deck .lv .ar.up { color: var(--orange); } .deck .lv .ar.dn { color: var(--teal); }
+  .deck .lv .nm { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .deck .lv .ds { color: #c9d6e8; }
+  .deck .setup { display: grid; grid-template-columns: repeat(4, auto); gap: 2px 12px; padding: 4px 8px; font-size: 12px; color: #c9d6e8; }
+  .deck .setup small { color: var(--muted); display: block; }
   .legend { position: relative; flex: none; }
   .legend summary { list-style: none; cursor: pointer; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel2); }
   .legend summary::-webkit-details-marker { display: none; }
@@ -664,6 +681,7 @@
 </aside>
 <aside class="drawer" id="drawer-journal" aria-label="Your trades" hidden>
   <div class="drawhead"><b>📒 Your trades</b><button type="button" class="drawclose" title="Close (Esc)">✕</button></div>
+    <div class="daytoday" id="todaystrip"></div>
     <div class="panel dpanel" id="acctpanel">
       <h2>CoinDCX · your account</h2>
       <div id="acctout"></div>
@@ -704,36 +722,8 @@
             <div class="note">Analytical time windows (<span id="sessver"></span>), not CoinDCX trading hours. Kill zones are a
               methodology convention, not a claim of higher volatility or probability. Context only — never a signal.</div>
           </div>
-        </div>
-      </span>
-    </div>
-    <button type="button" class="biasribbon" id="biasribbon" hidden title="Multi-timeframe bias (doc 72): tap for the full Market context panel"></button>
-    <div id="chartwrap"><canvas id="sessbg"></canvas><canvas id="zonebg"></canvas><div id="chart"></div><canvas id="sessfg"></canvas><canvas id="drawfg"></canvas><div id="tvtip" hidden></div><div id="alertbanner" hidden></div>
-      <div id="drawbar" role="toolbar" aria-label="Drawing tools" hidden></div>
-      <div id="drawsel" role="toolbar" aria-label="Selected drawing" hidden><button type="button" data-dsel="del" title="Delete this drawing (Delete key)">🗑 Delete</button></div>
-      <div id="chartnav" role="toolbar" aria-label="Chart navigation" hidden><button id="navout" type="button" aria-label="Zoom out" title="Zoom out: show a wider time range">−</button><button id="navin" type="button" aria-label="Zoom in" title="Zoom in: show a narrower time range">+</button><button id="navreset" type="button" aria-label="Reset chart view" title="Reset the chart view: fit the drawn candles, as when the day opens">⟳</button></div>
-      <button id="navlatest" type="button" aria-label="Scroll to the most recent bar" title="Scroll to the most recent drawn bar (never past the replay time)" hidden>≫</button></div>
-    <div class="chartfoot">
-    <div class="ctl">
-      <button id="back" title="Back one 3M bar"><span class="lbl">◀ 3M</span><span class="ph">‹</span></button>
-      <button id="play">▶<span class="lbl"> Play</span></button>
-      <button id="fwd" title="Forward one 3M bar"><span class="lbl">3M ▶</span><span class="ph">›</span></button>
-      <button id="cback" title="Back to the previous candle close of the selected timeframe"><span class="lbl">◀ candle</span><span class="ph">⏮</span></button>
-      <button id="cfwd" title="Forward to the next candle close of the selected timeframe (continues into the next day)"><span class="lbl">candle ▶</span><span class="ph">⏭</span></button>
-      <select id="speed" title="Play speed (3M steps per tick)"><option value="1">1×</option><option value="4">4×</option><option value="16">16×</option></select>
-      <input type="range" id="slider" min="0" max="480" value="480">
-    </div>
-    <div class="pickbar">
-      <span class="feedinfo" id="pick">Click a candle on the chart to select it.</span>
-      <button id="replayHere" disabled><span class="lbl">Replay from here</span><span class="ph">↺ Replay</span></button>
-      <button id="logHere" disabled title="Open the journal's Log a completed trade form, prefilled with this candle's time and close (you add the real fills and fees)"><span class="lbl">Log a trade here ↗</span><span class="ph">📝 Log</span></button>
-      <button id="alertArm" type="button" title="Then click the chart: a price level, or a zone box, to be alerted when price gets there">🔔 Alert</button>
-      <button id="toLive"><span class="lbl">Return to Live</span><span class="ph">● Live</span></button>
-      <span class="feedinfo" id="pickmsg"></span>
-    </div>
-    <div class="footrow">
-      <span class="today" id="todaystrip"></span>
-      <details class="legend"><summary title="What the boxes, lines and markers mean">ⓘ Legend</summary><div class="legendpop">
+          <div class="mtfgroup">Legend</div>
+<details class="legend inset"><summary title="What the boxes, lines and markers mean">ⓘ Legend</summary><div class="legendpop">
     <div class="note tv-only">Trading view: boxes = Stage A entry zones, drawn from the candle that made them (▾ = became
       valid); lines = liquidity near price; <b>Setup ▲ / ▼</b> = every Stage A step passes on that candle, with entry, stop and
       first target lines. Only bars closed and facts confirmed at or before the clock are drawn. Hover anything for what it
@@ -751,6 +741,33 @@
       HD hold; ★ actionable (a SETUP hypothesis, not a trade) · ✕ invalidated · ⌛ expired · ? unevaluable. White = the
       selected candidate, whose recorded levels are drawn as lines.</div>
       </div></details>
+        </div>
+      </span>
+    </div>
+    <button type="button" class="biasribbon" id="biasribbon" hidden title="Multi-timeframe bias (doc 72): tap for the full Market context panel"></button>
+    <div id="chartwrap"><canvas id="sessbg"></canvas><canvas id="zonebg"></canvas><div id="chart"></div><canvas id="sessfg"></canvas><canvas id="drawfg"></canvas><div id="tvtip" hidden></div><div id="alertbanner" hidden></div>
+      <div id="drawbar" role="toolbar" aria-label="Drawing tools" hidden></div>
+      <div id="drawsel" role="toolbar" aria-label="Selected drawing" hidden><button type="button" data-dsel="del" title="Delete this drawing (Delete key)">🗑 Delete</button></div>
+      <div id="chartnav" role="toolbar" aria-label="Chart navigation" hidden><button id="navout" type="button" aria-label="Zoom out" title="Zoom out: show a wider time range">−</button><button id="navin" type="button" aria-label="Zoom in" title="Zoom in: show a narrower time range">+</button><button id="navreset" type="button" aria-label="Reset chart view" title="Reset the chart view: fit the drawn candles, as when the day opens">⟳</button></div>
+      <button id="navlatest" type="button" aria-label="Scroll to the most recent bar" title="Scroll to the most recent drawn bar (never past the replay time)" hidden>≫</button></div>
+    <div class="chartfoot">
+    <div class="deck" id="deck" hidden></div>
+    <div class="ctl">
+      <button id="back" title="Back one 3M bar"><span class="lbl">◀ 3M</span><span class="ph">‹</span></button>
+      <button id="play">▶<span class="lbl"> Play</span></button>
+      <button id="fwd" title="Forward one 3M bar"><span class="lbl">3M ▶</span><span class="ph">›</span></button>
+      <button id="cback" title="Back to the previous candle close of the selected timeframe"><span class="lbl">◀ candle</span><span class="ph">⏮</span></button>
+      <button id="cfwd" title="Forward to the next candle close of the selected timeframe (continues into the next day)"><span class="lbl">candle ▶</span><span class="ph">⏭</span></button>
+      <select id="speed" title="Play speed (3M steps per tick)"><option value="1">1×</option><option value="4">4×</option><option value="16">16×</option></select>
+      <input type="range" id="slider" min="0" max="480" value="480">
+    </div>
+    <div class="pickbar">
+      <span class="feedinfo" id="pick">Click a candle on the chart to select it.</span>
+      <button id="replayHere" disabled><span class="lbl">Replay from here</span><span class="ph">↺ Replay</span></button>
+      <button id="logHere" disabled title="Open the journal's Log a completed trade form, prefilled with this candle's time and close (you add the real fills and fees)"><span class="lbl">Log a trade here ↗</span><span class="ph">📝 Log</span></button>
+      <button id="alertArm" type="button" title="Then click the chart: a price level, or a zone box, to be alerted when price gets there">🔔 Alert</button>
+      <button id="toLive"><span class="lbl">Return to Live</span><span class="ph">● Live</span></button>
+      <span class="feedinfo" id="pickmsg"></span>
     </div>
     </div>
   </section>
