@@ -27,7 +27,7 @@ from bots.tradegenome_sentinel import definition
 from bots.tradegenome_sentinel.data.aggregate import MINUTE, Aggregated, aggregate
 from bots.tradegenome_sentinel.data.bars import AGGREGATED, Bar, Timeframe, bucket_open
 from bots.tradegenome_sentinel.data.session_series import HISTORY_START, SessionSeries, build
-from bots.tradegenome_sentinel.data.sessions import closed
+from bots.tradegenome_sentinel.data.sessions import WEEKEND, bar_closed, closed
 from bots.tradegenome_sentinel.instrument import pipeline
 from bots.tradegenome_sentinel.instrument import profile as ip
 from bots.tradegenome_sentinel.facts.regime import REGIME_TFS, regime
@@ -41,11 +41,13 @@ from bots.tradegenome_sentinel.facts import entry_zones as ez
 UTC = timezone.utc
 LIVE_DEFINITION = definition.LQ05
 LIVE_SPAN = timedelta(days=1)  # open-market time a Live view covers, ending at the newest completed minute
-# Chart candle modes (display only; facts, regime, zones and alerts always use market-hours bars):
-#   market — session bars, closed windows (weekend, daily break, listed closed days) left out, like TradingView OANDA
-#   all    — every CoinDCX candle, 24/7, weekends included (the owner's "include Sat and Sun" option, 16 Nov 2026)
-HOURS_MARKET, HOURS_ALL = "market", "all"
-HOURS = (HOURS_MARKET, HOURS_ALL)
+# Chart candle modes (display only; facts, regime, zones and alerts always use market-hours bars). Owner rule, 16 Nov
+# 2026: OANDA style is the default; the CoinDCX weekend is an option.
+#   market  — session bars: the weekend, the daily break and listed closed days left out, like TradingView OANDA
+#   weekend — market hours plus the Saturday / Sunday candles CoinDCX trades; the daily break and holidays stay out
+#   all     — every CoinDCX candle, 24/7: the weekend, holidays and the daily break too (matches CoinDCX exactly)
+HOURS_MARKET, HOURS_WEEKEND, HOURS_ALL = "market", "weekend", "all"
+HOURS = (HOURS_MARKET, HOURS_WEEKEND, HOURS_ALL)
 OLDER_MAX = 1000  # candles per scroll-back request
 _QUARTER = timedelta(minutes=15)
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
@@ -72,14 +74,20 @@ def market_start(end: datetime, span: timedelta) -> datetime:
     return t
 
 
-def all_hours_rows(m1: dict[datetime, Bar], tf: Timeframe, ws: datetime, end: datetime) -> list[dict]:
-    """Every complete `tf` bucket of the stored minutes in [ws, end), closed windows included (HOURS_ALL). A bucket
-    with a missing minute is left out, as for session bars; nothing is filled."""
+def weekend_shown(opened_at: datetime, tf: Timeframe) -> bool:
+    """A `tf` bucket drawn in HOURS_WEEKEND: any session bucket, plus a bucket lying in the weekend. A bucket wholly
+    inside the daily break or a listed closed day stays out, as in market hours."""
+    return bar_closed(opened_at, tf) in (None, WEEKEND)
+
+
+def extra_rows(m1: dict[datetime, Bar], tf: Timeframe, ws: datetime, end: datetime, hours: str) -> list[dict]:
+    """The complete `tf` buckets of the stored minutes in [ws, end) shown in HOURS_WEEKEND (session + weekend) or
+    HOURS_ALL (every bucket). A bucket with a missing minute is left out, as for session bars; nothing is filled."""
     sub = {t: b for t, b in m1.items() if ws <= t < end}
     rows = []
     for o, b in sorted(aggregate(sub, tf).bars.items()):
         c = o + tf.delta
-        if o >= ws and c <= end:
+        if o >= ws and c <= end and (hours == HOURS_ALL or weekend_shown(o, tf)):
             rows.append(bar_row(o, c, b))
     return rows
 
@@ -566,14 +574,14 @@ class LiveSource:
         return m1
 
     def window_start(self, end: datetime, span: timedelta, hours: str = HOURS_MARKET) -> datetime:
-        """Where a window of `span` ending at `end` starts: counted in market hours (market), or clock hours (all,
-        where closed windows have candles too); never before the history."""
-        ws = market_start(end, span) if hours == HOURS_MARKET else end - span
+        """Where a window of `span` ending at `end` starts, counted in market hours (both modes: the weekend's candles
+        then add to the window rather than crowd out market candles); never before the history."""
+        ws = market_start(end, span)
         return max(self.history_start, ws)
 
     def _rows(self, m1: dict[datetime, Bar], tf: Timeframe, ws: datetime, end: datetime, hours: str) -> list[dict]:
-        if hours == HOURS_ALL:
-            return all_hours_rows(m1, tf, ws, end)
+        if hours != HOURS_MARKET:
+            return extra_rows(m1, tf, ws, end, hours)
         sub = {t: b for t, b in m1.items() if ws <= t < end}
         s = build(tf, sub, {tf: aggregate(sub, tf)}, end, start=ws)
         return [bar_row(e.opened_at, e.closes_at, e.bar) for e in s.entries if e.valid]
@@ -581,7 +589,7 @@ class LiveSource:
     def latest_bars(self, hours: str = HOURS_MARKET) -> tuple[datetime, dict, dict, dict]:
         """Completed bars of every timeframe up to the newest completed minute (fresher than the facts build), plus
         each timeframe's forming candle. Each timeframe reaches back LIVE_SPAN plus its look-back window, counted in
-        market hours (`hours` = market) or clock hours (all). Completed bars are cached per stored minutes (the same
+        market hours; `hours` = weekend adds the Saturday / Sunday candles inside it, all every CoinDCX candle. Completed bars are cached per stored minutes (the same
         object while nothing closed), forming candles per provisional minutes."""
         with self.feed.lock:
             pending = list(self.feed.pending)

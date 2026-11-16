@@ -49,22 +49,39 @@ page's JavaScript and check the result equals the server's view exactly.
 The full view was about 1.4 MB of JSON, or about 220 KB gzipped, every 5 s. The server had to compress it on every
 poll. An old page (no `have`) still gets the plain view.
 
-## Include Sat & Sun (chart ⚙ menu)
+## Candle options (chart ⚙ menu)
 
-**Off by default.** With it off, candles are market hours only, like TradingView OANDA.
+**Owner rule (16 Nov 2026): OANDA style is the default.** The owner follows OANDA for analysis but trades on CoinDCX, so
+there are two options. Both are **off by default**.
 
-**On:** every CoinDCX candle, 24/7, is shown: the weekend, the daily break hour and closed days. This affects:
+| ⚙ Chart | Candles | `hours=` |
+|---|---|---|
+| both off (default) | market hours only: no weekend, daily break or holiday, like TradingView OANDA | `market` |
+| **Include Sat & Sun (CoinDCX weekend)** | plus the Saturday and Sunday candles; the daily break and holidays stay out | `weekend` |
+| **Include holidays & daily break (all CoinDCX candles)** | every CoinDCX candle 24/7, matching CoinDCX exactly. It holds the weekend too, so the first box shows ticked | `all` |
+
+Winter times in India (New York on standard time; an hour earlier from mid-March to early November):
+- weekend: Saturday 03:30 to Monday 04:30
+- daily break: Monday to Thursday, 03:30 to 04:30
+- holiday: a listed closed trading day. Today that is Good Friday, `definition.CLOSED_TRADING_DAYS`.
+
+**The options affect:**
 - Live chart candles
 - scroll-back candles
-- the fixed timeframe EMA (`/api/fema?...&hours=all`), so EMA200 then matches CoinDCX
+- the fixed timeframe EMA (`/api/fema?...&hours=`)
 - the normal EMA, which follows the candles drawn
 
-It does **not** affect:
+**They do not affect:**
 - facts, regime / structure labels, zones and Telegram alerts (EMA buy, EMA5, FVG and others). These always use
-  market-hours candles. Changing them would be a rule change and a new version: owner decision.
+  market hours. Changing that would be a rule change and a new version: owner decision.
 - replay days. These stay on market hours, and so does their fixed EMA.
 
-The choice is saved in this browser, like the other chart settings. A phone and the PC each keep their own.
+The Live window is counted in market hours in every mode, so the extra candles add to it.
 
-A 24/7 candle is built only from complete minutes, as session candles are. A bucket with a missing minute is left out
-and nothing is filled.
+The choice is saved in this browser. A phone and the PC each keep their own.
+
+A candle is built only from complete minutes, as session candles are. A bucket with a missing minute is left out and
+nothing is filled.
+
+On 16 Nov (gold, 15M EMA200): 3,910.58 market hours vs 3,864.43 with all CoinDCX candles. CoinDCX's own chart read
+3,864.37.

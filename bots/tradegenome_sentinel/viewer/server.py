@@ -50,7 +50,7 @@ from bots.tradegenome_sentinel.data import gate  # noqa: E402
 from bots.tradegenome_sentinel.data.bars import UTC, Timeframe  # noqa: E402
 from bots.tradegenome_sentinel.data.sessions import closed  # noqa: E402
 from bots.tradegenome_sentinel.live.feed import LiveCache, LiveFeed  # noqa: E402
-from bots.tradegenome_sentinel.live.source import HOURS, HOURS_MARKET, LiveSource, all_hours_rows, archive_m1  # noqa: E402
+from bots.tradegenome_sentinel.live.source import HOURS, HOURS_MARKET, LiveSource, archive_m1, extra_rows  # noqa: E402
 from bots.tradegenome_sentinel.live.ticks import TickStream  # noqa: E402
 from bots.tradegenome_sentinel.data.gate_lq02 import identity  # noqa: E402
 from bots.tradegenome_sentinel.data.identity import file_identity  # noqa: E402
@@ -106,7 +106,8 @@ TF_BY_LABEL = {tf.label: tf for tf in WINDOWS}
 
 
 def hours_arg(q: dict) -> str | None:
-    """The chart candle mode (live/source.py HOURS): market hours by default, `all` for every CoinDCX candle."""
+    """The chart candle mode (live/source.py HOURS): market hours by default (OANDA style); `weekend` adds the CoinDCX
+    Saturday / Sunday candles; `all` is every CoinDCX candle (holidays and the daily break too)."""
     h = (q.get("hours") or [HOURS_MARKET])[0]
     return h if h in HOURS else None
 
@@ -313,11 +314,11 @@ class State:
 
     def fixed_ema(self, step: int, n: int, src: str, frm: int, to: int, hours: str = HOURS_MARKET) -> dict:
         """fema-0.1 (viewer/fixed_ema.py): the EMA of one fixed timeframe over this viewer's full history (live: the
-        newest facts build plus the fresher completed bars), points closing in [frm, to]. `hours` = all: over every
-        CoinDCX candle, weekends included (the chart's candle mode)."""
+        newest facts build plus the fresher completed bars), points closing in [frm, to]. `hours` = weekend / all: over the
+        market-hours candles plus the CoinDCX weekend candles / every CoinDCX candle (the chart's candle mode)."""
         live = self.live
         if hours != HOURS_MARKET and live is not None:
-            return self._fixed_ema_all(step, n, src, frm, to, hours)
+            return self._fixed_ema_weekend(step, n, src, frm, to, hours)
         snap = live.snap if live is not None else None
         if live is not None and snap is None:  # the gated bars end weeks ago: no line rather than an old flat one
             return {"error": "live history is still loading; the line appears in a minute or two"}
@@ -346,24 +347,24 @@ class State:
                 "last_ct": pts[-1][0] if pts else None,
                 "points": [[ct, round(v, 6)] for ct, v in fixed_ema.window(pts, frm, to)]}
 
-    def _fixed_ema_all(self, step: int, n: int, src: str, frm: int, to: int, hours: str) -> dict:
-        """fema-0.1 over every stored minute (closed windows included), the native timeframe's 24/7 candles kept and
-        extended as minutes close."""
+    def _fixed_ema_weekend(self, step: int, n: int, src: str, frm: int, to: int, hours: str) -> dict:
+        """fema-0.1 over the candles of `hours` (live/source.py extra_rows), the native timeframe's candles kept and
+        extended as minutes close; one store per mode."""
         live = self.live
         native = fixed_ema.NATIVE[fixed_ema.source_step(step)]
-        with self.__dict__.setdefault("_fema_all_lock", threading.Lock()):
+        with self.__dict__.setdefault("_fema_wk_lock", threading.Lock()):
             m1 = live.merged_m1_cached()
             end = max(m1) + timedelta(minutes=1)
-            cache = self.__dict__.setdefault("_fema_all", {})
-            rows = cache.get(native)
+            cache = self.__dict__.setdefault("_fema_wk", {})
+            rows = cache.get((hours, native))
             # keep the candles opening over a day before the newest one held; rebuild the rest (late minutes, revisions)
             cut = live.history_start if not rows else datetime.fromtimestamp(rows[-1][0], UTC) - timedelta(days=1)
             cut -= timedelta(seconds=int(cut.timestamp()) % int(native.delta.total_seconds()))
             kept = [r for r in rows or [] if r[0] < int(cut.timestamp())]
             new = [(r["t"], r["ct"], float(r["o"]), float(r["h"]), float(r["l"]), float(r["c"]))
-                   for r in all_hours_rows(m1, native, max(cut, live.history_start), end)]
-            rows = cache[native] = kept + new
-            ema = self.__dict__.setdefault("_fema_all_ema", fixed_ema.FixedEma())
+                   for r in extra_rows(m1, native, max(cut, live.history_start), end, hours)]
+            rows = cache[(hours, native)] = kept + new
+            ema = self.__dict__.setdefault("_fema_wk_ema", {}).setdefault(hours, fixed_ema.FixedEma())
             pts = ema.get(lambda _tf: rows, (len(rows), hash(tuple(rows[-200:]))), step, n, src)
         return {"version": fixed_ema.VERSION, "tf_seconds": step, "n": n, "src": src, "hours": hours,
                 "last_ct": pts[-1][0] if pts else None,

@@ -4450,8 +4450,9 @@ function initSessions() {
   document.querySelectorAll("[data-sess]").forEach((c) => (c.checked = !!S.sess[c.dataset.sess]));
   $("sess-on").onchange = (e) => { S.sess.on = e.target.checked; save(); layoutVolume(); drawSessions(); };
   document.querySelectorAll("[data-sess]").forEach((c) => (c.onchange = () => { S.sess[c.dataset.sess] = c.checked; save(); layoutVolume(); drawSessions(); }));
-  $("hours-all").checked = S.hours === "all";
-  $("hours-all").onchange = (e) => setHours(e.target.checked ? "all" : "market");
+  hoursBoxes();
+  $("hours-wk").onchange = (e) => setHours(e.target.checked ? "weekend" : "market");
+  $("hours-all").onchange = (e) => setHours(e.target.checked ? "all" : $("hours-wk").checked ? "weekend" : "market");
   $("vol-on").onchange = (e) => {
     S.vol = e.target.checked;
     try { localStorage.setItem(VOL_KEY, S.vol ? "on" : "off"); } catch { /* per-viewer convenience only */ }
@@ -4660,11 +4661,21 @@ function stopLive() {
 // LIVE_FULL_MS as a self-check, and whenever the server no longer knows the view the page holds.
 const LIVE_FULL_MS = 10 * 60 * 1000;
 const LD = typeof LiveDelta !== "undefined";
-// Chart candle mode (live/source.py HOURS): market hours (default, like TradingView OANDA) or every CoinDCX candle,
-// weekends included. Display only — facts, labels and alerts always use market-hours candles. Per viewer.
+// Chart candle mode (live/source.py HOURS): market hours (default, OANDA style: no weekend, daily break or holiday) or
+// market hours plus CoinDCX's Saturday / Sunday candles (the daily break and holidays stay out), or every CoinDCX candle
+// (all: holidays and the daily break too). Display only — facts, labels and alerts always use market-hours candles. Per viewer.
 const HOURS_KEY = "sentinel.hours";
-S.hours = (() => { try { return localStorage.getItem(HOURS_KEY) === "all" ? "all" : "market"; } catch { return "market"; } })();
+S.hours = (() => { try { const h = localStorage.getItem(HOURS_KEY); return ["weekend", "all"].includes(h) ? h : "market"; } catch { return "market"; } })();
 S.older = {}; S.olderMore = {}; S.olderBusy = false;
+
+// ⚙ Chart: "Include Sat & Sun" and "Include holidays" (all CoinDCX candles, which holds the weekend too)
+function hoursBoxes() {
+  const wk = $("hours-wk"), all = $("hours-all");
+  if (!wk || !all) return;
+  all.checked = S.hours === "all";
+  wk.checked = S.hours !== "market";
+  wk.disabled = S.hours === "all";
+}
 
 function resetLiveData() { S.liveRaw = null; S.liveTok = null; S.liveFullAt = 0; S.older = {}; S.olderMore = {}; }
 
@@ -4761,8 +4772,9 @@ chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
 });
 
 function setHours(h) {
-  S.hours = h === "all" ? "all" : "market";
+  S.hours = ["weekend", "all"].includes(h) ? h : "market";
   try { localStorage.setItem(HOURS_KEY, S.hours); } catch { /* per-viewer convenience only */ }
+  hoursBoxes();
   femaCache.clear();
   resetLiveData();
   if (S.mode === "live") { S.liveFit = false; liveTick(); } else render();

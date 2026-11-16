@@ -62,15 +62,42 @@ def test_include_weekend_mode_adds_the_weekend_candles_and_only_on_the_chart():
     src, feed, *_ = live_source(MON, end=MON + M)
     feed.poll()
     _, market, *_ = src.latest_bars("market")
-    _, allh, *_ = src.latest_bars("all")
+    _, wk, *_ = src.latest_bars("weekend")
     sat = ts(datetime(2026, 4, 18, 12, 0, tzinfo=UTC))
     assert not [b for b in market["15M"] if b["t"] == sat]
-    assert [b for b in allh["15M"] if b["t"] == sat]
-    t15 = [b["t"] for b in allh["15M"]]
-    assert t15 == sorted(t15) and all(b - a == 900 for a, b in zip(t15, t15[1:]))  # every quarter hour, no gaps
+    assert [b for b in wk["15M"] if b["t"] == sat]
+    wk_open = {b["t"] for b in wk["15M"]}
+    assert {b["t"] for b in market["15M"]} <= wk_open  # every market candle is still there
+    brk = ts(datetime(2026, 4, 16, 21, 15, tzinfo=UTC))  # Thursday's daily break (17:00–18:00 New York, EDT)
+    assert market["15M"][0]["t"] < brk and brk not in wk_open  # the break stays out
+    sat_bars = [t for t in wk_open if datetime.fromtimestamp(t, UTC).weekday() == 5]
+    assert len(sat_bars) == 96  # the whole Saturday, every quarter hour
+    _, allh, *_ = src.latest_bars("all")
+    t_all = [b["t"] for b in allh["15M"]]
+    assert brk in t_all and wk_open <= set(t_all)  # all CoinDCX candles: the daily break too
+    assert all(y - x == 900 for x, y in zip(t_all, t_all[1:]))  # every quarter hour, no gaps
     src.rebuild()
-    a, m = src.live_view("all"), src.live_view("market")
-    assert a["hours"] == "all" and a["facts"] is m["facts"] and a["regime"] is m["regime"]  # facts: market hours only
+    a, m = src.live_view("weekend"), src.live_view("market")
+    assert a["hours"] == "weekend" and a["facts"] is m["facts"] and a["regime"] is m["regime"]  # facts: market hours
+
+
+def test_weekend_mode_leaves_out_the_daily_break_and_holidays_and_all_mode_keeps_them():
+    from bots.tradegenome_sentinel import definition
+    with definition.active(definition.LQ05):
+        def shown(y, mo, d, h, mi, tf=Timeframe.M15):
+            return ls.weekend_shown(datetime(y, mo, d, h, mi, tzinfo=UTC), tf)
+        assert shown(2026, 4, 18, 12, 0) and shown(2026, 4, 19, 6, 0, Timeframe.H4)  # Saturday, Sunday
+        assert shown(2026, 4, 14, 10, 0)  # a Tuesday session candle
+        assert not shown(2026, 4, 14, 21, 15) and not shown(2026, 4, 14, 21, 0, Timeframe.M1)  # daily break
+        assert not shown(2026, 4, 3, 12, 0) and not shown(2026, 4, 3, 12, 0, Timeframe.H1)  # Good Friday (listed closed)
+        assert not shown(2026, 11, 17, 22, 30)  # daily break in winter time (17:00 New York = 22:00 UTC)
+    from bots.tradegenome_sentinel.tests.test_sentinel_facts import noisy
+    with definition.active(definition.LQ05):
+        m1 = noisy(datetime(2026, 4, 2, tzinfo=UTC), datetime(2026, 4, 4, tzinfo=UTC))
+        gf = ts(datetime(2026, 4, 3, 12, 0, tzinfo=UTC))
+        a, b = (datetime(2026, 4, 2, tzinfo=UTC), datetime(2026, 4, 4, tzinfo=UTC))
+        assert gf not in {r["t"] for r in ls.extra_rows(m1, Timeframe.M15, a, b, "weekend")}  # holiday out
+        assert gf in {r["t"] for r in ls.extra_rows(m1, Timeframe.M15, a, b, "all")}  # all CoinDCX candles: in
 
 
 def test_scroll_back_returns_the_candles_just_before_and_says_when_history_ends():
@@ -85,9 +112,9 @@ def test_scroll_back_returns_the_candles_just_before_and_says_when_history_ends(
     assert joined == sorted(set(joined))
     r = src.older_bars(Timeframe.H4, first, 1000)
     assert r["more"] is False and r["bars"][0]["t"] >= ts(datetime(2026, 4, 6, tzinfo=UTC))  # the fixture history start
-    ra = src.older_bars(Timeframe.M15, first, 300, "all")
-    assert any(b["t"] == ts(datetime(2026, 4, 11, 12, 0, tzinfo=UTC)) for b in src.older_bars(Timeframe.H1, first, 400, "all")["bars"])
-    assert ra["hours"] == "all" and len(ra["bars"]) == 300
+    ra = src.older_bars(Timeframe.M15, first, 300, "weekend")
+    assert any(b["t"] == ts(datetime(2026, 4, 11, 12, 0, tzinfo=UTC)) for b in src.older_bars(Timeframe.H1, first, 400, "weekend")["bars"])
+    assert ra["hours"] == "weekend" and len(ra["bars"]) == 300
 
 
 # ---- ld-0.1 patches ---------------------------------------------------------------------------------------------
@@ -142,7 +169,7 @@ def test_the_server_answers_a_known_view_with_a_patch_and_an_unknown_one_in_full
     assert r2["base"] == r1["token"] and ld.patch(a, r2["patch"]) == b
     views.answer(b, None), views.answer(b, None)  # the first view is evicted
     assert "patch" not in views.answer(b, r1["token"])
-    r = views.answer({**b, "hours": "all"}, r2["token"])  # another candle mode: the full view
+    r = views.answer({**b, "hours": "weekend"}, r2["token"])  # another candle mode: the full view
     assert "patch" not in r
 
 
