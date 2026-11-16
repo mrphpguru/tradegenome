@@ -2,6 +2,11 @@
 
 Prepared 2026-10-15 (office) by Claude for the owner's review.
 
+**16 Nov 2026: the review panel was removed from the viewer's Research tab** at the owner's request. These are kept
+unchanged as the research archive:
+- the P6 run and the review records;
+- `GET /api/p6/trades`, `POST /api/p6/review` and `p6review.js` (with their tests).
+
 **Status: SIM-OW-1 CLOSED** by owner decision, 2026-10-15, with a documented limitation. The record is
 `15_P6_SIMULATION_SPEC_SIM_0_1.md` §18.6.
 - **Results:** 3 Pass; 2 Unable to verify; 0 Discrepancy; 0 Missing.

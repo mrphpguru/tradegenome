@@ -332,7 +332,7 @@ def test_the_page_loads_mtf_js_and_renders_the_panel_from_the_replay_instant():
     html = (STATIC / "index.html").read_text(encoding="utf-8")
     app = APP_JS.read_text(encoding="utf-8")
     server = (STATIC.parent / "server.py").read_text(encoding="utf-8")
-    assert html.index('src="/p6review.js"') < html.index('src="/mtf.js"') < html.index('src="/app.js"')
+    assert html.index('src="/mtf.js"') < html.index('src="/app.js"')
     assert '"/mtf.js"' in server and 'id="regime"' in html
     block = app[app.index("// ---- Multi-timeframe regime panel"):app.index("// ---- P5 candidate overlay")]
     # Gate 5 (24_…): rows come from regime-0.2 (frozen 4H/1H/15M) merged with regime-0.3 (5M/30M), still at S.asOf

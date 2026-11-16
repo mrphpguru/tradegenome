@@ -352,10 +352,12 @@ def test_node_causal_visibility(tmp_path):
                                                "in_trade", "exited"]
 
 
-def test_server_routes_and_static_file_are_wired():
+def test_server_routes_stay_and_the_page_no_longer_shows_the_panel():
+    # owner 16 Nov 2026: the P6 review panel is removed from the Research tab; the run, the review records, the API and
+    # p6review.js stay as the research archive
     src = (PKG / "viewer" / "server.py").read_text(encoding="utf-8")
     assert '"/api/p6/trades"' in src and '"/api/p6/review"' in src and '"/p6review.js"' in src
     html = (PKG / "viewer" / "static" / "index.html").read_text(encoding="utf-8")
-    assert 'id="p6panel"' in html and '<script src="/p6review.js"></script>' in html
-    for ctl in ("p6q", "p6prev", "p6next", "p6entry", "p6exit", "p6p4", "p6list", "p6detail"):
-        assert f'id="{ctl}"' in html, ctl
+    app = (PKG / "viewer" / "static" / "app.js").read_text(encoding="utf-8")
+    assert 'id="p6panel"' not in html and "p6review.js" not in html and "P6 Trade Review" not in html
+    assert "/api/p6/" not in app and "P6R" not in app
