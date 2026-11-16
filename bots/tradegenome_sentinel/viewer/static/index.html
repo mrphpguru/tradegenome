@@ -752,6 +752,7 @@
           <div class="mtfgroup">Chart</div>
           <span class="seg" id="ctype" role="group" aria-label="Chart type" hidden><button type="button" data-ctype="candles" title="Candlesticks">🕯 Candles</button><button type="button" data-ctype="line" title="Line of closes">〰 Line</button></span>
           <label title="Volume as reported by CoinDCX (summed from 1M candles); display only"><input type="checkbox" id="vol-on"> ▮ Volume</label>
+          <label title="Off (default): market hours only — weekend, daily break and closed days left out, like TradingView OANDA. On: every CoinDCX candle, 24/7. Live chart candles, scroll-back and the fixed timeframe EMA follow it; facts, labels and alerts always use market hours. Display only."><input type="checkbox" id="hours-all"> Include Sat &amp; Sun (all CoinDCX candles)</label>
           <div class="mtfgroup">Your trades</div>
           <span class="seg" id="tmode" role="group" aria-label="Your trades on the chart"><button type="button" data-tmode="off" title="No buy / sell markers or past-trade boxes (an open position's line and TP / SL stay)">Off</button><button type="button" data-tmode="open" title="Only the trade you are in now; closed trades hidden">Active only</button><button type="button" data-tmode="today" title="Every trade of today (closed ones too) and the open position">Full day</button><button type="button" data-tmode="all" title="Every trade">All</button></span>
           <div class="indpop" id="indpop" hidden></div>
@@ -978,6 +979,7 @@
 <script src="/tradeview.js"></script>
 <script src="/journal.js"></script>
 <script src="/livetick.js"></script>
+<script src="/livedelta.js"></script>
 <script src="/app.js"></script>
 <script>
   document.addEventListener("click", (e) => { const i = document.getElementById("info"); if (i.open && !i.contains(e.target)) i.open = false; });

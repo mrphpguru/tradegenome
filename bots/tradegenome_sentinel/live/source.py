@@ -40,7 +40,48 @@ from bots.tradegenome_sentinel.facts import entry_zones as ez
 
 UTC = timezone.utc
 LIVE_DEFINITION = definition.LQ05
-LIVE_SPAN = timedelta(days=1)  # the "day" a Live view covers, ending at the newest completed minute
+LIVE_SPAN = timedelta(days=1)  # open-market time a Live view covers, ending at the newest completed minute
+# Chart candle modes (display only; facts, regime, zones and alerts always use market-hours bars):
+#   market — session bars, closed windows (weekend, daily break, listed closed days) left out, like TradingView OANDA
+#   all    — every CoinDCX candle, 24/7, weekends included (the owner's "include Sat and Sun" option, 16 Nov 2026)
+HOURS_MARKET, HOURS_ALL = "market", "all"
+HOURS = (HOURS_MARKET, HOURS_ALL)
+OLDER_MAX = 1000  # candles per scroll-back request
+_QUARTER = timedelta(minutes=15)
+_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+_MS_CACHE: dict[tuple[datetime, timedelta], datetime] = {}
+
+
+def market_start(end: datetime, span: timedelta) -> datetime:
+    """The latest instant t such that [t, end) holds at least `span` of open-market time, so a Live window counts
+    market hours, not clock hours (a Monday morning reaches back into Friday). Counted in quarter-hour steps: closed
+    windows start and end on whole hours, so only the step cut by `end` itself is approximate (at most 15 minutes)."""
+    hit = _MS_CACHE.get((end, span))
+    if hit is not None:
+        return hit
+    t = end - (end - _EPOCH) % _QUARTER
+    acc = end - t if closed(t) is None else timedelta(0)
+    stop = end - span - timedelta(days=60)  # far beyond any closed window; a guard, never reached in practice
+    while acc < span and t > stop:
+        t -= _QUARTER
+        if closed(t) is None:
+            acc += _QUARTER
+    if len(_MS_CACHE) > 256:
+        _MS_CACHE.clear()
+    _MS_CACHE[(end, span)] = t
+    return t
+
+
+def all_hours_rows(m1: dict[datetime, Bar], tf: Timeframe, ws: datetime, end: datetime) -> list[dict]:
+    """Every complete `tf` bucket of the stored minutes in [ws, end), closed windows included (HOURS_ALL). A bucket
+    with a missing minute is left out, as for session bars; nothing is filled."""
+    sub = {t: b for t, b in m1.items() if ws <= t < end}
+    rows = []
+    for o, b in sorted(aggregate(sub, tf).bars.items()):
+        c = o + tf.delta
+        if o >= ws and c <= end:
+            rows.append(bar_row(o, c, b))
+    return rows
 
 
 def ms(t: datetime) -> int:
@@ -148,7 +189,9 @@ class LiveSource:
         self.consistency: dict | None = None
         self.conflicts = 0
         self._again = False
-        self._bars_cache: tuple | None = None
+        self._bars_cache: dict[str, tuple] = {}  # per candle mode (HOURS)
+        self._m1_cache: tuple | None = None  # (feed version, archive size, merged m1)
+        self._heavy_cache: tuple | None = None  # live_view's facts / regime / mtf / zones for (build, start, end)
         self._series_cache: tuple | None = None  # the previous build's (m1, aggregated bars, series, end), see _series
         self.last_session_open: datetime | None = None  # newest open-market minute, set by latest_bars
         self.latest_close: tuple[datetime, Decimal] | None = None  # newest completed minute (open, close)
@@ -158,7 +201,8 @@ class LiveSource:
         # look-back before the gated end) and re-fingerprints only entries after the gated end.
         look = {tf.label: w for tf, w in windows.items()}
         look.setdefault("30M", look.get("1H", timedelta(0)))
-        keep = {tf: ms(gated_end - LIVE_SPAN - w) for tf, w in look.items()}
+        span_start = market_start(gated_end, LIVE_SPAN)  # the earliest Live window start (live ends after gated_end)
+        keep = {tf: ms(span_start - w) for tf, w in look.items()}
         self.mtf_store = observer_mtf.ResumableStore(keep, gated_end) if observer_mtf.RESUMABLE else None
         self._mtf_full_verified = False
         self.mtf_verify: dict | None = None
@@ -507,47 +551,93 @@ class LiveSource:
         return {"status": "ready", "source": "live (ungated, closed candles only)",
                 **observer_mtf.view(snap["source"]["mtf"], ms(start), ms(end), self.mtf_lookbacks())}
 
-    def latest_bars(self) -> tuple[datetime, dict, dict, dict]:
+    def _m1_key(self) -> tuple:
+        f = self.feed
+        return (f.version, getattr(f, "revisions", 0), len(f.candles), len(self.archive_m1))
+
+    def merged_m1_cached(self) -> dict[datetime, Bar]:
+        """merged_m1, reused while no stored minute changed (callers only read it)."""
+        key = self._m1_key()
+        hit = self._m1_cache
+        if hit is not None and hit[0] == key:
+            return hit[1]
+        m1 = self.merged_m1()
+        self._m1_cache = (key, m1)
+        return m1
+
+    def window_start(self, end: datetime, span: timedelta, hours: str = HOURS_MARKET) -> datetime:
+        """Where a window of `span` ending at `end` starts: counted in market hours (market), or clock hours (all,
+        where closed windows have candles too); never before the history."""
+        ws = market_start(end, span) if hours == HOURS_MARKET else end - span
+        return max(self.history_start, ws)
+
+    def _rows(self, m1: dict[datetime, Bar], tf: Timeframe, ws: datetime, end: datetime, hours: str) -> list[dict]:
+        if hours == HOURS_ALL:
+            return all_hours_rows(m1, tf, ws, end)
+        sub = {t: b for t, b in m1.items() if ws <= t < end}
+        s = build(tf, sub, {tf: aggregate(sub, tf)}, end, start=ws)
+        return [bar_row(e.opened_at, e.closes_at, e.bar) for e in s.entries if e.valid]
+
+    def latest_bars(self, hours: str = HOURS_MARKET) -> tuple[datetime, dict, dict, dict]:
         """Completed bars of every timeframe up to the newest completed minute (fresher than the facts build), plus
-        each timeframe's forming candle. Cached per feed version."""
+        each timeframe's forming candle. Each timeframe reaches back LIVE_SPAN plus its look-back window, counted in
+        market hours (`hours` = market) or clock hours (all). Completed bars are cached per stored minutes (the same
+        object while nothing closed), forming candles per provisional minutes."""
         with self.feed.lock:
             pending = list(self.feed.pending)
-        key = (self.feed.version, tuple(c.content_sha256 for c in pending))
-        if self._bars_cache and self._bars_cache[0] == key:
-            return self._bars_cache[1]
-        m1 = self.merged_m1()
+        m1key = self._m1_key()
+        key = (m1key, tuple(c.content_sha256 for c in pending))
+        hit = self._bars_cache.get(hours)
+        if hit and hit[0] == key:
+            return hit[1]
+        m1 = self.merged_m1_cached()
         end = max(m1) + MINUTE
         self.last_session_open = last_session_minute(m1, end)
         self.latest_close = (end - MINUTE, m1[end - MINUTE].close)
-        bars, forming, settling = {}, {}, {}
-        for tf, w in self.windows.items():
-            ws = max(self.history_start, end - LIVE_SPAN - w)
-            sub = {t: b for t, b in m1.items() if t >= ws}
-            s = build(tf, sub, {tf: aggregate(sub, tf)}, end, start=ws)
-            bars[tf.label] = [bar_row(e.opened_at, e.closes_at, e.bar) for e in s.entries if e.valid]
+        if hit and hit[0][0] == m1key:
+            bars = hit[1][1]  # nothing closed since: the same completed bars
+        else:
+            bars = {tf.label: self._rows(m1, tf, self.window_start(end, LIVE_SPAN + w, hours), end, hours)
+                    for tf, w in self.windows.items()}
+        forming, settling = {}, {}
+        for tf in self.windows:
             prov = provisional_bars(m1, pending, tf)
             forming[tf.label] = prov[-1] if prov else None
             settling[tf.label] = prov[:-1]
         out = (end, bars, forming, settling)
-        self._bars_cache = (key, out)
+        self._bars_cache[hours] = (key, out)
         return out
 
-    def live_view(self) -> dict:
-        end, bars, forming, settling = self.latest_bars()
-        start = end - LIVE_SPAN
+    def older_bars(self, tf: Timeframe, before: datetime, n: int, hours: str = HOURS_MARKET) -> dict:
+        """Up to `n` completed `tf` candles opening before `before` (scrolling back on the Live chart). Display only:
+        no facts or labels come with them. `more` is false once the history start is reached."""
+        n = max(1, min(n, OLDER_MAX))
+        ws = self.window_start(before, tf.delta * n, hours)
+        rows = self._rows(self.merged_m1_cached(), tf, ws, before, hours)
+        return {"tf": tf.label, "hours": hours, "before": int(before.timestamp()), "bars": rows[-n:],
+                "more": ws > self.history_start}
+
+    def live_view(self, hours: str = HOURS_MARKET) -> dict:
+        end, bars, forming, settling = self.latest_bars(hours)
+        start = self.window_start(end, LIVE_SPAN)
         snap = self.snap
-        if snap is None:
-            facts, regime_rows = [], {}
-        else:
-            v = day_view(snap["source"], ms(start), ms(end), int(self.windows[Timeframe.H4].total_seconds() * 1000))
-            facts, regime_rows = v["facts"], v["regime"]
+        hk = None if snap is None else (snap["built_at"], start, end)
+        heavy = self._heavy_cache[1] if hk is not None and self._heavy_cache and self._heavy_cache[0] == hk else None
+        if heavy is None:
+            if snap is None:
+                facts, regime_rows = [], {}
+            else:
+                v = day_view(snap["source"], ms(start), ms(end), int(self.windows[Timeframe.H4].total_seconds() * 1000))
+                facts, regime_rows = v["facts"], v["regime"]
+            heavy = {"facts": facts, "regime": regime_rows, "mtf": self.mtf_view(snap, start, end),
+                     "zones01": self.zones01_view(snap, start, end), "entryzones": self.entryzones_view(snap, start, end)}
+            self._heavy_cache = (hk, heavy)
         status = self.status()
         return {"mode": "live", "date": end.date().isoformat(), "start": int(start.timestamp()),
-                "end": int(end.timestamp()), "asof": int(end.timestamp()), "bars": bars, "forming": forming,
-                "settling": settling,
-                "facts": facts, "regime": regime_rows, "mtf": self.mtf_view(snap, start, end), "source": "live",
-                "zones01": self.zones01_view(snap, start, end),
-                "entryzones": self.entryzones_view(snap, start, end),
+                "end": int(end.timestamp()), "asof": int(end.timestamp()), "hours": hours, "bars": bars,
+                "forming": forming, "settling": settling,
+                "facts": heavy["facts"], "regime": heavy["regime"], "mtf": heavy["mtf"], "source": "live",
+                "zones01": heavy["zones01"], "entryzones": heavy["entryzones"],
                 "session": self.session_view(status, forming), "status": status}
 
     def bias_view(self) -> dict:

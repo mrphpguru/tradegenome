@@ -1,0 +1,70 @@
+# 77 · Live chart history, weekend candles and small updates (ld-0.1)
+
+Status: **built 16 Nov 2026**. The owner asked "why only few chart", then "sentinel says below EMA200, CoinDCX says
+above". Then: "do 1 to 3" and "an option in settings to include Sat and Sun, but by default exclude them, like
+TradingView OANDA". Display only. Nothing here changes a fact, a label, an alert or a rule.
+
+## What was wrong
+
+- **Few candles on Monday.** Live mode showed the last 24 **clock** hours plus each timeframe's look-back. On a Monday
+  morning most of those hours were the weekend, when spot gold is closed. 15M showed about 90 candles: Friday plus a
+  few hours of Monday.
+- **EMA200 differs from CoinDCX.** This was not a bug. CoinDCX trades 24/7, so its EMA uses Saturday and Sunday
+  candles. Sentinel uses market-hours candles. On 16 Nov the weekend fell to about 3,777:
+  - CoinDCX 15M EMA200 (weekend included): 3,864.37
+  - Sentinel (weekend left out): 3,921.40
+  - TradingView OANDA XAUUSD (no weekend): 3,914.83. This agrees with Sentinel; the gap is the OANDA spot price vs the
+    CoinDCX perp price.
+
+## 1 · Live windows count market hours
+
+`live/source.py::market_start`: a Live window of 24 h (plus a timeframe's look-back) now means 24 h **of open market**.
+The closed windows are the weekend, the daily break and the listed closed days. A Monday morning therefore reaches back
+into Friday, and a Wednesday window is 25 h of clock time (one daily break). The steps are quarter hours, so only the
+step cut by "now" is approximate, by at most 15 minutes.
+
+## 2 · Older candles when you scroll left
+
+`GET /api/live/older?tf=15M&before=<epoch s>&n=500&hours=market|all`. Near the chart's left edge (Live), the page asks
+for the next 500 older candles of the shown timeframe. Derived timeframes such as 30M ask for their source timeframe. The
+page puts them in front, and the view stays on the same candles.
+
+- They are candles only. No facts or labels come with them.
+- It stops at the start of the history (`more: false`).
+- Candles that slide out of the Live window as time passes stay on the chart, so a scrolled-back chart has no gap.
+
+## 3 · Small 5-second updates (ld-0.1)
+
+`viewer/live_delta.py` + `viewer/static/livedelta.js`. The page loads the full Live view once. Each 5 s poll then
+sends `have=<token>` and gets back only what changed:
+- new candles
+- the forming candle
+- changed facts
+- new label rows
+
+The server keeps the last 48 views it sent. An unknown token (after a restart, or an evicted view) gets the full view
+again. The page also takes a full view every 10 minutes as a self-check. Tests apply every patch in Python and in the
+page's JavaScript and check the result equals the server's view exactly.
+
+The full view was about 1.4 MB of JSON, or about 220 KB gzipped, every 5 s. The server had to compress it on every
+poll. An old page (no `have`) still gets the plain view.
+
+## Include Sat & Sun (chart ⚙ menu)
+
+**Off by default.** With it off, candles are market hours only, like TradingView OANDA.
+
+**On:** every CoinDCX candle, 24/7, is shown: the weekend, the daily break hour and closed days. This affects:
+- Live chart candles
+- scroll-back candles
+- the fixed timeframe EMA (`/api/fema?...&hours=all`), so EMA200 then matches CoinDCX
+- the normal EMA, which follows the candles drawn
+
+It does **not** affect:
+- facts, regime / structure labels, zones and Telegram alerts (EMA buy, EMA5, FVG and others). These always use
+  market-hours candles. Changing them would be a rule change and a new version: owner decision.
+- replay days. These stay on market hours, and so does their fixed EMA.
+
+The choice is saved in this browser, like the other chart settings. A phone and the PC each keep their own.
+
+A 24/7 candle is built only from complete minutes, as session candles are. A bucket with a missing minute is left out
+and nothing is filled.

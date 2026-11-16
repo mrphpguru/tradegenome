@@ -50,7 +50,7 @@ from bots.tradegenome_sentinel.data import gate  # noqa: E402
 from bots.tradegenome_sentinel.data.bars import UTC, Timeframe  # noqa: E402
 from bots.tradegenome_sentinel.data.sessions import closed  # noqa: E402
 from bots.tradegenome_sentinel.live.feed import LiveCache, LiveFeed  # noqa: E402
-from bots.tradegenome_sentinel.live.source import LiveSource, archive_m1  # noqa: E402
+from bots.tradegenome_sentinel.live.source import HOURS, HOURS_MARKET, LiveSource, all_hours_rows, archive_m1  # noqa: E402
 from bots.tradegenome_sentinel.live.ticks import TickStream  # noqa: E402
 from bots.tradegenome_sentinel.data.gate_lq02 import identity  # noqa: E402
 from bots.tradegenome_sentinel.data.identity import file_identity  # noqa: E402
@@ -58,6 +58,7 @@ from bots.tradegenome_sentinel.data.loader import load_cache  # noqa: E402
 from bots.tradegenome_sentinel.store.db import connect  # noqa: E402
 from bots.tradegenome_sentinel.viewer import candidates as cand_mod  # noqa: E402
 from bots.tradegenome_sentinel.viewer import db_source  # noqa: E402
+from bots.tradegenome_sentinel.viewer import live_delta  # noqa: E402
 from bots.tradegenome_sentinel.viewer import journal as journal_mod  # noqa: E402
 from bots.tradegenome_sentinel.account import live as account_live  # noqa: E402
 from bots.tradegenome_sentinel.alerts import engine as alerts_engine  # noqa: E402
@@ -101,6 +102,13 @@ REVIEW_DIR = observer.OBSERVER_DIR.parent / "reviews"
 WINDOWS = {Timeframe.M1: timedelta(hours=4), Timeframe.M3: timedelta(hours=8), Timeframe.M5: timedelta(hours=12), Timeframe.M15: timedelta(days=2),
            Timeframe.H1: timedelta(days=7), Timeframe.H4: timedelta(days=30)}
 _RULES: dict = {}
+TF_BY_LABEL = {tf.label: tf for tf in WINDOWS}
+
+
+def hours_arg(q: dict) -> str | None:
+    """The chart candle mode (live/source.py HOURS): market hours by default, `all` for every CoinDCX candle."""
+    h = (q.get("hours") or [HOURS_MARKET])[0]
+    return h if h in HOURS else None
 
 
 def instrument_rules(pair: str, wallet: str) -> dict:
@@ -303,10 +311,13 @@ class State:
                                "stop_buffer": str(self.profile.units.ez_stop_buffer), "warmup_days": ez.WARMUP_DAYS,
                                "status": "ready" if self.ez is not None else "error" if self.z01_error else "pending"}}
 
-    def fixed_ema(self, step: int, n: int, src: str, frm: int, to: int) -> dict:
+    def fixed_ema(self, step: int, n: int, src: str, frm: int, to: int, hours: str = HOURS_MARKET) -> dict:
         """fema-0.1 (viewer/fixed_ema.py): the EMA of one fixed timeframe over this viewer's full history (live: the
-        newest facts build plus the fresher completed bars), points closing in [frm, to]."""
+        newest facts build plus the fresher completed bars), points closing in [frm, to]. `hours` = all: over every
+        CoinDCX candle, weekends included (the chart's candle mode)."""
         live = self.live
+        if hours != HOURS_MARKET and live is not None:
+            return self._fixed_ema_all(step, n, src, frm, to, hours)
         snap = live.snap if live is not None else None
         if live is not None and snap is None:  # the gated bars end weeks ago: no line rather than an old flat one
             return {"error": "live history is still loading; the line appears in a minute or two"}
@@ -331,7 +342,30 @@ class State:
         if not hasattr(self, "_fema"):
             self._fema = fixed_ema.FixedEma()
         pts = self._fema.get(rows_for, version, step, n, src)
-        return {"version": fixed_ema.VERSION, "tf_seconds": step, "n": n, "src": src,
+        return {"version": fixed_ema.VERSION, "tf_seconds": step, "n": n, "src": src, "hours": HOURS_MARKET,
+                "last_ct": pts[-1][0] if pts else None,
+                "points": [[ct, round(v, 6)] for ct, v in fixed_ema.window(pts, frm, to)]}
+
+    def _fixed_ema_all(self, step: int, n: int, src: str, frm: int, to: int, hours: str) -> dict:
+        """fema-0.1 over every stored minute (closed windows included), the native timeframe's 24/7 candles kept and
+        extended as minutes close."""
+        live = self.live
+        native = fixed_ema.NATIVE[fixed_ema.source_step(step)]
+        with self.__dict__.setdefault("_fema_all_lock", threading.Lock()):
+            m1 = live.merged_m1_cached()
+            end = max(m1) + timedelta(minutes=1)
+            cache = self.__dict__.setdefault("_fema_all", {})
+            rows = cache.get(native)
+            # keep the candles opening over a day before the newest one held; rebuild the rest (late minutes, revisions)
+            cut = live.history_start if not rows else datetime.fromtimestamp(rows[-1][0], UTC) - timedelta(days=1)
+            cut -= timedelta(seconds=int(cut.timestamp()) % int(native.delta.total_seconds()))
+            kept = [r for r in rows or [] if r[0] < int(cut.timestamp())]
+            new = [(r["t"], r["ct"], float(r["o"]), float(r["h"]), float(r["l"]), float(r["c"]))
+                   for r in all_hours_rows(m1, native, max(cut, live.history_start), end)]
+            rows = cache[native] = kept + new
+            ema = self.__dict__.setdefault("_fema_all_ema", fixed_ema.FixedEma())
+            pts = ema.get(lambda _tf: rows, (len(rows), hash(tuple(rows[-200:]))), step, n, src)
+        return {"version": fixed_ema.VERSION, "tf_seconds": step, "n": n, "src": src, "hours": hours,
                 "last_ct": pts[-1][0] if pts else None,
                 "points": [[ct, round(v, 6)] for ct, v in fixed_ema.window(pts, frm, to)]}
 
@@ -569,7 +603,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, (STATIC / "sentinel-logo.svg").read_bytes(), "image/svg+xml")
         if url.path in ("/app.js", "/replay.js", "/sessions.js", "/candidates.js", "/nearby.js", "/p6review.js", "/mtf.js", "/execsel.js",
                         "/zones01.js", "/entryzones.js", "/chartnav.js", "/bias.js", "/liquidity.js", "/chain.js", "/drawings.js", "/indicators.js",
-                        "/tradeview.js", "/journal.js", "/livetick.js"):
+                        "/tradeview.js", "/journal.js", "/livetick.js", "/livedelta.js"):
             return self._send(200, (STATIC / url.path[1:]).read_bytes(), "text/javascript; charset=utf-8")
         if url.path == "/api/meta":
             return self._json(self.state.meta())
@@ -579,10 +613,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"error": "date must be YYYY-MM-DD"}, 400)
             return self._json(self.state.day(date.fromisoformat(d)))
         if url.path == "/api/fema":
-            q = fixed_ema.parse(parse_qs(url.query))
-            if isinstance(q, str):
-                return self._json({"error": q}, 400)
-            r = self.state.fixed_ema(*q)
+            qs = parse_qs(url.query)
+            q, hours = fixed_ema.parse(qs), hours_arg(qs)
+            if isinstance(q, str) or hours is None:
+                return self._json({"error": q if isinstance(q, str) else f"hours must be one of {', '.join(HOURS)}"}, 400)
+            r = self.state.fixed_ema(*q, hours=hours)
             return self._json(r, 503 if "error" in r else 200)
         if url.path == "/api/entryzones":
             d = (parse_qs(url.query).get("date") or [""])[0]
@@ -765,7 +800,23 @@ class Handler(BaseHTTPRequestHandler):
             q = (parse_qs(url.query).get("since") or ["0"])[0]
             return self._json(self.state.ticks(live.feed.pair).since(int(q) if q.isdigit() else 0))
         if url.path == "/api/live/view":
-            return self._json(live.live_view())
+            q = parse_qs(url.query)
+            hours = hours_arg(q)
+            if hours is None:
+                return self._json({"error": f"hours must be one of {', '.join(HOURS)}"}, 400)
+            view = live.live_view(hours)
+            if "have" not in q:  # a page from before ld-0.1: the plain view, as before
+                return self._json(view)
+            views = self.state.__dict__.setdefault("live_views", live_delta.Views())
+            return self._json(views.answer(view, q["have"][0] or None))
+        if url.path == "/api/live/older":
+            q = parse_qs(url.query)
+            hours, tf = hours_arg(q), TF_BY_LABEL.get((q.get("tf") or [""])[0])
+            before = (q.get("before") or [""])[0]
+            n = (q.get("n") or ["300"])[0]
+            if hours is None or tf is None or not before.isdigit() or not n.isdigit():
+                return self._json({"error": "tf (1M to 4H), before (epoch seconds), n and hours are required"}, 400)
+            return self._json(live.older_bars(tf, datetime.fromtimestamp(int(before), UTC), int(n), hours))
         if url.path == "/api/live/bias":
             return self._json(live.bias_view())
         if url.path == "/api/live/record":

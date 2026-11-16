@@ -1664,7 +1664,8 @@ function loadStyle() {
 // (timeframe, length, source); fetched again when the shown span grows or, live, once a minute at most.
 const femaSeries = [], femaCache = new Map();
 function femaPoints(c, from, to) {
-  const key = `${c.tf}|${c.period}|${c.src}`, e = femaCache.get(key), now = Date.now();
+  const hrs = S.mode === "live" ? S.hours : "market";  // replay days draw market-hours candles only
+  const key = `${c.tf}|${c.period}|${c.src}|${hrs}`, e = femaCache.get(key), now = Date.now();
   const covered = e && e.from <= from && e.to >= to;
   // the 15 s guard only spares live's minute-by-minute top-ups; a jump to another day (page load: the first replay day,
   // then Live) fetches at once — never a stale day's last value drawn flat across this one (owner, 13-11-2026)
@@ -1673,7 +1674,7 @@ function femaPoints(c, from, to) {
     const next = { from: Math.min(from, e ? e.from : from), to, at: now, busy: true, pts: e ? e.pts : [], err: null,
       gotFrom: e ? e.gotFrom : null, gotTo: e ? e.gotTo : null };  // the span the points really cover
     femaCache.set(key, next);
-    fetch(`/api/fema?tf=${c.tf}&n=${c.period}&src=${c.src}&from=${next.from}&to=${to}`)
+    fetch(`/api/fema?tf=${c.tf}&n=${c.period}&src=${c.src}&from=${next.from}&to=${to}&hours=${hrs}`)
       .then((r) => r.json())
       .then((d) => { if (d.error) throw new Error(d.error); next.pts = d.points; next.gotFrom = next.from; next.gotTo = next.to; })
       .catch((err) => { next.err = String(err.message || err); next.to = -1; })
@@ -1716,7 +1717,7 @@ function renderStyle(data, shown) {
 function femaMenu() {
   const F = Ind.FEMA, opt = (xs, v, f = (x) => x) => xs.map((x) => `<option value="${x}"${x === v ? " selected" : ""}>${f(x)}</option>`).join("");
   const rows = S.style.fema.map((c, i) => {
-    const e = femaCache.get(`${c.tf}|${c.period}|${c.src}`);
+    const e = femaCache.get(`${c.tf}|${c.period}|${c.src}|${S.mode === "live" ? S.hours : "market"}`);
     return `<div class="indrow femarow" data-fema="${i}"><input type="checkbox" data-f="on" ${c.on ? "checked" : ""} title="Show">` +
       `<input type="color" data-f="color" value="${c.color}" title="Colour">` +
       `<select data-f="tf" title="Timeframe (always this one)">${opt(F.TFS, c.tf)}</select>` +
@@ -4449,6 +4450,8 @@ function initSessions() {
   document.querySelectorAll("[data-sess]").forEach((c) => (c.checked = !!S.sess[c.dataset.sess]));
   $("sess-on").onchange = (e) => { S.sess.on = e.target.checked; save(); layoutVolume(); drawSessions(); };
   document.querySelectorAll("[data-sess]").forEach((c) => (c.onchange = () => { S.sess[c.dataset.sess] = c.checked; save(); layoutVolume(); drawSessions(); }));
+  $("hours-all").checked = S.hours === "all";
+  $("hours-all").onchange = (e) => setHours(e.target.checked ? "all" : "market");
   $("vol-on").onchange = (e) => {
     S.vol = e.target.checked;
     try { localStorage.setItem(VOL_KEY, S.vol ? "on" : "off"); } catch { /* per-viewer convenience only */ }
@@ -4653,26 +4656,116 @@ function stopLive() {
   $("modeReplay").classList.add("on"); $("modeLive").classList.remove("on"); document.body.classList.remove("is-live");
 }
 
+// Live polls carry patches (livedelta.js, ld-0.1): the full view once, then only what changed; a full view again every
+// LIVE_FULL_MS as a self-check, and whenever the server no longer knows the view the page holds.
+const LIVE_FULL_MS = 10 * 60 * 1000;
+const LD = typeof LiveDelta !== "undefined";
+// Chart candle mode (live/source.py HOURS): market hours (default, like TradingView OANDA) or every CoinDCX candle,
+// weekends included. Display only — facts, labels and alerts always use market-hours candles. Per viewer.
+const HOURS_KEY = "sentinel.hours";
+S.hours = (() => { try { return localStorage.getItem(HOURS_KEY) === "all" ? "all" : "market"; } catch { return "market"; } })();
+S.older = {}; S.olderMore = {}; S.olderBusy = false;
+
+function resetLiveData() { S.liveRaw = null; S.liveTok = null; S.liveFullAt = 0; S.older = {}; S.olderMore = {}; }
+
+// The Live day the page draws: the server's view with the scroll-back candles in front, copied (the page's own code
+// may add to S.day; the held view must stay exactly the server's for the next patch).
+function liveDay() {
+  const raw = S.liveRaw;
+  return deriveAll(structuredClone({ ...raw, bars: LD ? LiveDelta.withOlder(raw.bars, S.older) : raw.bars }));
+}
+
 async function liveTick() {
   if (S.liveBusy) return;  // never overlap polls (a facts rebuild can slow a response)
   S.liveBusy = true;
+  const full = !LD || !S.liveTok || Date.now() - (S.liveFullAt || 0) > LIVE_FULL_MS;
+  const hours = S.hours;
   let v;
-  try { v = await (await fetch("/api/live/view", { signal: AbortSignal.timeout(LIVE_TIMEOUT_MS) })).json(); } catch (e) { v = { error: "the viewer server did not answer" }; }
+  try {
+    const q = LD ? `?hours=${hours}&have=${full ? "" : S.liveTok}` : "";
+    v = await (await fetch("/api/live/view" + q, { signal: AbortSignal.timeout(LIVE_TIMEOUT_MS) })).json();
+  } catch (e) { v = { error: "the viewer server did not answer" }; }
   finally { S.liveBusy = false; }
-  if (S.mode !== "live") return;
+  if (S.mode !== "live" || hours !== S.hours) return;
   if (v.error) {
     $("pickmsg").textContent = "Live view unavailable: " + v.error + ". Retrying every 5 s; replay still works.";
     showStatus({ state: "DISCONNECTED", error: v.error });
     S.feedState = "DISCONNECTED"; render();
     return;
   }
+  let raw = v;
+  if (LD) {
+    raw = LiveDelta.next(S.liveRaw, S.liveTok, v);
+    if (!raw) { S.liveTok = null; setTimeout(liveTick, 0); return; }  // the server lost our base: take the full view
+    if (!v.patch) S.liveFullAt = Date.now();
+    // candles that slid out of the view's window stay on the chart as scroll-back candles (no gap when scrolled back)
+    if (S.liveRaw && S.liveRaw.hours === raw.hours) {
+      for (const [tf, rows] of Object.entries(S.liveRaw.bars || {})) {
+        const own = (raw.bars || {})[tf] || [], first = own.length ? own[0].t : Infinity;
+        const gone = rows.filter((b) => b.t < first);
+        if (gone.length) S.older[tf] = mergeOlder(S.older[tf], gone);
+      }
+    }
+    S.liveTok = v.token;
+  }
+  S.liveRaw = raw;
   $("pickmsg").textContent = "";
-  S.live = Replay.liveSession(v);
-  S.day = deriveAll(v); S.asOf = v.asof; S.feedState = S.live.state;
+  S.live = Replay.liveSession(raw);
+  S.day = LD ? liveDay() : deriveAll(raw); S.asOf = raw.asof; S.feedState = S.live.state;
   render();
   if (!S.liveFit) { recentView(); S.liveFit = true; }
   if (S.al.mark && S.al.mark.pending) alertFocus();  // "show" from a notification: the live data has arrived
-  showStatus(v.status);
+  showStatus(raw.status);
+}
+
+// held scroll-back candles plus candles that just left the view's window (all oldest first; by open time, no repeats)
+function mergeOlder(held, gone) {
+  const m = new Map();
+  for (const b of held || []) m.set(b.t, b);
+  for (const b of gone) m.set(b.t, b);
+  return [...m.values()].sort((a, b) => a.t - b.t);
+}
+
+// Scroll-back (Live): near the left edge, the next older candles of the shown timeframe's source come from the server
+// (/api/live/older) and go in front; the view stays on the same candles. Display only: no facts or labels with them.
+const OLDER_EDGE = 20, OLDER_N = 500;
+async function loadOlder() {
+  if (!LD || S.mode !== "live" || S.olderBusy || !S.liveRaw || !S.drawn || !S.drawn.length) return;
+  const r = chart.timeScale().getVisibleLogicalRange();
+  if (!r || r.from > OLDER_EDGE) return;
+  const sec = (TFS.find(([n]) => n === S.tf) || [])[1];
+  if (!sec) return;
+  const src = sourceTf(sec);
+  if (S.olderMore[src] === false) return;
+  const own = (S.day.bars[src] || []);
+  if (!own.length) return;
+  const hours = S.hours, before = own[0].t;
+  S.olderBusy = true;
+  let d;
+  try { d = await (await fetch(`/api/live/older?tf=${src}&before=${before}&n=${OLDER_N}&hours=${hours}`, { signal: AbortSignal.timeout(LIVE_TIMEOUT_MS) })).json(); }
+  catch { d = { error: "the viewer server did not answer" }; }
+  finally { S.olderBusy = false; }
+  if (S.mode !== "live" || hours !== S.hours || d.error || !Array.isArray(d.bars)) return;
+  S.olderMore[src] = !!d.more && d.bars.length > 0;
+  if (!d.bars.length) return;
+  const firstT = S.drawn[0].t, range = chart.timeScale().getVisibleLogicalRange();
+  S.older[src] = mergeOlder(S.older[src], d.bars);
+  S.day = liveDay();
+  render();
+  const k = S.drawn.findIndex((b) => b.t === firstT);
+  if (k > 0 && range) chart.timeScale().setVisibleLogicalRange({ from: range.from + k, to: range.to + k });
+}
+let olderRaf = 0;
+chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
+  if (!olderRaf && S.mode === "live") olderRaf = requestAnimationFrame(() => { olderRaf = 0; loadOlder(); });
+});
+
+function setHours(h) {
+  S.hours = h === "all" ? "all" : "market";
+  try { localStorage.setItem(HOURS_KEY, S.hours); } catch { /* per-viewer convenience only */ }
+  femaCache.clear();
+  resetLiveData();
+  if (S.mode === "live") { S.liveFit = false; liveTick(); } else render();
 }
 
 // Back on the page (phone unlocked, app switched, network back): show the newest data now, not at the next timer.
@@ -4723,6 +4816,7 @@ function enterLive() {
   if (S.timer) $("play").click();
   stopLive();
   S.mode = "live"; S.liveFit = false; S.sel = null; S.candSel = null; S.loc = null;
+  resetLiveData();
   document.body.classList.add("live");
   $("modeLive").classList.add("on"); $("modeReplay").classList.remove("on"); document.body.classList.add("is-live");
   navDay(null);
