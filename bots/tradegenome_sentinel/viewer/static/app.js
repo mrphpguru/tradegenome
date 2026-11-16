@@ -2032,13 +2032,21 @@ function initChartNav() {
   };
   $("navout").onclick = () => apply((r, n) => ChartNav.zoom(r, n, -1));
   $("navin").onclick = () => apply((r, n) => ChartNav.zoom(r, n, 1));
-  $("navlatest").onclick = () => apply(ChartNav.latest);
+  $("navlatest").onclick = () => { autoPrice(); apply(ChartNav.latest); };
   $("navreset").onclick = () => {
     pending = null;
     if (!S.day) return;
+    autoPrice();
     render();
     recentView();
   };
+}
+
+// ⟳ and ≫ put the price axis back on automatic: a drag or pinch on the price axis (easy on a phone) switches it to a
+// fixed range, which then squashes the candles into a flat line (owner, 16 Nov 2026).
+function autoPrice() {
+  candles.priceScale().applyOptions({ autoScale: true });
+  chart.priceScale("vol").applyOptions({ autoScale: true });
 }
 
 // ⟳ and the first Live tick: the recent bars at a readable density (ChartNav.recent), not the whole day.
@@ -4724,7 +4732,7 @@ async function liveTick() {
   S.live = Replay.liveSession(raw);
   S.day = LD ? liveDay() : deriveAll(raw); S.asOf = raw.asof; S.feedState = S.live.state;
   render();
-  if (!S.liveFit) { recentView(); S.liveFit = true; }
+  if (!S.liveFit) { recentView(); S.liveFit = true; S.liveFitAt = Date.now(); }
   if (S.al.mark && S.al.mark.pending) alertFocus();  // "show" from a notification: the live data has arrived
   showStatus(raw.status);
 }
@@ -4743,7 +4751,7 @@ const OLDER_EDGE = 20, OLDER_N = 500;
 async function loadOlder() {
   if (!LD || S.mode !== "live" || S.olderBusy || !S.liveRaw || !S.drawn || !S.drawn.length) return;
   const r = chart.timeScale().getVisibleLogicalRange();
-  if (!r || r.from > OLDER_EDGE) return;
+  if (!r || r.from > OLDER_EDGE || !S.liveFit || Date.now() - (S.liveFitAt || 0) < 1500) return;  // not before the first fit
   const sec = (TFS.find(([n]) => n === S.tf) || [])[1];
   if (!sec) return;
   const src = sourceTf(sec);

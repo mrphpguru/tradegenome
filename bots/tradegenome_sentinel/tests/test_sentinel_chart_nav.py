@@ -128,6 +128,17 @@ def test_the_handlers_change_the_viewport_only():
     assert "initChartNav();" in app[app.index("async function init() {"):]
 
 
+def test_reset_and_latest_put_the_price_axis_back_on_automatic():
+    # owner 16 Nov 2026: after a drag / pinch on the price axis, ⟳ and ≫ left the candles squashed in a fixed range
+    app = APP_JS.read_text(encoding="utf-8")
+    body = app[app.index("function initChartNav() {"):app.index("// ---- ez-0.1 entry / exit zones")]
+    reset = body[body.index('$("navreset").onclick'):body.index("function autoPrice()")]
+    latest = body[body.index('$("navlatest").onclick'):body.index('$("navreset").onclick')]
+    assert "autoPrice();" in reset and "autoPrice();" in latest
+    auto = body[body.index("function autoPrice()"):]
+    assert "candles.priceScale().applyOptions({ autoScale: true })" in auto and 'priceScale("vol")' in auto
+
+
 @need_node
 def test_recent_shows_a_readable_window_ending_at_the_latest_bar():
     # phone pane ~288 px → 16 bars; desktop 1200 px → 67 bars; both end at the last drawn bar plus the right padding
