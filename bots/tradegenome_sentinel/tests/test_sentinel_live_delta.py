@@ -170,3 +170,38 @@ console.log(JSON.stringify(out));
 """
     r = subprocess.run(["node", "-e", script, str(JS)], input=json.dumps(cases), capture_output=True, text=True, check=True)
     assert all(json.loads(r.stdout)), r.stdout
+
+
+def test_the_viewer_endpoint_gives_a_token_for_an_empty_have_and_then_patches():
+    import threading
+    import urllib.request
+    from types import SimpleNamespace
+
+    from bots.tradegenome_sentinel.viewer import server
+
+    now = datetime(2026, 4, 15, 10, 0, 30, tzinfo=UTC)
+    src, feed, api, clock = live_source(now, end=now + timedelta(minutes=10))
+    feed.poll()
+    src.rebuild()
+    old_state = getattr(server.Handler, "state", None)
+    server.Handler.state = SimpleNamespace(live=src, live_reason=None)
+    httpd = server.ViewerHTTPServer(("127.0.0.1", 0), server.Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    get = lambda q: json.loads(urllib.request.urlopen(f"http://127.0.0.1:{httpd.server_port}{q}", timeout=30).read())
+    try:
+        full = get("/api/live/view?hours=market&have=")
+        assert full["token"] and "patch" not in full and full["hours"] == "market"
+        clock.t = now + timedelta(minutes=3)
+        feed.poll()
+        p = get(f"/api/live/view?hours=market&have={full['token']}")
+        assert p["base"] == full["token"] and "patch" in p
+        plain = get("/api/live/view")  # a page from before ld-0.1
+        assert "token" not in plain and "bars" in plain
+        older = get(f"/api/live/older?tf=15M&before={full['bars']['15M'][0]['t']}&n=50&hours=all")
+        assert len(older["bars"]) == 50 and older["hours"] == "all"
+        with pytest.raises(urllib.error.HTTPError) as e:
+            get("/api/live/view?hours=bad")
+        assert e.value.code == 400
+    finally:
+        httpd.shutdown()
+        server.Handler.state = old_state

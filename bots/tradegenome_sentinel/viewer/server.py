@@ -800,7 +800,7 @@ class Handler(BaseHTTPRequestHandler):
             q = (parse_qs(url.query).get("since") or ["0"])[0]
             return self._json(self.state.ticks(live.feed.pair).since(int(q) if q.isdigit() else 0))
         if url.path == "/api/live/view":
-            q = parse_qs(url.query)
+            q = parse_qs(url.query, keep_blank_values=True)  # "have=" (empty): the page asks for a first full view
             hours = hours_arg(q)
             if hours is None:
                 return self._json({"error": f"hours must be one of {', '.join(HOURS)}"}, 400)
