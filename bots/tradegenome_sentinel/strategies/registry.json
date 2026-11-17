@@ -109,7 +109,23 @@
      "baseline": "baselines/ema5-snapback_0.6_xau.json"
     },
     "xag": {
-     "status": "not tested"
+     "status": "live",
+     "since": "2026-11-17",
+     "baseline": "baselines/ema5-snapback_0.6_xag.json",
+     "backtest_to": "2026-11-03",
+     "note": "Gold's point values ÷ 32.4 (silver's volatility ratio) on the 0.01 tick: gap 0.03 · cancel 0.01 · confirm 0.01 · stop buffer 0.03. Size 13 quantity, fee 0.0118 % a fill (doc 78).",
+     "settings": {
+      "sells": true,
+      "buys": false,
+      "min_gap": "0.03",
+      "body_pct": "45",
+      "cancel": "0.01",
+      "confirm": "0.01",
+      "stop_mode": "setup",
+      "stop_buffer": "0.03",
+      "target_mode": "risk",
+      "target_r": "1"
+     }
     },
     "natgas": {
      "status": "not tested"
@@ -133,9 +149,14 @@
      "period": "Holdout · 17 Aug – 10 Oct",
      "result": "+$11 · 102 trades · PF 1.05",
      "note": "the pre-registered target-10 version failed here (−$33)"
+    },
+    {
+     "period": "Silver · 19 Feb – 3 Nov (clean: never shaped the rule)",
+     "result": "−17.4R · 536 trades · 50.9 % won · PF 1.01 · random direction as good in 30 % of runs",
+     "note": "pre-registered FAIL (branch exp/ema5-silver, research_ema5_silver_2026-11-17); live on paper from 17 Nov at the owner's request"
     }
    ],
-   "verdict": "No confirmed edge yet: positive in every period but small after the development period. The live test decides.",
+   "verdict": "No confirmed edge yet: positive in every gold period but small after the development period, and it fails on silver. The live tests decide.",
    "history": [
     {
      "version": "0.1",
@@ -151,6 +172,11 @@
      "version": "0.6",
      "date": "2026-11-01",
      "change": "sells only · gap 1 · stop setup high + 1 · target 1 × risk (stop study + month-by-month, REPORT_FLIP §10–12)"
+    },
+    {
+     "version": "0.6",
+     "date": "2026-11-17",
+     "change": "same rule on silver in silver's values (gold ÷ 32.4); backtest FAIL, live on paper at the owner's request (doc 78)"
     }
    ]
   },

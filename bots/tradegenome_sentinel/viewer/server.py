@@ -874,8 +874,8 @@ class Handler(BaseHTTPRequestHandler):
         """EMA5 setups of the last `days` trading days (1–30) with the saved settings, each followed to its result on
         the live recorder's minutes (alerts/ema5.py past): read-only, for the chart overlay."""
         m = self._alert_market()
-        if not m.live_dir:
-            return self._json({"error": "EMA5 signals run on gold only"}, 404)
+        if "ema5" not in alerts_store.on_market(m):
+            return self._json({"error": "EMA5 signals do not run on this market"}, 404)
         try:
             days = int((parse_qs(url.query).get("days") or ["2"])[0])
         except ValueError:
@@ -885,14 +885,14 @@ class Handler(BaseHTTPRequestHandler):
         s = alerts_store.load(m)["settings"]["ema5"]
         now = datetime.now(UTC)
         minutes = ema5.recent_minutes(now, days=days * 2 + 3, root=m.live_dir)
-        return self._json({**ema5.past(minutes, s, days), "settings": s})
+        return self._json({**ema5.past(minutes, s, days, m.key), "settings": s})
 
     def _emabuy_past(self, url) -> None:
         """EMA buy 15M setups of the last `days` trading days (1–30) with the saved settings, each followed to its
         result on the live recorder's minutes (alerts/emabuy.py past): read-only, for the chart overlay."""
         m = self._alert_market()
-        if not m.live_dir:
-            return self._json({"error": "EMA buy signals run on gold only"}, 404)
+        if "emabuy" not in alerts_store.on_market(m):
+            return self._json({"error": "EMA buy signals do not run on this market"}, 404)
         try:
             days = int((parse_qs(url.query).get("days") or ["5"])[0])
         except ValueError:

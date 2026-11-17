@@ -239,7 +239,7 @@ def pass_ema5(m: store.Market, state: dict, s: dict, now: datetime, root: Path, 
         st["trades"] = trades  # before sending: a closed trade is never reported twice
         if tr["status"] in ("win", "loss"):
             fire(m, "ema5", f"TradeGenome · {m.label} {ema5.word(tr['side'])} · EMA5 result",
-                 ema5.result_text(m.label, tr, ema5.score(trades), ema5.ema200_split(trades)),
+                 ema5.result_text(m.label, tr, ema5.score(trades, m.key), ema5.ema200_split(trades, m.key)),
                  None, root, settings=s, now=now, where=mark(m, tr["exit_ms"], "1M", [tr["entry"], tr["exit"]]),
                  ema5_key=tr["key"], event="result", result=decisions.result_of_trade(tr),
                  **({"ema200": tr["ema200"]} if "ema200" in tr else {}))
@@ -273,7 +273,7 @@ def pass_ema5(m: store.Market, state: dict, s: dict, now: datetime, root: Path, 
         overlap = any(t["status"] in ("waiting", "open") and not t["overlap"] for t in st["trades"])
         tag = ema200_tag(m, now, r["entry_ms"])
         if fresh:
-            st["trades"] = [*st["trades"], ema5.open_trade(r, es, overlap) | {"ema200": tag}][-200:]
+            st["trades"] = [*st["trades"], ema5.open_trade(r, es, overlap, m.key) | {"ema200": tag}][-200:]
         fire(m, "ema5", f"TradeGenome · {m.label} {ema5.word(r['side'])} · EMA5 setup", ema5.ready_text(m.label, r, es, overlap, tag),
              None, root, push=fresh, settings=s, now=now, where=mark(m, r["conf_ms"], "3M", [str(r["conf_close"])]),
              ema5_key=ema5.key(r), event="ready", ema200=tag)
@@ -327,7 +327,7 @@ def pass_near(m, st, es, s, m3, em, status, ready, sent, first, now, now_ms, roo
         fresh = now_ms - (r["conf_ms"] + ema5.STEP) <= late
         if fresh:
             busy = any(t["status"] in ("waiting", "open") and not t["overlap"] for t in st.get("near") or [])
-            st["near"] = [*(st.get("near") or []), ema5.open_trade(r, es, busy)][-200:]
+            st["near"] = [*(st.get("near") or []), ema5.open_trade(r, es, busy, m.key)][-200:]
         fire(m, "ema5_near", f"TradeGenome · {m.label} EMA5 near miss", ema5.near_ready_text(m.label, r, es), None, root, push=fresh,
              settings=s, now=now, where=mark(m, r["conf_ms"], "3M", [str(r["conf_close"])]), event="near_ready")
 
@@ -640,7 +640,7 @@ def pass_market(m: store.Market, state: dict, now: datetime, get, root: Path = s
         levels = [a["level"]] if a["kind"] == "price" else [a["zone"]["bottom"], a["zone"]["top"]]
         fire(m, a["kind"], f"TradeGenome · {m.label} {a['kind']} alert", text, None, root, settings=s, now=now,
              where=mark(m, c.open_ms, tf, levels), alert_id=a["id"])
-    if m.live_dir:
+    if m.live_dir and "ema5" in m.engines:
         try:
             pass_ema5(m, state, s, now, root, ema5_minutes)
             state.setdefault("ema5", {})["error"] = None
@@ -649,6 +649,7 @@ def pass_market(m: store.Market, state: dict, now: datetime, get, root: Path = s
             if (state.get("ema5") or {}).get("error") != err:
                 log(err, m.key, traceback.format_exc(limit=3))
             state.setdefault("ema5", {})["error"] = err
+    if m.live_dir and "emabuy" in m.engines:
         try:
             pass_emabuy(m, state, s, now, root, emabuy_minutes)
             state.setdefault("emabuy", {})["error"] = None
@@ -657,7 +658,7 @@ def pass_market(m: store.Market, state: dict, now: datetime, get, root: Path = s
             if (state.get("emabuy") or {}).get("error") != err:
                 log(err, m.key, traceback.format_exc(limit=3))
             state.setdefault("emabuy", {})["error"] = err
-    if m.key == "xau":
+    if "trend200" in m.engines:
         try:
             pass_trend200(m, state, s, now, root, trend200_minutes)
             state.setdefault("trend200", {})["error"] = None

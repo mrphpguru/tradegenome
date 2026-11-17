@@ -39,6 +39,17 @@ ROLL = 20
 LEVELS = ["ok", "early", "watch", "alert"]
 
 
+def engine_for(st: dict, market: str):
+    """The live engine module, or its per-market view where it has one (ema5, ngfvg: for_market)."""
+    eng = ENGINES.get(st["engine"])
+    return eng.for_market(market) if eng is not None and hasattr(eng, "for_market") else eng
+
+
+def settings_for(st: dict, market: str) -> dict:
+    """The version's settings on this market: a market with its own values (EMA5 silver, doc 78) lists them."""
+    return (st["markets"].get(market) or {}).get("settings") or st["settings"]
+
+
 def registry() -> dict:
     return json.loads(REGISTRY.read_text(encoding="utf-8"))
 
@@ -137,6 +148,8 @@ def build_baseline(sid: str, market: str) -> Path:
         return _build_ngfvg_baseline(st, market)
     if st and st["engine"] == "trend200" and market == "xau":
         return _build_trend200_baseline(st, market)
+    if st and st["engine"] == "ema5" and market != "xau" and market in ema5.UNITS:
+        return _build_ema5_market_baseline(st, market)
     if not st or st["engine"] not in ENGINES or market != "xau":
         raise SystemExit(f"no baseline builder for {sid} on {market}")
     eng = ENGINES[st["engine"]]
@@ -165,6 +178,46 @@ def build_baseline(sid: str, market: str) -> Path:
            "stats": stats(tk, weeks), "periods": per, "by_month": split(tk, month), "by_session": split(tk, session),
            "trades": [{k: t[k] for k in ("side", "entry_ms", "exit_ms", "status", "net_pts", "risk_pts")} for t in tk]}
     p = ROOT / st["markets"][market]["baseline"]
+    p.write_text(json.dumps(out, indent=1), encoding="utf-8")
+    return p
+
+
+def _build_ema5_market_baseline(st: dict, market: str) -> Path:
+    """EMA5 on a market other than gold (doc 78): the live engine in that market's values over its archived minutes in
+    the database, from the development start to the day its live recorder starts (`backtest_to` in the registry);
+    the recordings after it are the paper record."""
+    from bots.tradegenome_sentinel.alerts import store
+    from bots.tradegenome_sentinel.instrument import profile as ip
+    from bots.tradegenome_sentinel.store.db import connect
+
+    mk = st["markets"][market]
+    eng = ema5.for_market(market)
+    ms = lambda d: int(datetime.fromisoformat(d).replace(tzinfo=UTC).timestamp() * 1000)  # noqa: E731
+    end_ms = ms(mk["backtest_to"])
+    conn = connect()
+    c = conn.cursor()
+    c.execute("SELECT open_ms, open, high, low, close FROM sentinel_raw_candles WHERE pair=%s AND resolution='1' AND open_ms<%s "
+              "ORDER BY open_ms", (store.MARKETS[market].pair, end_ms))
+    minutes = {int(t): (Decimal(str(o)), Decimal(str(h)), Decimal(str(lo)), Decimal(str(x))) for t, o, h, lo, x in c.fetchall()}
+    conn.close()
+    settings = eng.settings_of(settings_for(st, market))
+    periods = {k: v for k, v in ip.get(market).periods.items() if k != "warm-up"}
+    start = int(periods["development"][0].timestamp() * 1000)
+    tk = taken(setups(eng.past(minutes, settings, 10_000), start))
+    unit = (eng.LOTS, eng.PTS_DP)
+    per = {}
+    for name, (a, b) in periods.items():
+        lo, hi = int(a.timestamp() * 1000), min(int(b.timestamp() * 1000) if b else end_ms, end_ms)
+        per[name] = stats([t for t in tk if lo <= t["entry_ms"] < hi], (hi - lo) / (7 * 86_400_000), *unit) | {"from_ms": lo, "to_ms": hi}
+    stamp = hashlib.sha256(json.dumps([[t, *map(str, v)] for t, v in sorted(minutes.items())]).encode()).hexdigest()[:16]
+    out = {"format": "tg-sentinel-baseline/1", "strategy": st["id"], "version": st["version"], "market": market,
+           "settings": settings, "engine": "alerts/ema5.py past (the live engine's code, this market's values)",
+           "built_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+           "data": {"file": f"sentinel_raw_candles {store.MARKETS[market].pair}", "sha256": stamp, "from_ms": start, "to_ms": end_ms},
+           "stats": stats(tk, (end_ms - start) / (7 * 86_400_000), *unit), "periods": per,
+           "by_month": split(tk, month, *unit), "by_session": split(tk, session, *unit),
+           "trades": [{k: t[k] for k in ("side", "entry_ms", "exit_ms", "status", "net_pts", "risk_pts")} for t in tk]}
+    p = ROOT / mk["baseline"]
     p.write_text(json.dumps(out, indent=1), encoding="utf-8")
     return p
 
@@ -405,7 +458,7 @@ def detail(sid: str, market: str, now: datetime, live_dir: Path | None, live_all
     out["baseline"] = None if base is None else {k: base[k] for k in ("version", "settings", "engine", "built_utc", "data", "stats",
                                                                       "periods", "by_month", "by_session")}
     if base is not None:  # stored baselines grouped by the old UTC hours: regrouped by the catalog's sessions (doc 75)
-        u = (ENGINES[st["engine"]].for_market(market) if st["engine"] == "ngfvg" else ENGINES.get(st["engine"])) if st["engine"] in ENGINES else None
+        u = engine_for(st, market) if st["engine"] in ENGINES else None
         out["baseline"]["by_session"] = split(taken([{**t, "skipped": False} for t in base["trades"] if t.get("entry_ms")]), session,
                                               getattr(u, "LOTS", None), getattr(u, "PTS_DP", 2))
     if base is not None and st["engine"] in ("ngfvg", "trend200"):
@@ -413,17 +466,15 @@ def detail(sid: str, market: str, now: datetime, live_dir: Path | None, live_all
     if base is None or live_dir is None or st["engine"] not in ENGINES:
         out["paper"] = None
         return out
-    eng = ENGINES[st["engine"]]
-    if st["engine"] == "ngfvg":
-        eng = eng.for_market(market)
+    eng = engine_for(st, market)
     lots, dp = getattr(eng, "LOTS", None), getattr(eng, "PTS_DP", 2)
     if hasattr(eng, "UNITS"):
         out["units"] = eng.UNITS
-    diffs = _settings_diff(st["settings"], live_settings)
+    diffs = _settings_diff(settings_for(st, market), live_settings)
     after = base["data"]["to_ms"]
     days = max(3, (now - datetime.fromtimestamp(after / 1000, UTC)).days + 3) + WARMUP_DAYS[st["engine"]]
     minutes = eng.minutes(now, days) if hasattr(eng, "minutes") else ema5.recent_minutes(now, days=days, root=live_dir)
-    rows = setups(eng.past(minutes, eng.settings_of(st["settings"]), 10_000), after) if minutes else []
+    rows = setups(eng.past(minutes, eng.settings_of(settings_for(st, market)), 10_000), after) if minutes else []
     first_ms = min(minutes) if minutes else None
     weeks = (out["now_ms"] - max(after, first_ms or after)) / (7 * 86_400_000)
     since = ist_midnight_ms(ms["since"]) if ms.get("since") else None

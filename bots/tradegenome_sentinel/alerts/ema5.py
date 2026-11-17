@@ -44,13 +44,64 @@ RULE_06 = {"sells": True, "buys": False, "min_gap": "1", "body_pct": "45", "canc
            "stop_mode": "setup", "stop_buffer": "1", "target_mode": "risk", "target_r": "1"}
 
 
-def settings_of(saved: dict | None) -> dict:
-    return {**DEFAULTS, **{k: v for k, v in (saved or {}).items() if k in DEFAULTS}}
+# Per market (78_EMA5_SILVER.md): gold is the rule's own market. Another market takes gold's point values divided by its
+# volatility ratio (median ATR(5M) gold / market, instrument/profile.py), on its tick, one tick minimum; its size is
+# 0.40 x that ratio (the same money on a normal candle); its fee is CoinDCX's listed fee; net points keep `dp` decimals.
+UNITS = {
+    "xau": {"lots": Decimal("0.40"), "fee": FEE, "dp": 2, "values": {}},
+    "xag": {"lots": Decimal("13"), "fee": Decimal("0.000118"), "dp": 4,  # gold / 32.4, 0.01 tick
+            "values": {"min_gap": "0.03", "cancel": "0.01", "confirm": "0.01", "stop_buffer": "0.03", "near_min": "0.02",
+                       "stop": "0.31", "target": "0.31"}},
+}
 
 
-def clean(patch: dict, current: dict) -> dict:
+def units(market: str | None) -> dict:
+    return UNITS[market or "xau"]
+
+
+def rule_06(market: str | None = None) -> dict:
+    """Rule 0.6 in this market's values."""
+    v = units(market)["values"]
+    return {**RULE_06, **{k: v[k] for k in RULE_06 if k in v}}
+
+
+class Market:
+    """EMA5 on one market, in the shape the strategy tracker reads (strategies/tracker.py: LOTS, PTS_DP, FEE_RATE,
+    settings_of, past)."""
+
+    def __init__(self, key: str):
+        u = units(key)
+        self.key, self.LOTS, self.PTS_DP, self.FEE_RATE = key, u["lots"], u["dp"], u["fee"]
+        self.UNITS = {"dp": u["dp"], "size": f"{u['lots']} {'lots' if key == 'xau' else 'quantity'}", "fee": f"{format((u['fee'] * 100).normalize(), 'f')} %"}
+
+    def settings_of(self, saved: dict | None = None) -> dict:
+        return settings_of(saved, self.key)
+
+    def past(self, minutes: dict, s: dict, days: int) -> dict:
+        return past(minutes, s, days, self.key)
+
+
+def for_market(key: str) -> Market:
+    if key not in UNITS:
+        raise KeyError(f"EMA5 has no values for market {key!r}")
+    return Market(key)
+
+
+def defaults(market: str | None = None) -> dict:
+    """Gold keeps its first (0.5) defaults; another market starts on rule 0.6 in its own values."""
+    if (market or "xau") == "xau":
+        return dict(DEFAULTS)
+    return {**DEFAULTS, **units(market)["values"], **rule_06(market)}
+
+
+def settings_of(saved: dict | None, market: str | None = None) -> dict:
+    d = defaults(market)
+    return {**d, **{k: v for k, v in (saved or {}).items() if k in d}}
+
+
+def clean(patch: dict, current: dict, market: str | None = None) -> dict:
     """Validate a page change of the EMA5 settings; returns the new settings or raises ValueError."""
-    s = settings_of(current)
+    s = settings_of(current, market)
     for k in ("on", "sells", "buys", "heads_up", "near_miss", "near_gaps"):
         if k in patch:
             s[k] = bool(patch[k])
@@ -282,13 +333,15 @@ def ema200_line(tag: dict | None) -> str:
             + (f", {abs(tag['dist_atr']):.2f} ATR {tag['side']})" if tag.get("dist_atr") is not None else ")"))
 
 
-def ema200_split(trades: list[dict]) -> dict:
+def ema200_split(trades: list[dict], market: str | None = None) -> dict:
     """Closed live trades (taken one at a time, as score) split by the EMA 200 tag recorded at the setup."""
+    dp = units(market)["dp"]
+
     def tally(xs):
         pts = sum((Decimal(t["net_pts"]) for t in xs), Decimal(0))
         wins = sum(t["status"] == "win" for t in xs)
         return {"trades": len(xs), "wins": wins, "win_pct": round(wins * 100 / len(xs), 1) if xs else None,
-                "net_pts": str(round(pts, 2))}
+                "net_pts": str(round(pts, dp))}
     done = [t for t in trades if t["status"] in ("win", "loss") and not t["overlap"]]
     side = lambda t: (t.get("ema200") or {}).get("side")  # noqa: E731
     return {"all": tally(done), "above": tally([t for t in done if side(t) == "above"]),
@@ -297,8 +350,9 @@ def ema200_split(trades: list[dict]) -> dict:
 
 # ---- paper trades (the live test) ----------------------------------------------------------------------------------
 
-def open_trade(r: dict, s: dict, overlap: bool) -> dict:
-    """A tracked trade for a ready setup: entry at the entry candle's first minute open once recorded."""
+def open_trade(r: dict, s: dict, overlap: bool, market: str | None = None) -> dict:
+    """A tracked trade for a ready setup: entry at the entry candle's first minute open once recorded. A market other
+    than gold is stored on the trade, so its fee, size and decimals follow it."""
     short = r["side"] == "short"
     level = None
     if s.get("stop_mode") == "setup" and r.get("setup_extreme") is not None:
@@ -307,7 +361,7 @@ def open_trade(r: dict, s: dict, overlap: bool) -> dict:
     return {"key": key(r), "side": r["side"], "ret_ms": r["ret_ms"], "conf_ms": r["conf_ms"], "entry_ms": r["entry_ms"],
             "stop_pts": s["stop"], "target_pts": s["target"], "stop_level": level,
             "target_r": s["target_r"] if s.get("target_mode") == "risk" else None,
-            "overlap": overlap, "status": "waiting", "entry": None}
+            "overlap": overlap, "status": "waiting", "entry": None} | ({"market": market} if market and market != "xau" else {})
 
 
 def levels(tr: dict, p: Decimal) -> tuple[Decimal, Decimal] | None:
@@ -349,19 +403,22 @@ def step_trade(tr: dict, minutes: dict) -> dict:
         if hit_s or hit_t:
             x = stop if hit_s else target
             gross = (p - x) if short else (x - p)
-            net = gross - (p + x) * FEE
+            u = units(tr.get("market"))
+            fee = u["fee"] if tr.get("market") else FEE  # gold reads the module fee (the research sets it)
+            net = gross - (p + x) * fee
             tr |= {"status": "loss" if hit_s else "win", "exit": str(x), "exit_ms": t,
-                   "net_pts": str(round(net, 2)), "net_usd": str(round(net * LOTS, 2))}
+                   "net_pts": str(round(net, u["dp"])), "net_usd": str(round(net * u["lots"], 2))}
             break
     return tr
 
 
-def score(trades: list[dict]) -> dict:
+def score(trades: list[dict], market: str | None = None) -> dict:
     """The live test's score: closed trades taken one at a time (as the backtest)."""
+    u = units(market)
     done = [t for t in trades if t["status"] in ("win", "loss") and not t["overlap"]]
     pts = sum((Decimal(t["net_pts"]) for t in done), Decimal(0))
-    return {"trades": len(done), "wins": sum(t["status"] == "win" for t in done), "net_pts": str(round(pts, 2)),
-            "net_usd": str(round(pts * LOTS, 2)),
+    return {"trades": len(done), "wins": sum(t["status"] == "win" for t in done), "net_pts": str(round(pts, u["dp"])),
+            "net_usd": str(round(pts * u["lots"], 2)),
             "open": sum(t["status"] in ("waiting", "open") for t in trades)}
 
 
@@ -396,7 +453,7 @@ def watch_rows(failed: list[dict], pending: dict | None, at: dict, since: int, k
     return rows
 
 
-def past(minutes: dict, s: dict, days: int) -> dict:
+def past(minutes: dict, s: dict, days: int, market: str | None = None) -> dict:
     """Every ready setup of the last `days` IST dates with the given settings, each followed to its stop / target on
     the recorded minutes, one trade at a time as the live test (a setup whose entry comes before the open trade's exit
     is marked skipped and still followed, for reference). Candle facts per setup for the chart; a summary of the taken
@@ -412,7 +469,7 @@ def past(minutes: dict, s: dict, days: int) -> dict:
         if r["ret_ms"] < since or not side_on(s, r["side"]):
             continue
         skipped = r["entry_ms"] <= busy
-        tr = step_trade(open_trade(r, s, skipped), minutes)
+        tr = step_trade(open_trade(r, s, skipped, market), minutes)
         if not skipped and tr["status"] != "void":
             busy = tr.get("exit_ms", float("inf")) if tr["status"] in ("win", "loss") else float("inf")
 
@@ -429,12 +486,14 @@ def past(minutes: dict, s: dict, days: int) -> dict:
                      "gap": candle(r["gap_ms"]), "ret": candle(r["ret_ms"]), "conf": candle(r["conf_ms"])})
     taken = [x for x in rows if not x["skipped"] and x["status"] in ("win", "loss")]
 
+    u = units(market)
+
     def tally(xs):
         pts = sum((Decimal(x["net_pts"]) for x in xs), Decimal(0))
         wins = sum(x["status"] == "win" for x in xs)
         return {"trades": len(xs), "wins": wins, "losses": len(xs) - wins,
                 "win_pct": str(round(Decimal(wins * 100) / len(xs), 1)) if xs else None,
-                "net_pts": str(round(pts, 2)), "net_usd": str(round(pts * LOTS, 2))}
+                "net_pts": str(round(pts, u["dp"])), "net_usd": str(round(pts * u["lots"], 2))}
     return {"since_ms": since, "days": days, "newest_ms": m3[-1][0] if m3 else None, "setups": rows,
             "watch": watch_rows(failed, pending, at, since, lambda side: side_on(s, side)),
             "summary": {**tally(taken), "sells": tally([x for x in taken if x["side"] == "short"]),

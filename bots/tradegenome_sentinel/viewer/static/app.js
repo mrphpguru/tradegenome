@@ -3282,8 +3282,7 @@ function renderAlerts() {
     $("al-e5-save").onclick = () => set({ ema5: Object.fromEntries(["near_min", "min_gap", "body_pct", "cancel", "confirm", "stop", "target", "stop_buffer", "target_r"]
       .filter((k) => $(`al-e5-${k}`)).map((k) => [k, $(`al-e5-${k}`).value.trim()])) });
     for (const k of ["stop_mode", "target_mode"]) $(`al-e5-${k}`).onchange = (e) => set({ ema5: { [k]: e.target.value } });
-    if ($("al-e5-r06")) $("al-e5-r06").onclick = () => set({ ema5: { sells: true, buys: false, min_gap: "1", body_pct: "45", cancel: "0.25",
-      confirm: "0.35", stop_mode: "setup", stop_buffer: "1", target_mode: "risk", target_r: "1" } });
+    if ($("al-e5-r06")) $("al-e5-r06").onclick = () => set({ ema5: d.ema5.rule06 });  // rule 0.6 in this market's values (alerts/ema5.py UNITS)
     $("al-e5-past").onchange = (e) => {
       S.e5p.on = e.target.checked; e5pSave();
       if (!S.e5p.on) { S.e5p.sel = S.e5p.open = null; renderE5Past(); }
@@ -3326,10 +3325,10 @@ function ema5Html(s, v, val, chk) {
       : ` @ ${esc(t.entry)} · ${t.status === "void" ? '<span class="mute">void · setup stop not beyond the entry</span>' : t.status === "open" ? `open · stop ${esc(t.stop)} · target ${esc(t.target)}`
         : `<b class="${t.status === "win" ? "pos" : "neg"}">${t.status}</b> ${esc(t.net_pts)} pts`}`) +
     `${t.overlap ? ' <small class="mute">(overlap, not counted)</small>' : ""}</div>`;
-  const r06 = s.sells && !s.buys && s.min_gap === "1" && s.body_pct === "45" && s.cancel === "0.25" && s.confirm === "0.35" &&
-    s.stop_mode === "setup" && s.stop_buffer === "1" && s.target_mode === "risk" && s.target_r === "1";
+  const rule = v.rule06 || {}, r06 = Object.keys(rule).every((k) => String(s[k]) === String(rule[k]));
+  const r06Title = `sells only · gap ${rule.min_gap} · body ${rule.body_pct} % · cancel ${rule.cancel} · confirm ${rule.confirm} · stop setup high + ${rule.stop_buffer} · target 1 × risk`;
   const sel = (k, opts) => `<select id="al-e5-${k}">${opts.map(([v, l]) => `<option value="${v}"${s[k] === v ? " selected" : ""}>${l}</option>`).join("")}</select>`;
-  return `<div class="mtfgroup">EMA5 strategy signals <small class="mute">${r06 ? "rule 0.6" : "rule 0.5 · custom settings"} · gold 3M · research: never an order · <a href="/strategies?id=ema5-snapback">tracking page</a></small></div>` +
+  return `<div class="mtfgroup">EMA5 strategy signals <small class="mute">${r06 ? "rule 0.6" : "rule 0.5 · custom settings"} · ${esc((v.label || "gold").toLowerCase())} 3M · research: never an order · <a href="/strategies?id=ema5-snapback&market=${esc(v.market || "xau")}">tracking page</a></small></div>` +
     `<div class="alrow"><label><input type="checkbox" id="al-e5-on"${chk(s.on)}> on</label>` +
     `<label><input type="checkbox" id="al-e5-sells"${chk(s.sells)}> sells</label><label><input type="checkbox" id="al-e5-buys"${chk(s.buys)}> buys</label>` +
     `<label title="A message when the return candle closes, 3 minutes before the setup can be ready"><input type="checkbox" id="al-e5-heads_up"${chk(s.heads_up)}> heads-up</label></div>` +
@@ -3338,13 +3337,13 @@ function ema5Html(s, v, val, chk) {
     (s.stop_mode === "setup" ? num("stop_buffer", "", "pts") : num("stop", "", "pts")) + `</div>` +
     `<div class="alrow"><span>target</span>${sel("target_mode", [["points", "fixed pts"], ["risk", "× risk"]])}` +
     (s.target_mode === "risk" ? num("target_r", "", "R") : num("target", "", "pts")) +
-    `<button type="button" id="al-e5-save">Save</button>${r06 ? "" : '<button type="button" id="al-e5-r06" title="sells only · gap 1 · body 45 % · cancel 0.25 · confirm 0.35 · stop setup high + 1 · target 1 × risk">Use rule 0.6</button>'}</div>` +
+    `<button type="button" id="al-e5-save">Save</button>${r06 ? "" : '<button type="button" id="al-e5-r06" title="${esc(r06Title)}">Use rule 0.6</button>'}</div>` +
     `<div class="alrow"><label title="A message when a setup would be ready if the gap filter were lower, and its result recorded here. Never in the live test"><input type="checkbox" id="al-e5-near_miss"${chk(s.near_miss)}> near-miss messages</label>` +
     `<label title="Also a message at each gap candle under the filter. Busier"><input type="checkbox" id="al-e5-near_gaps"${chk(s.near_gaps)}> every small gap</label>` +
     `${num("near_min", "from gap >", "pts")}</div>` +
     `<div class="alrow"><small>${+s.near_min >= +s.min_gap ? "Near misses are off: the from-gap value is not below the gap filter. " : ""}Near misses (not in the live test): ${(v.near_score || {}).trades || 0} trades · ${(v.near_score || {}).wins || 0} wins · ${esc((v.near_score || {}).net_pts || "0")} pts${(v.near_score || {}).open ? ` · ${v.near_score.open} open` : ""}</small></div>` +
     `<div class="alrow"><small>${status}</small></div>` +
-    `<div class="alrow"><small>Live test: ${sc.trades || 0} trades · ${sc.wins || 0} wins · ${esc(sc.net_pts || "0")} pts ($${esc(sc.net_usd || "0")}, 0.40 lots, after fees)${sc.open ? ` · ${sc.open} open` : ""}</small></div>` +
+    `<div class="alrow"><small>Live test: ${sc.trades || 0} trades · ${sc.wins || 0} wins · ${esc(sc.net_pts || "0")} pts ($${esc(sc.net_usd || "0")}, ${esc(v.lots || "0.40")} ${v.market && v.market !== "xau" ? "qty" : "lots"}, after fees)${sc.open ? ` · ${sc.open} open` : ""}</small></div>` +
     ((v.trades || []).length ? v.trades.slice(0, 8).map(tr).join("") : "") +
     `<div class="alrow e5pastbar"><label title="The newest trading day is always on the chart. This adds earlier days and the list with results">` +
     `<input type="checkbox" id="al-e5-past"${chk(S.e5p.on)}> Show earlier days and the list</label><span>last</span>` +

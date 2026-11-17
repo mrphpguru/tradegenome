@@ -828,3 +828,9 @@ target with a result message and a live score; gold only; built on main and star
 settings. Details: 34_ALERTS.md "EMA5 strategy signals". Code `bots/tradegenome_sentinel/alerts/ema5.py`, tests
 `tests/test_sentinel_ema5.py` (incl. the nine charts' entries on the 28–29 Oct recordings: the backtest's 26 minus
 02:33, whose confirm candle lies in the daily break, a candle the session series never builds).
+
+## 12 · Silver (2026-11-17)
+
+Rule 0.6 also runs on silver, on paper, from 17 Nov 2026. It uses silver's values: gold's ÷ 32.4, size 13, fee
+0.0118 %. The pre-registered silver backtest FAILED (536 trades, −17.4R; random direction as good in 30 % of runs).
+The owner asked for paper and live anyway. Details: 78_EMA5_SILVER.md.

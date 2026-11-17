@@ -26,8 +26,9 @@ difference never comes from the code.
 | Baselines | `bots/tradegenome_sentinel/strategies/baselines/` — build: `bots/.venv/Scripts/python.exe -m bots.tradegenome_sentinel.strategies.tracker build <id> <market>` |
 | Page | `viewer/static/strategies.html` + `strategies.js`; `GET /strategies`, `/api/strategies`, `/api/strategies/detail?id=&market=` |
 
-Markets in the registry: gold (connected), silver (branch `feat/silver`, not merged), natural gas (connected),
-crude oil (planned). A strategy without a baseline on a market shows "not tested".
+Markets in the registry: gold, silver, natural gas, crude oil, bitcoin and ether (all connected). A strategy without
+a baseline on a market shows "not tested". A market can carry its own settings for a strategy (`markets.<key>.settings`;
+EMA5 on silver, doc 78).
 
 ## 3 · The page
 

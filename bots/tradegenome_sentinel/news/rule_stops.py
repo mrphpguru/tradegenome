@@ -16,7 +16,7 @@ from bots.tradegenome_sentinel.alerts import ema5, emabuy, ngfvg, store, trend20
 from bots.tradegenome_sentinel.news import candles, impact
 
 SINCE = datetime(2026, 1, 9, tzinfo=UTC)  # the start of the gold archive used for the news history
-PLAN = {"xau": ("ema5", "emabuy", "trend200"), "natgas": ("ngfvg",), "cl": ("ngfvg",)}
+PLAN = {"xau": ("ema5", "emabuy", "trend200"), "xag": ("ema5",), "natgas": ("ngfvg",), "cl": ("ngfvg",)}
 
 
 def _minutes(market: str, now_ms: int) -> dict:
@@ -53,7 +53,7 @@ def compute(now_ms: int | None = None) -> dict:
         days = (now_ms - int(SINCE.timestamp() * 1000)) // 86_400_000 + 1
         for name in engines:
             if name == "ema5":
-                rows = ema5.past(m, ema5.settings_of(saved.get("ema5")), days)["setups"]
+                rows = ema5.past(m, ema5.settings_of(saved.get("ema5"), market), days, market)["setups"]
             elif name == "emabuy":
                 rows = emabuy.past(m, emabuy.settings_of(saved.get("emabuy")), days)["setups"]
             elif name == "trend200":

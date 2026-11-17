@@ -40,15 +40,18 @@ class Market:
     setup_tfs: tuple[str, ...]  # default setup alerts (owner decision 2026-10-24)
     near: str = "1"  # default "near your stop / target" distance, in price points
     level_near: str = "2"  # default "near a key level" distance, in price points
-    live_dir: Path | None = None  # the live recorder's 1M folder: EMA5 live signals run on this market (gold only)
+    live_dir: Path | None = None  # the live recorder's 1M folder, for the strategy engines below
+    engines: tuple[str, ...] = ()  # strategy engines on the recorder's minutes: gold all three, silver EMA5 (doc 78)
 
 
 MARKETS = {
-    "xau": Market("xau", "GOLD", "B-XAU_USDT", 8766, 2, native.STORAGE / "stagea_forward", ("5M",), "1.00", "2.00", LIVE_DIR),
+    "xau": Market("xau", "GOLD", "B-XAU_USDT", 8766, 2, native.STORAGE / "stagea_forward", ("5M",), "1.00", "2.00", LIVE_DIR,
+                  ("ema5", "emabuy", "trend200")),
     "natgas": Market("natgas", "NATGAS", "B-NATGAS_USDT", 8768, 3,
                      native.STORAGE / "instruments" / "natgas" / "stagea_forward", ("15M",), "0.005", "0.010"),
     # near / level distances: gold's divided by the ATR(5M) ratio in the profile (32.4, 20.2), on the 0.01 grid
-    "xag": Market("xag", "SILVER", "B-XAG_USDT", 8772, 2, native.STORAGE / "instruments" / "xag" / "stagea_forward", ("15M",), "0.03", "0.06"),
+    "xag": Market("xag", "SILVER", "B-XAG_USDT", 8772, 2, native.STORAGE / "instruments" / "xag" / "stagea_forward", ("15M",), "0.03", "0.06",
+                  native.STORAGE / "instruments" / "xag" / "live" / "1m", ("ema5",)),
     "cl": Market("cl", "CRUDE", "B-CL_USDT", 8774, 2, native.STORAGE / "instruments" / "cl" / "stagea_forward", ("15M",), "0.05", "0.10"),
     # crypto (68_CRYPTO_LIVE_RECORDING.md): viewers and alerts, no Stage A tracker; gold's distances x the ATR(5M) ratio
     # in the profile (27.88, 1.10), on the tick
@@ -92,14 +95,20 @@ def _read(path: Path, default):
         return default
 
 
+def on_market(m: Market) -> tuple[str, ...]:
+    """The strategy engines this market runs: only with a live recorder folder."""
+    return m.engines if m.live_dir else ()
+
+
 def default_settings(m: Market) -> dict:
     """trades: alerts on the trader's open journal trades; near: their "near stop / target" distance (price points);
     pnl_loss / pnl_gain: open-P&L alerts in the trade's currency ("" = off); toast / telegram: the push channels;
     snooze_until: no pushes before this UTC time (alerts are still recorded and listed); levels / level_near: price
     nearing an untouched key level (PDH / PDL, EQ, 4H), within level_near price points; ema5: the EMA5 live signals
     (alerts/ema5.py), and emabuy: the EMA buy 15M live signals (alerts/emabuy.py), on markets with a live recorder
-    folder only."""
-    return {**({"ema5": dict(ema5.DEFAULTS), "emabuy": dict(emabuy.DEFAULTS), "trend200": dict(trend200.DEFAULTS)} if m.live_dir else {}),"setup_tfs": list(m.setup_tfs), "sound": True, "session_only": True, "trades": True, "near": m.near,
+    folder only, each on the markets that run it (Market.engines)."""
+    eng = {"ema5": lambda: ema5.defaults(m.key), "emabuy": lambda: dict(emabuy.DEFAULTS), "trend200": lambda: dict(trend200.DEFAULTS)}
+    return {**{k: eng[k]() for k in on_market(m)},"setup_tfs": list(m.setup_tfs), "sound": True, "session_only": True, "trades": True, "near": m.near,
             "pnl_loss": "", "pnl_gain": "", "toast": True, "telegram": True, "snooze_until": None,
             "levels": True, "level_near": m.level_near}
 
@@ -109,14 +118,12 @@ def load(m: Market, root: Path = ROOT) -> dict:
     d = _read(folder(m, root) / "alerts.json", {})
     s = {**default_settings(m), **(d.get("settings") or {})}
     s["setup_tfs"] = [t for t in s["setup_tfs"] if t in SETUP_TFS]
-    if m.live_dir:
-        s["ema5"] = ema5.settings_of(s.get("ema5"))
-        s["emabuy"] = emabuy.settings_of(s.get("emabuy"))
-        s["trend200"] = trend200.settings_of(s.get("trend200"))
-    else:
-        s.pop("ema5", None)
-        s.pop("emabuy", None)
-        s.pop("trend200", None)
+    on = on_market(m)
+    for k, of in (("ema5", lambda v: ema5.settings_of(v, m.key)), ("emabuy", emabuy.settings_of), ("trend200", trend200.settings_of)):
+        if k in on:
+            s[k] = of(s.get(k))
+        else:
+            s.pop(k, None)
     alerts = [{"paused": False, **a} for a in d.get("alerts") or [] if isinstance(a, dict) and a.get("id")]
     return {"settings": s, "alerts": alerts}
 
@@ -236,11 +243,12 @@ def set_settings(m: Market, patch: dict, root: Path = ROOT, now: datetime | None
             s["near"] = _amount(patch["near"], "the near distance")
         if "level_near" in patch:
             s["level_near"] = _amount(patch["level_near"], "the key-level distance")
-        if "ema5" in patch and m.live_dir:
-            s["ema5"] = ema5.clean(patch["ema5"] or {}, s.get("ema5"))
-        if "emabuy" in patch and m.live_dir:
+        on = on_market(m)
+        if "ema5" in patch and "ema5" in on:
+            s["ema5"] = ema5.clean(patch["ema5"] or {}, s.get("ema5"), m.key)
+        if "emabuy" in patch and "emabuy" in on:
             s["emabuy"] = emabuy.clean(patch["emabuy"] or {}, s.get("emabuy"))
-        if "trend200" in patch and m.live_dir:
+        if "trend200" in patch and "trend200" in on:
             s["trend200"] = trend200.clean(patch["trend200"] or {}, s.get("trend200"))
         for k, what in (("pnl_loss", "the loss alert"), ("pnl_gain", "the gain alert")):
             if k in patch:
@@ -305,16 +313,17 @@ def view(m: Market, root: Path = ROOT, limit: int = 30) -> dict:
     return {"market": m.key, "label": m.label, **d, "fired": hist[-limit:][::-1], "trades": st.get("trades_watch") or [],
             "trades_checked_utc": st.get("trades_checked_utc"), "trades_error": st.get("trades_error"),
             "levels_error": st.get("levels_error"),
-            **({"ema5": ema5_view(st.get("ema5") or {}), "emabuy": emabuy_view(st.get("emabuy") or {}),
-                "trend200": trend200_view(st.get("trend200") or {})} if m.live_dir else {})}
+            **{k: view() for k, view in (("ema5", lambda: ema5_view(st.get("ema5") or {}, m.key)), ("emabuy", lambda: emabuy_view(st.get("emabuy") or {})),
+                                         ("trend200", lambda: trend200_view(st.get("trend200") or {}))) if k in on_market(m)}}
 
 
-def ema5_view(st: dict) -> dict:
+def ema5_view(st: dict, market: str | None = None) -> dict:
     trades = st.get("trades") or []
     near = st.get("near") or []
-    return {"status": st.get("status") or {"state": "starting"}, "score": ema5.score(trades), "trades": trades[-15:][::-1],
-            "near_score": ema5.score(near), "near": near[-8:][::-1],
-            "error": st.get("error")}
+    return {"status": st.get("status") or {"state": "starting"}, "score": ema5.score(trades, market), "trades": trades[-15:][::-1],
+            "near_score": ema5.score(near, market), "near": near[-8:][::-1],
+            "error": st.get("error"), "rule06": ema5.rule_06(market), "market": market or "xau",
+            "label": MARKETS[market or "xau"].label, "lots": str(ema5.units(market)["lots"])}
 
 
 def trend200_view(st: dict) -> dict:
