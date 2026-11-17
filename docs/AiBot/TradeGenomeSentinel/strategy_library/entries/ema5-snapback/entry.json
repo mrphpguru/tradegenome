@@ -4,7 +4,8 @@
  "kind": "strategy",
  "name": "EMA5 snap-back",
  "markets": [
-  "xau"
+  "xau",
+  "xag"
  ],
  "timeframes": [
   "3M"
@@ -12,11 +13,13 @@
  "status": "tested",
  "status_note": "0.3 (0.2 + at most 5 away candles): 407 trades at EMA move ≥ 3, stop 10 / target 10: 47.7 % wins, 54.7 % needed, −$228.88. 0.2: 578 trades, −$305.28 (trades did not match the pattern). 0.1: 41 trades, −$35.52. Development data only (89 trading days).",
  "created": "2026-10-30",
- "updated": "2026-10-30",
+ "updated": "2026-11-17",
  "idea": "Price touches the 3M EMA(5) twice, moves away for two or more candles, then a candle snaps back across the EMA and the next candle confirms by closing beyond it. Trade the snap-back in the direction of the return.",
  "docs": [
   "docs/AiBot/TradeGenomeSentinel/47_EMA5_SNAPBACK_SPEC.md",
-  "docs/AiBot/TradeGenomeSentinel/research_ema5_2026-10-30/README.md (branch exp/ema5-snapback)"
+  "docs/AiBot/TradeGenomeSentinel/research_ema5_2026-10-30/README.md (branch exp/ema5-snapback)",
+  "docs/AiBot/TradeGenomeSentinel/78_EMA5_SILVER.md",
+  "docs/AiBot/TradeGenomeSentinel/research_ema5_silver_2026-11-17/README.md (branch exp/ema5-silver)"
  ],
  "decisions": [
   {
@@ -68,6 +71,11 @@
    "date": "2026-10-30",
    "by": "owner",
    "decision": "0.2 trades do not match the pattern; version 0.3 = at most 5 away candles."
+  },
+  {
+   "date": "2026-11-17",
+   "by": "owner",
+   "decision": "Run rule 0.6 on silver too (backtest, paper, live as gold). Silver values = gold's ÷ 32.4, 13 quantity. Pre-registered silver backtest FAIL (536 trades, −17.4R, random direction as good in 30 %); live on paper from 17 Nov anyway."
   }
  ],
  "focus_run": "0.3/close-r3-tp10-sl10",
