@@ -85,7 +85,7 @@ async function detail(id, market) {
     html += `<div class="card"><h2>Not tracked on ${esc(d.market.label)} yet</h2><p class="mute">${esc(d.market.note)}. This strategy has no backtest on this market, so there is nothing to compare live results with. ` +
       `Next steps: backtest it on this market's history, then add a baseline and switch the live engine on.</p></div>`;
   }
-  html += `<div class="grid2"><div>` + rulesCard(s) + `</div><div>` + (b ? compareCard(b, p, real) : "") + (real ? gapCard(real) : "") + `</div></div>`;
+  html += `<div class="grid2"><div>` + rulesCard(s, d.market_status, d.market) + `</div><div>` + (b ? compareCard(b, p, real) : "") + (real ? gapCard(real) : "") + `</div></div>`;
   if (b && p) html += monthCard(b, p) + sessionsCard(d.sessions, d.market_status, market);
   if (p) html += tradesCard(p, market, s.engine);
   if (s.engine === "ngfvg" && d.backtest_trades) html += backtestTradesCard(d.backtest_trades, market);
@@ -98,8 +98,10 @@ async function detail(id, market) {
   filterTrades();
 }
 
-function rulesCard(s) {
-  return `<div class="card"><h2>Rules · version ${esc(s.version)}</h2><p class="mute" style="margin-top:0">${esc(s.idea)}</p>` +
+function rulesCard(s, ms, mk) {
+  // a market with its own values (EMA5 on silver, doc 78): the rule text is gold's, so its values come first
+  const own = ms && ms.note ? `<p class="mute"><b>${esc(mk.label)}:</b> ${esc(ms.note)} The rule text below uses gold's points.</p>` : "";
+  return `<div class="card"><h2>Rules · version ${esc(s.version)}</h2><p class="mute" style="margin-top:0">${esc(s.idea)}</p>` + own +
     `<ul class="rules">${s.rules.map((r) => `<li><b>${esc(r.step)}</b><span>${esc(r.text)}</span></li>`).join("")}</ul>` +
     `<h3>Backtest evidence</h3><table>${s.evidence.map((e) => `<tr><td style="white-space:normal">${esc(e.period)}</td><td style="white-space:normal">${esc(e.result)}</td></tr>${e.note ? `<tr><td colspan="2" class="mute" style="text-align:left;white-space:normal"><small>${esc(e.note)}</small></td></tr>` : ""}`).join("")}</table>` +
     `<p><b>Verdict:</b> ${esc(s.verdict)}</p>` +
