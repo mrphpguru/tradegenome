@@ -21,12 +21,12 @@ chart. Trade the shift, with the stop beyond the sweep's wick and the target at 
 | # | Step | Rule |
 |---|---|---|
 | 1 | **Context** | The context timeframe is **trending down** at the sweep candle's close: 15M only, or 15M and 1H both (variant). Labels come from the regime labels the viewer already shows (regime-0.2 / 0.3 `trending_down`). Transition, range or unknown → no trade. |
-| 2 | **Liquidity** | A named level **above** price, not yet taken: a 1H or 4H swing high, an equal-highs pool, or the previous day's high (PDH). These are lq-0.5 facts, as drawn in Trading view today. |
+| 2 | **Liquidity** | A named level **above** price, not yet taken: a 1H or 4H swing high, an equal-highs pool, the previous day's high (PDH), or **the Asia session high** (owner, 18 Nov). These are lq-0.5 facts, as drawn in Trading view today, plus the session level. |
 | 3 | **Sweep** | A closed **3M** candle whose high trades at least 1 tick above the level and that **closes back below it**. The sweep high is the highest high of that candle. A close above the level is a break, not a sweep: the level counts as taken, no setup. |
 | 4 | **Shift** | Within **20 3M candles (1 hour)** after the sweep, a struct-0.1 **CHoCH down** or **MSS down** on 3M (variant), on a candle close. If price closes above the sweep high first, the setup ends. |
 | 5 | **Entry** | (a) **On close:** sell at the open of the candle after the shift candle. Or (b) **FVG retest:** a sell limit at the middle of the first 3M bearish FVG made by the shift move; it fills when a 1M candle trades through it. The limit is cancelled after 10 3M candles (30 min), or if price reaches the target or closes above the sweep high first. |
 | 6 | **Stop** | The sweep high **+ 0.1 × ATR(15M)**, rounded up to the tick. Never fixed points. |
-| 7 | **Target** | The **next untaken liquidity below** the entry: a 1H / 4H swing low, an equal-lows pool or the PDL. |
+| 7 | **Target** | The **next untaken liquidity below** the entry: a 1H / 4H swing low, an equal-lows pool, the PDL or the Asia session low. |
 | 8 | **R:R gate** | Reward ÷ risk at the entry price must be **≥ 1.5**, otherwise no trade, recorded as "no room". |
 | 9 | **Manage** | Stop or target only. Both in one 1M minute counts as the stop. One trade at a time per instrument. A skipped setup does not block the next one. |
 
@@ -134,10 +134,12 @@ meets the sealed data, and why the random control sits beside every cell.
 | Paper | Judged after 30 closed trades per instrument |
 | Changes | A new version (ss-0.2 …) with its own record. Dropping a session is a new version (doc 76) |
 
-## 8 · Open points for the owner (before the research starts)
+## 8 · Owner answers (18 Nov 2026)
 
-1. **Liquidity set:** are PDH / PDL, 1H / 4H swings and equal highs / lows right? Add the Asia session high / low?
-2. **Shift window** 1 hour, **FVG limit life** 30 min, **stop buffer** 0.1 ATR(15M): keep these as written? They are
-   fixed before the run; changing them later makes a new version.
-3. **Entry timeframe:** 3M only for ss-0.1, as you trade? (5M could be ss-0.2.)
-4. **Crypto:** include BTC / ETH in the same run, or the four commodities first?
+1. **Liquidity set:** PDH / PDL, 1H / 4H swings, equal highs / lows, **plus the Asia session high / low**: the high and
+   low of the doc 75 Asia session, usable from that session's close until the end of the same CoinDCX day (05:30 IST).
+2. **Windows kept:** the shift within 1 hour, the FVG limit's life of 30 min, the stop buffer of 0.1 × ATR(15M).
+3. **3M only** for ss-0.1.
+4. **Crypto included:** BTC and ETH run in the same research as the four commodities.
+
+Next: the research (§6), pre-registered and committed before any result is read.
