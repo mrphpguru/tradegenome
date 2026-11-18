@@ -41,7 +41,7 @@ Rule B's "or" follows the owner's words: "min 5 ticks or all 3 candles no one ov
 
 ## 4 · The record
 
-`research_natgas_choch_2026-11-04/scripts/paper_daily.py` runs from `archive/run_archive.cmd` after the 06:00 IST archive. It recomputes from the start date, so a missed day fills itself in, and stops itself under 3 GB of free memory. It writes `research_natgas_choch_2026-11-04/results/paper_forward.json` and `storage/bot-sentinel/natgas_paper/record.json`. Page: `results/paper_forward.html`.
+`strategy_library/entries/ng-fvg-choch/research/natgas_choch_2026-11-04/scripts/paper_daily.py` runs from `archive/run_archive.cmd` after the 06:00 IST archive. It recomputes from the start date, so a missed day fills itself in, and stops itself under 3 GB of free memory. It writes `strategy_library/entries/ng-fvg-choch/research/natgas_choch_2026-11-04/results/paper_forward.json` and `storage/bot-sentinel/natgas_paper/record.json`. Page: `results/paper_forward.html`.
 
 A rule is judged after at least 30 closed trades, using net R and the win rate against the break-even rate. Rule A is judged first, as it trades more often.
 

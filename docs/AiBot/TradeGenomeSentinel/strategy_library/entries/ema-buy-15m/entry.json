@@ -1,0 +1,22 @@
+{
+ "format": "tg-library-entry/1",
+ "id": "ema-buy-15m",
+ "kind": "strategy",
+ "name": "EMA buy 15M",
+ "markets": [
+  "xau"
+ ],
+ "timeframes": [
+  "15M"
+ ],
+ "status": "live",
+ "status_note": "Live on paper; research under research/ (doc 81 §4).",
+ "created": "2026-11-18",
+ "updated": "2026-11-18",
+ "idea": "The EMA5 sell turned upside down on 15M with EMA(34): buy the snap-back once the next candle confirms; skip stops wider than 4 ATR; trail after 1R.",
+ "docs": [
+  "docs/AiBot/TradeGenomeSentinel/50_EMA_BUY_15M.md"
+ ],
+ "decisions": [],
+ "tags": []
+}

@@ -1,0 +1,540 @@
+{
+ "xau": {
+  "3M": {
+   "all": {
+    "trades": 512,
+    "won_pct": 47.3,
+    "avg_r": -0.137,
+    "total_r": -69.9,
+    "pf": 0.76,
+    "net_usd": -386.12
+   },
+   "periods": {
+    "dev": {
+     "trades": 271,
+     "won_pct": 46.1,
+     "avg_r": -0.154,
+     "total_r": -41.7,
+     "pf": 0.73,
+     "net_usd": -262.29
+    },
+    "val": {
+     "trades": 94,
+     "won_pct": 56.4,
+     "avg_r": 0.042,
+     "total_r": 4.0,
+     "pf": 1.09,
+     "net_usd": 19.19
+    },
+    "hold": {
+     "trades": 116,
+     "won_pct": 45.7,
+     "avg_r": -0.179,
+     "total_r": -20.8,
+     "pf": 0.7,
+     "net_usd": -75.78
+    },
+    "fwd": {
+     "trades": 31,
+     "won_pct": 35.5,
+     "avg_r": -0.368,
+     "total_r": -11.4,
+     "pf": 0.47,
+     "net_usd": -67.24
+    }
+   },
+   "months": {
+    "2026-02": {
+     "trades": 16,
+     "won_pct": 43.8,
+     "avg_r": -0.205,
+     "total_r": -3.3,
+     "pf": 0.67,
+     "net_usd": 14.83
+    },
+    "2026-03": {
+     "trades": 86,
+     "won_pct": 45.3,
+     "avg_r": -0.153,
+     "total_r": -13.1,
+     "pf": 0.74,
+     "net_usd": -106.55
+    },
+    "2026-04": {
+     "trades": 62,
+     "won_pct": 46.8,
+     "avg_r": -0.151,
+     "total_r": -9.4,
+     "pf": 0.74,
+     "net_usd": -52.48
+    },
+    "2026-05": {
+     "trades": 60,
+     "won_pct": 51.7,
+     "avg_r": -0.051,
+     "total_r": -3.1,
+     "pf": 0.9,
+     "net_usd": -22.02
+    },
+    "2026-06": {
+     "trades": 62,
+     "won_pct": 41.9,
+     "avg_r": -0.239,
+     "total_r": -14.8,
+     "pf": 0.62,
+     "net_usd": -115.24
+    },
+    "2026-07": {
+     "trades": 52,
+     "won_pct": 55.8,
+     "avg_r": 0.029,
+     "total_r": 1.5,
+     "pf": 1.06,
+     "net_usd": 16.24
+    },
+    "2026-08": {
+     "trades": 61,
+     "won_pct": 54.1,
+     "avg_r": -0.008,
+     "total_r": -0.5,
+     "pf": 0.98,
+     "net_usd": 4.06
+    },
+    "2026-09": {
+     "trades": 66,
+     "won_pct": 39.4,
+     "avg_r": -0.307,
+     "total_r": -20.3,
+     "pf": 0.54,
+     "net_usd": -85.76
+    },
+    "2026-10": {
+     "trades": 47,
+     "won_pct": 46.8,
+     "avg_r": -0.149,
+     "total_r": -7.0,
+     "pf": 0.74,
+     "net_usd": -39.2
+    }
+   },
+   "median_risk_pct": 0.263
+  },
+  "4M": {
+   "all": {
+    "trades": 445,
+    "won_pct": 46.3,
+    "avg_r": -0.148,
+    "total_r": -65.8,
+    "pf": 0.74,
+    "net_usd": -396.74
+   },
+   "periods": {
+    "dev": {
+     "trades": 231,
+     "won_pct": 46.3,
+     "avg_r": -0.139,
+     "total_r": -32.1,
+     "pf": 0.76,
+     "net_usd": -228.45
+    },
+    "val": {
+     "trades": 89,
+     "won_pct": 47.2,
+     "avg_r": -0.14,
+     "total_r": -12.5,
+     "pf": 0.75,
+     "net_usd": -89.03
+    },
+    "hold": {
+     "trades": 98,
+     "won_pct": 52.0,
+     "avg_r": -0.042,
+     "total_r": -4.1,
+     "pf": 0.92,
+     "net_usd": 14.29
+    },
+    "fwd": {
+     "trades": 27,
+     "won_pct": 22.2,
+     "avg_r": -0.631,
+     "total_r": -17.0,
+     "pf": 0.25,
+     "net_usd": -93.54
+    }
+   },
+   "months": {
+    "2026-02": {
+     "trades": 10,
+     "won_pct": 60.0,
+     "avg_r": 0.135,
+     "total_r": 1.3,
+     "pf": 1.32,
+     "net_usd": 14.38
+    },
+    "2026-03": {
+     "trades": 77,
+     "won_pct": 41.6,
+     "avg_r": -0.22,
+     "total_r": -16.9,
+     "pf": 0.64,
+     "net_usd": -146.45
+    },
+    "2026-04": {
+     "trades": 60,
+     "won_pct": 48.3,
+     "avg_r": -0.101,
+     "total_r": -6.1,
+     "pf": 0.82,
+     "net_usd": -34.48
+    },
+    "2026-05": {
+     "trades": 41,
+     "won_pct": 48.8,
+     "avg_r": -0.106,
+     "total_r": -4.3,
+     "pf": 0.81,
+     "net_usd": -23.15
+    },
+    "2026-06": {
+     "trades": 52,
+     "won_pct": 46.2,
+     "avg_r": -0.15,
+     "total_r": -7.8,
+     "pf": 0.74,
+     "net_usd": -43.13
+    },
+    "2026-07": {
+     "trades": 55,
+     "won_pct": 43.6,
+     "avg_r": -0.216,
+     "total_r": -11.9,
+     "pf": 0.65,
+     "net_usd": -72.51
+    },
+    "2026-08": {
+     "trades": 55,
+     "won_pct": 61.8,
+     "avg_r": 0.156,
+     "total_r": 8.6,
+     "pf": 1.38,
+     "net_usd": 35.53
+    },
+    "2026-09": {
+     "trades": 55,
+     "won_pct": 41.8,
+     "avg_r": -0.247,
+     "total_r": -13.6,
+     "pf": 0.61,
+     "net_usd": -48.5
+    },
+    "2026-10": {
+     "trades": 40,
+     "won_pct": 35.0,
+     "avg_r": -0.377,
+     "total_r": -15.1,
+     "pf": 0.46,
+     "net_usd": -78.42
+    }
+   },
+   "median_risk_pct": 0.287
+  },
+  "5M": {
+   "all": {
+    "trades": 378,
+    "won_pct": 46.6,
+    "avg_r": -0.135,
+    "total_r": -51.0,
+    "pf": 0.76,
+    "net_usd": -347.84
+   },
+   "periods": {
+    "dev": {
+     "trades": 208,
+     "won_pct": 46.2,
+     "avg_r": -0.138,
+     "total_r": -28.7,
+     "pf": 0.76,
+     "net_usd": -176.12
+    },
+    "val": {
+     "trades": 73,
+     "won_pct": 56.2,
+     "avg_r": 0.057,
+     "total_r": 4.2,
+     "pf": 1.12,
+     "net_usd": -5.57
+    },
+    "hold": {
+     "trades": 76,
+     "won_pct": 44.7,
+     "avg_r": -0.182,
+     "total_r": -13.8,
+     "pf": 0.69,
+     "net_usd": -85.48
+    },
+    "fwd": {
+     "trades": 21,
+     "won_pct": 23.8,
+     "avg_r": -0.599,
+     "total_r": -12.6,
+     "pf": 0.27,
+     "net_usd": -80.66
+    }
+   },
+   "months": {
+    "2026-02": {
+     "trades": 15,
+     "won_pct": 60.0,
+     "avg_r": 0.133,
+     "total_r": 2.0,
+     "pf": 1.31,
+     "net_usd": 39.68
+    },
+    "2026-03": {
+     "trades": 67,
+     "won_pct": 50.7,
+     "avg_r": -0.034,
+     "total_r": -2.3,
+     "pf": 0.93,
+     "net_usd": 0.58
+    },
+    "2026-04": {
+     "trades": 57,
+     "won_pct": 42.1,
+     "avg_r": -0.222,
+     "total_r": -12.7,
+     "pf": 0.64,
+     "net_usd": -85.01
+    },
+    "2026-05": {
+     "trades": 42,
+     "won_pct": 40.5,
+     "avg_r": -0.263,
+     "total_r": -11.1,
+     "pf": 0.59,
+     "net_usd": -92.55
+    },
+    "2026-06": {
+     "trades": 42,
+     "won_pct": 45.2,
+     "avg_r": -0.156,
+     "total_r": -6.6,
+     "pf": 0.73,
+     "net_usd": -64.59
+    },
+    "2026-07": {
+     "trades": 37,
+     "won_pct": 54.1,
+     "avg_r": 0.013,
+     "total_r": 0.5,
+     "pf": 1.03,
+     "net_usd": -10.96
+    },
+    "2026-08": {
+     "trades": 41,
+     "won_pct": 53.7,
+     "avg_r": -0.001,
+     "total_r": -0.0,
+     "pf": 1.0,
+     "net_usd": 0.98
+    },
+    "2026-09": {
+     "trades": 42,
+     "won_pct": 38.1,
+     "avg_r": -0.309,
+     "total_r": -13.0,
+     "pf": 0.53,
+     "net_usd": -78.96
+    },
+    "2026-10": {
+     "trades": 35,
+     "won_pct": 42.9,
+     "avg_r": -0.227,
+     "total_r": -7.9,
+     "pf": 0.63,
+     "net_usd": -57.01
+    }
+   },
+   "median_risk_pct": 0.321
+  },
+  "15M": {
+   "all": {
+    "trades": 142,
+    "won_pct": 48.6,
+    "avg_r": -0.072,
+    "total_r": -10.2,
+    "pf": 0.87,
+    "net_usd": -136.92
+   },
+   "periods": {
+    "dev": {
+     "trades": 74,
+     "won_pct": 51.4,
+     "avg_r": -0.012,
+     "total_r": -0.9,
+     "pf": 0.98,
+     "net_usd": -61.84
+    },
+    "val": {
+     "trades": 25,
+     "won_pct": 56.0,
+     "avg_r": 0.067,
+     "total_r": 1.7,
+     "pf": 1.14,
+     "net_usd": 24.82
+    },
+    "hold": {
+     "trades": 34,
+     "won_pct": 38.2,
+     "avg_r": -0.283,
+     "total_r": -9.6,
+     "pf": 0.56,
+     "net_usd": -77.48
+    },
+    "fwd": {
+     "trades": 9,
+     "won_pct": 44.4,
+     "avg_r": -0.15,
+     "total_r": -1.4,
+     "pf": 0.74,
+     "net_usd": -22.42
+    }
+   },
+   "months": {
+    "2026-02": {
+     "trades": 6,
+     "won_pct": 66.7,
+     "avg_r": 0.288,
+     "total_r": 1.7,
+     "pf": 1.82,
+     "net_usd": 24.81
+    },
+    "2026-03": {
+     "trades": 11,
+     "won_pct": 27.3,
+     "avg_r": -0.485,
+     "total_r": -5.3,
+     "pf": 0.35,
+     "net_usd": -118.38
+    },
+    "2026-04": {
+     "trades": 19,
+     "won_pct": 57.9,
+     "avg_r": 0.111,
+     "total_r": 2.1,
+     "pf": 1.25,
+     "net_usd": 31.16
+    },
+    "2026-05": {
+     "trades": 18,
+     "won_pct": 55.6,
+     "avg_r": 0.071,
+     "total_r": 1.3,
+     "pf": 1.15,
+     "net_usd": 4.19
+    },
+    "2026-06": {
+     "trades": 25,
+     "won_pct": 52.0,
+     "avg_r": 0.003,
+     "total_r": 0.1,
+     "pf": 1.01,
+     "net_usd": 4.76
+    },
+    "2026-07": {
+     "trades": 13,
+     "won_pct": 46.2,
+     "avg_r": -0.13,
+     "total_r": -1.7,
+     "pf": 0.77,
+     "net_usd": 1.62
+    },
+    "2026-08": {
+     "trades": 15,
+     "won_pct": 46.7,
+     "avg_r": -0.124,
+     "total_r": -1.9,
+     "pf": 0.78,
+     "net_usd": -6.82
+    },
+    "2026-09": {
+     "trades": 21,
+     "won_pct": 33.3,
+     "avg_r": -0.381,
+     "total_r": -8.0,
+     "pf": 0.45,
+     "net_usd": -82.51
+    },
+    "2026-10": {
+     "trades": 14,
+     "won_pct": 57.1,
+     "avg_r": 0.104,
+     "total_r": 1.4,
+     "pf": 1.23,
+     "net_usd": 4.25
+    }
+   },
+   "median_risk_pct": 0.481
+  }
+ },
+ "xag": {
+  "3M": {
+   "trades": 862,
+   "won_pct": 45.1,
+   "avg_r": -0.149,
+   "total_r": -128.7,
+   "pf": 0.74
+  },
+  "4M": {
+   "trades": 689,
+   "won_pct": 45.6,
+   "avg_r": -0.135,
+   "total_r": -92.7,
+   "pf": 0.76
+  },
+  "5M": {
+   "trades": 597,
+   "won_pct": 42.4,
+   "avg_r": -0.193,
+   "total_r": -115.0,
+   "pf": 0.68
+  },
+  "15M": {
+   "trades": 233,
+   "won_pct": 49.8,
+   "avg_r": -0.035,
+   "total_r": -8.1,
+   "pf": 0.93
+  }
+ },
+ "natgas": {
+  "3M": {
+   "trades": 575,
+   "won_pct": 50.8,
+   "avg_r": -0.068,
+   "total_r": -39.0,
+   "pf": 0.88
+  },
+  "4M": {
+   "trades": 470,
+   "won_pct": 53.8,
+   "avg_r": 0.013,
+   "total_r": 5.9,
+   "pf": 1.02
+  },
+  "5M": {
+   "trades": 377,
+   "won_pct": 52.8,
+   "avg_r": 0.02,
+   "total_r": 7.7,
+   "pf": 1.04
+  },
+  "15M": {
+   "trades": 176,
+   "won_pct": 50.0,
+   "avg_r": -0.035,
+   "total_r": -6.1,
+   "pf": 0.93
+  }
+ }
+}

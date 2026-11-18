@@ -1,0 +1,252 @@
+gold failed sells: 228
+
+== entry × target, one buy at a time ==
+  touch 1R     all: n=209  won  55.0%  avg +0.011R  total   +2.4R  PF 1.02   |  Feb–Jun (falling): n=117  won  50.4%  avg -0.077R  total   -9.1R  PF 0.86  |  Jun–Oct (mixed/rising): n=92   won  60.9%  avg +0.124R  total  +11.4R  PF 1.29
+  touch 1.5R   all: n=199  won  42.7%  avg -0.021R  total   -4.1R  PF 0.97   |  Feb–Jun (falling): n=113  won  38.9%  avg -0.112R  total  -12.7R  PF 0.83  |  Jun–Oct (mixed/rising): n=86   won  47.7%  avg +0.099R  total   +8.5R  PF 1.17
+  touch 2R     all: n=195  won  36.4%  avg +0.003R  total   +0.7R  PF 1.00   |  Feb–Jun (falling): n=109  won  31.2%  avg -0.150R  total  -16.3R  PF 0.80  |  Jun–Oct (mixed/rising): n=86   won  43.0%  avg +0.197R  total  +17.0R  PF 1.32
+  close 1R     all: n=141  won  51.8%  avg -0.042R  total   -5.9R  PF 0.92   |  Feb–Jun (falling): n=79   won  49.4%  avg -0.089R  total   -7.0R  PF 0.84  |  Jun–Oct (mixed/rising): n=62   won  54.8%  avg +0.018R  total   +1.1R  PF 1.04
+  close 1.5R   all: n=138  won  40.6%  avg -0.063R  total   -8.7R  PF 0.90   |  Feb–Jun (falling): n=78   won  35.9%  avg -0.180R  total  -14.0R  PF 0.74  |  Jun–Oct (mixed/rising): n=60   won  46.7%  avg +0.088R  total   +5.3R  PF 1.15
+  close 2R     all: n=134  won  32.8%  avg -0.092R  total  -12.4R  PF 0.87   |  Feb–Jun (falling): n=75   won  26.7%  avg -0.277R  total  -20.8R  PF 0.65  |  Jun–Oct (mixed/rising): n=59   won  40.7%  avg +0.142R  total   +8.4R  PF 1.22
+  retest 1R    all: n=196  won  54.1%  avg -0.012R  total   -2.4R  PF 0.98   |  Feb–Jun (falling): n=108  won  50.0%  avg -0.090R  total   -9.7R  PF 0.84  |  Jun–Oct (mixed/rising): n=88   won  59.1%  avg +0.083R  total   +7.3R  PF 1.19
+  retest 1.5R  all: n=189  won  44.4%  avg +0.017R  total   +3.2R  PF 1.03   |  Feb–Jun (falling): n=106  won  39.6%  avg -0.100R  total  -10.6R  PF 0.85  |  Jun–Oct (mixed/rising): n=83   won  50.6%  avg +0.166R  total  +13.8R  PF 1.30
+  retest 2R    all: n=184  won  35.3%  avg -0.034R  total   -6.3R  PF 0.95   |  Feb–Jun (falling): n=103  won  29.1%  avg -0.216R  total  -22.3R  PF 0.72  |  Jun–Oct (mixed/rising): n=81   won  43.2%  avg +0.198R  total  +16.0R  PF 1.32
+
+==== buckets · touch 1R · ALL ====
+
+  how fast the sell failed  (touch 1R, every event on its own)
+    break ≤ 6 min          n=13   won  53.8%  avg -0.050R
+    7–15                   n=41   won  46.3%  avg -0.166R
+    16–45                  n=75   won  50.7%  avg -0.079R
+    > 45                   n=99   won  62.6%  avg +0.174R
+
+  how far the sell went first  (touch 1R, every event on its own)
+    sell never moved (<0.25R) n=97   won  53.6%  avg -0.017R
+    0.25–0.6R              n=80   won  55.0%  avg +0.013R
+    ≥ 0.6R first           n=51   won  58.8%  avg +0.087R
+
+  acceptance above the level  (touch 1R, every event on its own)
+    3M closed above        n=104  won  65.4%  avg +0.210R
+    3M closed back below   n=124  won  46.8%  avg -0.145R
+
+  1H trend  (touch 1R, every event on its own)
+    1H up                  n=126  won  49.2%  avg -0.102R
+    1H down                n=102  won  62.7%  avg +0.163R
+
+  4H trend  (touch 1R, every event on its own)
+    4H up                  n=98   won  56.1%  avg +0.037R
+    4H down                n=130  won  54.6%  avg +0.002R
+
+  session  (touch 1R, every event on its own)
+    Asia                   n=82   won  56.1%  avg +0.030R
+    London                 n=51   won  54.9%  avg +0.011R
+    New York               n=83   won  55.4%  avg +0.025R
+    other                  n=12   won  50.0%  avg -0.104R
+
+  stop size  (touch 1R, every event on its own)
+    risk < 0.2 %           n=72   won  59.7%  avg +0.063R
+    0.2–0.35 %             n=109  won  51.4%  avg -0.051R
+    ≥ 0.35 %               n=47   won  57.4%  avg +0.102R
+
+  level vs EMA  (touch 1R, every event on its own)
+    level < 0.5R above EMA n=188  won  60.1%  avg +0.116R
+    0.5–1R                 n=40   won  32.5%  avg -0.451R
+
+==== buckets · touch 1R · Feb–Jun (falling) ====
+
+  how fast the sell failed  (touch 1R, every event on its own)
+    break ≤ 6 min          n=6    won  50.0%  avg -0.133R
+    7–15                   n=25   won  48.0%  avg -0.133R
+    16–45                  n=43   won  44.2%  avg -0.207R
+    > 45                   n=56   won  57.1%  avg +0.072R
+
+  how far the sell went first  (touch 1R, every event on its own)
+    sell never moved (<0.25R) n=48   won  52.1%  avg -0.048R
+    0.25–0.6R              n=52   won  50.0%  avg -0.081R
+    ≥ 0.6R first           n=30   won  50.0%  avg -0.083R
+
+  acceptance above the level  (touch 1R, every event on its own)
+    3M closed above        n=61   won  65.6%  avg +0.215R
+    3M closed back below   n=69   won  37.7%  avg -0.320R
+
+  1H trend  (touch 1R, every event on its own)
+    1H up                  n=70   won  42.9%  avg -0.227R
+    1H down                n=60   won  60.0%  avg +0.115R
+
+  4H trend  (touch 1R, every event on its own)
+    4H up                  n=53   won  52.8%  avg -0.023R
+    4H down                n=77   won  49.4%  avg -0.101R
+
+  session  (touch 1R, every event on its own)
+    Asia                   n=45   won  53.3%  avg -0.023R
+    London                 n=29   won  48.3%  avg -0.110R
+    New York               n=46   won  50.0%  avg -0.083R
+    other                  n=10   won  50.0%  avg -0.097R
+
+  stop size  (touch 1R, every event on its own)
+    risk < 0.2 %           n=37   won  48.6%  avg -0.160R
+    0.2–0.35 %             n=59   won  49.2%  avg -0.093R
+    ≥ 0.35 %               n=34   won  55.9%  avg +0.071R
+
+  level vs EMA  (touch 1R, every event on its own)
+    level < 0.5R above EMA n=103  won  56.3%  avg +0.047R
+    0.5–1R                 n=27   won  29.6%  avg -0.514R
+
+==== buckets · touch 1R · Jun–Oct (mixed/rising) ====
+
+  how fast the sell failed  (touch 1R, every event on its own)
+    break ≤ 6 min          n=7    won  57.1%  avg +0.021R
+    7–15                   n=16   won  43.8%  avg -0.218R
+    16–45                  n=32   won  59.4%  avg +0.095R
+    > 45                   n=43   won  69.8%  avg +0.305R
+
+  how far the sell went first  (touch 1R, every event on its own)
+    sell never moved (<0.25R) n=49   won  55.1%  avg +0.013R
+    0.25–0.6R              n=28   won  64.3%  avg +0.188R
+    ≥ 0.6R first           n=21   won  71.4%  avg +0.330R
+
+  acceptance above the level  (touch 1R, every event on its own)
+    3M closed above        n=43   won  65.1%  avg +0.202R
+    3M closed back below   n=55   won  58.2%  avg +0.075R
+
+  1H trend  (touch 1R, every event on its own)
+    1H up                  n=56   won  57.1%  avg +0.055R
+    1H down                n=42   won  66.7%  avg +0.232R
+
+  4H trend  (touch 1R, every event on its own)
+    4H up                  n=45   won  60.0%  avg +0.107R
+    4H down                n=53   won  62.3%  avg +0.151R
+
+  session  (touch 1R, every event on its own)
+    Asia                   n=37   won  59.5%  avg +0.094R
+    London                 n=22   won  63.6%  avg +0.172R
+    New York               n=37   won  62.2%  avg +0.158R
+    other                  n=2    won  50.0%  avg -0.137R
+
+  stop size  (touch 1R, every event on its own)
+    risk < 0.2 %           n=35   won  71.4%  avg +0.300R
+    0.2–0.35 %             n=50   won  54.0%  avg -0.001R
+    ≥ 0.35 %               n=13   won  61.5%  avg +0.183R
+
+  level vs EMA  (touch 1R, every event on its own)
+    level < 0.5R above EMA n=85   won  64.7%  avg +0.200R
+    0.5–1R                 n=13   won  38.5%  avg -0.319R
+
+==== buckets · close 1R · ALL ====
+
+  how fast the sell failed  (close 1R, every event on its own)
+    break ≤ 6 min          n=11   won  45.5%  avg -0.189R
+    7–15                   n=23   won  52.2%  avg -0.039R
+    16–45                  n=48   won  54.2%  avg +0.003R
+    > 45                   n=66   won  56.1%  avg +0.051R
+
+  how far the sell went first  (close 1R, every event on its own)
+    sell never moved (<0.25R) n=58   won  60.3%  avg +0.132R
+    0.25–0.6R              n=52   won  53.8%  avg -0.005R
+    ≥ 0.6R first           n=38   won  44.7%  avg -0.181R
+
+  acceptance above the level  (close 1R, every event on its own)
+    3M closed above        n=103  won  56.3%  avg +0.045R
+    3M closed back below   n=45   won  48.9%  avg -0.093R
+
+  1H trend  (close 1R, every event on its own)
+    1H up                  n=81   won  50.6%  avg -0.064R
+    1H down                n=67   won  58.2%  avg +0.085R
+
+  4H trend  (close 1R, every event on its own)
+    4H up                  n=68   won  54.4%  avg +0.013R
+    4H down                n=80   won  53.8%  avg -0.005R
+
+  session  (close 1R, every event on its own)
+    Asia                   n=58   won  46.6%  avg -0.149R
+    London                 n=31   won  54.8%  avg +0.020R
+    New York               n=53   won  62.3%  avg +0.171R
+    other                  n=6    won  50.0%  avg -0.091R
+
+  stop size  (close 1R, every event on its own)
+    risk < 0.2 %           n=55   won  50.9%  avg -0.091R
+    0.2–0.35 %             n=68   won  54.4%  avg +0.023R
+    ≥ 0.35 %               n=25   won  60.0%  avg +0.158R
+
+  level vs EMA  (close 1R, every event on its own)
+    level < 0.5R above EMA n=131  won  53.4%  avg -0.005R
+    0.5–1R                 n=17   won  58.8%  avg +0.070R
+
+==== buckets · close 1R · Feb–Jun (falling) ====
+
+  how fast the sell failed  (close 1R, every event on its own)
+    break ≤ 6 min          n=4    won  50.0%  avg -0.103R
+    7–15                   n=16   won  50.0%  avg -0.088R
+    16–45                  n=27   won  48.1%  avg -0.116R
+    > 45                   n=35   won  54.3%  avg +0.019R
+
+  how far the sell went first  (close 1R, every event on its own)
+    sell never moved (<0.25R) n=29   won  58.6%  avg +0.095R
+    0.25–0.6R              n=33   won  51.5%  avg -0.045R
+    ≥ 0.6R first           n=20   won  40.0%  avg -0.276R
+
+  acceptance above the level  (close 1R, every event on its own)
+    3M closed above        n=60   won  56.7%  avg +0.052R
+    3M closed back below   n=22   won  36.4%  avg -0.336R
+
+  1H trend  (close 1R, every event on its own)
+    1H up                  n=45   won  48.9%  avg -0.100R
+    1H down                n=37   won  54.1%  avg +0.006R
+
+  4H trend  (close 1R, every event on its own)
+    4H up                  n=34   won  52.9%  avg -0.011R
+    4H down                n=48   won  50.0%  avg -0.081R
+
+  session  (close 1R, every event on its own)
+    Asia                   n=32   won  43.8%  avg -0.206R
+    London                 n=17   won  41.2%  avg -0.241R
+    New York               n=28   won  64.3%  avg +0.210R
+    other                  n=5    won  60.0%  avg +0.114R
+
+  stop size  (close 1R, every event on its own)
+    risk < 0.2 %           n=29   won  44.8%  avg -0.217R
+    0.2–0.35 %             n=36   won  52.8%  avg -0.007R
+    ≥ 0.35 %               n=17   won  58.8%  avg +0.135R
+
+  level vs EMA  (close 1R, every event on its own)
+    level < 0.5R above EMA n=69   won  50.7%  avg -0.055R
+    0.5–1R                 n=13   won  53.8%  avg -0.038R
+
+==== buckets · close 1R · Jun–Oct (mixed/rising) ====
+
+  how fast the sell failed  (close 1R, every event on its own)
+    break ≤ 6 min          n=7    won  42.9%  avg -0.238R
+    7–15                   n=7    won  57.1%  avg +0.073R
+    16–45                  n=21   won  61.9%  avg +0.155R
+    > 45                   n=31   won  58.1%  avg +0.086R
+
+  how far the sell went first  (close 1R, every event on its own)
+    sell never moved (<0.25R) n=29   won  62.1%  avg +0.168R
+    0.25–0.6R              n=19   won  57.9%  avg +0.065R
+    ≥ 0.6R first           n=18   won  50.0%  avg -0.075R
+
+  acceptance above the level  (close 1R, every event on its own)
+    3M closed above        n=43   won  55.8%  avg +0.036R
+    3M closed back below   n=23   won  60.9%  avg +0.139R
+
+  1H trend  (close 1R, every event on its own)
+    1H up                  n=36   won  52.8%  avg -0.019R
+    1H down                n=30   won  63.3%  avg +0.181R
+
+  4H trend  (close 1R, every event on its own)
+    4H up                  n=34   won  55.9%  avg +0.038R
+    4H down                n=32   won  59.4%  avg +0.109R
+
+  session  (close 1R, every event on its own)
+    Asia                   n=26   won  50.0%  avg -0.078R
+    London                 n=14   won  71.4%  avg +0.337R
+    New York               n=25   won  60.0%  avg +0.128R
+    other                  n=1    won   0.0%  avg -1.115R
+
+  stop size  (close 1R, every event on its own)
+    risk < 0.2 %           n=26   won  57.7%  avg +0.050R
+    0.2–0.35 %             n=32   won  56.2%  avg +0.056R
+    ≥ 0.35 %               n=8    won  62.5%  avg +0.208R
+
+  level vs EMA  (close 1R, every event on its own)
+    level < 0.5R above EMA n=62   won  56.5%  avg +0.050R
+    0.5–1R                 n=4    won  75.0%  avg +0.422R

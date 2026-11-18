@@ -1,0 +1,24 @@
+{
+ "format": "tg-library-entry/1",
+ "id": "ng-fvg-choch",
+ "kind": "strategy",
+ "name": "FVG after CHoCH",
+ "markets": [
+  "natgas",
+  "cl"
+ ],
+ "timeframes": [
+  "15M",
+  "3M"
+ ],
+ "status": "live",
+ "status_note": "Live on paper; research under research/ (doc 81 §4).",
+ "created": "2026-11-18",
+ "updated": "2026-11-18",
+ "idea": "After a 15M CHoCH, the first clean 3M FVG in the same direction; buy or sell the return to its middle in the evening session for 1R.",
+ "docs": [
+  "docs/AiBot/TradeGenomeSentinel/58_NATGAS_FVG_AFTER_CHOCH_PAPER_SPEC.md"
+ ],
+ "decisions": [],
+ "tags": []
+}

@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>EMA buy · final rule · 15M EMA34 + 4 ATR skip + trail</title>
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  :root { --bg:#0b1220; --panel:#111a2c; --line:#1e2a40; --text:#e6edf7; --muted:#8ea0b8; --sk:#fb923c; --tr:#c084fc; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:13px/1.45 Inter,"Segoe UI",system-ui,sans-serif; height:100vh; display:flex; flex-direction:column; }
+  header { padding:10px 16px; border-bottom:1px solid var(--line); display:flex; gap:18px; align-items:baseline; flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0; } .mute { color:var(--muted); } .pos { color:#4ade80; } .neg { color:#f87171; } .sk { color:var(--sk); } .tr { color:var(--tr); }
+  main { flex:1; display:grid; grid-template-columns: 480px minmax(0,1fr); min-height:0; }
+  aside { border-right:1px solid var(--line); overflow:auto; padding:10px 12px; }
+  #right { display:grid; grid-template-rows: minmax(0,1fr) 170px; min-height:0; }
+  #wrap { position:relative; min-height:0; } #chart { position:absolute; inset:0; } #ov { position:absolute; left:0; top:0; width:100%; height:100%; pointer-events:none; z-index:3; }
+  #eqwrap { position:relative; border-top:1px solid var(--line); } #eq { position:absolute; inset:0; }
+  #eqlab { position:absolute; left:10px; top:6px; z-index:4; font-size:12px; background:rgba(11,18,32,.85); padding:2px 6px; border-radius:4px; }
+  .rule { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin-bottom:10px; font-size:12px; }
+  .rule ol { margin:4px 0 0 18px; padding:0; } .rule li { margin:2px 0; }
+  .why { display:grid; grid-template-columns: auto 1fr; gap:3px 8px; font-size:12px; margin-top:6px; }
+  table.cmp { width:100%; border-collapse:collapse; margin-bottom:10px; font-size:12.5px; }
+  table.cmp th, table.cmp td { padding:4px 6px; border-bottom:1px solid var(--line); text-align:right; } table.cmp th:first-child, table.cmp td:first-child { text-align:left; }
+  table.cmp th { color:var(--muted); font-weight:600; } table.cmp tr.big td { font-weight:700; }
+  .hdr, .row { display:grid; grid-template-columns: 84px 92px 1fr 70px; gap:6px; align-items:center; }
+  .hdr { color:var(--muted); font-size:11px; padding:0 8px 4px; } .row span:last-child, .hdr span:last-child { text-align:right; }
+  .row { padding:6px 8px; border:1px solid var(--line); border-radius:6px; margin-bottom:4px; cursor:pointer; background:var(--panel); }
+  .row:hover { border-color:#3b82f6; } .row.sel { border-color:#facc15; background:#1f2a14; } .row.skip { border-left:3px solid var(--sk); } .row.busy { opacity:.55; }
+  .tag { font-size:11px; padding:0 6px; border-radius:999px; border:1px solid; white-space:nowrap; }
+  .t-taken { color:#4ade80; border-color:#166534; } .t-skip { color:var(--sk); border-color:#9a3412; } .t-busy { color:#94a3b8; border-color:#334155; }
+  .story { font-size:12px; padding:6px 8px 10px 14px; color:#cbd5e1; border-left:2px solid #facc15; margin:0 0 8px 6px; }
+  .story div { margin:3px 0; } .story .calc { background:#0b1220; border:1px solid var(--line); border-radius:6px; padding:6px 8px; margin:6px 0; font-family:Consolas,monospace; font-size:12px; }
+  label { cursor:pointer; margin-right:10px; } .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin:0 4px 0 10px; vertical-align:-1px; }
+  select { background:#111a2c; color:#e6edf7; border:1px solid #1e2a40; border-radius:6px; padding:3px 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>EMA buy · <b>final rule</b> <span class="mute">· 15M EMA34 + skip stop &gt; <span class="capn"></span> ATR + trail · gold · experiment, not Sentinel</span></h1>
+  <span id="hsum"></span>
+  <span class="legend mute"><i style="background:#22c55e"></i>taken <i style="background:#fb923c"></i>skipped (stop &gt; <span class="capn"></span> ATR) <i style="background:#c084fc"></i>trail stop <i style="background:#38bdf8"></i>ATR candles</span>
+</header>
+<main>
+  <aside>
+    <div class="rule"><b>The rule</b><ol>
+      <li><b>Gap:</b> a 15M candle whose high is more than 1 below the EMA(34).</li>
+      <li><b>Return:</b> the first green candle with ≥ 45 % of its body above the EMA (a close 0.25 below the last gap candle's low cancels).</li>
+      <li><b>Confirm:</b> the next candle closes ≥ 0.35 above the return close → buy at the next open.</li>
+      <li><b>Stop</b> = the lowest low from the first gap candle to the confirm − 1.</li>
+      <li class="sk"><b>Skip</b> if that stop is more than <span class="capn"></span> × ATR below the entry. ATR = average high−low of the 14 candles up to the confirm (the normal candle size right now).</li>
+      <li><b>Exit:</b> at 1R move the stop to the entry, then after every candle raise it to the lowest low of the last 3 candles. One trade at a time.</li>
+    </ol>
+    <div class="why"><b class="sk">Why a stop gets wide</b><span></span>
+      <span class="tag t-skip">spike</span><span>one big candle (≥ 2.5 × ATR) made the setup low</span>
+      <span class="tag t-skip">deep</span><span>price slid a long way below the EMA before the return</span>
+      <span class="tag t-skip">quiet</span><span>a normal stop in points (≤ 35), but the candles were small, so it is many ATRs</span></div></div>
+    <div style="margin-bottom:8px"><b>Month</b> <select id="msel"></select></div>
+    <table class="cmp" id="cmp"></table>
+    <table class="cmp" id="months"></table>
+    <div style="margin:6px 0"><b>Show</b>
+      <label><input type="checkbox" data-c="taken" checked> taken</label><label><input type="checkbox" data-c="skip" checked> <span class="sk">skipped</span></label>
+      <label><input type="checkbox" data-c="busy"> trade open (not taken)</label></div>
+    <div class="hdr"><span>entry (IST)</span><span></span><span>stop</span><span>result</span></div>
+    <div id="list"></div>
+    <p class="mute" style="font-size:11px">$ at 0.40 lots after fees. Skipped / not-taken results are "if it had been taken" (the same exit, on its own). Click a row: the chart zooms to it.</p>
+  </aside>
+  <div id="right">
+    <div id="wrap"><div id="chart"></div><canvas id="ov"></canvas></div>
+    <div id="eqwrap"><div id="eqlab"><b>Running total $ of the final rule</b> · <span class="sk">●</span> skipped setup (would have won ▲ / lost ▼)</div><div id="eq"></div></div>
+  </div>
+</main>
+<script>
+const D = /*DATA*/null;
+const IST = 19800, STEP = 900, CAP = D.cap;
+document.querySelectorAll(".capn").forEach((e) => (e.textContent = CAP));
+const TS = D.candles.map((c) => c.time + IST);
+const cx = (ms) => { const t = Math.floor(ms / 1000 / STEP) * STEP + IST; let lo = 0, hi = TS.length - 1; if (t >= TS[hi]) return TS[hi];
+  while (lo < hi) { const m = (lo + hi) >> 1; if (TS[m] < t) lo = m + 1; else hi = m; } return TS[lo]; };
+const hm = (ms) => new Date(ms + IST * 1000).toISOString().slice(5, 16).replace("T", " ");
+const mon = (ms) => new Date(ms + IST * 1000).toISOString().slice(0, 7);
+const sg = (v, d = 2) => `${+v > 0 ? "+" : +v < 0 ? "−" : ""}${Math.abs(+v).toFixed(d)}`;
+const usd = (v) => `<span class="${+v > 0 ? "pos" : +v < 0 ? "neg" : "mute"}">${+v < 0 ? "−" : "+"}$${Math.abs(+v).toFixed(2)}</span>`;
+const WHY = { spike: "spike", deep: "deep", quiet: "quiet" };
+const S = { sel: null, month: D.default_month || "all", show: { taken: true, skip: true, busy: false } };
+const MONTHS = [...new Set(D.trades.map((t) => mon(t.entry_ms)))].sort();
+document.getElementById("msel").innerHTML = `<option value="all">All data (${MONTHS[0]} → ${MONTHS[MONTHS.length - 1]})</option>` + MONTHS.map((k) => `<option value="${k}">${k}</option>`).join("");
+const inM = (t) => S.month === "all" || mon(t.entry_ms) === S.month;
+
+function summary() {
+  const tr = D.trades.filter(inM), tk = tr.filter((t) => t.cat === "taken"), sk = tr.filter((t) => t.cat === "skip");
+  const net = tk.reduce((a, t) => a + t.usd, 0), skw = sk.filter((t) => t.usd > 0), skl = sk.filter((t) => t.usd <= 0);
+  const lab = S.month === "all" ? "all data" : S.month;
+  let eq = 0, peak = 0, dd = 0; for (const t of [...tk].sort((a, b) => a.exit_ms - b.exit_ms)) { eq += t.usd; peak = Math.max(peak, eq); dd = Math.max(dd, peak - eq); }
+  document.getElementById("hsum").innerHTML = `<b>${lab}</b> · ${tk.length} trades · ${tk.filter((t) => t.usd > 0).length} won · ${usd(net)} · ${sk.length} skipped`;
+  const by = (w) => sk.filter((t) => t.why === w);
+  document.getElementById("cmp").innerHTML = `<tr><th>${lab}</th><th>count</th><th>$</th></tr>` +
+    `<tr class="big"><td>Trades taken</td><td>${tk.length} (${tk.filter((t) => t.usd > 0).length} won)</td><td>${usd(net)}</td></tr>` +
+    `<tr><td>Worst trade · biggest drop</td><td>${tk.length ? usd(Math.min(...tk.map((t) => t.usd))) : "—"}</td><td>$${dd.toFixed(2)}</td></tr>` +
+    `<tr class="big"><td class="sk">Skipped (stop &gt; ${CAP} ATR)</td><td>${sk.length}</td><td></td></tr>` +
+    `<tr><td>&nbsp;· would have won</td><td>${skw.length}</td><td>${usd(skw.reduce((a, t) => a + t.usd, 0))}</td></tr>` +
+    `<tr><td>&nbsp;· would have lost</td><td>${skl.length}</td><td>${usd(skl.reduce((a, t) => a + t.usd, 0))}</td></tr>` +
+    `<tr><td>&nbsp;· by reason: spike / deep / quiet</td><td colspan="2">${by("spike").length} / ${by("deep").length} / ${by("quiet").length}</td></tr>` +
+    `<tr><td colspan="3" class="mute" style="text-align:left">Skipped results are each "if taken on its own"; taking them would also have blocked some later trades.</td></tr>`;
+  const ms = {}; for (const t of D.trades) { const k = mon(t.entry_ms); ms[k] = ms[k] || { n: 0, u: 0, s: 0, su: 0 }; if (t.cat === "taken") { ms[k].n++; ms[k].u += t.usd; } if (t.cat === "skip") { ms[k].s++; ms[k].su += t.usd; } }
+  let a = 0, up = 0;
+  document.getElementById("months").innerHTML = `<tr><th>Every month (click one)</th><th>trades</th><th>$</th><th class="sk">skipped (if taken)</th></tr>` +
+    MONTHS.map((k) => { const v = ms[k]; a += v.u; up += v.u > 0; return `<tr data-m="${k}" style="cursor:pointer${k === S.month ? ";background:#1f2a14" : ""}"><td>${k}</td><td>${v.n}</td><td>${usd(v.u)}</td><td>${v.s} · ${usd(v.su)}</td></tr>`; }).join("") +
+    `<tr data-m="all" class="big" style="cursor:pointer${S.month === "all" ? ";background:#1f2a14" : ""}"><td>All · ${up}/${MONTHS.length} months positive</td><td>${D.trades.filter((t) => t.cat === "taken").length}</td><td>${usd(a)}</td><td></td></tr>`;
+  document.querySelectorAll("#months tr[data-m]").forEach((x) => (x.onclick = () => setMonth(x.dataset.m)));
+  document.getElementById("msel").value = S.month;
+}
+
+const opts = { layout: { background: { color: "#0b1220" }, textColor: "#cbd5e1" }, grid: { vertLines: { color: "#152036" }, horzLines: { color: "#152036" } },
+  timeScale: { timeVisible: true, secondsVisible: false, rightOffset: 6 }, crosshair: { mode: 0 }, autoSize: true };
+const chart = LightweightCharts.createChart(document.getElementById("chart"), opts);
+const cs = chart.addCandlestickSeries({ upColor: "#22c55e", downColor: "#ef4444", borderVisible: false, wickUpColor: "#22c55e", wickDownColor: "#ef4444" });
+cs.setData(D.candles.map((c) => ({ ...c, time: c.time + IST })));
+const es = chart.addLineSeries({ color: "#f59e0b", lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
+es.setData(D.ema.map((e) => ({ ...e, time: e.time + IST })));
+const eqc = LightweightCharts.createChart(document.getElementById("eq"), { ...opts, rightPriceScale: { scaleMargins: { top: .2, bottom: .1 } } });
+const se = eqc.addLineSeries({ color: "#4ade80", lineWidth: 2, priceLineVisible: false, lineType: 1 });
+const eqd = []; for (const p of D.eq) { const t = p.time + IST; if (eqd.length && eqd[eqd.length - 1].time >= t) eqd[eqd.length - 1].value = p.value; else eqd.push({ time: t, value: p.value }); }
+se.setData(eqd); se.createPriceLine({ price: 0, color: "#334155", lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
+function eqMarks() {
+  const out = [], seen = new Set();
+  for (const t of D.trades.filter((t) => t.cat === "skip" && inM(t))) {
+    const k = TS.length && eqd.length ? eqd.findLast((p) => p.time <= cx(t.entry_ms)) : null; const tt = k ? k.time : null;
+    if (tt == null || seen.has(tt + (t.usd > 0 ? 1 : 0))) continue; seen.add(tt + (t.usd > 0 ? 1 : 0));
+    out.push({ time: tt, position: t.usd > 0 ? "aboveBar" : "belowBar", color: "#fb923c", shape: t.usd > 0 ? "arrowUp" : "arrowDown", text: S.month === "all" ? "" : `skip ${usd(t.usd).replace(/<[^>]+>/g, "")}` });
+  }
+  out.sort((a, b) => a.time - b.time); se.setMarkers(out);
+}
+
+const shown = () => D.trades.filter((t) => S.show[t.cat] && inM(t));
+function marks() {
+  const m = [];
+  for (const t of D.trades.filter((t) => S.show[t.cat])) {
+    const sel = S.sel === t.entry_ms;
+    if (sel) {
+      m.push({ time: cx(t.gap_ms), position: "belowBar", color: "#38bdf8", shape: "circle", text: t.gaps > 1 ? `G×${t.gaps}` : "G" });
+      m.push({ time: cx(t.conf_ms), position: "belowBar", color: "#facc15", shape: "circle", text: "C" });
+      if (t.cat !== "taken") m.push({ time: cx(t.low_ms), position: "belowBar", color: "#fb923c", shape: "arrowUp", text: `setup low ${(+t.setup_low).toFixed(2)}` });
+    }
+    if (t.cat === "taken") {
+      m.push({ time: cx(t.entry_ms), position: "belowBar", color: "#22c55e", shape: "arrowUp", text: `BUY ${(+t.entry).toFixed(2)}` });
+      m.push({ time: cx(t.exit_ms), position: t.usd > 0 ? "aboveBar" : "belowBar", color: t.usd > 0 ? "#c084fc" : "#ef4444", shape: "square", text: `${t.usd < 0 ? "−" : "+"}$${Math.abs(t.usd).toFixed(0)}` });
+    } else {
+      const c = t.cat === "skip" ? "#fb923c" : "#64748b";
+      m.push({ time: cx(t.entry_ms), position: "belowBar", color: c, shape: "circle", text: t.cat === "skip" ? `SKIP ${t.ratio}×ATR · ${WHY[t.why]}` : "trade open" });
+      if (sel) m.push({ time: cx(t.exit_ms), position: "aboveBar", color: c, shape: "square", text: `if taken ${t.usd < 0 ? "−" : "+"}$${Math.abs(t.usd).toFixed(0)}` });
+    }
+  }
+  m.sort((a, b) => a.time - b.time); cs.setMarkers(m);
+}
+
+const ov = document.getElementById("ov"), ctx = ov.getContext("2d");
+function draw() {
+  const r = ov.getBoundingClientRect(); ov.width = r.width; ov.height = r.height;
+  ctx.clearRect(0, 0, ov.width, ov.height);
+  const X = (ms) => chart.timeScale().timeToCoordinate(cx(ms)), Y = (p) => cs.priceToCoordinate(+p);
+  const bw = Math.max(chart.timeScale().options().barSpacing, 3);
+  for (const t of D.trades.filter((t) => S.show[t.cat])) {
+    const sel = S.sel === t.entry_ms;
+    const xs = X(t.entry_ms), xe = X(t.exit_ms), yE = Y(t.entry), yS = Y(t.stop), yT = Y(t.target);
+    if (xs == null || xe == null || yE == null || yS == null || yT == null) continue;
+    const w = Math.max(xe - xs + bw / 2, 3);
+    if (t.cat === "taken") {
+      ctx.fillStyle = `rgba(34,197,94,${sel ? .24 : .10})`; ctx.fillRect(xs - bw / 2, Math.min(yE, yT), w, Math.abs(yT - yE));
+      ctx.fillStyle = `rgba(244,63,94,${sel ? .24 : .10})`; ctx.fillRect(xs - bw / 2, Math.min(yE, yS), w, Math.abs(yS - yE));
+    } else if (sel || t.cat === "skip") {
+      // a skipped setup: the real stop vs the ATR limit; when selected, the would-have-been trade as a ghost outline
+      const yL = Y(t.limit), x2 = xs + Math.max(bw * 6, 50);
+      ctx.fillStyle = `rgba(251,146,60,${sel ? .16 : .07})`; ctx.fillRect(xs - bw / 2, Math.min(yL, yS), x2 - xs + bw / 2, Math.abs(yS - yL));
+      ctx.strokeStyle = "#fb923c"; ctx.setLineDash([5, 4]); ctx.lineWidth = sel ? 2 : 1.2; ctx.beginPath(); ctx.moveTo(xs - bw / 2, yL); ctx.lineTo(x2, yL); ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle = "#ef4444"; ctx.lineWidth = sel ? 2.5 : 1.4; ctx.beginPath(); ctx.moveTo(xs - bw / 2, yS); ctx.lineTo(x2, yS); ctx.stroke();
+      if (sel) {
+        const a = X(t.atr_from), b = X(t.atr_to);
+        if (a != null && b != null) { ctx.fillStyle = "rgba(56,189,248,.10)"; ctx.fillRect(a - bw / 2, 0, b - a + bw, ov.height);
+          ctx.strokeStyle = "rgba(56,189,248,.7)"; ctx.strokeRect(a - bw / 2 + .5, .5, b - a + bw, ov.height - 1);
+          ctx.font = "700 11px Inter, sans-serif"; ctx.fillStyle = "#7dd3fc"; ctx.fillText(`14 ATR candles · avg range ${(+t.atr).toFixed(1)} pts`, a, 14); }
+        const xl = X(t.low_ms), yl = Y(t.setup_low);
+        if (xl != null && yl != null) { ctx.strokeStyle = "#fb923c"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(xl, yl, 9, 0, 6.3); ctx.stroke(); }
+        ctx.strokeStyle = "rgba(226,232,240,.6)"; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+        ctx.strokeRect(xs - bw / 2, Math.min(yT, yS), w, Math.abs(yS - yT)); ctx.setLineDash([]);
+        ctx.font = "700 11px Inter, sans-serif"; ctx.fillStyle = "#fdba74";
+        ctx.fillText(`${CAP} × ATR limit ${(+t.limit).toFixed(2)} (${(CAP * +t.atr).toFixed(1)} pts below entry)`, x2 + 6, yL + 4);
+        ctx.fillStyle = "#fca5a5"; ctx.fillText(`real stop ${(+t.stop).toFixed(2)} (${(+t.risk).toFixed(1)} pts = ${t.ratio} × ATR) → skip`, x2 + 6, yS + 4);
+      }
+    }
+    if (t.arm_ms && (t.cat === "taken" || sel)) {
+      const st = t.steps.filter(([ms]) => ms >= t.arm_ms);
+      ctx.strokeStyle = t.cat === "taken" ? (sel ? "#e9d5ff" : "rgba(192,132,252,.8)") : "rgba(226,232,240,.5)"; ctx.lineWidth = sel ? 2 : 1.2; ctx.beginPath();
+      st.forEach(([ms, v], i) => { const a = X(ms), y = Y(v); if (a == null || y == null) return; const nx = i + 1 < st.length ? X(st[i + 1][0]) : xe; if (i === 0) ctx.moveTo(a, y); else ctx.lineTo(a, y); ctx.lineTo(nx ?? xe, y); });
+      ctx.stroke();
+    }
+  }
+}
+chart.timeScale().subscribeVisibleLogicalRangeChange(() => requestAnimationFrame(draw));
+new ResizeObserver(() => requestAnimationFrame(draw)).observe(document.getElementById("wrap"));
+
+function story(t) {
+  const out = [];
+  out.push(`<span class="mute">${hm(t.gap_ms)}</span> gap below the EMA${t.gaps > 1 ? ` (${t.gaps} gap candles)` : ""} · <span class="mute">${hm(t.conf_ms)}</span> confirm`);
+  out.push(`<span class="mute">${hm(t.entry_ms)}</span> entry ${(+t.entry).toFixed(2)} · stop ${(+t.stop).toFixed(2)} (setup low ${(+t.setup_low).toFixed(2)} at ${hm(t.low_ms).slice(6)} − 1)`);
+  out.push(`<div class="calc">stop distance = ${(+t.entry).toFixed(2)} − ${(+t.stop).toFixed(2)} = <b>${(+t.risk).toFixed(1)} pts</b><br>ATR (14 candles) = <b>${(+t.atr).toFixed(1)} pts</b> → ${CAP} × ATR = ${(CAP * +t.atr).toFixed(1)} pts<br>` +
+    `${(+t.risk).toFixed(1)} ÷ ${(+t.atr).toFixed(1)} = <b class="${t.ratio > CAP ? "sk" : "pos"}">${t.ratio} × ATR</b> ${t.ratio > CAP ? `&gt; ${CAP} → <b class="sk">SKIP</b>` : `≤ ${CAP} → OK`}</div>`);
+  if (t.cat === "skip") {
+    const why = t.why === "spike" ? `The setup low came from one big candle (${t.low_range_atr} × ATR range): a spike pulled the stop far down.`
+      : t.why === "quiet" ? `The stop is normal in points (${(+t.risk).toFixed(0)}), but the candles were small (ATR ${(+t.atr).toFixed(1)}), so it is ${t.ratio} candles' worth of room.`
+      : `Price slid a long way under the EMA before it came back${t.gaps > 1 ? ` (${t.gaps} gap candles)` : ""}, so the setup low is far below the entry.`;
+    out.push(`<b class="sk">Why wide (${WHY[t.why]}):</b> ${why}`);
+    out.push(`<span class="mute">${hm(t.exit_ms)}</span> if taken: ${t.arm_ms ? "reached 1R, trailed, " : "never reached 1R, "}exit ${(+t.exit).toFixed(2)} → ${sg(t.pts)} pts ${usd(t.usd)} · the skip <b>${t.usd < 0 ? "saved" : "missed"} $${Math.abs(t.usd).toFixed(2)}</b>`);
+  } else if (t.cat === "taken") {
+    out.push(`<span class="mute">${hm(t.exit_ms)}</span> ${t.arm_ms ? `reached 1R at ${hm(t.arm_ms).slice(6)}, stop to entry, trailed; ` : "stopped before 1R; "}exit ${(+t.exit).toFixed(2)} → ${sg(t.pts)} pts ${usd(t.usd)}`);
+  } else out.push(`A trade was open, so not taken. If taken: ${usd(t.usd)}`);
+  return out;
+}
+function list() {
+  const el = document.getElementById("list");
+  el.innerHTML = [...shown()].reverse().map((t) => {
+    const sel = S.sel === t.entry_ms, tag = t.cat === "skip" ? `skip · ${WHY[t.why]}` : t.cat === "taken" ? "taken" : "trade open";
+    return `<div class="row ${t.cat}${sel ? " sel" : ""}" data-t="${t.entry_ms}"><span>${hm(t.entry_ms)}</span><span><span class="tag t-${t.cat}">${tag}</span></span>` +
+      `<span class="${t.ratio > CAP ? "sk" : "mute"}">${(+t.risk).toFixed(0)} pts · ${t.ratio}× ATR</span><span>${t.cat === "taken" ? usd(t.usd) : `<span class="mute" title="if taken">(${usd(t.usd)})</span>`}</span></div>` +
+      (sel ? `<div class="story">${story(t).map((s) => `<div>${s}</div>`).join("")}</div>` : "");
+  }).join("") || '<p class="mute">Nothing in this view.</p>';
+  el.querySelectorAll(".row").forEach((r) => (r.onclick = () => focus(+r.dataset.t)));
+}
+function focus(ms) {
+  S.sel = S.sel === ms ? null : ms;
+  const t = D.trades.find((x) => x.entry_ms === ms);
+  list(); marks();
+  if (S.sel && t) chart.timeScale().setVisibleRange({ from: cx(Math.min(t.atr_from, t.gap_ms)) - 6 * STEP, to: cx(t.exit_ms) + 10 * STEP });
+  setTimeout(() => requestAnimationFrame(draw), 50);
+}
+function setMonth(m) {
+  S.month = m; S.sel = null; summary(); list(); marks(); eqMarks();
+  if (m === "all") { chart.timeScale().fitContent(); eqc.timeScale().fitContent(); }
+  else { const [y, mo] = m.split("-").map(Number), r = { from: Date.UTC(y, mo - 1, 1) / 1000, to: Date.UTC(y, mo, 1) / 1000 };
+    chart.timeScale().setVisibleRange(r); eqc.timeScale().fitContent(); }
+  setTimeout(() => requestAnimationFrame(draw), 50);
+}
+document.getElementById("msel").onchange = (e) => setMonth(e.target.value);
+document.querySelectorAll("input[data-c]").forEach((c) => (c.onchange = () => { S.show[c.dataset.c] = c.checked; list(); marks(); draw(); }));
+summary(); list(); marks(); eqMarks();
+setTimeout(() => setMonth(S.month), 400);
+</script>
+</body>
+</html>

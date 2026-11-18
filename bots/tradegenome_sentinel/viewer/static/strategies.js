@@ -108,8 +108,8 @@ function rulesCard(s, ms, mk) {
     `<h3>Versions</h3><table>${s.history.slice().reverse().map((v) => `<tr><td><b>${esc(v.version)}</b></td><td class="mute" style="text-align:left">${esc(v.date)}</td><td style="text-align:left;white-space:normal">${esc(v.change)}</td></tr>`).join("")}</table>` +
     `<p class="mute"><small>Spec: ${esc(s.spec)}<br>Research: ${esc(s.research)}` +
     // doc 81 §4: a live strategy's research sits under its library entry on main, opened through the home page
-    (ms && ms.research ? `<br><a href="${location.protocol}//${location.hostname}:8760/doc/TradeGenomeSentinel/${encodeURI(ms.research)}/results/index.html" target="_blank" rel="noopener">${esc(mk.label)} research and backtest ↗</a>` +
-      ` · <a href="${location.protocol}//${location.hostname}:8760/doc/TradeGenomeSentinel/${encodeURI(ms.research)}/README.md" target="_blank" rel="noopener">read me</a>` : "") +
+    (ms && ms.research ? `<br>${esc(mk.label)} research: ` + (ms.research_pages || [{ title: "Read me", path: "README.md" }]).map((x) =>
+      `<a href="${location.protocol}//${location.hostname}:8760/doc/TradeGenomeSentinel/${encodeURI(ms.research)}/${encodeURI(x.path)}" target="_blank" rel="noopener">${esc(x.title)} ↗</a>`).join(" · ") : "") +
     `</small></p></div>`;
 }
 
@@ -157,7 +157,7 @@ function monthCard(b, p) {
 
 function istSessionTable(ms, market) {
   const t = ms.sessions;
-  const site = `${location.protocol}//${location.hostname}:8760/x/research_natgas_choch_2026-11-04/results`;
+  const site = `${location.protocol}//${location.hostname}:8760/doc/TradeGenomeSentinel/strategy_library/entries/ng-fvg-choch/research/natgas_choch_2026-11-04/results`;
   const source = market === "cl" ? "crude" : "coindcx";
   const r = (v) => (v == null ? "—" : `<span class="${v > 0 ? "pos" : v < 0 ? "neg" : ""}">${v > 0 ? "+" : ""}${v.toFixed(1)}R</span>`);
   const link = (rule, session) => `${site}/backtest.html?source=${source}&rule=${rule}&session=${encodeURIComponent(session)}`;
@@ -286,7 +286,7 @@ function trendBacktestCard(list) {
 
 function backtestTradesCard(list, market) {
   const source = market === "cl" ? "crude" : "coindcx";
-  const base = `${location.protocol}//${location.hostname}:8760/x/research_natgas_choch_2026-11-04/results/backtest.html?source=${source}&rule=A&session=${encodeURIComponent("18:00-23:00")}`;
+  const base = `${location.protocol}//${location.hostname}:8760/doc/TradeGenomeSentinel/strategy_library/entries/ng-fvg-choch/research/natgas_choch_2026-11-04/results/backtest.html?source=${source}&rule=A&session=${encodeURIComponent("18:00-23:00")}`;
   const lots = parseFloat(UNITS.size);
   let total = 0;
   const running = list.map((x) => (total += +x.net_pts * lots));

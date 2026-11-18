@@ -9,9 +9,9 @@ $PY -I -c "import sys, runpy; sys.path.insert(0, '$REPO'); sys.argv=['archive', 
 export TG_REPO="$REPO"
 FCR=../tg-fcr/docs/AiBot/TradeGenomeSentinel/research_fcr_2026-11-02/scripts/forward_daily.py
 [ -f "$FCR" ] && $PY -I "$FCR" >> storage/bot-sentinel/logs/fcr_paper.log 2>&1
-NG=docs/AiBot/TradeGenomeSentinel/research_natgas_choch_2026-11-04/scripts/paper_daily.py
+NG=docs/AiBot/TradeGenomeSentinel/strategy_library/entries/ng-fvg-choch/research/natgas_choch_2026-11-04/scripts/paper_daily.py
 [ -f "$NG" ] && $PY -I "$NG" >> storage/bot-sentinel/logs/natgas_paper.log 2>&1
-NIGHT=docs/AiBot/TradeGenomeSentinel/research_natgas_choch_2026-11-04/scripts/paper_night.py
+NIGHT=docs/AiBot/TradeGenomeSentinel/strategy_library/entries/ng-fvg-choch/research/natgas_choch_2026-11-04/scripts/paper_night.py
 [ -f "$NIGHT" ] && $PY -I "$NIGHT" >> storage/bot-sentinel/logs/natgas_paper.log 2>&1
 $PY -I -c "import sys; sys.path.insert(0, '$REPO'); from bots.tradegenome_sentinel.archive.__main__ import is_primary; raise SystemExit(0 if is_primary() else 4)" \
   && bots/tradegenome_sentinel/ops/linux/backup_data.sh

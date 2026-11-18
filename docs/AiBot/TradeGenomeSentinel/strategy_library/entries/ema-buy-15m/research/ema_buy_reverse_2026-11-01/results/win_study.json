@@ -1,0 +1,1501 @@
+{
+ "gold": {
+  "exits": {
+   "1R target (baseline)": {
+    "trades": 110,
+    "won_pct": 55.5,
+    "avg_r": 0.079,
+    "total_r": 8.7,
+    "pf": 1.17
+   },
+   "1.5R target": {
+    "trades": 110,
+    "won_pct": 42.7,
+    "avg_r": 0.038,
+    "total_r": 4.2,
+    "pf": 1.06
+   },
+   "2R target": {
+    "trades": 110,
+    "won_pct": 34.5,
+    "avg_r": 0.006,
+    "total_r": 0.7,
+    "pf": 1.01
+   },
+   "3R target": {
+    "trades": 108,
+    "won_pct": 22.2,
+    "avg_r": -0.141,
+    "total_r": -15.3,
+    "pf": 0.82
+   },
+   "half 1R, half 2R (stop \u2192 entry at 1R)": {
+    "trades": 110,
+    "won_pct": 55.5,
+    "avg_r": 0.093,
+    "total_r": 10.2,
+    "pf": 1.2
+   },
+   "half 1R, half trail EMA close": {
+    "trades": 110,
+    "won_pct": 55.5,
+    "avg_r": 0.109,
+    "total_r": 11.9,
+    "pf": 1.24
+   },
+   "half 1R, half trail 3-candle low": {
+    "trades": 110,
+    "won_pct": 55.5,
+    "avg_r": 0.127,
+    "total_r": 14.0,
+    "pf": 1.28
+   },
+   "all: after 1R trail EMA close": {
+    "trades": 110,
+    "won_pct": 47.3,
+    "avg_r": 0.138,
+    "total_r": 15.2,
+    "pf": 1.3
+   },
+   "all: after 1R trail 3-candle low": {
+    "trades": 110,
+    "won_pct": 55.5,
+    "avg_r": 0.175,
+    "total_r": 19.3,
+    "pf": 1.38
+   }
+  },
+  "limit": {
+   "limit \u22120.15R, 2 candles": {
+    "filled": 63,
+    "winners_filled": 29,
+    "losers_filled": 34,
+    "winners_missed": 32,
+    "won_pct_filled": 46.0,
+    "total_r": 2.5,
+    "avg_r_per_setup": 0.022,
+    "net_usd": 82.51
+   },
+   "limit \u22120.15R, 4 candles": {
+    "filled": 73,
+    "winners_filled": 35,
+    "losers_filled": 38,
+    "winners_missed": 26,
+    "won_pct_filled": 47.9,
+    "total_r": 5.7,
+    "avg_r_per_setup": 0.052,
+    "net_usd": 161.06
+   },
+   "limit \u22120.15R, 8 candles": {
+    "filled": 84,
+    "winners_filled": 40,
+    "losers_filled": 44,
+    "winners_missed": 21,
+    "won_pct_filled": 47.6,
+    "total_r": 6.1,
+    "avg_r_per_setup": 0.055,
+    "net_usd": 173.63
+   },
+   "limit \u22120.25R, 2 candles": {
+    "filled": 40,
+    "winners_filled": 18,
+    "losers_filled": 22,
+    "winners_missed": 43,
+    "won_pct_filled": 45.0,
+    "total_r": 4.7,
+    "avg_r_per_setup": 0.042,
+    "net_usd": 98.08
+   },
+   "limit \u22120.25R, 4 candles": {
+    "filled": 51,
+    "winners_filled": 22,
+    "losers_filled": 29,
+    "winners_missed": 39,
+    "won_pct_filled": 43.1,
+    "total_r": 4.1,
+    "avg_r_per_setup": 0.037,
+    "net_usd": 93.01
+   },
+   "limit \u22120.25R, 8 candles": {
+    "filled": 61,
+    "winners_filled": 28,
+    "losers_filled": 33,
+    "winners_missed": 33,
+    "won_pct_filled": 45.9,
+    "total_r": 8.3,
+    "avg_r_per_setup": 0.075,
+    "net_usd": 169.42
+   },
+   "limit \u22120.4R, 2 candles": {
+    "filled": 18,
+    "winners_filled": 6,
+    "losers_filled": 12,
+    "winners_missed": 55,
+    "won_pct_filled": 33.3,
+    "total_r": 0.5,
+    "avg_r_per_setup": 0.005,
+    "net_usd": -0.26
+   },
+   "limit \u22120.4R, 4 candles": {
+    "filled": 26,
+    "winners_filled": 9,
+    "losers_filled": 17,
+    "winners_missed": 52,
+    "won_pct_filled": 34.6,
+    "total_r": 1.5,
+    "avg_r_per_setup": 0.013,
+    "net_usd": 42.53
+   },
+   "limit \u22120.4R, 8 candles": {
+    "filled": 39,
+    "winners_filled": 13,
+    "losers_filled": 26,
+    "winners_missed": 48,
+    "won_pct_filled": 33.3,
+    "total_r": 1.3,
+    "avg_r_per_setup": 0.012,
+    "net_usd": 33.08
+   }
+  },
+  "trades": [
+   {
+    "when": "02-19 09:30",
+    "won": true,
+    "risk_pts": 17.95,
+    "r": 0.9443462395543175,
+    "pot_r": 2.113091922005571,
+    "mae_r": 0.3097493036211699,
+    "minutes": 148
+   },
+   {
+    "when": "02-20 02:15",
+    "won": true,
+    "risk_pts": 24.23,
+    "r": 0.9586117622781676,
+    "pot_r": 10.372678497730087,
+    "mae_r": 0.6797358646306232,
+    "minutes": 581
+   },
+   {
+    "when": "02-23 15:00",
+    "won": true,
+    "risk_pts": 26.92,
+    "r": 0.9616277117384844,
+    "pot_r": 3.787147102526003,
+    "mae_r": 0.2760029717682021,
+    "minutes": 307
+   },
+   {
+    "when": "02-24 23:15",
+    "won": true,
+    "risk_pts": 62.55,
+    "r": 0.9833924060751399,
+    "pot_r": 3.736051159072742,
+    "mae_r": 0.5993605115907275,
+    "minutes": 4056
+   },
+   {
+    "when": "03-05 14:45",
+    "won": false,
+    "risk_pts": 57.97,
+    "r": -1.0177608935656375,
+    "pot_r": 0.024322925651198896,
+    "mae_r": 1.045368293945144,
+    "minutes": 246
+   },
+   {
+    "when": "03-06 07:30",
+    "won": false,
+    "risk_pts": 64.55,
+    "r": -1.0157991789310612,
+    "pot_r": 0.11510457010069713,
+    "mae_r": 1.0295894655305964,
+    "minutes": 596
+   },
+   {
+    "when": "03-09 11:30",
+    "won": true,
+    "risk_pts": 105.5,
+    "r": 0.9901858767772512,
+    "pot_r": 1.0667298578199051,
+    "mae_r": 0.5878672985781991,
+    "minutes": 2014
+   },
+   {
+    "when": "03-12 01:30",
+    "won": false,
+    "risk_pts": 28.89,
+    "r": -1.035775320179993,
+    "pot_r": 0.00380754586362063,
+    "mae_r": 1.6867428175839392,
+    "minutes": 177
+   },
+   {
+    "when": "03-13 06:45",
+    "won": false,
+    "risk_pts": 45.44,
+    "r": -1.0224356073943661,
+    "pot_r": 0.14766725352112675,
+    "mae_r": 1.0107834507042253,
+    "minutes": 367
+   },
+   {
+    "when": "03-13 17:45",
+    "won": false,
+    "risk_pts": 45.0,
+    "r": -1.0226068888888888,
+    "pot_r": 0.25355555555555553,
+    "mae_r": 1.028888888888889,
+    "minutes": 158
+   },
+   {
+    "when": "03-17 00:15",
+    "won": false,
+    "risk_pts": 39.74,
+    "r": -1.0251380473074987,
+    "pot_r": 0.7284851534977352,
+    "mae_r": 1.253145445395068,
+    "minutes": 2391
+   },
+   {
+    "when": "03-20 13:15",
+    "won": true,
+    "risk_pts": 34.12,
+    "r": 0.9723604923798359,
+    "pot_r": 1.1099062133645956,
+    "mae_r": 0.0,
+    "minutes": 36
+   },
+   {
+    "when": "03-24 20:15",
+    "won": true,
+    "risk_pts": 61.26,
+    "r": 0.9854881815213843,
+    "pot_r": 3.0582761998041135,
+    "mae_r": 0.6555664381325498,
+    "minutes": 341
+   },
+   {
+    "when": "03-25 20:15",
+    "won": false,
+    "risk_pts": 32.38,
+    "r": -1.0280906114885733,
+    "pot_r": 0.41630636195182213,
+    "mae_r": 1.063619518221124,
+    "minutes": 33
+   },
+   {
+    "when": "03-26 06:45",
+    "won": false,
+    "risk_pts": 47.51,
+    "r": -1.0189970743001473,
+    "pot_r": 0.016207114291728057,
+    "mae_r": 1.007787834140181,
+    "minutes": 254
+   },
+   {
+    "when": "03-27 18:30",
+    "won": true,
+    "risk_pts": 33.73,
+    "r": 0.9735748888230062,
+    "pot_r": 9.466053957900979,
+    "mae_r": 0.6655796027275422,
+    "minutes": 108
+   },
+   {
+    "when": "03-31 06:30",
+    "won": true,
+    "risk_pts": 66.25,
+    "r": 0.9861699169811321,
+    "pot_r": 3.718943396226415,
+    "mae_r": 0.2229433962264151,
+    "minutes": 44
+   },
+   {
+    "when": "03-31 17:15",
+    "won": true,
+    "risk_pts": 52.03,
+    "r": 0.9822466077263118,
+    "pot_r": 3.88122237170863,
+    "mae_r": 0.452239092831059,
+    "minutes": 297
+   },
+   {
+    "when": "04-01 11:00",
+    "won": true,
+    "risk_pts": 21.21,
+    "r": 0.9557166902404526,
+    "pot_r": 5.131070249882131,
+    "mae_r": 0.21027817067421029,
+    "minutes": 55
+   },
+   {
+    "when": "04-02 20:00",
+    "won": true,
+    "risk_pts": 103.39,
+    "r": 0.9908856078924461,
+    "pot_r": 0.42441241899603444,
+    "mae_r": 0.565722023406519,
+    "minutes": 7685
+   },
+   {
+    "when": "04-08 17:45",
+    "won": false,
+    "risk_pts": 34.48,
+    "r": -1.0277707076566125,
+    "pot_r": 0.0,
+    "mae_r": 1.0968677494199537,
+    "minutes": 8
+   },
+   {
+    "when": "04-10 09:45",
+    "won": false,
+    "risk_pts": 27.39,
+    "r": -1.0346916757940854,
+    "pot_r": 0.13910186199342825,
+    "mae_r": 1.10806863818912,
+    "minutes": 273
+   },
+   {
+    "when": "04-11 00:15",
+    "won": false,
+    "risk_pts": 21.23,
+    "r": -1.0448144606688647,
+    "pot_r": 0.09232218558643429,
+    "mae_r": 1.0536975977390486,
+    "minutes": 101
+   },
+   {
+    "when": "04-13 07:45",
+    "won": true,
+    "risk_pts": 74.61,
+    "r": 0.9872454228655676,
+    "pot_r": 2.2675244605280795,
+    "mae_r": 0.26940088459991957,
+    "minutes": 2123
+   },
+   {
+    "when": "04-16 04:45",
+    "won": true,
+    "risk_pts": 22.32,
+    "r": 0.9567686379928315,
+    "pot_r": 1.0766129032258065,
+    "mae_r": 0.004032258064516129,
+    "minutes": 86
+   },
+   {
+    "when": "04-17 17:30",
+    "won": true,
+    "risk_pts": 16.56,
+    "r": 0.9419245169082126,
+    "pot_r": 5.4106280193236715,
+    "mae_r": 0.07548309178743962,
+    "minutes": 26
+   },
+   {
+    "when": "04-20 13:00",
+    "won": false,
+    "risk_pts": 55.85,
+    "r": -1.0170875738585496,
+    "pot_r": 0.5860340196956132,
+    "mae_r": 1.2137869292748433,
+    "minutes": 1877
+   },
+   {
+    "when": "04-22 05:15",
+    "won": true,
+    "risk_pts": 18.32,
+    "r": 0.948209825327511,
+    "pot_r": 2.1162663755458517,
+    "mae_r": 0.012008733624454149,
+    "minutes": 115
+   },
+   {
+    "when": "04-23 06:30",
+    "won": false,
+    "risk_pts": 53.51,
+    "r": -1.0176506634273967,
+    "pot_r": 0.034012334143150816,
+    "mae_r": 1.0031769762661185,
+    "minutes": 271
+   },
+   {
+    "when": "04-23 17:45",
+    "won": false,
+    "risk_pts": 45.54,
+    "r": -1.0206775142731666,
+    "pot_r": 0.29600351339481773,
+    "mae_r": 1.0487483530961792,
+    "minutes": 328
+   },
+   {
+    "when": "04-24 13:30",
+    "won": true,
+    "risk_pts": 36.26,
+    "r": 0.9739966905681191,
+    "pot_r": 1.2123552123552124,
+    "mae_r": 0.5038610038610039,
+    "minutes": 370
+   },
+   {
+    "when": "05-05 06:45",
+    "won": true,
+    "risk_pts": 23.23,
+    "r": 0.9608001291433491,
+    "pot_r": 9.665949203616014,
+    "mae_r": 0.47567800258286697,
+    "minutes": 628
+   },
+   {
+    "when": "05-06 04:45",
+    "won": true,
+    "risk_pts": 43.84,
+    "r": 0.9789518248175183,
+    "pot_r": 3.9723996350364965,
+    "mae_r": 0.25159671532846717,
+    "minutes": 175
+   },
+   {
+    "when": "05-08 16:15",
+    "won": false,
+    "risk_pts": 17.69,
+    "r": -1.0533278123233465,
+    "pot_r": 0.1390616167326173,
+    "mae_r": 1.1028829847371395,
+    "minutes": 87
+   },
+   {
+    "when": "05-13 00:30",
+    "won": false,
+    "risk_pts": 56.46,
+    "r": -1.0165405951115833,
+    "pot_r": 0.5481756996103436,
+    "mae_r": 1.1650726177825008,
+    "minutes": 3206
+   },
+   {
+    "when": "05-18 23:00",
+    "won": true,
+    "risk_pts": 19.34,
+    "r": 0.9527748707342296,
+    "pot_r": 1.794725956566701,
+    "mae_r": 0.9870734229576008,
+    "minutes": 279
+   },
+   {
+    "when": "05-20 13:00",
+    "won": true,
+    "risk_pts": 28.82,
+    "r": 0.9687751561415684,
+    "pot_r": 3.3875780707841776,
+    "mae_r": 0.48854961832061067,
+    "minutes": 421
+   },
+   {
+    "when": "05-20 20:15",
+    "won": true,
+    "risk_pts": 52.67,
+    "r": 0.9827263527624834,
+    "pot_r": 1.1399278526675527,
+    "mae_r": 0.5807860262008734,
+    "minutes": 6263
+   },
+   {
+    "when": "05-27 05:15",
+    "won": false,
+    "risk_pts": 26.65,
+    "r": -1.0338903189493434,
+    "pot_r": 0.029643527204502813,
+    "mae_r": 1.0097560975609756,
+    "minutes": 182
+   },
+   {
+    "when": "05-28 16:00",
+    "won": true,
+    "risk_pts": 34.58,
+    "r": 0.9744277038750723,
+    "pot_r": 5.513880855986119,
+    "mae_r": 0.7082128397917872,
+    "minutes": 155
+   },
+   {
+    "when": "06-02 09:00",
+    "won": true,
+    "risk_pts": 33.84,
+    "r": 0.973313061465721,
+    "pot_r": 1.3167848699763594,
+    "mae_r": 0.05939716312056738,
+    "minutes": 173
+   },
+   {
+    "when": "06-04 05:15",
+    "won": true,
+    "risk_pts": 31.44,
+    "r": 0.9715540076335878,
+    "pot_r": 1.9837786259541985,
+    "mae_r": 0.32665394402035625,
+    "minutes": 702
+   },
+   {
+    "when": "06-05 13:00",
+    "won": false,
+    "risk_pts": 39.5,
+    "r": -1.022530329113924,
+    "pot_r": 0.22430379746835444,
+    "mae_r": 1.149873417721519,
+    "minutes": 323
+   },
+   {
+    "when": "06-08 17:00",
+    "won": false,
+    "risk_pts": 57.13,
+    "r": -1.0150490635392964,
+    "pot_r": 0.6870295816558726,
+    "mae_r": 1.0602135480483108,
+    "minutes": 1682
+   },
+   {
+    "when": "06-11 07:15",
+    "won": true,
+    "risk_pts": 91.9,
+    "r": 0.99094119695321,
+    "pot_r": 2.769967355821545,
+    "mae_r": 0.6546245919477693,
+    "minutes": 1066
+   },
+   {
+    "when": "06-12 13:45",
+    "won": true,
+    "risk_pts": 34.52,
+    "r": 0.9755326767091541,
+    "pot_r": 4.789397450753187,
+    "mae_r": 0.7395712630359212,
+    "minutes": 3666
+   },
+   {
+    "when": "06-16 09:15",
+    "won": true,
+    "risk_pts": 27.79,
+    "r": 0.9687071248650594,
+    "pot_r": 1.8240374235336452,
+    "mae_r": 0.7135660309463836,
+    "minutes": 2080
+   },
+   {
+    "when": "06-18 06:15",
+    "won": false,
+    "risk_pts": 57.07,
+    "r": -1.0150110916418433,
+    "pot_r": 0.34256176625197127,
+    "mae_r": 1.050464342036096,
+    "minutes": 617
+   },
+   {
+    "when": "06-22 06:15",
+    "won": true,
+    "risk_pts": 40.05,
+    "r": 0.9790350312109862,
+    "pot_r": 1.1006242197253433,
+    "mae_r": 0.0024968789013732834,
+    "minutes": 16
+   },
+   {
+    "when": "06-23 00:45",
+    "won": false,
+    "risk_pts": 14.94,
+    "r": -1.056040562248996,
+    "pot_r": 0.5187416331994645,
+    "mae_r": 1.0301204819277108,
+    "minutes": 363
+   },
+   {
+    "when": "06-23 19:45",
+    "won": false,
+    "risk_pts": 32.99,
+    "r": -1.0250008790542589,
+    "pot_r": 0.1642922097605335,
+    "mae_r": 1.0109123976962715,
+    "minutes": 491
+   },
+   {
+    "when": "06-25 14:15",
+    "won": true,
+    "risk_pts": 27.64,
+    "r": 0.9709416063675832,
+    "pot_r": 3.463096960926194,
+    "mae_r": 0.9034008683068018,
+    "minutes": 257
+   },
+   {
+    "when": "06-26 11:00",
+    "won": true,
+    "risk_pts": 35.47,
+    "r": 0.9772339723710177,
+    "pot_r": 2.197631801522413,
+    "mae_r": 0.31322244149985906,
+    "minutes": 246
+   },
+   {
+    "when": "06-30 12:15",
+    "won": true,
+    "risk_pts": 80.4,
+    "r": 0.989881144278607,
+    "pot_r": 2.1054726368159202,
+    "mae_r": 0.8063432835820895,
+    "minutes": 1861
+   },
+   {
+    "when": "07-06 22:30",
+    "won": false,
+    "risk_pts": 27.28,
+    "r": -1.030381891495601,
+    "pot_r": 0.593841642228739,
+    "mae_r": 1.089809384164223,
+    "minutes": 508
+   },
+   {
+    "when": "07-08 23:00",
+    "won": true,
+    "risk_pts": 52.18,
+    "r": 0.9842782292065926,
+    "pot_r": 1.2228823303947873,
+    "mae_r": 0.3597163664239172,
+    "minutes": 1188
+   },
+   {
+    "when": "07-10 21:30",
+    "won": false,
+    "risk_pts": 22.1,
+    "r": -1.0371407239819004,
+    "pot_r": 0.34705882352941175,
+    "mae_r": 1.0339366515837105,
+    "minutes": 3244
+   },
+   {
+    "when": "07-14 07:45",
+    "won": true,
+    "risk_pts": 33.64,
+    "r": 0.9760053507728894,
+    "pot_r": 2.590963139120095,
+    "mae_r": 0.22502972651605233,
+    "minutes": 616
+   },
+   {
+    "when": "07-17 06:45",
+    "won": false,
+    "risk_pts": 19.66,
+    "r": -1.0405599186164802,
+    "pot_r": 0.17192268565615462,
+    "mae_r": 1.0417090539165819,
+    "minutes": 84
+   },
+   {
+    "when": "07-17 12:00",
+    "won": false,
+    "risk_pts": 28.12,
+    "r": -1.0284065433854908,
+    "pot_r": 0.10455192034139403,
+    "mae_r": 1.0526315789473684,
+    "minutes": 373
+   },
+   {
+    "when": "07-20 06:45",
+    "won": true,
+    "risk_pts": 27.83,
+    "r": 0.9710394897592526,
+    "pot_r": 5.484728710025153,
+    "mae_r": 0.5217391304347826,
+    "minutes": 620
+   },
+   {
+    "when": "07-21 20:00",
+    "won": true,
+    "risk_pts": 25.1,
+    "r": 0.9674362549800797,
+    "pot_r": 3.7601593625498007,
+    "mae_r": 0.26693227091633465,
+    "minutes": 587
+   },
+   {
+    "when": "07-23 07:00",
+    "won": false,
+    "risk_pts": 33.87,
+    "r": -1.0243517271922056,
+    "pot_r": 0.04989666371420136,
+    "mae_r": 1.0295246530853261,
+    "minutes": 343
+   },
+   {
+    "when": "07-24 13:00",
+    "won": true,
+    "risk_pts": 27.73,
+    "r": 0.9706642264695275,
+    "pot_r": 2.4121889650198343,
+    "mae_r": 0.15506671474936892,
+    "minutes": 466
+   },
+   {
+    "when": "07-28 01:15",
+    "won": false,
+    "risk_pts": 16.44,
+    "r": -1.0496688564476886,
+    "pot_r": 0.16727493917274938,
+    "mae_r": 1.0121654501216546,
+    "minutes": 243
+   },
+   {
+    "when": "07-28 21:15",
+    "won": false,
+    "risk_pts": 30.6,
+    "r": -1.0263428758169935,
+    "pot_r": 0.20326797385620915,
+    "mae_r": 1.0738562091503268,
+    "minutes": 1328
+   },
+   {
+    "when": "07-29 22:45",
+    "won": true,
+    "risk_pts": 46.71,
+    "r": 0.9825640119888674,
+    "pot_r": 1.666024405908799,
+    "mae_r": 0.13273388995932348,
+    "minutes": 92
+   },
+   {
+    "when": "07-30 14:15",
+    "won": true,
+    "risk_pts": 35.39,
+    "r": 0.9768799943486861,
+    "pot_r": 1.5046623339926533,
+    "mae_r": 0.15060751624752755,
+    "minutes": 304
+   },
+   {
+    "when": "07-31 23:30",
+    "won": true,
+    "risk_pts": 13.21,
+    "r": 0.9384130961392885,
+    "pot_r": 2.1271763815291447,
+    "mae_r": 0.9992429977289932,
+    "minutes": 2061
+   },
+   {
+    "when": "08-03 08:30",
+    "won": false,
+    "risk_pts": 15.51,
+    "r": -1.0523812379110251,
+    "pot_r": 0.571244358478401,
+    "mae_r": 1.0128949065119277,
+    "minutes": 473
+   },
+   {
+    "when": "08-04 00:45",
+    "won": true,
+    "risk_pts": 26.91,
+    "r": 0.9697725380899294,
+    "pot_r": 11.881456707543665,
+    "mae_r": 0.11891490152359717,
+    "minutes": 994
+   },
+   {
+    "when": "08-05 06:45",
+    "won": true,
+    "risk_pts": 21.6,
+    "r": 0.9620081481481482,
+    "pot_r": 13.012037037037038,
+    "mae_r": 0.27037037037037037,
+    "minutes": 71
+   },
+   {
+    "when": "08-07 05:30",
+    "won": false,
+    "risk_pts": 19.01,
+    "r": -1.0447025249868491,
+    "pot_r": 0.003156233561283535,
+    "mae_r": 1.085744345081536,
+    "minutes": 41
+   },
+   {
+    "when": "08-10 20:15",
+    "won": true,
+    "risk_pts": 32.82,
+    "r": 0.9733681901279707,
+    "pot_r": 3.1316270566727606,
+    "mae_r": 0.2056672760511883,
+    "minutes": 237
+   },
+   {
+    "when": "08-11 16:45",
+    "won": true,
+    "risk_pts": 34.71,
+    "r": 0.9745686833765486,
+    "pot_r": 1.7401325266493806,
+    "mae_r": 0.9173148948429848,
+    "minutes": 1515
+   },
+   {
+    "when": "08-13 00:45",
+    "won": true,
+    "risk_pts": 21.12,
+    "r": 0.9580383522727273,
+    "pot_r": 1.7073863636363635,
+    "mae_r": 0.9204545454545454,
+    "minutes": 320
+   },
+   {
+    "when": "08-13 16:30",
+    "won": false,
+    "risk_pts": 28.51,
+    "r": -1.0307390038582953,
+    "pot_r": 0.3521571378463697,
+    "mae_r": 1.2311469659768501,
+    "minutes": 211
+   },
+   {
+    "when": "08-17 06:15",
+    "won": true,
+    "risk_pts": 28.52,
+    "r": 0.9690424964936887,
+    "pot_r": 1.4309256661991585,
+    "mae_r": 0.6209677419354839,
+    "minutes": 819
+   },
+   {
+    "when": "08-18 01:15",
+    "won": false,
+    "risk_pts": 21.57,
+    "r": -1.0409178952248492,
+    "pot_r": 0.8025034770514604,
+    "mae_r": 1.0352341214649976,
+    "minutes": 410
+   },
+   {
+    "when": "08-19 07:30",
+    "won": true,
+    "risk_pts": 32.25,
+    "r": 0.9728472248062016,
+    "pot_r": 8.77860465116279,
+    "mae_r": 0.6421705426356589,
+    "minutes": 637
+   },
+   {
+    "when": "08-20 20:00",
+    "won": true,
+    "risk_pts": 42.68,
+    "r": 0.9788320524835988,
+    "pot_r": 4.796860356138707,
+    "mae_r": 0.00023430178069353328,
+    "minutes": 33
+   },
+   {
+    "when": "08-25 21:15",
+    "won": false,
+    "risk_pts": 52.51,
+    "r": -1.0176438583127023,
+    "pot_r": 0.6832984193486955,
+    "mae_r": 1.0698914492477622,
+    "minutes": 1292
+   },
+   {
+    "when": "08-27 21:30",
+    "won": false,
+    "risk_pts": 46.91,
+    "r": -1.0195676614794287,
+    "pot_r": 0.43743338307397145,
+    "mae_r": 1.163078234917928,
+    "minutes": 1326
+   },
+   {
+    "when": "08-31 15:45",
+    "won": false,
+    "risk_pts": 19.06,
+    "r": -1.04665592864638,
+    "pot_r": 0.6448058761804827,
+    "mae_r": 1.0849947534102833,
+    "minutes": 211
+   },
+   {
+    "when": "09-01 01:15",
+    "won": true,
+    "risk_pts": 17.81,
+    "r": 0.9499537900056149,
+    "pot_r": 1.0207748455923638,
+    "mae_r": 0.08141493542953397,
+    "minutes": 283
+   },
+   {
+    "when": "09-07 14:00",
+    "won": false,
+    "risk_pts": 34.48,
+    "r": -1.0255534222737819,
+    "pot_r": 0.12296983758700696,
+    "mae_r": 1.0710556844547563,
+    "minutes": 183
+   },
+   {
+    "when": "09-08 05:15",
+    "won": false,
+    "risk_pts": 22.28,
+    "r": -1.0396807001795332,
+    "pot_r": 0.671903052064632,
+    "mae_r": 1.14721723518851,
+    "minutes": 395
+   },
+   {
+    "when": "09-09 07:15",
+    "won": true,
+    "risk_pts": 35.25,
+    "r": 0.9750494468085107,
+    "pot_r": 1.670354609929078,
+    "mae_r": 0.2502127659574468,
+    "minutes": 362
+   },
+   {
+    "when": "09-09 22:30",
+    "won": false,
+    "risk_pts": 35.56,
+    "r": -1.02472575928009,
+    "pot_r": 0.6965691788526435,
+    "mae_r": 1.0033745781777277,
+    "minutes": 1137
+   },
+   {
+    "when": "09-11 10:30",
+    "won": false,
+    "risk_pts": 31.31,
+    "r": -1.0275993292877674,
+    "pot_r": 0.9252634940913447,
+    "mae_r": 1.320025550942191,
+    "minutes": 451
+   },
+   {
+    "when": "09-11 18:30",
+    "won": false,
+    "risk_pts": 99.04,
+    "r": -1.0087712439418417,
+    "pot_r": 0.13974151857835218,
+    "mae_r": 1.0108037156704361,
+    "minutes": 4100
+   },
+   {
+    "when": "09-14 22:00",
+    "won": true,
+    "risk_pts": 47.19,
+    "r": 0.9816513456240729,
+    "pot_r": 1.5730027548209367,
+    "mae_r": 0.828353464717101,
+    "minutes": 2501
+   },
+   {
+    "when": "09-21 17:30",
+    "won": false,
+    "risk_pts": 28.89,
+    "r": -1.0301726895119419,
+    "pot_r": 0.20041536863966772,
+    "mae_r": 1.0796123226029768,
+    "minutes": 123
+   },
+   {
+    "when": "09-22 22:30",
+    "won": true,
+    "risk_pts": 14.92,
+    "r": 0.9417101876675603,
+    "pot_r": 2.182975871313673,
+    "mae_r": 0.11058981233243968,
+    "minutes": 55
+   },
+   {
+    "when": "09-24 06:30",
+    "won": false,
+    "risk_pts": 15.42,
+    "r": -1.055703112840467,
+    "pot_r": 0.28858625162127105,
+    "mae_r": 1.1199740596627756,
+    "minutes": 51
+   },
+   {
+    "when": "09-24 18:15",
+    "won": true,
+    "risk_pts": 27.69,
+    "r": 0.9690166486096063,
+    "pot_r": 1.5485734922354641,
+    "mae_r": 0.9317443120260022,
+    "minutes": 1284
+   },
+   {
+    "when": "09-29 07:30",
+    "won": true,
+    "risk_pts": 22.41,
+    "r": 0.9629529228023204,
+    "pot_r": 3.9616242748772867,
+    "mae_r": 0.5613565372601517,
+    "minutes": 561
+   },
+   {
+    "when": "10-01 07:15",
+    "won": true,
+    "risk_pts": 22.53,
+    "r": 0.9629174877940524,
+    "pot_r": 1.3581890812250332,
+    "mae_r": 0.4185530403905903,
+    "minutes": 218
+   },
+   {
+    "when": "10-01 16:30",
+    "won": false,
+    "risk_pts": 27.38,
+    "r": -1.0304390796201608,
+    "pot_r": 0.3787436084733382,
+    "mae_r": 1.008400292184076,
+    "minutes": 845
+   },
+   {
+    "when": "10-02 09:00",
+    "won": true,
+    "risk_pts": 38.71,
+    "r": 0.9783196331697236,
+    "pot_r": 1.3386721777318522,
+    "mae_r": 0.17153190390080084,
+    "minutes": 541
+   },
+   {
+    "when": "10-06 12:45",
+    "won": true,
+    "risk_pts": 33.46,
+    "r": 0.9751465032875075,
+    "pot_r": 1.3789599521817095,
+    "mae_r": 0.13568439928272563,
+    "minutes": 265
+   },
+   {
+    "when": "10-06 20:45",
+    "won": true,
+    "risk_pts": 19.46,
+    "r": 0.9570811921891058,
+    "pot_r": 1.0858170606372046,
+    "mae_r": 0.4244604316546763,
+    "minutes": 228
+   },
+   {
+    "when": "10-08 19:30",
+    "won": false,
+    "risk_pts": 17.77,
+    "r": -1.0464425998874507,
+    "pot_r": 0.5762521102982555,
+    "mae_r": 1.0208216094541362,
+    "minutes": 113
+   },
+   {
+    "when": "10-08 22:45",
+    "won": true,
+    "risk_pts": 27.95,
+    "r": 0.9702926296958855,
+    "pot_r": 2.675849731663685,
+    "mae_r": 0.3881932021466905,
+    "minutes": 488
+   },
+   {
+    "when": "10-16 08:15",
+    "won": true,
+    "risk_pts": 16.99,
+    "r": 0.9508121836374338,
+    "pot_r": 2.113007651559741,
+    "mae_r": 0.02413184226015303,
+    "minutes": 65
+   },
+   {
+    "when": "10-16 19:45",
+    "won": false,
+    "risk_pts": 35.1,
+    "r": -1.0238133903133904,
+    "pot_r": 0.25954415954415955,
+    "mae_r": 1.0396011396011395,
+    "minutes": 1879
+   },
+   {
+    "when": "10-22 01:45",
+    "won": false,
+    "risk_pts": 30.18,
+    "r": -1.0273487740225316,
+    "pot_r": 0.22829688535453943,
+    "mae_r": 1.144466534128562,
+    "minutes": 421
+   },
+   {
+    "when": "10-26 08:45",
+    "won": true,
+    "risk_pts": 33.8,
+    "r": 0.976119349112426,
+    "pot_r": 2.0745562130177513,
+    "mae_r": 0.6340236686390532,
+    "minutes": 2115
+   },
+   {
+    "when": "10-28 14:00",
+    "won": false,
+    "risk_pts": 22.56,
+    "r": -1.0358807624113475,
+    "pot_r": 0.4375,
+    "mae_r": 1.002659574468085,
+    "minutes": 603
+   },
+   {
+    "when": "10-30 01:45",
+    "won": false,
+    "risk_pts": 22.35,
+    "r": -1.036001744966443,
+    "pot_r": 0.059955257270693514,
+    "mae_r": 1.112751677852349,
+    "minutes": 286
+   }
+  ]
+ },
+ "cross": {
+  "xag": {
+   "exits": {
+    "1R target (baseline)": {
+     "trades": 157,
+     "won_pct": 47.8,
+     "avg_r": -0.066,
+     "total_r": -10.4,
+     "pf": 0.88
+    },
+    "1.5R target": {
+     "trades": 157,
+     "won_pct": 41.4,
+     "avg_r": 0.013,
+     "total_r": 2.1,
+     "pf": 1.02
+    },
+    "2R target": {
+     "trades": 157,
+     "won_pct": 31.2,
+     "avg_r": -0.085,
+     "total_r": -13.4,
+     "pf": 0.88
+    },
+    "3R target": {
+     "trades": 156,
+     "won_pct": 18.6,
+     "avg_r": -0.278,
+     "total_r": -43.4,
+     "pf": 0.67
+    },
+    "half 1R, half 2R (stop \u2192 entry at 1R)": {
+     "trades": 157,
+     "won_pct": 47.8,
+     "avg_r": -0.076,
+     "total_r": -11.9,
+     "pf": 0.86
+    },
+    "half 1R, half trail EMA close": {
+     "trades": 157,
+     "won_pct": 47.8,
+     "avg_r": -0.06,
+     "total_r": -9.5,
+     "pf": 0.89
+    },
+    "half 1R, half trail 3-candle low": {
+     "trades": 157,
+     "won_pct": 47.8,
+     "avg_r": -0.059,
+     "total_r": -9.2,
+     "pf": 0.89
+    },
+    "all: after 1R trail EMA close": {
+     "trades": 157,
+     "won_pct": 38.9,
+     "avg_r": -0.054,
+     "total_r": -8.5,
+     "pf": 0.9
+    },
+    "all: after 1R trail 3-candle low": {
+     "trades": 157,
+     "won_pct": 45.9,
+     "avg_r": -0.051,
+     "total_r": -8.0,
+     "pf": 0.9
+    }
+   },
+   "limit": {
+    "limit \u22120.15R, 2 candles": {
+     "filled": 78,
+     "winners_filled": 34,
+     "losers_filled": 44,
+     "winners_missed": 41,
+     "won_pct_filled": 43.6,
+     "total_r": 0.1,
+     "avg_r_per_setup": 0.001,
+     "net_usd": 7.23
+    },
+    "limit \u22120.15R, 4 candles": {
+     "filled": 97,
+     "winners_filled": 39,
+     "losers_filled": 58,
+     "winners_missed": 36,
+     "won_pct_filled": 40.2,
+     "total_r": -6.5,
+     "avg_r_per_setup": -0.042,
+     "net_usd": -0.02
+    },
+    "limit \u22120.15R, 8 candles": {
+     "filled": 115,
+     "winners_filled": 49,
+     "losers_filled": 66,
+     "winners_missed": 26,
+     "won_pct_filled": 42.6,
+     "total_r": -2.2,
+     "avg_r_per_setup": -0.014,
+     "net_usd": 4.61
+    },
+    "limit \u22120.25R, 2 candles": {
+     "filled": 42,
+     "winners_filled": 12,
+     "losers_filled": 30,
+     "winners_missed": 63,
+     "won_pct_filled": 28.6,
+     "total_r": -8.5,
+     "avg_r_per_setup": -0.054,
+     "net_usd": -8.66
+    },
+    "limit \u22120.25R, 4 candles": {
+     "filled": 69,
+     "winners_filled": 19,
+     "losers_filled": 50,
+     "winners_missed": 56,
+     "won_pct_filled": 27.5,
+     "total_r": -15.1,
+     "avg_r_per_setup": -0.096,
+     "net_usd": -15.22
+    },
+    "limit \u22120.25R, 8 candles": {
+     "filled": 95,
+     "winners_filled": 31,
+     "losers_filled": 64,
+     "winners_missed": 44,
+     "won_pct_filled": 32.6,
+     "total_r": -11.2,
+     "avg_r_per_setup": -0.071,
+     "net_usd": -3.29
+    },
+    "limit \u22120.4R, 2 candles": {
+     "filled": 17,
+     "winners_filled": 5,
+     "losers_filled": 12,
+     "winners_missed": 70,
+     "won_pct_filled": 29.4,
+     "total_r": -0.6,
+     "avg_r_per_setup": -0.004,
+     "net_usd": 1.62
+    },
+    "limit \u22120.4R, 4 candles": {
+     "filled": 37,
+     "winners_filled": 10,
+     "losers_filled": 27,
+     "winners_missed": 65,
+     "won_pct_filled": 27.0,
+     "total_r": -3.0,
+     "avg_r_per_setup": -0.019,
+     "net_usd": -5.19
+    },
+    "limit \u22120.4R, 8 candles": {
+     "filled": 67,
+     "winners_filled": 17,
+     "losers_filled": 50,
+     "winners_missed": 58,
+     "won_pct_filled": 25.4,
+     "total_r": -7.7,
+     "avg_r_per_setup": -0.049,
+     "net_usd": -8.55
+    }
+   },
+   "potential_all": {
+    "<1R": 84,
+    "1\u20131.5R": 11,
+    "1.5\u20132R": 18,
+    "2\u20133R": 19,
+    "\u22653R": 25
+   },
+   "potential_winners": {
+    "<1R": 2,
+    "1\u20131.5R": 11,
+    "1.5\u20132R": 18,
+    "2\u20133R": 19,
+    "\u22653R": 25
+   }
+  },
+  "natgas": {
+   "exits": {
+    "1R target (baseline)": {
+     "trades": 110,
+     "won_pct": 52.7,
+     "avg_r": 0.029,
+     "total_r": 3.2,
+     "pf": 1.06
+    },
+    "1.5R target": {
+     "trades": 110,
+     "won_pct": 43.6,
+     "avg_r": 0.066,
+     "total_r": 7.2,
+     "pf": 1.11
+    },
+    "2R target": {
+     "trades": 110,
+     "won_pct": 37.3,
+     "avg_r": 0.093,
+     "total_r": 10.2,
+     "pf": 1.14
+    },
+    "3R target": {
+     "trades": 110,
+     "won_pct": 25.5,
+     "avg_r": -0.007,
+     "total_r": -0.8,
+     "pf": 0.99
+    },
+    "half 1R, half 2R (stop \u2192 entry at 1R)": {
+     "trades": 110,
+     "won_pct": 52.7,
+     "avg_r": 0.048,
+     "total_r": 5.2,
+     "pf": 1.1
+    },
+    "half 1R, half trail EMA close": {
+     "trades": 110,
+     "won_pct": 52.7,
+     "avg_r": 0.011,
+     "total_r": 1.2,
+     "pf": 1.02
+    },
+    "half 1R, half trail 3-candle low": {
+     "trades": 110,
+     "won_pct": 52.7,
+     "avg_r": 0.017,
+     "total_r": 1.8,
+     "pf": 1.03
+    },
+    "all: after 1R trail EMA close": {
+     "trades": 110,
+     "won_pct": 36.4,
+     "avg_r": -0.008,
+     "total_r": -0.9,
+     "pf": 0.98
+    },
+    "all: after 1R trail 3-candle low": {
+     "trades": 110,
+     "won_pct": 50.0,
+     "avg_r": 0.004,
+     "total_r": 0.4,
+     "pf": 1.01
+    }
+   },
+   "limit": {
+    "limit \u22120.15R, 2 candles": {
+     "filled": 66,
+     "winners_filled": 31,
+     "losers_filled": 35,
+     "winners_missed": 27,
+     "won_pct_filled": 47.0,
+     "total_r": 4.3,
+     "avg_r_per_setup": 0.039,
+     "net_usd": -0.12
+    },
+    "limit \u22120.15R, 4 candles": {
+     "filled": 77,
+     "winners_filled": 34,
+     "losers_filled": 43,
+     "winners_missed": 24,
+     "won_pct_filled": 44.2,
+     "total_r": 0.7,
+     "avg_r_per_setup": 0.007,
+     "net_usd": -0.2
+    },
+    "limit \u22120.15R, 8 candles": {
+     "filled": 81,
+     "winners_filled": 36,
+     "losers_filled": 45,
+     "winners_missed": 22,
+     "won_pct_filled": 44.4,
+     "total_r": 1.2,
+     "avg_r_per_setup": 0.011,
+     "net_usd": -0.11
+    },
+    "limit \u22120.25R, 2 candles": {
+     "filled": 44,
+     "winners_filled": 18,
+     "losers_filled": 26,
+     "winners_missed": 40,
+     "won_pct_filled": 40.9,
+     "total_r": 1.9,
+     "avg_r_per_setup": 0.017,
+     "net_usd": 0.02
+    },
+    "limit \u22120.25R, 4 candles": {
+     "filled": 59,
+     "winners_filled": 22,
+     "losers_filled": 37,
+     "winners_missed": 36,
+     "won_pct_filled": 37.3,
+     "total_r": -1.7,
+     "avg_r_per_setup": -0.016,
+     "net_usd": -0.14
+    },
+    "limit \u22120.25R, 8 candles": {
+     "filled": 67,
+     "winners_filled": 25,
+     "losers_filled": 42,
+     "winners_missed": 33,
+     "won_pct_filled": 37.3,
+     "total_r": -1.9,
+     "avg_r_per_setup": -0.017,
+     "net_usd": -0.1
+    },
+    "limit \u22120.4R, 2 candles": {
+     "filled": 27,
+     "winners_filled": 9,
+     "losers_filled": 18,
+     "winners_missed": 49,
+     "won_pct_filled": 33.3,
+     "total_r": 1.1,
+     "avg_r_per_setup": 0.01,
+     "net_usd": 0.12
+    },
+    "limit \u22120.4R, 4 candles": {
+     "filled": 37,
+     "winners_filled": 13,
+     "losers_filled": 24,
+     "winners_missed": 45,
+     "won_pct_filled": 35.1,
+     "total_r": 2.8,
+     "avg_r_per_setup": 0.025,
+     "net_usd": 0.08
+    },
+    "limit \u22120.4R, 8 candles": {
+     "filled": 48,
+     "winners_filled": 15,
+     "losers_filled": 33,
+     "winners_missed": 43,
+     "won_pct_filled": 31.2,
+     "total_r": -0.0,
+     "avg_r_per_setup": -0.0,
+     "net_usd": -0.03
+    }
+   },
+   "potential_all": {
+    "<1R": 52,
+    "1\u20131.5R": 10,
+    "1.5\u20132R": 7,
+    "2\u20133R": 16,
+    "\u22653R": 25
+   },
+   "potential_winners": {
+    "<1R": 0,
+    "1\u20131.5R": 10,
+    "1.5\u20132R": 7,
+    "2\u20133R": 16,
+    "\u22653R": 25
+   }
+  }
+ }
+}

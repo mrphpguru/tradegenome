@@ -1,0 +1,53 @@
+setting,part,stop,setups,fixed10_losers,save_on_losers_usd,winners_knocked_out,fixed10_winners,cost_on_winners_usd,net_vs_fixed10_usd,median_risk,target,trades,win_pct,avg_loss_pts,avg_win_pts,net_usd,pf
+gap 0 · both,matched t10,return+1,1462,741,1130.45,163,721,-949.05,181.4,6.285,,,,,,,
+gap 0 · both,matched t10,setup+1,1462,741,518.25,60,721,-386.53,131.72,10.085,,,,,,,
+gap 0 · both,matched t10,return+1 ≤10,1462,741,1010.62,163,721,-949.05,61.57,6.285,,,,,,,
+gap 0 · both,traded,fixed10,,,,,,,,10.0,10,999,48.65,-10.94,9.06,-482.26,0.79
+gap 0 · both,traded,return+1,,,,,,,,6.73,10,1147,42.2,-7.78,9.06,-308.17,0.85
+gap 0 · both,traded,return+1,,,,,,,,6.61,1R,1161,49.35,-8.59,7.51,-300.62,0.85
+gap 0 · both,traded,return+1,,,,,,,,6.73,2R,951,33.23,-8.93,16.11,-232.83,0.9
+gap 0 · both,traded,setup+1,,,,,,,,11.4,10,957,54.02,-12.18,9.06,-270.56,0.87
+gap 0 · both,traded,setup+1,,,,,,,,11.01,1R,829,48.61,-14.2,13.01,-323.17,0.87
+gap 0 · both,traded,setup+1,,,,,,,,11.38,2R,564,30.67,-15.19,26.72,-527.01,0.78
+gap 0 · both,traded,return+1 ≤10,,,,,,,,6.77,10,1176,39.46,-7.45,9.06,-439.06,0.79
+gap 0 · both,traded,return+1 ≤10,,,,,,,,6.66,1R,1247,48.2,-7.71,5.95,-560.53,0.72
+gap 0 · both,traded,return+1 ≤10,,,,,,,,6.88,2R,1086,33.33,-7.91,12.87,-426.02,0.81
+gap 0 · sells only,matched t10,return+1,744,345,524.47,88,399,-516.8,7.66,6.3,,,,,,,
+gap 0 · sells only,matched t10,setup+1,744,345,328.24,35,399,-225.33,102.91,9.695,,,,,,,
+gap 0 · sells only,matched t10,return+1 ≤10,744,345,471.67,88,399,-516.8,-45.13,6.3,,,,,,,
+gap 0 · sells only,traded,fixed10,,,,,,,,10.0,10,631,52.77,-10.94,9.07,-96.42,0.93
+gap 0 · sells only,traded,return+1,,,,,,,,6.49,10,695,43.31,-7.42,9.06,-78.87,0.93
+gap 0 · sells only,traded,return+1,,,,,,,,6.43,1R,695,53.24,-8.33,6.92,-58.47,0.95
+gap 0 · sells only,traded,return+1,,,,,,,,6.45,2R,649,36.36,-8.4,14.94,23.07,1.02
+gap 0 · sells only,traded,setup+1,,,,,,,,10.26,10,628,55.1,-10.95,9.06,19.51,1.02
+gap 0 · sells only,traded,setup+1,,,,,,,,10.14,1R,598,53.34,-12.37,11.46,82.03,1.06
+gap 0 · sells only,traded,setup+1,,,,,,,,10.24,2R,490,34.49,-12.81,24.1,-16.0,0.99
+gap 0 · sells only,traded,return+1 ≤10,,,,,,,,6.48,10,701,41.23,-7.19,9.07,-137.52,0.88
+gap 0 · sells only,traded,return+1 ≤10,,,,,,,,6.44,1R,712,52.53,-7.59,5.81,-157.74,0.85
+gap 0 · sells only,traded,return+1 ≤10,,,,,,,,6.51,2R,675,36.0,-7.63,12.79,-74.99,0.94
+gap 1 · both,matched t10,return+1,609,310,440.32,57,299,-330.57,109.75,7.37,,,,,,,
+gap 1 · both,matched t10,setup+1,609,310,193.49,11,299,-75.6,117.89,12.62,,,,,,,
+gap 1 · both,matched t10,return+1 ≤10,609,310,359.18,57,299,-330.57,28.61,7.37,,,,,,,
+gap 1 · both,traded,fixed10,,,,,,,,10.0,10,547,50.27,-10.94,9.06,-193.72,0.84
+gap 1 · both,traded,return+1,,,,,,,,7.51,10,559,44.36,-8.19,9.06,-121.03,0.88
+gap 1 · both,traded,return+1,,,,,,,,7.5,1R,550,51.64,-9.67,8.35,-79.79,0.92
+gap 1 · both,traded,return+1,,,,,,,,7.4,2R,491,34.22,-9.88,17.96,-69.98,0.95
+gap 1 · both,traded,setup+1,,,,,,,,12.82,10,526,59.32,-13.81,9.06,-51.91,0.96
+gap 1 · both,traded,setup+1,,,,,,,,12.79,1R,461,50.33,-16.82,14.77,-170.9,0.89
+gap 1 · both,traded,setup+1,,,,,,,,13.26,2R,357,28.85,-17.53,30.08,-542.19,0.7
+gap 1 · both,traded,return+1 ≤10,,,,,,,,7.5,10,570,40.53,-7.71,9.06,-209.17,0.8
+gap 1 · both,traded,return+1 ≤10,,,,,,,,7.4,1R,579,50.09,-8.12,6.26,-212.12,0.77
+gap 1 · both,traded,return+1 ≤10,,,,,,,,7.51,2R,538,33.27,-8.18,13.52,-206.36,0.82
+gap 1 · sells only,matched t10,return+1,307,142,195.64,26,165,-152.62,43.02,7.64,,,,,,,
+gap 1 · sells only,matched t10,setup+1,307,142,127.94,5,165,-34.45,93.49,12.51,,,,,,,
+gap 1 · sells only,matched t10,return+1 ≤10,307,142,165.03,26,165,-152.62,12.42,7.64,,,,,,,
+gap 1 · sells only,traded,fixed10,,,,,,,,10.0,10,303,53.8,-10.94,9.06,-22.41,0.96
+gap 1 · sells only,traded,return+1,,,,,,,,7.64,10,305,47.87,-8.04,9.05,17.42,1.03
+gap 1 · sells only,traded,return+1,,,,,,,,7.63,1R,301,55.81,-9.45,8.0,34.81,1.07
+gap 1 · sells only,traded,return+1,,,,,,,,7.63,2R,289,38.75,-9.6,17.12,87.25,1.13
+gap 1 · sells only,traded,setup+1,,,,,,,,12.51,10,299,60.54,-12.49,9.06,66.32,1.11
+gap 1 · sells only,traded,setup+1,,,,,,,,12.51,1R,286,55.59,-14.34,13.67,140.44,1.19
+gap 1 · sells only,traded,setup+1,,,,,,,,12.51,2R,255,36.47,-15.06,27.9,61.83,1.06
+gap 1 · sells only,traded,return+1 ≤10,,,,,,,,7.64,10,307,45.28,-7.66,9.06,-11.55,0.98
+gap 1 · sells only,traded,return+1 ≤10,,,,,,,,7.64,1R,307,55.05,-8.11,6.42,-13.32,0.97
+gap 1 · sells only,traded,return+1 ≤10,,,,,,,,7.66,2R,300,38.0,-8.11,14.03,35.98,1.06

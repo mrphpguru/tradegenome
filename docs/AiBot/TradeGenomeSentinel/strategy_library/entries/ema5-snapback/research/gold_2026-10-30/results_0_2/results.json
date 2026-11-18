@@ -1,0 +1,1307 @@
+{
+ "version": "ema5-snapback-0.2",
+ "spec": "docs/AiBot/TradeGenomeSentinel/47_EMA5_SNAPBACK_SPEC.md \u00a77",
+ "settings": {
+  "X": "1.0",
+  "T": 2,
+  "N": 2
+ },
+ "runs": {
+  "close\u00b7R=2\u00b7tp=10\u00b7sl=10\u00b7slip=0": {
+   "signals_in_period": 793,
+   "trades": 692,
+   "skipped_one_at_a_time": 101,
+   "e2_not_filled": 0,
+   "wins": 342,
+   "win_pct": 49.42,
+   "avg_net_pts": -1.06,
+   "total_net_pts": -730.58,
+   "total_net_usd_0_40_lots": -292.23,
+   "avg_fees_pts": 0.94,
+   "worst_losing_streak": 8,
+   "median_minutes_in_trade": 22.0,
+   "by_session": {
+    "Asia": {
+     "trades": 230,
+     "win_pct": 49.57,
+     "net_usd": -93.69
+    },
+    "London": {
+     "trades": 140,
+     "win_pct": 49.29,
+     "net_usd": -60.88
+    },
+    "New York": {
+     "trades": 308,
+     "win_pct": 49.68,
+     "net_usd": -124.27
+    },
+    "other": {
+     "trades": 14,
+     "win_pct": 42.86,
+     "net_usd": -13.39
+    }
+   }
+  },
+  "close\u00b7R=2\u00b7tp=10\u00b7sl=10\u00b7slip=0.10": {
+   "signals_in_period": 793,
+   "trades": 692,
+   "skipped_one_at_a_time": 101,
+   "e2_not_filled": 0,
+   "wins": 338,
+   "win_pct": 48.84,
+   "avg_net_pts": -1.22,
+   "total_net_pts": -845.98,
+   "total_net_usd_0_40_lots": -338.39,
+   "avg_fees_pts": 0.94,
+   "worst_losing_streak": 8,
+   "median_minutes_in_trade": 22.0,
+   "by_session": {
+    "Asia": {
+     "trades": 230,
+     "win_pct": 49.13,
+     "net_usd": -106.37
+    },
+    "London": {
+     "trades": 140,
+     "win_pct": 48.57,
+     "net_usd": -71.76
+    },
+    "New York": {
+     "trades": 308,
+     "win_pct": 49.03,
+     "net_usd": -146.55
+    },
+    "other": {
+     "trades": 14,
+     "win_pct": 42.86,
+     "net_usd": -13.71
+    }
+   }
+  },
+  "close\u00b7R=2\u00b7tp=10\u00b7sl=10\u00b7slip=0.25": {
+   "signals_in_period": 793,
+   "trades": 692,
+   "skipped_one_at_a_time": 101,
+   "e2_not_filled": 0,
+   "wins": 337,
+   "win_pct": 48.7,
+   "avg_net_pts": -1.33,
+   "total_net_pts": -919.33,
+   "total_net_usd_0_40_lots": -367.73,
+   "avg_fees_pts": 0.94,
+   "worst_losing_streak": 8,
+   "median_minutes_in_trade": 22.0,
+   "by_session": {
+    "Asia": {
+     "trades": 230,
+     "win_pct": 49.13,
+     "net_usd": -113.39
+    },
+    "London": {
+     "trades": 140,
+     "win_pct": 48.57,
+     "net_usd": -76.08
+    },
+    "New York": {
+     "trades": 308,
+     "win_pct": 48.7,
+     "net_usd": -164.07
+    },
+    "other": {
+     "trades": 14,
+     "win_pct": 42.86,
+     "net_usd": -14.19
+    }
+   }
+  },
+  "close\u00b7R=2\u00b7tp=11\u00b7sl=10\u00b7slip=0": {
+   "signals_in_period": 793,
+   "trades": 684,
+   "skipped_one_at_a_time": 109,
+   "e2_not_filled": 0,
+   "wins": 323,
+   "win_pct": 47.22,
+   "avg_net_pts": -1.02,
+   "total_net_pts": -699.8,
+   "total_net_usd_0_40_lots": -279.92,
+   "avg_fees_pts": 0.94,
+   "worst_losing_streak": 9,
+   "median_minutes_in_trade": 24.0,
+   "by_session": {
+    "Asia": {
+     "trades": 229,
+     "win_pct": 46.72,
+     "net_usd": -102.48
+    },
+    "London": {
+     "trades": 139,
+     "win_pct": 47.48,
+     "net_usd": -54.07
+    },
+    "New York": {
+     "trades": 302,
+     "win_pct": 47.68,
+     "net_usd": -112.38
+    },
+    "other": {
+     "trades": 14,
+     "win_pct": 42.86,
+     "net_usd": -10.99
+    }
+   }
+  },
+  "close\u00b7R=2\u00b7tp=11\u00b7sl=10\u00b7slip=0.10": {
+   "signals_in_period": 793,
+   "trades": 684,
+   "skipped_one_at_a_time": 109,
+   "e2_not_filled": 0,
+   "wins": 319,
+   "win_pct": 46.64,
+   "avg_net_pts": -1.2,
+   "total_net_pts": -820.3,
+   "total_net_usd_0_40_lots": -328.12,
+   "avg_fees_pts": 0.94,
+   "worst_losing_streak": 9,
+   "median_minutes_in_trade": 24.0,
+   "by_session": {
+    "Asia": {
+     "trades": 229,
+     "win_pct": 45.85,
+     "net_usd": -124.24
+    },
+    "London": {
+     "trades": 139,
+     "win_pct": 46.04,
+     "net_usd": -73.87
+    },
+    "New York": {
+     "trades": 302,
+     "win_pct": 47.68,
+     "net_usd": -118.7
+    },
+    "other": {
+     "trades": 14,
+     "win_pct": 42.86,
+     "net_usd": -11.31
+    }
+   }
+  },
+  "close\u00b7R=2\u00b7tp=11\u00b7sl=10\u00b7slip=0.25": {
+   "signals_in_period": 793,
+   "trades": 679,
+   "skipped_one_at_a_time": 114,
+   "e2_not_filled": 0,
+   "wins": 314,
+   "win_pct": 46.24,
+   "avg_net_pts": -1.36,
+   "total_net_pts": -925.36,
+   "total_net_usd_0_40_lots": -370.14,
+   "avg_fees_pts": 0.94,
+   "worst_losing_streak": 9,
+   "median_minutes_in_trade": 24.0,
+   "by_session": {
+    "Asia": {
+     "trades": 229,
+     "win_pct": 45.41,
+     "net_usd": -140.18
+    },
+    "London": {
+     "trades": 137,
+     "win_pct": 45.26,
+     "net_usd": -86.44
+    },
+    "New York": {
+     "trades": 299,
+     "win_pct": 47.49,
+     "net_usd": -131.74
+    },
+    "other": {
+     "trades": 14,
+     "win_pct": 42.86,
+     "net_usd": -11.79
+    }
+   }
+  },
+  "close\u00b7R=3\u00b7tp=10\u00b7sl=10\u00b7slip=0": {
+   "signals_in_period": 623,
+   "trades": 578,
+   "skipped_one_at_a_time": 45,
+   "e2_not_filled": 0,
+   "wins": 278,
+   "win_pct": 48.1,
+   "avg_net_pts": -1.32,
+   "total_net_pts": -763.2,
+   "total_net_usd_0_40_lots": -305.28,
+   "avg_fees_pts": 0.94,
+   "worst_losing_streak": 8,
+   "median_minutes_in_trade": 21.0,
+   "by_session": {
+    "Asia": {
+     "trades": 190,
+     "win_pct": 46.84,
+     "net_usd": -118.65
+    },
+    "London": {
+     "trades": 117,
+     "win_pct": 46.15,
+     "net_usd": -80.24
+    },
+    "New York": {
+     "trades": 259,
+     "win_pct": 48.65,
+     "net_usd": -125.73
+    },
+    "other": {
+     "trades": 12,
+     "win_pct": 75.0,
+     "net_usd": 19.34
+    }
+   }
+  },
+  "close\u00b7R=3\u00b7tp=10\u00b7sl=10\u00b7slip=0.10": {
+   "signals_in_period": 623,
+   "trades": 578,
+   "skipped_one_at_a_time": 45,
+   "e2_not_filled": 0,
+   "wins": 276,
+   "win_pct": 47.75,
+   "avg_net_pts": -1.44,
+   "total_net_pts": -833.4,
+   "total_net_usd_0_40_lots": -333.36,
+   "avg_fees_pts": 0.94,
+   "worst_losing_streak": 8,
+   "median_minutes_in_trade": 21.0,
+   "by_session": {
+    "Asia": {
+     "trades": 190,
+     "win_pct": 46.32,
+     "net_usd": -130.73
+    },
+    "London": {
+     "trades": 117,
+     "win_pct": 45.3,
+     "net_usd": -90.8
+    },
+    "New York": {
+     "trades": 259,
+     "win_pct": 48.65,
+     "net_usd": -131.06
+    },
+    "other": {
+     "trades": 12,
+     "win_pct": 75.0,
+     "net_usd": 19.22
+    }
+   }
+  },
+  "close\u00b7R=3\u00b7tp=10\u00b7sl=10\u00b7slip=0.25": {
+   "signals_in_period": 623,
+   "trades": 578,
+   "skipped_one_at_a_time": 45,
+   "e2_not_filled": 0,
+   "wins": 275,
+   "win_pct": 47.58,
+   "avg_net_pts": -1.56,
+   "total_net_pts": -898.94,
+   "total_net_usd_0_40_lots": -359.58,
+   "avg_fees_pts": 0.94,
+   "worst_losing_streak": 8,
+   "median_minutes_in_trade": 21.0,
+   "by_session": {
+    "Asia": {
+     "trades": 190,
+     "win_pct": 46.32,
+     "net_usd": -136.85
+    },
+    "London": {
+     "trades": 117,
+     "win_pct": 45.3,
+     "net_usd": -94.64
+    },
+    "New York": {
+     "trades": 259,
+     "win_pct": 48.26,
+     "net_usd": -147.13
+    },
+    "other": {
+     "trades": 12,
+     "win_pct": 75.0,
+     "net_usd": 19.04
+    }
+   }
+  },
+  "close\u00b7R=3\u00b7tp=11\u00b7sl=10\u00b7slip=0": {
+   "signals_in_period": 623,
+   "trades": 573,
+   "skipped_one_at_a_time": 50,
+   "e2_not_filled": 0,
+   "wins": 267,
+   "win_pct": 46.6,
+   "avg_net_pts": -1.15,
+   "total_net_pts": -661.37,
+   "total_net_usd_0_40_lots": -264.55,
+   "avg_fees_pts": 0.94,
+   "worst_losing_streak": 8,
+   "median_minutes_in_trade": 23.0,
+   "by_session": {
+    "Asia": {
+     "trades": 189,
+     "win_pct": 45.5,
+     "net_usd": -103.87
+    },
+    "London": {
+     "trades": 117,
+     "win_pct": 44.44,
+     "net_usd": -75.43
+    },
+    "New York": {
+     "trades": 255,
+     "win_pct": 47.45,
+     "net_usd": -99.78
+    },
+    "other": {
+     "trades": 12,
+     "win_pct": 66.67,
+     "net_usd": 14.54
+    }
+   }
+  },
+  "close\u00b7R=3\u00b7tp=11\u00b7sl=10\u00b7slip=0.10": {
+   "signals_in_period": 623,
+   "trades": 573,
+   "skipped_one_at_a_time": 50,
+   "e2_not_filled": 0,
+   "wins": 264,
+   "win_pct": 46.07,
+   "avg_net_pts": -1.32,
+   "total_net_pts": -755.27,
+   "total_net_usd_0_40_lots": -302.11,
+   "avg_fees_pts": 0.94,
+   "worst_losing_streak": 8,
+   "median_minutes_in_trade": 23.0,
+   "by_session": {
+    "Asia": {
+     "trades": 189,
+     "win_pct": 44.97,
+     "net_usd": -116.43
+    },
+    "London": {
+     "trades": 117,
+     "win_pct": 42.74,
+     "net_usd": -94.91
+    },
+    "New York": {
+     "trades": 255,
+     "win_pct": 47.45,
+     "net_usd": -105.14
+    },
+    "other": {
+     "trades": 12,
+     "win_pct": 66.67,
+     "net_usd": 14.38
+    }
+   }
+  },
+  "close\u00b7R=3\u00b7tp=11\u00b7sl=10\u00b7slip=0.25": {
+   "signals_in_period": 623,
+   "trades": 572,
+   "skipped_one_at_a_time": 51,
+   "e2_not_filled": 0,
+   "wins": 261,
+   "win_pct": 45.63,
+   "avg_net_pts": -1.49,
+   "total_net_pts": -854.09,
+   "total_net_usd_0_40_lots": -341.64,
+   "avg_fees_pts": 0.94,
+   "worst_losing_streak": 8,
+   "median_minutes_in_trade": 23.0,
+   "by_session": {
+    "Asia": {
+     "trades": 189,
+     "win_pct": 44.44,
+     "net_usd": -131.17
+    },
+    "London": {
+     "trades": 117,
+     "win_pct": 42.74,
+     "net_usd": -98.93
+    },
+    "New York": {
+     "trades": 254,
+     "win_pct": 46.85,
+     "net_usd": -125.67
+    },
+    "other": {
+     "trades": 12,
+     "win_pct": 66.67,
+     "net_usd": 14.14
+    }
+   }
+  },
+  "close\u00b7R=4\u00b7tp=10\u00b7sl=10\u00b7slip=0": {
+   "signals_in_period": 499,
+   "trades": 476,
+   "skipped_one_at_a_time": 23,
+   "e2_not_filled": 0,
+   "wins": 233,
+   "win_pct": 48.95,
+   "avg_net_pts": -1.15,
+   "total_net_pts": -547.47,
+   "total_net_usd_0_40_lots": -218.99,
+   "avg_fees_pts": 0.94,
+   "worst_losing_streak": 8,
+   "median_minutes_in_trade": 21.0,
+   "by_session": {
+    "Asia": {
+     "trades": 154,
+     "win_pct": 45.45,
+     "net_usd": -113.15
+    },
+    "London": {
+     "trades": 94,
+     "win_pct": 48.94,
+     "net_usd": -43.5
+    },
+    "New York": {
+     "trades": 218,
+     "win_pct": 50.46,
+     "net_usd": -74.5
+    },
+    "other": {
+     "trades": 10,
+     "win_pct": 70.0,
+     "net_usd": 12.16
+    }
+   }
+  },
+  "close\u00b7R=4\u00b7tp=10\u00b7sl=10\u00b7slip=0.10": {
+   "signals_in_period": 499,
+   "trades": 476,
+   "skipped_one_at_a_time": 23,
+   "e2_not_filled": 0,
+   "wins": 231,
+   "win_pct": 48.53,
+   "avg_net_pts": -1.29,
+   "total_net_pts": -611.96,
+   "total_net_usd_0_40_lots": -244.79,
+   "avg_fees_pts": 0.94,
+   "worst_losing_streak": 8,
+   "median_minutes_in_trade": 21.0,
+   "by_session": {
+    "Asia": {
+     "trades": 154,
+     "win_pct": 44.81,
+     "net_usd": -124.55
+    },
+    "London": {
+     "trades": 94,
+     "win_pct": 47.87,
+     "net_usd": -53.46
+    },
+    "New York": {
+     "trades": 218,
+     "win_pct": 50.46,
+     "net_usd": -78.82
+    },
+    "other": {
+     "trades": 10,
+     "win_pct": 70.0,
+     "net_usd": 12.04
+    }
+   }
+  },
+  "close\u00b7R=4\u00b7tp=10\u00b7sl=10\u00b7slip=0.25": {
+   "signals_in_period": 499,
+   "trades": 476,
+   "skipped_one_at_a_time": 23,
+   "e2_not_filled": 0,
+   "wins": 230,
+   "win_pct": 48.32,
+   "avg_net_pts": -1.41,
+   "total_net_pts": -668.96,
+   "total_net_usd_0_40_lots": -267.58,
+   "avg_fees_pts": 0.94,
+   "worst_losing_streak": 8,
+   "median_minutes_in_trade": 21.0,
+   "by_session": {
+    "Asia": {
+     "trades": 154,
+     "win_pct": 44.81,
+     "net_usd": -129.65
+    },
+    "London": {
+     "trades": 94,
+     "win_pct": 47.87,
+     "net_usd": -56.4
+    },
+    "New York": {
+     "trades": 218,
+     "win_pct": 50.0,
+     "net_usd": -93.4
+    },
+    "other": {
+     "trades": 10,
+     "win_pct": 70.0,
+     "net_usd": 11.86
+    }
+   }
+  },
+  "close\u00b7R=4\u00b7tp=11\u00b7sl=10\u00b7slip=0": {
+   "signals_in_period": 499,
+   "trades": 473,
+   "skipped_one_at_a_time": 26,
+   "e2_not_filled": 0,
+   "wins": 225,
+   "win_pct": 47.57,
+   "avg_net_pts": -0.95,
+   "total_net_pts": -449.53,
+   "total_net_usd_0_40_lots": -179.81,
+   "avg_fees_pts": 0.94,
+   "worst_losing_streak": 7,
+   "median_minutes_in_trade": 23.0,
+   "by_session": {
+    "Asia": {
+     "trades": 153,
+     "win_pct": 44.44,
+     "net_usd": -97.57
+    },
+    "London": {
+     "trades": 94,
+     "win_pct": 47.87,
+     "net_usd": -33.5
+    },
+    "New York": {
+     "trades": 216,
+     "win_pct": 49.07,
+     "net_usd": -55.31
+    },
+    "other": {
+     "trades": 10,
+     "win_pct": 60.0,
+     "net_usd": 6.56
+    }
+   }
+  },
+  "close\u00b7R=4\u00b7tp=11\u00b7sl=10\u00b7slip=0.10": {
+   "signals_in_period": 499,
+   "trades": 473,
+   "skipped_one_at_a_time": 26,
+   "e2_not_filled": 0,
+   "wins": 222,
+   "win_pct": 46.93,
+   "avg_net_pts": -1.14,
+   "total_net_pts": -537.62,
+   "total_net_usd_0_40_lots": -215.05,
+   "avg_fees_pts": 0.94,
+   "worst_losing_streak": 7,
+   "median_minutes_in_trade": 22.0,
+   "by_session": {
+    "Asia": {
+     "trades": 153,
+     "win_pct": 43.79,
+     "net_usd": -109.41
+    },
+    "London": {
+     "trades": 94,
+     "win_pct": 45.74,
+     "net_usd": -52.34
+    },
+    "New York": {
+     "trades": 216,
+     "win_pct": 49.07,
+     "net_usd": -59.71
+    },
+    "other": {
+     "trades": 10,
+     "win_pct": 60.0,
+     "net_usd": 6.4
+    }
+   }
+  },
+  "close\u00b7R=4\u00b7tp=11\u00b7sl=10\u00b7slip=0.25": {
+   "signals_in_period": 499,
+   "trades": 473,
+   "skipped_one_at_a_time": 26,
+   "e2_not_filled": 0,
+   "wins": 219,
+   "win_pct": 46.3,
+   "avg_net_pts": -1.35,
+   "total_net_pts": -639.02,
+   "total_net_usd_0_40_lots": -255.61,
+   "avg_fees_pts": 0.94,
+   "worst_losing_streak": 7,
+   "median_minutes_in_trade": 23.0,
+   "by_session": {
+    "Asia": {
+     "trades": 153,
+     "win_pct": 43.14,
+     "net_usd": -123.07
+    },
+    "London": {
+     "trades": 94,
+     "win_pct": 45.74,
+     "net_usd": -55.4
+    },
+    "New York": {
+     "trades": 216,
+     "win_pct": 48.15,
+     "net_usd": -83.31
+    },
+    "other": {
+     "trades": 10,
+     "win_pct": 60.0,
+     "net_usd": 6.16
+    }
+   }
+  },
+  "body\u00b7R=2\u00b7tp=10\u00b7sl=10\u00b7slip=0": {
+   "signals_in_period": 165,
+   "trades": 157,
+   "skipped_one_at_a_time": 8,
+   "e2_not_filled": 0,
+   "wins": 62,
+   "win_pct": 39.49,
+   "avg_net_pts": -3.05,
+   "total_net_pts": -478.67,
+   "total_net_usd_0_40_lots": -191.47,
+   "avg_fees_pts": 0.95,
+   "worst_losing_streak": 9,
+   "median_minutes_in_trade": 23.0,
+   "by_session": {
+    "Asia": {
+     "trades": 47,
+     "win_pct": 36.17,
+     "net_usd": -69.61
+    },
+    "London": {
+     "trades": 38,
+     "win_pct": 31.58,
+     "net_usd": -70.41
+    },
+    "New York": {
+     "trades": 68,
+     "win_pct": 47.06,
+     "net_usd": -41.84
+    },
+    "other": {
+     "trades": 4,
+     "win_pct": 25.0,
+     "net_usd": -9.61
+    }
+   }
+  },
+  "body\u00b7R=2\u00b7tp=10\u00b7sl=10\u00b7slip=0.10": {
+   "signals_in_period": 165,
+   "trades": 157,
+   "skipped_one_at_a_time": 8,
+   "e2_not_filled": 0,
+   "wins": 60,
+   "win_pct": 38.22,
+   "avg_net_pts": -3.37,
+   "total_net_pts": -528.37,
+   "total_net_usd_0_40_lots": -211.35,
+   "avg_fees_pts": 0.95,
+   "worst_losing_streak": 9,
+   "median_minutes_in_trade": 23.0,
+   "by_session": {
+    "Asia": {
+     "trades": 47,
+     "win_pct": 36.17,
+     "net_usd": -70.81
+    },
+    "London": {
+     "trades": 38,
+     "win_pct": 28.95,
+     "net_usd": -79.49
+    },
+    "New York": {
+     "trades": 68,
+     "win_pct": 45.59,
+     "net_usd": -51.32
+    },
+    "other": {
+     "trades": 4,
+     "win_pct": 25.0,
+     "net_usd": -9.73
+    }
+   }
+  },
+  "body\u00b7R=2\u00b7tp=10\u00b7sl=10\u00b7slip=0.25": {
+   "signals_in_period": 165,
+   "trades": 157,
+   "skipped_one_at_a_time": 8,
+   "e2_not_filled": 0,
+   "wins": 60,
+   "win_pct": 38.22,
+   "avg_net_pts": -3.46,
+   "total_net_pts": -542.92,
+   "total_net_usd_0_40_lots": -217.17,
+   "avg_fees_pts": 0.95,
+   "worst_losing_streak": 9,
+   "median_minutes_in_trade": 22.0,
+   "by_session": {
+    "Asia": {
+     "trades": 47,
+     "win_pct": 36.17,
+     "net_usd": -72.61
+    },
+    "London": {
+     "trades": 38,
+     "win_pct": 28.95,
+     "net_usd": -81.11
+    },
+    "New York": {
+     "trades": 68,
+     "win_pct": 45.59,
+     "net_usd": -53.54
+    },
+    "other": {
+     "trades": 4,
+     "win_pct": 25.0,
+     "net_usd": -9.91
+    }
+   }
+  },
+  "body\u00b7R=2\u00b7tp=11\u00b7sl=10\u00b7slip=0": {
+   "signals_in_period": 165,
+   "trades": 157,
+   "skipped_one_at_a_time": 8,
+   "e2_not_filled": 0,
+   "wins": 57,
+   "win_pct": 36.31,
+   "avg_net_pts": -3.32,
+   "total_net_pts": -521.67,
+   "total_net_usd_0_40_lots": -208.67,
+   "avg_fees_pts": 0.95,
+   "worst_losing_streak": 11,
+   "median_minutes_in_trade": 24.0,
+   "by_session": {
+    "Asia": {
+     "trades": 47,
+     "win_pct": 31.91,
+     "net_usd": -79.61
+    },
+    "London": {
+     "trades": 38,
+     "win_pct": 28.95,
+     "net_usd": -74.01
+    },
+    "New York": {
+     "trades": 68,
+     "win_pct": 44.12,
+     "net_usd": -45.84
+    },
+    "other": {
+     "trades": 4,
+     "win_pct": 25.0,
+     "net_usd": -9.21
+    }
+   }
+  },
+  "body\u00b7R=2\u00b7tp=11\u00b7sl=10\u00b7slip=0.10": {
+   "signals_in_period": 165,
+   "trades": 157,
+   "skipped_one_at_a_time": 8,
+   "e2_not_filled": 0,
+   "wins": 56,
+   "win_pct": 35.67,
+   "avg_net_pts": -3.52,
+   "total_net_pts": -552.77,
+   "total_net_usd_0_40_lots": -221.11,
+   "avg_fees_pts": 0.95,
+   "worst_losing_streak": 11,
+   "median_minutes_in_trade": 24.0,
+   "by_session": {
+    "Asia": {
+     "trades": 47,
+     "win_pct": 31.91,
+     "net_usd": -80.89
+    },
+    "London": {
+     "trades": 38,
+     "win_pct": 26.32,
+     "net_usd": -83.53
+    },
+    "New York": {
+     "trades": 68,
+     "win_pct": 44.12,
+     "net_usd": -47.36
+    },
+    "other": {
+     "trades": 4,
+     "win_pct": 25.0,
+     "net_usd": -9.33
+    }
+   }
+  },
+  "body\u00b7R=2\u00b7tp=11\u00b7sl=10\u00b7slip=0.25": {
+   "signals_in_period": 165,
+   "trades": 157,
+   "skipped_one_at_a_time": 8,
+   "e2_not_filled": 0,
+   "wins": 56,
+   "win_pct": 35.67,
+   "avg_net_pts": -3.62,
+   "total_net_pts": -567.92,
+   "total_net_usd_0_40_lots": -227.17,
+   "avg_fees_pts": 0.95,
+   "worst_losing_streak": 11,
+   "median_minutes_in_trade": 24.0,
+   "by_session": {
+    "Asia": {
+     "trades": 47,
+     "win_pct": 31.91,
+     "net_usd": -82.81
+    },
+    "London": {
+     "trades": 38,
+     "win_pct": 26.32,
+     "net_usd": -85.21
+    },
+    "New York": {
+     "trades": 68,
+     "win_pct": 44.12,
+     "net_usd": -49.64
+    },
+    "other": {
+     "trades": 4,
+     "win_pct": 25.0,
+     "net_usd": -9.51
+    }
+   }
+  },
+  "body\u00b7R=3\u00b7tp=10\u00b7sl=10\u00b7slip=0": {
+   "signals_in_period": 135,
+   "trades": 129,
+   "skipped_one_at_a_time": 6,
+   "e2_not_filled": 0,
+   "wins": 45,
+   "win_pct": 34.88,
+   "avg_net_pts": -3.97,
+   "total_net_pts": -511.86,
+   "total_net_usd_0_40_lots": -204.75,
+   "avg_fees_pts": 0.94,
+   "worst_losing_streak": 9,
+   "median_minutes_in_trade": 22.0,
+   "by_session": {
+    "Asia": {
+     "trades": 35,
+     "win_pct": 22.86,
+     "net_usd": -89.13
+    },
+    "London": {
+     "trades": 30,
+     "win_pct": 30.0,
+     "net_usd": -59.3
+    },
+    "New York": {
+     "trades": 61,
+     "win_pct": 44.26,
+     "net_usd": -51.08
+    },
+    "other": {
+     "trades": 3,
+     "win_pct": 33.33,
+     "net_usd": -5.24
+    }
+   }
+  },
+  "body\u00b7R=3\u00b7tp=10\u00b7sl=10\u00b7slip=0.10": {
+   "signals_in_period": 135,
+   "trades": 129,
+   "skipped_one_at_a_time": 6,
+   "e2_not_filled": 0,
+   "wins": 44,
+   "win_pct": 34.11,
+   "avg_net_pts": -4.19,
+   "total_net_pts": -540.36,
+   "total_net_usd_0_40_lots": -216.14,
+   "avg_fees_pts": 0.94,
+   "worst_losing_streak": 9,
+   "median_minutes_in_trade": 21.0,
+   "by_session": {
+    "Asia": {
+     "trades": 35,
+     "win_pct": 22.86,
+     "net_usd": -90.21
+    },
+    "London": {
+     "trades": 30,
+     "win_pct": 26.67,
+     "net_usd": -68.18
+    },
+    "New York": {
+     "trades": 61,
+     "win_pct": 44.26,
+     "net_usd": -52.44
+    },
+    "other": {
+     "trades": 3,
+     "win_pct": 33.33,
+     "net_usd": -5.32
+    }
+   }
+  },
+  "body\u00b7R=3\u00b7tp=10\u00b7sl=10\u00b7slip=0.25": {
+   "signals_in_period": 135,
+   "trades": 129,
+   "skipped_one_at_a_time": 6,
+   "e2_not_filled": 0,
+   "wins": 44,
+   "win_pct": 34.11,
+   "avg_net_pts": -4.29,
+   "total_net_pts": -553.11,
+   "total_net_usd_0_40_lots": -221.24,
+   "avg_fees_pts": 0.94,
+   "worst_losing_streak": 9,
+   "median_minutes_in_trade": 20.0,
+   "by_session": {
+    "Asia": {
+     "trades": 35,
+     "win_pct": 22.86,
+     "net_usd": -91.83
+    },
+    "London": {
+     "trades": 30,
+     "win_pct": 26.67,
+     "net_usd": -69.5
+    },
+    "New York": {
+     "trades": 61,
+     "win_pct": 44.26,
+     "net_usd": -54.48
+    },
+    "other": {
+     "trades": 3,
+     "win_pct": 33.33,
+     "net_usd": -5.44
+    }
+   }
+  },
+  "body\u00b7R=3\u00b7tp=11\u00b7sl=10\u00b7slip=0": {
+   "signals_in_period": 135,
+   "trades": 129,
+   "skipped_one_at_a_time": 6,
+   "e2_not_filled": 0,
+   "wins": 42,
+   "win_pct": 32.56,
+   "avg_net_pts": -4.11,
+   "total_net_pts": -529.86,
+   "total_net_usd_0_40_lots": -211.94,
+   "avg_fees_pts": 0.94,
+   "worst_losing_streak": 15,
+   "median_minutes_in_trade": 24.0,
+   "by_session": {
+    "Asia": {
+     "trades": 35,
+     "win_pct": 17.14,
+     "net_usd": -102.73
+    },
+    "London": {
+     "trades": 30,
+     "win_pct": 30.0,
+     "net_usd": -55.7
+    },
+    "New York": {
+     "trades": 61,
+     "win_pct": 42.62,
+     "net_usd": -48.68
+    },
+    "other": {
+     "trades": 3,
+     "win_pct": 33.33,
+     "net_usd": -4.84
+    }
+   }
+  },
+  "body\u00b7R=3\u00b7tp=11\u00b7sl=10\u00b7slip=0.10": {
+   "signals_in_period": 135,
+   "trades": 129,
+   "skipped_one_at_a_time": 6,
+   "e2_not_filled": 0,
+   "wins": 41,
+   "win_pct": 31.78,
+   "avg_net_pts": -4.34,
+   "total_net_pts": -559.66,
+   "total_net_usd_0_40_lots": -223.86,
+   "avg_fees_pts": 0.94,
+   "worst_losing_streak": 15,
+   "median_minutes_in_trade": 24.0,
+   "by_session": {
+    "Asia": {
+     "trades": 35,
+     "win_pct": 17.14,
+     "net_usd": -103.89
+    },
+    "London": {
+     "trades": 30,
+     "win_pct": 26.67,
+     "net_usd": -64.98
+    },
+    "New York": {
+     "trades": 61,
+     "win_pct": 42.62,
+     "net_usd": -50.08
+    },
+    "other": {
+     "trades": 3,
+     "win_pct": 33.33,
+     "net_usd": -4.92
+    }
+   }
+  },
+  "body\u00b7R=3\u00b7tp=11\u00b7sl=10\u00b7slip=0.25": {
+   "signals_in_period": 135,
+   "trades": 129,
+   "skipped_one_at_a_time": 6,
+   "e2_not_filled": 0,
+   "wins": 41,
+   "win_pct": 31.78,
+   "avg_net_pts": -4.44,
+   "total_net_pts": -572.86,
+   "total_net_usd_0_40_lots": -229.14,
+   "avg_fees_pts": 0.94,
+   "worst_losing_streak": 15,
+   "median_minutes_in_trade": 24.0,
+   "by_session": {
+    "Asia": {
+     "trades": 35,
+     "win_pct": 17.14,
+     "net_usd": -105.63
+    },
+    "London": {
+     "trades": 30,
+     "win_pct": 26.67,
+     "net_usd": -66.3
+    },
+    "New York": {
+     "trades": 61,
+     "win_pct": 42.62,
+     "net_usd": -52.18
+    },
+    "other": {
+     "trades": 3,
+     "win_pct": 33.33,
+     "net_usd": -5.04
+    }
+   }
+  },
+  "body\u00b7R=4\u00b7tp=10\u00b7sl=10\u00b7slip=0": {
+   "signals_in_period": 104,
+   "trades": 102,
+   "skipped_one_at_a_time": 2,
+   "e2_not_filled": 0,
+   "wins": 38,
+   "win_pct": 37.25,
+   "avg_net_pts": -3.49,
+   "total_net_pts": -356.45,
+   "total_net_usd_0_40_lots": -142.58,
+   "avg_fees_pts": 0.95,
+   "worst_losing_streak": 8,
+   "median_minutes_in_trade": 22.0,
+   "by_session": {
+    "Asia": {
+     "trades": 25,
+     "win_pct": 24.0,
+     "net_usd": -61.38
+    },
+    "London": {
+     "trades": 23,
+     "win_pct": 34.78,
+     "net_usd": -36.61
+    },
+    "New York": {
+     "trades": 52,
+     "win_pct": 46.15,
+     "net_usd": -35.76
+    },
+    "other": {
+     "trades": 2,
+     "win_pct": 0.0,
+     "net_usd": -8.83
+    }
+   }
+  },
+  "body\u00b7R=4\u00b7tp=10\u00b7sl=10\u00b7slip=0.10": {
+   "signals_in_period": 104,
+   "trades": 102,
+   "skipped_one_at_a_time": 2,
+   "e2_not_filled": 0,
+   "wins": 37,
+   "win_pct": 36.27,
+   "avg_net_pts": -3.75,
+   "total_net_pts": -382.95,
+   "total_net_usd_0_40_lots": -153.18,
+   "avg_fees_pts": 0.95,
+   "worst_losing_streak": 8,
+   "median_minutes_in_trade": 20.5,
+   "by_session": {
+    "Asia": {
+     "trades": 25,
+     "win_pct": 24.0,
+     "net_usd": -62.14
+    },
+    "London": {
+     "trades": 23,
+     "win_pct": 30.43,
+     "net_usd": -45.25
+    },
+    "New York": {
+     "trades": 52,
+     "win_pct": 46.15,
+     "net_usd": -36.88
+    },
+    "other": {
+     "trades": 2,
+     "win_pct": 0.0,
+     "net_usd": -8.91
+    }
+   }
+  },
+  "body\u00b7R=4\u00b7tp=10\u00b7sl=10\u00b7slip=0.25": {
+   "signals_in_period": 104,
+   "trades": 102,
+   "skipped_one_at_a_time": 2,
+   "e2_not_filled": 0,
+   "wins": 37,
+   "win_pct": 36.27,
+   "avg_net_pts": -3.85,
+   "total_net_pts": -392.7,
+   "total_net_usd_0_40_lots": -157.08,
+   "avg_fees_pts": 0.95,
+   "worst_losing_streak": 8,
+   "median_minutes_in_trade": 20.0,
+   "by_session": {
+    "Asia": {
+     "trades": 25,
+     "win_pct": 24.0,
+     "net_usd": -63.28
+    },
+    "London": {
+     "trades": 23,
+     "win_pct": 30.43,
+     "net_usd": -46.21
+    },
+    "New York": {
+     "trades": 52,
+     "win_pct": 46.15,
+     "net_usd": -38.56
+    },
+    "other": {
+     "trades": 2,
+     "win_pct": 0.0,
+     "net_usd": -9.03
+    }
+   }
+  },
+  "body\u00b7R=4\u00b7tp=11\u00b7sl=10\u00b7slip=0": {
+   "signals_in_period": 104,
+   "trades": 102,
+   "skipped_one_at_a_time": 2,
+   "e2_not_filled": 0,
+   "wins": 35,
+   "win_pct": 34.31,
+   "avg_net_pts": -3.74,
+   "total_net_pts": -381.45,
+   "total_net_usd_0_40_lots": -152.58,
+   "avg_fees_pts": 0.95,
+   "worst_losing_streak": 13,
+   "median_minutes_in_trade": 24.0,
+   "by_session": {
+    "Asia": {
+     "trades": 25,
+     "win_pct": 16.0,
+     "net_usd": -75.78
+    },
+    "London": {
+     "trades": 23,
+     "win_pct": 34.78,
+     "net_usd": -33.41
+    },
+    "New York": {
+     "trades": 52,
+     "win_pct": 44.23,
+     "net_usd": -34.56
+    },
+    "other": {
+     "trades": 2,
+     "win_pct": 0.0,
+     "net_usd": -8.83
+    }
+   }
+  },
+  "body\u00b7R=4\u00b7tp=11\u00b7sl=10\u00b7slip=0.10": {
+   "signals_in_period": 104,
+   "trades": 102,
+   "skipped_one_at_a_time": 2,
+   "e2_not_filled": 0,
+   "wins": 34,
+   "win_pct": 33.33,
+   "avg_net_pts": -4.01,
+   "total_net_pts": -409.25,
+   "total_net_usd_0_40_lots": -163.7,
+   "avg_fees_pts": 0.95,
+   "worst_losing_streak": 13,
+   "median_minutes_in_trade": 24.0,
+   "by_session": {
+    "Asia": {
+     "trades": 25,
+     "win_pct": 16.0,
+     "net_usd": -76.62
+    },
+    "London": {
+     "trades": 23,
+     "win_pct": 30.43,
+     "net_usd": -42.45
+    },
+    "New York": {
+     "trades": 52,
+     "win_pct": 44.23,
+     "net_usd": -35.72
+    },
+    "other": {
+     "trades": 2,
+     "win_pct": 0.0,
+     "net_usd": -8.91
+    }
+   }
+  },
+  "body\u00b7R=4\u00b7tp=11\u00b7sl=10\u00b7slip=0.25": {
+   "signals_in_period": 104,
+   "trades": 102,
+   "skipped_one_at_a_time": 2,
+   "e2_not_filled": 0,
+   "wins": 34,
+   "win_pct": 33.33,
+   "avg_net_pts": -4.11,
+   "total_net_pts": -419.45,
+   "total_net_usd_0_40_lots": -167.78,
+   "avg_fees_pts": 0.95,
+   "worst_losing_streak": 13,
+   "median_minutes_in_trade": 23.0,
+   "by_session": {
+    "Asia": {
+     "trades": 25,
+     "win_pct": 16.0,
+     "net_usd": -77.88
+    },
+    "London": {
+     "trades": 23,
+     "win_pct": 30.43,
+     "net_usd": -43.41
+    },
+    "New York": {
+     "trades": 52,
+     "win_pct": 44.23,
+     "net_usd": -37.46
+    },
+    "other": {
+     "trades": 2,
+     "win_pct": 0.0,
+     "net_usd": -9.03
+    }
+   }
+  }
+ }
+}

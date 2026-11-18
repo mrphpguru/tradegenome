@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>EMA buy · 15M EMA34 · chart</title>
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  :root { --bg:#0b1220; --panel:#111a2c; --line:#1e2a40; --text:#e6edf7; --muted:#8ea0b8; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:13px/1.45 Inter,"Segoe UI",system-ui,sans-serif; height:100vh; display:flex; flex-direction:column; }
+  header { padding:10px 16px; border-bottom:1px solid var(--line); display:flex; gap:18px; align-items:baseline; flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0; } .mute { color:var(--muted); } .pos { color:#4ade80; } .neg { color:#f87171; }
+  main { flex:1; display:grid; grid-template-columns: 400px minmax(0,1fr); min-height:0; }
+  aside { border-right:1px solid var(--line); overflow:auto; padding:10px 12px; }
+  #wrap { position:relative; min-height:0; } #chart { position:absolute; inset:0; } #ov { position:absolute; left:0; top:0; width:100%; height:100%; pointer-events:none; z-index:3; }
+  .rule { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin-bottom:10px; font-size:12px; }
+  .rule ol { margin:4px 0 0 18px; padding:0; } .rule li { margin:2px 0; }
+  .sum { display:grid; grid-template-columns:1fr 1fr; gap:2px 10px; margin-bottom:10px; }
+  .row { display:grid; grid-template-columns: 92px 58px 1fr 64px; gap:6px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; margin-bottom:4px; cursor:pointer; background:var(--panel); align-items:center; }
+  .row:hover { border-color:#3b82f6; } .row.sel { border-color:#facc15; background:#1f2a14; } .row.dim { opacity:.55; }
+  .tag { font-size:11px; padding:0 6px; border-radius:999px; border:1px solid var(--line); color:var(--muted); }
+  .story { font-size:12px; padding:6px 8px 10px 14px; color:#cbd5e1; border-left:2px solid #facc15; margin:0 0 8px 6px; }
+  .story div { margin:2px 0; } label { cursor:pointer; } .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin:0 4px 0 10px; vertical-align:-1px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>EMA buy <span id="tfname"></span> <span class="mute">· gold · experiment, not Sentinel</span></h1>
+  <span id="hsum"></span>
+  <span class="legend mute"><i style="background:#f59e0b"></i>EMA <i style="background:#38bdf8"></i>gap candles <i style="background:#22c55e"></i>buy / target zone <i style="background:#ef4444"></i>stop zone</span>
+</header>
+<main>
+  <aside>
+    <div class="rule"><b>The rule</b> <span class="mute">(the sell rule 0.6, mirrored)</span><ol>
+      <li><b>Gap:</b> a candle whose HIGH is more than 1 point <b>below</b> the EMA arms a buy (blue G).</li>
+      <li><b>Return:</b> the first green candle with ≥ 45 % of its body above the EMA (R). A close ≥ 0.25 below the last gap candle's low cancels.</li>
+      <li><b>Confirm:</b> the next candle closes ≥ 0.35 above the return candle's close (C).</li>
+      <li><b>Buy</b> at the next candle's open (green ▲).</li>
+      <li><b>Stop</b> = lowest low from the first gap candle to the confirm − 1 (void if not below the entry). <b>Target</b> = 1 × risk. One trade at a time.</li>
+    </ol></div>
+    <div class="sum" id="sum"></div>
+    <div style="margin-bottom:8px"><label><input type="checkbox" id="showf"> show skipped and void setups</label></div>
+    <div id="list"></div>
+  </aside>
+  <div id="wrap"><div id="chart"></div><canvas id="ov"></canvas></div>
+</main>
+<script>
+const D = /*DATA*/null;
+const sm = D.summary;
+const IST = 19800, STEP = sm.tf * 60;
+const TS = D.candles.map((c) => c.time + IST);
+const cx = (ms) => {  // the chart candle holding ms, or the next one on the chart (daily break / missing candles)
+  const t = Math.floor(ms / 1000 / STEP) * STEP + IST;
+  let lo = 0, hi = TS.length - 1;
+  if (t >= TS[hi]) return TS[hi];
+  while (lo < hi) { const m = (lo + hi) >> 1; if (TS[m] < t) lo = m + 1; else hi = m; }
+  return TS[lo];
+};
+const hm = (ms) => new Date(ms + IST * 1000).toISOString().slice(5, 16).replace("T", " ");
+const pts = (v) => `<span class="${+v > 0 ? "pos" : "neg"}">${+v > 0 ? "+" : ""}${(+v).toFixed(2)}</span>`;
+const S = { sel: null, showf: false };
+const usd = `<b class="${+sm.net_usd >= 0 ? "pos" : "neg"}">${+sm.net_usd < 0 ? "−" : "+"}$${Math.abs(+sm.net_usd).toFixed(2)}</b>`;
+document.getElementById("tfname").textContent = `· ${sm.tf}M EMA${sm.ema}`;
+document.getElementById("hsum").innerHTML = `${hm(sm.from_ms).slice(0, 5)} → ${hm(sm.to_ms)} IST · <b>${sm.trades}</b> buys · ${sm.wins} won · ${pts(sm.net_pts)} pts · ${usd}`;
+document.getElementById("sum").innerHTML = `<span>Buys taken</span><b>${sm.trades} (${sm.wins} won${sm.open ? `, ${sm.open} open` : ""})</b>` +
+  `<span>Net after fees</span><span>${pts(sm.net_pts)} pts · ${usd}</span>` +
+  `<span>Skipped</span><b>${sm.skipped} (a buy was open)</b><span>Void</span><b>${sm.void} (stop not below entry)</b>` +
+  `<span class="mute" style="grid-column:1/3;font-size:11px">Candles: stored history to ${hm(sm.history_end_ms)}, live recordings after (gap 10–13 Oct). 0.40 lots, fee 0.01 % per fill. Times IST.</span>`;
+
+const chart = LightweightCharts.createChart(document.getElementById("chart"), {
+  layout: { background: { color: "#0b1220" }, textColor: "#cbd5e1" }, grid: { vertLines: { color: "#152036" }, horzLines: { color: "#152036" } },
+  timeScale: { timeVisible: true, secondsVisible: false, rightOffset: 6 }, crosshair: { mode: 0 }, autoSize: true,
+});
+const cs = chart.addCandlestickSeries({ upColor: "#22c55e", downColor: "#ef4444", borderVisible: false, wickUpColor: "#22c55e", wickDownColor: "#ef4444" });
+cs.setData(D.candles.map((c) => ({ ...c, time: c.time + IST })));
+const es = chart.addLineSeries({ color: "#f59e0b", lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
+es.setData(D.ema.map((e) => ({ ...e, time: e.time + IST })));
+
+const dimmed = (t) => t.skipped || t.status === "void";
+const shown = () => D.trades.filter((t) => S.showf || !dimmed(t));
+function marks() {
+  const m = [];
+  for (const t of shown()) {
+    const dim = dimmed(t), sel = S.sel === t.entry_ms;
+    if (sel) {
+      m.push({ time: cx(t.gap_ms), position: "belowBar", color: "#38bdf8", shape: "circle", text: t.gaps > 1 ? `G×${t.gaps}` : "G" });
+      m.push({ time: cx(t.ret_ms), position: "belowBar", color: "#facc15", shape: "circle", text: `R ${t.share}%` });
+      m.push({ time: cx(t.conf_ms), position: "belowBar", color: "#facc15", shape: "circle", text: "C" });
+    }
+    m.push({ time: cx(t.entry_ms), position: "belowBar", color: dim ? "#64748b" : "#22c55e", shape: "arrowUp", text: `${dim ? (t.skipped ? "skipped " : "void ") : ""}BUY ${(+t.entry).toFixed(2)}` });
+    if (t.exit_ms && t.status !== "void") m.push({ time: cx(t.exit_ms), position: t.status === "win" ? "aboveBar" : "belowBar", color: dim ? "#64748b" : t.status === "win" ? "#22c55e" : "#ef4444", shape: "square", text: t.net_pts ? `${+t.net_pts > 0 ? "+" : ""}${t.net_pts}` : "" });
+  }
+  m.sort((a, b) => a.time - b.time);
+  cs.setMarkers(m);
+}
+
+const ov = document.getElementById("ov"), ctx = ov.getContext("2d");
+function draw() {
+  const r = ov.getBoundingClientRect(); ov.width = r.width; ov.height = r.height;
+  ctx.clearRect(0, 0, ov.width, ov.height);
+  const X = (ms) => chart.timeScale().timeToCoordinate(cx(ms)), Y = (p) => cs.priceToCoordinate(+p);
+  const W = chart.timeScale().width(), bw = Math.max(chart.timeScale().options().barSpacing, 4);
+  for (const t of shown()) {
+    const sel = S.sel === t.entry_ms;
+    if (sel) {
+      const a = X(t.gap_ms), z = X(t.entry_ms);
+      if (a != null && z != null) {
+        ctx.fillStyle = "rgba(250,204,21,0.08)"; ctx.fillRect(a - bw / 2, 0, Math.max(z - a + bw, 8), ov.height);
+        ctx.strokeStyle = "rgba(250,204,21,0.8)"; ctx.setLineDash([5, 4]); ctx.strokeRect(a - bw / 2 + .5, 1.5, Math.max(z - a + bw, 8), ov.height - 3); ctx.setLineDash([]);
+      }
+    }
+    if (dimmed(t) || !t.stop) continue;
+    const xs = X(t.entry_ms), xe = t.exit_ms ? X(t.exit_ms) : W;
+    const yE = Y(t.entry), yS = Y(t.stop), yT = Y(t.target);
+    if (xs == null || yE == null || yS == null || yT == null) continue;
+    const w = Math.max((xe == null ? W : xe) - xs + bw / 2, 4);
+    ctx.fillStyle = `rgba(34,197,94,${sel ? .25 : .12})`; ctx.fillRect(xs - bw / 2, Math.min(yE, yT), w, Math.abs(yT - yE));
+    ctx.fillStyle = `rgba(244,63,94,${sel ? .25 : .12})`; ctx.fillRect(xs - bw / 2, Math.min(yE, yS), w, Math.abs(yS - yE));
+    if (sel) {
+      ctx.font = "700 11px Inter, sans-serif"; ctx.fillStyle = "#e2e8f0";
+      ctx.fillText(`target ${(+t.target).toFixed(2)}`, xs + 4, yT - 4); ctx.fillText(`stop ${(+t.stop).toFixed(2)}`, xs + 4, yS + 12);
+    }
+  }
+}
+chart.timeScale().subscribeVisibleLogicalRangeChange(() => requestAnimationFrame(draw));
+new ResizeObserver(() => requestAnimationFrame(draw)).observe(document.getElementById("wrap"));
+
+function story(t) {
+  const risk = t.stop ? (+t.entry - +t.stop).toFixed(2) : "";
+  const out = [[t.gap_ms, `gap: high more than 1 below the EMA${t.gaps > 1 ? ` (${t.gaps} gap candles, last ${hm(t.last_gap_ms).slice(6)})` : ""}`],
+    [t.ret_ms, `return: green, closed ${(+t.ret_close).toFixed(2)}, ${t.share} % of its body above the EMA`],
+    [t.conf_ms, `confirm: closed ${(+t.conf_close).toFixed(2)} (≥ 0.35 above the return close)`]];
+  if (t.status === "void") out.push([t.entry_ms, `open ${(+t.entry).toFixed(2)}: setup low − 1 = ${(+t.setup_low - 1).toFixed(2)} is not below it → void`]);
+  else out.push([t.entry_ms, `BUY ${(+t.entry).toFixed(2)} · stop ${(+t.stop).toFixed(2)} (setup low ${(+t.setup_low).toFixed(2)} − 1) · target ${(+t.target).toFixed(2)} · risk ${risk}`]);
+  if (t.skipped) out.push([null, "a buy was already open: skipped, not counted"]);
+  if (t.exit && t.status !== "void") out.push([t.exit_ms, `${t.status === "win" ? "target" : "stop"} ${(+t.exit).toFixed(2)} → ${t.net_pts} pts after fees ($${t.net_usd})`]);
+  else if (t.status === "open") out.push([null, "still open"]);
+  return out;
+}
+
+function list() {
+  const el = document.getElementById("list");
+  el.innerHTML = [...shown()].reverse().map((t) => {
+    const dim = dimmed(t), sel = S.sel === t.entry_ms;
+    const res = !dim && (t.status === "win" || t.status === "loss") ? pts(t.net_pts) : `<span class="tag">${t.skipped ? "skipped" : t.status}</span>`;
+    return `<div class="row${sel ? " sel" : ""}${dim ? " dim" : ""}" data-t="${t.entry_ms}"><span>${hm(t.entry_ms)}</span><b class="pos">▲ BUY</b>` +
+      `<span>${(+t.entry).toFixed(2)} → ${t.exit && t.status !== "void" ? (+t.exit).toFixed(2) : "…"}</span><span style="text-align:right">${res}</span></div>` +
+      (sel ? `<div class="story">${story(t).map(([ms, s]) => `<div><span class="mute">${ms ? hm(ms).slice(6) : ""}</span> ${s}</div>`).join("")}</div>` : "");
+  }).join("") || '<p class="mute">No buy in this period.</p>';
+  el.querySelectorAll(".row").forEach((r) => (r.onclick = () => focus(+r.dataset.t)));
+}
+
+function focus(ms) {
+  S.sel = S.sel === ms ? null : ms;
+  const t = D.trades.find((x) => x.entry_ms === ms);
+  list(); marks();
+  if (S.sel && t) {
+    const from = cx(t.gap_ms) - 12 * STEP, to = cx(t.exit_ms && t.status !== "void" ? t.exit_ms : t.entry_ms) + 12 * STEP;
+    chart.timeScale().setVisibleRange({ from, to });
+    setTimeout(() => requestAnimationFrame(draw), 50);
+  } else requestAnimationFrame(draw);
+}
+
+document.getElementById("showf").onchange = (e) => { S.showf = e.target.checked; list(); marks(); draw(); };
+list(); marks();
+const last = D.candles.length;
+chart.timeScale().setVisibleLogicalRange({ from: last - 250, to: last + 5 });
+</script>
+</body>
+</html>

@@ -4,7 +4,7 @@ Rule A: every 15M CHoCH (struct-0.1), the first valid 3M FVG after it, a limit a
 stop 1 tick beyond the start of the move, target 1R, one trade at a time. Rule B's test is only noted on the message. Ticks are each market's own.
 
 Pure functions; the alert loop (alerts/__main__.py pass_ngfvg) owns state and messages. Each pass recomputes from the minutes, so it restarts
-cleanly. Natural gas parity with research_natgas_choch_2026-11-04/scripts/paper_daily.py is proved by tests/test_sentinel_ngfvg.py.
+cleanly. Natural gas parity with strategy_library/entries/ng-fvg-choch/research/natgas_choch_2026-11-04/scripts/paper_daily.py is proved by tests/test_sentinel_ngfvg.py.
 """
 from __future__ import annotations
 

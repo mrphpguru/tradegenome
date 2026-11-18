@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>EMA buy · 15M EMA34 · current vs skip &gt; 4 ATR</title>
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  :root { --bg:#0b1220; --panel:#111a2c; --line:#1e2a40; --text:#e6edf7; --muted:#8ea0b8; --a:#94a3b8; --b:#38bdf8; --sk:#fb923c; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:13px/1.45 Inter,"Segoe UI",system-ui,sans-serif; height:100vh; display:flex; flex-direction:column; }
+  header { padding:10px 16px; border-bottom:1px solid var(--line); display:flex; gap:18px; align-items:baseline; flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0; } .mute { color:var(--muted); } .pos { color:#4ade80; } .neg { color:#f87171; }
+  .ca { color:var(--a); } .cb { color:var(--b); } .sk { color:var(--sk); }
+  main { flex:1; display:grid; grid-template-columns: 480px minmax(0,1fr); min-height:0; }
+  aside { border-right:1px solid var(--line); overflow:auto; padding:10px 12px; }
+  #right { display:grid; grid-template-rows: minmax(0,1fr) 210px; min-height:0; }
+  #wrap { position:relative; min-height:0; } #chart { position:absolute; inset:0; } #ov { position:absolute; left:0; top:0; width:100%; height:100%; pointer-events:none; z-index:3; }
+  #eqwrap { position:relative; border-top:1px solid var(--line); } #eq { position:absolute; inset:0; }
+  #eqlab { position:absolute; left:10px; top:6px; z-index:4; font-size:12px; background:rgba(11,18,32,.85); padding:2px 6px; border-radius:4px; }
+  .rule { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin-bottom:10px; font-size:12px; }
+  .rule ul { margin:4px 0 0 16px; padding:0; } .rule li { margin:2px 0; }
+  table.cmp { width:100%; border-collapse:collapse; margin-bottom:10px; font-size:12.5px; }
+  table.cmp th, table.cmp td { padding:4px 6px; border-bottom:1px solid var(--line); text-align:right; } table.cmp th:first-child, table.cmp td:first-child { text-align:left; }
+  table.cmp th { color:var(--muted); font-weight:600; } table.cmp tr.big td { font-weight:700; font-size:13.5px; }
+  .hdr, .row { display:grid; grid-template-columns: 84px 74px 1fr 62px 62px 60px; gap:6px; align-items:center; }
+  .hdr { color:var(--muted); font-size:11px; padding:0 8px 4px; } .hdr span, .row span { text-align:right; } .hdr span:nth-child(-n+3), .row span:nth-child(-n+3) { text-align:left; }
+  .row { padding:6px 8px; border:1px solid var(--line); border-radius:6px; margin-bottom:4px; cursor:pointer; background:var(--panel); }
+  .row:hover { border-color:#3b82f6; } .row.sel { border-color:#facc15; background:#1f2a14; } .row.dim { opacity:.6; }
+  .tag { font-size:11px; padding:0 6px; border-radius:999px; border:1px solid; white-space:nowrap; }
+  .t-both { color:#4ade80; border-color:#166534; } .t-skipped { color:var(--sk); border-color:#9a3412; } .t-new { color:var(--b); border-color:#075985; } .t-busy { color:var(--a); border-color:#334155; }
+  .story { font-size:12px; padding:6px 8px 10px 14px; color:#cbd5e1; border-left:2px solid #facc15; margin:0 0 8px 6px; }
+  .story div { margin:2px 0; } label { cursor:pointer; margin-right:10px; } .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin:0 4px 0 10px; vertical-align:-1px; }
+  select { background:#111a2c; color:#e6edf7; border:1px solid #1e2a40; border-radius:6px; padding:3px 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>EMA buy · 15M EMA34 · <span class="ca">A current</span> vs <span class="cb">B skip stop &gt; <span id="capn"></span> ATR</span> <span class="mute">· gold · trail exit · experiment, not Sentinel</span></h1>
+  <span id="hsum"></span>
+  <span class="legend mute"><i style="background:#22c55e"></i>both <i style="background:#fb923c"></i>B skips <i style="background:#38bdf8"></i>only B <i style="background:#94a3b8"></i>only A</span>
+</header>
+<main>
+  <aside>
+    <div class="rule"><b>What is compared</b><ul>
+      <li><b class="ca">A · current:</b> 15M EMA34 buy, stop = setup low − 1, exit at 1R → stop to entry → trail under the last 3 candles' low.</li>
+      <li><b class="cb">B · skip:</b> the same, but <b>no trade when the stop is more than <span class="capn"></span> × ATR</b> below the entry (ATR = mean 15M candle range, last 14 candles). A spike low makes such a stop.</li>
+      <li><b class="sk">Orange</b> = setups B skips. On the chart: the real stop (red) vs the <span class="capn"></span>-ATR limit (dashed orange). <b class="cb">Blue</b> = trades only B takes, because A was still inside a skipped trade.</li>
+    </ul></div>
+    <div style="margin-bottom:8px"><b>Month</b> <select id="msel"></select></div>
+    <table class="cmp" id="cmp"></table>
+    <table class="cmp" id="months"></table>
+    <div style="margin:6px 0"><b>Show</b>
+      <label><input type="checkbox" data-c="both" checked> both</label><label><input type="checkbox" data-c="skipped" checked> <span class="sk">B skips</span></label>
+      <label><input type="checkbox" data-c="new" checked> <span class="cb">only B</span></label><label><input type="checkbox" data-c="busy" checked> <span class="ca">only A</span></label></div>
+    <div class="hdr"><span>entry (IST)</span><span></span><span>stop</span><span>A $</span><span>B $</span><span>B − A</span></div>
+    <div id="list"></div>
+    <p class="mute" style="font-size:11px">$ at 0.40 lots after fees (0.01 % per fill). Click a trade: the chart zooms to it.</p>
+  </aside>
+  <div id="right">
+    <div id="wrap"><div id="chart"></div><canvas id="ov"></canvas></div>
+    <div id="eqwrap"><div id="eqlab"><b>Running total $</b> · <span class="ca">A current</span> · <span class="cb">B skip</span></div><div id="eq"></div></div>
+  </div>
+</main>
+<script>
+const D = /*DATA*/null;
+const IST = 19800, STEP = 900, CAP = D.cap;
+document.getElementById("capn").textContent = CAP; document.querySelectorAll(".capn").forEach((e) => (e.textContent = CAP));
+const TS = D.candles.map((c) => c.time + IST);
+const cx = (ms) => { const t = Math.floor(ms / 1000 / STEP) * STEP + IST; let lo = 0, hi = TS.length - 1; if (t >= TS[hi]) return TS[hi];
+  while (lo < hi) { const m = (lo + hi) >> 1; if (TS[m] < t) lo = m + 1; else hi = m; } return TS[lo]; };
+const hm = (ms) => new Date(ms + IST * 1000).toISOString().slice(5, 16).replace("T", " ");
+const mon = (ms) => new Date(ms + IST * 1000).toISOString().slice(0, 7);
+const sg = (v, d = 2) => `${+v > 0 ? "+" : +v < 0 ? "−" : ""}${Math.abs(+v).toFixed(d)}`;
+const usd = (v) => v == null ? '<span class="mute">—</span>' : `<span class="${+v > 0 ? "pos" : +v < 0 ? "neg" : "mute"}">${+v < 0 ? "−" : "+"}$${Math.abs(+v).toFixed(2)}</span>`;
+const S = { sel: null, month: D.default_month || "all", show: { both: true, skipped: true, new: true, busy: true } };
+const MONTHS = [...new Set(D.trades.map((t) => mon(t.entry_ms)))].sort();
+const TAG = { both: "both", skipped: "B skips", new: "only B", busy: "only A" };
+const aU = (t) => (t.a ? t.a.usd : 0), bU = (t) => (t.b ? t.b.usd : 0);
+document.getElementById("msel").innerHTML = `<option value="all">All data (${MONTHS[0]} → ${MONTHS[MONTHS.length - 1]})</option>` + MONTHS.map((k) => `<option value="${k}">${k}</option>`).join("");
+
+function stats(tr, side) {
+  const xs = tr.filter((t) => t[side]).sort((a, b) => a[side].exit_ms - b[side].exit_ms);
+  let eq = 0, peak = 0, dd = 0; const months = {};
+  for (const t of xs) { eq += t[side].usd; peak = Math.max(peak, eq); dd = Math.max(dd, peak - eq); const k = mon(t.entry_ms); months[k] = (months[k] || 0) + t[side].usd; }
+  const mv = Object.values(months);
+  return { n: xs.length, won: xs.filter((t) => t[side].usd > 0).length, net: eq, dd, worstT: xs.length ? Math.min(...xs.map((t) => t[side].usd)) : 0,
+    worstM: mv.length ? Math.min(...mv) : 0, mpos: mv.filter((v) => v > 0).length, mn: mv.length, months };
+}
+function summary() {
+  const tr = D.trades.filter((t) => S.month === "all" || mon(t.entry_ms) === S.month);
+  const A = stats(tr, "a"), B = stats(tr, "b"), lab = S.month === "all" ? "all data" : S.month;
+  const sk = tr.filter((t) => t.cat === "skipped"), nw = tr.filter((t) => t.cat === "new"), bz = tr.filter((t) => t.cat === "busy");
+  const skU = sk.reduce((a, t) => a + aU(t), 0), nwU = nw.reduce((a, t) => a + bU(t), 0), bzU = bz.reduce((a, t) => a + aU(t), 0);
+  document.getElementById("hsum").innerHTML = `<b>${lab}</b> · A ${usd(A.net)} · B ${usd(B.net)} · <b>B − A ${usd(B.net - A.net)}</b> · biggest drop A $${A.dd.toFixed(0)} → B $${B.dd.toFixed(0)}`;
+  const r = (l, a, b, d, big) => `<tr${big ? ' class="big"' : ""}><td>${l}</td><td>${a}</td><td>${b}</td><td>${d ?? ""}</td></tr>`;
+  document.getElementById("cmp").innerHTML = `<tr><th>${lab}</th><th class="ca">A current</th><th class="cb">B skip</th><th>B − A</th></tr>` +
+    r("Trades", A.n, B.n) + r("Won", `${A.won} (${A.n ? Math.round(100 * A.won / A.n) : 0}%)`, `${B.won} (${B.n ? Math.round(100 * B.won / B.n) : 0}%)`) +
+    r("Net $", usd(A.net), usd(B.net), usd(B.net - A.net), true) + r("Worst trade", usd(A.worstT), usd(B.worstT)) +
+    (S.month === "all" ? r("Worst month", usd(A.worstM), usd(B.worstM)) + r("Months positive", `${A.mpos}/${A.mn}`, `${B.mpos}/${B.mn}`) : "") +
+    r("Biggest drop (from a high)", `$${A.dd.toFixed(2)}`, `$${B.dd.toFixed(2)}`) +
+    `<tr><td colspan="4" class="mute" style="text-align:left">Where the difference comes from: <b class="sk">${sk.length} skipped</b> setups made ${usd(skU)} for A (B avoids that) · ` +
+    `<b class="cb">${nw.length} only-B</b> trades ${usd(nwU)} · <b class="ca">${bz.length} only-A</b> trades ${usd(bzU)} (B was busy). ` +
+    `B − A = −skipped + only-B − only-A = ${usd(-skU + nwU - bzU)}.</td></tr>`;
+  const all = stats(D.trades, "a").months, allB = stats(D.trades, "b").months; let a = 0, b = 0, up = 0;
+  document.getElementById("months").innerHTML = `<tr><th>Every month (click one)</th><th class="ca">A</th><th class="cb">B</th><th>B − A</th></tr>` +
+    MONTHS.map((k) => { const x = all[k] || 0, y = allB[k] || 0; a += x; b += y; up += y > x;
+      return `<tr data-m="${k}" style="cursor:pointer${k === S.month ? ";background:#1f2a14" : ""}"><td>${k}</td><td>${usd(x)}</td><td>${usd(y)}</td><td>${usd(y - x)}</td></tr>`; }).join("") +
+    `<tr data-m="all" class="big" style="cursor:pointer${S.month === "all" ? ";background:#1f2a14" : ""}"><td>All · B better in ${up}/${MONTHS.length}</td><td>${usd(a)}</td><td>${usd(b)}</td><td>${usd(b - a)}</td></tr>`;
+  document.querySelectorAll("#months tr[data-m]").forEach((x) => (x.onclick = () => setMonth(x.dataset.m)));
+  document.getElementById("msel").value = S.month;
+}
+
+const opts = { layout: { background: { color: "#0b1220" }, textColor: "#cbd5e1" }, grid: { vertLines: { color: "#152036" }, horzLines: { color: "#152036" } },
+  timeScale: { timeVisible: true, secondsVisible: false, rightOffset: 6 }, crosshair: { mode: 0 }, autoSize: true };
+const chart = LightweightCharts.createChart(document.getElementById("chart"), opts);
+const cs = chart.addCandlestickSeries({ upColor: "#22c55e", downColor: "#ef4444", borderVisible: false, wickUpColor: "#22c55e", wickDownColor: "#ef4444" });
+cs.setData(D.candles.map((c) => ({ ...c, time: c.time + IST })));
+const es = chart.addLineSeries({ color: "#f59e0b", lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
+es.setData(D.ema.map((e) => ({ ...e, time: e.time + IST })));
+const eqc = LightweightCharts.createChart(document.getElementById("eq"), { ...opts, rightPriceScale: { scaleMargins: { top: .15, bottom: .08 } } });
+const sa = eqc.addLineSeries({ color: "#94a3b8", lineWidth: 2, lastValueVisible: true, priceLineVisible: false, lineType: 1 });
+const sb = eqc.addLineSeries({ color: "#38bdf8", lineWidth: 2, lastValueVisible: true, priceLineVisible: false, lineType: 1 });
+const eqData = (xs) => { const out = []; for (const p of xs) { const t = p.time + IST; if (out.length && out[out.length - 1].time >= t) out[out.length - 1].value = p.value; else out.push({ time: t, value: p.value }); } return out; };
+sa.setData(eqData(D.eqA)); sb.setData(eqData(D.eqB));
+sa.createPriceLine({ price: 0, color: "#334155", lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
+
+const shown = () => D.trades.filter((t) => S.show[t.cat] && (S.month === "all" || mon(t.entry_ms) === S.month));
+const COL = { both: "#22c55e", skipped: "#fb923c", new: "#38bdf8", busy: "#94a3b8" };
+function marks() {
+  const m = [], m2 = [];
+  for (const t of D.trades.filter((t) => S.show[t.cat])) {
+    const sel = S.sel === t.entry_ms, x = t.b || t.a;
+    if (sel) {
+      m.push({ time: cx(t.gap_ms), position: "belowBar", color: "#38bdf8", shape: "circle", text: t.gaps > 1 ? `G×${t.gaps}` : "G" });
+      m.push({ time: cx(t.conf_ms), position: "belowBar", color: "#facc15", shape: "circle", text: "C" });
+    }
+    const txt = t.cat === "skipped" ? `SKIP ${t.ratio}ATR` : t.cat === "new" ? "only B" : t.cat === "busy" ? "only A" : "BUY";
+    m.push({ time: cx(t.entry_ms), position: "belowBar", color: COL[t.cat], shape: "arrowUp", text: txt });
+    m.push({ time: cx(x.exit_ms), position: x.usd > 0 ? "aboveBar" : "belowBar", color: t.cat === "skipped" ? "#fb923c" : x.usd > 0 ? "#c084fc" : "#ef4444", shape: "square",
+      text: `${t.cat === "skipped" ? "A " : ""}${x.usd < 0 ? "−" : "+"}$${Math.abs(x.usd).toFixed(0)}` });
+    if (t.cat === "skipped") m2.push({ time: x.exit_ms + IST - ((x.exit_ms / 1000) % 1), position: "belowBar", color: "#fb923c", shape: "circle", text: `skip ${x.usd < 0 ? "saved" : "missed"} $${Math.abs(x.usd).toFixed(0)}` });
+  }
+  m.sort((a, b) => a.time - b.time); cs.setMarkers(m);
+  const eqm = []; const known = new Set(eqData(D.eqA).map((p) => p.time));
+  for (const t of D.trades.filter((t) => t.cat === "skipped" && S.show.skipped && (S.month === "all" || mon(t.entry_ms) === S.month))) { const tt = t.a.exit_ms / 1000 + IST; if (known.has(tt)) eqm.push({ time: tt, position: t.a.usd < 0 ? "belowBar" : "aboveBar", color: "#fb923c", shape: "circle", text: S.month === "all" ? "" : `skip ${t.a.usd < 0 ? "saves" : "misses"} $${Math.abs(t.a.usd).toFixed(0)}`, size: S.month === "all" ? 0.6 : 1 }); }
+  eqm.sort((a, b) => a.time - b.time); sa.setMarkers(eqm);
+}
+
+const ov = document.getElementById("ov"), ctx = ov.getContext("2d");
+function draw() {
+  const r = ov.getBoundingClientRect(); ov.width = r.width; ov.height = r.height;
+  ctx.clearRect(0, 0, ov.width, ov.height);
+  const X = (ms) => chart.timeScale().timeToCoordinate(cx(ms)), Y = (p) => cs.priceToCoordinate(+p);
+  const W = chart.timeScale().width(), bw = Math.max(chart.timeScale().options().barSpacing, 3);
+  for (const t of D.trades.filter((t) => S.show[t.cat])) {
+    const sel = S.sel === t.entry_ms, x = t.b || t.a;
+    const xs = X(t.entry_ms), xe = X(x.exit_ms), yE = Y(t.entry), yS = Y(t.stop), yT = Y(t.target);
+    if (xs == null || xe == null || yE == null || yS == null || yT == null) continue;
+    const w = Math.max(xe - xs + bw / 2, 3);
+    const al = sel ? .25 : .09;
+    if (t.cat === "skipped") {
+      ctx.fillStyle = `rgba(251,146,60,${sel ? .18 : .08})`; ctx.fillRect(xs - bw / 2, Math.min(yE, yS), w, Math.abs(yS - yE));
+      const yL = Y(t.limit);
+      if (yL != null) { ctx.strokeStyle = "#fb923c"; ctx.setLineDash([5, 4]); ctx.lineWidth = sel ? 2 : 1.2; ctx.beginPath(); ctx.moveTo(xs - bw / 2, yL); ctx.lineTo(xs + Math.max(w, 60), yL); ctx.stroke(); ctx.setLineDash([]); }
+      ctx.strokeStyle = "#ef4444"; ctx.lineWidth = sel ? 2.5 : 1.5; ctx.beginPath(); ctx.moveTo(xs - bw / 2, yS); ctx.lineTo(xs + Math.max(w, 60), yS); ctx.stroke();
+      if (sel) { ctx.font = "700 11px Inter, sans-serif"; ctx.fillStyle = "#fdba74";
+        ctx.fillText(`${CAP} × ATR limit ${(+t.limit).toFixed(2)} (${(CAP * +t.atr).toFixed(1)} pts)`, xs + 6, yL - 5);
+        ctx.fillStyle = "#fca5a5"; ctx.fillText(`real stop ${(+t.stop).toFixed(2)} = ${(+t.risk).toFixed(1)} pts = ${t.ratio} × ATR → B skips`, xs + 6, yS + 14); }
+    } else {
+      ctx.fillStyle = `rgba(34,197,94,${al})`; ctx.fillRect(xs - bw / 2, Math.min(yE, yT), w, Math.abs(yT - yE));
+      ctx.fillStyle = `rgba(244,63,94,${al})`; ctx.fillRect(xs - bw / 2, Math.min(yE, yS), w, Math.abs(yS - yE));
+      if (t.cat === "new") { ctx.strokeStyle = "rgba(56,189,248,.9)"; ctx.lineWidth = 1.5; ctx.strokeRect(xs - bw / 2, Math.min(yT, yS), w, Math.abs(yS - yT)); }
+    }
+    if (x.arm_ms) {
+      const st = x.steps.filter(([ms]) => ms >= x.arm_ms);
+      ctx.strokeStyle = sel ? "#e9d5ff" : "rgba(192,132,252,.8)"; ctx.lineWidth = sel ? 2.2 : 1.2; ctx.beginPath();
+      st.forEach(([ms, v], i) => { const a = X(ms), y = Y(v); if (a == null || y == null) return; const nx = i + 1 < st.length ? X(st[i + 1][0]) : xe; if (i === 0) ctx.moveTo(a, y); else ctx.lineTo(a, y); ctx.lineTo(nx ?? xe, y); });
+      ctx.stroke();
+    }
+    if (sel && t.cat !== "skipped") { ctx.font = "700 11px Inter, sans-serif"; ctx.fillStyle = "#e2e8f0";
+      ctx.fillText(`stop ${(+t.stop).toFixed(2)} = ${(+t.risk).toFixed(1)} pts = ${t.ratio} × ATR (limit ${CAP})`, xs + 6, yS + 14); }
+  }
+}
+chart.timeScale().subscribeVisibleLogicalRangeChange(() => requestAnimationFrame(draw));
+new ResizeObserver(() => requestAnimationFrame(draw)).observe(document.getElementById("wrap"));
+
+function story(t) {
+  const out = [[t.entry_ms, `BUY ${(+t.entry).toFixed(2)} · stop ${(+t.stop).toFixed(2)} = <b>${(+t.risk).toFixed(1)} pts</b> · ATR ${(+t.atr).toFixed(1)} → <b>${t.ratio} × ATR</b> (limit ${CAP} × ATR = ${(CAP * +t.atr).toFixed(1)} pts)`]];
+  const fx = (lbl, x) => [x.exit_ms, `${lbl}: ${x.arm_ms ? `reached 1R ${hm(x.arm_ms).slice(6)}, trailed, ` : ""}exit ${(+x.exit).toFixed(2)} → ${sg(x.pts)} pts (${usd(x.usd)})`];
+  if (t.cat === "both") { out.push(fx("A and B", t.a)); }
+  if (t.cat === "skipped") { out.push(fx("A takes it", t.a)); out.push([null, `<b class="sk">B skips it (stop ${t.ratio} > ${CAP} ATR): ${t.a.usd < 0 ? `saves ${usd(-t.a.usd)}` : `misses ${usd(t.a.usd)}`}</b>`]); }
+  if (t.cat === "new") { out.push([null, `<span class="ca">A is still inside a trade B skipped, so A cannot take this one.</span>`]); out.push(fx("<b class='cb'>only B</b>", t.b)); }
+  if (t.cat === "busy") { out.push([null, `<span class="cb">B is inside an "only B" trade, so B cannot take this one.</span>`]); out.push(fx("<b class='ca'>only A</b>", t.a)); }
+  return out;
+}
+function list() {
+  const el = document.getElementById("list");
+  el.innerHTML = [...shown()].reverse().map((t) => {
+    const sel = S.sel === t.entry_ms, d = bU(t) - aU(t);
+    return `<div class="row${sel ? " sel" : ""}${t.cat === "both" ? " dim" : ""}" data-t="${t.entry_ms}"><span>${hm(t.entry_ms)}</span><span><span class="tag t-${t.cat}">${TAG[t.cat]}</span></span>` +
+      `<span class="${t.ratio > CAP ? "sk" : "mute"}">${(+t.risk).toFixed(0)} pts · ${t.ratio}×</span><span>${usd(t.a ? t.a.usd : null)}</span><span>${usd(t.b ? t.b.usd : null)}</span><span>${t.cat === "both" ? '<span class="mute">same</span>' : usd(d)}</span></div>` +
+      (sel ? `<div class="story">${story(t).map(([ms, s]) => `<div><span class="mute">${ms ? hm(ms) : ""}</span> ${s}</div>`).join("")}</div>` : "");
+  }).join("") || '<p class="mute">Nothing in this view.</p>';
+  el.querySelectorAll(".row").forEach((r) => (r.onclick = () => focus(+r.dataset.t)));
+}
+function focus(ms) {
+  S.sel = S.sel === ms ? null : ms;
+  const t = D.trades.find((x) => x.entry_ms === ms);
+  list(); marks();
+  if (S.sel && t) { const x = t.b || t.a; chart.timeScale().setVisibleRange({ from: cx(t.gap_ms) - 12 * STEP, to: cx(x.exit_ms) + 12 * STEP }); }
+  setTimeout(() => requestAnimationFrame(draw), 50);
+}
+function setMonth(m) {
+  S.month = m; S.sel = null; summary(); list(); marks();
+  if (m === "all") { chart.timeScale().fitContent(); eqc.timeScale().fitContent(); }
+  else { const [y, mo] = m.split("-").map(Number), r = { from: Date.UTC(y, mo - 1, 1) / 1000, to: Date.UTC(y, mo, 1) / 1000 };
+    chart.timeScale().setVisibleRange(r); try { eqc.timeScale().setVisibleRange(r); } catch (e) {} }
+  setTimeout(() => requestAnimationFrame(draw), 50);
+}
+document.getElementById("msel").onchange = (e) => setMonth(e.target.value);
+document.querySelectorAll("input[data-c]").forEach((c) => (c.onchange = () => { S.show[c.dataset.c] = c.checked; list(); marks(); draw(); }));
+summary(); list(); marks();
+setTimeout(() => setMonth(S.month), 400);
+</script>
+</body>
+</html>

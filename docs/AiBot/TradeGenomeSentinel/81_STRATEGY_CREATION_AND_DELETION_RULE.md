@@ -101,12 +101,12 @@ A state belongs to one **strategy × market**. EMA5 can be live on gold and reti
 
 ### Live
 
-| Strategy | Markets | Research |
+| Strategy | Markets | Research (under `strategy_library/entries/`) |
 |---|---|---|
-| EMA5 snap-back 0.6 | gold, silver | silver: `strategy_library/entries/ema5-snapback/research/silver_2026-11-17` · gold: `exp/ema5-snapback` (to move, §8) |
-| EMA buy 15M 1.0 | gold | `exp/ema5-snapback` (to move, §8) |
+| EMA5 snap-back 0.6 | gold, silver | `ema5-snapback/research/gold_2026-10-30` · `ema5-snapback/research/silver_2026-11-17` |
+| EMA buy 15M 1.0 | gold | `ema-buy-15m/research/ema_buy_reverse_2026-11-01` |
 | EMA200 trendline F1 | gold | `exp/gold-trendline`, only on the home PC (to push and move, §8) |
-| FVG after CHoCH A | natural gas, crude | `research_natgas_choch_2026-11-04` on main (to move, §8) |
+| FVG after CHoCH A | natural gas, crude | `ng-fvg-choch/research/natgas_choch_2026-11-04` (the daily paper records run from its `scripts/`) |
 
 ### Archived (Experiments)
 
@@ -124,11 +124,11 @@ None yet.
 |---|---|---|---|
 | SBR · Sweep · Break · Retest (formerly Stage A) | 20 Oct – 18 Nov 2026 | Gold backtest: sbr-0.1 37 trades, 4 won, −37R; sbr-0.2 5 trades, 0 won | No edge. The owner did not want it; code, jobs, alerts, tag and the `exp/sbr` branch were removed. Spec kept in doc 74. |
 
-## 8 · Still to bring in line (live research not yet under its strategy)
+## 8 · Still to bring in line
 
-- **FVG after CHoCH:** `research_natgas_choch_2026-11-04` is on main. Move it to
-  `strategy_library/entries/ng-fvg-choch/research/natgas_choch_2026-11-04` and update the Strategies-page links that
-  point at `/x/research_natgas_choch_2026-11-04`.
-- **EMA5 gold and EMA buy 15M:** copy their folders from `exp/ema5-snapback` (on GitHub) into their entries, then delete
-  the branch.
-- **EMA200 trendline F1:** push `exp/gold-trendline` from the home PC first, then the same.
+- **EMA200 trendline F1:** push `exp/gold-trendline` from the home PC, then move `research_gold_trendline_2026-11-09`
+  to `strategy_library/entries/ema200-trendline/research/` (§4.3) and delete the branch.
+- Done 18 Nov 2026:
+  - EMA5 silver, EMA5 gold and EMA buy 15M (from `exp/ema5-silver` and `exp/ema5-snapback`, both branches deleted);
+  - FVG after CHoCH (from `research_natgas_choch_2026-11-04` on main; the archive jobs and the Strategies-page links
+    were updated).

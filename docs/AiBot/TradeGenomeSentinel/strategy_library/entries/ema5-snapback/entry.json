@@ -10,10 +10,10 @@
  "timeframes": [
   "3M"
  ],
- "status": "tested",
+ "status": "live",
  "status_note": "0.3 (0.2 + at most 5 away candles): 407 trades at EMA move ≥ 3, stop 10 / target 10: 47.7 % wins, 54.7 % needed, −$228.88. 0.2: 578 trades, −$305.28 (trades did not match the pattern). 0.1: 41 trades, −$35.52. Development data only (89 trading days).",
  "created": "2026-10-30",
- "updated": "2026-11-17",
+ "updated": "2026-11-18",
  "idea": "Price touches the 3M EMA(5) twice, moves away for two or more candles, then a candle snaps back across the EMA and the next candle confirms by closing beyond it. Trade the snap-back in the direction of the return.",
  "docs": [
   "docs/AiBot/TradeGenomeSentinel/47_EMA5_SNAPBACK_SPEC.md",

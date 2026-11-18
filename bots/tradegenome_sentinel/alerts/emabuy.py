@@ -1,4 +1,4 @@
-"""EMA buy 15M live signals (50_EMA_BUY_15M.md, research_ema_buy_reverse_2026-11-01/REPORT.md §15.3–18) — gold 15M,
+"""EMA buy 15M live signals (50_EMA_BUY_15M.md, strategy_library/entries/ema-buy-15m/research/ema_buy_reverse_2026-11-01/REPORT.md §15.3–18) — gold 15M,
 buys only, read-only, no orders.
 
 The rule (version 1.0), each 15M candle against its own EMA(34):

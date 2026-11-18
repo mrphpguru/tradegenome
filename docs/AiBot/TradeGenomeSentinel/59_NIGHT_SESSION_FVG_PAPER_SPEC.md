@@ -19,6 +19,6 @@ Trading at this hour has its own risks not measured here: thin markets and fills
 
 ## 3 · The record
 
-`research_natgas_choch_2026-11-04/scripts/paper_night.py` runs from `archive/run_archive.cmd` after the 06:00 IST archive. It counts only CHoCH candles that close after 2026-11-06 00:00 UTC (05:30 IST), recomputes from there each run, and stops itself under 3 GB of free memory. It writes `results/paper_night.json` and `storage/bot-sentinel/natgas_paper/night.json`. Page: `results/paper_night.html`. `paper_night.py --check` reproduces the table above.
+`strategy_library/entries/ng-fvg-choch/research/natgas_choch_2026-11-04/scripts/paper_night.py` runs from `archive/run_archive.cmd` after the 06:00 IST archive. It counts only CHoCH candles that close after 2026-11-06 00:00 UTC (05:30 IST), recomputes from there each run, and stops itself under 3 GB of free memory. It writes `results/paper_night.json` and `storage/bot-sentinel/natgas_paper/night.json`. Page: `results/paper_night.html`. `paper_night.py --check` reproduces the table above.
 
 Each market is judged on its own after at least 30 closed trades, using net R and the win rate against the break-even rate. The two markets are then read together. If it holds, moving it to live messages is a separate owner decision.

@@ -13,7 +13,7 @@ The rule, sell (buy mirrored: below ↔ above, red ↔ green, high ↔ low), eac
      whose setup stop is not beyond the entry is void (not traded). Target: fixed points, or (target_mode "risk")
      target_r × the stop distance.
 
-Same logic as the backtest (research_ema5_2026-10-30/scripts/ema5_snapback_05.py), on the live recorder's settled 1M
+Same logic as the backtest (strategy_library/entries/ema5-snapback/research/gold_2026-10-30/scripts/ema5_snapback_05.py), on the live recorder's settled 1M
 candles (live/feed.py) built into 3M candles of three recorded minutes, spot-session candles only (data/sessions.py,
 as the backtest's session series). Pure functions; the alert loop (alerts/__main__.py) owns state and messages.
 """

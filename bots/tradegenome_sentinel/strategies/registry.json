@@ -47,7 +47,7 @@
    "engine": "ema5",
    "idea": "Price runs away from the EMA(5) without touching it, then snaps back: trade the return to the EMA once the next candle confirms.",
    "spec": "docs/AiBot/TradeGenomeSentinel/47_EMA5_SNAPBACK_SPEC.md §10.19",
-   "research": "branch exp/ema5-snapback · research_ema5_2026-10-30/REPORT_FLIP_2026-11-01.md §10–12",
+   "research": "strategy_library/entries/ema5-snapback/research/gold_2026-10-30/REPORT_FLIP_2026-11-01.md §10–12 (gold) · silver: strategy_library/entries/ema5-snapback/research/silver_2026-11-17",
    "rules": [
     {
      "step": "Chart",
@@ -106,7 +106,9 @@
     "xau": {
      "status": "live",
      "since": "2026-11-01",
-     "baseline": "baselines/ema5-snapback_0.6_xau.json"
+     "baseline": "baselines/ema5-snapback_0.6_xau.json",
+     "research": "strategy_library/entries/ema5-snapback/research/gold_2026-10-30",
+     "research_pages": [{"title": "Read me", "path": "README.md"}, {"title": "Flip, stop and target report", "path": "REPORT_FLIP_2026-11-01.md"}]
     },
     "xag": {
      "status": "live",
@@ -114,6 +116,7 @@
      "baseline": "baselines/ema5-snapback_0.6_xag.json",
      "backtest_to": "2026-11-03",
      "research": "strategy_library/entries/ema5-snapback/research/silver_2026-11-17",
+     "research_pages": [{"title": "Backtest", "path": "results/index.html"}, {"title": "Read me", "path": "README.md"}],
      "note": "Gold's point values ÷ 32.4 (silver's volatility ratio) on the 0.01 tick: gap 0.03 · cancel 0.01 · confirm 0.01 · stop buffer 0.03. Size 13 quantity, fee 0.0118 % a fill (doc 78).",
      "settings": {
       "sells": true,
@@ -189,7 +192,7 @@
    "engine": "emabuy",
    "idea": "The EMA5 sell turned upside down on a slower chart: price drops away below the EMA(34) without touching it, then snaps back; buy once the next candle confirms, skip setups whose stop is too wide for the day's candles, and let winners run on a trailing stop.",
    "spec": "docs/AiBot/TradeGenomeSentinel/50_EMA_BUY_15M.md",
-   "research": "branch exp/ema5-snapback · research_ema_buy_reverse_2026-11-01/REPORT.md §9–18",
+   "research": "strategy_library/entries/ema-buy-15m/research/ema_buy_reverse_2026-11-01/REPORT.md §9–18",
    "rules": [
     {
      "step": "Chart",
@@ -245,7 +248,9 @@
     "xau": {
      "status": "live",
      "since": "2026-11-02",
-     "baseline": "baselines/ema-buy-15m_1.0_xau.json"
+     "baseline": "baselines/ema-buy-15m_1.0_xau.json",
+     "research": "strategy_library/entries/ema-buy-15m/research/ema_buy_reverse_2026-11-01",
+     "research_pages": [{"title": "Report", "path": "REPORT.md"}, {"title": "Charts", "path": "results/chart_final_all.html"}]
     },
     "xag": {
      "status": "not tested"
@@ -348,7 +353,7 @@
    "engine": "ngfvg",
    "idea": "After a 15M change of character, wait for the first clean 3M fair value gap in the same direction and buy or sell the return to its middle, in the evening session only, for 1R.",
    "spec": "docs/AiBot/TradeGenomeSentinel/58_NATGAS_FVG_AFTER_CHOCH_PAPER_SPEC.md",
-   "research": "docs/AiBot/TradeGenomeSentinel/research_natgas_choch_2026-11-04",
+   "research": "strategy_library/entries/ng-fvg-choch/research/natgas_choch_2026-11-04",
    "rules": [
     {
      "step": "1 · Signal",
@@ -392,6 +397,8 @@
      "status": "live",
      "since": "2026-11-05",
      "baseline": "baselines/ng-fvg-choch_A_natgas.json",
+     "research": "strategy_library/entries/ng-fvg-choch/research/natgas_choch_2026-11-04",
+     "research_pages": [{"title": "Read me", "path": "README.md"}, {"title": "Backtest", "path": "results/backtest.html"}, {"title": "Paper record", "path": "results/paper_forward.html"}],
      "sessions": {
       "data_to": "2026-11-04",
       "signals": 425,
@@ -519,6 +526,8 @@
      "status": "live",
      "since": "2026-11-05",
      "baseline": "baselines/ng-fvg-choch_A_cl.json",
+     "research": "strategy_library/entries/ng-fvg-choch/research/natgas_choch_2026-11-04",
+     "research_pages": [{"title": "Read me", "path": "README.md"}, {"title": "Backtest", "path": "results/backtest.html"}],
      "sessions": {
       "data_to": "2026-11-04",
       "signals": 445,
