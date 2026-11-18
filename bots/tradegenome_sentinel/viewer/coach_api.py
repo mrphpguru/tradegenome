@@ -154,3 +154,42 @@ def get(m, live, portfolio_fn, instrument_rules) -> dict:
     with _LOCK:
         _CACHE[m.key] = (minute, out)
     return out
+
+
+# ---- Other markets (owner, 18 Nov): reviewing gold, a setup on crude still shows. Each viewer computes its own answer;
+# this asks the other viewers for theirs and keeps only the setups (open, ready, forming), one line each.
+SHOWN = ("open", "ready", "forming")
+_OTHERS: dict = {"at": 0.0, "data": None}
+
+
+def summary(key: str, label: str, port: int, a: dict) -> dict:
+    """One market's setups from its /api/coach answer, for the strip on the other markets' pages."""
+    cards = [{"name": c["setup"]["name"], "side": c["setup"]["side"], "stage": c["setup"]["stage"],
+              "state": c["verdict"]["state"], "title": c["verdict"]["title"], "reason": c["verdict"]["reason"]}
+             for c in a.get("cards") or [] if c["setup"]["stage"] in SHOWN]
+    return {"key": key, "label": label, "port": port, "cards": cards, "error": a.get("error")}
+
+
+def _fetch(port: int, timeout: float = 4.0) -> dict:
+    import urllib.request
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/coach", timeout=timeout) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except Exception as e:  # noqa: BLE001 - one viewer down never hides the others
+        return {"error": type(e).__name__}
+
+
+def others(own: str, fetch=_fetch, ttl: float = 20.0) -> dict:
+    """{"markets": [summary, ...]}: every other market with a live strategy, setups first (ready, open, forming)."""
+    if _OTHERS["data"] is not None and time.time() - _OTHERS["at"] < ttl and _OTHERS["data"]["own"] == own:
+        return _OTHERS["data"]
+    from concurrent.futures import ThreadPoolExecutor
+    keys = [k for k in cr.live_engines() if k != own and k in alerts_store.MARKETS]
+    with ThreadPoolExecutor(max_workers=len(keys) or 1) as ex:
+        answers = list(ex.map(lambda k: fetch(alerts_store.MARKETS[k].port), keys))
+    rank = {"ready": 0, "open": 1, "forming": 2}
+    rows = [summary(k, alerts_store.MARKETS[k].label, alerts_store.MARKETS[k].port, a) for k, a in zip(keys, answers)]
+    rows.sort(key=lambda r: min((rank[c["stage"]] for c in r["cards"]), default=9))
+    data = {"own": own, "markets": rows}
+    _OTHERS.update(at=time.time(), data=data)
+    return data

@@ -313,6 +313,7 @@ function render() {
   renderCandidates(cv);
   renderTrade();
   renderCoach();
+  renderOthers();
   renderDeck();
   renderJournal();
   scheduleSessions();
@@ -488,7 +489,28 @@ function renderDeck() {
   const news = left != null && left > 0 && left <= 7200 ? `<span class="nw" title="${esc(n.name)}">📅 ${esc(n.name.length > 18 ? n.name.slice(0, 17) + "…" : n.name)} ${Sessions.dur(left)}</span>` : "";
   // Trading view in Live: the coach's verdict replaces the level rows (they live in its FOCUS beat now, doc 82 §7)
   const cd = coachOn() && S.coach && !S.coach.error ? COACH.compact(S.coach, DP) : "";
-  el.innerHTML = pick || `${news ? `<div class="dk1">${news}</div>` : ""}${cd || `${row(up, "up")}${row(dn, "dn")}`}`;
+  const ot = othersOn() ? COACH.others(S.coachOthers, hostBase()) : "";
+  el.innerHTML = pick || `${ot}${news ? `<div class="dk1">${news}</div>` : ""}${cd || `${row(up, "up")}${row(dn, "dn")}`}`;
+}
+
+// ---- Other markets' setups (owner 18 Nov): in Live, in both views, a ready / forming / open setup on another market
+// shows as one line at the top of the deck and of the side panel, linked to that market's Trading view.
+S.coachOthers = null;
+function othersOn() { return COOK && S.mode === "live"; }
+function hostBase() { return `${location.protocol}//${location.hostname}`; }
+function loadOthers() {
+  if (!othersOn() || document.hidden) return;
+  fetch("/api/coach/others").then((r) => r.json()).then((d) => {
+    const was = JSON.stringify(S.coachOthers);
+    S.coachOthers = d;
+    if (JSON.stringify(d) !== was) { renderOthers(); renderDeck(); }
+  }).catch(() => {});
+}
+function renderOthers() {
+  const el = $("coachothers");
+  if (!el) return;
+  el.hidden = !othersOn();
+  el.innerHTML = othersOn() ? COACH.others(S.coachOthers, hostBase(), true) : "";
 }
 
 // ---- Decision coach (82_DECISION_COACH_C1_PLAN.md §7, coach.js): Trading view in Live only. /api/coach is computed once
@@ -2700,6 +2722,8 @@ function initLayout() {
   setInterval(loadPortfolio, 2000);
   setTimeout(loadCoach, 1500);  // after the first Live view
   setInterval(loadCoach, 20000);
+  setTimeout(loadOthers, 2500);
+  setInterval(loadOthers, 20000);
 }
 
 // The open position in one or two lines: CoinDCX's in Live mode, else the journal's at the clock.

@@ -95,6 +95,18 @@ const COACH = {
     return out;
   },
 
+  // Other markets (owner 18 Nov): a setup on another market shows on this page too, one tappable line each, linked to
+  // that market's Trading view. `host`: "http://name" of this page. `quiet`: also say when no other market has one.
+  STAGE: { ready: "ready", open: "in the trade", forming: "forming" },
+  others(d, host, quiet = false) {
+    const e = COACH.esc, rows = ((d && d.markets) || []).filter((m) => m.cards && m.cards.length);
+    if (!rows.length) return quiet ? '<div class="cnote">Other markets: no setup right now.</div>' : "";
+    return `<div class="cothers">${rows.map((m) => m.cards.map((c) =>
+      `<a class="cother ${e(c.state)}" href="${e(host)}:${e(m.port)}/?mode=live&view=trading" title="${e(c.title)}: ${e(c.reason)}">` +
+      `<b>${COACH.STATE[c.state] || ""} ${e(m.label)}</b> ${e(c.name)} ${c.side === "long" ? "▲" : "▼"} ${COACH.STAGE[c.stage] || e(c.stage)}` +
+      `${c.state === "STAND_ASIDE" ? " · stand aside" : ""} <span>›</span></a>`).join("")).join("")}</div>`;
+  },
+
   // in a trade the position card shows the open setup's plan steps
   openSteps(a) {
     const c = (a && a.cards || []).find((x) => x.setup.stage === "open");

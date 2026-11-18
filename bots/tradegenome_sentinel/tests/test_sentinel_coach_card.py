@@ -122,3 +122,31 @@ def test_the_page_and_the_server_carry_the_coach():
     assert '"/coach.js"' in server and '"/api/coach"' in server
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     assert "function loadCoach()" in app and "coachLines()" in app and "COACH.compact" in app
+
+
+# ---- other markets (owner 18 Nov): a setup on crude shows while gold is on screen
+
+def test_other_markets_summary_keeps_setups_ready_first(monkeypatch):
+    from bots.tradegenome_sentinel.viewer import coach_api
+    ready = answer([ema5_ready()])
+    forming = answer([ema5_ready(stage="forming", entry=None, target=None, ready_if="x")])
+    by_port = {8774: ready, 8772: forming, 8768: answer([])}
+    monkeypatch.setattr(coach_api, "_OTHERS", {"at": 0.0, "data": None})
+    monkeypatch.setattr(coach_api.cr, "live_engines", lambda: {"xau": ["ema5"], "xag": ["ema5"], "natgas": ["ngfvg"], "cl": ["ngfvg"]})
+    d = coach_api.others("xau", fetch=lambda port: by_port.get(port, {"error": "URLError"}))
+    assert [m["key"] for m in d["markets"]] == ["cl", "xag", "natgas"]
+    assert d["markets"][0]["cards"] == [{"name": "EMA5", "side": "short", "stage": "ready", "state": "READY",
+                                         "title": "READY: your rules are met", "reason": ready["cards"][0]["verdict"]["reason"]}]
+    assert d["markets"][2]["cards"] == []
+
+
+@need_node
+def test_the_other_markets_strip_links_to_their_trading_view():
+    d = {"markets": [{"key": "cl", "label": "CRUDE", "port": 8774, "cards": [{"name": "FVG after CHoCH", "side": "long", "stage": "ready",
+                                                                             "state": "READY", "title": "READY: your rules are met", "reason": "r"}]},
+                     {"key": "xag", "label": "SILVER", "port": 8772, "cards": []}]}
+    html = node('return COACH.others(A, "https://t40.example");', d)
+    assert 'href="https://t40.example:8774/?mode=live&view=trading"' in html and "CRUDE" in html and "▲ ready" in html
+    assert "SILVER" not in html
+    assert node('return COACH.others(A, "h");', {"markets": []}) == ""
+    assert "no setup right now" in node('return COACH.others(A, "h", true);', {"markets": []})

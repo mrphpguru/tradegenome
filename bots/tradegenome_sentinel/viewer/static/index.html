@@ -136,6 +136,10 @@
   .cplan { margin-top: 6px; font-size: 12.5px; } .cplan .cph small { color: var(--muted); } .cplan ol, .psteps { margin: 3px 0 0; padding-left: 18px; }
   .csize { margin-top: 6px; font-size: 12.5px; font-variant-numeric: tabular-nums; } .csize small { color: var(--muted); } .csize.stop { color: var(--red); } .csize .cw { color: var(--amber); font-size: 11.5px; }
   .cnote, .cempty { color: var(--muted); font-size: 11.5px; margin-top: 4px; } .cliq { font-size: 12.5px; font-variant-numeric: tabular-nums; } .cliq small { color: var(--muted); }
+  .cothers { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
+  .cother { display: flex; gap: 6px; align-items: baseline; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); text-decoration: none; font-size: 13px; }
+  .cother span { margin-left: auto; color: var(--muted); } .cother.READY { border-color: var(--green); } .cother.READY b { color: var(--green); }
+  .cother.STAND_ASIDE b { color: var(--red); } .cother.WAIT b { color: #7dd3fc; } .cother.OPEN b { color: var(--blue); }
   .cdeck { font-size: 13px; } .cdeck span, .cdeck small, .cdeck2 { color: var(--muted); font-size: 12px; } .cdeck.READY b { color: var(--green); } .cdeck.STAND_ASIDE b { color: var(--red); } .cdeck.WAIT b { color: #7dd3fc; }
   .tvlegend { font-size: 12px; line-height: 1.9; } .tvlegend .sw { display: inline-block; width: 14px; height: 9px; border-radius: 2px; vertical-align: middle; margin: 0 2px 0 6px; }
   #zonebg { z-index: 0; }
@@ -816,6 +820,7 @@
       <h2 class="hgear"><span title="What the chart shows in this view">On this chart</span>
         <span class="hint" tabindex="0" aria-label="What is on the chart">ⓘ<span class="hintpop" id="tvlegend"></span></span></h2>
       <div class="note" id="tvnote">Trading view: liquidity near price and your position. In Live, the decision coach shows here.</div>
+      <div id="coachothers" hidden></div>
       <div class="coach" id="coach" hidden></div>
     </div>
     <div class="panel" data-tab="now">
