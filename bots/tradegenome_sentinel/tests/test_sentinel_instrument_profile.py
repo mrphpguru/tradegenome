@@ -186,7 +186,6 @@ def test_every_market_is_wired_the_same(key):
     assert next(x for x in json.loads((pkg / "strategies/registry.json").read_text(encoding="utf-8"))["markets"] if x["key"] == key)["state"] == "connected"
     start = (pkg / "ops/start_sentinel.ps1").read_text(encoding="utf-8")
     assert f"'--port', '{m.port}'" in start  # viewer
-    assert f"stagea_forward.mjs http://127.0.0.1:{m.port}" in start  # Stage A tracker
     assert f"{m.port} = @{{ Name = " in start and f"Key = '{key}'" in start  # feed watch
     assert str(m.port) in (pkg / "ops/stop_sentinel.ps1").read_text(encoding="utf-8")
     assert p.forward_from or key == ip.DEFAULT  # the live recording's start

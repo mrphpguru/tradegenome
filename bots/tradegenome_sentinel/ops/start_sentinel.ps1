@@ -1,6 +1,6 @@
-# TradeGenome Sentinel supervisor: keeps the gold and natural gas viewers and their Stage A forward trackers running,
+# TradeGenome Sentinel supervisor: keeps the viewers and the Sentinel jobs running,
 # as ordinary Windows processes (not Claude Code background jobs, which Claude Code stops under memory pressure).
-# Every 30 s it starts whatever is not running; a tracker starts only once its viewer answers; and it checks both live
+# Every 30 s it starts whatever is not running; a job with Needs starts only once that viewer answers; and it checks the live
 # feeds (Check-Feeds: alert when one stalls during the session). Logs: storage/bot-sentinel/logs/. Read-only market
 # data, no orders. Stop everything with stop_sentinel.ps1.
 #
@@ -24,20 +24,7 @@ $jobs = @(
     # bitcoin and ether (68_CRYPTO_LIVE_RECORDING.md): 24/7 recording, wired as the four markets
     @{ Name = 'viewer-btc';     Port = 8776; Match = "'--port', '8776', '--instrument'"; Exe = $py;     Args = @('-I', '-c', ('"' + ($viewer -f "['lq-0.5', '--port', '8776', '--instrument', 'btc']") + '"')) },
     @{ Name = 'viewer-eth';     Port = 8778; Match = "'--port', '8778', '--instrument'"; Exe = $py;     Args = @('-I', '-c', ('"' + ($viewer -f "['lq-0.5', '--port', '8778', '--instrument', 'eth']") + '"')) },
-    @{ Name = 'tracker-xau';    Needs = 8766; Match = 'stagea_forward.mjs http://127.0.0.1:8766'; Exe = 'node';
-       Args = @('bots/tradegenome_sentinel/research/stagea_forward.mjs', 'http://127.0.0.1:8766', '60') },
-    # the trackers share one headless Chrome (default STAGEA_CDP_PORT 9341), one tab each
-    @{ Name = 'tracker-natgas'; Needs = 8768; Match = 'stagea_forward.mjs http://127.0.0.1:8768'; Exe = 'node';
-       Args = @('bots/tradegenome_sentinel/research/stagea_forward.mjs', 'http://127.0.0.1:8768', '60', 'storage/bot-sentinel/instruments/natgas/stagea_forward') }
-    @{ Name = 'tracker-xag'; Needs = 8772; Match = 'stagea_forward.mjs http://127.0.0.1:8772'; Exe = 'node';
-       Args = @('bots/tradegenome_sentinel/research/stagea_forward.mjs', 'http://127.0.0.1:8772', '60', 'storage/bot-sentinel/instruments/xag/stagea_forward') }
-    @{ Name = 'tracker-cl'; Needs = 8774; Match = 'stagea_forward.mjs http://127.0.0.1:8774'; Exe = 'node';
-       Args = @('bots/tradegenome_sentinel/research/stagea_forward.mjs', 'http://127.0.0.1:8774', '60', 'storage/bot-sentinel/instruments/cl/stagea_forward') }
-    @{ Name = 'tracker-btc'; Needs = 8776; Match = 'stagea_forward.mjs http://127.0.0.1:8776'; Exe = 'node';
-       Args = @('bots/tradegenome_sentinel/research/stagea_forward.mjs', 'http://127.0.0.1:8776', '60', 'storage/bot-sentinel/instruments/btc/stagea_forward') }
-    @{ Name = 'tracker-eth'; Needs = 8778; Match = 'stagea_forward.mjs http://127.0.0.1:8778'; Exe = 'node';
-       Args = @('bots/tradegenome_sentinel/research/stagea_forward.mjs', 'http://127.0.0.1:8778', '60', 'storage/bot-sentinel/instruments/eth/stagea_forward') }
-    # alerts (34_ALERTS.md): setups, price and zone alerts for both markets → Windows notification + Telegram
+    # alerts (34_ALERTS.md): strategy signals, price and zone alerts for every market → Windows notification + Telegram
     @{ Name = 'alerts'; Match = "run_module('bots.tradegenome_sentinel.alerts'"; Exe = $py;
        Args = @('-I', '-c', ('"' + "import sys, runpy; sys.path.insert(0, r'$repo'); sys.argv=['alerts']; runpy.run_module('bots.tradegenome_sentinel.alerts', run_name='__main__')" + '"')) }
     # decisions (60_TRADE_DECISIONS.md): Telegram buttons, reply notes and reviews; saves notes only, no orders
@@ -210,7 +197,7 @@ Log "supervisor up (pid $PID)"
 do {
     foreach ($job in $jobs) {
         if (Running $job) { continue }
-        if ($job.Needs -and -not (Answers $job.Needs)) { continue }  # a tracker waits for its viewer
+        if ($job.Needs -and -not (Answers $job.Needs)) { continue }  # a job with Needs waits for its viewer
         if ($job.NeedsDb -and -not (DbUp)) { continue }  # waiting here beats a crash and a new log every 35 s
         if ($liveJobs -contains $job.Name -and (OtherLive)) { continue }
         Start-Job1 $job

@@ -19,8 +19,7 @@ confirmation, all evaluated on closed candles at or before the candle's close:
           body >= BODY_RANGE of the range, close in the trade-side RECLAIM_CLOSE of the range.
       A doji or balanced candle passes neither.
 
-R1 (the zone is the Stage A entry zone), R2 (after confirmation), R5 (closes outside on the trade side) and R7 (zone
-still valid) come from ez-0.1 and the Stage A chain (setups/stage_a_chain.py). ATR = Wilder ATR_N of the zone's own
+R2 (after confirmation), R5 (closes outside on the trade side) and R7 (zone still valid) come from ez-0.1. ATR = Wilder ATR_N of the zone's own
 timeframe on the candles closed by the return candle's close (no ATR yet: height only). Verdict codes: VALID,
 NO_DEPARTURE, LATER_RETURN, REPEAT, SHALLOW, SHAPE.
 """

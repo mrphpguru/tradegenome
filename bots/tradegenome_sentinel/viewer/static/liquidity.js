@@ -1,4 +1,4 @@
-// Stage A liquidity-taken lqtaken-0.1 for the page, shared by app.js and the Node tests
+// Liquidity taken lqtaken-0.1 for the page, shared by app.js and the Node tests
 // (tests/test_sentinel_stage_a_liquidity.py, parity with setups/stage_a_liquidity.py). Display only: it reads the lq-0.5
 // facts the page already has and detects nothing. Long is supported when sell-side liquidity (below) of the selected
 // timeframes was taken / swept within the window; short when buy-side (above) was. Counted: liq.level and liq.pool of

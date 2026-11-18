@@ -23,10 +23,8 @@ from bots.tradegenome_sentinel.decisions import core as decisions  # noqa: E402
 
 POLL_SECONDS = 10
 WINDOW = timedelta(minutes=15)  # candles fetched per pass (covers a missed pass or two)
-SYSTEM = store.Market("system", "SENTINEL", "", 8766, 2, store.ROOT, ())
+SYSTEM = store.Market("system", "SENTINEL", "", 8766, 2)
 
-
-SETUP_ALERTS = False  # SBR removed from alerts (owner, 13 Nov 2026)
 
 def log(*a) -> None:
     try:  # a log file opened in the Windows code page cannot take ▲ / ↑: never let logging break an alert pass
@@ -34,23 +32,6 @@ def log(*a) -> None:
     except UnicodeEncodeError:
         line = " ".join(str(x) for x in (datetime.now(UTC).isoformat(timespec="seconds"), *a))
         print(line.encode("ascii", "backslashreplace").decode("ascii"), flush=True)
-
-
-def tracker_records(m: store.Market, since_day: str | None = None) -> list[dict]:
-    import json
-    out = []
-    if not m.tracker.exists():
-        return out
-    for p in sorted(m.tracker.glob("*.jsonl")):
-        if since_day and p.stem < since_day:
-            continue
-        for line in p.read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                try:
-                    out.append(json.loads(line))
-                except ValueError:
-                    continue
-    return out
 
 
 TF_MS = {"1M": 60_000, "3M": 180_000, "5M": 300_000, "15M": 900_000}
@@ -174,8 +155,7 @@ def pass_lots(m: store.Market, state: dict, s: dict, now: datetime, lv: dict | N
 
 
 def initial_state(m: store.Market) -> dict:
-    """First run: every setup already recorded counts as seen, so starting the loop never floods old setups."""
-    return {"setups_seen": [r["id"] for r in tracker_records(m) if r.get("id")], "alerts": {}}
+    return {"alerts": {}}
 
 
 def key_levels(m: store.Market) -> list[dict]:
@@ -557,21 +537,7 @@ def pass_market(m: store.Market, state: dict, now: datetime, get, root: Path = s
     levels = levels or key_levels
     d = store.load(m, root)
     s = d["settings"]
-    # SBR (formerly Stage A) setups: alerts off since 13 Nov 2026 (owner: removed from every view; research only, doc 74).
-    # Records are still marked seen, so turning SETUP_ALERTS back on never floods old setups.
-    seen = set(state.get("setups_seen") or [])
-    for rec in tracker_records(m, (now - timedelta(days=2)).strftime("%Y-%m-%d")):
-        sid = rec.get("id")
-        if not sid or sid in seen:
-            continue
-        seen.add(sid)
-        state["setups_seen"] = sorted(seen)  # before sending: a failure later in the pass never re-sends this one
-        if SETUP_ALERTS and rec.get("tf") in s["setup_tfs"] and engine.page_pass(rec):
-            close_ms = int(datetime.fromisoformat(rec["close_utc"].replace("Z", "+00:00")).timestamp() * 1000)
-            fire(m, "setup", f"TradeGenome · {m.label} {'BUY' if rec.get('side') == 'long' else 'SELL'} · {rec['tf']} setup", engine.setup_text(m.label, rec, m.dp),
-                 None, root, push=not engine.is_late(rec), settings=s, now=now, setup_id=sid,
-                 where=mark(m, close_ms - TF_MS.get(rec["tf"], 0), rec["tf"], [rec.get("entry"), rec.get("stop")]))
-    state["setups_seen"] = sorted(seen)[-5000:] if len(seen) > 5000 else sorted(seen)
+    state.pop("setups_seen", None)  # SBR / Stage A setup alerts were removed (owner, 18 Nov 2026)
     # the trader's open journal trades: checked around the clock (CoinDCX trades on weekends too)
     open_now = None
     if s["trades"]:

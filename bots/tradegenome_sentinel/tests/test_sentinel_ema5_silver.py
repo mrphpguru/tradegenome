@@ -65,7 +65,7 @@ def test_only_gold_and_silver_run_ema5_and_silver_runs_nothing_else(tmp_path):
     assert store.MARKETS["xag"].live_dir is not None and store.on_market(store.MARKETS["xag"]) == ("ema5",)
     assert store.on_market(store.MARKETS["xau"]) == ("ema5", "emabuy", "trend200")
     assert all(not store.on_market(store.MARKETS[k]) for k in ("natgas", "cl", "btc", "eth"))
-    m = replace(store.MARKETS["xag"], tracker=tmp_path / "tracker", live_dir=tmp_path / "live")
+    m = replace(store.MARKETS["xag"], live_dir=tmp_path / "live")
     s = store.load(m, tmp_path / "alerts")["settings"]
     assert s["ema5"] == ema5.defaults("xag") and "emabuy" not in s and "trend200" not in s
     v = store.view(m, tmp_path / "alerts")
@@ -80,7 +80,7 @@ def test_loop_silver_ready_and_result_in_silver_units(tmp_path, monkeypatch):
     monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"), buttons=None:
                         sent.append(text) or {c: "sent" for c in channels})
     monkeypatch.setattr(loop, "ema200_tag", lambda m, now, ms: None)
-    m = replace(store.MARKETS["xag"], tracker=tmp_path / "tracker", live_dir=tmp_path / "live")
+    m = replace(store.MARKETS["xag"], live_dir=tmp_path / "live")
     root = tmp_path / "alerts"
     s = store.load(m, root)["settings"]
     flat = [("47.00", "47.01", "46.99", "47.00")] * 12

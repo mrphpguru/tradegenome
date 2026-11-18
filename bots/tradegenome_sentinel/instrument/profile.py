@@ -55,7 +55,6 @@ class Storage:
     live_1m: str  # the live recorder's day files
     observer: str  # observer snapshots (facts, regime)
     research: str  # research runs
-    stagea_forward: str  # the Stage A forward tracker
 
 
 @dataclass(frozen=True)
@@ -133,7 +132,7 @@ def _gold() -> Profile:
         # gold keeps its existing (legacy) locations; nothing moves
         storage=Storage(native="storage/bot-sentinel/native", cache_1m="storage/bot-backtest/xau_usdt_1m.json",
                         live_1m="storage/bot-sentinel/live/1m", observer="storage/bot-sentinel/observer",
-                        research="storage/bot-sentinel/research", stagea_forward="storage/bot-sentinel/stagea_forward"),
+                        research="storage/bot-sentinel/research"),
     )
 
 
@@ -161,7 +160,7 @@ def _natgas() -> Profile:
                          sr_stop_buffer_floor=Decimal("0.001"), sr_poi_tolerance_floor=Decimal("0.001"),
                          parity_material=Decimal("0.001")),
         storage=Storage(native=f"{root}/native", cache_1m=f"{root}/cache/natgas_usdt_1m.json", live_1m=f"{root}/live/1m",
-                        observer=f"{root}/observer", research=f"{root}/research", stagea_forward=f"{root}/stagea_forward"),
+                        observer=f"{root}/observer", research=f"{root}/research"),
         notes=(
             "Tick 0.001 at a price near 3: median ATR(5M) is ~3.5 ticks, so the one-tick minimum dominates the scaled "
             "values (gold's 0.5-point stop buffer scales to 0.0005, below one tick).",
@@ -204,7 +203,7 @@ def _silver() -> Profile:
                          sr_stop_buffer_floor=Decimal("0.01"), sr_poi_tolerance_floor=Decimal("0.01"),
                          parity_material=Decimal("0.01")),
         storage=Storage(native=f"{root}/native", cache_1m=f"{root}/cache/xag_usdt_1m.json", live_1m=f"{root}/live/1m",
-                        observer=f"{root}/observer", research=f"{root}/research", stagea_forward=f"{root}/stagea_forward"),
+                        observer=f"{root}/observer", research=f"{root}/research"),
         notes=(
             "Measured 2026-10-30 (CoinDCX public candles, 1 Apr - 20 Oct): median price 66.0, ATR(5M) 0.101 (~10 ticks), "
             "ATR(15M) 0.189; volatility ratio XAU/XAG 32.4 (5M), 33.1 (15M). 58,177 5M bars, as gold: printed continuously.",
@@ -245,7 +244,7 @@ def _crude() -> Profile:
                          sr_stop_buffer_floor=Decimal("0.01"), sr_poi_tolerance_floor=Decimal("0.01"),
                          parity_material=Decimal("0.01")),
         storage=Storage(native=f"{root}/native", cache_1m=f"{root}/cache/cl_usdt_1m.json", live_1m=f"{root}/live/1m",
-                        observer=f"{root}/observer", research=f"{root}/research", stagea_forward=f"{root}/stagea_forward"),
+                        observer=f"{root}/observer", research=f"{root}/research"),
         notes=(
             "WTI, not Brent: CoinDCX also lists B-BZ_USDT; B-CL_USDT is the owner's 'crude oil' until they say otherwise.",
             "Measured 2026-11-02 (CoinDCX public candles, 1 Apr - 10 Oct, the end of gold's cache): median price 90.2, "
@@ -290,12 +289,12 @@ def _crypto(key: str, pair: str, name: str, tick: Decimal, scale: Decimal, measu
                          primary_slippage=u("0.10"), zsu_slippage=u("0.25"), zsu_buffer_min=u("0.20"),
                          sr_stop_buffer_floor=u("0.20"), sr_poi_tolerance_floor=u("0.20"), parity_material=u("0.10")),
         storage=Storage(native=f"{root}/native", cache_1m=f"{root}/cache/{key}_usdt_1m.json", live_1m=f"{root}/live/1m",
-                        observer=f"{root}/observer", research=f"{root}/research", stagea_forward=f"{root}/stagea_forward"),
+                        observer=f"{root}/observer", research=f"{root}/research"),
         notes=(
             measured,
             "Fee is CoinDCX's listed taker fee 0.059% per fill (maker 0.0236%; instrument API 2026-11-10); not yet "
             "confirmed by the owner.",
-            "Chart only: no Stage A tracker, alerts or strategy yet. Session bars follow the metals' calendar (weekends "
+            "Chart only: no alerts or strategy yet. Session bars follow the metals' calendar (weekends "
             "and the daily break are closed windows) although the coin trades 24/7; every minute is still recorded.",
         ),
         forward_from=datetime(2026, 11, 10, 17, 53, tzinfo=UTC),  # the live recording's start (10 Nov 2026)

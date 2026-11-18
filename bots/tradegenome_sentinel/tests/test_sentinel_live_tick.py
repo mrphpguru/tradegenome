@@ -107,8 +107,6 @@ def test_the_feed_stays_and_the_price_is_wired_for_display_only():
     poll = re.search(r"async function tickPoll\(\).*?\n}\n", app, re.S).group(0)
     assert "S.day" not in poll and "LiveTick.add" in poll
     assert "S.day" not in JS.read_text(encoding="utf-8").replace("nothing here writes to S.day", "")
-    # the trackers read the page without it
-    assert (ROOT / "research/stagea_forward.mjs").read_text(encoding="utf-8").count("?mode=live&ticks=0") == 2
 
 
 # ---- the stream on the server (live/ticks.py) --------------------------------------------------------------------

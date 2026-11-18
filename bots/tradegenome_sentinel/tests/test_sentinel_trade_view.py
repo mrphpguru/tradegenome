@@ -1,9 +1,9 @@
 """Trader decision view tv-0.1 (viewer/static/tradeview.js; app.js wiring; 32_TRADER_DECISION_VIEW.md).
 
 The page module in Node: stored view (Trading by default), ATR and the near-price filter, a zone's drawn life (FVG box
-from candle 1, OB from its candle, ended at the first terminal event), the Stage A entry-zone probe, the next-liquidity
-target, the decision (ENTER / WAIT / NONE), marker merging and hover hits. The wiring: the page serves and loads the
-module, Trading view hides the analysis panels and shows setups only, and everything stays display only.
+from candle 1, OB from its candle, ended at the first terminal event), the next-liquidity target, marker merging and
+hover hits. The wiring: the page serves and loads the module, Trading view hides the analysis panels, SBR (Stage A) is
+gone (owner, 18 Nov 2026), and everything stays display only.
 """
 from __future__ import annotations
 
@@ -50,27 +50,14 @@ def test_zone_life_starts_at_the_candle_that_made_it_and_ends_at_the_first_termi
 
 
 @need_node
-def test_probe_target_and_label():
+def test_target_and_label():
     got = node('''const z = { side: "bull", top: "100.5", bottom: "99.5", tf: "3M", kind: "fvg", formed_ms: 0 };
       const levels = [{ price: "103", side: "buy_side", label: "1H level" }, { price: "101.2", side: "buy_side", label: "1H EQ" },
         { price: "99", side: "buy_side", label: "below" }, { price: "98", side: "sell_side", label: "1H level" }, { price: "96", side: "sell_side", label: "PDL" }];
-      return [TV.probe(z, 5000), TV.target("long", "100.6", levels), TV.target("short", "100", levels), TV.target("long", "200", levels),
-              TV.zoneLabel(z, 2, () => "23:30"), TV.isEntryZone({ steps: [1, 2, 3, 4].map(() => ({ pass: true })).concat([{ pass: false }]) }),
-              TV.isEntryZone({ steps: [{ pass: true }, { pass: false }, { pass: true }, { pass: true }] })];''')
-    assert got[0] == [5000, 5000, "long", "100.5", "99.5", "0", 1, None]
-    assert got[1]["label"] == "1H EQ" and got[2]["price"] == "98" and got[3] is None
-    assert got[4] == "3M FVG ▲ 99.50–100.50 · 23:30" and got[5] is True and got[6] is False
-
-
-@need_node
-def test_the_decision_is_enter_on_a_fresh_setup_else_wait_at_entry_zones_else_nothing():
-    got = node('''const setup = { it: { entry: [0, 0, "long"] } }, z = { tf: "3M", kind: "fvg", side: "bull" };
-      return [TV.decision({ setup, fresh: true, zones: [], why: null, tf: "3M" }),
-              TV.decision({ setup, fresh: false, zones: [{ ...z }], why: null, tf: "3M" }),
-              TV.decision({ setup: null, fresh: false, zones: [], why: { step: "zone_side", reason: "sides differ" }, tf: "3M" })];''')
-    assert got[0]["state"] == "ENTER" and got[0]["title"] == "▲ LONG setup on the last closed 3M candle"
-    assert got[1]["state"] == "WAIT" and "3M FVG ▲" in got[1]["note"] and "valid rejection" in got[1]["note"]
-    assert got[2] == {"state": "NONE", "title": "Nothing to do", "note": "No Stage A entry zone: zone side — sides differ"}
+      return [TV.target("long", "100.6", levels), TV.target("short", "100", levels), TV.target("long", "200", levels),
+              TV.zoneLabel(z, 2, () => "23:30"), [typeof TV.probe, typeof TV.isEntryZone, typeof TV.decision]];''')
+    assert got[0]["label"] == "1H EQ" and got[1]["price"] == "98" and got[2] is None
+    assert got[3] == "3M FVG ▲ 99.50–100.50 · 23:30" and got[4] == ["undefined", "undefined", "undefined"]  # SBR helpers removed
 
 
 @need_node
@@ -87,26 +74,32 @@ def test_markers_on_one_candle_merge_into_one_chip_and_hover_hits():
 def test_the_page_serves_and_wires_the_trading_view():
     html, app, srv = (p.read_text(encoding="utf-8") for p in (INDEX, APP_JS, SERVER))
     assert '"/tradeview.js"' in srv and html.index('src="/tradeview.js"') < html.index('src="/app.js"')
-    assert 'id="viewsw"' in html and 'data-view="trading"' in html and 'id="tvtip"' in html and 'id="tvout"' in html
-    assert html.index('id="tvpanel"') < html.index('id="liqpanel"')  # the decision comes first in the side panel
+    assert 'id="viewsw"' in html and 'data-view="trading"' in html and 'id="tvtip"' in html
+    assert html.index('id="tvpanel"') < html.index('id="liqpanel"')  # "On this chart" comes first in the side panel
+    # SBR (Stage A) removed from the page (owner, 18 Nov 2026)
+    for gone in ('id="tvout"', 'id="chainpanel"', 'src="/chain.js"', "Stage A"):
+        assert gone not in html, gone
+    for gone in ("SBR", "Stage A", "Chain.", "tvState", "tvMarkers", "TV.decision", "setup_tfs"):
+        assert gone not in app, gone
+    assert '"/chain.js"' not in srv
     # Analysis-only panels are hidden in Trading view
-    for h in ("Facts near price", "Fact inspector", "P6 Trade Review", "Opportunity candidates", "Your review of this day",
+    for h in ("Facts near price", "Fact inspector", "Opportunity candidates", "Your review of this day",
               "Execution refinement"):
         i = html.index(h)
         assert "an-only" in html[html.rindex('<div class="panel', 0, i):i], h
     assert "body.trading .an-only { display: none !important; }" in html
     # every page opens in Analysis view (?view=trading opens Trading); the switch is not remembered
     assert 'S.view = TVOK ? TV.view(new URLSearchParams(location.search).get("view"))' in app and "VIEW_KEY" not in app
-    # Trading view: no zone lines, setups only, the structure break that made each entry zone; Analysis keeps the rest
-    assert "if (!trading) marks.push(...execMarkers(barAt));" in app and "if (trading) marks.push(...tvMarkers(barAt));" in app
-    assert 'text: side === "long" ? "SBR ▲" : "SBR ▼"' in app and 'text: valid ? "✓ Rejection" : `R${n}`' in app
+    # Analysis view keeps the structure markers and the rejection marks (worded by EZ.qualityReason)
+    assert "if (!trading) marks.push(...execMarkers(barAt));" in app
+    assert 'text: valid ? "✓ Rejection" : `R${n}`' in app and "EZ.qualityReason(q)" in app
     assert "createPriceLine({ price: +f.attributes.top" not in app  # zones are boxes now, never two bare lines
     assert "TV.mergeMarkers(marks)" in app and app.count("candles.setMarkers(") == 1
 
 
 def test_the_trading_view_block_is_display_only():
     app = APP_JS.read_text(encoding="utf-8")
-    block = app[app.index("// ---- Trader decision view (tradeview.js"):app.index("// ---- The trader's journal trades")]
+    block = app[app.index("// ---- Trading / Analysis view (tradeview.js"):app.index("// ---- The trader's journal trades")]
     for forbidden in ("fetch(", "setAsOf", "S.asOf =", ".setData(", "S.day =", "S.bias =", "S.liq =", "XMLHttpRequest"):
         assert forbidden not in block, forbidden
 

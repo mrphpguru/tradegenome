@@ -95,7 +95,7 @@ def test_loop_heads_up_ready_result_each_once(tmp_path, monkeypatch):
     sent = []
     monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"), buttons=None:
                         sent.append(text) or {c: "sent" for c in channels})
-    m = replace(store.MARKETS["xau"], tracker=tmp_path / "tracker", live_dir=tmp_path / "live")
+    m = replace(store.MARKETS["xau"], live_dir=tmp_path / "live")
     root = tmp_path / "alerts"
     s = store.load(m, root)["settings"]
     flat = [("100", "100.2", "99.8", "100")] * 12
@@ -126,7 +126,7 @@ def test_late_setup_is_recorded_not_pushed_and_off_stops_signals(tmp_path, monke
     sent = []
     monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"), buttons=None:
                         sent.append(text) or {c: "sent" for c in channels})
-    m = replace(store.MARKETS["xau"], tracker=tmp_path / "tracker", live_dir=tmp_path / "live")
+    m = replace(store.MARKETS["xau"], live_dir=tmp_path / "live")
     root = tmp_path / "alerts"
     s = store.load(m, root)["settings"]
     rows = [("100", "100.2", "99.8", "100")] * 12 + [("100.6", "101.5", "100.6", "101")]
@@ -255,7 +255,7 @@ def near_case(tmp_path, monkeypatch, patch=None):
     sent = []
     monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"), buttons=None:
                         sent.append(text) or {c: "sent" for c in channels})
-    m = replace(store.MARKETS["xau"], tracker=tmp_path / "tracker", live_dir=tmp_path / "live")
+    m = replace(store.MARKETS["xau"], live_dir=tmp_path / "live")
     root = tmp_path / "alerts"
     s = store.set_settings(m, {"ema5": {"min_gap": "1", "buys": False, "stop_mode": "setup", "target_mode": "risk", **(patch or {})}}, root)
     return sent, m, root, s
@@ -363,7 +363,7 @@ def test_loop_records_the_ema200_tag_on_the_setup_trade_and_result(tmp_path, mon
                         sent.append(text) or {c: "sent" for c in channels})
     fake = {"side": "below", "close": 98.0, "ema200": 99.5, "dist_atr": -1.2, "bar_ms": MS}
     monkeypatch.setattr(loop, "ema200_tag", lambda m, now, ms: fake)
-    m = replace(store.MARKETS["xau"], tracker=tmp_path / "tracker", live_dir=tmp_path / "live")
+    m = replace(store.MARKETS["xau"], live_dir=tmp_path / "live")
     root = tmp_path / "alerts"
     s = store.load(m, root)["settings"]
     rows = [("100", "100.2", "99.8", "100")] * 12 + [("100.6", "101.5", "100.6", "101")]

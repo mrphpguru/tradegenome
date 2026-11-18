@@ -66,15 +66,6 @@ def test_zone_alert_waits_until_price_has_left_a_zone_it_was_created_in():
     assert fired and "NATGAS entered 15M OB 3.150–3.162" in engine.zone_text("NATGAS", inside, fired, 3)
 
 
-def rec(i, tf="15M", passes=True, late=False):
-    close = T0 + timedelta(minutes=15 * i)
-    seen = close + timedelta(minutes=20 if late else 1)
-    return {"id": f"{tf}|z{i}|{i}", "tf": tf, "side": "long", "entry": "3.163", "stop": "3.148",
-            "close_utc": close.isoformat().replace("+00:00", "Z"), "first_seen_utc": seen.isoformat().replace("+00:00", "Z"),
-            "zone": {"kind": "ob", "top": "3.162", "bottom": "3.150"}, "versions": {"chain": "stagea-0.2"},
-            "passes": {"stagea-0.2": passes, "stagea-0.1": True}}
-
-
 @pytest.fixture
 def market(tmp_path, monkeypatch):
     sent = []
@@ -83,35 +74,12 @@ def market(tmp_path, monkeypatch):
     monkeypatch.setattr(loop, "open_trades", lambda *a: [])  # never the real journal
     monkeypatch.setattr(loop, "key_levels", lambda *a: [])  # never the real viewer
     monkeypatch.setattr(loop, "lot_view", lambda *a: None)  # never the real account-sync file
-    m = replace(store.MARKETS["natgas"], tracker=tmp_path / "tracker")
-    m.tracker.mkdir()
-    return m, tmp_path / "alerts", sent
-
-
-def write_tracker(m, recs):
-    with open(m.tracker / f"{T0:%Y-%m-%d}.jsonl", "a", encoding="utf-8") as f:
-        for r in recs:
-            f.write(json.dumps(r) + "\n")
+    return store.MARKETS["natgas"], tmp_path / "alerts", sent
 
 
 class NoFetch:
     def __call__(self, *a):
         raise AssertionError("no price fetch expected")
-
-
-def test_setup_alerts_new_page_rule_passes_on_switched_on_timeframes_only(market, monkeypatch):
-    monkeypatch.setattr(loop, "SETUP_ALERTS", True)  # SBR alerts are off since 13 Nov 2026; these test the alert plumbing
-    m, root, sent = market
-    write_tracker(m, [rec(0)])
-    st = loop.initial_state(m)  # the existing record is not alerted when the loop starts
-    write_tracker(m, [rec(1), rec(2, tf="5M"), rec(3, passes=False), rec(4, late=True)])
-    st = loop.pass_market(m, st, T0 + timedelta(hours=2), NoFetch(), root)
-    assert sent == [engine.setup_text("NATGAS", rec(1), 3)]
-    assert sent[0].startswith("🧪 SBR (experiment, untested)\n🟢 BUY NATGAS: 15M setup\nEntry 3.163\nSL 3.148\nTarget not set by this rule\nValid rejection at OB 3.150–3.162")
-    kinds = [(r["kind"], r["notified"]) for r in store.fired(m, root)]
-    assert kinds == [("setup", {"toast": "shown", "telegram": "off"}), ("setup", {"skipped": "late"})]  # late: recorded only
-    loop.pass_market(m, st, T0 + timedelta(hours=2), NoFetch(), root)
-    assert len(sent) == 1  # nothing twice
 
 
 def test_price_alert_through_the_loop_and_the_one_writer_split(market):
@@ -125,7 +93,7 @@ def test_price_alert_through_the_loop_and_the_one_writer_split(market):
     d["alerts"] = [a_created]
     store._write(store.folder(m, root) / "alerts.json", d)
     before = (store.folder(m, root) / "alerts.json").read_text()
-    st = loop.pass_market(m, {"setups_seen": [], "alerts": {}}, T0 + timedelta(minutes=3), fetch, root)
+    st = loop.pass_market(m, {"alerts": {}}, T0 + timedelta(minutes=3), fetch, root)
     assert sent == ["NATGAS reached 3.200 ↑ (high 3.205) · 15:31 IST"]
     assert (store.folder(m, root) / "alerts.json").read_text() == before  # the loop never writes the page's file
     v = store.view(m, root)
@@ -138,12 +106,10 @@ def test_off_session_price_alerts_wait_and_settings_are_validated(market):
     m, root, sent = market
     store.add(m, {"kind": "price", "level": "3.2"}, "3.1", root)
     saturday = datetime(2026, 10, 24, 12, 0, tzinfo=UTC)
-    loop.pass_market(m, {"setups_seen": [], "alerts": {}}, saturday, NoFetch(), root)  # session only: no fetch
-    s = store.set_settings(m, {"setup_tfs": ["15M", "4H", "5M"], "sound": False}, root)
-    assert s == store.default_settings(m) | {"setup_tfs": ["5M", "15M"], "sound": False}
+    loop.pass_market(m, {"alerts": {}}, saturday, NoFetch(), root)  # session only: no fetch
+    s = store.set_settings(m, {"setup_tfs": ["15M"], "sound": False}, root)
+    assert s == store.default_settings(m) | {"sound": False} and "setup_tfs" not in s  # SBR setup alerts removed (18 Nov 2026)
     assert store.default_settings(m)["near"] == "0.005" and store.default_settings(store.MARKETS["xau"])["near"] == "1.00"
-    assert store.load(store.MARKETS["xau"], root)["settings"]["setup_tfs"] == ["5M"]  # owner defaults: gold 5M
-    assert store.load(m, tmpdir_root := root / "fresh")["settings"]["setup_tfs"] == ["15M"] and tmpdir_root
     with pytest.raises(ValueError):
         store.add(m, {"kind": "price", "level": "abc"}, "3.1", root)
     with pytest.raises(ValueError):
@@ -152,7 +118,7 @@ def test_off_session_price_alerts_wait_and_settings_are_validated(market):
 
 
 def test_messages_state_facts_not_instructions():
-    texts = [engine.setup_text("GOLD", rec(1), 2), engine.price_text("GOLD", price_alert("101", "above"), c(0, "101.2", "100", "101"), 2)]
+    texts = [engine.price_text("GOLD", price_alert("101", "above"), c(0, "101.2", "100", "101"), 2)]
     for t in texts:
         assert not any(w in t.lower() for w in ("buy now", "sell now", "enter now", "you should", "take the trade"))
 
@@ -220,7 +186,7 @@ def test_open_trades_through_the_loop_around_the_clock(market):
     sat_ms = int(saturday.timestamp() * 1000)
     payload = {"data": [{"time": sat_ms - 120_000, "open": 3.15, "high": 3.15, "low": 3.143, "close": 3.146, "volume": 1}]}
     fetch = lambda *x: type("F", (), {"payload": payload, "error": None})()  # noqa: E731
-    st = loop.pass_market(m, {"setups_seen": [], "alerts": {}}, saturday, fetch, root, trades=lambda *a: [t])
+    st = loop.pass_market(m, {"alerts": {}}, saturday, fetch, root, trades=lambda *a: [t])
     assert sent == ["🟢 LONG NATGAS #74: near your SL\nPrice 3.143 is 0.003 from SL 3.140\nOpen P&L −1.70 USDT\n17:28 IST"]
     assert st["trades_watch"] == [{"id": 74, "side": "long", "qty": "100", "entry": "3.160", "stop": "3.140",
                                    "target": "3.200", "currency": "USDT", "last": "3.146", "open_pnl": "−1.40",
@@ -249,7 +215,7 @@ def test_a_lot_alerts_on_its_current_stop_order_and_account_checks_fire_once_whi
     leftover = {"key": "leftover|s1", "level": "danger", "text": "Lot A is closed, but its stop order (sell 100 @ 3.55) is still open on CoinDCX."}
     lv = {"pair": m.pair, "lots": [{"key": "dcx:B-NATGAS_USDT:b", "sl": {"level": "3.140"}, "tp": None, "manual": None}],
           "warnings": [leftover, {"key": "unlinked|x", "level": "info", "text": "matches no lot"}]}
-    st = loop.pass_market(m, {"setups_seen": [], "alerts": {}}, saturday, fetch, root, trades=lambda *a: [t], lots_view=lambda *a: lv)
+    st = loop.pass_market(m, {"alerts": {}}, saturday, fetch, root, trades=lambda *a: [t], lots_view=lambda *a: lv)
     # the journal recorded 3.100 at entry; the lot's stop order is now at 3.140, and that is what is watched
     assert sent[0].startswith("🟢 LONG NATGAS #74: near your SL\nPrice 3.143 is 0.003 from SL 3.140")
     assert sent[1] == "NATGAS · Lot A is closed, but its stop order (sell 100 @ 3.55) is still open on CoinDCX."
@@ -270,27 +236,39 @@ def test_edit_pause_and_the_paused_alert_waits(market):
     assert moved["id"] != a["id"] and moved["direction"] == "below" and moved["note"] == "round number" and moved["repeat"]
     assert [x["id"] for x in store.load(m, root)["alerts"]] == [moved["id"]]  # replaced in place
     store.edit(m, {"id": moved["id"], "paused": True}, "3.150", root)
-    loop.pass_market(m, {"setups_seen": [], "alerts": {}}, T0 + timedelta(minutes=3), NoFetch(), root)  # paused: no fetch
+    loop.pass_market(m, {"alerts": {}}, T0 + timedelta(minutes=3), NoFetch(), root)  # paused: no fetch
     assert store.view(m, root)["alerts"][0]["paused"] and sent == []
     with pytest.raises(LookupError):
         store.edit(m, {"id": "nope"}, "3.150", root)
 
 
-def test_pause_all_and_channel_switches_record_but_do_not_push(market, monkeypatch):
-    monkeypatch.setattr(loop, "SETUP_ALERTS", True)  # SBR alerts are off since 13 Nov 2026; these test the alert plumbing
+def add_price(m, root, level):
+    """A price alert created at T0, before the candles the test feeds (an alert never fires on a candle before it)."""
+    a = store.add(m, {"kind": "price", "level": level}, "3.150", root)
+    d = store.load(m, root)
+    d["alerts"] = [x | {"created_utc": T0.isoformat()} if x["id"] == a["id"] else x for x in d["alerts"]]
+    store._write(store.folder(m, root) / "alerts.json", d)
+    return a
+
+
+def price_fetch(minute, high):
+    payload = {"data": [{"time": MS + minute * 60_000, "open": 3.19, "high": high, "low": 3.19, "close": 3.19, "volume": 1}]}
+    return lambda *x: type("F", (), {"payload": payload, "error": None})()
+
+
+def test_pause_all_and_channel_switches_record_but_do_not_push(market):
     m, root, sent = market
+    for lv in ("3.200", "3.210", "3.220"):
+        add_price(m, root, lv)
     store.set_settings(m, {"snooze_minutes": 30}, root, now=T0)
     assert store.load(m, root)["settings"]["snooze_until"] == (T0 + timedelta(minutes=30)).isoformat()
-    write_tracker(m, [rec(1)])
-    st = loop.pass_market(m, {"setups_seen": [], "alerts": {}}, T0 + timedelta(minutes=16), NoFetch(), root)
+    st = loop.pass_market(m, {"alerts": {}}, T0 + timedelta(minutes=3), price_fetch(1, 3.205), root)
     assert sent == [] and store.fired(m, root)[-1]["notified"] == {"skipped": "paused"}
     store.set_settings(m, {"snooze_minutes": 0, "telegram": False}, root)
-    write_tracker(m, [rec(2)])
-    loop.pass_market(m, st, T0 + timedelta(minutes=31), NoFetch(), root)
+    st = loop.pass_market(m, st, T0 + timedelta(minutes=6), price_fetch(4, 3.215), root)
     assert len(sent) == 1 and store.fired(m, root)[-1]["notified"] == {"toast": "shown"}  # Telegram switched off
     store.set_settings(m, {"toast": False}, root)
-    write_tracker(m, [rec(3)])
-    loop.pass_market(m, st, T0 + timedelta(minutes=46), NoFetch(), root)
+    loop.pass_market(m, st, T0 + timedelta(minutes=9), price_fetch(7, 3.225), root)
     assert store.fired(m, root)[-1]["notified"] == {"skipped": "channels off"}
     with pytest.raises(ValueError):
         store.set_settings(m, {"snooze_minutes": 45}, root)
@@ -322,14 +300,13 @@ def test_the_page_wires_alert_management():
         assert path in server and path in app
 
 
-def test_fired_alerts_carry_the_mark_and_the_link_opens_live_not_a_day_rebuild(market, monkeypatch):
-    monkeypatch.setattr(loop, "SETUP_ALERTS", True)  # SBR alerts are off since 13 Nov 2026; these test the alert plumbing
+def test_fired_alerts_carry_the_mark_and_the_link_opens_live_not_a_day_rebuild(market):
     m, root, sent = market
-    write_tracker(m, [rec(1)])
-    loop.pass_market(m, {"setups_seen": [], "alerts": {}}, T0 + timedelta(minutes=16), NoFetch(), root)
+    add_price(m, root, "3.200")
+    loop.pass_market(m, {"alerts": {}}, T0 + timedelta(minutes=3), price_fetch(1, 3.205), root)
     r = store.fired(m, root)[-1]
-    assert r["at_ms"] == MS and r["tf"] == "15M" and r["levels"] == ["3.163", "3.148"]  # the setup candle opened at T0
-    assert r["url"] == "http://127.0.0.1:8768/?mode=live&show=2026-10-26T10:00:00Z&tf=15M&levels=3.163,3.148"
+    assert r["at_ms"] == MS + 60_000 and r["tf"] is None and r["levels"] == ["3.200"]  # the candle that reached it
+    assert r["url"] == "http://127.0.0.1:8768/?mode=live&show=2026-10-26T10:01:00Z&levels=3.200"
     assert "date=" not in r["url"]
 
 
@@ -355,7 +332,7 @@ def test_one_alert_before_the_level_is_reached_never_after(market):
     lv = engine.key_levels([fact("pdh", "liq.pdh", "1D", "buy_side", "3.200")], MS)
     pay = lambda *rows: (lambda *x: type("F", (), {"payload": {"data": [  # noqa: E731
         {"time": MS + i * 60_000, "open": 3.1, "high": h, "low": 3.1, "close": 3.15, "volume": 1} for i, h in rows]}, "error": None})())
-    st = {"setups_seen": [], "alerts": {}}
+    st = {"alerts": {}}
     st = loop.pass_market(m, st, T0 + timedelta(minutes=2), pay((1, 3.185)), root, levels=lambda *a: lv)
     assert sent == []  # 0.015 away: not near yet (natural gas near = 0.010)
     st = loop.pass_market(m, st, T0 + timedelta(minutes=3), pay((1, 3.185), (2, 3.193)), root, levels=lambda *a: lv)
@@ -416,8 +393,3 @@ def test_a_state_save_waits_for_a_reader_to_let_go(tmp_path, monkeypatch):
     monkeypatch.setattr(store.time, "sleep", lambda s: None)
     store._write(tmp_path / "state.json", {"a": 1})
     assert len(tries) == 3 and store._read(tmp_path / "state.json", None) == {"a": 1}
-
-
-def test_sbr_setup_alerts_are_off_by_default():
-    """Owner, 13 Nov 2026: SBR (formerly Stage A) removed from every view and from alerts (doc 74)."""
-    assert loop.SETUP_ALERTS is False

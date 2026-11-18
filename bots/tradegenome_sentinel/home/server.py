@@ -35,7 +35,7 @@ SPARK_MINUTES = 180
 
 
 def live_folder(m) -> Path:
-    return m.live_dir if m.live_dir else m.tracker.parent / "live" / "1m"
+    return m.live_dir if m.live_dir else STORAGE / "instruments" / m.key / "live" / "1m"
 
 
 def _tail_rows(path: Path, count: int) -> list[dict]:

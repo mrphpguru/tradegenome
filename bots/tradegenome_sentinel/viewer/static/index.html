@@ -266,7 +266,7 @@
   .szout table { width: 100%; font-size: 13px; border-collapse: collapse; } .szout td { padding: 4px 2px; } .szout td.r { text-align: right; }
   .msinfo { font-size: 12px; color: var(--muted); padding: 8px 6px; border-top: 1px solid var(--line); white-space: pre-wrap; }
   .mtfrow .age { display: inline; margin-left: 6px; color: var(--muted); font-size: 11px; }
-  /* Stage A bias (bias.js) */
+  /* bias (bias.js) */
   .biasctl { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 12px; margin-bottom: 8px; }
   .biasctl label { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; }
   .biasctl label.nocov { opacity: .5; }
@@ -279,12 +279,6 @@
   .mtfsum.liq.pass .t { color: var(--green); } .mtfsum.liq.wait .t { color: #9fb3c8; }
   .liqside { display: grid; grid-template-columns: 52px 1fr; gap: 2px 8px; padding: 3px 6px; font-size: 12px; }
   .liqside .ok { color: var(--green); } .liqside .no { color: var(--muted); }
-  .stagea { background: #13311f; color: var(--green); border-radius: 4px; padding: 0 4px; font-size: 10px; font-weight: 700; margin-left: 4px; }
-  .chainfun { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--muted); margin: 4px 0 6px; }
-  .chainfun b { color: var(--text); }
-  .chainrow { padding: 4px 6px; font-size: 12px; cursor: pointer; border-radius: 6px; border: 1px solid transparent; }
-  .chainrow:hover { background: #18233a; } .chainrow.sel { border-color: var(--blue); background: #1d2b4a; }
-  .chainsteps td:first-child { white-space: nowrap; } .chainsteps .ok { color: var(--green); } .chainsteps .no { color: var(--red); }
   .execsel { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12px; }
   .execsel select { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 3px 5px; font: inherit; font-size: 12px; }
   .execsel .exconf label { margin-right: 6px; cursor: pointer; }
@@ -469,10 +463,6 @@
   .gear .nearf, .gear .candctl, .gear .execsel { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 10px; }
   .gear select { max-width: 100%; }
   .hintpop.wide { width: 360px; }
-  /* Now · Stage A card, compact (doc 37): the note in two lines (in full on hover), zones one line each */
-  #tvout .tvcard small.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  #tvout .tvzone { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #tvout .why summary { font-size: 12px; }
   /* Liquidity taken card, compact (doc 37): one line per side, the full reason in its tooltip */
   #liqout .mtfsum { margin-bottom: 4px; }
   #liqout .liqside { align-items: center; padding: 2px 6px; }
@@ -497,24 +487,15 @@
   .daytoday b.up { color: var(--green); } .daytoday b.down { color: var(--red); }
   .legend.inset .legendpop { position: static; width: auto; max-height: none; box-shadow: none; margin-top: 6px; }
   .pickbar:has(#replayHere:disabled) #pick { display: none; }
-  /* trade deck (doc 73): what nothing in the header shows — the Stage A verdict, the nearest levels, news soon */
+  /* trade deck (doc 73): what nothing in the header shows — the nearest levels, news soon */
   .deck { display: grid; gap: 4px; padding: 6px 2px 2px; font-size: 13px; font-variant-numeric: tabular-nums; }
   .deck[hidden] { display: none; }
   .deck .dk1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .deck .sa { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 4px 8px; border-radius: 6px; background: var(--panel2); border: 1px solid var(--line); }
-  .deck .sa b { margin-right: 6px; } .deck .sa.ENTER { border-color: var(--amber); background: #2a2210; } .deck .sa.ENTER b { color: var(--amber); }
-  .deck .sa.WAIT b { color: #60a5fa; } .deck .sa.NONE b { color: var(--muted); }
-  /* SBR is an experiment until its verdict (doc 74 phase 0): ENTER is a note, not a highlighted instruction */
-  .deck .sa.ENTER { border-style: dashed; background: var(--panel2); } .deck .sa.ENTER b { color: #e6c46a; }
-  .expbadge { font-size: 11px; font-weight: 600; color: #e6c46a; margin-left: 4px; text-transform: none; letter-spacing: 0; }
-  .deck .sa small { color: var(--muted); }
   .deck .nw { flex: none; padding: 4px 8px; border-radius: 6px; background: #2a1d10; color: var(--orange); font-weight: 600; }
   .deck .lv { display: grid; grid-template-columns: 18px 82px 1fr auto; gap: 6px; align-items: baseline; padding: 5px 8px; border-radius: 6px; background: var(--panel2); cursor: pointer; border: 1px solid transparent; }
   .deck .lv:hover, .deck .lv.sel { border-color: var(--blue); }
   .deck .lv .ar.up { color: var(--orange); } .deck .lv .ar.dn { color: var(--teal); }
   .deck .lv .nm { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .deck .lv .ds { color: #c9d6e8; }
-  .deck .setup { display: grid; grid-template-columns: repeat(4, auto); gap: 2px 12px; padding: 4px 8px; font-size: 12px; color: #c9d6e8; }
-  .deck .setup small { color: var(--muted); display: block; }
   .pcard { display: grid; gap: 5px; padding: 8px 10px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--line); }
   .pcard.long { border-left: 3px solid var(--green); } .pcard.short { border-left: 3px solid var(--red); }
   .pcard .p1 { display: flex; align-items: baseline; gap: 8px; } .pcard .p1 span { margin-left: auto; font-weight: 700; }
@@ -820,9 +801,6 @@
     <div class="panel" data-tab="now" id="tvpanel">
       <h2 class="hgear"><span title="What the chart shows in this view">On this chart</span>
         <span class="hint" tabindex="0" aria-label="What is on the chart">ⓘ<span class="hintpop" id="tvlegend"></span></span></h2>
-      <div id="tvsbr" hidden><div id="tvout"></div>
-      <details class="why" id="chainpanel"><summary title="stagea-0.2: bias → liquidity → structure → zone → valid rejection">Why · the Stage A chain</summary>
-        <div id="chainout"></div></details></div>
       <div class="note">Trading view: liquidity near price and your position. A strategy you choose later will add its signals here.</div>
     </div>
     <div class="panel" data-tab="now">
@@ -951,7 +929,6 @@
 <script src="/chartnav.js"></script>
 <script src="/bias.js"></script>
 <script src="/liquidity.js"></script>
-<script src="/chain.js"></script>
 <script src="/drawings.js"></script>
 <script src="/indicators.js"></script>
 <script src="/tradeview.js"></script>

@@ -5,9 +5,11 @@ Owner request: "we want alert machenisum in our system . simple user friendly". 
 
 ## What alerts
 
+Stage A / SBR setup alerts were removed on 18 Nov 2026 (doc 74). Strategy signals (EMA5, EMA buy 15M, FVG after CHoCH,
+EMA200 trendline F1) have their own sections.
+
 | Kind | Fires when | Set by |
 |---|---|---|
-| **Setup** | a new Stage A setup passes the page's chain rule (stagea-0.2) on a switched-on entry timeframe | panel checkboxes (default: natural gas 15M, gold 5M) |
 | **Price** | a 1M candle (forming included) reaches the level: `high ≥ level` above the price at creation, `low ≤ level` below | 🔔 Alert + click the chart, or type a price |
 | **Zone** | a candle trades inside the zone after price was outside it | 🔔 Alert + click a zone box |
 | **Trade** | one of your open journal trades: price comes within *near* of its recorded stop / target, reaches it, or open P&L reaches your loss / gain amount | "alert on my open trades" (default on); near = gold 1.00 / natural gas 0.005 points; P&L amounts off until set |

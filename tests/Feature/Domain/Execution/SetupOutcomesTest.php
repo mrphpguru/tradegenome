@@ -93,8 +93,8 @@ class SetupOutcomesTest extends TestCase
         $u = $this->getJson('/internal/sentinel/trades/untagged?days=14', $this->h())->assertOk()->json('trades');
         $this->assertSame(['dcx:B-XAU_USDT:t9', 'INR', 'closed'], [$u[0]['key'], $u[0]['wallet'], $u[0]['status']]);
 
-        $this->postJson('/internal/sentinel/trades/tag', ['key' => 'dcx:B-XAU_USDT:t9', 'setup' => 'stagea'], $this->h())
-            ->assertOk()->assertJsonPath('trade.setup', 'stagea');
+        $this->postJson('/internal/sentinel/trades/tag', ['key' => 'dcx:B-XAU_USDT:t9', 'setup' => 'trend200'], $this->h())
+            ->assertOk()->assertJsonPath('trade.setup', 'trend200');
         $this->assertSame([], $this->getJson('/internal/sentinel/trades/untagged', $this->h())->json('trades'));
         $this->postJson('/internal/sentinel/trades/tag', ['key' => 'dcx:nope', 'setup' => 'own'], $this->h())->assertNotFound();
         $this->postJson('/internal/sentinel/trades/tag', ['key' => 'dcx:B-XAU_USDT:t9', 'setup' => 'x'], $this->h())->assertUnprocessable();

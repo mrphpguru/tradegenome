@@ -1,6 +1,15 @@
 # 74 · SBR — Sweep · Break · Retest (with the trend) · spec
 
-Status: **parked, research only (13 Nov 2026).** After the gold backtest (no edge: sbr-0.1 37 trades, 4 wins, −37.0 R;
+Status: **REMOVED from Sentinel (owner, 18 Nov 2026: "SBR I do not want").** The SBR chain, the Stage A forward tracker
+and its jobs, the setup alerts, the hidden Trading-view card and chart markers, the "Stage A" trade tag and the journal
+review's "system at your entry" block were deleted from the code. Kept, because other features use them: the bias reader
+(`setups/stage_a_bias.py`, `bias.js`), the Liquidity taken panel (`setups/stage_a_liquidity.py`, `liquidity.js`), the
+structure events and the entry zones (whose ez-0.2 wording moved to `entryzones.js` `EZ.qualityReason`). Its successor
+idea, Sweep + shift (doc 80), was tested on 18 Nov and found no edge either. The `exp/sbr` branch and its research
+folder were deleted too (owner, 18 Nov 2026); this doc is the only record. Everything after this paragraph describes SBR
+as it was.
+
+Earlier status: **parked, research only (13 Nov 2026).** After the gold backtest (no edge: sbr-0.1 37 trades, 4 wins, −37.0 R;
 sbr-0.2 5 trades, 0 wins) the owner removed SBR from every view and from alerts (`SBR_ON = false` in app.js,
 `SETUP_ALERTS = False` in alerts/__main__.py, tracker-* services stopped and no longer installed). The Trading view stays,
 for a strategy chosen later. Research: `research_sbr_2026-11-13` on `exp/sbr`, listed under Experiments on the home page

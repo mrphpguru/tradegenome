@@ -1,7 +1,7 @@
 // Trader decision view tv-0.1 (32_TRADER_DECISION_VIEW.md), shared by app.js and the Node tests
 // (tests/test_sentinel_trade_view.py). Display only: it reads what the server and the other page modules already
-// computed and never detects a fact, a zone or a rejection. Trading view shows the Stage A entry zones,
-// the valid setups and one decision; Analysis view (the default) shows every fact with names, plain words and merged markers.
+// computed and never detects a fact, a zone or a rejection. Trading view shows liquidity near price, your position and
+// the live strategies' own setups; Analysis view (the default) shows every fact with names, plain words and merged markers.
 const TV = {
   VERSION: "tv-0.1",
   VIEWS: ["trading", "analysis"],
@@ -80,8 +80,7 @@ const TV = {
   },
 
   // Trading view liquidity: the nearest `k` active levels above and below the reference (targets and stops, however
-  // far), every active one within NEAR_ATR, and the ones taken / swept inside the Stage A liquidity window (what the
-  // chain reads). `rows`: [{f, st, price, taken_at}] with taken_at = the newest taken / sweep time (s) or null.
+  // far), every active one within NEAR_ATR, and the ones taken / swept inside the Liquidity taken window. `rows`: [{f, st, price, taken_at}] with taken_at = the newest taken / sweep time (s) or null.
   liquidity(rows, ref, atr, clock, windowSec, k = 2) {
     const keep = new Set();
     const act = rows.filter((r) => r.st === "active");
@@ -98,11 +97,6 @@ const TV = {
     return `${z.tf} ${z.kind === "fvg" ? "FVG" : "OB"} ${z.side === "bull" ? "▲" : "▼"} ${(+z.bottom).toFixed(dp)}–${(+z.top).toFixed(dp)} · ${hm(z.formed_ms)}`;
   },
 
-  // A probe entry for the Stage A steps of a zone at T (ms) before any rejection: the first four chain steps (bias,
-  // zone side, liquidity, structure) tell whether the zone is the Stage A entry zone now (doc 32 §3 V3).
-  probe(z, T) { return [T, T, z.side === "bull" ? "long" : "short", z.top, z.bottom, "0", 1, null]; },
-  isEntryZone(chainResult) { return !!chainResult && chainResult.steps.slice(0, 4).every((s) => s.pass); },
-
   // The next opposite-side liquidity beyond the entry (the first target a trader looks at): for a long the lowest
   // active buy-side level / pool / PDH above the entry; for a short the highest sell-side one below. `levels`:
   // [{price, side, label}] active at t.
@@ -112,24 +106,6 @@ const TV = {
     if (!xs.length) return null;
     xs.sort((a, b) => (side === "long" ? +a.price - +b.price : +b.price - +a.price));
     return xs[0];
-  },
-
-  // One decision from the Stage A state at the clock. `setup`: the newest stagea-0.2 pass of the entry timeframe
-  // today {it, c} or null; `fresh`: it closed on the newest closed entry candle; `zones`: Stage A entry zones now;
-  // `why`: the first failing step at the clock when there is no entry zone ({step, reason}).
-  decision({ setup, fresh, zones, why, tf }) {
-    if (setup && fresh) {
-      const side = setup.it.entry[2];
-      return { state: "ENTER", side, title: `${side === "long" ? "▲ LONG" : "▼ SHORT"} setup on the last closed ${tf} candle`,
-        note: "Every Stage A step passes at its close. Check the levels against your own fill." };
-    }
-    if (zones.length) {
-      const z = zones[0];
-      return { state: "WAIT", title: `Wait for a rejection candle at ${zones.length} entry zone${zones.length > 1 ? "s" : ""}`,
-        note: `Price must come back to the ${z.tf} ${z.kind === "fvg" ? "FVG" : "OB"} ${z.side === "bull" ? "▲" : "▼"} and print a valid rejection (wick into it, close out on the ${z.side === "bull" ? "long" : "short"} side).` };
-    }
-    const step = why ? why.step.replace("_", " ") : "bias";
-    return { state: "NONE", title: "Nothing to do", note: why ? `No Stage A entry zone: ${step} — ${why.reason}` : "No Stage A entry zone." };
   },
 
   // Markers on the same candle and side become one chip: texts joined, tips kept.

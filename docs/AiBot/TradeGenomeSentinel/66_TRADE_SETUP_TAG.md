@@ -16,7 +16,7 @@
    ✓ Matches the EMA5 setup sent at 07:10 IST.
    [EMA5 · 07:10 ✓ matches]
    [EMA buy 15M] [FVG after CHoCH]
-   [Stage A] [Own idea]
+   [EMA200 trendline F1] [Own idea]
    ```
    The match is the same one Place SL uses (`protect/core.match`): the newest setup on the lot's side, sent at most
    4 hours before the fill, with its SL on the right side and its entry within 1R.

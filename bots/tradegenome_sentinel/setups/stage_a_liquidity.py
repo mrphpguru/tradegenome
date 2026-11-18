@@ -1,4 +1,4 @@
-"""Stage A liquidity-taken component `lqtaken-0.1` (owner decision 2026-10-20). Read-only; it detects nothing itself.
+"""Liquidity-taken component `lqtaken-0.1` (owner decision 2026-10-20). Read-only; it detects nothing itself.
 
 Reads the existing lq-0.5 liquidity facts (facts/liquidity.py) and their lifecycle events, each stamped when it became
 knowable. At t, a direction is supported when liquidity on the OPPOSITE side was taken within the window:

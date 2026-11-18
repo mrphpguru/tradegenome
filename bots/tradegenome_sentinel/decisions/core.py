@@ -17,8 +17,8 @@ from bots.tradegenome_sentinel.data import native
 
 ROOT = native.STORAGE / "decisions"
 IST = timedelta(hours=5, minutes=30)
-KEYS = {"ema5": "ema5_key", "emabuy": "emabuy_key", "ngfvg": "ngfvg_key", "trend200": "trend200_key", "setup": "setup_id", "trade": "trade_id"}
-NAMES = {"ema5": "EMA5", "emabuy": "EMA buy 15M", "ngfvg": "FVG after CHoCH", "trend200": "EMA200 trendline F1", "setup": "Stage A setup",
+KEYS = {"ema5": "ema5_key", "emabuy": "emabuy_key", "ngfvg": "ngfvg_key", "trend200": "trend200_key", "trade": "trade_id"}
+NAMES = {"ema5": "EMA5", "emabuy": "EMA buy 15M", "ngfvg": "FVG after CHoCH", "trend200": "EMA200 trendline F1",
          "trade": "Your trade"}
 ASK_EVENTS = {"ema5": ("ready",), "emabuy": ("ready",), "ngfvg": ("setup", "place"), "trend200": ("ready",)}
 ACTIONS = ("left", "took")
@@ -28,7 +28,7 @@ SMALL_SAMPLE = 30
 def asks(row: dict) -> bool:
     """The messages that ask left or took: a trade the trader could place."""
     kind = row.get("kind")
-    return kind == "setup" or row.get("event") in ASK_EVENTS.get(kind, ())
+    return row.get("event") in ASK_EVENTS.get(kind, ())
 
 
 def keyboard(row_id: str, chosen: str | None = None) -> dict:

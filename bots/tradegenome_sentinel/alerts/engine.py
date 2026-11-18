@@ -1,15 +1,13 @@
-"""Alert rules (34_ALERTS.md). Pure functions: the loop (alerts/__main__.py) feeds them candles and tracker records.
+"""Alert rules (34_ALERTS.md). Pure functions: the loop (alerts/__main__.py) feeds them candles.
 
   price   fires when a candle reaches the level in the alert's direction (high >= level above / low <= level below)
   zone    fires when a candle trades inside [bottom, top] after price was outside it
-  setup   fires for each new Stage A setup the forward tracker recorded on a switched-on timeframe, when it passes
-          the page's chain rule (the exact setups the page shows: research/stagea_forward.mjs)
   trade   the trader's open journal trades: near / at the recorded stop and target, open P&L at a chosen loss / gain;
           each event once per trade and level (a changed stop or target is a new level)
 
 Firing may use the forming 1M candle (price alerts are about price); re-arming a repeating alert uses completed
 candles only, and each completed candle is processed once (a per-alert cursor), so nothing fires twice for one move.
-Messages state facts ("reached", "setup passed"), never instructions; nothing here places an order.
+Messages state facts ("reached"), never instructions; nothing here places an order.
 """
 from __future__ import annotations
 
@@ -18,7 +16,6 @@ from datetime import UTC, datetime, timedelta
 from decimal import ROUND_DOWN, Decimal
 
 IST = timedelta(hours=5, minutes=30)
-LATE_SETUP = timedelta(minutes=15)  # a setup first seen later than this after its close is recorded, not pushed
 
 
 @dataclass(frozen=True)
@@ -93,22 +90,6 @@ def step(a: dict, st: dict | None, candles: list[Candle]) -> tuple[Candle | None
     return None, st
 
 
-def page_pass(rec: dict) -> bool:
-    """The tracker records setups that pass either chain rule; the alert is for the page's rule (its chain version).
-    Records from before both rules were recorded were written only when they passed."""
-    passes = rec.get("passes")
-    return True if not passes else bool(passes.get((rec.get("versions") or {}).get("chain")))
-
-
-def is_late(rec: dict) -> bool:
-    try:
-        seen = datetime.fromisoformat(rec["first_seen_utc"].replace("Z", "+00:00"))
-        close = datetime.fromisoformat(rec["close_utc"].replace("Z", "+00:00"))
-    except (KeyError, ValueError):
-        return False
-    return seen - close > LATE_SETUP
-
-
 # ---- messages -----------------------------------------------------------------------------------------------------
 
 def _p(v, dp: int) -> str:
@@ -135,16 +116,6 @@ def side_head(label: str, buy: bool, words: tuple[str, str] = ("BUY", "SELL")) -
 
 
 NOT_A_SETUP = "\u26AA NOT A SETUP"
-
-
-def setup_text(label: str, rec: dict, dp: int) -> str:
-    z = rec.get("zone") or {}
-    close_ms = int(datetime.fromisoformat(rec["close_utc"].replace("Z", "+00:00")).timestamp() * 1000)
-    # SBR (formerly Stage A) is an untested strategy until its verdict (doc 74 phase 0): the alert says so first
-    return (f"🧪 SBR (experiment, untested)\n{side_head(label, rec.get('side') == 'long')}: {rec.get('tf')} setup\n"
-            f"Entry {_p(rec['entry'], dp)}\nSL {_p(rec['stop'], dp)}\nTarget not set by this rule\n"
-            f"Valid rejection at {str(z.get('kind', '')).upper()} {_p(z['bottom'], dp)}–{_p(z['top'], dp)}\n"
-            f"{ist(close_ms)} IST")
 
 
 # ---- the trader's open journal trades -----------------------------------------------------------------------------

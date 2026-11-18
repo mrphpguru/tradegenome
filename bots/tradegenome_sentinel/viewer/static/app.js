@@ -20,9 +20,8 @@ const NB = typeof Nearby !== "undefined";
 const MT = typeof MTF !== "undefined";  // likewise mtf.js for the multi-timeframe regime panel
 const ZO = typeof Z01 !== "undefined";  // likewise zones01.js for the zone-0.1 overlay
 const CN = typeof ChartNav !== "undefined";  // likewise chartnav.js for the − / + / ⟳ / ≫ chart controls
-const BI = typeof Bias !== "undefined";  // likewise bias.js for the Stage A bias panel
-const LQ = typeof Liq !== "undefined";  // likewise liquidity.js for the Stage A liquidity panel
-const CH = typeof Chain !== "undefined" && BI && LQ;  // likewise chain.js for the Stage A chain (needs bias.js and liquidity.js)
+const BI = typeof Bias !== "undefined";  // likewise bias.js for the bias panel
+const LQ = typeof Liq !== "undefined";  // likewise liquidity.js for the Liquidity taken panel
 const DR = typeof Draw !== "undefined";  // likewise drawings.js for the drawing tools
 const IN = typeof Ind !== "undefined";  // likewise indicators.js for the chart type and indicators
 const TVOK = typeof TV !== "undefined";  // likewise tradeview.js for the Trading / Analysis views (doc 32)
@@ -211,7 +210,7 @@ function render() {
   const selSt = selF ? stateAt(selF, S.asOf) : null;
   const drawn = selF && selSt !== "pending" && !near.some(({ f }) => f.id === S.sel) ? [...near, { f: selF, st: selSt }] : near;
   // Trading view: the nearest active liquidity above and below, active levels near price and the levels taken / swept
-  // inside the Stage A liquidity window (tradeview.js liquidity); zones come from the Stage A entry zones instead.
+  // inside the Liquidity taken window (tradeview.js liquidity); no zones are drawn there.
   const shownFacts = trading ? TV.liquidity(S.day.facts.filter((f) => !isZone(f) && ts(f.confirmed_at) <= S.asOf).map((f) => {
     const tk = f.events.filter((e) => ["taken", "sweep"].includes(e.kind) && ts(e.at) <= S.asOf);
     return { f, st: stateAt(f, S.asOf), price: +f.price, taken_at: tk.length ? ts(tk[tk.length - 1].at) : null };
@@ -228,14 +227,12 @@ function render() {
       title: labelled ? "" : label }));
     S.lineTips.push({ price: +f.price, tip: liqTip(f, st, label) });
   }
-  if (trading) tvState();
   const candOn = S.mode !== "live" && !!S.cands;
   const candRaw = candOn && S.candSel ? S.cands.candidates.find((c) => c.id === S.candSel) : null;
   const cv = candRaw ? Candidates.at(candRaw, S.asOf) : null;
   if (cv && cv.levels) candidateLines(cv);
   zoneSetupLines();
   ezLines();
-  if (trading) tvLines();
   jnLines();
   acctLines();
   alertMarkLines();
@@ -255,7 +252,7 @@ function render() {
     for (const e of f.events) {
       const at = ts(e.at);
       if (at > S.asOf || !(["taken", "sweep", "run", "sweep_failed", "sweep_unresolved", "touch", "invalid", "mitigated"].includes(e.kind) || sel)) continue;
-      // Trading view: only liquidity taken / swept inside the Stage A liquidity window (what the chain reads)
+      // Trading view: only liquidity taken / swept inside the Liquidity taken window
       if (trading && (!["taken", "sweep"].includes(e.kind) || at < S.asOf - liqWindow)) continue;
       const bar = barAt(at);
       if (!bar) continue;
@@ -276,7 +273,6 @@ function render() {
   if (!trading) marks.push(...execMarkers(barAt));
   marks.push(...ezMarkers(barAt, trading));
   if (!trading) marks.push(...zoneMarkers(barAt));
-  if (trading) marks.push(...tvMarkers(barAt));
   marks.push(...jnMarkers(barAt));
   marks.push(...acctMarkers(barAt));
   marks.push(...alertMarks());
@@ -445,8 +441,8 @@ function initTools() {
 }
 
 // ---- Trade deck (doc 73 steps 0–1): under the chart, only what the header and the ribbon do not already show — the
-// Stage A verdict in one line (entry / stop / target / R on ENTER), the nearest level above and below price with the
-// distance in points and ATR(15M), and a news countdown inside two hours. Display only; tapping a level selects it.
+// nearest level above and below price with the distance in points and ATR(15M), and a news countdown inside two hours.
+// Display only; tapping a level selects it.
 function deckLevels() {
   const out = [];
   for (const f of S.day.facts) {
@@ -479,24 +475,9 @@ function renderDeck() {
       `<span class="ar ${dir}">${dir === "up" ? "▲" : "▼"}</span><b>${l.price.toFixed(DP)}</b><span class="nm">${esc(l.name)}</span>` +
       `<span class="ds">${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(DP)}${atr ? ` · ${(Math.abs(d) / atr).toFixed(1)} ATR` : ""}</span></div>`;
   };
-  const dec = SBR_ON ? S.tvDec : null;
-  let sa = '<div class="sa NONE"><b>🧪 SBR</b><small>not loaded for this day</small></div>', setup = "";
-  if (dec) {
-    // SBR (formerly Stage A) is an experiment until its verdict (doc 74): every line says so
-    const head = dec.state === "ENTER" ? (dec.side === "long" ? "🧪 SBR ▲ LONG" : "🧪 SBR ▼ SHORT") : dec.state === "WAIT" ? "🧪 SBR · WAIT" : "🧪 SBR · no setup";
-    const sub = dec.state === "ENTER" ? `${dec.tf} · every step passes` : dec.state === "WAIT" ? dec.title.replace(/^Wait for /, "")
-      : S.tvWhy ? `stopped at ${S.tvWhy.step.replaceAll("_", " ")}` : "no entry zone";
-    sa = `<div class="sa ${dec.state}" title="${esc(`${dec.title}\n${dec.note}`)}"><b>${head}</b><small>${esc(sub)}</small></div>`;
-    if (dec.state === "ENTER" && S.tvSetup) {
-      const [, , side, entry, stop, risk] = S.tvSetup.it.entry, tg = TV.target(side, entry, liqLevels());
-      const r = tg ? Math.abs(+tg.price - +entry) / +risk : null;
-      setup = `<div class="setup"><span><small>Entry</small>${(+entry).toFixed(DP)}</span><span><small>Stop</small>${(+stop).toFixed(DP)}</span>` +
-        `<span><small>Target</small>${tg ? (+tg.price).toFixed(DP) : "—"}</span><span><small>R</small>${r ? r.toFixed(1) : "—"}</span></div>`;
-    }
-  }
   const n = CLK.news, left = n && n.scheduled_ms ? n.scheduled_ms / 1000 - S.asOf : null;
   const news = left != null && left > 0 && left <= 7200 ? `<span class="nw" title="${esc(n.name)}">📅 ${esc(n.name.length > 18 ? n.name.slice(0, 17) + "…" : n.name)} ${Sessions.dur(left)}</span>` : "";
-  el.innerHTML = pick || `${SBR_ON || news ? `<div class="dk1">${SBR_ON ? sa : ""}${news}</div>` : ""}${setup}${row(up, "up")}${row(dn, "dn")}`;
+  el.innerHTML = pick || `${news ? `<div class="dk1">${news}</div>` : ""}${row(up, "up")}${row(dn, "dn")}`;
 }
 
 // ---- Multi-timeframe regime panel (mtf.js): the regime rows known at the replay time, grouped by role. Timeframes
@@ -548,13 +529,13 @@ function renderRegime() {
   const rd = regimeDay();
   const rows = MTF.rows(rd.day, S.asOf, { mode: S.mode, feedState: S.feedState, pendingTfs: rd.pendingTfs });
   const al = MTF.alignment(rows);  // legacy context rule: Execution refinement context tags and zsu-0.1 still use it
-  const bias = renderBias(rows);  // Stage A bias-0.1: the panel's one direction result
+  const bias = renderBias(rows);  // bias-0.1: the panel's one direction result
   const flips = MTF.flips(rd.day.regime, S.asOf, MTF.COVERED).slice(0, 4);
   const selSec = (TFS.find(([n]) => n === S.tf) || [])[1];
   const hm = (t) => fmt(t).slice(11, 16);
   const dur = (s) => (s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m` : `${Math.max(0, Math.ceil(s / 60))}m`);
   const words = (l) => l.replace("_", " ");
-  // one line per timeframe (doc 37): the label and the Stage A vote; the details (run, volatility, ATR, bar times,
+  // one line per timeframe (doc 37): the label and the bias vote; the details (run, volatility, ATR, bar times,
   // structure) are in the row's tooltip
   const strip = (h) => h.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
   const row = (r) => {
@@ -587,7 +568,7 @@ function renderRegime() {
         `\nclosed bar ${hm(r.at)}${why}${r.nextClose ? ` · next close ${hm(r.nextClose)} (in ${dur(r.nextClose - S.asOf)})` : ""}`;
     }
     const v = bias && bias.votes.find((x) => x.tf === r.tf);
-    const voteTxt = !v ? "" : `Stage A: ${v.vote === "bull" ? "bullish vote"
+    const voteTxt = !v ? "" : `Bias: ${v.vote === "bull" ? "bullish vote"
       : v.vote === "bear" ? "bearish vote" : `no vote · ${Bias.why(v.tf, v).slice(v.tf.length + 1)}`}`;
     const vote = !v ? "" : `<small class="vote ${v.vote || "none"}" data-vote-tf="${r.tf}">${v.vote === "bull" ? "▲ vote" : v.vote === "bear" ? "▼ vote" : "no vote"}</small>`;
     return `<div class="mtfrow ${r.status}${r.sec === selSec ? " sel" : ""}" data-tf="${r.tf}" data-state="${ds}" ` +
@@ -612,7 +593,7 @@ function renderRegime() {
     ? `<div class="mtfsum bias ${bias.direction}"><div class="t"><span>${bias.direction === "long" ? "▲ BULLISH bias" : bias.direction === "short" ? "▼ BEARISH bias" : "WAIT"}` +
       `${bias.direction === "long" || bias.direction === "short" ? ` <small class="cnt">${votes}/${bias.config.tfs.length}</small>` : ""}</span>` +
       hint(`<small>${esc(bias.reason)}</small>` +
-      `<small>Stage A ${Bias.VERSION} · ${bias.config.mode === "ALL" ? "All agree" : "Majority"} of ${bias.config.tfs.join(" · ")} · labels below: ${src}</small>` +
+      `<small>Bias ${Bias.VERSION} · ${bias.config.mode === "ALL" ? "All agree" : "Majority"} of ${bias.config.tfs.join(" · ")} · labels below: ${src}</small>` +
       `<small class="mtfmode">${mode}</small>` +
       `<small class="legacy" title="The earlier fixed rule (4H / 1H / 15M pattern). The Execution refinement context tags and zsu-0.1 setups still use it.">` +
       `Legacy context rule (fixed ${al.used.join("·")}; used by Execution refinement context tags and zsu-0.1) — a different rule, not the trade direction: <b>${esc(legacyTxt)}</b></small>`) + `</div></div>`
@@ -855,7 +836,7 @@ function recordToggle(open) {
     .then((d) => { TREC.data = d; TREC.at = performance.now(); TREC.busy = false; renderRegime(); });
 }
 
-// ---- Stage A bias (bias.js), shown in the Market context panel: the selected timeframes' labels from that panel's own
+// ---- Bias (bias.js), shown in the Market context panel: the selected timeframes' labels from that panel's own
 // rows at the replay instant, voted ALL or MAJORITY; the panel's headline and each row's vote mark. Display only. The
 // selection is a per-viewer convenience (localStorage); an invalid change (fewer than Bias.MIN_TFS timeframes) is
 // refused with a message and the previous selection stays.
@@ -877,7 +858,7 @@ function syncBiasCtl() {
 }
 
 function initBias() {
-  if (!BI) { $("biasctl").innerHTML = '<small class="mute">Stage A bias unavailable: restart the viewer to serve bias.js (the legacy context rule is shown instead).</small>'; return; }
+  if (!BI) { $("biasctl").innerHTML = '<small class="mute">Bias unavailable: restart the viewer to serve bias.js (the legacy context rule is shown instead).</small>'; return; }
   S.bias = loadBiasCfg();
   $("biasctl").innerHTML = Bias.TFS.map((tf) => `<label><input type="checkbox" data-btf="${tf}"> ${tf}</label>`).join("") +
     '<select id="biasmode" title="ALL: every selected timeframe agrees · MAJORITY: strictly more than half of the selected timeframes">' +
@@ -906,8 +887,8 @@ function renderBias(rows) {
   return S.biasResult;
 }
 
-// ---- Stage A liquidity taken (liquidity.js): opposite-side lq-0.5 liquidity taken / swept within the window, read
-// from the page's own facts at the replay instant, checked for the Stage A bias direction. Display only. The selection
+// ---- Liquidity taken (liquidity.js): opposite-side lq-0.5 liquidity taken / swept within the window, read
+// from the page's own facts at the replay instant, checked for the bias direction. Display only. The selection
 // is a per-viewer convenience (localStorage); an invalid change is refused with a message and the previous one stays.
 const LIQ_KEY = "sentinel.liqConfig";
 function loadLiqCfg() {
@@ -922,7 +903,7 @@ function syncLiqCtl() {
 }
 
 function initLiq() {
-  if (!LQ) { $("liqout").innerHTML = '<div class="note">Stage A liquidity unavailable: restart the viewer to serve liquidity.js.</div>'; return; }
+  if (!LQ) { $("liqout").innerHTML = '<div class="note">Liquidity taken unavailable: restart the viewer to serve liquidity.js.</div>'; return; }
   S.liq = loadLiqCfg();
   $("liqctl").innerHTML = Liq.TFS.map((tf) => `<label title="${tf} liq.level / liq.pool facts"><input type="checkbox" data-ltf="${tf}"> ${tf}</label>`).join("") +
     '<select id="liqevents" title="Which lifecycle events count"><option value="SWEEP_OR_TAKEN">Sweep or taken</option><option value="SWEEP_ONLY">Sweep only</option></select>' +
@@ -956,85 +937,11 @@ function renderLiq() {
   $("liqout").innerHTML =
     `<div class="mtfsum liq ${g.pass ? "pass" : "wait"}"><div class="t"><span>${head}</span>` +
     `<span class="hint" tabindex="0" aria-label="How this is reached">ⓘ<span class="hintpop"><small>${esc(g.reason)}</small>` +
-    `<small>Stage A bias: ${dir === "WAIT" ? "WAIT" : dir} · ${S.liq.tfs.join("/")} liq.level / liq.pool · ` +
+    `<small>Bias: ${dir === "WAIT" ? "WAIT" : dir} · ${S.liq.tfs.join("/")} liq.level / liq.pool · ` +
     `${S.liq.events === "SWEEP_ONLY" ? "sweep only" : "sweep or taken"} · within ${Liq.windowTxt(S.liq.window_min)} of ${fmt(S.asOf).slice(5)}</small>` +
     '<small>Events are lq-0.5 lifecycle events stamped when they became knowable; only those at or before the replay time count. Every sweep starts with a take. A description of recorded events, not a forecast.</small>' +
     `</span></span></div></div>` +
     side("long") + side("short");
-  renderChain();
-}
-
-// ---- Stage A chain (chain.js): each ez-0.1 rejection checked at its own close C — bias at C (the regime panel's rows
-// at C), liquidity at C, the break that created the zone, first rejection. Results depend only on data at C, so they
-// are cached per day and configuration. Display only.
-function chainState() {
-  const sig = JSON.stringify([S.bias, S.liq, S.mode]);
-  if (S.chainDay !== S.day || S.chainSig !== sig) {
-    S.chainDay = S.day; S.chainSig = sig; S.chainCache = new Map();
-    S.chainCands = Liq.candidates(S.liq, S.day.facts);
-  }
-  return S.chainCache;
-}
-
-function biasAt(tsec) {
-  const rd = regimeDay();
-  const rows = MTF.rows(rd.day, tsec, { pendingTfs: rd.pendingTfs });
-  return Bias.decide(S.bias, Object.fromEntries(rows.map((r) => [r.tf, { status: r.status, label: r.label === undefined ? null : r.label,
-    unverified: rowUnverified(r) }])));
-}
-
-// The page's chain rule: stagea-0.2, whose last step is the ez-0.2 valid rejection (32_TRADER_DECISION_VIEW.md §4).
-const CHAIN_RULE = "valid";
-function chainFor(z, entry, tf) {
-  if (!CH || !MT || !S.bias || !S.liq || !entry) return null;
-  const p = ezPayload();
-  if (!p || p.status !== "ready") return null;
-  const cache = chainState(), k = `${z.key}|${entry[0]}`;
-  if (!cache.has(k)) cache.set(k, Chain.evaluate(z, entry, p.zones[tf] || [], biasAt(entry[0] / 1000), S.liq, S.chainCands, CHAIN_RULE));
-  return cache.get(k);
-}
-
-function chainBadge(z, entry, tf) {
-  const c = chainFor(z, entry, tf);
-  return c && c.pass ? ` <span class="stagea" title="Stage A chain: every step passes at this close">Stage A ✓</span>` : "";
-}
-
-function chainChecklist(z, entry, tf) {
-  const c = chainFor(z, entry, tf);
-  if (!c) return "";
-  return `<div class="mtfgroup">Stage A · ${c.version} · rejection ${fmt(c.at_ms / 1000).slice(11, 16)} · ${c.pass ? "passes" : "stops at " + c.failed.replace("_", " ")}</div>` +
-    `<table class="chainsteps">${c.steps.map((x) => `<tr><td class="${x.pass ? "ok" : "no"}">${x.pass ? "✓" : "✗"} ${x.step.replace("_", " ")}</td><td>${esc(x.reason)}</td></tr>`).join("")}</table>`;
-}
-
-// The entry timeframe's rejections closing this day up to the clock: the ones that pass every step, and where the
-// others stop.
-function renderChain() {
-  const el = $("chainout");
-  if (!el) return;
-  if (!CH) { el.innerHTML = '<div class="note">Stage A chain unavailable: restart the viewer to serve chain.js.</div>'; return; }
-  const p = ezPayload();
-  if (!S.exec || !p || p.status !== "ready") { el.innerHTML = `<small class="mute">${p && p.status === "sealed" ? esc(p.reason) : "FVG / OB rejections not loaded for this day."}</small>`; return; }
-  const tf = S.exec.entry;
-  const items = EZ.items(p, tf, ezClock(), EZ.KINDS).filter((it) => it.type === "rejected" && it.at_ms >= S.day.start * 1000);  // this day's closes only
-  const STEPS = Chain.STEPS_BY_RULE[CHAIN_RULE];
-  const fun = Object.fromEntries(STEPS.map((x) => [x, 0]));
-  const pass = [];
-  for (const it of items) {
-    const c = chainFor(it.z, it.entry, tf);
-    if (!c) continue;
-    if (c.pass) pass.push([it, c]); else fun[c.failed]++;
-  }
-  const n2 = (v) => (+v).toFixed(DP);
-  el.innerHTML =
-    `<div class="mtfsum ${pass.length ? "bias long" : "bias WAIT"}"><div class="t">${pass.length ? `✓ ${pass.length} setup${pass.length === 1 ? "" : "s"} pass` : "No rejection passes"} · entry ${tf}</div>` +
-    `<small>${items.length} ${tf} rejection${items.length === 1 ? "" : "s"} today up to ${fmt(ezClock()).slice(11, 16)} IST, each checked at its own close.</small></div>` +
-    `<div class="chainfun">Stopped at: ${STEPS.map((x) => `${x.replace("_", " ")} <b>${fun[x]}</b>`).join(" · ")}</div>` +
-    pass.slice(0, 12).map(([it, c]) => { const [, , side, entry, stop, risk] = it.entry;
-      return `<div class="chainrow${it.z.key === S.ezSel ? " sel" : ""}" data-chain-ez="${esc(it.z.key)}" data-at="${it.at_ms / 1000}">` +
-        `<small>${fmt(it.at_ms / 1000).slice(11, 16)}</small> <span class="ezv ${it.z.side}">${EZ.tag(it.z)}</span> ${side === "long" ? "▲ long" : "▼ short"} ` +
-        `<small>entry ${n2(entry)} · stop ${n2(stop)} · risk ${n2(risk)} pts</small><small> · ${esc(c.steps[3].reason)}</small></div>`; }).join("") +
-    '<small class="mtfnote">Every step uses only what was known at that rejection\'s close, with the bias and liquidity settings above. Click a setup to select its zone. A description of recorded conditions, not a forecast or an order.</small>';
-  el.onclick = (e) => { const r = e.target.closest("[data-chain-ez]"); if (r) { S.ezSel = r.dataset.chainEz; render(); } };
 }
 
 // ---- Execution refinement (execsel.js): the entry / exit timeframe selector and the struct-0.1 events it lists.
@@ -1947,7 +1854,7 @@ function ezLine(it, tf) {
   if (it.type === "rejected") {
     const [, , side, entry, stop, risk] = it.entry;
     return `<div class="exev pick ezrej${sel ? " ezsel" : ""}" ${attrs} title="closed ${tf} candle traded into the zone and closed outside it on the ${side} side">` +
-      `<small>${hm(it.at_ms)}</small> ✓ rejected ${name} <small>close ${n(entry)} · stop ${n(stop)} · risk ${n(risk)} pts · ${side === "long" ? "▲ long" : "▼ short"}</small>${move}${chainBadge(z, it.entry, tf)}</div>`;
+      `<small>${hm(it.at_ms)}</small> ✓ rejected ${name} <small>close ${n(entry)} · stop ${n(stop)} · risk ${n(risk)} pts · ${side === "long" ? "▲ long" : "▼ short"}</small>${move}</div>`;
   }
   if (it.type === "touch") return `<div class="exev pick${ended ? " ezended" : ""}${sel ? " ezsel" : ""}" ${attrs}><small>${hm(it.at_ms)}</small> touched ${name} <small>${n(z.bottom)}–${n(z.top)}</small>${move}</div>`;
   return `<div class="exev pick${ended ? " ezended" : ""}${sel ? " ezsel" : ""}" ${attrs}><small>${hm(it.at_ms)}</small> ${name} <small>${n(z.bottom)}–${n(z.top)}</small>${move}${st}</div>`;
@@ -1978,7 +1885,7 @@ function ezDetail() {
     `<tr><td>confirmed</td><td>${tt(z.confirmed_ms)} IST${z.known_ms !== z.confirmed_ms ? ` · known ${tt(z.known_ms).slice(6)}` : ""}</td></tr>` +
     `<tr><td>structure move</td><td>${move ? `${esc(move)} (the zone was created by the move that confirmed it)` : "not linked to a confirmed break"}</td></tr>` +
     `<tr><td>rejections</td><td>${ents.length ? ents.map((x) => `${tt(x[0])} · ${x[2] === "long" ? "▲ long" : "▼ short"} · entry ${n(x[3])} · stop ${n(x[4])} · risk ${n(x[5])} pts`).join("<br>")
-      : "none yet"}</td></tr></table>` + chainChecklist(z, ents[ents.length - 1], z.tf) +
+      : "none yet"}</td></tr></table>` +
     `<div class="note">Rejection: ${esc(p.rule)}. Entry reference = that close; stop = zone far edge ${z.side === "bull" ? "−" : "+"} ${esc(p.stop_buffer)} points. ` +
     `Price points from this feed (CoinDCX); a broker's prices may differ, so use the risk distance from your own fill. Display only — no orders.</div>`;
 }
@@ -1998,25 +1905,14 @@ function ezLines() {
   if (x) { line(x[3], "#fde047", `EZ entry ${x[2]}`, 0, 2); line(x[4], "#f43f5e", `EZ stop (${p.stop_buffer} beyond)`, 2, 2); }
 }
 
-// On the entry / exit timeframe's chart. Trading view: only setups where every Stage A step passes (stagea-0.2), on the
-// entry timeframe. Analysis view: per zone created by a structure move, its ez-0.2 valid rejections ("✓ Rejection") and
-// its first ez-0.1 rejection ("R1"); later ones are collapsed into the hover (all are shown for the selected zone).
+// On the entry / exit timeframe's chart, Analysis view only: per zone created by a structure move, its ez-0.2 valid
+// rejections ("✓ Rejection") and its first ez-0.1 rejection ("R1"); later ones are collapsed into the hover (all are
+// shown for the selected zone).
 function ezMarkers(barAt, trading = false) {
-  if (!EZOK || !S.exec || ![S.exec.entry, S.exec.exit].includes(S.tf)) return [];
+  if (trading || !EZOK || !S.exec || ![S.exec.entry, S.exec.exit].includes(S.tf)) return [];
   const out = [], n2 = (v) => (+v).toFixed(DP);
   for (const it of ezItems(S.tf)) {
     const sel = it.z.key === S.ezSel, up = it.z.side === "bull";
-    if (trading) {
-      if (!SBR_ON || S.tf !== S.exec.entry || it.type !== "rejected") continue;
-      const c = chainFor(it.z, it.entry, S.tf);
-      const b = c && c.pass ? barAt(it.at_ms / 1000) : null;
-      if (!b) continue;
-      const [, , side, entry, stop, risk] = it.entry;
-      out.push({ time: b.t + IST, position: up ? "belowBar" : "aboveBar", color: "#fde047", shape: up ? "arrowUp" : "arrowDown",
-        text: side === "long" ? "SBR ▲" : "SBR ▼",  // SBR (formerly Stage A), an experiment (doc 74)
-        tip: `Stage A setup (${c.version}): ${c.steps[4].reason} · entry ${n2(entry)} · stop ${n2(stop)} · risk ${n2(risk)} pts` });
-      continue;
-    }
     if (it.type === "touch" || !(sel || it.move)) continue;
     const b = barAt(it.at_ms / 1000);
     if (!b) continue;
@@ -2031,14 +1927,13 @@ function ezMarkers(barAt, trading = false) {
     out.push({ time: b.t + IST, position: up ? "belowBar" : "aboveBar", color: valid ? "#fde047" : "#94a3b8", shape: "square",
       text: valid ? "✓ Rejection" : `R${n}`,
       tip: `${it.z.tf} ${EZ.tag(it.z)} ${n2(it.z.bottom)}–${n2(it.z.top)}: ${valid ? "valid rejection (ez-0.2)" : `close-outside ${n} of ${all} (ez-0.1, not a valid rejection)`}` +
-        ` — ${CH ? Chain.qualityReason(q) : ""}` });
+        ` — ${EZ.qualityReason(q)}` });
   }
   return out;
 }
 
-// ---- Trader decision view (tradeview.js; 32_TRADER_DECISION_VIEW.md). Trading view: the Stage A entry zones
-// as boxes from the candle that made them, liquidity near price, valid setups only, and one decision with its levels.
-// Analysis view: every fact, zones as named boxes, merged markers. Hover any box, line or marker for what it is.
+// ---- Trading / Analysis view (tradeview.js; 32_TRADER_DECISION_VIEW.md). Trading view: liquidity near price, your
+// position and the live strategies' own setups. Analysis view: every fact, zones as named boxes, merged markers. Hover any box, line or marker for what it is.
 // Display only — nothing here detects, decides for the trader or places an order.
 function liqTip(f, st, label) {
   const what = f.kind === "liq.pdh" ? "previous-day high: buy-side liquidity" : f.kind === "liq.pdl" ? "previous-day low: sell-side liquidity"
@@ -2047,86 +1942,6 @@ function liqTip(f, st, label) {
   return `${label} ${(+f.price).toFixed(DP)}: ${what} · ${st} · confirmed ${fmt(ts(f.confirmed_at)).slice(11, 16)} IST`;
 }
 
-function liqLevels() {
-  return S.day.facts.filter((f) => !isZone(f) && stateAt(f, S.asOf) === "active").map((f) => ({ price: f.price,
-    side: f.kind === "liq.pdh" ? "buy_side" : f.kind === "liq.pdl" ? "sell_side" : f.side, label: MT ? MTF.factTag(f) : f.kind }));
-}
-
-// Stage A entry zones at the clock (doc 32 §3): entry-timeframe FVG / OB, active, near price, whose first four chain
-// steps pass now; the newest stagea-0.2 setup of the day; and, when there is no entry zone, the furthest step reached.
-// SBR (formerly Stage A) was removed from every view on 13 Nov 2026 (owner): it is now a research experiment
-// (research_sbr_2026-11-13, doc 74). The Trading view keeps liquidity near price and your position; a strategy chosen
-// later will add its own signals there.
-const SBR_ON = false;
-
-function tvState() {
-  if (!SBR_ON) { S.tvZones = []; S.tvWhy = null; S.tvSetup = null; S.tvFresh = false; return; }
-  const r = tvCompute(ezClock(), S.ref, S.atr15);
-  S.tvZones = r.zones; S.tvWhy = r.why; S.tvSetup = r.setup; S.tvFresh = r.fresh;
-}
-
-// The Stage A picture at instant t (s): entry zones near `ref` (within 3 x `atr`), the furthest step reached when
-// there are none, and the newest setup of the day closed by t. Reads only rows known at t, so it is the same for a
-// past instant (the journal's "system at entry") as it was live.
-function tvCompute(t, ref, atr) {
-  const out = { zones: [], why: null, setup: null, fresh: false };
-  if (!CH || !MT || !EZOK || !S.exec || !S.bias || !S.liq) return out;
-  const p = ezPayload();
-  if (!p || p.status !== "ready") return out;
-  const tf = S.exec.entry, T = t * 1000;
-  const rows = (p.zones[tf] || []).filter((z) => EZ.visible(z, t));
-  chainState();
-  const bias = biasAt(t);
-  let best = null;
-  for (const z of rows) {
-    const st = EZ.state(z, t);
-    if (EZ.ENDED.includes(st) || st === "FULLY_MITIGATED" || !TV.near(+z.bottom, +z.top, ref, atr)) continue;
-    const c = Chain.evaluate(z, TV.probe(z, T), rows, bias, S.liq, S.chainCands, CHAIN_RULE);
-    if (TV.isEntryZone(c)) { out.zones.push({ z, c, ob: Chain.moveOb(z, rows, T) }); continue; }
-    const i = c.steps.findIndex((x) => !x.pass);
-    if (!best || i > best.i) best = { i, step: c.steps[i].step, reason: c.steps[i].reason };
-  }
-  out.zones.sort((a, b) => Math.abs((+a.z.top + +a.z.bottom) / 2 - ref) - Math.abs((+b.z.top + +b.z.bottom) / 2 - ref));
-  out.why = best || (bias.direction === "WAIT" ? { step: "bias", reason: bias.reason }
-    : { step: "zone", reason: `no active ${tf} FVG / OB near price` });
-  for (const it of EZ.items(p, tf, t, EZ.KINDS)) {  // newest first
-    if (it.type !== "rejected" || it.at_ms < S.day.start * 1000) continue;
-    const c = chainFor(it.z, it.entry, tf);
-    if (c && c.pass) { out.setup = { it, c }; break; }
-  }
-  const eb = (S.day.bars[tf] || []).filter((b) => b.ct <= t);
-  out.fresh = !!out.setup && eb.length > 0 && out.setup.it.at_ms / 1000 >= eb[eb.length - 1].ct;
-  out.bias = bias;
-  return out;
-}
-
-// The newest setup's entry, stop and next-liquidity target, unless a zone is selected (ezLines draws that one).
-function tvLines() {
-  if (!S.tvSetup || S.ezSel) return;
-  const [, , side, entry, stop] = S.tvSetup.it.entry, tg = TV.target(side, entry, liqLevels());
-  const line = (price, color, title, style = 0) => S.lines.push(candles.createPriceLine({ price: +price, color, lineWidth: 2,
-    lineStyle: style, axisLabelVisible: true, title }));
-  line(entry, "#fde047", `Entry ${side}`);
-  line(stop, "#f43f5e", "Stop", 2);
-  if (tg) line(tg.price, "#22c55e", `Target · ${tg.label}`, 1);
-  S.lineTips.push({ price: +entry, tip: `Entry reference: the setup candle's close ${(+entry).toFixed(DP)}` },
-    { price: +stop, tip: `Stop: beyond the zone's far edge ${(+stop).toFixed(DP)}` });
-  if (tg) S.lineTips.push({ price: +tg.price, tip: `First target: the next opposite-side liquidity, ${tg.label} ${(+tg.price).toFixed(DP)}` });
-}
-
-// Trading view markers: the structure break that created each entry zone.
-function tvMarkers(barAt) {
-  const out = [];
-  for (const { z, ob } of S.tvZones || []) {
-    if (!ob || ob.tf !== S.tf) continue;
-    const b = barAt(ob.confirmed_ms / 1000);
-    if (!b) continue;
-    const up = ob.side === "bull", lab = (ob.attributes || {}).break_label || "break";
-    out.push({ time: b.t + IST, position: up ? "belowBar" : "aboveBar", color: up ? "#34d399" : "#fb7185", shape: up ? "arrowUp" : "arrowDown",
-      text: `${lab} ${up ? "▲" : "▼"}`, tip: `${lab} ${up ? "up" : "down"}: the structure break that created the ${EZ.tag(z)} entry zone` });
-  }
-  return out;
-}
 
 function tvBox(ctx, X, right, paneW, o) {
   let a = X(o.start / 1000);
@@ -2158,27 +1973,7 @@ function tvBox(ctx, X, right, paneW, o) {
 
 function drawTvBoxes(ctx, X, right, paneW) {
   const hm = (ms) => fmt(ms / 1000).slice(11, 16), trading = S.view === "trading";
-  if (trading) {
-    for (const { z, ob } of S.tvZones || []) {
-      const lf = TV.life(z, EZ.events(z, ezClock()), tfSeconds(z.tf)), st = EZ.state(z, ezClock()).replaceAll("_", " ").toLowerCase();
-      const n = EZ.entries(z, ezClock()).length;
-      tvBox(ctx, X, right, paneW, { start: lf.start, end: lf.end, top: z.top, bottom: z.bottom, rgb: TV.RGB[z.side],
-        alpha: st === "active" ? 0.16 : 0.1, dash: z.kind === "fvg", hl: z.key === S.ezSel || z.key === S.tvHl, valid_ms: lf.valid_ms, zone: z,
-        origin: z.tf === S.tf ? lf.origin : null, label: `Entry zone · ${TV.zoneLabel(z, DP, hm)} · ${st}`,
-        tip: `Stage A entry zone: ${TV.zoneLabel(z, DP, hm)} (formed ${hm(z.formed_ms)}, valid from ${hm(z.confirmed_ms)} IST) · ${st}` +
-          `${n ? ` · price closed outside it ${n}×` : ""} · created by ${ob ? `${(ob.attributes || {}).break_label || "a break"} ${ob.tf} ${hm(ob.confirmed_ms)}` : "a structure break"}` +
-          ` · waiting for a valid rejection candle` });
-    }
-    const su = S.tvSetup;  // the zone that delivered the newest setup (no longer waiting once rejected)
-    if (su && !(S.tvZones || []).some(({ z }) => z.key === su.it.z.key)) {
-      const z = su.it.z, lf = TV.life(z, EZ.events(z, ezClock()), tfSeconds(z.tf));
-      tvBox(ctx, X, right, paneW, { start: lf.start, end: lf.end, top: z.top, bottom: z.bottom, rgb: TV.RGB[z.side], alpha: 0.2,
-        dash: z.kind === "fvg", hl: true, valid_ms: lf.valid_ms, origin: z.tf === S.tf ? lf.origin : null,
-        label: `Setup zone · ${TV.zoneLabel(z, DP, hm)}`,
-        tip: `The zone of the setup at ${hm(su.it.at_ms)} IST: ${TV.zoneLabel(z, DP, hm)} (valid from ${hm(z.confirmed_ms)} IST) · ${su.c.steps[4].reason}` });
-    }
-    return;
-  }
+  if (trading) return;
   for (const { f, st } of S.factBoxes || []) {  // lq-0.5 FVG / OB facts, named
     const end = f.events.find((e) => ["invalid", "mitigated", "expired", "gap"].includes(e.kind) && ts(e.at) <= S.asOf);
     const tfs = tfSeconds(f.tf), formed = ts(f.formed_at) * 1000;
@@ -2198,60 +1993,25 @@ function drawTvBoxes(ctx, X, right, paneW) {
     if (!TV.near(+z.bottom, +z.top, S.ref, S.atr15) && z.key !== S.ezSel) continue;
     const lf = TV.life(z, EZ.events(z, t), tfSeconds(z.tf)), n = EZ.entries(z, t).length;
     tvBox(ctx, X, right, paneW, { start: lf.start, end: lf.end, top: z.top, bottom: z.bottom, rgb: TV.RGB[z.side], alpha: 0.07,
-      dash: z.kind === "fvg", hl: z.key === S.ezSel || z.key === S.tvHl, valid_ms: lf.valid_ms, origin: lf.origin, zone: z,
+      dash: z.kind === "fvg", hl: z.key === S.ezSel, valid_ms: lf.valid_ms, origin: lf.origin, zone: z,
       label: `${TV.zoneLabel(z, DP, hm)} · ${st.replaceAll("_", " ").toLowerCase()}`,
       tip: `ez-0.1 ${TV.zoneLabel(z, DP, hm)} · ${st.replaceAll("_", " ").toLowerCase()}${n ? ` · closed outside ${n}×` : ""}` });
   }
 }
 
-// The decision card and the "On this chart" list (side panel, both views).
+// The view switch and the "On this chart" legend (side panel, both views).
 function renderTrade() {
-  const el = $("tvout");
-  if (!el) return;
-  if (!TVOK) { el.innerHTML = '<div class="note">Trading view unavailable: restart the viewer to serve tradeview.js.</div>'; return; }
+  if (!TVOK) return;
   const sw = $("viewsw");
   sw.dataset.view = S.view; sw.textContent = S.view === "trading" ? "Trading view" : "Analysis view";
-  if (S.view !== "trading") tvState();  // the card is the same in both views
-  $("tvsbr").hidden = !SBR_ON;
-  const tf = S.exec ? S.exec.entry : "—", n2 = (v) => (+v).toFixed(DP), hm = (ms) => fmt(ms / 1000).slice(11, 16);
-  const p = ezPayload();
-  S.tvDec = null;
-  if (!S.exec || !p || p.status !== "ready") {
-    el.innerHTML = `<div class="tvcard NONE"><div class="t">Decision unavailable</div><small>${p && p.status === "sealed" ? esc(p.reason) : "FVG / OB zones not loaded for this day yet."}</small></div>`;
-    return;
-  }
-  const d = TV.decision({ setup: S.tvSetup, fresh: S.tvFresh, zones: S.tvZones.map((x) => x.z), why: S.tvWhy, tf });
-  S.tvDec = { ...d, tf };  // the trade deck's one-line verdict (doc 73)
-  let body = "";
-  if (S.tvSetup) {
-    const [, , side, entry, stop, risk] = S.tvSetup.it.entry, tg = TV.target(side, entry, liqLevels());
-    const r = tg ? Math.abs(+tg.price - +entry) / +risk : null;
-    body += `<table class="tvlev"><tr><td>${d.state === "ENTER" ? "Setup" : "Last setup"}</td><td>${hm(S.tvSetup.it.at_ms)} IST · ${EZ.tag(S.tvSetup.it.z)} ${S.tvSetup.it.z.tf}</td></tr>` +
-      `<tr><td>Entry</td><td>${n2(entry)} <small>(setup close)</small></td></tr><tr><td>Stop</td><td>${n2(stop)} <small>risk ${n2(risk)} pts</small></td></tr>` +
-      `<tr><td>Target</td><td>${tg ? `${n2(tg.price)} <small>${esc(tg.label)} · ${r.toFixed(1)} R</small>` : "<small>no opposite-side liquidity beyond the entry</small>"}</td></tr></table>` +
-      `<details class="why"><summary>Setup steps (${S.tvSetup.c.steps.length} ✓)</summary>` +
-      `<table class="chainsteps">${S.tvSetup.c.steps.map((x) => `<tr><td class="ok">✓ ${x.step.replace("_", " ")}</td><td>${esc(x.reason)}</td></tr>`).join("")}</table></details>`;
-  }
-  // compact (doc 37): one line per entry zone, its step reason in the tooltip; the decision's note cut to two lines,
-  // in full in its tooltip
-  if (S.tvZones.length) {
-    body += `<div class="mtfgroup">Entry zones (${tf}) · waiting for a valid rejection</div>` + S.tvZones.map(({ z, c }) =>
-      `<div class="tvzone pick${z.key === S.ezSel ? " sel" : ""}" data-tvz="${esc(z.key)}" title="${esc(`formed ${hm(z.formed_ms)} IST · ${c.steps[3].reason}`)}"><span class="ezv ${z.side}">${EZ.tag(z)}</span> ` +
-      `${n2(z.bottom)}–${n2(z.top)} <small>formed ${hm(z.formed_ms)}</small></div>`).join("");
-  }
   const lines = (S.lineTips || []).length, marks = S.markTips ? S.markTips.size : 0;
-  el.innerHTML = `<div class="tvcard ${d.state}" title="${esc(`${d.title}\n${d.note}`)}"><div class="t">${esc(d.title)}</div><small class="clamp">${esc(d.note)}</small>` +
-    '<small class="expbadge">🧪 SBR is an experiment: no backtest verdict yet (doc 74). Not an instruction.</small></div>' + body;
-  // the legend is reference, not decision: it sits behind the ⓘ in the card's title (doc 37)
+  // the legend is reference: it sits behind the ⓘ in the panel's title (doc 37)
   $("tvlegend").innerHTML = `<div class="mtfgroup">On this chart</div><div class="tvlegend">` +
     `<div><i class="sw" style="background:rgba(${TV.RGB.bull},.5)"></i> bullish zone <i class="sw" style="background:rgba(${TV.RGB.bear},.5)"></i> bearish zone ` +
     `<small>(dashed = FVG, solid = OB; ▾ = became valid; dotted outline = the candle that made it)</small></div>` +
     `<div><i class="sw" style="background:#fb923c"></i> buy-side <i class="sw" style="background:#2dd4bf"></i> sell-side <i class="sw" style="background:#c084fc"></i> previous day ` +
     `<small>liquidity · ${lines} line${lines === 1 ? "" : "s"}</small></div>` +
-    `<div><small>${S.view === "trading" ? `${S.tvZones.length} entry zone${S.tvZones.length === 1 ? "" : "s"} · ${marks} marker${marks === 1 ? "" : "s"} · objects beyond 3 × ATR(15M) of price hidden` : `${marks} marker${marks === 1 ? "" : "s"} (same candle merged)`}. Hover anything on the chart for what it is.</small></div></div>` +
-    `<small class="mtfnote">Stage A ${Chain.VERSIONS[CHAIN_RULE]} with the bias and liquidity settings of the panels below; each step reads only what was known at its time. A description of recorded conditions, not a forecast or an order.</small>`;
-  el.onclick = (e) => { const r = e.target.closest("[data-tvz]"); if (r) { S.ezSel = S.ezSel === r.dataset.tvz ? null : r.dataset.tvz; render(); } };
-  el.onmouseover = (e) => { const r = e.target.closest("[data-tvz]"); const k = r ? r.dataset.tvz : null; if (k !== S.tvHl) { S.tvHl = k; scheduleSessions(); } };
+    `<div><small>${S.view === "trading" ? `${marks} marker${marks === 1 ? "" : "s"} · objects beyond 3 × ATR(15M) of price hidden` : `${marks} marker${marks === 1 ? "" : "s"} (same candle merged)`}. Hover anything on the chart for what it is.</small></div></div>`;
 }
 
 function initTradeView() {
@@ -2492,14 +2252,6 @@ function renderJournal() {
       `<tr><td>At ${hm(now)}</td><td>${pos.legs.length ? `open ${pos.open} · realized ${JN.money(pos.realized)} · open P&amp;L ${JN.money(unreal)} ${t.currency}` : "before the entry"}</td></tr>` +
       (ex ? `<tr><td>Best / worst</td><td>${ex.best >= 0 ? "+" : ""}${n(ex.best)} / ${n(ex.worst)} pts${risk ? ` · ${ex.best_r.toFixed(2)} / ${ex.worst_r.toFixed(2)} R` : ""} <small>(closed 1M candles to the clock)</small></td></tr>` : "") +
       `</table><div class="jnjumps">${JN.jumps(t).map((j) => `<button type="button" data-jnat="${Math.floor(j.at_ms / 1000) + 60}">${esc(j.label)} ${hm(j.at_ms)}</button>`).join("")}</div>`;
-    if (e && TVOK) {
-      const at = Math.floor(e.at_ms / 1000);
-      const atr = TV.atr((S.day.bars["15M"] || []).filter((b) => b.ct <= at));
-      const c = tvCompute(at, +e.price, atr), d = TV.decision({ setup: c.setup, fresh: c.fresh, zones: c.zones.map((x) => x.z), why: c.why, tf: S.exec ? S.exec.entry : "" });
-      html += `<div class="mtfgroup">System at your entry (${hm(e.at_ms)}, ${S.exec ? S.exec.entry : ""} entry timeframe)</div>` +
-        `<div class="tvcard ${d.state}"><div class="t">${esc(d.title)}</div><small>${esc(d.note)}</small>` +
-        `${c.bias ? `<br><small>Bias: ${esc(c.bias.direction)} — ${esc(c.bias.reason)}</small>` : ""}</div>`;
-    }
     html += `<div class="jnlinks"><a href="${t.review_url}" target="_blank" rel="noopener">Write review in Journal ↗</a>` +
       `<a href="${t.journal_url}" target="_blank" rel="noopener">Open in Journal ↗</a>` +
       `<button type="button" id="jnshot">Save chart image</button></div>`;
@@ -2612,7 +2364,7 @@ async function submitTicket(action) {
   render();
 }
 
-// ---- Alerts (34_ALERTS.md): the page side. The alert loop (alerts/__main__.py) checks Stage A setups, price levels and
+// ---- Alerts (34_ALERTS.md): the page side. The alert loop (alerts/__main__.py) checks strategy signals, price levels and
 // zones every 10 s, also when no page is open, and sends the Windows notification and Telegram; this page lists them,
 // adds / deletes the trader's alerts (the viewer writes alerts.json), and plays one chime + shows a banner for each new
 // one. "🔔 Alert" arms the chart: the next click sets a price alert there, or a zone alert when it lands on a zone box.
@@ -3235,7 +2987,6 @@ function renderAlerts() {
     `<div class="alrow"><span>Send to</span><label><input type="checkbox" id="al-toast"${chk(s.toast)}> Windows</label>` +
     `<label${d.telegram ? "" : ' title="Not set up: see 34_ALERTS.md (telegram-setup)"'}><input type="checkbox" id="al-telegram"${chk(s.telegram && d.telegram)}${d.telegram ? "" : " disabled"}> Telegram${d.telegram ? "" : " (not set up)"}</label>` +
     `<label><input type="checkbox" id="al-sound"${chk(s.sound)}> chime</label></div>` +
-    (SBR_ON ? `<div class="alrow"><span>Setups</span>${["1M", "3M", "5M", "15M"].map((tf) => `<label><input type="checkbox" data-alsetup="${tf}"${chk(s.setup_tfs.includes(tf))}> ${tf}</label>`).join("")}</div>` : "") +
     `<div class="alrow"><label title="One alert per level when price comes near an untouched PDH / PDL, EQ highs / lows or 4H level, before it is taken. Market hours only.">` +
     `<input type="checkbox" id="al-levels"${chk(s.levels)}> Key levels</label><span>near</span>` +
     `<input id="al-lnear" class="alnum" inputmode="decimal" value="${val("al-lnear", s.level_near)}"><small class="mute">pts · PDH/PDL, EQ, 4H</small>` +
@@ -3266,8 +3017,6 @@ function renderAlerts() {
       `</div>`).join("") : '<small class="mute">nothing yet</small>');
   renderAlertTrades(true);
   const set = (patch) => alertPost("/api/alerts/settings", patch);
-  el.querySelectorAll("[data-alsetup]").forEach((c) => (c.onchange = () =>
-    set({ setup_tfs: [...el.querySelectorAll("[data-alsetup]")].filter((x) => x.checked).map((x) => x.dataset.alsetup) })));
   el.querySelectorAll("[data-alsnooze]").forEach((b) => (b.onclick = () => set({ snooze_minutes: +b.dataset.alsnooze })));
   if ($("al-resume")) $("al-resume").onclick = () => set({ snooze_minutes: 0 });
   $("al-test").onclick = () => alertPost("/api/alerts/test", {}).then(() => setTimeout(loadAlerts, 3000));

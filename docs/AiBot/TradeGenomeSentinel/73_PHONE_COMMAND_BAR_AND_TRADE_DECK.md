@@ -64,7 +64,7 @@ It has four states, with the higher one shown first:
 |---|---|
 | **Candle selected** | The candle turns violet with a "selected" marker; the card has the same violet edge. Shows its window, OHLC, range against ATR(14) of its own timeframe, body % and wick %, and ✕ to clear. In a trade it sits **above** the position card. |
 | **In a trade** (this market, Live) | The position card. |
-| **Flat** | Stage A in one line: WAIT · ENTER (with entry / stop / target / R) · "No setup · stopped at <step>". Then the nearest active level above and below price, with distance in points and in ATR(15M); tap a level to select it. A news chip appears when news is due within 2 h. |
+| **Flat** | The nearest active level above and below price (the Stage A line was removed with SBR, 18 Nov 2026), with distance in points and in ATR(15M); tap a level to select it. A news chip appears when news is due within 2 h. |
 | **Replay** | The player (◀ ▶ ⏯ speed slider) comes first under the chart, then the deck. |
 
 **Position card:**

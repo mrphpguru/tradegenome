@@ -224,7 +224,7 @@ def test_fact_labels_always_carry_the_fact_timeframe():
     tags = node(f"process.stdout.write(JSON.stringify({json.dumps(facts)}.map(MTF.factTag)));")
     assert tags == ["4H FVG ▲", "1H OB ▼", "1D PDH", "1D PDL", "1H EQ", "4H level"]
     app = APP_JS.read_text(encoding="utf-8")
-    assert app.count("MTF.factTag(f)") == 6  # + the trade deck's levels (doc 73)  # level lines, facts table, marker tips, liquidity targets, zone boxes
+    assert app.count("MTF.factTag(f)") == 5  # level lines, facts table, marker tips, zone boxes, the trade deck's levels (doc 73); SBR's liquidity targets removed 18 Nov 2026
 
 
 # ---- chart synchronisation ------------------------------------------------------------------------------------------

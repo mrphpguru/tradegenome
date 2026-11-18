@@ -211,9 +211,9 @@ def test_the_liquidity_panel_is_wired_display_only():
     assert html.index('id="regime"') < html.index('id="liqpanel"') < html.index("Execution refinement · entry / exit evidence")
     assert html.index('src="/bias.js"') < html.index('src="/liquidity.js"') < html.index('src="/app.js"')
     assert '"/liquidity.js"' in srv
-    block = app[app.index("// ---- Stage A liquidity taken (liquidity.js)"):app.index("// ---- Execution refinement (execsel.js)")]
+    block = app[app.index("// ---- Liquidity taken (liquidity.js)"):app.index("// ---- Execution refinement (execsel.js)")]
     assert "Liq.evaluate(S.liq, S.day.facts, S.asOf * 1000)" in block and "Liq.gate(r, dir)" in block and "Liq.validate(next)" in block
     for forbidden in ("fetch(", "setAsOf", "S.asOf =", ".setData(", "S.day =", "S.bias ="):
         assert forbidden not in block
-    assert "renderLiq();" in app[app.index("function renderBias(rows) {"):app.index("// ---- Stage A liquidity taken")]
+    assert "renderLiq();" in app[app.index("function renderBias(rows) {"):app.index("// ---- Liquidity taken")]
     assert "initLiq();" in app[app.index("async function init() {"):]

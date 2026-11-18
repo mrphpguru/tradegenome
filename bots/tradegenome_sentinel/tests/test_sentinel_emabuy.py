@@ -94,7 +94,7 @@ def test_loop_heads_up_ready_armed_result_each_once(tmp_path, monkeypatch):
     sent = []
     monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"), buttons=None:
                         sent.append(text) or {c: "sent" for c in channels})
-    m = replace(store.MARKETS["xau"], tracker=tmp_path / "tracker", live_dir=tmp_path / "live")
+    m = replace(store.MARKETS["xau"], live_dir=tmp_path / "live")
     root = tmp_path / "alerts"
     s = store.load(m, root)["settings"]
     end = lambda n: datetime.fromtimestamp((MS + n * STEP) / 1000, UTC) + timedelta(seconds=30)
@@ -151,14 +151,14 @@ def test_settings_checks_and_store(tmp_path):
     for bad in ({"atr_skip": "-1"}, {"body_pct": "120"}, {"confirm": "x"}):
         with pytest.raises(ValueError):
             emabuy.clean(bad, None)
-    m = replace(store.MARKETS["xau"], tracker=tmp_path / "tracker", live_dir=tmp_path / "live")
+    m = replace(store.MARKETS["xau"], live_dir=tmp_path / "live")
     root = tmp_path / "alerts"
     assert store.load(m, root)["settings"]["emabuy"] == emabuy.DEFAULTS
     saved = store.set_settings(m, {"emabuy": {"atr_skip": "5"}}, root)
     assert saved["emabuy"]["atr_skip"] == "5" and saved["ema5"] == store.load(m, root)["settings"]["ema5"]
     with pytest.raises(ValueError):
         store.set_settings(m, {"emabuy": {"min_gap": "-2"}}, root)
-    natgas = replace(store.MARKETS["natgas"], tracker=tmp_path / "t2", live_dir=None)
+    natgas = replace(store.MARKETS["natgas"], live_dir=None)
     assert "emabuy" not in store.load(natgas, root)["settings"]
 
 

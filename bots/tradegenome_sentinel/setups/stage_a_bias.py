@@ -1,4 +1,4 @@
-"""Stage A directional bias `bias-0.1` (owner decision 2026-10-20). Read-only; it classifies nothing itself.
+"""Directional bias `bias-0.1` (owner decision 2026-10-20). Read-only; it classifies nothing itself.
 
 Votes come from the existing regime-0.3 labels (facts/regime.py via observer_mtf) of the selected timeframes, read
 exactly as the viewer's regime panel reads them (viewer/static/mtf.js MTF.row): the newest row whose bar closed at or

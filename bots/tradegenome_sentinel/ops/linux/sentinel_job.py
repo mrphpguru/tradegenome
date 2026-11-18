@@ -33,15 +33,6 @@ def viewer_argv(market: str) -> list[str]:
     return args if market == "xau" else args + ["--instrument", market]
 
 
-def _answers(url: str) -> bool:
-    import urllib.request
-    try:
-        with urllib.request.urlopen(f"{url}/api/meta", timeout=5) as r:
-            return r.status == 200
-    except Exception:
-        return False
-
-
 def main(name: str) -> None:
     if name in LIVE_JOBS:
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -57,16 +48,6 @@ def main(name: str) -> None:
     elif name in MODULES:
         sys.argv = MODULES[name]
         runpy.run_module(f"bots.tradegenome_sentinel.{MODULES[name][0]}", run_name="__main__")
-    elif name.startswith("tracker-"):
-        market = name.removeprefix("tracker-")
-        url = f"http://127.0.0.1:{VIEWERS[market]}"
-        while not _answers(url):  # a tracker starts only once its viewer answers (as on Windows)
-            time.sleep(30)
-        args = ["node", "bots/tradegenome_sentinel/research/stagea_forward.mjs", url, "60"]
-        if market != "xau":
-            args.append(f"storage/bot-sentinel/instruments/{market}/stagea_forward")
-        os.environ.setdefault("CHROME", "/usr/bin/google-chrome")
-        os.execvp("node", args)
     elif name == "home":
         from bots.tradegenome_sentinel.home import server
         server.main([])

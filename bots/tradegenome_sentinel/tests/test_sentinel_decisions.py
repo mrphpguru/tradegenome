@@ -38,7 +38,7 @@ def reply(me, text, to, chat=CHAT):
 
 
 def test_only_tradable_messages_ask():
-    assert core.asks({"kind": "ema5", "event": "ready"}) and core.asks({"kind": "setup"}) and core.asks({"kind": "ngfvg", "event": "place"})
+    assert core.asks({"kind": "ema5", "event": "ready"}) and not core.asks({"kind": "setup"}) and core.asks({"kind": "ngfvg", "event": "place"})
     assert not core.asks({"kind": "ema5", "event": "heads_up"}) and not core.asks({"kind": "ema5_near", "event": "near_ready"}) and not core.asks({"kind": "price"})
     assert not core.asks({"kind": "ngfvg", "event": "result"})
 

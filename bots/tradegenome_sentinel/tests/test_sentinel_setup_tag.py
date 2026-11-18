@@ -45,7 +45,7 @@ def test_each_new_lot_is_asked_once_with_the_match_first(tmp_path):
     assert first[0][0]["text"].startswith("EMA5 · ") and first[0][0]["text"].endswith("✓ matches")
     assert "$ USDT" in msgs[1]["text"] and "Matches" not in msgs[1]["text"]
     labels = [b["text"] for row in json.loads(msgs[1]["reply_markup"])["inline_keyboard"] for b in row]
-    assert labels == ["EMA5", "EMA buy 15M", "FVG after CHoCH", "EMA200 trendline F1", "Stage A", "Own idea"]
+    assert labels == ["EMA5", "EMA buy 15M", "FVG after CHoCH", "EMA200 trendline F1", "Own idea"]
 
 
 def test_an_old_lot_is_recorded_but_not_asked(tmp_path):

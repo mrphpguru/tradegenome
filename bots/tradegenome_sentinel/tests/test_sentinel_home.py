@@ -88,7 +88,7 @@ def test_candles_reads_price_change_and_ignores_a_torn_line(tmp_path, monkeypatc
     d.mkdir(parents=True)
     rows = [f'{{"t": {i * 60000}, "o": "{100 + i}", "h": "1", "l": "1", "c": "{100 + i + 1}"}}' for i in range(5)]
     (d / "2026-01-01.jsonl").write_text("\n".join(rows) + '\n{"t": 9, "o', encoding="utf-8")
-    m = alerts_store.Market("t", "T", "B-T", 1, 2, tmp_path / "stagea_forward", ("15M",), live_dir=d)
+    m = alerts_store.Market("t", "T", "B-T", 1, 2, live_dir=d)
     out = server.candles(m)
     assert out["price"] == "105" and out["open"] == "100" and out["change"] == 5 and out["change_pct"] == 5
     assert [p[1] for p in out["spark"]] == [101, 102, 103, 104, 105]

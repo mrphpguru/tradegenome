@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Install / switch the T40 services (doc 71). Run with sudo from the repo root.
-#   sudo bots/tradegenome_sentinel/ops/linux/install.sh shadow   recording, viewers, trackers, home, library, news, feed watch
+#   sudo bots/tradegenome_sentinel/ops/linux/install.sh shadow   recording, viewers, home, library, news, feed watch
 #   sudo bots/tradegenome_sentinel/ops/linux/install.sh live     shadow + alerts, decisions, account sync, trail, daily archive,
 #                                                                and the phone links (tailscale serve) incl. home :8760
 #   sudo bots/tradegenome_sentinel/ops/linux/install.sh stop     stop and disable every Sentinel job (standby)
@@ -8,7 +8,7 @@
 set -euo pipefail
 MODE=${1:?usage: install.sh shadow|live|stop}
 HERE=$(cd "$(dirname "$0")" && pwd)
-# the SBR forward trackers (tracker-*) are no longer installed: SBR is research only since 13 Nov 2026 (doc 74)
+# SBR and its forward trackers were removed (owner, 18 Nov 2026; doc 74)
 RECORD=(viewer-xau viewer-natgas viewer-xag viewer-cl viewer-btc viewer-eth home library news)
 LIVE=(alerts decisions account trail)
 PORTS=(8760 8766 8768 8772 8774 8776 8778 8795)

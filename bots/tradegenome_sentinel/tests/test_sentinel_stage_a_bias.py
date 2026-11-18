@@ -243,7 +243,7 @@ def test_the_bias_panel_is_wired_display_only():
     html, app, srv = INDEX.read_text(encoding="utf-8"), APP_JS.read_text(encoding="utf-8"), SERVER.read_text(encoding="utf-8")
     assert html.index('src="/mtf.js"') < html.index('src="/bias.js"') < html.index('src="/app.js"')
     assert '"/bias.js"' in srv
-    block = app[app.index("// ---- Stage A bias (bias.js)"):app.index("// ---- Execution refinement (execsel.js)")]
+    block = app[app.index("// ---- Bias (bias.js)"):app.index("// ---- Execution refinement (execsel.js)")]
     assert "Bias.decide(S.bias, states)" in block and "Bias.validate(next)" in block and "rowUnverified(r)" in block
     for forbidden in ("fetch(", "setAsOf", "S.asOf =", ".setData(", "S.day ="):
         assert forbidden not in block
@@ -257,14 +257,14 @@ def test_market_context_and_stage_a_bias_are_one_panel():
     assert 'id="biaspanel"' not in html and 'id="biasout"' not in html and "Stage A bias (bias-0.1" not in html
     panel = html[html.index("Bias · multi-timeframe"):html.index('id="regime"')]
     assert 'id="biasctl"' in panel  # the controls sit in the Bias panel, behind its gear (doc 37)
-    regime = app[app.index("function renderRegime() {"):app.index("// ---- Stage A bias (bias.js)")]
+    regime = app[app.index("function renderRegime() {"):app.index("// ---- Bias (bias.js)")]
     assert "const bias = renderBias(rows);" in regime and "const al = MTF.alignment(rows);" in regime
     assert regime.count("mtfrow") == 1  # one row per timeframe, nowhere else
-    assert 'data-vote-tf="${r.tf}"' in regime and "Stage A: ${v.vote === \"bull\"" in regime
+    assert 'data-vote-tf="${r.tf}"' in regime and "Bias: ${v.vote === \"bull\"" in regime
     assert "▲ BULLISH bias" in regime and "▼ BEARISH bias" in regime and '"WAIT"' in regime
     assert "Legacy context rule (fixed ${al.used.join(\"·\")}; used by Execution refinement context tags and zsu-0.1)" in regime
     assert "a different rule, not the trade direction" in regime
-    fn = app[app.index("function renderBias(rows) {"):app.index("// ---- Stage A liquidity taken")]
+    fn = app[app.index("function renderBias(rows) {"):app.index("// ---- Liquidity taken")]
     assert "innerHTML" not in fn and "return S.biasResult;" in fn  # no separate bias panel any more
     # the legacy rule's consumers are untouched
     assert "ExecSel.relation(e, MTF.alignmentAt(rd.day, e.at_ms / 1000, { pendingTfs: rd.pendingTfs }).state)" in app

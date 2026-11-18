@@ -1,4 +1,4 @@
-// Stage A directional bias bias-0.1 for the regime panel, shared by app.js and the Node tests
+// Directional bias bias-0.1 for the regime panel, shared by app.js and the Node tests
 // (tests/test_sentinel_stage_a_bias.py, parity with setups/stage_a_bias.py). Display only: it reads the panel's own
 // regime-0.3 rows (MTF.row: status + label at the replay instant, so nothing after it) and classifies nothing itself.
 // A timeframe votes only when its row is closed, verified and trending (trending_up bullish, trending_down bearish);

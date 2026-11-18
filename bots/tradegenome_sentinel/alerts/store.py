@@ -25,7 +25,6 @@ from bots.tradegenome_sentinel.data import native
 from bots.tradegenome_sentinel.live.feed import LIVE_DIR
 
 ROOT = native.STORAGE / "alerts"
-SETUP_TFS = ("1M", "3M", "5M", "15M")
 SNOOZE_MINUTES = (30, 120)
 
 
@@ -36,8 +35,6 @@ class Market:
     pair: str
     port: int
     dp: int
-    tracker: Path  # the Stage A forward tracker's folder (research/stagea_forward.mjs)
-    setup_tfs: tuple[str, ...]  # default setup alerts (owner decision 2026-10-24)
     near: str = "1"  # default "near your stop / target" distance, in price points
     level_near: str = "2"  # default "near a key level" distance, in price points
     live_dir: Path | None = None  # the live recorder's 1M folder, for the strategy engines below
@@ -45,18 +42,17 @@ class Market:
 
 
 MARKETS = {
-    "xau": Market("xau", "GOLD", "B-XAU_USDT", 8766, 2, native.STORAGE / "stagea_forward", ("5M",), "1.00", "2.00", LIVE_DIR,
+    "xau": Market("xau", "GOLD", "B-XAU_USDT", 8766, 2, "1.00", "2.00", LIVE_DIR,
                   ("ema5", "emabuy", "trend200")),
-    "natgas": Market("natgas", "NATGAS", "B-NATGAS_USDT", 8768, 3,
-                     native.STORAGE / "instruments" / "natgas" / "stagea_forward", ("15M",), "0.005", "0.010"),
+    "natgas": Market("natgas", "NATGAS", "B-NATGAS_USDT", 8768, 3, "0.005", "0.010"),
     # near / level distances: gold's divided by the ATR(5M) ratio in the profile (32.4, 20.2), on the 0.01 grid
-    "xag": Market("xag", "SILVER", "B-XAG_USDT", 8772, 2, native.STORAGE / "instruments" / "xag" / "stagea_forward", ("15M",), "0.03", "0.06",
+    "xag": Market("xag", "SILVER", "B-XAG_USDT", 8772, 2, "0.03", "0.06",
                   native.STORAGE / "instruments" / "xag" / "live" / "1m", ("ema5",)),
-    "cl": Market("cl", "CRUDE", "B-CL_USDT", 8774, 2, native.STORAGE / "instruments" / "cl" / "stagea_forward", ("15M",), "0.05", "0.10"),
-    # crypto (68_CRYPTO_LIVE_RECORDING.md): viewers and alerts, no Stage A tracker; gold's distances x the ATR(5M) ratio
+    "cl": Market("cl", "CRUDE", "B-CL_USDT", 8774, 2, "0.05", "0.10"),
+    # crypto (68_CRYPTO_LIVE_RECORDING.md): viewers and alerts; gold's distances x the ATR(5M) ratio
     # in the profile (27.88, 1.10), on the tick
-    "btc": Market("btc", "BTC", "B-BTC_USDT", 8776, 1, native.STORAGE / "instruments" / "btc" / "stagea_forward", ("15M",), "27.9", "55.8"),
-    "eth": Market("eth", "ETH", "B-ETH_USDT", 8778, 2, native.STORAGE / "instruments" / "eth" / "stagea_forward", ("15M",), "1.10", "2.20"),
+    "btc": Market("btc", "BTC", "B-BTC_USDT", 8776, 1, "27.9", "55.8"),
+    "eth": Market("eth", "ETH", "B-ETH_USDT", 8778, 2, "1.10", "2.20"),
 }
 _lock = threading.Lock()
 
@@ -108,7 +104,7 @@ def default_settings(m: Market) -> dict:
     (alerts/ema5.py), and emabuy: the EMA buy 15M live signals (alerts/emabuy.py), on markets with a live recorder
     folder only, each on the markets that run it (Market.engines)."""
     eng = {"ema5": lambda: ema5.defaults(m.key), "emabuy": lambda: dict(emabuy.DEFAULTS), "trend200": lambda: dict(trend200.DEFAULTS)}
-    return {**{k: eng[k]() for k in on_market(m)},"setup_tfs": list(m.setup_tfs), "sound": True, "session_only": True, "trades": True, "near": m.near,
+    return {**{k: eng[k]() for k in on_market(m)},"sound": True, "session_only": True, "trades": True, "near": m.near,
             "pnl_loss": "", "pnl_gain": "", "toast": True, "telegram": True, "snooze_until": None,
             "levels": True, "level_near": m.level_near}
 
@@ -117,7 +113,7 @@ def load(m: Market, root: Path = ROOT) -> dict:
     """{"settings": {...}, "alerts": [...]}, with defaults for anything missing."""
     d = _read(folder(m, root) / "alerts.json", {})
     s = {**default_settings(m), **(d.get("settings") or {})}
-    s["setup_tfs"] = [t for t in s["setup_tfs"] if t in SETUP_TFS]
+    s.pop("setup_tfs", None)  # SBR setup alerts were removed (owner, 18 Nov 2026)
     on = on_market(m)
     for k, of in (("ema5", lambda v: ema5.settings_of(v, m.key)), ("emabuy", emabuy.settings_of), ("trend200", trend200.settings_of)):
         if k in on:
@@ -234,8 +230,6 @@ def set_settings(m: Market, patch: dict, root: Path = ROOT, now: datetime | None
     with _lock:
         d = load(m, root)
         s = d["settings"]
-        if "setup_tfs" in patch:
-            s["setup_tfs"] = [t for t in SETUP_TFS if t in (patch["setup_tfs"] or [])]
         for k in ("sound", "session_only", "trades", "toast", "telegram", "levels"):
             if k in patch:
                 s[k] = bool(patch[k])

@@ -15,10 +15,10 @@
   "5M",
   "15M"
  ],
- "status": "parked",
- "status_note": "Parked 13 Nov 2026 (owner): removed from every view and from alerts after the gold backtest (sbr-0.1 37 trades, 4 wins, -37.0 R; sbr-0.2 5 trades, 0 wins). Research only: research_sbr_2026-11-13 on exp/sbr.",
+ "status": "rejected",
+ "status_note": "Removed from Sentinel 18 Nov 2026 (owner: \"SBR I do not want\"); parked since 13 Nov after the gold backtest (sbr-0.1 37 trades, 4 wins, -37.0 R; sbr-0.2 5 trades, 0 wins). Its research branch exp/sbr was deleted too; doc 74 is the record. Successor idea Sweep + shift (doc 80) also found no edge.",
  "created": "2026-11-13",
- "updated": "2026-11-13",
+ "updated": "2026-11-18",
  "idea": "Trade with the multi-timeframe trend after a stop-run against it: opposite-side liquidity is swept, structure then breaks in the trend direction and leaves an FVG or order block, and price retests that zone once and rejects it. Enter on the rejection, stop beyond the zone, target at the next liquidity in the trade direction.",
  "docs": [
   "docs/AiBot/TradeGenomeSentinel/74_SBR_SWEEP_BREAK_RETEST_SPEC.md",

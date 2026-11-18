@@ -4,6 +4,21 @@
 // (R5-X1 Option A); the state comes from the visible events alone (facts/zones01.py state_at). No orders.
 const EZ = {
   VERSION: "ez-0.1",
+  // ez-0.2 rejection-quality verdicts in words (facts/rejection_quality.py codes), for the chart's rejection tips
+  QUALITY_TEXT: {
+    NO_DEPARTURE: "price had not left the zone since it formed (the move that created it, or chop inside it)",
+    REPEAT: "a later candle of the same return; only the return's first rejection counts",
+    SHAPE: "no rejection shape: needs a rejection wick or a reclaim body closing in the trade direction",
+  },
+  qualityReason(q) {
+    if (!q) return "no ez-0.2 verdict for this rejection";
+    const [code, ret, depth, shape] = q;
+    const pct = depth == null ? null : Math.floor(Math.round(+depth * 1000) / 10);
+    if (code === "VALID") return `valid rejection: first return after price left the zone, wick ${pct}% into it, ${shape === "wick" ? "rejection wick" : "reclaim body"}`;
+    if (code === "LATER_RETURN") return `return ${ret} to the zone; only the first return counts`;
+    if (code === "SHALLOW") return `the wick reached only ${pct}% into the zone (needs 25%)`;
+    return EZ.QUALITY_TEXT[code] || code;
+  },
   KINDS: ["FVG", "OB"],
   PRECEDENCE: [["z_invalid", "INVALIDATED"], ["z_expired", "EXPIRED"], ["z_gap", "UNKNOWN"],
     ["z_mit_full", "FULLY_MITIGATED"], ["z_mit_partial", "PARTIALLY_MITIGATED"], ["z_touch", "TOUCHED"]],
