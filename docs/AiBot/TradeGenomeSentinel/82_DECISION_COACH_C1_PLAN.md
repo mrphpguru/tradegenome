@@ -296,6 +296,3 @@ viewer now computes its answer in the background once a minute, so a request get
     10 min, and a coach READY with no Telegram message: each one a mismatch, to explain before C2;
   - the READY / STAND ASIDE counts and the stand-aside reasons;
   - each journal trade against the card at its entry: the verdict, or "no setup on the card (off-plan)".
-- **Before the record began:** a dry run of the report over 11–18 Nov found every gold trade in the journal
-  (#267–#277) off-plan, i.e. with no live-strategy setup on the card. That is what the record will measure from now
-  on, against the card as it really was.
