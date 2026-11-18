@@ -58,7 +58,7 @@ MARKETS = {
     # first data ~27-31 Mar 2026 (31_MULTI_INSTRUMENT_ARCHITECTURE.md); earlier days are archived as no_data
     "natgas": Market("natgas", "B-NATGAS_USDT", native.STORAGE / "instruments" / "natgas" / "archive", date(2026, 3, 27),
                      "natgas/"),
-    # the archive needs only the pair, so these do not wait for the feat/silver and feat/crude profiles
+    # the archive needs only the pair
     "silver": Market("silver", "B-XAG_USDT", native.STORAGE / "instruments" / "xag" / "archive", date(2026, 1, 19), "xag/"),
     "crude": Market("crude", "B-CL_USDT", native.STORAGE / "instruments" / "cl" / "archive", date(2026, 3, 27), "cl/"),
     # owner 2026-11-09; owner 2026-11-10 "back fill all the data": from CoinDCX's first day (probed 10 Nov: bitcoin's

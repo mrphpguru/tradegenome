@@ -210,7 +210,7 @@ def _silver() -> Profile:
             "Fee is CoinDCX's listed 0.0118% per fill; not yet confirmed by the owner.",
             "Slippage rows are 0 / 1 / 2 / 3 ticks (gold's rows scale to a fraction of a tick at the small end).",
             "Live on main from 2026-11-03 (owner: all four markets behave the same): struct-0.1, as gold and natural gas. The "
-            "naming-0.1 bias of the earlier silver decision stays on feat/silver.",
+            "naming-0.1 bias of the earlier silver decision was dropped (feat/silver deleted 18 Nov 2026).",
             "Data gate 2026-10-30: 408,685 rows to 30 Oct, 99.95% of open-market minutes; besides the minutes before the first "
             "row, 4 missing minutes in 2 runs (27 May, 15 Jun); prints through weekends and the daily break as gold; 0 prices "
             "off the 0.01 grid. So no-trade and closed-window fills stay off, as for gold.",

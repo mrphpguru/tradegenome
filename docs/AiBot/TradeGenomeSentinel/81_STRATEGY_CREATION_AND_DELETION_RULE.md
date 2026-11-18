@@ -114,6 +114,10 @@ A state belongs to one **strategy × market**. EMA5 can be live on gold and reti
 |---|---|---|
 | Sweep + shift ss-0.1 | `exp/sweep-shift` | No candidate on six instruments (18 Nov 2026). Kept for more research (owner). |
 
+Also deleted on 18 Nov 2026 (setup work, not strategies): `feat/silver` and `feat/crude`, the earlier silver and crude
+market branches (naming-0.1 bias). Silver and crude run on main with struct-0.1, as gold and natural gas do (owner
+rule, 3 Nov 2026).
+
 ### Retired
 
 None yet.
@@ -123,6 +127,7 @@ None yet.
 | Strategy | Dates | Result | Why |
 |---|---|---|---|
 | SBR · Sweep · Break · Retest (formerly Stage A) | 20 Oct – 18 Nov 2026 | Gold backtest: sbr-0.1 37 trades, 4 won, −37R; sbr-0.2 5 trades, 0 won | No edge. The owner did not want it; code, jobs, alerts, tag and the `exp/sbr` branch were removed. Spec kept in doc 74. |
+| Four Green Break 0.1 / 0.2 (gold 5M, doc 51 on its branch) | 2 Nov – 18 Nov 2026 | All gold data 9 Jan – 1 Nov: 1,131 trades, 29.1 % won, −232.9R, PF 0.73; every period and month negative | No edge (near flat before fees). Branch `exp/four-green-break` deleted 18 Nov 2026. |
 
 ## 8 · Still to bring in line
 
