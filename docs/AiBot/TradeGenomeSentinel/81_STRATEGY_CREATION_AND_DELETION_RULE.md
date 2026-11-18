@@ -1,0 +1,134 @@
+# 81 · Strategy creation, going live, retirement and deletion (standing rule)
+
+Status: **rule from 18 Nov 2026 (owner: "please update the rule of strategy creation and deletion and must follow").**
+It applies to every strategy we have and every one we add. It works with doc 48 (strategy library), doc 49 (strategy
+tracking) and doc 76 (session analysis).
+
+Owner, 18 Nov 2026:
+- When an experiment shows no edge and we do not plan to go live or archive, we delete it. So an experiment must have
+  no relation with Sentinel: deleting its folder and branch removes it from the system completely.
+- Once a strategy is live, its research and backtest come under the live strategy, not under Experiments.
+- A live strategy may be retired.
+
+## 1 · The states
+
+```
+plan ──► EXPERIMENT ──► LIVE ──► RETIRED
+             │            │
+             ├─► ARCHIVED  └─► (deleted)
+             └─► DELETED
+```
+
+| State | Where it lives | Home page | Sentinel |
+|---|---|---|---|
+| **Experiment** | `exp/<name>` branch + `../tg-<name>` worktree, folder `research_<topic>_<date>` | Experiments | nothing |
+| **Archived** | the same branch and worktree, untouched | Experiments | nothing |
+| **Live** | engine in Sentinel; research under `strategy_library/entries/<id>/research/<name>` on main | Strategies page (with a research link) | engine, alerts, registry, baseline |
+| **Retired** | research, baselines and record kept in the library entry; registry status `retired` | Strategies page, marked retired | no engine, no alerts |
+| **Deleted** | gone; one line in §7 | — | — |
+
+A state belongs to one **strategy × market**. EMA5 can be live on gold and retired on silver.
+
+## 2 · Creating a strategy (plan → experiment)
+
+1. **Plan first, no code.** The rule in plain words, with a name and one worked example. The owner reads it (doc 80
+   is an example).
+2. **Experiment in isolation.**
+   - All code, data and pages go in the research folder on its own branch and worktree.
+   - On the T40, the worktree belongs to the live repo (`~/sentinel/tradegenome`), sparse, so it lists itself on the home
+     page.
+   - The pre-registration (pass line, data, periods) is committed before any result is read.
+   - A random-direction control is part of every test.
+3. **The experiment never touches Sentinel.**
+   - It may **read** Sentinel's code and data.
+   - Sentinel never imports, runs, schedules, shows, alerts or stores anything from it: no tracker jobs, viewer
+     switches, alert flags, trade-tag choices, registry rows or Laravel enums.
+4. **Neutral building blocks.**
+   - If the experiment needs a new reusable piece (a bias reader, a liquidity check, a structure fact), it goes into
+     Sentinel as a shared module with a **neutral name**, never named after the strategy.
+   - Deleting the strategy must never touch it. Lesson: `stage_a_bias.py` outlived Stage A and still carries its name.
+
+## 3 · The end of an experiment (the owner chooses)
+
+| Choice | What I do |
+|---|---|
+| **Go live** | §4 |
+| **Archive** | Nothing moves. The branch and worktree stay, and it stays under Experiments to research more later (Sweep + shift, 18 Nov 2026). |
+| **Delete** | §6 |
+
+## 4 · Going live
+
+1. **Live engine in Sentinel**, written fresh, with **parity** to the research. Example: the EMA5 silver baseline gave
+   536 = 536 trades.
+2. **Registry and baseline:**
+   - `strategies/registry.json` with `since`, per-market settings and evidence;
+   - the baseline built from the live engine's own code;
+   - the session table (doc 76).
+3. **The research moves under the live strategy:**
+   - copy the research folder to `docs/AiBot/TradeGenomeSentinel/strategy_library/entries/<id>/research/<name>` on
+     main (the folder loses its `research_` prefix, so it is no longer listed as an experiment);
+   - set `markets.<key>.research` in the registry, so the Strategies page links to it;
+   - point the strategy's doc at the new place.
+4. **Then delete the experiment branch and worktree** (§6 steps 1–3). The research now lives on main.
+
+## 5 · Retiring a live strategy (strategy × market)
+
+1. **The owner decides**, with the reason (for example: the paper record after 30 trades is below the backtest).
+2. **Planned code removal.**
+   - List every file that serves only this strategy on this market: engine, alerts pass, viewer panel, trade-tag
+     choice, jobs. The owner approves the list before anything is removed.
+   - Shared pieces stay.
+   - Run the tests, then deploy and restart the jobs involved.
+3. **Keep the record:**
+   - the registry status becomes `retired`, with `retired` (date) and `reason`;
+   - the baseline, the paper / live / real record and the research stay in the library entry;
+   - the Strategies page shows it as retired.
+4. **Retired, and later delete?** That is the owner's choice. Then the library entry and registry rows are removed too,
+   and one line goes into §7.
+
+## 6 · Deleting
+
+1. Check the worktree is clean and every commit is pushed (`git status`, `git log origin/<branch>..HEAD`).
+2. `git worktree remove ../tg-<name>` and `git branch -D exp/<name>` in **every** clone on the T40: the live repo
+   `~/sentinel/tradegenome` and the working copy `~/work/tradegenome`.
+3. `git push origin --delete exp/<name>`. Other machines (home PC, office) drop it on their next
+   `git fetch --prune` + `git branch -D`.
+4. If it ever reached Sentinel (it should not, §2.3), do the planned code removal of §5.2 first.
+5. Add **one line** to §7: name, dates, result in one sentence, why it was dropped. No code and no branch. This line
+   stops us testing the same idea again.
+
+## 7 · The register
+
+### Live
+
+| Strategy | Markets | Research |
+|---|---|---|
+| EMA5 snap-back 0.6 | gold, silver | silver: `strategy_library/entries/ema5-snapback/research/silver_2026-11-17` · gold: `exp/ema5-snapback` (to move, §8) |
+| EMA buy 15M 1.0 | gold | `exp/ema5-snapback` (to move, §8) |
+| EMA200 trendline F1 | gold | `exp/gold-trendline`, only on the home PC (to push and move, §8) |
+| FVG after CHoCH A | natural gas, crude | `research_natgas_choch_2026-11-04` on main (to move, §8) |
+
+### Archived (Experiments)
+
+| Strategy | Branch | Note |
+|---|---|---|
+| Sweep + shift ss-0.1 | `exp/sweep-shift` | No candidate on six instruments (18 Nov 2026). Kept for more research (owner). |
+
+### Retired
+
+None yet.
+
+### Deleted
+
+| Strategy | Dates | Result | Why |
+|---|---|---|---|
+| SBR · Sweep · Break · Retest (formerly Stage A) | 20 Oct – 18 Nov 2026 | Gold backtest: sbr-0.1 37 trades, 4 won, −37R; sbr-0.2 5 trades, 0 won | No edge. The owner did not want it; code, jobs, alerts, tag and the `exp/sbr` branch were removed. Spec kept in doc 74. |
+
+## 8 · Still to bring in line (live research not yet under its strategy)
+
+- **FVG after CHoCH:** `research_natgas_choch_2026-11-04` is on main. Move it to
+  `strategy_library/entries/ng-fvg-choch/research/natgas_choch_2026-11-04` and update the Strategies-page links that
+  point at `/x/research_natgas_choch_2026-11-04`.
+- **EMA5 gold and EMA buy 15M:** copy their folders from `exp/ema5-snapback` (on GitHub) into their entries, then delete
+  the branch.
+- **EMA200 trendline F1:** push `exp/gold-trendline` from the home PC first, then the same.

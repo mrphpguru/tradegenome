@@ -106,7 +106,11 @@ function rulesCard(s, ms, mk) {
     `<h3>Backtest evidence</h3><table>${s.evidence.map((e) => `<tr><td style="white-space:normal">${esc(e.period)}</td><td style="white-space:normal">${esc(e.result)}</td></tr>${e.note ? `<tr><td colspan="2" class="mute" style="text-align:left;white-space:normal"><small>${esc(e.note)}</small></td></tr>` : ""}`).join("")}</table>` +
     `<p><b>Verdict:</b> ${esc(s.verdict)}</p>` +
     `<h3>Versions</h3><table>${s.history.slice().reverse().map((v) => `<tr><td><b>${esc(v.version)}</b></td><td class="mute" style="text-align:left">${esc(v.date)}</td><td style="text-align:left;white-space:normal">${esc(v.change)}</td></tr>`).join("")}</table>` +
-    `<p class="mute"><small>Spec: ${esc(s.spec)}<br>Research: ${esc(s.research)}</small></p></div>`;
+    `<p class="mute"><small>Spec: ${esc(s.spec)}<br>Research: ${esc(s.research)}` +
+    // doc 81 §4: a live strategy's research sits under its library entry on main, opened through the home page
+    (ms && ms.research ? `<br><a href="${location.protocol}//${location.hostname}:8760/doc/TradeGenomeSentinel/${encodeURI(ms.research)}/results/index.html" target="_blank" rel="noopener">${esc(mk.label)} research and backtest ↗</a>` +
+      ` · <a href="${location.protocol}//${location.hostname}:8760/doc/TradeGenomeSentinel/${encodeURI(ms.research)}/README.md" target="_blank" rel="noopener">read me</a>` : "") +
+    `</small></p></div>`;
 }
 
 function compareCard(b, p, real) {

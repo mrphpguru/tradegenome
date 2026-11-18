@@ -29,8 +29,9 @@ candle. Silver's points are small, so they keep 4 decimals; 2 decimals would mov
 
 ## 2 · Backtest: FAIL (pre-registered, one run)
 
-Branch `exp/ema5-silver`, worktree `~/sentinel/tg-ema5-silver`,
-folder `research_ema5_silver_2026-11-17` (README with the pre-registration, `scripts/run.py`, `results/index.html`).
+Research (moved under the live strategy on 18 Nov 2026, doc 81 §4; the `exp/ema5-silver` branch was then deleted):
+`docs/AiBot/TradeGenomeSentinel/strategy_library/entries/ema5-snapback/research/silver_2026-11-17` (README with the pre-registration, `scripts/run.py`, `results/index.html`); the
+Strategies page links to it.
 CoinDCX XAG-USDT 1M, 19 Feb – 3 Nov 2026. Silver never shaped this rule, so all of it is clean data.
 
 | | Trades | Won | Net R | R a trade |
