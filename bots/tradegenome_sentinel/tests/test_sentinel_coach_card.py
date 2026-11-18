@@ -150,3 +150,28 @@ def test_the_other_markets_strip_links_to_their_trading_view():
     assert "SILVER" not in html
     assert node('return COACH.others(A, "h");', {"markets": []}) == ""
     assert "no setup right now" in node('return COACH.others(A, "h", true);', {"markets": []})
+
+
+def test_a_request_never_waits_on_a_new_minute(monkeypatch):
+    import threading, time
+    from bots.tradegenome_sentinel.viewer import coach_api
+    from bots.tradegenome_sentinel.alerts import store
+    gate, calls = threading.Event(), []
+
+    def slow(m, live, pf, rules):
+        calls.append(1)
+        gate.wait(5)
+        return {"market": m.key, "n": len(calls)}
+    monkeypatch.setattr(coach_api, "build", slow)
+    monkeypatch.setattr(coach_api, "_CACHE", {"xau": (0, {"market": "xau", "n": 0})})  # last minute's answer
+    monkeypatch.setattr(coach_api, "_BUSY", set())
+    m = store.MARKETS["xau"]
+    t0 = time.time()
+    assert coach_api.get(m, None, dict, None) == {"market": "xau", "n": 0} and time.time() - t0 < 0.5
+    assert coach_api.get(m, None, dict, None)["n"] == 0 and calls == [1]  # one computation at a time
+    gate.set()
+    for _ in range(50):
+        if coach_api._CACHE["xau"][1]["n"] == 1:
+            break
+        time.sleep(0.05)
+    assert coach_api.get(m, None, dict, None)["n"] == 1

@@ -143,17 +143,38 @@ def build(m, live, portfolio: dict, instrument_rules, now_ms: int | None = None)
     return out
 
 
-def get(m, live, portfolio_fn, instrument_rules) -> dict:
-    """The answer of this minute, computed once (a phone polls every 5 s)."""
+_BUSY: set = set()  # markets whose answer is being computed
+
+
+def _refresh(m, live, portfolio_fn, instrument_rules, minute: int) -> None:
+    try:
+        out = build(m, live, portfolio_fn(), instrument_rules)
+    except Exception as e:  # noqa: BLE001 - the card says why
+        out = {"error": f"{type(e).__name__}: {e}"}
+    with _LOCK:
+        _CACHE[m.key] = (minute, out)
+        _BUSY.discard(m.key)
+
+
+def get(m, live, portfolio_fn, instrument_rules, wait_s: float = 30.0) -> dict:
+    """This minute's answer, computed once in the background (a phone polls every 5 s, the other viewers every 20 s). A
+    request never waits on a new minute: it gets the last answer while the new one is computed. Only the very first one
+    is waited for (up to wait_s)."""
     minute = int(time.time() // 60)
     with _LOCK:
         hit = _CACHE.get(m.key)
-        if hit and hit[0] == minute:
-            return hit[1]
-    out = build(m, live, portfolio_fn(), instrument_rules)
-    with _LOCK:
-        _CACHE[m.key] = (minute, out)
-    return out
+        if (not hit or hit[0] != minute) and m.key not in _BUSY:
+            _BUSY.add(m.key)
+            threading.Thread(target=_refresh, args=(m, live, portfolio_fn, instrument_rules, minute), daemon=True).start()
+    if hit:
+        return hit[1]
+    end = time.time() + wait_s
+    while time.time() < end:
+        time.sleep(0.2)
+        with _LOCK:
+            if m.key in _CACHE:
+                return _CACHE[m.key][1]
+    return {"error": "the coach is still computing its first answer"}
 
 
 # ---- Other markets (owner, 18 Nov): reviewing gold, a setup on crude still shows. Each viewer computes its own answer;
@@ -170,7 +191,7 @@ def summary(key: str, label: str, port: int, a: dict) -> dict:
     return {"key": key, "label": label, "port": port, "cards": cards, "error": a.get("error")}
 
 
-def _fetch(port: int, timeout: float = 4.0) -> dict:
+def _fetch(port: int, timeout: float = 8.0) -> dict:
     import urllib.request
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/coach", timeout=timeout) as r:
