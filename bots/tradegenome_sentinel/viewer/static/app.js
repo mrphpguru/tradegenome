@@ -2941,15 +2941,26 @@ function storyMarks(st) {
     `gap candle ${g.size} ${sh ? "above" : "below"} EMA5 · ${g.under ? `under the ${st.min_gap} filter (the real rule does not count it)` : `passes the ${st.min_gap} filter`}`);
   if (st.ret_ms) add(st.ret_ms, far, "#a78bfa", "circle", `R ${st.share}%`, `return candle: ${st.share}% of its body ${sh ? "below" : "above"} EMA5 · ready if the next close is ${sh ? "≤" : "≥"} ${st.need}`);
   if (st.conf_ms) add(st.conf_ms, far, "#38bdf8", "circle", "C", `confirm candle closed ${st.conf_close}: a setup only with a smaller filter`);
-  for (const k of st.marks || []) add(k.ms, far, "#c084fc", "circle", k.text, k.tip || k.text);  // a strategy's own steps (FVG after CHoCH: CHoCH, FVG)
+  for (const k of st.marks || []) {  // a strategy's own steps (FVG after CHoCH: the swing broken, the swing low / high, the CHoCH close, the FVG)
+    const pos = k.pos === "above" ? "aboveBar" : k.pos === "below" ? "belowBar" : far;
+    add(k.ms, pos, /^CHoCH/.test(k.text) ? "#e879f9" : "#c084fc", /^CHoCH/.test(k.text) ? (pos === "aboveBar" ? "arrowDown" : "arrowUp") : "circle", k.text, k.tip || k.text);
+  }
   return out;
 }
 
 // a strategy's boxes from its alert (FVG after CHoCH: the 3M FVG from its first candle to the setup)
 function drawStoryBoxes(ctx, X, right, paneW) {
   const m = S.al.mark, st = m && !m.pending && m.story;
-  if (!st || !st.boxes) return;
-  for (const b of st.boxes) {
+  if (!st) return;
+  for (const g of st.segments || []) {  // a level from the swing it belongs to, to the candle that broke it
+    const a = X(g.from_ms / 1000), e = X(g.to_ms / 1000), y = candles.priceToCoordinate(+g.price);
+    if (a === null || y === null) continue;
+    const x2 = e === null ? right : e;
+    ctx.strokeStyle = "rgba(232,121,249,0.95)"; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]);
+    ctx.beginPath(); ctx.moveTo(a, y); ctx.lineTo(x2, y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = "#f5d0fe"; ctx.fillText(g.name, a + 3, y - 12);
+  }
+  for (const b of st.boxes || []) {
     const a = X(b.from_ms / 1000), e = b.to_ms ? X(b.to_ms / 1000 + 180) : right;
     const yt = candles.priceToCoordinate(+b.high), yb = candles.priceToCoordinate(+b.low);
     if (a === null || yt === null || yb === null) continue;

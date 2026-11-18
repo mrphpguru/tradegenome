@@ -242,7 +242,7 @@ class Engine:
                 fvg = fvg or one
                 if meets_b and fvg_b is None:
                     fvg_b = one
-            out.append({"s": s, "at": m["at"], "t": m["t"], "price": m["price"], "level": level, "day": day, "end_i": end_i, "cancel_ms": cancel, "fvg": fvg, "fvg_b": fvg_b})
+            out.append({"s": s, "at": m["at"], "t": m["t"], "ref": m["ref"], "origin": origin, "price": m["price"], "level": level, "day": day, "end_i": end_i, "cancel_ms": cancel, "fvg": fvg, "fvg_b": fvg_b})
         return out, times
 
     def net(self, s, entry, px, risk, slip):
@@ -276,7 +276,8 @@ class Engine:
         for g in sigs:
             s, f = g["s"], g["fvg"] if rule == "A" else g.get("fvg_b")
             open_ms, close_ms = g["day"] + a, g["day"] + z
-            row = {"key": str(g["at"]), "side": "buy" if s == 1 else "sell", "s": s, "at": g["at"], "t": g["t"], "broke": g["price"], "level": g["level"], "open_ms": open_ms, "close_ms": close_ms}
+            row = {"key": str(g["at"]), "side": "buy" if s == 1 else "sell", "s": s, "at": g["at"], "t": g["t"], "broke": g["price"], "level": g["level"], "open_ms": open_ms, "close_ms": close_ms,
+                   "ref": g.get("ref"), "origin": g.get("origin")}  # the swing broken and the swing the stop sits beyond, for "show"
             out.append(row)
             over = g["end_i"] < len(times) or last + 60_000 >= g["day"] + DAY
             if f is None:

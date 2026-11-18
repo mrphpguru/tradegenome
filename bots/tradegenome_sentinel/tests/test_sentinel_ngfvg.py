@@ -246,8 +246,12 @@ def test_show_names_each_line_and_draws_the_choch_and_the_fvg():
     assert w["level_names"] == ["Entry", "SL", "Target"] and w["url"].endswith("&levels=83.4,82.48,84.32&names=Entry%2CSL%2CTarget")
     assert "view=trading" in w["url"]
     x = {"key": "1794996900000", "side": "buy", "s": 1, "at": 1794996900000, "t": 1794996000000, "broke": 83.42, "level": 82.49,
+         "ref": 1794988800000, "origin": 1794990600000,
          "low": 83.39, "high": 83.42, "gap": 3, "candle": 1794997620000, "ready": 1794997980000, "entry": 83.4, "stop": 82.48, "target": 84.32}
     st = loop.ngfvg_story(ngfvg.for_market("cl"), x)
-    assert [mk["text"] for mk in st["marks"]] == ["CHoCH", "FVG"] and "broke 83.42" in st["marks"][0]["tip"]
+    # the swing broken (13:30 IST lower high), the swing low (14:00), the CHoCH on the last 3M candle of the 15M 15:30
+    # candle (15:42) whose close broke 83.42, the FVG
+    assert [mk["text"] for mk in st["marks"]] == ["LH 83.42", "low 82.49", "CHoCH ↑", "FVG"]
+    assert st["marks"][2]["ms"] == 1794996000000 + 12 * 60_000 and "15:30–15:45 IST closed above 83.42" in st["marks"][2]["tip"]
+    assert st["segments"] == [{"from_ms": 1794988800000, "to_ms": 1794996900000, "price": "83.42", "name": "CHoCH level 83.42"}]
     assert st["boxes"] == [{"from_ms": 1794997440000, "to_ms": 1794997980000, "low": "83.39", "high": "83.42", "name": "3M FVG 83.39–83.42"}]
-    assert [ln["name"] for ln in st["lines"]] == ["CHoCH level", "swing (SL beyond)"]

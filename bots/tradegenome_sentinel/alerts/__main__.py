@@ -12,7 +12,7 @@ import urllib.parse
 import sys
 import time
 import traceback
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 
@@ -473,20 +473,35 @@ def pass_ngfvg(m: store.Market, state: dict, s: dict, now: datetime, root: Path,
     st["sent"] = sorted(sent)[-1000:]
 
 
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
 def ngfvg_story(eng, x: dict) -> dict:
-    """What "show" draws for an FVG after CHoCH message (owner 18 Nov): the 15M CHoCH candle and the level it broke,
-    the 3M FVG box from its first candle to the setup, and the swing the stop sits beyond."""
-    p = eng.p
-    marks = [{"ms": x["t"], "text": "CHoCH", "tip": f"15M CHoCH (closed {datetime.fromtimestamp(x['at'] / 1000, UTC):%H:%M} UTC) broke {p(x['broke'])}"}]
-    boxes = []
+    """What "show" draws for an FVG after CHoCH message (owner 18 Nov). The CHoCH is a 15M event, drawn so it reads on
+    the 3M chart too: the swing it broke (the last lower high before a buy, higher low before a sell), the swing the stop
+    sits beyond, and the 15M candle whose CLOSE broke it, marked on its last 3M candle (where that close happens), with
+    the level as a segment from the swing to the break. Then the 3M FVG box from its first candle to the setup."""
+    p, buy = eng.p, x.get("s", 1) > 0
+    ist = lambda ms: datetime.fromtimestamp(ms / 1000, IST).strftime("%H:%M")  # noqa: E731
+    close15 = x["t"] + 12 * 60_000  # the last 3M candle of the 15M candle that closed beyond the swing
+    hi, lo = ("above", "below") if buy else ("below", "above")
+    marks = [{"ms": close15, "pos": hi, "text": "CHoCH ↑" if buy else "CHoCH ↓", "tip": f"15M candle {ist(x['t'])}–{ist(x['at'])} IST closed "
+              f"{'above' if buy else 'below'} {p(x['broke'])}: the first close through the last {'lower high' if buy else 'higher low'} "
+              f"→ the 15M swing changes {'up' if buy else 'down'} (a wick through it does not count)"}]
+    if x.get("ref"):
+        marks.insert(0, {"ms": x["ref"], "pos": hi, "text": f"{'LH' if buy else 'HL'} {p(x['broke'])}",
+                         "tip": f"15M {ist(x['ref'])} IST: the last {'lower high' if buy else 'higher low'} of the {'down' if buy else 'up'} move, {p(x['broke'])}"})
+    if x.get("origin") and x.get("level") is not None:
+        marks.insert(1, {"ms": x["origin"], "pos": lo, "text": f"{'low' if buy else 'high'} {p(x['level'])}",
+                         "tip": f"15M {ist(x['origin'])} IST: the swing {'low' if buy else 'high'} before the CHoCH; the SL sits beyond it"})
+    boxes, segs = [], []
+    if x.get("ref"):
+        segs.append({"from_ms": x["ref"], "to_ms": x["at"], "price": str(x["broke"]), "name": f"CHoCH level {p(x['broke'])}"})
     if x.get("candle") is not None and x.get("low") is not None:
-        marks.append({"ms": x["candle"], "text": "FVG", "tip": f"3M FVG {p(x['low'])}–{p(x['high'])} ({x.get('gap')} ticks)"})
+        marks.append({"ms": x["candle"], "pos": lo, "text": "FVG", "tip": f"3M FVG {p(x['low'])}–{p(x['high'])} ({x.get('gap')} ticks), the first after the CHoCH"})
         boxes.append({"from_ms": x["candle"] - 180_000, "to_ms": x.get("exit_ms") or x.get("fill_ms") or x.get("ready"),
                       "low": str(x["low"]), "high": str(x["high"]), "name": f"3M FVG {p(x['low'])}–{p(x['high'])}"})
-    lines = [{"price": str(x["broke"]), "name": "CHoCH level"}]
-    if x.get("level") is not None:
-        lines.append({"price": str(x["level"]), "name": "swing (SL beyond)"})
-    return {"side": "long" if x.get("s", 1) > 0 else "short", "marks": marks, "boxes": boxes, "lines": lines}
+    return {"side": "long" if buy else "short", "marks": marks, "boxes": boxes, "segments": segs}
 
 
 TREND200_LATE = timedelta(minutes=10)  # an EMA200 trendline F1 message older than this is recorded, not pushed
