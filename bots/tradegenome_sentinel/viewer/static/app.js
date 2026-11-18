@@ -542,7 +542,8 @@ function renderCoach() {
 
 function coachLines() {
   if (!coachOn() || !S.coach) return;
-  for (const l of COACH.lines(S.coach)) {
+  const shown = S.al.mark && !S.al.mark.pending ? (S.al.mark.levels || []).map(Number) : [];  // an alert's own named line wins
+  for (const l of COACH.lines(S.coach).filter((x) => !shown.includes(x.price))) {
     S.lines.push(candles.createPriceLine({ price: l.price, color: l.color, lineWidth: 1, lineStyle: l.style, axisLabelVisible: true, title: l.title }));
     S.lineTips.push({ price: l.price, tip: `${l.title} ${l.price.toFixed(DP)} (decision coach, ${COACH.top(S.coach).setup.name})` });
   }
