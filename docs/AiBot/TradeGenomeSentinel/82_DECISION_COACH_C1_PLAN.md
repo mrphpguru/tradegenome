@@ -280,3 +280,22 @@ shape: stage, side, levels, the strategy's own steps, the tested plan, and "read
   −₹1,016 = −5.7R at gold's ₹178 per trade), 3 losses in a row (half risk), the week at −11R (half risk) and the month
   at −23.7 % of the account (stand aside, review first). The natural gas FVG setup shows STAND ASIDE for the daily
   stop. These are the journal's real numbers.
+
+**After step 5, 18 Nov (owner): other markets' setups on every page** (a282824f, e229af54). Reviewing gold, a setup on
+crude still shows: in Live, in both views, one line per ready / open / forming setup on another market at the top of
+the deck and of the side panel, linked to that market's Trading view (`/api/coach/others`, asked every 20 s). Each
+viewer now computes its answer in the background once a minute, so a request gets the last answer at once.
+
+**Step 6, the shadow week, started 18 Nov 2026 ~15:45 IST; report due 25 Nov** (957e7ec9 + the start rows).
+- **Record:** each viewer of a market with a live strategy writes `storage/bot-sentinel/coach/shadow/<market>/<date>.jsonl`:
+  a `start` row when it starts, then a row only when a setup appears, changes stage or verdict, or goes away (verdict,
+  reason, levels, size, rules version). Append-only. It runs whether or not a page is open.
+- **Report:** `python -m bots.tradegenome_sentinel.coach.shadow report --days 7` on the T40, from each market's first
+  `start` row:
+  - a Telegram ready / setup message (EMA5, EMA buy, EMA200 trendline, FVG after CHoCH) with no coach card within
+    10 min, and a coach READY with no Telegram message: each one a mismatch, to explain before C2;
+  - the READY / STAND ASIDE counts and the stand-aside reasons;
+  - each journal trade against the card at its entry: the verdict, or "no setup on the card (off-plan)".
+- **Before the record began:** a dry run of the report over 11–18 Nov found every gold trade in the journal
+  (#267–#277) off-plan, i.e. with no live-strategy setup on the card. That is what the record will measure from now
+  on, against the card as it really was.

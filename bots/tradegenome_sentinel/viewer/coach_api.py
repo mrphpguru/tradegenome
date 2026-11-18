@@ -222,6 +222,8 @@ def shadow_loop(m, live, portfolio_fn, instrument_rules, stop=None, every_s: flo
     from bots.tradegenome_sentinel.coach import shadow
     record = record or shadow.append
     state, done = {}, None
+    record([{"at_ms": int(time.time() * 1000), "market": m.key, "stage": "start", "engine": None, "key": None,
+             "state": None, "reason": "the recorder started (viewer start)"}])  # the report's coverage begins here
     while not (stop and stop.is_set()):
         try:
             get(m, live, portfolio_fn, instrument_rules, wait_s=120)

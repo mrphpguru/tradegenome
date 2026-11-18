@@ -55,6 +55,8 @@ def test_the_viewer_records_each_new_minute_once(monkeypatch):
 
     def rec(rows):
         got.extend(rows)
-        stop.set()
+        if len(got) >= 2:
+            stop.set()
+    threading.Timer(2.0, stop.set).start()  # never hangs the suite
     coach_api.shadow_loop(store.MARKETS["xau"], None, dict, None, stop=stop, every_s=0.01, record=rec)
-    assert len(got) == 1 and got[0]["at_ms"] == 29_915_333 * 60_000 and json.dumps(got)
+    assert [r["stage"] for r in got] == ["start", "ready"] and got[1]["at_ms"] == 29_915_333 * 60_000 and json.dumps(got)

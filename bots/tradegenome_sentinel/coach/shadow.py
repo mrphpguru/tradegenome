@@ -90,6 +90,7 @@ def telegram(fired_rows: list[dict], start_ms: int, end_ms: int) -> list[dict]:
 
 def compare(market: str, coach_rows: list[dict], tg: list[dict], trades: list[dict]) -> dict:
     """Pure: the mismatches and counts of one market."""
+    coach_rows = [r for r in coach_rows if r["stage"] != "start"]
     shown = [r for r in coach_rows if r["stage"] in ("ready", "open")]
     missed = [m for m in tg if not any(r["engine"] == m["engine"] and abs(r["at_ms"] - m["at_ms"]) <= NEAR_MS for r in shown)]
     ready = [r for r in coach_rows if r["stage"] == "ready" and r.get("state") == "READY"]
@@ -142,11 +143,19 @@ def report(days: int = 7, now: datetime | None = None) -> str:
         if p.exists():
             fired = [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()]
         try:
-            trades = journal.trades_between(mk, datetime.fromtimestamp(start_ms / 1000, UTC), now)
+            trades = journal.trades_between(mk, datetime.fromtimestamp(start_ms / 1000, UTC), now)  # noqa: E501
         except Exception as e:  # noqa: BLE001 - the report says the journal was not read
             trades, lines = [], lines + [f"{m.label}: journal not read ({type(e).__name__})"]
-        c = compare(mk, read(mk, start_ms, end_ms), telegram(fired, start_ms, end_ms), trades)
-        lines.append(f"\n{m.label}: {c['telegram']} Telegram setup messages · {c['coach_rows']} coach changes · "
+        rows = read(mk, start_ms, end_ms)
+        starts = [r["at_ms"] for r in rows if r["stage"] == "start"]
+        if not starts:
+            lines.append(f"\n{m.label}: no coach record in this window yet")
+            continue
+        s0 = min(starts)  # compare only from when the recorder ran; a restart is a short gap, named below
+        trades = [t for t in trades if (t.get("opened_ms") or 0) >= s0]
+        c = compare(mk, [r for r in rows if r["stage"] != "start"], telegram(fired, s0, end_ms), trades)
+        lines.append(f"\n{m.label}: recorded since {_hm(s0)} · {len(starts)} viewer start(s)")
+        lines.append(f"  {c['telegram']} Telegram setup messages · {c['coach_rows']} coach changes · "
                      f"ready verdicts {c['verdicts'] or 'none'}")
         for x in c["missed"]:
             lines.append(f"  MISMATCH Telegram {x['engine']} {x['event']} {_hm(x['at_ms'])} with no coach card within 10 min")
