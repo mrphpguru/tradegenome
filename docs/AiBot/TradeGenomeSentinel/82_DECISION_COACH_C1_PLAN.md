@@ -253,3 +253,30 @@ shape: stage, side, levels, the strategy's own steps, the tested plan, and "read
   only), not hard as in §8. Version 2 kept that; the owner confirms or switches them back on /rules.
 - **Tests:** `test_sentinel_coach_answer.py` (8), including a guard that no answer says buy/sell now, should, will,
   recommend or similar. All coach tests pass (36).
+
+**Step 5, done 18 Nov 2026: `/api/coach` and the card in Trading view** (2ee6c843, ee7fd0f3).
+- **Server:** `viewer/coach_api.py` gathers the inputs once a minute per market and calls `coach/answer.py`; nothing is
+  written or ordered. `coach/inputs.py` shapes them (pure, tested):
+  - DAY: the bias panel's 15M / 1H rows (turning counts as its direction), the session from the session catalog,
+    ATR(15M) 14 against its 20-day median (the live recorder's minutes), the nearest tier-1 news (an hour back too),
+    the feed's freshness;
+  - FOCUS: the live chart's untouched key levels, one row per price, three each side;
+  - SELF: the journal of every market since the month start. The day starts 05:30 IST. A trade without R (the
+    CoinDCX-synced ones) counts its money ÷ its own market's risk per trade, so the day's R is the same on every card;
+  - size: the wallet balances (named "not read" when older than 15 min), CoinDCX's rate and lot rules, and every open
+    lot at its own SL.
+  - A source that cannot be read is listed under "Not read"; the card goes on without it.
+- **Page (`coach.js`, Trading view in Live only; Analysis view unchanged):**
+  - side panel top: rules version and risk per trade, one card per setup (verdict, beats, plan steps, size), then DAY
+    and SELF;
+  - the deck under the chart (phone): the top card's verdict in one line; with no setup, the nearest level above and
+    below;
+  - chart: the top setup's entry, SL and target (or +1R) as dashed lines;
+  - in a trade, the position card adds the open setup's plan steps.
+- **Open trades:** 1R stays the strategy's first stop when the SL has moved (EMA200 trendline steps).
+- **Tests:** `test_sentinel_coach_card.py` (7: inputs, Node render, escaping, vocabulary guard, page wiring). Coach 43;
+  viewer, trade view, journal view, chart tools and live-delta tests pass.
+- **First live answer, 18 Nov (London):** every market shows the daily stop reached (3 gold trades today,
+  −₹1,016 = −5.7R at gold's ₹178 per trade), 3 losses in a row (half risk), the week at −11R (half risk) and the month
+  at −23.7 % of the account (stand aside, review first). The natural gas FVG setup shows STAND ASIDE for the daily
+  stop. These are the journal's real numbers.
