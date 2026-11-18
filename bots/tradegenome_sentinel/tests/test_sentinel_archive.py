@@ -122,13 +122,16 @@ def test_every_market_has_its_own_pair_folder_and_prefix_and_the_daily_task_runs
     assert "sys.argv=['archive', " + ", ".join(f"'{k}'" for k in daily.MARKETS) + "]" in cmd
 
 
-def test_the_fcr_paper_record_runs_before_the_backup_and_only_where_its_worktree_exists():
+def test_sentinel_never_runs_or_serves_an_experiment():
+    """Doc 81 §2.3: an experiment lives only in its research worktree; Sentinel's jobs never run, serve or link one
+    (FCR Break's daily paper record and page server were removed, owner 18 Nov 2026)."""
     root = Path(__file__).resolve().parents[1]
-    cmd = (root / "archive/run_archive.cmd").read_text(encoding="utf-8")
-    assert cmd.index('sys.argv=[\'archive\'') < cmd.index("forward_daily.py") < cmd.index("backup_data")
-    assert 'if exist "%FCR_DAILY%"' in cmd and "fcr_paper.log" in cmd
-    ops = (root / "ops/start_sentinel.ps1").read_text(encoding="utf-8")
-    assert "if (Test-Path $fcrPages)" in ops and "'--bind', '127.0.0.1'" in ops
+    files = ["archive/run_archive.cmd", "ops/linux/run_archive.sh", "ops/start_sentinel.ps1", "ops/linux/install.sh",
+             "ops/linux/sentinel_job.py", "home/static/index.html"]
+    for rel in files:
+        text = (root / rel).read_text(encoding="utf-8")
+        for bad in ("../tg-", "..\\tg-", "tg-fcr", "forward_daily.py", "fcr-pages", "FCR paper test"):
+            assert bad not in text, (rel, bad)
 
 
 def test_crypto_counts_weekend_minutes_as_open_market_gaps():

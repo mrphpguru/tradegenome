@@ -24,7 +24,7 @@ def linux_jobs() -> set[str]:
 
 
 def test_every_windows_job_runs_on_linux():
-    windows = set(re.findall(r"Name = '([a-z0-9-]+)'; (?!Key)", PS1)) - {"fcr-pages"}  # research pages: only where tg-fcr exists
+    windows = set(re.findall(r"Name = '([a-z0-9-]+)'; (?!Key)", PS1))
     rename = {"account-sync": "account"}
     assert {rename.get(n, n) for n in windows} == linux_jobs()
 

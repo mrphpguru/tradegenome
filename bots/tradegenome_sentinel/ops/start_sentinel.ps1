@@ -45,11 +45,6 @@ $jobs = @(
 $jobs += @{ Name = 'home'; Port = 8760; Match = "home import server; server.main()"; Exe = $py; Args = @('-I', '-c', ('"' + "import sys; sys.path.insert(0, r'$repo'); from bots.tradegenome_sentinel.home import server; server.main()" + '"')) }
 $jobs += @{ Name = 'library'; Port = 8795; Match = 'library\server.py'; Exe = $py; Args = @('-I', ('"' + (Join-Path $repo 'bots\tradegenome_sentinel\library\server.py') + '"'), '--port', '8795') }
 
-# FCR Break research pages for phone and PC (`tailscale serve` on 8770 points here): only where that research worktree exists
-$fcrPages = Join-Path (Split-Path -Parent $repo) 'tg-fcr\docs\AiBot\TradeGenomeSentinel\research_fcr_2026-11-02\results'
-if (Test-Path $fcrPages) {
-    $jobs += @{ Name = 'fcr-pages'; Port = 8770; Match = 'http.server 8770'; Exe = $py; Args = @('-I', '-m', 'http.server', '8770', '--bind', '127.0.0.1', '--directory', ('"' + $fcrPages + '"')) }
-}
 
 function Log($msg) { Add-Content -Path (Join-Path $logs 'supervisor.log') -Value ("{0:u} {1}" -f (Get-Date).ToUniversalTime(), $msg) }
 

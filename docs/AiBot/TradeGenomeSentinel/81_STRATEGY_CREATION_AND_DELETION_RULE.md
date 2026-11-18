@@ -112,6 +112,7 @@ A state belongs to one **strategy × market**. EMA5 can be live on gold and reti
 
 | Strategy | Branch | Note |
 |---|---|---|
+| FCR Break and Retest 0.1 (gold, doc 52 on its branch) | `exp/fcr-break` (T40 worktree `~/sentinel/tg-fcr`, sparse) | Gold backtest 9 Jan – 1 Nov: 121 trades, 24 % won, −29.6R, no edge. Its daily paper record and page server ran from Sentinel's archive job and supervisor; those hooks were removed on 18 Nov 2026 (doc 81 §2.3), so the paper record has stopped. On the T40 it never ran: the worktree was missing from 11 Nov. Kept as an experiment (owner). |
 | Sweep + shift ss-0.1 | `exp/sweep-shift` | No candidate on six instruments (18 Nov 2026). Kept for more research (owner). |
 | Structure engine research: trader-structure 0.1 → 0.2b, swing naming, the owner's 15M labels (not a strategy) | `exp/structure-15m` (T40 worktree `~/sentinel/tg-structure-15m`, sparse: `structure_reviews/`) | 23–30 Oct 2026, gold 15M. The engine, labeller, validation reviews 0.1 / 0.2 / 0.2b, the independent review package, research on multi-timeframe structure, protected levels and naming, and specs 41–45. Never promoted; live Sentinel uses struct-0.1 / 0.2. Kept (owner, 18 Nov 2026). |
 

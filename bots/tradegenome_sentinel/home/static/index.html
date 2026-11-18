@@ -351,7 +351,6 @@ function renderAlerts(all) {
 let firstPort = 8766, catalogKey = "";
 function renderTools(d) {
   const p = firstPort;
-  const paper = (d.experiments || []).flatMap((e) => e.pages.filter((x) => x.path.endsWith("forward.html")).map((x) => ({ e, x })))[0];
   const tiles = [
     [at(p, "/?mode=live&drawer=pf"), "pos", "Positions", "All open CoinDCX positions and P&L"],
     [at(p, "/?mode=live&drawer=journal"), "list", "Trades", "Your orders, fills and journal"],
@@ -360,7 +359,6 @@ function renderTools(d) {
     [at(d.library_port || 8795, "/"), "lib", "Strategy library", "Ideas, versions, runs, your reviews"],
     ["/decisions", "list", "Your decisions", "Trades you took or left, week, month, quarter"],
   ];
-  if (paper) tiles.push([`/x/${encodeURIComponent(paper.e.id)}/${paper.x.path}`, "flask", "FCR paper test", "Daily paper record, updates after 06:00"]);
   if (isLocal) tiles.push(["http://tradegenome.test/admin/today", "app", "Trading app", "Today cockpit (this PC only)"]);
   $("tl").innerHTML = tiles.map(([href, ic, t, s]) => `<a class="tile" href="${esc(href)}" data-search="${esc(t + " " + s)}"><span class="ic">${svg(ic)}</span><div><b>${esc(t)}</b><span>${esc(s)}</span></div></a>`).join("");
 }

@@ -7,8 +7,6 @@ REPO=$(pwd)
 mkdir -p storage/bot-sentinel/archive storage/bot-sentinel/logs
 $PY -I -c "import sys, runpy; sys.path.insert(0, '$REPO'); sys.argv=['archive', 'gold', 'natgas', 'silver', 'crude', 'eth', 'btc']; runpy.run_module('bots.tradegenome_sentinel.archive', run_name='__main__')" >> storage/bot-sentinel/archive/task.log 2>&1
 export TG_REPO="$REPO"
-FCR=../tg-fcr/docs/AiBot/TradeGenomeSentinel/research_fcr_2026-11-02/scripts/forward_daily.py
-[ -f "$FCR" ] && $PY -I "$FCR" >> storage/bot-sentinel/logs/fcr_paper.log 2>&1
 NG=docs/AiBot/TradeGenomeSentinel/strategy_library/entries/ng-fvg-choch/research/natgas_choch_2026-11-04/scripts/paper_daily.py
 [ -f "$NG" ] && $PY -I "$NG" >> storage/bot-sentinel/logs/natgas_paper.log 2>&1
 NIGHT=docs/AiBot/TradeGenomeSentinel/strategy_library/entries/ng-fvg-choch/research/natgas_choch_2026-11-04/scripts/paper_night.py
