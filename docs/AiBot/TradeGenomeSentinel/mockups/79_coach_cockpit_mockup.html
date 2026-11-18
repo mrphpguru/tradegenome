@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision Coach Mockup</title>
+<style>
+:root{--bg:#0f1420;--panel:#171e2e;--panel2:#1e2739;--line:#2a3550;--text:#e7ecf5;--mute:#93a0b8;--blue:#4c8dff;--green:#2fbf71;--red:#ef5350;--amber:#f2a93b;--violet:#a77bff;--chip:#24304a}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f4f6fb;--panel:#fff;--panel2:#f0f3f9;--line:#d9dfeb;--text:#152033;--mute:#5d6b82;--chip:#e8edf6}}
+:root[data-theme="light"]{--bg:#f4f6fb;--panel:#fff;--panel2:#f0f3f9;--line:#d9dfeb;--text:#152033;--mute:#5d6b82;--chip:#e8edf6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:12px 16px 60px}
+.banner{background:var(--chip);border:1px dashed var(--amber);color:var(--text);border-radius:10px;padding:8px 12px;font-size:12.5px;margin-bottom:10px}
+.banner b{color:var(--amber)}
+h1{font-size:19px;margin:4px 0 2px}
+.sub{color:var(--mute);font-size:12.5px;margin-bottom:12px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:12px;scrollbar-width:thin}
+.tabs button{flex:0 0 auto;background:var(--panel2);color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}
+.tabs button.on{color:#fff;background:var(--blue);border-color:var(--blue)}
+.screen{display:none}.screen.on{display:block}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:14px;align-items:start}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+.card h2{font-size:15px;margin:0 0 8px}
+.mute{color:var(--mute)}small{font-size:12px}
+.hdr{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:12.5px}
+.pill{display:inline-flex;align-items:center;gap:4px;background:var(--chip);border-radius:999px;padding:3px 9px;font-size:12px;white-space:nowrap}
+.state{display:flex;gap:6px;margin:8px 0 2px;flex-wrap:wrap}
+.state button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:inherit;font-size:12.5px;cursor:pointer}
+.state button.on{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue) inset}
+.verdict{border-radius:10px;padding:10px 12px;margin:8px 0;border:1px solid}
+.verdict .v{font-weight:700;font-size:16px}
+.v-ready{background:rgba(47,191,113,.12);border-color:var(--green)}.v-ready .v{color:var(--green)}
+.v-wait{background:rgba(242,169,59,.12);border-color:var(--amber)}.v-wait .v{color:var(--amber)}
+.v-stand{background:rgba(239,83,80,.12);border-color:var(--red)}.v-stand .v{color:var(--red)}
+.beat{display:grid;grid-template-columns:22px 62px 1fr;gap:6px;padding:8px 0;border-top:1px solid var(--line);align-items:start}
+.beat:first-of-type{border-top:0}
+.beat .ic{font-size:15px}.beat .nm{font-weight:700;font-size:12px;letter-spacing:.04em;color:var(--mute);padding-top:2px}
+.beat .tx{font-size:13px}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
+.num{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}
+.num .l{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}.num .x{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.num.ok{border-color:var(--green)}.num.bad{border-color:var(--red)}
+.btns{display:flex;gap:8px;margin-top:10px}
+.btn{flex:1;border:0;border-radius:10px;padding:11px;font:inherit;font-weight:700;cursor:pointer}
+.btn.go{background:var(--green);color:#fff}.btn.go[disabled]{background:var(--panel2);color:var(--mute);cursor:not-allowed}
+.btn.sk{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+.chartbox{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;margin-bottom:12px}
+svg text{font-family:system-ui,sans-serif}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--mute);padding:4px 4px 0}
+.legend i{display:inline-block;width:12px;height:8px;border-radius:2px;margin-right:4px;vertical-align:middle}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:13px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mute);font-weight:600;font-size:12px}
+.scroll{overflow-x:auto}
+.pos{color:var(--green)}.neg{color:var(--red)}.amb{color:var(--amber)}
+.best{background:rgba(47,191,113,.12)}
+.set{display:grid;grid-template-columns:150px 1fr;gap:8px 10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.set:first-of-type{border-top:0}
+@media (max-width:520px){.set{grid-template-columns:1fr}}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px}
+.seg span{background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:4px 8px;font-size:12.5px;cursor:pointer;user-select:none}
+.seg span.on{background:var(--blue);border-color:var(--blue);color:#fff}
+input.n,select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:5px 7px;font:inherit;font-size:13px;width:90px}
+.tg{max-width:440px;margin:0 auto;background:#17212b;border-radius:14px;padding:12px;color:#e9eef3}
+:root[data-theme="light"] .tg{background:#d9e6d3;color:#152033}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .tg{background:#d9e6d3;color:#152033}}
+.msg{background:#2b5278;border-radius:12px 12px 12px 4px;padding:9px 11px;margin:0 30px 10px 0;white-space:pre-line;font-size:13.5px}
+:root[data-theme="light"] .msg{background:#fff}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .msg{background:#fff}}
+.msg .t{font-size:11px;opacity:.6;text-align:right;margin-top:2px}
+.kb{display:flex;gap:6px;margin:-4px 30px 12px 0;flex-wrap:wrap}
+.kb span{flex:1;text-align:center;background:rgba(255,255,255,.12);border-radius:8px;padding:7px;font-size:12.5px}
+:root[data-theme="light"] .kb span{background:rgba(0,0,0,.08)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .kb span{background:rgba(0,0,0,.08)}}
+.q{display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.q:first-child{border-top:0}
+.q label{flex:1}
+.toggle{background:var(--panel2);border:1px solid var(--line);border-radius:999px;width:44px;height:24px;position:relative;cursor:pointer;flex:0 0 auto}
+.toggle::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--mute);transition:.15s}
+.toggle.on{background:var(--green);border-color:var(--green)}.toggle.on::after{left:22px;background:#fff}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+@media (max-width:620px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px}
+.kpi .l{font-size:11.5px;color:var(--mute)}.kpi .x{font-size:20px;font-weight:700}
+.note{font-size:12.5px;color:var(--mute);margin-top:6px}
+.themebtn{float:right;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:4px 9px;font:inherit;font-size:12px;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <button class="themebtn" id="theme" type="button">◐ Theme</button>
+  <h1>Decision Coach · Trading view cockpit</h1>
+  <div class="sub">Plan doc 79 · mockup to see before any code · gold 3M shown; the same screen works for every instrument</div>
+  <div class="banner"><b>MOCKUP.</b> Every price, trade and percentage on this page is a <b>made-up sample</b> to show the layout. Nothing here is a result, a backtest or a signal.</div>
+
+  <div class="tabs" id="tabs">
+    <button data-s="cockpit" class="on">1 · Cockpit</button>
+    <button data-s="take">2 · Take it</button>
+    <button data-s="settings">3 · ⚙ My playbook</button>
+    <button data-s="telegram">4 · Telegram</button>
+    <button data-s="compare">5 · Which works where</button>
+    <button data-s="report">6 · Weekly coach</button>
+  </div>
+
+  <!-- 1 COCKPIT -->
+  <section class="screen on" id="s-cockpit">
+    <div class="state" id="states">
+      <span class="mute" style="align-self:center;font-size:12.5px">Show the cockpit when:</span>
+      <button data-v="wait">⏳ waiting for the shift</button>
+      <button data-v="ready" class="on">✅ ready</button>
+      <button data-v="stand">⛔ news coming</button>
+    </div>
+    <div class="grid">
+      <div>
+        <div class="chartbox">
+          <div class="hdr" style="padding:2px 4px 6px">
+            <span class="pill">GOLD · 3M</span><span class="pill">Trading view</span>
+            <span class="pill">🕘 LDN/NY overlap · 2h10 left</span><span class="pill" id="newspill">📰 none in 2 h</span>
+          </div>
+          <svg id="chart" viewBox="0 0 720 380" width="100%" role="img" aria-label="Sample chart: liquidity, sweep, CHoCH, FVG, entry, stop and target"></svg>
+          <div class="legend">
+            <span><i style="background:var(--amber)"></i>liquidity (target / swept)</span>
+            <span><i style="background:var(--violet)"></i>sweep wick</span>
+            <span><i style="background:var(--blue)"></i>CHoCH / MSS line</span>
+            <span><i style="background:rgba(76,141,255,.35)"></i>FVG</span>
+            <span><i style="background:rgba(239,83,80,.4)"></i>risk</span>
+            <span><i style="background:rgba(47,191,113,.4)"></i>reward</span>
+          </div>
+          <div class="note" style="padding:0 4px">Only what the five steps name is drawn. Everything else stays in Analysis view.</div>
+        </div>
+      </div>
+      <div>
+        <div class="card">
+          <div class="hdr"><span class="pill">Today: 1 trade · +0.9R</span><span class="pill">0 losses in a row</span><span class="pill">limit −3R · 4 trades</span></div>
+          <div id="verdict"></div>
+          <div id="beats"></div>
+          <div id="three"></div>
+          <div class="btns"><button class="btn go" id="takebtn" type="button">Take it → size + SL</button><button class="btn sk" type="button" id="skipbtn">Skip · why?</button></div>
+          <div class="note" id="skipnote" hidden>Skip reasons (one tap): against my read · too late · not clean · tired / tilted · news · other. A skipped READY is still followed on paper, so you see what skipping cost or saved.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 TAKE IT -->
+  <section class="screen" id="s-take">
+    <div class="grid">
+      <div class="card">
+        <h2>Take it · the three numbers first</h2>
+        <div class="mute" style="font-size:12.5px">GOLD · SELL · playbook “Sweep + shift 3M” v1 · entry FVG retest</div>
+        <div class="nums">
+          <div class="num"><div class="l">Stop</div><div class="x">3874.60</div><small class="mute">sweep wick 3873.60 + buffer</small></div>
+          <div class="num"><div class="l">Target</div><div class="x">3842.10</div><small class="mute">next liquidity · PDL</small></div>
+          <div class="num ok"><div class="l">Reward : risk</div><div class="x">2.07</div><small class="pos">≥ 1.5 ✓</small></div>
+        </div>
+        <table>
+          <tr><td>Entry (limit at FVG edge)</td><td>3864.00</td></tr>
+          <tr><td>Risk per unit</td><td>10.60 pts</td></tr>
+          <tr><td>Wallet for gold</td><td>INR · ₹50,000</td></tr>
+          <tr><td>Risk per trade (your setting)</td><td>0.75 % = ₹375 ≈ $4.26</td></tr>
+          <tr><td><b>Size</b> (rounded down to CoinDCX's 0.001 step)</td><td><b>0.401</b></td></tr>
+          <tr><td>If the stop is hit</td><td class="neg">−₹375 (−1R)</td></tr>
+          <tr><td>If the target is hit</td><td class="pos">+₹776 (+2.07R)</td></tr>
+        </table>
+        <div class="note">Entering on the close instead (3861.20) gives a reward : risk of 1.43, which is under your 1.5, so the coach offers only the FVG retest here. That is your “next liquidity too close → skip” rule at work.</div>
+      </div>
+      <div class="card">
+        <h2>Three questions · one tap each</h2>
+        <div class="q"><label>Is this trade in my playbook?</label><span class="toggle on"></span></div>
+        <div class="q"><label>Am I fine losing ₹375 on it?</label><span class="toggle on"></span></div>
+        <div class="q"><label>Am I calm (not chasing, not revenge)?</label><span class="toggle"></span></div>
+        <div class="note">All three are recorded with the trade. Your weekly report compares trades where you answered “yes” to all three with the others.</div>
+        <div class="btns"><button class="btn go" type="button">Place on CoinDCX myself → then 🛡 SL with PIN</button></div>
+        <div class="note">After the fill: if no SL is on the position within 2 minutes, Telegram alerts you with the 🛡 Set SL button (PIN flow, doc 61). Then hands off: stop, target or your trail rule only.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 SETTINGS -->
+  <section class="screen" id="s-settings">
+    <div class="grid">
+      <div class="card">
+        <h2>⚙ My playbook · “Sweep + shift 3M” v1</h2>
+        <div class="mute" style="font-size:12.5px;margin-bottom:6px">Saved on the server, one set of rules for every instrument (current and future). Each change makes a new version with its own record.</div>
+        <div class="set"><div>Show on chart</div><div class="seg multi"><span class="on">Liquidity</span><span class="on">Sweeps</span><span class="on">CHoCH</span><span class="on">MSS</span><span>BOS</span><span class="on">FVG</span><span>OB</span></div></div>
+        <div class="set"><div>Shift needed</div><div class="seg one"><span class="on">CHoCH</span><span>MSS</span><span>Either</span></div></div>
+        <div class="set"><div>Entry</div><div class="seg one"><span>On close</span><span class="on">FVG retest</span><span>Whichever gives R:R ≥ min</span></div></div>
+        <div class="set"><div>Context</div><div class="seg one"><span class="on">15M</span><span>15M + 1H agree</span></div></div>
+        <div class="set"><div>Entry timeframe</div><div class="seg one"><span>1M</span><span class="on">3M</span><span>5M</span><span>15M</span></div></div>
+        <div class="set"><div>Exit</div><div class="seg one"><span class="on">Next liquidity</span><span>Fixed R</span><span>Trail (doc 64)</span></div></div>
+        <div class="set"><div>Stop</div><div>Beyond the sweep wick + <input class="n" value="0.10"> × ATR(15M) <small class="mute">never fixed points</small></div></div>
+        <div class="set"><div>Min reward : risk</div><div><input class="n" value="1.5"> <small class="mute">less → skip</small></div></div>
+        <div class="set"><div>Counter-trend</div><div class="seg one"><span class="on">Never</span><span>Allowed with a warning</span></div></div>
+        <div class="set"><div>Telegram</div><div class="seg multi"><span class="on">Forming (“ready if…”)</span><span class="on">READY</span><span class="on">SL missing</span><span class="on">Result</span><span class="on">Weekly report</span></div></div>
+      </div>
+      <div>
+        <div class="card">
+          <h2>Hard limits (block READY)</h2>
+          <div class="q"><label>Against the 15M bias</label><span class="toggle on"></span></div>
+          <div class="q"><label>High-impact news ± <input class="n" value="15" style="width:52px"> min</label><span class="toggle on"></span></div>
+          <div class="q"><label>Reward : risk under the minimum</label><span class="toggle on"></span></div>
+          <div class="q"><label>Daily stop <input class="n" value="-3" style="width:52px"> R</label><span class="toggle on"></span></div>
+          <div class="q"><label>Max <input class="n" value="4" style="width:52px"> trades a day</label><span class="toggle on"></span></div>
+          <div class="q"><label>Cool-off <input class="n" value="15" style="width:52px"> min after 2 losses</label><span class="toggle on"></span></div>
+          <div class="q"><label>Chasing: price already &gt; 0.3R past the entry</label><span class="toggle"></span></div>
+        </div>
+        <div class="card">
+          <h2>Wallet and risk per instrument</h2>
+          <div class="scroll"><table>
+            <tr><th>Instrument</th><th>Wallet</th><th>Balance</th><th>Risk %</th><th>= per trade</th></tr>
+            <tr><td><b>Default</b> <small class="mute">(new instruments)</small></td><td><select><option>INR</option><option>USDT</option></select></td><td>—</td><td><input class="n" value="0.5" style="width:56px"></td><td>—</td></tr>
+            <tr><td>Gold</td><td><select><option>INR</option><option>USDT</option></select></td><td>₹50,000</td><td><input class="n" value="0.75" style="width:56px"></td><td>₹375</td></tr>
+            <tr><td>Silver</td><td><select><option>USDT</option><option>INR</option></select></td><td>$600</td><td><input class="n" value="0.5" style="width:56px"></td><td>$3.00</td></tr>
+            <tr><td>Natural gas</td><td><select><option>INR</option><option>USDT</option></select></td><td>₹50,000</td><td><input class="n" value="0.5" style="width:56px"></td><td>₹250</td></tr>
+            <tr><td>Crude</td><td><select><option>INR</option><option>USDT</option></select></td><td>₹50,000</td><td><input class="n" value="0.5" style="width:56px"></td><td>₹250</td></tr>
+            <tr><td>BTC · ETH</td><td><select><option>USDT</option><option>INR</option></select></td><td>$600</td><td><input class="n" value="0.5" style="width:56px"></td><td>$3.00</td></tr>
+          </table></div>
+          <div class="note">Balances come from the wallet sync (doc 65). A new instrument starts on the Default row until you change it.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 TELEGRAM -->
+  <section class="screen" id="s-telegram">
+    <div class="grid">
+      <div class="tg">
+        <div class="msg">🟠 GOLD SELL · Sweep + shift 3M · forming
+1H high 3872.40 swept 17:51 (wick 3873.60, closed back 3870.90)
+Ready if a 3M candle closes below 3864.90 (CHoCH)
+15M: down · 🕘 LDN/NY overlap · news: none in 2 h<div class="t">17:54</div></div>
+        <div class="msg">🔴 GOLD SELL · Sweep + shift 3M · READY
+CHoCH 18:00 · FVG 3862.80–3865.10
+Stop 3874.60 · Target 3842.10 (PDL) · R:R 2.07
+Entry: limit 3864.00 (FVG retest) · on close 1.43 ✗
+Size 0.401 · risk ₹375 (0.75 % of INR wallet)
+Your record here: 14 trades · 57 % won · +0.31R (small sample)<div class="t">18:03</div></div>
+        <div class="kb"><span>✅ Took</span><span>✖ Left</span><span>📈 Chart</span></div>
+        <div class="msg">⚠️ GOLD position has no SL (filled 18:07)
+Plan SL 3874.60<div class="t">18:09</div></div>
+        <div class="kb"><span>🛡 Set SL 3874.60 (PIN)</span></div>
+        <div class="msg">✅ GOLD SELL · Target reached 18:41
++2.07R · +₹776 · held 34 min
+Plan followed: yes · Today 2 trades · +2.97R
+Review: <b>A</b> / B / C · feeling?<div class="t">18:41</div></div>
+        <div class="kb"><span>A</span><span>B</span><span>C</span><span>😌</span><span>😬</span><span>😤</span></div>
+      </div>
+      <div class="card">
+        <h2>What Telegram sends</h2>
+        <table>
+          <tr><td>Forming</td><td style="white-space:normal;text-align:left">sweep seen, the exact close that makes it READY</td></tr>
+          <tr><td>READY</td><td style="white-space:normal;text-align:left">the three numbers, entry type, size, your record · Took / Left</td></tr>
+          <tr><td>STAND ASIDE</td><td style="white-space:normal;text-align:left">only when a READY was blocked (which hard limit)</td></tr>
+          <tr><td>SL missing</td><td style="white-space:normal;text-align:left">2 min after a fill, with 🛡 Set SL (PIN)</td></tr>
+          <tr><td>Result</td><td style="white-space:normal;text-align:left">R, money, plan followed, 10-second review</td></tr>
+          <tr><td>/coach</td><td style="white-space:normal;text-align:left">weekly report (screen 6)</td></tr>
+        </table>
+        <div class="note">Same style as today's EMA5 messages: facts and your rules, never “buy now”.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 COMPARE -->
+  <section class="screen" id="s-compare">
+    <div class="card">
+      <h2>Which works where · CHoCH vs MSS, close vs FVG retest, 15M vs 15M + 1H</h2>
+      <div class="state" id="ctx"><span class="mute" style="align-self:center;font-size:12.5px">Context:</span><button class="on" data-c="15">15M</button><button data-c="15+1">15M + 1H agree</button>
+        <span class="mute" style="align-self:center;font-size:12.5px;margin-left:8px">Stage:</span><button class="on" data-g="bt">Backtest</button><button data-g="pp">Paper</button><button data-g="lv">Your trades</button></div>
+      <div class="scroll"><table id="cmp"></table></div>
+      <div class="note">Each cell: trades · win % · average R after fees, and the random-direction baseline (same entries, random side). A variant is marked <span class="pos">best</span> only when it beats random in a test fixed in advance with ≥ 30 trades. Otherwise the instrument says “no winner yet”. <b>Sample numbers.</b></div>
+    </div>
+    <div class="card">
+      <h2>How the comparison is run (data)</h2>
+      <ol style="margin:0;padding-left:18px">
+        <li>All 8 variants (CHoCH / MSS × close / FVG retest × 15M / 15M + 1H) are written down before any data is read, in a research branch.</li>
+        <li>Each runs on every instrument's history: the same rules, each instrument's own ATR and tick.</li>
+        <li>Development period → pick nothing yet; a sealed period → the test; the random baseline beside every cell.</li>
+        <li>Then the same 8 run on paper from live candles, and your own trades fill the third view.</li>
+        <li>Picking the winner per instrument is your decision, recorded as a playbook version for that instrument.</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- 6 REPORT -->
+  <section class="screen" id="s-report">
+    <div class="card">
+      <h2>Weekly coach · 10 – 16 Nov · all instruments</h2>
+      <div class="kpis">
+        <div class="kpi"><div class="l">Trades</div><div class="x">11</div><small class="mute">gold 7 · silver 4</small></div>
+        <div class="kpi"><div class="l">Net</div><div class="x pos">+3.4R</div><small class="mute">+₹1,280</small></div>
+        <div class="kpi"><div class="l">Taken on READY</div><div class="x">73 %</div><small class="mute">8 of 11</small></div>
+        <div class="kpi"><div class="l">SL set within 2 min</div><div class="x">100 %</div><small class="mute">11 of 11</small></div>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h2>Following the plan</h2>
+        <table>
+          <tr><th></th><th>Trades</th><th>Won</th><th>Avg R</th></tr>
+          <tr><td>Taken on READY</td><td>8</td><td>63 %</td><td class="pos">+0.62</td></tr>
+          <tr><td>Taken on WAIT (early)</td><td>2</td><td>0 %</td><td class="neg">−1.00</td></tr>
+          <tr><td>Taken on STAND ASIDE</td><td>1</td><td>0 %</td><td class="neg">−1.00</td></tr>
+          <tr><td>READY you skipped (paper)</td><td>5</td><td>40 %</td><td class="neg">−0.18</td></tr>
+        </table>
+        <div class="note">Trades taken before READY this week: −3.0R. Skips saved about 0.9R. Small samples: read as a diary, not a verdict.</div>
+      </div>
+      <div class="card">
+        <h2>Your pattern so far (all weeks)</h2>
+        <table>
+          <tr><th></th><th>Trades</th><th>Avg R</th></tr>
+          <tr><td>LDN/NY overlap</td><td>19</td><td class="pos">+0.35</td></tr>
+          <tr><td>Asia</td><td>12</td><td class="neg">−0.41</td></tr>
+          <tr><td>Next trade after a loss</td><td>9</td><td class="neg">−0.38</td></tr>
+          <tr><td>All three questions “yes”</td><td>23</td><td class="pos">+0.29</td></tr>
+          <tr><td>Any “no”</td><td>6</td><td class="neg">−0.55</td></tr>
+        </table>
+        <div class="note">Counts and averages only. Under 10 trades a row says “not enough yet”; under 30 it is marked small.</div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+// theme (per-viewer convenience only)
+(() => { try { const t = localStorage.getItem("coachMockTheme"); if (t) document.documentElement.dataset.theme = t; } catch {} })();
+$("theme").onclick = () => { const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+  const nx = cur === "light" ? "dark" : "light"; document.documentElement.dataset.theme = nx; try { localStorage.setItem("coachMockTheme", nx); } catch {} };
+// tabs
+$("tabs").onclick = (e) => { const b = e.target.closest("button"); if (!b) return;
+  document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("on", s.id === "s-" + b.dataset.s)); window.scrollTo({ top: 0 }); };
+// segmented controls in settings (display only)
+document.querySelectorAll(".seg").forEach((g) => g.onclick = (e) => { const s = e.target.closest("span"); if (!s) return;
+  if (g.classList.contains("one")) g.querySelectorAll("span").forEach((x) => x.classList.toggle("on", x === s)); else s.classList.toggle("on"); });
+document.querySelectorAll(".toggle").forEach((t) => t.onclick = () => t.classList.toggle("on"));
+
+// ---- sample chart (made-up candles) ----
+const C = [ // o h l c (3M), sample only
+ [3858,3861,3857,3860],[3860,3863,3859,3862.5],[3862.5,3866,3861.5,3865],[3865,3867.5,3863.8,3866.8],[3866.8,3869,3865.5,3868],
+ [3868,3870.2,3866.4,3869.4],[3869.4,3871.5,3867.9,3870.6],[3870.6,3873.6,3869.8,3870.9],[3870.9,3871.4,3866.9,3867.3],[3867.3,3868.1,3864.2,3864.9],
+ [3864.9,3865.1,3861.0,3861.2],[3861.2,3862.8,3859.4,3860.1],[3860.1,3864.3,3859.8,3863.9],[3863.9,3864.1,3858.0,3858.6],[3858.6,3859.2,3853.9,3854.5],
+ [3854.5,3855.6,3849.8,3850.6],[3850.6,3852.0,3846.1,3846.9],[3846.9,3848.2,3841.8,3843.0]];
+const LO = 3838, HI = 3878, H = 380, PADL = 4, PADR = 80, n = C.length;
+let W = 720, bw = 30, cur = "ready";
+const y = (p) => 12 + (HI - p) / (HI - LO) * (H - 30), x = (i) => PADL + (i + 0.5) * bw;
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function chart(state) {
+  W = Math.max(340, Math.round($("chart").parentElement.clientWidth - 16)); bw = (W - PADL - PADR) / (n + 1);
+  $("chart").setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const upto = state === "wait" ? 9 : 13;
+  const g = [], col = { up: css("--green"), dn: css("--red"), mute: css("--mute"), line: css("--line"), text: css("--text") };
+  for (let p = 3840; p <= 3876; p += 5) g.push(`<line x1="${PADL}" x2="${W - PADR}" y1="${y(p)}" y2="${y(p)}" stroke="${col.line}" stroke-width="1"/><text x="${W - PADR + 6}" y="${y(p) + 4}" font-size="11" fill="${col.mute}">${p}</text>`);
+  const lab = (p, t, c) => `<rect x="${W - PADR + 2}" y="${y(p) - 9}" width="${PADR - 4}" height="17" rx="4" fill="${c}"/><text x="${W - PADR + 6}" y="${y(p) + 4}" font-size="11" fill="#fff" font-weight="600">${t}</text>`;
+  // liquidity
+  g.push(`<line x1="${x(1)}" x2="${W - PADR}" y1="${y(3872.4)}" y2="${y(3872.4)}" stroke="${css("--amber")}" stroke-dasharray="5 4" stroke-width="1.5"/><text x="${x(1)}" y="${y(3872.4) - 5}" font-size="11" fill="${css("--amber")}">1H high 3872.40 · swept</text>`);
+  g.push(`<line x1="${x(1)}" x2="${W - PADR}" y1="${y(3842.1)}" y2="${y(3842.1)}" stroke="${css("--amber")}" stroke-width="1.5"/><text x="${x(1)}" y="${y(3842.1) - 5}" font-size="11" fill="${css("--amber")}">PDL 3842.10 · target liquidity</text>`);
+  // trade boxes
+  if (state === "ready") {
+    const x0 = x(12) - bw / 2, x1 = W - PADR;
+    g.push(`<rect x="${x0}" y="${y(3874.6)}" width="${x1 - x0}" height="${y(3864) - y(3874.6)}" fill="rgba(239,83,80,.18)"/>`);
+    g.push(`<rect x="${x0}" y="${y(3864)}" width="${x1 - x0}" height="${y(3842.1) - y(3864)}" fill="rgba(47,191,113,.15)"/>`);
+  }
+  // FVG
+  if (state !== "wait") g.push(`<rect x="${x(9) - bw / 2}" y="${y(3865.1)}" width="${W - PADR - x(9) + bw / 2}" height="${y(3862.8) - y(3865.1)}" fill="rgba(76,141,255,.22)" stroke="${css("--blue")}" stroke-width="1"/><text x="${x(13)}" y="${y(3865.1) - 4}" font-size="11" fill="${css("--blue")}">3M FVG 3862.80–3865.10</text>`);
+  // CHoCH line at swing low 3864.0 (candle 4 low 3863.8)
+  if (state !== "wait") g.push(`<line x1="${x(3)}" x2="${x(10)}" y1="${y(3863.8)}" y2="${y(3863.8)}" stroke="${css("--blue")}" stroke-width="2"/><text x="${x(4)}" y="${y(3863.8) + 14}" font-size="11.5" font-weight="700" fill="${css("--blue")}">CHoCH ↓ 18:00</text>`);
+  else g.push(`<line x1="${x(3)}" x2="${W - PADR}" y1="${y(3863.8)}" y2="${y(3863.8)}" stroke="${css("--blue")}" stroke-dasharray="3 4" stroke-width="1.5"/><text x="${x(4)}" y="${y(3863.8) + 14}" font-size="11.5" fill="${css("--blue")}">ready if a 3M close &lt; 3863.80</text>`);
+  // candles
+  for (let i = 0; i < n; i++) {
+    if (i > upto && state !== "ready") break;
+    const [o, h, l, c] = C[i], up = c >= o, cl = up ? col.up : col.dn;
+    g.push(`<line x1="${x(i)}" x2="${x(i)}" y1="${y(h)}" y2="${y(l)}" stroke="${i === 7 ? css("--violet") : cl}" stroke-width="${i === 7 ? 2.5 : 1.2}"/>`);
+    g.push(`<rect x="${x(i) - bw * 0.32}" y="${y(Math.max(o, c))}" width="${bw * 0.64}" height="${Math.max(1.5, Math.abs(y(o) - y(c)))}" fill="${cl}" rx="1"/>`);
+  }
+  g.push(`<circle cx="${x(7)}" cy="${y(3873.6)}" r="5" fill="none" stroke="${css("--violet")}" stroke-width="2"/><text x="${x(7) + 8}" y="${y(3873.6) - 6}" font-size="11.5" font-weight="700" fill="${css("--violet")}">sweep 17:51</text>`);
+  if (state === "ready") {
+    g.push(lab(3874.6, "SL 3874.60", css("--red")), lab(3864, "E 3864.00", "#5b6b88"), lab(3842.1, "TP 3842.10", css("--green")));
+    g.push(`<text x="${x(12)}" y="${y(3846)}" font-size="12" font-weight="700" fill="${css("--green")}">reward 2.07R</text>`);
+  }
+  if (state === "stand") g.push(`<rect x="${PADL}" y="${H - 40}" width="${W - PADL - PADR}" height="26" rx="6" fill="rgba(239,83,80,.18)"/><text x="${PADL + 10}" y="${H - 22}" font-size="12.5" font-weight="700" fill="${css("--red")}">📰 US CPI in 9 min · no new trade until 18:35</text>`);
+  $("chart").innerHTML = g.join("");
+}
+
+const BEATS = {
+  ready: [["✅","DAY","1H down · 15M down · ATR normal (1.0×) · LDN/NY overlap · no news in 2 h"],
+          ["✅","FOCUS","Sell side. Target liquidity: PDL 3842.10, 2.1 ATR away"],
+          ["✅","TRUST","1H high 3872.40 swept 17:51 (wick through, close back inside) · 3M CHoCH ↓ 18:00 · FVG 3862.80–3865.10"],
+          ["✅","TRIGGER","Limit at FVG 3864.00 · stop beyond the wick · target PDL · R:R 2.07 · size 0.401"],
+          ["✅","SELF","Today 1 of 4 trades, +0.9R · your record, this playbook · sell · overlap: 14 trades, 57 % won, +0.31R (small sample)"]],
+  wait:  [["✅","DAY","1H down · 15M down · ATR normal (1.0×) · no news in 2 h"],
+          ["✅","FOCUS","Sell side. Target liquidity: PDL 3842.10"],
+          ["⏳","TRUST","1H high 3872.40 swept 17:51 ✓ · 3M CHoCH ↓ not yet"],
+          ["⏳","TRIGGER","Ready if a 3M candle closes below 3863.80 · stop would be 3874.60"],
+          ["✅","SELF","Today 1 of 4 trades · 0 losses in a row"]],
+  stand: [["⛔","DAY","US CPI (high impact) at 18:30 · your news limit is ± 15 min"],
+          ["✅","FOCUS","Sell side. Target liquidity: PDL 3842.10"],
+          ["✅","TRUST","Sweep 17:51 ✓ · 3M CHoCH ↓ 18:00 ✓ · FVG ✓"],
+          ["—","TRIGGER","Would be: FVG 3864.00 · stop 3874.60 · R:R 2.07"],
+          ["✅","SELF","Today 1 of 4 trades"]],
+};
+const VERD = {
+  ready: ["v-ready","✅ READY — every step of your playbook is met","Your plan's conditions are met. The decision is yours."],
+  wait: ["v-wait","⏳ WAIT — 3 of 5 steps met","Missing: 3M CHoCH down after the sweep. Ready if a 3M candle closes below 3863.80."],
+  stand: ["v-stand","⛔ STAND ASIDE — news limit","US CPI in 9 min. Your rule: no new trade 15 min either side (until 18:45)."],
+};
+function cockpit(state) {
+  document.querySelectorAll("#states button").forEach((b) => b.classList.toggle("on", b.dataset.v === state));
+  const [cls, t, s] = VERD[state];
+  $("verdict").innerHTML = `<div class="verdict ${cls}"><div class="v">${t}</div><small>${s}</small></div>`;
+  $("beats").innerHTML = BEATS[state].map(([i, n, t]) => `<div class="beat"><span class="ic">${i}</span><span class="nm">${n}</span><span class="tx">${t}</span></div>`).join("");
+  $("three").innerHTML = state === "wait" ? "" : `<div class="nums"><div class="num"><div class="l">Stop</div><div class="x">3874.60</div><small class="mute">beyond wick</small></div>
+    <div class="num"><div class="l">Target</div><div class="x">3842.10</div><small class="mute">PDL</small></div>
+    <div class="num ${state === "ready" ? "ok" : ""}"><div class="l">R : R</div><div class="x">2.07</div><small class="mute">min 1.5</small></div></div>`;
+  $("takebtn").disabled = state !== "ready";
+  $("takebtn").textContent = state === "ready" ? "Take it → size + SL" : state === "wait" ? "Not ready yet" : "Blocked by your news rule";
+  $("newspill").textContent = state === "stand" ? "📰 US CPI 18:30" : "📰 none in 2 h";
+  cur = state; chart(state);
+}
+addEventListener("resize", () => chart(cur));
+$("states").onclick = (e) => { const b = e.target.closest("button"); if (b) cockpit(b.dataset.v); };
+$("takebtn").onclick = () => document.querySelector('#tabs [data-s="take"]').click();
+$("skipbtn").onclick = () => { $("skipnote").hidden = !$("skipnote").hidden; };
+cockpit("ready");
+
+// ---- comparison matrix (sample numbers) ----
+const INS = ["Gold", "Silver", "Natural gas", "Crude", "BTC", "ETH"];
+const VAR = ["CHoCH · close", "CHoCH · FVG", "MSS · close", "MSS · FVG"];
+let ctx = "15", stage = "bt";
+function rnd(seed) { let s = seed; return () => (s = (s * 9301 + 49297) % 233280) / 233280; }
+function cmp() {
+  const r = rnd((ctx === "15" ? 7 : 13) + (stage === "bt" ? 0 : stage === "pp" ? 101 : 211));
+  const scale = stage === "bt" ? 1 : stage === "pp" ? 0.22 : 0.07;
+  let html = `<tr><th>Instrument</th>${VAR.map((v) => `<th>${v}</th>`).join("")}<th>Verdict</th></tr>`;
+  INS.forEach((name, k) => {
+    const cells = VAR.map(() => { const nT = Math.round((60 + r() * 140) * scale * (ctx === "15" ? 1 : 0.6)); const avg = +(r() * 0.5 - 0.22).toFixed(2); const rb = +(-0.08 - r() * 0.06).toFixed(2); return { nT, avg, rb, win: Math.round(44 + r() * 18) }; });
+    let bi = -1, bv = -9;
+    cells.forEach((c, i) => { if (c.nT >= 30 && c.avg > 0.12 && c.avg > bv) { bv = c.avg; bi = i; } });
+    html += `<tr><td><b>${name}</b></td>` + cells.map((c, i) => c.nT < 10 ? `<td class="mute">${c.nT} trades<br><small>not enough</small></td>`
+      : `<td class="${i === bi ? "best" : ""}"><span class="${c.avg > 0 ? "pos" : "neg"}">${c.avg > 0 ? "+" : ""}${c.avg}R</span><br><small class="mute">${c.nT} · ${c.win} % · random ${c.rb}</small></td>`).join("") +
+      `<td>${bi >= 0 ? `<span class="pos">best: ${VAR[bi]}</span>` : `<span class="mute">no winner yet</span>`}</td></tr>`;
+  });
+  $("cmp").innerHTML = html;
+}
+$("ctx").onclick = (e) => { const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.c) { ctx = b.dataset.c; document.querySelectorAll("#ctx [data-c]").forEach((x) => x.classList.toggle("on", x === b)); }
+  if (b.dataset.g) { stage = b.dataset.g; document.querySelectorAll("#ctx [data-g]").forEach((x) => x.classList.toggle("on", x === b)); }
+  cmp(); };
+cmp();
+{ const t = location.hash.slice(1); const b = t && document.querySelector(`#tabs [data-s="${t}"]`); if (b) b.click(); }  // #take, #settings, #telegram, #compare, #report
+</script>
+</body>
+</html>

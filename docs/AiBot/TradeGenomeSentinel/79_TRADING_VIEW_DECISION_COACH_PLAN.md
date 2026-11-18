@@ -249,20 +249,44 @@ C1 and C2 together make the screen you asked for. C3 onward makes it smarter wit
 
 ---
 
-## 8 · Decisions needed from you
+## 8 · Owner answers (18 Nov 2026)
 
-1. **Default playbook:** is it "sweep → 3M CHoCH → enter on close or FVG retest, SL beyond the sweep, TP at the next
-   liquidity"? Or do you want MSS instead of CHoCH?
-2. **Context timeframe:** 15M only, or 15M and 1H must agree?
-3. **Hard checks:** keep these defaults? Against the 15M bias · news ±15 min · R:R < 1.5 · daily stop −3R ·
-   4 trades a day · cool-off after 2 losses. Any to change or add?
-4. **Risk per trade:** a fixed ₹ amount, or a % of the wallet? And which wallet: INR or USDT (doc 65)?
-5. **Markets:** gold first, then the other three, or all four at once? (Markets behave alike, so the build would be
-   shared anyway.)
-6. **Counter-trend trades:** never, or allowed with a warning?
-7. **Telegram:** do you want READY messages in C5, or the screen only?
+1. **Show:** liquidity, sweeps, CHoCH / MSS and FVG. **Entry:** on the close, or on the FVG retest. The owner wants to
+   see **which works on which instrument: CHoCH or MSS**.
+2. **Test both** shifts (CHoCH, MSS), both entries (close, FVG retest) and both contexts (15M, 15M + 1H). The result is
+   the "which works where" matrix:
+   - 8 variants × every instrument;
+   - backtest, paper and your trades;
+   - a random baseline in every cell;
+   - pre-registered in a research branch.
+   
+   Picking a winner per instrument stays the owner's decision, recorded as a playbook version.
+3. **Hard checks:** the defaults are kept. They are: against the 15M bias · news ±15 min · R:R < 1.5 · daily stop −3R ·
+   4 trades a day · cool-off after 2 losses.
+4. **The three numbers before every entry:**
+   - stop just beyond the sweep's wick (never fixed points);
+   - target at the next liquidity on the other side;
+   - R:R at least 1.5, otherwise skip.
+   
+   Size so the stop costs a fixed 0.5–1 % of the account. Place the SL straight away (Telegram PIN if needed), then
+   hands off: stop, target or trailing rule only. **The wallet and risk % can be set per instrument**, with a Default
+   row for new instruments.
+5. **Common to every instrument**, current and future: one playbook definition, with each instrument's own ATR, tick,
+   lot step and wallet.
+6. **Counter-trend:** a setting (never / allowed with a warning).
+7. **Telegram:** yes. Forming ("ready if …"), READY with the three numbers and Took / Left, SL missing, the result with a
+   review, and the weekly `/coach` report.
 
----
+**Mockup (sample numbers, nothing built):** `mockups/79_coach_cockpit_mockup.html`. It has six screens:
+- the cockpit in READY / WAIT / STAND ASIDE;
+- the Take-it sheet;
+- ⚙ My playbook, with wallet and risk per instrument;
+- the Telegram messages;
+- which works where;
+- the weekly coach report.
+
+**Next step:** the C1 plan in detail (data each beat reads, the playbook store, the verdict rules), shown to the
+owner before any code. The C4 research (the 8 variants × instruments) can start in parallel in a research branch.
 
 ## 9 · Guardrails (do not change without a new owner decision)
 
