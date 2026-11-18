@@ -306,7 +306,7 @@ def test_fired_alerts_carry_the_mark_and_the_link_opens_live_not_a_day_rebuild(m
     loop.pass_market(m, {"alerts": {}}, T0 + timedelta(minutes=3), price_fetch(1, 3.205), root)
     r = store.fired(m, root)[-1]
     assert r["at_ms"] == MS + 60_000 and r["tf"] is None and r["levels"] == ["3.200"]  # the candle that reached it
-    assert r["url"] == "http://127.0.0.1:8768/?mode=live&show=2026-10-26T10:01:00Z&levels=3.200"
+    assert r["url"] == "http://127.0.0.1:8768/?mode=live&view=trading&show=2026-10-26T10:01:00Z&levels=3.200"
     assert "date=" not in r["url"]
 
 

@@ -236,3 +236,18 @@ def test_pass_alerts_every_session_after_all_from(monkeypatch):
     place = texts[0][1]
     assert "PLACE NOW" in place and "Cancel at 05:30 IST" in place and "outside the tested 18:00-23:00 IST window" in place
     assert "🕘 Session" in texts[1][1] and state["ngfvg"]["score_all"]["trades"] == 0
+
+
+def test_show_names_each_line_and_draws_the_choch_and_the_fvg():
+    """Owner 18 Nov: from the Telegram button the chart says what each line is and draws the setup."""
+    from bots.tradegenome_sentinel.alerts import __main__ as loop
+    from bots.tradegenome_sentinel.alerts import store
+    w = loop.mark(store.MARKETS["cl"], 1794997980000, "3M", [83.4, 82.48, 84.32], ["Entry", "SL", "Target"])
+    assert w["level_names"] == ["Entry", "SL", "Target"] and w["url"].endswith("&levels=83.4,82.48,84.32&names=Entry%2CSL%2CTarget")
+    assert "view=trading" in w["url"]
+    x = {"key": "1794996900000", "side": "buy", "s": 1, "at": 1794996900000, "t": 1794996000000, "broke": 83.42, "level": 82.49,
+         "low": 83.39, "high": 83.42, "gap": 3, "candle": 1794997620000, "ready": 1794997980000, "entry": 83.4, "stop": 82.48, "target": 84.32}
+    st = loop.ngfvg_story(ngfvg.for_market("cl"), x)
+    assert [mk["text"] for mk in st["marks"]] == ["CHoCH", "FVG"] and "broke 83.42" in st["marks"][0]["tip"]
+    assert st["boxes"] == [{"from_ms": 1794997440000, "to_ms": 1794997980000, "low": "83.39", "high": "83.42", "name": "3M FVG 83.39–83.42"}]
+    assert [ln["name"] for ln in st["lines"]] == ["CHoCH level", "swing (SL beyond)"]

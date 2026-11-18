@@ -2478,6 +2478,8 @@ async function loadAlerts() {
   S.al.last = fired.length ? fired[0].id : null;
   S.al.data = d;
   renderAlerts();
+  // opened from a Telegram link before the alert history arrived: now its words, names and drawing
+  if (S.al.mark && S.al.mark.fromLink && !S.al.mark.id && !S.al.mark.pending) alertFocus();
   if (d.ema5) e5pTick(d);
   if (d.emabuy) ebpTick(d);
 }
@@ -2911,7 +2913,8 @@ function alertMarkOf(r) {
     const m = /reached (\d+(?:\.\d+)?)/.exec(r.text || "");
     levels = a ? (a.kind === "price" ? [a.level] : [a.zone.bottom, a.zone.top]) : m ? [m[1]] : [];
   }
-  return Number.isFinite(at) ? { id: r.id, at, tf, levels, text: r.text || "", story: r.story || null, pending: true } : null;
+  return Number.isFinite(at) ? { id: r.id, at, tf, levels, names: r.level_names || [], text: r.text || "", title: r.title || "",
+    story: r.story || null, pending: true } : null;
 }
 
 function alertBarAt(at) {
@@ -2937,23 +2940,60 @@ function storyMarks(st) {
     `gap candle ${g.size} ${sh ? "above" : "below"} EMA5 · ${g.under ? `under the ${st.min_gap} filter (the real rule does not count it)` : `passes the ${st.min_gap} filter`}`);
   if (st.ret_ms) add(st.ret_ms, far, "#a78bfa", "circle", `R ${st.share}%`, `return candle: ${st.share}% of its body ${sh ? "below" : "above"} EMA5 · ready if the next close is ${sh ? "≤" : "≥"} ${st.need}`);
   if (st.conf_ms) add(st.conf_ms, far, "#38bdf8", "circle", "C", `confirm candle closed ${st.conf_close}: a setup only with a smaller filter`);
+  for (const k of st.marks || []) add(k.ms, far, "#c084fc", "circle", k.text, k.tip || k.text);  // a strategy's own steps (FVG after CHoCH: CHoCH, FVG)
   return out;
+}
+
+// a strategy's boxes from its alert (FVG after CHoCH: the 3M FVG from its first candle to the setup)
+function drawStoryBoxes(ctx, X, right, paneW) {
+  const m = S.al.mark, st = m && !m.pending && m.story;
+  if (!st || !st.boxes) return;
+  for (const b of st.boxes) {
+    const a = X(b.from_ms / 1000), e = b.to_ms ? X(b.to_ms / 1000 + 180) : right;
+    const yt = candles.priceToCoordinate(+b.high), yb = candles.priceToCoordinate(+b.low);
+    if (a === null || yt === null || yb === null) continue;
+    const x2 = e === null ? paneW : e, h = Math.max(Math.abs(yb - yt), 3), y = Math.min(yt, yb);
+    ctx.fillStyle = "rgba(192,132,252,0.22)"; ctx.fillRect(a, y, Math.max(x2 - a, 6), h);
+    ctx.strokeStyle = "rgba(192,132,252,0.9)"; ctx.lineWidth = 1; ctx.strokeRect(Math.round(a) + 0.5, Math.round(y) + 0.5, Math.max(x2 - a, 6), h);
+    ctx.fillStyle = "#e9d5ff"; ctx.fillText(b.name, a + 3, y - 11);
+  }
 }
 
 function storyLines() {
   const st = S.al.mark && !S.al.mark.pending && S.al.mark.story;
   if (!st) return;
   const line = (p, color, title) => p != null && S.lines.push(candles.createPriceLine({ price: +p, color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title }));
-  line(st.need, "#a78bfa", `ready if ${st.side === "short" ? "≤" : "≥"}`);
-  line(st.cancel, "#f59e0b", "cancel");
+  if (st.need != null) line(st.need, "#a78bfa", `ready if ${st.side === "short" ? "≤" : "≥"}`);
+  if (st.cancel != null) line(st.cancel, "#f59e0b", "cancel");
+  for (const l of st.lines || []) line(l.price, "#c084fc", l.name);
 }
 
 function alertMarkLines() {
   const m = S.al.mark;
   if (!m) return;
   const own = m.story && !m.pending ? [m.story.need, m.story.cancel].filter((x) => x != null).map(Number) : [];
-  for (const p of m.levels.filter((x) => !own.includes(+x))) S.lines.push(candles.createPriceLine({ price: +p, color: "#facc15", lineWidth: 2, lineStyle: 2,
-    axisLabelVisible: true, title: "🔔 alert" }));
+  m.levels.forEach((p, i) => {
+    if (own.includes(+p)) return;
+    const name = (m.names || [])[i] || "";
+    S.lines.push(candles.createPriceLine({ price: +p, color: MARK_COLOR[name] || "#facc15", lineWidth: 2, lineStyle: name === "Entry" ? 0 : 2,
+      axisLabelVisible: true, title: name || "🔔 alert" }));
+  });
+}
+
+// a line's colour by what it is (owner 18 Nov: Entry / SL / Target must be told apart at a glance)
+const MARK_COLOR = { Entry: "#e2e8f0", SL: "#ef4444", "SL now": "#ef4444", Target: "#22c55e", "1R": "#22c55e", Exit: "#38bdf8",
+  "Ready if close": "#a78bfa", "Confirm close": "#38bdf8", Line: "#f59e0b" };
+
+// keep every level of the shown alert on screen (the target is often outside the candles' own range)
+function fitMark() {
+  if (S.fitOn) return;
+  S.fitOn = true;  // installed once; it reads the mark shown at each autoscale, so a cleared mark needs nothing
+  candles.applyOptions({ autoscaleInfoProvider: (orig) => {
+    const r = orig(), m = S.al.mark;
+    const ps = m && !m.pending ? [...(m.levels || []), ...((m.story && m.story.lines) || []).map((l) => l.price)].map(Number).filter(Number.isFinite) : [];
+    if (!ps.length || !r || !r.priceRange) return r;
+    return { ...r, priceRange: { minValue: Math.min(r.priceRange.minValue, ...ps), maxValue: Math.max(r.priceRange.maxValue, ...ps) } };
+  } });
 }
 
 function alertNote(html) {
@@ -2982,16 +3022,23 @@ function alertFocus() {
   m.pending = false;
   if (!m.id && S.al.data) {  // opened from a notification link: the alert's own words from the history
     const r = S.al.data.fired.find((x) => x.at_ms === m.at * 1000);
-    if (r) { m.id = r.id; m.text = r.text; m.story = r.story || null; S.al.sig = null; renderAlerts(); render(); }
+    if (r) {
+      m.id = r.id; m.text = r.text; m.title = r.title || ""; m.story = r.story || null;
+      if (!(m.names || []).some(Boolean)) m.names = r.level_names || [];
+      S.al.sig = null; renderAlerts(); render();
+    }
   }
   render();
+  fitMark();
   const b = alertBarAt(m.at), when = fmt(m.at).slice(5, 16);
   if (b) {
     // by candle count, not by time: a time window across a weekend holds almost no candles and stretches them
     const i = (S.drawn || []).findIndex((d) => d.t === b.t);
     if (i >= 0) { try { chart.timeScale().setVisibleLogicalRange({ from: i - 80, to: i + 20 }); } catch { /* none */ } }
     const off = S.mode === "live" && S.live && !S.live.open && unfinished(S.tf).some((x) => x.t === b.t);
-    alertNote(`<div>🔔 ${esc(m.text)}</div><div><small>marked on the ${esc(S.tf)} candle of ${fmt(b.t).slice(5, 16)} IST` +
+    // the message as it was sent, line by line (owner 18 Nov), so the drawing reads with its words
+    const words = m.text === "alert" ? "🔔 alert (its message is in the Alerts list)" : esc(m.text).replaceAll("\n", "<br>");
+    alertNote(`<div class="almsg">${m.title ? `<b>${esc(m.title.replace(/^TradeGenome · /, ""))}</b><br>` : "🔔 "}${words}</div><div><small>marked on the ${esc(S.tf)} candle of ${fmt(b.t).slice(5, 16)} IST` +
       `${off ? " (the faded off-session candle: the market is closed, so it holds the newest prices)" : ""}</small></div>`);
     return;
   }
@@ -3834,6 +3881,7 @@ function drawZones() {
   if (JNOK) drawJnBoxes(ctx, X, right, paneW);
   drawE5Boxes(ctx, X, right, paneW, paneH);
   drawEbBoxes(ctx, X, right, paneW, paneH);
+  drawStoryBoxes(ctx, X, right, paneW);
   drawWatchLevels(ctx, (S.e5p.data && S.e5p.data.watch) || [], "EMA5", X, right, paneW);
   drawWatchLevels(ctx, (S.ebp.data && S.ebp.data.watch) || [], "EMA buy", X, right, paneW);
   if (!ZO || !S.z01.on) { ctx.restore(); return; }
@@ -4983,8 +5031,10 @@ async function init() {
   // ?show=<ISO>&tf=&levels=a,b (an alert's Windows / Telegram link): the Live chart with that moment marked
   const showQ = q.get("show") ? Math.floor(Date.parse(q.get("show")) / 1000) : NaN;
   if (Number.isFinite(showQ)) {
-    S.al.mark = { id: null, at: showQ, tf: q.get("tf"), levels: (q.get("levels") || "").split(",").filter((x) => x && Number.isFinite(+x)),
-      text: "alert", pending: true };
+    const lv = (q.get("levels") || "").split(","), nm = (q.get("names") || "").split(",");
+    const keep = lv.map((x, i) => [x, nm[i] || ""]).filter(([x]) => x && Number.isFinite(+x));
+    S.al.mark = { id: null, at: showQ, tf: q.get("tf"), levels: keep.map((k) => k[0]), names: keep.map((k) => k[1]),
+      text: "alert", pending: true, fromLink: true };
     if (S.al.mark.tf && S.al.mark.tf !== S.tf && MT) selectTfFromPanel(S.al.mark.tf);
   }
   if (/^\d+$/.test(q.get("trade") || "")) await openTrade(+q.get("trade"));  // ?trade=<journal id>: Analyze in Sentinel

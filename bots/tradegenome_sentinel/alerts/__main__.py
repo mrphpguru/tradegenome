@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import secrets
+import urllib.parse
 import sys
 import time
 import traceback
@@ -37,14 +38,16 @@ def log(*a) -> None:
 TF_MS = {"1M": 60_000, "3M": 180_000, "5M": 300_000, "15M": 900_000}
 
 
-def mark(m: store.Market, at_ms: int, tf: str | None = None, levels=()) -> dict:
+def mark(m: store.Market, at_ms: int, tf: str | None = None, levels=(), names=()) -> dict:
     """Where the alert happened, for "show": the candle that opened at `at_ms` (on `tf`, else the page's timeframe) and
-    the price levels to draw. The link opens the Live chart with that mark (the page's ?show=), never a day rebuild."""
+    the price levels to draw, each with its name (Entry, SL, Target, …; owner 18 Nov: a line must say what it is). The
+    link opens the Live chart in Trading view with that mark (the page's ?show=), never a day rebuild."""
     t = datetime.fromtimestamp(at_ms / 1000, UTC)
-    lv = [str(x) for x in levels if x is not None]
-    url = (f"http://127.0.0.1:{m.port}/?mode=live&show={t.isoformat().replace('+00:00', 'Z')}" + (f"&tf={tf}" if tf else "")
-           + (f"&levels={','.join(lv)}" if lv else ""))
-    return {"url": url, "at_ms": at_ms, "tf": tf, "levels": lv}
+    pairs = [(str(x), n) for x, n in zip(levels, [*names, *[None] * len(levels)]) if x is not None]
+    lv, nm = [x for x, _ in pairs], [n or "" for _, n in pairs]
+    url = (f"http://127.0.0.1:{m.port}/?mode=live&view=trading&show={t.isoformat().replace('+00:00', 'Z')}" + (f"&tf={tf}" if tf else "")
+           + (f"&levels={','.join(lv)}" if lv else "") + (f"&names={urllib.parse.quote(','.join(nm))}" if any(nm) else ""))
+    return {"url": url, "at_ms": at_ms, "tf": tf, "levels": lv, "level_names": nm}
 
 
 def fire(m: store.Market, kind: str, title: str, text: str, url: str, root: Path, push: bool = True,
@@ -54,7 +57,7 @@ def fire(m: store.Market, kind: str, title: str, text: str, url: str, root: Path
     `where` (mark()) = the candle and levels the page marks on "show"; its link replaces `url`."""
     if where:
         url = where["url"]
-        ids = {"at_ms": where["at_ms"], "tf": where["tf"], "levels": where["levels"], **ids}
+        ids = {"at_ms": where["at_ms"], "tf": where["tf"], "levels": where["levels"], "level_names": where.get("level_names") or [], **ids}
     row = {"id": f"{kind}-{int(time.time() * 1000)}-{secrets.token_hex(2)}", "kind": kind, "at_utc": store.now_iso(),
            "title": title, "text": text, "url": url, **ids}
     # Left and Took it under a trade the trader could place (decisions/, 60_TRADE_DECISIONS.md)
@@ -221,12 +224,12 @@ def pass_ema5(m: store.Market, state: dict, s: dict, now: datetime, root: Path, 
         if tr["status"] in ("win", "loss"):
             fire(m, "ema5", f"TradeGenome · {m.label} {ema5.word(tr['side'])} · EMA5 result",
                  ema5.result_text(m.label, tr, ema5.score(trades, m.key), ema5.ema200_split(trades, m.key)),
-                 None, root, settings=s, now=now, where=mark(m, tr["exit_ms"], "1M", [tr["entry"], tr["exit"]]),
+                 None, root, settings=s, now=now, where=mark(m, tr["exit_ms"], "1M", [tr["entry"], tr["exit"]], ["Entry", "Exit"]),
                  ema5_key=tr["key"], event="result", result=decisions.result_of_trade(tr),
                  **({"ema200": tr["ema200"]} if "ema200" in tr else {}))
         elif tr["status"] == "void":
             fire(m, "ema5", f"TradeGenome · {m.label} {ema5.word(tr['side'])} · EMA5 void", ema5.void_text(m.label, tr), None, root, settings=s,
-                 now=now, where=mark(m, tr["entry_ms"], "1M", [tr["entry"]]), ema5_key=tr["key"], event="void")
+                 now=now, where=mark(m, tr["entry_ms"], "1M", [tr["entry"]], ["Entry"]), ema5_key=tr["key"], event="void")
     st["trades"] = trades[-200:]
     st["near"] = [ema5.step_trade(tr, minutes) if tr["status"] in ("waiting", "open") else tr for tr in st.get("near") or []]  # recorded, no message
     if not es["on"]:
@@ -256,7 +259,7 @@ def pass_ema5(m: store.Market, state: dict, s: dict, now: datetime, root: Path, 
         if fresh:
             st["trades"] = [*st["trades"], ema5.open_trade(r, es, overlap, m.key) | {"ema200": tag}][-200:]
         fire(m, "ema5", f"TradeGenome · {m.label} {ema5.word(r['side'])} · EMA5 setup", ema5.ready_text(m.label, r, es, overlap, tag),
-             None, root, push=fresh, settings=s, now=now, where=mark(m, r["conf_ms"], "3M", [str(r["conf_close"])]),
+             None, root, push=fresh, settings=s, now=now, where=mark(m, r["conf_ms"], "3M", [str(r["conf_close"])], ["Confirm close"]),
              ema5_key=ema5.key(r), event="ready", ema200=tag)
     if pending and es["heads_up"] and ema5.side_on(es, pending["side"]):
         k = "H|" + ema5.key(pending)
@@ -267,7 +270,7 @@ def pass_ema5(m: store.Market, state: dict, s: dict, now: datetime, root: Path, 
                 fresh = now_ms - (pending["ret_ms"] + ema5.STEP) <= EMA5_LATE.total_seconds() * 1000
                 fire(m, "ema5", f"TradeGenome · {m.label} {ema5.word(pending['side'])} · EMA5 forming",
                      ema5.heads_text(m.label, pending), None, root, push=fresh, settings=s, now=now,
-                     where=mark(m, pending["ret_ms"], "3M", [str(pending["need"])]), ema5_key=ema5.key(pending), event="heads_up")
+                     where=mark(m, pending["ret_ms"], "3M", [str(pending["need"])], ["Ready if close"]), ema5_key=ema5.key(pending), event="heads_up")
     if es["near_miss"]:
         pass_near(m, st, es, s, m3, em, status, ready, sent, first, now, now_ms, root)
     st["sent"] = sorted(sent)[-500:]
@@ -288,7 +291,7 @@ def pass_near(m, st, es, s, m3, em, status, ready, sent, first, now, now_ms, roo
             st["sent"] = sorted(sent)
             if not first:
                 fire(m, "ema5_near", f"TradeGenome · {m.label} EMA5 small gap", ema5.near_gap_text(m.label, gap, es), None, root,
-                     push=now_ms - (gap["at_ms"] + ema5.STEP) <= late, settings=s, now=now, where=mark(m, gap["at_ms"], "3M", [str(gap["level"])]), event="near_gap", story=gap["story"])
+                     push=now_ms - (gap["at_ms"] + ema5.STEP) <= late, settings=s, now=now, where=mark(m, gap["at_ms"], "3M", [str(gap["level"])], ["Gap candle"]), event="near_gap", story=gap["story"])
     if forming:
         k = "F|" + ema5.key(forming)
         if k not in sent:
@@ -296,7 +299,7 @@ def pass_near(m, st, es, s, m3, em, status, ready, sent, first, now, now_ms, roo
             st["sent"] = sorted(sent)
             if not first:
                 fire(m, "ema5_near", f"TradeGenome · {m.label} EMA5 near miss forming", ema5.near_forming_text(m.label, forming, es), None, root,
-                     push=now_ms - (forming["ret_ms"] + ema5.STEP) <= late, settings=s, now=now, where=mark(m, forming["ret_ms"], "3M", [str(forming["need"])]), event="near_forming", story=forming["story"])
+                     push=now_ms - (forming["ret_ms"] + ema5.STEP) <= late, settings=s, now=now, where=mark(m, forming["ret_ms"], "3M", [str(forming["need"])], ["Ready if close"]), event="near_forming", story=forming["story"])
     for r in would:
         k = "Q|" + ema5.key(r)
         if k in sent:
@@ -310,7 +313,7 @@ def pass_near(m, st, es, s, m3, em, status, ready, sent, first, now, now_ms, roo
             busy = any(t["status"] in ("waiting", "open") and not t["overlap"] for t in st.get("near") or [])
             st["near"] = [*(st.get("near") or []), ema5.open_trade(r, es, busy, m.key)][-200:]
         fire(m, "ema5_near", f"TradeGenome · {m.label} EMA5 near miss", ema5.near_ready_text(m.label, r, es), None, root, push=fresh,
-             settings=s, now=now, where=mark(m, r["conf_ms"], "3M", [str(r["conf_close"])]), event="near_ready", story=r["story"])
+             settings=s, now=now, where=mark(m, r["conf_ms"], "3M", [str(r["conf_close"])], ["Confirm close"]), event="near_ready", story=r["story"])
 
 
 EMABUY_LATE = timedelta(minutes=5)  # an EMA buy 15M candle seen later than this after its close is recorded, not pushed
@@ -337,16 +340,16 @@ def pass_emabuy(m: store.Market, state: dict, s: dict, now: datetime, root: Path
         title = f"TradeGenome · {m.label} BUY · {emabuy.NAME}"
         if tr["status"] in ("win", "loss"):
             fire(m, "emabuy", f"{title} result", emabuy.result_text(m.label, tr, emabuy.score(trades)), None, root, settings=s,
-                 now=now, where=mark(m, tr["exit_ms"], "1M", [tr["entry"], tr["exit"]]), emabuy_key=tr["key"], event="result", result=decisions.result_of_trade(tr))
+                 now=now, where=mark(m, tr["exit_ms"], "1M", [tr["entry"], tr["exit"]], ["Entry", "Exit"]), emabuy_key=tr["key"], event="result", result=decisions.result_of_trade(tr))
         elif tr["status"] == "void":
             fire(m, "emabuy", f"{title} void", emabuy.void_text(m.label, tr), None, root, settings=s, now=now,
-                 where=mark(m, tr["entry_ms"], "1M", [tr["entry"]]), emabuy_key=tr["key"], event="void")
+                 where=mark(m, tr["entry_ms"], "1M", [tr["entry"]], ["Entry"]), emabuy_key=tr["key"], event="void")
         elif tr["status"] == "skip":
             fire(m, "emabuy", f"{title} skipped", emabuy.skip_text(m.label, tr), None, root, settings=s, now=now,
-                 where=mark(m, tr["entry_ms"], "15M", [tr["entry"], tr["stop"]]), emabuy_key=tr["key"], event="skip")
+                 where=mark(m, tr["entry_ms"], "15M", [tr["entry"], tr["stop"]], ["Entry", "SL"]), emabuy_key=tr["key"], event="skip")
         elif tr.get("armed_ms") and not was_armed:
             fire(m, "emabuy", f"{title} 1R reached", emabuy.armed_text(m.label, tr), None, root, settings=s, now=now,
-                 where=mark(m, tr["armed_ms"], "1M", [tr["entry"], tr["target"]]), emabuy_key=tr["key"], event="armed")
+                 where=mark(m, tr["armed_ms"], "1M", [tr["entry"], tr["target"]], ["Entry", "1R"]), emabuy_key=tr["key"], event="armed")
     st["trades"] = trades[-200:]
     if not es["on"]:
         st["status"] = {"state": "off"}
@@ -373,7 +376,7 @@ def pass_emabuy(m: store.Market, state: dict, s: dict, now: datetime, root: Path
         if fresh:
             st["trades"] = [*st["trades"], emabuy.open_trade(r, es, overlap)][-200:]
         fire(m, "emabuy", f"TradeGenome · {m.label} BUY · {emabuy.NAME} setup", emabuy.ready_text(m.label, r, es, overlap), None, root,
-             push=fresh, settings=s, now=now, where=mark(m, r["conf_ms"], "15M", [str(r["conf_close"])]),
+             push=fresh, settings=s, now=now, where=mark(m, r["conf_ms"], "15M", [str(r["conf_close"])], ["Confirm close"]),
              emabuy_key=emabuy.key(r), event="ready")
     if pending and es["heads_up"]:
         k = "H|" + emabuy.key(pending)
@@ -383,7 +386,7 @@ def pass_emabuy(m: store.Market, state: dict, s: dict, now: datetime, root: Path
             if not first:
                 fresh = now_ms - (pending["ret_ms"] + emabuy.STEP) <= EMABUY_LATE.total_seconds() * 1000
                 fire(m, "emabuy", f"TradeGenome · {m.label} BUY · {emabuy.NAME} forming", emabuy.heads_text(m.label, pending),
-                     None, root, push=fresh, settings=s, now=now, where=mark(m, pending["ret_ms"], "15M", [str(pending["need"])]),
+                     None, root, push=fresh, settings=s, now=now, where=mark(m, pending["ret_ms"], "15M", [str(pending["need"])], ["Ready if close"]),
                      emabuy_key=emabuy.key(pending), event="heads_up")
     st["sent"] = sorted(sent)[-500:]
     st["started"] = True
@@ -439,8 +442,9 @@ def pass_ngfvg(m: store.Market, state: dict, s: dict, now: datetime, root: Path,
             return
         sent.add(k)
         st["sent"] = sorted(sent)  # before sending: never twice
+        extra = {"story": ngfvg_story(eng, x), **extra}
         fire(m, "ngfvg", f"TradeGenome · {m.label} {x['side'].upper()} · {ngfvg.NAME} {step}", text, None, root, push=now_ms - at_ms <= NGFVG_LATE.total_seconds() * 1000, settings=s, now=now,
-             where=mark(m, at_ms, tf, levels), ngfvg_key=x["key"], event=step, **extra)
+             where=mark(m, at_ms, tf, levels, ["Entry", "SL", "Target"]), ngfvg_key=x["key"], event=step, **extra)
 
     for x in book:
         if "entry" not in x or x["ready"] >= x["close_ms"] or x["ticks"] < ngfvg.MIN_STOP:
@@ -467,6 +471,22 @@ def pass_ngfvg(m: store.Market, state: dict, s: dict, now: datetime, root: Path,
         elif x["stage"] == "skipped":
             send("skipped", x, x["touch_ms"], eng.skipped_text(m.label, x), "3M", levels)
     st["sent"] = sorted(sent)[-1000:]
+
+
+def ngfvg_story(eng, x: dict) -> dict:
+    """What "show" draws for an FVG after CHoCH message (owner 18 Nov): the 15M CHoCH candle and the level it broke,
+    the 3M FVG box from its first candle to the setup, and the swing the stop sits beyond."""
+    p = eng.p
+    marks = [{"ms": x["t"], "text": "CHoCH", "tip": f"15M CHoCH (closed {datetime.fromtimestamp(x['at'] / 1000, UTC):%H:%M} UTC) broke {p(x['broke'])}"}]
+    boxes = []
+    if x.get("candle") is not None and x.get("low") is not None:
+        marks.append({"ms": x["candle"], "text": "FVG", "tip": f"3M FVG {p(x['low'])}–{p(x['high'])} ({x.get('gap')} ticks)"})
+        boxes.append({"from_ms": x["candle"] - 180_000, "to_ms": x.get("exit_ms") or x.get("fill_ms") or x.get("ready"),
+                      "low": str(x["low"]), "high": str(x["high"]), "name": f"3M FVG {p(x['low'])}–{p(x['high'])}"})
+    lines = [{"price": str(x["broke"]), "name": "CHoCH level"}]
+    if x.get("level") is not None:
+        lines.append({"price": str(x["level"]), "name": "swing (SL beyond)"})
+    return {"side": "long" if x.get("s", 1) > 0 else "short", "marks": marks, "boxes": boxes, "lines": lines}
 
 
 TREND200_LATE = timedelta(minutes=10)  # an EMA200 trendline F1 message older than this is recorded, not pushed
@@ -507,25 +527,25 @@ def pass_trend200(m: store.Market, state: dict, s: dict, now: datetime, root: Pa
         st["sent"] = sorted(sent)  # before sending: never twice
         fire(m, "trend200", f"TradeGenome · {m.label} {'BUY' if x['side'] == 'long' else 'SELL'} · {trend200.NAME} {step}", text, None, root,
              push=now_ms - at_ms <= TREND200_LATE.total_seconds() * 1000, settings=s, now=now,
-             where=mark(m, at_ms, tf, levels), trend200_key=x["key"], event=step, **extra)
+             where=mark(m, at_ms, tf, levels, extra.pop("names", ())), trend200_key=x["key"], event=step, **extra)
 
     for x in rows:
         if x["conf_ms"] + trend200.M15 < st["started_ms"] or x["stage"] == "busy":
             continue
         broke = x["conf_ms"] + trend200.M15
         if x["stage"] in ("weak", "stop"):
-            send("no trade", x, broke, trend200.no_trade_text(m.label, x), "15M", [x["level"], x.get("stop")])
+            send("no trade", x, broke, trend200.no_trade_text(m.label, x), "15M", [x["level"], x.get("stop")], names=["Line", "SL"])
             continue
-        send("ready", x, broke, trend200.ready_text(m.label, x), "15M", [x["level"], x.get("stop")])
+        send("ready", x, broke, trend200.ready_text(m.label, x), "15M", [x["level"], x.get("stop")], names=["Line", "SL"])
         if x["stage"] == "waiting":
             continue
-        send("filled", x, x["entry_ms"], trend200.filled_text(m.label, x), "1M", [x["entry"], x["stop"]])
+        send("filled", x, x["entry_ms"], trend200.filled_text(m.label, x), "1M", [x["entry"], x["stop"]], names=["Entry", "SL"])
         for step in x.get("steps") or []:
             if step[2] != "trail":  # trail moves are on the trade card and in the state, not a message each
-                send(step[2], x, step[0], trend200.step_text(m.label, x, step), "1M", [x["entry"], step[1]])
+                send(step[2], x, step[0], trend200.step_text(m.label, x, step), "1M", [x["entry"], step[1]], names=["Entry", "SL now"])
         if x["stage"] == "closed":
             tr = trend200.trade(x)
-            send("result", x, x["exit_ms"], trend200.result_text(m.label, x, st["score"]), "1M", [x["entry"], x["exit"]],
+            send("result", x, x["exit_ms"], trend200.result_text(m.label, x, st["score"]), "1M", [x["entry"], x["exit"]], names=["Entry", "Exit"],
                  result=decisions.result_of_trade(tr))
     st["sent"] = sorted(sent)[-1000:]
 
