@@ -1,6 +1,6 @@
 # 80 · Sweep + shift: strategy plan (lifecycle step 1, no code)
 
-Status: **plan, 18 Nov 2026. Nothing is built or tested.** The owner agreed (18 Nov) to split doc 79 in two:
+Status: **researched 18 Nov 2026: NO CANDIDATE on all six instruments (§9).** Plan below as written before the run. The owner agreed (18 Nov) to split doc 79 in two:
 - the **decision coach** is a tool for every strategy (doc 79);
 - **"Sweep + shift"** is a strategy of its own, which follows the strategy lifecycle like every other.
 
@@ -143,3 +143,21 @@ meets the sealed data, and why the random control sits beside every cell.
 4. **Crypto included:** BTC and ETH run in the same research as the four commodities.
 
 Next: the research (§6), pre-registered and committed before any result is read.
+
+## 9 · Result (18 Nov 2026)
+
+Pre-registered run on branch `exp/sweep-shift` (pre-registration cef3d60a, results 112333ad), folder
+`research_sweep_shift_2026-11-18` (home page → Experiments).
+
+- **No variant reached 30 development trades on any instrument**, so no candidate exists and nothing met the sealed
+  test.
+- **Gold traded once in 10 months.** On the metals and energy, **24 of 24 trades lost**. BTC had 54 trades over A–D and
+  lost on every variant. ETH: +1.1R on 7 trades.
+- **Why:**
+  1. The 15M trend filter removes ~90 % of sweeps.
+  2. A 3M CHoCH / MSS within an hour of a sweep is uncommon.
+  3. The nearest untaken liquidity is usually 3–18R away, so a stop just beyond the wick is almost always hit first.
+- **Next (owner's choice):**
+  - park it, as SBR; or
+  - write an ss-0.2 in advance (looser context, a nearer target) and judge it only on forward / paper data, because
+    every stored month has now been read for this idea.
