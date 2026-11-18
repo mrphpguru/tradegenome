@@ -1,6 +1,6 @@
 # 82 · Decision coach C1: the read-only cockpit (build plan, no code yet)
 
-Status: **building. Steps 1–2 done (18 Nov 2026), step 3 (strategy readers) next.** This is phase C1 of doc 79, the decision coach. It covers the five beats,
+Status: **building. Steps 1–3 done (18 Nov 2026), step 4 (beats, plan, verdict) next.** This is phase C1 of doc 79, the decision coach. It covers the five beats,
 the verdict and the trade plan (stop, target, management and size, with every limit and brake of doc 79 §4), in Trading
 view, for the strategies live today, plus "My trading rules" saved on the server.
 - Display only: no orders and no Telegram changes in C1.
@@ -223,3 +223,17 @@ ordered.
   silver, natural gas, BTC; both below and above the smallest order).
 - **Live check:** an EMA5 gold short (3861.20, stop 3874.60) on today's INR balance, rate 102 and CoinDCX's gold lot
   rules gives 0.130, decided by risk per trade (₹177.68). Open risk, group and margin allow more.
+
+**Step 3, done 18 Nov 2026: `coach/setups.py`.** One pure reader per live strategy, all returning the same `Setup`
+shape: stage, side, levels, the strategy's own steps, the tested plan, and "ready if …" while forming.
+- **Sources:**
+  - ready / open setups come from the alert loop's tracked trades: what Telegram announced, with its levels;
+  - forming setups come from the engine's own `scan()` (EMA5, EMA buy) and FVG after CHoCH's own "waiting" row;
+  - EMA200 trendline shows its open trades (its ready moment is a single minute).
+- **Stale:** a ready trade more than 10 minutes past its entry time, or a forming setup past its confirm candle, is not
+  shown.
+- **Tests:** `test_sentinel_coach_setups.py` (6), built on real EMA5 / EMA buy candles. The levels equal the engine's
+  `levels()`, as in the Telegram text.
+- **Live check, 18 Nov:** run on the T40's live state, it found the gold EMA200 trendline open short (3785.22, stop
+  3805.79) and the natural gas FVG after CHoCH ready long (3.553 / 3.533 / 3.573). Both equal the Telegram "filled" and
+  "setup" messages to the tick.
