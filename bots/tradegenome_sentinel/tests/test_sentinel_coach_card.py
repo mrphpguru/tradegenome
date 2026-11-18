@@ -61,6 +61,9 @@ def test_self_stats_counts_the_day_from_0530_ist():
     assert d["trades"] == 4 and d["money"] == D("-149.0") and d["losses_in_row"] == 2 and d["last_loss_ms"] == day0 + 1_000_000
     assert d["r"] == D("204") / 375 + D("-153.0") / 375 + D("-1.2")
     assert s["month_pct"] is not None and s["week_r"] is not None
+    gold = [{**x, "market_key": "xau"} for x in trades]  # R from each trade's own market's risk, whichever card asks
+    by = ci.self_stats(gold, NOW, D("102"), {"xau": D("178.5"), "natgas": D("118.8")}, D("50000"))
+    assert by["day"]["r"] == D("204") / D("178.5") + D("-153.0") / D("178.5") + D("-1.2")
 
 
 def test_positions_take_each_lot_at_its_own_sl():

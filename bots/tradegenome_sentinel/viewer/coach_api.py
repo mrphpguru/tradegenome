@@ -63,7 +63,19 @@ def _journal(now_ms: int) -> list[dict]:
     end = datetime.fromtimestamp(now_ms / 1000, UTC) + timedelta(minutes=1)
     out = []
     for k in journal.SYMBOLS:
-        out += journal.trades_between(k, start, end)
+        out += [{**t, "market_key": k} for t in journal.trades_between(k, start, end)]
+    return out
+
+
+def _risk_by_market(rules: dict, wallets: dict, rate) -> dict:
+    """market key → its risk per trade in INR (its wallet × its risk %), for the R of journal trades without one."""
+    out = {}
+    for k in alerts_store.MARKETS:
+        r = cr.for_market(rules, k)
+        w = (wallets or {}).get(r["wallet"])
+        if w:
+            v = Decimal(str(w["balance"])) * Decimal(r["risk_pct"]) / 100
+            out[k] = v * rate if r["wallet"] == "USDT" and rate else v if r["wallet"] == "INR" else None
     return out
 
 
@@ -114,7 +126,7 @@ def build(m, live, portfolio: dict, instrument_rules, now_ms: int | None = None)
     if wallets and rate:
         account = sum((Decimal(str(x["balance"])) * (rate if cur == "USDT" else 1) for cur, x in wallets.items()), Decimal(0))
     trades = read("journal", lambda: _journal(now_ms), [])
-    me = ci.self_stats(trades, now_ms, rate, risk_money, account)
+    me = ci.self_stats(trades, now_ms, rate, _risk_by_market(doc["rules"], wallets, rate), account)
     ctx = {"now_ms": now_ms, "bias": ci.bias(view), "atr_ratio": ratio, "atr15": atr15, "price": price, "news": news,
            "session": {"name": sc.label(sid, short=False)} if sid else None,
            "feed_stale": bool(status.get("session_open") and status.get("feed_fresh") is False),

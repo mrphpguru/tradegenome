@@ -88,17 +88,21 @@ def _money(t: dict, rate) -> Decimal | None:
 
 
 def self_stats(trades: list[dict], now_ms: int, rate, risk_money, account_inr) -> dict:
-    """trades: viewer/journal.py rows of every market since the month start (the week's start when earlier). Money in
-    INR (USDT at CoinDCX's rate)."""
+    """trades: viewer/journal.py rows of every market since the month start (the week's start when earlier), each with
+    its "market_key". risk_money: today's risk per trade in INR, one number or {market key: …} (a trade without R
+    counts its money ÷ its own market's risk per trade). Money in INR (USDT at CoinDCX's rate)."""
     d0 = day_start(now_ms)
     t = datetime.fromtimestamp(d0 / 1000, UTC)
     w0 = d0 - t.weekday() * 86_400_000
     m0 = int(datetime(t.year, t.month, 1, tzinfo=UTC).timestamp() * 1000)
-    rm = Decimal(str(risk_money)) if risk_money else None
+    def rm_of(x: dict) -> Decimal | None:
+        v = risk_money.get(x.get("market_key")) if isinstance(risk_money, dict) else risk_money
+        return Decimal(str(v)) if v else None
 
     def r_of(x: dict, money: Decimal | None) -> Decimal | None:
         if x.get("realized_r") is not None:
             return Decimal(str(x["realized_r"]))
+        rm = rm_of(x)
         return money / rm if money is not None and rm else None
 
     closed = sorted((x for x in trades if x.get("status") == "closed" and x.get("closed_ms")), key=lambda x: x["closed_ms"])
