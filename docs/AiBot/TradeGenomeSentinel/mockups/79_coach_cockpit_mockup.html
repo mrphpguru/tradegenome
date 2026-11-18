@@ -22,6 +22,7 @@ h1{font-size:19px;margin:4px 0 2px}
 .grid{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:14px;align-items:start}
 @media (max-width:900px){.grid{grid-template-columns:1fr}}
 .grid > *{min-width:0}
+#s-take td,#s-take th{white-space:normal}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
 .card h2{font-size:15px;margin:0 0 8px}
 .mute{color:var(--mute)}small{font-size:12px}
@@ -86,6 +87,14 @@ input.n,select{background:var(--panel2);color:var(--text);border:1px solid var(-
 .kpi{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px}
 .kpi .l{font-size:11.5px;color:var(--mute)}.kpi .x{font-size:20px;font-weight:700}
 .note{font-size:12.5px;color:var(--mute);margin-top:6px}
+.plan{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0}
+.plan .ph{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:700;font-size:13.5px;margin-bottom:6px}
+.plan .src{font-weight:400;font-size:11.5px;color:var(--mute)}
+.plan table td{padding:4px 6px;font-size:12.5px}
+.plan ol{margin:6px 0 0;padding-left:20px;font-size:12.5px}
+.risk{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.risk .pill.warn{background:rgba(242,169,59,.18);color:var(--amber)}
+.bind{color:var(--amber);font-weight:700}
 .where{display:inline-block;font-size:11.5px;color:var(--blue);border:1px solid var(--blue);border-radius:999px;padding:2px 8px;margin-bottom:8px}
 .themebtn{float:right;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:4px 9px;font:inherit;font-size:12px;cursor:pointer}
 </style>
@@ -94,7 +103,7 @@ input.n,select{background:var(--panel2);color:var(--text);border:1px solid var(-
 <div class="wrap">
   <button class="themebtn" id="theme" type="button">◐ Theme</button>
   <h1>Decision coach · Trading view cockpit</h1>
-  <div class="sub">Doc 79 (the coach, for every strategy) and doc 80 (Sweep + shift, a strategy) · mockup to see before any code · gold 3M shown; the same screens work for every instrument</div>
+  <div class="sub">Doc 79 (the coach, for every strategy; §4 trade plan and risk) and doc 80 (Sweep + shift, a strategy) · mockup to see before any code · gold 3M shown; the same screens work for every instrument</div>
   <div class="banner"><b>MOCKUP.</b> Every price, trade and percentage here is a <b>made-up sample</b> to show the layout. Nothing here is a result, a backtest or a signal.</div>
 
   <div class="tabs" id="tabs">
@@ -114,7 +123,8 @@ input.n,select{background:var(--panel2);color:var(--text);border:1px solid var(-
     <div class="state" id="states"><span class="lb">Show the moment:</span>
       <button data-v="wait">⏳ forming</button>
       <button data-v="ready" class="on">✅ ready</button>
-      <button data-v="stand">⛔ news coming</button></div>
+      <button data-v="stand">⛔ news coming</button>
+      <button data-v="group">🧮 silver sell already open</button></div>
     <div class="grid">
       <div>
         <div class="chartbox">
@@ -130,10 +140,11 @@ input.n,select{background:var(--panel2);color:var(--text);border:1px solid var(-
       <div>
         <div class="card">
           <div class="hdr"><span class="pill">Today: 1 trade · +0.9R</span><span class="pill">0 losses in a row</span><span class="pill">limits −3R · 4 trades</span></div>
+          <div class="risk" id="riskstrip"></div>
           <div class="setup" id="setupline"></div>
           <div id="verdict"></div>
           <div id="beats"></div>
-          <div id="three"></div>
+          <div id="plan"></div>
           <div class="btns"><button class="btn go" id="takebtn" type="button">Take it → size + SL</button><button class="btn sk" type="button" id="skipbtn">Skip · why?</button></div>
           <div class="note" id="skipnote" hidden>Skip reasons (one tap): against my read · too late · not clean · tired / tilted · news · other. A skipped READY is still followed on paper, so you see what skipping cost or saved.</div>
         </div>
@@ -156,12 +167,31 @@ input.n,select{background:var(--panel2);color:var(--text);border:1px solid var(-
           <tr><td>Entry (open of the 18:00 candle)</td><td>3861.20</td></tr>
           <tr><td>Risk per unit</td><td>13.40 pts</td></tr>
           <tr><td>Wallet for gold (your rules)</td><td>INR · ₹50,000</td></tr>
-          <tr><td>Risk per trade</td><td>0.75 % = ₹375 ≈ $4.26</td></tr>
-          <tr><td><b>Size</b> (rounded down to CoinDCX's 0.001 step)</td><td><b>0.317</b></td></tr>
+          <tr><td><b>Size</b> (the limit that decided it is shown)</td><td><b>0.317</b></td></tr>
           <tr><td>If the stop is hit</td><td class="neg">−₹375 (−1R)</td></tr>
           <tr><td>If the target is hit (after fees)</td><td class="pos">≈ +₹370 (+1R)</td></tr>
         </table>
-        <div class="note">EMA5 and FVG after CHoCH exit at a tested 1R, under your 1.5 minimum. Suggested (doc 79 §8, your choice): the minimum applies to strategies that target liquidity; fixed-R strategies show their own tested R:R in amber. A Sweep + shift setup shows its liquidity target and the 1.5 check here instead.</div>
+        <h2 style="margin-top:12px">How the size was worked out</h2>
+        <table>
+          <tr><th>#</th><th>Limit</th><th>Allows</th></tr>
+          <tr><td>1</td><td style="text-align:left">Risk per trade 0.75 % = ₹375 ÷ 13.40 pts</td><td class="bind">0.317 ← decides</td></tr>
+          <tr><td>2</td><td style="text-align:left">Total open risk ≤ 2 % (nothing open)</td><td>0.846</td></tr>
+          <tr><td>3</td><td style="text-align:left">Metals group ≤ 1.5 % (no silver open)</td><td>0.634</td></tr>
+          <tr><td>4</td><td style="text-align:left">Free margin, leverage cap 10×</td><td>1.28</td></tr>
+          <tr><td>5</td><td style="text-align:left">CoinDCX lot 0.001 · min notional $6 · ₹612</td><td>✓</td></tr>
+          <tr><td>6</td><td style="text-align:left">Halves (only for a partial plan)</td><td class="mute">— Full plan</td></tr>
+        </table>
+        <div class="note">With a silver sell open (cockpit “🧮” example) row 3 would decide instead: 0.212. Your risk is never raised to reach a minimum; below it the coach says “skip, or this needs ₹X risk”.</div>
+        <h2 style="margin-top:12px">Exit plans for EMA5 on gold · <span class="pos" style="font-size:12px">real replay</span></h2>
+        <table>
+          <tr><th>Plan</th><th>Avg R a trade</th></tr>
+          <tr><td>Full 1R (tested rule) ← chosen</td><td>−0.016</td></tr>
+          <tr><td>50 % at 1R + R-steps trail</td><td>−0.009</td></tr>
+          <tr><td>Trail only (R steps)</td><td>−0.002</td></tr>
+          <tr><td>50 % at 1R + candle trail</td><td class="neg">−0.039</td></tr>
+        </table>
+        <div class="note">These four rows are <b>real</b>: 640 EMA5 gold trades, 9 Jan – 10 Nov 2026, trail/replay.json. Every plan is about flat: management does not create an edge the entry lacks.</div>
+        <div class="note">EMA5 and FVG after CHoCH exit at a tested 1R, under your 1.5 minimum. Agreed (doc 79 §4.4): the minimum applies to strategies that target liquidity; fixed-R strategies show their own tested R:R in amber (agreed 18 Nov). Size never fixes R:R: only a better tested entry, skipping, or an off-plan trade (logged).</div>
       </div>
       <div class="card">
         <h2>Three questions · one tap each</h2>
@@ -217,6 +247,30 @@ input.n,select{background:var(--panel2);color:var(--text);border:1px solid var(-
           <div class="q"><label>Chasing: price already &gt; 0.3R past the entry</label><span class="toggle"></span></div>
         </div>
         <div class="card">
+          <h2>Exit plan per strategy</h2>
+          <div class="scroll"><table>
+            <tr><th>Strategy · instrument</th><th>Plan</th><th>Evidence</th></tr>
+            <tr><td>EMA5 · gold</td><td><select><option>Full (tested)</option><option>Partial + trail</option><option>Trail only</option></select></td><td><small class="mute">replay n=640</small></td></tr>
+            <tr><td>EMA5 · silver</td><td><select><option>Full (tested)</option></select></td><td><small class="mute">replay pending</small></td></tr>
+            <tr><td>EMA buy 15M · gold</td><td><select><option>Trail only (tested)</option></select></td><td><small class="mute">replay n=94</small></td></tr>
+            <tr><td>FVG after CHoCH · natgas</td><td><select><option>Full (tested)</option><option>Partial + trail</option></select></td><td><small class="mute">replay n=226</small></td></tr>
+            <tr><td><b>Your default</b> (no plan of its own)</td><td><select><option>Partial + trail</option><option>Full</option><option>Trail only</option></select></td><td><small class="mute">—</small></td></tr>
+          </table></div>
+          <div class="note">Only measured options can be picked; a choice is versioned and its record kept apart. Replay counts here are samples except EMA5 gold.</div>
+        </div>
+        <div class="card">
+          <h2>Risk limits and brakes</h2>
+          <div class="q"><label>Total open risk ≤ <input class="n" value="2" style="width:52px"> % of the account</label><span class="toggle on"></span></div>
+          <div class="q"><label>Same-direction group ≤ <input class="n" value="1.5" style="width:52px"> % (metals · energy · crypto)</label><span class="toggle on"></span></div>
+          <div class="q"><label>Stop wider than <input class="n" value="3" style="width:52px"> × ATR(15M)</label><span class="toggle on"></span></div>
+          <div class="q"><label>Leverage cap <input class="n" value="10" style="width:52px"> ×</label><span class="toggle on"></span></div>
+          <div class="q"><label>3 losses in a row → next 2 trades at half risk</label><span class="toggle on"></span></div>
+          <div class="q"><label>Week −<input class="n" value="6" style="width:52px"> R → half risk for the week</label><span class="toggle on"></span></div>
+          <div class="q"><label>Month −<input class="n" value="10" style="width:52px"> % → stand aside, review first</label><span class="toggle on"></span></div>
+          <div class="q"><label>Flag adding to a losing position</label><span class="toggle on"></span></div>
+          <div class="note">Brakes only reduce or block; nothing increases risk on its own.</div>
+        </div>
+        <div class="card">
           <h2>Options</h2>
           <div class="set"><div>R:R minimum applies to</div><div class="seg one"><span class="on">Liquidity-target strategies</span><span>All strategies</span><span>Per strategy</span></div></div>
           <div class="set"><div>Counter-trend</div><div class="seg one"><span class="on">Never</span><span>Allowed with a warning</span></div></div>
@@ -238,7 +292,9 @@ Ready if the 17:57 candle closes ≤ 3864.25<span class="co">🧭 Coach: your ru
 Entry ≈ 3861.20 at the 18:00 candle open
 SL ≈ 3874.60 · Target ≈ 3847.80 (1R)
 15M EMA200: BELOW<span class="co">🧭 Coach: ✅ READY on your rules
+Plan: Full (tested) · SL 3874.60 → all out 3847.80
 Size 0.317 · risk ₹375 (0.75 % INR wallet)
+Open risk after: 0.75 % of 2 % · metals 0.75 % of 1.5 %
 Your EMA5 record: 34 · 56 % · +0.02R (small sample)</span><div class="t">18:00</div></div>
           <div class="kb"><span>✅ Took</span><span>✖ Left</span><span>📈 Chart</span></div>
           <div class="msg">⚠️ GOLD position has no SL (filled 18:01)
@@ -320,7 +376,9 @@ Review: A / B / C · feeling?<div class="t">18:27</div></div>
           <tr><td>Taken while forming (early)</td><td>2</td><td>0 %</td><td class="neg">−1.00</td></tr>
           <tr><td>Taken on STAND ASIDE</td><td>1</td><td>0 %</td><td class="neg">−1.00</td></tr>
           <tr><td>READY you skipped (paper)</td><td>5</td><td>40 %</td><td class="neg">−0.18</td></tr>
+          <tr><td>Size cut by a limit (group / open risk)</td><td>2</td><td>50 %</td><td>+0.10</td></tr>
         </table>
+        <div class="note">Brakes this week: none hit. Largest open risk at once: 1.6 % of 2 %.</div>
         <div class="note">Early trades this week: −3.0R. Skips saved about 0.9R. Small samples: a diary, not a verdict.</div>
       </div>
       <div class="card">
@@ -370,16 +428,19 @@ const S = {
     line: "<b>EMA5 sell</b> · live strategy · allowed on gold ✓ <span class='mute'>· its rules: gap → return → confirm, stop setup high + 1, target 1R</span>",
     entry: 3861.2, stop: 3874.6, target: 3847.8, rr: "1.00", rrCls: "amb", rrNote: "EMA5's tested 1R", entryAt: 10,
     legend: [["--ema", "EMA(5)"], ["--violet", "G gap · R return · C confirm"], ["--amber", "liquidity (FOCUS)"], ["rgba(239,83,80,.4)", "risk", 1], ["rgba(47,191,113,.4)", "reward", 1]],
-    upto: { wait: 8, ready: 13, stand: 9 },
+    upto: { wait: 8, ready: 13, stand: 9, group: 13 },
+    plan: { name: "EMA5 0.6 · tested · Full", src: "strategy (tested)", stopWhy: "setup high + 1 (strategy)", tgtWhy: "1 × risk (strategy)",
+            steps: ["SL 3874.60 from the start", "All out at 3847.80 (1R)", "No trail, no early exit"], qty: "0.317", qtyGroup: "0.212", halves: null },
     verdict: {
       ready: ["v-ready", "✅ READY: your rules are met", "EMA5's setup is ready and every hard rule passes. The decision is yours."],
       wait: ["v-wait", "⏳ WAIT: EMA5 is forming", "Ready if the 17:57 candle closes ≤ 3864.25 (EMA5's confirm)."],
-      stand: ["v-stand", "⛔ STAND ASIDE: your news rule", "US CPI in 9 min. Your rule: no new trade 15 min either side (until 18:45)."]},
+      stand: ["v-stand", "⛔ STAND ASIDE: your news rule", "US CPI in 9 min. Your rule: no new trade 15 min either side (until 18:45)."],
+      group: ["v-ready", "✅ READY · smaller size", "Your rules are met, but a silver sell is open: metals together may risk 1.5 %, so the size is cut to fit."]},
     beats: {
       ready: [["✅","DAY","15M down · 1H down · ATR normal (1.0×) · overlap · no news in 2 h","coach"],
               ["✅","FOCUS","Sell, with the 15M · next liquidity below: PDL 3842.10 (1.4 ATR)","coach"],
               ["✅","TRUST","Gap 17:48–17:51 · return 17:54 (46 % below EMA) · confirm 17:57 closed 3861.20","EMA5's own steps"],
-              ["✅","TRIGGER","Entry 3861.20 · SL 3874.60 · TP 3847.80 (1R) · size 0.317 · ₹375 risk","strategy levels + your size"],
+              ["✅","TRIGGER","Entry 3861.20 · the trade plan below (Full, tested)","strategy levels + your size"],
               ["✅","SELF","Today 1 of 4 trades · your EMA5 gold record: 34 · 56 % · +0.02R (small sample)","coach"]],
       wait:  [["✅","DAY","15M down · 1H down · no news in 2 h","coach"],
               ["✅","FOCUS","Sell, with the 15M · next liquidity PDL 3842.10","coach"],
@@ -395,16 +456,19 @@ const S = {
     line: "<b>Sweep + shift</b> · <span class='amb'>after its research and your decision (doc 80)</span> <span class='mute'>· shown as it would look</span>",
     entry: 3864.0, stop: 3874.6, target: 3842.1, rr: "2.07", rrCls: "ok", rrNote: "min 1.5 ✓ (on close: 1.43 ✗)", entryAt: 12,
     legend: [["--amber", "liquidity: swept / target"], ["--violet", "sweep wick"], ["--blue", "CHoCH line"], ["rgba(76,141,255,.35)", "FVG", 1], ["rgba(239,83,80,.4)", "risk", 1], ["rgba(47,191,113,.4)", "reward", 1]],
-    upto: { wait: 8, ready: 17, stand: 12 },
+    upto: { wait: 8, ready: 17, stand: 12, group: 17 },
+    plan: { name: "Your default · Partial + trail", src: "your default (until its research picks one)", stopWhy: "sweep wick + 0.1 ATR (strategy)", tgtWhy: "next liquidity PDL (strategy)",
+            steps: ["SL 3874.60 from the start", "At 3853.40 (1R): book 50 %, SL → entry 3864.00", "Trail the rest behind 3M swing highs, out at PDL 3842.10 at the latest"], qty: "0.401", qtyGroup: "0.268", halves: "0.200 + 0.201 ✓" },
     verdict: {
       ready: ["v-ready", "✅ READY: your rules are met", "Sweep, CHoCH and the FVG limit are in place; R:R 2.07. The decision is yours."],
       wait: ["v-wait", "⏳ WAIT: sweep seen, no shift yet", "Ready if a 3M candle closes below 3863.80 (CHoCH) before 18:51."],
-      stand: ["v-stand", "⛔ STAND ASIDE: your news rule", "US CPI in 9 min. Your rule: no new trade 15 min either side (until 18:45)."]},
+      stand: ["v-stand", "⛔ STAND ASIDE: your news rule", "US CPI in 9 min. Your rule: no new trade 15 min either side (until 18:45)."],
+      group: ["v-ready", "✅ READY · smaller size", "Your rules are met, but a silver sell is open: metals together may risk 1.5 %, so the size is cut to fit."]},
     beats: {
       ready: [["✅","DAY","15M down · 1H down · ATR normal (1.0×) · overlap · no news in 2 h","coach"],
               ["✅","FOCUS","Sell, with the 15M · target liquidity PDL 3842.10 (2.1 ATR)","coach"],
               ["✅","TRUST","1H high 3872.40 swept 17:51 (wick 3873.60, closed back) · 3M CHoCH ↓ 18:00 · FVG 3862.90–3865.10","the strategy's own steps"],
-              ["✅","TRIGGER","Limit at FVG middle 3864.00 · SL 3874.60 · TP 3842.10 · R:R 2.07 · size 0.401","strategy levels + your size"],
+              ["✅","TRIGGER","Limit at FVG middle 3864.00 · the trade plan below (Partial + trail)","strategy levels + your size"],
               ["✅","SELF","Today 1 of 4 trades · your Sweep + shift record: none yet","coach"]],
       wait:  [["✅","DAY","15M down · 1H down · no news in 2 h","coach"],
               ["✅","FOCUS","Sell · target liquidity PDL 3842.10","coach"],
@@ -428,7 +492,7 @@ function chart() {
   g.push(`<line x1="${x(1)}" x2="${W - PADR}" y1="${y(3842.1)}" y2="${y(3842.1)}" stroke="${css("--amber")}" stroke-width="1.5"/><text x="${x(1)}" y="${y(3842.1) - 5}" font-size="11" fill="${css("--amber")}">PDL 3842.10 · next liquidity</text>`);
   const showTrade = mom !== "wait";
   if (showTrade) {
-    const x0 = x(s.entryAt) - bw / 2, x1 = W - PADR, a = mom === "ready" ? 1 : 0.45;
+    const x0 = x(s.entryAt) - bw / 2, x1 = W - PADR, a = mom === "stand" ? 0.45 : 1;
     g.push(`<rect x="${x0}" y="${y(s.stop)}" width="${x1 - x0}" height="${y(s.entry) - y(s.stop)}" fill="rgba(239,83,80,${0.18 * a})"/>`);
     g.push(`<rect x="${x0}" y="${y(s.entry)}" width="${x1 - x0}" height="${y(s.target) - y(s.entry)}" fill="rgba(47,191,113,${0.15 * a})"/>`);
   }
@@ -462,13 +526,24 @@ function draw() {
   document.querySelectorAll("#states button").forEach((b) => b.classList.toggle("on", b.dataset.v === mom));
   $("setupline").innerHTML = "Setup: " + s.line;
   const [cls, t, sub] = s.verdict[mom];
+  const live = mom === "ready" || mom === "group";
   $("verdict").innerHTML = `<div class="verdict ${cls}"><div class="v">${t}</div><small>${sub}</small></div>`;
-  $("beats").innerHTML = s.beats[mom].map(([i, nm, tx, who]) => `<div class="beat"><span class="ic">${i}</span><span class="nm">${nm}</span><span class="tx">${tx}<span class="who">from: ${who}</span></span></div>`).join("");
-  $("three").innerHTML = mom === "wait" ? "" : `<div class="nums"><div class="num"><div class="l">Stop</div><div class="x">${s.stop.toFixed(2)}</div></div>
+  $("riskstrip").innerHTML = mom === "group"
+    ? `<span class="pill">Open risk 1.0 % of 2 %</span><span class="pill warn">Metals 1.0 % of 1.5 % (silver sell open)</span><span class="pill">Brakes: none</span>`
+    : `<span class="pill">Open risk 0 % of 2 %</span><span class="pill">Metals 0 % of 1.5 %</span><span class="pill">Brakes: none</span>`;
+  $("beats").innerHTML = s.beats[mom === "group" ? "ready" : mom].map(([i, nm, tx, who]) => `<div class="beat"><span class="ic">${i}</span><span class="nm">${nm}</span><span class="tx">${tx}<span class="who">from: ${who}</span></span></div>`).join("");
+  const P = s.plan, qty = mom === "group" ? P.qtyGroup : P.qty;
+  $("plan").innerHTML = mom === "wait" ? "" : `<div class="nums"><div class="num"><div class="l">Stop</div><div class="x">${s.stop.toFixed(2)}</div></div>
     <div class="num"><div class="l">Target</div><div class="x">${s.target.toFixed(2)}</div></div>
-    <div class="num ${mom === "ready" ? s.rrCls : ""}"><div class="l">R : R</div><div class="x">${s.rr}</div><small class="mute">${s.rrNote}</small></div></div>`;
-  $("takebtn").disabled = mom !== "ready";
-  $("takebtn").textContent = mom === "ready" ? "Take it → size + SL" : mom === "wait" ? "Not ready yet" : "Blocked by your news rule";
+    <div class="num ${live ? s.rrCls : ""}"><div class="l">R : R</div><div class="x">${s.rr}</div><small class="mute">${s.rrNote}</small></div></div>
+    <div class="plan"><div class="ph"><span>Trade plan · ${P.name}</span><span class="src">from: ${P.src}</span></div>
+    <table><tr><td>Stop</td><td>${s.stop.toFixed(2)} <small class="mute">· ${P.stopWhy}</small></td></tr>
+    <tr><td>Target</td><td>${s.target.toFixed(2)} <small class="mute">· ${P.tgtWhy}</small></td></tr>
+    <tr><td>Size</td><td><b>${qty}</b> <small class="mute">· risk ${mom === "group" ? "₹250 (cut from ₹375)" : "₹375"} · decided by </small><span class="${mom === "group" ? "bind" : "mute"}" style="font-size:12px">${mom === "group" ? "metals group limit" : "risk per trade"}</span></td></tr>
+    ${P.halves ? `<tr><td>Halves</td><td>${mom === "group" ? "0.134 + 0.134 ✓" : P.halves} <small class="mute">· both above the lot step and minimum</small></td></tr>` : ""}</table>
+    <ol>${P.steps.map((x) => `<li>${x}</li>`).join("")}</ol></div>`;
+  $("takebtn").disabled = !live;
+  $("takebtn").textContent = live ? "Take it → size + SL" : mom === "wait" ? "Not ready yet" : "Blocked by your news rule";
   $("newspill").textContent = mom === "stand" ? "📰 US CPI 18:30" : "📰 none in 2 h";
   chart();
 }
