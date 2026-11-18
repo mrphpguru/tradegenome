@@ -1,0 +1,184 @@
+# 82 · Decision coach C1: the read-only cockpit (build plan, no code yet)
+
+Status: **plan for the owner, 18 Nov 2026.** This is phase C1 of doc 79, the decision coach. It covers the five beats,
+the verdict and the trade plan (stop, target, management and size, with every limit and brake of doc 79 §4), in Trading
+view, for the strategies live today, plus "My trading rules" saved on the server.
+- Display only: no orders and no Telegram changes in C1.
+- C2 adds Take / Skip and the decision log; C3 adds your record; C4 adds the Telegram coach line.
+- Mockup: `mockups/79_coach_cockpit_mockup.html`, screens 1–3.
+
+## 1 · What C1 delivers
+
+1. **The cockpit card in Trading view** (all six markets, desktop and phone):
+   - the setup line;
+   - the verdict (READY / WAIT / STAND ASIDE) with its reason;
+   - the five beats, each with its source;
+   - the trade plan card: stop, target and R:R; management steps; size and the limit that set it; the risk strip.
+2. **The size worked out step by step**, as on the mockup's "Take it" screen, as a view only (no buttons yet).
+3. **A "My trading rules" page.** It holds:
+   - wallet and risk % per instrument, with a Default row;
+   - allowed strategies per instrument;
+   - hard limits and brakes;
+   - an exit plan per strategy, picked from measured options;
+   - the counter-trend option.
+   
+   It is saved on the server, versioned, and the same for every instrument, current and future.
+4. **No setup open?** The card says "no setup from your allowed strategies" and still shows the Day and Self beats, the
+   nearest liquidity and the risk strip.
+
+**Not in C1:** Take / Skip buttons, the decision log, the SL-in-2-minutes guard, Telegram changes, personal-record
+cohorts (SELF shows only today's facts and the strategy's paper record), and Sweep + shift (not live).
+
+## 2 · Architecture
+
+```
+ strategy engines (unchanged)        the coach (new, neutral package bots/tradegenome_sentinel/coach/)
+ ema5 · emabuy · trend200 · ngfvg ─► setups.py   one adapter per engine → Setup (stage, levels, steps, management)
+ viewer live day: facts, regime ──► beats.py    DAY · FOCUS · TRUST · TRIGGER · SELF, each check hard / soft
+ account sync: lots, SL, rate ────► size.py     fixed risk → limits 1–6 → quantity + "decided by"
+ news calendar ───────────────────► plan.py     the trade plan: strategy (tested) → your default; exit plan
+ journal: today's trades ─────────► verdict.py  READY / WAIT / STAND ASIDE + one-line reason
+ coach/rules.json (versioned) ────► rules.py    schema, defaults, validation, versions
+                                       │
+              viewer/server.py  GET /api/coach?market=… (one JSON for the card; read-only)
+              home/server.py    GET/POST /api/coach/rules (the one writer of rules.json) + page /rules
+              viewer/static/coach.js  renders the card; app.js only mounts it in Trading view
+```
+
+- **One implementation, in Python.** The browser only draws what `/api/coach` returns. C4 (Telegram) will call the same
+  functions, so the page and Telegram can never disagree.
+- **Neutral names** (doc 81 §2.4): `coach/` is a tool for every strategy; nothing in it is named after a strategy, except
+  each adapter in `setups.py`.
+- **Strategy engines are not changed.** The adapters call each engine's own `past()` / `scan()` on the recorder's
+  minutes, the same code its alerts run, so the coach can never show a different setup than Telegram sent.
+
+## 3 · Data per beat: what exists, what C1 builds
+
+| Beat | Needs | Source | Status |
+|---|---|---|---|
+| DAY | 15M / 1H bias | viewer live MTF regime rows + `setups/stage_a_bias` reader | exists |
+| DAY | session, time left | `session_catalog` (doc 75) | exists |
+| DAY | ATR(15M) today ÷ its 20-day median | the viewer's 15M bars | **build** (small) |
+| DAY | high-impact news window | `storage/bot-sentinel/news/calendar.json` (`/api/news/next`) | exists |
+| DAY | feed health | feed watch / the recorder's newest minute | exists |
+| FOCUS | the setup's side vs 15M bias; nearest liquidity, room in ATR / R | lq-0.5 facts in the viewer, Asia H / L | exists |
+| TRUST | the strategy's own steps, stage, time | **adapters** over each engine's `past()` / `scan()` | **build** |
+| TRIGGER | entry / stop / target / management | the adapter (tested plan) or your default plan | **build** |
+| TRIGGER | quantity | wallet + risk %, CoinDCX lot rules (`instrument_rules`), USDT→INR rate (`account/client.inr_rate`) | rules exist; **wallet balance: decision §8.1** |
+| TRIGGER | open risk, group risk | open lots and their SLs (account sync `account_lots.json`, trail state) | exists; **sum-up builds** |
+| SELF | trades today, day P&L, losses in a row | journal (`viewer/journal.py`), IST trading day | exists; R only where the journal has an SL (§8.4) |
+| SELF | this strategy's record | the Strategies page tracker (paper / since live), cached | exists |
+
+### Setup adapters (TRUST / TRIGGER)
+
+| Engine | Stages it can show | Steps shown | Tested plan |
+|---|---|---|---|
+| EMA5 (gold, silver) | forming (return candle closed: "ready if the next close ≤ X") · ready · open | gap → return → confirm | stop setup extreme ± buffer · target 1R · Full |
+| EMA buy 15M (gold) | forming · ready · ATR-skip · open | gap → return → confirm, ATR check | stop setup low − 1 · trail after 1R · Trail only |
+| EMA200 trendline F1 (gold) | ready (strong break) · weak break · filled · open | line → break → strength | stop beyond the swings · step management · Trail only |
+| FVG after CHoCH A (natural gas, crude) | setup (FVG found) · place (limit) · open · cancelled | CHoCH → FVG → touch | stop beyond the move · target 1R · Full |
+
+## 4 · My trading rules (`storage/bot-sentinel/coach/rules.json`)
+
+- **Writer:** one, the home server (8760), as alerts.json has one writer. The viewers and later Telegram only read it.
+- **Versioned:** every save appends a new version (number, time, changes); older versions are kept. Each `/api/coach`
+  answer names the version it used, so C2's decision log can link to it.
+- **Schema (defaults in brackets, all owner-editable):**
+  - `wallets`: per instrument and `default` → `{wallet: INR|USDT, account: amount | "live", risk_pct}` [INR,
+    typed account, 0.5 %; gold 0.75 %].
+  - `allowed`: per instrument → engine ids. Only strategies live on that instrument can be on. [all live ones on]
+  - `exit_plan`: per strategy × instrument → `full | partial_trail | trail` [the tested plan]; `default_plan` [partial_trail].
+  - `limits`, each `{on, hard}`:
+    - against_15m [on, hard];
+    - news ±min [15, hard];
+    - rr_min [1.5, hard, applies to liquidity-target plans only, agreed 18 Nov];
+    - daily_stop_r [−3, hard];
+    - max_trades [4, hard];
+    - cooloff after N losses [2 → 15 min, hard];
+    - stop_wide_atr [3, soft];
+    - chase_r [0.3, soft];
+    - open_risk_pct [2, hard];
+    - group_risk_pct [1.5, hard];
+    - leverage_max [10, hard].
+  - `brakes`: losses_in_row 3 → next 2 at half risk; week −6R → half risk; month −10 % → stand aside.
+  - `groups`: metals xau xag · energy cl natgas · crypto btc eth. A new instrument goes to `default` (no group) until
+    it is set.
+  - `counter_trend`: never | warn [never].
+- **The rules page** (`/rules` on 8760): the mockup's screen 3. Saving shows "version N saved". A value outside its
+  range is refused with the reason, as the alerts settings do.
+
+## 5 · The trade plan and size (doc 79 §4, exactly)
+
+1. **Plan source:** the strategy's tested plan, else your default plan. Each number is labelled strategy / your default /
+   exchange rule.
+2. **Stop:** the strategy's own. Never tightened. Wider than `stop_wide_atr` × ATR(15M) gives a warning or STAND ASIDE.
+3. **Target and R:R:**
+   - Full: the target distance ÷ the stop distance.
+   - Partial: the worst case after the first booking (+0.5R) and the trail's replay average (`trail/replay.json`, the
+     strategy × instrument row, with n).
+   - The `rr_min` check applies to liquidity-target plans only. Fixed-R plans show in amber.
+4. **Size, in this order; the card names the limit that decided it:**
+   1. risk per trade = account × risk % ÷ stop distance (INR → USDT at the CoinDCX rate);
+   2. total open risk (open lots at their current SL; an SL at entry or better counts 0);
+   3. same-direction group risk;
+   4. margin / leverage cap;
+   5. rounded **down** to the lot step; min quantity / min notional / ₹612. Below the minimum: "skip, or this needs ₹X
+      risk", and risk is never raised;
+   6. a partial plan needs both halves valid, else "Full only at this size".
+5. **Brakes** cut risk before step 1 (half risk) or block (stand aside). The card says which brake is active.
+
+## 6 · Verdict
+
+| Order | Rule | Verdict |
+|---|---|---|
+| 1 | a hard limit fails (news, daily stop, max trades, cool-off, month brake, against 15M, R:R, open / group risk at zero room, stale feed) | ⛔ STAND ASIDE: that limit, one line |
+| 2 | the setup is forming (not ready) | ⏳ WAIT: what is missing and the exact "ready if …" |
+| 3 | the setup is ready / placeable and every hard check passes | ✅ READY: the plan |
+| — | no setup from allowed strategies | "No setup" with DAY, SELF, the risk strip and the nearest liquidity |
+
+- Soft checks show amber in their beat and never change the verdict.
+- Words: descriptive only ("your rules are met", "your news rule"), never buy / sell / should / will. A vocabulary guard
+  test, as in the analytics layer, keeps it that way.
+
+## 7 · Where it shows
+
+- **Trading view, side panel:** the cockpit replaces the "On this chart" note at the top. Analysis view is unchanged.
+- **Phone:**
+  - the card sits under the chart where the deck is;
+  - the deck's nearest-level lines move inside the card's FOCUS beat;
+  - the position card (doc 73) still replaces it while you are in a trade, and gains the plan steps.
+- **Chart:** the setup's own marks (already drawn for live strategies in Trading view) plus the plan's stop / target
+  lines and the risk / reward boxes.
+- **Refresh:** each Live poll; `/api/coach` caches per minute (the engines' inputs change once a minute).
+
+## 8 · Decisions needed from you before the build
+
+1. **Account size for "risk %":**
+   - (a) you type the account size per wallet in My trading rules (simple, works today); or
+   - (b) Sentinel reads the live wallet balance from CoinDCX (a new read-only signed call in account sync). Balance
+     includes margin already in use, so it moves while trading.
+   - Suggested: (a) now, with (b) shown beside it later for reference.
+2. **Where the rules page lives:** the home page (8760, one address for every market, suggested), or inside each viewer.
+3. **ATR "normal" band** for DAY: today's ATR(15M) ÷ 20-day median, amber under 0.6× or over 2×. Keep?
+4. **"Today" and R for SELF and the daily stop:**
+   - the day runs from 05:30 IST (the CoinDCX day);
+   - trades without an SL in the journal have no R, so the daily stop also has a money form (e.g. −₹1,125 = 3 × ₹375),
+     and whichever is hit first counts;
+   - OK?
+5. **Default plan** for a strategy without its own: Partial + trail (book 50 % at 1R, SL to entry, trail 3M swings). OK?
+
+## 9 · Build order, tests, rollout
+
+| Step | What | Done when |
+|---|---|---|
+| 1 | `coach/rules.py` + `rules.json` + home `/api/coach/rules` + `/rules` page | save / version / refuse tests; the page works on the phone |
+| 2 | `coach/size.py` | tests: lot step round-down, ₹612 / min notional, halves, each limit deciding once, brakes; parity with today's 📏 Size on the same inputs |
+| 3 | `coach/setups.py`, four adapters | tests per engine on recorded fixtures: the same setups and levels as `past()`; forming → ready → open |
+| 4 | `coach/beats.py` + `verdict.py` + `plan.py` | tests per beat and per verdict row; the vocabulary guard |
+| 5 | `/api/coach` in the viewer + `coach.js` card + chart lines | Node render tests; phone and desktop screenshots on gold, silver and natural gas |
+| 6 | Deploy, then **one shadow week** | the card runs; I compare each READY / STAND ASIDE with the Telegram messages and your trades, and report mismatches before C2 |
+
+- **Effort:** about 3–4 working sessions for steps 1–5.
+- **Tests:** the coach's own files, the strategy tests, and the viewer and alerts tests (the full Sentinel suite once
+  before deploy).
+- **No new table in C1.** C2's decision log is the first Laravel migration.
