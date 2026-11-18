@@ -237,6 +237,7 @@ function render() {
   jnLines();
   acctLines();
   alertMarkLines();
+  storyLines();
   if (trading) coachLines();
   // Event markers on the bar of the current timeframe that contains the event.
   const tfSec = TFS.find(([n]) => n === S.tf)[1];
@@ -2910,7 +2911,7 @@ function alertMarkOf(r) {
     const m = /reached (\d+(?:\.\d+)?)/.exec(r.text || "");
     levels = a ? (a.kind === "price" ? [a.level] : [a.zone.bottom, a.zone.top]) : m ? [m[1]] : [];
   }
-  return Number.isFinite(at) ? { id: r.id, at, tf, levels, text: r.text || "", pending: true } : null;
+  return Number.isFinite(at) ? { id: r.id, at, tf, levels, text: r.text || "", story: r.story || null, pending: true } : null;
 }
 
 function alertBarAt(at) {
@@ -2920,13 +2921,38 @@ function alertBarAt(at) {
 
 function alertMarks() {
   const m = S.al.mark, b = m && !m.pending ? alertBarAt(m.at) : null;
-  return b ? [{ time: b.t + IST, position: "aboveBar", color: "#facc15", shape: "arrowDown", text: "🔔", tip: m.text }] : [];
+  const out = b ? [{ time: b.t + IST, position: "aboveBar", color: "#facc15", shape: "arrowDown", text: "🔔", tip: m.text }] : [];
+  return m && !m.pending && m.story ? out.concat(storyMarks(m.story)) : out;
+}
+
+// An EMA5 near miss shown from its alert (owner 18 Nov): every gap candle of the chain (G = passed the filter, g = under
+// it, with its size), the return candle, the confirm candle when there is one. Lines: ready-if and the cancel level.
+function storyMarks(st) {
+  const out = [], sh = st.side === "short", side = sh ? "aboveBar" : "belowBar", far = sh ? "belowBar" : "aboveBar";
+  const add = (ms, position, color, shape, text, tip) => {
+    const b = ms != null ? alertBarAt(ms / 1000 + 1) : null;
+    if (b) out.push({ time: b.t + IST, position, color, shape, text, tip });
+  };
+  for (const g of st.gaps || []) add(g.ms, side, g.under ? "#94a3b8" : "#f59e0b", "circle", `${g.under ? "g" : "G"} ${g.size}`,
+    `gap candle ${g.size} ${sh ? "above" : "below"} EMA5 · ${g.under ? `under the ${st.min_gap} filter (the real rule does not count it)` : `passes the ${st.min_gap} filter`}`);
+  if (st.ret_ms) add(st.ret_ms, far, "#a78bfa", "circle", `R ${st.share}%`, `return candle: ${st.share}% of its body ${sh ? "below" : "above"} EMA5 · ready if the next close is ${sh ? "≤" : "≥"} ${st.need}`);
+  if (st.conf_ms) add(st.conf_ms, far, "#38bdf8", "circle", "C", `confirm candle closed ${st.conf_close}: a setup only with a smaller filter`);
+  return out;
+}
+
+function storyLines() {
+  const st = S.al.mark && !S.al.mark.pending && S.al.mark.story;
+  if (!st) return;
+  const line = (p, color, title) => p != null && S.lines.push(candles.createPriceLine({ price: +p, color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title }));
+  line(st.need, "#a78bfa", `ready if ${st.side === "short" ? "≤" : "≥"}`);
+  line(st.cancel, "#f59e0b", "cancel");
 }
 
 function alertMarkLines() {
   const m = S.al.mark;
   if (!m) return;
-  for (const p of m.levels) S.lines.push(candles.createPriceLine({ price: +p, color: "#facc15", lineWidth: 2, lineStyle: 2,
+  const own = m.story && !m.pending ? [m.story.need, m.story.cancel].filter((x) => x != null).map(Number) : [];
+  for (const p of m.levels.filter((x) => !own.includes(+x))) S.lines.push(candles.createPriceLine({ price: +p, color: "#facc15", lineWidth: 2, lineStyle: 2,
     axisLabelVisible: true, title: "🔔 alert" }));
 }
 
@@ -2956,7 +2982,7 @@ function alertFocus() {
   m.pending = false;
   if (!m.id && S.al.data) {  // opened from a notification link: the alert's own words from the history
     const r = S.al.data.fired.find((x) => x.at_ms === m.at * 1000);
-    if (r) { m.id = r.id; m.text = r.text; S.al.sig = null; renderAlerts(); }
+    if (r) { m.id = r.id; m.text = r.text; m.story = r.story || null; S.al.sig = null; renderAlerts(); render(); }
   }
   render();
   const b = alertBarAt(m.at), when = fmt(m.at).slice(5, 16);

@@ -263,16 +263,30 @@ def near_view(m3, em, s: dict, status: dict, ready: list[dict]) -> tuple[dict | 
         i = at[t]
         _, (_, h, lo, _) = m3[i]
         return lo - em[i] if side == "short" else em[i] - h
+    def story(r: dict) -> dict:
+        """What the page draws on "show" (owner 18 Nov): each gap candle of the chain with its size and whether the real
+        filter refused it, the return candle, the ready-if level and the cancel level (the last gap's high / low)."""
+        gaps = [{"ms": t, "size": f"{size(r['side'], t):.2f}", "under": size(r["side"], t) <= high}
+                for t, _ in m3 if r["gap_ms"] <= t <= r["last_gap_ms"] and size(r["side"], t) > low]
+        out = {"side": r["side"], "gaps": gaps, "min_gap": f"{high:.2f}", "ret_ms": r["ret_ms"], "share": round(float(r["share"]) * 100),
+               "need": f"{r['need']:.2f}", "cancel": f"{r['gap_level']:.2f}"}
+        if "conf_ms" in r:
+            out |= {"conf_ms": r["conf_ms"], "conf_close": f"{r['conf_close']:.2f}", "entry_ms": r["entry_ms"]}
+        return out
     would = [{**r, "gap_size": size(r["side"], r["gap_ms"])} for r in mirror if key(r) not in real and side_on(s, r["side"])]
+    would = [{**r, "story": story(r)} for r in would]
     gap = None
     if (st.get("state") == "armed" and st["since_ms"] == m3[-1][0] and side_on(s, st["side"])
             and not (status.get("state") in ("armed", "confirm") and status.get("side") == st["side"])):
         i = at[st["since_ms"]]
         _, (_, h, lo, _) = m3[i]
         gap = {"side": st["side"], "at_ms": st["since_ms"], "size": size(st["side"], st["since_ms"]), "ema": em[i], "level": lo if st["side"] == "short" else h}
+        gap["story"] = {"side": gap["side"], "gaps": [{"ms": gap["at_ms"], "size": f"{gap['size']:.2f}", "under": True}],
+                        "min_gap": f"{high:.2f}", "level": f"{gap['level']:.2f}"}
     forming = None
     if waiting and side_on(s, waiting["side"]) and not (status.get("state") in ("armed", "confirm") and status.get("side") == waiting["side"]):
         forming = {**waiting, "gap_size": size(waiting["side"], waiting["gap_ms"])}
+        forming["story"] = story(forming)
     return gap, forming, would
 
 
@@ -282,19 +296,31 @@ def near_gap_text(label: str, g: dict, s: dict) -> str:
             f"{g['ema']:.2f}\nUnder the {Decimal(s['min_gap']):.2f} filter")
 
 
+def why_near(p: dict, s: dict) -> str:
+    """Why the real filter refused it: the gap candles under the filter. One gap: "The 14:57 gap was 0.70, under the
+    1.00 filter". A chain whose first gap passed: the smaller ones broke it (their closes cancelled the real setup)."""
+    f = f"{Decimal(s['min_gap']):.2f}"
+    gaps = (p.get("story") or {}).get("gaps") or []
+    under = [g for g in gaps if g["under"]]
+    if len(gaps) <= 1 or not under:
+        return f"The {hm(p['gap_ms'])} gap was {p['gap_size']:.2f}, under the {f} filter"
+    return (f"Gaps {hm(gaps[0]['ms'])}–{hm(gaps[-1]['ms'])} ({len(gaps)}); under the {f} filter: "
+            + " · ".join(f"{hm(g['ms'])} {g['size']}" for g in under))
+
+
 def near_forming_text(label: str, p: dict, s: dict) -> str:
     short = p["side"] == "short"
     return (f"{NOT_A_SETUP} {label}: EMA5 near miss forming\n{word(p['side'])} return candle {hm(p['ret_ms'])} closed {p['ret_close']:.2f} "
-            f"({round(p['share'] * 100)} % {'below' if short else 'above'} EMA {p['ret_ema']:.2f})\nThe {hm(p['gap_ms'])} gap was {p['gap_size']:.2f}, under the "
-            f"{Decimal(s['min_gap']):.2f} filter\nReady only if the {hm(p['ret_ms'] + STEP)} candle closes {'≤' if short else '≥'} {p['need']:.2f}")
+            f"({round(p['share'] * 100)} % {'below' if short else 'above'} EMA {p['ret_ema']:.2f})\n{why_near(p, s)}\n"
+            f"Ready only if the {hm(p['ret_ms'] + STEP)} candle closes {'≤' if short else '≥'} {p['need']:.2f}")
 
 
 def near_ready_text(label: str, r: dict, s: dict) -> str:
     p = r["conf_close"]
     lv = levels(open_trade(r, s, False), p)
     exits = f"SL ≈ {lv[0]:.2f}\nTarget ≈ {lv[1]:.2f}" if lv else "Setup SL not beyond this price"
-    return (f"{NOT_A_SETUP} {label}: EMA5 near miss\n{word(r['side'])} would be ready, but the {hm(r['gap_ms'])} gap was {r['gap_size']:.2f}, under the "
-            f"{Decimal(s['min_gap']):.2f} filter\nConfirm {hm(r['conf_ms'])} closed {p:.2f}\nEntry candle {hm(r['entry_ms'])} opens ≈ {p:.2f}\n"
+    why = why_near(r, s)
+    return (f"{NOT_A_SETUP} {label}: EMA5 near miss\n{word(r['side'])} would be ready, but {why[0].lower() + why[1:]}\nConfirm {hm(r['conf_ms'])} closed {p:.2f}\nEntry candle {hm(r['entry_ms'])} opens ≈ {p:.2f}\n"
             f"{exits}\nResult recorded only")
 
 

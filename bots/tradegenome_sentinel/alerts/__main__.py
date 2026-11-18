@@ -67,7 +67,8 @@ def fire(m: store.Market, kind: str, title: str, text: str, url: str, root: Path
     elif not channels:
         row["notified"] = {"skipped": "channels off"}
     else:
-        row["notified"] = notify.send(title, text, url, channels, buttons=buttons)
+        tg_buttons = notify.with_show(buttons, notify.phone_url(url)) if where else buttons
+        row["notified"] = notify.send(title, text, url, channels, buttons=tg_buttons)
         if buttons and row["notified"].get("telegram") == "sent":  # counted as asked only when the buttons reached the phone
             row["ask"] = True
     store.record(m, row, root)
@@ -287,7 +288,7 @@ def pass_near(m, st, es, s, m3, em, status, ready, sent, first, now, now_ms, roo
             st["sent"] = sorted(sent)
             if not first:
                 fire(m, "ema5_near", f"TradeGenome · {m.label} EMA5 small gap", ema5.near_gap_text(m.label, gap, es), None, root,
-                     push=now_ms - (gap["at_ms"] + ema5.STEP) <= late, settings=s, now=now, where=mark(m, gap["at_ms"], "3M", [str(gap["level"])]), event="near_gap")
+                     push=now_ms - (gap["at_ms"] + ema5.STEP) <= late, settings=s, now=now, where=mark(m, gap["at_ms"], "3M", [str(gap["level"])]), event="near_gap", story=gap["story"])
     if forming:
         k = "F|" + ema5.key(forming)
         if k not in sent:
@@ -295,7 +296,7 @@ def pass_near(m, st, es, s, m3, em, status, ready, sent, first, now, now_ms, roo
             st["sent"] = sorted(sent)
             if not first:
                 fire(m, "ema5_near", f"TradeGenome · {m.label} EMA5 near miss forming", ema5.near_forming_text(m.label, forming, es), None, root,
-                     push=now_ms - (forming["ret_ms"] + ema5.STEP) <= late, settings=s, now=now, where=mark(m, forming["ret_ms"], "3M", [str(forming["need"])]), event="near_forming")
+                     push=now_ms - (forming["ret_ms"] + ema5.STEP) <= late, settings=s, now=now, where=mark(m, forming["ret_ms"], "3M", [str(forming["need"])]), event="near_forming", story=forming["story"])
     for r in would:
         k = "Q|" + ema5.key(r)
         if k in sent:
@@ -309,7 +310,7 @@ def pass_near(m, st, es, s, m3, em, status, ready, sent, first, now, now_ms, roo
             busy = any(t["status"] in ("waiting", "open") and not t["overlap"] for t in st.get("near") or [])
             st["near"] = [*(st.get("near") or []), ema5.open_trade(r, es, busy, m.key)][-200:]
         fire(m, "ema5_near", f"TradeGenome · {m.label} EMA5 near miss", ema5.near_ready_text(m.label, r, es), None, root, push=fresh,
-             settings=s, now=now, where=mark(m, r["conf_ms"], "3M", [str(r["conf_close"])]), event="near_ready")
+             settings=s, now=now, where=mark(m, r["conf_ms"], "3M", [str(r["conf_close"])]), event="near_ready", story=r["story"])
 
 
 EMABUY_LATE = timedelta(minutes=5)  # an EMA buy 15M candle seen later than this after its close is recorded, not pushed

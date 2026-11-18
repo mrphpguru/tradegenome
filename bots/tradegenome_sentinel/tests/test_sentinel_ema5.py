@@ -379,3 +379,44 @@ def test_loop_records_the_ema200_tag_on_the_setup_trade_and_result(tmp_path, mon
     assert "15M EMA200 at setup: BELOW" in sent[-1] and "Below EMA200: 1/1 wins" in sent[-1]
     fired = {r["event"]: r for r in store.fired(m, root)}
     assert fired["ready"]["ema200"] == fake and fired["result"]["ema200"] == fake
+
+
+# ---- "show" a near miss (owner 18 Nov): the chain's gaps on the chart, the true reason in words, a Telegram link
+
+def test_a_near_miss_names_the_gaps_the_filter_refused_and_carries_its_story(tmp_path, monkeypatch):
+    sent, kept = [], []
+
+    def send(title, text, url, channels=("toast", "telegram"), buttons=None):
+        sent.append(text)
+        kept.append(buttons)
+        return {c: "sent" for c in channels}
+    monkeypatch.setattr(loop.notify, "send", send)
+    monkeypatch.setattr(loop.notify, "phone_host", lambda: "t40.example.ts.net")
+    m = replace(store.MARKETS["xau"], live_dir=tmp_path / "live")
+    root = tmp_path / "alerts"
+    s = store.set_settings(m, {"ema5": {"min_gap": "1", "buys": False, "stop_mode": "setup", "target_mode": "risk"}}, root)
+    st, rows = {}, list(NEAR_FLAT)
+    loop.pass_ema5(m, st, s, near_end(len(rows)), root, minutes_of(rows))
+    # a first gap that passes the filter (1.33), then one under it (0.59) closing above the first's high + cancel: the
+    # real rule cancels, the near-miss scan (0.5) keeps the chain; then a red return candle
+    rows += [("102.0", "102.2", "102.0", "102.0"), ("102.0", "102.7", "101.9", "102.6")]
+    loop.pass_ema5(m, st, s, near_end(len(rows)), root, minutes_of(rows))
+    rows.append(("102.6", "102.6", "98.4", "98.5"))
+    loop.pass_ema5(m, st, s, near_end(len(rows)), root, minutes_of(rows))
+    forming = [x for x in sent if "near miss forming" in x]
+    assert len(forming) == 1, sent
+    assert "(2); under the 1.00 filter:" in forming[0] and "16:09 0.59" in forming[0], forming[0]
+    fired = [r for r in store.view(m, root)["fired"] if r.get("event") == "near_forming"]
+    story = fired[0]["story"]
+    assert [g["under"] for g in story["gaps"]] == [False, True] and story["cancel"] == "102.70" and story["need"]
+    assert kept[-1]["inline_keyboard"][-1][0]["text"] == "📈 Show on chart"
+    assert kept[-1]["inline_keyboard"][-1][0]["url"].startswith("https://t40.example.ts.net:8766/?mode=live&show=")
+
+
+def test_phone_links():
+    from bots.tradegenome_sentinel.alerts import notify
+    assert notify.phone_url("http://127.0.0.1:8766/?mode=live&tf=3M", "h.ts.net") == "https://h.ts.net:8766/?mode=live&tf=3M"
+    assert notify.phone_url(None, "h") is None and notify.phone_url("https://x/", "h") is None
+    assert notify.with_show(None, None) is None
+    kb = {"inline_keyboard": [[{"text": "Left", "callback_data": "left|1"}]]}
+    assert notify.with_show(kb, "https://u")["inline_keyboard"] == [kb["inline_keyboard"][0], [{"text": "📈 Show on chart", "url": "https://u"}]]
