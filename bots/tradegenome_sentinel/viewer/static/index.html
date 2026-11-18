@@ -798,7 +798,7 @@
       <button id="fwd" title="Forward one 3M bar"><span class="lbl">3M ▶</span><span class="ph">›</span></button>
       <button id="cback" title="Back to the previous candle close of the selected timeframe"><span class="lbl">◀ candle</span><span class="ph">⏮</span></button>
       <button id="cfwd" title="Forward to the next candle close of the selected timeframe (continues into the next day)"><span class="lbl">candle ▶</span><span class="ph">⏭</span></button>
-      <select id="speed" title="Play speed (3M steps per tick)"><option value="1">1×</option><option value="4">4×</option><option value="16">16×</option></select>
+      <select id="speed" title="Play speed. Real time: the clock runs in seconds and the candle forms inside each minute (from the 1M open, high, low and close; the ticks themselves are not recorded). Steps: 3M candles per quarter second"><optgroup label="Real time"><option value="r0.5">0.5× real</option><option value="r1">1× real</option><option value="r5">5×</option><option value="r30">30×</option></optgroup><optgroup label="3M steps"><option value="1" selected>3M ×1</option><option value="4">3M ×4</option><option value="16">3M ×16</option></optgroup></select>
       <input type="range" id="slider" min="0" max="480" value="480">
     </div>
     <div class="pickbar">

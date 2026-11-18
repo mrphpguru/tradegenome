@@ -85,6 +85,19 @@ function stateAt(f, t) {
 }
 
 function bars(tf) { return (S.day.bars[tf] || []).filter((b) => b.ct <= S.asOf); }
+// Real-time replay (owner 19 Nov): the candle forming at the replay clock, from the day's 1M bars (Replay.formingAt);
+// only while a real-time speed is chosen, so the 3M-step replay is unchanged. Display only, never a fact input.
+function replayForming(tf) {
+  if (!S.realClock || !S.day || !S.day.bars["1M"]) return [];
+  const sec = (TFS.find(([n]) => n === tf) || [])[1];
+  const f = sec ? Replay.formingAt(S.day.bars["1M"], S.asOf, sec) : null;
+  return f ? [f] : [];
+}
+function replayClock() {
+  if (!S.realClock) return fmt(S.asOf);
+  const s = Math.floor(S.asOf) % 60;
+  return fmt(Math.floor(S.asOf)).replace(" IST", `:${String(s).padStart(2, "0")} IST`);
+}
 // Live only: a closed minute still settling (CoinDCX revises it for ~10 s) and the forming minute, oldest first.
 function unfinished(tf) {
   const out = [...((S.day.settling || {})[tf] || [])];
@@ -166,14 +179,14 @@ function render() {
   if (!S.day) return;
   const degraded = S.mode === "live" && S.feedState && !["LIVE", "LIVE_OFF_SESSION"].includes(S.feedState);
   $("asof").innerHTML = `<span class="lbl">${S.mode === "live" ? (degraded ? `Live view · feed ${S.feedState.replaceAll("_", " ")} · last close ` : "Live · feed last close ")
-    : "Replay time "}</span>${S.mode === "live" ? `<span class="lbl">${fmt(S.asOf).slice(0, 11)}</span>${fmt(S.asOf).slice(11)}` : fmt(S.asOf)}`;
+    : "Replay time "}</span>${S.mode === "live" ? `<span class="lbl">${fmt(S.asOf).slice(0, 11)}</span>${fmt(S.asOf).slice(11)}` : replayClock()}`;
   $("asof").classList.toggle("degraded", degraded);
   sessionPill();
   const shown = bars(S.tf);
   const data = shown.map((b) => ({ time: b.t + IST, open: +b.o, high: +b.h, low: +b.l, close: +b.c }));
   const vols = shown.map((b) => b.v == null ? { time: b.t + IST }
     : { time: b.t + IST, value: +b.v, color: +b.c >= +b.o ? "rgba(34,197,94,0.45)" : "rgba(239,68,68,0.45)" });
-  for (const fb of S.mode === "live" ? unfinished(S.tf) : []) {  // unfinished candles: drawn faded, never a fact input
+  for (const fb of S.mode === "live" ? unfinished(S.tf) : replayForming(S.tf)) {  // unfinished candles: drawn faded, never a fact input
     if (shown.length && fb.t <= shown[shown.length - 1].t) continue;
     data.push(formingPoint(fb));
     vols.push(fb.v == null ? { time: fb.t + IST } : { time: fb.t + IST, value: +fb.v, color: "rgba(148,163,184,0.35)" });
@@ -5008,12 +5021,22 @@ async function init() {
   if (TFS.some(([n]) => n === q.get("tf"))) S.tf = q.get("tf");
   tabs();
   $("slider").oninput = (e) => setAsOf(+e.target.value);
+  $("speed").onchange = () => { S.realClock = $("speed").value.startsWith("r"); render(); };
+  S.realClock = $("speed").value.startsWith("r");
   $("back").onclick = () => setAsOf(+$("slider").value - 1);
   $("fwd").onclick = () => setAsOf(+$("slider").value + 1);
   $("play").onclick = () => {
     if (S.timer) { clearInterval(S.timer); S.timer = null; $("play").innerHTML = '▶<span class="lbl"> Play</span>'; return; }
     if (+$("slider").value >= +$("slider").max) setAsOf(0);
-    S.timer = setInterval(() => { if (+$("slider").value >= +$("slider").max) $("play").click(); else setAsOf(+$("slider").value + +$("speed").value); }, 250);
+    S.timer = setInterval(() => {
+      const v = $("speed").value;
+      if (v.startsWith("r")) {  // real time × the factor: the clock moves in seconds, candles form inside the minute
+        if (S.asOf >= S.day.end) { $("play").click(); return; }
+        setAsOfSec(S.asOf + 0.25 * +v.slice(1));
+        return;
+      }
+      if (+$("slider").value >= +$("slider").max) $("play").click(); else setAsOf(+$("slider").value + +v);
+    }, 250);
     $("play").innerHTML = '❚❚<span class="lbl"> Pause</span>';
   };
   $("save").onclick = async () => {

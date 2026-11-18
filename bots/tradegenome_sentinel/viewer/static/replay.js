@@ -51,5 +51,31 @@ const Replay = {
     if (!lastSessionClose) return -1;
     return drawn.findIndex((b) => b.t >= lastSessionClose);
   },
+
+  // Real-time replay (owner 19 Nov): the clock runs in seconds and the candle forms as it would have. Inside a minute
+  // only the 1M OHLC is recorded, not the ticks, so the price walks a plain path: open → the nearer extreme (low first
+  // for a green minute, high first for a red one) → the other extreme → close, each leg a third of the minute. The
+  // high, low and close it passes through are the minute's own; the order and timing inside it are a stand-in.
+  pathAt(m, f) {
+    const o = +m.o, h = +m.h, l = +m.l, c = +m.c, up = c >= o;
+    const pts = [o, up ? l : h, up ? h : l, c];
+    const x = Math.max(0, Math.min(1, f)) * 3, i = Math.min(2, Math.floor(x)), u = x - i;
+    const seen = pts.slice(0, i + 1), now = pts[i] + (pts[i + 1] - pts[i]) * u;
+    return { o, h: Math.max(...seen, now), l: Math.min(...seen, now), c: now };
+  },
+  // The candle of `sec` seconds forming at `asOf` from the 1M bars: the minutes closed in its bucket plus the minute in
+  // progress along pathAt. null on a bucket boundary (the candle is closed and drawn as usual) or with no minute yet.
+  formingAt(m1, asOf, sec) {
+    const k = Math.floor(asOf / sec) * sec;
+    if (asOf === k) return null;
+    let o = null, h = -Infinity, l = Infinity, c = null;
+    for (const b of m1) {
+      if (b.t < k || b.t >= asOf || b.t >= k + sec) continue;
+      const p = b.ct <= asOf ? { o: +b.o, h: +b.h, l: +b.l, c: +b.c } : Replay.pathAt(b, (asOf - b.t) / (b.ct - b.t));
+      if (o === null) o = p.o;
+      h = Math.max(h, p.h); l = Math.min(l, p.l); c = p.c;
+    }
+    return o === null ? null : { t: k, ct: k + sec, o: String(o), h: String(h), l: String(l), c: String(c), v: null, forming: true };
+  },
 };
 if (typeof module !== "undefined") module.exports = Replay;
