@@ -35,6 +35,7 @@
   button.save[disabled] { background: var(--s2); color: var(--ink3); cursor: default; }
   details.chg { margin-top: 6px; } details.chg li { color: var(--ink2); font-size: 12.5px; }
   #wallets td, #wallets th { padding: 7px 6px; }
+  #wallets td:first-child { white-space: normal; min-width: 80px; }
   #wallets small button, #wallets button { background: none; border: 0; color: var(--accent2); padding: 0; font: inherit; font-size: 12px; cursor: pointer; }
   #plans td { white-space: normal; } #plans select { max-width: 100%; }
   .bar { padding-left: 110px; }
@@ -119,11 +120,11 @@ function render() {
   const age = bl.age_s == null ? "never read" : bl.age_s < 120 ? "just now" : `${Math.round(bl.age_s / 60)} min ago`;
   $("bal").innerHTML = (Object.keys(ws).length ? Object.entries(ws).map(([w, b]) => `${w}: <b>${w === "INR" ? "₹" : "$"}${(+b.balance).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</b> <small>(available ${(+b.available).toLocaleString("en-IN", { maximumFractionDigits: 2 })})</small>`).join(" · ") : "No balance read yet")
     + ` <small class="${bl.stale ? "amb" : "mute"}">· read ${age}${bl.error ? ` · last read failed: ${esc(bl.error)}` : ""}</small>`;
-  const rows = [["default", "Default (new instruments)"], ...D.markets.map((m) => [m.key, m.label])];
+  const rows = [["default", "Default"], ...D.markets.map((m) => [m.key, m.label])];
   $("wallets").innerHTML = `<tr><th>Instrument</th><th>Wallet</th><th>Risk %</th><th>Per trade</th></tr>` + rows.map(([k, label]) => {
     const own = R.wallets[k], w = own || R.wallets.default;
     const link = k === "default" ? "" : own ? `<br><button type="button" data-wdel="${k}">use Default</button>` : `<br><button type="button" data-wadd="${k}">set its own</button>`;
-    return `<tr><td>${esc(label)}${k !== "default" && !own ? ' <small class="mute">(Default)</small>' : ""}${link}</td><td><select data-w="${k}" data-f="wallet"${own ? "" : " disabled"}>${["INR", "USDT"].map((x) => `<option${x === w.wallet ? " selected" : ""}>${x}</option>`).join("")}</select></td>` +
+    return `<tr><td>${esc(label)}${k === "default" ? '<br><small class="mute">new instruments</small>' : !own ? '<br><small class="mute">uses Default</small>' : ""}${link}</td><td><select data-w="${k}" data-f="wallet"${own ? "" : " disabled"}>${["INR", "USDT"].map((x) => `<option${x === w.wallet ? " selected" : ""}>${x}</option>`).join("")}</select></td>` +
       `<td><input class="num" data-w="${k}" data-f="risk_pct" value="${esc(w.risk_pct)}"${own ? "" : " disabled"}></td><td class="n">${money(w.wallet, w.risk_pct)}</td></tr>`;
   }).join("");
   const engs = [...new Set(Object.values(D.live).flat())];
