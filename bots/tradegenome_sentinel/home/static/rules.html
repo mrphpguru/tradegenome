@@ -143,8 +143,7 @@ function render() {
   const styles = R.default_plan.kind === "partial_trail" ? ["candle", "rsteps"] : ["candle", "rsteps", "distance"];
   $("dp-style").innerHTML = styles.map((s) => `<option value="${s}"${s === R.default_plan.style ? " selected" : ""}>${esc(D.style_names[s])}</option>`).join("");
   $("dp-style").hidden = R.default_plan.kind === "full";
-  $("dp-note").textContent = R.default_plan.kind === "partial_trail" && R.default_plan.style === "candle" && D.version === 0
-    ? "Set from your answer (50 % at 1R, then trail). \"3M swings\" is not a trail Sentinel has; C (15M candle trail) is the nearest measured one. Change it here if you prefer B." : "";
+  $("dp-note").textContent = "";
   $("limits").innerHTML = Object.entries(LIMIT_TEXT).map(([k, [txt, unit]]) => {
     const l = R.limits[k], m = D.limits_meta[k] || {};
     return `<div class="row"><div class="what">${esc(txt)}${l.value != null ? ` <input class="num" data-lim="${k}" value="${esc(l.value)}"> ${esc(unit)} <small class="mute">(${m.lo} to ${m.hi})</small>` : ""}</div>` +

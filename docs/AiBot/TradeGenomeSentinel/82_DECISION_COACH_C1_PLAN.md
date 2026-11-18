@@ -203,8 +203,8 @@ cohorts (SELF shows only today's facts and the strategy's paper record), and Swe
   - `/rules` and `/api/coach/rules` on the home page (8760), with a "My trading rules" tile.
   - A save is refused if the rules changed since the page was opened. A bad value is refused with its reason, and
     nothing is saved.
-- **Default plan, to confirm:** 50 % at 1R, then **C · 15M candle trail**. "3M swings" is not a trail Sentinel has; C
-  is the nearest measured style. The owner can switch it to B (R-steps) on the page.
+- **Default plan, confirmed by the owner 18 Nov:** 50 % at 1R, then **B · R-steps** (rules version 2; also the code
+  default). "3M swings" is not a trail Sentinel has.
 - **Tests:** `test_sentinel_coach_balances.py` (4) and `test_sentinel_coach_rules.py` (6). Home, account and Linux
   ops tests pass.
 
@@ -237,3 +237,19 @@ shape: stage, side, levels, the strategy's own steps, the tested plan, and "read
 - **Live check, 18 Nov:** run on the T40's live state, it found the gold EMA200 trendline open short (3785.22, stop
   3805.79) and the natural gas FVG after CHoCH ready long (3.553 / 3.533 / 3.573). Both equal the Telegram "filled" and
   "setup" messages to the tick.
+
+**Step 4, done 18 Nov 2026: `coach/plan.py`, `coach/beats.py`, `coach/answer.py`.** Pure, like steps 2–3.
+- **Plan:** the trader's exit plan for this strategy × instrument (measured options only), else the strategy's tested
+  plan, else the default plan. Steps in words (SL, booking, trail), R:R and where each number came from; the replay
+  sample (n, avg R) when one exists. The stop is always the strategy's own.
+- **Beats:** DAY (bias, session, ATR band, news window, feed), SELF (trades today, daily stop in R and money, cool-off,
+  brakes), and per setup FOCUS (against the 15M, room to the next liquidity), TRUST (the strategy's own steps) and
+  TRIGGER (R:R, stop width, chase, size). A hard limit is a STOP, a soft one amber, an off one silent.
+- **Verdict:** STAND ASIDE (first stop, with its reason) > WAIT (forming, "ready if …") > READY ("the decision is
+  yours"); OPEN shows its plan steps; NONE when no allowed strategy has a setup.
+- **Answer:** only strategies allowed on the market are shown (the others are listed by name); only a ready setup is
+  sized; the halving brake halves its size.
+- **Rules version 1 (18 Nov, 07:16 UTC):** the news window, against-15M and R:R minimum were saved as **soft** (amber
+  only), not hard as in §8. Version 2 kept that; the owner confirms or switches them back on /rules.
+- **Tests:** `test_sentinel_coach_answer.py` (8), including a guard that no answer says buy/sell now, should, will,
+  recommend or similar. All coach tests pass (36).

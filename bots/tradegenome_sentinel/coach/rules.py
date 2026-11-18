@@ -59,9 +59,8 @@ def defaults(live: dict[str, list[str]]) -> dict:
         "wallets": {"default": {"wallet": "INR", "risk_pct": "0.5"}, "xau": {"wallet": "INR", "risk_pct": "0.75"}},
         "allowed": {k: list(v) for k, v in live.items()},
         "exit_plan": {},  # "<engine>|<market>": {kind, style}; missing = the tested plan
-        # owner 18 Nov 2026: book 50 % at 1R, SL to entry, trail the rest. "3M swings" is not a style Sentinel has or has
-        # measured; C (15M candle trail) is the nearest measured one, to be confirmed by the owner on the rules page.
-        "default_plan": {"kind": "partial_trail", "style": "candle"},
+        # owner 18 Nov 2026: book 50 % at 1R, SL to entry, trail the rest with B · R-steps (chosen over C on the replay)
+        "default_plan": {"kind": "partial_trail", "style": "rsteps"},
         "limits": _limits_default(),
         "brakes": {"losses_in_row": {"on": True, "count": "3", "half_next": "2"},
                    "week_r": {"on": True, "value": "-6"}, "month_pct": {"on": True, "value": "-10"}},

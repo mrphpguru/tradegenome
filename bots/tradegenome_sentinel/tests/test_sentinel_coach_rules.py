@@ -20,7 +20,7 @@ def test_defaults_follow_the_registry_and_the_owner_decisions():
     assert d["wallets"]["xau"]["risk_pct"] == "0.75" and d["counter_trend"] == "never" and d["day_start_ist"] == "05:30"
     assert d["limits"]["rr_min"] == {"on": True, "hard": True, "value": "1.5"} and d["limits"]["news_min"]["value"] == "15"
     assert d["limits"]["stop_wide_atr"]["hard"] is False and d["limits"]["chase_r"]["on"] is False
-    assert d["default_plan"] == {"kind": "partial_trail", "style": "candle"} and d["atr_band"] == {"low": "0.6", "high": "2"}
+    assert d["default_plan"] == {"kind": "partial_trail", "style": "rsteps"} and d["atr_band"] == {"low": "0.6", "high": "2"}
     assert cr.clean(d, MARKETS, LIVE, MEAS) == d  # the defaults pass their own checks
     live = cr.live_engines()  # the real registry
     assert live["xau"] == ["ema5", "emabuy", "trend200"] and live["xag"] == ["ema5"] and "btc" not in live
