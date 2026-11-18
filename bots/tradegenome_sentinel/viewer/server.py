@@ -1041,6 +1041,11 @@ def main(argv: list[str] | None = None) -> None:
     server = ViewerHTTPServer((HOST, port), Handler)
     if getattr(alerts_store.MARKETS.get(p.key), "live_dir", None):  # this market's strategies answer from a warm cache
         threading.Thread(target=lambda: tracker.warm(strategies_live(), journal_mod.trades_between), daemon=True).start()
+    if Handler.state.live is not None:  # the coach's shadow record (doc 82 step 6), this market only
+        from bots.tradegenome_sentinel.viewer import coach_api
+        m = alerts_store.MARKETS.get(p.key)
+        if m is not None:
+            coach_api.start_shadow(m, Handler.state.live, PORTFOLIO.get, instrument_rules, Handler.state.stop)
     print(f"TradeGenome Sentinel replay viewer: http://{HOST}:{port}/  (Ctrl+C to stop)", flush=True)
     server.serve_forever()
 

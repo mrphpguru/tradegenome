@@ -214,3 +214,35 @@ def others(own: str, fetch=_fetch, ttl: float = 20.0) -> dict:
     data = {"own": own, "markets": rows}
     _OTHERS.update(at=time.time(), data=data)
     return data
+
+
+# ---- The shadow week (doc 82 §9 step 6): the viewer records its own market's card once a minute, whether or not a page
+# is open, only when something changes (coach/shadow.py).
+def shadow_loop(m, live, portfolio_fn, instrument_rules, stop=None, every_s: float = 20.0, record=None) -> None:
+    from bots.tradegenome_sentinel.coach import shadow
+    record = record or shadow.append
+    state, done = {}, None
+    while not (stop and stop.is_set()):
+        try:
+            get(m, live, portfolio_fn, instrument_rules, wait_s=120)
+            with _LOCK:
+                hit = _CACHE.get(m.key)
+            if hit and hit[0] != done:
+                done = hit[0]
+                rows, state = shadow.transitions(state, hit[1], hit[0] * 60_000)
+                if rows:
+                    record(rows)
+        except Exception as e:  # noqa: BLE001 - the recorder never stops the viewer
+            print(f"coach shadow: {type(e).__name__}: {e}", flush=True)
+        if stop:
+            stop.wait(every_s)
+        else:
+            time.sleep(every_s)
+
+
+def start_shadow(m, live, portfolio_fn, instrument_rules, stop=None):
+    if m.key not in cr.live_engines():
+        return None
+    t = threading.Thread(target=shadow_loop, args=(m, live, portfolio_fn, instrument_rules, stop), daemon=True)
+    t.start()
+    return t
