@@ -1,6 +1,6 @@
 # 82 · Decision coach C1: the read-only cockpit (build plan, no code yet)
 
-Status: **plan approved with the owner's decisions (§8), 18 Nov 2026.** Build next. This is phase C1 of doc 79, the decision coach. It covers the five beats,
+Status: **building. Step 1 done (18 Nov 2026), step 2 (size) next.** This is phase C1 of doc 79, the decision coach. It covers the five beats,
 the verdict and the trade plan (stop, target, management and size, with every limit and brake of doc 79 §4), in Trading
 view, for the strategies live today, plus "My trading rules" saved on the server.
 - Display only: no orders and no Telegram changes in C1.
@@ -185,3 +185,25 @@ cohorts (SELF shows only today's facts and the strategy's paper record), and Swe
 - **Tests:** the coach's own files, the strategy tests, and the viewer and alerts tests (the full Sentinel suite once
   before deploy).
 - **No new table in C1.** C2's decision log is the first Laravel migration.
+
+## 10 · Progress
+
+**Step 1, done 18 Nov 2026** (b14cb67e, plus two phone fixes for the rules page):
+- **Wallet balances:**
+  - CoinDCX answers a GET on `/exchange/v1/derivatives/futures/wallets` with `balance`, `locked_balance`,
+    `cross_order_margin` and `cross_user_margin` (checked live on the T40).
+  - Account sync reads them once a minute into `logs/account_wallets.json`, which is gitignored (private).
+  - available = balance − locked − cross margins. How margin in use shows is confirmed during the shadow week, when a
+    position is open.
+  - A failed read never stops the sync.
+- **Trading rules:**
+  - `coach/rules.py` and `storage/bot-sentinel/coach/rules.json`, versioned and backed up with the data.
+  - Only live strategies can be allowed; exit plans only from measured options.
+- **Rules page:**
+  - `/rules` and `/api/coach/rules` on the home page (8760), with a "My trading rules" tile.
+  - A save is refused if the rules changed since the page was opened. A bad value is refused with its reason, and
+    nothing is saved.
+- **Default plan, to confirm:** 50 % at 1R, then **C · 15M candle trail**. "3M swings" is not a trail Sentinel has; C
+  is the nearest measured style. The owner can switch it to B (R-steps) on the page.
+- **Tests:** `test_sentinel_coach_balances.py` (4) and `test_sentinel_coach_rules.py` (6). Home, account and Linux
+  ops tests pass.
