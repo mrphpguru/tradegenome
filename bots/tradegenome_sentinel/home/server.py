@@ -308,6 +308,35 @@ def with_home_button(page: bytes) -> bytes:
     return page[:at] + extra + page[at:] if at >= 0 else page + extra
 
 
+def coach_rules_view() -> dict:
+    """Everything the rules page needs: the current rules and version, the instruments, the live strategies, the
+    measured exit plans with their replay results, and the wallet balances (for the money each risk % means)."""
+    from bots.tradegenome_sentinel.account import balances
+    from bots.tradegenome_sentinel.coach import rules as cr
+    from bots.tradegenome_sentinel.strategies import tracker
+    live, meas = cr.live_engines(), cr.measured()
+    reg = tracker.registry()
+    names = {st["engine"]: st["name"] for st in reg["strategies"]}
+    cur = cr.load(live=live)
+    return {**cur, "markets": [{"key": k, "label": m.label} for k, m in alerts_store.MARKETS.items()], "live": live,
+            "strategy_names": names, "style_names": cr.STYLE_NAMES,
+            "options": {f"{e}|{mk}": cr.options(e, mk, meas) for mk, engs in live.items() for e in engs},
+            "limits_meta": {k: {"lo": lo, "hi": hi} for k, (_, lo, hi) in cr.LIMITS.items()},
+            "balances": balances.load()}
+
+
+def coach_rules_save(body: dict) -> tuple[int, dict]:
+    from bots.tradegenome_sentinel.coach import rules as cr
+    live, meas = cr.live_engines(), cr.measured()
+    cur = cr.load(live=live)
+    if body.get("base_version") != cur["version"]:
+        return 409, {"error": f"the rules changed meanwhile (now version {cur['version']}); reload the page and try again"}
+    try:
+        return 200, cr.save(body.get("rules") or {}, list(alerts_store.MARKETS), live, meas)
+    except cr.RulesError as e:
+        return 400, {"error": str(e)}
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -341,6 +370,23 @@ class Handler(BaseHTTPRequestHandler):
         body = p.read_bytes()
         self.reply(200, with_home_button(body) if p.suffix == ".html" else body, ctype)
 
+    def do_POST(self):
+        path = urlparse(self.path).path
+        try:
+            if path != "/api/coach/rules":
+                return self.missing()
+            n = int(self.headers.get("Content-Length") or 0)
+            if not 0 < n <= 65536:
+                return self.reply(413, b'{"error": "body too large or empty"}', TYPES[".json"])
+            try:
+                body = json.loads(self.rfile.read(n).decode("utf-8"))
+            except ValueError:
+                return self.reply(400, b'{"error": "not JSON"}', TYPES[".json"])
+            code, out = coach_rules_save(body if isinstance(body, dict) else {})
+            return self.reply(code, json.dumps(out).encode("utf-8"), TYPES[".json"])
+        except (BrokenPipeError, ConnectionError):
+            return None
+
     def do_GET(self):
         path = urlparse(self.path).path
         try:
@@ -352,6 +398,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, json.dumps(STATE.payload(), default=str).encode("utf-8"), TYPES[".json"])
             if path == "/decisions":
                 return self.reply(200, with_home_button((STATIC / "decisions.html").read_bytes()), TYPES[".html"])
+            if path == "/rules":  # My trading rules, the decision coach (doc 82)
+                return self.reply(200, with_home_button((STATIC / "rules.html").read_bytes()), TYPES[".html"])
+            if path == "/api/coach/rules":
+                return self.reply(200, json.dumps(coach_rules_view(), default=str).encode("utf-8"), TYPES[".json"])
             if path == "/api/decisions":
                 return self.reply(200, json.dumps(decisions.review(), default=str).encode("utf-8"), TYPES[".json"])
             if path == "/api/ticks":

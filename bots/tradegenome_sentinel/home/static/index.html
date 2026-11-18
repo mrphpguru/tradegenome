@@ -358,6 +358,7 @@ function renderTools(d) {
     [at(p, "/strategies"), "chart", "All strategies", "Backtest, paper and real side by side"],
     [at(d.library_port || 8795, "/"), "lib", "Strategy library", "Ideas, versions, runs, your reviews"],
     ["/decisions", "list", "Your decisions", "Trades you took or left, week, month, quarter"],
+    ["/rules", "bell", "My trading rules", "Wallet and risk, limits, brakes, exit plans (the coach)"],
   ];
   if (isLocal) tiles.push(["http://tradegenome.test/admin/today", "app", "Trading app", "Today cockpit (this PC only)"]);
   $("tl").innerHTML = tiles.map(([href, ic, t, s]) => `<a class="tile" href="${esc(href)}" data-search="${esc(t + " " + s)}"><span class="ic">${svg(ic)}</span><div><b>${esc(t)}</b><span>${esc(s)}</span></div></a>`).join("");

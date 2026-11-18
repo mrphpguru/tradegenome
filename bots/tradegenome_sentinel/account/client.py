@@ -4,7 +4,8 @@ Auth: POST with a JSON body that carries `timestamp` (epoch ms); headers X-AUTH-
 HMAC-SHA256(compact JSON body, secret).hexdigest(). The key and secret come from bots/tradegenome_sentinel/.env
 (COINDCX_API_KEY / COINDCX_API_SECRET, gitignored) and never leave this process.
 
-Only the paths in READ_ONLY can be called: positions, orders (list), trades (fill history), position transactions.
+Only the paths in READ_ONLY can be called: positions, orders (list), trades (fill history), position transactions, and
+the futures wallet details (balances; GET, doc 82).
 Any other path is refused before a request is built, so this module cannot place, edit or cancel an order.
 """
 from __future__ import annotations
@@ -24,6 +25,7 @@ READ_ONLY = frozenset({
     "/exchange/v1/derivatives/futures/orders",
     "/exchange/v1/derivatives/futures/trades",
     "/exchange/v1/derivatives/futures/positions/transactions",
+    "/exchange/v1/derivatives/futures/wallets",
 })
 
 
@@ -41,14 +43,14 @@ def sign(body: dict, secret: str) -> tuple[bytes, str]:
     return payload, hmac.new(secret.encode(), payload, hashlib.sha256).hexdigest()
 
 
-def call(path: str, params: dict, opener=urllib.request.urlopen, creds: tuple[str, str] | None = None):
+def call(path: str, params: dict, opener=urllib.request.urlopen, creds: tuple[str, str] | None = None, method: str = "POST"):
     if path not in READ_ONLY:
         raise AccountError(f"refused: {path} is not a read-only account endpoint")
     key, secret = creds or credentials()
     if not key or not secret:
         raise AccountError("COINDCX_API_KEY / COINDCX_API_SECRET are not set in bots/tradegenome_sentinel/.env")
     payload, sig = sign({**params, "timestamp": int(time.time() * 1000)}, secret)
-    req = urllib.request.Request(BASE + path, data=payload, method="POST",
+    req = urllib.request.Request(BASE + path, data=payload, method=method,
                                  headers={"Content-Type": "application/json", "X-AUTH-APIKEY": key,
                                           "X-AUTH-SIGNATURE": sig, "User-Agent": "tradegenome-sentinel-account/1"})
     try:
@@ -82,6 +84,13 @@ MARGIN = ["INR", "USDT"]  # the owner's account is INR-margined (P0, 2026-10-24)
 def positions(pairs: list[str] | None = None, **kw) -> list:
     return pages("/exchange/v1/derivatives/futures/positions",
                  {"margin_currency_short_name": MARGIN, **({"pairs": ",".join(pairs)} if pairs else {})}, **kw)
+
+
+def wallets(**kw) -> list:
+    """The futures wallets (INR, USDT): balance, locked_balance, cross_order_margin, cross_user_margin. CoinDCX serves
+    this one as a GET with the same signed body (checked live on the T40, 18 Nov 2026)."""
+    rows = call("/exchange/v1/derivatives/futures/wallets", {}, method="GET", **kw)
+    return rows if isinstance(rows, list) else (rows or {}).get("data") or []
 
 
 def orders(status: str = "open,partially_filled,untriggered", **kw) -> list:

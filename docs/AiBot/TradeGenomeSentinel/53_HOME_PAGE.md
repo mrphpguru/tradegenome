@@ -14,7 +14,7 @@ viewers' status, never places an order and never changes a live process.
 - **Status line:** feeds, MySQL, alerts and account sync, with the problem in plain words if one exists.
 - **Markets:** a card per market in `alerts/store.py MARKETS` (price, move since 05:30 IST, last three hours) with links to
   its live chart, replay, strategies, trades and alerts. A new market appears by itself.
-- **Quick links:** positions, trades, alerts and settings, all strategies, strategy library, the trading
+- **Quick links:** positions, trades, alerts and settings, all strategies, strategy library, My trading rules (`/rules`, the decision coach's rules, doc 82), the trading
   app (PC only, it is not on Tailscale).
 - **Latest alerts:** across all markets; each opens its candle.
 - **Strategies:** from the gold viewer's `/api/strategies`; backtest, paper and since-live.

@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>My trading rules · TradeGenome Sentinel</title>
+<link rel="icon" href="/sentinel-logo.svg">
+<style>
+  :root { --bg: #0a101c; --s1: #111a2c; --s2: #162238; --line: #233149; --ink: #eef3fa; --ink2: #b4c1d4; --ink3: #8496ae; --accent2: #93b4ff; --good: #2fce74; --warn: #f5b301; --bad: #f4615f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 Inter, "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  main { max-width: 1100px; margin: 0 auto; padding: 22px 16px 120px; }
+  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -.01em; }
+  h2 { font-size: 16px; margin: 26px 0 6px; }
+  p { margin: 0 0 10px; color: var(--ink2); }
+  .mute { color: var(--ink3); } small { font-size: 12px; }
+  .note { background: var(--s1); border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: 8px; padding: 9px 12px; color: var(--ink2); margin: 10px 0; }
+  .card { background: var(--s1); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 8px 0; }
+  .tw { overflow-x: auto; background: var(--s1); border: 1px solid var(--line); border-radius: 12px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; vertical-align: middle; }
+  th { color: var(--ink3); font-size: 12px; font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+  td.n { text-align: right; }
+  select, input { background: var(--s2); color: var(--ink); border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; font: inherit; }
+  input.num { width: 76px; text-align: right; }
+  label.tg { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; }
+  .row .what { flex: 1 1 260px; }
+  .ok { color: var(--good); } .bad { color: var(--bad); } .amb { color: var(--warn); }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(10,16,28,.96); border-top: 1px solid var(--line); padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); display: flex; gap: 10px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+  .bar #msg { flex: 1 1 200px; color: var(--ink2); font-size: 13px; }
+  button.save { background: #2f6fed; color: #fff; border: 0; border-radius: 10px; padding: 10px 18px; font: inherit; font-weight: 700; cursor: pointer; }
+  button.save[disabled] { background: var(--s2); color: var(--ink3); cursor: default; }
+  details.chg { margin-top: 6px; } details.chg li { color: var(--ink2); font-size: 12.5px; }
+  @media (max-width: 560px) { .row .what { flex-basis: 100%; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>My trading rules</h1>
+  <p id="ver" class="mute">Loading…</p>
+  <div class="note">The decision coach checks every setup of your allowed strategies against these rules and sizes it from your live
+    CoinDCX wallet balance. It describes; it never places an order. One set of rules for every instrument: a new one uses the
+    Default row until you give it its own.</div>
+
+  <h2>Wallet and risk per trade</h2>
+  <p>Risk % of that wallet's balance (cash, without open P&amp;L), read from CoinDCX once a minute.</p>
+  <div id="bal" class="mute"></div>
+  <div class="tw"><table id="wallets"></table></div>
+
+  <h2>Allowed strategies</h2>
+  <p>Only strategies live on an instrument can be switched on. The coach shows setups from these only.</p>
+  <div class="tw"><table id="allowed"></table></div>
+
+  <h2>Exit plan per strategy</h2>
+  <p>Only measured plans can be picked: the strategy's tested plan, or a trail the replay has results for on that instrument
+    (average R a trade over n trades; same costs and stops).</p>
+  <div class="tw"><table id="plans"></table></div>
+  <div class="card"><div class="row"><div class="what"><b>Default plan</b> <small class="mute">for a strategy without its own exits</small></div>
+    <select id="dp-kind"><option value="full">Full: all out at the target</option><option value="partial_trail">50 % at 1R, SL to entry, trail the rest</option><option value="trail">Trail only</option></select>
+    <select id="dp-style"></select></div>
+    <small class="amb" id="dp-note"></small></div>
+
+  <h2>Hard limits</h2>
+  <p>Hard: blocks READY (STAND ASIDE, with the reason). Soft: shown in amber, never blocks.</p>
+  <div class="card" id="limits"></div>
+
+  <h2>Brakes</h2>
+  <p>They only reduce or block risk, never raise it.</p>
+  <div class="card" id="brakes"></div>
+
+  <h2>Groups and options</h2>
+  <p>Same-direction trades in one group count as one bet for the group limit.</p>
+  <div class="tw"><table id="groups"></table></div>
+  <div class="card" id="opts"></div>
+</main>
+<div class="bar"><span id="msg"></span><button class="save" id="save" disabled>Save rules</button></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+let D = null, R = null, saved = "";
+const LIMIT_TEXT = {
+  against_15m: ["Setup against the 15M bias", ""], news_min: ["High-impact news within", "min"], rr_min: ["Reward : risk under (liquidity-target plans)", ""],
+  daily_stop_r: ["Daily stop", "R"], daily_stop_money_x: ["Daily stop in money: per-trade risk ×", ""], max_trades: ["Trades a day, at most", ""],
+  cooloff_losses: ["Cool-off after losses in a row", ""], cooloff_min: ["Cool-off length", "min"], stop_wide_atr: ["Stop wider than", "× ATR(15M)"],
+  chase_r: ["Chasing: price already past the entry by", "R"], open_risk_pct: ["Total open risk at most", "% of the account"],
+  group_risk_pct: ["Same-direction group risk at most", "%"], leverage_max: ["Leverage at most", "×"],
+};
+const PLAN_TEXT = (id, names) => {
+  const [kind, style] = id.split(":");
+  const s = style === "rule" ? "the strategy's own trail" : names[style] || "";
+  return kind === "full" ? "Full: all out at the target" : kind === "trail" ? `Trail only · ${s}` : `50 % at 1R, then ${s}`;
+};
+
+async function load() {
+  D = await (await fetch("/api/coach/rules")).json();
+  R = JSON.parse(JSON.stringify(D.rules));
+  saved = JSON.stringify(R);
+  $("ver").textContent = D.version ? `Version ${D.version} · saved ${D.saved_at.replace("T", " ").slice(0, 16)} UTC` : "Not saved yet: these are the starting rules.";
+  render();
+}
+
+function money(w, pct) {
+  const b = D.balances.wallets[w];
+  if (!b) return "—";
+  const v = (+b.balance) * (+pct) / 100;
+  return w === "INR" ? `₹${v.toLocaleString("en-IN", { maximumFractionDigits: 0 })}` : `$${v.toFixed(2)}`;
+}
+
+function render() {
+  const bl = D.balances, ws = bl.wallets;
+  const age = bl.age_s == null ? "never read" : bl.age_s < 120 ? "just now" : `${Math.round(bl.age_s / 60)} min ago`;
+  $("bal").innerHTML = (Object.keys(ws).length ? Object.entries(ws).map(([w, b]) => `${w}: <b>${w === "INR" ? "₹" : "$"}${(+b.balance).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</b> <small>(available ${(+b.available).toLocaleString("en-IN", { maximumFractionDigits: 2 })})</small>`).join(" · ") : "No balance read yet")
+    + ` <small class="${bl.stale ? "amb" : "mute"}">· read ${age}${bl.error ? ` · last read failed: ${esc(bl.error)}` : ""}</small>`;
+  const rows = [["default", "Default (new instruments)"], ...D.markets.map((m) => [m.key, m.label])];
+  $("wallets").innerHTML = `<tr><th>Instrument</th><th>Wallet</th><th>Risk %</th><th>= per trade</th><th></th></tr>` + rows.map(([k, label]) => {
+    const own = R.wallets[k], w = own || R.wallets.default;
+    return `<tr><td>${esc(label)}</td><td><select data-w="${k}" data-f="wallet"${own ? "" : " disabled"}>${["INR", "USDT"].map((x) => `<option${x === w.wallet ? " selected" : ""}>${x}</option>`).join("")}</select></td>` +
+      `<td><input class="num" data-w="${k}" data-f="risk_pct" value="${esc(w.risk_pct)}"${own ? "" : " disabled"}></td><td class="n">${money(w.wallet, w.risk_pct)}</td>` +
+      `<td>${k === "default" ? "" : own ? `<button type="button" data-wdel="${k}">use Default</button>` : `<button type="button" data-wadd="${k}">own row</button>`}</td></tr>`;
+  }).join("");
+  const engs = [...new Set(Object.values(D.live).flat())];
+  $("allowed").innerHTML = `<tr><th>Instrument</th>${engs.map((e) => `<th>${esc(D.strategy_names[e] || e)}</th>`).join("")}</tr>` + D.markets.map((m) =>
+    `<tr><td>${esc(m.label)}</td>${engs.map((e) => (D.live[m.key] || []).includes(e)
+      ? `<td><label class="tg"><input type="checkbox" data-al="${m.key}|${e}"${(R.allowed[m.key] || []).includes(e) ? " checked" : ""}> on</label></td>` : `<td class="mute">not live</td>`).join("")}</tr>`).join("");
+  $("plans").innerHTML = `<tr><th>Strategy · instrument</th><th>Exit plan</th><th>Measured</th></tr>` + Object.entries(D.options).map(([key, opts]) => {
+    const [e, mk] = key.split("|"), cur = R.exit_plan[key], tested = Object.keys(opts).find((x) => opts[x].tested);
+    const pick = cur ? (cur.style ? `${cur.kind}:${cur.style}` : cur.kind) : tested;
+    const o = opts[pick] || {};
+    return `<tr><td>${esc(D.strategy_names[e] || e)} · ${esc((D.markets.find((m) => m.key === mk) || {}).label || mk)}</td>` +
+      `<td><select data-plan="${key}">${Object.keys(opts).map((x) => `<option value="${x}"${x === pick ? " selected" : ""}>${esc(PLAN_TEXT(x, D.style_names))}${opts[x].tested ? " (tested)" : ""}</option>`).join("")}</select></td>` +
+      `<td class="n">${o.n ? `${o.avg_r >= 0 ? "+" : ""}${(+o.avg_r).toFixed(3)}R · n=${o.n}` : '<span class="mute">its own record</span>'}</td></tr>`;
+  }).join("");
+  $("dp-kind").value = R.default_plan.kind;
+  const styles = R.default_plan.kind === "partial_trail" ? ["candle", "rsteps"] : ["candle", "rsteps", "distance"];
+  $("dp-style").innerHTML = styles.map((s) => `<option value="${s}"${s === R.default_plan.style ? " selected" : ""}>${esc(D.style_names[s])}</option>`).join("");
+  $("dp-style").hidden = R.default_plan.kind === "full";
+  $("dp-note").textContent = R.default_plan.kind === "partial_trail" && R.default_plan.style === "candle" && D.version === 0
+    ? "Set from your answer (50 % at 1R, then trail). \"3M swings\" is not a trail Sentinel has; C (15M candle trail) is the nearest measured one. Change it here if you prefer B." : "";
+  $("limits").innerHTML = Object.entries(LIMIT_TEXT).map(([k, [txt, unit]]) => {
+    const l = R.limits[k], m = D.limits_meta[k] || {};
+    return `<div class="row"><div class="what">${esc(txt)}${l.value != null ? ` <input class="num" data-lim="${k}" value="${esc(l.value)}"> ${esc(unit)} <small class="mute">(${m.lo} to ${m.hi})</small>` : ""}</div>` +
+      `<label class="tg"><input type="checkbox" data-limon="${k}"${l.on ? " checked" : ""}> on</label>` +
+      `<select data-limhard="${k}"><option value="1"${l.hard ? " selected" : ""}>hard</option><option value="0"${l.hard ? "" : " selected"}>soft</option></select></div>`;
+  }).join("");
+  const b = R.brakes;
+  $("brakes").innerHTML =
+    `<div class="row"><div class="what">After <input class="num" data-br="losses_in_row.count" value="${esc(b.losses_in_row.count)}"> losses in a row, the next <input class="num" data-br="losses_in_row.half_next" value="${esc(b.losses_in_row.half_next)}"> trades at half risk</div><label class="tg"><input type="checkbox" data-bron="losses_in_row"${b.losses_in_row.on ? " checked" : ""}> on</label></div>` +
+    `<div class="row"><div class="what">A week at <input class="num" data-br="week_r.value" value="${esc(b.week_r.value)}"> R or worse: half risk for the rest of the week</div><label class="tg"><input type="checkbox" data-bron="week_r"${b.week_r.on ? " checked" : ""}> on</label></div>` +
+    `<div class="row"><div class="what">A month at <input class="num" data-br="month_pct.value" value="${esc(b.month_pct.value)}"> % of the account or worse: stand aside, review first</div><label class="tg"><input type="checkbox" data-bron="month_pct"${b.month_pct.on ? " checked" : ""}> on</label></div>`;
+  const groupOf = (mk) => Object.keys(R.groups).find((g) => R.groups[g].includes(mk)) || "";
+  $("groups").innerHTML = `<tr><th>Instrument</th><th>Group</th></tr>` + D.markets.map((m) =>
+    `<tr><td>${esc(m.label)}</td><td><select data-grp="${m.key}">${["", ...Object.keys(R.groups)].map((g) => `<option value="${g}"${g === groupOf(m.key) ? " selected" : ""}>${g || "none"}</option>`).join("")}</select></td></tr>`).join("");
+  $("opts").innerHTML =
+    `<div class="row"><div class="what">Counter-trend setups (against the 15M bias)</div><select id="ct"><option value="never"${R.counter_trend === "never" ? " selected" : ""}>never</option><option value="warn"${R.counter_trend === "warn" ? " selected" : ""}>allowed with a warning</option></select></div>` +
+    `<div class="row"><div class="what">Normal day: today's ATR(15M) between <input class="num" data-atr="low" value="${esc(R.atr_band.low)}"> × and <input class="num" data-atr="high" value="${esc(R.atr_band.high)}"> × its 20-day median (else amber)</div></div>` +
+    `<div class="row"><div class="what">The trading day starts at 05:30 IST (the CoinDCX day)</div></div>`;
+  dirty();
+}
+
+function dirty() {
+  const changed = JSON.stringify(R) !== saved;
+  $("save").disabled = !changed;
+  if (changed) $("msg").textContent = "Unsaved changes.";
+}
+
+document.addEventListener("input", (e) => {
+  const t = e.target, d = t.dataset;
+  if (d.w) R.wallets[d.w][d.f] = t.value;
+  else if (d.lim) R.limits[d.lim].value = t.value;
+  else if (d.br) { const [k, f] = d.br.split("."); R.brakes[k][f] = t.value; }
+  else if (d.atr) R.atr_band[d.atr] = t.value;
+  else return;
+  dirty();
+});
+document.addEventListener("change", (e) => {
+  const t = e.target, d = t.dataset;
+  if (d.w && d.f === "wallet") { R.wallets[d.w].wallet = t.value; render(); return; }
+  if (d.al) { const [mk, en] = d.al.split("|"); const s = new Set(R.allowed[mk] || []); t.checked ? s.add(en) : s.delete(en); R.allowed[mk] = [...s]; }
+  else if (d.plan) { const [kind, style] = t.value.split(":"); R.exit_plan[d.plan] = { kind, style: style || null }; render(); return; }
+  else if (d.limon) R.limits[d.limon].on = t.checked;
+  else if (d.limhard) R.limits[d.limhard].hard = t.value === "1";
+  else if (d.bron) R.brakes[d.bron].on = t.checked;
+  else if (d.grp) { for (const g in R.groups) R.groups[g] = R.groups[g].filter((x) => x !== d.grp); if (t.value) R.groups[t.value].push(d.grp); }
+  else if (t.id === "dp-kind") { R.default_plan = { kind: t.value, style: t.value === "full" ? null : (R.default_plan.style && !(t.value === "partial_trail" && R.default_plan.style === "distance") ? R.default_plan.style : "candle") }; render(); return; }
+  else if (t.id === "dp-style") R.default_plan.style = t.value;
+  else if (t.id === "ct") R.counter_trend = t.value;
+  else return;
+  dirty();
+});
+document.addEventListener("click", (e) => {
+  const d = e.target.dataset || {};
+  if (d.wadd) { R.wallets[d.wadd] = { ...R.wallets.default }; render(); }
+  if (d.wdel) { delete R.wallets[d.wdel]; render(); }
+});
+$("save").onclick = async () => {
+  $("save").disabled = true;
+  $("msg").textContent = "Saving…";
+  const r = await fetch("/api/coach/rules", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ base_version: D.version, rules: R }) });
+  const out = await r.json();
+  if (!r.ok) { $("msg").innerHTML = `<span class="bad">Not saved: ${esc(out.error)}</span>`; $("save").disabled = false; return; }
+  await load();
+  $("msg").innerHTML = out.changes.length
+    ? `<span class="ok">Version ${out.version} saved.</span><details class="chg"><summary>${out.changes.length} change${out.changes.length === 1 ? "" : "s"}</summary><ul>${out.changes.map((c) => `<li>${esc(c)}</li>`).join("")}</ul></details>`
+    : '<span class="mute">Nothing changed.</span>';
+};
+load();
+</script>
+</body>
+</html>

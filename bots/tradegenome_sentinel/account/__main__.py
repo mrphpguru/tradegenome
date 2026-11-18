@@ -274,7 +274,12 @@ def sync_main(argv: list[str]) -> int:
     import time
     log(f"account sync up: every {LOOP_SECONDS} s, all markets")
     last_err = None
+    from bots.tradegenome_sentinel.account import balances
     while True:
+        try:  # the wallet balances for the coach's sizing (doc 82 §8.1): once a minute, never stops the sync
+            balances.refresh(state, log=log)
+        except Exception as e:  # noqa: BLE001
+            log("wallet balances:", f"{type(e).__name__}: {e}"[:200])
         try:
             sync_once(state, False, log)
             save()
