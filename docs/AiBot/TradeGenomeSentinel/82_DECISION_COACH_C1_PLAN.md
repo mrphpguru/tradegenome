@@ -1,6 +1,6 @@
 # 82 · Decision coach C1: the read-only cockpit (build plan, no code yet)
 
-Status: **plan for the owner, 18 Nov 2026.** This is phase C1 of doc 79, the decision coach. It covers the five beats,
+Status: **plan approved with the owner's decisions (§8), 18 Nov 2026.** Build next. This is phase C1 of doc 79, the decision coach. It covers the five beats,
 the verdict and the trade plan (stop, target, management and size, with every limit and brake of doc 79 §4), in Trading
 view, for the strategies live today, plus "My trading rules" saved on the server.
 - Display only: no orders and no Telegram changes in C1.
@@ -64,7 +64,7 @@ cohorts (SELF shows only today's facts and the strategy's paper record), and Swe
 | FOCUS | the setup's side vs 15M bias; nearest liquidity, room in ATR / R | lq-0.5 facts in the viewer, Asia H / L | exists |
 | TRUST | the strategy's own steps, stage, time | **adapters** over each engine's `past()` / `scan()` | **build** |
 | TRIGGER | entry / stop / target / management | the adapter (tested plan) or your default plan | **build** |
-| TRIGGER | quantity | wallet + risk %, CoinDCX lot rules (`instrument_rules`), USDT→INR rate (`account/client.inr_rate`) | rules exist; **wallet balance: decision §8.1** |
+| TRIGGER | quantity | wallet balance (new read-only call, §8.1) × risk %, CoinDCX lot rules (`instrument_rules`), USDT→INR rate (`account/client.inr_rate`) | rules and rate exist; **balance read: build** |
 | TRIGGER | open risk, group risk | open lots and their SLs (account sync `account_lots.json`, trail state) | exists; **sum-up builds** |
 | SELF | trades today, day P&L, losses in a row | journal (`viewer/journal.py`), IST trading day | exists; R only where the journal has an SL (§8.4) |
 | SELF | this strategy's record | the Strategies page tracker (paper / since live), cached | exists |
@@ -151,27 +151,30 @@ cohorts (SELF shows only today's facts and the strategy's paper record), and Swe
   lines and the risk / reward boxes.
 - **Refresh:** each Live poll; `/api/coach` caches per minute (the engines' inputs change once a minute).
 
-## 8 · Decisions needed from you before the build
+## 8 · Owner decisions (18 Nov 2026)
 
-1. **Account size for "risk %":**
-   - (a) you type the account size per wallet in My trading rules (simple, works today); or
-   - (b) Sentinel reads the live wallet balance from CoinDCX (a new read-only signed call in account sync). Balance
-     includes margin already in use, so it moves while trading.
-   - Suggested: (a) now, with (b) shown beside it later for reference.
-2. **Where the rules page lives:** the home page (8760, one address for every market, suggested), or inside each viewer.
-3. **ATR "normal" band** for DAY: today's ATR(15M) ÷ 20-day median, amber under 0.6× or over 2×. Keep?
-4. **"Today" and R for SELF and the daily stop:**
-   - the day runs from 05:30 IST (the CoinDCX day);
-   - trades without an SL in the journal have no R, so the daily stop also has a money form (e.g. −₹1,125 = 3 × ₹375),
-     and whichever is hit first counts;
-   - OK?
-5. **Default plan** for a strategy without its own: Partial + trail (book 50 % at 1R, SL to entry, trail 3M swings). OK?
+1. **Account size = the live CoinDCX wallet balance (option b).**
+   - Account sync adds **one read-only signed call**, the futures wallet details (INR and USDT), to its `READ_ONLY`
+     allowlist in `account/client.py`. Nothing that changes an order or a position is added.
+   - It writes `storage/bot-sentinel/logs/account_wallets.json` with, per wallet: balance, locked (margin in use),
+     available and read time.
+   - The coach's "account" = the wallet **balance** (cash, without open P&L), so a trade's risk does not move with open
+     P&L. Available is shown beside it for the margin check (limit 4).
+   - If the read is older than 15 min or fails, the card says so, and sizing falls back to the last good balance with
+     its time. It never guesses.
+   - The exact CoinDCX path and fields are checked with one live read on the T40 in build step 1, before anything uses
+     them.
+2. **The rules page is on the home page** (8760, `/rules`): one place for every market.
+3. **ATR band kept:** amber when today's ATR(15M) is under 0.6× or over 2× its 20-day median.
+4. **The day runs from 05:30 IST** (the CoinDCX day). The daily stop has an R form and a money form (default 3 × the
+   per-trade risk in money); whichever is hit first counts.
+5. **Default plan:** book 50 % at 1R, SL to entry, trail the rest on 3M swings.
 
 ## 9 · Build order, tests, rollout
 
 | Step | What | Done when |
 |---|---|---|
-| 1 | `coach/rules.py` + `rules.json` + home `/api/coach/rules` + `/rules` page | save / version / refuse tests; the page works on the phone |
+| 1 | The wallet balance read (account sync, read-only) + `coach/rules.py` + `rules.json` + home `/api/coach/rules` + `/rules` page | save / version / refuse tests; the page works on the phone |
 | 2 | `coach/size.py` | tests: lot step round-down, ₹612 / min notional, halves, each limit deciding once, brakes; parity with today's 📏 Size on the same inputs |
 | 3 | `coach/setups.py`, four adapters | tests per engine on recorded fixtures: the same setups and levels as `past()`; forming → ready → open |
 | 4 | `coach/beats.py` + `verdict.py` + `plan.py` | tests per beat and per verdict row; the vocabulary guard |
