@@ -26,6 +26,7 @@ const DR = typeof Draw !== "undefined";  // likewise drawings.js for the drawing
 const IN = typeof Ind !== "undefined";  // likewise indicators.js for the chart type and indicators
 const TVOK = typeof TV !== "undefined";  // likewise tradeview.js for the Trading / Analysis views (doc 32)
 const JNOK = typeof JN !== "undefined";  // likewise journal.js for the trader's journal trades (doc 33)
+const COOK = typeof COACH !== "undefined";  // likewise coach.js for the decision coach card (doc 82)
 // Every page opens in Analysis view (owner 2026-10-27); ?view=trading opens Trading. The switch lasts for the page.
 S.view = TVOK ? TV.view(new URLSearchParams(location.search).get("view")) : "analysis";
 S.tick = { st: null, on: false, connected: false, seq: 0, busy: false, timer: null, poll: null, dirty: false, lastInfo: 0, wasLive: false };
@@ -236,6 +237,7 @@ function render() {
   jnLines();
   acctLines();
   alertMarkLines();
+  if (trading) coachLines();
   // Event markers on the bar of the current timeframe that contains the event.
   const tfSec = TFS.find(([n]) => n === S.tf)[1];
   const marks = [];
@@ -310,6 +312,7 @@ function render() {
   $("detail").innerHTML = detail(selF, selSt);
   renderCandidates(cv);
   renderTrade();
+  renderCoach();
   renderDeck();
   renderJournal();
   scheduleSessions();
@@ -348,7 +351,13 @@ function positionCard(p) {
   return `<div class="pcard ${p.side}"><div class="p1"><b>${p.side === "long" ? "▲ LONG" : "▼ SHORT"} ${p.qty} @ ${n(p.entry)}</b>` +
     `${age ? `<small>${age}</small>` : ""}<span class="${cls}">${pts == null ? "no price" : `${pts >= 0 ? "+" : "−"}${Math.abs(pts).toFixed(DP)} pts${rr != null ? ` · ${rr >= 0 ? "+" : "−"}${Math.abs(rr).toFixed(1)}R` : ""}`}</span></div>` +
     (money ? `<div class="p2 ${p.pnl >= 0 ? "up" : "down"}">${money}</div>` : "") + bar +
-    `<div class="p3">${dist(stop, "SL")}${dist(tgt, "TP")}</div>${trail}${acts}</div>`;
+    `<div class="p3">${dist(stop, "SL")}${dist(tgt, "TP")}</div>${trail}${coachSteps()}${acts}</div>`;
+}
+
+// the open setup's plan steps in the position card (Trading view, Live; doc 82 §7)
+function coachSteps() {
+  const o = coachOn() && S.coach ? COACH.openSteps(S.coach) : null;
+  return o ? `<div class="ptrail">🧭 ${esc(o.name)} · ${esc(o.plan)}<ol class="psteps">${o.steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></div>` : "";
 }
 
 // ---- Quick tools (doc 73 step 4): "+ Alert here" presets and the position-size calculator. The alert presets post the
@@ -477,7 +486,43 @@ function renderDeck() {
   };
   const n = CLK.news, left = n && n.scheduled_ms ? n.scheduled_ms / 1000 - S.asOf : null;
   const news = left != null && left > 0 && left <= 7200 ? `<span class="nw" title="${esc(n.name)}">📅 ${esc(n.name.length > 18 ? n.name.slice(0, 17) + "…" : n.name)} ${Sessions.dur(left)}</span>` : "";
-  el.innerHTML = pick || `${news ? `<div class="dk1">${news}</div>` : ""}${row(up, "up")}${row(dn, "dn")}`;
+  // Trading view in Live: the coach's verdict replaces the level rows (they live in its FOCUS beat now, doc 82 §7)
+  const cd = coachOn() && S.coach && !S.coach.error ? COACH.compact(S.coach, DP) : "";
+  el.innerHTML = pick || `${news ? `<div class="dk1">${news}</div>` : ""}${cd || `${row(up, "up")}${row(dn, "dn")}`}`;
+}
+
+// ---- Decision coach (82_DECISION_COACH_C1_PLAN.md §7, coach.js): Trading view in Live only. /api/coach is computed once
+// a minute on the server; the page asks every 20 s. The full card sits in the side panel's top, its verdict in the deck,
+// the top setup's entry / SL / target on the chart, and an open trade's plan steps in the position card.
+S.coach = null;
+function coachOn() { return COOK && TVOK && S.view === "trading" && S.mode === "live"; }
+
+function loadCoach() {
+  if (!coachOn() || document.hidden) return;
+  fetch("/api/coach").then((r) => r.json()).then((d) => {
+    const was = JSON.stringify(COACH.lines(S.coach));
+    S.coach = d;
+    renderCoach();
+    renderDeck();
+    if (JSON.stringify(COACH.lines(d)) !== was) render();  // the chart lines changed
+  }).catch(() => {});
+}
+
+function renderCoach() {
+  const el = $("coach"), note = $("tvnote");
+  if (!el) return;
+  const on = coachOn();
+  el.hidden = !on;
+  if (note) note.hidden = on;
+  if (on) el.innerHTML = COACH.render(S.coach, DP);
+}
+
+function coachLines() {
+  if (!coachOn() || !S.coach) return;
+  for (const l of COACH.lines(S.coach)) {
+    S.lines.push(candles.createPriceLine({ price: l.price, color: l.color, lineWidth: 1, lineStyle: l.style, axisLabelVisible: true, title: l.title }));
+    S.lineTips.push({ price: l.price, tip: `${l.title} ${l.price.toFixed(DP)} (decision coach, ${COACH.top(S.coach).setup.name})` });
+  }
 }
 
 // ---- Multi-timeframe regime panel (mtf.js): the regime rows known at the replay time, grouped by role. Timeframes
@@ -2021,6 +2066,7 @@ function initTradeView() {
   sw.onclick = () => {
     S.view = TV.view(S.view === "trading" ? "analysis" : "trading");
     render();
+    loadCoach();
   };
   chart.subscribeCrosshairMove((param) => {
     const tip = $("tvtip");
@@ -2652,6 +2698,8 @@ function initLayout() {
   applySideTab();
   loadPortfolio();  // positions are not tied to the chart: shown while the day still loads
   setInterval(loadPortfolio, 2000);
+  setTimeout(loadCoach, 1500);  // after the first Live view
+  setInterval(loadCoach, 20000);
 }
 
 // The open position in one or two lines: CoinDCX's in Live mode, else the journal's at the clock.

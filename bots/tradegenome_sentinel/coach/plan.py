@@ -35,9 +35,15 @@ def plan_for(setup, mrules: dict, replay: dict | None = None) -> dict:
         kind, style, source = mrules["default_plan"]["kind"], mrules["default_plan"].get("style"), "your default plan"
     short = setup.side == "short"
     entry, stop, target = _d(setup.entry), _d(setup.stop), _d(setup.target)
-    risk = abs(entry - stop) if entry is not None and stop is not None else None
+    first = _d((setup.extra or {}).get("first_stop")) or stop  # an open trade's SL may have moved; 1R stays the first
+    risk = abs(entry - first) if entry is not None and first is not None else None
     one_r = (entry - risk if short else entry + risk) if risk else None
-    steps = [f"SL {stop} from the start (the strategy's own stop)" if stop is not None else "SL: the strategy's own stop, known at its confirm close"]
+    if stop is None:
+        steps = ["SL: the strategy's own stop, known at its confirm close"]
+    elif first != stop:
+        steps = [f"SL {first} at the start (the strategy's own stop), now {stop}"]
+    else:
+        steps = [f"SL {stop} from the start (the strategy's own stop)"]
     rr, rr_kind = None, None
     if kind == "full":
         tgt = target if target is not None else one_r

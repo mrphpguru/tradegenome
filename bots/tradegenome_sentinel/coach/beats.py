@@ -57,7 +57,8 @@ def day_beat(ctx: dict, rules: dict) -> list[dict]:
         mins = (n["at_ms"] - ctx["now_ms"]) / 60_000
         inside = abs(mins) <= float(L["value"])
         st = _check(rules, "news_min", inside)
-        when = f"in {round(mins)} min" if mins >= 0 else f"{round(-mins)} min ago"
+        span = lambda m: f"{round(m)} min" if m < 120 else f"{int(m // 60)}h{int(m % 60):02d}"
+        when = f"in {span(mins)}" if mins >= 0 else f"{span(-mins)} ago"
         out.append({"beat": "DAY", "status": st, "text": f"{n['name']} {when}" + (f" (your news rule: ±{L['value']} min)" if inside else ""),
                     "source": "news calendar", "limit": "news_min" if inside else None})
     else:

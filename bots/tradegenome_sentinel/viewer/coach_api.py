@@ -1,0 +1,144 @@
+"""/api/coach (82_DECISION_COACH_C1_PLAN.md §7): one market's coach answer for Trading view. Reads only — the alert
+loop's state, the live recorder's minutes, the live chart's bias and key levels, the news calendar, the journal, the
+wallet balances and the CoinDCX portfolio — and computes once per minute (the engines' inputs change once a minute).
+Nothing is written or ordered. A source that cannot be read is named in `missing`; the answer goes on without it.
+"""
+from __future__ import annotations
+
+import json
+import threading
+import time
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+
+from bots.tradegenome_sentinel.account import balances
+from bots.tradegenome_sentinel.alerts import ema5, emabuy, ngfvg
+from bots.tradegenome_sentinel.alerts import engine as alerts_engine
+from bots.tradegenome_sentinel.alerts import store as alerts_store
+from bots.tradegenome_sentinel.coach import answer as ca
+from bots.tradegenome_sentinel.coach import inputs as ci
+from bots.tradegenome_sentinel.coach import rules as cr
+from bots.tradegenome_sentinel.coach import setups as cs
+
+UTC = timezone.utc
+NEWS_BACK_MS = 60 * 60_000
+_LOCK = threading.Lock()
+_CACHE: dict = {}  # market key → (minute ms, answer)
+_LONG: dict = {}  # market key → (epoch s, 22 days of minutes) for the ATR median, read once an hour
+
+
+def _root(m):
+    if m.live_dir:
+        return m.live_dir
+    eng = ngfvg.MARKETS.get(m.key)
+    return eng.live_dir() if eng else None
+
+
+def _minutes(m, now: datetime) -> dict:
+    root = _root(m)
+    if root is None:
+        return {}
+    hit = _LONG.get(m.key)
+    if not hit or time.time() - hit[0] > 3600:
+        hit = _LONG[m.key] = (time.time(), ema5.recent_minutes(now, days=22, root=root))
+    return {**hit[1], **ema5.recent_minutes(now, days=2, root=root)}
+
+
+def _news(key: str, now_ms: int):
+    from bots.tradegenome_sentinel.data import native
+    from bots.tradegenome_sentinel.news import calendar as ncal, catalog
+    st = json.loads((native.STORAGE / "news" / "calendar.json").read_text(encoding="utf-8"))
+    evs = [e for _, e in ncal.upcoming(st, now_ms, 8 * 86_400_000, NEWS_BACK_MS) if catalog.tier(e["type"], key) == 1]
+    if not evs:
+        return None
+    e = min(evs, key=lambda e: abs(e["scheduled_ms"] - now_ms))
+    return {"name": e["name"], "at_ms": e["scheduled_ms"]}
+
+
+def _journal(now_ms: int) -> list[dict]:
+    from bots.tradegenome_sentinel.viewer import journal
+    d0 = ci.day_start(now_ms)
+    t = datetime.fromtimestamp(d0 / 1000, UTC)
+    start = min(datetime(t.year, t.month, 1, tzinfo=UTC), t - timedelta(days=t.weekday()))
+    end = datetime.fromtimestamp(now_ms / 1000, UTC) + timedelta(minutes=1)
+    out = []
+    for k in journal.SYMBOLS:
+        out += journal.trades_between(k, start, end)
+    return out
+
+
+def build(m, live, portfolio: dict, instrument_rules, now_ms: int | None = None) -> dict:
+    """m: alerts.store.Market; live: the viewer's LiveSource (None: live off); portfolio: PORTFOLIO.get();
+    instrument_rules(pair, wallet) → CoinDCX's lot rules."""
+    now_ms = now_ms or int(time.time() * 1000)
+    now = datetime.fromtimestamp(now_ms / 1000, UTC)
+    missing: list[str] = []
+
+    def read(name, fn, default=None):
+        try:
+            return fn()
+        except Exception as e:  # noqa: BLE001 - one source missing never breaks the card
+            missing.append(f"{name} ({type(e).__name__})")
+            return default
+
+    doc = cr.load()
+    mr = cr.for_market(doc["rules"], m.key)
+    states = read("alert state", lambda: alerts_store.load_state(m) or {}, {})
+    settings = read("alert settings", lambda: alerts_store.load(m)["settings"], {})
+    minutes = read("live minutes", lambda: _minutes(m, now), {})
+    m3, bars15 = ema5.m3_candles(minutes), emabuy.candles(minutes)
+    setups = read("setups", lambda: cs.current(states, m.key, now_ms, m3=m3, bars15=bars15, settings=settings), [])
+    view = read("bias", lambda: live.bias_view() if live is not None else None)
+    if not view or view.get("status") != "ready":
+        missing.append("bias (live chart not ready)")
+        view = None
+    status = read("feed", lambda: live.status() if live is not None else {}, {})
+    atr15, ratio = ci.atr(bars15)
+    price = (view or {}).get("price")
+    if price is None and minutes:
+        price = minutes[max(minutes)][3]
+    snap = getattr(live, "snap", None) if live is not None else None
+    levels = read("key levels", lambda: alerts_engine.key_levels(snap["source"]["facts"], int(snap["asof"].timestamp() * 1000)) if snap else [], [])
+    liq = ci.liquidity([{**lv, "name": alerts_engine.level_name(lv)} for lv in levels], price)
+    news = read("news", lambda: _news(m.key, now_ms))
+    from bots.tradegenome_sentinel import session_catalog as sc
+    sid = read("session", lambda: sc.session_of(now_ms, m.key))
+    bal = balances.load()
+    wallets = bal["wallets"]
+    if bal["stale"]:
+        missing.append("wallet balance (older than 15 min)" if wallets else "wallet balance (not read yet)")
+    rate = Decimal(str(portfolio.get("rate"))) if portfolio.get("rate") else None
+    w = (wallets or {}).get(mr["wallet"])
+    risk_money = Decimal(str(w["balance"])) * Decimal(mr["risk_pct"]) / 100 if w else None
+    account = None
+    if wallets and rate:
+        account = sum((Decimal(str(x["balance"])) * (rate if cur == "USDT" else 1) for cur, x in wallets.items()), Decimal(0))
+    trades = read("journal", lambda: _journal(now_ms), [])
+    me = ci.self_stats(trades, now_ms, rate, risk_money, account)
+    ctx = {"now_ms": now_ms, "bias": ci.bias(view), "atr_ratio": ratio, "atr15": atr15, "price": price, "news": news,
+           "session": {"name": sc.label(sid, short=False)} if sid else None,
+           "feed_stale": bool(status.get("session_open") and status.get("feed_fresh") is False),
+           "liquidity": liq, **me}
+    exchange = read("lot rules", lambda: instrument_rules(m.pair, mr["wallet"]), {}) or {}
+    sizing = None
+    if wallets:
+        sizing = {"wallets": wallets, "rate": rate, "exchange": exchange,
+                  "positions": ci.positions(portfolio, {mk.pair: k for k, mk in alerts_store.MARKETS.items()})}
+    out = ca.build(market=m.key, rules_doc=doc, setups=setups, ctx=ctx, replay=cr.measured(), sizing=sizing)
+    out.update({"label": m.label, "missing": missing, "price": None if price is None else str(price),
+                "atr15": None if atr15 is None else str(round(atr15, 4)), "liquidity": liq,
+                "balances_age_s": bal["age_s"]})
+    return out
+
+
+def get(m, live, portfolio_fn, instrument_rules) -> dict:
+    """The answer of this minute, computed once (a phone polls every 5 s)."""
+    minute = int(time.time() // 60)
+    with _LOCK:
+        hit = _CACHE.get(m.key)
+        if hit and hit[0] == minute:
+            return hit[1]
+    out = build(m, live, portfolio_fn(), instrument_rules)
+    with _LOCK:
+        _CACHE[m.key] = (minute, out)
+    return out

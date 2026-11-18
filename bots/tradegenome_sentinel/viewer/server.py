@@ -604,7 +604,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, (STATIC / "sentinel-logo.svg").read_bytes(), "image/svg+xml")
         if url.path in ("/app.js", "/replay.js", "/sessions.js", "/candidates.js", "/nearby.js", "/p6review.js", "/mtf.js", "/execsel.js",
                         "/zones01.js", "/entryzones.js", "/chartnav.js", "/bias.js", "/liquidity.js", "/drawings.js", "/indicators.js",
-                        "/tradeview.js", "/journal.js", "/livetick.js", "/livedelta.js"):
+                        "/tradeview.js", "/journal.js", "/livetick.js", "/livedelta.js", "/coach.js"):
             return self._send(200, (STATIC / url.path[1:]).read_bytes(), "text/javascript; charset=utf-8")
         if url.path == "/api/meta":
             return self._json(self.state.meta())
@@ -691,6 +691,13 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:  # noqa: BLE001 - no trail line, never a broken card
                 trails = []
             return self._json({"bot": bot_username(), "trails": trails})
+        if url.path == "/api/coach":
+            # the decision coach's answer for this market (82_DECISION_COACH_C1_PLAN.md §7): read-only, once a minute
+            from bots.tradegenome_sentinel.viewer import coach_api
+            try:
+                return self._json(coach_api.get(self._alert_market(), self.state.live, PORTFOLIO.get, instrument_rules))
+            except Exception as e:  # noqa: BLE001 - the card says the coach is not available, never a broken page
+                return self._json({"error": f"{type(e).__name__}: {e}"}, 503)
         if url.path == "/api/portfolio":
             # every open CoinDCX position (all instruments) with open P&L in USDT and INR: read-only, cached
             pf = PORTFOLIO.get()

@@ -123,6 +123,20 @@
   #jnticket label.wide select { width: 100%; }
   #jnticket button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 12px; cursor: pointer; font-weight: 700; }
   #jnticket button.buy { border-color: #22c55e; color: #4ade80; } #jnticket button.sell { border-color: #ef4444; color: #f87171; }
+  /* decision coach card (coach.js, doc 82 §7) */
+  .coach .chead { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11px; color: var(--muted); margin-bottom: 6px; } .coach .chead .amber { color: var(--amber); }
+  .ccard { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; background: var(--panel2); }
+  .ccard.READY { border-color: var(--green); } .ccard.STAND_ASIDE { border-color: var(--red); } .ccard.WAIT { border-color: #38bdf8; } .ccard.OPEN { border-color: var(--blue); }
+  .csetup { font-size: 12px; color: var(--muted); } .csetup small { font-variant-numeric: tabular-nums; }
+  .cverdict b { display: block; font-size: 15px; margin: 2px 0; } .cverdict span { font-size: 12.5px; }
+  .ccard.READY .cverdict b { color: var(--green); } .ccard.STAND_ASIDE .cverdict b { color: var(--red); } .ccard.WAIT .cverdict b { color: #7dd3fc; } .ccard.NONE .cverdict b { color: var(--muted); }
+  .cbeats { margin-top: 6px; } .cbeat { display: grid; grid-template-columns: 18px 58px 1fr; gap: 4px; padding: 4px 0; border-top: 1px solid var(--line); font-size: 12.5px; }
+  .cbeat .cn { font-size: 10.5px; letter-spacing: .05em; color: var(--muted); padding-top: 2px; } .cbeat small { display: block; font-size: 10.5px; color: var(--muted); }
+  .cbeat.ok .ci { color: var(--green); } .cbeat.amber .ci, .cbeat.amber .ct { color: var(--amber); } .cbeat.stop .ci, .cbeat.stop .ct { color: var(--red); } .cbeat.wait .ci { color: #7dd3fc; }
+  .cplan { margin-top: 6px; font-size: 12.5px; } .cplan .cph small { color: var(--muted); } .cplan ol, .psteps { margin: 3px 0 0; padding-left: 18px; }
+  .csize { margin-top: 6px; font-size: 12.5px; font-variant-numeric: tabular-nums; } .csize small { color: var(--muted); } .csize.stop { color: var(--red); } .csize .cw { color: var(--amber); font-size: 11.5px; }
+  .cnote, .cempty { color: var(--muted); font-size: 11.5px; margin-top: 4px; } .cliq { font-size: 12.5px; font-variant-numeric: tabular-nums; } .cliq small { color: var(--muted); }
+  .cdeck { font-size: 13px; } .cdeck span, .cdeck small, .cdeck2 { color: var(--muted); font-size: 12px; } .cdeck.READY b { color: var(--green); } .cdeck.STAND_ASIDE b { color: var(--red); } .cdeck.WAIT b { color: #7dd3fc; }
   .tvlegend { font-size: 12px; line-height: 1.9; } .tvlegend .sw { display: inline-block; width: 14px; height: 9px; border-radius: 2px; vertical-align: middle; margin: 0 2px 0 6px; }
   #zonebg { z-index: 0; }
   #sessbg { z-index: 0; } #sessfg { z-index: 2; }
@@ -801,7 +815,8 @@
     <div class="panel" data-tab="now" id="tvpanel">
       <h2 class="hgear"><span title="What the chart shows in this view">On this chart</span>
         <span class="hint" tabindex="0" aria-label="What is on the chart">ⓘ<span class="hintpop" id="tvlegend"></span></span></h2>
-      <div class="note">Trading view: liquidity near price and your position. A strategy you choose later will add its signals here.</div>
+      <div class="note" id="tvnote">Trading view: liquidity near price and your position. In Live, the decision coach shows here.</div>
+      <div class="coach" id="coach" hidden></div>
     </div>
     <div class="panel" data-tab="now">
       <h2 class="hgear"><span>Bias · multi-timeframe <span class="ver" id="regver">…</span></span>
@@ -935,6 +950,7 @@
 <script src="/journal.js"></script>
 <script src="/livetick.js"></script>
 <script src="/livedelta.js"></script>
+<script src="/coach.js"></script>
 <script src="/app.js"></script>
 <script>
   document.addEventListener("click", (e) => { const i = document.getElementById("info"); if (i.open && !i.contains(e.target)) i.open = false; });
