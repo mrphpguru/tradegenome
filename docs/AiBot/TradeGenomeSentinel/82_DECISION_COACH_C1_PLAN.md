@@ -1,6 +1,6 @@
 # 82 · Decision coach C1: the read-only cockpit (build plan, no code yet)
 
-Status: **building. Step 1 done (18 Nov 2026), step 2 (size) next.** This is phase C1 of doc 79, the decision coach. It covers the five beats,
+Status: **building. Steps 1–2 done (18 Nov 2026), step 3 (strategy readers) next.** This is phase C1 of doc 79, the decision coach. It covers the five beats,
 the verdict and the trade plan (stop, target, management and size, with every limit and brake of doc 79 §4), in Trading
 view, for the strategies live today, plus "My trading rules" saved on the server.
 - Display only: no orders and no Telegram changes in C1.
@@ -207,3 +207,19 @@ cohorts (SELF shows only today's facts and the strategy's paper record), and Swe
   is the nearest measured style. The owner can switch it to B (R-steps) on the page.
 - **Tests:** `test_sentinel_coach_balances.py` (4) and `test_sentinel_coach_rules.py` (6). Home, account and Linux
   ops tests pass.
+
+**Step 2, done 18 Nov 2026: `coach/size.py`.** A pure function: everything is passed in, nothing is read, written or
+ordered.
+- **Order:** risk per trade → total open risk → same-direction group → margin → exchange rules → halves. The answer names
+  the limit that decided and lists what each one allows.
+- **Limits:** a hard limit caps the size, and blocks it with "no room left" when the room is zero. A soft one only warns.
+- **Money:** the account for the open-risk and group limits = both wallets in INR at CoinDCX's rate. An open trade
+  without an SL is reported, not counted.
+- **The smallest order:**
+  - below it means no trade: "skip, or this needs ₹X risk"; risk is never raised;
+  - a 50 % plan whose halves would be too small says "Full only at this size";
+  - a halving brake halves the risk %.
+- **Tests:** `test_sentinel_coach_size.py` (12), including 5 parity cases that run the 📏 Size tool's own code (gold,
+  silver, natural gas, BTC; both below and above the smallest order).
+- **Live check:** an EMA5 gold short (3861.20, stop 3874.60) on today's INR balance, rate 102 and CoinDCX's gold lot
+  rules gives 0.130, decided by risk per trade (₹177.68). Open risk, group and margin allow more.
