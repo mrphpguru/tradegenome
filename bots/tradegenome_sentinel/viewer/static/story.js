@@ -54,8 +54,12 @@ const Story = (() => {
   function frame() {
     if (!st) return;
     const f = st.story.frame, sec = TFS.find(([n]) => n === S.tf)[1];
-    const from = f.from_ms / 1000, to = Math.min(f.to_ms / 1000, S.asOf) + 6 * sec;
-    try { chart.timeScale().setVisibleRange({ from: from + IST, to: to + IST }); } catch { /* outside the loaded data */ }
+    // by candle count from the frame's start, the whole trade's width: in Replay the candles then appear left to right
+    // at their normal size instead of a few giant ones
+    const i0 = (S.drawn || []).findIndex((d) => d.t >= f.from_ms / 1000);
+    const n = Math.ceil((f.to_ms - f.from_ms) / 1000 / sec);
+    if (i0 >= 0) { try { chart.timeScale().setVisibleLogicalRange({ from: i0 - 2, to: i0 + Math.max(n, 30) + 6 }); return; } catch { /* below */ } }
+    try { chart.timeScale().setVisibleRange({ from: f.from_ms / 1000 + IST, to: Math.min(f.to_ms / 1000, S.asOf) + 6 * sec + IST }); } catch { /* outside the loaded data */ }
   }
 
   // the finest timeframe whose loaded candles reach back to `ms` (Live holds 4 h of 1M, 8 h of 3M, 2 days of 15M)
@@ -158,6 +162,10 @@ const Story = (() => {
       }
     }
     if (st.layers.has("setup")) {
+      for (const t of s.touches) {  // the line's dots are taken space: labels go around them
+        const x = seen(t.ms) ? xs(t.ms + s.tf_ms / 2) : null, y = Y(t.price);
+        if (x !== null && y !== null) placed.push({ x: x - 9, y: y - 9, w: 18, h: 18 });
+      }
       for (const ln of s.lines) {  // the trendline: a segment from its first point to the break, through the candles that made it
         const [[a, pa], [b, pb]] = ln.points;
         if (!seen(a)) continue;
