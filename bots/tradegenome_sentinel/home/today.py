@@ -59,6 +59,12 @@ def _r(text: str) -> str:
     return text.replace("brake: ", "").replace(": stand aside, review first", "")
 
 
+def _plain_line(text: str | None) -> str:
+    """The message's first line without the coloured dot Telegram starts it with (the page shows its own colour)."""
+    line = (text or "").split("\n")[0].strip()
+    return line[1:].lstrip() if line[:1] in ("🔴", "🟢", "⚪", "🟡", "🔵") else line
+
+
 def compose(answers: dict, live: list[dict], history: list[dict], live_engines: dict) -> dict:
     """answers: market → /api/coach answer; live: the home page's markets (key, label, dp, price, change_pct, spark);
     history: alerts/board.py history rows (newest first); live_engines: coach.rules.live_engines()."""
@@ -126,7 +132,7 @@ def compose(answers: dict, live: list[dict], history: list[dict], live_engines: 
     order = {"open": 0, "ready": 1, "forming": 2, "watching": 3, "": 4}
     rows.sort(key=lambda r: order.get(r["state"], 5))
 
-    feed = [{"at_ms": h["at_ms"], "label": h["label"], "title": (h.get("title") or "").replace("TradeGenome · ", ""), "text": (h.get("text") or "").split("\n")[0],
+    feed = [{"at_ms": h["at_ms"], "label": h["label"], "title": (h.get("title") or "").replace("TradeGenome · ", ""), "text": _plain_line(h.get("text")),
              "outcome": h.get("outcome"), "result": h.get("result"), "decision": h.get("decision"), "url": h.get("url"), "category": h["category"]}
             for h in history if h["category"] in ("setups", "price", "trades") and h.get("event") not in ("heads_up", "near_forming")][:6]
     return {"verdict": v, "spine": spine, "markets": rows, "feed": feed}

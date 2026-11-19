@@ -125,7 +125,8 @@ const ABoard = {
     if (!f) return "";
     const e = ABoard.esc, d = f.delivery || {}, W = f.words || {};
     const paused = (f.markets || []).find((m) => m.paused_until);
-    const mixed = Object.entries(d).filter(([, v]) => v === null).map(([k]) => k.replace("_", " "));
+    const NAME = { telegram: "Telegram", push: "Pop-ups", session_only: "Market hours only", sound: "Sound" };
+    const mixed = Object.entries(d).filter(([, v]) => v === null).map(([k]) => NAME[k] || k);
     let h = `<div class="block"><div class="eyebrow">Delivery · every market<span class="line"></span>${paused ? '<span class="pill hold">paused</span>' : ""}</div>
       <p class="sent">Send my alerts by ${ABoard.ch('data-set="telegram" data-scope="all"', d.telegram, "Telegram")} and ${ABoard.ch('data-set="push" data-scope="all"', d.push, "pop-ups")},
       ${ABoard.ch('data-set="session_only" data-scope="all"', d.session_only, "only in market hours")}, with ${ABoard.ch('data-set="sound" data-scope="all"', d.sound, "sound")} on an open chart.
@@ -140,8 +141,8 @@ const ABoard = {
       ` of an untouched level.</p><p class="d3" style="font-size:13px;margin:6px 0 0">A market switched off sends no key-level alerts.</p></div>`;
     h += `<div class="block"><div class="eyebrow">Open trades<span class="line"></span></div>` + ms.map((m) => `<p class="sent">On <b>${e(m.label.toLowerCase())}</b>, tell me ${ABoard.ch(`data-set="trades" data-scope="${e(m.market)}"`, !!m.trades, "near my SL or TP")}
       within <span class="keep">${ABoard.ni(`data-set="near" data-scope="${e(m.market)}"`, m.near, "pts")} <span class="atr">${ABoard.atrOf(m.near, m.atr15)}</span></span>,
-      and when a trade is down ${ABoard.ni(`data-set="pnl_loss" data-scope="${e(m.market)}"`, m.pnl_loss, "in its currency")} or up ${ABoard.ni(`data-set="pnl_gain" data-scope="${e(m.market)}"`, m.pnl_gain, "in its currency")}.</p>`).join("") +
-      '<p class="d3" style="font-size:13px;margin:6px 0 0">Empty amounts send nothing.</p></div>';
+      and when a trade is down ${ABoard.ni(`data-set="pnl_loss" data-scope="${e(m.market)}"`, m.pnl_loss, "amount")} or up ${ABoard.ni(`data-set="pnl_gain" data-scope="${e(m.market)}"`, m.pnl_gain, "amount")}.</p>`).join("") +
+      '<p class="d3" style="font-size:13px;margin:6px 0 0">Amounts are in the trade\'s own currency; an empty one sends nothing.</p></div>';
     const strat = ms.flatMap((m) => m.strategies.map((st) => {
       const p = st.prefs || {}, t = (k) => ABoard.ch(`data-set="${st.engine}.${k}" data-scope="${e(m.market)}"`, !!p[k], e(W[k] || k));
       const parts = [];

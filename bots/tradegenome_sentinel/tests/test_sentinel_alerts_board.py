@@ -195,7 +195,7 @@ def test_the_settings_tab_renders_delivery_device_and_read_only_rules():
                       "strategies": [{"engine": "ema5", "name": "EMA5", "id": "ema5-snapback", "version": "0.6", "prefs": {"on": True, "near_min": "0.5"},
                                       "rule": {"min_gap": "1", "body_pct": "45"}, "differs": {"body_pct": {"now": "45", "version": "40"}}}]}]}
     html = node('return ABoard.forms(D, "all", "<i>DEVICE</i>");', f)
-    assert 'data-set="telegram" data-scope="all" checked' in html and "push differs by market" in html and 'data-pause="30"' in html and "2 h" in html
+    assert 'data-set="telegram" data-scope="all" checked' in html and "Pop-ups differs by market" in html and 'data-pause="30"' in html and "2 h" in html
     assert "Send my alerts by" in html and 'data-set="push" data-scope="all" data-mixed' in html  # settings read as sentences
     assert "<i>DEVICE</i>" in html and "≈ 0.20 ATR" in html and 'data-set="ema5.on" data-scope="xau" checked' in html and 'data-set="ema5.near_min"' in html
     assert "Rule 0.6 (read only)" in html and "min gap 1 · body pct 45" in html and "differs from version 0.6: body pct 45 (version 40)" in html

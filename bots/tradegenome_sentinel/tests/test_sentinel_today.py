@@ -53,3 +53,10 @@ def test_the_words_describe_never_instruct():
         text = json.dumps(today.compose(a, LIVE, [], ENG)).lower()
         for w in ("buy now", "sell now", "should", "must ", " will ", "recommend", "take the trade", "enter now", "watch the"):
             assert w not in text, w
+
+
+def test_the_timeline_drops_telegrams_coloured_dot():
+    h = [{"category": "setups", "event": "result", "at_ms": 1, "label": "NATGAS", "title": "TradeGenome · NATGAS SELL · FVG after CHoCH result",
+          "text": "🔴 SELL NATGAS: Target hit at 10:22 IST\nmore", "outcome": "won", "result": {"r": 0.92}, "decision": None, "url": None}]
+    f = today.compose({}, [], h, {})["feed"][0]
+    assert f["text"] == "SELL NATGAS: Target hit at 10:22 IST" and f["title"] == "NATGAS SELL · FVG after CHoCH result"
