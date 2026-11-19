@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TradeGenome app design</title>
+<style>
+/* ---- Design tokens (doc 83): one set for the whole app; dark is the default, light the same names ---- */
+:root, [data-theme="dark"] {
+  --bg: #0a0f1a; --surface: #111827; --surface-2: #172033; --surface-3: #1e293b; --border: #243049; --border-strong: #33415c;
+  --text: #e8edf5; --text-2: #a7b3c6; --text-3: #7c8aa1; --accent: #6d7cf0; --accent-weak: rgba(109,124,240,.16);
+  --up: #22c55e; --up-weak: rgba(34,197,94,.14); --down: #ef4444; --down-weak: rgba(239,68,68,.14);
+  --warn: #f5b301; --warn-weak: rgba(245,179,1,.14); --info: #38bdf8; --info-weak: rgba(56,189,248,.14);
+  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.25); --toggle-off: #334155;
+}
+[data-theme="light"] {
+  --bg: #f4f6fa; --surface: #ffffff; --surface-2: #f1f4f9; --surface-3: #e7ecf3; --border: #e1e6ee; --border-strong: #cbd3df;
+  --text: #0f172a; --text-2: #475569; --text-3: #64748b; --accent: #4f5fe0; --accent-weak: rgba(79,95,224,.10);
+  --up: #16a34a; --up-weak: rgba(22,163,74,.10); --down: #dc2626; --down-weak: rgba(220,38,38,.09);
+  --warn: #b45309; --warn-weak: rgba(217,119,6,.12); --info: #0284c7; --info-weak: rgba(2,132,199,.10);
+  --shadow: 0 1px 2px rgba(15,23,42,.06), 0 8px 24px rgba(15,23,42,.06); --toggle-off: #cbd5e1;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 Inter, "Segoe UI", system-ui, -apple-system, sans-serif; font-variant-numeric: tabular-nums; }
+button, input, select { font: inherit; color: inherit; }
+
+/* ---- the mockup's own control strip (not part of the app) ---- */
+.mock { position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 10px 16px;
+  background: #050811; color: #cbd5e1; border-bottom: 1px solid #1e293b; font-size: 13px; }
+[data-theme="light"] .mock { background: #0f172a; }
+.mock b { color: #fff; } .mock .grp { display: inline-flex; background: #111827; border: 1px solid #263248; border-radius: 9px; padding: 2px; }
+.mock .grp button { background: none; border: 0; color: #94a3b8; padding: 5px 11px; border-radius: 7px; cursor: pointer; }
+.mock .grp button.on { background: #6d7cf0; color: #fff; }
+.mock .note { color: #f5b301; flex-basis: 100%; font-size: 12px; }
+.stage { display: flex; justify-content: center; padding: 22px 12px 40px; }
+.frame { background: var(--bg); border: 1px solid var(--border-strong); border-radius: 14px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+.frame.desktop { width: min(1280px, 100%); height: 780px; display: grid; grid-template-columns: 232px 1fr; }
+.frame.phone { width: 390px; height: 820px; display: flex; flex-direction: column; border-radius: 34px; border-width: 8px; border-color: #1f2937; }
+
+/* ---- app shell ---- */
+.side { background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 16px 12px; gap: 4px; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px; font-weight: 700; font-size: 15px; }
+.brand svg { width: 28px; height: 28px; }
+.nav a { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 10px; color: var(--text-2); text-decoration: none; font-weight: 600; cursor: pointer; }
+.nav a:hover { background: var(--surface-2); color: var(--text); }
+.nav a.on { background: var(--accent-weak); color: var(--text); box-shadow: inset 3px 0 0 var(--accent); }
+.nav a .count { margin-left: auto; font-size: 11px; background: var(--surface-3); color: var(--text-2); border-radius: 999px; padding: 1px 7px; }
+.nav svg, .tab svg { width: 18px; height: 18px; flex: none; }
+.side .foot { margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px 8px 0; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-3); }
+.main { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.top { display: flex; align-items: center; gap: 12px; padding: 14px 24px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.top h1 { font-size: 18px; margin: 0; letter-spacing: -.01em; } .top .sp { flex: 1; }
+.scroll { overflow-y: auto; flex: 1; padding: 20px 24px 28px; }
+.phone .top { padding: 12px 16px; } .phone .scroll { padding: 14px 14px 20px; }
+.bottombar { display: flex; border-top: 1px solid var(--border); background: var(--surface); padding: 6px 4px 10px; }
+.bottombar .tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; font-weight: 600; color: var(--text-3); cursor: pointer; border-radius: 10px; padding: 4px 0; }
+.bottombar .tab.on { color: var(--accent); } .bottombar .tab.on svg { stroke: var(--accent); }
+
+/* ---- components ---- */
+.seg { display: inline-flex; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 2px; }
+.seg button { background: none; border: 0; padding: 6px 14px; border-radius: 8px; color: var(--text-2); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.seg button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+[data-theme="dark"] .seg button.on { background: var(--surface-3); }
+.select { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 7px 12px; font-weight: 600; display: inline-flex; gap: 8px; align-items: center; cursor: pointer; }
+.btn { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 7px 14px; font-weight: 600; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.btn:hover { border-color: var(--border-strong); } .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.ghost { background: none; border-color: transparent; color: var(--text-2); } .btn.sm { padding: 4px 10px; font-size: 12.5px; border-radius: 8px; }
+.btn.danger { color: var(--down); }
+.icon-btn { width: 32px; height: 32px; display: inline-grid; place-items: center; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); cursor: pointer; color: var(--text-2); }
+.icon-btn svg { width: 16px; height: 16px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); }
+.card-h { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; }
+.card-h h3 { margin: 0; font-size: 15px; } .card-h .sub { color: var(--text-3); font-size: 12.5px; } .card-h .sp { flex: 1; }
+.card-b { padding: 0 16px 14px; }
+.label { color: var(--text-3); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; margin: 12px 0 6px; }
+.chip { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 700; white-space: nowrap; background: var(--surface-3); color: var(--text-2); }
+.chip.up { background: var(--up-weak); color: var(--up); } .chip.down { background: var(--down-weak); color: var(--down); }
+.chip.warn { background: var(--warn-weak); color: var(--warn); } .chip.info { background: var(--info-weak); color: var(--info); }
+.chip.accent { background: var(--accent-weak); color: var(--accent); }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; }
+.row { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--border); }
+.row:first-child { border-top: 0; } .row .grow { flex: 1; min-width: 0; } .row .t { font-weight: 600; } .row .s { color: var(--text-3); font-size: 12.5px; }
+.row .num { font-weight: 700; } .muted { color: var(--text-3); }
+.ic { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; flex: none; background: var(--surface-2); color: var(--text-2); }
+.ic svg { width: 16px; height: 16px; } .ic.up { background: var(--up-weak); color: var(--up); } .ic.down { background: var(--down-weak); color: var(--down); }
+.ic.warn { background: var(--warn-weak); color: var(--warn); } .ic.info { background: var(--info-weak); color: var(--info); } .ic.accent { background: var(--accent-weak); color: var(--accent); }
+/* toggle switch: the one on/off control everywhere */
+.sw { position: relative; width: 40px; height: 22px; flex: none; cursor: pointer; }
+.sw input { opacity: 0; width: 0; height: 0; position: absolute; }
+.sw span { position: absolute; inset: 0; background: var(--toggle-off); border-radius: 999px; transition: .18s; }
+.sw span::after { content: ""; position: absolute; width: 18px; height: 18px; left: 2px; top: 2px; background: #fff; border-radius: 50%; transition: .18s; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.sw input:checked + span { background: var(--accent); } .sw input:checked + span::after { transform: translateX(18px); }
+.sw.mixed span { background: repeating-linear-gradient(135deg, var(--toggle-off) 0 6px, var(--accent) 6px 12px); }
+.field { display: inline-flex; align-items: center; background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; overflow: hidden; }
+.field input { width: 72px; background: none; border: 0; padding: 6px 8px; text-align: right; outline: none; } .field span { padding: 0 9px; color: var(--text-3); font-size: 12px; border-left: 1px solid var(--border); }
+.field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-weak); }
+.hint { color: var(--text-3); font-size: 12px; }
+.lock { background: var(--surface-2); border: 1px dashed var(--border-strong); border-radius: 10px; padding: 10px 12px; margin-top: 10px; font-size: 12.5px; color: var(--text-2); }
+.lock b { color: var(--text); } .lock a { color: var(--accent); text-decoration: none; font-weight: 600; }
+.grid { display: grid; gap: 16px; } .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.phone .g2, .phone .g3 { grid-template-columns: 1fr; }
+.kpi { padding: 14px 16px; } .kpi .k { color: var(--text-3); font-size: 12px; font-weight: 600; } .kpi .v { font-size: 22px; font-weight: 750; letter-spacing: -.01em; margin-top: 2px; }
+.kpi .d { font-size: 12.5px; font-weight: 600; }
+.status { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--up-weak); color: var(--up); font-weight: 600; margin-bottom: 16px; }
+.status.warn { background: var(--warn-weak); color: var(--warn); } .status small { color: var(--text-2); font-weight: 500; }
+.toast { position: absolute; right: 22px; bottom: 22px; background: var(--text); color: var(--bg); padding: 10px 14px; border-radius: 12px; font-weight: 600; box-shadow: var(--shadow); display: flex; gap: 8px; align-items: center; }
+.phone .toast { left: 16px; right: 16px; bottom: 84px; }
+.rel { position: relative; }
+.split { display: grid; grid-template-columns: 230px 1fr; gap: 20px; align-items: start; }
+.phone .split { grid-template-columns: 1fr; }
+.sections a { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; color: var(--text-2); text-decoration: none; font-weight: 600; cursor: pointer; }
+.sections a.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); } .sections a .chip { margin-left: auto; }
+.phone .sections { display: flex; overflow-x: auto; gap: 6px; padding-bottom: 4px; } .phone .sections a { white-space: nowrap; background: var(--surface-2); }
+.hist-day { color: var(--text-3); font-size: 12px; font-weight: 700; margin: 16px 0 6px; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+.fchip { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 5px 11px; font-weight: 600; font-size: 12.5px; cursor: pointer; color: var(--text-2); }
+.fchip.on { border-color: var(--accent); background: var(--accent-weak); color: var(--text); } .fchip .n { color: var(--text-3); font-weight: 600; }
+.after { color: var(--info); font-size: 12px; margin-top: 2px; }
+.mk-h { display: flex; align-items: baseline; gap: 10px; } .mk-h .px { font-weight: 700; } .mk-h .chg { font-size: 12.5px; font-weight: 700; }
+.spark { width: 100%; height: 44px; display: block; margin: 6px 0 2px; }
+.legend { color: var(--text-3); font-size: 12px; text-align: center; padding: 0 16px 24px; }
+.view { display: none; } .view.on { display: block; }
+</style>
+</head>
+<body>
+<div class="mock">
+  <b>TradeGenome · app design mockup (doc 83)</b>
+  <span class="grp" id="m-dev"><button data-v="desktop" class="on">Desktop</button><button data-v="phone">Phone</button></span>
+  <span class="grp" id="m-page"><button data-v="home" class="on">Home</button><button data-v="now">Alerts · Now</button><button data-v="history">Alerts · History</button><button data-v="settings">Alerts · Settings</button></span>
+  <span class="grp" id="m-theme"><button data-v="dark" class="on">Dark</button><button data-v="light">Light</button></span>
+  <span class="note">MOCKUP: every price, trade and number here is a made-up sample to show the layout. Nothing is live and nothing here is a result.</span>
+</div>
+<div class="stage"><div class="frame desktop" id="frame"></div></div>
+<div class="legend">One design for every page: the same switches, buttons, cards, chips and spacing. Desktop: a left sidebar. Phone: the bottom bar. Dark is the default; Light is the same app in light colours (remembered per device in the build).</div>
+
+<template id="t-side">
+  <aside class="side">
+    <div class="brand"><svg viewBox="0 0 92 92"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#6d7cf0"/></linearGradient></defs><path d="M4 46 Q46 0 88 46 Q46 92 4 46 Z" fill="url(#g)"/><circle cx="46" cy="46" r="24" fill="var(--surface)"/><g fill="#34d399"><rect x="30" y="46" width="5" height="10"/><rect x="38" y="42" width="5" height="12"/><rect x="46" y="44" width="5" height="8"/><rect x="54" y="35" width="5" height="12"/></g></svg>TradeGenome</div>
+    <nav class="nav" id="nav"></nav>
+    <div class="foot">
+      <div style="display:flex;align-items:center;gap:8px"><span class="dot" style="color:var(--up)"></span>All systems running</div>
+      <div style="display:flex;align-items:center;justify-content:space-between">Theme <span class="seg" style="padding:2px"><button class="th on" data-th="dark" style="padding:3px 9px">Dark</button><button class="th" data-th="light" style="padding:3px 9px">Light</button></span></div>
+    </div>
+  </aside>
+</template>
+
+<script>
+const I = {
+  home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  markets: '<path d="M4 19V9m6 10V5m6 14v-7m4 7V3"/>',
+  journal: '<path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6zM9 7h6M9 11h6"/>',
+  alerts: '<path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/>',
+  rules: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+  bell: '<path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/>',
+  eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  check: '<path d="M5 12l5 5 9-10"/>', pin: '<path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/>',
+  brief: '<path d="M4 8h16v11H4zM9 8V5h6v3"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  pause: '<path d="M9 5v14M15 5v14"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', plus: '<path d="M12 5v14M5 12h14"/>',
+  send: '<path d="M4 12l16-8-6 16-2-7z"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+  device: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>', chev: '<path d="M9 6l6 6-6 6"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+};
+const svg = (k, extra = "") => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ${extra}>${I[k]}</svg>`;
+const sw = (on, mixed = false) => `<label class="sw${mixed ? " mixed" : ""}"><input type="checkbox"${on ? " checked" : ""}><span></span></label>`;
+const NAV = [["home", "Home"], ["markets", "Markets"], ["journal", "Journal"], ["alerts", "Alerts", "3"], ["rules", "Rules"]];
+let M = { dev: "desktop", page: "home", theme: "dark", hist: new Set(["setups", "price", "levels", "trades"]), sec: "delivery", toast: false };
+
+function spark(seed, up) {
+  let y = 22, d = "M0 " + y;
+  for (let i = 1; i <= 60; i++) { y += Math.sin(i * seed) * 2.2 + (up ? -0.25 : 0.25); y = Math.max(4, Math.min(40, y)); d += ` L${i * 5} ${y.toFixed(1)}`; }
+  const c = up ? "var(--up)" : "var(--down)";
+  return `<svg class="spark" viewBox="0 0 300 44" preserveAspectRatio="none"><path d="${d} L300 44 L0 44Z" fill="${c}" opacity=".10"/><path d="${d}" fill="none" stroke="${c}" stroke-width="1.8"/></svg>`;
+}
+
+// ---- pages ----
+const P = {};
+P.home = () => `
+  <div class="status">${svg("check", 'style="width:18px;height:18px"')} Everything is running <small>· feeds 6 of 6 · database · alerts · account sync</small></div>
+  <div class="grid g3" style="margin-bottom:16px">
+    <div class="card kpi"><div class="k">Today</div><div class="v">−₹1,016</div><div class="d" style="color:var(--down)">3 trades · −5.7R</div></div>
+    <div class="card kpi"><div class="k">Coach</div><div class="v" style="font-size:18px">Stand aside</div><div class="d muted">month brake · −23.7 %</div></div>
+    <div class="card kpi"><div class="k">Open positions</div><div class="v">1</div><div class="d" style="color:var(--up)">CRUDE ▲ · +₹184</div></div>
+  </div>
+  <div class="label">Markets</div>
+  <div class="grid g3">${[["GOLD", "3,719.51", "+12.40 (+0.33%)", true, 0.7, "EMA5 watching · EMA buy watching"], ["SILVER", "45.08", "−0.37 (−0.81%)", false, 1.3, "EMA5 watching"],
+    ["NATGAS", "3.780", "−0.007 (−0.18%)", false, 0.9, "FVG after CHoCH ▼ ready · stand aside"], ["CRUDE", "82.11", "+0.42 (+0.51%)", true, 1.7, "In the trade · +0.6R"],
+    ["BTC", "96,410", "+1,210 (+1.27%)", true, 2.1, "no live strategy"], ["ETH", "3,412", "−22 (−0.64%)", false, 0.5, "no live strategy"]].map(([n, p, c, up, s, st]) => `
+    <div class="card"><div class="card-h"><h3>${n}</h3><span class="chip ${up ? "up" : "down"}">${up ? "▲" : "▼"} bias</span><span class="sp"></span><span class="chip"><span class="dot" style="color:var(--up)"></span>Live</span></div>
+      <div class="card-b"><div class="mk-h"><span class="px" style="font-size:22px">${p}</span><span class="chg" style="color:${up ? "var(--up)" : "var(--down)"}">${c}</span></div>${spark(s, up)}
+      <div class="s muted" style="font-size:12.5px;margin-bottom:10px">${st}</div>
+      <div style="display:flex;gap:8px"><button class="btn primary sm">Open chart</button><button class="btn sm">Replay</button><button class="btn ghost sm">Strategies</button></div></div></div>`).join("")}</div>`;
+
+const MK = [
+  { n: "GOLD", px: "3,719.51", atr: "12.16", strat: [["eye", "", "EMA5", "watching", "no setup forming"], ["eye", "", "EMA buy 15M", "watching", "no setup forming"], ["clock", "info", "EMA200 trendline F1", "forming", "15M close beyond 3,725.4 makes it ready"]],
+    al: [["▲ 3,946.84", "+227.33 · 17.7 ATR", "once", false], ["▲ 3,929.24", "+209.73 · 16.3 ATR", "every time", true]], lv: "7 untouched · nearest 1D PDH 3,863.51 (+144.00 · 11.2 ATR)" },
+  { n: "NATGAS", px: "3.780", atr: "0.0139", strat: [["target", "warn", "FVG after CHoCH ▼", "ready", "entry 3.791 · SL 3.802 · stand aside: month brake −23.7 %"]],
+    al: [["▼ 3.068", "−0.712 · 82.8 ATR", "every time", false]], lv: "8 untouched · nearest 1D PDH 3.808 (+0.028 · 3.3 ATR)" },
+  { n: "CRUDE", px: "82.11", atr: "0.31", strat: [["brief", "up", "FVG after CHoCH ▲", "in the trade", "entry 82.47 · SL 81.78 · target 83.16 · +0.6R now"]],
+    al: [], lv: "5 untouched · nearest 4H level 82.69 (+0.58 · 1.9 ATR)" },
+];
+P.now = () => `<div class="grid ${M.dev === "desktop" ? "g2" : ""}">${MK.map((m) => `
+  <div class="card"><div class="card-h"><h3>${m.n}</h3><span class="sub">${m.px} · ATR ${m.atr}</span><span class="sp"></span><button class="btn sm">${svg("plus", 'style="width:14px;height:14px"')} Alert</button></div><div class="card-b">
+    <div class="label" style="margin-top:0">Strategies watching</div>
+    ${m.strat.map(([ic, tone, name, st, line]) => `<div class="row"><span class="ic ${tone}">${svg(ic)}</span><div class="grow"><div class="t">${name}</div><div class="s">${line}</div></div>
+      <span class="chip ${st === "ready" ? "warn" : st === "in the trade" ? "up" : st === "forming" ? "info" : ""}">${st}</span></div>`).join("")}
+    <div class="label">Your alerts waiting to fire</div>
+    ${m.al.length ? m.al.map(([lv, d, rep, paused]) => `<div class="row" style="${paused ? "opacity:.55" : ""}"><span class="ic accent">${svg("bell")}</span><div class="grow"><div class="t">${lv}</div><div class="s">${d} · ${rep}${paused ? " · paused" : ""}</div></div>
+      <button class="icon-btn" title="${paused ? "Resume" : "Pause"}">${svg("pause")}</button><button class="icon-btn" title="Delete">${svg("trash")}</button></div>`).join("") : '<div class="row"><span class="muted">None. Add one with ＋ Alert.</span></div>'}
+    <div class="label">Key levels</div><div class="row"><span class="ic">${svg("pin")}</span><div class="grow"><div class="s">${m.lv}</div></div></div>
+  </div></div>`).join("")}</div>`;
+
+const H = [
+  ["Today", [["12:05", "setups", "target", "CRUDE BUY · FVG after CHoCH result", "Target hit at 12:04 IST, 83.16", ["won +0.97R", "up"], "you took it"],
+    ["11:31", "price", "bell", "GOLD price alert", "GOLD reached 3,883.15 ↑", null, null, "15 min later 9.94 above · 1 h later 12.74 below · ran on 11.73 · came back 14.06 · closed back below after 5 min"],
+    ["10:53", "setups", "target", "CRUDE BUY · FVG after CHoCH setup", "BUY CRUDE: entry limit 82.47", ["won +0.97R", "up"], "you took it"],
+    ["08:15", "setups", "target", "SILVER SELL · EMA5 result", "EMA5 target reached at 08:14", ["won +0.96R", "up"], null],
+    ["06:38", "setups", "target", "GOLD SELL · EMA5 result", "EMA5 SL reached at 06:37", ["lost −1.09R", "down"], "you left it"],
+    ["06:25", "levels", "pin", "GOLD key level", "3,727.50 is 1.02 above 1D PDL 3,726.48 · untouched", null, null]]],
+  ["Yesterday", [["21:44", "setups", "target", "NATGAS SELL · FVG after CHoCH setup", "SELL NATGAS: entry limit 3.553", ["not filled", ""], null],
+    ["16:03", "setups", "target", "CRUDE BUY · FVG after CHoCH setup", "BUY CRUDE: entry limit 83.40", ["won +0.97R", "up"], "you left it"]]],
+];
+const CATS = [["setups", "Setups", 180], ["near", "Near misses", 135], ["price", "My price alerts", 15], ["levels", "Key levels", 54], ["trades", "Trades", 2], ["system", "System", 10]];
+P.history = () => `
+  <div class="filters">${CATS.map(([k, n, c]) => `<span class="fchip${M.hist.has(k) ? " on" : ""}" data-cat="${k}">${n} <span class="n">${c}</span></span>`).join("")}
+    <span style="flex:1"></span><span class="seg"><button>1 d</button><button>3 d</button><button class="on">7 d</button><button>30 d</button></span></div>
+  <div class="grid ${M.dev === "desktop" ? "" : ""}" style="grid-template-columns:${M.dev === "desktop" ? "1fr 300px" : "1fr"};align-items:start">
+  <div class="card"><div class="card-b" style="padding-top:2px">${H.map(([day, rows]) => `<div class="hist-day">${day}</div>` + rows.filter((r) => M.hist.has(r[1])).map(([t, cat, ic, title, line, out, dec, after]) => `
+    ${M.dev === "phone"
+      ? `<div class="row" style="align-items:flex-start"><span class="ic ${cat === "setups" ? "accent" : cat === "price" ? "info" : ""}">${svg(ic)}</span>
+          <div class="grow"><div style="display:flex;gap:8px;align-items:baseline"><span class="t" style="flex:1">${title}</span><span class="muted" style="font-size:12px">${t}</span></div>
+          <div class="s">${line}</div>${after ? `<div class="after">↳ ${after}</div>` : ""}
+          ${out || dec ? `<div style="display:flex;gap:6px;margin-top:6px">${out ? `<span class="chip ${out[1]}">${out[0]}</span>` : ""}${dec ? `<span class="chip accent">${dec}</span>` : ""}</div>` : ""}</div></div>`
+      : `<div class="row"><span class="muted" style="width:44px;font-size:12.5px">${t}</span><span class="ic ${cat === "setups" ? "accent" : cat === "price" ? "info" : ""}">${svg(ic)}</span>
+          <div class="grow"><div class="t">${title}</div><div class="s">${line}</div>${after ? `<div class="after">↳ ${after}</div>` : ""}</div>
+          <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">${out ? `<span class="chip ${out[1]}">${out[0]}</span>` : ""}${dec ? `<span class="chip accent">${dec}</span>` : ""}</div></div>`}`).join("")).join("")}</div></div>
+  <div class="card"><div class="card-h"><h3>Strategy results</h3><span class="sub">live</span></div><div class="card-b">
+    ${[["GOLD · EMA5", "36 trades · 20 won", "+61.56 pts", "up"], ["GOLD · EMA buy 15M", "4 trades · 2 won", "−7.89 pts", "down"], ["GOLD · EMA200 trendline", "5 trades · 1 won", "+2.27R", "up"],
+      ["NATGAS · FVG after CHoCH", "6 trades · 4 won", "+1.63R", "up"], ["CRUDE · FVG after CHoCH", "9 trades · 7 won", "+4.51R", "up"]].map(([n, s, v, t]) =>
+      `<div class="row"><div class="grow"><div class="t" style="font-size:13px">${n}</div><div class="s">${s}</div></div><span class="num" style="color:var(--${t})">${v}</span></div>`).join("")}</div></div></div>`;
+
+const SEC = [["delivery", "Delivery", "send", ""], ["device", "This device", "device", "On"], ["levels", "Key levels", "pin", ""], ["trades", "Open trades", "brief", ""], ["strategies", "Strategy alerts", "target", ""]];
+const setRow = (t, s, ctl) => `<div class="row"><div class="grow"><div class="t">${t}</div>${s ? `<div class="s">${s}</div>` : ""}</div>${ctl}</div>`;
+const num = (v, unit, atr) => `<span style="display:flex;align-items:center;gap:10px">${atr ? `<span class="hint">≈ ${atr} ATR</span>` : ""}<span class="field"><input value="${v}"><span>${unit}</span></span></span>`;
+const SETS = {
+  delivery: () => `<div class="card"><div class="card-h"><h3>Delivery</h3><span class="sub">applies to every market</span></div><div class="card-b">
+    ${setRow("Telegram", "messages with Show on chart", sw(true))}${setRow("Pop-ups", "on every device that switched them on", sw(true))}
+    ${setRow("Market hours only", '<span class="chip warn">differs by market</span> one tap makes it the same everywhere', sw(true, true))}${setRow("Sound", "a chime on an open chart", sw(true))}
+    ${setRow("Pause all alerts", "nothing is sent while paused", '<span class="seg"><button>30 min</button><button>2 h</button></span>')}
+    ${setRow("Send a test", "through Telegram and pop-ups", `<button class="btn sm">${svg("send", 'style="width:14px;height:14px"')} Send</button>`)}</div></div>`,
+  device: () => `<div class="card"><div class="card-h"><h3>This device</h3><span class="chip up"><span class="dot"></span>Pop-ups on</span></div><div class="card-b">
+    ${setRow("Windows PC", "switched on 19-11-2026 12:42 · alerts pop up here", '<span style="display:flex;gap:8px"><button class="btn sm">Send a test pop-up</button><button class="btn ghost sm danger">Switch off</button></span>')}
+    <div class="label">All your devices</div>${setRow("Android phone", "since 11:36", '<span class="chip up">on</span>')}${setRow("Windows PC (this one)", "since 12:42", '<span class="chip up">on</span>')}</div></div>`,
+  levels: () => `<div class="card"><div class="card-h"><h3>Key levels</h3><span class="sub">per market · points with the ATR beside them</span></div><div class="card-b">
+    ${[["GOLD", "2.00", "0.16"], ["SILVER", "0.05", "0.22"], ["NATGAS", "0.004", "0.29"], ["CRUDE", "0.10", "0.32"]].map(([n, v, a]) => setRow(n, "untouched PDH / PDL, EQ highs / lows, 4H levels", `<span style="display:flex;gap:14px;align-items:center">${num(v, "pts", a)}${sw(true)}</span>`)).join("")}</div></div>`,
+  trades: () => `<div class="card"><div class="card-h"><h3>Your open trades</h3><span class="sub">GOLD</span></div><div class="card-b">
+    ${setRow("Open-trade alerts", "near your SL / TP and at the amounts below", sw(true))}${setRow("Near SL / TP within", "", num("1.00", "pts", "0.08"))}
+    ${setRow("Alert at an open loss of", "empty = off", num("", "₹"))}${setRow("Alert at an open gain of", "empty = off", num("", "₹"))}</div></div>`,
+  strategies: () => `<div class="card"><div class="card-h"><h3>Strategy alerts</h3><span class="sub">GOLD · EMA5</span></div><div class="card-b">
+    ${setRow("Alerts", "", sw(true))}${setRow("Heads-up while forming", "", sw(true))}${setRow("Near-miss setups", "messages only, never the rule", sw(true))}${setRow("Small-gap messages", "", sw(false))}
+    ${setRow("Near-miss smallest gap", "", num("0.5", "pts"))}
+    <div class="lock">${svg("lock", 'style="width:14px;height:14px;vertical-align:-2px"')} <b>Rule 0.6 · read only</b> — gap 1.00 · body 45 % · cancel 0.25 · confirm 0.35 · stop setup + 1 · target 1R.<br>
+      Changing these is a new version of the strategy, tested first. <a>Strategies ›</a></div></div></div>`,
+};
+P.settings = () => `<div class="split"><nav class="sections">${SEC.map(([k, n, ic, ch]) => `<a class="${M.sec === k ? "on" : ""}" data-sec="${k}">${svg(ic, 'style="width:17px;height:17px"')} ${n}${ch ? `<span class="chip up">${ch}</span>` : ""}</a>`).join("")}</nav>
+  <div>${SETS[M.sec]()}</div></div>`;
+
+const TITLE = { home: "Home", now: "Alerts", history: "Alerts", settings: "Alerts" };
+function topbar() {
+  const alerts = M.page !== "home";
+  const tabs = alerts ? `<span class="seg">${[["now", "Now"], ["history", "History"], ["settings", "Settings"]].map(([k, n]) => `<button data-page="${k}" class="${M.page === k ? "on" : ""}">${n}</button>`).join("")}</span>` : "";
+  const right = alerts ? `<span class="select">All markets ${svg("chev", 'style="width:14px;height:14px;transform:rotate(90deg)"')}</span>` : `<span class="select">${svg("search", 'style="width:15px;height:15px"')} Search pages, docs, experiments</span>`;
+  if (M.dev === "phone") return `<div class="top" style="flex-wrap:wrap;gap:10px"><h1>${TITLE[M.page]}</h1><span class="sp"></span>${alerts ? '<span class="select" style="padding:5px 10px">All ▾</span>' : ""}<button class="icon-btn th-toggle" title="Dark / light">◐</button>${tabs ? `<div style="flex-basis:100%">${tabs.replace('class="seg"', 'class="seg" style="display:flex"').replaceAll("<button ", '<button style="flex:1" ')}</div>` : ""}</div>`;
+  return `<div class="top"><h1>${TITLE[M.page]}</h1>${tabs}<span class="sp"></span>${right}<span class="chip up"><span class="dot"></span>Telegram · not paused</span></div>`;
+}
+function render() {
+  document.documentElement.dataset.theme = M.theme;
+  const f = document.getElementById("frame");
+  f.className = "frame " + M.dev;
+  const navOn = M.page === "home" ? "home" : "alerts";
+  const body = `<div class="scroll rel">${P[M.page]()}${M.toast ? '<div class="toast">✓ Saved · Market hours only is now on for every market</div>' : ""}</div>`;
+  if (M.dev === "desktop") {
+    f.innerHTML = document.getElementById("t-side").innerHTML + `<div class="main">${topbar()}${body}</div>`;
+    f.querySelector("#nav").innerHTML = NAV.map(([k, n, c]) => `<a class="${k === navOn ? "on" : ""}" data-nav="${k}">${svg(k)}${n}${c ? `<span class="count">${c}</span>` : ""}</a>`).join("");
+  } else {
+    f.innerHTML = `<div class="main" style="flex:1">${topbar()}${body}</div><div class="bottombar">${NAV.map(([k, n]) => `<div class="tab ${k === navOn ? "on" : ""}" data-nav="${k}">${svg(k)}${n}</div>`).join("")}</div>`;
+  }
+  f.querySelectorAll(".th").forEach((b) => b.classList.toggle("on", b.dataset.th === M.theme));
+  document.querySelectorAll(".mock .grp button").forEach((b) => b.classList.toggle("on", [M.dev, M.page, M.theme].includes(b.dataset.v)));
+}
+document.querySelector(".mock").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  const g = b.parentElement.id;
+  if (g === "m-dev") M.dev = b.dataset.v; else if (g === "m-page") M.page = b.dataset.v; else M.theme = b.dataset.v;
+  render();
+};
+document.getElementById("frame").onclick = (e) => {
+  const t = e.target;
+  const pg = t.closest("[data-page]"), nv = t.closest("[data-nav]"), th = t.closest("[data-th]"), cat = t.closest("[data-cat]"), sec = t.closest("[data-sec]");
+  if (pg) M.page = pg.dataset.page;
+  else if (nv) M.page = nv.dataset.nav === "alerts" ? "now" : nv.dataset.nav === "home" ? "home" : M.page;
+  else if (th) M.theme = th.dataset.th;
+  else if (t.closest(".th-toggle")) M.theme = M.theme === "dark" ? "light" : "dark";
+  else if (cat) { const k = cat.dataset.cat; M.hist.has(k) ? M.hist.delete(k) : M.hist.add(k); }
+  else if (sec) M.sec = sec.dataset.sec;
+  else if (t.closest(".sw")) { M.toast = true; setTimeout(() => { M.toast = false; render(); }, 2200); setTimeout(render, 0); return; }
+  else return;
+  render();
+};
+{ const q = new URLSearchParams(location.search); ["dev", "page", "theme", "sec"].forEach((k) => q.get(k) && (M[k] = q.get(k))); }
+render();
+</script>
+</body>
+</html>
