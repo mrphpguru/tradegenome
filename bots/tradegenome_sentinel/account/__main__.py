@@ -5,6 +5,7 @@ fills with the journal. READ-ONLY on both sides; writes only a local report unde
   python -m bots.tradegenome_sentinel.account probe [days=7]
   python -m bots.tradegenome_sentinel.account sync [--dry-run]   one pass: CoinDCX fills → journal trades (P2)
   python -m bots.tradegenome_sentinel.account sync --loop        the supervisor job: every 15 s
+  python -m bots.tradegenome_sentinel.account ledger              one send of the wallet entries to TradeGenome now
 """
 from __future__ import annotations
 
@@ -280,6 +281,12 @@ def sync_main(argv: list[str]) -> int:
             balances.refresh(state, log=log)
         except Exception as e:  # noqa: BLE001
             log("wallet balances:", f"{type(e).__name__}: {e}"[:200])
+        try:  # the trading-account ledger in TradeGenome (docs/ACC-1_ACCOUNT_LEDGER.md): hourly, never stops the sync
+            from bots.tradegenome_sentinel.account import capital
+            if capital.send(state, log=log):
+                save()
+        except Exception as e:  # noqa: BLE001
+            log("account ledger:", f"{type(e).__name__}: {e}"[:200])
         try:
             sync_once(state, False, log)
             save()
@@ -303,6 +310,9 @@ def main(argv: list[str]) -> int:
         sys.stdout.reconfigure(encoding="utf-8")
     except (AttributeError, ValueError):
         pass
+    if argv and argv[0] == "ledger":  # a full send with its own state: the running loop's state file is left alone
+        from bots.tradegenome_sentinel.account import capital
+        return 0 if capital.send({}) else 1
     if argv and argv[0] == "probe":
         return probe(int(argv[1]) if len(argv) > 1 else 7)
     print(__doc__)

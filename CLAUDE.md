@@ -68,6 +68,7 @@ The `docs/` folder is the canonical source of truth. There is no README.
 | `docs/PRODUCT_PRINCIPLE_DECISION_SPINE.md` | **FROZEN product principle — the Decision Spine (Day → Focus → Trust → Trigger → Self).** Read before designing any decision surface or deciding where a new feature belongs. Ranks above any engine. |
 | `docs/TX-1_BEAT_01_DAY.md` | **FROZEN — Beat #1 (Day) of the Decision Spine.** The "what kind of day am I walking into" frame: glance+explain modes, inform-never-instruct discipline. Do not revisit unless real user feedback proves it failing. |
 | `docs/TX-2_BEAT_02_FOCUS.md` | **FROZEN — Beat #2 (Focus) of the Decision Spine.** The "Opportunity Board": opportunities only (Ready/Building/Quiet), NEW/UPDATED badges + silence, strategy-aware recency, standing landscape stateless-legible. Responsibilities live in Self, not here. Do not revisit unless real user feedback proves it failing. (Beat #3 Trust next.) |
+| `docs/ACC-1_ACCOUNT_LEDGER.md` | **Canonical for ACC-1 · Trading account ledger (basic, SHIPPED 2026-11-19).** Read before touching `app/Domain/Account/`, `/admin/account`, or the CoinDCX wallet-entry feed (`bots/tradegenome_sentinel/account/capital.py`). |
 | `docs/task.md` | The current phase brief — always check what phase is active before starting work |
 
 ## Current state (update when phase changes)

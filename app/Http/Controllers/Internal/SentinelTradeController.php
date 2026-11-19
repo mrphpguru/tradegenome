@@ -23,6 +23,7 @@ use App\Domain\Journal\DTOs\JournalEntryData;
 use App\Domain\Journal\Services\JournalEntryService;
 use App\Domain\Strategy\Models\StrategyVersion;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Internal\Concerns\AuthorizesSentinelKey;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -38,6 +39,8 @@ use InvalidArgumentException;
  */
 final class SentinelTradeController extends Controller
 {
+    use AuthorizesSentinelKey;
+
     public function __construct(
         private readonly TradeTicketService $ticket,
         private readonly BrokerTradeSyncService $sync,
@@ -246,17 +249,6 @@ final class SentinelTradeController extends Controller
 
         return response()->json(['trade' => ['id' => $e->id, 'status' => $e->status->value, 'added' => $out['added'],
             'realized_pnl' => $e->realized_pnl]]);
-    }
-
-    private function authorizeKey(Request $request): int
-    {
-        $secret = (string) config('sentinel.journal.key');
-        $userId = (int) config('sentinel.journal.user_id');
-        if ($secret === '' || $userId <= 0 || ! hash_equals($secret, (string) $request->header('X-Sentinel-Key', ''))) {
-            abort(401, 'Invalid Sentinel key.');
-        }
-
-        return $userId;
     }
 
     private function instant(string $iso): CarbonImmutable

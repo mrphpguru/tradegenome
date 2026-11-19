@@ -65,6 +65,12 @@
                     'active' => request()->routeIs('calendar'),
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M6.75 3v2.25M17.25 3v2.25M3.75 8.25h16.5M4.5 6h15a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19.5v-12A1.5 1.5 0 0 1 4.5 6Z"/>',
                 ],
+                [
+                    'label'  => 'Account',
+                    'href'   => route('account'),
+                    'active' => request()->routeIs('account'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3.75 7.5A2.25 2.25 0 0 1 6 5.25h12A2.25 2.25 0 0 1 20.25 7.5v9A2.25 2.25 0 0 1 18 18.75H6A2.25 2.25 0 0 1 3.75 16.5v-9Z M20.25 10.5h-4.5a1.5 1.5 0 0 0 0 3h4.5"/>',
+                ],
             ],
         ],
         [

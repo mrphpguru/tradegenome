@@ -12,6 +12,7 @@ use App\Http\Controllers\CockpitQuoteController;
 use App\Http\Controllers\FuturesCurveController;
 use App\Http\Controllers\FyersCallbackController;
 use App\Http\Controllers\Internal\CandleIngestController;
+use App\Http\Controllers\Internal\SentinelAccountController;
 use App\Http\Controllers\Internal\SentinelTradeController;
 use App\Http\Controllers\LiquidityChartController;
 use App\Http\Controllers\StructureChartController;
@@ -49,6 +50,8 @@ Route::prefix('internal/sentinel')->group(function () {
     Route::post('/trades/tag', [SentinelTradeController::class, 'tag']);
     Route::get('/trades/untagged', [SentinelTradeController::class, 'untagged']);
     Route::get('/analytics/setups', [SentinelTradeController::class, 'setupOutcomes']);
+    // the broker's wallets and their entries, for the trading-account ledger (docs/ACC-1_ACCOUNT_LEDGER.md)
+    Route::post('/account/sync', [SentinelAccountController::class, 'sync']);
 });
 
 // Fyers OAuth redirect target (the app's registered redirect_uri). Unauthenticated by necessity —
@@ -138,6 +141,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::middleware('verified')->prefix('broker-import')->name('broker-import.')->group(function () {
         Route::view('/', 'admin.broker-import.index')->name('index');
     });
+
+    // Trading accounts: what was brought in, the balance, the journey month by month (ACC-1)
+    Route::view('/account', 'admin.account.index')
+        ->middleware('verified')
+        ->name('account');
 
     // Today cockpit (Phase DL-1 — daily operating loop)
     Route::view('/today', 'admin.today.index')

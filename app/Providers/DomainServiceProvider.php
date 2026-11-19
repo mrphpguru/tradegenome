@@ -126,6 +126,8 @@ use App\Domain\MarketData\Structure\Query\PriceStructureReadModel;
 use App\Domain\MarketData\Structure\Strategy\Schema\FamilyConditionSchemaRegistry;
 use App\Domain\MarketData\Structure\Strategy\Schema\StructureSmcConditionSchema;
 use App\Domain\MarketData\Summary\Query\MarketSummaryReadModel;
+use App\Domain\Account\Repositories\Contracts\AccountRepository;
+use App\Domain\Account\Repositories\Eloquent\EloquentAccountRepository;
 use App\Domain\Preparation\Repositories\Contracts\PreparationRepository;
 use App\Domain\Preparation\Repositories\Eloquent\EloquentPreparationRepository;
 use App\Domain\Strategy\Repositories\Contracts\StrategyRepository;
@@ -192,6 +194,9 @@ class DomainServiceProvider extends ServiceProvider
 
         // Preparation / Today cockpit (Phase DL-1)
         PreparationRepository::class => EloquentPreparationRepository::class,
+
+        // Trading accounts: capital in / out, balance, the journey (ACC-1)
+        AccountRepository::class => EloquentAccountRepository::class,
 
         // Broker feed (Phase SA-1). The execution + session contracts are
         // config-switched in register() (SmartAPI vs Kotak Neo), so they are

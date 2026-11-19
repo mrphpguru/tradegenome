@@ -26,6 +26,7 @@ READ_ONLY = frozenset({
     "/exchange/v1/derivatives/futures/trades",
     "/exchange/v1/derivatives/futures/positions/transactions",
     "/exchange/v1/derivatives/futures/wallets",
+    "/exchange/v1/derivatives/futures/wallets/transactions",
 })
 
 
@@ -90,6 +91,14 @@ def wallets(**kw) -> list:
     """The futures wallets (INR, USDT): balance, locked_balance, cross_order_margin, cross_user_margin. CoinDCX serves
     this one as a GET with the same signed body (checked live on the T40, 18 Nov 2026)."""
     rows = call("/exchange/v1/derivatives/futures/wallets", {}, method="GET", **kw)
+    return rows if isinstance(rows, list) else (rows or {}).get("data") or []
+
+
+def wallet_transactions(page: int = 1, size: int = 100, **kw) -> list:
+    """One page of the futures wallets' entries, newest first: transaction_type (credit / debit), amount, currency,
+    reason (by_universal_wallet = money moved in or out, by_futures_order = what an order did), created_at (ms).
+    A GET with the signed body, like wallets (checked live on the T40, 19 Nov 2026)."""
+    rows = call("/exchange/v1/derivatives/futures/wallets/transactions", {"page": page, "size": size}, method="GET", **kw)
     return rows if isinstance(rows, list) else (rows or {}).get("data") or []
 
 
