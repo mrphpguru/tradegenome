@@ -32,9 +32,9 @@ The app answers one question at a time, in the Decision Spine's order (**Day →
 |---|---|---|
 | Today | `/s/` | built 19 Nov (`today.html`, `home/today.py`, `/api/today`) |
 | Alerts | `/s/alerts` | built 19 Nov: Watching · History · Settings |
-| Markets | `/s/markets` | the earlier home page, old look; next |
-| Rules | `/s/rules` | old look; next |
-| Charts | `/s/<market>/` | old look with the new bottom bar; last (largest) |
+| Markets | `/s/markets` | moved onto the design 19 Nov (same content: markets, quick links, alerts, strategies, experiments, docs) |
+| Rules | `/s/rules` | moved onto the design 19 Nov (switches, hairline tables, the Save bar above the bottom bar) |
+| Charts | `/s/<market>/` | 19 Nov: the app's dark palette, fonts and bottom bar; own layout kept; light theme and the rail not yet |
 | Journal | `/` (Laravel) | own look; links back to Sentinel |
 
 ## 4 · Rules for new pages
