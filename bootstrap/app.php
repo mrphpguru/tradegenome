@@ -20,6 +20,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             \App\Http\Middleware\EstablishMarketContext::class,
         ]);
+        // The one app (config/app_map.json): the journal is served through a proxy on this machine (tailscale serve,
+        // https). Trust it, so links and login redirects keep the app's https address instead of dropping to http.
+        $appMap = json_decode((string) @file_get_contents(dirname(__DIR__).'/config/app_map.json'), true) ?: [];
+        $middleware->trustProxies(at: array_values(array_filter([$appMap['local_host'] ?? null])));
         // Internal machine-to-machine ingest (sidecar -> Laravel) is shared-secret authed, not CSRF.
         $middleware->validateCsrfTokens(except: ['internal/market-data/*', 'internal/sentinel/*']);
     })
