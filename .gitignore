@@ -79,3 +79,7 @@ env.*
 
 # Web Push devices (endpoints and their keys): private, per installation (push/webpush.py)
 /storage/bot-sentinel/push/
+
+# Python bytecode anywhere (research folders moved into the strategy library carried some)
+**/__pycache__/
+*.pyc
