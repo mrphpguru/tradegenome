@@ -293,14 +293,15 @@ const Story = (() => {
     }
     if (st.layers.has("trade") || st.layers.has("r")) {  // a level beyond the candles: a chip at the edge says where it is
       const now = [...s.path].reverse().find((p) => seen(p.from_ms));
-      const far = [...s.levels.filter((l) => seen(l.from_ms) && ((st.layers.has("r") && (l.kind === "target" || /^r\d$/.test(l.kind))) || (st.layers.has("trade") && l.kind === "sl" && !s.path.length))),
+      // only what matters off-screen: the SL in force and a fixed target (not every R step), never over the volume bars
+      const far = [...s.levels.filter((l) => seen(l.from_ms) && ((st.layers.has("r") && l.kind === "target") || (st.layers.has("trade") && l.kind === "sl" && !s.path.length))),
         ...(now && st.layers.has("trade") ? [{ kind: "sl", price: now.price, label: now.label }] : [])];
       let up = 0, down = 0;
       for (const l of far) {
         const y = Y(l.price);
         if (y === null || (y >= 0 && y <= paneH)) continue;
         const above = y < 0, c = l.kind === "sl" ? C.sl : C.r, text = `${l.label.split(" · ")[0]} ${above ? "↑ above" : "↓ below"} the chart`;
-        label(text, paneW - 8, above ? 14 + 18 * up++ : paneH - 30 - 18 * down++, c, false, true);
+        label(text, paneW - 8, above ? 14 + 18 * up++ : paneH * 0.72 - 18 * down++, c, false, true);
       }
     }
     const sel = st.sel != null ? s.steps[st.sel] : null;  // the step picked in the list: a band on its candle
