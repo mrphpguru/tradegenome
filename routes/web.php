@@ -30,7 +30,7 @@ use App\Livewire\Market\PriceTerminal;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 
-Route::view('/', 'welcome');
+Route::redirect('/', '/admin/dashboard');  // the journal's front door is the sign-in page (guests) or the dashboard
 
 // Internal producer->ACK candle ingest (sidecar -> Laravel). Shared-secret authed in the controller,
 // CSRF-excepted in bootstrap/app.php. Localhost-only in production.

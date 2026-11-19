@@ -63,7 +63,10 @@
             </aside>
 
             {{-- Form pane --}}
-            <main class="flex min-h-screen flex-col justify-center px-6 py-10 sm:px-10 lg:px-16">
+            <main class="relative flex min-h-screen flex-col justify-center px-6 py-10 sm:px-10 lg:px-16">
+                <div class="absolute right-4 top-4 flex items-center gap-1 sm:right-6 sm:top-6">
+                    @include('components.tg.header-links', ['label' => true])
+                </div>
                 <div class="mx-auto w-full max-w-md">
                     <div class="lg:hidden mb-8 flex items-center gap-3">
                         <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-600 text-white">
