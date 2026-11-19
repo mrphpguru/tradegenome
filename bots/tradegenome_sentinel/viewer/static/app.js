@@ -4931,7 +4931,7 @@ function selectTf(label) {
   const r = MT ? MTF.keepRange(prev && { from: prev.from, to: prev.to }, sec, 20, { prevLast, newLast: lastT() }) : null;
   if (!r) { recentView(); return; }
   try { chart.timeScale().setVisibleRange(r); } catch { recentView(); return; }
-  bigCandles(r.to);  // the default candle size on the new timeframe too (owner 19 Nov)
+  requestAnimationFrame(() => bigCandles(r.to));  // the default candle size on the new timeframe too (owner 19 Nov), once the chart applied the range
 }
 
 // The default candle size (owner 19 Nov 2026: "on load big candles, full page, not small"): ChartNav's ~18 px a bar.
