@@ -65,7 +65,9 @@ const Story = (() => {
     // by candle count from the frame's start, the whole trade's width: in Replay the candles then appear left to right
     // at their normal size instead of a few giant ones
     // big candles start just before the line's first point; "Whole trade" from the frame's start
-    const ln = st.story.lines[0], anchor = whole || !ln ? f.from_ms : ln.points[0][0] - 3 * st.story.tf_ms;
+    // where the setup starts: its first drawn point (a trendline's point 1, EMA5's first gap candle)
+    const starts = [...st.story.touches.map((t) => t.ms), ...st.story.lines.map((l) => l.points[0][0])];
+    const anchor = whole || !starts.length ? f.from_ms : Math.min(...starts) - 3 * st.story.tf_ms;
     const drawn = S.drawn || [], found = drawn.findIndex((d) => d.t >= Math.max(anchor, f.from_ms) / 1000);
     const i0 = found >= 0 ? found : drawn.length;  // Replay at the start: the frame's first candle is the next one to come
     const n = Math.ceil((f.to_ms - f.from_ms) / 1000 / sec);
@@ -141,7 +143,7 @@ const Story = (() => {
       const last = [...s.path].reverse().find((p) => seen(p.from_ms));
       if (last) add(last.price, C.sl, now ? "SL now" : "SL", 2);
     }
-    if (st.layers.has("setup")) { const ln = s.lines[0]; if (ln && seen(ln.points[0][0])) add(ln.points[0][1], C.line, "Line", 2); }
+    if (st.layers.has("setup")) { const ln = s.lines.find((l) => l.kind === "trend"); if (ln && seen(ln.points[0][0])) add(ln.points[0][1], C.line, "Line", 2); }
   }
 
   function draw(ctx, X, paneW, paneH) {
