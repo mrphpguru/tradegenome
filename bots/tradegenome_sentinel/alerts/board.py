@@ -36,7 +36,69 @@ def _ms(row: dict) -> int:
         return 0
 
 
-def history(days: int = 7, now: datetime | None = None, root=store.ROOT, droot=decisions.ROOT) -> list[dict]:
+AFTER_MIN = 60  # owner 19 Nov: what price did in the hour after a plain price alert fired
+
+
+def after_price(minutes: dict, at_ms: int, level, up: bool, now_ms: int) -> dict | None:
+    """What price did after a price alert fired at the minute opening `at_ms` through `level` (up: crossed upward).
+    From the recorded 1M candles after that minute, at most AFTER_MIN of them: the move at +15 min and +1 h (close −
+    level), how far it ran on (best high / low beyond the level) and came back (worst the other way), and the first
+    close back through the level. `minutes`: open ms → (o, h, l, c). Facts only; None when no minute is recorded yet."""
+    lv = Decimal(str(level))
+    after = sorted(t for t in minutes if at_ms + 60_000 <= t < at_ms + 60_000 * (AFTER_MIN + 1))
+    after = [t for t in after if t + 60_000 <= now_ms]
+    if not after:
+        return None
+    sign = 1 if up else -1
+    run = back = Decimal(0)
+    back_at = None
+    at = {}
+    for t in after:
+        o, h, l, c = minutes[t]
+        run = max(run, sign * ((h if up else l) - lv))
+        back = max(back, sign * (lv - (l if up else h)))
+        if back_at is None and sign * (c - lv) < 0:
+            back_at = (t - at_ms) // 60_000
+        for k, n in (("m15", 15), ("h1", AFTER_MIN)):
+            if (t - at_ms) // 60_000 <= n:
+                at[k] = c - lv
+    mins = len(after)  # closed minutes since the alert minute
+    return {"m15": None if mins < 15 else str(at["m15"]), "h1": None if mins < AFTER_MIN else str(at["h1"]),
+            "now": str(minutes[after[-1]][3] - lv), "minutes": int(mins), "ran": str(run), "back": str(back),
+            "closed_back_min": None if back_at is None else int(back_at), "up": up}
+
+
+def _price_rows_after(rows: list[dict], now_ms: int, read_minutes) -> None:
+    """Adds `after` to the fired price alerts in `rows` (read_minutes(market, since_ms) → minutes)."""
+    need: dict[str, int] = {}
+    for r in rows:
+        if r["kind"] == "price" and r.get("levels"):
+            need[r["market"]] = min(need.get(r["market"], r["fire_ms"]), r["fire_ms"])
+    cache = {}
+    for mk, since in need.items():
+        try:
+            cache[mk] = read_minutes(mk, since)
+        except Exception:  # noqa: BLE001 - no after line, never a broken page
+            cache[mk] = {}
+    for r in rows:
+        if r["market"] in cache and r["kind"] == "price" and r.get("levels"):
+            up = "↑" in (r.get("text") or "")
+            r["after"] = after_price(cache[r["market"]], r["fire_ms"], r["levels"][0], up, now_ms)
+
+
+def recorded_minutes(market: str, since_ms: int, now: datetime | None = None) -> dict:
+    """The live recorder's settled 1M candles of a market from `since_ms` (alerts/ema5.recent_minutes)."""
+    from bots.tradegenome_sentinel.alerts import ema5, ngfvg
+    m = store.MARKETS[market]
+    root = m.live_dir or (ngfvg.MARKETS[market].live_dir() if market in ngfvg.MARKETS else None)
+    if root is None:
+        return {}
+    now = now or datetime.now(UTC)
+    days = min(31, (now - datetime.fromtimestamp(since_ms / 1000, UTC)).days + 2)
+    return ema5.recent_minutes(now, days=days, root=root)
+
+
+def history(days: int = 7, now: datetime | None = None, root=store.ROOT, droot=decisions.ROOT, read_minutes=None) -> list[dict]:
     now = now or datetime.now(UTC)
     since = int((now - timedelta(days=days)).timestamp() * 1000)
     found = decisions._results(root)
@@ -61,7 +123,9 @@ def history(days: int = 7, now: datetime | None = None, root=store.ROOT, droot=d
                         "text": r.get("text"), "url": r.get("url"),
                         "trade": None if not t else {"engine": t[0], "key": t[1], "name": decisions.NAMES.get(t[0], t[0])},
                         "outcome": decisions.outcome(res) if t else None, "result": res,
-                        "decision": None if not c else c["action"], "notes": [] if not c else c["notes"]})
+                        "decision": None if not c else c["action"], "notes": [] if not c else c["notes"],
+                        "fire_ms": r.get("at_ms") or at, "levels": r.get("levels")})
+    _price_rows_after(out, int(now.timestamp() * 1000), read_minutes or (lambda mk, since: recorded_minutes(mk, since, now)))
     return sorted(out, key=lambda x: -x["at_ms"])
 
 

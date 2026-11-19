@@ -121,3 +121,38 @@ def test_the_home_server_serves_the_board_and_passes_actions_to_the_viewer(monke
 def test_a_heads_up_that_never_became_a_setup_has_no_outcome():
     r = {"trade": {"engine": "ema5"}, "outcome": "open", "event": "heads_up", "result": None}
     assert node("return [ABoard.outcome(D[0]), ABoard.outcome(D[1])];", [r, {**r, "event": "ready"}]) == ["", '<span class="chip open">open</span>']
+
+
+def test_what_price_did_after_a_price_alert():
+    from decimal import Decimal as D
+    t0 = 1_794_830_220_000  # the minute it fired, crossing 100 upward
+    mins = {t0 + i * 60_000: (D("100"), D(str(100 + h)), D(str(100 + lo)), D(str(100 + c))) for i, (h, lo, c) in enumerate(
+        [(1, 0, 0.5)] + [(2, 0, 1)] * 10 + [(3, -1, 2)] * 10 + [(1, -2, -1)] * 45)}
+    a = board.after_price(mins, t0, "100", True, t0 + 200 * 60_000)
+    assert a["m15"] == "2" and a["h1"] == "-1" and a["ran"] == "3" and a["back"] == "2" and a["closed_back_min"] == 21 and a["minutes"] == 60
+    part = board.after_price(mins, t0, "100", True, t0 + 12 * 60_000)  # 11 closed minutes so far
+    assert part["m15"] is None and part["h1"] is None and part["minutes"] == 11 and part["closed_back_min"] is None
+    down = board.after_price(mins, t0, "100", False, t0 + 200 * 60_000)  # crossed downward: a close above is "back"
+    assert down["closed_back_min"] == 1 and down["ran"] == "2"
+    assert board.after_price(mins, t0 + 10**9, "100", True, t0 + 10**10) is None
+
+
+def test_history_rows_carry_after_for_price_alerts_only(tmp_path):
+    root, droot = stores(tmp_path)
+    store.record(store.MARKETS["xau"], {"id": "p-2", "kind": "price", "at_utc": (NOW - timedelta(hours=2)).isoformat(), "text": "GOLD reached 100 ↑ (high 100.5)",
+                                        "at_ms": int((NOW - timedelta(hours=2)).timestamp() * 1000), "levels": ["100"]}, root)
+    from decimal import Decimal as D
+    t0 = int((NOW - timedelta(hours=2)).timestamp() * 1000)
+    seen = []
+    h = board.history(7, NOW, root, droot, read_minutes=lambda mk, since: seen.append((mk, since)) or {t0 + 60_000: (D(100), D(101), D(99.5), D("100.4"))})
+    p2 = next(r for r in h if r["id"] == "p-2")
+    assert p2["after"]["now"] == "0.4" and p2["after"]["minutes"] == 1 and seen == [("xau", t0)]
+    assert "after" not in next(r for r in h if r["id"] == "ema5-1")
+
+
+@need_node
+def test_the_after_line_reads_plainly():
+    a = {"dp": 2, "after": {"m15": "2", "h1": "-1", "now": "-1", "minutes": 60, "ran": "3", "back": "2", "closed_back_min": 21, "up": True}}
+    assert node("return ABoard.after(D);", a) == '<small class="after">↳ 15 min later 2.00 above · 1 h later 1.00 below · ran on 3.00 · came back 2.00 · closed back below the level after 21 min</small>'
+    b = {"dp": 2, "after": {"m15": None, "h1": None, "now": "0.4", "minutes": 7, "ran": "1", "back": "0.5", "closed_back_min": None, "up": False}}
+    assert "now (7 min) 0.40 above" in node("return ABoard.after(D);", b) and "no close back above yet" in node("return ABoard.after(D);", b)

@@ -70,6 +70,18 @@ const ABoard = {
     return `<span class="chip ${ABoard.esc(o.replace(" ", "-"))}">${ABoard.esc(word)}</span>${dec}`;
   },
 
+  // what price did after a plain price alert fired (owner 19 Nov): from the 1M candles of the following hour
+  after(r) {
+    const a = r.after;
+    if (!a) return "";
+    const dp = r.dp == null ? 2 : r.dp, f = (v) => (+v === 0 ? "at the level" : `${Math.abs(+v).toFixed(dp)} ${+v > 0 ? "above" : "below"}`);
+    const head = a.h1 != null ? `15 min later ${f(a.m15)} · 1 h later ${f(a.h1)}`
+      : a.m15 != null ? `15 min later ${f(a.m15)} · now (${a.minutes} min) ${f(a.now)}` : `now (${a.minutes} min) ${f(a.now)}`;
+    const back = a.closed_back_min != null ? `closed back ${a.up ? "below" : "above"} the level after ${a.closed_back_min} min`
+      : a.minutes >= 60 ? `no close back ${a.up ? "below" : "above"} the level within the hour` : `no close back ${a.up ? "below" : "above"} yet`;
+    return `<small class="after">↳ ${head} · ran on ${Math.abs(+a.ran).toFixed(dp)} · came back ${Math.abs(+a.back).toFixed(dp)} · ${back}</small>`;
+  },
+
   history(rows, on, market, link = (u) => u) {
     const e = ABoard.esc, shown = rows.filter((r) => on.has(r.category) && (!market || market === "all" || r.market === market));
     if (!shown.length) return '<div class="none">No alerts in this window with these filters.</div>';
@@ -83,7 +95,7 @@ const ABoard = {
       const notes = (r.notes || []).length ? `<small class="note">📝 ${e(r.notes[r.notes.length - 1])}</small>` : "";
       const href = r.url ? link(r.url) : null;
       html += `<${href ? `a href="${e(href)}"` : "div"} class="hrow ${e(r.category)}"><span class="t">${ABoard.hm(r.at_ms)}</span>` +
-        `<span class="ic">${ABoard.ICON[r.category] || "·"}</span><span class="b"><b>${e(title)}</b><small>${e(first)}</small>${notes}</span>` +
+        `<span class="ic">${ABoard.ICON[r.category] || "·"}</span><span class="b"><b>${e(title)}</b><small>${e(first)}</small>${ABoard.after(r)}${notes}</span>` +
         `<span class="o">${ABoard.outcome(r)}</span></${href ? "a" : "div"}>`;
     }
     return html;
