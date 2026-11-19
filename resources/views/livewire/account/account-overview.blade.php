@@ -28,6 +28,14 @@
                 y(v) { return this.pad.t + (1 - (v - this.min) / (this.max - this.min || 1)) * (this.h - this.pad.t - this.pad.b); },
                 path(key) { return this.points.map((p, k) => `${k ? 'L' : 'M'}${this.x(k).toFixed(1)},${this.y(p[key]).toFixed(1)}`).join(''); },
                 get ticks() { const s = this.step(this.max), out = []; for (let v = this.min; v <= this.max + 1e-9; v += s) out.push(v); return out; },
+                get axes() {
+                    if (!this.w) return '';
+                    const grid = this.ticks.map((v) => `<line x1="${this.pad.l}" x2="${this.w - this.pad.r}" y1="${this.y(v)}" y2="${this.y(v)}" class="stroke-slate-200" stroke-width="1"/>`
+                        + `<text x="${this.pad.l - 8}" y="${this.y(v) + 4}" text-anchor="end" class="fill-slate-500 font-mono" font-size="11">${this.short(v)}</text>`).join('');
+                    const gap = Math.max(1, Math.ceil(this.months.length / Math.max(1, Math.floor((this.w - this.pad.l) / 56))));
+                    const months = this.months.filter((o, k) => k % gap === 0).map((o) => `<text x="${this.x(o.k)}" y="${this.h - 8}" text-anchor="middle" class="fill-slate-500" font-size="11">${this.label(o.d)}</text>`).join('');
+                    return grid + months;
+                },
                 get months() { return this.points.map((p, k) => ({ k, d: p.d })).filter((o) => o.d.endsWith('-01') || o.k === 0); },
                 money(v) { const s = Math.abs(v).toLocaleString(this.currency === 'INR' ? 'en-IN' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                     return (v < 0 ? '−' : '') + (this.currency === 'INR' ? '₹' + s : s + ' ' + this.currency); },
@@ -144,24 +152,14 @@
                 <div class="tg-curve relative mt-3 select-none" x-data="tgCurve(@js($pts), @js($cur))" wire:ignore
                      @mousemove="move($event)" @touchstart.passive="move($event)" @touchmove.passive="move($event)" @mouseleave="i = null">
                     <svg :width="w" :height="h" class="block" role="img" aria-label="Balance and money brought in, day by day">
-                        <template x-for="v in ticks" :key="v">
-                            <g>
-                                <line :x1="pad.l" :x2="w - pad.r" :y1="y(v)" :y2="y(v)" class="stroke-slate-200" stroke-width="1"/>
-                                <text :x="pad.l - 8" :y="y(v) + 4" text-anchor="end" class="fill-slate-500 font-mono" font-size="11" x-text="short(v)"></text>
-                            </g>
-                        </template>
-                        <template x-for="o in months" :key="o.d">
-                            <text :x="x(o.k)" :y="h - 8" text-anchor="middle" class="fill-slate-500" font-size="11" x-text="label(o.d)"></text>
-                        </template>
+                        <g x-html="axes"></g>
                         <path :d="path('n')" fill="none" stroke="var(--c-in)" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round"/>
                         <path :d="path('b')" fill="none" stroke="var(--c-bal)" stroke-width="2" stroke-linejoin="round"/>
-                        <template x-if="tip">
-                            <g>
-                                <line :x1="tip.x" :x2="tip.x" :y1="pad.t" :y2="h - pad.b" class="stroke-slate-400" stroke-width="1"/>
-                                <circle :cx="tip.x" :cy="y(tip.p.n)" r="4" fill="var(--c-in)" class="stroke-white" stroke-width="2"/>
-                                <circle :cx="tip.x" :cy="y(tip.p.b)" r="4" fill="var(--c-bal)" class="stroke-white" stroke-width="2"/>
-                            </g>
-                        </template>
+                        <g x-show="tip" style="display: none">
+                            <line :x1="tip ? tip.x : 0" :x2="tip ? tip.x : 0" :y1="pad.t" :y2="h - pad.b" class="stroke-slate-400" stroke-width="1"/>
+                            <circle :cx="tip ? tip.x : 0" :cy="tip ? y(tip.p.n) : 0" r="4" fill="var(--c-in)" class="stroke-white" stroke-width="2"/>
+                            <circle :cx="tip ? tip.x : 0" :cy="tip ? y(tip.p.b) : 0" r="4" fill="var(--c-bal)" class="stroke-white" stroke-width="2"/>
+                        </g>
                     </svg>
                     <template x-if="tip">
                         <div class="pointer-events-none absolute top-2 w-[180px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs shadow-lg" :style="`left:${tip.left}px`">
