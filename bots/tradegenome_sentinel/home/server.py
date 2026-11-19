@@ -340,6 +340,13 @@ self.addEventListener("notificationclick", (e) => {
 """
 
 
+def with_dates(page: bytes) -> bytes:
+    """A page in the app design (doc 83): only the dd-mm-yyyy dates; its own frame has the way home."""
+    extra = b"<script>" + (STATIC / "indian_dates.js").read_bytes() + b"</script>"
+    at = page.rfind(b"</body>")
+    return page[:at] + extra + page[at:] if at >= 0 else page + extra
+
+
 def with_home_button(page: bytes) -> bytes:
     """Every page served here gets the home button and dates shown as dd-mm-yyyy."""
     extra = HOME_BUTTON + b"<script>" + (STATIC / "indian_dates.js").read_bytes() + b"</script>"
@@ -572,11 +579,11 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/decisions":
                 return self.reply(200, with_app(with_home_button((STATIC / "decisions.html").read_bytes())), TYPES[".html"])
             if path == "/rules":  # My trading rules, the decision coach (doc 82)
-                return self.reply(200, with_app(with_home_button((STATIC / "rules.html").read_bytes())), TYPES[".html"])
+                return self.reply(200, with_app(with_dates((STATIC / "rules.html").read_bytes())), TYPES[".html"])
             if path == "/api/coach/rules":
                 return self.reply(200, json.dumps(coach_rules_view(), default=str).encode("utf-8"), TYPES[".json"])
             if path == "/alerts":  # every market's alerts: Now · History · Settings (owner 19 Nov)
-                return self.reply(200, with_app((STATIC / "alerts.html").read_bytes()), TYPES[".html"])
+                return self.reply(200, with_app(with_dates((STATIC / "alerts.html").read_bytes())), TYPES[".html"])
             if path == "/alertsboard.js":
                 return self.reply(200, (STATIC / "alertsboard.js").read_bytes(), TYPES[".js"])
             if path == "/api/alerts/board":

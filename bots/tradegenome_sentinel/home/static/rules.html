@@ -3,47 +3,53 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>My trading rules · TradeGenome Sentinel</title>
-<link rel="icon" href="/sentinel-logo.svg">
+<meta name="theme-color" content="#0c0f15">
+<title>My trading rules · TradeGenome</title>
+<script>try { document.documentElement.dataset.theme = localStorage.getItem("tg.theme") || "dark"; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
+<link rel="icon" href="app-icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="tg.css">
 <style>
-  :root { --bg: #0a101c; --s1: #111a2c; --s2: #162238; --line: #233149; --ink: #eef3fa; --ink2: #b4c1d4; --ink3: #8496ae; --accent2: #93b4ff; --good: #2fce74; --warn: #f5b301; --bad: #f4615f; }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 Inter, "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
-  main { max-width: 1100px; margin: 0 auto; padding: 22px 16px 120px; }
-  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -.01em; }
-  h2 { font-size: 16px; margin: 26px 0 6px; }
-  p { margin: 0 0 10px; color: var(--ink2); }
-  .mute { color: var(--ink3); } small { font-size: 12px; }
-  .note { background: var(--s1); border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: 8px; padding: 9px 12px; color: var(--ink2); margin: 10px 0; }
-  .card { background: var(--s1); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 8px 0; }
-  .tw { overflow-x: auto; background: var(--s1); border: 1px solid var(--line); border-radius: 12px; }
-  table { border-collapse: collapse; width: 100%; }
-  th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; vertical-align: middle; }
-  th { color: var(--ink3); font-size: 12px; font-weight: 600; }
-  tr:last-child td { border-bottom: 0; }
-  td.n { text-align: right; }
-  select, input { background: var(--s2); color: var(--ink); border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; font: inherit; }
-  input.num { width: 76px; text-align: right; }
-  label.tg { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
-  .row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
-  .row:last-child { border-bottom: 0; }
-  .row .what { flex: 1 1 260px; }
-  .ok { color: var(--good); } .bad { color: var(--bad); } .amb { color: var(--warn); }
-  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(10,16,28,.96); border-top: 1px solid var(--line); padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); display: flex; gap: 10px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
-  .bar #msg { flex: 1 1 200px; color: var(--ink2); font-size: 13px; }
-  button.save { background: #2f6fed; color: #fff; border: 0; border-radius: 10px; padding: 10px 18px; font: inherit; font-weight: 700; cursor: pointer; }
-  button.save[disabled] { background: var(--s2); color: var(--ink3); cursor: default; }
-  details.chg { margin-top: 6px; } details.chg li { color: var(--ink2); font-size: 12.5px; }
-  #wallets td, #wallets th { padding: 7px 6px; }
+  /* My trading rules (doc 82) in the app design (doc 83): hairline tables, switches, one Save bar. */
+  :root { --line: var(--rule); --ink2: var(--ink-2); --ink3: var(--ink-3); --good: var(--go); --warn: var(--hold); --bad: var(--stop); --accent2: var(--accent); }
+  h1 { font-family: var(--voice); font-weight: 400; font-size: 40px; margin: 0; letter-spacing: -.01em; }
+  h2 { font-size: 11.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); margin: 34px 0 6px; display: flex; gap: 10px; align-items: center; }
+  h2::after { content: ""; flex: 1; height: 1px; background: var(--rule); }
+  p { margin: 0 0 10px; color: var(--ink-2); max-width: 72ch; } .mute { color: var(--ink-3); } small { font-size: 12px; }
+  .note { color: var(--ink-2); border-left: 2px solid var(--accent); padding: 4px 0 4px 14px; margin: 14px 0 6px; max-width: 72ch; }
+  .card { border-top: 1px solid var(--rule); } .tw { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { padding: 10px 10px 10px 0; border-bottom: 1px solid var(--rule); text-align: left; white-space: nowrap; vertical-align: middle; }
+  th { color: var(--ink-3); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+  td.n { text-align: right; font-family: var(--num); } tr:last-child td { border-bottom: 0; }
+  select, input { background: var(--s1); color: var(--ink); border: 1px solid var(--rule-2); border-radius: 8px; padding: 5px 8px; }
+  input.num { width: 74px; text-align: right; font-family: var(--num); } select:focus, input:focus { border-color: var(--accent); outline: none; }
+  label.tg { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; color: var(--ink-2); }
+  label.tg input { appearance: none; -webkit-appearance: none; width: 34px; height: 20px; border-radius: 10px; background: var(--off); border: 0; padding: 0; position: relative; cursor: pointer; transition: background .15s; }
+  label.tg input::after { content: ""; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--knob); transition: transform .15s; }
+  label.tg input:checked { background: var(--accent); } label.tg input:checked::after { transform: translateX(14px); }
+  label.tg input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+  .row .what { flex: 1 1 280px; } .ok { color: var(--go); } .bad { color: var(--stop); } .amb { color: var(--hold); }
+  .bar { position: fixed; left: 64px; right: 0; bottom: 0; z-index: 25; display: flex; gap: 14px; align-items: center; justify-content: flex-end; flex-wrap: wrap;
+    background: var(--bg); border-top: 1px solid var(--rule); padding: 12px 32px calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .bar #msg { flex: 1 1 200px; color: var(--ink-2); font-size: 13px; max-width: 760px; }
+  button.save { background: var(--accent); color: #fff; border: 0; border-radius: 9px; padding: 9px 20px; font-weight: 600; cursor: pointer; }
+  button.save[disabled] { background: var(--s2); color: var(--ink-3); cursor: default; }
+  details.chg li { color: var(--ink-2); font-size: 12.5px; }
   #wallets td:first-child { white-space: normal; min-width: 80px; }
-  #wallets small button, #wallets button { background: none; border: 0; color: var(--accent2); padding: 0; font: inherit; font-size: 12px; cursor: pointer; }
+  #wallets small button, #wallets button { background: none; border: 0; color: var(--accent); padding: 0; cursor: pointer; font-size: 12px; }
   #plans td { white-space: normal; } #plans select { max-width: 100%; }
-  .bar { padding-left: 110px; }
-  @media (max-width: 560px) { .row .what { flex-basis: 100%; } input.num { width: 62px; } #wallets select { padding: 6px 4px; } }
+  .tg-wrap { padding-bottom: 110px; }
+  @media (max-width: 760px) {
+    h1 { font-size: 32px; } .bar { left: 0; bottom: calc(58px + env(safe-area-inset-bottom, 0px)); padding: 10px 16px; }
+    .tg-wrap { padding-bottom: 190px !important; } .row .what { flex-basis: 100%; } input.num { width: 64px; }
+  }
 </style>
 </head>
 <body>
-<main>
+<template id="page">
   <h1>My trading rules</h1>
   <p id="ver" class="mute">Loading…</p>
   <div class="note">The decision coach checks every setup of your allowed strategies against these rules and sizes it from your live
@@ -80,7 +86,9 @@
   <p>Same-direction trades in one group count as one bet for the group limit.</p>
   <div class="tw"><table id="groups"></table></div>
   <div class="card" id="opts"></div>
-</main>
+</template>
+<script src="tgshell.js"></script>
+<script>TG.shell({ active: "rules", title: "Rules" }).innerHTML = document.getElementById("page").innerHTML;</script>
 <div class="bar savebar"><span id="msg"></span><button class="save" id="save" disabled>Save rules</button></div>
 
 <script>
