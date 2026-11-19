@@ -13,7 +13,7 @@ import time
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 from urllib.request import urlopen
 
 from bots.tradegenome_sentinel import appmap
@@ -331,6 +331,63 @@ def with_home_button(page: bytes) -> bytes:
     return page[:at] + extra + page[at:] if at >= 0 else page + extra
 
 
+_BOARD = {"at": 0.0, "days": None, "data": None}
+_BOARD_LOCK = threading.Lock()
+ALERT_ACTIONS = ("add", "edit", "delete", "test")
+
+
+def alerts_board(days: int = 7) -> dict:
+    """The Alerts page across every market (alerts/board.py): Now, History, results, channels. Each market's coach answer
+    and key levels come from its viewer; cached 15 s (the page asks every 20 s)."""
+    from concurrent.futures import ThreadPoolExecutor
+    from bots.tradegenome_sentinel.alerts import board
+    with _BOARD_LOCK:
+        if _BOARD["data"] is not None and _BOARD["days"] == days and time.time() - _BOARD["at"] < 15:
+            return _BOARD["data"]
+    markets = list(alerts_store.MARKETS.items())
+
+    def get(path):
+        def one(item):
+            try:
+                return item[0], _get_json(item[1].port, path, 6)
+            except Exception as e:  # noqa: BLE001 - one market's viewer down never hides the others
+                return item[0], {"error": type(e).__name__}
+        return one
+    with ThreadPoolExecutor(max_workers=len(markets) * 2) as ex:
+        answers = dict(ex.map(get("/api/coach"), markets))
+        levels = {k: (v.get("levels") or []) for k, v in ex.map(get("/api/alerts/levels"), markets)}
+    data = {"watching": board.watching(answers, levels), "history": board.history(days), "days": days,
+            "categories": board.CATEGORIES, "default_off": list(board.DEFAULT_OFF), "results": board.results(),
+            "channels": board.channels(), "now_ms": int(time.time() * 1000)}
+    with _BOARD_LOCK:
+        _BOARD.update(at=time.time(), days=days, data=data)
+    return data
+
+
+def alerts_act(body: dict) -> tuple[int, dict]:
+    """An action from the Alerts page, done by that market's viewer (the only writer of its alerts): add / edit /
+    delete an alert, or send a test."""
+    from urllib.request import Request
+    m = alerts_store.MARKETS.get(str(body.get("market") or ""))
+    action = body.get("action")
+    if not m or action not in ALERT_ACTIONS:
+        return 400, {"error": "unknown market or action"}
+    data = json.dumps(body.get("body") or {}).encode("utf-8")
+    req = Request(appmap.local_url(m.port, f"/api/alerts/{action}"), data=data, headers={"Content-Type": "application/json"})
+    try:
+        with urlopen(req, timeout=10) as r:
+            out = json.loads(r.read().decode("utf-8"))
+    except Exception as e:  # noqa: BLE001
+        err = getattr(e, "read", None)
+        try:
+            return getattr(e, "code", 502), json.loads(err().decode("utf-8")) if err else {"error": type(e).__name__}
+        except Exception:  # noqa: BLE001
+            return 502, {"error": type(e).__name__}
+    with _BOARD_LOCK:
+        _BOARD["data"] = None  # the next read shows the change
+    return 200, {"ok": True, "error": out.get("error")}
+
+
 def coach_rules_view() -> dict:
     """Everything the rules page needs: the current rules and version, the instruments, the live strategies, the
     measured exit plans with their replay results, and the wallet balances (for the money each risk % means)."""
@@ -396,7 +453,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path
         try:
-            if path != "/api/coach/rules":
+            if path not in ("/api/coach/rules", "/api/alerts/act"):
                 return self.missing()
             n = int(self.headers.get("Content-Length") or 0)
             if not 0 < n <= 65536:
@@ -405,7 +462,8 @@ class Handler(BaseHTTPRequestHandler):
                 body = json.loads(self.rfile.read(n).decode("utf-8"))
             except ValueError:
                 return self.reply(400, b'{"error": "not JSON"}', TYPES[".json"])
-            code, out = coach_rules_save(body if isinstance(body, dict) else {})
+            body = body if isinstance(body, dict) else {}
+            code, out = alerts_act(body) if path == "/api/alerts/act" else coach_rules_save(body)
             return self.reply(code, json.dumps(out).encode("utf-8"), TYPES[".json"])
         except (BrokenPipeError, ConnectionError):
             return None
@@ -433,6 +491,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, with_app(with_home_button((STATIC / "rules.html").read_bytes())), TYPES[".html"])
             if path == "/api/coach/rules":
                 return self.reply(200, json.dumps(coach_rules_view(), default=str).encode("utf-8"), TYPES[".json"])
+            if path == "/alerts":  # every market's alerts: Now · History · Settings (owner 19 Nov)
+                return self.reply(200, with_app(with_home_button((STATIC / "alerts.html").read_bytes())), TYPES[".html"])
+            if path == "/alertsboard.js":
+                return self.reply(200, (STATIC / "alertsboard.js").read_bytes(), TYPES[".js"])
+            if path == "/api/alerts/board":
+                q = parse_qs(urlparse(self.path).query)
+                days = max(1, min(30, int((q.get("days") or ["7"])[0]) if (q.get("days") or ["7"])[0].isdigit() else 7))
+                return self.reply(200, json.dumps(alerts_board(days), default=str).encode("utf-8"), TYPES[".json"])
             if path == "/api/decisions":
                 return self.reply(200, json.dumps(decisions.review(), default=str).encode("utf-8"), TYPES[".json"])
             if path == "/api/ticks":

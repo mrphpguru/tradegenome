@@ -44,7 +44,7 @@ def run(js: str, pathname: str, port: str = ""):
               "global.window = {fetch: (u) => calls.push(['fetch', u])};\n"
               "global.document = {addEventListener: () => {}, querySelector: () => null, querySelectorAll: () => [],"
               " head: {appendChild: (l) => l.href && calls.push(['manifest', l.href])},"
-              " body: {appendChild: (n) => calls.push(['bar', n.innerHTML])},"
+              " body: {appendChild: (n) => calls.push(['bar', n.innerHTML]), classList: {add() {}}},"
               " createElement: () => ({setAttribute() {}, addEventListener() {}})};\n"
               "const AppLinks = new Function('fetch', require('fs').readFileSync(process.argv[1], 'utf8') + '; return AppLinks;')(null);\n"
               f"const out = (() => {{ {js} }})();\nprocess.stdout.write(JSON.stringify({{out, calls}}));")
@@ -92,9 +92,9 @@ def test_the_bottom_bar_in_the_app_only():
     j = appmap.load()["services"]["journal"]
     assert [b["label"] for b in appmap.load()["bar"]] == ["Home", "Markets", "Journal", "Alerts", "Rules"]
     assert 'href="https://h.example/s/" data-bar="home"' in bar and f'href="https://h.example{j["path"]}{j["open"]}" data-bar="journal"' in bar
-    assert 'data-bar="markets" class="on"' in bar and 'href="/s/gold/?mode=live&drawer=alerts" data-bar="alerts"' in bar
+    assert 'data-bar="markets" class="on"' in bar and 'href="https://h.example/s/alerts?market=xau" data-bar="alerts"' in bar
     rules = next(c[1] for c in run("return 1;", "/s/rules")["calls"] if c[0] == "bar")
-    assert 'data-bar="rules" class="on"' in rules and 'href="https://h.example/s/#alerts" data-bar="alerts"' in rules
+    assert 'data-bar="rules" class="on"' in rules and 'href="https://h.example/s/alerts" data-bar="alerts"' in rules
     assert not [c for c in run("return 1;", "/", "8766")["calls"] if c[0] == "bar"]  # on a port: no bar
 
 

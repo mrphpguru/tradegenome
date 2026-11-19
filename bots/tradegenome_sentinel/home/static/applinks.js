@@ -45,11 +45,12 @@ const AppLinks = (() => {
   // view (its sheet, its alerts drawer); elsewhere they go to those parts of the home page.
   const bar = () => {
     const onMarket = !!(own && own.market), onRules = /\/rules$/.test(here), onHome = own && own.id === APP_MAP.start && !onRules && !/\/(doc|x|decisions)\//.test(here);
-    const act = { home: onHome, markets: onMarket, rules: onRules, journal: false, alerts: false };
+    const onAlerts = /\/alerts$/.test(here);
+    const act = { home: onHome && !onAlerts, markets: onMarket, rules: onRules, journal: false, alerts: onAlerts };
     const href = {
       home: home("/"), markets: home("/#markets"), rules: home("/rules"),
       journal: journal ? `${origin}${journal.path}${journal.open || ""}` : home("/"),
-      alerts: onMarket ? `${own.path}?mode=live&drawer=alerts` : home("/#alerts"),
+      alerts: home("/alerts" + (onMarket ? `?market=${encodeURIComponent(own.id)}` : "")),  // every market's alerts, this one first
     };
     const nav = document.createElement("nav");
     nav.id = "appbar";
@@ -60,15 +61,15 @@ const AppLinks = (() => {
     css.textContent = "#appbar{position:fixed;left:0;right:0;bottom:0;z-index:35;display:flex;background:#0f1727;border-top:1px solid #1e2a40;" +
       "padding-bottom:env(safe-area-inset-bottom)}#appbar a{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 0 6px;" +
       "color:#8ea0b8;text-decoration:none;font:600 11px system-ui,sans-serif}#appbar a span{font-size:18px;line-height:1.1}#appbar a.on{color:#e6edf7}" +
-      "#appbar a.on small{color:#6d7cf0}body{padding-bottom:calc(58px + env(safe-area-inset-bottom))!important}#tghome{display:none!important}";
+      "#appbar a.on small{color:#6d7cf0}body{padding-bottom:calc(58px + env(safe-area-inset-bottom))!important}#tghome{display:none!important}" +
+      "body.appbar-on .savebar{bottom:calc(58px + env(safe-area-inset-bottom))!important}";
     document.head.appendChild(css);
     document.body.appendChild(nav);
+    document.body.classList.add("appbar-on");  // pages with their own fixed bottom bar (rules: Save) sit above it
     nav.addEventListener("click", (e) => {  // on a market page: its own market sheet, not a page load
       const a = e.target.closest("a[data-bar]");
       if (!a || !onMarket) return;
       if (a.dataset.bar === "markets" && typeof window.openMarkets === "function") { e.preventDefault(); window.openMarkets(); }
-      const drawer = a.dataset.bar === "alerts" && document.querySelector('[data-drawer="drawer-alerts"]');
-      if (drawer) { e.preventDefault(); drawer.click(); }
     });
   };
   const fixStatic = () => {  // icons and images written as "/…" (rendered doc pages, research pages): into this folder
