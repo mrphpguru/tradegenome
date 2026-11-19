@@ -17,7 +17,10 @@ REPO = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(REPO))
 os.chdir(REPO)
 
-VIEWERS = {"xau": 8766, "natgas": 8768, "xag": 8772, "cl": 8774, "btc": 8776, "eth": 8778}
+def viewer_port(market: str) -> int:
+    """Each market viewer's port: the alerts store, as the app map serves it (config/app_map.json)."""
+    from bots.tradegenome_sentinel import appmap
+    return next(s["port"] for s in appmap.services() if s["id"] == market)
 MODULES = {
     "alerts": ["alerts"],
     "decisions": ["decisions"],
@@ -29,7 +32,7 @@ LIVE_JOBS = {"alerts", "decisions", "account", "trail"}
 
 
 def viewer_argv(market: str) -> list[str]:
-    args = ["lq-0.5", "--port", str(VIEWERS[market])]
+    args = ["lq-0.5", "--port", str(viewer_port(market))]
     return args if market == "xau" else args + ["--instrument", market]
 
 
@@ -52,7 +55,7 @@ def main(name: str) -> None:
         from bots.tradegenome_sentinel.home import server
         server.main([])
     elif name == "library":
-        sys.argv = ["server.py", "--port", "8795"]
+        sys.argv = ["server.py"]  # its port: config/app_map.json
         runpy.run_path(str(REPO / "bots/tradegenome_sentinel/library/server.py"), run_name="__main__")
     else:
         raise SystemExit(f"unknown job {name!r}")

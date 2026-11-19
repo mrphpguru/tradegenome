@@ -25,7 +25,7 @@ function header() {
   const r = B.run;
   document.title = `${r.title} · ${B.entry.name}`;
   $("title").textContent = `${B.entry.name} · ${r.title}`;
-  $("crumbs").innerHTML = `<a href="/">Library</a> › ${esc(B.entry.name)} › version ${esc(B.version.id)} (rules ${esc(B.version.fingerprint || "")})`;
+  $("crumbs").innerHTML = `<a href="./">Library</a> › ${esc(B.entry.name)} › version ${esc(B.version.id)} (rules ${esc(B.version.fingerprint || "")})`;
   $("sibs").innerHTML = B.siblings.map(s => `<option value="${esc(s.path)}" ${s.id === r.id ? "selected" : ""}>${esc(s.title)}</option>`).join("");
   $("sibs").onchange = e => {
     const t = shown[cur];

@@ -25,8 +25,8 @@ fetch(`/api/compare?path=${encodeURIComponent(PATH)}`).then(r => r.json()).then(
 function head() {
   document.title = `${R.title} · chart review`;
   $("title").textContent = R.title;
-  $("crumbs").innerHTML = `<a href="/">Library</a> › EMA5 snap-back › chart review · rule ${esc(R.rule_version)}`;
-  $("owner").src = `/libfile?path=${encodeURIComponent(R.image)}`;
+  $("crumbs").innerHTML = `<a href="./">Library</a> › EMA5 snap-back › chart review · rule ${esc(R.rule_version)}`;
+  $("owner").src = `libfile?path=${encodeURIComponent(R.image)}`;
   const sealed = ["validation", "holdout"].includes(R.period);
   $("banners").innerHTML = sealed ? `<div class="banner sealed">Sealed ${esc(R.period)} period. This page defines what the rule means;
     it is not a test result.</div>` : "";

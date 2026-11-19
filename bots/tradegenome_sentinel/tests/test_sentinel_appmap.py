@@ -42,8 +42,10 @@ def run(js: str, pathname: str, port: str = ""):
               f"global.location = {{pathname: {json.dumps(pathname)}, protocol: 'https:', hostname: 'h.example', port: {json.dumps(port)},"
               " search: '', hash: '', href: 'https://h.example' + " + json.dumps(pathname) + ", replace: (u) => calls.push(['replace', u])};\n"
               "global.window = {fetch: (u) => calls.push(['fetch', u])};\n"
-              "global.document = {addEventListener: () => {}, querySelector: () => null, head: {appendChild: (l) => calls.push(['manifest', l.href])},"
-              " createElement: () => ({})};\n"
+              "global.document = {addEventListener: () => {}, querySelector: () => null, querySelectorAll: () => [],"
+              " head: {appendChild: (l) => l.href && calls.push(['manifest', l.href])},"
+              " body: {appendChild: (n) => calls.push(['bar', n.innerHTML])},"
+              " createElement: () => ({setAttribute() {}, addEventListener() {}})};\n"
               "const AppLinks = new Function('fetch', require('fs').readFileSync(process.argv[1], 'utf8') + '; return AppLinks;')(null);\n"
               f"const out = (() => {{ {js} }})();\nprocess.stdout.write(JSON.stringify({{out, calls}}));")
     src = appmap.js()
@@ -81,3 +83,25 @@ def test_pages_load_the_map_first_and_hard_code_no_port():
     from bots.tradegenome_sentinel.home import server as home
     page = home.with_app(b"<html><head><title>x</title></head><body></body></html>")
     assert page.index(b"const APP_MAP") < page.index(b"<title>")
+
+
+@need_node
+def test_the_bottom_bar_in_the_app_only():
+    r = run("return 1;", "/s/gold/")
+    bar = next(c[1] for c in r["calls"] if c[0] == "bar")
+    j = appmap.load()["services"]["journal"]
+    assert [b["label"] for b in appmap.load()["bar"]] == ["Home", "Markets", "Journal", "Alerts", "Rules"]
+    assert 'href="https://h.example/s/" data-bar="home"' in bar and f'href="https://h.example{j["path"]}{j["open"]}" data-bar="journal"' in bar
+    assert 'data-bar="markets" class="on"' in bar and 'href="/s/gold/?mode=live&drawer=alerts" data-bar="alerts"' in bar
+    rules = next(c[1] for c in run("return 1;", "/s/rules")["calls"] if c[0] == "bar")
+    assert 'data-bar="rules" class="on"' in rules and 'href="https://h.example/s/#alerts" data-bar="alerts"' in rules
+    assert not [c for c in run("return 1;", "/", "8766")["calls"] if c[0] == "bar"]  # on a port: no bar
+
+
+def test_the_library_and_the_jobs_take_their_ports_from_the_map():
+    from bots.tradegenome_sentinel.ops.linux import sentinel_job
+    assert sentinel_job.viewer_argv("cl")[:3] == ["lq-0.5", "--port", str(store.MARKETS["cl"].port)]
+    assert appmap.path_of(appmap.port_of("library")) == "/s/library/"
+    for f in (ROOT / "library" / "static").glob("*.*"):
+        text = f.read_text(encoding="utf-8")
+        assert not re.search(r'(href|src)="/[a-z]', text) and ":8760" not in text and ":8795" not in text, f.name

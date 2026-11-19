@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>Strategy library</title>
-<link rel="stylesheet" href="/style.css">
+<script src="applinks.js"></script>
+<link rel="stylesheet" href="style.css">
 <script>
 // Shows dates on the page as dd-mm-yyyy (owner 2026-11-05). Only the text on screen changes: stored dates, links and data stay yyyy-mm-dd.
 (function () {
@@ -35,7 +36,7 @@
 </script>
 </head>
 <body>
-<header><a id="homelink" title="TradeGenome home: every market, strategy, experiment and doc" style="color:inherit;font-weight:600;margin-right:12px;white-space:nowrap;text-decoration:none">&#8962; Home</a><script>document.getElementById("homelink").href = location.protocol + "//" + location.hostname + ":8760/";</script><h1>Strategy library</h1><span class="crumbs">Ideas, versions and backtest runs · research only, never an order</span></header>
+<header><a id="homelink" title="TradeGenome home: every market, strategy, experiment and doc" style="color:inherit;font-weight:600;margin-right:12px;white-space:nowrap;text-decoration:none">&#8962; Home</a><script>document.getElementById("homelink").href = AppLinks.home();</script><h1>Strategy library</h1><span class="crumbs">Ideas, versions and backtest runs · research only, never an order</span></header>
 <main>
  <div id="msgs"></div>
  <div id="list">Loading…</div>
@@ -60,13 +61,13 @@ fetch("/api/library").then(r => r.json()).then(d => {
      <h3 style="margin:10px 0 4px;font-size:14px">Version ${esc(v.id)} <span class="meta">${esc(v.name || "")} · ${esc(v.changes || "")} · rules ${esc(v.fingerprint || "")}</span></h3>
      <table><thead><tr><th>Run</th><th>Period</th><th>Trades</th><th>Win %</th><th>Break-even %</th><th>Avg net pts</th><th>Total</th><th>Profit factor</th><th>Worst drawdown</th></tr></thead><tbody>
      ${v.runs.map(r => `<tr onclick="location.href='/run?path=${encodeURIComponent(r.path)}'">
-       <td>${r.primary ? "★ " : ""}<a href="/run?path=${encodeURIComponent(r.path)}">${esc(r.title)}</a></td><td>${period(r.period)}</td>
+       <td>${r.primary ? "★ " : ""}<a href="run?path=${encodeURIComponent(r.path)}">${esc(r.title)}</a></td><td>${period(r.period)}</td>
        <td>${r.measures.trades ?? "—"}</td><td>${pct(r.measures.win_pct)}</td><td>${pct(r.measures.breakeven_win_pct)}</td>
        <td>${r.measures.avg_net_pts ?? "—"}</td><td>${money(r.measures.total_net_usd)}</td><td>${r.measures.profit_factor ?? "—"}</td>
        <td>${money(r.measures.max_drawdown_usd == null ? null : -r.measures.max_drawdown_usd)}</td></tr>`).join("")}
      </tbody></table>`).join("")}
     ${(e.chart_reviews || []).length ? `<h3 style="margin:10px 0 4px;font-size:14px">Chart reviews: owner's chart vs the rule</h3>
-     <ul>${e.chart_reviews.map(c => `<li><a href="/compare?path=${encodeURIComponent(c.path)}">${esc(c.title || c.id)}</a></li>`).join("")}</ul>` : ""}
+     <ul>${e.chart_reviews.map(c => `<li><a href="compare?path=${encodeURIComponent(c.path)}">${esc(c.title || c.id)}</a></li>`).join("")}</ul>` : ""}
    </div>`).join("") || "The library is empty.";
 });
 </script>

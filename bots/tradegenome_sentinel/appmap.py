@@ -36,10 +36,10 @@ def load() -> dict:
 def services() -> list[dict]:
     from bots.tradegenome_sentinel.alerts import store
     cfg = load()
-    out = [{"id": k, "port": v["port"], "path": v["path"], "title": v["title"]} for k, v in cfg["services"].items()]
+    out = [{"id": k, "port": v["port"], "path": v["path"], "title": v["title"], "open": v.get("open", "")} for k, v in cfg["services"].items()]
     for key, m in store.MARKETS.items():
         slug = cfg["slugs"].get(key, key)
-        out.append({"id": key, "port": m.port, "path": cfg["markets_path"].format(slug=slug), "title": m.label})
+        out.append({"id": key, "port": m.port, "path": cfg["markets_path"].format(slug=slug), "title": m.label, "open": "", "market": True})
     return out
 
 
@@ -92,8 +92,8 @@ def from_local(url: str | None, base: str | None = None) -> str | None:
 
 
 def js() -> str:
-    m = {"services": [{"id": s["id"], "port": s["port"], "path": s["path"]} for s in services()], "start": load()["app"]["start"],
-         "local_host": load()["local_host"]}
+    m = {"services": [{"id": s["id"], "port": s["port"], "path": s["path"], "open": s["open"], "market": s.get("market", False)} for s in services()],
+         "start": load()["app"]["start"], "local_host": load()["local_host"], "bar": load().get("bar") or []}
     return f"const APP_MAP = {json.dumps(m)};\n" + JS.read_text(encoding="utf-8")
 
 
@@ -120,6 +120,8 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     if sys.argv[1:2] == ["serve"]:
         print("\n".join(serve_commands()))
+    elif sys.argv[1:2] == ["ports"]:  # every local port the app serves except the journal (install.sh)
+        print(" ".join(str(s["port"]) for s in services() if s["path"] != "/"))
     elif sys.argv[1:2] == ["serve-off"]:  # every app path except the journal at the root
         print("\n".join(f"tailscale serve --https=443 --set-path {s['path'].rstrip('/')} off" for s in services() if s["path"] != "/"))
     else:

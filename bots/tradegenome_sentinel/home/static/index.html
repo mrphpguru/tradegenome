@@ -357,7 +357,7 @@ function renderTools(d) {
     [at(p, "/?mode=live&drawer=journal"), "list", "Trades", "Your orders, fills and journal"],
     [at(p, "/?mode=live&drawer=alerts"), "bell", "Alerts and settings", "Set price alerts, change what fires"],
     [at(p, "/strategies"), "chart", "All strategies", "Backtest, paper and real side by side"],
-    [at(d.library_port || 8795, "/"), "lib", "Strategy library", "Ideas, versions, runs, your reviews"],
+    [at(AppLinks.service("library").port, "/"), "lib", "Strategy library", "Ideas, versions, runs, your reviews"],
     ["/decisions", "list", "Your decisions", "Trades you took or left, week, month, quarter"],
     ["/rules", "bell", "My trading rules", "Wallet and risk, limits, brakes, exit plans (the coach)"],
   ];

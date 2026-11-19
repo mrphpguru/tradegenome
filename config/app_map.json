@@ -13,10 +13,59 @@
  "public_url_about": "null = the environment variable SENTINEL_PUBLIC_URL, else this machine's Tailscale https name (detected).",
  "local_host": "127.0.0.1",
  "services": {
-  "journal": {"port": 80, "path": "/", "title": "TradeGenome journal (Laravel)"},
-  "sentinel": {"port": 8760, "path": "/s/", "title": "Sentinel home"}
+  "journal": {
+   "port": 80,
+   "path": "/",
+   "title": "TradeGenome journal (Laravel)",
+   "open": "admin/executions"
+  },
+  "sentinel": {
+   "port": 8760,
+   "path": "/s/",
+   "title": "Sentinel home"
+  },
+  "library": {
+   "port": 8795,
+   "path": "/s/library/",
+   "title": "Strategy library"
+  }
  },
  "markets_path": "/s/{slug}/",
  "markets_about": "Every Sentinel market viewer: its port comes from the alerts store (bots/tradegenome_sentinel/alerts/store.py MARKETS), its app path from this slug.",
- "slugs": {"xau": "gold", "xag": "silver", "natgas": "natgas", "cl": "crude", "btc": "btc", "eth": "eth"}
+ "slugs": {
+  "xau": "gold",
+  "xag": "silver",
+  "natgas": "natgas",
+  "cl": "crude",
+  "btc": "btc",
+  "eth": "eth"
+ },
+ "bar": [
+  {
+   "id": "home",
+   "label": "Home",
+   "icon": "⌂"
+  },
+  {
+   "id": "markets",
+   "label": "Markets",
+   "icon": "📈"
+  },
+  {
+   "id": "journal",
+   "label": "Journal",
+   "icon": "📒"
+  },
+  {
+   "id": "alerts",
+   "label": "Alerts",
+   "icon": "🔔"
+  },
+  {
+   "id": "rules",
+   "label": "Rules",
+   "icon": "🧭"
+  }
+ ],
+ "bar_about": "The app's bottom bar (owner 19 Nov 2026): on every Sentinel page inside the app. Journal opens the journal service at its `open` path."
 }

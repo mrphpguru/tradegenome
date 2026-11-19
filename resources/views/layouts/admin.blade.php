@@ -43,6 +43,16 @@
 
                         <!-- Right Menu -->
                         <div class="flex items-center gap-4">
+                            @php($sentinel = config('app_map.services.sentinel'))
+                            @if ($sentinel)
+                                {{-- back to Sentinel in the one app (config/app_map.json); on a plain http address, its own port --}}
+                                <a id="tg-sentinel" href="{{ $sentinel['path'] }}" data-port="{{ $sentinel['port'] }}"
+                                   class="px-3 py-2 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100 transition">◉ Sentinel</a>
+                                <script>
+                                    (() => { const a = document.getElementById('tg-sentinel');
+                                      if (location.protocol === 'http:') a.href = `http://${location.hostname}:${a.dataset.port}/`; })();
+                                </script>
+                            @endif
                             <!-- Notifications (Future) -->
                             <!-- <button class="p-2 text-gray-600 hover:bg-gray-100 rounded-lg">
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

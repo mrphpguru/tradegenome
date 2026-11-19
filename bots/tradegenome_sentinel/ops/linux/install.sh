@@ -14,7 +14,7 @@ app_paths() { (cd "$REPO" && bots/.venv/bin/python -m bots.tradegenome_sentinel.
 # SBR and its forward trackers were removed (owner, 18 Nov 2026; doc 74)
 RECORD=(viewer-xau viewer-natgas viewer-xag viewer-cl viewer-btc viewer-eth home library news)
 LIVE=(alerts decisions account trail)
-PORTS=(8760 8766 8768 8772 8774 8776 8778 8795)
+read -r -a PORTS <<< "$(cd "$(dirname "$0")/../../../.." && bots/.venv/bin/python -m bots.tradegenome_sentinel.appmap ports)"  # config/app_map.json
 
 cp "$HERE"/systemd/* /etc/systemd/system/
 systemctl daemon-reload

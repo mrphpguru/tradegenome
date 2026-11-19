@@ -39,6 +39,49 @@ const AppLinks = (() => {
     const l = document.createElement("link"); l.rel = "manifest"; l.href = start.path + "manifest.webmanifest";
     document.head.appendChild(l);
   }
-  return { inApp, base, at, rehost, service: (id) => svc.find((s) => s.id === id), home: (rest = "/") => at(start.port, rest) };
+  const home = (rest = "/") => at(start.port, rest);
+  const journal = svc.find((s) => s.id === "journal");
+  // The bottom bar (owner 19 Nov): inside the app only, on every Sentinel page. Markets / Alerts act on the market in
+  // view (its sheet, its alerts drawer); elsewhere they go to those parts of the home page.
+  const bar = () => {
+    const onMarket = !!(own && own.market), onRules = /\/rules$/.test(here), onHome = own && own.id === APP_MAP.start && !onRules && !/\/(doc|x|decisions)\//.test(here);
+    const act = { home: onHome, markets: onMarket, rules: onRules, journal: false, alerts: false };
+    const href = {
+      home: home("/"), markets: home("/#markets"), rules: home("/rules"),
+      journal: journal ? `${origin}${journal.path}${journal.open || ""}` : home("/"),
+      alerts: onMarket ? `${own.path}?mode=live&drawer=alerts` : home("/#alerts"),
+    };
+    const nav = document.createElement("nav");
+    nav.id = "appbar";
+    nav.setAttribute("aria-label", "TradeGenome");
+    nav.innerHTML = (APP_MAP.bar || []).map((b) => `<a href="${href[b.id] || "#"}" data-bar="${b.id}"${act[b.id] ? ' class="on" aria-current="page"' : ""}>` +
+      `<span>${b.icon}</span><small>${b.label}</small></a>`).join("");
+    const css = document.createElement("style");
+    css.textContent = "#appbar{position:fixed;left:0;right:0;bottom:0;z-index:35;display:flex;background:#0f1727;border-top:1px solid #1e2a40;" +
+      "padding-bottom:env(safe-area-inset-bottom)}#appbar a{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 0 6px;" +
+      "color:#8ea0b8;text-decoration:none;font:600 11px system-ui,sans-serif}#appbar a span{font-size:18px;line-height:1.1}#appbar a.on{color:#e6edf7}" +
+      "#appbar a.on small{color:#6d7cf0}body{padding-bottom:calc(58px + env(safe-area-inset-bottom))!important}#tghome{display:none!important}";
+    document.head.appendChild(css);
+    document.body.appendChild(nav);
+    nav.addEventListener("click", (e) => {  // on a market page: its own market sheet, not a page load
+      const a = e.target.closest("a[data-bar]");
+      if (!a || !onMarket) return;
+      if (a.dataset.bar === "markets" && typeof window.openMarkets === "function") { e.preventDefault(); window.openMarkets(); }
+      const drawer = a.dataset.bar === "alerts" && document.querySelector('[data-drawer="drawer-alerts"]');
+      if (drawer) { e.preventDefault(); drawer.click(); }
+    });
+  };
+  const fixStatic = () => {  // icons and images written as "/…" (rendered doc pages, research pages): into this folder
+    if (!base) return;
+    document.querySelectorAll("img[src^='/']:not([src^='//']), link[rel~='icon'][href^='/']:not([href^='//'])").forEach((el) => {
+      const k = el.tagName === "IMG" ? "src" : "href";
+      el.setAttribute(k, base + el.getAttribute(k));
+    });
+  };
+  if (inApp) {
+    const ready = () => { bar(); fixStatic(); };
+    if (document.body) ready(); else document.addEventListener("DOMContentLoaded", ready);
+  }
+  return { inApp, base, at, rehost, service: (id) => svc.find((s) => s.id === id), home };
 })();
 if (typeof module !== "undefined") module.exports = AppLinks;

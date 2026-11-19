@@ -97,6 +97,9 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         try:
+            if u.path == "/applinks.js":  # the app map (config/app_map.json): the library at /s/library/ in the one app
+                from bots.tradegenome_sentinel import appmap
+                return self.send(200, appmap.js().encode("utf-8"), "text/javascript; charset=utf-8")
             if u.path == "/api/library":
                 errs, warns = store.check()
                 return self.send(200, {"entries": store.summary(), "errors": errs, "warnings": warns})
@@ -135,10 +138,12 @@ class Handler(BaseHTTPRequestHandler):
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--port", type=int, default=8795)
+    ap.add_argument("--port", type=int, default=None)  # None: the library's port in config/app_map.json
     a = ap.parse_args(argv)
-    srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
-    print(f"Strategy library: http://127.0.0.1:{a.port}/  ({store.ROOT})", flush=True)
+    from bots.tradegenome_sentinel import appmap
+    port = a.port or appmap.port_of("library")
+    srv = ThreadingHTTPServer((appmap.load()["local_host"], port), Handler)
+    print(f"Strategy library: {appmap.local_url(port)}  ({store.ROOT})", flush=True)
     srv.serve_forever()
 
 

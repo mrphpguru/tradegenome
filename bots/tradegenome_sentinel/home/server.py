@@ -24,12 +24,12 @@ from bots.tradegenome_sentinel.home import catalog, mdview
 STATIC = Path(__file__).parent / "static"
 STORAGE = catalog.REPO / "storage" / "bot-sentinel"
 PORT = appmap.port_of("sentinel")  # config/app_map.json
-LIBRARY_PORT = 8795
+LIBRARY_PORT = appmap.port_of("library")  # config/app_map.json
 NAMES = {"xau": "Gold", "natgas": "Natural gas", "xag": "Silver", "cl": "Crude oil", "btc": "Bitcoin", "eth": "Ether"}
 TYPES = {".html": "text/html; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
          ".svg": "image/svg+xml", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
          ".json": "application/json; charset=utf-8", ".webp": "image/webp"}
-HOME_BUTTON = (b'<a href="/" title="TradeGenome home" style="position:fixed;left:12px;bottom:12px;z-index:99999;display:flex;'
+HOME_BUTTON = (b'<a id="tghome" href="/" title="TradeGenome home" style="position:fixed;left:12px;bottom:12px;z-index:99999;display:flex;'
                b'align-items:center;gap:6px;padding:9px 13px;border-radius:999px;background:#2a3a5e;color:#fff;font:600 13px '
                b'Segoe UI,system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.5)">&#8962; Home</a>')
 SPARK_MINUTES = 180
