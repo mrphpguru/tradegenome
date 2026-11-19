@@ -50,8 +50,7 @@ const TH = {
     else if ((m = /^rgba?\(([^)]+)\)$/i.exec(col))) { const v = m[1].split(",").map(Number); rgb = v.slice(0, 3); a = v.length > 3 ? v[3] : null; }
     else return col;
     const [r, g, b] = rgb.map((v) => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
-    const sat = mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1));
-    if (sat > 0.3) return col;
+    if (mx - mn > 0.2) return col;  // a real hue (green, red, violet, amber) reads on both; only near-greys flip
     const k = 1 - l, out = rgb.map((v) => Math.round(Math.min(255, Math.max(0, (v / 255 - l + k) * 255))));
     return a == null ? `#${out.map((v) => v.toString(16).padStart(2, "0")).join("")}` : `rgba(${out.join(",")},${a})`;
   },
@@ -4182,7 +4181,7 @@ function drawSessions() {
         bg.beginPath(); bg.moveTo(Math.round(x) + 0.5, 0); bg.lineTo(Math.round(x) + 0.5, paneH); bg.stroke();
       }
     }
-    bg.setLineDash([]); bg.strokeStyle = "rgba(201,214,232,0.38)"; bg.fillStyle = "rgba(201,214,232,0.7)"; bg.font = "10px Inter, Segoe UI, sans-serif";
+    bg.setLineDash([]); bg.strokeStyle = TH.c("rgba(201,214,232,0.38)"); bg.fillStyle = TH.c("rgba(201,214,232,0.7)"); bg.font = "10px Inter, Segoe UI, sans-serif";
     for (let d = Sessions.analysisDay(from); ; d = Sessions.shiftDate(d, 1)) {
       const t = Sessions.analysisDayStart(d); if (t > clock) break;
       const x = X(t); if (x === null || x < 0 || x > paneW) continue;

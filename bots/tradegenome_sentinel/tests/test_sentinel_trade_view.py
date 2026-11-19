@@ -184,3 +184,19 @@ def test_position_size_rounds_down_to_the_lot_and_checks_coindcx_minimums():
     small = _j.loads(_s.run(["node", "-e", script, str(js)], input=_j.dumps([{**cases[1], "risk": 0.01}]), capture_output=True, text=True,
                             check=True).stdout)[0]
     assert small["qty"] == 0 and not small["ok"] and small["warn"][0].startswith("below CoinDCX's minimum: the smallest order is 0.002")
+
+
+@need_node
+def test_the_chart_page_follows_the_light_theme():
+    """Doc 83: TH.c gives a near-grey drawn on the chart its light twin; real colours and the dark theme are unchanged."""
+    src = APP_JS.read_text(encoding="utf-8")
+    th = src[src.index("const TH = {"):src.index("const chart = LightweightCharts")]
+    script = ("global.document = {documentElement: {dataset: {theme: 'light'}}};\n"
+              f"const TH = new Function({json.dumps(th)} + '; return TH;')();\n"
+              "const out = [TH.c('#c9d6e8'), TH.c('#22c55e'), TH.c('rgba(230,237,247,0.92)'), TH.chart().layout.textColor];\n"
+              "document.documentElement.dataset.theme = 'dark'; out.push(TH.c('#c9d6e8'), TH.chart().layout.textColor);\n"
+              "process.stdout.write(JSON.stringify(out));")
+    out = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+    assert out == ["#172436", "#22c55e", "rgba(8,15,25,0.92)", "#505663", "#c9d6e8", "#a1a9b8"]
+    html = INDEX.read_text(encoding="utf-8")
+    assert '[data-theme="light"]' in html and "TG.rail(" in html and 'localStorage.getItem("tg.theme")' in html

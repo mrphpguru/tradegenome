@@ -12,7 +12,7 @@
 <style>
   :root {
     /* the app palette (doc 83, dark); the chart page keeps its own layout */
-    --bg: #0c0f15; --panel: #11151d; --panel2: #171c26; --line: #1d2330; --text: #e7eaf0; --muted: #8b94a5;
+    --bg: #0c0f15; --panel: #11151d; --panel2: #171c26; --line: #1d2330; --text: #e7eaf0; --muted: #8b94a5; --accent: #8b9cff; color-scheme: dark;
     --green: #22c55e; --red: #ef4444; --amber: #f5b301; --blue: #6d7cf0; --teal: #2dd4bf; --orange: #fb923c;
     --purple: #c084fc;
     /* every other colour of this page, named (doc 83): the dark value here, its light value below */
@@ -89,7 +89,7 @@
     --c71: #2a3a58;
   }
   [data-theme="light"] {
-    --bg: #f6f6f3; --panel: #ffffff; --panel2: #f1f1ec; --line: #e3e2dc; --text: #15171c; --muted: #5f6673; --green: #13915e; --red: #d23f3f; --amber: #b5791a; --blue: #4f5fe8; --teal: #0f8f80; --orange: #c2620f; --purple: #7c4fd6;
+    --accent: #4f5fe8; --bg: #f6f6f3; --panel: #ffffff; --panel2: #f1f1ec; --line: #e3e2dc; --text: #15171c; --muted: #5f6673; --green: #13915e; --red: #d23f3f; --amber: #b5791a; --blue: #4f5fe8; --teal: #0f8f80; --orange: #c2620f; --purple: #7c4fd6;
     color-scheme: light;
     --c1: rgba(0,0,0,0.17);
     --c2: rgba(0,0,0,0.14);
@@ -770,6 +770,7 @@
     .pickbar button { padding: 5px 8px; font-size: 12px; }
     .pickbar #pick, .pickbar #pickmsg { order: 1; flex-basis: 100%; font-size: 11px; }
   }
+  [data-theme="light"] header img.brand { filter: invert(1) hue-rotate(180deg) saturate(1.4); }
 </style>
 <script>
 // Shows dates on the page as dd-mm-yyyy (owner 2026-11-05). Only the text on screen changes: stored dates, links and data stay yyyy-mm-dd.

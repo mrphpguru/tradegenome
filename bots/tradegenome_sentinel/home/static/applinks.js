@@ -70,7 +70,9 @@ const AppLinks = (() => {
       "padding:6px 0 calc(8px + env(safe-area-inset-bottom))}#appbar a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;" +
       "color:#6b7486;text-decoration:none;font:500 10.5px Geist,'Segoe UI',system-ui,sans-serif}#appbar svg{width:20px;height:20px}" +
       "#appbar a.on{color:#e7eaf0}#appbar a.on svg{color:#8b9cff}body{padding-bottom:calc(60px + env(safe-area-inset-bottom))!important}#tghome{display:none!important}" +
-      "body.appbar-on .savebar{bottom:calc(60px + env(safe-area-inset-bottom))!important}";
+      "body.appbar-on .savebar{bottom:calc(60px + env(safe-area-inset-bottom))!important}" +
+      "[data-theme=light] #appbar{background:#f6f6f3;border-top-color:#e3e2dc}[data-theme=light] #appbar a{color:#858a95}" +
+      "[data-theme=light] #appbar a.on{color:#15171c}[data-theme=light] #appbar a.on svg{color:#4f5fe8}";
     document.head.appendChild(css);
     document.body.appendChild(nav);
     document.body.classList.add("appbar-on");  // pages with their own fixed bottom bar (rules: Save) sit above it
