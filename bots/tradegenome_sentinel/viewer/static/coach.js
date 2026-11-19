@@ -104,7 +104,7 @@ const COACH = {
     return `<div class="cothers">${rows.map((m) => m.cards.map((c) =>
       `<a class="cother ${e(c.state)}" href="${e(host)}:${e(m.port)}/?mode=live&view=trading" title="${e(c.title)}: ${e(c.reason)}">` +
       `<b>${COACH.STATE[c.state] || ""} ${e(m.label)}</b> ${e(c.name)} ${c.side === "long" ? "▲" : "▼"} ${COACH.STAGE[c.stage] || e(c.stage)}` +
-      `${c.state === "STAND_ASIDE" ? " · stand aside" : ""} <span>›</span></a>`).join("")).join("")}</div>`;
+      `${c.state === "STAND_ASIDE" ? ` · stand aside<small class="cwhy">${e(c.reason)}</small>` : ""} <span>›</span></a>`).join("")).join("")}</div>`;
   },
 
   // in a trade the position card shows the open setup's plan steps
