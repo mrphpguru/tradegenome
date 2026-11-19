@@ -33,7 +33,7 @@ const Story = (() => {
     st = { id, story, back: S.view === "story" ? (st && st.back) || "trading" : S.view, layers: new Set(LAYERS.map(([k]) => k)), sel: null, timer: null };
     S.view = "story";
     document.body.classList.add("story");
-    if (typeof fitMark === "function") fitMark();  // the price axis keeps the story's levels on screen
+    if (typeof fitMark === "function") fitMark();  // the price axis keeps the story's entry on screen
     if (S.tf !== story.tf && typeof selectTfFromPanel === "function") selectTfFromPanel(story.tf);
     render(); frame(); panel();
     clearInterval(st.timer);
@@ -145,7 +145,7 @@ const Story = (() => {
       const last = [...s.path].reverse().find((p) => seen(p.from_ms));
       if (last) add(last.price, C.sl, now ? "SL now" : "SL", 2);
     }
-    if (st.layers.has("setup")) { const ln = s.lines.find((l) => l.kind === "trend"); if (ln && seen(ln.points[0][0])) add(ln.points[0][1], C.line, "Line", 2); }
+    if (st.layers.has("setup") && s.strategy === "trend200") { const ln = s.lines.find((l) => l.kind === "trend"); if (ln && seen(ln.points[0][0])) add(ln.points[0][1], C.line, "Line", 2); }
   }
 
   function draw(ctx, X, paneW, paneH) {
@@ -196,7 +196,8 @@ const Story = (() => {
         ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
         if (lvl) { label(ln.label, x2 + 4, y1 + 13, lc, true); tip(Math.min(x1, x2), y1 - 5, Math.abs(x2 - x1) + 4, 10, ln.tip); continue; }
         // its name on the open side (under a sell's support line, over a buy's resistance), where no candle is yet
-        label(ln.label, x1, s.side === "short" ? Math.max(y1, y2) + 6 : Math.min(y1, y2) - 6, C.line, s.side !== "short");
+        const lx = s.strategy === "trend200" ? x1 : (x1 + x2) / 2 - 40;  // a trendline names itself at point 1; a structure level in its middle
+        label(ln.label, lx, s.side === "short" ? Math.max(y1, y2) + 6 : Math.min(y1, y2) - 6, C.line, s.side !== "short");
         tip(Math.min(x1, x2), Math.min(y1, y2) - 4, Math.abs(x2 - x1), Math.abs(y2 - y1) + 8, ln.tip);
       }
       for (const t of s.touches) {  // ●1 ●2: the swings that made the line; "wick": through it without a close beyond
@@ -230,8 +231,9 @@ const Story = (() => {
         const yh = Y(bar.h), yl = Y(bar.l), cc = c.kind === "return" ? "#a78bfa" : c.kind === "confirm" ? "#38bdf8" : C.brk;
         if (yh === null || yl === null) continue;
         const w = Math.max(x2 - x1, 8), xx = x2 - x1 < 8 ? x1 - 4 : x1;
-        ctx.globalAlpha = 0.14; ctx.fillStyle = cc; ctx.fillRect(xx - 2, yh - 4, w + 4, yl - yh + 8); ctx.globalAlpha = 1;
-        ctx.strokeStyle = cc; ctx.lineWidth = 2; ctx.setLineDash([]); ctx.strokeRect(xx - 2, yh - 4, w + 4, yl - yh + 8);
+        const wide = c.tf_ms > TFS.find(([n]) => n === S.tf)[1] * 1000;  // e.g. a 15M candle on the 3M chart: it spans several candles
+        if (!wide) { ctx.globalAlpha = 0.14; ctx.fillStyle = cc; ctx.fillRect(xx - 2, yh - 4, w + 4, yl - yh + 8); ctx.globalAlpha = 1; }
+        ctx.strokeStyle = cc; ctx.lineWidth = wide ? 1.5 : 2; ctx.setLineDash(wide ? [5, 3] : []); ctx.strokeRect(xx - 2, yh - 4, w + 4, yl - yh + 8); ctx.setLineDash([]);
         if (c.kind === "break") label(c.label, xx - 4, (yh + yl) / 2 + 13, cc, true, true);  // left of the candle: the line's open side is clear there
         else label(c.label, xx - 2, s.side === "short" ? yl + 4 : yh - 4, cc, s.side !== "short");
         tip(xx - 2, yh - 4, w + 4, yl - yh + 8, c.tip);
@@ -287,6 +289,18 @@ const Story = (() => {
         ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2 === null ? paneW : x2, y); ctx.stroke(); ctx.setLineDash([]);
         label(l.label, Math.max(x1, (x2 || paneW) - 80), y, C.r, false);
         tip(x1, y - 4, Math.max((x2 || paneW) - x1, 12), 8, l.tip);
+      }
+    }
+    if (st.layers.has("trade") || st.layers.has("r")) {  // a level beyond the candles: a chip at the edge says where it is
+      const now = [...s.path].reverse().find((p) => seen(p.from_ms));
+      const far = [...s.levels.filter((l) => seen(l.from_ms) && ((st.layers.has("r") && (l.kind === "target" || /^r\d$/.test(l.kind))) || (st.layers.has("trade") && l.kind === "sl" && !s.path.length))),
+        ...(now && st.layers.has("trade") ? [{ kind: "sl", price: now.price, label: now.label }] : [])];
+      let up = 0, down = 0;
+      for (const l of far) {
+        const y = Y(l.price);
+        if (y === null || (y >= 0 && y <= paneH)) continue;
+        const above = y < 0, c = l.kind === "sl" ? C.sl : C.r, text = `${l.label.split(" · ")[0]} ${above ? "↑ above" : "↓ below"} the chart`;
+        label(text, paneW - 8, above ? 14 + 18 * up++ : paneH - 30 - 18 * down++, c, false, true);
       }
     }
     const sel = st.sel != null ? s.steps[st.sel] : null;  // the step picked in the list: a band on its candle
@@ -347,9 +361,9 @@ const Story = (() => {
   function prices() {
     if (!on()) return [];
     const s = st.story, out = [];
-    for (const l of s.levels) if (["entry", "sl", "target", "exit"].includes(l.kind) && seen(l.from_ms)) out.push(+l.price);
-    const now = [...s.path].reverse().find((p) => seen(p.from_ms));
-    if (now) out.push(+now.price);
+    // only the entry: the candles decide the price range (owner 19 Nov: big candles), an SL or target off the chart
+    // gets an edge chip instead of squeezing them
+    for (const l of s.levels) if (l.kind === "entry" && seen(l.from_ms)) out.push(+l.price);
     return out;
   }
 
