@@ -39,6 +39,11 @@
   .hrow { display: grid; grid-template-columns: 42px 20px 1fr auto; gap: 6px; align-items: start; padding: 7px 4px; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; }
   .hrow .t { color: var(--ink3); font-size: 12px; padding-top: 1px; } .hrow small { display: block; color: var(--ink2); font-size: 12px; }
   .hrow small.note { color: var(--warn); } .hrow small.after { color: #93b4ff; } .hrow .o { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+  .set { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); cursor: pointer; }
+  .grp + .set, h3 + .set { border-top: 0; }
+  .set > span:first-child, label.set > span { flex: 1; } .set small { display: block; color: var(--ink2); font-size: 12px; }
+  label.set input[type=checkbox] { width: 20px; height: 20px; order: 2; } .set .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  input.num { width: 92px; text-align: right; } .amb { color: var(--warn) !important; }
   .chip { border-radius: 999px; padding: 1px 8px; font-size: 11.5px; font-weight: 700; background: var(--s2); color: var(--ink2); white-space: nowrap; }
   .chip.won { color: var(--good); } .chip.lost { color: var(--bad); } .chip.open { color: #7dd3fc; } .chip.dec { color: var(--ink); background: #1d2b4a; }
   .sheet { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; justify-content: center; z-index: 50; }
@@ -96,8 +101,68 @@ function render() {
   $("t-now").innerHTML = ABoard.now(d, S.market);
   $("hist").innerHTML = ABoard.history(d.history, S.on, S.market, link);
   $("results").innerHTML = ABoard.results(d.results, S.market);
-  $("t-settings").innerHTML = ABoard.settings(d.channels, S.market, link);
+  const typing = document.activeElement && $("t-settings").contains(document.activeElement) && document.activeElement.tagName === "INPUT"
+    && document.activeElement.type !== "checkbox";
+  if (!typing) $("t-settings").innerHTML = ABoard.forms(d.forms, S.market, deviceHtml(), link);  // never under the trader's typing
 }
+
+// ---- this device's pop-ups (push/webpush.py): the browser's own notifications, switched on per device ----
+S.dev = { state: "checking" };
+const b64 = (s) => { const p = "=".repeat((4 - (s.length % 4)) % 4), r = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from([...r].map((c) => c.charCodeAt(0))); };
+const devLabel = () => { const u = navigator.userAgent; return /Android/.test(u) ? "Android phone" : /Windows/.test(u) ? "Windows PC" : /Mac/.test(u) ? "Mac" : /Linux/.test(u) ? "Linux PC" : "device"; };
+async function devCheck() {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) { S.dev = { state: "unsupported" }; return; }
+  if (typeof AppLinks === "undefined" || !AppLinks.inApp) { S.dev = { state: "notapp" }; return; }
+  try {
+    const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+    S.dev = { state: Notification.permission === "denied" ? "blocked" : sub ? "on" : "off", sub };
+  } catch { S.dev = { state: "unsupported" }; }
+}
+function deviceHtml() {
+  const st = S.dev.state, e = ABoard.esc;
+  const words = { checking: "checking…", unsupported: "This browser cannot show pop-ups from a web app.", notapp: "Open the TradeGenome app to switch pop-ups on here.",
+    blocked: "Notifications are blocked for this app in the browser or phone settings: allow them there, then come back.",
+    off: "Off on this device.", on: "On: alerts pop up on this device." };
+  const btns = st === "on" ? '<button type="button" data-dev="test">Send a test pop-up</button><button type="button" data-dev="off">Switch off</button>'
+    : st === "off" ? '<button type="button" data-dev="on">Switch on</button>' : "";
+  return `<div class="set"><span>Pop-ups on this device <small>${e(words[st] || st)}</small></span><span class="acts">${btns}</span></div>` +
+    (S.data && !S.data.push_key ? '<div class="none">Pop-ups are not set up on the server yet.</div>' : "");
+}
+async function devDo(what) {
+  $("msg").textContent = "…";
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    if (what === "on") {
+      if ((await Notification.requestPermission()) !== "granted") { await devCheck(); $("msg").textContent = "Notifications were not allowed."; render(); return; }
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(S.data.push_key) });
+      const r = await (await fetch("/api/push/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ subscription: sub.toJSON(), label: devLabel() }) })).json();
+      $("msg").textContent = r.error ? `Not done: ${r.error}` : `Pop-ups on for this ${r.label}.`;
+    } else if (what === "off") {
+      const sub = await reg.pushManager.getSubscription();
+      if (sub) { await fetch("/api/push/unsubscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) }); await sub.unsubscribe(); }
+      $("msg").textContent = "Pop-ups off on this device.";
+    } else {
+      const sub = await reg.pushManager.getSubscription();
+      const r = await (await fetch("/api/push/test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub && sub.endpoint }) })).json();
+      $("msg").textContent = r.ok ? "Test pop-up sent." : `Not sent: ${r.result || r.error}`;
+    }
+  } catch (err) { $("msg").textContent = `Not done: ${err.message || err}`; }
+  await devCheck(); render();
+}
+function patchOf(el) {
+  const [a, b] = el.dataset.set.split("."), v = el.type === "checkbox" ? el.checked : el.value.trim();
+  return b ? { [a]: { [b]: v } } : { [a]: v };
+}
+$("t-settings").addEventListener("change", (e) => {
+  const el = e.target.closest("[data-set]");
+  if (el) act(el.dataset.scope, "settings", patchOf(el));
+});
+$("t-settings").addEventListener("click", (e) => {
+  const p = e.target.closest("[data-pause]"), dv = e.target.closest("[data-dev]");
+  if (p) act("all", "settings", { snooze_minutes: +p.dataset.pause });
+  if (dv) devDo(dv.dataset.dev);
+});
+devCheck().then(render);
 
 async function load() {
   try {
@@ -114,7 +179,7 @@ async function act(market, action, body) {
   $("msg").textContent = "…";
   try {
     const r = await (await fetch("/api/alerts/act", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ market, action, body }) })).json();
-    $("msg").textContent = r.error ? `Not done: ${r.error}` : action === "test" ? "Test sent: check Telegram." : "";
+    $("msg").textContent = r.error ? `Not done: ${r.error}` : action === "test" ? "Test sent: check Telegram and your pop-ups." : action === "settings" ? "Saved." : "";
   } catch (e) { $("msg").textContent = "Not done: the page could not reach Sentinel."; }
   load();
 }

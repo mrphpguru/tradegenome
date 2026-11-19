@@ -321,6 +321,22 @@ self.addEventListener("fetch", (e) => {
     '<h2>No connection</h2><p>TradeGenome needs the network (and Tailscale on this phone). Nothing shown here is live until it is back.</p>',
     { headers: { "Content-Type": "text/html; charset=utf-8" } })));
 });
+// pop-ups on this device (push/webpush.py): the alert's title and words; a tap opens its chart in the app
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { title: "TradeGenome", body: e.data ? e.data.text() : "" }; }
+  e.waitUntil(self.registration.showNotification(d.title || "TradeGenome", {
+    body: d.body || "", data: { url: d.url || self.registration.scope }, icon: "app-icon-192.png", badge: "app-icon-192.png",
+    tag: d.tag || undefined, renotify: !!d.tag }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || self.registration.scope;
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((ws) => {
+    const w = ws.find((c) => "focus" in c);
+    return w ? w.focus().then((c) => (c.navigate ? c.navigate(url) : c)) : self.clients.openWindow(url);
+  }));
+});
 """
 
 
@@ -333,7 +349,7 @@ def with_home_button(page: bytes) -> bytes:
 
 _BOARD = {"at": 0.0, "days": None, "data": None}
 _BOARD_LOCK = threading.Lock()
-ALERT_ACTIONS = ("add", "edit", "delete", "test")
+ALERT_ACTIONS = ("add", "edit", "delete", "test", "settings")
 
 
 def alerts_board(days: int = 7) -> dict:
@@ -356,7 +372,9 @@ def alerts_board(days: int = 7) -> dict:
     with ThreadPoolExecutor(max_workers=len(markets) * 2) as ex:
         answers = dict(ex.map(get("/api/coach"), markets))
         levels = {k: (v.get("levels") or []) for k, v in ex.map(get("/api/alerts/levels"), markets)}
+    from bots.tradegenome_sentinel.push import webpush
     data = {"watching": board.watching(answers, levels), "history": board.history(days), "days": days,
+            "forms": board.settings_forms(answers), "push_key": webpush.public_key(),
             "categories": board.CATEGORIES, "default_off": list(board.DEFAULT_OFF), "results": board.results(),
             "channels": board.channels(), "now_ms": int(time.time() * 1000)}
     with _BOARD_LOCK:
@@ -367,12 +385,27 @@ def alerts_board(days: int = 7) -> dict:
 def alerts_act(body: dict) -> tuple[int, dict]:
     """An action from the Alerts page, done by that market's viewer (the only writer of its alerts): add / edit /
     delete an alert, or send a test."""
-    from urllib.request import Request
-    m = alerts_store.MARKETS.get(str(body.get("market") or ""))
+    from bots.tradegenome_sentinel.alerts import board
     action = body.get("action")
+    if action == "settings" and body.get("market") == "all":  # delivery: one change, every market
+        results = [alerts_act({**body, "market": k}) for k in alerts_store.MARKETS]
+        bad = [out.get("error") for code, out in results if code != 200 or out.get("error")]
+        return (200, {"ok": True}) if not bad else (400, {"error": bad[0]})
+    m = alerts_store.MARKETS.get(str(body.get("market") or ""))
     if not m or action not in ALERT_ACTIONS:
         return 400, {"error": "unknown market or action"}
-    data = json.dumps(body.get("body") or {}).encode("utf-8")
+    payload = body.get("body") or {}
+    if action == "settings":
+        try:
+            payload = board.clean_patch(payload)
+        except ValueError as e:
+            return 400, {"error": str(e)}
+    return _viewer_post(m, action, payload)
+
+
+def _viewer_post(m, action: str, payload: dict) -> tuple[int, dict]:
+    from urllib.request import Request
+    data = json.dumps(payload).encode("utf-8")
     req = Request(appmap.local_url(m.port, f"/api/alerts/{action}"), data=data, headers={"Content-Type": "application/json"})
     try:
         with urlopen(req, timeout=10) as r:
@@ -386,6 +419,24 @@ def alerts_act(body: dict) -> tuple[int, dict]:
     with _BOARD_LOCK:
         _BOARD["data"] = None  # the next read shows the change
     return 200, {"ok": True, "error": out.get("error")}
+
+
+def push_act(path: str, body: dict) -> tuple[int, dict]:
+    """This device's pop-ups (push/webpush.py): switch on (subscribe), off, or send it a test."""
+    from bots.tradegenome_sentinel.push import webpush
+    try:
+        if path.endswith("/subscribe"):
+            row = webpush.subscribe(body.get("subscription") or {}, body.get("label") or "device")
+            return 200, {"ok": True, "label": row["label"], "devices": len(webpush.devices())}
+        if path.endswith("/unsubscribe"):
+            return 200, {"ok": webpush.unsubscribe(str(body.get("endpoint") or "")), "devices": len(webpush.devices())}
+        if path.endswith("/test"):
+            out = webpush.send_all("TradeGenome · test", "Pop-ups reach this device. Tap to open Sentinel.",
+                                   appmap.app_url(PORT, "/alerts"), only=str(body.get("endpoint") or "") or None)
+            return 200, {"ok": out.startswith("sent") and not out.startswith("sent 0"), "result": out}
+    except ValueError as e:
+        return 400, {"error": str(e)}
+    return 404, {"error": "not found"}
 
 
 def coach_rules_view() -> dict:
@@ -453,7 +504,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path
         try:
-            if path not in ("/api/coach/rules", "/api/alerts/act"):
+            if path not in ("/api/coach/rules", "/api/alerts/act", "/api/push/subscribe", "/api/push/unsubscribe", "/api/push/test"):
                 return self.missing()
             n = int(self.headers.get("Content-Length") or 0)
             if not 0 < n <= 65536:
@@ -463,7 +514,8 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 return self.reply(400, b'{"error": "not JSON"}', TYPES[".json"])
             body = body if isinstance(body, dict) else {}
-            code, out = alerts_act(body) if path == "/api/alerts/act" else coach_rules_save(body)
+            code, out = (alerts_act(body) if path == "/api/alerts/act" else push_act(path, body) if path.startswith("/api/push/")
+                         else coach_rules_save(body))
             return self.reply(code, json.dumps(out).encode("utf-8"), TYPES[".json"])
         except (BrokenPipeError, ConnectionError):
             return None

@@ -525,8 +525,6 @@ load();
 setInterval(() => { if (!document.hidden) load(); }, 15000);
 setInterval(tickPoll, TICK_MS);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
-// the installable app (config/app_map.json): its helper never caches market data, it only says when there is no network
-if (AppLinks.inApp && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body>
 </html>

@@ -70,7 +70,7 @@ def test_zone_alert_waits_until_price_has_left_a_zone_it_was_created_in():
 def market(tmp_path, monkeypatch):
     sent = []
     monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"), buttons=None:
-                        sent.append(text) or {ch: "shown" if ch == "toast" else "off" for ch in channels})
+                        sent.append(text) or {ch: "sent 1/1" if ch == "push" else "off" for ch in channels})
     monkeypatch.setattr(loop, "open_trades", lambda *a: [])  # never the real journal
     monkeypatch.setattr(loop, "key_levels", lambda *a: [])  # never the real viewer
     monkeypatch.setattr(loop, "lot_view", lambda *a: None)  # never the real account-sync file
@@ -266,8 +266,8 @@ def test_pause_all_and_channel_switches_record_but_do_not_push(market):
     assert sent == [] and store.fired(m, root)[-1]["notified"] == {"skipped": "paused"}
     store.set_settings(m, {"snooze_minutes": 0, "telegram": False}, root)
     st = loop.pass_market(m, st, T0 + timedelta(minutes=6), price_fetch(4, 3.215), root)
-    assert len(sent) == 1 and store.fired(m, root)[-1]["notified"] == {"toast": "shown"}  # Telegram switched off
-    store.set_settings(m, {"toast": False}, root)
+    assert len(sent) == 1 and store.fired(m, root)[-1]["notified"] == {"push": "sent 1/1"}  # Telegram off: pop-ups only (Linux: no toast)
+    store.set_settings(m, {"push": False}, root)
     loop.pass_market(m, st, T0 + timedelta(minutes=9), price_fetch(7, 3.225), root)
     assert store.fired(m, root)[-1]["notified"] == {"skipped": "channels off"}
     with pytest.raises(ValueError):

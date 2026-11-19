@@ -111,13 +111,53 @@ const ABoard = {
     }).join("");
   },
 
-  settings(channels, market, link = (u) => u) {
-    const e = ABoard.esc;
-    return ABoard.order(channels || [], market).map((c) => `<section class="mk"><h3><span>${e(c.label)}</span></h3>` +
-      `<div class="row"><span class="ic">📨</span><span>${c.telegram ? "✓ Telegram" : "✗ Telegram"} · ${c.toast ? "✓ desktop" : "✗ desktop"} · ${c.sound ? "🔊 sound" : "🔈 no sound"}` +
-      `${c.paused_until ? `<small>⏸ paused until ${e(c.paused_until)}</small>` : ""}</span>` +
-      `<span class="acts"><button type="button" data-act="test" data-m="${e(c.market)}">Send a test</button></span></div>` +
-      `<a class="row link" href="${e(link(c.url))}"><span class="ic">⚙</span><span>All ${e(c.label)} alert settings<small>channels, key levels, open-trade alerts, strategy filters</small></span><span>›</span></a></section>`).join("");
+  // Settings (owner 19 Nov): delivery once for all markets, this device's pop-ups, then per market key levels and
+  // open-trade alerts (points with the ATR beside them) and each strategy's alert options; its rule numbers read only.
+  tog(attrs, on, label, sub = "") {
+    return `<label class="set"><input type="checkbox" ${attrs}${on ? " checked" : ""}${on === null ? ' data-mixed="1"' : ""}>` +
+      `<span>${label}${on === null ? " <small>(differs by market)</small>" : ""}${sub ? `<small>${sub}</small>` : ""}</span></label>`;
+  },
+  atrOf(v, atr) { return v && atr && +atr > 0 ? `≈ ${(+v / +atr).toFixed(2)} ATR` : ""; },
+  forms(f, market, device, link = (u) => u) {
+    if (!f) return "";
+    const e = ABoard.esc, d = f.delivery || {};
+    const paused = (f.markets || []).find((m) => m.paused_until);
+    let h = `<section class="mk"><h3><span>Delivery · all markets</span></h3>` +
+      ABoard.tog('data-set="telegram" data-scope="all"', d.telegram, "Telegram") +
+      ABoard.tog('data-set="push" data-scope="all"', d.push, "Pop-ups", "on every device that switched them on (below)") +
+      ABoard.tog('data-set="session_only" data-scope="all"', d.session_only, "Market hours only", "no alerts while the market is closed") +
+      ABoard.tog('data-set="sound" data-scope="all"', d.sound, "Sound", "a chime on an open chart page") +
+      `<div class="set"><span>Pause all alerts${paused ? `<small>⏸ paused until ${e(paused.paused_until)}</small>` : ""}</span><span class="acts">` +
+      (f.snooze_minutes || []).map((n) => `<button type="button" data-pause="${n}">${n >= 60 ? `${n / 60} h` : `${n} min`}</button>`).join("") +
+      `${paused ? '<button type="button" data-pause="0">Resume</button>' : ""}</span></div>` +
+      `<div class="set"><span>Send a test<small>through Telegram and pop-ups</small></span><span class="acts"><button type="button" data-act="test" data-m="${e((f.markets[0] || {}).market)}">Send</button></span></div></section>`;
+    h += `<section class="mk"><h3><span>This device</span></h3>${device || ""}</section>`;
+    for (const m of ABoard.order(f.markets || [], market)) {
+      const dp = m.dp == null ? 2 : m.dp, num = (k, v, label, sub) => `<label class="set"><span>${label}<small>${sub}</small></span>` +
+        `<input class="num" inputmode="decimal" data-set="${k}" data-scope="${e(m.market)}" value="${e(v == null ? "" : v)}" placeholder="—"></label>`;
+      const strat = m.strategies.map((st) => {
+        const prefs = Object.entries(st.prefs || {}).map(([k, v]) => k === "near_min"
+          ? num(`${st.engine}.${k}`, v, (f.words || {})[k] || k, "messages only, never the rule")
+          : ABoard.tog(`data-set="${st.engine}.${k}" data-scope="${e(m.market)}"`, !!v, (f.words || {})[k] || k)).join("");
+        const rule = Object.entries(st.rule || {}).map(([k, v]) => `${e(k.replace(/_/g, " "))} ${e(v)}`).join(" · ");
+        const diff = Object.keys(st.differs || {}).length ? `<small class="amb">differs from version ${e(st.version)}: ${Object.entries(st.differs)
+          .map(([k, x]) => `${e(k.replace(/_/g, " "))} ${e(x.now)} (version ${e(x.version)})`).join(" · ")}</small>` : "";
+        const url = st.id ? link(`${m.strategies_url}?id=${encodeURIComponent(st.id)}&market=${encodeURIComponent(m.market)}`) : link(m.strategies_url);
+        return `<div class="grp">${e(st.name)}</div>${prefs || '<div class="none">alerts always on for this strategy</div>'}` +
+          `<a class="row link" href="${e(url)}"><span class="ic">🔒</span><span>Rule ${e(st.version || "")} (read only)<small>${rule || "—"}</small>${diff}` +
+          `<small>change = a new version, tested first ›</small></span></a>`;
+      }).join("");
+      h += `<section class="mk"><h3><span>${e(m.label)}</span>${m.atr15 ? `<small>ATR(15M) ${(+m.atr15).toFixed(dp)}</small>` : ""}</h3>` +
+        `<div class="grp">Key levels</div>` + ABoard.tog(`data-set="levels" data-scope="${e(m.market)}"`, !!m.levels, "Key-level alerts", "untouched PDH / PDL, EQ highs / lows, 4H levels") +
+        num("level_near", m.level_near, "Alert when price is within", `points ${ABoard.atrOf(m.level_near, m.atr15)}`) +
+        `<div class="grp">Your open trades</div>` + ABoard.tog(`data-set="trades" data-scope="${e(m.market)}"`, !!m.trades, "Open-trade alerts", "near your SL / TP and at the amounts below") +
+        num("near", m.near, "Near SL / TP within", `points ${ABoard.atrOf(m.near, m.atr15)}`) +
+        num("pnl_loss", m.pnl_loss, "Alert at an open loss of", "in the trade's currency · empty = off") +
+        num("pnl_gain", m.pnl_gain, "Alert at an open gain of", "in the trade's currency · empty = off") +
+        (strat ? `<div class="grp">Strategy alerts</div>${strat}` : "") +
+        `<a class="row link" href="${e(link(m.settings_url))}"><span class="ic">⚙</span><span>The chart's alert drawer<small>the same settings on the ${e(m.label)} chart</small></span><span>›</span></a></section>`;
+    }
+    return h;
   },
 
   // the one-line strip above the tabs: are alerts reaching me?

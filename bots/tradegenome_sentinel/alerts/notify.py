@@ -1,4 +1,5 @@
-"""Alert delivery (34_ALERTS.md): a Windows notification (clicking it opens the chart at that moment) and Telegram.
+"""Alert delivery (34_ALERTS.md): Telegram, and pop-ups on the trader's own devices (Web Push, push/webpush.py; owner
+19 Nov 2026, replacing the Windows-only notification, kept only when the loop itself runs on Windows).
 The page shows alerts and plays the chime itself (it polls /api/alerts). Telegram needs SENTINEL_TELEGRAM_TOKEN and
 SENTINEL_TELEGRAM_CHAT_ID in the gitignored bots/tradegenome_sentinel/.env, and only the primary machine
 (SENTINEL_ARCHIVE_PRIMARY=1) sends it; without them Telegram is "off". A failed
@@ -85,10 +86,24 @@ def with_show(buttons: dict | None, url: str | None) -> dict | None:
     return {"inline_keyboard": [*rows, [{"text": "📈 Show on chart", "web_app": {"url": url}}]]}
 
 
-def send(title: str, text: str, url: str, channels: tuple[str, ...] = ("toast", "telegram"), buttons: dict | None = None) -> dict:
+def push(title: str, text: str, url: str | None) -> str:
+    """Pop-ups on every device that switched them on (push/webpush.py). Like Telegram, only the primary machine sends."""
+    env = _read_env(SENTINEL_ENV)
+    if (os.environ.get("SENTINEL_ARCHIVE_PRIMARY") or env.get("SENTINEL_ARCHIVE_PRIMARY")) != "1":
+        return "off"
+    from bots.tradegenome_sentinel.push import webpush
+    try:
+        return webpush.send_all(title.replace("TradeGenome · ", ""), text, phone_url(url) or url, env=env)
+    except Exception as e:  # noqa: BLE001 - never blocks Telegram
+        return f"error: {type(e).__name__}"
+
+
+def send(title: str, text: str, url: str, channels: tuple[str, ...] = ("push", "telegram"), buttons: dict | None = None) -> dict:
     out = {}
     if "toast" in channels:
         out["toast"] = toast(title, text, url)
+    if "push" in channels:
+        out["push"] = push(title, text, url)
     if "telegram" in channels:
         out["telegram"] = telegram(f"{title}\n{text}", buttons)
     return out

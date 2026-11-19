@@ -230,7 +230,7 @@ def set_settings(m: Market, patch: dict, root: Path = ROOT, now: datetime | None
     with _lock:
         d = load(m, root)
         s = d["settings"]
-        for k in ("sound", "session_only", "trades", "toast", "telegram", "levels"):
+        for k in ("sound", "session_only", "trades", "toast", "telegram", "push", "levels"):
             if k in patch:
                 s[k] = bool(patch[k])
         if "near" in patch:

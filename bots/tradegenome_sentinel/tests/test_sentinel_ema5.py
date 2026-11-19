@@ -391,7 +391,7 @@ def test_a_near_miss_names_the_gaps_the_filter_refused_and_carries_its_story(tmp
         kept.append(buttons)
         return {c: "sent" for c in channels}
     monkeypatch.setattr(loop.notify, "send", send)
-    monkeypatch.setattr(loop.notify, "phone_host", lambda: "t40.example.ts.net")
+    monkeypatch.setattr("bots.tradegenome_sentinel.appmap.public_url", lambda: "https://t40.example.ts.net")
     m = replace(store.MARKETS["xau"], live_dir=tmp_path / "live")
     root = tmp_path / "alerts"
     s = store.set_settings(m, {"ema5": {"min_gap": "1", "buys": False, "stop_mode": "setup", "target_mode": "risk"}}, root)
@@ -410,13 +410,13 @@ def test_a_near_miss_names_the_gaps_the_filter_refused_and_carries_its_story(tmp
     story = fired[0]["story"]
     assert [g["under"] for g in story["gaps"]] == [False, True] and story["cancel"] == "102.70" and story["need"]
     assert kept[-1]["inline_keyboard"][-1][0]["text"] == "📈 Show on chart"
-    assert kept[-1]["inline_keyboard"][-1][0]["web_app"]["url"].startswith("https://t40.example.ts.net:8766/?mode=live&view=trading&show=")
+    assert kept[-1]["inline_keyboard"][-1][0]["web_app"]["url"].startswith("https://t40.example.ts.net/s/gold/?mode=live&view=trading&show=")
 
 
 def test_phone_links():
     from bots.tradegenome_sentinel.alerts import notify
-    assert notify.phone_url("http://127.0.0.1:8766/?mode=live&tf=3M", "h.ts.net") == "https://h.ts.net:8766/?mode=live&tf=3M"
-    assert notify.phone_url(None, "h") is None and notify.phone_url("https://x/", "h") is None
+    assert notify.phone_url("http://127.0.0.1:8766/?mode=live&tf=3M", "https://h.ts.net") == "https://h.ts.net/s/gold/?mode=live&tf=3M"
+    assert notify.phone_url(None, "https://h") is None and notify.phone_url("https://x/", "https://h") is None
     assert notify.with_show(None, None) is None
     kb = {"inline_keyboard": [[{"text": "Left", "callback_data": "left|1"}]]}
     assert notify.with_show(kb, "https://u")["inline_keyboard"] == [kb["inline_keyboard"][0], [{"text": "📈 Show on chart", "web_app": {"url": "https://u"}}]]

@@ -116,8 +116,8 @@ def test_the_rendered_words_describe_never_instruct():
 
 def test_the_page_and_the_server_carry_the_coach():
     page = (STATIC / "index.html").read_text(encoding="utf-8")
-    assert '<script src="/coach.js"></script>' in page and 'id="coach"' in page
-    assert page.index("/coach.js") < page.index("/app.js")
+    assert '<script src="coach.js"></script>' in page and 'id="coach"' in page
+    assert page.index("coach.js") < page.index("app.js")
     server = (STATIC.parents[0] / "server.py").read_text(encoding="utf-8")
     assert '"/coach.js"' in server and '"/api/coach"' in server
     app = (STATIC / "app.js").read_text(encoding="utf-8")
@@ -146,7 +146,7 @@ def test_the_other_markets_strip_links_to_their_trading_view():
                                                                              "state": "READY", "title": "READY: your rules are met", "reason": "r"}]},
                      {"key": "xag", "label": "SILVER", "port": 8772, "cards": []}]}
     html = node('return COACH.others(A, "https://t40.example");', d)
-    assert 'href="https://t40.example:8774/?mode=live&view=trading"' in html and "CRUDE" in html and "▲ ready" in html
+    assert 'href="https://t40.example:8774/?mode=live&amp;view=trading"' in html and "CRUDE" in html and "▲ ready" in html
     assert "SILVER" not in html
     assert node('return COACH.others(A, "h");', {"markets": []}) == ""
     assert "no setup right now" in node('return COACH.others(A, "h", true);', {"markets": []})

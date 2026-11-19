@@ -227,3 +227,69 @@ def watching(answers: dict, levels: dict, root=store.ROOT) -> list[dict]:
                     "levels_n": len(lv), "levels_on": bool(v["settings"].get("levels")),
                     "coach_error": a.get("error")})
     return out
+
+
+# ---- Settings forms (owner 19 Nov 2026) --------------------------------------------------------------------------------
+# Delivery is set once for all markets; key levels and open-trade alerts per market (points, with the ATR beside them);
+# per strategy only the alert preferences are editable. The strategy's own rule numbers are shown read only: changing
+# them is a new version of the strategy (doc 81), not an alert setting.
+DELIVERY = ("telegram", "push", "session_only", "sound")
+PREFS = {"ema5": ("on", "heads_up", "near_miss", "near_gaps", "near_min"), "emabuy": ("on", "heads_up"), "trend200": ("on",)}
+PREF_WORDS = {"on": "Alerts", "heads_up": "Heads-up while forming", "near_miss": "Near-miss setups", "near_gaps": "Small-gap messages",
+              "near_min": "Near-miss smallest gap"}
+MARKET_KEYS = ("levels", "level_near", "trades", "near", "pnl_loss", "pnl_gain")
+
+
+def _rules(key: str, eng: str, s: dict) -> dict:
+    from bots.tradegenome_sentinel.alerts import ema5, emabuy, ngfvg, trend200
+    from bots.tradegenome_sentinel.strategies import tracker
+    st = next((x for x in tracker.registry()["strategies"] if x["engine"] == eng), {})
+    if eng == "ema5":
+        cur, ref = ema5.settings_of(s.get("ema5"), key), ema5.rule_06(key)
+    elif eng == "emabuy":
+        cur, ref = emabuy.settings_of(s.get("emabuy")), emabuy.RULE_10
+    elif eng == "trend200":
+        cur, ref = trend200.settings_of(s.get("trend200")), {"version": trend200.VERSION}
+    else:
+        cur = ref = ngfvg.settings_of()
+    rule = {k: v for k, v in cur.items() if k not in PREFS.get(eng, ()) and k in ref}
+    differs = {k: {"now": v, "version": ref[k]} for k, v in rule.items() if str(ref.get(k)) != str(v)}
+    prefs = {k: cur.get(k) for k in PREFS.get(eng, ())}
+    return {"engine": eng, "name": decisions.NAMES.get(eng, eng), "id": st.get("id"), "version": st.get("version"),
+            "prefs": prefs, "rule": rule, "differs": differs}
+
+
+def settings_forms(answers: dict, root=store.ROOT) -> dict:
+    from bots.tradegenome_sentinel import appmap
+    from bots.tradegenome_sentinel.coach import rules as cr
+    live = cr.live_engines()
+    markets, delivery = [], {}
+    now = datetime.now(UTC)
+    for key, m in store.MARKETS.items():
+        s = store.load(m, root)["settings"]
+        for k in DELIVERY:
+            delivery.setdefault(k, []).append(bool(s.get(k, True)))
+        markets.append({"market": key, "label": m.label, "dp": m.dp, "atr15": (answers.get(key) or {}).get("atr15"),
+                        **{k: s.get(k) for k in MARKET_KEYS}, "paused_until": s.get("snooze_until") if store.snoozed(s, now) else None,
+                        "strategies": [_rules(key, eng, s) for eng in live.get(key, [])],
+                        "strategies_url": appmap.local_url(m.port, "/strategies"),
+                        "settings_url": appmap.local_url(m.port, "/?mode=live&drawer=alerts")})
+    return {"delivery": {k: (all(v) if all(v) or not any(v) else None) for k, v in delivery.items()},  # None = differs by market
+            "snooze_minutes": list(store.SNOOZE_MINUTES), "markets": markets, "words": PREF_WORDS}
+
+
+def clean_patch(patch: dict) -> dict:
+    """What the Settings tab may change: delivery, key levels, open-trade alerts, pause, and each strategy's alert
+    preferences. Anything else (a strategy's rule numbers) is refused here, before it reaches a viewer."""
+    out = {}
+    for k, v in (patch or {}).items():
+        if k in DELIVERY or k in MARKET_KEYS or k == "snooze_minutes":
+            out[k] = v
+        elif k in PREFS and isinstance(v, dict):
+            bad = [x for x in v if x not in PREFS[k]]
+            if bad:
+                raise ValueError(f"{decisions.NAMES.get(k, k)} {', '.join(bad)} is part of the strategy's rule: change it as a new version")
+            out[k] = v
+        else:
+            raise ValueError(f"{k} is not a setting this page changes")
+    return out

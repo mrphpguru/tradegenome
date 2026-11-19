@@ -76,3 +76,6 @@ env.*
 /storage/bot-sentinel/news/calendar.json
 /storage/bot-sentinel/news/sent.json
 /storage/bot-sentinel/news/pending.jsonl
+
+# Web Push devices (endpoints and their keys): private, per installation (push/webpush.py)
+/storage/bot-sentinel/push/

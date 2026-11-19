@@ -79,6 +79,8 @@ const AppLinks = (() => {
       el.setAttribute(k, base + el.getAttribute(k));
     });
   };
+  // the app's helper (no cached market data; pop-ups on this device), from every page of the app
+  if (inApp && start && "serviceWorker" in navigator) navigator.serviceWorker.register(start.path + "sw.js", { scope: start.path }).catch(() => {});
   if (inApp) {
     const ready = () => { bar(); fixStatic(); };
     if (document.body) ready(); else document.addEventListener("DOMContentLoaded", ready);

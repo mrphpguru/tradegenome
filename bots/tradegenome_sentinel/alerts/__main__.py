@@ -7,6 +7,7 @@
 """
 from __future__ import annotations
 
+import os
 import secrets
 import urllib.parse
 import sys
@@ -63,7 +64,9 @@ def fire(m: store.Market, kind: str, title: str, text: str, url: str, root: Path
            "title": title, "text": text, "url": url, **ids}
     # Left and Took it under a trade the trader could place (decisions/, 60_TRADE_DECISIONS.md)
     buttons = decisions.keyboard(row["id"]) if decisions.asks(row) else None
-    channels = ("toast", "telegram") if settings is None else tuple(ch for ch in ("toast", "telegram") if settings.get(ch, True))
+    # Telegram and pop-ups on the trader's devices; the Windows notification only when this loop runs on Windows
+    every = ("push", "telegram") + (("toast",) if os.name == "nt" else ())
+    channels = every if settings is None else tuple(ch for ch in every if settings.get(ch, True))
     if not push:
         row["notified"] = {"skipped": "late"}
     elif settings is not None and store.snoozed(settings, now or datetime.now(UTC)):
