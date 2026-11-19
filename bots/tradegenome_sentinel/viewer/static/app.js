@@ -4459,7 +4459,7 @@ async function loadDay(d, at = null) {
   loadCandidates(d);
   loadEntryZones(d);
   if (at === null) setAsOf(+$("slider").max); else setAsOfSec(at);
-  chart.timeScale().fitContent();
+  recentView();  // the default candle size (owner 19 Nov): big candles ending at the replay time, never the whole day squeezed
   return true;
 }
 
@@ -4929,8 +4929,24 @@ function selectTf(label) {
   deriveAll(S.day); render();
   const sec = TFS.find(([n]) => n === label)[1];
   const r = MT ? MTF.keepRange(prev && { from: prev.from, to: prev.to }, sec, 20, { prevLast, newLast: lastT() }) : null;
-  if (!r) { chart.timeScale().fitContent(); return; }
-  try { chart.timeScale().setVisibleRange(r); } catch { chart.timeScale().fitContent(); }
+  if (!r) { recentView(); return; }
+  try { chart.timeScale().setVisibleRange(r); } catch { recentView(); return; }
+  bigCandles(r.to);  // the default candle size on the new timeframe too (owner 19 Nov)
+}
+
+// The default candle size (owner 19 Nov 2026: "on load big candles, full page, not small"): ChartNav's ~18 px a bar.
+// A view showing more candles than that is narrowed to it, ending where it ended (`toSec`, chart time).
+function bigCandles(toSec) {
+  const tsc = chart.timeScale(), w = tsc.width(), lr = tsc.getVisibleLogicalRange();
+  if (!CN || !w || !lr || !S.drawn || !S.drawn.length) return;
+  const want = Math.max(ChartNav.MIN_BARS, Math.round(w / ChartNav.PX_PER_BAR));
+  if (lr.to - lr.from <= want * 1.3) return;
+  let end = S.drawn.length - 1 + ChartNav.RIGHT_PAD;
+  if (toSec != null) {
+    const i = S.drawn.findIndex((d) => d.t + IST >= toSec);
+    if (i >= 0) end = Math.min(end, i + 1);
+  }
+  try { tsc.setVisibleLogicalRange({ from: end - want, to: end }); } catch { /* none */ }
 }
 
 // A regime-panel row drives the same chart timeframe control as the tabs; a timeframe without a tab gets a

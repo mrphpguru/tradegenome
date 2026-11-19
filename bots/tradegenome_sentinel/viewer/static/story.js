@@ -51,15 +51,21 @@ const Story = (() => {
   function on() { return !!st && S.view === "story"; }
 
   // the whole trade on screen: from a little before the line's first point to now / the exit
-  function frame() {
+  function frame(whole = false) {
     if (!st) return;
     const f = st.story.frame, sec = TFS.find(([n]) => n === S.tf)[1];
     // by candle count from the frame's start, the whole trade's width: in Replay the candles then appear left to right
     // at their normal size instead of a few giant ones
-    const drawn = S.drawn || [], found = drawn.findIndex((d) => d.t >= f.from_ms / 1000);
+    // big candles start just before the line's first point; "Whole trade" from the frame's start
+    const ln = st.story.lines[0], anchor = whole || !ln ? f.from_ms : ln.points[0][0] - 3 * st.story.tf_ms;
+    const drawn = S.drawn || [], found = drawn.findIndex((d) => d.t >= Math.max(anchor, f.from_ms) / 1000);
     const i0 = found >= 0 ? found : drawn.length;  // Replay at the start: the frame's first candle is the next one to come
     const n = Math.ceil((f.to_ms - f.from_ms) / 1000 / sec);
-    if (drawn.length) { try { chart.timeScale().setVisibleLogicalRange({ from: i0 - 10, to: i0 + Math.max(n, 30) + 6 }); return; } catch { /* below */ } }
+    // the chart's default candle size (owner 19 Nov: big candles, never squeezed): as many candles as fit at ~18 px;
+    // "Whole trade" fits the whole trade instead
+    const big = Math.max(ChartNav.MIN_BARS, Math.round(chart.timeScale().width() / ChartNav.PX_PER_BAR));
+    const span = whole ? Math.max(n, 30) + 16 : big;
+    if (drawn.length) { try { chart.timeScale().setVisibleLogicalRange({ from: i0 - (whole ? 10 : 1), to: i0 - (whole ? 10 : 1) + span }); return; } catch { /* below */ } }
     try { chart.timeScale().setVisibleRange({ from: f.from_ms / 1000 + IST, to: Math.min(f.to_ms / 1000, S.asOf) + 6 * sec + IST }); } catch { /* outside the loaded data */ }
   }
 
@@ -300,7 +306,7 @@ const Story = (() => {
       if (a.dataset.act === "back") close();
       else if (a.dataset.act === "replay") replay();
       else if (a.dataset.act === "live") { enterLive(); }
-      else if (a.dataset.act === "frame") { st.sel = null; if (S.tf !== s.tf) selectTfFromPanel(s.tf); render(); frame(); panel(); }
+      else if (a.dataset.act === "frame") { st.sel = null; if (S.tf !== s.tf) selectTfFromPanel(s.tf); render(); frame(true); panel(); }
     };
     p.onchange = (e) => {
       const c = e.target.closest("[data-layer]");

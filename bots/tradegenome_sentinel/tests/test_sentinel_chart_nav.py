@@ -112,7 +112,7 @@ def test_the_four_controls_are_on_the_chart_with_accessible_labels_and_served():
         assert f'aria-label="{label}"' in tag and 'title="' in tag and 'type="button"' in tag
     assert [wrap.index(f'id="{b}"') for b in ("navout", "navin", "navreset", "navlatest")] == sorted(
         wrap.index(f'id="{b}"') for b in ("navout", "navin", "navreset", "navlatest"))
-    assert html.index('src="/chartnav.js"') < html.index('src="/app.js"')
+    assert html.index('src="chartnav.js"') < html.index('src="app.js"')  # relative since the one app (/s/<market>/)
     assert '"/chartnav.js"' in SERVER.read_text(encoding="utf-8")
 
 
