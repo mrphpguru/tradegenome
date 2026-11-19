@@ -3,307 +3,294 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TradeGenome app design</title>
+<title>TradeGenome App Design</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <style>
-/* ---- Design tokens (doc 83): one set for the whole app; dark is the default, light the same names ---- */
+/* Layout: a trading terminal, not a dashboard. Desktop = slim sidebar + market ribbon + dense panes divided by hairlines;
+   phone = the same panes stacked with the bottom bar. Boxes only where an object is separate; numbers in a mono face. */
 :root, [data-theme="dark"] {
-  --bg: #0a0f1a; --surface: #111827; --surface-2: #172033; --surface-3: #1e293b; --border: #243049; --border-strong: #33415c;
-  --text: #e8edf5; --text-2: #a7b3c6; --text-3: #7c8aa1; --accent: #6d7cf0; --accent-weak: rgba(109,124,240,.16);
-  --up: #22c55e; --up-weak: rgba(34,197,94,.14); --down: #ef4444; --down-weak: rgba(239,68,68,.14);
-  --warn: #f5b301; --warn-weak: rgba(245,179,1,.14); --info: #38bdf8; --info-weak: rgba(56,189,248,.14);
-  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.25); --toggle-off: #334155;
+  --bg: #0b0e14; --pane: #10141c; --raised: #151a24; --hover: #1a2030; --line: #1f2633; --line-2: #2a3343;
+  --ink: #e4e8ef; --ink-2: #9aa3b2; --ink-3: #687284; --accent: #5b8def; --accent-ink: #8fb0ff; --accent-bg: rgba(91,141,239,.13);
+  --up: #26a69a; --up-bg: rgba(38,166,154,.13); --down: #ef5350; --down-bg: rgba(239,83,80,.12); --warn: #e3a52f; --warn-bg: rgba(227,165,47,.13);
+  --info: #4fb3e8; --info-bg: rgba(79,179,232,.12); --knob: #e9edf3; --off: #2c3546; color-scheme: dark;
+  --ui: "Inter", "Segoe UI", system-ui, sans-serif; --num: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
 }
 [data-theme="light"] {
-  --bg: #f4f6fa; --surface: #ffffff; --surface-2: #f1f4f9; --surface-3: #e7ecf3; --border: #e1e6ee; --border-strong: #cbd3df;
-  --text: #0f172a; --text-2: #475569; --text-3: #64748b; --accent: #4f5fe0; --accent-weak: rgba(79,95,224,.10);
-  --up: #16a34a; --up-weak: rgba(22,163,74,.10); --down: #dc2626; --down-weak: rgba(220,38,38,.09);
-  --warn: #b45309; --warn-weak: rgba(217,119,6,.12); --info: #0284c7; --info-weak: rgba(2,132,199,.10);
-  --shadow: 0 1px 2px rgba(15,23,42,.06), 0 8px 24px rgba(15,23,42,.06); --toggle-off: #cbd5e1;
+  --bg: #f3f5f8; --pane: #ffffff; --raised: #f7f8fa; --hover: #eef1f6; --line: #e4e8ee; --line-2: #d5dbe4;
+  --ink: #111722; --ink-2: #4b5567; --ink-3: #7a8496; --accent: #2f6fe4; --accent-ink: #2f6fe4; --accent-bg: rgba(47,111,228,.09);
+  --up: #0f8f7f; --up-bg: rgba(15,143,127,.09); --down: #d93a37; --down-bg: rgba(217,58,55,.08); --warn: #b7791f; --warn-bg: rgba(183,121,31,.11);
+  --info: #1f8ac7; --info-bg: rgba(31,138,199,.09); --knob: #ffffff; --off: #cdd4de; color-scheme: light;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 Inter, "Segoe UI", system-ui, -apple-system, sans-serif; font-variant-numeric: tabular-nums; }
-button, input, select { font: inherit; color: inherit; }
-
-/* ---- the mockup's own control strip (not part of the app) ---- */
-.mock { position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 10px 16px;
-  background: #050811; color: #cbd5e1; border-bottom: 1px solid #1e293b; font-size: 13px; }
-[data-theme="light"] .mock { background: #0f172a; }
-.mock b { color: #fff; } .mock .grp { display: inline-flex; background: #111827; border: 1px solid #263248; border-radius: 9px; padding: 2px; }
-.mock .grp button { background: none; border: 0; color: #94a3b8; padding: 5px 11px; border-radius: 7px; cursor: pointer; }
-.mock .grp button.on { background: #6d7cf0; color: #fff; }
-.mock .note { color: #f5b301; flex-basis: 100%; font-size: 12px; }
-.stage { display: flex; justify-content: center; padding: 22px 12px 40px; }
-.frame { background: var(--bg); border: 1px solid var(--border-strong); border-radius: 14px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
-.frame.desktop { width: min(1280px, 100%); height: 780px; display: grid; grid-template-columns: 232px 1fr; }
-.frame.phone { width: 390px; height: 820px; display: flex; flex-direction: column; border-radius: 34px; border-width: 8px; border-color: #1f2937; }
-
-/* ---- app shell ---- */
-.side { background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 16px 12px; gap: 4px; }
-.brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px; font-weight: 700; font-size: 15px; }
-.brand svg { width: 28px; height: 28px; }
-.nav a { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 10px; color: var(--text-2); text-decoration: none; font-weight: 600; cursor: pointer; }
-.nav a:hover { background: var(--surface-2); color: var(--text); }
-.nav a.on { background: var(--accent-weak); color: var(--text); box-shadow: inset 3px 0 0 var(--accent); }
-.nav a .count { margin-left: auto; font-size: 11px; background: var(--surface-3); color: var(--text-2); border-radius: 999px; padding: 1px 7px; }
-.nav svg, .tab svg { width: 18px; height: 18px; flex: none; }
-.side .foot { margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px 8px 0; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-3); }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.45 var(--ui); -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; color: inherit; }
+.n { font-family: var(--num); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.up { color: var(--up); } .down { color: var(--down); } .warn { color: var(--warn); } .dim { color: var(--ink-3); } .mid { color: var(--ink-2); }
+.mock { position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 9px 16px; background: #05070b; border-bottom: 1px solid #1a2130; color: #a5afbf; font: 12.5px var(--ui); }
+.mock b { color: #fff; font-weight: 600; } .mock .g { display: inline-flex; border: 1px solid #222b3a; border-radius: 7px; padding: 2px; background: #0d1119; }
+.mock .g button { border: 0; background: none; color: #8a94a6; padding: 4px 10px; border-radius: 5px; cursor: pointer; }
+.mock .g button.on { background: #2a3550; color: #fff; } .mock .note { flex-basis: 100%; color: #d7a542; font-size: 11.5px; }
+.stage { display: flex; justify-content: center; padding: 22px 12px 34px; }
+.frame { background: var(--bg); border: 1px solid var(--line-2); border-radius: 10px; overflow: hidden; box-shadow: 0 24px 70px rgba(0,0,0,.45); }
+.frame.desktop { width: min(1320px, 100%); height: 800px; display: grid; grid-template-columns: 200px 1fr; }
+.frame.phone { width: 390px; height: 820px; display: flex; flex-direction: column; border-radius: 30px; border: 7px solid #1c2230; }
+.caption { text-align: center; color: #6b7587; font-size: 12px; padding: 0 16px 26px; }
+.side { background: var(--pane); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 14px 10px 12px; }
+.brand { display: flex; align-items: center; gap: 9px; padding: 2px 8px 18px; font-weight: 700; letter-spacing: -.01em; font-size: 14.5px; }
+.brand svg { width: 24px; height: 24px; }
+.nav { display: flex; flex-direction: column; gap: 1px; }
+.nav a { display: flex; align-items: center; gap: 11px; padding: 8px 10px; border-radius: 7px; color: var(--ink-2); font-weight: 500; cursor: pointer; }
+.nav a:hover { background: var(--hover); color: var(--ink); } .nav a.on { background: var(--accent-bg); color: var(--ink); }
+.nav a.on svg { color: var(--accent-ink); } .nav svg { width: 17px; height: 17px; }
+.nav .ct { margin-left: auto; font: 500 11px var(--num); color: var(--ink-2); background: var(--raised); border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; }
+.side .grp-h { margin: 18px 10px 6px; font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.side .acct { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; padding: 0 10px; font-size: 12.5px; }
+.side .foot { margin-top: auto; padding: 10px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 9px; font-size: 12px; color: var(--ink-2); }
 .main { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
-.top { display: flex; align-items: center; gap: 12px; padding: 14px 24px; border-bottom: 1px solid var(--border); background: var(--surface); }
-.top h1 { font-size: 18px; margin: 0; letter-spacing: -.01em; } .top .sp { flex: 1; }
-.scroll { overflow-y: auto; flex: 1; padding: 20px 24px 28px; }
-.phone .top { padding: 12px 16px; } .phone .scroll { padding: 14px 14px 20px; }
-.bottombar { display: flex; border-top: 1px solid var(--border); background: var(--surface); padding: 6px 4px 10px; }
-.bottombar .tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; font-weight: 600; color: var(--text-3); cursor: pointer; border-radius: 10px; padding: 4px 0; }
-.bottombar .tab.on { color: var(--accent); } .bottombar .tab.on svg { stroke: var(--accent); }
-
-/* ---- components ---- */
-.seg { display: inline-flex; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 2px; }
-.seg button { background: none; border: 0; padding: 6px 14px; border-radius: 8px; color: var(--text-2); font-weight: 600; cursor: pointer; white-space: nowrap; }
-.seg button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
-[data-theme="dark"] .seg button.on { background: var(--surface-3); }
-.select { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 7px 12px; font-weight: 600; display: inline-flex; gap: 8px; align-items: center; cursor: pointer; }
-.btn { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 7px 14px; font-weight: 600; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
-.btn:hover { border-color: var(--border-strong); } .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-.btn.ghost { background: none; border-color: transparent; color: var(--text-2); } .btn.sm { padding: 4px 10px; font-size: 12.5px; border-radius: 8px; }
-.btn.danger { color: var(--down); }
-.icon-btn { width: 32px; height: 32px; display: inline-grid; place-items: center; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); cursor: pointer; color: var(--text-2); }
-.icon-btn svg { width: 16px; height: 16px; }
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); }
-.card-h { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; }
-.card-h h3 { margin: 0; font-size: 15px; } .card-h .sub { color: var(--text-3); font-size: 12.5px; } .card-h .sp { flex: 1; }
-.card-b { padding: 0 16px 14px; }
-.label { color: var(--text-3); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; margin: 12px 0 6px; }
-.chip { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 700; white-space: nowrap; background: var(--surface-3); color: var(--text-2); }
-.chip.up { background: var(--up-weak); color: var(--up); } .chip.down { background: var(--down-weak); color: var(--down); }
-.chip.warn { background: var(--warn-weak); color: var(--warn); } .chip.info { background: var(--info-weak); color: var(--info); }
-.chip.accent { background: var(--accent-weak); color: var(--accent); }
-.dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; }
-.row { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--border); }
-.row:first-child { border-top: 0; } .row .grow { flex: 1; min-width: 0; } .row .t { font-weight: 600; } .row .s { color: var(--text-3); font-size: 12.5px; }
-.row .num { font-weight: 700; } .muted { color: var(--text-3); }
-.ic { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; flex: none; background: var(--surface-2); color: var(--text-2); }
-.ic svg { width: 16px; height: 16px; } .ic.up { background: var(--up-weak); color: var(--up); } .ic.down { background: var(--down-weak); color: var(--down); }
-.ic.warn { background: var(--warn-weak); color: var(--warn); } .ic.info { background: var(--info-weak); color: var(--info); } .ic.accent { background: var(--accent-weak); color: var(--accent); }
-/* toggle switch: the one on/off control everywhere */
-.sw { position: relative; width: 40px; height: 22px; flex: none; cursor: pointer; }
-.sw input { opacity: 0; width: 0; height: 0; position: absolute; }
-.sw span { position: absolute; inset: 0; background: var(--toggle-off); border-radius: 999px; transition: .18s; }
-.sw span::after { content: ""; position: absolute; width: 18px; height: 18px; left: 2px; top: 2px; background: #fff; border-radius: 50%; transition: .18s; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
-.sw input:checked + span { background: var(--accent); } .sw input:checked + span::after { transform: translateX(18px); }
-.sw.mixed span { background: repeating-linear-gradient(135deg, var(--toggle-off) 0 6px, var(--accent) 6px 12px); }
-.field { display: inline-flex; align-items: center; background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; overflow: hidden; }
-.field input { width: 72px; background: none; border: 0; padding: 6px 8px; text-align: right; outline: none; } .field span { padding: 0 9px; color: var(--text-3); font-size: 12px; border-left: 1px solid var(--border); }
-.field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-weak); }
-.hint { color: var(--text-3); font-size: 12px; }
-.lock { background: var(--surface-2); border: 1px dashed var(--border-strong); border-radius: 10px; padding: 10px 12px; margin-top: 10px; font-size: 12.5px; color: var(--text-2); }
-.lock b { color: var(--text); } .lock a { color: var(--accent); text-decoration: none; font-weight: 600; }
-.grid { display: grid; gap: 16px; } .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.phone .g2, .phone .g3 { grid-template-columns: 1fr; }
-.kpi { padding: 14px 16px; } .kpi .k { color: var(--text-3); font-size: 12px; font-weight: 600; } .kpi .v { font-size: 22px; font-weight: 750; letter-spacing: -.01em; margin-top: 2px; }
-.kpi .d { font-size: 12.5px; font-weight: 600; }
-.status { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--up-weak); color: var(--up); font-weight: 600; margin-bottom: 16px; }
-.status.warn { background: var(--warn-weak); color: var(--warn); } .status small { color: var(--text-2); font-weight: 500; }
-.toast { position: absolute; right: 22px; bottom: 22px; background: var(--text); color: var(--bg); padding: 10px 14px; border-radius: 12px; font-weight: 600; box-shadow: var(--shadow); display: flex; gap: 8px; align-items: center; }
-.phone .toast { left: 16px; right: 16px; bottom: 84px; }
-.rel { position: relative; }
-.split { display: grid; grid-template-columns: 230px 1fr; gap: 20px; align-items: start; }
+.ribbon { display: flex; border-bottom: 1px solid var(--line); background: var(--pane); overflow-x: auto; }
+.ribbon .tk { display: flex; align-items: baseline; gap: 8px; padding: 8px 16px; border-right: 1px solid var(--line); white-space: nowrap; font-size: 12.5px; }
+.ribbon .tk b { font-weight: 600; }
+.head { display: flex; align-items: center; gap: 14px; padding: 14px 22px 12px; }
+.head h1 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -.015em; } .head .sp { flex: 1; }
+.body { flex: 1; overflow-y: auto; padding: 0 22px 22px; }
+.phone .head { padding: 12px 14px 10px; flex-wrap: wrap; } .phone .body { padding: 0 12px 14px; }
+.bottombar { display: flex; border-top: 1px solid var(--line); background: var(--pane); padding: 5px 2px 9px; }
+.bottombar .t { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 10.5px; font-weight: 500; color: var(--ink-3); }
+.bottombar .t svg { width: 19px; height: 19px; } .bottombar .t.on { color: var(--accent-ink); }
+.pane { background: var(--pane); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.pane-h { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.pane-h h2 { margin: 0; font-size: 13px; font-weight: 600; } .pane-h .meta { color: var(--ink-3); font-size: 12px; } .pane-h .sp { flex: 1; }
+.tabs { display: inline-flex; }
+.tabs button { border: 0; background: none; padding: 6px 2px; margin-right: 16px; color: var(--ink-2); font-weight: 500; cursor: pointer; border-bottom: 2px solid transparent; }
+.tabs button.on { color: var(--ink); border-bottom-color: var(--accent); }
+.seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; background: var(--pane); padding: 4px 10px; color: var(--ink-2); font-weight: 500; cursor: pointer; border-left: 1px solid var(--line-2); font-size: 12.5px; }
+.seg button:first-child { border-left: 0; } .seg button.on { background: var(--raised); color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); }
+.btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line-2); background: var(--raised); padding: 5px 11px; border-radius: 6px; font-weight: 500; cursor: pointer; font-size: 12.5px; white-space: nowrap; }
+.btn:hover { background: var(--hover); } .btn.q { background: none; border-color: transparent; color: var(--ink-2); }
+.btn svg, .ib svg { width: 14px; height: 14px; } .ib { width: 26px; height: 26px; display: inline-grid; place-items: center; border-radius: 6px; border: 1px solid transparent; background: none; color: var(--ink-3); cursor: pointer; }
+.ib:hover { border-color: var(--line-2); color: var(--ink); background: var(--raised); }
+.pick { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line-2); border-radius: 6px; padding: 5px 10px; background: var(--pane); font-weight: 500; font-size: 12.5px; cursor: pointer; }
+.tag { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 4px; white-space: nowrap; background: var(--raised); color: var(--ink-2); border: 1px solid var(--line); }
+.tag.up { background: var(--up-bg); color: var(--up); border-color: transparent; } .tag.down { background: var(--down-bg); color: var(--down); border-color: transparent; }
+.tag.warn { background: var(--warn-bg); color: var(--warn); border-color: transparent; } .tag.info { background: var(--info-bg); color: var(--info); border-color: transparent; }
+.tag.acc { background: var(--accent-bg); color: var(--accent-ink); border-color: transparent; }
+.led { width: 6px; height: 6px; border-radius: 50%; background: currentColor; display: inline-block; flex: none; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3); padding: 8px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 9px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; } tr:last-child td { border-bottom: 0; }
+tbody tr:hover td { background: var(--hover); } th.r, td.r { text-align: right; }
+.sub { color: var(--ink-3); font-size: 12px; }
+.spark { width: 84px; height: 22px; display: block; }
+.grid { display: grid; gap: 14px; } .cols { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 14px; align-items: start; }
+.phone .cols { grid-template-columns: 1fr; }
+.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 8px; background: var(--pane); margin-bottom: 14px; }
+.facts > div { padding: 11px 14px; border-left: 1px solid var(--line); } .facts > div:first-child { border-left: 0; }
+.facts .k { font-size: 11px; color: var(--ink-3); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; } .facts .v { font-size: 18px; font-weight: 600; margin-top: 3px; }
+.phone .facts { grid-template-columns: 1fr 1fr; } .phone .facts > div:nth-child(3) { border-left: 0; border-top: 1px solid var(--line); } .phone .facts > div:nth-child(4) { border-top: 1px solid var(--line); }
+.verdict { display: flex; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.verdict .bar { width: 3px; border-radius: 2px; background: var(--down); flex: none; }
+.verdict b { display: block; font-size: 14px; } .list .it { display: flex; gap: 10px; padding: 9px 14px; border-bottom: 1px solid var(--line); align-items: flex-start; }
+.list .it:last-child { border-bottom: 0; } .list .it .w { flex: 1; min-width: 0; } .list .it .tm { font: 12px var(--num); color: var(--ink-3); width: 40px; flex: none; padding-top: 1px; }
+.grp { padding: 10px 14px 4px; font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); background: var(--raised); border-bottom: 1px solid var(--line); }
+.mkt { font-weight: 600; }
+.split { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 14px; align-items: start; }
 .phone .split { grid-template-columns: 1fr; }
-.sections a { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; color: var(--text-2); text-decoration: none; font-weight: 600; cursor: pointer; }
-.sections a.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); } .sections a .chip { margin-left: auto; }
-.phone .sections { display: flex; overflow-x: auto; gap: 6px; padding-bottom: 4px; } .phone .sections a { white-space: nowrap; background: var(--surface-2); }
-.hist-day { color: var(--text-3); font-size: 12px; font-weight: 700; margin: 16px 0 6px; }
-.filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
-.fchip { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 5px 11px; font-weight: 600; font-size: 12.5px; cursor: pointer; color: var(--text-2); }
-.fchip.on { border-color: var(--accent); background: var(--accent-weak); color: var(--text); } .fchip .n { color: var(--text-3); font-weight: 600; }
-.after { color: var(--info); font-size: 12px; margin-top: 2px; }
-.mk-h { display: flex; align-items: baseline; gap: 10px; } .mk-h .px { font-weight: 700; } .mk-h .chg { font-size: 12.5px; font-weight: 700; }
-.spark { width: 100%; height: 44px; display: block; margin: 6px 0 2px; }
-.legend { color: var(--text-3); font-size: 12px; text-align: center; padding: 0 16px 24px; }
-.view { display: none; } .view.on { display: block; }
+.secs { display: flex; flex-direction: column; gap: 1px; } .secs a { display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 6px; color: var(--ink-2); cursor: pointer; font-weight: 500; }
+.secs a.on { background: var(--raised); color: var(--ink); box-shadow: inset 2px 0 0 var(--accent); } .secs svg { width: 15px; height: 15px; } .secs .tag { margin-left: auto; }
+.phone .secs { flex-direction: row; overflow-x: auto; gap: 6px; } .phone .secs a { white-space: nowrap; border: 1px solid var(--line); }
+.set { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.set:last-child { border-bottom: 0; } .set .l { font-weight: 500; } .set .d { color: var(--ink-3); font-size: 12px; margin-top: 1px; }
+.sw { position: relative; width: 34px; height: 20px; display: inline-block; cursor: pointer; }
+.sw input { position: absolute; opacity: 0; } .sw span { position: absolute; inset: 0; background: var(--off); border-radius: 10px; transition: background .15s; }
+.sw span::after { content: ""; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--knob); transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.35); }
+.sw input:checked + span { background: var(--accent); } .sw input:checked + span::after { transform: translateX(14px); }
+.sw input:focus-visible + span { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.sw.mixed span { background: var(--warn); opacity: .75; }
+.fld { display: inline-flex; align-items: stretch; border: 1px solid var(--line-2); border-radius: 6px; background: var(--bg); overflow: hidden; }
+.fld input { width: 74px; border: 0; background: none; text-align: right; padding: 5px 8px; font-family: var(--num); outline: none; }
+.fld span { display: grid; place-items: center; padding: 0 8px; color: var(--ink-3); font-size: 11.5px; border-left: 1px solid var(--line); background: var(--raised); }
+.fld:focus-within { border-color: var(--accent); }
+.with { display: flex; align-items: center; gap: 10px; } .with .sub { white-space: nowrap; }
+.rule { margin: 12px 14px 14px; border: 1px dashed var(--line-2); border-radius: 6px; padding: 10px 12px; font-size: 12.5px; color: var(--ink-2); }
+.rule .rh { display: flex; align-items: center; gap: 8px; color: var(--ink); font-weight: 600; margin-bottom: 4px; } .rule a { color: var(--accent-ink); font-weight: 500; cursor: pointer; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.chk { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border: 1px solid var(--line-2); border-radius: 5px; font-size: 12.5px; cursor: pointer; color: var(--ink-2); background: var(--pane); }
+.chk.on { border-color: var(--accent); color: var(--ink); background: var(--accent-bg); } .chk .c { font: 11px var(--num); color: var(--ink-3); }
+.after { margin-top: 3px; font-size: 12px; color: var(--info); }
+.toast { position: absolute; right: 18px; bottom: 18px; display: flex; gap: 8px; align-items: center; background: var(--raised); border: 1px solid var(--line-2); border-left: 3px solid var(--up); padding: 9px 14px; border-radius: 6px; font-weight: 500; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+.phone .toast { left: 12px; right: 12px; bottom: 74px; }
+.rel { position: relative; }
+@media (prefers-reduced-motion: reduce) { .sw span, .sw span::after { transition: none; } }
 </style>
 </head>
 <body>
 <div class="mock">
-  <b>TradeGenome · app design mockup (doc 83)</b>
-  <span class="grp" id="m-dev"><button data-v="desktop" class="on">Desktop</button><button data-v="phone">Phone</button></span>
-  <span class="grp" id="m-page"><button data-v="home" class="on">Home</button><button data-v="now">Alerts · Now</button><button data-v="history">Alerts · History</button><button data-v="settings">Alerts · Settings</button></span>
-  <span class="grp" id="m-theme"><button data-v="dark" class="on">Dark</button><button data-v="light">Light</button></span>
-  <span class="note">MOCKUP: every price, trade and number here is a made-up sample to show the layout. Nothing is live and nothing here is a result.</span>
+  <b>TradeGenome · app design, version 2 (doc 83)</b>
+  <span class="g" id="m-dev"><button data-v="desktop" class="on">Desktop</button><button data-v="phone">Phone</button></span>
+  <span class="g" id="m-page"><button data-v="home" class="on">Home</button><button data-v="now">Alerts · Now</button><button data-v="history">Alerts · History</button><button data-v="settings">Alerts · Settings</button></span>
+  <span class="g" id="m-theme"><button data-v="dark" class="on">Dark</button><button data-v="light">Light</button></span>
+  <span class="note">MOCKUP: every price, trade and number is a made-up sample to show the layout. Nothing here is live or a result.</span>
 </div>
 <div class="stage"><div class="frame desktop" id="frame"></div></div>
-<div class="legend">One design for every page: the same switches, buttons, cards, chips and spacing. Desktop: a left sidebar. Phone: the bottom bar. Dark is the default; Light is the same app in light colours (remembered per device in the build).</div>
-
-<template id="t-side">
-  <aside class="side">
-    <div class="brand"><svg viewBox="0 0 92 92"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#6d7cf0"/></linearGradient></defs><path d="M4 46 Q46 0 88 46 Q46 92 4 46 Z" fill="url(#g)"/><circle cx="46" cy="46" r="24" fill="var(--surface)"/><g fill="#34d399"><rect x="30" y="46" width="5" height="10"/><rect x="38" y="42" width="5" height="12"/><rect x="46" y="44" width="5" height="8"/><rect x="54" y="35" width="5" height="12"/></g></svg>TradeGenome</div>
-    <nav class="nav" id="nav"></nav>
-    <div class="foot">
-      <div style="display:flex;align-items:center;gap:8px"><span class="dot" style="color:var(--up)"></span>All systems running</div>
-      <div style="display:flex;align-items:center;justify-content:space-between">Theme <span class="seg" style="padding:2px"><button class="th on" data-th="dark" style="padding:3px 9px">Dark</button><button class="th" data-th="light" style="padding:3px 9px">Light</button></span></div>
-    </div>
-  </aside>
-</template>
-
+<div class="caption">Version 2: a trading-terminal layout. Panes divided by hairlines, a market ribbon on top, prices in a numeric face, colour only for meaning (up, down, warning, the selected item).</div>
 <script>
 const I = {
-  home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
-  markets: '<path d="M4 19V9m6 10V5m6 14v-7m4 7V3"/>',
-  journal: '<path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6zM9 7h6M9 11h6"/>',
-  alerts: '<path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/>',
-  rules: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
-  bell: '<path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/>',
-  eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
-  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-  check: '<path d="M5 12l5 5 9-10"/>', pin: '<path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/>',
-  brief: '<path d="M4 8h16v11H4zM9 8V5h6v3"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
-  target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
-  pause: '<path d="M9 5v14M15 5v14"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', plus: '<path d="M12 5v14M5 12h14"/>',
-  send: '<path d="M4 12l16-8-6 16-2-7z"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
-  device: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>', chev: '<path d="M9 6l6 6-6 6"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  home: '<path d="M4 10.5 12 4l8 6.5V20H4z"/><path d="M10 20v-5h4v5"/>', markets: '<path d="M4 20V10M10 20V4M16 20v-8M20 20V7"/>',
+  journal: '<path d="M7 4h10a1 1 0 0 1 1 1v15H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M9 9h6M9 13h4"/>', alerts: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  rules: '<circle cx="12" cy="12" r="8.5"/><path d="M15 9l-1.8 4.2L9 15l1.8-4.2z"/>', pause: '<path d="M9 6v12M15 6v12"/>', trash: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>',
+  plus: '<path d="M12 6v12M6 12h12"/>', chev: '<path d="M7 10l5 5 5-5"/>', lock: '<rect x="6" y="11" width="12" height="9" rx="1.5"/><path d="M9 11V8.5a3 3 0 0 1 6 0V11"/>',
+  send: '<path d="M5 12l14-7-5 14-2.5-5.5z"/>', device: '<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M9 20h6"/>', pin: '<path d="M12 20s6-5.6 6-10.5a6 6 0 0 0-12 0C6 14.4 12 20 12 20z"/>',
+  brief: '<rect x="4" y="8" width="16" height="11" rx="1.5"/><path d="M9 8V6h6v2"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>', search: '<circle cx="11" cy="11" r="6"/><path d="M19 19l-3.5-3.5"/>',
+  ext: '<path d="M14 5h5v5M19 5l-8 8M17 14v5H5V7h5"/>',
 };
-const svg = (k, extra = "") => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ${extra}>${I[k]}</svg>`;
-const sw = (on, mixed = false) => `<label class="sw${mixed ? " mixed" : ""}"><input type="checkbox"${on ? " checked" : ""}><span></span></label>`;
-const NAV = [["home", "Home"], ["markets", "Markets"], ["journal", "Journal"], ["alerts", "Alerts", "3"], ["rules", "Rules"]];
-let M = { dev: "desktop", page: "home", theme: "dark", hist: new Set(["setups", "price", "levels", "trades"]), sec: "delivery", toast: false };
-
-function spark(seed, up) {
-  let y = 22, d = "M0 " + y;
-  for (let i = 1; i <= 60; i++) { y += Math.sin(i * seed) * 2.2 + (up ? -0.25 : 0.25); y = Math.max(4, Math.min(40, y)); d += ` L${i * 5} ${y.toFixed(1)}`; }
-  const c = up ? "var(--up)" : "var(--down)";
-  return `<svg class="spark" viewBox="0 0 300 44" preserveAspectRatio="none"><path d="${d} L300 44 L0 44Z" fill="${c}" opacity=".10"/><path d="${d}" fill="none" stroke="${c}" stroke-width="1.8"/></svg>`;
+const ic = (k, a = "") => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ${a}>${I[k]}</svg>`;
+const sw = (on, mixed) => `<label class="sw${mixed ? " mixed" : ""}"><input type="checkbox"${on ? " checked" : ""}><span></span></label>`;
+const NAV = [["home", "Home"], ["markets", "Markets"], ["journal", "Journal"], ["alerts", "Alerts", 3], ["rules", "Rules"]];
+const MK = [["GOLD", "3,719.51", "+12.40", "+0.33%", 1, .7, "▲ +45", "EMA5 · EMA buy · trendline", "watching", ""],
+  ["SILVER", "45.08", "−0.37", "−0.81%", 0, 1.3, "▼ −60", "EMA5", "watching", ""],
+  ["NATGAS", "3.780", "−0.007", "−0.18%", 0, .9, "▼ −35", "FVG after CHoCH", "ready", "warn"],
+  ["CRUDE", "82.11", "+0.42", "+0.51%", 1, 1.7, "▲ +20", "FVG after CHoCH", "in trade", "up"],
+  ["BTC", "96,410", "+1,210", "+1.27%", 1, 2.1, "▲ +70", "—", "", ""], ["ETH", "3,412", "−22", "−0.64%", 0, .5, "▼ −15", "—", "", ""]];
+let M = { dev: "desktop", page: "home", theme: "dark", sec: "delivery", cats: new Set(["setups", "price", "levels", "trades"]), toast: false };
+function spark(seed, up, w = 84, h = 22) {
+  let y = h / 2, pts = [];
+  for (let i = 0; i <= 40; i++) { y += Math.sin(i * seed * 1.7) * 1.1 + (up ? -.12 : .12); y = Math.max(2, Math.min(h - 2, y)); pts.push([i * w / 40, y]); }
+  const d = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" "), c = up ? "var(--up)" : "var(--down)", e = pts[pts.length - 1];
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><path d="${d} L${w} ${h} L0 ${h}Z" fill="${c}" opacity=".12"/><path d="${d}" fill="none" stroke="${c}" stroke-width="1.3"/><circle cx="${e[0]}" cy="${e[1]}" r="1.8" fill="${c}"/></svg>`;
 }
-
-// ---- pages ----
+const ribbon = () => `<div class="ribbon">${MK.map(([n, p, c, pc, up]) => `<div class="tk"><b>${n}</b><span class="n">${p}</span><span class="n ${up ? "up" : "down"}">${pc}</span></div>`).join("")}</div>`;
 const P = {};
-P.home = () => `
-  <div class="status">${svg("check", 'style="width:18px;height:18px"')} Everything is running <small>· feeds 6 of 6 · database · alerts · account sync</small></div>
-  <div class="grid g3" style="margin-bottom:16px">
-    <div class="card kpi"><div class="k">Today</div><div class="v">−₹1,016</div><div class="d" style="color:var(--down)">3 trades · −5.7R</div></div>
-    <div class="card kpi"><div class="k">Coach</div><div class="v" style="font-size:18px">Stand aside</div><div class="d muted">month brake · −23.7 %</div></div>
-    <div class="card kpi"><div class="k">Open positions</div><div class="v">1</div><div class="d" style="color:var(--up)">CRUDE ▲ · +₹184</div></div>
+P.home = () => {
+  const ph = M.dev === "phone";
+  const rows = MK.map(([n, p, c, pc, up, s, bias, strat, st, tone]) => ph
+    ? `<tr><td><div class="mkt">${n}</div><div class="sub">${strat}</div></td><td>${st ? `<span class="tag ${tone}">${st}</span>` : ""}</td><td class="r"><div class="n">${p}</div><div class="n ${up ? "up" : "down"}" style="font-size:12px">${pc}</div></td></tr>`
+    : `<tr><td class="mkt">${n}</td><td class="r n">${p}</td><td class="r n ${up ? "up" : "down"}">${c}</td><td class="r n ${up ? "up" : "down"}">${pc}</td><td>${spark(s, up)}</td>
+       <td class="n mid" style="white-space:nowrap">${bias}</td><td class="mid" style="font-size:12.5px">${strat}</td><td>${st ? `<span class="tag ${tone}">${st}</span>` : '<span class="dim">—</span>'}</td>
+       <td class="r"><button class="btn q">Chart</button></td></tr>`).join("");
+  const head = ph ? "" : `<thead><tr><th>Market</th><th class="r">Last</th><th class="r">Chg</th><th class="r">%</th><th>Today</th><th>Bias</th><th>Live strategies</th><th>Setup</th><th></th></tr></thead>`;
+  return `
+  <div class="facts">
+    <div><div class="k">Today</div><div class="v n down">−₹1,016</div><div class="sub">3 trades · −5.7R</div></div>
+    <div><div class="k">This week</div><div class="v n down">−11.1R</div><div class="sub">brake: half risk</div></div>
+    <div><div class="k">Open</div><div class="v n up">+₹184</div><div class="sub">CRUDE long · +0.6R</div></div>
+    <div><div class="k">Systems</div><div class="v" style="font-size:14px;display:flex;align-items:center;gap:7px;margin-top:6px"><span class="led up"></span>All running</div><div class="sub">feeds 6/6 · alerts · sync</div></div>
   </div>
-  <div class="label">Markets</div>
-  <div class="grid g3">${[["GOLD", "3,719.51", "+12.40 (+0.33%)", true, 0.7, "EMA5 watching · EMA buy watching"], ["SILVER", "45.08", "−0.37 (−0.81%)", false, 1.3, "EMA5 watching"],
-    ["NATGAS", "3.780", "−0.007 (−0.18%)", false, 0.9, "FVG after CHoCH ▼ ready · stand aside"], ["CRUDE", "82.11", "+0.42 (+0.51%)", true, 1.7, "In the trade · +0.6R"],
-    ["BTC", "96,410", "+1,210 (+1.27%)", true, 2.1, "no live strategy"], ["ETH", "3,412", "−22 (−0.64%)", false, 0.5, "no live strategy"]].map(([n, p, c, up, s, st]) => `
-    <div class="card"><div class="card-h"><h3>${n}</h3><span class="chip ${up ? "up" : "down"}">${up ? "▲" : "▼"} bias</span><span class="sp"></span><span class="chip"><span class="dot" style="color:var(--up)"></span>Live</span></div>
-      <div class="card-b"><div class="mk-h"><span class="px" style="font-size:22px">${p}</span><span class="chg" style="color:${up ? "var(--up)" : "var(--down)"}">${c}</span></div>${spark(s, up)}
-      <div class="s muted" style="font-size:12.5px;margin-bottom:10px">${st}</div>
-      <div style="display:flex;gap:8px"><button class="btn primary sm">Open chart</button><button class="btn sm">Replay</button><button class="btn ghost sm">Strategies</button></div></div></div>`).join("")}</div>`;
-
-const MK = [
-  { n: "GOLD", px: "3,719.51", atr: "12.16", strat: [["eye", "", "EMA5", "watching", "no setup forming"], ["eye", "", "EMA buy 15M", "watching", "no setup forming"], ["clock", "info", "EMA200 trendline F1", "forming", "15M close beyond 3,725.4 makes it ready"]],
-    al: [["▲ 3,946.84", "+227.33 · 17.7 ATR", "once", false], ["▲ 3,929.24", "+209.73 · 16.3 ATR", "every time", true]], lv: "7 untouched · nearest 1D PDH 3,863.51 (+144.00 · 11.2 ATR)" },
-  { n: "NATGAS", px: "3.780", atr: "0.0139", strat: [["target", "warn", "FVG after CHoCH ▼", "ready", "entry 3.791 · SL 3.802 · stand aside: month brake −23.7 %"]],
-    al: [["▼ 3.068", "−0.712 · 82.8 ATR", "every time", false]], lv: "8 untouched · nearest 1D PDH 3.808 (+0.028 · 3.3 ATR)" },
-  { n: "CRUDE", px: "82.11", atr: "0.31", strat: [["brief", "up", "FVG after CHoCH ▲", "in the trade", "entry 82.47 · SL 81.78 · target 83.16 · +0.6R now"]],
-    al: [], lv: "5 untouched · nearest 4H level 82.69 (+0.58 · 1.9 ATR)" },
-];
-P.now = () => `<div class="grid ${M.dev === "desktop" ? "g2" : ""}">${MK.map((m) => `
-  <div class="card"><div class="card-h"><h3>${m.n}</h3><span class="sub">${m.px} · ATR ${m.atr}</span><span class="sp"></span><button class="btn sm">${svg("plus", 'style="width:14px;height:14px"')} Alert</button></div><div class="card-b">
-    <div class="label" style="margin-top:0">Strategies watching</div>
-    ${m.strat.map(([ic, tone, name, st, line]) => `<div class="row"><span class="ic ${tone}">${svg(ic)}</span><div class="grow"><div class="t">${name}</div><div class="s">${line}</div></div>
-      <span class="chip ${st === "ready" ? "warn" : st === "in the trade" ? "up" : st === "forming" ? "info" : ""}">${st}</span></div>`).join("")}
-    <div class="label">Your alerts waiting to fire</div>
-    ${m.al.length ? m.al.map(([lv, d, rep, paused]) => `<div class="row" style="${paused ? "opacity:.55" : ""}"><span class="ic accent">${svg("bell")}</span><div class="grow"><div class="t">${lv}</div><div class="s">${d} · ${rep}${paused ? " · paused" : ""}</div></div>
-      <button class="icon-btn" title="${paused ? "Resume" : "Pause"}">${svg("pause")}</button><button class="icon-btn" title="Delete">${svg("trash")}</button></div>`).join("") : '<div class="row"><span class="muted">None. Add one with ＋ Alert.</span></div>'}
-    <div class="label">Key levels</div><div class="row"><span class="ic">${svg("pin")}</span><div class="grow"><div class="s">${m.lv}</div></div></div>
-  </div></div>`).join("")}</div>`;
-
-const H = [
-  ["Today", [["12:05", "setups", "target", "CRUDE BUY · FVG after CHoCH result", "Target hit at 12:04 IST, 83.16", ["won +0.97R", "up"], "you took it"],
-    ["11:31", "price", "bell", "GOLD price alert", "GOLD reached 3,883.15 ↑", null, null, "15 min later 9.94 above · 1 h later 12.74 below · ran on 11.73 · came back 14.06 · closed back below after 5 min"],
-    ["10:53", "setups", "target", "CRUDE BUY · FVG after CHoCH setup", "BUY CRUDE: entry limit 82.47", ["won +0.97R", "up"], "you took it"],
-    ["08:15", "setups", "target", "SILVER SELL · EMA5 result", "EMA5 target reached at 08:14", ["won +0.96R", "up"], null],
-    ["06:38", "setups", "target", "GOLD SELL · EMA5 result", "EMA5 SL reached at 06:37", ["lost −1.09R", "down"], "you left it"],
-    ["06:25", "levels", "pin", "GOLD key level", "3,727.50 is 1.02 above 1D PDL 3,726.48 · untouched", null, null]]],
-  ["Yesterday", [["21:44", "setups", "target", "NATGAS SELL · FVG after CHoCH setup", "SELL NATGAS: entry limit 3.553", ["not filled", ""], null],
-    ["16:03", "setups", "target", "CRUDE BUY · FVG after CHoCH setup", "BUY CRUDE: entry limit 83.40", ["won +0.97R", "up"], "you left it"]]],
-];
-const CATS = [["setups", "Setups", 180], ["near", "Near misses", 135], ["price", "My price alerts", 15], ["levels", "Key levels", 54], ["trades", "Trades", 2], ["system", "System", 10]];
-P.history = () => `
-  <div class="filters">${CATS.map(([k, n, c]) => `<span class="fchip${M.hist.has(k) ? " on" : ""}" data-cat="${k}">${n} <span class="n">${c}</span></span>`).join("")}
-    <span style="flex:1"></span><span class="seg"><button>1 d</button><button>3 d</button><button class="on">7 d</button><button>30 d</button></span></div>
-  <div class="grid ${M.dev === "desktop" ? "" : ""}" style="grid-template-columns:${M.dev === "desktop" ? "1fr 300px" : "1fr"};align-items:start">
-  <div class="card"><div class="card-b" style="padding-top:2px">${H.map(([day, rows]) => `<div class="hist-day">${day}</div>` + rows.filter((r) => M.hist.has(r[1])).map(([t, cat, ic, title, line, out, dec, after]) => `
-    ${M.dev === "phone"
-      ? `<div class="row" style="align-items:flex-start"><span class="ic ${cat === "setups" ? "accent" : cat === "price" ? "info" : ""}">${svg(ic)}</span>
-          <div class="grow"><div style="display:flex;gap:8px;align-items:baseline"><span class="t" style="flex:1">${title}</span><span class="muted" style="font-size:12px">${t}</span></div>
-          <div class="s">${line}</div>${after ? `<div class="after">↳ ${after}</div>` : ""}
-          ${out || dec ? `<div style="display:flex;gap:6px;margin-top:6px">${out ? `<span class="chip ${out[1]}">${out[0]}</span>` : ""}${dec ? `<span class="chip accent">${dec}</span>` : ""}</div>` : ""}</div></div>`
-      : `<div class="row"><span class="muted" style="width:44px;font-size:12.5px">${t}</span><span class="ic ${cat === "setups" ? "accent" : cat === "price" ? "info" : ""}">${svg(ic)}</span>
-          <div class="grow"><div class="t">${title}</div><div class="s">${line}</div>${after ? `<div class="after">↳ ${after}</div>` : ""}</div>
-          <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">${out ? `<span class="chip ${out[1]}">${out[0]}</span>` : ""}${dec ? `<span class="chip accent">${dec}</span>` : ""}</div></div>`}`).join("")).join("")}</div></div>
-  <div class="card"><div class="card-h"><h3>Strategy results</h3><span class="sub">live</span></div><div class="card-b">
-    ${[["GOLD · EMA5", "36 trades · 20 won", "+61.56 pts", "up"], ["GOLD · EMA buy 15M", "4 trades · 2 won", "−7.89 pts", "down"], ["GOLD · EMA200 trendline", "5 trades · 1 won", "+2.27R", "up"],
-      ["NATGAS · FVG after CHoCH", "6 trades · 4 won", "+1.63R", "up"], ["CRUDE · FVG after CHoCH", "9 trades · 7 won", "+4.51R", "up"]].map(([n, s, v, t]) =>
-      `<div class="row"><div class="grow"><div class="t" style="font-size:13px">${n}</div><div class="s">${s}</div></div><span class="num" style="color:var(--${t})">${v}</span></div>`).join("")}</div></div></div>`;
-
-const SEC = [["delivery", "Delivery", "send", ""], ["device", "This device", "device", "On"], ["levels", "Key levels", "pin", ""], ["trades", "Open trades", "brief", ""], ["strategies", "Strategy alerts", "target", ""]];
-const setRow = (t, s, ctl) => `<div class="row"><div class="grow"><div class="t">${t}</div>${s ? `<div class="s">${s}</div>` : ""}</div>${ctl}</div>`;
-const num = (v, unit, atr) => `<span style="display:flex;align-items:center;gap:10px">${atr ? `<span class="hint">≈ ${atr} ATR</span>` : ""}<span class="field"><input value="${v}"><span>${unit}</span></span></span>`;
-const SETS = {
-  delivery: () => `<div class="card"><div class="card-h"><h3>Delivery</h3><span class="sub">applies to every market</span></div><div class="card-b">
-    ${setRow("Telegram", "messages with Show on chart", sw(true))}${setRow("Pop-ups", "on every device that switched them on", sw(true))}
-    ${setRow("Market hours only", '<span class="chip warn">differs by market</span> one tap makes it the same everywhere', sw(true, true))}${setRow("Sound", "a chime on an open chart", sw(true))}
-    ${setRow("Pause all alerts", "nothing is sent while paused", '<span class="seg"><button>30 min</button><button>2 h</button></span>')}
-    ${setRow("Send a test", "through Telegram and pop-ups", `<button class="btn sm">${svg("send", 'style="width:14px;height:14px"')} Send</button>`)}</div></div>`,
-  device: () => `<div class="card"><div class="card-h"><h3>This device</h3><span class="chip up"><span class="dot"></span>Pop-ups on</span></div><div class="card-b">
-    ${setRow("Windows PC", "switched on 19-11-2026 12:42 · alerts pop up here", '<span style="display:flex;gap:8px"><button class="btn sm">Send a test pop-up</button><button class="btn ghost sm danger">Switch off</button></span>')}
-    <div class="label">All your devices</div>${setRow("Android phone", "since 11:36", '<span class="chip up">on</span>')}${setRow("Windows PC (this one)", "since 12:42", '<span class="chip up">on</span>')}</div></div>`,
-  levels: () => `<div class="card"><div class="card-h"><h3>Key levels</h3><span class="sub">per market · points with the ATR beside them</span></div><div class="card-b">
-    ${[["GOLD", "2.00", "0.16"], ["SILVER", "0.05", "0.22"], ["NATGAS", "0.004", "0.29"], ["CRUDE", "0.10", "0.32"]].map(([n, v, a]) => setRow(n, "untouched PDH / PDL, EQ highs / lows, 4H levels", `<span style="display:flex;gap:14px;align-items:center">${num(v, "pts", a)}${sw(true)}</span>`)).join("")}</div></div>`,
-  trades: () => `<div class="card"><div class="card-h"><h3>Your open trades</h3><span class="sub">GOLD</span></div><div class="card-b">
-    ${setRow("Open-trade alerts", "near your SL / TP and at the amounts below", sw(true))}${setRow("Near SL / TP within", "", num("1.00", "pts", "0.08"))}
-    ${setRow("Alert at an open loss of", "empty = off", num("", "₹"))}${setRow("Alert at an open gain of", "empty = off", num("", "₹"))}</div></div>`,
-  strategies: () => `<div class="card"><div class="card-h"><h3>Strategy alerts</h3><span class="sub">GOLD · EMA5</span></div><div class="card-b">
-    ${setRow("Alerts", "", sw(true))}${setRow("Heads-up while forming", "", sw(true))}${setRow("Near-miss setups", "messages only, never the rule", sw(true))}${setRow("Small-gap messages", "", sw(false))}
-    ${setRow("Near-miss smallest gap", "", num("0.5", "pts"))}
-    <div class="lock">${svg("lock", 'style="width:14px;height:14px;vertical-align:-2px"')} <b>Rule 0.6 · read only</b> — gap 1.00 · body 45 % · cancel 0.25 · confirm 0.35 · stop setup + 1 · target 1R.<br>
-      Changing these is a new version of the strategy, tested first. <a>Strategies ›</a></div></div></div>`,
+  <div class="cols">
+    <div class="pane"><div class="pane-h"><h2>Watchlist</h2><span class="meta">6 markets · market hours</span><span class="sp"></span><span class="seg"><button class="on">All</button><button>Metals</button><button>Energy</button><button>Crypto</button></span></div>
+      <div style="overflow-x:auto"><table>${head}<tbody>${rows}</tbody></table></div></div>
+    <div class="grid">
+      <div class="pane"><div class="pane-h"><h2>Decision coach</h2><span class="sp"></span><span class="meta">rules v2</span></div>
+        <div class="verdict"><span class="bar"></span><div><b class="down">Stand aside</b><div class="mid" style="font-size:12.5px">Month brake: the month is at <span class="n">−23.7 %</span> of the account. Review first.</div></div></div>
+        <div class="list">${[["Daily stop", "reached · −5.7R of −3R", "down"], ["Losses in a row", "3 · next 2 at half risk", "warn"], ["News", "EIA storage in 30h", ""]].map(([a, b, t]) =>
+          `<div class="it"><div class="w"><div style="font-weight:500">${a}</div><div class="sub">${b}</div></div>${t ? `<span class="tag ${t}">${t === "down" ? "stop" : "brake"}</span>` : '<span class="tag">ok</span>'}</div>`).join("")}</div></div>
+      <div class="pane"><div class="pane-h"><h2>Latest alerts</h2><span class="sp"></span><button class="btn q">All ${ic("ext")}</button></div><div class="list">
+        ${[["12:05", "CRUDE · FVG after CHoCH", "target hit 83.16", "won +0.97R", "up"], ["11:31", "GOLD · price alert", "reached 3,883.15 ↑", "", ""], ["08:15", "SILVER · EMA5", "target reached", "won +0.96R", "up"], ["06:38", "GOLD · EMA5", "SL reached", "lost −1.09R", "down"]].map(([t, a, b, o, tone]) =>
+          `<div class="it"><span class="tm">${t}</span><div class="w"><div style="font-weight:500">${a}</div><div class="sub">${b}</div></div>${o ? `<span class="tag ${tone}">${o}</span>` : ""}</div>`).join("")}</div></div>
+    </div>
+  </div>`;
 };
-P.settings = () => `<div class="split"><nav class="sections">${SEC.map(([k, n, ic, ch]) => `<a class="${M.sec === k ? "on" : ""}" data-sec="${k}">${svg(ic, 'style="width:17px;height:17px"')} ${n}${ch ? `<span class="chip up">${ch}</span>` : ""}</a>`).join("")}</nav>
-  <div>${SETS[M.sec]()}</div></div>`;
-
-const TITLE = { home: "Home", now: "Alerts", history: "Alerts", settings: "Alerts" };
-function topbar() {
-  const alerts = M.page !== "home";
-  const tabs = alerts ? `<span class="seg">${[["now", "Now"], ["history", "History"], ["settings", "Settings"]].map(([k, n]) => `<button data-page="${k}" class="${M.page === k ? "on" : ""}">${n}</button>`).join("")}</span>` : "";
-  const right = alerts ? `<span class="select">All markets ${svg("chev", 'style="width:14px;height:14px;transform:rotate(90deg)"')}</span>` : `<span class="select">${svg("search", 'style="width:15px;height:15px"')} Search pages, docs, experiments</span>`;
-  if (M.dev === "phone") return `<div class="top" style="flex-wrap:wrap;gap:10px"><h1>${TITLE[M.page]}</h1><span class="sp"></span>${alerts ? '<span class="select" style="padding:5px 10px">All ▾</span>' : ""}<button class="icon-btn th-toggle" title="Dark / light">◐</button>${tabs ? `<div style="flex-basis:100%">${tabs.replace('class="seg"', 'class="seg" style="display:flex"').replaceAll("<button ", '<button style="flex:1" ')}</div>` : ""}</div>`;
-  return `<div class="top"><h1>${TITLE[M.page]}</h1>${tabs}<span class="sp"></span>${right}<span class="chip up"><span class="dot"></span>Telegram · not paused</span></div>`;
+P.now = () => {
+  const ph = M.dev === "phone";
+  const W = [["GOLD", "3,719.51", "12.16", [["EMA5", "watching", "", "no setup forming"], ["EMA buy 15M", "watching", "", "no setup forming"], ["EMA200 trendline F1", "forming", "info", "ready if a 15M close is beyond 3,725.4"]],
+    [["▲ 3,946.84", "+227.33", "17.7", "once", false], ["▲ 3,929.24", "+209.73", "16.3", "every time", true]], "PDH 3,863.51 · +144.00 · 11.2 ATR"],
+    ["NATGAS", "3.780", "0.0139", [["FVG after CHoCH ▼", "ready", "warn", "entry 3.791 · SL 3.802 · stand aside: month brake"]], [["▼ 3.068", "−0.712", "82.8", "every time", false]], "PDH 3.808 · +0.028 · 3.3 ATR"],
+    ["CRUDE", "82.11", "0.31", [["FVG after CHoCH ▲", "in trade", "up", "entry 82.47 · SL 81.78 · TP 83.16 · +0.6R"]], [], "4H 82.69 · +0.58 · 1.9 ATR"]];
+  return `<div class="pane">${W.map(([n, p, atr, strat, al, lv]) => `
+    <div class="grp" style="display:flex;align-items:center;gap:10px;text-transform:none;letter-spacing:0;font-size:12.5px;color:var(--ink);padding:9px 14px">
+      <b style="font-weight:650">${n}</b><span class="n mid">${p}</span><span class="dim">ATR(15M) <span class="n">${atr}</span></span><span style="flex:1"></span><button class="btn">${ic("plus")} Price alert</button></div>
+    <table><tbody>
+      ${strat.map(([s, st, tone, d]) => ph
+        ? `<tr><td><div style="font-weight:500">${s}</div><div class="sub">${d}</div></td><td class="r"><span class="tag ${tone}">${st}</span></td></tr>`
+        : `<tr><td style="width:34%"><span class="dim" style="font-size:11px;margin-right:8px">STRATEGY</span><span style="font-weight:500">${s}</span></td><td style="width:14%"><span class="tag ${tone}">${st}</span></td><td class="mid">${d}</td><td></td></tr>`).join("")}
+      ${al.map(([lv, d, a, rep, paused]) => ph
+        ? `<tr style="${paused ? "opacity:.5" : ""}"><td><div class="n" style="font-weight:600">${lv}</div><div class="sub"><span class="n">${d}</span> · ${a} ATR · ${rep}${paused ? " · paused" : ""}</div></td><td class="r" style="white-space:nowrap"><button class="ib">${ic("pause")}</button><button class="ib">${ic("trash")}</button></td></tr>`
+        : `<tr style="${paused ? "opacity:.5" : ""}"><td><span class="dim" style="font-size:11px;margin-right:8px">YOUR ALERT</span><span class="n" style="font-weight:600">${lv}</span></td><td><span class="tag">${paused ? "paused" : rep}</span></td>
+           <td class="mid"><span class="n">${d}</span> from price · <span class="n">${a}</span> ATR</td><td class="r" style="white-space:nowrap"><button class="ib" title="Pause">${ic("pause")}</button><button class="ib" title="Delete">${ic("trash")}</button></td></tr>`).join("")}
+      ${ph ? `<tr><td colspan="2" class="sub">Key level · <span class="n">${lv}</span></td></tr>` : `<tr><td><span class="dim" style="font-size:11px;margin-right:8px">KEY LEVEL</span>nearest</td><td></td><td class="mid n" style="font-size:12.5px">${lv}</td><td></td></tr>`}
+    </tbody></table>`).join("")}</div>`;
+};
+const CATS = [["setups", "Setups", 180], ["near", "Near misses", 135], ["price", "Price alerts", 15], ["levels", "Key levels", 54], ["trades", "Trades", 2], ["system", "System", 10]];
+const H = [["Today", [["12:05", "setups", "CRUDE", "FVG after CHoCH · result", "target hit 83.16", ["won +0.97R", "up"], "took"],
+  ["11:31", "price", "GOLD", "price alert", "reached 3,883.15 ↑", null, null, "15 min later 9.94 above · 1 h later 12.74 below · ran on 11.73 · came back 14.06 · closed back below after 5 min"],
+  ["10:53", "setups", "CRUDE", "FVG after CHoCH · setup", "buy limit 82.47", ["won +0.97R", "up"], "took"], ["08:15", "setups", "SILVER", "EMA5 · result", "target reached", ["won +0.96R", "up"], null],
+  ["06:38", "setups", "GOLD", "EMA5 · result", "SL reached", ["lost −1.09R", "down"], "left"], ["06:25", "levels", "GOLD", "key level", "1.02 above 1D PDL 3,726.48", null, null]]],
+  ["Yesterday", [["21:44", "setups", "NATGAS", "FVG after CHoCH · setup", "sell limit 3.553", ["not filled", ""], null], ["16:03", "setups", "CRUDE", "FVG after CHoCH · setup", "buy limit 83.40", ["won +0.97R", "up"], "left"]]]];
+P.history = () => {
+  const ph = M.dev === "phone";
+  const rows = H.map(([day, rs]) => `<div class="grp">${day}</div>` + rs.filter((r) => M.cats.has(r[1])).map(([t, cat, mk, ev, d, out, dec, after]) => ph
+    ? `<div class="it"><span class="tm">${t}</span><div class="w"><div><b style="font-weight:600">${mk}</b> <span class="mid">${ev}</span></div><div class="sub">${d}</div>${after ? `<div class="after">↳ ${after}</div>` : ""}
+        ${out || dec ? `<div style="display:flex;gap:6px;margin-top:6px">${out ? `<span class="tag ${out[1]}">${out[0]}</span>` : ""}${dec ? `<span class="tag acc">you ${dec} it</span>` : ""}</div>` : ""}</div></div>`
+    : `<div class="it"><span class="tm">${t}</span><div style="width:70px;font-weight:600">${mk}</div><div class="w"><div style="font-weight:500">${ev}</div><div class="sub">${d}</div>${after ? `<div class="after">↳ ${after}</div>` : ""}</div>
+        <div style="width:110px;text-align:right">${out ? `<span class="tag ${out[1]}">${out[0]}</span>` : ""}</div><div style="width:96px;text-align:right">${dec ? `<span class="tag acc">you ${dec} it</span>` : ""}</div></div>`).join("")).join("");
+  const res = [["GOLD · EMA5", "36", "20", "+61.56 pts", "up"], ["GOLD · EMA buy 15M", "4", "2", "−7.89 pts", "down"], ["GOLD · EMA200 trendline", "5", "1", "+2.27R", "up"], ["NATGAS · FVG after CHoCH", "6", "4", "+1.63R", "up"], ["CRUDE · FVG after CHoCH", "9", "7", "+4.51R", "up"]];
+  return `<div class="cols"><div class="pane"><div class="toolbar">${CATS.map(([k, n, c]) => `<span class="chk${M.cats.has(k) ? " on" : ""}" data-cat="${k}">${n} <span class="c">${c}</span></span>`).join("")}
+      <span style="flex:1"></span><span class="seg"><button>1D</button><button>3D</button><button class="on">7D</button><button>30D</button></span></div><div class="list">${rows}</div></div>
+    <div class="pane"><div class="pane-h"><h2>Strategy results</h2><span class="sp"></span><span class="meta">live</span></div>
+      <table><thead><tr><th>Strategy</th><th class="r">Trades</th><th class="r">Won</th><th class="r">Net</th></tr></thead><tbody>${res.map(([n, t, w, v, tone]) =>
+        `<tr><td style="font-size:12.5px">${n}</td><td class="r n">${t}</td><td class="r n">${w}</td><td class="r n ${tone}">${v}</td></tr>`).join("")}</tbody></table></div></div>`;
+};
+const SECS = [["delivery", "Delivery", "send"], ["device", "This device", "device", "On"], ["levels", "Key levels", "pin"], ["trades", "Open trades", "brief"], ["strategies", "Strategy alerts", "target"]];
+const set = (l, d, ctl) => `<div class="set"><div><div class="l">${l}</div>${d ? `<div class="d">${d}</div>` : ""}</div><div>${ctl}</div></div>`;
+const fld = (v, u, atr) => `<span class="with">${atr ? `<span class="sub">≈ <span class="n">${atr}</span> ATR</span>` : ""}<span class="fld"><input value="${v}"><span>${u}</span></span></span>`;
+const SETS = {
+  delivery: () => `<div class="pane"><div class="pane-h"><h2>Delivery</h2><span class="meta">every market</span></div>
+    ${set("Telegram", "Messages with Show on chart", sw(true))}${set("Pop-ups", "On every device that switched them on", sw(true))}
+    ${set("Market hours only", '<span class="warn">Differs by market.</span> One switch sets every market.', sw(true, true))}${set("Sound", "A chime on an open chart", sw(true))}
+    ${set("Pause all alerts", "Nothing is sent while paused", '<span class="seg"><button>30 min</button><button>2 h</button></span>')}
+    ${set("Send a test", "Telegram and pop-ups", `<button class="btn">${ic("send")} Send test</button>`)}</div>`,
+  device: () => `<div class="pane"><div class="pane-h"><h2>This device</h2><span class="tag up"><span class="led"></span>Pop-ups on</span></div>
+    ${set("Windows PC", "Switched on 19-11-2026 12:42", '<span class="with"><button class="btn">Send test pop-up</button><button class="btn q">Switch off</button></span>')}
+    <div class="grp">Your devices</div>${set("Android phone", "Since 19-11-2026 11:36", '<span class="tag up">on</span>')}${set("Windows PC", "This device", '<span class="tag up">on</span>')}</div>`,
+  levels: () => `<div class="pane"><div class="pane-h"><h2>Key levels</h2><span class="meta">alert when price is within the distance of an untouched PDH / PDL, EQ highs / lows or 4H level</span></div>
+    <table><thead><tr><th>Market</th><th class="r">Distance</th><th class="r">Alerts</th></tr></thead><tbody>${[["GOLD", "2.00", "0.16"], ["SILVER", "0.05", "0.22"], ["NATGAS", "0.004", "0.29"], ["CRUDE", "0.10", "0.32"]].map(([n, v, a]) =>
+      `<tr><td class="mkt">${n}</td><td class="r">${fld(v, "pts", a)}</td><td class="r">${sw(true)}</td></tr>`).join("")}</tbody></table></div>`,
+  trades: () => `<div class="pane"><div class="pane-h"><h2>Open trades</h2><span class="meta">GOLD</span></div>
+    ${set("Open-trade alerts", "Near your SL / TP, and at the amounts below", sw(true))}${set("Near SL / TP within", "", fld("1.00", "pts", "0.08"))}
+    ${set("Open loss alert", "Empty = off", fld("", "₹"))}${set("Open gain alert", "Empty = off", fld("", "₹"))}</div>`,
+  strategies: () => `<div class="pane"><div class="pane-h"><h2>Strategy alerts</h2><span class="meta">GOLD · EMA5</span><span class="sp"></span><span class="pick">EMA5 ${ic("chev", 'style="width:13px;height:13px"')}</span></div>
+    ${set("Alerts", "Setup ready, entry, result", sw(true))}${set("Heads-up while forming", "", sw(true))}${set("Near-miss setups", "Messages only, never the rule", sw(true))}${set("Small-gap messages", "", sw(false))}
+    ${set("Near-miss smallest gap", "", fld("0.5", "pts"))}
+    <div class="rule"><div class="rh">${ic("lock", 'style="width:14px;height:14px"')} Rule 0.6 · read only</div><span class="n" style="font-size:12px">gap 1.00 · body 45% · cancel 0.25 · confirm 0.35 · stop setup+1 · target 1R</span><br>
+      Changing these is a new version of the strategy, tested first. <a>Open in Strategies</a></div></div>`,
+};
+P.settings = () => `<div class="split"><nav class="secs">${SECS.map(([k, n, i, t]) => `<a class="${M.sec === k ? "on" : ""}" data-sec="${k}">${ic(i)} ${n}${t ? `<span class="tag up">${t}</span>` : ""}</a>`).join("")}</nav><div>${SETS[M.sec]()}</div></div>`;
+function head() {
+  const al = M.page !== "home", ph = M.dev === "phone";
+  const tabs = al ? `<span class="tabs">${[["now", "Now"], ["history", "History"], ["settings", "Settings"]].map(([k, n]) => `<button data-page="${k}" class="${M.page === k ? "on" : ""}">${n}</button>`).join("")}</span>` : "";
+  const title = al ? "Alerts" : "Home";
+  if (ph) return `<div class="head"><h1>${title}</h1><span class="sp"></span>${al ? `<span class="pick">All markets ${ic("chev", 'style="width:13px;height:13px"')}</span>` : ""}<button class="ib th-toggle" title="Dark / light" style="border-color:var(--line-2)">◐</button>${al ? `<div style="flex-basis:100%">${tabs}</div>` : ""}</div>`;
+  return `<div class="head"><h1>${title}</h1>${tabs}<span class="sp"></span>${al ? `<span class="pick">All markets ${ic("chev", 'style="width:13px;height:13px"')}</span>` : `<span class="pick" style="min-width:240px;color:var(--ink-3)">${ic("search", 'style="width:14px;height:14px"')} Search markets, docs, experiments</span>`}
+    <span class="tag up"><span class="led"></span>Telegram · not paused</span></div>`;
 }
 function render() {
   document.documentElement.dataset.theme = M.theme;
-  const f = document.getElementById("frame");
+  const f = document.getElementById("frame"), on = M.page === "home" ? "home" : "alerts";
   f.className = "frame " + M.dev;
-  const navOn = M.page === "home" ? "home" : "alerts";
-  const body = `<div class="scroll rel">${P[M.page]()}${M.toast ? '<div class="toast">✓ Saved · Market hours only is now on for every market</div>' : ""}</div>`;
+  const body = `<div class="body rel">${P[M.page]()}${M.toast ? `<div class="toast"><span class="up">✓</span> Saved · Market hours only is on for every market</div>` : ""}</div>`;
   if (M.dev === "desktop") {
-    f.innerHTML = document.getElementById("t-side").innerHTML + `<div class="main">${topbar()}${body}</div>`;
-    f.querySelector("#nav").innerHTML = NAV.map(([k, n, c]) => `<a class="${k === navOn ? "on" : ""}" data-nav="${k}">${svg(k)}${n}${c ? `<span class="count">${c}</span>` : ""}</a>`).join("");
+    f.innerHTML = `<aside class="side"><div class="brand"><svg viewBox="0 0 92 92"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#5b8def"/></linearGradient></defs><path d="M4 46 Q46 0 88 46 Q46 92 4 46 Z" fill="url(#g)"/><circle cx="46" cy="46" r="23" fill="var(--pane)"/><g fill="#34d399"><rect x="31" y="46" width="5" height="10"/><rect x="39" y="41" width="5" height="13"/><rect x="47" y="44" width="5" height="8"/><rect x="55" y="35" width="5" height="12"/></g></svg>TradeGenome</div>
+      <nav class="nav">${NAV.map(([k, n, c]) => `<a class="${k === on ? "on" : ""}" data-nav="${k}">${ic(k)}${n}${c ? `<span class="ct">${c}</span>` : ""}</a>`).join("")}</nav>
+      <div class="grp-h">Account</div><div class="acct"><span class="mid">INR wallet</span><span class="n">₹23,768</span><span class="mid">USDT wallet</span><span class="n">$9.87</span><span class="mid">Risk / trade</span><span class="n">₹119–178</span></div>
+      <div class="foot"><span style="display:flex;align-items:center;gap:7px"><span class="led up" style="color:var(--up)"></span>All systems running</span>
+        <span style="display:flex;align-items:center;justify-content:space-between">Theme <span class="seg"><button class="th${M.theme === "dark" ? " on" : ""}" data-th="dark">Dark</button><button class="th${M.theme === "light" ? " on" : ""}" data-th="light">Light</button></span></span></div></aside>
+      <div class="main">${ribbon()}${head()}${body}</div>`;
   } else {
-    f.innerHTML = `<div class="main" style="flex:1">${topbar()}${body}</div><div class="bottombar">${NAV.map(([k, n]) => `<div class="tab ${k === navOn ? "on" : ""}" data-nav="${k}">${svg(k)}${n}</div>`).join("")}</div>`;
+    f.innerHTML = `<div class="main" style="flex:1">${head()}${body}</div><div class="bottombar">${NAV.map(([k, n]) => `<div class="t ${k === on ? "on" : ""}" data-nav="${k}">${ic(k)}${n}</div>`).join("")}</div>`;
   }
-  f.querySelectorAll(".th").forEach((b) => b.classList.toggle("on", b.dataset.th === M.theme));
-  document.querySelectorAll(".mock .grp button").forEach((b) => b.classList.toggle("on", [M.dev, M.page, M.theme].includes(b.dataset.v)));
+  document.querySelectorAll(".mock .g button").forEach((b) => b.classList.toggle("on", [M.dev, M.page, M.theme].includes(b.dataset.v)));
 }
 document.querySelector(".mock").onclick = (e) => {
   const b = e.target.closest("button"); if (!b) return;
-  const g = b.parentElement.id;
-  if (g === "m-dev") M.dev = b.dataset.v; else if (g === "m-page") M.page = b.dataset.v; else M.theme = b.dataset.v;
-  render();
+  const g = b.parentElement.id; if (g === "m-dev") M.dev = b.dataset.v; else if (g === "m-page") M.page = b.dataset.v; else M.theme = b.dataset.v; render();
 };
 document.getElementById("frame").onclick = (e) => {
-  const t = e.target;
-  const pg = t.closest("[data-page]"), nv = t.closest("[data-nav]"), th = t.closest("[data-th]"), cat = t.closest("[data-cat]"), sec = t.closest("[data-sec]");
-  if (pg) M.page = pg.dataset.page;
-  else if (nv) M.page = nv.dataset.nav === "alerts" ? "now" : nv.dataset.nav === "home" ? "home" : M.page;
-  else if (th) M.theme = th.dataset.th;
-  else if (t.closest(".th-toggle")) M.theme = M.theme === "dark" ? "light" : "dark";
-  else if (cat) { const k = cat.dataset.cat; M.hist.has(k) ? M.hist.delete(k) : M.hist.add(k); }
-  else if (sec) M.sec = sec.dataset.sec;
-  else if (t.closest(".sw")) { M.toast = true; setTimeout(() => { M.toast = false; render(); }, 2200); setTimeout(render, 0); return; }
+  const t = e.target, pg = t.closest("[data-page]"), nv = t.closest("[data-nav]"), th = t.closest("[data-th]"), cat = t.closest("[data-cat]"), sec = t.closest("[data-sec]");
+  if (pg) M.page = pg.dataset.page; else if (nv) M.page = nv.dataset.nav === "alerts" ? "now" : nv.dataset.nav === "home" ? "home" : M.page;
+  else if (th) M.theme = th.dataset.th; else if (t.closest(".th-toggle")) M.theme = M.theme === "dark" ? "light" : "dark";
+  else if (cat) { const k = cat.dataset.cat; M.cats.has(k) ? M.cats.delete(k) : M.cats.add(k); } else if (sec) M.sec = sec.dataset.sec;
+  else if (t.closest(".sw")) { setTimeout(() => { M.toast = true; render(); setTimeout(() => { M.toast = false; render(); }, 2200); }, 150); return; }
   else return;
   render();
 };
