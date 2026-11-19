@@ -52,9 +52,26 @@ SL's own candle and each trail move's swing.
 - **Drawn by** `viewer/static/story.js` on its own canvas over the candles (`#storyfg`). The chart computes nothing
   about the market.
 
-## 5 · Next
+## 5 · Every strategy (19 Nov, second pass)
 
-1. EMA5 (gap candles, return, confirm), EMA5 near misses, EMA buy 15M, FVG after CHoCH: each engine's own `story()`,
-   with the same view, panel and replay.
-2. A note box on the story, saved on the trade's card and in Your decisions.
-3. Entry points in the app: Alerts History, the Strategies page, Your decisions.
+Every strategy card's "Show on chart" opens its story (`STORY_KINDS` in alerts/__main__.py). Each engine tells its own
+trade in the same shape, and the view, panel and replay are shared.
+
+| Strategy | Engine | What it draws |
+|---|---|---|
+| EMA200 trendline F1 | `trend200.story` | §2 |
+| EMA5 | `ema5.story_of` | gap candles **G** with their size above / below EMA5, the return candle (its % past the EMA), the confirm candle, "Ready if ≤" and "Cancel ≥" levels, the SL from the setup's own high / low + buffer, the 1R target |
+| EMA5 near miss | `ema5.story_of` (`ema5_near|…`) | the same, gaps **g** under the filter in grey, "⚪ Not a setup" in the panel, the gap check ✗, the trade followed as if taken (recorded only) |
+| EMA buy 15M | `emabuy.story_of` | EMA5's story on 15M / EMA34, plus its own trade: the ATR skip check, 1R (no target: the SL goes to the entry), the 3-candle 15M trail as the SL path |
+| FVG after CHoCH | `Engine.story_of` (natgas, crude) | the swing broken (HL / LH) with the CHoCH level, the 15M CHoCH candle, the swing the SL sits beyond, the 3M FVG box, the limit in its middle, the 1R target; place / fill / result / cancel / no trade / skipped steps |
+
+**Sources.** The minutes are the loop's own: EMA5 uses 3 days of the recorder, EMA buy 7 days, FVG its 21 days, and
+the trendline 21 days with the database. Each is read at most every 20 s.
+
+**Opening point.** A story opens at its engine's focus (`focus_ms`) or its first drawn point. Labels always stay inside
+the chart, and the price axis keeps the entry, SL and target on screen.
+
+## 6 · Next
+
+1. A note box on the story, saved on the trade's card and in Your decisions.
+2. Entry points in the app: Alerts History, the Strategies page, Your decisions.

@@ -125,7 +125,7 @@ const Story = (() => {
     const add = (ms, position, color, shape, text, tip) => { const b = barAt(ms / 1000 + 1); if (b && seen(ms)) out.push({ time: b.t + IST, position, color, shape, text, tip }); };
     if (st.layers.has("steps")) {
       s.steps.forEach((x, i) => {  // the steps the drawing does not already name: the R steps, trail moves and the result
-        if (["Now", "Setup ready", "In the trade", "Return candle", "Would be ready (near miss)", "Would be in the trade"].includes(x.step)) return;
+        if (["Now", "Setup ready", "In the trade", "Return candle", "Would be ready (near miss)", "Would be in the trade", "CHoCH", "Setup · place the limit"].includes(x.step)) return;
         const pos = x.step === "Setup ready" ? (short ? "aboveBar" : "belowBar") : (short ? "belowBar" : "aboveBar");
         add(x.at || x.ms, pos, i === st.sel ? C.sel : x.step === "Result" ? C.exit : /R reached|Trail/.test(x.step) ? C.r : x.step === "In the trade" ? col(C.entry) : C.brk,
           x.step === "Setup ready" ? "arrowDown" : "circle", x.step === "Setup ready" ? "Setup" : x.step === "In the trade" ? "Entry" : x.step.replace(" reached", ""),
