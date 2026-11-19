@@ -1,0 +1,45 @@
+# 83 · TradeGenome app design
+
+Approved by the owner on 19 Nov 2026 (mockup version 3: `mockups/83_app_design_mockup.html`). The rule for every page
+of the one installable app; Sentinel and the journal follow it.
+
+## 1 · The idea
+
+The app answers one question at a time, in the Decision Spine's order (**Day → Focus → Trust → Trigger → Self**,
+`PRODUCT_PRINCIPLE_DECISION_SPINE.md`). Simplicity first: colour only where it carries meaning, one accent, few boxes.
+
+- **Today** (the start page) opens with the coach's answer in one sentence, in the voice face:
+  *"Today is a day to stand aside."* One plain line under it says why (the trader's own rule).
+- **The Spine**: five beats in a line (vertical on a phone), each with a word, a short line and a state colour.
+- **The genome**: every market carries five small bases, one per beat: green clear, amber wait, red the trader's rule
+  says no, grey nothing yet. One glance across the markets shows where each stands.
+- **Settings read as sentences** with the switches inside them; a strategy's rule numbers stay read only (a change is
+  a new version, doc 81).
+
+## 2 · Parts (`bots/tradegenome_sentinel/home/static/tg.css`, `tgshell.js`)
+
+| Part | Use |
+|---|---|
+| Tokens | `--bg --s1 --s2 --s3 --rule --rule-2 --ink --ink-2 --ink-3 --accent --go --hold --stop`; dark default, light with the same names |
+| Type | Geist (UI), Geist Mono (every number), Instrument Serif (the coach's sentence and day headings only) |
+| Frame | `TG.shell()`: icon rail on desktop, bottom bar on a phone (≤ 760 px), title + tabs, theme switch remembered per device (`tg.theme`) |
+| Words | descriptive only; the coach's vocabulary guard applies to Today and Alerts |
+| Feedback | a toast where the change happened ("Saved · Pop-ups on every market"); no dialogs (delete is a second tap) |
+
+## 3 · Where it is
+
+| Page | Address in the app | State |
+|---|---|---|
+| Today | `/s/` | built 19 Nov (`today.html`, `home/today.py`, `/api/today`) |
+| Alerts | `/s/alerts` | built 19 Nov: Watching · History · Settings |
+| Markets | `/s/markets` | the earlier home page, old look; next |
+| Rules | `/s/rules` | old look; next |
+| Charts | `/s/<market>/` | old look with the new bottom bar; last (largest) |
+| Journal | `/` (Laravel) | own look; links back to Sentinel |
+
+## 4 · Rules for new pages
+
+- Start from `TG.shell()` and `tg.css`; no page-local colours, fonts or controls.
+- Addresses only through `AppLinks` (`config/app_map.json`), never a host or port (the owner's rule).
+- Prices and every other number in Geist Mono; times in IST.
+- A page must read correctly in dark and light, at phone width and on desktop, before it ships.
