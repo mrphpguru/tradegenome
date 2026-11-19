@@ -317,7 +317,7 @@ html[data-theme="dark"] {
   --color-primary-900: #e0e5ff;
   --color-primary-950: #eef1ff;
 }
-html[data-theme="dark"] .bg-slate-800,html[data-theme="dark"] .bg-slate-900,html[data-theme="dark"] .bg-slate-950,html[data-theme="dark"] .bg-gray-800,html[data-theme="dark"] .bg-gray-900,html[data-theme="dark"] .bg-gray-950,html[data-theme="dark"] .bg-zinc-800,html[data-theme="dark"] .bg-zinc-900,html[data-theme="dark"] .bg-zinc-950,html[data-theme="dark"] .bg-neutral-800,html[data-theme="dark"] .bg-neutral-900,html[data-theme="dark"] .bg-neutral-950,html[data-theme="dark"] .bg-stone-800,html[data-theme="dark"] .bg-stone-900,html[data-theme="dark"] .bg-stone-950,html[data-theme="dark"] .bg-black {
+html[data-theme="dark"] .bg-primary-800,html[data-theme="dark"] .bg-primary-900,html[data-theme="dark"] .bg-primary-950,html[data-theme="dark"] .bg-slate-800,html[data-theme="dark"] .bg-slate-900,html[data-theme="dark"] .bg-slate-950,html[data-theme="dark"] .bg-gray-800,html[data-theme="dark"] .bg-gray-900,html[data-theme="dark"] .bg-gray-950,html[data-theme="dark"] .bg-zinc-800,html[data-theme="dark"] .bg-zinc-900,html[data-theme="dark"] .bg-zinc-950,html[data-theme="dark"] .bg-neutral-800,html[data-theme="dark"] .bg-neutral-900,html[data-theme="dark"] .bg-neutral-950,html[data-theme="dark"] .bg-stone-800,html[data-theme="dark"] .bg-stone-900,html[data-theme="dark"] .bg-stone-950,html[data-theme="dark"] .bg-black {
   --color-slate-50: oklch(98.4% 0.003 247.858);
   --color-slate-100: oklch(96.8% 0.007 247.896);
   --color-slate-200: oklch(92.9% 0.013 255.508);
