@@ -905,6 +905,8 @@ class Handler(BaseHTTPRequestHandler):
         the minutes are the alert loop's own (database + recorder), read at most once every STORY_TTL seconds."""
         sid = (parse_qs(url.query).get("id") or [""])[0]
         kind, _, key = sid.partition("|")
+        if kind in ("ema5", "ema5_near") and key:
+            return self._story_ema5(sid)
         if kind != "trend200" or not key:
             return self._json({"error": "no story for this kind of alert yet"}, 404)
         if self.state.profile.key != "xau":
@@ -912,14 +914,31 @@ class Handler(BaseHTTPRequestHandler):
         from bots.tradegenome_sentinel.alerts import trend200
         now = time.time()
         with STORY_LOCK:
-            if STORY_CACHE.get("at", 0) < now - STORY_TTL:
-                STORY_CACHE.clear()
-                STORY_CACHE.update(at=now, P=trend200.prep(trend200.minutes(datetime.now(timezone.utc))))
-            P = STORY_CACHE["P"]
+            if STORY_CACHE.get("trend200", {}).get("at", 0) < now - STORY_TTL:
+                STORY_CACHE["trend200"] = {"at": now, "P": trend200.prep(trend200.minutes(datetime.now(timezone.utc)))}
+            P = STORY_CACHE["trend200"]["P"]
         x = next((r for r in trend200.book(P) if r["key"] == key), None)
         if x is None:
             return self._json({"error": "that trade is not in the last 21 days"}, 404)
         return self._json({"id": sid, "story": trend200.story(P, x)})
+
+    def _story_ema5(self, sid: str):
+        """An EMA5 setup's or near miss's story on this market: the loop's own scan over the recorder's last 3 days."""
+        from bots.tradegenome_sentinel.alerts import ema5, store as alert_store
+        m = alert_store.MARKETS.get(self.state.profile.key)
+        if m is None or "ema5" not in alert_store.on_market(m):
+            return self._json({"error": "EMA5 does not run on this market"}, 404)
+        now = time.time()
+        with STORY_LOCK:
+            k = ("ema5", m.key)
+            if STORY_CACHE.get(k, {}).get("at", 0) < now - STORY_TTL:
+                STORY_CACHE[k] = {"at": now, "minutes": ema5.recent_minutes(datetime.now(timezone.utc), days=3, root=m.live_dir)}
+            minutes = STORY_CACHE[k]["minutes"]
+        s = ema5.settings_of(alert_store.load(m)["settings"].get("ema5"), m.key)
+        st = ema5.story_of(minutes, s, sid, m.key)
+        if st is None:
+            return self._json({"error": "that setup is not in the last 3 days of recorded minutes"}, 404)
+        return self._json({"id": sid, "story": st})
 
     def _ema5_past(self, url) -> None:
         """EMA5 setups of the last `days` trading days (1–30) with the saved settings, each followed to its result on

@@ -5,7 +5,15 @@
 const Story = (() => {
   const C = { line: "#fde047", touch: "#fde047", brk: "#f472b6", ema: "#a78bfa", entry: "#e2e8f0", sl: "#ef4444", r: "#22c55e",
     now: "#38bdf8", exit: "#38bdf8", sel: "#60a5fa" };
-  const LAYERS = [["setup", "Line & break"], ["ema", "EMA200"], ["trade", "Entry & SL"], ["r", "1R 2R 3R"], ["steps", "Steps"]];
+  const LAYERS = [["setup", "Setup"], ["ema", "EMA"], ["trade", "Entry & SL"], ["r", "Targets"], ["steps", "Steps"]];
+  const layerName = (k) => {  // the layer's name in the story's own terms (a trendline's line and break, EMA5's gaps…)
+    const s = st && st.story;
+    if (!s) return k;
+    if (k === "setup") return s.strategy === "trend200" ? "Line & break" : "Gaps, return, confirm";
+    if (k === "ema") return (s.series[0] && s.series[0].name) || "EMA";
+    if (k === "r") return s.levels.some((l) => l.kind === "target") ? "Target" : "1R 2R 3R";
+    return LAYERS.find(([x]) => x === k)[1];
+  };
   let st = null;  // { id, story, back, layers, sel, timer }
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const hm = (ms) => new Date(ms + 19800000).toISOString().slice(11, 16);
@@ -113,7 +121,7 @@ const Story = (() => {
     const add = (ms, position, color, shape, text, tip) => { const b = barAt(ms / 1000 + 1); if (b && seen(ms)) out.push({ time: b.t + IST, position, color, shape, text, tip }); };
     if (st.layers.has("steps")) {
       s.steps.forEach((x, i) => {  // the steps the drawing does not already name: the R steps, trail moves and the result
-        if (x.step === "Now" || x.step === "Setup ready" || x.step === "In the trade") return;
+        if (["Now", "Setup ready", "In the trade", "Return candle", "Would be ready (near miss)", "Would be in the trade"].includes(x.step)) return;
         const pos = x.step === "Setup ready" ? (short ? "aboveBar" : "belowBar") : (short ? "belowBar" : "aboveBar");
         add(x.at || x.ms, pos, i === st.sel ? C.sel : x.step === "Result" ? C.exit : /R reached|Trail/.test(x.step) ? C.r : x.step === "In the trade" ? col(C.entry) : C.brk,
           x.step === "Setup ready" ? "arrowDown" : "circle", x.step === "Setup ready" ? "Setup" : x.step === "In the trade" ? "Entry" : x.step.replace(" reached", ""),
@@ -163,10 +171,10 @@ const Story = (() => {
         ctx.strokeStyle = C.ema; ctx.lineWidth = 1.5; ctx.setLineDash([]); ctx.beginPath();
         pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
         const [lx, ly] = pts[pts.length - 1];
-        const v = s.series[0].points.filter(([ms]) => seen(ms)).slice(-1)[0][1];
-        if (ly < 8) label(`EMA200 ${v.toFixed(2)} ↑ above the chart`, paneW - 8, 14, C.ema, false, true);  // far from price: say where it is
-        else if (ly > paneH - 8) label(`EMA200 ${v.toFixed(2)} ↓ below the chart`, paneW - 8, paneH - 30, C.ema, false, true);
-        else label("EMA200", Math.min(lx + 4, paneW - 70), ly, C.ema, false);
+        const v = s.series[0].points.filter(([ms]) => seen(ms)).slice(-1)[0][1], nm = s.series[0].name;
+        if (ly < 8) label(`${nm} ${v.toFixed(2)} ↑ above the chart`, paneW - 8, 14, C.ema, false, true);  // far from price: say where it is
+        else if (ly > paneH - 8) label(`${nm} ${v.toFixed(2)} ↓ below the chart`, paneW - 8, paneH - 30, C.ema, false, true);
+        else label(nm, Math.min(lx + 4, paneW - 70), ly, C.ema, false);
       }
     }
     if (st.layers.has("setup")) {
@@ -179,8 +187,10 @@ const Story = (() => {
         if (!seen(a)) continue;
         const x1 = xs(a), x2 = xs(clip(b)), y1 = Y(pa), y2 = Y(pb);
         if (x1 === null || x2 === null || y1 === null || y2 === null) continue;
-        ctx.strokeStyle = C.line; ctx.lineWidth = 2.5; ctx.setLineDash([]);
-        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        const lvl = ln.kind === "level", lc = lvl ? (/^Cancel/.test(ln.label) ? "#fb923c" : "#a78bfa") : C.line;
+        ctx.strokeStyle = lc; ctx.lineWidth = lvl ? 1.5 : 2.5; ctx.setLineDash(ln.dash ? [5, 4] : []);
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+        if (lvl) { label(ln.label, x2 + 4, y1 + 13, lc, true); tip(Math.min(x1, x2), y1 - 5, Math.abs(x2 - x1) + 4, 10, ln.tip); continue; }
         // its name on the open side (under a sell's support line, over a buy's resistance), where no candle is yet
         label(ln.label, x1, s.side === "short" ? Math.max(y1, y2) + 6 : Math.min(y1, y2) - 6, C.line, s.side !== "short");
         tip(Math.min(x1, x2), Math.min(y1, y2) - 4, Math.abs(x2 - x1), Math.abs(y2 - y1) + 8, ln.tip);
@@ -189,25 +199,27 @@ const Story = (() => {
         if (!seen(t.ms)) continue;
         const x = xs(t.ms + s.tf_ms / 2), y = Y(t.price);
         if (x === null || y === null) continue;
-        const wick = t.label === "wick", n = t.label.replace("●", "");
-        ctx.beginPath(); ctx.arc(x, y, wick ? 4 : 8, 0, 2 * Math.PI);
-        ctx.fillStyle = wick ? "rgba(148,163,184,0.95)" : C.touch; ctx.fill();
+        const wick = t.label === "wick", num = t.label.startsWith("●"), under = /^g /.test(t.label), n = t.label.replace("●", "");
+        const dc = wick || under ? "rgba(148,163,184,0.95)" : num ? C.touch : "#f59e0b";
+        ctx.beginPath(); ctx.arc(x, y, num ? 8 : 5, 0, 2 * Math.PI);
+        ctx.fillStyle = dc; ctx.fill();
         ctx.strokeStyle = light ? "#ffffff" : "#0b0e14"; ctx.lineWidth = 1.5; ctx.stroke();
-        if (!wick) { ctx.fillStyle = "#0b0e14"; ctx.fillText(n, x - ctx.measureText(n).width / 2, y + 0.5); }  // the point's number inside its dot
-        else label("wick, no close", x, y, col("#94a3b8"), t.pos !== "below");
+        if (num) { ctx.fillStyle = "#0b0e14"; ctx.fillText(n, x - ctx.measureText(n).width / 2, y + 0.5); }  // the point's number inside its dot
+        else label(wick ? "wick, no close" : t.label, x - 12, y, wick || under ? col("#94a3b8") : "#f59e0b", t.pos !== "below");
         tip(x - 9, y - 9, 18, 18, t.tip);
       }
       for (const c of s.candles) {  // the candle that broke the line, outlined
         if (!seen(c.ms)) continue;
-        const bar = (S.day.bars["15M"] || []).find((b) => b.t * 1000 === c.ms);
+        const bar = c.high != null ? { h: c.high, l: c.low } : (S.day.bars["15M"] || []).find((b) => b.t * 1000 === c.ms);
         const x1 = xs(c.ms), x2 = xs(Math.min(c.ms + c.tf_ms, S.asOf * 1000));
         if (!bar || x1 === null || x2 === null) continue;
-        const yh = Y(bar.h), yl = Y(bar.l);
+        const yh = Y(bar.h), yl = Y(bar.l), cc = c.kind === "return" ? "#a78bfa" : c.kind === "confirm" ? "#38bdf8" : C.brk;
         if (yh === null || yl === null) continue;
         const w = Math.max(x2 - x1, 8), xx = x2 - x1 < 8 ? x1 - 4 : x1;
-        ctx.fillStyle = "rgba(244,114,182,0.12)"; ctx.fillRect(xx - 2, yh - 4, w + 4, yl - yh + 8);
-        ctx.strokeStyle = C.brk; ctx.lineWidth = 2; ctx.setLineDash([]); ctx.strokeRect(xx - 2, yh - 4, w + 4, yl - yh + 8);
-        label(c.label, xx - 4, (yh + yl) / 2 + 13, C.brk, true, true);  // left of the candle: the line's open side is clear there
+        ctx.globalAlpha = 0.14; ctx.fillStyle = cc; ctx.fillRect(xx - 2, yh - 4, w + 4, yl - yh + 8); ctx.globalAlpha = 1;
+        ctx.strokeStyle = cc; ctx.lineWidth = 2; ctx.setLineDash([]); ctx.strokeRect(xx - 2, yh - 4, w + 4, yl - yh + 8);
+        if (c.kind === "break") label(c.label, xx - 4, (yh + yl) / 2 + 13, cc, true, true);  // left of the candle: the line's open side is clear there
+        else label(c.label, xx - 2, s.side === "short" ? yl + 4 : yh - 4, cc, s.side !== "short");
         tip(xx - 2, yh - 4, w + 4, yl - yh + 8, c.tip);
       }
     }
@@ -253,11 +265,11 @@ const Story = (() => {
       }
     }
     if (st.layers.has("r")) {
-      for (const l of s.levels.filter((x) => /^r\d$/.test(x.kind))) {  // 1R 2R 3R: where the plan moves the SL
+      for (const l of s.levels.filter((x) => /^r\d$/.test(x.kind) || x.kind === "target")) {  // 1R 2R 3R (where the plan moves the SL) or a fixed target
         if (!seen(l.from_ms)) continue;
         const x1 = xs(l.from_ms), x2 = xs(clip(l.to_ms)), y = Y(l.price);
         if (x1 === null || y === null) continue;
-        ctx.strokeStyle = "rgba(34,197,94,0.55)"; ctx.lineWidth = 1; ctx.setLineDash([3, 4]);
+        ctx.strokeStyle = l.kind === "target" ? C.r : "rgba(34,197,94,0.55)"; ctx.lineWidth = l.kind === "target" ? 2 : 1; ctx.setLineDash(l.kind === "target" ? [] : [3, 4]);
         ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2 === null ? paneW : x2, y); ctx.stroke(); ctx.setLineDash([]);
         label(l.label, Math.max(x1, (x2 || paneW) - 80), y, C.r, false);
         tip(x1, y - 4, Math.max((x2 || paneW) - x1, 12), 8, l.tip);
@@ -286,11 +298,12 @@ const Story = (() => {
       `<span class="t">${hm(x.at || x.ms)}</span><b>${esc(x.step)}</b><span class="d">${esc(x.text)}</span></button>`).join("");
     const checks = s.checks.map((c) => `<li class="${c.ok ? "ok" : "no"}">${c.ok ? "✓" : "✗"} ${esc(c.text)}</li>`).join("");
     const facts = s.facts.map((f) => `<div><span>${esc(f.name)}</span><b>${esc(f.value)}</b></div>`).join("");
-    const layers = LAYERS.map(([k, n]) => `<label class="stlayer"><input type="checkbox" data-layer="${k}"${st.layers.has(k) ? " checked" : ""}> ${esc(n)}</label>`).join("");
+    const layers = LAYERS.map(([k]) => `<label class="stlayer"><input type="checkbox" data-layer="${k}"${st.layers.has(k) ? " checked" : ""}> ${esc(layerName(k))}</label>`).join("");
     p.hidden = false;
     p.innerHTML = `<div class="sthead"><button type="button" class="stback" data-act="back">← ${esc(st.back === "analysis" ? "Analysis" : "Trading")} view</button>` +
       `<span class="stmode">${live ? "Live" : "Replay"}</span></div>` +
       `<h2 class="sttitle">${esc(s.name)}</h2><div class="stsub">${esc(s.head)}</div>` +
+      (s.not_a_setup ? '<div class="stnas">⚪ Not a setup: the rule refused it. Everything after the confirm is followed as if taken, recorded only.</div>' : "") +
       (s.now && live ? `<div class="stnow"><b class="${s.now.r >= 0 ? "up" : "dn"}">${s.now.r >= 0 ? "+" : ""}${s.now.r.toFixed(2)}R</b> open · best +${s.now.best_r.toFixed(2)}R · SL ${s.now.sl.toFixed(2)}</div>` : "") +
       `<div class="stbtns"><button type="button" data-act="replay">▶ Replay from the setup</button>${live ? "" : '<button type="button" data-act="live">● Live</button>'}<button type="button" data-act="frame">Whole trade</button></div>` +
       `<div class="stsec">The story <small>tap a step: its candle</small></div><div class="ststeps">${steps}</div>` +
