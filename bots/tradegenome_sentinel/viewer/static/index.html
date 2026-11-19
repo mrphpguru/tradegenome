@@ -771,6 +771,29 @@
     .pickbar #pick, .pickbar #pickmsg { order: 1; flex-basis: 100%; font-size: 11px; }
   }
   [data-theme="light"] header img.brand { filter: invert(1) hue-rotate(180deg) saturate(1.4); }
+  /* Story view (story.js, 89_TRADE_STORY.md): one trade, its story in the side panel */
+  body.story .side > :not(#storypanel) { display: none !important; }
+  .storypanel { display: flex; flex-direction: column; gap: 10px; }
+  .storypanel .sthead { display: flex; justify-content: space-between; align-items: center; }
+  .storypanel .stback, .storypanel .stbtns button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+  .storypanel .stmode { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .storypanel .sttitle { margin: 2px 0 0; font-size: 17px; } .storypanel .stsub { color: var(--muted); font-size: 13px; }
+  .storypanel .stnow { font-size: 14px; } .storypanel .stnow .up { color: var(--green, #22c55e); } .storypanel .stnow .dn { color: var(--red, #ef4444); }
+  .storypanel .stbtns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .storypanel .stsec { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-top: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+  .storypanel .stsec small { text-transform: none; letter-spacing: 0; margin-left: 6px; }
+  .storypanel .ststeps { display: flex; flex-direction: column; }
+  .storypanel .ststep { display: grid; grid-template-columns: 44px 1fr; gap: 2px 8px; text-align: left; background: none; border: 0; border-left: 2px solid var(--line); padding: 6px 8px; color: var(--text); font: inherit; cursor: pointer; }
+  .storypanel .ststep:hover { background: var(--panel2); } .storypanel .ststep.on { border-left-color: #facc15; background: var(--panel2); }
+  .storypanel .ststep.later { opacity: .45; }
+  .storypanel .ststep .t { font: 12px "Geist Mono", ui-monospace, monospace; color: var(--muted); grid-row: span 2; padding-top: 1px; }
+  .storypanel .ststep b { font-size: 13px; font-weight: 600; } .storypanel .ststep .d { color: var(--muted); font-size: 12.5px; }
+  .storypanel .stchecks { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+  .storypanel .stchecks .ok { color: var(--text); } .storypanel .stchecks .no { color: var(--red, #ef4444); }
+  .storypanel .stfacts { display: grid; gap: 4px; font-size: 13px; } .storypanel .stfacts div { display: flex; justify-content: space-between; gap: 12px; }
+  .storypanel .stfacts span { color: var(--muted); } .storypanel .stfacts b { font: 500 13px "Geist Mono", ui-monospace, monospace; }
+  .storypanel .stlayers { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 13px; } .storypanel .stfoot { color: var(--muted); font-size: 12px; margin: 4px 0 0; }
+  .storypanel .stnote { color: var(--muted); font-size: 13px; }
 </style>
 <script>
 // Shows dates on the page as dd-mm-yyyy (owner 2026-11-05). Only the text on screen changes: stored dates, links and data stay yyyy-mm-dd.
@@ -969,6 +992,7 @@
     </div>
   </section>
   <section class="side">
+    <div class="panel storypanel" id="storypanel" hidden></div>
     <div class="sidetabs" id="sidetabs" role="tablist" aria-label="Analysis tools">
       <button type="button" data-stab="now">Now</button><button type="button" data-stab="facts">Facts</button><button type="button" data-stab="zones">Zones</button><button type="button" data-stab="evidence">Evidence</button><button type="button" data-stab="research">Research</button>
     </div>
@@ -1113,6 +1137,7 @@
 <script src="livetick.js"></script>
 <script src="livedelta.js"></script>
 <script src="coach.js"></script>
+<script src="story.js"></script>
 <script src="app.js"></script>
 <script>
   document.addEventListener("click", (e) => { const i = document.getElementById("info"); if (i.open && !i.contains(e.target)) i.open = false; });

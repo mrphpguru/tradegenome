@@ -443,3 +443,130 @@ def no_trade_text(label: str, x: dict) -> str:
     else:
         why = f"SL {x['stop']:.2f} would be {x['risk']:.1f} pts ({x['ratio']:.1f} ATR): outside 2 pts to {MAX_RISK_ATR:g} ATR"
     return f"{_head(label, x)}: {NAME} NO TRADE\nFlat line {x['level']:.2f} broken by the {hm(x['conf_ms'])} 15M close {x['close']:.2f}\n{why}"
+
+
+# ---- the trade's story (89_TRADE_STORY.md): what the chart draws and the panel tells, from the rule's own numbers ----
+
+def story(P: dict, x: dict) -> dict:
+    """One F1 trade as the Story view draws it. Every element says what it is and why; the chart computes nothing.
+    Times in ms (UTC), prices as floats. Shapes (shared by every strategy's story):
+      lines: [{kind, points: [[ms, price], [ms, price]], label, tip}]    a segment through the candles that made it
+      touches: [{ms, price, label, tip, pos}]                              the line's points (●1, ●2) and wicks through it
+      candles: [{ms, tf_ms, kind, label, tip}]                              outlined candles (the break)
+      series: [{name, points: [[ms, value]], tip}]                          EMA 200 on the setup's timeframe
+      levels: [{kind, price, from_ms, to_ms, label, tip, origin: {ms, price}}]  entry, SL (from the candle it comes from), 1R…
+      path: [{from_ms, to_ms, price, label, tip}]                           the SL as it moved
+      steps: [{ms, tf, step, text, checks?}]                                the story list
+      checks: [{ok, text}] · facts: [{name, value}] · now: {...}"""
+    t15, sd = P["t15"], x["s"]
+    i15 = {t: i for i, t in enumerate(t15)}
+    p1, p2, t = i15[x["p1_ms"]], i15[x["p2_ms"]], i15[x["conf_ms"]]
+    low = sd == -1  # a sell line is drawn under the lows (support); a buy line over the highs
+    pv = P["L15"] if low else P["H15"]
+    lvl, atr, word = x["level"], x["atr"], "low" if low else "high"
+    end_line = x["conf_ms"] + M15
+    touches = [{"ms": t15[q], "price": pv[q], "label": f"●{n}", "pos": "below" if low else "above",
+                "tip": f"line point {n}: 15M swing {word} {pv[q]:.2f} at {hm(t15[q])} IST"} for n, q in ((1, p1), (2, p2))]
+    for q in range(p1 + 1, t):  # a wick through the line without a close beyond it does not break it
+        if q != p2 and ((P["L15"][q] < lvl and P["C15"][q] >= lvl) if low else (P["H15"][q] > lvl and P["C15"][q] <= lvl)):
+            touches.append({"ms": t15[q], "price": pv[q], "label": "wick", "pos": "below" if low else "above",
+                            "tip": f"{hm(t15[q])} IST: a wick through the line, but the 15M close {P['C15'][q]:.2f} stayed "
+                                   f"{'above' if low else 'below'} it, so the line held"})
+    diff = abs(pv[p1] - pv[p2])
+    lines = [{"kind": "trend", "points": [[t15[p1], lvl], [end_line, lvl]],
+              "label": f"Flat line {lvl:.2f}", "tip": f"flat line {lvl:.2f}: swing {word}s {hm(t15[p1])} and {hm(t15[p2])} IST, "
+                                                       f"{diff:.2f} apart (within 0.25 ATR = {TOL * atr:.2f}); no 15M close beyond it until the break"}]
+    brk = {"ms": x["conf_ms"], "tf_ms": M15, "kind": "break", "label": f"Break · close {x['close']:.2f}",
+           "tip": f"the {hm(x['conf_ms'])}–{hm(end_line)} IST 15M candle CLOSED {x['close']:.2f} {'below' if low else 'above'} the line: the break"}
+    lo_q = max(0, p1 - 20)
+    hi_ms = x.get("exit_ms") or P["t1"][-1]
+    ema = [[t15[q] + M15, round(P["E15"][q], 2)] for q in range(lo_q, len(t15)) if t15[q] <= hi_ms and math.isfinite(P["E15"][q])]
+    n_closes = t - p1 + 1
+    checks = [
+        {"ok": True, "text": f"Flat: the two swing {word}s are {diff:.2f} apart, within 0.25 ATR ({TOL * atr:.2f})"},
+        {"ok": True, "text": f"Trend: all {n_closes} 15M closes from point 1 to the break {'below' if low else 'above'} EMA200 "
+                             f"({x['ema200']:.2f} at the break)"},
+        {"ok": True, "text": f"Break: the 15M close {x['close']:.2f} {'below' if low else 'above'} the line {lvl:.2f}"},
+        {"ok": x["stage"] != "weak", "text": f"Strong break: {x['strength']:.2f} ATR from EMA20 {x['ema20']:.2f} (needs 1.0)"
+         if x.get("strength") is not None else "Strong break: EMA20 not settled"},
+    ]
+    out = {"strategy": "trend200", "name": NAME, "side": x["side"], "tf": "15M", "tf_ms": M15, "key": x["key"],
+           "head": f"{'BUY' if sd == 1 else 'SELL'} · flat line {lvl:.2f} broken {hm(end_line)} IST",
+           "frame": {"from_ms": t15[lo_q], "to_ms": hi_ms}, "lines": lines, "touches": touches, "candles": [brk],
+           "series": [{"name": "EMA200", "points": ema, "tip": "15M EMA 200: the rule sells only while every close is below it"}],
+           "levels": [], "path": [], "checks": checks, "facts": [], "now": None,
+           "steps": [{"ms": end_line, "tf": "15M", "step": "Setup ready", "at": x["conf_ms"],
+                      "text": f"the 15M close {x['close']:.2f} broke the flat line {lvl:.2f}"}]}
+    if x.get("stop") is None or x.get("entry") is None:
+        if x["stage"] == "stop":
+            checks.append({"ok": False, "text": f"SL {x['stop']:.2f} would be {x['risk']:.1f} pts = {x['ratio']:.1f} ATR: outside 2 pts to 3 ATR"})
+        return out
+    entry, sl, risk = x["entry"], x["stop"], x["risk"]
+    ei = bisect_left(P["t1"], x["entry_ms"])
+    seg_from = P["st15"][p2]
+    seg = (P["L"] if sd == 1 else P["H"])[seg_from:ei]
+    if seg:  # the SL's own candle: the extreme 1M from the line's second point to the entry
+        k = (seg.index(min(seg)) if sd == 1 else seg.index(max(seg))) + seg_from
+        origin = {"ms": P["t1"][k], "price": seg[k - seg_from]}
+    else:
+        origin = {"ms": x["entry_ms"], "price": sl}
+    checks.append({"ok": MIN_RISK <= risk <= MAX_RISK_ATR * atr, "text": f"SL size: {risk:.1f} pts = {x['ratio']:.1f} ATR, inside 2 pts to 3 ATR"})
+    end = x.get("exit_ms") or P["t1"][-1] + M1
+    out["levels"].append({"kind": "entry", "price": entry, "from_ms": x["entry_ms"], "to_ms": end, "label": f"Entry {entry:.2f}",
+                          "tip": f"entry {entry:.2f}: the first 1M open after the break ({hm(x['entry_ms'])} IST)"})
+    out["levels"].append({"kind": "sl", "price": sl, "from_ms": origin["ms"], "to_ms": x["entry_ms"], "origin": origin,
+                          "label": f"SL {sl:.2f} · structure {'low' if sd == 1 else 'high'}",
+                          "tip": f"first SL {sl:.2f}: the {'lowest 1M low' if sd == 1 else 'highest 1M high'} {origin['price']:.2f} "
+                                 f"({hm(origin['ms'])} IST) from the line's 2nd point to the entry, {'−' if sd == 1 else '+'} 0.1 ATR "
+                                 f"({STOP_ATR * atr:.2f}). A structure SL: beyond the last {'low' if sd == 1 else 'high'} the setup made"})
+    for k in (1, 2, 3):
+        p = entry + sd * k * risk
+        out["levels"].append({"kind": f"r{k}", "price": round(p, 2), "from_ms": x["entry_ms"], "to_ms": end, "label": f"{k}R {p:.2f}",
+                              "tip": f"{k}R = entry {'+' if sd == 1 else '−'} {k} × risk {risk:.2f}: "
+                                     + {1: "the SL moves to entry + 1 pt here", 2: "+1R is locked here", 3: "+2R is locked here"}[k]})
+    out["steps"].append({"ms": x["entry_ms"], "tf": "1M", "step": "In the trade", "text": f"entry {entry:.2f}, SL {sl:.2f} ({risk:.1f} pts), no target"})
+    cur, cur_from = sl, x["entry_ms"]
+    what = {"1R": "+1R reached → SL to entry + 1 (no loss now)", "2R": "+2R reached → +1R locked", "3R": "+3R reached → +2R locked"}
+    for ms, level, kind in x.get("steps") or []:
+        out["path"].append({"from_ms": cur_from, "to_ms": ms, "price": cur, "label": f"SL {cur:.2f}", "tip": f"SL {cur:.2f} from {hm(cur_from)} to {hm(ms)} IST"})
+        if kind == "trail":
+            q = max(0, bisect_left(P["t1"], ms - M1))
+            b = P["bar_of"][q] - 2
+            why = (f"swing trail: the new 15M swing {'low' if sd == 1 else 'high'} {pv[b] if b >= 0 else level:.2f} "
+                   f"({hm(t15[b]) if b >= 0 else '?'} IST) {'−' if sd == 1 else '+'} 0.1 ATR") if b >= 0 else "swing trail"
+            label = "Trail · SL moved"
+        else:
+            why, label = what[kind], what[kind].split(" →")[0]
+        out["steps"].append({"ms": ms - M1, "tf": "1M", "step": label, "text": f"{why}: SL now {level:.2f}", "sl": level})
+        cur, cur_from = level, ms
+    out["path"].append({"from_ms": cur_from, "to_ms": end, "price": cur, "label": f"SL now {cur:.2f}" if x["stage"] == "open" else f"SL {cur:.2f}",
+                        "tip": f"SL {cur:.2f} from {hm(cur_from)} IST" + (" to now" if x["stage"] == "open" else f" to the exit {hm(end)} IST")})
+    q_end = bisect_left(P["t1"], end)
+    fav = [((P["H"] if sd == 1 else P["L"])[q] - entry) * sd for q in range(ei, max(ei + 1, q_end))]
+    adv = [((P["L"] if sd == 1 else P["H"])[q] - entry) * sd for q in range(ei, max(ei + 1, q_end))]
+    best, worst = (max(fav) / risk if fav else 0.0), (min(adv) / risk if adv else 0.0)
+    held = (end - x["entry_ms"]) // M1
+    out["facts"] = [{"name": "Best so far" if x["stage"] == "open" else "Best", "value": f"{best:+.2f}R"},
+                    {"name": "Worst", "value": f"{worst:+.2f}R"},
+                    {"name": "Time in the trade", "value": f"{held // 60} h {held % 60:02d} min"},
+                    {"name": "Break close to EMA200", "value": f"{abs(x['close'] - x['ema200']) / atr:.1f} ATR {'below' if low else 'above'}"},
+                    {"name": "Risk", "value": f"{risk:.2f} pts = {x['ratio']:.1f} ATR(15M) {atr:.2f}"}]
+    if x["stage"] == "open":
+        last = P["C"][-1]
+        r = (last - entry) * sd / risk
+        out["now"] = {"ms": P["t1"][-1], "price": last, "r": round(r, 2), "best_r": round(best, 2), "sl": cur}
+        out["steps"].append({"ms": P["t1"][-1], "tf": "1M", "step": "Now", "text": f"{last:.2f} · {r:+.2f}R open · best {best:+.2f}R · SL {cur:.2f}"})
+    elif x["stage"] == "closed":
+        why = {"stop": "SL hit", "1R": "SL at entry + 1 hit", "2R": "+1R lock hit", "3R": "+2R lock hit", "trail": "trailing SL hit", "time": "closed after 3 days"}
+        out["steps"].append({"ms": x["exit_ms"], "tf": "1M", "step": "Result", "text": f"{why.get(x['exit_kind'], 'exit')} at {x['exit']:.2f}: "
+                             f"{x['r']:+.2f}R ({x['net_pts']:+.2f} pts after 1 pt cost)"})
+        out["levels"].append({"kind": "exit", "price": x["exit"], "from_ms": x["exit_ms"], "to_ms": x["exit_ms"] + 30 * M1,
+                              "label": f"Exit {x['exit']:.2f}", "tip": f"exit {x['exit']:.2f} at {hm(x['exit_ms'])} IST: {x['r']:+.2f}R"})
+    return out
+
+
+def story_of(minutes: dict, key: str) -> dict | None:
+    """The story of one F1 trade (its key, e.g. f1|short|<break candle ms>) on the given minutes."""
+    P = prep(minutes)
+    x = next((r for r in book(P) if r["key"] == key), None)
+    return story(P, x) if x else None

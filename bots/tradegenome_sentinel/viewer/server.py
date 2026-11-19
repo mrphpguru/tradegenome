@@ -96,6 +96,11 @@ def strategies_live() -> dict:
     return out
 
 
+STORY_TTL = 20  # seconds: the Story view of an open trade refreshes from minutes at most this old
+STORY_CACHE: dict = {}
+STORY_LOCK = threading.Lock()
+
+
 class ViewerHTTPServer(ThreadingHTTPServer):
     # the stdlib default backlog is 5: a page opened through `tailscale serve` (a phone) asks for its ~20 scripts at
     # once, the overflow is refused and the proxy answers 502, so the chart never loads
@@ -616,7 +621,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, (STATIC / "sentinel-logo.svg").read_bytes(), "image/svg+xml")
         if url.path in ("/app.js", "/replay.js", "/sessions.js", "/candidates.js", "/nearby.js", "/p6review.js", "/mtf.js", "/execsel.js",
                         "/zones01.js", "/entryzones.js", "/chartnav.js", "/bias.js", "/liquidity.js", "/drawings.js", "/indicators.js",
-                        "/tradeview.js", "/journal.js", "/livetick.js", "/livedelta.js", "/coach.js"):
+                        "/tradeview.js", "/journal.js", "/livetick.js", "/livedelta.js", "/coach.js", "/story.js"):
             return self._send(200, (STATIC / url.path[1:]).read_bytes(), "text/javascript; charset=utf-8")
         if url.path == "/api/meta":
             return self._json(self.state.meta())
@@ -647,6 +652,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._ema5_past(url)
         if url.path == "/api/alerts/emabuy/past":
             return self._emabuy_past(url)
+        if url.path == "/api/story":  # a strategy trade's story for the Story view (89_TRADE_STORY.md): the engine's own numbers
+            return self._story(url)
         if url.path == "/api/account":
             # the CoinDCX account of this market (36_COINDCX_ACCOUNT_SYNC.md P1): read-only, cached, display only
             m = self._alert_market()
@@ -892,6 +899,27 @@ class Handler(BaseHTTPRequestHandler):
 
     def _alerts_view(self, m: alerts_store.Market) -> dict:
         return {**alerts_store.view(m), "telegram": all(alerts_notify.telegram_config())}
+
+    def _story(self, url):
+        """GET /api/story?id=<card id>: one trade's story from its strategy's engine. EMA200 trendline F1 so far (gold);
+        the minutes are the alert loop's own (database + recorder), read at most once every STORY_TTL seconds."""
+        sid = (parse_qs(url.query).get("id") or [""])[0]
+        kind, _, key = sid.partition("|")
+        if kind != "trend200" or not key:
+            return self._json({"error": "no story for this kind of alert yet"}, 404)
+        if self.state.profile.key != "xau":
+            return self._json({"error": "EMA200 trendline F1 runs on gold only"}, 404)
+        from bots.tradegenome_sentinel.alerts import trend200
+        now = time.time()
+        with STORY_LOCK:
+            if STORY_CACHE.get("at", 0) < now - STORY_TTL:
+                STORY_CACHE.clear()
+                STORY_CACHE.update(at=now, P=trend200.prep(trend200.minutes(datetime.now(timezone.utc))))
+            P = STORY_CACHE["P"]
+        x = next((r for r in trend200.book(P) if r["key"] == key), None)
+        if x is None:
+            return self._json({"error": "that trade is not in the last 21 days"}, 404)
+        return self._json({"id": sid, "story": trend200.story(P, x)})
 
     def _ema5_past(self, url) -> None:
         """EMA5 setups of the last `days` trading days (1–30) with the saved settings, each followed to its result on

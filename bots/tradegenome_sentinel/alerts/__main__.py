@@ -103,7 +103,12 @@ def card_keyboard(c: dict, url: str | None) -> dict | None:
         chosen = decisions.chosen(c["ask_row"])
         rows += decisions.keyboard(c["ask_row"], chosen)["inline_keyboard"]
     kb = {"inline_keyboard": rows} if rows else None
+    if url and c["id"].split("|", 1)[0] in STORY_KINDS:  # the whole trade in the chart's Story view (89_TRADE_STORY.md)
+        url = url.split("?", 1)[0] + "?mode=live&story=" + urllib.parse.quote(c["id"], safe="")
     return notify.with_show(kb, notify.phone_url(url)) if url else kb
+
+
+STORY_KINDS = ("trend200",)  # strategies whose engine tells its trade's story; the others follow
 
 
 def open_trades(market_key: str, now: datetime) -> list[dict]:

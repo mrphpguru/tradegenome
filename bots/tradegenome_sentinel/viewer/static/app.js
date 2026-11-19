@@ -236,6 +236,7 @@ function render() {
   S.lineTips = []; S.factBoxes = [];
   // Trading view (tradeview.js): only what a decision needs; Analysis view: every fact, named.
   const trading = TVOK && S.view === "trading";
+  const storyOn = typeof Story !== "undefined" && Story.on();  // Story view (story.js): one trade, nothing else drawn
   document.body.classList.toggle("trading", trading);
   applySideTab();
   // Facts near price (nearby.js): eligible facts sorted by distance from the latest completed 1M close at asOf.
@@ -250,7 +251,7 @@ function render() {
   const drawn = selF && selSt !== "pending" && !near.some(({ f }) => f.id === S.sel) ? [...near, { f: selF, st: selSt }] : near;
   // Trading view: the nearest active liquidity above and below, active levels near price and the levels taken / swept
   // inside the Liquidity taken window (tradeview.js liquidity); no zones are drawn there.
-  const shownFacts = trading ? TV.liquidity(S.day.facts.filter((f) => !isZone(f) && ts(f.confirmed_at) <= S.asOf).map((f) => {
+  const shownFacts = storyOn ? [] : trading ? TV.liquidity(S.day.facts.filter((f) => !isZone(f) && ts(f.confirmed_at) <= S.asOf).map((f) => {
     const tk = f.events.filter((e) => ["taken", "sweep"].includes(e.kind) && ts(e.at) <= S.asOf);
     return { f, st: stateAt(f, S.asOf), price: +f.price, taken_at: tk.length ? ts(tk[tk.length - 1].at) : null };
   }), S.ref, S.atr15, S.asOf, (S.liq ? S.liq.window_min : 240) * 60) : drawn;
@@ -277,6 +278,11 @@ function render() {
   alertMarkLines();
   storyLines();
   if (trading) coachLines();
+  if (storyOn) {
+    for (const l of S.lines) candles.removePriceLine(l);
+    S.lines = []; S.lineTips = [];
+    Story.lines();
+  }
   // Event markers on the bar of the current timeframe that contains the event.
   const tfSec = TFS.find(([n]) => n === S.tf)[1];
   const marks = [];
@@ -319,8 +325,9 @@ function render() {
   marks.push(...alertMarks());
   marks.push(...e5Marks(barAt), ...watchMarks((S.e5p.data && S.e5p.data.watch) || [], "EMA5", barAt));
   marks.push(...ebMarks(barAt), ...watchMarks((S.ebp.data && S.ebp.data.watch) || [], "EMA buy", barAt));
+  if (storyOn) { marks.length = 0; marks.push(...Story.marks(barAt)); }
   marks.sort((a, b) => a.time - b.time);
-  const cmarks = candOn ? Candidates.markers(S.cands.candidates, S.asOf, S.cf).map((m) => {
+  const cmarks = candOn && !storyOn ? Candidates.markers(S.cands.candidates, S.asOf, S.cf).map((m) => {
     const b = barAt(m.t);
     return b ? { time: b.t + IST, position: m.position, color: m.id === S.candSel ? TH.c("#ffffff") : m.color, shape: m.shape,
       text: m.text, id: "cand:" + m.id } : null;
@@ -2108,7 +2115,7 @@ function drawTvBoxes(ctx, X, right, paneW) {
 function renderTrade() {
   if (!TVOK) return;
   const sw = $("viewsw");
-  sw.dataset.view = S.view; sw.textContent = S.view === "trading" ? "Trading view" : "Analysis view";
+  sw.dataset.view = S.view; sw.textContent = S.view === "story" ? "Story view" : S.view === "trading" ? "Trading view" : "Analysis view";
   const lines = (S.lineTips || []).length, marks = S.markTips ? S.markTips.size : 0;
   // the legend is reference: it sits behind the ⓘ in the panel's title (doc 37)
   $("tvlegend").innerHTML = `<div class="mtfgroup">On this chart</div><div class="tvlegend">` +
@@ -2124,6 +2131,7 @@ function initTradeView() {
   if (!TVOK || !sw) return;
   sw.hidden = false;
   sw.onclick = () => {
+    if (typeof Story !== "undefined" && Story.on()) { Story.close(); return; }  // Story view: the switch goes back
     S.view = TV.view(S.view === "trading" ? "analysis" : "trading");
     render();
     loadCoach();
@@ -3925,6 +3933,7 @@ function drawZones() {
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, paneW, paneH); ctx.clip();
   ctx.font = "600 9px Inter, Segoe UI, sans-serif"; ctx.textBaseline = "top";
   const right = X(S.asOf);
+  if (typeof Story !== "undefined" && Story.on()) { Story.draw(ctx, X, paneW); ctx.restore(); return; }
   if (TVOK) drawTvBoxes(ctx, X, right, paneW);
   if (JNOK) drawJnBoxes(ctx, X, right, paneW);
   drawE5Boxes(ctx, X, right, paneW, paneH);
@@ -4527,6 +4536,7 @@ async function liveTick() {
   render();
   if (!S.liveFit) { recentView(); S.liveFit = true; S.liveFitAt = Date.now(); }
   if (S.al.mark && S.al.mark.pending) alertFocus();  // "show" from a notification: the live data has arrived
+  if (S.storyPending && typeof Story !== "undefined") { const id = S.storyPending; S.storyPending = null; Story.open(id); }
   showStatus(raw.status);
 }
 
@@ -5095,7 +5105,11 @@ async function init() {
       text: "alert", pending: true, fromLink: true };
     if (S.al.mark.tf && S.al.mark.tf !== S.tf && MT) selectTfFromPanel(S.al.mark.tf);
   }
-  if (/^\d+$/.test(q.get("trade") || "")) await openTrade(+q.get("trade"));  // ?trade=<journal id>: Analyze in Sentinel
+  if (q.get("story") && typeof Story !== "undefined") {  // ?story=<card id>: a strategy trade's Story view (89_TRADE_STORY.md)
+    if (q.get("mode") !== "replay" && !q.get("date") && !q.get("at")) enterLive();
+    if (S.mode === "live") S.storyPending = q.get("story");  // opened when the live data arrives (liveTick)
+    else Story.open(q.get("story"));
+  } else if (/^\d+$/.test(q.get("trade") || "")) await openTrade(+q.get("trade"));  // ?trade=<journal id>: Analyze in Sentinel
   // Live by default (owner 2026-10-27); Replay with ?mode=replay or a replay link (?date= / ?at= / ?zone=)
   else if (q.get("mode") !== "replay" && !q.get("date") && !q.get("at") && !q.get("zone")) enterLive();
   document.querySelector(`.hdrbtn[data-drawer="drawer-${q.get("drawer")}"]`)?.click();  // ?drawer=pf|journal|alerts: links from the home page
