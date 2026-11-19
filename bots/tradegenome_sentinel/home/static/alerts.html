@@ -3,111 +3,69 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b1220">
+<meta name="theme-color" content="#0c0f15">
 <title>Alerts · TradeGenome</title>
-<link rel="icon" href="sentinel-logo.svg">
+<script>try { document.documentElement.dataset.theme = localStorage.getItem("tg.theme") || "dark"; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
+<link rel="icon" href="app-icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="tg.css">
 <style>
-  :root { --bg: #0a101c; --s1: #111a2c; --s2: #162238; --line: #233149; --ink: #eef3fa; --ink2: #b4c1d4; --ink3: #8496ae;
-    --accent: #6d7cf0; --good: #2fce74; --warn: #f5b301; --bad: #ef5350; }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 Inter, "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
-  main { max-width: 860px; margin: 0 auto; padding: 14px 16px 90px; }
-  header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  h1 { font-size: 20px; margin: 0; flex: 1; }
-  select, button, input { background: var(--s2); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font: inherit; }
-  button { cursor: pointer; }
-  .strip { color: var(--ink2); font-size: 12.5px; margin: 6px 0 10px; }
-  .tabs { display: flex; gap: 6px; margin-bottom: 10px; position: sticky; top: 0; background: var(--bg); padding: 6px 0; z-index: 5; }
-  .tabs button { flex: 1; padding: 9px; font-weight: 700; color: var(--ink2); }
-  .tabs button.on { background: #1d2b4a; color: var(--ink); border-color: var(--accent); }
-  .mk { background: var(--s1); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; }
-  .mk h3 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; font-size: 15px; }
-  .mk h3 small { color: var(--ink2); font-weight: 600; } .mk h3 .add { margin-left: auto; font-size: 12.5px; padding: 4px 9px; }
-  .grp { color: var(--ink3); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; margin: 8px 0 2px; }
-  .grp small { text-transform: none; letter-spacing: 0; }
-  .row { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--line); color: var(--ink); text-decoration: none; }
-  .grp + .row { border-top: 0; }
-  .row .ic { width: 20px; text-align: center; } .row > span:nth-child(2) { flex: 1; }
-  .row small { display: block; color: var(--ink2); font-size: 12px; } .row b small { display: inline; }
-  .row.paused { opacity: .6; } .row .acts { display: flex; gap: 4px; } .row .acts button { padding: 3px 8px; }
-  .row.link span:last-child { color: var(--ink3); }
-  .none { color: var(--ink3); font-size: 12.5px; padding: 4px 0; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
-  .chips label { display: inline-flex; gap: 5px; align-items: center; background: var(--s1); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 12.5px; cursor: pointer; }
-  .chips input { margin: 0; }
-  .dayh { color: var(--ink3); font-weight: 700; font-size: 12px; margin: 12px 0 4px; }
-  .hrow { display: grid; grid-template-columns: 42px 20px 1fr auto; gap: 6px; align-items: start; padding: 7px 4px; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; }
-  .hrow .t { color: var(--ink3); font-size: 12px; padding-top: 1px; } .hrow small { display: block; color: var(--ink2); font-size: 12px; }
-  .hrow small.note { color: var(--warn); } .hrow small.after { color: #93b4ff; } .hrow .o { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
-  .set { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); cursor: pointer; }
-  .grp + .set, h3 + .set { border-top: 0; }
-  .set > span:first-child, label.set > span { flex: 1; } .set small { display: block; color: var(--ink2); font-size: 12px; }
-  label.set input[type=checkbox] { width: 20px; height: 20px; order: 2; } .set .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-  input.num { width: 92px; text-align: right; } .amb { color: var(--warn) !important; }
-  .chip { border-radius: 999px; padding: 1px 8px; font-size: 11.5px; font-weight: 700; background: var(--s2); color: var(--ink2); white-space: nowrap; }
-  .chip.won { color: var(--good); } .chip.lost { color: var(--bad); } .chip.open { color: #7dd3fc; } .chip.dec { color: var(--ink); background: #1d2b4a; }
-  .sheet { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; justify-content: center; z-index: 50; }
-  .sheet > div { background: var(--s1); border: 1px solid var(--line); border-radius: 14px 14px 0 0; padding: 16px; width: min(520px, 100%); }
-  .sheet .r { display: flex; gap: 8px; margin: 8px 0; align-items: center; flex-wrap: wrap; }
-  #msg { color: var(--warn); font-size: 12.5px; min-height: 1em; }
-  [hidden] { display: none !important; }
+  .pick { background: var(--s1); border: 1px solid var(--rule-2); border-radius: 8px; padding: 5px 10px; }
+  .sheet { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex; align-items: flex-end; justify-content: center; z-index: 70; }
+  .sheet > div { background: var(--s1); border: 1px solid var(--rule-2); border-radius: 16px 16px 0 0; padding: 18px max(16px, env(safe-area-inset-left, 0px)) calc(18px + env(safe-area-inset-bottom, 0px)); width: min(520px, 100%); }
+  .sheet h3 { margin: 0 0 4px; font-family: var(--voice); font-weight: 400; font-size: 26px; }
+  .sheet .r { display: flex; gap: 10px; margin: 12px 0; align-items: center; flex-wrap: wrap; }
+  .sheet input[type=text], .sheet input[inputmode] { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--rule-2); border-radius: 8px; padding: 8px 10px; }
+  .sheet input:focus { border-color: var(--accent); outline: none; }
+  .device { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+  .act button[data-armed] { color: var(--stop); background: var(--stop-bg); }
 </style>
 </head>
 <body>
-<main>
-  <header><h1>🔔 Alerts</h1>
-    <select id="market" title="Which markets"><option value="all">All markets</option></select>
-    <button type="button" id="gear" title="Settings">⚙</button></header>
-  <div class="strip" id="strip"></div>
-  <div class="tabs" role="tablist"><button type="button" data-tab="now">Now</button><button type="button" data-tab="history">History</button><button type="button" data-tab="settings">Settings</button></div>
-  <div id="msg"></div>
-  <section id="t-now"></section>
-  <section id="t-history" hidden>
-    <div class="chips" id="chips"></div>
-    <div class="chips"><label>Window <select id="days"><option value="1">1 day</option><option value="3">3 days</option><option value="7" selected>7 days</option><option value="30">30 days</option></select></label></div>
-    <div id="hist"></div>
-    <div id="results"></div>
-  </section>
-  <section id="t-settings" hidden></section>
-</main>
-<div class="sheet" id="addsheet" hidden><div>
-  <b id="addtitle">New price alert</b>
-  <div class="r"><input id="addprice" inputmode="decimal" placeholder="price" style="flex:1"><label><input type="checkbox" id="addrepeat"> every time</label></div>
-  <div class="r"><input id="addnote" placeholder="note (optional)" style="flex:1"></div>
-  <div class="r"><button type="button" id="addgo" style="background:#2f6fed;border:0;font-weight:700">Add alert</button><button type="button" id="addcancel">Cancel</button>
-    <small class="none">For a zone or a level on the chart, use ＋ Alert here on the chart.</small></div>
-</div></div>
+<script src="tgshell.js"></script>
 <script src="alertsboard.js"></script>
 <script>
-const $ = (id) => document.getElementById(id);
+// Alerts (doc 83): Watching · History · Settings across every market. Every change goes through the home server to that
+// market's own viewer, which stays the only writer of its alerts.
 const Q = new URLSearchParams(location.search);
 const KEY = "tg.alerts";
-let S = { tab: "now", market: Q.get("market") || "all", on: null, days: 7, data: null, add: null };
+const TABS = [["now", "Watching"], ["history", "History"], ["settings", "Settings"]];
+let S = { tab: "now", market: Q.get("market") || "all", on: null, days: 7, data: null, add: null, dev: { state: "checking" } };
 try { const s = JSON.parse(localStorage.getItem(KEY) || "{}"); S.tab = Q.get("tab") || s.tab || "now"; if (!Q.get("market") && s.market) S.market = s.market; if (s.on) S.on = new Set(s.on); } catch { /* per viewer */ }
+if (!TABS.some(([k]) => k === S.tab)) S.tab = "now";
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ tab: S.tab, market: S.market, on: [...(S.on || [])] })); } catch { /* per viewer */ } };
 const link = (u) => (typeof AppLinks !== "undefined" ? AppLinks.rehost(u) : u);
+const C = TG.shell({ active: "alerts", title: "Alerts", tabs: TABS, tab: S.tab, onTab: (k) => { S.tab = k; save(); render(); },
+  right: '<select class="pick" id="market" aria-label="Markets"><option value="all">All markets</option></select>' });
+C.innerHTML = '<section id="t-now"></section><section id="t-history" hidden><div class="cols"><div><div class="filt" id="chips"></div><div id="hist"></div></div><div class="side" id="results"></div></div></section><section id="t-settings" hidden></section>';
+document.body.insertAdjacentHTML("beforeend", `<div class="sheet" id="addsheet" hidden><div role="dialog" aria-labelledby="addtitle">
+  <h3 id="addtitle">New price alert</h3><div class="d3" id="addnow"></div>
+  <div class="r"><input id="addprice" inputmode="decimal" placeholder="Price" aria-label="Price"><label class="ch"><input type="checkbox" id="addrepeat"><span class="k"></span>every time</label></div>
+  <div class="r"><input id="addnote" type="text" placeholder="Note (optional)" aria-label="Note"></div>
+  <div class="r"><button type="button" class="btn pri" id="addgo">Add alert</button><button type="button" class="btn" id="addcancel">Cancel</button></div>
+  <div class="d3" style="font-size:12.5px">For a zone or a line on the chart, use ＋ Alert here on that chart.</div></div></div>`);
+const $ = (id) => document.getElementById(id);
 
 function render() {
   const d = S.data;
-  document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === S.tab));
+  TG.tab(S.tab);
   ["now", "history", "settings"].forEach((t) => ($("t-" + t).hidden = t !== S.tab));
   if (!d) return;
-  $("strip").textContent = ABoard.strip(d.channels);
+  TG.sub(ABoard.strip(d.channels));
   if (!S.on) S.on = new Set(d.categories.map((c) => c[0]).filter((c) => !d.default_off.includes(c)));
-  $("chips").innerHTML = d.categories.map(([id, name]) => {
+  $("chips").innerHTML = d.categories.map(([id, name], i) => {
     const n = d.history.filter((r) => r.category === id && (S.market === "all" || r.market === S.market)).length;
-    return `<label><input type="checkbox" data-cat="${id}"${S.on.has(id) ? " checked" : ""}>${ABoard.ICON[id]} ${name} <small>${n}</small></label>`;
-  }).join("");
+    return `${d.default_off.includes(id) && !d.default_off.includes(d.categories[i - 1][0]) ? '<span class="sep"></span>' : ""}<label><input type="checkbox" data-cat="${id}"${S.on.has(id) ? " checked" : ""}>${name}<span class="c">${n}</span></label>`;
+  }).join("") + `<span class="sep"></span><label>Window&nbsp;<select id="days" aria-label="Window">${[1, 3, 7, 30].map((n) => `<option value="${n}"${n === S.days ? " selected" : ""}>${n} day${n > 1 ? "s" : ""}</option>`).join("")}</select></label>`;
   $("t-now").innerHTML = ABoard.now(d, S.market);
   $("hist").innerHTML = ABoard.history(d.history, S.on, S.market, link);
   $("results").innerHTML = ABoard.results(d.results, S.market);
-  const typing = document.activeElement && $("t-settings").contains(document.activeElement) && document.activeElement.tagName === "INPUT"
-    && document.activeElement.type !== "checkbox";
+  const typing = document.activeElement && $("t-settings").contains(document.activeElement) && document.activeElement.tagName === "INPUT" && document.activeElement.type !== "checkbox";
   if (!typing) $("t-settings").innerHTML = ABoard.forms(d.forms, S.market, deviceHtml(), link);  // never under the trader's typing
 }
 
 // ---- this device's pop-ups (push/webpush.py): the browser's own notifications, switched on per device ----
-S.dev = { state: "checking" };
 const b64 = (s) => { const p = "=".repeat((4 - (s.length % 4)) % 4), r = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from([...r].map((c) => c.charCodeAt(0))); };
 const devLabel = () => { const u = navigator.userAgent; return /Android/.test(u) ? "Android phone" : /Windows/.test(u) ? "Windows PC" : /Mac/.test(u) ? "Mac" : /Linux/.test(u) ? "Linux PC" : "device"; };
 async function devCheck() {
@@ -119,50 +77,39 @@ async function devCheck() {
   } catch { S.dev = { state: "unsupported" }; }
 }
 function deviceHtml() {
-  const st = S.dev.state, e = ABoard.esc;
-  const words = { checking: "checking…", unsupported: "This browser cannot show pop-ups from a web app.", notapp: "Open the TradeGenome app to switch pop-ups on here.",
-    blocked: "Notifications are blocked for this app in the browser or phone settings: allow them there, then come back.",
-    off: "Off on this device.", on: "On: alerts pop up on this device." };
-  const btns = st === "on" ? '<button type="button" data-dev="test">Send a test pop-up</button><button type="button" data-dev="off">Switch off</button>'
-    : st === "off" ? '<button type="button" data-dev="on">Switch on</button>' : "";
-  return `<div class="set"><span>Pop-ups on this device <small>${e(words[st] || st)}</small></span><span class="acts">${btns}</span></div>` +
-    (S.data && !S.data.push_key ? '<div class="none">Pop-ups are not set up on the server yet.</div>' : "");
+  const st = S.dev.state;
+  const words = { checking: "Checking this device…", unsupported: "This browser cannot show pop-ups from a web app.", notapp: "Open the TradeGenome app to switch pop-ups on here.",
+    blocked: "Notifications are blocked for this app in the browser or phone settings. Allow them there, then come back.",
+    off: `Pop-ups are <b>off</b> on this ${devLabel()}.`, on: `This <b>${devLabel()}</b> shows pop-ups.` };
+  const btns = st === "on" ? '<button type="button" class="link" data-dev="test" style="font-size:15px">Send a test pop-up</button><button type="button" class="btn" data-dev="off">Switch off</button>'
+    : st === "off" ? '<button type="button" class="btn pri" data-dev="on">Switch on</button>' : "";
+  return `<div class="device"><p class="sent" style="margin:0">${words[st] || st}</p>${btns}</div>` + (S.data && !S.data.push_key ? '<div class="empty">Pop-ups are not set up on the server yet.</div>' : "");
 }
 async function devDo(what) {
-  $("msg").textContent = "…";
   try {
     const reg = await navigator.serviceWorker.ready;
     if (what === "on") {
-      if ((await Notification.requestPermission()) !== "granted") { await devCheck(); $("msg").textContent = "Notifications were not allowed."; render(); return; }
+      if ((await Notification.requestPermission()) !== "granted") { await devCheck(); TG.toast("Notifications were not allowed"); render(); return; }
       const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(S.data.push_key) });
       const r = await (await fetch("/api/push/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ subscription: sub.toJSON(), label: devLabel() }) })).json();
-      $("msg").textContent = r.error ? `Not done: ${r.error}` : `Pop-ups on for this ${r.label}.`;
+      TG.toast(r.error ? `Not done: ${r.error}` : `Pop-ups on for this ${r.label}`);
     } else if (what === "off") {
       const sub = await reg.pushManager.getSubscription();
       if (sub) { await fetch("/api/push/unsubscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) }); await sub.unsubscribe(); }
-      $("msg").textContent = "Pop-ups off on this device.";
+      TG.toast("Pop-ups off on this device");
     } else {
       const sub = await reg.pushManager.getSubscription();
       const r = await (await fetch("/api/push/test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub && sub.endpoint }) })).json();
-      $("msg").textContent = r.ok ? "Test pop-up sent." : `Not sent: ${r.result || r.error}`;
+      TG.toast(r.ok ? "Test pop-up sent" : `Not sent: ${r.result || r.error}`);
     }
-  } catch (err) { $("msg").textContent = `Not done: ${err.message || err}`; }
+  } catch (err) { TG.toast(`Not done: ${err.message || err}`); }
   await devCheck(); render();
 }
+const WHAT = { telegram: "Telegram", push: "Pop-ups", session_only: "Market hours only", sound: "Sound", levels: "Key-level alerts", trades: "Open-trade alerts" };
 function patchOf(el) {
   const [a, b] = el.dataset.set.split("."), v = el.type === "checkbox" ? el.checked : el.value.trim();
   return b ? { [a]: { [b]: v } } : { [a]: v };
 }
-$("t-settings").addEventListener("change", (e) => {
-  const el = e.target.closest("[data-set]");
-  if (el) act(el.dataset.scope, "settings", patchOf(el));
-});
-$("t-settings").addEventListener("click", (e) => {
-  const p = e.target.closest("[data-pause]"), dv = e.target.closest("[data-dev]");
-  if (p) act("all", "settings", { snooze_minutes: +p.dataset.pause });
-  if (dv) devDo(dv.dataset.dev);
-});
-devCheck().then(render);
 
 async function load() {
   try {
@@ -170,47 +117,63 @@ async function load() {
     const sel = $("market");
     if (sel.options.length === 1) d.channels.forEach((c) => sel.add(new Option(c.label, c.market)));
     sel.value = S.market;
-    S.data = d; $("msg").textContent = "";
-  } catch (e) { $("msg").textContent = "Alerts could not be read just now; trying again."; }
+    S.data = d;
+  } catch (e) { TG.toast("Alerts could not be read just now. Trying again."); }
   render();
 }
-
-async function act(market, action, body) {
-  $("msg").textContent = "…";
+async function act(market, action, body, said) {
   try {
     const r = await (await fetch("/api/alerts/act", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ market, action, body }) })).json();
-    $("msg").textContent = r.error ? `Not done: ${r.error}` : action === "test" ? "Test sent: check Telegram and your pop-ups." : action === "settings" ? "Saved." : "";
-  } catch (e) { $("msg").textContent = "Not done: the page could not reach Sentinel."; }
+    TG.toast(r.error ? `Not done: ${r.error}` : action === "test" ? "Test sent: check Telegram and your pop-ups" : said || "Saved");
+  } catch (e) { TG.toast("Not done: the page could not reach Sentinel"); }
   load();
 }
 
-document.querySelector(".tabs").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) { S.tab = b.dataset.tab; save(); render(); } };
-$("gear").onclick = () => { S.tab = "settings"; save(); render(); };
+$("t-settings").addEventListener("change", (e) => {
+  const el = e.target.closest("[data-set]");
+  if (!el) return;
+  const k = el.dataset.set.split(".")[0];
+  act(el.dataset.scope, "settings", patchOf(el), el.type === "checkbox" && WHAT[k] ? `Saved · ${WHAT[k]} ${el.checked ? "on" : "off"}${el.dataset.scope === "all" ? " on every market" : ""}` : "Saved");
+});
+$("t-settings").addEventListener("click", (e) => {
+  const p = e.target.closest("[data-pause]"), dv = e.target.closest("[data-dev]");
+  if (p) act("all", "settings", { snooze_minutes: +p.dataset.pause }, +p.dataset.pause ? "All alerts paused" : "Alerts resumed");
+  if (dv) devDo(dv.dataset.dev);
+});
 $("market").onchange = (e) => { S.market = e.target.value; save(); render(); };
-$("days").onchange = (e) => { S.days = +e.target.value; load(); };
-$("chips").onchange = (e) => { const c = e.target.dataset.cat; if (!c) return; e.target.checked ? S.on.add(c) : S.on.delete(c); save(); render(); };
+C.addEventListener("change", (e) => {
+  if (e.target.id === "days") { S.days = +e.target.value; load(); return; }
+  const c = e.target.dataset && e.target.dataset.cat;
+  if (c) { e.target.checked ? S.on.add(c) : S.on.delete(c); save(); render(); }
+});
 document.body.addEventListener("click", (e) => {
   const b = e.target.closest("button[data-act], button[data-add]");
-  if (!b) return;
+  if (!b || b.closest("#t-settings") && b.dataset.act !== "test") return;
   if (b.dataset.add) {
     const m = (S.data.watching || []).find((x) => x.market === b.dataset.add);
-    S.add = m; $("addtitle").textContent = `New price alert · ${m.label}${m.price != null ? ` (now ${(+m.price).toFixed(m.dp)})` : ""}`;
+    S.add = m; $("addtitle").textContent = `Price alert · ${m.label}`; $("addnow").textContent = m.price != null ? `Now ${(+m.price).toFixed(m.dp)}` : "";
     $("addprice").value = ""; $("addnote").value = ""; $("addrepeat").checked = false; $("addsheet").hidden = false; $("addprice").focus();
     return;
   }
   const a = b.dataset.act, m = b.dataset.m, id = b.dataset.id;
-  if (a === "delete" && !confirm("Delete this alert?")) return;
   if (a === "test") return act(m, "test", {});
-  act(m, a === "delete" ? "delete" : "edit", a === "delete" ? { id } : { id, paused: a === "pause" });
+  if (a === "delete" && !b.dataset.armed) {  // a second tap deletes; no dialog
+    b.dataset.armed = "1"; b.setAttribute("aria-label", "Tap again to delete"); TG.toast("Tap delete again to remove this alert");
+    setTimeout(() => { delete b.dataset.armed; b.setAttribute("aria-label", "Delete"); }, 3000);
+    return;
+  }
+  act(m, a === "delete" ? "delete" : "edit", a === "delete" ? { id } : { id, paused: a === "pause" }, a === "delete" ? "Alert deleted" : a === "pause" ? "Alert paused" : "Alert resumed");
 });
 $("addcancel").onclick = () => ($("addsheet").hidden = true);
+$("addsheet").onclick = (e) => { if (e.target.id === "addsheet") $("addsheet").hidden = true; };
 $("addgo").onclick = () => {
   const v = $("addprice").value.trim();
-  if (!v || !Number.isFinite(+v)) { $("msg").textContent = "Type a price."; return; }
+  if (!v || !Number.isFinite(+v)) { TG.toast("Type a price"); return; }
   $("addsheet").hidden = true;
-  act(S.add.market, "add", { kind: "price", level: v, repeat: $("addrepeat").checked, note: $("addnote").value.trim(), last: S.add.price });
+  act(S.add.market, "add", { kind: "price", level: v, repeat: $("addrepeat").checked, note: $("addnote").value.trim(), last: S.add.price }, "Alert added");
 };
-render(); load(); setInterval(() => { if (!document.hidden) load(); }, 20000);
+render(); load(); devCheck().then(render);
+setInterval(() => { if (!document.hidden) load(); }, 20000);
 </script>
 </body>
 </html>

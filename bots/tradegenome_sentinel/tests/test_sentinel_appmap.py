@@ -90,7 +90,7 @@ def test_the_bottom_bar_in_the_app_only():
     r = run("return 1;", "/s/gold/")
     bar = next(c[1] for c in r["calls"] if c[0] == "bar")
     j = appmap.load()["services"]["journal"]
-    assert [b["label"] for b in appmap.load()["bar"]] == ["Home", "Markets", "Journal", "Alerts", "Rules"]
+    assert [b["label"] for b in appmap.load()["bar"]] == ["Today", "Markets", "Journal", "Alerts", "Rules"]
     assert 'href="https://h.example/s/" data-bar="home"' in bar and f'href="https://h.example{j["path"]}{j["open"]}" data-bar="journal"' in bar
     assert 'data-bar="markets" class="on"' in bar and 'href="https://h.example/s/alerts?market=xau" data-bar="alerts"' in bar
     rules = next(c[1] for c in run("return 1;", "/s/rules")["calls"] if c[0] == "bar")

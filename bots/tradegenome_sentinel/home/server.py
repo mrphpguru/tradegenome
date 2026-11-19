@@ -352,26 +352,52 @@ _BOARD_LOCK = threading.Lock()
 ALERT_ACTIONS = ("add", "edit", "delete", "test", "settings")
 
 
-def alerts_board(days: int = 7) -> dict:
-    """The Alerts page across every market (alerts/board.py): Now, History, results, channels. Each market's coach answer
-    and key levels come from its viewer; cached 15 s (the page asks every 20 s)."""
+_VIEWERS = {"at": 0.0, "data": None}
+
+
+def viewers_read() -> tuple[dict, dict]:
+    """Every market's coach answer and key levels from its viewer, read together and kept 15 s (Today and Alerts share
+    them). One market's viewer down never hides the others."""
     from concurrent.futures import ThreadPoolExecutor
-    from bots.tradegenome_sentinel.alerts import board
     with _BOARD_LOCK:
-        if _BOARD["data"] is not None and _BOARD["days"] == days and time.time() - _BOARD["at"] < 15:
-            return _BOARD["data"]
+        if _VIEWERS["data"] is not None and time.time() - _VIEWERS["at"] < 15:
+            return _VIEWERS["data"]
     markets = list(alerts_store.MARKETS.items())
 
     def get(path):
         def one(item):
             try:
                 return item[0], _get_json(item[1].port, path, 6)
-            except Exception as e:  # noqa: BLE001 - one market's viewer down never hides the others
+            except Exception as e:  # noqa: BLE001
                 return item[0], {"error": type(e).__name__}
         return one
     with ThreadPoolExecutor(max_workers=len(markets) * 2) as ex:
         answers = dict(ex.map(get("/api/coach"), markets))
         levels = {k: (v.get("levels") or []) for k, v in ex.map(get("/api/alerts/levels"), markets)}
+    with _BOARD_LOCK:
+        _VIEWERS.update(at=time.time(), data=(answers, levels))
+    return answers, levels
+
+
+def today_view() -> dict:
+    """Today, the start page (home/today.py, doc 83)."""
+    from bots.tradegenome_sentinel.alerts import board
+    from bots.tradegenome_sentinel.coach import rules as cr
+    from bots.tradegenome_sentinel.home import today
+    answers, _ = viewers_read()
+    live = STATE.payload().get("markets") or []
+    return {**today.compose(answers, live, board.history(2), cr.live_engines()), "now_ms": int(time.time() * 1000),
+            "system": STATE.payload().get("system")}
+
+
+def alerts_board(days: int = 7) -> dict:
+    """The Alerts page across every market (alerts/board.py): Now, History, results, channels. Each market's coach answer
+    and key levels come from its viewer; cached 15 s (the page asks every 20 s)."""
+    from bots.tradegenome_sentinel.alerts import board
+    with _BOARD_LOCK:
+        if _BOARD["data"] is not None and _BOARD["days"] == days and time.time() - _BOARD["at"] < 15:
+            return _BOARD["data"]
+    answers, levels = viewers_read()
     from bots.tradegenome_sentinel.push import webpush
     data = {"watching": board.watching(answers, levels), "history": board.history(days), "days": days,
             "forms": board.settings_forms(answers), "push_key": webpush.public_key(),
@@ -523,8 +549,14 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlparse(self.path).path
         try:
-            if path in ("/", "/index.html"):
+            if path in ("/", "/today"):  # the start page (doc 83): the coach's answer, the Spine, every market's genome
+                return self.reply(200, with_app((STATIC / "today.html").read_bytes()), TYPES[".html"])
+            if path in ("/markets", "/index.html"):  # every market, strategy, experiment and doc (the earlier home page)
                 return self.reply(200, with_app((STATIC / "index.html").read_bytes()), TYPES[".html"])
+            if path == "/api/today":
+                return self.reply(200, json.dumps(today_view(), default=str).encode("utf-8"), TYPES[".json"])
+            if path in ("/tg.css", "/tgshell.js"):
+                return self.reply(200, (STATIC / path[1:]).read_bytes(), TYPES[path[path.rindex("."):]])
             if path == "/applinks.js":
                 return self.reply(200, appmap.js().encode("utf-8"), TYPES[".js"])
             if path == "/manifest.webmanifest":  # the installable app (config/app_map.json)
@@ -544,7 +576,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/coach/rules":
                 return self.reply(200, json.dumps(coach_rules_view(), default=str).encode("utf-8"), TYPES[".json"])
             if path == "/alerts":  # every market's alerts: Now · History · Settings (owner 19 Nov)
-                return self.reply(200, with_app(with_home_button((STATIC / "alerts.html").read_bytes())), TYPES[".html"])
+                return self.reply(200, with_app((STATIC / "alerts.html").read_bytes()), TYPES[".html"])
             if path == "/alertsboard.js":
                 return self.reply(200, (STATIC / "alertsboard.js").read_bytes(), TYPES[".js"])
             if path == "/api/alerts/board":

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0f15">
+<title>Today · TradeGenome</title>
+<script>try { document.documentElement.dataset.theme = localStorage.getItem("tg.theme") || "dark"; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
+<link rel="icon" href="app-icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="tg.css">
+</head>
+<body>
+<script src="tgshell.js"></script>
+<script>
+// Today (doc 83): the coach's answer in one sentence, the Decision Spine, every market with its genome, what happened.
+const C = TG.shell({ active: "today", title: "Today", sub: "", right: '<span class="tg-live" id="live"><i></i>live</span>' });
+const e = TG.esc, ic = TG.ic;
+const at = (port, rest) => (typeof AppLinks !== "undefined" ? AppLinks.at(port, rest) : rest);
+const rehost = (u) => (typeof AppLinks !== "undefined" ? AppLinks.rehost(u) : u);
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+function spark(vals, up) {
+  if (!vals || vals.length < 2) return "";
+  const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1, w = 120, h = 28;
+  const pts = vals.map((v, i) => [i * w / (vals.length - 1), 3 + (h - 6) * (1 - (v - lo) / span)]);
+  const d = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" "), c = up ? "var(--go)" : "var(--stop)", end = pts[pts.length - 1];
+  const mid = (3 + (h - 6) * (1 - (vals[0] - lo) / span)).toFixed(1);
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="M0 ${mid}H${w}" stroke="var(--rule-2)" stroke-dasharray="2 3" stroke-width=".8"/>` +
+    `<path d="${d}" fill="none" stroke="${c}" stroke-width="1.4"/><circle cx="${end[0]}" cy="${end[1]}" r="2" fill="${c}"/></svg>`;
+}
+const num = (v, dp) => (v == null ? "—" : (+v).toLocaleString("en-IN", { minimumFractionDigits: dp, maximumFractionDigits: dp }));
+
+function render(d) {
+  const v = d.verdict, now = new Date(d.now_ms + 19800000);
+  TG.sub(`${TG.hm(d.now_ms)} IST`);
+  const live = document.getElementById("live");
+  const sysOk = d.system && d.system.mysql && (d.system.alerts_age == null || d.system.alerts_age < 5);
+  if (live) { live.className = "tg-live" + (sysOk ? "" : " off"); live.innerHTML = `<i></i>${sysOk ? "live" : "check systems"}`; }
+  const head = `<div class="eyebrow">The coach · ${DAYS[now.getUTCDay()]} ${now.getUTCDate()} ${MONTHS[now.getUTCMonth()]}<span class="line"></span>` +
+    (v.tone === "stop" ? '<span class="pill stop">your rules</span>' : "") + `</div>
+    <h1 class="voice">${e(v.lead)} <em class="${e(v.tone)}">${e(v.emph)}</em></h1>${v.sub ? `<p class="voice-sub">${e(v.sub)}</p>` : ""}`;
+  const spine = `<div class="spine">${d.spine.map((b) => `<div class="beat ${e(b.tone)}"><div class="node"><i></i></div><div class="q">${e(b.q)}</div>` +
+    `<div class="a ${e(b.tone)}">${e(b.a)}</div><div class="w">${e(b.w)}</div></div>`).join("")}</div>`;
+  const rows = d.markets.map((m) => {
+    const up = (m.change_pct || 0) >= 0;
+    return `<a class="mk" href="${e(at(m.port, "/?mode=live&view=trading"))}"><div class="nm">${e(m.label)}</div>` +
+      `<div class="genome" title="Day · Focus · Trust · Trigger · Self">${m.genome.map((g) => `<span class="${e(g)}"></span>`).join("")}</div>` +
+      `<div class="sp-c">${spark(m.spark, up)}</div><div class="px"><div class="n">${num(m.price, m.dp)}</div>` +
+      `<div class="c ${up ? "go" : "stop"}">${m.change_pct == null ? "" : `${up ? "+" : "−"}${Math.abs(m.change_pct).toFixed(2)}%`}</div></div>` +
+      `<div class="st">${e(m.error ? "coach not read" : m.line)}</div></a>`;
+  }).join("");
+  const feed = d.feed.length ? d.feed.map((f) => {
+    const r = f.result || {}, tone = f.outcome === "won" ? "go" : f.outcome === "lost" ? "stop" : f.category === "price" ? "acc" : "";
+    const res = r.r != null ? ` · ${r.r >= 0 ? "+" : "−"}${Math.abs(r.r).toFixed(2)}R` : "";
+    const dec = f.decision ? ` · you ${f.decision === "took" ? "took" : "left"} it` : "";
+    return `<a class="ev ${tone}" href="${e(rehost(f.url) || "#")}"><div class="t">${TG.hm(f.at_ms)}</div><div class="h">${e(f.title)}</div><div class="m">${e(f.text)}${res}${dec}</div></a>`;
+  }).join("") : '<div class="empty">Nothing yet today.</div>';
+  C.innerHTML = head + spine + `<div class="cols"><div><div class="eyebrow">Markets<span class="line"></span><span class="plain">what needs you first</span></div>${rows}
+    <div class="legend"><span>Genome</span><span><i style="background:var(--go)"></i>clear</span><span><i style="background:var(--hold)"></i>wait</span>` +
+    `<span><i style="background:var(--stop)"></i>your rule says no</span><span><i style="background:var(--empty)"></i>nothing yet</span><span>Day · Focus · Trust · Trigger · Self</span></div></div>
+    <div class="side"><h3>What happened</h3><div class="feed">${feed}</div><a class="link" href="${e(at((AppLinks.service("sentinel") || {}).port, "/alerts?tab=history"))}">All alerts ${ic("arrow")}</a></div></div>`;
+}
+
+async function load() {
+  try { render(await (await fetch("/api/today", { cache: "no-store" })).json()); }
+  catch (err) { if (!C.innerHTML) C.innerHTML = '<div class="empty">Today could not be read just now. Trying again in 20 seconds.</div>'; }
+}
+C.innerHTML = '<div class="empty">Reading the coach…</div>';
+load(); setInterval(() => { if (!document.hidden) load(); }, 20000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+</script>
+</body>
+</html>

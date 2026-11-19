@@ -43,28 +43,28 @@
  "bar": [
   {
    "id": "home",
-   "label": "Home",
-   "icon": "⌂"
+   "label": "Today",
+   "icon": "today"
   },
   {
    "id": "markets",
    "label": "Markets",
-   "icon": "📈"
+   "icon": "markets"
   },
   {
    "id": "journal",
    "label": "Journal",
-   "icon": "📒"
+   "icon": "journal"
   },
   {
    "id": "alerts",
    "label": "Alerts",
-   "icon": "🔔"
+   "icon": "alerts"
   },
   {
    "id": "rules",
    "label": "Rules",
-   "icon": "🧭"
+   "icon": "rules"
   }
  ],
  "bar_about": "The app's bottom bar (owner 19 Nov 2026): on every Sentinel page inside the app. Journal opens the journal service at its `open` path."

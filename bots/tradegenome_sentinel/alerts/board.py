@@ -235,8 +235,8 @@ def watching(answers: dict, levels: dict, root=store.ROOT) -> list[dict]:
 # them is a new version of the strategy (doc 81), not an alert setting.
 DELIVERY = ("telegram", "push", "session_only", "sound")
 PREFS = {"ema5": ("on", "heads_up", "near_miss", "near_gaps", "near_min"), "emabuy": ("on", "heads_up"), "trend200": ("on",)}
-PREF_WORDS = {"on": "Alerts", "heads_up": "Heads-up while forming", "near_miss": "Near-miss setups", "near_gaps": "Small-gap messages",
-              "near_min": "Near-miss smallest gap"}
+PREF_WORDS = {"on": "setups", "heads_up": "a heads-up while forming", "near_miss": "near misses", "near_gaps": "small-gap messages",
+              "near_min": "from a gap of"}  # words inside the Settings sentences ("Send setups, a heads-up while forming, …")
 MARKET_KEYS = ("levels", "level_near", "trades", "near", "pnl_loss", "pnl_gain")
 
 

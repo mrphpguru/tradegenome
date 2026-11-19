@@ -43,32 +43,40 @@ const AppLinks = (() => {
   const journal = svc.find((s) => s.id === "journal");
   // The bottom bar (owner 19 Nov): inside the app only, on every Sentinel page. Markets / Alerts act on the market in
   // view (its sheet, its alerts drawer); elsewhere they go to those parts of the home page.
+  const ICON = {
+    today: '<path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/><circle cx="12" cy="12" r="4"/>',
+    markets: '<path d="M4 19V11M9.3 19V5M14.6 19v-6M20 19V8"/>', journal: '<path d="M7 4h10a1 1 0 0 1 1 1v15H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M9 9h6M9 13h4"/>',
+    alerts: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>', rules: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
+  };
+  // The bottom bar on the pages not yet in the new design (charts, rules, docs): the same five places and look as the
+  // new pages' own frame (tgshell.js), which these pages do not load. A page with that frame gets no second bar.
   const bar = () => {
-    const onMarket = !!(own && own.market), onRules = /\/rules$/.test(here), onHome = own && own.id === APP_MAP.start && !onRules && !/\/(doc|x|decisions)\//.test(here);
-    const onAlerts = /\/alerts$/.test(here);
-    const act = { home: onHome && !onAlerts, markets: onMarket, rules: onRules, journal: false, alerts: onAlerts };
+    if ((document.body.dataset || {}).shell === "tg") return;
+    const onMarket = !!(own && own.market) || /\/markets$/.test(here), onRules = /\/rules$/.test(here), onAlerts = /\/alerts$/.test(here);
+    const onHome = own && own.id === APP_MAP.start && (here === own.path || here === own.path.replace(/\/$/, ""));
+    const act = { home: onHome, markets: onMarket, rules: onRules, journal: false, alerts: onAlerts };
     const href = {
-      home: home("/"), markets: home("/#markets"), rules: home("/rules"),
+      home: home("/"), markets: home("/markets"), rules: home("/rules"),
       journal: journal ? `${origin}${journal.path}${journal.open || ""}` : home("/"),
-      alerts: home("/alerts" + (onMarket ? `?market=${encodeURIComponent(own.id)}` : "")),  // every market's alerts, this one first
+      alerts: home("/alerts" + (own && own.market ? `?market=${encodeURIComponent(own.id)}` : "")),  // every market's alerts, this one first
     };
     const nav = document.createElement("nav");
     nav.id = "appbar";
     nav.setAttribute("aria-label", "TradeGenome");
     nav.innerHTML = (APP_MAP.bar || []).map((b) => `<a href="${href[b.id] || "#"}" data-bar="${b.id}"${act[b.id] ? ' class="on" aria-current="page"' : ""}>` +
-      `<span>${b.icon}</span><small>${b.label}</small></a>`).join("");
+      `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[b.icon] || ""}</svg><small>${b.label}</small></a>`).join("");
     const css = document.createElement("style");
-    css.textContent = "#appbar{position:fixed;left:0;right:0;bottom:0;z-index:35;display:flex;background:#0f1727;border-top:1px solid #1e2a40;" +
-      "padding-bottom:env(safe-area-inset-bottom)}#appbar a{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 0 6px;" +
-      "color:#8ea0b8;text-decoration:none;font:600 11px system-ui,sans-serif}#appbar a span{font-size:18px;line-height:1.1}#appbar a.on{color:#e6edf7}" +
-      "#appbar a.on small{color:#6d7cf0}body{padding-bottom:calc(58px + env(safe-area-inset-bottom))!important}#tghome{display:none!important}" +
-      "body.appbar-on .savebar{bottom:calc(58px + env(safe-area-inset-bottom))!important}";
+    css.textContent = "#appbar{position:fixed;left:0;right:0;bottom:0;z-index:35;display:flex;background:#0c0f15;border-top:1px solid #1d2330;" +
+      "padding:6px 0 calc(8px + env(safe-area-inset-bottom))}#appbar a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;" +
+      "color:#6b7486;text-decoration:none;font:500 10.5px Geist,'Segoe UI',system-ui,sans-serif}#appbar svg{width:20px;height:20px}" +
+      "#appbar a.on{color:#e7eaf0}#appbar a.on svg{color:#8b9cff}body{padding-bottom:calc(60px + env(safe-area-inset-bottom))!important}#tghome{display:none!important}" +
+      "body.appbar-on .savebar{bottom:calc(60px + env(safe-area-inset-bottom))!important}";
     document.head.appendChild(css);
     document.body.appendChild(nav);
     document.body.classList.add("appbar-on");  // pages with their own fixed bottom bar (rules: Save) sit above it
-    nav.addEventListener("click", (e) => {  // on a market page: its own market sheet, not a page load
+    nav.addEventListener("click", (e) => {  // on a market chart: its own market sheet, not a page load
       const a = e.target.closest("a[data-bar]");
-      if (!a || !onMarket) return;
+      if (!a || !(own && own.market)) return;
       if (a.dataset.bar === "markets" && typeof window.openMarkets === "function") { e.preventDefault(); window.openMarkets(); }
     });
   };
