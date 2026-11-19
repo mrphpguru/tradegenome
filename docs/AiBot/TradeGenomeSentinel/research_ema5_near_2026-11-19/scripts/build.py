@@ -62,7 +62,7 @@ def tests(mk: str, live: dict, data: dict) -> list[tuple[str, bool | None, str]]
     out = []
     lv = live.get(mk)
     n = lv["near"]["trades"] if lv else 0
-    out.append((f"At least {MIN_LIVE} near-miss trades in the live record", n >= MIN_LIVE if lv else None,
+    out.append((f"At least {MIN_LIVE} near-miss trades in the live record", True if lv and n >= MIN_LIVE else None,
                 f"{n} so far" if lv else "not live on this market"))
     if lv and n:
         out.append(("Positive after fees in the live record", Decimal(lv["near"]["net_r"]) > 0, num(lv["near"]["net_r"], "R")))
@@ -84,7 +84,9 @@ def tests(mk: str, live: dict, data: dict) -> list[tuple[str, bool | None, str]]
     return out
 
 
-def verdict(ts) -> tuple[str, str]:
+def verdict(ts, live_here: bool) -> tuple[str, str]:
+    if not live_here and not any(ok is False for _, ok, _ in ts):
+        return "", "History passes, but EMA5 is not live on this market, so there is no live record for tests 1–3."
     if any(ok is False for _, ok, _ in ts):
         return "dn", "Does not pass: near misses stay as messages only."
     if all(ok for _, ok, _ in ts):
@@ -99,8 +101,8 @@ def main() -> int:
     summary = []
     for mk, d in data["markets"].items():
         ts = tests(mk, live, d) if d.get("windows") else []
-        cls, word = verdict(ts) if ts else ("", d.get("note", ""))
-        summary.append(f"<tr><td>{e(d['name'])}</td><td class='{cls}'>{e(word)}</td></tr>")
+        cls, word = verdict(ts, mk in live) if ts else ("", d.get("note", ""))
+        summary.append(f"<tr><td>{e(d['name'])}</td><td class='wrap {cls}'>{e(word)}</td></tr>")
         sec = [f"<section id='{mk}'><h2>{e(d['name'])}</h2>"]
         s = d["settings"]
         sec.append(f"<p class=muted>Gap filter {e(s['min_gap'])} · near misses from {e(s['near_min'])} · stop = setup extreme + {e(s['stop_buffer'])} · "
@@ -163,7 +165,7 @@ def main() -> int:
         sec.append("</section>")
         parts.append("".join(sec))
 
-    page = TEMPLATE.replace("{{BUILT}}", e(data["built_utc"])).replace("{{SUMMARY}}", "".join(summary)).replace("{{BODY}}", "".join(parts))
+    page = TEMPLATE.replace("{{BUILT}}", e(data["built_utc"].replace("T", " ")[:16])).replace("{{SUMMARY}}", "".join(summary)).replace("{{BODY}}", "".join(parts))
     (RES / "index.html").write_text(page, encoding="utf-8")
     print("wrote", RES / "index.html")
     return 0
@@ -183,7 +185,7 @@ h1{font-size:26px;margin:0 0 4px;font-weight:600;letter-spacing:-.01em}h2{font-s
 h3{font-size:15px;margin:22px 0 4px}h4{font-size:13px;margin:18px 0 4px;color:var(--ink2)}p{margin:6px 0;max-width:70ch}.muted{color:var(--ink3);font-size:12.5px}
 .tw{overflow-x:auto;margin:6px 0}table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:7px 10px;border-bottom:1px solid var(--rule);text-align:left;white-space:nowrap}
 th{color:var(--ink3);font-weight:500;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}.n{text-align:right;font-family:"Geist Mono",ui-monospace,monospace}
-.up{color:var(--go)}.dn{color:var(--stop)}.wait{color:var(--hold)}a{color:var(--accent)}
+.wrap{white-space:normal}.up{color:var(--go)}.dn{color:var(--stop)}.wait{color:var(--hold)}a{color:var(--accent)}
 ul.tests{list-style:none;padding:0;margin:6px 0}ul.tests li{padding:6px 0;border-bottom:1px solid var(--rule)}ul.tests li b{display:inline-block;min-width:62px}
 details{margin:8px 0}summary{cursor:pointer;color:var(--accent)}
 .top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}button{background:none;border:1px solid var(--rule);color:var(--ink2);border-radius:8px;padding:5px 10px;cursor:pointer;font:inherit}

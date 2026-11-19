@@ -71,3 +71,26 @@ cd ../tg-ema5-near/docs/AiBot/TradeGenomeSentinel/research_ema5_near_2026-11-19
 ## 5 · Results
 
 See `results/index.html`, which the home page lists. Summary written in §6 after each run.
+
+## 6 · Results, 19 Nov 2026 (first run)
+
+Check: the forward replay reproduces every near miss the live loop recorded, with the same entry and result (gold 25
+of 25, silver 3 of 3). Gold has 2 more, on 11 Nov 23:12 and 12 Nov 02:30 IST, which the loop found ~4 h late (it was
+down that evening). By design those were messaged but not tracked, since nobody could have acted on them.
+
+| Market | Live record: near misses vs real setups, same days | History (near misses only, R after fees) | Answer |
+|---|---|---|---|
+| Gold | 27 trades, 10 won / 17 lost, **−9.91R** (−0.37R per trade) vs real 31 trades, +0.24R | dev +1.60 (random pct 64) · validation −11.82 (36) · holdout −7.48 (40); forward replay −11.65 (pct 3) | **Fails** (tests 2, 3, 4) |
+| Silver | 4 closed, 2 / 2, −0.15R (1 open) vs real 3, +0.84R | dev −3.76 (34); forward +0.05 | **Fails** (tests 2, 3, 4) |
+| Crude | not live | dev **+21.69R on 194 (pct 99)**; forward +6.34 on 28 (pct 79) | History passes; no live record |
+| Natural gas | not live | no near-miss band (filter and near level are both one tick) | Nothing to study |
+| Bitcoin | not live | dev −109.16 on 282 (pct 40); forward +0.90 | Fails (test 4) |
+| Ether | not live | dev −98.43 on 289 (pct 15); forward −1.96 | Fails (test 4) |
+
+**Reading.**
+- On gold and silver, where EMA5 is live, the near misses do worse than the setups the filter lets through, live and in
+  history alike. The gap filter keeps out trades that lose.
+- Crude's development result is the one exception. Five markets were tested, so one landing above the 95th percentile
+  by chance is not unlikely (about 1 in 4). It counts only if crude's forward record keeps it up; the weekly rerun
+  follows it.
+- Nothing changes in Sentinel: near misses stay as messages.
