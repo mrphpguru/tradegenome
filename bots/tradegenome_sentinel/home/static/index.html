@@ -27,8 +27,8 @@
   .heard { display: block; color: var(--ink-3); font-size: 11.5px; }
   .price.fup { animation: fup .8s; } .price.fdn { animation: fdn .8s; }
   @keyframes fup { from { color: var(--go); } } @keyframes fdn { from { color: var(--stop); } }
-  .spark { position: relative; height: 44px; cursor: crosshair; } .spark svg { width: 100%; height: 100%; display: block; }
-  .spark .read { position: absolute; left: 0; top: -2px; font: 11px var(--num); color: var(--ink-3); pointer-events: none; }
+  .spark { position: relative; height: 58px; padding-top: 16px; cursor: crosshair; } .spark svg { width: 100%; height: 42px; display: block; }
+  .spark .read { position: absolute; left: 0; top: 0; font: 11px var(--num); color: var(--ink-3); pointer-events: none; }
   .btnrow { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
   .btnrow .btn { padding: 4px 10px; font-size: 13px; } .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 28px; }
@@ -57,12 +57,13 @@
   .phone { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 14px 0; border-top: 1px solid var(--rule); }
   .phone code { display: block; font: 13px var(--num); color: var(--ink-2); } .phone button { border: 1px solid var(--rule-2); background: var(--s1); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
   .none, .skel { color: var(--ink-3); padding: 12px 0; }
+  .search svg { width: 15px; height: 15px; flex: none; }
   .search { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--rule-2); border-radius: 9px; padding: 5px 10px; color: var(--ink-3); background: var(--s1); }
   .search input { border: 0; background: none; outline: none; width: 220px; color: var(--ink); } .search:focus-within { border-color: var(--accent); }
   .clock { font: 12.5px var(--num); color: var(--ink-3); margin-right: 10px; }
   @media (max-width: 760px) {
     .card.mk { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 14px 2px; }
-    .card.mk .spark { grid-column: 1 / -1; height: 40px; } .card.mk .btnrow { grid-column: 1 / -1; justify-content: flex-start; }
+    .card.mk .spark { grid-column: 1 / -1; } .card.mk .btnrow { grid-column: 1 / -1; justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
     .card.mk > div:nth-child(2) { text-align: right; }
     .g2, .doclist { grid-template-columns: 1fr; } .alist .alert { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "tag time" "text text"; gap: 2px 10px; }
     .atag { grid-area: tag; } .atime { grid-area: time; text-align: right; } .atext { grid-area: text; white-space: normal; } .arrow { display: none; }
@@ -178,7 +179,7 @@ function sparkSvg(points) {
     `<polyline points="${line}" fill="none" stroke="var(--line-mark)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>` +
     `<line class="cross" x1="0" x2="0" y1="0" y2="60" stroke="var(--ink3)" stroke-width="1" vector-effect="non-scaling-stroke" visibility="hidden"/></svg>` +
     `<div class="read" data-default="3 hours">3 hours</div>` +
-    `<span style="position:absolute;right:-1px;top:${(Y(last[1]) / 60 * 100).toFixed(1)}%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:var(--line-mark);box-shadow:0 0 0 2px var(--s1)"></span>`;
+    `<span style="position:absolute;right:-1px;top:calc(16px + ${(Y(last[1]) / 60 * 42).toFixed(1)}px);width:8px;height:8px;margin-top:-4px;border-radius:50%;background:var(--line-mark);box-shadow:0 0 0 2px var(--s1)"></span>`;
 }
 
 function wireSpark(el, points, dp) {
