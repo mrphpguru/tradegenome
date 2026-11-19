@@ -73,7 +73,7 @@ def test_markers_on_one_candle_merge_into_one_chip_and_hover_hits():
 
 def test_the_page_serves_and_wires_the_trading_view():
     html, app, srv = (p.read_text(encoding="utf-8") for p in (INDEX, APP_JS, SERVER))
-    assert '"/tradeview.js"' in srv and html.index('src="/tradeview.js"') < html.index('src="/app.js"')
+    assert '"/tradeview.js"' in srv and html.index('src="tradeview.js"') < html.index('src="app.js"')
     assert 'id="viewsw"' in html and 'data-view="trading"' in html and 'id="tvtip"' in html
     assert html.index('id="tvpanel"') < html.index('id="liqpanel"')  # "On this chart" comes first in the side panel
     # SBR (Stage A) removed from the page (owner, 18 Nov 2026)
