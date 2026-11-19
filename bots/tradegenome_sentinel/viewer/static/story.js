@@ -158,6 +158,7 @@ const Story = (() => {
     // a label in a chip; `left` = it ends at x (sits left of the point), so it never covers the candles after it
     const placed = [];  // labels already drawn: a new one moves up / down until it overlaps none
     const label = (text, x, y, color, above = true, left = false) => {
+      if (y < -4 || y > (paneH || 9999) + 4) return;  // its point is off the chart: the edge chip speaks for it
       const w = ctx.measureText(text).width + 10, xx = Math.max(4, Math.min(left ? x - w - 4 : x, paneW - w - 4));  // always inside the chart
       let yy = Math.max(10, Math.min(above ? y - 13 : y + 13, (paneH || 9999) - 10));  // never cut at the top or bottom
       for (const dy of [0, 18, -18, 36, -36, 54, -54, 72]) {
