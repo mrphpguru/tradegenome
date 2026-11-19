@@ -82,15 +82,15 @@
         <section class="rounded-2xl border border-slate-200 bg-white">
             <div class="px-5 pt-5 sm:px-6">
                 <h2 class="text-sm font-semibold text-slate-900">Month by month</h2>
-                <p class="mt-0.5 text-xs text-slate-500">Result % is the month's result against what the month started with plus what you brought in during it.</p>
+                <p class="mt-0.5 text-xs text-slate-500">Result % is the month's result against what the month started with plus what you brought in during it. Start and brought in show on a wider screen.</p>
             </div>
             <div class="mt-3 overflow-x-auto">
                 <table class="min-w-full text-sm">
                     <thead>
                         <tr class="border-b border-slate-200 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
                             <th class="px-5 py-2.5 sm:px-6">Month</th>
-                            <th class="px-3 py-2.5 text-right">Start</th>
-                            <th class="px-3 py-2.5 text-right">Brought in</th>
+                            <th class="hidden px-3 py-2.5 text-right sm:table-cell">Start</th>
+                            <th class="hidden px-3 py-2.5 text-right sm:table-cell">Brought in</th>
                             <th class="px-3 py-2.5 text-right">Result</th>
                             <th class="px-3 py-2.5 text-right">%</th>
                             <th class="px-5 py-2.5 text-right sm:px-6">End</th>
@@ -101,8 +101,8 @@
                             <tr wire:key="m-{{ $row->month }}">
                                 <td class="whitespace-nowrap px-5 py-2.5 font-sans text-slate-900 sm:px-6">{{ $row->label }}
                                     @if ($row->entries === 0)<span class="ml-1 text-xs text-slate-400">no trades</span>@endif</td>
-                                <td class="whitespace-nowrap px-3 py-2.5 text-right text-slate-600">{{ $m($row->opening) }}</td>
-                                <td class="whitespace-nowrap px-3 py-2.5 text-right text-slate-600">
+                                <td class="hidden whitespace-nowrap px-3 py-2.5 text-right text-slate-600 sm:table-cell">{{ $m($row->opening) }}</td>
+                                <td class="hidden whitespace-nowrap px-3 py-2.5 text-right text-slate-600 sm:table-cell">
                                     {{ bccomp($row->broughtIn, '0', 12) === 0 ? '—' : $m($row->broughtIn) }}
                                     @if (bccomp($row->takenOut, '0', 12) > 0)<span class="block text-xs text-slate-400">out {{ $m($row->takenOut) }}</span>@endif
                                 </td>
