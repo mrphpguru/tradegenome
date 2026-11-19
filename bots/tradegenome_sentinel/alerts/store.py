@@ -38,7 +38,7 @@ class Market:
     near: str = "1"  # default "near your stop / target" distance, in price points
     level_near: str = "2"  # default "near a key level" distance, in price points
     live_dir: Path | None = None  # the live recorder's 1M folder, for the strategy engines below
-    engines: tuple[str, ...] = ()  # strategy engines on the recorder's minutes: gold all three, silver EMA5 (doc 78)
+    engines: tuple[str, ...] = ()  # strategy engines on the recorder's minutes: gold all three, silver and crude EMA5 (docs 78, 85)
 
 
 MARKETS = {
@@ -48,7 +48,8 @@ MARKETS = {
     # near / level distances: gold's divided by the ATR(5M) ratio in the profile (32.4, 20.2), on the 0.01 grid
     "xag": Market("xag", "SILVER", "B-XAG_USDT", 8772, 2, "0.03", "0.06",
                   native.STORAGE / "instruments" / "xag" / "live" / "1m", ("ema5",)),
-    "cl": Market("cl", "CRUDE", "B-CL_USDT", 8774, 2, "0.05", "0.10"),
+    "cl": Market("cl", "CRUDE", "B-CL_USDT", 8774, 2, "0.05", "0.10",
+                 native.STORAGE / "instruments" / "cl" / "live" / "1m", ("ema5",)),
     # crypto (68_CRYPTO_LIVE_RECORDING.md): viewers and alerts; gold's distances x the ATR(5M) ratio
     # in the profile (27.88, 1.10), on the tick
     "btc": Market("btc", "BTC", "B-BTC_USDT", 8776, 1, "27.9", "55.8"),

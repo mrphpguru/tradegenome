@@ -22,7 +22,7 @@ OUT = native.STORAGE / "trail" / "replay.json"
 MIN = 60_000
 Q = 15 * MIN
 SPLIT = datetime(2026, 6, 1, tzinfo=UTC)  # first half / second half, to see if a result holds in both
-PLAN = {"xau": ("ema5", "emabuy", "trend200"), "xag": ("ema5",), "natgas": ("ngfvg",), "cl": ("ngfvg",)}
+PLAN = {"xau": ("ema5", "emabuy", "trend200"), "xag": ("ema5",), "natgas": ("ngfvg",), "cl": ("ngfvg", "ema5")}
 RULE_NAMES = {"ema5": "EMA5", "emabuy": "EMA buy 15M", "ngfvg": "FVG after CHoCH", "trend200": "EMA200 trendline F1"}
 
 

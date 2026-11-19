@@ -44,7 +44,7 @@ RULE_06 = {"sells": True, "buys": False, "min_gap": "1", "body_pct": "45", "canc
            "stop_mode": "setup", "stop_buffer": "1", "target_mode": "risk", "target_r": "1"}
 
 
-# Per market (78_EMA5_SILVER.md): gold is the rule's own market. Another market takes gold's point values divided by its
+# Per market (78_EMA5_SILVER.md, 85_EMA5_CRUDE.md): gold is the rule's own market. Another market takes gold's point values divided by its
 # volatility ratio (median ATR(5M) gold / market, instrument/profile.py), on its tick, one tick minimum; its size is
 # 0.40 x that ratio (the same money on a normal candle); its fee is CoinDCX's listed fee; net points keep `dp` decimals.
 UNITS = {
@@ -52,6 +52,9 @@ UNITS = {
     "xag": {"lots": Decimal("13"), "fee": Decimal("0.000118"), "dp": 4,  # gold / 32.4, 0.01 tick
             "values": {"min_gap": "0.03", "cancel": "0.01", "confirm": "0.01", "stop_buffer": "0.03", "near_min": "0.02",
                        "stop": "0.31", "target": "0.31"}},
+    "cl": {"lots": Decimal("8"), "fee": Decimal("0.000118"), "dp": 4,  # gold / 20.2, 0.01 tick (85_EMA5_CRUDE.md)
+           "values": {"min_gap": "0.05", "cancel": "0.01", "confirm": "0.02", "stop_buffer": "0.05", "near_min": "0.02",
+                      "stop": "0.50", "target": "0.50"}},
 }
 
 

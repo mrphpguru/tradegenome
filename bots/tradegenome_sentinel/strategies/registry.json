@@ -47,7 +47,7 @@
    "engine": "ema5",
    "idea": "Price runs away from the EMA(5) without touching it, then snaps back: trade the return to the EMA once the next candle confirms.",
    "spec": "docs/AiBot/TradeGenomeSentinel/47_EMA5_SNAPBACK_SPEC.md §10.19",
-   "research": "strategy_library/entries/ema5-snapback/research/gold_2026-10-30/REPORT_FLIP_2026-11-01.md §10–12 (gold) · silver: strategy_library/entries/ema5-snapback/research/silver_2026-11-17",
+   "research": "strategy_library/entries/ema5-snapback/research/gold_2026-10-30/REPORT_FLIP_2026-11-01.md §10–12 (gold) · silver: strategy_library/entries/ema5-snapback/research/silver_2026-11-17 · crude: strategy_library/entries/ema5-snapback/research/crude_2026-11-19",
    "rules": [
     {
      "step": "Chart",
@@ -135,7 +135,30 @@
      "status": "not tested"
     },
     "cl": {
-     "status": "not tested"
+     "status": "live",
+     "since": "2026-11-19",
+     "baseline": "baselines/ema5-snapback_0.6_cl.json",
+     "backtest_to": "2026-08-01",
+     "research": "strategy_library/entries/ema5-snapback/research/crude_2026-11-19",
+     "research_pages": [
+      {
+       "title": "Read me",
+       "path": "README.md"
+      }
+     ],
+     "note": "Gold's point values ÷ 20.2 (crude's volatility ratio) on the 0.01 tick: gap 0.05 · cancel 0.01 · confirm 0.02 · stop buffer 0.05. Size 8 quantity, fee 0.0118 % a fill (doc 85). Backtest on the development period only (1 Apr – 1 Aug); the sealed period is not read.",
+     "settings": {
+      "sells": true,
+      "buys": false,
+      "min_gap": "0.05",
+      "body_pct": "45",
+      "cancel": "0.01",
+      "confirm": "0.02",
+      "stop_mode": "setup",
+      "stop_buffer": "0.05",
+      "target_mode": "risk",
+      "target_r": "1"
+     }
     }
    },
    "evidence": [
@@ -158,6 +181,11 @@
      "period": "Silver · 19 Feb – 3 Nov (clean: never shaped the rule)",
      "result": "−17.4R · 536 trades · 50.9 % won · PF 1.01 · random direction as good in 30 % of runs",
      "note": "pre-registered FAIL (strategy_library/entries/ema5-snapback/research/silver_2026-11-17); live on paper from 17 Nov at the owner's request"
+    },
+    {
+     "period": "Crude · 1 Apr – 1 Aug (development; never shaped the rule)",
+     "result": "−7.85R · 227 trades · 50.2 % won; its near misses (gap 0.02–0.05) +21.69R · 194 trades, above 99 % of random entries",
+     "note": "research_ema5_near_2026-11-19 (exp/ema5-near); live on paper from 19 Nov at the owner's request"
     }
    ],
    "verdict": "No confirmed edge yet: positive in every gold period but small after the development period, and it fails on silver. The live tests decide.",
@@ -181,6 +209,11 @@
      "version": "0.6",
      "date": "2026-11-17",
      "change": "same rule on silver in silver's values (gold ÷ 32.4); backtest FAIL, live on paper at the owner's request (doc 78)"
+    },
+    {
+     "version": "0.6",
+     "date": "2026-11-19",
+     "change": "same rule on crude in crude's values (gold ÷ 20.2); live on paper at the owner's request after the near-miss study (doc 85)"
     }
    ]
   },

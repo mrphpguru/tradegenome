@@ -61,10 +61,11 @@ def test_silver_paper_trade_fee_size_and_four_decimals():
     assert "market" not in gold  # gold's trades are stored as before
 
 
-def test_only_gold_and_silver_run_ema5_and_silver_runs_nothing_else(tmp_path):
+def test_gold_silver_and_crude_run_ema5_and_silver_runs_nothing_else(tmp_path):
     assert store.MARKETS["xag"].live_dir is not None and store.on_market(store.MARKETS["xag"]) == ("ema5",)
+    assert store.on_market(store.MARKETS["cl"]) == ("ema5",)  # 85_EMA5_CRUDE.md
     assert store.on_market(store.MARKETS["xau"]) == ("ema5", "emabuy", "trend200")
-    assert all(not store.on_market(store.MARKETS[k]) for k in ("natgas", "cl", "btc", "eth"))
+    assert all(not store.on_market(store.MARKETS[k]) for k in ("natgas", "btc", "eth"))
     m = replace(store.MARKETS["xag"], live_dir=tmp_path / "live")
     s = store.load(m, tmp_path / "alerts")["settings"]
     assert s["ema5"] == ema5.defaults("xag") and "emabuy" not in s and "trend200" not in s
@@ -115,3 +116,27 @@ def test_tracker_market_settings_and_silver_baseline_agree():
     assert {k: b["settings"][k] for k in xag["settings"]} == xag["settings"]
     assert b["data"]["to_ms"] == int(datetime(2026, 11, 3, tzinfo=UTC).timestamp() * 1000)
     assert set(b["periods"]) == {"development", "sealed"}
+
+
+def test_crude_values_are_golds_over_20_2_size_8_and_four_decimals():
+    """85_EMA5_CRUDE.md: gold's values / 20.2 on the 0.01 tick, the near-miss study's own values."""
+    r = ema5.rule_06("cl")
+    assert r == {**ema5.RULE_06, "min_gap": "0.05", "cancel": "0.01", "confirm": "0.02", "stop_buffer": "0.05"}
+    d = ema5.defaults("cl")
+    assert (d["near_min"], d["stop"], d["target"]) == ("0.02", "0.50", "0.50") and d["sells"] and not d["buys"]
+    mk = ema5.for_market("cl")
+    assert (mk.LOTS, mk.PTS_DP, mk.FEE_RATE) == (D("8"), 4, D("0.000118")) and mk.UNITS["size"] == "8 quantity"
+    tr = ema5.open_trade({"side": "short", "ret_ms": MS, "conf_ms": MS + ema5.STEP, "entry_ms": MS + 2 * ema5.STEP,
+                          "setup_extreme": D("58.40")}, d | r, False, "cl")
+    assert tr["market"] == "cl" and tr["stop_level"] == "58.45"
+    e = MS + 2 * ema5.STEP
+    tr = ema5.step_trade(tr, {e: (D("58.20"), D("58.21"), D("58.19"), D("58.20")), e + 60_000: (D("58.20"), D("58.20"), D("57.90"), D("57.95"))})
+    net = D("0.25") - (D("58.20") + D("57.95")) * D("0.000118")
+    assert (tr["status"], tr["target"]) == ("win", "57.95") and tr["net_pts"] == str(round(net, 4)) and tr["net_usd"] == str(round(net * 8, 2))
+
+
+def test_crude_is_in_the_registry_live_with_its_own_settings():
+    st = tracker.find("ema5-snapback")
+    cl = st["markets"]["cl"]
+    assert cl["status"] == "live" and cl["backtest_to"] == "2026-08-01"  # the sealed period is never read
+    assert tracker.settings_for(st, "cl") == cl["settings"] == ema5.rule_06("cl")  # the registry lists exactly the engine's crude values
