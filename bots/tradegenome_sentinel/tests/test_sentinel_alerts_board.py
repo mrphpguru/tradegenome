@@ -115,3 +115,9 @@ def test_the_home_server_serves_the_board_and_passes_actions_to_the_viewer(monke
     assert home.alerts_act({"market": "cl", "action": "settings", "body": {}})[0] == 400  # only add / edit / delete / test
     page = (STATIC / "alerts.html").read_text(encoding="utf-8")
     assert '<script src="alertsboard.js">' in page and 'data-tab="now"' in page and "/api/alerts/act" in page
+
+
+@need_node
+def test_a_heads_up_that_never_became_a_setup_has_no_outcome():
+    r = {"trade": {"engine": "ema5"}, "outcome": "open", "event": "heads_up", "result": None}
+    assert node("return [ABoard.outcome(D[0]), ABoard.outcome(D[1])];", [r, {**r, "event": "ready"}]) == ["", '<span class="chip open">open</span>']

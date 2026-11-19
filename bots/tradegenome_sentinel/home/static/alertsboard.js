@@ -21,6 +21,11 @@ const ABoard = {
     const p = +x.pts;
     return `<small>${p >= 0 ? "+" : "−"}${Math.abs(p).toFixed(dp)}${x.atr != null ? ` · ${x.atr} ATR` : ""}</small>`;
   },
+  plain(x, dp) {
+    if (!x) return "";
+    const p = +x.pts;
+    return `${p >= 0 ? "+" : "−"}${Math.abs(p).toFixed(dp)}${x.atr != null ? ` · ${x.atr} ATR` : ""}`;
+  },
   // the market in view first, then the rest; "all" keeps the server's order
   order(list, market) {
     if (!market || market === "all") return list;
@@ -43,8 +48,8 @@ const ABoard = {
       const tr = m.trades.map((t) => `<div class="row tr"><span class="ic">💼</span><span><b>${t.side === "long" ? "▲ LONG" : "▼ SHORT"} ${e(t.qty)} @ ${e(t.entry)}</b>` +
         `<small>SL ${t.stop != null ? e(t.stop) : "none"} · TP ${t.target != null ? e(t.target) : "none"}${t.last != null ? ` · now ${e(t.last)}` : ""}` +
         `${t.open_pnl != null ? ` · open ${e(t.open_pnl)} ${e(t.currency || "")}` : ""}</small></span></div>`).join("");
-      const lv = m.levels_on && m.levels.length ? `<div class="row lv"><span class="ic">📍</span><span>${m.levels_n} untouched key levels` +
-        `<small>nearest ${m.levels.map((l) => `${e(l.name)} ${ABoard.num(l.price, m.dp)} ${ABoard.dist(l.dist, m.dp)}`).join(" · ")}</small></span></div>` : "";
+      const lv = m.levels_on && m.levels.length ? `<div class="row lv"><span class="ic">📍</span><span>${m.levels_n} untouched key levels, the nearest:` +
+        m.levels.map((l) => `<small>${e(l.name)} ${ABoard.num(l.price, m.dp)} (${ABoard.plain(l.dist, m.dp)})</small>`).join("") + "</span></div>" : "";
       out.push(`<section class="mk"><h3><span>${e(m.label)}</span><small>${m.price != null ? ABoard.num(m.price, m.dp) : ""}</small>` +
         `<button type="button" class="add" data-add="${e(m.market)}">＋ Alert</button></h3>` +
         (st ? `<div class="grp">Strategies watching</div>${st}` : "") +
@@ -57,6 +62,7 @@ const ABoard = {
   outcome(r) {
     if (!r.trade) return "";
     const res = r.result || {}, o = r.outcome;
+    if (o === "open" && /heads_up|forming|armed/.test(r.event || "")) return "";  // a heads-up that is not (yet) a setup has no outcome
     const word = o === "won" || o === "lost" || o === "breakeven"
       ? `${o}${res.r != null ? ` ${res.r >= 0 ? "+" : "−"}${Math.abs(res.r).toFixed(2)}R` : ""}`
       : o === "no trade" ? (res.no_trade || "no trade") : "open";
