@@ -33,6 +33,7 @@ const Story = (() => {
     st = { id, story, back: S.view === "story" ? (st && st.back) || "trading" : S.view, layers: new Set(LAYERS.map(([k]) => k)), sel: null, timer: null };
     S.view = "story";
     document.body.classList.add("story");
+    if (typeof fitMark === "function") fitMark();  // the price axis keeps the story's levels on screen
     if (S.tf !== story.tf && typeof selectTfFromPanel === "function") selectTfFromPanel(story.tf);
     render(); frame(); panel();
     clearInterval(st.timer);
@@ -331,6 +332,16 @@ const Story = (() => {
     };
   }
 
-  return { open, close, on, marks, lines, draw, panel, frame, refresh, get id() { return st && st.id; } };
+  // the prices the price axis keeps on screen: entry, SL (first and now), target / the next R level
+  function prices() {
+    if (!on()) return [];
+    const s = st.story, out = [];
+    for (const l of s.levels) if (["entry", "sl", "target", "exit"].includes(l.kind) && seen(l.from_ms)) out.push(+l.price);
+    const now = [...s.path].reverse().find((p) => seen(p.from_ms));
+    if (now) out.push(+now.price);
+    return out;
+  }
+
+  return { open, close, on, marks, lines, draw, panel, frame, refresh, prices, get id() { return st && st.id; } };
 })();
 if (typeof module !== "undefined") module.exports = Story;

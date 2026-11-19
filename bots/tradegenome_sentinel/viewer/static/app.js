@@ -3047,6 +3047,7 @@ function fitMark() {
   candles.applyOptions({ autoscaleInfoProvider: (orig) => {
     const r = orig(), m = S.al.mark;
     const ps = m && !m.pending ? [...(m.levels || []), ...((m.story && m.story.lines) || []).map((l) => l.price)].map(Number).filter(Number.isFinite) : [];
+    if (typeof Story !== "undefined" && Story.on()) ps.push(...Story.prices());  // the Story view: its entry, SL and target stay on screen
     if (!ps.length || !r || !r.priceRange) return r;
     return { ...r, priceRange: { minValue: Math.min(r.priceRange.minValue, ...ps), maxValue: Math.max(r.priceRange.maxValue, ...ps) } };
   } });
