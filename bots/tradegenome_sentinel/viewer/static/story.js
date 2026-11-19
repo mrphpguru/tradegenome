@@ -94,7 +94,8 @@ const Story = (() => {
     if (await loadDay(d, start / 1000 + 60)) {
       st = keep; S.view = "story"; document.body.classList.add("story");
       if (S.tf !== st.story.tf) selectTfFromPanel(st.story.tf);
-      render(); frame(); panel();
+      render(); panel();
+      requestAnimationFrame(() => setTimeout(frame, 80));  // after loadDay's fit-to-content, which the chart applies a moment later
     }
   }
 
