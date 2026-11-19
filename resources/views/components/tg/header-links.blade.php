@@ -2,9 +2,9 @@
 @php($sentinel = config('app_map.services.sentinel'))
 @if ($sentinel)
     <a id="tg-sentinel" href="{{ $sentinel['path'] }}" data-port="{{ $sentinel['port'] }}"
-       class="hidden items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 sm:inline-flex">
+       aria-label="Sentinel" class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900">
         <svg viewBox="0 0 92 92" class="h-4 w-4" aria-hidden="true"><path d="M4 46 Q46 2 88 46 Q46 90 4 46 Z" fill="none" stroke="currentColor" stroke-width="7"/><circle cx="46" cy="46" r="14" fill="currentColor"/></svg>
-        Sentinel
+        <span class="hidden sm:inline">Sentinel</span>
     </a>
 @endif
 <button type="button" class="tg-theme-btn" id="tg-theme" aria-label="Switch dark or light"></button>

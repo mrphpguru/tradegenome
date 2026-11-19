@@ -35,7 +35,8 @@ The app answers one question at a time, in the Decision Spine's order (**Day →
 | Markets | `/s/markets` | moved onto the design 19 Nov (same content: markets, quick links, alerts, strategies, experiments, docs) |
 | Rules | `/s/rules` | moved onto the design 19 Nov (switches, hairline tables, the Save bar above the bottom bar) |
 | Charts | `/s/<market>/` | 19 Nov: the app palette and fonts, light theme (every page colour named with a light twin; `TH.c` for near-greys drawn on the chart), the rail on desktop, the bottom bar on a phone; the chart layout itself kept |
-| Journal | `/` (Laravel) | own look; links back to Sentinel |
+| Your decisions | `/s/decisions` | moved onto the design 19 Nov (Alerts in the bar; hairline tables) |
+| Journal | `/` (Laravel) | 19 Nov: Geist fonts, dark by default with the same `tg.theme` switch (`public/css/tg-journal.css` swaps the Tailwind colour scales; deep panels keep their own colours), header link back to Sentinel from `config/app_map.json`, the journal's layout kept. The OI terminal stays its own dark screen |
 
 ## 4 · Rules for new pages
 
