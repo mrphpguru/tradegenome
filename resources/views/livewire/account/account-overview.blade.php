@@ -162,11 +162,11 @@
                         </g>
                     </svg>
                     <template x-if="tip">
-                        <div class="pointer-events-none absolute top-2 w-[180px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs shadow-lg" :style="`left:${tip.left}px`">
+                        <div class="pointer-events-none absolute top-2 w-[208px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs shadow-lg" :style="`left:${tip.left}px`">
                             <p class="font-medium text-slate-900" x-text="day(tip.p.d)"></p>
-                            <p class="mt-1 flex justify-between text-slate-600"><span>Balance</span><span class="font-mono text-slate-900" x-text="money(tip.p.b)"></span></p>
-                            <p class="flex justify-between text-slate-600"><span>Brought in</span><span class="font-mono text-slate-900" x-text="money(tip.p.n)"></span></p>
-                            <p class="flex justify-between text-slate-600"><span>Trading</span><span class="font-mono text-slate-900" x-text="money(tip.p.b - tip.p.n)"></span></p>
+                            <p class="mt-1 flex justify-between gap-3 text-slate-600"><span>Balance</span><span class="font-mono text-slate-900" x-text="money(tip.p.b)"></span></p>
+                            <p class="flex justify-between gap-3 text-slate-600"><span>Brought in</span><span class="font-mono text-slate-900" x-text="money(tip.p.n)"></span></p>
+                            <p class="flex justify-between gap-3 text-slate-600"><span>Trading</span><span class="font-mono text-slate-900" x-text="money(tip.p.b - tip.p.n)"></span></p>
                         </div>
                     </template>
                 </div>
