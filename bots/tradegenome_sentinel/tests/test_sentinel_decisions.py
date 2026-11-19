@@ -284,3 +284,14 @@ def test_start_links_from_the_position_card_open_the_pin_flows(tmp_path, monkeyp
     monkeypatch.setattr(now, "keyboard", lambda q, rows: {})
     me.message({"chat": {"id": CHAT}, "message_id": 1, "text": "/start trades"})
     assert sent[-1][1]["text"] == "TEXT /trades"
+
+
+def test_pressing_left_keeps_the_show_on_chart_row(tmp_path):
+    calls = []
+    me = Listener("t", CHAT, lambda token, method, params: calls.append((method, params)) or {"ok": True}, tmp_path / "d", tmp_path / "a", None)
+    fired(tmp_path / "a")
+    show = [{"text": "📈 Show on chart", "web_app": {"url": "https://t40.example:8766/?mode=live"}}]
+    me.handle({"callback_query": {"id": "c", "data": "left|ema5-1-a", "message": {"message_id": 7, "chat": {"id": int(CHAT)},
+               "reply_markup": {"inline_keyboard": [[{"text": "Left"}, {"text": "Took it"}], show]}}}})
+    kb = [json.loads(p["reply_markup"]) for m, p in calls if m == "editMessageReplyMarkup"][0]["inline_keyboard"]
+    assert kb[0][0]["text"] == "✓ Left" and kb[1] == show

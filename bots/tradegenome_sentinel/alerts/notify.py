@@ -100,11 +100,13 @@ def phone_url(url: str | None, host: str | None = None) -> str | None:
 
 
 def with_show(buttons: dict | None, url: str | None) -> dict | None:
-    """Adds a "📈 Show on chart" link row under the message (owner 18 Nov): the chart opens on the alert's candle."""
+    """Adds a "📈 Show on chart" row under the message (owner 18 Nov): the chart opens on the alert's candle. A Telegram
+    web-app button (owner 19 Nov): the chart opens in a panel inside Telegram and closes with a swipe, so taps never
+    pile up Chrome tabs. Works on the tailnet https address (tested live on the owner's phone 19 Nov)."""
     if not url:
         return buttons
     rows = list((buttons or {}).get("inline_keyboard") or [])
-    return {"inline_keyboard": [*rows, [{"text": "📈 Show on chart", "url": url}]]}
+    return {"inline_keyboard": [*rows, [{"text": "📈 Show on chart", "web_app": {"url": url}}]]}
 
 
 def send(title: str, text: str, url: str, channels: tuple[str, ...] = ("toast", "telegram"), buttons: dict | None = None) -> dict:

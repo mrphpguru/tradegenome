@@ -140,7 +140,9 @@ class Listener:
         word = "LEFT" if action == "left" else "TOOK"
         self.api(self.token, "answerCallbackQuery", {"callback_query_id": cb["id"], "text": f"Saved: {word}"})
         try:
-            self.api(self.token, "editMessageReplyMarkup", {"chat_id": self.chat, "message_id": str(msg["message_id"]), "reply_markup": json.dumps(core.keyboard(row_id, action))})
+            kb = core.keyboard(row_id, action)  # the ✓ on the pressed button; the rows under it (📈 Show on chart) stay
+            kb["inline_keyboard"] += ((msg.get("reply_markup") or {}).get("inline_keyboard") or [])[1:]
+            self.api(self.token, "editMessageReplyMarkup", {"chat_id": self.chat, "message_id": str(msg["message_id"]), "reply_markup": json.dumps(kb)})
         except urllib.error.HTTPError:
             pass  # Telegram answers 400 "message is not modified" when the same button is pressed again; the decision is saved
         self.say(f"Saved: {word}, {describe(market, row)}.\nReply to this message with your reason.\nRef: {row_id}", msg["message_id"])

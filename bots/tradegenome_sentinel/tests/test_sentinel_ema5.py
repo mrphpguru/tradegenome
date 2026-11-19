@@ -410,7 +410,7 @@ def test_a_near_miss_names_the_gaps_the_filter_refused_and_carries_its_story(tmp
     story = fired[0]["story"]
     assert [g["under"] for g in story["gaps"]] == [False, True] and story["cancel"] == "102.70" and story["need"]
     assert kept[-1]["inline_keyboard"][-1][0]["text"] == "📈 Show on chart"
-    assert kept[-1]["inline_keyboard"][-1][0]["url"].startswith("https://t40.example.ts.net:8766/?mode=live&view=trading&show=")
+    assert kept[-1]["inline_keyboard"][-1][0]["web_app"]["url"].startswith("https://t40.example.ts.net:8766/?mode=live&view=trading&show=")
 
 
 def test_phone_links():
@@ -419,4 +419,4 @@ def test_phone_links():
     assert notify.phone_url(None, "h") is None and notify.phone_url("https://x/", "h") is None
     assert notify.with_show(None, None) is None
     kb = {"inline_keyboard": [[{"text": "Left", "callback_data": "left|1"}]]}
-    assert notify.with_show(kb, "https://u")["inline_keyboard"] == [kb["inline_keyboard"][0], [{"text": "📈 Show on chart", "url": "https://u"}]]
+    assert notify.with_show(kb, "https://u")["inline_keyboard"] == [kb["inline_keyboard"][0], [{"text": "📈 Show on chart", "web_app": {"url": "https://u"}}]]
