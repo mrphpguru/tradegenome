@@ -3925,6 +3925,7 @@ function zoneMarkers(barAt) {
 
 function drawZones() {
   const el = $("chart"), W = el.clientWidth, H = el.clientHeight, ctx = sizeCanvas($("zonebg"), W, H);
+  const sfg = $("storyfg") ? sizeCanvas($("storyfg"), W, H) : null;  // the Story view draws over the candles
   S.hoverBoxes = [];
   if (!S.day || !S.drawn || !S.drawn.length || typeof Sessions === "undefined") return;
   const tsc = chart.timeScale(), paneW = tsc.width(), paneH = H - tsc.height();
@@ -3933,7 +3934,11 @@ function drawZones() {
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, paneW, paneH); ctx.clip();
   ctx.font = "600 9px Inter, Segoe UI, sans-serif"; ctx.textBaseline = "top";
   const right = X(S.asOf);
-  if (typeof Story !== "undefined" && Story.on()) { Story.draw(ctx, X, paneW); ctx.restore(); return; }
+  if (typeof Story !== "undefined" && Story.on() && sfg) {
+    ctx.restore();
+    sfg.save(); sfg.beginPath(); sfg.rect(0, 0, paneW, paneH); sfg.clip();
+    Story.draw(sfg, X, paneW, paneH); sfg.restore(); return;
+  }
   if (TVOK) drawTvBoxes(ctx, X, right, paneW);
   if (JNOK) drawJnBoxes(ctx, X, right, paneW);
   drawE5Boxes(ctx, X, right, paneW, paneH);

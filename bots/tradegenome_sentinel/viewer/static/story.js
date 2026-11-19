@@ -100,8 +100,8 @@ const Story = (() => {
     const s = st.story, out = [], short = s.side === "short";
     const add = (ms, position, color, shape, text, tip) => { const b = barAt(ms / 1000 + 1); if (b && seen(ms)) out.push({ time: b.t + IST, position, color, shape, text, tip }); };
     if (st.layers.has("steps")) {
-      s.steps.forEach((x, i) => {
-        if (x.step === "Now") return;
+      s.steps.forEach((x, i) => {  // the steps the drawing does not already name: the R steps, trail moves and the result
+        if (x.step === "Now" || x.step === "Setup ready" || x.step === "In the trade") return;
         const pos = x.step === "Setup ready" ? (short ? "aboveBar" : "belowBar") : (short ? "belowBar" : "aboveBar");
         add(x.at || x.ms, pos, i === st.sel ? C.sel : x.step === "Result" ? C.exit : /R reached|Trail/.test(x.step) ? C.r : x.step === "In the trade" ? col(C.entry) : C.brk,
           x.step === "Setup ready" ? "arrowDown" : "circle", x.step === "Setup ready" ? "Setup" : x.step === "In the trade" ? "Entry" : x.step.replace(" reached", ""),
@@ -124,16 +124,19 @@ const Story = (() => {
     if (st.layers.has("setup")) { const ln = s.lines[0]; if (ln && seen(ln.points[0][0])) add(ln.points[0][1], C.line, "Line", 2); }
   }
 
-  function draw(ctx, X, paneW) {
+  function draw(ctx, X, paneW, paneH) {
     if (!on()) return;
     const s = st.story, Y = (p) => candles.priceToCoordinate(+p), tip = (x, y, w, h, t) => S.hoverBoxes.push({ x, y, w, h, tip: t });
     const xs = (ms) => X(ms / 1000), clip = (ms) => (seen(ms) ? ms : S.asOf * 1000);
     ctx.save();
     ctx.font = "600 11px Geist, Inter, Segoe UI, sans-serif"; ctx.textBaseline = "middle";
-    const label = (text, x, y, color, above = true) => {
-      const w = ctx.measureText(text).width + 10, yy = above ? y - 13 : y + 13;
-      ctx.fillStyle = "rgba(11,14,20,0.78)"; ctx.fillRect(x, yy - 8, w, 16);
-      ctx.fillStyle = color; ctx.fillText(text, x + 5, yy);
+    const light = typeof TH !== "undefined" && TH.light && TH.light();
+    // a label in a chip; `left` = it ends at x (sits left of the point), so it never covers the candles after it
+    const label = (text, x, y, color, above = true, left = false) => {
+      const w = ctx.measureText(text).width + 10, yy = above ? y - 13 : y + 13, xx = left ? x - w - 4 : x;
+      ctx.fillStyle = light ? "rgba(255,255,255,0.9)" : "rgba(11,14,20,0.82)"; ctx.fillRect(xx, yy - 8, w, 16);
+      ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.strokeRect(xx + 0.5, yy - 7.5, w - 1, 15);
+      ctx.fillStyle = color; ctx.fillText(text, xx + 5, yy);
     };
     if (st.layers.has("ema") && s.series[0]) {  // EMA200: the trend the rule needs every close to be on the right side of
       const pts = s.series[0].points.filter(([ms]) => seen(ms)).map(([ms, v]) => [xs(ms - s.tf_ms), Y(v)]).filter(([x, y]) => x !== null && y !== null);
@@ -141,7 +144,10 @@ const Story = (() => {
         ctx.strokeStyle = C.ema; ctx.lineWidth = 1.5; ctx.setLineDash([]); ctx.beginPath();
         pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
         const [lx, ly] = pts[pts.length - 1];
-        label("EMA200", Math.min(lx + 4, paneW - 70), ly, C.ema, false);
+        const v = s.series[0].points.filter(([ms]) => seen(ms)).slice(-1)[0][1];
+        if (ly < 8) label(`EMA200 ${v.toFixed(2)} ↑ above the chart`, 8, 14, C.ema, false);  // far from price: say where it is
+        else if (ly > paneH - 8) label(`EMA200 ${v.toFixed(2)} ↓ below the chart`, 8, paneH - 30, C.ema, false);
+        else label("EMA200", Math.min(lx + 4, paneW - 70), ly, C.ema, false);
       }
     }
     if (st.layers.has("setup")) {
@@ -152,21 +158,21 @@ const Story = (() => {
         if (x1 === null || x2 === null || y1 === null || y2 === null) continue;
         ctx.strokeStyle = C.line; ctx.lineWidth = 2.5; ctx.setLineDash([]);
         ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-        label(ln.label, x1, y1, C.line, s.side !== "short");
+        // its name on the open side (under a sell's support line, over a buy's resistance), where no candle is yet
+        label(ln.label, x1, s.side === "short" ? Math.max(y1, y2) + 6 : Math.min(y1, y2) - 6, C.line, s.side !== "short");
         tip(Math.min(x1, x2), Math.min(y1, y2) - 4, Math.abs(x2 - x1), Math.abs(y2 - y1) + 8, ln.tip);
       }
       for (const t of s.touches) {  // ●1 ●2: the swings that made the line; "wick": through it without a close beyond
         if (!seen(t.ms)) continue;
         const x = xs(t.ms + s.tf_ms / 2), y = Y(t.price);
         if (x === null || y === null) continue;
-        const wick = t.label === "wick";
-        ctx.beginPath(); ctx.arc(x, y, wick ? 4 : 6, 0, 2 * Math.PI);
-        ctx.fillStyle = wick ? "rgba(148,163,184,0.9)" : C.touch; ctx.fill();
-        ctx.strokeStyle = col("#0b0e14"); ctx.lineWidth = 1.5; ctx.stroke();
-        ctx.fillStyle = wick ? col("#cbd5e1") : C.touch;
-        const down = t.pos === "below";
-        ctx.fillText(t.label, x - ctx.measureText(t.label).width / 2, down ? y + 16 : y - 16);
-        tip(x - 8, y - 8, 16, 16, t.tip);
+        const wick = t.label === "wick", n = t.label.replace("●", "");
+        ctx.beginPath(); ctx.arc(x, y, wick ? 4 : 8, 0, 2 * Math.PI);
+        ctx.fillStyle = wick ? "rgba(148,163,184,0.95)" : C.touch; ctx.fill();
+        ctx.strokeStyle = light ? "#ffffff" : "#0b0e14"; ctx.lineWidth = 1.5; ctx.stroke();
+        if (!wick) { ctx.fillStyle = "#0b0e14"; ctx.fillText(n, x - ctx.measureText(n).width / 2, y + 0.5); }  // the point's number inside its dot
+        else label("wick, no close", x, y, col("#94a3b8"), t.pos !== "below");
+        tip(x - 9, y - 9, 18, 18, t.tip);
       }
       for (const c of s.candles) {  // the candle that broke the line, outlined
         if (!seen(c.ms)) continue;
@@ -178,7 +184,7 @@ const Story = (() => {
         const w = Math.max(x2 - x1, 8), xx = x2 - x1 < 8 ? x1 - 4 : x1;
         ctx.fillStyle = "rgba(244,114,182,0.12)"; ctx.fillRect(xx - 2, yh - 4, w + 4, yl - yh + 8);
         ctx.strokeStyle = C.brk; ctx.lineWidth = 2; ctx.setLineDash([]); ctx.strokeRect(xx - 2, yh - 4, w + 4, yl - yh + 8);
-        label(c.label, xx - 2, s.side === "short" ? yl + 4 : yh - 4, C.brk, s.side !== "short");
+        label(c.label, xx - 4, (yh + yl) / 2 + 13, C.brk, true, true);  // left of the candle: the line's open side is clear there
         tip(xx - 2, yh - 4, w + 4, yl - yh + 8, c.tip);
       }
     }
@@ -199,7 +205,7 @@ const Story = (() => {
         if (x1 !== null && y !== null) {
           ctx.strokeStyle = col(C.entry); ctx.lineWidth = 2; ctx.setLineDash([]);
           ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2 === null ? paneW : x2, y); ctx.stroke();
-          label(en.label, x1, y, col(C.entry), s.side !== "short");
+          label(en.label, x1, y + 13, col(C.entry), true, true);
           tip(x1, y - 5, Math.max((x2 || paneW) - x1, 12), 10, en.tip);
         }
       }

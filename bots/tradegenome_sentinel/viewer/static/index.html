@@ -209,7 +209,7 @@
   #tfnew:focus { outline: none; border-color: var(--blue); background: var(--panel2); }
   #chartwrap { position: relative; background: var(--panel); }
   #chart { position: relative; z-index: 1; height: clamp(420px, calc(100vh - 200px), 900px); }
-  #sessbg, #sessfg, #zonebg { position: absolute; left: 0; top: 0; pointer-events: none; }
+  #sessbg, #sessfg, #zonebg, #storyfg { position: absolute; left: 0; top: 0; pointer-events: none; }
   /* Trader decision view (tradeview.js, doc 32) */
   body.trading .an-only { display: none !important; }
   body:not(.trading) .tv-only { display: none !important; }
@@ -297,7 +297,7 @@
   .cdeck { font-size: 13px; } .cdeck span, .cdeck small, .cdeck2 { color: var(--muted); font-size: 12px; } .cdeck.READY b { color: var(--green); } .cdeck.STAND_ASIDE b { color: var(--red); } .cdeck.WAIT b { color: var(--c25); }
   .tvlegend { font-size: 12px; line-height: 1.9; } .tvlegend .sw { display: inline-block; width: 14px; height: 9px; border-radius: 2px; vertical-align: middle; margin: 0 2px 0 6px; }
   #zonebg { z-index: 0; }
-  #sessbg { z-index: 0; } #sessfg { z-index: 2; }
+  #sessbg { z-index: 0; } #sessfg { z-index: 2; } #storyfg { z-index: 2; }
   /* chart type, indicators and drawing tools (drawings.js, indicators.js) */
   #drawfg { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; }
   #drawbar { position: absolute; left: 6px; top: 8px; z-index: 4; display: flex; flex-direction: column; gap: 3px; }
@@ -964,7 +964,7 @@
       </span>
     </div>
     <button type="button" class="biasribbon" id="biasribbon" hidden title="Multi-timeframe bias (doc 72): tap for the full Market context panel"></button>
-    <div id="chartwrap"><canvas id="sessbg"></canvas><canvas id="zonebg"></canvas><div id="chart"></div><canvas id="sessfg"></canvas><canvas id="drawfg"></canvas><div id="tvtip" hidden></div><div id="alertbanner" hidden></div><div id="armbar" hidden>🔔 Tap the chart where you want the alert <button type="button">✕ Cancel</button></div><div id="chtoast" hidden></div>
+    <div id="chartwrap"><canvas id="sessbg"></canvas><canvas id="zonebg"></canvas><div id="chart"></div><canvas id="sessfg"></canvas><canvas id="storyfg"></canvas><canvas id="drawfg"></canvas><div id="tvtip" hidden></div><div id="alertbanner" hidden></div><div id="armbar" hidden>🔔 Tap the chart where you want the alert <button type="button">✕ Cancel</button></div><div id="chtoast" hidden></div>
       <div id="drawbar" role="toolbar" aria-label="Drawing tools" hidden></div>
       <div id="drawsel" role="toolbar" aria-label="Selected drawing" hidden><button type="button" data-dsel="del" title="Delete this drawing (Delete key)">🗑 Delete</button></div>
       <div id="chartnav" role="toolbar" aria-label="Chart navigation" hidden><button id="navout" type="button" aria-label="Zoom out" title="Zoom out: show a wider time range">−</button><button id="navin" type="button" aria-label="Zoom in" title="Zoom in: show a narrower time range">+</button><button id="navreset" type="button" aria-label="Reset chart view" title="Reset the chart view: the recent candles at a readable size, price axis back on automatic">⟳</button></div>
