@@ -67,7 +67,8 @@ const Story = (() => {
     // at their normal size instead of a few giant ones
     // big candles start just before the line's first point; "Whole trade" from the frame's start
     // where the setup starts: its first drawn point (a trendline's point 1, EMA5's first gap candle)
-    const starts = [...st.story.touches.map((t) => t.ms), ...st.story.lines.map((l) => l.points[0][0])];
+    // or where its engine says to look first (focus_ms: FVG's CHoCH candle, with the FVG and the limit just after it)
+    const starts = st.story.focus_ms ? [st.story.focus_ms] : [...st.story.touches.map((t) => t.ms), ...st.story.lines.map((l) => l.points[0][0])];
     const anchor = whole || !starts.length ? f.from_ms : Math.min(...starts) - 3 * st.story.tf_ms;
     const drawn = S.drawn || [], found = drawn.findIndex((d) => d.t >= Math.max(anchor, f.from_ms) / 1000);
     const i0 = found >= 0 ? found : drawn.length;  // Replay at the start: the frame's first candle is the next one to come
@@ -157,7 +158,7 @@ const Story = (() => {
     // a label in a chip; `left` = it ends at x (sits left of the point), so it never covers the candles after it
     const placed = [];  // labels already drawn: a new one moves up / down until it overlaps none
     const label = (text, x, y, color, above = true, left = false) => {
-      const w = ctx.measureText(text).width + 10, xx = left ? x - w - 4 : x;
+      const w = ctx.measureText(text).width + 10, xx = Math.max(4, Math.min(left ? x - w - 4 : x, paneW - w - 4));  // always inside the chart
       let yy = above ? y - 13 : y + 13;
       for (const dy of [0, 18, -18, 36, -36, 54, -54, 72]) {
         const t = yy + dy;

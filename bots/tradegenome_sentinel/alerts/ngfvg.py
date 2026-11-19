@@ -437,7 +437,7 @@ class Engine:
         out = {"strategy": "ngfvg", "name": NAME, "side": "short" if sell else "long", "tf": "3M", "tf_ms": M3, "head": head,
                "frame": {"from_ms": (x.get("ref") or x["t"]) - 4 * M15, "to_ms": x.get("exit_ms") or last_ms or x["at"]},
                "lines": lines, "touches": touches, "candles": candles, "boxes": boxes, "series": [], "levels": levels, "path": [],
-               "checks": checks, "facts": [], "now": None, "steps": steps}
+               "checks": checks, "facts": [], "now": None, "steps": steps, "focus_ms": x["t"] - 2 * M3}
         if "entry" not in x:
             checks.append({"ok": False, "text": "FVG: no 3M fair value gap after the CHoCH yet" if x["stage"] == "waiting" else "FVG: none formed before the day ended"})
             return out
