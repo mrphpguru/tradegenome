@@ -907,6 +907,10 @@ class Handler(BaseHTTPRequestHandler):
         kind, _, key = sid.partition("|")
         if kind in ("ema5", "ema5_near") and key:
             return self._story_ema5(sid)
+        if kind == "emabuy" and key:
+            return self._story_emabuy(sid)
+        if kind == "ngfvg" and key:
+            return self._story_ngfvg(sid)
         if kind != "trend200" or not key:
             return self._json({"error": "no story for this kind of alert yet"}, 404)
         if self.state.profile.key != "xau":
@@ -921,6 +925,42 @@ class Handler(BaseHTTPRequestHandler):
         if x is None:
             return self._json({"error": "that trade is not in the last 21 days"}, 404)
         return self._json({"id": sid, "story": trend200.story(P, x)})
+
+    def _story_ngfvg(self, sid: str):
+        """An FVG after CHoCH signal's story (natural gas, crude): the loop's own book over its minutes."""
+        from bots.tradegenome_sentinel.alerts import store as alert_store
+        key = self.state.profile.key
+        if key not in ngfvg.MARKETS:
+            return self._json({"error": "FVG after CHoCH does not run on this market"}, 404)
+        eng = ngfvg.for_market(key)
+        now = time.time()
+        with STORY_LOCK:
+            k = ("ngfvg", key)
+            if STORY_CACHE.get(k, {}).get("at", 0) < now - STORY_TTL:
+                STORY_CACHE[k] = {"at": now, "minutes": eng.minutes(datetime.now(timezone.utc))}
+            minutes = STORY_CACHE[k]["minutes"]
+        state = alert_store.load_state(alert_store.MARKETS[key]) or {}
+        st = eng.story_of(minutes, sid, (state.get("ngfvg") or {}).get("all_from_ms"))
+        if st is None:
+            return self._json({"error": "that signal is not in the minutes read"}, 404)
+        return self._json({"id": sid, "story": st})
+
+    def _story_emabuy(self, sid: str):
+        """An EMA buy 15M setup's story (gold): the loop's own 15M scan over the recorder's last 7 days."""
+        from bots.tradegenome_sentinel.alerts import ema5, emabuy, store as alert_store
+        m = alert_store.MARKETS.get(self.state.profile.key)
+        if m is None or "emabuy" not in alert_store.on_market(m):
+            return self._json({"error": "EMA buy 15M does not run on this market"}, 404)
+        now = time.time()
+        with STORY_LOCK:
+            k = ("emabuy", m.key)
+            if STORY_CACHE.get(k, {}).get("at", 0) < now - STORY_TTL:
+                STORY_CACHE[k] = {"at": now, "minutes": ema5.recent_minutes(datetime.now(timezone.utc), days=7, root=m.live_dir)}
+            minutes = STORY_CACHE[k]["minutes"]
+        st = emabuy.story_of(minutes, emabuy.settings_of(alert_store.load(m)["settings"].get("emabuy")), sid)
+        if st is None:
+            return self._json({"error": "that setup is not in the last 7 days of recorded minutes"}, 404)
+        return self._json({"id": sid, "story": st})
 
     def _story_ema5(self, sid: str):
         """An EMA5 setup's or near miss's story on this market: the loop's own scan over the recorder's last 3 days."""

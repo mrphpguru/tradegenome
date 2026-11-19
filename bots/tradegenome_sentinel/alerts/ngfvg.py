@@ -396,6 +396,97 @@ class Engine:
     def skipped_text(self, label: str, x: dict) -> str:
         return f"{self._head(label, x)}: SKIPPED, cancel the limit at {self.p(x['entry'])}\nAn earlier trade was still open at {ist(x['touch_ms'])} IST."
 
+    # ---- the trade's story (89_TRADE_STORY.md) --------------------------------------------------------------------
+    def story_of(self, minutes: dict, sid: str, all_from: int | None = None) -> dict | None:
+        """The story of one FVG after CHoCH signal by its card id ngfvg|<CHoCH confirm ms>: the alert loop's own book
+        (every signal its own trade from `all_from`, rule A's book before it), told in the shared story shape."""
+        key = sid.partition("|")[2]
+        if not key.isdigit():
+            return None
+        rows, marks, b3, b15 = self.structure(minutes)
+        sigs, times = self.signals(rows, marks, b3, b15, 0)
+        every = {x["key"]: x for x in self.book(rows, times, sigs, session=ALL_DAY, exclusive=False)}
+        main = {x["key"]: x for x in self.book(rows, times, sigs)}
+        x = every.get(key) if all_from is not None and int(key) >= all_from else main.get(key) or every.get(key)
+        return self.story(x, b3, b15, times[-1] if times else None, rows) if x else None
+
+    def story(self, x: dict, b3: dict, b15: dict, last_ms: int | None, rows) -> dict:
+        sell, p = x["s"] == -1, self.p
+        hm = lambda ms: ist(ms)  # noqa: E731
+        swing = "higher low" if sell else "lower high"
+        touches, candles, lines, boxes, checks, steps, levels = [], [], [], [], [], [], []
+        if x.get("ref") is not None:
+            touches.append({"ms": x["ref"], "price": x["broke"], "label": f"{'HL' if sell else 'LH'} {p(x['broke'])}", "pos": "below" if sell else "above",
+                            "tip": f"15M {hm(x['ref'])} IST: the last {swing} of the {'up' if sell else 'down'} move, {p(x['broke'])}. A 15M CLOSE through it is the CHoCH"})
+            lines.append({"kind": "trend", "points": [[x["ref"], x["broke"]], [x["t"] + M15, x["broke"]]], "label": f"CHoCH level {p(x['broke'])}",
+                          "tip": f"the {swing} {p(x['broke'])}: the 15M swing changes {'down' if sell else 'up'} when a 15M candle closes {'below' if sell else 'above'} it"})
+        c15 = b15.get(x["t"])
+        if c15:
+            candles.append({"ms": x["t"], "tf_ms": M15, "kind": "break", "high": c15[1], "low": c15[2],
+                            "label": f"CHoCH · 15M close {p(c15[3])}",
+                            "tip": f"the {hm(x['t'])}–{hm(x['t'] + M15)} IST 15M candle CLOSED {p(c15[3])} {'below' if sell else 'above'} {p(x['broke'])}: "
+                                   f"the CHoCH (a wick through it does not count)"})
+        if x.get("origin") is not None and x["origin"] in b15:
+            o = b15[x["origin"]]
+            touches.append({"ms": x["origin"], "price": o[1] if sell else o[2], "label": f"{'high' if sell else 'low'} {p(x['level'])}",
+                            "pos": "above" if sell else "below", "tip": f"15M {hm(x['origin'])} IST: the swing {'high' if sell else 'low'} {p(x['level'])} "
+                            f"of the move that broke; the SL sits one tick beyond it"})
+        checks.append({"ok": True, "text": f"CHoCH: a 15M close {'below' if sell else 'above'} the last {swing} {p(x['broke'])}"})
+        steps.append({"ms": x["at"], "tf": "15M", "step": "CHoCH", "at": x["t"], "text": f"the 15M close broke the {swing} {p(x['broke'])}: the swing turned {'down' if sell else 'up'}"})
+        head = f"{'SELL' if sell else 'BUY'} · CHoCH {hm(x['at'])} IST"
+        out = {"strategy": "ngfvg", "name": NAME, "side": "short" if sell else "long", "tf": "3M", "tf_ms": M3, "head": head,
+               "frame": {"from_ms": (x.get("ref") or x["t"]) - 4 * M15, "to_ms": x.get("exit_ms") or last_ms or x["at"]},
+               "lines": lines, "touches": touches, "candles": candles, "boxes": boxes, "series": [], "levels": levels, "path": [],
+               "checks": checks, "facts": [], "now": None, "steps": steps}
+        if "entry" not in x:
+            checks.append({"ok": False, "text": "FVG: no 3M fair value gap after the CHoCH yet" if x["stage"] == "waiting" else "FVG: none formed before the day ended"})
+            return out
+        end = x.get("exit_ms") or x.get("cancel_ms") or last_ms or x["ready"]
+        boxes.append({"from_ms": x["candle"] - M3, "to_ms": x.get("fill_ms") or end, "low": x["low"], "high": x["high"],
+                      "label": f"3M FVG {p(x['low'])}–{p(x['high'])}",
+                      "tip": f"the first 3M fair value gap after the CHoCH ({x['gap']} ticks): candle 1's {'low' if sell else 'high'} to candle 3's "
+                             f"{'high' if sell else 'low'}, the space price left behind. The limit sits in its middle"})
+        checks.append({"ok": True, "text": f"FVG: {x['gap']} ticks, the first 3M gap after the CHoCH (ready {hm(x['ready'])} IST)"})
+        checks.append({"ok": x["ticks"] >= MIN_STOP, "text": f"SL size: {x['ticks']} ticks (at least {MIN_STOP})"})
+        fill_to = x.get("fill_ms") or end
+        levels.append({"kind": "entry", "price": x["entry"], "from_ms": x["ready"], "to_ms": x.get("exit_ms") or end,
+                       "label": f"{'Entry' if x.get('fill_ms') else 'Limit'} {p(x['entry'])}",
+                       "tip": f"the limit {p(x['entry'])} in the middle of the FVG: it fills when price comes back into the gap"})
+        so = x.get("origin")
+        levels.append({"kind": "sl", "price": x["stop"], "from_ms": so if so is not None else x["ready"], "to_ms": x.get("exit_ms") or end,
+                       "origin": {"ms": so, "price": (b15[so][1] if sell else b15[so][2])} if so in b15 else {"ms": x["ready"], "price": x["stop"]},
+                       "label": f"SL {p(x['stop'])} · beyond the swing {'high' if sell else 'low'}",
+                       "tip": f"SL {p(x['stop'])}: one tick beyond the swing {'high' if sell else 'low'} {p(x['level'])} ({x['ticks']} ticks from the limit). "
+                              f"A structure SL. It never moves"})
+        levels.append({"kind": "target", "price": x["target"], "from_ms": x["ready"], "to_ms": x.get("exit_ms") or end, "label": f"Target {p(x['target'])} · 1R",
+                       "tip": f"target {p(x['target'])}: the same distance as the SL, 1 × risk"})
+        steps.append({"ms": x["ready"], "tf": "3M", "step": "Setup · place the limit", "at": x["candle"] + M3,
+                      "text": f"FVG {p(x['low'])}–{p(x['high'])} · limit {p(x['entry'])} · SL {p(x['stop'])} · target {p(x['target'])}"})
+        stage = x["stage"]
+        if x.get("fill_ms"):
+            steps.append({"ms": x["fill_ms"], "tf": "1M", "step": "Filled · in the trade", "text": f"price came back to {p(x['entry'])}" + (f" ({x.get('session')})" if x.get("session") else "")})
+        if stage == "closed":
+            steps.append({"ms": x["exit_ms"], "tf": "1M", "step": "Target reached" if x["exit_kind"] == "target" else "SL reached" if x["exit_kind"] == "stop" else "Closed (time)",
+                          "text": f"{p(x['px'])} · {x['r']:+.2f}R, {x['usdt']:+.2f} USDT at {self.qty} qty after fees and slippage"})
+            levels.append({"kind": "exit", "price": x["px"], "from_ms": x["exit_ms"], "to_ms": x["exit_ms"] + 10 * 60_000, "label": f"Exit {p(x['px'])}",
+                           "tip": f"exit {p(x['px'])} at {hm(x['exit_ms'])} IST: {x['r']:+.2f}R"})
+        elif stage == "cancelled":
+            steps.append({"ms": x["cancel_ms"], "tf": "3M", "step": "Cancelled · not filled", "text": "the limit was not filled in time (or a 15M close passed the swing)"})
+        elif stage == "dead":
+            steps.append({"ms": x.get("touch_ms") or x["ready"], "tf": "1M", "step": "No trade", "text": "the SL was too small" if x.get("small_stop") else "price reached the limit outside the session window"})
+        elif stage == "skipped":
+            steps.append({"ms": x.get("touch_ms") or x["ready"], "tf": "1M", "step": "Skipped", "text": "another FVG trade was open (rule A: one at a time)"})
+        elif stage == "open" and last_ms:
+            i = len(rows) - 1
+            last = rows[i][4]
+            risk = abs(x["entry"] - x["stop"])
+            r = (x["entry"] - last if sell else last - x["entry"]) / risk if risk else 0
+            out["now"] = {"ms": last_ms, "price": last, "r": round(r, 2), "best_r": round(r, 2), "sl": x["stop"]}
+            steps.append({"ms": last_ms, "tf": "1M", "step": "Now", "text": f"{p(last)} · {r:+.2f}R open · SL {p(x['stop'])} · target {p(x['target'])}"})
+        out["facts"] = [{"name": "Risk", "value": f"{x['ticks']} ticks = {x['ticks'] * self.tick:.{self.dp}f}"},
+                        {"name": "FVG", "value": f"{x['gap']} ticks"}] + ([{"name": "Session", "value": x["session"]}] if x.get("session") else [])
+        return out
+
     def settings_of(self, saved: dict | None = None) -> dict:
         return dict(DEFAULTS)
 

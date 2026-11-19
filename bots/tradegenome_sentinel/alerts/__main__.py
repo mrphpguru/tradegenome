@@ -108,7 +108,7 @@ def card_keyboard(c: dict, url: str | None) -> dict | None:
     return notify.with_show(kb, notify.phone_url(url)) if url else kb
 
 
-STORY_KINDS = ("trend200", "ema5", "ema5_near")  # strategies whose engine tells its trade's story; the others follow
+STORY_KINDS = ("trend200", "ema5", "ema5_near", "emabuy", "ngfvg")  # every strategy tells its trade's story  # strategies whose engine tells its trade's story; the others follow
 
 
 def open_trades(market_key: str, now: datetime) -> list[dict]:

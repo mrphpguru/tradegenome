@@ -274,3 +274,30 @@ def result_text(label: str, tr: dict, sc: dict) -> str:
     what = {"stop": "SL", "entry": "SL at entry", "trail": "Trailing SL", "target": "1R target"}.get(tr.get("exit_kind"), "exit")
     return (f"{side_head(label, True)}: {NAME} {what} reached at {hm(tr['exit_ms'])}\nEntry {hm(tr['entry_ms'])} @ {Decimal(tr['entry']):.2f}\nExit {Decimal(tr['exit']):.2f}\n"
             f"{tr['net_pts']} pts after fees (${tr['net_usd']})\nLive score {sc['wins']}/{sc['trades']} wins, {sc['net_pts']} pts")
+
+
+# ---- the trade's story (89_TRADE_STORY.md) -------------------------------------------------------------------------
+
+def story_of(minutes: dict, s: dict, sid: str) -> dict | None:
+    """The story of one EMA buy 15M setup by its card id emabuy|long|<return ms>: EMA5's story on 15M / EMA 34, with this
+    rule's own trade (ATR skip, 1R → SL to entry, the 3-candle trail)."""
+    parts = sid.split("|")
+    if len(parts) != 3 or not parts[2].isdigit():
+        return None
+    ms = int(parts[2])
+    bars = candles(minutes)
+    em = ema(bars)
+    failed: list[dict] = []
+    ready, pending, _ = scan(bars, em, s, failed=failed)
+    r = next((x for x in ready if x["ret_ms"] == ms), None)
+    stage = "ready"
+    if r is None:
+        r, stage = next(((x, "failed") for x in failed if x["ret_ms"] == ms and x["side"] == "long"), None) or (
+            (pending, "forming") if pending and pending["ret_ms"] == ms else (None, None))
+    if r is None:
+        return None
+    lows = trail_lows(bars)
+    out = ema5.story(bars, em, minutes, s, r, stage, None, False, step=STEP, ema_name="EMA34", tf="15M", name=NAME, kind="emabuy",
+                     follow=lambda x: step_trade(open_trade(x, s, False), minutes, lows))
+    out["head"] = f"BUY · return candle {ema5.hm(r['ret_ms'])}"
+    return out

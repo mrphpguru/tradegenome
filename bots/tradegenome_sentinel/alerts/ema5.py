@@ -646,12 +646,14 @@ def story_of(minutes: dict, s: dict, sid: str, market: str | None = None) -> dic
     return story(m3, em, minutes, s, r, stage, market, near)
 
 
-def story(m3, em, minutes: dict, s: dict, r: dict, stage: str, market: str | None, near: bool) -> dict:
-    """One EMA5 setup in the shared story shape (alerts/trend200.py story() lists the shapes)."""
+def story(m3, em, minutes: dict, s: dict, r: dict, stage: str, market: str | None, near: bool, step: int = STEP, ema_name: str = "EMA5",
+          tf: str = "3M", name: str | None = None, follow=None, kind: str | None = None) -> dict:
+    """One EMA5 setup in the shared story shape (alerts/trend200.py story() lists the shapes). EMA buy 15M is the same
+    scan on 15M / EMA 34 (alerts/emabuy.py): `step`, `ema_name`, `tf` and `follow` (its own trade with the trail) set it."""
     short, u = r["side"] == "short", units(market)
     dp = u["dp"]
     at = {t: i for i, (t, _) in enumerate(m3)}
-    gap_f, near_f = Decimal(s["min_gap"]), Decimal(s["near_min"])
+    gap_f, near_f = Decimal(s["min_gap"]), Decimal(s.get("near_min", s["min_gap"]))  # EMA buy has no near-miss level
     p = lambda v: f"{Decimal(v):.2f}" if dp <= 2 else f"{Decimal(v):.{dp}f}"  # noqa: E731
     rel, word = ("above", "low") if short else ("below", "high")
     touches, candles, lines, checks, steps = [], [], [], [], []
@@ -665,33 +667,33 @@ def story(m3, em, minutes: dict, s: dict, r: dict, stage: str, market: str | Non
             continue
         ok = size > gap_f
         touches.append({"ms": t, "price": float(lo if short else h), "label": f"{'G' if ok else 'g'} {size:.2f}", "pos": "below" if short else "above",
-                        "tip": f"gap candle {hm(t)} IST: its {word} {p(lo if short else h)} is {size:.2f} {rel} EMA5 {p(e)} (it does not touch the EMA) · "
+                        "tip": f"gap candle {hm(t)} IST: its {word} {p(lo if short else h)} is {size:.2f} {rel} {ema_name} {p(e)} (it does not touch the EMA) · "
                                + (f"beyond the {gap_f} filter" if ok else f"under the {gap_f} filter: only the near-miss level ({near_f}) counts it")})
     ret = m3[at[r["ret_ms"]]][1]
-    candles.append({"ms": r["ret_ms"], "tf_ms": STEP, "kind": "return", "high": float(ret[1]), "low": float(ret[2]),
+    candles.append({"ms": r["ret_ms"], "tf_ms": step, "kind": "return", "high": float(ret[1]), "low": float(ret[2]),
                     "label": f"Return · {round(r['share'] * 100)}% {('below' if short else 'above')} EMA",
                     "tip": f"return candle {hm(r['ret_ms'])} IST: {'red' if short else 'green'}, {round(r['share'] * 100)}% of its body "
-                           f"{'below' if short else 'above'} EMA5 {p(r['ret_ema'])} (needs {s['body_pct']}%), closed {p(r['ret_close'])}"})
-    lines.append({"kind": "level", "dash": True, "points": [[r["ret_ms"], float(r["need"])], [r["ret_ms"] + 2 * STEP, float(r["need"])]],
+                           f"{'below' if short else 'above'} {ema_name} {p(r['ret_ema'])} (needs {s['body_pct']}%), closed {p(r['ret_close'])}"})
+    lines.append({"kind": "level", "dash": True, "points": [[r["ret_ms"], float(r["need"])], [r["ret_ms"] + 2 * step, float(r["need"])]],
                   "label": f"Ready if {'≤' if short else '≥'} {p(r['need'])}",
                   "tip": f"the next candle must CLOSE {'at or below' if short else 'at or above'} {p(r['need'])} "
                          f"(the return close {'−' if short else '+'} {s['confirm']}) for the setup to be ready"})
     cancel = r["gap_level"] + Decimal(s["cancel"]) * (1 if short else -1)
-    lines.append({"kind": "level", "dash": True, "points": [[r["last_gap_ms"], float(cancel)], [r["ret_ms"] + STEP, float(cancel)]],
+    lines.append({"kind": "level", "dash": True, "points": [[r["last_gap_ms"], float(cancel)], [r["ret_ms"] + step, float(cancel)]],
                   "label": f"Cancel {'≥' if short else '≤'} {p(cancel)}",
                   "tip": f"while waiting, a close {'at or above' if short else 'at or below'} {p(cancel)} (the last gap candle's "
                          f"{'high' if short else 'low'} {p(r['gap_level'])} {'+' if short else '−'} {s['cancel']}) would have ended the setup"})
     first = next((x for x in touches), None)
     gsize = Decimal(first["label"].split()[1]) if first else Decimal(0)
-    checks.append({"ok": gsize > gap_f, "text": f"Gap: {gsize:.2f} {rel} EMA5 at {hm(r['gap_ms'])} (the rule needs more than {gap_f})"
+    checks.append({"ok": gsize > gap_f, "text": f"Gap: {gsize:.2f} {rel} {ema_name} at {hm(r['gap_ms'])} (the rule needs more than {gap_f})"
                    + ("" if gsize > gap_f else f" · a near miss: only the {near_f} near-miss level counts it")})
-    checks.append({"ok": True, "text": f"Return: {round(r['share'] * 100)}% of the body {'below' if short else 'above'} EMA5 (needs {s['body_pct']}%)"})
-    steps.append({"ms": r["ret_ms"] + STEP, "at": r["ret_ms"], "tf": "3M", "step": "Return candle",
-                  "text": f"closed {p(r['ret_close'])}, {round(r['share'] * 100)}% {'below' if short else 'above'} EMA5 · ready if the next close is {'≤' if short else '≥'} {p(r['need'])}"})
-    name = "EMA5 near miss" if near else "EMA5"
+    checks.append({"ok": True, "text": f"Return: {round(r['share'] * 100)}% of the body {'below' if short else 'above'} {ema_name} (needs {s['body_pct']}%)"})
+    steps.append({"ms": r["ret_ms"] + step, "at": r["ret_ms"], "tf": tf, "step": "Return candle",
+                  "text": f"closed {p(r['ret_close'])}, {round(r['share'] * 100)}% {'below' if short else 'above'} {ema_name} · ready if the next close is {'≤' if short else '≥'} {p(r['need'])}"})
+    title = name or (f"{ema_name} near miss" if near else ema_name)
     head = f"{word_side(r['side'])} · " + (f"near miss from the {hm(r['gap_ms'])} gap" if near else f"return candle {hm(r['ret_ms'])}")
-    out = {"strategy": "ema5_near" if near else "ema5", "name": name, "side": r["side"], "tf": "3M", "tf_ms": STEP, "head": head,
-           "not_a_setup": near, "frame": {"from_ms": r["gap_ms"] - 12 * STEP, "to_ms": r["ret_ms"] + 3 * STEP},
+    out = {"strategy": kind or ("ema5_near" if near else "ema5"), "name": title, "side": r["side"], "tf": tf, "tf_ms": step, "head": head,
+           "not_a_setup": near, "frame": {"from_ms": r["gap_ms"] - 12 * step, "to_ms": r["ret_ms"] + 3 * step},
            "lines": lines, "touches": touches, "candles": candles, "series": [], "levels": [], "path": [], "checks": checks,
            "facts": [], "now": None, "steps": steps}
     lo_i = max(0, at[r["gap_ms"]] - 12)
@@ -699,35 +701,40 @@ def story(m3, em, minutes: dict, s: dict, r: dict, stage: str, market: str | Non
         f = r if stage == "failed" else None
         if f:
             conf = m3[at[f["conf_ms"]]][1]
-            candles.append({"ms": f["conf_ms"], "tf_ms": STEP, "kind": "confirm", "high": float(conf[1]), "low": float(conf[2]),
+            candles.append({"ms": f["conf_ms"], "tf_ms": step, "kind": "confirm", "high": float(conf[1]), "low": float(conf[2]),
                             "label": f"No confirm · closed {p(f['conf_close'])}", "tip": f"the {hm(f['conf_ms'])} candle closed {p(f['conf_close'])}, "
                             f"not {'≤' if short else '≥'} {p(f['need'])}: no setup"})
             checks.append({"ok": False, "text": f"Confirm: the {hm(f['conf_ms'])} close {p(f['conf_close'])} is not {'≤' if short else '≥'} {p(f['need'])}"})
-            steps.append({"ms": f["conf_ms"] + STEP, "at": f["conf_ms"], "tf": "3M", "step": "Not confirmed", "text": "the setup ended here"})
-        out["series"] = _ema_series(m3, em, lo_i, at[r["ret_ms"]] + 4)
+            steps.append({"ms": f["conf_ms"] + step, "at": f["conf_ms"], "tf": tf, "step": "Not confirmed", "text": "the setup ended here"})
+        out["series"] = _ema_series(m3, em, lo_i, at[r["ret_ms"]] + 4, step, ema_name)
         return out
     conf = m3[at[r["conf_ms"]]][1]
-    candles.append({"ms": r["conf_ms"], "tf_ms": STEP, "kind": "confirm", "high": float(conf[1]), "low": float(conf[2]),
+    candles.append({"ms": r["conf_ms"], "tf_ms": step, "kind": "confirm", "high": float(conf[1]), "low": float(conf[2]),
                     "label": f"Confirm · closed {p(r['conf_close'])}", "tip": f"confirm candle {hm(r['conf_ms'])} IST closed {p(r['conf_close'])}, "
                     f"{r['margin']:.2f} {'below' if short else 'above'} the return close: {'the setup would be ready (near miss)' if near else 'setup ready'}"})
     checks.append({"ok": True, "text": f"Confirm: closed {p(r['conf_close'])} {'≤' if short else '≥'} {p(r['need'])}"})
-    steps.append({"ms": r["conf_ms"] + STEP, "at": r["conf_ms"], "tf": "3M", "step": "Would be ready (near miss)" if near else "Setup ready",
+    steps.append({"ms": r["conf_ms"] + step, "at": r["conf_ms"], "tf": tf, "step": "Would be ready (near miss)" if near else "Setup ready",
                   "text": f"confirm closed {p(r['conf_close'])} · entry at the {hm(r['entry_ms'])} open"})
-    tr = step_trade(open_trade(r, s, False, market), minutes)
+    tr = follow(r) if follow else step_trade(open_trade(r, s, False, market), minutes)
     end = tr.get("exit_ms") or max(minutes)
     out["frame"]["to_ms"] = end
-    out["series"] = _ema_series(m3, em, lo_i, len(m3))
-    out["series"][0]["points"] = [x for x in out["series"][0]["points"] if x[0] <= end + STEP]
+    out["series"] = _ema_series(m3, em, lo_i, len(m3), step, ema_name)
+    out["series"][0]["points"] = [x for x in out["series"][0]["points"] if x[0] <= end + step]
     if tr.get("entry") is None:
-        steps.append({"ms": r["entry_ms"], "tf": "3M", "step": "Entry", "text": "the entry candle is not recorded yet"})
+        steps.append({"ms": r["entry_ms"], "tf": tf, "step": "Entry", "text": "the entry candle is not recorded yet"})
         return out
     entry = Decimal(tr["entry"])
     if tr["status"] == "void":
         checks.append({"ok": False, "text": f"SL: the setup {'high' if short else 'low'} {p(r['setup_extreme'])} {'+' if short else '−'} {s['stop_buffer']} is not beyond the entry {p(entry)}"})
         steps.append({"ms": r["entry_ms"], "tf": "1M", "step": "Void · no trade", "text": f"the entry opened {p(entry)}: the setup SL is not beyond it"})
         return out
+    if tr["status"] == "skip":  # EMA buy 15M: the SL farther than atr_skip x ATR below the entry
+        checks.append({"ok": False, "text": f"SL size: {tr['risk']} pts = {tr['ratio']} x ATR {Decimal(tr['atr']):.1f}, over {tr['atr_skip']} ATR: skipped"})
+        steps.append({"ms": r["entry_ms"], "tf": "1M", "step": "Skipped · no trade", "text": f"the entry opened {p(entry)}; the SL {tr['stop']} is {tr['ratio']} ATR away"})
+        return out
     stop, target = Decimal(tr["stop"]), Decimal(tr["target"])
     risk = abs(entry - stop)
+    trail = "steps" in tr and tr.get("trail")  # EMA buy 15M: no fixed target; at 1R the SL goes to the entry, then trails
     span = [m3[k][1] for k in range(at[r["gap_ms"]], at[r["conf_ms"]] + 1)]
     ext_i = max(range(len(span)), key=lambda k: span[k][1]) if short else min(range(len(span)), key=lambda k: span[k][2])
     origin = {"ms": m3[at[r["gap_ms"]] + ext_i][0], "price": float(span[ext_i][1] if short else span[ext_i][2])}
@@ -741,8 +748,26 @@ def story(m3, em, minutes: dict, s: dict, r: dict, stage: str, market: str | Non
                 f"candle to the confirm, {'+' if short else '−'} {s['stop_buffer']}. A structure SL: beyond the setup's own extreme. It never moves"},
         {"kind": "target", "price": float(target), "from_ms": r["entry_ms"], "to_ms": end, "label": f"Target {p(target)} · 1R",
          "tip": f"target {p(target)}: the same distance as the SL ({risk:.2f}), 1 × risk. Stop and target in the same minute counts as the stop"}]
+    if trail:
+        out["levels"][1]["tip"] = out["levels"][1]["tip"].replace("It never moves", "It moves to the entry at 1R, then trails")
+        out["levels"][2] = {"kind": "r1", "price": float(target), "from_ms": r["entry_ms"], "to_ms": end, "label": f"1R {p(target)}",
+                            "tip": f"1R {p(target)}: no target here; when price reaches it the SL moves to the entry, then at every 15M close up to "
+                                   f"the lowest low of the last 3 closed 15M candles (never down)"}
+        cur, cur_from = stop, r["entry_ms"]
+        for k, (ms, level) in enumerate(tr.get("steps") or []):
+            level = Decimal(level)
+            out["path"].append({"from_ms": cur_from, "to_ms": ms, "price": float(cur), "label": f"SL {p(cur)}", "tip": f"SL {p(cur)} from {hm(cur_from)} to {hm(ms)} IST"})
+            steps.append({"ms": ms - 60_000, "tf": "1M", "step": "+1R reached" if k == 0 else "Trail · SL raised",
+                          "text": f"SL to the entry {p(level)} (no loss now)" if k == 0 else f"the lowest low of the last 3 closed 15M candles: SL now {p(level)}",
+                          "sl": float(level)})
+            cur, cur_from = level, ms
+        out["path"].append({"from_ms": cur_from, "to_ms": end, "price": float(cur), "label": f"SL now {p(cur)}" if tr["status"] == "open" else f"SL {p(cur)}",
+                            "tip": f"SL {p(cur)} from {hm(cur_from)} IST" + (" to now" if tr["status"] == "open" else "")})
+        stop = cur
     steps.append({"ms": r["entry_ms"], "tf": "1M", "step": "In the trade" if not near else "Would be in the trade",
-                  "text": f"{'sell' if short else 'buy'} at the open {p(entry)} · SL {p(stop)} · target {p(target)}"})
+                  "text": f"{'sell' if short else 'buy'} at the open {p(entry)} · SL {p(Decimal(tr['stop']))} · "
+                          + (f"no target: 1R {p(target)} moves the SL to the entry, then it trails" if trail else f"target {p(target)}")})
+    steps.sort(key=lambda x: x.get("at") or x["ms"])
     keys = sorted(t for t in minutes if t >= r["entry_ms"] and t <= end)
     fav = [((Decimal(minutes[t][1]) - entry) if not short else (entry - Decimal(minutes[t][2]))) for t in keys]
     adv = [((Decimal(minutes[t][2]) - entry) if not short else (entry - Decimal(minutes[t][1]))) for t in keys]
@@ -753,7 +778,8 @@ def story(m3, em, minutes: dict, s: dict, r: dict, stage: str, market: str | Non
                     {"name": "Risk", "value": f"{risk:.2f} pts"}]
     if tr["status"] in ("win", "loss"):
         net = Decimal(tr["net_pts"])
-        steps.append({"ms": tr["exit_ms"], "tf": "1M", "step": "Target reached" if tr["status"] == "win" else "SL reached",
+        how = tr.get("exit_kind") or ("target" if tr["status"] == "win" else "stop")  # EMA5 trades carry no exit_kind
+        steps.append({"ms": tr["exit_ms"], "tf": "1M", "step": {"target": "Target reached", "trail": "Trailing SL reached", "entry": "SL at entry reached"}.get(how, "SL reached"),
                       "text": f"{p(tr['exit'])} · {net / risk:+.2f}R, {tr['net_pts']} pts after fees" + (" · recorded only, not a trade" if near else "")})
         out["levels"].append({"kind": "exit", "price": float(tr["exit"]), "from_ms": tr["exit_ms"], "to_ms": tr["exit_ms"] + 10 * 60_000,
                               "label": f"Exit {p(tr['exit'])}", "tip": f"exit {p(tr['exit'])} at {hm(tr['exit_ms'])} IST: {net / risk:+.2f}R"})
@@ -761,13 +787,14 @@ def story(m3, em, minutes: dict, s: dict, r: dict, stage: str, market: str | Non
         last = Decimal(minutes[max(minutes)][3])
         rr = ((last - entry) if not short else (entry - last)) / risk
         out["now"] = {"ms": max(minutes), "price": float(last), "r": round(float(rr), 2), "best_r": round(float(best), 2), "sl": float(stop)}
-        steps.append({"ms": max(minutes), "tf": "1M", "step": "Now", "text": f"{p(last)} · {rr:+.2f}R open · SL {p(stop)} · target {p(target)}"})
+        steps.append({"ms": max(minutes), "tf": "1M", "step": "Now", "text": f"{p(last)} · {rr:+.2f}R open · SL {p(stop)}" + ("" if trail else f" · target {p(target)}")})
     return out
 
 
-def _ema_series(m3, em, a: int, b: int) -> list[dict]:
-    return [{"name": "EMA5", "points": [[m3[k][0] + STEP, round(float(em[k]), 4)] for k in range(a, min(b, len(m3)))],
-             "tip": "3M EMA 5: gaps are counted from it, and the return candle closes back through it"}]
+def _ema_series(m3, em, a: int, b: int, step: int = STEP, name: str = "EMA5") -> list[dict]:
+    tf = "3M" if step == STEP else f"{step // 60_000}M"
+    return [{"name": name, "points": [[m3[k][0] + step, round(float(em[k]), 4)] for k in range(a, min(b, len(m3)))],
+             "tip": f"{tf} {name}: gaps are counted from it, and the return candle closes back through it"}]
 
 
 def word_side(side: str) -> str:

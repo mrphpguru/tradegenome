@@ -9,7 +9,7 @@ const Story = (() => {
   const layerName = (k) => {  // the layer's name in the story's own terms (a trendline's line and break, EMA5's gaps…)
     const s = st && st.story;
     if (!s) return k;
-    if (k === "setup") return s.strategy === "trend200" ? "Line & break" : "Gaps, return, confirm";
+    if (k === "setup") return s.strategy === "trend200" ? "Line & break" : s.strategy === "ngfvg" ? "CHoCH & FVG" : "Gaps, return, confirm";
     if (k === "ema") return (s.series[0] && s.series[0].name) || "EMA";
     if (k === "r") return s.levels.some((l) => l.kind === "target") ? "Target" : "1R 2R 3R";
     return LAYERS.find(([x]) => x === k)[1];
@@ -211,6 +211,16 @@ const Story = (() => {
         else label(wick ? "wick, no close" : t.label, x - 12, y, wick || under ? col("#94a3b8") : "#f59e0b", t.pos !== "below");
         tip(x - 9, y - 9, 18, 18, t.tip);
       }
+      for (const b of s.boxes || []) {  // a zone the setup trades from (FVG after CHoCH: the 3M fair value gap)
+        if (!seen(b.from_ms)) continue;
+        const x1 = xs(b.from_ms), x2 = xs(clip(b.to_ms)), yt = Y(b.high), yb = Y(b.low);
+        if (x1 === null || yt === null || yb === null) continue;
+        const w = Math.max((x2 === null ? paneW : x2) - x1, 8), y = Math.min(yt, yb), h = Math.max(Math.abs(yb - yt), 3);
+        ctx.fillStyle = "rgba(192,132,252,0.20)"; ctx.fillRect(x1, y, w, h);
+        ctx.strokeStyle = "#c084fc"; ctx.lineWidth = 1.5; ctx.setLineDash([]); ctx.strokeRect(x1 + 0.5, y + 0.5, w, h);
+        label(b.label, x1, s.side === "short" ? y + h : y, "#c084fc", s.side !== "short");
+        tip(x1, y, w, h, b.tip);
+      }
       for (const c of s.candles) {  // the candle that broke the line, outlined
         if (!seen(c.ms)) continue;
         const bar = c.high != null ? { h: c.high, l: c.low } : (S.day.bars["15M"] || []).find((b) => b.t * 1000 === c.ms);
@@ -301,7 +311,7 @@ const Story = (() => {
       `<span class="t">${hm(x.at || x.ms)}</span><b>${esc(x.step)}</b><span class="d">${esc(x.text)}</span></button>`).join("");
     const checks = s.checks.map((c) => `<li class="${c.ok ? "ok" : "no"}">${c.ok ? "✓" : "✗"} ${esc(c.text)}</li>`).join("");
     const facts = s.facts.map((f) => `<div><span>${esc(f.name)}</span><b>${esc(f.value)}</b></div>`).join("");
-    const layers = LAYERS.map(([k]) => `<label class="stlayer"><input type="checkbox" data-layer="${k}"${st.layers.has(k) ? " checked" : ""}> ${esc(layerName(k))}</label>`).join("");
+    const layers = LAYERS.filter(([k]) => k !== "ema" || s.series.length).map(([k]) => `<label class="stlayer"><input type="checkbox" data-layer="${k}"${st.layers.has(k) ? " checked" : ""}> ${esc(layerName(k))}</label>`).join("");
     p.hidden = false;
     p.innerHTML = `<div class="sthead"><button type="button" class="stback" data-act="back">← ${esc(st.back === "analysis" ? "Analysis" : "Trading")} view</button>` +
       `<span class="stmode">${live ? "Live" : "Replay"}</span></div>` +
