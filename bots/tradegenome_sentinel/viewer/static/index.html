@@ -3,17 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0b1220">
+<meta name="theme-color" content="#0c0f15">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
 <script src="applinks.js"></script>
 <title>Sentinel Replay Review</title>
 <style>
   :root {
-    --bg: #0b1220; --panel: #111a2c; --panel2: #0f1727; --line: #1e2a40; --text: #e6edf7; --muted: #8ea0b8;
+    /* the app palette (doc 83, dark); the chart page keeps its own layout */
+    --bg: #0c0f15; --panel: #11151d; --panel2: #171c26; --line: #1d2330; --text: #e7eaf0; --muted: #8b94a5;
     --green: #22c55e; --red: #ef4444; --amber: #f5b301; --blue: #6d7cf0; --teal: #2dd4bf; --orange: #fb923c;
     --purple: #c084fc;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 Inter, "Segoe UI", Helvetica, Arial, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 Geist, Inter, "Segoe UI", Helvetica, Arial, sans-serif; }
   header.bar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 10px; padding: 6px 16px; min-height: 48px;
     background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   header.bar > * { flex: none; }
@@ -224,7 +227,7 @@
   .tmeter, .tloc { margin: 5px 0; }
   .mbar, .lbar { position: relative; height: 8px; border-radius: 4px; margin: 3px 0; }
   .mbar { background: linear-gradient(90deg, var(--red), #3a4558 50%, var(--green)); }
-  .lbar { background: #1e2a40; } .lbar .lz { position: absolute; left: 33.3%; width: 33.4%; top: 0; bottom: 0; background: #2a3650; }
+  .lbar { background: #1d2330; } .lbar .lz { position: absolute; left: 33.3%; width: 33.4%; top: 0; bottom: 0; background: #2a3650; }
   .mmark, .lmark { position: absolute; top: -3px; width: 4px; height: 14px; margin-left: -2px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 1px var(--bg); }
   .lmark { font-size: 10px; line-height: 14px; } .lmark.above, .lmark.below { background: var(--amber); }
   .tloc .lw.high, .tloc .lw.above { color: #f0a0a0; } .tloc .lw.low, .tloc .lw.below { color: #8fe0a8; }

@@ -39,10 +39,10 @@ const fmt = (sec) => new Date((sec + IST) * 1000).toISOString().slice(0, 16).rep
 const ts = (iso) => Math.floor(Date.parse(iso) / 1000);
 
 const chart = LightweightCharts.createChart($("chart"), {
-  layout: { background: { type: "solid", color: "transparent" }, textColor: "#c9d6e8" },  // #chartwrap paints #111a2c under the session layer
-  grid: { vertLines: { color: "#1a2438" }, horzLines: { color: "#1a2438" } },
-  timeScale: { timeVisible: true, secondsVisible: false, borderColor: "#1e2a40" },
-  rightPriceScale: { borderColor: "#1e2a40" },
+  layout: { background: { type: "solid", color: "transparent" }, textColor: "#a1a9b8", fontFamily: "Geist Mono, ui-monospace, Consolas, monospace" },  // #chartwrap paints the panel colour under the session layer
+  grid: { vertLines: { color: "#161b25" }, horzLines: { color: "#161b25" } },
+  timeScale: { timeVisible: true, secondsVisible: false, borderColor: "#1d2330" },
+  rightPriceScale: { borderColor: "#1d2330" },
   crosshair: { mode: 0 },
   localization: { dateFormat: "dd-MM-yyyy" },
 });
@@ -3824,7 +3824,7 @@ function saveChartImage() {
   const shot = chart.takeScreenshot(), out = document.createElement("canvas");
   out.width = shot.width; out.height = shot.height;
   const g = out.getContext("2d");
-  g.fillStyle = "#111a2c"; g.fillRect(0, 0, out.width, out.height);
+  g.fillStyle = "#11151d"; g.fillRect(0, 0, out.width, out.height);
   for (const id of ["sessbg", "zonebg"]) { const c = $(id); if (c && c.width) g.drawImage(c, 0, 0, out.width, out.height * c.height / shot.height); }
   g.drawImage(shot, 0, 0);
   for (const id of ["sessfg", "drawfg"]) { const c = $(id); if (c && c.width) g.drawImage(c, 0, 0, out.width, out.height * c.height / shot.height); }
