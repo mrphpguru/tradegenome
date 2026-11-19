@@ -173,9 +173,11 @@ def send_one(dev: dict, message: dict, key, poster=post) -> int:
                                           "Content-Type": "application/octet-stream", "TTL": str(TTL_S), "Urgency": "high"})
 
 
-def send_all(title: str, body: str, url: str | None, only: str | None = None, path: Path = DEVICES, poster=post, env: dict | None = None) -> str:
+def send_all(title: str, body: str, url: str | None, only: str | None = None, path: Path = DEVICES, poster=post, env: dict | None = None,
+             tag: str | None = None) -> str:
     """Every switched-on device (or only the one with endpoint `only`). A device the push service says is gone (404 /
-    410) is dropped. Never raises: the alert's other channels go on."""
+    410) is dropped. Never raises: the alert's other channels go on. `tag` (a setup card's id, alerts/cards.py): the
+    device replaces that setup's earlier pop-up instead of adding another, and still rings."""
     key = private_key(env)
     if key is None:
         return "off"
@@ -185,7 +187,7 @@ def send_all(title: str, body: str, url: str | None, only: str | None = None, pa
     ok, gone = 0, []
     for d in devs:
         try:
-            code = send_one(d, {"title": title, "body": body, "url": url}, key, poster)
+            code = send_one(d, {"title": title, "body": body, "url": url, **({"tag": tag} if tag else {})}, key, poster)
         except Exception:  # noqa: BLE001 - one device never stops the others
             code = 0
         ok += 200 <= code < 300

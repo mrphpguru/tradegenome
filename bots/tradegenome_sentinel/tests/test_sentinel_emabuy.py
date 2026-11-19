@@ -7,6 +7,7 @@ from decimal import Decimal
 
 import pytest
 
+from bots.tradegenome_sentinel.tests import alert_capture
 from bots.tradegenome_sentinel.alerts import __main__ as loop
 from bots.tradegenome_sentinel.alerts import emabuy, store
 
@@ -91,9 +92,7 @@ def test_trail_after_1r_and_the_1r_target_option():
 
 
 def test_loop_heads_up_ready_armed_result_each_once(tmp_path, monkeypatch):
-    sent = []
-    monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"), buttons=None:
-                        sent.append(text) or {c: "sent" for c in channels})
+    sent = alert_capture.capture(monkeypatch, loop.notify)
     m = replace(store.MARKETS["xau"], live_dir=tmp_path / "live")
     root = tmp_path / "alerts"
     s = store.load(m, root)["settings"]
@@ -104,7 +103,7 @@ def test_loop_heads_up_ready_armed_result_each_once(tmp_path, monkeypatch):
     assert st["emabuy"]["status"]["state"] == "armed" and not sent  # first pass: silent
     rows.append(RET)
     loop.pass_emabuy(m, st, s, end(len(rows)), root, minutes_of(rows))
-    assert len(sent) == 1 and "EMA buy 15M forming" in sent[0] and sent[0].startswith("🟢 BUY ") and "≥ 101.35" in sent[0]
+    assert len(sent) == 1 and "EMA buy 15M forming" in sent[0] and "🟢 BUY " in sent[0] and "≥ 101.35" in sent[0]
     loop.pass_emabuy(m, st, s, end(len(rows)) + timedelta(seconds=10), root, minutes_of(rows))
     assert len(sent) == 1
     rows.append(CONF)

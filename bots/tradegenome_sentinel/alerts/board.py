@@ -124,9 +124,38 @@ def history(days: int = 7, now: datetime | None = None, root=store.ROOT, droot=d
                         "trade": None if not t else {"engine": t[0], "key": t[1], "name": decisions.NAMES.get(t[0], t[0])},
                         "outcome": decisions.outcome(res) if t else None, "result": res,
                         "decision": None if not c else c["action"], "notes": [] if not c else c["notes"],
-                        "fire_ms": r.get("at_ms") or at, "levels": r.get("levels")})
+                        "fire_ms": r.get("at_ms") or at, "levels": r.get("levels"), "card": r.get("card")})
     _price_rows_after(out, int(now.timestamp() * 1000), read_minutes or (lambda mk, since: recorded_minutes(mk, since, now)))
-    return sorted(out, key=lambda x: -x["at_ms"])
+    return sorted(group_cards(out, root), key=lambda x: -x["at_ms"])
+
+
+def group_cards(rows: list[dict], root=store.ROOT) -> list[dict]:
+    """The card rule on the page (86_ALERT_CARDS.md): a setup's steps are one row, its newest step on top, every step
+    (oldest first) in `steps`, its card's head as the title. Rows without a card stay as they are."""
+    from bots.tradegenome_sentinel.alerts import cards
+    groups: dict[tuple, list[dict]] = {}
+    out = []
+    for r in rows:
+        if r.get("card"):
+            groups.setdefault((r["market"], r["card"]), []).append(r)
+        else:
+            out.append(r)
+    heads: dict[str, dict] = {}
+    for (mk, cid), rs in groups.items():
+        rs.sort(key=lambda x: x["at_ms"])
+        heads.setdefault(mk, cards.load(mk, root))
+        c = heads[mk].get(cid) or {}
+        names = {st.get("row"): st.get("step") for st in c.get("steps") or []}
+        decided = next((x for x in reversed(rs) if x.get("decision") or x.get("notes")), None)
+        top = dict(rs[-1])
+        if decided:  # Left / Took and notes were saved on the setup's ready step; they belong to the whole card
+            top["decision"], top["notes"] = decided.get("decision"), decided.get("notes")
+        top["card_head"] = c.get("head") or top.get("title")
+        top["card_state"] = c.get("state")
+        top["steps"] = [{"id": x["id"], "at_ms": x["at_ms"], "event": x.get("event"), "step": names.get(x["id"]) or x.get("event"),
+                         "line": (x.get("text") or "").split("\n")[0], "url": x.get("url")} for x in rs]
+        out.append(top)
+    return out
 
 
 def _norm(score: dict | None) -> dict | None:

@@ -98,6 +98,16 @@ const ABoard = {
       const title = (r.title || "").replace(/^TradeGenome · /, "");
       const first = (r.text || "").split("\n")[0];
       const notes = (r.notes || []).length ? `<div class="note">📝 ${e(r.notes[r.notes.length - 1])}</div>` : "";
+      if (r.steps && r.steps.length) {  // one setup = one row (the card rule): its newest step, then every step to open
+        const last = r.steps[r.steps.length - 1];
+        const list = r.steps.map((x) => `<li>${x.url ? `<a href="${e(link(x.url))}">` : ""}<span class="t">${ABoard.hm(x.at_ms)}</span> ${e(x.step)}` +
+          `<span class="d3"> · ${e(x.line)}</span>${x.url ? "</a>" : ""}</li>`).join("");
+        html += `<div class="hrow card ${e(r.category)}"><span class="t">${ABoard.hm(r.at_ms)}</span>` +
+          `<div><div class="h">${e(r.card_head || title)}</div><div class="m">${e(last.step)} · ${e(first)}</div>` +
+          `<details class="steps"><summary>${r.steps.length} ${r.steps.length === 1 ? "step" : "steps"}</summary><ol>${list}</ol></details>${notes}</div>` +
+          `<div class="o">${ABoard.outcome(r)}</div></div>`;
+        continue;
+      }
       const href = r.url ? link(r.url) : null;
       html += `<${href ? `a href="${e(href)}"` : "div"} class="hrow ${e(r.category)}"><span class="t">${ABoard.hm(r.at_ms)}</span>` +
         `<div><div class="h">${e(title)}</div><div class="m">${e(first)}</div>${ABoard.after(r)}${notes}</div>` +

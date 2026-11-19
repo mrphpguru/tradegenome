@@ -252,13 +252,15 @@ def side_on(s: dict, side: str) -> bool:
 
 # ---- near misses: setups the gap filter refused. Never in the rule, the live test or the strategy tracking ----------
 
-def near_view(m3, em, s: dict, status: dict, ready: list[dict]) -> tuple[dict | None, dict | None, list[dict]]:
+def near_view(m3, em, s: dict, status: dict, ready: list[dict], failed: list | None = None
+              ) -> tuple[dict | None, dict | None, list[dict], dict]:
     """(a gap under the filter on the newest candle or None, a return candle under it waiting for its confirm or None, the setups
-    that only a smaller filter would have made). The same scan with min_gap = near_min; empty when near_min is not below min_gap."""
+    that only a smaller filter would have made, the near scan's own watch status). The same scan with min_gap = near_min;
+    empty when near_min is not below min_gap. `failed` collects the near return candles whose confirm did not come."""
     low, high = Decimal(s["near_min"]), Decimal(s["min_gap"])
     if not m3 or low >= high:
-        return None, None, []
-    mirror, waiting, st = scan(m3, em, {**s, "min_gap": s["near_min"]})
+        return None, None, [], {}
+    mirror, waiting, st = scan(m3, em, {**s, "min_gap": s["near_min"]}, failed=failed)
     real = {key(r) for r in ready}
     at = {t: i for i, (t, _) in enumerate(m3)}
 
@@ -290,7 +292,7 @@ def near_view(m3, em, s: dict, status: dict, ready: list[dict]) -> tuple[dict | 
     if waiting and side_on(s, waiting["side"]) and not (status.get("state") in ("armed", "confirm") and status.get("side") == waiting["side"]):
         forming = {**waiting, "gap_size": size(waiting["side"], waiting["gap_ms"])}
         forming["story"] = story(forming)
-    return gap, forming, would
+    return gap, forming, would, st
 
 
 def near_gap_text(label: str, g: dict, s: dict) -> str:
@@ -325,6 +327,35 @@ def near_ready_text(label: str, r: dict, s: dict) -> str:
     why = why_near(r, s)
     return (f"{NOT_A_SETUP} {label}: EMA5 near miss\n{word(r['side'])} would be ready, but {why[0].lower() + why[1:]}\nConfirm {hm(r['conf_ms'])} closed {p:.2f}\nEntry candle {hm(r['entry_ms'])} opens ≈ {p:.2f}\n"
             f"{exits}\nResult recorded only")
+
+
+def near_result_text(label: str, tr: dict) -> str:
+    """A near miss's result, followed as if taken (owner 19 Nov 2026: the result is part of its card)."""
+    if tr["status"] == "void":
+        return f"{NOT_A_SETUP} {label}: EMA5 near miss void\nEntry {hm(tr['entry_ms'])} opened {tr['entry']}: the setup SL is not beyond it"
+    word_ = "Target" if tr["status"] == "win" else "SL"
+    risk = abs(Decimal(tr["entry"]) - Decimal(tr["stop"]))
+    r = Decimal(tr["net_pts"]) / risk if risk else Decimal(0)
+    return (f"{NOT_A_SETUP} {label}: EMA5 near miss {word_} reached at {hm(tr['exit_ms'])}\nEntry {hm(tr['entry_ms'])} @ {tr['entry']} · "
+            f"exit {tr['exit']}\n{'+' if r >= 0 else ''}{r:.2f}R, {tr['net_pts']} pts after fees · recorded only, not a trade")
+
+
+def near_ended_text(label: str, why: str) -> str:
+    return f"{NOT_A_SETUP} {label}: EMA5 near miss ended\n{why}"
+
+
+def failed_text(label: str, f: dict) -> str:
+    """A forming EMA5 setup whose confirm candle did not confirm: its card ends here."""
+    short = f["side"] == "short"
+    return (f"{_head(label, f['side'])}: EMA5 not confirmed\nThe {hm(f['conf_ms'])} candle closed {f['conf_close']:.2f}, "
+            f"needed {'≤' if short else '≥'} {f['need']:.2f}: no setup")
+
+
+def card_head(label: str, side: str, at_ms: int, near: bool = False) -> str:
+    """The head of a setup's Telegram card (alerts/cards.py): the same setup keeps this name from its first step on."""
+    if near:
+        return f"{NOT_A_SETUP} · {label} · EMA5 near miss · {word(side)} from {hm(at_ms)}"
+    return f"{'🔴' if side == 'short' else '🟢'} {label} · EMA5 {word(side)} · return candle {hm(at_ms)}"
 
 
 # ---- 15M EMA 200 side (a recorded fact, never a filter: research_ema5_sell_ema200_2026-11-09) -----------------------

@@ -8,6 +8,7 @@ from decimal import Decimal
 
 import pytest
 
+from bots.tradegenome_sentinel.tests import alert_capture
 from bots.tradegenome_sentinel.alerts import __main__ as loop
 from bots.tradegenome_sentinel.alerts import ema5, store
 from bots.tradegenome_sentinel.live.feed import LIVE_DIR
@@ -92,9 +93,7 @@ def minutes_of(rows, start=MS):
 
 
 def test_loop_heads_up_ready_result_each_once(tmp_path, monkeypatch):
-    sent = []
-    monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"), buttons=None:
-                        sent.append(text) or {c: "sent" for c in channels})
+    sent = alert_capture.capture(monkeypatch, loop.notify)
     m = replace(store.MARKETS["xau"], live_dir=tmp_path / "live")
     root = tmp_path / "alerts"
     s = store.load(m, root)["settings"]
@@ -106,12 +105,12 @@ def test_loop_heads_up_ready_result_each_once(tmp_path, monkeypatch):
     assert st["ema5"]["status"]["state"] == "armed" and st["ema5"]["status"]["side"] == "short" and not sent  # first pass: silent
     rows.append(("101", "101", "98.7", "98.8"))  # return: 46 % of the body below the EMA 99.82
     loop.pass_ema5(m, st, s, end(len(rows)), root, minutes_of(rows))
-    assert len(sent) == 1 and "EMA5 forming" in sent[0] and sent[0].startswith("🔴 SELL ") and "≤ 98.45" in sent[0]
+    assert len(sent) == 1 and "EMA5 forming" in sent[0] and "🔴 SELL " in sent[0] and "≤ 98.45" in sent[0]
     loop.pass_ema5(m, st, s, end(len(rows)) + timedelta(seconds=10), root, minutes_of(rows))
     assert len(sent) == 1  # nothing new: never twice
     rows.append(("98.8", "98.9", "98.2", "98.3"))  # confirm 0.50 below
     loop.pass_ema5(m, st, s, end(len(rows)), root, minutes_of(rows))
-    assert len(sent) == 2 and "EMA5 setup ready" in sent[1] and "SL ≈ 108.30" in sent[1] and sent[1].startswith("🔴 SELL ")
+    assert len(sent) == 2 and "EMA5 setup ready" in sent[1] and "SL ≈ 108.30" in sent[1] and "🔴 SELL " in sent[1]
     assert st["ema5"]["trades"][0]["status"] == "waiting"
     rows += [("98.3", "98.4", "93", "93.5"), ("93.5", "93.6", "88", "88.4")]  # entry 98.30, target 88.30
     loop.pass_ema5(m, st, s, end(len(rows)), root, minutes_of(rows))
@@ -123,9 +122,7 @@ def test_loop_heads_up_ready_result_each_once(tmp_path, monkeypatch):
 
 
 def test_late_setup_is_recorded_not_pushed_and_off_stops_signals(tmp_path, monkeypatch):
-    sent = []
-    monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"), buttons=None:
-                        sent.append(text) or {c: "sent" for c in channels})
+    sent = alert_capture.capture(monkeypatch, loop.notify)
     m = replace(store.MARKETS["xau"], live_dir=tmp_path / "live")
     root = tmp_path / "alerts"
     s = store.load(m, root)["settings"]
@@ -134,7 +131,7 @@ def test_late_setup_is_recorded_not_pushed_and_off_stops_signals(tmp_path, monke
     loop.pass_ema5(m, st, s, T0 + timedelta(hours=1), root, minutes_of(rows))
     rows += [("101", "101", "98.7", "98.8"), ("98.8", "98.9", "98.2", "98.3")]
     loop.pass_ema5(m, st, s, T0 + timedelta(hours=2), root, minutes_of(rows))
-    assert not sent and store.fired(m, root)[-1]["notified"] == {"skipped": "late"} and not st["ema5"]["trades"]
+    assert not sent and store.fired(m, root)[-1]["notified"]["skipped"] == "late" and not st["ema5"]["trades"]
     off = {**s, "ema5": {**s["ema5"], "on": False}}
     loop.pass_ema5(m, st, off, T0 + timedelta(hours=2), root, minutes_of(rows))
     assert st["ema5"]["status"] == {"state": "off"}
@@ -252,9 +249,7 @@ def test_rule_06_settings_checks():
 # ---- near misses: messages only, never the rule ----------------------------------------------------------------------
 
 def near_case(tmp_path, monkeypatch, patch=None):
-    sent = []
-    monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"), buttons=None:
-                        sent.append(text) or {c: "sent" for c in channels})
+    sent = alert_capture.capture(monkeypatch, loop.notify)
     m = replace(store.MARKETS["xau"], live_dir=tmp_path / "live")
     root = tmp_path / "alerts"
     s = store.set_settings(m, {"ema5": {"min_gap": "1", "buys": False, "stop_mode": "setup", "target_mode": "risk", **(patch or {})}}, root)
@@ -285,23 +280,30 @@ def test_near_miss_messages_a_small_gap_and_the_setup_and_records_the_result_out
     assert len(sent) == 1  # never twice
     rows.append(NEAR_RET)
     loop.pass_ema5(m, st, s, near_end(len(rows)), root, minutes_of(rows))
-    assert len(sent) == 2 and "near miss forming" in sent[1] and "SELL return candle" in sent[1] and "gap was 0.70" in sent[1] and "closes ≤ 98.35" in sent[1]
+    # card rule (86_ALERT_CARDS.md): step 2 is a silent one-line reply under the card; the card carries the details
+    assert len(sent) == 2 and sent[1].startswith("↪ Step 2 of 3") and "near miss forming" in sent[1] and alert_capture.capture.posts[1]["silent"]
+    assert alert_capture.capture.posts[1]["reply_to"] == 1000  # under the card the small gap created
+    card = alert_capture.capture.edits[-1]["text"]
+    assert "✓" in card and "Step 1 of 3 · small gap" in card and "● " in card and "SELL return candle" in card and "gap was 0.70" in card and "closes ≤ 98.35" in card
     assert not st["ema5"]["near"]  # no trade until it would be ready
     rows.append(NEAR_CONF)
     loop.pass_ema5(m, st, s, near_end(len(rows)), root, minutes_of(rows))
     near = [x for x in sent if "would be ready" in x and "forming" not in x]
     assert len(near) == 1 and "SELL would be ready" in near[0] and "gap was 0.70" in near[0] and "SL ≈ 102.50" in near[0] and "Result recorded only" in near[0]
+    assert not alert_capture.capture.posts[-1]["silent"]  # step 3 rings
     assert not st["ema5"]["trades"] and not [x for x in sent if "setup ready" in x or "EMA5 forming" in x]  # nothing in the live test
     assert st["ema5"]["near"][0]["status"] == "waiting"
     count = len(sent)
     rows += [("98.2", "98.3", "93", "93.5"), ("93.5", "93.6", "90", "90.4")]  # entry 98.20, risk 4.30, target 93.90
     loop.pass_ema5(m, st, s, near_end(len(rows)), root, minutes_of(rows))
-    assert st["ema5"]["near"][0]["status"] == "win" and len(sent) == count  # the result has no message
+    assert st["ema5"]["near"][0]["status"] == "win" and len(sent) == count + 1  # the result goes on the card (owner 19 Nov)
+    assert "near miss Target reached" in sent[-1] and "recorded only" in sent[-1] and not alert_capture.capture.posts[-1]["silent"]
     store.save_state(m, st, root)
     view = store.view(m, root)["ema5"]
     assert view["near_score"]["wins"] == 1 and view["score"]["trades"] == 0
     kinds = {(r["kind"], r["event"]) for r in store.fired(m, root)}
-    assert kinds == {("ema5_near", "near_gap"), ("ema5_near", "near_forming"), ("ema5_near", "near_ready")}
+    assert kinds == {("ema5_near", "near_gap"), ("ema5_near", "near_forming"), ("ema5_near", "near_ready"), ("ema5_near", "near_result")}
+    assert len({r.get("card") for r in store.fired(m, root)}) == 1  # every step on one card
 
 
 def test_near_miss_settings_switch_it_off_and_a_real_setup_is_not_a_near_miss(tmp_path, monkeypatch):
@@ -358,9 +360,7 @@ def test_ema200_tag_is_the_research_label_on_15m_candles_and_needs_216_closed():
 
 
 def test_loop_records_the_ema200_tag_on_the_setup_trade_and_result(tmp_path, monkeypatch):
-    sent = []
-    monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"), buttons=None:
-                        sent.append(text) or {c: "sent" for c in channels})
+    sent = alert_capture.capture(monkeypatch, loop.notify)
     fake = {"side": "below", "close": 98.0, "ema200": 99.5, "dist_atr": -1.2, "bar_ms": MS}
     monkeypatch.setattr(loop, "ema200_tag", lambda m, now, ms: fake)
     m = replace(store.MARKETS["xau"], live_dir=tmp_path / "live")
@@ -384,13 +384,7 @@ def test_loop_records_the_ema200_tag_on_the_setup_trade_and_result(tmp_path, mon
 # ---- "show" a near miss (owner 18 Nov): the chain's gaps on the chart, the true reason in words, a Telegram link
 
 def test_a_near_miss_names_the_gaps_the_filter_refused_and_carries_its_story(tmp_path, monkeypatch):
-    sent, kept = [], []
-
-    def send(title, text, url, channels=("toast", "telegram"), buttons=None):
-        sent.append(text)
-        kept.append(buttons)
-        return {c: "sent" for c in channels}
-    monkeypatch.setattr(loop.notify, "send", send)
+    sent = alert_capture.capture(monkeypatch, loop.notify)
     monkeypatch.setattr("bots.tradegenome_sentinel.appmap.public_url", lambda: "https://t40.example.ts.net")
     m = replace(store.MARKETS["xau"], live_dir=tmp_path / "live")
     root = tmp_path / "alerts"
@@ -409,8 +403,9 @@ def test_a_near_miss_names_the_gaps_the_filter_refused_and_carries_its_story(tmp
     fired = [r for r in store.view(m, root)["fired"] if r.get("event") == "near_forming"]
     story = fired[0]["story"]
     assert [g["under"] for g in story["gaps"]] == [False, True] and story["cancel"] == "102.70" and story["need"]
-    assert kept[-1]["inline_keyboard"][-1][0]["text"] == "📈 Show on chart"
-    assert kept[-1]["inline_keyboard"][-1][0]["web_app"]["url"].startswith("https://t40.example.ts.net/s/gold/?mode=live&view=trading&show=")
+    kb = alert_capture.capture.posts[-1]["buttons"]  # the card's own button: Show on chart at its newest step
+    assert kb["inline_keyboard"][-1][0]["text"] == "📈 Show on chart"
+    assert kb["inline_keyboard"][-1][0]["web_app"]["url"].startswith("https://t40.example.ts.net/s/gold/?mode=live&view=trading&show=")
 
 
 def test_phone_links():

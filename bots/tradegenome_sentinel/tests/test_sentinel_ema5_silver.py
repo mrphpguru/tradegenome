@@ -6,6 +6,7 @@ from decimal import Decimal
 
 import pytest
 
+from bots.tradegenome_sentinel.tests import alert_capture
 from bots.tradegenome_sentinel.alerts import __main__ as loop
 from bots.tradegenome_sentinel.alerts import ema5, store
 from bots.tradegenome_sentinel.strategies import tracker
@@ -77,9 +78,7 @@ def test_gold_silver_and_crude_run_ema5_and_silver_runs_nothing_else(tmp_path):
 
 
 def test_loop_silver_ready_and_result_in_silver_units(tmp_path, monkeypatch):
-    sent = []
-    monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"), buttons=None:
-                        sent.append(text) or {c: "sent" for c in channels})
+    sent = alert_capture.capture(monkeypatch, loop.notify)
     monkeypatch.setattr(loop, "ema200_tag", lambda m, now, ms: None)
     m = replace(store.MARKETS["xag"], live_dir=tmp_path / "live")
     root = tmp_path / "alerts"
@@ -95,7 +94,7 @@ def test_loop_silver_ready_and_result_in_silver_units(tmp_path, monkeypatch):
     rows.append(("46.82", "46.83", "46.70", "46.72"))  # confirm: 0.10 below the return close (needs 0.01)
     loop.pass_ema5(m, st, s, end(len(rows)), root, minutes_of(rows))
     ready = [t for t in sent if "EMA5 setup ready" in t]
-    assert ready and ready[0].startswith("🔴 SELL SILVER") and "SL ≈ 47.23" in ready[0]  # setup high 47.20 + 0.03
+    assert ready and "🔴 SELL SILVER: EMA5 setup ready" in ready[0] and "SL ≈ 47.23" in ready[0]  # setup high 47.20 + 0.03
     assert st["ema5"]["trades"][0]["market"] == "xag"
     rows += [("46.72", "46.72", "46.10", "46.15")]  # entry 46.72, risk 0.51, target 46.21
     loop.pass_ema5(m, st, s, end(len(rows)), root, minutes_of(rows))

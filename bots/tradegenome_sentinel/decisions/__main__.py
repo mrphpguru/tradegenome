@@ -150,7 +150,8 @@ class Listener:
     def row_for_reply(self, replied: dict) -> tuple[str, dict] | None:
         text = replied.get("text") or ""
         ref = REF.search(text)
-        found = core.find_row(ref.group(1), self.alerts_root) if ref else core.find_by_text(text, self.alerts_root)
+        found = (core.find_row(ref.group(1), self.alerts_root) if ref else
+                 core.find_by_message(replied.get("message_id"), self.alerts_root) or core.find_by_text(text, self.alerts_root))
         return found if found and core.trade_of(found[1]) else None
 
     def message(self, msg: dict) -> None:

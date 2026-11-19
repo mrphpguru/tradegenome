@@ -1,0 +1,160 @@
+"""Setup cards: the universal alert rule for every strategy with steps (86_ALERT_CARDS.md, owner 19 Nov 2026).
+
+  One card per setup. The first step sends the card; each later step edits the card (its whole timeline, then the
+  newest step's full message) and sends a reply under it, so Telegram quotes the card and a tap on the quote opens it.
+  Sound: the steps before the setup is ready are silent; the ready step and every step after it ring.
+  Pop-ups (Web Push) follow the sound: none for a silent step; a ringing step replaces that setup's earlier pop-up
+  (tag = the card id), so each setup keeps one notification on a device.
+  Clean-up: a card that ended before it was ever ready is deleted from Telegram after its IST day (the Alerts page keeps
+  every step). A card still before ready with no new step for STALE_MS ends by itself, silently.
+
+A strategy describes each step with a `card` dict passed to alerts/__main__.fire():
+  {"id": "<strategy>|<setup key>", "head": "GOLD · EMA5 near miss · SELL from 17:03", "step": "Step 2 · forming",
+   "ready": True on the step where the setup is ready, "end": None | "done" (the setup's story is over) | "ended" (it
+   ended before ready), "after": True on any step that can only come after ready}
+State per market: <root>/<market>/cards.json. Facts only; never instructions.
+"""
+from __future__ import annotations
+
+import json
+import time
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+IST = timedelta(hours=5, minutes=30)
+STALE_MS = 6 * 3_600_000
+KEEP_MS = 3 * 86_400_000  # finished cards stay in the file this long (replies to them still find their setup)
+RULE = "────────"
+
+
+def _path(market: str, root: Path) -> Path:
+    return root / market / "cards.json"
+
+
+def load(market: str, root: Path) -> dict:
+    try:
+        return json.loads(_path(market, root).read_text(encoding="utf-8")).get("cards") or {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save(market: str, root: Path, cards: dict) -> None:
+    p = _path(market, root)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"cards": cards}, indent=1), encoding="utf-8")
+    tmp.replace(p)
+
+
+def hm(ms: int | None) -> str:
+    return (datetime.fromtimestamp(ms / 1000, UTC) + IST).strftime("%H:%M") if ms else "--:--"
+
+
+def ist_day(ms: int) -> str:
+    return (datetime.fromtimestamp(ms / 1000, UTC) + IST).strftime("%Y-%m-%d")
+
+
+def render(c: dict) -> str:
+    """The card: its head, one line per step (✓ done, ● newest, ✕ ended), then the newest step's full message."""
+    lines = [c["head"]]
+    n = len(c["steps"])
+    for i, st in enumerate(c["steps"]):
+        last = i == n - 1
+        mark = "✕" if last and c["state"] == "ended" else ("●" if last else "✓")
+        lines.append(f"{mark} {hm(st.get('ms'))}  {st['step']}")
+    return "\n".join(lines + [RULE, c.get("text") or ""])[:4000]
+
+
+def ring(c: dict, spec: dict) -> bool:
+    """The step rings when the setup is ready now or was ready before; never for an ending before ready."""
+    if spec.get("end") == "ended" and not c.get("ready"):
+        return False
+    return bool(spec.get("ready") or spec.get("after") or c.get("ready"))
+
+
+def step_reply(spec: dict, text: str, loud: bool) -> str:
+    """What the reply under the card says: the full message when it rings (the phone shows it as is), one line when
+    silent (the card above has the rest)."""
+    first = next((ln for ln in text.splitlines() if ln.strip()), "")
+    return f"↪ {spec['step']}\n{text}" if loud else f"↪ {spec['step']} · {first}"
+
+
+def post(market: str, root: Path, spec: dict, row: dict, title: str, text: str, buttons: dict | None, send: bool,
+         channels: tuple[str, ...], notify, now_ms: int | None = None, card_buttons=None) -> dict:
+    """Record one step on its card and deliver it under the card rule. `send` False (late, paused, channels off) =
+    the step is added to the card only. Returns the notified dict for the fired record ({"telegram": ..., "push": ...,
+    "card": id, "ring": bool})."""
+    now_ms = now_ms or int(time.time() * 1000)
+    cards = load(market, root)
+    c = cards.get(spec["id"]) or {"id": spec["id"], "head": spec["head"], "msg": None, "replies": [], "steps": [],
+                                  "ready": False, "state": "open", "created_ms": now_ms}
+    loud = ring(c, spec)
+    c["head"] = spec.get("head") or c["head"]
+    c["steps"].append({"ms": row.get("at_ms"), "step": spec["step"], "row": row.get("id"), "ring": loud})
+    c["text"] = text
+    c["updated_ms"] = now_ms
+    if spec.get("ready"):
+        c["ready"] = True
+    if spec.get("ask_row"):
+        c["ask_row"] = spec["ask_row"]
+    if spec.get("end"):
+        c["state"], c["ended_ms"] = ("ended" if spec["end"] == "ended" and not c["ready"] else "done"), now_ms
+    out = {"card": c["id"], "ring": loud}
+    if send:
+        if "toast" in channels and loud:
+            out["toast"] = notify.toast(title, text, row.get("url") or "")
+        if "push" in channels and loud:
+            out["push"] = notify.push(title, text, row.get("url"), tag=c["id"])  # one pop-up per setup: a new step replaces it
+        if "telegram" in channels:
+            body = render(c)
+            kb = card_buttons(c) if card_buttons else buttons
+            if c["msg"] is None:
+                status, mid = notify.telegram_post(body, kb, silent=not loud)
+                c["msg"] = mid
+                out["telegram"] = status
+            else:
+                out["telegram_card"] = notify.telegram_edit(c["msg"], body, kb)
+                status, mid = notify.telegram_post(step_reply(spec, text, loud), buttons if loud else None, reply_to=c["msg"], silent=not loud)
+                if mid:
+                    c["replies"].append(mid)
+                out["telegram"] = status
+            out["message_id"] = mid
+    cards[c["id"]] = c
+    save(market, root, cards)
+    return out
+
+
+def sweep(market: str, root: Path, notify, now_ms: int | None = None) -> list[str]:
+    """Once a pass: a card still before ready with no new step for STALE_MS ends (silently, the card says so); a card
+    that ended before ready is deleted from Telegram once its IST day is over; finished cards leave the file after
+    KEEP_MS. Returns what it did, for the log."""
+    now_ms = now_ms or int(time.time() * 1000)
+    cards = load(market, root)
+    if not cards:
+        return []
+    done, today = [], ist_day(now_ms)
+    for cid, c in list(cards.items()):
+        if c["state"] == "open" and not c.get("ready") and now_ms - c.get("updated_ms", now_ms) > STALE_MS:
+            c["state"], c["ended_ms"] = "ended", now_ms
+            c["steps"].append({"ms": None, "step": "no further step", "row": None, "ring": False})
+            if c.get("msg"):
+                notify.telegram_edit(c["msg"], render(c), None)
+            done.append(f"expired {cid}")
+        if c["state"] == "ended" and not c.get("ready") and ist_day(c.get("ended_ms", now_ms)) < today and not c.get("deleted"):
+            for mid in [c.get("msg"), *c.get("replies", [])]:
+                if mid:
+                    notify.telegram_delete(mid)
+            c["deleted"] = True
+            done.append(f"deleted {cid}")
+        if c["state"] != "open" and now_ms - c.get("ended_ms", now_ms) > KEEP_MS:
+            del cards[cid]
+    save(market, root, cards)
+    return done
+
+
+def find_by_message(market: str, root: Path, message_id: int) -> dict | None:
+    """The card a Telegram message belongs to (the card itself or a step under it)."""
+    for c in load(market, root).values():
+        if c.get("msg") == message_id or message_id in (c.get("replies") or []):
+            return c
+    return None

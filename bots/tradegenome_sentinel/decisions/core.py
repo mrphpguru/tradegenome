@@ -62,6 +62,29 @@ def find_by_text(message: str, root: Path = store.ROOT) -> tuple[str, dict] | No
     return max(found, key=lambda x: x[1].get("at_utc") or "") if found else None
 
 
+def chosen(row_id: str, root: Path = ROOT) -> str | None:
+    """The trader's newest Left / Took on a fired alert, so a card that is edited later keeps its ✓."""
+    acts = [d for d in load(root) if d.get("fired_id") == row_id and d.get("action") in ACTIONS]
+    return acts[-1]["action"] if acts else None
+
+
+def find_by_message(message_id, root: Path = store.ROOT) -> tuple[str, dict] | None:
+    """The setup a reply points at through its Telegram message: a setup card or a step under it (alerts/cards.py).
+    A card's text changes at every step, so its text cannot be matched; its message ids can."""
+    from bots.tradegenome_sentinel.alerts import cards
+    if not message_id:
+        return None
+    for key in store.MARKETS:
+        c = cards.find_by_message(key, root, int(message_id))
+        if not c:
+            continue
+        for rid in [c.get("ask_row"), *[s.get("row") for s in reversed(c.get("steps") or [])]]:
+            found = find_row(rid, root) if rid else None
+            if found and trade_of(found[1]):
+                return found
+    return None
+
+
 def record(market: str, row: dict, action: str, text: str = "", source: str = "telegram", now: datetime | None = None,
            root: Path = ROOT, result: dict | None = None, journal: str | None = None) -> dict:
     kind, key = trade_of(row)

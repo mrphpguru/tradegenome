@@ -69,6 +69,58 @@ def telegram(text: str, buttons: dict | None = None) -> str:
         return f"error: {type(e).__name__}"
 
 
+def telegram_post(text: str, buttons: dict | None = None, reply_to: int | None = None, silent: bool = False) -> tuple[str, int | None]:
+    """sendMessage for a setup card or a step under it (the card rule, 86_ALERT_CARDS.md): (status, message id).
+    `reply_to` quotes the card above the step; `silent` = no sound or vibration on the phone."""
+    token, chat = telegram_config()
+    if not token or not chat:
+        return "off", None
+    params = {"chat_id": chat, "text": text, "disable_web_page_preview": "true"}
+    if buttons:
+        params["reply_markup"] = json.dumps(buttons)
+    if reply_to:
+        params["reply_parameters"] = json.dumps({"message_id": int(reply_to), "allow_sending_without_reply": True})
+    if silent:
+        params["disable_notification"] = "true"
+    try:
+        out = _api(token, "sendMessage", params)
+        if not out.get("ok"):
+            return f"error: {str(out.get('description'))[:160]}", None
+        return "sent", int(((out.get("result") or {}).get("message_id")) or 0) or None
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+        return f"error: {type(e).__name__}", None
+
+
+def telegram_edit(message_id: int, text: str, buttons: dict | None = None) -> str:
+    """editMessageText of a card: no sound (Telegram never notifies an edit)."""
+    token, chat = telegram_config()
+    if not token or not chat:
+        return "off"
+    params = {"chat_id": chat, "message_id": str(message_id), "text": text, "disable_web_page_preview": "true"}
+    if buttons:
+        params["reply_markup"] = json.dumps(buttons)
+    try:
+        out = _api(token, "editMessageText", params)
+        return "edited" if out.get("ok") else f"error: {str(out.get('description'))[:160]}"
+    except urllib.error.HTTPError as e:
+        return "unchanged" if e.code == 400 else f"error: HTTP {e.code}"  # 400: the same text again, or too old to edit
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+        return f"error: {type(e).__name__}"
+
+
+def telegram_delete(message_id: int) -> str:
+    token, chat = telegram_config()
+    if not token or not chat:
+        return "off"
+    try:
+        out = _api(token, "deleteMessage", {"chat_id": chat, "message_id": str(message_id)})
+        return "deleted" if out.get("ok") else f"error: {str(out.get('description'))[:160]}"
+    except urllib.error.HTTPError as e:
+        return f"gone: HTTP {e.code}"  # already deleted, or older than Telegram's 48 h
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+        return f"error: {type(e).__name__}"
+
+
 def phone_url(url: str | None, base: str | None = None) -> str | None:
     """A viewer link as the phone opens it: inside the one app at its path (config/app_map.json), e.g.
     https://<public host>/s/gold/?mode=live; None when there is no public address."""
@@ -86,14 +138,14 @@ def with_show(buttons: dict | None, url: str | None) -> dict | None:
     return {"inline_keyboard": [*rows, [{"text": "📈 Show on chart", "web_app": {"url": url}}]]}
 
 
-def push(title: str, text: str, url: str | None) -> str:
+def push(title: str, text: str, url: str | None, tag: str | None = None) -> str:
     """Pop-ups on every device that switched them on (push/webpush.py). Like Telegram, only the primary machine sends."""
     env = _read_env(SENTINEL_ENV)
     if (os.environ.get("SENTINEL_ARCHIVE_PRIMARY") or env.get("SENTINEL_ARCHIVE_PRIMARY")) != "1":
         return "off"
     from bots.tradegenome_sentinel.push import webpush
     try:
-        return webpush.send_all(title.replace("TradeGenome · ", ""), text, phone_url(url) or url, env=env)
+        return webpush.send_all(title.replace("TradeGenome · ", ""), text, phone_url(url) or url, env=env, tag=tag)
     except Exception as e:  # noqa: BLE001 - never blocks Telegram
         return f"error: {type(e).__name__}"
 
