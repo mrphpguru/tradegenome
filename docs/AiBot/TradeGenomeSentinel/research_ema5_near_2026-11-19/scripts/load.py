@@ -74,7 +74,11 @@ def windows(market: str, db_end_ms: int) -> list[tuple[str, int, int]]:
 
 
 def minutes(market: str, frm: int, to: int, warm_ms: int = 2 * 86_400_000) -> dict[int, tuple[Decimal, ...]]:
-    """open ms → (o, h, l, c) from the archive, `warm_ms` before `frm` (the EMA settles) to `to`."""
+    """open ms → (o, h, l, c) from the archive, `warm_ms` before `frm` (the EMA settles) to `to`. The warm-up never
+    reaches back into a period the study may not read: on a market with a sealed period it starts at the window itself
+    (EMA 5 on 3M settles within the first hour)."""
+    if "sealed" in ip.get(market).periods:
+        warm_ms = 0
     from bots.tradegenome_sentinel.store.db import connect
     conn = connect()
     c = conn.cursor()

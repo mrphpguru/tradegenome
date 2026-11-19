@@ -94,3 +94,13 @@ down that evening). By design those were messaged but not tracked, since nobody 
   by chance is not unlikely (about 1 in 4). It counts only if crude's forward record keeps it up; the weekly rerun
   follows it.
 - Nothing changes in Sentinel: near misses stay as messages.
+
+**Correction, 19 Nov evening.** The EMA warm-up first read two days before each window. On a market with a sealed
+period, that touched sealed days before the forward window. The warm-up now never does (`load.minutes`). On rerun,
+every history figure above came out the same, and the live-record check still passes.
+
+Live record at the rerun:
+- **Gold:** 28 near misses, 11 won / 17 lost, −9.00R.
+- **Silver:** 5 closed, 3 / 2, +0.79R, against real setups +0.84R on 3 trades.
+
+The answers are unchanged.
