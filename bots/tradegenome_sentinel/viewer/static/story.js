@@ -159,7 +159,7 @@ const Story = (() => {
     const placed = [];  // labels already drawn: a new one moves up / down until it overlaps none
     const label = (text, x, y, color, above = true, left = false) => {
       const w = ctx.measureText(text).width + 10, xx = Math.max(4, Math.min(left ? x - w - 4 : x, paneW - w - 4));  // always inside the chart
-      let yy = above ? y - 13 : y + 13;
+      let yy = Math.max(10, Math.min(above ? y - 13 : y + 13, (paneH || 9999) - 10));  // never cut at the top or bottom
       for (const dy of [0, 18, -18, 36, -36, 54, -54, 72]) {
         const t = yy + dy;
         if (!placed.some((r) => xx < r.x + r.w && xx + w > r.x && t - 8 < r.y + 16 && t + 8 > r.y)) { yy = t; break; }

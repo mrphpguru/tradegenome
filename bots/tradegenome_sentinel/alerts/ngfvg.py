@@ -442,6 +442,7 @@ class Engine:
             checks.append({"ok": False, "text": "FVG: no 3M fair value gap after the CHoCH yet" if x["stage"] == "waiting" else "FVG: none formed before the day ended"})
             return out
         end = x.get("exit_ms") or x.get("cancel_ms") or last_ms or x["ready"]
+        out["focus_ms"] = max(x["t"] - 2 * M3, x["ready"] - 14 * M3)  # the FVG and the limit always on a phone's screen; the CHoCH too when near
         boxes.append({"from_ms": x["candle"] - M3, "to_ms": x.get("fill_ms") or end, "low": x["low"], "high": x["high"],
                       "label": f"3M FVG {p(x['low'])}–{p(x['high'])}",
                       "tip": f"the first 3M fair value gap after the CHoCH ({x['gap']} ticks): candle 1's {'low' if sell else 'high'} to candle 3's "
