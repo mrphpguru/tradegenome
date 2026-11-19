@@ -603,6 +603,8 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if url.path == "/tgshell.js":  # the app's frame (doc 83): the chart page uses its rail and theme switch
+            return self._send(200, (REPO / "bots" / "tradegenome_sentinel" / "home" / "static" / "tgshell.js").read_bytes(), "text/javascript; charset=utf-8")
         if url.path == "/applinks.js":  # the app map for the pages (config/app_map.json, owner 19 Nov)
             from bots.tradegenome_sentinel import appmap
             return self._send(200, appmap.js().encode("utf-8"), "text/javascript; charset=utf-8")

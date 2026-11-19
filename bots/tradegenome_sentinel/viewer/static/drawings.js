@@ -161,7 +161,7 @@ const Draw = {
         const x1 = Math.min(a.x, b.x), x2 = Math.max(a.x, b.x);
         box(x1, a.y, x2, b.y, `rgba(${Draw.GREEN},0.16)`, `rgba(${Draw.GREEN},0.7)`);
         box(x1, a.y, x2, ys, `rgba(${Draw.RED},0.16)`, `rgba(${Draw.RED},0.7)`);
-        line(x1, a.y, x2, a.y, { color: "#e6edf7", width: 1 });
+        line(x1, a.y, x2, a.y, { color: typeof TH !== "undefined" ? TH.c("#e6edf7") : "#e6edf7", width: 1 });
         const cx = (x1 + x2) / 2;
         text(cx, b.y + (b.y < a.y ? -10 : 10), Draw.targetText(s, M.px, M.dp), { align: "center", color: `rgb(${Draw.GREEN})` });
         text(cx, ys + (ys > a.y ? 10 : -10), Draw.stopText(s, M.px, M.dp), { align: "center", color: `rgb(${Draw.RED})` });

@@ -18,8 +18,10 @@ const TG = (() => {
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const theme = () => document.documentElement.dataset.theme || "dark";
   const setTheme = (t) => {
+    const was = document.documentElement.dataset.theme;
     document.documentElement.dataset.theme = t;
     try { localStorage.setItem("tg.theme", t); } catch { /* this device only */ }
+    if (was !== t) window.dispatchEvent(new CustomEvent("tg-theme", { detail: t }));  // pages that draw (charts) recolour
     document.querySelectorAll("[data-tg-theme]").forEach((b) => (b.innerHTML = ic(t === "dark" ? "sun" : "moon") + (b.dataset.tip ? `<span class="tip">${t === "dark" ? "Light" : "Dark"} theme</span>` : "")));
   };
   const links = () => {
@@ -53,6 +55,34 @@ const TG = (() => {
         if (t && o.onTab) { document.querySelectorAll(".tg-tabs [data-tab]").forEach((b) => b.classList.toggle("on", b === t)); o.onTab(t.dataset.tab); }
       });
       return document.getElementById("content");
+    },
+    // The rail alone, for pages with their own layout (the charts): fixed at the left on desktop; on a phone the bottom
+    // bar from applinks.js stays. The page keeps everything else.
+    rail(active) {
+      const L = links();
+      const css = document.createElement("style");
+      css.textContent = `@media (min-width: 761px) {
+        body.tg-has-rail { padding-left: 64px !important; } body.tg-has-rail #appbar { display: none !important; }
+        body.tg-has-rail { padding-bottom: 0 !important; }
+        .tg-rail.fixed { position: fixed; left: 0; top: 0; bottom: 0; width: 64px; z-index: 40; background: var(--bg); }
+        .tg-rail.fixed { border-right: 1px solid var(--line, #1d2330); display: flex; flex-direction: column; align-items: center; padding: 14px 0; gap: 6px; }
+        .tg-rail.fixed .logo { width: 30px; height: 30px; margin-bottom: 14px; }
+        .tg-rail.fixed a, .tg-rail.fixed button { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; color: var(--muted, #6b7486); position: relative; border: 0; background: none; cursor: pointer; }
+        .tg-rail.fixed svg { width: 20px; height: 20px; } .tg-rail.fixed a:hover, .tg-rail.fixed button:hover, .tg-rail.fixed a.on { color: var(--text, #e7eaf0); background: var(--panel2, #171c26); }
+        .tg-rail.fixed a.on::before { content: ""; position: absolute; left: -12px; top: 10px; bottom: 10px; width: 2px; border-radius: 2px; background: #8b9cff; }
+        .tg-rail.fixed .low { margin-top: auto; }
+        .tg-rail.fixed .tip { position: absolute; left: 50px; background: var(--panel2, #1e2431); color: var(--text, #e7eaf0); padding: 3px 8px; border-radius: 6px; font-size: 12px; white-space: nowrap; opacity: 0; pointer-events: none; }
+        .tg-rail.fixed a:hover .tip, .tg-rail.fixed button:hover .tip { opacity: 1; } }
+        @media (max-width: 760px) { .tg-rail.fixed { display: none; } }`;
+      document.head.appendChild(css);
+      const nav = document.createElement("nav");
+      nav.className = "tg-rail fixed"; nav.setAttribute("aria-label", "TradeGenome");
+      nav.innerHTML = LOGO + NAV.map(([k, n]) => `<a href="${esc(L[k])}" class="${k === active ? "on" : ""}">${ic(k)}<span class="tip">${n}</span></a>`).join("") +
+        '<button type="button" class="low" data-tg-theme data-tip="1" aria-label="Switch theme"></button>';
+      document.body.prepend(nav);
+      document.body.classList.add("tg-has-rail");
+      setTheme(theme());
+      nav.addEventListener("click", (e) => { if (e.target.closest("[data-tg-theme]")) setTheme(theme() === "dark" ? "light" : "dark"); });
     },
     sub(text) { const s = document.getElementById("tg-sub"); if (s) s.textContent = text; },
     right(html) { const s = document.getElementById("tg-right"); if (s) s.innerHTML = html; },

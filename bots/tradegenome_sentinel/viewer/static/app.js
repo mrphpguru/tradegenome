@@ -38,6 +38,29 @@ let DP = 2;
 const fmt = (sec) => new Date((sec + IST) * 1000).toISOString().slice(0, 16).replace("T", " ") + " IST";
 const ts = (iso) => Math.floor(Date.parse(iso) / 1000);
 
+// Theme (doc 83): the page follows the app's dark / light choice. TH.c(colour) gives a neutral colour drawn straight
+// on the chart (a label, a border, a handle) its light-theme twin; colours with a hue (green, red, violet, amber) read
+// on both and pass through unchanged.
+const TH = {
+  light() { return document.documentElement.dataset.theme === "light"; },
+  c(col) {
+    if (!TH.light() || typeof col !== "string") return col;
+    let m = /^#([0-9a-f]{6})$/i.exec(col), a = null, rgb;
+    if (m) rgb = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16));
+    else if ((m = /^rgba?\(([^)]+)\)$/i.exec(col))) { const v = m[1].split(",").map(Number); rgb = v.slice(0, 3); a = v.length > 3 ? v[3] : null; }
+    else return col;
+    const [r, g, b] = rgb.map((v) => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+    const sat = mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1));
+    if (sat > 0.3) return col;
+    const k = 1 - l, out = rgb.map((v) => Math.round(Math.min(255, Math.max(0, (v / 255 - l + k) * 255))));
+    return a == null ? `#${out.map((v) => v.toString(16).padStart(2, "0")).join("")}` : `rgba(${out.join(",")},${a})`;
+  },
+  chart() {  // the chart library's own colours
+    const L = TH.light();
+    return { layout: { textColor: L ? "#505663" : "#a1a9b8" }, grid: { vertLines: { color: L ? "#efeee9" : "#161b25" }, horzLines: { color: L ? "#efeee9" : "#161b25" } },
+      timeScale: { borderColor: L ? "#e3e2dc" : "#1d2330" }, rightPriceScale: { borderColor: L ? "#e3e2dc" : "#1d2330" } };
+  },
+};
 const chart = LightweightCharts.createChart($("chart"), {
   layout: { background: { type: "solid", color: "transparent" }, textColor: "#a1a9b8", fontFamily: "Geist Mono, ui-monospace, Consolas, monospace" },  // #chartwrap paints the panel colour under the session layer
   grid: { vertLines: { color: "#161b25" }, horzLines: { color: "#161b25" } },
@@ -46,6 +69,9 @@ const chart = LightweightCharts.createChart($("chart"), {
   crosshair: { mode: 0 },
   localization: { dateFormat: "dd-MM-yyyy" },
 });
+chart.applyOptions(TH.chart());
+// the theme switch (the rail's sun / moon, any page of the app on this device): recolour without a reload
+window.addEventListener("tg-theme", () => { chart.applyOptions(TH.chart()); if (S.day) render(); });
 const candles = chart.addCandlestickSeries({
   upColor: "#22c55e", downColor: "#ef4444", borderVisible: false, wickUpColor: "#22c55e", wickDownColor: "#ef4444",
 });
@@ -172,7 +198,7 @@ function formingPoint(fb) {
   const up = +fb.c >= +fb.o, off = (S.live && !S.live.open) || tickChosenOff();
   const rgb = off ? "148,163,184" : up ? "34,197,94" : "239,68,68";
   return { time: fb.t + IST, open: +fb.o, high: +fb.h, low: +fb.l, close: +fb.c,
-    color: `rgba(${rgb},0.5)`, wickColor: `rgba(${rgb},0.85)`, borderColor: "#c9d6e8" };
+    color: `rgba(${rgb},0.5)`, wickColor: `rgba(${rgb},0.85)`, borderColor: TH.c("#c9d6e8") };
 }
 
 function render() {
@@ -193,13 +219,13 @@ function render() {
   }
   const loc = locTarget();
   const locBar = loc && loc.tf === S.tf ? shown.find((b) => b.t === loc.t) : null;
-  if (locBar) Object.assign(data.find((d) => d.time === locBar.t + IST), { color: "#60a5fa", wickColor: "#bfdbfe", borderColor: "#ffffff" });
+  if (locBar) Object.assign(data.find((d) => d.time === locBar.t + IST), { color: "#60a5fa", wickColor: "#bfdbfe", borderColor: TH.c("#ffffff") });
   const alBar = S.al.mark && !S.al.mark.pending ? alertBarAt(S.al.mark.at) : null;  // "show": the alert's candle in yellow
   const alD = alBar && data.find((d) => d.time === alBar.t + IST);
-  if (alD) Object.assign(alD, { color: "#facc15", wickColor: "#fde68a", borderColor: "#ffffff" });
+  if (alD) Object.assign(alD, { color: "#facc15", wickColor: "#fde68a", borderColor: TH.c("#ffffff") });
   // the candle shown in the trade deck (doc 73 step 3): violet with a white outline, on its own timeframe only
   const pkD = S.pick && (S.pickTf || S.tf) === S.tf ? data.find((d) => d.time === S.pick.t + IST) : null;
-  if (pkD) Object.assign(pkD, { color: "#a78bfa", wickColor: "#ddd6fe", borderColor: "#ffffff" });
+  if (pkD) Object.assign(pkD, { color: "#a78bfa", wickColor: "#ddd6fe", borderColor: TH.c("#ffffff") });
   const asLine = IN && S.style && S.style.type === "line", clear = "rgba(0,0,0,0)";
   candles.setData(asLine ? data.map((d) => ({ time: d.time, open: d.open, high: d.high, low: d.low, close: d.close,
     color: clear, wickColor: clear, borderColor: clear })) : data);
@@ -274,7 +300,7 @@ function render() {
       if (!bar) continue;
       const up = f.side === "buy_side" || f.side === "bear";
       marks.push({ time: bar.t + IST, position: up ? "aboveBar" : "belowBar", color: { taken: "#f5b301", sweep: "#22c55e",
-        run: "#ef4444", sweep_failed: "#8ea0b8", sweep_unresolved: "#c9d6e8", touch: "#a3e635", invalid: "#f43f5e", mitigated: "#94a3b8" }[e.kind] || "#6d7cf0",
+        run: "#ef4444", sweep_failed: "#8ea0b8", sweep_unresolved: TH.c("#c9d6e8"), touch: "#a3e635", invalid: "#f43f5e", mitigated: "#94a3b8" }[e.kind] || "#6d7cf0",
         shape: up ? "arrowDown" : "arrowUp",
         text: TVOK ? TV.EVENT_WORD[e.kind] || e.kind : { taken: "T", sweep: "S", run: "R", sweep_failed: "F", sweep_unresolved: "U", pooled: "P", expired: "X", gap: "G",
                 touch: "Z", ce: "CE", fill: "FL", invalid: "I", mitigated: "M" }[e.kind] || e.kind,
@@ -297,7 +323,7 @@ function render() {
   marks.sort((a, b) => a.time - b.time);
   const cmarks = candOn ? Candidates.markers(S.cands.candidates, S.asOf, S.cf).map((m) => {
     const b = barAt(m.t);
-    return b ? { time: b.t + IST, position: m.position, color: m.id === S.candSel ? "#ffffff" : m.color, shape: m.shape,
+    return b ? { time: b.t + IST, position: m.position, color: m.id === S.candSel ? TH.c("#ffffff") : m.color, shape: m.shape,
       text: m.text, id: "cand:" + m.id } : null;
   }).filter(Boolean) : [];
   // Markers on one candle and side merge into one chip (tradeview.js); each keeps a plain-language tip for the hover.
@@ -556,7 +582,7 @@ function coachLines() {
   if (!coachOn() || !S.coach) return;
   const shown = S.al.mark && !S.al.mark.pending ? (S.al.mark.levels || []).map(Number) : [];  // an alert's own named line wins
   for (const l of COACH.lines(S.coach).filter((x) => !shown.includes(x.price))) {
-    S.lines.push(candles.createPriceLine({ price: l.price, color: l.color, lineWidth: 1, lineStyle: l.style, axisLabelVisible: true, title: l.title }));
+    S.lines.push(candles.createPriceLine({ price: l.price, color: TH.c(l.color), lineWidth: 1, lineStyle: l.style, axisLabelVisible: true, title: l.title }));
     S.lineTips.push({ price: l.price, tip: `${l.title} ${l.price.toFixed(DP)} (decision coach, ${COACH.top(S.coach).setup.name})` });
   }
 }
@@ -1671,7 +1697,7 @@ function drawDrawings() {
       const w = ctx.measureText(t.s).width, x = t.align === "center" ? t.x - w / 2 : t.align === "right" ? t.x - w : t.x;
       ctx.fillStyle = t.bg; ctx.fillRect(x - 3, t.y - 8, w + 6, 16); ctx.fillStyle = t.color; ctx.fillText(t.s, x, t.y);
     }
-    if (sel) for (const h of g.handles) { ctx.fillStyle = "#0b1220"; ctx.strokeStyle = "#e6edf7"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(h.x, h.y, 4.5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke(); }
+    if (sel) for (const h of g.handles) { ctx.fillStyle = TH.c("#0b1220"); ctx.strokeStyle = TH.c("#e6edf7"); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(h.x, h.y, 4.5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke(); }
   }
   ctx.restore();
   placeSelBar(M);
@@ -2978,7 +3004,7 @@ function drawStoryBoxes(ctx, X, right, paneW) {
     const x2 = e === null ? paneW : e, h = Math.max(Math.abs(yb - yt), 3), y = Math.min(yt, yb);
     ctx.fillStyle = "rgba(192,132,252,0.22)"; ctx.fillRect(a, y, Math.max(x2 - a, 6), h);
     ctx.strokeStyle = "rgba(192,132,252,0.9)"; ctx.lineWidth = 1; ctx.strokeRect(Math.round(a) + 0.5, Math.round(y) + 0.5, Math.max(x2 - a, 6), h);
-    ctx.fillStyle = "#e9d5ff"; ctx.fillText(b.name, a + 3, y - 11);
+    ctx.fillStyle = TH.c("#e9d5ff"); ctx.fillText(b.name, a + 3, y - 11);
   }
 }
 
@@ -2998,7 +3024,7 @@ function alertMarkLines() {
   m.levels.forEach((p, i) => {
     if (own.includes(+p)) return;
     const name = (m.names || [])[i] || "";
-    S.lines.push(candles.createPriceLine({ price: +p, color: MARK_COLOR[name] || "#facc15", lineWidth: 2, lineStyle: name === "Entry" ? 0 : 2,
+    S.lines.push(candles.createPriceLine({ price: +p, color: TH.c(MARK_COLOR[name] || "#facc15"), lineWidth: 2, lineStyle: name === "Entry" ? 0 : 2,
       axisLabelVisible: true, title: name || "🔔 alert" }));
   });
 }
@@ -3444,7 +3470,7 @@ function drawE5Boxes(ctx, X, right, paneW, paneH) {
       ctx.beginPath(); ctx.moveTo(a, ye + 0.5); ctx.lineTo(a + w, ye + 0.5); ctx.stroke();
       const label = `${e5Side(x)} ${done ? `${e5Pts(x.net_pts)} pts` : "open"}`;
       if (w > ctx.measureText(label).width + 6) {
-        ctx.fillStyle = !done ? "#c9d6e8" : x.status === "win" ? "#4ade80" : "#f87171";
+        ctx.fillStyle = !done ? TH.c("#c9d6e8") : x.status === "win" ? "#4ade80" : "#f87171";
         ctx.fillText(label, a + 3, (x.side === "short" ? Math.min(ye, ys) : Math.min(ye, yt)) + 2);
       }
     }
@@ -3704,7 +3730,7 @@ function drawEbBoxes(ctx, X, right, paneW, paneH) {
       ctx.beginPath(); ctx.moveTo(a, ye + 0.5); ctx.lineTo(a + w, ye + 0.5); ctx.stroke();
       const steps = (x.steps || []).filter(([ms]) => ms / 1000 <= S.asOf);
       if (steps.length) {
-        ctx.strokeStyle = sel ? "#e9d5ff" : "rgba(192,132,252,0.85)"; ctx.lineWidth = sel ? 2 : 1.2; ctx.beginPath();
+        ctx.strokeStyle = sel ? TH.c("#e9d5ff") : "rgba(192,132,252,0.85)"; ctx.lineWidth = sel ? 2 : 1.2; ctx.beginPath();
         steps.forEach(([ms, v], i) => {
           const sx = X(ms / 1000), sy = candles.priceToCoordinate(+v);
           if (sx === null || sy === null) return;
@@ -3715,7 +3741,7 @@ function drawEbBoxes(ctx, X, right, paneW, paneH) {
         ctx.stroke();
       }
       const label = `EB ${done ? `${e5Pts(x.net_pts)} pts` : "open"}`;
-      if (w > ctx.measureText(label).width + 6) { ctx.fillStyle = !done ? "#c9d6e8" : x.status === "win" ? "#4ade80" : "#f87171"; ctx.fillText(label, a + 3, Math.min(ye, yt) + 2); }
+      if (w > ctx.measureText(label).width + 6) { ctx.fillStyle = !done ? TH.c("#c9d6e8") : x.status === "win" ? "#4ade80" : "#f87171"; ctx.fillText(label, a + 3, Math.min(ye, yt) + 2); }
     }
     S.hoverBoxes.push({ x: a, y: Math.min(yt, ys), w, h: Math.abs(yt - ys), tip: `EMA buy ${e5Day(x.entry_ms)} ${e5Hm(x.entry_ms)}: ${ebStory(x).slice(-1)[0][2]}` });
   }
@@ -3824,7 +3850,7 @@ function saveChartImage() {
   const shot = chart.takeScreenshot(), out = document.createElement("canvas");
   out.width = shot.width; out.height = shot.height;
   const g = out.getContext("2d");
-  g.fillStyle = "#11151d"; g.fillRect(0, 0, out.width, out.height);
+  g.fillStyle = TH.c("#11151d"); g.fillRect(0, 0, out.width, out.height);
   for (const id of ["sessbg", "zonebg"]) { const c = $(id); if (c && c.width) g.drawImage(c, 0, 0, out.width, out.height * c.height / shot.height); }
   g.drawImage(shot, 0, 0);
   for (const id of ["sessfg", "drawfg"]) { const c = $(id); if (c && c.width) g.drawImage(c, 0, 0, out.width, out.height * c.height / shot.height); }
@@ -4174,7 +4200,7 @@ function drawSessions() {
       fg.fillStyle = `rgba(${SESS_RGB[w.id]},0.28)`; fg.fillRect(a, y, b - a, LH - 1);
       const full = `${w.short} ${hm(w.start)}–${hm(w.end)}${w.complete ? "" : " · running"}`;
       const txt = [full, w.short].find((x) => fg.measureText(x).width + 6 <= b - a);
-      if (txt) { fg.fillStyle = "rgba(230,237,247,0.92)"; fg.fillText(txt, a + 3, y + LH / 2); }
+      if (txt) { fg.fillStyle = TH.c("rgba(230,237,247,0.92)"); fg.fillText(txt, a + 3, y + LH / 2); }
     }
   }
   if (o.asia) {
