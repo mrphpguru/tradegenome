@@ -31,4 +31,23 @@ interface AccountRepository
     public function transactionsForAccount(int $userId, int $accountId): Collection;
 
     public function latestSnapshot(int $userId, int $accountId): ?AccountBalanceSnapshot;
+
+    /**
+     * The broker's P&L / fee / funding rows not stored yet (by broker_ref); returns how many were added.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     */
+    public function addTradeEntries(int $userId, array $rows): int;
+
+    /** @return Collection<int, \App\Domain\Account\Models\AccountTradeEntry> oldest first */
+    public function tradeEntriesForAccount(int $userId, int $accountId): Collection;
+
+    public function createManualAccount(int $userId, string $name, string $currency): TradingAccount;
+
+    /** @param array<string, mixed> $row */
+    public function addTransaction(int $userId, int $accountId, array $row): \App\Domain\Account\Models\AccountTransaction;
+
+    public function findTransactionForUser(int $userId, int $id): ?\App\Domain\Account\Models\AccountTransaction;
+
+    public function deleteTransaction(\App\Domain\Account\Models\AccountTransaction $transaction): void;
 }

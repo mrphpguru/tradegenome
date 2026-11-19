@@ -1,4 +1,4 @@
-# ACC-1 · Trading account ledger (basic, shipped 2026-11-19)
+# ACC-1 · Trading account ledger (shipped 2026-11-19)
 
 The owner's ask (19 Nov 2026): "keep records of what I bring in to trading since the start, and the status of my capital
 today", maintained in TradeGenome behind login, **basic first but structured so the complete account and a journey
@@ -51,15 +51,21 @@ Derived on read by `AccountStatementBuilder` (read-only, bcmath at 12 places, pe
 
 Descriptive words only, with a vocabulary guard test.
 
-## 5 · Later (not built)
+## 5 · Built the same day (19 Nov, second pass)
 
-Each of these builds on the same three tables:
-- manual entries (cash outside a broker, corrections);
-- other brokers;
-- a daily balance curve from the snapshots;
-- the journey report: capital against trades, setups and strategies, through `AnalyticsService`;
-- splitting trading into P&L, fees and funding, from trade legs;
-- open P&L;
-- the coach's month brake measured from the month's start + brought in (owner decision pending).
+| Part | How |
+|---|---|
+| **P&L / fees / funding** | New table `account_trade_entries` (migration `2026_11_19_140000`). Each row is CoinDCX's positions/transactions entry (one fill, or one funding payment), keyed by `fill_id`. Checked live: Σ(amount − fee) = the wallet's trading entries, to the paisa (−₹32,231.43 = P&L −₹17,236.48 + fees −₹15,282.86 + funding +₹287.90). Any part the breakdown misses shows as "not in the breakdown". |
+| **By market** | The same rows grouped by pair (XAU, NATGAS, ...), with fills and liquidations. |
+| **Balance curve** | One point per day (trader's timezone): the balance and the net money brought in. The gap between them is what trading did. Inline SVG with a crosshair and tooltip, no library; colours checked with the dataviz validator in light and dark. |
+| **Accounts kept by hand** | `+ Account` creates an account with broker `manual` (cash set aside, a broker not connected yet). Entries are typed on the page (`ManualAccountService`). A broker account takes no typed entries, because its ledger is the broker's and is checked against the broker's balance. Broker entries are never deleted; a typed entry is deleted with a second tap. |
+| **Trades behind the money** | `AccountJourneyAssembler` reads the journal's closed CoinDCX trades in that wallet, through `AnalyticsService::setupOutcomes` only (the analytics invariant). Shown per month (trades, won and lost) and per setup (trades, won / lost, win rate, average R, small-sample flag). The journal keeps P&L in USDT, so money stays on the account side and nothing is converted. |
 
-Tests: `tests/Feature/Domain/Account/AccountLedgerTest.php` (10) and `tests/test_sentinel_account_capital.py` (6).
+## 6 · Later (not built)
+
+- Open P&L.
+- A combined total across accounts of the same currency.
+- The coach's month brake measured from the month's start + brought in (owner decision).
+- An exportable statement.
+
+Tests: `tests/Feature/Domain/Account/AccountLedgerTest.php` (10), `AccountJourneyTest.php` (6), `tests/test_sentinel_account_capital.py` (7).

@@ -50,8 +50,18 @@ final class AccountSyncService
                 ];
             }
             $added = $this->accounts->addTransactions($data->userId, $rows);
+            $entries = array_map(fn ($e) => [
+                'trading_account_id' => $account($e->currency),
+                'occurred_at' => $e->occurredAt->setTimezone('UTC'),
+                'pair' => $e->pair,
+                'stage' => $e->stage,
+                'pnl' => $e->pnl,
+                'fee' => $e->fee,
+                'position_id' => $e->positionId,
+                'broker_ref' => $e->brokerRef,
+            ], $data->tradeEntries);
 
-            return new AccountSyncResult(count($ids), count($rows), $added);
+            return new AccountSyncResult(count($ids), count($rows), $added, $this->accounts->addTradeEntries($data->userId, $entries));
         });
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Internal;
 
+use App\Domain\Account\Brokers\CoinDcxPositionEntryMapper;
 use App\Domain\Account\Brokers\CoinDcxWalletEntryMapper;
 use App\Domain\Account\DTOs\BrokerAccountSyncData;
 use App\Domain\Account\DTOs\BrokerWalletData;
@@ -24,6 +25,7 @@ final class SentinelAccountController extends Controller
     public function __construct(
         private readonly AccountSyncService $sync,
         private readonly CoinDcxWalletEntryMapper $coindcx,
+        private readonly CoinDcxPositionEntryMapper $positions,
     ) {}
 
     public function sync(Request $request): JsonResponse
@@ -44,9 +46,20 @@ final class SentinelAccountController extends Controller
             'transactions.*.amount' => ['required', 'numeric', 'gte:0'],
             'transactions.*.reason' => ['required', 'string', 'max:64'],
             'transactions.*.created_at' => ['required', 'integer', 'min:1'],
+            // the broker's P&L / fee / funding breakdown (positions/transactions), optional
+            'trade_entries' => ['sometimes', 'array', 'max:50000'],
+            'trade_entries.*.fill_id' => ['required', 'string', 'max:64'],
+            'trade_entries.*.margin_currency_short_name' => ['required', 'string', 'alpha', 'max:8'],
+            'trade_entries.*.pair' => ['required', 'string', 'max:32'],
+            'trade_entries.*.stage' => ['required', 'string', 'max:24'],
+            'trade_entries.*.amount' => ['required', 'numeric'],
+            'trade_entries.*.fee_amount' => ['nullable', 'numeric', 'gte:0'],
+            'trade_entries.*.position_id' => ['nullable', 'string', 'max:64'],
+            'trade_entries.*.created_at' => ['required', 'integer', 'min:1'],
         ]);
         try {
             $entries = array_map(fn (array $t) => $this->coindcx->map($t), $v['transactions']);
+            $tradeEntries = array_map(fn (array $t) => $this->positions->map($t), $v['trade_entries'] ?? []);
         } catch (InvalidArgumentException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
@@ -54,7 +67,7 @@ final class SentinelAccountController extends Controller
             (string) ($w['locked'] ?? '0'), (string) ($w['available'] ?? '0'), $w['wallet_id'] ?? null), $v['wallets']);
 
         $result = $this->sync->ingest(new BrokerAccountSyncData($userId, CoinDcxWalletEntryMapper::BROKER,
-            CoinDcxWalletEntryMapper::PRODUCT, CarbonImmutable::createFromTimestampMsUTC((int) $v['read_at']), $wallets, $entries));
+            CoinDcxWalletEntryMapper::PRODUCT, CarbonImmutable::createFromTimestampMsUTC((int) $v['read_at']), $wallets, $entries, $tradeEntries));
 
         return response()->json(['account' => $result->toArray()]);
     }

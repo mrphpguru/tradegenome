@@ -1,4 +1,5 @@
-"""The trading-account ledger feed (docs/ACC-1_ACCOUNT_LEDGER.md): CoinDCX futures wallet entries and balances →
+"""The trading-account ledger feed (docs/ACC-1_ACCOUNT_LEDGER.md): CoinDCX futures wallet entries and balances, and
+the positions' fills and funding (the P&L / fee / funding breakdown) →
 TradeGenome (POST internal/sentinel/account/sync). Read-only on CoinDCX; TradeGenome keeps the ledger, the balance check
 and the month-by-month journey, and adds an entry only once however often it is sent.
 
@@ -36,8 +37,15 @@ def entries_since(since_ms: int | None, read) -> list[dict]:
     return sorted(out, key=lambda r: int(r.get("created_at") or 0))
 
 
-def body(wallet_rows: list[dict], entries: list[dict], read_at_ms: int) -> dict:
+def trade_entry(r: dict) -> dict:
+    return {"fill_id": str(r.get("fill_id")), "margin_currency_short_name": str(r.get("margin_currency_short_name") or "").upper(),
+            "pair": r.get("pair"), "stage": r.get("stage"), "amount": _num(r.get("amount")), "fee_amount": _num(r.get("fee_amount")),
+            **({"position_id": str(r["position_id"])} if r.get("position_id") else {}), "created_at": int(r.get("created_at"))}
+
+
+def body(wallet_rows: list[dict], entries: list[dict], read_at_ms: int, trades: list[dict] | None = None) -> dict:
     return {
+        "trade_entries": [trade_entry(t) for t in trades or [] if t.get("fill_id")],
         "broker": "coindcx",
         "read_at": read_at_ms,
         "wallets": [{"currency": str(w.get("currency_short_name") or "").upper(), "balance": _num(w.get("balance")),
@@ -52,33 +60,38 @@ def body(wallet_rows: list[dict], entries: list[dict], read_at_ms: int) -> dict:
     }
 
 
-def send(state: dict, now: float | None = None, read_wallets=None, read_entries=None, post=None, log=print) -> bool | None:
+def send(state: dict, now: float | None = None, read_wallets=None, read_entries=None, post=None, log=print,
+         read_trades=None) -> bool | None:
     """One send when SEND_EVERY_SECONDS have passed since the last attempt; None when not due. Never raises."""
     now = time.time() if now is None else now
     tried = state.get("capital_tried")
     if tried is not None and now - tried < SEND_EVERY_SECONDS:
         return None
     state["capital_tried"] = now
-    if read_wallets is None or read_entries is None or post is None:
+    if read_wallets is None or read_entries is None or post is None or read_trades is None:
         from bots.tradegenome_sentinel.account import client
         from bots.tradegenome_sentinel.viewer import journal
         read_wallets = read_wallets or client.wallets
         read_entries = read_entries or (lambda page, size: client.wallet_transactions(page, size))
+        read_trades = read_trades or (lambda page, size: client.position_transactions(page, size))
         post = post or (lambda b: journal.ticket("POST", "account/sync", b))
-    sent = state.get("capital_sent_ms")
+    sent, tsent = state.get("capital_sent_ms"), state.get("capital_trades_sent_ms")
     try:
         wallets = read_wallets()
         entries = entries_since(None if sent is None else int(sent) - OVERLAP_MS, read_entries)
+        trades = entries_since(None if tsent is None else int(tsent) - OVERLAP_MS, read_trades)
     except Exception as e:  # noqa: BLE001 — CoinDCX unreachable: try again next hour
         log("account ledger: CoinDCX not read:", f"{type(e).__name__}: {e}"[:200])
         return False
-    code, out = post(body(wallets, entries, int(now * 1000)))
+    code, out = post(body(wallets, entries, int(now * 1000), trades))
     if code != 200:
         log(f"account ledger: TradeGenome refused: HTTP {code} {out.get('message', '')}"[:300])
         return False
     if entries:
         state["capital_sent_ms"] = max(int(sent or 0), max(int(e["created_at"]) for e in entries))
+    if trades:
+        state["capital_trades_sent_ms"] = max(int(tsent or 0), max(int(t["created_at"]) for t in trades))
     acc = out.get("account") or {}
-    if acc.get("added"):
-        log(f"account ledger: {acc['added']} new wallet entries sent")
+    if acc.get("added") or acc.get("trade_entries_added"):
+        log(f"account ledger: {acc.get('added', 0)} new wallet entries, {acc.get('trade_entries_added', 0)} new fills / funding sent")
     return True

@@ -102,6 +102,15 @@ def wallet_transactions(page: int = 1, size: int = 100, **kw) -> list:
     return rows if isinstance(rows, list) else (rows or {}).get("data") or []
 
 
+def position_transactions(page: int = 1, size: int = 100, **kw) -> list:
+    """One page of every position's fills and funding payments, newest first, both wallets: stage, amount (realized
+    P&L, or the funding), fee_amount, margin_currency_short_name, pair, position_id, fill_id, created_at (ms). A POST;
+    checked live on the T40 19 Nov 2026 (Σ amount − fee_amount = the wallet's by_futures_order entries)."""
+    rows = call("/exchange/v1/derivatives/futures/positions/transactions",
+                {"stage": "all", "page": str(page), "size": str(size), "margin_currency_short_name": MARGIN}, **kw)
+    return rows if isinstance(rows, list) else (rows or {}).get("data") or []
+
+
 def orders(status: str = "open,partially_filled,untriggered", **kw) -> list:
     return pages("/exchange/v1/derivatives/futures/orders", {"status": status, "margin_currency_short_name": MARGIN}, **kw)
 

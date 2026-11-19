@@ -9,6 +9,8 @@ final readonly class AccountStatement
     /**
      * @param  list<StatementMonth>  $months  oldest first
      * @param  list<CapitalFlow>  $flows  oldest first
+     * @param  list<MarketSplit>  $markets  largest net loss / gain first
+     * @param  list<CurvePoint>  $curve  one point per day, oldest first
      */
     public function __construct(
         public int $accountId,
@@ -19,5 +21,9 @@ final readonly class AccountStatement
         public ?BalanceCheck $check,
         public array $months,
         public array $flows,
+        public bool $manual = false,
+        public ?TradingSplit $split = null,
+        public array $markets = [],
+        public array $curve = [],
     ) {}
 }

@@ -15,5 +15,6 @@ final readonly class StatementMonth
         public string $closing,
         public ?string $resultPct,      // result as % of (opening + brought in); null when that is not above zero
         public int $entries,            // trading entries in the month
+        public ?TradingSplit $split = null,
     ) {}
 }

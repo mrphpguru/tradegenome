@@ -8,10 +8,11 @@ final readonly class AccountSyncResult
         public int $accounts,
         public int $received,
         public int $added,
+        public int $tradeEntriesAdded = 0,
     ) {}
 
     public function toArray(): array
     {
-        return ['accounts' => $this->accounts, 'received' => $this->received, 'added' => $this->added];
+        return ['accounts' => $this->accounts, 'received' => $this->received, 'added' => $this->added, 'trade_entries_added' => $this->tradeEntriesAdded];
     }
 }

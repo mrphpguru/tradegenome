@@ -3,6 +3,7 @@
 namespace App\Domain\Account\Repositories\Eloquent;
 
 use App\Domain\Account\Models\AccountBalanceSnapshot;
+use App\Domain\Account\Models\AccountTradeEntry;
 use App\Domain\Account\Models\AccountTransaction;
 use App\Domain\Account\Models\TradingAccount;
 use App\Domain\Account\Repositories\Contracts\AccountRepository;
@@ -74,5 +75,44 @@ final class EloquentAccountRepository implements AccountRepository
     {
         return AccountBalanceSnapshot::query()->where('user_id', $userId)->where('trading_account_id', $accountId)
             ->orderByDesc('as_of_date')->first();
+    }
+
+    public function addTradeEntries(int $userId, array $rows): int
+    {
+        $added = 0;
+        $now = now();
+        foreach (array_chunk($rows, 500) as $chunk) {
+            $chunk = array_map(fn (array $r) => ['user_id' => $userId, 'created_at' => $now, 'updated_at' => $now] + $r, $chunk);
+            $added += AccountTradeEntry::query()->insertOrIgnore($chunk);
+        }
+
+        return $added;
+    }
+
+    public function tradeEntriesForAccount(int $userId, int $accountId): Collection
+    {
+        return AccountTradeEntry::query()->where('user_id', $userId)->where('trading_account_id', $accountId)
+            ->orderBy('occurred_at')->orderBy('id')->get();
+    }
+
+    public function createManualAccount(int $userId, string $name, string $currency): TradingAccount
+    {
+        return TradingAccount::query()->create(['user_id' => $userId, 'broker' => 'manual',
+            'product' => substr(\Illuminate\Support\Str::slug($name), 0, 32) ?: 'account', 'currency' => $currency, 'name' => $name]);
+    }
+
+    public function addTransaction(int $userId, int $accountId, array $row): AccountTransaction
+    {
+        return AccountTransaction::query()->create(['user_id' => $userId, 'trading_account_id' => $accountId] + $row);
+    }
+
+    public function findTransactionForUser(int $userId, int $id): ?AccountTransaction
+    {
+        return AccountTransaction::query()->where('user_id', $userId)->whereKey($id)->first();
+    }
+
+    public function deleteTransaction(AccountTransaction $transaction): void
+    {
+        $transaction->delete();
     }
 }
