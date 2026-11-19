@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a101c">
 <title>TradeGenome Sentinel</title>
-<link rel="icon" href="/sentinel-logo.svg">
+<link rel="icon" href="sentinel-logo.svg">
+<meta name="theme-color" content="#0b1220">
 <style>
   :root {
     --bg: #0a101c; --s1: #111a2c; --s2: #162238; --s3: #1c2a44; --line: #233149; --line2: #30415f;
@@ -193,7 +194,7 @@
 <body>
 <header class="top"><div class="wrap">
   <div class="brandrow">
-    <img src="/sentinel-logo.svg" alt="TradeGenome Sentinel">
+    <img src="sentinel-logo.svg" alt="TradeGenome Sentinel">
     <div class="brand"><small>Everything in one place. Read-only, never places an order.</small></div>
     <div class="clock"><span id="clock">--:--</span> <small>IST</small></div>
   </div>
@@ -250,8 +251,8 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const isLocal = ["127.0.0.1", "localhost"].includes(location.hostname);
 // One page for both machines: every link keeps the address this page was opened on, so it works on the PC and over Tailscale.
-const at = (port, path = "/") => `${location.protocol}//${location.hostname}:${port}${path}`;
-const rehost = (url) => { try { const u = new URL(url); return at(u.port, u.pathname + u.search + u.hash); } catch { return null; } };
+const at = (port, path = "/") => AppLinks.at(port, path);  // the app path inside the app, else that port (config/app_map.json)
+const rehost = (url) => AppLinks.rehost(url);
 const IST = { timeZone: "Asia/Kolkata" };
 const hm = (ms) => new Date(ms).toLocaleTimeString("en-GB", { ...IST, hour: "2-digit", minute: "2-digit" });
 const dayKey = (d) => d.toLocaleDateString("en-GB", IST);
@@ -434,7 +435,7 @@ async function tickPoll() {
 const SHOW = 6;
 function renderExperiments(rows) {
   $("ex").innerHTML = rows.map((e) => {
-    const base = `/x/${encodeURIComponent(e.id)}/`;
+    const base = `x/${encodeURIComponent(e.id)}/`;
     const pages = [...e.pages].sort((a, b) => (b.path.endsWith("forward.html") - a.path.endsWith("forward.html")) || (b.paper - a.paper));
     const pageLinks = pages.map((p, i) => `<a class="chip ${p.path.endsWith("forward.html") ? "paper" : ""}" ${i >= SHOW ? 'data-extra hidden' : ""} href="${base}${p.path}" data-search="${esc(p.title)}">${esc(p.title)}</a>`).join("");
     const docLinks = e.docs.map((p) => `<a class="chip doc" href="${base}${p.path}" data-search="${esc(p.title)}">${esc(p.title)}</a>`).join("");
@@ -448,7 +449,7 @@ function renderExperiments(rows) {
 }
 
 function renderDocs(rows) {
-  const row = (d) => `<a class="doc" href="/doc/${d.path.split("/").map(encodeURIComponent).join("/")}" data-search="${esc(d.title + " " + d.path + " " + (d.note || ""))}"><b>${esc(d.title)}</b><span>${esc(d.note || d.path)}</span></a>`;
+  const row = (d) => `<a class="doc" href="doc/${d.path.split("/").map(encodeURIComponent).join("/")}" data-search="${esc(d.title + " " + d.path + " " + (d.note || ""))}"><b>${esc(d.title)}</b><span>${esc(d.note || d.path)}</span></a>`;
   $("dk").innerHTML = rows.filter((d) => d.key).map(row).join("");
   const rest = rows.filter((d) => !d.key);
   $("da").innerHTML = rest.map(row).join("");
@@ -517,13 +518,15 @@ async function load() {
     catalogKey = key;
     renderTools(d); renderStrategies(d.strategies || []); renderExperiments(d.experiments || []); renderDocs(d.docs || []);
   }
-  if (d.phone) $("phoneurl").textContent = `https://${d.phone}:${location.port || 8760}/`;
+  if (d.app_url || d.phone) $("phoneurl").textContent = d.app_url || "";
   applySearch();
 }
 load();
 setInterval(() => { if (!document.hidden) load(); }, 15000);
 setInterval(tickPoll, TICK_MS);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+// the installable app (config/app_map.json): its helper never caches market data, it only says when there is no network
+if (AppLinks.inApp && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body>
 </html>

@@ -68,35 +68,11 @@ def telegram(text: str, buttons: dict | None = None) -> str:
         return f"error: {type(e).__name__}"
 
 
-_PHONE = {"host": None, "at": 0.0}
-
-
-def phone_host() -> str | None:
-    """This machine's tailnet name (tailscale serve proxies each viewer port there over https), cached an hour; None
-    when Tailscale is not running. SENTINEL_PHONE_HOST in the environment overrides it."""
-    import shutil
-    import subprocess
-    import time as _t
-    if os.environ.get("SENTINEL_PHONE_HOST"):
-        return os.environ["SENTINEL_PHONE_HOST"]
-    if _PHONE["host"] is None and _t.time() - _PHONE["at"] > 3600:
-        _PHONE["at"] = _t.time()
-        exe = shutil.which("tailscale")
-        if exe:
-            try:
-                out = subprocess.run([exe, "status", "--json"], capture_output=True, text=True, timeout=5).stdout
-                _PHONE["host"] = (json.loads(out).get("Self") or {}).get("DNSName", "").rstrip(".") or None
-            except (OSError, ValueError, subprocess.SubprocessError):
-                pass
-    return _PHONE["host"]
-
-
-def phone_url(url: str | None, host: str | None = None) -> str | None:
-    """A viewer link (http://127.0.0.1:<port>/...) as the phone opens it: https://<tailnet name>:<port>/... ."""
-    if not url or not url.startswith("http://127.0.0.1:"):
-        return None
-    host = host or phone_host()
-    return f"https://{host}:{url[len('http://127.0.0.1:'):]}" if host else None
+def phone_url(url: str | None, base: str | None = None) -> str | None:
+    """A viewer link as the phone opens it: inside the one app at its path (config/app_map.json), e.g.
+    https://<public host>/s/gold/?mode=live; None when there is no public address."""
+    from bots.tradegenome_sentinel import appmap
+    return appmap.from_local(url, base)
 
 
 def with_show(buttons: dict | None, url: str | None) -> dict | None:

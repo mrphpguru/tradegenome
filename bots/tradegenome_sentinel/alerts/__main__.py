@@ -18,6 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
+from bots.tradegenome_sentinel import appmap  # noqa: E402
 from bots.tradegenome_sentinel.alerts import ema5, emabuy, engine, ngfvg, notify, store, trend200  # noqa: E402
 from bots.tradegenome_sentinel.data.sessions import closed  # noqa: E402
 from bots.tradegenome_sentinel.decisions import core as decisions  # noqa: E402
@@ -45,7 +46,7 @@ def mark(m: store.Market, at_ms: int, tf: str | None = None, levels=(), names=()
     t = datetime.fromtimestamp(at_ms / 1000, UTC)
     pairs = [(str(x), n) for x, n in zip(levels, [*names, *[None] * len(levels)]) if x is not None]
     lv, nm = [x for x, _ in pairs], [n or "" for _, n in pairs]
-    url = (f"http://127.0.0.1:{m.port}/?mode=live&view=trading&show={t.isoformat().replace('+00:00', 'Z')}" + (f"&tf={tf}" if tf else "")
+    url = (appmap.local_url(m.port, "/") + f"?mode=live&view=trading&show={t.isoformat().replace('+00:00', 'Z')}" + (f"&tf={tf}" if tf else "")
            + (f"&levels={','.join(lv)}" if lv else "") + (f"&names={urllib.parse.quote(','.join(nm))}" if any(nm) else ""))
     return {"url": url, "at_ms": at_ms, "tf": tf, "levels": lv, "level_names": nm}
 
@@ -154,7 +155,7 @@ def pass_lots(m: store.Market, state: dict, s: dict, now: datetime, lv: dict | N
         seen.add(w["key"])
         state["lot_warnings"] = sorted(seen)  # before sending: a failure later never re-sends this one
         fire(m, "account", f"TradeGenome · {m.label} {'⚠ ' if w['level'] == 'danger' else ''}CoinDCX orders",
-             f"{m.label} · {w['text']}", f"http://127.0.0.1:{m.port}/?mode=live", root, settings=s, now=now, warning=w["key"])
+             f"{m.label} · {w['text']}", appmap.local_url(m.port, "/?mode=live"), root, settings=s, now=now, warning=w["key"])
     state["lot_warnings"] = sorted(seen & now_keys)
 
 
@@ -166,7 +167,7 @@ def key_levels(m: store.Market) -> list[dict]:
     """The live chart's untouched key levels, from this market's viewer (GET /api/alerts/levels)."""
     import json
     import urllib.request
-    with urllib.request.urlopen(f"http://127.0.0.1:{m.port}/api/alerts/levels", timeout=10) as r:
+    with urllib.request.urlopen(appmap.local_url(m.port, "/api/alerts/levels"), timeout=10) as r:
         return json.loads(r.read().decode("utf-8"))["levels"]
 
 
@@ -728,13 +729,13 @@ def main(argv: list[str]) -> int:
         m = store.MARKETS.get(argv[1] if len(argv) > 1 else "natgas", store.MARKETS["natgas"])
         s = {**store.load(m)["settings"], "snooze_until": None}  # the market's channels; a pause never hides a test
         fire(m, "test", f"TradeGenome · {m.label} test alert", f"{m.label} test alert · alerts reach you here",
-             f"http://127.0.0.1:{m.port}/?mode=live", store.ROOT, settings=s)
+             appmap.local_url(m.port, "/?mode=live"), store.ROOT, settings=s)
         return 0
     if cmd == "telegram-setup":
         return telegram_setup()
     if cmd == "notify" and len(argv) >= 4:
         m = store.MARKETS.get(argv[1], SYSTEM)
-        fire(m, "health", argv[2], argv[3], f"http://127.0.0.1:{m.port}/?mode=live", store.ROOT)
+        fire(m, "health", argv[2], argv[3], appmap.local_url(m.port, "/?mode=live"), store.ROOT)
         return 0
     print(__doc__)
     return 2

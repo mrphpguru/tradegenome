@@ -194,7 +194,8 @@ def summary(key: str, label: str, port: int, a: dict) -> dict:
 def _fetch(port: int, timeout: float = 8.0) -> dict:
     import urllib.request
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/coach", timeout=timeout) as r:
+        from bots.tradegenome_sentinel import appmap
+        with urllib.request.urlopen(appmap.local_url(port, "/api/coach"), timeout=timeout) as r:
             return json.loads(r.read().decode("utf-8"))
     except Exception as e:  # noqa: BLE001 - one viewer down never hides the others
         return {"error": type(e).__name__}

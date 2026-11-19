@@ -8,6 +8,9 @@
 set -euo pipefail
 MODE=${1:?usage: install.sh shadow|live|stop}
 HERE=$(cd "$(dirname "$0")" && pwd)
+REPO=$(cd "$HERE/../../../.." && pwd)
+# the one app's paths (config/app_map.json, owner 19 Nov 2026): https://<tailnet>/ journal, /s/ Sentinel, /s/<market>/
+app_paths() { (cd "$REPO" && bots/.venv/bin/python -m bots.tradegenome_sentinel.appmap "$1") | while read -r cmd; do $cmd >/dev/null 2>&1 || true; done; }
 # SBR and its forward trackers were removed (owner, 18 Nov 2026; doc 74)
 RECORD=(viewer-xau viewer-natgas viewer-xag viewer-cl viewer-btc viewer-eth home library news)
 LIVE=(alerts decisions account trail)
@@ -21,6 +24,7 @@ if [ "$MODE" = stop ]; then
   systemctl disable --now sentinel.target sentinel-feedwatch.service sentinel-archive.timer 2>/dev/null || true
   for j in "${RECORD[@]}" "${LIVE[@]}"; do systemctl disable --now "sentinel@$j.service" 2>/dev/null || true; done
   for p in "${PORTS[@]}"; do tailscale serve --https="$p" off 2>/dev/null || true; done
+  app_paths serve-off
   echo "standby: no Sentinel jobs run"; exit 0
 fi
 
@@ -39,9 +43,10 @@ for j in "${JOBS[@]}"; do systemctl start "sentinel@$j.service"; done
 if [ "$MODE" = live ]; then
   systemctl enable --now sentinel-archive.timer
   for p in "${PORTS[@]}"; do tailscale serve --bg --https="$p" "http://127.0.0.1:$p" >/dev/null; done
-  tailscale serve --bg --https=443 http://127.0.0.1:80 >/dev/null   # the TradeGenome app: https://t40.<tailnet>/
+  app_paths serve   # the TradeGenome app: the journal at the root, Sentinel under /s/ (config/app_map.json)
 else
   # shadow: no phone links, and above all no :8760 on the tailnet, which the live guard reads as "this machine is live"
   for p in "${PORTS[@]}"; do tailscale serve --https="$p" off 2>/dev/null || true; done
+  app_paths serve-off
 fi
 echo "mode $MODE: ${#JOBS[@]} jobs enabled"

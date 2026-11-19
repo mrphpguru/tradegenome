@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1220">
+<script src="applinks.js"></script>
 <title>Sentinel Replay Review</title>
 <style>
   :root {
@@ -650,7 +652,7 @@
 </head>
 <body>
 <header class="bar">
-  <img class="brand" src="/sentinel-logo.svg" alt="TradeGenome Sentinel" title="TradeGenome Sentinel · like a senior trader beside you">
+  <img class="brand" src="sentinel-logo.svg" alt="TradeGenome Sentinel" title="TradeGenome Sentinel · like a senior trader beside you">
   <span class="pill replay" title="Replay review is read-only: nothing here places orders">READ-ONLY</span>
   <span class="inst"><span class="lbl">CoinDCX · </span>XAU-USDT</span>
   <button type="button" class="m-only mktbtn" id="mktbtn" title="Markets: price and bias of every market, one tap to switch">GOLD ▾</button>
@@ -682,7 +684,7 @@
   <span class="feed" id="tickpill" role="button" hidden></span>
   <span class="feedinfo" id="feedinfo"></span>
   <span class="hdrbtns">
-    <a id="homelink" title="TradeGenome home: every market, strategy, experiment and doc" style="display:inline-flex;align-items:center;padding:5px 10px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--text);text-decoration:none;font-size:13px;font-weight:600;white-space:nowrap">&#8962;<span class="lbl">&nbsp;Home</span></a><script>document.getElementById("homelink").href = location.protocol + "//" + location.hostname + ":8760/";</script>
+    <a id="homelink" title="TradeGenome home: every market, strategy, experiment and doc" style="display:inline-flex;align-items:center;padding:5px 10px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--text);text-decoration:none;font-size:13px;font-weight:600;white-space:nowrap">&#8962;<span class="lbl">&nbsp;Home</span></a><script>document.getElementById("homelink").href = AppLinks.home();</script>
     <button type="button" class="hdrbtn pfbtn" id="hdr-pf" data-drawer="drawer-pf" title="All your open CoinDCX positions, every instrument: open P&amp;L in USD and ₹">◉ <span id="hdr-pf-txt"><span class="lbl">Positions</span></span></button>
     <button type="button" class="hdrbtn" id="hdr-journal" data-drawer="drawer-journal" title="Your trades: CoinDCX position, orders, fills and the journal">📒<span class="lbl"> Trades</span> <span class="badge" id="hdr-jn-badge"></span></button>
     <button type="button" class="hdrbtn" id="hdr-alerts" data-drawer="drawer-alerts" title="Alerts: fired list, price / zone alerts and alert settings">🔔<span class="lbl"> Alerts</span> <span class="badge" id="hdr-al-badge"></span></button>
@@ -938,26 +940,26 @@
   </section>
 </main>
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
-<script src="/replay.js"></script>
-<script src="/session-catalog.js"></script>
-<script src="/sessions.js"></script>
-<script src="/candidates.js"></script>
-<script src="/nearby.js"></script>
-<script src="/mtf.js"></script>
-<script src="/execsel.js"></script>
-<script src="/zones01.js"></script>
-<script src="/entryzones.js"></script>
-<script src="/chartnav.js"></script>
-<script src="/bias.js"></script>
-<script src="/liquidity.js"></script>
-<script src="/drawings.js"></script>
-<script src="/indicators.js"></script>
-<script src="/tradeview.js"></script>
-<script src="/journal.js"></script>
-<script src="/livetick.js"></script>
-<script src="/livedelta.js"></script>
-<script src="/coach.js"></script>
-<script src="/app.js"></script>
+<script src="replay.js"></script>
+<script src="session-catalog.js"></script>
+<script src="sessions.js"></script>
+<script src="candidates.js"></script>
+<script src="nearby.js"></script>
+<script src="mtf.js"></script>
+<script src="execsel.js"></script>
+<script src="zones01.js"></script>
+<script src="entryzones.js"></script>
+<script src="chartnav.js"></script>
+<script src="bias.js"></script>
+<script src="liquidity.js"></script>
+<script src="drawings.js"></script>
+<script src="indicators.js"></script>
+<script src="tradeview.js"></script>
+<script src="journal.js"></script>
+<script src="livetick.js"></script>
+<script src="livedelta.js"></script>
+<script src="coach.js"></script>
+<script src="app.js"></script>
 <script>
   document.addEventListener("click", (e) => { const i = document.getElementById("info"); if (i.open && !i.contains(e.target)) i.open = false; });
 </script>

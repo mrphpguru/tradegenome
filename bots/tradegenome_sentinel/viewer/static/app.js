@@ -503,7 +503,7 @@ function renderDeck() {
   const news = left != null && left > 0 && left <= 7200 ? `<span class="nw" title="${esc(n.name)}">📅 ${esc(n.name.length > 18 ? n.name.slice(0, 17) + "…" : n.name)} ${Sessions.dur(left)}</span>` : "";
   // Trading view in Live: the coach's verdict replaces the level rows (they live in its FOCUS beat now, doc 82 §7)
   const cd = coachOn() && S.coach && !S.coach.error ? COACH.compact(S.coach, DP) : "";
-  const ot = othersOn() ? COACH.others(S.coachOthers, hostBase()) : "";
+  const ot = othersOn() ? COACH.others(S.coachOthers, AppLinks.at) : "";
   el.innerHTML = pick || `${ot}${news ? `<div class="dk1">${news}</div>` : ""}${cd || `${row(up, "up")}${row(dn, "dn")}`}`;
 }
 
@@ -511,7 +511,6 @@ function renderDeck() {
 // shows as one line at the top of the deck and of the side panel, linked to that market's Trading view.
 S.coachOthers = null;
 function othersOn() { return COOK && S.mode === "live"; }
-function hostBase() { return `${location.protocol}//${location.hostname}`; }
 function loadOthers() {
   if (!othersOn() || document.hidden) return;
   fetch("/api/coach/others").then((r) => r.json()).then((d) => {
@@ -524,7 +523,7 @@ function renderOthers() {
   const el = $("coachothers");
   if (!el) return;
   el.hidden = !othersOn();
-  el.innerHTML = othersOn() ? COACH.others(S.coachOthers, hostBase(), true) : "";
+  el.innerHTML = othersOn() ? COACH.others(S.coachOthers, AppLinks.at, true) : "";
 }
 
 // ---- Decision coach (82_DECISION_COACH_C1_PLAN.md §7, coach.js): Trading view in Live only. /api/coach is computed once
@@ -816,7 +815,6 @@ function syncChip() {
 
 async function openMarkets() {
   sheet("mktsheet", true);
-  const host = `${location.protocol}//${location.hostname}`;
   let d;
   try { d = await (await fetch("/api/markets")).json(); } catch (e) { d = { markets: [], error: String(e) }; }
   const rows = (d.markets || []).map((m) => {
@@ -825,12 +823,12 @@ async function openMarkets() {
     const chg = m.chg == null ? "" : `<small class="${m.chg >= 0 ? "up" : "down"}">${m.chg >= 0 ? "+" : "−"}${Math.abs(m.chg).toFixed(m.dp)} (${m.chg >= 0 ? "+" : "−"}${Math.abs(m.chg_pct).toFixed(2)}%)</small>`;
     const ps = m.position;
     const pos = ps ? `<small class="mpos ${+ps.pnl_usdt >= 0 ? "up" : "down"}" title="your open CoinDCX position">● ${ps.side === "long" ? "LONG" : "SHORT"} ${esc(ps.qty)} · ${usd(ps.pnl_usdt)}</small>` : "";
-    return `<a class="msrow mkrow${m.key === CMD.key ? " cur" : ""}" href="${host}:${m.port}/"><span class="mkname"><b>${esc(m.label)}</b>${pos}</span>` +
+    return `<a class="msrow mkrow${m.key === CMD.key ? " cur" : ""}" href="${AppLinks.at(m.port, "/")}"><span class="mkname"><b>${esc(m.label)}</b>${pos}</span>` +
       `<span class="mkpx">${px} ${chg}</span><span class="mkb ${cls}" title="bias meter (1D ×3 · 4H ×3 · 1H ×2 · 30M · 15M)">${sc == null ? (m.error ? "off" : "—") : `${sc >= 25 ? "▲" : sc <= -25 ? "▼" : "↔"} ${sc > 0 ? "+" : ""}${sc}`}</span></a>`;
   }).join("");
   $("mktlist").innerHTML = '<div class="mkhead"><span>Market</span><span>Price · since today\'s open</span><span>Bias</span></div>' +
     (rows || `<small class="mute">markets not available${d.error ? ": " + esc(d.error) : ""}</small>`) +
-    `<a class="msrow" href="${host}:8760/"><span>⌂ Home</span><small>every market, strategy and doc</small></a>`;
+    `<a class="msrow" href="${AppLinks.home()}"><span>⌂ Home</span><small>every market, strategy and doc</small></a>`;
 }
 
 function openMenu() {
@@ -839,7 +837,7 @@ function openMenu() {
   $("menulist").innerHTML =
     `<button type="button" class="msrow" data-act="pf"><span>◉ Positions · all markets</span><small>${esc(pf || "—")}</small></button>` +
     `<button type="button" class="msrow" data-act="live"><span>${S.mode === "live" ? "⏪ Replay a day" : "● Back to Live"}</span><small>${S.mode === "live" ? "calendar" : ""}</small></button>` +
-    `<a class="msrow" href="${location.protocol}//${location.hostname}:8760/"><span>⌂ Home</span><small>every market, strategy and doc</small></a>` +
+    `<a class="msrow" href="${AppLinks.home()}"><span>⌂ Home</span><small>every market, strategy and doc</small></a>` +
     `<div class="msinfo"><b>Feed</b> · ${esc($("feed").textContent)}${$("tickpill").hidden ? "" : " · " + esc($("tickpill").textContent)}` +
     `${line ? "\n" + esc(line) : ""}${fi && fi !== "—" ? "\n" + esc(fi.slice(0, 600)) : ""}</div>`;
   sheet("menusheet", true);
@@ -2869,7 +2867,7 @@ const rr = (tp, sl) => (tp == null || sl == null || +sl >= 0 ? "" : ` <small cla
 
 // the server links a market's viewer as http://127.0.0.1:<port>; opened from another address (a phone over
 // `tailscale serve`, which keeps the port numbers) the link keeps this page's scheme and host
-const sameHost = (url) => { const u = new URL(url); u.protocol = location.protocol; u.hostname = location.hostname; return u.href; };
+const sameHost = (url) => AppLinks.rehost(url);  // the app path inside the app (config/app_map.json), else this host on that port
 function renderPortfolio() {
   const btn = $("hdr-pf"), txt = $("hdr-pf-txt"), el = $("pfout"), pf = S.pf;
   if (!btn) return;
@@ -3247,7 +3245,7 @@ function ema5Html(s, v, val, chk) {
   const rule = v.rule06 || {}, r06 = Object.keys(rule).every((k) => String(s[k]) === String(rule[k]));
   const r06Title = `sells only · gap ${rule.min_gap} · body ${rule.body_pct} % · cancel ${rule.cancel} · confirm ${rule.confirm} · stop setup high + ${rule.stop_buffer} · target 1 × risk`;
   const sel = (k, opts) => `<select id="al-e5-${k}">${opts.map(([v, l]) => `<option value="${v}"${s[k] === v ? " selected" : ""}>${l}</option>`).join("")}</select>`;
-  return `<div class="mtfgroup">EMA5 strategy signals <small class="mute">${r06 ? "rule 0.6" : "rule 0.5 · custom settings"} · ${esc((v.label || "gold").toLowerCase())} 3M · research: never an order · <a href="/strategies?id=ema5-snapback&market=${esc(v.market || "xau")}">tracking page</a></small></div>` +
+  return `<div class="mtfgroup">EMA5 strategy signals <small class="mute">${r06 ? "rule 0.6" : "rule 0.5 · custom settings"} · ${esc((v.label || "gold").toLowerCase())} 3M · research: never an order · <a href="strategies?id=ema5-snapback&market=${esc(v.market || "xau")}">tracking page</a></small></div>` +
     `<div class="alrow"><label><input type="checkbox" id="al-e5-on"${chk(s.on)}> on</label>` +
     `<label><input type="checkbox" id="al-e5-sells"${chk(s.sells)}> sells</label><label><input type="checkbox" id="al-e5-buys"${chk(s.buys)}> buys</label>` +
     `<label title="A message when the return candle closes, 3 minutes before the setup can be ready"><input type="checkbox" id="al-e5-heads_up"${chk(s.heads_up)}> heads-up</label></div>` +
@@ -3542,7 +3540,7 @@ function emaBuyHtml(s, v, val, chk) {
         : `<b class="${t.status === "win" ? "pos" : "neg"}">${t.status}</b> ${esc(t.net_pts)} pts`}`) +
     `${t.overlap ? ' <small class="mute">(overlap, not counted)</small>' : ""}</div>`;
   const rule = s.min_gap === "1" && s.body_pct === "45" && s.cancel === "0.25" && s.confirm === "0.35" && s.stop_buffer === "1" && s.atr_skip === "4" && s.trail;
-  return `<div class="mtfgroup">EMA buy 15M signals <small class="mute">${rule ? "rule 1.0" : "custom settings"} · gold 15M EMA34 · buys only · research: never an order · <a href="/strategies?id=ema-buy-15m">tracking page</a></small></div>` +
+  return `<div class="mtfgroup">EMA buy 15M signals <small class="mute">${rule ? "rule 1.0" : "custom settings"} · gold 15M EMA34 · buys only · research: never an order · <a href="strategies?id=ema-buy-15m">tracking page</a></small></div>` +
     `<div class="alrow"><label><input type="checkbox" id="al-eb-on"${chk(s.on)}> on</label>` +
     `<label title="A message when the return candle closes, 15 minutes before the setup can be ready"><input type="checkbox" id="al-eb-heads_up"${chk(s.heads_up)}> heads-up</label>` +
     `<label title="On: at 1R the stop moves to the entry and then trails under the last 3 candles' low. Off: exit at the 1R target"><input type="checkbox" id="al-eb-trail"${chk(s.trail)}> trail after 1R</label></div>` +

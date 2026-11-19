@@ -78,7 +78,14 @@ from bots.tradegenome_sentinel.live.source import fact_dict, regime_dict  # noqa
 from bots.tradegenome_sentinel.viewer import fixed_ema  # noqa: E402
 from bots.tradegenome_sentinel.live import build_watch  # noqa: E402
 
-HOST, PORT = "127.0.0.1", 8765
+from bots.tradegenome_sentinel import appmap as _appmap  # noqa: E402
+
+HOST, PORT = _appmap.load()["local_host"], 8765
+
+
+def appmap_local(port, rest: str) -> str:
+    from bots.tradegenome_sentinel import appmap
+    return appmap.local_url(port, rest)
 
 
 def strategies_live() -> dict:
@@ -596,6 +603,9 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if url.path == "/applinks.js":  # the app map for the pages (config/app_map.json, owner 19 Nov)
+            from bots.tradegenome_sentinel import appmap
+            return self._send(200, appmap.js().encode("utf-8"), "text/javascript; charset=utf-8")
         if url.path == "/strategies.js":
             return self._send(200, (STATIC / "strategies.js").read_bytes(), "text/javascript; charset=utf-8")
         if url.path in ("/api/strategies", "/api/strategies/detail"):
@@ -708,7 +718,7 @@ class Handler(BaseHTTPRequestHandler):
             by_pair = {m.pair: m for m in alerts_store.MARKETS.values()}
             for p in pf.get("positions") or []:  # a market with a viewer gets its name, decimals and link
                 m = by_pair.get(p["pair"])
-                p.update({"label": m.label, "dp": m.dp, "url": f"http://127.0.0.1:{m.port}/?mode=live"} if m else
+                p.update({"label": m.label, "dp": m.dp, "url": appmap_local(m.port, "/?mode=live")} if m else
                          {"label": p["market"], "dp": None, "url": None})
             return self._json(pf)
         if url.path == "/api/alerts/levels":

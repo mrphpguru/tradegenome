@@ -1,0 +1,22 @@
+{
+ "version": "app-map-1",
+ "about": "The one map of where every TradeGenome / Sentinel page lives (owner 19 Nov 2026: one installable app; no hard-coded hosts or ports anywhere, because TradeGenome will be hosted later). Each service runs on a local port; the app serves it at one public address under its path. Readers: bots/tradegenome_sentinel/appmap.py (servers, Telegram links, the serve setup) and the pages' /applinks.js (served from this file). To host elsewhere: set public_url (or the SENTINEL_PUBLIC_URL environment variable) and the ports here; no code changes.",
+ "app": {
+  "name": "TradeGenome",
+  "short_name": "TradeGenome",
+  "description": "Your trading DNA, decoded: markets, the decision coach, alerts and your journal in one app.",
+  "start": "sentinel",
+  "theme_color": "#0b1220",
+  "background_color": "#0b1220"
+ },
+ "public_url": null,
+ "public_url_about": "null = the environment variable SENTINEL_PUBLIC_URL, else this machine's Tailscale https name (detected).",
+ "local_host": "127.0.0.1",
+ "services": {
+  "journal": {"port": 80, "path": "/", "title": "TradeGenome journal (Laravel)"},
+  "sentinel": {"port": 8760, "path": "/s/", "title": "Sentinel home"}
+ },
+ "markets_path": "/s/{slug}/",
+ "markets_about": "Every Sentinel market viewer: its port comes from the alerts store (bots/tradegenome_sentinel/alerts/store.py MARKETS), its app path from this slug.",
+ "slugs": {"xau": "gold", "xag": "silver", "natgas": "natgas", "cl": "crude", "btc": "btc", "eth": "eth"}
+}

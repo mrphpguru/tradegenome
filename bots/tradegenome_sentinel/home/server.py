@@ -16,13 +16,14 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 from urllib.request import urlopen
 
+from bots.tradegenome_sentinel import appmap
 from bots.tradegenome_sentinel.alerts import store as alerts_store
 from bots.tradegenome_sentinel.decisions import core as decisions
 from bots.tradegenome_sentinel.home import catalog, mdview
 
 STATIC = Path(__file__).parent / "static"
 STORAGE = catalog.REPO / "storage" / "bot-sentinel"
-PORT = 8760
+PORT = appmap.port_of("sentinel")  # config/app_map.json
 LIBRARY_PORT = 8795
 NAMES = {"xau": "Gold", "natgas": "Natural gas", "xag": "Silver", "cl": "Crude oil", "btc": "Bitcoin", "eth": "Ether"}
 TYPES = {".html": "text/html; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
@@ -83,14 +84,14 @@ def candles(m) -> dict:
 
 
 def _get_json(port: int, path: str, timeout: float):
-    with urlopen(f"http://127.0.0.1:{port}{path}", timeout=timeout) as r:
+    with urlopen(appmap.local_url(port, path), timeout=timeout) as r:
         return json.load(r)
 
 
 def port_open(port: int) -> bool:
     with socket.socket() as s:
         s.settimeout(1)
-        return s.connect_ex(("127.0.0.1", port)) == 0
+        return s.connect_ex((appmap.load()["local_host"], port)) == 0
 
 
 def market_row(m) -> dict:
@@ -281,7 +282,7 @@ class State:
     def payload(self) -> dict:
         with self.lock:
             exps = sorted(self.exps.values(), key=lambda e: -e["updated"])
-            return {**self.live, "strategies": self.strategies, "docs": self.doc_rows, "phone": self.phone,
+            return {**self.live, "strategies": self.strategies, "docs": self.doc_rows, "phone": self.phone, "app_url": appmap.app_url(PORT),
                     "library_port": LIBRARY_PORT, "experiments": [{k: v for k, v in e.items() if k != "folder"} for e in exps]}
 
 
@@ -299,6 +300,28 @@ def md_page(path: Path) -> bytes:
     body = mdview.render(path.read_text(encoding="utf-8", errors="replace"))
     shell = (STATIC / "doc.html").read_text(encoding="utf-8")
     return shell.replace("{{title}}", catalog.md_title(path).replace("<", "&lt;")).replace("{{body}}", body).encode("utf-8")
+
+
+def with_app(page: bytes) -> bytes:
+    """Every home page carries the app map and AppLinks inline, first in <head> (one app, owner 19 Nov): it works at
+    its app path (/s/…) and on its own port, whatever folder it is in."""
+    js = b"<script>" + appmap.js().encode("utf-8") + b"</script>"
+    at = page.find(b"<head>")
+    return page[:at + 6] + js + page[at + 6:] if at >= 0 else js + page
+
+
+SW = b"""// TradeGenome app (config/app_map.json): never caches market data. Every request goes to the network; with no
+// network the page says so plainly instead of showing an old price as if it were live.
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener("fetch", (e) => {
+  if (e.request.mode !== "navigate") return;
+  e.respondWith(fetch(e.request).catch(() => new Response(
+    '<meta name="viewport" content="width=device-width"><body style="background:#0b1220;color:#e6edf7;font:16px system-ui;padding:24px">' +
+    '<h2>No connection</h2><p>TradeGenome needs the network (and Tailscale on this phone). Nothing shown here is live until it is back.</p>',
+    { headers: { "Content-Type": "text/html; charset=utf-8" } })));
+});
+"""
 
 
 def with_home_button(page: bytes) -> bytes:
@@ -363,12 +386,12 @@ class Handler(BaseHTTPRequestHandler):
         if p is None:
             return self.missing()
         if p.suffix == ".md":
-            return self.reply(200, with_home_button(md_page(p)), TYPES[".html"])
+            return self.reply(200, with_app(with_home_button(md_page(p))), TYPES[".html"])
         ctype = TYPES.get(p.suffix.lower())
         if not ctype:
             return self.missing()
         body = p.read_bytes()
-        self.reply(200, with_home_button(body) if p.suffix == ".html" else body, ctype)
+        self.reply(200, with_app(with_home_button(body)) if p.suffix == ".html" else body, ctype)
 
     def do_POST(self):
         path = urlparse(self.path).path
@@ -391,15 +414,23 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         try:
             if path in ("/", "/index.html"):
-                return self.reply(200, (STATIC / "index.html").read_bytes(), TYPES[".html"])
+                return self.reply(200, with_app((STATIC / "index.html").read_bytes()), TYPES[".html"])
+            if path == "/applinks.js":
+                return self.reply(200, appmap.js().encode("utf-8"), TYPES[".js"])
+            if path == "/manifest.webmanifest":  # the installable app (config/app_map.json)
+                return self.reply(200, json.dumps(appmap.manifest()).encode("utf-8"), "application/manifest+json")
+            if path in ("/app-icon-192.png", "/app-icon-512.png"):
+                return self.reply(200, (STATIC / path[1:]).read_bytes(), TYPES[".png"])
+            if path == "/sw.js":
+                return self.reply(200, SW, TYPES[".js"])
             if path == "/sentinel-logo.svg":
                 return self.reply(200, (STATIC.parents[1] / "viewer" / "static" / "sentinel-logo.svg").read_bytes(), TYPES[".svg"])
             if path == "/api/home":
                 return self.reply(200, json.dumps(STATE.payload(), default=str).encode("utf-8"), TYPES[".json"])
             if path == "/decisions":
-                return self.reply(200, with_home_button((STATIC / "decisions.html").read_bytes()), TYPES[".html"])
+                return self.reply(200, with_app(with_home_button((STATIC / "decisions.html").read_bytes())), TYPES[".html"])
             if path == "/rules":  # My trading rules, the decision coach (doc 82)
-                return self.reply(200, with_home_button((STATIC / "rules.html").read_bytes()), TYPES[".html"])
+                return self.reply(200, with_app(with_home_button((STATIC / "rules.html").read_bytes())), TYPES[".html"])
             if path == "/api/coach/rules":
                 return self.reply(200, json.dumps(coach_rules_view(), default=str).encode("utf-8"), TYPES[".json"])
             if path == "/api/decisions":
@@ -428,5 +459,5 @@ def main(argv=None):
         print("home first read:", repr(e), flush=True)
     threading.Thread(target=STATE.loop, daemon=True).start()
     TICKS.start()
-    print(f"TradeGenome home: http://127.0.0.1:{a.port}/", flush=True)
-    ThreadingHTTPServer(("127.0.0.1", a.port), Handler).serve_forever()
+    print(f"TradeGenome home: {appmap.local_url(a.port)}", flush=True)
+    ThreadingHTTPServer((appmap.load()["local_host"], a.port), Handler).serve_forever()

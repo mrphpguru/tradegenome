@@ -44,7 +44,7 @@ async function list() {
         `<div class="n">Real ${r.error ? `<span class="neg">${esc(r.error)}</span>` : r.trades != null ? `<b>${r.linked}</b> linked of ${r.trades} journal trades` : "—"}</div></a></td>`;
     }).join("");
     const home = (d.cards.find((x) => x.id === s.id && x.status === "live") || { market: { key: "xau" } }).market.key;
-    return `<tr><td><a href="/strategies?id=${encodeURIComponent(s.id)}&market=${home}"><b>${esc(s.name)}</b></a> <span class="pill">v${esc(s.version)}</span> <small class="mute">${esc(s.timeframe)}</small>` +
+    return `<tr><td><a href="strategies?id=${encodeURIComponent(s.id)}&market=${home}"><b>${esc(s.name)}</b></a> <span class="pill">v${esc(s.version)}</span> <small class="mute">${esc(s.timeframe)}</small>` +
       `<div class="tag" style="margin-top:6px">${esc(s.idea)}</div></td>${cells}</tr>`;
   }).join("");
   $app.innerHTML = `<div class="card"><h2>Strategies tracked in Sentinel</h2><table class="matrix">${head}${rows}</table>` +
@@ -66,7 +66,7 @@ async function detail(id, market) {
   const reg = await get("/api/strategies");
   const tabs = reg.markets.map((m) => {
     const st = (s.markets[m.key] || {}).status || "not tested";
-    return `<a class="${m.key === market ? "on" : st === "not tested" ? "off" : ""}" href="/strategies?id=${encodeURIComponent(id)}&market=${m.key}">${esc(m.label)} · ${esc(st)}</a>`;
+    return `<a class="${m.key === market ? "on" : st === "not tested" ? "off" : ""}" href="strategies?id=${encodeURIComponent(id)}&market=${m.key}">${esc(m.label)} · ${esc(st)}</a>`;
   }).join("");
   let html = `<div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><h2 style="margin:0;font-size:20px">${esc(s.name)}</h2>` +
     `<span class="pill">v${esc(s.version)}</span><span class="mute">${esc(s.timeframe)} · ${esc(d.market.label)}</span>${pill(d.market_status.status)}` +
@@ -109,7 +109,7 @@ function rulesCard(s, ms, mk) {
     `<p class="mute"><small>Spec: ${esc(s.spec)}<br>Research: ${esc(s.research)}` +
     // doc 81 §4: a live strategy's research sits under its library entry on main, opened through the home page
     (ms && ms.research ? `<br>${esc(mk.label)} research: ` + (ms.research_pages || [{ title: "Read me", path: "README.md" }]).map((x) =>
-      `<a href="${location.protocol}//${location.hostname}:8760/doc/TradeGenomeSentinel/${encodeURI(ms.research)}/${encodeURI(x.path)}" target="_blank" rel="noopener">${esc(x.title)} ↗</a>`).join(" · ") : "") +
+      `<a href="${AppLinks.home("/doc/")}TradeGenomeSentinel/${encodeURI(ms.research)}/${encodeURI(x.path)}" target="_blank" rel="noopener">${esc(x.title)} ↗</a>`).join(" · ") : "") +
     `</small></p></div>`;
 }
 
@@ -157,7 +157,7 @@ function monthCard(b, p) {
 
 function istSessionTable(ms, market) {
   const t = ms.sessions;
-  const site = `${location.protocol}//${location.hostname}:8760/doc/TradeGenomeSentinel/strategy_library/entries/ng-fvg-choch/research/natgas_choch_2026-11-04/results`;
+  const site = AppLinks.home("/doc/") + `TradeGenomeSentinel/strategy_library/entries/ng-fvg-choch/research/natgas_choch_2026-11-04/results`;
   const source = market === "cl" ? "crude" : "coindcx";
   const r = (v) => (v == null ? "—" : `<span class="${v > 0 ? "pos" : v < 0 ? "neg" : ""}">${v > 0 ? "+" : ""}${v.toFixed(1)}R</span>`);
   const link = (rule, session) => `${site}/backtest.html?source=${source}&rule=${rule}&session=${encodeURIComponent(session)}`;
@@ -286,7 +286,7 @@ function trendBacktestCard(list) {
 
 function backtestTradesCard(list, market) {
   const source = market === "cl" ? "crude" : "coindcx";
-  const base = `${location.protocol}//${location.hostname}:8760/doc/TradeGenomeSentinel/strategy_library/entries/ng-fvg-choch/research/natgas_choch_2026-11-04/results/backtest.html?source=${source}&rule=A&session=${encodeURIComponent("18:00-23:00")}`;
+  const base = AppLinks.home("/doc/") + `TradeGenomeSentinel/strategy_library/entries/ng-fvg-choch/research/natgas_choch_2026-11-04/results/backtest.html?source=${source}&rule=A&session=${encodeURIComponent("18:00-23:00")}`;
   const lots = parseFloat(UNITS.size);
   let total = 0;
   const running = list.map((x) => (total += +x.net_pts * lots));
