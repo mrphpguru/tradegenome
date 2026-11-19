@@ -3,8 +3,8 @@
 // comes from and every move, R levels, steps, the rule's checks, facts); this file only draws and explains it, and in
 // Replay only what had happened by the replay time. Display only: it never works anything out about the market.
 const Story = (() => {
-  const C = { line: "#f59e0b", touch: "#fbbf24", brk: "#f472b6", ema: "#a78bfa", entry: "#e2e8f0", sl: "#ef4444", r: "#22c55e",
-    now: "#38bdf8", exit: "#38bdf8", sel: "#facc15" };
+  const C = { line: "#fde047", touch: "#fde047", brk: "#f472b6", ema: "#a78bfa", entry: "#e2e8f0", sl: "#ef4444", r: "#22c55e",
+    now: "#38bdf8", exit: "#38bdf8", sel: "#60a5fa" };
   const LAYERS = [["setup", "Line & break"], ["ema", "EMA200"], ["trade", "Entry & SL"], ["r", "1R 2R 3R"], ["steps", "Steps"]];
   let st = null;  // { id, story, back, layers, sel, timer }
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -132,8 +132,15 @@ const Story = (() => {
     ctx.font = "600 11px Geist, Inter, Segoe UI, sans-serif"; ctx.textBaseline = "middle";
     const light = typeof TH !== "undefined" && TH.light && TH.light();
     // a label in a chip; `left` = it ends at x (sits left of the point), so it never covers the candles after it
+    const placed = [];  // labels already drawn: a new one moves up / down until it overlaps none
     const label = (text, x, y, color, above = true, left = false) => {
-      const w = ctx.measureText(text).width + 10, yy = above ? y - 13 : y + 13, xx = left ? x - w - 4 : x;
+      const w = ctx.measureText(text).width + 10, xx = left ? x - w - 4 : x;
+      let yy = above ? y - 13 : y + 13;
+      for (const dy of [0, 18, -18, 36, -36, 54, -54, 72]) {
+        const t = yy + dy;
+        if (!placed.some((r) => xx < r.x + r.w && xx + w > r.x && t - 8 < r.y + 16 && t + 8 > r.y)) { yy = t; break; }
+      }
+      placed.push({ x: xx, y: yy - 8, w, h: 16 });
       ctx.fillStyle = light ? "rgba(255,255,255,0.9)" : "rgba(11,14,20,0.82)"; ctx.fillRect(xx, yy - 8, w, 16);
       ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.strokeRect(xx + 0.5, yy - 7.5, w - 1, 15);
       ctx.fillStyle = color; ctx.fillText(text, xx + 5, yy);
@@ -145,8 +152,8 @@ const Story = (() => {
         pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
         const [lx, ly] = pts[pts.length - 1];
         const v = s.series[0].points.filter(([ms]) => seen(ms)).slice(-1)[0][1];
-        if (ly < 8) label(`EMA200 ${v.toFixed(2)} ↑ above the chart`, 8, 14, C.ema, false);  // far from price: say where it is
-        else if (ly > paneH - 8) label(`EMA200 ${v.toFixed(2)} ↓ below the chart`, 8, paneH - 30, C.ema, false);
+        if (ly < 8) label(`EMA200 ${v.toFixed(2)} ↑ above the chart`, paneW - 8, 14, C.ema, false, true);  // far from price: say where it is
+        else if (ly > paneH - 8) label(`EMA200 ${v.toFixed(2)} ↓ below the chart`, paneW - 8, paneH - 30, C.ema, false, true);
         else label("EMA200", Math.min(lx + 4, paneW - 70), ly, C.ema, false);
       }
     }
@@ -243,7 +250,7 @@ const Story = (() => {
     const sel = st.sel != null ? s.steps[st.sel] : null;  // the step picked in the list: a band on its candle
     if (sel) {
       const x = xs(sel.at || sel.ms);
-      if (x !== null) { ctx.fillStyle = "rgba(250,204,21,0.14)"; ctx.fillRect(x - 6, 0, 12, ctx.canvas.height); }
+      if (x !== null) { ctx.fillStyle = "rgba(96,165,250,0.16)"; ctx.fillRect(x - 6, 0, 12, ctx.canvas.height); }
     }
     ctx.restore();
   }
