@@ -577,7 +577,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/home":
                 return self.reply(200, json.dumps(STATE.payload(), default=str).encode("utf-8"), TYPES[".json"])
             if path == "/decisions":
-                return self.reply(200, with_app(with_home_button((STATIC / "decisions.html").read_bytes())), TYPES[".html"])
+                return self.reply(200, with_app(with_dates((STATIC / "decisions.html").read_bytes())), TYPES[".html"])
             if path == "/rules":  # My trading rules, the decision coach (doc 82)
                 return self.reply(200, with_app(with_dates((STATIC / "rules.html").read_bytes())), TYPES[".html"])
             if path == "/api/coach/rules":

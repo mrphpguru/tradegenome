@@ -3,38 +3,42 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Your decisions · TradeGenome Sentinel</title>
-<link rel="icon" href="/sentinel-logo.svg">
+<meta name="theme-color" content="#0c0f15">
+<title>Your decisions · TradeGenome</title>
+<script>try { document.documentElement.dataset.theme = localStorage.getItem("tg.theme") || "dark"; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
+<link rel="icon" href="app-icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="tg.css">
 <style>
-  :root { --bg: #0a101c; --s1: #111a2c; --s2: #162238; --line: #233149; --ink: #eef3fa; --ink2: #b4c1d4; --ink3: #8496ae; --accent2: #93b4ff; --good: #2fce74; --warn: #f5b301; --bad: #f4615f; }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 Inter, "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
-  main { max-width: 1100px; margin: 0 auto; padding: 22px 16px 80px; }
-  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -.01em; }
-  h2 { font-size: 16px; margin: 30px 0 4px; }
-  p { margin: 0 0 10px; color: var(--ink2); }
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 16px 0; }
-  .card { background: var(--s1); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
-  .card span { display: block; color: var(--ink3); font-size: 12px; }
-  .card b { display: block; font-size: 22px; margin: 2px 0; }
-  .card small { color: var(--ink2); }
-  .note { background: var(--s1); border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: 8px; padding: 9px 12px; color: var(--ink2); margin: 10px 0; }
-  .tw { overflow-x: auto; background: var(--s1); border: 1px solid var(--line); border-radius: 12px; }
-  table { border-collapse: collapse; width: 100%; min-width: 640px; }
-  th, td { padding: 8px 12px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
-  th { color: var(--ink3); font-size: 12px; font-weight: 600; }
-  th:first-child, td:first-child { text-align: left; }
-  td.l, th.l { text-align: left; white-space: normal; min-width: 210px; }
-  tr:last-child td { border-bottom: 0; }
-  a { color: var(--accent2); }
-  .up { color: var(--good); } .dn { color: var(--bad); } .mute { color: var(--ink3); }
-  .tabs { display: flex; gap: 6px; margin: 10px 0; }
-  .tabs button { background: var(--s2); color: var(--ink2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font: inherit; cursor: pointer; }
-  .tabs button[aria-pressed="true"] { color: var(--ink); border-color: var(--accent2); }
+  /* Your decisions (doc 60) in the app design (doc 83). */
+  :root { --line: var(--rule); --ink2: var(--ink-2); --ink3: var(--ink-3); --accent2: var(--accent); --good: var(--go); --warn: var(--hold); --bad: var(--stop); }
+  h1 { font-family: var(--voice); font-weight: 400; font-size: 40px; margin: 0; letter-spacing: -.01em; }
+  h2 { font-size: 11.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); margin: 34px 0 6px; display: flex; gap: 10px; align-items: center; }
+  h2::after { content: ""; flex: 1; height: 1px; background: var(--rule); }
+  p { margin: 6px 0 10px; color: var(--ink-2); max-width: 72ch; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin: 22px 0 6px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+  .card { padding: 14px 16px 14px 0; } .card + .card { border-left: 1px solid var(--rule); padding-left: 16px; }
+  .card span { display: block; color: var(--ink-3); font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+  .card b { display: block; font: 600 24px var(--num); margin: 4px 0 2px; letter-spacing: -.02em; } .card small { color: var(--ink-2); }
+  .note { color: var(--ink-2); border-left: 2px solid var(--hold); padding: 4px 0 4px 14px; margin: 14px 0; max-width: 72ch; }
+  .note:empty { display: none; }
+  .tw { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; min-width: 640px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; }
+  td { font-family: var(--num); font-size: 13px; } td.l { font-family: var(--ui); font-size: 14px; }
+  th { color: var(--ink-3); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+  th:first-child, td:first-child { text-align: left; } td.l, th.l { text-align: left; white-space: normal; min-width: 210px; }
+  tr:last-child td { border-bottom: 0; } td a { color: var(--accent); }
+  .up { color: var(--go); } .dn { color: var(--stop); } .mute { color: var(--ink-3); }
+  .tabs { display: flex; gap: 18px; margin: 12px 0; }
+  .tabs button { background: none; border: 0; border-bottom: 1.5px solid transparent; padding: 0 0 4px; color: var(--ink-3); font-weight: 500; cursor: pointer; }
+  .tabs button[aria-pressed="true"] { color: var(--ink); border-color: var(--ink); }
+  @media (max-width: 760px) { h1 { font-size: 32px; } .card + .card { border-left: 0; padding-left: 0; } .card { border-top: 1px solid var(--rule); } }
 </style>
 </head>
 <body>
-<main>
+<template id="page">
   <h1>Your decisions</h1>
   <p>What you did with each setup, against what the rule's paper trade did. Press Left or Took it on Telegram, or reply with your reason.</p>
   <div class="cards" id="cards"></div>
@@ -46,7 +50,9 @@
   <h2>Every trade</h2>
   <p>R and USD are the rule's paper result after fees and slippage, not your real fill. Tap a date to see it on the chart.</p>
   <div class="tw"><table><thead><tr><th>Setup (IST)</th><th class="l">Trade</th><th class="l">You</th><th class="l">Your notes</th><th>Result</th><th>R</th><th>USD</th></tr></thead><tbody id="trades"></tbody></table></div>
-</main>
+</template>
+<script src="tgshell.js"></script>
+<script>TG.shell({ active: "alerts", title: "Your decisions" }).innerHTML = document.getElementById("page").innerHTML;</script>
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

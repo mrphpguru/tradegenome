@@ -349,6 +349,7 @@
 
         @vite(['resources/css/app.css', 'resources/js/app.js'])
         @livewireStyles
+        @include('components.tg.head')
     </head>
     <body
         class="h-full font-sans antialiased text-slate-900 bg-slate-50"
@@ -525,6 +526,7 @@
                         </div>
 
                         <div class="ml-auto flex items-center gap-2">
+                            @include('components.tg.header-links')
                             {{-- Env pill --}}
                             <span class="hidden items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 sm:inline-flex">
                                 <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>

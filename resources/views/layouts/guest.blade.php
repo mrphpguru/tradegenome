@@ -14,6 +14,7 @@
         <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700&display=swap" rel="stylesheet" />
 
         @vite(['resources/css/app.css', 'resources/js/app.js'])
+        @include('components.tg.head')
     </head>
     <body class="h-full font-sans text-slate-900 antialiased bg-slate-50">
         <div class="grid min-h-screen lg:grid-cols-2">

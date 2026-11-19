@@ -17,6 +17,7 @@
 
         <!-- Scripts -->
         @vite(['resources/css/app.css', 'resources/js/app.js'])
+        @include('components.tg.head')
     </head>
     <body class="font-sans antialiased bg-gray-50">
         <div class="min-h-screen flex flex-col">
@@ -53,6 +54,13 @@
                                       if (location.protocol === 'http:') a.href = `http://${location.hostname}:${a.dataset.port}/`; })();
                                 </script>
                             @endif
+                            <button type="button" class="tg-theme-btn" id="tg-theme" aria-label="Switch dark or light"></button>
+                            <script>
+                                (() => { const b = document.getElementById('tg-theme'), r = document.documentElement;
+                                  const show = () => { b.textContent = r.dataset.theme === 'light' ? '☾' : '☀'; };
+                                  b.onclick = () => { r.dataset.theme = r.dataset.theme === 'light' ? 'dark' : 'light';
+                                    try { localStorage.setItem('tg.theme', r.dataset.theme); } catch (e) {} show(); }; show(); })();
+                            </script>
                             <!-- Notifications (Future) -->
                             <!-- <button class="p-2 text-gray-600 hover:bg-gray-100 rounded-lg">
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
