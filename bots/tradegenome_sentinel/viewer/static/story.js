@@ -56,9 +56,10 @@ const Story = (() => {
     const f = st.story.frame, sec = TFS.find(([n]) => n === S.tf)[1];
     // by candle count from the frame's start, the whole trade's width: in Replay the candles then appear left to right
     // at their normal size instead of a few giant ones
-    const i0 = (S.drawn || []).findIndex((d) => d.t >= f.from_ms / 1000);
+    const drawn = S.drawn || [], found = drawn.findIndex((d) => d.t >= f.from_ms / 1000);
+    const i0 = found >= 0 ? found : drawn.length;  // Replay at the start: the frame's first candle is the next one to come
     const n = Math.ceil((f.to_ms - f.from_ms) / 1000 / sec);
-    if (i0 >= 0) { try { chart.timeScale().setVisibleLogicalRange({ from: i0 - 2, to: i0 + Math.max(n, 30) + 6 }); return; } catch { /* below */ } }
+    if (drawn.length) { try { chart.timeScale().setVisibleLogicalRange({ from: i0 - 10, to: i0 + Math.max(n, 30) + 6 }); return; } catch { /* below */ } }
     try { chart.timeScale().setVisibleRange({ from: f.from_ms / 1000 + IST, to: Math.min(f.to_ms / 1000, S.asOf) + 6 * sec + IST }); } catch { /* outside the loaded data */ }
   }
 
