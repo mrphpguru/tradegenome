@@ -1,7 +1,7 @@
 <div class="flex min-h-screen flex-col bg-slate-950" x-data="priceTerminal({ series: @js($series), volume: @js($volume) })">
     {{-- Top bar --}}
     <header class="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-slate-900 px-5 py-2.5">
-        <div class="flex min-w-0 flex-1 items-center gap-5">
+        <div class="flex min-w-0 max-w-full items-center gap-5">
             <a href="{{ route('dashboard') }}" class="text-xs text-slate-400 hover:text-slate-200">← Admin</a>
             <span class="text-sm font-bold tracking-[0.25em] text-white">PRICE&nbsp;TERMINAL</span>
             <a href="{{ route('oi-terminal') }}" class="rounded-md bg-slate-800/70 px-3 py-1 text-xs font-medium text-slate-300 hover:bg-slate-700 hover:text-white">OI Terminal →</a>

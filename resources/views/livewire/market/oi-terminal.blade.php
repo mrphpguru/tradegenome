@@ -1,7 +1,7 @@
 <div wire:poll.30s class="min-h-full">
     {{-- Top bar --}}
     <header class="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-slate-700 bg-slate-900 px-5 py-2.5">
-        <div class="flex min-w-0 flex-1 items-center gap-5">
+        <div class="flex min-w-0 max-w-full items-center gap-5">
             <a href="{{ route('dashboard') }}" class="text-xs text-slate-400 hover:text-slate-200">← Admin</a>
             <span class="text-sm font-bold tracking-[0.25em] text-white">OI&nbsp;TERMINAL</span>
             <div class="flex min-w-0 items-center gap-1 overflow-x-auto rounded-lg bg-slate-800/70 p-1">{{-- swipes inside the bar, never widens the page (F49) --}}

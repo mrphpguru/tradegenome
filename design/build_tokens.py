@@ -104,6 +104,7 @@ def journal_block(t):
         # the page takes the token background, unless the body itself is a dark panel (the market terminals, F49)
         "body:not(" + ", ".join(DARK_PANELS) + ") { background-color: var(--tg-bg); color: var(--tg-ink); }",
         ".bg-white { background-color: var(--tg-s1); }",
+        ":is(" + ", ".join(DARK_PANELS) + ") .bg-white { background-color: var(--tg-ink); }  /* a white chip in a dark panel stays light */",
         *[f".bg-white\\/{a} {{ background-color: color-mix(in oklab, var(--tg-s1) {a}%, transparent); }}" for a in (50, 60, 70, 80, 85, 90, 95)],
         "input, select, textarea { background-color: var(--tg-s1); color: var(--tg-ink); border-color: var(--tg-rule-2); }",
         # text on the accent fills (DS5 row 7, owner 20 Nov): dark on the light accent in the dark theme, white in the light
