@@ -87,17 +87,20 @@ def journal_block(t):
                900: "var(--tg-ink)", 950: "var(--tg-ink)"}
     ramp = {50: (8, "bg"), 100: (14, "bg"), 200: (24, "bg"), 300: (40, "bg"), 400: (70, "bg"), 500: None, 600: None,
             700: (82, "ink"), 800: (65, "ink"), 900: (50, "ink"), 950: (35, "ink")}
-    lines = ["  --font-sans: var(--tg-ui);", "  --font-mono: var(--tg-num);"]
-    for f in NEUTRALS:
-        lines += [f"  --color-{f}-{n}: {neutral[n]};" for n in STEPS]
-    for f, tok in HUES.items():
-        lines += [f"  --color-{f}-{n}: {'var(--tg-' + tok + ')' if ramp[n] is None else _mix(tok, ramp[n][0], ramp[n][1])};" for n in STEPS]
-    light = t["color"]["light"]
-    panel_tokens = "\n".join(f"  --tg-{k}: {v};" for k, v in light.items())
+    def scale(flip):  # flip: a dark panel, drawn with the light scale on a dark ground, reads step n as step 1000 - n
+        out = []
+        for f in NEUTRALS:
+            out += [f"  --color-{f}-{n}: {neutral[1000 - n if flip else n]};" for n in STEPS]
+        for f, tok in HUES.items():
+            out += [f"  --color-{f}-{n}: {(lambda m: 'var(--tg-' + tok + ')' if ramp[m] is None else _mix(tok, ramp[m][0], ramp[m][1]))(1000 - n if flip else n)};" for n in STEPS]
+        return out
+    lines = ["  --font-sans: var(--tg-ui);", "  --font-mono: var(--tg-num);"] + scale(False)
+    dark = t["color"]["dark"]
+    panel_tokens = "\n".join([f"  --tg-{k}: {v};" for k, v in dark.items()] + scale(True))
     return "\n".join([
         START,
-        ":root, " + ", ".join(DARK_PANELS) + " {", *lines, "}",
-        ", ".join(DARK_PANELS) + " {  /* dark panels: drawn with the light theme's scale */", panel_tokens, "}",
+        ":root {", *lines, "}",
+        ", ".join(DARK_PANELS) + " {  /* dark panels: the dark tokens, the scale read the other way round (50 <-> 950) */", panel_tokens, "}",
         # the page takes the token background, unless the body itself is a dark panel (the market terminals, F49)
         "body:not(" + ", ".join(DARK_PANELS) + ") { background-color: var(--tg-bg); color: var(--tg-ink); }",
         ".bg-white { background-color: var(--tg-s1); }",
@@ -108,9 +111,6 @@ def journal_block(t):
         "::placeholder { color: var(--tg-ink-3); }",
         # shade 200 / 300 is a border in the token scale; as text (a separator, a ×, a —) it reads as muted text (item 6)
         ", ".join(f".text-{f}-{n}" for f in NEUTRALS for n in (200, 300)) + " { color: var(--tg-ink-3); }",
-        # … except inside a dark panel, where 200 / 300 text is the light text it was drawn as
-        ":is(" + ", ".join(DARK_PANELS) + ") :is(" + ", ".join(f".text-{f}-200" for f in NEUTRALS) + ") { color: var(--tg-rule); }",
-        ":is(" + ", ".join(DARK_PANELS) + ") :is(" + ", ".join(f".text-{f}-300" for f in NEUTRALS) + ") { color: var(--tg-rule-2); }",
         "html[data-theme=\"dark\"] .shadow-sm, html[data-theme=\"dark\"] .shadow, html[data-theme=\"dark\"] .shadow-md { box-shadow: var(--tg-shadow-1); }",
         END,
     ])
