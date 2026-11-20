@@ -21,7 +21,8 @@ function pageChecks(o) {
   const texts = [...document.querySelectorAll("body *")].filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && shown(el));
   for (const el of texts) {
     const s = getComputedStyle(el), r = el.getBoundingClientRect();
-    if (el.scrollWidth > el.clientWidth + 1 && ["hidden", "clip"].includes(s.overflowX) && s.textOverflow !== "ellipsis") out.push({ kind: "clipped-text", what: key(el) });
+    const clamped = s.webkitLineClamp && s.webkitLineClamp !== "none";  // "…" after N lines: cut on purpose
+    if (el.scrollWidth > el.clientWidth + 1 && ["hidden", "clip"].includes(s.overflowX) && s.textOverflow !== "ellipsis" && !clamped) out.push({ kind: "clipped-text", what: key(el) });
     if (r.right > W + 1 && !layer(el) && !inScroller(el)) out.push({ kind: "off-screen", what: key(el) });
   }
   const boxes = texts.filter((el) => !el.closest("[data-tip],.toast,.tg-tip,svg,canvas")).map((el) => {

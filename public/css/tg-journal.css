@@ -349,6 +349,7 @@ body { background-color: var(--tg-bg); color: var(--tg-ink); }
 input, select, textarea { background-color: var(--tg-s1); color: var(--tg-ink); border-color: var(--tg-rule-2); }
 .text-white:is([class*="bg-primary-5"], [class*="bg-primary-6"], [class*="bg-primary-7"], [class*="bg-indigo-6"], [class*="bg-blue-6"]) { color: var(--tg-on-accent); }
 ::placeholder { color: var(--tg-ink-3); }
+.text-slate-200, .text-slate-300, .text-gray-200, .text-gray-300, .text-zinc-200, .text-zinc-300, .text-neutral-200, .text-neutral-300, .text-stone-200, .text-stone-300, .text-taupe-200, .text-taupe-300, .text-mauve-200, .text-mauve-300, .text-olive-200, .text-olive-300, .text-mist-200, .text-mist-300 { color: var(--tg-ink-3); }
 html[data-theme="dark"] .shadow-sm, html[data-theme="dark"] .shadow, html[data-theme="dark"] .shadow-md { box-shadow: var(--tg-shadow-1); }
 /* @tokens:end */
 .font-mono, .tabular-nums { font-family: var(--font-mono); }

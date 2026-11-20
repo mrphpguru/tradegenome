@@ -105,6 +105,8 @@ def journal_block(t):
         # text on the accent fills (DS5 row 7, owner 20 Nov): dark on the light accent in the dark theme, white in the light
         ".text-white:is([class*=\"bg-primary-5\"], [class*=\"bg-primary-6\"], [class*=\"bg-primary-7\"], [class*=\"bg-indigo-6\"], [class*=\"bg-blue-6\"]) { color: var(--tg-on-accent); }",
         "::placeholder { color: var(--tg-ink-3); }",
+        # shade 200 / 300 is a border in the token scale; as text (a separator, a ×, a —) it reads as muted text (item 6)
+        ", ".join(f".text-{f}-{n}" for f in NEUTRALS for n in (200, 300)) + " { color: var(--tg-ink-3); }",
         "html[data-theme=\"dark\"] .shadow-sm, html[data-theme=\"dark\"] .shadow, html[data-theme=\"dark\"] .shadow-md { box-shadow: var(--tg-shadow-1); }",
         END,
     ])
