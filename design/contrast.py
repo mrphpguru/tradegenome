@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parent / "tokens.json"
-TEXT = ["ink", "ink-2", "ink-3", "accent", "go", "stop", "hold"]
+TEXT = ["ink", "ink-2", "ink-3", "accent", "go", "stop", "hold", "chart-teal", "chart-orange", "chart-sky", "chart-yellow", "chart-pink", "chart-purple", "chart-violet"]  # the chart hues are text too (level arrows, sessions)
 MARKS = ["up", "dn"]
 SURFACES = ["bg", "s1", "s2"]
 

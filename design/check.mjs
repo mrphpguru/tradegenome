@@ -37,7 +37,17 @@ function pageChecks(o) {
     const hit = a.rs.some((p) => b.rs.some((q) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > 3 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 3));
     if (hit) { const k = key(a.el) + " × " + key(b.el); if (!seen.has(k)) { seen.add(k); out.push({ kind: "overlap", what: k }); } }
   }
-  const rgb = (c) => { const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return null; const v = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return { r: v[0], g: v[1], b: v[2], a: v.length > 3 ? v[3] : 1 }; };
+  // any colour the browser computes (rgb, oklab, oklch, color-mix …) → its sRGB pixel, through a 1 × 1 canvas
+  const cv = document.createElement("canvas"); cv.width = cv.height = 1; const cx = cv.getContext("2d", { willReadFrequently: true }), seen2 = new Map();
+  const rgb = (c) => {
+    if (!c) return null;
+    if (seen2.has(c)) return seen2.get(c);
+    const m = c.match(/^rgba?\(([^)]+)\)$/);
+    let out;
+    if (m) { const v = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); out = { r: v[0], g: v[1], b: v[2], a: v.length > 3 ? v[3] : 1 }; }
+    else { cx.clearRect(0, 0, 1, 1); cx.fillStyle = "#000"; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; out = { r: d[0], g: d[1], b: d[2], a: d[3] / 255 }; }
+    seen2.set(c, out); return out;
+  };
   const lum = ({ r, g, b }) => [r, g, b].map((x) => x / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((t, x, i) => t + x * [0.2126, 0.7152, 0.0722][i], 0);
   const bgOf = (el) => { for (let e = el; e; e = e.parentElement) { const s = getComputedStyle(e); if (s.backgroundImage !== "none") return null; const c = rgb(s.backgroundColor); if (c && c.a > 0.9) return c; } return rgb(getComputedStyle(document.body).backgroundColor); };
   for (const el of texts) {

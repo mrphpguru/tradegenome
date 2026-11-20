@@ -57,13 +57,13 @@ html[data-theme="light"] {
   --tg-up: #199045;
   --tg-dn: #ef4444;
   --tg-scrim: rgba(0,0,0,.17);
-  --tg-chart-teal: #0f8f80;
-  --tg-chart-orange: #c2620f;
+  --tg-chart-teal: #0c7569;
+  --tg-chart-orange: #a3520d;
   --tg-chart-purple: #7c4fd6;
-  --tg-chart-sky: #078bc5;
+  --tg-chart-sky: #066f9e;
   --tg-chart-pink: #b0246e;
   --tg-chart-violet: #5b3fc4;
-  --tg-chart-yellow: #a16207;
+  --tg-chart-yellow: #945a06;
   --tg-grid: #efeee9;
   --tg-on-accent: #ffffff;
 }
