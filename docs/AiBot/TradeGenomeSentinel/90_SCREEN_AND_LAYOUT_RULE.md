@@ -24,6 +24,7 @@ rule removes: **we design for space, never for a device.**
 | R11 | **The "Wall" is a saved layout, not a design**: 4 panes, text Extra large, tools hidden. |
 | R12 | **Side panel and drawing tools push the panes, never cover them**, and close themselves when they would push a pane under 480 px. |
 | R13 | **The gate for every new screen or change:** screenshots at 400 px, 1366 px, 2560 px and 3840 px at 200% must all pass (no page scroll, no overlap, no clipped text) before it ships. A test does this. |
+| R14 | **One stylesheet for the whole app.** Colours, type sizes (rem), spacing, the text-size setting, the pane looks and every shared piece (chips, buttons, panels) live in one file, `tg.css`. The chart page, the Strategies page, the home pages and the TradeGenome login pages all use it. A page may add only its own layout, never its own colours or sizes. |
 
 ## 2 · What this changes underneath
 
@@ -40,6 +41,7 @@ can only ever show one market. Under this rule:
 
 | Phase | What | Result |
 |---|---|---|
+| L0 | One stylesheet (R14): move the chart page's and the Strategies page's colours and sizes into `tg.css`, with one set of names | one change of a colour or size changes every page |
 | L1 | Fluid page: R4, R5, R6, R13 on today's chart page | the laptop scroll and overlap gone; works on any size |
 | L2 | The pane component + layouts 1 / 2 / 4 (R2, R3, R7, R9) | several markets on one screen |
 | L3 | Links + saved layouts (R8, R10, R11) | TradingView-style working sets; Wall |
