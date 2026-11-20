@@ -204,7 +204,7 @@ Every finding of the checks (DS2) and of the owner's review has a row here until
 | F31 | Replaying today ran past now (18:18 at 13:38): markings moved, no candles | chart replay | ✓ fixed 20 Nov | the clock stops at the latest recorded minute, with a note to switch to Live |
 | F32 | The chosen timeframe could hide under the ✎ button when the row swipes | chart page | ✓ fixed 20 Nov | the row scrolls it into view |
 | F33 | The phone replay player wrapped to two rows and squeezed the slider | chart page, phone | ✓ fixed 20 Nov | one compact row at every sheet height |
-| F34 | The first dashboard after sign-in takes ~4 s (0.9 s warm); Today 2.3 s | Laravel | open | find the slow queries; budget 1.5 s |
+| F34 | The first dashboard after sign-in took ~4 s (0.9 s warm); Today 2.3 s | Laravel | ✓ fixed 20 Nov | not the queries: the T40's memory (F48) pushed the idle site out. Sentinel home keeps it warm (a light request every 2 min, address from the app map). After a 12-min quiet spell: sign-in → dashboard 4.4 → 1.6 s, dashboard ready 3.5 → 0.83 s, Today 2.3 → 0.48 s |
 | F35 | One bar where it fits; the side panel on / off on every screen | chart page, every size | ✓ fixed 20 Nov | the chart's controls join the top bar; measured, never by device: one row with words → one row compact (icons, words in tooltips) → two rows. ▤ Panel on every screen above a phone, remembered, open by default where there is room. 1366 × 768 Live: one row, chart 513 px (386 this morning); Replay: two rows; phone: two rows as before |
 | F36 | Mockup 90 v2 not built yet: the coach chip in the top bar | chart page | open | from mockup 90 v2 |
 | F37 | Mockup 90 v2: the news chip (next high-impact release and the time to it) | chart page | open | |
