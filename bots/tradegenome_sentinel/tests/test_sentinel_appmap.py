@@ -105,3 +105,13 @@ def test_the_library_and_the_jobs_take_their_ports_from_the_map():
     for f in (ROOT / "library" / "static").glob("*.*"):
         text = f.read_text(encoding="utf-8")
         assert not re.search(r'(href|src)="/[a-z]', text) and ":8760" not in text and ":8795" not in text, f.name
+
+
+def test_a_page_opened_on_the_old_port_address_goes_into_the_app(monkeypatch):
+    """Owner 20 Nov 2026: links to https://<host>:8766/ must open in the installed app ("Open in app"), as web WhatsApp."""
+    from bots.tradegenome_sentinel import appmap
+    monkeypatch.setattr(appmap, "public_url", lambda: "https://t40.example.ts.net")
+    assert appmap.into_app("t40.example.ts.net:8766", 8766, "/?mode=live&story=x") == "https://t40.example.ts.net/s/gold/?mode=live&story=x"
+    assert appmap.into_app("t40.example.ts.net:8760", 8760, "/alerts") == "https://t40.example.ts.net/s/alerts"
+    assert appmap.into_app("127.0.0.1:8766", 8766, "/") is None  # the server's own programs: untouched
+    assert appmap.into_app("t40.example.ts.net", 8766, "/") is None  # already the app address

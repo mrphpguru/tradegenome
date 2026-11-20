@@ -593,6 +593,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         url = urlparse(self.path)
+        if url.path in ("/", "/index.html", "/strategies", "/strategies.html"):  # opened on the old port address: into the app
+            from bots.tradegenome_sentinel import appmap
+            to = appmap.into_app(self.headers.get("Host"), self.server.server_port, self.path)
+            if to:
+                self.send_response(302)
+                self.send_header("Location", to)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
         if url.path in ("/", "/index.html"):
             return self._send(200, (STATIC / "index.html").read_bytes(), "text/html; charset=utf-8")
         if url.path in ("/strategies", "/strategies.html"):

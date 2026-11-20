@@ -82,6 +82,19 @@ def app_url(port, rest: str = "", base: str | None = None) -> str | None:
     return base + p + rest.lstrip("/")
 
 
+def into_app(host: str | None, port: int, path_qs: str) -> str | None:
+    """Where a browser that opened a page on a service's own port at the public address (e.g. https://<host>:8766/)
+    belongs: the same page inside the one app (https://<host>/s/gold/…), so the installed app opens it ("Open in app")
+    and old links and bookmarks keep working. None for any other request (127.0.0.1, scripts, the app path itself)."""
+    base = public_url()
+    if not base or not host:
+        return None
+    public_host = base.split("://", 1)[-1].split("/", 1)[0]
+    if host.lower() != f"{public_host}:{port}".lower():
+        return None
+    return app_url(port, path_qs.lstrip("/"), base)
+
+
 def from_local(url: str | None, base: str | None = None) -> str | None:
     """A link to a local service (http://<local_host>:<port>/<rest>) as the app opens it; None for anything else."""
     head = f"http://{load()['local_host']}:"

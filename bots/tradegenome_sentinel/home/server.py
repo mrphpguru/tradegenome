@@ -555,6 +555,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path
+        if path in ("/", "/today", "/markets", "/index.html", "/alerts", "/rules", "/decisions"):  # the old port address: into the app
+            to = appmap.into_app(self.headers.get("Host"), self.server.server_port, self.path)
+            if to:
+                self.send_response(302)
+                self.send_header("Location", to)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
         try:
             if path in ("/", "/today"):  # the start page (doc 83): the coach's answer, the Spine, every market's genome
                 return self.reply(200, with_app((STATIC / "today.html").read_bytes()), TYPES[".html"])
