@@ -555,7 +555,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path
-        if path in ("/", "/today", "/markets", "/index.html", "/alerts", "/rules", "/decisions"):  # the old port address: into the app
+        if path in ("/", "/today", "/markets", "/index.html", "/alerts", "/rules", "/decisions", "/design"):  # the old port address: into the app
             to = appmap.into_app(self.headers.get("Host"), self.server.server_port, self.path)
             if to:
                 self.send_response(302)
@@ -586,6 +586,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, json.dumps(STATE.payload(), default=str).encode("utf-8"), TYPES[".json"])
             if path == "/decisions":
                 return self.reply(200, with_app(with_dates((STATIC / "decisions.html").read_bytes())), TYPES[".html"])
+            if path == "/design":  # the design system's gallery (docs/DESIGN_SYSTEM.md S4)
+                return self.reply(200, with_app((STATIC / "design.html").read_bytes()), TYPES[".html"])
             if path == "/rules":  # My trading rules, the decision coach (doc 82)
                 return self.reply(200, with_app(with_dates((STATIC / "rules.html").read_bytes())), TYPES[".html"])
             if path == "/api/coach/rules":

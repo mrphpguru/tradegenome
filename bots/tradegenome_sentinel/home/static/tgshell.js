@@ -34,6 +34,12 @@ const TG = (() => {
   };
   const NAV = [["today", "Today"], ["markets", "Markets"], ["journal", "Journal"], ["alerts", "Alerts"], ["rules", "Rules"]];
   let toastTimer = null;
+  try { const t = localStorage.getItem("tg.text"); if (t) document.documentElement.dataset.text = t; } catch (e) { /* per viewer */ }
+  // a tooltip by long-press on touch (docs/DESIGN_SYSTEM.md §9): hover shows [data-tip] on a pointer
+  let tipTimer = null;
+  document.addEventListener("touchstart", (e) => { const el = e.target.closest && e.target.closest("[data-tip]"); if (!el) return;
+    tipTimer = setTimeout(() => { el.classList.add("tip-on"); setTimeout(() => el.classList.remove("tip-on"), 1800); }, 450); }, { passive: true });
+  document.addEventListener("touchend", () => clearTimeout(tipTimer), { passive: true });
   return {
     ic, esc, theme, setTheme,
     // {active, title, sub, tabs: [[key, label]], tab, onTab(key), right (html)}

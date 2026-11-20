@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0f15">
+<title>Design system · TradeGenome</title>
+<script>try { document.documentElement.dataset.theme = localStorage.getItem("tg.theme") || "dark"; document.documentElement.dataset.text = localStorage.getItem("tg.text") || "normal"; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
+<link rel="icon" href="app-icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="tg.css">
+<style>
+  /* The gallery's own layout only: every colour and size comes from tg.css (docs/DESIGN_SYSTEM.md S4). */
+  .ds-ctl { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-6); align-items: center; padding: var(--sp-3) 0; background: var(--bg); border-bottom: 1px solid var(--rule); }
+  .ds-ctl label { color: var(--ink-3); font-size: var(--fs-sm); display: inline-flex; gap: var(--sp-2); align-items: center; }
+  .ds-stage { overflow: hidden; padding-top: var(--sp-4); }
+  .ds-view { transform-origin: top left; }
+  .ds-sec { display: grid; gap: var(--sp-3); margin-bottom: var(--sp-6); }
+  .ds-item { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr); gap: var(--sp-4); padding: var(--sp-4) 0; border-top: 1px solid var(--rule); }
+  .ds-item > div:first-child b { display: block; font-weight: 600; } .ds-item > div:first-child span { color: var(--ink-3); font-size: var(--fs-sm); }
+  .ds-show { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; min-width: 0; }
+  .ds-sw { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: var(--sp-2); width: 100%; }
+  .ds-sw div { border: 1px solid var(--rule); border-radius: var(--r-md); overflow: hidden; font-size: var(--fs-xs); }
+  .ds-sw i { display: block; height: 2.6rem; } .ds-sw p { margin: 0; padding: .35rem .5rem; display: grid; gap: 1px; } .ds-sw code { font-family: var(--num); color: var(--ink-3); }
+  .ds-ok { color: var(--go); } .ds-no { color: var(--stop); }
+  .ds-ty { display: grid; gap: var(--sp-2); width: 100%; } .ds-ty div { display: flex; gap: var(--sp-4); align-items: baseline; } .ds-ty code { width: 6rem; color: var(--ink-3); font: var(--fs-xs) var(--num); }
+  .ds-spc { display: flex; gap: var(--sp-3); align-items: flex-end; flex-wrap: wrap; } .ds-spc div { display: grid; gap: 4px; justify-items: center; font: var(--fs-xs) var(--num); color: var(--ink-3); } .ds-spc i { background: var(--accent); display: block; }
+  .ds-panes { display: grid; gap: var(--sp-4); width: 100%; }
+  .ds-panes .tg-pane { width: 100%; }
+  .ds-cap { font: var(--fs-xs) var(--num); color: var(--ink-3); margin-top: 4px; }
+  .ds-status { margin-left: auto; }
+  @media (max-width: 760px) { .ds-item { grid-template-columns: 1fr; gap: var(--sp-2); } }
+</style>
+</head>
+<body>
+<script src="tgshell.js"></script>
+<script>
+// The design system's gallery (docs/DESIGN_SYSTEM.md S4, DS1): every shared piece, in both themes, at every size and
+// text size. A piece is approved here once; pages only use it.
+const C = TG.shell({ active: "markets", title: "Design system", sub: "DS-1 · the parts every page is built from" });
+const SVG = { bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/></svg>',
+  pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/></svg>' };
+const item = (name, use, show) => `<div class="ds-item"><div><b>${name}</b><span>${use}</span></div><div class="ds-show">${show}</div></div>`;
+const sec = (id, title, intro, items) => `<section class="ds-sec" id="${id}"><h2 class="tg-h2">${title}</h2>${intro ? `<p class="tg-p">${intro}</p>` : ""}${items.join("")}</section>`;
+const COLORS = [["bg", "page"], ["s1", "surface"], ["s2", "raised"], ["s3", "highest"], ["rule", "hairline"], ["rule-2", "border"], ["ink", "text"], ["ink-2", "text, second"],
+  ["ink-3", "text, muted"], ["accent", "accent"], ["go", "clear / good"], ["hold", "wait"], ["stop", "your rule says no"], ["up", "candle up"], ["dn", "candle down"], ["empty", "nothing yet"]];
+
+C.innerHTML = `
+<div class="ds-ctl">
+  <label>Theme <span class="tg-seg" data-k="theme"><button data-v="dark">Dark</button><button data-v="light">Light</button></span></label>
+  <label>Text size <span class="tg-seg" data-k="text"><button data-v="small">Small</button><button data-v="normal">Normal</button><button data-v="large">Large</button><button data-v="xlarge">Extra large</button></span></label>
+  <label>Width <span class="tg-seg" data-k="width"><button data-v="400">Phone 400</button><button data-v="1366">Laptop 1366</button><button data-v="2560">Big 2560</button><button data-v="0">This window</button></span></label>
+  <span class="tg-chip hold ds-status">◷ Waiting for your approval</span>
+</div>
+<div class="ds-stage"><div class="ds-view" id="view">
+${sec("tokens", "1 · Tokens", "One source: <code>design/tokens.json</code>. Each colour shows its contrast on the page background; WCAG AA needs 4.5 for text and 3 for marks. The ✕ ones are fixed in DS5, after you choose the new shade.", [
+  item("Colours", "the same names in dark and light", `<div class="ds-sw" id="sw"></div>`),
+  item("Type", "Geist for words, Geist Mono for every number, Instrument Serif for the coach's voice only", `<div class="ds-ty">
+    <div><code>2xl · voice</code><span style="font:400 var(--fs-2xl) var(--voice)">Today is a day to <em class="stop" style="color:var(--stop)">stand aside.</em></span></div>
+    <div><code>xl</code><span style="font-size:var(--fs-xl);font-weight:600">GOLD 3,556.82</span></div>
+    <div><code>lg</code><span style="font-size:var(--fs-lg);font-weight:600">Setup ready</span></div>
+    <div><code>md</code><span style="font-size:var(--fs-md)">The month is at −24.6% of its capital.</span></div>
+    <div><code>base</code><span>Body text, tables, buttons.</span></div>
+    <div><code>sm</code><span style="font-size:var(--fs-sm)">Second lines, chips.</span></div>
+    <div><code>xs</code><span style="font-size:var(--fs-xs);color:var(--ink-3)">Captions, axis labels.</span></div>
+    <div><code>num</code><span class="n">₹1,23,456.78 · 09:43 IST · +1.7R</span></div></div>`),
+  item("Spacing", "4 px steps; gaps between groups, never margins on each item", `<div class="ds-spc">${[1, 2, 3, 4, 6, 8, 12, 16].map((k) => `<div><i style="width:var(--sp-${k});height:var(--sp-${k})"></i>${k}</div>`).join("")}</div>`),
+  item("Corners and depth", "sm · md · lg · full; two shadows", `<div class="ds-spc">${["sm", "md", "lg", "full"].map((k) => `<div><i style="width:3rem;height:3rem;border-radius:var(--r-${k})"></i>${k}</div>`).join("")}
+    <div><i style="width:3rem;height:3rem;background:var(--s1);box-shadow:var(--shadow-1)"></i>shadow 1</div><div><i style="width:3rem;height:3rem;background:var(--s1);box-shadow:var(--shadow-2)"></i>shadow 2</div></div>`),
+])}
+${sec("base", "2 · Base", "", [
+  item("Buttons", "primary for the one main action on a screen; quiet in toolbars; danger asks for a second tap", `
+    <button class="tg-btn pri">+ Alert here</button><button class="tg-btn">Replay from here</button><button class="tg-btn quiet">Cancel</button>
+    <button class="tg-btn danger" id="del">Delete alert</button><button class="tg-btn" disabled>Disabled</button><button class="tg-btn busy">Saving</button><button class="tg-btn sm">Small</button>`),
+  item("Icon buttons", "a label on hover / long-press; 44 px on touch", `<button class="tg-icon" data-tip="Drawing tools">${SVG.pen}</button><button class="tg-icon on" data-tip="Alerts">${SVG.bell}<span class="tg-badge" style="position:absolute;top:-2px;right:-4px">16</span></button><button class="tg-icon" data-tip="Chart settings">${SVG.gear}</button>`),
+  item("Chips", "a state with its word and sign; the coach and news chips are chips", `<span class="tg-chip stop">⛔ Stand aside · month brake</span><span class="tg-chip hold">◷ US jobless claims · 1h 12m</span><span class="tg-chip go">● In trade +0.6R</span><span class="tg-chip acc">New</span><span class="tg-chip">watching</span>
+    <button class="tg-chip line" aria-pressed="true">Levels</button><button class="tg-chip line" aria-pressed="false">Zones</button>`),
+  item("Inputs", "a field says what is wrong under it, never in a pop-up", `<label class="tg-field">Price<input class="tg-input num" value="3,620.00"></label>
+    <label class="tg-field">Price<input class="tg-input num" value="abc" aria-invalid="true"><span class="err">A price, like 3620.50</span></label>
+    <label class="tg-field">Market<select class="tg-select"><option>Gold</option><option>Silver</option></select></label>`),
+  item("Switches and choices", "a switch acts at once; a segmented control picks one of a few", `<label class="tg-switch"><input type="checkbox" checked> Pop-ups</label><label class="tg-switch"><input type="checkbox"> Sound</label>
+    <span class="tg-seg"><button aria-pressed="true">Trading</button><button>Analysis</button><button>Story</button></span>`),
+  item("Toast", "says a change is done, where it happened; no dialogs", `<button class="tg-btn" id="toastgo">Save rule</button>`),
+])}
+${sec("content", "3 · Content", "", [
+  item("Table", "hairlines only; numbers right-aligned in mono", `<div class="tg-tw" style="width:100%"><table class="tg-table"><thead><tr><th>Market</th><th>Strategy</th><th class="n">Trades</th><th class="n">Result</th></tr></thead><tbody>
+    <tr><td>GOLD</td><td>EMA5</td><td class="n">38</td><td class="n"><span class="tg-move up">+4.2R</span></td></tr>
+    <tr><td>CRUDE</td><td>FVG after CHoCH</td><td class="n">12</td><td class="n"><span class="tg-move dn">−1.5R</span></td></tr>
+    <tr><td>NATGAS</td><td>FVG after CHoCH</td><td class="n">3</td><td class="n"><span class="tg-move flat">0.0R</span></td></tr></tbody></table></div>`),
+  item("Stats", "a number, what it is, and its change", `<div class="tg-stats" style="width:100%"><div class="tg-stat"><div class="k">Balance</div><div class="v">₹23,768</div><div class="s"><span class="tg-move dn">₹8,410 this month</span></div></div>
+    <div class="tg-stat"><div class="k">Brought in</div><div class="v">₹56,000</div><div class="s">since 1 Sep</div></div><div class="tg-stat"><div class="k">Win rate</div><div class="v">42%</div><div class="s">n = 38</div></div></div>`),
+  item("Moves and R", "▲ ▼ go with green and red, so colour is never alone", `<span class="tg-move up">+0.40%</span><span class="tg-move dn">−2.27%</span><span class="tg-move flat">0.00%</span><span class="tg-r up">+1.7R</span><span class="tg-r dn">−1.0R</span>`),
+  item("Setup card", "doc 86: one card per setup, its steps, the newest message", `<div class="tg-setup ring" style="max-width:26rem"><div class="hd">▼ SELL · GOLD · EMA5</div><ol>
+    <li><span>✓</span><span class="t">17:03</span><span>Step 1 · gap</span></li><li><span>✓</span><span class="t">17:09</span><span>Step 2 · return candle</span></li><li class="now"><span>●</span><span class="t">17:12</span><span>Setup ready · sell below 3,612.40</span></li></ol>
+    <div class="msg">SL 3,621.10 (setup high + buffer) · 1R 3,603.70 · size 0.40</div><div class="act"><button class="tg-btn sm pri">Took</button><button class="tg-btn sm">Left</button><button class="tg-btn sm quiet">📖 Story</button></div></div>`),
+  item("Card", "a group that belongs together; most pages use hairlines instead", `<div class="tg-card" style="max-width:22rem"><div class="hd">Month brake <span class="sp"></span><span class="tg-chip stop">⛔ on</span></div><div class="tg-p" style="margin:0">−24.6% of ₹33,443 (the 1st + brought in). Limit −20%.</div></div>`),
+  item("Empty, loading, error", "every list has all three; empty says why, with n", `<div class="tg-state"><b>Not enough data yet</b>n = 3, need 5 to compare.</div>
+    <div style="display:grid;gap:6px;width:12rem"><div class="tg-skel"></div><div class="tg-skel" style="width:70%"></div></div>
+    <div class="tg-state err"><b>The gold feed has not answered for 2 min</b><button class="tg-btn sm">Try again</button></div>`),
+])}
+${sec("trading", "4 · Trading parts", "", [
+  item("Genome", "five bases, Day · Focus · Trust · Trigger · Self", `<span class="tg-genome" aria-label="Day wait, Focus clear, Trust clear, Trigger wait, Self no"><i class="hold"></i><i class="go"></i><i class="go"></i><i class="hold"></i><i class="stop"></i></span>
+    <span class="tg-genome"><i class="go"></i><i></i><i></i><i></i><i class="stop"></i></span>`),
+  item("Bias", "the multi-timeframe lean, with its word", `<span class="tg-bias" style="color:var(--stop)">▼ strong down −100 <span class="m"><i style="left:4%"></i></span></span><span class="tg-bias" style="color:var(--go)">▲ up +40 <span class="m"><i style="left:70%"></i></span></span>`),
+  item("Your position", "side, size, entry, R now, SL", `<span class="tg-pos short"><span class="side">SHORT</span> 0.40 @ 3,618.24 · <span class="tg-r up">+1.7R</span> · SL 3,633.82</span><span class="tg-pos long"><span class="side">LONG</span> 1 @ 3.702 · <span class="tg-r dn">−0.3R</span></span><span class="tg-pos">Flat</span>`),
+  item("Level labels", "every line on a chart says what it is", `<span class="tg-level dash" style="--lv:#a855f7"><b>3,626.16</b>1D PDL · sweep failed</span><span class="tg-level solid" style="--lv:var(--stop)"><b>3,633.82</b>SL · setup high</span><span class="tg-level dash" style="--lv:var(--go)"><b>3,603.70</b>1R</span>`),
+  item("Chart pane", "doc 90: one market, one timeframe; its look comes from its own size. Below: a compact, a regular and a wide pane", `<div class="ds-panes">
+    ${[["compact", "24rem", "16rem"], ["regular", "100%", "22rem"], ["wide", "1700px", "24rem"]].map(([k, w, h]) => `<div><div class="tg-pane" style="width:${w};max-width:none;height:${h}"><canvas></canvas>
+      <div class="corner"><span class="nm">GOLD</span><span class="tf">15M</span><span class="px">3,556.82</span><span class="tg-move dn">−2.27%</span><span class="sp"></span>
+      <span class="tg-chip stop regular-up">⛔ Stand aside</span><span class="tg-pos short wide-only"><span class="side">SHORT</span> 0.40 · <span class="tg-r up">+1.7R</span></span></div></div><div class="ds-cap">${k} · <span data-w></span></div></div>`).join("")}</div>`),
+])}
+</div></div>`;
+
+const $ = (s) => document.querySelector(s);
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function lum(c) {
+  const m = c.match(/^#([0-9a-f]{6})$/i); if (!m) return null;
+  const v = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+}
+const ratio = (a, b) => { const x = lum(a), y = lum(b); if (x == null || y == null) return null; const [h, l] = x > y ? [x, y] : [y, x]; return (h + 0.05) / (l + 0.05); };
+function swatches() {
+  const bg = css("--bg");
+  $("#sw").innerHTML = COLORS.map(([k, what]) => {
+    const v = css("--" + k), r = ["bg", "s1", "s2", "s3", "rule", "rule-2", "empty"].includes(k) ? null : ratio(v, bg), need = ["up", "dn"].includes(k) ? 3 : 4.5;
+    const c = r == null ? "" : `<span class="${r >= need ? "ds-ok" : "ds-no"}">${r >= need ? "✓" : "✕"} ${r.toFixed(2)} : 1</span>`;
+    return `<div><i style="background:var(--${k})"></i><p><b>${k}</b><span class="d3">${what}</span><code>${v}</code>${c}</p></div>`;
+  }).join("");
+}
+function drawPane(pane) {
+  const cv = pane.querySelector("canvas"), r = pane.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  cv.width = r.width * dpr; cv.height = r.height * dpr; const g = cv.getContext("2d"); g.scale(dpr, dpr);
+  const W = r.width, H = r.height, axis = 64, bar = 18, n = Math.floor((W - axis - 16) / bar);
+  let p = 3600, s = 11; const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280), d = [];
+  for (let i = 0; i < 400; i++) { const o = p, c = o - 0.6 + (rnd() - 0.5) * 7; d.push({ o, c, h: Math.max(o, c) + rnd() * 3, l: Math.min(o, c) - rnd() * 3 }); p = c; }
+  const sh = d.slice(-n), hi = Math.max(...sh.map((x) => x.h)), lo = Math.min(...sh.map((x) => x.l)), top = 44;
+  const Y = (v) => top + (1 - (v - lo) / (hi - lo)) * (H - top - 24);
+  g.fillStyle = css("--s1"); g.fillRect(0, 0, W, H);
+  g.font = "500 11px Geist Mono, monospace"; g.textBaseline = "middle";
+  for (let k = 0; k < 4; k++) { const v = lo + (hi - lo) * (k + 0.5) / 4; g.strokeStyle = css("--rule"); g.beginPath(); g.moveTo(0, Y(v)); g.lineTo(W - axis, Y(v)); g.stroke(); g.fillStyle = css("--ink-3"); g.fillText(v.toFixed(2), W - axis + 8, Y(v)); }
+  sh.forEach((x, i) => { const X = 12 + i * bar + 6, col = x.c >= x.o ? css("--up") : css("--dn"); g.strokeStyle = g.fillStyle = col; g.beginPath(); g.moveTo(X, Y(x.h)); g.lineTo(X, Y(x.l)); g.stroke(); g.fillRect(X - 6, Math.min(Y(x.o), Y(x.c)), 12, Math.max(1, Math.abs(Y(x.o) - Y(x.c)))); });
+  pane.parentElement.querySelector("[data-w]").textContent = `${Math.round(W)} × ${Math.round(H)} px · ${n} candles, each 18 px`;
+}
+const panes = () => document.querySelectorAll(".tg-pane").forEach(drawPane);
+const VIEW = { width: 0 };
+function fit() {
+  const v = $("#view"), stage = $(".ds-stage"), avail = stage.clientWidth;
+  const w = VIEW.width || avail, k = Math.min(1, avail / w);
+  v.style.width = w + "px"; v.style.transform = `scale(${k})`; stage.style.height = v.scrollHeight * k + "px";
+  requestAnimationFrame(panes);
+}
+function pick(k, val) {
+  document.querySelectorAll(`.tg-seg[data-k="${k}"] button`).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === String(val))));
+}
+document.querySelectorAll(".tg-seg[data-k] button").forEach((b) => (b.onclick = () => {
+  const k = b.parentElement.dataset.k, v = b.dataset.v;
+  if (k === "theme") { document.documentElement.dataset.theme = v; try { localStorage.setItem("tg.theme", v); } catch { /* per viewer */ } }
+  if (k === "text") { document.documentElement.dataset.text = v; try { localStorage.setItem("tg.text", v); } catch { /* per viewer */ } }
+  if (k === "width") VIEW.width = Number(v);
+  pick(k, v); swatches(); fit();
+}));
+document.querySelectorAll(".tg-seg:not([data-k]) button").forEach((b) => (b.onclick = () => b.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)))));
+document.querySelectorAll(".tg-chip.line").forEach((b) => (b.onclick = () => b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true"))));
+$("#del").onclick = (e) => { const b = e.currentTarget; if (b.classList.contains("armed")) { b.classList.remove("armed"); b.textContent = "Delete alert"; TG.toast("Deleted · gold 3,620.00"); } else { b.classList.add("armed"); b.textContent = "Tap again to delete"; setTimeout(() => { b.classList.remove("armed"); b.textContent = "Delete alert"; }, 3000); } };
+$("#toastgo").onclick = () => TG.toast("Saved · rule EMA5 size 0.40");
+pick("theme", document.documentElement.dataset.theme); pick("text", document.documentElement.dataset.text || "normal"); pick("width", 0);
+window.addEventListener("resize", fit);
+document.fonts.ready.then(() => { swatches(); fit(); }); swatches(); fit();
+</script>
+</body>
+</html>
