@@ -779,6 +779,10 @@
     /* the chart bar is the same on every screen (owner 20 Nov): "Active only | Full day" lives under ⚙ (with Off and All),
        the time sits in the Live chip and the session in the bias strip, as on the phone */
     #tmodeq, .charthead .sessnow { display: none !important; }
+    /* the drawing tools behind ✎ on every screen, as on the phone (owner 20 Nov): hidden until opened */
+    #penbtn:not([hidden]) { display: inline-flex; }
+    #drawbar:not(.open) { display: none; }
+    #drawbar .dpen { display: none !important; }
     body.is-live header .daynav, body.is-live header .pill.asof { display: none; }
     header .daynav { flex: 0 1 auto; min-width: 0; } header #days { max-width: 160px; }
     header .hdrbtns { margin-left: auto; flex: none; }
