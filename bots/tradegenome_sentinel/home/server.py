@@ -626,6 +626,28 @@ class Handler(BaseHTTPRequestHandler):
             return None
 
 
+WARM_EVERY_S = 120
+
+
+def warm_journal(stop=None, every=WARM_EVERY_S, get=None):
+    """Keep the TradeGenome login app warm (docs/DESIGN_SYSTEM.md F34): on this machine the market viewers fill the memory,
+    so while the site is idle PHP's code and the database pages are pushed out and the first page after a quiet spell
+    took ~3 s. A light request every two minutes keeps them in memory. Read-only; the address comes from the app map."""
+    import urllib.request
+    get = get or (lambda url: urllib.request.urlopen(url, timeout=10).read())
+    port = appmap.port_of("journal")
+    while not (stop and stop.is_set()):
+        for rest in ("/up", "/login"):
+            try:
+                get(appmap.local_url(port, rest))
+            except Exception:  # noqa: BLE001 - the app being down is the feed watch's business, not this loop's
+                pass
+        if stop:
+            stop.wait(every)
+        else:
+            time.sleep(every)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=PORT)
@@ -637,5 +659,6 @@ def main(argv=None):
         print("home first read:", repr(e), flush=True)
     threading.Thread(target=STATE.loop, daemon=True).start()
     TICKS.start()
+    threading.Thread(target=warm_journal, daemon=True).start()
     print(f"TradeGenome home: {appmap.local_url(a.port)}", flush=True)
     ThreadingHTTPServer((appmap.load()["local_host"], a.port), Handler).serve_forever()

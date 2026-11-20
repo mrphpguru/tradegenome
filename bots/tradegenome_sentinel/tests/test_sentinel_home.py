@@ -128,3 +128,17 @@ def test_viewers_are_only_asked_while_the_page_is_open():
     assert time.time() - book.asked > book.ACTIVE_SECONDS  # nobody has looked yet
     book.view()
     assert time.time() - book.asked < book.ACTIVE_SECONDS
+
+
+def test_the_login_app_is_kept_warm_from_the_app_map():
+    """F34: a light request every two minutes keeps the login app's code and data in memory (the first page after a
+    quiet spell took ~3 s); the address comes from config/app_map.json, never written in."""
+    import threading
+    stop, seen = threading.Event(), []
+    def get(url):
+        seen.append(url)
+        if len(seen) >= 2:
+            stop.set()
+    server.warm_journal(stop=stop, every=0, get=get)
+    port = server.appmap.port_of("journal")
+    assert seen == [server.appmap.local_url(port, "/up"), server.appmap.local_url(port, "/login")]
