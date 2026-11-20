@@ -2,6 +2,7 @@
 
 use App\Livewire\Forms\LoginForm;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Volt\Component;
 
@@ -12,9 +13,13 @@ new #[Layout('layouts.guest')] class extends Component
 
     public function login(): void
     {
-        $this->validate();
-
-        $this->form->authenticate();
+        try {
+            $this->validate();
+            $this->form->authenticate();
+        } catch (ValidationException $e) {
+            $this->dispatch('login-failed');  // the button leaves "Signing in…"
+            throw $e;
+        }
 
         Session::regenerate();
 
@@ -44,7 +49,7 @@ new #[Layout('layouts.guest')] class extends Component
     {{-- "Signing in…" stays until the next page opens (owner 20 Nov: the button went back to "Sign in" while the dashboard
          loaded, so it looked as if nothing happened, and a second tap cancelled it); a wrong password brings it back. --}}
     <form wire:submit="login" class="space-y-5" x-data="{ going: false }" x-on:submit="going = true"
-          x-init="Livewire.hook('commit', ({ succeed, fail }) => { succeed(({ effects }) => { if (!effects || !effects.redirect) going = false }); fail(() => { going = false }) })">
+          x-on:login-failed.window="going = false">
         {{-- Email --}}
         <div class="space-y-1.5">
             <label for="email" class="block text-sm font-medium text-slate-700">{{ __('Email address') }}</label>
