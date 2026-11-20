@@ -162,3 +162,29 @@ Each step is approved by the owner before the next.
 |---|---|---|
 | 20 Nov 2026 | The gallery (DS1) approved as built; the colours stay plain: one accent, green / amber / red only where they carry meaning | "Trade is storytelling and a journey, so simplicity is the best way to explain." Colour is kept for meaning, never decoration |
 
+## 14 · Findings tracker
+
+Every finding of the checks (DS2) and of the owner's review has a row here until it is fixed. The check's baseline
+(`design/check-baseline.json`) holds the exact faults; this table holds what they mean and who fixes them.
+
+| # | Finding | Where | Status | Fixed by / next |
+|---|---|---|---|---|
+| F1 | Chart page scrolls (laptop 1032 px in 768, every width above a phone) | chart page | ✓ fixed 20 Nov | DS3 L1: one window tall, the chart takes the height left, side panel scrolls inside |
+| F2 | Drawing tools run past the chart onto the levels below | chart page | ✓ fixed 20 Nov | L1: the tools scroll inside the chart |
+| F3 | Timeframe row wraps to two lines | chart page | ✓ fixed 20 Nov | L1: one row, swipes sideways |
+| F4 | 761–1200 px: side panel pushed below the chart | chart page | ✓ fixed 20 Nov | L1: beside the chart behind ▤ Panel (remembered per device) |
+| F5 | Long doc titles and file names past the screen edge on a phone (All docs open) | Markets | ✓ fixed 20 Nov | they wrap |
+| F6 | CSS / JS sent uncompressed (login page 455 KB against 300) | nginx, every Laravel page | ✓ fixed 20 Nov | gzip for CSS, JS, JSON, SVG (`deploy/nginx/tradegenome-gzip.conf`): the 169 KB stylesheet now travels as 25 KB |
+| F7 | The checker counted text in closed fold-outs and inside scrolling / "…" strips (≈400 false overlaps) | design/check.mjs | ✓ fixed 20 Nov | only painted, visible text is measured |
+| F8 | Phone chart page scrolls: the deck sits below a full-height chart | chart page, phone | **owner decision** | 13 Nov owner: "the chart keeps its full height; the deck sits below it" vs R4 (never scrolls). Options: keep (R4 exception for the phone deck) or the deck in a bottom sheet |
+| F9 | Chart gets only ~390 px of a 768 px laptop: two-row header and the deck | chart page | open | the one-row top bar of mockup 90 v2 (approved look) in DS3 L2; the deck into the side panel on wide screens |
+| F10 | Muted grey text below 4.5:1 (dark 4.1, light 3.2) | every page | open | DS5: new `ink-3` shades, chosen by the owner in the gallery |
+| F11 | Light theme green / amber / red text and candles below the standard (up candles 2.1:1) | every page | open | DS5 |
+| F12 | White text on the dark-theme accent button 2.5:1 | buttons, badges | open | DS5: dark text on the light accent, or a deeper accent |
+| F13 | The chart page carries 146 colours of its own | chart page | open | DS3: onto the tokens |
+| F14 | Strategies page has its own colours | Strategies | open | DS3 |
+| F15 | Rules, Your decisions, Alerts each define their own headings, tables and tabs | home pages | open | DS3: onto the shared components |
+| F16 | Laravel pages: own palette and Figtree font | journal, account | open | DS3: Tailwind `tg-` tokens, Geist |
+| F17 | Today ready in 1.5 s once (TV width, light) | Today | watch | one run; re-measure in each check |
+| F18 | Pages behind a login (journal, account) are not checked | Laravel | open | DS2b: a check user that signs in |
+
