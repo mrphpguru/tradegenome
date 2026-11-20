@@ -41,7 +41,10 @@ new #[Layout('layouts.guest')] class extends Component
         </div>
     @endif
 
-    <form wire:submit="login" class="space-y-5">
+    {{-- "Signing in…" stays until the next page opens (owner 20 Nov: the button went back to "Sign in" while the dashboard
+         loaded, so it looked as if nothing happened, and a second tap cancelled it); a wrong password brings it back. --}}
+    <form wire:submit="login" class="space-y-5" x-data="{ going: false }" x-on:submit="going = true"
+          x-init="Livewire.hook('commit', ({ succeed, fail }) => { succeed(({ effects }) => { if (!effects || !effects.redirect) going = false }); fail(() => { going = false }) })">
         {{-- Email --}}
         <div class="space-y-1.5">
             <label for="email" class="block text-sm font-medium text-slate-700">{{ __('Email address') }}</label>
@@ -131,19 +134,18 @@ new #[Layout('layouts.guest')] class extends Component
         {{-- Submit --}}
         <button
             type="submit"
-            wire:loading.attr="disabled"
-            wire:target="login"
+            x-bind:disabled="going"
             class="group relative inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-3 text-sm font-semibold text-white shadow-sm shadow-primary-600/20 transition hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70"
         >
-            <span wire:loading.remove wire:target="login">{{ __('Sign in') }}</span>
-            <svg wire:loading.remove wire:target="login" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4 transition group-hover:translate-x-0.5">
+            <span x-show="!going">{{ __('Sign in') }}</span>
+            <svg x-show="!going" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4 transition group-hover:translate-x-0.5">
                 <path fill-rule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clip-rule="evenodd" />
             </svg>
-            <svg wire:loading wire:target="login" class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+            <svg x-show="going" x-cloak class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                 <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
             </svg>
-            <span wire:loading wire:target="login">{{ __('Signing in…') }}</span>
+            <span x-show="going" x-cloak>{{ __('Signing in…') }}</span>
         </button>
     </form>
 
