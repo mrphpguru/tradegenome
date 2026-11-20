@@ -2,6 +2,8 @@
 
 Docs/DESIGN_SYSTEM.md F48 (memory) and F53 (stalls), measured 20 Nov 2026. **Owner, 20 Nov: A, then C.** MySQL stays on the hard disk for now (moving it to the SSD is kept on the list for later).
 
+**Owner, 20 Nov evening: micro workers, built for memory first (NIFTY and BANK NIFTY are planned), accuracy must not change.** See §5 for the measured breakdown and the order that follows from it.
+
 ## 1 · What was measured
 
 | | |
@@ -56,3 +58,37 @@ Gold after the step, measured over a minute of samples:
 
    Then serving never waits on a build, and a build's working memory lives and dies in the worker.
 4. **Measure memory and stalls again,** then C (replay layers on request).
+
+## 5 · Memory first: the measured breakdown and the order (20–21 Nov)
+
+**Crude, measured object by object** (one viewer's state, ~1 GB of Python objects; the 1.6 GB seen in production adds the allocator's spare room and the live minutes since start):
+
+| Part | MB | |
+|---|---|---|
+| Raw 1-minute candles | 231 | shared by replay and live |
+| Replay candles per timeframe | 91 | |
+| Replay facts and regime | 14 | |
+| **Replay bias layer (regime-0.3 / struct)** | **328** | the biggest single part |
+| Replay zones | 8 | |
+| Live timeframes cache | 165 | the live build's resumable input |
+| Live newest result | 81 | |
+| Live bias store | 36 | |
+| Live other | ~15 | |
+
+**What it means.** Two-thirds is **replay**: past days that never change, all held in memory by every viewer. A live worker on its own saves little (the build's spare working memory measured ~4 %) and would need its own copy of the candles.
+
+**The order, each step proven by the recorded answers:**
+1. **A1 · the recorded answers** (`viewer/answers.py`): every request a page makes (replay days, live view in each candle mode, scroll-back, bias, live days, entry zones, fixed EMAs) at a frozen instant, compared answer by answer. Only bookkeeping (build times, check counters) is left out.
+2. **Saved past days** (`viewer/replay_store.py`): a short-lived worker runs the viewer's own replay code once and saves each day; the viewer reads one day at a time. A saved set is used only while its data (the gated cache's sha256; gold also the snapshot) and its code (the sha256 of every module the build ran) are unchanged. One worker at a time on the machine, at low priority; it exits and its memory goes back to the system. Switch back: `TG_REPLAY_MEMORY=1`. After an update that touches replay code, past days say "being prepared" for a few minutes; the live chart is not affected.
+3. **Live worker**: the live build and its caches in a long-running worker; the viewer process becomes thin and never waits on a build.
+4. **Shared price values**: identical prices held once (exact values, nothing rounded).
+
+Expected: crude ~1.6 GB → ~0.6–0.7 GB per market.
+
+The T40 had no room to record beside the six viewers (the first try pushed it into swap): BTC and ETH were paused by the owner for the recordings (21 Nov).
+
+**Step 2, proven and rolled out one market at a time (21 Nov).**
+- **The check:** `answers saved-vs-viewer --market X` compares every saved day with the running viewer that still holds it in memory, over HTTP, so no second copy of the market is loaded. It needs the same gated cache file and the same replay code.
+- **Crude:** 185 of 185 days identical (bars, facts, bias layer, zones, day list, facts sha256). Worker: 7.8 min, 47 MB on disk.
+- **The switch:** saved mode is on only for markets listed in `SAVED_MARKETS` (viewer/server.py), each added after its check passes.
+- **A full recording** (past days plus the first live build) did not fit beside the six viewers: it pushed the T40 into swap on the hard disk. The replay-only check above needs no extra memory. The live answers are recorded for step 3.

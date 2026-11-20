@@ -123,6 +123,7 @@ def test_every_market_is_watched_started_and_stopped():
         assert re.search(rf"{m.port} = @{{ Name = '[^']+'; Key = '{k}'", feeds), k
         assert str(m.port) in stop_ports, k
     srv = (ROOT / "viewer/server.py").read_text(encoding="utf-8")
-    assert srv.count("self.live.watch = build_watch.start(self.live, self.profile.key, self.stop)") == 2
+    assert srv.count("self.live.watch = build_watch.start(self.live, self.profile.key, self.stop)") == 1  # _start_live
+    assert srv.count("self._start_live(feed)") == 2
     assert srv.count("self.live = LiveSource(") == 2
     assert "$b.state -notin @('ok', 'loading')" in start and "$buildAlertMinutes = 5" in start

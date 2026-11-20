@@ -31,6 +31,7 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
+import os
 import re
 import sys
 import threading
@@ -76,6 +77,7 @@ from bots.tradegenome_sentinel.instrument import profile as ip  # noqa: E402
 from bots.tradegenome_sentinel.live.feed import http_get  # noqa: E402
 from bots.tradegenome_sentinel.live.source import fact_dict, regime_dict  # noqa: E402
 from bots.tradegenome_sentinel.viewer import fixed_ema  # noqa: E402
+from bots.tradegenome_sentinel.viewer import replay_store  # noqa: E402
 from bots.tradegenome_sentinel.live import build_watch  # noqa: E402
 
 from bots.tradegenome_sentinel import appmap as _appmap  # noqa: E402
@@ -183,12 +185,40 @@ PORTFOLIO = account_live.PortfolioCache()  # all open positions, every instrumen
 TICKS_LOCK = threading.Lock()
 
 
+# Past days come from the saved replay store (viewer/replay_store.py, doc 92 step 2): a short-lived worker works them out
+# once, the viewer reads a day at a time. TG_REPLAY_MEMORY=1 switches back to building them in this process's memory.
+REPLAY_IN_MEMORY = os.environ.get("TG_REPLAY_MEMORY") == "1"
+# markets whose saved past days were proven identical to the in-memory answers (every day compared); one at a time
+SAVED_MARKETS = frozenset({"cl"})
+PREPARING = "past days are being prepared after an update (a few minutes); the live chart is not affected"
+
+
+def replay_data_identity(p: ip.Profile, source: dict | None) -> str:
+    """What a market's saved replay days are computed from (viewer/replay_store.py): its gated cache, the definition
+    and, for gold, the MySQL snapshot the facts come from."""
+    if p.key == ip.DEFAULT:
+        return replay_store.data_identity([gate.CACHE_1M, gate.CACHE_15M], definition.current(), source["facts_sha256"])
+    return replay_store.data_identity([REPO / p.storage.cache_1m], definition.current())
+
+
 class State:
     profile = ip.get()  # gold (31_MULTI_INSTRUMENT_ARCHITECTURE.md); MarketState serves the other profiles
     scope_to, sealed, review_days, store = z01.SCOPE_TO, z01.SEALED, REVIEW_DAYS, "MySQL tradegenome · sentinel_*"
     synthetic: frozenset = frozenset()  # filled no-trade minutes (profile rule; gold: none)
+    saved_mode = False  # past days read from the saved replay store (doc 92 step 2), not held in memory
+    saved: replay_store.Saved | None = None
+    replay_error: str | None = None
+    _data_days: list[str] = []
 
-    def __init__(self, live: bool = True) -> None:
+    @property
+    def data_days(self) -> list[str]:
+        return self.saved.data_days if self.saved is not None else self._data_days
+
+    @data_days.setter
+    def data_days(self, days: list[str]) -> None:
+        self._data_days = days
+
+    def __init__(self, live: bool = True, poll: bool = True) -> None:
         candle_identity = identity({"DQ-1": {"dataset_id": gate.dataset_id([gate.CACHE_1M, gate.CACHE_15M]),
                                              "files": [file_identity(p).__dict__ for p in (gate.CACHE_1M, gate.CACHE_15M)]}})
         conn = connect()
@@ -199,10 +229,13 @@ class State:
         # the gated 1M cache, loaded once and shared by the session bars, the live base and the replay layers, so
         # each minute is held in memory once
         self.raw = load_cache(gate.CACHE_1M, Timeframe.M1)
-        series = observer.session_series(self.raw)
-        self.bars = {tf: [(e.opened_at, e.closes_at, e.bar) for e in series[tf].entries if e.valid]
-                     for tf in WINDOWS}
-        self.data_days = sorted({o.date().isoformat() for o, _, _ in self.bars[Timeframe.M15]})
+        self.saved_mode = live and not REPLAY_IN_MEMORY and definition.current() == definition.LQ05 \
+            and self.profile.key in SAVED_MARKETS
+        if not self.saved_mode:
+            series = observer.session_series(self.raw)
+            self.bars = {tf: [(e.opened_at, e.closes_at, e.bar) for e in series[tf].entries if e.valid]
+                         for tf in WINDOWS}
+            self.data_days = sorted({o.date().isoformat() for o, _, _ in self.bars[Timeframe.M15]})
         self.live, self.live_reason, self.stop = None, None, threading.Event()
         self._ledgers, self._ledger_errors, self._ledger_lock = {}, {}, threading.Lock()
         self._p6, self._p6_error = None, None
@@ -211,7 +244,10 @@ class State:
         # zone-0.1 for replay days: computed once, in memory, over the development scope, verified against G5
         self.z01, self.z01_error, self.z01_setup_error = None, None, None
         self.ez, self.ez_error = None, None  # ez-0.1 entry / exit zones, per replay day on request
-        if definition.current() == definition.LQ05:
+        if self.saved_mode:  # ez-0.1 days stay on request (three days of minutes each); the rest is saved
+            self.ez = eo.ReplayDays(self.raw.bars, z01.SCOPE_TO, forward_from=ip.get().forward_from)
+            self._replay_open()
+        elif definition.current() == definition.LQ05:
             # one after the other: the builds are CPU-bound (no gain from running both at once) and zsu-0.1 waits
             # for regime-0.3 anyway; one at a time keeps the startup memory peak lower
             threading.Thread(target=lambda: (self._build_mtf(), self._build_z01()), daemon=True).start()
@@ -235,11 +271,48 @@ class State:
             gated_m1 = dict(raw.bars)
             start = max([self.gated_end, *[t + timedelta(minutes=1) for t in archived]])
             feed = LiveFeed(int(start.timestamp() * 1000), cache=LiveCache())
-            feed.refill_holes()
             self.live = LiveSource(gated_m1, self.gated_end, archived, feed, self.source, WINDOWS)
-            self.live.request_rebuild()
-            threading.Thread(target=feed.run, args=(self.live.request_rebuild, self.stop), daemon=True).start()
-            self.live.watch = build_watch.start(self.live, self.profile.key, self.stop)  # every market (bw-0.1)
+            if poll:  # poll=False: the recording as it stands, nothing fetched or written (viewer/answers.py)
+                self._start_live(feed)
+
+    # ---- saved past days (doc 92 step 2) ---------------------------------------------------------------------------
+    def _replay_open(self) -> None:
+        """Use the saved set that is still right for this data and code, or start the worker that makes one."""
+        try:
+            found = replay_store.find(self.profile.key, replay_data_identity(self.profile, self.source))
+        except Exception as e:  # surfaced on every replay day, never hidden
+            self.replay_error = f"{type(e).__name__}: {e}"[:300]
+            return
+        if found is not None:
+            self._replay_load(found)
+        else:
+            self.replay_builder = replay_store.Builder(self.profile.key, self._replay_built)
+
+    def _replay_built(self, builder: replay_store.Builder) -> None:
+        if builder.error:
+            self.replay_error = builder.error
+            return
+        found = replay_store.find(self.profile.key, replay_data_identity(self.profile, self.source))
+        if found is None:
+            self.replay_error = "the past-days worker finished but its saved set does not match this data or code"
+        else:
+            self._replay_load(found)
+
+    def _replay_load(self, folder: Path) -> None:
+        saved = replay_store.Saved(folder)
+        src = saved.source()
+        if src is not None:  # markets other than gold: their facts come with the saved set
+            self.source = src
+            if self.live is not None:
+                self.live.gated_source = src  # its one-time consistency check runs at the next live build
+        self.saved = saved
+
+    def _start_live(self, feed: LiveFeed) -> None:
+        """Fill the recording's holes, build, then poll CoinDCX and rebuild on each new completed minute."""
+        feed.refill_holes()
+        self.live.request_rebuild()
+        threading.Thread(target=feed.run, args=(self.live.request_rebuild, self.stop), daemon=True).start()
+        self.live.watch = build_watch.start(self.live, self.profile.key, self.stop)  # every market (bw-0.1)
 
     def _build_mtf(self) -> None:
         try:
@@ -270,10 +343,20 @@ class State:
         except Exception as e:  # surfaced in /api/meta and every day, never hidden
             self.z01_error = f"{type(e).__name__}: {e}"[:300]
 
+    def _saved_part(self, part: str) -> dict:
+        """The saved set's build result for `mtf` / `zones01`; while it is being prepared, pending (or the error)."""
+        if self.saved is not None:
+            return self.saved.manifest[part]
+        return {"status": "error" if self.replay_error else "pending", "error": self.replay_error}
+
     def z01_status(self) -> str:
+        if self.saved_mode:
+            return self._saved_part("zones01")["status"]
         return "ready" if self.z01 is not None else "error" if self.z01_error else "pending"
 
     def mtf_status(self) -> str:
+        if self.saved_mode:
+            return self._saved_part("mtf")["status"]
         return "ready" if self.mtf is not None else "error" if self.mtf_error else "pending"
 
     def mtf_day(self, start: datetime, end: datetime) -> dict:
@@ -292,9 +375,12 @@ class State:
                 self._ticks.start()
             return self._ticks
 
+    def _meta_source(self) -> dict:
+        return self.source
+
     def meta(self) -> dict:
-        s = self.source
-        return {"instrument": {**self.profile.to_json(), "label": f"CoinDCX · {self.profile.feed_pair.removeprefix('B-').replace('_', '-')}"},
+        s = self._meta_source()
+        out = {"instrument": {**self.profile.to_json(), "label": f"CoinDCX · {self.profile.feed_pair.removeprefix('B-').replace('_', '-')}"},
                 "identity": s["identity"], "definition": s["definition"], "regime_version": s["regime_version"],
                 "facts_sha256": s["facts_sha256"], "snapshot": Path(s["snapshot_file"]).name if s["snapshot_file"] else None,
                 "periods": s["periods"],
@@ -323,6 +409,11 @@ class State:
                 "entryzones": {"layer": ez.VERSION, "tfs": [t.label for t in ez.TFS], "rule": ez.RULE,
                                "stop_buffer": str(self.profile.units.ez_stop_buffer), "warmup_days": ez.WARMUP_DAYS,
                                "status": "ready" if self.ez is not None else "error" if self.z01_error else "pending"}}
+        if self.saved_mode:  # the replay build's results, as the worker's state reported them
+            m, z = self._saved_part("mtf"), self._saved_part("zones01")
+            out["mtf"].update({"status": m.get("status"), "error": m.get("error"), "build_seconds": m.get("build_seconds")})
+            out["zones01"].update({k: z.get(k) for k in replay_store.META_Z01})
+        return out
 
     def fixed_ema(self, step: int, n: int, src: str, frm: int, to: int, hours: str = HOURS_MARKET) -> dict:
         """fema-0.1 (viewer/fixed_ema.py): the EMA of one fixed timeframe over this viewer's full history (live: the
@@ -383,6 +474,10 @@ class State:
                 "points": [[ct, round(v, 6)] for ct, v in fixed_ema.window(pts, frm, to)]}
 
     def day(self, d: date) -> dict:
+        if self.saved_mode:
+            if self.saved is None:
+                return {"error": f"past days could not be prepared: {self.replay_error}" if self.replay_error else PREPARING}
+            return self.saved.day(d) or {"error": f"no saved replay for {d.isoformat()}"}
         start = datetime.combine(d, datetime.min.time(), UTC)
         end = start + timedelta(days=1)
         bars = {}
@@ -486,7 +581,7 @@ class MarketState(State):
 
     store = "computed in memory at viewer start from the profile's gated cache (not written anywhere)"
 
-    def __init__(self, live: bool, p: ip.Profile) -> None:
+    def __init__(self, live: bool, p: ip.Profile, poll: bool = True) -> None:
         self.profile = p
         self.scope_to = p.periods["development"][1].astimezone(UTC)  # zone-0.1 works in UTC
         self.sealed = (f"{p.name}: replay covers its development period only (data before "
@@ -498,10 +593,64 @@ class MarketState(State):
         # no-trade minutes filled once, before anything is computed (profile rule D-NG6); every layer reads self.m1
         self.m1, syn = pipeline.fill_no_trade(p, self.raw.bars)
         self.synthetic = frozenset(syn)
+        self.saved_mode = live and not REPLAY_IN_MEMORY and definition.current() == definition.LQ05 \
+            and p.key in SAVED_MARKETS
+        file_id = file_identity(cache).__dict__
+        if self.saved_mode:  # facts, bars and replay layers come from the saved set (its worker computes them)
+            self.source = None
+            self._light_source = {
+                "dataset_key": f"{p.key}:{file_id['sha256'][:12]}", "dataset_id": file_id["sha256"],
+                "definition": definition.current(), "regime_version": definition.regime_version(), "snapshot_key": None,
+                "snapshot_file": None, "facts_sha256": "preparing",
+                "identity": {"lq02_dataset_id": f"{p.key}:{file_id['sha256'][:12]}", "history_start_utc": p.history_start.isoformat(),
+                             "instrument": p.to_json(), "cache": file_id,
+                             "no_trade_fill": {"max_run": p.no_trade_fill, "closed_fill": p.closed_fill, **pipeline.fill_counts(syn)}},
+                "periods": {k: [a.isoformat(), b.isoformat() if b else None] for k, (a, b) in p.periods.items()},
+                "counts": {"facts": 0, "events": 0, "regime": {}}}
+        else:
+            self._init_memory(p, end, file_id, syn)
+        self.live, self.live_reason, self.stop = None, None, threading.Event()
+        self._ledgers, self._ledger_errors, self._ledger_lock = {}, {}, threading.Lock()
+        self._p6, self._p6_error = None, "P6 is gold research"
+        self.mtf, self.mtf_error, self.mtf_seconds = None, None, None
+        self.z01, self.z01_error, self.z01_setup_error = None, None, f"zsu-0.1 setups are gold research; not run for {p.name}"
+        self.ez, self.ez_error = None, None
+        self.gated_end = end
+        if self.saved_mode:
+            self.ez = self._ez_days()
+        elif definition.current() != definition.LQ05:
+            self.mtf_error = self.z01_error = f"this viewer shows {definition.current()}; other markets use lq-0.5"
+        else:
+            threading.Thread(target=self._build_mtf, daemon=True).start()
+            threading.Thread(target=self._build_z01, daemon=True).start()
+        if not live:
+            self.live_reason = "live view disabled (--no-live)"
+        elif definition.current() != definition.LQ05:
+            self.live_reason = f"live view uses the lq-0.5 rules; this viewer shows {definition.current()}"
+        else:
+            pair = p.feed_pair
+            feed = LiveFeed(int(end.timestamp() * 1000), get=lambda a, b: http_get(a, b, pair),
+                            cache=LiveCache(REPO / p.storage.live_1m, pair), pair=pair, always_open=p.always_open)
+            self.live = LiveSource(self.m1, end, {}, feed, self.source, WINDOWS, history_start=p.history_start, profile=p)
+        if self.saved_mode:
+            self._replay_open()
+        if self.live is not None and poll:
+            self._start_live(feed)
+
+    def _meta_source(self) -> dict:
+        """Until the saved set is ready: the dataset line without the fact counts."""
+        return self._light_source if self.source is None else self.source
+
+    def _ez_days(self) -> eo.ReplayDays:
+        p = self.profile
+        return eo.ReplayDays(self.m1, self.scope_to, forward_from=p.forward_from, buffer=p.units.ez_stop_buffer,
+                             sealed=self.sealed.replace("replay", f"{ez.VERSION} replay"))
+
+    def _init_memory(self, p: ip.Profile, end: datetime, file_id: dict, syn) -> None:
+        """Facts, bars and source computed in this process (memory mode: --no-live, TG_REPLAY_MEMORY=1, the worker)."""
         series = observer_mtf.all_series(self.m1, end, p.history_start)
         facts = pipeline.facts(p, series)
         regimes = {tf.label: [regime_dict(r) for r in regime(series[tf], definition.regime_version())] for tf in REGIME_TFS}
-        file_id = file_identity(cache).__dict__
         self.source = {
             "dataset_key": f"{p.key}:{file_id['sha256'][:12]}", "dataset_id": file_id["sha256"], "definition": definition.current(),
             "regime_version": definition.regime_version(), "snapshot_key": None, "snapshot_file": None,
@@ -516,31 +665,6 @@ class MarketState(State):
         }
         self.bars = {tf: [(e.opened_at, e.closes_at, e.bar) for e in series[tf].entries if e.valid] for tf in WINDOWS}
         self.data_days = sorted({o.date().isoformat() for o, _, _ in self.bars[Timeframe.M15]})
-        self.live, self.live_reason, self.stop = None, None, threading.Event()
-        self._ledgers, self._ledger_errors, self._ledger_lock = {}, {}, threading.Lock()
-        self._p6, self._p6_error = None, "P6 is gold research"
-        self.mtf, self.mtf_error, self.mtf_seconds = None, None, None
-        self.z01, self.z01_error, self.z01_setup_error = None, None, f"zsu-0.1 setups are gold research; not run for {p.name}"
-        self.ez, self.ez_error = None, None
-        self.gated_end = end
-        if definition.current() != definition.LQ05:
-            self.mtf_error = self.z01_error = f"this viewer shows {definition.current()}; other markets use lq-0.5"
-        else:
-            threading.Thread(target=self._build_mtf, daemon=True).start()
-            threading.Thread(target=self._build_z01, daemon=True).start()
-        if not live:
-            self.live_reason = "live view disabled (--no-live)"
-        elif definition.current() != definition.LQ05:
-            self.live_reason = f"live view uses the lq-0.5 rules; this viewer shows {definition.current()}"
-        else:
-            pair = p.feed_pair
-            feed = LiveFeed(int(end.timestamp() * 1000), get=lambda a, b: http_get(a, b, pair),
-                            cache=LiveCache(REPO / p.storage.live_1m, pair), pair=pair, always_open=p.always_open)
-            feed.refill_holes()
-            self.live = LiveSource(self.m1, end, {}, feed, self.source, WINDOWS, history_start=p.history_start, profile=p)
-            self.live.request_rebuild()
-            threading.Thread(target=feed.run, args=(self.live.request_rebuild, self.stop), daemon=True).start()
-            self.live.watch = build_watch.start(self.live, self.profile.key, self.stop)  # every market (bw-0.1)
 
     def _build_mtf(self) -> None:
         try:
@@ -556,8 +680,7 @@ class MarketState(State):
     def _build_z01(self) -> None:
         try:
             p = self.profile
-            self.ez = eo.ReplayDays(self.m1, self.scope_to, forward_from=p.forward_from, buffer=p.units.ez_stop_buffer,
-                                    sealed=self.sealed.replace("replay", f"{ez.VERSION} replay"))
+            self.ez = self._ez_days()
             self.z01 = z01.replay(self.m1, None, p.history_start, scope_to=self.scope_to)
         except Exception as e:
             self.z01_error = f"{type(e).__name__}: {e}"[:300]
