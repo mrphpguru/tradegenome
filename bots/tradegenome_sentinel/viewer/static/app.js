@@ -91,10 +91,33 @@ function layoutVolume() {
 }
 new ResizeObserver(() => { chart.applyOptions({ width: $("chart").clientWidth, height: $("chart").clientHeight }); scheduleSessions(); }).observe($("chart"));
 // The header's height for the right column's sticky offset (index.html section.side); it changes when the header wraps.
-// ▤ Panel (761–1200 px, DS3 L1): the side panel beside the chart, remembered on this device
-(() => { const b = $("sidebtn"); if (!b) return; let on = false; try { on = localStorage.getItem("tg.sidepanel") === "1"; } catch { /* per viewer */ }
+// ▤ Panel (every screen above a phone, mockup 90 v2): the side panel beside the chart, remembered on this device
+(() => { const b = $("sidebtn"); if (!b) return; let on = innerWidth > 1200;  // first visit: open where there is room
+  try { const v = localStorage.getItem("tg.sidepanel"); if (v !== null) on = v === "1"; } catch { /* per viewer */ }
   const set = (v) => { on = v; document.body.classList.toggle("side-open", v); b.setAttribute("aria-pressed", String(v)); b.classList.toggle("on", v); try { localStorage.setItem("tg.sidepanel", v ? "1" : "0"); } catch { /* per viewer */ } };
   set(on); b.addEventListener("click", () => set(!on)); })();
+// One bar where it fits (owner 20 Nov, design by space): the chart's controls join the top bar; fitBar() tries one line
+// and drops the timeframe group to a second row only when the line is too short (a phone, a narrow window, Replay).
+(() => {
+  const bar = document.querySelector("header.bar"), head = document.querySelector(".charthead"), btns = bar && bar.querySelector(".hdrbtns");
+  if (!bar || !head || !btns) return;
+  bar.insertBefore(head, btns);
+  let busy = false;
+  const fitBar = () => {
+    if (busy) return; busy = true;
+    bar.classList.remove("tworows");
+    const wrapWas = bar.style.flexWrap; bar.style.flexWrap = "nowrap";
+    const over = bar.scrollWidth > bar.clientWidth + 1 || [...head.querySelectorAll(".tabs > button")].some((t) => t.getBoundingClientRect().right > head.querySelector(".tabs").getBoundingClientRect().right + 1);
+    bar.style.flexWrap = wrapWas;
+    bar.classList.toggle("tworows", over);
+    requestAnimationFrame(() => { busy = false; });
+  };
+  window.fitBar = fitBar;
+  new ResizeObserver(fitBar).observe(bar);
+  // parts appearing or hiding (Replay's day picker, a badge): its own one-row / two-row switch is not watched
+  new MutationObserver(() => requestAnimationFrame(fitBar)).observe(bar, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+  new MutationObserver(() => requestAnimationFrame(fitBar)).observe(document.body, { attributes: true, attributeFilter: ["class"] });  // Live ⇄ Replay
+})();
 new ResizeObserver(() => document.documentElement.style.setProperty("--hdr", `${document.querySelector("header.bar").offsetHeight}px`))
   .observe(document.querySelector("header.bar"));
 chart.timeScale().subscribeVisibleLogicalRangeChange(() => scheduleSessions());

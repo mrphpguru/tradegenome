@@ -788,13 +788,23 @@
     header .hdrbtns { margin-left: auto; flex: none; }
     header .info { margin-left: 0; }
   }
-  @media (min-width: 761px) and (max-width: 1200px) {
+  /* ▤ Panel on every screen above a phone (mockup 90 v2): the side panel beside the chart, pushing it, remembered per
+     device; on a phone the panel lives in the sheet */
+  @media (min-width: 761px) {
     .mid-only { display: inline-flex; }
     main { grid-template-columns: minmax(0, 1fr); }
     main > section.side { display: none; }
-    body.side-open main { grid-template-columns: minmax(0, 1fr) 300px; }
+    body.side-open main { grid-template-columns: minmax(0, 1fr) clamp(280px, 24vw, 420px); }
     body.side-open main > section.side { display: block; }
   }
+  /* One bar where it fits (owner 20 Nov): the chart's controls sit in the top bar; when the line is too short for
+     everything (measured by fitBar() in app.js, never by device), the timeframe group drops to a second row. */
+  header.bar > .charthead { margin: 0; flex: 0 1 auto; min-width: 0; align-items: center; gap: 6px; }
+  header.bar > .charthead .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  header.bar > .charthead .tabs::-webkit-scrollbar { display: none; }
+  header.bar > .charthead .tabs > * { flex: none; }
+  header.bar.tworows { flex-wrap: wrap !important; }
+  header.bar.tworows > .charthead { order: 20; flex: 1 1 100%; padding-bottom: 4px; }
   /* DS3 · F8 (mockup 91): on a phone the page never scrolls; the deck and the side panel sit in a sheet (sheet.js) */
   #sheet { display: none; }
   @media (max-width: 760px) {
