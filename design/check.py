@@ -67,8 +67,12 @@ def run(only=None):
             "pages": [p for p in pages() if not only or p["id"] in only]}
     if OUT.exists() and not only:
         shutil.rmtree(OUT)
+    before = json.loads((OUT / "report.json").read_text()) if only and (OUT / "report.json").exists() else None
     subprocess.run(["node", str(ROOT / "design" / "check.mjs")], input=json.dumps(plan), text=True, check=True, cwd=ROOT)
-    return json.loads((OUT / "report.json").read_text())
+    report = json.loads((OUT / "report.json").read_text())
+    if before:  # one page checked: the other pages keep their last results
+        report["results"] = [r for r in before.get("results", []) if r["page"] not in only] + report["results"]
+    return report
 
 
 def main(argv):
@@ -83,8 +87,6 @@ def main(argv):
         keep = {k for k in known if o.page and k.split("|")[0] not in o.page}  # one page accepted: the others stay
         BASELINE.write_text(json.dumps(sorted(keep | now), indent=0) + "\n")
         known = now
-    if o.page:
-        known = {k for k in known if k.split("|")[0] in o.page}
     new, gone = sorted(now - known), sorted(known - now)
     by_kind = {}
     for k in now:

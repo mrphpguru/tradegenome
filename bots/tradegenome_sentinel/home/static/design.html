@@ -16,7 +16,7 @@
   .ds-ctl label { color: var(--ink-3); font-size: var(--fs-sm); display: inline-flex; gap: var(--sp-2); align-items: center; }
   .ds-stage { overflow: hidden; padding-top: var(--sp-4); }
   .ds-view { transform-origin: top left; }
-  .ds-sec { scroll-margin-top: 7rem; display: grid; gap: var(--sp-3); margin-bottom: var(--sp-6); }
+  .ds-sec { scroll-margin-top: 7rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); margin-bottom: var(--sp-6); }
   .ds-item { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr); gap: var(--sp-4); padding: var(--sp-4) 0; border-top: 1px solid var(--rule); }
   .ds-item > div:first-child b { display: block; font-weight: 600; } .ds-item > div:first-child span { color: var(--ink-3); font-size: var(--fs-sm); }
   .ds-show { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; min-width: 0; }
