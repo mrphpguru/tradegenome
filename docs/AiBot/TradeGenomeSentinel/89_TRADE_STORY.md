@@ -71,7 +71,18 @@ the trendline 21 days with the database. Each is read at most every 20 s.
 **Opening point.** A story opens at its engine's focus (`focus_ms`) or its first drawn point. Labels always stay inside
 the chart, and the price axis keeps the entry, SL and target on screen.
 
-## 6 · Next
+## 6 · Notes and entry points (20 Nov)
 
-1. A note box on the story, saved on the trade's card and in Your decisions.
-2. Entry points in the app: Alerts History, the Strategies page, Your decisions.
+- **Your notes**, in the panel: "what you saw, what you learned".
+  - `POST /api/story/note` saves a note in the decisions record on the card's trade (`decisions/core.story_row`: the
+    step that asked Left / Took, else the newest step), with source "story". A Telegram reply saves the same way.
+  - Notes show in the panel (Telegram replies included), in Your decisions and in the reviews.
+  - A near miss takes notes on its card (`KEYS["ema5_near"] = "card"`). It is listed as "Note only, not counted",
+    so the record's numbers do not change.
+- **Opening a story in the app.** The story id is the strategy plus the trade's own key, e.g. `ema5|short|<return ms>`,
+  `trend200|f1|short|<break ms>` or `ngfvg|<CHoCH ms>`.
+  - **Alerts → History:** "📖 Story on the chart" on each strategy row (`board.group_cards` story_url).
+  - **Strategies page:** "story ↗" on each trade within the engine's window (EMA5 3 days, EMA buy 7, FVG and the
+    trendline 21); older trades keep "chart ↗".
+  - **Your decisions:** the time link opens the story, within the same windows.
+  - **Telegram:** every message of a strategy card opens the story (the card, each step reply and the pop-up).
