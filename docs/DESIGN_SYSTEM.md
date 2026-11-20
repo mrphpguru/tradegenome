@@ -196,8 +196,8 @@ Every finding of the checks (DS2) and of the owner's review has a row here until
 | F22 | The checker cannot see what is inside a closed fold-out | design/check.mjs | open | a second pass with every fold-out open |
 | F23 | Strategies page wider than a phone (the known rule-card overflow since 17 Nov) | Strategies | ✓ fixed 20 Nov | the grid column and wide tables scroll inside their card; all 13 strategy pages fit 400 px |
 | F24 | Strategies market cells linked to `/strategies` at the site root (left from the one-app change) | Strategies | ✓ fixed 20 Nov | relative links, inside the app |
-| F26 | The app's bottom bar (`applinks.js`) carries raw colours | every page | open | DS3: tokens (it also runs on the Laravel pages, which have the `--tg-` names) |
-| F27 | The chart page's scripts draw with ~125 raw colours (app.js 103, story.js 10, …): a dark-theme teal shows on the light background | chart page | open | DS3: canvas colours read from the chart tokens |
+| F26 | The app's bottom bar (`applinks.js`) carried raw colours | every page | ✓ fixed 20 Nov | the page's tokens; system colours (Canvas, CanvasText) where a page has none |
+| F27 | The chart page's scripts drew with ~150 raw colours: a dark-theme teal showed on the light background | chart page | ✓ fixed 20 Nov | `viewer/static/palette.js`: the drawing code asks by role (`PAL.k`, `PAL.a`, `PAL.live` for tables built once), theme-aware; tokens `chart-yellow`, `grid` added; a guard test keeps raw colours out (white on a coloured label is the one literal) |
 | F28 | Sign-in looked dead on the phone: the button went back to "Sign in" while the dashboard loaded; a second tap cancelled it (the log shows three accepted sign-ins, each dashboard abandoned) | login | ✓ fixed 20 Nov | "Signing in…" stays until the next page opens; a wrong password brings the button back |
 | F29 | The page icon was a 2 MB, 1536 × 1024 logo, loaded on every Laravel page | favicon | ✓ fixed 20 Nov | the symbol alone, 180 × 180, 56 KB |
 | F30 | Replay at 3M steps: a 15M / 1H / 4H candle stayed empty, then appeared whole | chart replay | ✓ fixed 20 Nov | the forming candle shows at every speed |
@@ -215,5 +215,7 @@ Every finding of the checks (DS2) and of the owner's review has a row here until
 | F42 | Mockup 90 v2: layer chips (Levels · Zones · Strategies · Sessions) | chart page | open | |
 | F43 | Mockup 90 v2: the watermark (GOLD · 15M) | chart page | open | |
 | F44 | Mockup 90 v2: focus mode (only the chart) | chart page | open | |
+| F45 | The doc page (docs, mockups) had its own navy palette, no light theme, Inter | doc page | ✓ fixed 20 Nov | on the tokens, theme-aware, Geist |
+| F46 | The page-not-found screen had raw colours, no light theme | home | ✓ fixed 20 Nov | on the tokens, theme-aware |
 | F25 | Strategies page showed the phone's bottom bar at every width, and the logo as a stray mark | Strategies | ✓ fixed 20 Nov | in the app frame (`TG.rail`): rail on wide screens, bottom bar on a phone |
 

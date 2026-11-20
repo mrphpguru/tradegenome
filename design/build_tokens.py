@@ -12,6 +12,7 @@ TW_CSS = ROOT / "resources" / "css" / "tokens.css"
 CHART_HTML = ROOT / "bots" / "tradegenome_sentinel" / "viewer" / "static" / "index.html"  # pages that carry the block inline
 STRATEGIES_HTML = ROOT / "bots" / "tradegenome_sentinel" / "viewer" / "static" / "strategies.html"
 DOC_HTML = ROOT / "bots" / "tradegenome_sentinel" / "home" / "static" / "doc.html"
+MISSING_HTML = ROOT / "bots" / "tradegenome_sentinel" / "home" / "static" / "missing.html"
 START, END = "/* @tokens:start (generated from design/tokens.json, do not edit) */", "/* @tokens:end */"
 
 
@@ -73,7 +74,7 @@ def render():
     t = json.loads(SRC.read_text())
     check_same_names(t)
     out = {TW_CSS: tailwind_file(t)}
-    for f in (TG_CSS, CHART_HTML, STRATEGIES_HTML, DOC_HTML):
+    for f in (TG_CSS, CHART_HTML, STRATEGIES_HTML, DOC_HTML, MISSING_HTML):
         text = f.read_text()
         if START not in text:
             raise SystemExit(f"{f}: no generated block markers")
