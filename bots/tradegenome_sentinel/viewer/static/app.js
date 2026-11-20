@@ -105,11 +105,12 @@ new ResizeObserver(() => { chart.applyOptions({ width: $("chart").clientWidth, h
   let busy = false;
   const fitBar = () => {
     if (busy) return; busy = true;
-    bar.classList.remove("tworows");
     const wrapWas = bar.style.flexWrap; bar.style.flexWrap = "nowrap";
-    const over = bar.scrollWidth > bar.clientWidth + 1 || [...head.querySelectorAll(".tabs > button")].some((t) => t.getBoundingClientRect().right > head.querySelector(".tabs").getBoundingClientRect().right + 1);
+    const over = () => bar.scrollWidth > bar.clientWidth + 1 || [...head.querySelectorAll(".tabs > button")].some((t) => t.getBoundingClientRect().right > head.querySelector(".tabs").getBoundingClientRect().right + 1);
+    // one row with words → one row compact (icons) → two rows with words
+    bar.classList.remove("tworows", "compact");
+    if (over()) { bar.classList.add("compact"); if (over()) { bar.classList.remove("compact"); bar.classList.add("tworows"); } }
     bar.style.flexWrap = wrapWas;
-    bar.classList.toggle("tworows", over);
     requestAnimationFrame(() => { busy = false; });
   };
   window.fitBar = fitBar;

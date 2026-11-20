@@ -803,6 +803,10 @@
   header.bar > .charthead .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   header.bar > .charthead .tabs::-webkit-scrollbar { display: none; }
   header.bar > .charthead .tabs > * { flex: none; }
+  /* compact before two rows (as on the phone): the buttons keep their icon, the words go to their tooltips */
+  header.bar.compact .lbl { display: none; }
+  header.bar.compact #viewsw { font-size: 0; padding: 4px 8px; } header.bar.compact #viewsw::before { font-size: 16px; content: "🔬"; }
+  header.bar.compact #viewsw[data-view="trading"]::before { content: "🎯"; }
   header.bar.tworows { flex-wrap: wrap !important; }
   header.bar.tworows > .charthead { order: 20; flex: 1 1 100%; padding-bottom: 4px; }
   /* DS3 · F8 (mockup 91): on a phone the page never scrolls; the deck and the side panel sit in a sheet (sheet.js) */
