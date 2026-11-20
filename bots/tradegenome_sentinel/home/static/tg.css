@@ -288,7 +288,7 @@ button.tg-chip { cursor: pointer; } button.tg-chip:hover { color: var(--ink); }
 
 /* inputs */
 .tg-input, .tg-select, .tg-prose input:not([type=checkbox]):not([type=radio]), .tg-prose select { min-height: 2.25rem; padding: 0 var(--sp-3); border-radius: var(--r-md); border: 1px solid var(--rule-2); background: var(--s1); color: var(--ink); font: var(--fs-base) var(--ui); }
-.tg-input.num { font-family: var(--num); text-align: right; } .tg-input:focus, .tg-select:focus, .tg-prose input:focus, .tg-prose select:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-bg); }
+.tg-input.num, .tg-prose input.num { font-family: var(--num); text-align: right; } .tg-input:focus, .tg-select:focus, .tg-prose input:focus, .tg-prose select:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-bg); }
 .tg-input[aria-invalid="true"] { border-color: var(--stop); } .tg-field { display: grid; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--ink-2); }
 .tg-field .err { color: var(--stop); font-size: var(--fs-xs); }
 .tg-switch { display: inline-flex; align-items: center; gap: var(--sp-2); cursor: pointer; color: var(--ink-2); font-size: var(--fs-base); }
