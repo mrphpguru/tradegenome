@@ -110,12 +110,35 @@ for (const pg of plan.pages) for (const sz of plan.sizes) for (const theme of pl
     await page.screenshot({ path: `${plan.out}/${shot}`, timeout: 60000 });
     // the opened-up pass: every fold-out open, then each pop-up / sheet / drawer on its own
     const have = new Set(r.issues.map((i) => i.kind + i.what));
-    const folded = await page.evaluate(() => { const d = [...document.querySelectorAll("details:not([open])")]; d.forEach((x) => (x.open = true)); return d.length; });
+    // fold-outs that open in place are opened together; those that open over the page (their content is absolute /
+    // fixed: the ⓘ box, a settings pop-over) are pop-overs and are checked one at a time below
+    const popovers = await page.evaluate(() => {
+      const over = [];
+      let n = 0;
+      for (const d of document.querySelectorAll("details:not([open])")) {
+        d.open = true;
+        const body = [...d.children].find((c) => c.tagName !== "SUMMARY");
+        const pos = body ? getComputedStyle(body).position : "static";
+        if (pos === "absolute" || pos === "fixed") { d.open = false; if (!d.id) d.id = `tg-check-pop-${n++}`; over.push(d.id); }
+      }
+      return over;
+    });
+    const folded = await page.evaluate(() => document.querySelectorAll("details[open]").length);
     if (folded) {
       await page.waitForTimeout(250);
       const again = await page.evaluate(pageChecks, { noScroll: !!pg.no_scroll });
       for (const i of again.issues) if (!have.has(i.kind + i.what)) r.issues.push({ ...i, what: `[fold-outs open] ${i.what}` });
       await page.evaluate(() => document.querySelectorAll("details[open]").forEach((x) => (x.open = false)));
+    }
+    for (const id of popovers) {  // pop-overs: open alone, checked like a pop-up (its own edges, the screen)
+      const found = await page.evaluate((id) => {
+        const d = document.getElementById(id); d.open = true;
+        const body = [...d.children].find((c) => c.tagName !== "SUMMARY"), r = body.getBoundingClientRect(), out = [];
+        if (r.right > innerWidth + 1 || r.left < -1 || r.bottom > innerHeight + 1 && getComputedStyle(body).position === "fixed") out.push({ kind: "popup-overflow", what: `pop-over in ${d.className || d.id} past the screen` });
+        if (document.documentElement.scrollWidth > innerWidth + 1) out.push({ kind: "sideways-scroll", what: `with a pop-over open (${d.className || d.id})` });
+        d.open = false; return out;
+      }, id);
+      r.issues.push(...found);
     }
     const ids = await page.evaluate(() => [...document.querySelectorAll(".msheet[id], .tg-sheet[id], aside.drawer[id]")].map((e) => e.id));
     for (const id of ids) {
