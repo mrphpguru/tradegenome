@@ -319,8 +319,8 @@ def test_the_page_keeps_its_controls_fact_legend_and_session_overlay():
                "dayprev", "daynext", "calbtn", "days", "cfgbtn", "vol-on", "sess-on", "verdict", "save", "facts", "detail",
                "candpanel", "canddays", "candlist", "canddetail", "candprev", "candnext"):
         assert f'id="{el}"' in html, el
-    assert html.index('src="/replay.js"') < html.index('src="/sessions.js"') < html.index('src="/candidates.js"') < \
-        html.index('src="/app.js"')
+    assert html.index('src="replay.js"') < html.index('src="sessions.js"') < html.index('src="candidates.js"') < \
+        html.index('src="app.js"')
     # doc 32: plain words on the chart (tradeview.js EVENT_WORD) with the old letters only as the no-module fallback
     assert "Markers are plain words (Taken, Swept, Run, Touched, Invalidated, Mitigated" in html
     assert 'text: TVOK ? TV.EVENT_WORD[e.kind] || e.kind : { taken: "T", sweep: "S", run: "R", sweep_failed: "F", sweep_unresolved: "U"' in app

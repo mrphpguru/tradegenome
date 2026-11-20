@@ -148,7 +148,7 @@ def test_page_wiring_is_display_only():
     html = (STATIC / "index.html").read_text(encoding="utf-8")
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     server = (STATIC.parent / "server.py").read_text(encoding="utf-8")
-    assert html.index('src="/mtf.js"') < html.index('src="/execsel.js"') < html.index('src="/app.js"')
+    assert html.index('src="mtf.js"') < html.index('src="execsel.js"') < html.index('src="app.js"')
     assert 'id="execsel"' in html and 'id="execlist"' in html and '"/execsel.js"' in server
     assert app.count("candles.setMarkers(") == 1 and "marks.push(...execMarkers(barAt));" in app
     assert "MTF.setCoverage([...m.mtf.regime_tfs, ...(m.mtf.regime_x_tfs || [])])" in app and "initExec();" in app and "renderExec(rd);" in app

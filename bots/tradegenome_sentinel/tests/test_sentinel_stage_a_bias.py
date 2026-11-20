@@ -241,7 +241,7 @@ def test_page_states_come_from_the_panel_rows_with_the_same_status_as_python():
 
 def test_the_bias_panel_is_wired_display_only():
     html, app, srv = INDEX.read_text(encoding="utf-8"), APP_JS.read_text(encoding="utf-8"), SERVER.read_text(encoding="utf-8")
-    assert html.index('src="/mtf.js"') < html.index('src="/bias.js"') < html.index('src="/app.js"')
+    assert html.index('src="mtf.js"') < html.index('src="bias.js"') < html.index('src="app.js"')
     assert '"/bias.js"' in srv
     block = app[app.index("// ---- Bias (bias.js)"):app.index("// ---- Execution refinement (execsel.js)")]
     assert "Bias.decide(S.bias, states)" in block and "Bias.validate(next)" in block and "rowUnverified(r)" in block

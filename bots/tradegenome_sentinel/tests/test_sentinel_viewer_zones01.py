@@ -303,7 +303,7 @@ def _zone_section() -> str:
 
 def test_the_page_loads_zones01_js_serves_it_and_draws_the_layer_on_its_own_canvas_under_the_candles():
     html = INDEX.read_text(encoding="utf-8")
-    assert html.index('<script src="/zones01.js">') < html.index('<script src="/app.js">')
+    assert html.index('<script src="zones01.js">') < html.index('<script src="app.js">')
     assert '<canvas id="sessbg"></canvas><canvas id="zonebg"></canvas><div id="chart">' in html
     assert 'id="z01panel"' in html and "Nothing here is a trade signal" in html
     assert '"/zones01.js"' in SERVER.read_text(encoding="utf-8")

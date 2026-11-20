@@ -193,7 +193,7 @@ def test_controls_are_on_the_chart_and_served():
     menu = head[head.index('id="cfgpop"'):]
     for el in ('id="ctype"', 'id="vol-on"', 'id="indpop"', 'id="sess-on"'):
         assert el in menu, el
-    assert html.index('src="/drawings.js"') < html.index('src="/app.js"') and html.index('src="/indicators.js"') < html.index('src="/app.js"')
+    assert html.index('src="drawings.js"') < html.index('src="app.js"') and html.index('src="indicators.js"') < html.index('src="app.js"')
     assert '"/drawings.js"' in srv and '"/indicators.js"' in srv
 
 

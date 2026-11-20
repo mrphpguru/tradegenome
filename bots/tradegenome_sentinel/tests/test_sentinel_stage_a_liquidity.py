@@ -209,7 +209,7 @@ def test_page_validation_matches_python():
 def test_the_liquidity_panel_is_wired_display_only():
     html, app, srv = INDEX.read_text(encoding="utf-8"), APP_JS.read_text(encoding="utf-8"), SERVER.read_text(encoding="utf-8")
     assert html.index('id="regime"') < html.index('id="liqpanel"') < html.index("Execution refinement · entry / exit evidence")
-    assert html.index('src="/bias.js"') < html.index('src="/liquidity.js"') < html.index('src="/app.js"')
+    assert html.index('src="bias.js"') < html.index('src="liquidity.js"') < html.index('src="app.js"')
     assert '"/liquidity.js"' in srv
     block = app[app.index("// ---- Liquidity taken (liquidity.js)"):app.index("// ---- Execution refinement (execsel.js)")]
     assert "Liq.evaluate(S.liq, S.day.facts, S.asOf * 1000)" in block and "Liq.gate(r, dir)" in block and "Liq.validate(next)" in block

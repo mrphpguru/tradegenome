@@ -99,7 +99,7 @@ def test_the_feed_stays_and_the_price_is_wired_for_display_only():
     app, index = (STATIC / "app.js").read_text(encoding="utf-8"), (STATIC / "index.html").read_text(encoding="utf-8")
     server = (ROOT / "viewer/server.py").read_text(encoding="utf-8")
     assert '"/livetick.js"' in server and '"/api/live/ticks"' in server
-    assert index.index("livetick.js") < index.index("/app.js") and 'id="tickpill"' in index
+    assert index.index("livetick.js") < index.index("app.js\"") and 'id="tickpill"' in index
     # the polled view keeps running beside the stream, and the switch goes back to it
     assert 'S.liveTimer = setInterval(liveTick, 5000);\n  tickStart();' in app
     assert '$("tickpill").onclick = tickToggle' in app

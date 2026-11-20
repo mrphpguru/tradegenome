@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "design" / "tokens.json"
 TG_CSS = ROOT / "bots" / "tradegenome_sentinel" / "home" / "static" / "tg.css"
 TW_CSS = ROOT / "resources" / "css" / "tokens.css"
+CHART_HTML = ROOT / "bots" / "tradegenome_sentinel" / "viewer" / "static" / "index.html"  # the chart page carries the block inline
 START, END = "/* @tokens:start (generated from design/tokens.json, do not edit) */", "/* @tokens:end */"
 
 
@@ -69,11 +70,14 @@ def check_same_names(t):
 def render():
     t = json.loads(SRC.read_text())
     check_same_names(t)
-    css = TG_CSS.read_text()
-    if START not in css:
-        raise SystemExit(f"{TG_CSS}: no generated block markers")
-    i, j = css.index(START), css.index(END) + len(END)
-    return {TG_CSS: css[:i] + sentinel_block(t) + css[j:], TW_CSS: tailwind_file(t)}
+    out = {TW_CSS: tailwind_file(t)}
+    for f in (TG_CSS, CHART_HTML):
+        text = f.read_text()
+        if START not in text:
+            raise SystemExit(f"{f}: no generated block markers")
+        i, j = text.index(START), text.index(END) + len(END)
+        out[f] = text[:i] + sentinel_block(t) + text[j:]
+    return out
 
 
 def main(argv):

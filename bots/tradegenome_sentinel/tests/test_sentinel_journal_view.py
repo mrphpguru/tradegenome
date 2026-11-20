@@ -128,7 +128,7 @@ def test_best_and_worst_move_jumps_markers_and_log_link():
 
 def test_the_page_and_server_wire_the_journal_read_only():
     html, app, srv = (p.read_text(encoding="utf-8") for p in (INDEX, APP_JS, SERVER))
-    assert html.index('src="/journal.js"') < html.index('src="/app.js"') and 'id="jnpanel"' in html and 'id="logHere"' in html
+    assert html.index('src="journal.js"') < html.index('src="app.js"') and 'id="jnpanel"' in html and 'id="logHere"' in html
     assert '"/journal.js"' in srv and '"/api/journal"' in srv and '"/api/journal/trade"' in srv
     assert 'await openTrade(+q.get("trade"))' in app and "marks.push(...jnMarkers(barAt));" in app
     assert "tvCompute" not in app and "System at your entry" not in app  # SBR's verdict at your entry was removed (18 Nov 2026)

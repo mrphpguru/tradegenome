@@ -24,6 +24,13 @@
   --empty: #252c3a;
   --up: #22c55e;
   --dn: #ef4444;
+  --scrim: rgba(0,0,0,.5);
+  --chart-teal: #2dd4bf;
+  --chart-orange: #fb923c;
+  --chart-purple: #c084fc;
+  --chart-sky: #38bdf8;
+  --chart-pink: #f472b6;
+  --chart-violet: #a78bfa;
   color-scheme: dark;
 }
 [data-theme="light"] {
@@ -49,6 +56,13 @@
   --empty: #e2e1da;
   --up: #22c55e;
   --dn: #ef4444;
+  --scrim: rgba(0,0,0,.17);
+  --chart-teal: #0f8f80;
+  --chart-orange: #c2620f;
+  --chart-purple: #7c4fd6;
+  --chart-sky: #078bc5;
+  --chart-pink: #b0246e;
+  --chart-violet: #5b3fc4;
   color-scheme: light;
 }
 :root {

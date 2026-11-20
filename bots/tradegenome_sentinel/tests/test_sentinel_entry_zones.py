@@ -198,7 +198,7 @@ def test_replay_days_are_cached_and_sealed_after_the_development_scope():
 
 def test_the_page_loads_and_the_server_serves_entryzones_js_and_its_endpoint():
     html, srv, app = INDEX.read_text(encoding="utf-8"), SERVER.read_text(encoding="utf-8"), APP_JS.read_text(encoding="utf-8")
-    assert html.index('src="/entryzones.js"') < html.index('src="/app.js"')
+    assert html.index('src="entryzones.js"') < html.index('src="app.js"')
     assert '"/entryzones.js"' in srv and '"/api/entryzones"' in srv
     assert "data-zk" in app and "loadEntryZones(d)" in app and "ezMarkers(barAt, trading)" in app
     assert 'ZONE_KINDS: ["FVG", "OB"]' in EXEC_JS.read_text(encoding="utf-8")
