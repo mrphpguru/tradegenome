@@ -147,7 +147,7 @@ These are measured in the visual-test run and printed with the screenshots.
 
 | Step | What | Done when |
 |---|---|---|
-| DS0 ✓ | `design/tokens.json` + `design/build_tokens.py` → `tg.css` and Tailwind `resources/css/tokens.css`; tests (`test_design_tokens.py`): files up to date, same names in both themes, contrast never worse | done 20 Nov; no page looks different |
+| DS0 ✓ | `design/tokens.json` + `design/build_tokens.py` → `tg.css` and Tailwind `resources/css/tokens.css`; tests (`test_design_tokens.py`): files up to date, same names in both themes, contrast never worse | done 20 Nov; no page looks different. Also: the Laravel CSS build scans only code (`source(none)` + `@source` resources, app, Blade caches); it had been reading the whole repo with the bot data, 13 min a build, now 5 s |
 | DS1 | The gallery `/s/design` with the base components | the owner approves the look there |
 | DS2 | Visual-test harness (4 widths × 2 themes, overflow / overlap / contrast checks, timings) | runs on every page, reports to a page |
 | DS3 | Move pages onto tokens and components: chart page (doc 90 L0–L1), Strategies, home pages, then the Laravel pages | no raw colours left; tests green |
