@@ -4457,17 +4457,23 @@ function initNearby() {
   });
 }
 
+// Replaying today (a live-source day): the clock stops at the latest minute recorded, never in the empty future
+// (owner 20 Nov: at 13:38 the natgas replay ran on to 18:18 with the markings moving and no candles).
+function replayEnd() {
+  const m = (S.day && S.day.bars["1M"]) || [], last = m.length ? m[m.length - 1].ct : null;
+  return S.day.source === "live" && last ? Math.min(S.day.end, last) : S.day.end;
+}
 function setAsOf(v) {
-  const max = (S.day.end - S.day.start) / 180;
+  const max = Math.ceil((replayEnd() - S.day.start) / 180);
   const i = Math.max(0, Math.min(max, v));
   $("slider").value = i;
-  S.asOf = S.day.start + i * 180;
+  S.asOf = Math.min(replayEnd(), S.day.start + i * 180);
   render();
 }
 
 // Replay clock at an exact instant (a candle close), not only on the 3M slider grid.
 function setAsOfSec(t) {
-  S.asOf = Math.max(S.day.start, Math.min(S.day.end, t));
+  S.asOf = Math.max(S.day.start, Math.min(replayEnd(), t));
   $("slider").value = Math.floor((S.asOf - S.day.start) / 180);
   render();
 }
@@ -4485,7 +4491,7 @@ async function loadDay(d, at = null) {
   $("livenote").classList.toggle("show", S.day.source === "live");
   S.cal = d.slice(0, 7);
   calendar();
-  $("slider").max = (S.day.end - S.day.start) / 180;
+  $("slider").max = Math.ceil((replayEnd() - S.day.start) / 180);
   navDay(d);
   $("notes").value = ""; $("verdict").value = ""; document.querySelectorAll("[data-f]").forEach((c) => (c.checked = false));
   $("saved").textContent = "";
@@ -5122,11 +5128,11 @@ async function init() {
     S.timer = setInterval(() => {
       const v = $("speed").value;
       if (v.startsWith("r")) {  // real time × the factor: the clock moves in seconds, candles form inside the minute
-        if (S.asOf >= S.day.end) { $("play").click(); return; }
+        if (S.asOf >= replayEnd()) { $("play").click(); if (S.day.source === "live") $("pickmsg").textContent = "The replay reached now: ● Live shows the market from here."; return; }
         setAsOfSec(S.asOf + 0.25 * +v.slice(1));
         return;
       }
-      if (+$("slider").value >= +$("slider").max) $("play").click(); else setAsOf(+$("slider").value + +v);
+      if (+$("slider").value >= +$("slider").max) { $("play").click(); if (S.day.source === "live") $("pickmsg").textContent = "The replay reached now: ● Live shows the market from here."; } else setAsOf(+$("slider").value + +v);
     }, 250);
     $("play").innerHTML = '❚❚<span class="lbl"> Pause</span>';
   };

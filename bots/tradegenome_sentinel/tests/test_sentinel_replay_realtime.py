@@ -63,3 +63,12 @@ def test_the_forming_candle_shows_at_every_speed():
     app = (Path(__file__).resolve().parents[1] / "viewer" / "static" / "app.js").read_text(encoding="utf-8")
     fn = app[app.index("function replayForming(tf) {"):app.index("function replayClock()")]
     assert "realClock" not in fn and "Replay.formingAt" in fn
+
+
+def test_replaying_today_stops_at_the_latest_minute():
+    """Owner 20 Nov: replaying today ran past now (18:18 at 13:38) with markings moving and no candles."""
+    from pathlib import Path
+    app = (Path(__file__).resolve().parents[1] / "viewer" / "static" / "app.js").read_text(encoding="utf-8")
+    fn = app[app.index("function replayEnd() {"):app.index("function setAsOf(v)")]
+    assert 'S.day.source === "live"' in fn and 'bars["1M"]' in fn
+    assert "Math.min(replayEnd(), t)" in app and 'S.asOf >= replayEnd()' in app and "Math.ceil((replayEnd() - S.day.start) / 180)" in app
