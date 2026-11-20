@@ -193,7 +193,7 @@ Every finding of the checks (DS2) and of the owner's review has a row here until
 | F19 | In light theme the selected rail icon showed a dark box on the chart page | app rail | ✓ fixed 20 Nov | `tgshell.js` rail takes the tokens |
 | F20 | An empty story panel showed as a box at the top of the side panel | chart page | ✓ fixed 20 Nov | `[hidden]` always wins, as in tg.css |
 | F21 | 14 viewer tests failed: script paths relative since the one-app change (19 Nov); a harness missed `bigCandles` | tests | ✓ fixed 20 Nov | tests updated; 376 pass |
-| F22 | The checker cannot see what is inside a closed fold-out | design/check.mjs | open | a second pass with every fold-out open |
+| F22 | The checker cannot see what is inside a closed fold-out or a pop-up (it missed F47) | design/check.mjs | open | a second pass with every fold-out and pop-up open |
 | F23 | Strategies page wider than a phone (the known rule-card overflow since 17 Nov) | Strategies | ✓ fixed 20 Nov | the grid column and wide tables scroll inside their card; all 13 strategy pages fit 400 px |
 | F24 | Strategies market cells linked to `/strategies` at the site root (left from the one-app change) | Strategies | ✓ fixed 20 Nov | relative links, inside the app |
 | F26 | The app's bottom bar (`applinks.js`) carried raw colours | every page | ✓ fixed 20 Nov | the page's tokens; system colours (Canvas, CanvasText) where a page has none |
@@ -217,5 +217,7 @@ Every finding of the checks (DS2) and of the owner's review has a row here until
 | F44 | Mockup 90 v2: focus mode (only the chart) | chart page | open | |
 | F45 | The doc page (docs, mockups) had its own navy palette, no light theme, Inter | doc page | ✓ fixed 20 Nov | on the tokens, theme-aware, Geist |
 | F46 | The page-not-found screen had raw colours, no light theme | home | ✓ fixed 20 Nov | on the tokens, theme-aware |
+| F47 | The Position size pop-up was wider than itself: the Stop box and the ₹ / USDT switch cut at the right edge (owner 20 Nov) | chart page, every size | ✓ fixed 20 Nov | its two columns share the pop-up's width; the other pop-ups checked: none past their edge |
+| F48 | The T40 is short of memory: the six market viewers hold 1.7–2.6 GB each (~12 GB of 16), 1.1 GB in swap; idle pages are pushed out | T40 | open | find what each viewer keeps in memory and share or trim it; until then F34's warm request covers the login app |
 | F25 | Strategies page showed the phone's bottom bar at every width, and the logo as a stray mark | Strategies | ✓ fixed 20 Nov | in the app frame (`TG.rail`): rail on wide screens, bottom bar on a phone |
 
