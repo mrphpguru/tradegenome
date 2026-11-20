@@ -23,7 +23,7 @@ from bots.tradegenome_sentinel.data.sessions import bar_closed, closed
 HISTORY_START = datetime(2026, 1, 19, 12, 0, tzinfo=UTC)  # lq-0.2 January cut (owner decision 2026-10-13)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)  # held hundreds of thousands of times by every viewer (F48)
 class Entry:
     tf: Timeframe
     opened_at: datetime

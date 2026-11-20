@@ -60,7 +60,7 @@ def is_aligned(t: datetime, tf: Timeframe) -> bool:
     return t.timestamp() % (tf.minutes * 60) == 0
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)  # held hundreds of thousands of times by every viewer (F48)
 class Bar:
     """One completed candle. `valid` is False only for bars kept for reporting (they never reach a reader)."""
 

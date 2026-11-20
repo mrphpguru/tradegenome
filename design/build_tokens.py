@@ -98,7 +98,8 @@ def journal_block(t):
         START,
         ":root, " + ", ".join(DARK_PANELS) + " {", *lines, "}",
         ", ".join(DARK_PANELS) + " {  /* dark panels: drawn with the light theme's scale */", panel_tokens, "}",
-        "body { background-color: var(--tg-bg); color: var(--tg-ink); }",
+        # the page takes the token background, unless the body itself is a dark panel (the market terminals, F49)
+        "body:not(" + ", ".join(DARK_PANELS) + ") { background-color: var(--tg-bg); color: var(--tg-ink); }",
         ".bg-white { background-color: var(--tg-s1); }",
         *[f".bg-white\\/{a} {{ background-color: color-mix(in oklab, var(--tg-s1) {a}%, transparent); }}" for a in (50, 60, 70, 80, 85, 90, 95)],
         "input, select, textarea { background-color: var(--tg-s1); color: var(--tg-ink); border-color: var(--tg-rule-2); }",
@@ -107,6 +108,9 @@ def journal_block(t):
         "::placeholder { color: var(--tg-ink-3); }",
         # shade 200 / 300 is a border in the token scale; as text (a separator, a ×, a —) it reads as muted text (item 6)
         ", ".join(f".text-{f}-{n}" for f in NEUTRALS for n in (200, 300)) + " { color: var(--tg-ink-3); }",
+        # … except inside a dark panel, where 200 / 300 text is the light text it was drawn as
+        ":is(" + ", ".join(DARK_PANELS) + ") :is(" + ", ".join(f".text-{f}-200" for f in NEUTRALS) + ") { color: var(--tg-rule); }",
+        ":is(" + ", ".join(DARK_PANELS) + ") :is(" + ", ".join(f".text-{f}-300" for f in NEUTRALS) + ") { color: var(--tg-rule-2); }",
         "html[data-theme=\"dark\"] .shadow-sm, html[data-theme=\"dark\"] .shadow, html[data-theme=\"dark\"] .shadow-md { box-shadow: var(--tg-shadow-1); }",
         END,
     ])
