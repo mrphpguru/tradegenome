@@ -95,7 +95,16 @@ new ResizeObserver(() => { chart.applyOptions({ width: $("chart").clientWidth, h
 (() => { const b = $("sidebtn"); if (!b) return; let on = innerWidth > 1200;  // first visit: open where there is room
   try { const v = localStorage.getItem("tg.sidepanel"); if (v !== null) on = v === "1"; } catch { /* per viewer */ }
   const set = (v) => { on = v; document.body.classList.toggle("side-open", v); b.setAttribute("aria-pressed", String(v)); b.classList.toggle("on", v); try { localStorage.setItem("tg.sidepanel", v ? "1" : "0"); } catch { /* per viewer */ } };
-  set(on); b.addEventListener("click", () => set(!on)); })();
+  set(on); b.addEventListener("click", () => set(!on));
+  window.openSide = () => { if (!on) set(true); }; })();
+// Something on the chart that points into the side panel (the bias strip): open the panel first — on a phone the
+// sheet to Full — then scroll to it (owner 20 Nov: with the panel closed the tap did nothing)
+function showInPanel(el) {
+  if (!el) return;
+  if (typeof Sheet !== "undefined" && document.getElementById("sheet")) Sheet.open("full");
+  else if (window.openSide) window.openSide();
+  requestAnimationFrame(() => setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 260));
+}
 // One bar where it fits (owner 20 Nov, design by space): the chart's controls join the top bar; fitBar() tries one line
 // and drops the timeframe group to a second row only when the line is too short (a phone, a narrow window, Replay).
 (() => {
@@ -968,7 +977,7 @@ function initCommandBar() {
     S.stab = "now";
     try { localStorage.setItem(STAB_KEY, S.stab); } catch { /* per-viewer only */ }
     applySideTab();
-    $("regime").scrollIntoView({ behavior: "smooth", block: "start" });
+    showInPanel($("regime"));
   };
   syncChip();
   setInterval(syncChip, 1000);

@@ -72,6 +72,8 @@ const Sheet = (() => {
     peek(html) { if (peekText) peekText.innerHTML = html || ""; },
     // a ready setup (hold) or a closed trade (go / stop): the peek line lights until the sheet is touched
     ring(kind) { if (peek && !peek.classList.contains(kind)) peek.classList.add("ring", kind); },
+    // open to a height when the page points into the sheet (a tap on the bias strip); the user's own choice otherwise
+    open(s) { if (el && STATES.includes(s) && STATES.indexOf(s) > STATES.indexOf(state)) set(s); },
     get state() { return state; },
   };
 })();
