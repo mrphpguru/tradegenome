@@ -11,7 +11,7 @@ const results = [];
 function pageChecks(o) {
   const out = [], W = innerWidth, H = innerHeight, de = document.documentElement;
   const key = (el) => (el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + (el.classList.length ? "." + [...el.classList].slice(0, 2).join(".") : "")) + ' "' + (el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 40).replace(/\d/g, "#") + '"';  // digits masked: live prices must not look like new faults
-  const shown = (el) => { const s = getComputedStyle(el); if (s.visibility === "hidden" || s.display === "none" || +s.opacity === 0) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const shown = (el) => { if (el.checkVisibility && !el.checkVisibility({ contentVisibilityAuto: true, opacityProperty: true, visibilityProperty: true })) return false; const s = getComputedStyle(el); if (s.visibility === "hidden" || s.display === "none" || +s.opacity === 0) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   // inside a box that scrolls sideways (a wide table) or a fixed / sticky layer (bars over the page): not a fault there
   const inScroller = (el) => { for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) { const x = getComputedStyle(e).overflowX; if (x === "auto" || x === "scroll") return true; } return false; };
   const layer = (el) => { for (let e = el; e && e !== document.body; e = e.parentElement) { const p = getComputedStyle(e).position; if (p === "fixed" || p === "sticky") return e; } return null; };
