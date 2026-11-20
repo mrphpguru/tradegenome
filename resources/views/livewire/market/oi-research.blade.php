@@ -4,7 +4,7 @@
         <div class="flex items-center gap-5">
             <a href="{{ route('oi-terminal') }}" class="text-xs text-slate-400 hover:text-slate-200">← Live Terminal</a>
             <span class="text-sm font-bold tracking-[0.25em] text-white">RESEARCH&nbsp;SCORECARD</span>
-            <div class="flex items-center gap-1 rounded-lg bg-slate-800/70 p-1">
+            <div class="flex min-w-0 items-center gap-1 overflow-x-auto rounded-lg bg-slate-800/70 p-1">{{-- swipes inside the bar, never widens the page (F49) --}}
                 <button wire:click="setInstrument('')" @class(['rounded-md px-3 py-1 text-xs font-semibold transition', 'bg-white text-slate-900' => $instrument === '', 'text-slate-300 hover:bg-slate-700/60 hover:text-white' => $instrument !== ''])>All</button>
                 @foreach ($instruments as $i)
                     <button wire:click="setInstrument('{{ $i }}')" @class(['rounded-md px-3 py-1 text-xs font-semibold transition', 'bg-white text-slate-900' => $instrument === $i, 'text-slate-300 hover:bg-slate-700/60 hover:text-white' => $instrument !== $i])>{{ $i }}</button>

@@ -4,7 +4,7 @@
         <div class="flex items-center gap-5">
             <a href="{{ route('oi-terminal') }}" class="text-xs text-slate-400 hover:text-slate-200">← Live Terminal</a>
             <span class="text-sm font-bold tracking-[0.25em] text-white">OI&nbsp;REPLAY</span>
-            <div class="flex items-center gap-1 rounded-lg bg-slate-800/70 p-1">
+            <div class="flex min-w-0 items-center gap-1 overflow-x-auto rounded-lg bg-slate-800/70 p-1">{{-- swipes inside the bar, never widens the page (F49) --}}
                 @foreach ($instruments as $i)
                     <button wire:click="setInstrument('{{ $i }}')" @class([
                         'rounded-md px-3 py-1 text-xs font-semibold transition',
@@ -40,7 +40,7 @@
                     <button wire:click="togglePlay" @class(['rounded-md px-4 py-1.5 font-semibold', 'bg-rose-500 text-white' => $playing, 'bg-emerald-500 text-white' => ! $playing])>{{ $playing ? '❚❚ Pause' : '▶ Play' }}</button>
                     <button wire:click="step" class="rounded-md bg-slate-800 px-2.5 py-1.5 text-slate-200 hover:bg-slate-700" title="Step forward">⏭</button>
                 </div>
-                <div class="flex items-center gap-1 rounded-lg bg-slate-800/70 p-1">
+                <div class="flex min-w-0 items-center gap-1 overflow-x-auto rounded-lg bg-slate-800/70 p-1">{{-- swipes inside the bar, never widens the page (F49) --}}
                     @foreach ([1, 2, 5, 10] as $sp)
                         <button wire:click="setSpeed({{ $sp }})" @class([
                             'rounded px-2 py-0.5 text-xs font-semibold transition',
