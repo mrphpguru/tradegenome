@@ -114,10 +114,10 @@ function stateAt(f, t) {
 }
 
 function bars(tf) { return (S.day.bars[tf] || []).filter((b) => b.ct <= S.asOf); }
-// Real-time replay (owner 19 Nov): the candle forming at the replay clock, from the day's 1M bars (Replay.formingAt);
-// only while a real-time speed is chosen, so the 3M-step replay is unchanged. Display only, never a fact input.
+// The candle forming at the replay clock, from the day's 1M bars (Replay.formingAt), at every speed (owner 20 Nov: at
+// "3M ×1" a 15M / 1H / 4H candle stayed empty, then appeared whole). Display only, never a fact input.
 function replayForming(tf) {
-  if (!S.realClock || !S.day || !S.day.bars["1M"]) return [];
+  if (!S.day || !S.day.bars["1M"]) return [];
   const sec = (TFS.find(([n]) => n === tf) || [])[1];
   const f = sec ? Replay.formingAt(S.day.bars["1M"], S.asOf, sec) : null;
   return f ? [f] : [];

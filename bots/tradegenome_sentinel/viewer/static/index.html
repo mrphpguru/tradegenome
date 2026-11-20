@@ -796,7 +796,11 @@
     #sheet .sptext .n { font-family: var(--num); } #sheet .sptext .up, #sheet .sptext .ar.dn { color: var(--go); } #sheet .sptext .down { color: var(--stop); } #sheet .sptext .ar.up { color: var(--hold); }
     #sheet .sptext .mute { color: var(--ink-2); }
     #sheet .spchev { flex: none; color: var(--ink-3); font-size: 12px; touch-action: none; cursor: pointer; padding: 6px 2px; }
-    #sheet .spctl { flex: 1 1 auto; min-width: 0; } #sheet .spctl:empty { display: none; } #sheet .spctl .ctl { margin: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    #sheet .spctl { flex: 1 1 auto; min-width: 0; } #sheet .spctl:empty { display: none; }
+    #sheet .spctl .ctl { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    #sheet .spctl .ctl input[type=range] { flex: 1 1 120px; min-width: 90px; order: 3; }
+    #sheet .spctl .ctl #cback, #sheet .spctl .ctl #cfwd, #sheet .spctl .ctl #speed { order: 4; }
+    #sheet[data-state="peek"] .spctl .ctl #cback, #sheet[data-state="peek"] .spctl .ctl #cfwd, #sheet[data-state="peek"] .spctl .ctl #speed { display: none; }
     body.live #sheet .spctl { display: none; } body:not(.live) #sheet .sptext { display: none; }
     #sheet .speek.ring.hold { background: var(--hold-bg); box-shadow: inset 3px 0 0 var(--hold); }
     #sheet .speek.ring.go { background: var(--go-bg); box-shadow: inset 3px 0 0 var(--go); } #sheet .speek.ring.stop { background: var(--stop-bg); box-shadow: inset 3px 0 0 var(--stop); }

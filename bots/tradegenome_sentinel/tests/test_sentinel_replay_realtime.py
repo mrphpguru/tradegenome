@@ -55,3 +55,11 @@ def test_the_page_offers_half_and_real_speed():
     assert '<option value="1" selected>3M ×1</option>' in page  # the step replay stays the default
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     assert "replayForming(S.tf)" in app and 'setAsOfSec(S.asOf + 0.25 * +v.slice(1))' in app
+
+
+def test_the_forming_candle_shows_at_every_speed():
+    """Owner 20 Nov: at "3M ×1" a 15M / 1H / 4H candle stayed empty, then appeared whole; it forms at every speed."""
+    from pathlib import Path
+    app = (Path(__file__).resolve().parents[1] / "viewer" / "static" / "app.js").read_text(encoding="utf-8")
+    fn = app[app.index("function replayForming(tf) {"):app.index("function replayClock()")]
+    assert "realClock" not in fn and "Replay.formingAt" in fn
