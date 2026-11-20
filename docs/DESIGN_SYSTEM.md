@@ -186,7 +186,7 @@ Every finding of the checks (DS2) and of the owner's review has a row here until
 | F12 | White text on the dark-theme accent button 2.5:1 | buttons, badges | open | DS5: dark text on the light accent, or a deeper accent |
 | F13 | The chart page carries 85 colours of its own (14 named + c1–c71) | chart page | ✓ fixed 20 Nov | every one folded onto a token by its role; `tokens.json` gained `scrim` and the chart hues (teal, orange, purple, sky, pink, violet); the generator writes the chart page's token block. Dark looks the same; light follows the approved palette |
 | F14 | Strategies page has its own colours (an older navy palette, no light theme, Inter) | Strategies | ✓ fixed 20 Nov | on the tokens (30 raw colours folded), the app's dark / light switch, Geist; the generator writes its token block |
-| F15 | Rules, Your decisions, Alerts each define their own headings, tables and tabs | home pages | open | DS3: onto the shared components |
+| F15 | Rules, Your decisions, Alerts each defined their own headings, tables, tabs, notes, inputs, switches and cards | home pages | ✓ fixed 20 Nov | `tg-prose` (plain headings, paragraphs, notes, tables, inputs take the gallery parts' own declarations), `tg-switch`, `tg-stats`, `tg-tabs`, `tg-btn`, a shared `tg-sheet`; each page keeps only its layout. Before / after compared: same look, spacing evened out; no sideways scroll on a phone |
 | F16 | Laravel pages: own palette and Figtree font | journal, account | open | DS3: Tailwind `tg-` tokens, Geist |
 | F17 | Today ready in 1.5 s once (TV width, light) | Today | watch | one run; re-measure in each check |
 | F18 | Pages behind a login (journal, account) are not checked | Laravel | open | DS2b: a check user that signs in |
