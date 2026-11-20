@@ -107,14 +107,10 @@ def card_keyboard(c: dict, url: str | None) -> dict | None:
     return notify.with_show(kb, notify.phone_url(url)) if url else kb
 
 
-def story_url(card_id: str, url: str | None) -> str | None:
-    """The chart link of a strategy step: its trade's Story view (89_TRADE_STORY.md), on the same chart as the step."""
-    if not url or card_id.split("|", 1)[0] not in STORY_KINDS:
-        return url
-    return url.split("?", 1)[0] + "?mode=live&story=" + urllib.parse.quote(card_id, safe="")
+story_url = cards.story_url  # one helper for the loop, the Alerts page and the tests
 
 
-STORY_KINDS = ("trend200", "ema5", "ema5_near", "emabuy", "ngfvg")  # every strategy tells its trade's story  # strategies whose engine tells its trade's story; the others follow
+STORY_KINDS = cards.STORY_KINDS  # strategies whose engine tells its trade's story; the others follow
 
 
 def open_trades(market_key: str, now: datetime) -> list[dict]:

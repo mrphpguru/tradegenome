@@ -15,6 +15,7 @@ const Story = (() => {
     return LAYERS.find(([x]) => x === k)[1];
   };
   let st = null;  // { id, story, back, layers, sel, timer }
+  let notes = [];  // what the trader wrote on this trade (Telegram replies and story notes), oldest first
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const hm = (ms) => new Date(ms + 19800000).toISOString().slice(11, 16);
   const col = (c) => (typeof TH !== "undefined" ? TH.c(c) : c);
@@ -24,6 +25,7 @@ const Story = (() => {
     const r = await fetch(`/api/story?id=${encodeURIComponent(id)}`);
     const d = await r.json();
     if (!r.ok || !d.story) throw new Error(d.error || `HTTP ${r.status}`);
+    notes = d.notes || [];
     return d.story;
   }
 
@@ -339,6 +341,10 @@ const Story = (() => {
       `<div class="stsec">The story <small>tap a step: its candle</small></div><div class="ststeps">${steps}</div>` +
       `<div class="stsec">What the rule saw</div><ul class="stchecks">${checks}</ul>` +
       (facts ? `<div class="stsec">Facts</div><div class="stfacts">${facts}</div>` : "") +
+      `<div class="stsec">Your notes <small>what you saw, what you learned</small></div>` +
+      (notes.length ? `<ul class="stnotes">${notes.map((n) => `<li><span class="t">${esc(n.at.slice(5, 16).replace("T", " "))}</span> ${esc(n.text)}</li>`).join("")}</ul>` : "") +
+      `<textarea class="stnoteinput" rows="3" maxlength="1500" placeholder="e.g. the break was strong, but price stalled at the Asia low"></textarea>` +
+      `<div class="stbtns"><button type="button" data-act="note">Save note</button><span class="stsaved" role="status"></span></div>` +
       `<div class="stsec">On the chart</div><div class="stlayers">${layers}</div>` +
       `<p class="stfoot">Hover or tap anything drawn on the chart for what it is. ${live ? "" : "In Replay the story is drawn as far as the replay time; step or play to watch it unfold."}</p>`;
     p.onclick = (e) => {
@@ -349,6 +355,7 @@ const Story = (() => {
       if (a.dataset.act === "back") close();
       else if (a.dataset.act === "replay") replay();
       else if (a.dataset.act === "live") { enterLive(); }
+      else if (a.dataset.act === "note") saveNote(p);
       else if (a.dataset.act === "frame") { st.sel = null; if (S.tf !== s.tf) selectTfFromPanel(s.tf); render(); frame(true); panel(); }
     };
     p.onchange = (e) => {
@@ -357,6 +364,22 @@ const Story = (() => {
       c.checked ? st.layers.add(c.dataset.layer) : st.layers.delete(c.dataset.layer);
       render();
     };
+  }
+
+  // a note on this trade: saved in the decisions record, as a Telegram reply is (Your decisions, the reviews)
+  async function saveNote(p) {
+    const box = p.querySelector(".stnoteinput"), out = p.querySelector(".stsaved"), text = (box.value || "").trim();
+    if (!text) { out.textContent = "Write something first."; return; }
+    out.textContent = "Saving…";
+    try {
+      const r = await fetch("/api/story/note", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: st.id, text }) });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+      notes = d.notes || notes;
+      panel();
+      const o = document.querySelector("#storypanel .stsaved");
+      if (o) o.textContent = "Saved · it shows in Your decisions";
+    } catch (e) { out.textContent = `Not saved: ${e.message}`; }
   }
 
   // the prices the price axis keeps on screen: entry, SL (first and now), target / the next R level

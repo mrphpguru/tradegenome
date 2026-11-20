@@ -206,7 +206,9 @@ function tradesCard(p, market, engine) {
     const r = x.real;
     const link = engine === "ngfvg" ? `/?mode=live&show=${new Date(x.entry_ms).toISOString().replace(".000Z", "Z")}&tf=3M&levels=${[x.entry, x.stop, x.target].filter(Boolean).join(",")}`
       : engine === "trend200" ? trendLink(x) : engine === "emabuy" ? `/?mode=live&ebpast=30&ebsel=${x.entry_ms}` : `/?mode=live&ema5past=30&e5sel=${x.entry_ms}`;
-    const chart = (market === "xau" || engine === "ngfvg") && now - x.entry_ms < 28 * 86400e3 ? `<a href="${link}" title="Open the chart at this setup">chart ↗</a>` : '<span class="mute" title="Older than the chart\'s 30-day overlay">—</span>';
+    const sid = storyId(engine, x), story = sid && now - x.entry_ms < STORY_DAYS[engine] * 86400e3;
+    const chart = story ? `<a href="./?mode=live&story=${encodeURIComponent(sid)}" title="The whole trade told on the chart: how it formed, the SL and every step">story ↗</a>`
+      : (market === "xau" || engine === "ngfvg") && now - x.entry_ms < 28 * 86400e3 ? `<a href="${link}" title="Open the chart at this setup">chart ↗</a>` : '<span class="mute" title="Older than the chart\'s 30-day overlay">—</span>';
     const kind = x.skipped ? "skipped" : x.status === "void" ? "void" : x.status === "skip" ? "atrskip" : x.status === "win" ? "win" : x.status === "loss" ? "loss" : "open";
     return `<tr data-kind="${kind}" data-real="${r ? 1 : 0}"${x.entry_ms >= (p.since_ms || Infinity) ? ' style="background:#0f1f17"' : ""}>` +
       `<td>${dt(x.entry_ms)}</td><td class="side-${x.side}">${x.side === "short" ? "▼ SELL" : "▲ BUY"}</td>` +
@@ -260,6 +262,17 @@ function totalsTable(list) {
 }
 
 // EMA200 trendline F1: the live chart at the break candle with the line level, entry and stop drawn
+// A trade's Story view (89_TRADE_STORY.md): its id is the strategy and the trade's own key, as on its Telegram card.
+// The engines read so many days back, so older trades open the chart instead.
+const STORY_DAYS = { ema5: 3, emabuy: 7, ngfvg: 21, trend200: 21 };
+function storyId(engine, x) {
+  if (engine === "ema5" && x.ret_ms) return `ema5|${x.side}|${x.ret_ms}`;
+  if (engine === "emabuy" && x.ret_ms) return `emabuy|long|${x.ret_ms}`;
+  if (engine === "trend200" && x.conf_ms) return `trend200|f1|${x.side}|${x.conf_ms}`;
+  if (engine === "ngfvg" && x.conf_ms) return `ngfvg|${x.conf_ms}`;
+  return null;
+}
+
 function trendLink(x) {
   const at = new Date(x.conf_ms).toISOString().replace(".000Z", "Z");
   return `/?mode=live&show=${at}&tf=15M&levels=${[x.level, x.entry, x.stop].filter((v) => v != null).join(",")}`;
@@ -272,7 +285,9 @@ function trendBacktestCard(list) {
   const by = { stop: "SL", "1R": "SL at entry", "2R": "+1R lock", "3R": "+2R lock", trail: "trail", time: "3 days" };
   const rows = list.map((x, i) => {
     totalR += +x.r;
-    const chart = now - x.entry_ms < 28 * 86400e3 ? `<a href="${trendLink(x)}" title="Open the chart at the break">chart ↗</a>` : '<span class="mute" title="Older than the live chart\'s 30 days">—</span>';
+    const sid = storyId("trend200", x);
+    const chart = sid && now - x.entry_ms < STORY_DAYS.trend200 * 86400e3 ? `<a href="./?mode=live&story=${encodeURIComponent(sid)}" title="The whole trade told on the chart">story ↗</a>`
+      : now - x.entry_ms < 28 * 86400e3 ? `<a href="${trendLink(x)}" title="Open the chart at the break">chart ↗</a>` : '<span class="mute" title="Older than the live chart\'s 30 days">—</span>';
     return `<tr><td>${i + 1}</td><td>${dt(x.entry_ms)}</td><td class="side-${x.side}">${x.side === "short" ? "▼ SELL" : "▲ BUY"}</td><td>${esc(x.level)}</td>` +
       `<td>${esc(x.entry)}</td><td>${esc(x.stop)}</td><td>${(+x.risk_pts).toFixed(UNITS.dp)}</td><td>${esc(x.exit)}</td><td>${dt(x.exit_ms)}</td><td>${esc(by[x.exit_kind] || x.exit_kind)}</td>` +
       `<td>${(+x.r >= 0 ? "+" : "") + (+x.r).toFixed(2)}R</td><td>${pts(x.net_pts)}</td><td>${usd(x.net_usd)}</td><td>${usd(running[i])}</td><td>${chart}</td></tr>`;

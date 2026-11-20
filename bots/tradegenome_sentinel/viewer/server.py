@@ -924,7 +924,7 @@ class Handler(BaseHTTPRequestHandler):
         x = next((r for r in trend200.book(P) if r["key"] == key), None)
         if x is None:
             return self._json({"error": "that trade is not in the last 21 days"}, 404)
-        return self._json({"id": sid, "story": trend200.story(P, x)})
+        return self._json({"id": sid, "story": trend200.story(P, x), "notes": self._story_notes(sid)})
 
     def _story_ngfvg(self, sid: str):
         """An FVG after CHoCH signal's story (natural gas, crude): the loop's own book over its minutes."""
@@ -943,7 +943,7 @@ class Handler(BaseHTTPRequestHandler):
         st = eng.story_of(minutes, sid, (state.get("ngfvg") or {}).get("all_from_ms"))
         if st is None:
             return self._json({"error": "that signal is not in the minutes read"}, 404)
-        return self._json({"id": sid, "story": st})
+        return self._json({"id": sid, "story": st, "notes": self._story_notes(sid)})
 
     def _story_emabuy(self, sid: str):
         """An EMA buy 15M setup's story (gold): the loop's own 15M scan over the recorder's last 7 days."""
@@ -960,7 +960,33 @@ class Handler(BaseHTTPRequestHandler):
         st = emabuy.story_of(minutes, emabuy.settings_of(alert_store.load(m)["settings"].get("emabuy")), sid)
         if st is None:
             return self._json({"error": "that setup is not in the last 7 days of recorded minutes"}, 404)
-        return self._json({"id": sid, "story": st})
+        return self._json({"id": sid, "story": st, "notes": self._story_notes(sid)})
+
+    def _story_note(self):
+        """POST {id, text}: saved in the decisions record on the card's trade, as a Telegram reply is (source "story"), so
+        it shows in Your decisions and the reviews."""
+        from bots.tradegenome_sentinel.decisions import core as dec
+        length = int(self.headers.get("Content-Length", "0"))
+        if length <= 0 or length > 8192:
+            return self._json({"error": "bad length"}, HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+        try:
+            body = json.loads(self.rfile.read(length))
+            sid, text = str(body.get("id") or ""), str(body.get("text") or "").strip()
+        except (ValueError, json.JSONDecodeError, AttributeError) as e:
+            return self._json({"error": str(e)}, 400)
+        if not text:
+            return self._json({"error": "write something first"}, 400)
+        market = self.state.profile.key
+        row = dec.story_row(market, sid)
+        if row is None:
+            return self._json({"error": "this trade has no alert on this market to save the note on"}, 404)
+        dec.record(market, row, "note", text, source="story")
+        return self._json({"saved": True, "notes": dec.notes_of(market, row)})
+
+    def _story_notes(self, sid: str) -> list[dict]:
+        from bots.tradegenome_sentinel.decisions import core as dec
+        row = dec.story_row(self.state.profile.key, sid)
+        return dec.notes_of(self.state.profile.key, row) if row else []
 
     def _story_ema5(self, sid: str):
         """An EMA5 setup's or near miss's story on this market: the loop's own scan over the recorder's last 3 days."""
@@ -978,7 +1004,7 @@ class Handler(BaseHTTPRequestHandler):
         st = ema5.story_of(minutes, s, sid, m.key)
         if st is None:
             return self._json({"error": "that setup is not in the last 3 days of recorded minutes"}, 404)
-        return self._json({"id": sid, "story": st})
+        return self._json({"id": sid, "story": st, "notes": self._story_notes(sid)})
 
     def _ema5_past(self, url) -> None:
         """EMA5 setups of the last `days` trading days (1–30) with the saved settings, each followed to its result on
@@ -1054,6 +1080,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._ticket(path)
         if path in ("/api/alerts/add", "/api/alerts/edit", "/api/alerts/delete", "/api/alerts/settings", "/api/alerts/test"):
             return self._alerts_post(path)
+        if path == "/api/story/note":  # a note on a strategy trade from its Story view (89_TRADE_STORY.md)
+            return self._story_note()
         if path == "/api/lots/levels":  # a lot's SL / TP typed on the page (38_COINDCX_LOTS.md): recorded, never ordered
             from bots.tradegenome_sentinel.account import lots as lots_mod
             length = int(self.headers.get("Content-Length", "0"))

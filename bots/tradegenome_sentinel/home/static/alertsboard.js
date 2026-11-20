@@ -104,7 +104,8 @@ const ABoard = {
           `<span class="d3"> · ${e(x.line)}</span>${x.url ? "</a>" : ""}</li>`).join("");
         html += `<div class="hrow card ${e(r.category)}"><span class="t">${ABoard.hm(r.at_ms)}</span>` +
           `<div><div class="h">${e(r.card_head || title)}</div><div class="m">${e(last.step)} · ${e(first)}</div>` +
-          `<details class="steps"><summary>${r.steps.length} ${r.steps.length === 1 ? "step" : "steps"}</summary><ol>${list}</ol></details>${notes}</div>` +
+          `<details class="steps"><summary>${r.steps.length} ${r.steps.length === 1 ? "step" : "steps"}</summary><ol>${list}</ol></details>` +
+          (r.story_url ? `<a class="story" href="${e(link(r.story_url))}">📖 Story on the chart</a>` : "") + `${notes}</div>` +
           `<div class="o">${ABoard.outcome(r)}</div></div>`;
         continue;
       }

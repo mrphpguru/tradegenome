@@ -151,6 +151,7 @@ def group_cards(rows: list[dict], root=store.ROOT) -> list[dict]:
         if decided:  # Left / Took and notes were saved on the setup's ready step; they belong to the whole card
             top["decision"], top["notes"] = decided.get("decision"), decided.get("notes")
         top["card_head"] = c.get("head") or top.get("title")
+        top["story_url"] = cards.story_url(cid, next((x.get("url") for x in reversed(rs) if x.get("url")), None)) if cid.split("|", 1)[0] in cards.STORY_KINDS else None
         top["card_state"] = c.get("state")
         top["steps"] = [{"id": x["id"], "at_ms": x["at_ms"], "event": x.get("event"), "step": names.get(x["id"]) or x.get("event"),
                          "line": (x.get("text") or "").split("\n")[0], "url": x.get("url")} for x in rs]

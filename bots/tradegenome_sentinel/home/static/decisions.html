@@ -81,7 +81,12 @@ async function load() {
   $("sample").textContent = t.all.closed < data.small_sample ? `Small sample: ${t.all.closed} closed, need ${data.small_sample} before reading much into this.` : `${t.all.closed} closed trades in this record.`;
   periods();
   $("trades").innerHTML = data.trades.map((r) => {
-    const href = r.url ? rehost(r.url) : null, res = r.result && !r.result.no_trade ? r.result : null;
+    // a strategy trade opens its Story view (doc 89: its id is the strategy and the trade key, as on its card); the
+    // engines read EMA5 3 days, EMA buy 7, FVG and the trendline 21, so older ones open the moment as before
+    const days = { ema5: 3, emabuy: 7, ngfvg: 21, trend200: 21 }[r.engine], recent = days && r.at && Date.now() - Date.parse(r.at) < days * 86400e3;
+    const base = r.url ? rehost(r.url) : null;
+    const href = base && recent ? `${base.split("?")[0]}?mode=live&story=${encodeURIComponent(`${r.engine}|${r.key}`)}` : base;
+    const res = r.result && !r.result.no_trade ? r.result : null;
     const out = r.result && r.result.no_trade ? `No trade (${esc(r.result.no_trade)})` : res ? OUT[res.won ? "won" : res.r === 0 ? "breakeven" : "lost"] : '<span class="mute">Open or no record</span>';
     const when = r.at ? ist(r.at) : "";
     return `<tr><td>${href ? `<a href="${esc(href)}">${esc(when)}</a>` : esc(when)}</td><td class="l">${esc(r.label)} ${esc(r.side)} ${esc(r.name)}</td><td class="l">${r.action === "left" ? "Left" : r.action === "took" ? "Took it" : r.setup ? '<span class="mute">No decision</span>' : '<span class="mute">Note only, not counted</span>'}</td>

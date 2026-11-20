@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import time
+import urllib.parse
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -25,6 +26,14 @@ IST = timedelta(hours=5, minutes=30)
 STALE_MS = 6 * 3_600_000
 KEEP_MS = 3 * 86_400_000  # finished cards stay in the file this long (replies to them still find their setup)
 RULE = "────────"
+STORY_KINDS = ("trend200", "ema5", "ema5_near", "emabuy", "ngfvg")  # strategies whose engine tells its trade's story (89_TRADE_STORY.md)
+
+
+def story_url(card_id: str, url: str | None) -> str | None:
+    """The chart link of a strategy step: its trade's Story view (89_TRADE_STORY.md), on the same chart as the step."""
+    if not url or card_id.split("|", 1)[0] not in STORY_KINDS:
+        return url
+    return url.split("?", 1)[0] + "?mode=live&story=" + urllib.parse.quote(card_id, safe="")
 
 
 def _path(market: str, root: Path) -> Path:

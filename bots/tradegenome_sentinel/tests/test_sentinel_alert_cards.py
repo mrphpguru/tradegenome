@@ -129,3 +129,22 @@ def test_every_message_of_a_strategy_card_opens_its_story():
     assert u == "http://127.0.0.1:8766/?mode=live&story=ema5%7Cshort%7C1795134240000"
     assert loop.story_url("price|x", "http://h/?show=1") == "http://h/?show=1"  # not a strategy: its moment, as before
     assert loop.story_url("ema5|short|1", None) is None
+
+
+def test_a_story_note_is_saved_on_the_cards_trade_and_read_back(tmp_path):
+    """89_TRADE_STORY.md: a note from the Story view goes in the decisions record on the card's trade (the step that
+    asked Left / Took), as a Telegram reply does; a near miss (no Left / Took) takes notes on its card too."""
+    from bots.tradegenome_sentinel.alerts import store
+    from bots.tradegenome_sentinel.decisions import core as dec
+    m, aroot, droot = store.MARKETS["xau"], tmp_path / "alerts", tmp_path / "dec"
+    store.record(m, {"id": "f1", "kind": "ema5", "event": "heads_up", "card": "ema5|short|9", "ema5_key": "short|9", "at_utc": "2026-11-20T00:00:00+00:00"}, aroot)
+    store.record(m, {"id": "f2", "kind": "ema5", "event": "ready", "card": "ema5|short|9", "ema5_key": "short|9", "at_utc": "2026-11-20T00:03:00+00:00"}, aroot)
+    store.record(m, {"id": "f3", "kind": "ema5", "event": "result", "card": "ema5|short|9", "ema5_key": "short|9", "at_utc": "2026-11-20T00:40:00+00:00"}, aroot)
+    row = dec.story_row("xau", "ema5|short|9", aroot)
+    assert row["id"] == "f2"  # the ready step: where Left / Took was asked
+    dec.record("xau", row, "note", "stalled at the Asia low", source="story", root=droot)
+    assert [n["text"] for n in dec.notes_of("xau", row, droot)] == ["stalled at the Asia low"]
+    store.record(m, {"id": "n1", "kind": "ema5_near", "event": "near_ready", "card": "ema5_near|short|5", "at_utc": "2026-11-20T01:00:00+00:00"}, aroot)
+    near = dec.story_row("xau", "ema5_near|short|5", aroot)
+    assert near["id"] == "n1" and dec.trade_of(near) == ("ema5_near", "ema5_near|short|5")
+    assert dec.story_row("xau", "ema5|long|1", aroot) is None

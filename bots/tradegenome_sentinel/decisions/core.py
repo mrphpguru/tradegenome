@@ -17,9 +17,10 @@ from bots.tradegenome_sentinel.data import native
 
 ROOT = native.STORAGE / "decisions"
 IST = timedelta(hours=5, minutes=30)
-KEYS = {"ema5": "ema5_key", "emabuy": "emabuy_key", "ngfvg": "ngfvg_key", "trend200": "trend200_key", "trade": "trade_id"}
+KEYS = {"ema5": "ema5_key", "emabuy": "emabuy_key", "ngfvg": "ngfvg_key", "trend200": "trend200_key", "trade": "trade_id",
+        "ema5_near": "card"}  # a near miss is known by its card (notes only: it never asks Left / Took)
 NAMES = {"ema5": "EMA5", "emabuy": "EMA buy 15M", "ngfvg": "FVG after CHoCH", "trend200": "EMA200 trendline F1",
-         "trade": "Your trade"}
+         "trade": "Your trade", "ema5_near": "EMA5 near miss"}
 ASK_EVENTS = {"ema5": ("ready",), "emabuy": ("ready",), "ngfvg": ("setup", "place"), "trend200": ("ready",)}
 ACTIONS = ("left", "took")
 SMALL_SAMPLE = 30
@@ -60,6 +61,23 @@ def find_by_text(message: str, root: Path = store.ROOT) -> tuple[str, dict] | No
     """The message a reply points at, by its text as sent: title, new line, body."""
     found = [(k, r) for k, r in _fired(root) if f"{r.get('title')}\n{r.get('text')}" == message]
     return max(found, key=lambda x: x[1].get("at_utc") or "") if found else None
+
+
+def story_row(market: str, card_id: str, alerts_root: Path = store.ROOT) -> dict | None:
+    """The fired alert a story's note is saved on (89_TRADE_STORY.md): the card's step that asked Left / Took, else its
+    newest step that names a trade."""
+    m = store.MARKETS.get(market)
+    if m is None:
+        return None
+    rows = [r for r in store.fired(m, alerts_root) if r.get("card") == card_id and trade_of(r)]
+    return next((r for r in reversed(rows) if asks(r)), None) or (rows[-1] if rows else None)
+
+
+def notes_of(market: str, row: dict, root: Path = ROOT) -> list[dict]:
+    """Every note saved on that trade (Telegram replies and story notes), oldest first."""
+    t = trade_of(row)
+    return [{"at": d["at_utc"], "text": d["text"], "source": d.get("source")} for d in load(root)
+            if t and d["market"] == market and d["engine"] == t[0] and str(d["key"]) == t[1] and d.get("text")]
 
 
 def chosen(row_id: str, root: Path = ROOT) -> str | None:
