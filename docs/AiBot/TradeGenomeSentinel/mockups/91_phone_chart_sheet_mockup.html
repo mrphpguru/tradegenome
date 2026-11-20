@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone chart sheet · mockup 91</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<style>
+/* Mockup 91 (docs/DESIGN_SYSTEM.md F8, owner 20 Nov: "phone is not an exception"): the phone chart page never scrolls.
+   Token values copied from design/tokens.json for the mockup only. */
+:root, [data-theme="dark"] { --bg:#0c0f15; --s1:#11151d; --s2:#171c26; --s3:#1e2431; --rule:#1d2330; --rule-2:#2a3141; --ink:#e7eaf0; --ink-2:#a1a9b8; --ink-3:#6b7486;
+  --accent:#8b9cff; --accent-bg:rgba(139,156,255,.12); --go:#3ccf91; --go-bg:rgba(60,207,145,.12); --stop:#f06a6a; --stop-bg:rgba(240,106,106,.12); --hold:#f2b84b; --hold-bg:rgba(242,184,75,.13); --up:#22c55e; --dn:#ef4444; color-scheme: dark; }
+[data-theme="light"] { --bg:#f6f6f3; --s1:#fff; --s2:#f3f3ef; --s3:#ebebe6; --rule:#e6e5df; --rule-2:#d6d5ce; --ink:#15171c; --ink-2:#505663; --ink-3:#858a95;
+  --accent:#4f5fe8; --accent-bg:rgba(79,95,232,.09); --go:#13915e; --go-bg:rgba(19,145,94,.09); --stop:#d23f3f; --stop-bg:rgba(210,63,63,.08); --hold:#b5791a; --hold-bg:rgba(181,121,26,.11); --up:#22c55e; --dn:#ef4444; color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #2b2f38; color: #e7eaf0; font: 14px/1.45 Geist, system-ui, sans-serif; }
+.ctl { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; padding: 12px max(16px, env(safe-area-inset-left)); background: #1b1f27; font-size: 13px; }
+.ctl b { margin-right: 6px; } .ctl button { border: 1px solid #3a4152; background: #252a35; color: #e7eaf0; border-radius: 6px; padding: 4px 10px; cursor: pointer; font: inherit; }
+.ctl button.on { background: #8b9cff; color: #0c0f15; border-color: #8b9cff; }
+.row { display: flex; flex-wrap: wrap; gap: 28px; justify-content: center; padding: 22px 16px; }
+.cap { text-align: center; font-size: 13px; color: #c9cfdb; margin-top: 8px; max-width: 390px; }
+/* the phone: 390 × 844 CSS px, safe areas drawn */
+.phone { width: 390px; height: 844px; border-radius: 34px; overflow: hidden; background: var(--bg); color: var(--ink); position: relative; box-shadow: 0 20px 60px rgba(0,0,0,.45);
+  display: grid; grid-template-rows: 44px 44px 40px 32px minmax(0, 1fr) var(--sheet) 58px; }
+.notch { background: var(--bg); display: flex; align-items: flex-end; justify-content: space-between; padding: 0 22px 6px; font: 600 13px Geist Mono, monospace; }
+.top { display: flex; align-items: center; gap: 6px; padding: 0 10px; border-bottom: 1px solid var(--rule); }
+.mkt { font-weight: 650; } .live { display: inline-flex; gap: 6px; align-items: center; padding: 3px 9px; border-radius: 999px; background: var(--go-bg); color: var(--go); font: 600 12.5px Geist Mono, monospace; }
+.live i { width: 6px; height: 6px; border-radius: 50%; background: var(--go); } .sp { flex: 1; }
+.ib { width: 36px; height: 32px; border-radius: 8px; border: 1px solid var(--rule-2); background: var(--s1); display: grid; place-items: center; font-size: 14px; position: relative; }
+.ib em { position: absolute; top: -5px; right: -5px; font: 600 10px Geist Mono, monospace; font-style: normal; background: var(--hold); color: #000; border-radius: 999px; padding: 0 4px; }
+.tfs { display: flex; gap: 4px; padding: 6px 10px; overflow: hidden; } .tfs span { padding: 4px 11px; border-radius: 7px; border: 1px solid var(--rule-2); font: 500 12.5px Geist Mono, monospace; color: var(--ink-2); flex: none; }
+.tfs span.on { border-color: var(--accent); color: var(--accent); background: var(--accent-bg); }
+.bias { margin: 0 10px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 8px; background: var(--stop-bg); color: var(--stop); font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; }
+.bias small { color: var(--ink-3); font-weight: 500; margin-left: auto; }
+.chart { position: relative; min-height: 0; } .chart canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* the sheet: it pushes the chart (grid row), never covers it */
+.sheet { border-top: 1px solid var(--rule-2); background: var(--s1); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px rgba(0,0,0,.18); display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.grab { flex: none; height: 18px; display: grid; place-items: center; cursor: grab; } .grab i { width: 38px; height: 4px; border-radius: 3px; background: var(--rule-2); }
+.peek { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 12px 10px; font-size: 13px; min-width: 0; }
+.peek .side { font-weight: 700; color: var(--stop); } .peek .n { font-family: Geist Mono, monospace; white-space: nowrap; } .peek .r { color: var(--go); font-weight: 600; }
+.peek .lv { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.peek .chev { margin-left: auto; color: var(--ink-3); font-size: 12px; white-space: nowrap; }
+.body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 12px 12px; display: grid; gap: 10px; align-content: start; }
+.card { border: 1px solid var(--rule); border-radius: 12px; padding: 10px 12px; background: var(--bg); }
+.card.pos { border-left: 3px solid var(--stop); } .card h4 { margin: 0 0 6px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); }
+.kv { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; font-size: 13px; } .kv b { font: 500 13px Geist Mono, monospace; text-align: right; }
+.acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; } .acts span { padding: 6px 11px; border-radius: 8px; border: 1px solid var(--rule-2); font-size: 13px; font-weight: 500; }
+.acts .x { border-color: var(--stop); color: var(--stop); } .acts .pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+.lvl { display: grid; grid-template-columns: 16px 76px 1fr auto; gap: 6px; font-size: 13px; padding: 5px 0; border-top: 1px solid var(--rule); } .lvl:first-of-type { border-top: 0; }
+.lvl .p { font-family: Geist Mono, monospace; font-weight: 500; } .lvl .d { color: var(--ink-3); font: 12px Geist Mono, monospace; }
+.tabs { display: flex; gap: 14px; border-bottom: 1px solid var(--rule); font-size: 13px; font-weight: 500; color: var(--ink-3); } .tabs span { padding: 4px 0 6px; } .tabs .on { color: var(--ink); border-bottom: 2px solid var(--ink); }
+.player { display: flex; align-items: center; gap: 6px; } .player span { width: 30px; height: 28px; display: grid; place-items: center; border: 1px solid var(--rule-2); border-radius: 7px; font-size: 12px; flex: none; }
+.player .slider { flex: 1; height: 4px; border-radius: 3px; background: var(--rule-2); position: relative; } .player .slider i { position: absolute; left: 62%; top: -5px; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); }
+.bar { display: flex; border-top: 1px solid var(--rule); background: var(--bg); padding: 6px 0 14px; } .bar span { flex: 1; text-align: center; font-size: 10.5px; color: var(--ink-3); }
+.bar span.on { color: var(--ink); } .bar i { display: block; font-style: normal; font-size: 16px; margin-bottom: 1px; }
+.callouts { max-width: 920px; margin: 0 auto; padding: 0 16px 80px; color: #e7eaf0; } .callouts li { margin: 5px 0; }
+</style>
+</head>
+<body>
+<div class="ctl"><b>Phone chart page · the sheet · mockup 91</b>
+  <span>Theme <button data-theme="dark" class="on">Dark</button><button data-theme="light">Light</button></span>
+  <span>You are <button data-pos="1" class="on">in a trade</button><button data-pos="0">flat</button></span>
+  <span>Mode <button data-mode="live" class="on">Live</button><button data-mode="replay">Replay</button></span>
+</div>
+<div class="row" id="row"></div>
+<div class="callouts">
+  <h3>What changes on the phone (F8, owner 20 Nov: "phone is not an exception")</h3>
+  <ol>
+    <li><b>The page never scrolls.</b> The chart fills the screen above a sheet; everything that sat below the chart (2,000 px of scrolling today) lives in the sheet.</li>
+    <li><b>Three heights</b>, by dragging the handle or tapping the line: <b>Peek</b> (one line: your trade and its R, or the two nearest levels when flat, or the replay player), <b>Half</b> (the deck: your trade with Move SL · Target · Close, the nearest levels, Alert here · Size), <b>Full</b> (the side panel's tabs: Now · Facts · Zones · Evidence · Research, with bias and liquidity).</li>
+    <li><b>The sheet pushes the chart, never covers it</b> (doc 90 R12): at Half the chart is about half the screen, at Full a strip at the top that still shows the price and your lines.</li>
+    <li><b>Candles keep their size</b> (18 px): a shorter chart shows fewer candles, never smaller ones.</li>
+    <li>The sheet remembers its height on this phone; a ready setup or a hit on your SL / target opens it to Half by itself.</li>
+    <li>Wider screens are unchanged: there the deck stays under the chart and the panel stays beside it (doc 90).</li>
+  </ol>
+</div>
+<script>
+const S = { pos: true, mode: "live" };
+const STATES = [["peek", "Peek", "64px"], ["half", "Half", "46%"], ["full", "Full", "78%"]];
+function phone([key, name, h]) {
+  const peek = S.mode === "replay"
+    ? `<div class="player" style="flex:1"><span>‹</span><span>▶</span><span>›</span><div class="slider"><i></i></div><span style="width:auto;padding:0 8px;font-size:11px">10:42</span></div>`
+    : S.pos ? `<span class="side">▼ SHORT</span><span class="n">0.2 @ 3,562.07</span><span class="r n">+0.4R</span><span class="lv">SL 3,572.86</span><span class="chev">${key === "peek" ? "▲" : "▼"}</span>`
+    : `<span class="lv"><span style="color:var(--hold)">▲</span> <span class="n">3,632.82</span> Asia H · <span style="color:var(--go)">▼</span> <span class="n">3,521.08</span> Asia L</span><span class="chev">${key === "peek" ? "▲" : "▼"}</span>`;
+  const deck = (S.pos ? `<div class="card pos"><h4>Your trade</h4><div class="kv"><span>▼ SHORT 0.2 @ 3,562.07 · 35m</span><b style="color:var(--go)">+3.86 pts · +0.4R</b><span>P&amp;L</span><b style="color:var(--go)">+0.77 USD · +₹78.74</b><span>SL · 14.65 away · 1.0R</span><b>3,572.86</b><span>Target · 9.63 away</span><b>3,548.58</b></div>
+      <div class="acts"><span>🛡 Move SL</span><span>🎯 Target</span><span class="x">✖ Close</span></div></div>` : "") +
+    `<div class="card"><h4>Nearest levels</h4><div class="lvl"><span style="color:var(--hold)">▲</span><span class="p">3,632.82</span><span>Asia H (forming)</span><span class="d">+4.6 ATR</span></div><div class="lvl"><span style="color:var(--go)">▼</span><span class="p">3,521.08</span><span>Asia L (forming)</span><span class="d">−1.5 ATR</span></div></div>
+    <div class="acts" style="margin:0"><span class="pri">＋ Alert here</span><span>📏 Size</span>${S.mode === "replay" ? "<span>⟲ Replay from here</span><span>📒 Log a trade</span>" : ""}</div>`;
+  const full = `<div class="tabs"><span class="on">Now</span><span>Facts</span><span>Zones</span><span>Evidence</span><span>Research</span></div>
+    <div class="card"><h4>Bias · multi-timeframe</h4><div style="color:var(--stop);font-weight:600;font-size:13px">Big picture down (1D ▼ 4H ▼ 1H ▼) · intraday down</div><div class="kv" style="margin-top:6px"><span>1D</span><b style="color:var(--stop)">▼ trending down</b><span>4H</span><b style="color:var(--stop)">▼ trending down</b><span>1H</span><b style="color:var(--stop)">▼ trending down</b><span>15M</span><b>↔ ranging</b></div></div>
+    <div class="card"><h4>Liquidity taken</h4><div style="font-size:13px;color:var(--ink-2)">WAIT · no sell-side or buy-side 1H liquidity taken in the last 4 h</div></div>`;
+  const body = key === "peek" ? "" : key === "half" ? deck : deck + full;
+  return `<div><div class="phone" data-theme="${document.documentElement.dataset.theme || "dark"}" style="--sheet:${h}">
+    <div class="notch"><span>12:41</span><span>●●● 5G 82%</span></div>
+    <div class="top"><span class="mkt">GOLD ▾</span><span class="live"><i></i>${S.mode === "live" ? "LIVE 12:41 ⚡" : "REPLAY 10:42"}</span><span class="sp"></span><span class="ib">📒<em>1</em></span><span class="ib">🔔<em>26</em></span><span class="ib">☰</span></div>
+    <div class="tfs"><span>1M</span><span>3M</span><span>5M</span><span class="on">15M</span><span>30M</span><span>1H</span><span>✎</span><span>⚙</span></div>
+    <div class="bias">▼ strong down −90 <small>Asia · 1h 49m left</small></div>
+    <div class="chart"><canvas></canvas></div>
+    <div class="sheet"><div class="grab"><i></i></div><div class="peek">${peek}</div><div class="body">${body}</div></div>
+    <div class="bar"><span><i>☼</i>Today</span><span class="on"><i>▥</i>Markets</span><span><i>▤</i>Journal</span><span><i>🔔</i>Alerts</span><span><i>⛨</i>Rules</span></div>
+  </div><div class="cap"><b>${name}</b> · ${key === "peek" ? "the chart fills the screen" : key === "half" ? "the deck: your trade, levels, actions" : "everything else, in tabs"}</div></div>`;
+}
+function draw(cv) {
+  const r = cv.getBoundingClientRect(), dpr = devicePixelRatio || 1, ph = cv.closest(".phone");
+  cv.width = r.width * dpr; cv.height = r.height * dpr; const g = cv.getContext("2d"); g.scale(dpr, dpr);
+  const css = (n) => getComputedStyle(ph).getPropertyValue(n).trim(), W = r.width, H = r.height, axis = 62, bar = 18, n = Math.floor((W - axis - 10) / bar);
+  let p = 3590, s = 5; const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280), d = [];
+  for (let i = 0; i < 60; i++) { const o = p, c = o - 0.4 + (rnd() - 0.5) * 9; d.push({ o, c, h: Math.max(o, c) + rnd() * 4, l: Math.min(o, c) - rnd() * 4 }); p = c; }
+  const sh = d.slice(-n), hi = Math.max(...sh.map((x) => x.h), 3573), lo = Math.min(...sh.map((x) => x.l), 3548), Y = (v) => 8 + (1 - (v - lo) / (hi - lo)) * (H - 30);
+  g.fillStyle = css("--s1"); g.fillRect(0, 0, W, H); g.font = "500 11px Geist Mono, monospace"; g.textBaseline = "middle";
+  for (let k = 0; k < 5; k++) { const v = lo + (hi - lo) * (k + .5) / 5; g.strokeStyle = css("--rule"); g.beginPath(); g.moveTo(0, Y(v)); g.lineTo(W - axis, Y(v)); g.stroke(); g.fillStyle = css("--ink-3"); g.fillText(v.toFixed(2), W - axis + 6, Y(v)); }
+  sh.forEach((x, i) => { const X = 8 + i * bar + 6, col = x.c >= x.o ? css("--up") : css("--dn"); g.strokeStyle = g.fillStyle = col; g.beginPath(); g.moveTo(X, Y(x.h)); g.lineTo(X, Y(x.l)); g.stroke(); g.fillRect(X - 6, Math.min(Y(x.o), Y(x.c)), 12, Math.max(1, Math.abs(Y(x.o) - Y(x.c)))); });
+  const lvl = (v, t, col, dash) => { g.strokeStyle = col; g.setLineDash(dash ? [5, 4] : []); g.beginPath(); g.moveTo(0, Y(v)); g.lineTo(W - axis, Y(v)); g.stroke(); g.setLineDash([]); g.fillStyle = col; g.fillRect(W - axis, Y(v) - 9, axis, 18); g.fillStyle = "#fff"; g.fillText(v.toFixed(2), W - axis + 5, Y(v)); if (t) { g.fillStyle = col; g.fillText(t, 6, Y(v) - 9); } };
+  if (S.pos) { lvl(3572.86, "SL", css("--stop"), true); lvl(3562.07, "You SELL 0.2", css("--accent"), false); lvl(3548.58, "TP", css("--go"), true); }
+  g.fillStyle = css("--ink-3"); g.fillText(`${n} candles · 18 px each`, 8, H - 10);
+}
+function render() {
+  document.getElementById("row").innerHTML = STATES.map(phone).join("");
+  requestAnimationFrame(() => document.querySelectorAll(".chart canvas").forEach(draw));
+}
+document.querySelector(".ctl").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return;
+  b.parentElement.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+  if (b.dataset.theme) document.documentElement.dataset.theme = b.dataset.theme;
+  if (b.dataset.pos) S.pos = b.dataset.pos === "1"; if (b.dataset.mode) S.mode = b.dataset.mode; render(); });
+document.fonts.ready.then(render); render();
+</script>
+</body>
+</html>
