@@ -178,7 +178,7 @@ Every finding of the checks (DS2) and of the owner's review has a row here until
 | F5 | Long doc titles and file names past the screen edge on a phone (All docs open) | Markets | ✓ fixed 20 Nov | they wrap |
 | F6 | CSS / JS sent uncompressed (login page 455 KB against 300) | nginx, every Laravel page | ✓ fixed 20 Nov | gzip for CSS, JS, JSON, SVG (`deploy/nginx/tradegenome-gzip.conf`): the 169 KB stylesheet now travels as 25 KB |
 | F7 | The checker counted text in closed fold-outs and inside scrolling / "…" strips (≈400 false overlaps) | design/check.mjs | ✓ fixed 20 Nov | only painted, visible text is measured |
-| F8 | Phone chart page scrolls: the deck and the whole side panel sit below the chart (~2,000 px) | chart page, phone | mockup 91 approved 20 Nov · building | owner: "phone is not an exception": a pull-up sheet (Peek · Half · Full) that pushes the chart, never covers it (`mockups/91_phone_chart_sheet_mockup.html`) |
+| F8 | Phone chart page scrolls: the deck and the whole side panel sit below the chart (~2,000 px) | chart page, phone | ✓ fixed 20 Nov | `viewer/static/sheet.js` (mockup 91): Peek · Half · Full, pushes the chart (110 px kept), remembered per device, never moves by itself; the replay player in the peek line | owner: "phone is not an exception": a pull-up sheet (Peek · Half · Full) that pushes the chart, never covers it (`mockups/91_phone_chart_sheet_mockup.html`) |
 | F9 | Chart gets only ~390 px of a 768 px laptop: two-row header and the deck | chart page | open | the one-row top bar of mockup 90 v2 (approved look) in DS3 L2; the deck into the side panel on wide screens |
 | F10 | Muted grey text below 4.5:1 (dark 4.1, light 3.2) | every page | open | DS5: new `ink-3` shades, chosen by the owner in the gallery |
 | F11 | Light theme green / amber / red text and candles below the standard (up candles 2.1:1) | every page | open | DS5 |
@@ -195,5 +195,7 @@ Every finding of the checks (DS2) and of the owner's review has a row here until
 | F22 | The checker cannot see what is inside a closed fold-out | design/check.mjs | open | a second pass with every fold-out open |
 | F23 | Strategies page wider than a phone (the known rule-card overflow since 17 Nov) | Strategies | ✓ fixed 20 Nov | the grid column and wide tables scroll inside their card; all 13 strategy pages fit 400 px |
 | F24 | Strategies market cells linked to `/strategies` at the site root (left from the one-app change) | Strategies | ✓ fixed 20 Nov | relative links, inside the app |
+| F26 | The app's bottom bar (`applinks.js`) carries raw colours | every page | open | DS3: tokens (it also runs on the Laravel pages, which have the `--tg-` names) |
+| F27 | The chart page's scripts draw with ~125 raw colours (app.js 103, story.js 10, …): a dark-theme teal shows on the light background | chart page | open | DS3: canvas colours read from the chart tokens |
 | F25 | Strategies page showed the phone's bottom bar at every width, and the logo as a stray mark | Strategies | ✓ fixed 20 Nov | in the app frame (`TG.rail`): rail on wide screens, bottom bar on a phone |
 
