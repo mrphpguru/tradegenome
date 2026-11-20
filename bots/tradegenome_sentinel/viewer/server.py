@@ -836,6 +836,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"error": self.state.live_reason, "state": "DISABLED"}, 503)
         if url.path == "/api/live/status":
             return self._json(live.status())
+        if url.path == "/api/live/build":  # the last rebuilds' timings and how long the current one has run (doc 92)
+            run = (datetime.now(UTC) - live.building_since).total_seconds() if live.building_since else None
+            return self._json({"building": bool(live.building), "running_s": round(run, 1) if run is not None else None,
+                               "timings": live.timings[-10:], "error": live.build_error})
         if url.path == "/api/live/ticks":
             q = (parse_qs(url.query).get("since") or ["0"])[0]
             return self._json(self.state.ticks(live.feed.pair).since(int(q) if q.isdigit() else 0))
@@ -1147,6 +1151,9 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main(argv: list[str] | None = None) -> None:
+    # the live rebuild runs in a thread of this process; switching between threads every 1 ms (not Python's 5 ms)
+    # keeps page requests answered while a build computes (doc 92, step 0, F53)
+    sys.setswitchinterval(0.001)
     args = list(sys.argv[1:] if argv is None else argv)
     port = PORT
     if "--port" in args:
