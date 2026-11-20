@@ -1,0 +1,72 @@
+// DS2 · the visual checks (docs/DESIGN_SYSTEM.md S7, S8): each page at four widths in both themes. Reads its plan as
+// JSON on stdin (from design/check.py), writes screenshots and report.json to the plan's out folder.
+import { chromium } from "playwright-core";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+
+const plan = JSON.parse(readFileSync(0, "utf8"));
+mkdirSync(plan.out, { recursive: true });
+const browser = await chromium.launch({ executablePath: plan.chrome, args: ["--no-sandbox"] });
+const results = [];
+
+function pageChecks(o) {
+  const out = [], W = innerWidth, H = innerHeight, de = document.documentElement;
+  const key = (el) => (el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + (el.classList.length ? "." + [...el.classList].slice(0, 2).join(".") : "")) + ' "' + (el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 40).replace(/\d/g, "#") + '"';  // digits masked: live prices must not look like new faults
+  const shown = (el) => { const s = getComputedStyle(el); if (s.visibility === "hidden" || s.display === "none" || +s.opacity === 0) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  // inside a box that scrolls sideways (a wide table) or a fixed / sticky layer (bars over the page): not a fault there
+  const inScroller = (el) => { for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) { const x = getComputedStyle(e).overflowX; if (x === "auto" || x === "scroll") return true; } return false; };
+  const layer = (el) => { for (let e = el; e && e !== document.body; e = e.parentElement) { const p = getComputedStyle(e).position; if (p === "fixed" || p === "sticky") return e; } return null; };
+  if (de.scrollWidth > W + 1) out.push({ kind: "sideways-scroll", what: `page is ${de.scrollWidth}px wide in ${W}px` });
+  if (o.noScroll) { const sc = document.scrollingElement; if (sc.scrollHeight > H + 1) out.push({ kind: "page-scroll", what: `chart screen scrolls: ${sc.scrollHeight}px in ${H}px` }); }
+  const texts = [...document.querySelectorAll("body *")].filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && shown(el));
+  for (const el of texts) {
+    const s = getComputedStyle(el), r = el.getBoundingClientRect();
+    if (el.scrollWidth > el.clientWidth + 1 && ["hidden", "clip"].includes(s.overflowX) && s.textOverflow !== "ellipsis") out.push({ kind: "clipped-text", what: key(el) });
+    if (r.right > W + 1 && !layer(el) && !inScroller(el)) out.push({ kind: "off-screen", what: key(el) });
+  }
+  const boxes = texts.filter((el) => !el.closest("[data-tip],.toast,.tg-tip,svg,canvas")).map((el) => {
+    const range = document.createRange(); range.selectNodeContents(el); const rs = [...range.getClientRects()];
+    return { el, rs, layer: layer(el) };
+  });
+  const seen = new Set(), uniq = (list) => { const m = new Map(); list.forEach((i) => m.set(i.kind + i.what, i)); return [...m.values()]; };
+  for (let i = 0; i < boxes.length && out.length < 400; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const a = boxes[i], b = boxes[j];
+    if (a.el.contains(b.el) || b.el.contains(a.el) || a.layer !== b.layer) continue;
+    const hit = a.rs.some((p) => b.rs.some((q) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > 3 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 3));
+    if (hit) { const k = key(a.el) + " × " + key(b.el); if (!seen.has(k)) { seen.add(k); out.push({ kind: "overlap", what: k }); } }
+  }
+  const rgb = (c) => { const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return null; const v = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return { r: v[0], g: v[1], b: v[2], a: v.length > 3 ? v[3] : 1 }; };
+  const lum = ({ r, g, b }) => [r, g, b].map((x) => x / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((t, x, i) => t + x * [0.2126, 0.7152, 0.0722][i], 0);
+  const bgOf = (el) => { for (let e = el; e; e = e.parentElement) { const s = getComputedStyle(e); if (s.backgroundImage !== "none") return null; const c = rgb(s.backgroundColor); if (c && c.a > 0.9) return c; } return rgb(getComputedStyle(document.body).backgroundColor); };
+  for (const el of texts) {
+    const s = getComputedStyle(el), fg = rgb(s.color), bg = bgOf(el); if (!fg || !bg || fg.a < 0.9) continue;
+    const [x, y] = [lum(fg), lum(bg)].sort((p, q) => q - p), ratio = (x + 0.05) / (y + 0.05);
+    const big = parseFloat(s.fontSize) >= 24 || (parseFloat(s.fontSize) >= 18.66 && +s.fontWeight >= 700);
+    const tag = el.tagName.toLowerCase() + (el.classList.length ? "." + [...el.classList].slice(0, 2).join(".") : "");
+    if (ratio < (big ? 3 : 4.5)) out.push({ kind: "contrast", what: `${tag}: ${s.color} on rgb(${bg.r}, ${bg.g}, ${bg.b})`, detail: `${ratio.toFixed(2)}:1 "${(el.textContent || "").trim().slice(0, 30)}"` });
+  }
+  const nav = performance.getEntriesByType("navigation")[0];
+  const res = performance.getEntriesByType("resource").filter((e) => /\.(js|css)(\?|$)/.test(e.name) || ["script", "link", "css"].includes(e.initiatorType));
+  const kb = Math.round(res.filter((e) => !/fonts\.(googleapis|gstatic)/.test(e.name)).reduce((t, e) => t + (e.encodedBodySize || 0), 0) / 1024);
+  const inline = Math.round([...document.querySelectorAll("script:not([src]),style")].reduce((t, e) => t + e.textContent.length, 0) / 1024);
+  return { issues: uniq(out), timing: { ready_ms: Math.round(nav ? nav.domContentLoadedEventEnd : 0), load_ms: Math.round(nav ? nav.loadEventEnd : 0), js_css_kb: kb + inline } };
+}
+
+for (const pg of plan.pages) for (const sz of plan.sizes) for (const theme of plan.themes) {
+  const ctx = await browser.newContext({ viewport: { width: sz.w, height: sz.h }, deviceScaleFactor: 1 });
+  await ctx.addInitScript((t) => { try { localStorage.setItem("tg.theme", t); } catch (e) { /* none */ } }, theme);
+  const page = await ctx.newPage(), errors = [];
+  page.on("pageerror", (e) => errors.push(e.message)); page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  const shot = `${pg.id}-${sz.id}-${theme}.png`;
+  let r = { page: pg.id, size: sz.id, theme, shot, issues: [], timing: {}, errors };
+  try {
+    await page.goto(plan.base + pg.path, { waitUntil: "load", timeout: 45000 });
+    await page.waitForTimeout(plan.settle_ms);
+    Object.assign(r, await page.evaluate(pageChecks, { noScroll: !!pg.no_scroll }));
+    await page.screenshot({ path: `${plan.out}/${shot}` });
+  } catch (e) { r.issues.push({ kind: "failed-to-open", what: String(e.message).split("\n")[0] }); }
+  r.errors = [...new Set(errors)].slice(0, 10);
+  results.push(r); process.stderr.write(`${pg.id} ${sz.id} ${theme}: ${r.issues.length} issues\n`);
+  await ctx.close();
+}
+await browser.close();
+writeFileSync(`${plan.out}/report.json`, JSON.stringify({ at: new Date().toISOString(), base_hidden: true, results }, null, 1));

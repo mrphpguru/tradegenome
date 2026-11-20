@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import re
 import socket
 import subprocess
 import threading
@@ -26,6 +27,7 @@ STORAGE = catalog.REPO / "storage" / "bot-sentinel"
 PORT = appmap.port_of("sentinel")  # config/app_map.json
 LIBRARY_PORT = appmap.port_of("library")  # config/app_map.json
 NAMES = {"xau": "Gold", "natgas": "Natural gas", "xag": "Silver", "cl": "Crude oil", "btc": "Bitcoin", "eth": "Ether"}
+DESIGN_CHECK = Path(__file__).resolve().parents[3] / "storage" / "design-check" / "latest"
 TYPES = {".html": "text/html; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
          ".svg": "image/svg+xml", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
          ".json": "application/json; charset=utf-8", ".webp": "image/webp"}
@@ -588,6 +590,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, with_app(with_dates((STATIC / "decisions.html").read_bytes())), TYPES[".html"])
             if path == "/design":  # the design system's gallery (docs/DESIGN_SYSTEM.md S4)
                 return self.reply(200, with_app((STATIC / "design.html").read_bytes()), TYPES[".html"])
+            if path == "/api/design/check":  # the latest visual checks (DS2, design/check.py)
+                f = DESIGN_CHECK / "report.json"
+                return self.reply(200, f.read_bytes() if f.exists() else b"{}", TYPES[".json"])
+            if path.startswith("/design/shot/"):
+                name = path.rsplit("/", 1)[1]
+                f = DESIGN_CHECK / name
+                if re.fullmatch(r"[a-z0-9-]+-[0-9@]+-(dark|light)\.png", name) and f.exists():
+                    return self.reply(200, f.read_bytes(), TYPES[".png"])
+                return self.reply(404, b"no such screenshot", "text/plain; charset=utf-8")
             if path == "/rules":  # My trading rules, the decision coach (doc 82)
                 return self.reply(200, with_app(with_dates((STATIC / "rules.html").read_bytes())), TYPES[".html"])
             if path == "/api/coach/rules":

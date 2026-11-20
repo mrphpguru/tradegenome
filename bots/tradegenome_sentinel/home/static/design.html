@@ -112,7 +112,11 @@ ${sec("ds-trading", "4 · Trading parts", "", [
       <div class="corner"><span class="nm">GOLD</span><span class="tf">15M</span><span class="px">3,556.82</span><span class="tg-move dn">−2.27%</span><span class="sp"></span>
       <span class="tg-chip stop regular-up">⛔ Stand aside</span><span class="tg-pos short wide-only"><span class="side">SHORT</span> 0.40 · <span class="tg-r up">+1.7R</span></span></div></div></div><div class="ds-cap">${k === "wide" ? "shown smaller to fit · " : ""}<span data-w></span></div></div>`).join("")}</div>`),
 ])}
-</div></div>`;
+</div></div>
+<section class="ds-sec" id="ds-checks"><h2 class="tg-h2">5 · Checks</h2>
+  <p class="tg-p">Every page at four widths, in both themes (<code>python3 design/check.py</code>). A count is the number of different faults; open a cell for its screenshot and the list. Known faults are in the baseline and may only go down; anything new fails the check.</p>
+  <div id="checks" class="tg-state">Loading…</div>
+</section>`;
 
 const $ = (s) => document.querySelector(s);
 const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -170,6 +174,33 @@ document.querySelectorAll(".tg-chip.line").forEach((b) => (b.onclick = () => b.s
 $("#del").onclick = (e) => { const b = e.currentTarget; if (b.classList.contains("armed")) { b.classList.remove("armed"); b.textContent = "Delete alert"; TG.toast("Deleted · gold 3,620.00"); } else { b.classList.add("armed"); b.textContent = "Tap again to delete"; setTimeout(() => { b.classList.remove("armed"); b.textContent = "Delete alert"; }, 3000); } };
 $("#toastgo").onclick = () => TG.toast("Saved · rule EMA5 size 0.40");
 pick("theme", document.documentElement.dataset.theme); pick("text", document.documentElement.dataset.text || "normal"); pick("width", 0);
+const KIND = { "sideways-scroll": "sideways scroll", "page-scroll": "chart screen scrolls", "clipped-text": "clipped text", "off-screen": "text off screen",
+  overlap: "overlap", contrast: "contrast", "page-error": "page error", "failed-to-open": "did not open" };
+async function checks() {
+  const box = $("#checks");
+  let d; try { d = await (await fetch("api/design/check", { cache: "no-store" })).json(); } catch { d = {}; }
+  if (!d.results) { box.innerHTML = "<b>No check has run yet</b>Run python3 design/check.py on the T40."; return; }
+  const sizes = [...new Set(d.results.map((r) => r.size))], pages = [...new Set(d.results.map((r) => r.page))], themes = ["dark", "light"];
+  const cell = (r) => { if (!r) return "<td>–</td>"; const bad = r.issues.filter((i) => i.kind !== "contrast").length, con = r.issues.filter((i) => i.kind === "contrast").length;
+    const t = r.timing || {}, slow = (t.ready_ms || 0) > 1500 || (t.js_css_kb || 0) > 300;
+    return `<td><a href="#" data-shot="${r.shot}" data-k="${r.page}|${r.size}|${r.theme}">${bad ? `<span class="tg-chip stop">✕ ${bad}</span>` : '<span class="tg-chip go">✓</span>'}${con ? ` <span class="tg-chip line">contrast ${con}</span>` : ""}${slow ? ' <span class="tg-chip hold">◷ slow</span>' : ""}${r.errors && r.errors.length ? ' <span class="tg-chip stop">error</span>' : ""}</a></td>`; };
+  const s = d.summary || {};
+  box.className = "";
+  box.innerHTML = `<div class="tg-stats" style="margin-bottom:var(--sp-4)"><div class="tg-stat"><div class="k">Last run</div><div class="v" style="font-size:var(--fs-md)">${new Date(d.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</div></div>
+    ${Object.entries(s.by_kind || {}).map(([k, v]) => `<div class="tg-stat"><div class="k">${KIND[k] || k}</div><div class="v">${v}</div></div>`).join("")}
+    <div class="tg-stat"><div class="k">New since baseline</div><div class="v ${s.new && s.new.length ? "stop" : "go"}">${s.new ? s.new.length : "–"}</div><div class="s">fixed: ${s.fixed ?? "–"}</div></div></div>
+    <div class="tg-tw"><table class="tg-table"><thead><tr><th>Page</th>${sizes.map((z) => themes.map((t) => `<th>${z} · ${t}</th>`).join("")).join("")}</tr></thead><tbody>
+    ${pages.map((p) => `<tr><td>${p}</td>${sizes.map((z) => themes.map((t) => cell(d.results.find((r) => r.page === p && r.size === z && r.theme === t))).join("")).join("")}</tr>`).join("")}</tbody></table></div>
+    <div id="checkone" style="margin-top:var(--sp-4)"></div>`;
+  box.querySelectorAll("[data-shot]").forEach((a) => (a.onclick = (e) => { e.preventDefault();
+    const [p, z, t] = a.dataset.k.split("|"), r = d.results.find((x) => x.page === p && x.size === z && x.theme === t), tm = r.timing || {};
+    $("#checkone").innerHTML = `<div class="tg-card"><div class="hd">${p} · ${z} · ${t}<span class="sp"></span><span class="d3 n">ready ${tm.ready_ms ?? "–"} ms · JS + CSS ${tm.js_css_kb ?? "–"} KB</span></div>
+      <img src="design/shot/${r.shot}" alt="${p} at ${z}, ${t}" style="max-width:100%;border:1px solid var(--rule);border-radius:var(--r-md)">
+      <ul class="tg-p">${r.issues.map((i) => `<li>${KIND[i.kind] || i.kind}: ${TG.esc(i.what)}${i.detail ? ` <span class="d3">${TG.esc(i.detail)}</span>` : ""}</li>`).join("") || "<li>no fault</li>"}${(r.errors || []).map((x) => `<li class="stop">${TG.esc(x)}</li>`).join("")}</ul></div>`;
+    $("#checkone").scrollIntoView({ block: "start" }); fit(); }));
+  fit();
+}
+checks();
 window.addEventListener("resize", fit);
 document.fonts.ready.then(() => { swatches(); fit(); }); swatches(); fit();
 </script>

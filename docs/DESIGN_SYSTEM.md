@@ -3,7 +3,7 @@
 The owner, 20 Nov 2026: "Industry practice, I like all the points. It must be followed by every project. As our
 project grows we have to meet the industry standard: proper rules must be defined and followed."
 
-**Status:** rule approved 20 Nov 2026. Build (§12): **DS0 done 20 Nov**; **DS1 built 20 Nov, waiting for the owner's approval** in the gallery. This doc ranks above every page-level design doc.
+**Status:** rule approved 20 Nov 2026. Build (§12): **DS0 done 20 Nov**; **DS1 approved 20 Nov**; DS2 next. This doc ranks above every page-level design doc.
 - **Doc 83** (app design: the look, the Spine, the genome) and **doc 90** (screens and layout) are now chapters of
   this system.
 - Where they disagree with it, this doc wins.
@@ -138,8 +138,8 @@ These are measured in the visual-test run and printed with the screenshots.
 | S4 gallery | **DS1:** `/s/design` (`home/static/design.html`, linked from Markets → Docs): tokens with live contrast, base, content and trading parts, the chart pane by its own size; theme, text size and width switches. The parts live in `tg.css` (components block, `tg-` names, rem sizes) |
 | S5 one system | look aligned by hand (`tg-journal.css` overrides) |
 | S6 accessibility | focus outline; contrast now checked by a test (`design/contrast.py`). Fails today (fixed in DS5, a look change for the gallery): `ink-3` in both themes (3.1–4.1:1, it is the muted text); in light, `go` `stop` `hold` (3.3–4.6:1) and the candle colours `up` (2.1:1) and `dn` (3.4:1). No new failure may be added |
-| S7 visual tests | manual screenshots |
-| S8 performance | not measured |
+| S7 visual tests | **DS2:** `python3 design/check.py` (run on the T40 tree): 9 pages × 4 widths × 2 themes; sideways scroll, a chart screen that scrolls, clipped / off-screen / overlapping text, contrast (by colour pair), page errors; screenshots and `report.json` in `storage/design-check/latest/`, shown on the gallery's **Checks** section. Known faults sit in `design/check-baseline.json` and may only go down; anything new exits 1. Run before every UI commit (§10) |
+| S8 performance | **DS2:** each check run records ready time and JS + CSS size per page (measured on the T40) against the §8 budget |
 | S9 interaction | per page |
 | S10 decisions | docs and memory, scattered |
 
@@ -148,10 +148,17 @@ These are measured in the visual-test run and printed with the screenshots.
 | Step | What | Done when |
 |---|---|---|
 | DS0 ✓ | `design/tokens.json` + `design/build_tokens.py` → `tg.css` and Tailwind `resources/css/tokens.css`; tests (`test_design_tokens.py`): files up to date, same names in both themes, contrast never worse | done 20 Nov; no page looks different. Also: the Laravel CSS build scans only code (`source(none)` + `@source` resources, app, Blade caches); it had been reading the whole repo with the bot data, 13 min a build, now 5 s |
-| DS1 (built) | The gallery `/s/design` with the base components | the owner approves the look there |
-| DS2 | Visual-test harness (4 widths × 2 themes, overflow / overlap / contrast checks, timings) | runs on every page, reports to a page |
+| DS1 ✓ | The gallery `/s/design` with the base components | the owner approves the look there |
+| DS2 (built) | Visual-test harness (4 widths × 2 themes, overflow / overlap / contrast checks, timings) | runs on every page, reports to a page |
 | DS3 | Move pages onto tokens and components: chart page (doc 90 L0–L1), Strategies, home pages, then the Laravel pages | no raw colours left; tests green |
 | DS4 | Multi-chart panes (doc 90 L2–L4) | layouts 1–8, links, saved layouts |
 | DS5 | Accessibility pass (labels, keyboard, ▲▼ beside colour, text-size setting) | the checks pass on every page |
 
 Each step is approved by the owner before the next.
+
+## 13 · Decisions
+
+| Date | Decision | Owner's reason |
+|---|---|---|
+| 20 Nov 2026 | The gallery (DS1) approved as built; the colours stay plain: one accent, green / amber / red only where they carry meaning | "Trade is storytelling and a journey, so simplicity is the best way to explain." Colour is kept for meaning, never decoration |
+

@@ -59,3 +59,25 @@ def test_components_use_tokens_only():
     comp = css[css.index("/* ───────────── components"):]
     raw = [m for m in re.findall(r"#[0-9a-fA-F]{3,6}\b|rgba?\([^)]*\)", comp) if m.lower() != "#fff"]
     assert raw == []
+
+
+def test_the_visual_check_counts_faults_budget_and_errors():
+    """DS2 (S7, S8): every fault, every budget over its limit and every page error becomes one stable key."""
+    import check
+    report = {"results": [
+        {"page": "today", "size": "400", "theme": "dark", "issues": [{"kind": "overlap", "what": 'span "GOLD #,###.##" × b "x"'}],
+         "timing": {"ready_ms": 2100, "js_css_kb": 120}, "errors": []},
+        {"page": "chart-gold", "size": "1366", "theme": "light", "issues": [], "timing": {"ready_ms": 400, "js_css_kb": 512}, "errors": ["boom"]}]}
+    assert check.keys(report) == {
+        'today|400|dark|overlap|span "GOLD #,###.##" × b "x"', "today|400|dark|budget|ready_ms over 1500",
+        "chart-gold|1366|light|budget|js_css_kb over 300", "chart-gold|1366|light|page-error|boom"}
+    assert {p["id"] for p in check.pages()} >= {"today", "chart-gold", "design", "journal-login"}
+    assert [s["id"] for s in check.SIZES] == ["400", "1366", "2560", "3840@200"]
+
+
+def test_a_screenshot_is_served_by_its_exact_name_only(tmp_path, monkeypatch):
+    import re
+    src = (ROOT / "bots/tradegenome_sentinel/home/server.py").read_text()
+    pat = re.search(r're\.fullmatch\(r"([^"]+)"', src).group(1).replace("\\\\", "\\")
+    assert re.fullmatch(pat, "chart-gold-3840@200-dark.png") and re.fullmatch(pat, "today-400-light.png")
+    assert not re.fullmatch(pat, "../report.json") and not re.fullmatch(pat, "x.png/../../.env")
