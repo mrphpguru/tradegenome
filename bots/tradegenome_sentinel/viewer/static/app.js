@@ -517,7 +517,36 @@ function deckLevels() {
   return out;
 }
 
-function renderDeck() {
+// The phone sheet's one line at Peek (sheet.js, mockup 91): your trade, or the two nearest levels; a ready setup or a
+// closed trade lights it (it never moves the sheet by itself)
+function peekLine() {
+  if (!S.day) return "";
+  const n = (v) => (+v).toFixed(DP), p = S.posNow;
+  if (p) {
+    const sign = p.side === "long" ? 1 : -1, stop = p.stop != null ? +p.stop : null, risk = stop != null ? Math.abs(p.entry - stop) : null;
+    const pts = p.px == null ? null : sign * (p.px - p.entry), rr = pts != null && risk ? pts / risk : null;
+    return `<b class="${p.side === "long" ? "up" : "down"}">${p.side === "long" ? "▲ LONG" : "▼ SHORT"}</b> <span class="n">${esc(p.qty)} @ ${n(p.entry)}</span>` +
+      (rr != null ? ` <b class="${rr >= 0 ? "up" : "down"}">${rr >= 0 ? "+" : "−"}${Math.abs(rr).toFixed(1)}R</b>` : pts != null ? ` <b class="${pts >= 0 ? "up" : "down"}">${pts >= 0 ? "+" : "−"}${Math.abs(pts).toFixed(DP)} pts</b>` : "") +
+      (stop != null ? ` <span class="mute">SL ${n(stop)}</span>` : "");
+  }
+  const ref = S.ref;
+  if (ref == null) return "";
+  const lv = deckLevels(), up = lv.filter((l) => l.price > ref).sort((a, b) => a.price - b.price)[0], dn = lv.filter((l) => l.price < ref).sort((a, b) => b.price - a.price)[0];
+  const one = (l, d) => (l ? `<span class="ar ${d}">${d === "up" ? "▲" : "▼"}</span> <span class="n">${n(l.price)}</span> ${esc(l.name)}` : "");
+  return [one(up, "up"), one(dn, "dn")].filter(Boolean).join(" · ");
+}
+let sheetWas = { pos: null, ready: null };
+function sheetPeek() {
+  if (typeof Sheet === "undefined") return;
+  Sheet.peek(peekLine());
+  const top = coachOn() && S.coach ? COACH.top(S.coach) : null, ready = top && top.stage === "ready" ? JSON.stringify([top.setup && top.setup.name, top.stage]) : null;
+  if (ready && ready !== sheetWas.ready) Sheet.ring("hold");
+  if (sheetWas.pos && !S.posNow && S.mode === "live") Sheet.ring(sheetWas.pos.pnl != null && sheetWas.pos.pnl < 0 ? "stop" : "go");
+  sheetWas = { pos: S.posNow || null, ready };
+}
+
+function renderDeck() { renderDeckOnly(); sheetPeek(); }
+function renderDeckOnly() {
   const el = $("deck");
   if (!el) return;
   const pick = S.day && S.pick ? candleCard(S.pick, S.pickTf || S.tf) : "";

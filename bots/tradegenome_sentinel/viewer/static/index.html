@@ -775,6 +775,36 @@
     body.side-open main { grid-template-columns: minmax(0, 1fr) 300px; }
     body.side-open main > section.side { display: block; }
   }
+  /* DS3 · F8 (mockup 91): on a phone the page never scrolls; the deck and the side panel sit in a sheet (sheet.js) */
+  #sheet { display: none; }
+  @media (max-width: 760px) {
+    html, body { height: 100%; overflow: hidden; }
+    body.has-sheet { height: 100dvh; display: flex; flex-direction: column; }
+    body.has-sheet header.bar { position: relative; flex: none; }
+    body.has-sheet main { flex: 1 1 auto; min-height: 110px; display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+    body.has-sheet main > section.panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+    body.has-sheet main > section.panel > :not(#chartwrap) { flex: none; }
+    body.has-sheet #chartwrap { flex: 1 1 auto; min-height: 60px; }
+    body.has-sheet #chart { height: 100%; }
+    #sheet { display: flex; flex-direction: column; flex: none; min-height: 0; overflow: hidden; background: var(--s1); border-top: 1px solid var(--rule-2);
+      border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px var(--scrim); transition: height var(--t-base) ease; }
+    #sheet.dragging { transition: none; }
+    #sheet .sgrab { flex: none; height: 20px; display: grid; place-items: center; cursor: grab; touch-action: none; }
+    #sheet .sgrab i { width: 40px; height: 4px; border-radius: 3px; background: var(--rule-2); }
+    #sheet .speek { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 12px 10px; min-height: 40px; font-size: 13px; min-width: 0; border-radius: 10px; margin: 0 6px; }
+    #sheet .sptext { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; touch-action: none; cursor: pointer; }
+    #sheet .sptext .n { font-family: var(--num); } #sheet .sptext .up, #sheet .sptext .ar.dn { color: var(--go); } #sheet .sptext .down { color: var(--stop); } #sheet .sptext .ar.up { color: var(--hold); }
+    #sheet .sptext .mute { color: var(--ink-2); }
+    #sheet .spchev { flex: none; color: var(--ink-3); font-size: 12px; touch-action: none; cursor: pointer; padding: 6px 2px; }
+    #sheet .spctl { flex: 1 1 auto; min-width: 0; } #sheet .spctl:empty { display: none; } #sheet .spctl .ctl { margin: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    body.live #sheet .spctl { display: none; } body:not(.live) #sheet .sptext { display: none; }
+    #sheet .speek.ring.hold { background: var(--hold-bg); box-shadow: inset 3px 0 0 var(--hold); }
+    #sheet .speek.ring.go { background: var(--go-bg); box-shadow: inset 3px 0 0 var(--go); } #sheet .speek.ring.stop { background: var(--stop-bg); box-shadow: inset 3px 0 0 var(--stop); }
+    #sheet .sbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 12px; }
+    #sheet[data-state="peek"] .sbody { visibility: hidden; }
+    #sheet .sbody .chartfoot { border-top: 0; margin-top: 0; }
+    #sheet .sbody > section.side { margin-top: 10px; }
+  }
 </style>
 <script>
 // Shows dates on the page as dd-mm-yyyy (owner 2026-11-05). Only the text on screen changes: stored dates, links and data stay yyyy-mm-dd.
@@ -1120,6 +1150,7 @@
 <script src="livedelta.js"></script>
 <script src="coach.js"></script>
 <script src="story.js"></script>
+<script src="sheet.js"></script>
 <script src="app.js"></script>
 <script>
   document.addEventListener("click", (e) => { const i = document.getElementById("info"); if (i.open && !i.contains(e.target)) i.open = false; });

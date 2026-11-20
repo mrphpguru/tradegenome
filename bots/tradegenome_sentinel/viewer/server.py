@@ -629,7 +629,7 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/sentinel-logo.svg":
             return self._send(200, (STATIC / "sentinel-logo.svg").read_bytes(), "image/svg+xml")
         if url.path in ("/app.js", "/replay.js", "/sessions.js", "/candidates.js", "/nearby.js", "/p6review.js", "/mtf.js", "/execsel.js",
-                        "/zones01.js", "/entryzones.js", "/chartnav.js", "/bias.js", "/liquidity.js", "/drawings.js", "/indicators.js",
+                        "/zones01.js", "/entryzones.js", "/chartnav.js", "/sheet.js", "/bias.js", "/liquidity.js", "/drawings.js", "/indicators.js",
                         "/tradeview.js", "/journal.js", "/livetick.js", "/livedelta.js", "/coach.js", "/story.js"):
             return self._send(200, (STATIC / url.path[1:]).read_bytes(), "text/javascript; charset=utf-8")
         if url.path == "/api/meta":
