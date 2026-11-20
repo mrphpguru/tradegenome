@@ -51,7 +51,7 @@
   .chip { display: inline-flex; align-items: center; border: 1px solid var(--rule-2); border-radius: 999px; padding: 3px 11px; font-size: 13px; color: var(--ink-2); }
   .chip:hover { border-color: var(--accent); color: var(--ink); } .chip.paper { border-color: var(--go); color: var(--go); } .chip.doc { border-style: dashed; }
   .doclist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
-  .doc { display: block; padding: 10px 0; border-top: 1px solid var(--rule); } .doc b { display: block; font-weight: 500; } .doc span { color: var(--ink-3); font-size: 12.5px; }
+  .doc { display: block; padding: 10px 0; border-top: 1px solid var(--rule); } .doc b { display: block; font-weight: 500; overflow-wrap: anywhere; } .doc span { color: var(--ink-3); font-size: 12.5px; overflow-wrap: anywhere; }
   .doc:hover b { color: var(--accent); }
   details.all summary { cursor: pointer; color: var(--accent); font-weight: 500; padding: 12px 0; }
   .phone { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 14px 0; border-top: 1px solid var(--rule); }
@@ -65,7 +65,7 @@
     .card.mk { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 14px 2px; }
     .card.mk .spark { grid-column: 1 / -1; } .card.mk .btnrow { grid-column: 1 / -1; justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
     .card.mk > div:nth-child(2) { text-align: right; }
-    .g2, .doclist { grid-template-columns: 1fr; } .alist .alert { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "tag time" "text text"; gap: 2px 10px; }
+    .g2, .doclist { grid-template-columns: minmax(0, 1fr); } .alist .alert { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "tag time" "text text"; gap: 2px 10px; }
     .atag { grid-area: tag; } .atime { grid-area: time; text-align: right; } .atext { grid-area: text; white-space: normal; } .arrow { display: none; }
     .search input { width: 100%; } .tg-top #tg-right { flex-basis: 100%; order: 9; } .search { width: 100%; } .clock { display: none; }
     .status .big { font-size: 24px; }
