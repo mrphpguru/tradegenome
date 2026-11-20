@@ -182,7 +182,7 @@ Every finding of the checks (DS2) and of the owner's review has a row here until
 | F11 | Light theme green / amber / red text and candles below the standard (up candles 2.1:1) | every page | open | DS5 |
 | F12 | White text on the dark-theme accent button 2.5:1 | buttons, badges | open | DS5: dark text on the light accent, or a deeper accent |
 | F13 | The chart page carries 85 colours of its own (14 named + c1–c71) | chart page | ✓ fixed 20 Nov | every one folded onto a token by its role; `tokens.json` gained `scrim` and the chart hues (teal, orange, purple, sky, pink, violet); the generator writes the chart page's token block. Dark looks the same; light follows the approved palette |
-| F14 | Strategies page has its own colours | Strategies | open | DS3 |
+| F14 | Strategies page has its own colours (an older navy palette, no light theme, Inter) | Strategies | ✓ fixed 20 Nov | on the tokens (30 raw colours folded), the app's dark / light switch, Geist; the generator writes its token block |
 | F15 | Rules, Your decisions, Alerts each define their own headings, tables and tabs | home pages | open | DS3: onto the shared components |
 | F16 | Laravel pages: own palette and Figtree font | journal, account | open | DS3: Tailwind `tg-` tokens, Geist |
 | F17 | Today ready in 1.5 s once (TV width, light) | Today | watch | one run; re-measure in each check |
@@ -191,4 +191,7 @@ Every finding of the checks (DS2) and of the owner's review has a row here until
 | F20 | An empty story panel showed as a box at the top of the side panel | chart page | ✓ fixed 20 Nov | `[hidden]` always wins, as in tg.css |
 | F21 | 14 viewer tests failed: script paths relative since the one-app change (19 Nov); a harness missed `bigCandles` | tests | ✓ fixed 20 Nov | tests updated; 376 pass |
 | F22 | The checker cannot see what is inside a closed fold-out | design/check.mjs | open | a second pass with every fold-out open |
+| F23 | Strategies page wider than a phone (the known rule-card overflow since 17 Nov) | Strategies | ✓ fixed 20 Nov | the grid column and wide tables scroll inside their card; all 13 strategy pages fit 400 px |
+| F24 | Strategies market cells linked to `/strategies` at the site root (left from the one-app change) | Strategies | ✓ fixed 20 Nov | relative links, inside the app |
+| F25 | Strategies page showed the phone's bottom bar at every width, and the logo as a stray mark | Strategies | ✓ fixed 20 Nov | in the app frame (`TG.rail`): rail on wide screens, bottom bar on a phone |
 
