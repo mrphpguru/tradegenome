@@ -3,7 +3,7 @@
 The owner, 20 Nov 2026: "Industry practice, I like all the points. It must be followed by every project. As our
 project grows we have to meet the industry standard: proper rules must be defined and followed."
 
-**Status:** rule approved 20 Nov 2026. Build (§12): **DS0 done 20 Nov**; **DS1 approved 20 Nov**; DS2 next. This doc ranks above every page-level design doc.
+**Status:** rule approved 20 Nov 2026. Build (§12): **DS0 done 20 Nov**; **DS1 approved 20 Nov**; **DS2 built 20 Nov, waiting for the owner's approval**. This doc ranks above every page-level design doc.
 - **Doc 83** (app design: the look, the Spine, the genome) and **doc 90** (screens and layout) are now chapters of
   this system.
 - Where they disagree with it, this doc wins.
