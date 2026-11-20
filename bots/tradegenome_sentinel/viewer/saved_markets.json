@@ -1,0 +1,4 @@
+{
+  "_doc": "Markets whose past days are read from the saved replay store (doc 92 step 2). Add a market only after `answers saved-vs-viewer --market X` shows 0 differences. A data file, not code: editing it never invalidates a saved set.",
+  "markets": ["cl", "natgas", "xag", "eth", "btc"]
+}
