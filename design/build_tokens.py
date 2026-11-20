@@ -64,6 +64,50 @@ def tailwind_file(t):
     ]) + "\n"
 
 
+JOURNAL_CSS = ROOT / "public" / "css" / "tg-journal.css"
+NEUTRALS = ["slate", "gray", "zinc", "neutral", "stone", "taupe", "mauve", "olive", "mist"]
+HUES = {"primary": "accent", "indigo": "accent", "blue": "accent", "emerald": "go", "green": "go", "lime": "go", "rose": "stop", "red": "stop",
+        "amber": "hold", "yellow": "hold", "orange": "chart-orange", "sky": "chart-sky", "cyan": "chart-sky", "teal": "chart-teal",
+        "violet": "chart-violet", "purple": "chart-purple", "fuchsia": "chart-purple", "pink": "chart-pink"}
+STEPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]
+DARK_PANELS = [f".bg-{f}-{n}" for f in ["primary", "slate", "gray", "zinc", "neutral", "stone"] for n in (800, 900, 950)] + [".bg-black"]
+
+
+def _mix(a, pct, b):
+    return f"color-mix(in oklab, var(--tg-{a}) {pct}%, var(--tg-{b}))"
+
+
+def journal_block(t):
+    """The journal's Tailwind palette on the design tokens (F16): every scale step of every colour family points at a token
+    (neutrals) or at a token mixed toward the page background / the ink (hues). The tokens switch with the theme, so both
+    themes follow with no per-theme copy. Dark panels (bg-slate-900 …) keep their dark design in both themes: inside them
+    the tokens take their light-theme values (the scale the panels were drawn with)."""
+    neutral = {50: "var(--tg-bg)", 100: "var(--tg-s2)", 200: "var(--tg-rule)", 300: "var(--tg-rule-2)", 400: "var(--tg-ink-3)",
+               500: _mix("ink-3", 50, "ink-2"), 600: "var(--tg-ink-2)", 700: _mix("ink-2", 50, "ink"), 800: _mix("ink-2", 20, "ink"),
+               900: "var(--tg-ink)", 950: "var(--tg-ink)"}
+    ramp = {50: (8, "bg"), 100: (14, "bg"), 200: (24, "bg"), 300: (40, "bg"), 400: (70, "bg"), 500: None, 600: None,
+            700: (82, "ink"), 800: (65, "ink"), 900: (50, "ink"), 950: (35, "ink")}
+    lines = ["  --font-sans: var(--tg-ui);", "  --font-mono: var(--tg-num);"]
+    for f in NEUTRALS:
+        lines += [f"  --color-{f}-{n}: {neutral[n]};" for n in STEPS]
+    for f, tok in HUES.items():
+        lines += [f"  --color-{f}-{n}: {'var(--tg-' + tok + ')' if ramp[n] is None else _mix(tok, ramp[n][0], ramp[n][1])};" for n in STEPS]
+    light = t["color"]["light"]
+    panel_tokens = "\n".join(f"  --tg-{k}: {v};" for k, v in light.items())
+    return "\n".join([
+        START,
+        ":root, " + ", ".join(DARK_PANELS) + " {", *lines, "}",
+        ", ".join(DARK_PANELS) + " {  /* dark panels: drawn with the light theme's scale */", panel_tokens, "}",
+        "body { background-color: var(--tg-bg); color: var(--tg-ink); }",
+        ".bg-white { background-color: var(--tg-s1); }",
+        *[f".bg-white\\/{a} {{ background-color: color-mix(in oklab, var(--tg-s1) {a}%, transparent); }}" for a in (50, 60, 70, 80, 85, 90, 95)],
+        "input, select, textarea { background-color: var(--tg-s1); color: var(--tg-ink); border-color: var(--tg-rule-2); }",
+        "::placeholder { color: var(--tg-ink-3); }",
+        "html[data-theme=\"dark\"] .shadow-sm, html[data-theme=\"dark\"] .shadow, html[data-theme=\"dark\"] .shadow-md { box-shadow: var(--tg-shadow-1); }",
+        END,
+    ])
+
+
 def check_same_names(t):
     d, l = t["color"]["dark"], t["color"]["light"]
     if set(d) != set(l):
@@ -74,6 +118,9 @@ def render():
     t = json.loads(SRC.read_text())
     check_same_names(t)
     out = {TW_CSS: tailwind_file(t)}
+    j = JOURNAL_CSS.read_text()
+    if START in j:
+        out[JOURNAL_CSS] = j[:j.index(START)] + journal_block(t) + j[j.index(END) + len(END):]
     for f in (TG_CSS, CHART_HTML, STRATEGIES_HTML, DOC_HTML, MISSING_HTML):
         text = f.read_text()
         if START not in text:
