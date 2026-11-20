@@ -1,10 +1,13 @@
-@import "tailwindcss";
+/* Scan only the code that holds classes: an automatic scan reads the whole repo, bot data included (13 min). */
+@import "tailwindcss" source(none);
 @import "./tokens.css";
 @plugin "@tailwindcss/forms";
 
 @source "../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php";
 @source "../../storage/framework/views/*.php";
 @source "../views/**/*.blade.php";
+@source "../js";
+@source "../../app";
 
 @theme {
     --font-sans: "Figtree", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
