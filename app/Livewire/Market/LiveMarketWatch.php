@@ -88,11 +88,12 @@ class LiveMarketWatch extends Component
             return [];
         }
 
-        $latest = OptionChainCapture::query()
-            ->select('underlying', 'future_ref', 'captured_at')
-            ->whereIn('id', fn ($q) => $q->selectRaw('MAX(id)')
-                ->from('option_chain_captures')->whereIn('underlying', $names)->groupBy('underlying'))
-            ->get()->keyBy('underlying');
+        // the newest capture of each underlying: one index read each on (underlying, id) — the MAX(id) GROUP BY form
+        // scanned every capture (0.4–0.8 s, docs/DESIGN_SYSTEM.md F51)
+        $latest = collect($names)
+            ->map(fn (string $name) => OptionChainCapture::query()->select('underlying', 'future_ref', 'captured_at')
+                ->where('underlying', $name)->orderByDesc('id')->first())
+            ->filter()->keyBy('underlying');
 
         $now = now();
         $cards = [];

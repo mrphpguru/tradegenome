@@ -54,11 +54,12 @@ class MarketTicker extends Component
     {
         $specs = collect(config('marketdata.capture.underlyings', []))->keyBy('name');
 
-        $latest = OptionChainCapture::query()
-            ->select('underlying', 'future_ref', 'captured_at')
-            ->whereIn('id', fn ($q) => $q->selectRaw('MAX(id)')->from('option_chain_captures')->groupBy('underlying'))
-            ->whereNotNull('future_ref')
-            ->get()->keyBy('underlying');
+        // the newest capture of each ticker symbol: one index read each on (underlying, id) (F51); shown only when it
+        // carries a price, as before
+        $latest = collect(self::ORDER)
+            ->map(fn (string $sym) => OptionChainCapture::query()->select('underlying', 'future_ref', 'captured_at')
+                ->where('underlying', $sym)->orderByDesc('id')->first())
+            ->filter(fn ($row) => $row !== null && $row->future_ref !== null)->keyBy('underlying');
 
         $out = [];
         foreach (self::ORDER as $sym) {
