@@ -13,7 +13,7 @@ rule removes: **we design for space, never for a device.**
 |---|---|
 | R1 | **No device in the design or the code.** There is no "laptop", "32 inch" or "TV" layout. A screen is only an amount of space. A 65 inch, an 85 inch or a second monitor needs no new work. |
 | R2 | **The chart page is a grid of chart panes.** One pane is just the 1-pane layout. Each pane has its own market and timeframe. |
-| R3 | **A pane decides its look from its own size, not the window's** (CSS container queries). Three looks only: **compact** (< 760 px wide: today's phone look, unchanged), **regular**, **wide** (≥ 1600 px). A pane in a 4-chart grid on a 32 inch looks like a laptop chart; a single pane on a phone is the phone chart. |
+| R3 | **A pane decides its look from its own size, not the window's** (CSS container queries). Three looks only: **compact** (< 760 px wide: built from today's phone look, which the owner likes for its compactness), **regular**, **wide** (≥ 1600 px). A pane in a 4-chart grid on a 32 inch looks like a laptop chart; a single pane on a phone is the phone chart. |
 | R4 | **The page never scrolls on the chart screen.** Panes fill the window (100dvh). No fixed pixel heights anywhere (today's `#chart { height: 420px }` is what makes the laptop scroll). |
 | R5 | **Candles keep their size** (18 px a bar, the big-candles rule). More space shows more history or more charts, never fatter candles. |
 | R6 | **Text size is one setting, not a design**: Small · Normal · Large · Extra large (Extra large for a TV across the room). Browser zoom is respected. Everything is in rem, so one setting scales the whole app. |
@@ -45,4 +45,4 @@ can only ever show one market. Under this rule:
 | L3 | Links + saved layouts (R8, R10, R11) | TradingView-style working sets; Wall |
 | L4 | 6 / 8 layouts, side panel per pane (R12) | big screens fully used |
 
-The phone stays as it is: it is the compact look of a single pane (R3).
+**The phone follows this rule like every other screen.** It is not exempt: it is the compact look of a single pane (R3), keeps the compactness the owner likes, and changes whenever the rule needs it to (owner, 20 Nov: "I like the compactness, but it must follow our design rule").
