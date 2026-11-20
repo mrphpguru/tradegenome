@@ -405,7 +405,7 @@ def test_a_near_miss_names_the_gaps_the_filter_refused_and_carries_its_story(tmp
     assert [g["under"] for g in story["gaps"]] == [False, True] and story["cancel"] == "102.70" and story["need"]
     kb = alert_capture.capture.posts[-1]["buttons"]  # the card's own button: Show on chart at its newest step
     assert kb["inline_keyboard"][-1][0]["text"] == "📈 Show on chart"
-    assert kb["inline_keyboard"][-1][0]["web_app"]["url"].startswith("https://t40.example.ts.net/s/gold/?mode=live&view=trading&show=")
+    assert kb["inline_keyboard"][-1][0]["web_app"]["url"].startswith("https://t40.example.ts.net/s/gold/?mode=live&story=ema5_near%7Cshort%7C")  # its story (doc 89)
 
 
 def test_phone_links():

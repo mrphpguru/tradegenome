@@ -80,7 +80,7 @@ def step_reply(spec: dict, text: str, loud: bool) -> str:
 
 
 def post(market: str, root: Path, spec: dict, row: dict, title: str, text: str, buttons: dict | None, send: bool,
-         channels: tuple[str, ...], notify, now_ms: int | None = None, card_buttons=None) -> dict:
+         channels: tuple[str, ...], notify, now_ms: int | None = None, card_buttons=None, push_url: str | None = None) -> dict:
     """Record one step on its card and deliver it under the card rule. `send` False (late, paused, channels off) =
     the step is added to the card only. Returns the notified dict for the fired record ({"telegram": ..., "push": ...,
     "card": id, "ring": bool})."""
@@ -104,7 +104,7 @@ def post(market: str, root: Path, spec: dict, row: dict, title: str, text: str, 
         if "toast" in channels and loud:
             out["toast"] = notify.toast(title, text, row.get("url") or "")
         if "push" in channels and loud:
-            out["push"] = notify.push(title, text, row.get("url"), tag=c["id"])  # one pop-up per setup: a new step replaces it
+            out["push"] = notify.push(title, text, push_url or row.get("url"), tag=c["id"])  # one pop-up per setup: a new step replaces it
         if "telegram" in channels:
             body = render(c)
             kb = card_buttons(c) if card_buttons else buttons

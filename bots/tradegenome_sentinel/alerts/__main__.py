@@ -77,11 +77,12 @@ def fire(m: store.Market, kind: str, title: str, text: str, url: str, root: Path
         skip = "paused"
     elif not channels:
         skip = "channels off"
-    tg_buttons = notify.with_show(buttons, notify.phone_url(url)) if where else buttons
+    show = story_url(card["id"], url) if card and where else url  # a strategy step opens its trade's story (89_TRADE_STORY.md)
+    tg_buttons = notify.with_show(buttons, notify.phone_url(show)) if where else buttons
     if card:
         spec = {**card, **({"ask_row": row["id"]} if buttons else {})}
         out = cards.post(m.key, root, spec, row, title, text, tg_buttons, skip is None, channels, notify,
-                         card_buttons=lambda c: card_keyboard(c, url if where else None))
+                         card_buttons=lambda c: card_keyboard(c, show if where else None), push_url=show)
         row["card"] = card["id"]
         row["notified"] = {**out, "skipped": skip} if skip else out
     elif skip:
@@ -103,9 +104,14 @@ def card_keyboard(c: dict, url: str | None) -> dict | None:
         chosen = decisions.chosen(c["ask_row"])
         rows += decisions.keyboard(c["ask_row"], chosen)["inline_keyboard"]
     kb = {"inline_keyboard": rows} if rows else None
-    if url and c["id"].split("|", 1)[0] in STORY_KINDS:  # the whole trade in the chart's Story view (89_TRADE_STORY.md)
-        url = url.split("?", 1)[0] + "?mode=live&story=" + urllib.parse.quote(c["id"], safe="")
     return notify.with_show(kb, notify.phone_url(url)) if url else kb
+
+
+def story_url(card_id: str, url: str | None) -> str | None:
+    """The chart link of a strategy step: its trade's Story view (89_TRADE_STORY.md), on the same chart as the step."""
+    if not url or card_id.split("|", 1)[0] not in STORY_KINDS:
+        return url
+    return url.split("?", 1)[0] + "?mode=live&story=" + urllib.parse.quote(card_id, safe="")
 
 
 STORY_KINDS = ("trend200", "ema5", "ema5_near", "emabuy", "ngfvg")  # every strategy tells its trade's story  # strategies whose engine tells its trade's story; the others follow

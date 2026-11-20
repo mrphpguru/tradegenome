@@ -121,3 +121,11 @@ def test_the_alerts_page_shows_one_row_per_setup_with_its_steps(tmp_path):
     assert card["id"] == "r-Step 2 of 3 · return candle" and card["card_head"].startswith("⚪ NOT A SETUP · GOLD")
     assert [s["step"] for s in card["steps"]] == ["Step 1 of 3 · small gap", "Step 2 of 3 · return candle"]
     assert [s["line"] for s in card["steps"]] == ["gap", "forming"]
+
+
+def test_every_message_of_a_strategy_card_opens_its_story():
+    from bots.tradegenome_sentinel.alerts import __main__ as loop
+    u = loop.story_url("ema5|short|1795134240000", "http://127.0.0.1:8766/?mode=live&view=trading&show=2026-11-20T00:42:00Z&tf=1M")
+    assert u == "http://127.0.0.1:8766/?mode=live&story=ema5%7Cshort%7C1795134240000"
+    assert loop.story_url("price|x", "http://h/?show=1") == "http://h/?show=1"  # not a strategy: its moment, as before
+    assert loop.story_url("ema5|short|1", None) is None
