@@ -110,6 +110,7 @@
 @media (prefers-reduced-motion: reduce) { :root { --t-fast: 0ms; --t-base: 0ms; } }
 /* @tokens:end */
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }  /* hidden always wins (tg.css has the same rule) */
   body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.4 Geist, Inter, "Segoe UI", Helvetica, Arial, sans-serif; }
   header.bar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 10px; padding: 6px 16px; min-height: 48px;
     background: var(--s1); border-bottom: 1px solid var(--rule); flex-wrap: wrap; }
