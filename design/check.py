@@ -80,9 +80,9 @@ def main(argv):
     now = keys(report)
     known = set(json.loads(BASELINE.read_text())) if BASELINE.exists() else set()
     if o.accept:
-        BASELINE.write_text(json.dumps(sorted(now), indent=0) + "\n")
-        print(f"baseline: {len(now)} known issues recorded")
-        return 0
+        keep = {k for k in known if o.page and k.split("|")[0] not in o.page}  # one page accepted: the others stay
+        BASELINE.write_text(json.dumps(sorted(keep | now), indent=0) + "\n")
+        known = now
     if o.page:
         known = {k for k in known if k.split("|")[0] in o.page}
     new, gone = sorted(now - known), sorted(known - now)
@@ -95,6 +95,8 @@ def main(argv):
         print("NEW", k)
     report["summary"] = {"by_kind": by_kind, "new": new, "fixed": len(gone)}
     (OUT / "report.json").write_text(json.dumps(report, indent=1))
+    if o.accept:
+        print(f"baseline: {len(now)} known issues recorded")
     return 1 if new else 0
 
 
