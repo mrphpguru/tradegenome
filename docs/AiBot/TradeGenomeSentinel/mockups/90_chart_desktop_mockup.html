@@ -30,13 +30,13 @@ body { margin: 0; background: #8a8f99; font: 14px/1.4 var(--ui); color: var(--in
 .ctl button.on { background: #8b9cff; color: #0c0f15; } .ctl .note { color: #a1a9b8; margin-left: auto; }
 .stage { display: grid; place-items: start center; padding: 18px 16px 40px; overflow: auto; }
 .screen { background: var(--bg); color: var(--ink); border-radius: 10px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.35); transform-origin: top center; position: relative;
-  display: grid; grid-template-columns: 64px minmax(0, 1fr); }
+  display: grid; grid-template-columns: 64px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 /* rail (as built) */
 .rail { border-right: 1px solid var(--rule); display: flex; flex-direction: column; align-items: center; padding: 12px 0; gap: 6px; background: var(--bg); }
 .rail .logo { width: 28px; height: 28px; margin-bottom: 12px; } .rail a { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; color: var(--ink-3); position: relative; }
 .rail a.on { color: var(--ink); background: var(--s2); } .rail a.on::before { content: ""; position: absolute; left: -12px; top: 10px; bottom: 10px; width: 2px; background: var(--accent); border-radius: 2px; }
 .rail svg, .ic svg { width: 19px; height: 19px; } .rail .low { margin-top: auto; }
-.main { display: grid; grid-template-rows: 44px 40px minmax(0, 1fr); min-width: 0; height: 100%; }
+.main { display: grid; grid-template-rows: 44px 40px minmax(0, 1fr); min-width: 0; min-height: 0; height: 100%; overflow: hidden; }
 /* 1 · one top bar */
 .top { display: flex; align-items: center; gap: 14px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--rule); background: var(--s1); }
 .mkt { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 15px; padding: 5px 8px; border-radius: 8px; } .mkt:hover { background: var(--s2); }
@@ -61,12 +61,13 @@ body { margin: 0; background: #8a8f99; font: 14px/1.4 var(--ui); color: var(--in
 .bias .m::after { content: ""; position: absolute; left: 2px; top: -3px; width: 2px; height: 10px; background: var(--ink); border-radius: 1px; }
 /* 3 · chart + panel */
 .body { display: grid; grid-template-columns: minmax(0, 1fr) var(--panelw, 0px); min-height: 0; }
-.chartbox { position: relative; display: grid; grid-template-columns: var(--toolw, 0px) minmax(0, 1fr); min-height: 0; background: var(--s1); }
+.chartbox { position: relative; min-height: 0; overflow: hidden; display: grid; grid-template-columns: var(--toolw, 0px) minmax(0, 1fr); min-height: 0; background: var(--s1); }
 .tools { border-right: 1px solid var(--rule); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0; background: var(--s1); overflow: hidden; }
 .tools button { width: 30px; height: 30px; border: 0; background: none; border-radius: 7px; color: var(--ink-2); cursor: pointer; font: 600 13px var(--ui); }
 .tools button:hover, .tools button.on { background: var(--s2); color: var(--ink); } .tools hr { width: 20px; border: 0; border-top: 1px solid var(--rule); margin: 4px 0; }
 canvas { display: block; width: 100%; height: 100%; }
-.cv { position: relative; min-width: 0; }
+.cv { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+canvas { position: absolute; inset: 0; }
 .float { position: absolute; left: 12px; bottom: 34px; display: flex; gap: 6px; }
 .float button, .zoom button { border: 1px solid var(--rule-2); background: var(--s1); color: var(--ink); border-radius: 8px; padding: 5px 10px; font: 500 12.5px var(--ui); cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
 .float button.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -80,7 +81,7 @@ canvas { display: block; width: 100%; height: 100%; }
 .mtf { display: grid; grid-template-columns: 34px 1fr auto; gap: 4px 8px; font-size: 12.5px; align-items: center; } .mtf .t { font: 500 12px var(--num); color: var(--ink-3); }
 .pill { font-size: 11.5px; padding: 1px 7px; border-radius: 999px; background: var(--stop-bg); color: var(--stop); justify-self: start; }
 .meas { position: absolute; right: 80px; top: 8px; font: 500 11px var(--num); color: var(--ink-3); background: var(--s2); padding: 2px 7px; border-radius: 6px; pointer-events: none; }
-.callouts { max-width: 980px; margin: 0 auto; padding: 0 16px 50px; color: #e7eaf0; font-size: 14px; }
+.callouts { max-width: 980px; margin: 0 auto; padding: 0 16px 110px; color: #e7eaf0; font-size: 14px; }
 .callouts h2 { font-size: 16px; } .callouts li { margin: 4px 0; }
 </style>
 </head>
