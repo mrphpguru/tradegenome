@@ -21,7 +21,7 @@ body { margin: 0; background: #2b2f38; color: #e7eaf0; font: 14px/1.45 Geist, sy
 .cap { text-align: center; font-size: 13px; color: #c9cfdb; margin-top: 8px; max-width: 390px; }
 /* the phone: 390 × 844 CSS px, safe areas drawn */
 .phone { width: 390px; height: 844px; border-radius: 34px; overflow: hidden; background: var(--bg); color: var(--ink); position: relative; box-shadow: 0 20px 60px rgba(0,0,0,.45);
-  display: grid; grid-template-rows: 44px 44px 40px 32px minmax(0, 1fr) var(--sheet) 58px; }
+  display: grid; grid-template-rows: 44px 44px 40px 32px minmax(110px, 1fr) var(--sheet) 58px; }
 .notch { background: var(--bg); display: flex; align-items: flex-end; justify-content: space-between; padding: 0 22px 6px; font: 600 13px Geist Mono, monospace; }
 .top { display: flex; align-items: center; gap: 6px; padding: 0 10px; border-bottom: 1px solid var(--rule); }
 .mkt { font-weight: 650; } .live { display: inline-flex; gap: 6px; align-items: center; padding: 3px 9px; border-radius: 999px; background: var(--go-bg); color: var(--go); font: 600 12.5px Geist Mono, monospace; }
@@ -76,7 +76,8 @@ body { margin: 0; background: #2b2f38; color: #e7eaf0; font: 14px/1.45 Geist, sy
 </div>
 <script>
 const S = { pos: true, mode: "live" };
-const STATES = [["peek", "Peek", "64px"], ["half", "Half", "46%"], ["full", "Full", "78%"]];
+// heights of the space under the bars (844 − 218 px here): the chart keeps at least a 110 px strip at Full
+const STATES = [["peek", "Peek", "64px"], ["half", "Half", "calc((100% - 218px) * .5)"], ["full", "Full", "calc(100% - 218px - 110px)"]];
 function phone([key, name, h]) {
   const peek = S.mode === "replay"
     ? `<div class="player" style="flex:1"><span>‹</span><span>▶</span><span>›</span><div class="slider"><i></i></div><span style="width:auto;padding:0 8px;font-size:11px">10:42</span></div>`
