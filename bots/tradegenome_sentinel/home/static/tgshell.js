@@ -75,7 +75,7 @@ const TG = (() => {
         .tg-rail.fixed .logo { width: 30px; height: 30px; margin-bottom: 14px; }
         .tg-rail.fixed a, .tg-rail.fixed button { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; color: var(--ink-3); position: relative; border: 0; background: none; cursor: pointer; }
         .tg-rail.fixed svg { width: 20px; height: 20px; } .tg-rail.fixed a:hover, .tg-rail.fixed button:hover, .tg-rail.fixed a.on { color: var(--ink); background: var(--s2); }
-        .tg-rail.fixed a.on::before { content: ""; position: absolute; left: -12px; top: 10px; bottom: 10px; width: 2px; border-radius: 2px; background: #8b9cff; }
+        .tg-rail.fixed a.on::before { content: ""; position: absolute; left: -12px; top: 10px; bottom: 10px; width: 2px; border-radius: 2px; background: var(--accent); }
         .tg-rail.fixed .low { margin-top: auto; }
         .tg-rail.fixed .tip { position: absolute; left: 50px; background: var(--s3); color: var(--ink); padding: 3px 8px; border-radius: 6px; font-size: 12px; white-space: nowrap; opacity: 0; pointer-events: none; }
         .tg-rail.fixed a:hover .tip, .tg-rail.fixed button:hover .tip { opacity: 1; } }

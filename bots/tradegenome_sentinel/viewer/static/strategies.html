@@ -201,7 +201,6 @@
 <body>
 <header>
   <a id="homelink" title="TradeGenome home: every market, strategy, experiment and doc" style="color:var(--ink);font-weight:600;white-space:nowrap;padding:5px 10px;border:1px solid var(--rule);border-radius:6px">&#8962; Home</a><script>document.getElementById("homelink").href = AppLinks.home();</script>
-  <img src="sentinel-logo.svg" alt="">
   <h1><a href="strategies" style="color:inherit">Sentinel · Strategies</a></h1>
   <span class="mute" id="sub">backtest vs live paper vs your real trades · research only, never an order</span>
   <span class="sp"></span>
@@ -209,5 +208,7 @@
 </header>
 <main id="app"><p class="mute">Loading…</p></main>
 <script src="strategies.js"></script>
+<script src="tgshell.js"></script>
+<script>TG.rail("markets");  // the app frame (doc 83): the rail on wide screens, the bottom bar on a phone</script>
 </body>
 </html>
