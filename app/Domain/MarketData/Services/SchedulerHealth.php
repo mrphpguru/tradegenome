@@ -95,13 +95,13 @@ final class SchedulerHealth
     private function describe(Event $event, CarbonImmutable $now, bool $anyOpen, array $freshness): array
     {
         $command = $this->commandName($event);
-        $enabled = $event->filtersPass($this->app);        // its ->when() gates, evaluated now
+        $enabled = $this->gatesPass($event);                 // its ->when() gates, evaluated now
         $isMinute = str_starts_with((string) $event->expression, '* ');
         $nextRun = $this->nextRun($event);
 
         $status = match (true) {
             ! $enabled => 'disabled',
-            $isMinute && $anyOpen && $this->isStale($command, $freshness, $now) => 'stalled',
+            $isMinute && $anyOpen && $this->isStale(strtok($command, ' '), $freshness, $now) => 'stalled',  // by the bare command: the schedule adds options (--minutes=10)
             $isMinute && $anyOpen => 'firing',
             $isMinute => 'waiting',        // minute job, but market closed
             default => 'scheduled',        // periodic job — enabled, next run known
@@ -116,7 +116,7 @@ final class SchedulerHealth
             'nextRunTs' => $nextRun?->getTimestamp(),
             'enabled' => $enabled,
             'status' => $status,
-            'lastAt' => ($f = $freshness[$command] ?? null) ? $f->format('H:i') : null,
+            'lastAt' => ($f = $freshness[strtok($command, ' ')] ?? null) ? $f->format('H:i') : null,
         ];
     }
 
@@ -129,6 +129,23 @@ final class SchedulerHealth
         $last = $freshness[$command];
 
         return $last === null || abs($last->diffInMinutes($now)) > self::STALE_MINUTES;
+    }
+
+    /**
+     * The event's ->when() gates only. filtersPass() also runs the ->withoutOverlapping() skip, which takes and
+     * releases a cache lock per event: two database writes each (32 on this page, ~5 s on the T40's disk, F51).
+     * "Is it switched on" never needs that.
+     */
+    private function gatesPass(Event $event): bool
+    {
+        $filters = (fn () => $this->filters)->call($event);
+        foreach ($filters as $callback) {
+            if (! $this->app->call($callback)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function commandName(Event $event): string

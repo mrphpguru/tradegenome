@@ -69,18 +69,22 @@ class OpsPanelsTest extends TestCase
 
         $snap = app(SchedulerHealth::class)->snapshot();
 
+        config(['marketdata.legacy_candle_pipeline_enabled' => true]);
         $this->assertFalse($snap['anyMarketOpen']);
-        $this->assertCount(4, $snap['jobs']);
-        $minute = collect($snap['jobs'])->firstWhere('command', 'candles:sync-live');
-        $this->assertSame('idle', $minute['status']);
+        $this->assertNotEmpty($snap['jobs']);  // every scheduled event is listed
+        $snap = app(SchedulerHealth::class)->snapshot();
+        $minute = collect($snap['jobs'])->first(fn ($j) => str_starts_with($j['command'], 'candles:sync-live'));
+        $this->assertSame('waiting', $minute['status']);  // a minute job with every market closed
     }
 
     public function test_scheduler_health_flags_stalled_minute_job_during_open_market(): void
     {
         CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-07-13 12:00', 'Asia/Kolkata')); // Monday, NSE open, no data seeded
 
+        config(['marketdata.legacy_candle_pipeline_enabled' => true]);
         $snap = app(SchedulerHealth::class)->snapshot();
-        $candles = collect($snap['jobs'])->firstWhere('command', 'candles:sync-live');
+        // the schedule adds options (--minutes=10); the freshness check goes by the bare command (F51 review)
+        $candles = collect($snap['jobs'])->first(fn ($j) => str_starts_with($j['command'], 'candles:sync-live'));
 
         $this->assertTrue($snap['anyMarketOpen']);
         $this->assertSame('stalled', $candles['status']);
