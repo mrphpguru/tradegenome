@@ -29,3 +29,24 @@ Docs/DESIGN_SYSTEM.md F48 (memory) and F53 (stalls), measured 20 Nov 2026. **Own
 Together they should bring the six viewers from ~13 GB to roughly 6–7 GB, enough for MySQL's 1 GB cache.
 
 D is the cheapest if a memory upgrade is easy to buy. It doesn't fix the stalls, so A is still worth doing. B is the deepest change; keep it for multi-chart if eight panes over six markets need it.
+
+## 4 · Building A (owner chose A, then C)
+
+**Step 0 (done 20 Nov).**
+- **Rebuild timings exposed:** every viewer reports its last rebuilds at `/api/live/build`.
+- **Shorter thread switching:** threads switch every 1 ms instead of 5 ms, so page requests are answered while a build runs.
+
+Gold after the step, measured over a minute of samples:
+- **Response time:** median 20 ms (about 50 before), 90 % under 63 ms. One 3.1 s spike, during the heavy first rebuild after a restart.
+- **The first rebuild after a start:** 52 s for facts, 139 s for the multi-timeframe layer.
+- **Later rebuilds, back to back, ~12 s each:** facts 4.7 s, multi-timeframe 1.9 s, zones 5.4 s. The zones are recomputed in full every time.
+
+**Next steps.**
+1. **Zones incremental, like the multi-timeframe layer:** 5.4 s down to well under a second per rebuild.
+2. **A long-running worker process per viewer that owns the live build:**
+   - it keeps its caches and the live minutes;
+   - the web part sends only new minutes;
+   - it asks the worker only for what a page shows (the window of bars, the day's facts), never the whole snapshot.
+
+   Then serving never waits on a build, and a build's working memory lives and dies in the worker.
+3. **Measure memory and stalls again,** then C (replay layers on request).
