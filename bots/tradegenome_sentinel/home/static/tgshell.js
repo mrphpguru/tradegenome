@@ -71,13 +71,13 @@ const TG = (() => {
         body.tg-has-rail { padding-left: 64px !important; } body.tg-has-rail #appbar { display: none !important; }
         body.tg-has-rail { padding-bottom: 0 !important; }
         .tg-rail.fixed { position: fixed; left: 0; top: 0; bottom: 0; width: 64px; z-index: 40; background: var(--bg); }
-        .tg-rail.fixed { border-right: 1px solid var(--line, #1d2330); display: flex; flex-direction: column; align-items: center; padding: 14px 0; gap: 6px; }
+        .tg-rail.fixed { border-right: 1px solid var(--rule); display: flex; flex-direction: column; align-items: center; padding: 14px 0; gap: 6px; }
         .tg-rail.fixed .logo { width: 30px; height: 30px; margin-bottom: 14px; }
-        .tg-rail.fixed a, .tg-rail.fixed button { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; color: var(--muted, #6b7486); position: relative; border: 0; background: none; cursor: pointer; }
-        .tg-rail.fixed svg { width: 20px; height: 20px; } .tg-rail.fixed a:hover, .tg-rail.fixed button:hover, .tg-rail.fixed a.on { color: var(--text, #e7eaf0); background: var(--panel2, #171c26); }
+        .tg-rail.fixed a, .tg-rail.fixed button { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; color: var(--ink-3); position: relative; border: 0; background: none; cursor: pointer; }
+        .tg-rail.fixed svg { width: 20px; height: 20px; } .tg-rail.fixed a:hover, .tg-rail.fixed button:hover, .tg-rail.fixed a.on { color: var(--ink); background: var(--s2); }
         .tg-rail.fixed a.on::before { content: ""; position: absolute; left: -12px; top: 10px; bottom: 10px; width: 2px; border-radius: 2px; background: #8b9cff; }
         .tg-rail.fixed .low { margin-top: auto; }
-        .tg-rail.fixed .tip { position: absolute; left: 50px; background: var(--panel2, #1e2431); color: var(--text, #e7eaf0); padding: 3px 8px; border-radius: 6px; font-size: 12px; white-space: nowrap; opacity: 0; pointer-events: none; }
+        .tg-rail.fixed .tip { position: absolute; left: 50px; background: var(--s3); color: var(--ink); padding: 3px 8px; border-radius: 6px; font-size: 12px; white-space: nowrap; opacity: 0; pointer-events: none; }
         .tg-rail.fixed a:hover .tip, .tg-rail.fixed button:hover .tip { opacity: 1; } }
         @media (max-width: 760px) { .tg-rail.fixed { display: none; } }`;
       document.head.appendChild(css);
