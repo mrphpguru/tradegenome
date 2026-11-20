@@ -229,9 +229,9 @@ function ratioOf(fg, theme) {
 function sample(c, value) {
   if (c.kind === "candle") return `<span class="ds-candles">${[22, 34, 16, 40, 28].map((h, i) => `<i style="height:${h}px;background:${i % 2 ? value : "var(--dn)"}"></i>`).join("")}</span>`;
   if (c.kind === "button") {
-    if (value === "white") return '<span class="ds-btn" style="background:var(--accent);color:#fff">+ Alert here</span>';
+    if (value === "white") return '<span class="ds-btn" style="background:var(--accent);color:white">+ Alert here</span>';
     if (value === "dark") return '<span class="ds-btn" style="background:var(--accent);color:var(--bg)">+ Alert here</span>';
-    return `<span class="ds-btn" style="background:${value};color:#fff">+ Alert here</span>`;
+    return `<span class="ds-btn" style="background:${value};color:white">+ Alert here</span>`;
   }
   return `<span style="color:${value}">Version 2 · saved 18-11 · n = 38 · ${c.tok === "go" ? "+1.7R ✓" : c.tok === "stop" ? "−1.0R ✕ SL hit" : c.tok === "hold" ? "◷ ready · news in 1h" : "read just now"}</span>`;
 }

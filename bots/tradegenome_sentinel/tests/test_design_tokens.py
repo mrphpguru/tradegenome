@@ -11,10 +11,7 @@ import contrast  # noqa: E402
 
 # Recorded 20 Nov 2026: today's colours under WCAG 2.2 AA. DS5 fixes them (a look change, approved in the gallery);
 # until then no new pair may fail and these may only leave the list.
-KNOWN = {
-    ("dark", "ink-3"), ("light", "ink-3"), ("light", "go"), ("light", "stop"), ("light", "hold"),
-    ("light", "up"), ("light", "dn"),
-}
+KNOWN = set()  # DS5 done 20 Nov (owner chose the shades): no pair fails; none may fail again
 
 
 def test_generated_files_are_up_to_date():

@@ -102,6 +102,8 @@ def journal_block(t):
         ".bg-white { background-color: var(--tg-s1); }",
         *[f".bg-white\\/{a} {{ background-color: color-mix(in oklab, var(--tg-s1) {a}%, transparent); }}" for a in (50, 60, 70, 80, 85, 90, 95)],
         "input, select, textarea { background-color: var(--tg-s1); color: var(--tg-ink); border-color: var(--tg-rule-2); }",
+        # text on the accent fills (DS5 row 7, owner 20 Nov): dark on the light accent in the dark theme, white in the light
+        ".text-white:is([class*=\"bg-primary-5\"], [class*=\"bg-primary-6\"], [class*=\"bg-primary-7\"], [class*=\"bg-indigo-6\"], [class*=\"bg-blue-6\"]) { color: var(--tg-on-accent); }",
         "::placeholder { color: var(--tg-ink-3); }",
         "html[data-theme=\"dark\"] .shadow-sm, html[data-theme=\"dark\"] .shadow, html[data-theme=\"dark\"] .shadow-md { box-shadow: var(--tg-shadow-1); }",
         END,
