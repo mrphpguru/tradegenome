@@ -2385,7 +2385,7 @@ function drawJnBoxes(ctx, X, right, paneW) {
       top.fillStyle = PAL.k("accent"); top.fillRect(x0, y - h / 2, wq, h);
       top.fillStyle = PAL.k("ink"); top.fillRect(x0 + wq, y - h / 2, wm, h);
       top.strokeStyle = PAL.k("accent"); top.lineWidth = 1; top.strokeRect(x0 + 0.5, y - h / 2 + 0.5, wq + wm, h);
-      top.fillStyle = "#ffffff"; top.fillText(qty, x0 + 8, y + 0.5);
+      top.fillStyle = PAL.k("on-accent"); top.fillText(qty, x0 + 8, y + 0.5);
       top.fillStyle = pnl == null ? PAL.k("ink-3") : pnl >= 0 ? PAL.k("up") : PAL.k("dn"); top.fillText(money, x0 + wq + 8, y + 0.5);
       top.restore();
       S.hoverBoxes.push({ x: x0, y: y - h / 2, w: wq + wm, h, tip: `Your open ${t.direction} #${t.id}: ${pos.open} @ ${n(pos.avg)} · open P&L ${money}` +
@@ -2772,7 +2772,7 @@ function drawAccountChip(fg) {
   fg.fillStyle = PAL.k("accent"); fg.fillRect(x0, y - h / 2, wq, h);
   fg.fillStyle = PAL.k("ink"); fg.fillRect(x0 + wq, y - h / 2, wm, h);
   fg.strokeStyle = PAL.k("accent"); fg.lineWidth = 1; fg.strokeRect(x0 + 0.5, y - h / 2 + 0.5, wq + wm, h);
-  fg.fillStyle = "#ffffff"; fg.fillText(qty, x0 + 8, y + 0.5);
+  fg.fillStyle = PAL.k("on-accent"); fg.fillText(qty, x0 + 8, y + 0.5);
   fg.fillStyle = pnl == null ? PAL.k("ink-3") : pnl >= 0 ? PAL.k("up") : PAL.k("dn"); fg.fillText(money, x0 + wq + 8, y + 0.5);
   fg.restore();
   S.hoverBoxes.push({ x: x0, y: y - h / 2, w: wq + wm, h, tip: `CoinDCX: your open ${p.side} ${p.qty} @ ${(+p.entry).toFixed(DP)}` +

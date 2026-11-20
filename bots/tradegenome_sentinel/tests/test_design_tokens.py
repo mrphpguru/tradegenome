@@ -54,7 +54,7 @@ def test_components_use_tokens_only():
     import re
     css = build_tokens.TG_CSS.read_text()
     comp = css[css.index("/* ───────────── components"):]
-    raw = [m for m in re.findall(r"#[0-9a-fA-F]{3,6}\b|rgba?\([^)]*\)", comp) if m.lower() != "#fff"]
+    raw = re.findall(r"#[0-9a-fA-F]{3,6}\b|rgba?\([^)]*\)", comp)
     assert raw == []
 
 
@@ -82,14 +82,14 @@ def test_a_screenshot_is_served_by_its_exact_name_only(tmp_path, monkeypatch):
 
 def test_the_chart_scripts_take_every_colour_from_the_tokens():
     """F27 (owner 20 Nov): the chart's drawing code asks palette.js by role; no colour is written into it (white text
-    on a coloured label is the one literal)."""
+    on a coloured fill is the on-accent token too, since DS5)."""
     import re
     static = ROOT / "bots" / "tradegenome_sentinel" / "viewer" / "static"
     found = {}
     for f in static.glob("*.js"):
         if f.name == "palette.js":
             continue
-        raw = [m for m in re.findall(r"#[0-9a-fA-F]{6}\b|rgba?\(\d[^)]*\)", f.read_text(encoding="utf-8")) if m.lower() not in ("#ffffff",)]
+        raw = re.findall(r"#[0-9a-fA-F]{6}\b|rgba?\(\d[^)]*\)", f.read_text(encoding="utf-8"))
         if raw:
             found[f.name] = sorted(set(raw))
     assert found == {}

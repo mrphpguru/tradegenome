@@ -368,7 +368,7 @@ button.tg-chip { cursor: pointer; } button.tg-chip:hover { color: var(--ink); }
 .tg-pos { display: inline-flex; align-items: center; gap: var(--sp-2); padding: .2rem .7rem; border-radius: var(--r-full); background: var(--s2); font: 500 var(--fs-sm) var(--num); white-space: nowrap; }
 .tg-pos .side { font-weight: 700; } .tg-pos.long .side { color: var(--go); } .tg-pos.short .side { color: var(--stop); }
 .tg-level { display: inline-flex; align-items: center; gap: .4rem; font: 500 var(--fs-xs) var(--ui); color: var(--lv, var(--ink-2)); }
-.tg-level b { background: var(--lv, var(--ink-2)); color: #fff; font: 600 var(--fs-xs) var(--num); padding: .1rem .35rem; border-radius: 3px; }
+.tg-level b { background: var(--lv, var(--ink-2)); color: var(--on-accent); font: 600 var(--fs-xs) var(--num); padding: .1rem .35rem; border-radius: 3px; }
 .tg-level.dash::before { content: ""; width: 1.4rem; border-top: 1.5px dashed var(--lv, var(--ink-2)); } .tg-level.solid::before { content: ""; width: 1.4rem; border-top: 1.5px solid var(--lv, var(--ink-2)); }
 
 /* the chart pane (doc 90 R2–R3): one market, one timeframe; its looks come from its own size */

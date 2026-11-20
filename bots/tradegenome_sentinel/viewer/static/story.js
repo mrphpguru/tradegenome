@@ -211,7 +211,7 @@ const Story = (() => {
         const dc = wick || under ? PAL.a("ink-2", 0.95) : num ? C.touch : PAL.k("hold");
         ctx.beginPath(); ctx.arc(x, y, num ? 8 : 5, 0, 2 * Math.PI);
         ctx.fillStyle = dc; ctx.fill();
-        ctx.strokeStyle = light ? "#ffffff" : PAL.k("s1"); ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.strokeStyle = PAL.k("s1"); ctx.lineWidth = 1.5; ctx.stroke();
         if (num) { ctx.fillStyle = PAL.k("s1"); ctx.fillText(n, x - ctx.measureText(n).width / 2, y + 0.5); }  // the point's number inside its dot
         else label(wick ? "wick, no close" : t.label, x - 12, y, wick || under ? col(PAL.k("ink-2")) : PAL.k("hold"), t.pos !== "below");
         tip(x - 9, y - 9, 18, 18, t.tip);
