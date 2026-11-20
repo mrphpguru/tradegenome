@@ -160,6 +160,7 @@ Each step is approved by the owner before the next.
 
 | Date | Decision | Owner's reason |
 |---|---|---|
+| 20 Nov 2026 | Design across every size, never for one screen; one top bar and one chart bar everywhere; the drawing tools behind ✎ on every screen; nothing shown twice (Active only / Full day lives under ⚙) | "Do not think about the laptop, think design across the size" · "Drawing bar must be hidden, click opens it, like phone" |
 | 20 Nov 2026 | Mockup 91 approved. The sheet never moves by itself: a ready setup or an SL / target hit lights the peek line instead (owner unsure; recommended because a moving layout can shift Close / Move SL under a finger, and Telegram + pop-ups already ring). Can become a setting | "Yes · 2 I am not sure" |
 | 20 Nov 2026 | No screen is an exception to the rules, the phone included (F8): the phone chart page gets a pull-up sheet instead of scrolling | "Phone is not exception" |
 | 20 Nov 2026 | The gallery (DS1) approved as built; the colours stay plain: one accent, green / amber / red only where they carry meaning | "Trade is storytelling and a journey, so simplicity is the best way to explain." Colour is kept for meaning, never decoration |
@@ -179,7 +180,7 @@ Every finding of the checks (DS2) and of the owner's review has a row here until
 | F6 | CSS / JS sent uncompressed (login page 455 KB against 300) | nginx, every Laravel page | ✓ fixed 20 Nov | gzip for CSS, JS, JSON, SVG (`deploy/nginx/tradegenome-gzip.conf`): the 169 KB stylesheet now travels as 25 KB |
 | F7 | The checker counted text in closed fold-outs and inside scrolling / "…" strips (≈400 false overlaps) | design/check.mjs | ✓ fixed 20 Nov | only painted, visible text is measured |
 | F8 | Phone chart page scrolls: the deck and the whole side panel sit below the chart (~2,000 px) | chart page, phone | ✓ fixed 20 Nov | `viewer/static/sheet.js` (mockup 91): Peek · Half · Full, pushes the chart (110 px kept), remembered per device, never moves by itself; the replay player in the peek line | owner: "phone is not an exception": a pull-up sheet (Peek · Half · Full) that pushes the chart, never covers it (`mockups/91_phone_chart_sheet_mockup.html`) |
-| F9 | Chart gets only ~390 px of a 768 px laptop: two-row header and the deck | chart page | open | the one-row top bar of mockup 90 v2 (approved look) in DS3 L2; the deck into the side panel on wide screens |
+| F9 | The chart got only ~390 px of a 768 px laptop: a two-row header | chart page, every size | ✓ fixed 20 Nov | one top bar on every screen: the phone's command bar (GOLD ▾, ● LIVE chip with feed / price / clock) everywhere; logo and Home in the rail; the day picker in Replay only. The chart bar is the same on every screen: Active only / Full day under ⚙, the clock in the chip, the drawing tools behind ✎ (owner 20 Nov). Header 85 → 48 px; chart 386 → 475 px at 1366 × 768, 1147 px at 2560 × 1440 |
 | F10 | Muted grey text below 4.5:1 (dark 4.1, light 3.2) | every page | open | DS5: new `ink-3` shades, chosen by the owner in the gallery |
 | F11 | Light theme green / amber / red text and candles below the standard (up candles 2.1:1) | every page | open | DS5 |
 | F12 | White text on the dark-theme accent button 2.5:1 | buttons, badges | open | DS5: dark text on the light accent, or a deeper accent |
