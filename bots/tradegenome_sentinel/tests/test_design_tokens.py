@@ -102,3 +102,16 @@ def test_the_app_bar_and_the_doc_page_take_their_colours_from_the_tokens():
     assert not re.findall(r"#[0-9a-fA-F]{6}\b", (static / "applinks.js").read_text(encoding="utf-8"))
     doc = (static / "doc.html").read_text(encoding="utf-8")
     assert build_tokens.START in doc and not re.findall(r"#[0-9a-fA-F]{3,6}\b", doc[doc.index(build_tokens.END):])
+
+
+def test_the_checker_signs_in_and_opens_every_fold_out_and_pop_up():
+    """Item 6 / F18 / F22 (owner 20 Nov): the pages behind the login are checked with the seed check user; each page is
+    checked again with every fold-out open and with each pop-up, sheet and drawer open on its own (the missed Size
+    pop-up, F47)."""
+    import check
+    pages = {p["id"]: p for p in check.pages()}
+    assert {"journal-dashboard", "journal-today", "journal-account", "journal-terminal"} <= set(pages)
+    assert all(p.get("login") for k, p in pages.items() if k.startswith("journal-") and k != "journal-login")
+    assert check.CHART_OPENERS["sizesheet"] == "openSize" and check.login()["path"] == "/login"
+    mjs = (ROOT / "design" / "check.mjs").read_text(encoding="utf-8")
+    assert "function popupChecks(id)" in mjs and 'details:not([open])' in mjs and "storageState" in mjs

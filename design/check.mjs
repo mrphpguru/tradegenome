@@ -65,21 +65,74 @@ function pageChecks(o) {
   return { issues: uniq(out), timing: { ready_ms: Math.round(nav ? nav.domContentLoadedEventEnd : 0), load_ms: Math.round(nav ? nav.loadEventEnd : 0), js_css_kb: kb + inline } };
 }
 
+// A pop-up, sheet or drawer, open on its own: its parts past its own edge, clipped text inside it, sideways scroll
+function popupChecks(id) {
+  const el = document.getElementById(id); if (!el) return [];
+  const panel = el.querySelector(".mspanel") || (el.classList.contains("tg-sheet") ? el.firstElementChild : el);
+  if (!panel || !panel.offsetHeight) return [{ kind: "popup-empty", what: `#${id} did not show` }];
+  const pr = panel.getBoundingClientRect(), out = [];
+  const key = (e) => e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + (typeof e.className === "string" && e.className ? "." + e.className.split(" ")[0] : "");
+  for (const e of panel.querySelectorAll("*")) {
+    const r = e.getBoundingClientRect(); if (!r.width || !r.height || getComputedStyle(e).visibility === "hidden") continue;
+    let scroller = false; for (let a = e.parentElement; a && a !== panel; a = a.parentElement) { const x = getComputedStyle(a).overflowX; if (x === "auto" || x === "scroll" || x === "hidden") { scroller = true; break; } }
+    if (!scroller && (r.right > pr.right + 1 || r.left < pr.left - 1)) out.push({ kind: "popup-overflow", what: `#${id}: ${key(e)} past its edge` });
+  }
+  if (pr.right > innerWidth + 1 || pr.left < -1) out.push({ kind: "popup-overflow", what: `#${id} wider than the screen` });
+  if (document.documentElement.scrollWidth > innerWidth + 1) out.push({ kind: "sideways-scroll", what: `with #${id} open` });
+  return out;
+}
+
+// sign in once for the pages behind the login (plan.login: the seed check user), then reuse the session
+let signedIn = null;
+if (plan.login && plan.pages.some((p) => p.login)) {
+  const ctx = await browser.newContext(); const p = await ctx.newPage();
+  try {
+    await p.goto(plan.base + plan.login.path, { timeout: 45000 }); await p.fill(plan.login.email_field, plan.login.email); await p.fill(plan.login.password_field, plan.login.password);
+    await p.click(plan.login.submit); await p.waitForURL((u) => !String(u).includes(plan.login.path), { timeout: 45000 });
+    signedIn = await ctx.storageState();
+  } catch (e) { process.stderr.write(`sign-in failed: ${e.message.split("\n")[0]}\n`); }
+  await ctx.close();
+}
+
 for (const pg of plan.pages) for (const sz of plan.sizes) for (const theme of plan.themes) {
-  const ctx = await browser.newContext({ viewport: { width: sz.w, height: sz.h }, deviceScaleFactor: 1 });
+  const ctx = await browser.newContext({ viewport: { width: sz.w, height: sz.h }, deviceScaleFactor: 1, ...(pg.login && signedIn ? { storageState: signedIn } : {}) });
   await ctx.addInitScript((t) => { try { localStorage.setItem("tg.theme", t); } catch (e) { /* none */ } }, theme);
   const page = await ctx.newPage(), errors = [];
   page.on("pageerror", (e) => errors.push(e.message)); page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   const shot = `${pg.id}-${sz.id}-${theme}.png`;
-  let r = { page: pg.id, size: sz.id, theme, shot, issues: [], timing: {}, errors };
+  let r = { page: pg.id, size: sz.id, theme, shot, issues: [], timing: {}, errors, popups: [] };
   try {
+    if (pg.login && !signedIn) throw new Error("not signed in (the check user)");
     await page.goto(plan.base + pg.path, { waitUntil: "load", timeout: 45000 });
     await page.waitForTimeout(plan.settle_ms);
     Object.assign(r, await page.evaluate(pageChecks, { noScroll: !!pg.no_scroll }));
-    await page.screenshot({ path: `${plan.out}/${shot}` });
+    r.popups = [];
+    await page.screenshot({ path: `${plan.out}/${shot}`, timeout: 60000 });
+    // the opened-up pass: every fold-out open, then each pop-up / sheet / drawer on its own
+    const have = new Set(r.issues.map((i) => i.kind + i.what));
+    const folded = await page.evaluate(() => { const d = [...document.querySelectorAll("details:not([open])")]; d.forEach((x) => (x.open = true)); return d.length; });
+    if (folded) {
+      await page.waitForTimeout(250);
+      const again = await page.evaluate(pageChecks, { noScroll: !!pg.no_scroll });
+      for (const i of again.issues) if (!have.has(i.kind + i.what)) r.issues.push({ ...i, what: `[fold-outs open] ${i.what}` });
+      await page.evaluate(() => document.querySelectorAll("details[open]").forEach((x) => (x.open = false)));
+    }
+    const ids = await page.evaluate(() => [...document.querySelectorAll(".msheet[id], .tg-sheet[id], aside.drawer[id]")].map((e) => e.id));
+    for (const id of ids) {
+      await page.evaluate(([id, opener]) => {
+        const el = document.getElementById(id);
+        try { if (opener && typeof window[opener] === "function") window[opener](); else if (el.classList.contains("drawer") && typeof openDrawer === "function") openDrawer(id); else el.hidden = false; } catch (e) { el.hidden = false; }
+        if (el.hidden) el.hidden = false;
+      }, [id, (pg.openers || {})[id] || null]);
+      await page.waitForTimeout(400);
+      const found = await page.evaluate(popupChecks, id);
+      r.popups.push(id);
+      if (found.length) { r.issues.push(...found); await page.screenshot({ path: `${plan.out}/${pg.id}-${id}-${sz.id}-${theme}.png`, timeout: 60000 }).catch(() => {}); }
+      await page.evaluate((id) => { const el = document.getElementById(id); el.hidden = true; document.body.classList.remove("drawer-open"); }, id);
+    }
   } catch (e) { r.issues.push({ kind: "failed-to-open", what: String(e.message).split("\n")[0] }); }
   r.errors = [...new Set(errors)].slice(0, 10);
-  results.push(r); process.stderr.write(`${pg.id} ${sz.id} ${theme}: ${r.issues.length} issues\n`);
+  results.push(r); process.stderr.write(`${pg.id} ${sz.id} ${theme}: ${r.issues.length} issues, ${r.popups.length} pop-ups opened\n`);
   await ctx.close();
 }
 await browser.close();

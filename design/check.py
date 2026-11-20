@@ -36,7 +36,20 @@ def pages():
         {"id": "rules", "path": "/s/rules"}, {"id": "decisions", "path": "/s/decisions"}, {"id": "design", "path": "/s/design"},
         {"id": "chart-gold", "path": gold, "no_scroll": True}, {"id": "strategies-gold", "path": gold + "strategies"},
         {"id": "journal-login", "path": "/login"},
-    ]
+    ] + [{"id": f"journal-{n}", "path": f"/admin/{p}", "login": True} for n, p in (
+        ("dashboard", "dashboard"), ("today", "today"), ("calendar", "calendar"), ("account", "account"), ("executions", "executions"),
+        ("strategies", "strategies"), ("markets", "markets"), ("market-data", "market-data"), ("terminal", "terminal"))]
+
+
+# the chart page's pop-ups open through their own functions (filled as the trader sees them)
+CHART_OPENERS = {"sizesheet": "openSize", "mktsheet": "openMarkets", "menusheet": "openMenu", "clocksheet": "openClock", "alertsheet": "openAlertSheet"}
+
+
+def login():
+    """The check user for the pages behind the login: DESIGN_CHECK_EMAIL / DESIGN_CHECK_PASSWORD, else the seed user the
+    repo documents for local testing (CLAUDE.md: carol@tradegenome.test / password)."""
+    return {"path": "/login", "email_field": "#email", "password_field": "input[type=password]", "submit": "button[type=submit]",
+            "email": os.environ.get("DESIGN_CHECK_EMAIL", "carol@tradegenome.test"), "password": os.environ.get("DESIGN_CHECK_PASSWORD", "password")}
 
 
 def chrome():
@@ -63,8 +76,11 @@ def run(only=None):
     base = appmap.public_url()
     if not base:
         raise SystemExit("no public address (config/app_map.json public_url or SENTINEL_PUBLIC_URL)")
-    plan = {"base": base, "out": str(OUT), "chrome": chrome(), "settle_ms": 2500, "themes": THEMES, "sizes": SIZES,
-            "pages": [p for p in pages() if not only or p["id"] in only]}
+    chosen = [p for p in pages() if not only or p["id"] in only]
+    for p in chosen:
+        if p["id"].startswith("chart-"):
+            p["openers"] = CHART_OPENERS
+    plan = {"base": base, "out": str(OUT), "chrome": chrome(), "settle_ms": 2500, "themes": THEMES, "sizes": SIZES, "pages": chosen, "login": login()}
     if OUT.exists() and not only:
         shutil.rmtree(OUT)
     before = json.loads((OUT / "report.json").read_text()) if only and (OUT / "report.json").exists() else None
