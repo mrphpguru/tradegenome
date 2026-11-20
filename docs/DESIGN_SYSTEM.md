@@ -151,7 +151,7 @@ These are measured in the visual-test run and printed with the screenshots.
 | DS1 ✓ | The gallery `/s/design` with the base components | the owner approves the look there |
 | DS2 (built) | Visual-test harness (4 widths × 2 themes, overflow / overlap / contrast checks, timings) | runs on every page, reports to a page |
 | DS3 | Move pages onto tokens and components: chart page (doc 90 L0–L1), Strategies, home pages, then the Laravel pages | no raw colours left; tests green |
-| DS4 | Multi-chart panes (doc 90 L2–L4) | layouts 1–8, links, saved layouts |
+| DS4 (L2 built 20 Nov) | Multi-chart panes (doc 90 L2–L4) | layouts 1–8 ✓ (`/s/multi`, each pane the chart page in pane mode, market + timeframe per pane, offered only if each pane keeps 480 × 300); next: links (crosshair / time, market groups), named saved layouts (the Wall), the per-second P&L tag on its own layer (F50) |
 | DS5 | Accessibility pass (labels, keyboard, ▲▼ beside colour, text-size setting) | the checks pass on every page |
 
 Each step is approved by the owner before the next.
