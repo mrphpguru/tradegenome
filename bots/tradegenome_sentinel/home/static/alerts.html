@@ -11,13 +11,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap">
 <link rel="stylesheet" href="tg.css">
 <style>
-  .pick { background: var(--s1); border: 1px solid var(--rule-2); border-radius: 8px; padding: 5px 10px; }
-  .sheet { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex; align-items: flex-end; justify-content: center; z-index: 70; }
-  .sheet > div { background: var(--s1); border: 1px solid var(--rule-2); border-radius: 16px 16px 0 0; padding: 18px max(16px, env(safe-area-inset-left, 0px)) calc(18px + env(safe-area-inset-bottom, 0px)); width: min(520px, 100%); }
-  .sheet h3 { margin: 0 0 4px; font-family: var(--voice); font-weight: 400; font-size: 26px; }
-  .sheet .r { display: flex; gap: 10px; margin: 12px 0; align-items: center; flex-wrap: wrap; }
-  .sheet input[type=text], .sheet input[inputmode] { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--rule-2); border-radius: 8px; padding: 8px 10px; }
-  .sheet input:focus { border-color: var(--accent); outline: none; }
+  /* Alerts: its own layout only — the sheet, inputs and select are the shared parts (tg.css, F15) */
   .device { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
   .act button[data-armed] { color: var(--stop); background: var(--stop-bg); }
 </style>
@@ -37,12 +31,12 @@ if (!TABS.some(([k]) => k === S.tab)) S.tab = "now";
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ tab: S.tab, market: S.market, on: [...(S.on || [])] })); } catch { /* per viewer */ } };
 const link = (u) => (typeof AppLinks !== "undefined" ? AppLinks.rehost(u) : u);
 const C = TG.shell({ active: "alerts", title: "Alerts", tabs: TABS, tab: S.tab, onTab: (k) => { S.tab = k; save(); render(); },
-  right: '<select class="pick" id="market" aria-label="Markets"><option value="all">All markets</option></select>' });
+  right: '<select class="tg-select" id="market" aria-label="Markets"><option value="all">All markets</option></select>' });
 C.innerHTML = '<section id="t-now"></section><section id="t-history" hidden><div class="cols"><div><div class="filt" id="chips"></div><div id="hist"></div></div><div class="side" id="results"></div></div></section><section id="t-settings" hidden></section>';
-document.body.insertAdjacentHTML("beforeend", `<div class="sheet" id="addsheet" hidden><div role="dialog" aria-labelledby="addtitle">
+document.body.insertAdjacentHTML("beforeend", `<div class="tg-sheet" id="addsheet" hidden><div role="dialog" aria-labelledby="addtitle">
   <h3 id="addtitle">New price alert</h3><div class="d3" id="addnow"></div>
-  <div class="r"><input id="addprice" inputmode="decimal" placeholder="Price" aria-label="Price"><label class="ch"><input type="checkbox" id="addrepeat"><span class="k"></span>every time</label></div>
-  <div class="r"><input id="addnote" type="text" placeholder="Note (optional)" aria-label="Note"></div>
+  <div class="r"><input class="tg-input num" id="addprice" inputmode="decimal" placeholder="Price" aria-label="Price"><label class="ch"><input type="checkbox" id="addrepeat"><span class="k"></span>every time</label></div>
+  <div class="r"><input class="tg-input" id="addnote" type="text" placeholder="Note (optional)" aria-label="Note"></div>
   <div class="r"><button type="button" class="btn pri" id="addgo">Add alert</button><button type="button" class="btn" id="addcancel">Cancel</button></div>
   <div class="d3" style="font-size:12.5px">For a zone or a line on the chart, use ＋ Alert here on that chart.</div></div></div>`);
 const $ = (id) => document.getElementById(id);

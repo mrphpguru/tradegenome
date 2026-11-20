@@ -127,7 +127,7 @@ a { color: inherit; text-decoration: none; }
 .tg-top { display: flex; align-items: center; gap: 16px; padding: 14px 32px; border-bottom: 1px solid var(--rule); flex-wrap: wrap; }
 .tg-top .title { font-weight: 600; } .tg-top .sub { font: 12.5px var(--num); color: var(--ink-3); } .tg-top .sp { flex: 1; }
 .tg-tabs { display: flex; gap: 22px; } .tg-tabs button { border: 0; background: none; padding: 0 0 4px; color: var(--ink-3); cursor: pointer; font-weight: 500; border-bottom: 1.5px solid transparent; }
-.tg-tabs button.on { color: var(--ink); border-color: var(--ink); }
+.tg-tabs button.on, .tg-tabs button[aria-pressed="true"] { color: var(--ink); border-color: var(--ink); }
 .tg-scroll { flex: 1; overflow-y: auto; }
 .tg-wrap { max-width: 1060px; margin: 0 auto; padding: 28px 32px 48px; }
 .tg-bar { display: none; }
@@ -257,12 +257,12 @@ a.hrow:hover { background: var(--s1); }
 /* ───────────── components (docs/DESIGN_SYSTEM.md §4, DS1). Every page builds from these; sizes in rem so the
    text-size setting scales them; a chart pane decides its look from its own size (container queries, doc 90). ───────────── */
 html { font-size: calc(100% * var(--text-scale)); }
-.tg-h1 { font: 400 2.5rem/1.1 var(--voice); letter-spacing: -.01em; margin: 0; text-wrap: balance; }
-.tg-h2 { display: flex; gap: var(--sp-3); align-items: center; margin: var(--sp-8) 0 var(--sp-2); font-size: .72rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
-.tg-h2::after { content: ""; flex: 1; height: 1px; background: var(--rule); }
-.tg-p { margin: 0 0 var(--sp-3); color: var(--ink-2); max-width: 68ch; font-size: var(--fs-base); }
-.tg-note { color: var(--ink-2); border-left: 2px solid var(--accent); padding: var(--sp-1) 0 var(--sp-1) var(--sp-4); max-width: 68ch; }
-.tg-note.hold { border-color: var(--hold); } .tg-note.stop { border-color: var(--stop); }
+.tg-h1, .tg-prose h1 { font: 400 2.5rem/1.1 var(--voice); letter-spacing: -.01em; margin: 0; text-wrap: balance; }
+.tg-h2, .tg-prose h2 { display: flex; gap: var(--sp-3); align-items: center; margin: var(--sp-8) 0 var(--sp-2); font-size: .72rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
+.tg-h2::after, .tg-prose h2::after { content: ""; flex: 1; height: 1px; background: var(--rule); }
+.tg-p, .tg-prose p { margin: 0 0 var(--sp-3); color: var(--ink-2); max-width: 68ch; font-size: var(--fs-base); }
+.tg-note, .tg-prose .note { color: var(--ink-2); border-left: 2px solid var(--accent); padding: var(--sp-1) 0 var(--sp-1) var(--sp-4); max-width: 68ch; }
+.tg-note.hold, .tg-prose .note.hold { border-color: var(--hold); } .tg-note.stop, .tg-prose .note.stop { border-color: var(--stop); }
 
 /* buttons */
 .tg-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); min-height: 2.25rem; padding: 0 var(--sp-4); border-radius: var(--r-md); border: 1px solid var(--rule-2); background: var(--s1); color: var(--ink); font: 500 var(--fs-base) var(--ui); cursor: pointer; white-space: nowrap; transition: background var(--t-fast); }
@@ -287,8 +287,8 @@ button.tg-chip { cursor: pointer; } button.tg-chip:hover { color: var(--ink); }
 .tg-badge { display: inline-grid; place-items: center; min-width: 1.1rem; height: 1.1rem; padding: 0 .3rem; border-radius: var(--r-full); background: var(--accent); color: #fff; font: 600 .68rem var(--num); }
 
 /* inputs */
-.tg-input, .tg-select { min-height: 2.25rem; padding: 0 var(--sp-3); border-radius: var(--r-md); border: 1px solid var(--rule-2); background: var(--s1); color: var(--ink); font: var(--fs-base) var(--ui); }
-.tg-input.num { font-family: var(--num); text-align: right; } .tg-input:focus, .tg-select:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-bg); }
+.tg-input, .tg-select, .tg-prose input:not([type=checkbox]):not([type=radio]), .tg-prose select { min-height: 2.25rem; padding: 0 var(--sp-3); border-radius: var(--r-md); border: 1px solid var(--rule-2); background: var(--s1); color: var(--ink); font: var(--fs-base) var(--ui); }
+.tg-input.num { font-family: var(--num); text-align: right; } .tg-input:focus, .tg-select:focus, .tg-prose input:focus, .tg-prose select:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-bg); }
 .tg-input[aria-invalid="true"] { border-color: var(--stop); } .tg-field { display: grid; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--ink-2); }
 .tg-field .err { color: var(--stop); font-size: var(--fs-xs); }
 .tg-switch { display: inline-flex; align-items: center; gap: var(--sp-2); cursor: pointer; color: var(--ink-2); font-size: var(--fs-base); }
@@ -305,11 +305,11 @@ button.tg-chip { cursor: pointer; } button.tg-chip:hover { color: var(--ink); }
 [data-tip]:hover::after, [data-tip].tip-on::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); z-index: 40; background: var(--s3); color: var(--ink); padding: .25rem .55rem; border-radius: var(--r-sm); font: 400 var(--fs-xs) var(--ui); white-space: nowrap; pointer-events: none; box-shadow: var(--shadow-2); }
 
 /* tables (hairline) and stats */
-.tg-tw { overflow-x: auto; }
-.tg-table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: var(--fs-base); }
-.tg-table th, .tg-table td { padding: .6rem .75rem .6rem 0; border-bottom: 1px solid var(--rule); text-align: left; white-space: nowrap; }
-.tg-table th { color: var(--ink-3); font-size: .7rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
-.tg-table td.n, .tg-table th.n { text-align: right; font-family: var(--num); } .tg-table tr:last-child td { border-bottom: 0; }
+.tg-tw, .tg-prose .tw { overflow-x: auto; }
+.tg-table, .tg-prose table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: var(--fs-base); }
+.tg-table th, .tg-table td, .tg-prose th, .tg-prose td { padding: .6rem .75rem .6rem 0; border-bottom: 1px solid var(--rule); text-align: left; white-space: nowrap; }
+.tg-table th, .tg-prose th { color: var(--ink-3); font-size: .7rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.tg-table td.n, .tg-table th.n, .tg-prose td.n, .tg-prose th.n { text-align: right; font-family: var(--num); } .tg-table tr:last-child td, .tg-prose tr:last-child td { border-bottom: 0; }
 .tg-table tbody tr:hover { background: var(--s1); }
 .tg-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
 .tg-stat { padding: var(--sp-3) var(--sp-4) var(--sp-3) 0; } .tg-stat + .tg-stat { border-left: 1px solid var(--rule); padding-left: var(--sp-4); }
@@ -329,6 +329,18 @@ button.tg-chip { cursor: pointer; } button.tg-chip:hover { color: var(--ink); }
 .tg-skel { border-radius: var(--r-sm); background: linear-gradient(90deg, var(--s2), var(--s3), var(--s2)); background-size: 200% 100%; animation: tg-shimmer 1.4s infinite; height: .9rem; }
 @keyframes tg-shimmer { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .tg-skel, .tg-btn.busy::before { animation: none; } }
+
+/* plain content written as HTML (headings, paragraphs, tables, inputs) takes the same parts: <div class="tg-prose"> */
+.tg-prose .mute, .tg-prose small.mute { color: var(--ink-3); }
+@media (max-width: 760px) { .tg-h1, .tg-prose h1 { font-size: 2rem; } }
+
+/* sheet: a dialog that rises from the bottom (every screen; centred, never wider than 520 px) */
+.tg-sheet { position: fixed; inset: 0; background: var(--scrim); display: flex; align-items: flex-end; justify-content: center; z-index: 70; }
+.tg-sheet > div { background: var(--s1); border: 1px solid var(--rule-2); border-radius: var(--r-lg) var(--r-lg) 0 0; width: min(520px, 100%);
+  padding: var(--sp-4) max(16px, env(safe-area-inset-left, 0px)) calc(var(--sp-4) + env(safe-area-inset-bottom, 0px)); }
+.tg-sheet h3 { margin: 0 0 var(--sp-1); font: 400 1.6rem var(--voice); }
+.tg-sheet .r { display: flex; gap: var(--sp-3); margin: var(--sp-3) 0; align-items: center; flex-wrap: wrap; }
+.tg-sheet .r .tg-input { flex: 1; min-width: 0; }
 
 /* the setup card (doc 86): head, steps, newest message */
 .tg-setup { background: var(--s1); border: 1px solid var(--rule); border-radius: var(--r-lg); padding: var(--sp-3) var(--sp-4); }

@@ -11,53 +11,40 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap">
 <link rel="stylesheet" href="tg.css">
 <style>
-  /* Your decisions (doc 60) in the app design (doc 83). */
-  :root { --line: var(--rule); --ink2: var(--ink-2); --ink3: var(--ink-3); --accent2: var(--accent); --good: var(--go); --warn: var(--hold); --bad: var(--stop); }
-  h1 { font-family: var(--voice); font-weight: 400; font-size: 40px; margin: 0; letter-spacing: -.01em; }
-  h2 { font-size: 11.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); margin: 34px 0 6px; display: flex; gap: 10px; align-items: center; }
-  h2::after { content: ""; flex: 1; height: 1px; background: var(--rule); }
-  p { margin: 6px 0 10px; color: var(--ink-2); max-width: 72ch; }
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin: 22px 0 6px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
-  .card { padding: 14px 16px 14px 0; } .card + .card { border-left: 1px solid var(--rule); padding-left: 16px; }
-  .card span { display: block; color: var(--ink-3); font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
-  .card b { display: block; font: 600 24px var(--num); margin: 4px 0 2px; letter-spacing: -.02em; } .card small { color: var(--ink-2); }
-  .note { color: var(--ink-2); border-left: 2px solid var(--hold); padding: 4px 0 4px 14px; margin: 14px 0; max-width: 72ch; }
-  .note:empty { display: none; }
-  .tw { overflow-x: auto; }
-  table { border-collapse: collapse; width: 100%; min-width: 640px; font-variant-numeric: tabular-nums; }
-  th, td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; }
-  td { font-family: var(--num); font-size: 13px; } td.l { font-family: var(--ui); font-size: 14px; }
-  th { color: var(--ink-3); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
-  th:first-child, td:first-child { text-align: left; } td.l, th.l { text-align: left; white-space: normal; min-width: 210px; }
-  tr:last-child td { border-bottom: 0; } td a { color: var(--accent); }
-  .up { color: var(--go); } .dn { color: var(--stop); } .mute { color: var(--ink-3); }
-  .tabs { display: flex; gap: 18px; margin: 12px 0; }
-  .tabs button { background: none; border: 0; border-bottom: 1.5px solid transparent; padding: 0 0 4px; color: var(--ink-3); font-weight: 500; cursor: pointer; }
-  .tabs button[aria-pressed="true"] { color: var(--ink); border-color: var(--ink); }
-  @media (max-width: 760px) { h1 { font-size: 32px; } .card + .card { border-left: 0; padding-left: 0; } .card { border-top: 1px solid var(--rule); } }
+  /* Your decisions (doc 60): its own layout only — headings, cards, tables, tabs and notes are the shared parts (tg.css,
+     docs/DESIGN_SYSTEM.md, F15). */
+  #cards { margin: 22px 0 6px; }
+  .note { margin: 14px 0; } .note:empty { display: none; }
+  .tg-prose table { min-width: 640px; }
+  .tg-prose th, .tg-prose td { text-align: right; padding-right: 12px; }
+  .tg-prose td { font-family: var(--num); font-size: 13px; } .tg-prose td.l { font-family: var(--ui); font-size: 14px; }
+  .tg-prose th:first-child, .tg-prose td:first-child { text-align: left; } .tg-prose td.l, .tg-prose th.l { text-align: left; white-space: normal; min-width: 210px; }
+  .tg-prose td a { color: var(--accent); }
+  #tabs { margin: 12px 0; }
+  @media (max-width: 760px) { .tg-stat + .tg-stat { border-left: 0; padding-left: 0; } .tg-stat { border-top: 1px solid var(--rule); } }
 </style>
 </head>
 <body>
 <template id="page">
   <h1>Your decisions</h1>
   <p>What you did with each setup, against what the rule's paper trade did. Press Left or Took it on Telegram, or reply with your reason.</p>
-  <div class="cards" id="cards"></div>
-  <div class="note" id="sample"></div>
+  <div class="tg-stats" id="cards"></div>
+  <div class="note hold" id="sample"></div>
   <h2>By period</h2>
   <p>Left R is what the trades you left made on paper. Plus means you missed that much, minus means you avoided it. Won / lost leaves out setups still open or that ended with no trade.</p>
-  <div class="tabs" id="tabs"></div>
+  <div class="tg-tabs" id="tabs"></div>
   <div class="tw"><table><thead><tr><th>Period</th><th>Setups</th><th>Took</th><th>Left</th><th>No decision</th><th>Took won / lost</th><th>Took R</th><th>Left won / lost</th><th>Left R</th><th>All setups R</th></tr></thead><tbody id="periods"></tbody></table></div>
   <h2>Every trade</h2>
   <p>R and USD are the rule's paper result after fees and slippage, not your real fill. Tap a date to see it on the chart.</p>
   <div class="tw"><table><thead><tr><th>Setup (IST)</th><th class="l">Trade</th><th class="l">You</th><th class="l">Your notes</th><th>Result</th><th>R</th><th>USD</th></tr></thead><tbody id="trades"></tbody></table></div>
 </template>
 <script src="tgshell.js"></script>
-<script>TG.shell({ active: "alerts", title: "Your decisions" }).innerHTML = document.getElementById("page").innerHTML;</script>
+<script>{ const c = TG.shell({ active: "alerts", title: "Your decisions" }); c.classList.add("tg-prose"); c.innerHTML = document.getElementById("page").innerHTML; }</script>
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const sgn = (v) => (v > 0 ? "+" : "") + Number(v).toFixed(2);
-const cls = (v) => (v > 0 ? "up" : v < 0 ? "dn" : "mute");
+const cls = (v) => (v > 0 ? "go" : v < 0 ? "stop" : "mute");
 const rehost = (url) => AppLinks.rehost(url);
 const ist = (iso) => { const s = new Date(new Date(iso).getTime() + 19800000).toISOString(); return `${s.slice(8, 10)}-${s.slice(5, 7)}-${s.slice(0, 4)} ${s.slice(11, 16)}`; };
 const wl = (g) => `${g.won} / ${g.lost}` + (g.breakeven ? ` (+${g.breakeven} even)` : "");
@@ -77,7 +64,7 @@ async function load() {
   const left = t.left.r_n ? `missed ${t.left.missed.toFixed(2)}R on ${t.left.missed_n}, avoided ${t.left.avoided.toFixed(2)}R on ${t.left.avoided_n}` : "no effect yet";
   $("cards").innerHTML = [["Setups", t.all.n, [`${t.all.closed} closed`, rest(t.all)].filter(Boolean).join(", ")], ["Took", t.took.n, `${wl(t.took)} won / lost, ${sgn(t.took.r)}R on paper`],
     ["Left", t.left.n, `${wl(t.left)} won / lost`], ["Effect of leaving", `${sgn(t.left.r)}R`, left], ["No decision", t.open_choice.n, "Setups you did not mark"]]
-    .map(([a, b, c]) => `<div class="card"><span>${esc(a)}</span><b>${esc(b)}</b><small>${esc(c)}</small></div>`).join("");
+    .map(([a, b, c]) => `<div class="tg-stat"><div class="k">${esc(a)}</div><div class="v">${esc(b)}</div><div class="s">${esc(c)}</div></div>`).join("");
   $("sample").textContent = t.all.closed < data.small_sample ? `Small sample: ${t.all.closed} closed, need ${data.small_sample} before reading much into this.` : `${t.all.closed} closed trades in this record.`;
   periods();
   $("trades").innerHTML = data.trades.map((r) => {

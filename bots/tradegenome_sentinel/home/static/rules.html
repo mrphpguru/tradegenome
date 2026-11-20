@@ -11,39 +11,25 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap">
 <link rel="stylesheet" href="tg.css">
 <style>
-  /* My trading rules (doc 82) in the app design (doc 83): hairline tables, switches, one Save bar. */
-  :root { --line: var(--rule); --ink2: var(--ink-2); --ink3: var(--ink-3); --good: var(--go); --warn: var(--hold); --bad: var(--stop); --accent2: var(--accent); }
-  h1 { font-family: var(--voice); font-weight: 400; font-size: 40px; margin: 0; letter-spacing: -.01em; }
-  h2 { font-size: 11.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); margin: 34px 0 6px; display: flex; gap: 10px; align-items: center; }
-  h2::after { content: ""; flex: 1; height: 1px; background: var(--rule); }
-  p { margin: 0 0 10px; color: var(--ink-2); max-width: 72ch; } .mute { color: var(--ink-3); } small { font-size: 12px; }
-  .note { color: var(--ink-2); border-left: 2px solid var(--accent); padding: 4px 0 4px 14px; margin: 14px 0 6px; max-width: 72ch; }
-  .card { border-top: 1px solid var(--rule); } .tw { overflow-x: auto; }
-  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
-  th, td { padding: 10px 10px 10px 0; border-bottom: 1px solid var(--rule); text-align: left; white-space: nowrap; vertical-align: middle; }
-  th { color: var(--ink-3); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
-  td.n { text-align: right; font-family: var(--num); } tr:last-child td { border-bottom: 0; }
-  select, input { background: var(--s1); color: var(--ink); border: 1px solid var(--rule-2); border-radius: 8px; padding: 5px 8px; }
-  input.num { width: 74px; text-align: right; font-family: var(--num); } select:focus, input:focus { border-color: var(--accent); outline: none; }
-  label.tg { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; color: var(--ink-2); }
-  label.tg input { appearance: none; -webkit-appearance: none; width: 34px; height: 20px; border-radius: 10px; background: var(--off); border: 0; padding: 0; position: relative; cursor: pointer; transition: background .15s; }
-  label.tg input::after { content: ""; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--knob); transition: transform .15s; }
-  label.tg input:checked { background: var(--accent); } label.tg input:checked::after { transform: translateX(14px); }
-  label.tg input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* My trading rules (doc 82): its own layout only — headings, tables, inputs, switches, notes and buttons are the shared
+     parts (tg.css, docs/DESIGN_SYSTEM.md, F15). */
+  small { font-size: 12px; }
+  .card { border-top: 1px solid var(--rule); }
+  .note { margin: 14px 0 6px; }
+  .tg-prose th, .tg-prose td { vertical-align: middle; }
+  input.num { width: 74px; }
   .row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--rule); }
-  .row .what { flex: 1 1 280px; } .ok { color: var(--go); } .bad { color: var(--stop); } .amb { color: var(--hold); }
+  .row .what { flex: 1 1 280px; }
   .bar { position: fixed; left: 64px; right: 0; bottom: 0; z-index: 25; display: flex; gap: 14px; align-items: center; justify-content: flex-end; flex-wrap: wrap;
     background: var(--bg); border-top: 1px solid var(--rule); padding: 12px 32px calc(12px + env(safe-area-inset-bottom, 0px)); }
   .bar #msg { flex: 1 1 200px; color: var(--ink-2); font-size: 13px; max-width: 760px; }
-  button.save { background: var(--accent); color: #fff; border: 0; border-radius: 9px; padding: 9px 20px; font-weight: 600; cursor: pointer; }
-  button.save[disabled] { background: var(--s2); color: var(--ink-3); cursor: default; }
   details.chg li { color: var(--ink-2); font-size: 12.5px; }
   #wallets td:first-child { white-space: normal; min-width: 80px; }
   #wallets small button, #wallets button { background: none; border: 0; color: var(--accent); padding: 0; cursor: pointer; font-size: 12px; }
   #plans td { white-space: normal; } #plans select { max-width: 100%; }
   .tg-wrap { padding-bottom: 110px; }
   @media (max-width: 760px) {
-    h1 { font-size: 32px; } .bar { left: 0; bottom: calc(58px + env(safe-area-inset-bottom, 0px)); padding: 10px 16px; }
+    .bar { left: 0; bottom: calc(58px + env(safe-area-inset-bottom, 0px)); padding: 10px 16px; }
     .tg-wrap { padding-bottom: 190px !important; } .row .what { flex-basis: 100%; } input.num { width: 64px; }
   }
 </style>
@@ -72,7 +58,7 @@
   <div class="card"><div class="row"><div class="what"><b>Default plan</b> <small class="mute">for a strategy without its own exits</small></div>
     <select id="dp-kind"><option value="full">Full: all out at the target</option><option value="partial_trail">50 % at 1R, SL to entry, trail the rest</option><option value="trail">Trail only</option></select>
     <select id="dp-style"></select></div>
-    <small class="amb" id="dp-note"></small></div>
+    <small class="hold" id="dp-note"></small></div>
 
   <h2>Hard limits</h2>
   <p>Hard: blocks READY (STAND ASIDE, with the reason). Soft: shown in amber, never blocks.</p>
@@ -88,8 +74,8 @@
   <div class="card" id="opts"></div>
 </template>
 <script src="tgshell.js"></script>
-<script>TG.shell({ active: "rules", title: "Rules" }).innerHTML = document.getElementById("page").innerHTML;</script>
-<div class="bar savebar"><span id="msg"></span><button class="save" id="save" disabled>Save rules</button></div>
+<script>{ const c = TG.shell({ active: "rules", title: "Rules" }); c.classList.add("tg-prose"); c.innerHTML = document.getElementById("page").innerHTML; }</script>
+<div class="bar savebar"><span id="msg"></span><button class="tg-btn pri" id="save" disabled>Save rules</button></div>
 
 <script>
 const $ = (id) => document.getElementById(id);
@@ -127,7 +113,7 @@ function render() {
   const bl = D.balances, ws = bl.wallets;
   const age = bl.age_s == null ? "never read" : bl.age_s < 120 ? "just now" : `${Math.round(bl.age_s / 60)} min ago`;
   $("bal").innerHTML = (Object.keys(ws).length ? Object.entries(ws).map(([w, b]) => `${w}: <b>${w === "INR" ? "₹" : "$"}${(+b.balance).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</b> <small>(available ${(+b.available).toLocaleString("en-IN", { maximumFractionDigits: 2 })})</small>`).join(" · ") : "No balance read yet")
-    + ` <small class="${bl.stale ? "amb" : "mute"}">· read ${age}${bl.error ? ` · last read failed: ${esc(bl.error)}` : ""}</small>`;
+    + ` <small class="${bl.stale ? "hold" : "mute"}">· read ${age}${bl.error ? ` · last read failed: ${esc(bl.error)}` : ""}</small>`;
   const rows = [["default", "Default"], ...D.markets.map((m) => [m.key, m.label])];
   $("wallets").innerHTML = `<tr><th>Instrument</th><th>Wallet</th><th>Risk %</th><th>Per trade</th></tr>` + rows.map(([k, label]) => {
     const own = R.wallets[k], w = own || R.wallets.default;
@@ -138,7 +124,7 @@ function render() {
   const engs = [...new Set(Object.values(D.live).flat())];
   $("allowed").innerHTML = `<tr><th>Instrument</th>${engs.map((e) => `<th>${esc(D.strategy_names[e] || e)}</th>`).join("")}</tr>` + D.markets.map((m) =>
     `<tr><td>${esc(m.label)}</td>${engs.map((e) => (D.live[m.key] || []).includes(e)
-      ? `<td><label class="tg"><input type="checkbox" data-al="${m.key}|${e}"${(R.allowed[m.key] || []).includes(e) ? " checked" : ""}> on</label></td>` : `<td class="mute">not live</td>`).join("")}</tr>`).join("");
+      ? `<td><label class="tg-switch"><input type="checkbox" data-al="${m.key}|${e}"${(R.allowed[m.key] || []).includes(e) ? " checked" : ""}> on</label></td>` : `<td class="mute">not live</td>`).join("")}</tr>`).join("");
   $("plans").innerHTML = `<tr><th>Strategy · instrument</th><th>Exit plan</th><th>Measured</th></tr>` + Object.entries(D.options).map(([key, opts]) => {
     const [e, mk] = key.split("|"), cur = R.exit_plan[key], tested = Object.keys(opts).find((x) => opts[x].tested);
     const pick = cur ? (cur.style ? `${cur.kind}:${cur.style}` : cur.kind) : tested;
@@ -155,14 +141,14 @@ function render() {
   $("limits").innerHTML = Object.entries(LIMIT_TEXT).map(([k, [txt, unit]]) => {
     const l = R.limits[k], m = D.limits_meta[k] || {};
     return `<div class="row"><div class="what">${esc(txt)}${l.value != null ? ` <input class="num" data-lim="${k}" value="${esc(l.value)}"> ${esc(unit)} <small class="mute">(${m.lo} to ${m.hi})</small>` : ""}</div>` +
-      `<label class="tg"><input type="checkbox" data-limon="${k}"${l.on ? " checked" : ""}> on</label>` +
+      `<label class="tg-switch"><input type="checkbox" data-limon="${k}"${l.on ? " checked" : ""}> on</label>` +
       `<select data-limhard="${k}"><option value="1"${l.hard ? " selected" : ""}>hard</option><option value="0"${l.hard ? "" : " selected"}>soft</option></select></div>`;
   }).join("");
   const b = R.brakes;
   $("brakes").innerHTML =
-    `<div class="row"><div class="what">After <input class="num" data-br="losses_in_row.count" value="${esc(b.losses_in_row.count)}"> losses in a row, the next <input class="num" data-br="losses_in_row.half_next" value="${esc(b.losses_in_row.half_next)}"> trades at half risk</div><label class="tg"><input type="checkbox" data-bron="losses_in_row"${b.losses_in_row.on ? " checked" : ""}> on</label></div>` +
-    `<div class="row"><div class="what">A week at <input class="num" data-br="week_r.value" value="${esc(b.week_r.value)}"> R or worse: half risk for the rest of the week</div><label class="tg"><input type="checkbox" data-bron="week_r"${b.week_r.on ? " checked" : ""}> on</label></div>` +
-    `<div class="row"><div class="what">A month at <input class="num" data-br="month_pct.value" value="${esc(b.month_pct.value)}"> % of the account or worse: stand aside, review first</div><label class="tg"><input type="checkbox" data-bron="month_pct"${b.month_pct.on ? " checked" : ""}> on</label></div>`;
+    `<div class="row"><div class="what">After <input class="num" data-br="losses_in_row.count" value="${esc(b.losses_in_row.count)}"> losses in a row, the next <input class="num" data-br="losses_in_row.half_next" value="${esc(b.losses_in_row.half_next)}"> trades at half risk</div><label class="tg-switch"><input type="checkbox" data-bron="losses_in_row"${b.losses_in_row.on ? " checked" : ""}> on</label></div>` +
+    `<div class="row"><div class="what">A week at <input class="num" data-br="week_r.value" value="${esc(b.week_r.value)}"> R or worse: half risk for the rest of the week</div><label class="tg-switch"><input type="checkbox" data-bron="week_r"${b.week_r.on ? " checked" : ""}> on</label></div>` +
+    `<div class="row"><div class="what">A month at <input class="num" data-br="month_pct.value" value="${esc(b.month_pct.value)}"> % of the account or worse: stand aside, review first</div><label class="tg-switch"><input type="checkbox" data-bron="month_pct"${b.month_pct.on ? " checked" : ""}> on</label></div>`;
   const groupOf = (mk) => Object.keys(R.groups).find((g) => R.groups[g].includes(mk)) || "";
   $("groups").innerHTML = `<tr><th>Instrument</th><th>Group</th></tr>` + D.markets.map((m) =>
     `<tr><td>${esc(m.label)}</td><td><select data-grp="${m.key}">${["", ...Object.keys(R.groups)].map((g) => `<option value="${g}"${g === groupOf(m.key) ? " selected" : ""}>${g || "none"}</option>`).join("")}</select></td></tr>`).join("");
@@ -213,10 +199,10 @@ $("save").onclick = async () => {
   $("msg").textContent = "Saving…";
   const r = await fetch("/api/coach/rules", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ base_version: D.version, rules: R }) });
   const out = await r.json();
-  if (!r.ok) { $("msg").innerHTML = `<span class="bad">Not saved: ${esc(out.error)}</span>`; $("save").disabled = false; return; }
+  if (!r.ok) { $("msg").innerHTML = `<span class="stop">Not saved: ${esc(out.error)}</span>`; $("save").disabled = false; return; }
   await load();
   $("msg").innerHTML = out.changes.length
-    ? `<span class="ok">Version ${out.version} saved.</span><details class="chg"><summary>${out.changes.length} change${out.changes.length === 1 ? "" : "s"}</summary><ul>${out.changes.map((c) => `<li>${esc(c)}</li>`).join("")}</ul></details>`
+    ? `<span class="go">Version ${out.version} saved.</span><details class="chg"><summary>${out.changes.length} change${out.changes.length === 1 ? "" : "s"}</summary><ul>${out.changes.map((c) => `<li>${esc(c)}</li>`).join("")}</ul></details>`
     : '<span class="mute">Nothing changed.</span>';
 };
 load();
