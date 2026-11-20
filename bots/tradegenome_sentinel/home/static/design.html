@@ -31,7 +31,14 @@
   .ds-panes .tg-pane { width: 100%; }
   .ds-cap { font: var(--fs-xs) var(--num); color: var(--ink-3); margin-top: 4px; }
   .ds-status { margin-left: auto; }
-  @media (max-width: 760px) { .ds-item { grid-template-columns: 1fr; gap: var(--sp-2); } .ds-ctl { position: static; } .ds-sec { scroll-margin-top: 1rem; } }
+  .ds-crow { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr); gap: var(--sp-4); padding: var(--sp-4) 0; border-top: 1px solid var(--rule); }
+  .ds-crow > div:first-child b { display: block; } .ds-crow > div:first-child span { display: block; color: var(--ink-3); font-size: var(--fs-sm); }
+  .ds-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: var(--sp-2); padding: var(--sp-3); border-radius: var(--r-lg); background: var(--bg); border: 1px solid var(--rule); }
+  .ds-opt { display: grid; gap: 4px; text-align: left; padding: var(--sp-3); border-radius: var(--r-md); border: 1px solid var(--rule); background: var(--s1); color: var(--ink); cursor: pointer; font: inherit; font-size: var(--fs-sm); }
+  .ds-opt.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg); } .ds-opt code { font: var(--fs-xs) var(--num); color: var(--ink-3); }
+  .ds-candles { display: flex; align-items: flex-end; gap: 4px; height: 44px; } .ds-candles i { width: 12px; border-radius: 2px; display: block; }
+  .ds-btn { display: inline-block; padding: 6px 12px; border-radius: var(--r-md); font-weight: 600; }
+  @media (max-width: 760px) { .ds-crow { grid-template-columns: 1fr; } .ds-item { grid-template-columns: 1fr; gap: var(--sp-2); } .ds-ctl { position: static; } .ds-sec { scroll-margin-top: 1rem; } }
 </style>
 </head>
 <body>
@@ -113,7 +120,11 @@ ${sec("ds-trading", "4 · Trading parts", "", [
       <span class="tg-chip stop regular-up">⛔ Stand aside</span><span class="tg-pos short wide-only"><span class="side">SHORT</span> 0.40 · <span class="tg-r up">+1.7R</span></span></div></div></div><div class="ds-cap">${k === "wide" ? "shown smaller to fit · " : ""}<span data-w></span></div></div>`).join("")}</div>`),
 ])}
 </div></div>
-<section class="ds-sec" id="ds-checks"><h2 class="tg-h2">5 · Checks</h2>
+<section class="ds-sec" id="ds-contrast"><h2 class="tg-h2">5 · Contrast choices (DS5)</h2>
+  <p class="tg-p">These colours are below the reading standard (WCAG AA: 4.5 : 1 for text, 3 : 1 for candles). Each row shows today's colour and three shades close to it, every one checked against all three backgrounds (page, surface, raised), in the theme it belongs to. Tap an option to see it in its sample; tell me the letter per row (for example "1 B, 2 A, …").</p>
+  <div id="contrast"></div>
+</section>
+<section class="ds-sec" id="ds-checks"><h2 class="tg-h2">6 · Checks</h2>
   <p class="tg-p">Every page at four widths, in both themes (<code>python3 design/check.py</code>). A count is the number of different faults; open a cell for its screenshot and the list. Known faults are in the baseline and may only go down; anything new fails the check.</p>
   <div id="checks" class="tg-state">Loading…</div>
 </section>`;
@@ -200,6 +211,45 @@ async function checks() {
     $("#checkone").scrollIntoView({ block: "start" }); fit(); }));
   fit();
 }
+// DS5 choices: the colour, where it shows, today's value and three passing shades (computed with design/contrast.py's rule)
+const CHOICES = [
+  { n: 1, theme: "dark", tok: "ink-3", what: "Muted grey text", where: "second lines, captions, table headings, labels", now: "#6b7486", opts: ["#7b8496", "#868e9e", "#9098a7"], kind: "text" },
+  { n: 2, theme: "light", tok: "ink-3", what: "Muted grey text", where: "second lines, captions, table headings, labels", now: "#858a95", opts: ["#6a6f7a", "#616670", "#595d67"], kind: "text" },
+  { n: 3, theme: "light", tok: "go", what: "Green text", where: "clear / good states, + R, profits, ✓", now: "#13915e", opts: ["#117e52", "#0f744b", "#0e6b46"], kind: "text" },
+  { n: 4, theme: "light", tok: "stop", what: "Red text", where: "your rule says no, − R, losses, SL", now: "#d23f3f", opts: ["#cf3434", "#c02d2d", "#b12929"], kind: "text" },
+  { n: 5, theme: "light", tok: "hold", what: "Amber text", where: "wait states, ready setups, news soon", now: "#b5791a", opts: ["#966416", "#8a5c14", "#7f5512"], kind: "text" },
+  { n: 6, theme: "light", tok: "up", what: "Up candles", where: "every chart in light theme", now: "#22c55e", opts: ["#1ca04c", "#199045", "#16823e"], kind: "candle" },
+  { n: 7, theme: "dark", tok: "accent", what: "Text on the accent button", where: "Alert here, Save rules, Took, Start execution", now: "white", opts: ["dark", "#3c59ff"], kind: "button" },
+];
+function ratioOf(fg, theme) {
+  const probe = document.createElement("div"); probe.dataset.theme = theme; document.body.appendChild(probe);
+  const cs = getComputedStyle(probe), worst = Math.min(...["--bg", "--s1", "--s2"].map((v) => ratio(fg, cs.getPropertyValue(v).trim()) || 99));
+  probe.remove(); return worst;
+}
+function sample(c, value) {
+  if (c.kind === "candle") return `<span class="ds-candles">${[22, 34, 16, 40, 28].map((h, i) => `<i style="height:${h}px;background:${i % 2 ? value : "var(--dn)"}"></i>`).join("")}</span>`;
+  if (c.kind === "button") {
+    if (value === "white") return '<span class="ds-btn" style="background:var(--accent);color:#fff">+ Alert here</span>';
+    if (value === "dark") return '<span class="ds-btn" style="background:var(--accent);color:var(--bg)">+ Alert here</span>';
+    return `<span class="ds-btn" style="background:${value};color:#fff">+ Alert here</span>`;
+  }
+  return `<span style="color:${value}">Version 2 · saved 18-11 · n = 38 · ${c.tok === "go" ? "+1.7R ✓" : c.tok === "stop" ? "−1.0R ✕ SL hit" : c.tok === "hold" ? "◷ ready · news in 1h" : "read just now"}</span>`;
+}
+function contrastRows() {
+  const L = "ABC";
+  $("#contrast").innerHTML = CHOICES.map((c) => {
+    const nowR = c.kind === "button" ? 2.53 : ratioOf(c.now, c.theme);
+    const cell = (label, value, r, on) => `<button class="ds-opt${on ? " on" : ""}" data-n="${c.n}" data-v="${value}"><b>${label}</b>${sample(c, value)}<span class="${r >= (c.kind === "candle" ? 3 : 4.5) ? "ds-ok" : "ds-no"}">${r >= (c.kind === "candle" ? 3 : 4.5) ? "✓" : "✕"} ${r.toFixed(1)} : 1</span><code>${value}</code></button>`;
+    const opts = c.opts.map((v, i) => {
+      const r = c.kind === "button" ? (v === "dark" ? 7.58 : 5.17) : ratioOf(v, c.theme);
+      return cell(L[i], v, r, false);
+    }).join("");
+    return `<div class="ds-crow"><div><b>${c.n} · ${c.what}</b><span>${c.theme} theme · ${c.where}</span>${c.kind === "button" ? '<span>A keeps the accent and writes dark on it; B a deeper button colour with white</span>' : ""}</div>
+      <div class="ds-opts" data-theme="${c.theme}">${cell("Today", c.now, nowR, true)}${opts}</div></div>`;
+  }).join("");
+  $("#contrast").querySelectorAll(".ds-opt").forEach((b) => (b.onclick = () => b.parentElement.querySelectorAll(".ds-opt").forEach((x) => x.classList.toggle("on", x === b))));
+}
+contrastRows();
 checks();
 window.addEventListener("resize", fit);
 document.fonts.ready.then(() => { swatches(); fit(); }); swatches(); fit();
