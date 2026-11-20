@@ -1,14 +1,119 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{title}}</title>
 <link rel="icon" href="/sentinel-logo.svg">
+<script>try { document.documentElement.dataset.theme = localStorage.getItem("tg.theme") || "dark"; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
 <style>
-body{margin:0;background:#0a101c;color:#dbe4f0;font:15px/1.65 Inter,"Segoe UI",system-ui,sans-serif}
+/* @tokens:start (generated from design/tokens.json, do not edit) */
+:root, [data-theme="dark"] {
+  --bg: #0c0f15;
+  --s1: #11151d;
+  --s2: #171c26;
+  --s3: #1e2431;
+  --rule: #1d2330;
+  --rule-2: #2a3141;
+  --ink: #e7eaf0;
+  --ink-2: #a1a9b8;
+  --ink-3: #6b7486;
+  --accent: #8b9cff;
+  --accent-bg: rgba(139,156,255,.12);
+  --go: #3ccf91;
+  --go-bg: rgba(60,207,145,.12);
+  --stop: #f06a6a;
+  --stop-bg: rgba(240,106,106,.12);
+  --hold: #f2b84b;
+  --hold-bg: rgba(242,184,75,.13);
+  --off: #2e3546;
+  --knob: #eef1f6;
+  --empty: #252c3a;
+  --up: #22c55e;
+  --dn: #ef4444;
+  --scrim: rgba(0,0,0,.5);
+  --chart-teal: #2dd4bf;
+  --chart-orange: #fb923c;
+  --chart-purple: #c084fc;
+  --chart-sky: #38bdf8;
+  --chart-pink: #f472b6;
+  --chart-violet: #a78bfa;
+  --chart-yellow: #fde047;
+  --grid: #161b25;
+  color-scheme: dark;
+}
+[data-theme="light"] {
+  --bg: #f6f6f3;
+  --s1: #ffffff;
+  --s2: #f3f3ef;
+  --s3: #ebebe6;
+  --rule: #e6e5df;
+  --rule-2: #d6d5ce;
+  --ink: #15171c;
+  --ink-2: #505663;
+  --ink-3: #858a95;
+  --accent: #4f5fe8;
+  --accent-bg: rgba(79,95,232,.09);
+  --go: #13915e;
+  --go-bg: rgba(19,145,94,.09);
+  --stop: #d23f3f;
+  --stop-bg: rgba(210,63,63,.08);
+  --hold: #b5791a;
+  --hold-bg: rgba(181,121,26,.11);
+  --off: #d2d3cc;
+  --knob: #ffffff;
+  --empty: #e2e1da;
+  --up: #22c55e;
+  --dn: #ef4444;
+  --scrim: rgba(0,0,0,.17);
+  --chart-teal: #0f8f80;
+  --chart-orange: #c2620f;
+  --chart-purple: #7c4fd6;
+  --chart-sky: #078bc5;
+  --chart-pink: #b0246e;
+  --chart-violet: #5b3fc4;
+  --chart-yellow: #a16207;
+  --grid: #efeee9;
+  color-scheme: light;
+}
+:root {
+  --ui: "Geist", "Segoe UI", system-ui, sans-serif;
+  --num: "Geist Mono", ui-monospace, Consolas, monospace;
+  --voice: "Instrument Serif", Georgia, serif;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.8125rem;
+  --fs-base: 0.875rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.25rem;
+  --fs-xl: 1.5rem;
+  --fs-2xl: 2rem;
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-6: 1.5rem;
+  --sp-8: 2rem;
+  --sp-12: 3rem;
+  --sp-16: 4rem;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --r-full: 999px;
+  --shadow-1: 0 1px 2px rgba(0,0,0,.08);
+  --shadow-2: 0 12px 40px rgba(0,0,0,.18);
+  --t-fast: 120ms;
+  --t-base: 200ms;
+  --text-scale: 1;
+}
+[data-text="small"] { --text-scale: 0.9; }
+[data-text="large"] { --text-scale: 1.15; }
+[data-text="xlarge"] { --text-scale: 1.35; }
+@media (prefers-reduced-motion: reduce) { :root { --t-fast: 0ms; --t-base: 0ms; } }
+/* @tokens:end */
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 var(--ui)}
 main{max-width:880px;margin:0 auto;padding:28px 20px 90px}
-h1{font-size:26px;line-height:1.25;color:#fff;margin:0 0 18px}h2{font-size:20px;color:#fff;margin:34px 0 10px;padding-top:14px;border-top:1px solid #1e2a40}
-h3{font-size:16px;color:#fff;margin:24px 0 8px}h4,h5,h6{font-size:14px;color:#fff;margin:18px 0 6px}
-a{color:#93b4ff}code{background:#16213a;padding:1px 5px;border-radius:4px;font:13px Consolas,monospace;overflow-wrap:anywhere}
-pre{background:#101a2e;border:1px solid #1e2a40;border-radius:8px;padding:12px;overflow:auto}pre code{background:none;padding:0;overflow-wrap:normal}
-.tw{overflow-x:auto;margin:12px 0;border:1px solid #1e2a40;border-radius:8px}table{border-collapse:collapse;width:100%;font-size:14px}
-th,td{padding:8px 10px;border-bottom:1px solid #1e2a40;text-align:left;vertical-align:top}th{background:#111a2c;color:#fff}tr:last-child td{border-bottom:0}
-blockquote{margin:12px 0;padding:6px 14px;border-left:3px solid #3b5bdb;color:#a9b8cc}img{max-width:100%;height:auto;border-radius:8px}hr{border:0;border-top:1px solid #1e2a40;margin:24px 0}
+h1{font-size:26px;line-height:1.25;color:var(--ink);margin:0 0 18px}h2{font-size:20px;color:var(--ink);margin:34px 0 10px;padding-top:14px;border-top:1px solid var(--rule)}
+h3{font-size:16px;color:var(--ink);margin:24px 0 8px}h4,h5,h6{font-size:14px;color:var(--ink);margin:18px 0 6px}
+a{color:var(--accent)}code{background:var(--s2);padding:1px 5px;border-radius:4px;font:13px var(--num);overflow-wrap:anywhere}
+pre{background:var(--s1);border:1px solid var(--rule);border-radius:8px;padding:12px;overflow:auto}pre code{background:none;padding:0;overflow-wrap:normal}
+.tw{overflow-x:auto;margin:12px 0;border:1px solid var(--rule);border-radius:8px}table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}th{background:var(--s2);color:var(--ink)}tr:last-child td{border-bottom:0}
+blockquote{margin:12px 0;padding:6px 14px;border-left:3px solid var(--accent);color:var(--ink-2)}img{max-width:100%;height:auto;border-radius:8px}hr{border:0;border-top:1px solid var(--rule);margin:24px 0}
 </style></head><body><main>{{body}}</main></body></html>

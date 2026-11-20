@@ -96,3 +96,12 @@ def test_the_chart_scripts_take_every_colour_from_the_tokens():
         if raw:
             found[f.name] = sorted(set(raw))
     assert found == {}
+
+
+def test_the_app_bar_and_the_doc_page_take_their_colours_from_the_tokens():
+    """F26 / F45: the bottom app bar on every page and the doc page (docs, mockups) use the tokens, never raw colours."""
+    import re
+    static = ROOT / "bots" / "tradegenome_sentinel" / "home" / "static"
+    assert not re.findall(r"#[0-9a-fA-F]{6}\b", (static / "applinks.js").read_text(encoding="utf-8"))
+    doc = (static / "doc.html").read_text(encoding="utf-8")
+    assert build_tokens.START in doc and not re.findall(r"#[0-9a-fA-F]{3,6}\b", doc[doc.index(build_tokens.END):])

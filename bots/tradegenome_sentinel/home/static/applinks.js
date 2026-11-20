@@ -66,13 +66,12 @@ const AppLinks = (() => {
     nav.innerHTML = (APP_MAP.bar || []).map((b) => `<a href="${href[b.id] || "#"}" data-bar="${b.id}"${act[b.id] ? ' class="on" aria-current="page"' : ""}>` +
       `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[b.icon] || ""}</svg><small>${b.label}</small></a>`).join("");
     const css = document.createElement("style");
-    css.textContent = "#appbar{position:fixed;left:0;right:0;bottom:0;z-index:35;display:flex;background:#0c0f15;border-top:1px solid #1d2330;" +
+    // the design tokens of the page (docs/DESIGN_SYSTEM.md S1, F26): every page that shows the bar carries them
+    css.textContent = "#appbar{position:fixed;left:0;right:0;bottom:0;z-index:35;display:flex;background:var(--bg, Canvas);border-top:1px solid var(--rule, GrayText);" +
       "padding:6px 0 calc(8px + env(safe-area-inset-bottom))}#appbar a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;" +
-      "color:#6b7486;text-decoration:none;font:500 10.5px Geist,'Segoe UI',system-ui,sans-serif}#appbar svg{width:20px;height:20px}" +
-      "#appbar a.on{color:#e7eaf0}#appbar a.on svg{color:#8b9cff}body{padding-bottom:calc(60px + env(safe-area-inset-bottom))!important}#tghome{display:none!important}" +
-      "body.appbar-on .savebar{bottom:calc(60px + env(safe-area-inset-bottom))!important}" +
-      "[data-theme=light] #appbar{background:#f6f6f3;border-top-color:#e3e2dc}[data-theme=light] #appbar a{color:#858a95}" +
-      "[data-theme=light] #appbar a.on{color:#15171c}[data-theme=light] #appbar a.on svg{color:#4f5fe8}";
+      "color:var(--ink-3, GrayText);text-decoration:none;font:500 10.5px var(--ui, Geist, system-ui, sans-serif)}#appbar svg{width:20px;height:20px}" +
+      "#appbar a.on{color:var(--ink, CanvasText)}#appbar a.on svg{color:var(--accent, LinkText)}body{padding-bottom:calc(60px + env(safe-area-inset-bottom))!important}#tghome{display:none!important}" +
+      "body.appbar-on .savebar{bottom:calc(60px + env(safe-area-inset-bottom))!important}";
     document.head.appendChild(css);
     document.body.appendChild(nav);
     document.body.classList.add("appbar-on");  // pages with their own fixed bottom bar (rules: Save) sit above it
