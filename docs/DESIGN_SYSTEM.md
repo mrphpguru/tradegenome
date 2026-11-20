@@ -3,7 +3,7 @@
 The owner, 20 Nov 2026: "Industry practice, I like all the points. It must be followed by every project. As our
 project grows we have to meet the industry standard: proper rules must be defined and followed."
 
-**Status:** rule approved; the build (§12) has not started. This doc ranks above every page-level design doc.
+**Status:** rule approved 20 Nov 2026. Build (§12): **DS0 done 20 Nov**; DS1 next. This doc ranks above every page-level design doc.
 - **Doc 83** (app design: the look, the Spine, the genome) and **doc 90** (screens and layout) are now chapters of
   this system.
 - Where they disagree with it, this doc wins.
@@ -38,6 +38,7 @@ Every screen must meet all ten. "Must" means a change that breaks one does not s
 ## 3 · Tokens (S1, S5)
 
 - **One source file:** `design/tokens.json`. Every value lives in it, under one set of names.
+- **How to change a token:** edit `design/tokens.json`, run `python3 design/build_tokens.py`, then (Laravel) `npm run build`. The test fails while a generated file is stale.
 - **Generated from it, never edited by hand:**
   - `tg.css`: CSS variables for the Sentinel pages and the chart canvas (the chart reads them through `TH`);
   - `resources/css/tokens.css`: a Tailwind `@theme` block, so the Laravel pages use the same values as Tailwind
@@ -131,12 +132,12 @@ These are measured in the visual-test run and printed with the screenshots.
 
 | Standard | State |
 |---|---|
-| S1 tokens | doc 83 tokens exist in `tg.css`; the chart page has 146 colours of its own; Laravel has its own Tailwind palette and Figtree |
+| S1 tokens | **DS0 done:** `design/tokens.json` is the source; `tg.css` (Sentinel) and `resources/css/tokens.css` (Laravel, `bg-tg-s1`, `text-tg-up`, `font-tg-num`, `rounded-tg-lg` …) are generated from it. Pages still to move onto it (DS3): the chart page (146 colours of its own), Strategies, the Laravel pages (own palette, Figtree) |
 | S2 layout | fixed widths and heights; the laptop chart page scrolls |
 | S3 components | each page builds its own |
 | S4 gallery | none |
 | S5 one system | look aligned by hand (`tg-journal.css` overrides) |
-| S6 accessibility | focus outline only; not checked |
+| S6 accessibility | focus outline; contrast now checked by a test (`design/contrast.py`). Fails today (fixed in DS5, a look change for the gallery): `ink-3` in both themes (3.1–4.1:1, it is the muted text); in light, `go` `stop` `hold` (3.3–4.6:1) and the candle colours `up` (2.1:1) and `dn` (3.4:1). No new failure may be added |
 | S7 visual tests | manual screenshots |
 | S8 performance | not measured |
 | S9 interaction | per page |
@@ -146,7 +147,7 @@ These are measured in the visual-test run and printed with the screenshots.
 
 | Step | What | Done when |
 |---|---|---|
-| DS0 | `design/tokens.json` + generator → `tg.css` and Tailwind `tokens.css`; test that they match | every token has one name and one value |
+| DS0 ✓ | `design/tokens.json` + `design/build_tokens.py` → `tg.css` and Tailwind `resources/css/tokens.css`; tests (`test_design_tokens.py`): files up to date, same names in both themes, contrast never worse | done 20 Nov; no page looks different |
 | DS1 | The gallery `/s/design` with the base components | the owner approves the look there |
 | DS2 | Visual-test harness (4 widths × 2 themes, overflow / overlap / contrast checks, timings) | runs on every page, reports to a page |
 | DS3 | Move pages onto tokens and components: chart page (doc 90 L0–L1), Strategies, home pages, then the Laravel pages | no raw colours left; tests green |

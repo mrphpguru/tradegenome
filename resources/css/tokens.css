@@ -1,0 +1,114 @@
+/* @tokens:start (generated from design/tokens.json, do not edit) */
+:root, html[data-theme="dark"] {
+  --tg-bg: #0c0f15;
+  --tg-s1: #11151d;
+  --tg-s2: #171c26;
+  --tg-s3: #1e2431;
+  --tg-rule: #1d2330;
+  --tg-rule-2: #2a3141;
+  --tg-ink: #e7eaf0;
+  --tg-ink-2: #a1a9b8;
+  --tg-ink-3: #6b7486;
+  --tg-accent: #8b9cff;
+  --tg-accent-bg: rgba(139,156,255,.12);
+  --tg-go: #3ccf91;
+  --tg-go-bg: rgba(60,207,145,.12);
+  --tg-stop: #f06a6a;
+  --tg-stop-bg: rgba(240,106,106,.12);
+  --tg-hold: #f2b84b;
+  --tg-hold-bg: rgba(242,184,75,.13);
+  --tg-off: #2e3546;
+  --tg-knob: #eef1f6;
+  --tg-empty: #252c3a;
+  --tg-up: #22c55e;
+  --tg-dn: #ef4444;
+}
+html[data-theme="light"] {
+  --tg-bg: #f6f6f3;
+  --tg-s1: #ffffff;
+  --tg-s2: #f3f3ef;
+  --tg-s3: #ebebe6;
+  --tg-rule: #e6e5df;
+  --tg-rule-2: #d6d5ce;
+  --tg-ink: #15171c;
+  --tg-ink-2: #505663;
+  --tg-ink-3: #858a95;
+  --tg-accent: #4f5fe8;
+  --tg-accent-bg: rgba(79,95,232,.09);
+  --tg-go: #13915e;
+  --tg-go-bg: rgba(19,145,94,.09);
+  --tg-stop: #d23f3f;
+  --tg-stop-bg: rgba(210,63,63,.08);
+  --tg-hold: #b5791a;
+  --tg-hold-bg: rgba(181,121,26,.11);
+  --tg-off: #d2d3cc;
+  --tg-knob: #ffffff;
+  --tg-empty: #e2e1da;
+  --tg-up: #22c55e;
+  --tg-dn: #ef4444;
+}
+:root {
+  --tg-ui: "Geist", "Segoe UI", system-ui, sans-serif;
+  --tg-num: "Geist Mono", ui-monospace, Consolas, monospace;
+  --tg-voice: "Instrument Serif", Georgia, serif;
+  --tg-fs-xs: 0.75rem;
+  --tg-fs-sm: 0.8125rem;
+  --tg-fs-base: 0.875rem;
+  --tg-fs-md: 1rem;
+  --tg-fs-lg: 1.25rem;
+  --tg-fs-xl: 1.5rem;
+  --tg-fs-2xl: 2rem;
+  --tg-sp-1: 0.25rem;
+  --tg-sp-2: 0.5rem;
+  --tg-sp-3: 0.75rem;
+  --tg-sp-4: 1rem;
+  --tg-sp-6: 1.5rem;
+  --tg-sp-8: 2rem;
+  --tg-sp-12: 3rem;
+  --tg-sp-16: 4rem;
+  --tg-r-sm: 6px;
+  --tg-r-md: 8px;
+  --tg-r-lg: 12px;
+  --tg-r-full: 999px;
+  --tg-shadow-1: 0 1px 2px rgba(0,0,0,.08);
+  --tg-shadow-2: 0 12px 40px rgba(0,0,0,.18);
+  --tg-t-fast: 120ms;
+  --tg-t-base: 200ms;
+  --tg-text-scale: 1;
+}
+[data-text="small"] { --tg-text-scale: 0.9; }
+[data-text="large"] { --tg-text-scale: 1.15; }
+[data-text="xlarge"] { --tg-text-scale: 1.35; }
+@media (prefers-reduced-motion: reduce) { :root { --tg-t-fast: 0ms; --tg-t-base: 0ms; } }
+@theme inline {
+  --color-tg-bg: var(--tg-bg);
+  --color-tg-s1: var(--tg-s1);
+  --color-tg-s2: var(--tg-s2);
+  --color-tg-s3: var(--tg-s3);
+  --color-tg-rule: var(--tg-rule);
+  --color-tg-rule-2: var(--tg-rule-2);
+  --color-tg-ink: var(--tg-ink);
+  --color-tg-ink-2: var(--tg-ink-2);
+  --color-tg-ink-3: var(--tg-ink-3);
+  --color-tg-accent: var(--tg-accent);
+  --color-tg-accent-bg: var(--tg-accent-bg);
+  --color-tg-go: var(--tg-go);
+  --color-tg-go-bg: var(--tg-go-bg);
+  --color-tg-stop: var(--tg-stop);
+  --color-tg-stop-bg: var(--tg-stop-bg);
+  --color-tg-hold: var(--tg-hold);
+  --color-tg-hold-bg: var(--tg-hold-bg);
+  --color-tg-off: var(--tg-off);
+  --color-tg-knob: var(--tg-knob);
+  --color-tg-empty: var(--tg-empty);
+  --color-tg-up: var(--tg-up);
+  --color-tg-dn: var(--tg-dn);
+  --font-tg-ui: var(--tg-ui);
+  --font-tg-num: var(--tg-num);
+  --font-tg-voice: var(--tg-voice);
+  --radius-tg-sm: var(--tg-r-sm);
+  --radius-tg-md: var(--tg-r-md);
+  --radius-tg-lg: var(--tg-r-lg);
+  --radius-tg-full: var(--tg-r-full);
+}
+/* @tokens:end */
