@@ -23,7 +23,7 @@ const Draw = {
     { id: "text", label: "Text note", icon: "T", points: 1 },
   ],
   FIB: [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1],
-  COLOR: "#60a5fa",
+  get COLOR() { return PAL.k("accent"); },
   GREEN: "34,197,94",
   RED: "239,68,68",
   HIT: 6,
@@ -113,7 +113,7 @@ const Draw = {
     if (P.some((q) => q.x === null || q.y === null)) return out;
     const c = d.color || Draw.COLOR;
     const line = (x1, y1, x2, y2, o = {}) => out.lines.push({ x1, y1, x2, y2, color: o.color || c, dash: o.dash || null, width: o.width || 1.5 });
-    const text = (x, y, s, o = {}) => out.texts.push({ x, y, s, color: o.color || "#e6edf7", bg: o.bg || "rgba(15,23,39,0.85)", align: o.align || "left", base: o.base || "middle" });
+    const text = (x, y, s, o = {}) => out.texts.push({ x, y, s, color: o.color || PAL.k("ink"), bg: o.bg || PAL.a("s1", 0.85), align: o.align || "left", base: o.base || "middle" });
     const box = (x1, y1, x2, y2, fill, stroke) => out.rects.push({ x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1), fill, stroke });
     const [a, b] = P;
     switch (d.tool) {
@@ -128,7 +128,7 @@ const Draw = {
       case "hline": line(0, a.y, M.W, a.y); text(M.W - 4, a.y - 8, M.px(d.pts[0].p), { align: "right", color: c }); break;
       case "hray": line(a.x, a.y, M.W, a.y); text(M.W - 4, a.y - 8, M.px(d.pts[0].p), { align: "right", color: c }); break;
       case "vline": line(a.x, 0, a.x, M.H); break;
-      case "rect": box(a.x, a.y, b.x, b.y, "rgba(96,165,250,0.12)", c); break;
+      case "rect": box(a.x, a.y, b.x, b.y, PAL.a("accent", 0.12), c); break;
       case "prange": {
         const up = d.pts[1].p >= d.pts[0].p, rgb = up ? Draw.GREEN : Draw.RED;
         box(a.x, a.y, b.x, b.y, `rgba(${rgb},0.12)`, `rgba(${rgb},0.8)`);
@@ -138,7 +138,7 @@ const Draw = {
         break;
       }
       case "drange": {
-        box(a.x, a.y, b.x, b.y, "rgba(96,165,250,0.12)", c);
+        box(a.x, a.y, b.x, b.y, PAL.a("accent", 0.12), c);
         const my = (a.y + b.y) / 2;
         line(a.x, my, b.x, my);
         text((a.x + b.x) / 2, Math.max(a.y, b.y) + 10, Draw.dateRangeText(d.pts[0].t, d.pts[1].t, M.bars), { align: "center" });
@@ -161,7 +161,7 @@ const Draw = {
         const x1 = Math.min(a.x, b.x), x2 = Math.max(a.x, b.x);
         box(x1, a.y, x2, b.y, `rgba(${Draw.GREEN},0.16)`, `rgba(${Draw.GREEN},0.7)`);
         box(x1, a.y, x2, ys, `rgba(${Draw.RED},0.16)`, `rgba(${Draw.RED},0.7)`);
-        line(x1, a.y, x2, a.y, { color: typeof TH !== "undefined" ? TH.c("#e6edf7") : "#e6edf7", width: 1 });
+        line(x1, a.y, x2, a.y, { color: typeof TH !== "undefined" ? PAL.k("ink") : PAL.k("ink"), width: 1 });
         const cx = (x1 + x2) / 2;
         text(cx, b.y + (b.y < a.y ? -10 : 10), Draw.targetText(s, M.px, M.dp), { align: "center", color: `rgb(${Draw.GREEN})` });
         text(cx, ys + (ys > a.y ? 10 : -10), Draw.stopText(s, M.px, M.dp), { align: "center", color: `rgb(${Draw.RED})` });
@@ -169,7 +169,7 @@ const Draw = {
         out.handles.push({ x: x1, y: ys, i: "stop" });
         break;
       }
-      case "text": text(a.x, a.y, d.text || "(empty note)", { color: c, bg: "rgba(15,23,39,0.9)" }); break;
+      case "text": text(a.x, a.y, d.text || "(empty note)", { color: c, bg: PAL.a("s1", 0.9) }); break;
       default: break;
     }
     P.forEach((q, i) => out.handles.push({ x: d.tool === "hline" ? M.W / 2 : q.x, y: q.y, i }));

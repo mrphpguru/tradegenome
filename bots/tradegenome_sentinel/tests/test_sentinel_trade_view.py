@@ -197,6 +197,9 @@ def test_the_chart_page_follows_the_light_theme():
               "document.documentElement.dataset.theme = 'dark'; out.push(TH.c('#c9d6e8'), TH.chart().layout.textColor);\n"
               "process.stdout.write(JSON.stringify(out));")
     out = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
-    assert out == ["#172436", "#22c55e", "rgba(8,15,25,0.92)", "#505663", "#c9d6e8", "#a1a9b8"]
+    # the library's colours come from the tokens of the theme in use (palette.js reads them in the browser; under node it
+    # gives the dark values, docs/DESIGN_SYSTEM.md F27)
+    assert out == ["#172436", "#22c55e", "rgba(8,15,25,0.92)", "#a1a9b8", "#c9d6e8", "#a1a9b8"]
+    assert 'PAL.k("ink-2")' in th and 'PAL.k("grid")' in th and "#505663" not in th
     html = INDEX.read_text(encoding="utf-8")
     assert '[data-theme="light"]' in html and "TG.rail(" in html and 'localStorage.getItem("tg.theme")' in html

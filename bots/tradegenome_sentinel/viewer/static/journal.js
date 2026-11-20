@@ -68,7 +68,7 @@ const JN = {
   // A fill's chart marker: below the bar for a buy, above for a sell; the tip says what it was.
   marker(t, l, dp) {
     const buy = l.side === "buy";
-    return { position: buy ? "belowBar" : "aboveBar", shape: buy ? "arrowUp" : "arrowDown", color: buy ? "#22d3ee" : "#f0abfc",
+    return { position: buy ? "belowBar" : "aboveBar", shape: buy ? "arrowUp" : "arrowDown", color: buy ? PAL.k("chart-sky") : PAL.k("chart-purple"),
       text: `You ${buy ? "BUY" : "SELL"} ${+l.quantity} @ ${(+l.price).toFixed(dp)}`,
       tip: `Journal trade #${t.id} (${t.strategy}): ${JN.KIND[l.kind] || l.kind} · ${buy ? "buy" : "sell"} ${+l.quantity} @ ${(+l.price).toFixed(dp)}` +
         ` · fee ${l.fees_pending ? "pending" : l.fees == null ? "not recorded" : `${+l.fees} ${t.currency}`}` };

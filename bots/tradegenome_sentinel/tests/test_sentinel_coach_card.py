@@ -84,7 +84,7 @@ def test_the_card_renders_verdict_beats_plan_and_size():
     html = node("return COACH.render(A, 2);", a)
     assert "READY: your rules are met" in html and "EMA5" in html and "Plan: Full" in html and "Size 0.274" in html
     assert "decided by risk per trade" in html and "0.75 % = ₹375 per trade" in html and "Nothing is ordered from here" in html
-    assert node("return COACH.lines(A);", a) == [{"price": 3861.2, "color": "#e6edf7", "title": "coach entry", "style": 2},
+    assert node("return COACH.lines(A);", a) == [{"price": 3861.2, "color": "#e7eaf0", "title": "coach entry", "style": 2},
                                                  {"price": 3874.6, "color": "#ef4444", "title": "coach SL", "style": 2},
                                                  {"price": 3847.8, "color": "#22c55e", "title": "coach target", "style": 2}]
     deck = node("return COACH.compact(A, 2);", a)

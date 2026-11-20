@@ -8,7 +8,7 @@ const TV = {
   DEFAULT_VIEW: "analysis",
   NEAR_ATR: 3,  // Trading view: objects farther than 3 x ATR(15M) from the reference price are hidden
   RGB: { bull: "56,189,248", bear: "244,114,182", spent: "148,163,184", setup: "253,224,71" },
-  LIQ_COLOR: { buy_side: "#fb923c", sell_side: "#2dd4bf", pd: "#c084fc" },
+  LIQ_COLOR: PAL.live({ buy_side: "@chart-orange", sell_side: "@chart-teal", pd: "@chart-purple" }),
   // fact events: one plain word on the chart, one plain sentence on hover
   EVENT_WORD: { taken: "Taken", sweep: "Swept", run: "Run", sweep_failed: "Sweep failed", sweep_unresolved: "Sweep open",
     touch: "Touched", invalid: "Invalidated", mitigated: "Mitigated", pooled: "Pooled", expired: "Expired", gap: "Gap",

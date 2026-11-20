@@ -3,8 +3,8 @@
 // comes from and every move, R levels, steps, the rule's checks, facts); this file only draws and explains it, and in
 // Replay only what had happened by the replay time. Display only: it never works anything out about the market.
 const Story = (() => {
-  const C = { line: "#fde047", touch: "#fde047", brk: "#f472b6", ema: "#a78bfa", entry: "#e2e8f0", sl: "#ef4444", r: "#22c55e",
-    now: "#38bdf8", exit: "#38bdf8", sel: "#60a5fa" };
+  const C = { line: PAL.k("chart-yellow"), touch: PAL.k("chart-yellow"), brk: PAL.k("chart-pink"), ema: PAL.k("chart-violet"), entry: PAL.k("ink"), sl: PAL.k("dn"), r: PAL.k("up"),
+    now: PAL.k("chart-sky"), exit: PAL.k("chart-sky"), sel: PAL.k("accent") };
   const LAYERS = [["setup", "Setup"], ["ema", "EMA"], ["trade", "Entry & SL"], ["r", "Targets"], ["steps", "Steps"]];
   const layerName = (k) => {  // the layer's name in the story's own terms (a trendline's line and break, EMA5's gaps…)
     const s = st && st.story;
@@ -168,7 +168,7 @@ const Story = (() => {
         if (!placed.some((r) => xx < r.x + r.w && xx + w > r.x && t - 8 < r.y + 16 && t + 8 > r.y)) { yy = t; break; }
       }
       placed.push({ x: xx, y: yy - 8, w, h: 16 });
-      ctx.fillStyle = light ? "rgba(255,255,255,0.9)" : "rgba(11,14,20,0.82)"; ctx.fillRect(xx, yy - 8, w, 16);
+      ctx.fillStyle = light ? PAL.a("ink", 0.9) : PAL.a("bg", 0.82); ctx.fillRect(xx, yy - 8, w, 16);
       ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.strokeRect(xx + 0.5, yy - 7.5, w - 1, 15);
       ctx.fillStyle = color; ctx.fillText(text, xx + 5, yy);
     };
@@ -194,7 +194,7 @@ const Story = (() => {
         if (!seen(a)) continue;
         const x1 = xs(a), x2 = xs(clip(b)), y1 = Y(pa), y2 = Y(pb);
         if (x1 === null || x2 === null || y1 === null || y2 === null) continue;
-        const lvl = ln.kind === "level", lc = lvl ? (/^Cancel/.test(ln.label) ? "#fb923c" : "#a78bfa") : C.line;
+        const lvl = ln.kind === "level", lc = lvl ? (/^Cancel/.test(ln.label) ? PAL.k("chart-orange") : PAL.k("chart-violet")) : C.line;
         ctx.strokeStyle = lc; ctx.lineWidth = lvl ? 1.5 : 2.5; ctx.setLineDash(ln.dash ? [5, 4] : []);
         ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
         if (lvl) { label(ln.label, x2 + 4, y1 + 13, lc, true); tip(Math.min(x1, x2), y1 - 5, Math.abs(x2 - x1) + 4, 10, ln.tip); continue; }
@@ -208,12 +208,12 @@ const Story = (() => {
         const x = xs(t.ms + s.tf_ms / 2), y = Y(t.price);
         if (x === null || y === null) continue;
         const wick = t.label === "wick", num = t.label.startsWith("●"), under = /^g /.test(t.label), n = t.label.replace("●", "");
-        const dc = wick || under ? "rgba(148,163,184,0.95)" : num ? C.touch : "#f59e0b";
+        const dc = wick || under ? PAL.a("ink-2", 0.95) : num ? C.touch : PAL.k("hold");
         ctx.beginPath(); ctx.arc(x, y, num ? 8 : 5, 0, 2 * Math.PI);
         ctx.fillStyle = dc; ctx.fill();
-        ctx.strokeStyle = light ? "#ffffff" : "#0b0e14"; ctx.lineWidth = 1.5; ctx.stroke();
-        if (num) { ctx.fillStyle = "#0b0e14"; ctx.fillText(n, x - ctx.measureText(n).width / 2, y + 0.5); }  // the point's number inside its dot
-        else label(wick ? "wick, no close" : t.label, x - 12, y, wick || under ? col("#94a3b8") : "#f59e0b", t.pos !== "below");
+        ctx.strokeStyle = light ? "#ffffff" : PAL.k("s1"); ctx.lineWidth = 1.5; ctx.stroke();
+        if (num) { ctx.fillStyle = PAL.k("s1"); ctx.fillText(n, x - ctx.measureText(n).width / 2, y + 0.5); }  // the point's number inside its dot
+        else label(wick ? "wick, no close" : t.label, x - 12, y, wick || under ? col(PAL.k("ink-2")) : PAL.k("hold"), t.pos !== "below");
         tip(x - 9, y - 9, 18, 18, t.tip);
       }
       for (const b of s.boxes || []) {  // a zone the setup trades from (FVG after CHoCH: the 3M fair value gap)
@@ -221,9 +221,9 @@ const Story = (() => {
         const x1 = xs(b.from_ms), x2 = xs(clip(b.to_ms)), yt = Y(b.high), yb = Y(b.low);
         if (x1 === null || yt === null || yb === null) continue;
         const w = Math.max((x2 === null ? paneW : x2) - x1, 8), y = Math.min(yt, yb), h = Math.max(Math.abs(yb - yt), 3);
-        ctx.fillStyle = "rgba(192,132,252,0.20)"; ctx.fillRect(x1, y, w, h);
-        ctx.strokeStyle = "#c084fc"; ctx.lineWidth = 1.5; ctx.setLineDash([]); ctx.strokeRect(x1 + 0.5, y + 0.5, w, h);
-        label(b.label, x1, s.side === "short" ? y + h : y, "#c084fc", s.side !== "short");
+        ctx.fillStyle = PAL.a("chart-purple", 0.20); ctx.fillRect(x1, y, w, h);
+        ctx.strokeStyle = PAL.k("chart-purple"); ctx.lineWidth = 1.5; ctx.setLineDash([]); ctx.strokeRect(x1 + 0.5, y + 0.5, w, h);
+        label(b.label, x1, s.side === "short" ? y + h : y, PAL.k("chart-purple"), s.side !== "short");
         tip(x1, y, w, h, b.tip);
       }
       for (const c of s.candles) {  // the candle that broke the line, outlined
@@ -231,7 +231,7 @@ const Story = (() => {
         const bar = c.high != null ? { h: c.high, l: c.low } : (S.day.bars["15M"] || []).find((b) => b.t * 1000 === c.ms);
         const x1 = xs(c.ms), x2 = xs(Math.min(c.ms + c.tf_ms, S.asOf * 1000));
         if (!bar || x1 === null || x2 === null) continue;
-        const yh = Y(bar.h), yl = Y(bar.l), cc = c.kind === "return" ? "#a78bfa" : c.kind === "confirm" ? "#38bdf8" : C.brk;
+        const yh = Y(bar.h), yl = Y(bar.l), cc = c.kind === "return" ? PAL.k("chart-violet") : c.kind === "confirm" ? PAL.k("chart-sky") : C.brk;
         if (yh === null || yl === null) continue;
         const w = Math.max(x2 - x1, 8), xx = x2 - x1 < 8 ? x1 - 4 : x1;
         const wide = c.tf_ms > TFS.find(([n]) => n === S.tf)[1] * 1000;  // e.g. a 15M candle on the 3M chart: it spans several candles
@@ -288,7 +288,7 @@ const Story = (() => {
         if (!seen(l.from_ms)) continue;
         const x1 = xs(l.from_ms), x2 = xs(clip(l.to_ms)), y = Y(l.price);
         if (x1 === null || y === null) continue;
-        ctx.strokeStyle = l.kind === "target" ? C.r : "rgba(34,197,94,0.55)"; ctx.lineWidth = l.kind === "target" ? 2 : 1; ctx.setLineDash(l.kind === "target" ? [] : [3, 4]);
+        ctx.strokeStyle = l.kind === "target" ? C.r : PAL.a("up", 0.55); ctx.lineWidth = l.kind === "target" ? 2 : 1; ctx.setLineDash(l.kind === "target" ? [] : [3, 4]);
         ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2 === null ? paneW : x2, y); ctx.stroke(); ctx.setLineDash([]);
         label(l.label, Math.max(x1, (x2 || paneW) - 80), y, C.r, false);
         tip(x1, y - 4, Math.max((x2 || paneW) - x1, 12), 8, l.tip);
@@ -310,7 +310,7 @@ const Story = (() => {
     const sel = st.sel != null ? s.steps[st.sel] : null;  // the step picked in the list: a band on its candle
     if (sel) {
       const x = xs(sel.at || sel.ms);
-      if (x !== null) { ctx.fillStyle = "rgba(96,165,250,0.16)"; ctx.fillRect(x - 6, 0, 12, ctx.canvas.height); }
+      if (x !== null) { ctx.fillStyle = PAL.a("accent", 0.16); ctx.fillRect(x - 6, 0, 12, ctx.canvas.height); }
     }
     ctx.restore();
   }

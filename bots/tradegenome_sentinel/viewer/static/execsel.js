@@ -141,7 +141,7 @@ const ExecSel = {
   },
 
   // Chart marker look for an internal break: a small slate-blue square, never an arrow and never a break colour.
-  INTERNAL_MARK: { shape: "square", color: "#7b8cc9" },
+  INTERNAL_MARK: PAL.live({ shape: "square", color: "@chart-violet" }),
 
   // Legend for every marker text above, from the struct-0.1 definitions (state/structure_events.py, 01_… §1.3).
   MARKER_LEGEND: [

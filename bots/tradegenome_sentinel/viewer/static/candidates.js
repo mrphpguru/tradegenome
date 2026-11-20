@@ -4,8 +4,8 @@
 const Candidates = {
   VERSION: "p5-overlay-0.1",
   STYLE: {
-    sweep_reclaim: { tag: "sr", color: "#e879f9", shape: "square" },
-    breakout_retest: { tag: "bo", color: "#38bdf8", shape: "circle" },
+    sweep_reclaim: PAL.live({ tag: "sr", color: "@chart-pink", shape: "square" }),
+    breakout_retest: PAL.live({ tag: "bo", color: "@chart-sky", shape: "circle" }),
   },
   TERMINAL: ["INVALIDATED", "EXPIRED", "UNEVALUABLE", "CLOSED", "CANCELLED"],
   KINDS: ["seed", "transition", "stay", "held"],

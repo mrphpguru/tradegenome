@@ -160,7 +160,7 @@ def test_fact_markers_pass_through_and_the_two_modules_look_different(fixture_ru
     assert out["facts"] == ["T", "S", "Z", "R", "F", "U"]  # the input list is not modified
     assert [x for x in out["merged"] if x in "TSZRFU"] == ["S", "T", "R", "F", "U", "Z"]  # every fact marker kept
     assert out["merged"] == ["S", "bo BK", "T", "R", "sr TK", "F", "U", "Z"]
-    assert out["styles"] == ["breakout_retest|circle|#38bdf8", "sweep_reclaim|square|#e879f9"]
+    assert out["styles"] == ["breakout_retest|circle|#38bdf8", "sweep_reclaim|square|#f472b6"]
 
 
 @needs_node

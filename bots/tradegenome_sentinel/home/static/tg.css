@@ -31,6 +31,8 @@
   --chart-sky: #38bdf8;
   --chart-pink: #f472b6;
   --chart-violet: #a78bfa;
+  --chart-yellow: #fde047;
+  --grid: #161b25;
   color-scheme: dark;
 }
 [data-theme="light"] {
@@ -63,6 +65,8 @@
   --chart-sky: #078bc5;
   --chart-pink: #b0246e;
   --chart-violet: #5b3fc4;
+  --chart-yellow: #a16207;
+  --grid: #efeee9;
   color-scheme: light;
 }
 :root {

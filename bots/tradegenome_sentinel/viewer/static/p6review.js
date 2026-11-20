@@ -5,7 +5,7 @@
 // Every value comes from the immutable P6 run; nothing is recomputed.
 const P6R = {
   VERSION: "p6-review-0.1",
-  COLOR: { stop: "#ef4444", target: "#22c55e", entry: "#facc15", exit: "#f97316" },
+  COLOR: PAL.live({ stop: "@dn", target: "@up", entry: "@chart-yellow", exit: "@chart-orange" }),
 
   filter(trades, q) {
     const s = String(q || "").trim().toLowerCase();

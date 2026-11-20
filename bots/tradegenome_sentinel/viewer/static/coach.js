@@ -5,7 +5,7 @@
 const COACH = {
   ICON: { ok: "✓", amber: "!", stop: "⛔", wait: "⏳" },
   STATE: { READY: "✅", WAIT: "⏳", STAND_ASIDE: "⛔", OPEN: "📈", NONE: "·" },
-  COLOR: { entry: "#e6edf7", stop: "#ef4444", target: "#22c55e", one_r: "#22c55e" },
+  COLOR: PAL.live({ entry: "@ink", stop: "@dn", target: "@up", one_r: "@up" }),
 
   esc(v) { return String(v == null ? "" : v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); },
 

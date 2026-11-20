@@ -54,32 +54,36 @@ const TH = {
     const k = 1 - l, out = rgb.map((v) => Math.round(Math.min(255, Math.max(0, (v / 255 - l + k) * 255))));
     return a == null ? `#${out.map((v) => v.toString(16).padStart(2, "0")).join("")}` : `rgba(${out.join(",")},${a})`;
   },
-  chart() {  // the chart library's own colours
-    const L = TH.light();
-    return { layout: { textColor: L ? "#505663" : "#a1a9b8" }, grid: { vertLines: { color: L ? "#efeee9" : "#161b25" }, horzLines: { color: L ? "#efeee9" : "#161b25" } },
-      timeScale: { borderColor: L ? "#e3e2dc" : "#1d2330" }, rightPriceScale: { borderColor: L ? "#e3e2dc" : "#1d2330" } };
+  chart() {  // the chart library's own colours, from the tokens of the theme in use (palette.js)
+    return { layout: { textColor: PAL.k("ink-2") }, grid: { vertLines: { color: PAL.k("grid") }, horzLines: { color: PAL.k("grid") } },
+      timeScale: { borderColor: PAL.k("rule") }, rightPriceScale: { borderColor: PAL.k("rule") } };
   },
 };
 const chart = LightweightCharts.createChart($("chart"), {
-  layout: { background: { type: "solid", color: "transparent" }, textColor: "#a1a9b8", fontFamily: "Geist Mono, ui-monospace, Consolas, monospace" },  // #chartwrap paints the panel colour under the session layer
-  grid: { vertLines: { color: "#161b25" }, horzLines: { color: "#161b25" } },
-  timeScale: { timeVisible: true, secondsVisible: false, borderColor: "#1d2330" },
-  rightPriceScale: { borderColor: "#1d2330" },
+  layout: { background: { type: "solid", color: "transparent" }, textColor: PAL.k("ink-2"), fontFamily: "Geist Mono, ui-monospace, Consolas, monospace" },  // #chartwrap paints the panel colour under the session layer
+  grid: { vertLines: { color: PAL.k("grid") }, horzLines: { color: PAL.k("grid") } },
+  timeScale: { timeVisible: true, secondsVisible: false, borderColor: PAL.k("rule") },
+  rightPriceScale: { borderColor: PAL.k("rule") },
   crosshair: { mode: 0 },
   localization: { dateFormat: "dd-MM-yyyy" },
 });
 chart.applyOptions(TH.chart());
 // the theme switch (the rail's sun / moon, any page of the app on this device): recolour without a reload
-window.addEventListener("tg-theme", () => { chart.applyOptions(TH.chart()); if (S.day) render(); });
+window.addEventListener("tg-theme", () => {
+  chart.applyOptions(TH.chart());
+  candles.applyOptions({ upColor: PAL.k("up"), downColor: PAL.k("dn"), wickUpColor: PAL.k("up"), wickDownColor: PAL.k("dn") });
+  lineSeries.applyOptions({ color: PAL.k("accent") });
+  if (S.day) render();
+});
 const candles = chart.addCandlestickSeries({
-  upColor: "#22c55e", downColor: "#ef4444", borderVisible: false, wickUpColor: "#22c55e", wickDownColor: "#ef4444",
+  upColor: PAL.k("up"), downColor: PAL.k("dn"), borderVisible: false, wickUpColor: PAL.k("up"), wickDownColor: PAL.k("dn"),
 });
 // Volume as CoinDCX reports it (summed from 1M; a candle with any unknown minute volume has none), in its own strip
 // under the candles and above the session labels. Display only.
 const volume = chart.addHistogramSeries({ priceScaleId: "vol", priceFormat: { type: "volume" }, lastValueVisible: false,
   priceLineVisible: false });
 // Line chart type: closes as a line, the candles kept (transparent) so markers and price lines stay on their series.
-const lineSeries = chart.addLineSeries({ color: "#60a5fa", lineWidth: 2, priceLineVisible: false, lastValueVisible: true, visible: false });
+const lineSeries = chart.addLineSeries({ color: PAL.k("accent"), lineWidth: 2, priceLineVisible: false, lastValueVisible: true, visible: false });
 const indSeries = [];  // one line series per indicator slot (indicators.js), reused across renders
 const VOL_KEY = "sentinel.volume";
 S.vol = (() => { try { return localStorage.getItem(VOL_KEY) !== "off"; } catch { return true; } })();
@@ -234,7 +238,7 @@ function formingPoint(fb) {
   const up = +fb.c >= +fb.o, off = (S.live && !S.live.open) || tickChosenOff();
   const rgb = off ? "148,163,184" : up ? "34,197,94" : "239,68,68";
   return { time: fb.t + IST, open: +fb.o, high: +fb.h, low: +fb.l, close: +fb.c,
-    color: `rgba(${rgb},0.5)`, wickColor: `rgba(${rgb},0.85)`, borderColor: TH.c("#c9d6e8") };
+    color: `rgba(${rgb},0.5)`, wickColor: `rgba(${rgb},0.85)`, borderColor: PAL.k("ink") };
 }
 
 function render() {
@@ -247,22 +251,22 @@ function render() {
   const shown = bars(S.tf);
   const data = shown.map((b) => ({ time: b.t + IST, open: +b.o, high: +b.h, low: +b.l, close: +b.c }));
   const vols = shown.map((b) => b.v == null ? { time: b.t + IST }
-    : { time: b.t + IST, value: +b.v, color: +b.c >= +b.o ? "rgba(34,197,94,0.45)" : "rgba(239,68,68,0.45)" });
+    : { time: b.t + IST, value: +b.v, color: +b.c >= +b.o ? PAL.a("up", 0.45) : PAL.a("dn", 0.45) });
   for (const fb of S.mode === "live" ? unfinished(S.tf) : replayForming(S.tf)) {  // unfinished candles: drawn faded, never a fact input
     if (shown.length && fb.t <= shown[shown.length - 1].t) continue;
     data.push(formingPoint(fb));
-    vols.push(fb.v == null ? { time: fb.t + IST } : { time: fb.t + IST, value: +fb.v, color: "rgba(148,163,184,0.35)" });
+    vols.push(fb.v == null ? { time: fb.t + IST } : { time: fb.t + IST, value: +fb.v, color: PAL.a("ink-2", 0.35) });
   }
   const loc = locTarget();
   const locBar = loc && loc.tf === S.tf ? shown.find((b) => b.t === loc.t) : null;
-  if (locBar) Object.assign(data.find((d) => d.time === locBar.t + IST), { color: "#60a5fa", wickColor: "#bfdbfe", borderColor: TH.c("#ffffff") });
+  if (locBar) Object.assign(data.find((d) => d.time === locBar.t + IST), { color: PAL.k("accent"), wickColor: PAL.k("accent"), borderColor: PAL.k("ink") });
   const alBar = S.al.mark && !S.al.mark.pending ? alertBarAt(S.al.mark.at) : null;  // "show": the alert's candle in yellow
   const alD = alBar && data.find((d) => d.time === alBar.t + IST);
-  if (alD) Object.assign(alD, { color: "#facc15", wickColor: "#fde68a", borderColor: TH.c("#ffffff") });
+  if (alD) Object.assign(alD, { color: PAL.k("chart-yellow"), wickColor: PAL.k("hold"), borderColor: PAL.k("ink") });
   // the candle shown in the trade deck (doc 73 step 3): violet with a white outline, on its own timeframe only
   const pkD = S.pick && (S.pickTf || S.tf) === S.tf ? data.find((d) => d.time === S.pick.t + IST) : null;
-  if (pkD) Object.assign(pkD, { color: "#a78bfa", wickColor: "#ddd6fe", borderColor: TH.c("#ffffff") });
-  const asLine = IN && S.style && S.style.type === "line", clear = "rgba(0,0,0,0)";
+  if (pkD) Object.assign(pkD, { color: PAL.k("chart-violet"), wickColor: PAL.k("chart-violet"), borderColor: PAL.k("ink") });
+  const asLine = IN && S.style && S.style.type === "line", clear = "transparent";
   candles.setData(asLine ? data.map((d) => ({ time: d.time, open: d.open, high: d.high, low: d.low, close: d.close,
     color: clear, wickColor: clear, borderColor: clear })) : data);
   volume.setData(vols);
@@ -296,7 +300,7 @@ function render() {
   for (const { f, st } of shownFacts) {
     if (isZone(f)) { S.factBoxes.push({ f, st }); continue; }  // Analysis view: drawn as a named box (drawZones)
     const pd = f.kind === "liq.pdh" || f.kind === "liq.pdl";
-    const color = pd ? "#c084fc" : f.side === "buy_side" ? "#fb923c" : "#2dd4bf";
+    const color = pd ? PAL.k("chart-purple") : f.side === "buy_side" ? PAL.k("chart-orange") : PAL.k("chart-teal");
     const label = (MT ? MTF.factTag(f) : pd ? (f.kind === "liq.pdh" ? "PDH" : "PDL") : f.tf + (f.kind === "liq.pool" ? " EQ" : "")) +
       (st === "active" ? "" : " " + st.replaceAll("_", " "));
     S.lines.push(candles.createPriceLine({ price: +f.price, color, lineWidth: f.id === S.sel ? 4 : f.kind === "liq.pool" ? 3 : 1,
@@ -330,7 +334,7 @@ function render() {
     const name = MT ? MTF.factTag(f) : f.kind;
     if (sel) {
       const cb = barAt(ts(f.confirmed_at));
-      if (cb) marks.push({ time: cb.t + IST, position: "inBar", color: "#6d7cf0", shape: "circle", text: TVOK ? "Confirmed" : "C",
+      if (cb) marks.push({ time: cb.t + IST, position: "inBar", color: PAL.k("accent"), shape: "circle", text: TVOK ? "Confirmed" : "C",
         tip: `${name}: the selected fact was confirmed on this candle` });
     }
     for (const e of f.events) {
@@ -341,8 +345,8 @@ function render() {
       const bar = barAt(at);
       if (!bar) continue;
       const up = f.side === "buy_side" || f.side === "bear";
-      marks.push({ time: bar.t + IST, position: up ? "aboveBar" : "belowBar", color: { taken: "#f5b301", sweep: "#22c55e",
-        run: "#ef4444", sweep_failed: "#8ea0b8", sweep_unresolved: TH.c("#c9d6e8"), touch: "#a3e635", invalid: "#f43f5e", mitigated: "#94a3b8" }[e.kind] || "#6d7cf0",
+      marks.push({ time: bar.t + IST, position: up ? "aboveBar" : "belowBar", color: { taken: PAL.k("hold"), sweep: PAL.k("up"),
+        run: PAL.k("dn"), sweep_failed: PAL.k("ink-3"), sweep_unresolved: PAL.k("ink"), touch: PAL.k("up"), invalid: PAL.k("dn"), mitigated: PAL.k("ink-2") }[e.kind] || PAL.k("accent"),
         shape: up ? "arrowDown" : "arrowUp",
         text: TVOK ? TV.EVENT_WORD[e.kind] || e.kind : { taken: "T", sweep: "S", run: "R", sweep_failed: "F", sweep_unresolved: "U", pooled: "P", expired: "X", gap: "G",
                 touch: "Z", ce: "CE", fill: "FL", invalid: "I", mitigated: "M" }[e.kind] || e.kind,
@@ -350,9 +354,9 @@ function render() {
     }
   }
   if (S.pick && (S.pickTf || S.tf) === S.tf && (S.drawn || []).some((d) => d.t === S.pick.t)) {
-    marks.push({ time: S.pick.t + IST, position: "aboveBar", color: "#a78bfa", shape: "arrowDown", text: "selected" });
+    marks.push({ time: S.pick.t + IST, position: "aboveBar", color: PAL.k("chart-violet"), shape: "arrowDown", text: "selected" });
   }
-  if (locBar) marks.push({ time: locBar.t + IST, position: "aboveBar", color: "#60a5fa", shape: "square",
+  if (locBar) marks.push({ time: locBar.t + IST, position: "aboveBar", color: PAL.k("accent"), shape: "square",
     text: { source: "SOURCE", containing: "CONTAINS 1M SOURCE", event: "EVENT", inferred: "INFERRED" }[loc.kind] });
   if (!trading) marks.push(...execMarkers(barAt));
   marks.push(...ezMarkers(barAt, trading));
@@ -366,7 +370,7 @@ function render() {
   marks.sort((a, b) => a.time - b.time);
   const cmarks = candOn && !storyOn ? Candidates.markers(S.cands.candidates, S.asOf, S.cf).map((m) => {
     const b = barAt(m.t);
-    return b ? { time: b.t + IST, position: m.position, color: m.id === S.candSel ? TH.c("#ffffff") : m.color, shape: m.shape,
+    return b ? { time: b.t + IST, position: m.position, color: m.id === S.candSel ? PAL.k("ink") : m.color, shape: m.shape,
       text: m.text, id: "cand:" + m.id } : null;
   }).filter(Boolean) : [];
   // Markers on one candle and side merge into one chip (tradeview.js); each keeps a plain-language tip for the hover.
@@ -1247,11 +1251,11 @@ function execMarkers(barAt) {
     if (e.label === ExecSel.INTERNAL) {  // struct-0.2: a square "i" only when ATR-qualified; minor ones: no marker
       const text = ExecSel.markerText(e, ok);
       if (text && e.direction) out.push({ time: b.t + IST, position: up ? "belowBar" : "aboveBar", shape: ExecSel.INTERNAL_MARK.shape,
-        color: ok ? ExecSel.INTERNAL_MARK.color : "#64748b", text });
+        color: ok ? ExecSel.INTERNAL_MARK.color : PAL.k("ink-3"), text });
       continue;
     }
     out.push({ time: b.t + IST, position: up !== failed ? "belowBar" : "aboveBar", shape: failed ? "circle" : up ? "arrowUp" : "arrowDown",
-      color: !ok ? "#64748b" : failed ? "#94a3b8" : e.label === "MSS" ? "#e879f9" : e.label === "CHoCH" ? "#fbbf24" : up ? "#34d399" : "#fb7185",
+      color: !ok ? PAL.k("ink-3") : failed ? PAL.k("ink-2") : e.label === "MSS" ? PAL.k("chart-pink") : e.label === "CHoCH" ? PAL.k("hold") : up ? PAL.k("up") : PAL.k("dn"),
       text: ExecSel.markerText(e, ok) });
   }
   return out;
@@ -1769,7 +1773,7 @@ function drawDrawings() {
       const w = ctx.measureText(t.s).width, x = t.align === "center" ? t.x - w / 2 : t.align === "right" ? t.x - w : t.x;
       ctx.fillStyle = t.bg; ctx.fillRect(x - 3, t.y - 8, w + 6, 16); ctx.fillStyle = t.color; ctx.fillText(t.s, x, t.y);
     }
-    if (sel) for (const h of g.handles) { ctx.fillStyle = TH.c("#0b1220"); ctx.strokeStyle = TH.c("#e6edf7"); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(h.x, h.y, 4.5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke(); }
+    if (sel) for (const h of g.handles) { ctx.fillStyle = PAL.k("s1"); ctx.strokeStyle = PAL.k("ink"); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(h.x, h.y, 4.5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke(); }
   }
   ctx.restore();
   placeSelBar(M);
@@ -2074,13 +2078,13 @@ function ezLines() {
   if (!p || p.status !== "ready") return;
   const t = ezClock(), z = Object.values(p.zones).flat().find((r) => r.key === S.ezSel);
   if (!z || !EZ.visible(z, t) || !(S.exec.zones || []).includes(z.kind.toUpperCase())) return;
-  const color = z.side === "bull" ? "#38bdf8" : "#f472b6", style = z.kind === "fvg" ? 2 : 0;
+  const color = z.side === "bull" ? PAL.k("chart-sky") : PAL.k("chart-pink"), style = z.kind === "fvg" ? 2 : 0;
   const line = (price, c, title, st = 0, w = 1) => S.lines.push(candles.createPriceLine({ price: +price, color: c, lineWidth: w,
     lineStyle: st, axisLabelVisible: true, title }));
   line(z.top, color, `EZ ${z.tf} ${EZ.tag(z)}`, style);
   line(z.bottom, color, "", style);
   const ents = EZ.entries(z, t), x = ents[ents.length - 1];
-  if (x) { line(x[3], "#fde047", `EZ entry ${x[2]}`, 0, 2); line(x[4], "#f43f5e", `EZ stop (${p.stop_buffer} beyond)`, 2, 2); }
+  if (x) { line(x[3], PAL.k("chart-yellow"), `EZ entry ${x[2]}`, 0, 2); line(x[4], PAL.k("dn"), `EZ stop (${p.stop_buffer} beyond)`, 2, 2); }
 }
 
 // On the entry / exit timeframe's chart, Analysis view only: per zone created by a structure move, its ez-0.2 valid
@@ -2095,14 +2099,14 @@ function ezMarkers(barAt, trading = false) {
     const b = barAt(it.at_ms / 1000);
     if (!b) continue;
     if (it.type === "zone") {
-      if (sel) out.push({ time: b.t + IST, position: "inBar", color: "#fde047", shape: "circle", text: "Valid from here",
+      if (sel) out.push({ time: b.t + IST, position: "inBar", color: PAL.k("chart-yellow"), shape: "circle", text: "Valid from here",
         tip: `${EZ.tag(it.z)} ${it.z.tf}: the zone became valid (confirmed) on this candle` });
       continue;
     }
     const q = it.entry[7], valid = !!q && q[0] === "VALID", n = it.entry[6];
     if (!sel && !valid && n !== 1) continue;
     const all = EZ.entries(it.z, ezClock()).length;
-    out.push({ time: b.t + IST, position: up ? "belowBar" : "aboveBar", color: valid ? "#fde047" : "#94a3b8", shape: "square",
+    out.push({ time: b.t + IST, position: up ? "belowBar" : "aboveBar", color: valid ? PAL.k("chart-yellow") : PAL.k("ink-2"), shape: "square",
       text: valid ? "✓ Rejection" : `R${n}`,
       tip: `${it.z.tf} ${EZ.tag(it.z)} ${n2(it.z.bottom)}–${n2(it.z.top)}: ${valid ? "valid rejection (ez-0.2)" : `close-outside ${n} of ${all} (ez-0.1, not a valid rejection)`}` +
         ` — ${EZ.qualityReason(q)}` });
@@ -2187,7 +2191,7 @@ function renderTrade() {
   $("tvlegend").innerHTML = `<div class="mtfgroup">On this chart</div><div class="tvlegend">` +
     `<div><i class="sw" style="background:rgba(${TV.RGB.bull},.5)"></i> bullish zone <i class="sw" style="background:rgba(${TV.RGB.bear},.5)"></i> bearish zone ` +
     `<small>(dashed = FVG, solid = OB; ▾ = became valid; dotted outline = the candle that made it)</small></div>` +
-    `<div><i class="sw" style="background:#fb923c"></i> buy-side <i class="sw" style="background:#2dd4bf"></i> sell-side <i class="sw" style="background:#c084fc"></i> previous day ` +
+    `<div><i class="sw" style="background:var(--chart-orange)"></i> buy-side <i class="sw" style="background:var(--chart-teal)"></i> sell-side <i class="sw" style="background:var(--chart-purple)"></i> previous day ` +
     `<small>liquidity · ${lines} line${lines === 1 ? "" : "s"}</small></div>` +
     `<div><small>${S.view === "trading" ? `${marks} marker${marks === 1 ? "" : "s"} · objects beyond 3 × ATR(15M) of price hidden` : `${marks} marker${marks === 1 ? "" : "s"} (same candle merged)`}. Hover anything on the chart for what it is.</small></div></div>`;
 }
@@ -2350,17 +2354,17 @@ function jnLines() {
   for (const t of jnTrades()) {
     const pos = JN.position(t, now);
     if (!pos.open || pos.avg == null) continue;
-    line(pos.avg, "#3b82f6", "", 0, 2);
+    line(pos.avg, PAL.k("accent"), "", 0, 2);
     S.lineTips.push({ price: pos.avg, tip: `Your open ${t.direction} #${t.id}: ${pos.open} @ ${n(pos.avg)} (average entry) · ${esc(t.strategy)}` });
-    if (t.target != null) { line(t.target, "#22c55e", "TP", 2); S.lineTips.push({ price: +t.target, tip: `Take profit ${n(t.target)} (journal #${t.id})` }); }
-    if (t.stop != null) { line(t.stop, "#ef4444", "SL", 2); S.lineTips.push({ price: +t.stop, tip: `Stop loss ${n(t.stop)} (journal #${t.id}; the time it was set is not recorded)` }); }
+    if (t.target != null) { line(t.target, PAL.k("up"), "TP", 2); S.lineTips.push({ price: +t.target, tip: `Take profit ${n(t.target)} (journal #${t.id})` }); }
+    if (t.stop != null) { line(t.stop, PAL.k("dn"), "SL", 2); S.lineTips.push({ price: +t.stop, tip: `Stop loss ${n(t.stop)} (journal #${t.id}; the time it was set is not recorded)` }); }
   }
   const t = S.jn.sel;
   if (!t || t.opened_ms > now || JN.position(t, now).open) return;
   const e = t.legs.find((l) => l.kind === "entry");
-  if (e) { line(e.price, "#22d3ee", `Your entry ${n(e.price)}`, 2); S.lineTips.push({ price: +e.price, tip: `Your entry fill ${n(e.price)} (journal #${t.id})` }); }
-  if (t.stop != null) { line(t.stop, "#f43f5e", "Your stop", 2); S.lineTips.push({ price: +t.stop, tip: `Your stop ${n(t.stop)} — the time it was set is not recorded` }); }
-  if (t.target != null) { line(t.target, "#22c55e", "Your target", 2); S.lineTips.push({ price: +t.target, tip: `Your target ${n(t.target)}` }); }
+  if (e) { line(e.price, PAL.k("chart-sky"), `Your entry ${n(e.price)}`, 2); S.lineTips.push({ price: +e.price, tip: `Your entry fill ${n(e.price)} (journal #${t.id})` }); }
+  if (t.stop != null) { line(t.stop, PAL.k("dn"), "Your stop", 2); S.lineTips.push({ price: +t.stop, tip: `Your stop ${n(t.stop)} — the time it was set is not recorded` }); }
+  if (t.target != null) { line(t.target, PAL.k("up"), "Your target", 2); S.lineTips.push({ price: +t.target, tip: `Your target ${n(t.target)}` }); }
 }
 
 function drawJnBoxes(ctx, X, right, paneW) {
@@ -2378,11 +2382,11 @@ function drawJnBoxes(ctx, X, right, paneW) {
       top.save();
       top.font = "600 12px Inter, Segoe UI, sans-serif"; top.textBaseline = "middle";
       const x0 = Math.max(8, Math.round(paneW * 0.08)), h = 22, wq = top.measureText(qty).width + 16, wm = top.measureText(money).width + 16;
-      top.fillStyle = "#2563eb"; top.fillRect(x0, y - h / 2, wq, h);
-      top.fillStyle = "#f8fafc"; top.fillRect(x0 + wq, y - h / 2, wm, h);
-      top.strokeStyle = "#2563eb"; top.lineWidth = 1; top.strokeRect(x0 + 0.5, y - h / 2 + 0.5, wq + wm, h);
+      top.fillStyle = PAL.k("accent"); top.fillRect(x0, y - h / 2, wq, h);
+      top.fillStyle = PAL.k("ink"); top.fillRect(x0 + wq, y - h / 2, wm, h);
+      top.strokeStyle = PAL.k("accent"); top.lineWidth = 1; top.strokeRect(x0 + 0.5, y - h / 2 + 0.5, wq + wm, h);
       top.fillStyle = "#ffffff"; top.fillText(qty, x0 + 8, y + 0.5);
-      top.fillStyle = pnl == null ? "#475569" : pnl >= 0 ? "#16a34a" : "#dc2626"; top.fillText(money, x0 + wq + 8, y + 0.5);
+      top.fillStyle = pnl == null ? PAL.k("ink-3") : pnl >= 0 ? PAL.k("up") : PAL.k("dn"); top.fillText(money, x0 + wq + 8, y + 0.5);
       top.restore();
       S.hoverBoxes.push({ x: x0, y: y - h / 2, w: wq + wm, h, tip: `Your open ${t.direction} #${t.id}: ${pos.open} @ ${n(pos.avg)} · open P&L ${money}` +
         `${px == null ? "" : ` at ${n(px)}`} · realized ${JN.money(pos.realized)} ${t.currency}${t.legs.some((l) => l.fees_pending) ? " · fees pending" : ""}` });
@@ -2397,10 +2401,10 @@ function drawJnBoxes(ctx, X, right, paneW) {
       ctx.fillStyle = `rgba(${rgb},${sel ? 0.16 : 0.08})`; ctx.fillRect(a, Math.min(ye, yy), w, Math.abs(yy - ye)); };
     if (t.target != null) band(t.target, "34,197,94");
     if (t.stop != null) band(t.stop, "244,63,94");
-    ctx.strokeStyle = `rgba(34,211,238,${sel ? 1 : 0.7})`; ctx.lineWidth = sel ? 2 : 1;
+    ctx.strokeStyle = PAL.a("chart-sky", sel ? 1 : 0.7); ctx.lineWidth = sel ? 2 : 1;
     ctx.beginPath(); ctx.moveTo(a, ye + 0.5); ctx.lineTo(a + w, ye + 0.5); ctx.stroke();
     const label = `#${t.id} ${t.direction.toUpperCase()} ${+t.planned_quantity || ""} · ${JN.money(pos.realized)} ${t.currency}${t.legs.some((l) => l.fees_pending) ? " before fees" : ""}`;
-    ctx.fillStyle = "rgba(34,211,238,1)"; ctx.fillText(label, a + 3, ye + 3);
+    ctx.fillStyle = PAL.a("chart-sky", 1); ctx.fillText(label, a + 3, ye + 3);
     S.hoverBoxes.push({ x: a, y: ye - 6, w, h: 12, tip: `Journal trade #${t.id} (${t.strategy}): ${t.direction} from ${n(e.price)} · ${label}` });
   }
 }
@@ -2707,15 +2711,15 @@ function acctLines() {
     // level (a synced trade often has none: then these were missing from the chart — owner 13-11-2026)
     const jt = JNOK && ((S.jn && S.jn.trades) || []).find((t) => t.imported_from === "coindcx_futures" && JN.position(t, S.asOf * 1000).open);
     const same = (a, b) => a != null && b != null && (+a).toFixed(DP) === (+b).toFixed(DP);
-    if (p.take_profit && !same(jt && jt.target, p.take_profit)) { line(p.take_profit, "#22c55e", "TP", 2); S.lineTips.push({ price: +p.take_profit, tip: `CoinDCX take profit ${n(p.take_profit)} (whole position)` }); }
-    if (p.stop_loss && !same(jt && jt.stop, p.stop_loss)) { line(p.stop_loss, "#ef4444", "SL", 2); S.lineTips.push({ price: +p.stop_loss, tip: `CoinDCX stop loss ${n(p.stop_loss)} (whole position)` }); }
-    if (p.liquidation) { line(p.liquidation, "#f97316", "Liq", 1); S.lineTips.push({ price: +p.liquidation, tip: `CoinDCX liquidation price ${n(p.liquidation)}` }); }
+    if (p.take_profit && !same(jt && jt.target, p.take_profit)) { line(p.take_profit, PAL.k("up"), "TP", 2); S.lineTips.push({ price: +p.take_profit, tip: `CoinDCX take profit ${n(p.take_profit)} (whole position)` }); }
+    if (p.stop_loss && !same(jt && jt.stop, p.stop_loss)) { line(p.stop_loss, PAL.k("dn"), "SL", 2); S.lineTips.push({ price: +p.stop_loss, tip: `CoinDCX stop loss ${n(p.stop_loss)} (whole position)` }); }
+    if (p.liquidation) { line(p.liquidation, PAL.k("chart-orange"), "Liq", 1); S.lineTips.push({ price: +p.liquidation, tip: `CoinDCX liquidation price ${n(p.liquidation)}` }); }
   } else if (p) {
-    line(p.entry, "#3b82f6", "", 0, 2);
+    line(p.entry, PAL.k("accent"), "", 0, 2);
     S.lineTips.push({ price: +p.entry, tip: `CoinDCX: your open ${p.side} ${p.qty} @ ${n(p.entry)} (average entry) · ${p.leverage}× · ${p.margin}-margined` });
-    if (p.take_profit) { line(p.take_profit, "#22c55e", "TP", 2); S.lineTips.push({ price: +p.take_profit, tip: `CoinDCX take profit ${n(p.take_profit)} (whole position)` }); }
-    if (p.stop_loss) { line(p.stop_loss, "#ef4444", "SL", 2); S.lineTips.push({ price: +p.stop_loss, tip: `CoinDCX stop loss ${n(p.stop_loss)} (whole position)` }); }
-    if (p.liquidation) { line(p.liquidation, "#f97316", "Liq", 1); S.lineTips.push({ price: +p.liquidation, tip: `CoinDCX liquidation price ${n(p.liquidation)}` }); }
+    if (p.take_profit) { line(p.take_profit, PAL.k("up"), "TP", 2); S.lineTips.push({ price: +p.take_profit, tip: `CoinDCX take profit ${n(p.take_profit)} (whole position)` }); }
+    if (p.stop_loss) { line(p.stop_loss, PAL.k("dn"), "SL", 2); S.lineTips.push({ price: +p.stop_loss, tip: `CoinDCX stop loss ${n(p.stop_loss)} (whole position)` }); }
+    if (p.liquidation) { line(p.liquidation, PAL.k("chart-orange"), "Liq", 1); S.lineTips.push({ price: +p.liquidation, tip: `CoinDCX liquidation price ${n(p.liquidation)}` }); }
   }
   const tpsl = new Set([p && p.take_profit, p && p.stop_loss].filter(Boolean).map((v) => (+v).toFixed(DP)));
   // lots (38): each lot's entry, and its name on its own SL / TP orders; typed levels dotted
@@ -2723,16 +2727,16 @@ function acctLines() {
   const lots = pr && (pr.lots || []).length && (pr.lots.length > 1 || pr.lots.some((l) => l.split)) ? pr.lots : [];
   const lotOf = new Map();
   for (const l of lots) {
-    line(l.entry, "#60a5fa", `Lot ${l.name} ${l.qty}`, 1, 1);
+    line(l.entry, PAL.k("accent"), `Lot ${l.name} ${l.qty}`, 1, 1);
     S.lineTips.push({ price: +l.entry, tip: `Lot ${l.name}: ${l.side} ${l.qty} @ ${n(l.entry)} · open ${usd(l.pnl_usdt)}` });
     for (const o of [l.sl, l.tp, ...(l.extra || [])]) if (o && o.id) lotOf.set(o.id, l.name);
-    if (l.sl_source === "manual") { line(l.stop_loss, "#ef4444", `Lot ${l.name} SL (typed)`, 1); S.lineTips.push({ price: +l.stop_loss, tip: `Lot ${l.name} stop typed in Sentinel: there is NO stop order on CoinDCX` }); }
-    if (l.tp_source === "manual") { line(l.take_profit, "#22c55e", `Lot ${l.name} TP (typed)`, 1); S.lineTips.push({ price: +l.take_profit, tip: `Lot ${l.name} target typed in Sentinel: no order on CoinDCX` }); }
+    if (l.sl_source === "manual") { line(l.stop_loss, PAL.k("dn"), `Lot ${l.name} SL (typed)`, 1); S.lineTips.push({ price: +l.stop_loss, tip: `Lot ${l.name} stop typed in Sentinel: there is NO stop order on CoinDCX` }); }
+    if (l.tp_source === "manual") { line(l.take_profit, PAL.k("up"), `Lot ${l.name} TP (typed)`, 1); S.lineTips.push({ price: +l.take_profit, tip: `Lot ${l.name} target typed in Sentinel: no order on CoinDCX` }); }
   }
   for (const o of S.acct.orders) {  // a position's own TP / SL are already drawn above
     if (!o.level || (o.whole_position && tpsl.has((+o.level).toFixed(DP)))) continue;
     const ln = lotOf.get(o.id);
-    line(o.level, "#a78bfa", `${ln ? `Lot ${ln} ` : ""}${o.name} ${o.side.toUpperCase()}${o.qty ? " " + o.qty : ""}`, 2);
+    line(o.level, PAL.k("chart-violet"), `${ln ? `Lot ${ln} ` : ""}${o.name} ${o.side.toUpperCase()}${o.qty ? " " + o.qty : ""}`, 2);
     S.lineTips.push({ price: +o.level, tip: `CoinDCX open order: ${o.name} ${o.side} ${o.whole_position ? "whole position" : o.qty} at ${n(o.level)} (${o.status})` });
   }
 }
@@ -2746,7 +2750,7 @@ function acctMarkers(barAt) {
     const b = barAt(f.at_ms / 1000 + 1);
     if (!b) continue;
     const buy = f.side === "buy";
-    out.push({ time: b.t + IST, position: buy ? "belowBar" : "aboveBar", color: buy ? "#3b82f6" : "#f97316",
+    out.push({ time: b.t + IST, position: buy ? "belowBar" : "aboveBar", color: buy ? PAL.k("accent") : PAL.k("chart-orange"),
       shape: buy ? "arrowUp" : "arrowDown", text: `${buy ? "B" : "S"} ${f.qty}`,
       tip: `CoinDCX fill: ${f.side.toUpperCase()} ${f.qty} @ ${n(f.price)} · fee ${f.fee} · ${fmt(f.at_ms / 1000).slice(5, 19)} IST` +
         `${f.pieces > 1 ? ` (${f.pieces} pieces of one order)` : ""}${f.maker ? " · maker" : ""}` });
@@ -2765,11 +2769,11 @@ function drawAccountChip(fg) {
   fg.save();
   fg.font = "600 12px Inter, Segoe UI, sans-serif"; fg.textBaseline = "middle";
   const x0 = Math.max(8, Math.round(paneW * 0.08)), h = 22, wq = fg.measureText(qty).width + 16, wm = fg.measureText(money).width + 16;
-  fg.fillStyle = "#2563eb"; fg.fillRect(x0, y - h / 2, wq, h);
-  fg.fillStyle = "#f8fafc"; fg.fillRect(x0 + wq, y - h / 2, wm, h);
-  fg.strokeStyle = "#2563eb"; fg.lineWidth = 1; fg.strokeRect(x0 + 0.5, y - h / 2 + 0.5, wq + wm, h);
+  fg.fillStyle = PAL.k("accent"); fg.fillRect(x0, y - h / 2, wq, h);
+  fg.fillStyle = PAL.k("ink"); fg.fillRect(x0 + wq, y - h / 2, wm, h);
+  fg.strokeStyle = PAL.k("accent"); fg.lineWidth = 1; fg.strokeRect(x0 + 0.5, y - h / 2 + 0.5, wq + wm, h);
   fg.fillStyle = "#ffffff"; fg.fillText(qty, x0 + 8, y + 0.5);
-  fg.fillStyle = pnl == null ? "#475569" : pnl >= 0 ? "#16a34a" : "#dc2626"; fg.fillText(money, x0 + wq + 8, y + 0.5);
+  fg.fillStyle = pnl == null ? PAL.k("ink-3") : pnl >= 0 ? PAL.k("up") : PAL.k("dn"); fg.fillText(money, x0 + wq + 8, y + 0.5);
   fg.restore();
   S.hoverBoxes.push({ x: x0, y: y - h / 2, w: wq + wm, h, tip: `CoinDCX: your open ${p.side} ${p.qty} @ ${(+p.entry).toFixed(DP)}` +
     ` · open P&L ${money}${px == null ? "" : ` at ${(+px).toFixed(DP)}`} (quantity × move, before fees and funding)` });
@@ -3035,7 +3039,7 @@ function alertBarAt(at) {
 
 function alertMarks() {
   const m = S.al.mark, b = m && !m.pending ? alertBarAt(m.at) : null;
-  const out = b ? [{ time: b.t + IST, position: "aboveBar", color: "#facc15", shape: "arrowDown", text: "🔔", tip: m.text }] : [];
+  const out = b ? [{ time: b.t + IST, position: "aboveBar", color: PAL.k("chart-yellow"), shape: "arrowDown", text: "🔔", tip: m.text }] : [];
   return m && !m.pending && m.story ? out.concat(storyMarks(m.story)) : out;
 }
 
@@ -3047,13 +3051,13 @@ function storyMarks(st) {
     const b = ms != null ? alertBarAt(ms / 1000 + 1) : null;
     if (b) out.push({ time: b.t + IST, position, color, shape, text, tip });
   };
-  for (const g of st.gaps || []) add(g.ms, side, g.under ? "#94a3b8" : "#f59e0b", "circle", `${g.under ? "g" : "G"} ${g.size}`,
+  for (const g of st.gaps || []) add(g.ms, side, g.under ? PAL.k("ink-2") : PAL.k("hold"), "circle", `${g.under ? "g" : "G"} ${g.size}`,
     `gap candle ${g.size} ${sh ? "above" : "below"} EMA5 · ${g.under ? `under the ${st.min_gap} filter (the real rule does not count it)` : `passes the ${st.min_gap} filter`}`);
-  if (st.ret_ms) add(st.ret_ms, far, "#a78bfa", "circle", `R ${st.share}%`, `return candle: ${st.share}% of its body ${sh ? "below" : "above"} EMA5 · ready if the next close is ${sh ? "≤" : "≥"} ${st.need}`);
-  if (st.conf_ms) add(st.conf_ms, far, "#38bdf8", "circle", "C", `confirm candle closed ${st.conf_close}: a setup only with a smaller filter`);
+  if (st.ret_ms) add(st.ret_ms, far, PAL.k("chart-violet"), "circle", `R ${st.share}%`, `return candle: ${st.share}% of its body ${sh ? "below" : "above"} EMA5 · ready if the next close is ${sh ? "≤" : "≥"} ${st.need}`);
+  if (st.conf_ms) add(st.conf_ms, far, PAL.k("chart-sky"), "circle", "C", `confirm candle closed ${st.conf_close}: a setup only with a smaller filter`);
   for (const k of st.marks || []) {  // a strategy's own steps (FVG after CHoCH: the swing broken, the swing low / high, the CHoCH close, the FVG)
     const pos = k.pos === "above" ? "aboveBar" : k.pos === "below" ? "belowBar" : far;
-    add(k.ms, pos, /^CHoCH/.test(k.text) ? "#e879f9" : "#c084fc", /^CHoCH/.test(k.text) ? (pos === "aboveBar" ? "arrowDown" : "arrowUp") : "circle", k.text, k.tip || k.text);
+    add(k.ms, pos, /^CHoCH/.test(k.text) ? PAL.k("chart-pink") : PAL.k("chart-purple"), /^CHoCH/.test(k.text) ? (pos === "aboveBar" ? "arrowDown" : "arrowUp") : "circle", k.text, k.tip || k.text);
   }
   return out;
 }
@@ -3066,18 +3070,18 @@ function drawStoryBoxes(ctx, X, right, paneW) {
     const a = X(g.from_ms / 1000), e = X(g.to_ms / 1000), y = candles.priceToCoordinate(+g.price);
     if (a === null || y === null) continue;
     const x2 = e === null ? right : e;
-    ctx.strokeStyle = "rgba(232,121,249,0.95)"; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]);
+    ctx.strokeStyle = PAL.a("chart-pink", 0.95); ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]);
     ctx.beginPath(); ctx.moveTo(a, y); ctx.lineTo(x2, y); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = "#f5d0fe"; ctx.fillText(g.name, a + 3, y - 12);
+    ctx.fillStyle = PAL.k("chart-pink"); ctx.fillText(g.name, a + 3, y - 12);
   }
   for (const b of st.boxes || []) {
     const a = X(b.from_ms / 1000), e = b.to_ms ? X(b.to_ms / 1000 + 180) : right;
     const yt = candles.priceToCoordinate(+b.high), yb = candles.priceToCoordinate(+b.low);
     if (a === null || yt === null || yb === null) continue;
     const x2 = e === null ? paneW : e, h = Math.max(Math.abs(yb - yt), 3), y = Math.min(yt, yb);
-    ctx.fillStyle = "rgba(192,132,252,0.22)"; ctx.fillRect(a, y, Math.max(x2 - a, 6), h);
-    ctx.strokeStyle = "rgba(192,132,252,0.9)"; ctx.lineWidth = 1; ctx.strokeRect(Math.round(a) + 0.5, Math.round(y) + 0.5, Math.max(x2 - a, 6), h);
-    ctx.fillStyle = TH.c("#e9d5ff"); ctx.fillText(b.name, a + 3, y - 11);
+    ctx.fillStyle = PAL.a("chart-purple", 0.22); ctx.fillRect(a, y, Math.max(x2 - a, 6), h);
+    ctx.strokeStyle = PAL.a("chart-purple", 0.9); ctx.lineWidth = 1; ctx.strokeRect(Math.round(a) + 0.5, Math.round(y) + 0.5, Math.max(x2 - a, 6), h);
+    ctx.fillStyle = PAL.k("chart-purple"); ctx.fillText(b.name, a + 3, y - 11);
   }
 }
 
@@ -3085,9 +3089,9 @@ function storyLines() {
   const st = S.al.mark && !S.al.mark.pending && S.al.mark.story;
   if (!st) return;
   const line = (p, color, title) => p != null && S.lines.push(candles.createPriceLine({ price: +p, color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title }));
-  if (st.need != null) line(st.need, "#a78bfa", `ready if ${st.side === "short" ? "≤" : "≥"}`);
-  if (st.cancel != null) line(st.cancel, "#f59e0b", "cancel");
-  for (const l of st.lines || []) line(l.price, "#c084fc", l.name);
+  if (st.need != null) line(st.need, PAL.k("chart-violet"), `ready if ${st.side === "short" ? "≤" : "≥"}`);
+  if (st.cancel != null) line(st.cancel, PAL.k("hold"), "cancel");
+  for (const l of st.lines || []) line(l.price, PAL.k("chart-purple"), l.name);
 }
 
 function alertMarkLines() {
@@ -3097,14 +3101,14 @@ function alertMarkLines() {
   m.levels.forEach((p, i) => {
     if (own.includes(+p)) return;
     const name = (m.names || [])[i] || "";
-    S.lines.push(candles.createPriceLine({ price: +p, color: TH.c(MARK_COLOR[name] || "#facc15"), lineWidth: 2, lineStyle: name === "Entry" ? 0 : 2,
+    S.lines.push(candles.createPriceLine({ price: +p, color: TH.c(MARK_COLOR[name] || PAL.k("chart-yellow")), lineWidth: 2, lineStyle: name === "Entry" ? 0 : 2,
       axisLabelVisible: true, title: name || "🔔 alert" }));
   });
 }
 
 // a line's colour by what it is (owner 18 Nov: Entry / SL / Target must be told apart at a glance)
-const MARK_COLOR = { Entry: "#e2e8f0", SL: "#ef4444", "SL now": "#ef4444", Target: "#22c55e", "1R": "#22c55e", Exit: "#38bdf8",
-  "Ready if close": "#a78bfa", "Confirm close": "#38bdf8", Line: "#f59e0b" };
+const MARK_COLOR = PAL.live({ Entry: "@ink", SL: "@dn", "SL now": "@dn", Target: "@up", "1R": "@up", Exit: "@chart-sky",
+  "Ready if close": "@chart-violet", "Confirm close": "@chart-sky", Line: "@hold" });
 
 // keep every level of the shown alert on screen (the target is often outside the candles' own range)
 function fitMark() {
@@ -3199,12 +3203,12 @@ function drawAlertMark(fg, H) {
   if (x === null || x < 0 || x > paneW) return;
   x = Math.round(x) + 0.5;
   fg.save();
-  fg.strokeStyle = "rgba(250,204,21,0.95)"; fg.lineWidth = 1.5; fg.setLineDash([5, 4]);
+  fg.strokeStyle = PAL.a("chart-yellow", 0.95); fg.lineWidth = 1.5; fg.setLineDash([5, 4]);
   fg.beginPath(); fg.moveTo(x, 0); fg.lineTo(x, paneH); fg.stroke(); fg.setLineDash([]);
   fg.font = "600 11px Inter, Segoe UI, sans-serif"; fg.textBaseline = "middle";
   const w = fg.measureText(label).width + 10, left = x + w + 4 > paneW ? x - w - 4 : x + 4, y = 40;
-  fg.fillStyle = "rgba(250,204,21,0.95)"; fg.fillRect(left, y - 9, w, 18);
-  fg.fillStyle = "#111827"; fg.textAlign = "left"; fg.fillText(label, left + 5, y);
+  fg.fillStyle = PAL.a("chart-yellow", 0.95); fg.fillRect(left, y - 9, w, 18);
+  fg.fillStyle = PAL.k("s1"); fg.textAlign = "left"; fg.fillText(label, left + 5, y);
   fg.restore();
 }
 
@@ -3436,12 +3440,12 @@ function watchMarks(rows, name, barAt) {
     const add = (ms, position, color, shape, text, tip) => {
       if (ms / 1000 > S.asOf) return;
       const b = barAt(ms / 1000 + 1);
-      if (b) out.push({ time: b.t + IST, position, color: failed ? "#64748b" : color, shape, text, tip: `${name} ${e5Side(x)} ${e5Day(x.ret_ms)}: ${tip}` });
+      if (b) out.push({ time: b.t + IST, position, color: failed ? PAL.k("ink-3") : color, shape, text, tip: `${name} ${e5Side(x)} ${e5Day(x.ret_ms)}: ${tip}` });
     };
     const side = sh ? "aboveBar" : "belowBar", far = sh ? "belowBar" : "aboveBar";
-    add(x.gap.ms, side, "#f59e0b", "circle", "G", `gap candle ${e5Hm(x.gap.ms)}: the candle does not touch the EMA → ${e5Side(x)} armed`);
-    add(x.ret.ms, far, "#a78bfa", "circle", `R ${x.share}%${failed ? "" : " forming"}`, `return candle closed ${n(x.ret.c)}, ${x.share}% of its body ${sh ? "below" : "above"} EMA ${n(x.ret.ema)} · ready if the next close is ${rel} ${n(x.need)}`);
-    if (failed) add(x.conf.ms, far, "#64748b", "square", "✕ no confirm", `next candle closed ${n(x.conf.c)}, needed ${rel} ${n(x.need)} → setup ended, no trade`);
+    add(x.gap.ms, side, PAL.k("hold"), "circle", "G", `gap candle ${e5Hm(x.gap.ms)}: the candle does not touch the EMA → ${e5Side(x)} armed`);
+    add(x.ret.ms, far, PAL.k("chart-violet"), "circle", `R ${x.share}%${failed ? "" : " forming"}`, `return candle closed ${n(x.ret.c)}, ${x.share}% of its body ${sh ? "below" : "above"} EMA ${n(x.ret.ema)} · ready if the next close is ${rel} ${n(x.need)}`);
+    if (failed) add(x.conf.ms, far, PAL.k("ink-3"), "square", "✕ no confirm", `next candle closed ${n(x.conf.c)}, needed ${rel} ${n(x.need)} → setup ended, no trade`);
   }
   return out;
 }
@@ -3452,9 +3456,9 @@ function drawWatchLevels(ctx, rows, name, X, right, paneW) {
     const a = X(x.ret.ms / 1000), y = candles.priceToCoordinate(+x.need);
     if (a === null || y === null || a > paneW) continue;
     const label = `${name} ${e5Side(x)} forming · ready if the next close is ${x.side === "short" ? "≤" : "≥"} ${(+x.need).toFixed(DP)}`;
-    ctx.strokeStyle = "rgba(167,139,250,0.9)"; ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
+    ctx.strokeStyle = PAL.a("chart-violet", 0.9); ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
     ctx.beginPath(); ctx.moveTo(a, y + 0.5); ctx.lineTo(right, y + 0.5); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = "#c4b5fd"; ctx.fillText(label, Math.max(2, Math.min(a, paneW - ctx.measureText(label).width - 4)), y - 12);
+    ctx.fillStyle = PAL.k("chart-violet"); ctx.fillText(label, Math.max(2, Math.min(a, paneW - ctx.measureText(label).width - 4)), y - 12);
   }
 }
 
@@ -3486,16 +3490,16 @@ function e5Marks(barAt) {
     const add = (ms, position, color, shape, text, tip) => {
       if (ms == null || ms / 1000 > S.asOf) return;
       const b = barAt(ms / 1000 + 1);
-      if (b) out.push({ time: b.t + IST, position, color: dim ? "#64748b" : color, shape, text, tip: `EMA5 ${e5Side(x)} ${e5Day(x.entry_ms)}: ${tip}` });
+      if (b) out.push({ time: b.t + IST, position, color: dim ? PAL.k("ink-3") : color, shape, text, tip: `EMA5 ${e5Side(x)} ${e5Day(x.entry_ms)}: ${tip}` });
     };
     const story = e5Story(x), tip = (label) => (story.find((s) => s[1] === label) || [])[2] || "";
     const side = sh ? "aboveBar" : "belowBar", far = sh ? "belowBar" : "aboveBar";
-    add(x.gap.ms, side, "#f59e0b", "circle", "G", tip("Gap"));
-    add(x.ret.ms, far, "#a78bfa", "circle", `R ${x.share}%`, tip("Return"));
-    add(x.conf.ms, far, "#38bdf8", "circle", "C", tip("Confirm"));
-    if (x.entry != null) add(x.entry_ms, side, sh ? "#f43f5e" : "#22c55e", sh ? "arrowDown" : "arrowUp",
+    add(x.gap.ms, side, PAL.k("hold"), "circle", "G", tip("Gap"));
+    add(x.ret.ms, far, PAL.k("chart-violet"), "circle", `R ${x.share}%`, tip("Return"));
+    add(x.conf.ms, far, PAL.k("chart-sky"), "circle", "C", tip("Confirm"));
+    if (x.entry != null) add(x.entry_ms, side, sh ? PAL.k("dn") : PAL.k("up"), sh ? "arrowDown" : "arrowUp",
       `${x.skipped ? "skip " : ""}${e5Side(x)} ${(+x.entry).toFixed(DP)}`, tip(e5Side(x)));
-    if (x.exit_ms && x.status !== "void") add(x.exit_ms, x.status === "win" ? far : side, x.status === "win" ? "#22c55e" : "#ef4444", "square",
+    if (x.exit_ms && x.status !== "void") add(x.exit_ms, x.status === "win" ? far : side, x.status === "win" ? PAL.k("up") : PAL.k("dn"), "square",
       `${e5Pts(x.net_pts)}`, tip(x.status === "win" ? "Target" : "Stop"));
   }
   return out;
@@ -3510,22 +3514,22 @@ function drawE5Boxes(ctx, X, right, paneW, paneH) {
     const a = X(pick.gap.ms / 1000), b = X(pick.entry_ms / 1000 + 180);
     if (a !== null && b !== null && b > 0 && a < paneW) {
       const w = Math.max(b - a, 6), sh = pick.side === "short";
-      ctx.fillStyle = "rgba(250,204,21,0.10)"; ctx.fillRect(a, 0, w, paneH);
-      ctx.strokeStyle = "rgba(250,204,21,0.85)"; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
+      ctx.fillStyle = PAL.a("chart-yellow", 0.10); ctx.fillRect(a, 0, w, paneH);
+      ctx.strokeStyle = PAL.a("chart-yellow", 0.85); ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
       ctx.strokeRect(Math.round(a) + 0.5, 1.5, Math.round(w), paneH - 3); ctx.setLineDash([]);
       const label = `${sh ? "▼" : "▲"} EMA5 ${e5Side(pick)} setup · gap ${e5Hm(pick.gap.ms)} → entry ${e5Hm(pick.entry_ms)}` +
         (pick.status === "win" || pick.status === "loss" ? ` · ${e5Pts(pick.net_pts)} pts` : "") + (pick.skipped ? " · skipped" : "");
       ctx.save(); ctx.font = "700 11px Inter, Segoe UI, sans-serif";
       const lw = ctx.measureText(label).width + 12, lx = Math.min(Math.max(a, 2), paneW - lw - 2);
-      ctx.fillStyle = "rgba(250,204,21,0.95)"; ctx.fillRect(lx, paneH - 26, lw, 20);
-      ctx.fillStyle = "#111827"; ctx.textBaseline = "middle"; ctx.fillText(label, lx + 6, paneH - 16); ctx.restore();
+      ctx.fillStyle = PAL.a("chart-yellow", 0.95); ctx.fillRect(lx, paneH - 26, lw, 20);
+      ctx.fillStyle = PAL.k("s1"); ctx.textBaseline = "middle"; ctx.fillText(label, lx + 6, paneH - 16); ctx.restore();
     }
   }
   for (const x of e5Shown().filter((r) => setupOnChart(r, S.e5p.sel))) {
     const sel = S.e5p.sel === x.entry_ms, gy = candles.priceToCoordinate(+x.gap_level);
     const ga = X(x.gap.ms / 1000), gb = X(x.ret.ms / 1000);
     if (gy !== null && ga !== null && gb !== null && x.gap.ms / 1000 <= S.asOf) {
-      ctx.strokeStyle = `rgba(245,158,11,${sel ? 0.9 : 0.45})`; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = PAL.a("hold", sel ? 0.9 : 0.45); ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
       ctx.beginPath(); ctx.moveTo(ga, gy + 0.5); ctx.lineTo(Math.max(gb, ga + 4), gy + 0.5); ctx.stroke(); ctx.setLineDash([]);
     }
     if (x.entry == null || x.status === "void" || x.entry_ms / 1000 > S.asOf) continue;
@@ -3535,16 +3539,16 @@ function drawE5Boxes(ctx, X, right, paneW, paneH) {
     if (a === null || b === null || ye === null || yt === null || ys === null || b < 0 || a > paneW) continue;
     const w = Math.max(b - a, 3);
     if (x.skipped) {
-      ctx.strokeStyle = `rgba(148,163,184,${sel ? 0.8 : 0.35})`; ctx.setLineDash([2, 3]);
+      ctx.strokeStyle = PAL.a("ink-2", sel ? 0.8 : 0.35); ctx.setLineDash([2, 3]);
       ctx.strokeRect(a + 0.5, Math.min(yt, ys) + 0.5, w, Math.abs(yt - ys)); ctx.setLineDash([]);
     } else {
-      ctx.fillStyle = `rgba(34,197,94,${sel ? 0.22 : 0.11})`; ctx.fillRect(a, Math.min(ye, yt), w, Math.abs(yt - ye));
-      ctx.fillStyle = `rgba(244,63,94,${sel ? 0.22 : 0.11})`; ctx.fillRect(a, Math.min(ye, ys), w, Math.abs(ys - ye));
-      ctx.strokeStyle = x.side === "short" ? "rgba(244,63,94,0.9)" : "rgba(34,197,94,0.9)"; ctx.lineWidth = sel ? 2 : 1;
+      ctx.fillStyle = PAL.a("up", sel ? 0.22 : 0.11); ctx.fillRect(a, Math.min(ye, yt), w, Math.abs(yt - ye));
+      ctx.fillStyle = PAL.a("dn", sel ? 0.22 : 0.11); ctx.fillRect(a, Math.min(ye, ys), w, Math.abs(ys - ye));
+      ctx.strokeStyle = x.side === "short" ? PAL.a("dn", 0.9) : PAL.a("up", 0.9); ctx.lineWidth = sel ? 2 : 1;
       ctx.beginPath(); ctx.moveTo(a, ye + 0.5); ctx.lineTo(a + w, ye + 0.5); ctx.stroke();
       const label = `${e5Side(x)} ${done ? `${e5Pts(x.net_pts)} pts` : "open"}`;
       if (w > ctx.measureText(label).width + 6) {
-        ctx.fillStyle = !done ? TH.c("#c9d6e8") : x.status === "win" ? "#4ade80" : "#f87171";
+        ctx.fillStyle = !done ? PAL.k("ink") : x.status === "win" ? PAL.k("up") : PAL.k("dn");
         ctx.fillText(label, a + 3, (x.side === "short" ? Math.min(ye, ys) : Math.min(ye, yt)) + 2);
       }
     }
@@ -3568,8 +3572,8 @@ function renderE5Past() {
     `<div class="mute">${side(sm.sells, "▼ sells")} · ${side(sm.buys, "▲ buys")}${sm.best ? ` · best ${e5Pts(sm.best)} · worst ${e5Pts(sm.worst)}` : ""}</div>` +
     `<div class="mute">since ${fmt(d.since_ms / 1000).slice(0, 10)} · ${d.setups.length} setup${d.setups.length === 1 ? "" : "s"}` +
     `${sm.skipped ? ` · ${sm.skipped} skipped (a trade was open)` : ""}${sm.open ? ` · ${sm.open} open` : ""}${sm.void ? ` · ${sm.void} void` : ""} · after fees, 0.40 lots, ${e5Exits(d.settings)}</div></div>`;
-  const legend = '<div class="e5legend"><i style="background:#f59e0b"></i>gap <i style="background:#a78bfa"></i>return <i style="background:#38bdf8"></i>confirm ' +
-    '<i style="background:#f43f5e"></i>sell <i style="background:#22c55e"></i>buy / target <i style="background:#ef4444"></i>stop · hover a marker for its candle</div>';
+  const legend = '<div class="e5legend"><i style="background:var(--hold)"></i>gap <i style="background:var(--chart-violet)"></i>return <i style="background:var(--chart-sky)"></i>confirm ' +
+    '<i style="background:var(--dn)"></i>sell <i style="background:var(--up)"></i>buy / target <i style="background:var(--dn)"></i>stop · hover a marker for its candle</div>';
   const rows = [...d.setups].reverse().map((x) => {
     const res = x.status === "win" || x.status === "loss" ? `<b class="${cls(x.net_pts)}">${e5Pts(x.net_pts)}</b>` : x.status === "void" ? '<small class="mute">void</small>' : x.entry == null ? "waiting" : "open";
     const open = p.open === x.entry_ms;
@@ -3736,18 +3740,18 @@ function ebMarks(barAt) {
     const add = (ms, position, color, shape, text, tip) => {
       if (ms == null || ms / 1000 > S.asOf) return;
       const b = barAt(ms / 1000 + 1);
-      if (b) out.push({ time: b.t + IST, position, color: dim ? "#64748b" : color, shape, text, tip: `EMA buy ${e5Day(x.entry_ms)}: ${tip}` });
+      if (b) out.push({ time: b.t + IST, position, color: dim ? PAL.k("ink-3") : color, shape, text, tip: `EMA buy ${e5Day(x.entry_ms)}: ${tip}` });
     };
     const story = ebStory(x), tip = (label) => (story.find((s) => s[1] === label) || [])[2] || "";
     if (sel || x.status !== "skip") {
-      add(x.gap.ms, "belowBar", "#f59e0b", "circle", "G", tip("Gap"));
-      add(x.ret.ms, "aboveBar", "#a78bfa", "circle", `R ${x.share}%`, tip("Return"));
-      add(x.conf.ms, "aboveBar", "#38bdf8", "circle", "C", tip("Confirm"));
+      add(x.gap.ms, "belowBar", PAL.k("hold"), "circle", "G", tip("Gap"));
+      add(x.ret.ms, "aboveBar", PAL.k("chart-violet"), "circle", `R ${x.share}%`, tip("Return"));
+      add(x.conf.ms, "aboveBar", PAL.k("chart-sky"), "circle", "C", tip("Confirm"));
     }
     if (x.entry == null) continue;
-    if (x.status === "skip") add(x.entry_ms, "belowBar", "#fb923c", "circle", `skip ${x.ratio}×ATR`, tip("Skip"));
-    else if (x.status !== "void") add(x.entry_ms, "belowBar", "#22c55e", "arrowUp", `${x.skipped ? "skip " : ""}EB BUY ${(+x.entry).toFixed(DP)}`, tip("BUY"));
-    if (x.exit_ms && (x.status === "win" || x.status === "loss")) add(x.exit_ms, x.status === "win" ? "aboveBar" : "belowBar", x.status === "win" ? "#c084fc" : "#ef4444", "square", `${e5Pts(x.net_pts)}`, tip("Exit"));
+    if (x.status === "skip") add(x.entry_ms, "belowBar", PAL.k("chart-orange"), "circle", `skip ${x.ratio}×ATR`, tip("Skip"));
+    else if (x.status !== "void") add(x.entry_ms, "belowBar", PAL.k("up"), "arrowUp", `${x.skipped ? "skip " : ""}EB BUY ${(+x.entry).toFixed(DP)}`, tip("BUY"));
+    if (x.exit_ms && (x.status === "win" || x.status === "loss")) add(x.exit_ms, x.status === "win" ? "aboveBar" : "belowBar", x.status === "win" ? PAL.k("chart-purple") : PAL.k("dn"), "square", `${e5Pts(x.net_pts)}`, tip("Exit"));
   }
   return out;
 }
@@ -3760,15 +3764,15 @@ function drawEbBoxes(ctx, X, right, paneW, paneH) {
     const a = X(pick.gap.ms / 1000), b = X(pick.entry_ms / 1000 + 900);
     if (a !== null && b !== null && b > 0 && a < paneW) {
       const w = Math.max(b - a, 6);
-      ctx.fillStyle = "rgba(250,204,21,0.10)"; ctx.fillRect(a, 0, w, paneH);
-      ctx.strokeStyle = "rgba(250,204,21,0.85)"; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
+      ctx.fillStyle = PAL.a("chart-yellow", 0.10); ctx.fillRect(a, 0, w, paneH);
+      ctx.strokeStyle = PAL.a("chart-yellow", 0.85); ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
       ctx.strokeRect(Math.round(a) + 0.5, 1.5, Math.round(w), paneH - 3); ctx.setLineDash([]);
       const label = `▲ EMA buy 15M setup · gap ${e5Hm(pick.gap.ms)} → entry ${e5Hm(pick.entry_ms)}` +
         (pick.status === "win" || pick.status === "loss" ? ` · ${e5Pts(pick.net_pts)} pts` : pick.status === "skip" ? ` · skipped (${pick.ratio} × ATR)` : "") + (pick.skipped ? " · not taken" : "");
       ctx.save(); ctx.font = "700 11px Inter, Segoe UI, sans-serif";
       const lw = ctx.measureText(label).width + 12, lx = Math.min(Math.max(a, 2), paneW - lw - 2);
-      ctx.fillStyle = "rgba(250,204,21,0.95)"; ctx.fillRect(lx, paneH - 26, lw, 20);
-      ctx.fillStyle = "#111827"; ctx.textBaseline = "middle"; ctx.fillText(label, lx + 6, paneH - 16); ctx.restore();
+      ctx.fillStyle = PAL.a("chart-yellow", 0.95); ctx.fillRect(lx, paneH - 26, lw, 20);
+      ctx.fillStyle = PAL.k("s1"); ctx.textBaseline = "middle"; ctx.fillText(label, lx + 6, paneH - 16); ctx.restore();
     }
   }
   for (const x of ebShown().filter((r) => setupOnChart(r, S.ebp.sel))) {
@@ -3779,12 +3783,12 @@ function drawEbBoxes(ctx, X, right, paneW, paneH) {
     if (a === null || ye === null || ys === null || a > paneW) continue;
     if (x.status === "skip") {
       const lim = +x.entry - +S.ebp.data.settings.atr_skip * +x.atr, yl = candles.priceToCoordinate(lim), w = sel ? 90 : 40;
-      if (yl !== null) { ctx.fillStyle = `rgba(251,146,60,${sel ? 0.16 : 0.07})`; ctx.fillRect(a, Math.min(yl, ys), w, Math.abs(ys - yl)); }
-      ctx.strokeStyle = "rgba(239,68,68,0.9)"; ctx.lineWidth = sel ? 2 : 1; ctx.beginPath(); ctx.moveTo(a, ys + 0.5); ctx.lineTo(a + w, ys + 0.5); ctx.stroke();
-      if (yl !== null) { ctx.strokeStyle = "rgba(251,146,60,0.95)"; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(a, yl + 0.5); ctx.lineTo(a + w, yl + 0.5); ctx.stroke(); ctx.setLineDash([]); }
+      if (yl !== null) { ctx.fillStyle = PAL.a("chart-orange", sel ? 0.16 : 0.07); ctx.fillRect(a, Math.min(yl, ys), w, Math.abs(ys - yl)); }
+      ctx.strokeStyle = PAL.a("dn", 0.9); ctx.lineWidth = sel ? 2 : 1; ctx.beginPath(); ctx.moveTo(a, ys + 0.5); ctx.lineTo(a + w, ys + 0.5); ctx.stroke();
+      if (yl !== null) { ctx.strokeStyle = PAL.a("chart-orange", 0.95); ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(a, yl + 0.5); ctx.lineTo(a + w, yl + 0.5); ctx.stroke(); ctx.setLineDash([]); }
       if (sel && yl !== null) {
-        ctx.fillStyle = "#fdba74"; ctx.fillText(`${S.ebp.data.settings.atr_skip} × ATR limit ${lim.toFixed(DP)}`, a + w + 4, yl - 4);
-        ctx.fillStyle = "#fca5a5"; ctx.fillText(`stop ${(+x.stop).toFixed(DP)} = ${x.ratio} × ATR → skip`, a + w + 4, ys - 4);
+        ctx.fillStyle = PAL.k("chart-orange"); ctx.fillText(`${S.ebp.data.settings.atr_skip} × ATR limit ${lim.toFixed(DP)}`, a + w + 4, yl - 4);
+        ctx.fillStyle = PAL.k("dn"); ctx.fillText(`stop ${(+x.stop).toFixed(DP)} = ${x.ratio} × ATR → skip`, a + w + 4, ys - 4);
       }
       S.hoverBoxes.push({ x: a, y: Math.min(ye, ys), w, h: Math.abs(ys - ye), tip: `EMA buy ${e5Day(x.entry_ms)} ${e5Hm(x.entry_ms)}: ${ebStory(x).slice(-1)[0][2]}` });
       continue;
@@ -3794,17 +3798,17 @@ function drawEbBoxes(ctx, X, right, paneW, paneH) {
     if (b === null || yt === null || b < 0) continue;
     const w = Math.max(b - a, 3);
     if (x.skipped) {
-      ctx.strokeStyle = `rgba(148,163,184,${sel ? 0.8 : 0.35})`; ctx.setLineDash([2, 3]);
+      ctx.strokeStyle = PAL.a("ink-2", sel ? 0.8 : 0.35); ctx.setLineDash([2, 3]);
       ctx.strokeRect(a + 0.5, Math.min(yt, ys) + 0.5, w, Math.abs(yt - ys)); ctx.setLineDash([]);
     } else {
       const ab = x.armed_ms && x.armed_ms / 1000 <= S.asOf ? X(x.armed_ms / 1000) : null, wb = ab !== null ? Math.max(ab - a, 3) : w;
-      ctx.fillStyle = `rgba(34,197,94,${sel ? 0.22 : 0.11})`; ctx.fillRect(a, Math.min(ye, yt), wb, Math.abs(yt - ye));
-      ctx.fillStyle = `rgba(244,63,94,${sel ? 0.22 : 0.11})`; ctx.fillRect(a, Math.min(ye, ys), wb, Math.abs(ys - ye));
-      ctx.strokeStyle = "rgba(34,197,94,0.9)"; ctx.lineWidth = sel ? 2 : 1;
+      ctx.fillStyle = PAL.a("up", sel ? 0.22 : 0.11); ctx.fillRect(a, Math.min(ye, yt), wb, Math.abs(yt - ye));
+      ctx.fillStyle = PAL.a("dn", sel ? 0.22 : 0.11); ctx.fillRect(a, Math.min(ye, ys), wb, Math.abs(ys - ye));
+      ctx.strokeStyle = PAL.a("up", 0.9); ctx.lineWidth = sel ? 2 : 1;
       ctx.beginPath(); ctx.moveTo(a, ye + 0.5); ctx.lineTo(a + w, ye + 0.5); ctx.stroke();
       const steps = (x.steps || []).filter(([ms]) => ms / 1000 <= S.asOf);
       if (steps.length) {
-        ctx.strokeStyle = sel ? TH.c("#e9d5ff") : "rgba(192,132,252,0.85)"; ctx.lineWidth = sel ? 2 : 1.2; ctx.beginPath();
+        ctx.strokeStyle = sel ? PAL.k("chart-purple") : PAL.a("chart-purple", 0.85); ctx.lineWidth = sel ? 2 : 1.2; ctx.beginPath();
         steps.forEach(([ms, v], i) => {
           const sx = X(ms / 1000), sy = candles.priceToCoordinate(+v);
           if (sx === null || sy === null) return;
@@ -3815,7 +3819,7 @@ function drawEbBoxes(ctx, X, right, paneW, paneH) {
         ctx.stroke();
       }
       const label = `EB ${done ? `${e5Pts(x.net_pts)} pts` : "open"}`;
-      if (w > ctx.measureText(label).width + 6) { ctx.fillStyle = !done ? TH.c("#c9d6e8") : x.status === "win" ? "#4ade80" : "#f87171"; ctx.fillText(label, a + 3, Math.min(ye, yt) + 2); }
+      if (w > ctx.measureText(label).width + 6) { ctx.fillStyle = !done ? PAL.k("ink") : x.status === "win" ? PAL.k("up") : PAL.k("dn"); ctx.fillText(label, a + 3, Math.min(ye, yt) + 2); }
     }
     S.hoverBoxes.push({ x: a, y: Math.min(yt, ys), w, h: Math.abs(yt - ys), tip: `EMA buy ${e5Day(x.entry_ms)} ${e5Hm(x.entry_ms)}: ${ebStory(x).slice(-1)[0][2]}` });
   }
@@ -3835,8 +3839,8 @@ function renderEbPast() {
     `<div class="mute">since ${fmt(d.since_ms / 1000).slice(0, 10)} · ${d.setups.length} setup${d.setups.length === 1 ? "" : "s"}` +
     `${sm.atr_skipped ? ` · ${sm.atr_skipped} skipped (stop over ${esc(d.settings.atr_skip)} × ATR)` : ""}${sm.skipped ? ` · ${sm.skipped} not taken (a trade was open)` : ""}${sm.open ? ` · ${sm.open} open` : ""}${sm.void ? ` · ${sm.void} void` : ""}` +
     ` · after fees, 0.40 lots, ${d.settings.trail ? "trail after 1R" : "1R target"}</div></div>`;
-  const legend = '<div class="e5legend"><i style="background:#f59e0b"></i>gap <i style="background:#a78bfa"></i>return <i style="background:#38bdf8"></i>confirm ' +
-    '<i style="background:#22c55e"></i>buy / 1R <i style="background:#c084fc"></i>trail stop <i style="background:#ef4444"></i>stop <i style="background:#fb923c"></i>ATR skip · hover a marker for its candle</div>';
+  const legend = '<div class="e5legend"><i style="background:var(--hold)"></i>gap <i style="background:var(--chart-violet)"></i>return <i style="background:var(--chart-sky)"></i>confirm ' +
+    '<i style="background:var(--up)"></i>buy / 1R <i style="background:var(--chart-purple)"></i>trail stop <i style="background:var(--dn)"></i>stop <i style="background:var(--chart-orange)"></i>ATR skip · hover a marker for its candle</div>';
   const rows = [...d.setups].reverse().map((x) => {
     const res = x.status === "win" || x.status === "loss" ? `<b class="${cls(x.net_pts)}">${e5Pts(x.net_pts)}</b>` : x.status === "void" ? '<small class="mute">void</small>'
       : x.status === "skip" ? `<small class="mute">ATR skip ${esc(x.ratio)}×</small>` : x.entry == null ? "waiting" : "open";
@@ -3924,7 +3928,7 @@ function saveChartImage() {
   const shot = chart.takeScreenshot(), out = document.createElement("canvas");
   out.width = shot.width; out.height = shot.height;
   const g = out.getContext("2d");
-  g.fillStyle = TH.c("#11151d"); g.fillRect(0, 0, out.width, out.height);
+  g.fillStyle = TH.c(PAL.k("s1")); g.fillRect(0, 0, out.width, out.height);
   for (const id of ["sessbg", "zonebg"]) { const c = $(id); if (c && c.width) g.drawImage(c, 0, 0, out.width, out.height * c.height / shot.height); }
   g.drawImage(shot, 0, 0);
   for (const id of ["sessfg", "drawfg"]) { const c = $(id); if (c && c.width) g.drawImage(c, 0, 0, out.width, out.height * c.height / shot.height); }
@@ -3985,7 +3989,7 @@ function zoneMarkers(barAt) {
   }
   for (const x of r.rej) {  // rej-0.1: on the bar containing the confirming 3M close
     const b = barAt(x[0] / 1000);
-    if (b) out.push({ time: b.t + IST, position: up ? "aboveBar" : "belowBar", color: "#fde047", shape: "square", text: "ZR" });
+    if (b) out.push({ time: b.t + IST, position: up ? "aboveBar" : "belowBar", color: PAL.k("chart-yellow"), shape: "square", text: "ZR" });
   }
   return out;
 }
@@ -4146,9 +4150,9 @@ function zoneSetupLines() {
   if (!a) return;
   const line = (price, color, title, style = 0) => price !== null && price !== undefined &&
     S.lines.push(candles.createPriceLine({ price: +price, color, lineWidth: 1, lineStyle: style, axisLabelVisible: true, title }));
-  line(a.entry_ref, "#fde047", `ZSU entry ref (${a.status.toLowerCase()})`);
-  line(a.stop, "#f43f5e", "ZSU stop", 2);
-  if (a.target) line(a.target.price, "#38bdf8", `ZSU target ${a.target.tf}`, 2);
+  line(a.entry_ref, PAL.k("chart-yellow"), `ZSU entry ref (${a.status.toLowerCase()})`);
+  line(a.stop, PAL.k("dn"), "ZSU stop", 2);
+  if (a.target) line(a.target.price, PAL.k("chart-sky"), `ZSU target ${a.target.tf}`, 2);
 }
 
 function initZones(meta) {
@@ -4262,7 +4266,7 @@ function drawSessions() {
         bg.beginPath(); bg.moveTo(Math.round(x) + 0.5, 0); bg.lineTo(Math.round(x) + 0.5, paneH); bg.stroke();
       }
     }
-    bg.setLineDash([]); bg.strokeStyle = TH.c("rgba(201,214,232,0.38)"); bg.fillStyle = TH.c("rgba(201,214,232,0.7)"); bg.font = "10px Inter, Segoe UI, sans-serif";
+    bg.setLineDash([]); bg.strokeStyle = PAL.a("ink", 0.38); bg.fillStyle = PAL.a("ink", 0.7); bg.font = "10px Inter, Segoe UI, sans-serif";
     for (let d = Sessions.analysisDay(from); ; d = Sessions.shiftDate(d, 1)) {
       const t = Sessions.analysisDayStart(d); if (t > clock) break;
       const x = X(t); if (x === null || x < 0 || x > paneW) continue;
@@ -4280,7 +4284,7 @@ function drawSessions() {
       fg.fillStyle = `rgba(${SESS_RGB[w.id]},0.28)`; fg.fillRect(a, y, b - a, LH - 1);
       const full = `${w.short} ${hm(w.start)}–${hm(w.end)}${w.complete ? "" : " · running"}`;
       const txt = [full, w.short].find((x) => fg.measureText(x).width + 6 <= b - a);
-      if (txt) { fg.fillStyle = TH.c("rgba(230,237,247,0.92)"); fg.fillText(txt, a + 3, y + LH / 2); }
+      if (txt) { fg.fillStyle = PAL.a("ink", 0.92); fg.fillText(txt, a + 3, y + LH / 2); }
     }
   }
   if (o.asia) {
@@ -4298,7 +4302,7 @@ function drawSessions() {
         fg.setLineDash([]);
         const label = `${name} ${(+px).toFixed(DP)}${r.state === "complete" ? "" : " · forming"}`, lw = fg.measureText(label).width;
         const lx = Math.min(Math.max(a + 4, 2), paneW - lw - 4);  // at the session start: clear of the fact labels on the right
-        fg.fillStyle = "rgba(17,26,44,0.75)"; fg.fillRect(lx - 2, below ? y + 2 : y - 13, lw + 4, 12);
+        fg.fillStyle = PAL.a("s1", 0.75); fg.fillRect(lx - 2, below ? y + 2 : y - 13, lw + 4, 12);
         fg.fillStyle = `rgba(${ASIA_RGB},1)`; fg.fillText(label, lx, below ? y + 12 : y - 3);
       }
     }
@@ -4704,9 +4708,9 @@ function drawSessionBreak(fg, H) {
   const x = Math.round((a + b) / 2) + 0.5;
   if (x < 0 || x > paneW) return;
   fg.save();
-  fg.strokeStyle = "rgba(245,158,11,0.9)"; fg.lineWidth = 1.5; fg.setLineDash([6, 4]);
+  fg.strokeStyle = PAL.a("hold", 0.9); fg.lineWidth = 1.5; fg.setLineDash([6, 4]);
   fg.beginPath(); fg.moveTo(x, 0); fg.lineTo(x, paneH); fg.stroke(); fg.setLineDash([]);
-  fg.font = "600 10px Inter, Segoe UI, sans-serif"; fg.fillStyle = "rgba(245,158,11,0.95)"; fg.textBaseline = "top";
+  fg.font = "600 10px Inter, Segoe UI, sans-serif"; fg.fillStyle = PAL.a("hold", 0.95); fg.textBaseline = "top";
   fg.textAlign = "right"; fg.fillText(`session closed ${fmt(ls.lastSessionClose).slice(5, 16)}`, x - 4, 22);
   fg.textAlign = "left"; fg.fillText("off-session →", x + 4, 22);
   fg.restore();
@@ -4826,7 +4830,7 @@ function tickPaint() {
   if (!last || last.t !== bar.t) { render(); return; }  // a new candle: a full draw keeps every overlay's indexes right
   const pt = formingPoint(bar);
   if (IN && S.style && S.style.type === "line") {
-    const clear = "rgba(0,0,0,0)";
+    const clear = "transparent";
     candles.update({ ...pt, color: clear, wickColor: clear, borderColor: clear });
     lineSeries.update({ time: pt.time, value: pt.close });
   } else candles.update(pt);

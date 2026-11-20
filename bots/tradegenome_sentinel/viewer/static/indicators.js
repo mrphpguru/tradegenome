@@ -8,7 +8,7 @@
 const Ind = {
   VERSION: "ind-0.1",
   KINDS: { ema: { label: "EMA", min: 2, max: 400 } },
-  PALETTE: ["#f59e0b", "#a78bfa", "#22d3ee", "#f472b6", "#84cc16", "#fb7185"],
+  PALETTE: PAL.live(["@hold", "@chart-violet", "@chart-sky", "@chart-pink", "@up", "@dn"]),
   DEFAULT: [{ kind: "ema", period: 5, on: true }],
 
   ema(closes, n) {
@@ -51,7 +51,7 @@ const Ind = {
     SOURCES: ["close", "open", "high", "low", "hl2", "hlc3", "ohlc4"],
     WIDTHS: [1, 2, 3, 4],
     MIN: 2, MAX: 1000,
-    DEFAULT: { tf: "15M", period: 200, src: "close", color: "#f97316", width: 2, on: true },
+    DEFAULT: { tf: "15M", period: 200, src: "close", color: PAL.k("chart-orange"), width: 2, on: true },
   },
 
   femaValid(c) {

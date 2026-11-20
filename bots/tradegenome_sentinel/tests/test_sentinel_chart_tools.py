@@ -123,13 +123,13 @@ def test_geometry_of_each_tool():
       const g = (tool) => Draw.geometry(Draw.create(tool, a, b, tool), M);
       process.stdout.write(JSON.stringify(Object.fromEntries(Draw.TOOLS.map((x) => [x.id, g(x.id)]))));""", {"bars": BARS})
     x1, x2 = 100 + 0.5 * 10, 100 + 1.5 * 10  # bars 1 and 2 at their opens: logical 0.5 and 1.5
-    assert got["trend"]["lines"][0] == {"x1": x1, "y1": 900, "x2": x2, "y2": 890, "color": "#60a5fa", "dash": None, "width": 1.5}
+    assert got["trend"]["lines"][0] == {"x1": x1, "y1": 900, "x2": x2, "y2": 890, "color": "#8b9cff", "dash": None, "width": 1.5}  # the accent token (F27)
     ray = got["ray"]["lines"][0]
     assert ray["x2"] == 600 and abs(ray["y2"] - (900 - (600 - x1))) < 1e-9  # slope -1 px/px extended to the right edge
     assert got["hline"]["lines"][0]["x1"] == 0 and got["hline"]["lines"][0]["x2"] == 600 and got["hline"]["texts"][0]["s"] == "100.00"
     assert got["hray"]["lines"][0]["x1"] == x1 and got["hray"]["lines"][0]["x2"] == 600
-    assert got["vline"]["lines"][0] == {"x1": x1, "y1": 0, "x2": x1, "y2": 400, "color": "#60a5fa", "dash": None, "width": 1.5}
-    assert got["rect"]["rects"][0] == {"x": x1, "y": 890, "w": 10, "h": 10, "fill": "rgba(96,165,250,0.12)", "stroke": "#60a5fa"}
+    assert got["vline"]["lines"][0] == {"x1": x1, "y1": 0, "x2": x1, "y2": 400, "color": "#8b9cff", "dash": None, "width": 1.5}  # the accent token (F27)
+    assert got["rect"]["rects"][0] == {"x": x1, "y": 890, "w": 10, "h": 10, "fill": "rgba(139,156,255,0.12)", "stroke": "#8b9cff"}  # the accent token (F27)
     assert got["prange"]["texts"][0]["s"] == "+10.00 (+10.00%)"
     assert got["drange"]["texts"][0]["s"] == "1 bar · 5m"
     fib = [t["s"] for t in got["fib"]["texts"]]
