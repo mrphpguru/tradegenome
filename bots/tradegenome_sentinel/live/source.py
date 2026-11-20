@@ -360,8 +360,17 @@ class LiveSource:
         """zone-0.1 of the recorded stream at the processing instant T (the feed clock): every row carries `known_at`
         from the LiveCache fetch times, so nothing is shown before it was knowable. A failure is surfaced, never fatal."""
         try:
+            # recomputed only when its input changed: a stored minute (new / revised / its arrival time) or the clock's
+            # minute. The rebuild loop runs back to back (~12 s on gold), so the same data came round ~5 times a minute
+            # at ~5 s each (doc 92 step 1). The result for the same input is the same, so it is reused.
+            key = (self._m1_key(), self.feed.clock().replace(second=0, microsecond=0), self.z01_start)
+            hit = getattr(self, "_z01_cache", None)
+            if hit is not None and hit[0] == key:
+                self.z01_error = None
+                return hit[1]
             stream, T = self._stream(self.z01_start)
             ov = z01.evaluate(stream, T, z01.live_source_label(self.z01_start), self.z01_start)
+            self._z01_cache = (key, ov)
             self.z01_error = None
             return ov
         except Exception as e:  # surfaced in the status and the zone panel, never fatal to the facts build
