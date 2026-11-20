@@ -4997,6 +4997,9 @@ function tabs() {
     (derived(n) ? ` title="Built in the viewer from ${sourceTf(sec)} candles · display only, not a fact timeframe · right-click to remove"` : "") +
     `>${n}</button>`).join("") +
     `<form id="tfadd" title="Any timeframe: minutes (e.g. 45M) or hours (e.g. 2H)"><input id="tfnew" placeholder="+ TF" maxlength="5" autocomplete="off"></form>`;
+  // the row swipes sideways on narrow screens: the chosen timeframe is always in view
+  const on = $("tabs").querySelector("button.on"), row = $("tabs");
+  if (on && row.scrollWidth > row.clientWidth) row.scrollLeft = Math.max(0, on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2);
   document.querySelectorAll("#tabs button").forEach((b) => {
     b.onclick = () => selectTf(b.dataset.tf);
     if (b.classList.contains("derived")) b.oncontextmenu = (e) => {
