@@ -1,5 +1,7 @@
 # 83 · TradeGenome app design
 
+> A chapter of the design system, `docs/DESIGN_SYSTEM.md` (DS-1, 20 Nov 2026), which ranks above this doc.
+
 Approved by the owner on 19 Nov 2026 (mockup version 3: `mockups/83_app_design_mockup.html`). The rule for every page
 of the one installable app; Sentinel and the journal follow it.
 

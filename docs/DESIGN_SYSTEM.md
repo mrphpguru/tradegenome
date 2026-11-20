@@ -1,0 +1,156 @@
+# DS-1 · TradeGenome Design System (the rule for every screen)
+
+The owner, 20 Nov 2026: "Industry practice, I like all the points. It must be followed by every project. As our
+project grows we have to meet the industry standard: proper rules must be defined and followed."
+
+**Status:** rule approved; the build (§12) has not started. This doc ranks above every page-level design doc.
+- **Doc 83** (app design: the look, the Spine, the genome) and **doc 90** (screens and layout) are now chapters of
+  this system.
+- Where they disagree with it, this doc wins.
+
+## 1 · Scope
+
+Every user-facing screen in this repository, now and later:
+- the Sentinel app: Today, Alerts, Markets, Rules, the charts, Strategies, Your decisions, the docs pages;
+- the TradeGenome login app (Laravel / Livewire): the journal, account, calendar, Today cockpit, imports;
+- any future project or front end added here, such as a sidecar UI or a new app.
+
+No page may opt out. The **phone is not exempt** either: it follows the same rules. Its compact look is one size of
+the same system.
+
+## 2 · The ten standards
+
+Every screen must meet all ten. "Must" means a change that breaks one does not ship.
+
+| # | Standard | The rule |
+|---|---|---|
+| S1 | **Design tokens** | Every colour, font, type size, spacing step, radius, shadow and motion time comes from one token source (§3). A page never writes a raw colour or pixel size of its own. |
+| S2 | **Space, not devices** | Layout responds to the space it has (container queries, fluid sizes), never to a named device. The page never scrolls sideways; the chart screen never scrolls at all. Doc 90 R1–R13. |
+| S3 | **Components** | Every repeated piece (button, chip, input, switch, table, card, panel, toast, tabs, chart pane, setup card) is built once (§4) and reused, never copied into a page. |
+| S4 | **Gallery** | Every component is shown on one living page, `/s/design`, in light and dark, at every size. A new or changed component is approved there first. |
+| S5 | **One system for both front ends** | Sentinel (plain pages) and TradeGenome (Laravel + Tailwind) read the same tokens and look like one app. |
+| S6 | **Accessibility (WCAG 2.2 AA)** | Contrast: 4.5:1 for text, 3:1 for large text and UI marks. Full keyboard use with a visible focus. Touch targets at least 44 px on touch screens. Text scales to 200% without breaking. Colour is never the only signal: up and down also carry ▲ ▼, states also carry a word or icon. |
+| S7 | **Visual tests** | Each page is screenshotted automatically at 400, 1366, 2560 and 3840 px (the last at 200%), light and dark, and compared on every change. A test also fails on sideways scroll, overlap and clipped text. |
+| S8 | **Performance budget** | §8. Measured, not assumed. |
+| S9 | **Interaction rules** | The same gesture means the same thing everywhere (§9). |
+| S10 | **Decisions recorded** | Every design decision is written here, or in the chapter it belongs to, with the owner's reason and date. It is never re-decided without a recorded reversal. |
+
+## 3 · Tokens (S1, S5)
+
+- **One source file:** `design/tokens.json`. Every value lives in it, under one set of names.
+- **Generated from it, never edited by hand:**
+  - `tg.css`: CSS variables for the Sentinel pages and the chart canvas (the chart reads them through `TH`);
+  - `resources/css/tokens.css`: a Tailwind `@theme` block, so the Laravel pages use the same values as Tailwind
+    classes;
+  - a test that fails when a generated file is out of date.
+
+| Group | Tokens (names from doc 83, kept) |
+|---|---|
+| Surfaces | `bg s1 s2 s3 rule rule-2` |
+| Ink | `ink ink-2 ink-3` |
+| Meaning | `accent go hold stop` (+ `-bg` tints); market `up dn`, separate from `go / stop` so a theme can change one without the other |
+| Chart | `grid sess candle-up candle-dn ema-*` and the level colours, each with a light twin |
+| Type | fonts `ui num voice`; scale in rem: `xs 0.75 · sm 0.8125 · base 0.875 · md 1 · lg 1.25 · xl 1.5 · 2xl 2` |
+| Space | 4 px steps in rem: `1 2 3 4 6 8 12 16` |
+| Radius, shadow, motion | `r-sm 6 · r-md 8 · r-lg 12 · r-full`; two shadows; motion `fast 120 ms · base 200 ms`, all off under reduced motion |
+| Text size setting | Small 0.9 · Normal 1 · Large 1.15 · Extra large 1.35 (multiplies the root size; remembered per device) |
+
+Both themes use the same names. Dark is the default (doc 83). A theme is only a different set of token values,
+never different CSS rules.
+
+## 4 · Components (S3)
+
+| Layer | Pieces |
+|---|---|
+| Base | button (primary, quiet, danger), icon button, chip / pill, badge, input, select, switch, segmented control, tabs, tooltip, toast |
+| Content | table (hairline), stat (number + label + change), card, setup card (doc 86 timeline), empty state ("Not enough data yet (n=X, need Y)"), loading state, error state |
+| Frame | app shell (rail on wide, bottom bar on compact), top bar, toolbar, side panel (pushes, never covers), sheet (compact), focus mode |
+| Trading | chart pane (doc 90), price + change, position strip, coach chip, news chip, genome (five bases), bias meter, R value, level label, story panel |
+
+- **Sentinel:** one `tg-components.css`, plus small JS modules where behaviour is needed.
+- **Laravel:** a Blade component for each piece, under `resources/views/components/tg/`, using the same class names
+  and tokens.
+- **Every component** documents its states: default, hover, focus, active, disabled, loading, empty, error.
+
+## 5 · Layout (S2)
+
+Doc 90 is the layout chapter. In short:
+- **Panes:** each pane takes one of three looks from its own size: compact < 760 px, regular, wide ≥ 1600 px.
+- **Layouts:** 1 / 2 / 3 / 4 / 6 / 8 panes. A layout is offered only if each pane keeps at least 480 × 300 px.
+- **Fit:** no fixed heights; the candles keep 18 px; one text-size setting.
+- **Panels:** the side panel and tools push the panes, never cover them.
+
+## 6 · Words
+
+- **Descriptive, never interpretive.** The vocabulary guards (CLAUDE.md) apply to every surface.
+- **Numbers** use Geist Mono and Indian formats: ₹ with lakh grouping, IST times, "20 Nov".
+- **Labels** are plain words, not codes.
+- **Insufficient data** says so with n.
+
+## 7 · Accessibility checks (S6)
+
+- **Contrast:** an automated check over every token pair, in both themes.
+- **Keyboard:** Tab reaches everything in order. Esc closes a panel, sheet or menu. The chart has shortcuts (§9).
+- **Screen readers:** every icon button has a label, and the chart pane has a text summary (market, price, change,
+  coach answer).
+- **Reduced motion and high-contrast / forced-colours modes** are respected.
+
+## 8 · Performance budget (S8)
+
+| Measure | Budget |
+|---|---|
+| First view on the T40 over Tailscale (laptop) | < 1.5 s to a usable page |
+| Chart redraw (pan / zoom / a new tick) | < 16 ms a frame, 1 pane; < 33 ms with 8 panes |
+| JS + CSS a page loads (compressed, excluding fonts) | < 300 KB |
+| Live updates | one stream per market, shared by every pane showing it |
+
+These are measured in the visual-test run and printed with the screenshots.
+
+## 9 · Interaction rules (S9)
+
+| Gesture | Means everywhere |
+|---|---|
+| Click / tap | open or select |
+| Hover (pointer) / long-press (touch) | the one-line explanation (tooltip) |
+| Double-click a chart | focus mode |
+| Esc | close the top layer |
+| Keys on a chart | `1`–`9` timeframes · `F` focus · `R` replay · `L` live · `[` `]` previous / next pane · `/` market search |
+| Deleting | a second tap to confirm, inside the page (no browser dialogs) |
+| Saving | a toast where the change happened |
+
+## 10 · Definition of done for any UI change
+
+1. Uses only tokens and existing components; any new component is added to the gallery and approved there.
+2. The visual tests pass at the four widths, in light and dark; no sideways scroll, overlap or clipped text.
+3. The contrast and keyboard checks pass.
+4. The performance budget is met.
+5. The decision and its reason are recorded here or in the chapter.
+6. A mockup was approved by the owner first, for any new screen or visible change.
+
+## 11 · Where we stand (20 Nov 2026)
+
+| Standard | State |
+|---|---|
+| S1 tokens | doc 83 tokens exist in `tg.css`; the chart page has 146 colours of its own; Laravel has its own Tailwind palette and Figtree |
+| S2 layout | fixed widths and heights; the laptop chart page scrolls |
+| S3 components | each page builds its own |
+| S4 gallery | none |
+| S5 one system | look aligned by hand (`tg-journal.css` overrides) |
+| S6 accessibility | focus outline only; not checked |
+| S7 visual tests | manual screenshots |
+| S8 performance | not measured |
+| S9 interaction | per page |
+| S10 decisions | docs and memory, scattered |
+
+## 12 · Build order
+
+| Step | What | Done when |
+|---|---|---|
+| DS0 | `design/tokens.json` + generator → `tg.css` and Tailwind `tokens.css`; test that they match | every token has one name and one value |
+| DS1 | The gallery `/s/design` with the base components | the owner approves the look there |
+| DS2 | Visual-test harness (4 widths × 2 themes, overflow / overlap / contrast checks, timings) | runs on every page, reports to a page |
+| DS3 | Move pages onto tokens and components: chart page (doc 90 L0–L1), Strategies, home pages, then the Laravel pages | no raw colours left; tests green |
+| DS4 | Multi-chart panes (doc 90 L2–L4) | layouts 1–8, links, saved layouts |
+| DS5 | Accessibility pass (labels, keyboard, ▲▼ beside colour, text-size setting) | the checks pass on every page |
+
+Each step is approved by the owner before the next.

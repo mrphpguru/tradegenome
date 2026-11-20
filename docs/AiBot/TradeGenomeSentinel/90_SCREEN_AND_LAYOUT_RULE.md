@@ -1,4 +1,6 @@
-# 90 · Screen and layout rule (proposed, waiting for the owner)
+# 90 · Screen and layout rule
+
+> The layout chapter of the design system, `docs/DESIGN_SYSTEM.md` (DS-1, approved by the owner on 20 Nov 2026).
 
 The owner, 20 Nov 2026: "Why can't I have multiple charts on a desktop or laptop, like TradingView? I trade
 multiple instruments, so we must have the option to split the screen … We must have a proper design rule, so the

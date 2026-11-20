@@ -69,6 +69,7 @@ The `docs/` folder is the canonical source of truth. There is no README.
 | `docs/TX-1_BEAT_01_DAY.md` | **FROZEN — Beat #1 (Day) of the Decision Spine.** The "what kind of day am I walking into" frame: glance+explain modes, inform-never-instruct discipline. Do not revisit unless real user feedback proves it failing. |
 | `docs/TX-2_BEAT_02_FOCUS.md` | **FROZEN — Beat #2 (Focus) of the Decision Spine.** The "Opportunity Board": opportunities only (Ready/Building/Quiet), NEW/UPDATED badges + silence, strategy-aware recency, standing landscape stateless-legible. Responsibilities live in Self, not here. Do not revisit unless real user feedback proves it failing. (Beat #3 Trust next.) |
 | `docs/ACC-1_ACCOUNT_LEDGER.md` | **Canonical for ACC-1 · Trading account ledger (basic, SHIPPED 2026-11-19).** Read before touching `app/Domain/Account/`, `/admin/account`, or the CoinDCX wallet-entry feed (`bots/tradegenome_sentinel/account/capital.py`). |
+| `docs/DESIGN_SYSTEM.md` | **DS-1 · The design system: the rule for every screen in every project here (owner, 20 Nov 2026).** Read before ANY UI work. Ten standards (tokens, space-not-devices layout, components, gallery, one system for Sentinel + Laravel, WCAG 2.2 AA, visual tests at 400/1366/2560/3840, performance budget, interaction rules, recorded decisions) + the definition of done. Doc 83 (look) and doc 90 (layout, multi-chart panes) are its chapters. The phone is not exempt. |
 | `docs/task.md` | The current phase brief — always check what phase is active before starting work |
 
 ## Current state (update when phase changes)
@@ -189,6 +190,7 @@ These rules are enforced by tests. Breaking them fails CI.
 - **`subject_type` on `workflow_events` stores a logical alias** (`'execution'`, `'journal'`), never the model FQN. Tests querying events must use the short name.
 
 **General**:
+- **Every UI change follows `docs/DESIGN_SYSTEM.md`** — tokens only (no raw colours/sizes in a page), shared components, layout by space never by device, visual tests at the four widths, owner-approved mockup first.
 - **All repository queries scope by `user_id`** — single-tenant invariant.
 - **bcmath truncates, never rounds.** `2/3` at 4 dp is `0.6666` not `0.6667`. Tests assert truncation, not rounding.
 - **Livewire 3 component blades MUST have a single root element**, even when conditional rendering inside might produce nothing. Wrap in a stable `<div>` root or Livewire throws `RootTagMissingFromViewException`.
