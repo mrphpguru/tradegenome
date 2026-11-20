@@ -33,9 +33,12 @@ const Sheet = (() => {
   }
   // the space the chart and the sheet share; the chart always keeps MIN_CHART
   const room = () => document.querySelector("main").offsetHeight + (el ? el.offsetHeight : 0);
+  // the bars above the chart (timeframes, bias) stay; the chart itself keeps MIN_CHART
+  const bars = () => document.querySelector("main").offsetHeight - (document.getElementById("chartwrap")?.offsetHeight || 0);
   const peekH = () => el.querySelector(".sgrab").offsetHeight + peek.offsetHeight;
-  function height(s) { const r = room(); return s === "peek" ? peekH() : s === "half" ? Math.round(r * 0.5) : r - MIN_CHART; }
-  function clamp(h) { return Math.max(peekH(), Math.min(room() - MIN_CHART, h)); }
+  const most = () => room() - bars() - MIN_CHART;
+  function height(s) { return s === "peek" ? peekH() : s === "half" ? Math.min(most(), Math.round(room() * 0.5)) : most(); }
+  function clamp(h) { return Math.max(peekH(), Math.min(most(), h)); }
   function set(s) {
     state = s; el.dataset.state = s; el.style.height = `${height(s)}px`;
     el.querySelector(".spchev").textContent = s === "full" ? "▼" : "▲";
