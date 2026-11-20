@@ -812,6 +812,12 @@
     main > section.panel > :not(#chartwrap) { flex: none; }
     #chartwrap { flex: 1 1 auto; min-height: 220px; }
     #chart { height: 100%; }
+    #drawbar { max-height: calc(100% - 16px); overflow-y: auto; scrollbar-width: none; }
+    #drawbar::-webkit-scrollbar { display: none; }
+    .charthead { flex-wrap: nowrap; min-width: 0; }
+    .charthead .tabs { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-bottom: 0; }
+    .charthead .tabs::-webkit-scrollbar { display: none; }
+    .charthead .tabs > * { flex: none; }
     .chartfoot { max-height: 40%; overflow-y: auto; scrollbar-width: thin; }
     main > section.side { position: static; align-self: stretch; max-height: none; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 4px; }
   }
