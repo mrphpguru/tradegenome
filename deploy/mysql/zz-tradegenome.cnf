@@ -1,0 +1,8 @@
+# TradeGenome on the T40 (docs/DESIGN_SYSTEM.md F51, owner 20 Nov 2026: option A).
+# MySQL's data sits on a spinning disk; with full sync every commit waited for the disk twice (~150 ms a write).
+# These write the log at each commit but flush it to disk once a second: a power cut can lose up to the last
+# ~1 s of commits; InnoDB stays consistent. Revert: delete this file and restart MySQL (or SET GLOBAL ... = 1).
+# Install: sudo cp deploy/mysql/zz-tradegenome.cnf /etc/mysql/mysql.conf.d/ (live now with SET GLOBAL, no restart)
+[mysqld]
+innodb_flush_log_at_trx_commit = 2
+sync_binlog = 0
