@@ -107,10 +107,10 @@ ${sec("ds-trading", "4 · Trading parts", "", [
   item("Bias", "the multi-timeframe lean, with its word", `<span class="tg-bias" style="color:var(--stop)">▼ strong down −100 <span class="m"><i style="left:4%"></i></span></span><span class="tg-bias" style="color:var(--go)">▲ up +40 <span class="m"><i style="left:70%"></i></span></span>`),
   item("Your position", "side, size, entry, R now, SL", `<span class="tg-pos short"><span class="side">SHORT</span> 0.40 @ 3,618.24 · <span class="tg-r up">+1.7R</span> · SL 3,633.82</span><span class="tg-pos long"><span class="side">LONG</span> 1 @ 3.702 · <span class="tg-r dn">−0.3R</span></span><span class="tg-pos">Flat</span>`),
   item("Level labels", "every line on a chart says what it is", `<span class="tg-level dash" style="--lv:#a855f7"><b>3,626.16</b>1D PDL · sweep failed</span><span class="tg-level solid" style="--lv:var(--stop)"><b>3,633.82</b>SL · setup high</span><span class="tg-level dash" style="--lv:var(--go)"><b>3,603.70</b>1R</span>`),
-  item("Chart pane", "doc 90: one market, one timeframe; its look comes from its own size. Below: a compact, a regular and a wide pane", `<div class="ds-panes">
+  item("Chart pane", "doc 90: one market, one timeframe; its look comes from its own size: compact under 760 px (name and price), regular (the coach chip too), wide from 1600 px (your position too). Change Width above to watch them switch", `<div class="ds-panes">
     ${[["compact", "24rem", "16rem"], ["regular", "100%", "22rem"], ["wide", "1700px", "26rem"]].map(([k, w, h]) => `<div><div class="${k === "wide" ? "ds-fit" : ""}"><div class="tg-pane" style="width:${w};max-width:none;height:${h}"><canvas></canvas>
       <div class="corner"><span class="nm">GOLD</span><span class="tf">15M</span><span class="px">3,556.82</span><span class="tg-move dn">−2.27%</span><span class="sp"></span>
-      <span class="tg-chip stop regular-up">⛔ Stand aside</span><span class="tg-pos short wide-only"><span class="side">SHORT</span> 0.40 · <span class="tg-r up">+1.7R</span></span></div></div></div><div class="ds-cap">${k}${k === "wide" ? " (shown smaller to fit)" : ""} · <span data-w></span></div></div>`).join("")}</div>`),
+      <span class="tg-chip stop regular-up">⛔ Stand aside</span><span class="tg-pos short wide-only"><span class="side">SHORT</span> 0.40 · <span class="tg-r up">+1.7R</span></span></div></div></div><div class="ds-cap">${k === "wide" ? "shown smaller to fit · " : ""}<span data-w></span></div></div>`).join("")}</div>`),
 ])}
 </div></div>`;
 
@@ -142,7 +142,7 @@ function drawPane(pane) {
   g.font = "500 11px Geist Mono, monospace"; g.textBaseline = "middle";
   for (let k = 0; k < 4; k++) { const v = lo + (hi - lo) * (k + 0.5) / 4; g.strokeStyle = css("--rule"); g.beginPath(); g.moveTo(0, Y(v)); g.lineTo(W - axis, Y(v)); g.stroke(); g.fillStyle = css("--ink-3"); g.fillText(v.toFixed(2), W - axis + 8, Y(v)); }
   sh.forEach((x, i) => { const X = 12 + i * bar + 6, col = x.c >= x.o ? css("--up") : css("--dn"); g.strokeStyle = g.fillStyle = col; g.beginPath(); g.moveTo(X, Y(x.h)); g.lineTo(X, Y(x.l)); g.stroke(); g.fillRect(X - 6, Math.min(Y(x.o), Y(x.c)), 12, Math.max(1, Math.abs(Y(x.o) - Y(x.c)))); });
-  pane.closest(".ds-panes > div").querySelector("[data-w]").textContent = `${Math.round(W)} × ${Math.round(H)} px · ${n} candles, each 18 px`;
+  pane.closest(".ds-panes > div").querySelector("[data-w]").textContent = `${Math.round(W)} × ${Math.round(H)} px → its look: ${W < 760 ? "compact" : W >= 1600 ? "wide" : "regular"} · ${n} candles, each 18 px`;
 }
 const panes = () => {
   document.querySelectorAll(".ds-fit").forEach((f) => { const p = f.firstElementChild, k = Math.min(1, f.clientWidth / p.offsetWidth); p.style.transform = `scale(${k})`; f.style.height = p.offsetHeight * k + "px"; });
