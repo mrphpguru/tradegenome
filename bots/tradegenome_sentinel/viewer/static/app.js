@@ -91,6 +91,10 @@ function layoutVolume() {
 }
 new ResizeObserver(() => { chart.applyOptions({ width: $("chart").clientWidth, height: $("chart").clientHeight }); scheduleSessions(); }).observe($("chart"));
 // The header's height for the right column's sticky offset (index.html section.side); it changes when the header wraps.
+// ▤ Panel (761–1200 px, DS3 L1): the side panel beside the chart, remembered on this device
+(() => { const b = $("sidebtn"); if (!b) return; let on = false; try { on = localStorage.getItem("tg.sidepanel") === "1"; } catch { /* per viewer */ }
+  const set = (v) => { on = v; document.body.classList.toggle("side-open", v); b.setAttribute("aria-pressed", String(v)); b.classList.toggle("on", v); try { localStorage.setItem("tg.sidepanel", v ? "1" : "0"); } catch { /* per viewer */ } };
+  set(on); b.addEventListener("click", () => set(!on)); })();
 new ResizeObserver(() => document.documentElement.style.setProperty("--hdr", `${document.querySelector("header.bar").offsetHeight}px`))
   .observe(document.querySelector("header.bar"));
 chart.timeScale().subscribeVisibleLogicalRangeChange(() => scheduleSessions());

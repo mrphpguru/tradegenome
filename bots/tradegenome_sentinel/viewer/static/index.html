@@ -799,6 +799,29 @@
   .storypanel .stnoteinput { width: 100%; box-sizing: border-box; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 14px; resize: vertical; }
   .storypanel .stsaved { color: var(--muted); font-size: 12.5px; align-self: center; }
   .storypanel .stnas { font-size: 13px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; color: var(--muted); }
+  /* DS3 · L1 (docs/DESIGN_SYSTEM.md, doc 90 R4 / R12): on every screen wider than a phone the chart page is exactly one
+     window tall. The chart takes the height left after the header, its own bars and the deck; the side panel scrolls
+     inside itself. Between 761 and 1200 px the side panel sits beside the chart (pushing it) behind ▤ Panel. */
+  .mid-only { display: none; }
+  @media (min-width: 761px) {
+    html, body { height: 100%; overflow: hidden; }
+    body { display: flex; flex-direction: column; }
+    header.bar { position: relative; flex: none; }
+    main { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+    main > section.panel { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+    main > section.panel > :not(#chartwrap) { flex: none; }
+    #chartwrap { flex: 1 1 auto; min-height: 220px; }
+    #chart { height: 100%; }
+    .chartfoot { max-height: 40%; overflow-y: auto; scrollbar-width: thin; }
+    main > section.side { position: static; align-self: stretch; max-height: none; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 4px; }
+  }
+  @media (min-width: 761px) and (max-width: 1200px) {
+    .mid-only { display: inline-flex; }
+    main { grid-template-columns: minmax(0, 1fr); }
+    main > section.side { display: none; }
+    body.side-open main { grid-template-columns: minmax(0, 1fr) 300px; }
+    body.side-open main > section.side { display: block; }
+  }
 </style>
 <script>
 // Shows dates on the page as dd-mm-yyyy (owner 2026-11-05). Only the text on screen changes: stored dates, links and data stay yyyy-mm-dd.
@@ -870,6 +893,7 @@
     <button type="button" class="hdrbtn pfbtn" id="hdr-pf" data-drawer="drawer-pf" title="All your open CoinDCX positions, every instrument: open P&amp;L in USD and ₹">◉ <span id="hdr-pf-txt"><span class="lbl">Positions</span></span></button>
     <button type="button" class="hdrbtn" id="hdr-journal" data-drawer="drawer-journal" title="Your trades: CoinDCX position, orders, fills and the journal">📒<span class="lbl"> Trades</span> <span class="badge" id="hdr-jn-badge"></span></button>
     <button type="button" class="hdrbtn" id="hdr-alerts" data-drawer="drawer-alerts" title="Alerts: fired list, price / zone alerts and alert settings">🔔<span class="lbl"> Alerts</span> <span class="badge" id="hdr-al-badge"></span></button>
+    <button type="button" class="hdrbtn mid-only" id="sidebtn" title="The side panel: coach, bias, levels (it sits beside the chart)" aria-pressed="false">▤<span class="lbl"> Panel</span></button>
     <button type="button" class="hdrbtn m-only" id="menubtn" title="Positions, feed info, Home">☰<i class="mdot" id="menudot" hidden></i></button>
   </span>
   <details class="info" id="info">
