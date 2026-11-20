@@ -51,7 +51,7 @@ const AppLinks = (() => {
   // The bottom bar on the pages not yet in the new design (charts, rules, docs): the same five places and look as the
   // new pages' own frame (tgshell.js), which these pages do not load. A page with that frame gets no second bar.
   const bar = () => {
-    if ((document.body.dataset || {}).shell === "tg") return;
+    if ((document.body.dataset || {}).shell === "tg" || document.documentElement.classList.contains("pane")) return;  // a chart pane has no bar
     const onMarket = !!(own && own.market) || /\/markets$/.test(here), onRules = /\/rules$/.test(here), onAlerts = /\/alerts$/.test(here);
     const onHome = own && own.id === APP_MAP.start && (here === own.path || here === own.path.replace(/\/$/, ""));
     const act = { home: onHome, markets: onMarket, rules: onRules, journal: false, alerts: onAlerts };

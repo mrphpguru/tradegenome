@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0f15">
+<title>Charts · TradeGenome</title>
+<script>try { document.documentElement.dataset.theme = localStorage.getItem("tg.theme") || "dark"; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
+<link rel="icon" href="app-icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="tg.css">
+<style>
+  /* Several charts on one screen (doc 90 R2, R3, R7; docs/DESIGN_SYSTEM.md DS4). Each pane is the chart page in its pane
+     mode, so it takes its look from its own size; the layout is chosen by the space, never by the device. */
+  html, body { height: 100%; overflow: hidden; }
+  body { display: flex; flex-direction: column; }
+  .mc-bar { flex: none; display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--rule); background: var(--bg); }
+  .mc-bar h1 { font-size: var(--fs-md); font-weight: 600; margin: 0; } .mc-bar .sp { flex: 1; }
+  .mc-bar .tg-seg button:disabled { opacity: .35; cursor: not-allowed; }
+  .mc-bar .tg-seg button svg { width: 18px; height: 14px; display: block; }
+  .mc-note { color: var(--ink-3); font-size: var(--fs-sm); }
+  #panes { flex: 1; min-height: 0; display: grid; gap: 6px; padding: 6px; background: var(--bg); }
+  .tg-pane { border-radius: var(--r-md); }
+  .tg-pane iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--s1); }
+  @media (min-width: 761px) { body.tg-has-rail { padding-left: 64px; } }
+</style>
+</head>
+<body>
+<script src="tgshell.js"></script>
+<div class="mc-bar">
+  <h1>Charts</h1>
+  <span class="tg-seg" id="layouts" aria-label="Layout"></span>
+  <span class="mc-note" id="note"></span>
+  <span class="sp"></span>
+  <button type="button" class="tg-btn sm quiet" id="reset" title="Back to the first markets on 15M">Reset</button>
+</div>
+<div id="panes"></div>
+<script>
+TG.rail("markets");
+const $ = (s) => document.querySelector(s);
+const KEY = "tg.multi", MIN_W = 480, MIN_H = 300, GAP = 6;
+// layouts (doc 90 R7): columns × rows; offered only when every pane keeps 480 × 300 px on this screen
+const LAYOUTS = [["1", 1, 1, "One chart"], ["2v", 2, 1, "Two side by side"], ["2h", 1, 2, "Two stacked"], ["3", 3, 1, "Three side by side"],
+  ["4", 2, 2, "Four"], ["6", 3, 2, "Six"], ["8", 4, 2, "Eight"]];
+const icon = ([, c, r]) => `<svg viewBox="0 0 18 14">${Array.from({ length: c * r }, (_, i) => { const w = (18 - (c - 1)) / c, h = (14 - (r - 1)) / r;
+  return `<rect x="${(i % c) * (w + 1)}" y="${Math.floor(i / c) * (h + 1)}" width="${w}" height="${h}" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/>`; }).join("")}</svg>`;
+const MARKETS = APP_MAP.services.filter((s) => s.market);
+const DEFAULT = ["xau", "xag", "cl", "natgas", "btc", "eth", "xau", "xag"].map((m) => ({ m, tf: "15M" }));
+let S = { layout: "2v", panes: DEFAULT.map((p) => ({ ...p })) };
+try { const v = JSON.parse(localStorage.getItem(KEY) || "null"); if (v && v.layout) S = { layout: v.layout, panes: DEFAULT.map((d, i) => ({ ...d, ...(v.panes || [])[i] })) }; } catch { /* per viewer */ }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* per viewer */ } };
+
+function fits([, c, r]) {
+  const box = $("#panes"), w = box.clientWidth - GAP * 2, h = box.clientHeight - GAP * 2;
+  return (w - GAP * (c - 1)) / c >= MIN_W && (h - GAP * (r - 1)) / r >= MIN_H;
+}
+function shown() {  // the chosen layout if it fits, else the largest one that does (the choice is kept for a bigger screen)
+  const want = LAYOUTS.find((l) => l[0] === S.layout) || LAYOUTS[0];
+  if (fits(want)) return want;
+  return [...LAYOUTS].sort((a, b) => b[1] * b[2] - a[1] * a[2]).find(fits) || LAYOUTS[0];
+}
+const src = (p) => { const s = MARKETS.find((x) => x.id === p.m) || MARKETS[0]; return AppLinks.at(s.port, `/?pane=1&mode=live&tf=${encodeURIComponent(p.tf)}`); };
+function render() {
+  const l = shown(), [key, c, r] = l, n = c * r, box = $("#panes");
+  $("#layouts").innerHTML = LAYOUTS.map((x) => `<button type="button" data-l="${x[0]}" aria-pressed="${x[0] === key}" title="${x[3]}${fits(x) ? "" : " · needs a bigger screen"}"${fits(x) ? "" : " disabled"}>${icon(x)}</button>`).join("");
+  $("#note").textContent = key !== S.layout ? `${(LAYOUTS.find((x) => x[0] === S.layout) || [])[3] || ""} needs a bigger screen: showing ${l[3].toLowerCase()}` : "";
+  box.style.gridTemplateColumns = `repeat(${c}, minmax(0, 1fr))`; box.style.gridTemplateRows = `repeat(${r}, minmax(0, 1fr))`;
+  const have = [...box.children];
+  have.slice(n).forEach((e) => e.remove());  // panes beyond the layout leave; the others keep running
+  for (let i = 0; i < n; i++) {
+    if (have[i]) continue;
+    const pane = document.createElement("div");
+    pane.className = "tg-pane"; pane.dataset.i = i;
+    pane.innerHTML = `<iframe title="Chart ${i + 1}" src="${src(S.panes[i])}" loading="lazy"></iframe>`;
+    box.appendChild(pane);
+  }
+  document.querySelectorAll("#layouts button").forEach((b) => (b.onclick = () => { S.layout = b.dataset.l; save(); render(); }));
+}
+// a pane says which market and timeframe it shows (the chart page in pane mode posts it): remembered per pane
+window.addEventListener("message", (e) => {
+  const d = e.data && e.data.tgPane; if (!d) return;
+  const pane = [...document.querySelectorAll("#panes iframe")].findIndex((f) => f.contentWindow === e.source);
+  if (pane < 0) return;
+  const m = MARKETS.find((s) => d.path && d.path.startsWith(s.path));
+  if (m) S.panes[pane].m = m.id;
+  if (d.tf) S.panes[pane].tf = d.tf;
+  save();
+});
+// the pane in use is outlined (doc 90 R9)
+window.addEventListener("blur", () => setTimeout(() => {
+  document.querySelectorAll(".tg-pane").forEach((p) => p.classList.toggle("active", p.querySelector("iframe") === document.activeElement));
+}, 0));
+$("#reset").onclick = () => { S = { layout: S.layout, panes: DEFAULT.map((p) => ({ ...p })) }; save(); $("#panes").innerHTML = ""; render(); };
+new ResizeObserver(() => render()).observe($("#panes"));
+render();
+</script>
+</body>
+</html>

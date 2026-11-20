@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
 <script>(() => { let t = new URLSearchParams(location.search).get("theme"); try { if (t === "dark" || t === "light") localStorage.setItem("tg.theme", t); else t = localStorage.getItem("tg.theme"); } catch (e) { /* this device only */ } document.documentElement.dataset.theme = t === "light" ? "light" : "dark"; })();</script>
+<script>if (new URLSearchParams(location.search).get("pane") === "1") document.documentElement.classList.add("pane");  // one pane of the multi-chart page (doc 90)</script>
 <script src="applinks.js"></script>
 <title>Sentinel Replay Review</title>
 <style>
@@ -850,6 +851,17 @@
     #sheet .sbody .chartfoot { border-top: 0; margin-top: 0; }
     #sheet .sbody > section.side { margin-top: 10px; }
   }
+  /* Pane mode (?pane=1): one chart in the multi-chart page (doc 90 R2, R3). The chart and its own bars only; its look comes
+     from the pane's size (the page's width rules see the pane). No rail, side panel, deck, sheet or bottom bar. */
+  html.pane .tg-rail, html.pane #appbar, html.pane main > section.side, html.pane .chartfoot, html.pane #sheet, html.pane #sidebtn,
+  html.pane #menubtn, html.pane #multibtn, html.pane .drawer, html.pane #hdr-pf, html.pane #hdr-journal, html.pane #hdr-alerts, html.pane header .info { display: none !important; }
+  html.pane, html.pane body { height: 100%; overflow: hidden; }
+  html.pane body { padding: 0 !important; display: flex; flex-direction: column; }
+  html.pane header.bar { position: relative; flex: none; }
+  html.pane main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 0; gap: 0; }
+  html.pane main > section.panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 0; border: 0; padding: 4px; }
+  html.pane main > section.panel > :not(#chartwrap) { flex: none; }
+  html.pane #chartwrap { flex: 1 1 auto; min-height: 60px; } html.pane #chart { height: 100% !important; }
 </style>
 <script>
 // Shows dates on the page as dd-mm-yyyy (owner 2026-11-05). Only the text on screen changes: stored dates, links and data stay yyyy-mm-dd.
@@ -883,7 +895,7 @@
 </head>
 <body>
 <script src="tgshell.js"></script>
-<script>TG.rail("markets");  // the app's rail on desktop (doc 83); the bottom bar on a phone</script>
+<script>if (!document.documentElement.classList.contains("pane")) TG.rail("markets");  // the app's rail on desktop (doc 83); the bottom bar on a phone; a pane has neither</script>
 <header class="bar">
   <img class="brand" src="sentinel-logo.svg" alt="TradeGenome Sentinel" title="TradeGenome Sentinel · like a senior trader beside you">
   <span class="pill replay" title="Replay review is read-only: nothing here places orders">READ-ONLY</span>
@@ -921,6 +933,7 @@
     <button type="button" class="hdrbtn pfbtn" id="hdr-pf" data-drawer="drawer-pf" title="All your open CoinDCX positions, every instrument: open P&amp;L in USD and ₹">◉ <span id="hdr-pf-txt"><span class="lbl">Positions</span></span></button>
     <button type="button" class="hdrbtn" id="hdr-journal" data-drawer="drawer-journal" title="Your trades: CoinDCX position, orders, fills and the journal">📒<span class="lbl"> Trades</span> <span class="badge" id="hdr-jn-badge"></span></button>
     <button type="button" class="hdrbtn" id="hdr-alerts" data-drawer="drawer-alerts" title="Alerts: fired list, price / zone alerts and alert settings">🔔<span class="lbl"> Alerts</span> <span class="badge" id="hdr-al-badge"></span></button>
+    <a class="hdrbtn" id="multibtn" title="Several charts on one screen">⊞<span class="lbl"> Charts</span></a><script>document.getElementById("multibtn").href = AppLinks.home("/multi");</script>
     <button type="button" class="hdrbtn mid-only" id="sidebtn" title="The side panel: coach, bias, levels (it sits beside the chart)" aria-pressed="false">▤<span class="lbl"> Panel</span></button>
     <button type="button" class="hdrbtn m-only" id="menubtn" title="Positions, feed info, Home">☰<i class="mdot" id="menudot" hidden></i></button>
   </span>

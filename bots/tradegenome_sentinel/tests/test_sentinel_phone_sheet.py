@@ -47,3 +47,18 @@ def test_a_tap_on_the_bias_strip_opens_the_panel_then_scrolls():
     assert 'showInPanel($("regime"))' in app
     js = (STATIC / "sheet.js").read_text(encoding="utf-8")
     assert "STATES.indexOf(s) > STATES.indexOf(state)" in js
+
+
+def test_a_chart_pane_of_the_multi_chart_page():
+    """Doc 90 R2 / R3 (DS4, owner 20 Nov): ?pane=1 shows the chart and its own bars only (no rail, side panel, deck, sheet
+    or bottom bar), and tells the multi-chart page its market and timeframe; the page offers a layout only if every pane
+    keeps 480 x 300 px."""
+    html = (STATIC / "index.html").read_text(encoding="utf-8")
+    assert 'get("pane") === "1"' in html and "html.pane main > section.side" in html and 'id="multibtn"' in html
+    assert 'if (!document.documentElement.classList.contains("pane")) TG.rail' in html
+    assert 'classList.contains("pane")) Sheet.init()' in (STATIC / "sheet.js").read_text(encoding="utf-8")
+    assert "tgPane: { path: location.pathname, tf: S.tf }" in (STATIC / "app.js").read_text(encoding="utf-8")
+    home = Path(__file__).resolve().parents[1] / "home"
+    multi = (home / "static" / "multi.html").read_text(encoding="utf-8")
+    assert "MIN_W = 480, MIN_H = 300" in multi and '["8", 4, 2, "Eight"]' in multi and "?pane=1" in multi
+    assert '"/multi"' in (home / "server.py").read_text(encoding="utf-8")

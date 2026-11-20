@@ -77,4 +77,4 @@ const Sheet = (() => {
     get state() { return state; },
   };
 })();
-Sheet.init();  // the parts of the page exist: this script runs after them, before app.js
+if (!document.documentElement.classList.contains("pane")) Sheet.init();  // (a pane has no sheet) the parts of the page exist: this script runs after them, before app.js

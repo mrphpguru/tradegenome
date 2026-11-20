@@ -5040,6 +5040,10 @@ function tabs() {
     (derived(n) ? ` title="Built in the viewer from ${sourceTf(sec)} candles · display only, not a fact timeframe · right-click to remove"` : "") +
     `>${n}</button>`).join("") +
     `<form id="tfadd" title="Any timeframe: minutes (e.g. 45M) or hours (e.g. 2H)"><input id="tfnew" placeholder="+ TF" maxlength="5" autocomplete="off"></form>`;
+  // a pane of the multi-chart page tells it which market and timeframe it shows (remembered per pane)
+  if (window.parent !== window && document.documentElement.classList.contains("pane")) {
+    try { window.parent.postMessage({ tgPane: { path: location.pathname, tf: S.tf } }, location.origin); } catch { /* not the app */ }
+  }
   // the row swipes sideways on narrow screens: the chosen timeframe is always in view
   const on = $("tabs").querySelector("button.on"), row = $("tabs");
   if (on && row.scrollWidth > row.clientWidth) row.scrollLeft = Math.max(0, on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2);
