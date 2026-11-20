@@ -21,7 +21,7 @@ def test_three_heights_remembered_and_the_chart_keeps_a_strip():
 
 def test_it_never_moves_by_itself_only_lights_the_line():
     js = (STATIC / "sheet.js").read_text(encoding="utf-8")
-    ring = js[js.index("ring(kind)"):js.index("get state()")]
+    ring = js[js.index("ring(kind)"):js.index("open(s)")]
     assert "set(" not in ring and 'classList.add("ring", kind)' in ring
 
 
@@ -36,3 +36,14 @@ def test_the_phone_page_does_not_scroll():
     css = (STATIC / "index.html").read_text(encoding="utf-8")
     block = css[css.index("DS3 · F8 (mockup 91)"):]
     assert "html, body { height: 100%; overflow: hidden; }" in block and "#chart { height: 100%; }" in block
+
+
+def test_a_tap_on_the_bias_strip_opens_the_panel_then_scrolls():
+    """Owner 20 Nov: with the panel closed, tapping the bias strip did nothing; it opens the panel (on a phone the sheet
+    to Full, never lower than the user's own height) and then scrolls to the bias."""
+    app = (STATIC / "app.js").read_text(encoding="utf-8")
+    fn = app[app.index("function showInPanel(el)"):app.index("function showInPanel(el)") + 400]
+    assert 'Sheet.open("full")' in fn and "window.openSide()" in fn and "scrollIntoView" in fn
+    assert 'showInPanel($("regime"))' in app
+    js = (STATIC / "sheet.js").read_text(encoding="utf-8")
+    assert "STATES.indexOf(s) > STATES.indexOf(state)" in js
