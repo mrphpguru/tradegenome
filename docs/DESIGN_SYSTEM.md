@@ -181,10 +181,14 @@ Every finding of the checks (DS2) and of the owner's review has a row here until
 | F10 | Muted grey text below 4.5:1 (dark 4.1, light 3.2) | every page | open | DS5: new `ink-3` shades, chosen by the owner in the gallery |
 | F11 | Light theme green / amber / red text and candles below the standard (up candles 2.1:1) | every page | open | DS5 |
 | F12 | White text on the dark-theme accent button 2.5:1 | buttons, badges | open | DS5: dark text on the light accent, or a deeper accent |
-| F13 | The chart page carries 146 colours of its own | chart page | open | DS3: onto the tokens |
+| F13 | The chart page carries 85 colours of its own (14 named + c1–c71) | chart page | ✓ fixed 20 Nov | every one folded onto a token by its role; `tokens.json` gained `scrim` and the chart hues (teal, orange, purple, sky, pink, violet); the generator writes the chart page's token block. Dark looks the same; light follows the approved palette |
 | F14 | Strategies page has its own colours | Strategies | open | DS3 |
 | F15 | Rules, Your decisions, Alerts each define their own headings, tables and tabs | home pages | open | DS3: onto the shared components |
 | F16 | Laravel pages: own palette and Figtree font | journal, account | open | DS3: Tailwind `tg-` tokens, Geist |
 | F17 | Today ready in 1.5 s once (TV width, light) | Today | watch | one run; re-measure in each check |
 | F18 | Pages behind a login (journal, account) are not checked | Laravel | open | DS2b: a check user that signs in |
+| F19 | In light theme the selected rail icon showed a dark box on the chart page | app rail | ✓ fixed 20 Nov | `tgshell.js` rail takes the tokens |
+| F20 | An empty story panel showed as a box at the top of the side panel | chart page | ✓ fixed 20 Nov | `[hidden]` always wins, as in tg.css |
+| F21 | 14 viewer tests failed: script paths relative since the one-app change (19 Nov); a harness missed `bigCandles` | tests | ✓ fixed 20 Nov | tests updated; 376 pass |
+| F22 | The checker cannot see what is inside a closed fold-out | design/check.mjs | open | a second pass with every fold-out open |
 
