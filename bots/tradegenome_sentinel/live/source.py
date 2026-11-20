@@ -360,19 +360,8 @@ class LiveSource:
         """zone-0.1 of the recorded stream at the processing instant T (the feed clock): every row carries `known_at`
         from the LiveCache fetch times, so nothing is shown before it was knowable. A failure is surfaced, never fatal."""
         try:
-            # recomputed only when its input changed: a stored minute (new / revised / its arrival time) or the clock's
-            # minute. The rebuild loop runs back to back (~12 s on gold), so the same data came round ~5 times a minute
-            # at ~5 s each (doc 92 step 1). The result for the same input is the same, so it is reused.
-            key = (self._m1_key(), self.feed.clock().replace(second=0, microsecond=0), self.z01_start)
-            hit = getattr(self, "_z01_cache", None)
-            if hit is not None and hit[0] == key:
-                self.z01_error = None
-                self._z01_hit = True
-                return hit[1]
-            self._z01_hit = False
             stream, T = self._stream(self.z01_start)
             ov = z01.evaluate(stream, T, z01.live_source_label(self.z01_start), self.z01_start)
-            self._z01_cache = (key, ov)
             self.z01_error = None
             return ov
         except Exception as e:  # surfaced in the status and the zone panel, never fatal to the facts build
@@ -461,7 +450,6 @@ class LiveSource:
                 "built_at": datetime.now(UTC).isoformat(), "zones01": zones, "entryzones": entryzones,
                 "timing": {"facts_and_regime_02_s": round(t1 - t0, 2), "mtf_s": round(t2 - t1, 2),
                            "zones01_s": round(t3 - t2, 2), "entryzones_s": ez_s,
-                           "zones01_reused": getattr(self, "_z01_hit", None),
                            "zones01_setups_s": getattr(zones, "setup_seconds", None) if zones is not None else None,
                            "mtf_steps_s": mtf["timings"], "mtf_cache_hits": mtf["cache_hits"],
                            "mtf_mode": mtf.get("mode"), "mtf_verify": self.mtf_verify}}

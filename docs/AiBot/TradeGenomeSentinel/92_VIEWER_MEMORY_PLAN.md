@@ -41,12 +41,18 @@ Gold after the step, measured over a minute of samples:
 - **The first rebuild after a start:** 52 s for facts, 139 s for the multi-timeframe layer.
 - **Later rebuilds, back to back, ~12 s each:** facts 4.7 s, multi-timeframe 1.9 s, zones 5.4 s. The zones are recomputed in full every time.
 
+**Step 1, measured (20 Nov).**
+- **Reusing the zones on unchanged input was tried and removed:** it never hit. The live build doesn't run back to back. It runs once per new completed minute (the feed counts only completed minutes), so every rebuild has new input.
+- **Gold's real cost per new minute:** facts 5–13 s, multi-timeframe 2–11 s, zones 5–9 s (of which setups 2.5–4.5 s). That's ~20 s of one CPU core each minute (the 39 % seen).
+- **Lesson:** cutting this needs the rules themselves evaluated incrementally, the way the multi-timeframe layer already is. That means each rule's resumable path verified against full recomputation; the frozen rules don't change.
+
 **Next steps.**
-1. **Zones incremental, like the multi-timeframe layer:** 5.4 s down to well under a second per rebuild.
-2. **A long-running worker process per viewer that owns the live build:**
+1. **The worker process (below) comes first:** it fixes the stalls whatever the build costs.
+2. **Incremental zones and facts** (resumable paths with verification, like the multi-timeframe layer) after it, measured, rule by rule.
+3. **A long-running worker process per viewer that owns the live build:**
    - it keeps its caches and the live minutes;
    - the web part sends only new minutes;
    - it asks the worker only for what a page shows (the window of bars, the day's facts), never the whole snapshot.
 
    Then serving never waits on a build, and a build's working memory lives and dies in the worker.
-3. **Measure memory and stalls again,** then C (replay layers on request).
+4. **Measure memory and stalls again,** then C (replay layers on request).

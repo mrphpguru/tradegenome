@@ -94,7 +94,6 @@ def test_the_viewer_serves_live_zone_payloads_and_times_the_zone_build(run):
 def test_a_zone_failure_is_surfaced_and_never_breaks_the_facts_build(run, monkeypatch):
     src, feed, clock, snap, T = run
     monkeypatch.setattr(zo, "evaluate", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
-    src._z01_cache = None  # the zones are reused while their input is unchanged (doc 92 step 1): force a new evaluation
     snap2 = src.rebuild()
     assert snap2["zones01"] is None and snap2["source"]["facts"] == snap["source"]["facts"]
     assert src.live_view()["zones01"] == {"status": "error", "error": "RuntimeError: boom",
@@ -192,19 +191,3 @@ def test_after_a_sleep_the_catch_up_never_rewrites_what_was_known_and_discloses_
     assert src.revisions == []
     assert all(t in src.merged_m1() for t in gap)
 
-
-def test_the_zones_are_reused_while_their_input_is_unchanged(run, monkeypatch):
-    """Doc 92 step 1: the back-to-back rebuild loop no longer recomputes zone-0.1 on the same minutes and clock minute;
-    a changed input (here: the cache cleared, as a new minute would change the key) computes it again."""
-    src, feed, clock, snap, T = run
-    calls = []
-    real = zo.evaluate
-    monkeypatch.setattr(zo, "evaluate", lambda *a, **k: calls.append(1) or real(*a, **k))
-    src._z01_cache = None
-    first = src.rebuild()["zones01"]
-    again = src.rebuild()["zones01"]
-    assert len(calls) == 1 and again is first
-    src._z01_cache = None
-    src.rebuild()
-    assert len(calls) == 2
-    src.snap = snap
