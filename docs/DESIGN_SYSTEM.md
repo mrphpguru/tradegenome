@@ -126,7 +126,7 @@ These are measured in the visual-test run and printed with the screenshots.
 3. The contrast and keyboard checks pass.
 4. The performance budget is met.
 5. The decision and its reason are recorded here or in the chapter.
-6. A mockup was approved by the owner first, for any new screen or visible change.
+6. A mockup was approved by the owner first, for any new screen or visible change. The mockup page itself follows these rules: it fits a phone at 360 px with no cut and no sideways scroll (owner 20 Nov: mockup 91 was cut at both sides on the phone).
 
 ## 11 · Where we stand (20 Nov 2026)
 
