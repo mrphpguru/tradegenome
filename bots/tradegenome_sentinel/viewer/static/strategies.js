@@ -33,7 +33,7 @@ async function list() {
   const rows = d.strategies.map((s) => {
     const cells = mk.map((m) => {
       const c = d.cards.find((x) => x.id === s.id && x.market.key === m.key) || {};
-      const href = `/strategies?id=${encodeURIComponent(s.id)}&market=${m.key}`;
+      const href = `strategies?id=${encodeURIComponent(s.id)}&market=${m.key}`;
       if (c.error) return `<td data-m="${esc(m.label)}"><a class="cell" href="${href}">${pill(c.status)}<div class="n neg">${esc(c.error)}</div></a></td>`;
       if (!c.backtest) return `<td data-m="${esc(m.label)}" class="${c.status && c.status !== "not tested" ? "" : "untested"}"><a class="cell" href="${href}">${pill(c.status || "not tested")}<div class="n">no backtest on this market yet</div></a></td>`;
       const p = c.paper || {}, b = c.backtest, r = c.real || {};

@@ -121,7 +121,8 @@
   .card { background: var(--s1); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }
   .card h2 { font-size: 15px; margin: 0 0 10px; } .card h3 { font-size: 13px; margin: 14px 0 6px; color: var(--ink-2); text-transform: uppercase; letter-spacing: .04em; }
   .grid2 { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 14px; }
-  @media (max-width: 1000px) { .grid2 { grid-template-columns: 1fr; } }
+  @media (max-width: 1000px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }  /* a wide table scrolls inside its card, the page never widens */
+  .card { min-width: 0; }
   table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
   th, td { padding: 6px 8px; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; }
   th { color: var(--ink-2); font-weight: 600; font-size: 12px; } th:first-child, td:first-child { text-align: left; }
@@ -154,7 +155,7 @@
     header h1 { font-size: 15px; } #sub { order: 3; flex: 1 0 100%; font-size: 12px; }
     main { padding: 12px 10px 40px; } .card { padding: 12px; }
     th, td { white-space: normal; } .scroll th, .scroll td { white-space: nowrap; }
-    .card > table:not(.matrix), .scroll { display: block; overflow-x: auto; }
+    .card table:not(.matrix), .scroll { display: block; overflow-x: auto; }
     /* the strategy x market table becomes one card per strategy; each cell names its market */
     .matrix, .matrix tbody, .matrix tr, .matrix td { display: block; width: 100%; }
     .matrix tr:first-child { display: none; }
