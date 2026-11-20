@@ -5,6 +5,7 @@ namespace App\Domain\MarketData\Services;
 use App\Domain\MarketData\ControlCenter\ActiveCollectionCatalog;
 use App\Domain\MarketData\MarketServices\PriceBasisResolver;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -25,6 +26,9 @@ use Illuminate\Support\Facades\DB;
 final class CandleHealth
 {
     /** Sync runs every minute (10-min overlapping window); an open market with nothing fresher is stale. */
+    /** Store-wide counts and days held: full scans, refreshed at most this often (F51). */
+    private const SLOW_CACHE_S = 600;
+
     public const STALE_MINUTES = 10;
 
     /** SmartAPI historical can trail by a bar or two; only flag a coverage hole beyond this. */
@@ -97,9 +101,9 @@ final class CandleHealth
             $missing = $hasExpectation ? max(0, $expected - $todayBars) : null;
             $coverage = $hasExpectation ? min(1.0, $todayBars / $expected) : null;
 
-            $retentionDays = $instrumentId === null ? 0 : (int) $bars()
-                ->selectRaw('COUNT(DISTINCT DATE(ts_utc)) c')
-                ->value('c');
+            // days held change about once a day: counted at most every 10 minutes (a full scan, ~0.2 s each, F51)
+            $retentionDays = $instrumentId === null ? 0 : (int) Cache::remember("candle-health:days:{$instrumentId}", self::SLOW_CACHE_S,
+                fn () => $bars()->selectRaw('COUNT(DISTINCT DATE(ts_utc)) c')->value('c'));
 
             $stale = $open && ($lastTs === null || ($age !== null && $age > self::STALE_MINUTES));
             $gappy = $missing !== null && $missing > self::GAP_TOLERANCE;
@@ -146,16 +150,24 @@ final class CandleHealth
     {
         $span = DB::table('instrument_bars')->selectRaw('MIN(ts_utc) lo, MAX(ts_utc) hi')->first();
 
-        return [
+        // the store-wide counts are full scans of the candle table: counted at most every 10 minutes (F51)
+        $slow = Cache::remember('candle-health:store', self::SLOW_CACHE_S, fn () => [
             'totalRows' => (int) DB::table('instrument_bars')->count(),
             'm1Rows' => (int) DB::table('instrument_bars')->where('granularity', self::GRANULARITY)->count(),
             'instruments' => (int) DB::table('instrument_bars')->distinct()->count('instrument_id'),
             'sources' => DB::table('instrument_bars')->distinct()->orderBy('provider')->pluck('provider')->all(),
+            'retentionDays' => (int) DB::table('instrument_bars')->where('granularity', self::GRANULARITY)
+                ->selectRaw('COUNT(DISTINCT DATE(ts_utc)) c')->value('c'),
+        ]);
+
+        return [
+            'totalRows' => $slow['totalRows'],
+            'm1Rows' => $slow['m1Rows'],
+            'instruments' => $slow['instruments'],
+            'sources' => $slow['sources'],
             'earliest' => $span?->lo ? CarbonImmutable::parse($span->lo, 'UTC')->timezone('Asia/Kolkata') : null,
             'latest' => $span?->hi ? CarbonImmutable::parse($span->hi, 'UTC')->timezone('Asia/Kolkata') : null,
-            'retentionDays' => (int) DB::table('instrument_bars')
-                ->where('granularity', self::GRANULARITY)
-                ->selectRaw('COUNT(DISTINCT DATE(ts_utc)) c')->value('c'),
+            'retentionDays' => $slow['retentionDays'],
             // Structurally zero: instrument_id is part of the canonical store's primary key, so a
             // bar without an identity cannot be stored. Kept in the shape the header strip reads.
             'missingIdentity' => 0,
