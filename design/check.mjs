@@ -24,7 +24,10 @@ function pageChecks(o) {
     if (r.right > W + 1 && !layer(el) && !inScroller(el)) out.push({ kind: "off-screen", what: key(el) });
   }
   const boxes = texts.filter((el) => !el.closest("[data-tip],.toast,.tg-tip,svg,canvas")).map((el) => {
-    const range = document.createRange(); range.selectNodeContents(el); const rs = [...range.getClientRects()];
+    const range = document.createRange(); range.selectNodeContents(el);
+    let clip = { left: -1e9, top: -1e9, right: 1e9, bottom: 1e9 };  // what a scroller or a clipped box lets show
+    for (let e = el; e && e !== document.body; e = e.parentElement) { const st = getComputedStyle(e); if (st.overflowX !== "visible" || st.overflowY !== "visible") { const b = e.getBoundingClientRect(); clip = { left: Math.max(clip.left, b.left), top: Math.max(clip.top, b.top), right: Math.min(clip.right, b.right), bottom: Math.min(clip.bottom, b.bottom) }; } }
+    const rs = [...range.getClientRects()].map((q) => ({ left: Math.max(q.left, clip.left), top: Math.max(q.top, clip.top), right: Math.min(q.right, clip.right), bottom: Math.min(q.bottom, clip.bottom) })).filter((q) => q.right > q.left && q.bottom > q.top);
     return { el, rs, layer: layer(el) };
   });
   const seen = new Set(), uniq = (list) => { const m = new Map(); list.forEach((i) => m.set(i.kind + i.what, i)); return [...m.values()]; };
