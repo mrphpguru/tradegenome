@@ -28,8 +28,8 @@ body { margin: 0; background: #8a8f99; font: 14px/1.4 var(--ui); color: var(--in
 .ctl b { font-weight: 600; } .ctl .grp { display: flex; gap: 4px; align-items: center; }
 .ctl button { background: #2a3141; color: #e7eaf0; border: 0; border-radius: 6px; padding: 5px 10px; cursor: pointer; font: inherit; }
 .ctl button.on { background: #8b9cff; color: #0c0f15; } .ctl .note { color: #a1a9b8; margin-left: auto; }
-.stage { display: grid; place-items: start center; padding: 18px 16px 40px; overflow: auto; }
-.screen { background: var(--bg); color: var(--ink); border-radius: 10px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.35); transform-origin: top center; position: relative;
+.stage { display: grid; place-items: start start; padding: 18px 16px 40px; overflow: auto; }
+.screen { background: var(--bg); color: var(--ink); border-radius: 10px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.35); transform-origin: top left; position: relative;
   display: grid; grid-template-columns: 64px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 /* rail (as built) */
 .rail { border-right: 1px solid var(--rule); display: flex; flex-direction: column; align-items: center; padding: 12px 0; gap: 6px; background: var(--bg); }
@@ -99,6 +99,18 @@ canvas { position: absolute; inset: 0; }
 .exitfocus { display: none; position: absolute; right: 80px; top: 26px; border: 1px solid var(--rule-2); background: var(--s1); color: var(--ink); border-radius: 8px; padding: 4px 10px; font: 500 12.5px var(--ui); cursor: pointer; }
 .screen.focus .main { grid-template-rows: 0 0 minmax(0, 1fr); } .screen.focus .top, .screen.focus .bar { overflow: hidden; border: 0; }
 .screen.focus .exitfocus { display: block; } .screen.focus .float { display: none; }
+.chartbox { grid-template-columns: var(--toolw, 0px) minmax(0, 1fr) var(--cv2w, 0px); }
+.cv2 { border-left: 1px solid var(--rule); }
+.wall { display: none; min-height: 0; padding: 14px; gap: 14px; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; background: var(--bg); }
+.screen.walled .wall { display: grid; } .screen.walled .body, .screen.walled .bar { display: none; } .screen.walled .main { grid-template-rows: 44px minmax(0, 1fr); } .screen.tv.walled .main { grid-template-rows: 54px minmax(0, 1fr); }
+.wc { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--s1); border: 1px solid var(--rule); border-radius: 14px; overflow: hidden; min-height: 0; }
+.wc.ring { border-color: var(--hold); box-shadow: 0 0 0 2px var(--hold-bg); }
+.wh { display: flex; align-items: baseline; gap: 14px; padding: 12px 16px 6px; flex-wrap: wrap; }
+.wh b { font-size: calc(22px * var(--k, 1)); font-weight: 650; } .wh .wp { font: 600 calc(26px * var(--k, 1)) var(--num); letter-spacing: -.02em; }
+.wh .wd { font: 500 calc(15px * var(--k, 1)) var(--num); } .wh .wd.dn { color: var(--stop); } .wh .wd.up { color: var(--go); }
+.wh .chip { font-size: calc(14px * var(--k, 1)); margin-left: auto; padding: 5px 12px; }
+.wc .cvw { position: relative; min-height: 0; }
+.screen.tv { --k: 1.35; } .screen.tv .top { font-size: 120%; } .screen.tv .chip, .screen.tv .pos, .screen.tv .live { font-size: 15px; }
 .meas { position: absolute; right: 80px; top: 8px; font: 500 11px var(--num); color: var(--ink-3); background: var(--s2); padding: 2px 7px; border-radius: 6px; pointer-events: none; }
 .callouts { max-width: 980px; margin: 0 auto; padding: 0 16px 110px; color: #e7eaf0; font-size: 14px; }
 .callouts h2 { font-size: 16px; } .callouts li { margin: 4px 0; }
@@ -106,8 +118,9 @@ canvas { position: absolute; inset: 0; }
 </head>
 <body>
 <div class="ctl">
-  <b>Chart page · desktop / laptop · mockup v2 (doc 90)</b>
-  <span class="grp">Screen <button data-size="1366x690" class="on">Laptop 1366</button><button data-size="1536x790">1920 @125%</button><button data-size="1280x650">1920 @150%</button><button data-size="1920x980">Desktop</button></span>
+  <b>Chart page · desktop / laptop · mockup v3 (doc 90)</b>
+  <span class="grp">Screen <button data-size="1366x690" class="on">Laptop 1366</button><button data-size="1536x790">1920 @125%</button><button data-size="1280x650">1920 @150%</button><button data-size="1920x980">Desktop</button><button data-size="2560x1340">32 inch</button><button data-size="1920x1080" data-tv="1">TV 55 inch</button></span>
+  <span class="grp">Layout <button data-layout="one" class="on">One chart</button><button data-layout="two">Two timeframes</button><button data-layout="wall">Wall</button></span>
   <span class="grp">Theme <button data-theme="light" class="on">Light</button><button data-theme="dark">Dark</button></span>
   <span class="grp">Right panel <button data-panel="0" class="on">Closed</button><button data-panel="1">Open</button></span>
   <span class="grp">Drawing tools <button data-tools="0" class="on">Hidden</button><button data-tools="1">Open</button></span>
@@ -163,6 +176,7 @@ canvas { position: absolute; inset: 0; }
       <button class="ic" id="ftoggle" title="Focus: only the chart (or double-click the chart)">⤢</button>
       <button class="ic" title="Chart settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></svg></button>
     </div>
+    <div class="wall" id="wall"></div>
     <div class="body">
       <div class="chartbox">
         <div class="tools"><button class="on">↖</button><button>╱</button><button>→</button><button>—</button><button>│</button><button>▭</button><button>↕</button><button>F</button><button>T</button><hr><button>↶</button><button>🔒</button><button>🗑</button></div>
@@ -173,6 +187,7 @@ canvas { position: absolute; inset: 0; }
           <div class="zoom"><button>−</button><button>+</button><button>⟳</button><button>≫</button></div>
           <span class="meas" id="meas"></span>
         </div>
+        <div class="cv cv2"><canvas id="cv2"></canvas><div class="legend"><b>GOLD · 1H</b> <span>the bigger picture beside the trading timeframe</span></div></div>
       </div>
       <aside class="panel">
         <div class="tabs"><span class="on">Now</span><span>Facts</span><span>Zones</span><span>Evidence</span></div>
@@ -189,6 +204,14 @@ canvas { position: absolute; inset: 0; }
   </div>
 </div></div>
 <div class="callouts">
+  <h2>v3 · big screens: 32 inch monitor and 55 inch TV</h2>
+  <ol>
+    <li><b>32 inch</b> (2560 × 1440): the same page, with the side panel open by default (the screen has room for it) and the candles kept at their size, so more history shows instead of fatter candles.</li>
+    <li><b>Two timeframes</b> (Layout): the trading timeframe beside the bigger one (15M + 1H) on one screen; your choice is remembered per screen size.</li>
+    <li><b>Wall</b> (Layout, and the default on the TV): the four markets at once, big price and change, the coach's answer per market, a ringing setup outlined; read from across the room, no tools.</li>
+    <li><b>TV 55 inch</b> (4K at 200% = 1920 × 1080): type 35% larger and the Wall layout; tap any market to open its chart.</li>
+    <li>Laptop and phone stay as they are: these layouts appear only on wide screens.</li>
+  </ol>
   <h2>v2 · the trader and designer pass (phone unchanged)</h2>
   <ol>
     <li><b>Coach chip</b> in the top bar ("⛔ Stand aside · month brake"): the app's answer is always in sight; a tap opens the side panel on it.</li>
@@ -204,39 +227,56 @@ canvas { position: absolute; inset: 0; }
   </ol>
 </div>
 <script>
-const S = { w: 1366, h: 690, panel: false, tools: false, pos: false, menu: false, focus: false };
+const S = { w: 1366, h: 690, panel: false, tools: false, pos: false, menu: false, focus: false, layout: "one", tv: false };
 const $ = (s) => document.querySelector(s);
 // a gold-like 15M series: drifting down from 3,760 to 3,556 with a pullback, 1 candle every 15 min
-const N = 140, data = []; let p = 3762, seed = 7;
+const N = 140, data = [], DATA = data; let p = 3762, seed = 7;
 const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
 for (let i = 0; i < N; i++) {
   const drift = i < 40 ? -0.25 : i < 70 ? -1.6 : i < 90 ? 0.9 : i < 120 ? -2.1 : -0.4;
   const o = p, c = o + drift + (rnd() - 0.5) * 7, h = Math.max(o, c) + rnd() * 4, l = Math.min(o, c) - rnd() * 4;
   data.push({ o, h, l, c, v: 20 + rnd() * 60 + (Math.abs(c - o) * 6) }); p = c;
 }
+const hourly = []; for (let i = 0; i + 4 <= N; i += 4) { const q = data.slice(i, i + 4); hourly.push({ o: q[0].o, c: q[3].c, h: Math.max(...q.map((d) => d.h)), l: Math.min(...q.map((d) => d.l)), v: q.reduce((a, d) => a + d.v, 0) }); }
+const series = (start, vol, drifts, sd) => { let q = start, s2 = sd; const r2 = () => ((s2 = (s2 * 9301 + 49297) % 233280) / 233280); return Array.from({ length: 140 }, (_, i) => {
+  const o = q, c = o + drifts(i) * vol + (r2() - 0.5) * vol * 3.5, h = Math.max(o, c) + r2() * vol * 2, l = Math.min(o, c) - r2() * vol * 2; q = c; return { o, h, l, c, v: 20 + r2() * 60 }; }); };
+const WALL = [
+  { name: "GOLD", px: "3,556.82", d: "−2.27%", dn: true, chip: "⛔ Stand aside", cls: "stopc", data: data, step: 50, dp: 2 },
+  { name: "SILVER", px: "45.18", d: "−1.64%", dn: true, chip: "watching", cls: "", data: series(46.4, 0.03, (i) => (i < 70 ? -0.4 : 0.1), 11), step: 0.25, dp: 2 },
+  { name: "CRUDE", px: "83.43", d: "+0.21%", dn: false, chip: "◷ FVG ready · limit 83.20", cls: "holdc", ring: true, data: series(82.9, 0.04, (i) => (i < 60 ? 0.3 : -0.1), 23), step: 0.5, dp: 2 },
+  { name: "NATGAS", px: "3.710", d: "−0.80%", dn: true, chip: "● in trade +0.6R", cls: "goc", data: series(3.76, 0.0016, (i) => (i < 90 ? -0.3 : 0.2), 41), step: 0.02, dp: 3 },
+];
+$("#wall").innerHTML = WALL.map((m) => `<div class="wc${m.ring ? " ring" : ""}"><div class="wh"><b>${m.name}</b><span class="wp">${m.data[m.data.length - 1].c.toLocaleString("en-US", { minimumFractionDigits: m.dp, maximumFractionDigits: m.dp })}</span><span class="wd ${m.dn ? "dn" : "up"}">${m.d}</span><span class="chip ${m.cls}">${m.chip}</span></div><div class="cvw"><canvas></canvas></div></div>`).join("");
 const css = (n) => getComputedStyle($("#screen")).getPropertyValue(n).trim();
 function draw() {
-  const cv = $("#cv"), r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  drawChart($("#cv"), { title: "GOLD · 15M", main: true });
+  if (S.layout === "two") drawChart($("#cv2"), { title: "GOLD · 1H", data: hourly, bar: 18 });
+  if (S.layout === "wall") document.querySelectorAll(".cvw canvas").forEach((c, i) => drawChart(c, { title: "", data: WALL[i].data, mini: true, bar: S.tv ? 14 : 12, step: WALL[i].step, dp: WALL[i].dp }));
+}
+function drawChart(cv, o = {}) {
+  const data = o.data || DATA, N = data.length;
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  if (!r.width || !r.height) return;
   cv.width = r.width * dpr; cv.height = r.height * dpr;
   const g = cv.getContext("2d"); g.scale(dpr, dpr);
   const W = r.width, H = r.height, axis = 68, tax = 24, pw = W - axis, ph = H - tax, volH = ph * 0.16;
   g.fillStyle = css("--s1"); g.fillRect(0, 0, W, H);
-  const bar = 18, n = Math.min(N, Math.floor((pw - 40) / bar)), shown = data.slice(N - n);
+  const bar = o.bar || 18, n = Math.min(N, Math.floor((pw - 40) / bar)), shown = data.slice(N - n);
   const hi = Math.max(...shown.map((d) => d.h)), lo = Math.min(...shown.map((d) => d.l)), pad = (hi - lo) * 0.08;
   const Y = (v) => 22 + (1 - (v - (lo - pad)) / ((hi + pad) - (lo - pad))) * (ph - volH - 30);
   // grid + price axis
   g.font = "500 11px Geist Mono, monospace"; g.textBaseline = "middle";
-  const step = 25;
+  const step = o.step || (hi - lo > 300 ? 50 : 25), dp = o.dp ?? 2;
   for (let v = Math.ceil((lo - pad) / step) * step; v < hi + pad; v += step) {
     g.strokeStyle = css("--grid"); g.beginPath(); g.moveTo(0, Y(v)); g.lineTo(pw, Y(v)); g.stroke();
-    g.fillStyle = css("--ink-3"); g.fillText(v.toLocaleString("en-US", { minimumFractionDigits: 2 }), pw + 8, Y(v));
+    g.fillStyle = css("--ink-3"); g.fillText(v.toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp }), pw + 8, Y(v));
   }
   // a faint watermark: a screenshot always says what it is
   g.fillStyle = css("--ink"); g.globalAlpha = 0.05; g.font = "700 64px Geist, sans-serif"; g.textAlign = "center";
-  g.fillText("GOLD · 15M", pw / 2, (ph - volH) / 2 + 20); g.globalAlpha = 1; g.textAlign = "left";
+  g.fillText(o.title || "", pw / 2, (ph - volH) / 2 + 20); g.globalAlpha = 1; g.textAlign = "left";
   // session strip (thin, at the top)
   const sess = [["Asia", 0.0, 0.22], ["London", 0.22, 0.55], ["NY", 0.48, 0.85], ["Asia", 0.85, 1]];
-  sess.forEach(([name, a, b], i) => { g.fillStyle = i % 2 ? css("--sess") : "transparent"; g.fillRect(a * pw, 0, (b - a) * pw, ph);
+  if (!o.mini) sess.forEach(([name, a, b], i) => { g.fillStyle = i % 2 ? css("--sess") : "transparent"; g.fillRect(a * pw, 0, (b - a) * pw, ph);
     g.fillStyle = css("--ink-3"); g.font = "500 10.5px Geist, sans-serif"; g.fillText(name, a * pw + 6, 9); });
   g.strokeStyle = css("--rule"); g.beginPath(); g.moveTo(0, 18); g.lineTo(pw, 18); g.stroke();
   // candles + volume
@@ -249,9 +289,10 @@ function draw() {
   });
   // a few labelled levels, never overlapping
   const last = shown[shown.length - 1].c;
-  const lvl = (v, txt, col, dash) => { g.strokeStyle = col; g.setLineDash(dash ? [5, 4] : []); g.beginPath(); g.moveTo(0, Y(v)); g.lineTo(pw, Y(v)); g.stroke(); g.setLineDash([]);
-    g.fillStyle = col; g.fillRect(pw, Y(v) - 9, axis, 18); g.fillStyle = "#fff"; g.font = "600 11px Geist Mono, monospace"; g.fillText(v.toFixed(2), pw + 6, Y(v));
+  const lvl = (v, txt, col, dash) => { const f = o.dp ?? 2; g.strokeStyle = col; g.setLineDash(dash ? [5, 4] : []); g.beginPath(); g.moveTo(0, Y(v)); g.lineTo(pw, Y(v)); g.stroke(); g.setLineDash([]);
+    g.fillStyle = col; g.fillRect(pw, Y(v) - 9, axis, 18); g.fillStyle = "#fff"; g.font = "600 11px Geist Mono, monospace"; g.fillText(v.toFixed(f), pw + 6, Y(v));
     if (txt) { g.font = "500 11px Geist, sans-serif"; const w = g.measureText(txt).width + 10; g.fillStyle = css("--s1"); g.fillRect(pw - w - 6, Y(v) - 17, w, 15); g.fillStyle = col; g.fillText(txt, pw - w - 1, Y(v) - 9); } };
+  if (!o.main) { lvl(last, "", (last >= data[0].c ? css("--up") : css("--dn")), false); return; }
   lvl(3626.16, "1D PDL · sweep failed", "#a855f7", true);
   lvl(3632.82, "Asia H (forming)", css("--ink-3"), true);
   lvl(last, "", css("--dn"), false);
@@ -270,19 +311,23 @@ function draw() {
 function apply() {
   const sc = $("#screen");
   sc.classList.toggle("menuopen", S.menu); sc.classList.toggle("focus", S.focus);
+  sc.classList.toggle("walled", S.layout === "wall"); sc.classList.toggle("tv", S.tv);
+  sc.style.setProperty("--cv2w", S.layout === "two" ? "38%" : "0px");
   const pos = $("#pos");
   pos.className = "pos" + (S.pos ? " short" : "");
   pos.innerHTML = S.pos ? '<b>SHORT</b> 0.40 @ 3,618.24 · <span class="r">+3.9R</span> · SL 3,633.82' : "Flat";
   sc.style.width = S.w + "px"; sc.style.height = S.h + "px";
   sc.style.setProperty("--panelw", S.panel ? "320px" : "0px"); sc.style.setProperty("--toolw", S.tools ? "40px" : "0px");
   $("#ptoggle").classList.toggle("on", S.panel); $("#ttoggle").classList.toggle("on", S.tools);
-  const k = Math.min(1, (window.innerWidth - 32) / S.w); sc.style.transform = `scale(${k})`; sc.style.marginBottom = `${-(1 - k) * S.h}px`;
+  const k = Math.min(1, (window.innerWidth - 32) / S.w); sc.style.transform = `scale(${k})`; sc.style.marginBottom = `${-(1 - k) * S.h}px`; sc.style.marginRight = `${-(1 - k) * S.w}px`; sc.style.marginLeft = `${Math.max(0, (window.innerWidth - 32 - S.w * k) / 2)}px`;
   requestAnimationFrame(draw);
 }
 document.querySelector(".ctl").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   b.parentElement.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
-  if (b.dataset.size) [S.w, S.h] = b.dataset.size.split("x").map(Number);
+  if (b.dataset.size) { [S.w, S.h] = b.dataset.size.split("x").map(Number); S.tv = !!b.dataset.tv;
+    if (S.tv) { S.layout = "wall"; sync("layout", "wall"); } else if (S.w >= 2500) { S.panel = true; sync("panel", true); } }
+  if (b.dataset.layout) S.layout = b.dataset.layout;
   if (b.dataset.theme) document.documentElement.dataset.theme = b.dataset.theme;
   if (b.dataset.panel) S.panel = b.dataset.panel === "1";
   if (b.dataset.tools) S.tools = b.dataset.tools === "1";
@@ -291,7 +336,7 @@ document.querySelector(".ctl").addEventListener("click", (e) => {
   if (b.dataset.focus) S.focus = b.dataset.focus === "1";
   apply();
 });
-const sync = (key, v) => document.querySelectorAll(`[data-${key}]`).forEach((x) => x.classList.toggle("on", (x.dataset[key] === "1") === v));
+function sync(key, v) { document.querySelectorAll(`[data-${key}]`).forEach((x) => x.classList.toggle("on", typeof v === "string" ? x.dataset[key] === v : (x.dataset[key] === "1") === v)); }
 $("#mkt").onclick = () => { S.menu = !S.menu; sync("menu", S.menu); apply(); };
 $("#coachchip").onclick = () => { S.panel = true; sync("panel", true); apply(); };
 $("#ftoggle").onclick = () => { S.focus = true; sync("focus", true); apply(); };
@@ -299,6 +344,7 @@ $("#exitfocus").onclick = () => { S.focus = false; sync("focus", false); apply()
 $("#cv").ondblclick = () => { S.focus = !S.focus; sync("focus", S.focus); apply(); };
 $("#ptoggle").onclick = () => { S.panel = !S.panel; document.querySelectorAll("[data-panel]").forEach((x) => x.classList.toggle("on", (x.dataset.panel === "1") === S.panel)); apply(); };
 $("#ttoggle").onclick = () => { S.tools = !S.tools; document.querySelectorAll("[data-tools]").forEach((x) => x.classList.toggle("on", (x.dataset.tools === "1") === S.tools)); apply(); };
+$("#wall").onclick = (e) => { if (e.target.closest(".wc")) { S.layout = "one"; sync("layout", "one"); apply(); } };
 window.addEventListener("resize", apply);
 document.fonts.ready.then(apply); apply();
 </script>
