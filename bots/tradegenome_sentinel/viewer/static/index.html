@@ -768,6 +768,19 @@
     .chartfoot { max-height: 40%; overflow-y: auto; scrollbar-width: thin; }
     main > section.side { position: static; align-self: stretch; max-height: none; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 4px; }
   }
+  /* DS3 · F9 (mockup 90 v2: one top bar): wider screens use the phone's command bar too — GOLD ▾ (markets), the
+     ● LIVE chip (tap: Live ⇄ Replay; dot = feed, ⚡ = live price), the clock — and the drawers' buttons with their words.
+     The logo and Home live in the rail; the feed pills fold into the chip; the day picker shows in Replay only. */
+  @media (min-width: 761px) {
+    header.bar { flex-wrap: nowrap; min-height: 48px; gap: 8px; }
+    header .brand, header .pill.replay, header .inst, header .mode, header #feed, header #tickpill, header #homelink,
+    header .pill.session, header .feedinfo, header .sep { display: none !important; }
+    header .mktbtn, header .livechip { display: inline-flex; flex: none; }
+    body.is-live header .daynav, body.is-live header .pill.asof { display: none; }
+    header .daynav { flex: 0 1 auto; min-width: 0; } header #days { max-width: 160px; }
+    header .hdrbtns { margin-left: auto; flex: none; }
+    header .info { margin-left: 0; }
+  }
   @media (min-width: 761px) and (max-width: 1200px) {
     .mid-only { display: inline-flex; }
     main { grid-template-columns: minmax(0, 1fr); }
