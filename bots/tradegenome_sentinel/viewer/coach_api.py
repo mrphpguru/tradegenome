@@ -127,6 +127,9 @@ def build(m, live, portfolio: dict, instrument_rules, now_ms: int | None = None)
         account = sum((Decimal(str(x["balance"])) * (rate if cur == "USDT" else 1) for cur, x in wallets.items()), Decimal(0))
     trades = read("journal", lambda: _journal(now_ms), [])
     me = ci.self_stats(trades, now_ms, rate, _risk_by_market(doc["rules"], wallets, rate), account)
+    ledger = read("account record", lambda: ci.month_ledger(now_ms, rate))  # the brake's base: the 1st + brought in (owner 20 Nov)
+    if ledger:
+        me["month_pct"], me["month_base"] = ledger["pct"], {k: str(round(v, 2)) for k, v in ledger.items()}
     ctx = {"now_ms": now_ms, "bias": ci.bias(view), "atr_ratio": ratio, "atr15": atr15, "price": price, "news": news,
            "session": {"name": sc.label(sid, short=False)} if sid else None,
            "feed_stale": bool(status.get("session_open") and status.get("feed_fresh") is False),

@@ -133,6 +133,59 @@ def self_stats(trades: list[dict], now_ms: int, rate, risk_money, account_inr) -
             "month_pct": (sum((m or 0 for m in month), Decimal(0)) / acc * 100) if acc else None}
 
 
+# ---- the month brake's base from the account record (ACC-1, owner 20 Nov 2026) --------------------------------------
+LEDGER_TTL_S = 300
+_ledger_cache: dict = {}
+
+
+def month_ledger(now_ms: int, rate, user_id: int | None = None, connect=None, rows=None) -> dict | None:
+    """The month for the brake from the trader's account record (TradeGenome Account, docs/ACC-1_ACCOUNT_LEDGER.md):
+    {pct, result, base, opening, moved} in INR, the USDT wallet converted at `rate`. base = the balance on the 1st (the
+    month starts 00:00 UTC = 05:30 IST, as the coach's) + money brought in this month, less taken out; result = the
+    month's trading entries (P&L, fees, funding). None when the record cannot be read or has no capital: the caller
+    falls back. `rows` (currency, kind, before, since) replaces the database read in tests."""
+    t = datetime.fromtimestamp(now_ms / 1000, UTC)
+    m0 = datetime(t.year, t.month, 1, tzinfo=UTC)
+    if rows is None:
+        key = (m0.isoformat(), now_ms // (LEDGER_TTL_S * 1000))
+        if key in _ledger_cache:
+            rows = _ledger_cache[key]
+        else:
+            try:
+                if connect is None:
+                    from bots.tradegenome_sentinel.store.db import connect
+                if user_id is None:
+                    from bots.tradegenome_sentinel.viewer import journal
+                    user_id = journal.user_id()
+                conn = connect()
+                c = conn.cursor()
+                since = m0.strftime("%Y-%m-%d %H:%M:%S")
+                c.execute("SELECT a.currency, t.kind, SUM(CASE WHEN t.occurred_at < %s THEN t.amount ELSE 0 END), "
+                          "SUM(CASE WHEN t.occurred_at >= %s THEN t.amount ELSE 0 END) FROM account_transactions t "
+                          "JOIN trading_accounts a ON a.id = t.trading_account_id WHERE t.user_id = %s AND a.broker = 'coindcx' "
+                          "GROUP BY a.currency, t.kind", (since, since, user_id))
+                rows = [(cur, kind, Decimal(str(b or 0)), Decimal(str(s_ or 0))) for cur, kind, b, s_ in c.fetchall()]
+                conn.close()
+            except Exception:  # noqa: BLE001 - no record: the brake falls back to the old way
+                return None
+            _ledger_cache.clear()
+            _ledger_cache[key] = rows
+    opening = moved = result = Decimal(0)
+    for cur, kind, before, since_m in rows:
+        fx = Decimal(1) if cur == "INR" else (Decimal(str(rate)) if rate else None)
+        if fx is None:
+            continue
+        opening += before * fx
+        if kind in ("deposit", "withdrawal"):
+            moved += since_m * fx
+        else:
+            result += since_m * fx
+    base = opening + moved
+    if base <= 0:
+        return None
+    return {"pct": result / base * 100, "result": result, "base": base, "opening": opening, "moved": moved}
+
+
 def positions(portfolio: dict, market_of_pair: dict[str, str]) -> list[Position]:
     """Every open trade as coach.size.Position: each lot at its own SL (order, typed, else the position's), else the
     whole position at its SL. A pair without a Sentinel market keeps CoinDCX's market name."""

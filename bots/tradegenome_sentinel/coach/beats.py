@@ -105,7 +105,9 @@ def self_beat(ctx: dict, rules: dict) -> tuple[list[dict], bool]:
         half = True
         out.append({"beat": "SELF", "status": AMBER, "text": f"brake: the week is at {Decimal(str(ctx['week_r'])):+.1f}R, half risk this week", "source": "your brakes"})
     if br["month_pct"]["on"] and ctx.get("month_pct") is not None and Decimal(str(ctx["month_pct"])) <= Decimal(br["month_pct"]["value"]):
-        out.append({"beat": "SELF", "status": STOP, "text": f"brake: the month is at {Decimal(str(ctx['month_pct'])):+.1f} % of the account: stand aside, review first",
+        mb = ctx.get("month_base")
+        of = (f"of the month's capital ₹{Decimal(mb['base']):,.0f} (the 1st + brought in)" if mb else "of the account")
+        out.append({"beat": "SELF", "status": STOP, "text": f"brake: the month is at {Decimal(str(ctx['month_pct'])):+.1f} % {of}: stand aside, review first",
                     "source": "your brakes", "limit": "month_brake"})
     return out, half
 
