@@ -89,6 +89,7 @@ The T40 had no room to record beside the six viewers (the first try pushed it in
 
 **Step 2, proven and rolled out one market at a time (21 Nov).**
 - **The check:** `answers saved-vs-viewer --market X` compares every saved day with the running viewer that still holds it in memory, over HTTP, so no second copy of the market is loaded. It needs the same gated cache file and the same replay code.
-- **Crude:** 185 of 185 days identical (bars, facts, bias layer, zones, day list, facts sha256). Worker: 7.8 min, 47 MB on disk.
+- **Crude:** 185 of 185 days identical (bars, facts, bias layer, zones, day list, facts sha256). Worker: 7.8 min, 47 MB on disk. Viewer 1,606 → 1,014 MB right after the switch.
+- **Natgas 173/173, silver 247/247, ETH 261/261, BTC 261/261:** identical; switched on together.
 - **The switch:** saved mode is on only for markets listed in `SAVED_MARKETS` (viewer/server.py), each added after its check passes.
 - **A full recording** (past days plus the first live build) did not fit beside the six viewers: it pushed the T40 into swap on the hard disk. The replay-only check above needs no extra memory. The live answers are recorded for step 3.

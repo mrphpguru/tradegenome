@@ -189,7 +189,7 @@ TICKS_LOCK = threading.Lock()
 # once, the viewer reads a day at a time. TG_REPLAY_MEMORY=1 switches back to building them in this process's memory.
 REPLAY_IN_MEMORY = os.environ.get("TG_REPLAY_MEMORY") == "1"
 # markets whose saved past days were proven identical to the in-memory answers (every day compared); one at a time
-SAVED_MARKETS = frozenset({"cl"})
+SAVED_MARKETS = frozenset({"cl", "natgas", "xag", "eth", "btc"})
 PREPARING = "past days are being prepared after an update (a few minutes); the live chart is not affected"
 
 
