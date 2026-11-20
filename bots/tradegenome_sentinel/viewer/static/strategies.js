@@ -149,7 +149,7 @@ function monthCard(b, p) {
   const months = [...new Set([...Object.keys(b.by_month), ...Object.keys(p.by_month)])].sort();
   const cell = (x) => (x ? `${x.trades} · ${pct(x.win_pct)} · ${usd(x.net_usd)}` : '<span class="mute">—</span>');
   const max = Math.max(1, ...months.map((m) => Math.abs((b.by_month[m] || p.by_month[m] || {}).net_usd || 0)));
-  const bar = (x) => (x ? `<span class="bar" style="width:${Math.round(60 * Math.abs(x.net_usd) / max)}px;background:${x.net_usd >= 0 ? "#22c55e" : "#ef4444"}"></span>` : "");
+  const bar = (x) => (x ? `<span class="bar" style="width:${Math.round(60 * Math.abs(x.net_usd) / max)}px;background:${x.net_usd >= 0 ? "var(--go)" : "var(--stop)"}"></span>` : "");
   return `<div class="card"><h2>Month by month</h2><table><tr><th>Month (IST)</th><th>Backtest · trades · won · net</th><th></th><th>Paper live · trades · won · net</th><th></th></tr>` +
     months.map((m) => `<tr><td>${m}</td><td>${cell(b.by_month[m])}</td><td style="text-align:left">${bar(b.by_month[m])}</td><td>${cell(p.by_month[m])}</td><td style="text-align:left">${bar(p.by_month[m])}</td></tr>`).join("") +
     `</table><p class="mute"><small>Backtest months use the stored history; paper months use the live recorder's candles after it ends. A month in both columns has a week of each at most.</small></p></div>`;
@@ -162,7 +162,7 @@ function istSessionTable(ms, market) {
   const r = (v) => (v == null ? "—" : `<span class="${v > 0 ? "pos" : v < 0 ? "neg" : ""}">${v > 0 ? "+" : ""}${v.toFixed(1)}R</span>`);
   const link = (rule, session) => `${site}/backtest.html?source=${source}&rule=${rule}&session=${encodeURIComponent(session)}`;
   const note = (s) => (s === "18:00-23:00" ? "live rule" : s === "23:00-05:30" ? `<a href="${site}/paper_night.html" target="_blank" rel="noopener">Rule N paper ↗</a>` : s === "All day" ? '<span class="mute">overlaps the others</span>' : '<span class="mute">tracking</span>');
-  const rows = t.rows.map((x) => { const a = x.A, c = x.B; return `<tr${x.session === "18:00-23:00" ? ' style="background:#0f1f17"' : ""}><td>${esc(x.session)}</td><td>${a.trades}</td><td>${pct(a.win_pct)}</td><td>${r(a.net_r)}</td><td>${usd(a.usdt)}</td><td>${a.avg_stop ?? "—"}</td><td>${a.random_as_good == null ? "—" : `${a.random_as_good} of 20`}</td><td><a href="${link("A", x.session)}" target="_blank" rel="noopener">trades ↗</a></td><td>${c.trades} · ${r(c.net_r)}</td><td><a href="${link("B", x.session)}" target="_blank" rel="noopener">trades ↗</a></td><td style="text-align:left">${note(x.session)}</td></tr>`; }).join("");
+  const rows = t.rows.map((x) => { const a = x.A, c = x.B; return `<tr${x.session === "18:00-23:00" ? ' style="background:var(--go-bg)"' : ""}><td>${esc(x.session)}</td><td>${a.trades}</td><td>${pct(a.win_pct)}</td><td>${r(a.net_r)}</td><td>${usd(a.usdt)}</td><td>${a.avg_stop ?? "—"}</td><td>${a.random_as_good == null ? "—" : `${a.random_as_good} of 20`}</td><td><a href="${link("A", x.session)}" target="_blank" rel="noopener">trades ↗</a></td><td>${c.trades} · ${r(c.net_r)}</td><td><a href="${link("B", x.session)}" target="_blank" rel="noopener">trades ↗</a></td><td style="text-align:left">${note(x.session)}</td></tr>`; }).join("");
   return `<h3>Earlier backtest by IST block (doc 58)</h3><div class="scroll"><table><tr><th>Session</th><th>Rule A trades</th><th>Won</th><th>Total</th><th>$</th><th>Avg stop, ticks</th><th>Random as good</th><th></th><th>Rule B trades · total</th><th></th><th></th></tr>${rows}</table></div>` +
     `<p class="mute"><small>Data to ${esc(t.data_to)}, ${t.signals} CHoCH signals, at ${t.qty} quantity, after fees and slippage, without funding. “Trades” opens that session's table and charts. “Random as good” counts 20 runs with coin-flip directions that did as well, so a low number is better. Sessions were read after seeing the data, so this describes and does not prove.</small></p><h3>World session</h3>`;
 }
@@ -210,7 +210,7 @@ function tradesCard(p, market, engine) {
     const chart = story ? `<a href="./?mode=live&story=${encodeURIComponent(sid)}" title="The whole trade told on the chart: how it formed, the SL and every step">story ↗</a>`
       : (market === "xau" || engine === "ngfvg") && now - x.entry_ms < 28 * 86400e3 ? `<a href="${link}" title="Open the chart at this setup">chart ↗</a>` : '<span class="mute" title="Older than the chart\'s 30-day overlay">—</span>';
     const kind = x.skipped ? "skipped" : x.status === "void" ? "void" : x.status === "skip" ? "atrskip" : x.status === "win" ? "win" : x.status === "loss" ? "loss" : "open";
-    return `<tr data-kind="${kind}" data-real="${r ? 1 : 0}"${x.entry_ms >= (p.since_ms || Infinity) ? ' style="background:#0f1f17"' : ""}>` +
+    return `<tr data-kind="${kind}" data-real="${r ? 1 : 0}"${x.entry_ms >= (p.since_ms || Infinity) ? ' style="background:var(--go-bg)"' : ""}>` +
       `<td>${dt(x.entry_ms)}</td><td class="side-${x.side}">${x.side === "short" ? "▼ SELL" : "▲ BUY"}</td>` +
       `<td>${x.entry ?? "—"}</td><td>${x.stop ?? "—"}</td><td>${x.target ?? "—"}</td><td>${x.risk_pts ? (+x.risk_pts).toFixed(UNITS.dp) : "—"}</td>` +
       `<td>${x.exit ?? "—"}</td><td>${x.exit_ms && x.status !== "void" ? dt(x.exit_ms) : "—"}</td><td>${res}</td><td>${x.net_usd != null && !x.skipped ? usd(x.net_usd) : x.skipped ? '<small class="mute">skipped</small>' : "—"}</td>` +
