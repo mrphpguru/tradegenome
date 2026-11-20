@@ -160,6 +160,7 @@ Each step is approved by the owner before the next.
 
 | Date | Decision | Owner's reason |
 |---|---|---|
+| 20 Nov 2026 | No screen is an exception to the rules, the phone included (F8): the phone chart page gets a pull-up sheet instead of scrolling | "Phone is not exception" |
 | 20 Nov 2026 | The gallery (DS1) approved as built; the colours stay plain: one accent, green / amber / red only where they carry meaning | "Trade is storytelling and a journey, so simplicity is the best way to explain." Colour is kept for meaning, never decoration |
 
 ## 14 · Findings tracker
@@ -176,7 +177,7 @@ Every finding of the checks (DS2) and of the owner's review has a row here until
 | F5 | Long doc titles and file names past the screen edge on a phone (All docs open) | Markets | ✓ fixed 20 Nov | they wrap |
 | F6 | CSS / JS sent uncompressed (login page 455 KB against 300) | nginx, every Laravel page | ✓ fixed 20 Nov | gzip for CSS, JS, JSON, SVG (`deploy/nginx/tradegenome-gzip.conf`): the 169 KB stylesheet now travels as 25 KB |
 | F7 | The checker counted text in closed fold-outs and inside scrolling / "…" strips (≈400 false overlaps) | design/check.mjs | ✓ fixed 20 Nov | only painted, visible text is measured |
-| F8 | Phone chart page scrolls: the deck sits below a full-height chart | chart page, phone | **owner decision** | 13 Nov owner: "the chart keeps its full height; the deck sits below it" vs R4 (never scrolls). Options: keep (R4 exception for the phone deck) or the deck in a bottom sheet |
+| F8 | Phone chart page scrolls: the deck and the whole side panel sit below the chart (~2,000 px) | chart page, phone | decided 20 Nov: a sheet · mockup 91 waiting for approval | owner: "phone is not an exception": a pull-up sheet (Peek · Half · Full) that pushes the chart, never covers it (`mockups/91_phone_chart_sheet_mockup.html`) |
 | F9 | Chart gets only ~390 px of a 768 px laptop: two-row header and the deck | chart page | open | the one-row top bar of mockup 90 v2 (approved look) in DS3 L2; the deck into the side panel on wide screens |
 | F10 | Muted grey text below 4.5:1 (dark 4.1, light 3.2) | every page | open | DS5: new `ink-3` shades, chosen by the owner in the gallery |
 | F11 | Light theme green / amber / red text and candles below the standard (up candles 2.1:1) | every page | open | DS5 |
