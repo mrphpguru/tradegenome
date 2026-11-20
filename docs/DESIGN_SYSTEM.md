@@ -205,5 +205,15 @@ Every finding of the checks (DS2) and of the owner's review has a row here until
 | F32 | The chosen timeframe could hide under the ✎ button when the row swipes | chart page | ✓ fixed 20 Nov | the row scrolls it into view |
 | F33 | The phone replay player wrapped to two rows and squeezed the slider | chart page, phone | ✓ fixed 20 Nov | one compact row at every sheet height |
 | F34 | The first dashboard after sign-in takes ~4 s (0.9 s warm); Today 2.3 s | Laravel | open | find the slow queries; budget 1.5 s |
+| F35 | One bar where it fits; the side panel on / off on every screen | chart page, every size | ✓ fixed 20 Nov | the chart's controls join the top bar; measured, never by device: one row with words → one row compact (icons, words in tooltips) → two rows. ▤ Panel on every screen above a phone, remembered, open by default where there is room. 1366 × 768 Live: one row, chart 513 px (386 this morning); Replay: two rows; phone: two rows as before |
+| F36 | Mockup 90 v2 not built yet: the coach chip in the top bar | chart page | open | from mockup 90 v2 |
+| F37 | Mockup 90 v2: the news chip (next high-impact release and the time to it) | chart page | open | |
+| F38 | Mockup 90 v2: the OHLC legend inside the chart | chart page | open | |
+| F39 | Mockup 90 v2: the candle countdown on the price label | chart page | open | |
+| F40 | Mockup 90 v2: your trade in the top bar (side, size, entry, R, SL) | chart page | open | |
+| F41 | Mockup 90 v2: the market list with price, change, genome and state (GOLD ▾) | chart page | open | today GOLD ▾ opens the markets sheet without the genome |
+| F42 | Mockup 90 v2: layer chips (Levels · Zones · Strategies · Sessions) | chart page | open | |
+| F43 | Mockup 90 v2: the watermark (GOLD · 15M) | chart page | open | |
+| F44 | Mockup 90 v2: focus mode (only the chart) | chart page | open | |
 | F25 | Strategies page showed the phone's bottom bar at every width, and the logo as a stray mark | Strategies | ✓ fixed 20 Nov | in the app frame (`TG.rail`): rail on wide screens, bottom bar on a phone |
 
