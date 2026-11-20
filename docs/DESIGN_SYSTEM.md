@@ -197,5 +197,12 @@ Every finding of the checks (DS2) and of the owner's review has a row here until
 | F24 | Strategies market cells linked to `/strategies` at the site root (left from the one-app change) | Strategies | ✓ fixed 20 Nov | relative links, inside the app |
 | F26 | The app's bottom bar (`applinks.js`) carries raw colours | every page | open | DS3: tokens (it also runs on the Laravel pages, which have the `--tg-` names) |
 | F27 | The chart page's scripts draw with ~125 raw colours (app.js 103, story.js 10, …): a dark-theme teal shows on the light background | chart page | open | DS3: canvas colours read from the chart tokens |
+| F28 | Sign-in looked dead on the phone: the button went back to "Sign in" while the dashboard loaded; a second tap cancelled it (the log shows three accepted sign-ins, each dashboard abandoned) | login | ✓ fixed 20 Nov | "Signing in…" stays until the next page opens; a wrong password brings the button back |
+| F29 | The page icon was a 2 MB, 1536 × 1024 logo, loaded on every Laravel page | favicon | ✓ fixed 20 Nov | the symbol alone, 180 × 180, 56 KB |
+| F30 | Replay at 3M steps: a 15M / 1H / 4H candle stayed empty, then appeared whole | chart replay | ✓ fixed 20 Nov | the forming candle shows at every speed |
+| F31 | Replaying today ran past now (18:18 at 13:38): markings moved, no candles | chart replay | ✓ fixed 20 Nov | the clock stops at the latest recorded minute, with a note to switch to Live |
+| F32 | The chosen timeframe could hide under the ✎ button when the row swipes | chart page | ✓ fixed 20 Nov | the row scrolls it into view |
+| F33 | The phone replay player wrapped to two rows and squeezed the slider | chart page, phone | ✓ fixed 20 Nov | one compact row at every sheet height |
+| F34 | The first dashboard after sign-in takes ~4 s (0.9 s warm); Today 2.3 s | Laravel | open | find the slow queries; budget 1.5 s |
 | F25 | Strategies page showed the phone's bottom bar at every width, and the logo as a stray mark | Strategies | ✓ fixed 20 Nov | in the app frame (`TG.rail`): rail on wide screens, bottom bar on a phone |
 
