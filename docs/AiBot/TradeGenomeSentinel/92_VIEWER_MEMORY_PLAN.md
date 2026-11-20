@@ -1,6 +1,6 @@
 # 92 · The market viewers' memory and stalls (plan for the owner)
 
-Docs/DESIGN_SYSTEM.md F48 (memory) and F53 (stalls), measured 20 Nov 2026. **No code yet: the owner chooses.**
+Docs/DESIGN_SYSTEM.md F48 (memory) and F53 (stalls), measured 20 Nov 2026. **Owner, 20 Nov: A, then C.** MySQL stays on the hard disk for now (moving it to the SSD is kept on the list for later).
 
 ## 1 · What was measured
 
