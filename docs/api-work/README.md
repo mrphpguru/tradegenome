@@ -23,6 +23,7 @@ new source) follows the same rules.
 |---|---|
 | [`PLATFORM_ARCHITECTURE.md`](PLATFORM_ARCHITECTURE.md) | **★ THE canonical design.** First-principles, provider-independent Market Data Platform — honest critique of the current design + the four-plane target architecture, answering all of `todo.md`. **Start here.** |
 | [`P1_PLAN.md`](P1_PLAN.md) | **★ The concrete build plan for Phase 1 (Identity Plane)** — CTO-refinement verdicts, the evolved 5-layer model, exact migrations/classes/steps/tests/acceptance, and what's deferred. The thing we execute. |
+| [`14_ONE_FEED_PLATFORM.md`](14_ONE_FEED_PLATFORM.md) | **★ One feed platform for every market (21 Nov 2026, plan):** Laravel = the market-data platform (brokers, identity, store), Sentinel = the engine for every market; standard record, feed handler per venue, Redis bus, phases P1–P6, owner decisions D1–D5. |
 | [`todo.md`](todo.md) | The owner's design brief + CTO refinements (the direction this program follows). |
 | [`00_GOALS.md`](00_GOALS.md) | **What are we trying to achieve?** The objective, scope, and success criteria. |
 | [`02_CURRENT_STATE.md`](02_CURRENT_STATE.md) | **Where are we now?** What's built, current coverage, and the bugs found/fixed on 2026-06-28. |
