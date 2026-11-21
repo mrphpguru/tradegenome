@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Domain\Validation;
 
-use App\Domain\Dataset\Models\MarketCandle;
 use App\Domain\Validation\DTOs\CostModel;
 use App\Domain\Validation\Models\ForwardTest;
 use App\Domain\Validation\Models\ForwardTestSnapshot;
@@ -12,11 +11,12 @@ use App\Domain\Validation\Services\ForwardTestDeployer;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\MarketData\SeedsCanonicalBars;
 use Tests\TestCase;
 
 class ForwardTestEngineTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, SeedsCanonicalBars;
     use \Tests\Support\MarketData\SeedsCanonicalInstrument;
 
     /** @param float[] $closes */
@@ -25,7 +25,7 @@ class ForwardTestEngineTest extends TestCase
         $this->seedCanonicalInstrument('NIFTY');
         $ts = CarbonImmutable::parse('2026-05-14 09:15:00');
         foreach ($closes as $c) {
-            MarketCandle::create([
+            $this->canonicalBarFromLegacyRow([
                 'instrument' => 'NIFTY', 'segment' => 'nse_fo', 'source' => 'smartapi_historical',
                 'granularity' => 'm1', 'contract_expiry' => '',
                 'ts' => $ts, 'open' => $c, 'high' => $c, 'low' => $c, 'close' => $c, 'volume' => 1000,

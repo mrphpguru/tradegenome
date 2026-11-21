@@ -18,6 +18,17 @@ class ContinuousFrontMonthBuilderTest extends TestCase
 {
     use RefreshDatabase;
 
+    /**
+     * These writers fill the retired `market_candles` store, which LegacyCandleWriteGuard blocks in production. Their
+     * behaviour is tested through the guard's deliberate escape hatch; the writers themselves are due for removal
+     * (docs/TODO.md G12).
+     */
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['marketdata.legacy_candle_writes_enabled' => true]);
+    }
+
     private function bar(string $expiry, string $ts, float $close): void
     {
         MarketCandle::create([

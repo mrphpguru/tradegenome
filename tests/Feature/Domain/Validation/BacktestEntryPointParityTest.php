@@ -3,7 +3,6 @@
 namespace Tests\Feature\Domain\Validation;
 
 use App\Domain\Dataset\Enums\Granularity;
-use App\Domain\Dataset\Models\MarketCandle;
 use App\Domain\Validation\DTOs\CostModel;
 use App\Domain\Validation\Enums\Direction;
 use App\Domain\Validation\Models\StrategyDefinition;
@@ -14,6 +13,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Tests\Support\MarketData\SeedsCanonicalInstrument;
+use Tests\Support\MarketData\SeedsCanonicalBars;
 use Tests\TestCase;
 
 /**
@@ -24,7 +24,7 @@ use Tests\TestCase;
  */
 class BacktestEntryPointParityTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, SeedsCanonicalBars;
     use SeedsCanonicalInstrument;
 
     protected function setUp(): void
@@ -92,7 +92,7 @@ class BacktestEntryPointParityTest extends TestCase
     {
         $ts = CarbonImmutable::parse('2026-05-14 09:15:00');
         foreach ($closes as $c) {
-            MarketCandle::create([
+            $this->canonicalBarFromLegacyRow([
                 'instrument' => 'NIFTY', 'segment' => 'nse_fo', 'source' => 'smartapi_historical',
                 'granularity' => 'm1', 'contract_expiry' => '',
                 'ts' => $ts, 'open' => $c, 'high' => $c, 'low' => $c, 'close' => $c, 'volume' => 1000,
@@ -106,7 +106,7 @@ class BacktestEntryPointParityTest extends TestCase
         $rows = [[100, 100, 100, 100], [101, 101, 101, 101], [104, 108, 104, 106], [106, 106, 100, 101], [100, 102, 78, 82]];
         $ts = CarbonImmutable::parse('2026-05-14 09:15:00');
         foreach ($rows as [$o, $h, $l, $c]) {
-            MarketCandle::create([
+            $this->canonicalBarFromLegacyRow([
                 'instrument' => 'NIFTY', 'segment' => 'nse_fo', 'source' => 'smartapi_historical',
                 'granularity' => 'm5', 'contract_expiry' => '',
                 'ts' => $ts, 'open' => $o, 'high' => $h, 'low' => $l, 'close' => $c, 'volume' => 1000,

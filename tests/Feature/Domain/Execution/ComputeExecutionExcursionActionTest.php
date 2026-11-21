@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Domain\Execution;
 
-use App\Domain\Dataset\Models\MarketCandle;
 use App\Domain\Execution\Actions\ComputeExecutionExcursionAction;
 use App\Domain\Execution\Enums\Direction;
 use App\Domain\Execution\Enums\ExecutionEnvironment;
@@ -11,15 +10,12 @@ use App\Domain\Execution\Enums\LegKind;
 use App\Domain\Execution\Enums\LegSide;
 use App\Domain\Execution\Models\StrategyExecution;
 use App\Domain\Execution\Models\TradeLeg;
-use App\Domain\MarketData\Identity\Models\Exchange;
-use App\Domain\MarketData\Identity\Models\ExchangeSegment;
-use App\Domain\MarketData\Identity\Models\Instrument;
-use App\Domain\MarketData\Identity\Models\Underlying;
 use App\Domain\Strategy\Models\Strategy;
 use App\Domain\Strategy\Models\StrategyVersion;
 use App\Domain\Trades\Enums\Market;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\MarketData\SeedsCanonicalBars;
 use Tests\TestCase;
 
 /**
@@ -29,7 +25,7 @@ use Tests\TestCase;
  */
 class ComputeExecutionExcursionActionTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, SeedsCanonicalBars;
 
     private User $user;
     private StrategyVersion $version;
@@ -42,7 +38,7 @@ class ComputeExecutionExcursionActionTest extends TestCase
         $this->version = StrategyVersion::create([
             'strategy_id' => $strategy->id, 'version_number' => 1, 'is_active' => true, 'effective_from' => now(),
         ]);
-        $this->seedNiftyInstrument();
+        $this->seedCanonicalInstrument('NIFTY');  // the canonical key format (CanonicalKeyBuilder), as production
     }
 
     public function test_computes_and_persists_excursion_from_the_warehouse(): void
@@ -93,20 +89,6 @@ class ComputeExecutionExcursionActionTest extends TestCase
         $this->assertNull($execution->fresh()->mfe_points);
     }
 
-    private function seedNiftyInstrument(): void
-    {
-        $exchange = Exchange::create(['code' => 'NSE', 'name' => 'NSE']);
-        $segment = ExchangeSegment::create([
-            'exchange_id' => $exchange->id, 'code' => 'NSE_IDX', 'name' => 'NSE Index', 'kind' => 'index',
-            'session_open' => '09:15:00', 'session_close' => '15:30:00',
-        ]);
-        $underlying = Underlying::create(['exchange_segment_id' => $segment->id, 'symbol' => 'NIFTY', 'asset_class' => 'index']);
-        Instrument::create([
-            'underlying_id' => $underlying->id, 'exchange_segment_id' => $segment->id,
-            'kind' => Instrument::KIND_INDEX, 'symbol' => 'NIFTY', 'canonical_key' => 'NSE_IDX|NIFTY|spot',
-        ]);
-    }
-
     private function closedLong(): StrategyExecution
     {
         $execution = StrategyExecution::create([
@@ -140,12 +122,12 @@ class ComputeExecutionExcursionActionTest extends TestCase
     private function seedCandles(string $high, string $low): void
     {
         // Two 1-min bars inside the 09:20–09:40 window: extremes are high 112 / low 98.
-        MarketCandle::create([
+        $this->canonicalBarFromLegacyRow([
             'instrument' => 'NIFTY', 'segment' => 'nse_idx', 'source' => 'smartapi_historical',
             'granularity' => 'm1', 'contract_expiry' => '', 'ts' => '2026-05-29 09:25:00',
             'open' => '100', 'high' => $high, 'low' => '100', 'close' => $high, 'volume' => 100,
         ]);
-        MarketCandle::create([
+        $this->canonicalBarFromLegacyRow([
             'instrument' => 'NIFTY', 'segment' => 'nse_idx', 'source' => 'smartapi_historical',
             'granularity' => 'm1', 'contract_expiry' => '', 'ts' => '2026-05-29 09:35:00',
             'open' => $high, 'high' => $high, 'low' => $low, 'close' => '100', 'volume' => 100,

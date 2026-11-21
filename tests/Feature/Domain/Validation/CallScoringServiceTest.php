@@ -3,7 +3,6 @@
 namespace Tests\Feature\Domain\Validation;
 
 use App\Domain\Dataset\Enums\Granularity;
-use App\Domain\Dataset\Models\MarketCandle;
 use App\Domain\Validation\Enums\Direction;
 use App\Domain\Validation\Enums\Outcome;
 use App\Domain\Validation\Enums\Regime;
@@ -12,6 +11,7 @@ use App\Domain\Validation\Models\Influencer;
 use App\Domain\Validation\Models\InfluencerCall;
 use App\Domain\Validation\Services\CallScoringService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\MarketData\SeedsCanonicalBars;
 use Tests\TestCase;
 
 /**
@@ -20,11 +20,11 @@ use Tests\TestCase;
  */
 class CallScoringServiceTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, SeedsCanonicalBars;
 
     private function candle(string $ts, float $close, float $high, float $low, float $open): void
     {
-        MarketCandle::create([
+        $this->canonicalBarFromLegacyRow([
             'instrument' => 'NIFTY', 'segment' => 'nse_fo', 'source' => 'smartapi_historical',
             'granularity' => 'd1', 'contract_expiry' => '', 'ts' => $ts,
             'open' => $open, 'high' => $high, 'low' => $low, 'close' => $close, 'volume' => 1, 'oi' => null,

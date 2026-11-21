@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Domain\Validation;
 
-use App\Domain\Dataset\Models\MarketCandle;
 use App\Domain\Validation\Enums\Direction;
 use App\Domain\Validation\Enums\ExitKind;
 use App\Domain\Validation\DTOs\TradeOutcome;
@@ -11,11 +10,12 @@ use App\Domain\Validation\Inspector\TradeInspectorAssembler;
 use App\Domain\Validation\Models\StrategyDefinition;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\MarketData\SeedsCanonicalBars;
 use Tests\TestCase;
 
 class TradeInspectorAssemblerTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, SeedsCanonicalBars;
     use \Tests\Support\MarketData\SeedsCanonicalInstrument;
 
     /** Seed a controlled NIFTY m1 path: flat warmup, entry, a +20 excursion, exit, then continuation. */
@@ -41,7 +41,7 @@ class TradeInspectorAssemblerTest extends TestCase
             $ts = $ts->addMinute();
         }
         foreach ($rows as $r) {
-            MarketCandle::create([
+            $this->canonicalBarFromLegacyRow([
                 'instrument' => 'NIFTY', 'segment' => 'nse_fo', 'source' => 'smartapi_historical',
                 'granularity' => 'm1', 'contract_expiry' => '',
                 'ts' => $r['ts'], 'open' => $r['close'], 'high' => $r['high'], 'low' => $r['low'],

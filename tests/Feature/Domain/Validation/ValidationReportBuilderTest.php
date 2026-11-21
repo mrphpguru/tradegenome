@@ -2,21 +2,21 @@
 
 namespace Tests\Feature\Domain\Validation;
 
-use App\Domain\Dataset\Models\MarketCandle;
 use App\Domain\Validation\Enums\Direction;
 use App\Domain\Validation\Models\Influencer;
 use App\Domain\Validation\Services\ValidationReportBuilder;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\MarketData\SeedsCanonicalBars;
 use Tests\TestCase;
 
 class ValidationReportBuilderTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, SeedsCanonicalBars;
 
     private function candle(string $date, float $open, float $close): void
     {
-        MarketCandle::create([
+        $this->canonicalBarFromLegacyRow([
             'instrument' => 'NIFTY', 'segment' => 'nse_fo', 'source' => 'smartapi_historical',
             'granularity' => 'd1', 'contract_expiry' => '', 'ts' => $date.' 00:00:00',
             'open' => $open, 'high' => max($open, $close) + 1, 'low' => min($open, $close) - 1,

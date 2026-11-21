@@ -9,12 +9,13 @@ use App\Domain\Dataset\Enums\DataSource;
 use App\Domain\Dataset\Enums\DatasetKind;
 use App\Domain\Dataset\Enums\Granularity;
 use App\Domain\Dataset\Enums\Segment;
-use App\Domain\Dataset\Models\MarketCandle;
+use App\Domain\Dataset\Readers\CanonicalSeriesResolver;
 use App\Domain\MarketData\Models\OptionChainCapture;
 use App\Domain\MarketData\Services\MarketSession;
 use App\Domain\MarketData\Services\RegimeClassifier;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Computes coverage for a dataset over a window (Dataset Explorer context, Phase 2).
@@ -34,6 +35,7 @@ final class CoverageScanner
     public function __construct(
         private readonly MarketSession $session,
         private readonly RegimeClassifier $regimes,
+        private readonly CanonicalSeriesResolver $resolver,
     ) {}
 
     public function scan(DatasetId $id, ?TimeWindow $window = null): DatasetCoverage
@@ -108,35 +110,44 @@ final class CoverageScanner
     }
 
     /**
-     * Candle coverage: a real bar-count ratio (fixed cadence), unlike the per_capture density heuristic.
-     *
-     * Aggregated entirely in SQL — never loads raw bars. A multi-year 1-min series is millions of
-     * rows; materializing them into Carbon objects here OOM'd/segfaulted the post-ingest catalog
-     * refresh (NIFTY m1 at ~418k rows hit the 512M limit), which silently blocked any further
-     * backfill. COUNT/MIN/MAX + a per-session GROUP BY (≈one row per trading day) keep memory flat.
+     * Candle coverage from the canonical store (`instrument_bars`), over the same instruments the CandleReader reads:
+     * the index / spot / equity instrument of that symbol, else the underlying's dated futures (the continuous series
+     * is stitched from them). Any provider — which vendor supplied a bar is provenance, not identity. Until 21 Nov 2026
+     * this scanned the frozen legacy `market_candles`, so the Lab's default windows and its has() precondition saw
+     * nothing after the August canonical cutover. Aggregated entirely in SQL (COUNT / MIN / MAX and one row per
+     * trading day): a multi-year 1-min series must never be loaded as rows (it once ran the process out of memory).
      */
     private function scanCandles(DatasetId $id, ?TimeWindow $window): DatasetCoverage
     {
-        $base = MarketCandle::query()
-            ->where('instrument', $id->instrument)
-            ->where('granularity', $id->granularity->value)
-            ->where('source', $id->source->value)
-            ->where('contract_expiry', '!=', 'front') // exclude the derived continuous series
-            ->when($window, fn ($q) => $q->whereBetween('ts', [$window->from, $window->to]));
+        $spot = $this->resolver->spotOrIndex($id->instrument);
+        $ids = $spot !== null ? [$spot] : array_column($this->resolver->frontMonthChain($id->instrument), 'id');
+        if ($ids === []) {
+            return $this->empty();
+        }
 
-        $agg = (clone $base)->selectRaw('COUNT(*) n, MIN(ts) lo, MAX(ts) hi, MIN(segment) segment')->first();
+        $base = DB::table('instrument_bars')
+            ->whereIn('instrument_id', $ids)
+            ->where('granularity', $id->granularity->value)
+            ->when($window, fn ($q) => $q->whereBetween('ts_utc', [
+                $window->from->utc()->format('Y-m-d H:i:s'), $window->to->utc()->format('Y-m-d H:i:s'),
+            ]));
+
+        $agg = (clone $base)->selectRaw('COUNT(*) n, MIN(ts_utc) lo, MAX(ts_utc) hi')->first();
         $actual = (int) ($agg->n ?? 0);
         if ($actual === 0) {
             return $this->empty();
         }
+        $agg->segment = DB::table('instruments as i')
+            ->join('exchange_segments as s', 's.id', '=', 'i.exchange_segment_id')
+            ->join('exchanges as e', 'e.id', '=', 's.exchange_id')
+            ->where('i.id', $ids[0])->value('e.code');
 
         // One row per trading day (date => bar count) — bounded by session count, not bar count.
         $perDay = (clone $base)
-            ->selectRaw('DATE(ts) d, COUNT(*) c')
-            ->groupByRaw('DATE(ts)')
-            ->orderByRaw('DATE(ts)')
+            ->selectRaw('DATE(ts_utc) d, COUNT(*) c')
+            ->groupByRaw('DATE(ts_utc)')
+            ->orderByRaw('DATE(ts_utc)')
             ->pluck('c', 'd');
-
         $expectedPerSession = $this->candleExpectedPerSession($id->granularity, $agg->segment);
         $expected = $perDay->count() * $expectedPerSession;
 

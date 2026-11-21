@@ -2,20 +2,20 @@
 
 namespace Tests\Feature\Domain\Validation;
 
-use App\Domain\Dataset\Models\MarketCandle;
 use App\Domain\Validation\Models\Influencer;
 use App\Domain\Validation\Services\ValidationLeaderboard;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\MarketData\SeedsCanonicalBars;
 use Tests\TestCase;
 
 class ValidationLeaderboardTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, SeedsCanonicalBars;
 
     private function candle(string $date, float $value): void
     {
-        MarketCandle::create([
+        $this->canonicalBarFromLegacyRow([
             'instrument' => 'NIFTY', 'segment' => 'nse_fo', 'source' => 'smartapi_historical',
             'granularity' => 'd1', 'contract_expiry' => '', 'ts' => $date.' 00:00:00',
             'open' => $value, 'high' => $value + 1, 'low' => $value - 1, 'close' => $value, 'volume' => 1, 'oi' => null,

@@ -2,18 +2,18 @@
 
 namespace Tests\Feature\Livewire\Lab;
 
-use App\Domain\Dataset\Models\MarketCandle;
 use App\Domain\Validation\Models\StrategyDefinition;
 use App\Livewire\Lab\BacktestWorkspace;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Tests\Support\MarketData\SeedsCanonicalBars;
 use Tests\TestCase;
 
 class BacktestWorkspaceTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, SeedsCanonicalBars;
     use \Tests\Support\MarketData\SeedsCanonicalInstrument;
 
     protected function setUp(): void
@@ -26,7 +26,7 @@ class BacktestWorkspaceTest extends TestCase
     {
         $ts = CarbonImmutable::parse('2026-05-14 09:15:00');
         foreach ($closes as $c) {
-            MarketCandle::create([
+            $this->canonicalBarFromLegacyRow([
                 'instrument' => 'NIFTY', 'segment' => 'nse_fo', 'source' => 'smartapi_historical',
                 'granularity' => 'm1', 'contract_expiry' => '',
                 'ts' => $ts, 'open' => $c, 'high' => $c, 'low' => $c, 'close' => $c, 'volume' => 1000,
@@ -55,7 +55,7 @@ class BacktestWorkspaceTest extends TestCase
         // Only 1-minute candles are stored. An m5 strategy must still backtest — by resampling.
         $ts = CarbonImmutable::parse('2026-05-14 09:15:00');
         foreach ([10, 10, 11, 12, 13, 9, 8, 7, 14, 15] as $c) {
-            MarketCandle::create([
+            $this->canonicalBarFromLegacyRow([
                 'instrument' => 'NIFTY', 'segment' => 'nse_fo', 'source' => 'smartapi_historical',
                 'granularity' => 'm1', 'contract_expiry' => '',
                 'ts' => $ts, 'open' => $c, 'high' => $c, 'low' => $c, 'close' => $c, 'volume' => 1000,

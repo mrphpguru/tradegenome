@@ -2,18 +2,18 @@
 
 namespace Tests\Feature\Livewire\Lab;
 
-use App\Domain\Dataset\Models\MarketCandle;
 use App\Domain\Validation\Models\StrategyDefinition;
 use App\Livewire\Lab\StrategyDetail;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Tests\Support\MarketData\SeedsCanonicalBars;
 use Tests\TestCase;
 
 class StrategyDetailTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, SeedsCanonicalBars;
 
     private function emaStrategy(): StrategyDefinition
     {
@@ -38,7 +38,7 @@ class StrategyDetailTest extends TestCase
     private function seedCandles(): void
     {
         foreach ([0, 1, 2] as $i) {
-            MarketCandle::create([
+            $this->canonicalBarFromLegacyRow([
                 'instrument' => 'NIFTY', 'segment' => 'nse_fo', 'source' => 'smartapi_historical',
                 'granularity' => 'm1', 'contract_expiry' => '',
                 'ts' => CarbonImmutable::parse('2026-05-14 09:15:00')->addMinutes($i),

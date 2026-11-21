@@ -6,18 +6,18 @@ use App\Domain\Dataset\DTOs\DatasetId;
 use App\Domain\Dataset\Enums\DataSource;
 use App\Domain\Dataset\Enums\DatasetKind;
 use App\Domain\Dataset\Enums\Granularity;
-use App\Domain\Dataset\Models\MarketCandle;
 use App\Domain\Dataset\Services\CoverageScanner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\MarketData\SeedsCanonicalBars;
 use Tests\TestCase;
 
 class CandleCoverageTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, SeedsCanonicalBars;
 
     private function candle(string $ts, string $granularity): void
     {
-        MarketCandle::create([
+        $this->canonicalBarFromLegacyRow([
             'instrument' => 'TIDX', 'segment' => 'nse_fo', 'source' => 'smartapi_historical',
             'granularity' => $granularity, 'contract_expiry' => '', 'ts' => $ts,
             'open' => 100, 'high' => 101, 'low' => 99, 'close' => 100, 'volume' => 1, 'oi' => null,
