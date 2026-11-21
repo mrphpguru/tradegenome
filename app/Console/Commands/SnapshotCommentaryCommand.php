@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Domain\MarketData\Contracts\CommentaryEngine;
 use App\Domain\MarketData\Services\Commentary\CommentarySnapshotRecorder;
 use App\Domain\MarketData\Services\OptionChainMigration;
+use App\Domain\MarketData\Time\MarketContextBinding;
 use Illuminate\Console\Command;
 
 /**
@@ -18,8 +19,12 @@ class SnapshotCommentaryCommand extends Command
 
     protected $description = 'Generate + store OI-migration commentary snapshots (MD-3).';
 
-    public function handle(OptionChainMigration $migration, CommentaryEngine $engine, CommentarySnapshotRecorder $recorder): int
+    public function handle(OptionChainMigration $migration, CommentaryEngine $engine, CommentarySnapshotRecorder $recorder, MarketContextBinding $binding): int
     {
+        // A scheduled snapshot reads the moving present: it says so (the one sanctioned way to the wall clock). Without
+        // it the replay-aware code below throws "No market context is bound" (~104 failed runs a day, 21 Nov 2026).
+        $binding->bindLive();
+
         $instruments = $this->option('instrument')
             ? [strtoupper($this->option('instrument'))]
             : collect(config('marketdata.capture.underlyings', []))->pluck('name')->all();
