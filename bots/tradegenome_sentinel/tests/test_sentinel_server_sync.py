@@ -127,3 +127,10 @@ def test_a_long_check_never_holds_up_the_copy(monkeypatch, tmp_path):
         assert ss.main(["sync"]) == 0
         assert ss.main(["verify"]) == 0  # a second check steps aside
     assert ran == ["sync"]
+
+
+def test_one_run_deletes_at_most_its_row_budget(monkeypatch):
+    monkeypatch.setattr(ss, "PURGE_MAX_ROWS", 250)
+    days = [("instrument_bars", date(2026, 9, d), 100) for d in (1, 2, 3, 4)]
+    errors, _, deleted = run_purge(monkeypatch, days, lambda sql: 100)
+    assert errors == 0 and len(deleted) == 2  # 1 and 2 Sep; 3 Sep would pass the budget

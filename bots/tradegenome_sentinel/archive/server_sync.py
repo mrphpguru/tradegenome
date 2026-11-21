@@ -81,6 +81,9 @@ KEEP_DAYS = {"option_chain_strikes": 30, "option_chain_commentary_snapshots": 60
              "instrument_quotes": 60, "provider_health_events": 60, "observations": 60}
 CAPTURE_CHILDREN = ("option_chain_strikes", "option_chain_commentary_snapshots", "option_chain_pattern_occurrences")
 DELETE_CHUNK = 10_000
+# Every deleted row is written to the server's binary log (ROW format, kept 1 day) and the server disk is small:
+# ~75 MB of log per million rows, so one run deletes at most this many rows and the nightly run works off a backlog.
+PURGE_MAX_ROWS = 5_000_000
 ALERT_STATE = db.REPO / "storage" / "bot-sentinel" / "logs" / "market_archive_alerts.json"
 ALERT_EVERY = timedelta(hours=6)
 
@@ -317,6 +320,7 @@ def purge(apply: bool) -> int:
     local = Local(e)
     today = datetime.now(UTC).date()
     errors = 0
+    budget = PURGE_MAX_ROWS
     for table in KEEP_DAYS:
         t = BY_NAME[table]
         for day, confirmed_rows in purgeable(local, table, today):
@@ -337,9 +341,13 @@ def purge(apply: bool) -> int:
             if not apply:
                 print(f"would delete {table} {day}: {now_rows} rows", flush=True)
                 continue
+            if now_rows > budget and budget < PURGE_MAX_ROWS:  # a day bigger than the whole budget still goes alone
+                print(f"row budget for this run used ({PURGE_MAX_ROWS - budget} deleted); the rest next run", flush=True)
+                return errors
             deleted = int(remote(e, delete_script(table, where), timeout=3600).strip().splitlines()[-1])
             local.one("UPDATE market_archive_days SET purged_at=UTC_TIMESTAMP() WHERE table_name=%s AND day=%s",
                       (table, day))
+            budget -= now_rows
             print(f"deleted {table} {day}: {deleted} rows", flush=True)
     return errors
 
