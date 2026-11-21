@@ -23,7 +23,7 @@ final class BrokerFeedManager implements BrokerSessionProvider
 
     public function provider(): BrokerProvider
     {
-        return BrokerProvider::from((string) config('brokerfeed.default', 'smartapi'));
+        return BrokerProvider::fromConfigKey((string) config('brokerfeed.default', 'smartapi'));
     }
 
     public function authenticate(int $userId): BrokerSessionData
