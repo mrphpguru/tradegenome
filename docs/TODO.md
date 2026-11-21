@@ -46,6 +46,18 @@ owner's design briefs for those areas, kept as history. New work goes here (item
   - [ ] S3 ERRORS per day (19–20 Nov): Kotak sidecar quotes HTTP 502 "Please set the Neo symbol max value" ×5,304; SmartAPI HTTP 403 marketData ×1,524 + login ×30; provider fallback ×5,626; no provider could serve ×2,226; canonical bar conflict refused ×2,040; market:snapshot-commentary fails ×104 ("No market context is bound"); MySQL deadlocks ×38.
   - [ ] S4 CODE: the server runs c68be273 (16 Aug 2026), three months behind main, with 4 uncommitted local changes. Since the 21 Nov history rewrite a plain `git pull` there will fail: deploy = fetch + move to origin/main after keeping the local changes.
   - [ ] S5 the T40's db:pull from the server is switched off (DB_PULL_SCHEDULE_ENABLED=false); its SSH key path in .env is the home PC's (C:/Users/DELL/...), the password works.
+  - PRODUCTION SERVER WORK (owner 21 Nov: "add those in to do for production server work"), each needs the owner's go on the server:
+    - [ ] P1 laravel.log → daily files, 14 kept (frees ~0.9 GB now) — S1
+    - [ ] P2 2 GB swap file — S2 (the OOM restarts)
+    - [ ] P3 binary logs kept 3 days instead of ~28 (frees ~2.2 GB) — S1
+    - [ ] P4 logrotate limits for /var/log (584 MB) — S1
+    - [ ] P5 Kotak quotes "Please set the Neo symbol max value" ×5,304/day: the batch is larger than Neo allows — S3
+    - [ ] P6 SmartAPI HTTP 403 (marketData ×1,524, login ×30): key, IP allowlist or expiry — S3
+    - [ ] P7 market:snapshot-commentary fails ×104/day ("No market context is bound") — S3
+    - [ ] P8 provider fallbacks / "no provider could serve" / bar conflicts refused / deadlocks: investigate after P5–P6 — S3
+    - [ ] P9 deploy current main safely (keep the 4 local changes; the history was rewritten 21 Nov, so fetch + move, not pull; migrations; restart services) — S4
+    - [ ] P10 the other sites on the same disk (globetraderNew 2.6 GB, -v1, marketplace): owner: keep or move — S1
+  - [ ] ARCHIVE + RETENTION PLAN (owner 21 Nov: all data on the T40, the server keeps a short window, space never runs out): docs/api-work/15_SERVER_TO_T40_ARCHIVE_PLAN.md. Steps R0 space now → R1 secure access (SSH key + read-only MySQL user) → R2 bars / quotes / health events incremental (a full reload would wipe the T40's history once the server trims) → R3 catch-up (~7–11 weeks, ~50 M strike rows) + 15-minute sync → R4 nightly rows + checksum confirmation per table per day → R5 backup of the archive (SSD + home PC) → R6 retention (strikes partitioned; only confirmed days dropped) → R7 alerts. OWNER DECISIONS A-1 windows (30 days strikes / 60 the rest), A-2 15 min, A-3 SSD backup, A-4 binlogs 3 days, A-5 server pages show the window only.
   - [ ] S6 DECISION (ONE_PRODUCT_PLAN C1): where the product runs — the server (public, 4 GB) and the T40 (Sentinel, 16 GB) — and how data flows between them.
 - [ ] 0f. Engine convergence (ONE_PRODUCT_PLAN C5, SC-1 R2): PHP engines (Price Structure Engine, MD-3 OI engine, acquisition jobs) move to Python only after a proven-identical comparison; then the PHP copy is removed. No new PHP engine code from 21 Nov.
 
