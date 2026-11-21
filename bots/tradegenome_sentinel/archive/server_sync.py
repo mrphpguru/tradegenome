@@ -37,6 +37,7 @@ from bots.tradegenome_sentinel.store import db
 
 UTC = timezone.utc
 LOCK = db.REPO / "storage" / "bot-sentinel" / "logs" / "market_archive.lock"
+VERIFY_LOCK = LOCK.with_name("market_archive_verify.lock")  # a long check must never hold up the 15-minute copy
 
 
 @dataclass(frozen=True)
@@ -411,7 +412,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     chosen = [BY_NAME[n] for n in a.tables.split(",")] if getattr(a, "tables", None) else list(TABLES)
     LOCK.parent.mkdir(parents=True, exist_ok=True)
-    with open(LOCK, "w") as lf:
+    with open(VERIFY_LOCK if a.cmd == "verify" else LOCK, "w") as lf:
         try:
             fcntl.flock(lf, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:

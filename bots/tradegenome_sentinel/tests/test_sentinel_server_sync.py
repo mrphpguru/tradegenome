@@ -112,3 +112,18 @@ def test_without_apply_nothing_is_deleted(monkeypatch):
     days = [("instrument_bars", date(2026, 9, 1), 100)]
     _, _, deleted = run_purge(monkeypatch, days, lambda sql: 100, apply=False)
     assert deleted == []
+
+
+def test_a_long_check_never_holds_up_the_copy(monkeypatch, tmp_path):
+    import fcntl
+    monkeypatch.setattr(ss, "LOCK", tmp_path / "market_archive.lock")
+    monkeypatch.setattr(ss, "VERIFY_LOCK", tmp_path / "market_archive_verify.lock")
+    ran = []
+    monkeypatch.setattr(ss, "sync", lambda tables, minutes: ran.append("sync") or [])
+    monkeypatch.setattr(ss, "verify", lambda tables, days: ran.append("verify") or [])
+    monkeypatch.setattr(ss, "health", lambda send=True: [])
+    with open(ss.VERIFY_LOCK, "w") as held:  # a full-history check is running
+        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        assert ss.main(["sync"]) == 0
+        assert ss.main(["verify"]) == 0  # a second check steps aside
+    assert ran == ["sync"]
