@@ -69,6 +69,8 @@ The `docs/` folder is the canonical source of truth. There is no README.
 | `docs/TX-1_BEAT_01_DAY.md` | **FROZEN — Beat #1 (Day) of the Decision Spine.** The "what kind of day am I walking into" frame: glance+explain modes, inform-never-instruct discipline. Do not revisit unless real user feedback proves it failing. |
 | `docs/TX-2_BEAT_02_FOCUS.md` | **FROZEN — Beat #2 (Focus) of the Decision Spine.** The "Opportunity Board": opportunities only (Ready/Building/Quiet), NEW/UPDATED badges + silence, strategy-aware recency, standing landscape stateless-legible. Responsibilities live in Self, not here. Do not revisit unless real user feedback proves it failing. (Beat #3 Trust next.) |
 | `docs/ACC-1_ACCOUNT_LEDGER.md` | **Canonical for ACC-1 · Trading account ledger (basic, SHIPPED 2026-11-19).** Read before touching `app/Domain/Account/`, `/admin/account`, or the CoinDCX wallet-entry feed (`bots/tradegenome_sentinel/account/capital.py`). |
+| `docs/SYSTEM_CODING.md` | **★ SC-1 · The System Coding Standard (owner, 21 Nov 2026): the rule for every line of PHP and Python.** One owner per concept (search both sides before writing), Laravel = product, every engine/worker = Python, four contracts, accuracy-first (prove identical), versions for every rule, nothing hard-coded, Laravel migrations, tests, no garbage, one to-do. Definition of done in §2. |
+| `docs/TODO.md` | **★ THE one to-do list for the whole product.** Every finding and "do later" decision is ADDED as a dated line under its item; never rewrite or delete earlier lines. |
 | `docs/ONE_PRODUCT_PLAN.md` | **★ TradeGenome as ONE product (owner, 21 Nov 2026, plan):** Laravel = product shell + system of record (users, journal, executions, analytics, strategy registry, market-data platform); Sentinel = the Python engine service (market engines, charts, strategy evaluation, alerts); one owner per concept, four contracts, convergence road C1–C8, owner decisions D-1…D-6. Read before adding anything that exists on the other side. |
 | `docs/DESIGN_SYSTEM.md` | **DS-1 · The design system: the rule for every screen in every project here (owner, 20 Nov 2026).** Read before ANY UI work. Ten standards (tokens, space-not-devices layout, components, gallery, one system for Sentinel + Laravel, WCAG 2.2 AA, visual tests at 400/1366/2560/3840, performance budget, interaction rules, recorded decisions) + the definition of done. Doc 83 (look) and doc 90 (layout, multi-chart panes) are its chapters. The phone is not exempt. |
 | `docs/task.md` | The current phase brief — always check what phase is active before starting work |
@@ -213,6 +215,7 @@ These rules are enforced by tests. Breaking them fails CI.
 
 ## How Claude should work in this repo
 
+- **Follow `docs/SYSTEM_CODING.md` (SC-1) for every change and add findings to `docs/TODO.md`** — one owner per concept, no duplicates, Laravel = product, Python = engines/workers.
 - **Always check `docs/task.md` first** when starting a session — it carries the current phase brief and any user replies.
 - **Update `docs/task.md` references when phases change** — the active phase shifts more often than this file gets updated. Source of truth for "what's active right now" is `docs/task.md`, not this file.
 - **Prefer extending existing DDD bounded contexts** under `app/Domain/<Context>/` over creating new top-level structure.
