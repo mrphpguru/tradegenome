@@ -131,8 +131,9 @@ The server's retention reads only those confirmations.
 
 ## 6 · Space that never runs out (guards)
 
-- **Binary logs:** keep **3 days** instead of 30, which frees ~2.2 GB. They exist for crash recovery; the T40 archive
-  plus backups do the rest.
+- **Binary logs:** they are written at ~800 MB a day (measured 21 Nov), so 3 days is ~2.4 GB. Keep **1 day** until the
+  T40 archive and its backup hold, then turn them off (they serve replication and point-in-time recovery only; InnoDB's
+  redo log does crash recovery).
 - **laravel.log:** daily files, **14 kept** (frees ~0.9 GB now).
 - **System logs (/var/log, 584 MB):** logrotate limits.
 - **Swap:** a 2 GB swap file. The scheduler was killed by the OOM killer 39 times, and the server has no swap.
@@ -179,5 +180,5 @@ that day.
 | A-1 | Server windows | **30 days** strikes; **60 days** everything else in classes A / B |
 | A-2 | Sync interval | **15 minutes** |
 | A-3 | Backup target | the **SSD** in the T40 (erases its old Windows) + weekly to the home PC |
-| A-4 | Binary logs on the server | **3 days** |
+| A-4 | Binary logs on the server | **1 day** now (3 days set 21 Nov freed little: ~800 MB a day are written); **off** once R3–R5 hold |
 | A-5 | The server's pages for old days (OI replay, history) | read only the window on the server; full history is on the T40 (the product decision in ONE_PRODUCT_PLAN C1) |
