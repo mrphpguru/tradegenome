@@ -1,0 +1,14 @@
+[Unit]
+Description=TradeGenome fyers market-data sidecar (broker gateway; host and port from its own config)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=sunanda
+WorkingDirectory=/home/sunanda/sentinel/tradegenome/sidecar-fyers
+ExecStart=/home/sunanda/sentinel/tradegenome/sidecar-fyers/.venv/bin/python main.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

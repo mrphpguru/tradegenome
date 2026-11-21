@@ -122,3 +122,9 @@ def session_activate(x_sidecar_key: str | None = Header(default=None)):
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
     return {"activated": True, **token_manager.status()}
+
+
+if __name__ == "__main__":  # the service entry: host and port from the sidecar's config, never from the unit file
+    import uvicorn
+
+    uvicorn.run(app, host=config.HOST, port=config.PORT, ws="none")

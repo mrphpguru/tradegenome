@@ -152,3 +152,9 @@ def stream_stop() -> dict:
     if _stream is not None:
         _stream.stop()
     return {"streaming": False}
+
+
+if __name__ == "__main__":  # the service entry: host and port from the sidecar's config, never from the unit file
+    import uvicorn
+
+    uvicorn.run(app, host=config.HOST, port=config.PORT, ws="none")

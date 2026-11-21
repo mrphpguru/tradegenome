@@ -7,6 +7,7 @@ uses; the sidecar only reads them.
 import hashlib
 import os
 from pathlib import Path
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 
@@ -31,7 +32,8 @@ TOTP_SECRET = _clean(os.getenv("FYERS_TOTP_SECRET"))   # base32 2FA seed
 VAGATOR_BASE = _clean(os.getenv("FYERS_VAGATOR_BASE")) or "https://api-t1.fyers.in/vagator/v2"
 
 # Sidecar's own HTTP surface — distinct from the Kotak sidecar (8765).
-HOST = _clean(os.getenv("FYERS_SIDECAR_HOST")) or "127.0.0.1"
+# FYERS_SIDECAR_HOST is the URL Laravel calls (config/fyers.php sidecar_url); the sidecar binds to its host part.
+HOST = urlparse(_clean(os.getenv("FYERS_SIDECAR_HOST"))).hostname or _clean(os.getenv("FYERS_SIDECAR_HOST")) or "127.0.0.1"
 PORT = int(_clean(os.getenv("FYERS_SIDECAR_PORT")) or "8766")
 SECRET = _clean(os.getenv("FYERS_SIDECAR_SECRET"))     # shared-secret for internal callers
 
