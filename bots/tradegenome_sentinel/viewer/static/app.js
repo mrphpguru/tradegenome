@@ -388,7 +388,6 @@ function render() {
       `<td class="dist ${r.where}">${d}</td><td>${Nearby.price(r.abs, DP)}</td><td>${st}</td><td>${fmt(ts(f.confirmed_at)).slice(5, 16)}</td></tr>`;
   }).join("")}</table>` : `<div class="note">${ref && nb.eligible ? "No eligible fact matches the filters." : "No confirmed facts near price yet."}</div>`;
   $("detail").innerHTML = detail(selF, selSt);
-  renderCandidates(cv);
   renderTrade();
   renderCoach();
   renderOthers();
