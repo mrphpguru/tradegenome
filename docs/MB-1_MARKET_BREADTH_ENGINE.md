@@ -3,7 +3,7 @@
 > **Canonical for MB-1 · Market Breadth Intelligence Engine (design complete, no code).**
 > Read before adding any breadth capture, snapshot table, participation metric, breadth
 > event, or breadth UI. Requirements source: `docs/task.md`. This is a **foundational
-> engine**, not a dashboard — the breadth panels of the Morning Brief (`docs/img/morningbrief.png`)
+> engine**, not a dashboard — the breadth panels of the Morning Brief (`docs/trader-os/img/morningbrief.png`)
 > are one *consumer* of it.
 >
 > **STATUS: design v0.1 — awaiting owner approval of this document before any code.**
