@@ -6,6 +6,8 @@ tables into the T40's MySQL, proves each completed day identical (rows + checksu
 
     python -m bots.tradegenome_sentinel.archive.server_sync sync [--tables a,b] [--max-minutes N]
     python -m bots.tradegenome_sentinel.archive.server_sync verify [--days N] [--tables a,b]
+    python -m bots.tradegenome_sentinel.archive.server_sync purge [--yes]
+    python -m bots.tradegenome_sentinel.archive.server_sync nightly        verify, then purge, then the health check
     python -m bots.tradegenome_sentinel.archive.server_sync status
 
 Market tables only: product and user data never travel this way. Nothing local is ever dropped or truncated:
@@ -70,6 +72,16 @@ TABLES = (
     Table("instrument_quotes", "window", "DATE(ts_utc)", window_days=1),
 )
 BY_NAME = {t.name: t for t in TABLES}
+
+# The server's window per table in days (owner 21 Nov 2026, A-1: strikes 30, the rest 60). Identity tables are never
+# purged. Order: children before parents — a day's captures go only after that day's strikes, snapshots and patterns.
+KEEP_DAYS = {"option_chain_strikes": 30, "option_chain_commentary_snapshots": 60, "option_chain_pattern_occurrences": 60,
+             "option_chain_daily_baselines": 60, "option_chain_captures": 60, "instrument_bars": 60,
+             "instrument_quotes": 60, "provider_health_events": 60, "observations": 60}
+CAPTURE_CHILDREN = ("option_chain_strikes", "option_chain_commentary_snapshots", "option_chain_pattern_occurrences")
+DELETE_CHUNK = 10_000
+ALERT_STATE = db.REPO / "storage" / "bot-sentinel" / "logs" / "market_archive_alerts.json"
+ALERT_EVERY = timedelta(hours=6)
 
 
 def env() -> dict:
@@ -282,6 +294,91 @@ def verify(tables: list[Table], days: int) -> int:
     return bad
 
 
+# ---- purge: the server keeps its window; only days confirmed here are deleted there ---------------------------------
+def purgeable(local: Local, table: str, today: date) -> list[tuple[date, int]]:
+    """Confirmed, not yet purged days of `table` older than its window, oldest first, with the confirmed server rows."""
+    cutoff = today - timedelta(days=KEEP_DAYS[table])
+    rows = local.all("SELECT day, server_rows FROM market_archive_days WHERE table_name=%s AND status IN "
+                     "('confirmed','recopied') AND purged_at IS NULL AND day < %s ORDER BY day", (table, cutoff))
+    return [(r[0], int(r[1])) for r in rows]
+
+
+def delete_script(table: str, where: str) -> str:
+    sql = f"DELETE FROM {table} WHERE {where} LIMIT {DELETE_CHUNK}; SELECT ROW_COUNT();"
+    return ("total=0\nwhile :; do n=$(mysql --defaults-group-suffix=_retention -N -B tradegenome <<'SQL'\n"
+            f"{sql}\nSQL\n); total=$((total+n)); [ \"$n\" -gt 0 ] || break; sleep 0.2; done; echo $total\n")
+
+
+def purge(apply: bool) -> int:
+    """Delete on the server every confirmed day older than its window; `apply` False only lists them. Returns errors."""
+    e = env()
+    local = Local(e)
+    today = datetime.now(UTC).date()
+    errors = 0
+    for table in KEEP_DAYS:
+        t = BY_NAME[table]
+        for day, confirmed_rows in purgeable(local, table, today):
+            where = day_where(e, t, day)
+            if where is None:
+                continue
+            if table == "option_chain_captures":  # its children cascade: they must already be gone on the server
+                kids = sum(int(remote_rows(e, f"SELECT COUNT(*) FROM {c} WHERE {day_where(e, BY_NAME[c], day)}")[0][0])
+                           for c in CAPTURE_CHILDREN if day_where(e, BY_NAME[c], day) is not None)
+                if kids:
+                    continue
+            now_rows = int(remote_rows(e, f"SELECT COUNT(*) FROM {table} WHERE {where}")[0][0])
+            if now_rows != confirmed_rows:  # the server changed after the proof: check again, delete nothing
+                local.one("UPDATE market_archive_days SET status='stale' WHERE table_name=%s AND day=%s", (table, day))
+                print(f"{table} {day}: {now_rows} rows now vs {confirmed_rows} confirmed — re-verify, not deleted", flush=True)
+                errors += 1
+                continue
+            if not apply:
+                print(f"would delete {table} {day}: {now_rows} rows", flush=True)
+                continue
+            deleted = int(remote(e, delete_script(table, where), timeout=3600).strip().splitlines()[-1])
+            local.one("UPDATE market_archive_days SET purged_at=UTC_TIMESTAMP() WHERE table_name=%s AND day=%s",
+                      (table, day))
+            print(f"deleted {table} {day}: {deleted} rows", flush=True)
+    return errors
+
+
+# ---- health: Telegram when the archive or the server needs a look (at most once per kind every 6 hours) -------------
+def problems(e: dict, local: Local) -> list[tuple[str, str]]:
+    out = []
+    pct = int(remote(e, "df --output=pcent / | tail -1").strip().rstrip("%"))
+    if pct >= 80:
+        out.append(("disk", f"server disk {pct} % full" + (" — ALARM" if pct >= 90 else "")))
+    failed = local.one("SELECT COUNT(*) FROM market_sync_runs WHERE ok=0 AND started_at > UTC_TIMESTAMP() - INTERVAL 1 HOUR")[0]
+    if failed:
+        out.append(("sync", f"{failed} archive copy failure(s) in the last hour (market_sync_runs)"))
+    last_ok = local.one("SELECT MAX(started_at) FROM market_sync_runs WHERE ok=1")[0]
+    if last_ok is None or datetime.now(UTC).replace(tzinfo=None) - last_ok > timedelta(hours=1):
+        out.append(("lag", f"no successful archive copy since {last_ok} UTC"))
+    bad = local.one("SELECT COUNT(*) FROM market_archive_days WHERE status IN ('different','stale') AND "
+                    "checked_at < UTC_TIMESTAMP() - INTERVAL 3 DAY")[0]
+    if bad:
+        out.append(("proof", f"{bad} table-day(s) unconfirmed for 3 days (market_archive_days)"))
+    return out
+
+
+def health(send: bool = True) -> list[str]:
+    import json
+    e = env()
+    found = problems(e, Local(e))
+    try:
+        state = json.loads(ALERT_STATE.read_text())
+    except (OSError, ValueError):
+        state = {}
+    now = datetime.now(UTC)
+    due = [(k, m) for k, m in found if now - datetime.fromisoformat(state.get(k, "2000-01-01T00:00:00+00:00")) >= ALERT_EVERY]
+    if due and send:
+        from bots.tradegenome_sentinel.alerts import notify
+        notify.telegram("🗄 Market archive\n" + "\n".join(f"• {m}" for _, m in due))
+        state.update({k: now.isoformat() for k, _ in due})
+        ALERT_STATE.write_text(json.dumps(state))
+    return [m for _, m in found]
+
+
 def status() -> None:
     e = env()
     local = Local(e)
@@ -302,9 +399,15 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("--tables")
     v.add_argument("--days", type=int, default=3)
     sub.add_parser("status")
+    pg = sub.add_parser("purge")
+    pg.add_argument("--yes", action="store_true", help="delete (without it: only list what would be deleted)")
+    n = sub.add_parser("nightly")
+    n.add_argument("--days", type=int, default=7)
     a = ap.parse_args(argv)
     if a.cmd == "status":
         status()
+        for m in health(send=False):
+            print("problem:", m)
         return 0
     chosen = [BY_NAME[n] for n in a.tables.split(",")] if getattr(a, "tables", None) else list(TABLES)
     LOCK.parent.mkdir(parents=True, exist_ok=True)
@@ -315,7 +418,16 @@ def main(argv: list[str] | None = None) -> int:
             print("another archive run is still working; this one exits", flush=True)
             return 0
         if a.cmd == "sync":
-            return 1 if sync(chosen, a.max_minutes) else 0
+            failed = sync(chosen, a.max_minutes)
+            health()
+            return 1 if failed else 0
+        if a.cmd == "purge":
+            return 1 if purge(a.yes and env().get("DB_ARCHIVE_PURGE") == "1") else 0  # two keys: --yes and the .env flag
+        if a.cmd == "nightly":
+            bad = verify(list(TABLES), a.days)
+            errors = purge(env().get("DB_ARCHIVE_PURGE") == "1")
+            health()
+            return 1 if bad or errors else 0
         return 1 if verify(chosen, a.days) else 0
 
 

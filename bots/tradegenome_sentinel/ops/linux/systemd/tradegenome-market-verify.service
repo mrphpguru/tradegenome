@@ -1,5 +1,5 @@
 [Unit]
-Description=TradeGenome market archive: prove each completed day identical to the server (rows + checksum)
+Description=TradeGenome market archive nightly: prove each completed day (rows + checksum), delete confirmed old days on the server (when DB_ARCHIVE_PURGE=1), health
 After=network-online.target mysql.service
 
 [Service]
@@ -9,4 +9,4 @@ WorkingDirectory=/home/sunanda/sentinel/tradegenome
 Environment=PYTHONPATH=/home/sunanda/sentinel/tradegenome
 Nice=10
 IOSchedulingClass=idle
-ExecStart=/home/sunanda/sentinel/tradegenome/bots/.venv/bin/python -m bots.tradegenome_sentinel.archive.server_sync verify --days 7
+ExecStart=/home/sunanda/sentinel/tradegenome/bots/.venv/bin/python -m bots.tradegenome_sentinel.archive.server_sync nightly --days 7

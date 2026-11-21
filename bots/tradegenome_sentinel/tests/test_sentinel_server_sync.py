@@ -54,3 +54,61 @@ def test_a_different_day_is_recopied_without_replacing_a_parent(monkeypatch, nam
     L.one = lambda self, sql, args=(): next(sums_iter) if sql.startswith("SELECT") else None
     assert ss.verify_day({}, L(), ss.BY_NAME[name], date(2026, 11, 20), ["a"]) == "recopied"
     assert calls == [how]
+
+
+# ---- purge (R6) ------------------------------------------------------------------------------------------------------
+def test_windows_and_children_first():
+    assert ss.KEEP_DAYS["option_chain_strikes"] == 30 and ss.KEEP_DAYS["instrument_bars"] == 60
+    order = list(ss.KEEP_DAYS)
+    for c in ss.CAPTURE_CHILDREN:
+        assert order.index(c) < order.index("option_chain_captures")
+    for identity in ("instruments", "provider_instrument_map", "underlyings", "products"):
+        assert identity not in ss.KEEP_DAYS
+
+
+def test_delete_script_is_chunked_and_uses_the_retention_login():
+    s = ss.delete_script("instrument_bars", "ts_utc >= '2026-09-01' AND ts_utc < '2026-09-02'")
+    assert "--defaults-group-suffix=_retention" in s and f"LIMIT {ss.DELETE_CHUNK}" in s and "ROW_COUNT()" in s
+
+
+class FakeLocal:
+    def __init__(self, days):
+        self.days, self.updates = days, []
+
+    def all(self, sql, args=()):
+        return [(d, n) for (t, d, n) in self.days if t == args[0] and d < args[1]]
+
+    def one(self, sql, args=()):
+        self.updates.append((sql.split()[0], args))
+
+
+def run_purge(monkeypatch, days, server_counts, apply=True):
+    deleted = []
+    monkeypatch.setattr(ss, "env", lambda: {})
+    local = FakeLocal(days)
+    monkeypatch.setattr(ss, "Local", lambda e: local)
+    monkeypatch.setattr(ss, "remote_rows", lambda e, sql: [["1", "2"]] if "MIN(id)" in sql else [[str(server_counts(sql))]])
+    monkeypatch.setattr(ss, "remote", lambda e, script, timeout=600: (deleted.append(script), "7\n")[1])
+    monkeypatch.setattr(ss, "datetime", type("D", (), {"now": staticmethod(lambda tz=None: __import__("datetime").datetime(2026, 12, 31, tzinfo=tz))}))
+    return ss.purge(apply), local, deleted
+
+
+def test_purge_deletes_only_confirmed_old_days_and_never_a_changed_one(monkeypatch):
+    days = [("instrument_bars", date(2026, 9, 1), 100), ("instrument_bars", date(2026, 9, 2), 100)]
+    counts = lambda sql: 100 if "2026-09-01" in sql else 120  # 2 Sep changed on the server after its proof
+    errors, local, deleted = run_purge(monkeypatch, days, counts)
+    assert errors == 1 and len(deleted) == 1 and "2026-09-01" in deleted[0]
+    assert ("UPDATE", ("instrument_bars", date(2026, 9, 2))) in local.updates  # marked stale, to verify again
+
+
+def test_a_capture_day_waits_for_its_children(monkeypatch):
+    days = [("option_chain_captures", date(2026, 9, 1), 50)]
+    counts = lambda sql: 3 if "option_chain_strikes" in sql else 50  # its strikes are still on the server
+    _, _, deleted = run_purge(monkeypatch, days, counts)
+    assert deleted == []
+
+
+def test_without_apply_nothing_is_deleted(monkeypatch):
+    days = [("instrument_bars", date(2026, 9, 1), 100)]
+    _, _, deleted = run_purge(monkeypatch, days, lambda sql: 100, apply=False)
+    assert deleted == []
