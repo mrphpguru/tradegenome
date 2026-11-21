@@ -71,7 +71,7 @@ class StrategyEvaluateCommand extends Command
         ));
 
         if ($series->isEmpty()) {
-            $this->warn("No candles for {$instrument} {$granularity->value} in window — ingest first (dataset:ingest-candles).");
+            $this->warn("No candles for {$instrument} {$granularity->value} in window — is it collected? A live bars collection policy (Market data → Onboard) keeps it current; history: market:backfill-history --instrument={$instrument}.");
 
             return self::SUCCESS;
         }

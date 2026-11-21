@@ -75,7 +75,7 @@ class StrategyDetailTest extends TestCase
         Livewire::test(StrategyDetail::class, ['strategy' => $this->emaStrategy()])
             ->assertSee('Fix the data gap')                   // next action
             ->assertSee('Awaiting data — candles not ingested') // validation status
-            ->assertSee('dataset:ingest-candles');            // actionable hint
+            ->assertSee('market:backfill-history');           // actionable hint
     }
 
     public function test_runnable_recommends_backtest(): void

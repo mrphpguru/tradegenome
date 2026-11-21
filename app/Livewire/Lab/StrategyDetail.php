@@ -136,7 +136,7 @@ class StrategyDetail extends Component
 
         return $cov !== null
             ? ['kind' => 'backtest', 'title' => 'Run a backtest', 'body' => 'Your sequence is built — backtest to see how it behaved.', 'cta' => 'Open Backtest', 'tab' => 'backtest', 'enabled' => true, 'hint' => null]
-            : ['kind' => 'fix_data', 'title' => 'Fix the data gap', 'body' => "No candles are ingested for {$instrument} · {$granularity}.", 'cta' => 'How to ingest', 'tab' => null, 'enabled' => false, 'hint' => "php artisan dataset:ingest-candles --instrument={$instrument} --granularity={$granularity}"];
+            : ['kind' => 'fix_data', 'title' => 'Fix the data gap', 'body' => "No candles are collected for {$instrument} · {$granularity}.", 'cta' => 'How to collect', 'tab' => null, 'enabled' => false, 'hint' => "Add a live bars collection policy for {$instrument} (Market data → Onboard); history: php artisan market:backfill-history --instrument={$instrument}"];
     }
 
     /** @return array{summary:?string,best:?string,worst:?string} */
@@ -185,7 +185,7 @@ class StrategyDetail extends Component
             return ['kind' => 'fix_rules', 'title' => 'Fix the strategy rules', 'body' => $expr->reason ?? 'A rule is not supported by the engine.', 'cta' => 'Edit rules', 'tab' => null, 'enabled' => false, 'hint' => null];
         }
         if ($cov === null) {
-            return ['kind' => 'fix_data', 'title' => 'Fix the data gap', 'body' => "No candles are ingested for {$instrument} · {$granularity}.", 'cta' => 'How to ingest', 'tab' => null, 'enabled' => false, 'hint' => "php artisan dataset:ingest-candles --instrument={$instrument} --granularity={$granularity}"];
+            return ['kind' => 'fix_data', 'title' => 'Fix the data gap', 'body' => "No candles are collected for {$instrument} · {$granularity}.", 'cta' => 'How to collect', 'tab' => null, 'enabled' => false, 'hint' => "Add a live bars collection policy for {$instrument} (Market data → Onboard); history: php artisan market:backfill-history --instrument={$instrument}"];
         }
 
         return ['kind' => 'backtest', 'title' => 'Run a backtest', 'body' => 'Rules are valid and data is present — backtest to see how it behaved.', 'cta' => 'Open Backtest', 'tab' => 'backtest', 'enabled' => true, 'hint' => null];

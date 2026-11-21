@@ -2,29 +2,31 @@
 
 namespace App\Console\Commands;
 
+use App\Domain\Dataset\Readers\CanonicalSeriesResolver;
+use App\Domain\MarketData\ControlCenter\ActiveCollectionCatalog;
 use App\Domain\Validation\Enums\ForwardTestStatus;
 use App\Domain\Validation\Models\ForwardTest;
 use Illuminate\Console\Command;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
- * Keeps deployed forward tests fed (FT-1's hard dependency). For every instrument under an
- * active forward test, pulls a small rolling window of fresh candles via dataset:ingest-candles
- * (SmartAPI Historical), then advances every active test over the new data. Idempotent;
- * per-instrument ingest failures are non-fatal so one bad symbol doesn't stop the rest.
+ * Keeps deployed forward tests fed (FT-1's hard dependency): checks that every instrument under an active forward
+ * test is collected by the canonical bar sync, then advances every active test over the data that sync stored.
  *
- * This is the "tomorrow's market data arrives → the strategy updates" half of the loop.
+ * Forward tests read the canonical store (`instrument_bars`), which the scheduled canonical sync keeps current under
+ * the instrument's collection policy. Until 21 Nov 2026 this command downloaded candles itself through
+ * dataset:ingest-candles, a writer of the retired `market_candles` store that LegacyCandleWriteGuard blocks, so the
+ * refresh failed silently after the August cutover (docs/TODO.md G12). It never creates a collection policy: what
+ * the platform collects is the owner's decision, so an uncollected instrument is reported, not added.
  */
 class ForwardRefreshFeedCommand extends Command
 {
-    private const MCX_FUTURES = ['CRUDEOIL', 'NATURALGAS'];
+    protected $signature = 'forward:refresh-feed';
 
-    protected $signature = 'forward:refresh-feed
-        {--lookback=3 : Days of candles to (re)fetch up to today}';
+    protected $description = 'Check each active forward test\'s instrument is collected (canonical bars), then advance the tests (FT-1).';
 
-    protected $description = 'Ingest fresh candles for active forward tests, then advance them (FT-1).';
-
-    public function handle(): int
+    public function handle(CanonicalSeriesResolver $resolver, ActiveCollectionCatalog $collection): int
     {
         $targets = $this->targets();
         if ($targets->isEmpty()) {
@@ -33,43 +35,29 @@ class ForwardRefreshFeedCommand extends Command
             return self::SUCCESS;
         }
 
-        $to = now()->toDateString();
-        $from = now()->subDays(max(1, (int) $this->option('lookback')))->toDateString();
-        $ingested = 0;
-
+        $collected = 0;
         foreach ($targets as $t) {
-            $params = [
-                'symbol' => $t['instrument'],
-                '--exchange' => $t['exchange'],
-                '--granularity' => $t['granularity'],
-                '--from' => $from,
-                '--to' => $to,
-            ];
-            if ($t['frontMonth']) {
-                $params['--front-month'] = true;
-            }
-
-            $code = $this->callSilently('dataset:ingest-candles', $params);
-            if ($code === self::SUCCESS) {
-                $ingested++;
-                $this->line("✓ {$t['instrument']} {$t['granularity']} refreshed");
+            if ($this->isCollected($t['instrument'], $resolver, $collection)) {
+                $collected++;
+                $this->line("✓ {$t['instrument']} {$t['granularity']} collected by the canonical bar sync");
             } else {
-                $this->warn("✗ {$t['instrument']} {$t['granularity']} — no fresh candles ingested (feed dry or unavailable; skipped)");
+                $this->warn("✗ {$t['instrument']} {$t['granularity']} has no live bars collection policy — its forward tests "
+                    .'see no new bars until one is added (Market data → Onboard); history: php artisan market:backfill-history '
+                    ."--instrument={$t['instrument']}");
             }
         }
 
         $this->call('forward:advance', ['--all' => true]);
 
-        $this->info("Feed refresh complete — {$ingested}/{$targets->count()} instruments fed, active tests advanced.");
+        $this->info("Feed check complete — {$collected}/{$targets->count()} instruments collected, active tests advanced.");
 
         return self::SUCCESS;
     }
 
     /**
-     * Distinct (instrument, granularity) under active forward tests, with the SmartAPI
-     * exchange + front-month flag each needs. Public + side-effect-free for testing.
+     * Distinct (instrument, granularity) under active forward tests. Public + side-effect-free for testing.
      *
-     * @return Collection<int, array{instrument:string,granularity:string,exchange:string,frontMonth:bool}>
+     * @return Collection<int, array{instrument:string,granularity:string}>
      */
     public function targets(): Collection
     {
@@ -81,14 +69,21 @@ class ForwardRefreshFeedCommand extends Command
                 'granularity' => (string) $t->granularity,
             ])
             ->unique(fn ($t) => $t['instrument'].'|'.$t['granularity'])
-            ->map(function (array $t) {
-                $isMcx = in_array($t['instrument'], self::MCX_FUTURES, true);
-
-                return $t + [
-                    'exchange' => $isMcx ? 'MCX' : 'NSE',
-                    'frontMonth' => $isMcx,
-                ];
-            })
             ->values();
+    }
+
+    /** The instruments the CandleReader reads for this symbol (index / spot, else its futures): any one collected. */
+    private function isCollected(string $symbol, CanonicalSeriesResolver $resolver, ActiveCollectionCatalog $collection): bool
+    {
+        $spot = $resolver->spotOrIndex($symbol);
+        $ids = $spot !== null ? [$spot] : array_column($resolver->frontMonthChain($symbol), 'id');
+        foreach ($ids as $id) {
+            $product = DB::table('instruments')->where('id', $id)->value('product_id');
+            if ($collection->instrumentHasLiveBars($id, $product !== null ? (int) $product : null)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
