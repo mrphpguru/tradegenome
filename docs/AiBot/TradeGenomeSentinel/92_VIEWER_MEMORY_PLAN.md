@@ -107,4 +107,11 @@ The T40 had no room to record beside the six viewers (the first try pushed it in
 - **`gc.freeze()`** after start-up (gated minutes, facts, saved past days) and again after the first live build: those objects leave the collector's scans. Nothing is computed differently; frozen objects are still freed by reference counting.
 - **The viewer's state moves to `viewer/state.py`.** The saved-set worker imports it, not the HTTP routes, so editing `viewer/server.py` no longer makes every market rebuild its past days. This deploy is the last one that does (sets checked file by file against the verified ones).
 
-**Step 3b, the live worker, only if 3a leaves stalls:** measured again after 3a, and decided on the numbers.
+**Step 3a measured (21 Nov, 04:30–04:55 UTC).**
+- **Past days:** after the move to `viewer/state.py` every market rebuilt its saved set once; all 1,353 days compared value for value with the verified sets: identical.
+- **Collector:** before the freeze, full collections took 0.5–1.1 s. After it (3.2–4.5 million objects frozen per viewer) full collections still run about once a minute at 0.15–0.6 s, because each live build makes millions of new objects.
+- **Stalls unchanged:** median 35–45 ms, p90 77–87 ms, p99 0.95–1.75 s, max ~2 s. The collector is one part; the rest is the live build itself (20–30 s of CPU per minute per market) in the same process.
+- **Memory after a settled half hour (MB):** gold ~1,850, silver 1,276, crude 1,050, natgas 1,078, BTC 1,223, ETH 1,149: **7.6 GB for the six (12.1 GB before)**.
+- **CPU is now the limit for more markets:** six markets × 20–30 s per minute is ~2.5 of the T40's 4 cores; NIFTY and BANK NIFTY would add ~0.8 core.
+
+**Step 3b, the choice (owner):** a live worker ends the stalls but saves neither memory nor CPU (3–4 days, higher risk). Incremental live rules (facts, zones, entry zones work out only the new minute, checked against a full build every N minutes, the way the bias layer already works) cut the CPU that more markets need and shorten the stalls too.
