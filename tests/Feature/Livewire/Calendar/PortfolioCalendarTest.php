@@ -27,6 +27,7 @@ class PortfolioCalendarTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->travelTo(CarbonImmutable::parse('2026-05-20 12:00:00', 'UTC'));  // the cases are written for "now" = May 2026
         $this->user = User::factory()->create(['timezone' => $this->tz]);
         $this->version = $this->makeStrategyVersion($this->user);
     }

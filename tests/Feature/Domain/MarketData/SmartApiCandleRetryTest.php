@@ -18,10 +18,16 @@ class SmartApiCandleRetryTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Before anything resolves SmartApiConfig (a singleton read from config): `app(Provider)->candlesForRow($this->reliance())`
+        // builds the provider before its argument runs, so a secret set inside reliance() came too late.
+        config(['brokerfeed.smartapi.totp_secret' => 'JBSWY3DPEHPK3PXP']);
+    }
+
     private function reliance(): InstrumentMaster
     {
-        config(['brokerfeed.smartapi.totp_secret' => 'JBSWY3DPEHPK3PXP']);
-
         return InstrumentMaster::create([
             'source' => 'smartapi', 'exchange' => 'NSE', 'instrument_token' => '2885',
             'symbol' => 'RELIANCE-EQ', 'name' => 'RELIANCE', 'instrument_type' => 'EQ',

@@ -2,6 +2,7 @@
 
 namespace Tests\Support\MarketData;
 
+use App\Domain\Dataset\DTOs\Bar;
 use App\Domain\Dataset\DTOs\TimeWindow;
 use App\Domain\Dataset\Enums\Granularity;
 use App\Domain\MarketData\Acquisition\Contracts\CandleAcquisition;

@@ -15,6 +15,7 @@ use App\Domain\MarketData\Acquisition\Services\CandleWriter;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\MarketData\SeedsCanonicalInstrument;
+use Tests\Support\MarketData\SeedsCollectionPolicy;
 use Tests\TestCase;
 
 /**
@@ -24,7 +25,7 @@ use Tests\TestCase;
 class CsvProviderTest extends TestCase
 {
     use RefreshDatabase;
-    use SeedsCanonicalInstrument;
+    use SeedsCanonicalInstrument, SeedsCollectionPolicy;
 
     private string $dir;
 
@@ -90,6 +91,7 @@ class CsvProviderTest extends TestCase
         $yesterday = CarbonImmutable::now()->subDay()->setTime(9, 15);
         $this->writeCsv('NIFTY', 'm1', [[$yesterday->toDateTimeString(), 100, 101, 99, 100, 500]]);
 
+        $this->enableLiveBars($instrument->id);  // the policy that authorises live sync (sole authority since 5 Aug)
         WatchSetEntry::create([
             'instrument_id' => $instrument->id, 'timeframe' => 'm1', 'provider' => 'csv',
             'history_years' => 1, 'overlap_days' => 2, 'priority' => 100, 'is_active' => true,
@@ -107,7 +109,7 @@ class CsvProviderTest extends TestCase
         $this->assertSame('csv', $runs[0]->provider);
         $this->assertSame('ok', $runs[0]->status);
         $this->assertSame(1, $runs[0]->rows_inserted);
-        $this->assertSame(1, MarketCandle::where('instrument', 'NIFTY')->where('source', 'csv')->count());
+        $this->assertSame(1, MarketCandle::where('instrument', 'NIFTY')->where('source', 'csv')->count());  // the retired lane's store (TODO G12)
         $this->assertSame(1, SyncRun::where('provider', 'csv')->count());
     }
 }

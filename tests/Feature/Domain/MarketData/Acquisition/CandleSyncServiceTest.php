@@ -12,6 +12,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\MarketData\FakeCandleAcquisition;
 use Tests\Support\MarketData\SeedsCanonicalInstrument;
+use Tests\Support\MarketData\SeedsCollectionPolicy;
 use Tests\TestCase;
 
 /**
@@ -33,7 +34,7 @@ class CandleSyncServiceTest extends TestCase
         parent::setUp();
         config(['marketdata.legacy_candle_writes_enabled' => true]);
     }
-    use SeedsCanonicalInstrument;
+    use SeedsCanonicalInstrument, SeedsCollectionPolicy;
 
     private function bindFake(FakeCandleAcquisition $fake): void
     {
@@ -42,6 +43,7 @@ class CandleSyncServiceTest extends TestCase
 
     private function watch(Instrument $instrument, string $provider = 'fake', int $years = 1): WatchSetEntry
     {
+        $this->enableLiveBars($instrument->id);  // the policy that authorises live sync (sole authority since 5 Aug)
         return WatchSetEntry::create([
             'instrument_id' => $instrument->id, 'timeframe' => 'm1', 'provider' => $provider,
             'history_years' => $years, 'overlap_days' => 2, 'priority' => 100, 'is_active' => true,
@@ -120,11 +122,16 @@ class CandleSyncServiceTest extends TestCase
     {
         $instrument = $this->seedCanonicalInstrument('NIFTY');
         $this->watch($instrument);
-        $this->bindFake(new FakeCandleAcquisition('fake', inserted: 0, updated: 10)); // all re-upserts
+        $this->bindFake(new FakeCandleAcquisition('fake', inserted: 10));
+        $first = app(CandleSyncService::class)->sync(maxChunksPerEntry: 2);
+        $this->assertSame(20, $first[0]->rows_inserted);   // 2 chunks × 10 new bars
 
+        // The same windows again (checkpoint rewound): every bar is already stored — duplicates, not inserts.
+        SyncCheckpoint::query()->delete();
+        $this->bindFake(new FakeCandleAcquisition('fake', inserted: 10));
         $runs = app(CandleSyncService::class)->sync(maxChunksPerEntry: 2);
 
         $this->assertSame(0, $runs[0]->rows_inserted);
-        $this->assertSame(20, $runs[0]->duplicates); // 2 chunks × 10 re-upserted
+        $this->assertSame(20, $runs[0]->duplicates);
     }
 }

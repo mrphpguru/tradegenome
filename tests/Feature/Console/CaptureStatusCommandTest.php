@@ -12,6 +12,15 @@ class CaptureStatusCommandTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // collection_policies are the sole authority for what is collected (since 5 Aug 2026): seed the option-chain
+        // policies from the configured underlyings, every session on, as `market:seed-option-collection-policies` does.
+        $sessions = collect(config('marketdata.capture.underlyings', []))->pluck('session')->filter()->unique()->values()->all();
+        app(\App\Domain\MarketData\ControlCenter\MarketUniverseService::class)->seedFromCaptureConfig($sessions);
+    }
+
     private function fakeBroker(bool $connected): void
     {
         $mock = \Mockery::mock(BrokerSessionProvider::class);

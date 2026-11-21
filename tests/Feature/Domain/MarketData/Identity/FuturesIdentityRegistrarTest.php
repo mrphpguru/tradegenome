@@ -203,7 +203,7 @@ class FuturesIdentityRegistrarTest extends TestCase
         $this->assertSame(0, $second['assets']);
         $this->assertSame(0, $second['capabilities']);
         $this->assertSame(0, $second['mappings']);
-        $this->assertSame(3, Instrument::count());
+        $this->assertSame(3, Instrument::where('kind', 'future')->count());  // the three contracts; the registrar also ensures the underlying's index instrument
     }
 
     public function test_registrar_rekeys_iso_date_in_place_without_new_id(): void
@@ -219,7 +219,7 @@ class FuturesIdentityRegistrarTest extends TestCase
 
         app(FuturesIdentityRegistrar::class)->register(CarbonImmutable::parse('2026-07-20'));
 
-        $this->assertSame(3, Instrument::count());
+        $this->assertSame(3, Instrument::where('kind', 'future')->count());  // the three contracts; the registrar also ensures the underlying's index instrument
         $this->assertSame($id, Instrument::where('canonical_key', 'NSE:NIFTY:FUT:20260728')->value('id'));
         $this->assertSame(0, Instrument::where('canonical_key', 'NSE:NIFTY:FUT:2026-07-28')->count());
     }

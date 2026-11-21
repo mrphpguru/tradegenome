@@ -17,6 +17,7 @@ class MarketOnboardServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2026-07-20 10:00:00', 'UTC'));  // the fixtures' contracts expire Aug–Sep 2026: the catalogue keeps only unexpired ones
 
         // ACC equity cash + futures + options in catalogue
         foreach ([

@@ -11,6 +11,7 @@ use App\Domain\MarketData\Identity\Models\Instrument;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\MarketData\FakeCandleAcquisition;
 use Tests\Support\MarketData\SeedsCanonicalInstrument;
+use Tests\Support\MarketData\SeedsCollectionPolicy;
 use Tests\TestCase;
 
 /**
@@ -32,10 +33,11 @@ class CandleSyncResilienceTest extends TestCase
         parent::setUp();
         config(['marketdata.legacy_candle_writes_enabled' => true]);
     }
-    use SeedsCanonicalInstrument;
+    use SeedsCanonicalInstrument, SeedsCollectionPolicy;
 
     private function watch(Instrument $instrument): void
     {
+        $this->enableLiveBars($instrument->id);  // the policy that authorises live sync (sole authority since 5 Aug)
         WatchSetEntry::create([
             'instrument_id' => $instrument->id, 'timeframe' => 'm1', 'provider' => 'fake',
             'history_years' => 1, 'overlap_days' => 2, 'priority' => 100, 'is_active' => true,
