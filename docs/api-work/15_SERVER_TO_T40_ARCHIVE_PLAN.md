@@ -182,3 +182,35 @@ that day.
 | A-3 | Backup target | the **SSD** in the T40 (erases its old Windows) + weekly to the home PC |
 | A-4 | Binary logs on the server | **1 day** now (3 days set 21 Nov freed little: ~800 MB a day are written); **off** once R3–R5 hold |
 | A-5 | The server's pages for old days (OI replay, history) | read only the window on the server; full history is on the T40 (the product decision in ONE_PRODUCT_PLAN C1) |
+
+
+---
+
+## 10 · As built (21 Nov 2026; owner: "complete the job end to end as decided")
+
+**Who does what**
+- **The worker:** `bots/tradegenome_sentinel/archive/server_sync.py` (Python, SC-1 R2) — `sync` · `verify` · `purge` · `nightly` · `status`.
+- **Its tables** (Laravel migration): `market_sync_runs` (every copy) and `market_archive_days` (every table-day proven, and when it was purged on the server).
+- **Timers on the T40:** `tradegenome-market-archive.timer` every 15 minutes; `tradegenome-market-verify.timer` at 00:20 IST runs `nightly` (verify 7 days → purge → health). `install.sh live` enables both.
+- **On the server:**
+  - Linux user `tgsync`: key only, no password, no sudo; the T40 key `~/.ssh/tg_archive_ed25519`.
+  - MySQL `tg_archive`: SELECT on tradegenome.
+  - MySQL `tg_retention`: SELECT + DELETE on the nine window tables only.
+  - Their passwords exist only in `/home/tgsync/.my.cnf` (600).
+
+**Changes from the plan above**
+- **The T40 deletes on the server** (R6), through `tg_retention`: no server code or deploy is needed, and the purge reads the T40's own proofs. If the T40 is down, the server only grows; the disk alert covers that.
+- **No partitioning.**
+  - InnoDB reuses the pages freed by deleted rows for new rows, so once the window is reached the files stop growing.
+  - One shrink per big table returns the space already used (R6b, a weekend, markets closed).
+  - The smaller tables go first, so the strikes rebuild has room.
+- **Tables other rows point at are never REPLACEd** (captures, instruments, derivation runs, identity tables). REPLACE deletes and re-inserts, and their ON DELETE CASCADE children (strikes, commentary, patterns) would lose rows on the T40.
+- **Identity tables get new rows only.**
+- **Purge safety:**
+  - two keys (`--yes` and `DB_ARCHIVE_PURGE=1` in the T40 `.env`; the nightly job needs only the flag);
+  - every day is re-counted on the server first: a changed day is marked `stale` and proven again, never deleted;
+  - a capture day goes only when the server shows zero strikes, commentary and patterns for it.
+- **Backup (R5):** the T40's nightly full dump already reaches the OptiPlex (05:15, 1.68 GB on 21 Nov) and carries the archive. The SSD stays a later, hands-on step (it erases the old Windows).
+- **Binary logs:** 1 day (measured ~800 MB a day; §6).
+
+**Measured:** ~1,300 captures a second; strikes ~5,400 rows a second in one chunk, ~1,800 a second under nice + idle I/O on the T40's hard disk. The first proofs (captures on 15 Sep, 19 and 20 Nov) were identical on both sides.
