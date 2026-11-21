@@ -174,7 +174,7 @@ Every deletion is checked first:
 3. **Proven identical (R4)**, or a new version beside the old one (R5).
 4. **Nothing hard-coded (R6):** migrations for schema (R7).
 5. **The touched module's tests pass;** a new test for every fix (R8).
-6. **Screens:** `DESIGN_SYSTEM.md` definition of done; words per R9.
+6. **Screens:** `DESIGN_SYSTEM.md` definition of done; words per R9. A page change runs `design/check.py --page <page>` (no page errors) **before** it is deployed (lesson, 21 Nov).
 7. **No garbage left (R12):** nothing commented out, no unused code from this change.
 8. **Docs and TODO:** the owning doc updated; findings and "later" items added to `docs/TODO.md` (R14).
 9. **Committed and deployed as the owner's rules say;** measured if a live process changed (R11).
