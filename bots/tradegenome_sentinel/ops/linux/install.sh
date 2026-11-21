@@ -4,7 +4,8 @@
 #   sudo bots/tradegenome_sentinel/ops/linux/install.sh live     shadow + alerts, decisions, account sync, trail, daily archive,
 #                                                                and the phone links (tailscale serve) incl. home :8760
 #   sudo bots/tradegenome_sentinel/ops/linux/install.sh stop     stop and disable every Sentinel job (standby)
-# The Laravel queue worker is enabled in every mode; the Laravel scheduler timer is installed but never enabled here.
+# The Laravel queue worker, scheduler timer and the Kotak / Fyers sidecars are enabled in every mode (docs/api-work/16 S1):
+# what the scheduler collects is set in .env (MARKETDATA_CAPTURE_ENABLED …), off on the T40 until the switch-over (S2).
 set -euo pipefail
 MODE=${1:?usage: install.sh shadow|live|stop}
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -18,7 +19,8 @@ read -r -a PORTS <<< "$(cd "$(dirname "$0")/../../../.." && bots/.venv/bin/pytho
 
 cp "$HERE"/systemd/* /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable --now tradegenome-queue.service tradegenome-dbbackup.timer
+systemctl enable --now tradegenome-queue.service tradegenome-dbbackup.timer tradegenome-scheduler.timer
+systemctl enable --now tradegenome-sidecar-kotak.service tradegenome-sidecar-fyers.service  # broker gateways; no login at start
 
 if [ "$MODE" = stop ]; then
   systemctl disable --now sentinel.target sentinel-feedwatch.service sentinel-archive.timer 2>/dev/null || true
