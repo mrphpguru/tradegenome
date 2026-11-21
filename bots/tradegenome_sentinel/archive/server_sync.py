@@ -300,7 +300,8 @@ def purgeable(local: Local, table: str, today: date) -> list[tuple[date, int]]:
     """Confirmed, not yet purged days of `table` older than its window, oldest first, with the confirmed server rows."""
     cutoff = today - timedelta(days=KEEP_DAYS[table])
     rows = local.all("SELECT day, server_rows FROM market_archive_days WHERE table_name=%s AND status IN "
-                     "('confirmed','recopied') AND purged_at IS NULL AND day < %s ORDER BY day", (table, cutoff))
+                     "('confirmed','recopied') AND purged_at IS NULL AND server_rows > 0 AND day < %s ORDER BY day",
+                     (table, cutoff))  # a day confirmed empty has nothing to delete: no server round trip
     return [(r[0], int(r[1])) for r in rows]
 
 
