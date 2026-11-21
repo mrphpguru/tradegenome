@@ -56,6 +56,19 @@ Growth on the server: **about 3.3 GB a month**, nearly all of it option strikes.
 
 It is switched off, and its key path is the home PC's. The plan keeps it and fixes what retention would break.
 
+**Who pulls today (checked 21 Nov from the server's SSH log, 14 days):**
+- **The office PC** (`officedesk`, DESKTOP-4M3H02I, key `sunanda@DESKTOP-4M3H02I`): it pulls only while it is on, e.g.
+  19 Nov 10:30 / 12:31, 20 Nov 08:31 / 10:30 UTC, about 5 runs in 3 days.
+- **The OptiPlex** (`homedesk`): it has a "TradeGenome Schedule Runner" task, but no pull reached the server from the
+  home connection in 14 days.
+- **The T40:** never (its schedule is off; the key path is a Windows one).
+- **The two dedicated keys** `tradegenome-dbpull` and `tradegenome-db-pull-local` were not used.
+
+So no machine copies continuously. The **T40 is always on**, so it pulls directly from the server (R1–R3). The other
+PCs then get their data from the T40: the nightly T40 backup is already copied to the OptiPlex at 05:15 (doc 71), and
+it becomes R5's second copy. After R3, the office PC's and the OptiPlex's server pulls stop, so the server serves one
+puller.
+
 **Table classes**
 
 | Class | Tables | How they are copied | Deleted on the server? |
@@ -150,7 +163,7 @@ After retention, history exists only on the T40, on one hard disk (the T40's mem
 | **R2 · class B incremental** | bars / quotes / health events copied incrementally with upsert (no full reload) | a pull leaves the T40's older rows untouched (tested on a copy) |
 | **R3 · catch-up + schedule** | copy the missing weeks; then the 15-minute timer and `market_sync_runs` | the T40 is current; lag < 20 min in market hours |
 | **R4 · confirmation** | the nightly rows + checksum per table per day; `archive_confirmations` on the server | every completed day since the start confirmed, or listed with its difference |
-| **R5 · backup** | nightly to the SSD (after the owner's go on it), weekly to the home PC, a monthly restore test | one day restored and compared |
+| **R5 · backup** | the T40's nightly MySQL backup already reaches the OptiPlex at 05:15 (doc 71): check that it includes the market tables and keeps up as they grow; add the SSD (after the owner's go); a monthly restore test | one day restored and compared |
 | **R6 · retention** | strikes partitioned (once), then `market:retention` daily with the windows above | the DB shrinks to ~6–7 GB; only confirmed days were dropped |
 | **R7 · guards** | disk / lag / retention / confirmation alerts on Telegram; the daily status line | a test alert at each threshold |
 
