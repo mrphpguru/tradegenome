@@ -95,3 +95,16 @@ The T40 had no room to record beside the six viewers (the first try pushed it in
 - **Memory right after the switch (MB):** crude 1,606 → 987, natgas 1,574 → 1,055, silver 2,025 → 1,196, ETH 1,897 → 1,036, BTC 1,965 → 1,048, gold 3,058 → 1,224. **The six viewers: 12.1 GB → 6.5 GB**; the T40 has 7.6 GB available (was ~2.7). Live consistency (live facts against the saved facts) 0 differing on every market. Saved sets on disk: 362 MB for all six.
 - **The switch:** saved mode is on only for markets listed in `viewer/saved_markets.json`, each added after its check passes. It is a data file on purpose: a saved set records the sha256 of every module its build ran (`viewer/server.py` among them), so editing a module, even for an unrelated route, makes every market rebuild its set (a few minutes each, one at a time, past days say "being prepared" meanwhile). Follow-up: move the replay day logic out of `server.py` so that route edits no longer cause rebuilds.
 - **A full recording** (past days plus the first live build) did not fit beside the six viewers: it pushed the T40 into swap on the hard disk. The replay-only check above needs no extra memory. The live answers are recorded for step 3.
+
+## 6 · Step 3 (21 Nov): the stalls, measured again, and the collector first
+
+**After step 2** (no swap any more), one minute of `/api/live/view` every second on gold, BTC and silver at once: median 34–36 ms, p90 73–86 ms, **p99 1.35–1.7 s, max 2 s**. Each market's live build still costs 20–30 s of CPU per minute.
+
+**A likely cause, cheaper than a worker:** Python's cyclic garbage collector. A full collection scans every tracked object while holding the interpreter lock: crude's gated minutes alone are 1.9 million objects and one scan of them takes ~190 ms; a viewer holds several times that.
+
+**Step 3a (deployed 21 Nov):**
+- **`viewer/gc_watch.py`** times every collection (`/api/live/build` → `gc`: per generation count and slowest, the last slow ones, the freezes).
+- **`gc.freeze()`** after start-up (gated minutes, facts, saved past days) and again after the first live build: those objects leave the collector's scans. Nothing is computed differently; frozen objects are still freed by reference counting.
+- **The viewer's state moves to `viewer/state.py`.** The saved-set worker imports it, not the HTTP routes, so editing `viewer/server.py` no longer makes every market rebuild its past days. This deploy is the last one that does (sets checked file by file against the verified ones).
+
+**Step 3b, the live worker, only if 3a leaves stalls:** measured again after 3a, and decided on the numbers.

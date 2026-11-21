@@ -80,7 +80,7 @@ def collect(state, n_days: int = 12, live_too: bool = True) -> dict[str, object]
         out[f"live view {h}"] = live.live_view(h)
     view = live.live_view(HOURS_MARKET)
     before = datetime.fromtimestamp(view["start"], UTC)
-    from bots.tradegenome_sentinel.viewer.server import WINDOWS
+    from bots.tradegenome_sentinel.viewer.state import WINDOWS
     for tf in WINDOWS:  # the chart's timeframes
         for h in HOURS:
             out[f"older {tf.label} {h}"] = live.older_bars(tf, before, 300, h)
@@ -104,7 +104,7 @@ def build_state(market: str, mode: str = "memory", live_too: bool = True):
     then one live build at a frozen clock 30 s after the newest recorded minute closed."""
     from bots.tradegenome_sentinel import definition
     from bots.tradegenome_sentinel.instrument import profile as ip
-    from bots.tradegenome_sentinel.viewer import server
+    from bots.tradegenome_sentinel.viewer import state as server
     definition.use(definition.LQ05)
     server.REPLAY_IN_MEMORY = mode == "memory"
     if mode == "saved":

@@ -307,7 +307,8 @@ def test_the_page_loads_zones01_js_serves_it_and_draws_the_layer_on_its_own_canv
     assert '<canvas id="sessbg"></canvas><canvas id="zonebg"></canvas><div id="chart">' in html
     assert 'id="z01panel"' in html and "Nothing here is a trade signal" in html
     assert '"/zones01.js"' in SERVER.read_text(encoding="utf-8")
-    assert "zones01" in SERVER.read_text(encoding="utf-8").split("def day(")[1].split("def ")[0]
+    state = SERVER.with_name("state.py").read_text(encoding="utf-8")  # the viewer's state (doc 92 step 3a)
+    assert "zones01" in state.split("def day(")[1].split("def ")[0]
 
 
 def test_the_layer_is_off_on_the_chart_by_default_uses_its_own_colours_and_never_touches_the_lq05_facts():

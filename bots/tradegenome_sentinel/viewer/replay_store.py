@@ -144,7 +144,7 @@ def build(market: str) -> Path:
     build lock for the whole build (one replay build at a time)."""
     from bots.tradegenome_sentinel import definition
     from bots.tradegenome_sentinel.instrument import profile as ip
-    from bots.tradegenome_sentinel.viewer import server
+    from bots.tradegenome_sentinel.viewer import state as server  # the viewer's state, not its HTTP routes
     definition.use(definition.LQ05)
     p = ip.get(market)
     ROOT.mkdir(parents=True, exist_ok=True)

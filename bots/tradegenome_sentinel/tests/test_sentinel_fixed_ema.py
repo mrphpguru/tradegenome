@@ -82,8 +82,18 @@ def test_page_draws_a_staircase_without_early_values():
     assert loaded == [Ind_default()]
 
 
-def Ind_default():
-    return {"tf": "15M", "period": 200, "src": "close", "color": "#f97316", "width": 2, "on": True}
+def Ind_default():  # the colour is the chart-orange design token (dark theme: the palette's default under node)
+    tok = json.loads((Path(__file__).resolve().parents[3] / "design/tokens.json").read_text(encoding="utf-8"))
+    orange = next(v["chart-orange"] for v in _token_sets(tok))
+    return {"tf": "15M", "period": 200, "src": "close", "color": orange, "width": 2, "on": True}
+
+
+def _token_sets(node):
+    if isinstance(node, dict):
+        if "chart-orange" in node:
+            yield node
+        for v in node.values():
+            yield from _token_sets(v)
 
 
 def test_menu_sits_under_the_ema_rows_and_the_server_serves_it():

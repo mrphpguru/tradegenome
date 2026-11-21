@@ -479,8 +479,12 @@ def test_zero_core_edits_since_the_p3_freeze_except_the_pinned_eng_0_3_files():
     if subprocess.run([git, "cat-file", "-e", P3_FREEZE], cwd=REPO, capture_output=True).returncode:
         pytest.skip("the P3 freeze commit is not in this clone")
     rest = [*core, *(f":(exclude){p}" for p in ENG03_CORE)]
-    diff = subprocess.run([git, "diff", "--stat", P3_FREEZE, "--", *rest], cwd=REPO, capture_output=True, text=True)
-    status = subprocess.run([git, "status", "--porcelain", "--", *rest], cwd=REPO, capture_output=True, text=True)
+    # edits and deletions of files that existed at the freeze; modules added later by approved work (doc 31
+    # instrument profiles and pipeline, doc 72 trader view) are new files, not core edits
+    diff = subprocess.run([git, "diff", "--stat", "--diff-filter=MDR", P3_FREEZE, "--", *rest], cwd=REPO,
+                          capture_output=True, text=True)
+    status = subprocess.run([git, "status", "--porcelain", "--untracked-files=no", "--", *rest], cwd=REPO,
+                            capture_output=True, text=True)
     assert diff.returncode == 0 and status.returncode == 0, diff.stderr + status.stderr
     assert diff.stdout.strip() == "" and status.stdout.strip() == "", diff.stdout + status.stdout
     for path, want in ENG03_CORE.items():
