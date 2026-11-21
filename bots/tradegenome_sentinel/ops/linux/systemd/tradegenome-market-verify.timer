@@ -1,0 +1,9 @@
+[Unit]
+Description=TradeGenome market archive proof nightly at 00:20 IST (after the MCX close)
+
+[Timer]
+OnCalendar=*-*-* 00:20:00 Asia/Kolkata
+Persistent=true
+
+[Install]
+WantedBy=timers.target

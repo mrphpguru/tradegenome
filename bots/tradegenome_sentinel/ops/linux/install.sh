@@ -22,6 +22,7 @@ systemctl enable --now tradegenome-queue.service tradegenome-dbbackup.timer
 
 if [ "$MODE" = stop ]; then
   systemctl disable --now sentinel.target sentinel-feedwatch.service sentinel-archive.timer 2>/dev/null || true
+  systemctl disable --now tradegenome-market-archive.timer tradegenome-market-verify.timer 2>/dev/null || true
   for j in "${RECORD[@]}" "${LIVE[@]}"; do systemctl disable --now "sentinel@$j.service" 2>/dev/null || true; done
   for p in "${PORTS[@]}"; do tailscale serve --https="$p" off 2>/dev/null || true; done
   app_paths serve-off
@@ -34,6 +35,7 @@ if [ "$MODE" = live ]; then
 else
   for j in "${LIVE[@]}"; do systemctl disable --now "sentinel@$j.service" 2>/dev/null || true; done
   systemctl disable --now sentinel-archive.timer 2>/dev/null || true
+  systemctl disable --now tradegenome-market-archive.timer tradegenome-market-verify.timer 2>/dev/null || true
 fi
 for j in "${JOBS[@]}"; do systemctl enable "sentinel@$j.service"; done
 systemctl enable sentinel-feedwatch.service sentinel.target
@@ -42,6 +44,7 @@ for j in "${JOBS[@]}"; do systemctl start "sentinel@$j.service"; done
 
 if [ "$MODE" = live ]; then
   systemctl enable --now sentinel-archive.timer
+  systemctl enable --now tradegenome-market-archive.timer tradegenome-market-verify.timer  # docs/api-work/15
   for p in "${PORTS[@]}"; do tailscale serve --bg --https="$p" "http://127.0.0.1:$p" >/dev/null; done
   app_paths serve   # the TradeGenome app: the journal at the root, Sentinel under /s/ (config/app_map.json)
 else
