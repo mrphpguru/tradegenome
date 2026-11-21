@@ -1,8 +1,0 @@
-{
- "assessed_by": "comparison_<sr-0.4 run>.json S4-6 (and the comparison passing)",
- "expected": "P6-1 new plan hash and write-once directory naming the sr-0.4 ledger; P6-2 sim.jsonl identical by natural key (only the 2026-03-30 13:39 bo tie may swap attribution, with identical economics); P6-2 metrics.json identical except the field below; P6-3 SIM-OR-1 0 failures; P6-4 the authoritative P6 run untouched",
- "old_p6": "p6_682c7a465b785170",
- "old_p6_manifest_sha256": "48deb1835ee606f362212a13e1c54c98f056bf4834bf8734f91214b0a9c113cb",
- "set_aside_field": "decision_instants_from_p4_summary.first_reason",
- "status": "pre-registered before the sr-0.4 P6 run; never edited"
-}

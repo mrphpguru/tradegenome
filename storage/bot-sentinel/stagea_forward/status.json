@@ -1,8 +1,0 @@
-{
- "version": "stagea-forward-0.1",
- "polled_utc": "2026-11-11T12:59:58.086Z",
- "viewer": "http://127.0.0.1:8766",
- "error": "Error: Runtime.evaluate timed out",
- "consecutive_failures": 3,
- "recorded_total": 4
-}
