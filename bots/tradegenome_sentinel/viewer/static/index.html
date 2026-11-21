@@ -471,44 +471,12 @@
   body.live .ctl button, body.live .ctl input, body.live .ctl select { opacity: .35; pointer-events: none; }
   body.live .save { opacity: .35; pointer-events: none; }
   .livenote { display: none; } body.live .livenote, .livenote.show { display: block; }
-  /* P5 candidate overlay */
-  .candctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 6px; font-size: 13px; }
-  .candctl button, #canddays { background: var(--s2); color: var(--ink); border: 1px solid var(--rule); border-radius: 6px; padding: 4px 8px; cursor: pointer; font: inherit; font-size: 12px; }
-  #canddays, #candrun { width: 100%; margin-bottom: 6px; background: var(--s2); color: var(--ink); border: 1px solid var(--rule); border-radius: 6px; padding: 4px 8px; font: inherit; font-size: 12px; }
   .tag { display: inline-block; padding: 0 5px; border-radius: 4px; font-size: 11px; font-weight: 700; color: var(--bg); }
-  .tag.sr { background: var(--chart-purple); } .tag.bo { background: var(--chart-sky); }
   tr.ended td { opacity: .55; }
-  .vd { font-size: 11px; font-weight: 700; padding: 0 4px; border-radius: 4px; background: var(--accent-bg); }
-  .vd.correct { color: var(--go); } .vd.minor { color: var(--hold); } .vd.wrong { color: var(--stop); }
-  .dec.SETUP { color: var(--go); } .dec.WATCH { color: var(--hold); } .dec.WAIT { color: var(--ink-2); } .dec.UNEVALUABLE { color: var(--stop); }
   td.ok { color: var(--go); } td.bad { color: var(--stop); }
-  #candpanel.off .candctl, #candpanel.off #canddays { opacity: .35; pointer-events: none; }
-  #canddetail select, #canddetail textarea { width: 100%; margin-top: 6px; background: var(--s2); color: var(--ink); border: 1px solid var(--rule); border-radius: 6px; padding: 5px; font: inherit; font-size: 13px; }
-  body.live #csave { opacity: .35; pointer-events: none; }
   .locked { opacity: .35; pointer-events: none; }
-  #cregback { margin-top: 6px; background: var(--s2); color: var(--ink); border: 1px solid var(--rule); border-radius: 6px; padding: 4px 8px; cursor: pointer; font-size: 12px; }
-  .regpop { display: none; position: fixed; inset: 56px 24px 24px; z-index: 50; background: var(--s1); border: 1px solid var(--rule);
-    border-radius: 10px; box-shadow: 0 10px 40px var(--scrim); padding: 12px; flex-direction: column; gap: 8px; }
-  .regpop.open { display: flex; }
-  .reghead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .reghead select, .reghead input, .reghead button { background: var(--s2); color: var(--ink); border: 1px solid var(--rule); border-radius: 6px; padding: 4px 8px; font: inherit; font-size: 12px; }
-  .reghead .grow { flex: 1; }
-  #regcounts { font-size: 12px; color: var(--ink-2); }
-  #regcounts b { color: var(--ink); }
-  #regtable { overflow: auto; flex: 1; font-size: 12px; }
-  #regtable table { width: 100%; border-collapse: collapse; }
-  #regtable th { position: sticky; top: 0; background: var(--s1); text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--rule); }
-  #regtable td { padding: 3px 6px; border-bottom: 1px solid #16203300; vertical-align: top; }
-  #regtable tr.row { cursor: pointer; } #regtable tr.row:hover td { background: var(--accent-bg); }
-  #regtable td.note { max-width: 360px; color: var(--ink-2); }
-  .vd.unreviewed { color: var(--ink-2); } .vd.conflict { color: var(--stop); }
-  .sup { font-size: 11px; color: var(--hold); font-weight: 700; } .bad { color: var(--stop); }
+  .bad { color: var(--stop); }
   .hist { width: 100%; font-size: 12px; margin-top: 6px; } .hist td { vertical-align: top; padding: 2px 4px; }
-  .supform { border: 1px dashed var(--hold); border-radius: 8px; padding: 8px; margin-top: 8px; }
-  .supform select, .supform textarea { width: 100%; margin-top: 6px; background: var(--s2); color: var(--ink); border: 1px solid var(--rule); border-radius: 6px; padding: 5px; font: inherit; font-size: 13px; }
-  .supform button, #csupopen { margin-top: 6px; background: var(--s2); color: var(--ink); border: 1px solid var(--hold); border-radius: 6px; padding: 4px 8px; cursor: pointer; font-size: 12px; }
-  .supform button:disabled { opacity: .4; cursor: not-allowed; }
-  .preview { margin-top: 6px; padding: 6px; background: var(--accent-bg); border-radius: 6px; font-size: 12px; }
   /* Layout (doc 37): the header carries your trades and alerts (drawers); the chart footer carries the clock, the
      selection actions and today's summary; the right column holds analysis only (plus a short position line). */
   .hdrbtns { display: inline-flex; gap: 6px; flex: none; margin-left: auto; }
@@ -942,20 +910,6 @@
     <div class="infopop"><h2>Live feed</h2><div class="meta" id="feedfull">—</div><h2 style="margin-top:12px">Dataset</h2><div class="meta" id="meta">loading…</div></div>
   </details>
 </header>
-<div class="regpop" id="regpop" role="dialog" aria-label="P5 candidate review register">
-  <div class="reghead">
-    <b>P5 review register</b>
-    <select id="regrun" title="Run (each module-version set is its own run; verdicts belong to one run)"></select>
-    <select id="regmod"><option value="">all modules</option><option value="sweep_reclaim">sr</option><option value="breakout_retest">bo</option></select>
-    <select id="regverd"><option value="">all verdicts</option><option value="unreviewed">unreviewed</option><option value="correct">correct</option><option value="minor">minor</option><option value="wrong">wrong</option><option value="minor,wrong">minor + wrong</option><option value="conflict">conflict</option></select>
-    <select id="regsetup"><option value="">all outcomes</option><option value="setup">reached SETUP</option><option value="nosetup">no SETUP</option></select>
-    <input id="regq" placeholder="candidate id / day" class="grow" autocomplete="off">
-    <button id="regclose" title="Close (Esc)">✕</button>
-  </div>
-  <div id="regcounts"></div>
-  <div class="note">Click a row to open the candidate in Replay (its day, at its last ledger record; step back to watch it form). Verdicts are recorded in the candidate inspector, once per candidate and run.</div>
-  <div id="regtable"></div>
-</div>
 <aside class="drawer" id="drawer-pf" aria-label="Open positions" hidden>
   <div class="drawhead"><b>◉ Open positions · all instruments</b><button type="button" class="drawclose" title="Close (Esc)">✕</button></div>
   <div class="panel dpanel" id="pfout"></div>
@@ -1023,12 +977,7 @@
       Zones: named boxes from the candle that made them (dashed = FVG, solid = OB, ▾ = became valid, grey = spent).
       Markers are plain words (Taken, Swept, Run, Touched, Invalidated, Mitigated …) and one chip per candle; "✓ Rejection"
       = a valid rejection (ez-0.2), "R1" = a zone's first close outside it (ez-0.1). Hover any marker, box or line for its
-      meaning. Facts describe the market; nothing here is a trade signal.
-      <br>Candidates (P4 ledger, Replay only): <span class="tag sr">sr</span> sweep_reclaim sr-0.1 (square) ·
-      <span class="tag bo">bo</span> breakout_retest bo-0.1 (circle); below the bar = long, above = short. Tags: TK take ·
-      CX context · HT 15M confirmed · LB 5M break · ZS zone set · ZR zone retest · BK break · RC run confirmed · RT retest ·
-      HD hold; ★ actionable (a SETUP hypothesis, not a trade) · ✕ invalidated · ⌛ expired · ? unevaluable. White = the
-      selected candidate, whose recorded levels are drawn as lines.</div>
+      meaning. Facts describe the market; nothing here is a trade signal.</div>
       </div></details>
         </div>
       </span>
@@ -1140,30 +1089,6 @@
       <h2>Fact inspector</h2>
       <div id="detail"></div>
     </div>
-    <div class="panel an-only" data-tab="research" id="candpanel">
-      <h2 class="hgear"><span>Opportunity candidates · P4 ledger</span>
-        <details class="gear"><summary title="Modules, ended candidates, run and days">⚙</summary><div>
-          <div class="candctl">
-            <label><input type="checkbox" data-cf="sr"> <span class="tag sr">sr</span></label>
-            <label><input type="checkbox" data-cf="bo"> <span class="tag bo">bo</span></label>
-            <label><input type="checkbox" data-cf="ended"> ended</label>
-          </div>
-          <select id="candrun" title="Which P4 run to show (each module version set is its own run; nothing is merged)"></select>
-          <select id="canddays" title="Days of the P4 run to review"></select>
-        </div></details></h2>
-      <div class="candctl">
-        <button id="candprev" title="Move the replay clock to the previous candidate detection or transition of this day">◂ event</button>
-        <button id="candnext" title="Move the replay clock to the next candidate detection or transition of this day">event ▸</button>
-        <button id="candreg" title="Every candidate of the run with its verdict: what is reviewed, what is not">📋 Review register</button>
-      </div>
-      <div id="candfollow"></div>
-      <div id="candengine"></div>
-      <div id="candlist"></div>
-    </div>
-    <div class="panel an-only" data-tab="research">
-      <h2>Candidate inspector</h2>
-      <div id="canddetail"></div>
-    </div>
     <div class="panel an-only review" data-tab="research">
       <h2>Your review of this day</h2>
       <div class="warn">Check the facts against the chart. Saved reviews are new files; nothing is overwritten.</div>
@@ -1192,7 +1117,6 @@
 <script src="replay.js"></script>
 <script src="session-catalog.js"></script>
 <script src="sessions.js"></script>
-<script src="candidates.js"></script>
 <script src="nearby.js"></script>
 <script src="mtf.js"></script>
 <script src="execsel.js"></script>

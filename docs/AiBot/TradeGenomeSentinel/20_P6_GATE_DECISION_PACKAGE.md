@@ -1,5 +1,7 @@
 # 20 · P6 gate decision package: oracle findings D1 / D2, G-24 baselines, O-2, readiness
 
+> **Removed 21 Nov 2026 (owner):** the P4 modules, the opportunity engine core, the P4 ledgers, the P6 simulation and the gold page's P4 candidate and P6 review panels are deleted from main (doc 81 §7). This document is kept as the record of that research.
+
 Written 2026-10-16. **Review and proposal only.** Nothing here changes a rule, a module, the engine, a frozen run, a
 review record or a P6 artefact. Every decision below is the owner's; the recommendations are recommendations.
 P6 is not accepted and P7 is not authorised by this document.

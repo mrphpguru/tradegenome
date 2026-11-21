@@ -1,7 +1,6 @@
 """zsu-0.2 zone rejection setup assessment (setups/zone_setup.py; doc 30 Stage 4).
 
-Each borrowed rule equals its source: the fact state projection (facts/model.py Fact.state_at), the P23 target
-(modules/common.nearest_target), the 4H/1H/15M alignment (viewer/static/mtf.js MTF.alignment, run in Node), the P30
+Each borrowed rule equals its source: the fact state projection (facts/model.py Fact.state_at), the P23 target, the 4H/1H/15M alignment (viewer/static/mtf.js MTF.alignment, run in Node), the P30
 stop buffer and the RiskPolicy checks (engine/risk.risk_view). Then the assessment itself: exact levels, every block
 code, the input-end guard and known_at, and the layer names carried by every payload."""
 from __future__ import annotations
@@ -23,7 +22,6 @@ from bots.tradegenome_sentinel.facts import zones01 as z
 from bots.tradegenome_sentinel.facts.liquidity import liquidity_facts
 from bots.tradegenome_sentinel.facts.zones01_reject import Rejection
 from bots.tradegenome_sentinel.live.source import fact_dict
-from bots.tradegenome_sentinel.modules import common
 from bots.tradegenome_sentinel.setups import zone_setup as zsu
 from bots.tradegenome_sentinel.tests.test_sentinel_facts import noisy, series_from
 
@@ -76,19 +74,6 @@ def test_fact_state_equals_the_fact_models_state_at(lq_facts):
             assert zsu.fact_state(d, int(t.timestamp() * 1000)) == f.state_at(t)
             n += 1
     assert n > 500
-
-
-def test_target_equals_modules_common_nearest_target(lq_facts):
-    for t in [datetime(2026, 4, d, h, 7, tzinfo=UTC) for d in (8, 9, 10) for h in (4, 12, 20)]:
-        views = [SimpleNamespace(id=f.id, kind=f.kind, tf=f.tf, side=f.side, price=f.price, state=f.state_at(t))
-                 for f in lq_facts if f.confirmed_at <= t]
-        ctx = SimpleNamespace(facts=lambda kinds, v=views: [x for x in v if x.kind in kinds])
-        dicts = [fact_dict(f) for f in lq_facts]
-        for ref in (D("3990"), D("4000"), D("4010"), D("4025")):
-            for side, direction in (("long", common.LONG), ("short", "short")):
-                want = common.nearest_target(ctx, direction, ref)
-                got = zsu.nearest_target(dicts, side, ref, int(t.timestamp() * 1000))
-                assert (None if want is None else want.id) == (None if got is None else got["id"])
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")

@@ -408,6 +408,12 @@ def _markers(day_mtf: dict, sel: dict, tf: str, bars: list, as_of: int):
     return node(body, {"mtf": day_mtf, "sel": sel, "bars": bars})
 
 
+def _dark_token(name: str) -> str:
+    """A colour token's dark-theme value (design/tokens.json): the chart draws through palette.js (F27)."""
+    tok = json.loads((Path(__file__).resolve().parents[3] / "design/tokens.json").read_text(encoding="utf-8"))
+    return tok["color"]["dark"][name]
+
+
 @needs_node
 def test_r15_markers_sit_on_the_break_candle_and_only_significant_internal_breaks_are_drawn():
     s = zig(A)
@@ -421,7 +427,7 @@ def test_r15_markers_sit_on_the_break_candle_and_only_significant_internal_break
                     "i" if r["label"] == se2.INTERNAL else r["label"]) for r in ev2
                    if r["label"] in BREAKS or (r["label"] == se2.INTERNAL and r.get("significance") == se2.SIGNIFICANT))
     assert sorted((m["time"], m["text"]) for m in out2) == want2  # the break candle: its OPEN time = formed_at
-    assert [m for m in out2 if m["text"] == "i"] and all(m["shape"] == "square" and m["color"] == "#7b8cc9"
+    assert [m for m in out2 if m["text"] == "i"] and all(m["shape"] == "square" and m["color"] == _dark_token("chart-violet")
                                                           for m in out2 if m["text"] == "i")
     minor = [r for r in ev2 if r["label"] == se2.INTERNAL and r["significance"] != se2.SIGNIFICANT]
     assert not any(m["time"] == int(datetime.fromisoformat(r["formed_at"]).timestamp()) and m["text"] == "i"

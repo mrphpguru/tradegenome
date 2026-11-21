@@ -33,7 +33,7 @@ if ($branch -ne 'main') { Log "repository is on '$branch', not main: nothing don
 Log '--- office sync'
 & (Join-Path $ops 'stop_sentinel.ps1') | ForEach-Object { Log $_ }
 
-$data = @('storage/bot-sentinel', 'storage/bot-coach', 'storage/bot-backtest', 'storage/bot-captures') | Where-Object { Test-Path $_ }
+$data = @('storage/bot-sentinel', 'storage/bot-backtest') | Where-Object { Test-Path $_ }
 $tracked = git diff --name-only HEAD -- $data
 $untracked = git ls-files -o --exclude-standard -- $data
 if ($tracked -or $untracked) {

@@ -83,7 +83,7 @@ def test_the_page_serves_and_wires_the_trading_view():
         assert gone not in app, gone
     assert '"/chain.js"' not in srv
     # Analysis-only panels are hidden in Trading view
-    for h in ("Facts near price", "Fact inspector", "Opportunity candidates", "Your review of this day",
+    for h in ("Facts near price", "Fact inspector", "Your review of this day",
               "Execution refinement"):
         i = html.index(h)
         assert "an-only" in html[html.rindex('<div class="panel', 0, i):i], h

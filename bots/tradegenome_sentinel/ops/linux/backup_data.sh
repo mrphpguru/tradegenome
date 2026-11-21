@@ -11,7 +11,7 @@ fail() {
   bots/.venv/bin/python -I -c "import sys, runpy; sys.path.insert(0, sys.argv[1]); sys.argv=['alerts', 'notify', 'system', 'TradeGenome - backup', sys.argv[2]]; runpy.run_module('bots.tradegenome_sentinel.alerts', run_name='__main__')" "$REPO" "Data backup failed: $* (see storage/bot-sentinel/logs/backup.log)" >/dev/null 2>&1
   exit 1
 }
-DATA=(storage/bot-sentinel storage/bot-coach storage/bot-backtest storage/bot-captures)
+DATA=(storage/bot-sentinel storage/bot-backtest)
 EXIST=(); for d in "${DATA[@]}"; do [ -e "$d" ] && EXIST+=("$d"); done
 [ "$(git rev-parse --abbrev-ref HEAD)" = main ] || fail "repository is not on main; nothing committed"
 git add -- "${EXIST[@]}" >/dev/null 2>&1

@@ -1,5 +1,7 @@
 # TradeGenome — Senior EMA Coach: Master Roadmap
 
+> **Removed 21 Nov 2026 (owner: "yes remove"):** the Senior EMA Coach code (`bots/xau_screenshot/`) and its data (`storage/bot-coach`, `storage/bot-captures`) are deleted; it had been frozen and no service ran it. The docs in `docs/AiBot/` stay as its record.
+
 > **Source of truth for the evolution of the Senior EMA Coach** (`bots/xau_screenshot/`).
 > Location: `docs/AiBot/SENIOR_EMA_COACH_ROADMAP.md` — all bot docs live in `docs/AiBot/`. Created 2026-10-10 from `docs/AiBot/todo.md`. Implementation happens **one phase at a time**,
 > each phase approved before it starts. This file is updated when a phase actually completes.

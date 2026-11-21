@@ -275,7 +275,7 @@ def test_the_page_loads_nearby_js_and_keeps_its_single_marker_merge():
     html = (STATIC / "index.html").read_text(encoding="utf-8")
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     server = (STATIC.parent / "server.py").read_text(encoding="utf-8")
-    assert html.index('src="candidates.js"') < html.index('src="nearby.js"') < html.index('src="app.js"')
+    assert html.index('src="nearby.js"') < html.index('src="app.js"')
     assert '"/nearby.js"' in server
     assert "Nearby.refPrice(S.day, S.asOf)" in app and "shown[shown.length - 1].c" not in app
     assert app.count("candles.setMarkers(") == 1

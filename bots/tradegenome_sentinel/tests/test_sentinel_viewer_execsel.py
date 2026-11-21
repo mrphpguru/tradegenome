@@ -152,8 +152,8 @@ def test_page_wiring_is_display_only():
     assert 'id="execsel"' in html and 'id="execlist"' in html and '"/execsel.js"' in server
     assert app.count("candles.setMarkers(") == 1 and "marks.push(...execMarkers(barAt));" in app
     assert "MTF.setCoverage([...m.mtf.regime_tfs, ...(m.mtf.regime_x_tfs || [])])" in app and "initExec();" in app and "renderExec(rd);" in app
-    assert '"selector": execution_selector.meta()' in server
-    block = app[app.index("// ---- Execution refinement"):app.index("// ---- P5 candidate overlay")]
+    assert '"selector": execution_selector.meta()' in (STATIC.parent / "state.py").read_text(encoding="utf-8")  # doc 92 step 3a
+    block = app[app.index("// ---- Execution refinement"):app.index("// ---- Chart type and indicators")]
     assert "fetch(" not in block and "method" not in block  # nothing is sent anywhere from the panel
     text = (block + (STATIC / "execsel.js").read_text(encoding="utf-8")).lower()
     for phrase in ("buy now", "sell now", "enter now", "take the trade", "probab", "likely", "guarantee", "will reach",

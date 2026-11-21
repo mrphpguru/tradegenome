@@ -31,11 +31,9 @@ from bots.tradegenome_sentinel.live.feed import LiveCache, LiveFeed, http_get
 from bots.tradegenome_sentinel.live.source import HOURS_MARKET, LiveSource, archive_m1, extra_rows, fact_dict, regime_dict
 from bots.tradegenome_sentinel.live.ticks import TickStream
 from bots.tradegenome_sentinel.store.db import connect
-from bots.tradegenome_sentinel.viewer import candidates as cand_mod
 from bots.tradegenome_sentinel.viewer import db_source
 from bots.tradegenome_sentinel.viewer import entry_overlay as eo
 from bots.tradegenome_sentinel.viewer import fixed_ema
-from bots.tradegenome_sentinel.viewer import p6review as p6r_mod
 from bots.tradegenome_sentinel.viewer import replay_store
 from bots.tradegenome_sentinel.viewer import zones01_overlay as z01
 
@@ -111,8 +109,6 @@ class State:
                          for tf in WINDOWS}
             self.data_days = sorted({o.date().isoformat() for o, _, _ in self.bars[Timeframe.M15]})
         self.live, self.live_reason, self.stop = None, None, threading.Event()
-        self._ledgers, self._ledger_errors, self._ledger_lock = {}, {}, threading.Lock()
-        self._p6, self._p6_error = None, None
         # regime-0.3 + struct-0.1 for replay days: computed once, in memory, from the gated cache (not a loaded artifact)
         self.mtf, self.mtf_error, self.mtf_seconds = None, None, None
         # zone-0.1 for replay days: computed once, in memory, over the development scope, verified against G5
@@ -381,35 +377,6 @@ class State:
         except Exception as e:  # surfaced in the panel, never fatal
             return {"status": "error", "error": f"{type(e).__name__}: {e}"[:300]}
 
-    def ledger(self, name: str | None = None) -> cand_mod.CandidateLedger:
-        """A P4 ledger over this snapshot (the named run, else the newest), loaded once per run on first use; a
-        refusal is remembered and re-raised."""
-        with self._ledger_lock:
-            key = name or ""
-            if key not in self._ledgers and key not in self._ledger_errors:
-                try:
-                    run = cand_mod.choose_run(self.source["facts_sha256"], name=name)
-                    self._ledgers[key] = cand_mod.CandidateLedger.load(run, self.source["facts_sha256"])
-                except cand_mod.CandidateLedgerError as e:
-                    self._ledger_errors[key] = str(e)
-            if key not in self._ledgers:
-                raise cand_mod.CandidateLedgerError(self._ledger_errors[key])
-            return self._ledgers[key]
-
-
-    def p6(self) -> p6r_mod.P6Review:
-        """The P6 review run, verified once on first use (hashes, the five trades, their P4 mapping); a refusal is
-        remembered and re-raised."""
-        with self._ledger_lock:
-            if self._p6 is None and self._p6_error is None:
-                try:
-                    self._p6 = p6r_mod.P6Review.load()
-                except (p6r_mod.P6ReviewError, OSError, KeyError, ValueError) as e:
-                    self._p6_error = str(e)
-            if self._p6 is None:
-                raise p6r_mod.P6ReviewError(self._p6_error)
-            return self._p6
-
 
 def gated_last_day(gated_end: datetime) -> date:
     """Last UTC day wholly covered by the gated dataset: the day of its last minute when every minute after the end
@@ -468,8 +435,6 @@ class MarketState(State):
         else:
             self._init_memory(p, end, file_id, syn)
         self.live, self.live_reason, self.stop = None, None, threading.Event()
-        self._ledgers, self._ledger_errors, self._ledger_lock = {}, {}, threading.Lock()
-        self._p6, self._p6_error = None, "P6 is gold research"
         self.mtf, self.mtf_error, self.mtf_seconds = None, None, None
         self.z01, self.z01_error, self.z01_setup_error = None, None, f"zsu-0.1 setups are gold research; not run for {p.name}"
         self.ez, self.ez_error = None, None

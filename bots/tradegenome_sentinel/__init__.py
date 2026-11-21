@@ -1,5 +1,5 @@
-"""TradeGenome Sentinel — read-only XAU-USDT research (docs/AiBot/TradeGenomeSentinel/).
+"""TradeGenome Sentinel: the product's Python engine service (docs/ONE_PRODUCT_PLAN.md; docs/SYSTEM_CODING.md R2).
 
-Independent of the Senior EMA Coach: nothing here imports `bots.xau_screenshot`, and the coach never imports this.
-No orders, no credentials, no live execution.
+Market engines, live charts, strategy evaluation, alerts and broker actions for every market. The Laravel app is the
+product and the system of record; Sentinel reads and writes it only through its API and its own tables.
 """

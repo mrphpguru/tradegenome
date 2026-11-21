@@ -41,8 +41,6 @@ class UnitParams:
     primary_slippage: Decimal  # research/plan.PRIMARY_SLIPPAGE
     zsu_slippage: Decimal  # setups/zone_setup.SLIPPAGE
     zsu_buffer_min: Decimal  # setups/zone_setup.BUFFER_MIN
-    sr_stop_buffer_floor: Decimal  # modules/sweep_reclaim/params stop_buffer_floor
-    sr_poi_tolerance_floor: Decimal  # modules/sweep_reclaim/params poi_level_tolerance_floor
     parity_material: Decimal  # data/parity.MATERIAL_POINTS
 
 
@@ -127,7 +125,6 @@ def _gold() -> Profile:
         units=UnitParams(tick=tick, ez_stop_buffer=Decimal("0.5"), pool_floor=Decimal("0.20"),
                          slippage_rows=(Decimal("0.00"), Decimal("0.10"), Decimal("0.25"), Decimal("0.50")),
                          primary_slippage=Decimal("0.10"), zsu_slippage=Decimal("0.25"), zsu_buffer_min=Decimal("0.20"),
-                         sr_stop_buffer_floor=Decimal("0.20"), sr_poi_tolerance_floor=Decimal("0.20"),
                          parity_material=Decimal("0.10")),
         # gold keeps its existing (legacy) locations; nothing moves
         storage=Storage(native="storage/bot-sentinel/native", cache_1m="storage/bot-backtest/xau_usdt_1m.json",
@@ -157,7 +154,6 @@ def _natgas() -> Profile:
         units=UnitParams(tick=tick, ez_stop_buffer=Decimal("0.001"), pool_floor=Decimal("0.001"),
                          slippage_rows=(Decimal("0.000"), Decimal("0.001"), Decimal("0.002"), Decimal("0.003")),
                          primary_slippage=Decimal("0.001"), zsu_slippage=Decimal("0.001"), zsu_buffer_min=Decimal("0.001"),
-                         sr_stop_buffer_floor=Decimal("0.001"), sr_poi_tolerance_floor=Decimal("0.001"),
                          parity_material=Decimal("0.001")),
         storage=Storage(native=f"{root}/native", cache_1m=f"{root}/cache/natgas_usdt_1m.json", live_1m=f"{root}/live/1m",
                         observer=f"{root}/observer", research=f"{root}/research"),
@@ -200,7 +196,6 @@ def _silver() -> Profile:
         units=UnitParams(tick=tick, ez_stop_buffer=Decimal("0.02"), pool_floor=Decimal("0.01"),
                          slippage_rows=(Decimal("0.00"), Decimal("0.01"), Decimal("0.02"), Decimal("0.03")),
                          primary_slippage=Decimal("0.01"), zsu_slippage=Decimal("0.01"), zsu_buffer_min=Decimal("0.01"),
-                         sr_stop_buffer_floor=Decimal("0.01"), sr_poi_tolerance_floor=Decimal("0.01"),
                          parity_material=Decimal("0.01")),
         storage=Storage(native=f"{root}/native", cache_1m=f"{root}/cache/xag_usdt_1m.json", live_1m=f"{root}/live/1m",
                         observer=f"{root}/observer", research=f"{root}/research"),
@@ -241,7 +236,6 @@ def _crude() -> Profile:
         units=UnitParams(tick=tick, ez_stop_buffer=Decimal("0.02"), pool_floor=Decimal("0.01"),
                          slippage_rows=(Decimal("0.00"), Decimal("0.01"), Decimal("0.02"), Decimal("0.03")),
                          primary_slippage=Decimal("0.01"), zsu_slippage=Decimal("0.01"), zsu_buffer_min=Decimal("0.01"),
-                         sr_stop_buffer_floor=Decimal("0.01"), sr_poi_tolerance_floor=Decimal("0.01"),
                          parity_material=Decimal("0.01")),
         storage=Storage(native=f"{root}/native", cache_1m=f"{root}/cache/cl_usdt_1m.json", live_1m=f"{root}/live/1m",
                         observer=f"{root}/observer", research=f"{root}/research"),
@@ -287,7 +281,7 @@ def _crypto(key: str, pair: str, name: str, tick: Decimal, scale: Decimal, measu
         units=UnitParams(tick=tick, ez_stop_buffer=u("0.5"), pool_floor=u("0.20"),
                          slippage_rows=tuple(u(x) for x in ("0.00", "0.10", "0.25", "0.50")),
                          primary_slippage=u("0.10"), zsu_slippage=u("0.25"), zsu_buffer_min=u("0.20"),
-                         sr_stop_buffer_floor=u("0.20"), sr_poi_tolerance_floor=u("0.20"), parity_material=u("0.10")),
+                         parity_material=u("0.10")),
         storage=Storage(native=f"{root}/native", cache_1m=f"{root}/cache/{key}_usdt_1m.json", live_1m=f"{root}/live/1m",
                         observer=f"{root}/observer", research=f"{root}/research"),
         notes=(

@@ -110,11 +110,15 @@ A state belongs to one **strategy × market**. EMA5 can be live on gold and reti
 
 ### Archived (Experiments)
 
-| Strategy | Branch | Note |
-|---|---|---|
-| FCR Break and Retest 0.1 (gold, doc 52 on its branch) | `exp/fcr-break` (T40 worktree `~/sentinel/tg-fcr`, sparse) | Gold backtest 9 Jan – 1 Nov: 121 trades, 24 % won, −29.6R, no edge. Its daily paper record and page server ran from Sentinel's archive job and supervisor; those hooks were removed on 18 Nov 2026 (doc 81 §2.3), so the paper record has stopped. On the T40 it never ran: the worktree was missing from 11 Nov. Kept as an experiment (owner). |
-| Sweep + shift ss-0.1 | `exp/sweep-shift` | No candidate on six instruments (18 Nov 2026). Kept for more research (owner). |
-| Structure engine research: trader-structure 0.1 → 0.2b, swing naming, the owner's 15M labels (not a strategy) | `exp/structure-15m` (T40 worktree `~/sentinel/tg-structure-15m`, sparse: `structure_reviews/`) | 23–30 Oct 2026, gold 15M. The engine, labeller, validation reviews 0.1 / 0.2 / 0.2b, the independent review package, research on multi-timeframe structure, protected levels and naming, and specs 41–45. Never promoted; live Sentinel uses struct-0.1 / 0.2. Kept (owner, 18 Nov 2026). |
+None (21 Nov 2026: every archived experiment deleted, below).
+
+### Deleted (one line each)
+
+- **FCR Break and Retest 0.1** (gold): 121 trades, 24 % won, −29.6R, no edge. Branch `exp/fcr-break` and worktree deleted 21 Nov 2026 (owner: "yes remove").
+- **Sweep + shift ss-0.1**: no candidate on six instruments. `exp/sweep-shift` deleted 21 Nov 2026 (owner).
+- **Structure engine research** (trader-structure 0.1 → 0.2b, swing naming, the 15M labels, specs 41–45): never promoted. `exp/structure-15m` and worktree deleted 21 Nov 2026 (owner).
+- **Crude EMA5 book 50 % + trail** (C / B / D vs 1R): no style passed. `exp/ema5-crude-trail` and worktree deleted 21 Nov 2026 (owner).
+- **P4 opportunity modules sweep_reclaim sr-0.1 … 0.5 and breakout_retest bo-0.1 / 0.2**, their P4 ledgers, P6 simulation and review panels (Phase 1 research, docs 12–22): removed from main 21 Nov 2026 (owner); the zone layer keeps `research/zones01`, `research/simulate.py` and `research/metrics.py`.
 
 Also deleted on 18 Nov 2026 (setup work, not strategies): `feat/silver` and `feat/crude`, the earlier silver and crude
 market branches (naming-0.1 bias). Silver and crude run on main with struct-0.1, as gold and natural gas do (owner

@@ -21,7 +21,7 @@ function Fail($msg) {
 }
 
 Set-Location $repo
-$data = @('storage/bot-sentinel', 'storage/bot-coach', 'storage/bot-backtest', 'storage/bot-captures')
+$data = @('storage/bot-sentinel', 'storage/bot-backtest')
 $branch = (git rev-parse --abbrev-ref HEAD).Trim()
 if ($branch -ne 'main') { Fail "repository is on '$branch', not main; nothing committed" }
 

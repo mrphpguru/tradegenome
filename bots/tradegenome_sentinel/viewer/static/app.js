@@ -308,10 +308,6 @@ function render() {
       title: labelled ? "" : label }));
     S.lineTips.push({ price: +f.price, tip: liqTip(f, st, label) });
   }
-  const candOn = S.mode !== "live" && !!S.cands;
-  const candRaw = candOn && S.candSel ? S.cands.candidates.find((c) => c.id === S.candSel) : null;
-  const cv = candRaw ? Candidates.at(candRaw, S.asOf) : null;
-  if (cv && cv.levels) candidateLines(cv);
   zoneSetupLines();
   ezLines();
   jnLines();
@@ -368,16 +364,11 @@ function render() {
   marks.push(...ebMarks(barAt), ...watchMarks((S.ebp.data && S.ebp.data.watch) || [], "EMA buy", barAt));
   if (storyOn) { marks.length = 0; marks.push(...Story.marks(barAt)); }
   marks.sort((a, b) => a.time - b.time);
-  const cmarks = candOn && !storyOn ? Candidates.markers(S.cands.candidates, S.asOf, S.cf).map((m) => {
-    const b = barAt(m.t);
-    return b ? { time: b.t + IST, position: m.position, color: m.id === S.candSel ? PAL.k("ink") : m.color, shape: m.shape,
-      text: m.text, id: "cand:" + m.id } : null;
-  }).filter(Boolean) : [];
   // Markers on one candle and side merge into one chip (tradeview.js); each keeps a plain-language tip for the hover.
   const merged = TVOK ? TV.mergeMarkers(marks) : marks;
   S.markTips = new Map(merged.map((m) => [`tv:${m.time}|${m.position}`, m.tips || [m.tip || m.text]]));
-  candles.setMarkers(Candidates.merge(merged.map((m) => ({ time: m.time, position: m.position, color: m.color, shape: m.shape,
-    text: m.text, id: `tv:${m.time}|${m.position}` })), cmarks));
+  candles.setMarkers(merged.map((m, i) => [{ time: m.time, position: m.position, color: m.color, shape: m.shape,
+    text: m.text, id: `tv:${m.time}|${m.position}` }, i]).sort((a, b) => a[0].time - b[0].time || a[1] - b[1]).map(([m]) => m));
   renderRegime();
   renderZones();
   // Facts table
@@ -1259,334 +1250,6 @@ function execMarkers(barAt) {
       text: ExecSel.markerText(e, ok) });
   }
   return out;
-}
-
-// ---- P5 candidate overlay (candidates.js): the P4 opportunity ledger, read-only, as of the replay time. Replay only:
-// a candidate, transition, reason or level appears only once its ledger record's time is at or before the replay
-// time, so stepping back removes it again. Nothing is recomputed; a value the ledger does not hold says so. ---------
-const CAND_KEY = "sentinel.candidateOverlay";
-S.cf = (() => { try { return { sr: true, bo: true, ended: true, ...JSON.parse(localStorage.getItem(CAND_KEY) || "{}") }; }
-  catch { return { sr: true, bo: true, ended: true }; } })();
-S.cands = null; S.candErr = null; S.candSel = null; S.candMeta = null; S.candRun = null;  // run: null = newest
-const runQ = (sep) => (S.candRun ? `${sep}run=${encodeURIComponent(S.candRun)}` : "");
-const candTag = (id) => Candidates.STYLE[id].tag;
-const px2 = (v) => (v === null || v === undefined ? "unavailable" : (+v).toFixed(DP));
-
-async function loadCandidates(d) {
-  S.cands = null; S.candErr = null;
-  if (!S.candMeta || S.candMeta.error) { S.candErr = S.candMeta ? S.candMeta.error : "the candidate ledger was not loaded"; return; }
-  let x;
-  try { x = await (await fetch(`/api/candidates/day?date=${d}${runQ("&")}`)).json(); } catch (e) { x = { error: "the viewer server did not answer" }; }
-  if (!S.day || S.day.date !== d) return;  // another day was opened meanwhile
-  const why = Candidates.validate(x);
-  if (why) S.candErr = why; else S.cands = x;
-  if (S.cands && S.regOpen && S.regOpen.run === S.cands.run && S.cands.candidates.some((c) => c.id === S.regOpen.id)) {
-    S.candSel = S.regOpen.id;
-    const t = S.regOpen.t; S.regOpen = null;
-    setAsOfSec(t);
-    return;
-  }
-  render();
-}
-
-function candidateLines(cv) {
-  const st = Candidates.STYLE[cv.module_id], lv = cv.levels, tag = st.tag;
-  const line = (price, title, style, w = 1) => S.lines.push(candles.createPriceLine({ price: +price, color: st.color,
-    lineWidth: w, lineStyle: style, axisLabelVisible: true, title }));
-  if (lv.entry_zone) { line(lv.entry_zone[0], `${tag} zone`, 1); line(lv.entry_zone[1], "", 1); }
-  line(lv.entry_ref, `${tag} entry ref`, 0, 2);
-  line(lv.stop, `${tag} stop`, 2);
-  (lv.targets || []).forEach((tg, i) => line(tg.price, `${tag} target${i ? " " + (i + 1) : ""}`, 0));
-}
-
-function renderCandidates(cv) {
-  const live = S.mode === "live";
-  $("candpanel").classList.toggle("off", live);
-  if (live) {
-    $("candengine").innerHTML = '<div class="note">Candidates come from the P4 replay ledger; they are shown in Replay only.</div>';
-    $("candlist").innerHTML = ""; $("canddetail").innerHTML = ""; return;
-  }
-  if (S.candErr) {
-    $("candengine").innerHTML = `<div class="warn">Candidate overlay unavailable: ${esc(S.candErr)}. Candles and facts are unaffected.</div>`;
-    $("candlist").innerHTML = ""; $("canddetail").innerHTML = ""; return;
-  }
-  if (!S.cands) { $("candengine").innerHTML = '<div class="note">Loading candidates…</div>'; $("candlist").innerHTML = ""; $("canddetail").innerHTML = ""; return; }
-  const cov = S.cands.covered || [];
-  const a = Candidates.assessmentAt(S.cands.assessments, S.asOf);
-  $("candengine").innerHTML = a ? `Engine at ${fmt(a.t).slice(11, 16)}: <b class="dec ${esc(a.decision)}">${esc(a.decision)}</b>` +
-    `${a.reasons.length ? " · " + a.reasons.map(esc).join(", ") : ""}`
-    : `<span class="note">No engine assessment at or before this replay time (ledger ${esc(S.cands.run)} covers ${esc((cov[0] || "").slice(0, 10))} → ${esc((cov[1] || "").slice(0, 10))}).</span>`;
-  const vis = Candidates.visible(S.cands.candidates, S.asOf, S.cf);
-  const rev = S.cands.reviews || {};
-  $("candlist").innerHTML = vis.length ? `<table><tr><th>Candidate</th><th>Phase · state</th><th>Reason</th><th>Since</th></tr>${vis.map((v) =>
-    `<tr data-cid="${esc(v.id)}" class="pick${v.id === S.candSel ? " sel" : ""}${v.terminal ? " ended" : ""}"><td><span class="tag ${candTag(v.module_id)}">${candTag(v.module_id)}</span> ${esc(v.direction)}` +
-    `${rev[v.id] ? ` <span class="vd ${esc(rev[v.id].verdict)}" title="saved verdict">${esc(rev[v.id].verdict)}</span>` : ""}</td>` +
-    `<td>${esc(v.phase)} · ${esc(v.state)}</td><td>${v.reason ? esc(v.reason) + (v.engine_reason ? " <small>(engine)</small>" : "") : "—"}</td>` +
-    `<td>${fmt(v.since).slice(11, 16)}</td></tr>`).join("")}</table>`
-    : '<div class="note">No candidate detected at or before this replay time (with the current filters).</div>';
-  $("canddetail").innerHTML = candidateDetail(cv, a);
-}
-
-function candidateDetail(cv, a) {
-  if (!S.candSel) return '<div class="note">Click a candidate in the list to inspect it; its levels are drawn on the chart.</div>';
-  if (!cv) return '<div class="note">The selected candidate is not detected at this replay time.</div>';
-  const st = Candidates.STYLE[cv.module_id], mod = S.cands.modules[cv.module_id] || {};
-  const lv = cv.levels;
-  const levels = lv ? `<table>
-      <tr><th>as recorded</th><td>${fmt(cv.levelsAt).slice(5, 16)}</td></tr>
-      <tr><th>entry ref</th><td>${px2(lv.entry_ref)}</td></tr>
-      <tr><th>stop</th><td>${px2(lv.stop)} <small>(${esc(lv.stop_basis)})</small></td></tr>
-      ${(lv.targets || []).map((t) => `<tr><th>target</th><td>${px2(t.price)} <small>${link(t.basis)}</small></td></tr>`).join("")}
-      <tr><th>entry zone</th><td>${lv.entry_zone ? `${px2(lv.entry_zone[1])}–${px2(lv.entry_zone[0])}` : "none (market at trigger)"}</td></tr>
-      <tr><th>expires at</th><td>${lv.expires_at ? fmt(ts(lv.expires_at)).slice(5, 16) : "unavailable"}</td></tr>
-      <tr><th>invalidation</th><td>${(lv.invalidation || []).map((x) => esc(Object.entries(x).map(([k, v]) => `${k} ${v}`).join(" "))).join("<br>") || "none recorded"}</td></tr></table>`
-    : '<div class="note">No levels recorded yet at this replay time (levels exist from AWAITING_CONFIRMATION on).</div>';
-  const r = a && a.risk[cv.id];
-  const risk = r ? `<table><tr><th>room</th><td>${px2(r.room)}</td></tr><tr><th>stop distance</th><td>${px2(r.stop_distance)}</td></tr>
-      <tr><th>R:R gross · net</th><td>${esc(r.rr_gross_display)} · ${esc(r.rr_net_display)} <small>(truncated)</small></td></tr>
-      ${r.checks.map(([n, ok, d]) => `<tr><th>${esc(n)}</th><td class="${ok ? "ok" : "bad"}">${ok ? "pass" : "fail"} <small>${esc(d)}</small></td></tr>`).join("")}</table>`
-    : '<div class="note">Not computed by the engine at this instant (only for candidates with levels).</div>';
-  const recs = `<table><tr><th>Time</th><th>Record</th><th>Phase · state</th><th>Reason</th></tr>${cv.seen.map((h) =>
-    `<tr><td>${fmt(h.t).slice(5, 16)}</td><td>${esc(h.kind)}</td><td>${esc(h.phase)} · ${esc(h.state)}</td><td>${h.reason ? esc(h.reason) : "—"}</td></tr>`).join("")}</table>`;
-  const ev = cv.evidence.length ? `<table>${cv.evidence.map((e) => `<tr><td>${esc(e.code)}</td><td>${esc(e.polarity)} · ${esc(e.kind)}</td>` +
-    `<td><small>${esc(Object.entries(e.inputs || {}).map(([k, v]) => `${k} ${v}`).join(" · "))}</small></td></tr>`).join("")}</table>`
-    : '<div class="note">No evidence in the latest record.</div>';
-  const saved = (S.cands.reviews || {})[cv.id];
-  return `<table>
-      <tr><th>Module</th><td><span class="tag ${st.tag}">${st.tag}</span> ${esc(cv.module_id)}@${esc(cv.version)} <small>params ${esc(cv.params_hash)}</small></td></tr>
-      <tr><th>Candidate</th><td>${esc(cv.id)}</td></tr>
-      <tr><th>Direction</th><td>${esc(cv.direction)}</td></tr>
-      <tr><th>Detected</th><td>${fmt(cv.detected)}</td></tr>
-      <tr><th>Now</th><td>${esc(cv.phase)} · <b>${esc(cv.state)}</b>${cv.reason ? " · " + esc(cv.reason) : ""} <small>since ${fmt(cv.since).slice(11, 16)}</small></td></tr>
-      <tr><th>Anchor</th><td>${cv.anchors.map(link).join("<br>")}</td></tr>
-      ${cv.secondary_anchors.length ? `<tr><th>Also</th><td>${cv.secondary_anchors.map(link).join("<br>")}</td></tr>` : ""}</table>
-    <h2 style="margin-top:10px">Levels at the replay time</h2>${levels}
-    <h2 style="margin-top:10px">Engine risk view</h2>${risk}
-    <h2 style="margin-top:10px">Ledger records up to the replay time</h2>${recs}
-    <h2 style="margin-top:10px">Evidence (latest record)</h2>${ev}
-    <h2 style="margin-top:10px">Your verdict on this candidate</h2>
-    ${saved ? verdictState(saved) : ""}
-    <div class="${saved ? "locked" : ""}"><select id="cverdict"><option value="">Verdict…</option><option value="correct">correct — matches the spec on the chart</option>
-      <option value="minor">minor — mostly right, something off</option><option value="wrong">wrong — does not follow the spec</option></select>
-    <textarea id="cnotes" placeholder="What is off? Note the IST time, phase and price."></textarea>
-    <button class="save" id="csave">Save candidate verdict</button></div>
-    <button id="cregback" title="Back to the review register">📋 Review register</button>
-    <div class="note">A minor or wrong verdict flags ${esc(mod.spec_doc || "the module spec")} for follow-up; the spec itself is never changed here. Every verdict is a new file; nothing is overwritten or deleted.</div>
-    <div class="note" id="csaved"></div>`;
-}
-
-async function saveCandidateReview() {
-  if (S.mode === "live" || !S.candSel) return;
-  const body = { candidate_id: S.candSel, date: S.day.date, verdict: $("cverdict").value, notes: $("cnotes").value,
-    as_of_utc: new Date(S.asOf * 1000).toISOString(), mode: S.mode, ledger_run: S.cands.run };
-  let r;
-  try { r = await (await fetch("/api/candidate-review", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json(); }
-  catch (e) { r = { error: "the viewer server did not answer" }; }
-  const msg = r.saved ? `Saved as ${r.saved}${r.spec_follow_up ? " · spec flagged for follow-up" : ""}` : `Not saved: ${r.error}`;
-  if (r.saved || r.exists) {
-    try { const d = await (await fetch(`/api/candidates/day?date=${S.day.date}&run=${encodeURIComponent(S.cands.run)}`)).json(); if (!d.error) S.cands.reviews = d.reviews; } catch (e) { /* the message below still shows */ }
-    await refreshCandidateMeta();
-    render();
-    if (S.reg) loadRegister();
-  }
-  if ($("csaved")) $("csaved").textContent = msg;
-}
-
-// ---- Superseding verdicts: a correction is a new record naming the effective verdict it replaces; the original stays.
-// The draft lives in S.sup (the inspector is rebuilt on every clock change). Nothing is edited or deleted. ------------
-S.sup = null;
-const vlabel = (v) => `<span class="vd ${esc(v)}">${esc(v)}</span>`;
-
-function verdictHistory(saved) {
-  const rows = saved.history.map((h, i) => `<tr><td>${i + 1}.</td><td>${vlabel(h.verdict)}</td>` +
-    `<td>${esc((h.saved_at || "").slice(0, 16).replace("T", " "))} UTC<br><small>${esc(h.id)}</small></td>` +
-    `<td>${h.notes ? esc(h.notes) : "<small>no note</small>"}${h.supersedes ? `<br><small>supersedes ${esc(h.supersedes)} · because: ${esc(h.supersede_reason || "")}</small>` : ""}</td></tr>`).join("");
-  return `<details${saved.history.length > 1 ? " open" : ""}><summary>Verdict history (${saved.history.length} record${saved.history.length > 1 ? "s" : ""}, oldest first)</summary>` +
-    `<table class="hist">${rows}</table></details>`;
-}
-
-function verdictState(saved) {
-  if (saved.status === "conflict") {
-    return `<div class="warn">The verdict history of this candidate in run ${esc(S.cands.run)} is inconsistent: ${esc(saved.problem)}. ` +
-      `No verdict is treated as effective and nothing can supersede it; the owner must resolve the files.</div>${verdictHistory(saved)}`;
-  }
-  const open = S.sup && S.sup.id === S.candSel;
-  return `<div class="warn">Effective verdict in run ${esc(S.cands.run)}: ${vlabel(saved.verdict)} (${esc(saved.saved_at.slice(0, 16))} UTC)` +
-    `${saved.notes ? ` — ${esc(saved.notes)}` : ""}. Verdicts are write-once: an ordinary save never replaces it; a correction is a separate superseding verdict.</div>` +
-    verdictHistory(saved) + (open ? supersedeForm(saved) :
-      `<button id="csupopen" title="Record a correction as a new record that replaces this verdict; the original is kept">Supersede verdict…</button>`);
-}
-
-function supersedeForm(saved) {
-  const d = S.sup, opt = (v, t) => `<option value="${v}"${d.verdict === v ? " selected" : ""}>${t}</option>`;
-  return `<div class="supform"><b>Supersede verdict</b> — replaces <code>${esc(saved.file)}</code> with a new record; the original stays on file.
-    <select id="snverdict">${opt("", "New verdict…")}${opt("correct", "correct")}${opt("minor", "minor")}${opt("wrong", "wrong")}</select>
-    <textarea id="snnotes" placeholder="Note for the new verdict (optional)">${esc(d.notes)}</textarea>
-    <textarea id="snreason" placeholder="Why is the earlier verdict being corrected? (required)">${esc(d.reason)}</textarea>
-    <div class="preview" id="snpreview">${supPreview(saved)}</div>
-    <label><input type="checkbox" id="snconfirm"${d.confirm ? " checked" : ""}> I confirm this new verdict replaces the current one</label><br>
-    <button id="snsubmit"${supReady() ? "" : " disabled"}>Record superseding verdict</button> <button id="csupcancel">Cancel</button>
-    <div class="note" id="snmsg"></div></div>`;
-}
-
-const supReady = () => !!(S.sup && S.sup.verdict && S.sup.reason.trim() && S.sup.confirm);
-
-function supPreview(saved) {
-  const d = S.sup;
-  return `Current: ${vlabel(saved.verdict)}${saved.notes ? ` “${esc(saved.notes)}”` : ""} → Proposed: ${d.verdict ? vlabel(d.verdict) : "<i>choose a verdict</i>"}` +
-    `${d.notes.trim() ? ` “${esc(d.notes.trim())}”` : ""}<br>Reason: ${d.reason.trim() ? esc(d.reason.trim()) : "<i>required</i>"}`;
-}
-
-function supInput(e) {
-  if (!S.sup || !["snverdict", "snnotes", "snreason", "snconfirm"].includes(e.target.id)) return;
-  S.sup.verdict = $("snverdict").value; S.sup.notes = $("snnotes").value; S.sup.reason = $("snreason").value;
-  S.sup.confirm = $("snconfirm").checked;
-  const saved = (S.cands.reviews || {})[S.candSel];
-  if (saved) $("snpreview").innerHTML = supPreview(saved);
-  $("snsubmit").disabled = !supReady();
-}
-
-async function submitSupersede() {
-  const saved = (S.cands.reviews || {})[S.candSel];
-  if (S.mode === "live" || !saved || !supReady()) return;
-  const body = { candidate_id: S.candSel, date: S.day.date, verdict: S.sup.verdict, notes: S.sup.notes.trim(),
-    supersede_reason: S.sup.reason.trim(), supersedes: saved.file, confirm: true,
-    as_of_utc: new Date(S.asOf * 1000).toISOString(), mode: S.mode, ledger_run: S.cands.run };
-  $("snsubmit").disabled = true;
-  let r;
-  try { r = await (await fetch("/api/candidate-review/supersede", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json(); }
-  catch (e) { r = { error: "the viewer server did not answer" }; }
-  if (r.saved) S.sup = null;
-  try { const d = await (await fetch(`/api/candidates/day?date=${S.day.date}&run=${encodeURIComponent(S.cands.run)}`)).json(); if (!d.error) S.cands.reviews = d.reviews; } catch (e) { /* the message below still shows */ }
-  await refreshCandidateMeta();
-  render();
-  if (S.reg) loadRegister();
-  const msg = r.saved ? `Recorded ${r.saved}, superseding ${r.supersedes}.` : `Not recorded: ${r.error}`;
-  if (r.saved && $("csaved")) $("csaved").textContent = msg;
-  else if ($("snmsg")) $("snmsg").textContent = msg;
-}
-
-async function refreshCandidateMeta() {
-  try { S.candMeta = await (await fetch(`/api/candidates/meta${runQ("?")}`)).json(); } catch (e) { S.candMeta = { error: "the viewer server did not answer" }; }
-  const m = S.candMeta;
-  if (m.error) { $("canddays").innerHTML = '<option value="">Candidate days unavailable</option>'; $("candfollow").innerHTML = ""; return; }
-  $("candrun").innerHTML = (m.runs || [{ run: m.run, modules: Object.entries(m.modules).map(([k, v]) => `${k}@${v.version}`) }]).map((r) =>
-    `<option value="${esc(r.run)}"${r.run === m.run ? " selected" : ""}>${esc(r.run)} · ${esc(r.modules.map((x) => x.split("@")[1]).join(" + "))}</option>`).join("");
-  const byDay = Object.fromEntries(m.days.map((r) => [r.date, r]));
-  const opt = (d) => { const r = byDay[d] || {}; return `<option value="${d}">${d} · ${r.detected || 0} cand · ${r.setups || 0} setup${r.setups === 1 ? "" : "s"}${r.sr_setups ? ` (sr ${r.sr_setups})` : ""}</option>`; };
-  $("canddays").innerHTML = '<option value="">Candidate review days…</option>' +
-    `<optgroup label="Suggested (~10)">${m.suggested.map(opt).join("")}</optgroup>` +
-    `<optgroup label="Every day with candidates">${m.days.map((r) => opt(r.date)).join("")}</optgroup>`;
-  const f = Object.entries(m.reviews.spec_follow_up || {});
-  $("candfollow").innerHTML = f.length ? `<div class="warn">Spec follow-up: ${f.map(([doc, xs]) => `${esc(doc.split("/").pop())} — ${xs.length} candidate${xs.length > 1 ? "s" : ""} marked minor/wrong`).join("; ")}. Review the spec; nothing was changed automatically.</div>` : "";
-}
-
-function stepCandidateEvent(dir) {
-  if (!S.cands || S.mode === "live") return;
-  const times = Candidates.eventTimes(S.cands.candidates, S.cf).filter((t) => t >= S.day.start && t <= S.day.end);
-  const t = dir > 0 ? Candidates.next(times, S.asOf) : Candidates.prev(times, S.asOf);
-  if (t === null) { $("pickmsg").textContent = `No ${dir > 0 ? "later" : "earlier"} candidate event on ${S.day.date}.`; return; }
-  $("pickmsg").textContent = "";
-  setAsOfSec(t);
-}
-
-async function initCandidates() {
-  document.querySelectorAll("[data-cf]").forEach((c) => {
-    c.checked = S.cf[c.dataset.cf] !== false;
-    c.onchange = () => { S.cf[c.dataset.cf] = c.checked; try { localStorage.setItem(CAND_KEY, JSON.stringify(S.cf)); } catch { /* convenience only */ } render(); };
-  });
-  $("candprev").onclick = () => stepCandidateEvent(-1);
-  $("candnext").onclick = () => stepCandidateEvent(1);
-  $("canddays").onchange = (e) => e.target.value && loadDay(e.target.value);
-  $("canddetail").addEventListener("input", supInput);
-  $("canddetail").addEventListener("change", supInput);
-  $("candrun").onchange = async (e) => {  // another P4 run: its own candidates, ids and verdicts; the clock stays
-    S.candRun = e.target.value; S.candSel = null;
-    await refreshCandidateMeta();
-    if (S.day && S.mode !== "live") loadCandidates(S.day.date);
-  };
-  $("candlist").onclick = (e) => { const r = e.target.closest("[data-cid]"); if (!r) return; S.candSel = r.dataset.cid === S.candSel ? null : r.dataset.cid; render(); };
-  $("canddetail").onclick = (e) => {
-    if (e.target.id === "csave") return saveCandidateReview();
-    if (e.target.id === "cregback") return openRegister();
-    if (e.target.id === "csupopen") { S.sup = { id: S.candSel, verdict: "", notes: "", reason: "", confirm: false }; return render(); }
-    if (e.target.id === "csupcancel") { S.sup = null; return render(); }
-    if (e.target.id === "snsubmit") return submitSupersede();
-    const a = e.target.closest("[data-id]"); if (!a) return; e.preventDefault(); S.sel = a.dataset.id; render();
-  };
-  initRegister();
-  await refreshCandidateMeta();
-}
-
-// ---- P5 review register: every candidate of a run with its verdict (read-only aggregation of the ledger and the
-// write-once verdict files, served by /api/candidates/register). Rows open the candidate in Replay. ----------------
-S.reg = null; S.regRun = null; S.regOpen = null;
-
-function regFilter(rows) {
-  const mod = $("regmod").value, verd = $("regverd").value, setup = $("regsetup").value, q = $("regq").value.trim().toLowerCase();
-  return rows.filter((r) => (!mod || r.module_id === mod) && (!verd || verd.split(",").includes(r.verdict))
-    && (!setup || (setup === "setup") === (r.setup_at !== null))
-    && (!q || r.id.includes(q) || fmt(r.detected).slice(0, 10).includes(q)));
-}
-
-function renderRegister() {
-  if (!S.reg) return;
-  if (S.reg.error) { $("regcounts").innerHTML = `<span class="warn">Register unavailable: ${esc(S.reg.error)}</span>`; $("regtable").innerHTML = ""; return; }
-  const c = S.reg.counts, rows = regFilter(S.reg.rows);
-  const mods = Object.entries(c.by_module).map(([m, x]) => `${candTag(m)} ${x.reviewed}/${x.total}`).join(" · ");
-  $("regcounts").innerHTML = `Run <b>${esc(S.reg.run)}</b> (${esc(Object.values(S.reg.modules).join(" + "))}) · <b>${c.total}</b> candidates · ` +
-    `<b>${c.reviewed}</b> reviewed · <b>${c.unreviewed}</b> unreviewed · correct <b>${c.correct}</b> · minor <b>${c.minor}</b> · wrong <b>${c.wrong}</b>` +
-    ` · corrected <b>${c.superseded}</b>${c.conflict ? ` · <span class="bad">conflict <b>${c.conflict}</b></span>` : ""}` +
-    ` · ${c.setups} reached SETUP · by module ${mods} · showing ${rows.length}`;
-  $("regtable").innerHTML = rows.length ? `<table><tr><th>Verdict</th><th>Module</th><th>Candidate</th><th>Dir</th><th>Detected (IST)</th>` +
-    `<th>Outcome</th><th>Note</th><th>Reviewed (UTC)</th></tr>${rows.map((r) =>
-      `<tr class="row" data-rid="${esc(r.id)}"><td><span class="vd ${esc(r.verdict)}"${r.problem ? ` title="${esc(r.problem)}"` : ""}>${esc(r.verdict)}</span>` +
-      `${r.history_len > 1 && r.verdict !== "conflict" ? ` <span class="sup" title="${r.history_len} records: corrected ${r.history_len - 1}×">↻${r.history_len - 1}</span>` : ""}</td>` +
-      `<td><span class="tag ${candTag(r.module_id)}">${candTag(r.module_id)}</span> ${esc(r.version)}</td><td>${esc(r.id)}</td><td>${esc(r.direction)}</td>` +
-      `<td>${fmt(r.detected).slice(0, 16)}</td><td>${r.setup_at !== null ? "★ SETUP · " : ""}${esc(r.final_state)}` +
-      `${r.final_reason ? ` <small>${esc(r.final_reason)}</small>` : ""}</td><td class="note">${esc(r.notes || "")}</td>` +
-      `<td>${r.saved_at ? esc(r.saved_at.slice(0, 16).replace("T", " ")) : ""}</td></tr>`).join("")}</table>`
-    : '<div class="note">No candidate matches these filters.</div>';
-}
-
-async function loadRegister() {
-  const run = S.regRun || (S.cands && S.cands.run) || (S.candMeta && S.candMeta.run) || "";
-  try { S.reg = await (await fetch(`/api/candidates/register${run ? `?run=${encodeURIComponent(run)}` : ""}`)).json(); }
-  catch (e) { S.reg = { error: "the viewer server did not answer" }; }
-  if (!S.reg.error) S.regRun = S.reg.run;
-  const runs = (S.candMeta && S.candMeta.runs) || [];
-  $("regrun").innerHTML = runs.map((r) => `<option value="${esc(r.run)}"${r.run === S.regRun ? " selected" : ""}>${esc(r.run)} · ` +
-    `${esc(r.modules.map((x) => x.split("@")[1]).join(" + "))}</option>`).join("");
-  renderRegister();
-}
-
-function openRegister() {
-  if (S.mode === "live") { $("pickmsg").textContent = "The review register works in Replay (candidates come from the P4 replay ledger)."; return; }
-  $("regpop").classList.add("open");
-  loadRegister();
-}
-
-// A row: switch the candidate panel to the row's run, open the day of its last record, select it there.
-async function openRegisterRow(id) {
-  const r = S.reg && S.reg.rows.find((x) => x.id === id);
-  if (!r) return;
-  $("regpop").classList.remove("open");
-  if (S.candRun !== S.reg.run) { S.candRun = S.reg.run; await refreshCandidateMeta(); }
-  S.regOpen = { run: S.reg.run, id: r.id, t: r.last_t };
-  const day = Replay.dayOf(r.last_t - 1);
-  if (S.day && S.day.date === day && S.mode !== "live") { S.candSel = null; loadCandidates(day); }
-  else if (!(await loadDay(day))) { S.regOpen = null; }
-  $("pickmsg").textContent = `Opened ${r.id} (${r.version}) from the register at its last ledger record; step back to watch it form.`;
-}
-
-function initRegister() {
-  $("candreg").onclick = openRegister;
-  $("regclose").onclick = () => $("regpop").classList.remove("open");
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("regpop").classList.remove("open"); });
-  for (const id of ["regmod", "regverd", "regsetup"]) $(id).onchange = renderRegister;
-  $("regq").oninput = renderRegister;
-  $("regrun").onchange = (e) => { S.regRun = e.target.value; loadRegister(); };
-  $("regtable").onclick = (e) => { const row = e.target.closest("[data-rid]"); if (row) openRegisterRow(row.dataset.rid); };
 }
 
 // ---- Chart type and indicators (indicators.js): Candles or Line, and EMA overlays of the closed candles of the shown
@@ -4532,8 +4195,7 @@ async function loadDay(d, at = null) {
   navDay(d);
   $("notes").value = ""; $("verdict").value = ""; document.querySelectorAll("[data-f]").forEach((c) => (c.checked = false));
   $("saved").textContent = "";
-  S.sel = null; S.candSel = null; S.loc = null; S.zSel = null; S.ezSel = null;
-  loadCandidates(d);
+  S.sel = null; S.loc = null; S.zSel = null; S.ezSel = null;
   loadEntryZones(d);
   if (at === null) setAsOf(+$("slider").max); else setAsOfSec(at);
   recentView();  // the default candle size (owner 19 Nov): big candles ending at the replay time, never the whole day squeezed
@@ -4720,7 +4382,7 @@ function enterLive() {
   if (!S.meta.live.enabled) { $("pickmsg").textContent = "Live view is off: " + S.meta.live.reason; return; }
   if (S.timer) $("play").click();
   stopLive();
-  S.mode = "live"; S.liveFit = false; S.sel = null; S.candSel = null; S.loc = null;
+  S.mode = "live"; S.liveFit = false; S.sel = null; S.loc = null;
   resetLiveData();
   document.body.classList.add("live");
   $("modeLive").classList.add("on"); $("modeReplay").classList.remove("on"); document.body.classList.add("is-live");
@@ -5109,7 +4771,6 @@ async function init() {
     } catch { /* retried on the next tick */ }
   }, 10000);
   initSessions();
-  await initCandidates();
   $("meta").innerHTML = `dataset ${m.identity.lq02_dataset_id} · ${m.definition} · ${m.regime_version} · ${m.source.store}<br>facts ${m.facts_sha256.slice(0, 12)} · snapshot key ${m.source.snapshot_key} · ${m.source.counts.facts} facts · history from ${m.identity.history_start_utc.slice(0, 16)} UTC` +
     (m.identity.no_trade_fill && m.identity.no_trade_fill.filled_minutes ? ` · ${m.identity.no_trade_fill.filled_minutes} minutes filled` +
       (m.identity.no_trade_fill.closed_window ? ` (${m.identity.no_trade_fill.open_market} no-trade, ${m.identity.no_trade_fill.closed_window} closed-window in mixed 4H candles)` : "") +

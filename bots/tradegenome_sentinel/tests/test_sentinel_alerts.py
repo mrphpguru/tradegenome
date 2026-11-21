@@ -367,7 +367,7 @@ def test_show_marks_the_candle_in_the_page():
     assert 'target="_blank" rel="noopener">show</a>' not in app  # "show" no longer opens a new tab
     for hook in ("data-alshow", "data-alhide", "data-albanner", "marks.push(...alertMarks());", "alertMarkLines();",
                  'q.get("show")', "if (S.al.mark && S.al.mark.pending) alertFocus();", "drawAlertMark(fg, H);",
-                 "market closed, no candle", 'if (alD) Object.assign(alD, { color: "#facc15"'):
+                 "market closed, no candle", 'if (alD) Object.assign(alD, { color: PAL.k("chart-yellow")'):
         assert hook in app, hook
 
 

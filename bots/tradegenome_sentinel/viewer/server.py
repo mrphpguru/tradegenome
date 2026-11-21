@@ -14,17 +14,10 @@ Live view (lq-0.5 only, live/): a read-only CoinDCX 1M poller plus the lq-0.5 bu
 minutes, served as /api/live/status, /api/live/view (latest) and /api/live/day (replay of days after the gated
 dataset). Days inside the gated dataset are always served from the loaded snapshot by /api/day, unchanged.
 
-Candidate overlay (P5, viewer/candidates.py): the P4 opportunity ledger made over the same snapshot, read-only, served
-as /api/candidates/meta and /api/candidates/day; candidate verdicts are new files under reviews/candidates/.
-
 zone-0.1 overlay (viewer/zones01_overlay.py): zone-0.1 FVG / OB zones of 5M / 15M / 30M / 1H with their lifecycle and
 `known_at`, computed once in memory at viewer start over the development scope and verified against the accepted G5
 artifact; served inside /api/day as `zones01` (sealed after the development period). Its own layer, never merged with
 the lq-0.5 POI facts.
-
-P6 Trade Review (SIM-OW-1, viewer/p6review.py): the five review trades of the immutable P6 run, hash-verified and
-checked against their P4 candidates, served as /api/p6/trades; owner results are append-only files under
-storage/bot-sentinel/p6-reviews/ (POST /api/p6/review).
 """
 from __future__ import annotations
 
@@ -47,7 +40,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from bots.tradegenome_sentinel import definition  # noqa: E402
 from bots.tradegenome_sentinel.data.bars import UTC  # noqa: E402
 from bots.tradegenome_sentinel.live.source import HOURS, HOURS_MARKET  # noqa: E402
-from bots.tradegenome_sentinel.viewer import candidates as cand_mod  # noqa: E402
 from bots.tradegenome_sentinel.viewer import live_delta  # noqa: E402
 from bots.tradegenome_sentinel.viewer import journal as journal_mod  # noqa: E402
 from bots.tradegenome_sentinel.account import live as account_live  # noqa: E402
@@ -56,7 +48,6 @@ from bots.tradegenome_sentinel.alerts import notify as alerts_notify  # noqa: E4
 from bots.tradegenome_sentinel.alerts import store as alerts_store  # noqa: E402
 from bots.tradegenome_sentinel.alerts import ema5, emabuy, ngfvg  # noqa: E402
 from bots.tradegenome_sentinel.strategies import tracker  # noqa: E402
-from bots.tradegenome_sentinel.viewer import p6review as p6r_mod  # noqa: E402
 from bots.tradegenome_sentinel.instrument import profile as ip  # noqa: E402
 from bots.tradegenome_sentinel.viewer import fixed_ema  # noqa: E402
 from bots.tradegenome_sentinel.viewer import gc_watch  # noqa: E402
@@ -231,7 +222,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._strategies(url)
         if url.path == "/sentinel-logo.svg":
             return self._send(200, (STATIC / "sentinel-logo.svg").read_bytes(), "image/svg+xml")
-        if url.path in ("/app.js", "/replay.js", "/sessions.js", "/candidates.js", "/nearby.js", "/p6review.js", "/mtf.js", "/execsel.js",
+        if url.path in ("/app.js", "/replay.js", "/sessions.js", "/nearby.js", "/mtf.js", "/execsel.js",
                         "/zones01.js", "/entryzones.js", "/chartnav.js", "/sheet.js", "/palette.js", "/bias.js", "/liquidity.js", "/drawings.js", "/indicators.js",
                         "/tradeview.js", "/journal.js", "/livetick.js", "/livedelta.js", "/coach.js", "/story.js"):
             return self._send(200, (STATIC / url.path[1:]).read_bytes(), "text/javascript; charset=utf-8")
@@ -350,33 +341,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"error": "live facts are not built yet"}, 503)
             asof_ms = int(snap["asof"].timestamp() * 1000)
             return self._json({"asof_ms": asof_ms, "levels": alerts_engine.key_levels(snap["source"]["facts"], asof_ms)})
-        if url.path.startswith(("/api/candidates/", "/api/p6/")) and not self._gold():
-            return self._json({"error": f"P4 candidates and P6 reviews are gold research; not available for {self.state.profile.name}"}, 503)
-        if url.path.startswith("/api/candidates/"):
-            return self._candidates(url)
-        if url.path == "/api/p6/trades":
-            try:
-                return self._json(self.state.p6().payload())
-            except p6r_mod.P6ReviewError as e:
-                return self._json({"error": str(e)}, 503)
-        self._json({"error": "not found"}, 404)
-
-    def _candidates(self, url) -> None:
-        q = parse_qs(url.query)
-        try:
-            ledger = self.state.ledger((q.get("run") or [None])[0])
-        except cand_mod.CandidateLedgerError as e:
-            return self._json({"error": str(e)}, 503)
-        if url.path == "/api/candidates/meta":
-            runs = [r for r in cand_mod.run_info() if r["facts_sha256"] == ledger.summary["versions"]["context"]["facts_sha256"]]
-            return self._json({**ledger.info(), "reviews": cand_mod.reviews(run=ledger.run.name), "runs": runs})
-        if url.path == "/api/candidates/register":
-            return self._json(cand_mod.register(ledger))
-        if url.path == "/api/candidates/day":
-            d = (q.get("date") or [""])[0]
-            if not DATE_RE.match(d):
-                return self._json({"error": "date must be YYYY-MM-DD"}, 400)
-            return self._json({**ledger.day(date.fromisoformat(d)), "reviews": cand_mod.reviews(run=ledger.run.name)["latest"]})
         self._json({"error": "not found"}, 404)
 
     def _journal(self, url) -> None:
@@ -711,38 +675,13 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError, json.JSONDecodeError) as e:
                 return self._json({"error": str(e)}, 400)
             return self._json({"saved": True, "note": "shown at once; the journal and alerts pick it up on the next sync (≤15 s)"})
-        if path not in ("/api/review", "/api/candidate-review", "/api/candidate-review/supersede", "/api/p6/review"):
+        if path != "/api/review":
             return self._json({"error": "not found"}, 404)
         if not self._gold():
             return self._json({"error": f"reviews are saved for gold only; not for {self.state.profile.name}"}, 503)
         length = int(self.headers.get("Content-Length", "0"))
         if length <= 0 or length > MAX_BODY:
             return self._json({"error": "bad length"}, HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
-        if path == "/api/p6/review":
-            try:
-                body = json.loads(self.rfile.read(length))
-                if not isinstance(body, dict):
-                    raise ValueError("the body must be a JSON object")
-                return self._json(self.state.p6().save(body))
-            except p6r_mod.P6ReviewError as e:
-                return self._json({"error": str(e)}, 503)
-            except (ValueError, json.JSONDecodeError) as e:
-                return self._json({"error": str(e)}, 400)
-        if path.startswith("/api/candidate-review"):
-            write = cand_mod.supersede_review if path.endswith("/supersede") else cand_mod.save_review
-            try:
-                body = json.loads(self.rfile.read(length))
-                if not isinstance(body, dict):
-                    raise ValueError("the body must be a JSON object")
-                return self._json(write(body, self.state.ledger(body.get("ledger_run") or None)))
-            except cand_mod.CandidateLedgerError as e:
-                return self._json({"error": str(e)}, 503)
-            except cand_mod.VerdictExists as e:
-                return self._json({"error": str(e), "exists": True}, 409)
-            except cand_mod.VerdictSupersede as e:
-                return self._json({"error": str(e), "supersede_refused": True}, 409)
-            except (ValueError, json.JSONDecodeError) as e:
-                return self._json({"error": str(e)}, 400)
         try:
             name = save_review(json.loads(self.rfile.read(length)))
         except (ValueError, json.JSONDecodeError) as e:

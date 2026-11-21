@@ -337,7 +337,7 @@ def test_the_page_loads_mtf_js_and_renders_the_panel_from_the_replay_instant():
     server = (STATIC.parent / "server.py").read_text(encoding="utf-8")
     assert html.index('src="mtf.js"') < html.index('src="app.js"')
     assert '"/mtf.js"' in server and 'id="regime"' in html
-    block = app[app.index("// ---- Multi-timeframe regime panel"):app.index("// ---- P5 candidate overlay")]
+    block = app[app.index("// ---- Multi-timeframe regime panel"):app.index("// ---- Chart type and indicators")]
     # Gate 5 (24_…): rows come from regime-0.2 (frozen 4H/1H/15M) merged with regime-0.3 (5M/30M), still at S.asOf
     assert "MTF.rows(rd.day, S.asOf, { mode: S.mode, feedState: S.feedState, pendingTfs: rd.pendingTfs })" in block
     # regime-0.2 rows win; regime-0.4 extras (1M / 3M / 1D, doc 72) sit beside regime-0.3, never over it
@@ -350,7 +350,7 @@ def test_the_page_loads_mtf_js_and_renders_the_panel_from_the_replay_instant():
 
 def test_panel_copy_is_descriptive():
     app = APP_JS.read_text(encoding="utf-8")
-    block = app[app.index("const REG_LABEL"):app.index("// ---- P5 candidate overlay")]
+    block = app[app.index("const REG_LABEL"):app.index("// ---- Chart type and indicators")]
     js = MTF_JS.read_text(encoding="utf-8")
     titles = " ".join(re.findall(r'title: "([^"]+)"', js))
     text = (block + " " + titles).lower()

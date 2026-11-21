@@ -1,5 +1,7 @@
 # 13 · Module specification — `sweep_reclaim` `sr-0.1`
 
+> **Removed 21 Nov 2026 (owner):** the P4 modules, the opportunity engine core, the P4 ledgers, the P6 simulation and the gold page's P4 candidate and P6 review panels are deleted from main (doc 81 §7). This document is kept as the record of that research.
+
 Written 2026-10-14 (P1 of `12_OPPORTUNITY_ENGINE_ARCHITECTURE.md` §10). Status: **approved by the owner on
 2026-10-14**: every recommended resolution in §15 is accepted, and so are the remaining D choices of §17.3 (approved
 with the P3 authorisation). The decision record is §17. Documentation only. No code, schema, definition, snapshot, cache or review record was changed. P2 and later phases

@@ -1,5 +1,7 @@
 # 12 · Opportunity Engine — reusable architecture (design only)
 
+> **Removed 21 Nov 2026 (owner):** the P4 modules, the opportunity engine core, the P4 ledgers, the P6 simulation and the gold page's P4 candidate and P6 review panels are deleted from main (doc 81 §7). This document is kept as the record of that research.
+
 Written 2026-10-14. Status: **approved by the owner on 2026-10-14** (U1–U9, §11.2; the P1 amendments C1–C4 and C-B1,
 §14). No code, schema, definition, snapshot, cache or review record was changed for this document. It covers master plan Phase 2 (2.1–2.4) and the engine-side seams of Phase 3
 (replay, simulation, costs) and Phase 5 (shadow). It does not authorise implementation.

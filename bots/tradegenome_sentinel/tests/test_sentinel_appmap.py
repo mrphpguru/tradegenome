@@ -43,6 +43,7 @@ def run(js: str, pathname: str, port: str = ""):
               " search: '', hash: '', href: 'https://h.example' + " + json.dumps(pathname) + ", replace: (u) => calls.push(['replace', u])};\n"
               "global.window = {fetch: (u) => calls.push(['fetch', u])};\n"
               "global.document = {addEventListener: () => {}, querySelector: () => null, querySelectorAll: () => [],"
+              " documentElement: {classList: {contains: () => false}},"
               " head: {appendChild: (l) => l.href && calls.push(['manifest', l.href])},"
               " body: {appendChild: (n) => calls.push(['bar', n.innerHTML]), classList: {add() {}}},"
               " createElement: () => ({setAttribute() {}, addEventListener() {}})};\n"

@@ -1,5 +1,7 @@
 # 15 · P6 specification — simulator, costs, plan and metrics, `sim-0.1` (PROPOSED)
 
+> **Removed 21 Nov 2026 (owner):** the P4 modules, the opportunity engine core, the P4 ledgers, the P6 simulation and the gold page's P4 candidate and P6 review panels are deleted from main (doc 81 §7). This document is kept as the record of that research.
+
 Written 2026-10-15 on the office machine, at `9d35874`. **Status: approved by the owner on 2026-10-15** (decision
 record §17); implementation authorised within this specification. Originally proposed the same day. No code, ledger, research run, verdict, snapshot, definition, schema or Git
 state was changed for this document. The readiness verdict and the go/no-go checklist are in

@@ -19,8 +19,6 @@ from bots.tradegenome_sentinel.facts import entry_zones, liquidity, zones01
 from bots.tradegenome_sentinel.instrument import coindcx_xau as cx
 from bots.tradegenome_sentinel.instrument import profile as ip
 from bots.tradegenome_sentinel.live import feed
-from bots.tradegenome_sentinel.modules.sweep_reclaim import params as sr_params
-from bots.tradegenome_sentinel.research import plan
 from bots.tradegenome_sentinel.setups import zone_setup
 from bots.tradegenome_sentinel.state import lifecycle
 from bots.tradegenome_sentinel.store import candles
@@ -39,15 +37,12 @@ def rel(p: Path) -> str:
 
 def test_the_gold_profile_is_exactly_what_the_code_uses():
     u = GOLD.units
-    sr = {p.name: p.default for p in sr_params.SCHEMA}
     assert GOLD.status == ip.ACCEPTED
     assert GOLD.spec == cx.SPEC and GOLD.risk_policy == cx.RISK_POLICY and GOLD.fee_rate == cx.FEES.rate
     assert GOLD.feed_pair == native.PAIR == zones01.PAIR == cx.SPEC.symbol
     assert u.tick == lifecycle.TICK == cx.SPEC.tick_size and GOLD.spec.price_scale == candles.SCALE
     assert u.ez_stop_buffer == entry_zones.STOP_BUFFER and u.pool_floor == liquidity.POOL_FLOOR
-    assert u.slippage_rows == plan.SLIPPAGE_ROWS and u.primary_slippage == plan.PRIMARY_SLIPPAGE
     assert u.zsu_slippage == zone_setup.SLIPPAGE and u.zsu_buffer_min == zone_setup.BUFFER_MIN
-    assert u.sr_stop_buffer_floor == sr["stop_buffer_floor"] and u.sr_poi_tolerance_floor == sr["poi_level_tolerance_floor"]
     assert u.parity_material == parity.MATERIAL_POINTS
     assert GOLD.history_start == HISTORY_START and GOLD.periods == PERIODS
 
@@ -55,7 +50,7 @@ def test_the_gold_profile_is_exactly_what_the_code_uses():
 def test_gold_keeps_its_existing_storage_locations():
     s = GOLD.storage
     assert s.cache_1m == rel(gate.CACHE_1M) and s.live_1m == rel(feed.LIVE_DIR) and s.native == rel(native.STORAGE / "native")
-    assert s.observer == "storage/bot-sentinel/observer" and s.research == rel(plan.RESEARCH)
+    assert s.observer == "storage/bot-sentinel/observer" and s.research == "storage/bot-sentinel/research"
 
 
 def test_every_unit_value_sits_on_the_markets_tick_grid_and_is_at_least_one_tick():
@@ -63,7 +58,7 @@ def test_every_unit_value_sits_on_the_markets_tick_grid_and_is_at_least_one_tick
         u = p.units
         assert u.tick == p.spec.tick_size and -u.tick.as_tuple().exponent == p.display_decimals
         values = [u.ez_stop_buffer, u.pool_floor, u.primary_slippage, u.zsu_slippage, u.zsu_buffer_min,
-                  u.sr_stop_buffer_floor, u.sr_poi_tolerance_floor, u.parity_material, *u.slippage_rows]
+                  u.parity_material, *u.slippage_rows]
         assert all(v % u.tick == 0 for v in values), p.key
         assert all(v >= u.tick for v in values if v), p.key
         assert p.risk_policy.min_room is None or p.risk_policy.min_room % u.tick == 0

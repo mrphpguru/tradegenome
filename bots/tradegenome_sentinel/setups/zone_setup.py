@@ -85,12 +85,12 @@ def fact_state(f: dict, t_ms: int) -> str:
 
 
 def is_target_kind(f: dict) -> bool:
-    """lq-0.1 P3 / modules/common.is_anchor_kind: 1H/4H levels and pools, PDH and PDL."""
+    """lq-0.1 P3: 1H/4H levels and pools, PDH and PDL."""
     return f["kind"] in ("liq.pdh", "liq.pdl") or (f["kind"] in ("liq.level", "liq.pool") and f["tf"] in HTF)
 
 
 def nearest_target(facts: list[dict], side: str, ref: Decimal, t_ms: int) -> dict | None:
-    """P23 (modules/common.nearest_target): the nearest active trade-side candidate beyond `ref`; ties by fact id."""
+    """P23: the nearest active trade-side candidate beyond `ref`; ties by fact id."""
     want = "buy_side" if side == "long" else "sell_side"
     beyond = [f for f in facts if f["side"] == want and is_target_kind(f) and fact_state(f, t_ms) == "active"
               and (Decimal(f["price"]) > ref if side == "long" else Decimal(f["price"]) < ref)]
