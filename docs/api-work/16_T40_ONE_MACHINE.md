@@ -34,6 +34,8 @@ on Laravel's HTTP client for SmartAPI); the Kotak live websocket through a proxy
 login from a new address may end the server's session for that broker; on a closed-market day the server's own
 morning login renews it.
 
+**22 Nov, Fyers:** done. A Non-trading (market data) app needs no static IP (Fyers docs); login, quotes and 1-minute history all work from the T40.
+
 ## 3 · The order
 
 | Stage | What | Proof |
