@@ -34,6 +34,8 @@ on Laravel's HTTP client for SmartAPI); the Kotak live websocket through a proxy
 login from a new address may end the server's session for that broker; on a closed-market day the server's own
 morning login renews it.
 
+**22 Nov, result: S0 done — all three brokers work from the T40 with no static IP.** Angel SmartAPI: login with the data key on `apiconnect.angelone.in`, quotes and 1-minute history work (both machines' `.env` had the old host `apiconnect.angelbroking.com`, which refuses data calls).
+
 **22 Nov, Kotak:** done; login and quotes work from the T40, no IP registered.
 
 **22 Nov, Fyers:** done. A Non-trading (market data) app needs no static IP (Fyers docs); login, quotes and 1-minute history all work from the T40.
