@@ -107,4 +107,33 @@ class CoinDcxBarIngestTest extends TestCase
         $this->assertSame([2, 1], [$first->counts->inserted, $second->counts->inserted]);  // the revision is never offered
         $this->assertSame(3, DB::table('instrument_bars')->where('instrument_id', $this->gold()->id)->count());
     }
+
+    public function test_write_bars_takes_any_granularity_and_reports_conflicts_as_json(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'bars');
+        $m15 = array_merge($this->recording(0, '4000.50'), ['granularity' => 'm15']);
+        file_put_contents($file, json_encode($this->recording(1, '4000.55'))."\n".json_encode($m15)."\n");
+        $this->artisan('marketdata:write-bars', ['file' => $file])->assertSuccessful();
+
+        file_put_contents($file, json_encode($this->recording(1, '4000.99'))."\n");  // a different copy of a stored minute
+        $this->artisan('marketdata:write-bars', ['file' => $file])
+            ->expectsOutputToContain('"conflicts":[{"instrument_id":'.$this->gold()->id)
+            ->assertSuccessful();
+
+        $this->assertSame(['m1', 'm15'], DB::table('instrument_bars')->where('instrument_id', $this->gold()->id)
+            ->orderBy('granularity')->pluck('granularity')->all());
+        $this->assertSame('4000.550000', bcadd((string) DB::table('instrument_bars')->where('granularity', 'm1')->value('close'), '0', 6));
+        unlink($file);
+    }
+
+    public function test_the_15_minute_archive_is_copied_as_m15(): void
+    {
+        DB::table('sentinel_raw_candles')->insert(['pair' => 'B-XAU_USDT', 'resolution' => '15', 'open_ms' => self::T,
+            'open' => '4000.10', 'high' => '4001.20', 'low' => '3999.90', 'close' => '4000.70', 'volume' => '100.5']);
+        $this->archive(0, '4000.50');
+
+        $this->artisan('marketdata:import-coindcx-history', ['--resolution' => '15'])->assertSuccessful();
+
+        $this->assertSame(['m15'], DB::table('instrument_bars')->where('instrument_id', $this->gold()->id)->pluck('granularity')->all());
+    }
 }

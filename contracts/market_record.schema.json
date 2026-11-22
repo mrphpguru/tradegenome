@@ -18,7 +18,7 @@
       "properties": {
         "record": {"const": "bar"},
         "instrument_id": {"type": "integer", "minimum": 1},
-        "granularity": {"enum": ["m1"]},
+        "granularity": {"enum": ["m1", "m15"], "description": "m1 is the base; m15 only where a venue serves it natively (CoinDCX archive)"},
         "open_time": {"$ref": "#/$defs/time"},
         "open": {"$ref": "#/$defs/decimal"},
         "high": {"$ref": "#/$defs/decimal"},

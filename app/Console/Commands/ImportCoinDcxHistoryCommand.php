@@ -16,7 +16,7 @@ use Illuminate\Console\Command;
  */
 class ImportCoinDcxHistoryCommand extends Command
 {
-    protected $signature = 'marketdata:import-coindcx-history {--recordings= : the exported recorded minutes (JSONL of standard bar records)}';
+    protected $signature = 'marketdata:import-coindcx-history {--recordings= : the exported recorded minutes (JSONL of standard bar records)} {--resolution=1 : the archive resolution to copy, 1 or 15 minutes}';
 
     protected $description = 'Copy Sentinel\'s CoinDCX 1-minute history (recordings, then archive) into instrument_bars';
 
@@ -29,8 +29,9 @@ class ImportCoinDcxHistoryCommand extends Command
             }
         }
         foreach ($ingest->instruments() as $pair => $instrument) {
-            $result = $ingest->history($pair, $instrument);
-            $this->report("archive {$pair}", $result, $conflicts);
+            $resolution = (string) $this->option('resolution');
+            $result = $ingest->history($pair, $instrument, null, $resolution);
+            $this->report("archive {$pair} ({$resolution}m)", $result, $conflicts);
         }
         $path = storage_path('logs/coindcx-import-conflicts.json');
         file_put_contents($path, json_encode($conflicts, JSON_PRETTY_PRINT));
