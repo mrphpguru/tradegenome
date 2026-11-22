@@ -10,13 +10,12 @@ use App\Domain\MarketData\Acquisition\Enums\BarGrade;
 use App\Domain\MarketData\Identity\Models\Instrument;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 
 /**
  * CoinDCX 1-minute bars into the one store (docs/api-work/14 P3), always through {@see BarWriter}:
  *
- *   - history(): Sentinel's archive of the venue (sentinel_raw_candles, 1- and 15-minute) — a one-time move, idempotent;
- *   - records(): standard bar records from a file (any instrument / provider / granularity) — Python jobs write here;
+ *   - records(): standard bar records from a file (any instrument / provider / granularity) — Python jobs write here
+ *     (marketdata:write-bars; Sentinel's archive ingest);
  *   - fromBus(): the feed worker's completed minutes (Redis streams md:feed:coindcx:<pair>, live/bus.py), every minute.
  *
  * Only a minute's FIRST settled observation is written (bus records with revision 0). Sentinel's rule is "the first
@@ -28,7 +27,7 @@ final class CoinDcxBarIngest
 {
     private const PROVIDER = 'coindcx';
 
-    private const HISTORY_CHUNK = 5000;
+    private const WRITE_CHUNK = 5000;
 
     public const STREAM_PREFIX = 'md:feed:coindcx:';
 
@@ -70,7 +69,7 @@ final class CoinDcxBarIngest
             $id = (int) $records[0]['instrument_id'];
             $instrument = Instrument::query()->findOrFail($id);
             $out[$id] ??= BarWriteResult::zero();
-            foreach (array_chunk($records, self::HISTORY_CHUNK) as $chunk) {
+            foreach (array_chunk($records, self::WRITE_CHUNK) as $chunk) {
                 $out[$id] = $out[$id]->merge($this->writer->write($instrument, Granularity::from($records[0]['granularity']),
                     (string) $records[0]['provider'], BarGrade::ObservedPrimary, array_map(fn ($r) => $this->bar($r), $chunk)));
             }
@@ -84,30 +83,6 @@ final class CoinDcxBarIngest
     {
         return new Bar(CarbonImmutable::parse($rec['open_time'])->utc(), (float) $rec['open'], (float) $rec['high'],
             (float) $rec['low'], (float) $rec['close'], $rec['volume'] === null ? null : (float) $rec['volume']);
-    }
-
-    /** Sentinel's archive of one pair at one resolution ('1' or '15' minutes), oldest first, in chunks. */
-    public function history(string $pair, Instrument $instrument, ?callable $progress = null, string $resolution = '1'): BarWriteResult
-    {
-        $result = BarWriteResult::zero();
-        $after = -1;
-        while (true) {
-            $rows = DB::table('sentinel_raw_candles')->where('pair', $pair)->where('resolution', $resolution)
-                ->where('open_ms', '>', $after)->orderBy('open_ms')->limit(self::HISTORY_CHUNK)
-                ->get(['open_ms', 'open', 'high', 'low', 'close', 'volume']);
-            if ($rows->isEmpty()) {
-                return $result;
-            }
-            $bars = $rows->map(fn ($r) => new Bar(CarbonImmutable::createFromTimestampMs((int) $r->open_ms, 'UTC'),
-                (float) $r->open, (float) $r->high, (float) $r->low, (float) $r->close,
-                $r->volume === null ? null : (float) $r->volume))->all();
-            $result = $result->merge($this->writer->write($instrument, $resolution === '15' ? Granularity::M15 : Granularity::M1,
-                self::PROVIDER, BarGrade::ObservedPrimary, $bars));
-            $after = (int) $rows->last()->open_ms;
-            if ($progress !== null) {
-                $progress($after, $rows->count());
-            }
-        }
     }
 
     /**
