@@ -1,5 +1,6 @@
-"""Archive → MySQL ingestion (`sentinel_fetches`, `sentinel_raw_candles`, `sentinel_candle_observations`, and the
-dataset / quality records). Resumable and idempotent; never updates or deletes; archive files are read-only inputs.
+"""Archive → MySQL ingestion: `sentinel_fetches` (which archive file was fetched when), the candles into the platform's
+one store `instrument_bars` (through Laravel's BarWriter, api-work 14 P3; until 22 Nov 2026 `sentinel_raw_candles`), and
+the dataset / quality records. Resumable and idempotent; never updates or deletes; archive files are read-only inputs.
 One market per run (archive/daily.py MARKETS): its pair, its archive folder and its `archive_file` prefix; the state
 report, dataset snapshot and quality run describe that pair only, so another market's rows never change gold's.
 
@@ -9,8 +10,9 @@ Per archive file (one transaction):
   1. verify the file against its manifest sha256 (raw bytes, or LF-normalised bytes for files written before the
      2026-10-13 line-ending fix) and the provenance's response sha256 — a failing file is rejected whole;
   2. one `sentinel_fetches` row (identity: response sha256 + resolution + request start + fetch time);
-  3. each valid candle: new → inserted (first-seen, never overwritten); same key and same content → no-op;
-     same key, different content → `sentinel_candle_observations` (kind 'conflict'), never applied;
+  3. each valid candle: new → written (first-seen, never overwritten); same key and same content → no-op;
+     same key, different content → an `archive_conflict` finding (the daily reconciliation: the store keeps its first
+     settled copy — usually the live recording's — and CoinDCX's official day is recorded where it differs);
   4. rejected rows and conflicts become data-quality findings.
 After all files: missing bars per resolution (open-market vs closed window, never filled), then a content-addressed
 dataset snapshot and quality run — an unchanged database yields the same identities, so a rerun writes nothing.
@@ -32,6 +34,8 @@ from bots.tradegenome_sentinel.archive.daily import ARCHIVE_DIR, MARKETS  # noqa
 from bots.tradegenome_sentinel.data.native import REPO_ROOT  # noqa: E402
 from bots.tradegenome_sentinel.data.bars import UTC  # noqa: E402
 from bots.tradegenome_sentinel.data.sessions import closed  # noqa: E402
+from bots.tradegenome_sentinel.live import bus  # noqa: E402
+from bots.tradegenome_sentinel.store import instrument_bars as bars  # noqa: E402
 from bots.tradegenome_sentinel.store.candles import Candle, Rejection, parse  # noqa: E402
 
 DEFINITION = "archive-ingest-1"
@@ -48,6 +52,8 @@ def _ms(iso: str) -> int:
 class MySQLStore:
     def __init__(self, conn) -> None:
         self.conn = conn
+        self.pending_findings: list[dict] = []  # archive conflicts this run, joined to the quality run's findings
+        self._fetched_ms = 0
 
     def fetch_id(self, f: dict) -> tuple[int, bool]:
         """(id, created). Identity: response_sha256 + resolution + req_from_ms + fetched_at_ms."""
@@ -56,6 +62,7 @@ class MySQLStore:
             c.execute("SELECT id FROM sentinel_fetches WHERE response_sha256=%s AND resolution=%s AND req_from_ms=%s "
                       "AND fetched_at_ms=%s", key)
             row = c.fetchone()
+            self._fetched_ms = f["fetched_at_ms"]
             if row:
                 return row[0], False
             c.execute("INSERT INTO sentinel_fetches (source, endpoint, pair, resolution, req_from_ms, req_to_ms, "
@@ -66,32 +73,29 @@ class MySQLStore:
                        f["response_sha256"], f["client_version"], f["archive_file"], f["error"] or ""))
             return c.lastrowid, True
 
-    def existing(self, pair: str, resolution: str, keys: list[int]) -> dict[int, tuple[int, str]]:
+    def existing(self, pair: str, resolution: str, keys: list[int]) -> dict[int, tuple[None, str]]:
         if not keys:
             return {}
-        with self.conn.cursor() as c:
-            c.execute("SELECT open_ms, id, content_sha256 FROM sentinel_raw_candles WHERE pair=%s AND resolution=%s "
-                      "AND open_ms BETWEEN %s AND %s", (pair, resolution, min(keys), max(keys)))
-            return {r[0]: (r[1], r[2]) for r in c.fetchall()}
+        return {t: (None, sha) for t, sha in bars.shas(self.conn, pair, resolution, min(keys), max(keys)).items()}
 
     def insert_candles(self, rows: list[Candle], fetch_id: int) -> int:
+        """Into instrument_bars through Laravel's one writer, before this file's fetch row commits: a failure leaves the
+        file pending (no fetch row), and the rerun's bars are identical, so nothing is lost or doubled."""
         if not rows:
             return 0
-        with self.conn.cursor() as c:
-            return c.executemany(
-                "INSERT IGNORE INTO sentinel_raw_candles (pair, resolution, open_ms, open, high, low, close, volume, "
-                "content_sha256, first_fetch_id) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
-                [(x.pair, x.resolution, x.open_ms, x.open, x.high, x.low, x.close, x.volume, x.content_sha256, fetch_id)
-                 for x in rows])
+        iid = bars.instrument_id(self.conn, rows[0].pair)
+        out = bars.write([bus.bar(x, iid, "final", self._fetched_ms, granularity=bars.GRANULARITY[x.resolution]) for x in rows])
+        for c in out["conflicts"]:  # raced with the live ingest: the stored copy stands
+            self.pending_findings.append({"check": "INGEST", "kind": "archive_conflict", "at_ms": None,
+                                          "detail": {"pair": rows[0].pair, "resolution": rows[0].resolution, **c}})
+        return sum(v["inserted"] for v in out["instruments"].values())
 
-    def insert_observations(self, rows: list[tuple[int, Candle]], fetch_id: int, kind: str) -> int:
-        if not rows:
-            return 0
-        with self.conn.cursor() as c:
-            return c.executemany(
-                "INSERT IGNORE INTO sentinel_candle_observations (raw_candle_id, fetch_id, kind, open, high, low, close, "
-                "volume, content_sha256) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
-                [(rid, fetch_id, kind, x.open, x.high, x.low, x.close, x.volume, x.content_sha256) for rid, x in rows])
+    def insert_observations(self, rows: list[tuple[int | None, Candle]], fetch_id: int, kind: str) -> int:
+        """A different copy of a stored minute: recorded as a finding (reconciliation), never applied."""
+        for _, x in rows:
+            self.pending_findings.append({"check": "INGEST", "kind": f"archive_{kind}", "at_ms": x.open_ms,
+                                          "detail": {"pair": x.pair, "resolution": x.resolution, "archive_sha256": x.content_sha256}})
+        return len(rows)
 
     def commit(self) -> None:
         self.conn.commit()
@@ -100,9 +104,7 @@ class MySQLStore:
         self.conn.rollback()
 
     def resolutions(self, pair: str) -> list[str]:
-        with self.conn.cursor() as c:
-            c.execute("SELECT DISTINCT resolution FROM sentinel_raw_candles WHERE pair=%s", (pair,))
-            return [r[0] for r in c.fetchall()]
+        return bars.resolutions(self.conn, pair)
 
     def known_ingest_findings(self) -> list[dict]:
         with self.conn.cursor() as c:
@@ -117,41 +119,29 @@ class MySQLStore:
 
     # whole-table views used after ingestion
     def open_times(self, pair: str, resolution: str) -> list[int]:
-        with self.conn.cursor() as c:
-            c.execute("SELECT open_ms FROM sentinel_raw_candles WHERE pair=%s AND resolution=%s ORDER BY open_ms",
-                      (pair, resolution))
-            return [r[0] for r in c.fetchall()]
+        return bars.open_times(self.conn, pair, resolution)
 
     def candle_digest(self, pair: str = "B-XAU_USDT") -> tuple[int, int, str]:
-        """(rows, max id, sha256 over every candle's identity + content, in key order) for one pair."""
-        h = hashlib.sha256()
-        n = max_id = 0
-        with self.conn.cursor() as c:
-            c.execute("SELECT id, pair, resolution, open_ms, content_sha256 FROM sentinel_raw_candles WHERE pair=%s "
-                      "ORDER BY pair, resolution, open_ms", (pair,))
-            for rid, pair, res, open_ms, sha in c.fetchall():
-                h.update(f"{pair}|{res}|{open_ms}|{sha}\n".encode())
-                n += 1
-                max_id = max(max_id, rid)
-        return n, max_id, h.hexdigest()
+        """(rows, rows, sha256 over every stored candle's identity + content, in key order) for one pair; the second
+        value fills the dataset's raw_max_id watermark (the store has no per-row id to name)."""
+        n, sha = bars.digest(self.conn, pair)
+        return n, n, sha
 
     def counts(self, pair: str = "B-XAU_USDT") -> dict:
-        """Fetches, candles, observations and coverage of one pair; the dataset / quality tables in total."""
+        """Fetches, archive conflicts and coverage of one pair; the dataset / quality tables in total."""
         with self.conn.cursor() as c:
             out = {}
-            for t, sql in (("sentinel_fetches", "SELECT COUNT(*) FROM sentinel_fetches WHERE pair=%s"),
-                           ("sentinel_raw_candles", "SELECT COUNT(*) FROM sentinel_raw_candles WHERE pair=%s"),
-                           ("sentinel_candle_observations", "SELECT COUNT(*) FROM sentinel_candle_observations o "
-                            "JOIN sentinel_raw_candles r ON r.id = o.raw_candle_id WHERE r.pair=%s")):
-                c.execute(sql, (pair,))
-                out[t] = c.fetchone()[0]
+            c.execute("SELECT COUNT(*) FROM sentinel_fetches WHERE pair=%s", (pair,))
+            out["sentinel_fetches"] = c.fetchone()[0]
+            c.execute("SELECT COUNT(DISTINCT at_ms, detail) FROM sentinel_quality_findings WHERE check_code='INGEST' "
+                      "AND kind LIKE 'archive_%%' AND JSON_UNQUOTE(JSON_EXTRACT(detail, '$.pair'))=%s", (pair,))
+            out["sentinel_candle_observations"] = c.fetchone()[0] + sum(
+                1 for f in self.pending_findings if f["detail"].get("pair") == pair)
             for t in ("sentinel_datasets", "sentinel_quality_runs", "sentinel_quality_findings"):
                 c.execute(f"SELECT COUNT(*) FROM {t}")
                 out[t] = c.fetchone()[0]
-            c.execute("SELECT resolution, COUNT(*), MIN(opened_at), MAX(opened_at) FROM sentinel_raw_candles WHERE pair=%s "
-                      "GROUP BY resolution ORDER BY resolution+0", (pair,))
-            out["coverage"] = {r[0]: {"rows": r[1], "first_utc": str(r[2]), "last_utc": str(r[3])} for r in c.fetchall()}
-            return out
+        out["coverage"] = bars.coverage(self.conn, pair)
+        return out
 
     def record_state(self, dataset: dict, report: dict, report_sha: str, report_file: str,
                      findings: list[dict]) -> tuple[bool, bool]:
@@ -316,6 +306,7 @@ def run(store, root: Path = ARCHIVE_DIR, write_reports: bool = True, only: set[s
     results = [ingest_file(store, root, e, prefix) for e in sorted(selected, key=lambda e: (e.get("kind", ""), e["path"]))]
     report_dir = root.parent / "reports" / "ingest"
     findings = []
+    findings.extend(getattr(store, "pending_findings", []))
     for r in results:
         if r.status == "rejected":
             findings.append({"check": "INGEST", "kind": "file_rejected", "detail": {"file": r.path, "reason": r.reason}})

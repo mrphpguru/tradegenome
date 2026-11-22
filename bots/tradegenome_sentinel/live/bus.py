@@ -54,9 +54,9 @@ def _dec(v: Decimal | None) -> str | None:
     return None if v is None else format(v, "f")
 
 
-def bar(c: Candle, instrument_id: int, state: str, received_ms: int, revision: int = 0) -> dict:
+def bar(c: Candle, instrument_id: int, state: str, received_ms: int, revision: int = 0, granularity: str = "m1") -> dict:
     """A Candle as the standard bar record (contracts/market_record.schema.json)."""
-    return {"record": "bar", "instrument_id": instrument_id, "granularity": "m1", "open_time": iso_ms(c.open_ms),
+    return {"record": "bar", "instrument_id": instrument_id, "granularity": granularity, "open_time": iso_ms(c.open_ms),
             "open": _dec(c.open), "high": _dec(c.high), "low": _dec(c.low), "close": _dec(c.close),
             "volume": _dec(c.volume), "open_interest": None, "provider": PROVIDER, "received_at": iso_ms(received_ms),
             "state": state, "revision": revision}

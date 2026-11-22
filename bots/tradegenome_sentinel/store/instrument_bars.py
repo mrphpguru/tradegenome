@@ -53,3 +53,81 @@ def _dt(ms: int) -> str:
     from datetime import datetime, timezone
     ms = min(ms, 253402300799000)  # 9999-12-31 23:59:59
     return datetime.fromtimestamp(ms / 1000, timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+
+# ---- the archive ingest's view of the store (store/ingest.py, api-work 14 P3 clean-up) -----------------------------
+# Sentinel's resolutions ('1', '15' minutes) are the store's granularities m1 / m15.
+GRANULARITY = {"1": "m1", "15": "m15"}
+RESOLUTION = {v: k for k, v in GRANULARITY.items()}
+
+
+def _content(pair: str, res: str, row) -> str:
+    from bots.tradegenome_sentinel.store.candles import Candle
+    return Candle(pair, res, int(row[0]), *row[1:5], row[5]).content_sha256
+
+
+def shas(conn, pair: str, res: str, lo_ms: int, hi_ms: int) -> dict[int, str]:
+    """Per stored minute in [lo_ms, hi_ms]: the content sha of its candle (the same canonical hash Sentinel uses)."""
+    with conn.cursor() as c:
+        c.execute("SELECT TIMESTAMPDIFF(SECOND, '1970-01-01 00:00:00', ts_utc) * 1000, open, high, low, close, volume "
+                  "FROM instrument_bars WHERE instrument_id=%s AND granularity=%s AND ts_utc BETWEEN %s AND %s",
+                  (instrument_id(conn, pair), GRANULARITY[res], _dt(lo_ms), _dt(hi_ms)))
+        return {int(r[0]): _content(pair, res, r) for r in c.fetchall()}
+
+
+def open_times(conn, pair: str, res: str) -> list[int]:
+    with conn.cursor() as c:
+        c.execute("SELECT TIMESTAMPDIFF(SECOND, '1970-01-01 00:00:00', ts_utc) * 1000 FROM instrument_bars "
+                  "WHERE instrument_id=%s AND granularity=%s ORDER BY ts_utc", (instrument_id(conn, pair), GRANULARITY[res]))
+        return [int(r[0]) for r in c.fetchall()]
+
+
+def resolutions(conn, pair: str) -> list[str]:
+    with conn.cursor() as c:
+        c.execute("SELECT DISTINCT granularity FROM instrument_bars WHERE instrument_id=%s", (instrument_id(conn, pair),))
+        return [RESOLUTION[r[0]] for r in c.fetchall() if r[0] in RESOLUTION]
+
+
+def coverage(conn, pair: str) -> dict:
+    with conn.cursor() as c:
+        c.execute("SELECT granularity, COUNT(*), MIN(ts_utc), MAX(ts_utc) FROM instrument_bars WHERE instrument_id=%s "
+                  "GROUP BY granularity", (instrument_id(conn, pair),))
+        return {RESOLUTION[g]: {"rows": n, "first_utc": str(a), "last_utc": str(b)} for g, n, a, b in c.fetchall()
+                if g in RESOLUTION}
+
+
+def digest(conn, pair: str) -> tuple[int, str]:
+    """(rows, sha256 over every stored candle's identity + content, resolution then time) — the dataset identity."""
+    import hashlib
+    import pymysql.cursors
+    h, n = hashlib.sha256(), 0
+    with conn.cursor(pymysql.cursors.SSCursor) as c:  # streamed: millions of rows, flat memory
+        c.execute("SELECT TIMESTAMPDIFF(SECOND, '1970-01-01 00:00:00', ts_utc) * 1000, open, high, low, close, volume, "
+                  "granularity FROM instrument_bars WHERE instrument_id=%s AND granularity IN ('m1', 'm15') "
+                  "ORDER BY granularity, ts_utc", (instrument_id(conn, pair),))
+        for row in c:
+            res = RESOLUTION[row[6]]
+            h.update(f"{pair}|{res}|{int(row[0])}|{_content(pair, res, row[:6])}\n".encode())
+            n += 1
+    return n, h.hexdigest()
+
+
+def write(records: list[dict]) -> dict:
+    """Standard bar records into instrument_bars through Laravel's one writer (php artisan marketdata:write-bars):
+    {"instruments": {id: {inserted, updated}}, "conflicts": [...]}; raises if the command fails."""
+    import subprocess
+    import tempfile
+    if not records:
+        return {"instruments": {}, "conflicts": []}
+    with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as f:
+        f.write("".join(json.dumps(r) + "\n" for r in records))
+        path = f.name
+    try:
+        p = subprocess.run(["php", "artisan", "marketdata:write-bars", path], cwd=db.REPO, capture_output=True, text=True,
+                           timeout=1800)
+    finally:
+        import os
+        os.unlink(path)
+    if p.returncode != 0:
+        raise RuntimeError(f"marketdata:write-bars failed: {(p.stderr or p.stdout).strip()[:400]}")
+    return json.loads(next(line for line in reversed(p.stdout.splitlines()) if line.startswith("{")))
