@@ -1,9 +1,17 @@
 [Unit]
-Description=TradeGenome Laravel scheduler (one run)
-After=mysql.service
+Description=TradeGenome Laravel scheduler (schedule:work, as on the production server)
+After=network-online.target mysql.service redis-server.service
+Wants=network-online.target
 
 [Service]
-Type=oneshot
 User=sunanda
 WorkingDirectory=/home/sunanda/sentinel/tradegenome
-ExecStart=/usr/bin/php /home/sunanda/sentinel/tradegenome/artisan schedule:run
+# A long-lived worker, not a one-shot per minute: background tasks (runInBackground) survive, and a slow minute
+# (an option-chain capture) never blocks the next one. A systemd one-shot killed background tasks on exit and left
+# their overlap lock held (22 Nov 2026).
+ExecStart=/usr/bin/php /home/sunanda/sentinel/tradegenome/artisan schedule:work
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
