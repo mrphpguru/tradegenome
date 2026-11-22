@@ -8,7 +8,7 @@
     "market_group": "crypto",
     "country": "IN",
     "timezone": "UTC",
-    "currency": "USDT"
+    "currency": "USD"
   },
   "segment": {
     "code": "COINDCX_PERP",
