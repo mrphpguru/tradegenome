@@ -3,6 +3,7 @@
   "worker": [
     "btc",
     "eth",
-    "xag"
+    "xag",
+    "cl"
   ]
 }
