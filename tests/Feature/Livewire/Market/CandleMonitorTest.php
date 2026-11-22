@@ -66,15 +66,6 @@ class CandleMonitorTest extends TestCase
         ]);
     }
 
-    public function test_sync_now_sets_a_flash_message_without_throwing(): void
-    {
-        Http::fake(['*' => Http::response([], 200)]); // no real SmartAPI network in tests
-
-        Livewire::actingAs(User::factory()->create())->test(CandleMonitor::class)
-            ->call('syncNow')
-            ->assertSet('flash', fn ($v) => $v !== null);
-    }
-
     public function test_ops_center_landing_lists_the_surfaces(): void
     {
         Http::fake(['*' => Http::response(['connected' => false], 200)]);
@@ -84,7 +75,6 @@ class CandleMonitorTest extends TestCase
             ->assertSeeText('Operations Center')
             ->assertSeeText('Option Chain Monitor')
             ->assertSeeText('Candle Capture Monitor')
-            ->assertSeeText('Repair Center')
             ->assertSeeText('Feed Status');
     }
 

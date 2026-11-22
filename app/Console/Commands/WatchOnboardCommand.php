@@ -15,7 +15,8 @@ use Illuminate\Console\Command;
 /**
  * Onboard an instrument into the collection platform — by CONFIGURATION, not code. Ensures the
  * identity hierarchy (exchange → segment → underlying → instrument), maps the provider token, and
- * adds the watch_set rows. After this, `market:sync-candles` backfills + maintains it automatically.
+ * adds the watch_set rows. Collection itself is a collection policy (Market data → Onboard); history comes from
+ * `market:backfill-history`.
  *
  * Example — add Gold:
  *   php artisan watch:onboard GOLD --exchange=MCX --segment=MCX_FUT --kind=continuous_future
@@ -102,7 +103,7 @@ class WatchOnboardCommand extends Command
             $this->line("  watch_set: {$underlyingSymbol} {$tf} via {$provider} (history {$this->option('years')}y)");
         }
 
-        $this->info("Onboarded {$underlyingSymbol}. Run market:sync-candles to backfill + maintain it.");
+        $this->info("Onboarded {$underlyingSymbol}. Collect it with a collection policy (Market data → Onboard); history: php artisan market:backfill-history --instrument={$underlyingSymbol}.");
 
         return self::SUCCESS;
     }

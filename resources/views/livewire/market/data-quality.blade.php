@@ -10,11 +10,6 @@
                 'border border-emerald-200 bg-emerald-50 text-emerald-700' => $healthy,
                 'border border-amber-200 bg-amber-50 text-amber-700' => ! $healthy,
             ])>{{ $healthy ? 'No issues' : 'Issues found' }}</span>
-            <button type="button" wire:click="gapScan" wire:loading.attr="disabled" wire:target="gapScan"
-                class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-60">
-                <span wire:loading.remove wire:target="gapScan">Run gap scan</span>
-                <span wire:loading wire:target="gapScan">Scanning…</span>
-            </button>
         </div>
     </div>
 

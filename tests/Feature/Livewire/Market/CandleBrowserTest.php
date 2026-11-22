@@ -2,23 +2,19 @@
 
 namespace Tests\Feature\Livewire\Market;
 
-use App\Domain\Dataset\Models\MarketCandle;
 use App\Livewire\Market\CandleBrowser;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Tests\Support\MarketData\SeedsCanonicalBars;
 use Tests\TestCase;
 
 class CandleBrowserTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, SeedsCanonicalBars;
 
     private function candle(string $instrument, string $source): void
     {
-        MarketCandle::create([
-            'instrument' => $instrument, 'segment' => 'nse_fo', 'source' => $source,
-            'granularity' => 'FIVE_MINUTE', 'contract_expiry' => '', 'ts' => '2026-06-20 10:00:00',
-            'open' => 100, 'high' => 105, 'low' => 99, 'close' => 104, 'volume' => 1000, 'oi' => 5000,
-        ]);
+        $this->canonicalBar($instrument, 'm1', '2026-06-20 04:30:00', 100, 105, 99, 104, 1000, 5000, $source);
     }
 
     public function test_lists_candles_and_filters_by_source(): void
@@ -46,11 +42,7 @@ class CandleBrowserTest extends TestCase
     public function test_sort_by_toggles_direction_and_orders_results(): void
     {
         foreach (['LOW' => 10, 'HIGH' => 90, 'MID' => 50] as $instrument => $close) {
-            MarketCandle::create([
-                'instrument' => $instrument, 'segment' => 'nse_fo', 'source' => 'smartapi',
-                'granularity' => 'FIVE_MINUTE', 'contract_expiry' => '', 'ts' => '2026-06-20 10:00:00',
-                'open' => $close, 'high' => $close, 'low' => $close, 'close' => $close, 'volume' => 1, 'oi' => 1,
-            ]);
+            $this->canonicalBar($instrument, 'm1', '2026-06-20 04:30:00', $close, $close, $close, $close, 1, 1);
         }
 
         // First click sorts ascending by close…
@@ -72,7 +64,7 @@ class CandleBrowserTest extends TestCase
 
         // An unknown column must be ignored (no SQL injection) and fall back to the ts default.
         Livewire::test(CandleBrowser::class)
-            ->call('sortBy', 'close; drop table market_candles')
+            ->call('sortBy', 'close; drop table instrument_bars')
             ->assertSet('sort', 'ts')
             ->assertViewHas('candles', fn ($p) => $p->count() === 1);
     }

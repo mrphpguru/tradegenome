@@ -11,7 +11,6 @@ use App\Http\Controllers\Admin\StrategyOsController;
 use App\Http\Controllers\CockpitQuoteController;
 use App\Http\Controllers\FuturesCurveController;
 use App\Http\Controllers\FyersCallbackController;
-use App\Http\Controllers\Internal\CandleIngestController;
 use App\Http\Controllers\Internal\SentinelAccountController;
 use App\Http\Controllers\Internal\SentinelTradeController;
 use App\Http\Controllers\LiquidityChartController;
@@ -32,10 +31,6 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 
 Route::redirect('/', '/admin/dashboard');  // the journal's front door is the sign-in page (guests) or the dashboard
-
-// Internal producer->ACK candle ingest (sidecar -> Laravel). Shared-secret authed in the controller,
-// CSRF-excepted in bootstrap/app.php. Localhost-only in production.
-Route::post('/internal/market-data/candles', [CandleIngestController::class, 'store']);
 
 // Sentinel trade ticket (Sentinel viewer server -> Laravel): shared-secret authed in the controller, bound to one
 // journal account, CSRF-excepted in bootstrap/app.php (33_JOURNAL_TRADE_REVIEW.md §8).
@@ -241,9 +236,6 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::view('/market-data/quality', 'admin.market-data.quality')
         ->middleware('verified')
         ->name('market-data.quality');
-    Route::view('/market-data/repair', 'admin.market-data.repair')
-        ->middleware('verified')
-        ->name('market-data.repair');
 
     // Data Explorer (warehouse inspection — raw "what we are saving", filterable)
     Route::view('/data/captures', 'admin.data.captures')

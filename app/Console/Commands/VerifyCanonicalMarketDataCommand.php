@@ -235,7 +235,7 @@ final class VerifyCanonicalMarketDataCommand extends Command
 
     private function g10(): void
     {
-        $readers = shell_exec('grep -rln "market_candles\\|MarketCandle::" '
+        $readers = shell_exec('grep -rln "table(.market_candles.)\\|MarketCandle::" '
             .base_path('app/Domain/Dataset/Readers').' 2>/dev/null');
         $legacyReaders = array_map('basename', array_filter(explode("\n", (string) $readers)));
 

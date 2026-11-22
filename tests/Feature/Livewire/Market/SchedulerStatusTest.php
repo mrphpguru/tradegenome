@@ -24,11 +24,11 @@ class SchedulerStatusTest extends TestCase
             ->assertOk()
             // A representative spread across cadences + gates must all be present.
             ->assertSee('market:capture-chains')
-            ->assertSee('candles:sync-live')
+            ->assertSee('futures:sync-bars')
             ->assertSee('capture:watchdog')
             ->assertSee('instruments:sync-kotak')
             ->assertSee('capture:completeness')
-            ->assertSee('market:gap-scan')          // sync-gated
+            ->assertSee('market:provider-health')   // sync-gated
             ->assertSee('broker:sync-executions')   // auto_sync-gated
             ->assertSee('market:backfill-bhavcopy');
     }
@@ -45,14 +45,14 @@ class SchedulerStatusTest extends TestCase
 
     public function test_a_gated_job_reads_disabled_not_missing(): void
     {
-        // In the test env sync.enabled defaults false, so market:gap-scan must render as Disabled.
+        // In the test env sync.enabled defaults false, so market:provider-health must render as Disabled.
         config(['marketdata.sync.enabled' => false]);
         $this->actingAs(User::factory()->create());
 
         $jobs = collect(Livewire::test(SchedulerStatus::class)->viewData('jobs'));
-        $gapScan = $jobs->firstWhere('command', 'market:gap-scan');
+        $health = $jobs->firstWhere('command', 'market:provider-health');
 
-        $this->assertNotNull($gapScan, 'gap-scan must be listed even when disabled');
-        $this->assertSame('disabled', $gapScan['status']);
+        $this->assertNotNull($health, 'provider-health must be listed even when disabled');
+        $this->assertSame('disabled', $health['status']);
     }
 }

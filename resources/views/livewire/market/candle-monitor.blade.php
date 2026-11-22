@@ -3,7 +3,7 @@
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
             <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Candle Capture Monitor</h1>
-            <p class="text-sm text-slate-500">Near-live 1-min candle sync (<code class="font-mono text-xs">candles:sync-live</code> → <code class="font-mono text-xs">market_candles</code>) — refreshes every 30s. As of {{ $asOf->format('d M H:i') }} IST.</p>
+            <p class="text-sm text-slate-500">1-minute bars in the canonical store (<code class="font-mono text-xs">instrument_bars</code>) — refreshes every 30s. As of {{ $asOf->format('d M H:i') }} IST.</p>
         </div>
         <div class="flex items-center gap-2">
             <span @class([
@@ -14,11 +14,6 @@
                 <span @class(['h-1.5 w-1.5 rounded-full', 'bg-emerald-500' => $healthy, 'bg-amber-500' => ! $healthy])></span>
                 {{ $healthy ? 'All healthy' : 'Attention needed' }}
             </span>
-            <button type="button" wire:click="syncNow" wire:loading.attr="disabled" wire:target="syncNow"
-                class="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-3 py-1 text-xs font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-60">
-                <span wire:loading.remove wire:target="syncNow">Sync now</span>
-                <span wire:loading wire:target="syncNow">Syncing…</span>
-            </button>
         </div>
     </div>
 

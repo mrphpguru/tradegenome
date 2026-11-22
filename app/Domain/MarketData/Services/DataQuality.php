@@ -2,8 +2,6 @@
 
 namespace App\Domain\MarketData\Services;
 
-use App\Domain\Dataset\Models\MarketCandle;
-use App\Domain\MarketData\Acquisition\Models\DataGap;
 use App\Domain\MarketData\Models\CaptureCompletenessDaily;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -11,8 +9,8 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Data-quality / integrity checks across the market-data warehouse for the Operations
- * Center — open gaps, candle identity migration, watch-set population, retention depth,
- * and the latest capture-completeness score. Read-only; each check reports a status the
+ * Center — watch-set population, the canonical bar store's history depth, and the latest
+ * capture-completeness score. Read-only; each check reports a status the
  * UI colours (ok / warn / info) plus a plain value and a short hint.
  */
 final class DataQuality
@@ -23,8 +21,6 @@ final class DataQuality
     public function snapshot(): array
     {
         $checks = [
-            $this->openGaps(),
-            $this->candleIdentity(),
             $this->watchSet(),
             $this->retention(),
             $this->completeness(),
@@ -34,31 +30,6 @@ final class DataQuality
             'healthy' => collect($checks)->doesntContain(fn ($c) => $c['status'] === 'warn'),
             'asOf' => CarbonImmutable::now('Asia/Kolkata'),
             'checks' => $checks,
-        ];
-    }
-
-    private function openGaps(): array
-    {
-        $open = DataGap::query()->where('status', DataGap::STATUS_OPEN)->count();
-
-        return [
-            'label' => 'Open data gaps',
-            'value' => (string) $open,
-            'status' => $open === 0 ? 'ok' : 'warn',
-            'hint' => $open === 0 ? 'No missing sessions recorded' : 'Sessions detected missing — see Repair Center',
-        ];
-    }
-
-    private function candleIdentity(): array
-    {
-        $total = MarketCandle::query()->count();
-        $missing = MarketCandle::query()->whereNull('instrument_id')->count();
-
-        return [
-            'label' => 'Candle canonical identity',
-            'value' => $total === 0 ? '—' : number_format($total - $missing).' / '.number_format($total).' mapped',
-            'status' => $missing > 0 ? 'warn' : 'ok',
-            'hint' => $missing > 0 ? 'instrument_id NULL — run market:identity-migrate' : 'All candles mapped to canonical instruments',
         ];
     }
 
@@ -74,21 +45,23 @@ final class DataQuality
             'label' => 'Watch set populated',
             'value' => (string) $count,
             'status' => $count === 0 ? 'warn' : 'ok',
-            'hint' => $count === 0 ? 'Empty — market:data-health is blind to the live sync' : 'Canonical acquisition units registered',
+            'hint' => $count === 0 ? 'Empty — no instrument is registered for acquisition' : 'Canonical acquisition units registered',
         ];
     }
 
     private function retention(): array
     {
-        $days = (int) MarketCandle::query()
-            ->where('granularity', 'm1')
-            ->selectRaw('COUNT(DISTINCT DATE(ts)) c')->value('c');
+        $first = DB::table('instrument_bars')->where('granularity', 'm1')->min('ts_utc');  // one index lookup
+        if ($first === null) {
+            return ['label' => 'Bar history (m1)', 'value' => '—', 'status' => 'info', 'hint' => 'No 1-minute bars stored yet'];
+        }
+        $from = CarbonImmutable::parse($first);
 
         return [
-            'label' => 'Candle history depth (m1)',
-            'value' => $days.' '.\Illuminate\Support\Str::plural('session', $days),
+            'label' => 'Bar history (m1)',
+            'value' => 'since '.$from->format('d M Y'),
             'status' => 'info',
-            'hint' => 'Distinct trading sessions of 1-min candles stored',
+            'hint' => 'Earliest 1-minute bar in the canonical store (instrument_bars)',
         ];
     }
 

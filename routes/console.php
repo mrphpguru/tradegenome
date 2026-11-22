@@ -29,12 +29,6 @@ Schedule::command('kotak:connect')
     ->withoutOverlapping()
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
 
-// RETIRED 2026-08-06: `forex:sync-candles` wrote Twelve Data bars into a SEPARATE `forex_candles`
-// warehouse with its own provider registry, its own identity strings and its own writer — a second
-// pipeline that happened to collect market data. Twelve Data now reaches `instrument_bars` through
-// the same collection policy → router → BarWriter path as every other source, so the parallel one
-// is gone rather than merged. It had written nothing, so nothing was migrated.
-
 // Fyers unattended login: Fyers discontinued refresh tokens (SEBI, 2026-04-01), so the access
 // token must be minted daily through a full login. The sidecar does this hands-off from the TOTP
 // seed (FYERS_TOTP_SECRET + FYERS_PIN) — mirrors kotak:connect. Opt-in via FYERS_AUTO_LOGIN so it
@@ -205,20 +199,6 @@ Schedule::command('futures:poll-quotes')
     ->withoutOverlapping(2)
     ->when(fn () => (bool) config('marketdata.futures_acquisition.enabled'));
 
-// Near-live 1-min candle sync (interim candle source until the Neo-WS live pipeline ships). Pulls
-// SmartAPI historical ONE_MINUTE candles for the 9 watch instruments into market_candles every 5 min
-// during market hours, so candles are 1-min granularity and <=~5 min stale. timezone() BEFORE
-// between() (the window is snapshotted at definition time). Same enable flag as capture.
-// RETIRED — writes legacy market_candles. Superseded by futures:sync-bars → BarWriter →
-// instrument_bars. Gated off rather than deleted so the command stays available for forensics.
-Schedule::command('candles:sync-live --minutes=10')
-    ->weekdays()
-    ->everyMinute()
-    ->timezone('Asia/Kolkata')
-    ->between('09:00', '23:35')
-    ->withoutOverlapping(4)
-    ->when(fn () => (bool) config('marketdata.legacy_candle_pipeline_enabled'));
-
 // Intraday capture watchdog: during market hours, alert the moment an OPEN market goes stale
 // on live capture — intraday OI is non-backfillable, so a gap must be caught while the session
 // is still open. MCX is critical (no EOD bhavcopy net). Runs every 3 min and re-alerts while a
@@ -251,20 +231,6 @@ Schedule::command('market:snapshot-breadth')
     ->between('09:00', '15:35')   // NSE cash session only — the breadth basket is NSE equities
     ->withoutOverlapping(10)
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
-
-// Candle self-heal: after the MCX close, fill any GOLD/SILVER m1 candle the SmartAPI historical
-// feed missed (its coverage for those two is ~85%) from our own option-chain capture future_ref —
-// close-only bars, source='kotak_capture_derived', never overwriting a SmartAPI bar. --today so it
-// targets the session that just closed and weekdays() gates the correct day. Idempotent; same
-// enable flag as capture. Interim until live GOLD/SILVER ticks arrive via the Neo-WS pipeline.
-// RETIRED — writes legacy market_candles. This 23:52 slot correlates exactly with the days that
-// accumulated double-converted (+660) rows. Not repaired: the whole path is superseded.
-Schedule::command('market:derive-candles-from-captures --today')
-    ->weekdays()
-    ->dailyAt('23:52')
-    ->timezone('Asia/Kolkata')
-    ->withoutOverlapping()
-    ->when(fn () => (bool) config('marketdata.legacy_candle_pipeline_enabled'));
 
 // Price Structure freshness — keep stored structure_facts caught up with the candle feed so the
 // market pages' swings / BOS / CHoCH / zones don't lag price (the derivation-lag that stranded the
@@ -312,21 +278,6 @@ Schedule::command('market:backfill-bhavcopy')
     ->timezone('Asia/Kolkata')
     ->withoutOverlapping()
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
-
-// Market Data Sprint — the candle acquisition backbone runs itself, gated by config.
-// After all markets close: (1) sync the watch-set forward from each checkpoint, (2) scan for
-// missing sessions, (3) repair a bounded batch of open gaps. Each is idempotent + resumable.
-Schedule::command('market:sync-candles --max-chunks='.config('marketdata.sync.max_chunks', 6))
-    ->weekdays()->dailyAt('16:10')->timezone('Asia/Kolkata')
-    ->withoutOverlapping()->when(fn () => (bool) config('marketdata.legacy_candle_pipeline_enabled'));
-
-Schedule::command('market:gap-scan')
-    ->weekdays()->dailyAt('23:40')->timezone('Asia/Kolkata')
-    ->withoutOverlapping()->when(fn () => (bool) config('marketdata.legacy_candle_pipeline_enabled'));
-
-Schedule::command('market:gap-repair --max='.config('marketdata.sync.repair_max', 25))
-    ->weekdays()->dailyAt('23:45')->timezone('Asia/Kolkata')
-    ->withoutOverlapping()->when(fn () => (bool) config('marketdata.legacy_candle_pipeline_enabled'));
 
 // Zero-Data-Loss: continuously assess provider health from sync telemetry (the failover signal).
 Schedule::command('market:provider-health')

@@ -32,7 +32,6 @@ class PointInTimeMarketDataTest extends TestCase
     {
         parent::setUp();
 
-        config(['marketdata.dataset.legacy_candle_mode' => false]);
         $this->service = app(PointInTimeMarketData::class);
 
         $this->underlyingId = DB::table('underlyings')->insertGetId([

@@ -2,20 +2,18 @@
 
 namespace App\Livewire\Market;
 
-use App\Domain\Dataset\Models\MarketCandle;
-use App\Domain\MarketData\Models\InstrumentMaster;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
 /**
- * Data Explorer — read-only browser over the historical-candle warehouse (market_candles).
- * Filter by instrument / source / granularity / segment / expiry / date, see the raw OHLCV(+OI)
- * bars exactly as stored. The `source` column is the provider-provenance audit (SmartAPI today,
- * Dhan later). Global market data — not user-scoped — gated by the route middleware.
+ * Data Explorer — read-only browser over the canonical bar store (instrument_bars). Filter by underlying /
+ * provider / granularity / segment / date and see the bars exactly as stored, with the contract each belongs to
+ * (a dated future's expiry, else spot / index / perpetual). Global market data — not user-scoped — gated by the
+ * route middleware.
  */
 class CandleBrowser extends Component
 {
@@ -23,8 +21,9 @@ class CandleBrowser extends Component
 
     /** Columns the header may sort by — whitelist so $sort can't inject arbitrary SQL. */
     private const SORTABLE = [
-        'ts', 'instrument', 'segment', 'source', 'granularity',
-        'contract_expiry', 'open', 'high', 'low', 'close', 'volume', 'oi',
+        'ts' => 'b.ts_utc', 'instrument' => 'u.symbol', 'segment' => 's.code', 'source' => 'b.provider',
+        'granularity' => 'b.granularity', 'contract_expiry' => 'i.expiry_date', 'open' => 'b.open', 'high' => 'b.high',
+        'low' => 'b.low', 'close' => 'b.close', 'volume' => 'b.volume', 'oi' => 'b.open_interest',
     ];
 
     #[Url]
@@ -34,16 +33,16 @@ class CandleBrowser extends Component
     public string $source = '';
 
     #[Url]
-    public string $granularity = '';
+    public string $granularity = 'm1';  // the store's time index is (granularity, ts_utc): a sort by time stays an index read
 
     #[Url]
     public string $segment = '';
 
     #[Url]
-    public string $from = '';      // ts >= this date (IST)
+    public string $from = '';      // bars from this date (IST)
 
     #[Url]
-    public string $to = '';        // ts <= this date (IST)
+    public string $to = '';        // bars to this date (IST)
 
     #[Url]
     public string $sort = 'ts';
@@ -59,7 +58,7 @@ class CandleBrowser extends Component
     /** Click a column header: toggle direction if already sorted by it, else sort asc on it. */
     public function sortBy(string $column): void
     {
-        if (! in_array($column, self::SORTABLE, true)) {
+        if (! array_key_exists($column, self::SORTABLE)) {
             return;
         }
 
@@ -75,117 +74,69 @@ class CandleBrowser extends Component
 
     public function render()
     {
-        $sort = in_array($this->sort, self::SORTABLE, true) ? $this->sort : 'ts';
+        $sort = array_key_exists($this->sort, self::SORTABLE) ? $this->sort : 'ts';
         $dir = $this->dir === 'asc' ? 'asc' : 'desc';
+        $ist = fn (string $d, bool $end) => ($end ? CarbonImmutable::parse($d, 'Asia/Kolkata')->endOfDay()
+            : CarbonImmutable::parse($d, 'Asia/Kolkata')->startOfDay())->utc()->format('Y-m-d H:i:s');
 
-        $candles = MarketCandle::query()
-            ->when($this->instrument !== '', fn ($q) => $q->where('instrument', $this->instrument))
-            ->when($this->source !== '', fn ($q) => $q->where('source', $this->source))
-            ->when($this->granularity !== '', fn ($q) => $q->where('granularity', $this->granularity))
-            ->when($this->segment !== '', fn ($q) => $q->where('segment', $this->segment))
-            ->when($this->from !== '', fn ($q) => $q->where('ts', '>=', CarbonImmutable::parse($this->from, 'Asia/Kolkata')->startOfDay()))
-            ->when($this->to !== '', fn ($q) => $q->where('ts', '<=', CarbonImmutable::parse($this->to, 'Asia/Kolkata')->endOfDay()))
-            ->orderBy($sort, $dir)
-            ->orderByDesc('id') // stable tie-break so equal-key rows page deterministically
-            // simplePaginate avoids the COUNT(*) over market_candles (millions of rows) that made
-            // every filter change slow; prev/next is enough for a raw-data explorer.
-            ->simplePaginate(50);
+        $candles = DB::table('instrument_bars as b')
+            ->join('instruments as i', 'i.id', '=', 'b.instrument_id')
+            ->leftJoin('underlyings as u', 'u.id', '=', 'i.underlying_id')
+            ->leftJoin('exchange_segments as s', 's.id', '=', 'i.exchange_segment_id')
+            ->when($this->instrument !== '', fn ($q) => $q->where('u.symbol', $this->instrument))
+            ->when($this->source !== '', fn ($q) => $q->where('b.provider', $this->source))
+            ->when($this->granularity !== '', fn ($q) => $q->where('b.granularity', $this->granularity))
+            ->when($this->segment !== '', fn ($q) => $q->where('s.code', $this->segment))
+            ->when($this->from !== '', fn ($q) => $q->where('b.ts_utc', '>=', $ist($this->from, false)))
+            ->when($this->to !== '', fn ($q) => $q->where('b.ts_utc', '<=', $ist($this->to, true)))
+            ->orderBy(self::SORTABLE[$sort], $dir)
+            ->orderBy('b.instrument_id', $dir)  // tie-break in the same direction: a time sort stays an index read
+            ->select(['b.ts_utc', 'b.open', 'b.high', 'b.low', 'b.close', 'b.volume', 'b.open_interest', 'b.provider',
+                'b.granularity', 'i.kind', 'i.expiry_date', 'u.symbol', 's.code'])
+            // simplePaginate avoids a COUNT(*) over millions of rows; prev/next is enough for a raw-data explorer.
+            ->simplePaginate(50)
+            ->through(fn ($r) => (object) [
+                'ts' => CarbonImmutable::parse($r->ts_utc, 'UTC'), 'instrument' => (string) $r->symbol, 'segment' => (string) $r->code,
+                'source' => $r->provider, 'granularity' => $r->granularity,
+                'contract_expiry' => $r->expiry_date !== null ? CarbonImmutable::parse($r->expiry_date)->toDateString() : (string) $r->kind,
+                'open' => $r->open, 'high' => $r->high, 'low' => $r->low, 'close' => $r->close,
+                'volume' => $r->volume, 'oi' => $r->open_interest,
+            ]);
 
         $dims = $this->dimensions();
 
         return view('livewire.market.candle-browser', [
             'candles' => $candles,
-            'frontExpiries' => $this->frontContractExpiries($candles->getCollection()),
             'sort' => $sort,
             'dir' => $dir,
             'instruments' => $dims['instruments'],
             'sources' => $dims['sources'],
             'granularities' => $dims['granularities'],
-            'segments' => $this->segments(),
+            'segments' => $dims['segments'],
         ]);
     }
 
     /**
-     * `contract_expiry = 'front'` is the continuous front-month series (auto-rolling), not a
-     * missing date — so annotate each such row with the actual MCX contract that was front-month
-     * on that bar's date (the nearest expiry on/after it). Bounded: one small, day-cached query per
-     * distinct MCX instrument on the page, then in-memory resolution.
+     * The filter choices: underlyings and segments of instruments that have bars (a loose scan of the primary key's
+     * leading column), providers and granularities stored. Cached — they change when a market is onboarded.
      *
-     * @param  Collection<int, MarketCandle>  $rows
-     * @return array<int, string>  candle id => resolved contract expiry (Y-m-d)
-     */
-    private function frontContractExpiries(Collection $rows): array
-    {
-        $fronts = $rows->where('contract_expiry', 'front');
-        if ($fronts->isEmpty()) {
-            return [];
-        }
-
-        $expiriesByInstrument = [];
-        foreach ($fronts->pluck('instrument')->unique() as $instrument) {
-            $expiriesByInstrument[$instrument] = Cache::remember(
-                "candles:front-expiries:{$instrument}",
-                now()->addHours(6),
-                fn () => InstrumentMaster::query()
-                    ->where('source', 'smartapi')->where('exchange', 'MCX')
-                    ->where('name', $instrument)->where('instrument_type', 'FUTCOM')
-                    ->whereNotNull('expiry_date')
-                    ->orderBy('expiry_date')
-                    ->pluck('expiry_date')
-                    ->map(fn ($d) => CarbonImmutable::parse($d)->toDateString())
-                    ->values()->all(),
-            );
-        }
-
-        $out = [];
-        foreach ($fronts as $c) {
-            $barDate = $c->ts->toDateString(); // ts is stored IST wall-clock; its naive date is already IST
-            foreach ($expiriesByInstrument[$c->instrument] ?? [] as $expiry) {
-                if ($expiry >= $barDate) { // first contract expiring on/after the bar = the front month
-                    $out[$c->id] = $expiry;
-                    break;
-                }
-            }
-        }
-
-        return $out;
-    }
-
-    /**
-     * instrument / granularity / source come from ONE distinct query on the leading columns of the
-     * market_candles_identity index (a loose "index for group-by" scan → ~15ms), not three separate
-     * full-table scans. Cached briefly on top of that. Returns plain arrays (cache-serializer safe).
-     *
-     * @return array{instruments: array<int, string>, granularities: array<int, string>, sources: array<int, string>}
+     * @return array{instruments: array<int, string>, granularities: array<int, string>, sources: array<int, string>, segments: array<int, string>}
      */
     private function dimensions(): array
     {
-        return Cache::remember('candles:dims', now()->addMinutes(30), function () {
-            $rows = MarketCandle::query()->toBase()
-                ->select('instrument', 'granularity', 'source')
-                ->distinct()
-                ->get();
+        return Cache::remember('bars:dims', now()->addHours(6), function () {
+            $ids = DB::table('instrument_bars')->distinct()->pluck('instrument_id');
+            $held = DB::table('instruments as i')->whereIn('i.id', $ids)
+                ->leftJoin('underlyings as u', 'u.id', '=', 'i.underlying_id')
+                ->leftJoin('exchange_segments as s', 's.id', '=', 'i.exchange_segment_id')
+                ->get(['u.symbol', 's.code']);
 
             return [
-                'instruments' => $rows->pluck('instrument')->unique()->sort()->values()->all(),
-                'granularities' => $rows->pluck('granularity')->unique()->sort()->values()->all(),
-                'sources' => $rows->pluck('source')->unique()->sort()->values()->all(),
+                'instruments' => $held->pluck('symbol')->filter()->unique()->sort()->values()->all(),
+                'segments' => $held->pluck('code')->filter()->unique()->sort()->values()->all(),
+                'granularities' => DB::table('instrument_bars')->distinct()->orderBy('granularity')->pluck('granularity')->all(),
+                'sources' => DB::table('instrument_bars')->distinct()->orderBy('provider')->pluck('provider')->all(),
             ];
         });
-    }
-
-    /**
-     * segment has no index, so DISTINCT is a ~7s full-table scan — but it's a tiny static set
-     * (nse_fo/mcx_fo/bse_fo). Cache it for the day so that scan effectively never runs on a request.
-     *
-     * @return array<int, string>
-     */
-    private function segments(): array
-    {
-        return Cache::remember(
-            'candles:segments',
-            now()->addHours(24),
-            fn () => MarketCandle::query()->toBase()->distinct()->orderBy('segment')->pluck('segment')->all(),
-        );
     }
 }

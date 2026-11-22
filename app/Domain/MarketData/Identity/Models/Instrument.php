@@ -2,7 +2,6 @@
 
 namespace App\Domain\MarketData\Identity\Models;
 
-use App\Domain\Dataset\Models\MarketCandle;
 use App\Domain\MarketData\Provider\Models\ProviderInstrumentMap;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -89,10 +88,5 @@ class Instrument extends Model
     public function providerMappings(): HasMany
     {
         return $this->hasMany(ProviderInstrumentMap::class);
-    }
-
-    public function candles(): HasMany
-    {
-        return $this->hasMany(MarketCandle::class, 'instrument_id');
     }
 }

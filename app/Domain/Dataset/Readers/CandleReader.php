@@ -9,10 +9,8 @@ use App\Domain\Dataset\DTOs\DatasetQuery;
 use App\Domain\Dataset\DTOs\DatasetSeries;
 use App\Domain\Dataset\Enums\DataSource;
 use App\Domain\Dataset\Enums\DatasetKind;
-use App\Domain\Dataset\Models\MarketCandle;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 
 /**
  * Reads OHLCV series out of the CANONICAL bar store (`instrument_bars`).
@@ -31,8 +29,7 @@ use Illuminate\Support\Facades\Log;
  * Deterministic by construction: a read returns canonical data or it returns nothing. It never
  * consults two stores, never compares their completeness, and never merges them. A series canonical
  * does not hold is a data-population problem, fixed by populating canonical — not by the reader
- * looking elsewhere. The frozen legacy store is reachable ONLY in an explicit migration/debugging
- * mode, off by default, which exists to compare a cutover against what came before.
+ * looking elsewhere. (The retired legacy candle store and its debug read were removed on 22 Nov 2026.)
  */
 final class CandleReader implements DatasetReader
 {
@@ -45,25 +42,9 @@ final class CandleReader implements DatasetReader
 
     public function read(DatasetQuery $query): DatasetSeries
     {
+        // Canonical is authoritative: a series it does not hold returns EMPTY — a data-population problem, fixed by
+        // populating canonical, never by reading elsewhere.
         $points = $this->readCanonical($query);
-
-        // Canonical is authoritative, full stop. A series it does not hold returns EMPTY — that is
-        // a data-population problem to be fixed by populating canonical, never by the reader
-        // quietly sourcing it elsewhere. The legacy store is reachable only in the explicit
-        // migration/debugging mode below, and even then only when canonical has nothing: the two
-        // are never merged, and completeness never influences the choice.
-        if ($points === [] && $this->legacyModeEnabled()) {
-            $points = $this->readLegacy($query);
-
-            if ($points !== []) {
-                Log::warning('Dataset read served from LEGACY market_candles — migration/debug mode is ON', [
-                    'instrument' => $query->instrument,
-                    'contract_expiry' => $query->contractExpiry,
-                    'granularity' => $query->granularity()->value,
-                    'points' => count($points),
-                ]);
-            }
-        }
 
         return new DatasetSeries(
             id: new DatasetId(
@@ -172,41 +153,5 @@ final class CandleReader implements DatasetReader
                 oi: $r->open_interest !== null ? (float) $r->open_interest : null,
             ))
             ->all();
-    }
-
-    /**
-     * The pre-canonical store, readable only in migration/debugging mode.
-     *
-     * Frozen since 2026-08-05 and carrying a known timebase defect. It exists here so a cutover can
-     * be compared against what came before — not as a second source of truth, and not as a safety
-     * net for gaps in canonical coverage.
-     *
-     * @return list<Bar>
-     */
-    private function readLegacy(DatasetQuery $query): array
-    {
-        return MarketCandle::query()
-            ->where('instrument', $query->instrument)
-            ->where('granularity', $query->granularity()->value)
-            ->when($query->source, fn ($q) => $q->where('source', $query->source->value))
-            ->when($query->contractExpiry !== null, fn ($q) => $q->where('contract_expiry', $query->contractExpiry))
-            ->whereBetween('ts', [$query->window->from, $query->window->to])
-            ->orderBy('ts')
-            ->get()
-            ->map(fn (MarketCandle $c) => new Bar(
-                ts: CarbonImmutable::parse($c->ts),
-                open: (float) $c->open,
-                high: (float) $c->high,
-                low: (float) $c->low,
-                close: (float) $c->close,
-                volume: $c->volume !== null ? (float) $c->volume : null,
-                oi: $c->oi !== null ? (float) $c->oi : null,
-            ))
-            ->all();
-    }
-
-    private function legacyModeEnabled(): bool
-    {
-        return (bool) config('marketdata.dataset.legacy_candle_mode', false);
     }
 }

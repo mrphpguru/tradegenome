@@ -30,7 +30,6 @@ class CanonicalCandleReaderTest extends TestCase
     {
         parent::setUp();
 
-        config(['marketdata.dataset.legacy_candle_mode' => false]);
 
         $this->underlyingId = DB::table('underlyings')->insertGetId([
             'exchange_segment_id' => 1, 'symbol' => 'CRUDE', 'name' => 'Crude',
@@ -145,79 +144,11 @@ class CanonicalCandleReaderTest extends TestCase
         $this->assertCount(1, $series->points);
     }
 
-    /**
-     * The shipped default is canonical-only. Asserted against the config file itself rather than
-     * the value this test class sets, because "legacy is off unless someone deliberately turns it
-     * on" is the guarantee, and a default that silently flipped would make every research read
-     * non-deterministic without a single test going red.
-     */
-    public function test_legacy_mode_is_off_by_default(): void
-    {
-        $shipped = require config_path('marketdata.php');
-
-        $this->assertFalse($shipped['dataset']['legacy_candle_mode'],
-            'canonical is the authoritative research store; legacy is migration/debug only');
-    }
-
     /** An unknown series is empty, not an error and not someone else's data. */
     public function test_an_unresolvable_instrument_returns_an_empty_series(): void
     {
         $this->assertCount(0, $this->read('NOSUCH', expiry: null)->points);
     }
-
-    /** By default legacy rows are invisible — canonical is the only source. */
-    public function test_legacy_rows_are_ignored_when_the_fallback_is_disabled(): void
-    {
-        DB::table('market_candles')->insert([
-            'instrument' => 'IDX', 'segment' => 'nse_idx', 'granularity' => 'm1', 'source' => DataSource::SmartApiHistorical->value,
-            'contract_expiry' => '', 'ts' => '2026-08-06 09:15:00', 'ts_utc' => '2026-08-06 09:15:00',
-            'open' => 1, 'high' => 1, 'low' => 1, 'close' => 1,
-            'created_at' => now(), 'updated_at' => now(),
-        ]);
-
-        $this->assertCount(0, $this->read('IDX', expiry: null)->points);
-    }
-
-    /** Migration/debug mode only: an explicit opt-in, never a production fallback. */
-    public function test_legacy_mode_serves_a_series_canonical_does_not_cover(): void
-    {
-        config(['marketdata.dataset.legacy_candle_mode' => true]);
-
-        DB::table('market_candles')->insert([
-            'instrument' => 'IDX', 'segment' => 'nse_idx', 'granularity' => 'm1', 'source' => DataSource::SmartApiHistorical->value,
-            'contract_expiry' => '', 'ts' => '2026-08-06 09:15:00', 'ts_utc' => '2026-08-06 09:15:00',
-            'open' => 1, 'high' => 2, 'low' => 0.5, 'close' => 1.5,
-            'created_at' => now(), 'updated_at' => now(),
-        ]);
-
-        $series = $this->read('IDX', expiry: null);
-
-        $this->assertCount(1, $series->points);
-        $this->assertSame(1.5, $series->points[0]->close);
-    }
-
-    /** Canonical wins outright where it has data — the two stores are never merged. */
-    public function test_canonical_data_is_never_mixed_with_legacy(): void
-    {
-        config(['marketdata.dataset.legacy_candle_mode' => true]);
-
-        $id = $this->instrument('IDX', 'index', canonicalKey: 'NSE:IDX:INDEX');
-        $this->bar($id, '2026-08-06 09:15:00', close: 100.0);
-
-        DB::table('market_candles')->insert([
-            'instrument' => 'IDX', 'segment' => 'nse_idx', 'granularity' => 'm1', 'source' => DataSource::SmartApiHistorical->value,
-            'contract_expiry' => '', 'ts' => '2026-08-06 09:20:00', 'ts_utc' => '2026-08-06 09:20:00',
-            'open' => 1, 'high' => 1, 'low' => 1, 'close' => 1,
-            'created_at' => now(), 'updated_at' => now(),
-        ]);
-
-        $series = $this->read('IDX', expiry: null);
-
-        $this->assertCount(1, $series->points, 'legacy must not be appended to a canonical series');
-        $this->assertSame(100.0, $series->points[0]->close);
-    }
-
-    // ── helpers ─────────────────────────────────────────────────────────────────────────────
 
     private function read(string $instrument, ?string $expiry, string $to = '2026-08-08 00:00:00')
     {

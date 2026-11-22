@@ -22,15 +22,12 @@ return [
     */
     /*
     |--------------------------------------------------------------------------
-    | Candle acquisition (Sprint A/B) — the historical-candle sync backbone
+    | Provider sync telemetry + the CSV adapter's folder
     |--------------------------------------------------------------------------
-    | Gates the scheduled market:sync-candles / gap-scan / gap-repair jobs. Dormant
-    | until enabled, like capture. The work is driven by the watch_set table.
+    | `enabled` gates market:provider-health (provider failover signal).
     */
     'sync' => [
         'enabled' => env('MARKETDATA_SYNC_ENABLED', false),
-        'max_chunks' => env('MARKETDATA_SYNC_MAX_CHUNKS', 6),  // bounded per-run work (flat memory)
-        'repair_max' => env('MARKETDATA_REPAIR_MAX', 25),       // gaps attempted per repair run
         'csv_path' => env('MARKETDATA_CSV_PATH', storage_path('app/market-data/csv')), // {INSTRUMENT}_{tf}.csv
     ],
 
@@ -113,24 +110,6 @@ return [
     'futures_acquisition' => [
         'enabled' => (bool) env('MARKETDATA_FUTURES_ACQUISITION_ENABLED', false),
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Legacy candle pipeline — RETIRED
-    |--------------------------------------------------------------------------
-    | `instrument_bars` is the permanent bar fact store. Everything that writes the
-    | legacy `market_candles` table is development-era and retired: it carries a second,
-    | drifting timestamp, a 'front' pseudo-instrument identity the architecture forbids,
-    | and series no collection_policy authorises.
-    |
-    | Both flags default OFF and must stay off in production. `writes_enabled` is not a
-    | feature toggle — it is an escape hatch for archive/restore and read-only forensics.
-    | Enabling either re-arms a path that is known to produce malformed rows.
-    |
-    | @see docs/api-work/11_CLEAN_DATA_RESET_PLAN.md
-    */
-    'legacy_candle_writes_enabled' => (bool) env('MARKETDATA_LEGACY_CANDLE_WRITES', false),
-    'legacy_candle_pipeline_enabled' => (bool) env('MARKETDATA_LEGACY_CANDLE_PIPELINE', false),
 
     /*
     |--------------------------------------------------------------------------
@@ -477,27 +456,6 @@ return [
          * option data is non-backfillable, identity is fully recoverable, so the capture wins.
          */
         'register_identity_on_capture' => (bool) env('OPTION_REGISTER_IDENTITY_ON_CAPTURE', true),
-    ],
-
-    'dataset' => [
-        /*
-         * OFF. `instrument_bars` is the authoritative research store (decision 2026-08-07).
-         *
-         * A dataset read returns canonical data, or it returns nothing. It never consults two
-         * stores, never compares their completeness, and never merges them — a reader that picks a
-         * source based on how much data each holds is non-deterministic by construction, and two
-         * stores disagreeing about the same minute is the exact conflict the canonical writer
-         * exists to refuse.
-         *
-         * Enabling this (DATASET_LEGACY_CANDLE_MODE=true) is a MIGRATION AND DEBUGGING mode, not a
-         * fallback: it makes the frozen `market_candles` store readable for comparing old and new
-         * behaviour during a cutover. It is not a production configuration, and every read it
-         * serves is logged as a warning so it cannot be left on unnoticed.
-         *
-         * A series canonical does not cover is a data-population problem, to be fixed by populating
-         * canonical — never by teaching the reader to look somewhere else.
-         */
-        'legacy_candle_mode' => (bool) env('DATASET_LEGACY_CANDLE_MODE', false),
     ],
 
 ];

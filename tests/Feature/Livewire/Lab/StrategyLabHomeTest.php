@@ -2,31 +2,24 @@
 
 namespace Tests\Feature\Livewire\Lab;
 
-use App\Domain\Dataset\Models\MarketCandle;
 use App\Livewire\Lab\StrategyLabHome;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Tests\Support\MarketData\SeedsCanonicalBars;
 use Tests\TestCase;
 
 class StrategyLabHomeTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, SeedsCanonicalBars;
 
     private function seedCandles(): void
     {
         // a couple of NIFTY m1 candles so the coverage scanner reports data present
         foreach ([0, 1, 2] as $i) {
-            MarketCandle::create([
-                'instrument' => 'NIFTY',
-                'segment' => 'nse_fo',
-                'source' => 'smartapi_historical',
-                'granularity' => 'm1',
-                'contract_expiry' => '',
-                'ts' => CarbonImmutable::parse('2026-05-14 09:15:00')->addMinutes($i),
-                'open' => 100, 'high' => 101, 'low' => 99, 'close' => 100, 'volume' => 1000,
-            ]);
+            $this->canonicalBar('NIFTY', 'm1', CarbonImmutable::parse('2026-05-14 03:45:00')->addMinutes($i)->format('Y-m-d H:i:s'),
+                100, 101, 99, 100, 1000);
         }
     }
 

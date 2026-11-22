@@ -57,7 +57,6 @@ use App\Domain\MarketData\Acquisition\Providers\SmartApiCandleAcquisition;
 use App\Domain\MarketData\Acquisition\Providers\TwelveDataCandleAcquisition;
 use App\Domain\MarketData\Acquisition\Services\CandleAcquisitionRegistry;
 use App\Domain\MarketData\Provider\Limits\ProviderLimitRegistry;
-use App\Domain\MarketData\Acquisition\Services\CandleWriter;
 use App\Domain\MarketData\Bhavcopy\BhavcopyDownloader;
 use App\Domain\MarketData\Bhavcopy\HttpBhavcopyDownloader;
 use App\Domain\MarketData\Chart\Overlays\ChartOverlayRegistry;
@@ -393,7 +392,6 @@ class DomainServiceProvider extends ServiceProvider
         // through this registry (mirrors the DatasetGateway/readers pattern). Adding a provider
         // (CSV, Bhavcopy, vendor) is one more entry here; the engine never changes.
         $this->app->singleton(CsvCandleAcquisition::class, fn ($app) => new CsvCandleAcquisition(
-            $app->make(CandleWriter::class),
             (string) config('marketdata.sync.csv_path', storage_path('app/market-data/csv')),
         ));
         // Declared provider capacity. Adapters read their pacing/retry policy from here instead of

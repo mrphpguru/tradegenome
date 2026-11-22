@@ -8,21 +8,18 @@ use App\Domain\Dataset\Enums\DataSource;
 use App\Domain\Dataset\Enums\Granularity;
 use App\Domain\MarketData\Acquisition\Contracts\CandleAcquisition;
 use App\Domain\MarketData\Acquisition\DTOs\SyncCounts;
-use App\Domain\MarketData\Acquisition\Services\CandleWriter;
 use App\Domain\MarketData\Identity\Models\Instrument;
 use Carbon\CarbonImmutable;
 
 /**
  * CSV file provider — proves provider-independence with a non-API source. Reads candles from a
  * conventionally-named CSV ({INSTRUMENT}_{timeframe}.csv with header ts,open,high,low,close,volume
- * and ts as 'Y-m-d H:i:s'), filters to the requested window, and persists through the shared
- * {@see CandleWriter}. Plugs into the unchanged sync engine purely via the registry + a watch_set
- * row (provider='csv').
+ * and ts as 'Y-m-d H:i:s') and filters to the requested window. Like every adapter it returns bars and writes
+ * nothing; the canonical sync persists them through BarWriter.
  */
 final class CsvCandleAcquisition implements CandleAcquisition
 {
     public function __construct(
-        private readonly CandleWriter $writer,
         private readonly string $basePath,
     ) {}
 

@@ -59,7 +59,6 @@ return [
         'option_chain_daily_baselines',
         'option_chain_commentary_snapshots',
         'option_chain_pattern_occurrences',
-        'market_candles',
         'capture_completeness_daily',
         'workflow_events',
         'structure_facts',

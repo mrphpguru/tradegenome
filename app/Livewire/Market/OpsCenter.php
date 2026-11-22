@@ -2,7 +2,6 @@
 
 namespace App\Livewire\Market;
 
-use App\Domain\MarketData\Acquisition\Models\DataGap;
 use App\Domain\MarketData\Services\CandleHealth;
 use App\Domain\MarketData\Services\CaptureHealth;
 use App\Domain\MarketData\Services\DataQuality;
@@ -34,7 +33,6 @@ class OpsCenter extends Component
                 $this->optionChainTile($captureHealth),
                 $this->candleTile($candleHealth),
                 $this->dataQualityTile($dataQuality),
-                $this->repairTile(),
                 $this->schedulerTile($schedulerHealth),
                 $this->feedTile($feedHealth),
             ],
@@ -57,26 +55,6 @@ class OpsCenter extends Component
             'label' => 'Data Quality',
             'desc' => 'Coverage, gaps, and identity/watch-set integrity across both stores.',
             'href' => route('market-data.quality'),
-            'status' => $status,
-            'stat' => $stat,
-        ];
-    }
-
-    private function repairTile(): array
-    {
-        try {
-            $open = DataGap::query()->where('status', DataGap::STATUS_OPEN)->count();
-            $status = $open === 0 ? 'ok' : 'warn';
-            $stat = $open === 0 ? 'No open gaps' : "{$open} open ".\Illuminate\Support\Str::plural('gap', $open);
-        } catch (\Throwable) {
-            $status = 'down';
-            $stat = 'Unavailable';
-        }
-
-        return [
-            'label' => 'Repair Center',
-            'desc' => 'Fill and re-fetch missing sessions — gap-scan, gap-repair.',
-            'href' => route('market-data.repair'),
             'status' => $status,
             'stat' => $stat,
         ];
@@ -161,7 +139,7 @@ class OpsCenter extends Component
 
         return [
             'label' => 'Candle Capture Monitor',
-            'desc' => 'Near-live 1-min candle sync freshness + today\'s coverage.',
+            'desc' => '1-minute bar freshness in the canonical store + today\'s coverage.',
             'href' => route('market-data.candles'),
             'status' => $status,
             'stat' => $stat,

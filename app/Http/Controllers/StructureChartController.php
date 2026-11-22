@@ -2,7 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Domain\Dataset\Models\MarketCandle;
+use App\Domain\Dataset\DatasetGateway;
+use App\Domain\Dataset\DTOs\DatasetQuery;
+use App\Domain\Dataset\DTOs\TimeWindow;
+use App\Domain\Dataset\Enums\DatasetKind;
+use App\Domain\Dataset\Enums\Granularity;
 use App\Domain\MarketData\Structure\Models\StructureFact;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -17,15 +21,24 @@ final class StructureChartController extends Controller
 {
     private const MAX_BARS = 900;
 
-    public function __invoke(string $symbol, string $timeframe): JsonResponse
+    /** How far back to read so MAX_BARS bars survive closed sessions (calendar days per bar, generous). */
+    private const LOOKBACK_DAYS = 120;
+
+    public function __invoke(string $symbol, string $timeframe, DatasetGateway $gateway): JsonResponse
     {
         $symbol = strtoupper($symbol);
+        $granularity = Granularity::tryFrom($timeframe);
+        if ($granularity === null) {
+            return response()->json(['symbol' => $symbol, 'timeframe' => $timeframe, 'candles' => [], 'markers' => [], 'zones' => []]);
+        }
 
-        $candles = MarketCandle::query()
-            ->where('instrument', $symbol)->where('granularity', $timeframe)
-            ->orderByDesc('ts')->limit(self::MAX_BARS)
-            ->get(['ts', 'open', 'high', 'low', 'close'])
-            ->reverse()->values();
+        // The canonical store through the dataset reader (instrument_bars; coarser frames resampled from 1-minute).
+        $now = CarbonImmutable::now('UTC');
+        $series = $gateway->read(new DatasetQuery(DatasetKind::Candle, $symbol,
+            new TimeWindow($now->subDays(self::LOOKBACK_DAYS), $now, $granularity)));
+        $candles = collect(array_slice($series->points, -self::MAX_BARS))
+            ->map(fn ($b) => (object) ['ts' => $b->ts, 'open' => $b->open, 'high' => $b->high, 'low' => $b->low, 'close' => $b->close])
+            ->values();
 
         if ($candles->isEmpty()) {
             return response()->json(['symbol' => $symbol, 'timeframe' => $timeframe, 'candles' => [], 'markers' => [], 'zones' => []]);

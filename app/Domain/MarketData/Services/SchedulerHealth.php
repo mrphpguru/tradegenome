@@ -2,7 +2,6 @@
 
 namespace App\Domain\MarketData\Services;
 
-use App\Domain\Dataset\Models\MarketCandle;
 use App\Domain\MarketData\Models\OptionChainCapture;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Event;
@@ -38,10 +37,9 @@ final class SchedulerHealth
         $now = CarbonImmutable::now('Asia/Kolkata');
         $anyOpen = $this->session->isOpen('nse', $now) || $this->session->isOpen('mcx', $now);
 
-        // Live "is it actually producing?" signal for the two non-backfillable minute jobs.
+        // Live "is it actually producing?" signal for the non-backfillable minute job.
         $freshness = [
             'market:capture-chains' => $this->toIst(OptionChainCapture::query()->max('captured_at')),
-            'candles:sync-live' => $this->toIst(MarketCandle::query()->where('granularity', 'm1')->max('ts')),
         ];
 
         $jobs = [];

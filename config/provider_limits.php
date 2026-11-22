@@ -147,11 +147,11 @@ return [
             'limits' => [
                 'credits_per_day' => [
                     'value' => 800, 'source' => LimitSource::InternalDocumented->value,
-                    'note' => 'free tier, per config/forex.php; plan-dependent and not re-checked',
+                    'note' => 'Twelve Data free tier; plan-dependent and not re-checked',
                 ],
                 'credits_per_minute' => [
                     'value' => 8, 'source' => LimitSource::InternalDocumented->value,
-                    'note' => 'free tier, per config/forex.php',
+                    'note' => 'Twelve Data free tier',
                 ],
                 'credits_per_request' => [
                     'value' => 1, 'source' => LimitSource::InternalDocumented->value,

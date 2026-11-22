@@ -16,7 +16,7 @@ enum DataSource: string
     case Csv                = 'csv';
     case Derived            = 'derived';
     case Seed               = 'seed';
-    case TwelveData         = 'twelvedata'; // forex warehouse (forex_candles)
+    case TwelveData         = 'twelvedata'; // global data vendor (forex, US equity, crypto) into instrument_bars
 
     /** Map the legacy `source` column on option_chain_captures onto a DataSource. */
     public static function fromCaptureSource(string $source): self

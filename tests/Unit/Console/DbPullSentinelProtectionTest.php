@@ -25,7 +25,7 @@ class DbPullSentinelProtectionTest extends TestCase
         foreach (['migrations', 'sessions', 'cache', 'jobs', 'failed_jobs'] as $ignored) {
             $this->assertTrue(DbPullCommand::isProtected($ignored, $cfg), $ignored);
         }
-        foreach (['market_candles', 'forex_candles', 'users', 'option_chain_captures', 'sentinelx_other',
+        foreach (['instrument_quotes', 'underlyings', 'users', 'option_chain_captures', 'sentinelx_other',
             'my_sentinel_table'] as $pulled) {
             $this->assertFalse(DbPullCommand::isProtected($pulled, $cfg), $pulled);
         }

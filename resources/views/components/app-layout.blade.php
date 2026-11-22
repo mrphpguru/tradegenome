@@ -225,12 +225,6 @@
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>',
                 ],
                 [
-                    'label'  => 'Repair Center',
-                    'href'   => route('market-data.repair'),
-                    'active' => request()->routeIs('market-data.repair'),
-                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M11 5.5a3.5 3.5 0 0 0 4.7 4.7l3.6 3.6a2 2 0 0 1-2.8 2.8l-3.6-3.6A3.5 3.5 0 0 1 8 8.3"/>',
-                ],
-                [
                     'label'  => 'Captures Data',
                     'href'   => route('data.captures'),
                     'active' => request()->routeIs('data.captures'),
