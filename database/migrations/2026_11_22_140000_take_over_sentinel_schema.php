@@ -40,6 +40,13 @@ return new class extends Migration
                 throw new RuntimeException('Sentinel schema not current, the old tool never applied: '.implode(', ', $missing));
             }
         } else {
+            // The append-only triggers: with binary logging on, MySQL lets a non-admin create them only when it trusts
+            // trigger creators. Checked before anything is created, so a fresh database is never left half-built.
+            $mysql = DB::selectOne('SELECT @@log_bin AS log_bin, @@log_bin_trust_function_creators AS trusted');
+            if ((int) $mysql->log_bin === 1 && (int) $mysql->trusted !== 1) {
+                throw new RuntimeException('Sentinel\'s append-only triggers need, once, as the MySQL admin: '
+                    .'SET PERSIST log_bin_trust_function_creators = 1; then run php artisan migrate again.');
+            }
             foreach ($files as $statements) {
                 foreach ($statements as $sql) {
                     DB::unprepared($sql);
