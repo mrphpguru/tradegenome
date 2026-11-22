@@ -311,3 +311,10 @@ Schedule::command('marketdata:ingest-coindcx-bus')
     ->withoutOverlapping()
     ->runInBackground()
     ->when(fn () => (bool) config('marketdata.coindcx_ingest'));
+
+// option_chain_strikes month partitions (TODO 6g): close the finished month into its own partition. Daily so a missed
+// night catches up; it does nothing until a month has ended. 00:20 IST: every market is closed.
+Schedule::command('market:strikes-partition-roll')
+    ->dailyAt('00:20')
+    ->timezone('Asia/Kolkata')
+    ->withoutOverlapping();
