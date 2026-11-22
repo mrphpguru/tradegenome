@@ -352,10 +352,8 @@ def history_minutes(since_ms: int = 0, before_ms: int | None = None) -> dict:
     from bots.tradegenome_sentinel.store.db import connect
 
     conn = connect()
-    c = conn.cursor()
-    c.execute("SELECT open_ms, open, high, low, close FROM sentinel_raw_candles WHERE pair=%s AND resolution='1' AND open_ms>=%s "
-              "AND open_ms<%s ORDER BY open_ms", (PAIR, since_ms, before_ms if before_ms is not None else 2 ** 62))
-    rows = c.fetchall()
+    from bots.tradegenome_sentinel.store import instrument_bars
+    rows = instrument_bars.minutes(conn, PAIR, since_ms, before_ms)
     conn.close()
     return {int(t): (Decimal(str(o)), Decimal(str(h)), Decimal(str(lo)), Decimal(str(x))) for t, o, h, lo, x in rows}
 

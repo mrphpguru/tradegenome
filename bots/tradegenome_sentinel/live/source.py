@@ -704,14 +704,9 @@ class LiveSource:
 
 
 def archive_m1(conn, since: datetime, pair: str = "B-XAU_USDT") -> dict[datetime, Bar]:
-    """Archived 1M candles (sentinel_raw_candles, ingested from the daily archive) opening at/after `since`."""
-    c = conn.cursor()
-    try:
-        c.execute("SELECT open_ms, open, high, low, close, volume FROM sentinel_raw_candles WHERE pair=%s AND "
-                  "resolution='1' AND open_ms >= %s ORDER BY open_ms", (pair, ms(since)))
-        rows = c.fetchall()
-    finally:
-        c.close()
+    """Stored 1M candles (the platform's instrument_bars, api-work 14 P3) opening at/after `since`."""
+    from bots.tradegenome_sentinel.store import instrument_bars
+    rows = instrument_bars.minutes(conn, pair, ms(since), volume=True)
     out = {}
     for t, o, h, lo, cl, v in rows:
         at = datetime.fromtimestamp(t / 1000, UTC)

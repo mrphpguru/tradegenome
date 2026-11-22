@@ -195,10 +195,9 @@ def _build_ema5_market_baseline(st: dict, market: str) -> Path:
     ms = lambda d: int(datetime.fromisoformat(d).replace(tzinfo=UTC).timestamp() * 1000)  # noqa: E731
     end_ms = ms(mk["backtest_to"])
     conn = connect()
-    c = conn.cursor()
-    c.execute("SELECT open_ms, open, high, low, close FROM sentinel_raw_candles WHERE pair=%s AND resolution='1' AND open_ms<%s "
-              "ORDER BY open_ms", (store.MARKETS[market].pair, end_ms))
-    minutes = {int(t): (Decimal(str(o)), Decimal(str(h)), Decimal(str(lo)), Decimal(str(x))) for t, o, h, lo, x in c.fetchall()}
+    from bots.tradegenome_sentinel.store import instrument_bars
+    minutes = {int(t): (Decimal(str(o)), Decimal(str(h)), Decimal(str(lo)), Decimal(str(x)))
+               for t, o, h, lo, x in instrument_bars.minutes(conn, store.MARKETS[market].pair, 0, end_ms)}
     conn.close()
     settings = eng.settings_of(settings_for(st, market))
     periods = {k: v for k, v in ip.get(market).periods.items() if k != "warm-up"}
@@ -213,7 +212,7 @@ def _build_ema5_market_baseline(st: dict, market: str) -> Path:
     out = {"format": "tg-sentinel-baseline/1", "strategy": st["id"], "version": st["version"], "market": market,
            "settings": settings, "engine": "alerts/ema5.py past (the live engine's code, this market's values)",
            "built_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-           "data": {"file": f"sentinel_raw_candles {store.MARKETS[market].pair}", "sha256": stamp, "from_ms": start, "to_ms": end_ms},
+           "data": {"file": f"instrument_bars {store.MARKETS[market].pair}", "sha256": stamp, "from_ms": start, "to_ms": end_ms},
            "stats": stats(tk, (end_ms - start) / (7 * 86_400_000), *unit), "periods": per,
            "by_month": split(tk, month, *unit), "by_session": split(tk, session, *unit),
            "trades": [{k: t[k] for k in ("side", "entry_ms", "exit_ms", "status", "net_pts", "risk_pts")} for t in tk]}
@@ -241,7 +240,7 @@ def _build_ngfvg_baseline(st: dict, market: str) -> Path:
     stamp = hashlib.sha256(json.dumps([[t, *map(str, v)] for t, v in sorted(minutes.items())]).encode()).hexdigest()[:16]
     out = {"format": "tg-sentinel-baseline/1", "strategy": st["id"], "version": st["version"], "market": market, "settings": ngfvg.settings_of(),
            "engine": "alerts/ngfvg.py past (the live engine's code)", "built_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-           "data": {"file": f"sentinel_raw_candles {eng.pair}", "sha256": stamp, "from_ms": start, "to_ms": end_ms},
+           "data": {"file": f"instrument_bars {eng.pair}", "sha256": stamp, "from_ms": start, "to_ms": end_ms},
            "stats": stats(tk, (end_ms - start) / (7 * 86_400_000), *unit), "periods": per, "by_month": split(tk, month, *unit), "by_session": split(tk, session, *unit),
            "trades": [{k: t[k] for k in ("side", "entry_ms", "exit_ms", "status", "net_pts", "net_usd", "risk_pts", "entry", "stop", "target", "exit", "exit_kind", "conf_ms")} for t in tk]}
     p = ROOT / st["markets"][market]["baseline"]
@@ -271,7 +270,7 @@ def _build_trend200_baseline(st: dict, market: str) -> Path:
     out = {"format": "tg-sentinel-baseline/1", "strategy": st["id"], "version": st["version"], "market": market,
            "settings": trend200.settings_of(), "engine": "alerts/trend200.py past (the live engine's code)",
            "built_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-           "data": {"file": f"sentinel_raw_candles {trend200.PAIR}", "sha256": stamp, "from_ms": start, "to_ms": end_ms},
+           "data": {"file": f"instrument_bars {trend200.PAIR}", "sha256": stamp, "from_ms": start, "to_ms": end_ms},
            "stats": stats(tk, (end_ms - start) / (7 * 86_400_000), *unit) | {"net_r": round(sum(float(t["r"]) for t in tk), 2)},
            "periods": per, "by_month": split(tk, month, *unit), "by_session": split(tk, session, *unit),
            "trades": [{k: t[k] for k in keep} | {"r": t["r"], "level": t["level"]} for t in tk],
