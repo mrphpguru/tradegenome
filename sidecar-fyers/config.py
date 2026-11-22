@@ -29,7 +29,7 @@ FY_ID = _clean(os.getenv("FYERS_FY_ID"))               # account login id; if bl
 TOTP_SECRET = _clean(os.getenv("FYERS_TOTP_SECRET"))   # base32 2FA seed
 # Fyers' internal login host. Undocumented and has moved between api-t1/api-t2 historically, so it is
 # env-overridable — a wrong host is then a one-line .env fix, not a redeploy.
-VAGATOR_BASE = _clean(os.getenv("FYERS_VAGATOR_BASE")) or "https://api-t1.fyers.in/vagator/v2"
+VAGATOR_BASE = _clean(os.getenv("FYERS_VAGATOR_BASE")) or "https://api-t2.fyers.in/vagator/v2"  # api-t1 answers 404 (22 Nov 2026)
 
 # Sidecar's own HTTP surface — distinct from the Kotak sidecar (8765).
 # FYERS_SIDECAR_HOST is the URL Laravel calls (config/fyers.php sidecar_url); the sidecar binds to its host part.
