@@ -106,6 +106,10 @@ return [
     | on its own switch, its own schedule slot, its own mutex — capture is untouched either
     | way, on or off. Dormant until explicitly enabled for the §9 one-full-session DoD run.
     */
+    // api-work 14 P3: the CoinDCX feed worker's completed minutes into instrument_bars every minute (after the one-time
+    // marketdata:import-coindcx-history). Off by default: a machine without the feed worker has nothing to ingest.
+    'coindcx_ingest' => (bool) env('MARKETDATA_COINDCX_INGEST', false),
+
     'futures_acquisition' => [
         'enabled' => (bool) env('MARKETDATA_FUTURES_ACQUISITION_ENABLED', false),
     ],

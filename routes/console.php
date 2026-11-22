@@ -352,3 +352,11 @@ Schedule::command('db:pull --force --no-backup')
     ->timezone('Asia/Kolkata')
     ->withoutOverlapping(180)
     ->when(fn () => (bool) config('dbpull.ssh.host') && (bool) config('dbpull.schedule_enabled'));
+
+// api-work 14 P3: CoinDCX completed minutes from the feed worker's bus into instrument_bars (every market minute; crypto
+// trades all week, so not weekdays-only).
+Schedule::command('marketdata:ingest-coindcx-bus')
+    ->everyMinute()
+    ->withoutOverlapping()
+    ->runInBackground()
+    ->when(fn () => (bool) config('marketdata.coindcx_ingest'));
