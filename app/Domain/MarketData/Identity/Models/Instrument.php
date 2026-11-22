@@ -25,6 +25,8 @@ class Instrument extends Model
     public const KIND_FUTURE = 'future';
     public const KIND_OPTION = 'option';
     public const KIND_CONTINUOUS_FUTURE = 'continuous_future';
+    /** A future with no expiry (crypto venues' perpetual swaps): its bars are stored on itself, like spot. */
+    public const KIND_PERPETUAL = 'perpetual';
 
     protected $fillable = [
         'underlying_id', 'product_id', 'exchange_segment_id', 'kind', 'symbol', 'canonical_key',

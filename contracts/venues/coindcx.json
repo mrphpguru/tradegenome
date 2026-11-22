@@ -1,0 +1,27 @@
+{
+  "about": "CoinDCX as one more venue in the market-data platform (docs/api-work/14 P1). Read by Laravel (marketdata:onboard-coindcx writes the identity rows) and by Sentinel (tests check its instrument profiles agree). One file, so the two sides cannot drift.",
+  "provider": "coindcx",
+  "venue": {
+    "code": "COINDCX",
+    "name": "CoinDCX",
+    "kind": "exchange",
+    "market_group": "crypto",
+    "country": "IN",
+    "timezone": "UTC",
+    "currency": "USDT"
+  },
+  "segment": {
+    "code": "COINDCX_PERP",
+    "name": "CoinDCX USDT perpetual futures",
+    "kind": "perpetual",
+    "is_continuous": true
+  },
+  "markets": [
+    {"key": "xau", "symbol": "XAUUSDT", "pair": "B-XAU_USDT", "name": "Gold (CoinDCX XAU-USDT perpetual)", "asset_class": "commodity", "tick": "0.01", "quote_ccy": "USDT", "display_decimals": 2},
+    {"key": "xag", "symbol": "XAGUSDT", "pair": "B-XAG_USDT", "name": "Silver (CoinDCX XAG-USDT perpetual)", "asset_class": "commodity", "tick": "0.01", "quote_ccy": "USDT", "display_decimals": 2},
+    {"key": "cl", "symbol": "CLUSDT", "pair": "B-CL_USDT", "name": "Crude oil WTI (CoinDCX CL-USDT perpetual)", "asset_class": "commodity", "tick": "0.01", "quote_ccy": "USDT", "display_decimals": 2},
+    {"key": "natgas", "symbol": "NATGASUSDT", "pair": "B-NATGAS_USDT", "name": "Natural gas (CoinDCX NATGAS-USDT perpetual)", "asset_class": "commodity", "tick": "0.001", "quote_ccy": "USDT", "display_decimals": 3},
+    {"key": "btc", "symbol": "BTCUSDT", "pair": "B-BTC_USDT", "name": "Bitcoin (CoinDCX BTC-USDT perpetual)", "asset_class": "crypto", "tick": "0.1", "quote_ccy": "USDT", "display_decimals": 1},
+    {"key": "eth", "symbol": "ETHUSDT", "pair": "B-ETH_USDT", "name": "Ether (CoinDCX ETH-USDT perpetual)", "asset_class": "crypto", "tick": "0.01", "quote_ccy": "USDT", "display_decimals": 2}
+  ]
+}

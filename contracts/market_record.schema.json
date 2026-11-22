@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tradegenome.local/contracts/market_record.schema.json",
+  "title": "Standard market record",
+  "description": "What every feed handler emits, whatever the venue (docs/api-work/14 §3, SYSTEM_CODING contract 1). Keyed by instruments.id. Times are UTC ISO-8601; prices and sizes are decimal strings (never floats). Read by PHP and Python tests.",
+  "oneOf": [
+    {"$ref": "#/$defs/bar"},
+    {"$ref": "#/$defs/quote"},
+    {"$ref": "#/$defs/trade"}
+  ],
+  "$defs": {
+    "decimal": {"type": "string", "pattern": "^-?[0-9]+(\\.[0-9]+)?$"},
+    "time": {"type": "string", "format": "date-time"},
+    "bar": {
+      "type": "object",
+      "required": ["record", "instrument_id", "granularity", "open_time", "open", "high", "low", "close", "provider", "received_at", "state", "revision"],
+      "additionalProperties": false,
+      "properties": {
+        "record": {"const": "bar"},
+        "instrument_id": {"type": "integer", "minimum": 1},
+        "granularity": {"enum": ["m1"]},
+        "open_time": {"$ref": "#/$defs/time"},
+        "open": {"$ref": "#/$defs/decimal"},
+        "high": {"$ref": "#/$defs/decimal"},
+        "low": {"$ref": "#/$defs/decimal"},
+        "close": {"$ref": "#/$defs/decimal"},
+        "volume": {"oneOf": [{"$ref": "#/$defs/decimal"}, {"type": "null"}]},
+        "open_interest": {"oneOf": [{"$ref": "#/$defs/decimal"}, {"type": "null"}]},
+        "provider": {"type": "string", "minLength": 1},
+        "received_at": {"$ref": "#/$defs/time"},
+        "state": {"enum": ["provisional", "final"], "description": "final only after the venue's settle rule; a later different copy is a revision"},
+        "revision": {"type": "integer", "minimum": 0}
+      }
+    },
+    "quote": {
+      "type": "object",
+      "required": ["record", "instrument_id", "time", "ltp", "provider", "received_at"],
+      "additionalProperties": false,
+      "properties": {
+        "record": {"const": "quote"},
+        "instrument_id": {"type": "integer", "minimum": 1},
+        "time": {"$ref": "#/$defs/time"},
+        "ltp": {"$ref": "#/$defs/decimal"},
+        "bid": {"oneOf": [{"$ref": "#/$defs/decimal"}, {"type": "null"}]},
+        "ask": {"oneOf": [{"$ref": "#/$defs/decimal"}, {"type": "null"}]},
+        "bid_size": {"oneOf": [{"$ref": "#/$defs/decimal"}, {"type": "null"}]},
+        "ask_size": {"oneOf": [{"$ref": "#/$defs/decimal"}, {"type": "null"}]},
+        "open_interest": {"oneOf": [{"$ref": "#/$defs/decimal"}, {"type": "null"}]},
+        "provider": {"type": "string", "minLength": 1},
+        "received_at": {"$ref": "#/$defs/time"}
+      }
+    },
+    "trade": {
+      "type": "object",
+      "required": ["record", "instrument_id", "time", "price", "size", "provider", "received_at"],
+      "additionalProperties": false,
+      "properties": {
+        "record": {"const": "trade"},
+        "instrument_id": {"type": "integer", "minimum": 1},
+        "time": {"$ref": "#/$defs/time"},
+        "price": {"$ref": "#/$defs/decimal"},
+        "size": {"$ref": "#/$defs/decimal"},
+        "side": {"enum": ["buy", "sell", null]},
+        "provider": {"type": "string", "minLength": 1},
+        "received_at": {"$ref": "#/$defs/time"}
+      }
+    }
+  }
+}
