@@ -133,10 +133,14 @@ class MySQLStore:
             out = {}
             c.execute("SELECT COUNT(*) FROM sentinel_fetches WHERE pair=%s", (pair,))
             out["sentinel_fetches"] = c.fetchone()[0]
-            c.execute("SELECT COUNT(DISTINCT at_ms, detail) FROM sentinel_quality_findings WHERE check_code='INGEST' "
-                      "AND kind LIKE 'archive_%%' AND JSON_UNQUOTE(JSON_EXTRACT(detail, '$.pair'))=%s", (pair,))
-            out["sentinel_candle_observations"] = c.fetchone()[0] + sum(
-                1 for f in self.pending_findings if f["detail"].get("pair") == pair)
+            c.execute("SELECT DISTINCT at_ms, JSON_UNQUOTE(JSON_EXTRACT(detail, '$.resolution')), "
+                      "JSON_UNQUOTE(JSON_EXTRACT(detail, '$.archive_sha256')) FROM sentinel_quality_findings "
+                      "WHERE check_code='INGEST' AND kind LIKE 'archive_%%' AND JSON_UNQUOTE(JSON_EXTRACT(detail, '$.pair'))=%s",
+                      (pair,))
+            seen = {(r[0], r[1], r[2]) for r in c.fetchall()}  # archive conflicts recorded before, and this run's
+            seen |= {(f["at_ms"], f["detail"].get("resolution"), f["detail"].get("archive_sha256"))
+                     for f in self.pending_findings if f["detail"].get("pair") == pair}
+            out["sentinel_candle_observations"] = len(seen)
             for t in ("sentinel_datasets", "sentinel_quality_runs", "sentinel_quality_findings"):
                 c.execute(f"SELECT COUNT(*) FROM {t}")
                 out[t] = c.fetchone()[0]
