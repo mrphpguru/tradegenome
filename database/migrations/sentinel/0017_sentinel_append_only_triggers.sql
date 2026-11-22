@@ -4,8 +4,6 @@ CREATE TRIGGER sentinel_raw_candles_no_update BEFORE UPDATE ON sentinel_raw_cand
 CREATE TRIGGER sentinel_raw_candles_no_delete BEFORE DELETE ON sentinel_raw_candles FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'sentinel_raw_candles is append-only: DELETE refused';
 CREATE TRIGGER sentinel_candle_observations_no_update BEFORE UPDATE ON sentinel_candle_observations FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'sentinel_candle_observations is append-only: UPDATE refused';
 CREATE TRIGGER sentinel_candle_observations_no_delete BEFORE DELETE ON sentinel_candle_observations FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'sentinel_candle_observations is append-only: DELETE refused';
-CREATE TRIGGER sentinel_orderbook_samples_no_update BEFORE UPDATE ON sentinel_orderbook_samples FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'sentinel_orderbook_samples is append-only: UPDATE refused';
-CREATE TRIGGER sentinel_orderbook_samples_no_delete BEFORE DELETE ON sentinel_orderbook_samples FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'sentinel_orderbook_samples is append-only: DELETE refused';
 CREATE TRIGGER sentinel_datasets_no_update BEFORE UPDATE ON sentinel_datasets FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'sentinel_datasets is append-only: UPDATE refused';
 CREATE TRIGGER sentinel_datasets_no_delete BEFORE DELETE ON sentinel_datasets FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'sentinel_datasets is append-only: DELETE refused';
 CREATE TRIGGER sentinel_quality_runs_no_update BEFORE UPDATE ON sentinel_quality_runs FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'sentinel_quality_runs is append-only: UPDATE refused';
@@ -14,7 +12,3 @@ CREATE TRIGGER sentinel_quality_findings_no_update BEFORE UPDATE ON sentinel_qua
 CREATE TRIGGER sentinel_quality_findings_no_delete BEFORE DELETE ON sentinel_quality_findings FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'sentinel_quality_findings is append-only: DELETE refused';
 CREATE TRIGGER sentinel_fact_events_no_update BEFORE UPDATE ON sentinel_fact_events FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'sentinel_fact_events is append-only: UPDATE refused';
 CREATE TRIGGER sentinel_fact_events_no_delete BEFORE DELETE ON sentinel_fact_events FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'sentinel_fact_events is append-only: DELETE refused';
-CREATE TRIGGER sentinel_shadow_observations_no_update BEFORE UPDATE ON sentinel_shadow_observations FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'sentinel_shadow_observations is append-only: UPDATE refused';
-CREATE TRIGGER sentinel_shadow_observations_no_delete BEFORE DELETE ON sentinel_shadow_observations FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'sentinel_shadow_observations is append-only: DELETE refused';
-CREATE TRIGGER sentinel_reviews_no_update BEFORE UPDATE ON sentinel_reviews FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'sentinel_reviews is append-only: UPDATE refused';
-CREATE TRIGGER sentinel_reviews_no_delete BEFORE DELETE ON sentinel_reviews FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'sentinel_reviews is append-only: DELETE refused'

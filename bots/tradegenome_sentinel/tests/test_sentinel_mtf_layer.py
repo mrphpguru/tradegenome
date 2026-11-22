@@ -207,12 +207,11 @@ def test_artifact_write_is_content_addressed_and_never_overwrites(tmp_path, mark
 
 
 def test_ddl_0019_is_one_additive_create_table_matching_the_loader():
-    """Gate 6B: 0019 is in ddl/ as one CREATE TABLE (no ALTER / DROP / data change), and its columns and unique key
-    are exactly the ones store/mtf_load.py inserts and deduplicates on."""
+    """Gate 6B: 0019 (database/migrations/sentinel/, applied by a Laravel migration) is one CREATE TABLE (no ALTER /
+    DROP / data change), and its columns and unique key are exactly the ones store/mtf_load.py inserts and deduplicates on."""
     import re
-    root = observer_mtf.PKG.parents[1] / "database" / "sentinel"
-    assert not (root / "ddl_proposed").exists()
-    sql = (root / "ddl" / "0019_sentinel_structure_events.sql").read_text(encoding="utf-8")
+    root = observer_mtf.PKG.parents[1] / "database" / "migrations" / "sentinel"
+    sql = (root / "0019_sentinel_structure_events.sql").read_text(encoding="utf-8")
     assert ";\n" not in sql and sql.startswith("CREATE TABLE sentinel_structure_events (")
     assert not re.search(r"\b(drop|alter|truncate|delete|update|rename|replace|insert)\b", sql, re.I)
     key = re.search(r"UNIQUE KEY sentinel_structure_events_identity \(([^)]*)\)", sql).group(1).replace(" ", "")
@@ -379,26 +378,11 @@ def test_r5_no_unused_timeframe_constant():
     assert not hasattr(observer_mtf, "TFS")
 
 
-# ---- Gate 6C: read-only plan before migration 0019 ------------------------------------------------------------------
+# ---- the structure-events table is a Laravel migration (22 Nov 2026) ----------------------------------------------
 
 def _baseline(body):
     from bots.tradegenome_sentinel.store.observer_load import regime_row
     return [regime_row(tf, r) for tf in ("4H", "1H", "15M") for r in body["regime"][tf]]
-
-
-def test_plan_works_while_0019_is_pending_and_states_its_assumption(small):
-    body = artifact_body(small)
-    db = FakeDb(_baseline(body), events_table=False, ledger_0019=False)
-    out = mtf_load.plan(db, body)
-    assert out["structure_events_table"] == "pending" and len(out["assumptions"]) == 1
-    assert "migration 0019_sentinel_structure_events.sql is pending" in out["assumptions"][0]
-    assert out["events_to_insert"] == sum(len(v) for v in body["events"].values())
-    assert out["events_to_insert_by_tf"] == {tf: len(v) for tf, v in sorted(body["events"].items()) if v}
-    assert out["regime_to_insert"] == sum(len(v) for v in body["regime"].values())
-    assert (out["updates"], out["duplicate_identities"], out["conflicts"]) == (0, 0, 0)
-    assert all(s.lstrip().upper().startswith("SELECT") for s in db.statements)  # read-only
-    assert not any("FROM sentinel_structure_events" in s for s in db.statements)  # the absent table is never queried
-    assert not db.events and db._pending is None
 
 
 def test_plan_on_the_normal_path_has_no_assumption(small):
@@ -407,17 +391,11 @@ def test_plan_on_the_normal_path_has_no_assumption(small):
     assert out["structure_events_table"] == "present" and out["assumptions"] == []
 
 
-def test_missing_table_with_0019_recorded_as_applied_is_refused(small):
+def test_a_missing_events_table_is_refused(small):
     body = artifact_body(small)
-    with pytest.raises(Conflict, match="applied_but_objects_missing"):
-        mtf_load.plan(FakeDb(_baseline(body), events_table=False, ledger_0019=True), body)
-
-
-def test_missing_table_without_the_0019_ddl_file_is_refused(small, tmp_path, monkeypatch):
-    body = artifact_body(small)
-    monkeypatch.setattr(mtf_load, "DDL_DIR", tmp_path)
-    with pytest.raises(Conflict, match="not a pending migration"):
+    with pytest.raises(Conflict, match="run php artisan migrate"):
         mtf_load.plan(FakeDb(_baseline(body), events_table=False, ledger_0019=False), body)
+
 
 
 @pytest.mark.parametrize("where", ["FROM sentinel_regime_labels", "FROM sentinel_datasets", "information_schema"])
@@ -425,15 +403,15 @@ def test_unrelated_database_errors_are_not_suppressed(small, where):
     import pymysql
     body = artifact_body(small)
     with pytest.raises(pymysql.err.OperationalError, match="Lost connection"):
-        mtf_load.plan(FakeDb(_baseline(body), events_table=False, ledger_0019=False, fail_on=where), body)
+        mtf_load.plan(FakeDb(_baseline(body), fail_on=where), body)
 
 
-def test_commit_never_runs_on_the_pre_migration_assumption(small, tmp_path):
+def test_commit_refuses_a_missing_events_table(small, tmp_path):
     body = artifact_body(small)
     path = tmp_path / "a.json"
     path.write_text(json.dumps(body), encoding="utf-8")
     db = FakeDb(_baseline(body), events_table=False, ledger_0019=False)
     before = dict(db.regime)
-    with pytest.raises(Conflict, match="apply migration 0019_sentinel_structure_events.sql before --commit"):
+    with pytest.raises(Conflict, match="run php artisan migrate"):
         mtf_load.load(db, path)
     assert db.regime == before and not db.events and db._pending is None

@@ -4,7 +4,7 @@
     python -m bots.tradegenome_sentinel.store.mtf_load ARTIFACT.json --commit   load (owner-approved step)
 
 Prerequisites: the lq-0.5 snapshot is loaded (its sentinel_datasets row exists — this loader never creates one), and
-DDL 0019 (sentinel_structure_events, database/sentinel/ddl/) is applied. Before anything is written the
+sentinel_structure_events exists (php artisan migrate; DDL database/migrations/sentinel/0019). Before anything is written the
 artifact must verify: rows_sha256 recomputes, counts match, no duplicate identities, every ATR fits DECIMAL(40,28) and
 every reference price DECIMAL(18,6), and regime-0.3 4H / 1H / 15M rows equal the loaded regime-0.2 rows. Then, in ONE
 transaction:
@@ -13,11 +13,6 @@ transaction:
 A row whose identity exists with identical content is skipped (idempotent re-load); with DIFFERENT content the whole
 load stops and is rolled back (Conflict). regime-0.2 rows are only read, never written.
 
-Before migration 0019 (Gate 6C): the read-only plan also works while sentinel_structure_events does not exist yet,
-but only when 0019 is verifiably PENDING — its DDL file is in database/sentinel/ddl/, the migration ledger has no row
-for it, and the table is absent (checked in information_schema, never by catching SQL errors). The plan then treats the
-table as empty and says so in `assumptions`. Any other missing-table situation is refused, and `--commit` always
-requires the table.
 """
 from __future__ import annotations
 
@@ -36,24 +31,15 @@ from bots.tradegenome_sentinel.store.observer_load import (Conflict, SnapshotInv
 
 PRIMARY = ("4H", "1H", "15M")
 EVENTS_TABLE = "sentinel_structure_events"
-DDL_0019 = "0019_sentinel_structure_events.sql"
-DDL_DIR = Path(__file__).resolve().parents[3] / "database" / "sentinel" / "ddl"
 
 
 def events_table_state(c) -> str:
-    """`present`, or `pending` (0019 not applied yet: its DDL file exists, the ledger has no row for it, the table is
-    absent). Any other absent-table situation raises Conflict — it is not a pre-migration state."""
+    """`present`; an absent table is refused (Sentinel's schema is a Laravel migration since 22 Nov 2026)."""
     c.execute("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = %s",
               (EVENTS_TABLE,))
-    if c.fetchone()[0] == 1:
-        return "present"
-    if not (DDL_DIR / DDL_0019).is_file():
-        raise Conflict(f"{EVENTS_TABLE} is absent and {DDL_0019} is not in {DDL_DIR}: not a pending migration")
-    c.execute("SELECT COUNT(*) FROM sentinel_schema_migrations WHERE file = %s", (DDL_0019,))
-    if c.fetchone()[0] != 0:
-        raise Conflict(f"{EVENTS_TABLE} is absent but the ledger records {DDL_0019} as applied "
-                       "(applied_but_objects_missing): fix the schema first")
-    return "pending"
+    if c.fetchone()[0] != 1:
+        raise Conflict(f"{EVENTS_TABLE} does not exist: run php artisan migrate")
+    return "present"
 
 
 def rows_sha256(body: dict) -> str:
@@ -110,7 +96,7 @@ def _regime_state(c, dataset_id: int, version: str) -> dict:
     return {(r[0], r[1]): (r[2], r[3], r[4], r[5], None if r[6] is None else Decimal(r[6])) for r in c.fetchall()}
 
 
-def _diff(c, dataset_id: int, body: dict, events_table: str = "present") -> tuple[list, list, Counter]:
+def _diff(c, dataset_id: int, body: dict) -> tuple[list, list, Counter]:
     stats = Counter()
     base = _regime_state(c, dataset_id, "regime-0.2")
     for tf in PRIMARY:  # regime-0.3 must reproduce the loaded regime-0.2 rows exactly
@@ -134,13 +120,10 @@ def _diff(c, dataset_id: int, body: dict, events_table: str = "present") -> tupl
                 raise Conflict(f"regime-0.3 {tf}@{r['opened_at_ms']} exists with different content")
             else:
                 stats["regime_existing"] += 1
-    if events_table == "pending":  # read-only plan before 0019: the table will be created empty
-        have_ev = {}
-    else:
-        c.execute("SELECT tf, label, direction, ref_opened_at_ms, confirmed_at_ms, qualifier, ref_price, formed_at_ms, "
-                  "state_before, state_after FROM sentinel_structure_events WHERE dataset_id=%s AND version=%s",
-                  (dataset_id, body["struct_version"]))
-        have_ev = {tuple(r[:5]): (r[5], None if r[6] is None else Decimal(r[6]), r[7], r[8], r[9]) for r in c.fetchall()}
+    c.execute("SELECT tf, label, direction, ref_opened_at_ms, confirmed_at_ms, qualifier, ref_price, formed_at_ms, "
+              "state_before, state_after FROM sentinel_structure_events WHERE dataset_id=%s AND version=%s",
+              (dataset_id, body["struct_version"]))
+    have_ev = {tuple(r[:5]): (r[5], None if r[6] is None else Decimal(r[6]), r[7], r[8], r[9]) for r in c.fetchall()}
     new_ev = []
     for tf, rows in body["events"].items():
         for e in rows:
@@ -164,13 +147,11 @@ def plan(conn, body: dict) -> dict:
     try:
         state = events_table_state(c)
         dataset_id = _dataset_id(c, body)
-        new_rg, new_ev, stats = _diff(c, dataset_id, body, state)
+        new_rg, new_ev, stats = _diff(c, dataset_id, body)
     finally:
         c.close()
     by_tf = lambda rows: dict(sorted(Counter(r["tf"] for r in rows).items()))
-    assumptions = [] if state == "present" else [
-        f"{EVENTS_TABLE} does not exist: migration {DDL_0019} is pending (DDL file present, no ledger row); "
-        "treated as an empty table for this read-only plan"]
+    assumptions: list[str] = []
     return {"dataset_id": dataset_id, "structure_events_table": state, "assumptions": assumptions,
             "target_tables": {"sentinel_regime_labels": body["regime_version"], EVENTS_TABLE: body["struct_version"]},
             "regime_to_insert": len(new_rg), "regime_to_insert_by_tf": by_tf(new_rg),
@@ -185,8 +166,7 @@ def load(conn, path: Path) -> dict:
     verify(body)
     c = conn.cursor()
     try:
-        if events_table_state(c) != "present":  # a load never runs on the pre-migration assumption
-            raise Conflict(f"{EVENTS_TABLE} does not exist: apply migration {DDL_0019} before --commit")
+        events_table_state(c)
         dataset_id = _dataset_id(c, body)
         new_rg, new_ev, stats = _diff(c, dataset_id, body)
         c.executemany("INSERT INTO sentinel_regime_labels (dataset_id, version, tf, opened_at_ms, at_ms, label, structure, "

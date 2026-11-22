@@ -13,7 +13,7 @@ class DbPullSentinelProtectionTest extends TestCase
 
         $this->assertContains('sentinel_', $cfg['ignore_prefixes']);
         foreach (['sentinel_raw_candles', 'sentinel_candle_observations', 'sentinel_facts', 'SENTINEL_FACTS',
-            'Sentinel_Shadow_Observations', 'sentinel_schema_migrations'] as $table) {
+            'Sentinel_News_Events', 'sentinel_news_alerts'] as $table) {
             $this->assertTrue(DbPullCommand::isProtected($table, $cfg), $table);
         }
     }

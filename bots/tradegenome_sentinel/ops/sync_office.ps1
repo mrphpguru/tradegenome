@@ -74,12 +74,7 @@ if ($changed -contains 'bots/tradegenome_sentinel/requirements.txt') {
 & $php artisan migrate --force 2>&1 | Where-Object { $_ -match 'DONE|FAIL|Nothing|ERROR' } | ForEach-Object { Log "migrate: $($_.Trim())" }
 if ($LASTEXITCODE -ne 0) { Fail 'artisan migrate' }
 
-$dbPass = (Get-Content .env | Where-Object { $_ -match '^DB_PASSWORD=' } | Select-Object -First 1) -replace '^DB_PASSWORD=', ''
-$env:SENTINEL_ADMIN_PASSWORD = $dbPass.Trim('"')
-& $php database\sentinel\sentinel_db.php migrate 2>&1 | Select-Object -Last 2 | ForEach-Object { Log "sentinel ddl: $_" }
-$ddl = $LASTEXITCODE
-Remove-Item Env:\SENTINEL_ADMIN_PASSWORD -ErrorAction SilentlyContinue
-if ($ddl -ne 0) { Fail 'sentinel_db.php migrate' }
+# Sentinel's tables are Laravel migrations since 22 Nov 2026 (artisan migrate above); its own schema tool is retired.
 
 $ingest = "import sys, json; sys.path.insert(0, r'$repo'); from bots.tradegenome_sentinel.archive import daily; from bots.tradegenome_sentinel.archive.__main__ import sync_to_mysql; [print(n, json.dumps(sync_to_mysql(market=daily.MARKETS[n]), default=str)) for n in ('gold', 'natgas', 'silver', 'crude') if daily.MARKETS[n].root.joinpath('manifest.jsonl').exists()]"
 & $py -I -c $ingest 2>&1 | ForEach-Object { Log "mysql: $_" }

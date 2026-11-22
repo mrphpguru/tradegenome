@@ -1,5 +1,5 @@
 """MySQL record of the News Risk Engine (62_NEWS_RISK.md §7). INSERT only, as the other Sentinel tables; the DDL is
-applied by the owner with database/sentinel/sentinel_db.php, never from here.
+applied by Laravel migrations (php artisan migrate; DDL in database/migrations/sentinel), never from here.
 
 Writes go in batches, one transaction each. If MySQL is down the batch is queued in news/pending.jsonl and replayed in
 order next time; foreign keys are resolved from event keys at write time, so a replayed batch needs no ids.
