@@ -262,12 +262,12 @@ class FakeCursor:
         self.db, self.rows = db, []
 
     def execute(self, sql, args):
-        import pymysql
+        import MySQLdb
         self.db.statements.append(sql)
         if self.db.fail_on and self.db.fail_on in sql:  # an unrelated database error, as MySQL would raise it
-            raise pymysql.err.OperationalError(2013, "Lost connection to MySQL server during query")
+            raise MySQLdb.OperationalError(2013, "Lost connection to MySQL server during query")
         if "FROM sentinel_structure_events" in sql and not self.db.events_table:
-            raise pymysql.err.ProgrammingError(1146, "Table 'tradegenome.sentinel_structure_events' doesn't exist")
+            raise MySQLdb.ProgrammingError(1146, "Table 'tradegenome.sentinel_structure_events' doesn't exist")
         if sql.startswith("SELECT COUNT(*) FROM information_schema.tables"):
             self.rows = [(1 if self.db.events_table else 0,)]
         elif sql.startswith("SELECT COUNT(*) FROM sentinel_schema_migrations"):
@@ -400,9 +400,9 @@ def test_a_missing_events_table_is_refused(small):
 
 @pytest.mark.parametrize("where", ["FROM sentinel_regime_labels", "FROM sentinel_datasets", "information_schema"])
 def test_unrelated_database_errors_are_not_suppressed(small, where):
-    import pymysql
+    import MySQLdb
     body = artifact_body(small)
-    with pytest.raises(pymysql.err.OperationalError, match="Lost connection"):
+    with pytest.raises(MySQLdb.OperationalError, match="Lost connection"):
         mtf_load.plan(FakeDb(_baseline(body), fail_on=where), body)
 
 

@@ -3,8 +3,9 @@
 # tzdata supplies the IANA database for zoneinfo("America/New_York") on Windows; the pinned version fixes the DST
 # rules every session/trading-day calculation uses. A different version is a reproducibility change: record it.
 tzdata==2026.5
-# PyMySQL: pure-Python MySQL client for the Sentinel store (installed 2026-10-13 with owner approval).
-PyMySQL==1.1.1
+# mysqlclient: the C MySQL driver for the Sentinel store (22 Nov 2026, replacing PyMySQL 1.1.1: about twice the read speed,
+# identical values). Linux build needs pkg-config + libmysqlclient-dev (apt); Windows installs a wheel.
+mysqlclient==2.2.7
 # cryptography: MySQL 8 caching_sha2_password login over TCP needs it right after a MySQL restart (T40 reboot 11 Nov:
 # the gold viewer crashed once on start-up without it).
 cryptography>=46

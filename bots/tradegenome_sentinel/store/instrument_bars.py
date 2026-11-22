@@ -99,9 +99,9 @@ def coverage(conn, pair: str) -> dict:
 def digest(conn, pair: str) -> tuple[int, str]:
     """(rows, sha256 over every stored candle's identity + content, resolution then time) — the dataset identity."""
     import hashlib
-    import pymysql.cursors
+    import MySQLdb.cursors
     h, n = hashlib.sha256(), 0
-    with conn.cursor(pymysql.cursors.SSCursor) as c:  # streamed: millions of rows, flat memory
+    with conn.cursor(MySQLdb.cursors.SSCursor) as c:  # streamed: millions of rows, flat memory
         c.execute("SELECT TIMESTAMPDIFF(SECOND, '1970-01-01 00:00:00', ts_utc) * 1000, open, high, low, close, volume, "
                   "granularity FROM instrument_bars WHERE instrument_id=%s AND granularity IN ('m1', 'm15') "
                   "ORDER BY granularity, ts_utc", (instrument_id(conn, pair),))
