@@ -4913,3 +4913,52 @@ async function init() {
   document.querySelector(`.hdrbtn[data-drawer="drawer-${q.get("drawer")}"]`)?.click();  // ?drawer=pf|journal|alerts: links from the home page
 }
 init();
+
+// ---- Linked panes (mockup 95, doc 90 L3): in the multi-chart page this pane tells the page where the pointer is and
+// what the trader scrolled to, and follows what the page passes on from the other panes (crosshair, time range,
+// timeframe). The page decides which links are on. Only times travel (UTC seconds); nothing is ordered or saved here.
+(() => {
+  if (window.parent === window || !document.documentElement.classList.contains("pane")) return;
+  const q = new URLSearchParams(location.search), post = (m) => { try { window.parent.postMessage({ tgPane: { path: location.pathname, ...m } }, "*"); } catch { /* not the app */ } };
+  if (q.get("text")) document.documentElement.dataset.text = q.get("text");  // a saved layout's text size (the Wall: extra large)
+  if (q.get("tools") === "0") {  // tools hidden (the Wall): the chart and a one-line label only
+    document.documentElement.classList.add("notools");
+    const ph = document.createElement("div"); ph.id = "wallph"; $("chartwrap").appendChild(ph);
+    const name = () => CMD.NAMES[CMD.key] || CMD.key.toUpperCase();
+    setInterval(() => { const p = tkLastPrice(); ph.textContent = `${name()}  ${p != null ? (+p).toFixed(DP) : ""}  ${S.tf}`; }, 1000);
+  }
+  let hover = false, quietUntil = 0, rangeRaf = 0;
+  const box = $("chart");
+  box.addEventListener("pointerenter", () => { hover = true; });
+  box.addEventListener("pointerleave", () => { hover = false; post({ cross: null }); });
+  chart.subscribeCrosshairMove((param) => {
+    if (!hover || Date.now() < quietUntil) return;
+    post({ cross: param.time != null ? param.time - IST : null });
+  });
+  chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
+    if (!hover || Date.now() < quietUntil || rangeRaf) return;
+    rangeRaf = requestAnimationFrame(() => {
+      rangeRaf = 0;
+      const r = chart.timeScale().getVisibleRange();
+      if (r) post({ range: { from: r.from - IST, to: r.to - IST } });
+    });
+  });
+  // the bar of this pane's timeframe that holds moment t (UTC seconds): the last one opening at or before it
+  const barAt = (t) => {
+    const d = candles.data(), x = t + IST;
+    let lo = 0, hi = d.length - 1, hit = null;
+    while (lo <= hi) { const mid = (lo + hi) >> 1; if (d[mid].time <= x) { hit = d[mid]; lo = mid + 1; } else hi = mid - 1; }
+    return hit;
+  };
+  window.addEventListener("message", (e) => {
+    const m = e.source === window.parent && e.data && e.data.tgLink;
+    if (!m || hover) return;  // the pane under the pointer leads; it never follows itself
+    quietUntil = Date.now() + 120;
+    if ("cross" in m) {
+      const b = m.cross != null ? barAt(m.cross) : null;
+      if (b) chart.setCrosshairPosition(b.close, b.time, candles); else chart.clearCrosshairPosition();
+    }
+    if (m.range) { try { chart.timeScale().setVisibleRange({ from: m.range.from + IST, to: m.range.to + IST }); } catch { /* not loaded yet */ } }
+    if (m.tf && m.tf !== S.tf) selectTfFromPanel(m.tf);
+  });
+})();

@@ -24,13 +24,29 @@
   .tg-pane { border-radius: var(--r-md); }
   .tg-pane iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--s1); }
   @media (min-width: 761px) { body.tg-has-rail { padding-left: 64px; } }
+  .mc-links { display: inline-flex; gap: var(--sp-1); align-items: center; flex-wrap: wrap; } .mc-links > span { color: var(--ink-3); font-size: var(--fs-sm); }
+  .mc-menu { position: relative; }
+  .mc-pop { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; min-width: 18rem; max-width: min(24rem, calc(100vw - 32px)); background: var(--s1); border: 1px solid var(--rule-2); border-radius: var(--r-md); padding: var(--sp-2); display: grid; gap: 2px; box-shadow: 0 8px 24px rgb(0 0 0 / .25); }
+  .mc-pop .it { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2); border-radius: var(--r-sm, 6px); }
+  .mc-pop .it:hover { background: var(--s2); } .mc-pop .it > button.open { flex: 1; text-align: left; background: none; border: 0; color: var(--ink); font: inherit; cursor: pointer; display: grid; }
+  .mc-pop .it small { color: var(--ink-3); } .mc-pop .it[aria-current="true"] button.open b { color: var(--accent); }
+  .mc-pop form { display: flex; gap: var(--sp-2); padding: var(--sp-2); border-top: 1px solid var(--rule); margin-top: var(--sp-1); }
+  .mc-pop input { flex: 1; min-width: 0; background: var(--bg); color: var(--ink); border: 1px solid var(--rule-2); border-radius: var(--r-sm, 6px); padding: 0 var(--sp-2); font: inherit; }
+  .mc-pop .err { color: var(--stop); font-size: var(--fs-sm); padding: 0 var(--sp-2); }
+  .grpbtn { position: absolute; top: 4px; right: 4px; z-index: 3; border: 1px solid var(--rule-2); background: var(--s1); color: var(--ink-2); border-radius: var(--r-full); font: 600 var(--fs-sm) var(--ui); padding: 0 .55rem; min-height: 1.5rem; cursor: pointer; display: inline-flex; align-items: center; gap: .3rem; }
+  .grpbtn i { width: .6rem; height: .6rem; border-radius: 50%; display: inline-block; border: 1px solid currentColor; }
+  .grpbtn.g0 i { background: var(--accent); border-color: var(--accent); } .grpbtn.g1 i { background: var(--hold); border-color: var(--hold); } .grpbtn.g2 i { background: var(--go); border-color: var(--go); }
+  body:not(.groups) .grpbtn { display: none; }
 </style>
 </head>
 <body>
 <script src="tgshell.js"></script>
 <div class="mc-bar">
   <h1>Charts</h1>
+  <span class="mc-menu"><button type="button" class="tg-btn sm" id="saved" aria-expanded="false" aria-haspopup="true">▦ <span id="savedname">Layouts</span> ▾</button>
+    <div class="mc-pop" id="savedpop" hidden></div></span>
   <span class="tg-seg" id="layouts" aria-label="Layout"></span>
+  <span class="mc-links" id="links" aria-label="Links between the charts"></span>
   <span class="mc-note" id="note"></span>
   <span class="sp"></span>
   <button type="button" class="tg-btn sm quiet" id="reset" title="Back to the first markets on 15M">Reset</button>
@@ -47,8 +63,16 @@ const icon = ([, c, r]) => `<svg viewBox="0 0 18 14">${Array.from({ length: c * 
   return `<rect x="${(i % c) * (w + 1)}" y="${Math.floor(i / c) * (h + 1)}" width="${w}" height="${h}" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/>`; }).join("")}</svg>`;
 const MARKETS = APP_MAP.services.filter((s) => s.market);
 const DEFAULT = ["xau", "xag", "cl", "natgas", "btc", "eth", "xau", "xag"].map((m) => ({ m, tf: "15M" }));
-let S = { layout: "2v", panes: DEFAULT.map((p) => ({ ...p })) };
-try { const v = JSON.parse(localStorage.getItem(KEY) || "null"); if (v && v.layout) S = { layout: v.layout, panes: DEFAULT.map((d, i) => ({ ...d, ...(v.panes || [])[i] })) }; } catch { /* per viewer */ }
+// links (mockup 95): Crosshair on by default; Time, Market group and Timeframe on request
+const LINKS = [["cross", "Crosshair", "The same moment in every chart"], ["time", "Time", "Scroll one chart, the others follow"],
+  ["group", "Market group", "Change the market in one chart and the charts of its colour follow"], ["tf", "Timeframe", "Change the timeframe once for all"]];
+const GROUPS = ["A", "B", "C"];
+const fresh = () => ({ layout: "2v", panes: DEFAULT.map((p) => ({ ...p, g: null })), links: { cross: true, time: false, group: false, tf: false }, text: "normal", tools: true, name: null });
+let S = fresh();
+try { const v = JSON.parse(localStorage.getItem(KEY) || "null"); if (v && v.layout) S = { ...fresh(), ...v, links: { ...fresh().links, ...v.links }, panes: DEFAULT.map((d, i) => ({ ...d, g: null, ...(v.panes || [])[i] })) }; } catch { /* per viewer */ }
+// the Wall (doc 90 R11): a ready-made layout — four charts, text extra large, tools hidden
+const WALL = { name: "Wall", layout: "4", panes: ["xau", "xag", "cl", "natgas"].map((m) => ({ m, tf: "15M", g: null })), links: { cross: true, time: false, group: false, tf: false }, text: "xlarge", tools: false, builtin: true };
+let SAVED = [];
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* per viewer */ } };
 
 function fits([, c, r]) {
@@ -60,7 +84,11 @@ function shown() {  // the chosen layout if it fits, else the largest one that d
   if (fits(want)) return want;
   return [...LAYOUTS].sort((a, b) => b[1] * b[2] - a[1] * a[2]).find(fits) || LAYOUTS[0];
 }
-const src = (p) => { const s = MARKETS.find((x) => x.id === p.m) || MARKETS[0]; return AppLinks.at(s.port, `/?pane=1&mode=live&tf=${encodeURIComponent(p.tf)}`); };
+const src = (p) => { const s = MARKETS.find((x) => x.id === p.m) || MARKETS[0];
+  return AppLinks.at(s.port, `/?pane=1&mode=live&tf=${encodeURIComponent(p.tf)}${S.text !== "normal" ? `&text=${S.text}` : ""}${S.tools ? "" : "&tools=0"}`); };
+const frames = () => [...document.querySelectorAll("#panes iframe")];
+const tell = (i, msg) => { const f = frames()[i]; if (f && f.contentWindow) f.contentWindow.postMessage({ tgLink: msg }, "*"); };
+const grpBtn = (i) => { const g = S.panes[i].g; return `<button type="button" class="grpbtn${g == null ? "" : " g" + g}" data-g="${i}" title="Market group: charts of one colour change market together (tap to change)"><i></i>${g == null ? "No group" : "Group " + GROUPS[g]}</button>`; };
 function render() {
   const l = shown(), [key, c, r] = l, n = c * r, box = $("#panes");
   $("#layouts").innerHTML = LAYOUTS.map((x) => `<button type="button" data-l="${x[0]}" aria-pressed="${x[0] === key}" title="${x[3]}${fits(x) ? "" : " · needs a bigger screen"}"${fits(x) ? "" : " disabled"}>${icon(x)}</button>`).join("");
@@ -72,26 +100,88 @@ function render() {
     if (have[i]) continue;
     const pane = document.createElement("div");
     pane.className = "tg-pane"; pane.dataset.i = i;
-    pane.innerHTML = `<iframe title="Chart ${i + 1}" src="${src(S.panes[i])}" loading="lazy"></iframe>`;
+    pane.innerHTML = `<iframe title="Chart ${i + 1}" src="${src(S.panes[i])}" loading="lazy"></iframe>${grpBtn(i)}`;
     box.appendChild(pane);
   }
-  document.querySelectorAll("#layouts button").forEach((b) => (b.onclick = () => { S.layout = b.dataset.l; save(); render(); }));
+  document.querySelectorAll("#layouts button").forEach((b) => (b.onclick = () => { S.layout = b.dataset.l; S.name = null; save(); render(); }));
+  $("#links").innerHTML = "<span>Links:</span>" + LINKS.map(([k, label, tip]) => `<button type="button" class="tg-chip line" data-link="${k}" aria-pressed="${!!S.links[k]}" title="${tip}">${S.links[k] ? "✓ " : ""}${label}</button>`).join("");
+  document.body.classList.toggle("groups", !!S.links.group);
+  $("#savedname").textContent = S.name || "Layouts";
 }
+$("#links").onclick = (e) => { const b = e.target.closest("[data-link]"); if (!b) return; S.links[b.dataset.link] = !S.links[b.dataset.link]; S.name = null; save(); render(); };
+$("#panes").addEventListener("click", (e) => {  // a pane's group: none → A → B → C → none
+  const b = e.target.closest("[data-g]"); if (!b) return;
+  const p = S.panes[+b.dataset.g]; p.g = p.g == null ? 0 : p.g === 2 ? null : p.g + 1; save();
+  b.outerHTML = grpBtn(+b.dataset.g);
+});
+function reload() { $("#panes").innerHTML = ""; render(); }
+function apply(l) {  // open a saved layout: its arrangement, markets, timeframes, groups, links, text size and tools
+  S = { ...fresh(), layout: l.layout, links: { ...fresh().links, ...l.links }, text: l.text || "normal", tools: l.tools !== false, name: l.name,
+    panes: DEFAULT.map((d, i) => ({ ...d, g: null, ...(l.panes || [])[i] })) };
+  save(); reload();
+}
+// ---- saved layouts by name (kept on this machine by Sentinel home, so every device has them)
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const sub = (l) => { const ms = [...new Set((l.panes || []).slice(0, (LAYOUTS.find((x) => x[0] === l.layout) || [, 1, 1])[1] * (LAYOUTS.find((x) => x[0] === l.layout) || [, 1, 1])[2]).map((p) => (MARKETS.find((m) => m.id === p.m) || {}).title || p.m))];
+  return `${ms.join(" · ")}${l.text && l.text !== "normal" ? ` · text ${l.text === "xlarge" ? "extra large" : "large"}` : ""}${l.tools === false ? " · tools hidden" : ""}`; };
+let popErr = "", armed = null;
+function renderPop() {
+  const all = [...SAVED, ...(SAVED.some((x) => x.name === "Wall") ? [] : [WALL])];
+  $("#savedpop").innerHTML = all.map((l) => `<div class="it" aria-current="${l.name === S.name}"><button type="button" class="open" data-open="${esc(l.name)}"><b>${esc(l.name)}</b><small>${esc(sub(l))}</small></button>` +
+    (l.builtin ? "" : `<button type="button" class="tg-btn sm ${armed === l.name ? "danger armed" : "quiet"}" data-del="${esc(l.name)}" title="Delete this layout">${armed === l.name ? "Delete?" : "✕"}</button>`) + "</div>").join("") +
+    `<form id="saveform"><input id="savename" maxlength="40" placeholder="Name this layout" value="${esc(S.name && S.name !== "Wall" ? S.name : "")}" aria-label="Layout name"><button class="tg-btn sm pri">＋ Save</button></form>` +
+    (popErr ? `<div class="err" role="alert">${esc(popErr)}</div>` : "") + `<small class="mc-note" style="padding: 0 var(--sp-2)">Saves every chart's market, timeframe and group, and the links.</small>`;
+  $("#saveform").onsubmit = async (e) => {
+    e.preventDefault();
+    const n = shown()[1] * shown()[2], lay = { name: $("#savename").value.trim(), layout: shown()[0], panes: S.panes.slice(0, Math.max(n, 1)), links: S.links, text: S.text, tools: S.tools };
+    const r = await post({ op: "save", layout: lay });
+    if (r) { S.name = lay.name; save(); render(); }
+  };
+}
+async function post(body) {
+  try {
+    const res = await fetch(AppLinks.home("/api/layouts"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const j = await res.json();
+    if (!res.ok) { popErr = j.error || "not saved"; renderPop(); return null; }
+    SAVED = j.layouts || []; popErr = ""; armed = null; renderPop(); return j;
+  } catch { popErr = "Sentinel home did not answer: nothing saved"; renderPop(); return null; }
+}
+async function loadSaved() { try { SAVED = (await (await fetch(AppLinks.home("/api/layouts"))).json()).layouts || []; } catch { SAVED = []; } renderPop(); }
+$("#saved").onclick = () => { const p = $("#savedpop"); p.hidden = !p.hidden; $("#saved").setAttribute("aria-expanded", String(!p.hidden)); if (!p.hidden) loadSaved(); };
+$("#savedpop").addEventListener("click", (e) => {
+  const o = e.target.closest("[data-open]"), d = e.target.closest("[data-del]");
+  if (o) { const l = [...SAVED, WALL].find((x) => x.name === o.dataset.open); if (l) { $("#savedpop").hidden = true; apply(l); } }
+  if (d) { if (armed === d.dataset.del) post({ op: "delete", name: d.dataset.del }); else { armed = d.dataset.del; renderPop(); } }
+});
+document.addEventListener("pointerdown", (e) => { if (!e.target.closest(".mc-menu")) { $("#savedpop").hidden = true; $("#saved").setAttribute("aria-expanded", "false"); } });
 // a pane says which market and timeframe it shows (the chart page in pane mode posts it): remembered per pane
+// and, with the links on, its pointer, scroll and timeframe are passed on to the other panes (mockup 95)
 window.addEventListener("message", (e) => {
   const d = e.data && e.data.tgPane; if (!d) return;
-  const pane = [...document.querySelectorAll("#panes iframe")].findIndex((f) => f.contentWindow === e.source);
+  const fs = frames(), pane = fs.findIndex((f) => f.contentWindow === e.source);
   if (pane < 0) return;
-  const m = MARKETS.find((s) => d.path && d.path.startsWith(s.path));
-  if (m) S.panes[pane].m = m.id;
-  if (d.tf) S.panes[pane].tf = d.tf;
+  const others = fs.map((_, i) => i).filter((i) => i !== pane);
+  if ("cross" in d) { if (S.links.cross) others.forEach((i) => tell(i, { cross: d.cross })); return; }
+  if (d.range) { if (S.links.time) others.forEach((i) => tell(i, { range: d.range })); return; }
+  const me = S.panes[pane], m = MARKETS.find((s) => d.path && d.path.startsWith(s.path));
+  if (m && m.id !== me.m) {
+    me.m = m.id;
+    if (S.links.group && me.g != null) others.forEach((i) => {  // the panes of its colour follow
+      const p = S.panes[i]; if (p.g !== me.g || p.m === me.m) return;
+      p.m = me.m; fs[i].src = src(p);
+    });
+  }
+  if (d.tf && d.tf !== me.tf) {
+    me.tf = d.tf;
+    if (S.links.tf) others.forEach((i) => { S.panes[i].tf = d.tf; tell(i, { tf: d.tf }); });
+  }
   save();
 });
 // the pane in use is outlined (doc 90 R9)
 window.addEventListener("blur", () => setTimeout(() => {
   document.querySelectorAll(".tg-pane").forEach((p) => p.classList.toggle("active", p.querySelector("iframe") === document.activeElement));
 }, 0));
-$("#reset").onclick = () => { S = { layout: S.layout, panes: DEFAULT.map((p) => ({ ...p })) }; save(); $("#panes").innerHTML = ""; render(); };
+$("#reset").onclick = () => { S = { ...fresh(), layout: S.layout }; save(); reload(); };
 new ResizeObserver(() => render()).observe($("#panes"));
 render();
 </script>

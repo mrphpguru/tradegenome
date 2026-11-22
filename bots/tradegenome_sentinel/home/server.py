@@ -20,13 +20,14 @@ from urllib.request import urlopen
 from bots.tradegenome_sentinel import appmap
 from bots.tradegenome_sentinel.alerts import store as alerts_store
 from bots.tradegenome_sentinel.decisions import core as decisions
-from bots.tradegenome_sentinel.home import catalog, mdview
+from bots.tradegenome_sentinel.home import catalog, layouts, mdview
 
 STATIC = Path(__file__).parent / "static"
 STORAGE = catalog.REPO / "storage" / "bot-sentinel"
 PORT = appmap.port_of("sentinel")  # config/app_map.json
 LIBRARY_PORT = appmap.port_of("library")  # config/app_map.json
 NAMES = {"xau": "Gold", "natgas": "Natural gas", "xag": "Silver", "cl": "Crude oil", "btc": "Bitcoin", "eth": "Ether"}
+LAYOUTS_FILE = STORAGE / "home" / "multi_layouts.json"  # in git with the other bot data: home and office see the same
 DESIGN_CHECK = Path(__file__).resolve().parents[3] / "storage" / "design-check" / "latest"
 TYPES = {".html": "text/html; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
          ".svg": "image/svg+xml", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -504,6 +505,10 @@ def coach_rules_save(body: dict) -> tuple[int, dict]:
         return 400, {"error": str(e)}
 
 
+def layout_markets() -> set[str]:
+    return {s["id"] for s in appmap.services() if s.get("market")}
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -540,7 +545,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path
         try:
-            if path not in ("/api/coach/rules", "/api/alerts/act", "/api/push/subscribe", "/api/push/unsubscribe", "/api/push/test"):
+            if path not in ("/api/coach/rules", "/api/alerts/act", "/api/push/subscribe", "/api/push/unsubscribe", "/api/push/test",
+                            "/api/layouts"):
                 return self.missing()
             n = int(self.headers.get("Content-Length") or 0)
             if not 0 < n <= 65536:
@@ -550,7 +556,8 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 return self.reply(400, b'{"error": "not JSON"}', TYPES[".json"])
             body = body if isinstance(body, dict) else {}
-            code, out = (alerts_act(body) if path == "/api/alerts/act" else push_act(path, body) if path.startswith("/api/push/")
+            code, out = (layouts.act(LAYOUTS_FILE, body, layout_markets()) if path == "/api/layouts" else
+                         alerts_act(body) if path == "/api/alerts/act" else push_act(path, body) if path.startswith("/api/push/")
                          else coach_rules_save(body))
             return self.reply(code, json.dumps(out).encode("utf-8"), TYPES[".json"])
         except (BrokenPipeError, ConnectionError):
@@ -589,6 +596,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, json.dumps(STATE.payload(), default=str).encode("utf-8"), TYPES[".json"])
             if path == "/decisions":
                 return self.reply(200, with_app(with_dates((STATIC / "decisions.html").read_bytes())), TYPES[".html"])
+            if path == "/api/layouts":  # the multi-chart page's saved layouts (mockup 95)
+                return self.reply(200, json.dumps({"layouts": layouts.load(LAYOUTS_FILE)}).encode("utf-8"), TYPES[".json"])
             if path == "/multi":  # several charts on one screen (doc 90, DS4)
                 return self.reply(200, with_app((STATIC / "multi.html").read_bytes()), TYPES[".html"])
             if path == "/design":  # the design system's gallery (docs/DESIGN_SYSTEM.md S4)
