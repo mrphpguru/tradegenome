@@ -4736,7 +4736,7 @@ function tabs() {
     `<form id="tfadd" title="Any timeframe: minutes (e.g. 45M) or hours (e.g. 2H)"><input id="tfnew" placeholder="+ TF" maxlength="5" autocomplete="off"></form>`;
   // a pane of the multi-chart page tells it which market and timeframe it shows (remembered per pane)
   if (window.parent !== window && document.documentElement.classList.contains("pane")) {
-    try { window.parent.postMessage({ tgPane: { path: location.pathname, tf: S.tf } }, location.origin); } catch { /* not the app */ }
+    try { window.parent.postMessage({ tgPane: { path: location.pathname, tf: S.tf } }, "*"); } catch { /* not the app */ }  // on its own port the page is another origin
   }
   // the row swipes sideways on narrow screens: the chosen timeframe is always in view
   const on = $("tabs").querySelector("button.on"), row = $("tabs");

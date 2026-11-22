@@ -33,7 +33,7 @@
   .mc-pop form { display: flex; gap: var(--sp-2); padding: var(--sp-2); border-top: 1px solid var(--rule); margin-top: var(--sp-1); }
   .mc-pop input { flex: 1; min-width: 0; background: var(--bg); color: var(--ink); border: 1px solid var(--rule-2); border-radius: var(--r-sm, 6px); padding: 0 var(--sp-2); font: inherit; }
   .mc-pop .err { color: var(--stop); font-size: var(--fs-sm); padding: 0 var(--sp-2); }
-  .grpbtn { position: absolute; top: 4px; right: 4px; z-index: 3; border: 1px solid var(--rule-2); background: var(--s1); color: var(--ink-2); border-radius: var(--r-full); font: 600 var(--fs-sm) var(--ui); padding: 0 .55rem; min-height: 1.5rem; cursor: pointer; display: inline-flex; align-items: center; gap: .3rem; }
+  .grpbtn { position: absolute; bottom: 6px; right: 6px; z-index: 3; border: 1px solid var(--rule-2); background: var(--s1); color: var(--ink-2); border-radius: var(--r-full); font: 600 var(--fs-sm) var(--ui); padding: 0 .55rem; min-height: 1.5rem; cursor: pointer; display: inline-flex; align-items: center; gap: .3rem; }
   .grpbtn i { width: .6rem; height: .6rem; border-radius: 50%; display: inline-block; border: 1px solid currentColor; }
   .grpbtn.g0 i { background: var(--accent); border-color: var(--accent); } .grpbtn.g1 i { background: var(--hold); border-color: var(--hold); } .grpbtn.g2 i { background: var(--go); border-color: var(--go); }
   body:not(.groups) .grpbtn { display: none; }
@@ -88,7 +88,7 @@ const src = (p) => { const s = MARKETS.find((x) => x.id === p.m) || MARKETS[0];
   return AppLinks.at(s.port, `/?pane=1&mode=live&tf=${encodeURIComponent(p.tf)}${S.text !== "normal" ? `&text=${S.text}` : ""}${S.tools ? "" : "&tools=0"}`); };
 const frames = () => [...document.querySelectorAll("#panes iframe")];
 const tell = (i, msg) => { const f = frames()[i]; if (f && f.contentWindow) f.contentWindow.postMessage({ tgLink: msg }, "*"); };
-const grpBtn = (i) => { const g = S.panes[i].g; return `<button type="button" class="grpbtn${g == null ? "" : " g" + g}" data-g="${i}" title="Market group: charts of one colour change market together (tap to change)"><i></i>${g == null ? "No group" : "Group " + GROUPS[g]}</button>`; };
+const grpBtn = (i) => { const g = S.panes[i].g; return `<button type="button" class="grpbtn${g == null ? "" : " g" + g}" data-g="${i}" title="${g == null ? "No market group" : "Market group " + GROUPS[g]}: charts of one colour change market together (tap to change)" aria-label="${g == null ? "No market group" : "Market group " + GROUPS[g]}"><i></i>${g == null ? "—" : GROUPS[g]}</button>`; };
 function render() {
   const l = shown(), [key, c, r] = l, n = c * r, box = $("#panes");
   $("#layouts").innerHTML = LAYOUTS.map((x) => `<button type="button" data-l="${x[0]}" aria-pressed="${x[0] === key}" title="${x[3]}${fits(x) ? "" : " · needs a bigger screen"}"${fits(x) ? "" : " disabled"}>${icon(x)}</button>`).join("");
