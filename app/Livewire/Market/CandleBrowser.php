@@ -135,7 +135,7 @@ class CandleBrowser extends Component
                 'instruments' => $held->pluck('symbol')->filter()->unique()->sort()->values()->all(),
                 'segments' => $held->pluck('code')->filter()->unique()->sort()->values()->all(),
                 'granularities' => DB::table('instrument_bars')->distinct()->orderBy('granularity')->pluck('granularity')->all(),
-                'sources' => DB::table('instrument_bars')->distinct()->orderBy('provider')->pluck('provider')->all(),
+                'sources' => DB::table('provider_capabilities')->distinct()->orderBy('provider')->pluck('provider')->all(),  // small table; a DISTINCT over the bars is a full scan
             ];
         });
     }
