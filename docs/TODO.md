@@ -104,6 +104,7 @@ done; these are still open, in the agreed order:
    "Small gap: 0.97, the rule needs more than 1.00" and a "Next: …" line in every step's text (cards are done, the
    text bodies are not).
    - 22 Nov DONE: the alert wording — "Small gap: 0.97, the rule needs more than 1.00" (EMA5 small gap + near-miss texts) and a "Next: …" line in every step of every strategy (EMA5 + near misses, EMA buy, trend200, FVG after CHoCH); a closed step says what it now watches for. 217 alert / strategy tests pass; sentinel@alerts restarted.
+   - 22 Nov MOCKUPS for owner approval (DS-1): docs/AiBot/TradeGenomeSentinel/mockups/93_two_wallets_chart_mockup.html (item 2), 94_account_extras_mockup.html (item 5), 95_multichart_links_mockup.html (design item 7, doc 90 L3); checked at 1366 and 360 px, no sideways scroll. Build after the owner approves. T40: Playwright 1.65.1 installed globally (owner) — npm -g into /usr/local/lib/node_modules, Chromium in /opt/pw-browsers, /etc/environment sets PLAYWRIGHT_BROWSERS_PATH and NODE_PATH (system + the user's ~/.npm-global), so require('playwright') and the playwright CLI work from any folder; tested.
 2. Two wallets on the chart: the viewer still draws one position per market.
 3. After the 25 Nov shadow report: coach C4 (Telegram READY carries size, verdict, Took / Left), then C2 (Take / Skip
    sheet, skip reasons, SL-within-2-min guard, after-trade review), then C3 (personal cohorts in SELF, weekly coach).
