@@ -1,6 +1,7 @@
 {
   "about": "Markets whose CoinDCX feed the feed worker owns (live/feed_worker.py, docs/api-work/14 P2). A market listed here is not polled by its viewer: the viewer follows the bus. One writer per recording. Empty = every viewer polls for itself (as before 22 Nov 2026).",
   "worker": [
-    "btc"
+    "btc",
+    "eth"
   ]
 }
