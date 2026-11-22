@@ -120,7 +120,10 @@ final class CoinDcxBarIngest
             $after = (string) Cache::get($key, '0');
             $result = BarWriteResult::zero();
             while (true) {
-                $entries = $redis->xRange(self::STREAM_PREFIX.$pair, $after === '0' ? '-' : '('.$after, '+', 1000) ?: [];
+                // XREAD returns entries strictly after the id on every Redis version (XRANGE's "(id" needs 6.2; the T40
+                // runs 6.0, where it failed quietly and the ingest stood still).
+                $stream = self::STREAM_PREFIX.$pair;
+                $entries = ($redis->xRead([$stream => $after === '0' ? '0-0' : $after], 1000) ?: [])[$stream] ?? [];
                 if ($entries === []) {
                     break;
                 }

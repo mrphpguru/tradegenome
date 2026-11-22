@@ -79,4 +79,32 @@ class CoinDcxBarIngestTest extends TestCase
         $pairs = array_keys(app(CoinDcxBarIngest::class)->instruments());
         $this->assertSame(['B-XAU_USDT', 'B-XAG_USDT', 'B-CL_USDT', 'B-NATGAS_USDT', 'B-BTC_USDT', 'B-ETH_USDT'], $pairs);
     }
+
+    public function test_the_bus_is_read_from_where_the_last_run_stopped(): void
+    {
+        if (! class_exists(\Redis::class)) {
+            $this->markTestSkipped('phpredis not installed');
+        }
+        $poll = fn (int $minute, int $revision = 0) => ['m' => json_encode(['final' => [array_merge($this->recording($minute, '4000.5'), ['revision' => $revision])]])];
+        $redis = new class extends \Redis {
+            public array $entries = [];
+
+            public function xRead(array $streams, int $count = -1, int $block = -1): array|false|\Redis  // exclusive of the id, like XREAD
+            {
+                [$key, $after] = [array_key_first($streams), reset($streams)];
+                $out = array_filter($this->entries, fn ($id) => strnatcmp($id, $after) > 0, ARRAY_FILTER_USE_KEY);
+
+                return $out === [] ? [] : [$key => $out];
+            }
+        };
+        $redis->entries = ['1-0' => $poll(1), '2-0' => $poll(2), '3-0' => $poll(2, 1)];  // minute 2 then a revision of it
+        $ingest = app(CoinDcxBarIngest::class);
+
+        $first = $ingest->fromBus($redis)['B-XAU_USDT'];
+        $redis->entries['4-0'] = $poll(3);
+        $second = $ingest->fromBus($redis)['B-XAU_USDT'];
+
+        $this->assertSame([2, 1], [$first->counts->inserted, $second->counts->inserted]);  // the revision is never offered
+        $this->assertSame(3, DB::table('instrument_bars')->where('instrument_id', $this->gold()->id)->count());
+    }
 }
