@@ -178,10 +178,16 @@ class State:
         self.saved = saved
 
     def _start_live(self, feed: LiveFeed) -> None:
-        """Fill the recording's holes, build, then poll CoinDCX and rebuild on each new completed minute."""
-        feed.refill_holes()
+        """Fill the recording's holes, build, then poll CoinDCX and rebuild on each new completed minute. A market the
+        feed worker serves (live/feed_worker_markets.json, api-work 14 P2) is not polled here: the worker fills the holes
+        and writes the recording; this viewer applies its polls from the bus."""
+        from bots.tradegenome_sentinel.live import bus
+        follow = self.profile.key in bus.worker_markets()
+        if not follow:
+            feed.refill_holes()
         self.live.request_rebuild()
-        threading.Thread(target=feed.run, args=(self.live.request_rebuild, self.stop), daemon=True).start()
+        threading.Thread(target=feed.follow if follow else feed.run, args=(self.live.request_rebuild, self.stop),
+                         daemon=True).start()
         self.live.watch = build_watch.start(self.live, self.profile.key, self.stop)  # every market (bw-0.1)
 
     def _build_mtf(self) -> None:

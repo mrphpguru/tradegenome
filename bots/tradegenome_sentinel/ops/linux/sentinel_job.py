@@ -27,6 +27,7 @@ MODULES = {
     "account": ["account", "sync", "--loop"],
     "news": ["news", "run"],
     "trail": ["trail", "run"],
+    "feed-coindcx": ["live.feed_worker"],  # api-work 14 P2: the venue feed, out of the viewers
 }
 LIVE_JOBS = {"alerts", "decisions", "account", "trail"}
 

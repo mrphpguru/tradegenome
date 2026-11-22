@@ -185,6 +185,9 @@ class LiveFeed:
     recorded: set = field(default_factory=set, repr=False)  # every minute in the recording, older than start_ms too
     refilled: int = 0
     always_open: bool = False  # crypto (instrument/profile.py always_open): trades 24/7, no session window
+    # what the last poll / refill stored, as (candle, fetched_ms): the feed worker publishes it (live/bus.py)
+    last_added: list = field(default_factory=list, repr=False)
+    last_revised: list = field(default_factory=list, repr=False)
 
     def __post_init__(self) -> None:
         if self.cache is not None:
@@ -303,6 +306,8 @@ class LiveFeed:
         return len(added)
 
     def _store(self, added: list[Candle], revised: list[Candle], fetched_ms: int) -> None:
+        self.last_added = [(c, self.available_ms.get(c.open_ms, fetched_ms)) for c in added]
+        self.last_revised = [(c, fetched_ms) for c in revised]
         if added:
             self.version += 1
         if self.cache is not None and (added or revised):
@@ -334,6 +339,60 @@ class LiveFeed:
                 "feed_fresh": fresh_poll and fresh_candle, "revisions": self.revisions, "rejected": self.rejected,
                 "poll_seconds": POLL_SECONDS, "completed_minutes": len(self.candles), "refilled_minutes": self.refilled,
                 "damaged_lines": self.cache.damaged if self.cache is not None else 0}
+
+    def apply(self, msg: dict) -> int:
+        """One poll of the feed worker (live/bus.py), applied exactly as poll() applies its own response: new completed
+        minutes stored with the fetch time they became known, a different later copy counted as a revision and never
+        applied, the provisional minutes replaced, the poll's health copied. The worker wrote the recording; this
+        never writes it. Returns the number of new completed minutes."""
+        from bots.tradegenome_sentinel.live import bus
+        added = 0
+        with self.lock:
+            for rec in msg["final"]:
+                c = bus.candle(rec, self.pair, RESOLUTION)
+                if c.open_ms < self.start_ms:
+                    continue
+                have = self.candles.get(c.open_ms)
+                if have is None:
+                    self.candles[c.open_ms] = c
+                    self.available_ms[c.open_ms] = bus.ms_of(rec["received_at"])
+                    added += 1
+                elif have.content_sha256 != c.content_sha256 and c.content_sha256 not in self.revision_shas:
+                    self.revision_shas.add(c.content_sha256)
+                    self.revisions += 1
+            newest = self.newest_ms()
+            provisional = sorted((bus.candle(r, self.pair, RESOLUTION) for r in msg["provisional"]), key=lambda c: c.open_ms)
+            self.pending = [c for c in provisional if newest is None or c.open_ms > newest]
+            self.forming = self.pending[-1] if self.pending else None
+        st = msg["status"]
+        when = lambda v: None if v is None else datetime.fromisoformat(v)  # noqa: E731
+        self.last_attempt, self.last_success = when(st["last_attempt"]), when(st["last_success"])
+        self.last_error, self.failures, self.rejected, self.refilled = st["last_error"], st["failures"], st["rejected"], st["refilled"]
+        if added:
+            self.version += 1
+        return added
+
+    def follow(self, on_new: Callable[[], None], stop: threading.Event, bus_=None) -> None:
+        """Subscribe instead of polling (the market is in live/feed_worker_markets.json): read the worker's polls from
+        the start of the stream (applying one twice changes nothing), then each new one as it comes."""
+        from bots.tradegenome_sentinel.live import bus
+        b, after = bus_, "0"
+        while not stop.is_set():
+            try:
+                b = b or bus.RedisBus()
+                entries = b.read(self.pair, after, 1000)
+            except Exception as e:  # the bus is down: the status ages to DISCONNECTED on its own
+                self.last_error = f"bus: {type(e).__name__}: {e}"[:300]
+                b = None if bus_ is None else bus_
+                stop.wait(5)
+                continue
+            new = 0
+            for after, msg in entries:
+                new += self.apply(msg)
+            if new:
+                on_new()
+            if not entries and bus_ is not None:
+                stop.wait(0.05)
 
     def run(self, on_new: Callable[[], None], stop: threading.Event) -> None:
         while not stop.is_set():

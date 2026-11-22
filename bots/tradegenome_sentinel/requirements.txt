@@ -9,3 +9,5 @@ PyMySQL==1.1.1
 # the gold viewer crashed once on start-up without it).
 cryptography>=46
 websocket-client>=1.8,<2  # live price on the page (live/ticks.py); without it the page stays on the 10 s feed
+# redis: the live bus (api-work 14 D1, agreed 21 Nov 2026): the CoinDCX feed worker publishes, viewers subscribe (P2).
+redis==8.1.0

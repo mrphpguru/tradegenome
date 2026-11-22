@@ -13,7 +13,7 @@ REPO=$(cd "$HERE/../../../.." && pwd)
 # the one app's paths (config/app_map.json, owner 19 Nov 2026): https://<tailnet>/ journal, /s/ Sentinel, /s/<market>/
 app_paths() { (cd "$REPO" && bots/.venv/bin/python -m bots.tradegenome_sentinel.appmap "$1") | while read -r cmd; do $cmd >/dev/null 2>&1 || true; done; }
 # SBR and its forward trackers were removed (owner, 18 Nov 2026; doc 74)
-RECORD=(viewer-xau viewer-natgas viewer-xag viewer-cl viewer-btc viewer-eth home library news)
+RECORD=(feed-coindcx viewer-xau viewer-natgas viewer-xag viewer-cl viewer-btc viewer-eth home library news)
 LIVE=(alerts decisions account trail)
 read -r -a PORTS <<< "$(cd "$(dirname "$0")/../../../.." && bots/.venv/bin/python -m bots.tradegenome_sentinel.appmap ports)"  # config/app_map.json
 
