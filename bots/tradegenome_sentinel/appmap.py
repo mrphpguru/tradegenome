@@ -105,7 +105,7 @@ def from_local(url: str | None, base: str | None = None) -> str | None:
 
 
 def js() -> str:
-    m = {"services": [{"id": s["id"], "port": s["port"], "path": s["path"], "open": s["open"], "market": s.get("market", False)} for s in services()],
+    m = {"services": [{"id": s["id"], "port": s["port"], "path": s["path"], "open": s["open"], "market": s.get("market", False), "title": s["title"]} for s in services()],
          "start": load()["app"]["start"], "local_host": load()["local_host"], "bar": load().get("bar") or []}
     return f"const APP_MAP = {json.dumps(m)};\n" + JS.read_text(encoding="utf-8")
 
