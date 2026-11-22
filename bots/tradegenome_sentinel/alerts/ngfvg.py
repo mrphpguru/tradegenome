@@ -343,11 +343,11 @@ class Engine:
 
     def report_pull_text(self, label: str, x: dict) -> str:
         w = self.report_window(x["open_ms"])
-        return f"{self._head(label, x)}: PULL your limit at {self.p(x['entry'])} now\n{self.report} REPORT at {ist(w[0])} IST. Any trade already open stays as it is.\nPlace it back at {ist(w[1])} IST if the setup is still alive."
+        return f"{self._head(label, x)}: PULL your limit at {self.p(x['entry'])} now\n{self.report} REPORT at {ist(w[0])} IST. Any trade already open stays as it is.\nNext: place it back at {ist(w[1])} IST if the setup is still alive."
 
     def report_back_text(self, label: str, x: dict) -> str:
         w = self.report_window(x["open_ms"])
-        return f"{self._head(label, x)}: PLACE the limit back\n{self._levels(x)}\n{self._cancel_at(x)}\nThe {self.report.lower()} report window ended at {ist(w[1])} IST."
+        return f"{self._head(label, x)}: PLACE the limit back\n{self._levels(x)}\n{self._cancel_at(x)}\nThe {self.report.lower()} report window ended at {ist(w[1])} IST.\nNext: the limit fills, or it is cancelled when the window ends"
 
     def session_line(self, x: dict, at_ms: int) -> str:
         """Owner 13-11-2026: every session is alerted; the message says which one and how rule A did there in the backtest."""
@@ -367,33 +367,33 @@ class Engine:
     def setup_text(self, label: str, x: dict, now_ms: int) -> str:
         why = f"{NAME}: 15M CHoCH at {ist(x['at'])} IST broke {self.p(x['broke'])}. 3M FVG {self.p(x['low'])} to {self.p(x['high'])} ({x['gap']} ticks). {self._rule_b(x)} Sentinel places no orders."
         if now_ms < x["open_ms"]:
-            return f"{self._head(label, x)}: WAIT, place it at 18:00 IST only if price has not reached it before then\n{self._levels(x)}{self._report(x, now_ms)}\n{why}"
+            return f"{self._head(label, x)}: WAIT, place it at 18:00 IST only if price has not reached it before then\n{self._levels(x)}{self._report(x, now_ms)}\n{why}\nNext: at 18:00 IST this card says PLACE NOW, or NO TRADE if price got there first"
         extra = self.session_line(x, now_ms) + (f"\n{x['open_note']}" if x.get("open_note") else "") if x.get("all_day") else ""
-        return f"{self._head(label, x)}: PLACE NOW\n{self._levels(x)}\n{self._cancel_at(x)}{self._report(x, now_ms)}{extra}\n{why}"
+        return f"{self._head(label, x)}: PLACE NOW\n{self._levels(x)}\n{self._cancel_at(x)}{self._report(x, now_ms)}{extra}\n{why}\nNext: the limit fills (IN THE TRADE), or this card says CANCEL"
 
     def place_text(self, label: str, x: dict) -> str:
-        return f"{self._head(label, x)}: PLACE NOW\n{self._levels(x)}\nCancel at 23:00 IST if not filled.{self._report(x, x['open_ms'])}\n18:00 IST, price has not reached the limit."
+        return f"{self._head(label, x)}: PLACE NOW\n{self._levels(x)}\nCancel at 23:00 IST if not filled.{self._report(x, x['open_ms'])}\n18:00 IST, price has not reached the limit.\nNext: the limit fills (IN THE TRADE), or this card says CANCEL"
 
     def filled_text(self, label: str, x: dict) -> str:
         return (f"{self._head(label, x)}: IN THE TRADE\nEntry {self.p(x['entry'])}\nSL {self.p(x['stop'])}\nTarget {self.p(x['target'])}\nEntry filled at {ist(x['fill_ms'])} IST, trade open."
-                + (self.session_line(x, x["fill_ms"]) if x.get("all_day") else ""))
+                + (self.session_line(x, x["fill_ms"]) if x.get("all_day") else "") + "\nNext: the target or the SL closes it (10 days at most)")
 
     def result_text(self, label: str, x: dict, sc: dict) -> str:
         word = {"target": "Target hit", "stop": "SL hit", "time": "Closed after 10 days"}[x["exit_kind"]]
         sess = f"\n🕘 Filled in the {x['session']} session." if x.get("all_day") and x.get("session") else ""
         which = "All-session score" if x.get("all_day") else "Live score"
-        return f"{self._head(label, x)}: {word} at {ist(x['exit_ms'])} IST, {self.p(x['px'])}\n{x['r']:+.2f}R, {x['usdt']:+.2f} USDT at {self.qty} qty, after fees and slippage.{sess}\n{which}: {sc['trades']} closed, {sc['won']} won, {sc['net_r']:+.2f}R."
+        return f"{self._head(label, x)}: {word} at {ist(x['exit_ms'])} IST, {self.p(x['px'])}\n{x['r']:+.2f}R, {x['usdt']:+.2f} USDT at {self.qty} qty, after fees and slippage.{sess}\n{which}: {sc['trades']} closed, {sc['won']} won, {sc['net_r']:+.2f}R.\nNext: watching for the next CHoCH and FVG"
 
     def cancelled_text(self, label: str, x: dict) -> str:
-        return f"{self._head(label, x)}: CANCEL the limit at {self.p(x['entry'])}\nNot filled at {ist(x['cancel_ms'])} IST."
+        return f"{self._head(label, x)}: CANCEL the limit at {self.p(x['entry'])}\nNot filled at {ist(x['cancel_ms'])} IST.\nNext: watching for the next CHoCH and FVG"
 
     def dead_text(self, label: str, x: dict) -> str:
         if x.get("small_stop"):
-            return f"{self._head(label, x)}: NO TRADE\nThe stop would be {x['ticks']} ticks, under {MIN_STOP}."
-        return f"{self._head(label, x)}: NO TRADE\nPrice reached {self.p(x['entry'])} at {ist(x['touch_ms'])} IST, outside 18:00 to 23:00."
+            return f"{self._head(label, x)}: NO TRADE\nThe stop would be {x['ticks']} ticks, under {MIN_STOP}.\nNext: watching for the next CHoCH and FVG"
+        return f"{self._head(label, x)}: NO TRADE\nPrice reached {self.p(x['entry'])} at {ist(x['touch_ms'])} IST, outside 18:00 to 23:00.\nNext: watching for the next CHoCH and FVG"
 
     def skipped_text(self, label: str, x: dict) -> str:
-        return f"{self._head(label, x)}: SKIPPED, cancel the limit at {self.p(x['entry'])}\nAn earlier trade was still open at {ist(x['touch_ms'])} IST."
+        return f"{self._head(label, x)}: SKIPPED, cancel the limit at {self.p(x['entry'])}\nAn earlier trade was still open at {ist(x['touch_ms'])} IST.\nNext: watching for the next CHoCH and FVG"
 
     # ---- the trade's story (89_TRADE_STORY.md) --------------------------------------------------------------------
     def story_of(self, minutes: dict, sid: str, all_from: int | None = None) -> dict | None:

@@ -274,7 +274,7 @@ def test_near_miss_messages_a_small_gap_and_the_setup_and_records_the_result_out
     assert not sent
     rows.append(NEAR_GAP)
     loop.pass_ema5(m, st, s, near_end(len(rows)), root, minutes_of(rows))
-    assert len(sent) == 1 and "EMA5 small gap" in sent[0] and "low 0.70 above EMA 100.40" in sent[0] and "Under the 1.00 filter" in sent[0] and "NOT A SETUP" in sent[0]
+    assert len(sent) == 1 and "EMA5 small gap" in sent[0] and "low 0.70 above EMA 100.40" in sent[0] and "Small gap: 0.70, the rule needs more than 1.00" in sent[0] and "\nNext: " in sent[0] and "NOT A SETUP" in sent[0]
     assert st["ema5"]["status"]["state"] == "watching"  # the rule did not arm
     loop.pass_ema5(m, st, s, near_end(len(rows)) + timedelta(seconds=10), root, minutes_of(rows))
     assert len(sent) == 1  # never twice
@@ -284,12 +284,12 @@ def test_near_miss_messages_a_small_gap_and_the_setup_and_records_the_result_out
     assert len(sent) == 2 and sent[1].startswith("↪ Step 2 of 3") and "near miss forming" in sent[1] and alert_capture.capture.posts[1]["silent"]
     assert alert_capture.capture.posts[1]["reply_to"] == 1000  # under the card the small gap created
     card = alert_capture.capture.edits[-1]["text"]
-    assert "✓" in card and "Step 1 of 3 · small gap" in card and "● " in card and "SELL return candle" in card and "gap was 0.70" in card and "closes ≤ 98.35" in card
+    assert "✓" in card and "Step 1 of 3 · small gap" in card and "● " in card and "SELL return candle" in card and "Small gap: 0.70 at 16:06, the rule needs more than 1.00" in card and "closes ≤ 98.35" in card
     assert not st["ema5"]["near"]  # no trade until it would be ready
     rows.append(NEAR_CONF)
     loop.pass_ema5(m, st, s, near_end(len(rows)), root, minutes_of(rows))
     near = [x for x in sent if "would be ready" in x and "forming" not in x]
-    assert len(near) == 1 and "SELL would be ready" in near[0] and "gap was 0.70" in near[0] and "SL ≈ 102.50" in near[0] and "Result recorded only" in near[0]
+    assert len(near) == 1 and "SELL would be ready" in near[0] and "small gap: 0.70" in near[0] and "SL ≈ 102.50" in near[0] and "Next: followed to its SL or target, recorded only" in near[0]
     assert not alert_capture.capture.posts[-1]["silent"]  # step 3 rings
     assert not st["ema5"]["trades"] and not [x for x in sent if "setup ready" in x or "EMA5 forming" in x]  # nothing in the live test
     assert st["ema5"]["near"][0]["status"] == "waiting"
@@ -399,7 +399,7 @@ def test_a_near_miss_names_the_gaps_the_filter_refused_and_carries_its_story(tmp
     loop.pass_ema5(m, st, s, near_end(len(rows)), root, minutes_of(rows))
     forming = [x for x in sent if "near miss forming" in x]
     assert len(forming) == 1, sent
-    assert "(2); under the 1.00 filter:" in forming[0] and "16:09 0.59" in forming[0], forming[0]
+    assert "(2); the rule needs more than 1.00:" in forming[0] and "16:09 0.59" in forming[0], forming[0]
     fired = [r for r in store.view(m, root)["fired"] if r.get("event") == "near_forming"]
     story = fired[0]["story"]
     assert [g["under"] for g in story["gaps"]] == [False, True] and story["cancel"] == "102.70" and story["need"]

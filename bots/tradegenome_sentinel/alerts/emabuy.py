@@ -233,7 +233,7 @@ hm = ema5.hm
 
 def heads_text(label: str, p: dict) -> str:
     return (f"{side_head(label, True)}: {NAME} forming, not ready yet\nReturn candle {hm(p['ret_ms'])} closed {p['ret_close']:.2f} "
-            f"({round(p['share'] * 100)} % above EMA34 {p['ret_ema']:.2f})\nReady if the {hm(p['ret_ms'] + STEP)} "
+            f"({round(p['share'] * 100)} % above EMA34 {p['ret_ema']:.2f})\nNext: ready if the {hm(p['ret_ms'] + STEP)} "
             f"candle closes ≥ {p['need']:.2f}")
 
 
@@ -252,28 +252,31 @@ def ready_text(label: str, r: dict, s: dict, overlap: bool) -> str:
             exits += f"\nOver {cap} × ATR: skipped unless the entry opens {risk - cap * r['atr']:.1f} pts higher"
     return (f"{side_head(label, True)}: {NAME} setup ready\nEntry ≈ {p:.2f} at the {hm(r['entry_ms'])} candle open\n{exits}\n"
             f"Confirm {hm(r['conf_ms'])} closed {p:.2f} ({r['margin']:.2f} above the return candle)"
-            + ("\nAn EMA buy trade is still open (not counted in the live score)" if overlap else ""))
+            + ("\nAn EMA buy trade is still open (not counted in the live score)" if overlap else "")
+            + f"\nNext: entry at the {hm(r['entry_ms'])} open" + (", then at 1R the SL moves to the entry and trails" if s["trail"] else ", then the SL or the 1R target"))
 
 
 def void_text(label: str, tr: dict) -> str:
     return (f"{side_head(label, True)}: {NAME} void, no trade\nEntry {hm(tr['entry_ms'])} opened {Decimal(tr['entry']):.2f}\n"
-            f"Setup SL {tr['stop_level']} is not below it")
+            f"Setup SL {tr['stop_level']} is not below it\nNext: watching for the next setup")
 
 
 def skip_text(label: str, tr: dict) -> str:
     return (f"{side_head(label, True)}: {NAME} skipped, no trade\nEntry {hm(tr['entry_ms'])} opened {Decimal(tr['entry']):.2f}\nSL "
-            f"{Decimal(tr['stop']):.2f} is {tr['risk']} pts = {tr['ratio']} × ATR {Decimal(tr['atr']):.1f} (over {tr['atr_skip']})")
+            f"{Decimal(tr['stop']):.2f} is {tr['risk']} pts = {tr['ratio']} × ATR {Decimal(tr['atr']):.1f} (over {tr['atr_skip']})\n"
+            f"Next: watching for the next setup")
 
 
 def armed_text(label: str, tr: dict) -> str:
     return (f"{side_head(label, True)}: {NAME} reached 1R at {hm(tr['armed_ms'])}\nEntry {hm(tr['entry_ms'])} @ {Decimal(tr['entry']):.2f}\n1R {Decimal(tr['target']):.2f}\n"
-            f"SL moved to the entry, now trailing under the last 3 candles' low")
+            f"SL moved to the entry, now trailing under the last 3 candles' low\nNext: the trailing SL closes the trade (no loss now)")
 
 
 def result_text(label: str, tr: dict, sc: dict) -> str:
     what = {"stop": "SL", "entry": "SL at entry", "trail": "Trailing SL", "target": "1R target"}.get(tr.get("exit_kind"), "exit")
     return (f"{side_head(label, True)}: {NAME} {what} reached at {hm(tr['exit_ms'])}\nEntry {hm(tr['entry_ms'])} @ {Decimal(tr['entry']):.2f}\nExit {Decimal(tr['exit']):.2f}\n"
-            f"{tr['net_pts']} pts after fees (${tr['net_usd']})\nLive score {sc['wins']}/{sc['trades']} wins, {sc['net_pts']} pts")
+            f"{tr['net_pts']} pts after fees (${tr['net_usd']})\nLive score {sc['wins']}/{sc['trades']} wins, {sc['net_pts']} pts\n"
+            f"Next: watching for the next setup")
 
 
 # ---- the trade's story (89_TRADE_STORY.md) -------------------------------------------------------------------------

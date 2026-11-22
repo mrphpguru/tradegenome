@@ -412,18 +412,23 @@ def ready_text(label: str, x: dict) -> str:
     else:
         lv = (f"Entry {x['entry']:.2f} at {hm(x['entry_ms'])}\nSL {x['stop']:.2f} ({x['risk']:.1f} pts = {x['ratio']:.1f} ATR)\n"
               f"1R {x['entry'] + x['s'] * x['risk']:.2f}")
-    return f"{_head(label, x)}: {NAME} setup ready\n{lv}\n{_plan(x)}\n{_why(x)} Sentinel places no orders."
+    nxt = (f"Next: entry at the {hm(x['entry_ms'])} 1M open, then the card follows the SL steps" if x["stage"] == "waiting"
+           else "Next: at +1R the SL moves to entry + 1")
+    return f"{_head(label, x)}: {NAME} setup ready\n{lv}\n{_plan(x)}\n{_why(x)} Sentinel places no orders.\n{nxt}"
 
 
 def filled_text(label: str, x: dict) -> str:
     return (f"{_head(label, x)}: {NAME} IN THE TRADE (paper)\nEntry {x['entry']:.2f} at {hm(x['entry_ms'])} IST\nSL {x['stop']:.2f} "
-            f"({x['risk']:.1f} pts)\n1R {x['entry'] + x['s'] * x['risk']:.2f} · 2R {x['entry'] + 2 * x['s'] * x['risk']:.2f}")
+            f"({x['risk']:.1f} pts)\n1R {x['entry'] + x['s'] * x['risk']:.2f} · 2R {x['entry'] + 2 * x['s'] * x['risk']:.2f}\n"
+            f"Next: at +1R the SL moves to entry + 1")
 
 
 def step_text(label: str, x: dict, step: list) -> str:
     what = {"1R": "+1R reached: SL to entry + 1 (no loss now)", "2R": "+2R reached: +1R locked", "3R": "+3R reached: +2R locked",
             "trail": "Swing trail: SL moved"}[step[2]]
-    return f"{_head(label, x)}: {NAME} {what}\nEntry {x['entry']:.2f} · SL now {step[1]:.2f} ({hm(step[0])} IST)"
+    nxt = {"1R": "Next: at +2R the SL locks +1R", "2R": "Next: at +3R the SL locks +2R",
+           "3R": "Next: the swing trail follows, or the SL closes it", "trail": "Next: the swing trail follows, or the SL closes it"}[step[2]]
+    return f"{_head(label, x)}: {NAME} {what}\nEntry {x['entry']:.2f} · SL now {step[1]:.2f} ({hm(step[0])} IST)\n{nxt}"
 
 
 def result_text(label: str, x: dict, sc: dict) -> str:
@@ -432,7 +437,7 @@ def result_text(label: str, x: dict, sc: dict) -> str:
     usd = Decimal(str(x["net_pts"])) * LOTS
     return (f"{_head(label, x)}: {NAME} {what} at {hm(x['exit_ms'])} IST\nEntry {x['entry']:.2f} · Exit {x['exit']:.2f} · best {x['best_r']:+.1f}R\n"
             f"{x['net_pts']:+.2f} pts ({x['r']:+.2f}R, ${usd:+.2f} at {LOTS} lots) after 1 pt cost\n"
-            f"Live score {sc['wins']}/{sc['trades']} won, {sc['net_r']:+.2f}R")
+            f"Live score {sc['wins']}/{sc['trades']} won, {sc['net_r']:+.2f}R\nNext: watching for the next flat-line break")
 
 
 def no_trade_text(label: str, x: dict) -> str:
@@ -440,7 +445,8 @@ def no_trade_text(label: str, x: dict) -> str:
         why = f"weak break: the close is {x['strength']:.1f} ATR from EMA20 {x['ema20']:.2f} (needs 1.0)" if x["strength"] is not None else "EMA20 not settled"
     else:
         why = f"SL {x['stop']:.2f} would be {x['risk']:.1f} pts ({x['ratio']:.1f} ATR): outside 2 pts to {MAX_RISK_ATR:g} ATR"
-    return f"{_head(label, x)}: {NAME} NO TRADE\nFlat line {x['level']:.2f} broken by the {hm(x['conf_ms'])} 15M close {x['close']:.2f}\n{why}"
+    return (f"{_head(label, x)}: {NAME} NO TRADE\nFlat line {x['level']:.2f} broken by the {hm(x['conf_ms'])} 15M close {x['close']:.2f}\n{why}\n"
+            f"Next: watching for the next flat-line break")
 
 
 # ---- the trade's story (89_TRADE_STORY.md): what the chart draws and the panel tells, from the rule's own numbers ----

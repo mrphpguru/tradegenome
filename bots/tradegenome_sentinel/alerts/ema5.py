@@ -295,10 +295,14 @@ def near_view(m3, em, s: dict, status: dict, ready: list[dict], failed: list | N
     return gap, forming, would, st
 
 
+WAIT = "\nNext: watching for the next setup"  # the last line of a step that ends its card (doc 86: every step says what comes next)
+
+
 def near_gap_text(label: str, g: dict, s: dict) -> str:
     short = g["side"] == "short"
     return (f"{NOT_A_SETUP} {label}: EMA5 small gap\n{hm(g['at_ms'])} {'low' if short else 'high'} {g['size']:.2f} {'above' if short else 'below'} EMA "
-            f"{g['ema']:.2f}\nUnder the {Decimal(s['min_gap']):.2f} filter")
+            f"{g['ema']:.2f}\nSmall gap: {g['size']:.2f}, the rule needs more than {Decimal(s['min_gap']):.2f}\n"
+            f"Next: if price returns to the EMA, this near miss is followed and recorded (not a trade)")
 
 
 def why_near(p: dict, s: dict) -> str:
@@ -308,8 +312,8 @@ def why_near(p: dict, s: dict) -> str:
     gaps = (p.get("story") or {}).get("gaps") or []
     under = [g for g in gaps if g["under"]]
     if len(gaps) <= 1 or not under:
-        return f"The {hm(p['gap_ms'])} gap was {p['gap_size']:.2f}, under the {f} filter"
-    return (f"Gaps {hm(gaps[0]['ms'])}–{hm(gaps[-1]['ms'])} ({len(gaps)}); under the {f} filter: "
+        return f"Small gap: {p['gap_size']:.2f} at {hm(p['gap_ms'])}, the rule needs more than {f}"
+    return (f"Small gaps {hm(gaps[0]['ms'])}–{hm(gaps[-1]['ms'])} ({len(gaps)}); the rule needs more than {f}: "
             + " · ".join(f"{hm(g['ms'])} {g['size']}" for g in under))
 
 
@@ -317,7 +321,7 @@ def near_forming_text(label: str, p: dict, s: dict) -> str:
     short = p["side"] == "short"
     return (f"{NOT_A_SETUP} {label}: EMA5 near miss forming\n{word(p['side'])} return candle {hm(p['ret_ms'])} closed {p['ret_close']:.2f} "
             f"({round(p['share'] * 100)} % {'below' if short else 'above'} EMA {p['ret_ema']:.2f})\n{why_near(p, s)}\n"
-            f"Ready only if the {hm(p['ret_ms'] + STEP)} candle closes {'≤' if short else '≥'} {p['need']:.2f}")
+            f"Next: ready only if the {hm(p['ret_ms'] + STEP)} candle closes {'≤' if short else '≥'} {p['need']:.2f} (recorded only)")
 
 
 def near_ready_text(label: str, r: dict, s: dict) -> str:
@@ -326,29 +330,29 @@ def near_ready_text(label: str, r: dict, s: dict) -> str:
     exits = f"SL ≈ {lv[0]:.2f}\nTarget ≈ {lv[1]:.2f}" if lv else "Setup SL not beyond this price"
     why = why_near(r, s)
     return (f"{NOT_A_SETUP} {label}: EMA5 near miss\n{word(r['side'])} would be ready, but {why[0].lower() + why[1:]}\nConfirm {hm(r['conf_ms'])} closed {p:.2f}\nEntry candle {hm(r['entry_ms'])} opens ≈ {p:.2f}\n"
-            f"{exits}\nResult recorded only")
+            f"{exits}\nNext: followed to its SL or target, recorded only (not a trade)")
 
 
 def near_result_text(label: str, tr: dict) -> str:
     """A near miss's result, followed as if taken (owner 19 Nov 2026: the result is part of its card)."""
     if tr["status"] == "void":
-        return f"{NOT_A_SETUP} {label}: EMA5 near miss void\nEntry {hm(tr['entry_ms'])} opened {tr['entry']}: the setup SL is not beyond it"
+        return f"{NOT_A_SETUP} {label}: EMA5 near miss void\nEntry {hm(tr['entry_ms'])} opened {tr['entry']}: the setup SL is not beyond it{WAIT}"
     word_ = "Target" if tr["status"] == "win" else "SL"
     risk = abs(Decimal(tr["entry"]) - Decimal(tr["stop"]))
     r = Decimal(tr["net_pts"]) / risk if risk else Decimal(0)
     return (f"{NOT_A_SETUP} {label}: EMA5 near miss {word_} reached at {hm(tr['exit_ms'])}\nEntry {hm(tr['entry_ms'])} @ {tr['entry']} · "
-            f"exit {tr['exit']}\n{'+' if r >= 0 else ''}{r:.2f}R, {tr['net_pts']} pts after fees · recorded only, not a trade")
+            f"exit {tr['exit']}\n{'+' if r >= 0 else ''}{r:.2f}R, {tr['net_pts']} pts after fees · recorded only, not a trade{WAIT}")
 
 
 def near_ended_text(label: str, why: str) -> str:
-    return f"{NOT_A_SETUP} {label}: EMA5 near miss ended\n{why}"
+    return f"{NOT_A_SETUP} {label}: EMA5 near miss ended\n{why}{WAIT}"
 
 
 def failed_text(label: str, f: dict) -> str:
     """A forming EMA5 setup whose confirm candle did not confirm: its card ends here."""
     short = f["side"] == "short"
     return (f"{_head(label, f['side'])}: EMA5 not confirmed\nThe {hm(f['conf_ms'])} candle closed {f['conf_close']:.2f}, "
-            f"needed {'≤' if short else '≥'} {f['need']:.2f}: no setup")
+            f"needed {'≤' if short else '≥'} {f['need']:.2f}: no setup{WAIT}")
 
 
 def card_head(label: str, side: str, at_ms: int, near: bool = False) -> str:
@@ -586,7 +590,7 @@ def _head(label: str, side: str) -> str:
 def heads_text(label: str, p: dict) -> str:
     rel = "below" if p["side"] == "short" else "above"
     return (f"{_head(label, p['side'])}: EMA5 forming, not ready yet\nReturn candle {hm(p['ret_ms'])} closed {p['ret_close']:.2f} "
-            f"({round(p['share'] * 100)} % {rel} EMA {p['ret_ema']:.2f})\nReady if the {hm(p['ret_ms'] + STEP)} candle "
+            f"({round(p['share'] * 100)} % {rel} EMA {p['ret_ema']:.2f})\nNext: ready if the {hm(p['ret_ms'] + STEP)} candle "
             f"closes {'≤' if p['side'] == 'short' else '≥'} {p['need']:.2f}")
 
 
@@ -600,12 +604,13 @@ def ready_text(label: str, r: dict, s: dict, overlap: bool, tag: dict | None | b
     return (f"{_head(label, r['side'])}: EMA5 setup ready\nEntry ≈ {p:.2f} at the {hm(r['entry_ms'])} candle open\n{exits}\n"
             f"Confirm {hm(r['conf_ms'])} closed {p:.2f} ({r['margin']:.2f} {'below' if short else 'above'} the return candle)"
             + (f"\n{ema200_line(tag)}" if tag is not False else "")
-            + ("\nAn EMA5 trade is still open (not counted in the live score)" if overlap else ""))
+            + ("\nAn EMA5 trade is still open (not counted in the live score)" if overlap else "")
+            + f"\nNext: entry at the {hm(r['entry_ms'])} open, then this card reports the SL or the target")
 
 
 def void_text(label: str, tr: dict) -> str:
     return (f"{_head(label, tr['side'])}: EMA5 void, no trade\nEntry {hm(tr['entry_ms'])} opened {Decimal(tr['entry']):.2f}\n"
-            f"Setup SL {tr['stop_level']} is not beyond it")
+            f"Setup SL {tr['stop_level']} is not beyond it{WAIT}")
 
 
 def result_text(label: str, tr: dict, sc: dict, sp: dict | None = None) -> str:
@@ -618,7 +623,7 @@ def result_text(label: str, tr: dict, sc: dict, sp: dict | None = None) -> str:
         if sp:
             text += "".join(f"\n{k.capitalize()} EMA200: {v['wins']}/{v['trades']} wins, {v['net_pts']} pts"
                             for k, v in ((k, sp[k]) for k in ("above", "below")) if v["trades"])
-    return text
+    return text + f"{WAIT}"
 
 
 # ---- the trade's story (89_TRADE_STORY.md): what the Story view draws, from the rule's own scan ----------------------
