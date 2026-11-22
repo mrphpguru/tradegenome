@@ -69,11 +69,71 @@
             @endforeach
             <button type="button" wire:click="$toggle('addingAccount')"
                     class="rounded-xl border border-dashed border-slate-300 px-3.5 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50">+ Account</button>
+            <button type="button" wire:click="exportCsv"
+                    class="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">⬇ Export CSV</button>
         </div>
     </div>
 
     @if (session('account_saved'))
         <p class="rounded-xl bg-emerald-50 px-4 py-2.5 text-sm text-emerald-700" role="status">{{ session('account_saved') }}</p>
+    @endif
+
+    @if ($overview['parts'] !== [])
+        @php($open = $overview['open'])
+        <div class="grid gap-4 lg:grid-cols-2">
+            <section class="{{ $card }} p-5 sm:p-6" aria-labelledby="cap-total">
+                <h2 id="cap-total" class="text-sm font-semibold text-slate-900">Everything, in INR</h2>
+                <p class="mt-2 text-3xl font-semibold tabular-nums tracking-tight text-slate-900">{{ Money::format($overview['totalInr'], 'INR') }}</p>
+                <ul class="mt-3 grid gap-1.5 text-sm">
+                    @foreach ($overview['parts'] as $part)
+                        <li class="flex justify-between gap-3">
+                            <span class="text-slate-600">{{ $part['name'] }}</span>
+                            <span class="tabular-nums text-slate-900">
+                                {{ Money::format($part['balance'], $part['currency']) }}
+                                @if ($part['currency'] !== 'INR')
+                                    <span class="text-slate-500">· {{ $part['inr'] !== null ? Money::format($part['inr'], 'INR') : 'not converted' }}</span>
+                                @endif
+                            </span>
+                        </li>
+                    @endforeach
+                </ul>
+                <p class="mt-3 text-xs text-slate-500">
+                    @if ($open['rate'] !== null)
+                        USDT price · CoinDCX, {{ Money::format((string) $open['rate'], 'INR') }}@if ($open['checkedAt']), {{ $open['checkedAt']->setTimezone($tzName)->format('d M H:i') }}@endif.
+                    @endif
+                    @if ($overview['unconverted'] !== [])
+                        Not in the total (no price to convert): {{ implode(', ', $overview['unconverted']) }}.
+                    @endif
+                    Open trades are not in the total until they close.
+                </p>
+            </section>
+
+            <section class="{{ $card }} p-5 sm:p-6" aria-labelledby="cap-open">
+                <h2 id="cap-open" class="text-sm font-semibold text-slate-900">Open now · {{ count($open['positions']) }} {{ count($open['positions']) === 1 ? 'position' : 'positions' }}</h2>
+                @if (! $open['ok'])
+                    <p class="mt-3 text-sm text-slate-500" role="status">{{ $open['error'] }}</p>
+                @elseif ($open['positions'] === [])
+                    <p class="mt-3 text-sm text-slate-500">Nothing open.</p>
+                @else
+                    @if ($open['totalInr'] !== null)
+                        <p class="mt-2 text-3xl font-semibold tabular-nums tracking-tight {{ bccomp((string) $open['totalInr'], '0', 2) < 0 ? 'text-rose-600' : 'text-emerald-600' }}">{{ Money::format((string) $open['totalInr'], 'INR', true) }}</p>
+                    @endif
+                    <ul class="mt-3 grid gap-1.5 text-sm">
+                        @foreach ($open['positions'] as $p)
+                            <li class="flex justify-between gap-3">
+                                <span class="text-slate-600">{{ $p['market'] }} · {{ $p['side'] }} {{ $p['qty'] }} <span class="text-slate-400">({{ $p['wallet'] }} wallet)</span></span>
+                                <span class="tabular-nums {{ $p['pnlInr'] !== null && bccomp((string) $p['pnlInr'], '0', 2) < 0 ? 'text-rose-600' : 'text-emerald-600' }}">
+                                    {{ $p['pnlInr'] !== null ? Money::format((string) $p['pnlInr'], 'INR', true) : '—' }}@if ($p['r'] !== null) · {{ $p['r'] }}R @endif
+                                </span>
+                            </li>
+                        @endforeach
+                    </ul>
+                    @if ($open['error'])
+                        <p class="mt-3 text-xs text-slate-500">{{ $open['error'] }}</p>
+                    @endif
+                @endif
+            </section>
+        </div>
     @endif
 
     @if ($addingAccount)

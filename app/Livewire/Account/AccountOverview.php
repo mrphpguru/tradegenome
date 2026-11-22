@@ -6,8 +6,10 @@ use App\Domain\Account\DTOs\ManualEntryData;
 use App\Domain\Account\Enums\TransactionKind;
 use App\Domain\Account\Services\AccountJourneyAssembler;
 use App\Domain\Account\Services\AccountStatementBuilder;
+use App\Domain\Account\Services\CapitalOverview;
 use App\Domain\Account\Services\ManualAccountService;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 use Livewire\Attributes\Url;
@@ -107,7 +109,36 @@ class AccountOverview extends Component
         $this->confirmDelete = null;
     }
 
-    public function render(AccountStatementBuilder $builder, AccountJourneyAssembler $journey)
+    /**
+     * Every account's ledger as one CSV (mockup 94): money in and out, trades, fees and funding, one row each, in the
+     * trader's time zone, for records or an accountant. The signed-in user's accounts only.
+     */
+    public function exportCsv()
+    {
+        $userId = auth()->id();
+        $tz = $this->tz();
+        $accounts = DB::table('trading_accounts')->where('user_id', $userId)->get(['id', 'name', 'broker', 'currency'])->keyBy('id');
+        $name = fn ($a) => $a->broker === 'manual' ? $a->name : "CoinDCX {$a->currency}";
+        $local = fn ($ts) => CarbonImmutable::parse($ts, 'UTC')->setTimezone($tz)->format('Y-m-d H:i:s');
+
+        return response()->streamDownload(function () use ($userId, $accounts, $name, $local) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['account', 'currency', 'time', 'type', 'kind', 'market', 'amount', 'fee', 'note', 'reference']);
+            foreach (DB::table('account_transactions')->where('user_id', $userId)->orderBy('occurred_at')->cursor() as $r) {
+                $a = $accounts[$r->trading_account_id] ?? null;
+                fputcsv($out, [$a ? $name($a) : '', $a->currency ?? '', $local($r->occurred_at), 'money', $r->kind, '', $r->amount, '',
+                    trim(($r->broker_reason ?? '').' '.($r->note ?? '')), $r->dedup_key]);
+            }
+            foreach (DB::table('account_trade_entries')->where('user_id', $userId)->orderBy('occurred_at')->cursor() as $r) {
+                $a = $accounts[$r->trading_account_id] ?? null;
+                fputcsv($out, [$a ? $name($a) : '', $a->currency ?? '', $local($r->occurred_at), 'trade', $r->stage, $r->pair, $r->pnl, $r->fee,
+                    '', $r->broker_ref]);
+            }
+            fclose($out);
+        }, 'tradegenome-account-'.CarbonImmutable::now($tz)->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function render(AccountStatementBuilder $builder, AccountJourneyAssembler $journey, CapitalOverview $overview)
     {
         $user = auth()->user();
         $accounts = $builder->accounts($user->id);
@@ -126,6 +157,8 @@ class AccountOverview extends Component
             'statement' => $statement,
             'journey' => $statement && $account ? $journey->forStatement($user->id, $statement, $account->broker, $tz) : null,
             'kinds' => TransactionKind::cases(),
+            'overview' => $overview->build($user->id, $tz),
+            'tzName' => $tz,
         ]);
     }
 

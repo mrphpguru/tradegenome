@@ -223,6 +223,7 @@ class TickBook:
 
 
 TICKS = TickBook()
+PORTFOLIO = None  # account/live.PortfolioCache, made on first use: every open position + CoinDCX's USDT→INR rate (ACC-1 extras)
 
 
 class State:
@@ -615,6 +616,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, json.dumps(alerts_board(days), default=str).encode("utf-8"), TYPES[".json"])
             if path == "/api/decisions":
                 return self.reply(200, json.dumps(decisions.review(), default=str).encode("utf-8"), TYPES[".json"])
+            if path == "/api/portfolio":  # for the journal's account page (mockup 94): the same view the viewers serve
+                global PORTFOLIO
+                if PORTFOLIO is None:
+                    from bots.tradegenome_sentinel.account import live as account_live
+                    PORTFOLIO = account_live.PortfolioCache()
+                return self.reply(200, json.dumps(PORTFOLIO.get(), default=str).encode("utf-8"), TYPES[".json"])
             if path == "/api/ticks":
                 return self.reply(200, json.dumps({"now": int(time.time() * 1000), "markets": TICKS.view()}).encode("utf-8"), TYPES[".json"])
             if path.startswith("/x/"):
