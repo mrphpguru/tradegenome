@@ -115,11 +115,12 @@ class AccountCache:
                     raw = self.fetch()
                     self.data = {"enabled": True, "pair": self.pair, "checked_ms": int(time.time() * 1000),
                                  "error": raw.get("prices_error"),
-                                 "position": view.position(raw["positions"], self.pair, raw.get("prices")),
+                                 "positions": view.positions(raw["positions"], self.pair, raw.get("prices")),
                                  "orders": view.orders(raw["orders"], self.pair), "fills": view.fills(raw["trades"], self.pair)}
+                    self.data["position"] = (self.data["positions"] or [None])[0]  # the INR wallet's first; older pages
                 except client.AccountError as e:  # keep the last good view, say why it is old
                     old = self.data if self.data and self.data.get("enabled") else {"enabled": True, "pair": self.pair,
-                                                                                    "position": None, "orders": [], "fills": []}
+                                                                                    "position": None, "positions": [], "orders": [], "fills": []}
                     self.data = {**old, "error": str(e)}
             self.at = self.clock()
             return self.data

@@ -426,10 +426,18 @@ function positionCard(p) {
     : `<span class="pbtn off" title="Telegram bot not known on this machine: send /trades">${label}</span>`;
   const acts = live ? `<div class="pacts">${link("sl", "🛡 Move SL")}${link("tp", "🎯 Target")}${link("close", "✖ Close")}</div>` +
     '<small class="mute">Opens Telegram: tap START, then your PIN. Nothing is placed from this page.</small>' : "";
-  return `<div class="pcard ${p.side}"><div class="p1"><b>${p.side === "long" ? "▲ LONG" : "▼ SHORT"} ${p.qty} @ ${n(p.entry)}</b>` +
+  return `<div class="pcard ${p.side}"><div class="p1"><b>${p.acct ? esc(wtag(p.wallet)) : ""}${p.side === "long" ? "▲ LONG" : "▼ SHORT"} ${p.qty} @ ${n(p.entry)}</b>` +
     `${age ? `<small>${age}</small>` : ""}<span class="${cls}">${pts == null ? "no price" : `${pts >= 0 ? "+" : "−"}${Math.abs(pts).toFixed(DP)} pts${rr != null ? ` · ${rr >= 0 ? "+" : "−"}${Math.abs(rr).toFixed(1)}R` : ""}`}</span></div>` +
     (money ? `<div class="p2 ${p.pnl >= 0 ? "up" : "down"}">${money}</div>` : "") + bar +
-    `<div class="p3">${dist(stop, "SL")}${dist(tgt, "TP")}</div>${trail}${coachSteps()}${acts}</div>`;
+    `<div class="p3">${dist(stop, "SL")}${dist(tgt, "TP")}</div>${trail}${p === (S.posAll || [])[0] || !p.acct ? coachSteps() : ""}${acts}</div>`;
+}
+
+// "↔" when one wallet is long and the other short on this market, as /trades says it (65_TWO_WALLETS.md)
+function hedgeNote() {
+  const ps = S.posAll || [];
+  if (ps.length < 2 || ps[0].side === ps[1].side) return "";
+  const by = (s) => ps.filter((q) => q.side === s).map((q) => q.wallet).join(" + ");
+  return `<div class="ptrail">↔ ${esc(by("short"))} is short and ${esc(by("long"))} is long on ${esc(CMD.NAMES[CMD.key] || "this market")}: two separate positions, they do not net.</div>`;
 }
 
 // the open setup's plan steps in the position card (Trading view, Live; doc 82 §7)
@@ -549,6 +557,11 @@ function deckLevels() {
 function peekLine() {
   if (!S.day) return "";
   const n = (v) => (+v).toFixed(DP), p = S.posNow;
+  if (p && (S.posAll || []).length > 1) {
+    const money = (q) => q.pnlInr != null ? inr(q.pnlInr) : q.pnl != null ? usd(q.pnl) : "";
+    return S.posAll.map((q) => `<b class="${q.side === "long" ? "up" : "down"}">${WSYM[q.wallet] || ""} ${q.side === "long" ? "BUY" : "SELL"}</b> <span class="n">${esc(q.qty)}</span> ` +
+      `<b class="${(q.pnl || 0) >= 0 ? "up" : "down"}">${money(q)}</b>`).join(" · ");
+  }
   if (p) {
     const sign = p.side === "long" ? 1 : -1, stop = p.stop != null ? +p.stop : null, risk = stop != null ? Math.abs(p.entry - stop) : null;
     const pts = p.px == null ? null : sign * (p.px - p.entry), rr = pts != null && risk ? pts / risk : null;
@@ -577,7 +590,7 @@ function renderDeckOnly() {
   const el = $("deck");
   if (!el) return;
   const pick = S.day && S.pick ? candleCard(S.pick, S.pickTf || S.tf) : "";
-  if (S.day && S.posNow) { el.hidden = false; el.innerHTML = pick + positionCard(S.posNow); return; }  // in a trade: the card replaces the deck
+  if (S.day && S.posNow) { el.hidden = false; el.innerHTML = pick + (S.posAll || [S.posNow]).map(positionCard).join("") + hedgeNote(); return; }  // in a trade: the card replaces the deck
   const ref = S.ref, atr = S.atr15 ? +S.atr15 : null;
   if (!S.day || ref == null) { el.hidden = true; return; }
   el.hidden = false;
@@ -2344,6 +2357,14 @@ async function loadAccount() {
 
 function acctLive() { return S.mode === "live" && S.acct && S.acct.enabled; }
 
+// Two wallets (65_TWO_WALLETS.md, mockup 93): a market can hold an INR and a USDT position at once; they never net. Each
+// gets its own lines, chip and card, labelled ₹ INR / $ USDT. With one wallet open everything looks as before.
+const WSYM = { INR: "₹", USDT: "$" };
+function acctPositions() { return S.acct ? S.acct.positions || (S.acct.position ? [S.acct.position] : []) : []; }
+function acctTwo() { return acctPositions().length > 1; }
+function wtag(w) { return acctTwo() ? `${WSYM[w || "INR"] || ""} ${w || "INR"} ` : ""; }
+function pfRowOf(w) { return S.pf && S.acct && (S.pf.positions || []).find((x) => x.pair === S.acct.pair && (x.margin || "INR") === (w || "INR")); }
+
 // Since P2 every CoinDCX trade is also a journal trade: its fills are drawn once (as journal fills) and its open
 // position by the journal (line, chip, TP / SL); this layer then adds only what the journal lacks.
 function acctJournalOrders() {
@@ -2364,42 +2385,48 @@ function acctPnl(p, px) {
 
 function acctLines() {
   if (!acctLive()) return;
-  const n = (v) => (+v).toFixed(DP), p = S.acct.position;
+  const n = (v) => (+v).toFixed(DP), all = acctPositions();
   const line = (price, color, title, style, width = 1) => S.lines.push(candles.createPriceLine({ price: +price, color, lineWidth: width,
     lineStyle: style, axisLabelVisible: true, title }));
-  const inJournal = acctPositionInJournal();
-  if (p && inJournal) {
-    // the journal draws its own stop / target; CoinDCX's real triggers are drawn too unless the journal shows the same
-    // level (a synced trade often has none: then these were missing from the chart — owner 13-11-2026)
-    const jt = JNOK && ((S.jn && S.jn.trades) || []).find((t) => t.imported_from === "coindcx_futures" && JN.position(t, S.asOf * 1000).open);
-    const same = (a, b) => a != null && b != null && (+a).toFixed(DP) === (+b).toFixed(DP);
-    if (p.take_profit && !same(jt && jt.target, p.take_profit)) { line(p.take_profit, PAL.k("up"), "TP", 2); S.lineTips.push({ price: +p.take_profit, tip: `CoinDCX take profit ${n(p.take_profit)} (whole position)` }); }
-    if (p.stop_loss && !same(jt && jt.stop, p.stop_loss)) { line(p.stop_loss, PAL.k("dn"), "SL", 2); S.lineTips.push({ price: +p.stop_loss, tip: `CoinDCX stop loss ${n(p.stop_loss)} (whole position)` }); }
-    if (p.liquidation) { line(p.liquidation, PAL.k("chart-orange"), "Liq", 1); S.lineTips.push({ price: +p.liquidation, tip: `CoinDCX liquidation price ${n(p.liquidation)}` }); }
-  } else if (p) {
-    line(p.entry, PAL.k("accent"), "", 0, 2);
-    S.lineTips.push({ price: +p.entry, tip: `CoinDCX: your open ${p.side} ${p.qty} @ ${n(p.entry)} (average entry) · ${p.leverage}× · ${p.margin}-margined` });
-    if (p.take_profit) { line(p.take_profit, PAL.k("up"), "TP", 2); S.lineTips.push({ price: +p.take_profit, tip: `CoinDCX take profit ${n(p.take_profit)} (whole position)` }); }
-    if (p.stop_loss) { line(p.stop_loss, PAL.k("dn"), "SL", 2); S.lineTips.push({ price: +p.stop_loss, tip: `CoinDCX stop loss ${n(p.stop_loss)} (whole position)` }); }
-    if (p.liquidation) { line(p.liquidation, PAL.k("chart-orange"), "Liq", 1); S.lineTips.push({ price: +p.liquidation, tip: `CoinDCX liquidation price ${n(p.liquidation)}` }); }
-  }
-  const tpsl = new Set([p && p.take_profit, p && p.stop_loss].filter(Boolean).map((v) => (+v).toFixed(DP)));
-  // lots (38): each lot's entry, and its name on its own SL / TP orders; typed levels dotted
-  const pr = S.pf && (S.pf.positions || []).find((x) => x.pair === S.acct.pair);
-  const lots = pr && (pr.lots || []).length && (pr.lots.length > 1 || pr.lots.some((l) => l.split)) ? pr.lots : [];
-  const lotOf = new Map();
-  for (const l of lots) {
-    line(l.entry, PAL.k("accent"), `Lot ${l.name} ${l.qty}`, 1, 1);
-    S.lineTips.push({ price: +l.entry, tip: `Lot ${l.name}: ${l.side} ${l.qty} @ ${n(l.entry)} · open ${usd(l.pnl_usdt)}` });
-    for (const o of [l.sl, l.tp, ...(l.extra || [])]) if (o && o.id) lotOf.set(o.id, l.name);
-    if (l.sl_source === "manual") { line(l.stop_loss, PAL.k("dn"), `Lot ${l.name} SL (typed)`, 1); S.lineTips.push({ price: +l.stop_loss, tip: `Lot ${l.name} stop typed in Sentinel: there is NO stop order on CoinDCX` }); }
-    if (l.tp_source === "manual") { line(l.take_profit, PAL.k("up"), `Lot ${l.name} TP (typed)`, 1); S.lineTips.push({ price: +l.take_profit, tip: `Lot ${l.name} target typed in Sentinel: no order on CoinDCX` }); }
-  }
+  const inJournal = acctPositionInJournal(), tpsl = new Set(), lotOf = new Map();
+  for (const p of all.length ? all : [null]) acctPositionLines(p, inJournal, line, n, tpsl, lotOf);
   for (const o of S.acct.orders) {  // a position's own TP / SL are already drawn above
     if (!o.level || (o.whole_position && tpsl.has((+o.level).toFixed(DP)))) continue;
     const ln = lotOf.get(o.id);
     line(o.level, PAL.k("chart-violet"), `${ln ? `Lot ${ln} ` : ""}${o.name} ${o.side.toUpperCase()}${o.qty ? " " + o.qty : ""}`, 2);
     S.lineTips.push({ price: +o.level, tip: `CoinDCX open order: ${o.name} ${o.side} ${o.whole_position ? "whole position" : o.qty} at ${n(o.level)} (${o.status})` });
+  }
+}
+
+// One wallet's position: entry, TP / SL / liquidation and its lots (the journal draws its own entry and chip).
+function acctPositionLines(p, inJournal, line, n, tpsl, lotOf) {
+  const w = p && (p.margin || "INR"), tg = p ? wtag(w) : "";
+  if (p && inJournal) {
+    // the journal draws its own stop / target; CoinDCX's real triggers are drawn too unless the journal shows the same
+    // level (a synced trade often has none: then these were missing from the chart — owner 13-11-2026)
+    const jt = JNOK && ((S.jn && S.jn.trades) || []).find((t) => t.imported_from === "coindcx_futures" && JN.position(t, S.asOf * 1000).open
+      && (!acctTwo() || t.direction === p.side));
+    const same = (a, b) => a != null && b != null && (+a).toFixed(DP) === (+b).toFixed(DP);
+    if (p.take_profit && !same(jt && jt.target, p.take_profit)) { line(p.take_profit, PAL.k("up"), `${tg}TP`, 2); S.lineTips.push({ price: +p.take_profit, tip: `CoinDCX take profit ${n(p.take_profit)} (whole position${acctTwo() ? `, ${w} wallet` : ""})` }); }
+    if (p.stop_loss && !same(jt && jt.stop, p.stop_loss)) { line(p.stop_loss, PAL.k("dn"), `${tg}SL`, 2); S.lineTips.push({ price: +p.stop_loss, tip: `CoinDCX stop loss ${n(p.stop_loss)} (whole position${acctTwo() ? `, ${w} wallet` : ""})` }); }
+    if (p.liquidation) { line(p.liquidation, PAL.k("chart-orange"), `${tg}Liq`, 1); S.lineTips.push({ price: +p.liquidation, tip: `CoinDCX liquidation price ${n(p.liquidation)}` }); }
+  } else if (p) {
+    line(p.entry, PAL.k("accent"), tg.trim(), 0, 2);
+    S.lineTips.push({ price: +p.entry, tip: `CoinDCX: your open ${p.side} ${p.qty} @ ${n(p.entry)} (average entry) · ${p.leverage}× · ${p.margin}-margined` });
+    if (p.take_profit) { line(p.take_profit, PAL.k("up"), `${tg}TP`, 2); S.lineTips.push({ price: +p.take_profit, tip: `CoinDCX take profit ${n(p.take_profit)} (whole position${acctTwo() ? `, ${w} wallet` : ""})` }); }
+    if (p.stop_loss) { line(p.stop_loss, PAL.k("dn"), `${tg}SL`, 2); S.lineTips.push({ price: +p.stop_loss, tip: `CoinDCX stop loss ${n(p.stop_loss)} (whole position${acctTwo() ? `, ${w} wallet` : ""})` }); }
+    if (p.liquidation) { line(p.liquidation, PAL.k("chart-orange"), `${tg}Liq`, 1); S.lineTips.push({ price: +p.liquidation, tip: `CoinDCX liquidation price ${n(p.liquidation)}` }); }
+  }
+  for (const v of [p && p.take_profit, p && p.stop_loss].filter(Boolean)) tpsl.add((+v).toFixed(DP));
+  // lots (38): each lot's entry, and its name on its own SL / TP orders; typed levels dotted
+  const pr = p ? pfRowOf(w) : null;
+  const lots = pr && (pr.lots || []).length && (pr.lots.length > 1 || pr.lots.some((l) => l.split)) ? pr.lots : [];
+  for (const l of lots) {
+    line(l.entry, PAL.k("accent"), `${tg}Lot ${l.name} ${l.qty}`, 1, 1);
+    S.lineTips.push({ price: +l.entry, tip: `Lot ${l.name}: ${l.side} ${l.qty} @ ${n(l.entry)} · open ${usd(l.pnl_usdt)}` });
+    for (const o of [l.sl, l.tp, ...(l.extra || [])]) if (o && o.id) lotOf.set(o.id, l.name);
+    if (l.sl_source === "manual") { line(l.stop_loss, PAL.k("dn"), `Lot ${l.name} SL (typed)`, 1); S.lineTips.push({ price: +l.stop_loss, tip: `Lot ${l.name} stop typed in Sentinel: there is NO stop order on CoinDCX` }); }
+    if (l.tp_source === "manual") { line(l.take_profit, PAL.k("up"), `Lot ${l.name} TP (typed)`, 1); S.lineTips.push({ price: +l.take_profit, tip: `Lot ${l.name} target typed in Sentinel: no order on CoinDCX` }); }
   }
 }
 
@@ -2423,9 +2450,12 @@ function acctMarkers(barAt) {
 // The position chip (quantity | open P&L), like the journal's and the CoinDCX app's, on the entry line.
 function drawAccountChip(fg) {
   if (!acctLive() || !S.acct.position || acctPositionInJournal()) return;  // the journal draws its own chip
-  const p = S.acct.position, y = candles.priceToCoordinate(+p.entry), px = jnPrice();
+  for (const p of acctPositions()) drawWalletChip(fg, p);
+}
+function drawWalletChip(fg, p) {
+  const y = candles.priceToCoordinate(+p.entry), px = jnPrice();
   if (y === null) return;
-  const pnl = acctPnl(p, px), qty = `${p.side === "short" ? "−" : ""}${p.qty}`;
+  const pnl = acctPnl(p, px), qty = `${acctTwo() ? (WSYM[p.margin || "INR"] || "") + " " : ""}${p.side === "short" ? "−" : ""}${p.qty}`;
   const money = pnl == null ? "—" : `${pnl >= 0 ? "+" : "−"}${Math.abs(pnl).toFixed(2)} USDT`;
   const paneW = chart.timeScale().width();
   fg.save();
@@ -2437,7 +2467,7 @@ function drawAccountChip(fg) {
   fg.fillStyle = PAL.k("on-accent"); fg.fillText(qty, x0 + 8, y + 0.5);
   fg.fillStyle = pnl == null ? PAL.k("ink-3") : pnl >= 0 ? PAL.k("up") : PAL.k("dn"); fg.fillText(money, x0 + wq + 8, y + 0.5);
   fg.restore();
-  S.hoverBoxes.push({ x: x0, y: y - h / 2, w: wq + wm, h, tip: `CoinDCX: your open ${p.side} ${p.qty} @ ${(+p.entry).toFixed(DP)}` +
+  S.hoverBoxes.push({ x: x0, y: y - h / 2, w: wq + wm, h, tip: `CoinDCX ${p.margin || "INR"} wallet: your open ${p.side} ${p.qty} @ ${(+p.entry).toFixed(DP)}` +
     ` · open P&L ${money}${px == null ? "" : ` at ${(+px).toFixed(DP)}`} (quantity × move, before fees and funding)` });
 }
 
@@ -2511,13 +2541,12 @@ function renderPos() {
   const el = $("poscard");
   if (!el || !S.day) return;
   const n = (v) => (+v).toFixed(DP), px = jnPrice();
-  let p = null;
+  let p = null, ps = [];
   if (acctLive() && S.acct.position) {
-    const a = S.acct.position;
-    p = { side: a.side, qty: +a.qty, entry: +a.entry, stop: a.stop_loss, target: a.take_profit, liq: a.liquidation, cur: "USDT",
-      wallet: a.margin || "INR", acct: true };
     const jt = JNOK && S.jn && (S.jn.trades || []).find((t) => t.imported_from === "coindcx_futures" && JN.position(t, S.asOf * 1000).open);
-    if (jt) p.opened = jt.opened_ms;
+    ps = acctPositions().map((a) => ({ side: a.side, qty: +a.qty, entry: +a.entry, stop: a.stop_loss, target: a.take_profit, liq: a.liquidation,
+      cur: "USDT", wallet: a.margin || "INR", acct: true, ...(jt && !acctTwo() ? { opened: jt.opened_ms } : {}) }));
+    p = ps[0];
   } else if (JNOK && S.jn && S.jn.trades) {
     const now = S.asOf * 1000;
     for (const t of S.jn.trades) {
@@ -2525,14 +2554,18 @@ function renderPos() {
       if (pos.open) { p = { side: t.direction, qty: pos.open, entry: pos.avg, stop: t.stop, target: t.target, liq: null, cur: t.currency, id: t.id, opened: t.opened_ms }; break; }
     }
   }
-  S.posNow = null;
+  S.posNow = null; S.posAll = [];
   el.hidden = true;  // the trade deck under the chart shows the open position now (doc 73 step 2)
   if (!p) { renderDeck(); return; }
   // CoinDCX's own position: the header's numbers (LTP, ₹ at its rate, ROE on margin), so card, drawer and app agree
-  const row = acctLive() && S.acct.position && S.pf && (S.pf.positions || []).find((x) => x.pair === S.acct.pair);
-  const sign = p.side === "long" ? 1 : -1, pnl = row && row.pnl_usdt != null ? +row.pnl_usdt : px == null ? null : sign * (px - p.entry) * p.qty;
-  const pnlInr = row && row.pnl_inr != null ? +row.pnl_inr : pnl != null && S.pf && S.pf.rate ? pnl * +S.pf.rate : null;
-  S.posNow = { ...p, px, pnl, pnlInr, roe: row && row.roe_pct != null ? +row.roe_pct : null };
+  const val = (q) => {
+    const row = q.acct ? pfRowOf(q.wallet) : null;
+    const sign = q.side === "long" ? 1 : -1, pnl = row && row.pnl_usdt != null ? +row.pnl_usdt : px == null ? null : sign * (px - q.entry) * q.qty;
+    const pnlInr = row && row.pnl_inr != null ? +row.pnl_inr : pnl != null && S.pf && S.pf.rate ? pnl * +S.pf.rate : null;
+    return { ...q, px, pnl, pnlInr, roe: row && row.roe_pct != null ? +row.roe_pct : null };
+  };
+  S.posAll = (ps.length ? ps : [p]).map(val);
+  S.posNow = S.posAll[0];
   renderDeck();
 }
 

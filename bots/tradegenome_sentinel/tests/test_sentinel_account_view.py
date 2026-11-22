@@ -173,3 +173,12 @@ def test_without_live_prices_the_portfolio_falls_back_to_the_snapshot_and_says_s
         raise client.AccountError("CoinDCX prices not reachable: URLError")
     d = live.PortfolioCache(positions=lambda: POS, rate=lambda: "102.0", prices=down).get()
     assert d["total_usdt"] == "-0.0547" and d["error"].startswith("CoinDCX prices not reachable")
+
+
+def test_both_wallets_of_a_market_are_two_positions_inr_first():
+    rows = [{"pair": NG, "active_pos": 50.0, "avg_price": 3.0, "margin_currency_short_name": "USDT", "updated_at": 2},
+            *POS]
+    ps = view.positions(rows, NG)
+    assert [(p["margin"], p["side"], p["qty"]) for p in ps] == [("INR", "short", "100"), ("USDT", "long", "50")]
+    assert view.position(rows, NG)["margin"] == "INR"  # older readers keep the INR wallet's
+    assert view.positions(rows, "B-XAU_USDT") == []

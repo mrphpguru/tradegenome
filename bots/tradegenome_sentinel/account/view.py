@@ -34,19 +34,28 @@ def _price(row: dict, prices: dict | None) -> tuple[Decimal | None, Decimal | No
 
 
 def position(rows: list[dict], pair: str, prices: dict | None = None) -> dict | None:
-    """The open position of `pair` or None. CoinDCX: `active_pos` > 0 long, < 0 short (sign checked against the
-    first real open position). `last` is the price P&L is valued at (as in CoinDCX's app)."""
+    """The open position of `pair` or None (the INR wallet's when both are open). CoinDCX: `active_pos` > 0 long, < 0
+    short (sign checked against the first real open position). `last` is the price P&L is valued at (as in CoinDCX's
+    app)."""
+    ps = positions(rows, pair, prices)
+    return ps[0] if ps else None
+
+
+def positions(rows: list[dict], pair: str, prices: dict | None = None) -> list[dict]:
+    """Every open position of `pair`, one per wallet, INR first (65_TWO_WALLETS.md: they never net)."""
+    out = []
     for r in rows:
         q = _d(r.get("active_pos"))
         if r.get("pair") != pair or not q:
             continue
         last, mark = _price(r, prices)
-        return {"side": "long" if q > 0 else "short", "qty": _s(abs(q)), "entry": _s(_d(r.get("avg_price"))),
+        out.append({"side": "long" if q > 0 else "short", "qty": _s(abs(q)), "entry": _s(_d(r.get("avg_price"))),
                 "liquidation": _s(_d(r.get("liquidation_price"))), "mark": _s(mark), "last": _s(last),
                 "margin_usdt": _s(_d(r.get("locked_margin"))),
                 "take_profit": _s(_d(r.get("take_profit_trigger"))), "stop_loss": _s(_d(r.get("stop_loss_trigger"))),
-                "leverage": r.get("leverage"), "margin": r.get("margin_currency_short_name"), "updated_ms": r.get("updated_at")}
-    return None
+                "leverage": r.get("leverage"), "margin": r.get("margin_currency_short_name"), "updated_ms": r.get("updated_at")})
+    out.sort(key=lambda p: p.get("margin") != "INR")
+    return out
 
 
 def _book(row: dict) -> str:
