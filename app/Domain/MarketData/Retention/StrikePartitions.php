@@ -57,9 +57,10 @@ final class StrikePartitions
     /** @return list<string> partition names, in order */
     public static function partitions(): array
     {
-        return DB::table('information_schema.partitions')->where('table_schema', DB::getDatabaseName())
-            ->where('table_name', self::TABLE)->whereNotNull('partition_name')->orderBy('partition_ordinal_position')
-            ->pluck('partition_name')->all();
+        // aliased: MySQL 8 returns information_schema columns in upper case (PARTITION_NAME)
+        return collect(DB::select('SELECT partition_name AS name FROM information_schema.partitions WHERE table_schema = ? '
+            .'AND table_name = ? AND partition_name IS NOT NULL ORDER BY partition_ordinal_position', [DB::getDatabaseName(), self::TABLE]))
+            ->pluck('name')->all();
     }
 
     /**

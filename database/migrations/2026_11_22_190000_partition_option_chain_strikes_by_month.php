@@ -18,8 +18,8 @@ return new class extends Migration
         if (DB::getDriverName() !== 'mysql' || StrikePartitions::partitions() !== []) {
             return;
         }
-        $fk = DB::table('information_schema.referential_constraints')->where('constraint_schema', DB::getDatabaseName())
-            ->where('table_name', StrikePartitions::TABLE)->value('constraint_name');
+        $fk = DB::selectOne('SELECT constraint_name AS name FROM information_schema.referential_constraints '
+            .'WHERE constraint_schema = ? AND table_name = ?', [DB::getDatabaseName(), StrikePartitions::TABLE])?->name;
         if ($fk !== null) {
             Schema::table(StrikePartitions::TABLE, fn ($t) => $t->dropForeign($fk));
         }
