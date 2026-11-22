@@ -75,3 +75,22 @@ The D2 full check runs inside the worker at low priority; its result, the last m
 
 Strategy rules themselves (no rule changes; accuracy must not change). The feed (done: C2 · P1–P3). New markets
 (C4, after this).
+
+## 6 · W0 measurements (22 Nov 2026, ~18:00 UTC, all six charts live)
+
+| | gold 8766 | 8768 | 8772 | 8774 |
+|---|---|---|---|---|
+| rebuild per minute, median (last 10) | **32.0 s** | 23.3 s | 22.9 s | 20.6 s |
+| rebuild max | 42.1 s | 33.9 s | 33.3 s | 30.9 s |
+| first full page view (`/api/live/view`) | 3.36 MB | 3.38 MB | 3.33 MB | 3.58 MB |
+| one day (`/api/live/day`) | 1.03 MB | 1.01 MB | 1.03 MB | 1.01 MB |
+
+- Gold's rebuild split: facts + regime ~9.5 s, bias layer 1.5–6 s, zones 13.6–21 s (of which setups 3–9.5 s), entry
+  zones 0.8–2.3 s. That is **~2.7× the 12 s of 20 Nov** (history grows every day; a full rebuild only gets slower) —
+  zones (B1) are now the biggest single cost, which confirms the B order.
+- A gold rebuild can take 42 s of a 60 s minute: a slower day or one more market and builds would overlap.
+- Viewer memory: gold 1,673 MB, the others 1,031–1,189 MB.
+- Results are a few MB per market: fine as one Redis value per market per minute; the page keeps its delta protocol
+  (`have=`) so a browser still downloads only what changed.
+- Shape for W1: the worker writes the finished JSON views (live view, day views, bias, zones / entry-zone views),
+  not Python objects; the page server answers from them.
