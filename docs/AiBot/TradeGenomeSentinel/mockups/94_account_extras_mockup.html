@@ -1,0 +1,61 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Account extras · mockup 94</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<style>/* Mockup 94 (TODO agreed list item 5): the account page gains the open P&L, one combined INR total and an export. Token values copied from design/tokens.json for the mockup only. */
+:root, [data-theme="dark"] { --bg:#0c0f15; --s1:#11151d; --s2:#171c26; --s3:#1e2431; --rule:#1d2330; --rule-2:#2a3141; --ink:#e7eaf0; --ink-2:#a1a9b8; --ink-3:#6f7889;
+  --accent:#8b9cff; --accent-bg:rgba(139,156,255,.12); --go:#3ccf91; --go-bg:rgba(60,207,145,.12); --stop:#f06a6a; --stop-bg:rgba(240,106,106,.12); --hold:#f2b84b; --hold-bg:rgba(242,184,75,.12); --frame:#2b2f38; }
+[data-theme="light"] { --bg:#f6f6f3; --s1:#fff; --s2:#f3f3ef; --s3:#ebebe6; --rule:#e6e5df; --rule-2:#d6d5ce; --ink:#15171c; --ink-2:#505663; --ink-3:#858a95;
+  --accent:#4f5fe8; --accent-bg:rgba(79,95,232,.09); --go:#13915e; --go-bg:rgba(19,145,94,.09); --stop:#d23f3f; --stop-bg:rgba(210,63,63,.08); --hold:#b5791a; --hold-bg:rgba(181,121,26,.1); --frame:#d9d9d2; }
+* { box-sizing: border-box; } html, body { overflow-x: clip; }
+body { margin: 0; background: var(--frame); color: var(--ink); font: 14px/1.45 Geist, system-ui, sans-serif; }
+.ctl { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding: 12px max(16px, env(safe-area-inset-left)); background: var(--s2); border-bottom: 1px solid var(--rule); font-size: 13px; }
+.ctl b { margin-right: 4px; } .ctl button { border: 1px solid var(--rule-2); background: var(--s1); color: var(--ink); border-radius: 6px; padding: 4px 10px; cursor: pointer; font: inherit; }
+.ctl button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.wrap { padding: 18px max(16px, env(safe-area-inset-right)) 24px max(16px, env(safe-area-inset-left)); display: grid; gap: 18px; justify-items: center; }
+.screen { width: 100%; max-width: var(--w, 1280px); background: var(--bg); border: 1px solid var(--rule-2); border-radius: 14px; overflow: hidden; min-width: 0; }
+.mono { font-family: "Geist Mono", ui-monospace, monospace; } .muted { color: var(--ink-3); } .ink2 { color: var(--ink-2); }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--rule); min-width: 0; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--rule-2); font-size: 12.5px; white-space: nowrap; }
+.chip.on { border-color: var(--accent); color: var(--accent); background: var(--accent-bg); } .chip.go { color: var(--go); background: var(--go-bg); border-color: transparent; }
+.card { border: 1px solid var(--rule); border-radius: 12px; padding: 12px 14px; background: var(--s1); min-width: 0; }
+.card h4 { margin: 0 0 8px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); }
+.kv { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 13px; } .kv b { font: 500 13px "Geist Mono", monospace; text-align: right; }
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--rule-2); background: var(--s1); color: var(--ink); font: 500 13px Geist, sans-serif; }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; } .btn.x { color: var(--stop); border-color: var(--stop); }
+.up { color: var(--go); } .dn { color: var(--stop); }
+.notes { max-width: 920px; margin: 0 auto; padding: 0 16px 60px; } .notes h3 { margin: 18px 0 6px; } .notes li { margin: 4px 0; }
+svg text { font-family: "Geist Mono", monospace; }
+
+.grid { display: grid; gap: 12px; padding: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); } .big { font: 600 26px "Geist Mono", monospace; }
+.row { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 4px 14px; font-size: 13px; padding: 6px 0; border-top: 1px solid var(--rule); } .row b { font: 500 13px "Geist Mono", monospace; text-align: right; }
+.new { outline: 2px dashed var(--accent); outline-offset: 3px; }</style></head><body data-theme="dark">
+<div class="ctl"><b>Account extras · mockup 94</b><span>Theme</span><button class="on" data-t="dark">Dark</button><button data-t="light">Light</button>
+<span>Width</span><button data-w="390px">Phone</button><button class="on" data-w="1280px">Desktop</button></div>
+<div class="wrap"><div class="screen">
+ <div class="top"><div><div class="muted" style="font-size:12px">Account</div><b style="font-size:20px">Your capital</b></div><span style="flex:1"></span>
+  <span class="chip on">All accounts</span><span class="chip">CoinDCX INR</span><span class="chip">CoinDCX USDT</span><span class="btn new">⬇ Export CSV</span></div>
+ <div class="grid">
+  <div class="card new"><h4>Everything, in INR</h4><div class="big">₹1,24,610</div>
+   <div class="kv" style="margin-top:8px"><span>CoinDCX INR</span><b>₹96,240</b><span>CoinDCX USDT · 318.40 USDT × ₹89.10</span><b>₹28,370</b><span class="muted">USDT price</span><b class="muted">CoinDCX, 22 Nov 18:30</b></div></div>
+  <div class="card new"><h4>Open now · 3 positions</h4><div class="big up">+₹1,120</div>
+   <div class="row"><span><b style="font-family:Geist">GOLD</b> ₹ INR SELL 0.002</span><b class="up">+₹38</b><b class="muted">+0.65R</b></div>
+   <div class="row"><span><b style="font-family:Geist">GOLD</b> $ USDT BUY 0.002</span><b class="dn">−₹19</b><b class="muted">−0.28R</b></div>
+   <div class="row"><span><b style="font-family:Geist">NATGAS</b> ₹ INR BUY 20</span><b class="up">+₹1,101</b><b class="muted">+1.40R</b></div>
+   <div class="muted" style="font-size:12px;margin-top:6px">Live prices; not yet in the balance until closed.</div></div>
+  <div class="card"><h4>Balance today (as now)</h4><div class="big">₹1,23,490</div><div class="muted" style="font-size:12px">Closed trades, fees, funding, money in and out.</div></div>
+ </div>
+ <div style="padding:0 14px 14px"><div class="card"><h4>Balance, day by day · What trading did · By market · By setup · Money in and out</h4><div class="muted">(unchanged, as today)</div></div></div>
+ </div></div>
+ <div class="notes"><h3>What changes (dashed outline = new)</h3><ul>
+ <li><b>Everything, in INR</b>: one total across your accounts; USDT converted at CoinDCX's USDT price, with the price and its time shown.</li>
+ <li><b>Open now</b>: each open position (per wallet) with its live P&amp;L in ₹ and R, and the total. It is not in the balance until the trade closes.</li>
+ <li><b>⬇ Export CSV</b>: downloads the selected account's (or all) money in and out, trades, fees and funding, one row each, for your records or your accountant.</li>
+ <li>Everything else on the page stays as it is.</li></ul></div><script>
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{document.body.dataset.theme=b.dataset.t;document.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x===b));});
+document.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.screen').forEach(s=>s.style.setProperty('--w',b.dataset.w));document.querySelectorAll('[data-w]').forEach(x=>x.classList.toggle('on',x===b));document.body.classList.toggle('phone',b.dataset.w==='390px');});
+function candles(svg,seed,base,n,step){const W=svg.viewBox.baseVal.width,H=svg.viewBox.baseVal.height;let r=seed,p=base,c=[];
+ const rnd=()=>{r=(r*16807)%2147483647;return r/2147483647;};for(let i=0;i<n;i++){const o=p,cl=o+(rnd()-.5)*step*2.2;const h=Math.max(o,cl)+rnd()*step,l=Math.min(o,cl)-rnd()*step;c.push([o,h,l,cl]);p=cl;}
+ const hi=Math.max(...c.map(x=>x[1])),lo=Math.min(...c.map(x=>x[2])),y=v=>12+(hi-v)/(hi-lo)*(H-24),bw=(W-60)/n;let s='';
+ c.forEach((k,i)=>{const x=6+i*bw,col=k[3]>=k[0]?'var(--go)':'var(--stop)';s+=`<line x1="${x+bw/2}" x2="${x+bw/2}" y1="${y(k[1])}" y2="${y(k[2])}" stroke="${col}" stroke-width="1"/><rect x="${x+bw*.18}" y="${Math.min(y(k[0]),y(k[3]))}" width="${bw*.64}" height="${Math.max(1,Math.abs(y(k[3])-y(k[0])))}" fill="${col}"/>`;});
+ svg.insertAdjacentHTML('afterbegin',s);return {y,last:c[c.length-1][3],hi,lo,W,H};}
+</script><script></script></body></html>
