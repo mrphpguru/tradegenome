@@ -193,7 +193,7 @@ class FileResult:
 
 
 def verify_file(root: Path, entry: dict) -> tuple[bool, str, dict | None]:
-    path = root / entry["path"]
+    path = root / norm(entry["path"])  # manifest lines written on Windows use backslashes
     if not path.exists():
         return False, "file missing", None
     b = path.read_bytes()
@@ -317,8 +317,14 @@ def run(store, root: Path = ARCHIVE_DIR, write_reports: bool = True, only: set[s
             findings.append({"check": "INGEST", "kind": x.reason, "at_ms": x.open_ms, "detail": {"file": r.path}})
     # ingestion findings are cumulative: those already recorded by earlier runs plus this run's (de-duplicated), so
     # every quality run is a full snapshot and an unchanged database reproduces the same state
+    # a file rejected by an earlier run but verifying now (e.g. a Windows-written manifest path read on Linux before the
+    # separator fix, 22 Nov 2026) is no longer a finding; one that still fails stays
+    by_name = {prefix + norm(e["path"]): e for e in entries}
+    def still_rejected(f: dict) -> bool:
+        e = by_name.get(str((f.get("detail") or {}).get("file", "")))
+        return f["kind"] != "file_rejected" or e is None or not verify_file(root, e)[0]
     merged = {}
-    for f in [f for f in store.known_ingest_findings() if _mine(f, prefix)] + findings:
+    for f in [f for f in store.known_ingest_findings() if _mine(f, prefix) and still_rejected(f)] + findings:
         merged[(f["kind"], f.get("at_ms"), json.dumps(f.get("detail"), sort_keys=True, default=str))] = f
     findings = [merged[k] for k in sorted(merged, key=lambda k: (k[0], k[1] or 0, k[2]))]
     gaps = {}

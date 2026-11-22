@@ -300,3 +300,14 @@ def test_the_archive_waits_for_mysql_after_a_boot_and_gives_up_in_the_end():
     slept.clear()
     assert entry.wait_for_mysql(never, seconds=60, sleep=slept.append) is False
     assert sum(slept) == 60
+
+
+def test_a_windows_written_manifest_path_verifies_on_linux(tmp_path):
+    from bots.tradegenome_sentinel.store import ingest
+    body = '{"s": "ok", "data": []}'
+    rec = {"provenance": {"response_sha256": __import__("hashlib").sha256(body.encode()).hexdigest()}, "response_body": body}
+    raw = json.dumps(rec).encode()
+    (tmp_path / "1" / "2026").mkdir(parents=True)
+    (tmp_path / "1" / "2026" / "d.json").write_bytes(raw)
+    ok, reason, _ = ingest.verify_file(tmp_path, {"path": "1\\2026\\d.json", "sha256": __import__("hashlib").sha256(raw).hexdigest()})
+    assert ok, reason
