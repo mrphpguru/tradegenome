@@ -104,14 +104,26 @@ class Profile:
                 "periods": {k: [a.isoformat(), b.isoformat() if b else None] for k, (a, b) in self.periods.items()}}
 
 
+def _venue(key: str) -> dict:
+    """The market's facts from the platform's venue contract (contracts/venues/coindcx.json — the file Laravel onboards
+    the instruments from, ONE_PRODUCT_PLAN C3): name, CoinDCX pair, quote currency, tick, display decimals. Everything
+    the engine decides (fees, risk, units, periods, storage, the identities saved results are fingerprinted with) stays
+    here."""
+    import json
+    from pathlib import Path
+    venue = json.loads((Path(__file__).resolve().parents[3] / "contracts" / "venues" / "coindcx.json").read_text(encoding="utf-8"))
+    return next(m for m in venue["markets"] if m["key"] == key)
+
+
 def _gold() -> Profile:
-    tick = Decimal("0.01")
+    v = _venue("xau")
+    tick = Decimal(v["tick"])
     return Profile(
-        key="xau", name="Gold (CoinDCX XAU-USDT perpetual)", status=ACCEPTED,
-        spec=InstrumentSpec(instrument_id="coindcx:B-XAU_USDT", venue="coindcx", symbol="B-XAU_USDT", quote_ccy="USDT",
+        key="xau", name=v["name"], status=ACCEPTED,
+        spec=InstrumentSpec(instrument_id="coindcx:B-XAU_USDT", venue="coindcx", symbol=v["pair"], quote_ccy=v["quote_ccy"],
                             tick_size=tick, price_scale=6, contract_multiplier=None, multiplier_verified=False,
                             spec_version="coindcx-xau-1"),
-        feed_pair="B-XAU_USDT", display_decimals=2, fee_rate=Decimal("0.0001"), fee_confirmed=True,
+        feed_pair=v["pair"], display_decimals=v["display_decimals"], fee_rate=Decimal("0.0001"), fee_confirmed=True,
         risk_policy=RiskPolicy(version="xau-lq01-1", min_room=Decimal("10.00"), min_rr=Decimal("1.5"),
                                stop_sanity_atr=("15M", Decimal("0.25")), max_entries_per_day=4,
                                daily_stop_r=Decimal("-3"), max_hold=timedelta(hours=3)),
@@ -134,14 +146,15 @@ def _gold() -> Profile:
 
 
 def _natgas() -> Profile:
-    tick = Decimal("0.001")
+    v = _venue("natgas")
+    tick = Decimal(v["tick"])
     root = "storage/bot-sentinel/instruments/natgas"
     return Profile(
-        key="natgas", name="Natural gas (CoinDCX NATGAS-USDT perpetual)", status=APPROVED,
-        spec=InstrumentSpec(instrument_id="coindcx:B-NATGAS_USDT", venue="coindcx", symbol="B-NATGAS_USDT", quote_ccy="USDT",
+        key="natgas", name=v["name"], status=APPROVED,
+        spec=InstrumentSpec(instrument_id="coindcx:B-NATGAS_USDT", venue="coindcx", symbol=v["pair"], quote_ccy=v["quote_ccy"],
                             tick_size=tick, price_scale=6, contract_multiplier=None, multiplier_verified=False,
                             spec_version="coindcx-natgas-1"),
-        feed_pair="B-NATGAS_USDT", display_decimals=3, fee_rate=Decimal("0.000118"), fee_confirmed=True,
+        feed_pair=v["pair"], display_decimals=v["display_decimals"], fee_rate=Decimal("0.000118"), fee_confirmed=True,
         risk_policy=RiskPolicy(version="natgas-proposed-1", min_room=Decimal("0.010"), min_rr=Decimal("1.5"),
                                stop_sanity_atr=("15M", Decimal("0.25")), max_entries_per_day=4,
                                daily_stop_r=Decimal("-3"), max_hold=timedelta(hours=3)),
@@ -175,14 +188,15 @@ def _natgas() -> Profile:
 
 
 def _silver() -> Profile:
-    tick = Decimal("0.01")
+    v = _venue("xag")
+    tick = Decimal(v["tick"])
     root = "storage/bot-sentinel/instruments/xag"
     return Profile(
-        key="xag", name="Silver (CoinDCX XAG-USDT perpetual)", status=PROPOSED,
-        spec=InstrumentSpec(instrument_id="coindcx:B-XAG_USDT", venue="coindcx", symbol="B-XAG_USDT", quote_ccy="USDT",
+        key="xag", name=v["name"], status=PROPOSED,
+        spec=InstrumentSpec(instrument_id="coindcx:B-XAG_USDT", venue="coindcx", symbol=v["pair"], quote_ccy=v["quote_ccy"],
                             tick_size=tick, price_scale=6, contract_multiplier=None, multiplier_verified=False,
                             spec_version="coindcx-xag-1"),
-        feed_pair="B-XAG_USDT", display_decimals=2, fee_rate=Decimal("0.000118"), fee_confirmed=False,
+        feed_pair=v["pair"], display_decimals=v["display_decimals"], fee_rate=Decimal("0.000118"), fee_confirmed=False,
         risk_policy=RiskPolicy(version="xag-proposed-1", min_room=Decimal("0.31"), min_rr=Decimal("1.5"),
                                stop_sanity_atr=("15M", Decimal("0.25")), max_entries_per_day=4,
                                daily_stop_r=Decimal("-3"), max_hold=timedelta(hours=3)),
@@ -215,14 +229,15 @@ def _silver() -> Profile:
 
 
 def _crude() -> Profile:
-    tick = Decimal("0.01")
+    v = _venue("cl")
+    tick = Decimal(v["tick"])
     root = "storage/bot-sentinel/instruments/cl"
     return Profile(
-        key="cl", name="Crude oil WTI (CoinDCX CL-USDT perpetual)", status=PROPOSED,
-        spec=InstrumentSpec(instrument_id="coindcx:B-CL_USDT", venue="coindcx", symbol="B-CL_USDT", quote_ccy="USDT",
+        key="cl", name=v["name"], status=PROPOSED,
+        spec=InstrumentSpec(instrument_id="coindcx:B-CL_USDT", venue="coindcx", symbol=v["pair"], quote_ccy=v["quote_ccy"],
                             tick_size=tick, price_scale=6, contract_multiplier=None, multiplier_verified=False,
                             spec_version="coindcx-cl-1"),
-        feed_pair="B-CL_USDT", display_decimals=2, fee_rate=Decimal("0.000118"), fee_confirmed=False,
+        feed_pair=v["pair"], display_decimals=v["display_decimals"], fee_rate=Decimal("0.000118"), fee_confirmed=False,
         risk_policy=RiskPolicy(version="cl-proposed-1", min_room=Decimal("0.50"), min_rr=Decimal("1.5"),
                                stop_sanity_atr=("15M", Decimal("0.25")), max_entries_per_day=4,
                                daily_stop_r=Decimal("-3"), max_hold=timedelta(hours=3)),
@@ -257,9 +272,11 @@ def _crude() -> Profile:
     )
 
 
-def _crypto(key: str, pair: str, name: str, tick: Decimal, scale: Decimal, measured: str) -> Profile:
+def _crypto(key: str, scale: Decimal, measured: str) -> Profile:
     """Bitcoin and ether (owner 2026-11-10: "create viewer for both as we have other instrument"). Unit values are gold's
     times the measured ATR(5M) ratio (CoinDCX 1 Apr - 20 Oct 2026), on the market's tick, one tick minimum."""
+    v = _venue(key)
+    pair, name, tick = v["pair"], v["name"], Decimal(v["tick"])
     root = f"storage/bot-sentinel/instruments/{key}"
 
     def u(gold: str) -> Decimal:
@@ -268,10 +285,10 @@ def _crypto(key: str, pair: str, name: str, tick: Decimal, scale: Decimal, measu
     start = datetime(2026, 1, 9, tzinfo=UTC)  # the archive's first common day with the metals; older days are archived only
     return Profile(
         key=key, name=name, status=PROPOSED,
-        spec=InstrumentSpec(instrument_id=f"coindcx:{pair}", venue="coindcx", symbol=pair, quote_ccy="USDT",
+        spec=InstrumentSpec(instrument_id=f"coindcx:{pair}", venue="coindcx", symbol=pair, quote_ccy=v["quote_ccy"],
                             tick_size=tick, price_scale=6, contract_multiplier=Decimal(1), multiplier_verified=False,
                             spec_version=f"coindcx-{key}-1"),
-        feed_pair=pair, display_decimals=-tick.as_tuple().exponent, fee_rate=Decimal("0.00059"), fee_confirmed=False,
+        feed_pair=pair, display_decimals=v["display_decimals"], fee_rate=Decimal("0.00059"), fee_confirmed=False,
         risk_policy=RiskPolicy(version=f"{key}-proposed-1", min_room=u("10.00"), min_rr=Decimal("1.5"),
                                stop_sanity_atr=("15M", Decimal("0.25")), max_entries_per_day=4,
                                daily_stop_r=Decimal("-3"), max_hold=timedelta(hours=3)),
@@ -297,12 +314,12 @@ def _crypto(key: str, pair: str, name: str, tick: Decimal, scale: Decimal, measu
 
 
 def _btc() -> Profile:
-    return _crypto("btc", "B-BTC_USDT", "Bitcoin (CoinDCX BTC-USDT perpetual)", Decimal("0.1"), Decimal("27.88"),
+    return _crypto("btc", Decimal("27.88"),
                    "Measured 2026-11-10 (CoinDCX 1M, 1 Apr - 20 Oct): median price 74,687, ATR(5M) 91.1; ratio BTC/XAU 27.88.")
 
 
 def _eth() -> Profile:
-    return _crypto("eth", "B-ETH_USDT", "Ether (CoinDCX ETH-USDT perpetual)", Decimal("0.01"), Decimal("1.10"),
+    return _crypto("eth", Decimal("1.10"),
                    "Measured 2026-11-10 (CoinDCX 1M, 1 Apr - 20 Oct): median price 2,172.6, ATR(5M) 3.59; ratio ETH/XAU 1.10.")
 
 
