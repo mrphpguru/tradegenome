@@ -103,6 +103,7 @@ done; these are still open, in the agreed order:
 1. ✓ Strategies page phone overflow fixed 20 Nov (DS3 F23). Then the clearer alert wording:
    "Small gap: 0.97, the rule needs more than 1.00" and a "Next: …" line in every step's text (cards are done, the
    text bodies are not).
+   - 22 Nov DONE: the alert wording — "Small gap: 0.97, the rule needs more than 1.00" (EMA5 small gap + near-miss texts) and a "Next: …" line in every step of every strategy (EMA5 + near misses, EMA buy, trend200, FVG after CHoCH); a closed step says what it now watches for. 217 alert / strategy tests pass; sentinel@alerts restarted.
 2. Two wallets on the chart: the viewer still draws one position per market.
 3. After the 25 Nov shadow report: coach C4 (Telegram READY carries size, verdict, Took / Left), then C2 (Take / Skip
    sheet, skip reasons, SL-within-2-min guard, after-trade review), then C3 (personal cohorts in SELF, weekly coach).
