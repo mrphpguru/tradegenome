@@ -7,6 +7,8 @@ into our stable JSON contract happens HERE — Laravel never sees raw SDK fields
 from __future__ import annotations
 
 import logging
+import threading
+import time
 from datetime import datetime, timezone
 from typing import Any
 
@@ -82,9 +84,26 @@ def status() -> dict:
     }
 
 
+_pace_lock = threading.Lock()
+_pace_last = [0.0]
+
+
+def _pace() -> None:
+    """Every Kotak call waits its turn: at most config.MAX_CALLS_PER_SECOND, across all the sidecar's request threads
+    (FastAPI serves requests in parallel; several capture runs call at once). Kotak answered "too many request
+    received" when they burst together (23 Nov, doc 17)."""
+    gap = 1.0 / max(config.MAX_CALLS_PER_SECOND, 0.1)
+    with _pace_lock:
+        wait = _pace_last[0] + gap - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
+        _pace_last[0] = time.monotonic()
+
+
 def _client() -> Any:
     if _state.client is None:
         raise RuntimeError("Not connected — call /session/login first.")
+    _pace()
     return _state.client
 
 

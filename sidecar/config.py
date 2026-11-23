@@ -35,6 +35,10 @@ class Config:
     # (hands-off daily login). Without it, pass the code to /session/login.
     TOTP_SECRET: str | None = _clean(os.environ.get("KOTAK_TOTP_SECRET"))
 
+    # doc 17: at most this many Kotak API calls a second from this sidecar, whoever calls it. Kotak allows 10 requests a
+    # second across all its APIs, but refused us at ~6 sidecar calls a second (one call can be several requests).
+    MAX_CALLS_PER_SECOND: float = float(os.environ.get("KOTAK_MAX_CALLS_PER_SECOND", "5"))
+
 
 
     SMART_API_KEY = _clean(os.environ.get("SMART_API_KEY"))
