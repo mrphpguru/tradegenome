@@ -99,7 +99,7 @@ final class CandleHealth
             $expected = $this->session->expectedElapsedMinutes($sessionKey, $now);
             $hasExpectation = $expected !== null && $expected > 0;
             $missing = $hasExpectation ? max(0, $expected - $todayBars) : null;
-            $coverage = $hasExpectation ? min(1.0, $todayBars / $expected) : null;
+            $coverage = $hasExpectation ? (float) min(1.0, $todayBars / $expected) : null;  // PHP 8.5: min() of equal 1.0 / 1 returns the int
 
             // days held change about once a day: counted at most every 10 minutes (a full scan, ~0.2 s each, F51)
             $retentionDays = $instrumentId === null ? 0 : (int) Cache::remember("candle-health:days:{$instrumentId}", self::SLOW_CACHE_S,
