@@ -192,6 +192,7 @@ class LiveSource:
         self.building = False
         self.building_since: datetime | None = None  # when the running build started (live/build_watch.py)
         self.watch = None  # live/build_watch.BuildWatch, started by the viewer
+        self.on_built, self.publish_error = None, None  # doc 96 W1: called with each finished build
         self.build_error: str | None = None
         self.revisions: list[dict] = []
         self.consistency: dict | None = None
@@ -490,8 +491,13 @@ class LiveSource:
     def _build_loop(self, gen: int = 0) -> None:
         while True:
             try:
-                self.rebuild()
+                snap = self.rebuild()
                 self.build_error = None
+                if self.on_built is not None:  # doc 96 W1: the build's result leaves the process (shadow / worker)
+                    try:
+                        self.on_built(snap)
+                    except Exception as e:  # noqa: BLE001 - publishing never breaks the build
+                        self.publish_error = f"{type(e).__name__}: {e}"[:300]
             except Exception as e:  # surfaced in the status and the build log (live/build_watch.py), never hidden
                 self.build_error = f"{type(e).__name__}: {e}"[:300]
             with self.lock:
@@ -537,9 +543,9 @@ class LiveSource:
                   "label": "ungated live data — lq-0.5 rules applied for observation; not a research dataset"})
         return s
 
-    def day(self, start: datetime, end: datetime) -> dict | None:
-        """Replay day from the latest facts build (bars and facts only up to that build's as-of time)."""
-        snap = self.snap
+    def day(self, start: datetime, end: datetime, snap: dict | None = None) -> dict | None:
+        """Replay day from the latest facts build, or the given one (bars and facts only up to that build's as-of time)."""
+        snap = snap if snap is not None else self.snap
         if snap is None:
             return None
         bars = {tf.label: [bar_row(o, c, b) for o, c, b in snap["bars"][tf] if start - w <= o and c <= end]

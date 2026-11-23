@@ -49,6 +49,9 @@ def main(name: str) -> None:
     if name.startswith("viewer-"):
         from bots.tradegenome_sentinel.viewer import server
         server.main(viewer_argv(name.removeprefix("viewer-")))
+    elif name.startswith("compute-"):  # doc 96 W1: a market's live compute worker
+        from bots.tradegenome_sentinel.live import compute_worker
+        compute_worker.run(name.removeprefix("compute-"))
     elif name in MODULES:
         sys.argv = MODULES[name]
         runpy.run_module(f"bots.tradegenome_sentinel.{MODULES[name][0]}", run_name="__main__")

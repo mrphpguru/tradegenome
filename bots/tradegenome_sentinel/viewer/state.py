@@ -185,6 +185,9 @@ class State:
         follow = self.profile.key in bus.worker_markets()
         if not follow:
             feed.refill_holes()
+        from bots.tradegenome_sentinel.live import compute_worker
+        if self.profile.key in compute_worker.listed("shadow"):  # doc 96 W1: this viewer's builds compared with the worker's
+            self.live.on_built = compute_worker.Publisher(self.profile.key, "viewer", self.live)
         self.live.request_rebuild()
         threading.Thread(target=feed.follow if follow else feed.run, args=(self.live.request_rebuild, self.stop),
                          daemon=True).start()
