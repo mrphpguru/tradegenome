@@ -95,9 +95,9 @@ return [
                 'min_request_interval_ms' => ['source' => LimitSource::Unknown->value],
                 // fyers.in/api-docs/v3/getting-started/plans-and-limits (since 16 Oct 2026), DATA APIs, STANDARD plan
                 // (Prime: 10/s, 500/min, 500,000/day). Over the per-minute limit more than 3 times in a day = blocked
-                // for the rest of the day (error -429). Plan not yet confirmed by the owner: Standard assumed (doc 17 Z2).
+                // for the rest of the day (error -429). The owner's account is on the STANDARD plan (confirmed 23 Nov 2026).
                 'requests_per_second' => ['value' => 5, 'source' => LimitSource::VendorDocumented->value,
-                    'note' => 'data APIs, Standard plan (assumed until the owner confirms)'],
+                    'note' => 'data APIs, Standard plan (owner confirmed 23 Nov 2026)'],
                 'requests_per_minute' => ['value' => 50, 'source' => LimitSource::VendorDocumented->value,
                     'note' => 'data APIs, Standard plan; >3 breaches a day = blocked for the day'],
                 'max_concurrent_requests' => ['source' => LimitSource::Unknown->value],
