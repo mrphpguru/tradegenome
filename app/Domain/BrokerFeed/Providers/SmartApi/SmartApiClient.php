@@ -4,8 +4,11 @@ namespace App\Domain\BrokerFeed\Providers\SmartApi;
 
 use App\Domain\BrokerFeed\Exceptions\BrokerAuthException;
 use App\Domain\BrokerFeed\Exceptions\BrokerFeedException;
+use Illuminate\Contracts\Redis\LimiterTimeoutException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Redis;
+use Throwable;
 
 /**
  * Low-level authenticated HTTP against SmartAPI. Builds the required header
@@ -19,10 +22,32 @@ final class SmartApiClient
     public function __construct(private readonly SmartApiConfig $config) {}
 
     /**
+     * Wait for a slot in the limiter every process shares (docs/api-work/17): separate capture runs, the bar sync and
+     * the backfill each paced themselves, but together they reached SmartAPI's 10 a second and got HTTP 403 (23 Nov).
+     * A request that would exceed the group's rate waits instead of being refused. Redis unavailable → no shared
+     * limiter (never a lost request because of the limiter itself).
+     */
+    private function permit(string $group): void
+    {
+        if (! config('brokerfeed.smartapi.shared_limiter', true)) {
+            return;
+        }
+        $perSecond = (int) (config("brokerfeed.smartapi.per_second.{$group}") ?? 3);
+        try {
+            Redis::throttle("smartapi:limit:{$group}")->allow(max(1, $perSecond))->every(1)->block(20)->then(fn () => true);
+        } catch (LimiterTimeoutException) {
+            throw new BrokerFeedException("SmartAPI {$group}: waited 20 s for our own rate limit (too many requests queued)");
+        } catch (Throwable) {
+            // Redis down: go on without the shared limiter
+        }
+    }
+
+    /**
      * @return array<string, mixed> the `data` payload (jwtToken, refreshToken, feedToken)
      */
     public function loginByPassword(string $totp, ?string $privateKey = null): array
     {
+        $this->permit('login');
         $response = Http::withHeaders($this->baseHeaders($privateKey))
             ->timeout(self::TIMEOUT)
             ->post($this->url('/rest/auth/angelbroking/user/v1/loginByPassword'), [
@@ -104,6 +129,7 @@ final class SmartApiClient
     ): array {
         // Historical Data is a separate SmartAPI app, so its X-PrivateKey may differ
         // from the login/feeds key (falls back to the main key when not configured).
+        $this->permit('candles');
         $response = Http::withHeaders($this->authHeaders($jwtToken, $this->config->historicalKey()))
             ->timeout(self::TIMEOUT)
             ->post($this->url('/rest/secure/angelbroking/historical/v1/getCandleData'), [
@@ -129,6 +155,7 @@ final class SmartApiClient
     {
         // Market Data is entitled to the data app key (which may differ from the login key),
         // so it carries its own X-PrivateKey — same arrangement as getCandleData.
+        $this->permit('quotes');
         $response = Http::withHeaders($this->authHeaders($jwtToken, $privateKey))
             ->timeout(self::TIMEOUT)
             ->post($this->url('/rest/secure/angelbroking/market/v1/quote/'), [

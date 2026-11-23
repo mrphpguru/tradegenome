@@ -185,4 +185,38 @@ class SmartApiQuoteProviderTest extends TestCase
         $this->provider()->quotesFor([$leg]);
         $this->assertSame(2, $logins());
     }
+
+    /** doc 17: every SmartAPI call takes a slot in the limiter all processes share (per group: quotes, candles, login). */
+    public function test_each_call_waits_for_a_slot_in_the_shared_limiter_of_its_group(): void
+    {
+        $this->configureSmartApi();
+        config(['brokerfeed.smartapi.shared_limiter' => true]);
+        $groups = [];
+        $builder = new class($groups)
+        {
+            public function __construct(public array &$groups) {}
+            public function allow($n) { return $this; }
+            public function every($s) { return $this; }
+            public function block($s) { return $this; }
+            public function then($cb) { return $cb(); }
+        };
+        \Illuminate\Support\Facades\Redis::shouldReceive('throttle')->andReturnUsing(function ($key) use ($builder) {
+            $builder->groups[] = $key;
+
+            return $builder;
+        });
+        Http::fake([
+            'https://smartapi.test/rest/auth/angelbroking/user/v1/loginByPassword' => Http::response(['status' => true,
+                'data' => ['jwtToken' => 'jwt', 'refreshToken' => 'r', 'feedToken' => 'f']], 200),
+            'https://smartapi.test/rest/secure/angelbroking/market/v1/quote/' => Http::response(['status' => true,
+                'data' => ['fetched' => [], 'unfetched' => []]], 200),
+        ]);
+        $leg = InstrumentMaster::create(['source' => 'smartapi', 'exchange' => 'NFO', 'instrument_token' => '55501',
+            'symbol' => 'NIFTY24000CE', 'name' => 'NIFTY', 'instrument_type' => 'OPTIDX', 'option_type' => 'CE',
+            'strike_price' => 24000, 'expiry_date' => now()->addDays(3)->toDateString()]);
+
+        $this->provider()->quotesFor([$leg]);
+
+        $this->assertSame(['smartapi:limit:login', 'smartapi:limit:quotes'], $groups);
+    }
 }

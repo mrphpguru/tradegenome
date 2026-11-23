@@ -20,7 +20,9 @@
     <php>
         <env name="APP_ENV" value="testing"/>
         <env name="LOG_CHANNEL" value="null"/>
-        <env name="MARKETDATA_BARS_YIELD_SECONDS" value="0"/><!-- the bar sync never waits in tests --><!-- tests never write the real log (they ran in the live checkout on 23 Nov and filled it with their own fake errors) -->
+        <env name="MARKETDATA_BARS_YIELD_SECONDS" value="0"/><!-- the bar sync never waits in tests -->
+        <env name="REDIS_DB" value="15"/><env name="REDIS_CACHE_DB" value="15"/><env name="REDIS_PREFIX" value="tg-test-"/><!-- tests never share Redis keys with the live counters / limiters -->
+        <env name="SMARTAPI_SHARED_LIMITER" value="false"/><!-- tests never write the real log (they ran in the live checkout on 23 Nov and filled it with their own fake errors) -->
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>

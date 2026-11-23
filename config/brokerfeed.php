@@ -70,6 +70,10 @@ return [
         // Angel One's current API host. The legacy apiconnect.angelbroking.com authenticates
         // login but the market/historical endpoints reject it — use apiconnect.angelone.in.
         'base'        => env('SMARTAPI_BASE', 'https://apiconnect.angelone.in'),
+        // doc 17: one limiter shared by every process that calls SmartAPI (Redis), per endpoint group, a little under the
+        // published limits (quotes 10/s, login 1/s; candles: 3/s is what stopped the refusals). Off = no shared limiter.
+        'shared_limiter' => (bool) env('SMARTAPI_SHARED_LIMITER', true),
+        'per_second' => ['candles' => 3, 'quotes' => 9, 'login' => 1, 'other' => 3],
         'api_key'     => env('SMARTAPI_CLIENT_ID'),   // X-PrivateKey for the trading/connect app
         // Angel binds market-feed + historical entitlement to the app key used AT LOGIN; the
         // trading key is rejected ("Invalid API Key"). One "data" app key serves both — set it
