@@ -17,6 +17,12 @@ class FakeRedis:
     def xrange(self, name):
         return self.s.get(name, [])
 
+    def set(self, k, v, ex=None):
+        self.s[k] = v
+
+    def get(self, k):
+        return self.s.get(k)
+
 
 def build(now):
     src, feed, *_ = live_source(now, end=now)
@@ -34,6 +40,7 @@ def test_two_separate_builds_of_the_same_minutes_publish_the_same_digest():
     cw.Publisher("btc", "viewer", b, r)(sb)
     out = cw.compare("btc", r)
     assert (out["common"], out["identical"], out["different_count"]) == (1, 1, 0)
+    assert cw.explain("btc", sa["asof_ms"], r) == []  # the kept answers are equal too
 
 
 def test_a_different_answer_is_reported_with_the_part_that_differs():

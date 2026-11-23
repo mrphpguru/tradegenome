@@ -7,6 +7,7 @@ the entry zones) to Redis, and `compare` matches them minute by minute. Nothing 
 
     python -m bots.tradegenome_sentinel.live.compute_worker run btc        the worker (job sentinel@compute-btc)
     python -m bots.tradegenome_sentinel.live.compute_worker compare btc    worker vs viewer, every common minute
+    python -m bots.tradegenome_sentinel.live.compute_worker explain btc MS where one minute's answers differ (kept 2 h)
 """
 from __future__ import annotations
 
@@ -15,11 +16,13 @@ import json
 import sys
 import threading
 import time
+import zlib
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 SWITCH = Path(__file__).resolve().parent / "compute_markets.json"
 STREAM = "md:shadow:compute:{market}:{who}"
+RESULT = "md:shadow:result:{market}:{who}:{asof}"
 MAXLEN = 5000  # ~3 days of builds
 PARTS = ("facts", "regime", "day", "entryzones")
 
@@ -50,7 +53,10 @@ def result(live, snap: dict) -> dict:
 
 
 def digest(live, snap: dict, who: str) -> dict:
-    res = result(live, snap)
+    return digest_of(result(live, snap), snap, who)
+
+
+def digest_of(res: dict, snap: dict, who: str) -> dict:
     parts = {k: _sha(res[k]) for k in PARTS}
     return {"who": who, "asof_ms": res["asof_ms"], "built_at": snap["built_at"], "all": _sha(parts), **parts,
             "minutes": len(snap["bars"].get(next(iter(snap["bars"])), [])) if snap.get("bars") else 0}
@@ -66,7 +72,11 @@ class Publisher:
         if self.r is None:
             from bots.tradegenome_sentinel.live import bus
             self.r = bus.RedisBus().r
-        d = digest(self.live, snap, self.who)
+        res = result(self.live, snap)
+        d = digest_of(res, snap, self.who)
+        # the full answer, kept 2 h, so a difference can be read, not only seen (shadow only)
+        self.r.set(RESULT.format(market=self.market, who=self.who, asof=res["asof_ms"]),
+                   zlib.compress(json.dumps(res, sort_keys=True, default=str).encode()).hex(), ex=7200)
         self.r.xadd(STREAM.format(market=self.market, who=self.who), {"d": json.dumps(d)}, maxlen=MAXLEN, approximate=True)
 
 
@@ -90,6 +100,39 @@ def compare(market: str, r=None) -> dict:
             "identical": len(common) - len(diff), "different": diff[-20:], "different_count": len(diff),
             "first": datetime.fromtimestamp(common[0] / 1000, UTC).isoformat() if common else None,
             "last": datetime.fromtimestamp(common[-1] / 1000, UTC).isoformat() if common else None}
+
+
+def explain(market: str, asof_ms: int, r=None, limit: int = 15) -> list[str]:
+    """Where the worker's and the viewer's answers for one minute differ (paths and both values), from the kept results."""
+    if r is None:
+        from bots.tradegenome_sentinel.live import bus
+        r = bus.RedisBus().r
+    got = [r.get(RESULT.format(market=market, who=w, asof=asof_ms)) for w in ("worker", "viewer")]
+    if None in got:
+        return ["a result is no longer kept (2 h) or was not built by both"]
+    a, b = (json.loads(zlib.decompress(bytes.fromhex(g))) for g in got)
+    out: list[str] = []
+
+    def walk(x, y, path):
+        if len(out) >= limit:
+            return
+        if type(x) is not type(y):
+            out.append(f"{path}: type {type(x).__name__} vs {type(y).__name__}")
+        elif isinstance(x, dict):
+            for k in sorted(set(x) | set(y)):
+                if k not in x or k not in y:
+                    out.append(f"{path}/{k}: only in {'viewer' if k not in x else 'worker'}")
+                else:
+                    walk(x[k], y[k], f"{path}/{k}")
+        elif isinstance(x, list):
+            if len(x) != len(y):
+                out.append(f"{path}: {len(x)} items (worker) vs {len(y)} (viewer)")
+            for i, (p, q) in enumerate(zip(x, y)):
+                walk(p, q, f"{path}[{i}]")
+        elif x != y:
+            out.append(f"{path}: worker {str(x)[:90]!r} · viewer {str(y)[:90]!r}")
+    walk(a, b, "")
+    return out
 
 
 def run(market: str) -> None:
@@ -122,10 +165,12 @@ def run(market: str) -> None:
 
 
 def main(argv: list[str]) -> None:
-    if len(argv) != 2 or argv[0] not in ("run", "compare"):
+    if len(argv) < 2 or argv[0] not in ("run", "compare", "explain"):
         raise SystemExit(__doc__)
     if argv[0] == "run":
         run(argv[1])
+    elif argv[0] == "explain":  # explain <market> <asof ms>
+        print("\n".join(explain(argv[1], int(argv[2]))))
     else:
         print(json.dumps(compare(argv[1]), indent=1))
 
