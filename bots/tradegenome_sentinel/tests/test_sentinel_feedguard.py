@@ -196,6 +196,9 @@ class FakeRedis(dict):
     def get(self, k):
         return super().get(k)
 
+    def mget(self, keys):
+        return [super(FakeRedis, self).get(k) for k in keys]
+
 
 def test_requests_near_or_over_a_limit_are_reported_once_and_never_repeated_within_the_hour():
     from pathlib import Path
@@ -209,7 +212,8 @@ def test_requests_near_or_over_a_limit_are_reported_once_and_never_repeated_with
     alerts = []
     w = UsageWatch(alerts.append, Path("/tmp"), redis_factory=lambda: r)
     out = w.tick(datetime(2026, 11, 23, 6, 1, 5, tzinfo=UTC), doc)
-    assert out["fyers"] == {"last_minute": 45, "today": 1200, "limits": {"per_minute": 50, "per_day": 5000}}
+    assert out["fyers"] == {"last_minute": 45, "today": 1200, "peak_second": 0, "peak_at_second": None,
+                            "limits": {"per_minute": 50, "per_day": 5000}}
     assert len(alerts) == 1 and alerts[0].startswith("fyers requests last minute: 45 of 50 allowed (90%)")
     r["md:usage:fyers:m:202611230601"] = "52"
     w.tick(datetime(2026, 11, 23, 6, 2, 5, tzinfo=UTC), doc)
@@ -217,3 +221,13 @@ def test_requests_near_or_over_a_limit_are_reported_once_and_never_repeated_with
     r["md:usage:fyers:m:202611230602"] = "47"
     w.tick(datetime(2026, 11, 23, 6, 3, 5, tzinfo=UTC), doc)
     assert len(alerts) == 2  # "near" already said within the hour
+
+
+def test_the_peak_second_of_the_last_minute_is_reported():
+    from pathlib import Path
+    from bots.tradegenome_sentinel.feedguard.usage import UsageWatch
+    r = FakeRedis({"md:usage:kotak:s:20261123060005": "12", "md:usage:kotak:s:20261123060006": "3",
+                   "md:usage:kotak:m:202611230600": "15"})
+    doc = {"usage": {"prefix": "md:usage", "providers": ["kotak"], "limits": {}}}
+    out = UsageWatch(lambda m: None, Path("/tmp"), redis_factory=lambda: r).tick(datetime(2026, 11, 23, 6, 1, 5, tzinfo=UTC), doc)
+    assert (out["kotak"]["peak_second"], out["kotak"]["peak_at_second"]) == (12, 5)

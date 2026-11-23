@@ -46,9 +46,14 @@ class UsageWatch:
         out = {}
         for p in u["providers"]:
             m = int(r.get(f"{u['prefix']}:{p}:m:{minute:%Y%m%d%H%M}") or 0)
+            secs = [f"{u['prefix']}:{p}:s:{minute + timedelta(seconds=s):%Y%m%d%H%M%S}" for s in range(60)]
+            per_s = [int(v or 0) for v in r.mget(secs)]
+            peak = max(per_s) if per_s else 0
+            peak_at = per_s.index(peak) if peak else None
             d = int(r.get(f"{u['prefix']}:{p}:d:{minute:%Y%m%d}") or 0)
             lim = (u.get("limits") or {}).get(p, {})
-            out[p] = {"last_minute": m, "today": d, "limits": {k: v["value"] for k, v in lim.items()}}
+            out[p] = {"last_minute": m, "today": d, "peak_second": peak, "peak_at_second": peak_at,
+                      "limits": {k: v["value"] for k, v in lim.items()}}
             for key, used, every in (("per_minute", m, timedelta(hours=1)), ("per_day", d, timedelta(days=1))):
                 cap = (lim.get(key) or {}).get("value")
                 if not cap:

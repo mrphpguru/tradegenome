@@ -49,6 +49,7 @@ class ProviderUsageTest extends TestCase
         $keys = array_map(fn ($c) => $c[0].' '.$c[1], $calls);
         $this->assertContains('incr md:usage:fyers:m:'.gmdate('YmdHi'), $keys);
         $this->assertContains('incr md:usage:fyers:d:'.gmdate('Ymd'), $keys);
+        $this->assertContains('incr md:usage:fyers:s:'.gmdate('YmdHis'), array_map(fn ($k) => substr($k, 0, -2).'', $keys) === [] ? [] : $keys);
         $this->assertContains(['hincrby', 'md:usage:fyers:ep:'.gmdate('Ymd'), 'history'], $calls);
     }
 

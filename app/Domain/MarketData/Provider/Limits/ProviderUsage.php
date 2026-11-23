@@ -15,6 +15,7 @@ use Throwable;
  * delays or fails a request: a Redis problem is skipped.
  *
  * Keys: md:usage:<provider>:m:<YmdHi UTC>  (2 days)  · md:usage:<provider>:d:<Ymd UTC>  (8 days)
+ *       md:usage:<provider>:s:<YmdHis UTC> (15 min: the per-second peaks, doc 17 Z3 — refusals come from bursts)
  *       md:usage:<provider>:ep:<Ymd UTC>   hash endpoint → count (8 days)
  */
 final class ProviderUsage
@@ -84,8 +85,11 @@ final class ProviderUsage
         $minute = self::PREFIX.":{$provider}:m:".gmdate('YmdHi', $at);
         $day = self::PREFIX.":{$provider}:d:".gmdate('Ymd', $at);
         $eps = self::PREFIX.":{$provider}:ep:".gmdate('Ymd', $at);
+        $second = self::PREFIX.":{$provider}:s:".gmdate('YmdHis', $at);
         try {
-            Redis::pipeline(function ($pipe) use ($minute, $day, $eps, $endpoint) {
+            Redis::pipeline(function ($pipe) use ($second, $minute, $day, $eps, $endpoint) {
+                $pipe->incr($second);
+                $pipe->expire($second, 900);
                 $pipe->incr($minute);
                 $pipe->expire($minute, 2 * 86400);
                 $pipe->incr($day);
