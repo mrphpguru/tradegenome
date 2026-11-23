@@ -189,6 +189,28 @@ class ProviderRouterTest extends TestCase
         $this->assertSame(RoutingOutcome::RateLimited, $result->attempts[0]->outcome);
     }
 
+    /** doc 17 Z2: a fallback never spends the last 20 % of its own budget; the intended provider is never held back. */
+    public function test_a_fallback_at_80_percent_of_its_budget_is_not_asked(): void
+    {
+        $limits = ['alpha' => ['type' => 'x', 'limits' => ['requests_per_day' => ['value' => 100, 'source' => 'vendor_documented']]],
+            'beta' => ['type' => 'x', 'limits' => ['requests_per_day' => ['value' => 100, 'source' => 'vendor_documented']]]];
+        $usage = new \App\Domain\MarketData\Provider\Limits\ProviderUsage;
+        \Illuminate\Support\Facades\Redis::shouldReceive('get')->andReturn('80');  // every provider: 80 requests today
+        \Illuminate\Support\Facades\Redis::shouldReceive('pipeline')->andReturnNull();
+        $alpha = $this->adapter('alpha', throws: new RuntimeException('down'));
+        $beta = $this->adapter('beta', bars: 3);
+        $router = new ProviderRouter(new CandleAcquisitionRegistry([$alpha, $beta]), new ProviderLimitRegistry($limits),
+            new ProviderHealthRecorder(), $usage);
+
+        $result = $router->fetchCandles($this->instrument(), Granularity::M1, $this->window(), ['alpha', 'beta']);
+
+        $this->assertSame(1, $alpha->fetchCalls, 'the intended provider is asked whatever its count');
+        $this->assertSame(0, $beta->fetchCalls, 'the fallback is not spent past 80 %');
+        $this->assertSame(RoutingOutcome::RateLimited, $result->attempts[1]->outcome);
+        $this->assertStringContainsString('own request budget', (string) $result->attempts[1]->detail);
+        $this->assertSame([], $result->bars);
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────────────────────
 
     private function instrument(): Instrument

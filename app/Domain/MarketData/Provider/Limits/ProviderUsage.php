@@ -42,6 +42,37 @@ final class ProviderUsage
         return null;
     }
 
+    /**
+     * Why this provider must not be asked now, or null: today's or this minute's requests have reached $share of a
+     * declared limit (doc 17 Z2). Used before a FALLBACK, where the request can wait (bars are fetched again by the
+     * sync's watermark or the nightly history fill) but a blocked account cannot (Fyers: three per-minute breaches =
+     * blocked for the day). Unknown limits and an unreadable counter never block.
+     */
+    public function overBudget(string $provider, ProviderLimits $limits, float $share = 0.8, ?int $atEpoch = null): ?string
+    {
+        $at = $atEpoch ?? time();
+        $checks = [
+            [LimitDimension::RequestsPerMinute, self::PREFIX.":{$provider}:m:".gmdate('YmdHi', $at), 'this minute'],
+            [LimitDimension::RequestsPerDay, self::PREFIX.":{$provider}:d:".gmdate('Ymd', $at), 'today'],
+        ];
+        foreach ($checks as [$dim, $key, $when]) {
+            $cap = $limits->limit($dim);
+            if (! $cap->isKnown() || ! $cap->value) {
+                continue;
+            }
+            try {
+                $used = (int) Redis::get($key);
+            } catch (Throwable) {
+                return null;
+            }
+            if ($used >= $cap->value * $share) {
+                return sprintf('own request budget: %d of %d %s (%s)', $used, (int) $cap->value, $when, $dim->value);
+            }
+        }
+
+        return null;
+    }
+
     public function record(string $url, ?int $atEpoch = null): void
     {
         $hit = $this->classify($url);

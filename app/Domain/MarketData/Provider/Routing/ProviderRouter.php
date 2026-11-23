@@ -2,6 +2,7 @@
 
 namespace App\Domain\MarketData\Provider\Routing;
 
+use App\Domain\MarketData\Provider\Limits\ProviderUsage;
 use App\Domain\Dataset\DTOs\TimeWindow;
 use App\Domain\Dataset\Enums\Granularity;
 use App\Domain\MarketData\Acquisition\Contracts\CandleAcquisition;
@@ -33,6 +34,7 @@ final class ProviderRouter
         private readonly CandleAcquisitionRegistry $adapters,
         private readonly ProviderLimitRegistry $limits,
         private readonly ProviderHealthRecorder $health,
+        private readonly ?ProviderUsage $usage = null,
     ) {}
 
     /**
@@ -78,6 +80,15 @@ final class ProviderRouter
             if ($adapter instanceof ReportsAvailability && ! $adapter->isAvailable()) {
                 $attempts[] = new RoutingAttempt($provider, RoutingOutcome::Unavailable,
                     'adapter reports it is not usable right now');
+
+                continue;
+            }
+
+            // A FALLBACK never spends the last 20 % of a provider's own budget (doc 17 Z2, 23 Nov): bars can be fetched
+            // again later, a blocked account cannot be unblocked today. The intended provider is never held back here.
+            if ($requested !== null && $this->usage !== null
+                && ($why = $this->usage->overBudget($provider, $this->limits->for($provider))) !== null) {
+                $attempts[] = new RoutingAttempt($provider, RoutingOutcome::RateLimited, $why);
 
                 continue;
             }
