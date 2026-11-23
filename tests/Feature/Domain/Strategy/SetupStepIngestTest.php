@@ -51,7 +51,7 @@ class SetupStepIngestTest extends TestCase
 
         $this->assertSame(3, $ingest->ingest('xau')['inserted']);   // the level alert is not a strategy step
         $this->assertSame(0, $ingest->ingest('xau')['inserted']);   // once only
-        $steps = StrategySetupStep::query()->where('setup_key', 'ema5|short|1795209120000')->orderBy('id')->get();
+        $steps = StrategySetupStep::query()->where('market', 'xau')->where('setup_key', 'ema5|short|1795209120000')->orderBy('id')->get();
         $this->assertSame(['Forming', 'Setup ready', 'Result'], $steps->pluck('step')->all());
         $this->assertSame('short', $steps[0]->side);
         $this->assertTrue($steps[1]->is_ready);

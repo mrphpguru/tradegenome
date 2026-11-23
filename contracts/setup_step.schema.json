@@ -13,7 +13,7 @@
     "at_ms": {"type": "integer", "description": "the candle the step is about (epoch ms, UTC)"},
     "tf": {"type": "string"},
     "event": {"type": "string", "description": "the strategy's own event name"},
-    "card": {"type": "string", "description": "the setup id: <strategy>|<side>|<ms>…; every step of one setup has it (from 19 Nov 2026 15:46 UTC)"},
+    "card": {"type": "string", "description": "the setup id: <strategy>|<side>|<ms>…; every step of one setup has it (from 19 Nov 2026 15:46 UTC). Unique within its MARKET only: a setup is market + card"},
     "step": {"type": "object", "description": "from 23 Nov 2026: the step as the card rule saw it",
       "properties": {"name": {"type": ["string", "null"]}, "ready": {"type": "boolean"}, "after": {"type": "boolean"},
         "end": {"enum": [null, "done", "ended"]}, "head": {"type": ["string", "null"]}}},
