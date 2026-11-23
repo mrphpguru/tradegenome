@@ -1,0 +1,5 @@
+[Unit]
+Description=TradeGenome: reboot only if an update needs it (new kernel / core library)
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'if [ -f /var/run/reboot-required ]; then logger -t tradegenome "reboot for updates: $(cat /var/run/reboot-required.pkgs 2>/dev/null | tr "\n" " ")"; /sbin/shutdown -r +1 "TradeGenome weekly update reboot"; else logger -t tradegenome "no reboot needed"; fi'

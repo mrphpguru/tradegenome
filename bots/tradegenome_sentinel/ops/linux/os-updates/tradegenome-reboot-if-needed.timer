@@ -1,0 +1,6 @@
+# Sunday 04:00 IST: NSE / MCX closed for the weekend; every service starts by itself after a reboot (checked 22 Nov)
+[Timer]
+OnCalendar=Sun *-*-* 04:00 Asia/Kolkata
+Persistent=false
+[Install]
+WantedBy=timers.target

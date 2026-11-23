@@ -1,0 +1,14 @@
+// TradeGenome (owner 23 Nov 2026: "Ubuntu up to date always"). Every installed source, not only security.
+Unattended-Upgrade::Origins-Pattern {
+	"origin=Ubuntu,archive=${distro_codename}-updates";
+	"origin=Ubuntu,archive=${distro_codename}-security";
+	"origin=LP-PPA-ondrej-php";
+	"origin=Google LLC";
+	"site=pkgs.tailscale.com";
+	"site=packages.openvpn.net";
+};
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
+Unattended-Upgrade::Remove-Unused-Dependencies "true";
+// reboots happen in the weekly window (tradegenome-reboot-if-needed.timer), never in the middle of a session
+Unattended-Upgrade::Automatic-Reboot "false";
+Unattended-Upgrade::SyslogEnable "true";
