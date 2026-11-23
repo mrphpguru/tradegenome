@@ -21,7 +21,7 @@ class MarketHealthJsonCommand extends Command
     public function handle(CandleHealth $candles, SchedulerHealth $scheduler, FeedHealth $feeds): int
     {
         $out = [];
-        $out['candles'] = $this->section(fn () => array_map(fn ($r) => ['name' => $r['name'], 'status' => $r['status'],
+        $out['candles'] = $this->section(fn () => array_map(fn ($r) => ['name' => $r['name'], 'key' => $r['key'] ?? null, 'status' => $r['status'],
             'open' => (bool) $r['open'], 'age' => $r['age'], 'today' => $r['todayBars'], 'expected' => $r['expected']],
             $candles->snapshot()['rows']));
         $out['scheduler'] = $this->section(fn () => array_values(array_map(fn ($j) => ['command' => $j['command'], 'status' => $j['status']],

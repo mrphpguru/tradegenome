@@ -22,6 +22,13 @@ final class ProviderUsage
 {
     public const PREFIX = 'md:usage';
 
+    /**
+     * Endpoints a sidecar answers itself (Fyers status is cached 60 s in the sidecar): listed per endpoint for the day
+     * but never counted against the broker's budget. Counting them made Fyers look 6,310 of 5,000 used on 23 Nov, so
+     * the router refused the Fyers fallback while SmartAPI refused GOLD bars, and GOLD went stale for most of the evening.
+     */
+    public const LOCAL_ENDPOINTS = ['fyers' => ['status', 'health'], 'kotak' => ['status', 'health']];
+
     /** @return array{0: string, 1: string}|null [provider, endpoint] for a market-data source, else null */
     public function classify(string $url): ?array
     {
@@ -112,15 +119,19 @@ final class ProviderUsage
         $eps = self::PREFIX.":{$provider}:ep:".gmdate('Ymd', $at);
         $second = self::PREFIX.":{$provider}:s:".gmdate('YmdHis', $at);
         try {
-            Redis::pipeline(function ($pipe) use ($second, $minute, $day, $eps, $endpoint) {
+            $local = in_array($endpoint, self::LOCAL_ENDPOINTS[$provider] ?? [], true);
+            Redis::pipeline(function ($pipe) use ($second, $minute, $day, $eps, $endpoint, $local) {
+                $pipe->hincrby($eps, $endpoint, 1);
+                $pipe->expire($eps, 8 * 86400);
+                if ($local) {
+                    return;
+                }
                 $pipe->incr($second);
                 $pipe->expire($second, 900);
                 $pipe->incr($minute);
                 $pipe->expire($minute, 2 * 86400);
                 $pipe->incr($day);
                 $pipe->expire($day, 8 * 86400);
-                $pipe->hincrby($eps, $endpoint, 1);
-                $pipe->expire($eps, 8 * 86400);
             });
         } catch (Throwable) {
             // counting is never allowed to break a market-data request

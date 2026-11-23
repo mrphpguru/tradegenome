@@ -86,6 +86,12 @@ final class CandleHealth
         return $out;
     }
 
+    private function canonicalKey(int $instrumentId): ?string
+    {
+        return Cache::remember("candle-health:key:{$instrumentId}", self::SLOW_CACHE_S,
+            fn () => DB::table('instruments')->where('id', $instrumentId)->value('canonical_key'));
+    }
+
     private function sessionKeyFor(?int $segmentId): ?string
     {
         $segment = $segmentId === null ? null : DB::table('exchange_segments')->where('id', $segmentId)->value('code');
@@ -139,6 +145,7 @@ final class CandleHealth
 
             $rows[] = [
                 'name' => $name,
+                'key' => $instrumentId === null ? null : $this->canonicalKey($instrumentId),
                 'session' => $sessionKey,
                 'open' => $open,
                 'lastAt' => $lastAt,

@@ -32,6 +32,27 @@ def artisan_text(args: list[str], timeout: int = 300) -> tuple[bool, str]:
     return p.returncode == 0, " ".join((p.stdout or p.stderr).split())[-200:]
 
 
+MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+
+def market_label(row: dict) -> str:
+    """'MCX:GOLD:FUT:20261204' → 'MCX GOLD futures (4 Dec 2026 contract)'; 'COINDCX:XAUUSDT:PERP' → 'CoinDCX XAUUSDT
+    (USDT perpetual)'; 'NSE:NIFTY:INDEX' → 'NSE NIFTY index'. Falls back to the name when the key is unknown."""
+    key, name = row.get("key") or "", row.get("name") or "?"
+    parts = key.split(":")
+    if len(parts) < 3:
+        return name
+    venue, sym, kind = parts[0], parts[1], parts[2]
+    if kind == "FUT" and len(parts) > 3 and len(parts[3]) == 8 and parts[3].isdigit():
+        d = parts[3]
+        return f"{venue} {sym} futures ({int(d[6:])} {MONTHS[int(d[4:6]) - 1]} {d[:4]} contract)"
+    if kind == "PERP":
+        return f"{'CoinDCX' if venue == 'COINDCX' else venue} {sym} (USDT perpetual)"
+    if kind == "INDEX":
+        return f"{venue} {sym} index"
+    return f"{venue} {sym} {kind.lower()}"
+
+
 class PagesWatch:
     def __init__(self, alert, run_json=artisan_json, run_text=artisan_text) -> None:
         self.alert, self.run_json, self.run_text = alert, run_json, run_text
@@ -57,11 +78,12 @@ class PagesWatch:
         self.stale_locks = stale - set(both)
 
     def _health(self) -> None:
+        """One line per problem, naming the exact market (owner 23 Nov: "GOLD" alone did not say which gold)."""
         h = self.run_json(["market:health-json"])
         seen: dict[tuple[str, str], str] = {}
         for r in (h.get("candles") or {}).get("rows", []):
             if r.get("status") == "stale" and r.get("open"):
-                seen[("candles", r["name"])] = f"newest bar {r.get('age')} min old, {r.get('today')} of {r.get('expected')} minutes today"
+                seen[("candles", market_label(r))] = f"newest bar {r.get('age')} min old, {r.get('today')} of {r.get('expected')} minutes today"
         for j in (h.get("scheduler") or {}).get("rows", []):
             seen[("job", j["command"])] = "stalled (no fresh output while the market is open)"
         for f in (h.get("feeds") or {}).get("rows", []):
@@ -81,5 +103,6 @@ class PagesWatch:
             self.alert("Market data needs attention — " + " · ".join(
                 f"{ {'candles': 'bars', 'job': 'job', 'feed': 'feed', 'page': 'page'}[k[0]] } {k[1]}: {seen[k]}" for k in new))
         if gone:
-            self.alert("Market data OK again — " + ", ".join(k[1] for k in gone))
+            self.alert("Market data OK again — " + ", ".join(
+                f"{ {'candles': 'bars', 'job': 'job', 'feed': 'feed', 'page': 'page'}[k[0]] } {k[1]}" for k in gone))
         self.open = {k: seen[k] for k in seen}

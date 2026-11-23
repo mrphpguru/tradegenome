@@ -53,6 +53,28 @@ class ProviderUsageTest extends TestCase
         $this->assertContains(['hincrby', 'md:usage:fyers:ep:'.gmdate('Ymd'), 'history'], $calls);
     }
 
+    public function test_a_status_check_the_sidecar_answers_itself_is_listed_but_not_counted_against_the_budget(): void
+    {
+        $calls = [];
+        $pipe = new class($calls)
+        {
+            public function __construct(public array &$calls) {}
+
+            public function __call($name, $args)
+            {
+                $this->calls[] = [$name, $args[0], $args[1] ?? null];
+
+                return $this;
+            }
+        };
+        Redis::shouldReceive('pipeline')->once()->andReturnUsing(fn ($cb) => $cb($pipe));
+
+        (new ProviderUsage)->record('http://127.0.0.1:8767/status');
+
+        $this->assertContains(['hincrby', 'md:usage:fyers:ep:'.gmdate('Ymd'), 'status'], $calls);
+        $this->assertEmpty(array_filter($calls, fn ($c) => $c[0] === 'incr'), 'no minute, day or second count');
+    }
+
     public function test_a_redis_failure_never_breaks_the_request(): void
     {
         Redis::shouldReceive('pipeline')->andThrow(new \RuntimeException('redis down'));

@@ -272,7 +272,7 @@ def test_a_market_whose_stored_bars_stop_is_reported_once_and_ok_again_once():
 def test_pages_watch_releases_a_lock_stale_twice_and_reports_page_problems_once():
     from bots.tradegenome_sentinel.feedguard.pages import PagesWatch
     calls, alerts = [], []
-    health = {"candles": {"ok": True, "rows": [{"name": "BANKNIFTY", "status": "stale", "open": True, "age": 9, "today": 0, "expected": 348}]},
+    health = {"candles": {"ok": True, "rows": [{"name": "BANKNIFTY", "key": "NSE:BANKNIFTY:INDEX", "status": "stale", "open": True, "age": 9, "today": 0, "expected": 348}]},
               "scheduler": {"ok": True, "rows": []}, "feeds": {"ok": True, "rows": [{"key": "kotakneo", "label": "Kotak Neo", "status": "down"}]}}
 
     def run_json(args):
@@ -287,11 +287,19 @@ def test_pages_watch_releases_a_lock_stale_twice_and_reports_page_problems_once(
     t0 = datetime(2026, 11, 23, 9, 0, tzinfo=UTC)
     w.tick(t0)
     assert not any("--release=" in " ".join(c) for c in calls)  # stale once: a job may just be starting
-    assert len(alerts) == 1 and "bars BANKNIFTY" in alerts[0] and "feed Kotak Neo: session down — re-login done" in alerts[0]
+    assert len(alerts) == 1 and "bars NSE BANKNIFTY index: newest bar 9 min old" in alerts[0] and "feed Kotak Neo: session down — re-login done" in alerts[0]
     w.tick(t0 + timedelta(minutes=2))
     assert any(c == ["schedule:release-stale-locks", "--release=marketdata:ingest-coindcx-bus"] for c in calls)
     assert len(alerts) == 2 and "Released leftover scheduler lock" in alerts[1]
     health["candles"]["rows"][0]["status"] = "live"
     health["feeds"]["rows"][0]["status"] = "ok"
     w.tick(t0 + timedelta(minutes=4))
-    assert alerts[-1] == "Market data OK again — BANKNIFTY, Kotak Neo"
+    assert alerts[-1] == "Market data OK again — bars NSE BANKNIFTY index, feed Kotak Neo"
+
+
+def test_alerts_name_the_exact_market_and_contract():
+    from bots.tradegenome_sentinel.feedguard.pages import market_label
+    assert market_label({"name": "GOLD", "key": "MCX:GOLD:FUT:20261204"}) == "MCX GOLD futures (4 Dec 2026 contract)"
+    assert market_label({"name": "XAUUSDT", "key": "COINDCX:XAUUSDT:PERP"}) == "CoinDCX XAUUSDT (USDT perpetual)"
+    assert market_label({"name": "SENSEX", "key": "BSE:SENSEX:INDEX"}) == "BSE SENSEX index"
+    assert market_label({"name": "GOLD"}) == "GOLD"
