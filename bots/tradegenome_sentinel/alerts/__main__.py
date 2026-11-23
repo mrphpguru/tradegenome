@@ -84,6 +84,8 @@ def fire(m: store.Market, kind: str, title: str, text: str, url: str, root: Path
         out = cards.post(m.key, root, spec, row, title, text, tg_buttons, skip is None, channels, notify,
                          card_buttons=lambda c: card_keyboard(c, show if where else None), push_url=show)
         row["card"] = card["id"]
+        row["step"] = {"name": card.get("step"), "ready": bool(card.get("ready")), "after": bool(card.get("after")),
+                       "end": card.get("end"), "head": card.get("head")}  # contracts/setup_step.schema.json (doc 96 W2b)
         row["notified"] = {**out, "skipped": skip} if skip else out
     elif skip:
         row["notified"] = {"skipped": skip}

@@ -32,6 +32,14 @@ liquidity + structure facts, the regime / bias layer, zones and setups, entry zo
   snapshot + its minute + a version). Switch per market (like `feed_worker_markets.json`); empty = nothing changed.
 - **W2 thin chart page.** A switched viewer reads the worker's result instead of building; it keeps no build
   thread. The alerts job reads the same result (one answer for page and alerts).
+- **W2b setup record (owner 23 Nov, built first, before W1).** Every step of every live strategy setup (forming →
+  ready → entry → trail → SL / target, and setups that end before ready) goes into one table, `strategy_setup_steps`
+  (Laravel migration; contract `contracts/setup_step.schema.json`, whose strategy list Sentinel's `cards.STORY_KINDS`
+  must equal). Sentinel's alert loop keeps writing each step to its file first (`alerts/<market>/fired.jsonl`, the
+  outbox: an alert never waits on the database); `php artisan strategy:ingest-setup-steps` copies new steps every
+  minute, once each, never changing a stored one; `--verify` proves the table equals the files (every step, exact
+  content). From 23 Nov each step also records its name, ready and end (before, only the setup id). When W1 moves the
+  rules into the worker, the worker writes these steps from its own result, so chart, alerts and record never differ.
 - **Proof.** Shadow first (the worker writes `md:shadow:live:*` while the viewer still builds): every minute's
   result identical to the viewer's for a full day per market; then switch one market (BTC first, gold last, as P2),
   restart the viewer mid-session → no gap, no stall. Measure stalls before / after (`/api/live/build` timings).

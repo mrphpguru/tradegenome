@@ -312,6 +312,13 @@ Schedule::command('marketdata:ingest-coindcx-bus')
     ->runInBackground()
     ->when(fn () => (bool) config('marketdata.coindcx_ingest'));
 
+// doc 96 W2b: Sentinel's strategy setup steps (forming to SL / target) from its alert outbox into strategy_setup_steps.
+Schedule::command('strategy:ingest-setup-steps')
+    ->everyMinute()
+    ->withoutOverlapping()
+    ->runInBackground()
+    ->when(fn () => (bool) config('sentinel.setup_ingest'));
+
 // option_chain_strikes month partitions (TODO 6g): close the finished month into its own partition. Daily so a missed
 // night catches up; it does nothing until a month has ended. 00:20 IST: every market is closed.
 Schedule::command('market:strikes-partition-roll')

@@ -11,6 +11,11 @@ return [
         'user_id' => env('SENTINEL_JOURNAL_USER_ID'),
     ],
 
+    // Sentinel's alert outbox (storage/bot-sentinel/alerts/<market>/fired.jsonl): its strategy setup steps are copied
+    // into strategy_setup_steps every minute (doc 96 W2b). Off = the copy stops; the alerts are not affected.
+    'alerts_root' => env('SENTINEL_ALERTS_ROOT', storage_path('bot-sentinel/alerts')),
+    'setup_ingest' => (bool) env('SENTINEL_SETUP_INGEST', true),
+
     'viewers' => [
         'XAUUSDT' => env('SENTINEL_XAU_URL', 'http://127.0.0.1:8766'),
         'NATGASUSDT' => env('SENTINEL_NATGAS_URL', 'http://127.0.0.1:8768'),
