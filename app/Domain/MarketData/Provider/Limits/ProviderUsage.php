@@ -74,6 +74,31 @@ final class ProviderUsage
         return null;
     }
 
+    /**
+     * What a provider sent: the last complete minute, that minute's busiest second, and today (UTC). Null where
+     * nothing was ever counted for it or Redis cannot be read (the page then says nothing rather than zero).
+     *
+     * @return array{last_minute: int, peak_second: int, today: int}|null
+     */
+    public function snapshot(string $provider, ?int $atEpoch = null): ?array
+    {
+        $at = ($atEpoch ?? time()) - 60;
+        $minute = gmdate('YmdHi', $at);
+        try {
+            $seconds = Redis::mget(array_map(fn ($s) => self::PREFIX.":{$provider}:s:{$minute}".sprintf('%02d', $s), range(0, 59)));
+            $last = Redis::get(self::PREFIX.":{$provider}:m:{$minute}");
+            $today = Redis::get(self::PREFIX.":{$provider}:d:".gmdate('Ymd', $at + 60));
+        } catch (Throwable) {
+            return null;
+        }
+        if ($last === null && $today === null) {
+            return null;
+        }
+
+        return ['last_minute' => (int) $last, 'peak_second' => (int) max(array_map('intval', (array) $seconds) ?: [0]),
+            'today' => (int) $today];
+    }
+
     public function record(string $url, ?int $atEpoch = null): void
     {
         $hit = $this->classify($url);

@@ -15,6 +15,9 @@ return [
     // into strategy_setup_steps every minute (doc 96 W2b). Off = the copy stops; the alerts are not affected.
     'alerts_root' => env('SENTINEL_ALERTS_ROOT', storage_path('bot-sentinel/alerts')),
     'setup_ingest' => (bool) env('SENTINEL_SETUP_INGEST', true),
+    // The Feed Guard's published state (bots/tradegenome_sentinel/feedguard, docs/api-work/17): chain_health.json,
+    // usage_health.json. Read-only for the Operations Center tile.
+    'logs_root' => env('SENTINEL_LOGS_ROOT', storage_path('bot-sentinel/logs')),
 
     'viewers' => [
         'XAUUSDT' => env('SENTINEL_XAU_URL', 'http://127.0.0.1:8766'),

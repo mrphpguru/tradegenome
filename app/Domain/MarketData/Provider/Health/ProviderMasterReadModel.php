@@ -5,6 +5,7 @@ namespace App\Domain\MarketData\Provider\Health;
 use App\Domain\MarketData\Acquisition\Services\CandleAcquisitionRegistry;
 use App\Domain\MarketData\Provider\Limits\LimitDimension;
 use App\Domain\MarketData\Provider\Limits\ProviderLimitRegistry;
+use App\Domain\MarketData\Provider\Limits\ProviderUsage;
 use App\Domain\MarketData\Provider\Routing\ReportsAuthState;
 use App\Domain\MarketData\Provider\Routing\RoutingOutcome;
 use Carbon\CarbonImmutable;
@@ -31,6 +32,7 @@ final class ProviderMasterReadModel
     public function __construct(
         private readonly CandleAcquisitionRegistry $adapters,
         private readonly ProviderLimitRegistry $limits,
+        private readonly ?ProviderUsage $usage = null,
     ) {}
 
     /** @return list<array<string, mixed>> */
@@ -111,6 +113,8 @@ final class ProviderMasterReadModel
                 'percent' => $onboarded > 0 ? (int) round($mapped / $onboarded * 100) : 0,
             ],
             'limits' => $this->pacingSummary($limits),
+            // doc 17 Z2: what we actually sent, beside the limits it must stay under
+            'requests' => $this->usage?->snapshot($provider),
             'recent' => [
                 'window_hours' => self::RECENT_HOURS,
                 'used' => $outcomes['used'],

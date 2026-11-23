@@ -138,6 +138,15 @@
                         @empty
                             <p class="mt-1 text-xs text-slate-400">None established — capacity unknown, not unlimited.</p>
                         @endforelse
+                        @if ($p['requests'])
+                            <div class="mt-3 text-[11px] uppercase tracking-wide text-slate-400">Requests sent</div>
+                            @foreach ([['last minute', 'last_minute'], ['busiest second, last minute', 'peak_second'], ['today (UTC)', 'today']] as [$label, $k])
+                                <div class="mt-1 flex items-baseline justify-between gap-2 text-xs">
+                                    <span class="text-slate-600">{{ $label }}</span>
+                                    <span class="font-mono text-slate-800">{{ number_format($p['requests'][$k]) }}</span>
+                                </div>
+                            @endforeach
+                        @endif
                     </div>
 
                     @if ($p['demerits'] !== [])

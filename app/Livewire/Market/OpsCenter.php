@@ -35,8 +35,35 @@ class OpsCenter extends Component
                 $this->dataQualityTile($dataQuality),
                 $this->schedulerTile($schedulerHealth),
                 $this->feedTile($feedHealth),
+                $this->feedGuardTile(),
             ],
         ]);
+    }
+
+    /**
+     * The Feed Guard (docs/api-work/17 §3.8): Sentinel's worker that watches every option-chain minute, re-pulls a missed
+     * one through the other broker, checks logins and request budgets, and alerts on Telegram. Its own state file is read.
+     */
+    private function feedGuardTile(): array
+    {
+        $file = rtrim((string) config('sentinel.logs_root'), '/').'/chain_health.json';
+        $state = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
+        $checked = isset($state['checked_utc']) ? CarbonImmutable::parse($state['checked_utc']) : null;
+        $incidents = collect($state['items'] ?? [])->filter(fn ($i) => ! empty($i['incident']));
+        [$status, $stat] = match (true) {
+            $checked === null || $checked->lt(CarbonImmutable::now()->subMinutes(2)) => ['down', 'Not running'],
+            $incidents->isNotEmpty() => ['warn', $incidents->keys()->implode(', ').' missing minutes'],
+            ($state['state'] ?? '') === 'watching' => ['ok', 'Watching · nothing missing'],
+            default => ['ok', ucfirst((string) ($state['state'] ?? 'idle'))],
+        };
+
+        return [
+            'label' => 'Feed Guard',
+            'desc' => 'Every minute: re-pulls a missed option-chain minute through the other broker, checks logins and request budgets, alerts on Telegram.',
+            'href' => route('market-data.feed'),
+            'status' => $status,
+            'stat' => $stat,
+        ];
     }
 
     private function dataQualityTile(DataQuality $quality): array
