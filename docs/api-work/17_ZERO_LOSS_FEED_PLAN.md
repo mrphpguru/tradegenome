@@ -201,3 +201,10 @@ the owner has bought the hardware, Z8 last.
   runs chained one after another (background). After the fixes: every underlying, every minute (8 / 8), 0 deadlocks,
   0 login refusals. Still seen: occasional SmartAPI market-data 403 and Kotak "too many requests" → Z2.
 - Next: **Z2** — measure every account's limits (outside market hours).
+- **Z2 done (23 Nov), changed on evidence**: probing up to a broker's limit would risk a block (Fyers: three per-minute
+  breaches in a day = blocked for the day), so published limits are recorded with their source and **our own requests
+  are counted**: `ProviderUsage` (one listener on every outgoing HTTP request: SmartAPI direct, Kotak and Fyers via their
+  sidecars; Redis, per minute / day / endpoint) and the Feed Guard warns at 80 % and on OVER. Limits: Fyers Standard
+  5/s, 50/min, 5,000/day (official; plan to be confirmed by the owner), SmartAPI quotes 10/s, 500/min, login 1/s (forum,
+  moderator), Kotak 10/s all APIs (official). First minute counted: SmartAPI 147, Kotak 84, Fyers 10 — inside the limits;
+  Kotak's refusals were same-second bursts → per-second view needed in Z3. CoinDCX (Python feed worker) not counted yet.
