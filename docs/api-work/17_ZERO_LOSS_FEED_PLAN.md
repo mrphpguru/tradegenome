@@ -44,6 +44,18 @@ can bring that minute back. (NSE's end-of-day bhavcopy gives settlement OI only;
 
 ## 3 · The design (industry practice)
 
+### 3.0 The sources we have (23 Nov 2026)
+
+| Source (account) | Serves today | Limits known | Known problems |
+|---|---|---|---|
+| **Kotak Neo** (via its sidecar) | NIFTY option chains (4 expiries), NSE run (BANKNIFTY, SENSEX …), live quotes | ≤ 200 streaming scrips, 1 session; per second / minute **unknown** | "too many request received" when two runs start together (23 Nov); reuses option tokens after expiry (TODO) |
+| **SmartAPI** (Angel One) | MCX option chains, second NSE run (FINNIFTY, MIDCPNIFTY), futures 1-minute bars + history | 350 ms between requests (observed), ~3 / s (internal note); per minute, logins per minute **unknown** | HTTP 403 on two logins at once (23 Nov); 184 × 403 in one session when it served everything (Aug) |
+| **Fyers** | futures bars fallback (used today when SmartAPI rate-limited), history; option chains supported by its API, not wired | one symbol per history call; everything else **unknown** | idle most of the time — spare capacity not used |
+| **CoinDCX** | the six crypto-margined markets, 1-minute bars (own feed worker, Redis bus) | its public candle API; per-minute limit not declared | — |
+
+All four are sources in this plan: each gets its limits measured (Z2), a budget, items assigned as primary or
+secondary, and a place on the feed page.
+
 ### 3.1 Sources and accounts, declared as data
 
 One registry (extending `provider_capabilities` + `config/provider_limits.php`, never a second list):
@@ -108,6 +120,26 @@ For each item, each minute:
   for this role instead of deleting it (owner decision D3).
 - Nightly backups + binary log (point-in-time recovery, 23 Nov restore procedure) — unchanged.
 
+### 3.8 The Feed Guard — one worker that watches, alerts and repeats (owner, 23 Nov)
+
+A dedicated long-running process (SC-1 R16: its own job, its own `systemd` service, restarts by itself), next to
+the feed handlers, never inside them. Every minute, for every policy item whose market is open, it:
+
+1. **Watches**: reads the completeness ledger — is this minute captured, complete (all strikes / expiries), on
+   time? Is each source healthy (errors, rate-limit replies, latency, login state), and inside its budget?
+2. **Repeats**: a missing or partial minute → asks the secondary source to pull it now (same minute, within its
+   reserved budget); a failed login → re-login once, then hand over; a backfillable gap → starts the repair.
+3. **Switches**: a source failing N minutes in a row → its items move to the secondary (the assignment changes,
+   recorded); probes it quietly; switches back after M healthy minutes.
+4. **Alerts**: sends through Sentinel's one Telegram sender (the alerts job, as the nightly backup does) — what
+   broke, what it did, whether it worked; "back to normal" when it clears. Never silent, never a message storm
+   (one per incident).
+5. **Records**: every check and action in the ledger and the routing trail; the daily report reads them.
+
+It never pulls the market itself (that is the feed handlers' job) and never changes a collection policy (that is
+the owner's). If the Feed Guard itself stops, the Sentinel home page's health watch alarms (who watches the
+watcher).
+
 ### 3.7 Drills (prove it, don't assume it)
 
 Monthly, outside market hours or on paper data: stop the Kotak sidecar, block SmartAPI, revoke a login, kill the
@@ -121,11 +153,11 @@ recover with **0 lost** minutes in the ledger. Results recorded.
 | Step | What | Proof |
 |---|---|---|
 | **Z0** | Baseline: the completeness ledger, read-only, from the stored data (per policy item per minute, last 30 days) | the real loss today, per item and source |
-| **Z1** | Alarms to Telegram (watchdog + ledger), within 2 min | drill: stop capture → message ≤ 2 min, "back to normal" after |
+| **Z1** | **Feed Guard v1**: its own worker — watch the ledger + sources every minute, alert on Telegram within 2 min, re-login / retry once | drill: stop capture → message ≤ 2 min, retry recorded, "back to normal" after |
 | **Z2** | Measure every limit (probe each account, low and slow, outside market hours) → `provider_limits.php` with source `observed` | no "unknown" on a source we use |
 | **Z3** | Accounts + capabilities registry; the assignment (primary / secondary per item) as data; feed page shows it | page shows who serves what, load vs budget |
 | **Z4** | One feed handler per account (R16), pulls spread across the minute inside its budget | 1 week: 0 rate-limit errors, every minute captured |
-| **Z5** | In-minute failover + failback for option chains and quotes (extends the router beyond candles), routing trail | drills: primary down → secondary same minute, 0 lost |
+| **Z5** | **Feed Guard v2**: in-minute failover + failback for option chains and quotes (extends the router beyond candles), routing trail | drills: primary down → secondary same minute, 0 lost |
 | **Z6** | Repair loop for backfillable gaps, intraday + nightly | injected gap → recovered within 10 min |
 | **Z7** | Machine + network: UPS, 4G line, warm standby with heartbeat fencing | power-pull drill: standby collects, T40 back → standby stops, 0 lost |
 | **Z8** | Daily zero-loss report + monthly drills | 4 weeks of reports with 0 lost |
