@@ -149,6 +149,9 @@ foreach ($captureRuns as $captureSession => $captureProvider) {
         ->timezone('Asia/Kolkata')
         ->between('09:00', '23:35')
         ->withoutOverlapping(2)
+        ->runInBackground()  // each run its own process, all starting at :00 (SC-1 R16). Without it the scheduler started
+        // them one after another: once the runs together passed 60 s, each one's lock skipped every other minute
+        // (server, 23 Nov: NIFTY / MCX every 2 min instead of every minute).
         ->when(fn () => (bool) config('marketdata.capture.enabled'));
 }
 
