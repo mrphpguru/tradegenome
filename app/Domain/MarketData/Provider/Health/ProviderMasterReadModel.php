@@ -32,8 +32,14 @@ final class ProviderMasterReadModel
     public function __construct(
         private readonly CandleAcquisitionRegistry $adapters,
         private readonly ProviderLimitRegistry $limits,
-        private readonly ?ProviderUsage $usage = null,
-    ) {}
+        ?ProviderUsage $usage = null,
+    ) {
+        // Laravel's container passes the null default for an optional argument instead of building the class (23 Nov:
+        // the budget guard was silently off), so the counter is created here when none is given.
+        $this->usage = $usage ?? new ProviderUsage;
+    }
+
+    private readonly ProviderUsage $usage;
 
     /** @return list<array<string, mixed>> */
     public function rows(): array
@@ -114,7 +120,7 @@ final class ProviderMasterReadModel
             ],
             'limits' => $this->pacingSummary($limits),
             // doc 17 Z2: what we actually sent, beside the limits it must stay under
-            'requests' => $this->usage?->snapshot($provider),
+            'requests' => $this->usage->snapshot($provider),
             'recent' => [
                 'window_hours' => self::RECENT_HOURS,
                 'used' => $outcomes['used'],

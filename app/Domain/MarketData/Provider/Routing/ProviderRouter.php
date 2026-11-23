@@ -34,8 +34,14 @@ final class ProviderRouter
         private readonly CandleAcquisitionRegistry $adapters,
         private readonly ProviderLimitRegistry $limits,
         private readonly ProviderHealthRecorder $health,
-        private readonly ?ProviderUsage $usage = null,
-    ) {}
+        ?ProviderUsage $usage = null,
+    ) {
+        // Laravel's container passes the null default for an optional argument instead of building the class (23 Nov:
+        // the budget guard was silently off), so the counter is created here when none is given.
+        $this->usage = $usage ?? new ProviderUsage;
+    }
+
+    private readonly ProviderUsage $usage;
 
     /**
      * Fetch candles from the first eligible provider in precedence, falling back on failure.
@@ -86,8 +92,7 @@ final class ProviderRouter
 
             // A FALLBACK never spends the last 20 % of a provider's own budget (doc 17 Z2, 23 Nov): bars can be fetched
             // again later, a blocked account cannot be unblocked today. The intended provider is never held back here.
-            if ($requested !== null && $this->usage !== null
-                && ($why = $this->usage->overBudget($provider, $this->limits->for($provider))) !== null) {
+            if ($requested !== null && ($why = $this->usage->overBudget($provider, $this->limits->for($provider))) !== null) {
                 $attempts[] = new RoutingAttempt($provider, RoutingOutcome::RateLimited, $why);
 
                 continue;

@@ -211,6 +211,17 @@ class ProviderRouterTest extends TestCase
         $this->assertSame([], $result->bars);
     }
 
+    /** 23 Nov: the container passed null for the optional counter and the budget guard was silently off. */
+    public function test_the_router_from_the_container_has_its_request_counter(): void
+    {
+        $router = app(ProviderRouter::class);
+        $usage = (new \ReflectionProperty($router, 'usage'))->getValue($router);
+
+        $this->assertInstanceOf(\App\Domain\MarketData\Provider\Limits\ProviderUsage::class, $usage);
+        $master = app(\App\Domain\MarketData\Provider\Health\ProviderMasterReadModel::class);
+        $this->assertInstanceOf(\App\Domain\MarketData\Provider\Limits\ProviderUsage::class, (new \ReflectionProperty($master, 'usage'))->getValue($master));
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────────────────────
 
     private function instrument(): Instrument
