@@ -113,6 +113,22 @@ class MarketOnboardServiceTest extends TestCase
 
         $id = DB::table('instruments')->where('canonical_key', 'NSE:FINNIFTY:INDEX')->value('id');
         $this->assertSame('99926037', DB::table('provider_instrument_map')->where('provider', 'smartapi')->where('instrument_id', $id)->value('provider_token'));
+        $this->assertNull(DB::table('provider_instrument_map')->where('provider', 'fyers')->where('instrument_id', $id)->value('provider_symbol'));
+    }
+
+    /** 23 Nov: an index gets its Fyers symbol too, so a refused SmartAPI request has a fallback. */
+    public function test_an_index_is_also_mapped_to_its_fyers_index_symbol(): void
+    {
+        DB::table('instrument_master')->insert(['source' => 'fyers', 'exchange' => 'NSE', 'instrument_token' => '101000000026009',
+            'symbol' => 'NSE:NIFTYBANK-INDEX', 'name' => 'BANKNIFTY', 'instrument_type' => null, 'expiry_date' => null,
+            'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $user = User::factory()->create(['is_super_admin' => true]);
+
+        app(MarketOnboardService::class)->apply(MarketOnboardRequest::fromArray(['symbol' => 'BANKNIFTY', 'display_name' => 'Bank Nifty',
+            'market_type' => 'index', 'venue' => 'NSE', 'index' => true]), $user->id);
+
+        $id = DB::table('instruments')->where('canonical_key', 'NSE:BANKNIFTY:INDEX')->value('id');
+        $this->assertSame('NSE:NIFTYBANK-INDEX', DB::table('provider_instrument_map')->where('provider', 'fyers')->where('instrument_id', $id)->value('provider_symbol'));
     }
 
     public function test_onboard_acc_cash_creates_bars_policy_not_option_chain(): void

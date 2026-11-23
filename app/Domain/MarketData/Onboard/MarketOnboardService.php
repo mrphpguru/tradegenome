@@ -150,6 +150,7 @@ final class MarketOnboardService
                 $product = $this->ensureProduct($venue, $schedule, $asset, $request->symbol.'_IDX', $request->displayName.' Index', 'index');
                 $instrument = $this->ensureSeriesInstrument($asset, $product, $schedule, Instrument::KIND_INDEX, $request);
                 $this->mapSmartApiCashOrIndex($instrument, $request, 'INDEX');
+                $this->mapFyersIndex($instrument, $request);
                 $policyIds[] = $this->ensureBarsPolicy($product->id, $historyDays, $backfill, $userId, $reason);
                 $this->ensureWatchSet($instrument, $backfill ? $request->backfillYears : 1);
                 $packages[] = 'Index';
@@ -751,6 +752,34 @@ final class MarketOnboardService
         if ($row) {
             $this->mapToken($instrument, $row);
         }
+    }
+
+    /**
+     * The index's Fyers symbol (NSE:NIFTYBANK-INDEX …) — Fyers is the bars fallback when SmartAPI refuses; an index with
+     * no Fyers mapping had no fallback at all (23 Nov, doc 17). A token held by another instrument is never taken.
+     */
+    private function mapFyersIndex(Instrument $instrument, MarketOnboardRequest $request): void
+    {
+        $row = InstrumentMaster::query()
+            ->where('source', 'fyers')
+            ->where('name', $request->symbol)
+            ->whereNull('expiry_date')
+            ->where('symbol', 'like', '%-INDEX')
+            ->first();
+        if ($row === null) {
+            return;
+        }
+        $claimant = DB::table('provider_instrument_map')->where('provider', 'fyers')
+            ->where('provider_token', (string) $row->instrument_token)->value('instrument_id');
+        if ($claimant !== null && (int) $claimant !== (int) $instrument->id) {
+            return;
+        }
+        DB::table('provider_instrument_map')->updateOrInsert(
+            ['provider' => 'fyers', 'instrument_id' => $instrument->id],
+            ['provider_token' => (string) $row->instrument_token, 'provider_symbol' => $row->symbol,
+                'provider_segment' => $row->exchange, 'parent_tg_id' => $this->primaryIdentities->parentTgIdForInstrument($instrument),
+                'is_active' => true, 'last_verified_at' => now(), 'updated_at' => now(), 'created_at' => now()],
+        );
     }
 
     private function mapSmartApiContinuous(Instrument $instrument, MarketOnboardRequest $request): void
