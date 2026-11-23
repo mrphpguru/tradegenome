@@ -23,7 +23,8 @@ class CaptureOptionChainsCommand extends Command
     protected $signature = 'market:capture-chains
         {--force : Ignore the market-hours gate}
         {--session= : Restrict to one session key (e.g. nse|mcx); default captures all}
-        {--provider= : Prefer this provider (kotak|smartapi) for this run; the other stays as failover}';
+        {--provider= : Prefer this provider (kotak|smartapi) for this run; the other stays as failover}
+        {--delay=0 : Seconds to wait before starting (runs sharing one broker account start apart, never in the same second)}';
 
     protected $description = 'Capture full option-chain OI snapshots for the tracked underlyings (MD-2).';
 
@@ -33,6 +34,14 @@ class CaptureOptionChainsCommand extends Command
             $this->warn('Capture disabled (MARKETDATA_CAPTURE_ENABLED=false). Use --force to run anyway.');
 
             return self::SUCCESS;
+        }
+
+        // Two runs on one broker account starting in the same second trip its rate limit (Kotak "too many request
+        // received", SmartAPI login 403) and lose that minute (T40, 23 Nov): the schedule starts the second run a few
+        // seconds later.
+        $delay = max(0, min(30, (int) $this->option('delay')));
+        if ($delay > 0) {
+            sleep($delay);
         }
 
         // Capture is global reference data; any connected session can read quotes.

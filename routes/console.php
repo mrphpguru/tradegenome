@@ -142,8 +142,11 @@ Schedule::command('market:seed-futures-identity --no-policies')
 // Session -> provider now lives in config so the onboard page's responsibility resolver reads the
 // SAME assignment the scheduler acts on. Values unchanged; only their home moved.
 $captureRuns = (array) config('marketdata.capture.session_providers', []);
+$captureStarts = [];  // per broker account: the n-th run on it starts n × 5 s after the minute (rate limits, 23 Nov)
 foreach ($captureRuns as $captureSession => $captureProvider) {
-    Schedule::command('market:capture-chains --session='.$captureSession.' --provider='.$captureProvider)
+    $captureDelay = 5 * ($captureStarts[$captureProvider] = ($captureStarts[$captureProvider] ?? -1) + 1);
+    Schedule::command('market:capture-chains --session='.$captureSession.' --provider='.$captureProvider
+        .($captureDelay > 0 ? ' --delay='.$captureDelay : ''))
         ->weekdays()
         ->everyMinute()
         ->timezone('Asia/Kolkata')
