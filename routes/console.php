@@ -154,7 +154,7 @@ foreach ($captureRuns as $captureSession => $captureProvider) {
         ->weekdays()
         ->everyMinute()
         ->timezone('Asia/Kolkata')
-        ->between('09:00', '23:35')
+        ->between('09:00', '23:59')  // MCX runs to 23:55 while New York is off daylight saving; MarketSession gates the rest
         ->withoutOverlapping(2)
         ->runInBackground()  // each run its own process, all starting at :00 (SC-1 R16). Without it the scheduler started
         // them one after another: once the runs together passed 60 s, each one's lock skipped every other minute
@@ -185,7 +185,7 @@ Schedule::command('futures:sync-bars')
     ->weekdays()
     ->everyTwoMinutes()
     ->timezone('Asia/Kolkata')
-    ->between('09:00', '23:35')
+    ->between('09:00', '23:59')  // MCX runs to 23:55 while New York is off daylight saving; MarketSession gates the rest
     // A run takes 2–3 min; a 2-min lock let the next one start beside it, so up to 5 ran at once and SmartAPI refused
     // them (HTTP 403 → every refused request fell back to Fyers, whose Standard plan allows 5,000 a day; 23 Nov). The
     // lock outlives any run, so runs never overlap; a skipped slot loses nothing (the sync resumes from its watermark).
@@ -209,7 +209,7 @@ Schedule::command('futures:poll-quotes')
     ->weekdays()
     ->everyMinute()
     ->timezone('Asia/Kolkata')
-    ->between('09:00', '23:35')
+    ->between('09:00', '23:59')  // MCX runs to 23:55 while New York is off daylight saving; MarketSession gates the rest
     ->withoutOverlapping(2)
     ->when(fn () => (bool) config('marketdata.futures_acquisition.enabled'));
 
@@ -221,7 +221,7 @@ Schedule::command('capture:watchdog')
     ->weekdays()
     ->everyThreeMinutes()
     ->timezone('Asia/Kolkata')
-    ->between('09:00', '23:35')
+    ->between('09:00', '23:59')  // MCX runs to 23:55 while New York is off daylight saving; MarketSession gates the rest
     ->withoutOverlapping(5)
     ->when(fn () => (bool) config('marketdata.capture.enabled') && (bool) config('marketdata.capture.watchdog.enabled', true));
 
@@ -231,7 +231,7 @@ Schedule::command('market:snapshot-commentary')
     ->weekdays()
     ->everyFifteenMinutes()
     ->timezone('Asia/Kolkata')
-    ->between('09:00', '23:35')
+    ->between('09:00', '23:59')  // MCX runs to 23:55 while New York is off daylight saving; MarketSession gates the rest
     ->withoutOverlapping(10)
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
 

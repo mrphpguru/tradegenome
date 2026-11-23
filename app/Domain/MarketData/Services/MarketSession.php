@@ -2,6 +2,7 @@
 
 namespace App\Domain\MarketData\Services;
 
+use App\Domain\MarketData\Sessions\SessionCatalog;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -9,7 +10,8 @@ use Illuminate\Support\Facades\DB;
  * Coarse market-hours gate (IST) so the forward archive isn't polluted with stale
  * off-hours captures. Weekday + time-window only — exchange holidays are NOT modelled
  * yet (a holiday would capture the prior session's frozen OI; refine with a calendar
- * later). NSE/BSE cash-index F&O: 09:15–15:30; MCX: 09:00–23:30.
+ * later). NSE/BSE cash-index F&O: 09:15–15:30; MCX: 09:00–23:30 while New York is on daylight saving, else 09:00–23:55
+ * (SessionCatalog::mcxClose, the one owner of that rule; 23 Nov 2026 MCX traded to 23:55 and capture stopped at 23:30).
  */
 final class MarketSession
 {
@@ -56,10 +58,13 @@ final class MarketSession
      *
      * @return array{0: string, 1: string, 2: string}|null  [open, close, timezone]
      */
-    private function window(string $session): ?array
+    private function window(string $session, ?CarbonImmutable $on = null): ?array
     {
         if (isset(self::WINDOWS[$session])) {
             [$open, $close] = self::WINDOWS[$session];
+            if ($session === 'mcx') {
+                $close = SessionCatalog::mcxClose(($on ?? CarbonImmutable::now())->utc()->toDateTimeImmutable());
+            }
 
             return [$open, $close, self::DEFAULT_TIMEZONE];
         }
@@ -107,16 +112,16 @@ final class MarketSession
      *
      * @return array{open: string, close: string, timezone: string}|null
      */
-    public function hours(string $session): ?array
+    public function hours(string $session, ?CarbonImmutable $on = null): ?array
     {
-        $w = $this->window($session);
+        $w = $this->window($session, $on);
 
         return $w === null ? null : ['open' => $w[0], 'close' => $w[1], 'timezone' => $w[2]];
     }
 
     public function isOpen(string $session, ?CarbonImmutable $now = null): bool
     {
-        $window = $this->window($session);
+        $window = $this->window($session, $now);
         if ($window === null) {
             return false;
         }
@@ -132,9 +137,9 @@ final class MarketSession
     }
 
     /** Length of a session's trading window in minutes (null for an unknown session key). */
-    public function sessionMinutes(string $session): ?int
+    public function sessionMinutes(string $session, ?CarbonImmutable $on = null): ?int
     {
-        $window = $this->window($session);
+        $window = $this->window($session, $on);
         if ($window === null) {
             return null;
         }
@@ -152,7 +157,7 @@ final class MarketSession
      */
     public function closeAt(string $session, CarbonImmutable $on): ?CarbonImmutable
     {
-        $window = $this->window($session);
+        $window = $this->window($session, $on);
         if ($window === null) {
             return null;
         }
@@ -169,7 +174,7 @@ final class MarketSession
      */
     public function minutesSinceOpen(string $session, ?CarbonImmutable $now = null): ?int
     {
-        $window = $this->window($session);
+        $window = $this->window($session, $now);
         if ($window === null) {
             return null;
         }
@@ -194,7 +199,7 @@ final class MarketSession
      */
     public function expectedElapsedMinutes(string $session, ?CarbonImmutable $now = null): ?int
     {
-        $window = $this->window($session);
+        $window = $this->window($session, $now);
         if ($window === null) {
             return null;
         }
@@ -211,7 +216,7 @@ final class MarketSession
             return 0;
         }
         if ($hm > $close) {
-            return $this->sessionMinutes($session) ?? 0;
+            return $this->sessionMinutes($session, $now) ?? 0;
         }
 
         return $this->minutesSinceOpen($session, $now) ?? 0;

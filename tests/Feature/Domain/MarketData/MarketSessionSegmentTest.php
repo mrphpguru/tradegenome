@@ -43,7 +43,7 @@ class MarketSessionSegmentTest extends TestCase
         $this->assertTrue($this->session->isOpen('nifty', $monday('12:00')));
 
         $this->assertSame(375, $this->session->sessionMinutes('nse'));
-        $this->assertSame(870, $this->session->sessionMinutes('mcx'));
+        $this->assertSame(870, $this->session->sessionMinutes('mcx', $monday('12:00')));
     }
 
     /** Weekends stay closed for the built-in keys. */
