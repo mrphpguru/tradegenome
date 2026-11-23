@@ -143,6 +143,12 @@ through `marketdata:write-bars`); it alerts through Sentinel's one Telegram send
 migrations. The NSE / MCX feed handlers stay in Laravel until their Python owner is proven identical
 (ONE_PRODUCT_PLAN C5).
 
+**Light by design (owner asked, 23 Nov):** one long-running process that sleeps between checks (cheaper than starting
+Python every minute, and it remembers open incidents so it never repeats an alert). No history in memory: each
+minute a few short indexed queries (captures of the last minute per underlying, source health), then sleep.
+Budget: **≤ 100 MB memory, ≤ 2 s CPU per minute** (expected ~40–80 MB, < 1 s), measured at Z1 (SC-1 R11) and
+watched by the home page's health check.
+
 It never pulls the market itself (that is the feed handlers' job) and never changes a collection policy (that is
 the owner's). If the Feed Guard itself stops, the Sentinel home page's health watch alarms (who watches the
 watcher).
