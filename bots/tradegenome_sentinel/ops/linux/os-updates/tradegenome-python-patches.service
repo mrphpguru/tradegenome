@@ -1,0 +1,5 @@
+[Unit]
+Description=TradeGenome: uv and every installed Python to their newest patch (reboot window applies it)
+[Service]
+Type=oneshot
+ExecStart=/home/sunanda/sentinel/tradegenome/bots/tradegenome_sentinel/ops/linux/os-updates/python-patch-update.sh

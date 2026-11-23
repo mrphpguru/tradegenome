@@ -1,0 +1,5 @@
+# Sunday 03:45 IST, before the 04:00 reboot window (tradegenome-reboot-if-needed.timer)
+[Timer]
+OnCalendar=Sun *-*-* 03:45 Asia/Kolkata
+[Install]
+WantedBy=timers.target
