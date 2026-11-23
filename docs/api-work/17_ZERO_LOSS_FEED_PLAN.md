@@ -136,6 +136,13 @@ the feed handlers, never inside them. Every minute, for every policy item whose 
    (one per incident).
 5. **Records**: every check and action in the ledger and the routing trail; the daily report reads them.
 
+**Language and place (SC-1 R2, decided 23 Nov):** Python — a new worker is never PHP. It runs as the Sentinel job
+`sentinel@feed-guard`. It reads the ledger and source health from MySQL; it asks for a re-pull through Laravel's
+own command door (`php artisan market:capture-chains … --provider <secondary>`, as Python jobs already write bars
+through `marketdata:write-bars`); it alerts through Sentinel's one Telegram sender; its tables come from Laravel
+migrations. The NSE / MCX feed handlers stay in Laravel until their Python owner is proven identical
+(ONE_PRODUCT_PLAN C5).
+
 It never pulls the market itself (that is the feed handlers' job) and never changes a collection policy (that is
 the owner's). If the Feed Guard itself stops, the Sentinel home page's health watch alarms (who watches the
 watcher).
