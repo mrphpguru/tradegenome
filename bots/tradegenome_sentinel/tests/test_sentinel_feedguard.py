@@ -231,3 +231,39 @@ def test_the_peak_second_of_the_last_minute_is_reported():
     doc = {"usage": {"prefix": "md:usage", "providers": ["kotak"], "limits": {}}}
     out = UsageWatch(lambda m: None, Path("/tmp"), redis_factory=lambda: r).tick(datetime(2026, 11, 23, 6, 1, 5, tzinfo=UTC), doc)
     assert (out["kotak"]["peak_second"], out["kotak"]["peak_at_second"]) == (12, 5)
+
+
+def test_a_market_whose_stored_bars_stop_is_reported_once_and_ok_again_once():
+    from bots.tradegenome_sentinel.feedguard.store import StoreWatch
+    newest = {"B-XAU_USDT": datetime(2026, 11, 23, 8, 45), "B-BTC_USDT": datetime(2026, 11, 23, 9, 0)}
+
+    class Conn:
+        def cursor(self):
+            conn = self
+
+            class C:
+                def __enter__(self): return self
+                def __exit__(self, *a): return False
+                def execute(self, sql, args): self.id = args[0]
+                def fetchone(self): return (newest[conn.ids[self.id]],)
+            return C()
+
+        def close(self): pass
+
+    conn = Conn()
+    import bots.tradegenome_sentinel.store.instrument_bars as ib
+    ids = {"B-XAU_USDT": 1, "B-BTC_USDT": 2}
+    conn.ids = {v: k for k, v in ids.items()}
+    orig = ib.instrument_id
+    ib.instrument_id = lambda c, pair: ids[pair]
+    try:
+        alerts = []
+        w = StoreWatch(alerts.append, connect=lambda: conn, pairs=list(ids))
+        w.tick(datetime(2026, 11, 23, 9, 1, tzinfo=UTC))
+        w.tick(datetime(2026, 11, 23, 9, 2, tzinfo=UTC))
+        assert len(alerts) == 1 and "B-XAU_USDT 08:45 UTC" in alerts[0] and "BTC" not in alerts[0]
+        newest["B-XAU_USDT"] = datetime(2026, 11, 23, 9, 2)
+        w.tick(datetime(2026, 11, 23, 9, 3, tzinfo=UTC))
+        assert len(alerts) == 2 and alerts[1] == "CoinDCX bars stored again: B-XAU_USDT"
+    finally:
+        ib.instrument_id = orig
