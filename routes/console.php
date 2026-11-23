@@ -182,7 +182,11 @@ Schedule::command('futures:sync-bars')
     ->everyTwoMinutes()
     ->timezone('Asia/Kolkata')
     ->between('09:00', '23:35')
-    ->withoutOverlapping(2)
+    // A run takes 2–3 min; a 2-min lock let the next one start beside it, so up to 5 ran at once and SmartAPI refused
+    // them (HTTP 403 → every refused request fell back to Fyers, whose Standard plan allows 5,000 a day; 23 Nov). The
+    // lock outlives any run, so runs never overlap; a skipped slot loses nothing (the sync resumes from its watermark).
+    ->withoutOverlapping(10)
+    ->runInBackground()
     ->when(fn () => (bool) config('marketdata.futures_acquisition.enabled'));
 
 // Historical backfill for policies that asked for it. Deliberately OUTSIDE market hours and

@@ -7,6 +7,8 @@ so the app side can treat Fyers like any other provider.
 
 Run: uvicorn main:app --host 127.0.0.1 --port 8766
 """
+import time
+
 from fastapi import FastAPI, Header, HTTPException, Query
 from fyers_apiv3 import fyersModel
 
@@ -26,16 +28,27 @@ def _client() -> fyersModel.FyersModel:
     return fyersModel.FyersModel(client_id=config.CLIENT_ID, token=token_manager.access_token(), is_async=False)
 
 
+# The Laravel side checks the session before every history call; asking Fyers for the profile each time doubled our
+# Fyers requests (23 Nov, doc 17 Z2). The answer is kept 60 s; a failed check is never kept.
+_STATUS_TTL_S = 60
+_status_cache: dict = {"at": 0.0, "connected": False}
+
+
 @app.get("/session/status")
 def session_status(x_sidecar_key: str | None = Header(default=None)):
     _auth(x_sidecar_key)
     st = token_manager.status()
     connected = False
     if st["has_token"]:
-        try:
-            connected = _client().get_profile().get("s") == "ok"
-        except Exception:
-            connected = False
+        now = time.monotonic()
+        if _status_cache["connected"] and now - _status_cache["at"] < _STATUS_TTL_S:
+            connected = True
+        else:
+            try:
+                connected = _client().get_profile().get("s") == "ok"
+            except Exception:
+                connected = False
+            _status_cache.update(at=now, connected=connected)
     return {"connected": connected, **st}
 
 
