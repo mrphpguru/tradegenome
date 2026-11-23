@@ -100,13 +100,18 @@ def run(market: str) -> None:
         raise SystemExit("gold's viewer state is built differently; it comes last (doc 96 W1)")
     if market not in bus.worker_markets():
         raise SystemExit(f"{market}: its feed is not on the bus (live/feed_worker_markets.json)")
+    from bots.tradegenome_sentinel import definition
+    from bots.tradegenome_sentinel.viewer import gc_watch
+    definition.use(definition.LQ05)  # the rules the market's viewer runs (ops/linux/sentinel_job.viewer_argv)
     p = ip.get(market)
     st = MarketState(True, p, poll=False)
     live = st.live
     if live is None:
         raise SystemExit(f"{market}: no live source ({st.live_reason})")
-    live.on_built = Publisher(market, "worker", live)
     stop = threading.Event()
+    gc_watch.freeze("start-up: gated minutes, facts")  # as the viewer does (doc 92): same memory behaviour
+    gc_watch.freeze_after(lambda: live.snap is not None, "first live build", stop)
+    live.on_built = Publisher(market, "worker", live)
     live.request_rebuild()
     threading.Thread(target=live.feed.follow, args=(live.request_rebuild, stop), daemon=True).start()
     print(f"compute worker {market}: following the bus, publishing build digests", flush=True)
