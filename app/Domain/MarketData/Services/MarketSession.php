@@ -101,6 +101,19 @@ final class MarketSession
         };
     }
 
+    /**
+     * A session's hours as data, for a monitor outside PHP (the Feed Guard, docs/api-work/17): it must use exactly these
+     * windows, never its own copy. Null for an unknown key.
+     *
+     * @return array{open: string, close: string, timezone: string}|null
+     */
+    public function hours(string $session): ?array
+    {
+        $w = $this->window($session);
+
+        return $w === null ? null : ['open' => $w[0], 'close' => $w[1], 'timezone' => $w[2]];
+    }
+
     public function isOpen(string $session, ?CarbonImmutable $now = null): bool
     {
         $window = $this->window($session);

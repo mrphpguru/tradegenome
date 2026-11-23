@@ -1,0 +1,172 @@
+"""Feed Guard (docs/api-work/17 Z1): option-chain minutes judged from the data, one re-pull in the same minute through
+the other broker, one message per incident, 'OK again' when it clears, a silent run at the open reported once."""
+from datetime import date, datetime, timedelta, timezone
+
+from bots.tradegenome_sentinel.feedguard import chains
+from bots.tradegenome_sentinel.feedguard.guard import ChainGuard
+
+UTC = timezone.utc
+PLAN = chains.Plan.parse({"enabled": True,
+    "runs": {"nse": {"provider": "kotak", "open": "09:15", "close": "15:30", "timezone": "Asia/Kolkata"},
+             "mcx": {"provider": "smartapi", "open": "09:00", "close": "23:30", "timezone": "Asia/Kolkata"}},
+    "items": [{"name": "NIFTY", "run": "nse", "expiry_count": 2}, {"name": "BANKNIFTY", "run": "nse", "expiry_count": 1},
+              {"name": "GOLD", "run": "mcx", "expiry_count": 1}]})
+MON = date(2026, 11, 23)
+OPEN_NSE = datetime(2026, 11, 23, 3, 45, tzinfo=UTC)  # 09:15 IST
+
+
+class FakeDB:
+    def __init__(self):
+        self.rows = []  # (underlying, captured_at naive UTC, expiry, status, source)
+
+    def add(self, name, minute, expiries=1, status="ok"):
+        for e in range(expiries):
+            self.rows.append((name, minute.replace(tzinfo=None), f"2026-11-2{e + 5}", status, "kotak"))
+
+    def connect(self):
+        db = self
+
+        class Cur:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def execute(self, sql, args): self.args = args
+            def fetchall(self):
+                lo, hi = (datetime.strptime(a, "%Y-%m-%d %H:%M:%S") for a in self.args)
+                return [r for r in db.rows if lo <= r[1] < hi]
+
+        class Conn:
+            def cursor(self): return Cur()
+            def close(self): pass
+        return Conn()
+
+
+def guard(db, running=lambda run: False):
+    alerts, repulls = [], []
+    g = ChainGuard(alerts.append, logs=__import__("pathlib").Path("/tmp"), connect=db.connect, plan_loader=lambda: PLAN,
+                   running=running, repull=lambda run, p: repulls.append((run, p)))
+    return g, alerts, repulls
+
+
+def test_minutes_are_judged_complete_partial_missing_and_sessions_follow_ist():
+    assert chains.judge(2, [("a", "ok"), ("b", "ok")]) == chains.COMPLETE
+    assert chains.judge(2, [("a", "ok"), ("b", "partial")]) == chains.PARTIAL
+    assert chains.judge(1, []) == chains.MISSING
+    mins = chains.session_minutes(PLAN.runs["nse"], MON)
+    assert mins[0] == OPEN_NSE and len(mins) == 376 and mins[-1] == datetime(2026, 11, 23, 10, 0, tzinfo=UTC)
+    assert chains.session_minutes(PLAN.runs["nse"], date(2026, 11, 22)) == []  # Sunday
+    assert PLAN.other_provider("nse") == "smartapi" and PLAN.other_provider("mcx") == "kotak"
+
+
+def test_a_missing_minute_is_re_pulled_once_alerted_once_and_cleared():
+    db = FakeDB()
+    m0 = OPEN_NSE + timedelta(minutes=30)
+    for k in range(-10, 0):  # a healthy past
+        for n, e in (("NIFTY", 2), ("BANKNIFTY", 1)):
+            db.add(n, m0 + timedelta(minutes=k), e)
+        db.add("GOLD", m0 + timedelta(minutes=k))
+    db.add("BANKNIFTY", m0)
+    db.add("GOLD", m0)
+    g, alerts, repulls = guard(db)
+    g.tick(m0 + timedelta(seconds=45))
+    g.tick(m0 + timedelta(seconds=50))
+    assert repulls == [("nse", "smartapi")]  # NIFTY has nothing at :45 and its run is done → once, other broker
+    g.tick(m0 + timedelta(seconds=155))
+    assert len(alerts) == 1 and "NIFTY" in alerts[0] and "no capture" in alerts[0] and "BANKNIFTY" not in alerts[0]
+    m1 = m0 + timedelta(minutes=1)
+    for n, e in (("NIFTY", 2), ("BANKNIFTY", 1), ("GOLD", 1)):
+        db.add(n, m1, e)
+    g.tick(m1 + timedelta(seconds=155))
+    assert len(alerts) == 2 and alerts[1].startswith("Option chains OK again: NIFTY") and "missed 1 min" in alerts[1] \
+        and "re-pulls through the other broker: 1" in alerts[1]
+
+
+def test_no_re_pull_while_the_run_is_still_running():
+    db = FakeDB()
+    g, alerts, repulls = guard(db, running=lambda run: True)
+    g.tick(OPEN_NSE + timedelta(minutes=30, seconds=45))
+    assert repulls == []
+
+
+def test_a_whole_run_silent_at_the_open_is_one_message():
+    db = FakeDB()
+    g, alerts, _ = guard(db)
+    for s in range(0, 20 * 60, 10):  # 09:05 → 09:25 IST
+        g.tick(OPEN_NSE - timedelta(minutes=10) + timedelta(seconds=s))
+    nse = [a for a in alerts if "nse (" in a]
+    assert len(nse) == 1 and "holiday, or a kotak feed fault?" in nse[0]
+
+
+def test_nothing_is_judged_from_minutes_it_did_not_read():
+    db = FakeDB()
+    g, alerts, _ = guard(db)
+    g.judged["NIFTY"] = OPEN_NSE  # as if the last tick was long ago
+    for n, e in (("NIFTY", 2), ("BANKNIFTY", 1), ("GOLD", 1)):
+        for k in range(10):
+            db.add(n, OPEN_NSE + timedelta(minutes=110 + k), e)
+    g.tick(OPEN_NSE + timedelta(minutes=120))
+    assert alerts == []  # the hour before the read window is not called missing
+
+
+class SyncDB:
+    def __init__(self, synced):
+        self.synced = synced
+
+    def connect(self):
+        db = self
+
+        class Cur:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def execute(self, sql, args): pass
+            def fetchone(self): return (1 if db.synced else 0,)
+
+        class Conn:
+            def cursor(self): return Cur()
+            def close(self): pass
+        return Conn()
+
+
+def morning(db, results):
+    from bots.tradegenome_sentinel.feedguard.morning import MorningChecks
+    alerts, logs, calls = [], [], []
+
+    def run(args, timeout=900):
+        calls.append(args[0])
+        if args[0].startswith("instruments:"):
+            db.synced = True
+        return results.get(args[0], (True, "CONNECTED"))
+    import tempfile
+    from pathlib import Path
+    d = Path(tempfile.mkdtemp())
+    (d / "backup.log").write_text("2026-11-22 22:04:06Z ok 3.0G /home/x/backups/tradegenome-2026-11-23.sql.gz\n")
+    return MorningChecks(alerts.append, logs.append, connect=db.connect, run=run, backup_log=d / "backup.log",
+                         upgrade_log=d / "none.log"), alerts, logs, calls
+
+
+NINE_SIX = datetime(2026, 11, 23, 3, 36, tzinfo=UTC)  # 09:06 IST
+
+
+def test_morning_login_failure_alerts_retries_once_then_gives_up_for_the_day():
+    m, alerts, logs, calls = morning(SyncDB(True), {"fyers:connect": (False, "totp rejected")})
+    m.tick(NINE_SIX)
+    assert len(alerts) == 1 and "FAILED" in alerts[0] and "Fyers login: totp rejected" in alerts[0]
+    m.tick(NINE_SIX + timedelta(minutes=5))
+    assert calls.count("fyers:connect") == 1  # waits the 15 minutes
+    m.tick(NINE_SIX + timedelta(minutes=16))
+    assert len(alerts) == 2 and "STILL FAILING" in alerts[1]
+    m.tick(NINE_SIX + timedelta(minutes=40))
+    assert calls.count("fyers:connect") == 2  # done for the day
+
+
+def test_instrument_lists_not_synced_are_re_run_and_reported():
+    m, alerts, logs, calls = morning(SyncDB(False), {})
+    m.tick(NINE_SIX)
+    assert "instruments:sync" in calls and "instruments:sync-kotak" in calls
+    assert len(alerts) == 1 and "re-ran the syncs: OK" in alerts[0]
+
+
+def test_the_nightly_check_alerts_when_the_backup_did_not_finish():
+    m, alerts, logs, _ = morning(SyncDB(True), {})
+    m.backup_log.write_text("2026-11-22 22:04:06Z FAILED\n")
+    m.tick(datetime(2026, 11, 23, 0, 0, tzinfo=UTC))  # 05:30 IST
+    assert len(alerts) == 1 and "backup did not finish" in alerts[0]

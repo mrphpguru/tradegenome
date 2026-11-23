@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[4]
+sys.path.insert(0, str(REPO))
 LOGS = REPO / "storage/bot-sentinel/logs"
 STALE_MINUTES = 5
 QUIET_GRACE_MINUTES = 2
@@ -75,7 +76,26 @@ def minutes(a: datetime, b: datetime) -> float:
     return (a - b).total_seconds() / 60
 
 
+def guarded(name: str, fn, errors: dict) -> None:
+    """The Feed Guard's checks (docs/api-work/17): a fault in one is reported once and never stops this watcher."""
+    try:
+        fn()
+        if errors.pop(name, None):
+            alert(f"Feed Guard {name} check running again")
+    except Exception as e:  # noqa: BLE001
+        msg = f"{type(e).__name__}: {e}"[:300]
+        if errors.get(name) != msg:
+            alert(f"Feed Guard {name} check failed: {msg}")
+        errors[name] = msg
+
+
 def main() -> None:
+    from bots.tradegenome_sentinel.feedguard.guard import ChainGuard
+    from bots.tradegenome_sentinel.feedguard.morning import MorningChecks
+    chain_guard = ChainGuard(alert, LOGS)
+    morning = MorningChecks(alert, lambda m: log(m))
+    guard_errors: dict[str, str] = {}
+    tick = 0
     state = {p: {"stale": False, "session": True, "last_answer": now(), "quiet_since": None,
                  "build_bad_since": None, "build_alerted": False} for p in FEEDS}
     db_down_since, db_alerted = None, False
@@ -83,6 +103,12 @@ def main() -> None:
     log(f"feed watch up (linux); ECC errors since boot (corrected, uncorrected): {ecc_seen}")
     while True:
         t = now()
+        guarded("option-chain", lambda: chain_guard.tick(t), guard_errors)
+        guarded("morning / nightly", lambda: morning.tick(t), guard_errors)
+        tick += 1
+        if tick % 3 != 1:  # the chart and MySQL checks below keep their 30 s rhythm; the guard looks every 10 s
+            time.sleep(10)
+            continue
         if db_up():
             if db_alerted:
                 alert("MySQL is running again")
@@ -143,7 +169,7 @@ def main() -> None:
                             "build": b.get("state") if b else None, "build_reason": b.get("reason") if b else None}
         (LOGS / "feed_health.json").write_text(json.dumps({"checked_utc": t.isoformat(), "stale_after_minutes": STALE_MINUTES,
                                                            "markets": health, "ecc_errors_since_boot": ecc}, indent=2), encoding="utf-8")
-        time.sleep(30)
+        time.sleep(10)
 
 
 if __name__ == "__main__":

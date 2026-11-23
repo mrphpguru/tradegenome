@@ -24,6 +24,10 @@ $jobs = @(
     # bitcoin and ether (68_CRYPTO_LIVE_RECORDING.md): 24/7 recording, wired as the four markets
     @{ Name = 'viewer-btc';     Port = 8776; Match = "'--port', '8776', '--instrument'"; Exe = $py;     Args = @('-I', '-c', ('"' + ($viewer -f "['lq-0.5', '--port', '8776', '--instrument', 'btc']") + '"')) },
     @{ Name = 'viewer-eth';     Port = 8778; Match = "'--port', '8778', '--instrument'"; Exe = $py;     Args = @('-I', '-c', ('"' + ($viewer -f "['lq-0.5', '--port', '8778', '--instrument', 'eth']") + '"')) },
+    # CoinDCX feed worker (api-work 14 P2): one process polls the venue and publishes on Redis; the viewers follow it.
+    # Same job as the T40's sentinel@feed-coindcx, so a Windows standby is never charts following a bus nobody feeds.
+    @{ Name = 'feed-coindcx'; Match = "run_module('bots.tradegenome_sentinel.live.feed_worker'"; Exe = $py;
+       Args = @('-I', '-c', ('"' + "import sys, runpy; sys.path.insert(0, r'$repo'); sys.argv=['feed_worker']; runpy.run_module('bots.tradegenome_sentinel.live.feed_worker', run_name='__main__')" + '"')) }
     # alerts (34_ALERTS.md): strategy signals, price and zone alerts for every market → Windows notification + Telegram
     @{ Name = 'alerts'; Match = "run_module('bots.tradegenome_sentinel.alerts'"; Exe = $py;
        Args = @('-I', '-c', ('"' + "import sys, runpy; sys.path.insert(0, r'$repo'); sys.argv=['alerts']; runpy.run_module('bots.tradegenome_sentinel.alerts', run_name='__main__')" + '"')) }
