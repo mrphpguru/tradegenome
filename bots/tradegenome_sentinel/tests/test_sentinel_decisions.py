@@ -180,7 +180,7 @@ def test_reviews_are_sent_once_when_a_period_ends_and_not_on_first_run(tmp_path)
 def test_a_setup_message_carries_the_buttons_and_only_then(tmp_path, monkeypatch):
     from bots.tradegenome_sentinel.alerts import __main__ as loop
     got = []
-    monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"), buttons=None: got.append(buttons) or {"telegram": "sent"})
+    monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"), buttons=None, bot="trade": got.append(buttons) or {"telegram": "sent"})
     loop.fire(GOLD, "ema5", "t", "x", None, tmp_path, ema5_key="short|1", event="ready")
     loop.fire(GOLD, "ema5", "t", "x", None, tmp_path, ema5_key="short|1", event="heads_up")
     rows = store.fired(GOLD, tmp_path)

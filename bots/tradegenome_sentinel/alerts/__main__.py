@@ -90,7 +90,7 @@ def fire(m: store.Market, kind: str, title: str, text: str, url: str, root: Path
     elif skip:
         row["notified"] = {"skipped": skip}
     else:
-        row["notified"] = notify.send(title, text, url, channels, buttons=tg_buttons)
+        row["notified"] = notify.send(title, text, url, channels, buttons=tg_buttons, bot="ops" if kind == "health" else "trade")
     if buttons and row["notified"].get("telegram") == "sent":  # counted as asked only when the buttons reached the phone
         row["ask"] = True
     store.record(m, row, root)

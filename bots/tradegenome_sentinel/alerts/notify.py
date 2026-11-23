@@ -47,6 +47,16 @@ def telegram_config() -> tuple[str, str]:
     return env.get("SENTINEL_TELEGRAM_TOKEN", ""), env.get("SENTINEL_TELEGRAM_CHAT_ID", "")
 
 
+def ops_config() -> tuple[str, str]:
+    """The ops bot (owner 23 Nov 2026): system messages (feeds, bars, logins, backups, archive) go to their own bot,
+    apart from the trade bot's setup cards and buttons. Same chat, same primary-machine rule; token
+    SENTINEL_OPS_TELEGRAM_TOKEN. Empty when not set up — the caller then uses the trade bot."""
+    token, chat = telegram_config()
+    if not chat:
+        return "", ""
+    return _read_env(SENTINEL_ENV).get("SENTINEL_OPS_TELEGRAM_TOKEN", ""), chat
+
+
 def _api(token: str, method: str, params: dict) -> dict:
     data = urllib.parse.urlencode(params).encode()
     req = urllib.request.Request(f"https://api.telegram.org/bot{token}/{method}", data=data)
@@ -54,10 +64,23 @@ def _api(token: str, method: str, params: dict) -> dict:
         return json.loads(r.read().decode("utf-8"))
 
 
-def telegram(text: str, buttons: dict | None = None) -> str:
+def telegram(text: str, buttons: dict | None = None, bot: str = "trade") -> str:
+    """bot="ops": a system message through the ops bot; if that bot is not set up or cannot deliver, the trade bot
+    carries it (marked "via trade bot") so a system message is never lost."""
+    if bot == "ops":
+        token, chat = ops_config()
+        if token and chat:
+            first = _send(token, chat, text, buttons)
+            if first == "sent":
+                return "sent (ops bot)"
+            return f"ops bot {first}; " + telegram(text, buttons) + " via trade bot"
     token, chat = telegram_config()
     if not token or not chat:
         return "off"
+    return _send(token, chat, text, buttons)
+
+
+def _send(token: str, chat: str, text: str, buttons: dict | None) -> str:
     params = {"chat_id": chat, "text": text, "disable_web_page_preview": "true"}
     if buttons:
         params["reply_markup"] = json.dumps(buttons)
@@ -150,14 +173,15 @@ def push(title: str, text: str, url: str | None, tag: str | None = None) -> str:
         return f"error: {type(e).__name__}"
 
 
-def send(title: str, text: str, url: str, channels: tuple[str, ...] = ("push", "telegram"), buttons: dict | None = None) -> dict:
+def send(title: str, text: str, url: str, channels: tuple[str, ...] = ("push", "telegram"), buttons: dict | None = None,
+         bot: str = "trade") -> dict:
     out = {}
     if "toast" in channels:
         out["toast"] = toast(title, text, url)
     if "push" in channels:
         out["push"] = push(title, text, url)
     if "telegram" in channels:
-        out["telegram"] = telegram(f"{title}\n{text}", buttons)
+        out["telegram"] = telegram(f"{title}\n{text}", buttons, bot=bot)
     return out
 
 

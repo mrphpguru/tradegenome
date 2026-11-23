@@ -383,7 +383,7 @@ def health(send: bool = True) -> list[str]:
     due = [(k, m) for k, m in found if now - datetime.fromisoformat(state.get(k, "2000-01-01T00:00:00+00:00")) >= ALERT_EVERY]
     if due and send:
         from bots.tradegenome_sentinel.alerts import notify
-        notify.telegram("🗄 Market archive\n" + "\n".join(f"• {m}" for _, m in due))
+        notify.telegram("🗄 Market archive\n" + "\n".join(f"• {m}" for _, m in due), bot="ops")
         state.update({k: now.isoformat() for k, _ in due})
         ALERT_STATE.write_text(json.dumps(state))
     return [m for _, m in found]

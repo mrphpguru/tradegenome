@@ -69,7 +69,7 @@ def test_zone_alert_waits_until_price_has_left_a_zone_it_was_created_in():
 @pytest.fixture
 def market(tmp_path, monkeypatch):
     sent = []
-    monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"), buttons=None:
+    monkeypatch.setattr(loop.notify, "send", lambda title, text, url, channels=("toast", "telegram"), buttons=None, bot="trade":
                         sent.append(text) or {ch: "sent 1/1" if ch == "push" else "off" for ch in channels})
     monkeypatch.setattr(loop, "open_trades", lambda *a: [])  # never the real journal
     monkeypatch.setattr(loop, "key_levels", lambda *a: [])  # never the real viewer
