@@ -109,6 +109,10 @@ return [
 
     'futures_acquisition' => [
         'enabled' => (bool) env('MARKETDATA_FUTURES_ACQUISITION_ENABLED', false),
+        // doc 17 Z3: the option-chain runs use SmartAPI hardest in seconds :00–:19 of every minute (up to its 10 a second,
+        // 23 Nov). The bar sync waits out those seconds before each request, so the two never burst together and bars
+        // stop being refused (and falling back to Fyers). 0 = never wait (tests).
+        'yield_to_capture_seconds' => (int) env('MARKETDATA_BARS_YIELD_SECONDS', 20),
     ],
 
     /*

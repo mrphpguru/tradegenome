@@ -77,6 +77,19 @@ final class InstrumentBarSync
     ) {}
 
     /** @return list<string> provider keys, most preferred first */
+    /** Wait out the option-chain capture's busy seconds (:00 to the configured second) before asking a source. */
+    private function yieldToCapture(): void
+    {
+        $until = (int) config('marketdata.futures_acquisition.yield_to_capture_seconds', 0);
+        if ($until <= 0 || ! config('marketdata.capture.enabled')) {
+            return;
+        }
+        $second = (int) gmdate('s');
+        if ($second < $until) {
+            sleep($until - $second);
+        }
+    }
+
     private function precedenceFor(object $policy): array
     {
         $precedence = json_decode((string) ($policy->provider_precedence ?? ''), true);
@@ -131,6 +144,7 @@ final class InstrumentBarSync
                 }
 
                 $result['instruments']++;
+                $this->yieldToCapture();
 
                 try {
                     $result['bars'] += $this->syncOne($instrument, $policy, $timeframe, $asOf, $dryRun);
