@@ -47,7 +47,9 @@ def result(live, snap: dict) -> dict:
     ez = live.entryzones_view(snap, start, start + timedelta(days=1))
     if isinstance(day, dict) and isinstance(day.get("mtf"), dict):  # bookkeeping, not the answer: when the layer last
         day = {**day, "mtf": {k: v for k, v in day["mtf"].items() if k not in ("verification", "verification_x")}}  # checked itself
-    ez = {k: v for k, v in ez.items() if k != "seconds"}  # how long it took
+    ez = {k: v for k, v in ez.items() if k not in ("seconds", "as_of_ms")}  # how long it took · the instant it ran
+    if isinstance(day, dict) and isinstance(day.get("zones01"), dict):  # (each process reads its own clock, ms apart)
+        day = {**day, "zones01": {k: v for k, v in day["zones01"].items() if k != "as_of_ms"}}
     return {"asof_ms": snap["asof_ms"], "facts": snap["source"]["facts"], "regime": snap["source"]["regime"],
             "day": day, "entryzones": ez}
 
