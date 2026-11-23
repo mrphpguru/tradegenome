@@ -8,6 +8,25 @@ use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 abstract class TestCase extends BaseTestCase
 {
     /**
+     * Tests only ever touch the in-memory SQLite database (phpunit.xml). A cached config (`php artisan config:cache` on a
+     * live machine) makes Laravel ignore phpunit.xml, and RefreshDatabase then wipes the REAL database — it did, on the
+     * T40, 23 Nov 2026. So the app is checked before any test trait (RefreshDatabase) runs, and nothing starts otherwise.
+     */
+    public function createApplication()
+    {
+        $app = parent::createApplication();
+        $conn = $app['config']->get('database.default');
+        $db = $app['config']->get("database.connections.{$conn}.database");
+        if ($conn !== 'sqlite' || $db !== ':memory:' || $app->configurationIsCached()) {
+            fwrite(STDERR, "\nREFUSED: tests run only on the in-memory SQLite database (got {$conn} / {$db}"
+                .($app->configurationIsCached() ? ', config is cached — never run tests on a live machine' : '').").\n");
+            exit(1);
+        }
+
+        return $app;
+    }
+
+    /**
      * Tests get a LIVE market context by default, mirroring what EstablishMarketContext does for
      * every web request.
      *
