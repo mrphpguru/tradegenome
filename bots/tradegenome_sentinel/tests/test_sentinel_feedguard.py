@@ -267,3 +267,31 @@ def test_a_market_whose_stored_bars_stop_is_reported_once_and_ok_again_once():
         assert len(alerts) == 2 and alerts[1] == "CoinDCX bars stored again: B-XAU_USDT"
     finally:
         ib.instrument_id = orig
+
+
+def test_pages_watch_releases_a_lock_stale_twice_and_reports_page_problems_once():
+    from bots.tradegenome_sentinel.feedguard.pages import PagesWatch
+    calls, alerts = [], []
+    health = {"candles": {"ok": True, "rows": [{"name": "BANKNIFTY", "status": "stale", "open": True, "age": 9, "today": 0, "expected": 348}]},
+              "scheduler": {"ok": True, "rows": []}, "feeds": {"ok": True, "rows": [{"key": "kotakneo", "label": "Kotak Neo", "status": "down"}]}}
+
+    def run_json(args):
+        calls.append(args)
+        if args[0] == "market:health-json":
+            return health
+        if "--dry" in args:
+            return {"stale": ["marketdata:ingest-coindcx-bus"]}
+        return {"released": args[1].split("=", 1)[1].split(",")}
+
+    w = PagesWatch(alerts.append, run_json=run_json, run_text=lambda a: (True, "CONNECTED"))
+    t0 = datetime(2026, 11, 23, 9, 0, tzinfo=UTC)
+    w.tick(t0)
+    assert not any("--release=" in " ".join(c) for c in calls)  # stale once: a job may just be starting
+    assert len(alerts) == 1 and "bars BANKNIFTY" in alerts[0] and "feed Kotak Neo: session down — re-login done" in alerts[0]
+    w.tick(t0 + timedelta(minutes=2))
+    assert any(c == ["schedule:release-stale-locks", "--release=marketdata:ingest-coindcx-bus"] for c in calls)
+    assert len(alerts) == 2 and "Released leftover scheduler lock" in alerts[1]
+    health["candles"]["rows"][0]["status"] = "live"
+    health["feeds"]["rows"][0]["status"] = "ok"
+    w.tick(t0 + timedelta(minutes=4))
+    assert alerts[-1] == "Market data OK again — BANKNIFTY, Kotak Neo"

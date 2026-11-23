@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Domain\MarketData\Services\CandleHealth;
+use App\Domain\MarketData\Services\FeedHealth;
+use App\Domain\MarketData\Services\SchedulerHealth;
+use Illuminate\Console\Command;
+use Throwable;
+
+/**
+ * What the market-data pages show (Candle Capture Monitor, Scheduler Health, Feed Status), as JSON for the Feed Guard
+ * (docs/api-work/17): the guard watches exactly what the pages watch, from the same services — no second set of rules.
+ */
+class MarketHealthJsonCommand extends Command
+{
+    protected $signature = 'market:health-json';
+
+    protected $description = 'Print the market-data pages\' health as JSON for the Feed Guard';
+
+    public function handle(CandleHealth $candles, SchedulerHealth $scheduler, FeedHealth $feeds): int
+    {
+        $out = [];
+        $out['candles'] = $this->section(fn () => array_map(fn ($r) => ['name' => $r['name'], 'status' => $r['status'],
+            'open' => (bool) $r['open'], 'age' => $r['age'], 'today' => $r['todayBars'], 'expected' => $r['expected']],
+            $candles->snapshot()['rows']));
+        $out['scheduler'] = $this->section(fn () => array_values(array_map(fn ($j) => ['command' => $j['command'], 'status' => $j['status']],
+            array_filter($scheduler->snapshot()['jobs'], fn ($j) => $j['status'] === 'stalled'))));
+        $out['feeds'] = $this->section(fn () => array_map(fn ($p) => ['key' => $p['key'], 'label' => $p['label'] ?? $p['key'],
+            'status' => $p['status']], $feeds->snapshot()['providers']));
+        $this->line((string) json_encode($out, JSON_UNESCAPED_SLASHES));
+
+        return self::SUCCESS;
+    }
+
+    private function section(callable $fn): array
+    {
+        try {
+            return ['ok' => true, 'rows' => $fn()];
+        } catch (Throwable $e) {
+            return ['ok' => false, 'error' => substr($e->getMessage(), 0, 200), 'rows' => []];
+        }
+    }
+}
