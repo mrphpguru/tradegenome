@@ -167,10 +167,35 @@ Every deletion is checked first:
 
 ---
 
+### R16 · Processes: one job per process, then split by market (industry pattern, owner 23 Nov 2026)
+
+Every running piece belongs to exactly one of these jobs. A process never does two jobs, and a job never hides inside
+another job's process.
+
+| Job | Processes | Does | Never does |
+|---|---|---|---|
+| **Feed handler** | one per venue (CoinDCX, Kotak, Fyers, Angel …) | talks to the broker, writes the standard market record (R3) to the bus and the store | compute, alerts, pages |
+| **Compute engine** | one per market; later a pool (≈ one per CPU core) each owning a list of markets | runs the engines and strategy rules, writes results (facts, zones, setups, steps) | talk to a broker, serve a page, send an alert |
+| **Alerts / signals** | one | reads compute results, sends Telegram / pop-ups, records steps | compute anything itself |
+| **Pages / APIs** | thin, any number | read results and send them to the browser | compute, hold history in memory |
+| **Database writers + scheduled jobs** | Laravel scheduler + queue workers | copies, archives, nightly checks | sit on the live path |
+
+- **New work goes to the job it belongs to.** A new venue = a new feed handler; a new market = a new entry in the
+  compute assignment list; a new strategy = rules inside compute; a new screen = a thin page. Ask "which job?" first.
+- **Jobs talk only through the bus (Redis streams) and the store (MySQL)**, in the contract shapes (R3), never by
+  calling into another process's memory.
+- **Split by market, not by function.** One market's slow build must not delay another; one crash stops one market.
+  Not finer than that: every extra Python process costs memory (R11).
+- **Python uses one core per process**, so the heavy jobs (compute) are several processes, never one big worker.
+- **Supervised:** every process is a `sentinel@<job>` (or Laravel) service that restarts by itself and logs to its own
+  file; its health shows on the home page.
+- **Moving a job out of a process** (as doc 96 does with the chart's builds) is done shadow first, proven identical
+  (R4), then switched one market at a time.
+
 ## 2 · Definition of done (every change)
 
 1. **R1 search done:** no second owner created.
-2. **Right language and place (R2):** contracts respected (R3).
+2. **Right language and place (R2), right process (R16):** contracts respected (R3).
 3. **Proven identical (R4)**, or a new version beside the old one (R5).
 4. **Nothing hard-coded (R6):** migrations for schema (R7).
 5. **The touched module's tests pass;** a new test for every fix (R8).
@@ -185,4 +210,5 @@ Every deletion is checked first:
 
 | Date | Decision |
 |---|---|
+| 23 Nov 2026 | R16 added (owner: "we will follow the industry pattern, never mix up"): one job per process (feed per venue · compute per market · one alerts · thin pages · Laravel scheduler/queue), split by market, talking only through the bus and the store. Doc 96 is the road there. |
 | 21 Nov 2026 | SC-1 adopted. Laravel = product; every engine and worker = Python; no duplicates; one to-do file; garbage cleaned (R12). `ONE_PRODUCT_PLAN.md` D-1 … D-6 agreed by the owner. |
