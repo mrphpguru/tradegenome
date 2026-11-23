@@ -57,27 +57,47 @@ def test_minutes_are_judged_complete_partial_missing_and_sessions_follow_ist():
     assert PLAN.other_provider("nse") == "smartapi" and PLAN.other_provider("mcx") == "kotak"
 
 
-def test_a_missing_minute_is_re_pulled_once_alerted_once_and_cleared():
+def healthy(db, start, minutes, skip=()):
+    for k in range(minutes):
+        m = start + timedelta(minutes=k)
+        for n, e in (("NIFTY", 2), ("BANKNIFTY", 1), ("GOLD", 1)):
+            if (n, k) not in skip:
+                db.add(n, m, e)
+
+
+def test_a_single_lost_minute_is_re_pulled_once_and_reported_in_the_5_minute_summary():
     db = FakeDB()
     m0 = OPEN_NSE + timedelta(minutes=30)
-    for k in range(-10, 0):  # a healthy past
-        for n, e in (("NIFTY", 2), ("BANKNIFTY", 1)):
-            db.add(n, m0 + timedelta(minutes=k), e)
-        db.add("GOLD", m0 + timedelta(minutes=k))
+    healthy(db, m0 - timedelta(minutes=10), 10)
     db.add("BANKNIFTY", m0)
     db.add("GOLD", m0)
     g, alerts, repulls = guard(db)
-    g.tick(m0 + timedelta(seconds=45))
+    g.tick(m0 + timedelta(seconds=45))   # the first look: sets the starting point, says nothing
     g.tick(m0 + timedelta(seconds=50))
-    assert repulls == [("nse", "smartapi")]  # NIFTY has nothing at :45 and its run is done → once, other broker
-    g.tick(m0 + timedelta(seconds=155))
-    assert len(alerts) == 1 and "NIFTY" in alerts[0] and "no capture" in alerts[0] and "BANKNIFTY" not in alerts[0]
-    m1 = m0 + timedelta(minutes=1)
-    for n, e in (("NIFTY", 2), ("BANKNIFTY", 1), ("GOLD", 1)):
-        db.add(n, m1, e)
-    g.tick(m1 + timedelta(seconds=155))
-    assert len(alerts) == 2 and alerts[1].startswith("Option chains OK again: NIFTY") and "missed 1 min" in alerts[1] \
-        and "re-pulls through the other broker: 1" in alerts[1]
+    assert repulls == [("nse", "smartapi")]  # NIFTY has nothing at :45, its run is done → once, the other broker
+    healthy(db, m0 + timedelta(minutes=1), 8)
+    for s in range(155, 7 * 60, 10):
+        g.tick(m0 + timedelta(seconds=s))
+    assert len(alerts) == 1 and alerts[0].startswith("Option chains: single minutes lost") \
+        and "NIFTY 09:45 (re-pulled)" in alerts[0] and "BANKNIFTY" not in alerts[0]
+
+
+def test_an_outage_is_reported_at_once_and_ok_again_once():
+    db = FakeDB()
+    m0 = OPEN_NSE + timedelta(minutes=30)
+    healthy(db, m0 - timedelta(minutes=10), 10)
+    healthy(db, m0, 3, skip={("NIFTY", 0), ("NIFTY", 1), ("NIFTY", 2)})
+    g, alerts, _ = guard(db)
+    g.tick(m0)  # starting point
+    for s in range(10, 5 * 60, 10):
+        g.tick(m0 + timedelta(seconds=s))
+    now_missing = [a for a in alerts if "MISSING now" in a]
+    assert len(now_missing) == 1 and "NIFTY: no capture since 09:45 IST" in now_missing[0]
+    healthy(db, m0 + timedelta(minutes=3), 3)
+    for s in range(5 * 60, 7 * 60, 10):
+        g.tick(m0 + timedelta(seconds=s))
+    ok = [a for a in alerts if "OK again" in a]
+    assert len(ok) == 1 and "NIFTY from 09:48 IST — missed 3 min" in ok[0]
 
 
 def test_no_re_pull_while_the_run_is_still_running():

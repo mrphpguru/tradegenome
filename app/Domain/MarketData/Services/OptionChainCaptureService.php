@@ -227,19 +227,24 @@ final class OptionChainCaptureService
                 ->where('source', $source)
                 ->first();
 
-            $capture
+            $existed = $capture !== null;
+            $existed
                 ? $capture->fill($attributes)->save()
                 : $capture = OptionChainCapture::create([
                     'underlying' => $chain->underlying, 'expiry_date' => $chain->expiry,
                     'captured_at' => $cycleAt, 'source' => $source,
                 ] + $attributes);
 
-            // Replace rather than append — otherwise a same-minute re-capture doubles the strikes.
-            $capture->strikes()->delete();
+            // Replace rather than append — otherwise a same-minute re-capture doubles the strikes. Only a capture that
+            // already existed has strikes to replace: deleting for a NEW one finds nothing but still takes range locks
+            // on the strikes index, and two runs saving at once then deadlocked (T40, 23 Nov: a lost minute each time).
+            if ($existed) {
+                $capture->strikes()->delete();
+            }
             $capture->strikes()->createMany($chain->rows);
 
             return $capture;
-        });
+        }, 3);  // a deadlock that still happens is retried (Laravel re-runs the closure), never a lost minute
 
         $this->registerNewIdentities($chain);
         $this->deriveStructure($capture);

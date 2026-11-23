@@ -5,10 +5,12 @@ open:
 
   REPEAT  from :40 to :55 of a minute, an underlying with nothing captured yet whose run is no longer running gets
           ONE re-pull through the other broker, in the same minute (an option-chain minute can never be fetched later).
-  JUDGE   a minute is judged final 150 s after it starts (slow runs still land). Missing → an incident opens (one
-          Telegram message for everything that opened this tick); three partial minutes in a row → an incident too.
-          A whole run silent at the open → one 'holiday or feed fault?' message instead.
-  CLEAR   the first complete minute closes the incident: one 'OK again' message with what was missed and retried.
+  JUDGE   a minute is judged final 150 s after it starts (slow runs still land). Missing (or three partial minutes in
+          a row) opens an incident. Messages, never a flood (owner's phone):
+            · an OUTAGE (2+ minutes in a row) → at once: "MISSING now", and later one "OK again" with the summary;
+            · a single lost minute that is fine again next minute → one 5-minute summary of all of them;
+            · a whole run silent at the open → one 'holiday or feed fault?' message;
+            · nothing about the past at start-up (the first look only sets the starting point).
   RECORD  storage/bot-sentinel/logs/chain_health.json (latest state) + feed_alerts.log via the alert function.
 """
 from __future__ import annotations
@@ -26,6 +28,8 @@ JUDGE_AFTER_S = 150
 REPEAT_FROM_S, REPEAT_TO_S = 40, 55
 PARTIAL_RUN = 3
 PLAN_EVERY = timedelta(minutes=30)
+OUTAGE_MIN = 2
+DIGEST_EVERY = timedelta(minutes=5)
 OPEN_GRACE_MIN = 2
 
 
@@ -66,6 +70,9 @@ class ChainGuard:
         self.repulled: set[tuple[str, datetime]] = set()  # (run, minute) re-pulled once
         self.repull_minutes: dict[str, list[datetime]] = {}
         self.silent_runs: set[tuple[str, str]] = set()  # (run, day) already reported silent
+        self.started = False
+        self.digest: list[str] = []
+        self.digest_at: datetime | None = None
 
     # ---- plan ---------------------------------------------------------------------------------------------------
     def _plan(self, now: datetime) -> chains.Plan | None:
@@ -100,7 +107,11 @@ class ChainGuard:
             conn.close()
         self._repeat(plan, open_items, now, minute, got)
         opened, cleared = self._judge(plan, open_items, now, got, lo)
-        self._announce(plan, opened, cleared, now)
+        if not self.started:  # the first look only sets the starting point: never alarm about the past
+            self.started = True
+            self.incident.clear()
+        else:
+            self._announce(plan, opened, cleared, now)
         return self._write(now, {"state": "watching", "items": {it.name: self._view(it) for it, _ in open_items}})
 
     def _repeat(self, plan, open_items, now, minute, got) -> None:
@@ -145,38 +156,53 @@ class ChainGuard:
                     inc["missing" if v == chains.MISSING else "partial"].append(m)
                 elif v == chains.MISSING or self.partials[it.name] >= PARTIAL_RUN:
                     inc = {"since": m, "missing": [m] if v == chains.MISSING else [], "partial": [] if v == chains.MISSING else [m],
-                           "got": len({e for e, s, _ in rows}), "expected": it.expiry_count}
+                           "got": len({e for e, s, _ in rows}), "expected": it.expiry_count, "announced": False}
                     self.incident[it.name] = inc
                     opened.append((it, inc))
         return opened, cleared
 
     def _announce(self, plan, opened, cleared, now) -> None:
-        by_run: dict[str, list] = {}
-        for it, inc in opened:
-            by_run.setdefault(it.run, []).append((it, inc))
         lines = []
-        for run, lst in by_run.items():
+        # a whole run silent from the open: one message for the run, its incidents count as announced
+        for run in {it.run for it, _ in opened}:
             names = [i.name for i in plan.items if i.run == run]
             mins = chains.session_minutes(plan.runs[run], now.date())
+            incs = [self.incident.get(n) for n in names]
             day = now.date().isoformat()
-            whole_run_silent = len(lst) == len(names) and all(inc["missing"] for _, inc in lst) and mins \
-                and lst[0][1]["since"] <= mins[0] + timedelta(minutes=OPEN_GRACE_MIN + 1)
-            if whole_run_silent and (run, day) not in self.silent_runs:
+            if mins and all(inc and inc["missing"] and inc["since"] <= mins[0] + timedelta(minutes=OPEN_GRACE_MIN + 1)
+                            for inc in incs) and (run, day) not in self.silent_runs:
                 self.silent_runs.add((run, day))
+                for inc in incs:
+                    inc["announced"] = True
                 lines.append(f"{run} ({', '.join(names)}): nothing captured since the open {hm(mins[0])} IST — "
                              f"a holiday, or a {plan.runs[run].provider} feed fault?")
-                continue
-            for it, inc in lst:
-                what = "no capture" if inc["missing"] else f"partial {inc['got']}/{inc['expected']} expiries, {PARTIAL_RUN} min in a row"
-                lines.append(f"{it.name} {hm(inc['since'])} IST: {what} ({plan.runs[it.run].provider}, run {it.run})")
+        # an outage: two or more bad minutes in a row, still open → at once
+        for it in plan.items:
+            inc = self.incident.get(it.name)
+            if inc and not inc["announced"] and (len(inc["missing"]) >= OUTAGE_MIN or len(inc["partial"]) >= PARTIAL_RUN):
+                inc["announced"] = True
+                what = (f"no capture since {hm(inc['since'])} IST" if inc["missing"] else
+                        f"partial ({inc['got']}/{inc['expected']} expiries) since {hm(inc['since'])} IST")
+                lines.append(f"{it.name}: {what} ({plan.runs[it.run].provider}, run {it.run})")
         if lines:
-            self.alert("Option chains MISSING — " + " · ".join(lines))
+            self.alert("Option chains MISSING now — " + " · ".join(lines))
         for it, inc in cleared:
             gone = inc["missing"] + inc["partial"]
             tried = [m for m in self.repull_minutes.get(it.name, []) if inc["since"] <= m <= inc["until"]]
-            self.alert(f"Option chains OK again: {it.name} from {hm(inc['until'])} IST — missed {len(inc['missing'])} min, "
-                       f"partial {len(inc['partial'])} min ({hm(gone[0]) if gone else ''}–{hm(gone[-1]) if gone else ''}); "
-                       f"re-pulls through the other broker: {len(tried)}")
+            if inc["announced"]:
+                self.alert(f"Option chains OK again: {it.name} from {hm(inc['until'])} IST — missed {len(inc['missing'])} min, "
+                           f"partial {len(inc['partial'])} min ({hm(gone[0]) if gone else ''}–{hm(gone[-1]) if gone else ''}); "
+                           f"re-pulls through the other broker: {len(tried)}")
+            else:
+                self.digest.append(f"{it.name} {', '.join(hm(m) for m in gone)}" + (" (re-pulled)" if tried else ""))
+        if self.digest_at is None:
+            self.digest_at = now
+        if self.digest and now - self.digest_at >= DIGEST_EVERY:
+            self.alert(f"Option chains: single minutes lost in the last {int(DIGEST_EVERY.total_seconds() // 60)} min "
+                       f"(each fine again the next minute) — " + " · ".join(self.digest))
+            self.digest = []
+        if now - self.digest_at >= DIGEST_EVERY:
+            self.digest_at = now
 
     def _view(self, it) -> dict:
         inc = self.incident.get(it.name)

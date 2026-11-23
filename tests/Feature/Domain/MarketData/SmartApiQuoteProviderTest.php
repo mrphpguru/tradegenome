@@ -154,4 +154,35 @@ class SmartApiQuoteProviderTest extends TestCase
         $this->assertSame([], $this->provider()->quotesFor([$kotakLeg]));
         Http::assertNothingSent();
     }
+
+    /** doc 17: every capture run is its own process; a login per run per minute got 403s (23 Nov) — one shared login. */
+    public function test_separate_processes_share_one_login_and_an_expired_token_logs_in_once_more(): void
+    {
+        $this->configureSmartApi();
+        $quote = ['status' => true, 'data' => ['fetched' => [['exchange' => 'NFO', 'symbolToken' => '55501', 'ltp' => 1]], 'unfetched' => []]];
+        $expired = 0;
+        Http::fake([
+            'https://smartapi.test/rest/auth/angelbroking/user/v1/loginByPassword' => Http::response([
+                'status' => true, 'data' => ['jwtToken' => 'jwt-1', 'refreshToken' => 'r', 'feedToken' => 'f'],
+            ], 200),
+            'https://smartapi.test/rest/secure/angelbroking/market/v1/quote/' => function () use ($quote, &$expired) {
+                return $expired-- > 0 ? Http::response(['status' => false, 'message' => 'Invalid Token', 'errorcode' => 'AG8001'], 401)
+                    : Http::response($quote, 200);
+            },
+        ]);
+        $leg = InstrumentMaster::create([
+            'source' => 'smartapi', 'exchange' => 'NFO', 'instrument_token' => '55501', 'symbol' => 'NIFTY24000CE',
+            'name' => 'NIFTY', 'instrument_type' => 'OPTIDX', 'option_type' => 'CE', 'strike_price' => 24000,
+            'expiry_date' => now()->addDays(3)->toDateString(),
+        ]);
+        $logins = fn () => count(Http::recorded(fn ($r) => str_contains($r->url(), 'loginByPassword')));
+
+        $this->provider()->quotesFor([$leg]);
+        $this->provider()->quotesFor([$leg]);  // a second process: no login of its own
+        $this->assertSame(1, $logins());
+
+        $expired = 1;  // the shared token expired
+        $this->provider()->quotesFor([$leg]);
+        $this->assertSame(2, $logins());
+    }
 }

@@ -8,6 +8,7 @@ use App\Domain\BrokerFeed\Services\TotpGenerator;
 use App\Domain\MarketData\Contracts\MarketQuoteProvider;
 use App\Domain\MarketData\DTOs\MarketQuote;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Throwable;
 
 /**
@@ -127,6 +128,7 @@ final class SmartApiQuoteProvider implements MarketQuoteProvider
                 // failed quote → the capture service fails over to the next provider.
                 if ($attempt === 1 && $this->isAuthError($e)) {
                     $this->jwt = null;
+                    Cache::forget($this->jwtKey());
 
                     continue;
                 }
@@ -143,11 +145,33 @@ final class SmartApiQuoteProvider implements MarketQuoteProvider
             return $this->jwt;
         }
 
-        // Log in with the data key so the session is entitled for Market Data (the trading
-        // key authenticates but the quote endpoint rejects it as "Invalid API Key").
-        $data = $this->client->loginByPassword($this->totp->generate($this->config->totpSecret), $this->config->marketKey());
+        // One login shared by every process (doc 17): each capture run is a new process every minute, and a token held
+        // only in memory meant a fresh login per run per minute — SmartAPI refuses logins that come that often (HTTP 403,
+        // a lost minute; T40, 23 Nov). The token is kept encrypted in the cache; one process logs in at a time.
+        $key = $this->jwtKey();
+        if (is_string($cached = Cache::get($key)) && $cached !== '') {
+            return $this->jwt = decrypt($cached);
+        }
 
-        return $this->jwt = (string) ($data['jwtToken'] ?? '');
+        return $this->jwt = Cache::lock($key.'.login', 30)->block(20, function () use ($key): string {
+            if (is_string($cached = Cache::get($key)) && $cached !== '') {
+                return decrypt($cached);  // another process logged in while this one waited
+            }
+            // Log in with the data key so the session is entitled for Market Data (the trading
+            // key authenticates but the quote endpoint rejects it as "Invalid API Key").
+            $data = $this->client->loginByPassword($this->totp->generate($this->config->totpSecret), $this->config->marketKey());
+            $jwt = (string) ($data['jwtToken'] ?? '');
+            if ($jwt !== '') {
+                Cache::put($key, encrypt($jwt), now()->addHours(6));
+            }
+
+            return $jwt;
+        });
+    }
+
+    private function jwtKey(): string
+    {
+        return 'smartapi.market-jwt.'.substr(hash('sha256', (string) $this->config->marketKey()), 0, 16);
     }
 
     /**
