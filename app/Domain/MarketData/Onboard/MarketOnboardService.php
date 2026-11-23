@@ -741,6 +741,11 @@ final class MarketOnboardService
                 $w->where('instrument_type', 'EQ')->orWhere('symbol', 'like', '%-EQ');
             });
         }
+        if ($prefer === 'INDEX') {
+            // SmartAPI lists an index twice: the real index (AMXIDX, e.g. 99926037 FINNIFTY) and an untyped row with the
+            // same name (26037). The untyped one was picked for FINNIFTY / MIDCPNIFTY (23 Nov) — the index row first.
+            $q->orderByRaw("CASE WHEN instrument_type IN ('AMXIDX', 'INDEX') THEN 0 ELSE 1 END");
+        }
 
         $row = $q->first();
         if ($row) {

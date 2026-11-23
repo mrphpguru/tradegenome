@@ -98,6 +98,23 @@ class MarketOnboardServiceTest extends TestCase
         $this->assertFalse($acc->hasContinuous);
     }
 
+    /** 23 Nov: SmartAPI lists FINNIFTY twice (26037 untyped, 99926037 AMXIDX); the index must map to the index row. */
+    public function test_an_index_maps_to_smartapis_index_row_not_an_untyped_namesake(): void
+    {
+        foreach ([['26037', null], ['99926037', 'AMXIDX']] as [$token, $type]) {
+            DB::table('instrument_master')->insert(['source' => 'smartapi', 'exchange' => 'NSE', 'instrument_token' => $token,
+                'symbol' => $type ? 'Nifty Fin Service' : 'FINNIFTY', 'name' => 'FINNIFTY', 'instrument_type' => $type,
+                'expiry_date' => null, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        }
+        $user = User::factory()->create(['is_super_admin' => true]);
+
+        app(MarketOnboardService::class)->apply(MarketOnboardRequest::fromArray(['symbol' => 'FINNIFTY', 'display_name' => 'Fin Nifty',
+            'market_type' => 'index', 'venue' => 'NSE', 'index' => true]), $user->id);
+
+        $id = DB::table('instruments')->where('canonical_key', 'NSE:FINNIFTY:INDEX')->value('id');
+        $this->assertSame('99926037', DB::table('provider_instrument_map')->where('provider', 'smartapi')->where('instrument_id', $id)->value('provider_token'));
+    }
+
     public function test_onboard_acc_cash_creates_bars_policy_not_option_chain(): void
     {
         $user = User::factory()->create(['is_super_admin' => true]);
