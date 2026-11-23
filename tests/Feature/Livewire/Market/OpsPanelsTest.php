@@ -14,6 +14,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\Schedule as ScheduleFacade;
 use Tests\TestCase;
 
 class OpsPanelsTest extends TestCase
@@ -61,9 +63,20 @@ class OpsPanelsTest extends TestCase
         $this->assertFalse($snap['healthy']);
     }
 
+    /**
+     * Freeze the clock AND define the schedule again under it: Laravel's ->between() reads the clock once, when the
+     * schedule is defined (at app boot here), not when the gate runs — so without this the result follows the real
+     * clock (the tests failed whenever they ran outside 09:00–23:35 IST).
+     */
+    private function atTime(CarbonImmutable $at): void
+    {
+        $this->travelTo($at);
+        ScheduleFacade::swap(new Schedule('Asia/Kolkata'));  // container + facade (routes/console.php adds through the facade)
+    }
+
     public function test_scheduler_health_reads_idle_on_weekend(): void
     {
-        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-07-11 12:00', 'Asia/Kolkata')); // Saturday
+        $this->atTime(CarbonImmutable::parse('2026-07-11 12:00', 'Asia/Kolkata')); // Saturday
 
         $snap = app(SchedulerHealth::class)->snapshot();
 
@@ -77,7 +90,7 @@ class OpsPanelsTest extends TestCase
 
     public function test_scheduler_health_flags_stalled_minute_job_during_open_market(): void
     {
-        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-07-13 12:00', 'Asia/Kolkata')); // Monday, NSE open, no data seeded
+        $this->atTime(CarbonImmutable::parse('2026-07-13 12:00', 'Asia/Kolkata')); // Monday, NSE open, no data seeded
 
         config(['marketdata.capture.enabled' => true]);
         $snap = app(SchedulerHealth::class)->snapshot();
@@ -107,7 +120,7 @@ class OpsPanelsTest extends TestCase
 
     public function test_scheduler_status_page_renders(): void
     {
-        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-07-11 12:00', 'Asia/Kolkata'));
+        $this->atTime(CarbonImmutable::parse('2026-07-11 12:00', 'Asia/Kolkata'));
 
         Livewire::actingAs(User::factory()->create())->test(SchedulerStatus::class)
             ->assertOk()
