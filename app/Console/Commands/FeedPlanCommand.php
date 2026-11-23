@@ -54,7 +54,7 @@ class FeedPlanCommand extends Command
         }
         $this->line((string) json_encode(['generated_at' => now('UTC')->toIso8601String(),
             'enabled' => (bool) config('marketdata.capture.enabled'), 'runs' => $runs, 'items' => $items,
-            'usage' => ['prefix' => ProviderUsage::PREFIX, 'providers' => self::COUNTED, 'limits' => $limits]],
+            'usage' => ['prefix' => config('database.redis.options.prefix', '').ProviderUsage::PREFIX,  // the key as stored 'providers' => self::COUNTED, 'limits' => $limits]],
             JSON_UNESCAPED_SLASHES));
 
         return self::SUCCESS;
