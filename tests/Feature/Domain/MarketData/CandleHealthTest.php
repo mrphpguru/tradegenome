@@ -88,6 +88,42 @@ class CandleHealthTest extends TestCase
         return $n;
     }
 
+    /** owner 23 Nov: the six CoinDCX markets (their own instrument policies) are on the monitor; a dormant one is not. */
+    public function test_a_collecting_instrument_policy_appears_with_its_own_utc_day_and_a_dormant_one_does_not(): void
+    {
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-07-13 12:00', 'Asia/Kolkata'));  // 06:30 UTC
+        $exchange = \App\Domain\MarketData\Identity\Models\Exchange::firstOrCreate(['code' => 'COINDCX'], ['name' => 'CoinDCX', 'timezone' => 'UTC']);
+        DB::table('exchanges')->where('id', $exchange->id)->update(['timezone' => 'UTC']);
+        $segment = \App\Domain\MarketData\Identity\Models\ExchangeSegment::firstOrCreate(['code' => 'COINDCX_PERP'],
+            ['exchange_id' => $exchange->id, 'name' => 'CoinDCX perpetual', 'kind' => 'derivatives']);
+        $make = function (string $sym, string $lastUtc, int $minutes) use ($segment) {
+            $u = DB::table('underlyings')->insertGetId(['exchange_segment_id' => $segment->id, 'symbol' => $sym, 'asset_class' => 'commodity',
+                'created_at' => now(), 'updated_at' => now()]);
+            $id = DB::table('instruments')->insertGetId(['canonical_key' => "COINDCX:{$sym}:PERP", 'underlying_id' => $u,
+                'exchange_segment_id' => $segment->id, 'kind' => Instrument::KIND_PERPETUAL, 'symbol' => $sym, 'is_active' => true,
+                'created_at' => now(), 'updated_at' => now()]);
+            DB::table('collection_policies')->insert(['scope_type' => 'instrument', 'scope_id' => $id, 'fact_type' => 'bars',
+                'granularity' => 'm1', 'provider_precedence' => json_encode(['coindcx']), 'is_active' => true, 'live_enabled' => false,
+                'created_at' => now(), 'updated_at' => now()]);
+            $t = CarbonImmutable::parse($lastUtc, 'UTC');
+            for ($k = $minutes - 1; $k >= 0; $k--) {
+                DB::table('instrument_bars')->insert(['instrument_id' => $id, 'granularity' => 'm1',
+                    'ts_utc' => $t->subMinutes($k)->format('Y-m-d H:i:s'), 'open' => 1, 'high' => 1, 'low' => 1, 'close' => 1,
+                    'volume' => 0, 'provider' => 'coindcx', 'grade' => 0, 'revision' => 0, 'created_at' => now(), 'updated_at' => now()]);
+            }
+        };
+        $make('XAUUSDT', '2026-07-13 06:29:00', 390);   // every minute of the UTC day so far
+        $make('EURUSD', '2026-06-01 10:00:00', 5);      // a dormant experiment: nothing in 7 days
+
+        $rows = collect(app(CandleHealth::class)->snapshot()['rows'])->keyBy('name');
+
+        $this->assertTrue($rows->has('XAUUSDT'));
+        $this->assertFalse($rows->has('EURUSD'));
+        $this->assertSame('COINDCX_PERP', $rows['XAUUSDT']['session']);
+        $this->assertSame(390, $rows['XAUUSDT']['todayBars']);  // counted from 00:00 UTC, not from midnight IST
+        $this->assertSame('live', $rows['XAUUSDT']['status']);
+    }
+
     public function test_full_coverage_during_open_session_reads_live_and_healthy(): void
     {
         // Monday 12:00 IST — NSE open (09:15–15:30).

@@ -58,18 +58,39 @@ final class CandleHealth
 
         foreach ($this->collection->collectingUnderlyingNames() as $name) {
             $instrument = $this->basis->resolve($name, CarbonImmutable::now('UTC'));
-            $segment = $instrument?->exchange_segment_id === null
-                ? null
-                : DB::table('exchange_segments')->where('id', $instrument->exchange_segment_id)->value('code');
-
-            $key = $this->session->sessionKeyForSegment((string) $segment);
+            $key = $this->sessionKeyFor($instrument?->exchange_segment_id);
 
             if ($key !== null) {
-                $out[$name] = $key;
+                $out[$name] = [$key, $instrument?->id];
+            }
+        }
+
+        // Instruments collected by their OWN policy (the six CoinDCX markets, owner 23 Nov): shown when actually
+        // collecting — a bar in the last 7 days — so a dormant experiment never reads as a failing feed.
+        $since = CarbonImmutable::now('UTC')->subDays(7)->format('Y-m-d H:i:s');
+        $own = DB::table('collection_policies as cp')
+            ->join('instruments as i', 'i.id', '=', 'cp.scope_id')
+            ->leftJoin('underlyings as u', 'u.id', '=', 'i.underlying_id')
+            ->where('cp.scope_type', 'instrument')->where('cp.fact_type', 'bars')->where('cp.is_active', true)
+            ->whereExists(fn ($q) => $q->selectRaw('1')->from('instrument_bars as b')->whereColumn('b.instrument_id', 'i.id')
+                ->where('b.granularity', self::GRANULARITY)->where('b.ts_utc', '>=', $since))
+            ->orderBy('i.id')
+            ->get(['i.id', 'i.exchange_segment_id', 'u.symbol', 'i.canonical_key']);
+        foreach ($own as $row) {
+            $key = $this->sessionKeyFor($row->exchange_segment_id);
+            if ($key !== null) {
+                $out[(string) ($row->symbol ?? $row->canonical_key)] ??= [$key, (int) $row->id];
             }
         }
 
         return $out;
+    }
+
+    private function sessionKeyFor(?int $segmentId): ?string
+    {
+        $segment = $segmentId === null ? null : DB::table('exchange_segments')->where('id', $segmentId)->value('code');
+
+        return $this->session->sessionKeyForSegment((string) $segment);
     }
 
     /**
@@ -78,13 +99,13 @@ final class CandleHealth
     public function snapshot(): array
     {
         $now = CarbonImmutable::now('Asia/Kolkata');
-        $todayStart = $now->startOfDay();
         $problems = false;
         $rows = [];
 
-        foreach ($this->instruments() as $name => $sessionKey) {
+        foreach ($this->instruments() as $name => [$sessionKey, $instrumentId]) {
             $open = $this->session->isOpen($sessionKey, $now);
-            $instrumentId = $this->basis->resolve($name, CarbonImmutable::now('UTC'))?->id;
+            // "today" in the session's own time zone (IST for Indian venues, UTC for CoinDCX)
+            $todayStart = $now->setTimezone($this->session->hours($sessionKey)['timezone'] ?? 'Asia/Kolkata')->startOfDay();
 
             $bars = fn () => DB::table('instrument_bars')
                 ->where('instrument_id', $instrumentId)
