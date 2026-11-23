@@ -1,5 +1,9 @@
 <?php
 
+// Every withoutOverlapping() lock has an expiry fitted to its job (5 min for minute jobs, 50 for hourly, 120 for daily).
+// The bare default is 24 h: a run killed by a scheduler restart left its lock held and silently stopped its job for a
+// day (23 Nov: the CoinDCX bar copy and the setup-step copy stopped at a restart, 08:47 UTC).
+
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -26,7 +30,7 @@ Schedule::command('kotak:connect')
     ->weekdays()
     ->dailyAt('08:45')
     ->timezone('Asia/Kolkata')
-    ->withoutOverlapping()
+    ->withoutOverlapping(120)
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
 
 // Fyers unattended login: Fyers discontinued refresh tokens (SEBI, 2026-04-01), so the access
@@ -37,7 +41,7 @@ Schedule::command('fyers:connect')
     ->weekdays()
     ->dailyAt('08:40')
     ->timezone('Asia/Kolkata')
-    ->withoutOverlapping()
+    ->withoutOverlapping(120)
     ->when(fn () => (bool) config('fyers.auto_login'));
 
 // MSC-0 WS1 — warm every configured broker session (brokerfeed.providers) before the open.
@@ -47,7 +51,7 @@ Schedule::command('feed:ensure')
     ->weekdays()
     ->dailyAt('08:50')
     ->timezone('Asia/Kolkata')
-    ->withoutOverlapping()
+    ->withoutOverlapping(120)
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
 
 // Refresh the Kotak scrip master before the open so capture resolves the CURRENT nearest expiry.
@@ -59,7 +63,7 @@ Schedule::command('instruments:sync-kotak --segments=nse_fo,bse_fo,mcx_fo')
     ->weekdays()
     ->dailyAt('08:52')
     ->timezone('Asia/Kolkata')
-    ->withoutOverlapping()
+    ->withoutOverlapping(120)
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
 
 // SmartAPI and Fyers masters, on the same daily discipline Kotak already had.
@@ -78,14 +82,14 @@ Schedule::command('instruments:sync --provider=smartapi --auto')
     ->weekdays()
     ->dailyAt('08:30')
     ->timezone('Asia/Kolkata')
-    ->withoutOverlapping()
+    ->withoutOverlapping(120)
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
 
 Schedule::command('instruments:sync --provider=fyers --auto')
     ->weekdays()
     ->dailyAt('08:35')
     ->timezone('Asia/Kolkata')
-    ->withoutOverlapping()
+    ->withoutOverlapping(120)
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
 
 // Futures/index canonical identity, so a newly-listed contract is addressable without anyone
@@ -108,7 +112,7 @@ Schedule::command('market:seed-futures-identity --no-policies')
     ->weekdays()
     ->dailyAt('09:05')
     ->timezone('Asia/Kolkata')
-    ->withoutOverlapping()
+    ->withoutOverlapping(120)
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
 
 // MD-2 forward option-chain capture: every minute on weekdays. Split into two
@@ -218,7 +222,7 @@ Schedule::command('capture:watchdog')
     ->everyThreeMinutes()
     ->timezone('Asia/Kolkata')
     ->between('09:00', '23:35')
-    ->withoutOverlapping()
+    ->withoutOverlapping(5)
     ->when(fn () => (bool) config('marketdata.capture.enabled') && (bool) config('marketdata.capture.watchdog.enabled', true));
 
 // MD-3 Phase 2: store a commentary snapshot every 15 min for replay/validation.
@@ -252,7 +256,7 @@ Schedule::command('structure:refresh')
     ->hourly()
     ->between('09:00', '23:59')
     ->timezone('Asia/Kolkata')
-    ->withoutOverlapping()
+    ->withoutOverlapping(50)
     ->runInBackground()
     ->when(fn () => (bool) config('marketdata.structure.enabled'));
 
@@ -264,7 +268,7 @@ Schedule::command('market:detect-patterns')
     ->weekdays()
     ->dailyAt('23:50')
     ->timezone('Asia/Kolkata')
-    ->withoutOverlapping()
+    ->withoutOverlapping(120)
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
 
 // MSC-0 Workstream 1 (Gate 0): after all markets close, score + persist the day's
@@ -274,7 +278,7 @@ Schedule::command('capture:completeness')
     ->weekdays()
     ->dailyAt('23:58')
     ->timezone('Asia/Kolkata')
-    ->withoutOverlapping()
+    ->withoutOverlapping(120)
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
 
 // EOD OI safety net: every evening re-pull the trailing week's exchange bhavcopy so any
@@ -286,13 +290,13 @@ Schedule::command('market:backfill-bhavcopy')
     ->weekdays()
     ->dailyAt('20:00')
     ->timezone('Asia/Kolkata')
-    ->withoutOverlapping()
+    ->withoutOverlapping(120)
     ->when(fn () => (bool) config('marketdata.capture.enabled'));
 
 // Zero-Data-Loss: continuously assess provider health from sync telemetry (the failover signal).
 Schedule::command('market:provider-health')
     ->weekdays()->hourlyAt(5)->timezone('Asia/Kolkata')
-    ->withoutOverlapping()->when(fn () => (bool) config('marketdata.sync.enabled'));
+    ->withoutOverlapping(50)->when(fn () => (bool) config('marketdata.sync.enabled'));
 
 // FT-1 forward tests: after the market close, pull fresh candles for every active test's
 // instrument, then advance the snapshots over the new data (the "tomorrow's data arrives →
@@ -301,7 +305,7 @@ Schedule::command('forward:refresh-feed')
     ->weekdays()
     ->dailyAt('16:00')
     ->timezone('Asia/Kolkata')
-    ->withoutOverlapping()
+    ->withoutOverlapping(120)
     ->when(fn () => (bool) config('validation.forward_auto_advance'));
 
 // Keep local DB in sync with production (append-only incremental + mutable full reload).
@@ -318,14 +322,14 @@ Schedule::command('db:pull --force --no-backup')
 // trades all week, so not weekdays-only).
 Schedule::command('marketdata:ingest-coindcx-bus')
     ->everyMinute()
-    ->withoutOverlapping()
+    ->withoutOverlapping(5)
     ->runInBackground()
     ->when(fn () => (bool) config('marketdata.coindcx_ingest'));
 
 // doc 96 W2b: Sentinel's strategy setup steps (forming to SL / target) from its alert outbox into strategy_setup_steps.
 Schedule::command('strategy:ingest-setup-steps')
     ->everyMinute()
-    ->withoutOverlapping()
+    ->withoutOverlapping(5)
     ->runInBackground()
     ->when(fn () => (bool) config('sentinel.setup_ingest'));
 
@@ -334,4 +338,4 @@ Schedule::command('strategy:ingest-setup-steps')
 Schedule::command('market:strikes-partition-roll')
     ->dailyAt('00:20')
     ->timezone('Asia/Kolkata')
-    ->withoutOverlapping();
+    ->withoutOverlapping(120);
