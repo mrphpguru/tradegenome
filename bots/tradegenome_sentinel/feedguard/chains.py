@@ -46,6 +46,7 @@ class Plan:
     items: tuple[Item, ...]
     runs: dict[str, Run]
     enabled: bool
+    doc: dict | None = None  # the whole plan as Laravel gave it (usage limits, doc 17 Z2)
 
     @staticmethod
     def parse(doc: dict) -> "Plan":
@@ -53,7 +54,7 @@ class Plan:
                 for k, v in (doc.get("runs") or {}).items()}
         items = tuple(Item(i["name"], i["run"], i.get("segment", ""), int(i.get("expiry_count") or 1))
                       for i in doc.get("items") or [] if i.get("run") in runs)
-        return Plan(items, runs, bool(doc.get("enabled", True)))
+        return Plan(items, runs, bool(doc.get("enabled", True)), doc)
 
     def other_provider(self, run: str) -> str | None:
         """The failover broker for a run: another broker that runs captures here (kotak <-> smartapi)."""

@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use App\Domain\MarketData\Provider\Limits\ProviderUsage;
+use Illuminate\Http\Client\Events\RequestSending;
+use Illuminate\Support\Facades\Event;
 use App\Domain\Analyst\Evidence\Builders\DefendersObservationBuilder;
 use App\Domain\Analyst\Evidence\Builders\DistanceObservationBuilder;
 use App\Domain\Analyst\Evidence\Builders\PremiumObservationBuilder;
@@ -542,6 +545,9 @@ class DomainServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // doc 17 Z2: every request to a market-data source is counted (per provider, per minute / day) for the Feed Guard.
+        Event::listen(RequestSending::class, fn (RequestSending $e) => app(ProviderUsage::class)->record($e->request->url()));
+
         // MSC Phase 1 §1 — auto entry-structure stamping. Dispatches a queued,
         // after-commit job at the entry moment; outside the lifecycle orchestrator.
         StrategyExecution::observe(StrategyExecutionObserver::class);

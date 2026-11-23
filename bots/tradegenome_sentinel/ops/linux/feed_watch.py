@@ -92,6 +92,8 @@ def guarded(name: str, fn, errors: dict) -> None:
 def main() -> None:
     from bots.tradegenome_sentinel.feedguard.guard import ChainGuard
     from bots.tradegenome_sentinel.feedguard.morning import MorningChecks
+    from bots.tradegenome_sentinel.feedguard.usage import UsageWatch
+    usage = UsageWatch(alert, LOGS)
     chain_guard = ChainGuard(alert, LOGS)
     morning = MorningChecks(alert, lambda m: log(m))
     guard_errors: dict[str, str] = {}
@@ -105,6 +107,7 @@ def main() -> None:
         t = now()
         guarded("option-chain", lambda: chain_guard.tick(t), guard_errors)
         guarded("morning / nightly", lambda: morning.tick(t), guard_errors)
+        guarded("request budget", lambda: usage.tick(t, chain_guard.plan.doc if chain_guard.plan else None), guard_errors)
         tick += 1
         if tick % 3 != 1:  # the chart and MySQL checks below keep their 30 s rhythm; the guard looks every 10 s
             time.sleep(10)

@@ -190,3 +190,30 @@ def test_the_nightly_check_alerts_when_the_backup_did_not_finish():
     m.backup_log.write_text("2026-11-22 22:04:06Z FAILED\n")
     m.tick(datetime(2026, 11, 23, 0, 0, tzinfo=UTC))  # 05:30 IST
     assert len(alerts) == 1 and "backup did not finish" in alerts[0]
+
+
+class FakeRedis(dict):
+    def get(self, k):
+        return super().get(k)
+
+
+def test_requests_near_or_over_a_limit_are_reported_once_and_never_repeated_within_the_hour():
+    from pathlib import Path
+    from bots.tradegenome_sentinel.feedguard.usage import UsageWatch
+    r = FakeRedis({"md:usage:fyers:m:202611230600": "45", "md:usage:fyers:d:20261123": "1200",
+                   "md:usage:smartapi:m:202611230600": "10"})
+    doc = {"usage": {"prefix": "md:usage", "providers": ["fyers", "smartapi"], "limits": {
+        "fyers": {"per_minute": {"value": 50, "source": "vendor_documented", "note": "Standard plan"},
+                  "per_day": {"value": 5000, "source": "vendor_documented"}},
+        "smartapi": {"per_minute": {"value": 500, "source": "internal_documented"}}}}}
+    alerts = []
+    w = UsageWatch(alerts.append, Path("/tmp"), redis_factory=lambda: r)
+    out = w.tick(datetime(2026, 11, 23, 6, 1, 5, tzinfo=UTC), doc)
+    assert out["fyers"] == {"last_minute": 45, "today": 1200, "limits": {"per_minute": 50, "per_day": 5000}}
+    assert len(alerts) == 1 and alerts[0].startswith("fyers requests last minute: 45 of 50 allowed (90%)")
+    r["md:usage:fyers:m:202611230601"] = "52"
+    w.tick(datetime(2026, 11, 23, 6, 2, 5, tzinfo=UTC), doc)
+    assert len(alerts) == 2 and "OVER the limit" in alerts[1]
+    r["md:usage:fyers:m:202611230602"] = "47"
+    w.tick(datetime(2026, 11, 23, 6, 3, 5, tzinfo=UTC), doc)
+    assert len(alerts) == 2  # "near" already said within the hour

@@ -43,7 +43,11 @@ return [
                     'value' => 3, 'source' => LimitSource::InternalDocumented->value,
                     'note' => 'docs/DATASET_PHASE5_CANDLE_DESIGN.md §101; not re-verified against Angel One docs',
                 ],
-                'requests_per_minute' => ['source' => LimitSource::Unknown->value],
+                'requests_per_minute' => [
+                    'value' => 500, 'source' => LimitSource::InternalDocumented->value,
+                    'note' => 'Market Quote 10/s, 500/min, 5000/h, login 1/s — Angel One SmartAPI forum, moderator-confirmed (23 Nov 2026); '
+                        .'the per-minute cap is on top of the per-second one (doc 17 Z2)',
+                ],
                 'burst_allowance' => [
                     'source' => LimitSource::Unknown->value,
                     'note' => '31 back-to-back requests provoked sustained 403s; the tolerated burst itself is unmeasured',
@@ -89,10 +93,16 @@ return [
             'type' => 'broker',
             'limits' => [
                 'min_request_interval_ms' => ['source' => LimitSource::Unknown->value],
-                'requests_per_second' => ['source' => LimitSource::Unknown->value],
-                'requests_per_minute' => ['source' => LimitSource::Unknown->value],
+                // fyers.in/api-docs/v3/getting-started/plans-and-limits (since 16 Oct 2026), DATA APIs, STANDARD plan
+                // (Prime: 10/s, 500/min, 500,000/day). Over the per-minute limit more than 3 times in a day = blocked
+                // for the rest of the day (error -429). Plan not yet confirmed by the owner: Standard assumed (doc 17 Z2).
+                'requests_per_second' => ['value' => 5, 'source' => LimitSource::VendorDocumented->value,
+                    'note' => 'data APIs, Standard plan (assumed until the owner confirms)'],
+                'requests_per_minute' => ['value' => 50, 'source' => LimitSource::VendorDocumented->value,
+                    'note' => 'data APIs, Standard plan; >3 breaches a day = blocked for the day'],
                 'max_concurrent_requests' => ['source' => LimitSource::Unknown->value],
-                'requests_per_day' => ['source' => LimitSource::Unknown->value],
+                'requests_per_day' => ['value' => 5000, 'source' => LimitSource::VendorDocumented->value,
+                    'note' => 'data APIs, Standard plan'],
                 'max_symbols_per_request' => [
                     'value' => 1, 'source' => LimitSource::Observed->value,
                     'note' => '/history takes one EXCHANGE:SYMBOL per call',
@@ -123,7 +133,8 @@ return [
                     'value' => 200, 'source' => LimitSource::InternalDocumented->value,
                     'note' => 'NEO websocket documented at <=200 scrips (docs/KN-1_KOTAK_NEO_FEED.md)',
                 ],
-                'requests_per_second' => ['source' => LimitSource::Unknown->value],
+                'requests_per_second' => ['value' => 10, 'source' => LimitSource::VendorDocumented->value,
+                    'note' => 'kotakneo.com: "up to 10 requests per second across all APIs" (23 Nov 2026); quotes not listed separately'],
                 'requests_per_minute' => ['source' => LimitSource::Unknown->value],
                 'max_concurrent_requests' => [
                     'value' => 1, 'source' => LimitSource::InternalDocumented->value,

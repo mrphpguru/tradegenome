@@ -36,5 +36,7 @@ class FeedPlanCommandTest extends TestCase
         $this->assertSame([['name' => 'NIFTY', 'run' => 'nse', 'segment' => 'nse_fo', 'expiry_count' => 3]], $plan['items']);
         $this->assertSame(['provider' => 'kotak', 'open' => '09:15', 'close' => '15:30', 'timezone' => 'Asia/Kolkata'], $plan['runs']['nse']);
         $this->assertSame('09:00', $plan['runs']['mcx']['open']);
+        $this->assertSame(['smartapi', 'kotak', 'fyers'], $plan['usage']['providers']);
+        $this->assertEquals(50, $plan['usage']['limits']['fyers']['per_minute']['value']);  // doc 17 Z2: declared limits travel too
     }
 }

@@ -3,6 +3,9 @@
 namespace App\Console\Commands;
 
 use App\Domain\MarketData\ControlCenter\ActiveCollectionCatalog;
+use App\Domain\MarketData\Provider\Limits\LimitDimension;
+use App\Domain\MarketData\Provider\Limits\ProviderLimitRegistry;
+use App\Domain\MarketData\Provider\Limits\ProviderUsage;
 use App\Domain\MarketData\Services\MarketSession;
 use Illuminate\Console\Command;
 
@@ -17,7 +20,10 @@ class FeedPlanCommand extends Command
 
     protected $description = 'Print the expected option-chain capture (items, runs, hours) as JSON for the Feed Guard';
 
-    public function handle(ActiveCollectionCatalog $catalog, MarketSession $session): int
+    /** The sources whose requests ProviderUsage counts (doc 17 Z2). */
+    private const COUNTED = ['smartapi', 'kotak', 'fyers'];
+
+    public function handle(ActiveCollectionCatalog $catalog, MarketSession $session, ProviderLimitRegistry $registry): int
     {
         $providers = (array) config('marketdata.capture.session_providers', []);
         $runs = [];
@@ -36,8 +42,19 @@ class FeedPlanCommand extends Command
             $items[] = ['name' => (string) $spec['name'], 'run' => $run, 'segment' => (string) ($spec['opt'] ?? ''),
                 'expiry_count' => max(1, (int) ($spec['expiry_count'] ?? 1))];
         }
+        $limits = [];
+        foreach (self::COUNTED as $provider) {
+            $declared = $registry->for($provider);
+            foreach (['per_minute' => LimitDimension::RequestsPerMinute, 'per_day' => LimitDimension::RequestsPerDay] as $k => $dim) {
+                $v = $declared->limit($dim);
+                if ($v->isKnown()) {
+                    $limits[$provider][$k] = ['value' => $v->value, 'source' => $v->source->value, 'note' => $v->note];
+                }
+            }
+        }
         $this->line((string) json_encode(['generated_at' => now('UTC')->toIso8601String(),
-            'enabled' => (bool) config('marketdata.capture.enabled'), 'runs' => $runs, 'items' => $items],
+            'enabled' => (bool) config('marketdata.capture.enabled'), 'runs' => $runs, 'items' => $items,
+            'usage' => ['prefix' => ProviderUsage::PREFIX, 'providers' => self::COUNTED, 'limits' => $limits]],
             JSON_UNESCAPED_SLASHES));
 
         return self::SUCCESS;
