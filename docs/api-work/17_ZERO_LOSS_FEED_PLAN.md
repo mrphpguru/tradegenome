@@ -186,3 +186,18 @@ the owner has bought the hardware, Z8 last.
 | D2 | Buy a UPS (T40 + router) and a 4G/5G backup router | yes — the only protection against power / line cuts |
 | D3 | Keep the Hetzner server as a warm standby instead of deleting it | yes, if Z7 is wanted; costs its monthly fee |
 | D4 | A second account at a broker (more budget, true redundancy) | after Z2 shows the budget |
+
+## 6 · Status
+
+- **Z0 done (23 Nov)**: `python -m bots.tradegenome_sentinel.feedguard baseline --days 30` (read-only, 1 s). Last 30
+  days: only 83.7 % (NIFTY) – 91.5 % (FINNIFTY) of option-chain minutes complete; worst 2 Nov (MCX ~230 lost minutes each).
+- **Z1 done (23 Nov)**: the Feed Guard runs inside `sentinel-feedwatch` (the one feed watcher): option-chain minutes
+  judged from the data every 10 s, one in-minute re-pull through the other broker, outage messages at once + one
+  "OK again", single lost minutes in a 5-minute summary, a silent run at the open reported once; morning check of
+  the logins / instrument syncs (re-run once, alert), nightly check of the backup and automatic updates. Plan from
+  `php artisan market:feed-plan`. Measured: 34 MB, < 1 s CPU in 11 minutes.
+- **Found by Z1 and fixed the same day**: strike-save deadlocks (range-lock delete for new captures; retries),
+  SmartAPI login every run every minute (shared cached login), capture runs started together (5 s stagger per account),
+  runs chained one after another (background). After the fixes: every underlying, every minute (8 / 8), 0 deadlocks,
+  0 login refusals. Still seen: occasional SmartAPI market-data 403 and Kotak "too many requests" → Z2.
+- Next: **Z2** — measure every account's limits (outside market hours).
