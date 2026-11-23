@@ -104,3 +104,30 @@ Live record at the rerun:
 - **Silver:** 5 closed, 3 / 2, +0.79R, against real setups +0.84R on 3 trades.
 
 The answers are unchanged.
+
+## 6.1 · Weekly recheck, 23 Nov 2026
+
+**Data source.** Sentinel's old candle table was dropped on 22 Nov, after its history moved into the platform's
+one store (`instrument_bars`, proven identical). `load.py` now reads that store. Every development, validation and
+holdout figure came out the same as on 19 Nov, which confirms that the data is unchanged. Random percentiles move by a
+point or two between runs: they are random draws.
+
+Check: the forward replay reproduces every near miss the live loop recorded: gold 33 of 33, silver 5 of 5. Gold
+still has the 2 known late ones, 11 Nov 23:12 and 12 Nov 02:30 IST.
+
+| Market | Live record: near misses vs real setups, same days | Forward replay (near misses) | Tests 1 · 2 · 3 · 4 | Answer |
+|---|---|---|---|---|
+| Gold | **32 closed** (1 overlaps a real trade), 14 won / 18 lost, **−7.25R** (−0.23R per trade) vs real 38 trades, +4.88R (+0.13R per trade) | 66, −11.23R (pct 5) | **pass** · fail · fail · fail | **Fails, settled** (30+ reached; still losing, worse than real setups) |
+| Silver | 5 closed, 3 / 2, **+0.79R** (+0.16R per trade) vs real 6 trades, +1.78R (+0.30R per trade) | 19, −0.05R (pct 42) | fail (5 of 30) · pass · fail · fail | **Fails** (too few; worse per trade; history negative) |
+| Crude | no live near-miss record (the live loop tracks gold and silver) | 33, **+7.06R** (pct 82); real setups 30, +4.52R | — · — · — · fail (forward under the 95th pct) | History still positive, not proven |
+| Natural gas | — | no near-miss band | — | Nothing to study |
+| Bitcoin | — | 16, +2.44R (pct 92) | fail on development (−109.16R) | Fails |
+| Ether | — | 20, −3.37R (pct 47) | fail | Fails |
+
+**Reading.**
+- Gold has passed 30 live near misses, and they still lose (−7.25R), while the real setups of the same days made
+  +4.88R. The gap filter keeps out losing trades on gold; that answer is now settled by the live record too.
+- Silver needs ~25 more live near misses before test 1 can pass. So far it is +0.79R, but less per trade than the
+  real setups, and its history is negative.
+- Crude's forward near misses stay positive (+7.06R on 33), but below the 95th percentile of random entries.
+- Nothing changes in Sentinel: near misses stay as messages.

@@ -81,10 +81,9 @@ def minutes(market: str, frm: int, to: int, warm_ms: int = 2 * 86_400_000) -> di
         warm_ms = 0
     from bots.tradegenome_sentinel.store.db import connect
     conn = connect()
-    c = conn.cursor()
-    c.execute("SELECT open_ms, open, high, low, close FROM sentinel_raw_candles WHERE pair=%s AND resolution='1' "
-              "AND open_ms>=%s AND open_ms<%s ORDER BY open_ms", (store.MARKETS[market].pair, frm - warm_ms, to))
-    out = {int(t): (Decimal(str(o)), Decimal(str(h)), Decimal(str(lo)), Decimal(str(x))) for t, o, h, lo, x in c.fetchall()}
+    from bots.tradegenome_sentinel.store import instrument_bars  # the one store since 22 Nov (sentinel_raw_candles dropped)
+    rows = instrument_bars.minutes(conn, store.MARKETS[market].pair, frm - warm_ms, to)
+    out = {int(t): (Decimal(str(o)), Decimal(str(h)), Decimal(str(lo)), Decimal(str(x))) for t, o, h, lo, x in rows}
     conn.close()
     return out
 
@@ -92,8 +91,10 @@ def minutes(market: str, frm: int, to: int, warm_ms: int = 2 * 86_400_000) -> di
 def db_end_ms(market: str) -> int:
     from bots.tradegenome_sentinel.store.db import connect
     conn = connect()
+    from bots.tradegenome_sentinel.store import instrument_bars
     c = conn.cursor()
-    c.execute("SELECT MAX(open_ms) FROM sentinel_raw_candles WHERE pair=%s AND resolution='1'", (store.MARKETS[market].pair,))
+    c.execute("SELECT TIMESTAMPDIFF(SECOND, '1970-01-01 00:00:00', MAX(ts_utc)) * 1000 FROM instrument_bars "
+              "WHERE instrument_id=%s AND granularity='m1'", (instrument_bars.instrument_id(conn, store.MARKETS[market].pair),))
     v = int(c.fetchone()[0]) + 60_000
     conn.close()
     return v
