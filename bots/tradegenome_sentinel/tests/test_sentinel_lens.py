@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from bots.tradegenome_sentinel.lens import understand, words
-from bots.tradegenome_sentinel.lens.__main__ import KEYBOARD, Lens
+from bots.tradegenome_sentinel.lens.__main__ import KEYBOARD, Lens, backoff
 
 NOW = datetime(2026, 11, 24, 13, 30, tzinfo=UTC)  # 19:00 IST, Tuesday
 
@@ -233,3 +233,8 @@ def test_lens_is_read_only_by_construction():
     mods = json.loads(subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout)
     bad = [m for m in mods if any(x in m for x in (".protect", ".trail", ".account.orders", "place_sl", ".close", ".lots"))]
     assert bad == [], bad
+
+
+def test_refusals_back_off_to_ten_minutes():
+    assert [backoff(n) for n in (1, 2, 3, 5, 9)] == [30, 60, 120, 480, 600]
+    assert backoff(1, 33) == 33 and backoff(4, 33) == 240

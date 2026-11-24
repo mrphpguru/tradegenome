@@ -10,6 +10,8 @@ import json
 import sys
 import time
 import urllib.error
+import urllib.parse
+import urllib.request
 from datetime import UTC, datetime
 
 from bots.tradegenome_sentinel.alerts import notify
@@ -20,6 +22,8 @@ from bots.tradegenome_sentinel.store import db
 
 STATE = native.STORAGE / "lens" / "state.json"
 SLEEP_ERROR = 5
+POLL_S = 10
+MAX_BACKOFF_S = 600
 KEYBOARD = {"keyboard": [[{"text": a}, {"text": b}] for (a, _), (b, _) in
                          zip(understand.CATEGORIES[0::2], understand.CATEGORIES[1::2])],
             "resize_keyboard": True, "is_persistent": True, "input_field_placeholder": "Ask in your own words…"}
@@ -28,6 +32,20 @@ COMMANDS = [{"command": "start", "description": "What you can ask"}]
 
 def log(*a) -> None:
     print(datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S"), "[lens]", *a, flush=True)
+
+
+def backoff(failures: int, asked: int | None = None) -> int:
+    """Seconds to wait after the n-th refusal in a row: Telegram's own retry_after at least, doubling from 30 s up to
+    10 min, so a flood limit is not kept alive by our own retries (seen on the new bot, 24 Nov 2026)."""
+    return max(asked or 0, min(MAX_BACKOFF_S, 30 * 2 ** max(0, failures - 1)))
+
+
+def poll(token: str, offset: int) -> dict:
+    """getUpdates as a long poll, with a socket timeout well beyond the poll's own."""
+    data = urllib.parse.urlencode({"timeout": str(POLL_S), "offset": str(offset), "allowed_updates": '["message"]'}).encode()
+    req = urllib.request.Request(f"https://api.telegram.org/bot{token}/getUpdates", data=data)
+    with urllib.request.urlopen(req, timeout=POLL_S + 30) as r:
+        return json.loads(r.read().decode("utf-8"))
 
 
 def config() -> tuple[str, str]:
@@ -79,9 +97,13 @@ def main() -> int:
     except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
         log("command menu not set:", type(e).__name__)
     log("listening")
+    failures = 0
     while True:
         try:
-            out = notify._api(token, "getUpdates", {"timeout": "10", "offset": str(st.get("offset", 0)), "allowed_updates": '["message"]'})
+            out = poll(token, st.get("offset", 0))
+            if failures:
+                log("telegram answering again after", failures, "refusals")
+            failures = 0
             for u in out.get("result") or []:
                 st["offset"] = u["update_id"] + 1
                 STATE.write_text(json.dumps(st), encoding="utf-8")
@@ -90,18 +112,21 @@ def main() -> int:
                 except Exception as e:  # noqa: BLE001 - one bad update must not stop the next
                     log("update failed:", type(e).__name__, str(e)[:200])
         except urllib.error.HTTPError as e:
-            wait = SLEEP_ERROR
+            failures += 1
+            asked = None
             if e.code == 429:
                 try:
-                    wait = int(json.loads(e.read().decode() or "{}").get("parameters", {}).get("retry_after", 30)) + 1
+                    asked = int(json.loads(e.read().decode() or "{}").get("parameters", {}).get("retry_after", 30)) + 1
                 except (ValueError, AttributeError):
-                    wait = 30
+                    asked = 30
+            wait = backoff(failures, asked)
             log("telegram refused:", e.code, f"waiting {wait}s")
             time.sleep(wait)
         except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
-            log("telegram not reachable:", type(e).__name__)
-            time.sleep(SLEEP_ERROR)
-
+            failures += 1
+            wait = backoff(failures)
+            log("telegram not reachable:", type(e).__name__, f"waiting {wait}s")
+            time.sleep(wait)
 
 if __name__ == "__main__":
     sys.exit(main())
