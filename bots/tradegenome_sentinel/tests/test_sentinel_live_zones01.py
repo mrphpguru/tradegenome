@@ -6,7 +6,7 @@ fixed-start contract (later start: same zones after the first day, only the `atr
 Deterministic fixtures, fake API, manual clock — no network."""
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -47,7 +47,10 @@ def run():
     stepwise(src, feed, clock, RUN_END + FETCH_DELAY)
     clock.t = T
     snap = src.rebuild()
-    return src, feed, clock, snap, T
+    # the build's instant is when its newest data became known (its arrival), not the wall clock 5 s later (doc 96 W1)
+    data_T = datetime.fromtimestamp(max(feed.available_ms.values()) / 1000, timezone.utc)
+    assert data_T == RUN_END + FETCH_DELAY < T
+    return src, feed, clock, snap, data_T
 
 
 def test_the_feed_records_each_minutes_settled_fetch_time_and_a_reload_restores_it(tmp_path):
@@ -191,3 +194,17 @@ def test_after_a_sleep_the_catch_up_never_rewrites_what_was_known_and_discloses_
     assert src.revisions == []
     assert all(t in src.merged_m1() for t in gap)
 
+
+
+def test_the_same_data_built_seconds_apart_gives_the_same_zones_and_holes():
+    """doc 96 W1, 24 Nov 2026: the worker and the chart page built one minute seconds apart; 24 of 1,402 minutes
+    differed (a hole in one, present in the other). The build's instant is its data's arrival, never the wall clock."""
+    T = RUN_END + FETCH_DELAY + timedelta(seconds=5)
+    src, feed, api, clock = live_source(T, end=RUN_END + timedelta(minutes=1))
+    stepwise(src, feed, clock, RUN_END + FETCH_DELAY)
+    clock.t = RUN_END + FETCH_DELAY + timedelta(seconds=2)
+    a = src.rebuild()["zones01"]
+    clock.t = RUN_END + FETCH_DELAY + timedelta(seconds=40)
+    b = src.rebuild()["zones01"]
+    assert a.view.T == b.view.T and zs.rows(a.view) == zs.rows(b.view)
+    assert [(h.minute, h.available_at) for h in a.holes] == [(h.minute, h.available_at) for h in b.holes]

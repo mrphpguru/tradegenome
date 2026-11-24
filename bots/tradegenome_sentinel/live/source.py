@@ -336,7 +336,7 @@ class LiveSource:
         with self.feed.lock:
             live = {datetime.fromtimestamp(t / 1000, UTC): (candle_bar(c), self.feed.available_ms.get(t))
                     for t, c in self.feed.candles.items()}
-        T = self.feed.clock()
+        T = self._instant(live)
         archive = {t: b for t, b in self.gated_m1.items() if t >= start}
         for t, b in self.archive_m1.items():
             if t >= self.gated_end and t >= start and t not in archive:
@@ -357,6 +357,21 @@ class LiveSource:
                     avail[t] = avail[nxt]
         return z01.live_stream(bars, avail, archive, start), T
 
+    def _instant(self, live: dict | None = None) -> datetime:
+        """The processing instant of a build: when the newest data it holds became known (its bus arrival), never the
+        wall clock (doc 96 W1, 24 Nov 2026: the worker and the chart page built the same minute seconds apart, and a
+        bar arriving between the two was a hole in one and present in the other — 24 of 1,402 minutes differed). The
+        same data now gives the same answer in every process; nothing is shown before it was knowable."""
+        if live is None:
+            with self.feed.lock:
+                avail = list(self.feed.available_ms.values())
+        else:
+            avail = [int(a.timestamp() * 1000) if isinstance(a, datetime) else a for _, a in live.values() if a is not None]
+        now = self.feed.clock()
+        if not avail:
+            return now
+        return min(now, datetime.fromtimestamp(max(avail) / 1000, UTC))
+
     def _zones01(self):
         """zone-0.1 of the recorded stream at the processing instant T (the feed clock): every row carries `known_at`
         from the LiveCache fetch times, so nothing is shown before it was knowable. A failure is surfaced, never fatal."""
@@ -373,7 +388,7 @@ class LiveSource:
         """ez-0.1 at the processing instant over the recorded stream from T's window start. Never fatal."""
         try:
             t0 = time.perf_counter()
-            start = ez.window_start(self.feed.clock(), self.history_start)
+            start = ez.window_start(self._instant(), self.history_start)
             stream, T = self._stream(start)
             res = ez.evaluate(stream, T, start, self.profile.units.ez_stop_buffer)
             self.ez_error = None
