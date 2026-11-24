@@ -112,6 +112,20 @@ class CalendarKeepCommandTest extends TestCase
         $this->assertTrue($s->isOpen('nse', CarbonImmutable::parse('2026-11-25 11:00', 'Asia/Kolkata')));
     }
 
+    public function test_the_evening_session_opening_on_an_evening_only_day_changes_nothing(): void
+    {
+        config(['fyers.sidecar_url' => 'http://fyers.test', 'market_holidays.days' => []]);
+        $this->seedCalendar();
+        Http::fake(['fyers.test/market-status' => fn () => Http::response(   // MCX opens at 17:00 on this evening-only day
+            now('Asia/Kolkata')->format('H:i') >= '17:00' ? $this->fyersStatus('CLOSED', 'OPEN') : $this->fyersStatus('CLOSED', 'CLOSED'))]);
+        Carbon::setTestNow(CarbonImmutable::parse('2026-11-24 09:30', 'Asia/Kolkata'));
+        $this->artisan('market:calendar-keep --today')->assertSuccessful();
+        Carbon::setTestNow(CarbonImmutable::parse('2026-11-24 17:03', 'Asia/Kolkata'));
+        $this->artisan('market:calendar-keep --today')->expectsOutputToContain('"today":[]')->assertSuccessful();
+        Cache::flush();
+        $this->assertFalse((new MarketSession)->isOpen('mcx', CarbonImmutable::parse('2026-11-24 10:00', 'Asia/Kolkata')));
+    }
+
     public function test_nothing_is_judged_before_five_minutes_after_the_open(): void
     {
         config(['fyers.sidecar_url' => 'http://fyers.test']);

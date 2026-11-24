@@ -160,6 +160,10 @@ class CalendarKeepCommand extends Command
         }
         $current = $row === null ? null : (! $row->is_trading_day ? 'closed'
             : (substr((string) $row->session_open, 0, 5) === config('market_holidays.evening_open', '17:00') ? 'evening' : 'trading'));
+        if ($what === 'trading' && $current === 'evening'
+            && $now->gte($now->setTimeFromTimeString((string) config('market_holidays.evening_open', '17:00')))) {
+            return;   // the evening session opened as expected on an evening-only day: nothing changed (24 Nov 17:03 IST)
+        }
         if ($current === $what || ($what === 'trading' && $row === null && $session->holiday($spec['run'], $now) === null)) {
             return;   // already known; a normal open day is written by the nightly fill (a listed holiday that trades is written)
         }
@@ -172,11 +176,11 @@ class CalendarKeepCommand extends Command
 
     private function write(int $segmentId, CarbonImmutable $d, bool $trading, ?array $hours, string $source): void
     {
-        TradingCalendarDay::updateOrCreate(
-            ['exchange_segment_id' => $segmentId, 'date' => $d->toDateString()],
-            ['is_trading_day' => $trading, 'session_open' => ($hours['open'] ?? '09:15').':00',
-                'session_close' => ($hours['close'] ?? '15:30').':00', 'special_session' => false, 'source' => $source],
-        );
+        $values = ['is_trading_day' => $trading, 'session_open' => ($hours['open'] ?? '09:15').':00',
+            'session_close' => ($hours['close'] ?? '15:30').':00', 'special_session' => false, 'source' => $source];
+        // whereDate, not updateOrCreate: the date column's stored form differs by driver (SQLite keeps a time part)
+        $row = TradingCalendarDay::where('exchange_segment_id', $segmentId)->whereDate('date', $d->toDateString())->first();
+        $row ? $row->update($values) : TradingCalendarDay::create(['exchange_segment_id' => $segmentId, 'date' => $d->toDateString()] + $values);
     }
 
     private function status(FyersSidecarClient $fyers, array $want): ?string
