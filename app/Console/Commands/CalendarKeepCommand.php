@@ -105,7 +105,7 @@ class CalendarKeepCommand extends Command
         $moving = $names !== [] && DB::table('option_chain_captures')->whereIn('underlying', $names)
             ->where('source', '!=', 'bhavcopy')
             ->where('captured_at', '>=', $d->utc()->toDateTimeString())->where('captured_at', '<', $d->addDay()->utc()->toDateTimeString())
-            ->groupBy('underlying', 'expiry_date')->havingRaw('COUNT(DISTINCT future_ref) > 1')->exists();
+            ->select('underlying', 'expiry_date')->groupBy('underlying', 'expiry_date')->havingRaw('COUNT(DISTINCT future_ref) > 1')->exists();
         if ($moving) {
             return [true, 'observed-captures'];
         }
