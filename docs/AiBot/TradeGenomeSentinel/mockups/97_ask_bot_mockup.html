@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask · the evening tea bot · mockup 97</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<style>
+/* Mockup 97 (97_ASK_BOT.md): the evening tea bot, conversations as Telegram shows them. Example numbers only.
+   Token values copied from design/tokens.json for the mockup only. */
+:root, [data-theme="dark"] { --bg:#0c0f15; --s1:#11151d; --s2:#171c26; --s3:#1e2431; --rule:#1d2330; --rule-2:#2a3141; --ink:#e7eaf0; --ink-2:#a1a9b8; --ink-3:#6b7486;
+  --accent:#8b9cff; --accent-bg:rgba(139,156,255,.12); --go:#3ccf91; --go-bg:rgba(60,207,145,.12); --stop:#f06a6a; --stop-bg:rgba(240,106,106,.12); --hold:#f2b84b; --hold-bg:rgba(242,184,75,.13); color-scheme: dark; }
+[data-theme="light"] { --bg:#f6f6f3; --s1:#fff; --s2:#f3f3ef; --s3:#ebebe6; --rule:#e6e5df; --rule-2:#d6d5ce; --ink:#15171c; --ink-2:#505663; --ink-3:#858a95;
+  --accent:#4f5fe8; --accent-bg:rgba(79,95,232,.09); --go:#13915e; --go-bg:rgba(19,145,94,.09); --stop:#d23f3f; --stop-bg:rgba(210,63,63,.08); --hold:#b5791a; --hold-bg:rgba(181,121,26,.11); color-scheme: light; }
+* { box-sizing: border-box; }
+html, body { overflow-x: clip; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 Geist, system-ui, sans-serif; }
+header { padding: 16px max(16px, env(safe-area-inset-left)); border-bottom: 1px solid var(--rule); display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+header h1 { font-size: 16px; margin: 0; font-weight: 650; }
+header p { margin: 0; color: var(--ink-2); font-size: 13px; flex: 1 1 260px; }
+header button { border: 1px solid var(--rule-2); background: var(--s1); color: var(--ink); border-radius: 8px; padding: 6px 12px; font: inherit; cursor: pointer; min-height: 36px; }
+.row { display: flex; flex-wrap: wrap; gap: 24px; justify-content: center; padding: 20px max(12px, env(safe-area-inset-right)) 28px max(12px, env(safe-area-inset-left)); }
+.col { width: min(380px, 100%); min-width: 0; }
+.cap { font-size: 13px; color: var(--ink-2); margin: 0 4px 8px; } .cap b { color: var(--ink); }
+.phone { border: 1px solid var(--rule-2); border-radius: 22px; overflow: hidden; background: var(--s2); display: flex; flex-direction: column; }
+.bar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--s1); border-bottom: 1px solid var(--rule); }
+.ava { width: 34px; height: 34px; border-radius: 50%; background: var(--accent-bg); color: var(--accent); display: grid; place-items: center; font-weight: 700; flex: none; }
+.bar b { display: block; font-size: 14px; } .bar small { color: var(--ink-3); font-size: 12px; }
+.chat { padding: 12px 10px 14px; display: flex; flex-direction: column; gap: 8px; }
+.me { align-self: flex-end; background: var(--accent); color: #0c0f15; border-radius: 14px 14px 4px 14px; padding: 7px 11px; font-size: 13.5px; max-width: 80%; }
+[data-theme="light"] .me { color: #fff; }
+.msg { align-self: flex-start; background: var(--s1); border: 1px solid var(--rule); border-radius: 14px 14px 14px 4px; padding: 9px 11px; width: 100%; }
+.msg h3 { margin: 0 0 6px; font-size: 14px; font-weight: 650; }
+.msg .sub { color: var(--ink-3); font-size: 12px; margin: -4px 0 6px; }
+.blk { margin: 8px 0 2px; font-size: 12px; font-weight: 600; color: var(--ink-2); text-transform: uppercase; letter-spacing: .04em; }
+table { width: 100%; border-collapse: collapse; font: 500 12.5px Geist Mono, monospace; }
+td { padding: 3px 0; vertical-align: top; } td.n { text-align: right; white-space: nowrap; padding-left: 8px; }
+td.l { font-family: Geist, system-ui, sans-serif; font-size: 13px; }
+.up { color: var(--go); } .dn { color: var(--stop); }
+.note { font-size: 12px; color: var(--hold); background: var(--hold-bg); border-radius: 6px; padding: 3px 7px; margin: 4px 0; display: inline-block; }
+.pill { font: 600 11px Geist Mono, monospace; padding: 1px 7px; border-radius: 999px; }
+.ok { color: var(--go); background: var(--go-bg); } .watch { color: var(--hold); background: var(--hold-bg); } .early { color: var(--ink-2); background: var(--s3); }
+.src { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--rule-2); font-size: 11.5px; color: var(--ink-3); }
+.kb { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; width: 100%; }
+.kb span { background: var(--s1); border: 1px solid var(--rule-2); border-radius: 8px; padding: 8px 6px; text-align: center; font-size: 13px; color: var(--accent); min-height: 36px; }
+.kb .w { grid-column: 1 / -1; }
+.kb .beat { grid-column: 1 / -1; background: none; border: 0; padding: 4px 2px 0; min-height: 0; text-align: left; font-size: 11px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .05em; }
+.kb .off { color: var(--ink-3); }
+.legend { max-width: 1240px; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-left)) 28px; color: var(--ink-2); font-size: 13px; }
+.legend li { margin: 4px 0; }
+</style>
+<style>
+.msg p { margin:0 0 4px; font-size:14px; } .msg p:last-child { margin:0; }
+.link { display:inline-block; margin-top:6px; font-size:13px; color:var(--accent); }
+.t { font-size:10.5px; color:var(--ink-3); text-align:right; margin-top:2px; }
+.me .t { color:inherit; opacity:.7; }
+.day { align-self:center; font-size:11.5px; color:var(--ink-3); background:var(--s1); border-radius:999px; padding:2px 10px; }
+.input { display:flex; gap:8px; align-items:center; padding:8px 10px; border-top:1px solid var(--rule); background:var(--s1); }
+.input span { flex:1; background:var(--s2); border-radius:999px; padding:8px 14px; color:var(--ink-3); font-size:13.5px; }
+.alert { border-left:3px solid var(--hold); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Mockup 97 · TradeGenome Ask: the evening tea bot</h1>
+  <p>You open it when you want, ask in your own words, get two to four calm sentences, close it. It never messages first. Every number is read by code; the AI only writes the sentences. Example numbers.</p>
+  <button onclick="const h=document.documentElement;h.dataset.theme=h.dataset.theme==='dark'?'light':'dark'">Light / dark</button>
+</header>
+<div class="row">
+  <div class="col">
+    <p class="cap"><b>1 · An evening</b>: how things are going, the account, the trading</p>
+    <div class="phone">
+      <div class="bar"><div class="ava">A</div><div><b>TradeGenome Ask</b><small>answers when you ask</small></div></div>
+      <div class="chat">
+        <div class="day">Tuesday · 18:40</div>
+        <div class="me">how are things going?<div class="t">18:40</div></div>
+        <div class="msg "><p>Calm week. You’re up ₹6,200 since Monday, the account is at its highest, and nothing is open.</p><p>Gold trended down most of the week and your shorts did well in it.</p><div class="t">18:40</div></div>
+        <div class="me">what is my account saying?<div class="t">18:41</div></div>
+        <div class="msg "><p>₹1,84,300 in the account, ₹9,800 more than at the start of the month. Fees and funding took ₹1,140 of that.</p><p>You’ve never been more than ₹4,100 below your peak this month.</p><a class="link">Open the account page →</a><div class="t">18:41</div></div>
+        <div class="me">and my trading?<div class="t">18:42</div></div>
+        <div class="msg "><p>18 trades this week, 11 won, +4.1R. Your rules would have made +5.0R, so you’re close to them.</p><p>The one thing costing you is closing early: 6 times this month, about −3.2R.</p><div class="t">18:42</div></div>
+      </div>
+      <div class="input"><span>Message</span></div>
+    </div>
+  </div>
+  <div class="col">
+    <p class="cap"><b>2 · The same evening, continued</b>: the market, what to work on, a strategy</p>
+    <div class="phone">
+      <div class="bar"><div class="ava">A</div><div><b>TradeGenome Ask</b><small>answers when you ask</small></div></div>
+      <div class="chat">
+        <div class="me">what did gold do today?<div class="t">18:43</div></div>
+        <div class="msg "><p>A slow slide all day, about half a normal day’s range, no big news.</p><p>Your 2 shorts were with it and made +1.6R.</p><a class="link">Open the day on the chart →</a><div class="t">18:43</div></div>
+        <div class="me">what should I work on?<div class="t">18:44</div></div>
+        <div class="msg "><p>Holding to your rule’s exit. It’s your largest repeating cost this month (6 trades, −3.2R).</p><p>Next after that: trades against the daily trend (9 trades, −2.6R).</p><div class="t">18:44</div></div>
+        <div class="me">how is EMA5 doing?<div class="t">18:45</div></div>
+        <div class="msg "><p>On gold it’s close to its backtest: 31 paper trades since 1 Nov, +6.4R, winning a little less often than the backtest (41% vs 47%).</p><p>You took 16 of its setups and held 14 of them to the rule’s exit.</p><div class="t">18:45</div></div>
+        <div class="me">👍<div class="t">18:46</div></div>
+      </div>
+      <div class="input"><span>Message</span></div>
+    </div>
+  </div>
+  <div class="col">
+    <p class="cap"><b>3 · Another day</b>: something open comes first; it says when it can’t know</p>
+    <div class="phone">
+      <div class="bar"><div class="ava">A</div><div><b>TradeGenome Ask</b><small>answers when you ask</small></div></div>
+      <div class="chat">
+        <div class="day">Thursday · 19:10</div>
+        <div class="me">how are things?<div class="t">19:10</div></div>
+        <div class="msg alert"><p>First: your crude long is 0.2R from its stop, and US inventory data comes out in 25 minutes.</p><a class="link">Open crude on the chart →</a><div class="t">19:10</div></div>
+        <div class="msg "><p>Otherwise a quiet day: 1 trade, +0.8R, account up ₹1,100.</p><div class="t">19:10</div></div>
+        <div class="me">why did I lose on Monday’s silver trade?<div class="t">19:12</div></div>
+        <div class="msg "><p>I can’t know why. What I have: a long at 21:40 on a falling day, with no rule behind it, opened 6 minutes after a loss. It closed at −0.4R.</p><p>You didn’t write a note on it. Reply to this message to add one.</p><div class="t">19:12</div></div>
+        <div class="me">what is the weather<div class="t">19:13</div></div>
+        <div class="msg "><p>I only know your trading. Ask me about your account, your trading, the market, a strategy or a trade.</p><div class="t">19:13</div></div>
+        <div class="me">how is natgas this month?<div class="t">19:14</div></div>
+        <div class="msg "><p>Only 3 natgas trades this month, too few to say much. Together they made +0.3R.</p><div class="t">19:14</div></div>
+      </div>
+      <div class="input"><span>Message</span></div>
+    </div>
+  </div>
+</div>
+<ul class="legend">
+  <li><b>Pull only:</b> no reports, no pushes, no tables. One link at most, to the chart or the account page, where the detail lives.</li>
+  <li><b>True numbers:</b> code builds a fact sheet from the journal, account, tracker, decisions, regime, bias and news; a reply carrying any number not in it is not sent.</li>
+  <li><b>What to work on:</b> the costliest repeating pattern in your own last 30 days, with its cost and count. Never general advice.</li>
+</ul>
+</body>
+</html>
