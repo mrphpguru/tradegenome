@@ -135,6 +135,21 @@ your question
 - No trade actions, PIN or orders.
 - No figure from the AI. No general trading advice.
 
+## 10 · The bundle (owner 24 Nov 2026: "combine all your ideas and GPT's ideas, make a bundle")
+
+Mockup 97 now shows the bundle. The core above (pull-only, calm sentences, numbers from code) is unchanged; added:
+
+| Added | From | Where | Rule |
+|---|---|---|---|
+| 10 categories (Daily review, Trade analysis, Missed chances, Behaviour, P&L, Strategies, Account & risk, Instruments, Time & sessions, Learning) | GPT | Telegram reply keyboard under the message box; the same 10 on the web page | a tap = a question; the answer is still 2–4 sentences |
+| Daily review in five parts | GPT | Telegram, one message | market · what you did · missed · matched your rule · what cost you · improve today |
+| The Gap, chapters, DNA card, found in your record, your change | Claude (v2) | the web page **Your journey** (Self beat), one line in Telegram | the pictures live on the web; Telegram links to them |
+| "Work on this" → one change at a time | Claude + owner | Telegram + web | counted on every trade; before vs after at the n chosen |
+| After-trade tap, Sunday letter | Claude (v2) | Telegram, **off by default** | the owner switches them on; otherwise the bot never messages first |
+
+Build after §8: step 6 the web page "Your journey" (Laravel, DS-1, owner-approved from this mockup); step 7 the
+optional moments.
+
 ## History
 
 v1 (menu + table answers) and v2 (journey coach with pushes, cards and grids) were drafted on 24 Nov 2026 and

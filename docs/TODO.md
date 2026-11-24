@@ -277,3 +277,7 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - [ ] AB10 one fact sheet per topic (doc 97 §3) with tests on recorded data; R per trade from the tracker link (was AB8).
   - [ ] AB11 `ask/` + sentinel@ask: understand → facts → words → number-lock check; read-only import test; owner-only chat. Needs: owner's bot token (BotFather) + Claude API key in the T40 .env.
   - [ ] AB12 "what to work on" fixed patterns (n ≥ 5) + the "needs attention first" line (open position near stop, news within the hour).
+- 2026-11-24: ASK BOT BUNDLE (owner: "combine all your ideas and GPT's ideas, make a bundle, create mockup"): mockup 97 = Telegram (evening tea conversation + GPT's 10 categories as a reply keyboard + GPT's daily review as one message + work-on-this + optional moments, off by default) and the web page "Your journey" (KPIs, the Gap, where it comes from, your change, found in your record, DNA, chapters, the 10 categories). Doc 97 §10.
+  - [ ] AB13 owner approves mockup 97 (bundle).
+  - [ ] AB14 web page "Your journey" (Laravel, Self beat, DS-1) after AB9–AB12.
+  - [ ] AB15 optional moments (after-trade tap, Sunday letter), off by default.
