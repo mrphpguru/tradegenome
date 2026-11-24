@@ -101,10 +101,11 @@ class CalendarKeepCommand extends Command
     {
         $names = collect(config('marketdata.capture.underlyings', []))
             ->filter(fn ($u) => (($u['session'] ?? '') === 'mcx') === ($spec['run'] === 'mcx'))->pluck('name')->all();
-        $moving = $names !== [] && (int) DB::table('option_chain_captures')->whereIn('underlying', $names)
+        // moving = one contract's price changed during the day (several expiries differ even on frozen holiday boards)
+        $moving = $names !== [] && DB::table('option_chain_captures')->whereIn('underlying', $names)
             ->where('source', '!=', 'bhavcopy')
             ->where('captured_at', '>=', $d->utc()->toDateTimeString())->where('captured_at', '<', $d->addDay()->utc()->toDateTimeString())
-            ->selectRaw('COUNT(DISTINCT future_ref) n')->value('n') > 1;
+            ->groupBy('underlying', 'expiry_date')->havingRaw('COUNT(DISTINCT future_ref) > 1')->exists();
         if ($moving) {
             return [true, 'observed-captures'];
         }
@@ -117,15 +118,16 @@ class CalendarKeepCommand extends Command
         return [false, 'fyers-history'];
     }
 
+    /** Judge again every day the keeper decided WITHOUT our own bars (Fyers history or capture evidence). */
     private function recheck(int $segmentId, string $code, array $spec, MarketSession $session, FyersSidecarClient $fyers, array &$out): void
     {
-        foreach (TradingCalendarDay::where('exchange_segment_id', $segmentId)->where('source', 'fyers-history')
-            ->where('is_trading_day', false)->get() as $row) {
+        foreach (TradingCalendarDay::where('exchange_segment_id', $segmentId)
+            ->whereIn('source', ['fyers-history', 'observed-captures'])->get() as $row) {
             $d = CarbonImmutable::parse($row->date->toDateString(), 'Asia/Kolkata');
             [$trading, $source] = $this->judgeWithoutBars($code, $spec, $d, $fyers, $out);
-            if ($trading) {
-                $this->write($segmentId, $d, true, $session->hours($spec['run'], $d->setTime(12, 0)), $source);
-                $out['filled'][] = "{$code} {$d->toDateString()} trading (corrected from holiday)";
+            if ($trading !== (bool) $row->is_trading_day || $source !== $row->source) {
+                $this->write($segmentId, $d, $trading, $session->hours($spec['run'], $d->setTime(12, 0)), $source);
+                $out['filled'][] = "{$code} {$d->toDateString()} ".($trading ? 'trading' : 'holiday')." (re-judged: {$source})";
             }
         }
     }
