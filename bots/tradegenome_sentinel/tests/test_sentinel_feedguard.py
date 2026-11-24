@@ -208,23 +208,58 @@ def morning(db, results):
 NINE_SIX = datetime(2026, 11, 23, 3, 36, tzinfo=UTC)  # 09:06 IST
 
 
-def test_morning_login_failure_alerts_retries_once_then_gives_up_for_the_day():
-    m, alerts, logs, calls = morning(SyncDB(True), {"fyers:connect": (False, "totp rejected")})
-    m.tick(NINE_SIX)
-    assert len(alerts) == 1 and "FAILED" in alerts[0] and "Fyers login: totp rejected" in alerts[0]
-    m.tick(NINE_SIX + timedelta(minutes=5))
-    assert calls.count("fyers:connect") == 1  # waits the 15 minutes
-    m.tick(NINE_SIX + timedelta(minutes=16))
-    assert len(alerts) == 2 and "STILL FAILING" in alerts[1]
-    m.tick(NINE_SIX + timedelta(minutes=40))
-    assert calls.count("fyers:connect") == 2  # done for the day
+def readiness(db, results, active=lambda u: True, res=(True, "load 1.0/4 cores")):
+    from bots.tradegenome_sentinel.feedguard.incident import Board
+    from bots.tradegenome_sentinel.feedguard.readiness import Readiness
+    io, calls, restarts = FakeBoardIO(), [], []
+
+    def run(args, timeout=900):
+        calls.append(args[0])
+        r = results.get(args[0], (True, "kotakneo CONNECTED attempts=1 already live smartapi CONNECTED attempts=1 already live"))
+        return r.pop(0) if isinstance(r, list) else r
+    r = Readiness(Board(io.post, io.edit), connect=db.connect, run=run, active=active,
+                  restart=lambda u: (restarts.append(u) or (True, "done")), res=lambda: res,
+                  plan_loader=lambda: PLAN, link=lambda p: f"https://app.test/{p}")
+    return r, io, calls, restarts
 
 
-def test_instrument_lists_not_synced_are_re_run_and_reported():
-    m, alerts, logs, calls = morning(SyncDB(False), {})
-    m.tick(NINE_SIX)
+PRE = datetime(2026, 11, 24, 3, 12, tzinfo=UTC)   # 08:42 IST
+
+
+def test_readiness_all_green_is_one_ready_message_before_the_open():
+    r, io, calls, _ = readiness(SyncDB(True), {})
+    r.tick(PRE)
+    r.tick(PRE + timedelta(minutes=5))
+    assert io.posts == 1 and io.messages[1].startswith("✅ Ready for the open — Tue 24 Nov (MCX 09:00, NSE 09:15)")
+    assert "✔ broker sessions: Kotak Neo live, SmartAPI live" in io.messages[1] and "Status: READY (08:42 IST)" in io.messages[1]
+    assert "nothing needed — every check passed" in io.messages[1]
+    assert calls.count("feed:ensure") == 1   # done for the day
+
+
+def test_readiness_fixes_what_fails_and_follows_until_ready():
+    down = {"tradegenome-sidecar-kotak"}
+    results = {"feed:ensure": [(False, "kotakneo FAILED attempts=3 smartapi CONNECTED attempts=1 already live"),
+                               (False, "kotakneo FAILED attempts=3 smartapi CONNECTED attempts=1 already live"),
+                               (True, "kotakneo CONNECTED attempts=1 logged in smartapi CONNECTED attempts=1 already live")]}
+    r, io, calls, restarts = readiness(SyncDB(True), results, active=lambda u: u not in down)
+    down.clear()   # the restart brings the gateway back
+    r.tick(PRE)
+    assert io.messages[1].startswith("🔴 NOT ready for the open — Tue 24 Nov: broker sessions")
+    assert "tradegenome-sidecar-kotak was not running → restart → ✔ done" in io.messages[1] or "tradegenome-sidecar-kotak" in restarts
+    assert "Kotak still down → restart its gateway" in io.messages[1] and "Status: NOT READY yet" in io.messages[1]
+    assert "Open: https://app.test/admin/market-data/feed" in io.messages[1]
+    r.tick(PRE + timedelta(minutes=3))
+    assert io.posts == 1 and io.messages[1].startswith("✅ Ready for the open") and "Status: READY (08:45 IST)" in io.messages[1]
+
+
+def test_instrument_lists_not_synced_by_08_57_are_re_run_before_the_open():
+    db = SyncDB(False)
+    r, io, calls, _ = readiness(db, {})
+    r.tick(PRE)   # 08:42: the scheduled syncs may not have run yet — waiting, no message
+    assert "instruments:sync" not in calls and io.posts == 0
+    r.tick(PRE + timedelta(minutes=15))   # 08:57: not synced → the guard re-runs them
     assert "instruments:sync" in calls and "instruments:sync-kotak" in calls
-    assert len(alerts) == 1 and "re-ran the syncs: OK" in alerts[0]
+    assert io.posts == 1 and "instrument lists not updated today → re-ran the syncs" in io.messages[1]
 
 
 def test_the_nightly_check_alerts_when_the_backup_did_not_finish():

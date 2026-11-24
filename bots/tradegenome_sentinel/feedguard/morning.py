@@ -1,9 +1,7 @@
 """The Feed Guard's daily checks of the regular update jobs (owner, 23 Nov: "the worker also takes care these update
 regularly"; docs/api-work/17 §3.8).
 
-Weekdays from 09:06 IST (after the scheduled 08:30–09:05 jobs), once a day, and again 15 min later if anything failed:
-  broker logins      `php artisan feed:ensure` (Kotak + SmartAPI: checks, re-logs in) and `fyers:connect` (repeatable)
-  instrument lists   `instrument_master` updated today; if not, the scheduled syncs are run once more
+The broker-login and instrument-list checks run BEFORE the open now: feedguard/readiness.py (from 08:35 IST).
 Every day from 04:30 IST: last night's database backup and the automatic Ubuntu / PHP / Python updates succeeded.
 Each failure: one Telegram message (what failed, what was re-run, whether that worked). Success: one log line.
 """
@@ -43,55 +41,15 @@ class MorningChecks:
                  upgrade_log: Path = UPGRADE_LOG) -> None:
         self.alert, self.log, self.connect, self.run = alert, log, connect, run
         self.backup_log, self.upgrade_log = backup_log, upgrade_log
-        self.feeds_done: str | None = None       # IST date the feed checks passed (or gave up)
-        self.feeds_retry_at: datetime | None = None
         self.nightly_done: str | None = None
 
     def tick(self, now: datetime) -> None:
         t = now.astimezone(IST)
         day = t.date().isoformat()
-        if t.weekday() < 5 and t.time() >= time(9, 6) and self.feeds_done != day and \
-                (self.feeds_retry_at is None or now >= self.feeds_retry_at):
-            self._feeds(now, t, day)
+        # the broker / instrument checks moved BEFORE the open (feedguard/readiness.py, 08:35 IST; owner 24 Nov 2026)
         if t.time() >= time(4, 30) and self.nightly_done != day:
             self.nightly_done = day
             self._nightly(t)
-
-    def _feeds(self, now: datetime, t: datetime, day: str) -> None:
-        problems, fixed = [], []
-        ok, out = self.run(["feed:ensure"], 300)
-        if not ok or "NOT" in out.upper().replace("NOTHING", ""):
-            problems.append(f"Kotak / SmartAPI login: {out}")
-        ok, out = self.run(["fyers:connect"], 300)
-        if not ok:
-            problems.append(f"Fyers login: {out}")
-        conn = self.connect()
-        try:
-            synced = instruments_synced_today(conn, t)
-        finally:
-            conn.close()
-        if not synced:
-            results = [self.run(a) for a in SYNC_AGAIN]
-            conn = self.connect()
-            try:
-                synced = instruments_synced_today(conn, t)
-            finally:
-                conn.close()
-            (fixed if synced else problems).append(
-                "instrument lists were not synced this morning — re-ran the syncs: " + ("OK" if synced else
-                "; ".join(o for ok, o in results if not ok) or "still not updated"))
-        if problems:
-            first = self.feeds_retry_at is None
-            self.alert(("Morning feed check FAILED" if first else "Morning feed check STILL FAILING (gave up for today)")
-                       + ": " + " · ".join(problems) + (" — retrying in 15 min" if first else ""))
-            if first:
-                self.feeds_retry_at = now + timedelta(minutes=15)
-                return
-        elif fixed:
-            self.alert("Morning feed check: " + " · ".join(fixed))
-        else:
-            self.log("morning feed check OK (logins, instrument lists)")
-        self.feeds_done, self.feeds_retry_at = day, None
 
     def _nightly(self, t: datetime) -> None:
         bad = []

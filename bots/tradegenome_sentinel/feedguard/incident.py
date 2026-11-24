@@ -61,6 +61,10 @@ GUIDES: dict[str, tuple[str, list[str]]] = {
     "mysql_down": ("The database is not running.",
                    ["The guard starts it by itself.",
                     "If it does not start: on the T40, sudo systemctl status mysql; journalctl -u mysql (disk full?)."]),
+    "not_ready": ("A feed source or service failed its pre-open check and the automatic fix did not clear it.",
+                  ["Each ✖ line above says what failed; the steps under 'What the guard did' say what was tried.",
+                   "Brokers: open the Feed page (link below) or run php artisan feed:ensure on the T40.",
+                   "Resources: the top processes are named — a stray job can be stopped; tell Claude."]),
     "unknown": ("The repair attempts did not bring the data back.",
                 ["laravel.log and storage/bot-sentinel/logs/supervisor.log on the T40 show the errors.",
                  "Tell Claude: the incident text above has the times and every step tried."]),
@@ -104,16 +108,25 @@ class Incident:
 
     def render(self, now: datetime) -> str:
         icon = {"open": "🔴", "fixed": "✅", "closed": "⚠️"}[self.state]
-        lines = [f"{icon} {self.title}", self.detail, f"Since {hm(self.since)} IST"
-                 + (f" · {len(self.lost)} min lost so far" if self.lost and self.state == "open" else ""), ""]
-        lines.append("What the guard did:")
+        lines = [f"{icon} {self.title}", self.detail]
+        if self.kind != "ready":
+            lines.append(f"Since {hm(self.since)} IST" + (f" · {len(self.lost)} min lost so far" if self.lost and self.state == "open" else ""))
+        lines += ["", "What the guard did:"]
         shown = self.actions[-8:]
         if len(self.actions) > len(shown):
             lines.append(f"• … {len(self.actions) - len(shown)} earlier steps")
-        lines += [f"• {hm(t)} {text}" for t, text in shown] or ["• nothing yet (checking)"]
+        lines += [f"• {hm(t)} {text}" for t, text in shown] or (["• nothing needed — every check passed"] if self.kind == "ready"
+                                                               else ["• nothing yet (checking)"])
         lines.append("")
         lost = _ranges(self.lost)
-        if self.state == "fixed":
+        if self.kind == "ready":
+            if self.state == "fixed":
+                lines.append(f"Status: READY ({hm(self.ended or now)} IST)")
+            elif self.state == "closed":
+                lines.append("Status: NOT READY when the market opened — still being fixed (see the incident messages)")
+            else:
+                lines.append(f"Status: NOT READY yet — checking and fixing every 3 min (checked {hm(now)} IST)")
+        elif self.state == "fixed":
             lines.append(f"Status: FIXED at {hm(self.ended)} IST" + (f" — lost {len(self.lost)} min ({lost})" if self.lost else " — nothing lost"))
         elif self.state == "closed":
             lines.append(f"Status: NOT FIXED before the market closed — lost {len(self.lost)} min ({lost})")

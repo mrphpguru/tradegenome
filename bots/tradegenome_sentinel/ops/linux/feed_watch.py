@@ -113,12 +113,24 @@ def main() -> None:
         except Exception:  # noqa: BLE001
             return None
     viewers = ViewerWatch(telegram_board(lambda m: log(m, "feed_alerts.log")), FEEDS, status, db_up, link=viewer_link)
+    import threading
+    from bots.tradegenome_sentinel.feedguard.readiness import Readiness
+    readiness = Readiness(telegram_board(lambda m: log(m, "feed_alerts.log")))
+    ready_thread: list = [None]
+
+    def readiness_tick(t):
+        # its own thread: broker logins can take a minute and must never hold up the option-chain checks
+        if ready_thread[0] is None or not ready_thread[0].is_alive():
+            ready_thread[0] = threading.Thread(target=lambda: guarded("pre-open readiness", lambda: readiness.tick(t), guard_errors),
+                                               daemon=True)
+            ready_thread[0].start()
     ecc_seen = ecc_counts()  # the T40 BIOS warned about memory errors (doc 71): any new ECC error alerts at once
     log(f"feed watch up (linux); ECC errors since boot (corrected, uncorrected): {ecc_seen}")
     while True:
         t = now()
         guarded("option-chain", lambda: chain_guard.tick(t), guard_errors)
         guarded("morning / nightly", lambda: morning.tick(t), guard_errors)
+        readiness_tick(t)
         guarded("stored bars", lambda: store_watch.tick(t), guard_errors)
         guarded("market-data pages", lambda: pages.tick(t), guard_errors)
         guarded("request budget", lambda: usage.tick(t, chain_guard.plan.doc if chain_guard.plan else None), guard_errors)
