@@ -112,10 +112,10 @@ def main() -> None:
             return appmap.app_url(port, "?mode=live") or appmap.local_url(port, "/?mode=live")
         except Exception:  # noqa: BLE001
             return None
-    viewers = ViewerWatch(telegram_board(lambda m: log(m, "feed_alerts.log")), FEEDS, status, db_up, link=viewer_link)
+    viewers = ViewerWatch(telegram_board(lambda m: log(m, "feed_alerts.log"), "viewers"), FEEDS, status, db_up, link=viewer_link)
     import threading
     from bots.tradegenome_sentinel.feedguard.readiness import Readiness
-    readiness = Readiness(telegram_board(lambda m: log(m, "feed_alerts.log")))
+    readiness = Readiness(telegram_board(lambda m: log(m, "feed_alerts.log"), "readiness"))
     ready_thread: list = [None]
 
     def readiness_tick(t):

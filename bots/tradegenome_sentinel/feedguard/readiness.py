@@ -193,8 +193,13 @@ class Readiness:
         try:
             plan = self.plan_loader()
             runs = sorted(plan.runs)
+            hol = sorted({(r.holiday, "closed all day" if r.closed else f"opens {r.open}") for r in plan.runs.values() if r.holiday})
+            today = "; ".join(f"holiday today: {h} — " + ", ".join(sorted(f"{k} {how}" for k, r in plan.runs.items()
+                              if r.holiday == h and ("closed all day" if r.closed else f"opens {r.open}") == how))
+                              for h, how in hol)
             r["capture"] = (plan.enabled and bool(plan.items),
-                            f"on — {len(plan.items)} underlyings in runs {', '.join(runs)}" if plan.enabled else "switched OFF")
+                            (f"on — {len(plan.items)} underlyings in runs {', '.join(runs)}" if plan.enabled else "switched OFF")
+                            + (f" · {today}" if today else ""))
         except Exception as e:  # noqa: BLE001
             r["capture"] = (False, f"the capture plan does not read: {type(e).__name__}: {str(e)[:100]}")
 

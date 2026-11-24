@@ -488,3 +488,44 @@ def test_after_a_repair_captures_the_next_minute_repeats_what_worked():
     for s in range(10, 4 * 60, 10):
         g.tick(m0 + timedelta(seconds=s))
     assert calls[1:4] == [("mcx", "smartapi", True)] * 3
+
+
+def test_a_problem_on_a_holiday_closes_with_the_reason_not_as_fixed():
+    """24 Nov 2026 (Guru Nanak Jayanti): 'Bars not arriving — MCX SILVER' was a closed market, not a fault."""
+    from bots.tradegenome_sentinel.feedguard.incident import Board
+    from bots.tradegenome_sentinel.feedguard.pages import PagesWatch
+    row = {"name": "SILVER", "key": "MCX:SILVER:FUT:20261204", "status": "stale", "open": True, "age": 560, "today": 0, "expected": 14}
+    health = {"candles": {"ok": True, "rows": [row]}, "scheduler": {"ok": True, "rows": []}, "feeds": {"ok": True, "rows": []}}
+    io = FakeBoardIO()
+    w = PagesWatch(lambda m: None, run_json=lambda a: health if a[0] == "market:health-json" else {"stale": []},
+                   run_text=lambda a: (True, ""), board=Board(io.post, io.edit), sync_running=lambda: True,
+                   start_sync=lambda: None, link=lambda p: None)
+    t0 = datetime(2026, 11, 24, 3, 31, tzinfo=UTC)
+    w.tick(t0)
+    assert io.messages[1].startswith("🔴 Bars not arriving — MCX SILVER futures")
+    row.update(status="idle", open=False, holiday="Guru Nanak Jayanti (Prakash Gurpurb)")
+    w.tick(t0 + timedelta(minutes=2))
+    text = io.messages[1]
+    assert text.startswith("⚪ Bars not arriving") and "Status: CLOSED at 09:03 IST — not a fault: exchange holiday today — Guru Nanak Jayanti" in text
+    assert "What you can do" not in text and "FIXED" not in text
+
+
+def test_a_closed_run_on_a_holiday_gets_no_minutes():
+    plan = chains.Plan.parse({"runs": {"nse": {"provider": "kotak", "open": "09:15", "close": "15:30", "closed": True,
+                                               "holiday": "Guru Nanak Jayanti"}}, "items": []})
+    assert chains.session_minutes(plan.runs["nse"], MON + timedelta(days=1)) == []
+
+
+def test_an_open_incident_survives_a_guard_restart_and_is_closed_in_the_same_message(tmp_path):
+    from bots.tradegenome_sentinel.feedguard.incident import Board, Incident
+    io = FakeBoardIO()
+    t0 = datetime(2026, 11, 24, 3, 31, tzinfo=UTC)
+    b = Board(io.post, io.edit, path=tmp_path / "inc.json")
+    inc = b.start(Incident("bars:x", "Bars not arriving — X", "detail", t0, cause="bars_stale", kind="bars"), t0)
+    inc.act(t0, "started a catch-up sync")
+    b.show(inc, t0 + timedelta(minutes=2))
+    b2 = Board(io.post, io.edit, path=tmp_path / "inc.json")     # the guard restarted (a deploy)
+    assert "bars:x" in b2.open and b2.open["bars:x"].msg_id == 1 and b2.open["bars:x"].actions
+    b2.dismiss("bars:x", t0 + timedelta(minutes=5), "exchange holiday today")
+    assert io.posts == 1 and io.messages[1].startswith("⚪") and b2.open == {}
+    assert Board(io.post, io.edit, path=tmp_path / "inc.json").open == {}

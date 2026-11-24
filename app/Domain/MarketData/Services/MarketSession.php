@@ -62,8 +62,16 @@ final class MarketSession
     {
         if (isset(self::WINDOWS[$session])) {
             [$open, $close] = self::WINDOWS[$session];
+            $on ??= CarbonImmutable::now();
             if ($session === 'mcx') {
-                $close = SessionCatalog::mcxClose(($on ?? CarbonImmutable::now())->utc()->toDateTimeImmutable());
+                $close = SessionCatalog::mcxClose($on->utc()->toDateTimeImmutable());
+            }
+            // an exchange holiday (config/market_holidays.php): MCX evening- or morning-only shifts the window
+            $holiday = $this->holiday($session, $on);
+            if ($holiday === 'evening') {
+                $open = (string) config('market_holidays.evening_open', '17:00');
+            } elseif ($holiday === 'morning') {
+                $close = (string) config('market_holidays.morning_close', '17:00');
             }
 
             return [$open, $close, self::DEFAULT_TIMEZONE];
@@ -93,6 +101,36 @@ final class MarketSession
         };
     }
 
+    /** The venue a capture-run key trades on, for the holiday list: nse (NSE + BSE) or mcx; null for others. */
+    private function venueOf(string $session): ?string
+    {
+        return match (true) {
+            $session === 'mcx' => 'mcx',
+            in_array($session, ['nse', 'nifty', 'sensex', 'nse_sa', 'nse_stk', 'nse_stk2'], true) => 'nse',
+            default => null,
+        };
+    }
+
+    /** 'closed' · 'evening' · 'morning' on an exchange holiday for this run's venue (IST date), else null. */
+    public function holiday(string $session, ?CarbonImmutable $on = null): ?string
+    {
+        $venue = $this->venueOf($session);
+        if ($venue === null) {
+            return null;
+        }
+        $day = ($on ?? CarbonImmutable::now())->setTimezone(self::DEFAULT_TIMEZONE)->toDateString();
+
+        return config("market_holidays.days.{$day}.{$venue}");
+    }
+
+    /** The holiday's name for a run's venue today (for messages), else null. */
+    public function holidayName(string $session, ?CarbonImmutable $on = null): ?string
+    {
+        $day = ($on ?? CarbonImmutable::now())->setTimezone(self::DEFAULT_TIMEZONE)->toDateString();
+
+        return $this->holiday($session, $on) === null ? null : config("market_holidays.days.{$day}.name");
+    }
+
     /** The capture-run key whose clock matches a segment code, for consumers holding a segment. */
     public function sessionKeyForSegment(string $segmentCode): ?string
     {
@@ -115,8 +153,10 @@ final class MarketSession
     public function hours(string $session, ?CarbonImmutable $on = null): ?array
     {
         $w = $this->window($session, $on);
+        $holiday = $this->holiday($session, $on);
 
-        return $w === null ? null : ['open' => $w[0], 'close' => $w[1], 'timezone' => $w[2]];
+        return $w === null ? null : ['open' => $w[0], 'close' => $w[1], 'timezone' => $w[2],
+            'closed' => $holiday === 'closed', 'holiday' => $this->holidayName($session, $on)];
     }
 
     public function isOpen(string $session, ?CarbonImmutable $now = null): bool
@@ -129,7 +169,7 @@ final class MarketSession
         [$open, $close, $timezone] = $window;
 
         $now = ($now ?? CarbonImmutable::now())->setTimezone($timezone);
-        if ($now->isWeekend()) {
+        if ($now->isWeekend() || $this->holiday($session, $now) === 'closed') {
             return false;
         }
 
@@ -205,7 +245,7 @@ final class MarketSession
         }
 
         $now = ($now ?? CarbonImmutable::now())->setTimezone($window[2]);
-        if ($now->isWeekend()) {
+        if ($now->isWeekend() || $this->holiday($session, $now) === 'closed') {
             return null;
         }
 

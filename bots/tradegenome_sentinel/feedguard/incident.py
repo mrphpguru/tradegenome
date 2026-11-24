@@ -9,7 +9,7 @@ plain (no Markdown), so a broker's error text can never break the message.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -97,6 +97,7 @@ class Incident:
     sent_text: str = ""
     sent_at: datetime | None = None
     before: str = ""             # what the playbook remembers about this kind of problem
+    reason: str = ""             # why a dismissed incident was not a fault (an exchange holiday, the session ended)
 
     def fixed_by(self) -> str:
         """The step that brought the data back: the last step marked ✔, else 'came back by itself'."""
@@ -111,7 +112,7 @@ class Incident:
         self.actions.append((at, text))
 
     def render(self, now: datetime) -> str:
-        icon = {"open": "🔴", "fixed": "✅", "closed": "⚠️"}[self.state]
+        icon = {"open": "🔴", "fixed": "✅", "closed": "⚠️", "dismissed": "⚪"}[self.state]
         lines = [f"{icon} {self.title}", self.detail]
         if self.kind != "ready":
             lines.append(f"Since {hm(self.since)} IST" + (f" · {len(self.lost)} min lost so far" if self.lost and self.state == "open" else ""))
@@ -124,7 +125,9 @@ class Incident:
                                                                else ["• nothing yet (checking)"])
         lines.append("")
         lost = _ranges(self.lost)
-        if self.kind == "ready":
+        if self.state == "dismissed":
+            lines.append(f"Status: CLOSED at {hm(self.ended or now)} IST — not a fault: {self.reason}")
+        elif self.kind == "ready":
             if self.state == "fixed":
                 lines.append(f"Status: READY ({hm(self.ended or now)} IST)")
             elif self.state == "closed":
@@ -137,7 +140,7 @@ class Incident:
             lines.append(f"Status: NOT FIXED before the market closed — lost {len(self.lost)} min ({lost})")
         else:
             lines.append(f"Status: NOT FIXED yet — trying again every minute (checked {hm(now)} IST)")
-        if self.state != "fixed":
+        if self.state not in ("fixed", "dismissed"):
             cause, steps = GUIDES.get(self.cause, GUIDES["unknown"])
             lines += [f"Likely cause: {cause}", "What you can do:"] + [f"{i}. {s}" for i, s in enumerate(steps, 1)]
         if self.before:
@@ -212,11 +215,46 @@ class Playbook:
 class Board:
     """Posts each incident once and edits it as it changes (at most every ~50 s, always at FIXED / CLOSED)."""
 
-    def __init__(self, post, edit, log=lambda m: None, playbook: Playbook | None = None) -> None:
+    def __init__(self, post, edit, log=lambda m: None, playbook: Playbook | None = None, path: Path | None = None) -> None:
         self.post, self.edit, self.log = post, edit, log
         self.playbook = playbook or Playbook(None)
-        self.open: dict[str, Incident] = {}
+        self.path = path        # open incidents kept across a guard restart (a deploy), so each message is followed to its end
+        self.open: dict[str, Incident] = self._load()
         self.recent: dict[str, Incident] = {}   # fixed / closed incidents, by key, for REOPEN_WITHIN
+
+    def _load(self) -> dict[str, Incident]:
+        if not self.path or not self.path.exists():
+            return {}
+        try:
+            raw = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        out = {}
+        for d in raw:
+            dt = lambda v: None if v is None else datetime.fromisoformat(v)  # noqa: E731
+            d["since"], d["ended"], d["sent_at"] = dt(d["since"]), dt(d.get("ended")), dt(d.get("sent_at"))
+            d["actions"] = [(dt(t), x) for t, x in d.get("actions", [])]
+            d["lost"] = [dt(t) for t in d.get("lost", [])]
+            inc = Incident(**{k: v for k, v in d.items() if k in Incident.__dataclass_fields__})
+            out[inc.key] = inc
+        return out
+
+    def _save(self) -> None:
+        if not self.path:
+            return
+        def enc(v):
+            return v.isoformat() if isinstance(v, datetime) else v
+        rows = []
+        for inc in self.open.values():
+            d = asdict(inc)
+            d["since"], d["ended"], d["sent_at"] = enc(inc.since), enc(inc.ended), enc(inc.sent_at)
+            d["actions"] = [(enc(t), x) for t, x in inc.actions]
+            d["lost"] = [enc(t) for t in inc.lost]
+            rows.append(d)
+        try:
+            self.path.write_text(json.dumps(rows), encoding="utf-8")
+        except OSError:
+            pass
 
     def get(self, key: str) -> Incident | None:
         return self.open.get(key)
@@ -244,6 +282,14 @@ class Board:
             self.recent[key] = inc
             self.show(inc, now, force=True)
 
+    def dismiss(self, key: str, now: datetime, reason: str) -> None:
+        """Not a fault after all (the market is closed: a holiday, or the session ended): CLOSED with the reason.
+        The playbook does not count it as a fix."""
+        inc = self.open.pop(key, None)
+        if inc:
+            inc.state, inc.ended, inc.reason = "dismissed", now, reason
+            self.show(inc, now, force=True)
+
     def close(self, key: str, now: datetime) -> None:
         inc = self.open.pop(key, None)
         if inc:
@@ -266,6 +312,7 @@ class Board:
             self.edit(inc.msg_id, text, inc.bot)
         self.log(text.replace("\n", " | "))
         inc.sent_text, inc.sent_at = text, now
+        self._save()
 
     def tick(self, now: datetime) -> None:
         self.recent = {k: v for k, v in self.recent.items() if v.ended and now - v.ended <= REOPEN_WITHIN}
@@ -284,10 +331,11 @@ def page_link(path: str) -> str | None:
         return None
 
 
-PLAYBOOK = Path(__file__).resolve().parents[3] / "storage" / "bot-sentinel" / "logs" / "feedguard_playbook.json"
+LOGS = Path(__file__).resolve().parents[3] / "storage" / "bot-sentinel" / "logs"
+PLAYBOOK = LOGS / "feedguard_playbook.json"
 
 
-def telegram_board(log=lambda m: None) -> Board:
+def telegram_board(log=lambda m: None, name: str | None = None) -> Board:
     from bots.tradegenome_sentinel.alerts import notify
 
     def post(text, bot):
@@ -296,4 +344,4 @@ def telegram_board(log=lambda m: None) -> Board:
     def edit(mid, text, bot):
         return notify.telegram_edit(mid, text, bot=bot)
 
-    return Board(post, edit, log, Playbook(PLAYBOOK))
+    return Board(post, edit, log, Playbook(PLAYBOOK), LOGS / f"incidents_{name}.json" if name else None)

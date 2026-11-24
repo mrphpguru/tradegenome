@@ -148,6 +148,7 @@ final class CandleHealth
                 'key' => $instrumentId === null ? null : $this->canonicalKey($instrumentId),
                 'session' => $sessionKey,
                 'open' => $open,
+                'holiday' => $sessionKey === null ? null : $this->session->holidayName($sessionKey, $now),
                 'lastAt' => $lastAt,
                 'age' => $age,
                 'todayBars' => $todayBars,

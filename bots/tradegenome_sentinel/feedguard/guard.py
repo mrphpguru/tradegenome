@@ -126,7 +126,7 @@ class ChainGuard:
                  link=page_link) -> None:
         self.alert, self.logs, self.connect = alert, logs, connect
         self.plan_loader, self.running, self.repull = plan_loader, running, repull
-        self.board = board if board is not None else telegram_board()
+        self.board = board if board is not None else telegram_board(name="chains")
         self.relogin, self.trading, self.link = relogin, trading, link
         self.attempts: dict[str, dict] = {}            # run -> the repair capture running now
         self.last_kind: dict[str, str] = {}            # run -> what the last repair answered
@@ -173,7 +173,12 @@ class ChainGuard:
         open_runs = {it.run for it, _ in open_items}
         self._collect(plan, now)
         for key in [k for k in self.board.open if k.startswith("chains:") and k[7:] not in open_runs]:
-            self.board.close(key, now)   # the session ended with the incident still open: what was lost, cause, guide
+            run = plan.runs.get(key[7:])
+            if run is not None and run.holiday:   # not a fault: the exchange does not trade this session today
+                self.board.dismiss(key, now, f"exchange holiday today — {run.holiday}"
+                                   + ("" if run.closed else f"; this run trades from {run.open} IST"))
+            else:
+                self.board.close(key, now)   # the session ended with the incident still open: what was lost, cause, guide
             for it in plan.items:
                 if f"chains:{it.run}" == key:
                     self.incident.pop(it.name, None)

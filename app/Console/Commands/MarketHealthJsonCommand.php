@@ -22,7 +22,7 @@ class MarketHealthJsonCommand extends Command
     {
         $out = [];
         $out['candles'] = $this->section(fn () => array_map(fn ($r) => ['name' => $r['name'], 'key' => $r['key'] ?? null, 'status' => $r['status'],
-            'open' => (bool) $r['open'], 'age' => $r['age'], 'today' => $r['todayBars'], 'expected' => $r['expected']],
+            'open' => (bool) $r['open'], 'holiday' => $r['holiday'] ?? null, 'age' => $r['age'], 'today' => $r['todayBars'], 'expected' => $r['expected']],
             $candles->snapshot()['rows']));
         $out['scheduler'] = $this->section(fn () => array_values(array_map(fn ($j) => ['command' => $j['command'], 'status' => $j['status']],
             array_filter($scheduler->snapshot()['jobs'], fn ($j) => $j['status'] === 'stalled'))));

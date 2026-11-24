@@ -39,6 +39,8 @@ class Run:
     open: str   # "09:15", local time of the run
     close: str  # inclusive: the capture runs at the closing minute too
     tz: str
+    closed: bool = False        # an exchange holiday: no session today (config/market_holidays.php, via Laravel)
+    holiday: str | None = None  # its name, also on an evening-only day (MCX: open moves to 17:00)
 
 
 @dataclass(frozen=True)
@@ -50,7 +52,8 @@ class Plan:
 
     @staticmethod
     def parse(doc: dict) -> "Plan":
-        runs = {k: Run(k, v["provider"], v["open"], v["close"], v.get("timezone") or "Asia/Kolkata")
+        runs = {k: Run(k, v["provider"], v["open"], v["close"], v.get("timezone") or "Asia/Kolkata",
+                       bool(v.get("closed")), v.get("holiday"))
                 for k, v in (doc.get("runs") or {}).items()}
         items = tuple(Item(i["name"], i["run"], i.get("segment", ""), int(i.get("expiry_count") or 1))
                       for i in doc.get("items") or [] if i.get("run") in runs)
@@ -75,7 +78,7 @@ def session_minutes(run: Run, day: date) -> list[datetime]:
     """Every capture minute of a run on a day (UTC minute starts), open to close inclusive; none on a weekend.
     Holidays are not known ahead (the trading calendar stops at 27 Jul 2026, TODO): a whole run silent from the open
     is reported once as 'holiday or feed fault', never minute by minute."""
-    if day.weekday() >= 5:
+    if day.weekday() >= 5 or run.closed:
         return []
     tz = ZoneInfo(run.tz)
     oh, om = map(int, run.open.split(":"))

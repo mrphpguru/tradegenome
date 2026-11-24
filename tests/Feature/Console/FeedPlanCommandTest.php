@@ -25,6 +25,7 @@ class FeedPlanCommandTest extends TestCase
 
     public function test_only_scheduled_runs_and_live_policies_are_expected_with_their_hours(): void
     {
+        \Illuminate\Support\Carbon::setTestNow('2026-11-25 08:00:00');   // a normal trading day (24 Nov is a holiday)
         config(['marketdata.capture.session_providers' => ['nse' => 'kotak', 'mcx' => 'smartapi']]);
         $this->policy('NIFTY', 'nse', 3);
         $this->policy('RELIANCE', 'nse_stk', 1);      // its run is not scheduled → not collected → not expected
@@ -34,7 +35,7 @@ class FeedPlanCommandTest extends TestCase
         $plan = json_decode(trim(Artisan::output()), true);
 
         $this->assertSame([['name' => 'NIFTY', 'run' => 'nse', 'segment' => 'nse_fo', 'expiry_count' => 3]], $plan['items']);
-        $this->assertSame(['provider' => 'kotak', 'open' => '09:15', 'close' => '15:30', 'timezone' => 'Asia/Kolkata'], $plan['runs']['nse']);
+        $this->assertSame(['provider' => 'kotak', 'open' => '09:15', 'close' => '15:30', 'timezone' => 'Asia/Kolkata', 'closed' => false, 'holiday' => null], $plan['runs']['nse']);
         $this->assertSame('09:00', $plan['runs']['mcx']['open']);
         $this->assertSame(['smartapi', 'kotak', 'fyers'], $plan['usage']['providers']);
         $this->assertEquals(50, $plan['usage']['limits']['fyers']['per_minute']['value']);  // doc 17 Z2: declared limits travel too

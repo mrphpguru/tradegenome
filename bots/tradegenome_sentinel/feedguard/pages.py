@@ -95,7 +95,7 @@ class PagesWatch:
     def __init__(self, alert, run_json=artisan_json, run_text=artisan_text, board: Board | None = None,
                  sync_running=sync_running, start_sync=start_sync, link=page_link) -> None:
         self.alert, self.run_json, self.run_text = alert, run_json, run_text
-        self.board = board if board is not None else telegram_board()
+        self.board = board if board is not None else telegram_board(name="pages")
         self.sync_running, self.start_sync = sync_running, start_sync
         self.caught_up: dict[str, datetime] = {}
         self.link = link
@@ -134,7 +134,8 @@ class PagesWatch:
         for r in (h.get("candles") or {}).get("rows", []):
             if r.get("status") == "stale" and r.get("open"):
                 stale_bars[market_label(r)] = (r, f"newest bar {r.get('age')} min old · {r.get('today')} of {r.get('expected')} minutes today")
-        self._bars(stale_bars, now)
+        rows = {market_label(r): r for r in (h.get("candles") or {}).get("rows", [])}
+        self._bars(stale_bars, now, rows)
         self._jobs([j["command"] for j in (h.get("scheduler") or {}).get("rows", [])], now)
         self._feeds([f for f in (h.get("feeds") or {}).get("rows", []) if f.get("status") == "down"], now)
         failed = {sec: v.get("error") for sec, v in h.items() if isinstance(v, dict) and not v.get("ok", True)}
@@ -193,7 +194,7 @@ class PagesWatch:
             self.board.get(key).act(now, "✔ the Feed page shows the broker connected again")
             self.board.fix(key, now)
 
-    def _bars(self, stale: dict, now: datetime) -> None:
+    def _bars(self, stale: dict, now: datetime, closed: dict | None = None) -> None:
         """Stale bars: one incident per market; the guard starts a catch-up sync and repeats it until bars arrive."""
         for label, (row, detail) in stale.items():
             key = f"bars:{label}"
@@ -219,6 +220,12 @@ class PagesWatch:
             else:
                 self.board.show(inc, now)
         for key in [k for k in self.board.open if k.startswith("bars:") and k[5:] not in stale]:
-            self.board.get(key).act(now, "bars arriving again")
-            self.board.fix(key, now)
+            row = (closed or {}).get(key[5:])
             self.caught_up.pop(key, None)
+            if row is not None and not row.get("open"):
+                why = (f"exchange holiday today — {row['holiday']}; no trading in this session, so no bars"
+                       if row.get("holiday") else "the market's session is over — no bars expected")
+                self.board.dismiss(key, now, why)
+            else:
+                self.board.get(key).act(now, "bars arriving again")
+                self.board.fix(key, now)
