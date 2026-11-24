@@ -32,6 +32,7 @@ SYNC_FROM = time(8, 56)
 UNITS = ["tradegenome-scheduler", "tradegenome-queue", "tradegenome-sidecar-kotak", "tradegenome-sidecar-fyers",
          "sentinel@feed-coindcx", "mysql"]
 MIN_FREE_MB, MAX_LOAD_PER_CORE, MIN_DISK_FREE = 1500, 1.5, 0.10
+STATE = Path(__file__).resolve().parents[3] / "storage" / "bot-sentinel" / "logs" / "readiness_day.txt"
 
 
 def unit_active(unit: str) -> bool:
@@ -44,8 +45,29 @@ def restart(unit: str) -> tuple[bool, str]:
     return p.returncode == 0, (p.stderr or "").strip()[-100:] or "done"
 
 
+def busiest(n: int = 3) -> str:
+    """The top CPU users by what they are (a Sentinel job's name, an artisan command), with how long they have run."""
+    out = subprocess.run(["ps", "-eo", "pcpu,etimes,args", "--sort=-pcpu"], capture_output=True, text=True).stdout.splitlines()[1:n + 1]
+    names = []
+    for line in out:
+        cpu, secs, args = line.split(None, 2)
+        a = args.split()
+        if "sentinel_job.py" in args:
+            what = a[a.index(next(x for x in a if x.endswith("sentinel_job.py"))) + 1] if len(a) > 2 else "sentinel job"
+        elif "artisan" in a:
+            what = " ".join(a[a.index("artisan") + 1:a.index("artisan") + 2])
+        elif "feed_watch.py" in args:
+            what = "feed guard"
+        else:
+            what = os.path.basename(a[0])
+        age = int(secs)
+        when = f"started {age // 60} min ago" if age < 3600 else f"running {age // 3600} h"
+        names.append(f"{what} {float(cpu):.0f}% ({when})")
+    return "; ".join(names)
+
+
 def resources() -> tuple[bool, str]:
-    load = os.getloadavg()[0]
+    load1, load5, _ = os.getloadavg()   # judged on 5 minutes: a restart's short rebuild is not a failure
     cores = os.cpu_count() or 1
     avail = 0
     for line in Path("/proc/meminfo").read_text().splitlines():
@@ -59,24 +81,39 @@ def resources() -> tuple[bool, str]:
         except OSError:
             pass
     bad = []
-    if load > cores * MAX_LOAD_PER_CORE:
-        top = subprocess.run(["ps", "-eo", "pcpu,comm", "--sort=-pcpu"], capture_output=True, text=True).stdout.splitlines()[1:4]
-        bad.append(f"load {load:.1f} on {cores} cores (top: {'; '.join(' '.join(t.split()) for t in top)})")
+    if load5 > cores * MAX_LOAD_PER_CORE:
+        bad.append(f"load {load5:.1f} over 5 min on {cores} cores — busiest: {busiest()}")
     if avail < MIN_FREE_MB:
-        bad.append(f"only {avail} MB memory free")
+        bad.append(f"only {avail} MB memory free — busiest: {busiest()}")
     bad += [f"disk {p} only {f:.0%} free" for p, f in disks if f < MIN_DISK_FREE]
-    text = f"load {load:.1f}/{cores} cores, {avail / 1024:.1f} GB free, disks " + ", ".join(f"{p} {f:.0%} free" for p, f in disks)
+    text = (f"load {load5:.1f} (5 min) on {cores} cores, {avail / 1024:.1f} GB free, disks "
+            + ", ".join(f"{p} {f:.0%} free" for p, f in disks))
     return not bad, "; ".join(bad) or text
 
 
 class Readiness:
     def __init__(self, board: Board, connect=db.connect, run=artisan, active=unit_active, restart=restart,
-                 res=resources, plan_loader=chains.load_plan, link=page_link) -> None:
+                 res=resources, plan_loader=chains.load_plan, link=page_link, state_file: Path | None = STATE) -> None:
         self.board, self.connect, self.run, self.active, self.restart = board, connect, run, active, restart
         self.res, self.plan_loader, self.link = res, plan_loader, link
-        self.day: str | None = None        # the day the readiness message ended (ready or opened)
+        self.state_file = state_file
+        self.day: str | None = self._load_day()   # the day the readiness message ended — kept across restarts
         self.next_at: datetime | None = None
         self.results: dict[str, tuple[bool | None, str]] = {}   # None = waiting (not due yet)
+
+    def _load_day(self) -> str | None:
+        try:
+            return self.state_file.read_text(encoding="utf-8").strip() or None if self.state_file else None
+        except OSError:
+            return None
+
+    def _done(self, day: str) -> None:
+        self.day, self.next_at = day, None
+        if self.state_file:
+            try:
+                self.state_file.write_text(day, encoding="utf-8")
+            except OSError:
+                pass
 
     def tick(self, now: datetime) -> None:
         t = now.astimezone(IST)
@@ -102,16 +139,24 @@ class Readiness:
             if not new:
                 self.board.show(inc, now)   # an earlier ✖ cleared; still waiting for the scheduled syncs
             return
+        if bad:
+            inc.cause = "resources" if bad == ["T40 resources"] else "not_ready"
+            fixes = {"T40 resources": "no automatic fix for load / memory / disk — the busiest processes are named above; "
+                                      "a restart's rebuild settles in a few minutes"}
+            for n in bad:
+                note = fixes.get(n)
+                if note and not any(note in a for _, a in inc.actions):
+                    inc.act(now, note)
         if new and not bad:
             inc.state, inc.ended = "fixed", now   # ready at the first look: the first message (the notification) is ✅
         if new:
             self.board.start(inc, now)
         if not bad:
             self.board.fix(key, now)
-            self.day, self.next_at = day, None
+            self._done(day)
         elif t.time() >= LAST:
             self.board.close(key, now)
-            self.day, self.next_at = day, None
+            self._done(day)
         else:
             if t.time() >= MCX_OPEN:
                 inc.act(now, "MCX is open and this is still failing — still fixing")

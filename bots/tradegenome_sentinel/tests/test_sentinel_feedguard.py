@@ -208,7 +208,7 @@ def morning(db, results):
 NINE_SIX = datetime(2026, 11, 23, 3, 36, tzinfo=UTC)  # 09:06 IST
 
 
-def readiness(db, results, active=lambda u: True, res=(True, "load 1.0/4 cores")):
+def readiness(db, results, active=lambda u: True, res=(True, "load 1.0/4 cores"), state_file=None):
     from bots.tradegenome_sentinel.feedguard.incident import Board
     from bots.tradegenome_sentinel.feedguard.readiness import Readiness
     io, calls, restarts = FakeBoardIO(), [], []
@@ -219,7 +219,7 @@ def readiness(db, results, active=lambda u: True, res=(True, "load 1.0/4 cores")
         return r.pop(0) if isinstance(r, list) else r
     r = Readiness(Board(io.post, io.edit), connect=db.connect, run=run, active=active,
                   restart=lambda u: (restarts.append(u) or (True, "done")), res=lambda: res,
-                  plan_loader=lambda: PLAN, link=lambda p: f"https://app.test/{p}")
+                  plan_loader=lambda: PLAN, link=lambda p: f"https://app.test/{p}", state_file=state_file)
     return r, io, calls, restarts
 
 
@@ -254,6 +254,25 @@ def test_readiness_fixes_what_fails_and_follows_until_ready():
     assert "Open: https://app.test/admin/market-data/feed" in io.messages[1]
     r.tick(PRE + timedelta(minutes=3))
     assert io.posts == 1 and io.messages[1].startswith("✅ Ready for the open") and "Status: READY (08:45 IST)" in io.messages[1]
+
+
+def test_a_guard_restart_after_ready_never_sends_a_second_readiness_message(tmp_path):
+    f = tmp_path / "day.txt"
+    r, io, _, _ = readiness(SyncDB(True), {}, state_file=f)
+    r.tick(PRE)
+    assert io.posts == 1
+    r2, io2, calls2, _ = readiness(SyncDB(True), {}, res=(False, "load 7.0"), state_file=f)   # the guard restarted
+    r2.tick(PRE + timedelta(minutes=11))
+    assert io2.posts == 0 and calls2 == []
+
+
+def test_busy_t40_says_what_is_busy_and_that_there_is_no_automatic_fix():
+    r, io, _, _ = readiness(SyncDB(True), {}, res=(False, "load 7.0 over 5 min on 4 cores — busiest: viewer-btc 70% (started 3 min ago)"))
+    r.tick(PRE)
+    text = io.messages[1]
+    assert text.startswith("🔴 NOT ready for the open — Tue 24 Nov: T40 resources") and "nothing needed" not in text
+    assert "no automatic fix for load / memory / disk" in text and "viewer-btc 70% (started 3 min ago)" in text
+    assert "Likely cause: The T40 is busy" in text
 
 
 def test_instrument_lists_not_synced_by_08_57_are_re_run_before_the_open():

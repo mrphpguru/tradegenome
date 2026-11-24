@@ -61,6 +61,10 @@ GUIDES: dict[str, tuple[str, list[str]]] = {
     "mysql_down": ("The database is not running.",
                    ["The guard starts it by itself.",
                     "If it does not start: on the T40, sudo systemctl status mysql; journalctl -u mysql (disk full?)."]),
+    "resources": ("The T40 is busy (load, memory or disk) just before the open; captures may run slow.",
+                  ["The busiest processes are named above with how long they have run.",
+                   "A chart page or worker 'started N min ago' is rebuilding after a restart and settles by itself.",
+                   "Anything else long-running and unexpected can be stopped — tell Claude which."]),
     "not_ready": ("A feed source or service failed its pre-open check and the automatic fix did not clear it.",
                   ["Each ✖ line above says what failed; the steps under 'What the guard did' say what was tried.",
                    "Brokers: open the Feed page (link below) or run php artisan feed:ensure on the T40.",
@@ -115,7 +119,8 @@ class Incident:
         shown = self.actions[-8:]
         if len(self.actions) > len(shown):
             lines.append(f"• … {len(self.actions) - len(shown)} earlier steps")
-        lines += [f"• {hm(t)} {text}" for t, text in shown] or (["• nothing needed — every check passed"] if self.kind == "ready"
+        lines += [f"• {hm(t)} {text}" for t, text in shown] or (["• nothing needed — every check passed"]
+                                                               if self.kind == "ready" and self.state == "fixed"
                                                                else ["• nothing yet (checking)"])
         lines.append("")
         lost = _ranges(self.lost)
