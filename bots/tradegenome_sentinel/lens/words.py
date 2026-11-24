@@ -9,14 +9,14 @@ from bots.tradegenome_sentinel.alerts import store
 from bots.tradegenome_sentinel.lens.facts import IST, Sources, in_range, period_dates, today_ist
 from bots.tradegenome_sentinel.lens.understand import Ask
 
-HELP = ("Ask me about your account, your trading, the market, a strategy, setups you left or your last trades, in your "
-        "own words. For example: how are things going? · what is my account saying? · how was today? · how is EMA5 doing?\n"
-        "Or tap a topic below.")
+HELP = ("🔎 TRADEGENOME LENS\n"
+        "Ask in your own words, or tap a topic below.\n\n"
+        "• how are things going?\n• what is my account saying?\n• how was today?\n• how is EMA5 doing?\n"
+        "• what did I miss this month?")
 NOT_READY = {
-    "time": "Results by session and hour of the day are not counted for your own trades yet. That comes in a later step.",
-    "learning": ("\"What to work on\" needs each of your trades compared with your rule's (early exits, setups left), and "
-                 "that comparison is the next step being built. Until then: ask \"what did I miss this month?\" for the "
-                 "setups you left."),
+    "time": "🕒 TIME & SESSIONS\n⚪ Not counted for your own trades yet (a later step).",
+    "learning": ("📚 WHAT TO WORK ON\n⚪ Not ready yet: it needs each trade compared with your rule (next step).\n"
+                 "Meanwhile: tap 03 Missed chances."),
 }
 STRATEGY_IDS = {"ema5": "ema5-snapback", "emabuy": "ema-buy-15m", "ngfvg": "ng-fvg-choch", "trend200": "ema200-trendline"}
 LIVE_MARKETS = ["xau", "xag", "natgas", "cl"]
@@ -92,6 +92,21 @@ def _symbol_name(sym: str | None) -> str:
 
 
 # ---- pieces -----------------------------------------------------------------------------------------------------------
+# The look (owner 24 Nov 2026: "without reading word by word"; the trade bot's style): an icon header in capitals,
+# one fact per line, the number first, ▲▼ and 🟢🔴 for direction, short sections, no paragraphs.
+
+HEALTH_ICON = {"ok": "🟢", "watch": "🟡", "alert": "🔴", "early": "⚪"}
+ARROW = {"up": "▲", "down": "▼"}
+
+
+def dot(v) -> str:
+    d = _d(v)
+    return "⚪" if d is None or d == 0 else "🟢" if d > 0 else "🔴"
+
+
+def head_line(icon: str, title: str, when: str | None = None) -> str:
+    return f"{icon} {title.upper()}" + (f" · {when}" if when else "")
+
 
 def attention(acct: dict | None) -> list[str]:
     """Open positions with no stop, or close to it (within NEAR_STOP_R of the entry-to-stop distance): said first."""
@@ -100,13 +115,13 @@ def attention(acct: dict | None) -> list[str]:
         name = f"{_symbol_name(p.get('market') or p.get('pair'))} {p.get('side', '')}".strip()
         entry, last, sl = _d(p.get("entry")), _d(p.get("last")), _d(p.get("stop_loss"))
         if sl is None:
-            out.append(f"Before anything else: your {name} has no stop.")
+            out.append(f"⚠️ {name}: no stop")
             continue
         if entry is None or last is None or entry == sl:
             continue
         left = (last - sl) / (entry - sl)
         if left <= NEAR_STOP_R:
-            out.append(f"Before anything else: your {name} is {r_word(left)} from its stop.")
+            out.append(f"⚠️ {name}: {r_word(left).lstrip('+')} from its stop")
     return out
 
 
@@ -122,37 +137,36 @@ def _totals(rows: list[dict]) -> dict:
     return {"n": n, "wins": wins, "r": r_sum if r_n else None, "r_n": r_n, "pnl": pnl}
 
 
-def trading_line(out: dict, label: str) -> str:
+def trading_line(out: dict) -> str:
     t = _totals(out.get("rows") or [])
     if not t["n"]:
-        return f"No closed trades {label}."
-    r = f", {r_word(t['r'])}" if t["r"] is not None else ""
-    head = f"{label[0].upper()}{label[1:]}: {plural(t['n'], 'closed trade')}, {t['wins']} won{r}, {money(t['pnl'], 'USDT', True)}."
-    if t["r"] is not None and t["r_n"] < t["n"]:
-        head += f" ({t['n'] - t['r_n']} had no stop, so no R.)"
-    return head
+        return "⚪ No closed trades"
+    r = f" · {r_word(t['r'])}" if t["r"] is not None else ""
+    return f"{dot(t['r'] if t['r'] is not None else t['pnl'])} {plural(t['n'], 'trade')} · {t['wins']} won{r} · {money(t['pnl'], 'USDT', True)}"
 
 
-def market_sentence(m: str, v: dict) -> str:
+def market_line(m: str, v: dict) -> str:
     name = _market_name(m)
     if v.get("status") != "ready":
-        return f"{name}: not available right now."
+        return f"⚪ {name}: not available now"
     rows = {r["tf"]: r for r in v.get("rows") or [] if r.get("status") == "closed"}
-    daily = rows.get("1D", {}).get("dir")
-    daily_word = {"up": "up", "down": "down"}.get(daily, "sideways") if daily else None
+    daily = ARROW.get(rows.get("1D", {}).get("dir"), "↔") if rows.get("1D") else None
     intraday = (v.get("summary") or {}).get("intraday")
     loc = v.get("location") or {}
     price, open_ = _d(loc.get("price") or v.get("price")), _d(loc.get("todayOpen"))
-    parts = []
-    if price is not None and open_:
-        pct = ((price - open_) / open_ * 100).quantize(Decimal("0.01"), ROUND_DOWN)
-        parts.append(f"{'up' if pct > 0 else 'down' if pct < 0 else 'flat'} {abs(pct)}% since today's open")
-    if daily_word:
-        parts.append(f"the daily trend is {daily_word}")
+    pct = ((price - open_) / open_ * 100).quantize(Decimal("0.01"), ROUND_DOWN) if price is not None and open_ else None
+    parts = [f"{name}"]
+    if pct is not None:
+        parts[0] = f"{dot(pct)} {name} {'+' if pct > 0 else '−' if pct < 0 else ''}{abs(pct)}%"
+    else:
+        parts[0] = f"⚪ {name}"
+    if daily:
+        parts.append(f"trend {daily}")
     if intraday:
-        parts.append(f"intraday {intraday}")
-    closed = "" if v.get("session_open", True) else " (market closed now)"
-    return f"{name}{closed}: " + ", ".join(parts) + "." if parts else f"{name}: no closed candles yet."
+        parts.append(f"intraday {ARROW.get(intraday, intraday)}")
+    if not v.get("session_open", True):
+        parts.append("closed now")
+    return " · ".join(parts)
 
 
 def _decisions_in(rows: list[dict], start: str, end: str) -> dict:
@@ -160,42 +174,53 @@ def _decisions_in(rows: list[dict], start: str, end: str) -> dict:
     return core.summarise([r for r in rows if r.get("setup") and in_range(r.get("at"), start, end)])
 
 
-def missed_lines(s: dict, label: str) -> list[str]:
+def missed_lines(s: dict) -> list[str]:
     a, left, none = s["all"], s["left"], s["open_choice"]
     if not a["n"]:
-        return [f"No setups asked you {label}."]
-    out = [f"{label[0].upper()}{label[1:]} {plural(a['n'], 'setup')} asked you: you took {s['took']['n']}, left {left['n']}"
-           + (f", and {none['n']} got no answer." if none["n"] else ".")]
+        return ["⚪ No setups asked"]
+    out = [f"{a['n']} asked · took {s['took']['n']} · left {left['n']}" + (f" · no answer {none['n']}" if none["n"] else "")]
     if left["r_n"]:
         net = Decimal(str(left["missed"])) - Decimal(str(left["avoided"]))
-        out.append(f"On the ones you left, the rule made {r_word(left['missed'])} on {plural(left['missed_n'], 'winner')} "
-                   f"and lost {r_word(left['avoided']).lstrip('+')} on {plural(left['avoided_n'], 'loser')}"
-                   + (f", so leaving them cost about {r_word(net).lstrip('+')}." if net > 0 else
-                      f", so leaving them saved about {r_word(-net).lstrip('+')}." if net < 0 else ", which evens out."))
+        out.append(f"Left ones, rule: {r_word(left['missed'])} on {left['missed_n']} won · "
+                   f"−{r_word(left['avoided']).lstrip('+')} on {left['avoided_n']} lost")
+        out.append(f"🔴 Leaving cost {r_word(net).lstrip('+')}" if net > 0 else
+                   f"🟢 Leaving saved {r_word(-net).lstrip('+')}" if net < 0 else "⚪ Leaving evened out")
     if a["closed"] < 30:
-        out.append(f"Only {a['closed']} of them have closed, too few to read much into.")
+        out.append(f"⚪ {a['closed']} closed: too few to read much")
     return out
 
 
-def strategy_sentence(c: dict) -> str:
+def strategy_lines(c: dict) -> list[str]:
     p, b, h = c.get("paper") or {}, c.get("backtest") or {}, c.get("health") or {}
-    name = f"{c['name']} on {c['market']['label']}"
+    level = h.get("level") if p.get("trades") else "early"
+    title = f"{HEALTH_ICON.get(level, '⚪')} {c['name']} · {c['market']['label']}"
     if not p.get("trades"):
-        return f"{name}: no paper trades yet since {c.get('since') or 'it went live'}."
-    s = (f"{name}: {plural(int(p['trades']), 'paper trade')} since {c.get('since')}, won {p.get('win_pct')}% "
-         f"(backtest {b.get('win_pct')}%), {money(p.get('net_usd'), 'USDT', True)} on paper.")
-    level = h.get("level")
+        return [title, f"No paper trades yet (live since {_date(c.get('since'))})"]
+    out = [title, f"{p['trades']} paper · won {_pct(p.get('win_pct'))} (backtest {_pct(b.get('win_pct'))}) · "
+                  f"{money(p.get('net_usd'), 'USDT', True)}"]
     if level == "early":
-        s += " Too early to compare with the backtest."
+        out.append("Too early to compare with the backtest")
     elif level == "ok":
-        s += " It matches its backtest so far."
+        out.append("Matches its backtest so far")
     elif level in ("watch", "alert"):
         diff = next((x["text"] for x in h.get("checks") or [] if x.get("level") in ("watch", "alert")), None)
-        s += f" One thing differs from the backtest: {diff}" if diff else " Something differs from the backtest."
+        out.append(f"Differs: {diff}" if diff else "Something differs from the backtest")
     real = c.get("real") or {}
     if real.get("linked"):
-        s += f" You took {real['linked']} of its trades for real."
-    return s
+        out.append(f"You took {real['linked']} for real")
+    return out
+
+
+def _pct(v) -> str:
+    d = _d(v)
+    return "—" if d is None else f"{int(d.to_integral_value(ROUND_DOWN))}%"
+
+
+def _date(iso: str | None) -> str:
+    try:
+        return datetime.fromisoformat(iso).strftime("%d %b") if iso else "?"
+    except ValueError:
+        return iso or "?"
 
 
 # ---- answers ----------------------------------------------------------------------------------------------------------
@@ -205,7 +230,7 @@ def answer(ask: Ask, src: Sources, now: datetime) -> str:
     acct, _ = (src.account() if ask.topic in ("overview", "account", "day", "pnl") else (None, None))
     first = attention(acct)
     body = TOPICS.get(ask.topic, _help)(ask, src, today, acct)
-    return "\n\n".join([*first, body]) if first else body
+    return "\n".join(first) + "\n\n" + body if first else body
 
 
 def _help(ask, src, today, acct) -> str:
@@ -213,126 +238,129 @@ def _help(ask, src, today, acct) -> str:
 
 
 def _overview(ask, src, today, acct) -> str:
-    out = []
+    out = [head_line("🔎", "How things are", today.strftime("%a %d %b"))]
     if acct:
-        out.append(_account_short(acct))
-    a, b, label = period_dates("week", today)
+        out.extend(_account_short(acct))
+    a, b, _ = period_dates("week", today)
     s, why = src.setups(a, b)
-    out.append(trading_line(s, label) if s else f"Your trades: the journal did not answer ({why}).")
+    out.append("📊 This week: " + (trading_line(s).split(" ", 1)[1] if s else f"journal not answering ({why})"))
     bias, _ = src.bias(["xau"])
-    out.append(market_sentence("xau", bias["xau"]))
-    return " ".join(out)
+    out.append(market_line("xau", bias["xau"]))
+    return "\n".join(out)
 
 
-def _account_short(acct: dict) -> str:
+def _account_short(acct: dict) -> list[str]:
     total, accts = acct.get("total_inr"), acct.get("accounts") or []
     positions = ((acct.get("open") or {}).get("positions") or [])
     week = [(x["currency"], _d(x.get("result_week"))) for x in accts if x.get("result_week") is not None and not x.get("manual")]
-    parts = []
-    if total is not None:
-        parts.append(f"{money(total)} in your accounts")
-    moved = [f"{money(v, c, True)}" for c, v in week if v]
-    parts.append(f"trading this week {' and '.join(moved)}" if moved else "no trading result this week yet")
-    s = ", ".join(parts) + "."
-    s = s[0].upper() + s[1:]
+    moved = [money(v, c, True) for c, v in week if v and money(v, c) not in ("₹0", "$0.00")]
+    out = [f"💰 {money(total)}" + (f" · this week {' / '.join(moved)}" if moved else " · no result this week yet")
+           if total is not None else "💰 Account total not available"]
     traded = [x for x in accts if not x.get("manual") and (x.get("month") or {}).get("fills")]
     if traded and all(_d((x.get("from_peak") or {}).get("amount")) == 0 for x in traded):
-        s += " Your trading result is at its best so far."
-    s += " Nothing is open." if not positions else f" {plural(len(positions), 'position')} open."
-    return s
+        out.append("🟢 Trading result at its best so far")
+    out.append("📭 Nothing open" if not positions else
+               "📌 Open: " + ", ".join(f"{_symbol_name(p.get('market'))} {p.get('side')}" for p in positions))
+    return out
 
 
 def _account(ask, src, today, acct) -> str:
     if acct is None:
         _, why = src.account()
-        return f"The account did not answer ({why}). Try again in a minute."
-    out = []
-    if acct.get("total_inr") is not None:
-        out.append(f"{money(acct['total_inr'])} in your accounts altogether.")
+        return f"💰 ACCOUNT\n⚪ Not answering ({why}). Try again in a minute."
+    out = [head_line("💰", "Account", money(acct["total_inr"]) + " total" if acct.get("total_inr") is not None else None)]
     for x in acct.get("accounts") or []:
         cur, m = x["currency"], x.get("month") or {}
-        s = f"{x['name']}: {money(x['balance'], cur)}."
+        out.append("")
+        out.append(f"{x['name']}: {money(x['balance'], cur)}")
         if not x.get("manual") and m:
-            fees = " ".join(f for f in (
+            out.append(f"{dot(m.get('result'))} This month {money(m.get('result'), cur, True)}")
+            costs = [f for f in (
                 f"fees {money(m['fees'], cur)}" if money(m.get("fees"), cur).lstrip("−") not in ("₹0", "$0.00") else "",
-                f"funding {money(m['funding'], cur, True)}" if money(m.get("funding"), cur).lstrip("−") not in ("₹0", "$0.00") else "") if f)
-            s += f" Trading this month {money(m.get('result'), cur, True)}" + (f" ({fees} included)." if fees else ".")
+                f"funding {money(m['funding'], cur, True)}" if money(m.get("funding"), cur).lstrip("−") not in ("₹0", "$0.00") else "") if f]
+            if costs:
+                out.append("   incl. " + " · ".join(costs))
             drop = _d(x.get("month_deepest_drop"))
             if drop is not None:
-                s += (" It never fell below its best point this month." if drop == 0
-                      else f" This month it was at most {money(-drop, cur)} below its best point.")
-        out.append(s)
+                out.append("   never below its best this month" if drop == 0 else f"   deepest dip this month {money(drop, cur)}")
     positions = ((acct.get("open") or {}).get("positions") or [])
-    out.append("Nothing is open." if not positions else
-               "Open: " + ", ".join(f"{_symbol_name(p.get('market'))} {p.get('side')} ({money(p.get('pnl_inr'), 'INR', True)})"
-                                    for p in positions) + ".")
-    return " ".join(out)
+    out.append("")
+    out.append("📭 Nothing open" if not positions else "📌 OPEN")
+    for p in positions:
+        out.append(f"{dot(p.get('pnl_inr'))} {_symbol_name(p.get('market'))} {p.get('side')} · {money(p.get('pnl_inr'), 'INR', True)}")
+    return "\n".join(out)
 
 
 def _pnl(ask, src, today, acct) -> str:
     a, b, label = period_dates(ask.period, today, "week")
     s, why = src.setups(a, b)
     if not s:
-        return f"The journal did not answer ({why})."
-    out = [trading_line(s, label)]
+        return f"📊 TRADING\n⚪ Journal not answering ({why})."
+    out = [head_line("📊", "Trading", label), trading_line(s)]
     rows = sorted((r for r in s.get("rows") or [] if r.get("trades")), key=lambda r: -int(r["trades"]))
     if len(rows) > 1:
-        out.append("By setup: " + "; ".join(
-            f"{r['label']} {r['trades']}" + (f" ({r_word(Decimal(str(r['avg_r'])) * int(r['r_sample']))})" if r.get("avg_r") is not None else "")
-            for r in rows[:4]) + ".")
+        out.append("")
+        for r in rows[:5]:
+            rv = Decimal(str(r["avg_r"])) * int(r["r_sample"]) if r.get("avg_r") is not None else None
+            rr = f" · {r_word(rv)}" if rv is not None else ""
+            out.append(f"{dot(rv if rv is not None else r.get('total_pnl'))} {r['label']} · {r['trades']}{rr}")
     if s.get("untagged"):
-        out.append(f"{plural(int(s['untagged']), 'trade')} not tagged with a setup.")
-    return " ".join(out)
+        out.append(f"⚪ {plural(int(s['untagged']), 'trade')} not tagged")
+    return "\n".join(out)
 
 
 def _day(ask, src, today, acct) -> str:
     period = ask.period if ask.period in ("today", "yesterday") else "today"
     a, b, label = period_dates(period, today)
-    out = []
+    day = datetime.fromisoformat(a).strftime("%a %d %b")
+    out = [head_line("📅", label, day)]
     recent, why = src.recent(50)
     trades = [t for t in (recent or {}).get("trades") or [] if in_range(t.get("closed_at") or t.get("opened_at"), a, b)]
     traded = list(dict.fromkeys(SYMBOL_MARKET[_base(t.get("symbol"))] for t in trades if _base(t.get("symbol")) in SYMBOL_MARKET))
-    markets = ask.markets or traded or ["xau"]
-    bias, _ = src.bias(markets[:3])
     if period == "today":
-        out.extend(market_sentence(m, bias[m]) for m in markets[:3])
+        markets = ask.markets or traded or ["xau"]
+        bias, _ = src.bias(markets[:4])
+        out += ["", "🌍 MARKET", *(market_line(m, bias[m]) for m in markets[:4])]
+    out += ["", "💼 YOU"]
     if recent is None:
-        out.append(f"Your trades: the journal did not answer ({why}).")
+        out.append(f"⚪ Journal not answering ({why})")
     elif not trades:
-        out.append(f"No trades {label}.")
+        out.append("⚪ No trades")
     else:
         closed = [t for t in trades if t.get("status") == "closed"]
         rs = [_d(t.get("realized_r")) for t in closed if _d(t.get("realized_r")) is not None]
         won = sum(1 for t in closed if (_d(t.get("realized_pnl")) or 0) > 0)
-        s = f"{label[0].upper()}{label[1:]} you made {plural(len(trades), 'trade')}"
-        if closed:
-            s += f"; {len(closed)} closed, {won} won" + (f", {r_word(sum(rs))}" if rs else "")
-            pnl = sum((_d(t.get("realized_pnl")) or Decimal(0) for t in closed), Decimal(0))
-            s += f", {money(pnl, 'USDT', True)}"
-        out.append(s + ".")
+        pnl = sum((_d(t.get("realized_pnl")) or Decimal(0) for t in closed), Decimal(0))
+        line = f"{dot(sum(rs) if rs else pnl)} {plural(len(trades), 'trade')} · {won} won" + (f" · {r_word(sum(rs))}" if rs else "")
+        out.append(line + f" · {money(pnl, 'USDT', True)}")
+        if len(trades) > len(closed):
+            out.append(f"📌 {len(trades) - len(closed)} still open")
     rows, _ = src.decisions()
     if rows is not None:
         d = _decisions_in(rows, a, b)
         if d["all"]["n"]:
-            out.append(" ".join(missed_lines(d, label)[:2]))
-    return " ".join(out)
+            out += ["", "🎯 SETUPS", *[x for x in missed_lines(d) if not x.startswith("⚪ ") or "too few" not in x]]
+    return "\n".join(out)
 
 
 def _trades(ask, src, today, acct) -> str:
     recent, why = src.recent(5)
     if recent is None:
-        return f"The journal did not answer ({why})."
+        return f"🧾 LAST TRADES\n⚪ Journal not answering ({why})."
     ts = recent.get("trades") or []
     if not ts:
-        return "No trades yet."
-    lines = ["Your last trades:"]
+        return "🧾 LAST TRADES\n⚪ No trades yet"
+    lines = [head_line("🧾", "Last trades")]
     for t in ts:
         at = t.get("closed_at") or t.get("opened_at")
         when = (datetime.fromisoformat(at.replace("Z", "+00:00")) + IST).strftime("%d %b %H:%M") if at else "?"
-        res = ("open" if t.get("status") == "open" else
-               f"{r_word(t.get('realized_r')) + ', ' if t.get('realized_r') is not None else ''}{money(t.get('realized_pnl'), 'USDT', True)}")
-        setup = f", {t['setup']}" if t.get("setup") else ""
-        lines.append(f"{_symbol_name(t.get('symbol'))} {t.get('direction')}, {when}: {res}{setup}.")
+        if t.get("status") == "open":
+            lines.append(f"📌 {_symbol_name(t.get('symbol'))} {t.get('direction')} · open since {when}")
+            continue
+        r = f" · {r_word(t.get('realized_r'))}" if t.get("realized_r") is not None else ""
+        setup = f" · {t['setup']}" if t.get("setup") else ""
+        lines.append(f"{dot(t.get('realized_r') if t.get('realized_r') is not None else t.get('realized_pnl'))} {_symbol_name(t.get('symbol'))} {t.get('direction')} · {when}{r} · "
+                     f"{money(t.get('realized_pnl'), 'USDT', True)}{setup}")
     return "\n".join(lines)
 
 
@@ -340,60 +368,63 @@ def _missed(ask, src, today, acct) -> str:
     a, b, label = period_dates(ask.period, today, "month")
     rows, why = src.decisions()
     if rows is None:
-        return f"The decisions record did not answer ({why})."
-    return " ".join(missed_lines(_decisions_in(rows, a, b), label))
+        return f"🎯 MISSED CHANCES\n⚪ Decisions record not answering ({why})."
+    return "\n".join([head_line("🎯", "Missed chances", label), *missed_lines(_decisions_in(rows, a, b))])
 
 
 def _behaviour(ask, src, today, acct) -> str:
     a, b, label = period_dates(ask.period, today, "month")
     s, why = src.setups(a, b)
     if not s:
-        return f"The journal did not answer ({why})."
+        return f"🧭 BEHAVIOUR\n⚪ Journal not answering ({why})."
     t = _totals(s.get("rows") or [])
+    out = [head_line("🧭", "Behaviour", label)]
     if not t["n"]:
-        return f"No closed trades {label}."
+        return "\n".join([*out, "⚪ No closed trades"])
     own = sum(int(r.get("trades") or 0) for r in s.get("rows") or [] if r.get("key") in ("own", "untagged"))
-    ruled = t["n"] - own
-    out = [f"{label[0].upper()}{label[1:]} {ruled} of your {plural(t['n'], 'trade')} were tagged with a rule's setup; "
-           f"{own} were your own or not tagged."]
-    out.append("Early exits against the rule are not counted yet; that comes with the next step.")
-    return " ".join(out)
+    out += [f"{t['n']} trades", f"📐 {t['n'] - own} with a rule's setup", f"✋ {own} own or not tagged",
+            "⚪ Early exits vs the rule: not counted yet"]
+    return "\n".join(out)
 
 
 def _strategies(ask, src, today, acct) -> str:
     data, why = src.strategies()
     if not data:
-        return f"The strategy tracker did not answer ({why})."
+        return f"🧪 STRATEGIES\n⚪ Tracker not answering ({why})."
     cards = [c for c in data.get("cards") or [] if c.get("status") == "live"]
     if ask.strategy:
         cards = [c for c in cards if c["id"] == STRATEGY_IDS.get(ask.strategy)]
     if ask.markets:
         cards = [c for c in cards if c["market"]["key"] in ask.markets] or cards
     if not cards:
-        return "That strategy is not live on any market."
-    return "\n".join(strategy_sentence(c) for c in cards[:4])
+        return "🧪 STRATEGIES\n⚪ That strategy is not live on any market."
+    blocks = ["\n".join(strategy_lines(c)) for c in cards[:5]]
+    return "\n\n".join([head_line("🧪", "Strategies", "🟢 matches · 🟡 differs · ⚪ early"), *blocks])
 
 
 def _instruments(ask, src, today, acct) -> str:
     a, b, label = period_dates(ask.period, today, "month")
     s, why = src.setups(a, b, "symbol")
     if not s:
-        return f"The journal did not answer ({why})."
+        return f"🗺 BY MARKET\n⚪ Journal not answering ({why})."
     rows = [r for r in s.get("rows") or [] if r.get("trades")]
+    out = [head_line("🗺", "By market", label)]
     if not rows:
-        return f"No closed trades {label}."
-    parts = []
+        return "\n".join([*out, "⚪ No closed trades"])
     for r in sorted(rows, key=lambda r: -int(r["trades"])):
-        rr = f", {r_word(Decimal(str(r['avg_r'])) * int(r['r_sample']))}" if r.get("avg_r") is not None else ""
-        parts.append(f"{_symbol_name(r.get('key') or r.get('label'))} {plural(int(r['trades']), 'trade')}{rr}, {money(r.get('total_pnl'), 'USDT', True)}")
-    small = "" if all(r.get("enough_data") for r in rows) else " Some markets have very few trades."
-    return f"{label[0].upper()}{label[1:]} by market: " + "; ".join(parts) + "." + small
+        rv = Decimal(str(r["avg_r"])) * int(r["r_sample"]) if r.get("avg_r") is not None else None
+        rr = f" · {r_word(rv)}" if rv is not None else ""
+        out.append(f"{dot(rv if rv is not None else r.get('total_pnl'))} {_symbol_name(r.get('key') or r.get('label'))} · {r['trades']}{rr} · "
+                   f"{money(r.get('total_pnl'), 'USDT', True)}")
+    if not all(r.get("enough_data") for r in rows):
+        out.append("⚪ some markets have very few trades")
+    return "\n".join(out)
 
 
 def _market(ask, src, today, acct) -> str:
     markets = ask.markets or LIVE_MARKETS
     bias, _ = src.bias(markets)
-    return " ".join(market_sentence(m, bias[m]) for m in markets)
+    return "\n".join([head_line("🌍", "Market", "today vs open · daily trend · intraday"), *(market_line(m, bias[m]) for m in markets)])
 
 
 def _not_ready(ask, src, today, acct) -> str:

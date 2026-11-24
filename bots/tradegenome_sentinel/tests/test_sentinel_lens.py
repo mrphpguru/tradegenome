@@ -123,23 +123,19 @@ def test_best_so_far_only_when_every_traded_account_is_at_its_best():
     src.account = lambda: (acct, None)
     assert "at its best" not in words.answer(understand.understand("how are things going?"), src, NOW)
     out = words.answer(understand.understand("what is my account saying?"), src, NOW)
-    assert "CoinDCX USDT: $9.86. Trading this month −$0.04. It never fell below its best point this month." in out
+    assert "CoinDCX USDT: $9.86\n🔴 This month −$0.04\n   never below its best this month" in out
 
 
 def test_account_answer_reads_the_fact_sheet():
     out = say("what is my account saying?")
-    assert "₹1,84,300 in your accounts altogether" in out
-    assert "Trading this month +₹9,800 (fees −₹850 funding −₹290 included)" in out
-    assert "at most ₹4,100 below its best point" in out
-    assert "Nothing is open." in out
+    assert out == ("💰 ACCOUNT · ₹1,84,300 total\n\nCoinDCX INR: ₹1,84,300\n🟢 This month +₹9,800\n"
+                   "   incl. fees −₹850 · funding −₹290\n   deepest dip this month −₹4,100\n\n📭 Nothing open")
 
 
 def test_overview_is_short_and_calm():
-    out = say("how are things going?")
-    assert out.startswith("₹1,84,300 in your accounts, trading this week +₹6,200.")
-    assert "at its best so far" in out and "Nothing is open." in out
-    assert "This week: 18 closed trades, 11 won, +4.1R, +$7.25." in out
-    assert "Gold: down 0.53% since today's open, the daily trend is down, intraday down." in out
+    assert say("how are things going?") == (
+        "🔎 HOW THINGS ARE · Tue 24 Nov\n💰 ₹1,84,300 · this week +₹6,200\n🟢 Trading result at its best so far\n"
+        "📭 Nothing open\n📊 This week: 18 trades · 11 won · +4.1R · +$7.25\n🔴 Gold −0.53% · trend ▼ · intraday ▼")
 
 
 def test_an_open_position_near_its_stop_is_said_first():
@@ -149,43 +145,41 @@ def test_an_open_position_near_its_stop_is_said_first():
                                  {"market": "XAU", "side": "short", "entry": "3600", "last": "3590", "stop_loss": None}]
     src.account = lambda: (acct, None)
     out = words.answer(understand.understand("how are things?"), src, NOW)
-    assert out.startswith("Before anything else: your Crude long is +0.2R from its stop.\n\nBefore anything else: your Gold short has no stop.")
+    assert out.startswith("⚠️ Crude long: 0.2R from its stop\n⚠️ Gold short: no stop\n\n🔎 HOW THINGS ARE")
 
 
 def test_missed_counts_the_period_only():
-    out = say("what did I miss this month?")
-    assert out.startswith("This month 4 setups asked you: you took 1, left 2, and 1 got no answer.")
-    assert "the rule made +2.0R on 1 winner and lost 1.0R on 1 loser, so leaving them cost about 1.0R." in out
+    assert say("what did I miss this month?") == (
+        "🎯 MISSED CHANCES · this month\n4 asked · took 1 · left 2 · no answer 1\n"
+        "Left ones, rule: +2.0R on 1 won · −1.0R on 1 lost\n🔴 Leaving cost 1.0R\n⚪ 4 closed: too few to read much")
 
 
 def test_strategy_answer_uses_the_tracker_sentences():
     out = say("how is EMA5 doing?")
-    assert out.startswith("EMA5 snap-back on Gold: 85 paper trades since 2026-11-01, won 63.53% (backtest 54.45%), +$81.22 on paper.")
-    assert "One thing differs from the backtest: Trades per week 9.1; the backtest averaged 14.8." in out
-    assert "You took 8 of its trades for real." in out
+    assert out.endswith("🟡 EMA5 snap-back · Gold\n85 paper · won 63% (backtest 54%) · +$81.22\n"
+                        "Differs: Trades per week 9.1; the backtest averaged 14.8.\nYou took 8 for real")
     assert "Ether" not in out
 
 
 def test_today_puts_the_market_beside_your_trades():
-    out = say("how was today?")
-    assert out.startswith("Gold: down 0.53% since today's open")
-    assert "Today you made 1 trade; 1 closed, 1 won, +1.2R, +$3.10." in out
+    assert say("how was today?") == ("📅 TODAY · Tue 24 Nov\n\n🌍 MARKET\n🔴 Gold −0.53% · trend ▼ · intraday ▼\n\n"
+                                     "💼 YOU\n🟢 1 trade · 1 won · +1.2R · +$3.10")
 
 
 def test_last_trades_and_by_market():
-    out = say("show my last trades")
-    assert "Gold short, 24 Nov 11:30: +1.2R, +$3.10, ema5." in out and "Silver long, 23 Nov 22:10: −0.4R, −$1.05." in out
-    assert say("by market this month") == "This month by market: Gold 14 trades, +3.5R, +$8.00."
+    assert say("show my last trades") == ("🧾 LAST TRADES\n🟢 Gold short · 24 Nov 11:30 · +1.2R · +$3.10 · ema5\n"
+                                          "🔴 Silver long · 23 Nov 22:10 · −0.4R · −$1.05")
+    assert say("by market this month") == "🗺 BY MARKET · this month\n🟢 Gold · 14 · +3.5R · +$8.00"
 
 
 def test_not_built_yet_is_said_plainly():
-    assert "not counted for your own trades yet" in say("which session do I do well in?")
-    assert "next step being built" in say("what should I work on?")
+    assert "Not counted for your own trades yet" in say("which session do I do well in?")
+    assert "Not ready yet" in say("what should I work on?")
 
 
 def test_an_owner_that_does_not_answer_is_named_not_hidden():
-    assert say("what is my account saying?", Fake(account=True)) == "The account did not answer (timeout). Try again in a minute."
-    assert say("how is EMA5 doing?", Fake(strategies=True)) == "The strategy tracker did not answer (timeout)."
+    assert say("what is my account saying?", Fake(account=True)) == "💰 ACCOUNT\n⚪ Not answering (timeout). Try again in a minute."
+    assert say("how is EMA5 doing?", Fake(strategies=True)) == "🧪 STRATEGIES\n⚪ Tracker not answering (timeout)."
 
 
 FORBIDDEN = ("should", "because", "bad", "good", "aggressive", "disciplined", "tend", "habit", "causes", "mistake", "revenge",
@@ -238,3 +232,13 @@ def test_lens_is_read_only_by_construction():
 def test_refusals_back_off_to_ten_minutes():
     assert [backoff(n) for n in (1, 2, 3, 5, 9)] == [30, 60, 120, 480, 600]
     assert backoff(1, 33) == 33 and backoff(4, 33) == 240
+
+
+def test_every_answer_is_glanceable():
+    """Owner 24 Nov 2026: readable without going word by word: an icon header line, short lines, no paragraphs."""
+    for q in ["how are things going?", "what is my account saying?", "and my trading?", "how was today?", "show my last trades",
+              "what did I miss this month?", "behaviour", "how is EMA5 doing?", "by market this month", "how is gold",
+              "which session", "what should I work on?", "hello"]:
+        lines = say(q).split("\n")
+        assert lines[0][:1] in "🔎💰📊📅🧾🎯🧭🧪🗺🌍🕒📚", (q, lines[0])
+        assert max(len(x) for x in lines) <= 90, (q, max(lines, key=len))
