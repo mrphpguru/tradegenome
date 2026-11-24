@@ -228,8 +228,12 @@ PRE = datetime(2026, 11, 24, 3, 12, tzinfo=UTC)   # 08:42 IST
 
 def test_readiness_all_green_is_one_ready_message_before_the_open():
     r, io, calls, _ = readiness(SyncDB(True), {})
+    first = []
+    io.post = (lambda orig: (lambda text, bot: (first.append(text), orig(text, bot))[1]))(io.post)
+    r.board.post = io.post
     r.tick(PRE)
     r.tick(PRE + timedelta(minutes=5))
+    assert first[0].startswith("✅")   # the notification itself is green, never a red flash
     assert io.posts == 1 and io.messages[1].startswith("✅ Ready for the open — Tue 24 Nov (MCX 09:00, NSE 09:15)")
     assert "✔ broker sessions: Kotak Neo live, SmartAPI live" in io.messages[1] and "Status: READY (08:42 IST)" in io.messages[1]
     assert "nothing needed — every check passed" in io.messages[1]

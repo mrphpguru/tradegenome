@@ -102,6 +102,8 @@ class Readiness:
             if not new:
                 self.board.show(inc, now)   # an earlier ✖ cleared; still waiting for the scheduled syncs
             return
+        if new and not bad:
+            inc.state, inc.ended = "fixed", now   # ready at the first look: the first message (the notification) is ✅
         if new:
             self.board.start(inc, now)
         if not bad:
