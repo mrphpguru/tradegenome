@@ -96,6 +96,17 @@ def history(
         raise HTTPException(status_code=502, detail=f"fyers history failed: {e}")
 
 
+@app.get("/market-status")
+def market_status(x_sidecar_key: str | None = Header(default=None)):
+    """Fyers' own word on which exchange segments are open now (OPEN / CLOSE / POSTCLOSE ...). The Feed Guard keeps the
+    trading calendar from it: an exchange that says closed on a weekday it should trade is a holiday (owner 24 Nov 2026)."""
+    _auth(x_sidecar_key)
+    try:
+        return _client().market_status()
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"fyers market_status failed: {e}")
+
+
 @app.get("/health")
 def health():
     """Unauthenticated liveness — is the process up (says nothing about the Fyers session)."""
