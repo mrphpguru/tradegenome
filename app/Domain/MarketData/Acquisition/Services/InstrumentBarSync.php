@@ -14,6 +14,7 @@ use App\Domain\MarketData\Identity\Models\Instrument;
 use App\Domain\MarketData\Provider\Limits\LimitDimension;
 use App\Domain\MarketData\Provider\Limits\ProviderLimitRegistry;
 use App\Domain\MarketData\Provider\Routing\ProviderRouter;
+use App\Domain\MarketData\Services\MarketSession;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -74,7 +75,31 @@ final class InstrumentBarSync
         private readonly ProviderRouter $router,
         // How OFTEN a policy wants collecting, which the scheduler's fixed tick cannot express.
         private readonly CollectionCadence $cadence,
+        // When each venue trades (holidays included): nothing is asked of a closed market.
+        private readonly MarketSession $session,
     ) {}
+
+    /**
+     * A venue's market is trading at $at, or closed less than 10 minutes ago (its last bars still land). 24 Nov 2026:
+     * ~2,800 SmartAPI requests an hour went out for MCX while it was closed (a holiday morning), with refusals all day.
+     * An instrument whose venue has no known hours (no session key) is always asked.
+     */
+    private function venueTrading(Instrument $instrument, CarbonImmutable $at): bool
+    {
+        $code = $this->segmentCodes[$instrument->exchange_segment_id] ??= (string) DB::table('exchange_segments')
+            ->where('id', $instrument->exchange_segment_id)->value('code');
+        $key = $code === '' ? null : $this->session->sessionKeyForSegment($code);
+        if ($key === null || $this->session->isOpen($key, $at)) {
+            return true;
+        }
+        $close = $this->session->closeAt($key, $at);
+        $wasOpen = $close !== null && $this->session->isOpen($key, $close);
+
+        return $wasOpen && $at->greaterThanOrEqualTo($close) && $at->lessThanOrEqualTo($close->addMinutes(10));
+    }
+
+    /** @var array<int, string> exchange_segment_id => code, per run */
+    private array $segmentCodes = [];
 
     /** @return list<string> provider keys, most preferred first */
     /** Wait out the option-chain capture's busy seconds (:00 to the configured second) before asking a source. */
@@ -139,6 +164,11 @@ final class InstrumentBarSync
             foreach ($this->instrumentsFor($policy, $asOf) as $instrument) {
                 if (! $this->declares($instrument->id, 'bars')) {
                     $result['skipped']++;
+
+                    continue;
+                }
+                if (! $this->venueTrading($instrument, $asOf)) {
+                    $result['closed'] = ($result['closed'] ?? 0) + 1;   // its market is closed: nothing new to ask for
 
                     continue;
                 }

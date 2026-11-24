@@ -2,6 +2,7 @@
 
 namespace App\Domain\MarketData\Providers;
 
+use App\Domain\BrokerFeed\Providers\SmartApi\SmartApiSharedSession;
 use App\Domain\BrokerFeed\Providers\SmartApi\SmartApiClient;
 use App\Domain\BrokerFeed\Providers\SmartApi\SmartApiConfig;
 use App\Domain\BrokerFeed\Services\TotpGenerator;
@@ -195,7 +196,8 @@ final class SmartApiMarketDataProvider implements MarketDataProvider
                     throw $e;
                 }
                 if ($this->isAuthError($e)) {
-                    $this->jwt = null; // force a fresh login on the next attempt
+                    $this->jwt = null; // force a fresh login on the next attempt (for every process)
+                    app(SmartApiSharedSession::class)->forget((string) $this->config->historicalKey());
                     continue;
                 }
                 if ($this->isRateLimited($e)) {
@@ -231,19 +233,12 @@ final class SmartApiMarketDataProvider implements MarketDataProvider
         return false;
     }
 
-    /** Historical-app session jwt, memoized per process. Login uses the historical key. */
+    /** Historical-app session jwt: one login shared by every process (SmartApiSharedSession), with the historical key. */
     private function jwt(): string
     {
-        if ($this->jwt !== null) {
-            return $this->jwt;
-        }
-
-        $data = $this->client->loginByPassword(
-            $this->totp->generate($this->config->totpSecret),
-            $this->config->historicalKey(),
-        );
-
-        return $this->jwt = (string) ($data['jwtToken'] ?? '');
+        return $this->jwt ??= app(SmartApiSharedSession::class)->token((string) $this->config->historicalKey(),
+            fn () => (string) ($this->client->loginByPassword($this->totp->generate($this->config->totpSecret),
+                $this->config->historicalKey())['jwtToken'] ?? ''));
     }
 
     private function interval(Timeframe $timeframe): string

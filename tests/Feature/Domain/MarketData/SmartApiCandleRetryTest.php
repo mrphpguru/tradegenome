@@ -74,4 +74,21 @@ class SmartApiCandleRetryTest extends TestCase
 
         $this->assertCount(1, $candles); // recovered after backoff
     }
+
+    public function test_separate_bar_sync_runs_share_one_login(): void
+    {
+        // 24 Nov 2026: one login per 2-minute bar-sync run (435 a day) — SmartAPI refused every bar request
+        Http::fake([
+            '*loginByPassword' => Http::response(['status' => true, 'data' => ['jwtToken' => 'jwt']]),
+            '*getCandleData' => Http::response(['status' => true, 'data' => [['2026-06-11T00:00:00+05:30', 100, 105, 99, 103, 1000]]], 200),
+        ]);
+        $row = $this->reliance();
+        $get = fn () => app(SmartApiMarketDataProvider::class)->candlesForRow($row, CarbonImmutable::parse('2026-06-10'),
+            CarbonImmutable::parse('2026-06-12'), Timeframe::D1);
+        $get();
+        $this->app->forgetInstance(SmartApiMarketDataProvider::class);   // a new run is a new process
+        $get();
+
+        $this->assertSame(1, Http::recorded(fn ($r) => str_contains($r->url(), 'loginByPassword'))->count());
+    }
 }

@@ -274,6 +274,26 @@ class InstrumentBarSyncTest extends TestCase
         $this->assertSame(0, $sync->sync(CarbonImmutable::parse('2026-07-30 05:00', 'UTC'), true, true)['instruments']);   // two days after: skipped
     }
 
+    public function test_nothing_is_asked_while_the_market_is_closed_except_10_minutes_after_the_close(): void
+    {
+        // 24 Nov 2026: ~2,800 SmartAPI requests an hour for a closed market (a holiday morning)
+        DB::table('exchanges')->updateOrInsert(['id' => 1], ['code' => 'NSE', 'name' => 'NSE', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('exchange_segments')->updateOrInsert(['id' => 1], ['exchange_id' => 1, 'code' => 'NSE_FO', 'name' => 'NSE F&O',
+            'kind' => 'futures', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('instruments')->where('id', $this->instrumentId)->update(['expiry_date' => '2026-08-27']);
+        $this->fakeCandles([['2026-07-27T09:15:00+05:30', 1, 1, 1, 1, 1]]);
+        $sync = app(InstrumentBarSync::class);
+        $at = fn (string $t) => CarbonImmutable::parse($t, 'Asia/Kolkata')->utc();
+
+        $this->assertSame(1, $sync->sync($at('2026-07-27 11:00'), true, true)['instruments']);   // open
+        $this->assertSame(1, $sync->sync($at('2026-07-27 15:38'), true, true)['instruments']);   // 8 min after the close
+        $this->assertSame(1, $sync->sync($at('2026-07-27 15:50'), true, true)['closed']);        // closed
+        $this->assertSame(1, $sync->sync($at('2026-07-27 08:30'), true, true)['closed']);        // before the open
+        $this->assertSame(1, $sync->sync($at('2026-07-25 11:00'), true, true)['closed']);        // Saturday
+        config(['market_holidays.days' => ['2026-07-28' => ['name' => 'test holiday', 'nse' => 'closed', 'mcx' => 'closed']]]);
+        $this->assertSame(1, $sync->sync($at('2026-07-28 11:00'), true, true)['closed']);        // exchange holiday
+    }
+
     public function test_dry_run_fetches_but_writes_nothing(): void
     {
         $this->fakeCandles([['2026-07-27T09:15:00+05:30', 24000, 24010, 23990, 24005, 100]]);
