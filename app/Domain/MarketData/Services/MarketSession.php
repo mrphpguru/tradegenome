@@ -21,6 +21,8 @@ final class MarketSession
     /** @var array<string, array{0:string,1:string,2:string}|null> per-instance memo for DB lookups */
     private array $resolved = [];
 
+    private ?array $seenCache = null;
+
     private const WINDOWS = [
         'nse' => ['09:15', '15:30'],
         // Monday dual-provider split: NIFTY and SENSEX each get their own concurrent run (full-depth
@@ -111,7 +113,11 @@ final class MarketSession
         };
     }
 
-    /** 'closed' · 'evening' · 'morning' on an exchange holiday for this run's venue (IST date), else null. */
+    /**
+     * 'closed' · 'evening' · 'morning' on an exchange holiday for this run's venue (IST date), else null. What the
+     * exchange was SEEN doing that day wins (the calendar row the keeper wrote from Fyers' market status,
+     * market:calendar-keep); else the published list (config/market_holidays.php).
+     */
     public function holiday(string $session, ?CarbonImmutable $on = null): ?string
     {
         $venue = $this->venueOf($session);
@@ -119,8 +125,38 @@ final class MarketSession
             return null;
         }
         $day = ($on ?? CarbonImmutable::now())->setTimezone(self::DEFAULT_TIMEZONE)->toDateString();
+        $seen = $this->seen()[$venue][$day] ?? null;
+        if ($seen !== null) {
+            return $seen === 'trading' ? null : $seen;
+        }
 
         return config("market_holidays.days.{$day}.{$venue}");
+    }
+
+    /** venue => date => closed|evening|trading, from the calendar rows written live from Fyers (kept 60 s). */
+    private function seen(): array
+    {
+        if ($this->seenCache !== null) {
+            return $this->seenCache;
+        }
+        try {
+            return $this->seenCache = \Illuminate\Support\Facades\Cache::remember('market-session:calendar', 60, function () {
+                $out = [];
+                $rows = DB::table('trading_calendar as c')->join('exchange_segments as s', 's.id', '=', 'c.exchange_segment_id')
+                    ->whereIn('s.code', ['NSE_IDX', 'MCX_FUT'])->where('c.source', 'fyers-market-status')
+                    ->where('c.date', '>=', now('Asia/Kolkata')->subDays(7)->toDateString())
+                    ->get(['s.code', 'c.date', 'c.is_trading_day', 'c.session_open']);
+                foreach ($rows as $r) {
+                    $venue = $r->code === 'MCX_FUT' ? 'mcx' : 'nse';
+                    $out[$venue][substr((string) $r->date, 0, 10)] = ! $r->is_trading_day ? 'closed'
+                        : (substr((string) $r->session_open, 0, 5) === config('market_holidays.evening_open', '17:00') ? 'evening' : 'trading');
+                }
+
+                return $out;
+            });
+        } catch (\Throwable) {
+            return $this->seenCache = [];   // no database (a unit test, an outage): the published list alone
+        }
     }
 
     /** The holiday's name for a run's venue today (for messages), else null. */

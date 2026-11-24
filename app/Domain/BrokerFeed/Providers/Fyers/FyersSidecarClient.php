@@ -67,6 +67,12 @@ final class FyersSidecarClient
         return $this->unwrap($response, 'history');
     }
 
+    /** Fyers' own open / closed per exchange segment now (the gateway's /market-status). */
+    public function marketStatus(): array
+    {
+        return $this->unwrap($this->http()->get('/market-status'), 'market-status');
+    }
+
     private function http(): PendingRequest
     {
         return Http::baseUrl(rtrim($this->baseUrl, '/'))

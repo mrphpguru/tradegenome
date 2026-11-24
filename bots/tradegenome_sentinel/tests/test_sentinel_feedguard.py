@@ -219,7 +219,8 @@ def readiness(db, results, active=lambda u: True, res=(True, "load 1.0/4 cores")
         return r.pop(0) if isinstance(r, list) else r
     r = Readiness(Board(io.post, io.edit), connect=db.connect, run=run, active=active,
                   restart=lambda u: (restarts.append(u) or (True, "done")), res=lambda: res,
-                  plan_loader=lambda: PLAN, link=lambda p: f"https://app.test/{p}", state_file=state_file)
+                  plan_loader=lambda: PLAN, link=lambda p: f"https://app.test/{p}", state_file=state_file,
+                  run_json=lambda a, t=0: {"filled": [], "today": [], "gaps": [], "errors": []})
     return r, io, calls, restarts
 
 
@@ -385,6 +386,8 @@ def test_pages_watch_every_problem_is_one_tracked_message_with_steps_status_and_
         calls.append(args)
         if args[0] == "market:health-json":
             return health
+        if args[0] == "market:calendar-keep":
+            return {"filled": [], "today": [], "gaps": [], "errors": []}
         if "--dry" in args:
             return {"stale": ["marketdata:ingest-coindcx-bus"]}
         return {"released": args[1].split("=", 1)[1].split(",")}
@@ -529,3 +532,25 @@ def test_an_open_incident_survives_a_guard_restart_and_is_closed_in_the_same_mes
     b2.dismiss("bars:x", t0 + timedelta(minutes=5), "exchange holiday today")
     assert io.posts == 1 and io.messages[1].startswith("⚪") and b2.open == {}
     assert Board(io.post, io.edit, path=tmp_path / "inc.json").open == {}
+
+
+
+def test_the_guard_writes_the_calendar_from_fyers_and_tells_the_owner_once():
+    from bots.tradegenome_sentinel.feedguard.incident import Board
+    from bots.tradegenome_sentinel.feedguard.pages import PagesWatch
+    health = {"candles": {"ok": True, "rows": []}, "scheduler": {"ok": True, "rows": []}, "feeds": {"ok": True, "rows": []}}
+    answers = [{"filled": [], "today": ["NSE_IDX 2026-11-24 closed (Fyers: CLOSED)", "MCX_FUT 2026-11-24 evening (Fyers: CLOSED)"],
+                "gaps": [], "errors": []}]
+
+    def run_json(args):
+        if args[0] == "market:calendar-keep":
+            return answers.pop(0) if answers else {"filled": [], "today": [], "gaps": [], "errors": []}
+        return health if args[0] == "market:health-json" else {"stale": []}
+    alerts = []
+    w = PagesWatch(alerts.append, run_json=run_json, run_text=lambda a: (True, ""), board=Board(FakeBoardIO().post, FakeBoardIO().edit),
+                   sync_running=lambda: False, start_sync=lambda: None, link=lambda p: None)
+    t0 = datetime(2026, 11, 24, 4, 0, tzinfo=UTC)   # 09:30 IST
+    for k in range(0, 15, 2):
+        w.tick(t0 + timedelta(minutes=k))
+    assert len(alerts) == 2 and alerts[0].startswith("📅 Trading calendar updated by the Feed Guard\nNSE / BSE: closed today")
+    assert "MCX: morning session closed — evening session from 17:00" in alerts[1]

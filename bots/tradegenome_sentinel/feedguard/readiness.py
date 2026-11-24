@@ -22,6 +22,7 @@ from pathlib import Path
 from bots.tradegenome_sentinel.feedguard import chains
 from bots.tradegenome_sentinel.feedguard.incident import Board, Incident, page_link
 from bots.tradegenome_sentinel.feedguard.morning import SYNC_AGAIN, artisan, instruments_synced_today
+from bots.tradegenome_sentinel.feedguard.pages import artisan_json
 from bots.tradegenome_sentinel.store import db
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -93,7 +94,9 @@ def resources() -> tuple[bool, str]:
 
 class Readiness:
     def __init__(self, board: Board, connect=db.connect, run=artisan, active=unit_active, restart=restart,
-                 res=resources, plan_loader=chains.load_plan, link=page_link, state_file: Path | None = STATE) -> None:
+                 res=resources, plan_loader=chains.load_plan, link=page_link, state_file: Path | None = STATE,
+                 run_json=artisan_json) -> None:
+        self.run_json = run_json
         self.board, self.connect, self.run, self.active, self.restart = board, connect, run, active, restart
         self.res, self.plan_loader, self.link = res, plan_loader, link
         self.state_file = state_file
@@ -220,8 +223,22 @@ class Readiness:
         r["instrument lists"] = (True if synced else None if t.time() < SYNC_FROM else False,
                                  "updated today" if synced else "waiting for the scheduled syncs (08:30–08:52)"
                                  if t.time() < SYNC_FROM else "NOT updated today")
+        r["trading calendar"] = self._calendar(inc, now)
         r["T40 resources"] = self.res()
         self.results = r
+
+    def _calendar(self, inc: Incident, now: datetime) -> tuple[bool, str]:
+        """Fill the trading calendar up to yesterday (market:calendar-keep --fill): it must never have gaps (owner 24 Nov)."""
+        try:
+            doc = self.run_json(["market:calendar-keep", "--fill"], 600)
+        except Exception as e:  # noqa: BLE001
+            return False, f"the calendar keeper failed: {type(e).__name__}: {str(e)[:120]}"
+        if doc["errors"]:
+            return False, "; ".join(doc["errors"])[:200]
+        if doc["filled"]:
+            inc.act(now, f"trading calendar filled: {len(doc['filled'])} day(s) — " + ", ".join(doc["filled"][-4:])
+                    + ("" if not doc["gaps"] else f"; OUR OUTAGE days (Fyers has bars, we stored none): {', '.join(doc['gaps'])}"))
+        return True, "up to date" + (f" (filled {len(doc['filled'])} day(s))" if doc["filled"] else "")
 
 
 def _sessions(out: str) -> dict[str, bool]:

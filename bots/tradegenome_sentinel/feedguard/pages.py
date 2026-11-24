@@ -21,6 +21,7 @@ from bots.tradegenome_sentinel.feedguard.incident import Board, Incident, page_l
 from bots.tradegenome_sentinel.store import db
 
 EVERY = timedelta(minutes=2)
+CALENDAR_EVERY = timedelta(minutes=5)
 CATCH_UP_EVERY = timedelta(minutes=5)
 
 
@@ -100,6 +101,8 @@ class PagesWatch:
         self.caught_up: dict[str, datetime] = {}
         self.link = link
         self.feed_blips: set[str] = set()   # a broker the page called down but re-login found live: watch once more
+        self.calendar_at: datetime | None = None
+        self.calendar_error: str | None = None
         self.last: datetime | None = None
         self.stale_locks: set[str] = set()
 
@@ -108,7 +111,37 @@ class PagesWatch:
             return
         self.last = now
         self._locks(now)
+        self._calendar(now)
         self._health(now)
+
+    def _calendar(self, now: datetime) -> None:
+        """Weekdays 09:05–17:35 IST, every 5 min: today's calendar row from Fyers' market status (market:calendar-keep
+        --today): a closed exchange on a weekday is written as a holiday (MCX: evening only), so capture, the monitors
+        and this guard stop expecting data — and the owner is told once (owner 24 Nov 2026: the feed work updates the
+        calendar itself)."""
+        ist = now + timedelta(hours=5, minutes=30)
+        hm = ist.strftime("%H:%M")
+        if ist.weekday() >= 5 or not ("09:05" <= hm <= "17:35"):
+            return
+        if self.calendar_at and now - self.calendar_at < CALENDAR_EVERY:
+            return
+        self.calendar_at = now
+        try:
+            doc, err = self.run_json(["market:calendar-keep", "--today"]), None
+            if doc.get("errors"):
+                err = "; ".join(doc["errors"])
+        except Exception as e:  # noqa: BLE001 - reported once, the published list still applies
+            doc, err = None, f"{type(e).__name__}: {e}"[:200]
+        if err and err != self.calendar_error:
+            self.alert(f"⚠️ Trading calendar check failed: {err}\nThe published holiday list still applies.")
+        self.calendar_error = err
+        for line in (doc or {}).get("today", []):
+            code, day, what, *rest = line.split(" ", 3)
+            venue = {"NSE_IDX": "NSE / BSE", "MCX_FUT": "MCX"}.get(code, code)
+            meaning = {"closed": "closed today — no session", "evening": "morning session closed — evening session from 17:00",
+                       "trading": "trading today after all (the published list said holiday)"}.get(what, what)
+            self.alert(f"📅 Trading calendar updated by the Feed Guard\n{venue}: {meaning}\nSource: {rest[0] if rest else 'Fyers'}"
+                       f"\nCapture, the Candle monitor and the Feed Guard follow it from now; no false alarms for this session.")
 
     def _locks(self, now: datetime) -> None:
         stale = set(self.run_json(["schedule:release-stale-locks", "--dry"]).get("stale", []))
