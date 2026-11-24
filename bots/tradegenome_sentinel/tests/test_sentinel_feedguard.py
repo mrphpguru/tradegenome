@@ -334,7 +334,7 @@ def test_the_peak_second_of_the_last_minute_is_reported():
     assert (out["kotak"]["peak_second"], out["kotak"]["peak_at_second"]) == (12, 5)
 
 
-def test_a_market_whose_stored_bars_stop_is_reported_once_and_ok_again_once():
+def test_coindcx_minutes_not_stored_are_repaired_by_running_the_copy_job_and_followed_until_fixed():
     from bots.tradegenome_sentinel.feedguard.store import StoreWatch
     newest = {"B-XAU_USDT": datetime(2026, 11, 23, 8, 45), "B-BTC_USDT": datetime(2026, 11, 23, 9, 0)}
 
@@ -358,14 +358,23 @@ def test_a_market_whose_stored_bars_stop_is_reported_once_and_ok_again_once():
     orig = ib.instrument_id
     ib.instrument_id = lambda c, pair: ids[pair]
     try:
-        alerts = []
-        w = StoreWatch(alerts.append, connect=lambda: conn, pairs=list(ids))
-        w.tick(datetime(2026, 11, 23, 9, 1, tzinfo=UTC))
-        w.tick(datetime(2026, 11, 23, 9, 2, tzinfo=UTC))
-        assert len(alerts) == 1 and "B-XAU_USDT 08:45 UTC" in alerts[0] and "BTC" not in alerts[0]
-        newest["B-XAU_USDT"] = datetime(2026, 11, 23, 9, 2)
-        w.tick(datetime(2026, 11, 23, 9, 3, tzinfo=UTC))
-        assert len(alerts) == 2 and alerts[1] == "CoinDCX bars stored again: B-XAU_USDT"
+        from bots.tradegenome_sentinel.feedguard.incident import Board
+        alerts, io, runs = [], FakeBoardIO(), []
+
+        def ingest():
+            runs.append(1)
+            if len(runs) == 2:   # the second run of the copy job catches up
+                newest["B-XAU_USDT"] = datetime(2026, 11, 23, 9, 4)
+            return True, "wrote 19 minutes"
+        w = StoreWatch(alerts.append, connect=lambda: conn, pairs=list(ids), board=Board(io.post, io.edit), ingest=ingest,
+                       link=lambda p: f"https://app.test/{p}")
+        for k in range(1, 6):
+            w.tick(datetime(2026, 11, 23, 9, k, tzinfo=UTC))
+        assert runs == [1, 1] and io.posts == 1 and alerts == []
+        text = io.messages[1]
+        assert text.startswith("✅ CoinDCX minutes not being stored — B-XAU_USDT") and "BTC" not in text.splitlines()[0]
+        assert "ran the copy job myself (marketdata:ingest-coindcx-bus) → ✔ done: wrote 19 minutes" in text
+        assert "Status: FIXED at" in text and "Open: https://app.test/admin/market-data/candles" in text
     finally:
         ib.instrument_id = orig
 

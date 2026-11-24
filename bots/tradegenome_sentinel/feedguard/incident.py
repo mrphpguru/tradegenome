@@ -69,6 +69,11 @@ GUIDES: dict[str, tuple[str, list[str]]] = {
                   ["Each ✖ line above says what failed; the steps under 'What the guard did' say what was tried.",
                    "Brokers: open the Feed page (link below) or run php artisan feed:ensure on the T40.",
                    "Resources: the top processes are named — a stray job can be stopped; tell Claude."]),
+    "store_stale": ("The CoinDCX minutes reach the charts but are not copied into the database (the copy job is stuck "
+                    "or failing).",
+                    ["The guard runs the copy job itself every 3 min and releases a leftover scheduler lock.",
+                     "If it keeps failing: laravel.log on the T40 names the error of marketdata:ingest-coindcx-bus.",
+                     "Nothing is lost while the feed bus keeps the minutes; the copy catches up when it runs."]),
     "unknown": ("The repair attempts did not bring the data back.",
                 ["laravel.log and storage/bot-sentinel/logs/supervisor.log on the T40 show the errors.",
                  "Tell Claude: the incident text above has the times and every step tried."]),
