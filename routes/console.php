@@ -264,9 +264,11 @@ Schedule::command('structure:refresh')
 // their now-complete forward outcomes so the research archive compounds hands-off. The
 // command is idempotent per (instrument, capture, pattern) and re-patches partial earlier
 // days. Same enable flag — dormant until MARKETDATA_CAPTURE_ENABLED=true.
-Schedule::command('market:detect-patterns')
-    ->weekdays()
-    ->dailyAt('23:50')
+// Only the newest 2 trading days, after the latest MCX close (23:55 IST in winter): the full re-scan of every day took
+// 7 h 50 m and 3.2 GB on 24 Nov and grew each night. Tuesday–Saturday 00:10 = after each trading day.
+Schedule::command('market:detect-patterns --days=2')
+    ->days([2, 3, 4, 5, 6])
+    ->dailyAt('00:10')
     ->timezone('Asia/Kolkata')
     ->withoutOverlapping(120)
     ->when(fn () => (bool) config('marketdata.capture.enabled'));

@@ -12,7 +12,7 @@ use Illuminate\Console\Command;
  */
 class DetectPatternsCommand extends Command
 {
-    protected $signature = 'market:detect-patterns {--date= : Single trade date (default all)} {--instrument=}';
+    protected $signature = 'market:detect-patterns {--date= : Single trade date} {--days= : Only the newest N captured trade dates per instrument (the nightly run)} {--instrument=}';
 
     protected $description = 'Detect OI patterns across captured frames and record occurrences (MD-3).';
 
@@ -25,6 +25,11 @@ class DetectPatternsCommand extends Command
         $total = 0;
         foreach ($instruments as $instrument) {
             $dates = $this->option('date') ? collect([$this->option('date')]) : $migration->availableDates($instrument);
+            // Nightly: only the newest days (24 Nov 2026: the full re-scan of every day ran 7 h 50 m with 3.2 GB, longer
+            // each night). Older days are already recorded; the command is idempotent, so a full re-scan by hand is safe.
+            if ($this->option('days') !== null && ! $this->option('date')) {
+                $dates = $dates->take(max(1, (int) $this->option('days')));
+            }
 
             foreach ($dates as $date) {
                 $n = 0;
