@@ -18,24 +18,24 @@ trailing, setup tags.
 
 ```
 You:  how are things going?
-Ask:  Calm week. You're up ₹6,200 since Monday, the account is at its highest, and nothing is open.
-      Gold trended down most of the week and your shorts did well in it.
+Lens: Calm week. You're up ₹6,200 since Monday, the account is at its highest, and nothing is open.
+       Gold trended down most of the week and your shorts did well in it.
 
 You:  what is my account saying?
-Ask:  ₹1,84,300 in the account, ₹9,800 more than at the start of the month. Fees and funding took ₹1,140 of that.
-      You've never been more than ₹4,100 below your peak this month.
+Lens: ₹1,84,300 in the account, ₹9,800 more than at the start of the month. Fees and funding took ₹1,140 of that.
+       You've never been more than ₹4,100 below your peak this month.
 
 You:  and my trading?
-Ask:  18 trades this week, 11 won, +4.1R. Your rules would have made +5.0R, so you're close to them.
-      The one thing costing you is closing early: 6 times this month, about −3.2R.
+Lens: 18 trades this week, 11 won, +4.1R. Your rules would have made +5.0R, so you're close to them.
+       The one thing costing you is closing early: 6 times this month, about −3.2R.
 
 You:  what did gold do today?
-Ask:  Down all day, and the big drop came with CPI at 19:00. You were out for that part;
-      your other 3 trades were shorts with the trend and made +3.8R.
+Lens: Down all day, and the big drop came with CPI at 19:00. You were out for that part;
+       your other 3 trades were shorts with the trend and made +3.8R.
 
 You:  what should I work on?
-Ask:  Holding to your rule's exit. It's your largest repeating cost this month (6 trades, −3.2R).
-      Next after that: trades against the daily trend (9 trades, −2.6R).
+Lens: Holding to your rule's exit. It's your largest repeating cost this month (6 trades, −3.2R).
+       Next after that: trades against the daily trend (9 trades, −2.6R).
 
 You:  👍
 ```
