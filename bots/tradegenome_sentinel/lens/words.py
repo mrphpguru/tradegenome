@@ -55,6 +55,8 @@ def money(v, cur: str = "INR", sign: bool = False) -> str:
         q = a.quantize(Decimal("0.01"), ROUND_DOWN)
         whole, _, cents = f"{q:f}".partition(".")
         body = "$" + f"{int(whole):,}" + "." + (cents or "00")
+    if body in ("₹0", "$0.00"):
+        return body
     if neg:
         return "−" + body
     return ("+" + body) if sign and d > 0 else body
@@ -233,7 +235,8 @@ def _account_short(acct: dict) -> str:
     parts.append(f"trading this week {' and '.join(moved)}" if moved else "no trading result this week yet")
     s = ", ".join(parts) + "."
     s = s[0].upper() + s[1:]
-    if any(_d((x.get("from_peak") or {}).get("amount")) == 0 for x in accts if not x.get("manual")):
+    traded = [x for x in accts if not x.get("manual") and (x.get("month") or {}).get("fills")]
+    if traded and all(_d((x.get("from_peak") or {}).get("amount")) == 0 for x in traded):
         s += " Your trading result is at its best so far."
     s += " Nothing is open." if not positions else f" {plural(len(positions), 'position')} open."
     return s
@@ -251,8 +254,8 @@ def _account(ask, src, today, acct) -> str:
         s = f"{x['name']}: {money(x['balance'], cur)}."
         if not x.get("manual") and m:
             fees = " ".join(f for f in (
-                f"fees {money(m['fees'], cur)}" if _d(m.get("fees")) else "",
-                f"funding {money(m['funding'], cur, True)}" if _d(m.get("funding")) else "") if f)
+                f"fees {money(m['fees'], cur)}" if money(m.get("fees"), cur).lstrip("−") not in ("₹0", "$0.00") else "",
+                f"funding {money(m['funding'], cur, True)}" if money(m.get("funding"), cur).lstrip("−") not in ("₹0", "$0.00") else "") if f)
             s += f" Trading this month {money(m.get('result'), cur, True)}" + (f" ({fees} included)." if fees else ".")
             drop = _d(x.get("month_deepest_drop"))
             if drop is not None:

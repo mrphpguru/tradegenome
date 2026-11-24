@@ -109,6 +109,21 @@ def test_money_is_indian_grouped_and_truncated():
     assert words.money("12345678") == "₹1,23,45,678"
     assert words.money("12.409", "USDT", sign=True) == "+$12.40"
     assert words.r_word("1.29") == "+1.2R" and words.r_word("-0.41") == "−0.4R"
+    assert words.money("0.004", "USDT", sign=True) == "$0.00" and words.money("-0.004", "USDT") == "$0.00"
+
+
+def test_best_so_far_only_when_every_traded_account_is_at_its_best():
+    """Live 24 Nov: a near-empty USDT account sitting at 0 must not make the INR account (−₹7,984 this month) 'at its best'."""
+    acct = json.loads(json.dumps(ACCOUNT))
+    acct["accounts"][0]["from_peak"] = {"amount": "-9427.00", "peak_date": "2026-11-02"}
+    acct["accounts"].append({"name": "CoinDCX USDT", "currency": "USDT", "manual": False, "balance": "9.86", "result_week": "0.00",
+                             "month": {"result": "-0.04", "fees": "-0.004", "funding": "0", "fills": 0},
+                             "from_peak": {"amount": "0.00", "peak_date": "2026-11-01"}, "month_deepest_drop": "0.00"})
+    src = Fake()
+    src.account = lambda: (acct, None)
+    assert "at its best" not in words.answer(understand.understand("how are things going?"), src, NOW)
+    out = words.answer(understand.understand("what is my account saying?"), src, NOW)
+    assert "CoinDCX USDT: $9.86. Trading this month −$0.04. It never fell below its best point this month." in out
 
 
 def test_account_answer_reads_the_fact_sheet():
