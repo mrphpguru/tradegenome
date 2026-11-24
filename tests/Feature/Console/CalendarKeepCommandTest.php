@@ -57,6 +57,24 @@ class CalendarKeepCommandTest extends TestCase
         $this->assertSame([['2026-11-20', true, 'observed'], ['2026-11-23', true, 'observed'], ['2026-11-24', false, 'fyers-history']], $rows);
     }
 
+    public function test_moving_captures_outweigh_an_empty_fyers_benchmark(): void
+    {
+        config(['fyers.sidecar_url' => 'http://fyers.test', 'market_holidays.days' => [],
+            'marketdata.capture.underlyings' => [['name' => 'NIFTY', 'session' => 'nse']]]);
+        $seg = $this->seedCalendar();
+        foreach ([25000, 25010] as $i => $ref) {
+            DB::table('option_chain_captures')->insert(['underlying' => 'NIFTY', 'exchange' => 'nse_fo', 'expiry_date' => '2026-11-26',
+                'captured_at' => '2026-11-24 04:0'.$i.':00', 'future_ref' => $ref, 'source' => 'kotak', 'leg_count' => 2,
+                'status' => 'ok', 'created_at' => now(), 'updated_at' => now()]);
+        }
+        Http::fake(['fyers.test/*' => Http::response(['s' => 'no_data', 'candles' => []])]);
+        Carbon::setTestNow(CarbonImmutable::parse('2026-11-25 08:00', 'Asia/Kolkata'));
+        $this->artisan('market:calendar-keep --fill')->assertSuccessful();
+        $row = DB::table('trading_calendar')->where('exchange_segment_id', $seg['NSE_IDX'])->where('date', 'like', '2026-11-24%')->first();
+        $this->assertTrue((bool) $row->is_trading_day);
+        $this->assertSame('observed-captures', $row->source);
+    }
+
     public function test_today_fyers_closed_marks_nse_closed_and_mcx_evening_only_and_hours_follow(): void
     {
         config(['fyers.sidecar_url' => 'http://fyers.test', 'market_holidays.days' => []]);

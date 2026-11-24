@@ -16,8 +16,11 @@ use Throwable;
  * it"). The calendar treats a missing day inside its observed range as "no trading", so it must never have gaps:
  *
  *   FILL   every day after the last calendar row up to yesterday (IST), per segment: bars stored → a trading day;
- *          a weekday without bars → Fyers history for the segment's benchmark that day: no data → a holiday; data →
- *          our own outage (a trading day, reported as a gap). Weekends get no row (absence = closed).
+ *          a weekday without bars → our own live option-chain captures that day with moving prices → a trading day;
+ *          else Fyers history for the segment's benchmark that day: data → our own outage (a trading day, reported
+ *          as a gap); no data → a holiday. Weekends get no row (absence = closed). An expired benchmark contract has
+ *          no Fyers history, so Fyers alone never outweighs our captures (24 Nov 2026: MCX 28–30 Jul were wrongly
+ *          marked holidays before the capture evidence; --recheck judges such rows again).
  *   TODAY  from 5 minutes after the open, Fyers' market status (an authorised broker API): NSE closed → holiday;
  *          MCX closed in the morning → evening session only (17:00); still closed after 17:05 → closed all day.
  *
@@ -25,7 +28,7 @@ use Throwable;
  */
 class CalendarKeepCommand extends Command
 {
-    protected $signature = 'market:calendar-keep {--today : Only today, from Fyers market status} {--fill : Only the past days}';
+    protected $signature = 'market:calendar-keep {--today : Only today, from Fyers market status} {--fill : Only the past days} {--recheck : Judge again every holiday the keeper wrote from Fyers history}';
 
     protected $description = 'Keep the trading calendar current: past days from stored bars (+ Fyers), today from Fyers market status';
 
@@ -48,6 +51,11 @@ class CalendarKeepCommand extends Command
                 continue;
             }
             try {
+                if ($this->option('recheck')) {
+                    $this->recheck((int) $segmentId, $code, $spec, $session, $fyers, $out);
+
+                    continue;
+                }
                 if (! $this->option('today')) {
                     $this->fill((int) $segmentId, $code, $spec, $today, $session, $fyers, $out);
                 }
@@ -81,16 +89,44 @@ class CalendarKeepCommand extends Command
             $to = $d->addDay()->utc()->toDateTimeString();
             $hasBars = $instrumentIds !== [] && DB::table('instrument_bars')->whereIn('instrument_id', $instrumentIds)
                 ->where('ts_utc', '>=', $from)->where('ts_utc', '<', $to)->exists();
-            $trading = $hasBars;
-            if (! $hasBars) {
-                $trading = $this->fyersHasBars($code, $d, $fyers);
-                if ($trading) {
-                    $out['gaps'][] = "{$code} {$d->toDateString()}: Fyers has bars, we stored none (our outage)";
-                }
-            }
+            [$trading, $source] = $hasBars ? [true, 'observed'] : $this->judgeWithoutBars($code, $spec, $d, $fyers, $out);
             $hours = $session->hours($spec['run'], $d->setTime(12, 0));
-            $this->write($segmentId, $d, $trading, $hours, $hasBars ? 'observed' : 'fyers-history');
+            $this->write($segmentId, $d, $trading, $hours, $source);
             $out['filled'][] = "{$code} {$d->toDateString()} ".($trading ? 'trading' : 'holiday');
+        }
+    }
+
+    /** @return array{0: bool, 1: string} trading?, source */
+    private function judgeWithoutBars(string $code, array $spec, CarbonImmutable $d, FyersSidecarClient $fyers, array &$out): array
+    {
+        $names = collect(config('marketdata.capture.underlyings', []))
+            ->filter(fn ($u) => (($u['session'] ?? '') === 'mcx') === ($spec['run'] === 'mcx'))->pluck('name')->all();
+        $moving = $names !== [] && (int) DB::table('option_chain_captures')->whereIn('underlying', $names)
+            ->where('source', '!=', 'bhavcopy')
+            ->where('captured_at', '>=', $d->utc()->toDateTimeString())->where('captured_at', '<', $d->addDay()->utc()->toDateTimeString())
+            ->selectRaw('COUNT(DISTINCT future_ref) n')->value('n') > 1;
+        if ($moving) {
+            return [true, 'observed-captures'];
+        }
+        if ($this->fyersHasBars($code, $d, $fyers)) {
+            $out['gaps'][] = "{$code} {$d->toDateString()}: Fyers has bars, we stored none (our outage)";
+
+            return [true, 'fyers-history'];
+        }
+
+        return [false, 'fyers-history'];
+    }
+
+    private function recheck(int $segmentId, string $code, array $spec, MarketSession $session, FyersSidecarClient $fyers, array &$out): void
+    {
+        foreach (TradingCalendarDay::where('exchange_segment_id', $segmentId)->where('source', 'fyers-history')
+            ->where('is_trading_day', false)->get() as $row) {
+            $d = CarbonImmutable::parse($row->date->toDateString(), 'Asia/Kolkata');
+            [$trading, $source] = $this->judgeWithoutBars($code, $spec, $d, $fyers, $out);
+            if ($trading) {
+                $this->write($segmentId, $d, true, $session->hours($spec['run'], $d->setTime(12, 0)), $source);
+                $out['filled'][] = "{$code} {$d->toDateString()} trading (corrected from holiday)";
+            }
         }
     }
 
