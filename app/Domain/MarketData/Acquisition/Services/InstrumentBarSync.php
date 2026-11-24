@@ -136,7 +136,7 @@ final class InstrumentBarSync
                 continue;
             }
 
-            foreach ($this->instrumentsFor($policy) as $instrument) {
+            foreach ($this->instrumentsFor($policy, $asOf) as $instrument) {
                 if (! $this->declares($instrument->id, 'bars')) {
                     $result['skipped']++;
 
@@ -483,8 +483,17 @@ final class InstrumentBarSync
     }
 
     /** @return \Illuminate\Support\Collection<int, Instrument> */
-    private function instrumentsFor(object $policy): \Illuminate\Support\Collection
+    /**
+     * The instruments a policy collects. The LIVE sync skips contracts that expired before yesterday (IST): nothing new
+     * can arrive for them, yet a product scope kept asking for every contract ever onboarded — 24 Nov 2026: expired
+     * Aug/Sep/Oct gold, silver and natural gas were requested every 2 minutes beside SmartAPI's refusals. Yesterday's
+     * expiry stays one more day so its last bars still land. The history backfill keeps every contract.
+     */
+    private function instrumentsFor(object $policy, ?CarbonImmutable $liveAt = null): \Illuminate\Support\Collection
     {
+        $live = $liveAt !== null;
+        $since = $live ? $liveAt->setTimezone('Asia/Kolkata')->subDay()->toDateString() : null;
+
         return Instrument::query()
             ->where('is_active', true)
             ->when(
@@ -492,6 +501,7 @@ final class InstrumentBarSync
                 fn ($q) => $q->where('product_id', $policy->scope_id),
                 fn ($q) => $q->whereKey($policy->scope_id),
             )
+            ->when($live, fn ($q) => $q->where(fn ($w) => $w->whereNull('expiry_date')->orWhereDate('expiry_date', '>=', $since)))
             ->get();
     }
 

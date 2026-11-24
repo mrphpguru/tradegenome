@@ -264,6 +264,16 @@ class InstrumentBarSyncTest extends TestCase
         $this->assertSame(0, DB::table('instrument_bars')->count());
     }
 
+    public function test_the_live_sync_skips_contracts_that_expired_before_yesterday(): void
+    {
+        // 24 Nov 2026: expired Aug/Sep/Oct MCX contracts were asked for every 2 minutes
+        $this->fakeCandles([['2026-07-30T09:15:00+05:30', 1, 1, 1, 1, 1]]);
+        $sync = app(InstrumentBarSync::class);
+
+        $this->assertSame(1, $sync->sync(CarbonImmutable::parse('2026-07-29 05:00', 'UTC'), true, true)['instruments']);   // expired yesterday: one more day
+        $this->assertSame(0, $sync->sync(CarbonImmutable::parse('2026-07-30 05:00', 'UTC'), true, true)['instruments']);   // two days after: skipped
+    }
+
     public function test_dry_run_fetches_but_writes_nothing(): void
     {
         $this->fakeCandles([['2026-07-27T09:15:00+05:30', 24000, 24010, 23990, 24005, 100]]);
