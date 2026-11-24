@@ -281,3 +281,4 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - [ ] AB13 owner approves mockup 97 (bundle).
   - [ ] AB14 web page "Your journey" (Laravel, Self beat, DS-1) after AB9–AB12.
   - [ ] AB15 optional moments (after-trade tap, Sunday letter), off by default.
+- 2026-11-24: owner: "no need to focus on the web page, just the bot: TradeGenome Lens". Mockup 97 = the bot only (7 phones; journey, found-in-record, DNA and chapters answered in sentences). Doc 97 renamed (module `lens/`, service `sentinel@lens`). AB14 (web page "Your journey") DROPPED. AB11 now reads `lens/` + sentinel@lens.

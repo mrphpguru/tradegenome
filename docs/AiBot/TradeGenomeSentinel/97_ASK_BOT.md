@@ -1,4 +1,4 @@
-# 97 · Ask: the evening tea bot
+# 97 · TradeGenome Lens: the evening tea bot
 
 **Status:** design, no code. Owner 24 Nov 2026, final brief after five rounds:
 *"At evening on tea I open the bot, ask a few questions and understand how things are going. What my account is
@@ -7,7 +7,7 @@ Mockup: `mockups/97_ask_bot_mockup.html`.
 
 ## 1 · What it is
 
-A second Telegram bot, **TradeGenome Ask**. You open it when you want, ask in your own words, and get a calm, short,
+A second Telegram bot, **TradeGenome Lens** (owner's name, 24 Nov 2026). You open it when you want, ask in your own words, and get a calm, short,
 true answer. It never starts a conversation, never sends a report, never shows a table. When you close it, it is
 quiet until you come back.
 
@@ -97,13 +97,13 @@ your question
 
 | # | Decision |
 |---|---|
-| D1 | A separate bot and process (`sentinel@ask`): Telegram allows one reader per bot, and the existing one moves money |
+| D1 | A separate bot and process (`sentinel@lens`): Telegram allows one reader per bot, and the existing one moves money |
 | D2 | Pull only: it never messages first, no daily report, no scheduled pushes |
 | D3 | Conversation, no tables or dashboards in Telegram; detail via one link to the web |
 | D4 | **"What to work on" is allowed in this bot only** (exception to SC-1 R9's "no should"), because the owner asked for it: only from his own record, with its cost and n, among fixed patterns |
 | D5 | The AI understands and writes; code supplies every number; number-lock + fallback template |
 | D6 | AI: the Claude API, key in the T40's `.env`; the model chosen at build time for speed and cost |
-| D7 | Name "TradeGenome Ask"; the owner creates it in BotFather and puts the token in `.env` |
+| D7 | Name **"TradeGenome Lens"** (owner); the owner creates it in BotFather and puts the token in `.env` |
 
 ## 7 · Where the facts live (one owner each, read, never copied)
 
@@ -125,7 +125,7 @@ your question
 |---|---|
 | 1 | Laravel read routes: recent trades, account summary; max drawdown in setup outcomes. Targeted tests |
 | 2 | Fact sheets in code, one per topic (§3), each with a test on recorded data |
-| 3 | `ask/` module + `sentinel@ask` service: understand → facts → words → check; plain templates as fallback; read-only import test; owner-only chat; live-build watch |
+| 3 | `lens/` module + `sentinel@lens` service: understand → facts → words → check; plain templates as fallback; read-only import test; owner-only chat; live-build watch |
 | 4 | "What to work on": the fixed patterns, R per trade from the tracker link, n ≥ 5 |
 | 5 | The "needs attention first" line (open position near stop, news within the hour) |
 
@@ -135,22 +135,23 @@ your question
 - No trade actions, PIN or orders.
 - No figure from the AI. No general trading advice.
 
-## 10 · The bundle (owner 24 Nov 2026: "combine all your ideas and GPT's ideas, make a bundle")
+## 10 · The bundle (owner 24 Nov 2026: "combine all your ideas and GPT's ideas"; then "no web page, focus on the bot, TradeGenome Lens")
 
-Mockup 97 now shows the bundle. The core above (pull-only, calm sentences, numbers from code) is unchanged; added:
+Mockup 97 shows the bundle, **all inside the bot**. The core above (pull-only, calm sentences, numbers from code) is
+unchanged; added:
 
-| Added | From | Where | Rule |
-|---|---|---|---|
-| 10 categories (Daily review, Trade analysis, Missed chances, Behaviour, P&L, Strategies, Account & risk, Instruments, Time & sessions, Learning) | GPT | Telegram reply keyboard under the message box; the same 10 on the web page | a tap = a question; the answer is still 2–4 sentences |
-| Daily review in five parts | GPT | Telegram, one message | market · what you did · missed · matched your rule · what cost you · improve today |
-| The Gap, chapters, DNA card, found in your record, your change | Claude (v2) | the web page **Your journey** (Self beat), one line in Telegram | the pictures live on the web; Telegram links to them |
-| "Work on this" → one change at a time | Claude + owner | Telegram + web | counted on every trade; before vs after at the n chosen |
-| After-trade tap, Sunday letter | Claude (v2) | Telegram, **off by default** | the owner switches them on; otherwise the bot never messages first |
+| Added | From | Rule |
+|---|---|---|
+| 10 categories (Daily review, Trade analysis, Missed chances, Behaviour, P&L, Strategies, Account & risk, Instruments, Time & sessions, Learning) | GPT | Telegram reply keyboard under the message box; a tap = a question; the answer is 2–4 sentences |
+| Daily review in five parts | GPT | one message: market · what you did · missed · matched your rule · what cost you · improve today |
+| The Gap, found in your record, DNA, chapters | Claude | answers in sentences: "how is my journey?", "anything found in my record?", "what is my trading DNA?" |
+| "Work on this" → one change at a time | Claude + owner | counted on every trade; "how is my change going?"; before vs after at the n chosen |
+| After-trade tap, Sunday letter | Claude | **off by default**; the owner switches them on; otherwise the bot never messages first |
 
-Build after §8: step 6 the web page "Your journey" (Laravel, DS-1, owner-approved from this mockup); step 7 the
-optional moments.
+No web page (owner): links go only to pages that already exist (the chart / trade story, the account page).
+Build after §8: step 6 journey answers (the Gap per month, pattern finder, DNA, chapters); step 7 the optional moments.
 
 ## History
 
 v1 (menu + table answers) and v2 (journey coach with pushes, cards and grids) were drafted on 24 Nov 2026 and
-replaced the same day by this design at the owner's direction.
+replaced the same day by this design at the owner's direction. Working name "Ask" became "TradeGenome Lens".
