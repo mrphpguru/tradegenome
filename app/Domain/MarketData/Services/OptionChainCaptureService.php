@@ -220,16 +220,25 @@ final class OptionChainCaptureService
                 'atm_strike' => $chain->atm, 'leg_count' => $chain->quotedLegs, 'status' => $chain->status,
             ];
 
+            // ONE live board per (underlying, expiry, minute), whichever broker read it (owner, 24 Nov 2026): two
+            // runs on different brokers for the same minute (a deploy rebuilding the config cache mid-minute, 23 Nov
+            // 14:49 IST) stored both. A board already saved by another broker stays unless this one has more legs.
+            // The end-of-day bhavcopy is a different kind of record and is never matched here.
             $capture = OptionChainCapture::query()
                 ->where('underlying', $chain->underlying)
                 ->whereDate('expiry_date', $chain->expiry)
                 ->where('captured_at', $cycleAt)
-                ->where('source', $source)
+                ->where('source', '!=', 'bhavcopy')
+                ->orderByRaw('source = ? desc', [$source])
                 ->first();
+
+            if ($capture !== null && $capture->source !== $source && (int) $capture->leg_count >= (int) $chain->quotedLegs) {
+                return $capture;  // the minute is already held by an equal or fuller board
+            }
 
             $existed = $capture !== null;
             $existed
-                ? $capture->fill($attributes)->save()
+                ? $capture->fill($attributes + ['source' => $source])->save()
                 : $capture = OptionChainCapture::create([
                     'underlying' => $chain->underlying, 'expiry_date' => $chain->expiry,
                     'captured_at' => $cycleAt, 'source' => $source,

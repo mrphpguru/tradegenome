@@ -332,6 +332,63 @@ class OptionChainCaptureServiceTest extends TestCase
         Carbon::setTestNow();
     }
 
+    public function test_two_brokers_for_the_same_minute_keep_one_board_the_fuller_one(): void
+    {
+        // 23 Nov 2026 14:49 IST: a deploy rebuilt the config cache mid-minute and the same minute ran on Kotak AND
+        // SmartAPI, storing two boards. One live board per (underlying, expiry, minute), whichever broker.
+        config(['marketdata.capture.underlyings' => [
+            ['name' => 'GOLD', 'opt' => 'mcx_fo', 'fut' => ['mcx_fo', 'FUTCOM'], 'session' => 'mcx'],
+        ]]);
+        $make = fn (string $src, int $legs) => new class($src, $legs) implements ChainCaptureProvider
+        {
+            public function __construct(private string $src, private int $legs) {}
+
+            public function source(): string
+            {
+                return $this->src;
+            }
+
+            public function captureChain(array $spec): ?CapturedChain
+            {
+                $rows = array_map(fn ($i) => ['strike' => 100.0 + $i, 'ce_oi' => 1, 'ce_ltp' => 1.0, 'ce_volume' => 1, 'pe_oi' => 1, 'pe_ltp' => 1.0, 'pe_volume' => 1], range(1, intdiv($this->legs, 2)));
+
+                return new CapturedChain(underlying: $spec['name'], segment: $spec['opt'], expiry: '2026-08-05',
+                    futureRef: 100.0, futureOi: 50, atm: 100.0, rows: $rows, quotedLegs: $this->legs, status: 'ok');
+            }
+        };
+        $service = fn (ChainCaptureProvider $p) => new OptionChainCaptureService(new class($p) extends ChainCaptureProviderRegistry
+        {
+            public function __construct(private readonly ChainCaptureProvider $p) {}
+
+            public function ordered(): array
+            {
+                return [$this->p];
+            }
+        }, new MarketSession, new DailyBaselineRecorder, app(SpotReferenceResolver::class), app(\App\Domain\MarketData\ControlCenter\ActiveCollectionCatalog::class), app(\App\Domain\MarketData\Identity\Services\OptionIdentityRegistrar::class));
+
+        Carbon::setTestNow('2026-07-15 10:00:10');
+        $service($make('smartapi', 4))->captureAll(force: true, sessionFilter: 'mcx');
+        Carbon::setTestNow('2026-07-15 10:00:20');
+        $service($make('kotak', 4))->captureAll(force: true, sessionFilter: 'mcx');   // equal board: the first stays
+        $this->assertSame(1, OptionChainCapture::count());
+        $this->assertSame('smartapi', OptionChainCapture::first()->source);
+
+        Carbon::setTestNow('2026-07-15 10:00:30');
+        $service($make('kotak', 8))->captureAll(force: true, sessionFilter: 'mcx');   // fuller board replaces it
+        $this->assertSame(1, OptionChainCapture::count());
+        $c = OptionChainCapture::with('strikes')->first();
+        $this->assertSame('kotak', $c->source);
+        $this->assertSame(4, $c->strikes->count(), 'strikes replaced, not appended');
+
+        OptionChainCapture::create(['underlying' => 'GOLD', 'exchange' => 'mcx_fo', 'expiry_date' => '2026-08-05',
+            'captured_at' => '2026-07-15 10:01:00', 'source' => 'bhavcopy', 'leg_count' => 2, 'status' => 'ok']);
+        Carbon::setTestNow('2026-07-15 10:01:05');
+        $service($make('smartapi', 4))->captureAll(force: true, sessionFilter: 'mcx');  // bhavcopy is never matched
+        $this->assertSame(2, OptionChainCapture::where('captured_at', '2026-07-15 10:01:00')->count());
+
+        Carbon::setTestNow();
+    }
+
     public function test_single_stock_session_sweeps_independently_of_the_index_cycle(): void
     {
         // nse_stk exists so single-stock F&O captures as its own scheduled run. Each stock is
