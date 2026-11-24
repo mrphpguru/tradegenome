@@ -1,0 +1,74 @@
+"""The chart pages are repaired, not only reported (owner 24 Nov 2026: silver not answering for 5 min, no action)."""
+from datetime import datetime, timedelta, timezone
+
+from bots.tradegenome_sentinel.feedguard.incident import Board
+from bots.tradegenome_sentinel.feedguard.viewers import ViewerWatch
+
+UTC = timezone.utc
+T0 = datetime(2026, 11, 24, 1, 50, tzinfo=UTC)
+FEEDS = {8772: ("silver", "xag"), 8776: ("bitcoin", "btc")}
+
+
+class IO:
+    def __init__(self):
+        self.msgs, self.n = {}, 0
+
+    def post(self, text, bot):
+        self.n += 1
+        self.msgs[self.n] = text
+        return "sent", self.n
+
+    def edit(self, mid, text, bot):
+        self.msgs[mid] = text
+
+
+def fresh(now):
+    return {"session_open": True, "feed_fresh": True, "latest_completed_close": (now - timedelta(minutes=1)).isoformat()}
+
+
+def run(status_at, minutes, restart_ok=True, db=lambda: True):
+    io, restarts = IO(), []
+    clock = {"t": T0}
+    w = ViewerWatch(Board(io.post, io.edit), FEEDS, lambda port: status_at(port, clock["t"]), db,
+                    restart=lambda unit, verb="restart": (restarts.append((verb, unit)) or (restart_ok, "ok")),
+                    link=lambda port: f"https://app.test/s/{port}/")
+    for k in range(minutes * 2):
+        clock["t"] = T0 + timedelta(seconds=30 * k)
+        w.tick(clock["t"])
+    return io, restarts, w
+
+
+def test_a_page_that_stops_answering_is_restarted_within_3_minutes_and_followed_until_fixed():
+    back_at = T0 + timedelta(minutes=4)
+    io, restarts, _ = run(lambda port, now: None if port == 8772 and now < back_at else fresh(now), 6)
+    assert restarts == [("restart", "sentinel@viewer-xag")]
+    assert io.n == 1
+    text = io.msgs[1]
+    assert text.startswith("✅ Chart page not answering — silver") and "restart the xag viewer (restart sentinel@viewer-xag) → ✔ done" in text
+    assert "Status: FIXED at" in text and "Open: https://app.test/s/8772/" in text
+
+
+def test_every_coindcx_market_stale_restarts_the_shared_feed_once_not_each_viewer():
+    old = lambda now: {"session_open": True, "feed_fresh": False, "last_error": "HTTP 503", "latest_completed_close": (now - timedelta(minutes=9)).isoformat()}
+    io, restarts, _ = run(lambda port, now: old(now), 6)
+    assert ("restart", "sentinel@feed-coindcx") in restarts and not any("viewer" in u for _, u in restarts)
+    assert any("every CoinDCX market is stale" in t for t in io.msgs.values())
+
+
+def test_restarts_stop_after_three_and_the_message_says_it_needs_a_look():
+    io, restarts, _ = run(lambda port, now: None if port == 8772 else fresh(now), 25, restart_ok=False)
+    assert len(restarts) == 3
+    text = io.msgs[1]
+    assert "3 restarts did not fix it" in text and "Status: NOT FIXED yet" in text and "What you can do:" in text
+
+
+def test_mysql_down_is_started_by_the_guard():
+    up_at = T0 + timedelta(minutes=3)
+    clock = {"t": T0}
+    io, restarts = IO(), []
+    w = ViewerWatch(Board(io.post, io.edit), FEEDS, lambda port: fresh(clock["t"]), lambda: clock["t"] >= up_at,
+                    restart=lambda unit, verb="restart": (restarts.append((verb, unit)) or (True, "ok")))
+    for k in range(10):
+        clock["t"] = T0 + timedelta(seconds=30 * k)
+        w.tick(clock["t"])
+    assert restarts == [("start", "mysql")] and io.msgs[1].startswith("✅ MySQL not running on the T40")

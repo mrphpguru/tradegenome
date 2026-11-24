@@ -1,0 +1,281 @@
+"""One Telegram message per incident, edited as it moves (owner 24 Nov 2026: "proper format; say what the worker did,
+fixed or not; if not, the suggestion and how to fix; the worker is not for messages only").
+
+An incident is opened by a check (option chains, stored bars), carries every repair step the guard took with its result,
+and ends FIXED (the data flows again) or CLOSED (the session ended first: what was lost, the likely cause, what to do).
+Sent through the ops bot (alerts/notify.py); if the ops bot cannot deliver, the trade bot carries it. The text is
+plain (no Markdown), so a broker's error text can never break the message.
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+IST = timezone(timedelta(hours=5, minutes=30))
+EDIT_EVERY = timedelta(seconds=50)
+REOPEN_WITHIN = timedelta(minutes=30)   # the same problem back this soon continues its earlier message
+
+# Likely cause and what the owner can do, by the kind of failure the guard last saw. Every guide names a page or a
+# command; the guard has already tried the automatic steps before a guide is shown.
+GUIDES: dict[str, tuple[str, list[str]]] = {
+    "closed_by_clock": ("TradeGenome's market hours say this market is closed, but it is still trading.",
+                        ["The guard captures with --force while the bars show trading, so data keeps coming.",
+                         "Fix the hours for this run (MarketSession / config/sessions.json) — tell Claude."]),
+    "login": ("No live broker session, and re-login did not bring it back.",
+              ["Open Market data → Feed (/admin/market-data/feed) and check the broker status.",
+               "On the T40: php artisan feed:ensure — it logs in again and says why if it cannot.",
+               "If it says TOTP / MPIN / password: the broker credentials in .env need updating."]),
+    "no_data": ("Both brokers answered without a usable chain.",
+                ["Check the broker's status page (an outage or a holiday?).",
+                 "Market data → Provider master: is a request limit reached (Requests sent)?",
+                 "laravel.log on the T40 shows each broker's error."]),
+    "stuck": ("The capture run is still running from an earlier minute (stuck).",
+              ["The guard releases a stuck scheduler lock by itself after two checks.",
+               "On the T40: php artisan schedule:release-stale-locks --dry shows what is held."]),
+    "disabled": ("Capture is switched off on the T40 (MARKETDATA_CAPTURE_ENABLED=false).",
+                 ["Switch it on in the T40 .env, then php artisan config:cache."]),
+    "bars_stale": ("No new 1-minute bars from the brokers for this market.",
+                   ["The guard runs a catch-up sync every 5 min; bars missed meanwhile are filled by it later.",
+                    "Market data → Provider master shows which broker refused and why.",
+                    "Bars can always be fetched again later (market:backfill-history), unlike option chains."]),
+    "feed_down": ("A broker session is down and re-login did not bring it back.",
+                  ["Open the Feed page (link below): each broker's status and its last error.",
+                   "On the T40: php artisan feed:ensure — logs in again and says why if it cannot.",
+                   "TOTP / MPIN / password errors: the broker credentials in the T40 .env need updating."]),
+    "job_stalled": ("A scheduled job stopped producing fresh output while its market is open.",
+                    ["Open the Scheduler page (link below): last run and last error of the job.",
+                     "A leftover lock is released by the guard by itself; if it keeps stalling, tell Claude."]),
+    "page_failed": ("A market-data health check itself failed (the page cannot read its data).",
+                    ["Open the page (link below) to see the error; laravel.log on the T40 has the details."]),
+    "viewer_down": ("The chart page's process stopped answering (stuck, or the T40 is overloaded).",
+                    ["The guard restarts it by itself (up to 3 times).",
+                     "If it keeps failing: on the T40, systemctl status sentinel@viewer-<market> and its log in "
+                     "storage/bot-sentinel/logs/.",
+                     "High load on the T40 (uptime) slows every page — tell Claude what else is running."]),
+    "viewer_stale": ("The chart page answers but no new prices arrive (CoinDCX feed or the viewer's stream).",
+                     ["The guard restarts the CoinDCX feed (all markets stale) or this viewer (one market).",
+                      "CoinDCX's own status (an exchange outage) cannot be fixed from here — the data is filled from "
+                      "CoinDCX history when it is back."]),
+    "mysql_down": ("The database is not running.",
+                   ["The guard starts it by itself.",
+                    "If it does not start: on the T40, sudo systemctl status mysql; journalctl -u mysql (disk full?)."]),
+    "unknown": ("The repair attempts did not bring the data back.",
+                ["laravel.log and storage/bot-sentinel/logs/supervisor.log on the T40 show the errors.",
+                 "Tell Claude: the incident text above has the times and every step tried."]),
+}
+
+
+def hm(t: datetime) -> str:
+    return t.astimezone(IST).strftime("%H:%M")
+
+
+@dataclass
+class Incident:
+    key: str                    # e.g. "chains:mcx", "bars:MCX GOLD futures (4 Dec 2026 contract)"
+    title: str                  # "MCX option chains not captured"
+    detail: str                 # "Natural gas · Crude oil · Gold · Silver — run mcx, broker SmartAPI"
+    since: datetime
+    actions: list[tuple[datetime, str]] = field(default_factory=list)
+    lost: list[datetime] = field(default_factory=list)
+    cause: str = "unknown"
+    state: str = "open"         # open · fixed · closed
+    ended: datetime | None = None
+    link: str | None = None      # the page where the owner can see / fix it
+    kind: str = ""               # chains · bars · feed · job · page — what the playbook learns per
+    msg_id: int | None = None
+    bot: str = "ops"
+    sent_text: str = ""
+    sent_at: datetime | None = None
+    before: str = ""             # what the playbook remembers about this kind of problem
+
+    def fixed_by(self) -> str:
+        """The step that brought the data back: the last step marked ✔, else 'came back by itself'."""
+        for _, text in reversed(self.actions):
+            if " → ✔" in text:
+                return text.split(" → ")[0]
+            if text.startswith("✔ ") and " → " in text:
+                return text[2:].split(" → ")[0]
+        return "came back by itself"
+
+    def act(self, at: datetime, text: str) -> None:
+        self.actions.append((at, text))
+
+    def render(self, now: datetime) -> str:
+        icon = {"open": "🔴", "fixed": "✅", "closed": "⚠️"}[self.state]
+        lines = [f"{icon} {self.title}", self.detail, f"Since {hm(self.since)} IST"
+                 + (f" · {len(self.lost)} min lost so far" if self.lost and self.state == "open" else ""), ""]
+        lines.append("What the guard did:")
+        shown = self.actions[-8:]
+        if len(self.actions) > len(shown):
+            lines.append(f"• … {len(self.actions) - len(shown)} earlier steps")
+        lines += [f"• {hm(t)} {text}" for t, text in shown] or ["• nothing yet (checking)"]
+        lines.append("")
+        lost = _ranges(self.lost)
+        if self.state == "fixed":
+            lines.append(f"Status: FIXED at {hm(self.ended)} IST" + (f" — lost {len(self.lost)} min ({lost})" if self.lost else " — nothing lost"))
+        elif self.state == "closed":
+            lines.append(f"Status: NOT FIXED before the market closed — lost {len(self.lost)} min ({lost})")
+        else:
+            lines.append(f"Status: NOT FIXED yet — trying again every minute (checked {hm(now)} IST)")
+        if self.state != "fixed":
+            cause, steps = GUIDES.get(self.cause, GUIDES["unknown"])
+            lines += [f"Likely cause: {cause}", "What you can do:"] + [f"{i}. {s}" for i, s in enumerate(steps, 1)]
+        if self.before:
+            lines.append(f"Seen before: {self.before}")
+        if self.link:
+            lines.append(f"Open: {self.link}")
+        return "\n".join(lines)
+
+
+def _ranges(ms: list[datetime]) -> str:
+    out, ms = [], sorted(set(ms))
+    for m in ms:
+        if out and (m - out[-1][1]) == timedelta(minutes=1):
+            out[-1][1] = m
+        else:
+            out.append([m, m])
+    return ", ".join(hm(a) if a == b else f"{hm(a)}–{hm(b)}" for a, b in out)
+
+
+class Playbook:
+    """What the guard learned (owner 24 Nov: "learn for next same type of problem"): per kind of problem + cause,
+    how often it happened, how often each step fixed it, how long it took. The next incident of the same kind shows
+    it ("Seen before: …") and the repair ladders try the step that fixed it most often first."""
+
+    def __init__(self, path: Path | None) -> None:
+        self.path = path
+        self.data: dict = {}
+        if path and path.exists():
+            try:
+                self.data = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                self.data = {}
+
+    def _key(self, inc: Incident) -> str:
+        return f"{inc.kind}:{inc.cause}"
+
+    def record(self, inc: Incident) -> None:
+        e = self.data.setdefault(self._key(inc), {"seen": 0, "fixed": 0, "closed": 0, "fixed_by": {}, "last": None})
+        e["seen"] += 1
+        if inc.state == "fixed":
+            e["fixed"] += 1
+            by = inc.fixed_by()
+            e["fixed_by"][by] = e["fixed_by"].get(by, 0) + 1
+            mins = int(((inc.ended or inc.since) - inc.since).total_seconds() // 60)
+            e["last"] = {"at": (inc.ended or inc.since).isoformat(), "fixed_by": by, "minutes": mins}
+        else:
+            e["closed"] += 1
+            e["last"] = {"at": (inc.ended or inc.since).isoformat(), "fixed_by": None, "minutes": None}
+        if self.path:
+            try:
+                self.path.write_text(json.dumps(self.data, indent=1), encoding="utf-8")
+            except OSError:
+                pass
+
+    def best(self, kind: str, cause: str) -> str | None:
+        fixed_by = (self.data.get(f"{kind}:{cause}") or {}).get("fixed_by") or {}
+        steps = {k: v for k, v in fixed_by.items() if k != "came back by itself"}
+        return max(steps, key=steps.get) if steps else None
+
+    def summary(self, inc: Incident) -> str:
+        e = self.data.get(self._key(inc))
+        if not e or not e.get("seen"):
+            return ""
+        last = e.get("last") or {}
+        when = datetime.fromisoformat(last["at"]).astimezone(IST).strftime("%d %b %H:%M") if last.get("at") else "?"
+        how = (f"fixed by \"{last['fixed_by']}\" in {last['minutes']} min" if last.get("fixed_by") else "not fixed before close")
+        best = self.best(inc.kind, inc.cause)
+        return (f"{e['seen']} time(s), fixed {e['fixed']}; last {when} IST, {how}"
+                + (f"; best fix so far: {best}" if best else ""))
+
+
+class Board:
+    """Posts each incident once and edits it as it changes (at most every ~50 s, always at FIXED / CLOSED)."""
+
+    def __init__(self, post, edit, log=lambda m: None, playbook: Playbook | None = None) -> None:
+        self.post, self.edit, self.log = post, edit, log
+        self.playbook = playbook or Playbook(None)
+        self.open: dict[str, Incident] = {}
+        self.recent: dict[str, Incident] = {}   # fixed / closed incidents, by key, for REOPEN_WITHIN
+
+    def get(self, key: str) -> Incident | None:
+        return self.open.get(key)
+
+    def start(self, inc: Incident, now: datetime) -> Incident:
+        old = self.recent.pop(inc.key, None)
+        if old and old.ended and now - old.ended <= REOPEN_WITHIN:
+            old.state, old.ended, old.cause = "open", None, inc.cause
+            old.detail = inc.detail
+            old.act(now, "the same problem is back")
+            old.actions += inc.actions
+            self.open[inc.key] = old
+            self.show(old, now, force=True)
+            return old
+        inc.before = self.playbook.summary(inc)
+        self.open[inc.key] = inc
+        self.show(inc, now, force=True)
+        return inc
+
+    def fix(self, key: str, now: datetime) -> None:
+        inc = self.open.pop(key, None)
+        if inc:
+            inc.state, inc.ended = "fixed", now
+            self.playbook.record(inc)
+            self.recent[key] = inc
+            self.show(inc, now, force=True)
+
+    def close(self, key: str, now: datetime) -> None:
+        inc = self.open.pop(key, None)
+        if inc:
+            inc.state, inc.ended = "closed", now
+            self.playbook.record(inc)
+            self.recent[key] = inc
+            self.show(inc, now, force=True)
+
+    def show(self, inc: Incident, now: datetime, force: bool = False) -> None:
+        text = inc.render(now)
+        if text == inc.sent_text or (not force and inc.sent_at and now - inc.sent_at < EDIT_EVERY):
+            return
+        if inc.msg_id is None:
+            status, mid = self.post(text, "ops")
+            if status != "sent":
+                status, mid = self.post(text, "trade")
+                inc.bot = "trade"
+            inc.msg_id = mid
+        else:
+            self.edit(inc.msg_id, text, inc.bot)
+        self.log(text.replace("\n", " | "))
+        inc.sent_text, inc.sent_at = text, now
+
+    def tick(self, now: datetime) -> None:
+        self.recent = {k: v for k, v in self.recent.items() if v.ended and now - v.ended <= REOPEN_WITHIN}
+        for inc in list(self.open.values()):
+            self.show(inc, now)
+
+
+def page_link(path: str) -> str | None:
+    """The app address of a TradeGenome page (config/app_map.json; never a hard-coded host): phone link when the
+    public address is known, else this machine's."""
+    from bots.tradegenome_sentinel import appmap
+    try:
+        port = appmap.port_of("journal")
+        return appmap.app_url(port, path) or appmap.local_url(port, path)
+    except Exception:  # noqa: BLE001 - a missing link never stops a message
+        return None
+
+
+PLAYBOOK = Path(__file__).resolve().parents[3] / "storage" / "bot-sentinel" / "logs" / "feedguard_playbook.json"
+
+
+def telegram_board(log=lambda m: None) -> Board:
+    from bots.tradegenome_sentinel.alerts import notify
+
+    def post(text, bot):
+        return notify.telegram_post(text, bot=bot)
+
+    def edit(mid, text, bot):
+        return notify.telegram_edit(mid, text, bot=bot)
+
+    return Board(post, edit, log, Playbook(PLAYBOOK))

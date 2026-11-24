@@ -92,10 +92,22 @@ def _send(token: str, chat: str, text: str, buttons: dict | None) -> str:
         return f"error: {type(e).__name__}"
 
 
-def telegram_post(text: str, buttons: dict | None = None, reply_to: int | None = None, silent: bool = False) -> tuple[str, int | None]:
-    """sendMessage for a setup card or a step under it (the card rule, 86_ALERT_CARDS.md): (status, message id).
-    `reply_to` quotes the card above the step; `silent` = no sound or vibration on the phone."""
+def bot_config(bot: str = "trade") -> tuple[str, str, str]:
+    """(token, chat, which bot) — the ops bot when asked for and set up, else the trade bot."""
+    if bot == "ops":
+        token, chat = ops_config()
+        if token and chat:
+            return token, chat, "ops"
     token, chat = telegram_config()
+    return token, chat, "trade"
+
+
+def telegram_post(text: str, buttons: dict | None = None, reply_to: int | None = None, silent: bool = False,
+                  bot: str = "trade") -> tuple[str, int | None]:
+    """sendMessage for a setup card or a step under it (the card rule, 86_ALERT_CARDS.md): (status, message id).
+    `reply_to` quotes the card above the step; `silent` = no sound or vibration on the phone.
+    bot="ops": a system incident message (the Feed Guard edits it as the incident moves)."""
+    token, chat, _ = bot_config(bot)
     if not token or not chat:
         return "off", None
     params = {"chat_id": chat, "text": text, "disable_web_page_preview": "true"}
@@ -114,9 +126,9 @@ def telegram_post(text: str, buttons: dict | None = None, reply_to: int | None =
         return f"error: {type(e).__name__}", None
 
 
-def telegram_edit(message_id: int, text: str, buttons: dict | None = None) -> str:
+def telegram_edit(message_id: int, text: str, buttons: dict | None = None, bot: str = "trade") -> str:
     """editMessageText of a card: no sound (Telegram never notifies an edit)."""
-    token, chat = telegram_config()
+    token, chat, _ = bot_config(bot)
     if not token or not chat:
         return "off"
     params = {"chat_id": chat, "message_id": str(message_id), "text": text, "disable_web_page_preview": "true"}

@@ -8,16 +8,16 @@ def capture(monkeypatch, notify):
     sent, posts, edits = [], [], []
     ids = itertools.count(1000)
 
-    def post(text, buttons=None, reply_to=None, silent=False):
+    def post(text, buttons=None, reply_to=None, silent=False, bot="trade"):
         sent.append(text)
         posts.append({"text": text, "silent": silent, "reply_to": reply_to, "buttons": buttons})
         return "sent", next(ids)
 
-    def edit(message_id, text, buttons=None):
+    def edit(message_id, text, buttons=None, bot="trade"):
         edits.append({"id": message_id, "text": text, "buttons": buttons})
         return "edited"
 
-    def send(title, text, url, channels=("push", "telegram"), buttons=None):
+    def send(title, text, url, channels=("push", "telegram"), buttons=None, bot="trade"):
         sent.append(text)
         return {c: "sent" for c in channels}
 

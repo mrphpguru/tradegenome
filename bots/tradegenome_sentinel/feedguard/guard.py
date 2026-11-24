@@ -3,11 +3,18 @@
 Called every ~10 s by ops/linux/feed_watch.py (the one feed watcher, R1). For every planned underlying whose run is
 open:
 
-  REPEAT  from :40 to :55 of a minute, an underlying with nothing captured yet whose run is no longer running gets
-          ONE re-pull through the other broker, in the same minute (an option-chain minute can never be fetched later).
+  REPAIR  from :40 to :55 of a minute, a run with an underlying still missing that minute (and no run alive) gets ONE
+          repair capture in the same minute (an option-chain minute can never be fetched later). The guard reads the
+          capture's own answer and picks the next step from it, every minute until the data flows (owner 24 Nov 2026:
+          "the worker is not for messages only"):
+            · "No markets open" while the bars show the market trading → capture with --force (our clock is wrong);
+            · "No live broker session" → feed:ensure (re-login), then capture again;
+            · a broker answering without a chain → the other broker, then back again;
+          each step and its result goes into the incident's one Telegram message (feedguard/incident.py).
   JUDGE   a minute is judged final 150 s after it starts (slow runs still land). Missing (or three partial minutes in
           a row) opens an incident. Messages, never a flood (owner's phone):
-            · an OUTAGE (2+ minutes in a row) → at once: "MISSING now", and later one "OK again" with the summary;
+            · an OUTAGE (2+ minutes in a row) → at once one incident message per run, edited with every repair step,
+              ending FIXED, or CLOSED at the session end with what was lost, the likely cause and what to do;
             · a single lost minute that is fine again next minute → one 5-minute summary of all of them;
             · a whole run silent at the open → one 'holiday or feed fault?' message;
             · nothing about the past at start-up (the first look only sets the starting point).
@@ -21,6 +28,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from bots.tradegenome_sentinel.feedguard import chains
+from bots.tradegenome_sentinel.feedguard.incident import Board, Incident, page_link, telegram_board
 from bots.tradegenome_sentinel.store import db
 
 UTC = timezone.utc
@@ -51,16 +59,81 @@ def run_is_running(run: str) -> bool:
     return False
 
 
-def start_repull(run: str, provider: str) -> None:
-    subprocess.Popen(["php", "artisan", "market:capture-chains", f"--session={run}", f"--provider={provider}"],
-                     cwd=db.REPO, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+BROKER = {"smartapi": "SmartAPI", "kotak": "Kotak Neo", "kotakneo": "Kotak Neo", "fyers": "Fyers"}
+VENUE = {"mcx_fo": "MCX", "nse_fo": "NSE", "bse_fo": "BSE"}
+ATTEMPT_TIMEOUT_S = 70
+
+
+def start_repull(run: str, provider: str, force: bool = False, logs: Path | None = None):
+    """Start one repair capture; its answer goes to a file the guard reads when it ends. Returns (process, file)."""
+    out = (logs or Path("/tmp")) / f"repair_{run}.out"
+    f = open(out, "w", encoding="utf-8")
+    cmd = ["php", "artisan", "market:capture-chains", f"--session={run}", f"--provider={provider}"] + (["--force"] if force else [])
+    proc = subprocess.Popen(cmd, cwd=db.REPO, stdout=f, stderr=subprocess.STDOUT, start_new_session=True)
+    f.close()
+    return proc, out
+
+
+def relogin() -> tuple[bool, str]:
+    try:
+        p = subprocess.run(["php", "artisan", "feed:ensure"], cwd=db.REPO, capture_output=True, text=True, timeout=90)
+    except subprocess.TimeoutExpired:
+        return False, "timed out"
+    tail = " ".join((p.stdout or p.stderr).split())[-160:]
+    return p.returncode == 0, tail
+
+
+def read_answer(text: str, names: list[str]) -> tuple[str, str]:
+    """(kind, short result) from market:capture-chains output: ok · closed_by_clock · login · disabled · no_data."""
+    if "Capture disabled" in text:
+        return "disabled", "capture is switched off"
+    if "No live broker session" in text or "Reconnect failed" in text:
+        return "login", "no live broker session (reconnect failed)"
+    if "No markets open" in text:
+        return "closed_by_clock", 'refused: "No markets open" (our clock says closed)'
+    ok, bad = [], []
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) >= 3 and parts[0] in names:
+            (ok if parts[2] == "ok" else bad).append(parts[0])
+    if ok:
+        return "ok", "captured " + ", ".join(dict.fromkeys(ok)) + (f"; still failing: {', '.join(dict.fromkeys(bad))}" if bad else "")
+    if bad:
+        return "no_data", "broker answered without a chain for " + ", ".join(dict.fromkeys(bad))
+    last = " ".join(text.split())[-120:]
+    return "no_data", f"no result ({last or 'no output'})"
+
+
+def bars_trading(conn, venue: str, now: datetime, cache: dict) -> bool:
+    """The market trades now: a 1-minute futures bar of this venue in the last 6 minutes (evidence beside our clock)."""
+    ids = cache.get(venue)
+    if ids is None or cache.get(venue + ":at", now) < now - timedelta(minutes=30):
+        with conn.cursor() as c:
+            c.execute("SELECT id FROM instruments WHERE canonical_key LIKE %s", (f"{venue}:%:FUT:%",))
+            ids = [r[0] for r in c.fetchall()]
+        cache[venue], cache[venue + ":at"] = ids, now
+    if not ids:
+        return False
+    with conn.cursor() as c:
+        c.execute("SELECT MAX(ts_utc) FROM instrument_bars WHERE granularity='m1' AND ts_utc >= %s AND instrument_id IN ("
+                  + ",".join(str(int(i)) for i in ids) + ")", ((now - timedelta(minutes=6)).strftime("%Y-%m-%d %H:%M:%S"),))
+        return c.fetchone()[0] is not None
 
 
 class ChainGuard:
     def __init__(self, alert, logs: Path, connect=db.connect, plan_loader=chains.load_plan, running=run_is_running,
-                 repull=start_repull) -> None:
+                 repull=start_repull, board: Board | None = None, relogin=relogin, trading=bars_trading,
+                 link=page_link) -> None:
         self.alert, self.logs, self.connect = alert, logs, connect
         self.plan_loader, self.running, self.repull = plan_loader, running, repull
+        self.board = board if board is not None else telegram_board()
+        self.relogin, self.trading, self.link = relogin, trading, link
+        self.attempts: dict[str, dict] = {}            # run -> the repair capture running now
+        self.last_kind: dict[str, str] = {}            # run -> what the last repair answered
+        self.last_provider: dict[str, str] = {}        # run -> broker of the last repair
+        self.worked: dict[str, tuple[str, bool]] = {}  # run -> (broker, force) of the last repair that captured
+        self.bar_cache: dict = {}
+        self.history: dict[str, list[tuple[datetime, str]]] = {}  # run -> recent repair steps (copied into a new incident)
         self.plan: chains.Plan | None = None
         self.plan_at: datetime | None = None
         self.plan_error: str | None = None
@@ -97,37 +170,110 @@ class ChainGuard:
             mins = chains.session_minutes(plan.runs[it.run], now.date())
             if mins and mins[0] + timedelta(minutes=OPEN_GRACE_MIN) <= minute <= mins[-1] + timedelta(minutes=3):
                 open_items.append((it, mins))
+        open_runs = {it.run for it, _ in open_items}
+        self._collect(plan, now)
+        for key in [k for k in self.board.open if k.startswith("chains:") and k[7:] not in open_runs]:
+            self.board.close(key, now)   # the session ended with the incident still open: what was lost, cause, guide
+            for it in plan.items:
+                if f"chains:{it.run}" == key:
+                    self.incident.pop(it.name, None)
         if not open_items:
             return self._write(now, {"state": "markets closed"})
         lo = minute - timedelta(minutes=10)  # only the last minutes are ever judged or repeated
         conn = self.connect()
         try:
             got = chains.captured(conn, lo, minute + timedelta(minutes=1))
+            self._repair(plan, open_items, now, minute, got, conn)
         finally:
             conn.close()
-        self._repeat(plan, open_items, now, minute, got)
         opened, cleared = self._judge(plan, open_items, now, got, lo)
         if not self.started:  # the first look only sets the starting point: never alarm about the past
             self.started = True
             self.incident.clear()
         else:
             self._announce(plan, opened, cleared, now)
+        self.board.tick(now)
         return self._write(now, {"state": "watching", "items": {it.name: self._view(it) for it, _ in open_items}})
 
-    def _repeat(self, plan, open_items, now, minute, got) -> None:
-        sec = now.second
-        if not (REPEAT_FROM_S <= sec <= REPEAT_TO_S):
+    # ---- repair -------------------------------------------------------------------------------------------------
+    def _collect(self, plan, now: datetime) -> None:
+        """Read the answer of each repair capture that ended (or is overdue) and note it on the run's incident."""
+        for run, a in list(self.attempts.items()):
+            done = a["proc"].poll() is not None
+            if not done and (now - a["started"]).total_seconds() < ATTEMPT_TIMEOUT_S:
+                continue
+            if not done:
+                a["proc"].kill()
+                kind, text = "stuck", f"no answer in {ATTEMPT_TIMEOUT_S} s (stopped it)"
+            else:
+                try:
+                    out = Path(a["file"]).read_text(encoding="utf-8", errors="ignore")
+                except OSError:
+                    out = ""
+                kind, text = read_answer(out, [i.name for i in plan.items if i.run == run])
+            del self.attempts[run]
+            self.last_kind[run] = kind
+            if kind == "ok":
+                self.worked[run] = (a["provider"], a["force"])
+            self._note(run, a["minute"], f"{a['label']} → {'✔ ' if kind == 'ok' else ''}{text}", None if kind == "ok" else kind)
+
+    def _note(self, run: str, at: datetime, text: str, cause: str | None = None) -> None:
+        h = self.history.setdefault(run, [])
+        h.append((at, text))
+        self.history[run] = [x for x in h if x[0] >= at - timedelta(minutes=15)]
+        inc = self.board.get(f"chains:{run}")
+        if inc:
+            inc.act(at, text)
+            if cause:
+                inc.cause = cause
+
+    def _repair(self, plan, open_items, now, minute, got, conn) -> None:
+        if not (REPEAT_FROM_S <= now.second <= REPEAT_TO_S):
             return
         runs_missing: dict[str, list[str]] = {}
         for it, mins in open_items:
             if minute in mins and not got.get((it.name, minute)):
                 runs_missing.setdefault(it.run, []).append(it.name)
         for run, names in runs_missing.items():
-            other = plan.other_provider(run)
-            if other is None or (run, minute) in self.repulled or self.running(run):
+            if (run, minute) in self.repulled or run in self.attempts:
+                continue
+            inc = self.board.get(f"chains:{run}")
+            if self.running(run):
+                if inc and inc.cause != "stuck" and self.repulled and any(k[0] == run for k in self.repulled):
+                    inc.cause = "stuck"
                 continue
             self.repulled.add((run, minute))
-            self.repull(run, other)
+            primary, other = plan.runs[run].provider, plan.other_provider(run)
+            last = self.last_kind.get(run)
+            force = False
+            if last == "ok" and run in self.worked:
+                provider, force = self.worked[run]   # repeat what captured last minute
+            elif last == "closed_by_clock":
+                venue = VENUE.get(next((i.segment for i in plan.items if i.run == run), ""), "")
+                force = bool(venue) and self.trading(conn, venue, now, self.bar_cache)
+                provider = primary
+                if not force:
+                    self._note(run, minute, f"no {venue or 'market'} bars in the last 6 min either — not forcing a capture")
+                    continue
+            elif last == "login":
+                ok, tail = self.relogin()
+                self._note(run, minute, f"re-login (feed:ensure) → {'✔ done' if ok else 'FAILED'}: {tail}")
+                provider = primary
+            elif last is None and (best := self.board.playbook.best("chains", "no_data")):
+                # learned: the step that fixed this kind of outage most often goes first
+                provider = next((p for p, name in BROKER.items() if f"via {name}" in best and p in (primary, other)), primary)
+                if "re-login" in best:
+                    ok, tail = self.relogin()
+                    self._note(run, minute, f"re-login (feed:ensure; it fixed this before) → {'✔ done' if ok else 'FAILED'}: {tail}")
+            elif self.last_provider.get(run) == other or other is None:
+                provider = primary
+            else:
+                provider = other
+            proc, out = self.repull(run, provider, force, self.logs)
+            label = f"repair capture via {BROKER.get(provider, provider)}" + (" with --force (bars show trading)" if force else "")
+            self.attempts[run] = {"proc": proc, "file": str(out), "started": now, "minute": minute, "label": label,
+                                  "provider": provider, "force": force}
+            self.last_provider[run] = provider
             for n in names:
                 self.repull_minutes.setdefault(n, []).append(minute)
         self.repulled = {k for k in self.repulled if k[1] >= minute - timedelta(minutes=10)}
@@ -161,9 +307,23 @@ class ChainGuard:
                     opened.append((it, inc))
         return opened, cleared
 
+    def _run_incident(self, plan, run: str, now: datetime, since: datetime, title: str | None = None) -> Incident:
+        key = f"chains:{run}"
+        inc = self.board.get(key)
+        names = [i.name for i in plan.items if i.run == run]
+        seg = next((i.segment for i in plan.items if i.run == run), "")
+        prov = plan.runs[run].provider
+        if inc is None:
+            inc = Incident(key, title or f"{VENUE.get(seg, '')} option chains not captured".strip(),
+                           f"{' · '.join(names)} — run {run}, broker {BROKER.get(prov, prov)}", since,
+                           cause=self.last_kind.get(run) if self.last_kind.get(run) not in (None, "ok") else "no_data",
+                           kind="chains", link=self.link("admin/capture-status"))
+            inc.actions = [x for x in self.history.get(run, []) if x[0] >= since - timedelta(minutes=1)]
+            self.board.start(inc, now)
+        return inc
+
     def _announce(self, plan, opened, cleared, now) -> None:
-        lines = []
-        # a whole run silent from the open: one message for the run, its incidents count as announced
+        # a whole run silent from the open: one incident for the run ("a holiday, or a feed fault?")
         for run in {it.run for it, _ in opened}:
             names = [i.name for i in plan.items if i.run == run]
             mins = chains.session_minutes(plan.runs[run], now.date())
@@ -174,32 +334,42 @@ class ChainGuard:
                 self.silent_runs.add((run, day))
                 for inc in incs:
                     inc["announced"] = True
-                lines.append(f"{run} ({', '.join(names)}): nothing captured since the open {hm(mins[0])} IST — "
-                             f"a holiday, or a {plan.runs[run].provider} feed fault?")
-        # an outage: two or more bad minutes in a row, still open → at once
+                seg = next((i.segment for i in plan.items if i.run == run), "")
+                self._run_incident(plan, run, now, mins[0], f"{VENUE.get(seg, '')} option chains: nothing since the open "
+                                   f"{hm(mins[0])} IST — a holiday, or a feed fault?".strip())
+        # an outage: two or more bad minutes in a row → the run's incident (one message, edited)
         for it in plan.items:
             inc = self.incident.get(it.name)
             if inc and not inc["announced"] and (len(inc["missing"]) >= OUTAGE_MIN or len(inc["partial"]) >= PARTIAL_RUN):
                 inc["announced"] = True
-                what = (f"no capture since {hm(inc['since'])} IST" if inc["missing"] else
-                        f"partial ({inc['got']}/{inc['expected']} expiries) since {hm(inc['since'])} IST")
-                lines.append(f"{it.name}: {what} ({plan.runs[it.run].provider}, run {it.run})")
-        if lines:
-            self.alert("Option chains MISSING now — " + " · ".join(lines))
+                self._run_incident(plan, it.run, now, inc["since"])
+        # lost minutes so far, per run, from the underlyings' incidents
+        for key, board_inc in self.board.open.items():
+            if not key.startswith("chains:"):
+                continue
+            run = key[7:]
+            lost = set(board_inc.lost)
+            for it in plan.items:
+                inc = self.incident.get(it.name)
+                if it.run == run and inc:
+                    lost |= set(inc["missing"]) | set(inc["partial"])
+            board_inc.lost = sorted(lost)
         for it, inc in cleared:
             gone = inc["missing"] + inc["partial"]
             tried = [m for m in self.repull_minutes.get(it.name, []) if inc["since"] <= m <= inc["until"]]
-            if inc["announced"]:
-                self.alert(f"Option chains OK again: {it.name} from {hm(inc['until'])} IST — missed {len(inc['missing'])} min, "
-                           f"partial {len(inc['partial'])} min ({hm(gone[0]) if gone else ''}–{hm(gone[-1]) if gone else ''}); "
-                           f"re-pulls through the other broker: {len(tried)}")
-            else:
-                self.digest.append(f"{it.name} {', '.join(hm(m) for m in gone)}" + (" (re-pulled)" if tried else ""))
+            board_inc = self.board.get(f"chains:{it.run}")
+            if inc["announced"] and board_inc:
+                board_inc.lost = sorted(set(board_inc.lost) | set(gone))
+                board_inc.act(inc["until"], f"{it.name} captured again")
+                if not any(self.incident.get(i.name) for i in plan.items if i.run == it.run):
+                    self.board.fix(f"chains:{it.run}", now)
+            elif not inc["announced"]:
+                self.digest.append(f"• {it.name} {', '.join(hm(m) for m in gone)} IST" + (" (repair tried)" if tried else ""))
         if self.digest_at is None:
             self.digest_at = now
         if self.digest and now - self.digest_at >= DIGEST_EVERY:
-            self.alert(f"Option chains: single minutes lost in the last {int(DIGEST_EVERY.total_seconds() // 60)} min "
-                       f"(each fine again the next minute) — " + " · ".join(self.digest))
+            self.alert(f"ℹ️ Option chains: single minutes lost in the last {int(DIGEST_EVERY.total_seconds() // 60)} min\n"
+                       "(each captured again the next minute; one lost minute cannot be fetched later)\n" + "\n".join(self.digest))
             self.digest = []
         if now - self.digest_at >= DIGEST_EVERY:
             self.digest_at = now

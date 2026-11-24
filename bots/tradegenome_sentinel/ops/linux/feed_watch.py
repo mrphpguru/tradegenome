@@ -1,8 +1,8 @@
-"""Feed and MySQL watch for the T40 (doc 71): the Linux port of Check-Feeds / Check-Db in start_sentinel.ps1. Every 30 s
-it asks each viewer for /api/live/status. A market whose newest completed minute is more than STALE_MINUTES old
-during its session, or whose viewer has not answered for that long, is STALE. Each change of state sends one alert
-(alerts notify: Telegram on the primary machine) and is logged to supervisor.log and feed_alerts.log;
-feed_health.json holds the latest check. The rules and thresholds match the Windows script; keep the two in step.
+"""Feed and MySQL watch for the T40 (doc 71) and the Feed Guard's loop (docs/api-work/17). Every 30 s the chart pages,
+their CoinDCX feed and MySQL are checked and REPAIRED by feedguard/viewers.py (restart a stuck viewer, the shared feed,
+start MySQL), each problem one Telegram message followed until fixed (owner 24 Nov 2026); every 10 s the option-chain,
+bars, pages, budget and morning checks run. feed_health.json holds the latest look; supervisor.log / feed_alerts.log
+the history. The Windows script (start_sentinel.ps1) only alerts; the T40 is the live machine.
 """
 from __future__ import annotations
 
@@ -102,9 +102,17 @@ def main() -> None:
     morning = MorningChecks(alert, lambda m: log(m))
     guard_errors: dict[str, str] = {}
     tick = 0
-    state = {p: {"stale": False, "session": True, "last_answer": now(), "quiet_since": None,
-                 "build_bad_since": None, "build_alerted": False} for p in FEEDS}
-    db_down_since, db_alerted = None, False
+    state = {p: {"build_bad_since": None, "build_alerted": False} for p in FEEDS}
+    from bots.tradegenome_sentinel import appmap
+    from bots.tradegenome_sentinel.feedguard.incident import telegram_board
+    from bots.tradegenome_sentinel.feedguard.viewers import ViewerWatch
+
+    def viewer_link(port):
+        try:
+            return appmap.app_url(port, "?mode=live") or appmap.local_url(port, "/?mode=live")
+        except Exception:  # noqa: BLE001
+            return None
+    viewers = ViewerWatch(telegram_board(lambda m: log(m, "feed_alerts.log")), FEEDS, status, db_up, link=viewer_link)
     ecc_seen = ecc_counts()  # the T40 BIOS warned about memory errors (doc 71): any new ECC error alerts at once
     log(f"feed watch up (linux); ECC errors since boot (corrected, uncorrected): {ecc_seen}")
     while True:
@@ -118,15 +126,7 @@ def main() -> None:
         if tick % 3 != 1:  # the chart and MySQL checks below keep their 30 s rhythm; the guard looks every 10 s
             time.sleep(10)
             continue
-        if db_up():
-            if db_alerted:
-                alert("MySQL is running again")
-            db_down_since, db_alerted = None, False
-        else:
-            db_down_since = db_down_since or t
-            if not db_alerted and minutes(t, db_down_since) >= DB_ALERT_MINUTES:
-                alert(f"MySQL NOT RUNNING for {DB_ALERT_MINUTES} min: check `systemctl status mysql` on the T40.")
-                db_alerted = True
+        guarded("chart pages", lambda: viewers.tick(t), guard_errors)
         ecc = ecc_counts()
         if ecc and ecc_seen and ecc != ecc_seen:
             alert(f"MEMORY ERROR on the T40: ECC counted {ecc[0] - ecc_seen[0]} corrected and {ecc[1] - ecc_seen[1]} "
@@ -134,33 +134,7 @@ def main() -> None:
             ecc_seen = ecc
         health = {}
         for port, (name, key) in FEEDS.items():
-            f, s = state[port], status(port)
-            age = why = None
-            if s and s.get("latest_completed_close"):
-                f["last_answer"] = t
-                f["session"] = bool(s.get("session_open"))
-                age = minutes(t, datetime.fromisoformat(s["latest_completed_close"].replace("Z", "+00:00")))
-                if not s.get("feed_fresh"):
-                    why = f"feed not fresh ({s.get('last_error')})"
-                elif age > STALE_MINUTES:
-                    why = f"newest minute {int(age)} min old"
-                quiet = not s.get("feed_fresh") and not s.get("last_error")
-            else:
-                quiet = False
-                down = minutes(t, f["last_answer"])
-                if down > STALE_MINUTES:
-                    why = f"viewer :{port} not answering for {int(down)} min"
-            if quiet:
-                f["quiet_since"] = f["quiet_since"] or t
-                hold = not f["stale"] and minutes(t, f["quiet_since"]) < QUIET_GRACE_MINUTES
-            else:
-                f["quiet_since"], hold = None, False
-            stale = bool(f["session"] and why and not hold)
-            if stale and not f["stale"]:
-                alert(f"{name} FEED STALE: {why}", key)
-            if not stale and f["stale"]:
-                alert(f"{name} feed OK again", key)
-            f["stale"] = stale
+            f, s = state[port], viewers.health.get(name)
             b = (s or {}).get("build_health")
             if b:
                 bad = b.get("state") not in ("ok", "loading")
@@ -172,9 +146,9 @@ def main() -> None:
                 if not bad and b.get("state") == "ok" and f["build_alerted"]:
                     alert(f"{name} live history OK again ({b.get('reason')})", key)
                     f["build_alerted"] = False
-            health[name] = {"port": port, "state": s.get("state") if s else "NO ANSWER", "session_open": f["session"],
+            health[name] = {"port": port, "state": s.get("state") if s else "NO ANSWER",
+                            "session_open": bool(s and s.get("session_open")),
                             "latest_completed_close": s.get("latest_completed_close") if s else None,
-                            "age_minutes": round(age, 1) if age is not None else None, "stale": stale, "reason": why,
                             "build": b.get("state") if b else None, "build_reason": b.get("reason") if b else None}
         (LOGS / "feed_health.json").write_text(json.dumps({"checked_utc": t.isoformat(), "stale_after_minutes": STALE_MINUTES,
                                                            "markets": health, "ecc_errors_since_boot": ecc}, indent=2), encoding="utf-8")

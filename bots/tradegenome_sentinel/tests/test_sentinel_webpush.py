@@ -68,7 +68,7 @@ def test_alerts_send_pop_ups_instead_of_the_windows_toast_on_linux(monkeypatch):
     from bots.tradegenome_sentinel.alerts import notify
     seen = []
     monkeypatch.setattr(notify, "push", lambda title, text, url: seen.append(("push", title)) or "sent 1/1")
-    monkeypatch.setattr(notify, "telegram", lambda text, buttons=None: "sent")
+    monkeypatch.setattr(notify, "telegram", lambda text, buttons=None, bot="trade": "sent")
     monkeypatch.setattr(notify, "toast", lambda *a: seen.append(("toast",)) or "shown")
     out = notify.send("TradeGenome · GOLD", "ready", "http://127.0.0.1:8766/", ("push", "telegram"))
     assert out == {"push": "sent 1/1", "telegram": "sent"} and seen == [("push", "TradeGenome · GOLD")]

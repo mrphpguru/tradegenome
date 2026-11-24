@@ -9,8 +9,9 @@ UTC = timezone.utc
 PLAN = chains.Plan.parse({"enabled": True,
     "runs": {"nse": {"provider": "kotak", "open": "09:15", "close": "15:30", "timezone": "Asia/Kolkata"},
              "mcx": {"provider": "smartapi", "open": "09:00", "close": "23:30", "timezone": "Asia/Kolkata"}},
-    "items": [{"name": "NIFTY", "run": "nse", "expiry_count": 2}, {"name": "BANKNIFTY", "run": "nse", "expiry_count": 1},
-              {"name": "GOLD", "run": "mcx", "expiry_count": 1}]})
+    "items": [{"name": "NIFTY", "run": "nse", "segment": "nse_fo", "expiry_count": 2},
+              {"name": "BANKNIFTY", "run": "nse", "segment": "nse_fo", "expiry_count": 1},
+              {"name": "GOLD", "run": "mcx", "segment": "mcx_fo", "expiry_count": 1}]})
 MON = date(2026, 11, 23)
 OPEN_NSE = datetime(2026, 11, 23, 3, 45, tzinfo=UTC)  # 09:15 IST
 
@@ -40,11 +41,47 @@ class FakeDB:
         return Conn()
 
 
-def guard(db, running=lambda run: False):
-    alerts, repulls = [], []
+class Proc:
+    def poll(self): return 0
+    def kill(self): pass
+
+
+class Answers:
+    """What each repair capture prints (market:capture-chains output), in order; default: nothing useful."""
+    def __init__(self, *texts):
+        self.texts, self.calls = list(texts), []
+
+    def __call__(self, run, provider, force, logs):
+        self.calls.append((run, provider, force))
+        f = __import__("pathlib").Path("/tmp") / f"fg_test_{run}_{len(self.calls)}.out"
+        f.write_text(self.texts.pop(0) if self.texts else "", encoding="utf-8")
+        return Proc(), f
+
+
+class FakeBoardIO:
+    def __init__(self):
+        self.messages = {}   # id -> latest text
+        self.posts = 0
+
+    def post(self, text, bot):
+        self.posts += 1
+        self.messages[self.posts] = text
+        return "sent", self.posts
+
+    def edit(self, mid, text, bot):
+        self.messages[mid] = text
+
+
+def guard(db, running=lambda run: False, answers=None, trading=True, relog=None):
+    from bots.tradegenome_sentinel.feedguard.incident import Board
+    alerts, io = [], FakeBoardIO()
+    answers = answers or Answers()
+    relog = relog if relog is not None else []
     g = ChainGuard(alerts.append, logs=__import__("pathlib").Path("/tmp"), connect=db.connect, plan_loader=lambda: PLAN,
-                   running=running, repull=lambda run, p: repulls.append((run, p)))
-    return g, alerts, repulls
+                   running=running, repull=answers, board=Board(io.post, io.edit),
+                   relogin=lambda: (relog.append(1) or (True, "CONNECTED")), trading=lambda *a: trading)
+    g.io, g.answers = io, answers
+    return g, alerts, answers.calls
 
 
 def test_minutes_are_judged_complete_partial_missing_and_sessions_follow_ist():
@@ -74,12 +111,13 @@ def test_a_single_lost_minute_is_re_pulled_once_and_reported_in_the_5_minute_sum
     g, alerts, repulls = guard(db)
     g.tick(m0 + timedelta(seconds=45))   # the first look: sets the starting point, says nothing
     g.tick(m0 + timedelta(seconds=50))
-    assert repulls == [("nse", "smartapi")]  # NIFTY has nothing at :45, its run is done → once, the other broker
+    assert repulls == [("nse", "smartapi", False)]  # NIFTY has nothing at :45, its run is done → once, the other broker
     healthy(db, m0 + timedelta(minutes=1), 8)
     for s in range(155, 7 * 60, 10):
         g.tick(m0 + timedelta(seconds=s))
-    assert len(alerts) == 1 and alerts[0].startswith("Option chains: single minutes lost") \
-        and "NIFTY 09:45 (re-pulled)" in alerts[0] and "BANKNIFTY" not in alerts[0]
+    assert len(alerts) == 1 and alerts[0].startswith("ℹ️ Option chains: single minutes lost") \
+        and "• NIFTY 09:45 IST (repair tried)" in alerts[0] and "BANKNIFTY" not in alerts[0]
+    assert g.io.posts == 0  # a single lost minute is no incident message
 
 
 def test_an_outage_is_reported_at_once_and_ok_again_once():
@@ -91,13 +129,17 @@ def test_an_outage_is_reported_at_once_and_ok_again_once():
     g.tick(m0)  # starting point
     for s in range(10, 5 * 60, 10):
         g.tick(m0 + timedelta(seconds=s))
-    now_missing = [a for a in alerts if "MISSING now" in a]
-    assert len(now_missing) == 1 and "NIFTY: no capture since 09:45 IST" in now_missing[0]
+    assert g.io.posts == 1   # one message for the run, then only edits
+    text = g.io.messages[1]
+    assert text.startswith("🔴 NSE option chains not captured") and "NIFTY · BANKNIFTY — run nse, broker Kotak Neo" in text
+    assert "What the guard did:" in text and "repair capture via SmartAPI" in text and "Status: NOT FIXED yet" in text
+    assert "What you can do:" in text
     healthy(db, m0 + timedelta(minutes=3), 3)
     for s in range(5 * 60, 7 * 60, 10):
         g.tick(m0 + timedelta(seconds=s))
-    ok = [a for a in alerts if "OK again" in a]
-    assert len(ok) == 1 and "NIFTY from 09:48 IST — missed 3 min" in ok[0]
+    text = g.io.messages[1]
+    assert g.io.posts == 1 and text.startswith("✅") and "Status: FIXED at" in text and "lost 3 min (09:45–09:47)" in text
+    assert "What you can do" not in text and alerts == []
 
 
 def test_no_re_pull_while_the_run_is_still_running():
@@ -112,8 +154,8 @@ def test_a_whole_run_silent_at_the_open_is_one_message():
     g, alerts, _ = guard(db)
     for s in range(0, 20 * 60, 10):  # 09:05 → 09:25 IST
         g.tick(OPEN_NSE - timedelta(minutes=10) + timedelta(seconds=s))
-    nse = [a for a in alerts if "nse (" in a]
-    assert len(nse) == 1 and "holiday, or a kotak feed fault?" in nse[0]
+    nse = [t for t in g.io.messages.values() if "NSE option chains" in t]
+    assert len(nse) == 1 and "nothing since the open 09:15 IST — a holiday, or a feed fault?" in nse[0]
 
 
 def test_nothing_is_judged_from_minutes_it_did_not_read():
@@ -269,11 +311,17 @@ def test_a_market_whose_stored_bars_stop_is_reported_once_and_ok_again_once():
         ib.instrument_id = orig
 
 
-def test_pages_watch_releases_a_lock_stale_twice_and_reports_page_problems_once():
+def test_pages_watch_every_problem_is_one_tracked_message_with_steps_status_and_a_link():
+    """Owner 24 Nov: proper format; the guard fixes what it can; else the cause, what to do and the page to open;
+    one message per problem, followed until fixed."""
+    from bots.tradegenome_sentinel.feedguard.incident import Board
     from bots.tradegenome_sentinel.feedguard.pages import PagesWatch
     calls, alerts = [], []
     health = {"candles": {"ok": True, "rows": [{"name": "BANKNIFTY", "key": "NSE:BANKNIFTY:INDEX", "status": "stale", "open": True, "age": 9, "today": 0, "expected": 348}]},
-              "scheduler": {"ok": True, "rows": []}, "feeds": {"ok": True, "rows": [{"key": "kotakneo", "label": "Kotak Neo", "status": "down"}]}}
+              "scheduler": {"ok": True, "rows": []}, "feeds": {"ok": True, "rows": [{"key": "kotakneo", "label": "Kotak Neo (sidecar)", "status": "down"}]}}
+    ensure = ["kotakneo CONNECTED attempts=1 already live smartapi CONNECTED attempts=1 logged in Feed ready",
+              "kotakneo FAILED attempts=3 login refused: invalid TOTP smartapi CONNECTED attempts=1 already live Feed ready",
+              "kotakneo FAILED attempts=3 login refused: invalid TOTP Feed ready"]
 
     def run_json(args):
         calls.append(args)
@@ -283,19 +331,48 @@ def test_pages_watch_releases_a_lock_stale_twice_and_reports_page_problems_once(
             return {"stale": ["marketdata:ingest-coindcx-bus"]}
         return {"released": args[1].split("=", 1)[1].split(",")}
 
-    w = PagesWatch(alerts.append, run_json=run_json, run_text=lambda a: (True, "CONNECTED"))
+    io, syncs = FakeBoardIO(), []
+    w = PagesWatch(alerts.append, run_json=run_json, run_text=lambda a: (True, ensure.pop(0) if ensure else "kotakneo CONNECTED attempts=1 logged in"),
+                   board=Board(io.post, io.edit), sync_running=lambda: False, start_sync=lambda: syncs.append(1),
+                   link=lambda path: f"https://app.test/{path}")
     t0 = datetime(2026, 11, 23, 9, 0, tzinfo=UTC)
     w.tick(t0)
     assert not any("--release=" in " ".join(c) for c in calls)  # stale once: a job may just be starting
-    assert len(alerts) == 1 and "bars NSE BANKNIFTY index: newest bar 9 min old" in alerts[0] and "feed Kotak Neo: session down — re-login done" in alerts[0]
-    w.tick(t0 + timedelta(minutes=2))
-    assert any(c == ["schedule:release-stale-locks", "--release=marketdata:ingest-coindcx-bus"] for c in calls)
-    assert len(alerts) == 2 and "Released leftover scheduler lock" in alerts[1]
+    assert io.posts == 1 and io.messages[1].startswith("🔴 Bars not arriving — NSE BANKNIFTY index")  # the Kotak blip: no message
+    assert "started a catch-up sync" in io.messages[1] and syncs == [1]
+    assert "Open: https://app.test/admin/market-data/candles" in io.messages[1]
+    w.tick(t0 + timedelta(minutes=2))   # lock released (fixed at once); Kotak really down now: re-login fails
+    lock = next(t for t in io.messages.values() if "marketdata:ingest-coindcx-bus" in t)
+    assert lock.startswith("✅ Scheduled job stuck — marketdata:ingest-coindcx-bus") and "✔ released the leftover lock" in lock
+    feed = next(t for t in io.messages.values() if "Broker session down" in t)
+    assert feed.startswith("🔴 Broker session down — Kotak Neo (sidecar)") and "FAILED: FAILED attempts=3 login refused: invalid TOTP" in feed
+    assert "Status: NOT FIXED yet" in feed and "Open: https://app.test/admin/market-data/feed" in feed
+    w.tick(t0 + timedelta(minutes=4))   # tries again
+    w.tick(t0 + timedelta(minutes=6))   # re-login works
+    feed = next(t for t in io.messages.values() if "Broker session down" in t)
+    assert feed.startswith("✅") and feed.count("re-login (feed:ensure)") == 3 and "Status: FIXED at" in feed
     health["candles"]["rows"][0]["status"] = "live"
     health["feeds"]["rows"][0]["status"] = "ok"
-    w.tick(t0 + timedelta(minutes=4))
-    assert alerts[-1] == "Market data OK again — bars NSE BANKNIFTY index, feed Kotak Neo"
+    w.tick(t0 + timedelta(minutes=8))
+    assert io.messages[1].startswith("✅ Bars not arriving — NSE BANKNIFTY index") and "bars arriving again" in io.messages[1]
+    assert alerts == [] and io.posts == 3   # three problems, three messages; everything else is edits
+    lock = next(t for t in io.messages.values() if "marketdata:ingest-coindcx-bus" in t)
+    assert "the same problem is back" in lock   # the lock leftover again within 30 min: its message continues
 
+
+def test_the_playbook_remembers_what_fixed_a_problem_and_says_so_next_time(tmp_path):
+    from bots.tradegenome_sentinel.feedguard.incident import Board, Incident, Playbook
+    io = FakeBoardIO()
+    t0 = datetime(2026, 11, 23, 9, 0, tzinfo=UTC)
+    b = Board(io.post, io.edit, playbook=Playbook(tmp_path / "pb.json"))
+    inc = b.start(Incident("chains:mcx", "MCX option chains not captured", "GOLD", t0, cause="no_data", kind="chains"), t0)
+    inc.act(t0, "repair capture via Kotak Neo → ✔ captured GOLD")
+    b.fix("chains:mcx", t0 + timedelta(minutes=3))
+    b2 = Board(io.post, io.edit, playbook=Playbook(tmp_path / "pb.json"))   # a restart keeps what it learned
+    assert b2.playbook.best("chains", "no_data") == "repair capture via Kotak Neo"
+    b2.start(Incident("chains:mcx", "MCX option chains not captured", "GOLD", t0 + timedelta(hours=1), cause="no_data", kind="chains"),
+             t0 + timedelta(hours=1))
+    assert 'Seen before: 1 time(s), fixed 1; last 23 Nov 14:33 IST, fixed by "repair capture via Kotak Neo" in 3 min' in io.messages[2]
 
 def test_alerts_name_the_exact_market_and_contract():
     from bots.tradegenome_sentinel.feedguard.pages import market_label
@@ -303,3 +380,53 @@ def test_alerts_name_the_exact_market_and_contract():
     assert market_label({"name": "XAUUSDT", "key": "COINDCX:XAUUSDT:PERP"}) == "CoinDCX XAUUSDT (USDT perpetual)"
     assert market_label({"name": "SENSEX", "key": "BSE:SENSEX:INDEX"}) == "BSE SENSEX index"
     assert market_label({"name": "GOLD"}) == "GOLD"
+
+
+def test_the_guard_reads_each_repair_answer_and_takes_the_next_step_until_fixed():
+    """23 Nov 23:30–23:55 IST: the re-pull was refused ("No markets open": our MCX close was wrong) and nobody knew.
+    Now: refused while the bars show trading → --force; no broker session → re-login, then capture again."""
+    db = FakeDB()
+    m0 = datetime(2026, 11, 23, 12, 0, tzinfo=UTC)  # 17:30 IST, MCX open
+    for k in range(-10, 0):
+        db.add("GOLD", m0 + timedelta(minutes=k))
+    answers = Answers("No markets open — nothing captured.", "No live broker session and reconnect failed — skipping capture.",
+                      "  GOLD   2026-11-27  ok  legs=440 strikes=220 src=smartapi")
+    relog = []
+    g, alerts, calls = guard(db, answers=answers, relog=relog)
+    g.tick(m0)
+    for s in range(10, 6 * 60, 10):
+        g.tick(m0 + timedelta(seconds=s))
+    assert calls[0] == ("mcx", "kotak", False)            # first: the other broker
+    assert calls[1] == ("mcx", "smartapi", True)          # refused by our clock, bars trading → --force
+    assert calls[2] == ("mcx", "smartapi", False) and relog == [1]   # no session → re-login first
+    text = g.io.messages[1]
+    assert 'refused: "No markets open"' in text and "with --force (bars show trading)" in text
+    assert "re-login (feed:ensure) → ✔ done" in text and "✔ captured GOLD" in text
+
+
+def test_a_session_that_ends_with_the_incident_open_gets_a_closing_summary():
+    db = FakeDB()
+    m0 = datetime(2026, 11, 23, 17, 50, tzinfo=UTC)  # 23:20 IST; the test plan closes MCX at 23:30
+    for k in range(-10, 0):
+        db.add("GOLD", m0 + timedelta(minutes=k))
+    g, alerts, _ = guard(db, answers=Answers(*["No markets open — nothing captured."] * 20), trading=False)
+    g.tick(m0)
+    for s in range(10, 20 * 60, 10):
+        g.tick(m0 + timedelta(seconds=s))
+    text = g.io.messages[1]
+    assert text.startswith("⚠️ MCX option chains not captured") and "NOT FIXED before the market closed — lost" in text
+    assert "Likely cause: TradeGenome's market hours say this market is closed" in text
+    assert "not forcing a capture" in text and g.board.open == {}
+
+
+def test_after_a_repair_captures_the_next_minute_repeats_what_worked():
+    db = FakeDB()
+    m0 = datetime(2026, 11, 23, 12, 0, tzinfo=UTC)
+    for k in range(-10, 0):
+        db.add("GOLD", m0 + timedelta(minutes=k))
+    ok = "  GOLD   2026-11-27  ok  legs=440 strikes=220 src=smartapi"
+    g, _, calls = guard(db, answers=Answers("No markets open — nothing captured.", ok, ok, ok))
+    g.tick(m0)
+    for s in range(10, 4 * 60, 10):
+        g.tick(m0 + timedelta(seconds=s))
+    assert calls[1:4] == [("mcx", "smartapi", True)] * 3
