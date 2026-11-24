@@ -1,0 +1,107 @@
+"""TradeGenome Lens on Telegram (doc 97): `python -m bots.tradegenome_sentinel.lens`.
+
+Its own bot (SENTINEL_LENS_TELEGRAM_TOKEN in bots/tradegenome_sentinel/.env), so it never reads the trade bot's
+messages (Telegram lets one process read a bot). Answers only the owner's chat (SENTINEL_TELEGRAM_CHAT_ID); every
+other chat gets nothing. Pull only: it sends nothing unless asked. Read-only.
+"""
+from __future__ import annotations
+
+import json
+import sys
+import time
+import urllib.error
+from datetime import UTC, datetime
+
+from bots.tradegenome_sentinel.alerts import notify
+from bots.tradegenome_sentinel.data import native
+from bots.tradegenome_sentinel.lens import understand, words
+from bots.tradegenome_sentinel.lens.facts import Sources
+from bots.tradegenome_sentinel.store import db
+
+STATE = native.STORAGE / "lens" / "state.json"
+SLEEP_ERROR = 5
+KEYBOARD = {"keyboard": [[{"text": a}, {"text": b}] for (a, _), (b, _) in
+                         zip(understand.CATEGORIES[0::2], understand.CATEGORIES[1::2])],
+            "resize_keyboard": True, "is_persistent": True, "input_field_placeholder": "Ask in your own words…"}
+COMMANDS = [{"command": "start", "description": "What you can ask"}]
+
+
+def log(*a) -> None:
+    print(datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S"), "[lens]", *a, flush=True)
+
+
+def config() -> tuple[str, str]:
+    env = db._read_env(db.SENTINEL_ENV)
+    return env.get("SENTINEL_LENS_TELEGRAM_TOKEN", ""), env.get("SENTINEL_TELEGRAM_CHAT_ID", "")
+
+
+class Lens:
+    def __init__(self, token: str, chat: str, api, src: Sources | None = None, clock=lambda: datetime.now(UTC)):
+        self.token, self.chat, self.api, self.src, self.clock = token, chat, api, src or Sources(), clock
+
+    def say(self, text: str) -> None:
+        self.api(self.token, "sendMessage", {"chat_id": self.chat, "text": text[:4000], "disable_web_page_preview": "true",
+                                             "reply_markup": json.dumps(KEYBOARD)})
+
+    def reply_to(self, text: str) -> str:
+        ask = understand.understand(text)
+        try:
+            return words.answer(ask, self.src, self.clock())
+        except Exception as e:  # noqa: BLE001 - a broken answer is said plainly, never silence
+            log("answer failed:", ask.topic, type(e).__name__, str(e)[:200])
+            return "Something went wrong reading that. Try again in a minute, or ask another way."
+
+    def handle(self, update: dict) -> None:
+        msg = update.get("message") or {}
+        if str((msg.get("chat") or {}).get("id")) != self.chat:
+            return
+        text = (msg.get("text") or "").strip()
+        if not text:
+            return
+        try:
+            self.api(self.token, "sendChatAction", {"chat_id": self.chat, "action": "typing"})
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+            pass
+        self.say(self.reply_to(text))
+
+
+def main() -> int:
+    token, chat = config()
+    if not token or not chat:
+        log("no SENTINEL_LENS_TELEGRAM_TOKEN or chat id in bots/tradegenome_sentinel/.env: nothing to listen to")
+        while True:
+            time.sleep(3600)
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    st = json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else {}
+    me = Lens(token, chat, notify._api)
+    try:
+        notify._api(token, "setMyCommands", {"commands": json.dumps(COMMANDS)})
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+        log("command menu not set:", type(e).__name__)
+    log("listening")
+    while True:
+        try:
+            out = notify._api(token, "getUpdates", {"timeout": "10", "offset": str(st.get("offset", 0)), "allowed_updates": '["message"]'})
+            for u in out.get("result") or []:
+                st["offset"] = u["update_id"] + 1
+                STATE.write_text(json.dumps(st), encoding="utf-8")
+                try:
+                    me.handle(u)
+                except Exception as e:  # noqa: BLE001 - one bad update must not stop the next
+                    log("update failed:", type(e).__name__, str(e)[:200])
+        except urllib.error.HTTPError as e:
+            wait = SLEEP_ERROR
+            if e.code == 429:
+                try:
+                    wait = int(json.loads(e.read().decode() or "{}").get("parameters", {}).get("retry_after", 30)) + 1
+                except (ValueError, AttributeError):
+                    wait = 30
+            log("telegram refused:", e.code, f"waiting {wait}s")
+            time.sleep(wait)
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+            log("telegram not reachable:", type(e).__name__)
+            time.sleep(SLEEP_ERROR)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

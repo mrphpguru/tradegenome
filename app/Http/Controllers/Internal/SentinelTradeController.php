@@ -107,6 +107,25 @@ final class SentinelTradeController extends Controller
         ])->values()]);
     }
 
+    /**
+     * The newest trades (open and closed, voided left out), newest first, for TradeGenome Lens ("my last trades",
+     * doc 97). `limit` 1–50, default 20. Read-only.
+     */
+    public function recent(Request $request): JsonResponse
+    {
+        $userId = $this->authorizeKey($request);
+        $v = $request->validate(['limit' => ['nullable', 'integer', 'min:1', 'max:50']]);
+        $rows = StrategyExecution::query()->where('user_id', $userId)->where('status', '!=', ExecutionStatus::Voided->value)
+            ->whereNotNull('opened_at')->orderByDesc('opened_at')->orderByDesc('id')->limit($v['limit'] ?? 20)->get();
+
+        return response()->json(['trades' => $rows->map(fn (StrategyExecution $e) => [
+            'id' => $e->id, 'symbol' => $e->symbol, 'direction' => $e->direction->value, 'status' => $e->status->value,
+            'setup' => $e->sentinel_setup, 'wallet' => $e->funding_wallet, 'currency' => $e->currency,
+            'opened_at' => $e->opened_at?->toIso8601String(), 'closed_at' => $e->closed_at?->toIso8601String(),
+            'realized_pnl' => $e->realized_pnl, 'realized_r' => $e->realized_r,
+        ])->values()]);
+    }
+
     public function strategies(Request $request): JsonResponse
     {
         $userId = $this->authorizeKey($request);

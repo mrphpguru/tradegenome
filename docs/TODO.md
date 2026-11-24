@@ -282,3 +282,7 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - [ ] AB14 web page "Your journey" (Laravel, Self beat, DS-1) after AB9–AB12.
   - [ ] AB15 optional moments (after-trade tap, Sunday letter), off by default.
 - 2026-11-24: owner: "no need to focus on the web page, just the bot: TradeGenome Lens". Mockup 97 = the bot only (7 phones; journey, found-in-record, DNA and chapters answered in sentences). Doc 97 renamed (module `lens/`, service `sentinel@lens`). AB14 (web page "Your journey") DROPPED. AB11 now reads `lens/` + sentinel@lens.
+- 2026-11-24: LENS v0 BUILT, no AI (owner: "AI part we will do later"): Laravel account/summary (AccountGlance) + trades/recent with tests (LensReadRoutesTest 2 green); `lens/` module + job sentinel@lens (systemd + Windows lists) with 30 tests green (related ops/decisions tests 59 green); dry run on live strategy and market data OK. AB9 done, AB11 done without the AI. Doc 97 §11.
+  - [ ] AB16 OWNER: /revoke the Lens token in BotFather (it was pasted into chats and Telegram rate-limits it nonstop, while the ops bot's token works from the same machine = likely used elsewhere) and put the new one in the T40 live .env as SENTINEL_LENS_TELEGRAM_TOKEN (not via chat).
+  - [ ] AB17 deploy: live checkout to this commit, Laravel routes live, `systemctl enable --now sentinel@lens` after AB16.
+  - [ ] AB18 later: the AI (understand + words, number-locked), "what to work on" (AB12), sessions for own trades, news-within-the-hour in the attention line.

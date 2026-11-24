@@ -37,6 +37,7 @@ Route::redirect('/', '/admin/dashboard');  // the journal's front door is the si
 Route::prefix('internal/sentinel')->group(function () {
     Route::get('/strategies', [SentinelTradeController::class, 'strategies']);
     Route::get('/trades/open', [SentinelTradeController::class, 'open']);
+    Route::get('/trades/recent', [SentinelTradeController::class, 'recent']);  // TradeGenome Lens (doc 97)
     Route::post('/trades', [SentinelTradeController::class, 'store']);
     Route::post('/trades/{execution}/fills', [SentinelTradeController::class, 'fill'])->whereNumber('execution');
     Route::post('/trades/{execution}/note', [SentinelTradeController::class, 'note'])->whereNumber('execution');
@@ -47,6 +48,7 @@ Route::prefix('internal/sentinel')->group(function () {
     Route::get('/analytics/setups', [SentinelTradeController::class, 'setupOutcomes']);
     // the broker's wallets and their entries, for the trading-account ledger (docs/ACC-1_ACCOUNT_LEDGER.md)
     Route::post('/account/sync', [SentinelAccountController::class, 'sync']);
+    Route::get('/account/summary', [SentinelAccountController::class, 'summary']);  // TradeGenome Lens (doc 97)
 });
 
 // Fyers OAuth redirect target (the app's registered redirect_uri). Unauthenticated by necessity —

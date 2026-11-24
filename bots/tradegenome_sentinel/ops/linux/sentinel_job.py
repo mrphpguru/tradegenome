@@ -28,8 +28,9 @@ MODULES = {
     "news": ["news", "run"],
     "trail": ["trail", "run"],
     "feed-coindcx": ["live.feed_worker"],  # api-work 14 P2: the venue feed, out of the viewers
+    "lens": ["lens"],  # TradeGenome Lens (doc 97): its own Telegram bot, answers when asked, read-only
 }
-LIVE_JOBS = {"alerts", "decisions", "account", "trail"}
+LIVE_JOBS = {"alerts", "decisions", "account", "trail", "lens"}
 
 
 def viewer_argv(market: str) -> list[str]:

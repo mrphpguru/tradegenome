@@ -34,6 +34,9 @@ $jobs = @(
     # decisions (60_TRADE_DECISIONS.md): Telegram buttons, reply notes and reviews; saves notes only, no orders
     @{ Name = 'decisions'; Match = "run_module('bots.tradegenome_sentinel.decisions'"; Exe = $py;
        Args = @('-I', '-c', ('"' + "import sys, runpy; sys.path.insert(0, r'$repo'); sys.argv=['decisions']; runpy.run_module('bots.tradegenome_sentinel.decisions', run_name='__main__')" + '"')) },
+    # lens (97_ASK_BOT.md): TradeGenome Lens, its own Telegram bot; answers when asked, read-only
+    @{ Name = 'lens'; Match = "run_module('bots.tradegenome_sentinel.lens'"; Exe = $py;
+       Args = @('-I', '-c', ('"' + "import sys, runpy; sys.path.insert(0, r'$repo'); sys.argv=['lens']; runpy.run_module('bots.tradegenome_sentinel.lens', run_name='__main__')" + '"')) },
     # account sync (36_COINDCX_ACCOUNT_SYNC.md P2): CoinDCX fills → journal trades every 15 s (read-only on CoinDCX)
     @{ Name = 'account-sync'; Match = "run_module('bots.tradegenome_sentinel.account'"; Exe = $py;
        Args = @('-I', '-c', ('"' + "import sys, runpy; sys.path.insert(0, r'$repo'); sys.argv=['account', 'sync', '--loop']; runpy.run_module('bots.tradegenome_sentinel.account', run_name='__main__')" + '"')) }
@@ -167,7 +170,7 @@ function Check-Feeds {
 
 # One live machine only (doc 71): a job that talks to Telegram or CoinDCX does not start while the other machine (the
 # T40) serves the home page. Asked at most every 5 minutes.
-$liveJobs = @('alerts', 'decisions', 'account-sync', 'trail')
+$liveJobs = @('alerts', 'decisions', 'account-sync', 'trail', 'lens')
 $guardAt = [datetime]::MinValue
 $guardPeer = $null
 function OtherLive {

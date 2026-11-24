@@ -6,7 +6,10 @@ use App\Domain\Account\Brokers\CoinDcxPositionEntryMapper;
 use App\Domain\Account\Brokers\CoinDcxWalletEntryMapper;
 use App\Domain\Account\DTOs\BrokerAccountSyncData;
 use App\Domain\Account\DTOs\BrokerWalletData;
+use App\Domain\Account\Services\AccountGlance;
 use App\Domain\Account\Services\AccountSyncService;
+use App\Domain\Account\Services\CapitalOverview;
+use App\Models\User;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Internal\Concerns\AuthorizesSentinelKey;
 use Carbon\CarbonImmutable;
@@ -26,7 +29,29 @@ final class SentinelAccountController extends Controller
         private readonly AccountSyncService $sync,
         private readonly CoinDcxWalletEntryMapper $coindcx,
         private readonly CoinDcxPositionEntryMapper $positions,
+        private readonly AccountGlance $glance,
+        private readonly CapitalOverview $capital,
     ) {}
+
+    /**
+     * The account in a few facts for TradeGenome Lens (doc 97): every account's balance, result today / this week /
+     * this month with fees and funding, distance below the best result so far; plus the INR total and what is open.
+     * Read-only.
+     */
+    public function summary(Request $request): JsonResponse
+    {
+        $userId = $this->authorizeKey($request);
+        $tz = (string) (User::query()->whereKey($userId)->value('timezone') ?: 'Asia/Kolkata');
+        $capital = $this->capital->build($userId, $tz);
+
+        return response()->json([
+            'timezone' => $tz,
+            'total_inr' => $capital['totalInr'],
+            'unconverted' => $capital['unconverted'],
+            'open' => $capital['open'],
+            'accounts' => $this->glance->build($userId, $tz),
+        ]);
+    }
 
     public function sync(Request $request): JsonResponse
     {

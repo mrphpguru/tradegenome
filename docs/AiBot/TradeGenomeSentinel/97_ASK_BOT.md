@@ -151,6 +151,21 @@ unchanged; added:
 No web page (owner): links go only to pages that already exist (the chart / trade story, the account page).
 Build after §8: step 6 journey answers (the Gap per month, pattern finder, DNA, chapters); step 7 the optional moments.
 
+## 11 · Built: Lens v0, no AI (24 Nov 2026; owner: "AI part we will do later")
+
+- **Laravel:** `GET internal/sentinel/account/summary` (`Account/Services/AccountGlance`: balance, result today /
+  week / month with fees and funding, distance below the best result, the month's deepest drop; + INR total and what
+  is open) and `GET internal/sentinel/trades/recent`. Tests: `tests/Feature/Domain/Account/LensReadRoutesTest.php`.
+- **Sentinel:** `bots/tradegenome_sentinel/lens/` (understand = keywords + the 10 buttons; facts = the owners;
+  words = sentences; `__main__` = the Telegram loop) and the job `sentinel@lens` (a live job: one machine only).
+  Tests: `tests/test_sentinel_lens.py` (topics, money, every answer from a fake fact sheet, other chats ignored,
+  judging-word guard, read-only import check).
+- **Answers now:** how are things · account · trading / P&L · today / yesterday (market + your trades + setups asked)
+  · last trades · missed chances · behaviour (rule-tagged share) · strategies (tracker health) · by market · the market.
+  **Said plainly as not built yet:** time & sessions for your own trades, "what to work on".
+- **Later:** the AI (understand + words, number-locked); what to work on; sessions; news within the hour in the
+  "before anything else" line.
+
 ## History
 
 v1 (menu + table answers) and v2 (journey coach with pushes, cards and grids) were drafted on 24 Nov 2026 and
