@@ -1,7 +1,5 @@
 {
- "about": "doc 96 W1: shadow = the compute worker builds beside the viewer and both publish a digest of every build; worker = the viewer reads the worker's results (W2, not built yet). Empty = nothing changed.",
- "shadow": [
-  "btc"
- ],
+ "about": "doc 96 W1: shadow = the compute worker builds beside the viewer and both publish a digest of every build; worker = the viewer reads the worker's results (W2, not built yet). Empty = nothing changed. 25 Nov 2026: BTC shadow PASSED (1,470 minutes, 0 different) and was stopped to free 1.1 GB \u2014 the T40 swaps; W2 waits for the memory-neutral design (docs/TODO.md 25 Nov).",
+ "shadow": [],
  "worker": []
 }
