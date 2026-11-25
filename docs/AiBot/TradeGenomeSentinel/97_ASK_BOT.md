@@ -179,3 +179,40 @@ replaced the same day by this design at the owner's direction. Working name "Ask
   your trades.
 - The tracker owns the words: every health check now carries `short` beside `text`
   (`strategies/tracker.py health()`), used by Lens and any small screen; the long text stays for pages.
+
+## 13 · By condition and by version (owner 25 Nov 2026: "we have filter 15m 200 above / below, how it performs; other strategy may have other filter or version, so plan accordingly") — PLAN, not built
+
+**What exists (checked 25 Nov):** the tracker already splits paper and backtest **by session** (`detail().paper.by_session`,
+`baseline.by_session`). EMA5's **15M EMA200 side** is recorded on every live EMA5 trade at the setup (`alerts/ema5.py
+ema200_side`, a recorded fact, never a filter, research 9 Nov: full data above −25.8R, below +10.6R) but only in the
+alerts loop's trades: the tracker does not read it, the backtest baseline trades do not carry it, and no other
+strategy stamps any condition.
+
+**The design (one owner: the strategy registry + tracker; Lens only shows):**
+
+1. **Each strategy declares its conditions** in `strategies/registry.json` (code-as-config, versioned with the
+   strategy), e.g. EMA5: `ema200_15m` (above / below), `session`; EMA buy: `session`, `atr_skip`; Trendline: `session`,
+   strong break; FVG: `session`. A new strategy or version adds or drops conditions there, nowhere else.
+2. **One stamping function per condition** (engine side), the same code for backtest, paper and real, run at the
+   setup's time on closed candles only; the stamp carries the condition's version.
+3. **The tracker splits every record by every declared condition**: backtest (baselines rebuilt with the stamps, off
+   market hours, R11), paper (since live) and your real trades (through `tracker.link`). Per value: trades, % won,
+   net, avg; n always shown; "too few" below the bar; paper compared with backtest per value.
+4. **Versions:** the registry keeps each version's settings, conditions and live dates; the detail can compare
+   versions (backtest of each, paper since each went live). Turning a condition into a filter = a new version
+   (doc 81 lifecycle, owner's decision), never automatic.
+5. **Lens detail** gets a "BY CONDITION" section, glanceable, plus buttons:
+   ```
+   15M EMA200
+   ▲ Above · 📄 40 · 55% won · −$12 · 📊 250 · 50%
+   ▼ Below · 📄 49 · 67% won · +$91 · 📊 244 · 58%
+   [ By session ] [ Versions ] [ Your trades ]
+   ```
+
+**Build order:**
+- **C1 (no new data):** Lens detail shows **By session** (paper vs backtest, exists) and EMA5's **15M EMA200** split
+  of the live paper trades (exists in the alerts records), each with n.
+- **C2:** `conditions` in the registry + the tracker's generic split; EMA5 `ema200_15m` and `session` first.
+- **C3:** stamping in the baseline builders → backtest per condition (rebuild off hours); then EMA buy, Trendline, FVG.
+- **C4:** your real trades per condition (via the link).
+- **C5:** versions view.
