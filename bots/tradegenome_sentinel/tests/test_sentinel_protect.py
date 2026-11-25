@@ -20,7 +20,7 @@ def _iso(ms):
     return datetime.fromtimestamp(ms / 1000, UTC).isoformat(timespec="seconds")
 
 
-def world(tmp_path, mode="dry", lot=None, position=None, orders_=(), last="4085", setup=None):
+def world(tmp_path, mode="dry", lot=None, position=None, orders_=(), last="4085", setup=None, tp_fails=False):
     aroot = tmp_path / "a"
     store.save_state(GOLD, {"emabuy": {"trades": [{"key": "long|1", "side": "long", "entry": "4080.00", "stop": "4060.00", "status": "open", **(setup or {})}]}}, aroot)
     store.record(GOLD, {"id": "emabuy-1", "kind": "emabuy", "at_utc": _iso(NOW - 30 * 60_000), "title": "t", "text": "x", "emabuy_key": "long|1",
@@ -29,15 +29,21 @@ def world(tmp_path, mode="dry", lot=None, position=None, orders_=(), last="4085"
     st["mode"] = mode
     core.set_pin(st, PIN)
     core.save(st, tmp_path / "p.json", NOW)
-    calls, placed = [], []
+    calls, placed, targets = [], [], []
 
     def api(token, method, params):
         calls.append((method, params))
         return {"ok": True, "result": {"message_id": 5}}
     pos = position if position is not None else [{"id": "pos1", "pair": "B-XAU_USDT", "active_pos": 0.4, "stop_loss_trigger": None}]
     reads = {"positions": lambda pair: pos, "orders": lambda: list(orders_), "prices": lambda: {"B-XAU_USDT": {"last": last}}}
+    def place_tp(pid, price):
+        if tp_fails:
+            raise orders.OrderError("CoinDCX refused: HTTP 400 tp")
+        targets.append((pid, price))
+        return {"ok": 1}
     pr = Protector(api, "t", CHAT, tmp_path / "p.json", tmp_path / "audit.jsonl", reads, lambda pid, stop: placed.append((pid, stop)) or {"ok": 1},
-                   aroot, lambda: NOW)
+                   aroot, lambda: NOW, place_tp)
+    pr.targets = targets
     views = {"B-XAU_USDT": {"lots": [lot or {"key": "dcx:B-XAU_USDT:o1", "side": "long", "qty": "0.4", "entry": "4079.77", "opened_ms": NOW - 60_000, "sl": None}]}}
     return pr, views, calls, placed
 
@@ -136,7 +142,7 @@ def test_the_phone_can_turn_off_but_never_on(tmp_path):
 def test_dry_run_checks_everything_and_sends_nothing(tmp_path):
     pr, views, calls, placed = world(tmp_path)
     pr.tick(views)
-    assert "LONG GOLD ₹ INR filled" in said(calls)[0] and "SL by the rule: 4060.00" in said(calls)[0] and "DRY RUN" in said(calls)[0]
+    assert "LONG GOLD ₹ INR filled" in said(calls)[0] and "🛡 SL 4060.00 (EMA buy 15M rule)" in said(calls)[0] and "DRY RUN" in said(calls)[0]
     pr.tick(views)  # a lot is offered once
     assert len(said(calls)) == 1
     pid = next(iter(core.load(pr.path)["proposals"]))
@@ -221,3 +227,97 @@ def test_two_lots_get_no_proposal(tmp_path):
     views["B-XAU_USDT"]["lots"].append({**views["B-XAU_USDT"]["lots"][0], "key": "dcx:B-XAU_USDT:o2"})
     pr.tick(views)
     assert not said(calls)
+
+
+
+# ---- SL + TP with one PIN (owner 25 Nov 2026) ----------------------------------------------------------------------------
+
+
+def keys_of(calls, i=0):
+    msgs = [p for m, p in calls if m == "sendMessage" and "reply_markup" in p]
+    return [b["callback_data"].split("|")[0] for row in json.loads(msgs[i]["reply_markup"])["inline_keyboard"] for b in row]
+
+
+def pin_in(pr, pid, first):
+    tap(pr, f"{first}|{pid}")
+    for d in PIN:
+        tap(pr, f"pin|{pid}|{d}")
+
+
+def test_the_card_shows_the_rule_target_and_offers_both(tmp_path):
+    pr, views, calls, _ = world(tmp_path, mode="live", setup={"target": "4120.00"})
+    pr.tick(views)
+    card = said(calls)[0]
+    assert "🎯 TP 4120.00 (rule target) · +40.23 pts ≈ +$16.09 · 2.0R" in card
+    assert keys_of(calls) == ["slt", "sl", "tpc", "slno"]
+
+
+def test_sl_and_tp_with_one_pin_sl_first(tmp_path):
+    pr, views, calls, placed = world(tmp_path, mode="live", setup={"target": "4120.00"})
+    pr.tick(views)
+    pid = next(iter(core.load(pr.path)["proposals"]))
+    pin_in(pr, pid, "slt")
+    assert placed == [("pos1", "4060.00")] and pr.targets == [("pos1", "4120.00")]
+    assert said(calls)[-1].startswith("✅ SL + TP placed: LONG GOLD ₹ INR 0.4, SL 4060.00 + TP 4120.00")
+    events = [json.loads(x)["event"] for x in (tmp_path / "audit.jsonl").read_text().splitlines()]
+    assert events == ["offered", "placed", "tp placed"]
+
+
+def test_sl_only_sends_no_tp(tmp_path):
+    pr, views, calls, placed = world(tmp_path, mode="live", setup={"target": "4120.00"})
+    pr.tick(views)
+    pid = next(iter(core.load(pr.path)["proposals"]))
+    pin_in(pr, pid, "sl")
+    assert placed == [("pos1", "4060.00")] and pr.targets == [] and said(calls)[-1].startswith("✅ SL placed")
+
+
+def test_change_tp_picks_an_r_level_then_pin(tmp_path):
+    pr, views, calls, placed = world(tmp_path, mode="live", setup={"target": "4120.00"})
+    pr.tick(views)
+    pid = next(iter(core.load(pr.path)["proposals"]))
+    tap(pr, f"tpc|{pid}")
+    menu = json.loads([p for m, p in calls if m == "editMessageText"][-1]["reply_markup"])["inline_keyboard"]
+    labels = [b["text"] for row in menu for b in row]
+    assert labels == ["1R → 4099.54", "1.5R → 4109.43", "2R → 4119.31", "3R → 4139.08", "rule target → 4120.00", "‹ Back"]
+    tap(pr, f"tpv|{pid}|4119.31")
+    for d in PIN:
+        tap(pr, f"pin|{pid}|{d}")
+    assert pr.targets == [("pos1", "4119.31")] and "TP 4119.31" in said(calls)[-1]
+    tap(pr, f"tpv|{pid}|9999")  # a price not offered is ignored
+    assert len(pr.targets) == 1
+
+
+def test_a_refused_or_failed_tp_keeps_the_sl(tmp_path):
+    pr, views, calls, placed = world(tmp_path, mode="live", setup={"target": "4120.00"}, last="4121")
+    pr.tick(views)
+    pid = next(iter(core.load(pr.path)["proposals"]))
+    pin_in(pr, pid, "slt")
+    assert placed == [("pos1", "4060.00")] and pr.targets == []
+    assert said(calls)[-1].startswith("✅ SL placed") and "⚠️ TP 4120.00 NOT placed: 4120.00 is at or past the price 4121" in said(calls)[-1]
+    pr2, views2, calls2, placed2 = world(tmp_path / "b", mode="live", setup={"target": "4120.00"}, tp_fails=True)
+    pr2.tick(views2)
+    pid2 = next(iter(core.load(pr2.path)["proposals"]))
+    pin_in(pr2, pid2, "slt")
+    assert placed2 == [("pos1", "4060.00")] and "⚠️ TP 4120.00 NOT placed: CoinDCX refused: HTTP 400 tp" in said(calls2)[-1]
+
+
+def test_an_existing_tp_is_not_doubled(tmp_path):
+    pr, views, calls, placed = world(tmp_path, mode="live", setup={"target": "4120.00"},
+                                     orders_=[{"pair": "B-XAU_USDT", "order_type": "take_profit_market", "stop_price": "4130"}])
+    pr.tick(views)
+    pin_in(pr, next(iter(core.load(pr.path)["proposals"])), "slt")
+    assert placed and pr.targets == [] and "a TP order is already open at 4130" in said(calls)[-1]
+
+
+def test_a_trailing_rule_has_no_fixed_target_but_a_tp_can_be_added(tmp_path):
+    pr, views, calls, _ = world(tmp_path, mode="live", setup={"target": "4120.00", "trail": True})
+    pr.tick(views)
+    assert "🎯 No fixed target (the rule trails)" in said(calls)[0]
+    assert keys_of(calls) == ["sl", "tpc", "slno"]
+
+
+def test_dry_run_with_tp_sends_nothing(tmp_path):
+    pr, views, calls, placed = world(tmp_path, setup={"target": "4120.00"})
+    pr.tick(views)
+    pin_in(pr, next(iter(core.load(pr.path)["proposals"])), "slt")
+    assert not placed and pr.targets == [] and "Would place LONG GOLD ₹ INR 0.4, SL 4060.00 + TP 4120.00" in said(calls)[-1]

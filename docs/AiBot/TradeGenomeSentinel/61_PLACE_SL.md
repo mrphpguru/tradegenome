@@ -69,3 +69,34 @@ PIN, refusal, dry pass, order and CoinDCX's reply). Both gitignored: account dat
 `bots/tradegenome_sentinel/protect/`: `orders.py` (the one endpoint), `core.py` (PIN, switch, matching, checks),
 `flow.py` (Telegram), `__main__.py` (machine controls). Run inside the `decisions` listener. Tests:
 `tests/test_sentinel_protect.py`.
+
+## SL + TP with one PIN (owner 25 Nov 2026: "we must get option SL TP both … easy and user friendly")
+
+The fill card now shows the rule's target beside the SL, and offers both with one PIN:
+
+```
+🔴 SHORT GOLD ₹ INR filled
+Entry 3552.31 · Qty 0.25
+
+🛡 SL 3565.73 (EMA5 rule) · −13.42 pts ≈ −$3.36
+🎯 TP 3525.47 (rule target) · +26.84 pts ≈ +$6.71 · 2.0R
+
+Approve with your PIN by 06:47 IST. It acts only on this position.
+[ 🛡 SL + 🎯 TP · one PIN ]
+[ 🛡 SL only ] [ 🎯 Change TP ▸ ]
+[ Not now ]
+```
+
+- **The TP** is the rule's own fixed target (`core.setups`: EMA5, EMA buy without trail, EMA200 trendline, FVG). A rule
+  that trails shows "🎯 No fixed target (the rule trails)" with **Place SL** and **🎯 Add a TP ▸**.
+- **Change TP ▸ / Add a TP ▸**: 1R · 1.5R · 2R · 3R from the real entry (R = entry to the rule's SL) and the rule's
+  target, on the market's tick; picking one goes straight to the PIN. Only offered prices are accepted.
+- **Order of placing:** the SL first, with every check it always had; then the TP (`orders.place_target`,
+  take-profit market, the position's own target) on its own checks from the same fresh read: no TP already on the
+  position or open as an order, at or past the price refused, more than 5% away refused. A refused or failed TP
+  never undoes or blocks the SL; the reply says "⚠️ TP … NOT placed: <why>. Set it under /trades → 🎯 or in the
+  CoinDCX app."
+- Dry run checks both and sends nothing. The audit adds `tp placed` / `tp refused` / `tp failed`. The daily cap still
+  counts SLs.
+- Tests: `tests/test_sentinel_protect.py` (card, both, SL only, Change TP, refused / failed TP keeps the SL, no double
+  TP, trailing rule, dry run).

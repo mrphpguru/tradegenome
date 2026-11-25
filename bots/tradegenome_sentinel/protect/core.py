@@ -133,10 +133,13 @@ def setups(market: str, alerts_root: Path = store.ROOT) -> list[dict]:
     levels: dict[tuple, dict] = {}
     for eng in ("ema5", "emabuy", "trend200"):
         for tr in (st.get(eng) or {}).get("trades") or []:
-            levels[(eng, str(tr.get("key")))] = {"side": _side(tr.get("side", "")), "entry": tr.get("entry"), "stop": tr.get("stop")}
+            trails = bool(tr.get("trail"))
+            levels[(eng, str(tr.get("key")))] = {"side": _side(tr.get("side", "")), "entry": tr.get("entry"), "stop": tr.get("stop"),
+                                                 "target": None if trails else tr.get("target"), "trail": trails}
     for x in (st.get("ngfvg") or {}).get("last") or []:
         if "stop" in x:
-            levels[("ngfvg", str(x["key"]))] = {"side": _side(x.get("side", "")), "entry": x.get("entry"), "stop": x.get("stop")}
+            levels[("ngfvg", str(x["key"]))] = {"side": _side(x.get("side", "")), "entry": x.get("entry"), "stop": x.get("stop"),
+                                                "target": x.get("target"), "trail": False}
     out = []
     for r in store.fired(m, alerts_root):
         kind, ev = r.get("kind"), r.get("event")
@@ -191,6 +194,9 @@ def propose(st: dict, views: dict, now_ms: int, alerts_root: Path = store.ROOT) 
         p = {"id": pid, "lot": lot["key"], "market": market, "pair": m.pair, "wallet": w, "label": f"{m.label} {wallets.tag(w)}",
              "side": lot["side"], "qty": lot["qty"],
              "entry": lot["entry"], "stop": str(c["stop"]), "engine": c["engine"], "setup_key": c["key"], "at_ms": now_ms,
+             "tp": str(c["target"]) if c.get("target") else None, "tp_label": "rule target" if c.get("target") else None,
+             "rule_tp": str(c["target"]) if c.get("target") else None,
+             "trails": bool(c.get("trail")),
              "expires_ms": now_ms + EXPIRE_MS, "state": "offered", "mode": st["mode"]}
         st["proposals"][pid] = p
         out.append(p)
