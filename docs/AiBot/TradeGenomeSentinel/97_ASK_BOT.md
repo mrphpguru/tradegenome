@@ -232,3 +232,9 @@ changing the baselines; your real trades per condition through their rule trade.
 not like the format"; Telegram does not keep `<pre>` columns aligned on his phone and adds a COPY CODE bar): no tables.
 The strategy detail stays short (paper · backtest · you · differs · as backtest) with one button per condition; each
 condition is its own message, a small section per value: 📄 paper / 📊 backtest / 👤 you, one line each.
+
+**C5 built (25 Nov 2026):** a "📜 Versions" button on every strategy detail: each version newest first, when, what
+changed (the registry's `history` in its own words, references stripped), and for the live version its paper record on
+each market. The tracker's overview now serves `history` and `conditions`. Older versions have no live record of
+their own (only the results written in their history). **Later (C5b):** when a new version goes live, keep the old
+version's baseline and paper record, so two versions can be compared on the same markets and dates.

@@ -2,6 +2,7 @@
 file only rounds for speech, picks and orders. What is not built yet is said plainly, never filled in."""
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from decimal import ROUND_DOWN, Decimal, InvalidOperation
 
@@ -284,19 +285,54 @@ def strategy_detail(c: dict, full: dict | None = None) -> str:
         if same:
             out.append(" · ".join(same).capitalize())
         out += [_short(x) for x in other]
-    if (full or {}).get("by_condition"):
-        out += ["", "Split by condition: tap below"]
+    out += ["", "By condition or versions: tap below" if (full or {}).get("by_condition") else "Versions: tap below"]
     return "\n".join(out)
 
 
-def condition_keys(c: dict, full: dict | None) -> dict | None:
+def _plain(text: str) -> str:
+    """A history line without its references for the record ("(doc 78)", "(REPORT_FLIP §10–12)", "§15–17, ")."""
+    t = re.sub(r"\s*\((?:[^()]*?(?:doc \d+|§|REPORT)[^()]*)\)", "", str(text))
+    t = re.sub(r"\s*\(?(?:REPORT\S*\s*)?§[\d–\-]+\)?,?", "", t)
+    return " ".join(t.split()).strip(" ·,")
+
+
+def versions_text(sid: str, data: dict) -> str:
+    """C5 (doc 97 §13): every version of a strategy, newest first: when, what changed (the registry's history, its
+    own words, results included), and for the live version the paper record on each market. Older versions have no
+    live record: their results are the ones written in the history."""
+    st = next((x for x in data.get("strategies") or [] if x["id"] == sid), None)
+    if not st:
+        return "📜 VERSIONS\n⚪ Strategy not found."
+    cards = [c for c in data.get("cards") or [] if c["id"] == sid and c.get("status") == "live"]
+    short = SHORT_NAME.get(sid, st["name"])
+    groups: dict[str, list[dict]] = {}
+    for h in st.get("history") or []:
+        groups.setdefault(str(h.get("version")), []).append(h)
+    if st.get("version") and str(st["version"]) not in groups:
+        groups[str(st["version"])] = []
+    first = lambda v: min((h.get("date") or "") for h in groups[v]) if groups[v] else ""  # noqa: E731
+    order = sorted(groups, key=lambda v: (v == str(st.get("version")), first(v)), reverse=True)
+    out = [f"📜 {short.upper()} · VERSIONS"]
+    for v in order:
+        hs = sorted(groups[v], key=lambda h: h.get("date") or "")
+        now = v == str(st.get("version"))
+        out += ["", f"{'🟢' if now else '⚪'} {v}{' · LIVE NOW' if now else ''} · {_date(hs[0].get('date')) if hs else '?'}"]
+        out += [f"• {_date(h.get('date')) + ': ' if i else ''}{_plain(h.get('change', ''))}" for i, h in enumerate(hs)]
+        if now:
+            for c in cards:
+                out.append(f"📄 {SHORT_MARKET.get(c['market']['label'], c['market']['label'])} {_rec(c.get('paper') or {})}")
+    return "\n".join(out)
+
+
+def condition_keys(c: dict, full: dict | None) -> dict:
     conds = (full or {}).get("by_condition") or {}
+    versions = [{"text": "📜 Versions", "callback_data": f"sv|{c['id']}"}]
     if not conds:
-        return None
+        return {"inline_keyboard": [versions]}
     label = lambda v, k: (lambda x: x if x[:2].isupper() or x[:1].isdigit() else x.lower())(str(v.get("label", k)))  # noqa: E731
     btn = [{"text": f"{COND_ICON.get(k, '📐')} By {label(v, k)}", "callback_data": f"sc|{c['id']}|{c['market']['key']}|{k}"}
            for k, v in conds.items()]
-    return {"inline_keyboard": [btn[i:i + 2] for i in range(0, len(btn), 2)]}
+    return {"inline_keyboard": [*(btn[i:i + 2] for i in range(0, len(btn), 2)), versions]}
 
 
 def strategy_keys(cards: list[dict]) -> dict:
@@ -514,11 +550,13 @@ def detail(data: str, src: Sources) -> tuple[str, dict | None] | None:
     """A tapped button's answer and its buttons: "st|<strategy>|<market>" (the strategy) or
     "sc|<strategy>|<market>|<condition>" (one condition)."""
     parts = data.split("|")
-    if not ((len(parts) == 3 and parts[0] == "st") or (len(parts) == 4 and parts[0] == "sc")):
+    if not ((len(parts) == 3 and parts[0] == "st") or (len(parts) == 4 and parts[0] == "sc") or (len(parts) == 2 and parts[0] == "sv")):
         return None
     got, why = src.strategies()
     if not got:
         return f"🧪 STRATEGY\n⚪ Tracker not answering ({why}).", None
+    if parts[0] == "sv":
+        return versions_text(parts[1], got), None
     c = next((x for x in got.get("cards") or [] if x["id"] == parts[1] and x["market"]["key"] == parts[2]), None)
     if not c:
         return "🧪 STRATEGY\n⚪ Not live on that market any more.", None

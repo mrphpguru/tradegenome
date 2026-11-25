@@ -770,7 +770,8 @@ def overview(now: datetime, markets_live: dict, journal=None) -> dict:
                 except Exception as e:
                     card["error"] = f"{type(e).__name__}: {e}"[:200]
             cards.append(card)
-    return {"markets": reg["markets"], "strategies": [{k: s[k] for k in ("id", "name", "version", "timeframe", "idea", "verdict")}
+    return {"markets": reg["markets"], "strategies": [{k: s.get(k) for k in ("id", "name", "version", "timeframe", "idea", "verdict",
+                                                                         "history", "conditions")}
                                                       for s in reg["strategies"]], "cards": cards}
 
 

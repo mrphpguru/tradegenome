@@ -101,3 +101,29 @@ def test_your_real_trades_take_their_rule_trades_condition():
     for side in set(sides.values()):
         assert got[side]["trades"] == sum(1 for t in times[:2] if sides[t] == side)
     assert sum(g["net_usd"] for g in got.values()) == 1.25
+
+
+def test_versions_newest_first_live_one_with_its_paper_record():
+    data = {"strategies": [{"id": "ema5-snapback", "name": "EMA5 snap-back", "version": "0.6", "history": [
+                {"version": "0.1", "date": "2026-10-30", "change": "first idea, 41 trades, no edge"},
+                {"version": "0.6", "date": "2026-11-01", "change": "sells only · target 1 × risk (stop study, REPORT_FLIP §10–12)"},
+                {"version": "0.6", "date": "2026-11-17", "change": "same rule on silver; live on paper (doc 78)"},
+                {"version": "0.5", "date": "2026-11-01", "change": "both sides; validation FAIL"}]}],
+            "cards": [{"id": "ema5-snapback", "status": "live", "market": {"key": "xau", "label": "Gold"},
+                       "paper": {"trades": 89, "win_pct": 62.9, "net_usd": 79.4}},
+                      {"id": "ema5-snapback", "status": "not tested", "market": {"key": "eth", "label": "Ether"}, "paper": {}}]}
+    assert words.versions_text("ema5-snapback", data) == (
+        "📜 EMA5 · VERSIONS\n\n"
+        "🟢 0.6 · LIVE NOW · 01 Nov\n• sells only · target 1 × risk\n• 17 Nov: same rule on silver; live on paper\n"
+        "📄 Gold 89 · 62% won · +$79\n\n"
+        "⚪ 0.5 · 01 Nov\n• both sides; validation FAIL\n\n"
+        "⚪ 0.1 · 30 Oct\n• first idea, 41 trades, no edge")
+    assert words.versions_text("nope", data) == "📜 VERSIONS\n⚪ Strategy not found."
+    keys = words.condition_keys(CARD_C, None)
+    assert keys == {"inline_keyboard": [[{"text": "📜 Versions", "callback_data": "sv|ema5-snapback"}]]}
+
+
+def test_the_overview_serves_history_and_conditions():
+    out = tracker.overview(datetime(2026, 11, 25, tzinfo=UTC), {}, None)
+    ema = next(s for s in out["strategies"] if s["id"] == "ema5-snapback")
+    assert ema["conditions"] == ["ema200_15m", "session"] and ema["history"][0]["version"] == "0.1"

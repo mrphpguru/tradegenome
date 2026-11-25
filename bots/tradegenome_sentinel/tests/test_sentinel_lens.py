@@ -72,7 +72,7 @@ class Fake:
         return self._or("setups", SETUPS)
 
     def strategies(self):
-        return self._or("strategies", {"cards": [CARD, {**CARD, "status": "not tested", "market": {"key": "eth", "label": "Ether"}}]})
+        return self._or("strategies", {"strategies": [{"id": "ema5-snapback", "name": "EMA5 snap-back", "version": "0.6", "history": []}], "cards": [CARD, {**CARD, "status": "not tested", "market": {"key": "eth", "label": "Ether"}}]})
 
     def strategy_detail(self, sid, market):
         return self._or("detail", {"by_condition": {
@@ -184,11 +184,13 @@ def test_tapping_a_strategy_gives_its_detail():
     assert out.startswith("🟡 EMA5 · GOLD · 0.6\n3M · live since 01 Nov\n\n📄 Paper 85 · 63% won · +$81\n📊 Backtest 494 · 54% won")
     assert "👤 You took 8 of its trades" in out
     assert "🟡 DIFFERS\n📅 Fewer trades a week than the backtest" in out and "🟢 AS BACKTEST\nfine" in out
-    assert out.endswith("Split by condition: tap below") and keys["inline_keyboard"][0][0]["text"] == "📐 By 15M EMA200"
+    assert out.endswith("By condition or versions: tap below") and keys["inline_keyboard"][0][0]["text"] == "📐 By 15M EMA200"
+    assert keys["inline_keyboard"][-1] == [{"text": "📜 Versions", "callback_data": "sv|ema5-snapback"}]
+    assert words.detail("sv|ema5-snapback", Fake())[0].startswith("📜 EMA5 · VERSIONS")
     cond, _ = words.detail("sc|ema5-snapback|xau|ema200_15m", Fake())
     assert cond.startswith("📐 EMA5 · GOLD · BY 15M EMA200\n\n▼ BELOW\n📄 Paper 49 · 67% won · +$91")
     plain, none = words.detail("st|ema5-snapback|xau", Fake(detail=True))  # tracker detail down: the rest still shows
-    assert "Split by condition" not in plain and none is None
+    assert plain.endswith("Versions: tap below") and none["inline_keyboard"] == [[{"text": "📜 Versions", "callback_data": "sv|ema5-snapback"}]]
     assert words.detail("st|nope|xau", Fake())[0].endswith("Not live on that market any more.")
     assert words.detail("rubbish", Fake()) is None
 
