@@ -42,7 +42,7 @@ def backoff(failures: int, asked: int | None = None) -> int:
 
 def poll(token: str, offset: int) -> dict:
     """getUpdates as a long poll, with a socket timeout well beyond the poll's own."""
-    data = urllib.parse.urlencode({"timeout": str(POLL_S), "offset": str(offset), "allowed_updates": '["message"]'}).encode()
+    data = urllib.parse.urlencode({"timeout": str(POLL_S), "offset": str(offset), "allowed_updates": '["message","callback_query"]'}).encode()
     req = urllib.request.Request(f"https://api.telegram.org/bot{token}/getUpdates", data=data)
     with urllib.request.urlopen(req, timeout=POLL_S + 30) as r:
         return json.loads(r.read().decode("utf-8"))
@@ -57,19 +57,39 @@ class Lens:
     def __init__(self, token: str, chat: str, api, src: Sources | None = None, clock=lambda: datetime.now(UTC)):
         self.token, self.chat, self.api, self.src, self.clock = token, chat, api, src or Sources(), clock
 
-    def say(self, text: str) -> None:
+    def say(self, text: str, markup: dict | None = None) -> None:
         self.api(self.token, "sendMessage", {"chat_id": self.chat, "text": text[:4000], "disable_web_page_preview": "true",
-                                             "reply_markup": json.dumps(KEYBOARD)})
+                                             "reply_markup": json.dumps(markup or KEYBOARD)})
 
     def reply_to(self, text: str) -> str:
+        return self.reply_with_keys(text)[0]
+
+    def reply_with_keys(self, text: str) -> tuple[str, dict | None]:
         ask = understand.understand(text)
         try:
-            return words.answer(ask, self.src, self.clock())
+            return words.answer(ask, self.src, self.clock()), words.markup(ask, self.src)
         except Exception as e:  # noqa: BLE001 - a broken answer is said plainly, never silence
             log("answer failed:", ask.topic, type(e).__name__, str(e)[:200])
-            return "Something went wrong reading that. Try again in a minute, or ask another way."
+            return "Something went wrong reading that. Try again in a minute, or ask another way.", None
+
+    def tapped(self, cb: dict) -> None:
+        if str(((cb.get("message") or {}).get("chat") or {}).get("id")) != self.chat:
+            return
+        try:
+            self.api(self.token, "answerCallbackQuery", {"callback_query_id": cb.get("id", "")})
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+            pass
+        try:
+            text = words.detail(str(cb.get("data") or ""), self.src)
+        except Exception as e:  # noqa: BLE001
+            log("detail failed:", type(e).__name__, str(e)[:200])
+            text = "Something went wrong reading that. Try again in a minute."
+        if text:
+            self.say(text)
 
     def handle(self, update: dict) -> None:
+        if update.get("callback_query"):
+            return self.tapped(update["callback_query"])
         msg = update.get("message") or {}
         if str((msg.get("chat") or {}).get("id")) != self.chat:
             return
@@ -80,7 +100,7 @@ class Lens:
             self.api(self.token, "sendChatAction", {"chat_id": self.chat, "action": "typing"})
         except (urllib.error.URLError, TimeoutError, OSError, ValueError):
             pass
-        self.say(self.reply_to(text))
+        self.say(*self.reply_with_keys(text))
 
 
 def main() -> int:

@@ -31,12 +31,13 @@ SETUPS = {"rows": [{"key": "ema5", "label": "EMA5", "trades": 12, "wins": 8, "lo
                    {"key": "own", "label": "Own", "trades": 6, "wins": 3, "losses": 3, "win_rate": "0.5000", "avg_r": "0.10",
                     "r_sample": 5, "total_pnl": "-2.2500", "enough_data": True}],
           "total_trades": 18, "untagged": 0, "min_sample": 5}
-CARD = {"id": "ema5-snapback", "name": "EMA5 snap-back", "version": "0.6", "status": "live", "since": "2026-11-01",
+CARD = {"id": "ema5-snapback", "name": "EMA5 snap-back", "version": "0.6", "status": "live", "since": "2026-11-01", "timeframe": "3M",
         "market": {"key": "xau", "label": "Gold"},
         "backtest": {"trades": 494, "win_pct": 54.45}, "paper": {"trades": 85, "win_pct": 63.53, "net_usd": 81.22},
         "real": {"linked": 8},
         "health": {"level": "watch", "checks": [{"level": "ok", "text": "fine"},
-                                               {"level": "watch", "text": "Trades per week 9.1; the backtest averaged 14.8."}]}}
+                                               {"level": "watch", "text": "Trades per week 9.1; the backtest averaged 14.8.",
+                                                "short": "📅 Fewer trades a week than the backtest"}]}}
 BIAS = {"status": "ready", "session_open": True, "price": 3626.14,
         "rows": [{"tf": "1D", "status": "closed", "dir": "down"}], "summary": {"intraday": "down"},
         "location": {"price": 3626.14, "todayOpen": 3645.52}}
@@ -154,11 +155,43 @@ def test_missed_counts_the_period_only():
         "Left ones, rule: +2.0R on 1 won · −1.0R on 1 lost\n🔴 Leaving cost 1.0R\n⚪ 4 closed: too few to read much")
 
 
-def test_strategy_answer_uses_the_tracker_sentences():
-    out = say("how is EMA5 doing?")
-    assert out.endswith("🟡 EMA5 snap-back · Gold\n85 paper · won 63% (backtest 54%) · +$81.22\n"
-                        "Differs: Trades per week 9.1; the backtest averaged 14.8.\nYou took 8 for real")
-    assert "Ether" not in out
+def test_strategies_list_is_three_lines_each_with_buttons():
+    out = say("strategies")
+    assert out == ("🧪 STRATEGIES · paper since live\n\n🟡 EMA5 · Gold\n   📄 85 · 63% won · +$81\n"
+                   "   📅 Fewer trades a week than the backtest\n\n🟢 as backtest · 🟡 differs · ⚪ too early")
+    keys = words.markup(understand.understand("strategies"), Fake())
+    assert keys == {"inline_keyboard": [[{"text": "EMA5 Gold", "callback_data": "st|ema5-snapback|xau"}]]}
+    assert words.markup(understand.understand("how are things?"), Fake()) is None
+
+
+def test_your_gap_with_the_rule_comes_first_and_money_has_no_colour():
+    src = Fake()
+    card = json.loads(json.dumps(CARD))
+    card["paper"]["net_usd"] = -26.36
+    card["health"]["checks"].append({"key": "result_gap", "level": "watch", "text": "long", "short": "👤 You -2.87 pts a trade vs the rule"})
+    src.strategies = lambda: ({"cards": [card]}, None)
+    out = words.answer(understand.understand("how is EMA5 doing?"), src, NOW)
+    assert "   📄 85 · 63% won · −$26\n   👤 You −2.87 pts a trade vs the rule" in out
+
+
+def test_tapping_a_strategy_gives_its_detail():
+    out = words.detail("st|ema5-snapback|xau", Fake())
+    assert out.startswith("🟡 EMA5 SNAP-BACK 0.6 · Gold\nlive since 01 Nov")
+    assert "📄 Paper 85 · 63% won · +$81" in out and "📊 Backtest 494 · 54% won" in out and "👤 You: 8 of the rule's trades taken" in out
+    assert "CHECKS\n🟢 fine\n🟡 📅 Fewer trades a week than the backtest" in out
+    assert words.detail("st|nope|xau", Fake()).endswith("Not live on that market any more.")
+    assert words.detail("rubbish", Fake()) is None
+
+
+def test_a_tap_is_answered_in_the_owners_chat_only():
+    sent = []
+    lens = Lens("t", "42", lambda token, method, params: sent.append((method, params)) or {"ok": True}, Fake(), lambda: NOW)
+    lens.handle({"callback_query": {"id": "c1", "data": "st|ema5-snapback|xau", "message": {"chat": {"id": 7}}}})
+    assert sent == []
+    lens.handle({"callback_query": {"id": "c1", "data": "st|ema5-snapback|xau", "message": {"chat": {"id": 42}}}})
+    assert [m for m, _ in sent] == ["answerCallbackQuery", "sendMessage"] and "EMA5 SNAP-BACK" in sent[1][1]["text"]
+    lens.handle({"message": {"chat": {"id": 42}, "text": "strategies"}})
+    assert json.loads(sent[-1][1]["reply_markup"])["inline_keyboard"][0][0]["callback_data"] == "st|ema5-snapback|xau"
 
 
 def test_today_puts_the_market_beside_your_trades():

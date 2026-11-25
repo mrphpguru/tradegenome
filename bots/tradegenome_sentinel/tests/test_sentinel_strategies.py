@@ -56,6 +56,22 @@ def test_health_levels():
     assert tracker.health(base, few, [], True, None)["level"] == "early"
 
 
+def test_every_check_has_a_short_label():
+    """Lens and Telegram show the short label (owner 25 Nov 2026: readable at a glance); the long text stays for pages."""
+    base = {"trades": 400, "win_pct": 55.0, "avg_pts": 0.8, "sd_pts": 14.0, "worst_dd_usd": 70.0, "worst_streak": 6,
+            "per_week": 14.0, "avg_risk_pts": 12.0}
+    bad = tracker.stats([tr(i, "loss", "-12") for i in range(30)], weeks=2)
+    gap = {"taken": 9, "avg_entry_slip_pts": 0.5, "avg_result_gap_pts": -2.87, "result_gap_usd": -10.32}
+    checks = tracker.health(base, bad, [], False, gap)["checks"]
+    assert {c["key"] for c in checks} >= {"settings", "win_pct", "avg_pts", "drawdown", "streak", "slippage", "result_gap"}
+    for c in checks:
+        assert c["short"] and len(c["short"]) <= 48 and c["text"], c
+    short = {c["key"]: c["short"] for c in checks}
+    assert short["result_gap"] == "👤 You -2.87 pts a trade vs the rule"
+    assert short["win_pct"] == "📉 Wins below the backtest range"
+    assert short["slippage"] == "🎯 Your entries 0.5 pts worse than the rule's"
+
+
 def test_registry_and_baseline_files_agree():
     reg = tracker.registry()
     keys = {m["key"] for m in reg["markets"]}

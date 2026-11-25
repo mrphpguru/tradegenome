@@ -170,3 +170,12 @@ Build after §8: step 6 journey answers (the Gap per month, pattern finder, DNA,
 
 v1 (menu + table answers) and v2 (journey coach with pushes, cards and grids) were drafted on 24 Nov 2026 and
 replaced the same day by this design at the owner's direction. Working name "Ask" became "TradeGenome Lens".
+
+## 12 · Strategies at a glance (owner 25 Nov 2026: "message is not well format" → "I like your idea")
+
+- The list: per strategy at most three lines — health icon + short name (🟢 as backtest · 🟡 differs · ⚪ too
+  early), the rule's paper record (trades · % won · whole $, sign but no colour), and one line for what differs
+  (your gap with the rule first). One button per strategy opens its detail: paper beside backtest, every check,
+  your trades.
+- The tracker owns the words: every health check now carries `short` beside `text`
+  (`strategies/tracker.py health()`), used by Lens and any small screen; the long text stays for pages.

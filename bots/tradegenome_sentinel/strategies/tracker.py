@@ -372,16 +372,18 @@ def execution_gap(paper: list[dict], links: dict, fee=None, lots=None, dp: int =
 # ---- health ---------------------------------------------------------------------------------------------------------
 
 def health(base: dict, live: dict, live_trades: list[dict], settings_ok: bool, gap: dict | None) -> dict:
-    """Checks of paper against backtest (and real against paper), each ok / early / watch / alert with a plain fact."""
+    """Checks of paper against backtest (and real against paper), each ok / early / watch / alert with a plain fact and a
+    short label for small screens (Lens, Telegram; owner 25 Nov 2026: readable at a glance)."""
     checks = []
-    add = lambda key, level, text: checks.append({"key": key, "level": level, "text": text})
+    add = lambda key, level, text, short: checks.append({"key": key, "level": level, "text": text, "short": short})
     if not settings_ok:
-        add("settings", "alert", "The live engine is not running this version's settings: its signals are not this strategy.")
+        add("settings", "alert", "The live engine is not running this version's settings: its signals are not this strategy.",
+            "⚙️ Live settings differ from this version")
     n = live.get("trades", 0)
     if base.get("trades"):
         p0, mu, sd = base["win_pct"] / 100, base["avg_pts"], base["sd_pts"]
         if not n:
-            add("sample", "early", "No closed paper trade yet.")
+            add("sample", "early", "No closed paper trade yet.", "No paper trade yet")
         else:
             early = n < EARLY
             lo, hi = 100 * (p0 - 1.96 * math.sqrt(p0 * (1 - p0) / n)), 100 * (p0 + 1.96 * math.sqrt(p0 * (1 - p0) / n))
@@ -389,42 +391,54 @@ def health(base: dict, live: dict, live_trades: list[dict], settings_ok: bool, g
             lvl = "early" if early else "alert" if w < lo else "ok"
             add("win_pct", lvl, f"Won {w} % of {n} trades; the backtest won {base['win_pct']} % "
                 f"(expected range for {n} trades: {max(lo, 0):.0f}–{min(hi, 100):.0f} %)."
-                + (" Below the range." if w < lo else " Above the range." if w > hi else ""))
+                + (" Below the range." if w < lo else " Above the range." if w > hi else ""),
+                "📉 Wins below the backtest range" if w < lo else "📈 Wins above the backtest range" if w > hi else "Win rate as backtest")
             m_lo = mu - 1.96 * sd / math.sqrt(n)
             lvl = "early" if early else "alert" if live["avg_pts"] < m_lo else "ok"
             add("avg_pts", lvl, f"Average {live['avg_pts']:+} pts per trade after fees; backtest {mu:+} "
-                f"(range for {n} trades: {m_lo:+.2f} to {mu + 1.96 * sd / math.sqrt(n):+.2f}).")
+                f"(range for {n} trades: {m_lo:+.2f} to {mu + 1.96 * sd / math.sqrt(n):+.2f}).",
+                "📉 Per trade below the backtest range" if live["avg_pts"] < m_lo else "Per trade as backtest")
             if live.get("worst_dd_usd") is not None:
                 r = live["worst_dd_usd"] / base["worst_dd_usd"] if base["worst_dd_usd"] else 0
                 add("drawdown", "alert" if r > 1.5 else "watch" if r > 1 else "ok",
                     f"Worst drawdown ${live['worst_dd_usd']:.2f}; the backtest's worst in {base['trades']} trades was "
-                    f"${base['worst_dd_usd']:.2f} ({r:.0%} of it).")
+                    f"${base['worst_dd_usd']:.2f} ({r:.0%} of it).",
+                    f"💸 Drawdown {r:.0%} of the backtest's worst" if r > 1 else "Drawdown within the backtest's")
             add("streak", "watch" if live["worst_streak"] > base["worst_streak"] else "ok",
-                f"Longest losing run {live['worst_streak']}; backtest longest {base['worst_streak']}.")
+                f"Longest losing run {live['worst_streak']}; backtest longest {base['worst_streak']}.",
+                f"🔁 Losing run {live['worst_streak']}, backtest {base['worst_streak']}" if live["worst_streak"] > base["worst_streak"]
+                else "Losing runs as backtest")
             if live.get("per_week") is not None and base.get("per_week") and (live.get("weeks") or 0) >= 1:
                 r = live["per_week"] / base["per_week"]
                 add("frequency", "watch" if r < 0.5 or r > 1.5 else "ok",
-                    f"{live['per_week']} trades a week; backtest {base['per_week']} ({r:.0%}).")
+                    f"{live['per_week']} trades a week; backtest {base['per_week']} ({r:.0%}).",
+                    "📅 Fewer trades a week than the backtest" if r < 0.5 else "📅 More trades a week than the backtest" if r > 1.5
+                    else "Trades a week as backtest")
             if live.get("avg_risk_pts") and base.get("avg_risk_pts"):
                 r = live["avg_risk_pts"] / base["avg_risk_pts"]
                 add("stop_size", "watch" if r < 0.7 or r > 1.3 else "ok",
                     f"Average stop {live['avg_risk_pts']} pts; backtest {base['avg_risk_pts']} pts ({r:.0%}): "
                     + ("candles are bigger than in the backtest." if r > 1.3 else "candles are smaller than in the backtest." if r < 0.7
-                       else "candle size is like the backtest."))
+                       else "candle size is like the backtest."),
+                    "📏 Stops bigger than in the backtest" if r > 1.3 else "📏 Stops smaller than in the backtest" if r < 0.7
+                    else "Stops as backtest")
             if len(live_trades) >= ROLL:
                 last = stats(live_trades[-ROLL:])
                 add("last_20", "watch" if last["avg_pts"] < m_lo else "ok",
-                    f"Last {ROLL} trades: won {last['win_pct']} %, {last['avg_pts']:+} pts a trade, ${last['net_usd']:+.2f}.")
+                    f"Last {ROLL} trades: won {last['win_pct']} %, {last['avg_pts']:+} pts a trade, ${last['net_usd']:+.2f}.",
+                    f"📉 Last {ROLL} trades below the backtest range" if last["avg_pts"] < m_lo else f"Last {ROLL} as backtest")
     if gap and gap["taken"]:
         few = gap["taken"] < 5
         s = gap["avg_entry_slip_pts"]
         if s is not None:
             add("slippage", "early" if few else "watch" if s > 0.5 else "ok", f"Your entries average {abs(s)} pts {'worse' if s > 0 else 'better'} than the rule's entry "
-                f"({gap['taken']} linked trade{'s' if gap['taken'] != 1 else ''}).")
+                f"({gap['taken']} linked trade{'s' if gap['taken'] != 1 else ''}).",
+                f"🎯 Your entries {abs(s)} pts {'worse' if s > 0 else 'better'} than the rule's")
         if gap["avg_result_gap_pts"] is not None:
             g = gap["avg_result_gap_pts"]
             add("result_gap", "early" if few else "watch" if g < -1 else "ok", f"Your linked trades made {g:+} pts a trade compared with the rule's paper trade "
-                f"(${gap['result_gap_usd']:+.2f} at 0.40 lots).")
+                f"(${gap['result_gap_usd']:+.2f} at 0.40 lots).",
+                f"👤 You {g:+} pts a trade vs the rule")
     worst = max((LEVELS.index(c["level"]) for c in checks if c["level"] != "early"), default=0)
     if worst == LEVELS.index("ok") and n < EARLY:
         worst = LEVELS.index("early")

@@ -190,25 +190,67 @@ def missed_lines(s: dict) -> list[str]:
     return out
 
 
+SHORT_NAME = {"ema5-snapback": "EMA5", "ema-buy-15m": "EMA buy", "ema200-trendline": "Trendline", "ng-fvg-choch": "FVG"}
+SHORT_MARKET = {"Crude oil": "Crude", "Natural gas": "Natgas"}
+
+
+def _name(c: dict) -> str:
+    return f"{SHORT_NAME.get(c['id'], c['name'])} · {SHORT_MARKET.get(c['market']['label'], c['market']['label'])}"
+
+
+def _dollars(v) -> str:
+    d = _d(v)
+    if d is None:
+        return "—"
+    whole = int(abs(d).to_integral_value(ROUND_DOWN))
+    return f"{'+' if d > 0 and whole else '−' if d < 0 and whole else ''}${whole:,}"
+
+
+def _short(check: dict) -> str:
+    return str(check.get("short") or check.get("text") or "").replace("-", "−").rstrip(".")
+
+
+def _level(c: dict) -> str:
+    p = c.get("paper") or {}
+    return (c.get("health") or {}).get("level", "early") if p.get("trades") else "early"
+
+
 def strategy_lines(c: dict) -> list[str]:
-    p, b, h = c.get("paper") or {}, c.get("backtest") or {}, c.get("health") or {}
-    level = h.get("level") if p.get("trades") else "early"
-    title = f"{HEALTH_ICON.get(level, '⚪')} {c['name']} · {c['market']['label']}"
+    """At most three lines (owner 25 Nov 2026): the health icon and name; the rule's paper record; one line for what
+    differs (your trades vs the rule first). Money has its sign, never a colour, so a loss never sits beside a green."""
+    p, level = c.get("paper") or {}, _level(c)
+    out = [f"{HEALTH_ICON.get(level, '⚪')} {_name(c)}"]
     if not p.get("trades"):
-        return [title, f"No paper trades yet (live since {_date(c.get('since'))})"]
-    out = [title, f"{p['trades']} paper · won {_pct(p.get('win_pct'))} (backtest {_pct(b.get('win_pct'))}) · "
-                  f"{money(p.get('net_usd'), 'USDT', True)}"]
-    if level == "early":
-        out.append("Too early to compare with the backtest")
-    elif level == "ok":
-        out.append("Matches its backtest so far")
-    elif level in ("watch", "alert"):
-        diff = next((x["text"] for x in h.get("checks") or [] if x.get("level") in ("watch", "alert")), None)
-        out.append(f"Differs: {diff}" if diff else "Something differs from the backtest")
-    real = c.get("real") or {}
-    if real.get("linked"):
-        out.append(f"You took {real['linked']} for real")
+        return [*out, f"   📄 no paper trade yet · live since {_date(c.get('since'))}"]
+    out.append(f"   📄 {p['trades']} · {_pct(p.get('win_pct'))} won · {_dollars(p.get('net_usd'))}" + (" · too early" if level == "early" else ""))
+    checks = [x for x in (c.get("health") or {}).get("checks") or [] if x.get("level") in ("watch", "alert")]
+    checks.sort(key=lambda x: x.get("key") != "result_gap")
+    if checks:
+        out.append(f"   {_short(checks[0])}")
     return out
+
+
+def strategy_detail(c: dict) -> str:
+    """One strategy on one market in full (the tap on its button): paper beside backtest, every check, your trades."""
+    p, b, level = c.get("paper") or {}, c.get("backtest") or {}, _level(c)
+    out = [f"{HEALTH_ICON.get(level, '⚪')} {c['name'].upper()} {c.get('version', '')} · {c['market']['label']}".replace("  ", " "),
+           f"live since {_date(c.get('since'))} · {c.get('timeframe') or ''}".rstrip(" ·"), ""]
+    if p.get("trades"):
+        out.append(f"📄 Paper {p['trades']} · {_pct(p.get('win_pct'))} won · {_dollars(p.get('net_usd'))}")
+    out.append(f"📊 Backtest {b.get('trades', '—')} · {_pct(b.get('win_pct'))} won · {_dollars(b.get('net_usd'))}")
+    real = c.get("real") or {}
+    if real.get("linked") is not None:
+        out.append(f"👤 You: {real.get('linked')} of the rule's trades taken")
+    checks = (c.get("health") or {}).get("checks") or []
+    if checks:
+        out += ["", "CHECKS"]
+        out += [f"{HEALTH_ICON.get(x.get('level'), '⚪')} {_short(x)}" for x in checks]
+    return "\n".join(out)
+
+
+def strategy_keys(cards: list[dict]) -> dict:
+    btn = [{"text": _name(c).replace(" · ", " "), "callback_data": f"st|{c['id']}|{c['market']['key']}"} for c in cards]
+    return {"inline_keyboard": [btn[i:i + 2] for i in range(0, len(btn), 2)]}
 
 
 def _pct(v) -> str:
@@ -387,19 +429,46 @@ def _behaviour(ask, src, today, acct) -> str:
     return "\n".join(out)
 
 
-def _strategies(ask, src, today, acct) -> str:
+def _live_cards(ask, src) -> tuple[list[dict] | None, str | None]:
     data, why = src.strategies()
     if not data:
-        return f"🧪 STRATEGIES\n⚪ Tracker not answering ({why})."
+        return None, why
     cards = [c for c in data.get("cards") or [] if c.get("status") == "live"]
     if ask.strategy:
         cards = [c for c in cards if c["id"] == STRATEGY_IDS.get(ask.strategy)]
     if ask.markets:
         cards = [c for c in cards if c["market"]["key"] in ask.markets] or cards
+    return cards, None
+
+
+def _strategies(ask, src, today, acct) -> str:
+    cards, why = _live_cards(ask, src)
+    if cards is None:
+        return f"🧪 STRATEGIES\n⚪ Tracker not answering ({why})."
     if not cards:
         return "🧪 STRATEGIES\n⚪ That strategy is not live on any market."
-    blocks = ["\n".join(strategy_lines(c)) for c in cards[:5]]
-    return "\n\n".join([head_line("🧪", "Strategies", "🟢 matches · 🟡 differs · ⚪ early"), *blocks])
+    blocks = ["\n".join(strategy_lines(c)) for c in cards[:6]]
+    return "\n\n".join([head_line("🧪", "Strategies", "paper since live"), *blocks, "🟢 as backtest · 🟡 differs · ⚪ too early"])
+
+
+def markup(ask: Ask, src: Sources) -> dict | None:
+    """Inline buttons that belong to an answer (a strategy list: one button per strategy for its detail)."""
+    if ask.topic != "strategies":
+        return None
+    cards, _ = _live_cards(ask, src)
+    return strategy_keys(cards[:6]) if cards else None
+
+
+def detail(data: str, src: Sources) -> str | None:
+    """A tapped button's answer: "st|<strategy id>|<market>"."""
+    parts = data.split("|")
+    if len(parts) != 3 or parts[0] != "st":
+        return None
+    got, why = src.strategies()
+    if not got:
+        return f"🧪 STRATEGY\n⚪ Tracker not answering ({why})."
+    c = next((x for x in got.get("cards") or [] if x["id"] == parts[1] and x["market"]["key"] == parts[2]), None)
+    return strategy_detail(c) if c else "🧪 STRATEGY\n⚪ Not live on that market any more."
 
 
 def _instruments(ask, src, today, acct) -> str:
