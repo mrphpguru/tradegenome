@@ -225,3 +225,10 @@ identical to `ema200_side` in `tests/test_sentinel_lens_conditions.py`. Lens: a 
 "BY 15M EMA200" and "BY SESSION" (📄 paper · 📊 backtest, ⚪ under 10 trades). First live reading, EMA5 gold paper
 since the backtest: above 35 trades +$37 · below 48 trades +$46 · 6 not known (too few candles recorded then).
 Next: C3 (the baselines carry `ema200_15m` → backtest per side), C4 (your trades per condition), C5 (versions).
+
+**C3 + C4 built, and the detail's look settled (25 Nov 2026):** backtest conditions files beside the EMA5 baselines
+(`tracker conditions <id> <market>`; gold 245 above / 249 below, silver 263 / 273, crude 126 / 93 / 8 not known), never
+changing the baselines; your real trades per condition through their rule trade. Look (owner: "still messed", "I do
+not like the format"; Telegram does not keep `<pre>` columns aligned on his phone and adds a COPY CODE bar): no tables.
+The strategy detail stays short (paper · backtest · you · differs · as backtest) with one button per condition; each
+condition is its own message, a small section per value: 📄 paper / 📊 backtest / 👤 you, one line each.

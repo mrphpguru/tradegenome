@@ -180,14 +180,16 @@ def test_your_gap_with_the_rule_comes_first_and_money_has_no_colour():
 
 
 def test_tapping_a_strategy_gives_its_detail():
-    out = words.detail("st|ema5-snapback|xau", Fake())
-    assert out.startswith("<b>🟡 EMA5 snap-back 0.6 · Gold</b>\n3M · live since 01 Nov\n<pre>")
-    assert "Trades     85       494" in out and "Won       63%       54%" in out and "👤 You took 8 of its trades" in out
-    assert "<b>🟡 Differs</b>\n📅 Fewer trades a week than the backtest" in out
-    assert "<b>🟢 As backtest</b>\nfine" in out
-    assert out.endswith("<b>15M EMA200</b> · paper\n<pre>       n won  net\nBelow 49 67% +$91\nAbove 40 55% −$12</pre>")
-    assert "15M EMA200" not in words.detail("st|ema5-snapback|xau", Fake(detail=True))  # tracker detail down: the rest still shows
-    assert words.detail("st|nope|xau", Fake()).endswith("Not live on that market any more.")
+    out, keys = words.detail("st|ema5-snapback|xau", Fake())
+    assert out.startswith("🟡 EMA5 · GOLD · 0.6\n3M · live since 01 Nov\n\n📄 Paper 85 · 63% won · +$81\n📊 Backtest 494 · 54% won")
+    assert "👤 You took 8 of its trades" in out
+    assert "🟡 DIFFERS\n📅 Fewer trades a week than the backtest" in out and "🟢 AS BACKTEST\nfine" in out
+    assert out.endswith("Split by condition: tap below") and keys["inline_keyboard"][0][0]["text"] == "📐 By 15M EMA200"
+    cond, _ = words.detail("sc|ema5-snapback|xau|ema200_15m", Fake())
+    assert cond.startswith("📐 EMA5 · GOLD · BY 15M EMA200\n\n▼ BELOW\n📄 Paper 49 · 67% won · +$91")
+    plain, none = words.detail("st|ema5-snapback|xau", Fake(detail=True))  # tracker detail down: the rest still shows
+    assert "Split by condition" not in plain and none is None
+    assert words.detail("st|nope|xau", Fake())[0].endswith("Not live on that market any more.")
     assert words.detail("rubbish", Fake()) is None
 
 
@@ -197,8 +199,8 @@ def test_a_tap_is_answered_in_the_owners_chat_only():
     lens.handle({"callback_query": {"id": "c1", "data": "st|ema5-snapback|xau", "message": {"chat": {"id": 7}}}})
     assert sent == []
     lens.handle({"callback_query": {"id": "c1", "data": "st|ema5-snapback|xau", "message": {"chat": {"id": 42}}}})
-    assert [m for m, _ in sent] == ["answerCallbackQuery", "sendMessage"] and "EMA5 snap-back" in sent[1][1]["text"]
-    assert sent[1][1]["parse_mode"] == "HTML"
+    assert [m for m, _ in sent] == ["answerCallbackQuery", "sendMessage"] and "EMA5 · GOLD" in sent[1][1]["text"]
+    assert "parse_mode" not in sent[1][1] and "sc|ema5-snapback|xau|ema200_15m" in sent[1][1]["reply_markup"]
     lens.handle({"message": {"chat": {"id": 42}, "text": "strategies"}})
     assert json.loads(sent[-1][1]["reply_markup"])["inline_keyboard"][0][0]["callback_data"] == "st|ema5-snapback|xau"
 

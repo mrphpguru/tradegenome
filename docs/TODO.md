@@ -300,3 +300,4 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - [ ] C4 real trades per condition via tracker.link.
   - [ ] C5 versions view.
 - 2026-11-25: C1 + C2 DONE: conditions declared in registry.json, tracker.by_condition (paper; backtest for session), EMA5 ema200_15m via ema5.ema200_sides (identical to the alerts' tags on all 38 live gold trades + test); Lens detail shows BY 15M EMA200 / BY SESSION. Tests 70 green (lens, conditions, ema5). Next C3–C5 as above.
+- 2026-11-25: C3 + C4 DONE (backtest conditions files for EMA5 gold / silver / crude; your real trades per condition). Lens look settled after the owner's "still messed": no <pre> tables (not aligned on his phone, COPY CODE bar); detail short + one button per condition, each condition its own plain message. Tests 48 green. C5 (versions) next.
