@@ -19,6 +19,7 @@ as the backtest's session series). Pure functions; the alert loop (alerts/__main
 """
 from __future__ import annotations
 
+import bisect
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -400,9 +401,10 @@ def ema200_sides(minutes: dict, times: list[int]) -> dict[int, str | None]:
     for ms in times:
         day = datetime.fromtimestamp(ms / 1000, UTC).replace(hour=0, minute=0, second=0, microsecond=0)
         by_start.setdefault(int((day - timedelta(days=EMA200_DAYS - 1)).timestamp() * 1000), []).append(ms)
+    keys = sorted(minutes)
     for start, group in by_start.items():
         end = max(group)
-        window = {t: v for t, v in minutes.items() if start <= t <= end}
+        window = {t: minutes[t] for t in keys[bisect.bisect_left(keys, start):bisect.bisect_right(keys, end)]}
         bars = m3_candles(window, step=M15)
         ends = [t + M15 for t, _ in bars]
         a, x, emas = 2 / 201, None, []

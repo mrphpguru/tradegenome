@@ -164,14 +164,86 @@ def split_values(trades: list[dict], values: list[str | None], lots=None, dp: in
             for k, g in sorted(groups.items())}
 
 
+def conditions_path(st: dict, market: str) -> Path | None:
+    rel = (st["markets"].get(market) or {}).get("baseline")
+    return ROOT / rel.replace(".json", "_conditions.json") if rel else None
+
+
+def build_conditions(sid: str, market: str) -> Path:
+    """The backtest trades' conditions (doc 97 §13 C3), beside the baseline, never changing it: each declared
+    condition that needs market data (now ema200_15m) labelled for every baseline trade from the same minutes the
+    baseline was built from, with the same code as the alerts and the paper split."""
+    st = find(sid)
+    base = baseline(st, market) if st else None
+    if not st or base is None:
+        raise SystemExit(f"no baseline for {sid} on {market}")
+    trades = [t for t in base["trades"] if t.get("entry_ms")]
+    values: dict[str, dict[str, str | None]] = {}
+    if "ema200_15m" in (st.get("conditions") or []):
+        if market == "xau":
+            rows = json.loads((REPO / "storage/bot-backtest/xau_usdt_1m.json").read_bytes())["rows"]
+            minutes = {int(r["time"]): tuple(Decimal(str(r[k])) for k in ("open", "high", "low", "close")) for r in rows}
+        else:
+            from bots.tradegenome_sentinel.alerts import store
+            from bots.tradegenome_sentinel.store import instrument_bars
+            from bots.tradegenome_sentinel.store.db import connect
+            conn = connect()
+            minutes = {int(t): (Decimal(str(o)), Decimal(str(h)), Decimal(str(lo)), Decimal(str(x)))
+                       for t, o, h, lo, x in instrument_bars.minutes(conn, store.MARKETS[market].pair, 0, base["data"]["to_ms"])}
+            conn.close()
+        sides = ema5.ema200_sides(minutes, [t["entry_ms"] for t in trades])
+        values["ema200_15m"] = {str(t["entry_ms"]): sides.get(t["entry_ms"]) for t in trades}
+    p = conditions_path(st, market)
+    p.write_text(json.dumps({"format": "tg-sentinel-conditions/1", "strategy": sid, "version": st["version"], "market": market,
+                             "baseline_sha256": base["data"].get("sha256"), "built_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                             "values": values}, indent=1), encoding="utf-8")
+    return p
+
+
+def backtest_by(cond: str, st: dict, market: str, base_full: dict | None, lots=None, dp: int = 2) -> dict | None:
+    """The backtest split by a condition: session from the baseline itself; others from the conditions file, only
+    when it was built from this very baseline (same data stamp)."""
+    if base_full is None:
+        return None
+    trades = taken([{**t, "skipped": False} for t in base_full["trades"] if t.get("entry_ms")])
+    if cond == "session":
+        return split(trades, session, lots, dp)
+    p = conditions_path(st, market)
+    if p is None or not p.exists():
+        return None
+    got = json.loads(p.read_text(encoding="utf-8"))
+    if got.get("baseline_sha256") != base_full["data"].get("sha256") or cond not in got.get("values", {}):
+        return None
+    vals = got["values"][cond]
+    return split_values(trades, [vals.get(str(t["entry_ms"])) for t in trades], lots, dp)
+
+
+def real_by(cond: str, candidates: list[dict], links: dict, ctx: dict) -> dict:
+    """Your closed real trades that follow a rule trade (doc 97 §13 C4), grouped by that rule trade's condition: the
+    condition is the market's at the setup, so a real trade gets its paper twin's label. Money is the journal's."""
+    pairs = [(p, links[p["entry_ms"]]) for p in candidates if p["entry_ms"] in links and links[p["entry_ms"]]["status"] == "closed"]
+    vals = condition_values(cond, [p for p, _ in pairs], ctx) if pairs else []
+    groups: dict[str, list] = {}
+    for (_, r), v in zip(pairs, vals):
+        groups.setdefault(v or "not known", []).append(r)
+    out = {}
+    for k, rs in sorted(groups.items()):
+        pnl = sum((Decimal(str(r["realized_pnl"])) for r in rs if r.get("realized_pnl") is not None), Decimal(0))
+        wins = sum(1 for r in rs if r.get("realized_pnl") is not None and Decimal(str(r["realized_pnl"])) > 0)
+        out[k] = {"trades": len(rs), "wins": wins, "win_pct": round(100 * wins / len(rs), 2), "net_usd": float(round(pnl, 2))}
+    return out
+
+
 def by_condition(st: dict, paper: list[dict], base: dict | None, ctx: dict, lots=None, dp: int = 2) -> dict:
     """Every declared condition: the paper trades split by it, and the backtest where the baseline carries it."""
     out = {}
     for cond in st.get("conditions") or []:
         try:
+            bt = (backtest_by(cond, st, ctx["market"], ctx.get("base_full"), lots, dp) if ctx.get("market")
+                  else (base or {}).get("by_session") if cond == "session" else None)
             out[cond] = {"label": CONDITION_LABELS.get(cond, cond),
                          "paper": split_values(paper, condition_values(cond, paper, ctx), lots, dp),
-                         "backtest": (base or {}).get("by_session") if cond == "session" else None}
+                         "backtest": bt}
         except Exception as e:  # noqa: BLE001 - one condition failing never hides the others or the page
             out[cond] = {"label": CONDITION_LABELS.get(cond, cond), "error": f"{type(e).__name__}: {e}"[:160]}
     return out
@@ -540,7 +612,7 @@ def detail(sid: str, market: str, now: datetime, live_dir: Path | None, live_all
                     "void": sum(not x["skipped"] and x["status"] == "void" for x in rows),
                     "atr_skipped": sum(not x["skipped"] and x["status"] == "skip" for x in rows),
                     "skipped": sum(x["skipped"] for x in rows)}
-    ctx = {}
+    ctx = {"market": market, "base_full": base}
     if "ema200_15m" in (st.get("conditions") or []) and live_dir is not None:
         ctx["ema200_minutes"] = ema5.recent_minutes(now, days=days + ema5.EMA200_DAYS, root=live_dir)
     out["by_condition"] = by_condition(st, fwd, out["baseline"], ctx, lots, dp)
@@ -560,6 +632,13 @@ def detail(sid: str, market: str, now: datetime, live_dir: Path | None, live_all
             out["real"] = {"error": f"journal not reachable: {type(e).__name__}"}
     else:
         out["real"] = None
+    if links:
+        for cond, v in out["by_condition"].items():
+            if "error" not in v:
+                try:
+                    v["real"] = real_by(cond, candidates, links, ctx)
+                except Exception as e:  # noqa: BLE001
+                    v["real_error"] = f"{type(e).__name__}: {e}"[:160]
     out["health"] = health(base["stats"], out["paper"]["stats"], fwd, not diffs, gap)
     # doc 76: the session table, the same for every strategy (backtest · paper · live · your trades by session)
     try:
@@ -699,10 +778,15 @@ if __name__ == "__main__":
     if len(sys.argv) in (4, 5) and sys.argv[1] == "build-sessions":
         print(build_sessions_baseline(sys.argv[2], sys.argv[3], Path(sys.argv[4]) if len(sys.argv) == 5 else None))
         raise SystemExit(0)
+    if len(sys.argv) == 4 and sys.argv[1] == "conditions":
+        p = build_conditions(sys.argv[2], sys.argv[3])
+        got = json.loads(p.read_text(encoding="utf-8"))["values"]
+        print("written", p, {k: {s: sum(1 for x in v.values() if x == s) for s in ("above", "below", None)} for k, v in got.items()})
+        raise SystemExit(0)
     if len(sys.argv) == 4 and sys.argv[1] == "build":
         sys.stdout.reconfigure(encoding="utf-8")
         p = build_baseline(sys.argv[2], sys.argv[3])
         b = json.loads(p.read_text(encoding="utf-8"))
         print("written", p, json.dumps(b["stats"]), json.dumps({k: (v["trades"], v.get("net_usd")) for k, v in b["periods"].items()}))
     else:
-        raise SystemExit("usage: python -m bots.tradegenome_sentinel.strategies.tracker build <strategy> <market>")
+        raise SystemExit("usage: python -m bots.tradegenome_sentinel.strategies.tracker build|conditions <strategy> <market>")

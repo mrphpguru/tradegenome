@@ -271,7 +271,12 @@ def condition_block(cond: dict) -> str:
         name = VALUE_NAME.get(k, k) + ("*" if star else "")
         rows.append([name, *_cells(paper.get(k))] + (["│", *_cells(bt.get(k))] if bt else []))
     head = ["", "n", "won", "net"] + (["│", "n", "won", "net"] if bt else [])
-    return title + "\n" + table(head, rows, " ") + ("\n* fewer than 10 paper trades" if few else "")
+    out = title + "\n" + table(head, rows, " ") + ("\n* fewer than 10 paper trades" if few else "")
+    real = cond.get("real") or {}
+    if real:
+        mine = sorted(real.items(), key=lambda kv: (kv[0] == "not known", -int(kv[1].get("trades") or 0)))
+        out += "\n👤 You: " + " · ".join(f"{_esc(VALUE_NAME.get(k, k))} {g['trades']} {_dollars(g.get('net_usd'))}" for k, g in mine)
+    return out
 
 
 def strategy_detail(c: dict, full: dict | None = None) -> str:

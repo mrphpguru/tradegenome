@@ -80,3 +80,23 @@ def test_lens_shows_each_condition_as_an_aligned_block():
     assert "Asia     33 63% +$39 │ 166 58%  +$62" in out and "Overlap*  — " in out
     assert max(len(x) for x in out.replace("<pre>", "").replace("</pre>", "").split("\n")) <= 38
     assert words.condition_block({"label": "Session", "error": "x"}) == "<b>Session</b>\n⚪ not available now"
+
+
+def test_your_real_trades_take_their_rule_trades_condition():
+    minutes = walk()
+    times = [START + (20 * 1440 + k * 97) * MIN for k in range(6)]
+    paper = [_trade(ms, "win", "8") for ms in times]
+    links = {times[0]: {"status": "closed", "realized_pnl": "2.5"}, times[1]: {"status": "closed", "realized_pnl": "-1.25"},
+             times[2]: {"status": "open", "realized_pnl": None}}
+    got = tracker.real_by("ema200_15m", paper, links, {"ema200_minutes": minutes})
+    sides = ema5.ema200_sides(minutes, times[:2])
+    assert sum(g["trades"] for g in got.values()) == 2  # the open one is not counted
+    for side in set(sides.values()):
+        assert got[side]["trades"] == sum(1 for t in times[:2] if sides[t] == side)
+    assert sum(g["net_usd"] for g in got.values()) == 1.25
+
+
+def test_lens_adds_your_line_under_a_condition():
+    cond = {"label": "15M EMA200", "paper": {"below": {"trades": 48, "win_pct": 66.0, "net_usd": 45.8}}, "backtest": None,
+            "real": {"below": {"trades": 5, "win_pct": 60.0, "net_usd": -3.2}, "above": {"trades": 4, "win_pct": 25.0, "net_usd": -7.1}}}
+    assert words.condition_block(cond).endswith("\n👤 You: Below 5 −$3 · Above 4 −$7")
