@@ -11,6 +11,7 @@ keeps, never stores anything.
 from __future__ import annotations
 
 import json
+import urllib.parse
 import urllib.request
 from datetime import date, datetime, timedelta
 
@@ -74,6 +75,17 @@ class Sources:
             with urllib.request.urlopen(appmap.local_url(port, "api/strategies"), timeout=TIMEOUT) as r:
                 return json.loads(r.read().decode("utf-8")), None
         except Exception as e:  # noqa: BLE001 - reported to the trader as "not answering", never a crash
+            return None, type(e).__name__
+
+    def strategy_detail(self, sid: str, market: str):
+        """The tracker's full answer for one strategy on one market (by condition, sessions, health)."""
+        try:
+            from bots.tradegenome_sentinel import appmap  # noqa: PLC0415
+            port = next(s["port"] for s in appmap.services() if s["id"] == "xau")
+            q = urllib.parse.urlencode({"id": sid, "market": market})
+            with urllib.request.urlopen(appmap.local_url(port, f"api/strategies/detail?{q}"), timeout=TIMEOUT * 3) as r:
+                return json.loads(r.read().decode("utf-8")), None
+        except Exception as e:  # noqa: BLE001
             return None, type(e).__name__
 
     def decisions(self):

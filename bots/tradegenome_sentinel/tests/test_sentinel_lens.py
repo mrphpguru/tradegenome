@@ -74,6 +74,11 @@ class Fake:
     def strategies(self):
         return self._or("strategies", {"cards": [CARD, {**CARD, "status": "not tested", "market": {"key": "eth", "label": "Ether"}}]})
 
+    def strategy_detail(self, sid, market):
+        return self._or("detail", {"by_condition": {
+            "ema200_15m": {"label": "15M EMA200", "paper": {"above": {"trades": 40, "win_pct": 55.0, "net_usd": -12.4},
+                                                             "below": {"trades": 49, "win_pct": 67.3, "net_usd": 91.8}}, "backtest": None}}})
+
     def decisions(self):
         return self._or("decisions", [_decision("2026-11-20T10:00:00Z", "took", 1.0), _decision("2026-11-21T10:00:00Z", "left", 2.0),
                                       _decision("2026-11-22T10:00:00Z", "left", -1.0), _decision("2026-11-23T10:00:00Z", None, 0.5),
@@ -179,6 +184,8 @@ def test_tapping_a_strategy_gives_its_detail():
     assert out.startswith("🟡 EMA5 SNAP-BACK 0.6 · Gold\nlive since 01 Nov")
     assert "📄 Paper 85 · 63% won · +$81" in out and "📊 Backtest 494 · 54% won" in out and "👤 You: 8 of the rule's trades taken" in out
     assert "CHECKS\n🟢 fine\n🟡 📅 Fewer trades a week than the backtest" in out
+    assert out.endswith("BY 15M EMA200 · 📄 paper\n▼ Below · 📄 49 · 67% · +$91\n▲ Above · 📄 40 · 55% · −$12")
+    assert "BY " not in words.detail("st|ema5-snapback|xau", Fake(detail=True))  # the tracker's detail down: the rest still shows
     assert words.detail("st|nope|xau", Fake()).endswith("Not live on that market any more.")
     assert words.detail("rubbish", Fake()) is None
 

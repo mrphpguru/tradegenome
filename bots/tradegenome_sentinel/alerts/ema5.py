@@ -390,6 +390,32 @@ def ema200_side(minutes: dict, ms: int) -> dict | None:
             "dist_atr": round((c - x) / atr, 2) if atr else None, "bar_ms": bars[j][0]}
 
 
+def ema200_sides(minutes: dict, times: list[int]) -> dict[int, str | None]:
+    """ema200_side's "above" / "below" for many entry times at once, exactly as the alerts loop tags a setup
+    (alerts/__main__.py ema200_tag: the recorder's last EMA200_DAYS UTC days up to the setup, the 15M candle closed by
+    the entry): the minutes of each window start are read once, so a tracker of hundreds of trades stays cheap.
+    None where too few candles are recorded. Identical to ema200_side (tests/test_sentinel_lens_conditions.py)."""
+    out: dict[int, str | None] = {}
+    by_start: dict[int, list[int]] = {}
+    for ms in times:
+        day = datetime.fromtimestamp(ms / 1000, UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+        by_start.setdefault(int((day - timedelta(days=EMA200_DAYS - 1)).timestamp() * 1000), []).append(ms)
+    for start, group in by_start.items():
+        end = max(group)
+        window = {t: v for t, v in minutes.items() if start <= t <= end}
+        bars = m3_candles(window, step=M15)
+        ends = [t + M15 for t, _ in bars]
+        a, x, emas = 2 / 201, None, []
+        for _, b in bars:
+            v = float(b[3])
+            x = v if x is None else x + a * (v - x)
+            emas.append(x)
+        for ms in group:
+            j = next((i for i in range(len(ends) - 1, -1, -1) if ends[i] <= ms), -1)
+            out[ms] = None if j < EMA200_MIN_BARS else ("above" if float(bars[j][1][3]) > emas[j] else "below")
+    return out
+
+
 def ema200_line(tag: dict | None) -> str:
     if not tag:
         return "15M EMA200: not enough candles recorded"

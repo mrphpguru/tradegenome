@@ -216,3 +216,12 @@ strategy stamps any condition.
 - **C3:** stamping in the baseline builders → backtest per condition (rebuild off hours); then EMA buy, Trendline, FVG.
 - **C4:** your real trades per condition (via the link).
 - **C5:** versions view.
+
+**C1 + C2 built (25 Nov 2026):** `registry.json` declares `conditions` per strategy (EMA5: `ema200_15m`, `session`;
+EMA buy, Trendline, FVG: `session`); `tracker.by_condition()` splits the paper trades by each (+ the backtest for
+`session`), served in `/api/strategies/detail` as `by_condition`. EMA5's side comes from `ema5.ema200_sides()`, the
+alerts' own computation in batch: identical on all 38 live gold trades that carry the alerts' tag, and proven
+identical to `ema200_side` in `tests/test_sentinel_lens_conditions.py`. Lens: a tapped strategy ends with
+"BY 15M EMA200" and "BY SESSION" (📄 paper · 📊 backtest, ⚪ under 10 trades). First live reading, EMA5 gold paper
+since the backtest: above 35 trades +$37 · below 48 trades +$46 · 6 not known (too few candles recorded then).
+Next: C3 (the baselines carry `ema200_15m` → backtest per side), C4 (your trades per condition), C5 (versions).

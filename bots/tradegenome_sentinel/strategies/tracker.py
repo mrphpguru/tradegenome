@@ -137,6 +137,46 @@ def split(trades: list[dict], by, lots=None, dp: int = 2) -> dict:
             for k, g in sorted(groups.items())}
 
 
+# ---- conditions (doc 97 §13): what each strategy is split by, declared in the registry -----------------------------
+#
+# A condition is a fact of the market at the setup, recorded the same way for every record, never a filter (a filter
+# is a new version, doc 81). Each strategy lists its conditions in registry.json ("conditions"); each condition has
+# one function here that labels a list of trades. "session" exists for the backtest too (baseline.by_session); the
+# others are paper-only until the baselines carry them (C3).
+
+CONDITION_LABELS = {"session": "Session", "ema200_15m": "15M EMA200"}
+
+
+def condition_values(cond: str, trades: list[dict], ctx: dict) -> list[str | None]:
+    if cond == "session":
+        return [session(t["entry_ms"]) for t in trades]
+    if cond == "ema200_15m":
+        sides = ema5.ema200_sides(ctx.get("ema200_minutes") or {}, [t["entry_ms"] for t in trades])
+        return [sides.get(t["entry_ms"]) for t in trades]
+    raise KeyError(f"unknown condition {cond!r}")
+
+
+def split_values(trades: list[dict], values: list[str | None], lots=None, dp: int = 2) -> dict:
+    groups: dict[str, list] = {}
+    for t, v in zip(trades, values):
+        groups.setdefault(v or "not known", []).append(t)
+    return {k: {kk: v for kk, v in stats(g, None, lots, dp).items() if kk in ("trades", "wins", "win_pct", "net_usd", "avg_pts", "pf")}
+            for k, g in sorted(groups.items())}
+
+
+def by_condition(st: dict, paper: list[dict], base: dict | None, ctx: dict, lots=None, dp: int = 2) -> dict:
+    """Every declared condition: the paper trades split by it, and the backtest where the baseline carries it."""
+    out = {}
+    for cond in st.get("conditions") or []:
+        try:
+            out[cond] = {"label": CONDITION_LABELS.get(cond, cond),
+                         "paper": split_values(paper, condition_values(cond, paper, ctx), lots, dp),
+                         "backtest": (base or {}).get("by_session") if cond == "session" else None}
+        except Exception as e:  # noqa: BLE001 - one condition failing never hides the others or the page
+            out[cond] = {"label": CONDITION_LABELS.get(cond, cond), "error": f"{type(e).__name__}: {e}"[:160]}
+    return out
+
+
 # ---- baseline (backtest through the live engine) --------------------------------------------------------------------
 
 def build_baseline(sid: str, market: str) -> Path:
@@ -500,6 +540,10 @@ def detail(sid: str, market: str, now: datetime, live_dir: Path | None, live_all
                     "void": sum(not x["skipped"] and x["status"] == "void" for x in rows),
                     "atr_skipped": sum(not x["skipped"] and x["status"] == "skip" for x in rows),
                     "skipped": sum(x["skipped"] for x in rows)}
+    ctx = {}
+    if "ema200_15m" in (st.get("conditions") or []) and live_dir is not None:
+        ctx["ema200_minutes"] = ema5.recent_minutes(now, days=days + ema5.EMA200_DAYS, root=live_dir)
+    out["by_condition"] = by_condition(st, fwd, out["baseline"], ctx, lots, dp)
     out["settings"] = {"ok": not diffs, "diffs": diffs, "live": live_settings}
     real, gap, links, off = None, None, {}, []
     if journal is not None:

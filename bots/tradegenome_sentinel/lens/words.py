@@ -230,7 +230,7 @@ def strategy_lines(c: dict) -> list[str]:
     return out
 
 
-def strategy_detail(c: dict) -> str:
+def strategy_detail(c: dict, full: dict | None = None) -> str:
     """One strategy on one market in full (the tap on its button): paper beside backtest, every check, your trades."""
     p, b, level = c.get("paper") or {}, c.get("backtest") or {}, _level(c)
     out = [f"{HEALTH_ICON.get(level, '⚪')} {c['name'].upper()} {c.get('version', '')} · {c['market']['label']}".replace("  ", " "),
@@ -245,7 +245,37 @@ def strategy_detail(c: dict) -> str:
     if checks:
         out += ["", "CHECKS"]
         out += [f"{HEALTH_ICON.get(x.get('level'), '⚪')} {_short(x)}" for x in checks]
+    for cond in (full or {}).get("by_condition", {}).values():
+        out += ["", *condition_lines(cond)]
     return "\n".join(out)
+
+
+VALUE_ICON = {"above": "▲", "below": "▼"}
+FEW = 10
+
+
+def _group(g: dict | None) -> str:
+    if not g or not g.get("trades"):
+        return "—"
+    return f"{g['trades']} · {_pct(g.get('win_pct'))} · {_dollars(g.get('net_usd'))}"
+
+
+def condition_lines(cond: dict) -> list[str]:
+    """One condition (doc 97 §13): a line per value, paper first, then the backtest where the baseline has it;
+    ⚪ marks a value with fewer than FEW paper trades."""
+    head = f"BY {str(cond.get('label', '')).upper()} · 📄 paper" + (" · 📊 backtest" if cond.get("backtest") else "")
+    if cond.get("error"):
+        return [head, "⚪ not available now"]
+    paper, bt = cond.get("paper") or {}, cond.get("backtest") or {}
+    out = [head]
+    for v in sorted(set(paper) | set(bt), key=lambda k: (k == "not known", -int((paper.get(k) or {}).get("trades") or 0))):
+        p = paper.get(v)
+        few = "⚪ " if int((p or {}).get("trades") or 0) < FEW else ""
+        line = f"{few}{VALUE_ICON.get(v, '·')} {v.capitalize() if v in VALUE_ICON else v} · 📄 {_group(p)}"
+        if bt:
+            line += f" · 📊 {_group(bt.get(v))}"
+        out.append(line)
+    return out
 
 
 def strategy_keys(cards: list[dict]) -> dict:
@@ -468,7 +498,10 @@ def detail(data: str, src: Sources) -> str | None:
     if not got:
         return f"🧪 STRATEGY\n⚪ Tracker not answering ({why})."
     c = next((x for x in got.get("cards") or [] if x["id"] == parts[1] and x["market"]["key"] == parts[2]), None)
-    return strategy_detail(c) if c else "🧪 STRATEGY\n⚪ Not live on that market any more."
+    if not c:
+        return "🧪 STRATEGY\n⚪ Not live on that market any more."
+    full, _ = src.strategy_detail(parts[1], parts[2]) if hasattr(src, "strategy_detail") else (None, None)
+    return strategy_detail(c, full)
 
 
 def _instruments(ask, src, today, acct) -> str:
