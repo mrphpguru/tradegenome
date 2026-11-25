@@ -2,6 +2,7 @@
 file only rounds for speech, picks and orders. What is not built yet is said plainly, never filled in."""
 from __future__ import annotations
 
+import html
 from datetime import datetime
 from decimal import ROUND_DOWN, Decimal, InvalidOperation
 
@@ -230,52 +231,75 @@ def strategy_lines(c: dict) -> list[str]:
     return out
 
 
-def strategy_detail(c: dict, full: dict | None = None) -> str:
-    """One strategy on one market in full (the tap on its button): paper beside backtest, every check, your trades."""
-    p, b, level = c.get("paper") or {}, c.get("backtest") or {}, _level(c)
-    out = [f"{HEALTH_ICON.get(level, '⚪')} {c['name'].upper()} {c.get('version', '')} · {c['market']['label']}".replace("  ", " "),
-           f"live since {_date(c.get('since'))} · {c.get('timeframe') or ''}".rstrip(" ·"), ""]
-    if p.get("trades"):
-        out.append(f"📄 Paper {p['trades']} · {_pct(p.get('win_pct'))} won · {_dollars(p.get('net_usd'))}")
-    out.append(f"📊 Backtest {b.get('trades', '—')} · {_pct(b.get('win_pct'))} won · {_dollars(b.get('net_usd'))}")
-    real = c.get("real") or {}
-    if real.get("linked") is not None:
-        out.append(f"👤 You: {real.get('linked')} of the rule's trades taken")
-    checks = (c.get("health") or {}).get("checks") or []
-    if checks:
-        out += ["", "CHECKS"]
-        out += [f"{HEALTH_ICON.get(x.get('level'), '⚪')} {_short(x)}" for x in checks]
-    for cond in (full or {}).get("by_condition", {}).values():
-        out += ["", *condition_lines(cond)]
-    return "\n".join(out)
-
-
-VALUE_ICON = {"above": "▲", "below": "▼"}
+AS_BACKTEST = {"win_pct": "win rate", "avg_pts": "per trade", "drawdown": "drawdown", "streak": "losing runs",
+               "frequency": "trades a week", "stop_size": "stops", "last_20": "last 20"}
+VALUE_NAME = {"above": "Above", "below": "Below", "not known": "Unknown", "LDN/NY overlap": "Overlap", "After-hours": "After"}
 FEW = 10
 
 
-def _group(g: dict | None) -> str:
+def _esc(v) -> str:
+    return html.escape(str(v), quote=False)
+
+
+def table(head: list[str], rows: list[list[str]], gap: str = "  ") -> str:
+    """A monospace block (Telegram <pre>): the first column left, the rest right-aligned, so numbers line up. Kept
+    within about 38 characters so a phone does not wrap it."""
+    cols = [head, *rows]
+    w = [max(len(r[i]) for r in cols) for i in range(len(head))]
+    fmt = lambda r: gap.join(x.ljust(w[i]) if i == 0 else x.rjust(w[i]) for i, x in enumerate(r)).rstrip()  # noqa: E731
+    return "<pre>" + _esc("\n".join(fmt(r) for r in cols)) + "</pre>"
+
+
+def _cells(g: dict | None) -> list[str]:
     if not g or not g.get("trades"):
-        return "—"
-    return f"{g['trades']} · {_pct(g.get('win_pct'))} · {_dollars(g.get('net_usd'))}"
+        return ["—", "", ""]
+    return [str(g["trades"]), _pct(g.get("win_pct")), _dollars(g.get("net_usd"))]
 
 
-def condition_lines(cond: dict) -> list[str]:
-    """One condition (doc 97 §13): a line per value, paper first, then the backtest where the baseline has it;
-    ⚪ marks a value with fewer than FEW paper trades."""
-    head = f"BY {str(cond.get('label', '')).upper()} · 📄 paper" + (" · 📊 backtest" if cond.get("backtest") else "")
-    if cond.get("error"):
-        return [head, "⚪ not available now"]
+def condition_block(cond: dict) -> str:
+    """One condition (doc 97 §13) as a small aligned table: paper (and backtest where the baseline carries it);
+    * marks a value with fewer than FEW paper trades."""
     paper, bt = cond.get("paper") or {}, cond.get("backtest") or {}
-    out = [head]
-    for v in sorted(set(paper) | set(bt), key=lambda k: (k == "not known", -int((paper.get(k) or {}).get("trades") or 0))):
-        p = paper.get(v)
-        few = "⚪ " if int((p or {}).get("trades") or 0) < FEW else ""
-        line = f"{few}{VALUE_ICON.get(v, '·')} {v.capitalize() if v in VALUE_ICON else v} · 📄 {_group(p)}"
-        if bt:
-            line += f" · 📊 {_group(bt.get(v))}"
-        out.append(line)
-    return out
+    title = f"<b>{_esc(cond.get('label', ''))}</b> · paper" + (" │ backtest" if bt else "")
+    if cond.get("error"):
+        return f"<b>{_esc(cond.get('label', ''))}</b>\n⚪ not available now"
+    keys = sorted(set(paper) | set(bt), key=lambda k: (k == "not known", -int((paper.get(k) or {}).get("trades") or 0)))
+    rows, few = [], False
+    for k in keys:
+        star = int((paper.get(k) or {}).get("trades") or 0) < FEW
+        few = few or star
+        name = VALUE_NAME.get(k, k) + ("*" if star else "")
+        rows.append([name, *_cells(paper.get(k))] + (["│", *_cells(bt.get(k))] if bt else []))
+    head = ["", "n", "won", "net"] + (["│", "n", "won", "net"] if bt else [])
+    return title + "\n" + table(head, rows, " ") + ("\n* fewer than 10 paper trades" if few else "")
+
+
+def strategy_detail(c: dict, full: dict | None = None) -> str:
+    """One strategy on one market in full (the tap on its button), as HTML for Telegram: the numbers in aligned
+    blocks, what differs first, the checks that match folded into one line, then each condition."""
+    p, b, level = c.get("paper") or {}, c.get("backtest") or {}, _level(c)
+    out = [f"<b>{HEALTH_ICON.get(level, '⚪')} {_esc(c['name'])} {_esc(c.get('version', ''))} · {_esc(c['market']['label'])}</b>",
+           _esc(f"{c.get('timeframe') or ''} · live since {_date(c.get('since'))}".strip(" ·")),
+           table(["", "Paper", "Backtest"], [["Trades", str(p.get("trades") or 0), str(b.get("trades", "—"))],
+                                             ["Won", _pct(p.get("win_pct")), _pct(b.get("win_pct"))],
+                                             ["Net", _dollars(p.get("net_usd")), _dollars(b.get("net_usd"))]])]
+    real = c.get("real") or {}
+    if real.get("linked") is not None:
+        out.append(f"👤 You took {real.get('linked')} of its trades")
+    checks = (c.get("health") or {}).get("checks") or []
+    differs = [x for x in checks if x.get("level") in ("watch", "alert")]
+    same = [AS_BACKTEST[x["key"]] for x in checks if x.get("level") == "ok" and x.get("key") in AS_BACKTEST]
+    other = [x for x in checks if x.get("level") in ("ok", "early") and x.get("key") not in AS_BACKTEST]
+    if differs:
+        out += ["", "<b>🟡 Differs</b>", *(_esc(_short(x)) for x in differs)]
+    if same or other:
+        out += ["", "<b>🟢 As backtest</b>"]
+        if same:
+            out.append(_esc(" · ".join(same).capitalize()))
+        out += [_esc(_short(x)) for x in other]
+    for cond in (full or {}).get("by_condition", {}).values():
+        out += ["", condition_block(cond)]
+    return "\n".join(out)
 
 
 def strategy_keys(cards: list[dict]) -> dict:

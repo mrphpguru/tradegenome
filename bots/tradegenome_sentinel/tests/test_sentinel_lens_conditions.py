@@ -67,14 +67,16 @@ def test_the_tracker_splits_paper_by_each_condition():
     assert bad["nope"]["error"].startswith("KeyError")
 
 
-def test_lens_shows_each_condition_glanceably():
+def test_lens_shows_each_condition_as_an_aligned_block():
     cond = {"label": "15M EMA200", "paper": {"above": {"trades": 35, "win_pct": 60.0, "net_usd": 37.32},
                                              "below": {"trades": 48, "win_pct": 66.67, "net_usd": 45.83},
                                              "not known": {"trades": 6, "win_pct": 50.0, "net_usd": -3.73}}, "backtest": None}
-    assert words.condition_lines(cond) == ["BY 15M EMA200 · 📄 paper", "▼ Below · 📄 48 · 66% · +$45",
-                                           "▲ Above · 📄 35 · 60% · +$37", "⚪ · not known · 📄 6 · 50% · −$3"]
+    assert words.condition_block(cond) == ("<b>15M EMA200</b> · paper\n<pre>          n won  net\nBelow    48 66% +$45\n"
+                                           "Above    35 60% +$37\nUnknown*  6 50%  −$3</pre>\n* fewer than 10 paper trades")
     sess = {"label": "Session", "paper": {"Asia": {"trades": 33, "win_pct": 63.6, "net_usd": 39.9}},
-            "backtest": {"Asia": {"trades": 166, "win_pct": 58.4, "net_usd": 62.9}, "NY": {"trades": 77, "win_pct": 55.8, "net_usd": -0.4}}}
-    assert words.condition_lines(sess) == ["BY SESSION · 📄 paper · 📊 backtest", "· Asia · 📄 33 · 63% · +$39 · 📊 166 · 58% · +$62",
-                                           "⚪ · NY · 📄 — · 📊 77 · 55% · $0"]
-    assert words.condition_lines({"label": "Session", "error": "x"}) == ["BY SESSION · 📄 paper", "⚪ not available now"]
+            "backtest": {"Asia": {"trades": 166, "win_pct": 58.4, "net_usd": 62.9}, "LDN/NY overlap": {"trades": 128, "win_pct": 60.1, "net_usd": 206.8}}}
+    out = words.condition_block(sess)
+    assert out.startswith("<b>Session</b> · paper │ backtest\n<pre>")
+    assert "Asia     33 63% +$39 │ 166 58%  +$62" in out and "Overlap*  — " in out
+    assert max(len(x) for x in out.replace("<pre>", "").replace("</pre>", "").split("\n")) <= 38
+    assert words.condition_block({"label": "Session", "error": "x"}) == "<b>Session</b>\n⚪ not available now"

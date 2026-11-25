@@ -57,9 +57,12 @@ class Lens:
     def __init__(self, token: str, chat: str, api, src: Sources | None = None, clock=lambda: datetime.now(UTC)):
         self.token, self.chat, self.api, self.src, self.clock = token, chat, api, src or Sources(), clock
 
-    def say(self, text: str, markup: dict | None = None) -> None:
-        self.api(self.token, "sendMessage", {"chat_id": self.chat, "text": text[:4000], "disable_web_page_preview": "true",
-                                             "reply_markup": json.dumps(markup or KEYBOARD)})
+    def say(self, text: str, markup: dict | None = None, html: bool = False) -> None:
+        params = {"chat_id": self.chat, "text": text[:4000], "disable_web_page_preview": "true",
+                  "reply_markup": json.dumps(markup or KEYBOARD)}
+        if html:
+            params["parse_mode"] = "HTML"
+        self.api(self.token, "sendMessage", params)
 
     def reply_to(self, text: str) -> str:
         return self.reply_with_keys(text)[0]
@@ -85,7 +88,7 @@ class Lens:
             log("detail failed:", type(e).__name__, str(e)[:200])
             text = "Something went wrong reading that. Try again in a minute."
         if text:
-            self.say(text)
+            self.say(text, html=text.startswith("<b>"))
 
     def handle(self, update: dict) -> None:
         if update.get("callback_query"):
