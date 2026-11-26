@@ -262,24 +262,32 @@ Grouped by where it goes wrong. "→" is the designed behaviour. Doc 99 must sho
 
 ## 6 · Security
 
-### 6.1 · Hard caps in code (no setting can pass them)
+### 6.1 · Your limits, and the safety ceiling (owner 26 Nov: "I need place to manage all")
 
-Risk per trade ≤ 1 % · total open risk ≤ 3 % · leverage ≤ 10× · max open auto trades ≤ 3 · max qty per market (owner
-sets once, in code review) · daily loss stop ≥ −5 R. Changing a cap is a code change with a test and the owner's yes.
+**Every limit is a setting on the panel** (Limits & changes): risk per trade, total open risk, leverage, max open
+Sentinel trades, max quantity per market, deepest daily loss stop. Defaults: 1 % · 2 % · 5× · 3 · gold 0.01 · −5 R.
+
+Behind them sits a **safety ceiling in code**, shown read-only beside each limit: risk 2 % · total 5 % · leverage 20× ·
+6 trades · gold 0.05 · −10 R. It is not a setting; it only stops a typing mistake or a bug (e.g. 10 instead of 1.0).
+The panel cannot save a limit above its ceiling. Changing a ceiling is a code change with a test and the owner's yes.
 
 ### 6.2 · Who can do what, from where
 
-The machine is the master, the phone only approves or lowers (doc 61's model, kept).
+**The panel is the one place to manage everything** (owner 26 Nov). Telegram only approves or lowers (doc 61's model).
 
-| Action | Phone (Telegram) | Panel (web) | Machine (shell) |
+| Action | Phone (Telegram) | Panel (Laravel, password) | Machine (shell) |
 |---|---|---|---|
 | See everything | ✅ | ✅ | ✅ |
-| Lower a mode, `/stop`, away mode, Take back | ✅ no PIN | ✅ | ✅ |
+| Lower a mode, `/stop`, away mode, Take back, cancel a waiting change | ✅ no PIN | ✅ | ✅ |
 | `/flatten`, ✖ Close, Hand over, One-click Place | ✅ PIN | ✅ PIN | ✅ |
-| **Raise** a mode, raise risk, loosen a gate | ❌ | proposes only | ✅ confirms (`python -m …auto approve`) |
-| Master switch to LIVE, unlock, set PIN, change caps | ❌ | ❌ | ✅ |
+| **Raise** a mode or risk, loosen or switch off a check, master to LIVE | ❌ | ✅ password again + PIN, then the change wait | ✅ |
+| Unlock after 3 wrong PINs, set the PIN, change a safety ceiling | ❌ | ❌ | ✅ |
 
-**Raises take effect next day 06:00 IST** after the machine confirms (cool-off against tilt). Lowering is instant.
+**The change wait** (owner 26 Nov: "need place to manage"): a setting on the panel, choices *At once · After 1 hour ·
+Next day 06:00 IST* (default next day). A **safer** change (lower risk, fewer trades, a mode down, a stricter check) always
+works at once. A **riskier** change waits; while it waits it shows on the Overview with Cancel, and Telegram sends one
+line with **Undo**. Shortening the wait is itself a riskier change, so it waits too. This gives you time to undo a change
+made in a bad moment, or by someone with your laptop.
 
 ### 6.3 · Keys
 
@@ -290,8 +298,10 @@ The machine is the master, the phone only approves or lowers (doc 61's model, ke
 
 ### 6.4 · The panel and Telegram
 
-- The panel is served **only on the T40, over Tailscale**, behind the Laravel login; never on the public server. CSRF,
-  session timeout 15 min, every change re-asks the PIN.
+- The panel is a **Laravel page behind the password login** (owner 26 Nov), served **only on the T40, over
+  Tailscale**; never on the public server. CSRF, session timeout 15 min, every save asks the password again and the
+  PIN, login failures limited and told on Telegram. Laravel owns the settings (doc 79 §6, versioned); Sentinel reads
+  them and does the work (ONE_PRODUCT D-1). If Sentinel cannot read valid settings, everything is OFF.
 - Telegram: commands and buttons accepted only from the owner's chat id; every button carries a one-time nonce that
   expires (One-click 2 min, others 10 min); a PIN message is deleted at once (doc 63); 3 wrong PINs lock everything
   until unlocked on the machine.
@@ -312,7 +322,7 @@ data. A daily check compares the log with the exchange's own order history; any 
 
 ---
 
-## 7 · The panel (screens; mockup next, DS-1)
+## 7 · The panel (screens; mockup `mockups/98_auto_trade_panel_mockup.html`, DS-1, checked at 400 and 1366 px)
 
 1. **Overview**: master switch (OFF / DRY / LIVE, shown, changed only on the machine), today's R and brakes, open
    Sentinel-managed trades with their plan, `Stop new entries` and `Flatten` buttons.
@@ -320,7 +330,8 @@ data. A daily check compares the log with the exchange's own order history; any 
 3. **Cell rules**: the gates of §3 for that cell (override or use Default), its default manage plan (§4.1).
 4. **Hand over**: open positions; Hand over / Take back; the plan and every action Sentinel took.
 5. **Signal log**: every signal with each gate ✅/❌ and what happened ("skipped: chasing 0.42 R").
-6. **History**: every setting version, who changed it, from where, when it took effect.
+6. **Limits & changes**: your limits with the safety ceiling beside each (§6.1); the change wait and waiting changes (§6.2).
+7. **History**: every setting version, who changed it, from where, when it took effect.
 
 Telegram: `/auto` (status), `/stop`, `/flatten`, `/away`, and the cards of §2 and §4. One message per event, edited in
 place (doc 86), short (Telegram = conversation rule).
@@ -368,16 +379,17 @@ as an execution test, not a profit test.
 
 ---
 
-## 9 · Open owner decisions
+## 9 · Owner decisions (answered 26 Nov 2026)
 
-1. **First cell**: EMA buy 15M · gold · USDT at One-click (proposed). Or another?
-2. **Default numbers** of §3 (risk 0.5 %, daily stop −3 R, max 3 trades a day, chasing 0.3 R, news ± 30 min). Keep?
-3. **Hard caps** of §6.1, and the max qty per market.
-4. **Raise cool-off**: next day 06:00 IST (proposed), or immediate after machine confirm?
-5. **Hand-over without your PIN** for trades Sentinel itself opened (proposed: yes, the cell's plan applies
-   automatically).
-6. **Panel home**: Laravel page on the T40 (proposed, ONE_PRODUCT: Laravel = shell, rules = doc 79 §6) with Sentinel
-   doing the work, or a Sentinel viewer page first.
+1. **First cell:** EMA buy 15M · gold · USDT at One-click. ✅
+2. **Default numbers** of §3: yes, **all changeable** on the panel. ✅
+3. **Hard caps:** "need place to manage all" → every limit is a panel setting; only a wide safety ceiling stays in
+   code against typos and bugs (§6.1).
+4. **Cool-off:** "need place to manage" → the change wait is a panel setting, default next day 06:00 IST (§6.2).
+5. **Trades Sentinel opened are run by it without a PIN** (the cell's plan applies). ✅
+6. **Panel home:** Laravel, password protected. ✅
+
+Still open: max quantity per market for silver, crude and natgas (gold 0.01 proposed); approval of the mockup.
 
 ## 10 · Next: doc 99, the execution-level design
 

@@ -1,0 +1,169 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auto trade control panel · mockup 98</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<style>/* Mockup 98 (doc 98): the auto trade control panel, a Laravel page behind the login. Token values copied from design/tokens.json for the mockup only. */
+:root, [data-theme="dark"] { --bg:#0c0f15; --s1:#11151d; --s2:#171c26; --s3:#1e2431; --rule:#1d2330; --rule-2:#2a3141; --ink:#e7eaf0; --ink-2:#a1a9b8; --ink-3:#6f7889;
+  --accent:#8b9cff; --accent-bg:rgba(139,156,255,.12); --go:#3ccf91; --go-bg:rgba(60,207,145,.12); --stop:#f06a6a; --stop-bg:rgba(240,106,106,.12); --hold:#f2b84b; --hold-bg:rgba(242,184,75,.12); --frame:#2b2f38; }
+[data-theme="light"] { --bg:#f6f6f3; --s1:#fff; --s2:#f3f3ef; --s3:#ebebe6; --rule:#e6e5df; --rule-2:#d6d5ce; --ink:#15171c; --ink-2:#505663; --ink-3:#858a95;
+  --accent:#4f5fe8; --accent-bg:rgba(79,95,232,.09); --go:#13915e; --go-bg:rgba(19,145,94,.09); --stop:#d23f3f; --stop-bg:rgba(210,63,63,.08); --hold:#b5791a; --hold-bg:rgba(181,121,26,.1); --frame:#d9d9d2; }
+* { box-sizing: border-box; } html, body { overflow-x: clip; }
+body { margin: 0; background: var(--frame); color: var(--ink); font: 14px/1.45 Geist, system-ui, sans-serif; }
+.ctl { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding: 12px 16px; background: var(--s2); border-bottom: 1px solid var(--rule); font-size: 13px; }
+.ctl b { margin-right: 4px; } .ctl button, .tabs button { border: 1px solid var(--rule-2); background: var(--s1); color: var(--ink); border-radius: 6px; padding: 4px 10px; cursor: pointer; font: inherit; min-height: 32px; }
+.ctl button.on, .tabs button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.wrap { padding: 18px 16px 24px; display: grid; gap: 18px; justify-items: center; }
+.screen { width: 100%; max-width: var(--w, 1280px); background: var(--bg); border: 1px solid var(--rule-2); border-radius: 14px; overflow: hidden; min-width: 0; container-type: inline-size; }
+.mono { font-family: "Geist Mono", ui-monospace, monospace; } .muted { color: var(--ink-3); } .ink2 { color: var(--ink-2); } .small { font-size: 12px; }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 14px; border-bottom: 1px solid var(--rule); }
+.tabs { display: flex; gap: 6px; padding: 10px 14px; border-bottom: 1px solid var(--rule); overflow-x: auto; }
+.tabs button { white-space: nowrap; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--rule-2); font-size: 12.5px; white-space: nowrap; }
+.chip.go { color: var(--go); background: var(--go-bg); border-color: transparent; } .chip.hold { color: var(--hold); background: var(--hold-bg); border-color: transparent; }
+.chip.stop { color: var(--stop); background: var(--stop-bg); border-color: transparent; } .chip.acc { color: var(--accent); background: var(--accent-bg); border-color: transparent; }
+.grid { display: grid; gap: 12px; padding: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.card { border: 1px solid var(--rule); border-radius: 12px; padding: 12px 14px; background: var(--s1); min-width: 0; }
+.card h4 { margin: 0 0 8px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); }
+.big { font: 600 24px "Geist Mono", monospace; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 12px; min-height: 36px; border-radius: 8px; border: 1px solid var(--rule-2); background: var(--s1); color: var(--ink); font: 500 13px Geist, sans-serif; cursor: pointer; }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; } .btn.x { color: var(--stop); border-color: var(--stop); }
+.row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--rule); font-size: 13px; }
+.row:first-of-type { border-top: 0; }
+.seg { display: inline-flex; border: 1px solid var(--rule-2); border-radius: 8px; overflow: hidden; flex-wrap: wrap; }
+.seg span { padding: 5px 9px; font-size: 12px; border-left: 1px solid var(--rule-2); cursor: pointer; } .seg span:first-child { border-left: 0; }
+.seg span.on { background: var(--accent-bg); color: var(--accent); font-weight: 600; }
+input.num { width: 76px; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--rule-2); background: var(--s2); color: var(--ink); font: 500 13px "Geist Mono", monospace; text-align: right; }
+.cell { display: grid; gap: 6px; }
+.gate { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--rule); font-size: 13px; }
+.gate .ctlrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+@container (max-width: 520px) { .gate, .row { grid-template-columns: 1fr; } .gate .ctlrow { justify-content: flex-start; } }
+.ok { color: var(--go); } .no { color: var(--stop); }
+.log { font: 12.5px/1.6 "Geist Mono", monospace; }
+.pane { display: none; } .pane.on { display: block; }
+.ceil { font-size: 11.5px; color: var(--ink-3); }
+.notes { max-width: 920px; margin: 0 auto; padding: 0 16px 60px; } .notes h3 { margin: 18px 0 6px; } .notes li { margin: 4px 0; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style></head><body data-theme="dark">
+<div class="ctl"><b>Auto trade · mockup 98</b><span>Theme</span><button class="on" data-t="dark">Dark</button><button data-t="light">Light</button>
+<span>Width</span><button data-w="400px">400</button><button class="on" data-w="1280px">1366</button></div>
+<div class="wrap"><div class="screen">
+ <div class="top"><div><div class="muted small">TradeGenome · Sentinel</div><b style="font-size:20px">Auto trade</b></div><span style="flex:1"></span>
+  <span class="chip hold">● DRY · nothing is sent</span><span class="chip">Today −0.6 R</span><span class="chip">Open risk 0.5 %</span><span class="chip go">Brakes: none</span></div>
+ <div class="tabs" role="tablist">
+  <button class="on" data-p="ov">Overview</button><button data-p="st">Strategies</button><button data-p="ru">Rules</button><button data-p="li">Limits &amp; changes</button><button data-p="mg">Managed trades</button><button data-p="lg">Signal log</button><button data-p="hi">History</button></div>
+
+ <!-- OVERVIEW -->
+ <div class="pane on" id="ov"><div class="grid">
+  <div class="card"><h4>Master switch</h4>
+   <div class="seg"><span>OFF</span><span class="on">DRY</span><span>LIVE</span></div>
+   <p class="muted small">DRY runs every check and logs the exact order it would send. LIVE needs your password + PIN and follows the change wait (Limits &amp; changes).</p>
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><span class="btn">⏸ Stop new entries</span><span class="btn x">✖ Close all Sentinel trades (PIN)</span><span class="btn">✈ Away mode</span></div></div>
+  <div class="card"><h4>Today</h4><div class="big">−0.6 R</div>
+   <div class="row"><span>Signals</span><b class="mono">4 · placed 1 · skipped 3</b></div>
+   <div class="row"><span>Daily loss stop</span><b class="mono">−3 R · 2.4 R left</b></div>
+   <div class="row"><span>Losses in a row</span><b class="mono">1</b></div></div>
+  <div class="card"><h4>Run by Sentinel now · 1</h4>
+   <div class="row"><span><b>SHORT GOLD</b> USDT 0.004 @ 4079<br><span class="muted small">plan v3 · B R-steps · SL 4071 (+1 R locked)</span></span><span class="btn">Take back</span></div></div>
+  <div class="card"><h4>Waiting for you</h4>
+   <div class="row"><span>Change: risk per trade 0.5 % → 0.75 %<br><span class="muted small">takes effect tomorrow 06:00 IST</span></span><span class="btn">Cancel</span></div></div>
+ </div></div>
+
+ <!-- STRATEGIES -->
+ <div class="pane" id="st"><div class="grid">
+  <div class="card cell"><h4>EMA buy 15M · gold · USDT</h4>
+   <div class="seg"><span>Off</span><span>Paper</span><span>Alert</span><span class="on">One-click</span><span>Auto + veto</span><span>Auto</span></div>
+   <div class="small"><span class="chip acc">Level 1</span> <span class="chip go">health green</span> <span class="muted">Auto + veto unlocks at 30 one-click trades (0 so far)</span></div>
+   <div class="small muted">Today: 2 signals · 1 placed · 1 skipped (news)</div>
+   <div><span class="btn">Rules for this strategy →</span></div></div>
+  <div class="card cell"><h4>EMA5 · gold · INR</h4>
+   <div class="seg"><span>Off</span><span class="on">Paper</span><span>Alert</span><span>One-click</span><span style="opacity:.4">Auto + veto</span><span style="opacity:.4">Auto</span></div>
+   <div class="small"><span class="chip">Level 0</span> <span class="chip hold">health amber</span> <span class="muted">holdout not passed: Auto locked</span></div></div>
+  <div class="card cell"><h4>Trend200 F1 · gold · USDT</h4>
+   <div class="seg"><span>Off</span><span>Paper</span><span class="on">Alert</span><span>One-click</span><span style="opacity:.4">Auto + veto</span><span style="opacity:.4">Auto</span></div>
+   <div class="small"><span class="chip">Level 0</span> <span class="chip go">health green</span></div></div>
+ </div></div>
+
+ <!-- RULES -->
+ <div class="pane" id="ru"><div class="grid">
+  <div class="card"><h4>Rules · <span style="text-transform:none">Default (every strategy unless changed)</span></h4>
+   <div class="small muted">Each check: Hard (blocks) · Soft (warns; in Auto it blocks) · Off. Every number can be changed.</div>
+   <div class="gate"><span>Risk per trade</span><span class="ctlrow"><input class="num" value="0.5"> % of wallet</span></div>
+   <div class="gate"><span>Daily loss stop</span><span class="ctlrow"><input class="num" value="-3"> R</span></div>
+   <div class="gate"><span>Max trades a day (all / per strategy)</span><span class="ctlrow"><input class="num" value="6"> / <input class="num" value="3"></span></div>
+   <div class="gate"><span>Chasing: skip if price is past entry by</span><span class="ctlrow"><input class="num" value="0.3"> R <span class="seg"><span class="on">Hard</span><span>Soft</span><span>Off</span></span></span></div>
+   <div class="gate"><span>News: no entry within</span><span class="ctlrow">± <input class="num" value="30"> min <span class="seg"><span class="on">Hard</span><span>Soft</span><span>Off</span></span></span></div>
+   <div class="gate"><span>Against the 15M bias</span><span class="ctlrow"><span class="seg"><span>Hard</span><span class="on">Soft</span><span>Off</span></span></span></div>
+   <div class="gate"><span>Min reward : risk</span><span class="ctlrow"><input class="num" value="1.5"> <span class="seg"><span class="on">Hard</span><span>Soft</span><span>Off</span></span></span></div>
+   <div class="gate"><span>Market open / close: no entry first / last</span><span class="ctlrow"><input class="num" value="15"> / <input class="num" value="30"> min</span></div>
+   <div class="gate"><span>Losses in a row: cool-off after 2, half risk after 3</span><span class="ctlrow"><span class="seg"><span class="on">Hard</span><span>Soft</span><span>Off</span></span></span></div>
+   <div class="gate"><span>Weekly brake: half risk after</span><span class="ctlrow"><input class="num" value="-6"> R</span></div>
+   <div class="gate"><span>Sessions allowed</span><span class="ctlrow"><span class="chip acc">Asia</span><span class="chip acc">London</span><span class="chip acc">New York</span></span></div>
+   <div class="small muted" style="margin-top:8px">+ data fresh, spread, spike, SL side, slippage, margin, one-idea-one-risk, book busy, your hand — same layout.</div>
+   <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><span class="btn pri">Save (password + PIN)</span><span class="btn">Use for one strategy only…</span></div></div>
+  <div class="card"><h4>How a trade is run (default plan)</h4>
+   <div class="gate"><span>SL</span><span class="ctlrow"><span class="seg"><span class="on">Rule</span><span>Structure</span><span>Fixed</span></span></span></div>
+   <div class="gate"><span>Target</span><span class="ctlrow"><input class="num" value="2"> R</span></div>
+   <div class="gate"><span>Book half at target</span><span class="ctlrow"><span class="seg"><span class="on">Yes</span><span>No</span></span></span></div>
+   <div class="gate"><span>Trail</span><span class="ctlrow"><span class="seg"><span>A rule</span><span class="on">B R-steps</span><span>C 15M</span><span>D 1R</span><span>None</span></span></span></div>
+   <div class="gate"><span>Time stop: exit if not +</span><span class="ctlrow"><input class="num" value="0.5"> R after <input class="num" value="90"> min</span></div>
+   <div class="gate"><span>Before tier-1 news</span><span class="ctlrow"><span class="seg"><span>Hold</span><span class="on">SL to entry</span><span>Exit</span></span></span></div>
+   <div class="gate"><span>Weekend / daily break</span><span class="ctlrow"><span class="seg"><span class="on">Hold</span><span>Exit before</span></span></span></div></div>
+ </div></div>
+
+ <!-- LIMITS -->
+ <div class="pane" id="li"><div class="grid">
+  <div class="card"><h4>Your limits (answer 3)</h4>
+   <div class="small muted">Every limit is yours to change here. The small grey line is the safety ceiling built into the code: it only stops a typing mistake or a bug, and it is not a setting.</div>
+   <div class="gate"><span>Risk per trade, max<div class="ceil">ceiling 2 %</div></span><span class="ctlrow"><input class="num" value="1"> %</span></div>
+   <div class="gate"><span>Total open risk, max<div class="ceil">ceiling 5 %</div></span><span class="ctlrow"><input class="num" value="2"> %</span></div>
+   <div class="gate"><span>Leverage, max<div class="ceil">ceiling 20×</div></span><span class="ctlrow"><input class="num" value="5"> ×</span></div>
+   <div class="gate"><span>Open Sentinel trades, max<div class="ceil">ceiling 6</div></span><span class="ctlrow"><input class="num" value="3"></span></div>
+   <div class="gate"><span>Max quantity · gold<div class="ceil">ceiling 0.05</div></span><span class="ctlrow"><input class="num" value="0.01"></span></div>
+   <div class="gate"><span>Max quantity · silver / crude / natgas<div class="ceil">set per market</div></span><span class="ctlrow"><input class="num" value="—"></span></div>
+   <div class="gate"><span>Daily loss stop, deepest allowed<div class="ceil">ceiling −10 R</div></span><span class="ctlrow"><input class="num" value="-5"> R</span></div></div>
+  <div class="card"><h4>When changes take effect (answer 4)</h4>
+   <div class="small">A <b class="ok">safer</b> change (lower risk, fewer trades, a mode down, a check made stricter) works <b>at once</b>.</div>
+   <div class="small" style="margin-top:6px">A <b class="no">riskier</b> change (more risk, a mode up, a check loosened or switched off, LIVE) waits:</div>
+   <div style="margin:10px 0"><span class="seg"><span>At once</span><span>After 1 hour</span><span class="on">Next day 06:00 IST</span></span></div>
+   <div class="small muted">Shortening this wait is itself a riskier change, so it waits too. While a change waits you can cancel it, and Telegram tells you about it with an Undo button.</div>
+   <div class="row"><span>Pending: risk per trade 0.5 % → 0.75 %<br><span class="muted small">asked 26 Nov 21:14 · takes effect 27 Nov 06:00</span></span><span class="btn">Cancel</span></div>
+   <div class="small muted" style="margin-top:8px">Every save asks your password again and your PIN.</div></div>
+ </div></div>
+
+ <!-- MANAGED -->
+ <div class="pane" id="mg"><div class="grid">
+  <div class="card"><h4>Open positions</h4>
+   <div class="row"><span><b>SHORT GOLD</b> USDT 0.004 @ 4079 · <span class="chip acc">🤖 Sentinel · plan v3</span><br><span class="muted small">opened by EMA buy 15M · SL 4071 (+1 R) · next: trail step at +3 R</span></span><span class="btn">Take back</span></div>
+   <div class="row"><span><b>LONG NATGAS</b> INR 20 @ 296.4 · <span class="chip">yours</span><br><span class="muted small">opened by hand · SL 293.9</span></span><span class="btn pri">🤖 Hand over (PIN)</span></div></div>
+  <div class="card"><h4>What Sentinel did · SHORT GOLD</h4><div class="log">
+   10:02 entry 0.004 @ 4079.7 · SL 4100 placed, read back ✓<br>10:41 +1 R → SL to entry 4079.7 ✓<br>11:20 +2 R → SL 4071 (+1 R) ✓</div></div>
+ </div></div>
+
+ <!-- LOG -->
+ <div class="pane" id="lg"><div class="grid"><div class="card" style="grid-column:1/-1"><h4>Every signal and every check</h4><div class="log">
+  <div>10:02 EMA buy 15M · gold · USDT · SHORT · <span class="ok">placed (one-click, PIN)</span></div>
+  <div class="muted">&nbsp;&nbsp;✓ version ✓ health ✓ session ✓ news ✓ data fresh ✓ spread 0.4 ✓ chasing 0.1 R ✓ R:R 2.0 ✓ risk 0.5 % ✓ book free</div>
+  <div style="margin-top:8px">13:28 EMA buy 15M · gold · USDT · LONG · <span class="no">skipped</span></div>
+  <div class="muted">&nbsp;&nbsp;✓ version ✓ health ✓ session <span class="no">✗ news: US CPI in 18 min</span></div>
+  <div style="margin-top:8px">15:45 Trend200 F1 · gold · USDT · LONG · <span class="ink2">alert only (mode Alert)</span></div>
+ </div></div></div></div>
+
+ <!-- HISTORY -->
+ <div class="pane" id="hi"><div class="grid"><div class="card" style="grid-column:1/-1"><h4>Every change</h4><div class="log">
+  <div>26 Nov 21:14 · risk per trade 0.5 % → 0.75 % · panel (laptop) · <span class="hold">waits to 27 Nov 06:00</span></div>
+  <div>26 Nov 20:50 · EMA buy 15M gold USDT: Alert → One-click · panel · in effect 27 Nov 06:00</div>
+  <div>26 Nov 20:31 · news window ± 20 → ± 30 min · panel · <span class="ok">safer, at once</span></div>
+ </div></div></div></div>
+</div></div>
+<div class="notes"><h3>What this shows</h3><ul>
+ <li><b>One place for everything</b>: a Laravel page behind your password (only on the T40, over Tailscale). Telegram can only lower things and approve with your PIN.</li>
+ <li><b>Strategies</b>: the mode for each strategy × market × wallet; modes a strategy has not earned are greyed out.</li>
+ <li><b>Rules</b>: every check and number of doc 98 §3, Default plus per-strategy changes, and the default plan for running a trade.</li>
+ <li><b>Limits &amp; changes</b>: your limits (all changeable) with the code's safety ceiling shown; and how long a riskier change waits.</li>
+ <li><b>Managed trades</b>: hand over any trade, take it back, and see each action Sentinel took.</li>
+ <li><b>Signal log</b> and <b>History</b>: why every signal was placed or skipped; who changed what and when it took effect.</li></ul></div>
+<script>
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{document.body.dataset.theme=b.dataset.t;document.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x===b));});
+document.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.screen').forEach(s=>s.style.setProperty('--w',b.dataset.w));document.querySelectorAll('[data-w]').forEach(x=>x.classList.toggle('on',x===b));});
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id===b.dataset.p));document.querySelectorAll('[data-p]').forEach(x=>x.classList.toggle('on',x===b));});
+document.querySelectorAll('.seg').forEach(s=>s.querySelectorAll('span').forEach(o=>o.onclick=()=>{s.querySelectorAll('span').forEach(x=>x.classList.toggle('on',x===o));}));
+</script></body></html>
