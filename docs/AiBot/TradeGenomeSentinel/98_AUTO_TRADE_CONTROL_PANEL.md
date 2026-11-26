@@ -1,0 +1,390 @@
+# 98 · Auto trade: the control panel, every case, and security (design, no code)
+
+**Status:** design, 26 Nov 2026. No code until the owner approves this doc and its mockup (DS-1). The execution-level
+design (how orders are actually sent, read back and reconciled) is the next doc, 99.
+
+**Owner, 26 Nov 2026:** "Yes I agree to go. Now first we have control panel where we can define in details if and buts
+if auto and one click. We can leave any trade in auto mode after that sentinel take care trade. And think in details all
+possibility and loop holes and security. Then we will move to execution level design."
+
+**Owner decision recorded here (26 Nov 2026):** two earlier rules are reversed, **only inside this doc's limits**:
+- master plan §1 "not an auto-trader": Sentinel may now **open** trades, in One-click and Auto modes;
+- doc 61 "no plain orders": an **entry** order is now allowed, built only by the auto-trade path described here.
+Every other order rule in `protect/orders.py` stays as it is.
+
+**One owner per concept (SC-1).** This doc does not add a second rules store. The panel **is** doc 79 §6 "My trading
+rules", extended with the auto-trade settings. Sizing and brakes are doc 79 §4.5–4.6. Managing an open trade reuses
+doc 61 (SL), doc 63 (close / move SL / target), doc 64 (trail, book 50 %). Strategy evidence comes from doc 49 (tracker)
+and doc 81 (live / retired).
+
+---
+
+## 1 · The idea in one picture
+
+```
+ signal (engine) ──► ENTRY GATES (§3, all must pass) ──► mode of this strategy × market (§2)
+                                                            │
+                     Off / Paper ◄──────────────────────────┤
+                     Alert only (you trade by hand) ◄───────┤
+                     One-click (PIN) ───────────────┐       │
+                     Auto with veto (60 s) ─────────┤       │
+                     Auto ──────────────────────────┤       │
+                                                    ▼
+                                           ENTRY + SL placed
+                                                    │
+ any trade you opened by hand ── "Hand over" ──►  MANAGED BY SENTINEL (§4): SL, target, book, trail, time and news exits
+                                                    │
+                                    "Take back" (one tap, always allowed) ──► yours again
+```
+
+Two separate switches, on purpose:
+- **Entry mode**: may Sentinel open a trade, and how?
+- **Manage mode**: once a trade is open (by Sentinel or by you), does Sentinel run it?
+
+You can hand over **any** trade, even one you opened by hand, and Sentinel runs it to the end with the plan you chose.
+
+---
+
+## 2 · Entry modes (per strategy × market × wallet)
+
+| Mode | What happens on a ready signal | Needs |
+|---|---|---|
+| **Off** | Nothing. | — |
+| **Paper** | Recorded on paper only (doc 49). The default for every new cell. | — |
+| **Alert** | Telegram card as today (doc 86). You trade by hand. | — |
+| **One-click** | One card with the exact order: side, entry, SL, target, qty, risk ₹/R, every gate's result. **Place** asks for your PIN. It expires after 2 min or once price passes the chasing limit, whichever is first. | PIN set, trade key |
+| **Auto with veto** | Card: "Placing in 60 s" with **✖ Don't**. No answer = placed. | ladder level 2 (§8) |
+| **Auto** | Placed at once; card says what was done and why. | ladder level 3 (§8) |
+
+Rules about modes:
+- A mode belongs to **one strategy × market × wallet**. Example: EMA buy 15M · gold · USDT = One-click, EMA5 · gold · INR = Paper.
+- **Master switch** above everything: `OFF / DRY / LIVE`. DRY runs the whole path and logs exactly the order it would
+  send, but sends nothing. Every cell spends at least one week in DRY before LIVE (§8).
+- **Mode can only be raised on the machine (§6.2).** Lowering is allowed from anywhere, at once.
+- **Auto-demotion** (§8.2) can lower a mode on its own. Nothing ever raises a mode on its own.
+
+---
+
+## 3 · Entry gates: the "ifs and buts"
+
+Every signal is run through every gate. **A trade is placed only if all hard gates pass.** Soft gates add a warning to
+the card (One-click) or block (Auto: in Auto a soft gate counts as hard, there is nobody to read the warning).
+
+Each gate has three settings: **hard / soft / off**, plus its number. Each cell can override the Default row (doc 79 §6
+pattern). **Every signal, placed or not, is logged with every gate's result**, so "why did it not trade?" always has an
+answer (§7 screen 5).
+
+### 3.1 · Strategy
+
+| Gate | Rule | Default |
+|---|---|---|
+| Version | the live engine's version = the version you approved for this mode; any setting drift (doc 49 red warning) blocks | hard |
+| Health | the tracker health light for this cell is not red | hard |
+| Evidence | the cell's ladder level allows this mode (§8) | hard |
+| Conditions | doc 97 §13 conditions the strategy declares (e.g. EMA5 15M EMA200 side): pick which ones are allowed | off |
+
+### 3.2 · Time
+
+| Gate | Rule | Default |
+|---|---|---|
+| Sessions | allowed sessions / UTC hours per cell (doc 76 session table) | all where backtest ≥ 0 |
+| Market open / close | no entry in the first N min after open, nor the last N min before the daily break, close or weekend | 15 min / 30 min |
+| News | no entry ± N min around tier-1 news (doc 62) | ± 30 min, hard |
+| MCX expiry / roll | no entry on expiry day or the day the contract rolls (when MCX comes) | hard |
+| Calendar | no entry on days you mark (holiday, travel, "sit out today") | — |
+
+### 3.3 · Market state
+
+| Gate | Rule | Default |
+|---|---|---|
+| Fresh data | Feed Guard green; last closed 1M bar ≤ 90 s old; live price ≤ 15 s old | hard |
+| Spread | spread ≤ X pts (per market) | gold 1 pt |
+| Volatility | ATR(15M) inside a band; a stop wider than N × ATR is refused | soft |
+| Bias | against the 15M / 1H bias (doc 72) | soft |
+| Spike | the last 1M bar's range > N × ATR(1M) (bad tick or news spike) | hard |
+
+### 3.4 · Price at the moment of placing
+
+| Gate | Rule | Default |
+|---|---|---|
+| Chasing | price already > 0.3 R past the entry → skip | hard |
+| Stop side | the SL is on the loss side of the **current** price by at least the min distance | hard |
+| Min R:R | below your minimum (fixed-R strategies: doc 79 §4.4) | hard |
+| Slippage | a market entry may fill at most X pts worse than the planned entry (limit price at entry ± X) | gold 2 pts |
+
+### 3.5 · Risk and account (doc 79 §4.5–4.6)
+
+| Gate | Rule | Default |
+|---|---|---|
+| Size | qty = risk ÷ stop distance, rounded **down** to the lot step | — |
+| Risk per trade | 0.5–1 % of the wallet; never more than the hard cap in code (§6.1) | 0.5 % |
+| Min order | below CoinDCX's minimum (₹612 for INR, 7 Nov) → skip, never raise the risk | hard |
+| Total open risk | all open trades ≤ 2 % (counted at their current SL) | hard |
+| One idea one risk | the same setup on correlated markets (gold + silver) counts once | hard |
+| Max open auto trades | per market and overall | 1 / 3 |
+| Max trades a day | per cell and overall | 3 / 6 |
+| Daily loss stop | −N R today (all trades, hand and auto) → no new auto entries until tomorrow 06:00 IST | −3 R |
+| Losses in a row | 2 → 15-min cool-off; 3 → half risk for the next 2 | hard |
+| Weekly drawdown | −6 R → half risk until the week ends | hard |
+| Margin | free margin after the trade ≥ X %; liquidation price must be **beyond** the SL by ≥ 1 R | hard |
+| Leverage | ≤ the leverage cap | 5× |
+
+### 3.6 · Conflicts (the dangerous ones)
+
+| Gate | Rule | Why |
+|---|---|---|
+| **Book busy** | no auto entry into a wallet that already holds a position on that pair, in either direction | inside one wallet CoinDCX **nets** orders (doc 65): an opposite entry would close or reverse your trade, a same-side one would add to it under someone else's SL |
+| **Open orders** | no auto entry while any open order exists on that pair + wallet | a left-over order could fill on top |
+| **One owner per book** | at most one strategy may hold an entry in flight on a book; the second signal waits or is skipped | two signals in the same second |
+| **Your hand** | if you placed or changed anything on that pair + wallet in the last N min, no auto entry | you are trading it yourself |
+| **Same setup** | a setup already placed (or refused) is never placed again, even after a restart | duplicate signals |
+
+---
+
+## 4 · Hand over a trade: Sentinel runs it
+
+### 4.1 · Which trades
+
+Any open position on a book: opened by Sentinel (it is handed over from the start, if the cell says so) or by you by
+hand (tap **🤖 Hand over** under `/trades`, or on the panel). One **plan** is chosen at hand-over:
+
+| Part | Choices (existing building blocks) |
+|---|---|
+| SL | keep yours · rule SL · structure SL · fixed pts. **A hand-over without an SL on the loss side is refused**; Sentinel proposes one first. |
+| Target | none · rule target · R multiple · fixed price |
+| Book | none · book 50 % at target (doc 64) |
+| Trail | none · A rule · B R-steps · C 15M candle · D 1 R behind best (doc 64) |
+| Time stop | exit if not +N R after T min · exit at a set time |
+| Session end | hold · exit before the daily break / weekend (CoinDCX gold trades on weekends) |
+| News | hold · SL to entry before tier-1 · exit before tier-1 |
+| Give-back | if the trade reached +N R and falls back to +M R, exit |
+
+The plan is saved as a version; the trade card shows "managed by Sentinel · plan v3".
+
+### 4.2 · What Sentinel may do while it runs a trade
+
+Only take-off-risk actions, the ones already built: move the SL **tighter only**, set/move the target, book half,
+full exit. It **never** adds, averages, reverses or loosens the SL.
+
+### 4.3 · When you touch a managed trade by hand
+
+The exchange is the truth; Sentinel reads it every 15 s.
+
+| You do | Sentinel does |
+|---|---|
+| Move the SL tighter in the app | accepts it as the new SL, keeps managing |
+| Move the SL looser, or remove it | **stops managing**, tells you "you took it back"; never fights you |
+| Add to the position | stops managing (the size no longer matches the plan); tells you |
+| Reduce or close | follows: smaller size, or the trade is finished |
+| Tap **Take back** | stops at once; the SL stays where it is on the exchange |
+
+**Take back is always one tap, no PIN** (it lowers automation). Hand over needs the PIN (it gives Sentinel power).
+
+---
+
+## 5 · Every case we could think of, and what happens
+
+Grouped by where it goes wrong. "→" is the designed behaviour. Doc 99 must show a test for each line.
+
+### 5.1 · Orders and the exchange
+
+| Case | What happens |
+|---|---|
+| Entry sent, no answer (timeout) | → never send again blindly; read open orders and positions by our own order id; act on what is there |
+| Entry partly filled | → SL for the filled qty at once; cancel the rest; size the target / book on the real qty |
+| Entry fills, SL refused | → full exit at once (positions/exit); loud alert; cell goes to Off |
+| Price ran through the SL before the SL was placed | → full exit at market; logged as "stop missed" |
+| Exit refused / exchange down | → retry with back-off; alert every minute with "close it in the app now"; master switch to OFF for new entries |
+| Limit entry not filled in N sec | → cancel; read back that the cancel worked; if it filled meanwhile, treat as filled (SL at once) |
+| Cancel fails, order fills later (orphan) | → the reconciler finds a position nobody planned: puts the rule SL on it, or exits; alerts |
+| Our retry creates a second order | → impossible by design: one client order id per setup; the exchange refuses a repeat (doc 99 must confirm CoinDCX supports this; if not, read-before-send under a lock) |
+| Rounded qty = 0 or below the minimum | → skip, logged; risk is never raised |
+| Liquidation price inside the SL | → refused (gate 3.5 margin) |
+| Rate limit / exchange maintenance | → no new entries; managed trades keep their exchange SL |
+| Exchange-side SL fills (stop hit) | → reconciler sees the position gone; trade closed in the journal; brakes updated |
+| Funding fee, fees, INR ↔ USDT | → counted in the trade's real R (account ledger, ACC-1) |
+| CoinDCX changes the API | → read-back checks fail → fail closed (no entries), alert |
+
+### 5.2 · Data and signals
+
+| Case | What happens |
+|---|---|
+| Feed stale or gap | → gate 3.3 blocks; Feed Guard alerts as today |
+| A past minute is revised (doc 96 rewind) and the signal disappears | → a signal is only acted on from **settled** bars; if it disappears after placing, the trade stays (its SL is its protection); logged |
+| Bad tick / spike | → gate 3.3 spike; the SL is stop market on the exchange's mark/last price (doc 99 to choose which) |
+| Engine restarts and re-emits old signals | → same-setup gate; signals older than 2 min are never placed |
+| Engine settings differ from the approved version | → gate 3.1 blocks the whole cell |
+| Wrong contract (MCX roll) | → expiry/roll gate; contract named in every card |
+| Clock drift (signatures and "2 min old") | → time checked against the exchange's clock at start and hourly; > 2 s off → no entries |
+
+### 5.3 · Machines and processes
+
+| Case | What happens |
+|---|---|
+| Crash between "send" and "record" | → **intent first**: the order is written to the intent log before it is sent; at restart the reconciler settles every open intent against the exchange before anything new |
+| Two machines both live (T40 and the home cold standby) | → **single-runner lease**: only the machine holding the lease may send orders; the standby can never trade unless the owner moves the lease on the machine |
+| Power cut / internet down | → open trades keep their exchange SL; no new entries until the restart checks pass; Telegram on restart lists what happened |
+| The auto job hangs | → heartbeat; no beat for 60 s → supervisor restart, and the entry path stays closed until a clean reconcile |
+| Deploy during a trade | → deploy waits for no entry in flight; managed trades survive a restart (the plan is on disk, the SL on the exchange) |
+| Config file missing or broken | → **fail closed**: everything reads as OFF |
+| Disk full | → cannot write the intent log → no entries |
+| Redis / DB down | → no entries; managing continues from the exchange + local state |
+
+### 5.4 · You, the trader
+
+| Case | What happens |
+|---|---|
+| You trade the same pair by hand while auto is on | → gate 3.6 "your hand" + "book busy" |
+| You raise risk after losses (tilt) | → raising any risk setting takes effect next day 06:00 IST, not now (§6.2) |
+| Fat-finger setting (10 % risk) | → hard caps in code (§6.1); the panel cannot save outside them |
+| You forget auto is on before travel | → daily 08:00 IST line: "Auto is ON for 2 cells"; "away mode" switches all to Alert |
+| You disagree with an Auto trade | → Take back, or ✖ Close (doc 63) |
+| You want to stop everything now | → `/stop` (no new entries) or `/flatten` (close every Sentinel-managed trade, PIN) |
+
+### 5.5 · Strategy and money
+
+| Case | What happens |
+|---|---|
+| The strategy stops working | → auto-demotion (§8.2) |
+| Gold and silver signal together | → one idea one risk |
+| Many small losses in a row | → brakes 3.5 |
+| A big gap over a weekend or news | → session-end / news plan options; SL is stop **market** so it fills, possibly worse |
+| Backtest flattered the rule | → ladder needs paper + DRY + level-1 real trades before Auto |
+
+### 5.6 · Rules and law
+
+- **CoinDCX first.** Indian MCX auto-orders through a broker API come under SEBI's retail algo rules (broker-approved
+  algos, order-rate limits, static IP, algo id per order). **No MCX auto until that is checked** with Kotak and
+  recorded here. One-click with your PIN on MCX may be treated differently; also to check.
+- Crypto profits are taxed and TDS applies; the account ledger already records it. Nothing new here.
+
+---
+
+## 6 · Security
+
+### 6.1 · Hard caps in code (no setting can pass them)
+
+Risk per trade ≤ 1 % · total open risk ≤ 3 % · leverage ≤ 10× · max open auto trades ≤ 3 · max qty per market (owner
+sets once, in code review) · daily loss stop ≥ −5 R. Changing a cap is a code change with a test and the owner's yes.
+
+### 6.2 · Who can do what, from where
+
+The machine is the master, the phone only approves or lowers (doc 61's model, kept).
+
+| Action | Phone (Telegram) | Panel (web) | Machine (shell) |
+|---|---|---|---|
+| See everything | ✅ | ✅ | ✅ |
+| Lower a mode, `/stop`, away mode, Take back | ✅ no PIN | ✅ | ✅ |
+| `/flatten`, ✖ Close, Hand over, One-click Place | ✅ PIN | ✅ PIN | ✅ |
+| **Raise** a mode, raise risk, loosen a gate | ❌ | proposes only | ✅ confirms (`python -m …auto approve`) |
+| Master switch to LIVE, unlock, set PIN, change caps | ❌ | ❌ | ✅ |
+
+**Raises take effect next day 06:00 IST** after the machine confirms (cool-off against tilt). Lowering is instant.
+
+### 6.3 · Keys
+
+- A **new, separate CoinDCX key only for entries** (`COINDCX_AUTO_KEY`), trade permission, **no withdrawal**, bound to
+  the T40's IP. The SL/close key stays separate, so the auto key can be revoked alone without losing protection.
+- Keys only in the gitignored `.env` (mode 600) on the T40; never in git, logs, Telegram, the panel or a backup copy.
+- Only the auto job's process reads the auto key. `orders.py` style: an allow-list of endpoints; every body built in code.
+
+### 6.4 · The panel and Telegram
+
+- The panel is served **only on the T40, over Tailscale**, behind the Laravel login; never on the public server. CSRF,
+  session timeout 15 min, every change re-asks the PIN.
+- Telegram: commands and buttons accepted only from the owner's chat id; every button carries a one-time nonce that
+  expires (One-click 2 min, others 10 min); a PIN message is deleted at once (doc 63); 3 wrong PINs lock everything
+  until unlocked on the machine.
+- **Lost phone:** the worst a thief can do is lower modes, close trades, or approve a One-click that Sentinel itself
+  proposed, and only with your PIN. They cannot raise anything.
+
+### 6.5 · Audit
+
+Every signal, gate result, intent, order, read-back, setting change (old → new, who, where) is written to an
+append-only log, each line carrying the previous line's hash, so a gap or edit is visible. Copied nightly with the bot
+data. A daily check compares the log with the exchange's own order history; any order the log does not know is an alarm.
+
+### 6.6 · Code
+
+- The order path is its own small module with its own tests; any change to it needs a test showing the cases of §5.
+- Dependencies pinned; updated on the normal Python rule, never mid-session.
+- No AI or LLM in the order path; every number comes from engine code and the gates.
+
+---
+
+## 7 · The panel (screens; mockup next, DS-1)
+
+1. **Overview**: master switch (OFF / DRY / LIVE, shown, changed only on the machine), today's R and brakes, open
+   Sentinel-managed trades with their plan, `Stop new entries` and `Flatten` buttons.
+2. **Grid**: strategy × market × wallet; each cell shows mode, ladder level, health, today's signals placed/skipped.
+3. **Cell rules**: the gates of §3 for that cell (override or use Default), its default manage plan (§4.1).
+4. **Hand over**: open positions; Hand over / Take back; the plan and every action Sentinel took.
+5. **Signal log**: every signal with each gate ✅/❌ and what happened ("skipped: chasing 0.42 R").
+6. **History**: every setting version, who changed it, from where, when it took effect.
+
+Telegram: `/auto` (status), `/stop`, `/flatten`, `/away`, and the cards of §2 and §4. One message per event, edited in
+place (doc 86), short (Telegram = conversation rule).
+
+```
+┌ Auto trade ───────────────────────── DRY ● ┐
+│ Today −0.6 R · brakes: none · open risk 0.5 % │
+│ [Stop new entries]   [Flatten all (PIN)]      │
+├───────────────────────────────────────────────┤
+│ EMA buy 15M · gold · USDT   One-click  L1 🟢  │
+│   2 signals · 1 placed · 1 skipped (news)     │
+│ EMA5 · gold · INR           Paper      L0 🟡  │
+│ Trend200 F1 · gold · USDT   Alert      L0 🟢  │
+├───────────────────────────────────────────────┤
+│ 🤖 SHORT GOLD 0.004 @ 4079 · plan v3 · B trail │
+│    SL 4071 (+1 R locked) · [Take back]        │
+└───────────────────────────────────────────────┘
+```
+
+---
+
+## 8 · The ladder: earning each mode
+
+### 8.1 · Promotion (owner confirms on the machine, never automatic)
+
+| Level | Mode allowed | Needs |
+|---|---|---|
+| L0 | Off / Paper / Alert | live in the library (doc 81) |
+| L1 | One-click | one week DRY on this cell with every intended order matching the paper trade |
+| L2 | Auto with veto | ≥ 30 One-click trades; real R within the paper's range; no execution fault |
+| L3 | Auto | the strategy **passed its holdout** (doc 81) **and** L2 agrees with paper over ≥ 30 trades |
+
+Today no strategy has passed its holdout, so **no cell can reach L3** yet. The first real use is L1, at minimum size,
+as an execution test, not a profit test.
+
+### 8.2 · Demotion (automatic, only downwards)
+
+| Trigger | Action |
+|---|---|
+| Health light red, or engine version drift | cell → Alert |
+| Real drawdown deeper than the backtest's worst by 50 % | cell → One-click |
+| Any execution fault (SL refused, orphan, mismatch with the exchange) | cell → Off, master → DRY until you look |
+| Daily loss stop hit | no new entries today (modes kept) |
+| Audit mismatch with the exchange's history | master → OFF |
+
+---
+
+## 9 · Open owner decisions
+
+1. **First cell**: EMA buy 15M · gold · USDT at One-click (proposed). Or another?
+2. **Default numbers** of §3 (risk 0.5 %, daily stop −3 R, max 3 trades a day, chasing 0.3 R, news ± 30 min). Keep?
+3. **Hard caps** of §6.1, and the max qty per market.
+4. **Raise cool-off**: next day 06:00 IST (proposed), or immediate after machine confirm?
+5. **Hand-over without your PIN** for trades Sentinel itself opened (proposed: yes, the cell's plan applies
+   automatically).
+6. **Panel home**: Laravel page on the T40 (proposed, ONE_PRODUCT: Laravel = shell, rules = doc 79 §6) with Sentinel
+   doing the work, or a Sentinel viewer page first.
+
+## 10 · Next: doc 99, the execution-level design
+
+To be settled there, each checked against CoinDCX's docs and a small live test (with the owner's yes):
+- can an entry carry its SL in the same request (the order's own stop loss), or entry then `create_tpsl` within seconds;
+- client order id / idempotency support; how to read an order back by it;
+- market vs limit entry, limit expiry and cancel read-back;
+- SL trigger price source (mark or last);
+- the intent log format, the reconciler loop, the single-runner lease;
+- the `auto` job's place in the supervisor (R16: its own process) and its tests for every line of §5.
