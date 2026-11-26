@@ -1,0 +1,257 @@
+<?php
+
+namespace Tests\Feature\Domain\AutoTrade;
+
+use App\Domain\AutoTrade\Models\AutoTradeChange;
+use App\Domain\AutoTrade\Services\AutoTradeChangeService;
+use App\Domain\AutoTrade\Services\AutoTradeSettings;
+use App\Domain\AutoTrade\Support\AutoTradeChangeRefused;
+use App\Domain\AutoTrade\Support\RuleCatalog;
+use App\Livewire\AutoTrade\AutoTradePanel;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+/** Auto trade control panel (docs/AiBot/TradeGenomeSentinel/98_AUTO_TRADE_CONTROL_PANEL.md). */
+class AutoTradeControlPanelTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const KEY = 'test-sentinel-key';
+
+    private User $user;
+
+    private AutoTradeChangeService $changes;
+
+    private AutoTradeSettings $settings;
+
+    private string $registry;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->registry = tempnam(sys_get_temp_dir(), 'reg');
+        file_put_contents($this->registry, json_encode([
+            'markets' => [['key' => 'xau', 'label' => 'Gold'], ['key' => 'xag', 'label' => 'Silver']],
+            'strategies' => [
+                ['id' => 'ema-buy-15m', 'name' => 'EMA buy 15M', 'timeframe' => '15M', 'markets' => ['xau' => [], 'xag' => []]],
+                ['id' => 'ema5-snapback', 'name' => 'EMA5 snap-back', 'markets' => ['xau' => []]],
+                ['id' => 'old', 'name' => 'Old', 'status' => 'retired', 'markets' => ['xau' => []]],
+            ],
+        ]));
+        config(['sentinel.registry_path' => $this->registry, 'sentinel.journal.key' => self::KEY]);
+        $this->user = User::factory()->create(['password' => Hash::make('secret-pw')]);
+        config(['sentinel.journal.user_id' => $this->user->id]);
+        $this->changes = app(AutoTradeChangeService::class);
+        $this->settings = app(AutoTradeSettings::class);
+    }
+
+    protected function tearDown(): void
+    {
+        @unlink($this->registry);
+        parent::tearDown();
+    }
+
+    private function at(string $utc): CarbonImmutable
+    {
+        return CarbonImmutable::parse($utc, 'UTC');
+    }
+
+    public function test_defaults_and_strategies_come_from_the_catalog_and_the_registry(): void
+    {
+        $e = $this->settings->effective($this->user->id);
+
+        $this->assertSame('off', $e['account']['master']);
+        $this->assertSame('next_0600', $e['account']['change_wait']);
+        $this->assertSame('0.5', $e['default']['risk_pct']);
+        $this->assertSame(['ema-buy-15m', 'ema5-snapback'], array_keys($e['strategies']), 'retired strategies are left out');
+        $this->assertSame('paper', $e['strategies']['ema-buy-15m']['modes']['xag']['USDT']);
+        $this->assertFalse($e['strategies']['ema-buy-15m']['rules']['risk_pct']['own']);
+    }
+
+    public function test_a_safer_change_works_at_once(): void
+    {
+        $r = $this->changes->request($this->user->id, RuleCatalog::SCOPE_DEFAULT, ['risk_pct' => '0.25', 'news_min' => '45'], now: $this->at('2026-11-26 10:00'));
+
+        $this->assertCount(2, $r['applied']);
+        $this->assertSame([], $r['pending']);
+        $this->assertSame('0.25', $this->settings->effective($this->user->id)['default']['risk_pct']);
+    }
+
+    public function test_a_riskier_change_waits_until_the_next_0600_ist_and_then_applies(): void
+    {
+        // 10:00 UTC = 15:30 IST → next 06:00 IST = 00:30 UTC next day
+        $r = $this->changes->request($this->user->id, RuleCatalog::SCOPE_DEFAULT, ['risk_pct' => '0.75'], now: $this->at('2026-11-26 10:00'));
+
+        $this->assertSame([], $r['applied']);
+        $this->assertSame('2026-11-27 00:30:00', $r['pending'][0]->effective_at->format('Y-m-d H:i:s'));
+        $this->assertSame('0.5', $this->settings->effective($this->user->id)['default']['risk_pct']);
+
+        $this->assertSame(0, $this->changes->applyDue($this->at('2026-11-27 00:29')));
+        $this->assertSame(1, $this->changes->applyDue($this->at('2026-11-27 00:30')));
+        $this->assertSame('0.75', $this->settings->effective($this->user->id)['default']['risk_pct']);
+    }
+
+    public function test_before_0600_ist_the_wait_ends_the_same_morning(): void
+    {
+        // 23:00 UTC = 04:30 IST → 06:00 IST the same IST day = 00:30 UTC
+        $r = $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['master' => 'dry'], now: $this->at('2026-11-26 23:00'));
+
+        $this->assertSame('2026-11-27 00:30:00', $r['pending'][0]->effective_at->format('Y-m-d H:i:s'));
+    }
+
+    public function test_shortening_the_wait_is_itself_riskier_and_waits(): void
+    {
+        $now = $this->at('2026-11-26 10:00');
+        $r = $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['change_wait' => 'now'], now: $now);
+        $this->assertCount(1, $r['pending']);
+
+        $this->changes->applyDue($this->at('2026-11-27 00:30'));
+        $r = $this->changes->request($this->user->id, RuleCatalog::SCOPE_DEFAULT, ['risk_pct' => '0.75'], now: $this->at('2026-11-27 01:00'));
+        $this->assertCount(1, $r['applied'], 'with the wait at "at once" a riskier change works at once');
+    }
+
+    public function test_cancel_keeps_the_setting_in_force_and_a_new_change_replaces_a_waiting_one(): void
+    {
+        $now = $this->at('2026-11-26 10:00');
+        $first = $this->changes->request($this->user->id, RuleCatalog::SCOPE_DEFAULT, ['risk_pct' => '0.75'], now: $now)['pending'][0];
+        $second = $this->changes->request($this->user->id, RuleCatalog::SCOPE_DEFAULT, ['risk_pct' => '1'], now: $now)['pending'][0];
+
+        $this->assertSame(AutoTradeChange::REPLACED, $first->fresh()->status);
+        $this->assertTrue($this->changes->cancel($this->user->id, $second->id));
+        $this->assertSame(0, $this->changes->applyDue($this->at('2026-11-28 00:00')));
+        $this->assertSame('0.5', $this->settings->effective($this->user->id)['default']['risk_pct']);
+    }
+
+    public function test_a_strategy_follows_default_until_it_has_its_own_rule_and_can_go_back(): void
+    {
+        $scope = RuleCatalog::strategyScope('ema-buy-15m');
+        $now = $this->at('2026-11-26 10:00');
+
+        $this->changes->request($this->user->id, $scope, ['news_min' => '60', 'trail' => 'c'], now: $now);
+        $this->changes->request($this->user->id, RuleCatalog::SCOPE_DEFAULT, ['news_min' => '45', 'target_r' => '3'], now: $now);
+        $rules = $this->settings->effective($this->user->id)['strategies']['ema-buy-15m']['rules'];
+        $this->assertSame(['value' => '60', 'own' => true], $rules['news_min'], 'its own rule is kept');
+        $this->assertSame(['value' => '3', 'own' => false], $rules['target_r'], 'other rules follow Default');
+        $this->assertSame('45', $this->settings->effective($this->user->id)['strategies']['ema5-snapback']['rules']['news_min']['value']);
+
+        // back to Default: 60 → 45 min around news is riskier, so it waits
+        $r = $this->changes->request($this->user->id, $scope, [], ['news_min', 'trail'], now: $now);
+        $this->assertCount(1, $r['applied'], 'trail C → B is neutral');
+        $this->assertCount(1, $r['pending']);
+        $this->changes->applyDue($this->at('2026-11-27 00:30'));
+        $rules = $this->settings->effective($this->user->id)['strategies']['ema-buy-15m']['rules'];
+        $this->assertSame(['value' => '45', 'own' => false], $rules['news_min']);
+    }
+
+    public function test_ceilings_account_limits_and_locked_modes_are_refused_and_nothing_is_saved(): void
+    {
+        $now = $this->at('2026-11-26 10:00');
+        foreach ([
+            [RuleCatalog::SCOPE_ACCOUNT, ['max_risk_pct' => '3']],                       // ceiling 2
+            [RuleCatalog::SCOPE_DEFAULT, ['risk_pct' => '1.5']],                         // your limit 1
+            [RuleCatalog::SCOPE_DEFAULT, ['risk_pct' => 'abc']],
+            [RuleCatalog::SCOPE_MODE, ['ema-buy-15m|xau|USDT' => 'auto']],              // locked
+            [RuleCatalog::SCOPE_MODE, ['ema5-snapback|xag|USDT' => 'alert']],           // not a market of that strategy
+            [RuleCatalog::strategyScope('nope'), ['risk_pct' => '0.5']],
+        ] as [$scope, $values]) {
+            try {
+                $this->changes->request($this->user->id, $scope, $values, now: $now);
+                $this->fail('refused expected for '.json_encode($values));
+            } catch (AutoTradeChangeRefused) {
+            }
+        }
+        $this->assertSame(0, AutoTradeChange::query()->count());
+    }
+
+    public function test_modes_raise_with_a_wait_and_lower_at_once(): void
+    {
+        $now = $this->at('2026-11-26 10:00');
+        $r = $this->changes->request($this->user->id, RuleCatalog::SCOPE_MODE, ['ema-buy-15m|xau|USDT' => 'one_click', 'ema5-snapback|xau|INR' => 'off'], now: $now);
+
+        $this->assertSame('ema5-snapback|xau|INR', $r['applied'][0]->key);
+        $this->assertSame('ema-buy-15m|xau|USDT', $r['pending'][0]->key);
+    }
+
+    public function test_the_log_is_hash_chained(): void
+    {
+        $now = $this->at('2026-11-26 10:00');
+        $this->changes->request($this->user->id, RuleCatalog::SCOPE_DEFAULT, ['risk_pct' => '0.25'], now: $now);
+        $this->changes->request($this->user->id, RuleCatalog::SCOPE_DEFAULT, ['news_min' => '60'], now: $now);
+        [$a, $b] = AutoTradeChange::query()->orderBy('id')->get()->all();
+
+        $this->assertNull($a->prev_hash);
+        $this->assertSame($a->hash, $b->prev_hash);
+        $this->assertSame(64, strlen($b->hash));
+    }
+
+    public function test_the_page_saves_only_with_the_right_password(): void
+    {
+        $this->actingAs($this->user);
+        Livewire::test(AutoTradePanel::class)
+            ->call('show', 'default')
+            ->set('form.risk_pct', '0.25')
+            ->call('askSave', 'default')
+            ->set('password', 'wrong')
+            ->call('save')
+            ->assertHasErrors('password');
+        $this->assertSame(0, AutoTradeChange::query()->count());
+
+        Livewire::test(AutoTradePanel::class)
+            ->call('show', 'default')
+            ->set('form.risk_pct', '0.25')
+            ->set('form.news_min', '15')
+            ->call('askSave', 'default')
+            ->set('password', 'secret-pw')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertSee('In force now')
+            ->assertSee('takes effect');
+        $this->assertSame('0.25', $this->settings->effective($this->user->id)['default']['risk_pct']);
+        $this->assertSame(1, AutoTradeChange::query()->where('status', 'pending')->count());
+    }
+
+    public function test_the_page_sets_a_strategy_rule_and_a_mode(): void
+    {
+        $this->actingAs($this->user);
+        Livewire::test(AutoTradePanel::class)
+            ->call('show', 'strategy', 'ema-buy-15m')
+            ->set('useDefault.target_r', false)
+            ->set('form.target_r', '1.5')
+            ->call('askSave', 'strategy')
+            ->set('password', 'secret-pw')
+            ->call('save')
+            ->assertHasNoErrors();
+        $this->assertSame(['value' => '1.5', 'own' => true],
+            $this->settings->effective($this->user->id)['strategies']['ema-buy-15m']['rules']['target_r']);
+
+        Livewire::test(AutoTradePanel::class)
+            ->call('show', 'strategies')
+            ->set('modes.ema-buy-15m.xau.USDT', 'one_click')
+            ->call('askSave', 'modes')
+            ->set('password', 'secret-pw')
+            ->call('save')
+            ->assertHasNoErrors();
+        $this->assertSame('one_click', AutoTradeChange::query()->where('status', 'pending')->value('new_value'));
+        Livewire::test(AutoTradePanel::class)->call('show', 'strategies')->assertSee('→ One-click at');
+
+        foreach (['overview', 'limits', 'history'] as $tab) {
+            Livewire::test(AutoTradePanel::class)->call('show', $tab)->assertOk();
+        }
+        $this->get('/admin/auto-trade')->assertOk()->assertSee('Auto trade');
+    }
+
+    public function test_sentinel_reads_the_settings_in_force_with_its_key(): void
+    {
+        $this->getJson('/internal/sentinel/auto-trade/settings')->assertStatus(401);
+
+        $json = $this->getJson('/internal/sentinel/auto-trade/settings', ['X-Sentinel-Key' => self::KEY])->assertOk()->json();
+        $this->assertSame('off', $json['account']['master']);
+        $this->assertSame('0.5', $json['strategies']['ema-buy-15m']['rules']['risk_pct']);
+        $this->assertSame(['auto_veto', 'auto'], $json['locked_modes']);
+        $this->assertSame(64, strlen($json['hash']));
+    }
+}

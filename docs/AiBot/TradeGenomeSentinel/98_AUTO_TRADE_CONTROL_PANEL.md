@@ -1,7 +1,7 @@
 # 98 · Auto trade: the control panel, every case, and security (design, no code)
 
-**Status:** design, 26 Nov 2026. No code until the owner approves this doc and its mockup (DS-1). The execution-level
-design (how orders are actually sent, read back and reconciled) is the next doc, 99.
+**Status:** control panel BUILT 26 Nov 2026 (owner: "No need mockup. Build. One is default rule, but every strategy has
+their own rule"): Laravel page `/admin/auto-trade`, see §11. Nothing is sent to a broker yet: execution is doc 99.
 
 **Owner, 26 Nov 2026:** "Yes I agree to go. Now first we have control panel where we can define in details if and buts
 if auto and one click. We can leave any trade in auto mode after that sentinel take care trade. And think in details all
@@ -400,3 +400,29 @@ To be settled there, each checked against CoinDCX's docs and a small live test (
 - SL trigger price source (mark or last);
 - the intent log format, the reconciler loop, the single-runner lease;
 - the `auto` job's place in the supervisor (R16: its own process) and its tests for every line of §5.
+
+## 11 · Built (26 Nov 2026)
+
+| Part | Where |
+|---|---|
+| Every setting: default, unit, ceiling, which way is riskier | `app/Domain/AutoTrade/Support/RuleCatalog.php` (one place) |
+| Strategies and markets | read from Sentinel's `strategies/registry.json` (`SentinelStrategyCatalog`, config `sentinel.registry_path`); retired ones left out |
+| Settings in force | table `auto_trade_settings`: scope `account` · `default` · `strategy:<id>` (only the rules a strategy has as its own; no row = Default) · `mode` (`<strategy>\|<market>\|<wallet>`) |
+| Change log | table `auto_trade_changes`: old → new, safer / riskier / neutral, applied / pending / cancelled / replaced / refused, hash-chained |
+| The only writer | `AutoTradeChangeService`: safer + neutral at once, riskier waits for the change wait in force; a newer change replaces a waiting one; `auto-trade:apply-due` every minute applies it (re-checked; refused if no longer allowed) |
+| Page | `/admin/auto-trade` (sidebar "Auto trade"): Overview (waiting changes + Cancel, modes in force, always-on checks) · Strategies (mode per market × wallet; Auto + veto and Auto locked) · a strategy's rules (each rule ticked "Default" or its own) · Default rules · Limits & changes · History |
+| Sentinel reads | `GET internal/sentinel/auto-trade/settings` (X-Sentinel-Key): plain values, locked modes, qty ceilings, version, hash |
+| Tests | `tests/Feature/Domain/AutoTrade/AutoTradeControlPanelTest.php` (13) |
+
+Decisions taken while building:
+- **Every save asks the account password again** (5 wrong a minute → wait). The PIN stays Sentinel's (Telegram); the
+  panel does not hold a second PIN.
+- A strategy's risk per trade can never be above your limit (Limits). Lowering the limit below a strategy's own risk is
+  allowed (safer); Sentinel must use the smaller of the two.
+- Max quantity is a setting only for gold (ceiling 0.05). Silver, crude and natgas have no ceiling yet, so Sentinel
+  cannot trade them until the owner gives one.
+- Sessions, news, chasing, R:R etc. are per strategy (Default or own); spread and slippage are in R so one number fits
+  every market.
+
+Not built yet (doc 99 / later): Sentinel reading the settings (fail closed), the ladder levels, Telegram line + Undo for
+a waiting riskier change, managed trades and the signal log on the page.

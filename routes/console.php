@@ -341,3 +341,8 @@ Schedule::command('market:strikes-partition-roll')
     ->dailyAt('00:20')
     ->timezone('Asia/Kolkata')
     ->withoutOverlapping(120);
+
+// Auto trade control panel (doc 98 §6.2): a riskier setting change takes effect when its wait is over.
+Schedule::command('auto-trade:apply-due')
+    ->everyMinute()
+    ->withoutOverlapping(5);

@@ -1,0 +1,221 @@
+@php
+    use App\Domain\AutoTrade\Services\AutoTradeChangeService;
+    use App\Domain\AutoTrade\Support\RuleCatalog;
+    $card = 'rounded-2xl border border-slate-200 bg-white';
+    $acc = $effective['account'];
+    $ist = static fn ($t) => $t?->setTimezone(AutoTradeChangeService::WAIT_TZ)->format('j M H:i');
+    $waitText = $accountDefs['change_wait']['options'][$acc['change_wait']] ?? $acc['change_wait'];
+    $masterTone = ['off' => 'bg-slate-100 text-slate-700', 'dry' => 'bg-amber-50 text-amber-700', 'live' => 'bg-rose-50 text-rose-700'][$acc['master']] ?? '';
+    $groups = static fn (array $defs) => collect($defs)->reject(fn ($d) => ! empty($d['hidden']))->groupBy('group', true);
+    $activeTab = $tab === 'strategy' ? 'strategies' : $tab;
+@endphp
+
+<div class="space-y-6">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary-600">Sentinel</p>
+            <h1 class="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">Auto trade</h1>
+            <p class="mt-1 max-w-xl text-sm text-slate-500">
+                When Sentinel may open a trade, how it runs it, and your limits. One Default rule set; every strategy can follow it or have its own.
+            </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <span class="rounded-full px-3 py-1 text-sm font-medium {{ $masterTone }}">Master: {{ strtoupper($acc['master']) }}</span>
+            <span class="rounded-full bg-slate-100 px-3 py-1 text-sm text-slate-700">Riskier changes: {{ $waitText }}</span>
+        </div>
+    </div>
+
+    <nav class="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Auto trade">
+        @foreach (\App\Livewire\AutoTrade\AutoTradePanel::TABS as $key => $text)
+            <button type="button" wire:click="show('{{ $key }}')" role="tab" aria-selected="{{ $activeTab === $key ? 'true' : 'false' }}"
+                    class="shrink-0 rounded-xl px-3.5 py-2 text-sm font-medium transition {{ $activeTab === $key ? 'bg-primary-600 text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50' }}">
+                {{ $text }}@if ($key === 'overview' && $pending->isNotEmpty()) · {{ $pending->count() }} waiting @endif
+            </button>
+        @endforeach
+    </nav>
+
+    @if (session('auto_trade_saved'))
+        <p class="rounded-xl bg-emerald-50 px-4 py-2.5 text-sm text-emerald-700" role="status">{{ session('auto_trade_saved') }}</p>
+    @endif
+    @if ($errors->any() && ! $errors->has('password'))
+        <div class="rounded-xl bg-rose-50 px-4 py-2.5 text-sm text-rose-700" role="alert">
+            <p class="font-medium">Not saved:</p>
+            <ul class="mt-1 list-disc pl-5">@foreach ($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>
+        </div>
+    @endif
+
+    {{-- OVERVIEW --}}
+    @if ($tab === 'overview')
+        <div class="grid gap-4 lg:grid-cols-2">
+            <section class="{{ $card }} p-5 sm:p-6" aria-labelledby="ov-wait">
+                <h2 id="ov-wait" class="text-sm font-semibold text-slate-900">Waiting to take effect</h2>
+                @forelse ($pending as $c)
+                    <div class="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 first-of-type:border-0 first-of-type:pt-0">
+                        <div class="min-w-0 text-sm">
+                            <p class="text-slate-900">{{ $label($c->scope, $c->key) }}: {{ $show($c->scope, $c->key, $c->old_value) }} → {{ $c->to_default ? 'Default ('.$show($c->scope, $c->key, $c->new_value).')' : $show($c->scope, $c->key, $c->new_value) }}</p>
+                            <p class="text-xs text-slate-500">asked {{ $ist($c->requested_at) }} · takes effect {{ $ist($c->effective_at) }} IST</p>
+                        </div>
+                        <button type="button" wire:click="cancelChange({{ $c->id }})" class="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
+                    </div>
+                @empty
+                    <p class="mt-3 text-sm text-slate-500">Nothing waiting.</p>
+                @endforelse
+            </section>
+
+            <section class="{{ $card }} p-5 sm:p-6" aria-labelledby="ov-modes">
+                <h2 id="ov-modes" class="text-sm font-semibold text-slate-900">Modes in force</h2>
+                @php($on = collect($effective['strategies'])->flatMap(fn ($s, $id) => collect($s['modes'])->flatMap(fn ($w, $m) => collect($w)->reject(fn ($mode) => in_array($mode, ['off', 'paper'], true))->map(fn ($mode, $wallet) => $s['name'].' · '.$s['markets'][$m].' · '.$wallet.' — '.RuleCatalog::MODES[$mode]))->values()))
+                @forelse ($on as $line)
+                    <p class="mt-2 text-sm text-slate-700">{{ $line }}</p>
+                @empty
+                    <p class="mt-3 text-sm text-slate-500">Every strategy is on Paper or Off.</p>
+                @endforelse
+                <p class="mt-3 text-xs text-slate-500">Nothing is sent to a broker yet: placing orders is the execution step (doc 99).</p>
+            </section>
+
+            <section class="{{ $card }} p-5 sm:p-6 lg:col-span-2" aria-labelledby="ov-always">
+                <h2 id="ov-always" class="text-sm font-semibold text-slate-900">Always on (cannot be switched off)</h2>
+                <ul class="mt-3 grid gap-1.5 text-sm text-slate-700 sm:grid-cols-2">
+                    @foreach (RuleCatalog::ALWAYS_ON as $line)<li>✓ {{ $line }}</li>@endforeach
+                </ul>
+            </section>
+        </div>
+    @endif
+
+    {{-- STRATEGIES: modes --}}
+    @if ($tab === 'strategies')
+        <section class="{{ $card }} p-5 sm:p-6" aria-labelledby="st-h">
+            <h2 id="st-h" class="text-sm font-semibold text-slate-900">Mode per strategy, market and wallet</h2>
+            <p class="mt-1 text-xs text-slate-500">Off · Paper (recorded only) · Alert (you trade by hand) · One-click (you approve each order). Auto modes stay locked until the ladder is built and a strategy has passed its holdout.</p>
+            @error('modes') <p class="mt-2 text-sm text-rose-600" role="alert">{{ $message }}</p> @enderror
+            @forelse ($effective['strategies'] as $id => $s)
+                <div class="mt-5 border-t border-slate-100 pt-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h3 class="font-medium text-slate-900">{{ $s['name'] }} @if ($s['timeframe'])<span class="text-sm font-normal text-slate-500">· {{ $s['timeframe'] }}</span>@endif</h3>
+                        <button type="button" wire:click="show('strategy', '{{ $id }}')" class="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                            Rules · {{ collect($s['rules'])->where('own', true)->count() ?: 'all' }} {{ collect($s['rules'])->where('own', true)->count() ? 'own' : 'Default' }} →
+                        </button>
+                    </div>
+                    <div class="mt-3 grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr))]">
+                        @foreach ($s['markets'] as $market => $marketLabel)
+                            <div class="rounded-xl border border-slate-100 p-3">
+                                <p class="text-sm font-medium text-slate-700">{{ $marketLabel }}</p>
+                                @foreach (RuleCatalog::WALLETS as $wallet)
+                                    <label class="mt-2 flex items-center justify-between gap-3 text-sm text-slate-600">
+                                        <span>{{ $wallet }}</span>
+                                        <select wire:model="modes.{{ $id }}.{{ $market }}.{{ $wallet }}" class="rounded-xl border border-slate-200 bg-white px-3 py-1.5 pr-8 text-sm text-slate-900 focus:border-primary-500 focus:ring-primary-500">
+                                            @foreach (RuleCatalog::MODES as $mode => $text)
+                                                <option value="{{ $mode }}" @disabled(in_array($mode, RuleCatalog::LOCKED_MODES, true))>{{ $text }}{{ in_array($mode, RuleCatalog::LOCKED_MODES, true) ? ' (locked)' : '' }}</option>
+                                            @endforeach
+                                        </select>
+                                    </label>
+                                    @php($wait = $pending->first(fn ($c) => $c->scope === RuleCatalog::SCOPE_MODE && $c->key === RuleCatalog::modeKey($id, $market, $wallet)))
+                                    @if ($wait)
+                                        <p class="mt-1 text-right text-xs text-amber-700">→ {{ RuleCatalog::MODES[$wait->new_value] ?? $wait->new_value }} at {{ $ist($wait->effective_at) }} IST</p>
+                                    @endif
+                                @endforeach
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @empty
+                <p class="mt-3 text-sm text-slate-500">No strategies: Sentinel's strategy registry was not found.</p>
+            @endforelse
+            @include('livewire.auto-trade.confirm', ['what' => 'modes'])
+        </section>
+    @endif
+
+    {{-- DEFAULT RULES / ONE STRATEGY'S RULES --}}
+    @if ($tab === 'default' || $tab === 'strategy')
+        @php($isStrategy = $tab === 'strategy')
+        <section class="{{ $card }} p-5 sm:p-6" aria-labelledby="ru-h">
+            @if ($isStrategy)
+                <button type="button" wire:click="show('strategies')" class="text-sm font-medium text-primary-600 hover:underline">← All strategies</button>
+                <h2 id="ru-h" class="mt-2 text-lg font-semibold text-slate-900">{{ $effective['strategies'][$strategy]['name'] }} · rules</h2>
+                <p class="mt-1 text-sm text-slate-500">Each rule follows Default until you untick it; then it is this strategy's own.</p>
+            @else
+                <h2 id="ru-h" class="text-lg font-semibold text-slate-900">Default rules</h2>
+                <p class="mt-1 text-sm text-slate-500">Used by every strategy, except where a strategy has its own rule. Hard blocks the trade · Soft warns (in Auto it blocks) · Off.</p>
+            @endif
+
+            @foreach ($groups($ruleDefs) as $group => $defs)
+                <h3 class="mt-6 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ $group }}</h3>
+                @foreach ($defs as $key => $def)
+                    @php($inherit = $isStrategy && ! empty($useDefault[$key]))
+                    <div class="mt-3 grid gap-2 border-t border-slate-100 pt-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center" wire:key="rule-{{ $key }}">
+                        <div class="min-w-0">
+                            <label for="f-{{ $key }}" class="text-sm text-slate-900">{{ $def['label'] }}</label>
+                            @if (isset($def['ceiling']) && $def['type'] === 'number')<p class="text-xs text-slate-400">safety ceiling {{ $def['ceiling'] }}</p>@endif
+                            @error('form.'.$key) <p class="text-sm text-rose-600" role="alert">{{ $message }}</p> @enderror
+                        </div>
+                        <div class="flex flex-wrap items-center gap-3 sm:justify-end">
+                            @include('livewire.auto-trade.field', ['key' => $key, 'def' => $def, 'disabled' => $inherit])
+                            @if (isset($def['level_key']))
+                                @include('livewire.auto-trade.field', ['key' => $def['level_key'], 'def' => $ruleDefs[$def['level_key']], 'disabled' => $isStrategy && ! empty($useDefault[$def['level_key']])])
+                            @endif
+                            @if ($isStrategy)
+                                <label class="inline-flex min-h-[2.25rem] items-center gap-2 text-sm text-slate-600">
+                                    <input type="checkbox" wire:model.live="useDefault.{{ $key }}" class="rounded border-slate-300 text-primary-600 focus:ring-primary-500"> Default
+                                </label>
+                                @if (isset($def['level_key']))
+                                    <label class="inline-flex min-h-[2.25rem] items-center gap-2 text-sm text-slate-600">
+                                        <input type="checkbox" wire:model.live="useDefault.{{ $def['level_key'] }}" class="rounded border-slate-300 text-primary-600 focus:ring-primary-500"> Default check
+                                    </label>
+                                @endif
+                            @endif
+                        </div>
+                    </div>
+                @endforeach
+            @endforeach
+            @include('livewire.auto-trade.confirm', ['what' => $isStrategy ? 'strategy' : 'default'])
+        </section>
+    @endif
+
+    {{-- LIMITS & CHANGES --}}
+    @if ($tab === 'limits')
+        <section class="{{ $card }} p-5 sm:p-6" aria-labelledby="li-h">
+            <h2 id="li-h" class="text-lg font-semibold text-slate-900">Limits &amp; changes</h2>
+            <p class="mt-1 text-sm text-slate-500">Every limit is yours to set. The grey safety ceiling is built into the code and only stops a typing mistake or a bug. A strategy's own risk can never be above your limit.</p>
+            @foreach ($groups($accountDefs) as $group => $defs)
+                <h3 class="mt-6 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ $group }}</h3>
+                @foreach ($defs as $key => $def)
+                    <div class="mt-3 grid gap-2 border-t border-slate-100 pt-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center" wire:key="acc-{{ $key }}">
+                        <div class="min-w-0">
+                            <label for="f-{{ $key }}" class="text-sm text-slate-900">{{ $def['label'] }}</label>
+                            @if (isset($def['ceiling']))<p class="text-xs text-slate-400">safety ceiling {{ $def['ceiling'] }}</p>@endif
+                            @if (isset($def['help']))<p class="text-xs text-slate-500">{{ $def['help'] }}</p>@endif
+                            @error('form.'.$key) <p class="text-sm text-rose-600" role="alert">{{ $message }}</p> @enderror
+                        </div>
+                        <div class="sm:justify-self-end">@include('livewire.auto-trade.field', ['key' => $key, 'def' => $def, 'disabled' => false])</div>
+                    </div>
+                @endforeach
+            @endforeach
+            <p class="mt-4 text-xs text-slate-500">
+                Markets without a quantity limit here ({{ collect($effective['strategies'])->flatMap(fn ($s) => $s['markets'])->except(array_keys(RuleCatalog::QTY_CEILING))->unique()->implode(', ') ?: 'none' }})
+                cannot be traded by Sentinel until their safety ceiling is agreed.
+                A safer change works at once; a riskier one (more risk, a mode up, a check loosened, LIVE, a shorter wait) waits.
+            </p>
+            @include('livewire.auto-trade.confirm', ['what' => 'limits'])
+        </section>
+    @endif
+
+    {{-- HISTORY --}}
+    @if ($tab === 'history')
+        <section class="{{ $card }} p-5 sm:p-6" aria-labelledby="hi-h">
+            <h2 id="hi-h" class="text-sm font-semibold text-slate-900">Every change</h2>
+            @forelse ($history as $c)
+                <div class="mt-3 border-t border-slate-100 pt-3 text-sm first-of-type:border-0">
+                    <p class="text-slate-900">{{ $label($c->scope, $c->key) }}: {{ $show($c->scope, $c->key, $c->old_value) }} → {{ $c->to_default ? 'Default' : $show($c->scope, $c->key, $c->new_value) }}</p>
+                    <p class="text-xs text-slate-500">
+                        {{ $ist($c->requested_at) }} IST · {{ $c->channel }} · {{ $c->direction }} ·
+                        <span class="{{ $c->status === 'applied' ? 'text-emerald-700' : ($c->status === 'pending' ? 'text-amber-700' : 'text-slate-500') }}">{{ $c->status }}</span>
+                        @if ($c->status === 'applied') {{ $ist($c->applied_at) }} @elseif ($c->status === 'pending') until {{ $ist($c->effective_at) }} @endif
+                        @if ($c->note) · {{ $c->note }} @endif
+                    </p>
+                </div>
+            @empty
+                <p class="mt-3 text-sm text-slate-500">No changes yet: every setting is at its default.</p>
+            @endforelse
+        </section>
+    @endif
+</div>

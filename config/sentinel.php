@@ -19,6 +19,9 @@ return [
     // usage_health.json. Read-only for the Operations Center tile.
     'logs_root' => env('SENTINEL_LOGS_ROOT', storage_path('bot-sentinel/logs')),
 
+    // Sentinel's strategy registry (doc 49), read-only: the strategies and markets the auto trade panel lists (doc 98).
+    'registry_path' => env('SENTINEL_REGISTRY_PATH', base_path('bots/tradegenome_sentinel/strategies/registry.json')),
+
     'viewers' => [
         'XAUUSDT' => env('SENTINEL_XAU_URL', 'http://127.0.0.1:8766'),
         'NATGASUSDT' => env('SENTINEL_NATGAS_URL', 'http://127.0.0.1:8768'),

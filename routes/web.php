@@ -12,6 +12,7 @@ use App\Http\Controllers\CockpitQuoteController;
 use App\Http\Controllers\FuturesCurveController;
 use App\Http\Controllers\FyersCallbackController;
 use App\Http\Controllers\Internal\SentinelAccountController;
+use App\Http\Controllers\Internal\SentinelAutoTradeController;
 use App\Http\Controllers\Internal\SentinelTradeController;
 use App\Http\Controllers\LiquidityChartController;
 use App\Http\Controllers\StructureChartController;
@@ -49,6 +50,8 @@ Route::prefix('internal/sentinel')->group(function () {
     // the broker's wallets and their entries, for the trading-account ledger (docs/ACC-1_ACCOUNT_LEDGER.md)
     Route::post('/account/sync', [SentinelAccountController::class, 'sync']);
     Route::get('/account/summary', [SentinelAccountController::class, 'summary']);  // TradeGenome Lens (doc 97)
+    // the auto trade settings in force, read-only (98_AUTO_TRADE_CONTROL_PANEL.md)
+    Route::get('/auto-trade/settings', [SentinelAutoTradeController::class, 'settings']);
 });
 
 // Fyers OAuth redirect target (the app's registered redirect_uri). Unauthenticated by necessity —
@@ -143,6 +146,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::view('/account', 'admin.account.index')
         ->middleware('verified')
         ->name('account');
+
+    // Auto trade control panel: modes, Default and per-strategy rules, limits, change wait, history (doc 98)
+    Route::view('/auto-trade', 'admin.auto-trade.index')
+        ->middleware('verified')
+        ->name('auto-trade');
 
     // Today cockpit (Phase DL-1 — daily operating loop)
     Route::view('/today', 'admin.today.index')

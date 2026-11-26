@@ -1,0 +1,264 @@
+<?php
+
+namespace App\Domain\AutoTrade\Support;
+
+use InvalidArgumentException;
+
+/**
+ * Every setting of the auto trade control panel (doc 98 §3, §4, §6): its default, its unit, its limits and which way is
+ * riskier. One place: the panel, the change service and the Sentinel endpoint all read it.
+ *
+ * Types: number (a decimal kept as a string; `riskier` up | down), level (hard > soft > off; looser = riskier),
+ * choice (`order` lists the options safest first; without `order` a change is neutral, but moving to a value in
+ * `riskier_to` is riskier), set (a list; adding = riskier, removing = safer).
+ * `ceiling` is the safety ceiling in code (doc 98 §6.1): no setting can pass it.
+ */
+final class RuleCatalog
+{
+    public const SCOPE_ACCOUNT = 'account';
+
+    public const SCOPE_DEFAULT = 'default';
+
+    public const SCOPE_MODE = 'mode';
+
+    public const STRATEGY_PREFIX = 'strategy:';
+
+    public const MODES = [
+        'off' => 'Off',
+        'paper' => 'Paper',
+        'alert' => 'Alert',
+        'one_click' => 'One-click',
+        'auto_veto' => 'Auto + veto',
+        'auto' => 'Auto',
+    ];
+
+    /** Locked until the ladder (doc 98 §8) is built and a strategy has passed its holdout. */
+    public const LOCKED_MODES = ['auto_veto', 'auto'];
+
+    public const DEFAULT_MODE = 'paper';
+
+    public const WALLETS = ['INR', 'USDT'];
+
+    public const LEVELS = ['hard' => 'Hard', 'soft' => 'Soft', 'off' => 'Off'];
+
+    /** Max quantity per market: the code's ceiling. A market not listed cannot be traded by Sentinel (owner decision). */
+    public const QTY_CEILING = ['xau' => '0.05'];
+
+    /** Checks that are always hard and cannot be changed (doc 98 §3.3, §3.4, §3.6). */
+    public const ALWAYS_ON = [
+        'Engine version = the approved version, health light not red',
+        'Data fresh (Feed Guard green, last bar ≤ 90 s, price ≤ 15 s)',
+        'Spike: last 1M bar not wider than 3 × ATR(1M)',
+        'SL on the loss side of the current price',
+        'Minimum order size: skip, never raise the risk',
+        'Margin: liquidation price beyond the SL by ≥ 1 R',
+        'Wallet already holds this pair, or has an open order on it: no entry',
+        'You traded this pair by hand in the last 15 min: no entry',
+        'The same setup is never placed twice',
+        'One idea, one risk (gold + silver together count once)',
+    ];
+
+    public static function account(): array
+    {
+        $rows = [
+            'master' => ['group' => 'Master switch', 'label' => 'Master switch', 'type' => 'choice', 'default' => 'off',
+                'options' => ['off' => 'OFF', 'dry' => 'DRY (logs only, sends nothing)', 'live' => 'LIVE'], 'order' => ['off', 'dry', 'live']],
+            'change_wait' => ['group' => 'When changes take effect', 'label' => 'A riskier change takes effect', 'type' => 'choice',
+                'default' => 'next_0600', 'options' => ['next_0600' => 'Next 06:00 IST', '1h' => 'After 1 hour', 'now' => 'At once'],
+                'order' => ['next_0600', '1h', 'now']],
+            'max_risk_pct' => ['group' => 'Your limits', 'label' => 'Risk per trade, max', 'type' => 'number', 'unit' => '%',
+                'default' => '1', 'min' => '0.05', 'ceiling' => '2', 'riskier' => 'up'],
+            'max_open_risk_pct' => ['group' => 'Your limits', 'label' => 'Total open risk, max', 'type' => 'number', 'unit' => '%',
+                'default' => '2', 'min' => '0.1', 'ceiling' => '5', 'riskier' => 'up'],
+            'max_leverage' => ['group' => 'Your limits', 'label' => 'Leverage, max', 'type' => 'number', 'unit' => '×',
+                'default' => '5', 'min' => '1', 'ceiling' => '20', 'riskier' => 'up'],
+            'max_open_trades' => ['group' => 'Your limits', 'label' => 'Open Sentinel trades, max', 'type' => 'number', 'unit' => '',
+                'default' => '3', 'min' => '1', 'ceiling' => '6', 'riskier' => 'up', 'integer' => true],
+            'max_trades_day' => ['group' => 'Your limits', 'label' => 'Trades a day, all strategies, max', 'type' => 'number', 'unit' => '',
+                'default' => '6', 'min' => '1', 'ceiling' => '20', 'riskier' => 'up', 'integer' => true],
+            'daily_loss_floor_r' => ['group' => 'Your limits', 'label' => 'Daily loss stop, all trades', 'type' => 'number', 'unit' => 'R',
+                'default' => '-5', 'min' => '-10', 'ceiling' => '-0.5', 'riskier' => 'down',
+                'help' => 'Hand and Sentinel trades together; reached = no new Sentinel entries until 06:00 IST.'],
+        ];
+        foreach (self::QTY_CEILING as $market => $ceiling) {
+            $rows['max_qty_'.$market] = ['group' => 'Your limits', 'label' => 'Max quantity · '.strtoupper($market), 'type' => 'number',
+                'unit' => '', 'default' => '0.01', 'min' => '0', 'ceiling' => $ceiling, 'riskier' => 'up', 'market' => $market];
+        }
+
+        return $rows;
+    }
+
+    public static function rules(): array
+    {
+        $level = static fn (string $default) => ['type' => 'level', 'default' => $default];
+
+        return [
+            // Risk and counts (doc 98 §3.5)
+            'risk_pct' => ['group' => 'Risk', 'label' => 'Risk per trade', 'type' => 'number', 'unit' => '% of wallet',
+                'default' => '0.5', 'min' => '0.05', 'ceiling' => '2', 'riskier' => 'up', 'account_max' => 'max_risk_pct'],
+            'daily_loss_r' => ['group' => 'Risk', 'label' => 'Daily loss stop, this strategy', 'type' => 'number', 'unit' => 'R',
+                'default' => '-3', 'min' => '-10', 'ceiling' => '-0.5', 'riskier' => 'down'],
+            'max_trades_day' => ['group' => 'Risk', 'label' => 'Trades a day, max', 'type' => 'number', 'unit' => '',
+                'default' => '3', 'min' => '1', 'ceiling' => '20', 'riskier' => 'up', 'integer' => true],
+            'loss_streak' => ['group' => 'Risk', 'label' => 'Losses in a row: 15-min cool-off after 2, half risk after 3'] + $level('hard'),
+            'weekly_brake_r' => ['group' => 'Risk', 'label' => 'Weekly brake: half risk after', 'type' => 'number', 'unit' => 'R',
+                'default' => '-6', 'min' => '-20', 'ceiling' => '-1', 'riskier' => 'down'],
+            // Price at the moment of placing (§3.4)
+            'chase_r' => ['group' => 'Entry', 'label' => 'Chasing: skip if price is past the entry by', 'type' => 'number', 'unit' => 'R',
+                'default' => '0.3', 'min' => '0', 'ceiling' => '1', 'riskier' => 'up', 'level_key' => 'chase_level'],
+            'chase_level' => ['group' => 'Entry', 'label' => 'Chasing check', 'hidden' => true] + $level('hard'),
+            'min_rr' => ['group' => 'Entry', 'label' => 'Reward : risk, at least', 'type' => 'number', 'unit' => ': 1',
+                'default' => '1.5', 'min' => '0', 'ceiling' => '10', 'riskier' => 'down', 'level_key' => 'rr_level'],
+            'rr_level' => ['group' => 'Entry', 'label' => 'Reward : risk check', 'hidden' => true] + $level('hard'),
+            'slippage_r' => ['group' => 'Entry', 'label' => 'Entry may fill worse than planned by at most', 'type' => 'number', 'unit' => 'R',
+                'default' => '0.1', 'min' => '0', 'ceiling' => '0.5', 'riskier' => 'up'],
+            'spread_r' => ['group' => 'Entry', 'label' => 'Spread, at most', 'type' => 'number', 'unit' => 'R',
+                'default' => '0.1', 'min' => '0', 'ceiling' => '0.5', 'riskier' => 'up'],
+            'stop_atr_max' => ['group' => 'Entry', 'label' => 'Stop wider than N × ATR(15M)', 'type' => 'number', 'unit' => '× ATR',
+                'default' => '3', 'min' => '0.5', 'ceiling' => '10', 'riskier' => 'up', 'level_key' => 'stop_atr_level'],
+            'stop_atr_level' => ['group' => 'Entry', 'label' => 'Stop width check', 'hidden' => true] + $level('soft'),
+            'bias_level' => ['group' => 'Entry', 'label' => 'Against the 15M / 1H bias'] + $level('soft'),
+            // Time (§3.2)
+            'sessions' => ['group' => 'Time', 'label' => 'Sessions allowed', 'type' => 'set', 'default' => ['asia', 'london', 'new_york'],
+                'options' => ['asia' => 'Asia', 'london' => 'London', 'new_york' => 'New York']],
+            'news_min' => ['group' => 'Time', 'label' => 'No entry around tier-1 news, ±', 'type' => 'number', 'unit' => 'min',
+                'default' => '30', 'min' => '0', 'ceiling' => '240', 'riskier' => 'down', 'integer' => true, 'level_key' => 'news_level'],
+            'news_level' => ['group' => 'Time', 'label' => 'News check', 'hidden' => true] + $level('hard'),
+            'open_skip_min' => ['group' => 'Time', 'label' => 'No entry in the first minutes after the open', 'type' => 'number', 'unit' => 'min',
+                'default' => '15', 'min' => '0', 'ceiling' => '240', 'riskier' => 'down', 'integer' => true],
+            'close_skip_min' => ['group' => 'Time', 'label' => 'No entry in the last minutes before a break, close or weekend', 'type' => 'number',
+                'unit' => 'min', 'default' => '30', 'min' => '0', 'ceiling' => '240', 'riskier' => 'down', 'integer' => true],
+            // How a trade is run (§4.1)
+            'sl_mode' => ['group' => 'Running the trade', 'label' => 'Stop loss', 'type' => 'choice', 'default' => 'rule',
+                'options' => ['rule' => 'The strategy\'s rule', 'structure' => 'Structure']],
+            'target_r' => ['group' => 'Running the trade', 'label' => 'Target (0 = none)', 'type' => 'number', 'unit' => 'R',
+                'default' => '2', 'min' => '0', 'ceiling' => '20'],
+            'book_half' => ['group' => 'Running the trade', 'label' => 'Book half at the target', 'type' => 'choice', 'default' => 'yes',
+                'options' => ['yes' => 'Yes', 'no' => 'No']],
+            'trail' => ['group' => 'Running the trade', 'label' => 'Trail', 'type' => 'choice', 'default' => 'b',
+                'options' => ['a' => 'A · rule', 'b' => 'B · R-steps', 'c' => 'C · 15M candle', 'd' => 'D · 1 R behind best', 'none' => 'None'],
+                'riskier_to' => ['none']],
+            'time_stop_min' => ['group' => 'Running the trade', 'label' => 'Time stop: exit after (0 = off)', 'type' => 'number', 'unit' => 'min',
+                'default' => '90', 'min' => '0', 'ceiling' => '10080', 'integer' => true],
+            'time_stop_r' => ['group' => 'Running the trade', 'label' => '… unless the trade is at least', 'type' => 'number', 'unit' => 'R',
+                'default' => '0.5', 'min' => '0', 'ceiling' => '10'],
+            'news_action' => ['group' => 'Running the trade', 'label' => 'Before tier-1 news', 'type' => 'choice', 'default' => 'sl_entry',
+                'options' => ['exit' => 'Exit', 'sl_entry' => 'SL to entry', 'hold' => 'Hold'], 'order' => ['exit', 'sl_entry', 'hold']],
+            'break_action' => ['group' => 'Running the trade', 'label' => 'Before the daily break / weekend', 'type' => 'choice', 'default' => 'hold',
+                'options' => ['exit' => 'Exit', 'hold' => 'Hold'], 'order' => ['exit', 'hold']],
+        ];
+    }
+
+    public static function strategyScope(string $id): string
+    {
+        return self::STRATEGY_PREFIX.$id;
+    }
+
+    public static function modeKey(string $strategy, string $market, string $wallet): string
+    {
+        return $strategy.'|'.$market.'|'.$wallet;
+    }
+
+    /** The definition of a key in a scope, or null when the scope does not have it. */
+    public static function definition(string $scope, string $key): ?array
+    {
+        if ($scope === self::SCOPE_ACCOUNT) {
+            return self::account()[$key] ?? null;
+        }
+        if ($scope === self::SCOPE_MODE) {
+            return ['label' => 'Mode', 'type' => 'choice', 'default' => self::DEFAULT_MODE, 'options' => self::MODES,
+                'order' => array_keys(self::MODES)];
+        }
+        if ($scope === self::SCOPE_DEFAULT || str_starts_with($scope, self::STRATEGY_PREFIX)) {
+            $d = self::rules()[$key] ?? null;
+
+            return $d === null ? null : ($d['type'] === 'level' ? $d + ['options' => self::LEVELS, 'order' => ['hard', 'soft', 'off']] : $d);
+        }
+
+        return null;
+    }
+
+    /** safer | riskier | neutral | same */
+    public static function direction(array $def, mixed $old, mixed $new): string
+    {
+        if (self::same($def, $old, $new)) {
+            return 'same';
+        }
+        if ($def['type'] === 'number') {
+            if (! isset($def['riskier'])) {
+                return 'neutral';
+            }
+            $up = bccomp((string) $new, (string) $old, 6) > 0;
+
+            return ($def['riskier'] === 'up') === $up ? 'riskier' : 'safer';
+        }
+        if ($def['type'] === 'set') {
+            return array_diff((array) $new, (array) $old) !== [] ? 'riskier' : 'safer';
+        }
+        if (isset($def['order'])) {
+            return array_search($new, $def['order'], true) > array_search($old, $def['order'], true) ? 'riskier' : 'safer';
+        }
+        if (in_array($new, $def['riskier_to'] ?? [], true)) {
+            return 'riskier';
+        }
+
+        return 'neutral';
+    }
+
+    public static function same(array $def, mixed $a, mixed $b): bool
+    {
+        if ($def['type'] === 'number') {
+            return is_numeric($a) && is_numeric($b) && bccomp((string) $a, (string) $b, 6) === 0;
+        }
+        if ($def['type'] === 'set') {
+            $a = (array) $a;
+            $b = (array) $b;
+            sort($a);
+            sort($b);
+
+            return $a === $b;
+        }
+
+        return $a === $b;
+    }
+
+    /** The value in its stored form; InvalidArgumentException with a plain reason when it is not allowed. */
+    public static function clean(array $def, mixed $value): string|array
+    {
+        $fail = static fn (string $why) => throw new InvalidArgumentException($why);
+        if ($def['type'] === 'number') {
+            $v = str_replace(['−', '–', ',', ' '], ['-', '-', '', ''], trim((string) $value));
+            if (! is_numeric($v)) {
+                $fail('must be a number');
+            }
+            if (! empty($def['integer']) && ! ctype_digit(ltrim($v, '-'))) {
+                $fail('must be a whole number');
+            }
+            if (isset($def['min']) && bccomp($v, $def['min'], 6) < 0) {
+                $fail('must be at least '.$def['min']);
+            }
+            if (isset($def['ceiling']) && bccomp($v, $def['ceiling'], 6) > 0) {
+                $fail('the safety ceiling is '.$def['ceiling']);
+            }
+            $v = str_contains($v, '.') ? rtrim(rtrim($v, '0'), '.') : $v;
+
+            return $v === '-0' ? '0' : $v;
+        }
+        if ($def['type'] === 'set') {
+            $v = array_values(array_unique(array_filter((array) $value, 'is_string')));
+            if (array_diff($v, array_keys($def['options'])) !== []) {
+                $fail('unknown choice');
+            }
+            sort($v);
+
+            return $v;
+        }
+        $options = $def['options'] ?? [];
+
+        if (! is_string($value) || ! array_key_exists($value, $options)) {
+            $fail('unknown choice');
+        }
+
+        return $value;
+    }
+}
