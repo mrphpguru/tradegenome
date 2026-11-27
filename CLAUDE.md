@@ -79,7 +79,8 @@ The `docs/` folder is the canonical source of truth. There is no README.
 
 > **Shared-state rule (owner, 27 Nov 2026):** several bots and Claude accounts work in this repo, on
 > several machines. Nobody works their own way. **Start:** `git pull`, read this section, `docs/task.md`
-> and the newest dated lines of `docs/TODO.md`. **End:** add a dated line to `docs/TODO.md`, update
+> and the newest dated lines of `docs/TODO.md`. Then check the feed is at 100% (`php artisan market:health-json` in the T40 live
+> checkout, read-only) and fix what is short first. **End:** add a dated line to `docs/TODO.md`, update
 > `docs/task.md` (and this section if the big picture changed), commit and push to `main`. Unpushed
 > work does not exist for the other sessions.
 
