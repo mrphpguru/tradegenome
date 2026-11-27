@@ -21,6 +21,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class OptionChainCaptureServiceTest extends TestCase
@@ -369,16 +370,18 @@ class OptionChainCaptureServiceTest extends TestCase
         Carbon::setTestNow('2026-07-15 10:00:10');
         $service($make('smartapi', 4))->captureAll(force: true, sessionFilter: 'mcx');
         Carbon::setTestNow('2026-07-15 10:00:20');
-        $service($make('kotak', 4))->captureAll(force: true, sessionFilter: 'mcx');   // equal board: the first stays
+        $service($make('kotak', 4))->captureAll(force: true, sessionFilter: 'mcx');   // another broker: the first stays
         $this->assertSame(1, OptionChainCapture::count());
         $this->assertSame('smartapi', OptionChainCapture::first()->source);
 
         Carbon::setTestNow('2026-07-15 10:00:30');
-        $service($make('kotak', 8))->captureAll(force: true, sessionFilter: 'mcx');   // fuller board replaces it
+        $service($make('kotak', 8))->captureAll(force: true, sessionFilter: 'mcx');   // even fuller: never overwrites (doc 18)
         $this->assertSame(1, OptionChainCapture::count());
-        $c = OptionChainCapture::with('strikes')->first();
-        $this->assertSame('kotak', $c->source);
-        $this->assertSame(4, $c->strikes->count(), 'strikes replaced, not appended');
+        $this->assertSame('smartapi', OptionChainCapture::first()->source);
+        // the second broker's board is kept as a spare beside it, once per broker per minute
+        $this->assertSame(['kotak'], DB::table('option_chain_spare_captures')->pluck('source')->all());
+        $this->assertSame(8, (int) DB::table('option_chain_spare_captures')->value('leg_count'));
+        $this->assertSame(4, DB::table('option_chain_spare_strikes')->count(), 'spare strikes replaced, not appended');
 
         OptionChainCapture::create(['underlying' => 'GOLD', 'exchange' => 'mcx_fo', 'expiry_date' => '2026-08-05',
             'captured_at' => '2026-07-15 10:01:00', 'source' => 'bhavcopy', 'leg_count' => 2, 'status' => 'ok']);

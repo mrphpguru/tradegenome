@@ -82,45 +82,62 @@ final class FeedReconciler
     private function chains(string $date, string $from, string $to): array
     {
         $out = [];
-        $series = DB::table('option_chain_captures')->whereBetween('captured_at', [$from, $to])->where('source', '!=', 'bhavcopy')
+        // main boards (one per minute) + spare boards (doc 18 R2: a second broker beside the main one)
+        $count = fn (string $table) => DB::table($table)->whereBetween('captured_at', [$from, $to])->where('source', '!=', 'bhavcopy')
             ->groupBy('underlying', 'exchange', 'expiry_date', 'source')
-            ->selectRaw('underlying, exchange, expiry_date, source, count(*) n')->get()
+            ->selectRaw('underlying, exchange, expiry_date, source, count(*) n')->get();
+        $series = $count('option_chain_captures')->concat($count('option_chain_spare_captures'))
             ->groupBy(fn ($r) => $r->underlying.'|'.substr((string) $r->expiry_date, 0, 10));
-        foreach ($series as $k => $bySource) {
+        foreach ($series as $k => $rows) {
             [$underlying, $expiry] = explode('|', $k);
-            $exchange = (string) $bySource->first()->exchange;
+            $exchange = (string) $rows->first()->exchange;
+            $market = $this->marketOf($exchange);
             $primary = $this->primary->chains($underlying);
-            $union = DB::table('option_chain_captures')->where('underlying', $underlying)->whereDate('expiry_date', $expiry)
-                ->where('source', '!=', 'bhavcopy')->whereBetween('captured_at', [$from, $to])->distinct()->count('captured_at');
+            $minutes = fn (string $table) => DB::table($table)->where('underlying', $underlying)->whereDate('expiry_date', $expiry)
+                ->where('source', '!=', 'bhavcopy')->whereBetween('captured_at', [$from, $to])->distinct()->pluck('captured_at');
+            $union = $minutes('option_chain_captures')->concat($minutes('option_chain_spare_captures'))->unique()->count();
             $expected = max($union, $this->sessionMinutes($exchange, $date));
-            foreach ($bySource as $s) {
+            foreach ($rows->groupBy('source') as $source => $bySource) {
                 $cmp = null;
-                if ($s->source !== $primary) {
-                    $cmp = $this->compare('option_chain_captures as ca', 'option_chain_captures as cb',
+                if ($source !== $primary) {
+                    $cmp = $this->compare('option_chain_captures as ca', 'option_chain_spare_captures as cb',
                         fn ($q) => $q->on('cb.underlying', '=', 'ca.underlying')->on('cb.expiry_date', '=', 'ca.expiry_date')->on('cb.captured_at', '=', 'ca.captured_at'),
                         fn ($q) => $q->where('ca.underlying', $underlying)->whereDate('ca.expiry_date', $expiry)->where('ca.source', $primary)
-                            ->where('cb.source', $s->source)->whereBetween('ca.captured_at', [$from, $to]),
-                        self::CHAIN_FIELDS, strikes: true);
+                            ->where('cb.source', $source)->whereBetween('ca.captured_at', [$from, $to]),
+                        self::CHAIN_FIELDS, strikes: ['option_chain_strikes', 'option_chain_spare_strikes']);
                 }
-                $out[] = $this->row('chains', "{$underlying}:{$expiry}", $this->marketOf($exchange), $s->source, $primary, $expected, (int) $s->n, $cmp);
+                $out[] = $this->row('chains', "{$underlying}:{$expiry}", $market, (string) $source, $primary, $expected, (int) $bySource->sum('n'), $cmp);
             }
-            // the exchange referee: each source's last chain of the day vs the bhavcopy's final OI
+            // the exchange referee: each source's last board of the day vs the bhavcopy's final OI
             $bhav = DB::table('option_chain_captures')->where('underlying', $underlying)->whereDate('expiry_date', $expiry)
                 ->where('source', 'bhavcopy')->whereBetween('captured_at', [$from, $to])->value('id');
-            if ($bhav !== null) {
-                foreach ($bySource as $s) {
-                    $last = DB::table('option_chain_captures')->where('underlying', $underlying)->whereDate('expiry_date', $expiry)
-                        ->where('source', $s->source)->whereBetween('captured_at', [$from, $to])->max('id');
-                    $n = DB::table('option_chain_strikes as a')->join('option_chain_strikes as b', fn ($j) => $j->on('b.strike', '=', 'a.strike'))
-                        ->where('a.capture_id', $bhav)->where('b.capture_id', $last)
-                        ->selectRaw('count(*) n, '.$this->sums(['ce_oi', 'pe_oi']))->first();
-                    $out[] = $this->row('chains_eod', "{$underlying}:{$expiry}", $this->marketOf($exchange), $s->source, 'bhavcopy',
-                        (int) $n->n, (int) $n->n, ['n' => (int) $n->n, 'ce_oi' => (int) $n->ce_oi, 'pe_oi' => (int) $n->pe_oi]);
-                }
+            if ($bhav === null) {
+                continue;
+            }
+            foreach ($rows->pluck('source')->unique() as $source) {
+                [$last, $strikes] = $this->lastBoard($underlying, $expiry, (string) $source, $from, $to);
+                $n = DB::table('option_chain_strikes as a')->join("{$strikes} as b", fn ($j) => $j->on('b.strike', '=', 'a.strike'))
+                    ->where('a.capture_id', $bhav)->where('b.capture_id', $last)
+                    ->selectRaw('count(*) n, '.$this->sums(['ce_oi', 'pe_oi']))->first();
+                $out[] = $this->row('chains_eod', "{$underlying}:{$expiry}", $market, (string) $source, 'bhavcopy',
+                    (int) $n->n, (int) $n->n, ['compared' => (int) $n->n,
+                        'identical' => ['n' => (int) $n->n, 'ce_oi' => (int) $n->ce_oi, 'pe_oi' => (int) $n->pe_oi]]);
             }
         }
 
         return $out;
+    }
+
+    /** @return array{0: ?int, 1: string} the source's last board of the day and its strikes table */
+    private function lastBoard(string $underlying, string $expiry, string $source, string $from, string $to): array
+    {
+        $last = fn (string $t) => DB::table($t)->where('underlying', $underlying)->whereDate('expiry_date', $expiry)
+            ->where('source', $source)->whereBetween('captured_at', [$from, $to])->orderByDesc('captured_at')->first(['id', 'captured_at']);
+        $main = $last('option_chain_captures');
+        $spare = $last('option_chain_spare_captures');
+
+        return ($spare !== null && ($main === null || $spare->captured_at > $main->captured_at))
+            ? [$spare->id, 'option_chain_spare_strikes'] : [$main?->id, 'option_chain_strikes'];
     }
 
     private function quotes(string $date, string $from, string $to): array
@@ -153,18 +170,18 @@ final class FeedReconciler
      * @param  list<string>  $fields
      * @return array{compared: int, identical: array<string, int>}
      */
-    private function compare(string $left, string $right, callable $on, callable $where, array $fields, bool $strikes = false): array
+    private function compare(string $left, string $right, callable $on, callable $where, array $fields, ?array $strikes = null): array
     {
         $q = DB::table($left)->join($right, $on);
         $where($q);
-        if (! $strikes) {
+        if ($strikes === null) {
             $r = $q->selectRaw('count(*) n, '.$this->sums($fields))->first();
 
             return ['compared' => (int) $r->n, 'identical' => ['n' => (int) $r->n] + $this->counts($r, $fields)];
         }
         $minutes = (clone $q)->count();
-        $q->join('option_chain_strikes as a', 'a.capture_id', '=', 'ca.id')
-            ->join('option_chain_strikes as b', fn ($j) => $j->on('b.capture_id', '=', 'cb.id')->on('b.strike', '=', 'a.strike'));
+        $q->join("{$strikes[0]} as a", 'a.capture_id', '=', 'ca.id')
+            ->join("{$strikes[1]} as b", fn ($j) => $j->on('b.capture_id', '=', 'cb.id')->on('b.strike', '=', 'a.strike'));
         $r = $q->selectRaw('count(*) n, '.$this->sums($fields))->first();
 
         return ['compared' => $minutes, 'identical' => ['n' => (int) $r->n] + $this->counts($r, $fields)];

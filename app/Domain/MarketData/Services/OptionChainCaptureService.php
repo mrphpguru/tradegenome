@@ -191,6 +191,14 @@ final class OptionChainCaptureService
                 continue;   // this provider can't fill it — fail over to the next
             }
 
+            if ($only) {
+                // a spare copy (doc 18): own tables, beside the main board, never touching it or its baseline
+                $this->persistSpare($chain, $provider->source(), $cycleAt);
+
+                return ['underlying' => $name, 'status' => $chain->status, 'legs' => $chain->quotedLegs,
+                    'strikes' => count($chain->rows), 'source' => $provider->source().' (spare)', 'expiry' => $chain->expiry];
+            }
+
             $capture = $this->persist($chain, $provider->source(), $cycleAt);
             // Freeze today's immutable baseline from the first OK capture of the session.
             $this->baseline->ensure($capture->load('strikes'));
@@ -237,8 +245,12 @@ final class OptionChainCaptureService
                 ->orderByRaw('source = ? desc', [$source])
                 ->first();
 
-            if ($capture !== null && $capture->source !== $source && (int) $capture->leg_count >= (int) $chain->quotedLegs) {
-                return $capture;  // the minute is already held by an equal or fuller board
+            if ($capture !== null && $capture->source !== $source) {
+                // Another broker already holds this minute's board: it stays, this one is kept as a spare beside it —
+                // never one broker's board overwriting another's (owner 27 Nov 2026, doc 18).
+                $this->persistSpare($chain, $source, $cycleAt);
+
+                return $capture;
             }
 
             $existed = $capture !== null;
@@ -264,6 +276,36 @@ final class OptionChainCaptureService
         $this->deriveStructure($capture);
 
         return $capture;
+    }
+
+    /**
+     * A second broker's board for a minute, in option_chain_spare_captures / _strikes (doc 18 R2). Idempotent per
+     * (underlying, expiry, minute, source): a re-capture replaces that broker's own spare, nothing else.
+     */
+    private function persistSpare(CapturedChain $chain, string $source, CarbonImmutable $cycleAt): void
+    {
+        DB::transaction(function () use ($chain, $source, $cycleAt) {
+            $key = ['underlying' => $chain->underlying, 'expiry_date' => $chain->expiry,
+                'captured_at' => $cycleAt->format('Y-m-d H:i:s'), 'source' => $source];
+            $old = DB::table('option_chain_spare_captures')->where('underlying', $chain->underlying)
+                ->whereDate('expiry_date', $chain->expiry)->where('captured_at', $key['captured_at'])->where('source', $source)->value('id');
+            if ($old !== null) {
+                DB::table('option_chain_spare_strikes')->where('capture_id', $old)->delete();
+                DB::table('option_chain_spare_captures')->where('id', $old)->delete();
+            }
+            $id = DB::table('option_chain_spare_captures')->insertGetId($key + [
+                'exchange' => $chain->segment, 'future_ref' => $chain->futureRef, 'spot_ref' => $chain->spotRef,
+                'future_oi' => $chain->futureOi, 'atm_strike' => $chain->atm, 'leg_count' => $chain->quotedLegs,
+                'status' => $chain->status, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $cols = array_flip(['strike', 'ce_oi', 'ce_ltp', 'ce_volume', 'pe_oi', 'pe_ltp', 'pe_volume', 'ce_bid', 'ce_ask',
+                'pe_bid', 'pe_ask', 'ce_bid_qty', 'ce_ask_qty', 'pe_bid_qty', 'pe_ask_qty']);
+            $blank = array_fill_keys(array_keys($cols), null);   // every row the same columns, whatever this broker sends
+            $rows = array_map(fn (array $r) => ['capture_id' => $id] + array_intersect_key($r, $cols) + $blank, $chain->rows);
+            foreach (array_chunk($rows, 500) as $chunk) {
+                DB::table('option_chain_spare_strikes')->insert($chunk);
+            }
+        }, 3);
     }
 
     /**

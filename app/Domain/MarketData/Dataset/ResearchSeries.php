@@ -3,6 +3,7 @@
 namespace App\Domain\MarketData\Dataset;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -49,26 +50,21 @@ final class ResearchSeries
     }
 
     /**
-     * The chain for one minute, whole, from one broker: the primary's capture, else a proven-equivalent broker's.
+     * The chain for one minute, whole, from one broker: the primary's board, else (only if proven equivalent) the main
+     * board of another broker or a spare board. Every leg of a straddle / strangle comes from this one snapshot.
      *
-     * @return array{capture_id: ?int, source: ?string, strikes: list<object>, rule: string}
+     * @return array{capture_id: ?int, source: ?string, spare: bool, strikes: list<object>, rule: string}
      */
     public function chainAt(string $underlying, string $expiry, CarbonImmutable $minute): array
     {
         $at = $minute->utc()->startOfMinute()->format('Y-m-d H:i:s');
-        $captures = DB::table('option_chain_captures')->where('underlying', $underlying)->whereDate('expiry_date', $expiry)
-            ->where('captured_at', $at)->where('source', '!=', 'bhavcopy')->get(['id', 'source', 'exchange']);
-        $primary = $this->primary->chains($underlying);
-        $pick = $captures->firstWhere('source', $primary);
-        if ($pick === null) {
-            $market = match ((string) ($captures->first()->exchange ?? '')) {
-                'mcx_fo' => 'MCX', 'bse_fo' => 'BSE', default => 'NSE'
-            };
-            $pick = $captures->first(fn ($c) => $this->equivalence->proven('chains', $market, (string) $c->source));
-        }
+        $boards = $this->boards($underlying, $expiry, $at, $at);
+        $pick = $this->pick($underlying, $boards);
+        $strikes = $pick === null ? [] : DB::table($pick->spare ? 'option_chain_spare_strikes' : 'option_chain_strikes')
+            ->where('capture_id', $pick->id)->orderBy('strike')->get()->all();
 
-        return ['capture_id' => $pick?->id, 'source' => $pick?->source, 'rule' => $this->rule(),
-            'strikes' => $pick === null ? [] : DB::table('option_chain_strikes')->where('capture_id', $pick->id)->orderBy('strike')->get()->all()];
+        return ['capture_id' => $pick?->id, 'source' => $pick?->source, 'spare' => (bool) ($pick->spare ?? false),
+            'strikes' => $strikes, 'rule' => $this->rule()];
     }
 
     /**
@@ -79,30 +75,43 @@ final class ResearchSeries
     public function chainCoverage(string $underlying, string $expiry, CarbonImmutable $from, CarbonImmutable $to): array
     {
         $primary = $this->primary->chains($underlying);
-        $rows = DB::table('option_chain_captures')->where('underlying', $underlying)->whereDate('expiry_date', $expiry)
-            ->where('source', '!=', 'bhavcopy')
-            ->whereBetween('captured_at', [$from->utc()->format('Y-m-d H:i:s'), $to->utc()->format('Y-m-d H:i:s')])
-            ->get(['captured_at', 'source', 'exchange'])->groupBy(fn ($r) => CarbonImmutable::parse($r->captured_at, 'UTC')->setTimezone('Asia/Kolkata')->toDateString());
+        $boards = $this->boards($underlying, $expiry, $from->utc()->format('Y-m-d H:i:s'), $to->utc()->format('Y-m-d H:i:s'));
         $out = [];
-        foreach ($rows as $date => $day) {
-            $market = match ((string) $day->first()->exchange) {
-                'mcx_fo' => 'MCX', 'bse_fo' => 'BSE', default => 'NSE'
-            };
-            $byMinute = $day->groupBy('captured_at');
+        foreach ($boards->groupBy(fn ($b) => CarbonImmutable::parse($b->captured_at, 'UTC')->setTimezone('Asia/Kolkata')->toDateString()) as $date => $day) {
             $p = $s = $m = 0;
-            foreach ($byMinute as $caps) {
-                if ($caps->contains('source', $primary)) {
-                    $p++;
-                } elseif ($caps->contains(fn ($c) => $this->equivalence->proven('chains', $market, (string) $c->source))) {
-                    $s++;
-                } else {
-                    $m++;
-                }
+            foreach ($day->groupBy('captured_at') as $minute) {
+                $pick = $this->pick($underlying, $minute);
+                $pick === null ? $m++ : ($pick->source === $primary && ! $pick->spare ? $p++ : $s++);
             }
             $out[] = ['date' => $date, 'primary' => $p, 'stand_in' => $s, 'missing' => $m, 'primary_source' => $primary];
         }
 
         return $out;
+    }
+
+    /** @return Collection<int, object> main + spare boards (bhavcopy excluded) */
+    private function boards(string $underlying, string $expiry, string $from, string $to): Collection
+    {
+        $q = fn (string $t, bool $spare) => DB::table($t)->where('underlying', $underlying)->whereDate('expiry_date', $expiry)
+            ->where('source', '!=', 'bhavcopy')->whereBetween('captured_at', [$from, $to])
+            ->get(['id', 'source', 'exchange', 'captured_at'])->each(fn ($b) => $b->spare = $spare);
+
+        return $q('option_chain_captures', false)->concat($q('option_chain_spare_captures', true))->sortBy('captured_at')->values();
+    }
+
+    /** @param Collection<int, object> $boards one minute's boards */
+    private function pick(string $underlying, Collection $boards): ?object
+    {
+        $primary = $this->primary->chains($underlying);
+        $own = $boards->first(fn ($b) => $b->source === $primary);
+        if ($own !== null) {
+            return $own;
+        }
+        $market = match ((string) ($boards->first()->exchange ?? '')) {
+            'mcx_fo' => 'MCX', 'bse_fo' => 'BSE', default => 'NSE'
+        };
+
+        return $boards->first(fn ($b) => $this->equivalence->proven('chains', $market, (string) $b->source));
     }
 
     private function rule(): string

@@ -145,11 +145,12 @@ class DatasetTest extends TestCase
         $this->assertSame([], $r['holes']);
     }
 
-    private function capture(string $source, string $at, float $ceLtp = 10): int
+    private function capture(string $source, string $at, float $ceLtp = 10, bool $spare = false): int
     {
-        $id = DB::table('option_chain_captures')->insertGetId(['underlying' => 'NIFTY', 'exchange' => 'nse_fo', 'expiry_date' => '2026-12-01',
+        $t = $spare ? 'option_chain_spare_' : 'option_chain_';
+        $id = DB::table($t.'captures')->insertGetId(['underlying' => 'NIFTY', 'exchange' => 'nse_fo', 'expiry_date' => '2026-12-01',
             'captured_at' => $at, 'leg_count' => 2, 'status' => 'ok', 'source' => $source, 'created_at' => now(), 'updated_at' => now()]);
-        DB::table('option_chain_strikes')->insert(['capture_id' => $id, 'strike' => 25700, 'ce_ltp' => $ceLtp, 'ce_oi' => 100, 'pe_ltp' => 12, 'pe_oi' => 90]);
+        DB::table($t.'strikes')->insert(['capture_id' => $id, 'strike' => 25700, 'ce_ltp' => $ceLtp, 'ce_oi' => 100, 'pe_ltp' => 12, 'pe_oi' => 90]);
 
         return $id;
     }
@@ -157,8 +158,8 @@ class DatasetTest extends TestCase
     public function test_a_chain_minute_is_one_whole_capture_from_the_primary_or_nothing(): void
     {
         $k = $this->capture('kotak', '2026-11-27 04:00:00');
-        $this->capture('fyers', '2026-11-27 04:00:00', 10.05);
-        $this->capture('fyers', '2026-11-27 04:01:00');
+        $this->capture('fyers', '2026-11-27 04:00:00', 10.05, spare: true);
+        $this->capture('fyers', '2026-11-27 04:01:00');   // a failover board: the only board of that minute
         $series = app(ResearchSeries::class);
 
         $a = $series->chainAt('NIFTY', '2026-12-01', CarbonImmutable::parse('2026-11-27 04:00:20', 'UTC'));
@@ -178,22 +179,22 @@ class DatasetTest extends TestCase
     public function test_trim_removes_only_old_spares_the_primary_also_has(): void
     {
         $this->capture('kotak', '2026-10-01 04:05:00');
-        $gone = $this->capture('fyers', '2026-10-01 04:05:00');
+        $gone = $this->capture('fyers', '2026-10-01 04:05:00', spare: true);
         $this->capture('kotak', '2026-10-01 04:00:00');
-        $sample = $this->capture('fyers', '2026-10-01 04:00:00');
-        $standIn = $this->capture('fyers', '2026-10-01 04:06:00');
+        $sample = $this->capture('fyers', '2026-10-01 04:00:00', spare: true);
+        $standIn = $this->capture('fyers', '2026-10-01 04:06:00', spare: true);
         $this->capture('kotak', '2026-11-20 04:05:00');
-        $recent = $this->capture('fyers', '2026-11-20 04:05:00');
+        $recent = $this->capture('fyers', '2026-11-20 04:05:00', spare: true);
         $now = CarbonImmutable::parse('2026-11-27 12:00', 'UTC');
 
         $dry = app(SpareTrimmer::class)->trim($now, dry: true);
         $this->assertSame(1, $dry['chain_captures']);
-        $this->assertSame(7, DB::table('option_chain_captures')->count(), 'dry run deletes nothing');
+        $this->assertSame(4, DB::table('option_chain_spare_captures')->count(), 'dry run deletes nothing');
 
         app(SpareTrimmer::class)->trim($now);
-        $left = DB::table('option_chain_captures')->where('source', 'fyers')->pluck('id')->all();
+        $left = DB::table('option_chain_spare_captures')->pluck('id')->all();
         $this->assertEqualsCanonicalizing([$sample, $standIn, $recent], $left);
-        $this->assertSame(0, DB::table('option_chain_strikes')->where('capture_id', $gone)->count());
+        $this->assertSame(0, DB::table('option_chain_spare_strikes')->where('capture_id', $gone)->count());
         $this->assertSame(3, DB::table('option_chain_captures')->where('source', 'kotak')->count(), 'the primary is never touched');
     }
 
