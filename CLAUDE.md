@@ -248,7 +248,7 @@ These rules are enforced by tests. Breaking them fails CI.
 - **Update `docs/task.md` references when phases change** — the active phase shifts more often than this file gets updated. Source of truth for "what's active right now" is `docs/task.md`, not this file.
 - **Prefer extending existing DDD bounded contexts** under `app/Domain/<Context>/` over creating new top-level structure.
 - **Default to writing no comments.** Add one only when the WHY is non-obvious (a hidden constraint, a subtle invariant, a workaround for a specific bug).
-- **Memory store is per-machine** (lives outside the repo at `~/.claude/projects/<encoded-path>/memory/`). When working on a new machine, this `CLAUDE.md` plus `docs/*.md` are the durable context. Rebuild project-specific memory on each machine as needed; don't rely on it to travel.
+- **Memory is SHARED and lives in the repo: `docs/memory/`** (owner, 27 Nov 2026). Its index is loaded below. Write every new or corrected memory there (not in the per-machine `~/.claude/.../memory/` folder), then commit + push so every bot and account sees it.
 
 
 
@@ -269,3 +269,7 @@ For every non-trivial task, first think as the Chief Technology Officer (CTO):
 After the architectural review, switch to the appropriate specialist role (Backend Engineer, Frontend Engineer, Quant Developer, QA Engineer, etc.) and implement the approved solution.
 
 Avoid unnecessary complexity. Favor domain-driven design, reusable components, and long-term maintainability over short-term convenience.
+
+## Shared memory (auto-loaded)
+
+@docs/memory/MEMORY.md

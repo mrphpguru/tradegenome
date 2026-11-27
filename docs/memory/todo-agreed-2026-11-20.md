@@ -1,0 +1,83 @@
+---
+name: todo-agreed-2026-11-20
+description: Owner's agreed open list (20 Nov 2026) — must be completed: coach C2-C4, sweep/shift research, alert wording, two wallets on chart, strategies page phone overflow, reduce-half, MCX collection, account extras
+metadata:
+  type: project
+---
+
+**21 Nov 2026: the list now lives in the repo, `docs/TODO.md` (owner: one to-do file; SC-1 R14). Everything below was copied there unchanged; add new findings THERE, not here.**
+
+Owner 20 Nov 2026: "We will do the above to do list. Please remember as need to complete." The app design (doc 83) is
+done; these are still open, in the agreed order:
+
+1. ✓ Strategies page phone overflow fixed 20 Nov (DS3 F23). Then the clearer alert wording:
+   "Small gap: 0.97, the rule needs more than 1.00" and a "Next: …" line in every step's text (cards are done, the
+   text bodies are not).
+2. Two wallets on the chart: the viewer still draws one position per market.
+3. After the 25 Nov shadow report: coach C4 (Telegram READY carries size, verdict, Took / Left), then C2 (Take / Skip
+   sheet, skip reasons, SL-within-2-min guard, after-trade review), then C3 (personal cohorts in SELF, weekly coach).
+   Doc 79 §8.
+4. When the owner chooses: doc 80 Sweep / shift research, reduce-half from Telegram (not built), MCX/NSE collection
+   (stopped since Sep; where to run).
+5. Account extras: open P&L, a combined INR total, an export.
+
+Also pending:
+- 23 Nov: the near-miss weekly recheck.
+- 25 Nov: the shadow report, plus the owner's soft / hard decision.
+- Crude EMA5: judged at 30 trades.
+- Design system DS-1 (docs/DESIGN_SYSTEM.md, approved 20 Nov): DS0 tokens ✓ done 20 Nov (commit 15e10d26) → DS1 gallery ✓ approved 20 Nov ("simplicity is best") → DS2 checks ✓ approved 20 Nov → DS3 in progress. Owner: "fix all findings or keep track": every finding is a row in docs/DESIGN_SYSTEM.md §14 (F1–F18); F8 done 20 Nov: phone chart sheet (sheet.js, mockup 91; never moves by itself, peek line lights). F9/F35 done 20 Nov (one bar where it fits, panel on/off everywhere, bias strip opens the panel). Open (tracker §14): F10–F12 colours (DS5), F15 home pages, F16 Laravel, F18/F22 checker, F26/F27 raw colours in scripts, F34 slow dashboard, F36–F44 mockup 90 v2 items; then DS4 multi-chart, DS5 accessibility; owner approves each step. [[feedback-design-system]]
+- Chart page: doc 90 screen and layout rule (multi-chart panes, design for space not device), owner said yes on 20 Nov. Next: a resizable mockup with the 1/2/4/6/8 layout picker, then L1 fluid page → L2 panes 1/2/4 → L3 links and saved layouts (Wall) → L4 6/8. Keep from mockup v2: coach chip, news chip, OHLC legend, countdown, position strip, market list, layer chips, watermark, focus. [[feedback-design-for-space-not-device]]
+
+## Design track: the agreed order (owner 20 Nov: "never forget the list; tick once done")
+Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 when done.
+- [x] 1. F27 / F26 colours written into the chart scripts (~150) and the bottom app bar → tokens — done 20 Nov (palette.js; also F45 doc page, F46 not-found page)
+- [x] 2. F34 slow first dashboard (~4 s) and Today (2.3 s) — done 20 Nov: cause = T40 memory (F48, item 6b); home keeps Laravel warm; now 0.83 s / 0.48 s. Also F47 Size pop-up fixed
+- [x] 3. F15 Rules, Your decisions, Alerts onto the shared parts — done 20 Nov (tg-prose, tg-switch, tg-stats, tg-tabs, tg-sheet)
+- [x] 4. F16 Laravel login pages onto the tokens — done 20 Nov (tg-journal.css generated from tokens; before/after compared)
+- [x] 4b. F49 market terminal pages on the tokens, OI terminal no longer 1,498 px wide — done 20 Nov
+- [x] 5. DS5 contrast — done 20 Nov (owner: the recommendation 1–6 B, 7 A; on-accent token; 0 contrast faults on any page; baseline 1211 → 4)
+- [x] 5b. F50 chart at 2560 — measured 20 Nov: draw fine (31 ms); headless screenshot not user-facing; per-second full-layer redraw for the P&L tag → fix inside item 7 (multi-chart)
+- [x] 6. Checker signs in + opens fold-outs / pop-ups — done 20 Nov (F18, F22; found F51 slow Laravel pages, F52 fixed, F49 terminal 1498 px wide)
+- [ ] 6d. LATER (owner 20 Nov: keep the HDD for now, track it): MySQL to the SSD (erases the old Windows) and the 1 GB MySQL cache after 6b
+- [x] 6c. F51 slow Laravel pages — done 20 Nov (owner chose MySQL option A; lock writes removed; captures index; counts cached): market data 12.6 → 0.34 s, Markets 5.7 → 0.21 s. Still for the owner: C = MySQL on the SSD (erases old Windows), B = 1 GB MySQL cache with F48
+- [ ] 6b. F48 T40 memory + F53 viewer stalls (doc 92). History, newest last (append-only):
+  - 20 Nov (original): owner chose A (builds in a worker process) THEN C (replay layers on request); doc 92 §4. Step 0 done (timings at /api/live/build, switch interval 1 ms; gold rebuild ~12 s: facts 4.7, mtf 1.9, zones 5.4 full each time). Step 1 measured: zone reuse never hits (build runs once per new completed minute; ~20 s CPU/min on gold: facts 5–13, mtf 2–11, zones 5–9 incl setups 2.5–4.5) — removed. Next then: worker process (fixes stalls) → incremental facts/zones with verification → measure → C.
+  - 20 Nov evening: owner: micro workers, MEMORY FIRST (NIFTY/BANK NIFTY planned), accuracy must not change. Measured crude ~1 GB objects: 2/3 is REPLAY (raw 231, bias layer 328, replay bars 91 MB) → order changed (doc 92 §5): A1 recorded answers (viewer/answers.py) → step 2 saved past days → step 3 live worker → step 4 shared price values.
+  - [x] 20 Nov 22:30 UTC, step 2 DONE (ecc0b1ef): all six markets on saved past days (viewer/replay_store.py worker; switch = viewer/saved_markets.json; TG_REPLAY_MEMORY=1 = back); every day identical (cl 185, natgas 173, xag 247, eth 261, btc 261, xau 226 via `answers saved-vs-viewer`); live consistency 0. Memory MB: cl 1606→987, natgas 1574→1055, xag 2025→1196, eth 1897→1036, btc 1965→1048, xau 3058→1224; six viewers 12.1 → 6.5 GB, 7.6 GB available.
+  - Lesson 20 Nov: never run an extra full-market process on the T40 (HDD swap crawls); BTC/ETH were paused 18:00–20:37 UTC 20 Nov for that (promised 1 h).
+  - [x] 21 Nov, step 3a DEPLOYED (23dd2ea7): state → viewer/state.py (route edits no longer rebuild saved sets; 1,353 days identical after the one rebuild), gc_watch (timed collections, freeze after start-up + first live build). Two stale tests fixed (EMA colour token; P3 freeze test checks edits only).
+  - 21 Nov finding: stalls UNCHANGED (median 35–45 ms, p99 ~1–1.75 s; collector 0.15–0.6 s/min is only part; the rest = live builds 20–30 s CPU/min/market). Six viewers settled 7.6 GB (gold ~1,850 MB). CPU now the limit (~2.5 of 4 cores; NIFTY+BANKNIFTY ~+0.8).
+  - 21 Nov: owner asked for the industry standard instead of the A/B choice → continues as 6e.
+- [ ] 6e. INDUSTRY-STANDARD LIVE PIPELINE (owner 21 Nov: "what is industry standard", forget savings; add all points + the choice). Target = all six parts, each proven by recorded answers before going live:
+  - [ ] 1 Feed: one feed handler per market/venue, separate from consumers (now inside each viewer). OWNER DISCUSSING FIRST (21 Nov). Findings 21 Nov (standard vs ours):
+    - [ ] F1 feed = its own process per venue (now inside each viewer; a viewer restart/deploy stops that market's feed, refilled after) — BIG
+    - [ ] F2 streaming first (WebSocket every trade), REST only to repair gaps + cross-check (now REST poll every 10 s, minute final 20 s after close; stream display-only) — BIG
+    - [ ] F3 one connection per venue shared by all consumers (publish/subscribe) (now: alerts read recording files + HTTP to viewers, archive downloads again) — MEDIUM
+    - [ ] F4 one standard record shape for every venue (instrument, time, OHLC, volume, venue, received-at, provisional/final) + venue interface (now CoinDCX-shaped; Kotak data in Laravel MySQL another shape) — MEDIUM, REQUIRED before NIFTY/BANK NIFTY in Sentinel
+    - [x] F5 append-only replayable recording — already ours (arrival times, revisions, zone layer replays it)
+    - [~] F6 gap detection + repair + daily reconciliation — mostly ours (hole refill, daily archive, conflict counts)
+    - [~] F7 health: heartbeat, staleness, alarms — ours (feed watch, Telegram); MISSING: exchange-time → our-time delay measured
+    - [ ] F8 second source / failover per instrument — optional for now
+    - Proposed order (no code until owner agrees): F1 feed process per venue → F4 standard record + venue interface (CoinDCX first, then Kotak/Angel) → F2 stream first (final value stays CoinDCX's candle, accuracy unchanged) → F7 delay measured.
+    - OPEN QUESTION to owner (21 Nov): NIFTY/BANK NIFTY into Sentinel (charts, facts, alerts like the other markets) or stay on the Laravel side? Decides F4's design.
+    - 21 Nov ANSWER (owner): one combined product. Laravel keeps the feed pulling + brokers (Fyers, Kotak, Angel One…) = the one market-data platform; Sentinel = the engine for EVERY market; a user can see a BANK NIFTY chart the Sentinel way; a trader can trade any market; be ready to switch (crypto ban → NIFTY).
+    - 21 Nov PLAN written: docs/api-work/14_ONE_FEED_PLATFORM.md (no code). Standard record (bar/quote/tick keyed by instruments.id, provisional/final, revisions) + feed handler per venue + Redis streams bus + instrument_bars one store + identity/calendar + Sentinel engine reader + joined health. Phases P0 agree → P1 contract+identity (CoinDCX markets as instruments) → P2 CoinDCX feed handler out of viewers → P3 one store (proven identical) → P4 NSE/MCX live again (Laravel scheduler stopped since Sep) → P5 Sentinel on NIFTY/BANK NIFTY → P6 switch drill.
+    - [ ] 21 Nov OWNER DECISIONS OPEN (doc 14 §7): D1 bus = Redis streams? D2 store = instrument_bars (raises 6d SSD priority)? D3 NIFTY chart = index + front future beside it? D4 NSE live = Kotak, history = SmartAPI/Fyers? D5 order P1→P2 first?
+    - Finding 21 Nov: strategies' edges do NOT transfer between markets; switching = data + charts + descriptive alerts ready at once, strategies researched per market (doc 81/76).
+- [ ] 6f. ONE PRODUCT (owner 21 Nov: "plan a combined project, not this project and that project"). Plan: docs/ONE_PRODUCT_PLAN.md (no code). Laravel = product shell + system of record (users, journal, executions, analytics, account, strategy registry, market-data platform); Sentinel = the Python engine service already foreseen in SYSTEM_ARCHITECTURE (market engines, charts, strategy evaluation backtest/paper/live, alerts/Telegram/broker actions). One owner per concept; four contracts (standard market record, engine fact contract = docs/engine-platform, strategy id+version, execution). Overlaps found O1–O8: two data worlds, two structure engines (PHP Price Structure vs Python lq/struct/zone), two chart stacks, two strategy systems, two session catalogs, two homes, two coaches, Sentinel single-owner.
+  - Road: [ ] C0 agree + decisions → [ ] C1 run Laravel scheduler/queue on T40 (NSE/MCX collection stopped since Sep/Oct) → [ ] C2 one feed (= 6e / doc 14 P1–P3) → [ ] C3 one identity + calendar → [ ] C4 NIFTY/BANK NIFTY in the engine → [ ] C5 one engine per concept (PHP vs Python fact comparison) → [ ] C6 one strategy life → [ ] C7 one app (Decision Spine home) → [ ] C8 multi-user.
+  - [ ] OWNER DECISIONS OPEN (21 Nov): D-1 principle (Laravel shell/record, Python engines) · D-2 one name (TradeGenome; Sentinel = engine service) · D-3 = doc 14 D1–D5 · D-4 canonical structure engine decided on evidence at C5 · D-5 Sentinel chart for every instrument, price terminal retired after parity · D-6 order C1→C2→C3→C4 then C5–C7.
+  - [ ] 2 Compute bar-by-bar: every rule updates on each new bar, full recompute only as a periodic check (now facts/zones/entry zones rebuild all history each minute; only bias layer is bar-by-bar).
+  - [ ] 3 Separate compute worker process; web servers thin, never wait (now one process: the stalls).
+  - [~] 4 Results store: past days on disk = DONE (step 2); live results still in viewer memory.
+  - [ ] 5 Push to browser (WebSocket / server events) instead of 5 s polling.
+  - [~] 6 Checks: recorded answers + saved-vs-viewer = DONE for past days; bias layer self-checks; extend to every live rule.
+  - THE CHOICE (asked 21 Nov, answered by the standard): not either/or. Order = 2 bar-by-bar → 3+4 worker + results store → 5 push. Feed (1) discussed first at owner's request.
+- [~] 7. DS4 multi-chart — L2 built 20 Nov: /s/multi (layouts 1/2v/2h/3/4/6/8 by space, pane mode ?pane=1, market+tf per pane, ⊞ Charts button). Next L3: links (crosshair/time sync, market groups), named saved layouts + Wall, P&L tag own layer (F50)
+- [ ] 8. Mockup 90 v2 items F36–F44: coach chip, news chip, OHLC legend, candle countdown, your trade in the top bar, market list with genome, layer chips, watermark, focus mode
+- [ ] 9. Then the earlier list above (alert wording, two wallets on chart, coach C4/C2/C3 after 25 Nov, account extras, …)
+
+**Why:** the owner found the work had moved on without finishing what was agreed.
+**How to apply:** check this list before suggesting new work; tick items off here when done. ONE list only (owner 21 Nov):
+every new finding is ADDED here as a dated line under its item; never rewrite or delete an earlier line, only tick it. [[feedback-one-todo-list]] Related:
+[[decision-coach-plan]], [[app-design]], [[two-wallets]].
