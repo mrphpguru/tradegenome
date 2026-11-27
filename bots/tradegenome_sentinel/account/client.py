@@ -154,3 +154,27 @@ def prices(opener=urllib.request.urlopen) -> dict:
 def trades(pair: str, from_date: str, to_date: str, **kw) -> list:
     return pages("/exchange/v1/derivatives/futures/trades",
                  {"pair": pair, "from_date": from_date, "to_date": to_date, "margin_currency_short_name": MARGIN}, **kw)
+
+
+INSTRUMENT = BASE + "/exchange/v1/derivatives/futures/data/instrument"  # public: no key, nothing signed
+_RULES: dict = {}
+
+
+def instrument_rules(pair: str, wallet: str, opener=urllib.request.urlopen) -> dict:
+    """CoinDCX's public futures lot rules for a pair in a wallet (quantity_increment, min_quantity, max_quantity,
+    min_notional, price_increment), cached 6 h; {"error": …} when not readable (the sizing then says so)."""
+    import urllib.parse  # noqa: PLC0415
+    key = (pair, wallet)
+    hit = _RULES.get(key)
+    if hit and time.time() - hit[0] < 6 * 3600:
+        return hit[1]
+    url = INSTRUMENT + "?" + urllib.parse.urlencode({"pair": pair, "margin_currency_short_name": wallet})
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
+        with opener(req, timeout=8) as r:
+            i = (json.loads(r.read().decode("utf-8")) or {}).get("instrument") or {}
+        out = {k: i.get(k) for k in ("quantity_increment", "min_quantity", "max_quantity", "min_notional", "price_increment")}
+    except Exception as e:  # noqa: BLE001 - the calculator then says the rules are unknown
+        return {"error": type(e).__name__}
+    _RULES[key] = (time.time(), out)
+    return out

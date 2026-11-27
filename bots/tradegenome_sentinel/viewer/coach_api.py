@@ -46,13 +46,9 @@ def _minutes(m, now: datetime) -> dict:
 
 def _news(key: str, now_ms: int):
     from bots.tradegenome_sentinel.data import native
-    from bots.tradegenome_sentinel.news import calendar as ncal, catalog
+    from bots.tradegenome_sentinel.news import calendar as ncal
     st = json.loads((native.STORAGE / "news" / "calendar.json").read_text(encoding="utf-8"))
-    evs = [e for _, e in ncal.upcoming(st, now_ms, 8 * 86_400_000, NEWS_BACK_MS) if catalog.tier(e["type"], key) == 1]
-    if not evs:
-        return None
-    e = min(evs, key=lambda e: abs(e["scheduled_ms"] - now_ms))
-    return {"name": e["name"], "at_ms": e["scheduled_ms"]}
+    return ncal.nearest_tier1(st, key, now_ms, 8 * 86_400_000, NEWS_BACK_MS)
 
 
 def _journal(now_ms: int) -> list[dict]:

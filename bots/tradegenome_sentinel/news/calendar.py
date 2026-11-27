@@ -142,5 +142,14 @@ def upcoming(state: dict, now_ms: int, horizon_ms: int, before_ms: int = 0) -> l
     return sorted(out, key=lambda x: x[1]["scheduled_ms"])
 
 
+def nearest_tier1(state: dict, market: str, now_ms: int, horizon_ms: int, before_ms: int = 0) -> dict | None:
+    """The tier-1 event for this market nearest to now, within [now - before, now + horizon], or None (coach, auto)."""
+    evs = [e for _, e in upcoming(state, now_ms, horizon_ms, before_ms) if catalog.tier(e["type"], market) == 1]
+    if not evs:
+        return None
+    e = min(evs, key=lambda e: abs(e["scheduled_ms"] - now_ms))
+    return {"name": e["name"], "at_ms": e["scheduled_ms"]}
+
+
 def forecasts(ev: dict) -> list[tuple[str, str, str]]:
     return [(t, v.get("forecast", ""), v.get("previous", "")) for t, v in ev["ff"].items()]

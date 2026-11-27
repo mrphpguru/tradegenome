@@ -23,7 +23,7 @@ by one piece of code?
 | Client order id | **none** on futures: no field in the request, the response or the order list | doc 98 §5.1 "the exchange refuses a repeat" is **not possible** → §4 intent log + read-before-send under a lock |
 | SL on the entry order | **none** | entry first, then `positions/create_tpsl` on the new position (proven live: Place SL, doc 61) |
 | SL type / trigger | `create_tpsl` supports only `stop_market` / `take_profit_market`; responses show `stop_trigger_instruction: last_price`, not settable | the SL fills at market on a **last-price** touch; a spike can trigger it (doc 98 §5.2 accepted) |
-| Price cap on the entry | `limit_order` with `time_in_force: immediate_or_cancel` | fills now up to our cap, the rest is cancelled by the exchange: **no resting order can be left behind** (§3) |
+| Price cap on the entry | `limit_order` with `time_in_force: immediate_or_cancel` | fills now up to our cap, the rest is cancelled by the exchange: **no resting order can be left behind** (§3). **Owner 27 Nov: a panel choice per strategy ("Entry order"), default Market**; IOC limit is the safer option |
 | Read an order back | `…/futures/orders` filters only status, side, page, size, wallet (no id, no pair); `…/futures/trades` accepts `order_id`; positions list per pair | read back by the **position** (it is what carries risk) and by `order_id` in trades |
 | Timestamp | every request is signed with a timestamp; an order > 10 s late is refused | already ms in `account/client.py` (works live); clock check §6 |
 | Futures rate limits | **not stated** | ≤ 1 entry a second by design; count our own calls (as doc 17 Z2) |
@@ -54,12 +54,12 @@ New Sentinel job **`auto`** (`bots/tradegenome_sentinel/auto/`, systemd `sentine
 ```
 
 Inputs, each with its owner (never a second copy):
-- **Signal:** the alerts job's ready event for a card (doc 86), from `storage/bot-sentinel/alerts/<market>/fired.jsonl`.
-  The event name differs per strategy and is declared once per strategy in the auto job: **EMA buy 15M fires `setup`**
-  ("setup ready, entry at the next candle open", key `emabuy_key`); others fire `ready` (checked in the live logs
-  27 Nov: 67 `setup`, 137 `ready`). Entry, SL and target come from the event. Acted on only if ≤ 120 s old and built
-  from **settled** bars (doc 96). For EMA buy the entry is at the next 15M open: the order is sent in the first seconds
-  of that candle, and the chase gate is measured from its open.
+- **Signal:** the strategy's ready event (doc 86), read through `protect.core.setups(market)` — the same reader Place
+  SL uses (one owner): it joins the `ready` event in `storage/bot-sentinel/alerts/<market>/fired.jsonl` with the alerts
+  state's trade for that key (side, entry, SL, target or trail). Checked in the live logs 27 Nov: EMA buy 15M, EMA5 and
+  Trendline F1 fire `ready` (19 / 104 / 14); FVG fires `setup` / `place` (limit orders, later). Acted on only if ≤ 120 s
+  old and built from **settled** bars (doc 96). For EMA buy the entry is at the next 15M open: the order is sent in the
+  first seconds of that candle, and the chase gate is measured from its open.
 - **Settings:** the panel endpoint (doc 98 §11). Read every 30 s and just before any send. **Fail closed:** no valid
   read within 60 s, a bad hash, or `master = off` → no entry. `dry` → the whole path runs and logs, nothing is sent.
 - **Positions / orders / wallets:** read from CoinDCX directly just before sending (the lots view is up to a minute old).
@@ -87,8 +87,11 @@ Inputs, each with its owner (never a second copy):
 | 13 | Record | journal trade (internal/sentinel/trades, tag `sentinel_setup` + `opened_by: sentinel_auto`), card edited: "placed · qty · avg · SL · risk R" | the trade is real anyway; retried |
 | 14 | Hand-over | the trade is managed by Sentinel with the cell's plan (doc 98 §4): the existing trail job does SL/book/exit | — |
 
-Why IOC limit, not market: it caps slippage in the exchange itself, and it **cannot leave an orphan order** — the main
-danger of a timeout (doc 98 §5.1). A market order is the fallback only if T1 shows IOC is not offered for the pair.
+Entry order (owner 27 Nov: "Want option to select. Default will be market order"): the panel rule **Entry order**
+(Market · default, or Limit IOC). Market always fills and leaves nothing resting, but has no price cap: the slippage
+limit is then checked **after** the fill and a fill worse than it is logged and shown on the card (the SL still
+protects the trade). IOC limit caps the price in the exchange itself; moving from IOC to Market is a riskier change and
+waits (doc 98 §6.2).
 
 ---
 
@@ -138,9 +141,12 @@ Until the start-up reconcile is clean, the entry path stays closed. Telegram on 
 
 - **Clock:** at start and hourly, compare the machine clock with NTP and the CoinDCX response `Date` header; > 2 s off →
   no entries (doc 98 §5.2).
-- **Keys:** a new **entry-only key** `COINDCX_AUTO_KEY` / `COINDCX_AUTO_SECRET` (trade permission, no withdrawal,
-  T40 IP) in the gitignored `.env`, read only by the `auto` process. The SL / exit / close calls keep the existing
-  protect key (`COINDCX_TRADE_KEY`), so revoking the auto key never removes protection (doc 98 §6.3).
+- **Keys (owner 27 Nov: "CoinDCX does not support a separate key"):** the entry uses the **same** trade key as SL /
+  exit / close (`COINDCX_TRADE_KEY`). The public API docs do not say whether a second key is possible (checked 27 Nov;
+  the help page refuses automated reads); the owner can confirm in the logged-in API dashboard. Consequence, recorded:
+  revoking the key to stop auto entries also stops Sentinel's SL / close. The safety therefore sits in code: only the
+  `auto` process may call `orders/create` for an entry, through `auto/orders.py`'s one body builder, and `/stop` or
+  master OFF closes the entry path without touching the key.
 - **`auto/orders.py`:** an allow-list of one path (`orders/create`) and one body builder: side, pair, `limit_order`,
   `immediate_or_cancel`, a price within the cap, a quantity ≤ the panel's max qty and ≤ the code ceiling, the pair's
   own leverage. Anything else is refused in code before signing. SL / TP / exit reuse `protect/orders.py` unchanged.
@@ -206,9 +212,34 @@ Auto-veto / Auto stay locked (doc 98 §8: no strategy has passed its holdout).
 
 ## 11 · Owner questions
 
-- **Q1** Reuse the coach's calculators (`coach/size.py`, brake maths) with the panel's numbers? (Recommended: yes —
-  one piece of code computes a quantity; the settings stay separate.)
-- **Q2** Entry as IOC limit with the slippage cap (recommended), or market?
-- **Q3** OK to create the separate entry-only CoinDCX key (no withdrawal, T40 IP) when step 3 comes? You create it;
-  it goes into the T40 `.env` directly, never through chat.
-- **Q4** Start step 1 (DRY only) now?
+Answered 27 Nov 2026:
+- **Q1** reuse the coach's calculators with the panel's numbers: **yes**.
+- **Q2** entry order: **an option per strategy, default Market** (panel rule "Entry order", built 27 Nov).
+- **Q3** separate key: **owner: CoinDCX does not support it** → one key (§6).
+- **Q4** start step 1 (DRY only): **yes**.
+
+---
+
+## 12 · Built: step 1, DRY only (27 Nov 2026, owner: "Start DRY build")
+
+Nothing in it can send an order: there is no order call and no key is read for orders.
+
+| Part | Where |
+|---|---|
+| Settings read from the panel, hash checked (Python rebuilds Laravel's bytes: proven on the live endpoint), every part present, older than 60 s or broken → OFF; a locked mode reads as off | `auto/settings.py` |
+| Hash-chained log, one line per signal × One-click cell, fsynced; a key with a line is never planned again; `show` checks the chain | `auto/log.py`, `storage/bot-sentinel/auto/log.jsonl` |
+| Every doc 98 §3 gate in order; a gate whose fact is not connected yet says **not wired** (never a pass) and every hard not-wired gate is listed on the line: LIVE stays closed while any is | `auto/gates.py` `evaluate`, `verdict` |
+| Wired now: signal fresh (≤ 120 s), session (overlap = London + New York; off-hours is outside every allowed session), tier-1 news ± N min, chasing, stop side at the live last price, R:R (n/a when the rule trails), trades today (strategy / all, day from 06:00 IST), book busy (an open position on the pair + wallet) | |
+| Not wired yet: version + health, open / close minutes, Feed Guard, spread, stop × ATR, bias, spike, daily loss stop, losses in a row, weekly brake, margin / liquidation, open Sentinel trades, open orders, your hand, one idea one risk | step 1b |
+| Size: the coach's calculator (`coach/size.py`, owner Q1) with the smaller of the strategy's risk and your limit, your total open risk and leverage, then your max quantity for the market (none set → blocked) | `auto/gates.py` `plan` |
+| The exact order: panel "Entry order" (Market default; IOC limit capped at the slippage, rounded never past the cap) | `auto/gates.py` `body` |
+| One pass: settings → each live strategy's fresh ready signal (`protect.core.setups`) → each One-click cell → gates → size → order → log. DRY: `would_send`; LIVE: `not_sent` ("LIVE not built yet") | `auto/run.py` |
+| Job `auto` (own process, R16) every 5 s; status in `storage/bot-sentinel/auto/status.json` | `auto/__main__.py`, `sentinel_job.py`, `install.sh`, Windows start/stop lists |
+| One owner moves on the way: CoinDCX lot rules → `account/client.instrument_rules` (viewer calls it); nearest tier-1 news → `news/calendar.nearest_tier1` (coach calls it) | |
+| Tests | `tests/test_sentinel_auto_dry.py` (15); Laravel `entry_order` (16 in `AutoTradeControlPanelTest`) |
+
+To see it work: on the panel set **master = DRY** and **EMA buy 15M · Gold · USDT = One-click** (both riskier: they wait
+until 06:00 IST, Telegram sends the line with Undo). From then every EMA buy gold signal is logged; read it with
+`python -m bots.tradegenome_sentinel.auto show`.
+
+Next, step 1b: wire the remaining gates (each from its owner), a DRY line on Telegram per decision, then a week of DRY.

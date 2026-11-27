@@ -40,6 +40,12 @@ $jobs = @(
     # account sync (36_COINDCX_ACCOUNT_SYNC.md P2): CoinDCX fills → journal trades every 15 s (read-only on CoinDCX)
     @{ Name = 'account-sync'; Match = "run_module('bots.tradegenome_sentinel.account'"; Exe = $py;
        Args = @('-I', '-c', ('"' + "import sys, runpy; sys.path.insert(0, r'$repo'); sys.argv=['account', 'sync', '--loop']; runpy.run_module('bots.tradegenome_sentinel.account', run_name='__main__')" + '"')) }
+    # auto (99_AUTO_TRADE_EXECUTION.md): auto trade, build step 1 DRY only, sends nothing
+    @{ Name = 'auto'; Match = "run_module('bots.tradegenome_sentinel.auto'"; Exe = $py;
+       Args = @('-I', '-c', ('"' + "import sys, runpy; sys.path.insert(0, r'$repo'); sys.argv=['auto']; runpy.run_module('bots.tradegenome_sentinel.auto', run_name='__main__')" + '"')) },
+    # account sync (36_COINDCX_ACCOUNT_SYNC.md P2): CoinDCX fills → journal trades every 15 s (read-only on CoinDCX)
+    @{ Name = 'account-sync'; Match = "run_module('bots.tradegenome_sentinel.account'"; Exe = $py;
+       Args = @('-I', '-c', ('"' + "import sys, runpy; sys.path.insert(0, r'$repo'); sys.argv=['account', 'sync', '--loop']; runpy.run_module('bots.tradegenome_sentinel.account', run_name='__main__')" + '"')) }
     # news (62_NEWS_RISK.md): economic calendar, warnings before releases, reactions; warns only, no orders
     @{ Name = 'news'; Match = "run_module('bots.tradegenome_sentinel.news'"; Exe = $py;
        Args = @('-I', '-c', ('"' + "import sys, runpy; sys.path.insert(0, r'$repo'); sys.argv=['news', 'run']; runpy.run_module('bots.tradegenome_sentinel.news', run_name='__main__')" + '"')) }
@@ -170,7 +176,7 @@ function Check-Feeds {
 
 # One live machine only (doc 71): a job that talks to Telegram or CoinDCX does not start while the other machine (the
 # T40) serves the home page. Asked at most every 5 minutes.
-$liveJobs = @('alerts', 'decisions', 'account-sync', 'trail', 'lens')
+$liveJobs = @('alerts', 'decisions', 'account-sync', 'trail', 'lens', 'auto')
 $guardAt = [datetime]::MinValue
 $guardPeer = $null
 function OtherLive {

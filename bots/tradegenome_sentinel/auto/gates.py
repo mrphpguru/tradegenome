@@ -1,0 +1,189 @@
+"""Entry gates (98_AUTO_TRADE_CONTROL_PANEL.md §3), the size and the exact order body (99_AUTO_TRADE_EXECUTION.md §3).
+
+Pure: every fact is passed in, nothing is read, written or sent here.
+
+A gate's result is ok = True (passed), False (failed) or None (not checked). None has two kinds:
+- "off" / "n/a": the setting switches it off, or it does not apply (e.g. R:R for a trailing strategy);
+- "not wired": the fact it needs is not connected to the auto job yet. A not-wired gate never counts as passed:
+  it is listed on every decision, and LIVE stays closed while any hard gate is not wired.
+
+Level: hard fails block; soft fails warn on a One-click card and block in the Auto modes (nobody reads a warning).
+The size is the coach's calculator (coach/size.py, owner 27 Nov: reuse the maths, keep the settings apart) fed with the
+panel's numbers: the smaller of the strategy's risk and your limit, your total open risk and leverage limits, then your
+max quantity for the market.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
+
+from bots.tradegenome_sentinel.coach import rules as coach_rules
+from bots.tradegenome_sentinel.coach import size as coach_size
+
+FRESH_MS = 120_000
+SESSION_ALLOWS = {"asia": {"asia"}, "london": {"london"}, "newyork": {"new_york"}, "ldn_ny": {"london", "new_york"}}
+AUTO_MODES = {"auto_veto", "auto"}
+
+
+@dataclass
+class Gate:
+    name: str
+    ok: bool | None
+    level: str = "hard"  # hard | soft
+    detail: str = ""
+    wired: bool = True
+
+
+@dataclass
+class Facts:
+    now_ms: int
+    price: Decimal | None = None  # the pair's last price, read just now
+    session: str | None = None  # session_catalog.session_of id
+    news: dict | None = None  # the nearest tier-1 event {name, at_ms}
+    wallets: dict | None = None  # account.balances.load()["wallets"]
+    rate: Decimal | None = None  # USDT → INR
+    exchange: dict = field(default_factory=dict)  # CoinDCX lot rules for the pair + wallet
+    positions: list = field(default_factory=list)  # every open trade as coach.size.Position
+    book_busy: bool | None = None  # this pair + wallet already holds a position
+    trades_today_cell: int = 0
+    trades_today_all: int = 0
+
+
+def d(v) -> Decimal:
+    return v if isinstance(v, Decimal) else Decimal(str(v))
+
+
+def _level(rules: dict, key: str | None, default: str = "hard") -> str:
+    return str(rules.get(key, default)) if key else default
+
+
+def _not_wired(name: str, level: str = "hard") -> Gate:
+    return Gate(name, None, level, "not wired yet", wired=False)
+
+
+def evaluate(sig: dict, market: str, rules: dict, account: dict, facts: Facts) -> list[Gate]:
+    """Every gate of doc 98 §3 for one signal in one cell, in the order of the doc."""
+    entry, stop = d(sig["entry"]), d(sig["stop"])
+    risk = abs(entry - stop)
+    long = sig["side"] == "long"
+    g: list[Gate] = []
+    # 3.1 strategy
+    age = facts.now_ms - int(sig["at_ms"])
+    g.append(Gate("signal fresh", age <= FRESH_MS, "hard", f"{age // 1000} s old (≤ {FRESH_MS // 1000} s)"))
+    g.append(_not_wired("version + health"))
+    # 3.2 time
+    allowed = set(rules.get("sessions") or [])
+    sid = facts.session
+    if sid is None:
+        g.append(Gate("session", None, "hard", "session not known", wired=False))
+    else:
+        ok = bool(SESSION_ALLOWS.get(sid, set()) & allowed)
+        g.append(Gate("session", ok, "hard", f"{sid} · allowed: {', '.join(sorted(allowed)) or 'none'}"))
+    nl, nmin = _level(rules, "news_level"), int(d(rules.get("news_min", "0")))
+    if nl == "off" or nmin == 0:
+        g.append(Gate("news", None, "hard", "off"))
+    else:
+        n = facts.news
+        near = n is not None and abs(int(n["at_ms"]) - facts.now_ms) <= nmin * 60_000
+        g.append(Gate("news", not near, nl, f"{n['name']} in {(int(n['at_ms']) - facts.now_ms) // 60_000} min" if near
+                      else f"no tier-1 news within ±{nmin} min"))
+    g.append(_not_wired("open / close minutes"))
+    # 3.3 market state
+    g.append(_not_wired("data fresh (Feed Guard)"))
+    g.append(_not_wired("spread"))
+    g.append(_not_wired("stop width × ATR", _level(rules, "stop_atr_level", "soft")))
+    g.append(_not_wired("bias", _level(rules, "bias_level", "soft")))
+    g.append(_not_wired("spike"))
+    # 3.4 price at the moment of placing
+    p = facts.price
+    if p is None:
+        g.append(Gate("price", False, "hard", "no live price"))
+    else:
+        cl = _level(rules, "chase_level")
+        past = (p - entry) if long else (entry - p)
+        lim = d(rules.get("chase_r", "0")) * risk
+        g.append(Gate("chasing", None, "hard", "off") if cl == "off" else
+                 Gate("chasing", past <= lim, cl, f"price {p} is {past:+} past the entry (limit {lim.normalize()})"))
+        side_ok = p > stop if long else p < stop
+        g.append(Gate("stop side", side_ok, "hard", f"price {p} · SL {stop}"))
+    tgt = sig.get("target")
+    rl = _level(rules, "rr_level")
+    if sig.get("trail") or tgt is None:
+        g.append(Gate("reward : risk", None, rl, "n/a: the rule trails, no fixed target"))
+    elif rl == "off":
+        g.append(Gate("reward : risk", None, "hard", "off"))
+    else:
+        rr = abs(d(tgt) - entry) / risk if risk else Decimal(0)
+        g.append(Gate("reward : risk", rr >= d(rules.get("min_rr", "0")), rl, f"{rr:.2f} (≥ {rules.get('min_rr')})"))
+    # 3.5 risk and account (size is its own step, see plan())
+    mt, mta = int(d(rules.get("max_trades_day", "0"))), int(d(account.get("max_trades_day", "0")))
+    g.append(Gate("trades today, this strategy", facts.trades_today_cell < mt, "hard", f"{facts.trades_today_cell} of {mt}"))
+    g.append(Gate("trades today, all", facts.trades_today_all < mta, "hard", f"{facts.trades_today_all} of {mta}"))
+    for name in ("daily loss stop", "losses in a row", "weekly brake", "margin / liquidation", "open Sentinel trades"):
+        g.append(_not_wired(name))
+    # 3.6 conflicts
+    g.append(Gate("book busy", None, "hard", "positions not read", wired=False) if facts.book_busy is None else
+             Gate("book busy", not facts.book_busy, "hard", "a position is open on this pair + wallet" if facts.book_busy else "flat"))
+    for name in ("open orders", "your hand", "one idea one risk"):
+        g.append(_not_wired(name))
+    return g
+
+
+def _group(market: str) -> str | None:
+    return next((k for k, ms in coach_rules.GROUPS.items() if market in ms), None)
+
+
+def plan(sig: dict, market: str, wallet: str, rules: dict, account: dict, qty_ceiling: dict, facts: Facts) -> dict:
+    """The quantity (coach calculator + your max quantity) and the decided-by trail; blocked when there is none."""
+    if not facts.wallets:
+        return {"qty": None, "blocked": "no wallet balance read"}
+    risk_pct = min(d(rules.get("risk_pct", "0")), d(account.get("max_risk_pct", "0")))
+    crules = {"wallet": wallet, "risk_pct": str(risk_pct), "group": _group(market),
+              "limits": {"open_risk_pct": {"on": True, "hard": True, "value": str(account.get("max_open_risk_pct"))},
+                         "leverage_max": {"on": True, "hard": True, "value": str(account.get("max_leverage"))}}}
+    kind = "partial_trail" if rules.get("book_half") == "yes" and d(rules.get("target_r", "0")) > 0 else "full"
+    r = coach_size.size(market=market, side=sig["side"], entry=sig["entry"], stop=sig["stop"], rules=crules,
+                        wallets=facts.wallets, rate=facts.rate, exchange=facts.exchange, positions=facts.positions,
+                        groups=coach_rules.GROUPS, plan_kind=kind)
+    out = r.to_json()
+    if r.blocked:
+        return {**out, "qty": None}
+    if market not in qty_ceiling:
+        return {**out, "qty": None, "blocked": f"no max quantity for {market} yet (owner decision)"}
+    cap = min(d(account.get(f"max_qty_{market}", "0")), d(qty_ceiling[market]))
+    step = d(facts.exchange.get("quantity_increment") or "0")
+    q = r.qty
+    if q > cap:
+        q = (cap / step).to_integral_value(ROUND_FLOOR) * step if step > 0 else cap
+        out["decided_by"] = "your max quantity"
+        if q < r.min_qty or q <= 0:
+            return {**out, "qty": None, "blocked": f"your max quantity {cap.normalize()} is below CoinDCX's smallest order"}
+    out["qty"] = format(q.normalize(), "f")
+    out["risk_pct_used"] = str(risk_pct)
+    return out
+
+
+def body(order_type: str, sig: dict, pair: str, wallet: str, qty: str, rules: dict, exchange: dict) -> dict:
+    """The exact entry order (CoinDCX futures orders/create). Leverage is the pair's own, read just before a live send."""
+    side = "buy" if sig["side"] == "long" else "sell"
+    o = {"side": side, "pair": pair, "total_quantity": qty, "leverage": "the pair's own (read before sending)",
+         "notification": "no_notification", "margin_currency_short_name": wallet}
+    if order_type == "ioc_limit":
+        entry, risk = d(sig["entry"]), abs(d(sig["entry"]) - d(sig["stop"]))
+        tick = d(exchange.get("price_increment") or "0")
+        raw = entry + d(rules.get("slippage_r", "0")) * risk if side == "buy" else entry - d(rules.get("slippage_r", "0")) * risk
+        if tick > 0:  # never past the cap: a buy rounds down, a sell up
+            raw = (raw / tick).to_integral_value(ROUND_FLOOR if side == "buy" else ROUND_CEILING) * tick
+        o.update({"order_type": "limit_order", "price": format(raw.normalize(), "f"), "time_in_force": "immediate_or_cancel"})
+    else:
+        o["order_type"] = "market_order"
+    return {"order": o}
+
+
+def verdict(gates: list[Gate], mode: str) -> dict:
+    strict = mode in AUTO_MODES
+    hard = [x for x in gates if x.ok is False and (x.level == "hard" or strict)]
+    soft = [x for x in gates if x.ok is False and x.level == "soft" and not strict]
+    nw = [x.name for x in gates if not x.wired and x.level == "hard"]
+    return {"pass": not hard, "failed": [x.name for x in hard], "warnings": [x.name for x in soft], "not_wired": nw,
+            "gates": [asdict(x) for x in gates]}

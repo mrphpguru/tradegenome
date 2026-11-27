@@ -1,0 +1,164 @@
+"""One pass of the auto job (99_AUTO_TRADE_EXECUTION.md §2–3, build step 1: DRY only).
+
+For each live strategy's fresh ready signal (protect.core.setups: the same reader Place SL uses) and each wallet whose
+cell is One-click on the panel, it runs every gate, sizes the trade and builds the exact order, then writes ONE log line
+(auto/log.py) with all of it. Nothing is ever sent from this step: master DRY logs "would send"; master LIVE logs
+"LIVE not built yet: nothing sent" (fail closed until build steps 3–4). Master OFF or no valid settings: nothing.
+"""
+from __future__ import annotations
+
+import json
+import os
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from pathlib import Path
+
+from bots.tradegenome_sentinel.auto import gates as G
+from bots.tradegenome_sentinel.auto import settings as S
+from bots.tradegenome_sentinel.auto.log import Log
+from bots.tradegenome_sentinel.data import native
+
+STATUS = native.STORAGE / "auto" / "status.json"
+LOOK_BACK_MS = 30 * 60_000  # a signal older than this is never logged (start-up after a gap: no flood of old setups)
+WALLETS = ("INR", "USDT")
+ACTS_ON = {"one_click"}  # Auto + veto / Auto are locked on the panel (doc 98 §8)
+
+
+def day_start_ms(now_ms: int) -> int:
+    """The trading day starts 06:00 IST = 00:30 UTC (the panel's change wait and daily stop use the same hour)."""
+    t = datetime.fromtimestamp(now_ms / 1000, UTC)
+    start = t.replace(hour=0, minute=30, second=0, microsecond=0)
+    return int((start if t >= start else start - timedelta(days=1)).timestamp() * 1000)
+
+
+def engines(registry: dict) -> dict[str, str]:
+    """engine → strategy id, live strategies only."""
+    return {s["engine"]: s["id"] for s in registry.get("strategies") or [] if s.get("engine") and s.get("status") != "retired"}
+
+
+class Runner:
+    def __init__(self, settings: S.Settings, log: Log, sources, registry: dict, status_path: Path = STATUS) -> None:
+        self.settings, self.log, self.src, self.status_path = settings, log, sources, status_path
+        self.map = engines(registry)
+        self.status: dict = {}
+
+    def _status(self, **kw) -> None:
+        if kw != self.status:
+            self.status = kw
+            self.status_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.status_path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(kw, indent=1), encoding="utf-8")
+            os.replace(tmp, self.status_path)
+
+    def _counts(self, sid: str, now_ms: int) -> tuple[int, int]:
+        d0 = day_start_ms(now_ms)
+        done = [r for r in self.log.rows if r.get("outcome") in ("would_send", "sent") and int(r.get("at_ms", 0)) >= d0]
+        return sum(1 for r in done if r.get("strategy") == sid), len(done)
+
+    def step(self, now_ms: int) -> list[dict]:
+        doc, why = self.settings.get()
+        master = S.master(doc)
+        if doc is None or master == "off":
+            self._status(master="off" if doc else "no settings", why=why, version=(doc or {}).get("version"))
+            return []
+        self._status(master=master, why=None, version=doc.get("version"))
+        out = []
+        for market in self.src.markets():
+            for sig in self.src.setups(market):
+                sid = self.map.get(sig["engine"])
+                if sid is None or now_ms - int(sig["at_ms"]) > LOOK_BACK_MS:
+                    continue
+                for wallet in WALLETS:
+                    mode = S.mode(doc, sid, market, wallet)
+                    key = f"{sid}|{market}|{wallet}|{sig['key']}"
+                    if mode not in ACTS_ON or self.log.seen(key):
+                        continue
+                    out.append(self.decide(doc, master, sid, market, wallet, mode, sig, key, now_ms))
+        return out
+
+    def decide(self, doc, master, sid, market, wallet, mode, sig, key, now_ms) -> dict:
+        rules, account = S.rules(doc, sid), doc["account"]
+        pair = self.src.pair(market)
+        cell_n, all_n = self._counts(sid, now_ms)
+        facts = self.src.facts(market, pair, wallet, now_ms)
+        facts.trades_today_cell, facts.trades_today_all = cell_n, all_n
+        gl = G.evaluate(sig, market, rules, account, facts)
+        v = G.verdict(gl, mode)
+        size = G.plan(sig, market, wallet, rules, account, doc.get("qty_ceiling") or {}, facts) if v["pass"] else None
+        order = None
+        if v["pass"] and size and size.get("qty"):
+            order = G.body(str(rules.get("entry_order", "market")), sig, pair, wallet, size["qty"], rules, facts.exchange)
+        if not v["pass"]:
+            outcome, why = "skip", "failed: " + ", ".join(v["failed"])
+        elif order is None:
+            outcome, why = "skip", (size or {}).get("blocked") or "no quantity"
+        elif master == "dry":
+            outcome, why = "would_send", "DRY: logged, nothing sent"
+        else:
+            outcome, why = "not_sent", "LIVE not built yet: nothing sent"
+        return self.log.write({
+            "key": key, "at_ms": now_ms, "at": datetime.fromtimestamp(now_ms / 1000, UTC).isoformat(),
+            "strategy": sid, "market": market, "wallet": wallet, "mode": mode, "master": master,
+            "settings_version": doc.get("version"), "settings_hash": doc.get("hash"),
+            "signal": {k: sig.get(k) for k in ("engine", "key", "at_ms", "side", "entry", "stop", "target", "trail")},
+            "price": None if facts.price is None else str(facts.price),
+            "outcome": outcome, "why": why, "warnings": v["warnings"], "not_wired": v["not_wired"],
+            "gates": v["gates"], "size": size, "order": order})
+
+
+class Sources:
+    """The real facts, each from its one owner. Every read failure gives None, which the gates then fail or flag."""
+
+    def __init__(self) -> None:
+        from bots.tradegenome_sentinel.account import live as account_live  # noqa: PLC0415
+        self.portfolio = account_live.PortfolioCache()
+
+    def markets(self) -> list[str]:
+        from bots.tradegenome_sentinel.alerts import store  # noqa: PLC0415
+        return list(store.MARKETS)
+
+    def pair(self, market: str) -> str:
+        from bots.tradegenome_sentinel.alerts import store  # noqa: PLC0415
+        return store.MARKETS[market].pair
+
+    def setups(self, market: str) -> list[dict]:
+        from bots.tradegenome_sentinel.protect import core  # noqa: PLC0415
+        try:
+            return core.setups(market)
+        except Exception:  # noqa: BLE001 - a market without alerts state has no signals
+            return []
+
+    def facts(self, market: str, pair: str, wallet: str, now_ms: int) -> G.Facts:
+        from bots.tradegenome_sentinel import session_catalog  # noqa: PLC0415
+        from bots.tradegenome_sentinel.account import balances, client  # noqa: PLC0415
+        from bots.tradegenome_sentinel.alerts import store  # noqa: PLC0415
+        from bots.tradegenome_sentinel.coach import inputs  # noqa: PLC0415
+        from bots.tradegenome_sentinel.news import calendar  # noqa: PLC0415
+        f = G.Facts(now_ms=now_ms)
+        try:
+            last = (client.prices().get(pair) or {}).get("last")
+            f.price = Decimal(last) if last is not None else None
+        except Exception:  # noqa: BLE001
+            f.price = None
+        try:
+            f.session = session_catalog.session_of(now_ms, market)
+        except Exception:  # noqa: BLE001
+            f.session = None
+        try:
+            st = json.loads((native.STORAGE / "news" / "calendar.json").read_text(encoding="utf-8"))
+            f.news = calendar.nearest_tier1(st, market, now_ms, 8 * 86_400_000, 60 * 60_000)
+        except Exception:  # noqa: BLE001
+            f.news = None
+        bal = balances.load()
+        f.wallets = None if bal.get("stale") else bal.get("wallets")
+        try:
+            pf = self.portfolio.get()
+            f.rate = Decimal(str(pf["rate"])) if pf.get("rate") else None
+            f.positions = inputs.positions(pf, {m.pair: k for k, m in store.MARKETS.items()})
+            rows = pf.get("positions")
+            f.book_busy = None if rows is None else any(
+                p.get("pair") == pair and (p.get("margin") or "INR") == wallet for p in rows)
+        except Exception:  # noqa: BLE001
+            f.book_busy = None
+        f.exchange = client.instrument_rules(pair, wallet)
+        return f

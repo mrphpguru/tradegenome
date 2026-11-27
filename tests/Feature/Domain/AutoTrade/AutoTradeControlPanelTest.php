@@ -291,4 +291,14 @@ class AutoTradeControlPanelTest extends TestCase
         $this->assertSame(0, $this->changes->applyDue($this->at('2026-11-28 00:00')));
         $this->assertSame('0.5', $this->settings->effective($this->user->id)['default']['risk_pct']);
     }
+
+    public function test_entry_order_is_market_by_default_and_market_is_the_riskier_choice(): void
+    {
+        $this->assertSame('market', $this->settings->effective($this->user->id)['default']['entry_order']);
+        $now = $this->at('2026-11-26 10:00');
+        $safer = $this->changes->request($this->user->id, RuleCatalog::SCOPE_DEFAULT, ['entry_order' => 'ioc_limit'], now: $now);
+        $this->assertCount(1, $safer['applied'], 'to the capped limit = safer, at once');
+        $riskier = $this->changes->request($this->user->id, RuleCatalog::SCOPE_DEFAULT, ['entry_order' => 'market'], now: $now);
+        $this->assertCount(1, $riskier['pending'], 'back to market = riskier, waits');
+    }
 }

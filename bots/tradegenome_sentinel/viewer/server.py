@@ -42,6 +42,7 @@ from bots.tradegenome_sentinel.data.bars import UTC  # noqa: E402
 from bots.tradegenome_sentinel.live.source import HOURS, HOURS_MARKET  # noqa: E402
 from bots.tradegenome_sentinel.viewer import live_delta  # noqa: E402
 from bots.tradegenome_sentinel.viewer import journal as journal_mod  # noqa: E402
+from bots.tradegenome_sentinel.account import client as account_client  # noqa: E402
 from bots.tradegenome_sentinel.account import live as account_live  # noqa: E402
 from bots.tradegenome_sentinel.alerts import engine as alerts_engine  # noqa: E402
 from bots.tradegenome_sentinel.alerts import notify as alerts_notify  # noqa: E402
@@ -85,7 +86,6 @@ class ViewerHTTPServer(ThreadingHTTPServer):
 
 
 STATIC = Path(__file__).resolve().parent / "static"
-_RULES: dict = {}
 TF_BY_LABEL = {tf.label: tf for tf in WINDOWS}
 
 
@@ -97,22 +97,8 @@ def hours_arg(q: dict) -> str | None:
 
 
 def instrument_rules(pair: str, wallet: str) -> dict:
-    """CoinDCX's public futures instrument data (quantity_increment, min_quantity, min_notional, price_increment)."""
-    key = (pair, wallet)
-    hit = _RULES.get(key)
-    if hit and time.time() - hit[0] < 6 * 3600:
-        return hit[1]
-    url = ("https://api.coindcx.com/exchange/v1/derivatives/futures/data/instrument?"
-           + urllib.parse.urlencode({"pair": pair, "margin_currency_short_name": wallet}))
-    try:
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
-        with urllib.request.urlopen(req, timeout=8) as r:
-            i = (json.loads(r.read().decode("utf-8")) or {}).get("instrument") or {}
-        out = {k: i.get(k) for k in ("quantity_increment", "min_quantity", "max_quantity", "min_notional", "price_increment")}
-    except Exception as e:  # noqa: BLE001 - the calculator then says the rules are unknown
-        return {"error": type(e).__name__}
-    _RULES[key] = (time.time(), out)
-    return out
+    """CoinDCX's lot rules (account/client.py owns the call and its cache)."""
+    return account_client.instrument_rules(pair, wallet)
 
 
 _BOT = {"name": None, "at": 0.0}

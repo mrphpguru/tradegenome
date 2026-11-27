@@ -292,6 +292,7 @@ made in a bad moment, or by someone with your laptop.
 ### 6.3 · Keys
 
 - A **new, separate CoinDCX key only for entries** (`COINDCX_AUTO_KEY`), trade permission, **no withdrawal**, bound to
+  **Superseded 27 Nov 2026 (owner: "CoinDCX does not support a separate key"):** one trade key for entries and protection; see doc 99 §6.
   the T40's IP. The SL/close key stays separate, so the auto key can be revoked alone without losing protection.
 - Keys only in the gitignored `.env` (mode 600) on the T40; never in git, logs, Telegram, the panel or a backup copy.
 - Only the auto job's process reads the auto key. `orders.py` style: an allow-list of endpoints; every body built in code.

@@ -110,6 +110,9 @@ final class RuleCatalog
             'min_rr' => ['group' => 'Entry', 'label' => 'Reward : risk, at least', 'type' => 'number', 'unit' => ': 1',
                 'default' => '1.5', 'min' => '0', 'ceiling' => '10', 'riskier' => 'down', 'level_key' => 'rr_level'],
             'rr_level' => ['group' => 'Entry', 'label' => 'Reward : risk check', 'hidden' => true] + $level('hard'),
+            'entry_order' => ['group' => 'Entry', 'label' => 'Entry order', 'type' => 'choice', 'default' => 'market',
+                'options' => ['ioc_limit' => 'Limit: fill now up to the slippage cap, else cancel', 'market' => 'Market'],
+                'order' => ['ioc_limit', 'market']],  // owner 27 Nov: Market by default; market has no price cap
             'slippage_r' => ['group' => 'Entry', 'label' => 'Entry may fill worse than planned by at most', 'type' => 'number', 'unit' => 'R',
                 'default' => '0.1', 'min' => '0', 'ceiling' => '0.5', 'riskier' => 'up'],
             'spread_r' => ['group' => 'Entry', 'label' => 'Spread, at most', 'type' => 'number', 'unit' => 'R',
