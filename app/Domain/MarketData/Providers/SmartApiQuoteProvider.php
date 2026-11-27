@@ -2,9 +2,9 @@
 
 namespace App\Domain\MarketData\Providers;
 
-use App\Domain\BrokerFeed\Providers\SmartApi\SmartApiSharedSession;
 use App\Domain\BrokerFeed\Providers\SmartApi\SmartApiClient;
 use App\Domain\BrokerFeed\Providers\SmartApi\SmartApiConfig;
+use App\Domain\BrokerFeed\Providers\SmartApi\SmartApiSharedSession;
 use App\Domain\BrokerFeed\Services\TotpGenerator;
 use App\Domain\MarketData\Contracts\MarketQuoteProvider;
 use App\Domain\MarketData\DTOs\MarketQuote;
@@ -25,6 +25,9 @@ use Throwable;
 final class SmartApiQuoteProvider implements MarketQuoteProvider
 {
     private ?string $jwt = null;
+
+    /** SmartAPI market data: at most 50 tokens per request (Angel One SmartAPI docs, "Market Data API"). */
+    public const MAX_TOKENS = 50;
 
     public function __construct(
         private readonly SmartApiClient $client,
@@ -83,8 +86,13 @@ final class SmartApiQuoteProvider implements MarketQuoteProvider
             return [];
         }
 
+        $rows = [];
+        foreach (self::batches($exchangeTokens) as $batch) {
+            array_push($rows, ...$this->fetch($batch));
+        }
+
         $quotes = [];
-        foreach ($this->fetch($exchangeTokens) as $row) {
+        foreach ($rows as $row) {
             $exchange = (string) ($row['exchange'] ?? '');
             $token = (string) ($row['symbolToken'] ?? '');
 
@@ -110,6 +118,38 @@ final class SmartApiQuoteProvider implements MarketQuoteProvider
         }
 
         return $quotes;
+    }
+
+    /**
+     * SmartAPI's market-data call takes at most MAX_TOKENS tokens per request; more and it refuses the WHOLE request
+     * ("Tokens max limit exceeded" AB4029). On 24 Nov 2026 the futures watch set grew to 55 and every quote poll was
+     * refused until 27 Nov — four days of per-expiry futures OI lost (not backfillable). So a request is split into
+     * batches of at most MAX_TOKENS, each keeping its exchange grouping.
+     *
+     * @param  array<string, array<int, string>>  $exchangeTokens
+     * @return list<array<string, list<string>>>
+     */
+    public static function batches(array $exchangeTokens, int $max = self::MAX_TOKENS): array
+    {
+        $batches = [];
+        $current = [];
+        $size = 0;
+        foreach ($exchangeTokens as $exchange => $tokens) {
+            foreach (array_values($tokens) as $token) {
+                if ($size === $max) {
+                    $batches[] = $current;
+                    $current = [];
+                    $size = 0;
+                }
+                $current[$exchange][] = (string) $token;
+                $size++;
+            }
+        }
+        if ($current !== []) {
+            $batches[] = $current;
+        }
+
+        return $batches;
     }
 
     /**

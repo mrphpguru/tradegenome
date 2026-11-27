@@ -9,6 +9,7 @@ use App\Domain\MarketData\Models\InstrumentMaster;
 use App\Domain\MarketData\Providers\SmartApiQuoteProvider;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Redis;
 use Tests\TestCase;
 
 class SmartApiQuoteProviderTest extends TestCase
@@ -195,12 +196,28 @@ class SmartApiQuoteProviderTest extends TestCase
         $builder = new class($groups)
         {
             public function __construct(public array &$groups) {}
-            public function allow($n) { return $this; }
-            public function every($s) { return $this; }
-            public function block($s) { return $this; }
-            public function then($cb) { return $cb(); }
+
+            public function allow($n)
+            {
+                return $this;
+            }
+
+            public function every($s)
+            {
+                return $this;
+            }
+
+            public function block($s)
+            {
+                return $this;
+            }
+
+            public function then($cb)
+            {
+                return $cb();
+            }
         };
-        \Illuminate\Support\Facades\Redis::shouldReceive('throttle')->andReturnUsing(function ($key) use ($builder) {
+        Redis::shouldReceive('throttle')->andReturnUsing(function ($key) use ($builder) {
             $builder->groups[] = $key;
 
             return $builder;
@@ -218,5 +235,44 @@ class SmartApiQuoteProviderTest extends TestCase
         $this->provider()->quotesFor([$leg]);
 
         $this->assertSame(['smartapi:limit:login', 'smartapi:limit:quotes'], $groups);
+    }
+
+    public function test_a_request_is_split_into_batches_of_at_most_fifty_tokens(): void
+    {
+        $tokens = ['NFO' => array_map('strval', range(1, 24)), 'BFO' => array_map('strval', range(101, 108)), 'MCX' => array_map('strval', range(201, 223))];
+        $b = SmartApiQuoteProvider::batches($tokens);
+
+        $this->assertCount(2, $b);
+        $this->assertSame(50, array_sum(array_map('count', $b[0])));
+        $this->assertSame(5, array_sum(array_map('count', $b[1])));
+        $this->assertSame(['NFO', 'BFO', 'MCX'], array_keys($b[0]));
+        $this->assertSame(['MCX' => ['219', '220', '221', '222', '223']], $b[1]);
+        $this->assertSame([], SmartApiQuoteProvider::batches([]));
+    }
+
+    public function test_fifty_five_tokens_go_as_two_requests_and_every_answer_is_kept(): void
+    {
+        $this->configureSmartApi();
+        Http::fake([
+            'https://smartapi.test/rest/auth/angelbroking/user/v1/loginByPassword' => Http::response([
+                'status' => true, 'data' => ['jwtToken' => 'jwt', 'refreshToken' => 'r', 'feedToken' => 'f'],
+            ], 200),
+            'https://smartapi.test/rest/secure/angelbroking/market/v1/quote/' => function ($request) {
+                $this->assertLessThanOrEqual(50, array_sum(array_map('count', $request['exchangeTokens'])), 'never more than 50 per request');
+                $rows = [];
+                foreach ($request['exchangeTokens'] as $ex => $tokens) {
+                    foreach ($tokens as $t) {
+                        $rows[] = ['exchange' => $ex, 'symbolToken' => $t, 'tradingSymbol' => 'S'.$t, 'ltp' => 1, 'opnInterest' => 5];
+                    }
+                }
+
+                return Http::response(['status' => true, 'data' => ['fetched' => $rows, 'unfetched' => []]], 200);
+            },
+        ]);
+
+        $quotes = $this->provider()->quotesForTokens(['MCX' => array_map('strval', range(1, 55))]);
+
+        $this->assertCount(55, $quotes);
+        Http::assertSentCount(3);  // one login + two quote requests
     }
 }
