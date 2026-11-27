@@ -3,8 +3,10 @@
 namespace Tests\Feature\Domain\MarketData\Acquisition;
 
 use App\Domain\MarketData\Acquisition\Services\InstrumentQuotePoll;
+use App\Domain\MarketData\Services\FuturesQuoteHealth;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -208,5 +210,30 @@ class InstrumentQuotePollTest extends TestCase
         app(InstrumentQuotePoll::class)->poll(CarbonImmutable::parse('2026-08-25 05:00:00', 'UTC'));
         Http::assertSent(fn ($r) => str_contains($r->url(), '/market/v1/quote/') && $r['exchangeTokens']['NFO'] === ['T2']);
         $this->assertSame([$this->instruments['NSE:NIFTY:FUT:2026-08-25']], DB::table('instrument_quotes')->pluck('instrument_id')->all());
+    }
+
+    public function test_health_names_stale_quotes_the_last_refusal_and_a_front_month_not_collected(): void
+    {
+        $now = CarbonImmutable::parse('2026-07-28 05:00:00', 'UTC');  // Tuesday 10:30 IST, NSE open
+        DB::table('exchange_segments')->updateOrInsert(['id' => 1], ['exchange_id' => 1, 'code' => 'NSE_FO', 'name' => 'NSE F&O',
+            'kind' => 'futures', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $this->bothContracts();
+        app(InstrumentQuotePoll::class)->poll(CarbonImmutable::parse('2026-07-28 04:50:00', 'UTC'));
+        Cache::put(InstrumentQuotePoll::LAST_ERROR,
+            ['at' => '2026-07-28T04:59:00Z', 'provider' => 'smartapi', 'error' => 'Tokens max limit exceeded [AB4029]'], 600);
+        // a nearer contract that the broker gave no token: the front month is not collected
+        $front = DB::table('instruments')->insertGetId([
+            'underlying_id' => 1, 'product_id' => $this->productId, 'exchange_segment_id' => 1, 'kind' => 'future',
+            'symbol' => 'NIFTY-W', 'canonical_key' => 'NSE:NIFTY:FUT:2026-07-28W', 'expiry_date' => '2026-07-28', 'is_active' => true,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('instruments')->where('canonical_key', 'NSE:NIFTY:FUT:2026-07-28')->update(['expiry_date' => '2026-07-29']);
+
+        $h = app(FuturesQuoteHealth::class)->snapshot($now);
+
+        $this->assertSame([['session' => 'nse', 'open' => true, 'status' => 'stale', 'age' => 10, 'have' => 2, 'expected' => 2]], $h['sessions']);
+        $this->assertSame('Tokens max limit exceeded [AB4029]', $h['last_error']['error']);
+        $this->assertSame([['contract' => 'NSE:NIFTY:FUT:2026-07-28W', 'expiry' => '2026-07-28', 'why' => 'no SmartAPI token mapped']], $h['missing']);
+        $this->assertNotNull($front);
     }
 }

@@ -1,6 +1,6 @@
 # task.md — the live hand-over (read first, update last)
 
-**Last updated:** 27 Nov 2026 (21:15 IST) · **Rule (owner, 27 Nov):** several bots and Claude accounts work here on
+**Last updated:** 27 Nov 2026 (18:45 IST, feed fixes) · **Rule (owner, 27 Nov):** several bots and Claude accounts work here on
 several machines. Everyone works from this page. **Start:** `git pull`, read this file, then the newest
 dated lines of `docs/TODO.md`. **End:** add a dated line to `docs/TODO.md`, rewrite the sections below
 so they're true, commit and push to `main`. Don't start work that isn't listed here or in `TODO.md`
@@ -19,6 +19,7 @@ Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_t
   maths) with its own settings — one owner of the maths, two owners of the settings.
 
 ## Waiting on the owner
+- **Feed 27 Nov:** futures quotes lost 24–27 Nov (SmartAPI 50-token limit) — fixed; Dec index futures mapped (token reuse); 52,198 wrong-contract rows removed (backup kept); Feed Guard now watches futures quotes + front months. Still open in TODO: quote fallback to Fyers (owner asked), the CONT "no provider" noise.
 - **Kill switch built (doc 99 §13):** Telegram `/stop`, panel "■ Stop auto trading now", T40 `python -m bots.tradegenome_sentinel.auto stop`; restart only on the T40 (`… auto start`). Owner pressed the panel Stop at ~15:45 IST: master OFF, both waiting changes cancelled; no STOP file. To start: panel master → DRY (waits to 06:00) + a cell to One-click. Panel: one status card on every tab (OFF / DRY RUN / LIVE / STOPPED + facts; Stop only while on). Owner saved 15:12: master → DRY and wait → After 1 hour, both at 28 Nov 06:00 IST and "How to stop and start" on Overview.
 - **AB16:** revoke the Lens bot token in BotFather and put the new one in the T40 `.env` as
   `SENTINEL_LENS_TELEGRAM_TOKEN` (not through chat). Then AB17: `systemctl enable --now sentinel@lens`.

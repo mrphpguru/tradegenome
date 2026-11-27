@@ -10,6 +10,11 @@ Status — no second set of rules here) and `schedule:release-stale-locks`:
            message with each step until the bars arrive again (FIXED). CoinDCX bars come from the bus (StoreWatch).
   JOBS     a scheduled job the Scheduler Health page calls stalled → one message; one when it fires again.
   FEEDS    a broker session down → `feed:ensure` once (re-login), then one message saying whether that worked.
+  QUOTES   per-expiry futures quotes (OI, depth, circuit; NOT backfillable) not stored for > 3 min, or a batch short of
+           contracts, while the session is open → one incident; the guard runs `futures:poll-quotes` itself every 5 min
+           and shows the broker's last refusal (owner 27 Nov 2026: four days were lost silently, 24–27 Nov).
+  FRONT    a product's front-month contract not collected (no token: the broker reused an expired one's) → one incident;
+           the guard runs `market:seed-futures-identity --no-policies` every 30 min until it is collected.
 """
 from __future__ import annotations
 
@@ -23,6 +28,9 @@ from bots.tradegenome_sentinel.store import db
 EVERY = timedelta(minutes=2)
 CALENDAR_EVERY = timedelta(minutes=5)
 CATCH_UP_EVERY = timedelta(minutes=5)
+QUOTES_EVERY = timedelta(minutes=5)
+REGISTER_EVERY = timedelta(minutes=30)
+SESSION_LABEL = {"nse": "NSE / BSE", "mcx": "MCX"}
 
 
 def sync_running() -> bool:
@@ -171,6 +179,10 @@ class PagesWatch:
         self._bars(stale_bars, now, rows)
         self._jobs([j["command"] for j in (h.get("scheduler") or {}).get("rows", [])], now)
         self._feeds([f for f in (h.get("feeds") or {}).get("rows", []) if f.get("status") == "down"], now)
+        q = h.get("futures_quotes") or {}
+        if q.get("ok", True):
+            self._quotes(q.get("rows") or [], q.get("last_error"), now)
+            self._front(q.get("missing") or [], now)
         failed = {sec: v.get("error") for sec, v in h.items() if isinstance(v, dict) and not v.get("ok", True)}
         for sec, err in failed.items():
             key = f"page:{sec}"
@@ -262,3 +274,62 @@ class PagesWatch:
             else:
                 self.board.get(key).act(now, "bars arriving again")
                 self.board.fix(key, now)
+
+    def _quotes(self, rows: list[dict], last_error: dict | None, now: datetime) -> None:
+        """Futures quotes stale or short while the session is open: the guard polls itself and shows the answer."""
+        bad = {r["session"]: r for r in rows if r.get("open") and r.get("status") in ("stale", "partial")}
+        for sess, r in bad.items():
+            key = f"quotes:{sess}"
+            label = SESSION_LABEL.get(sess, sess.upper())
+            age = "no quote stored yet today" if r.get("age") is None else f"newest quote {r['age']} min old"
+            detail = f"{age} · {r.get('have')} of {r.get('expected')} contracts in the last batch"
+            if last_error:
+                detail += f" · broker said: {str(last_error.get('error'))[:140]}"
+            inc = self.board.get(key)
+            new = inc is None
+            if new:
+                inc = Incident(key, f"Futures quotes not arriving — {label}", detail, now, cause="quotes_stale", kind="quotes",
+                               link=self.link("admin/market-data/feed"))
+            else:
+                inc.detail = detail
+            if now - self.caught_up.get(key, now - QUOTES_EVERY) >= QUOTES_EVERY:
+                self.caught_up[key] = now
+                ok, out = self.run_text(["futures:poll-quotes"])
+                inc.act(now, f"ran the quote poll itself → {'✔' if ok else 'FAILED'} {out[-140:]}")
+            if new:
+                self.board.start(inc, now)
+            else:
+                self.board.show(inc, now)
+        closed = {r["session"]: r for r in rows if not r.get("open")}
+        for key in [k for k in self.board.open if k.startswith("quotes:") and k[7:] not in bad]:
+            self.caught_up.pop(key, None)
+            if key[7:] in closed:
+                self.board.dismiss(key, now, "the session is over — no quotes expected")
+            else:
+                self.board.get(key).act(now, "✔ quotes arriving again, every contract in the batch")
+                self.board.fix(key, now)
+
+    def _front(self, missing: list[dict], now: datetime) -> None:
+        """A front-month contract not collected: the guard runs the contract registration until it is."""
+        names = {m["contract"]: m for m in missing}
+        for contract, m in names.items():
+            key = f"front:{contract}"
+            inc = self.board.get(key)
+            new = inc is None
+            if new:
+                inc = Incident(key, f"Front-month contract not collected — {contract}",
+                               f"expires {m.get('expiry')} · {m.get('why')}", now, cause="front_missing", kind="front",
+                               link=self.link("admin/market-data/feed"))
+            if now - self.caught_up.get(key, now - REGISTER_EVERY) >= REGISTER_EVERY:
+                self.caught_up[key] = now
+                ok, out = self.run_text(["market:seed-futures-identity", "--no-policies"])
+                inc.act(now, f"ran the contract registration → {'✔' if ok else 'FAILED'} {out[-140:]}")
+            if new:
+                self.board.start(inc, now)
+            else:
+                self.board.show(inc, now)
+        for key in [k for k in self.board.open if k.startswith("front:") and k[6:] not in names]:
+            self.caught_up.pop(key, None)
+            self.board.get(key).act(now, "✔ the contract is collected now")
+            self.board.fix(key, now)
+

@@ -8,6 +8,7 @@ use App\Domain\MarketData\Providers\SmartApiQuoteProvider;
 use App\Domain\MarketData\Support\BookLevels;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -32,6 +33,8 @@ use Illuminate\Support\Facades\Log;
  */
 final class InstrumentQuotePoll
 {
+    public const LAST_ERROR = 'futures-quotes:last-error';
+
     public function __construct(
         private readonly SmartApiQuoteProvider $quotes,
         /** Authorization comes from the same catalog every other lane asks. */
@@ -52,14 +55,7 @@ final class InstrumentQuotePoll
         // exchanges — and, worse, would put each product in its own Observation, so a cross-product
         // comparison (NIFTY OI against BANKNIFTY OI) could no longer be shown to be simultaneous.
         // The batch boundary has to be the exchange call, because that is what is actually atomic.
-        $targets = [];
-        foreach ($this->policies() as $policy) {
-            foreach ($this->targets($policy, $result, $cycleAt) as $target) {
-                // An instrument can match both a product-scoped and an instrument-scoped policy;
-                // keyed by id so it is quoted once.
-                $targets[$target['instrument_id']] = $target;
-            }
-        }
+        $targets = $this->watchSet($cycleAt, $result);
 
         $result['instruments'] = count($targets);
 
@@ -68,6 +64,10 @@ final class InstrumentQuotePoll
                 $result['quotes'] += $this->pollSegments($provider, $segments, $cycleAt, $dryRun, $result);
             } catch (\Throwable $e) {
                 $result['failed']++;
+                // The Feed Guard shows the last refusal with its incident (FuturesQuoteHealth): a refusal that repeats
+                // every minute for days must not be silent again (24–27 Nov 2026).
+                Cache::put(self::LAST_ERROR, ['at' => $cycleAt->toIso8601ZuluString(), 'provider' => $provider,
+                    'error' => mb_substr($e->getMessage(), 0, 300)], 86400);
                 Log::warning('Quote poll failed', [
                     'provider' => $provider,
                     'segments' => array_keys($segments),
@@ -77,6 +77,34 @@ final class InstrumentQuotePoll
         }
 
         return $result;
+    }
+
+    /**
+     * Every contract the quote policies ask for at $at (expired ones left out), keyed by instrument id. One owner of the
+     * watch set: the poll and the Feed Guard's health check read the same list.
+     *
+     * @return array<int, array{instrument_id: int, provider: string, segment: string, token: string}>
+     */
+    public function watchSet(?CarbonImmutable $at = null, ?array &$result = null): array
+    {
+        $at ??= CarbonImmutable::now('UTC');
+        $result ??= ['instruments' => 0, 'quotes' => 0, 'skipped' => 0, 'failed' => 0, 'observations' => 0];
+        $targets = [];
+        foreach ($this->policies() as $policy) {
+            foreach ($this->targets($policy, $result, $at) as $target) {
+                // An instrument can match both a product-scoped and an instrument-scoped policy;
+                // keyed by id so it is quoted once.
+                $targets[$target['instrument_id']] = $target;
+            }
+        }
+
+        return $targets;
+    }
+
+    /** @return Collection<int, object> the quote policies in force */
+    public function quotePolicies(): Collection
+    {
+        return $this->policies();
     }
 
     /**

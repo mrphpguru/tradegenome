@@ -3,6 +3,7 @@
 namespace Tests\Feature\Console;
 
 use App\Console\Commands\ReleaseStaleLocksCommand;
+use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
@@ -18,13 +19,19 @@ class ReleaseStaleLocksCommandTest extends TestCase
     {
         $this->app->bind(ReleaseStaleLocksCommand::class, fn () => new class($running) extends ReleaseStaleLocksCommand
         {
-            public function __construct(private array $lines) { parent::__construct(); }
+            public function __construct(private array $lines)
+            {
+                parent::__construct();
+            }
 
-            protected function runningCommandLines(): array { return $this->lines; }
+            protected function runningCommandLines(): array
+            {
+                return $this->lines;
+            }
         });
     }
 
-    private function heldLock(): \Illuminate\Console\Scheduling\Event
+    private function heldLock(): Event
     {
         $event = app(Schedule::class)->command('marketdata:ingest-coindcx-bus')->everyMinute()->withoutOverlapping(5);
         $event->mutex->create($event);
@@ -61,13 +68,15 @@ class ReleaseStaleLocksCommandTest extends TestCase
         $this->assertTrue($event->mutex->exists($event));
     }
 
-    public function test_the_health_json_has_the_three_pages(): void
+    public function test_the_health_json_has_the_three_pages_and_futures_quotes(): void
     {
         Http::fake(['*' => Http::response(['connected' => false], 200)]);
         Artisan::call('market:health-json');
         $out = json_decode(trim(Artisan::output()), true);
 
-        $this->assertSame(['candles', 'scheduler', 'feeds'], array_keys($out));
+        $this->assertSame(['candles', 'scheduler', 'feeds', 'futures_quotes'], array_keys($out));
         $this->assertTrue($out['feeds']['ok']);
+        $this->assertTrue($out['futures_quotes']['ok']);
+        $this->assertSame([], $out['futures_quotes']['missing']);
     }
 }

@@ -563,3 +563,68 @@ def test_the_guard_writes_the_calendar_from_fyers_and_tells_the_owner_once():
         w.tick(t0 + timedelta(minutes=k))
     assert len(alerts) == 2 and alerts[0].startswith("📅 Trading calendar updated by the Feed Guard\nNSE / BSE: closed today")
     assert "MCX: morning session closed — evening session from 17:00" in alerts[1]
+
+
+def _quotes_guard(health, texts):
+    from bots.tradegenome_sentinel.feedguard.incident import Board
+    from bots.tradegenome_sentinel.feedguard.pages import PagesWatch
+    io, ran = FakeBoardIO(), []
+
+    def run_text(args):
+        ran.append(args)
+        return True, texts.get(args[0], "")
+    w = PagesWatch(lambda m: None, run_json=lambda a: health if a[0] == "market:health-json" else {"stale": []},
+                   run_text=run_text, board=Board(io.post, io.edit), sync_running=lambda: True, start_sync=lambda: None,
+                   link=lambda p: None)
+    return w, io, ran
+
+
+def test_futures_quotes_stale_the_guard_polls_itself_and_says_what_the_broker_said():
+    """24–27 Nov 2026: SmartAPI refused every futures-quote poll for four days and nobody was told."""
+    row = {"session": "mcx", "open": True, "status": "stale", "age": 9, "have": 0, "expected": 23}
+    health = {"candles": {"ok": True, "rows": []}, "scheduler": {"ok": True, "rows": []}, "feeds": {"ok": True, "rows": []},
+              "futures_quotes": {"ok": True, "rows": [row], "missing": [],
+                                 "last_error": {"at": "2026-11-27T12:40:00Z", "error": "Tokens max limit exceeded [AB4029]"}}}
+    w, io, ran = _quotes_guard(health, {"futures:poll-quotes": "quotes 23 failed 0"})
+    t0 = datetime(2026, 11, 27, 12, 41, tzinfo=UTC)
+    w.tick(t0)
+    text = io.messages[1]
+    assert text.startswith("🔴 Futures quotes not arriving — MCX")
+    assert "newest quote 9 min old · 0 of 23 contracts" in text and "Tokens max limit exceeded" in text
+    assert "ran the quote poll itself → ✔ quotes 23 failed 0" in text and "cannot be fetched later" in text
+    assert ran.count(["futures:poll-quotes"]) == 1
+    w.tick(t0 + timedelta(minutes=2))  # still stale, under 5 min: no second poll
+    assert ran.count(["futures:poll-quotes"]) == 1
+    row.update(status="ok", age=0, have=23)
+    health["futures_quotes"]["last_error"] = None
+    w.tick(t0 + timedelta(minutes=4))
+    assert "FIXED" in io.messages[1] and "quotes arriving again" in io.messages[1] and io.posts == 1
+
+
+def test_a_front_month_contract_not_collected_is_registered_by_the_guard():
+    """27 Nov 2026: NIFTY Dec futures had no SmartAPI token — an expired option held it."""
+    miss = {"contract": "NSE:NIFTY:FUT:20261229", "expiry": "2026-12-29", "why": "no SmartAPI token mapped"}
+    health = {"candles": {"ok": True, "rows": []}, "scheduler": {"ok": True, "rows": []}, "feeds": {"ok": True, "rows": []},
+              "futures_quotes": {"ok": True, "rows": [], "missing": [miss], "last_error": None}}
+    w, io, ran = _quotes_guard(health, {"market:seed-futures-identity": "mappings 8 conflicts 0"})
+    t0 = datetime(2026, 11, 27, 4, 0, tzinfo=UTC)
+    w.tick(t0)
+    assert io.messages[1].startswith("🔴 Front-month contract not collected — NSE:NIFTY:FUT:20261229")
+    assert "no SmartAPI token mapped" in io.messages[1] and "ran the contract registration → ✔ mappings 8" in io.messages[1]
+    assert ran == [["market:seed-futures-identity", "--no-policies"]]
+    health["futures_quotes"]["missing"] = []
+    w.tick(t0 + timedelta(minutes=2))
+    assert "FIXED" in io.messages[1] and "the contract is collected now" in io.messages[1]
+
+
+def test_futures_quotes_at_the_session_close_are_not_a_fault():
+    row = {"session": "nse", "open": True, "status": "stale", "age": 5, "have": 0, "expected": 15}
+    health = {"candles": {"ok": True, "rows": []}, "scheduler": {"ok": True, "rows": []}, "feeds": {"ok": True, "rows": []},
+              "futures_quotes": {"ok": True, "rows": [row], "missing": [], "last_error": None}}
+    w, io, _ = _quotes_guard(health, {})
+    t0 = datetime(2026, 11, 27, 9, 58, tzinfo=UTC)
+    w.tick(t0)
+    row.update(open=False, status="closed")
+    w.tick(t0 + timedelta(minutes=2))
+    assert io.messages[1].startswith("⚪") and "the session is over" in io.messages[1] and "FIXED" not in io.messages[1]
+

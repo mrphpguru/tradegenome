@@ -47,6 +47,17 @@ GUIDES: dict[str, tuple[str, list[str]]] = {
     "job_stalled": ("A scheduled job stopped producing fresh output while its market is open.",
                     ["Open the Scheduler page (link below): last run and last error of the job.",
                      "A leftover lock is released by the guard by itself; if it keeps stalling, tell Claude."]),
+    "quotes_stale": ("Per-expiry futures quotes (open interest, depth, circuit limits) are not being stored — these "
+                     "cannot be fetched later: every minute missed is lost.",
+                     ["The guard runs the quote poll itself every 5 min and shows the broker's answer above.",
+                      "\"Tokens max limit exceeded\" = more than 50 contracts in one SmartAPI request (fixed 27 Nov by "
+                      "batching): if it is back, tell Claude.",
+                      "A login / session error: the Feed page (link below) and php artisan feed:ensure on the T40."]),
+    "front_missing": ("A product's front-month futures contract is not being collected (no broker token, often because "
+                      "the broker reused an expired contract's token).",
+                      ["The guard runs the contract registration (market:seed-futures-identity) every 30 min until it is "
+                       "collected; expired holders of a reused token are released by it.",
+                       "Still missing after that: the broker's scrip master does not list it yet, or tell Claude."]),
     "page_failed": ("A market-data health check itself failed (the page cannot read its data).",
                     ["Open the page (link below) to see the error; laravel.log on the T40 has the details."]),
     "viewer_down": ("The chart page's process stopped answering (stuck, or the T40 is overloaded).",
