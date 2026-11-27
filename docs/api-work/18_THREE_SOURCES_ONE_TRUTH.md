@@ -1,6 +1,23 @@
 # 18 · Three sources, one truth — 100% data that a backtest can trust
 
-**Status:** PLAN, waiting for the owner's yes (27 Nov 2026). No code yet.
+**Status:** BUILT + DEPLOYED 27 Nov 2026 (owner: "need a complete solution; the Feed Guard must take care by itself").
+R0–R4 + R6 + spare trimming are live; R2b (Kotak live bars from its stream) and R5 (the backtest engine reading the
+research series) are next. Owner answers taken as recommended: D1 primary + proven stand-ins only, D2 keep labelled,
+D3 identical = identical, D4 Fyers ~5 chains/min + bars after close, D5 spares trimmed after 30 days.
+
+**What runs by itself, every day (nobody needs to look):**
+| When | What | Where |
+|---|---|---|
+| every minute | main boards as before; SPARE boards: Fyers NSE front expiries (NIFTY, BANKNIFTY, SENSEX, FINNIFTY, MIDCPNIFTY), Kotak MCX front expiries after 15:35 | `option_chain_spare_captures/_strikes` (main table keeps one board per minute) |
+| every minute | futures quotes: SmartAPI + Kotak side by side (Fyers only for what both miss) | `instrument_quotes` (provider column) |
+| 00:20 IST (Feed Guard) | `market:dataset settle` (each broker's final 1-min bars) → `reconcile` (completeness + identical values, vs bhavcopy too) → `trim` → `status` → ONE ops message | `instrument_bars_raw`, `feed_reconciliation` |
+| on read | proven equivalence (`SourceEquivalence`), the research series (`ResearchSeries::bars / chainAt / chainCoverage`) | derived, rule `ds-1` |
+
+**First measurement (26 Nov, 27 Nov evening):** Fyers sends a flat zero-volume bar for every no-trade minute, SmartAPI
+sends none — not missing data (excluded). Traded minutes: SmartAPI 96.5% (misses 14 minutes on every index and most of
+thin SENSEX next-month); Fyers and SmartAPI bars DIFFER on many shared minutes (crude Dec 449 of 891 identical) → never
+interchangeable for bars. Chains 99.5% from the main broker. Kotak futures quotes identical to SmartAPI (27 Nov).
+
 **Owner, 27 Nov 2026:** "I want to utilise all 3 APIs so we have 100% data — option chain and futures — without
 breaking our consistency. We have to test strategies on them (NIFTY straddle, strangle, my own ideas), so consistency
 is important." Same day: "if mixing Fyers would mix two vendors and break the accuracy rule, we cannot break it"

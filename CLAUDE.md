@@ -93,7 +93,9 @@ The `docs/` folder is the canonical source of truth. There is no README.
   **work copy** — never run tests in the live checkout (a cached-config test run wiped live MySQL on 23 Nov).
 - **Live strategies:** EMA5 (gold, silver, crude), EMA buy 15M (gold), Trendline F1, FVG — Telegram
   cards, Left/Took, SL + TP with one PIN, close from Telegram, trailing SL.
-- **Newest work:** 26 Nov auto-trade control panel `/admin/auto-trade` (doc 98) — built, 13 tests,
+- **Newest work:** 27 Nov doc 18 three sources, one truth (all 3 brokers collected side by side, nightly
+  reconcile + one checked series for backtests, run by the Feed Guard itself; `docs/api-work/18_THREE_SOURCES_ONE_TRUTH.md`);
+  26 Nov auto-trade control panel `/admin/auto-trade` (doc 98) — built, 13 tests,
   **not yet deployed**; 24–25 Nov TradeGenome Lens bot v0 (no AI; by condition + versions);
   23–24 Nov feed reliability (Feed Guard repairs + pre-open readiness, calendar keeper, SmartAPI
   shared limiter/login, Kotak pacing).

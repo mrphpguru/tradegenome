@@ -1,6 +1,6 @@
 # task.md — the live hand-over (read first, update last)
 
-**Last updated:** 27 Nov 2026 (20:00 IST, quote fallback) · **Rule (owner, 27 Nov):** several bots and Claude accounts work here on
+**Last updated:** 27 Nov 2026 (21:00 IST, doc 18 built) · **Rule (owner, 27 Nov):** several bots and Claude accounts work here on
 several machines. Everyone works from this page. **Start:** `git pull`, read this file, then the newest
 dated lines of `docs/TODO.md`, then check the feed is at 100% (`php artisan market:health-json` in the T40 live checkout, read-only; fix what is short). **End:** add a dated line to `docs/TODO.md`, rewrite the sections below
 so they're true, commit and push to `main`. Don't start work that isn't listed here or in `TODO.md`
@@ -19,7 +19,7 @@ Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_t
   maths) with its own settings — one owner of the maths, two owners of the settings.
 
 ## Waiting on the owner
-- **Doc 18 (three sources, one truth):** yes to the plan + D1–D4 (`docs/api-work/18_THREE_SOURCES_ONE_TRUTH.md` §4). Bars and chain failover are already mixed today; R0 (measure, read-only) can start on a yes.
+- **Doc 18 built + deployed 27 Nov 21:00 IST** (recommended D1–D5 taken; owner can reverse any). The Feed Guard keeps the dataset nightly by itself. First Fyers NSE spare chains: Mon 30 Nov 09:15 — check the Fyers request counter that day.
 - **Feed 27 Nov:** futures quotes lost 24–27 Nov (SmartAPI 50-token limit) — fixed; Dec index futures mapped (token reuse); 52,198 wrong-contract rows removed (backup kept); Feed Guard watches futures quotes + front months. **20:00 IST: quote fallback deployed** (SmartAPI → Kotak with every field → Fyers price only; Feed Guard says when a backup carries) and the CONT noise stopped. Open: the onboarding re-activates continuous series (deactivating the 4 rows needs the owner's yes).
 - **Kill switch built (doc 99 §13):** Telegram `/stop`, panel "■ Stop auto trading now", T40 `python -m bots.tradegenome_sentinel.auto stop`; restart only on the T40 (`… auto start`). Owner pressed the panel Stop at ~15:45 IST: master OFF, both waiting changes cancelled; no STOP file. To start: panel master → DRY (waits to 06:00) + a cell to One-click. Panel: one status card on every tab (OFF / DRY RUN / LIVE / STOPPED + facts; Stop only while on). Owner saved 15:12: master → DRY and wait → After 1 hour, both at 28 Nov 06:00 IST and "How to stop and start" on Overview.
 - **AB16:** revoke the Lens bot token in BotFather and put the new one in the T40 `.env` as

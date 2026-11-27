@@ -19,3 +19,6 @@ OI was lost 24–27 Nov (not backfillable) because nobody looked and the guard d
 ([[feedback-never-test-in-live-checkout]]). Quotes fall back SmartAPI → Kotak (all fields) → Fyers (price only, no
 OI) since 27 Nov; `backup > 0` for long = SmartAPI trouble worth a TODO line. Related: [[feedback-shared-state-every-session]],
 [[feedback-fix-every-error]].
+
+Since 27 Nov (doc 18) the Feed Guard also keeps the backtest dataset nightly (settle → reconcile → trim → one ops
+message); `php artisan market:dataset status` shows the last day's coverage and which brokers are proven the same.
