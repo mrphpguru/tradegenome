@@ -7,6 +7,7 @@ use App\Domain\AutoTrade\Services\AutoTradeChangeService;
 use App\Domain\AutoTrade\Services\AutoTradeSettings;
 use App\Domain\AutoTrade\Support\AutoTradeChangeRefused;
 use App\Domain\AutoTrade\Support\AutoTradeChangeText;
+use App\Domain\AutoTrade\Support\AutoTradeStatus;
 use App\Domain\AutoTrade\Support\RuleCatalog;
 use App\Domain\AutoTrade\Support\SentinelAutoState;
 use Illuminate\Support\Facades\Hash;
@@ -132,15 +133,19 @@ class AutoTradePanel extends Component
     public function render(AutoTradeSettings $settings)
     {
         $uid = auth()->id();
+        $effective = $settings->effective($uid);
+        $pending = AutoTradeChange::query()->where('user_id', $uid)->where('status', AutoTradeChange::PENDING)->orderBy('effective_at')->get();
+        $sentinel = app(SentinelAutoState::class)->read();
 
         return view('livewire.auto-trade.auto-trade-panel', [
-            'effective' => $settings->effective($uid),
+            'status' => app(AutoTradeStatus::class)->summary($effective, $sentinel, $pending, fn (string $sc, string $k) => $this->label($sc, $k)),
+            'effective' => $effective,
             'accountDefs' => RuleCatalog::account(),
             'ruleDefs' => collect(RuleCatalog::rules())->map(fn ($d, $k) => RuleCatalog::definition(RuleCatalog::SCOPE_DEFAULT, $k))->all(),
-            'pending' => AutoTradeChange::query()->where('user_id', $uid)->where('status', AutoTradeChange::PENDING)->orderBy('effective_at')->get(),
+            'pending' => $pending,
             'history' => $this->tab === 'history'
                 ? AutoTradeChange::query()->where('user_id', $uid)->orderByDesc('id')->limit(200)->get() : collect(),
-            'sentinel' => $this->tab === 'overview' ? app(SentinelAutoState::class)->read() : null,
+            'sentinel' => $sentinel,
             'label' => fn (string $scope, string $key) => $this->label($scope, $key),
             'show' => fn (string $scope, string $key, mixed $v) => $this->display($scope, $key, $v),
         ]);

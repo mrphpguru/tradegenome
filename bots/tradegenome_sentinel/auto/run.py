@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -20,6 +21,7 @@ from bots.tradegenome_sentinel.auto.log import Log
 from bots.tradegenome_sentinel.data import native
 
 STATUS = native.STORAGE / "auto" / "status.json"
+HEARTBEAT_S = 30
 LOOK_BACK_MS = 30 * 60_000  # a signal older than this is never logged (start-up after a gap: no flood of old setups)
 WALLETS = ("INR", "USDT")
 ACTS_ON = {"one_click"}  # Auto + veto / Auto are locked on the panel (doc 98 §8)
@@ -43,13 +45,17 @@ class Runner:
         self.settings, self.log, self.src, self.status_path, self.kill_path = settings, log, sources, status_path, kill_path
         self.map = engines(registry)
         self.status: dict = {}
+        self.status_at = -1e9
 
     def _status(self, **kw) -> None:
-        if kw != self.status:
-            self.status = kw
+        """status.json: what the job sees; rewritten on a change and at least every HEARTBEAT_S, so its age tells the
+        panel whether the job is alive."""
+        now = time.monotonic()
+        if kw != self.status or now - self.status_at >= HEARTBEAT_S:
+            self.status, self.status_at = kw, now
             self.status_path.parent.mkdir(parents=True, exist_ok=True)
             tmp = self.status_path.with_suffix(".tmp")
-            tmp.write_text(json.dumps(kw, indent=1), encoding="utf-8")
+            tmp.write_text(json.dumps({**kw, "at": datetime.now(UTC).isoformat(timespec="seconds")}, indent=1), encoding="utf-8")
             os.replace(tmp, self.status_path)
 
     def _counts(self, sid: str, now_ms: int) -> tuple[int, int]:

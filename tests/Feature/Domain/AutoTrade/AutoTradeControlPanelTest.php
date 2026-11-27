@@ -347,12 +347,25 @@ class AutoTradeControlPanelTest extends TestCase
             ->assertSee('/stop')
             ->assertSee('python -m bots.tradegenome_sentinel.auto stop')
             ->assertSee('takes effect at the next 06:00 IST')
-            ->assertSee('Auto job: running')
+            ->assertSee('Auto trading is OFF')
+            ->assertSee('None. Every strategy is on Paper.')
+            ->assertSee('None. Sending is not built yet.')
             ->assertDontSee('auto start');
+
+        $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['change_wait' => 'now'], now: $this->at('2026-11-26 10:00'));
+        $this->changes->applyDue($this->at('2026-11-27 00:30'));
+        $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['master' => 'dry']);
+        Livewire::test(AutoTradePanel::class)
+            ->assertSee('Auto trading is in DRY RUN')
+            ->assertSee('None', false)
+            ->assertDontSee('not answering');  // status.json was just written: the job counts as alive
+        touch($dir.'/status.json', time() - 600);
+        Livewire::test(AutoTradePanel::class)->assertSee('The Sentinel auto job is not answering (last seen 10 min ago)');
 
         file_put_contents($dir.'/STOP', json_encode(['by' => 'telegram', 'at' => '2026-11-27T09:30:00+00:00']));
         Livewire::test(AutoTradePanel::class)
-            ->assertSee('STOPPED on the T40 by telegram at 27 Nov 15:00 IST')
+            ->assertSee('Auto trading is STOPPED')
+            ->assertSee('The kill switch is on (by telegram)')
             ->assertSee('python -m bots.tradegenome_sentinel.auto start');
 
         array_map('unlink', glob($dir.'/*'));

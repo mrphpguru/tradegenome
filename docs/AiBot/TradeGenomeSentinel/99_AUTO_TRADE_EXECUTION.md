@@ -269,3 +269,11 @@ one → master DRY/LIVE on Limits & changes, which waits → a strategy cell to 
 The panel button does not write the STOP file (only `/stop` and the T40 do), so after a panel stop, starting again needs
 only the panel.
 
+**Status card (owner 27 Nov: "UI is very bad … not able to understand what is the status of auto trade, is it on, off,
+what?"):** every tab of the panel now opens with ONE card that answers it: **Auto trading is OFF / in DRY RUN / set to
+LIVE / STOPPED**, one plain line of what that means, the red Stop button, and three facts — orders sent to CoinDCX
+(none: sending not built), strategies that may trade (none while every cell is Paper), waiting changes (named, with
+when). A warning shows if the Sentinel auto job stops answering (its status file is now a heartbeat, every 30 s).
+One owner of the wording: `AutoTradeStatus`. The small pills are gone; Overview keeps "How to stop and start".
+Checked at 400 and 1366 px (no sideways scroll).
+
