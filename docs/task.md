@@ -24,7 +24,7 @@ Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_t
 - **AB16:** revoke the Lens bot token in BotFather and put the new one in the T40 `.env` as
   `SENTINEL_LENS_TELEGRAM_TOKEN` (not through chat). Then AB17: `systemctl enable --now sentinel@lens`.
 - **Max quantity ceilings** for silver, crude and natgas (auto trade).
-- **Bar holes from SmartAPI (27 Nov):** gold/silver Dec miss 19/9 minutes today that SmartAPI never publishes but Fyers has; Fyers' bars differ from SmartAPI's (crude 141/659 minutes). Fill those holes from Fyers (marked secondary) or leave them? (TODO 20:10)
+- ~~Bar holes from SmartAPI~~ owner 27 Nov 20:20: never fill from another vendor (accuracy rule); holes stay holes.
 - **Fyers plan:** Standard or Prime (Standard is assumed: 50/min, 5,000/day).
 
 ## Next, in order
