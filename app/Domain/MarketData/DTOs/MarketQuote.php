@@ -31,5 +31,8 @@ final readonly class MarketQuote
         public ?float $upperCircuit = null,
         /** @var array{buy: list<array{price: float, quantity: int, orders: int}>, sell: list<array{price: float, quantity: int, orders: int}>}|null */
         public ?array $depth = null,
+        // Best bid / ask where a provider sends them without a book (Fyers' quote); a book, when present, wins.
+        public ?float $bid = null,
+        public ?float $ask = null,
     ) {}
 }

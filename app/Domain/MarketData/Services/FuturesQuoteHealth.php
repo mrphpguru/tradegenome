@@ -42,7 +42,13 @@ final class FuturesQuoteHealth
         foreach ($bySession as $key => $ids) {
             $open = $this->session->isOpen($key, $now);
             $last = DB::table('instrument_quotes')->whereIn('instrument_id', $ids)->max('ts_utc');
-            $have = $last === null ? 0 : DB::table('instrument_quotes')->whereIn('instrument_id', $ids)->where('ts_utc', $last)->count();
+            $batch = $last === null ? collect() : DB::table('instrument_quotes')->whereIn('instrument_id', $ids)
+                ->where('ts_utc', $last)->get(['instrument_id', 'provider', 'open_interest']);
+            $have = $batch->pluck('instrument_id')->unique()->count();
+            // who carried the newest minute; a contract carried by a source other than its first one = on backup
+            $servedBy = $batch->countBy('provider')->sortKeys()->all();
+            $backup = $batch->filter(fn ($r) => $r->provider !== ($watch[$r->instrument_id]['provider'] ?? $r->provider));
+            $noOi = $backup->whereNull('open_interest')->count();
             $age = $last === null ? null : (int) floor(($now->getTimestamp() - CarbonImmutable::parse($last, 'UTC')->getTimestamp()) / 60);
             $grace = ($this->session->minutesSinceOpen($key, $now) ?? 99) < self::STALE_MIN;
             $status = match (true) {
@@ -52,7 +58,8 @@ final class FuturesQuoteHealth
                 $have < count($ids) => 'partial',
                 default => 'ok',
             };
-            $sessions[] = ['session' => $key, 'open' => $open, 'status' => $status, 'age' => $age, 'have' => $have, 'expected' => count($ids)];
+            $sessions[] = ['session' => $key, 'open' => $open, 'status' => $status, 'age' => $age, 'have' => $have,
+                'expected' => count($ids), 'served_by' => $servedBy, 'backup' => $backup->count(), 'backup_no_oi' => $noOi];
         }
 
         $err = Cache::get(InstrumentQuotePoll::LAST_ERROR);
@@ -80,10 +87,10 @@ final class FuturesQuoteHealth
             if ($front === null || isset($watch[$front->id])) {
                 continue;
             }
-            $token = DB::table('provider_instrument_map')->where('instrument_id', $front->id)->where('provider', 'smartapi')
-                ->where('is_active', true)->exists();
+            $token = DB::table('provider_instrument_map')->where('instrument_id', $front->id)
+                ->whereIn('provider', InstrumentQuotePoll::SOURCES)->where('is_active', true)->exists();
             $out[] = ['contract' => $front->canonical_key, 'expiry' => substr((string) $front->expiry_date, 0, 10),
-                'why' => $token ? 'not declared for quotes' : 'no SmartAPI token mapped'];
+                'why' => $token ? 'not declared for quotes' : 'no broker token mapped (SmartAPI, Kotak or Fyers)'];
         }
 
         return $out;

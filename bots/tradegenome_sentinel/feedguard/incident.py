@@ -53,6 +53,11 @@ GUIDES: dict[str, tuple[str, list[str]]] = {
                       "\"Tokens max limit exceeded\" = more than 50 contracts in one SmartAPI request (fixed 27 Nov by "
                       "batching): if it is back, tell Claude.",
                       "A login / session error: the Feed page (link below) and php artisan feed:ensure on the T40."]),
+    "quotes_backup": ("SmartAPI refused or left out some futures quotes; the poll took them from the next source "
+                      "(Kotak: every field; Fyers: price, bid/ask and volume only).",
+                      ["Nothing to do while it holds: no minute is lost.",
+                       "\"without open interest\" = Kotak could not carry it either; that minute's OI is gone.",
+                       "If it lasts all day: the Feed page (link below) shows SmartAPI's status; tell Claude."]),
     "front_missing": ("A product's front-month futures contract is not being collected (no broker token, often because "
                       "the broker reused an expired contract's token).",
                       ["The guard runs the contract registration (market:seed-futures-identity) every 30 min until it is "

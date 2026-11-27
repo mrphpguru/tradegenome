@@ -13,6 +13,9 @@ Status — no second set of rules here) and `schedule:release-stale-locks`:
   QUOTES   per-expiry futures quotes (OI, depth, circuit; NOT backfillable) not stored for > 3 min, or a batch short of
            contracts, while the session is open → one incident; the guard runs `futures:poll-quotes` itself every 5 min
            and shows the broker's last refusal (owner 27 Nov 2026: four days were lost silently, 24–27 Nov).
+  BACKUP   quotes stored, but some contracts carried by a backup source (SmartAPI refused or left them out: Kotak has
+           every field, Fyers price only — that minute's OI is lost) → one incident naming who carried what and the
+           primary's refusal; FIXED when SmartAPI carries every contract again (owner 27 Nov 2026: fallback for quotes).
   FRONT    a product's front-month contract not collected (no token: the broker reused an expired one's) → one incident;
            the guard runs `market:seed-futures-identity --no-policies` every 30 min until it is collected.
 """
@@ -182,6 +185,7 @@ class PagesWatch:
         q = h.get("futures_quotes") or {}
         if q.get("ok", True):
             self._quotes(q.get("rows") or [], q.get("last_error"), now)
+            self._backup(q.get("rows") or [], q.get("last_error"), now)
             self._front(q.get("missing") or [], now)
         failed = {sec: v.get("error") for sec, v in h.items() if isinstance(v, dict) and not v.get("ok", True)}
         for sec, err in failed.items():
@@ -307,6 +311,35 @@ class PagesWatch:
                 self.board.dismiss(key, now, "the session is over — no quotes expected")
             else:
                 self.board.get(key).act(now, "✔ quotes arriving again, every contract in the batch")
+                self.board.fix(key, now)
+
+    def _backup(self, rows: list[dict], last_error: dict | None, now: datetime) -> None:
+        """Quotes kept flowing on a backup source: say so, with what each source carried and what is missing."""
+        on = {r["session"]: r for r in rows if r.get("open") and r.get("status") == "ok" and (r.get("backup") or 0) > 0}
+        for sess, r in on.items():
+            key = f"quotes-backup:{sess}"
+            label = SESSION_LABEL.get(sess, sess.upper())
+            served = ", ".join(f"{p} {n}" for p, n in (r.get("served_by") or {}).items())
+            detail = f"{r.get('backup')} of {r.get('expected')} contracts from a backup source · newest minute: {served}"
+            if r.get("backup_no_oi"):
+                detail += f" · {r['backup_no_oi']} without open interest (Fyers carries price only)"
+            if last_error:
+                detail += f" · SmartAPI said: {str(last_error.get('error'))[:140]}"
+            inc = self.board.get(key)
+            if inc is None:
+                inc = Incident(key, f"Futures quotes on backup — {label}", detail, now, cause="quotes_backup",
+                               kind="quotes", link=self.link("admin/market-data/feed"))
+                inc.act(now, "the quote poll switched by itself; no minute lost")
+                self.board.start(inc, now)
+            else:
+                inc.detail = detail
+                self.board.show(inc, now)
+        for key in [k for k in self.board.open if k.startswith("quotes-backup:") and k[14:] not in on]:
+            row = next((r for r in rows if r["session"] == key[14:]), None)
+            if row is not None and not row.get("open"):
+                self.board.dismiss(key, now, "the session is over")
+            else:
+                self.board.get(key).act(now, "✔ SmartAPI carries every contract again")
                 self.board.fix(key, now)
 
     def _front(self, missing: list[dict], now: datetime) -> None:

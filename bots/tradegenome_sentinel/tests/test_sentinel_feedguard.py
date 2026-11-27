@@ -628,3 +628,24 @@ def test_futures_quotes_at_the_session_close_are_not_a_fault():
     w.tick(t0 + timedelta(minutes=2))
     assert io.messages[1].startswith("⚪") and "the session is over" in io.messages[1] and "FIXED" not in io.messages[1]
 
+
+
+def test_futures_quotes_on_a_backup_source_are_reported_and_fixed_when_smartapi_is_back():
+    """27 Nov 2026 (owner): if SmartAPI fails the quote poll uses the backup; the guard says who carried what."""
+    row = {"session": "nse", "open": True, "status": "ok", "age": 0, "have": 15, "expected": 15,
+           "served_by": {"fyers": 3, "kotak": 12}, "backup": 15, "backup_no_oi": 3}
+    health = {"candles": {"ok": True, "rows": []}, "scheduler": {"ok": True, "rows": []}, "feeds": {"ok": True, "rows": []},
+              "futures_quotes": {"ok": True, "rows": [row], "missing": [],
+                                 "last_error": {"at": "2026-11-27T05:00:00Z", "error": "HTTP 403"}}}
+    w, io, ran = _quotes_guard(health, {})
+    t0 = datetime(2026, 11, 27, 5, 1, tzinfo=UTC)
+    w.tick(t0)
+    text = io.messages[1]
+    assert text.startswith("🔴 Futures quotes on backup — NSE / BSE")
+    assert "15 of 15 contracts from a backup source · newest minute: fyers 3, kotak 12" in text
+    assert "3 without open interest" in text and "SmartAPI said: HTTP 403" in text and "no minute lost" in text
+    assert ran == []   # quotes are flowing: no poll forced
+    row.update(served_by={"smartapi": 15}, backup=0, backup_no_oi=0)
+    health["futures_quotes"]["last_error"] = None
+    w.tick(t0 + timedelta(minutes=2))
+    assert "FIXED" in io.messages[1] and "SmartAPI carries every contract again" in io.messages[1] and io.posts == 1

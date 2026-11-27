@@ -3,7 +3,12 @@
 namespace App\Domain\MarketData\Acquisition\Services;
 
 use App\Domain\MarketData\ControlCenter\ActiveCollectionCatalog;
+use App\Domain\MarketData\DTOs\MarketQuote;
 use App\Domain\MarketData\Identity\Models\Instrument;
+use App\Domain\MarketData\Provider\Limits\ProviderLimitRegistry;
+use App\Domain\MarketData\Provider\Limits\ProviderUsage;
+use App\Domain\MarketData\Providers\FyersQuoteProvider;
+use App\Domain\MarketData\Providers\KotakQuoteProvider;
 use App\Domain\MarketData\Providers\SmartApiQuoteProvider;
 use App\Domain\MarketData\Support\BookLevels;
 use Carbon\CarbonImmutable;
@@ -30,16 +35,37 @@ use Illuminate\Support\Facades\Log;
  * contracts, and that comparison is only sound if the contracts were observed together; stamping
  * per-row arrival times would make a batch look staggered and leave the comparison unprovable.
  * This mirrors the reasoning already used by OptionChainCaptureService for its cycle minute.
+ *
+ * FALLBACK (owner 27 Nov 2026: "if SmartAPI is failing, fallback must be Fyers"): every contract the policy's provider
+ * did not return this minute (refused request or a missing leg) is asked of the next source in
+ * marketdata.futures_acquisition.quote_fallback — Kotak (every field; OI, depth and circuit checked identical to
+ * SmartAPI on 27 Nov), then Fyers (price, bid/ask, volume; no OI). Each source writes its own rows (provider column)
+ * and its own Observation at the same cycle minute; a fallback never spends the last 20 % of its request budget.
  */
 final class InstrumentQuotePoll
 {
     public const LAST_ERROR = 'futures-quotes:last-error';
 
+    /** The last minute a fallback source carried contracts: {at, served: {provider: n}, unserved}. Read by the health. */
+    public const LAST_FALLBACK = 'futures-quotes:last-fallback';
+
+    /** The sources this poll can ask for futures quotes. */
+    public const SOURCES = ['smartapi', 'kotak', 'fyers'];
+
+    private readonly ProviderUsage $usage;
+
     public function __construct(
         private readonly SmartApiQuoteProvider $quotes,
         /** Authorization comes from the same catalog every other lane asks. */
         private readonly ActiveCollectionCatalog $collection,
-    ) {}
+        private readonly KotakQuoteProvider $kotak,
+        private readonly FyersQuoteProvider $fyers,
+        private readonly ProviderLimitRegistry $limits,
+        ?ProviderUsage $usage = null,
+    ) {
+        // the container passes null for an optional argument (23 Nov lesson), so the counter is made here
+        $this->usage = $usage ?? new ProviderUsage;
+    }
 
     /**
      * @return array{instruments: int, quotes: int, skipped: int, failed: int, observations: int}
@@ -59,22 +85,17 @@ final class InstrumentQuotePoll
 
         $result['instruments'] = count($targets);
 
+        $served = [];
         foreach ($this->groupBySegment(array_values($targets)) as $provider => $segments) {
             try {
-                $result['quotes'] += $this->pollSegments($provider, $segments, $cycleAt, $dryRun, $result);
+                $served += $this->pollSegments($provider, $segments, $cycleAt, $dryRun, $result,
+                    fn (array $exchangeTokens) => $this->fetch($provider, $exchangeTokens));
             } catch (\Throwable $e) {
-                $result['failed']++;
-                // The Feed Guard shows the last refusal with its incident (FuturesQuoteHealth): a refusal that repeats
-                // every minute for days must not be silent again (24–27 Nov 2026).
-                Cache::put(self::LAST_ERROR, ['at' => $cycleAt->toIso8601ZuluString(), 'provider' => $provider,
-                    'error' => mb_substr($e->getMessage(), 0, 300)], 86400);
-                Log::warning('Quote poll failed', [
-                    'provider' => $provider,
-                    'segments' => array_keys($segments),
-                    'error' => $e->getMessage(),
-                ]);
+                $this->failed($provider, array_keys($segments), $e, $cycleAt, $result);
             }
         }
+
+        $this->fallback(array_diff_key($targets, $served), $cycleAt, $dryRun, $result);
 
         return $result;
     }
@@ -108,9 +129,117 @@ final class InstrumentQuotePoll
     }
 
     /**
-     * @param  array<string, array<string, array{instrument_id: int, token: string}>>  $segments
+     * Contracts still without a row this minute → the fallback sources, in order, each asked only for what is left.
+     *
+     * @param  array<int, array{instrument_id: int, provider: string, segment: string, token: string}>  $missing
      */
-    private function pollSegments(string $provider, array $segments, CarbonImmutable $cycleAt, bool $dryRun, array &$result): int
+    private function fallback(array $missing, CarbonImmutable $cycleAt, bool $dryRun, array &$result): void
+    {
+        if ($missing === []) {
+            return;
+        }
+        $tried = array_unique(array_column($missing, 'provider'));
+        $servedBy = [];
+        foreach ((array) config('marketdata.futures_acquisition.quote_fallback', []) as $provider) {
+            if ($missing === [] || in_array($provider, $tried, true)) {
+                continue;
+            }
+            if (($why = $this->usage->overBudget($provider, $this->limits->for($provider))) !== null) {
+                Log::info('Quote fallback skipped', ['provider' => $provider, 'why' => $why]);
+
+                continue;
+            }
+            $segments = [];
+            $maps = DB::table('provider_instrument_map')->whereIn('instrument_id', array_keys($missing))
+                ->where('provider', $provider)->where('is_active', true)->get();
+            foreach ($maps as $m) {
+                // Fyers answers by symbol (EXCHANGE:SYMBOL), the others by token
+                $key = $provider === 'fyers' ? (string) $m->provider_symbol : (string) $m->provider_token;
+                if ($key !== '') {
+                    $segments[(string) $m->provider_segment][] = ['instrument_id' => (int) $m->instrument_id, 'token' => $key];
+                }
+            }
+            if ($segments === []) {
+                continue;
+            }
+            try {
+                $got = $this->pollSegments($provider, $segments, $cycleAt, $dryRun, $result,
+                    fn (array $exchangeTokens) => $this->fetch($provider, $exchangeTokens));
+            } catch (\Throwable $e) {
+                $this->failed($provider, array_keys($segments), $e, $cycleAt, $result, fallback: true);
+
+                continue;
+            }
+            if ($got !== []) {
+                $servedBy[$provider] = count($got);
+            }
+            $missing = array_diff_key($missing, $got);
+        }
+
+        if ($servedBy !== [] && ! $dryRun) {
+            Cache::put(self::LAST_FALLBACK, ['at' => $cycleAt->toIso8601ZuluString(), 'served' => $servedBy,
+                'unserved' => count($missing)], 86400);
+        }
+    }
+
+    /**
+     * One source's quotes, keyed "segment|token" (Fyers: "segment|symbol").
+     *
+     * @param  array<string, list<string>>  $exchangeTokens
+     * @return array<string, MarketQuote>
+     */
+    private function fetch(string $provider, array $exchangeTokens): array
+    {
+        return match ($provider) {
+            'smartapi' => $this->quotes->quotesForTokens($exchangeTokens),
+            'kotak' => $this->kotak->quotesForTokens($exchangeTokens),
+            'fyers' => $this->fyersBySegment($exchangeTokens),
+            default => throw new \RuntimeException("no futures-quote source for provider {$provider}"),
+        };
+    }
+
+    /**
+     * @param  array<string, list<string>>  $segmentSymbols
+     * @return array<string, MarketQuote>
+     */
+    private function fyersBySegment(array $segmentSymbols): array
+    {
+        $bySymbol = $this->fyers->quotesForSymbols(array_merge(...array_values($segmentSymbols)));
+        $out = [];
+        foreach ($segmentSymbols as $segment => $symbols) {
+            foreach ($symbols as $symbol) {
+                if (isset($bySymbol[$symbol])) {
+                    $out[$segment.'|'.$symbol] = $bySymbol[$symbol];
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /** @param list<string> $segments */
+    private function failed(string $provider, array $segments, \Throwable $e, CarbonImmutable $cycleAt, array &$result, bool $fallback = false): void
+    {
+        $result['failed']++;
+        // The Feed Guard shows the last refusal with its incident (FuturesQuoteHealth): a refusal that repeats every
+        // minute for days must not be silent again (24–27 Nov 2026). The primary's refusal is the one kept.
+        if (! $fallback) {
+            Cache::put(self::LAST_ERROR, ['at' => $cycleAt->toIso8601ZuluString(), 'provider' => $provider,
+                'error' => mb_substr($e->getMessage(), 0, 300)], 86400);
+        }
+        Log::warning($fallback ? 'Quote fallback failed' : 'Quote poll failed', [
+            'provider' => $provider, 'segments' => $segments, 'error' => $e->getMessage(),
+        ]);
+    }
+
+    /**
+     * Writes one source's batch; returns the instrument ids it wrote (dry run: the ones it got).
+     *
+     * @param  array<string, list<array{instrument_id: int, token: string}>>  $segments
+     * @param  callable(array<string, list<string>>): array<string, MarketQuote>  $fetch
+     * @return array<int, true>
+     */
+    private function pollSegments(string $provider, array $segments, CarbonImmutable $cycleAt, bool $dryRun, array &$result, callable $fetch): array
     {
         $exchangeTokens = [];
         foreach ($segments as $segment => $rows) {
@@ -118,11 +247,21 @@ final class InstrumentQuotePoll
         }
 
         $expected = array_sum(array_map('count', $segments));
-        $quotes = $this->quotes->quotesForTokens($exchangeTokens);
+        $quotes = $fetch($exchangeTokens);
         $observed = count($quotes);
 
         if ($dryRun) {
-            return $observed;
+            $result['quotes'] += $observed;
+            $got = [];
+            foreach ($segments as $segment => $targets) {
+                foreach ($targets as $target) {
+                    if (isset($quotes[$segment.'|'.$target['token']])) {
+                        $got[$target['instrument_id']] = true;
+                    }
+                }
+            }
+
+            return $got;
         }
 
         $observationId = DB::table('observations')->insertGetId([
@@ -144,7 +283,9 @@ final class InstrumentQuotePoll
         ]);
         $result['observations']++;
 
+        $lots = $provider === 'kotak' ? $this->lotSizes($segments) : [];
         $rows = [];
+        $written = [];
         foreach ($segments as $segment => $targets) {
             foreach ($targets as $target) {
                 $quote = $quotes[$segment.'|'.$target['token']] ?? null;
@@ -157,15 +298,21 @@ final class InstrumentQuotePoll
                 // of a JSON blob across 34k rows. These four columns are that same observation in
                 // a form a query can reach.
                 $book = BookLevels::topOfBook($quote->depth);
+                $volume = $quote->volume;
+                // Kotak sends MCX volume in units; the stored series (SmartAPI) is in lots. Checked on all 15 MCX
+                // contracts 27 Nov 2026: Kotak volume = SmartAPI volume × lot size, exactly. NSE is in units on both.
+                if (str_starts_with(strtolower($segment), 'mcx') && ($lots[$target['instrument_id']] ?? 1) > 1) {
+                    $volume = intdiv((int) $volume, $lots[$target['instrument_id']]);
+                }
 
                 $rows[] = [
                     'instrument_id' => $target['instrument_id'],
                     'ts_utc' => $cycleAt->format('Y-m-d H:i:s'),
                     'provider' => $provider,
                     'ltp' => $this->positive($quote->ltp),
-                    'bid' => $book['bid'], 'ask' => $book['ask'],
+                    'bid' => $book['bid'] ?? $quote->bid, 'ask' => $book['ask'] ?? $quote->ask,
                     'bid_qty' => $book['bid_qty'], 'ask_qty' => $book['ask_qty'],
-                    'volume' => $quote->volume > 0 ? (int) $quote->volume : null,
+                    'volume' => $volume > 0 ? (int) $volume : null,
                     // The point of this stream.
                     'open_interest' => $quote->oi > 0 ? (int) $quote->oi : null,
                     'lower_circuit' => $quote->lowerCircuit,
@@ -174,6 +321,7 @@ final class InstrumentQuotePoll
                     'observation_id' => $observationId,
                     'created_at' => now(), 'updated_at' => now(),
                 ];
+                $written[$target['instrument_id']] = true;
             }
         }
 
@@ -185,8 +333,20 @@ final class InstrumentQuotePoll
                     'lower_circuit', 'upper_circuit', 'depth', 'observation_id', 'updated_at']
             );
         }
+        $result['quotes'] += count($rows);
 
-        return count($rows);
+        return $written;
+    }
+
+    /**
+     * @param  array<string, list<array{instrument_id: int, token: string}>>  $segments
+     * @return array<int, int> instrument id => lot size
+     */
+    private function lotSizes(array $segments): array
+    {
+        $ids = array_merge(...array_map(fn ($rows) => array_column($rows, 'instrument_id'), array_values($segments)));
+
+        return DB::table('instruments')->whereIn('id', $ids)->pluck('lot_size', 'id')->map(fn ($v) => max(1, (int) $v))->all();
     }
 
     /**
@@ -270,14 +430,18 @@ final class InstrumentQuotePoll
             ->where('instrument_id', $instrumentId)->where('capability', $capability)->exists();
     }
 
-    /** @param list<string> $precedence */
+    /**
+     * The first source that holds an active mapping: the policy's precedence, then the fallback order — a contract
+     * with no SmartAPI token is still collected from Kotak or Fyers rather than skipped. Fyers answers by symbol.
+     *
+     * @param  list<string>  $precedence
+     */
     private function mapping(int $instrumentId, array $precedence): ?object
     {
-        foreach ($precedence as $provider) {
-            // Only SmartAPI serves quotes through this path today; Kotak's cash/futures quote fields
-            // are unverified and Fyers is not wired for quotes. A mapping for another provider
-            // exists but is not yet actionable.
-            if ($provider !== 'smartapi') {
+        $order = array_values(array_unique(array_merge($precedence,
+            (array) config('marketdata.futures_acquisition.quote_fallback', []))));
+        foreach ($order as $provider) {
+            if (! in_array($provider, self::SOURCES, true)) {
                 continue;
             }
 
@@ -286,6 +450,10 @@ final class InstrumentQuotePoll
                 ->where('is_active', true)->first();
 
             if ($mapping !== null) {
+                if ($provider === 'fyers') {
+                    $mapping->provider_token = (string) $mapping->provider_symbol;
+                }
+
                 return $mapping;
             }
         }

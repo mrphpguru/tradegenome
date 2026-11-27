@@ -113,6 +113,10 @@ return [
         // 23 Nov). The bar sync waits out those seconds before each request, so the two never burst together and bars
         // stop being refused (and falling back to Fyers). 0 = never wait (tests).
         'yield_to_capture_seconds' => (int) env('MARKETDATA_BARS_YIELD_SECONDS', 20),
+        // Futures quotes (OI, depth, circuit; NOT backfillable): contracts the policy's provider did not return this
+        // minute are asked of these, in order (owner 27 Nov 2026). Kotak returns every field (checked 27 Nov: OI,
+        // depth, circuit identical to SmartAPI); Fyers' quote carries price, bid/ask and volume only (no OI).
+        'quote_fallback' => array_values(array_filter(explode(',', (string) env('MARKETDATA_QUOTE_FALLBACK', 'kotak,fyers')))),
     ],
 
     /*

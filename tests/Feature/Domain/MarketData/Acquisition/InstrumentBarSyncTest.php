@@ -264,6 +264,23 @@ class InstrumentBarSyncTest extends TestCase
         $this->assertSame(0, DB::table('instrument_bars')->count());
     }
 
+    public function test_a_continuous_series_in_the_product_is_never_asked_of_a_broker(): void
+    {
+        // 27 Nov 2026: MCX:CRUDEOIL:CONT / NATURALGAS:CONT were asked for every 2 minutes ("No provider could serve")
+        $cont = DB::table('instruments')->insertGetId([
+            'underlying_id' => 1, 'product_id' => $this->productId, 'exchange_segment_id' => 1,
+            'kind' => 'continuous_future', 'symbol' => 'NIFTY-CONT', 'canonical_key' => 'NSE:NIFTY:CONT',
+            'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('instrument_capabilities')->insert(['instrument_id' => $cont, 'capability' => 'bars']);
+        $this->fakeCandles([['2026-07-27T09:15:00+05:30', 1, 1, 1, 1, 1]]);
+
+        $result = app(InstrumentBarSync::class)->sync(CarbonImmutable::parse('2026-07-27 10:00', 'UTC'));
+
+        $this->assertSame(1, $result['instruments']);
+        $this->assertSame(0, DB::table('instrument_bars')->where('instrument_id', $cont)->count());
+    }
+
     public function test_the_live_sync_skips_contracts_that_expired_before_yesterday(): void
     {
         // 24 Nov 2026: expired Aug/Sep/Oct MCX contracts were asked for every 2 minutes

@@ -16,6 +16,7 @@ use App\Domain\MarketData\Provider\Limits\ProviderLimitRegistry;
 use App\Domain\MarketData\Provider\Routing\ProviderRouter;
 use App\Domain\MarketData\Services\MarketSession;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -380,10 +381,10 @@ final class InstrumentBarSync
         );
 
         if ($result->hasConflicts()) {
-            Log::warning("Canonical bar conflict refused during live sync", [
-                "instrument_id" => $instrument->id,
-                "canonical_key" => $instrument->canonical_key,
-                "provider" => $routed->usedProvider,
+            Log::warning('Canonical bar conflict refused during live sync', [
+                'instrument_id' => $instrument->id,
+                'canonical_key' => $instrument->canonical_key,
+                'provider' => $routed->usedProvider,
                 'conflicts' => count($result->conflicts),
                 'first' => $result->conflicts[0]->describe(),
             ]);
@@ -451,7 +452,7 @@ final class InstrumentBarSync
         return (int) $value;
     }
 
-    /** @return \Illuminate\Support\Collection<int, object> */
+    /** @return Collection<int, object> */
     /**
      * Attach open interest to each bar from the quote observed in that same minute.
      *
@@ -507,25 +508,30 @@ final class InstrumentBarSync
         }, $bars);
     }
 
-    private function policies(): \Illuminate\Support\Collection
+    private function policies(): Collection
     {
         return $this->collection->activePolicies(ActiveCollectionCatalog::FACT_BARS);
     }
 
-    /** @return \Illuminate\Support\Collection<int, Instrument> */
+    /** @return Collection<int, Instrument> */
     /**
      * The instruments a policy collects. The LIVE sync skips contracts that expired before yesterday (IST): nothing new
      * can arrive for them, yet a product scope kept asking for every contract ever onboarded — 24 Nov 2026: expired
      * Aug/Sep/Oct gold, silver and natural gas were requested every 2 minutes beside SmartAPI's refusals. Yesterday's
      * expiry stays one more day so its last bars still land. The history backfill keeps every contract.
+     *
+     * A continuous series is never fetched (kind continuous_future: derived from the dated contracts, no broker token by
+     * design, migration 2026_07_29_110000; market:verify-canonical requires 0 bars on it). A product scope picked up the
+     * crude and natural gas ones every 2 minutes ("No provider could serve", ~540 lines a day until 27 Nov 2026).
      */
-    private function instrumentsFor(object $policy, ?CarbonImmutable $liveAt = null): \Illuminate\Support\Collection
+    private function instrumentsFor(object $policy, ?CarbonImmutable $liveAt = null): Collection
     {
         $live = $liveAt !== null;
         $since = $live ? $liveAt->setTimezone('Asia/Kolkata')->subDay()->toDateString() : null;
 
         return Instrument::query()
             ->where('is_active', true)
+            ->where('kind', '!=', Instrument::KIND_CONTINUOUS_FUTURE)
             ->when(
                 $policy->scope_type === 'product',
                 fn ($q) => $q->where('product_id', $policy->scope_id),

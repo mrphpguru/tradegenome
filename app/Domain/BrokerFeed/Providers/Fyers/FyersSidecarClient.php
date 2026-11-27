@@ -67,6 +67,23 @@ final class FyersSidecarClient
         return $this->unwrap($response, 'history');
     }
 
+    /**
+     * Quotes for up to 50 Fyers symbols in ONE request (EXCHANGE:SYMBOL). Price, bid/ask and volume only: Fyers' quote
+     * carries no open interest, depth or circuit (its depth call has them, but one symbol per request — checked 27 Nov).
+     *
+     * @param  list<string>  $symbols
+     * @return list<array<string, mixed>> rows of {n: symbol, s, v: {lp, bid, ask, volume, ...}}
+     */
+    public function quotes(array $symbols): array
+    {
+        $data = $this->unwrap($this->http()->get('/quotes', ['symbols' => implode(',', $symbols)]), 'quotes');
+        if (($data['s'] ?? 'ok') !== 'ok') {
+            throw new BrokerFeedException('Fyers quotes refused: '.($data['message'] ?? json_encode($data)));
+        }
+
+        return array_values((array) ($data['d'] ?? []));
+    }
+
     /** Fyers' own open / closed per exchange segment now (the gateway's /market-status). */
     public function marketStatus(): array
     {
