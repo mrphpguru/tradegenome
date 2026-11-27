@@ -16,6 +16,10 @@ Status — no second set of rules here) and `schedule:release-stale-locks`:
   BACKUP   quotes stored, but some contracts carried by a backup source (SmartAPI refused or left them out: Kotak has
            every field, Fyers price only — that minute's OI is lost) → one incident naming who carried what and the
            primary's refusal; FIXED when SmartAPI carries every contract again (owner 27 Nov 2026: fallback for quotes).
+  ROLL     the contract roll, as the control panel defines it (owner 27 Nov 2026): the daily contract job did not run
+           by 09:10 IST, or a panel futures market lacks one of its nearest contracts → one incident, the guard runs
+           `market:seed-futures-identity --no-policies` itself (every 30 min until fixed); an option chain collecting
+           fewer expiries than the panel says → one incident naming it (FIXED when back, dismissed at the close).
   FRONT    a product's front-month contract not collected (no token: the broker reused an expired one's) → one incident;
            the guard runs `market:seed-futures-identity --no-policies` every 30 min until it is collected.
 """
@@ -187,6 +191,9 @@ class PagesWatch:
             self._quotes(q.get("rows") or [], q.get("last_error"), now)
             self._backup(q.get("rows") or [], q.get("last_error"), now)
             self._front(q.get("missing") or [], now)
+        c = h.get("contracts") or {}
+        if c.get("ok"):
+            self._roll(c, now)
         failed = {sec: v.get("error") for sec, v in h.items() if isinstance(v, dict) and not v.get("ok", True)}
         for sec, err in failed.items():
             key = f"page:{sec}"
@@ -341,6 +348,49 @@ class PagesWatch:
             else:
                 self.board.get(key).act(now, "✔ SmartAPI carries every contract again")
                 self.board.fix(key, now)
+
+    def _roll(self, c: dict, now: datetime) -> None:
+        """Contracts roll by themselves from the control panel; when they don't, the guard runs the job and says so."""
+        reg = c.get("registrar") or {}
+        fut = c.get("futures") or []
+        problems = {}
+        if reg.get("missed"):
+            problems["roll:job"] = ("Contract job did not run today",
+                                    f"market:seed-futures-identity last ran {reg.get('last_run') or 'never'}")
+        if fut:
+            names = "; ".join(f"{f['market']} {f['expiry']} ({f['why']})" for f in fut[:6]) + (f" +{len(fut) - 6} more" if len(fut) > 6 else "")
+            problems["roll:futures"] = ("Futures contracts not ready for collection", names)
+        for key, (title, detail) in problems.items():
+            inc = self.board.get(key)
+            new = inc is None
+            if new:
+                inc = Incident(key, title, detail, now, cause="roll", kind="roll", link=self.link("admin/market-data/feed"))
+            else:
+                inc.detail = detail
+            if now - self.caught_up.get("roll:seed", now - REGISTER_EVERY) >= REGISTER_EVERY:
+                self.caught_up["roll:seed"] = now
+                ok, out = self.run_text(["market:seed-futures-identity", "--no-policies"])
+                inc.act(now, f"ran the contract job → {'✔' if ok else 'FAILED'} {out[-140:]}")
+            self.board.start(inc, now) if new else self.board.show(inc, now)
+        for key in [k for k in self.board.open if k in ("roll:job", "roll:futures") and k not in problems]:
+            self.board.get(key).act(now, "✔ every panel contract registered and collectable")
+            self.board.fix(key, now)
+        short = {o["underlying"]: o for o in (c.get("options") or [])}
+        for name, o in short.items():
+            key = f"roll:options:{name}"
+            detail = f"{o['have']} of {o['expected']} expiries collected in the last 10 min (control panel: {o['expected']})"
+            inc = self.board.get(key)
+            if inc is None:
+                inc = Incident(key, f"Option expiries short — {name}", detail, now, cause="roll_options", kind="roll",
+                               link=self.link("admin/market-data/feed"))
+                inc.act(now, "watching every 2 min; the capture asks the broker for the next expiries each minute")
+                self.board.start(inc, now)
+            else:
+                inc.detail = detail
+                self.board.show(inc, now)
+        for key in [k for k in self.board.open if k.startswith("roll:options:") and k[13:] not in short]:
+            self.board.get(key).act(now, "✔ every expiry the panel asks for is collected")
+            self.board.fix(key, now)
 
     def _front(self, missing: list[dict], now: datetime) -> None:
         """A front-month contract not collected: the guard runs the contract registration until it is."""

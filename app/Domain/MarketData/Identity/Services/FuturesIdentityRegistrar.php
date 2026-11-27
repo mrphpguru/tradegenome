@@ -269,7 +269,7 @@ final class FuturesIdentityRegistrar
      *
      * @return list<array<string, mixed>>
      */
-    private function specs(): array
+    public function specs(): array
     {
         $specs = [];
         foreach ((array) config('marketdata.futures.assets', []) as $spec) {
@@ -298,7 +298,7 @@ final class FuturesIdentityRegistrar
         return array_values($specs);
     }
 
-    private function contractsFor(array $spec, CarbonImmutable $asOf, int $limit): Collection
+    public function contractsFor(array $spec, CarbonImmutable $asOf, int $limit): Collection
     {
         return InstrumentMaster::query()
             ->where('source', 'smartapi')

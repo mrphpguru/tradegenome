@@ -293,4 +293,28 @@ class FuturesIdentityRegistrarTest extends TestCase
         $this->assertSame(['2026-08-27', '2026-09-24'], Instrument::query()->where('product_id', $product)
             ->orderBy('expiry_date')->pluck('expiry_date')->map(fn ($d) => substr((string) $d, 0, 10))->all());
     }
+
+    /** The Feed Guard's view of the roll: the job ran today, and every collected market has its nearest contracts. */
+    public function test_roll_health_names_a_missed_run_and_a_contract_not_registered(): void
+    {
+        $this->seedMaster();
+        app(FuturesIdentityRegistrar::class)->register(CarbonImmutable::parse('2026-07-20'));
+        DB::table('collection_policies')->insert(['scope_type' => 'product', 'scope_id' => Product::firstWhere('code', 'NIFTY_FUT')->id,
+            'fact_type' => 'quotes', 'cadence_seconds' => 60, 'provider_precedence' => json_encode(['smartapi']),
+            'is_prospective_only' => true, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);   // collected on the panel
+        $health = app(\App\Domain\MarketData\Services\ContractRollHealth::class);
+        $now = CarbonImmutable::parse('2026-07-21 04:00', 'UTC');   // Tuesday 09:30 IST
+
+        $h = $health->snapshot($now);
+        $this->assertTrue($h['registrar']['missed'], 'no run recorded today');
+        $this->assertSame([], $h['futures']);
+
+        \Illuminate\Support\Carbon::setTestNow($now);
+        $this->assertSame(0, \Illuminate\Support\Facades\Artisan::call('market:seed-futures-identity', ['--no-policies' => true, '--as-of' => '2026-07-21']));
+        Instrument::query()->where('canonical_key', 'NSE:NIFTY:FUT:20260929')->update(['is_active' => false]);
+        $h = $health->snapshot($now);
+        $this->assertFalse($h['registrar']['missed']);
+        $this->assertSame([['market' => 'NSE NIFTY', 'expiry' => '2026-09-29', 'why' => 'not registered']], $h['futures']);
+        \Illuminate\Support\Carbon::setTestNow();
+    }
 }

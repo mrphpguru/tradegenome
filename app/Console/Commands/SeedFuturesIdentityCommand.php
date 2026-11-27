@@ -3,8 +3,10 @@
 namespace App\Console\Commands;
 
 use App\Domain\MarketData\Identity\Services\FuturesIdentityRegistrar;
+use App\Domain\MarketData\Services\ContractRollHealth;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Slice 01, step 2 — register per-expiry futures in the identity plane
@@ -59,6 +61,11 @@ class SeedFuturesIdentityCommand extends Command
         }
 
         $dry && $this->comment('Dry run: everything above was rolled back.');
+        if (! $dry) {
+            // the Feed Guard checks this job ran each weekday (ContractRollHealth)
+            Cache::put(ContractRollHealth::LAST_RUN,
+                ['at' => now('UTC')->toIso8601ZuluString(), 'counts' => $counts], 7 * 86400);
+        }
 
         return self::SUCCESS;
     }

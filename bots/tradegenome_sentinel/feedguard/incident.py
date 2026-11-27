@@ -58,6 +58,14 @@ GUIDES: dict[str, tuple[str, list[str]]] = {
                       ["Nothing to do while it holds: no minute is lost.",
                        "\"without open interest\" = Kotak could not carry it either; that minute's OI is gone.",
                        "If it lasts all day: the Feed page (link below) shows SmartAPI's status; tell Claude."]),
+    "roll": ("A contract the control panel collects is not registered yet, or the daily contract job did not run "
+             "(new expiries list every month; quotes / OI cannot be fetched later).",
+             ["The guard runs the contract job (market:seed-futures-identity) itself every 30 min until fixed.",
+              "Still failing: the broker's instrument list was not updated today (morning sync) — tell Claude."]),
+    "roll_options": ("An option chain collects fewer expiries than the control panel asks for.",
+                     ["Often the broker lists fewer expiries than asked (e.g. near a monthly expiry) — then lower the "
+                      "count on the control panel.",
+                      "Otherwise one broker refused that expiry: Market data → Feed shows the capture errors."]),
     "front_missing": ("A product's front-month futures contract is not being collected (no broker token, often because "
                       "the broker reused an expired contract's token).",
                       ["The guard runs the contract registration (market:seed-futures-identity) every 30 min until it is "

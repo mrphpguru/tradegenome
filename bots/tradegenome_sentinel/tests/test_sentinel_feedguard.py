@@ -649,3 +649,24 @@ def test_futures_quotes_on_a_backup_source_are_reported_and_fixed_when_smartapi_
     health["futures_quotes"]["last_error"] = None
     w.tick(t0 + timedelta(minutes=2))
     assert "FIXED" in io.messages[1] and "SmartAPI carries every contract again" in io.messages[1] and io.posts == 1
+
+
+def test_the_contract_roll_is_watched_and_the_guard_runs_the_contract_job_itself():
+    """27 Nov 2026 (owner): contracts roll by themselves from the control panel; the Feed Guard watches that job."""
+    c = {"ok": True, "registrar": {"missed": True, "last_run": "2026-11-26T03:35:00Z"},
+         "futures": [{"market": "MCX GOLD", "expiry": "2027-04-05", "why": "not registered"}],
+         "options": [{"underlying": "NIFTY", "session": "nifty", "have": 2, "expected": 3}]}
+    health = {"candles": {"ok": True, "rows": []}, "scheduler": {"ok": True, "rows": []}, "feeds": {"ok": True, "rows": []},
+              "futures_quotes": {"ok": True, "rows": [], "missing": [], "last_error": None}, "contracts": c}
+    w, io, ran = _quotes_guard(health, {"market:seed-futures-identity": "instruments 1 mappings 3"})
+    t0 = datetime(2026, 11, 27, 3, 45, tzinfo=UTC)
+    w.tick(t0)
+    texts = "\n".join(io.messages.values())
+    assert "Contract job did not run today" in texts and "MCX GOLD 2027-04-05 (not registered)" in texts
+    assert "ran the contract job → ✔ instruments 1 mappings 3" in texts
+    assert "Option expiries short — NIFTY" in texts and "2 of 3 expiries" in texts
+    assert ran.count(["market:seed-futures-identity", "--no-policies"]) == 1   # one run serves both incidents
+    c.update(registrar={"missed": False}, futures=[], options=[])
+    w.tick(t0 + timedelta(minutes=2))
+    fixed = [m for m in io.messages.values() if "FIXED" in m]
+    assert len(fixed) == 3
