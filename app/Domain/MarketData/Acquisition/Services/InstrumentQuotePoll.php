@@ -95,7 +95,23 @@ final class InstrumentQuotePoll
             }
         }
 
-        $this->fallback(array_diff_key($targets, $served), $cycleAt, $dryRun, $result);
+        // Doc 18 R2: a spare copy from each parallel source, every minute, for every contract it maps (stored beside the
+        // primary, own provider). A contract the primary missed is then already covered — no fallback request for it.
+        $tried = array_unique(array_column($targets, 'provider'));
+        foreach ((array) config('marketdata.futures_acquisition.quote_parallel', []) as $provider) {
+            if (in_array($provider, $tried, true) || ($segments = $this->segmentsFor($provider, array_keys($targets))) === []) {
+                continue;
+            }
+            $tried[] = $provider;
+            try {
+                $served += $this->pollSegments($provider, $segments, $cycleAt, $dryRun, $result,
+                    fn (array $exchangeTokens) => $this->fetch($provider, $exchangeTokens));
+            } catch (\Throwable $e) {
+                $this->failed($provider, array_keys($segments), $e, $cycleAt, $result, fallback: true);
+            }
+        }
+
+        $this->fallback(array_diff_key($targets, $served), $cycleAt, $dryRun, $result, $tried);
 
         return $result;
     }
@@ -133,12 +149,12 @@ final class InstrumentQuotePoll
      *
      * @param  array<int, array{instrument_id: int, provider: string, segment: string, token: string}>  $missing
      */
-    private function fallback(array $missing, CarbonImmutable $cycleAt, bool $dryRun, array &$result): void
+    private function fallback(array $missing, CarbonImmutable $cycleAt, bool $dryRun, array &$result, array $tried = []): void
     {
         if ($missing === []) {
             return;
         }
-        $tried = array_unique(array_column($missing, 'provider'));
+        $tried = array_unique(array_merge($tried, array_column($missing, 'provider')));
         $servedBy = [];
         foreach ((array) config('marketdata.futures_acquisition.quote_fallback', []) as $provider) {
             if ($missing === [] || in_array($provider, $tried, true)) {
@@ -149,16 +165,7 @@ final class InstrumentQuotePoll
 
                 continue;
             }
-            $segments = [];
-            $maps = DB::table('provider_instrument_map')->whereIn('instrument_id', array_keys($missing))
-                ->where('provider', $provider)->where('is_active', true)->get();
-            foreach ($maps as $m) {
-                // Fyers answers by symbol (EXCHANGE:SYMBOL), the others by token
-                $key = $provider === 'fyers' ? (string) $m->provider_symbol : (string) $m->provider_token;
-                if ($key !== '') {
-                    $segments[(string) $m->provider_segment][] = ['instrument_id' => (int) $m->instrument_id, 'token' => $key];
-                }
-            }
+            $segments = $this->segmentsFor($provider, array_keys($missing));
             if ($segments === []) {
                 continue;
             }
@@ -180,6 +187,27 @@ final class InstrumentQuotePoll
             Cache::put(self::LAST_FALLBACK, ['at' => $cycleAt->toIso8601ZuluString(), 'served' => $servedBy,
                 'unserved' => count($missing)], 86400);
         }
+    }
+
+    /**
+     * A source's coordinates for these instruments, grouped by segment (Fyers answers by symbol, the others by token).
+     *
+     * @param  list<int>  $instrumentIds
+     * @return array<string, list<array{instrument_id: int, token: string}>>
+     */
+    private function segmentsFor(string $provider, array $instrumentIds): array
+    {
+        $segments = [];
+        $maps = DB::table('provider_instrument_map')->whereIn('instrument_id', $instrumentIds)
+            ->where('provider', $provider)->where('is_active', true)->get();
+        foreach ($maps as $m) {
+            $key = $provider === 'fyers' ? (string) $m->provider_symbol : (string) $m->provider_token;
+            if ($key !== '') {
+                $segments[(string) $m->provider_segment][] = ['instrument_id' => (int) $m->instrument_id, 'token' => $key];
+            }
+        }
+
+        return $segments;
     }
 
     /**

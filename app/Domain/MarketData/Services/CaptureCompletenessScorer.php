@@ -47,7 +47,7 @@ final class CaptureCompletenessScorer
     }
 
     /**
-     * @param array{name: string, opt: string, fut: array{0: string, 1: string}, session: string} $spec
+     * @param  array{name: string, opt: string, fut: array{0: string, 1: string}, session: string}  $spec
      */
     public function scoreUnderlying(array $spec, CarbonImmutable $date): CaptureCompletenessScore
     {
@@ -58,7 +58,8 @@ final class CaptureCompletenessScorer
         $endIst = $startIst->addDay();
         $tradeDate = $startIst->toDateString();
 
-        $minutes = $this->session->sessionMinutes($sessionKey) ?? 0;
+        // that day's hours, not today's: MCX closes 23:30 or 23:55 with US daylight saving (found 27 Nov 2026)
+        $minutes = $this->session->sessionMinutes($sessionKey, $startIst->setTime(12, 0)) ?? 0;
         $expected = $minutes > 0 ? intdiv($minutes, $this->cadenceMinutes) + 1 : 0;
 
         // whereBetween on instants is timezone-correct regardless of DB storage tz.

@@ -24,6 +24,8 @@ class CaptureOptionChainsCommand extends Command
         {--force : Ignore the market-hours gate}
         {--session= : Restrict to one session key (e.g. nse|mcx); default captures all}
         {--provider= : Prefer this provider (kotak|smartapi) for this run; the other stays as failover}
+        {--only : Capture with the --provider broker only, no failover (a spare copy, doc 18)}
+        {--front-only : The front expiry only (a spare copy)}
         {--delay=0 : Seconds to wait before starting (runs sharing one broker account start apart, never in the same second)}';
 
     protected $description = 'Capture full option-chain OI snapshots for the tracked underlyings (MD-2).';
@@ -45,7 +47,9 @@ class CaptureOptionChainsCommand extends Command
         }
 
         // Capture is global reference data; any connected session can read quotes.
-        if (! $sessions->isConnected(auth()->id() ?? 0) && ! $this->reconnect($sessions)) {
+        // A spare copy from another broker must not depend on the Kotak session (it is wanted most when Kotak is down).
+        $needsKotak = ! $this->option('only') || in_array($this->option('provider'), [null, '', 'kotak'], true);
+        if ($needsKotak && ! $sessions->isConnected(auth()->id() ?? 0) && ! $this->reconnect($sessions)) {
             $this->error('No live broker session and reconnect failed — skipping capture.');
 
             return self::FAILURE;
@@ -55,6 +59,8 @@ class CaptureOptionChainsCommand extends Command
             (bool) $this->option('force'),
             $this->option('session') ?: null,
             $this->option('provider') ?: null,
+            (bool) $this->option('only'),
+            (bool) $this->option('front-only'),
         );
 
         if ($results === []) {

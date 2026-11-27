@@ -25,7 +25,7 @@ class ProviderLimitModelTest extends TestCase
     /** An undeclared dimension must read UNKNOWN — never a plausible-looking default. */
     public function test_an_undeclared_dimension_is_unknown_not_a_default(): void
     {
-        $limit = $this->registry()->for('fyers')->limit(LimitDimension::RequestsPerSecond);
+        $limit = $this->registry()->for('fyers')->limit(LimitDimension::MaxConcurrentRequests);   // declared Unknown
 
         $this->assertFalse($limit->isKnown());
         $this->assertNull($limit->value);
@@ -168,9 +168,10 @@ class ProviderLimitModelTest extends TestCase
         $this->assertArrayHasKey('twelvedata', $plannable);
         $this->assertContains('credits_per_day', $plannable['twelvedata']);
 
-        // The brokers are NOT budgetable yet — no quota dimension is established for them. A router
+        // SmartAPI is NOT budgetable yet — no quota dimension is established for them. A router
         // must therefore treat them as "capacity unknown", which is the honest answer, not "free".
         $this->assertArrayNotHasKey('smartapi', $plannable);
-        $this->assertArrayNotHasKey('fyers', $plannable);
+        // Fyers since 23 Nov 2026: the owner confirmed the Standard plan (5,000 requests a day), so it is budgetable
+        $this->assertContains('requests_per_day', $plannable['fyers']);
     }
 }

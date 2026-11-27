@@ -116,7 +116,24 @@ return [
         // Futures quotes (OI, depth, circuit; NOT backfillable): contracts the policy's provider did not return this
         // minute are asked of these, in order (owner 27 Nov 2026). Kotak returns every field (checked 27 Nov: OI,
         // depth, circuit identical to SmartAPI); Fyers' quote carries price, bid/ask and volume only (no OI).
+        // Doc 18 R2: sources quoted EVERY minute beside the primary (a spare copy; Kotak = 1 request a minute).
+        'quote_parallel' => array_values(array_filter(explode(',', (string) env('MARKETDATA_QUOTE_PARALLEL', 'kotak')))),
         'quote_fallback' => array_values(array_filter(explode(',', (string) env('MARKETDATA_QUOTE_FALLBACK', 'kotak,fyers')))),
+    ],
+
+    /*
+    | Doc 18 · three sources, one truth (27 Nov 2026). Who is primary per data type (option chains: the session's
+    | capture provider, marketdata.capture.session_providers); which brokers each day is settled from; how a source is
+    | proven equivalent (identical values on every compared minute for N sessions running); how long spare copies are
+    | kept in full. The Feed Guard runs settle → reconcile → trim every night.
+    */
+    'dataset' => [
+        'rule_version' => 'ds-1',
+        'primary' => ['bars' => 'smartapi', 'quotes' => 'smartapi'],
+        'settle_providers' => ['smartapi', 'fyers'],
+        'equivalence_sessions' => (int) env('DATASET_EQUIVALENCE_SESSIONS', 5),
+        'equivalence_min_compared' => 30,
+        'spare_retention_days' => (int) env('DATASET_SPARE_RETENTION_DAYS', 30),
     ],
 
     /*
@@ -245,6 +262,17 @@ return [
             'nse_sa' => 'smartapi',
             'mcx' => 'smartapi',
         ],
+
+        // Doc 18 R2 — SPARE copies, stored beside the primary (own `source`), never instead of it: front expiry, full
+        // board, no failover. Fyers returns a whole chain in one request (NSE: ~5 a minute, inside its 50/min). Kotak takes
+        // MCX only after the NSE close, so the NSE primary chains it carries are never slowed.
+        'shadow_runs' => [
+            'nifty' => ['provider' => 'fyers'],
+            'nse' => ['provider' => 'fyers'],
+            'nse_sa' => ['provider' => 'fyers'],
+            'mcx' => ['provider' => 'kotak', 'from' => '15:35'],
+        ],
+        'shadow_enabled' => (bool) env('MARKETDATA_SHADOW_CAPTURE', true),
 
         // Intraday watchdog (capture:watchdog). Alerts when an OPEN market goes stale on live
         // capture, while the session is still open (intraday OI is non-backfillable). MCX is

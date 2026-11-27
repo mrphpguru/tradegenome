@@ -43,7 +43,7 @@ final class OptionChainCaptureService
      *
      * @return array<int, array{underlying: string, status: string, legs: int, strikes: int, source: ?string}>
      */
-    public function captureAll(bool $force = false, ?string $sessionFilter = null, ?string $providerPreference = null): array
+    public function captureAll(bool $force = false, ?string $sessionFilter = null, ?string $providerPreference = null, bool $only = false, bool $frontOnly = false): array
     {
         // One cycle = one snapshot minute. Stamped ONCE here, at cycle start, and shared by every
         // underlying in the cycle — never re-read per chain. The chains are fetched serially, so a
@@ -70,12 +70,16 @@ final class OptionChainCaptureService
             // byte-identical to the historic single-chain path; an underlying opts into more via its
             // 'expiry_count' (e.g. NIFTY/SENSEX = 4 near weeklies). Each expiry persists to its own
             // expiry_date row, so the capture_unique key keeps them distinct within the same minute.
+            if ($frontOnly) {
+                // a spare (parallel) copy takes the front expiry only, full board (doc 18 R2)
+                $spec = ['expiry_count' => 1, 'expiry_mode' => 'next', 'expiry_scopes' => []] + $spec;
+            }
             foreach ($this->expiryPlan($spec) as [$expiry, $scope]) {
                 $specForExpiry = $expiry !== null ? ['expiry' => $expiry] + $spec : $spec;
                 if ($scope !== null) {
                     $specForExpiry['strike_scope'] = $scope;
                 }
-                $results[] = $this->captureUnderlying($specForExpiry, $cycleAt, $providerPreference);
+                $results[] = $this->captureUnderlying($specForExpiry, $cycleAt, $providerPreference, $only);
             }
         }
 
@@ -146,7 +150,7 @@ final class OptionChainCaptureService
      *
      * @return array<int, ChainCaptureProvider>
      */
-    private function orderedProviders(?string $preference): array
+    private function orderedProviders(?string $preference, bool $only = false): array
     {
         $providers = $this->providers->ordered();
         if ($preference === null) {
@@ -156,20 +160,21 @@ final class OptionChainCaptureService
         $preferred = array_values(array_filter($providers, fn ($p) => $p->source() === $preference));
         $rest = array_values(array_filter($providers, fn ($p) => $p->source() !== $preference));
 
-        return [...$preferred, ...$rest];
+        // --only: a spare copy from ONE broker; no failover, or the spare would duplicate the primary's broker
+        return $only ? $preferred : [...$preferred, ...$rest];
     }
 
     /**
      * @param  array{name: string, opt: string, fut: array{0: string, 1: string}, session: string}  $spec
      * @return array{underlying: string, status: string, legs: int, strikes: int, source: ?string}
      */
-    public function captureUnderlying(array $spec, ?CarbonImmutable $cycleAt = null, ?string $providerPreference = null): array
+    public function captureUnderlying(array $spec, ?CarbonImmutable $cycleAt = null, ?string $providerPreference = null, bool $only = false): array
     {
         $name = $spec['name'];
         // Standalone callers (a one-off manual capture) get their own single-chain cycle.
         $cycleAt ??= CarbonImmutable::now()->startOfMinute();
 
-        foreach ($this->orderedProviders($providerPreference) as $provider) {
+        foreach ($this->orderedProviders($providerPreference, $only) as $provider) {
             try {
                 $chain = $provider->captureChain($spec);
             } catch (\Throwable $e) {

@@ -47,8 +47,9 @@ final class FuturesQuoteHealth
             $have = $batch->pluck('instrument_id')->unique()->count();
             // who carried the newest minute; a contract carried by a source other than its first one = on backup
             $servedBy = $batch->countBy('provider')->sortKeys()->all();
-            $backup = $batch->filter(fn ($r) => $r->provider !== ($watch[$r->instrument_id]['provider'] ?? $r->provider));
-            $noOi = $backup->whereNull('open_interest')->count();
+            // a contract WITHOUT its primary's row this minute = carried by a backup (spare copies beside it don't count)
+            $backup = $batch->groupBy('instrument_id')->filter(fn ($rows, $id) => ! $rows->contains('provider', $watch[$id]['provider'] ?? null));
+            $noOi = $backup->filter(fn ($rows) => $rows->whereNotNull('open_interest')->isEmpty())->count();
             $age = $last === null ? null : (int) floor(($now->getTimestamp() - CarbonImmutable::parse($last, 'UTC')->getTimestamp()) / 60);
             $grace = ($this->session->minutesSinceOpen($key, $now) ?? 99) < self::STALE_MIN;
             $status = match (true) {

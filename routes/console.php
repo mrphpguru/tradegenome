@@ -162,6 +162,21 @@ foreach ($captureRuns as $captureSession => $captureProvider) {
         ->when(fn () => (bool) config('marketdata.capture.enabled'));
 }
 
+// Doc 18 R2: spare chain copies from a second broker, beside the primary runs above (own command strings → own locks).
+foreach ((array) config('marketdata.capture.shadow_runs', []) as $shadowSession => $shadow) {
+    $shadowProvider = (string) ($shadow['provider'] ?? '');
+    $shadowDelay = 5 * ($captureStarts[$shadowProvider] = ($captureStarts[$shadowProvider] ?? -1) + 1);
+    Schedule::command('market:capture-chains --session='.$shadowSession.' --provider='.$shadowProvider.' --only --front-only'
+        .($shadowDelay > 0 ? ' --delay='.min(30, $shadowDelay) : ''))
+        ->weekdays()
+        ->everyMinute()
+        ->timezone('Asia/Kolkata')
+        ->between((string) ($shadow['from'] ?? '09:00'), '23:59')
+        ->withoutOverlapping(2)
+        ->runInBackground()
+        ->when(fn () => (bool) config('marketdata.capture.enabled') && (bool) config('marketdata.capture.shadow_enabled'));
+}
+
 // Slice 01 — per-expiry futures acquisition (docs/api-work/SLICE-01_PER_EXPIRY_FUTURES.md).
 // Two independent streams for the ~27 nearest-3-per-underlying futures contracts, both
 // entirely policy-driven (collection_policies -> instruments -> provider_instrument_map) —

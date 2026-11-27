@@ -33,7 +33,7 @@ return [
     | flipping any scheduled command to use it.
     */
     'chain_capture' => [
-        'strike_count' => (int) env('FYERS_CHAIN_STRIKE_COUNT', 40),
+        'strike_count' => (int) env('FYERS_CHAIN_STRIKE_COUNT', 50),
 
         // Canonical underlying name => Fyers symbol root for the /optionchain call.
         // UNVERIFIED — confirm exact suffixes live before activating.

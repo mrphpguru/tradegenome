@@ -26,11 +26,12 @@ class FyersChainCaptureProviderTest extends TestCase
         return new FyersChainCaptureProvider(new FyersSidecarClient('https://fyers-sidecar.test', 'shhh'), app(SpotReferenceResolver::class));
     }
 
-    private function fakeChain(array $rows): void
+    private function fakeChain(array $rows, ?array $expiryData = null): void
     {
+        $expiryData ??= [['date' => '25-08-2026', 'expiry' => '1787652000'], ['date' => '29-09-2026', 'expiry' => '1790676000']];
         Http::fake(['https://fyers-sidecar.test/optionchain*' => Http::response([
             'code' => 200, 's' => 'ok', 'message' => '',
-            'data' => ['callOi' => 100, 'putOi' => 100, 'optionsChain' => $rows],
+            'data' => ['callOi' => 100, 'putOi' => 100, 'optionsChain' => $rows, 'expiryData' => $expiryData],
         ], 200)]);
     }
 
@@ -75,15 +76,34 @@ class FyersChainCaptureProviderTest extends TestCase
             && ($r['symbol'] ?? null) === 'NSE:FINNIFTY-INDEX');
     }
 
-    public function test_returns_null_when_expiry_cannot_be_resolved_and_none_supplied(): void
+    /** 27 Nov 2026: Fyers lists its expiries (data.expiryData); the front one labels the chain, never a guess. */
+    public function test_the_front_expiry_comes_from_fyers_own_expiry_list(): void
     {
-        // No 'expiry' key in $spec (the default single-expiry path never injects one) and this
-        // class's expiryOf() can't derive it from the response shape it was built against — must
-        // refuse rather than fabricate a date (a wrong expiry_date would corrupt capture_unique).
         $this->fakeChain([
             ['symbol' => 'NSE:FINNIFTY-INDEX', 'option_type' => '', 'ltp' => 20500, 'strike_price' => -1],
             ['symbol' => 'NSE:FINNIFTY25AUG20500CE', 'option_type' => 'CE', 'strike_price' => 20500, 'ltp' => 120, 'oi' => 5000, 'volume' => 300],
         ]);
+
+        $chain = $this->provider()->captureChain(['name' => 'FINNIFTY', 'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse_sa']);
+
+        $this->assertSame('2026-08-25', $chain->expiry);
+    }
+
+    public function test_a_later_expiry_is_asked_by_its_timestamp_and_an_unlisted_one_refused(): void
+    {
+        $this->fakeChain([['symbol' => 'X', 'option_type' => 'CE', 'strike_price' => 20500, 'ltp' => 120, 'oi' => 5000, 'volume' => 300]]);
+        $spec = ['name' => 'FINNIFTY', 'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse_sa'];
+
+        $chain = $this->provider()->captureChain(['expiry' => '2026-09-29'] + $spec);
+        $this->assertSame('2026-09-29', $chain->expiry);
+        Http::assertSent(fn ($r) => str_contains($r->url(), '/optionchain') && ($r['timestamp'] ?? '') === '1790676000');
+
+        $this->assertNull($this->provider()->captureChain(['expiry' => '2026-10-27'] + $spec), 'never relabel another expiry');
+    }
+
+    public function test_returns_null_when_fyers_lists_no_expiry_and_none_supplied(): void
+    {
+        $this->fakeChain([['symbol' => 'X', 'option_type' => 'CE', 'strike_price' => 20500, 'ltp' => 120, 'oi' => 5000, 'volume' => 300]], []);
 
         $chain = $this->provider()->captureChain(['name' => 'FINNIFTY', 'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse_sa']);
 

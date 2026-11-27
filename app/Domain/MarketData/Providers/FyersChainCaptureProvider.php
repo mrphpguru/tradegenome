@@ -3,9 +3,9 @@
 namespace App\Domain\MarketData\Providers;
 
 use App\Domain\BrokerFeed\Providers\Fyers\FyersSidecarClient;
-use App\Domain\MarketData\Services\SpotReferenceResolver;
 use App\Domain\MarketData\Contracts\ChainCaptureProvider;
 use App\Domain\MarketData\DTOs\CapturedChain;
+use App\Domain\MarketData\Services\SpotReferenceResolver;
 
 /**
  * Fyers chain-capture provider (Phase 0 provider-load-distribution, 2026-07-27) — implements
@@ -46,8 +46,21 @@ final class FyersChainCaptureProvider implements ChainCaptureProvider
             return null;   // this provider has no symbol mapping for this underlying
         }
 
+        $strikes = (int) config('fyers.chain_capture.strike_count', 50);
         try {
-            $raw = $this->client->optionChain($symbol, (int) config('fyers.chain_capture.strike_count', 40));
+            $raw = $this->client->optionChain($symbol, $strikes);
+            // Fyers answers the FRONT expiry unless asked by its timestamp (27 Nov 2026: expiryData lists them). A
+            // later expiry is asked for by its own timestamp; one Fyers does not list is refused, never relabelled.
+            $want = $spec['expiry'] ?? null;
+            $listed = $this->expiries($raw);
+            if ($want !== null && ($listed[0]['date'] ?? null) !== $want) {
+                $ts = collect($listed)->firstWhere('date', $want)['ts'] ?? null;
+                if ($ts === null) {
+                    return null;
+                }
+                $raw = $this->client->optionChain($symbol, $strikes, (string) $ts);
+                $listed = [['date' => $want, 'ts' => $ts]];
+            }
         } catch (\Throwable $e) {
             report($e);
 
@@ -77,7 +90,7 @@ final class FyersChainCaptureProvider implements ChainCaptureProvider
         // expiryOf()) — refuse rather than fabricate a date. A wrong expiry_date would silently
         // corrupt the capture_unique identity; "don't know" must mean "don't capture", not "guess
         // today". A caller-supplied $spec['expiry'] (multi-expiry capture) is honored if present.
-        $expiry = $spec['expiry'] ?? $this->expiryOf($legs);
+        $expiry = $spec['expiry'] ?? ($listed[0]['date'] ?? null);
         if ($expiry === null) {
             return null;
         }
@@ -158,12 +171,22 @@ final class FyersChainCaptureProvider implements ChainCaptureProvider
     /**
      * @param  list<array<string, mixed>>  $legs
      */
-    private function expiryOf(array $legs): ?string
+    /**
+     * The expiries Fyers lists in the chain response (data.expiryData: date DD-MM-YYYY + expiry timestamp), front first.
+     *
+     * @param  array<string, mixed>  $raw
+     * @return list<array{date: string, ts: string}>
+     */
+    private function expiries(array $raw): array
     {
-        // Fyers option symbols encode expiry (e.g. NSE:NIFTY2572424800CE); the chain response
-        // itself doesn't carry a separate expiry_date field in the third-party-sourced shape this
-        // was built against — deferred to live verification. Null falls back to today's date,
-        // which only matters for the (currently unused) capture_unique row identity.
-        return null;
+        $out = [];
+        foreach ((array) (($raw['data'] ?? [])['expiryData'] ?? []) as $e) {
+            $d = \DateTimeImmutable::createFromFormat('!d-m-Y', (string) ($e['date'] ?? ''));
+            if ($d !== false && isset($e['expiry'])) {
+                $out[] = ['date' => $d->format('Y-m-d'), 'ts' => (string) $e['expiry']];
+            }
+        }
+
+        return $out;
     }
 }

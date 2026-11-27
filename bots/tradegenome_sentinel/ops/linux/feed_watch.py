@@ -99,6 +99,8 @@ def main() -> None:
     from bots.tradegenome_sentinel.feedguard.pages import PagesWatch
     pages = PagesWatch(alert)
     chain_guard = ChainGuard(alert, LOGS)
+    from bots.tradegenome_sentinel.feedguard.dataset import DatasetKeeper
+    dataset_keeper = DatasetKeeper(alert)
     morning = MorningChecks(alert, lambda m: log(m))
     guard_errors: dict[str, str] = {}
     tick = 0
@@ -130,6 +132,7 @@ def main() -> None:
         t = now()
         guarded("option-chain", lambda: chain_guard.tick(t), guard_errors)
         guarded("morning / nightly", lambda: morning.tick(t), guard_errors)
+        guarded("backtest dataset", lambda: dataset_keeper.tick(t), guard_errors)
         readiness_tick(t)
         guarded("stored bars", lambda: store_watch.tick(t), guard_errors)
         guarded("market-data pages", lambda: pages.tick(t), guard_errors)

@@ -32,6 +32,9 @@ class InstrumentQuotePollTest extends TestCase
             'base' => 'https://smartapi.test', 'totp_secret' => 'JBSWY3DPEHPK3PXP',
         ])]);
 
+        // the fallback tests below test the fallback path; the every-minute parallel copy has its own test
+        config(['marketdata.futures_acquisition.quote_parallel' => []]);
+
         $this->productId = DB::table('products')->insertGetId([
             'exchange_id' => 1, 'underlying_id' => 1, 'exchange_segment_id' => 1,
             'code' => 'NIFTY_FUT', 'name' => 'NIFTY Futures', 'kind' => 'future',
@@ -374,5 +377,28 @@ class InstrumentQuotePollTest extends TestCase
 
         $this->assertSame(2, DB::table('instrument_quotes')->where('provider', 'kotak')->count());
         Http::assertNotSent(fn ($r) => str_contains($r->url(), 'smartapi.test/rest/secure'));
+    }
+
+    public function test_kotak_is_quoted_every_minute_beside_smartapi_and_health_does_not_call_it_backup(): void
+    {
+        config(['marketdata.futures_acquisition.quote_parallel' => ['kotak']]);
+        $this->backupMappings();
+        $this->fakeAll(
+            Http::response(['status' => true, 'data' => ['fetched' => [
+                ['exchange' => 'NFO', 'symbolToken' => 'T1', 'ltp' => 23983.2, 'opnInterest' => 6120790],
+                ['exchange' => 'NFO', 'symbolToken' => 'T2', 'ltp' => 24120.1, 'opnInterest' => 13653445]]]], 200),
+            Http::response(['quotes' => [$this->kotakRow('K1', 23983.2, 6120790, 1000), $this->kotakRow('K2', 24120.1, 13653445, 500)]], 200),
+            Http::response(['s' => 'ok', 'd' => []], 200),
+        );
+
+        app(InstrumentQuotePoll::class)->poll(CarbonImmutable::parse('2026-07-28 05:00:00', 'UTC'));
+
+        $this->assertSame(['kotak' => 2, 'smartapi' => 2], DB::table('instrument_quotes')->get()->countBy('provider')->sortKeys()->all());
+        $this->assertSame(2, DB::table('observations')->count(), 'each source its own observation, same minute');
+        Http::assertNotSent(fn ($r) => str_contains($r->url(), 'fyers.test'));
+        DB::table('exchange_segments')->updateOrInsert(['id' => 1], ['exchange_id' => 1, 'code' => 'NSE_FO', 'name' => 'NSE F&O',
+            'kind' => 'futures', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $h = app(FuturesQuoteHealth::class)->snapshot(CarbonImmutable::parse('2026-07-28 05:01:00', 'UTC'));
+        $this->assertSame([2, 2, 0], [$h['sessions'][0]['have'], $h['sessions'][0]['expected'], $h['sessions'][0]['backup']]);
     }
 }
