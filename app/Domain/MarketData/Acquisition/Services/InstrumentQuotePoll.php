@@ -7,6 +7,7 @@ use App\Domain\MarketData\Identity\Models\Instrument;
 use App\Domain\MarketData\Providers\SmartApiQuoteProvider;
 use App\Domain\MarketData\Support\BookLevels;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -53,7 +54,7 @@ final class InstrumentQuotePoll
         // The batch boundary has to be the exchange call, because that is what is actually atomic.
         $targets = [];
         foreach ($this->policies() as $policy) {
-            foreach ($this->targets($policy, $result) as $target) {
+            foreach ($this->targets($policy, $result, $cycleAt) as $target) {
                 // An instrument can match both a product-scoped and an instrument-scoped policy;
                 // keyed by id so it is quoted once.
                 $targets[$target['instrument_id']] = $target;
@@ -166,12 +167,12 @@ final class InstrumentQuotePoll
      *
      * @return list<array{instrument_id: int, provider: string, segment: string, token: string}>
      */
-    private function targets(object $policy, array &$result): array
+    private function targets(object $policy, array &$result, CarbonImmutable $cycleAt): array
     {
         $precedence = json_decode((string) $policy->provider_precedence, true) ?: ['smartapi'];
         $targets = [];
 
-        foreach ($this->instrumentsFor($policy) as $instrument) {
+        foreach ($this->instrumentsFor($policy, $cycleAt) as $instrument) {
             if (! $this->declares($instrument->id, 'quotes')) {
                 $result['skipped']++;
 
@@ -211,17 +212,22 @@ final class InstrumentQuotePoll
         return $grouped;
     }
 
-    /** @return \Illuminate\Support\Collection<int, object> */
-    private function policies(): \Illuminate\Support\Collection
+    /** @return Collection<int, object> */
+    private function policies(): Collection
     {
         return $this->collection->activePolicies(ActiveCollectionCatalog::FACT_QUOTES);
     }
 
-    /** @return \Illuminate\Support\Collection<int, Instrument> */
-    private function instrumentsFor(object $policy): \Illuminate\Support\Collection
+    /** @return Collection<int, Instrument> */
+    private function instrumentsFor(object $policy, CarbonImmutable $cycleAt): Collection
     {
+        // A contract past its expiry has nothing to quote: SmartAPI answers it "unfetched", and 27 of them filled
+        // the request until it passed SmartAPI's 50-token limit (24 Nov 2026). Expiry day itself is still quoted.
+        $today = $cycleAt->setTimezone('Asia/Kolkata')->toDateString();
+
         return Instrument::query()
             ->where('is_active', true)
+            ->where(fn ($q) => $q->whereNull('expiry_date')->orWhere('expiry_date', '>=', $today))
             ->when(
                 $policy->scope_type === 'product',
                 fn ($q) => $q->where('product_id', $policy->scope_id),

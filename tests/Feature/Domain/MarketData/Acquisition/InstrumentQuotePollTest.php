@@ -199,4 +199,14 @@ class InstrumentQuotePollTest extends TestCase
         $this->assertSame(0, DB::table('instrument_quotes')->count());
         $this->assertSame(0, DB::table('observations')->count());
     }
+
+    public function test_a_contract_past_its_expiry_is_not_quoted_but_expiry_day_is(): void
+    {
+        $this->bothContracts();
+
+        // 26 Aug: the July contract has expired, the August one is still live (and quoted on its expiry day, 25 Aug)
+        app(InstrumentQuotePoll::class)->poll(CarbonImmutable::parse('2026-08-25 05:00:00', 'UTC'));
+        Http::assertSent(fn ($r) => str_contains($r->url(), '/market/v1/quote/') && $r['exchangeTokens']['NFO'] === ['T2']);
+        $this->assertSame([$this->instruments['NSE:NIFTY:FUT:2026-08-25']], DB::table('instrument_quotes')->pluck('instrument_id')->all());
+    }
 }
