@@ -47,12 +47,14 @@ final class FeedReconciler
         $out = [];
         $series = DB::table('instrument_bars_raw as r')->join('instruments as i', 'i.id', '=', 'r.instrument_id')
             ->whereBetween('r.ts_utc', [$from, $to])->where('r.granularity', 'm1')
+            ->whereRaw(self::traded('r', 'i'))
             ->groupBy('r.instrument_id', 'i.canonical_key', 'r.provider')
             ->selectRaw('r.instrument_id, i.canonical_key, r.provider, count(*) n')->get()->groupBy('instrument_id');
         foreach ($series as $id => $byProvider) {
             $key = (string) $byProvider->first()->canonical_key;
-            $union = DB::table('instrument_bars_raw')->where('instrument_id', $id)->where('granularity', 'm1')
-                ->whereBetween('ts_utc', [$from, $to])->distinct()->count('ts_utc');
+            $union = DB::table('instrument_bars_raw as r')->join('instruments as i', 'i.id', '=', 'r.instrument_id')
+                ->where('r.instrument_id', $id)->where('r.granularity', 'm1')->whereBetween('r.ts_utc', [$from, $to])
+                ->whereRaw(self::traded('r', 'i'))->distinct()->count('r.ts_utc');
             foreach ($byProvider as $p) {
                 $cmp = $p->provider === $primary ? null : $this->compare(
                     'instrument_bars_raw as a', 'instrument_bars_raw as b',
@@ -65,6 +67,16 @@ final class FeedReconciler
         }
 
         return $out;
+    }
+
+    /**
+     * A minute that TRADED. Fyers sends a bar for every minute, a no-trade minute as a flat bar with volume 0; SmartAPI
+     * leaves such minutes out (26 Nov 2026: 848 of 849 Fyers-only crude Feb minutes were exactly that). A no-trade minute
+     * is not data either broker is missing. Indices carry no volume, so every index minute counts.
+     */
+    public static function traded(string $bar, string $instrument): string
+    {
+        return "({$instrument}.kind = 'index' or not (coalesce({$bar}.volume, 0) = 0 and {$bar}.open = {$bar}.close and {$bar}.high = {$bar}.low and {$bar}.open = {$bar}.high))";
     }
 
     private function chains(string $date, string $from, string $to): array

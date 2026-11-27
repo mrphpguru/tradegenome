@@ -23,9 +23,11 @@ final class ResearchSeries
         $key = (string) DB::table('instruments')->where('id', $instrumentId)->value('canonical_key');
         $market = strtoupper(explode(':', $key)[0] ?? '');
         $primary = $this->primary->bars();
-        $rows = DB::table('instrument_bars_raw')->where('instrument_id', $instrumentId)->where('granularity', 'm1')
-            ->whereBetween('ts_utc', [$from->utc()->format('Y-m-d H:i:s'), $to->utc()->format('Y-m-d H:i:s')])
-            ->orderBy('ts_utc')->get()->groupBy('ts_utc');
+        // no-trade minutes (a broker's flat zero-volume placeholder) are not data and not holes: left out
+        $rows = DB::table('instrument_bars_raw as r')->join('instruments as i', 'i.id', '=', 'r.instrument_id')
+            ->where('r.instrument_id', $instrumentId)->where('r.granularity', 'm1')
+            ->whereBetween('r.ts_utc', [$from->utc()->format('Y-m-d H:i:s'), $to->utc()->format('Y-m-d H:i:s')])
+            ->whereRaw(FeedReconciler::traded('r', 'i'))->orderBy('r.ts_utc')->get(['r.*'])->groupBy('ts_utc');
         $allowed = fn (string $p) => $p === $primary || $this->equivalence->proven('bars', $market, $p);
         $bars = [];
         $holes = [];

@@ -56,6 +56,9 @@ class DatasetTest extends TestCase
         $this->bar('smartapi', "{$date} 04:01:00", 100.5);
         $this->bar('fyers', "{$date} 04:01:00", $differ ? 100.75 : 100.5);
         $this->bar('fyers', "{$date} 04:02:00", 100.5);
+        // a no-trade minute: Fyers sends a flat zero-volume bar, SmartAPI nothing — neither is missing data
+        DB::table('instrument_bars_raw')->insert(['instrument_id' => $this->gold, 'granularity' => 'm1', 'provider' => 'fyers',
+            'ts_utc' => "{$date} 04:03:00", 'open' => 100.5, 'high' => 100.5, 'low' => 100.5, 'close' => 100.5, 'volume' => 0]);
     }
 
     public function test_settle_stores_each_brokers_own_day_side_by_side(): void
