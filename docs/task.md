@@ -1,189 +1,44 @@
-The product direction is now frozen.
-
-We are moving from architecture documents to validating the real product experience.
-
-This is NOT an artifact.
-
-This is NOT a standalone HTML page.
-
-This is NOT a UI redesign.
-
-Build a REAL page inside TradeGenome.
-
---------------------------------------------------
-
-Objective
-
-Create the first version of the Trader Operating System page.
-
-This will eventually become the primary trader workspace.
-
---------------------------------------------------
-
-Technology
-
-Follow the existing project stack.
-
-- Laravel 13
-- Blade
-- Livewire (only if appropriate)
-- Tailwind CSS v4
-- Existing TradeGenome design tokens
-- Existing application layout
-- Existing reusable Blade components
-
-Do NOT introduce Bootstrap.
-
-Do NOT introduce new CSS frameworks.
-
-Do NOT create custom UI libraries.
-
-Reuse existing components wherever possible.
-
---------------------------------------------------
-
-Layout
-
-Keep the existing Admin shell (sidebar, top navigation, page container).
-
-Only replace the page content.
-
-The attached PNG is the North Star.
-
-Do NOT redesign it.
-
-Do NOT invent a different homepage.
-
-Follow the visual hierarchy of the PNG.
-
---------------------------------------------------
-
-Route
-
-Create
-
-/admin/trader-os
-
-Add a temporary sidebar item
-
-Trader Operating System (Preview)
-
-This is a preview page only.
-
---------------------------------------------------
-
-Scope
-
-Implement ONLY
-
-✓ Beat 1 — DAY (Frozen)
-
-✓ Beat 2 — OPPORTUNITY BOARD (Frozen)
-
-Everything else should be placeholders.
-
-Beat 3
-
-Coming soon
-
-Beat 4
-
-Coming soon
-
-Beat 5
-
-Coming soon
-
-Do not invent their content.
-
---------------------------------------------------
-
-Data
-
-Use realistic hardcoded sample data.
-
-No APIs.
-
-No database.
-
-No engine integration.
-
-No services.
-
-No repositories.
-
-No background jobs.
-
-No architecture work.
-
-This is a product validation page only.
-
---------------------------------------------------
-
-Interaction
-
-Explain sections should expand/collapse.
-
-Use Alpine.js only if needed.
-
-Animations should be subtle.
-
-The page should feel calm and premium.
-
---------------------------------------------------
-
-Visual Goals
-
-The trader should understand the page in under 30 seconds.
-
-Typography should be the primary hierarchy.
-
-Avoid visual noise.
-
-Whitespace is preferred over borders.
-
-Cards should not feel like widgets.
-
-The experience should feel like one continuous conversation.
-
---------------------------------------------------
-
-Important
-
-Do NOT optimise implementation.
-
-Do NOT build infrastructure.
-
-Do NOT connect engines.
-
-We are validating product experience only.
-
---------------------------------------------------
-
-Definition of Done
-
-✓ Route exists
-
-✓ Sidebar item exists
-
-✓ Beat 1 implemented
-
-✓ Beat 2 implemented
-
-✓ Beat 3–5 placeholders
-
-✓ Tailwind CSS v4 only
-
-✓ Existing layout reused
-
-✓ Desktop-first
-
-✓ Looks and feels close to the approved PNG
-
---------------------------------------------------
-
-STOP AFTER THIS.
-
-Do not continue implementing Beat 3.
-
-Wait for product review before writing more code.
+# task.md — the live hand-over (read first, update last)
+
+**Last updated:** 27 Nov 2026 · **Rule (owner, 27 Nov):** several bots and Claude accounts work here on
+several machines. Everyone works from this page. **Start:** `git pull`, read this file, then the newest
+dated lines of `docs/TODO.md`. **End:** add a dated line to `docs/TODO.md`, rewrite the sections below
+so they're true, commit and push to `main`. Don't start work that isn't listed here or in `TODO.md`
+without the owner's yes.
+
+Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_trader_os_preview.md`.
+
+## Active now
+- **Auto trade (doc 98, `docs/AiBot/TradeGenomeSentinel/98_AUTO_TRADE_CONTROL_PANEL.md`).** The control
+  panel `/admin/auto-trade` is built on `main` (commit bd8abfa5, 13 tests). First cell: EMA buy 15M ·
+  gold · USDT · One-click. MCX auto trading is blocked until SEBI's retail-algo rules are checked with Kotak.
+
+## Waiting on the owner
+- Go-ahead to **deploy auto trade to the T40 live checkout**: pull, migrate (2 new tables), `npm run build`, restart the scheduler.
+- **AB16:** revoke the Lens bot token in BotFather and put the new one in the T40 `.env` as
+  `SENTINEL_LENS_TELEGRAM_TOKEN` (not through chat). Then AB17: `systemctl enable --now sentinel@lens`.
+- **Max quantity ceilings** for silver, crude and natgas (auto trade).
+- **Fyers plan:** Standard or Prime (Standard is assumed: 50/min, 5,000/day).
+
+## Next, in order
+1. Doc 79 §4.5–4.6: position sizing + loss brakes (they must exist before any order).
+2. Doc 99: the auto-trade execution design. Sentinel reads the panel settings and fails closed;
+   CoinDCX entry + SL; client order IDs.
+3. A Telegram line + Undo for a riskier change that is still waiting.
+4. C5b: keep a replaced version's backtest and paper record so versions can be compared side by side.
+
+## Dated
+- **Sat 28 Nov:** the collection policy becomes the one place that says which broker serves each option
+  chain (`marketdata.capture.session_providers` goes). Prove derived runs == today's runs first.
+- **About 29 Nov:** the old HDD MySQL copy (delete only after proof it's intact elsewhere, with the owner's yes).
+- **From 5 Dec:** Ubuntu release upgrade to 24.04.
+
+## Backlog (see `docs/TODO.md` for detail)
+0c contracts as JSON Schema · 0d fold the area todo files · 0e garbage clean (G13 `sidecar/engine/`) ·
+0f engine convergence PHP → Python (proven identical first) · 6g data growth · doc 96 W2
+(memory-neutral design) · multi-chart / mockup 90 v2 · Kotak option-token reuse.
+
+## Standing limits (always ask first)
+Strategy-rule or alert-threshold changes · real-money or broker-order actions · deleting data not
+proven intact elsewhere · anything outside the plan. Schema changes only as Laravel migrations. Never
+run tests in the live checkout. Run only the touched module's tests.

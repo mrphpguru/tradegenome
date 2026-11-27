@@ -73,9 +73,37 @@ The `docs/` folder is the canonical source of truth. There is no README.
 | `docs/TODO.md` | **★ THE one to-do list for the whole product.** Every finding and "do later" decision is ADDED as a dated line under its item; never rewrite or delete earlier lines. |
 | `docs/ONE_PRODUCT_PLAN.md` | **★ TradeGenome as ONE product (owner, 21 Nov 2026, plan):** Laravel = product shell + system of record (users, journal, executions, analytics, strategy registry, market-data platform); Sentinel = the Python engine service (market engines, charts, strategy evaluation, alerts); one owner per concept, four contracts, convergence road C1–C8, owner decisions D-1…D-6. Read before adding anything that exists on the other side. |
 | `docs/DESIGN_SYSTEM.md` | **DS-1 · The design system: the rule for every screen in every project here (owner, 20 Nov 2026).** Read before ANY UI work. Ten standards (tokens, space-not-devices layout, components, gallery, one system for Sentinel + Laravel, WCAG 2.2 AA, visual tests at 400/1366/2560/3840, performance budget, interaction rules, recorded decisions) + the definition of done. Doc 83 (look) and doc 90 (layout, multi-chart panes) are its chapters. The phone is not exempt. |
-| `docs/task.md` | The current phase brief — always check what phase is active before starting work |
+| `docs/task.md` | **The live hand-over: what is active now, what is waiting on the owner, what is next.** Read first, update last, every session. |
 
-## Current state (update when phase changes)
+## Current state — 27 Nov 2026 (EVERY session updates this before it ends)
+
+> **Shared-state rule (owner, 27 Nov 2026):** several bots and Claude accounts work in this repo, on
+> several machines. Nobody works their own way. **Start:** `git pull`, read this section, `docs/task.md`
+> and the newest dated lines of `docs/TODO.md`. **End:** add a dated line to `docs/TODO.md`, update
+> `docs/task.md` (and this section if the big picture changed), commit and push to `main`. Unpushed
+> work does not exist for the other sessions.
+
+**Where things stand (detail and history: `docs/TODO.md`; active work: `docs/task.md`):**
+- **One product** (`docs/ONE_PRODUCT_PLAN.md`, agreed 21 Nov, D-1…D-6 yes): Laravel = product shell +
+  system of record; **Sentinel (Python, `docs/AiBot/TradeGenomeSentinel/`) = every engine/worker**
+  (market engines, charts, strategy evaluation, Telegram alerts, Feed Guard, Lens). SC-1
+  (`docs/SYSTEM_CODING.md`) for every line, DS-1 (`docs/DESIGN_SYSTEM.md`) for every screen.
+- **T40 is the only live server** since 22–23 Nov (Hetzner being retired). This checkout is the
+  **work copy** — never run tests in the live checkout (a cached-config test run wiped live MySQL on 23 Nov).
+- **Live strategies:** EMA5 (gold, silver, crude), EMA buy 15M (gold), Trendline F1, FVG — Telegram
+  cards, Left/Took, SL + TP with one PIN, close from Telegram, trailing SL.
+- **Newest work:** 26 Nov auto-trade control panel `/admin/auto-trade` (doc 98) — built, 13 tests,
+  **not yet deployed**; 24–25 Nov TradeGenome Lens bot v0 (no AI; by condition + versions);
+  23–24 Nov feed reliability (Feed Guard repairs + pre-open readiness, calendar keeper, SmartAPI
+  shared limiter/login, Kotak pacing).
+- **Rules that still apply:** owner's standing go-ahead (23 Nov) covers the agreed plan; ALWAYS ask
+  first for strategy-rule / alert-threshold changes, real-money or broker-order actions, deleting data
+  not proven intact elsewhere, anything outside the plan. Schema changes only as Laravel migrations.
+  Run the touched module's tests only.
+
+### Older history (June–July 2026, kept for reference)
+The MSC (MK-1 Market Structure Coach) design program, Gate 0 (passed 2026-07-27), and the OV-1
+foundation below are still valid background, but they are no longer the active focus.
 
 **Program: MK-1 · Market Structure Coach (MSC) — design/architecture phase COMPLETE;
 implementation authorized (Conditional GO).** The OV-1 operational-validation foundation
@@ -216,7 +244,7 @@ These rules are enforced by tests. Breaking them fails CI.
 ## How Claude should work in this repo
 
 - **Follow `docs/SYSTEM_CODING.md` (SC-1) for every change and add findings to `docs/TODO.md`** — one owner per concept, no duplicates, Laravel = product, Python = engines/workers.
-- **Always check `docs/task.md` first** when starting a session — it carries the current phase brief and any user replies.
+- **Always `git pull`, then check `docs/task.md` + the newest `docs/TODO.md` lines first** when starting a session; **before ending, update `docs/task.md` + `docs/TODO.md` (and "Current state" above if it changed), commit and push** — other bots/accounts rely on it.
 - **Update `docs/task.md` references when phases change** — the active phase shifts more often than this file gets updated. Source of truth for "what's active right now" is `docs/task.md`, not this file.
 - **Prefer extending existing DDD bounded contexts** under `app/Domain/<Context>/` over creating new top-level structure.
 - **Default to writing no comments.** Add one only when the WHY is non-obvious (a hidden constraint, a subtle invariant, a workaround for a specific bug).
