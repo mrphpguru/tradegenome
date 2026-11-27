@@ -19,6 +19,7 @@ Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_t
   maths) with its own settings — one owner of the maths, two owners of the settings.
 
 ## Waiting on the owner
+- **Doc 18 (three sources, one truth):** yes to the plan + D1–D4 (`docs/api-work/18_THREE_SOURCES_ONE_TRUTH.md` §4). Bars and chain failover are already mixed today; R0 (measure, read-only) can start on a yes.
 - **Feed 27 Nov:** futures quotes lost 24–27 Nov (SmartAPI 50-token limit) — fixed; Dec index futures mapped (token reuse); 52,198 wrong-contract rows removed (backup kept); Feed Guard watches futures quotes + front months. **20:00 IST: quote fallback deployed** (SmartAPI → Kotak with every field → Fyers price only; Feed Guard says when a backup carries) and the CONT noise stopped. Open: the onboarding re-activates continuous series (deactivating the 4 rows needs the owner's yes).
 - **Kill switch built (doc 99 §13):** Telegram `/stop`, panel "■ Stop auto trading now", T40 `python -m bots.tradegenome_sentinel.auto stop`; restart only on the T40 (`… auto start`). Owner pressed the panel Stop at ~15:45 IST: master OFF, both waiting changes cancelled; no STOP file. To start: panel master → DRY (waits to 06:00) + a cell to One-click. Panel: one status card on every tab (OFF / DRY RUN / LIVE / STOPPED + facts; Stop only while on). Owner saved 15:12: master → DRY and wait → After 1 hour, both at 28 Nov 06:00 IST and "How to stop and start" on Overview.
 - **AB16:** revoke the Lens bot token in BotFather and put the new one in the T40 `.env` as
