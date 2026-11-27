@@ -2,11 +2,11 @@
 
 namespace App\Domain\MarketData\Identity\Services;
 
-use App\Domain\MarketData\Sessions\SessionCatalog;
 use App\Domain\MarketData\Identity\Models\Exchange;
 use App\Domain\MarketData\Identity\Models\ExchangeSegment;
 use App\Domain\MarketData\Identity\Models\Instrument;
 use App\Domain\MarketData\Identity\Models\Underlying;
+use App\Domain\MarketData\Sessions\SessionCatalog;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
  * about this thing exist, so the thing needs a name to hang them on". Conflating the two would
  * silently switch on collection for instruments nobody asked to collect.
  *
- * @see \App\Domain\MarketData\Identity\Services\PrimaryIdentityEnsurer for the identity write itself
+ * @see PrimaryIdentityEnsurer for the identity write itself
  */
 final class ReasonBIdentityRegistrar
 {

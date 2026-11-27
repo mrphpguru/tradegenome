@@ -2,11 +2,11 @@
 
 namespace App\Domain\MarketData\Identity\Services;
 
-use App\Domain\MarketData\Sessions\SessionCatalog;
-use Illuminate\Support\Facades\DB;
 use App\Domain\MarketData\Identity\Models\ExchangeSegment;
 use App\Domain\MarketData\Identity\Models\Instrument;
 use App\Domain\MarketData\Identity\Models\TradingCalendarDay;
+use App\Domain\MarketData\Sessions\SessionCatalog;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Derives a segment's trading calendar from observed candle dates — the generic form of the

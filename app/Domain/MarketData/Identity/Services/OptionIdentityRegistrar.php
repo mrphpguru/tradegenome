@@ -47,6 +47,7 @@ final class OptionIdentityRegistrar
     public function __construct(
         private readonly CanonicalKeyBuilder $keys,
         private readonly PrimaryIdentityEnsurer $primaryIdentities,
+        private readonly ProviderTokenClaims $claims,
     ) {}
 
     /**
@@ -534,10 +535,7 @@ final class OptionIdentityRegistrar
 
             /** @var InstrumentMaster $row */
             $row = $matches->first();
-            $claimant = DB::table('provider_instrument_map')
-                ->where('provider', $provider)
-                ->where('provider_token', (string) $row->instrument_token)
-                ->value('instrument_id');
+            $claimant = $this->claims->free($provider, (string) $row->instrument_token, (int) $instrument->id);  // releases a token held by an expired contract
 
             if ($claimant !== null && (int) $claimant !== (int) $instrument->id) {
                 $counts['ambiguous']++;

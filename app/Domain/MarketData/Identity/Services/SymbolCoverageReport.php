@@ -2,8 +2,8 @@
 
 namespace App\Domain\MarketData\Identity\Services;
 
-use App\Domain\MarketData\Identity\DTOs\SymbolCoverage;
 use App\Domain\MarketData\ControlCenter\ActiveCollectionCatalog;
+use App\Domain\MarketData\Identity\DTOs\SymbolCoverage;
 use App\Domain\MarketData\Identity\Enums\CoverageStatus;
 use App\Domain\MarketData\MarketServices\PriceBasisResolver;
 use Carbon\CarbonImmutable;

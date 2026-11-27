@@ -9,6 +9,7 @@ use App\Domain\MarketData\Identity\Models\Product;
 use App\Domain\MarketData\Identity\Models\Underlying;
 use App\Domain\MarketData\Models\InstrumentMaster;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -36,11 +37,10 @@ final class FuturesIdentityRegistrar
     public function __construct(
         private readonly CanonicalKeyBuilder $keys,
         private readonly PrimaryIdentityEnsurer $primaryIdentities,
+        private readonly ProviderTokenClaims $claims,
     ) {}
 
     /**
-     * @return array<string, int> counts by entity, for the command's report
-     *
      * @param  bool  $createPolicies  Whether a NEW product may also be given collection policies.
      *                                False is what makes this safe to schedule: identity must not
      *                                imply collection, and an unattended run that switches on
@@ -48,6 +48,7 @@ final class FuturesIdentityRegistrar
      *                                human should. Contract rolls are unaffected either way —
      *                                policies are product-scoped and existing ones are never
      *                                touched, so a new expiry inherits the policy it already had.
+     * @return array<string, int> counts by entity, for the command's report
      */
     public function register(?CarbonImmutable $asOf = null, bool $dryRun = false, bool $createPolicies = true): array
     {
@@ -258,9 +259,9 @@ final class FuturesIdentityRegistrar
      * Ordered by expiry, so index 0 is the front month — though "front month" as a CONCEPT is a
      * derived role resolved as-of a date, never stored here (domain model §3.7).
      *
-     * @return \Illuminate\Support\Collection<int, InstrumentMaster>
+     * @return Collection<int, InstrumentMaster>
      */
-    private function contractsFor(array $spec, CarbonImmutable $asOf, int $limit): \Illuminate\Support\Collection
+    private function contractsFor(array $spec, CarbonImmutable $asOf, int $limit): Collection
     {
         return InstrumentMaster::query()
             ->where('source', 'smartapi')
@@ -361,10 +362,7 @@ final class FuturesIdentityRegistrar
             // instrument to the front contract's token. Under the frozen model a continuous series
             // is a projection and owns no token, so the two models genuinely disagree about who
             // that token belongs to.
-            $claimant = DB::table('provider_instrument_map')
-                ->where('provider', $provider)
-                ->where('provider_token', (string) $row->instrument_token)
-                ->value('instrument_id');
+            $claimant = $this->claims->free($provider, (string) $row->instrument_token, (int) $instrument->id);  // releases a token held by an expired contract
 
             if ($claimant !== null && (int) $claimant !== (int) $instrument->id) {
                 $counts['conflicts']++;

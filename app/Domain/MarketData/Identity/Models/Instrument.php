@@ -19,11 +19,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Instrument extends Model
 {
     public const KIND_INDEX = 'index';
+
     public const KIND_SPOT = 'spot';
+
     public const KIND_EQUITY = 'equity';
+
     public const KIND_FUTURE = 'future';
+
     public const KIND_OPTION = 'option';
+
     public const KIND_CONTINUOUS_FUTURE = 'continuous_future';
+
     /** A future with no expiry (crypto venues' perpetual swaps): its bars are stored on itself, like spot. */
     public const KIND_PERPETUAL = 'perpetual';
 

@@ -244,4 +244,26 @@ class FuturesIdentityRegistrarTest extends TestCase
         $this->assertSame(0, $counts['instruments']);
         $this->assertSame(1, $counts['assets'], 'identity for the asset still exists — only contracts are missing');
     }
+
+    /** Brokers reuse a token after its contract expires (27 Nov 2026): the expired holder lets go, the new contract gets it. */
+    public function test_a_token_held_by_an_expired_contract_is_released_to_the_new_one(): void
+    {
+        $this->seedMaster();
+        $old = DB::table('instruments')->insertGetId([
+            'underlying_id' => 1, 'exchange_segment_id' => 1, 'kind' => 'future', 'symbol' => 'NIFTY30JUN26FUT',
+            'canonical_key' => 'NSE:NIFTY:FUT:20260630', 'expiry_date' => '2026-06-30',
+            'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('provider_instrument_map')->insert([
+            'instrument_id' => $old, 'provider' => 'smartapi', 'provider_token' => 'T1',
+            'provider_symbol' => 'NIFTY30JUN26FUT', 'provider_segment' => 'NFO',
+            'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $counts = app(FuturesIdentityRegistrar::class)->register(CarbonImmutable::parse('2026-07-20'));
+
+        $this->assertSame(0, $counts['conflicts']);
+        $this->assertNotSame($old, (int) DB::table('provider_instrument_map')->where('provider', 'smartapi')->where('provider_token', 'T1')->value('instrument_id'));
+        $this->assertDatabaseHas('provider_instrument_map', ['instrument_id' => $old, 'provider_token' => 'T1@expired:2026-06-30', 'is_active' => false]);
+    }
 }

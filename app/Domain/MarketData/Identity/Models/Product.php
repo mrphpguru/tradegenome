@@ -5,6 +5,7 @@ namespace App\Domain\MarketData\Identity\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 /**
  * A contract SERIES — the level at which exchanges actually publish specifications. CME publishes
@@ -55,7 +56,7 @@ class Product extends Model
     /** @return list<string> the declared capability set for this family */
     public function capabilities(): array
     {
-        return \Illuminate\Support\Facades\DB::table('product_capabilities')
+        return DB::table('product_capabilities')
             ->where('product_id', $this->id)->pluck('capability')->all();
     }
 }

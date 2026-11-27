@@ -5,7 +5,6 @@ namespace App\Domain\MarketData\Identity\Services;
 use App\Domain\Dataset\Enums\Granularity;
 use App\Domain\MarketData\Identity\Models\TradingCalendarDay;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Collection;
 
 /**
  * The trading calendar — the basis for real gap detection. "Missing" is only meaningful
@@ -138,7 +137,7 @@ final class TradingCalendar
      * The C3 capability: trading days the calendar says should exist but that have NO data.
      *
      * @param  string[]  $datesWithData  Y-m-d dates that have at least one stored bar.
-     * @return string[]  Y-m-d trading days entirely missing from the data.
+     * @return string[] Y-m-d trading days entirely missing from the data.
      */
     public function missingTradingDays(int $segmentId, CarbonImmutable $from, CarbonImmutable $to, array $datesWithData): array
     {
