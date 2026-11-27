@@ -260,3 +260,12 @@ says (even if Laravel or the database is wrong). It is cleared **only on the T40
 `python -m bots.tradegenome_sentinel.auto start`. Raising master again on the panel is a riskier change and waits.
 So a stolen phone can stop auto trading, never start it. `… auto show` prints whether it is stopped.
 Tests: Laravel 2 (18 in `AutoTradeControlPanelTest`), Sentinel 3 (`test_sentinel_auto_dry.py`).
+
+**On the panel (owner 27 Nov: "all methods must be written in the info so the user sees the ways to stop"; "how to start"):**
+Overview opens with **Stop and start**: the auto job's live state (running and the master it sees, or STOPPED on the T40
+by whom and when, read from Sentinel's `storage/bot-sentinel/auto/status.json` and `STOP` via `SentinelAutoState`,
+config `sentinel.auto_root`), the three ways to stop, and how to start again (clear the STOP on the T40 when there is
+one → master DRY/LIVE on Limits & changes, which waits → a strategy cell to One-click, which waits).
+The panel button does not write the STOP file (only `/stop` and the T40 do), so after a panel stop, starting again needs
+only the panel.
+

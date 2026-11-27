@@ -18,6 +18,8 @@ return [
     // The Feed Guard's published state (bots/tradegenome_sentinel/feedguard, docs/api-work/17): chain_health.json,
     // usage_health.json. Read-only for the Operations Center tile.
     'logs_root' => env('SENTINEL_LOGS_ROOT', storage_path('bot-sentinel/logs')),
+    // The auto job's state (doc 99 §13), read-only for the panel: status.json (what the job sees) and the STOP file.
+    'auto_root' => env('SENTINEL_AUTO_ROOT', storage_path('bot-sentinel/auto')),
 
     // Sentinel's strategy registry (doc 49), read-only: the strategies and markets the auto trade panel lists (doc 98).
     'registry_path' => env('SENTINEL_REGISTRY_PATH', base_path('bots/tradegenome_sentinel/strategies/registry.json')),

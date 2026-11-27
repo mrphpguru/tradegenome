@@ -48,6 +48,43 @@
 
     {{-- OVERVIEW --}}
     @if ($tab === 'overview')
+        @php
+            $stop = $sentinel['stopped'] ?? null;
+            $st = $sentinel['status'] ?? null;
+        @endphp
+        <section class="{{ $card }} p-5 sm:p-6" aria-labelledby="ov-stop">
+            <h2 id="ov-stop" class="text-sm font-semibold text-slate-900">Stop and start</h2>
+            @if ($stop)
+                <p class="mt-2 rounded-xl bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700" role="status">
+                    STOPPED on the T40 by {{ $stop['by'] ?? 'unknown' }}{{ ! empty($stop['at']) ? ' at '.\Carbon\CarbonImmutable::parse($stop['at'])->setTimezone(AutoTradeChangeService::WAIT_TZ)->format('j M H:i').' IST' : '' }}. Nothing can be planned or sent until it is cleared on the T40.
+                </p>
+            @elseif ($st === null)
+                <p class="mt-2 text-sm text-slate-500">The auto job's state is not readable here (job not running on this machine).</p>
+            @else
+                <p class="mt-2 text-sm text-slate-700">Auto job: running · sees master <span class="font-medium">{{ strtoupper($st['master'] ?? '?') }}</span>@if (($sentinel['age_s'] ?? 0) > 120) · <span class="text-amber-700">last pass {{ intdiv($sentinel['age_s'], 60) }} min ago</span>@endif</p>
+            @endif
+            <div class="mt-4 grid gap-4 md:grid-cols-2">
+                <div>
+                    <h3 class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Stop at once (no password, no PIN)</h3>
+                    <ul class="mt-2 space-y-1.5 text-sm text-slate-700">
+                        <li><span class="font-medium">Phone:</span> send <code>/stop</code> to the trade bot. Master OFF, waiting changes cancelled, and a STOP on the T40 that holds even if this page is down.</li>
+                        <li><span class="font-medium">Any browser</span> (phone lost): the red <span class="font-medium">■ Stop auto trading now</span> button at the top. Master OFF, waiting changes cancelled.</li>
+                        <li><span class="font-medium">On the T40:</span> <code>python -m bots.tradegenome_sentinel.auto stop</code></li>
+                    </ul>
+                    <p class="mt-2 text-xs text-slate-500">A stolen phone can stop auto trading, never start it.</p>
+                </div>
+                <div>
+                    <h3 class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Start again</h3>
+                    <ol class="mt-2 list-decimal space-y-1.5 pl-5 text-sm text-slate-700">
+                        @if ($stop)
+                            <li>On the T40: <code>python -m bots.tradegenome_sentinel.auto start</code> (clears the STOP; only possible on the machine).</li>
+                        @endif
+                        <li><span class="font-medium">Limits &amp; changes</span> → Master switch → DRY (or LIVE) → save with your password. It is a riskier change: it takes effect {{ ['next_0600' => 'at the next 06:00 IST', '1h' => 'after 1 hour', 'now' => 'at once'][$acc['change_wait']] ?? $waitText }}{{ $acc['change_wait'] === 'now' ? '' : ' (Undo on Telegram meanwhile)' }}.</li>
+                        <li><span class="font-medium">Strategies</span> → set a strategy · market · wallet to One-click (also riskier, also waits).</li>
+                    </ol>
+                </div>
+            </div>
+        </section>
         <div class="grid gap-4 lg:grid-cols-2">
             <section class="{{ $card }} p-5 sm:p-6" aria-labelledby="ov-wait">
                 <h2 id="ov-wait" class="text-sm font-semibold text-slate-900">Waiting to take effect</h2>

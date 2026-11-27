@@ -333,4 +333,29 @@ class AutoTradeControlPanelTest extends TestCase
         $this->assertSame(0, AutoTradeChange::query()->where('status', AutoTradeChange::PENDING)->count());
         $this->assertSame('off', $this->settings->effective($this->user->id)['account']['master']);
     }
+
+    public function test_overview_shows_every_way_to_stop_how_to_start_and_a_stop_on_the_t40(): void
+    {
+        $dir = sys_get_temp_dir().'/auto-'.uniqid();
+        mkdir($dir);
+        config(['sentinel.auto_root' => $dir]);
+        file_put_contents($dir.'/status.json', json_encode(['master' => 'off']));
+        $this->actingAs($this->user);
+
+        Livewire::test(AutoTradePanel::class)
+            ->assertSee('Stop at once (no password, no PIN)')
+            ->assertSee('/stop')
+            ->assertSee('python -m bots.tradegenome_sentinel.auto stop')
+            ->assertSee('takes effect at the next 06:00 IST')
+            ->assertSee('Auto job: running')
+            ->assertDontSee('auto start');
+
+        file_put_contents($dir.'/STOP', json_encode(['by' => 'telegram', 'at' => '2026-11-27T09:30:00+00:00']));
+        Livewire::test(AutoTradePanel::class)
+            ->assertSee('STOPPED on the T40 by telegram at 27 Nov 15:00 IST')
+            ->assertSee('python -m bots.tradegenome_sentinel.auto start');
+
+        array_map('unlink', glob($dir.'/*'));
+        rmdir($dir);
+    }
 }
