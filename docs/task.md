@@ -1,6 +1,6 @@
 # task.md — the live hand-over (read first, update last)
 
-**Last updated:** 27 Nov 2026 · **Rule (owner, 27 Nov):** several bots and Claude accounts work here on
+**Last updated:** 27 Nov 2026 (13:05 IST) · **Rule (owner, 27 Nov):** several bots and Claude accounts work here on
 several machines. Everyone works from this page. **Start:** `git pull`, read this file, then the newest
 dated lines of `docs/TODO.md`. **End:** add a dated line to `docs/TODO.md`, rewrite the sections below
 so they're true, commit and push to `main`. Don't start work that isn't listed here or in `TODO.md`
@@ -10,18 +10,22 @@ Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_t
 
 ## Active now
 - **Auto trade (doc 98, `docs/AiBot/TradeGenomeSentinel/98_AUTO_TRADE_CONTROL_PANEL.md`).** The control
-  panel `/admin/auto-trade` is built on `main` (commit bd8abfa5, 13 tests). First cell: EMA buy 15M ·
+  panel `/admin/auto-trade` is built (bd8abfa5, 13 tests) and **DEPLOYED to the T40 27 Nov 12:58 IST** (migrated,
+  master switch OFF, Sentinel endpoint answers, `auto-trade:apply-due` scheduled). First cell: EMA buy 15M ·
   gold · USDT · One-click. MCX auto trading is blocked until SEBI's retail-algo rules are checked with Kotak.
+- **Owner 27 Nov: "coach is a different module and auto trade a different module".** Do NOT merge coach
+  `storage/bot-sentinel/coach/rules.json` into the panel (doc 98 §0 said the panel *is* doc 79 §6; owner has
+  corrected that). Open: confirm that auto trade reuses the coach's *calculators* (`coach/size.py` sizing, brake
+  maths) with its own settings — one owner of the maths, two owners of the settings.
 
 ## Waiting on the owner
-- Go-ahead to **deploy auto trade to the T40 live checkout**: pull, migrate (2 new tables), `npm run build`, restart the scheduler.
 - **AB16:** revoke the Lens bot token in BotFather and put the new one in the T40 `.env` as
   `SENTINEL_LENS_TELEGRAM_TOKEN` (not through chat). Then AB17: `systemctl enable --now sentinel@lens`.
 - **Max quantity ceilings** for silver, crude and natgas (auto trade).
 - **Fyers plan:** Standard or Prime (Standard is assumed: 50/min, 5,000/day).
 
 ## Next, in order
-1. Doc 79 §4.5–4.6: position sizing + loss brakes (they must exist before any order).
+1. ~~Doc 79 §4.5–4.6 sizing + brakes~~ already built in Sentinel (`coach/size.py`, `coach/beats.py`, doc 82).
 2. Doc 99: the auto-trade execution design. Sentinel reads the panel settings and fails closed;
    CoinDCX entry + SL; client order IDs.
 3. A Telegram line + Undo for a riskier change that is still waiting.
