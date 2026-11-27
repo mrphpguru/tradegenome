@@ -66,7 +66,7 @@ final class FuturesIdentityRegistrar
         try {
             $this->providerCapabilities($counts);
 
-            foreach ((array) config('marketdata.futures.assets', []) as $spec) {
+            foreach ($this->specs() as $spec) {
                 $venue = $this->venue($spec['venue'], $counts);
                 $schedule = $this->schedule($spec['schedule'], $venue, $counts);
                 $asset = $this->asset($spec, $counts);
@@ -261,6 +261,43 @@ final class FuturesIdentityRegistrar
      *
      * @return Collection<int, InstrumentMaster>
      */
+    /**
+     * The futures markets to keep registered: every futures product the CONTROL PANEL collects (an active bars or quotes
+     * policy on it — the onboard page writes these), plus the config list as the bootstrap set. A market added on the
+     * panel therefore gets each new contract registered by the daily run, with no config edit (owner 27 Nov 2026:
+     * "future contracts auto update and pulled without intervention, as defined in our control panel").
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function specs(): array
+    {
+        $specs = [];
+        foreach ((array) config('marketdata.futures.assets', []) as $spec) {
+            $specs[$spec['symbol']] = $spec;
+        }
+        $panel = DB::table('products as p')
+            ->join('underlyings as u', 'u.id', '=', 'p.underlying_id')
+            ->join('exchanges as e', 'e.id', '=', 'p.exchange_id')
+            ->join('exchange_segments as s', 's.id', '=', 'p.exchange_segment_id')
+            ->where('p.kind', 'future')->where('p.is_active', true)
+            ->whereExists(fn ($q) => $q->from('collection_policies as cp')->whereColumn('cp.scope_id', 'p.id')
+                ->where('cp.scope_type', 'product')->where('cp.is_active', true)->whereIn('cp.fact_type', ['bars', 'quotes']))
+            ->get(['u.symbol', 'u.name', 'u.asset_class', 'e.code as venue', 's.code as schedule']);
+        foreach ($panel as $p) {
+            $master = ['NSE' => 'NFO', 'BSE' => 'BFO', 'MCX' => 'MCX'][$p->venue] ?? null;
+            if ($master === null || isset($specs[$p->symbol])) {
+                continue;
+            }
+            $specs[$p->symbol] = ['symbol' => $p->symbol, 'name' => $p->name, 'asset_class' => $p->asset_class,
+                'venue' => $p->venue, 'schedule' => $p->schedule, 'master' => ['exchange' => $master,
+                    'type' => match ($p->asset_class) {
+                        'index' => 'FUTIDX', 'commodity' => 'FUTCOM', default => 'FUTSTK'
+                    }]];
+        }
+
+        return array_values($specs);
+    }
+
     private function contractsFor(array $spec, CarbonImmutable $asOf, int $limit): Collection
     {
         return InstrumentMaster::query()

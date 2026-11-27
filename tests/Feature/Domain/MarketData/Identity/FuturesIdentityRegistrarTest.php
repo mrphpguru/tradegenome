@@ -266,4 +266,31 @@ class FuturesIdentityRegistrarTest extends TestCase
         $this->assertNotSame($old, (int) DB::table('provider_instrument_map')->where('provider', 'smartapi')->where('provider_token', 'T1')->value('instrument_id'));
         $this->assertDatabaseHas('provider_instrument_map', ['instrument_id' => $old, 'provider_token' => 'T1@expired:2026-06-30', 'is_active' => false]);
     }
+
+    /** Owner 27 Nov 2026: a futures market added on the control panel rolls its contracts by itself, no config edit. */
+    public function test_a_futures_market_added_on_the_control_panel_gets_its_new_contracts_daily(): void
+    {
+        $this->seedMaster();
+        app(FuturesIdentityRegistrar::class)->register(CarbonImmutable::parse('2026-07-20'));   // NSE venue + schedule exist
+        $nse = DB::table('exchanges')->where('code', 'NSE')->value('id');
+        $seg = DB::table('exchange_segments')->where('code', 'NSE_FO')->value('id');
+        $u = DB::table('underlyings')->insertGetId(['symbol' => 'RELIANCE', 'name' => 'Reliance', 'asset_class' => 'equity',
+            'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $product = DB::table('products')->insertGetId(['exchange_id' => $nse, 'underlying_id' => $u, 'exchange_segment_id' => $seg,
+            'code' => 'RELIANCE_FUT', 'name' => 'Reliance Futures', 'kind' => 'future', 'quote_currency' => 'INR',
+            'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('collection_policies')->insert(['scope_type' => 'product', 'scope_id' => $product, 'fact_type' => 'bars',
+            'granularity' => 'm1', 'cadence_seconds' => 60, 'provider_precedence' => json_encode(['smartapi']),
+            'is_prospective_only' => true, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        foreach (['2026-08-27' => 'R1', '2026-09-24' => 'R2'] as $expiry => $token) {
+            InstrumentMaster::create(['source' => 'smartapi', 'exchange' => 'NFO', 'instrument_token' => $token,
+                'symbol' => 'RELIANCE'.$expiry.'FUT', 'name' => 'RELIANCE', 'instrument_type' => 'FUTSTK',
+                'expiry_date' => $expiry, 'lot_size' => 500, 'is_active' => true]);
+        }
+
+        app(FuturesIdentityRegistrar::class)->register(CarbonImmutable::parse('2026-07-20'), createPolicies: false);
+
+        $this->assertSame(['2026-08-27', '2026-09-24'], Instrument::query()->where('product_id', $product)
+            ->orderBy('expiry_date')->pluck('expiry_date')->map(fn ($d) => substr((string) $d, 0, 10))->all());
+    }
 }

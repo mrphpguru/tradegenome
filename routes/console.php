@@ -108,12 +108,17 @@ Schedule::command('instruments:sync --provider=fyers --auto')
 // Runs after the masters refresh (it reads them) and just after the open, so a contract listed
 // today is addressable within the first few minutes. Futures bars are backfillable, so those few
 // minutes cost nothing that cannot be recovered.
-Schedule::command('market:seed-futures-identity --no-policies')
-    ->weekdays()
-    ->dailyAt('09:05')
-    ->timezone('Asia/Kolkata')
-    ->withoutOverlapping(120)
-    ->when(fn () => (bool) config('marketdata.capture.enabled'));
+// 27 Nov 2026: also 08:57, BEFORE the MCX open — futures quotes (OI) are not backfillable, so a contract that lists
+// today must be in the watch set from the first minute. 09:05 stays as the second pass (a late Kotak / Fyers master).
+// The markets come from the control panel (FuturesIdentityRegistrar::specs), so a market added there rolls by itself.
+foreach (['08:57', '09:05'] as $seedAt) {
+    Schedule::command('market:seed-futures-identity --no-policies')
+        ->weekdays()
+        ->dailyAt($seedAt)
+        ->timezone('Asia/Kolkata')
+        ->withoutOverlapping(120)
+        ->when(fn () => (bool) config('marketdata.capture.enabled'));
+}
 
 // MD-2 forward option-chain capture: every minute on weekdays. Split into two
 // concurrent runs — one per market — because a single combined cycle overran the
