@@ -34,9 +34,12 @@
                 </h2>
                 <p class="mt-1.5 max-w-2xl text-sm text-slate-700 sm:text-base">{{ $status['line'] }}</p>
             </div>
-            @if ($status['state'] !== 'stopped')
+            @if (in_array($status['state'], ['dry', 'live'], true))
                 <button type="button" wire:click="stopNow" wire:confirm="Stop auto trading now? Master goes OFF at once and every waiting change is cancelled."
                         class="min-h-[2.75rem] shrink-0 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700">■ Stop auto trading now</button>
+            @elseif ($status['state'] === 'off' && $pending->isNotEmpty())
+                <button type="button" wire:click="stopNow" wire:confirm="Keep auto trading OFF? Every waiting change is cancelled."
+                        class="min-h-[2.75rem] shrink-0 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Keep OFF: cancel waiting changes</button>
             @endif
         </div>
         <dl class="mt-4 grid gap-3 border-t border-slate-200/70 pt-4 sm:grid-cols-3">
@@ -83,7 +86,7 @@
                     <h3 class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Stop at once (no password, no PIN)</h3>
                     <ul class="mt-2 space-y-1.5 text-sm text-slate-700">
                         <li><span class="font-medium">Phone:</span> send <code>/stop</code> to the trade bot. Master OFF, waiting changes cancelled, and a STOP on the T40 that holds even if this page is down.</li>
-                        <li><span class="font-medium">Any browser</span> (phone lost): the red <span class="font-medium">■ Stop auto trading now</span> button at the top. Master OFF, waiting changes cancelled.</li>
+                        <li><span class="font-medium">Any browser</span> (phone lost): the red <span class="font-medium">■ Stop auto trading now</span> button in the status card at the top. It is there whenever auto trading is on (DRY or LIVE). Master OFF, waiting changes cancelled.</li>
                         <li><span class="font-medium">On the T40:</span> <code>python -m bots.tradegenome_sentinel.auto stop</code></li>
                     </ul>
                     <p class="mt-2 text-xs text-slate-500">A stolen phone can stop auto trading, never start it.</p>

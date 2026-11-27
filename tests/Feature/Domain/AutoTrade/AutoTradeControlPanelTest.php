@@ -328,7 +328,7 @@ class AutoTradeControlPanelTest extends TestCase
     {
         $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['master' => 'dry'], now: $this->at('2026-11-26 10:00'));
         $this->actingAs($this->user);
-        Livewire::test(AutoTradePanel::class)->call('stopNow')->assertHasNoErrors();
+        Livewire::test(AutoTradePanel::class)->assertSee('Keep OFF: cancel waiting changes')->call('stopNow')->assertHasNoErrors();
 
         $this->assertSame(0, AutoTradeChange::query()->where('status', AutoTradeChange::PENDING)->count());
         $this->assertSame('off', $this->settings->effective($this->user->id)['account']['master']);
@@ -348,6 +348,7 @@ class AutoTradeControlPanelTest extends TestCase
             ->assertSee('python -m bots.tradegenome_sentinel.auto stop')
             ->assertSee('takes effect at the next 06:00 IST')
             ->assertSee('Auto trading is OFF')
+            ->assertDontSeeHtml('wire:click="stopNow"')
             ->assertSee('None. Every strategy is on Paper.')
             ->assertSee('None. Sending is not built yet.')
             ->assertDontSee('auto start');
@@ -357,6 +358,7 @@ class AutoTradeControlPanelTest extends TestCase
         $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['master' => 'dry']);
         Livewire::test(AutoTradePanel::class)
             ->assertSee('Auto trading is in DRY RUN')
+            ->assertSeeHtml('wire:click="stopNow"')
             ->assertSee('None', false)
             ->assertDontSee('not answering');  // status.json was just written: the job counts as alive
         touch($dir.'/status.json', time() - 600);
