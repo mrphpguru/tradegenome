@@ -495,4 +495,17 @@ class AutoTradeControlPanelTest extends TestCase
         $t->call('show', 'strategy', 'ema5-snapback')->assertSet('tab', 'strategy')->assertSee('EMA5 snap-back · rules for every market and wallet')
             ->call('show', 'strategy', 'ema5-snapback')->assertSet('tab', 'strategies');
     }
+
+    public function test_an_inherit_box_moves_the_rule_and_its_level_together_and_refills_the_followed_value(): void
+    {
+        $this->actingAs($this->user);
+        Livewire::test(AutoTradePanel::class)->call('openCell', 'ema5-snapback', 'xau', 'INR')
+            ->assertSeeHtml('class="tg-check"')
+            ->set('useDefault.chase_r', false)
+            ->assertSet('useDefault.chase_level', false)
+            ->set('form.chase_r', '0.5')
+            ->set('useDefault.chase_r', true)
+            ->assertSet('useDefault.chase_level', true)
+            ->assertSet('form.chase_r', '0.3');  // back to the value it follows
+    }
 }

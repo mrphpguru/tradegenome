@@ -15,7 +15,7 @@
         @foreach ($def['options'] as $value => $text)
             <label class="inline-flex min-h-[2.25rem] items-center gap-2 text-sm text-slate-700">
                 <input type="checkbox" value="{{ $value }}" {{ $model }}="form.{{ $key }}" @disabled($disabled)
-                       class="rounded border-slate-300 text-primary-600 focus:ring-primary-500"> {{ $text }}
+                       class="tg-check"> {{ $text }}
             </label>
         @endforeach
     </span>

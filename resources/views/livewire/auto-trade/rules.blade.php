@@ -33,17 +33,12 @@
                 <div class="flex min-w-0 flex-wrap items-center gap-3 sm:justify-end">
                     @include('livewire.auto-trade.field', ['key' => $key, 'def' => $def, 'disabled' => $inherit, 'live' => $fold])
                     @if (isset($def['level_key']))
-                        @include('livewire.auto-trade.field', ['key' => $def['level_key'], 'def' => $ruleDefs[$def['level_key']], 'disabled' => $isStrategy && ! empty($useDefault[$def['level_key']]), 'live' => $fold])
+                        @include('livewire.auto-trade.field', ['key' => $def['level_key'], 'def' => $ruleDefs[$def['level_key']], 'disabled' => $inherit, 'live' => $fold])
                     @endif
                     @if ($isStrategy)
-                        <label class="inline-flex min-h-[2.25rem] items-center gap-2 text-sm text-slate-600">
-                            <input type="checkbox" wire:model.live="useDefault.{{ $key }}" class="rounded border-slate-300 text-primary-600 focus:ring-primary-500"> {{ $inheritWord }}
+                        <label class="inline-flex min-h-[2.25rem] cursor-pointer items-center gap-2 text-sm text-slate-700">
+                            <input type="checkbox" wire:model.live="useDefault.{{ $key }}" class="tg-check"> {{ $inheritWord }}
                         </label>
-                        @if (isset($def['level_key']))
-                            <label class="inline-flex min-h-[2.25rem] items-center gap-2 text-sm text-slate-600">
-                                <input type="checkbox" wire:model.live="useDefault.{{ $def['level_key'] }}" class="rounded border-slate-300 text-primary-600 focus:ring-primary-500"> {{ $inheritWord }} check
-                            </label>
-                        @endif
                     @endif
                 </div>
             </div>

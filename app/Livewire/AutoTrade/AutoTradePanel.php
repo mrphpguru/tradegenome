@@ -144,6 +144,27 @@ class AutoTradePanel extends Component
         $this->modes[$strategy][$market][$wallet] = $now === 'off' ? 'one_click' : 'off';
     }
 
+    /**
+     * An Inherit / Default box changed: a rule and its hard/soft level go together, and back to inherit shows the value
+     * it will follow (owner 27 Nov 2026).
+     */
+    public function updatedUseDefault(mixed $value, string $key): void
+    {
+        $keys = array_filter([$key, RuleCatalog::rules()[$key]['level_key'] ?? null]);
+        $inherit = (bool) $value;
+        $e = app(AutoTradeSettings::class)->effective(auth()->id());
+        [$cs] = array_pad(explode('|', $this->cell), 1, '');
+        foreach ($keys as $k) {
+            $this->useDefault[$k] = $inherit;
+            if ($inherit) {
+                $this->form[$k] = match ($this->tab) {
+                    'cell' => isset(RuleCatalog::sizeRules()[$k]) ? RuleCatalog::sizeRules()[$k]['default'] : ($e['strategies'][$cs]['rules'][$k]['value'] ?? null),
+                    default => $e['default'][$k] ?? null,
+                };
+            }
+        }
+    }
+
     /** One tap, no password (it can only stop): master OFF at once and every waiting change cancelled. */
     public function stopNow(AutoTradeChangeService $changes): void
     {
