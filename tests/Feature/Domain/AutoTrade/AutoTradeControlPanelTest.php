@@ -163,7 +163,7 @@ class AutoTradeControlPanelTest extends TestCase
             [RuleCatalog::SCOPE_MODE, ['ema5-snapback|xag|USDT' => 'one_click']],       // not a market of that strategy
             [RuleCatalog::SCOPE_MODE, ['ema-buy-15m|xau|USDT' => 'paper']],             // removed mode
             [RuleCatalog::SCOPE_MODE, ['ng-fvg-choch|cl|USDT' => 'one_click']],         // limit entry: not yet
-            [RuleCatalog::SCOPE_MODE, ['ema-buy-15m|xag|USDT' => 'one_click']],         // no max quantity for silver
+            [RuleCatalog::SCOPE_MODE, ['ema-buy-15m|xag|USDT' => 'auto']],              // Auto is locked
             [RuleCatalog::strategyScope('nope'), ['risk_pct' => '0.5']],
         ] as [$scope, $values]) {
             try {
@@ -391,7 +391,7 @@ class AutoTradeControlPanelTest extends TestCase
             ->assertSee('Automate a strategy')
             ->assertDontSee('Paper')
             ->assertSee('Cannot be switched on: not available yet: limit-order entries need their own design.')
-            ->assertSee('Cannot be switched on: no max quantity for Silver in the USDT wallet yet')
+            ->assertDontSee('no max quantity for Silver')
             ->call('toggleAutomate', 'ema-buy-15m', 'xau', 'USDT')
             ->assertSet('modes.ema-buy-15m.xau.USDT', 'one_click')
             ->assertSee('Automated · One-click')
@@ -443,7 +443,7 @@ class AutoTradeControlPanelTest extends TestCase
     public function test_a_cell_quantity_above_its_max_or_without_a_max_is_refused(): void
     {
         foreach ([[RuleCatalog::cellScope('ema5-snapback', 'xau', 'INR'), '0.3'], [RuleCatalog::cellScope('ema5-snapback', 'xau', 'USDT'), '0.06'],
-            [RuleCatalog::cellScope('ema-buy-15m', 'xag', 'USDT'), '0.5']] as [$scope, $q]) {
+            [RuleCatalog::cellScope('ema-buy-15m', 'xag', 'USDT'), '1.5']] as [$scope, $q]) {
             try {
                 $this->changes->request($this->user->id, $scope, ['size_qty' => $q]);
                 $this->fail('refused expected '.$scope);

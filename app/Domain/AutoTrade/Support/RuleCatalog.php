@@ -54,14 +54,14 @@ final class RuleCatalog
 
     /**
      * Max quantity per trade, per market and wallet: the code's ceiling (owner 27 Nov 2026, INR: gold 0.25, silver 1,
-     * crude 2, natural gas 50; USDT: gold 0.05 from 26 Nov, others not given yet). A market × wallet not listed cannot be
+     * crude 2, natural gas 50; USDT: gold 0.05 from 26 Nov, silver 1, crude 0.5, natural gas 15 from 27 Nov). A market × wallet not listed cannot be
      * traded by Sentinel. Changing a ceiling is a code change with the owner's yes.
      */
     public const QTY_CEILING = [
         'xau' => ['INR' => '0.25', 'USDT' => '0.05'],
-        'xag' => ['INR' => '1'],
-        'cl' => ['INR' => '2'],
-        'natgas' => ['INR' => '50'],
+        'xag' => ['INR' => '1', 'USDT' => '1'],
+        'cl' => ['INR' => '2', 'USDT' => '0.5'],
+        'natgas' => ['INR' => '50', 'USDT' => '15'],
     ];
 
     /** Checks that are always hard and cannot be changed (doc 98 §3.3, §3.4, §3.6). */

@@ -65,8 +65,8 @@ You can hand over **any** trade, even one you opened by hand, and Sentinel runs 
 > reduced when the SL is far** (min of the fixed quantity and risk ÷ SL), **Fixed** (skipped, never resized, when its
 > risk is over your max risk per trade or the open-risk / margin limits; owner: "yes"). Risk = % of the wallet or a
 > fixed amount in the wallet's currency, never above your max risk %. **Max quantity per trade, per market × wallet
-> (code ceiling = default limit):** INR gold 0.25 · silver 1 · crude 2 · natural gas 50; USDT gold 0.05 (others not
-> given yet = cannot be switched on).
+> (code ceiling = default limit):** INR gold 0.25 · silver 1 · crude 2 · natural gas 50; USDT gold 0.05 · silver 1 · crude 0.5
+> · natural gas 15 (owner, 27 Nov).
 
 | Mode | What happens on a ready signal | Needs |
 |---|---|---|
