@@ -1,6 +1,6 @@
 # task.md — the live hand-over (read first, update last)
 
-**Last updated:** 27 Nov 2026 (13:25 IST) · **Rule (owner, 27 Nov):** several bots and Claude accounts work here on
+**Last updated:** 27 Nov 2026 (13:50 IST) · **Rule (owner, 27 Nov):** several bots and Claude accounts work here on
 several machines. Everyone works from this page. **Start:** `git pull`, read this file, then the newest
 dated lines of `docs/TODO.md`. **End:** add a dated line to `docs/TODO.md`, rewrite the sections below
 so they're true, commit and push to `main`. Don't start work that isn't listed here or in `TODO.md`
@@ -26,8 +26,9 @@ Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_t
 
 ## Next, in order
 1. ~~Doc 79 §4.5–4.6 sizing + brakes~~ already built in Sentinel (`coach/size.py`, `coach/beats.py`, doc 82).
-2. Doc 99: the auto-trade execution design. Sentinel reads the panel settings and fails closed;
-   CoinDCX entry + SL; client order IDs.
+2. Doc 99 execution design WRITTEN 27 Nov (`docs/AiBot/TradeGenomeSentinel/99_AUTO_TRADE_EXECUTION.md`).
+   **Waiting on the owner: Q1–Q4 in its §11** (reuse coach calculators · IOC limit vs market · separate entry-only
+   key · start build step 1 = DRY only). Nothing is sent to CoinDCX until each §9 live test gets a yes.
 3. ~~A Telegram line + Undo for a riskier change that is still waiting~~ DONE + deployed 27 Nov 13:18 IST (10182d9d,
    doc 98 §11). Not yet seen live: first real riskier save on the panel will send it (owner to try: e.g. master
    OFF → DRY, then ↩ Undo).
