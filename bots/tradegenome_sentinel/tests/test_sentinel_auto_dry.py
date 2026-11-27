@@ -15,9 +15,11 @@ NOW = 1795725036000  # 27 Nov 2026 20:30:36 UTC
 RULES = {"risk_pct": "0.5", "max_trades_day": "3", "chase_r": "0.3", "chase_level": "hard", "min_rr": "1.5",
          "rr_level": "hard", "news_min": "30", "news_level": "hard", "sessions": ["asia", "london", "new_york"],
          "slippage_r": "0.1", "entry_order": "market", "book_half": "no", "target_r": "0", "stop_atr_level": "soft",
-         "bias_level": "soft"}
+         "bias_level": "soft", "size_method": "risk", "size_qty": "0", "risk_by": "pct", "risk_money": "0"}
 ACCOUNT = {"master": "dry", "change_wait": "next_0600", "max_risk_pct": "1", "max_open_risk_pct": "2", "max_leverage": "5",
-           "max_open_trades": "3", "max_trades_day": "6", "daily_loss_floor_r": "-5", "max_qty_xau": "0.01"}
+           "max_open_trades": "3", "max_trades_day": "6", "daily_loss_floor_r": "-5", "max_qty_xau_INR": "0.25",
+           "max_qty_xau_USDT": "0.01"}
+CEIL = {"xau": {"INR": "0.25", "USDT": "0.05"}}
 SIG = {"engine": "emabuy", "key": "long|1795723200000", "at_ms": NOW - 36_000, "side": "long", "entry": "3578.91",
        "stop": "3570.84", "target": None, "trail": True}
 REGISTRY = {"strategies": [{"id": "ema-buy-15m", "engine": "emabuy", "entry": "market"},
@@ -26,11 +28,12 @@ REGISTRY = {"strategies": [{"id": "ema-buy-15m", "engine": "emabuy", "entry": "m
 EXCHANGE = {"quantity_increment": "0.001", "min_quantity": "0.001", "min_notional": "0", "price_increment": "0.01"}
 
 
-def doc(master="dry", usdt="one_click", inr="paper", account=None):
+def doc(master="dry", usdt="one_click", inr="off", account=None, cell=None):
     body = {"account": {**ACCOUNT, "master": master, **(account or {})}, "default": RULES,
             "strategies": {"ema-buy-15m": {"name": "EMA buy 15M", "timeframe": "15M", "markets": {"xau": "Gold"},
-                                           "rules": RULES, "modes": {"xau": {"INR": inr, "USDT": usdt}}}},
-            "version": 7, "locked_modes": ["auto"], "qty_ceiling": {"xau": "0.05"}}
+                                           "rules": RULES, "modes": {"xau": {"INR": inr, "USDT": usdt}},
+                                           "cells": {"xau": {"INR": RULES, "USDT": {**RULES, **(cell or {})}}}}},
+            "version": 7, "locked_modes": ["auto"], "qty_ceiling": CEIL}
     body["hash"] = hashlib.sha256(json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
     return body
 
@@ -135,19 +138,43 @@ def test_daily_counts_block():
 
 # ---- size and order --------------------------------------------------------------------------------------------------
 
-def test_size_uses_the_smaller_risk_and_your_max_quantity():
-    # USDT 500 × 0.5 % = 2.5 USDT ÷ 8.07 = 0.309 → capped by your max quantity 0.01
-    out = G.plan(SIG, "xau", "USDT", RULES, ACCOUNT, {"xau": "0.05"}, facts())
+def P(rules=None, wallet="USDT", account=None, **f):
+    return G.plan(SIG, "xau", wallet, {**RULES, **(rules or {})}, {**ACCOUNT, **(account or {})}, CEIL, facts(**f))
+
+
+def test_risk_based_uses_the_smaller_risk_and_your_max_quantity():
+    # USDT 500 × 0.5 % = 2.5 USDT ÷ 8.07 = 0.309 → capped by your max quantity 0.01 (USDT)
+    out = P()
     assert out["qty"] == "0.01" and out["decided_by"] == "your max quantity" and out["risk_pct_used"] == "0.5"
-    small = G.plan(SIG, "xau", "USDT", {**RULES, "risk_pct": "2"}, {**ACCOUNT, "max_risk_pct": "0.05", "max_qty_xau": "1"},
-                   {"xau": "0.05"}, facts())
-    assert small["risk_pct_used"] == "0.05" and small["qty"] == "0.03"  # 0.25 USDT ÷ 8.07 = 0.0309 → 0.030
-    assert G.plan(SIG, "xag", "USDT", RULES, ACCOUNT, {"xau": "0.05"}, facts())["blocked"].startswith("no max quantity for xag")
+    small = P({"risk_pct": "2"}, account={"max_risk_pct": "0.05", "max_qty_xau_USDT": "1"})
+    assert small["risk_pct_used"] == "0.05" and small["qty"] == "0.03"  # 0.25 USDT ÷ 8.07 = 0.0309 → 0.030 (ceiling 0.05)
+    assert G.plan(SIG, "xag", "USDT", RULES, ACCOUNT, CEIL, facts())["blocked"].startswith("no max quantity for xag in the USDT")
+
+
+def test_risk_as_a_fixed_amount():
+    out = P({"risk_by": "money", "risk_money": "0.3"}, account={"max_qty_xau_USDT": "1"})  # $0.30 of $500 = 0.06 % → 0.3 ÷ 8.07
+    assert out["risk_pct_used"] == "0.06" and out["qty"] == "0.037"
+
+
+def test_fixed_reduced_when_the_sl_is_far():
+    near = P({"size_method": "fixed_capped", "size_qty": "0.1", "risk_pct": "1"}, wallet="INR")
+    assert near["qty"] == "0.1" and near["decided_by"] == "fixed size"  # ₹1,000 risk ÷ 90 ÷ 8.07 = 1.37 > 0.1
+    far = P({"size_method": "fixed_capped", "size_qty": "0.25", "risk_by": "money", "risk_money": "100"}, wallet="INR")
+    assert far["qty"] == "0.137" and far["decided_by"].startswith("reduced from 0.25: the SL is far")  # ₹100 ÷ 90 ÷ 8.07
+
+
+def test_fixed_is_skipped_never_resized_when_its_risk_is_over_your_max():
+    ok = P({"size_method": "fixed", "size_qty": "0.25"}, wallet="INR")  # 0.25 × 8.07 × 90 = ₹181 < 1 % of ₹100,000
+    assert ok["qty"] == "0.25" and ok["decided_by"] == "fixed size" and ok["risk_wallet"] == "181.57"
+    over = P({"size_method": "fixed", "size_qty": "0.25"}, wallet="INR", account={"max_risk_pct": "0.1"})  # max ₹100
+    assert over["qty"] is None and "skipped, never resized" in over["blocked"]
+    assert P({"size_method": "fixed", "size_qty": "0.3"}, wallet="INR", account={"max_qty_xau_INR": "0.25"})["blocked"].startswith(
+        "fixed size 0.3 is above your max quantity 0.25")
 
 
 def test_open_risk_from_other_trades_lowers_the_size():
     pos = [Position("xag", "INR", "long", Decimal("10"), Decimal("100"), Decimal("80"))]  # 200 USDT × 90 = 18,000 INR at risk
-    out = G.plan(SIG, "xau", "USDT", RULES, {**ACCOUNT, "max_qty_xau": "1"}, {"xau": "0.05"}, facts(positions=pos))
+    out = P(account={"max_qty_xau_USDT": "1"}, positions=pos)
     assert out["qty"] is None and "no room left" in out["blocked"]
 
 
@@ -193,6 +220,7 @@ def test_dry_logs_one_would_send_per_one_click_cell_and_never_twice(tmp_path):
     rows = r.step(NOW)
     assert [(x["wallet"], x["outcome"]) for x in rows] == [("USDT", "would_send")], "INR is Paper: untouched"
     assert rows[0]["order"]["order"]["total_quantity"] == "0.01" and rows[0]["settings_version"] == 7
+    assert rows[0]["size"]["method"] == "risk"
     assert r.step(NOW + 5000) == []
     assert check(read(tmp_path / "log.jsonl")) is None
 

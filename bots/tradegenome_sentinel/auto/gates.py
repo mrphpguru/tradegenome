@@ -15,7 +15,7 @@ max quantity for the market.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
+from decimal import ROUND_CEILING, ROUND_DOWN, ROUND_FLOOR, Decimal
 
 from bots.tradegenome_sentinel.coach import rules as coach_rules
 from bots.tradegenome_sentinel.coach import size as coach_size
@@ -134,32 +134,64 @@ def _group(market: str) -> str | None:
 
 
 def plan(sig: dict, market: str, wallet: str, rules: dict, account: dict, qty_ceiling: dict, facts: Facts) -> dict:
-    """The quantity (coach calculator + your max quantity) and the decided-by trail; blocked when there is none."""
-    if not facts.wallets:
-        return {"qty": None, "blocked": "no wallet balance read"}
-    risk_pct = min(d(rules.get("risk_pct", "0")), d(account.get("max_risk_pct", "0")))
-    crules = {"wallet": wallet, "risk_pct": str(risk_pct), "group": _group(market),
+    """The quantity for this cell (owner 27 Nov 2026), by the cell's method:
+    - risk: risk ÷ SL distance (the coach's calculator: open risk, leverage, lot step, smallest order);
+    - fixed_capped: the fixed quantity, reduced when the SL is far so the risk stays within the cell's risk;
+    - fixed: the fixed quantity, SKIPPED (never resized) when its risk is above your max risk per trade or the open-risk /
+      margin limits leave no room for it.
+    Risk = % of the wallet, or a fixed amount in the wallet's currency; never above your max risk per trade %.
+    Then the max quantity for this market × wallet (your limit, under the code ceiling)."""
+    w = (facts.wallets or {}).get(wallet)
+    if not w:
+        return {"qty": None, "blocked": f"no {wallet} wallet balance read"}
+    ceiling = (qty_ceiling.get(market) or {}).get(wallet)
+    if ceiling is None:
+        return {"qty": None, "blocked": f"no max quantity for {market} in the {wallet} wallet yet (owner decision)"}
+    cap = min(d(account.get(f"max_qty_{market}_{wallet}", ceiling)), d(ceiling))
+    bal, max_pct = d(w["balance"]), d(account.get("max_risk_pct", "0"))
+    if rules.get("risk_by") == "money":
+        want = d(rules.get("risk_money", "0")) / bal * 100 if bal > 0 else Decimal(0)
+    else:
+        want = d(rules.get("risk_pct", "0"))
+    method = rules.get("size_method", "risk")
+    pct = max_pct if method == "fixed" else min(want, max_pct)
+    crules = {"wallet": wallet, "risk_pct": str(pct), "group": _group(market),
               "limits": {"open_risk_pct": {"on": True, "hard": True, "value": str(account.get("max_open_risk_pct"))},
                          "leverage_max": {"on": True, "hard": True, "value": str(account.get("max_leverage"))}}}
     kind = "partial_trail" if rules.get("book_half") == "yes" and d(rules.get("target_r", "0")) > 0 else "full"
     r = coach_size.size(market=market, side=sig["side"], entry=sig["entry"], stop=sig["stop"], rules=crules,
                         wallets=facts.wallets, rate=facts.rate, exchange=facts.exchange, positions=facts.positions,
                         groups=coach_rules.GROUPS, plan_kind=kind)
-    out = r.to_json()
-    if r.blocked:
-        return {**out, "qty": None}
-    if market not in qty_ceiling:
-        return {**out, "qty": None, "blocked": f"no max quantity for {market} yet (owner decision)"}
-    cap = min(d(account.get(f"max_qty_{market}", "0")), d(qty_ceiling[market]))
+    out = {**r.to_json(), "method": method, "risk_pct_used": format(pct.normalize(), "f"), "max_qty": format(cap.normalize(), "f")}
     step = d(facts.exchange.get("quantity_increment") or "0")
-    q = r.qty
-    if q > cap:
-        q = (cap / step).to_integral_value(ROUND_FLOOR) * step if step > 0 else cap
-        out["decided_by"] = "your max quantity"
+    floor = (lambda q: (q / step).to_integral_value(ROUND_FLOOR) * step) if step > 0 else (lambda q: q)
+    fixed = floor(d(rules.get("size_qty", "0")))
+    if method == "fixed":
+        if fixed <= 0:
+            return {**out, "qty": None, "blocked": "fixed size: no quantity set for this cell"}
+        if fixed > cap:
+            return {**out, "qty": None, "blocked": f"fixed size {fixed.normalize()} is above your max quantity {cap.normalize()}"}
+        if r.blocked or fixed > r.qty:
+            return {**out, "qty": None, "blocked": f"fixed size {fixed.normalize()} risks more than your limits allow "
+                                                   f"(max {max_pct.normalize()} % of the wallet, open risk, margin): skipped, never resized"}
+        q, by = fixed, "fixed size"
+    else:
+        if r.blocked:
+            return {**out, "qty": None}
+        q, by = r.qty, r.decided_by
+        if method == "fixed_capped":
+            if fixed <= 0:
+                return {**out, "qty": None, "blocked": "fixed size: no quantity set for this cell"}
+            if fixed <= q:
+                q, by = fixed, "fixed size"
+            else:
+                by = f"reduced from {fixed.normalize()}: the SL is far ({by})"
+        if q > cap:
+            q, by = floor(cap), "your max quantity"
         if q < r.min_qty or q <= 0:
-            return {**out, "qty": None, "blocked": f"your max quantity {cap.normalize()} is below CoinDCX's smallest order"}
-    out["qty"] = format(q.normalize(), "f")
-    out["risk_pct_used"] = str(risk_pct)
+            return {**out, "qty": None, "blocked": "below CoinDCX's smallest order after your max quantity"}
+    out.update({"qty": format(q.normalize(), "f"), "decided_by": by,
+                "risk_wallet": str((q * abs(d(sig["entry"]) - d(sig["stop"])) * (facts.rate if wallet == "INR" and facts.rate else 1)).quantize(Decimal("0.01"), ROUND_DOWN))})
     return out
 
 

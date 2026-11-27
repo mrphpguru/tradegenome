@@ -91,7 +91,7 @@ class Runner:
         return out
 
     def decide(self, doc, master, sid, market, wallet, mode, sig, key, now_ms) -> dict:
-        rules, account = S.rules(doc, sid), doc["account"]
+        rules, account = S.rules(doc, sid, market, wallet) or {}, doc["account"]
         pair = self.src.pair(market)
         cell_n, all_n = self._counts(sid, now_ms)
         facts = self.src.facts(market, pair, wallet, now_ms)
@@ -102,6 +102,8 @@ class Runner:
         order = None
         if v["pass"] and size and size.get("qty"):
             order = G.body(str(rules.get("entry_order", "market")), sig, pair, wallet, size["qty"], rules, facts.exchange)
+        if not rules:
+            v = {**v, "pass": False, "failed": ["no rules for this cell on the panel"]}
         if not v["pass"]:
             outcome, why = "skip", "failed: " + ", ".join(v["failed"])
         elif order is None:

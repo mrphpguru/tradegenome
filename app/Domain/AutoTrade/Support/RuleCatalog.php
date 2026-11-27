@@ -23,6 +23,9 @@ final class RuleCatalog
 
     public const STRATEGY_PREFIX = 'strategy:';
 
+    /** One strategy × market × wallet (owner 27 Nov 2026): any rule of its own, over the strategy's, over Default; and its size. */
+    public const CELL_PREFIX = 'cell:';
+
     /**
      * Automation per strategy × market × wallet (owner 27 Nov 2026): Off, or On with how — One-click (you press Place +
      * PIN) or Auto (placed with no question). Alerts and the paper record are NOT set here: every live strategy keeps
@@ -49,8 +52,17 @@ final class RuleCatalog
 
     public const LEVELS = ['hard' => 'Hard', 'soft' => 'Soft', 'off' => 'Off'];
 
-    /** Max quantity per market: the code's ceiling. A market not listed cannot be traded by Sentinel (owner decision). */
-    public const QTY_CEILING = ['xau' => '0.05'];
+    /**
+     * Max quantity per trade, per market and wallet: the code's ceiling (owner 27 Nov 2026, INR: gold 0.25, silver 1,
+     * crude 2, natural gas 50; USDT: gold 0.05 from 26 Nov, others not given yet). A market × wallet not listed cannot be
+     * traded by Sentinel. Changing a ceiling is a code change with the owner's yes.
+     */
+    public const QTY_CEILING = [
+        'xau' => ['INR' => '0.25', 'USDT' => '0.05'],
+        'xag' => ['INR' => '1'],
+        'cl' => ['INR' => '2'],
+        'natgas' => ['INR' => '50'],
+    ];
 
     /** Checks that are always hard and cannot be changed (doc 98 §3.3, §3.4, §3.6). */
     public const ALWAYS_ON = [
@@ -88,9 +100,12 @@ final class RuleCatalog
                 'default' => '-5', 'min' => '-10', 'ceiling' => '-0.5', 'riskier' => 'down',
                 'help' => 'Hand and Sentinel trades together; reached = no new Sentinel entries until 06:00 IST.'],
         ];
-        foreach (self::QTY_CEILING as $market => $ceiling) {
-            $rows['max_qty_'.$market] = ['group' => 'Your limits', 'label' => 'Max quantity · '.strtoupper($market), 'type' => 'number',
-                'unit' => '', 'default' => '0.01', 'min' => '0', 'ceiling' => $ceiling, 'riskier' => 'up', 'market' => $market];
+        foreach (self::QTY_CEILING as $market => $wallets) {
+            foreach ($wallets as $wallet => $ceiling) {
+                $rows['max_qty_'.$market.'_'.$wallet] = ['group' => 'Your limits', 'label' => 'Max quantity · '.strtoupper($market).' · '.$wallet,
+                    'type' => 'number', 'unit' => '', 'default' => $ceiling, 'min' => '0', 'ceiling' => $ceiling, 'riskier' => 'up',
+                    'market' => $market, 'wallet' => $wallet];
+            }
         }
 
         return $rows;
@@ -160,6 +175,37 @@ final class RuleCatalog
         ];
     }
 
+    /**
+     * A cell's size (cell scope only; every other rule can also be set on a cell). Not set = risk-based with the risk
+     * per trade the cell inherits.
+     */
+    public static function sizeRules(): array
+    {
+        return [
+            'size_method' => ['group' => 'Size', 'label' => 'How the quantity is set', 'type' => 'choice', 'default' => 'risk',
+                'options' => ['risk' => 'Risk-based: the quantity follows the SL', 'fixed_capped' => 'Fixed, reduced when the SL is far',
+                    'fixed' => 'Fixed quantity'],
+                'order' => ['risk', 'fixed_capped', 'fixed']],
+            'size_qty' => ['group' => 'Size', 'label' => 'Quantity (fixed methods)', 'type' => 'number', 'unit' => '',
+                'default' => '0', 'min' => '0', 'ceiling' => '1000000', 'riskier' => 'up', 'hide_ceiling' => true],
+            'risk_by' => ['group' => 'Size', 'label' => 'Risk per trade as', 'type' => 'choice', 'default' => 'pct',
+                'options' => ['pct' => '% of the wallet (Risk per trade below)', 'money' => 'A fixed amount']],
+            'risk_money' => ['group' => 'Size', 'label' => 'Risk per trade, fixed amount', 'type' => 'number', 'unit' => 'in the wallet\'s currency',
+                'default' => '0', 'min' => '0', 'ceiling' => '1000000', 'riskier' => 'up', 'hide_ceiling' => true],
+        ];
+    }
+
+    public static function cellScope(string $strategy, string $market, string $wallet): string
+    {
+        return self::CELL_PREFIX.self::modeKey($strategy, $market, $wallet);
+    }
+
+    /** @return array{0: string, 1: string, 2: string} strategy, market, wallet */
+    public static function cellParts(string $scope): array
+    {
+        return array_pad(explode('|', substr($scope, strlen(self::CELL_PREFIX))), 3, '');
+    }
+
     public static function strategyScope(string $id): string
     {
         return self::STRATEGY_PREFIX.$id;
@@ -180,8 +226,8 @@ final class RuleCatalog
             return ['label' => 'Mode', 'type' => 'choice', 'default' => self::DEFAULT_MODE, 'options' => self::MODES,
                 'order' => array_keys(self::MODES)];
         }
-        if ($scope === self::SCOPE_DEFAULT || str_starts_with($scope, self::STRATEGY_PREFIX)) {
-            $d = self::rules()[$key] ?? null;
+        if ($scope === self::SCOPE_DEFAULT || str_starts_with($scope, self::STRATEGY_PREFIX) || str_starts_with($scope, self::CELL_PREFIX)) {
+            $d = self::rules()[$key] ?? (str_starts_with($scope, self::CELL_PREFIX) ? self::sizeRules()[$key] ?? null : null);
 
             return $d === null ? null : ($d['type'] === 'level' ? $d + ['options' => self::LEVELS, 'order' => ['hard', 'soft', 'off']] : $d);
         }

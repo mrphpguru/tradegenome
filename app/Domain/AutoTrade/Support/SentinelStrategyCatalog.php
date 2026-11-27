@@ -61,7 +61,7 @@ final class SentinelStrategyCatalog
     }
 
     /** Why this cell cannot be automated, or null when it can (Off is always allowed). */
-    public function whyNotAutomatable(string $strategy, string $market): ?string
+    public function whyNotAutomatable(string $strategy, string $market, string $wallet): ?string
     {
         $s = $this->strategies()[$strategy] ?? null;
         if ($s === null || ! isset($s['markets'][$market])) {
@@ -72,8 +72,8 @@ final class SentinelStrategyCatalog
                 ? 'not available yet: limit-order entries need their own design'
                 : 'not available: how it enters is not declared';
         }
-        if (! array_key_exists($market, RuleCatalog::QTY_CEILING)) {
-            return 'no max quantity for '.$s['markets'][$market].' yet (set in code with your yes)';
+        if (! isset(RuleCatalog::QTY_CEILING[$market][$wallet])) {
+            return 'no max quantity for '.$s['markets'][$market].' in the '.$wallet.' wallet yet (set in code with your yes)';
         }
 
         return null;

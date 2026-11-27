@@ -6,7 +6,7 @@
     $ist = static fn ($t) => $t?->setTimezone(AutoTradeChangeService::WAIT_TZ)->format('j M H:i');
     $waitText = $accountDefs['change_wait']['options'][$acc['change_wait']] ?? $acc['change_wait'];
     $groups = static fn (array $defs) => collect($defs)->reject(fn ($d) => ! empty($d['hidden']))->groupBy('group', true);
-    $activeTab = $tab === 'strategy' ? 'strategies' : $tab;
+    $activeTab = in_array($tab, ['strategy', 'cell'], true) ? 'strategies' : $tab;
 @endphp
 
 <div class="space-y-6">
@@ -121,7 +121,9 @@
 
             <section class="{{ $card }} p-5 sm:p-6" aria-labelledby="ov-modes">
                 <h2 id="ov-modes" class="text-sm font-semibold text-slate-900">Automated now</h2>
-                @php($on = collect($effective['strategies'])->flatMap(fn ($s, $id) => collect($s['modes'])->flatMap(fn ($w, $m) => collect($w)->reject(fn ($mode) => $mode === 'off')->map(fn ($mode, $wallet) => $s['name'].' · '.$s['markets'][$m].' · '.$wallet.' — '.RuleCatalog::MODES[$mode]))->values()))
+                @php
+                    $on = collect($effective['strategies'])->flatMap(fn ($s, $id) => collect($s['modes'])->flatMap(fn ($w, $m) => collect($w)->reject(fn ($mode) => $mode === 'off')->map(fn ($mode, $wallet) => $s['name'].' · '.$s['markets'][$m].' · '.$wallet.' — '.RuleCatalog::MODES[$mode]))->values());
+                @endphp
                 @forelse ($on as $line)
                     <p class="mt-2 text-sm text-slate-700">{{ $line }}</p>
                 @empty
@@ -162,12 +164,14 @@
                     @endif
                     <div class="mt-3 grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr))]">
                         @foreach ($s['markets'] as $market => $marketLabel)
-                            @php($why = $whyNot($id, $market))
                             <div class="rounded-xl border border-slate-200 p-3">
                                 <p class="text-sm font-medium text-slate-900">{{ $marketLabel }}</p>
                                 @foreach (RuleCatalog::WALLETS as $wallet)
-                                    @php($mode = $modes[$id][$market][$wallet] ?? 'off')
-                                    @php($on = $mode !== 'off')
+                                    @php
+                                        $mode = $modes[$id][$market][$wallet] ?? 'off';
+                                        $on = $mode !== 'off';
+                                        $whyW = $whyNot($id, $market, $wallet);
+                                    @endphp
                                     <div class="mt-2 flex items-center justify-between gap-3 border-t border-slate-100 pt-2 first-of-type:border-0">
                                         <div class="min-w-0">
                                             <p class="text-sm text-slate-700">{{ $wallet }} wallet</p>
@@ -181,18 +185,35 @@
                                                     <option value="auto" disabled>Auto (locked)</option>
                                                 </select>
                                             @endif
-                                            <x-tg.switch :on="$on" :disabled="$why !== null && ! $on" label="Automate {{ $s['name'] }} {{ $marketLabel }} {{ $wallet }}"
+                                            <x-tg.switch :on="$on" :disabled="$whyW !== null && ! $on" label="Automate {{ $s['name'] }} {{ $marketLabel }} {{ $wallet }}"
                                                          wire:click="toggleAutomate('{{ $id }}', '{{ $market }}', '{{ $wallet }}')" />
                                         </div>
                                     </div>
-                                    @php($wait = $pending->first(fn ($c) => $c->scope === RuleCatalog::SCOPE_MODE && $c->key === RuleCatalog::modeKey($id, $market, $wallet)))
+                                    @php
+                                        $cr = $s['cells'][$market][$wallet];
+                                        $cur = $wallet === 'INR' ? '₹' : '$';
+                                        $riskText = $cr['risk_by']['value'] === 'money' ? 'risk '.$cur.$cr['risk_money']['value'] : 'risk '.$cr['risk_pct']['value'].' % of wallet';
+                                        $sizeText = match ($cr['size_method']['value']) {
+                                            'fixed' => 'Fixed '.$cr['size_qty']['value'],
+                                            'fixed_capped' => 'Fixed '.$cr['size_qty']['value'].', less when SL is far ('.$riskText.')',
+                                            default => 'Quantity from the SL ('.$riskText.')',
+                                        };
+                                        $ownCount = collect($cr)->where('from', 'cell')->count();
+                                    @endphp
+                                    @if ($whyW && ! $on)
+                                        <p class="mt-1 text-xs text-slate-500">Cannot be switched on: {{ $whyW }}.</p>
+                                    @endif
+                                    <div class="mt-1 flex flex-wrap items-center justify-between gap-2">
+                                        <p class="min-w-0 text-xs text-slate-600">Size: {{ $sizeText }}{{ $ownCount ? ' · '.$ownCount.' own rule'.($ownCount === 1 ? '' : 's') : '' }}</p>
+                                        <button type="button" wire:click="openCell('{{ $id }}', '{{ $market }}', '{{ $wallet }}')" class="text-xs font-medium text-primary-600 hover:underline">Rules &amp; size →</button>
+                                    </div>
+                                    @php
+                                        $wait = $pending->first(fn ($c) => $c->scope === RuleCatalog::SCOPE_MODE && $c->key === RuleCatalog::modeKey($id, $market, $wallet));
+                                    @endphp
                                     @if ($wait)
                                         <p class="mt-1 text-xs text-amber-700">Saved: {{ $wait->new_value === 'off' ? 'Off' : 'On · '.(RuleCatalog::MODES[$wait->new_value] ?? $wait->new_value) }} from {{ $ist($wait->effective_at) }} IST</p>
                                     @endif
                                 @endforeach
-                                @if ($why)
-                                    <p class="mt-2 text-xs text-slate-500">Cannot be switched on: {{ $why }}.</p>
-                                @endif
                             </div>
                         @endforeach
                     </div>
@@ -206,10 +227,20 @@
     @endif
 
     {{-- DEFAULT RULES / ONE STRATEGY'S RULES --}}
-    @if ($tab === 'default' || $tab === 'strategy')
-        @php($isStrategy = $tab === 'strategy')
+    @if ($tab === 'default' || $tab === 'strategy' || $tab === 'cell')
+        @php
+            $isCell = $tab === 'cell';
+            $isStrategy = $tab === 'strategy' || $isCell;  // a level that inherits from the one above
+            [$cs, $cm, $cw] = $isCell ? explode('|', $cell) : ['', '', ''];
+            $defsHere = $isCell ? $sizeDefs + $ruleDefs : $ruleDefs;
+            $inheritWord = $isCell ? 'Inherit' : 'Default';
+        @endphp
         <section class="{{ $card }} p-5 sm:p-6" aria-labelledby="ru-h">
-            @if ($isStrategy)
+            @if ($isCell)
+                <button type="button" wire:click="show('strategies')" class="text-sm font-medium text-primary-600 hover:underline">← All strategies</button>
+                <h2 id="ru-h" class="mt-2 text-lg font-semibold text-slate-900">{{ $effective['strategies'][$cs]['name'] }} · {{ $effective['strategies'][$cs]['markets'][$cm] }} · {{ $cw }} wallet</h2>
+                <p class="mt-1 text-sm text-slate-500">This strategy in this market and wallet. Each rule is inherited (the strategy's own, else Default) until you untick Inherit; then it is this one's own. Size: not set = risk-based with the risk per trade below.</p>
+            @elseif ($isStrategy)
                 <button type="button" wire:click="show('strategies')" class="text-sm font-medium text-primary-600 hover:underline">← All strategies</button>
                 <h2 id="ru-h" class="mt-2 text-lg font-semibold text-slate-900">{{ $effective['strategies'][$strategy]['name'] }} · rules</h2>
                 <p class="mt-1 text-sm text-slate-500">Each rule follows Default until you untick it; then it is this strategy's own.</p>
@@ -218,14 +249,18 @@
                 <p class="mt-1 text-sm text-slate-500">Used by every strategy, except where a strategy has its own rule. Hard blocks the trade · Soft warns (in Auto it blocks) · Off.</p>
             @endif
 
-            @foreach ($groups($ruleDefs) as $group => $defs)
+            @foreach ($groups($defsHere) as $group => $defs)
                 <h3 class="mt-6 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ $group }}</h3>
                 @foreach ($defs as $key => $def)
-                    @php($inherit = $isStrategy && ! empty($useDefault[$key]))
+                    @php
+                        $inherit = $isStrategy && ! empty($useDefault[$key]);
+                    @endphp
                     <div class="mt-3 grid gap-2 border-t border-slate-100 pt-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center" wire:key="rule-{{ $key }}">
                         <div class="min-w-0">
                             <label for="f-{{ $key }}" class="text-sm text-slate-900">{{ $def['label'] }}</label>
-                            @if (isset($def['ceiling']) && $def['type'] === 'number')<p class="text-xs text-slate-400">safety ceiling {{ $def['ceiling'] }}</p>@endif
+                            @if (isset($def['ceiling']) && $def['type'] === 'number' && empty($def['hide_ceiling']))<p class="text-xs text-slate-400">safety ceiling {{ $def['ceiling'] }}</p>@endif
+                            @if ($isCell && $key === 'size_qty')<p class="text-xs text-slate-400">max here: {{ $acc['max_qty_'.$cm.'_'.$cw] ?? 'none yet' }} (Limits)</p>@endif
+                            @if ($isCell && $key === 'risk_money')<p class="text-xs text-slate-400">in {{ $cw === 'INR' ? '₹' : '$' }}; never above your max risk per trade (Limits)</p>@endif
                             @error('form.'.$key) <p class="text-sm text-rose-600" role="alert">{{ $message }}</p> @enderror
                         </div>
                         <div class="flex flex-wrap items-center gap-3 sm:justify-end">
@@ -235,11 +270,11 @@
                             @endif
                             @if ($isStrategy)
                                 <label class="inline-flex min-h-[2.25rem] items-center gap-2 text-sm text-slate-600">
-                                    <input type="checkbox" wire:model.live="useDefault.{{ $key }}" class="rounded border-slate-300 text-primary-600 focus:ring-primary-500"> Default
+                                    <input type="checkbox" wire:model.live="useDefault.{{ $key }}" class="rounded border-slate-300 text-primary-600 focus:ring-primary-500"> {{ $inheritWord }}
                                 </label>
                                 @if (isset($def['level_key']))
                                     <label class="inline-flex min-h-[2.25rem] items-center gap-2 text-sm text-slate-600">
-                                        <input type="checkbox" wire:model.live="useDefault.{{ $def['level_key'] }}" class="rounded border-slate-300 text-primary-600 focus:ring-primary-500"> Default check
+                                        <input type="checkbox" wire:model.live="useDefault.{{ $def['level_key'] }}" class="rounded border-slate-300 text-primary-600 focus:ring-primary-500"> {{ $inheritWord }} check
                                     </label>
                                 @endif
                             @endif
@@ -247,7 +282,7 @@
                     </div>
                 @endforeach
             @endforeach
-            @include('livewire.auto-trade.confirm', ['what' => $isStrategy ? 'strategy' : 'default'])
+            @include('livewire.auto-trade.confirm', ['what' => $isCell ? 'cell' : ($isStrategy ? 'strategy' : 'default')])
         </section>
     @endif
 
@@ -271,7 +306,7 @@
                 @endforeach
             @endforeach
             <p class="mt-4 text-xs text-slate-500">
-                Markets without a quantity limit here ({{ collect($effective['strategies'])->flatMap(fn ($s) => $s['markets'])->except(array_keys(RuleCatalog::QTY_CEILING))->unique()->implode(', ') ?: 'none' }})
+                Markets and wallets without a max quantity here ({{ collect($effective['strategies'])->flatMap(fn ($s) => $s['markets'])->unique()->flatMap(fn ($label, $m) => collect(RuleCatalog::WALLETS)->reject(fn ($w) => isset(RuleCatalog::QTY_CEILING[$m][$w]))->map(fn ($w) => $label.' '.$w))->implode(', ') ?: 'none' }})
                 cannot be traded by Sentinel until their safety ceiling is agreed.
                 A safer change works at once; a riskier one (more risk, a mode up, a check loosened, LIVE, a shorter wait) waits.
             </p>

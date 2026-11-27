@@ -56,6 +56,17 @@ You can hand over **any** trade, even one you opened by hand, and Sentinel runs 
 > shows "not available yet" until a limit-entry design exists; a market without a max quantity cannot be switched on.
 > Stored Paper / Alert / veto values became Off (migration 2026_11_27_100000); History still shows them as "(old)".
 > The table below is the original design, kept for the record.
+>
+> **Rules per cell and size (owner 27 Nov 2026):** "it must have its own rule, if not set then it takes the default";
+> "strategy rule not limited to size, it can overwrite any rule of the default one"; "in gold EMA5 I take 0.25 XAU in
+> the INR wallet but 0.10 in USDT"; "in some instruments I take a fixed qty, in some according to the SL".
+> Three levels, each overriding any rule it sets: **Default → strategy → cell** (strategy × market × wallet, page
+> "Rules & size"). Size lives on the cell: **Risk-based** (quantity from the SL; the default when not set), **Fixed,
+> reduced when the SL is far** (min of the fixed quantity and risk ÷ SL), **Fixed** (skipped, never resized, when its
+> risk is over your max risk per trade or the open-risk / margin limits; owner: "yes"). Risk = % of the wallet or a
+> fixed amount in the wallet's currency, never above your max risk %. **Max quantity per trade, per market × wallet
+> (code ceiling = default limit):** INR gold 0.25 · silver 1 · crude 2 · natural gas 50; USDT gold 0.05 (others not
+> given yet = cannot be switched on).
 
 | Mode | What happens on a ready signal | Needs |
 |---|---|---|

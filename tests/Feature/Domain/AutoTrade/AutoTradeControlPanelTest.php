@@ -391,7 +391,7 @@ class AutoTradeControlPanelTest extends TestCase
             ->assertSee('Automate a strategy')
             ->assertDontSee('Paper')
             ->assertSee('Cannot be switched on: not available yet: limit-order entries need their own design.')
-            ->assertSee('Cannot be switched on: no max quantity for Silver yet')
+            ->assertSee('Cannot be switched on: no max quantity for Silver in the USDT wallet yet')
             ->call('toggleAutomate', 'ema-buy-15m', 'xau', 'USDT')
             ->assertSet('modes.ema-buy-15m.xau.USDT', 'one_click')
             ->assertSee('Automated · One-click')
@@ -410,5 +410,64 @@ class AutoTradeControlPanelTest extends TestCase
         $this->assertSame(['off', 'off'], [$m['ema-buy-15m']['modes']['xau']['INR'], $m['ema-buy-15m']['modes']['xau']['USDT']]);
         $this->assertSame('one_click', $m['ema5-snapback']['modes']['xau']['USDT']);
         $this->assertSame('Paper (old)', app(AutoTradeChangeText::class)->value('mode', 'ema-buy-15m|xau|INR', 'paper'));
+    }
+
+    public function test_a_cell_inherits_from_the_strategy_and_default_and_can_have_its_own_rules_and_size(): void
+    {
+        $now = $this->at('2026-11-26 10:00');
+        $this->changes->request($this->user->id, RuleCatalog::strategyScope('ema5-snapback'), ['news_min' => '45'], now: $now);
+        $cell = RuleCatalog::cellScope('ema5-snapback', 'xau', 'INR');
+        $r = $this->changes->request($this->user->id, $cell, ['size_method' => 'fixed_capped', 'size_qty' => '0.25', 'risk_by' => 'money',
+            'risk_money' => '2000', 'chase_r' => '0.2'], now: $now);
+        $this->changes->applyDue($this->at('2026-11-27 00:30'));
+
+        $c = $this->settings->effective($this->user->id)['strategies']['ema5-snapback']['cells']['xau'];
+        $this->assertSame(['45', 'strategy'], [$c['INR']['news_min']['value'], $c['INR']['news_min']['from']]);
+        $this->assertSame(['0.2', 'cell'], [$c['INR']['chase_r']['value'], $c['INR']['chase_r']['from']]);
+        $this->assertSame(['0.25', 'fixed_capped'], [$c['INR']['size_qty']['value'], $c['INR']['size_method']['value']]);
+        $this->assertSame(['0.3', 'default'], [$c['USDT']['chase_r']['value'], $c['USDT']['chase_r']['from']], 'the other wallet is untouched');
+        $this->assertSame('risk', $c['USDT']['size_method']['value'], 'no size set = risk-based');
+
+        $json = $this->getJson('/internal/sentinel/auto-trade/settings', ['X-Sentinel-Key' => self::KEY])->json();
+        $this->assertSame('2000', $json['strategies']['ema5-snapback']['cells']['xau']['INR']['risk_money']);
+        $this->assertSame(['INR' => '0.25', 'USDT' => '0.05'], $json['qty_ceiling']['xau']);
+
+        // back to inherit
+        $this->changes->request($this->user->id, $cell, [], ['chase_r'], now: $this->at('2026-11-27 01:00'));
+        $this->changes->applyDue($this->at('2026-11-28 00:30'));
+        $this->assertSame('default', $this->settings->effective($this->user->id)['strategies']['ema5-snapback']['cells']['xau']['INR']['chase_r']['from']);
+        $this->assertSame('Fixed, reduced when the SL is far', app(AutoTradeChangeText::class)->value($cell, 'size_method', 'fixed_capped'));
+        $this->assertStringStartsWith('EMA5 snap-back · Gold · INR · ', app(AutoTradeChangeText::class)->label($cell, 'size_qty'));
+    }
+
+    public function test_a_cell_quantity_above_its_max_or_without_a_max_is_refused(): void
+    {
+        foreach ([[RuleCatalog::cellScope('ema5-snapback', 'xau', 'INR'), '0.3'], [RuleCatalog::cellScope('ema5-snapback', 'xau', 'USDT'), '0.06'],
+            [RuleCatalog::cellScope('ema-buy-15m', 'xag', 'USDT'), '0.5']] as [$scope, $q]) {
+            try {
+                $this->changes->request($this->user->id, $scope, ['size_qty' => $q]);
+                $this->fail('refused expected '.$scope);
+            } catch (AutoTradeChangeRefused) {
+            }
+        }
+        $this->changes->request($this->user->id, RuleCatalog::cellScope('ema-buy-15m', 'xag', 'INR'), ['size_qty' => '1']);
+        $this->assertSame(1, AutoTradeChange::query()->count());
+    }
+
+    public function test_the_cell_page_saves_its_own_size_with_the_password(): void
+    {
+        $this->actingAs($this->user);
+        Livewire::test(AutoTradePanel::class, ['tab' => 'strategies'])
+            ->assertSee('Size: Quantity from the SL (risk 0.5 % of wallet)')
+            ->call('openCell', 'ema5-snapback', 'xau', 'INR')
+            ->assertSee('EMA5 snap-back · Gold · INR wallet')
+            ->assertSee('How the quantity is set')
+            ->set('useDefault.size_method', false)->set('form.size_method', 'fixed')
+            ->set('useDefault.size_qty', false)->set('form.size_qty', '0.1')
+            ->call('askSave', 'cell')->set('password', 'secret-pw')->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame(['size_method', 'size_qty'], AutoTradeChange::query()->orderBy('id')->pluck('key')->all());
+        $this->assertSame(RuleCatalog::cellScope('ema5-snapback', 'xau', 'INR'), AutoTradeChange::query()->value('scope'));
     }
 }

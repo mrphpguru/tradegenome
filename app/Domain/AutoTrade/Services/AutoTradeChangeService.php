@@ -38,8 +38,8 @@ final class AutoTradeChangeService
     {
         $now ??= CarbonImmutable::now('UTC');
         $this->assertScope($scope, array_keys($values));
-        if ($toDefault !== [] && ! str_starts_with($scope, RuleCatalog::STRATEGY_PREFIX)) {
-            throw new AutoTradeChangeRefused(['scope' => 'only a strategy\'s own rules can go back to Default']);
+        if ($toDefault !== [] && ! str_starts_with($scope, RuleCatalog::STRATEGY_PREFIX) && ! str_starts_with($scope, RuleCatalog::CELL_PREFIX)) {
+            throw new AutoTradeChangeRefused(['scope' => 'only a strategy\'s or a cell\'s own rules can go back to the level above']);
         }
 
         $plan = [];
@@ -68,7 +68,11 @@ final class AutoTradeChangeService
 
                 continue;
             }
-            $plan[$key] = [$def, $this->settings->current($userId, RuleCatalog::SCOPE_DEFAULT, $key), true];
+            $above = str_starts_with($scope, RuleCatalog::CELL_PREFIX)
+                ? (isset(RuleCatalog::sizeRules()[$key]) ? RuleCatalog::sizeRules()[$key]['default']
+                    : $this->settings->current($userId, RuleCatalog::strategyScope(RuleCatalog::cellParts($scope)[0]), $key))
+                : $this->settings->current($userId, RuleCatalog::SCOPE_DEFAULT, $key);
+            $plan[$key] = [$def, $above, true];
         }
         if ($errors !== []) {
             throw new AutoTradeChangeRefused($errors);
@@ -234,6 +238,14 @@ final class AutoTradeChangeService
 
             return;
         }
+        if (str_starts_with($scope, RuleCatalog::CELL_PREFIX)) {
+            [$strategy, $market, $wallet] = RuleCatalog::cellParts($scope);
+            if (! in_array($wallet, RuleCatalog::WALLETS, true) || ! $this->catalog->has($strategy, $market)) {
+                throw new AutoTradeChangeRefused(['scope' => 'no such strategy, market or wallet']);
+            }
+
+            return;
+        }
         if ($scope === RuleCatalog::SCOPE_MODE) {
             foreach ($keys as $key) {
                 $parts = explode('|', (string) $key);
@@ -254,9 +266,20 @@ final class AutoTradeChangeService
             throw new InvalidArgumentException('Auto is locked until the ladder is built and a strategy has passed its holdout (doc 98 §8)');
         }
         if ($scope === RuleCatalog::SCOPE_MODE && $value !== 'off') {
-            [$strategy, $market] = explode('|', $key);
-            if (($why = $this->catalog->whyNotAutomatable($strategy, $market)) !== null) {
+            [$strategy, $market, $wallet] = explode('|', $key);
+            if (($why = $this->catalog->whyNotAutomatable($strategy, $market, $wallet)) !== null) {
                 throw new InvalidArgumentException($why);
+            }
+        }
+        if (str_starts_with($scope, RuleCatalog::CELL_PREFIX) && $key === 'size_qty') {
+            [, $market, $wallet] = RuleCatalog::cellParts($scope);
+            $ceiling = RuleCatalog::QTY_CEILING[$market][$wallet] ?? null;
+            if ($ceiling === null) {
+                throw new InvalidArgumentException('no max quantity for this market and wallet yet');
+            }
+            $max = (string) $this->settings->current($userId, RuleCatalog::SCOPE_ACCOUNT, 'max_qty_'.$market.'_'.$wallet);
+            if (bccomp((string) $value, $max, 6) > 0) {
+                throw new InvalidArgumentException('your max quantity here is '.$max.' (Limits)');
             }
         }
         $def = RuleCatalog::definition($scope, $key) ?? [];

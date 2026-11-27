@@ -44,8 +44,11 @@ def mode(doc: dict, strategy: str, market: str, wallet: str) -> str:
     return "off" if m in (doc.get("locked_modes") or []) else m
 
 
-def rules(doc: dict, strategy: str) -> dict:
-    return ((doc.get("strategies") or {}).get(strategy) or {}).get("rules") or {}
+def rules(doc: dict, strategy: str, market: str, wallet: str) -> dict | None:
+    """The cell's rules in force (its own, else the strategy's, else Default — resolved by Laravel) incl. its size;
+    None when the panel has no such cell (then nothing is planned)."""
+    cell = (((doc.get("strategies") or {}).get(strategy) or {}).get("cells") or {})
+    return ((cell.get(market) or {}).get(wallet)) or None
 
 
 class Settings:

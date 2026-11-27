@@ -39,12 +39,25 @@ final class AutoTradeSettings
                 $rules[$key] = ['value' => array_key_exists($key, $own) ? $own[$key] : $value, 'own' => array_key_exists($key, $own)];
             }
             $modes = [];
+            $cells = [];
             foreach ($s['markets'] as $market => $label) {
                 foreach (RuleCatalog::WALLETS as $wallet) {
                     $modes[$market][$wallet] = $stored[RuleCatalog::SCOPE_MODE][RuleCatalog::modeKey($id, $market, $wallet)] ?? RuleCatalog::DEFAULT_MODE;
+                    $mine = $stored[RuleCatalog::cellScope($id, $market, $wallet)] ?? [];
+                    $cellRules = [];
+                    foreach ($rules as $key => $r) {
+                        $cellRules[$key] = array_key_exists($key, $mine)
+                            ? ['value' => $mine[$key], 'from' => 'cell']
+                            : ['value' => $r['value'], 'from' => $r['own'] ? 'strategy' : 'default'];
+                    }
+                    foreach (RuleCatalog::sizeRules() as $key => $def) {
+                        $cellRules[$key] = array_key_exists($key, $mine)
+                            ? ['value' => $mine[$key], 'from' => 'cell'] : ['value' => $def['default'], 'from' => 'default'];
+                    }
+                    $cells[$market][$wallet] = $cellRules;
                 }
             }
-            $strategies[$id] = $s + ['rules' => $rules, 'modes' => $modes];
+            $strategies[$id] = $s + ['rules' => $rules, 'modes' => $modes, 'cells' => $cells];
         }
 
         return [
@@ -62,6 +75,11 @@ final class AutoTradeSettings
         if ($row !== null) {
             return $row->value;
         }
+        if (str_starts_with($scope, RuleCatalog::CELL_PREFIX)) {
+            return isset(RuleCatalog::sizeRules()[$key])
+                ? RuleCatalog::sizeRules()[$key]['default']
+                : $this->current($userId, RuleCatalog::strategyScope(RuleCatalog::cellParts($scope)[0]), $key);
+        }
         if (str_starts_with($scope, RuleCatalog::STRATEGY_PREFIX)) {
             return $this->current($userId, RuleCatalog::SCOPE_DEFAULT, $key);
         }
@@ -75,6 +93,8 @@ final class AutoTradeSettings
         $e = $this->effective($userId);
         foreach ($e['strategies'] as $id => $s) {
             $e['strategies'][$id]['rules'] = array_map(static fn (array $r) => $r['value'], $s['rules']);
+            $e['strategies'][$id]['cells'] = array_map(static fn (array $w) => array_map(
+                static fn (array $rules) => array_map(static fn (array $r) => $r['value'], $rules), $w), $s['cells']);
         }
         $e['locked_modes'] = RuleCatalog::LOCKED_MODES;
         $e['qty_ceiling'] = RuleCatalog::QTY_CEILING;

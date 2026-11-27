@@ -19,7 +19,7 @@
         @endforeach
     </span>
 @else
-    <select id="{{ $id }}" wire:model="form.{{ $key }}" @disabled($disabled) class="{{ $input }} pr-8">
+    <select id="{{ $id }}" wire:model="form.{{ $key }}" @disabled($disabled) class="{{ $input }} max-w-full truncate pr-8">
         @foreach ($def['options'] as $value => $text)
             <option value="{{ $value }}">{{ $text }}</option>
         @endforeach

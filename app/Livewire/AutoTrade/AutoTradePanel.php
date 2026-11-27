@@ -32,6 +32,10 @@ class AutoTradePanel extends Component
     #[Url(as: 's', except: '')]
     public string $strategy = '';
 
+    /** The open cell (strategy|market|wallet) on the 'cell' page. */
+    #[Url(as: 'c', except: '')]
+    public string $cell = '';
+
     /** The values being edited for the open form (Default, a strategy, or the account). */
     public array $form = [];
 
@@ -47,7 +51,7 @@ class AutoTradePanel extends Component
 
     public function mount(): void
     {
-        $this->tab = array_key_exists($this->tab, self::TABS) || $this->tab === 'strategy' ? $this->tab : 'overview';
+        $this->tab = array_key_exists($this->tab, self::TABS) || in_array($this->tab, ['strategy', 'cell'], true) ? $this->tab : 'overview';
         $this->load();
     }
 
@@ -115,6 +119,13 @@ class AutoTradePanel extends Component
         session()->flash('auto_trade_saved', $this->summary($result));
     }
 
+    /** One strategy × market × wallet's own rules and size (owner 27 Nov 2026). */
+    public function openCell(string $strategy, string $market, string $wallet): void
+    {
+        $this->cell = RuleCatalog::modeKey($strategy, $market, $wallet);
+        $this->show('cell');
+    }
+
     /** The Automate switch of one strategy × market × wallet: Off ↔ One-click (saved with the Save button, as before). */
     public function toggleAutomate(string $strategy, string $market, string $wallet): void
     {
@@ -154,7 +165,8 @@ class AutoTradePanel extends Component
             'history' => $this->tab === 'history'
                 ? AutoTradeChange::query()->where('user_id', $uid)->orderByDesc('id')->limit(200)->get() : collect(),
             'sentinel' => $sentinel,
-            'whyNot' => fn (string $id, string $market) => app(SentinelStrategyCatalog::class)->whyNotAutomatable($id, $market),
+            'whyNot' => fn (string $id, string $market, string $wallet) => app(SentinelStrategyCatalog::class)->whyNotAutomatable($id, $market, $wallet),
+            'sizeDefs' => RuleCatalog::sizeRules(),
             'label' => fn (string $scope, string $key) => $this->label($scope, $key),
             'show' => fn (string $scope, string $key, mixed $v) => $this->display($scope, $key, $v),
         ]);
@@ -167,15 +179,23 @@ class AutoTradePanel extends Component
         if ($this->tab === 'strategy' && ! isset($e['strategies'][$this->strategy])) {
             $this->tab = 'strategies';
         }
+        [$cs, $cm, $cw] = array_pad(explode('|', $this->cell), 3, '');
+        if ($this->tab === 'cell' && ! isset($e['strategies'][$cs]['cells'][$cm][$cw])) {
+            $this->tab = 'strategies';
+        }
         $this->useDefault = [];
         $this->form = match ($this->tab) {
             'default' => $e['default'],
             'limits' => $e['account'],
             'strategy' => array_map(static fn (array $r) => $r['value'], $e['strategies'][$this->strategy]['rules']),
+            'cell' => array_map(static fn (array $r) => $r['value'], $e['strategies'][$cs]['cells'][$cm][$cw]),
             default => [],
         };
         if ($this->tab === 'strategy') {
             $this->useDefault = array_map(static fn (array $r) => ! $r['own'], $e['strategies'][$this->strategy]['rules']);
+        }
+        if ($this->tab === 'cell') {
+            $this->useDefault = array_map(static fn (array $r) => $r['from'] !== 'cell', $e['strategies'][$cs]['cells'][$cm][$cw]);
         }
     }
 
@@ -196,6 +216,23 @@ class AutoTradePanel extends Component
             }
 
             return [RuleCatalog::SCOPE_MODE, $values, []];
+        }
+        if ($what === 'cell') {
+            [$cs, $cm, $cw] = explode('|', $this->cell);
+            $values = [];
+            $toDefault = [];
+            foreach ($e['strategies'][$cs]['cells'][$cm][$cw] as $key => $r) {
+                $own = $r['from'] === 'cell';
+                if (! empty($this->useDefault[$key])) {
+                    if ($own) {
+                        $toDefault[] = $key;
+                    }
+                } elseif (! $own || ! $this->equal(RuleCatalog::definition(RuleCatalog::cellScope($cs, $cm, $cw), $key), $r['value'], $this->form[$key] ?? null)) {
+                    $values[$key] = $this->form[$key] ?? null;
+                }
+            }
+
+            return [RuleCatalog::cellScope($cs, $cm, $cw), $values, $toDefault];
         }
         if ($what === 'strategy') {
             $values = [];
