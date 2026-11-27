@@ -22,3 +22,5 @@ OI) since 27 Nov; `backup > 0` for long = SmartAPI trouble worth a TODO line. Re
 
 Since 27 Nov (doc 18) the Feed Guard also keeps the backtest dataset nightly (settle → reconcile → trim → one ops
 message); `php artisan market:dataset status` shows the last day's coverage and which brokers are proven the same.
+Also since 27 Nov: `contracts` in market:health-json = the contract roll from the control panel (futures job ran, nearest
+contracts registered, option expiries as the panel says); the Feed Guard repairs it by itself.
