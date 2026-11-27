@@ -38,6 +38,18 @@ one trade without knowing.
 6. **Every backtest records its dataset**: rule version + per-day source + coverage %, so the same test gives the same
    answer later and two results can be compared honestly.
 
+The three brokers and what each one can give (owner 27 Nov: "Kotak Neo also — we have 3"):
+
+| | Kotak Neo | Angel One SmartAPI | Fyers |
+|---|---|---|---|
+| Live quotes (LTP, OI, depth, circuit) | ✅ every field, many contracts per request | ✅ every field, ≤ 50 tokens per request | price, bid/ask, volume only (OI/depth: one symbol per request) |
+| Option chains | ✅ (quote per leg, batched) — NSE primary today | ✅ (quote per leg) — MCX primary today | ✅ whole chain in ONE request |
+| 1-min bars, history | ❌ no candle API (KN-1) | ✅ | ✅ (whole day per request) |
+| 1-min bars, live | only by building them ourselves from its live stream (WebSocket, ≤ 200 scrips; the sidecar has only a discovery stub today) | ✅ | ✅ |
+| Limits | own pacing (doc 17 Z2) | 10/s, data key | Standard plan 5/s, 50/min, 5,000/day |
+
+So every data type has at least two brokers, and option chains and futures quotes have all three.
+
 How the three APIs are used (inside each plan's limits, doc 17 Z2):
 
 | | Primary (canonical) | Parallel / standby (stored separately, used only where proven equivalent) |
@@ -45,7 +57,7 @@ How the three APIs are used (inside each plan's limits, doc 17 Z2):
 | NSE option chains | Kotak | Fyers whole chain in one request (front expiries of NIFTY, BANKNIFTY, SENSEX every minute ≈ 3/min; others every 5 min); SmartAPI as today's failover |
 | MCX option chains | SmartAPI | Kotak |
 | Futures quotes | SmartAPI | Kotak every minute (1 request) — already proven equivalent; Fyers price only |
-| 1-min bars | SmartAPI | Fyers once after each close (one request returns the whole day per instrument: ~32/day), stored as its own series; bars can be fetched later, so no need to pull them live |
+| 1-min bars | SmartAPI | Kotak: our own 1-min bars from its live stream (R2b, a new series measured like any other — a bar we build from ticks is not automatically equal to a broker's bar); Fyers once after each close (one request returns the whole day per instrument: ~32/day), stored as its own series; bars can be fetched later, so no need to pull them live |
 | End of day | bhavcopy (exchange) | the referee for all of the above |
 
 ## 3 · Steps (each proven before the next; dated lines in docs/TODO.md)
@@ -58,6 +70,9 @@ How the three APIs are used (inside each plan's limits, doc 17 Z2):
   to their own series instead — nothing is lost, nothing is mixed.
 - **R2 · Parallel capture within budget**: Fyers NSE chains, Kotak MCX chains, Kotak futures quotes every minute.
   Chain failover rows keep their source and are marked not-canonical unless proven equivalent.
+- **R2b · Kotak live bars**: Kotak stream (≤ 200 scrips) → our own 1-min bars for the futures + indices we trade,
+  stored as provider `kotak`. Kept only if R0-style measurement shows them identical to SmartAPI's; else they stay a
+  standby series for checking, never mixed in.
 - **R3 · Equivalence table** (data, owner-approved per field, from ≥ 5 sessions of R0/R2), versioned.
 - **R4 · Research view** (canonical series + provenance + holes), the only thing a backtest reads. Existing mixed
   minutes are labelled, not deleted.
