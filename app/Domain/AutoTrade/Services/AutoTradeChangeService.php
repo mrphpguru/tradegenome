@@ -251,7 +251,13 @@ final class AutoTradeChangeService
     private function assertAllowed(int $userId, string $scope, string $key, mixed $value): void
     {
         if ($scope === RuleCatalog::SCOPE_MODE && in_array($value, RuleCatalog::LOCKED_MODES, true)) {
-            throw new InvalidArgumentException('Auto modes are locked until the ladder is built and a strategy has passed its holdout (doc 98 §8)');
+            throw new InvalidArgumentException('Auto is locked until the ladder is built and a strategy has passed its holdout (doc 98 §8)');
+        }
+        if ($scope === RuleCatalog::SCOPE_MODE && $value !== 'off') {
+            [$strategy, $market] = explode('|', $key);
+            if (($why = $this->catalog->whyNotAutomatable($strategy, $market)) !== null) {
+                throw new InvalidArgumentException($why);
+            }
         }
         $def = RuleCatalog::definition($scope, $key) ?? [];
         if (isset($def['account_max'])) {

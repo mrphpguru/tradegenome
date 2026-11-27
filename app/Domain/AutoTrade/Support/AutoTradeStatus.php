@@ -45,7 +45,7 @@ final class AutoTradeStatus
         foreach ($effective['strategies'] ?? [] as $id => $s) {
             foreach ($s['modes'] ?? [] as $market => $wallets) {
                 foreach ($wallets as $wallet => $mode) {
-                    if (! in_array($mode, ['off', 'paper'], true)) {
+                    if ($mode !== 'off') {
                         $oneClick[] = $label(RuleCatalog::SCOPE_MODE, RuleCatalog::modeKey($id, $market, $wallet))
                             .' ('.(RuleCatalog::MODES[$mode] ?? $mode).')';
                     }
@@ -56,7 +56,7 @@ final class AutoTradeStatus
 
         $facts = [
             ['Orders sent to CoinDCX', 'None. Sending is not built yet.'],
-            ['Strategies that may trade', $oneClick === [] ? 'None. Every strategy is on Paper.' : implode(' · ', $oneClick)],
+            ['Strategies that may trade', $oneClick === [] ? 'None. Automation is off for every strategy.' : implode(' · ', $oneClick)],
             ['Waiting changes', match ($pending->count()) {
                 0 => 'None',
                 1 => $this->text->line($first).' · takes effect '.$ist($first->effective_at),

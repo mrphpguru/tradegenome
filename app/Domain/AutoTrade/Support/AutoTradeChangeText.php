@@ -38,6 +38,9 @@ final class AutoTradeChangeText
             return '—';
         }
         $def = RuleCatalog::definition($scope, $key) ?? [];
+        if ($scope === RuleCatalog::SCOPE_MODE && is_string($v) && isset(RuleCatalog::OLD_MODES[$v])) {
+            return RuleCatalog::OLD_MODES[$v];
+        }
         if (is_array($v)) {
             return implode(', ', array_map(static fn ($x) => $def['options'][$x] ?? $x, $v)) ?: 'none';
         }

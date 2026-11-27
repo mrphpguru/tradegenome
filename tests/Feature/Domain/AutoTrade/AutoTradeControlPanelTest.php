@@ -3,9 +3,11 @@
 namespace Tests\Feature\Domain\AutoTrade;
 
 use App\Domain\AutoTrade\Models\AutoTradeChange;
+use App\Domain\AutoTrade\Models\AutoTradeSetting;
 use App\Domain\AutoTrade\Services\AutoTradeChangeService;
 use App\Domain\AutoTrade\Services\AutoTradeSettings;
 use App\Domain\AutoTrade\Support\AutoTradeChangeRefused;
+use App\Domain\AutoTrade\Support\AutoTradeChangeText;
 use App\Domain\AutoTrade\Support\RuleCatalog;
 use App\Livewire\AutoTrade\AutoTradePanel;
 use App\Models\User;
@@ -35,11 +37,13 @@ class AutoTradeControlPanelTest extends TestCase
         parent::setUp();
         $this->registry = tempnam(sys_get_temp_dir(), 'reg');
         file_put_contents($this->registry, json_encode([
-            'markets' => [['key' => 'xau', 'label' => 'Gold'], ['key' => 'xag', 'label' => 'Silver']],
+            'markets' => [['key' => 'xau', 'label' => 'Gold'], ['key' => 'xag', 'label' => 'Silver'], ['key' => 'cl', 'label' => 'Crude']],
             'strategies' => [
-                ['id' => 'ema-buy-15m', 'name' => 'EMA buy 15M', 'timeframe' => '15M', 'markets' => ['xau' => [], 'xag' => []]],
-                ['id' => 'ema5-snapback', 'name' => 'EMA5 snap-back', 'markets' => ['xau' => []]],
-                ['id' => 'old', 'name' => 'Old', 'status' => 'retired', 'markets' => ['xau' => []]],
+                ['id' => 'ema-buy-15m', 'name' => 'EMA buy 15M', 'timeframe' => '15M', 'entry' => 'market',
+                    'markets' => ['xau' => ['status' => 'live'], 'xag' => ['status' => 'live'], 'cl' => ['status' => 'not tested']]],
+                ['id' => 'ema5-snapback', 'name' => 'EMA5 snap-back', 'entry' => 'market', 'markets' => ['xau' => ['status' => 'live']]],
+                ['id' => 'ng-fvg-choch', 'name' => 'FVG after CHoCH', 'entry' => 'limit', 'markets' => ['cl' => ['status' => 'live']]],
+                ['id' => 'old', 'name' => 'Old', 'status' => 'retired', 'entry' => 'market', 'markets' => ['xau' => ['status' => 'live']]],
             ],
         ]));
         config(['sentinel.registry_path' => $this->registry, 'sentinel.journal.key' => self::KEY]);
@@ -67,8 +71,9 @@ class AutoTradeControlPanelTest extends TestCase
         $this->assertSame('off', $e['account']['master']);
         $this->assertSame('next_0600', $e['account']['change_wait']);
         $this->assertSame('0.5', $e['default']['risk_pct']);
-        $this->assertSame(['ema-buy-15m', 'ema5-snapback'], array_keys($e['strategies']), 'retired strategies are left out');
-        $this->assertSame('paper', $e['strategies']['ema-buy-15m']['modes']['xag']['USDT']);
+        $this->assertSame(['ema-buy-15m', 'ema5-snapback', 'ng-fvg-choch'], array_keys($e['strategies']), 'retired strategies are left out');
+        $this->assertSame('off', $e['strategies']['ema-buy-15m']['modes']['xag']['USDT']);
+        $this->assertArrayNotHasKey('cl', $e['strategies']['ema-buy-15m']['markets'], 'a market that is not live is not listed');
         $this->assertFalse($e['strategies']['ema-buy-15m']['rules']['risk_pct']['own']);
     }
 
@@ -155,7 +160,10 @@ class AutoTradeControlPanelTest extends TestCase
             [RuleCatalog::SCOPE_DEFAULT, ['risk_pct' => '1.5']],                         // your limit 1
             [RuleCatalog::SCOPE_DEFAULT, ['risk_pct' => 'abc']],
             [RuleCatalog::SCOPE_MODE, ['ema-buy-15m|xau|USDT' => 'auto']],              // locked
-            [RuleCatalog::SCOPE_MODE, ['ema5-snapback|xag|USDT' => 'alert']],           // not a market of that strategy
+            [RuleCatalog::SCOPE_MODE, ['ema5-snapback|xag|USDT' => 'one_click']],       // not a market of that strategy
+            [RuleCatalog::SCOPE_MODE, ['ema-buy-15m|xau|USDT' => 'paper']],             // removed mode
+            [RuleCatalog::SCOPE_MODE, ['ng-fvg-choch|cl|USDT' => 'one_click']],         // limit entry: not yet
+            [RuleCatalog::SCOPE_MODE, ['ema-buy-15m|xag|USDT' => 'one_click']],         // no max quantity for silver
             [RuleCatalog::strategyScope('nope'), ['risk_pct' => '0.5']],
         ] as [$scope, $values]) {
             try {
@@ -170,10 +178,11 @@ class AutoTradeControlPanelTest extends TestCase
     public function test_modes_raise_with_a_wait_and_lower_at_once(): void
     {
         $now = $this->at('2026-11-26 10:00');
-        $r = $this->changes->request($this->user->id, RuleCatalog::SCOPE_MODE, ['ema-buy-15m|xau|USDT' => 'one_click', 'ema5-snapback|xau|INR' => 'off'], now: $now);
-
-        $this->assertSame('ema5-snapback|xau|INR', $r['applied'][0]->key);
-        $this->assertSame('ema-buy-15m|xau|USDT', $r['pending'][0]->key);
+        $r = $this->changes->request($this->user->id, RuleCatalog::SCOPE_MODE, ['ema-buy-15m|xau|USDT' => 'one_click'], now: $now);
+        $this->assertSame('ema-buy-15m|xau|USDT', $r['pending'][0]->key, 'switching on waits');
+        $this->changes->applyDue($this->at('2026-11-27 00:30'));
+        $r = $this->changes->request($this->user->id, RuleCatalog::SCOPE_MODE, ['ema-buy-15m|xau|USDT' => 'off'], now: $this->at('2026-11-27 01:00'));
+        $this->assertSame('ema-buy-15m|xau|USDT', $r['applied'][0]->key, 'switching off works at once');
     }
 
     public function test_the_log_is_hash_chained(): void
@@ -236,7 +245,7 @@ class AutoTradeControlPanelTest extends TestCase
             ->call('save')
             ->assertHasNoErrors();
         $this->assertSame('one_click', AutoTradeChange::query()->where('status', 'pending')->value('new_value'));
-        Livewire::test(AutoTradePanel::class)->call('show', 'strategies')->assertSee('→ One-click at');
+        Livewire::test(AutoTradePanel::class)->call('show', 'strategies')->assertSee('Saved: On · One-click from');
 
         foreach (['overview', 'limits', 'history'] as $tab) {
             Livewire::test(AutoTradePanel::class)->call('show', $tab)->assertOk();
@@ -251,7 +260,8 @@ class AutoTradeControlPanelTest extends TestCase
         $json = $this->getJson('/internal/sentinel/auto-trade/settings', ['X-Sentinel-Key' => self::KEY])->assertOk()->json();
         $this->assertSame('off', $json['account']['master']);
         $this->assertSame('0.5', $json['strategies']['ema-buy-15m']['rules']['risk_pct']);
-        $this->assertSame(['auto_veto', 'auto'], $json['locked_modes']);
+        $this->assertSame(['auto'], $json['locked_modes']);
+        $this->assertSame('market', $json['strategies']['ema-buy-15m']['entry']);
         $this->assertSame(64, strlen($json['hash']));
     }
 
@@ -349,7 +359,7 @@ class AutoTradeControlPanelTest extends TestCase
             ->assertSee('takes effect at the next 06:00 IST')
             ->assertSee('Auto trading is OFF')
             ->assertDontSeeHtml('wire:click="stopNow"')
-            ->assertSee('None. Every strategy is on Paper.')
+            ->assertSee('None. Automation is off for every strategy.')
             ->assertSee('None. Sending is not built yet.')
             ->assertDontSee('auto start');
 
@@ -372,5 +382,33 @@ class AutoTradeControlPanelTest extends TestCase
 
         array_map('unlink', glob($dir.'/*'));
         rmdir($dir);
+    }
+
+    public function test_strategies_tab_switch_shows_why_a_cell_cannot_be_automated(): void
+    {
+        $this->actingAs($this->user);
+        Livewire::test(AutoTradePanel::class, ['tab' => 'strategies'])
+            ->assertSee('Automate a strategy')
+            ->assertDontSee('Paper')
+            ->assertSee('Cannot be switched on: not available yet: limit-order entries need their own design.')
+            ->assertSee('Cannot be switched on: no max quantity for Silver yet')
+            ->call('toggleAutomate', 'ema-buy-15m', 'xau', 'USDT')
+            ->assertSet('modes.ema-buy-15m.xau.USDT', 'one_click')
+            ->assertSee('Automated · One-click')
+            ->call('toggleAutomate', 'ema-buy-15m', 'xau', 'USDT')
+            ->assertSet('modes.ema-buy-15m.xau.USDT', 'off');
+    }
+
+    public function test_the_migration_turns_removed_modes_into_off_and_history_keeps_their_names(): void
+    {
+        foreach (['ema-buy-15m|xau|INR' => 'paper', 'ema-buy-15m|xau|USDT' => 'alert', 'ema5-snapback|xau|USDT' => 'one_click'] as $k => $v) {
+            AutoTradeSetting::query()->create(['user_id' => $this->user->id, 'scope' => 'mode', 'key' => $k, 'value' => $v]);
+        }
+        (require database_path('migrations/2026_11_27_100000_auto_trade_modes_off_one_click_auto.php'))->up();
+
+        $m = $this->settings->effective($this->user->id)['strategies'];
+        $this->assertSame(['off', 'off'], [$m['ema-buy-15m']['modes']['xau']['INR'], $m['ema-buy-15m']['modes']['xau']['USDT']]);
+        $this->assertSame('one_click', $m['ema5-snapback']['modes']['xau']['USDT']);
+        $this->assertSame('Paper (old)', app(AutoTradeChangeText::class)->value('mode', 'ema-buy-15m|xau|INR', 'paper'));
     }
 }

@@ -10,6 +10,7 @@ use App\Domain\AutoTrade\Support\AutoTradeChangeText;
 use App\Domain\AutoTrade\Support\AutoTradeStatus;
 use App\Domain\AutoTrade\Support\RuleCatalog;
 use App\Domain\AutoTrade\Support\SentinelAutoState;
+use App\Domain\AutoTrade\Support\SentinelStrategyCatalog;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Url;
@@ -114,6 +115,13 @@ class AutoTradePanel extends Component
         session()->flash('auto_trade_saved', $this->summary($result));
     }
 
+    /** The Automate switch of one strategy × market × wallet: Off ↔ One-click (saved with the Save button, as before). */
+    public function toggleAutomate(string $strategy, string $market, string $wallet): void
+    {
+        $now = $this->modes[$strategy][$market][$wallet] ?? RuleCatalog::DEFAULT_MODE;
+        $this->modes[$strategy][$market][$wallet] = $now === 'off' ? 'one_click' : 'off';
+    }
+
     /** One tap, no password (it can only stop): master OFF at once and every waiting change cancelled. */
     public function stopNow(AutoTradeChangeService $changes): void
     {
@@ -146,6 +154,7 @@ class AutoTradePanel extends Component
             'history' => $this->tab === 'history'
                 ? AutoTradeChange::query()->where('user_id', $uid)->orderByDesc('id')->limit(200)->get() : collect(),
             'sentinel' => $sentinel,
+            'whyNot' => fn (string $id, string $market) => app(SentinelStrategyCatalog::class)->whyNotAutomatable($id, $market),
             'label' => fn (string $scope, string $key) => $this->label($scope, $key),
             'show' => fn (string $scope, string $key, mixed $v) => $this->display($scope, $key, $v),
         ]);

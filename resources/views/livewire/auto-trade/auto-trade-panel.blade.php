@@ -120,12 +120,12 @@
             </section>
 
             <section class="{{ $card }} p-5 sm:p-6" aria-labelledby="ov-modes">
-                <h2 id="ov-modes" class="text-sm font-semibold text-slate-900">Modes in force</h2>
-                @php($on = collect($effective['strategies'])->flatMap(fn ($s, $id) => collect($s['modes'])->flatMap(fn ($w, $m) => collect($w)->reject(fn ($mode) => in_array($mode, ['off', 'paper'], true))->map(fn ($mode, $wallet) => $s['name'].' · '.$s['markets'][$m].' · '.$wallet.' — '.RuleCatalog::MODES[$mode]))->values()))
+                <h2 id="ov-modes" class="text-sm font-semibold text-slate-900">Automated now</h2>
+                @php($on = collect($effective['strategies'])->flatMap(fn ($s, $id) => collect($s['modes'])->flatMap(fn ($w, $m) => collect($w)->reject(fn ($mode) => $mode === 'off')->map(fn ($mode, $wallet) => $s['name'].' · '.$s['markets'][$m].' · '.$wallet.' — '.RuleCatalog::MODES[$mode]))->values()))
                 @forelse ($on as $line)
                     <p class="mt-2 text-sm text-slate-700">{{ $line }}</p>
                 @empty
-                    <p class="mt-3 text-sm text-slate-500">Every strategy is on Paper or Off.</p>
+                    <p class="mt-3 text-sm text-slate-500">No strategy is automated. Alerts and the paper record run as always.</p>
                 @endforelse
                 <p class="mt-3 text-xs text-slate-500">Nothing is sent to a broker yet: placing orders is the execution step (doc 99).</p>
             </section>
@@ -139,11 +139,15 @@
         </div>
     @endif
 
-    {{-- STRATEGIES: modes --}}
+    {{-- STRATEGIES: automation per strategy · market · wallet (owner 27 Nov 2026) --}}
     @if ($tab === 'strategies')
         <section class="{{ $card }} p-5 sm:p-6" aria-labelledby="st-h">
-            <h2 id="st-h" class="text-sm font-semibold text-slate-900">Mode per strategy, market and wallet</h2>
-            <p class="mt-1 text-xs text-slate-500">Off · Paper (recorded only) · Alert (you trade by hand) · One-click (you approve each order). Auto modes stay locked until the ladder is built and a strategy has passed its holdout.</p>
+            <h2 id="st-h" class="text-sm font-semibold text-slate-900">Automate a strategy</h2>
+            <p class="mt-1 max-w-3xl text-sm text-slate-600">
+                Switch on to let Sentinel place this strategy's trades in that wallet. <span class="font-medium">One-click</span>: you press Place and your PIN on each trade.
+                <span class="font-medium">Auto</span>: placed with no question (locked until a strategy has earned it).
+                Alerts and the paper record continue exactly as today, on or off.
+            </p>
             @error('modes') <p class="mt-2 text-sm text-rose-600" role="alert">{{ $message }}</p> @enderror
             @forelse ($effective['strategies'] as $id => $s)
                 <div class="mt-5 border-t border-slate-100 pt-4">
@@ -153,24 +157,42 @@
                             Rules · {{ collect($s['rules'])->where('own', true)->count() ?: 'all' }} {{ collect($s['rules'])->where('own', true)->count() ? 'own' : 'Default' }} →
                         </button>
                     </div>
-                    <div class="mt-3 grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr))]">
+                    @if ($s['markets'] === [])
+                        <p class="mt-2 text-sm text-slate-500">Not live on any market.</p>
+                    @endif
+                    <div class="mt-3 grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr))]">
                         @foreach ($s['markets'] as $market => $marketLabel)
-                            <div class="rounded-xl border border-slate-100 p-3">
-                                <p class="text-sm font-medium text-slate-700">{{ $marketLabel }}</p>
+                            @php($why = $whyNot($id, $market))
+                            <div class="rounded-xl border border-slate-200 p-3">
+                                <p class="text-sm font-medium text-slate-900">{{ $marketLabel }}</p>
                                 @foreach (RuleCatalog::WALLETS as $wallet)
-                                    <label class="mt-2 flex items-center justify-between gap-3 text-sm text-slate-600">
-                                        <span>{{ $wallet }}</span>
-                                        <select wire:model="modes.{{ $id }}.{{ $market }}.{{ $wallet }}" class="rounded-xl border border-slate-200 bg-white px-3 py-1.5 pr-8 text-sm text-slate-900 focus:border-primary-500 focus:ring-primary-500">
-                                            @foreach (RuleCatalog::MODES as $mode => $text)
-                                                <option value="{{ $mode }}" @disabled(in_array($mode, RuleCatalog::LOCKED_MODES, true))>{{ $text }}{{ in_array($mode, RuleCatalog::LOCKED_MODES, true) ? ' (locked)' : '' }}</option>
-                                            @endforeach
-                                        </select>
-                                    </label>
+                                    @php($mode = $modes[$id][$market][$wallet] ?? 'off')
+                                    @php($on = $mode !== 'off')
+                                    <div class="mt-2 flex items-center justify-between gap-3 border-t border-slate-100 pt-2 first-of-type:border-0">
+                                        <div class="min-w-0">
+                                            <p class="text-sm text-slate-700">{{ $wallet }} wallet</p>
+                                            <p class="text-xs {{ $on ? 'text-primary-700' : 'text-slate-500' }}">{{ $on ? 'Automated · '.RuleCatalog::MODES[$mode] : 'Not automated' }}</p>
+                                        </div>
+                                        <div class="flex items-center gap-2">
+                                            @if ($on)
+                                                <select wire:model.live="modes.{{ $id }}.{{ $market }}.{{ $wallet }}" aria-label="How: {{ $s['name'] }} {{ $marketLabel }} {{ $wallet }}"
+                                                        class="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 pr-8 text-sm text-slate-900 focus:border-primary-500 focus:ring-primary-500">
+                                                    <option value="one_click">One-click</option>
+                                                    <option value="auto" disabled>Auto (locked)</option>
+                                                </select>
+                                            @endif
+                                            <x-tg.switch :on="$on" :disabled="$why !== null && ! $on" label="Automate {{ $s['name'] }} {{ $marketLabel }} {{ $wallet }}"
+                                                         wire:click="toggleAutomate('{{ $id }}', '{{ $market }}', '{{ $wallet }}')" />
+                                        </div>
+                                    </div>
                                     @php($wait = $pending->first(fn ($c) => $c->scope === RuleCatalog::SCOPE_MODE && $c->key === RuleCatalog::modeKey($id, $market, $wallet)))
                                     @if ($wait)
-                                        <p class="mt-1 text-right text-xs text-amber-700">→ {{ RuleCatalog::MODES[$wait->new_value] ?? $wait->new_value }} at {{ $ist($wait->effective_at) }} IST</p>
+                                        <p class="mt-1 text-xs text-amber-700">Saved: {{ $wait->new_value === 'off' ? 'Off' : 'On · '.(RuleCatalog::MODES[$wait->new_value] ?? $wait->new_value) }} from {{ $ist($wait->effective_at) }} IST</p>
                                     @endif
                                 @endforeach
+                                @if ($why)
+                                    <p class="mt-2 text-xs text-slate-500">Cannot be switched on: {{ $why }}.</p>
+                                @endif
                             </div>
                         @endforeach
                     </div>
@@ -178,6 +200,7 @@
             @empty
                 <p class="mt-3 text-sm text-slate-500">No strategies: Sentinel's strategy registry was not found.</p>
             @endforelse
+            <p class="mt-4 text-xs text-slate-500">Switching on is a riskier change: it takes effect {{ ['next_0600' => 'at the next 06:00 IST', '1h' => 'after 1 hour', 'now' => 'at once'][$acc['change_wait']] ?? $waitText }}. Switching off works at once.</p>
             @include('livewire.auto-trade.confirm', ['what' => 'modes'])
         </section>
     @endif

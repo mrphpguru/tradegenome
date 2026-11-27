@@ -1,6 +1,6 @@
 # task.md — the live hand-over (read first, update last)
 
-**Last updated:** 27 Nov 2026 (17:05 IST) · **Rule (owner, 27 Nov):** several bots and Claude accounts work here on
+**Last updated:** 27 Nov 2026 (17:45 IST) · **Rule (owner, 27 Nov):** several bots and Claude accounts work here on
 several machines. Everyone works from this page. **Start:** `git pull`, read this file, then the newest
 dated lines of `docs/TODO.md`. **End:** add a dated line to `docs/TODO.md`, rewrite the sections below
 so they're true, commit and push to `main`. Don't start work that isn't listed here or in `TODO.md`
@@ -26,6 +26,7 @@ Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_t
 - **Fyers plan:** Standard or Prime (Standard is assumed: 50/min, 5,000/day).
 
 ## Next, in order
+0. **Strategies tab = Automate switch only (owner 27 Nov):** Off / One-click / Auto (locked); alerts + paper untouched; market-entry strategies only; LIVE markets only; FVG "not available yet". Built + deployed 17:45 IST.
 1. ~~Doc 79 §4.5–4.6 sizing + brakes~~ already built in Sentinel (`coach/size.py`, `coach/beats.py`, doc 82).
 2. Doc 99 execution design written; owner answered Q1–Q4 (doc 99 §11). **Build step 1 (DRY only) BUILT +
    deployed 27 Nov (doc 99 §12): job `sentinel@auto`.** To start seeing decisions the owner sets on the panel:

@@ -9,7 +9,12 @@ namespace App\Domain\AutoTrade\Support;
  */
 final class SentinelStrategyCatalog
 {
-    /** @return array<string, array{name: string, timeframe: ?string, markets: array<string, string>}> */
+    /**
+     * The registry's live strategies and only their LIVE markets (owner 27 Nov: automation is for what is live), with
+     * how each enters (`entry`: market = at once, limit = a resting order; none = not automatable).
+     *
+     * @return array<string, array{name: string, timeframe: ?string, entry: ?string, markets: array<string, string>}>
+     */
     public function strategies(): array
     {
         $registry = $this->registry();
@@ -26,11 +31,12 @@ final class SentinelStrategyCatalog
             }
             $markets = [];
             foreach (array_keys((array) ($s['markets'] ?? [])) as $key) {
-                if (($s['markets'][$key]['status'] ?? null) !== 'retired') {
+                if (($s['markets'][$key]['status'] ?? null) === 'live') {
                     $markets[(string) $key] = $labels[$key] ?? strtoupper((string) $key);
                 }
             }
-            $out[(string) $s['id']] = ['name' => (string) ($s['name'] ?? $s['id']), 'timeframe' => $s['timeframe'] ?? null, 'markets' => $markets];
+            $out[(string) $s['id']] = ['name' => (string) ($s['name'] ?? $s['id']), 'timeframe' => $s['timeframe'] ?? null,
+                'entry' => isset($s['entry']) ? (string) $s['entry'] : null, 'markets' => $markets];
         }
 
         return $out;
@@ -52,5 +58,24 @@ final class SentinelStrategyCatalog
         $data = json_decode((string) file_get_contents($path), true);
 
         return is_array($data) ? $data : [];
+    }
+
+    /** Why this cell cannot be automated, or null when it can (Off is always allowed). */
+    public function whyNotAutomatable(string $strategy, string $market): ?string
+    {
+        $s = $this->strategies()[$strategy] ?? null;
+        if ($s === null || ! isset($s['markets'][$market])) {
+            return 'not live on this market';
+        }
+        if ($s['entry'] !== RuleCatalog::AUTOMATABLE_ENTRY) {
+            return $s['entry'] === 'limit'
+                ? 'not available yet: limit-order entries need their own design'
+                : 'not available: how it enters is not declared';
+        }
+        if (! array_key_exists($market, RuleCatalog::QTY_CEILING)) {
+            return 'no max quantity for '.$s['markets'][$market].' yet (set in code with your yes)';
+        }
+
+        return null;
     }
 }

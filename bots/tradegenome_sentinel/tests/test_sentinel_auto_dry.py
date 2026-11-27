@@ -20,7 +20,9 @@ ACCOUNT = {"master": "dry", "change_wait": "next_0600", "max_risk_pct": "1", "ma
            "max_open_trades": "3", "max_trades_day": "6", "daily_loss_floor_r": "-5", "max_qty_xau": "0.01"}
 SIG = {"engine": "emabuy", "key": "long|1795723200000", "at_ms": NOW - 36_000, "side": "long", "entry": "3578.91",
        "stop": "3570.84", "target": None, "trail": True}
-REGISTRY = {"strategies": [{"id": "ema-buy-15m", "engine": "emabuy"}, {"id": "old", "engine": "x", "status": "retired"}]}
+REGISTRY = {"strategies": [{"id": "ema-buy-15m", "engine": "emabuy", "entry": "market"},
+                           {"id": "old", "engine": "x", "status": "retired", "entry": "market"},
+                           {"id": "ng-fvg-choch", "engine": "ngfvg", "entry": "limit"}]}
 EXCHANGE = {"quantity_increment": "0.001", "min_quantity": "0.001", "min_notional": "0", "price_increment": "0.01"}
 
 
@@ -28,7 +30,7 @@ def doc(master="dry", usdt="one_click", inr="paper", account=None):
     body = {"account": {**ACCOUNT, "master": master, **(account or {})}, "default": RULES,
             "strategies": {"ema-buy-15m": {"name": "EMA buy 15M", "timeframe": "15M", "markets": {"xau": "Gold"},
                                            "rules": RULES, "modes": {"xau": {"INR": inr, "USDT": usdt}}}},
-            "version": 7, "locked_modes": ["auto_veto", "auto"], "qty_ceiling": {"xau": "0.05"}}
+            "version": 7, "locked_modes": ["auto"], "qty_ceiling": {"xau": "0.05"}}
     body["hash"] = hashlib.sha256(json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
     return body
 
@@ -51,6 +53,11 @@ def test_settings_need_their_hash_and_every_part():
     assert S.mode(good, "ema-buy-15m", "xau", "USDT") == "one_click"
     locked = doc(usdt="auto")
     assert S.mode(locked, "ema-buy-15m", "xau", "USDT") == "off"
+
+
+def test_only_market_entry_strategies_are_ever_acted_on():
+    from bots.tradegenome_sentinel.auto.run import engines
+    assert engines(REGISTRY) == {"emabuy": "ema-buy-15m"}
 
 
 def test_settings_reader_fails_closed_on_errors_and_age():

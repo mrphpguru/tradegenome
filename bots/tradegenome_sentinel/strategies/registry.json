@@ -41,6 +41,7 @@
  "strategies": [
   {
    "id": "ema5-snapback",
+   "entry": "market",
    "name": "EMA5 snap-back",
    "version": "0.6",
    "timeframe": "3M",
@@ -220,6 +221,7 @@
   },
   {
    "id": "ema-buy-15m",
+   "entry": "market",
    "name": "EMA buy 15M",
    "version": "1.0",
    "timeframe": "15M",
@@ -335,6 +337,7 @@
   },
   {
    "id": "ema200-trendline",
+   "entry": "market",
    "name": "EMA200 trendline F1",
    "version": "F1",
    "timeframe": "15M + 1M",
@@ -383,6 +386,7 @@
   },
   {
    "id": "ng-fvg-choch",
+   "entry": "limit",
    "name": "FVG after CHoCH",
    "version": "A",
    "timeframe": "15M + 3M",

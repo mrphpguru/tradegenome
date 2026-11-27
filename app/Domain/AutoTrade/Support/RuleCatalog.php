@@ -23,19 +23,27 @@ final class RuleCatalog
 
     public const STRATEGY_PREFIX = 'strategy:';
 
+    /**
+     * Automation per strategy × market × wallet (owner 27 Nov 2026): Off, or On with how — One-click (you press Place +
+     * PIN) or Auto (placed with no question). Alerts and the paper record are NOT set here: every live strategy keeps
+     * recording and alerting exactly as before, whatever this says.
+     */
     public const MODES = [
         'off' => 'Off',
-        'paper' => 'Paper',
-        'alert' => 'Alert',
         'one_click' => 'One-click',
-        'auto_veto' => 'Auto + veto',
         'auto' => 'Auto',
     ];
 
     /** Locked until the ladder (doc 98 §8) is built and a strategy has passed its holdout. */
-    public const LOCKED_MODES = ['auto_veto', 'auto'];
+    public const LOCKED_MODES = ['auto'];
 
-    public const DEFAULT_MODE = 'paper';
+    public const DEFAULT_MODE = 'off';
+
+    /** Modes removed 27 Nov 2026 (owner: "remove Off, Paper, Alert, it creates confusion"; Auto with veto dropped): History only. */
+    public const OLD_MODES = ['paper' => 'Paper (old)', 'alert' => 'Alert (old)', 'auto_veto' => 'Auto with veto (old)'];
+
+    /** Only strategies that enter at once (market) can be automated for now (owner 27 Nov: "A only for now"). */
+    public const AUTOMATABLE_ENTRY = 'market';
 
     public const WALLETS = ['INR', 'USDT'];
 

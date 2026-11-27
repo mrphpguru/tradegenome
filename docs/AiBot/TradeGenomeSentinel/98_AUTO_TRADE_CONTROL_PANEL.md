@@ -47,6 +47,16 @@ You can hand over **any** trade, even one you opened by hand, and Sentinel runs 
 
 ## 2 · Entry modes (per strategy × market × wallet)
 
+> **Changed 27 Nov 2026 (owner):** "remove Off, Paper, Alert, it creates confusion" · "All strategy which is live must
+> record and alert the way it is doing, no changes" · "this panel only allows to automate" · "One-click and Auto" ·
+> "A only for now". So: **alerts and the paper record are not set on this panel**; each live strategy × LIVE market ×
+> wallet has one switch **Automate** (off by default; on = riskier, waits; off = at once) and, when on, **how**:
+> One-click or Auto (Auto locked until earned, §8). **Auto with veto is dropped.** Only strategies that enter at once
+> (registry `entry: market`: EMA5, EMA buy 15M, Trendline F1) can be switched on; FVG (`entry: limit`, resting orders)
+> shows "not available yet" until a limit-entry design exists; a market without a max quantity cannot be switched on.
+> Stored Paper / Alert / veto values became Off (migration 2026_11_27_100000); History still shows them as "(old)".
+> The table below is the original design, kept for the record.
+
 | Mode | What happens on a ready signal | Needs |
 |---|---|---|
 | **Off** | Nothing. | — |

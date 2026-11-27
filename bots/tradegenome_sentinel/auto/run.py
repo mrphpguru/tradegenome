@@ -35,8 +35,10 @@ def day_start_ms(now_ms: int) -> int:
 
 
 def engines(registry: dict) -> dict[str, str]:
-    """engine → strategy id, live strategies only."""
-    return {s["engine"]: s["id"] for s in registry.get("strategies") or [] if s.get("engine") and s.get("status") != "retired"}
+    """engine → strategy id: live strategies that enter at once (registry `entry: market`; owner 27 Nov "A only for
+    now"). A limit-entry strategy (FVG) or one without a declared entry is never acted on, whatever the panel says."""
+    return {s["engine"]: s["id"] for s in registry.get("strategies") or []
+            if s.get("engine") and s.get("status") != "retired" and s.get("entry") == "market"}
 
 
 class Runner:
