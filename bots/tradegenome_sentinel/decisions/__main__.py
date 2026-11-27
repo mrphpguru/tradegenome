@@ -24,7 +24,8 @@ HELP = ("Reply to a Sentinel message to save a note on that trade. Press Left or
         "/tag asks the setup of recent trades that have none.\n"
         "A riskier auto-trade change saved on the panel comes here while it waits: ↩ Undo cancels it.\n"
         "✖ Close under /trades closes a whole position with your PIN (when switched on at home).\n"
-        "/lock turns SL placing and Close off.")
+        "/lock turns SL placing and Close off.\n"
+        "/stop stops auto trading at once (no PIN): master OFF, waiting changes cancelled; only the T40 can start it again.")
 COMMANDS = [{"command": "price", "description": "Prices, your trades, rule trades, next news (add gold, silver, natgas, crude)"},
             {"command": "trades", "description": "Only the open trades: P&L, SL and target distance"},
             {"command": "bias", "description": "Trend on every timeframe, agreement meter, where price sits (add gold, silver…)"},
@@ -32,7 +33,8 @@ COMMANDS = [{"command": "price", "description": "Prices, your trades, rule trade
             {"command": "review", "description": "Your decisions: this week, month and quarter"},
             {"command": "setups", "description": "Your real trades per setup / wallet (add week, month, all, both, wallet, ema5, usdt, help)"},
             {"command": "tag", "description": "Tag the setup of recent trades that have none"},
-            {"command": "lock", "description": "Turn SL placing and Close off"}]
+            {"command": "lock", "description": "Turn SL placing and Close off"},
+            {"command": "stop", "description": "Stop auto trading NOW (no PIN; start again only on the T40)"}]
 REVIEW_HOUR = 7  # IST: after the 06:00 archive
 SLEEP_ERROR = 5
 
@@ -67,6 +69,29 @@ def review_text(now: datetime | None = None, root: Path = core.ROOT, alerts_root
     return "\n\n".join(parts)
 
 
+def stop_auto(ticket=None, kill_path=None) -> str:
+    """/stop (doc 98 §5.4, owner 27 Nov "kill auto execution from now"): the STOP file first (local, instant, works even
+    if the panel is down), then the panel: master OFF + every waiting change cancelled. No PIN: it can only stop."""
+    from bots.tradegenome_sentinel.auto import kill
+    rec = kill.stop("telegram", "/stop", **({"path": kill_path} if kill_path else {}))
+    lines = [f"■ Auto trading STOPPED ({rec['at'][11:16] if rec.get('at') else 'now'} UTC). Nothing can be sent."]
+    if ticket is None:
+        from bots.tradegenome_sentinel.viewer.journal import ticket
+    try:
+        code, out = ticket("POST", "auto-trade/stop", {})
+    except Exception as e:  # noqa: BLE001 - the STOP file already holds
+        code, out = 0, {"message": type(e).__name__}
+    if code == 200:
+        n = int(out.get("cancelled") or 0)
+        lines.append(f"Panel: master OFF{' (was ' + str(out.get('master_was')).upper() + ')' if out.get('master_was') not in (None, 'off') else ''}"
+                     f"{f', {n} waiting change' + ('s' if n != 1 else '') + ' cancelled' if n else ''}.")
+    else:
+        lines.append(f"The panel did not answer ({str(out.get('message'))[:80]}); the STOP on the T40 holds anyway. "
+                     "Set master OFF on the panel when you can.")
+    lines.append("Start again only on the T40: python -m bots.tradegenome_sentinel.auto start")
+    return "\n".join(lines)
+
+
 def core_protect_state(closer) -> dict:
     from bots.tradegenome_sentinel.protect import core as protect_core
     return protect_core.load(closer.path)
@@ -74,12 +99,13 @@ def core_protect_state(closer) -> dict:
 
 class Listener:
     def __init__(self, token: str, chat: str, api, root: Path = core.ROOT, alerts_root: Path = store.ROOT, ticket=None, protector=None,
-                 closer=None, tagger=None, changes=None):
+                 closer=None, tagger=None, changes=None, kill_path=None):
         self.token, self.chat, self.api, self.root, self.alerts_root, self.ticket = token, chat, api, root, alerts_root, ticket
         self.protector = protector  # Place SL with the PIN (protect/, 61_PLACE_SL.md)
         self.closer = closer  # Close from Telegram with the same PIN (protect/close.py, 63_CLOSE_FROM_TELEGRAM.md)
         self.tagger = tagger  # which setup a real trade came from (decisions/setup_tag.py, 66_TRADE_SETUP_TAG.md)
         self.changes = changes  # the waiting auto-trade change line + Undo (decisions/auto_changes.py, doc 98 §6.2)
+        self.kill_path = kill_path  # the auto job's STOP file (auto/kill.py); None = the real one
 
     def close_rows(self) -> list:
         if not self.closer:
@@ -162,6 +188,9 @@ class Listener:
             return
         text = (msg.get("text") or "").strip()
         replied = msg.get("reply_to_message")
+        if text.lower().split("@")[0] == "/stop" or text.lower().startswith("/stop "):  # first: nothing may swallow a STOP
+            self.say(stop_auto(self.ticket, self.kill_path))
+            return
         if self.closer and self.closer.typed_pin(msg):
             return
         if text.lower().startswith("/lock") and self.protector:

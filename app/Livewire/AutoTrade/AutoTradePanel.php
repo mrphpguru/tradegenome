@@ -112,6 +112,16 @@ class AutoTradePanel extends Component
         session()->flash('auto_trade_saved', $this->summary($result));
     }
 
+    /** One tap, no password (it can only stop): master OFF at once and every waiting change cancelled. */
+    public function stopNow(AutoTradeChangeService $changes): void
+    {
+        $r = $changes->stopAll(auth()->id(), 'panel');
+        $this->load();
+        session()->flash('auto_trade_saved', 'STOPPED: master is OFF now'
+            .($r['cancelled'] ? ' and '.$r['cancelled'].' waiting change'.($r['cancelled'] === 1 ? ' was' : 's were').' cancelled' : '')
+            .'. Nothing can be sent. Starting again is a riskier change and waits.');
+    }
+
     public function cancelChange(AutoTradeChangeService $changes, int $id): void
     {
         $changes->cancel(auth()->id(), $id);

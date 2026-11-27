@@ -243,3 +243,20 @@ until 06:00 IST, Telegram sends the line with Undo). From then every EMA buy gol
 `python -m bots.tradegenome_sentinel.auto show`.
 
 Next, step 1b: wire the remaining gates (each from its owner), a DRY line on Telegram per decision, then a week of DRY.
+
+## 13 · STOP: kill auto execution at once (built 27 Nov 2026)
+
+Owner, 27 Nov: "we must have a way to kill auto execution from immediate effect, suppose something suspicious or my
+mobile stolen". Three ways, each instant, none needs a password or PIN because each can only stop:
+
+| From | What happens |
+|---|---|
+| Telegram `/stop` (trade bot, owner chat; checked before anything else, a waiting PIN prompt cannot swallow it) | the **STOP file** on the T40 first (local, instant), then the panel: master OFF + every waiting change cancelled; the reply says what was done; if the panel is down the STOP file holds anyway |
+| Panel **■ Stop auto trading now** (top of every tab, one tap + confirm, no password) — for a lost phone, from any other device | master OFF + every waiting change cancelled (`AutoTradeChangeService::stopAll`) |
+| The T40 shell: `python -m bots.tradegenome_sentinel.auto stop` | the STOP file |
+
+The auto job checks the STOP file **first, every pass**: while it exists nothing is planned or sent, whatever the panel
+says (even if Laravel or the database is wrong). It is cleared **only on the T40**:
+`python -m bots.tradegenome_sentinel.auto start`. Raising master again on the panel is a riskier change and waits.
+So a stolen phone can stop auto trading, never start it. `… auto show` prints whether it is stopped.
+Tests: Laravel 2 (18 in `AutoTradeControlPanelTest`), Sentinel 3 (`test_sentinel_auto_dry.py`).

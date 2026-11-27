@@ -14,6 +14,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from bots.tradegenome_sentinel.auto import gates as G
+from bots.tradegenome_sentinel.auto import kill
 from bots.tradegenome_sentinel.auto import settings as S
 from bots.tradegenome_sentinel.auto.log import Log
 from bots.tradegenome_sentinel.data import native
@@ -37,8 +38,9 @@ def engines(registry: dict) -> dict[str, str]:
 
 
 class Runner:
-    def __init__(self, settings: S.Settings, log: Log, sources, registry: dict, status_path: Path = STATUS) -> None:
-        self.settings, self.log, self.src, self.status_path = settings, log, sources, status_path
+    def __init__(self, settings: S.Settings, log: Log, sources, registry: dict, status_path: Path = STATUS,
+                 kill_path: Path = kill.PATH) -> None:
+        self.settings, self.log, self.src, self.status_path, self.kill_path = settings, log, sources, status_path, kill_path
         self.map = engines(registry)
         self.status: dict = {}
 
@@ -56,6 +58,10 @@ class Runner:
         return sum(1 for r in done if r.get("strategy") == sid), len(done)
 
     def step(self, now_ms: int) -> list[dict]:
+        stop = kill.stopped(self.kill_path)
+        if stop:  # checked first, every pass: nothing is planned or sent while the STOP file exists
+            self._status(master="STOPPED", why=f"STOP by {stop.get('by')} at {stop.get('at')}", version=None)
+            return []
         doc, why = self.settings.get()
         master = S.master(doc)
         if doc is None or master == "off":

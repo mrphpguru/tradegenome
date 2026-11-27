@@ -4,6 +4,8 @@ It never sends anything to CoinDCX.
 
   python -m bots.tradegenome_sentinel.auto          run (every 5 s)
   python -m bots.tradegenome_sentinel.auto show [N] the last N decisions in plain lines, and whether the log is whole
+  python -m bots.tradegenome_sentinel.auto stop     STOP at once (the STOP file; also Telegram /stop)
+  python -m bots.tradegenome_sentinel.auto start    remove the STOP file: only here, on the machine
 """
 from __future__ import annotations
 
@@ -22,6 +24,9 @@ def show(n: int = 20) -> int:
     from bots.tradegenome_sentinel.auto import log as alog
     rows = alog.read()
     bad = alog.check(rows)
+    from bots.tradegenome_sentinel.auto import kill
+    stop = kill.stopped()
+    print(f"STOPPED by {stop.get('by')} at {stop.get('at')}" if stop else "not stopped")
     print(f"{len(rows)} lines · chain {'whole' if bad is None else f'BROKEN at line {bad + 1}'}")
     for r in rows[-n:]:
         o = r.get("order") or {}
@@ -32,6 +37,14 @@ def show(n: int = 20) -> int:
 
 
 def main() -> int:
+    from bots.tradegenome_sentinel.auto import kill
+    if sys.argv[1:2] == ["stop"]:
+        rec = kill.stop("machine", " ".join(sys.argv[2:]))
+        print(f"STOPPED (by {rec['by']} at {rec['at']}). Remove only here: python -m bots.tradegenome_sentinel.auto start")
+        return 0
+    if sys.argv[1:2] == ["start"]:
+        print("STOP file removed: the panel's settings apply again." if kill.start() else "There was no STOP file.")
+        return 0
     if sys.argv[1:2] == ["show"]:
         return show(int(sys.argv[2]) if len(sys.argv) > 2 else 20)
     from bots.tradegenome_sentinel.auto.log import Log

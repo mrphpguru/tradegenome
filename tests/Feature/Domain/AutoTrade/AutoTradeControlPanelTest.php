@@ -301,4 +301,36 @@ class AutoTradeControlPanelTest extends TestCase
         $riskier = $this->changes->request($this->user->id, RuleCatalog::SCOPE_DEFAULT, ['entry_order' => 'market'], now: $now);
         $this->assertCount(1, $riskier['pending'], 'back to market = riskier, waits');
     }
+
+    public function test_stop_turns_master_off_at_once_and_cancels_every_waiting_change(): void
+    {
+        $now = $this->at('2026-11-26 10:00');
+        $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['change_wait' => 'now'], now: $now);
+        $this->changes->applyDue($this->at('2026-11-27 00:30'));  // riskier changes now apply at once
+        $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['master' => 'dry'], now: $this->at('2026-11-27 01:00'));
+        $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['change_wait' => 'next_0600'], now: $this->at('2026-11-27 01:00'));
+        $this->assertSame('dry', $this->settings->effective($this->user->id)['account']['master']);
+        // a riskier change that waits (from a wait of next 06:00 again)
+        $this->changes->request($this->user->id, RuleCatalog::SCOPE_DEFAULT, ['risk_pct' => '1'], now: $this->at('2026-11-27 01:01'));
+
+        $this->postJson('/internal/sentinel/auto-trade/stop')->assertStatus(401);
+        $this->postJson('/internal/sentinel/auto-trade/stop', [], ['X-Sentinel-Key' => self::KEY])
+            ->assertOk()->assertExactJson(['cancelled' => 1, 'master_was' => 'dry']);
+
+        $this->assertSame('off', $this->settings->effective($this->user->id)['account']['master']);
+        $this->assertSame(0, AutoTradeChange::query()->where('status', AutoTradeChange::PENDING)->count());
+        $this->assertSame('cancelled by STOP from telegram',
+            AutoTradeChange::query()->where('key', 'risk_pct')->value('note'));
+        $this->assertSame(0, $this->changes->applyDue($this->at('2026-11-30 00:00')), 'nothing left to take effect');
+    }
+
+    public function test_the_page_stops_with_one_tap_and_no_password(): void
+    {
+        $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['master' => 'dry'], now: $this->at('2026-11-26 10:00'));
+        $this->actingAs($this->user);
+        Livewire::test(AutoTradePanel::class)->call('stopNow')->assertHasNoErrors();
+
+        $this->assertSame(0, AutoTradeChange::query()->where('status', AutoTradeChange::PENDING)->count());
+        $this->assertSame('off', $this->settings->effective($this->user->id)['account']['master']);
+    }
 }

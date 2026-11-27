@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
  * Sentinel and the auto trade settings (doc 98), with the shared key and the one journal account:
  * - settings: read-only, the settings in force; Sentinel must treat a failed or invalid read as OFF;
  * - changes: the riskier changes that waited, for the Telegram line (one per save) with Undo;
+ * - stop: /stop from Telegram, master OFF at once + every waiting change cancelled;
  * - cancel: Undo from Telegram. It only cancels waiting changes, which keeps the safer setting in force (doc 98 §6.2:
  *   lowering is allowed from anywhere). Nothing here can raise a setting.
  */
@@ -41,6 +42,12 @@ final class SentinelAutoTradeController extends Controller
             'effective_at' => $c->effective_at->toIso8601ZuluString(),
             'applied_at' => $c->applied_at?->toIso8601ZuluString(),
         ])->values()]);
+    }
+
+    /** /stop from Telegram: master OFF at once and every waiting change cancelled (it can only stop). */
+    public function stop(Request $request, AutoTradeChangeService $changes): JsonResponse
+    {
+        return response()->json($changes->stopAll($this->authorizeKey($request), 'telegram'));
     }
 
     public function cancel(Request $request, AutoTradeChangeService $changes): JsonResponse

@@ -203,3 +203,53 @@ def test_off_no_settings_live_and_old_signals(tmp_path):
 def test_trading_day_starts_0600_ist():
     assert day_start_ms(1795737600000 + 20 * 60_000) == 1795737600000 - 86400000 + 30 * 60_000  # 00:20 UTC → yesterday
     assert day_start_ms(1795737600000 + 40 * 60_000) == 1795737600000 + 30 * 60_000
+
+
+# ---- STOP (owner 27 Nov: kill auto execution at once, e.g. a stolen phone) ---------------------------------------------
+
+def test_stop_file_blocks_everything_and_only_the_machine_clears_it(tmp_path):
+    from bots.tradegenome_sentinel.auto import kill
+    k = tmp_path / "STOP"
+    lg = Log(tmp_path / "log.jsonl")
+    r = Runner(Fixed(doc()), lg, Src([SIG]), REGISTRY, tmp_path / "s.json", kill_path=k)
+    kill.stop("telegram", "/stop", path=k)
+    assert r.step(NOW) == [] and r.status["master"] == "STOPPED"
+    assert lg.rows == [], "nothing planned while stopped, even with master DRY on the panel"
+    k.write_text("garbage")  # an unreadable STOP file still stops
+    assert kill.stopped(k)["by"] == "unknown" and r.step(NOW) == []
+    assert kill.start(k) is True and kill.start(k) is False
+    assert [x["outcome"] for x in r.step(NOW)] == ["would_send"]
+
+
+def test_telegram_stop_needs_no_pin_sets_the_file_first_and_tells_the_panel(tmp_path):
+    from bots.tradegenome_sentinel.decisions.__main__ import Listener
+    from bots.tradegenome_sentinel.auto import kill
+    calls, posts = [], []
+
+    def api(token, method, params):
+        calls.append((method, params))
+        return {"ok": True, "result": {"message_id": 1}}
+
+    def ticket(method, path, body=None):
+        posts.append(path)
+        return 200, {"cancelled": 2, "master_was": "dry"}
+
+    class PinWaiting:  # a PIN prompt is open: /stop must still go first
+        def typed_pin(self, msg):
+            raise AssertionError("the PIN handler must not see /stop")
+
+    me = Listener("t", "42", api, root=tmp_path, ticket=ticket, closer=PinWaiting(), kill_path=tmp_path / "STOP")
+    me.handle({"message": {"message_id": 5, "chat": {"id": 42}, "text": "/stop"}})
+    assert kill.stopped(tmp_path / "STOP")["by"] == "telegram"
+    assert posts == ["auto-trade/stop"]
+    text = calls[-1][1]["text"]
+    assert text.startswith("■ Auto trading STOPPED") and "master OFF (was DRY), 2 waiting changes cancelled" in text
+    me.handle({"message": {"message_id": 6, "chat": {"id": 99}, "text": "/stop"}})  # another chat: ignored
+    assert len(posts) == 1
+
+
+def test_telegram_stop_holds_when_the_panel_is_down(tmp_path):
+    from bots.tradegenome_sentinel.decisions.__main__ import stop_auto
+    from bots.tradegenome_sentinel.auto import kill
+    text = stop_auto(lambda m, p, b=None: (502, {"message": "journal not reachable"}), tmp_path / "STOP")
+    assert kill.stopped(tmp_path / "STOP") and "the STOP on the T40 holds anyway" in text

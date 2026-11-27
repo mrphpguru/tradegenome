@@ -59,6 +59,7 @@ Route::prefix('internal/sentinel')->group(function () {
     Route::get('/auto-trade/settings', [SentinelAutoTradeController::class, 'settings']);
     Route::get('/auto-trade/changes', [SentinelAutoTradeController::class, 'changes']);  // the Telegram line + Undo
     Route::post('/auto-trade/changes/cancel', [SentinelAutoTradeController::class, 'cancel']);
+    Route::post('/auto-trade/stop', [SentinelAutoTradeController::class, 'stop']);  // /stop: it can only stop
 });
 
 // Fyers OAuth redirect target (the app's registered redirect_uri). Unauthenticated by necessity —

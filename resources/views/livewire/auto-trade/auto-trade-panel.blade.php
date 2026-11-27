@@ -22,6 +22,8 @@
         <div class="flex flex-wrap items-center gap-2">
             <span class="rounded-full px-3 py-1 text-sm font-medium {{ $masterTone }}">Master: {{ strtoupper($acc['master']) }}</span>
             <span class="rounded-full bg-slate-100 px-3 py-1 text-sm text-slate-700">Riskier changes: {{ $waitText }}</span>
+            <button type="button" wire:click="stopNow" wire:confirm="Stop auto trading now? Master goes OFF at once and every waiting change is cancelled."
+                    class="min-h-[2.75rem] rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700">■ Stop auto trading now</button>
         </div>
     </div>
 

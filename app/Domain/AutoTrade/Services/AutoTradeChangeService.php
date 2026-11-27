@@ -120,6 +120,29 @@ final class AutoTradeChangeService
     }
 
     /**
+     * STOP (owner 27 Nov: "kill auto execution from now, e.g. my mobile stolen"): master OFF at once (a safer change) and
+     * every waiting change cancelled, so nothing riskier can take effect later. Allowed from anywhere, no password or
+     * PIN: it can only stop. Starting again is a riskier change and waits as usual.
+     *
+     * @return array{cancelled: int, master_was: string}
+     */
+    public function stopAll(int $userId, string $channel, ?CarbonImmutable $now = null): array
+    {
+        $now ??= CarbonImmutable::now('UTC');
+
+        return DB::transaction(function () use ($userId, $channel, $now) {
+            $cancelled = AutoTradeChange::query()->where('user_id', $userId)->where('status', AutoTradeChange::PENDING)
+                ->update(['status' => AutoTradeChange::CANCELLED, 'note' => 'cancelled by STOP from '.$channel]);
+            $was = (string) $this->settings->current($userId, RuleCatalog::SCOPE_ACCOUNT, 'master');
+            if ($was !== 'off') {
+                $this->request($userId, RuleCatalog::SCOPE_ACCOUNT, ['master' => 'off'], channel: $channel, now: $now);
+            }
+
+            return ['cancelled' => $cancelled, 'master_was' => $was];
+        });
+    }
+
+    /**
      * The riskier changes that waited, requested in the last $days days, oldest first: what Sentinel's Telegram line
      * shows (one line per save, with Undo while it waits).
      *
