@@ -6,8 +6,8 @@ use App\Domain\AutoTrade\Models\AutoTradeChange;
 use App\Domain\AutoTrade\Services\AutoTradeChangeService;
 use App\Domain\AutoTrade\Services\AutoTradeSettings;
 use App\Domain\AutoTrade\Support\AutoTradeChangeRefused;
+use App\Domain\AutoTrade\Support\AutoTradeChangeText;
 use App\Domain\AutoTrade\Support\RuleCatalog;
-use App\Domain\AutoTrade\Support\SentinelStrategyCatalog;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Url;
@@ -226,43 +226,11 @@ class AutoTradePanel extends Component
 
     private function label(string $scope, string $key): string
     {
-        if ($scope === RuleCatalog::SCOPE_MODE) {
-            [$s, $m, $w] = array_pad(explode('|', $key), 3, '');
-            $strategies = $this->names();
-
-            return ($strategies[$s]['name'] ?? $s).' · '.($strategies[$s]['markets'][$m] ?? $m).' · '.$w;
-        }
-        $label = RuleCatalog::definition($scope, $key)['label'] ?? $key;
-        if (str_starts_with($scope, RuleCatalog::STRATEGY_PREFIX)) {
-            $id = substr($scope, strlen(RuleCatalog::STRATEGY_PREFIX));
-            $name = $this->names()[$id]['name'] ?? $id;
-
-            return $name.' · '.$label;
-        }
-
-        return ($scope === RuleCatalog::SCOPE_DEFAULT ? 'Default · ' : '').$label;
-    }
-
-    private ?array $names = null;
-
-    private function names(): array
-    {
-        return $this->names ??= app(SentinelStrategyCatalog::class)->strategies();
+        return app(AutoTradeChangeText::class)->label($scope, $key);
     }
 
     private function display(string $scope, string $key, mixed $v): string
     {
-        if ($v === null) {
-            return '—';
-        }
-        $def = RuleCatalog::definition($scope, $key) ?? [];
-        if (is_array($v)) {
-            return implode(', ', array_map(static fn ($x) => $def['options'][$x] ?? $x, $v)) ?: 'none';
-        }
-        if (isset($def['options'][$v])) {
-            return $def['options'][$v];
-        }
-
-        return trim($v.' '.($def['unit'] ?? ''));
+        return app(AutoTradeChangeText::class)->value($scope, $key, $v);
     }
 }

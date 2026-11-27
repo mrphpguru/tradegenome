@@ -424,5 +424,23 @@ Decisions taken while building:
 - Sessions, news, chasing, R:R etc. are per strategy (Default or own); spread and slippage are in R so one number fits
   every market.
 
-Not built yet (doc 99 / later): Sentinel reading the settings (fail closed), the ladder levels, Telegram line + Undo for
-a waiting riskier change, managed trades and the signal log on the page.
+**Telegram line + Undo for a waiting riskier change (built 27 Nov 2026, owner: "Start 2"):**
+
+| Part | Where |
+|---|---|
+| The words for a setting and a change, one owner for the panel and Telegram | `app/Domain/AutoTrade/Support/AutoTradeChangeText.php` |
+| Riskier changes that waited (last 7 days), one batch per save (scope + request instant) | `GET internal/sentinel/auto-trade/changes` (`AutoTradeChangeService::waited`) |
+| Undo: cancels only changes still waiting; the note says "cancelled from telegram" | `POST internal/sentinel/auto-trade/changes/cancel` `{ids}` |
+| The trade bot's line: one message per waiting save, ↩ Undo, edited in place when it takes effect / is undone (here or on the panel) / replaced / refused; a save already settled when first seen is not sent; owner chat only; checked every 30 s | `bots/tradegenome_sentinel/decisions/auto_changes.py` (job `decisions`), state `storage/bot-sentinel/decisions/auto_trade_changes.json` |
+| Tests | Laravel 2 more (15 in `AutoTradeControlPanelTest`); Sentinel `tests/test_sentinel_auto_changes.py` (7) |
+
+Sample, as sent:
+```
+⏳ Auto trade: a riskier change waits until 28 Nov 06:00 IST
+• Default · Risk per trade: 0.5 % of wallet → 0.75 % of wallet
+↩ Undo keeps what is in force now.
+[↩ Undo]
+```
+
+Not built yet (doc 99 / later): Sentinel reading the settings (fail closed), the ladder levels, managed trades and the
+signal log on the page.

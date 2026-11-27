@@ -254,4 +254,41 @@ class AutoTradeControlPanelTest extends TestCase
         $this->assertSame(['auto_veto', 'auto'], $json['locked_modes']);
         $this->assertSame(64, strlen($json['hash']));
     }
+
+    public function test_sentinel_lists_the_riskier_changes_that_waited_one_batch_per_save(): void
+    {
+        $now = $this->at('2026-11-26 10:00');
+        $this->changes->request($this->user->id, RuleCatalog::SCOPE_DEFAULT, ['risk_pct' => '0.75', 'max_trades_day' => '5'], now: $now);
+        $this->changes->request($this->user->id, RuleCatalog::SCOPE_DEFAULT, ['risk_pct' => '0.25'], now: $this->at('2026-11-26 10:05'));
+        $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['master' => 'dry'], now: $this->at('2026-11-26 10:06'));
+        CarbonImmutable::setTestNow($this->at('2026-11-26 11:00'));
+
+        $this->getJson('/internal/sentinel/auto-trade/changes')->assertStatus(401);
+        $rows = $this->getJson('/internal/sentinel/auto-trade/changes', ['X-Sentinel-Key' => self::KEY])->assertOk()->json('changes');
+
+        // the safer 0.25 applied at once (not listed) and replaced the waiting 0.75; the trades-a-day and master wait
+        $this->assertSame(['replaced', 'pending', 'pending'], array_column($rows, 'status'));
+        $this->assertSame('Default · Risk per trade: 0.5 % of wallet → 0.75 % of wallet', $rows[0]['text']);
+        $this->assertSame($rows[0]['batch'], $rows[1]['batch'], 'one save = one batch');
+        $this->assertNotSame($rows[1]['batch'], $rows[2]['batch']);
+        $this->assertSame('2026-11-27T00:30:00Z', $rows[2]['effective_at']);
+        CarbonImmutable::setTestNow();
+    }
+
+    public function test_undo_from_telegram_cancels_only_waiting_changes_and_says_where(): void
+    {
+        $now = $this->at('2026-11-26 10:00');
+        $wait = $this->changes->request($this->user->id, RuleCatalog::SCOPE_DEFAULT, ['risk_pct' => '0.75'], now: $now)['pending'][0];
+        $done = $this->changes->request($this->user->id, RuleCatalog::SCOPE_DEFAULT, ['max_trades_day' => '1'], now: $now)['applied'][0];
+
+        $this->postJson('/internal/sentinel/auto-trade/changes/cancel', ['ids' => [$wait->id]])->assertStatus(401);
+        $this->postJson('/internal/sentinel/auto-trade/changes/cancel', ['ids' => [$wait->id, $done->id, 999]],
+            ['X-Sentinel-Key' => self::KEY])->assertOk()->assertExactJson(['cancelled' => [$wait->id]]);
+
+        $this->assertSame(AutoTradeChange::CANCELLED, $wait->fresh()->status);
+        $this->assertSame('cancelled from telegram', $wait->fresh()->note);
+        $this->assertSame(AutoTradeChange::APPLIED, $done->fresh()->status, 'an applied change is never undone this way');
+        $this->assertSame(0, $this->changes->applyDue($this->at('2026-11-28 00:00')));
+        $this->assertSame('0.5', $this->settings->effective($this->user->id)['default']['risk_pct']);
+    }
 }

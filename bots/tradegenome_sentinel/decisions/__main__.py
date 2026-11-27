@@ -1,5 +1,6 @@
 """The Telegram listener (supervisor job "decisions", 60_TRADE_DECISIONS.md): the Left and Took it buttons, reply notes and
-/review. It saves notes and sends messages, nothing else: no orders, no rule or setting changes, and it never edits a
+/review. It saves notes and sends messages, nothing else: no orders, no rule or setting changes (the one exception: ↩ Undo
+cancels a waiting riskier auto-trade change, which only keeps the safer setting in force, doc 98 §6.2), and it never edits a
 paper record. It answers only the configured chat, and only on the primary machine (notify.telegram_config).
 """
 from __future__ import annotations
@@ -21,6 +22,7 @@ HELP = ("Reply to a Sentinel message to save a note on that trade. Press Left or
         "/bias shows every market's trend on 1D…15M in one message (/bias gold: every timeframe).\n"
         "/review shows this week, month and quarter. /setups shows your real trades per setup and wallet (/setups help).\n"
         "/tag asks the setup of recent trades that have none.\n"
+        "A riskier auto-trade change saved on the panel comes here while it waits: ↩ Undo cancels it.\n"
         "✖ Close under /trades closes a whole position with your PIN (when switched on at home).\n"
         "/lock turns SL placing and Close off.")
 COMMANDS = [{"command": "price", "description": "Prices, your trades, rule trades, next news (add gold, silver, natgas, crude)"},
@@ -72,11 +74,12 @@ def core_protect_state(closer) -> dict:
 
 class Listener:
     def __init__(self, token: str, chat: str, api, root: Path = core.ROOT, alerts_root: Path = store.ROOT, ticket=None, protector=None,
-                 closer=None, tagger=None):
+                 closer=None, tagger=None, changes=None):
         self.token, self.chat, self.api, self.root, self.alerts_root, self.ticket = token, chat, api, root, alerts_root, ticket
         self.protector = protector  # Place SL with the PIN (protect/, 61_PLACE_SL.md)
         self.closer = closer  # Close from Telegram with the same PIN (protect/close.py, 63_CLOSE_FROM_TELEGRAM.md)
         self.tagger = tagger  # which setup a real trade came from (decisions/setup_tag.py, 66_TRADE_SETUP_TAG.md)
+        self.changes = changes  # the waiting auto-trade change line + Undo (decisions/auto_changes.py, doc 98 §6.2)
 
     def close_rows(self) -> list:
         if not self.closer:
@@ -233,6 +236,8 @@ class Listener:
             self.closer.press(cb)
         elif cb and self.tagger and self.tagger.owns(str(cb.get("data"))):
             self.tagger.press(cb)
+        elif cb and self.changes and self.changes.owns(str(cb.get("data"))):
+            self.changes.press(cb)
         elif cb and str(cb.get("data")).startswith("now|"):
             self.refresh(cb)
         elif cb and str(cb.get("data")).startswith("bias|"):
@@ -275,9 +280,10 @@ def main() -> int:
     from bots.tradegenome_sentinel.account import live as account_live
     from bots.tradegenome_sentinel.protect.close import Closer
     from bots.tradegenome_sentinel.protect.flow import Protector
+    from bots.tradegenome_sentinel.decisions.auto_changes import ChangeWatch
     from bots.tradegenome_sentinel.decisions.setup_tag import Tagger
     me = Listener(token, chat, notify._api, protector=Protector(notify._api, token, chat), closer=Closer(notify._api, token, chat),
-                  tagger=Tagger(notify._api, token, chat))
+                  tagger=Tagger(notify._api, token, chat), changes=ChangeWatch(notify._api, token, chat, log=log))
     try:  # the "/" menu in Telegram
         notify._api(token, "setMyCommands", {"commands": json.dumps(COMMANDS)})
     except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
@@ -308,6 +314,10 @@ def main() -> int:
                     me.tagger.tick(views)
             except Exception as e:  # noqa: BLE001 - the setup question must never stop the listener
                 log("setup question failed:", type(e).__name__, str(e)[:200])
+            try:
+                me.changes.tick()
+            except Exception as e:  # noqa: BLE001 - the auto-trade line must never stop the listener
+                log("auto-trade change line failed:", type(e).__name__, str(e)[:200])
             core.ROOT.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(st), encoding="utf-8")
         except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:  # the URL holds the token: type only

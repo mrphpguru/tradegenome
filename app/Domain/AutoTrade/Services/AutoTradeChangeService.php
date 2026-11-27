@@ -8,6 +8,7 @@ use App\Domain\AutoTrade\Support\AutoTradeChangeRefused;
 use App\Domain\AutoTrade\Support\RuleCatalog;
 use App\Domain\AutoTrade\Support\SentinelStrategyCatalog;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -109,12 +110,28 @@ final class AutoTradeChangeService
         });
     }
 
-    /** Cancelling a waiting change is always allowed: it keeps the safer setting in force. */
-    public function cancel(int $userId, int $changeId): bool
+    /** Cancelling a waiting change is always allowed, from anywhere (doc 98 §6.2): it keeps the safer setting in force. */
+    public function cancel(int $userId, int $changeId, string $channel = 'panel'): bool
     {
         return AutoTradeChange::query()->whereKey($changeId)->where('user_id', $userId)
             ->where('status', AutoTradeChange::PENDING)
-            ->update(['status' => AutoTradeChange::CANCELLED, 'note' => 'cancelled']) === 1;
+            ->update(['status' => AutoTradeChange::CANCELLED,
+                'note' => $channel === 'panel' ? 'cancelled' : 'cancelled from '.$channel]) === 1;
+    }
+
+    /**
+     * The riskier changes that waited, requested in the last $days days, oldest first: what Sentinel's Telegram line
+     * shows (one line per save, with Undo while it waits).
+     *
+     * @return Collection<int, AutoTradeChange>
+     */
+    public function waited(int $userId, int $days = 7, ?CarbonImmutable $now = null)
+    {
+        $now ??= CarbonImmutable::now('UTC');
+
+        return AutoTradeChange::query()->where('user_id', $userId)->where('direction', 'riskier')
+            ->where('requested_at', '>=', $now->subDays($days))->whereColumn('effective_at', '>', 'requested_at')
+            ->orderBy('id')->get();
     }
 
     /** Applies every waiting change whose time has come; one that is no longer allowed is refused. */

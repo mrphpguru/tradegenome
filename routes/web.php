@@ -16,18 +16,23 @@ use App\Http\Controllers\Internal\SentinelAutoTradeController;
 use App\Http\Controllers\Internal\SentinelTradeController;
 use App\Http\Controllers\LiquidityChartController;
 use App\Http\Controllers\StructureChartController;
+use App\Http\Middleware\CaptureFatalErrors;
 use App\Livewire\Actions\Logout;
+use App\Livewire\Admin\MarketDataControlCenter;
+use App\Livewire\Analyst\EvidenceCard;
 use App\Livewire\Analyst\OptionsIntelligenceAnalyst;
-use App\Livewire\Market\OptionChain;
 use App\Livewire\Coach\StrategyCheck;
 use App\Livewire\Labs\StrategyCompiler;
+use App\Livewire\Market\Detail\MarketDetailPage;
 use App\Livewire\Market\InstrumentCockpit;
 use App\Livewire\Market\OiPatterns;
 use App\Livewire\Market\OiReplay;
 use App\Livewire\Market\OiResearch;
 use App\Livewire\Market\OiTerminal;
 use App\Livewire\Market\OiValidation;
+use App\Livewire\Market\OptionChain;
 use App\Livewire\Market\PriceTerminal;
+use App\Livewire\Market\ReplayCursor;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 
@@ -52,6 +57,8 @@ Route::prefix('internal/sentinel')->group(function () {
     Route::get('/account/summary', [SentinelAccountController::class, 'summary']);  // TradeGenome Lens (doc 97)
     // the auto trade settings in force, read-only (98_AUTO_TRADE_CONTROL_PANEL.md)
     Route::get('/auto-trade/settings', [SentinelAutoTradeController::class, 'settings']);
+    Route::get('/auto-trade/changes', [SentinelAutoTradeController::class, 'changes']);  // the Telegram line + Undo
+    Route::post('/auto-trade/changes/cancel', [SentinelAutoTradeController::class, 'cancel']);
 });
 
 // Fyers OAuth redirect target (the app's registered redirect_uri). Unauthenticated by necessity —
@@ -174,25 +181,25 @@ Route::middleware('auth')->prefix('admin')->group(function () {
 
     // Replay cursor — the Market Time foundation's first user-visible surface. Deliberately plain;
     // it proves one UTC cursor drives every read, and is not the eventual replay product UI.
-    Route::get('/replay', \App\Livewire\Market\ReplayCursor::class)
+    Route::get('/replay', ReplayCursor::class)
         ->middleware('verified')
         ->name('replay');
 
     // The Evidence Card — one strike, one question, six lines of evidence, the trader decides.
     // docs/option-chain-int-analyst/EVIDENCE_CARD.md
-    Route::get('/evidence', \App\Livewire\Analyst\EvidenceCard::class)
+    Route::get('/evidence', EvidenceCard::class)
         ->middleware('verified')
         ->name('evidence');
 
     // Market Detail (docs/market/MARKET_PAGE_SPEC.md) - the per-instrument workspace and frozen UI contract.
-    Route::get('/markets/{symbol}', \App\Livewire\Market\Detail\MarketDetailPage::class)
+    Route::get('/markets/{symbol}', MarketDetailPage::class)
         ->middleware('verified')
         ->name('markets.detail');
 
     // DIAGNOSTIC (2026-07-21) — cockpit reachable solely to reproduce its bare 500s under live
     // market load. CaptureFatalErrors logs fatals the exception handler never sees.
-    Route::get('/markets/{instrument}/cockpit', \App\Livewire\Market\InstrumentCockpit::class)
-        ->middleware(['verified', \App\Http\Middleware\CaptureFatalErrors::class])
+    Route::get('/markets/{instrument}/cockpit', InstrumentCockpit::class)
+        ->middleware(['verified', CaptureFatalErrors::class])
         ->name('markets.cockpit');
 
     // Market Cockpit (MC-1 — price + breadth + PCR for the watch set)
@@ -331,7 +338,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         // Market Data Control Center (docs/api-work/MARKET_DATA_CONTROL_CENTER.md) — slice A,
         // read-only. Supersedes the instrument-master list as the operational surface; the old
         // browser stays until slice B moves its controls here.
-        Route::get('/market-data', \App\Livewire\Admin\MarketDataControlCenter::class)->name('market-data');
+        Route::get('/market-data', MarketDataControlCenter::class)->name('market-data');
     });
 
     // SMC Structure — Validation Lab (docs/smc-engine-clasic/27). Super-admin dev tool.
