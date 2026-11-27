@@ -5,12 +5,14 @@ namespace App\Livewire\AutoTrade;
 use App\Domain\AutoTrade\Models\AutoTradeChange;
 use App\Domain\AutoTrade\Services\AutoTradeChangeService;
 use App\Domain\AutoTrade\Services\AutoTradeSettings;
+use App\Domain\AutoTrade\Support\AutoTradeCellSummary;
 use App\Domain\AutoTrade\Support\AutoTradeChangeRefused;
 use App\Domain\AutoTrade\Support\AutoTradeChangeText;
 use App\Domain\AutoTrade\Support\AutoTradeStatus;
 use App\Domain\AutoTrade\Support\RuleCatalog;
 use App\Domain\AutoTrade\Support\SentinelAutoState;
 use App\Domain\AutoTrade\Support\SentinelStrategyCatalog;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Url;
@@ -57,6 +59,9 @@ class AutoTradePanel extends Component
 
     public function show(string $tab, string $strategy = ''): void
     {
+        if ($tab === 'strategy' && $this->tab === 'strategy' && $this->strategy === $strategy) {
+            $tab = 'strategies';  // the same strategy's Rules again = close it
+        }
         $this->tab = $tab;
         $this->strategy = $strategy;
         $this->confirming = null;
@@ -122,7 +127,13 @@ class AutoTradePanel extends Component
     /** One strategy × market × wallet's own rules and size (owner 27 Nov 2026). */
     public function openCell(string $strategy, string $market, string $wallet): void
     {
-        $this->cell = RuleCatalog::modeKey($strategy, $market, $wallet);
+        $key = RuleCatalog::modeKey($strategy, $market, $wallet);
+        if ($this->tab === 'cell' && $this->cell === $key) {
+            $this->show('strategies');  // tapped again = close it
+
+            return;
+        }
+        $this->cell = $key;
         $this->show('cell');
     }
 
@@ -167,6 +178,8 @@ class AutoTradePanel extends Component
             'sentinel' => $sentinel,
             'whyNot' => fn (string $id, string $market, string $wallet) => app(SentinelStrategyCatalog::class)->whyNotAutomatable($id, $market, $wallet),
             'sizeDefs' => RuleCatalog::sizeRules(),
+            'edits' => in_array($this->tab, ['default', 'limits', 'strategy', 'cell'], true) ? $this->edits($effective) : [],
+            'sentence' => $this->tab === 'cell' ? $this->sentence($effective) : null,
             'label' => fn (string $scope, string $key) => $this->label($scope, $key),
             'show' => fn (string $scope, string $key, mixed $v) => $this->display($scope, $key, $v),
         ]);
@@ -258,6 +271,70 @@ class AutoTradePanel extends Component
         }
 
         return [$scope, $values, []];
+    }
+
+    /**
+     * What the open form would change if saved now (owner 27 Nov: see it before saving): each setting, old → new, and
+     * whether it is safer (works at once) or riskier (waits).
+     *
+     * @return list<array{label: string, old: string, new: string, riskier: bool, when: string}>
+     */
+    private function edits(array $e): array
+    {
+        $what = $this->tab;
+        [$scope, $values, $toDefault] = $this->diff($what, $e);
+        [$cs, $cm, $cw] = array_pad(explode('|', $this->cell), 3, '');
+        $current = match ($what) {
+            'cell' => array_map(static fn ($r) => $r['value'], $e['strategies'][$cs]['cells'][$cm][$cw] ?? []),
+            'strategy' => array_map(static fn ($r) => $r['value'], $e['strategies'][$this->strategy]['rules'] ?? []),
+            'limits' => $e['account'],
+            default => $e['default'],
+        };
+        $above = fn (string $key) => match ($what) {
+            'cell' => isset(RuleCatalog::sizeRules()[$key]) ? RuleCatalog::sizeRules()[$key]['default']
+                : ($e['strategies'][$cs]['rules'][$key]['value'] ?? null),
+            default => $e['default'][$key] ?? null,
+        };
+        $wait = app(AutoTradeChangeService::class)->effectiveAt((string) $e['account']['change_wait'], CarbonImmutable::now('UTC'));
+        $out = [];
+        foreach ($values + array_fill_keys($toDefault, null) as $key => $new) {
+            $def = RuleCatalog::definition($scope, $key);
+            if ($def === null) {
+                continue;
+            }
+            $inherit = in_array($key, $toDefault, true);
+            $newValue = $inherit ? $above($key) : $new;
+            try {
+                $riskier = RuleCatalog::direction($def, $current[$key] ?? null, RuleCatalog::clean($def, $newValue)) === 'riskier';
+            } catch (\Throwable) {
+                $riskier = false;
+            }
+            $out[] = ['label' => $def['label'], 'old' => $this->display($scope, $key, $current[$key] ?? null),
+                'new' => ($inherit ? ($what === 'cell' ? 'Inherit: ' : 'Default: ') : '').$this->display($scope, $key, $newValue),
+                'riskier' => $riskier,
+                'when' => $riskier ? 'from '.$wait->setTimezone(AutoTradeChangeService::WAIT_TZ)->format('j M H:i').' IST' : 'at once'];
+        }
+
+        return $out;
+    }
+
+    /** The open cell's trade in three short lines, from the values on screen (saved or not). */
+    private function sentence(array $e): ?array
+    {
+        [$cs, $cm, $cw] = array_pad(explode('|', $this->cell), 3, '');
+        $s = $e['strategies'][$cs] ?? null;
+        if ($s === null) {
+            return null;
+        }
+        $v = $this->form;
+        foreach ($this->useDefault as $key => $inherit) {
+            if ($inherit) {
+                $v[$key] = isset(RuleCatalog::sizeRules()[$key]) ? RuleCatalog::sizeRules()[$key]['default'] : ($s['rules'][$key]['value'] ?? ($v[$key] ?? null));
+            }
+        }
+
+        return app(AutoTradeCellSummary::class)->sentence($v, $s['name'], $s['markets'][$cm] ?? $cm, strtoupper($cm), $cw,
+            $e['account'], (string) ($this->modes[$cs][$cm][$cw] ?? 'off'));
     }
 
     private function equal(?array $def, mixed $a, mixed $b): bool

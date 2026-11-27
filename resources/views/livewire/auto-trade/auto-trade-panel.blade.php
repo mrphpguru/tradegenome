@@ -142,7 +142,7 @@
     @endif
 
     {{-- STRATEGIES: automation per strategy · market · wallet (owner 27 Nov 2026) --}}
-    @if ($tab === 'strategies')
+    @if (in_array($tab, ['strategies', 'strategy', 'cell'], true))
         <section class="{{ $card }} p-5 sm:p-6" aria-labelledby="st-h">
             <h2 id="st-h" class="text-sm font-semibold text-slate-900">Automate a strategy</h2>
             <p class="mt-1 max-w-3xl text-sm text-slate-600">
@@ -156,9 +156,12 @@
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <h3 class="font-medium text-slate-900">{{ $s['name'] }} @if ($s['timeframe'])<span class="text-sm font-normal text-slate-500">· {{ $s['timeframe'] }}</span>@endif</h3>
                         <button type="button" wire:click="show('strategy', '{{ $id }}')" class="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
-                            Rules · {{ collect($s['rules'])->where('own', true)->count() ?: 'all' }} {{ collect($s['rules'])->where('own', true)->count() ? 'own' : 'Default' }} →
+                            Strategy rules · {{ collect($s['rules'])->where('own', true)->count() ?: 'all' }} {{ collect($s['rules'])->where('own', true)->count() ? 'own' : 'Default' }} {{ $tab === 'strategy' && $strategy === $id ? '▴' : '▾' }}
                         </button>
                     </div>
+                    @if ($tab === 'strategy' && $strategy === $id)
+                        @include('livewire.auto-trade.editor', ['what' => 'strategy', 'title' => $s['name'].' · rules for every market and wallet'])
+                    @endif
                     @if ($s['markets'] === [])
                         <p class="mt-2 text-sm text-slate-500">Not live on any market.</p>
                     @endif
@@ -205,7 +208,8 @@
                                     @endif
                                     <div class="mt-1 flex flex-wrap items-center justify-between gap-2">
                                         <p class="min-w-0 text-xs text-slate-600">Size: {{ $sizeText }}{{ $ownCount ? ' · '.$ownCount.' own rule'.($ownCount === 1 ? '' : 's') : '' }}</p>
-                                        <button type="button" wire:click="openCell('{{ $id }}', '{{ $market }}', '{{ $wallet }}')" class="text-xs font-medium text-primary-600 hover:underline">Rules &amp; size →</button>
+                                        <button type="button" wire:click="openCell('{{ $id }}', '{{ $market }}', '{{ $wallet }}')" aria-expanded="{{ $tab === 'cell' && $cell === RuleCatalog::modeKey($id, $market, $wallet) ? 'true' : 'false' }}"
+                                                class="min-h-[2.25rem] text-xs font-medium text-primary-600 hover:underline">Rules &amp; size {{ $tab === 'cell' && $cell === RuleCatalog::modeKey($id, $market, $wallet) ? '▴' : '▾' }}</button>
                                     </div>
                                     @php
                                         $wait = $pending->first(fn ($c) => $c->scope === RuleCatalog::SCOPE_MODE && $c->key === RuleCatalog::modeKey($id, $market, $wallet));
@@ -217,6 +221,12 @@
                             </div>
                         @endforeach
                     </div>
+                    @php
+                        [$ecs, $ecm, $ecw] = array_pad(explode('|', $cell), 3, '');
+                    @endphp
+                    @if ($tab === 'cell' && $ecs === $id && isset($s['markets'][$ecm]))
+                        @include('livewire.auto-trade.editor', ['what' => 'cell', 'title' => $s['name'].' · '.$s['markets'][$ecm].' · '.$ecw.' wallet · rules & size'])
+                    @endif
                 </div>
             @empty
                 <p class="mt-3 text-sm text-slate-500">No strategies: Sentinel's strategy registry was not found.</p>
@@ -226,8 +236,8 @@
         </section>
     @endif
 
-    {{-- DEFAULT RULES / ONE STRATEGY'S RULES --}}
-    @if ($tab === 'default' || $tab === 'strategy' || $tab === 'cell')
+    {{-- DEFAULT RULES (a strategy's and a cell's rules open inline on the Strategies tab) --}}
+    @if ($tab === 'default')
         @php
             $isCell = $tab === 'cell';
             $isStrategy = $tab === 'strategy' || $isCell;  // a level that inherits from the one above
@@ -249,39 +259,7 @@
                 <p class="mt-1 text-sm text-slate-500">Used by every strategy, except where a strategy has its own rule. Hard blocks the trade · Soft warns (in Auto it blocks) · Off.</p>
             @endif
 
-            @foreach ($groups($defsHere) as $group => $defs)
-                <h3 class="mt-6 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ $group }}</h3>
-                @foreach ($defs as $key => $def)
-                    @php
-                        $inherit = $isStrategy && ! empty($useDefault[$key]);
-                    @endphp
-                    <div class="mt-3 grid gap-2 border-t border-slate-100 pt-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center" wire:key="rule-{{ $key }}">
-                        <div class="min-w-0">
-                            <label for="f-{{ $key }}" class="text-sm text-slate-900">{{ $def['label'] }}</label>
-                            @if (isset($def['ceiling']) && $def['type'] === 'number' && empty($def['hide_ceiling']))<p class="text-xs text-slate-400">safety ceiling {{ $def['ceiling'] }}</p>@endif
-                            @if ($isCell && $key === 'size_qty')<p class="text-xs text-slate-400">max here: {{ $acc['max_qty_'.$cm.'_'.$cw] ?? 'none yet' }} (Limits)</p>@endif
-                            @if ($isCell && $key === 'risk_money')<p class="text-xs text-slate-400">in {{ $cw === 'INR' ? '₹' : '$' }}; never above your max risk per trade (Limits)</p>@endif
-                            @error('form.'.$key) <p class="text-sm text-rose-600" role="alert">{{ $message }}</p> @enderror
-                        </div>
-                        <div class="flex flex-wrap items-center gap-3 sm:justify-end">
-                            @include('livewire.auto-trade.field', ['key' => $key, 'def' => $def, 'disabled' => $inherit])
-                            @if (isset($def['level_key']))
-                                @include('livewire.auto-trade.field', ['key' => $def['level_key'], 'def' => $ruleDefs[$def['level_key']], 'disabled' => $isStrategy && ! empty($useDefault[$def['level_key']])])
-                            @endif
-                            @if ($isStrategy)
-                                <label class="inline-flex min-h-[2.25rem] items-center gap-2 text-sm text-slate-600">
-                                    <input type="checkbox" wire:model.live="useDefault.{{ $key }}" class="rounded border-slate-300 text-primary-600 focus:ring-primary-500"> {{ $inheritWord }}
-                                </label>
-                                @if (isset($def['level_key']))
-                                    <label class="inline-flex min-h-[2.25rem] items-center gap-2 text-sm text-slate-600">
-                                        <input type="checkbox" wire:model.live="useDefault.{{ $def['level_key'] }}" class="rounded border-slate-300 text-primary-600 focus:ring-primary-500"> {{ $inheritWord }} check
-                                    </label>
-                                @endif
-                            @endif
-                        </div>
-                    </div>
-                @endforeach
-            @endforeach
+            @include('livewire.auto-trade.rules', ['fold' => false])
             @include('livewire.auto-trade.confirm', ['what' => $isCell ? 'cell' : ($isStrategy ? 'strategy' : 'default')])
         </section>
     @endif

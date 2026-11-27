@@ -67,6 +67,15 @@ You can hand over **any** trade, even one you opened by hand, and Sentinel runs 
 > fixed amount in the wallet's currency, never above your max risk %. **Max quantity per trade, per market × wallet
 > (code ceiling = default limit):** INR gold 0.25 · silver 1 · crude 2 · natural gas 50; USDT gold 0.05 · silver 1 · crude 0.5
 > · natural gas 15 (owner, 27 Nov).
+>
+> **Editing in place (owner 27 Nov: "I do not want to leave that page… UI/UX must be easy and understandable"):** on the
+> Strategies tab, "Strategy rules ▾" and each wallet's "Rules & size ▾" open right there (tap again or ✕ to close).
+> A wallet's editor shows three lines first — **Trade** (who places it, size, risk, wallet), **Skips**, **Then** — built
+> from the values on screen as they are typed (`AutoTradeCellSummary`); then Size (with risk %, fields that do not
+> apply hidden) and the other groups folded, each showing how many are its own; then **N changes if you save**, each
+> old → new marked safer (at once) or riskier (from the next change-wait time), before the password.
+> Next (planned): size preview on the wallet's real balance and the last signals (needs Sentinel's sizing, one owner),
+> the account strip, evidence beside each switch, the DRY decision log, and the 30-day what-if.
 
 | Mode | What happens on a ready signal | Needs |
 |---|---|---|

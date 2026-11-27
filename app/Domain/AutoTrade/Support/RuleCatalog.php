@@ -189,7 +189,7 @@ final class RuleCatalog
             'size_qty' => ['group' => 'Size', 'label' => 'Quantity (fixed methods)', 'type' => 'number', 'unit' => '',
                 'default' => '0', 'min' => '0', 'ceiling' => '1000000', 'riskier' => 'up', 'hide_ceiling' => true],
             'risk_by' => ['group' => 'Size', 'label' => 'Risk per trade as', 'type' => 'choice', 'default' => 'pct',
-                'options' => ['pct' => '% of the wallet (Risk per trade below)', 'money' => 'A fixed amount']],
+                'options' => ['pct' => '% of the wallet', 'money' => 'A fixed amount']],
             'risk_money' => ['group' => 'Size', 'label' => 'Risk per trade, fixed amount', 'type' => 'number', 'unit' => 'in the wallet\'s currency',
                 'default' => '0', 'min' => '0', 'ceiling' => '1000000', 'riskier' => 'up', 'hide_ceiling' => true],
         ];

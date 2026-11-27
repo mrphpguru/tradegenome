@@ -470,4 +470,29 @@ class AutoTradeControlPanelTest extends TestCase
         $this->assertSame(['size_method', 'size_qty'], AutoTradeChange::query()->orderBy('id')->pluck('key')->all());
         $this->assertSame(RuleCatalog::cellScope('ema5-snapback', 'xau', 'INR'), AutoTradeChange::query()->value('scope'));
     }
+
+    public function test_rules_and_size_open_in_place_with_a_sentence_and_the_changes_before_saving(): void
+    {
+        $this->actingAs($this->user);
+        $t = Livewire::test(AutoTradePanel::class, ['tab' => 'strategies'])
+            ->call('openCell', 'ema5-snapback', 'xau', 'INR')
+            ->assertSet('tab', 'cell')
+            ->assertSee('Automate a strategy')  // still the Strategies page
+            ->assertSee('EMA5 snap-back · Gold · INR wallet · rules &amp; size', false)
+            ->assertSee('Automation OFF (this is what it would do) · quantity from the SL · risk 0.5 % of the wallet · INR wallet')
+            ->assertSee('±30 min of tier-1 news')
+            ->assertDontSeeHtml('id="f-size_qty"')  // risk-based: no quantity box
+            ->set('useDefault.size_method', false)->set('form.size_method', 'fixed_capped')
+            ->set('useDefault.size_qty', false)->set('form.size_qty', '0.25')
+            ->set('useDefault.risk_pct', false)->set('form.risk_pct', '0.25')
+            ->assertSee('0.25 XAU · less when the SL is far · risk at most 0.25 % of the wallet')
+            ->assertSeeHtml('id="f-size_qty"')
+            ->assertSee('3 changes if you save')
+            ->assertSee('riskier, from')   // a bigger fixed quantity waits
+            ->assertSee('safer, at once'); // a lower risk works at once
+
+        $t->call('openCell', 'ema5-snapback', 'xau', 'INR')->assertSet('tab', 'strategies');  // tapped again = closed
+        $t->call('show', 'strategy', 'ema5-snapback')->assertSet('tab', 'strategy')->assertSee('EMA5 snap-back · rules for every market and wallet')
+            ->call('show', 'strategy', 'ema5-snapback')->assertSet('tab', 'strategies');
+    }
 }
