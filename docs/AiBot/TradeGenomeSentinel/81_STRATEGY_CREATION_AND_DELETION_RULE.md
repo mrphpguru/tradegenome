@@ -110,7 +110,7 @@ A state belongs to one **strategy × market**. EMA5 can be live on gold and reti
 
 ### Archived (Experiments)
 
-None (21 Nov 2026: every archived experiment deleted, below).
+- **EMA 5/9 cross hammer 0.1** (all six markets, 1M/3M/5M scalp): no edge on development (596 configurations, none passes; before fees a coin flip). Archived 29 Nov 2026 (owner: "we will come back to test again"). Branch `exp/ema-5-9-hammer`, worktree `~/sentinel/tg-ema-5-9-hammer`, folder `research_ema_5_9_hammer_2026-11-29`.
 
 ### Deleted (one line each)
 
