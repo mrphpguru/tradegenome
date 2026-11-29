@@ -1,0 +1,522 @@
+gold   1M 0.1                                      n=  494 win=25.1 PF=0.36 gPF=1.143 avgR=-0.99 r95=0.286 3rds+=0 
+gold   1M window=3                                 n=  198 win=22.7 PF=0.341 gPF=0.966 avgR=-0.912 r95=0.329 3rds+=0 
+gold   1M window=5                                 n=  363 win=24.2 PF=0.329 gPF=1.072 avgR=-0.907 r95=0.271 3rds+=0 
+gold   1M window=10                                n=  664 win=24.8 PF=0.354 gPF=1.142 avgR=-1.005 r95=0.271 3rds+=0 
+gold   1M wick=1.5                                 n=  784 win=25.0 PF=0.401 gPF=1.214 avgR=-1.059 r95=0.32 3rds+=0 
+gold   1M wick=3.0                                 n=  258 win=26.7 PF=0.335 gPF=1.11 avgR=-0.921 r95=0.282 3rds+=0 
+gold   1M rr=1.0                                   n=  494 win=24.9 PF=0.208 gPF=0.977 avgR=-1.11 r95=0.153 3rds+=0 
+gold   1M rr=1.5                                   n=  494 win=26.5 PF=0.31 gPF=1.096 avgR=-1.045 r95=0.235 3rds+=0 
+gold   1M rr=3.0                                   n=  494 win=24.9 PF=0.454 gPF=1.292 avgR=-0.909 r95=0.379 3rds+=0 
+gold   1M rr=None                                  n=  494 win=19.8 PF=0.494 gPF=1.337 avgR=-0.831 r95=0.513 3rds+=0 
+gold   1M exit_ema=slow                            n=  494 win=26.7 PF=0.371 gPF=1.064 avgR=-1.047 r95=0.297 3rds+=0 
+gold   1M exit_ema=fast                            n=  494 win=25.1 PF=0.36 gPF=1.143 avgR=-0.99 r95=0.289 3rds+=0 
+gold   1M stop=extreme                             n=  494 win=23.9 PF=0.367 gPF=1.274 avgR=-0.911 r95=0.289 3rds+=0 
+gold   1M stop=ema9                                n=  364 win=9.1 PF=0.106 gPF=1.261 avgR=-13.015 r95=0.143 3rds+=0 
+gold   1M exit_ema=none,stop=extreme               n=  489 win=33.1 PF=0.475 gPF=1.104 avgR=-0.949 r95=0.419 3rds+=0 
+gold   1M touch=wick                               n= 2152 win=27.0 PF=0.324 gPF=0.912 avgR=-1.186 r95=0.247 3rds+=0 
+gold   1M entry=break                              n=  345 win=32.2 PF=0.581 gPF=1.651 avgR=-0.541 r95=0.765 3rds+=0 
+gold   1M trend=h1                                 n=  239 win=25.9 PF=0.33 gPF=1.004 avgR=-0.915 r95=0.319 3rds+=0 
+gold   1M trend=ema50                              n=  254 win=27.2 PF=0.399 gPF=1.265 avgR=-1.016 r95=0.33 3rds+=0 
+gold   1M vol=(0.0, 1.0)                           n=  318 win=28.9 PF=0.381 gPF=1.326 avgR=-1.188 r95=0.306 3rds+=0 
+gold   1M vol=(1.0, 2.0)                           n=  166 win=19.3 PF=0.37 gPF=1.025 avgR=-0.623 r95=0.344 3rds+=0 
+gold   1M vol=(2.0, 99.0)                          n=   10 win=0.0 PF=0.0 gPF=0.0 avgR=-0.769 r95=0.439 3rds+=0 
+gold   1M min_risk_x_cost=2.0                      n=  120 win=22.5 PF=0.544 gPF=1.046 avgR=-0.323 r95=0.791 3rds+=0 
+gold   1M min_risk_x_cost=4.0                      n=   28 win=28.6 PF=0.803 gPF=1.24 avgR=-0.052 r95=1.685 3rds+=1 
+gold   1M min_risk_x_cost=8.0                      n=    1 win=0.0 PF=0.0 gPF=0.0 avgR=-0.294 r95=0.0 3rds+=0 
+gold   1M sides=(1,)                               n=  247 win=21.1 PF=0.306 gPF=0.968 avgR=-1.019 r95=0.303 3rds+=0 
+gold   1M sides=(-1,)                              n=  247 win=29.1 PF=0.421 gPF=1.332 avgR=-0.961 r95=0.321 3rds+=0 
+gold   1M tie=ema                                  n=  494 win=24.7 PF=0.357 gPF=1.127 avgR=-1.024 r95=0.265 3rds+=0 
+gold   1M max_hold=5                               n=  494 win=25.3 PF=0.355 gPF=1.147 avgR=-0.989 r95=0.279 3rds+=0 
+gold   3M 0.1                                      n=  176 win=36.9 PF=1.108 gPF=2.235 avgR=-0.291 r95=0.939 3rds+=2 
+gold   3M window=3                                 n=   68 win=38.2 PF=1.569 gPF=3.792 avgR=-0.153 r95=1.266 3rds+=1 
+gold   3M window=5                                 n=  122 win=37.7 PF=1.312 gPF=2.834 avgR=-0.21 r95=1.072 3rds+=2 
+gold   3M window=10                                n=  249 win=33.3 PF=0.916 gPF=1.817 avgR=-0.376 r95=0.822 3rds+=2 
+gold   3M wick=1.5                                 n=  282 win=33.0 PF=0.8 gPF=1.562 avgR=-0.478 r95=0.785 3rds+=1 
+gold   3M wick=3.0                                 n=   71 win=26.8 PF=0.459 gPF=1.006 avgR=-0.618 r95=0.686 3rds+=0 
+gold   3M rr=1.0                                   n=  176 win=43.2 PF=0.769 gPF=1.78 avgR=-0.497 r95=0.616 3rds+=1 
+gold   3M rr=1.5                                   n=  176 win=39.2 PF=1.026 gPF=2.161 avgR=-0.378 r95=0.859 3rds+=1 
+gold   3M rr=3.0                                   n=  176 win=30.7 PF=1.268 gPF=2.429 avgR=-0.261 r95=1.14 3rds+=2 
+gold   3M rr=None                                  n=  176 win=27.8 PF=1.123 gPF=2.192 avgR=-0.293 r95=0.941 3rds+=2 
+gold   3M exit_ema=slow                            n=  176 win=36.9 PF=1.082 gPF=2.1 avgR=-0.302 r95=0.937 3rds+=2 
+gold   3M exit_ema=fast                            n=  176 win=36.9 PF=1.108 gPF=2.235 avgR=-0.291 r95=0.93 3rds+=2 
+gold   3M stop=extreme                             n=  176 win=33.5 PF=1.049 gPF=2.192 avgR=-0.298 r95=0.956 3rds+=1 
+gold   3M stop=ema9                                n=  121 win=22.3 PF=0.823 gPF=2.979 avgR=-4.282 r95=1.444 3rds+=1 
+gold   3M exit_ema=none,stop=extreme               n=  173 win=39.9 PF=0.672 gPF=1.05 avgR=-0.337 r95=0.738 3rds+=0 
+gold   3M touch=wick                               n=  720 win=35.0 PF=0.736 gPF=1.4 avgR=-0.471 r95=0.575 3rds+=0 
+gold   3M entry=break                              n=  129 win=38.0 PF=1.575 gPF=3.114 avgR=-0.105 r95=2.504 3rds+=2 
+gold   3M trend=h1                                 n=   76 win=36.8 PF=1.144 gPF=2.382 avgR=-0.439 r95=1.108 3rds+=1 
+gold   3M trend=ema50                              n=   91 win=34.1 PF=1.036 gPF=2.029 avgR=-0.564 r95=1.042 3rds+=2 
+gold   3M vol=(0.0, 1.0)                           n=  129 win=41.1 PF=1.177 gPF=2.512 avgR=-0.282 r95=1.04 3rds+=2 
+gold   3M vol=(1.0, 2.0)                           n=   40 win=27.5 PF=1.089 gPF=1.869 avgR=-0.328 r95=1.793 3rds+=1 
+gold   3M vol=(2.0, 99.0)                          n=    7 win=14.3 PF=0.134 gPF=0.546 avgR=-0.25 r95=0.334 3rds+=0 
+gold   3M min_risk_x_cost=2.0                      n=  102 win=38.2 PF=1.479 gPF=2.643 avgR=0.036 r95=2.494 3rds+=2 
+gold   3M min_risk_x_cost=4.0                      n=   26 win=38.5 PF=2.706 gPF=4.116 avgR=0.15 r95=11.285 3rds+=2 
+gold   3M min_risk_x_cost=8.0                      n=   11 win=45.5 PF=4.113 gPF=5.364 avgR=0.329 r95=26.259 3rds+=2 
+gold   3M sides=(1,)                               n=   78 win=42.3 PF=1.621 gPF=3.448 avgR=-0.055 r95=1.478 3rds+=2 
+gold   3M sides=(-1,)                              n=   98 win=32.7 PF=0.811 gPF=1.6 avgR=-0.48 r95=0.893 3rds+=1 
+gold   3M tie=ema                                  n=  176 win=36.4 PF=1.076 gPF=2.165 avgR=-0.324 r95=0.792 3rds+=2 
+gold   3M max_hold=5                               n=  176 win=36.9 PF=1.086 gPF=2.212 avgR=-0.301 r95=0.933 3rds+=2 
+gold   5M 0.1                                      n=  107 win=29.9 PF=0.717 gPF=1.209 avgR=-0.346 r95=0.837 3rds+=1 
+gold   5M window=3                                 n=   34 win=26.5 PF=0.495 gPF=0.868 avgR=-0.396 r95=0.988 3rds+=0 
+gold   5M window=5                                 n=   73 win=28.8 PF=0.804 gPF=1.348 avgR=-0.443 r95=0.877 3rds+=1 
+gold   5M window=10                                n=  145 win=26.9 PF=0.635 gPF=1.085 avgR=-0.431 r95=0.686 3rds+=0 
+gold   5M wick=1.5                                 n=  183 win=28.4 PF=0.593 gPF=0.973 avgR=-0.527 r95=0.712 3rds+=0 
+gold   5M wick=3.0                                 n=   53 win=24.5 PF=0.699 gPF=1.079 avgR=-0.509 r95=0.955 3rds+=1 
+gold   5M rr=1.0                                   n=  107 win=35.5 PF=0.502 gPF=0.982 avgR=-0.447 r95=0.572 3rds+=0 
+gold   5M rr=1.5                                   n=  107 win=34.6 PF=0.717 gPF=1.245 avgR=-0.371 r95=0.755 3rds+=0 
+gold   5M rr=3.0                                   n=  107 win=26.2 PF=0.555 gPF=0.911 avgR=-0.41 r95=0.706 3rds+=0 
+gold   5M rr=None                                  n=  107 win=21.5 PF=0.579 gPF=0.92 avgR=-0.469 r95=1.366 3rds+=0 
+gold   5M exit_ema=slow                            n=  107 win=29.9 PF=0.715 gPF=1.162 avgR=-0.364 r95=0.813 3rds+=0 
+gold   5M exit_ema=fast                            n=  107 win=29.9 PF=0.717 gPF=1.209 avgR=-0.346 r95=0.826 3rds+=1 
+gold   5M stop=extreme                             n=  107 win=27.1 PF=0.629 gPF=1.096 avgR=-0.331 r95=0.689 3rds+=0 
+gold   5M stop=ema9                                n=   75 win=13.3 PF=0.174 gPF=0.829 avgR=-13.9 r95=0.286 3rds+=0 
+gold   5M exit_ema=none,stop=extreme               n=  107 win=38.3 PF=0.729 gPF=1.053 avgR=-0.236 r95=0.808 3rds+=0 
+gold   5M touch=wick                               n=  425 win=32.9 PF=0.724 gPF=1.161 avgR=-0.422 r95=0.625 3rds+=1 
+gold   5M entry=break                              n=   69 win=34.8 PF=0.999 gPF=1.496 avgR=-0.216 r95=1.654 3rds+=1 
+gold   5M trend=h1                                 n=   53 win=24.5 PF=0.616 gPF=0.987 avgR=-0.48 r95=0.986 3rds+=0 
+gold   5M trend=ema50                              n=   53 win=26.4 PF=0.515 gPF=0.864 avgR=-0.541 r95=0.834 3rds+=0 
+gold   5M vol=(0.0, 1.0)                           n=   78 win=33.3 PF=0.797 gPF=1.348 avgR=-0.296 r95=0.894 3rds+=1 
+gold   5M vol=(1.0, 2.0)                           n=   27 win=22.2 PF=0.592 gPF=0.987 avgR=-0.475 r95=1.471 3rds+=1 
+gold   5M vol=(2.0, 99.0)                          n=    2 win=0.0 PF=0.0 gPF=0.0 avgR=-0.529 r95=nan 3rds+=0 
+gold   5M min_risk_x_cost=2.0                      n=   86 win=27.9 PF=0.738 gPF=1.178 avgR=-0.243 r95=1.127 3rds+=1 
+gold   5M min_risk_x_cost=4.0                      n=   41 win=34.1 PF=0.942 gPF=1.354 avgR=-0.024 r95=1.949 3rds+=2 
+gold   5M min_risk_x_cost=8.0                      n=    7 win=28.6 PF=0.929 gPF=1.147 avgR=0.133 r95=9.561 3rds+=1 
+gold   5M sides=(1,)                               n=   54 win=25.9 PF=0.697 gPF=1.177 avgR=-0.478 r95=0.791 3rds+=1 
+gold   5M sides=(-1,)                              n=   53 win=34.0 PF=0.738 gPF=1.242 avgR=-0.21 r95=1.009 3rds+=1 
+gold   5M tie=ema                                  n=  107 win=27.1 PF=0.493 gPF=0.826 avgR=-0.491 r95=0.56 3rds+=0 
+gold   5M max_hold=5                               n=  107 win=29.9 PF=0.728 gPF=1.224 avgR=-0.341 r95=0.852 3rds+=1 
+silver 1M 0.1                                      n=  643 win=23.8 PF=0.326 gPF=0.975 avgR=-0.881 r95=0.315 3rds+=0 
+silver 1M window=3                                 n=  250 win=23.2 PF=0.325 gPF=1.013 avgR=-0.875 r95=0.313 3rds+=0 
+silver 1M window=5                                 n=  461 win=23.0 PF=0.309 gPF=0.903 avgR=-0.922 r95=0.322 3rds+=0 
+silver 1M window=10                                n=  866 win=24.2 PF=0.346 gPF=1.043 avgR=-0.852 r95=0.307 3rds+=0 
+silver 1M wick=1.5                                 n= 1082 win=25.4 PF=0.307 gPF=0.966 avgR=-0.925 r95=0.287 3rds+=0 
+silver 1M wick=3.0                                 n=  230 win=22.2 PF=0.271 gPF=0.763 avgR=-0.77 r95=0.29 3rds+=0 
+silver 1M rr=1.0                                   n=  643 win=27.2 PF=0.219 gPF=0.917 avgR=-0.918 r95=0.193 3rds+=0 
+silver 1M rr=1.5                                   n=  643 win=26.1 PF=0.287 gPF=0.936 avgR=-0.911 r95=0.264 3rds+=0 
+silver 1M rr=3.0                                   n=  643 win=19.9 PF=0.351 gPF=0.982 avgR=-0.855 r95=0.361 3rds+=0 
+silver 1M rr=None                                  n=  643 win=17.9 PF=0.342 gPF=0.943 avgR=-0.853 r95=0.429 3rds+=0 
+silver 1M exit_ema=slow                            n=  643 win=26.0 PF=0.343 gPF=0.925 avgR=-0.895 r95=0.329 3rds+=0 
+silver 1M exit_ema=fast                            n=  643 win=23.8 PF=0.326 gPF=0.975 avgR=-0.881 r95=0.318 3rds+=0 
+silver 1M stop=extreme                             n=  643 win=21.5 PF=0.321 gPF=0.998 avgR=-0.899 r95=0.296 3rds+=0 
+silver 1M stop=ema9                                n=  568 win=14.6 PF=0.123 gPF=0.863 avgR=-7.229 r95=0.107 3rds+=0 
+silver 1M exit_ema=none,stop=extreme               n=  638 win=30.9 PF=0.415 gPF=0.901 avgR=-0.913 r95=0.385 3rds+=0 
+silver 1M touch=wick                               n= 2426 win=29.0 PF=0.388 gPF=0.987 avgR=-0.849 r95=0.308 3rds+=0 
+silver 1M entry=break                              n=  413 win=25.4 PF=0.432 gPF=1.047 avgR=-0.487 r95=0.549 3rds+=0 
+silver 1M trend=h1                                 n=  309 win=23.0 PF=0.313 gPF=0.916 avgR=-0.92 r95=0.333 3rds+=0 
+silver 1M trend=ema50                              n=  339 win=25.7 PF=0.343 gPF=0.999 avgR=-0.843 r95=0.354 3rds+=0 
+silver 1M vol=(0.0, 1.0)                           n=  428 win=26.4 PF=0.308 gPF=0.987 avgR=-0.993 r95=0.264 3rds+=0 
+silver 1M vol=(1.0, 2.0)                           n=  192 win=19.8 PF=0.42 gPF=1.152 avgR=-0.631 r95=0.475 3rds+=0 
+silver 1M vol=(2.0, 99.0)                          n=   23 win=8.7 PF=0.053 gPF=0.141 avgR=-0.876 r95=0.878 3rds+=0 
+silver 1M min_risk_x_cost=2.0                      n=  184 win=28.3 PF=0.565 gPF=1.177 avgR=-0.224 r95=0.902 3rds+=0 
+silver 1M min_risk_x_cost=4.0                      n=   41 win=22.0 PF=0.365 gPF=0.636 avgR=-0.276 r95=1.008 3rds+=0 
+silver 1M min_risk_x_cost=8.0                      n=    8 win=12.5 PF=0.047 gPF=0.117 avgR=-0.345 r95=0.198 3rds+=0 
+silver 1M sides=(1,)                               n=  320 win=22.5 PF=0.306 gPF=0.847 avgR=-0.938 r95=0.36 3rds+=0 
+silver 1M sides=(-1,)                              n=  323 win=25.1 PF=0.35 gPF=1.139 avgR=-0.823 r95=0.31 3rds+=0 
+silver 1M tie=ema                                  n=  643 win=23.3 PF=0.318 gPF=0.953 avgR=-0.9 r95=0.287 3rds+=0 
+silver 1M max_hold=5                               n=  643 win=24.3 PF=0.325 gPF=0.979 avgR=-0.877 r95=0.313 3rds+=0 
+silver 3M 0.1                                      n=  263 win=28.9 PF=0.461 gPF=0.969 avgR=-0.513 r95=0.454 3rds+=0 
+silver 3M window=3                                 n=   89 win=33.7 PF=0.583 gPF=1.123 avgR=-0.381 r95=0.593 3rds+=1 
+silver 3M window=5                                 n=  175 win=30.3 PF=0.48 gPF=0.95 avgR=-0.524 r95=0.45 3rds+=0 
+silver 3M window=10                                n=  366 win=29.0 PF=0.511 gPF=1.053 avgR=-0.495 r95=0.481 3rds+=0 
+silver 3M wick=1.5                                 n=  402 win=28.9 PF=0.443 gPF=0.939 avgR=-0.557 r95=0.433 3rds+=0 
+silver 3M wick=3.0                                 n=  101 win=28.7 PF=0.479 gPF=1.03 avgR=-0.444 r95=0.494 3rds+=0 
+silver 3M rr=1.0                                   n=  263 win=39.5 PF=0.44 gPF=1.08 avgR=-0.519 r95=0.349 3rds+=0 
+silver 3M rr=1.5                                   n=  263 win=35.0 PF=0.493 gPF=1.082 avgR=-0.486 r95=0.435 3rds+=0 
+silver 3M rr=3.0                                   n=  263 win=22.4 PF=0.44 gPF=0.901 avgR=-0.576 r95=0.452 3rds+=0 
+silver 3M rr=None                                  n=  263 win=21.3 PF=0.524 gPF=1.014 avgR=-0.558 r95=0.61 3rds+=0 
+silver 3M exit_ema=slow                            n=  263 win=31.6 PF=0.54 gPF=1.033 avgR=-0.51 r95=0.51 3rds+=0 
+silver 3M exit_ema=fast                            n=  263 win=28.9 PF=0.461 gPF=0.969 avgR=-0.513 r95=0.45 3rds+=0 
+silver 3M stop=extreme                             n=  263 win=27.8 PF=0.478 gPF=1.038 avgR=-0.509 r95=0.461 3rds+=0 
+silver 3M stop=ema9                                n=  222 win=23.0 PF=0.208 gPF=0.955 avgR=-2.964 r95=0.217 3rds+=0 
+silver 3M exit_ema=none,stop=extreme               n=  262 win=36.3 PF=0.697 gPF=1.169 avgR=-0.477 r95=0.646 3rds+=0 
+silver 3M touch=wick                               n=  942 win=32.7 PF=0.536 gPF=1.026 avgR=-0.455 r95=0.479 3rds+=0 
+silver 3M entry=break                              n=  183 win=24.0 PF=0.488 gPF=0.9 avgR=-0.396 r95=0.677 3rds+=0 
+silver 3M trend=h1                                 n=  126 win=29.4 PF=0.403 gPF=0.886 avgR=-0.502 r95=0.417 3rds+=0 
+silver 3M trend=ema50                              n=  132 win=33.3 PF=0.587 gPF=1.318 avgR=-0.337 r95=0.499 3rds+=0 
+silver 3M vol=(0.0, 1.0)                           n=  191 win=29.3 PF=0.382 gPF=0.82 avgR=-0.619 r95=0.428 3rds+=0 
+silver 3M vol=(1.0, 2.0)                           n=   70 win=25.7 PF=0.606 gPF=1.278 avgR=-0.267 r95=0.6 3rds+=0 
+silver 3M vol=(2.0, 99.0)                          n=    2 win=100.0 PF=inf gPF=inf avgR=0.965 r95=nan 3rds+=2 
+silver 3M min_risk_x_cost=2.0                      n=  145 win=27.6 PF=0.514 gPF=0.912 avgR=-0.333 r95=0.698 3rds+=0 
+silver 3M min_risk_x_cost=4.0                      n=   46 win=28.3 PF=0.566 gPF=0.899 avgR=-0.165 r95=1.079 3rds+=1 
+silver 3M min_risk_x_cost=8.0                      n=    9 win=33.3 PF=0.429 gPF=0.551 avgR=-0.337 r95=1.948 3rds+=0 
+silver 3M sides=(1,)                               n=  127 win=29.9 PF=0.644 gPF=1.378 avgR=-0.385 r95=0.635 3rds+=0 
+silver 3M sides=(-1,)                              n=  136 win=27.9 PF=0.324 gPF=0.69 avgR=-0.632 r95=0.361 3rds+=0 
+silver 3M tie=ema                                  n=  263 win=27.0 PF=0.423 gPF=0.897 avgR=-0.584 r95=0.385 3rds+=0 
+silver 3M max_hold=5                               n=  263 win=29.3 PF=0.406 gPF=0.888 avgR=-0.532 r95=0.399 3rds+=0 
+silver 5M 0.1                                      n=  160 win=29.4 PF=0.511 gPF=0.981 avgR=-0.376 r95=0.555 3rds+=0 
+silver 5M window=3                                 n=   61 win=34.4 PF=0.682 gPF=1.343 avgR=-0.146 r95=0.629 3rds+=1 
+silver 5M window=5                                 n=  109 win=25.7 PF=0.393 gPF=0.761 avgR=-0.456 r95=0.496 3rds+=0 
+silver 5M window=10                                n=  214 win=29.0 PF=0.593 gPF=1.078 avgR=-0.395 r95=0.585 3rds+=0 
+silver 5M wick=1.5                                 n=  243 win=31.7 PF=0.585 gPF=1.128 avgR=-0.347 r95=0.66 3rds+=0 
+silver 5M wick=3.0                                 n=   78 win=32.1 PF=0.571 gPF=1.121 avgR=-0.265 r95=0.589 3rds+=1 
+silver 5M rr=1.0                                   n=  160 win=45.6 PF=0.743 gPF=1.507 avgR=-0.307 r95=0.653 3rds+=1 
+silver 5M rr=1.5                                   n=  160 win=33.8 PF=0.629 gPF=1.203 avgR=-0.34 r95=0.643 3rds+=0 
+silver 5M rr=3.0                                   n=  160 win=28.1 PF=0.56 gPF=1.051 avgR=-0.323 r95=0.623 3rds+=0 
+silver 5M rr=None                                  n=  160 win=24.4 PF=0.43 gPF=0.78 avgR=-0.506 r95=0.616 3rds+=0 
+silver 5M exit_ema=slow                            n=  160 win=26.9 PF=0.532 gPF=0.957 avgR=-0.395 r95=0.597 3rds+=0 
+silver 5M exit_ema=fast                            n=  160 win=29.4 PF=0.511 gPF=0.981 avgR=-0.376 r95=0.555 3rds+=0 
+silver 5M stop=extreme                             n=  160 win=26.9 PF=0.462 gPF=0.902 avgR=-0.404 r95=0.461 3rds+=0 
+silver 5M stop=ema9                                n=  142 win=31.7 PF=0.451 gPF=1.632 avgR=-2.232 r95=0.492 3rds+=0 
+silver 5M exit_ema=none,stop=extreme               n=  159 win=30.2 PF=0.504 gPF=0.745 avgR=-0.479 r95=0.564 3rds+=0 
+silver 5M touch=wick                               n=  574 win=31.9 PF=0.58 gPF=0.945 avgR=-0.379 r95=0.587 3rds+=0 
+silver 5M entry=break                              n=  116 win=25.0 PF=0.433 gPF=0.769 avgR=-0.307 r95=0.656 3rds+=0 
+silver 5M trend=h1                                 n=   72 win=29.2 PF=0.475 gPF=0.909 avgR=-0.482 r95=0.58 3rds+=0 
+silver 5M trend=ema50                              n=   86 win=29.1 PF=0.561 gPF=1.047 avgR=-0.434 r95=0.611 3rds+=1 
+silver 5M vol=(0.0, 1.0)                           n=  121 win=29.8 PF=0.506 gPF=0.969 avgR=-0.393 r95=0.6 3rds+=0 
+silver 5M vol=(1.0, 2.0)                           n=   36 win=25.0 PF=0.459 gPF=0.895 avgR=-0.343 r95=0.581 3rds+=0 
+silver 5M vol=(2.0, 99.0)                          n=    3 win=66.7 PF=1.915 gPF=3.4 avgR=-0.082 r95=nan 3rds+=1 
+silver 5M min_risk_x_cost=2.0                      n=  130 win=27.7 PF=0.514 gPF=0.936 avgR=-0.334 r95=0.712 3rds+=0 
+silver 5M min_risk_x_cost=4.0                      n=   44 win=31.8 PF=0.561 gPF=1.054 avgR=-0.155 r95=0.851 3rds+=0 
+silver 5M min_risk_x_cost=8.0                      n=    5 win=60.0 PF=1.177 gPF=1.926 avgR=-0.034 r95=nan 3rds+=1 
+silver 5M sides=(1,)                               n=   77 win=29.9 PF=0.526 gPF=0.966 avgR=-0.464 r95=0.565 3rds+=0 
+silver 5M sides=(-1,)                              n=   83 win=28.9 PF=0.495 gPF=0.998 avgR=-0.294 r95=0.679 3rds+=1 
+silver 5M tie=ema                                  n=  160 win=28.7 PF=0.46 gPF=0.883 avgR=-0.417 r95=0.45 3rds+=0 
+silver 5M max_hold=5                               n=  160 win=31.9 PF=0.538 gPF=1.03 avgR=-0.362 r95=0.569 3rds+=0 
+crude  1M 0.1                                      n=  465 win=23.9 PF=0.356 gPF=0.964 avgR=-0.758 r95=0.339 3rds+=0 
+crude  1M window=3                                 n=  174 win=23.6 PF=0.399 gPF=1.086 avgR=-0.718 r95=0.39 3rds+=0 
+crude  1M window=5                                 n=  320 win=24.7 PF=0.415 gPF=1.074 avgR=-0.7 r95=0.381 3rds+=0 
+crude  1M window=10                                n=  629 win=24.5 PF=0.347 gPF=0.962 avgR=-0.754 r95=0.337 3rds+=0 
+crude  1M wick=1.5                                 n=  777 win=22.0 PF=0.316 gPF=0.917 avgR=-0.917 r95=0.295 3rds+=0 
+crude  1M wick=3.0                                 n=  202 win=22.3 PF=0.379 gPF=0.943 avgR=-0.718 r95=0.423 3rds+=0 
+crude  1M rr=1.0                                   n=  465 win=29.9 PF=0.21 gPF=0.86 avgR=-0.795 r95=0.178 3rds+=0 
+crude  1M rr=1.5                                   n=  465 win=26.7 PF=0.284 gPF=0.87 avgR=-0.8 r95=0.266 3rds+=0 
+crude  1M rr=3.0                                   n=  465 win=19.1 PF=0.4 gPF=0.928 avgR=-0.872 r95=0.44 3rds+=0 
+crude  1M rr=None                                  n=  465 win=16.3 PF=0.37 gPF=0.859 avgR=-0.868 r95=0.497 3rds+=0 
+crude  1M exit_ema=slow                            n=  465 win=26.0 PF=0.37 gPF=0.946 avgR=-0.75 r95=0.355 3rds+=0 
+crude  1M exit_ema=fast                            n=  465 win=23.9 PF=0.356 gPF=0.964 avgR=-0.758 r95=0.34 3rds+=0 
+crude  1M stop=extreme                             n=  465 win=22.6 PF=0.354 gPF=0.986 avgR=-0.728 r95=0.325 3rds+=0 
+crude  1M stop=ema9                                n=  391 win=12.8 PF=0.091 gPF=0.717 avgR=-7.815 r95=0.083 3rds+=0 
+crude  1M exit_ema=none,stop=extreme               n=  462 win=31.8 PF=0.445 gPF=0.934 avgR=-0.76 r95=0.409 3rds+=0 
+crude  1M touch=wick                               n= 1903 win=30.5 PF=0.438 gPF=1.062 avgR=-0.753 r95=0.359 3rds+=0 
+crude  1M entry=break                              n=  275 win=24.4 PF=0.477 gPF=0.943 avgR=-0.507 r95=0.671 3rds+=0 
+crude  1M trend=h1                                 n=  231 win=24.7 PF=0.302 gPF=0.824 avgR=-0.762 r95=0.35 3rds+=0 
+crude  1M trend=ema50                              n=  241 win=22.4 PF=0.297 gPF=0.829 avgR=-0.833 r95=0.34 3rds+=0 
+crude  1M vol=(0.0, 1.0)                           n=  298 win=27.2 PF=0.353 gPF=0.957 avgR=-0.88 r95=0.359 3rds+=0 
+crude  1M vol=(1.0, 2.0)                           n=  152 win=17.8 PF=0.293 gPF=0.828 avgR=-0.573 r95=0.365 3rds+=0 
+crude  1M vol=(2.0, 99.0)                          n=   15 win=20.0 PF=1.256 gPF=3.667 avgR=-0.223 r95=1.771 3rds+=2 
+crude  1M min_risk_x_cost=2.0                      n=  147 win=21.8 PF=0.472 gPF=0.936 avgR=-0.341 r95=0.762 3rds+=0 
+crude  1M min_risk_x_cost=4.0                      n=   26 win=23.1 PF=0.541 gPF=0.837 avgR=-0.196 r95=1.49 3rds+=1 
+crude  1M min_risk_x_cost=8.0                      n=    3 win=33.3 PF=0.044 gPF=0.107 avgR=-0.483 r95=nan 3rds+=1 
+crude  1M sides=(1,)                               n=  245 win=25.7 PF=0.353 gPF=1.012 avgR=-0.659 r95=0.358 3rds+=0 
+crude  1M sides=(-1,)                              n=  220 win=21.8 PF=0.359 gPF=0.917 avgR=-0.869 r95=0.398 3rds+=0 
+crude  1M tie=ema                                  n=  465 win=22.6 PF=0.342 gPF=0.932 avgR=-0.782 r95=0.303 3rds+=0 
+crude  1M max_hold=5                               n=  465 win=24.9 PF=0.345 gPF=0.948 avgR=-0.757 r95=0.327 3rds+=0 
+crude  3M 0.1                                      n=  170 win=24.1 PF=0.505 gPF=1.036 avgR=-0.456 r95=0.559 3rds+=0 
+crude  3M window=3                                 n=   66 win=31.8 PF=0.841 gPF=1.845 avgR=-0.297 r95=0.92 3rds+=1 
+crude  3M window=5                                 n=  129 win=26.4 PF=0.544 gPF=1.065 avgR=-0.449 r95=0.659 3rds+=0 
+crude  3M window=10                                n=  224 win=26.3 PF=0.665 gPF=1.297 avgR=-0.403 r95=0.668 3rds+=0 
+crude  3M wick=1.5                                 n=  271 win=24.4 PF=0.472 gPF=1.005 avgR=-0.56 r95=0.495 3rds+=0 
+crude  3M wick=3.0                                 n=   71 win=15.5 PF=0.338 gPF=0.701 avgR=-0.455 r95=0.578 3rds+=0 
+crude  3M rr=1.0                                   n=  170 win=32.9 PF=0.338 gPF=0.865 avgR=-0.521 r95=0.358 3rds+=0 
+crude  3M rr=1.5                                   n=  170 win=27.1 PF=0.411 gPF=0.913 avgR=-0.499 r95=0.45 3rds+=0 
+crude  3M rr=3.0                                   n=  170 win=17.6 PF=0.381 gPF=0.792 avgR=-0.592 r95=0.468 3rds+=0 
+crude  3M rr=None                                  n=  170 win=16.5 PF=0.274 gPF=0.611 avgR=-0.658 r95=0.38 3rds+=0 
+crude  3M exit_ema=slow                            n=  170 win=25.3 PF=0.493 gPF=0.901 avgR=-0.513 r95=0.562 3rds+=0 
+crude  3M exit_ema=fast                            n=  170 win=24.1 PF=0.505 gPF=1.036 avgR=-0.456 r95=0.573 3rds+=0 
+crude  3M stop=extreme                             n=  170 win=22.9 PF=0.466 gPF=0.94 avgR=-0.474 r95=0.47 3rds+=0 
+crude  3M stop=ema9                                n=  145 win=17.9 PF=0.232 gPF=0.827 avgR=-538.066 r95=0.262 3rds+=0 
+crude  3M exit_ema=none,stop=extreme               n=  167 win=33.5 PF=0.598 gPF=0.901 avgR=-0.472 r95=0.676 3rds+=0 
+crude  3M touch=wick                               n=  676 win=31.1 PF=0.566 gPF=1.017 avgR=-0.48 r95=0.564 3rds+=0 
+crude  3M entry=break                              n=  102 win=21.6 PF=0.369 gPF=0.672 avgR=-0.455 r95=0.602 3rds+=0 
+crude  3M trend=h1                                 n=   86 win=18.6 PF=0.383 gPF=0.777 avgR=-0.612 r95=0.595 3rds+=0 
+crude  3M trend=ema50                              n=  101 win=23.8 PF=0.531 gPF=1.207 avgR=-0.457 r95=0.668 3rds+=0 
+crude  3M vol=(0.0, 1.0)                           n=  115 win=27.8 PF=0.647 gPF=1.42 avgR=-0.499 r95=0.695 3rds+=1 
+crude  3M vol=(1.0, 2.0)                           n=   44 win=20.5 PF=0.486 gPF=1.0 avgR=-0.357 r95=0.762 3rds+=0 
+crude  3M vol=(2.0, 99.0)                          n=   11 win=0.0 PF=0.0 gPF=0.006 avgR=-0.401 r95=0.385 3rds+=0 
+crude  3M min_risk_x_cost=2.0                      n=  105 win=24.8 PF=0.588 gPF=1.071 avgR=-0.173 r95=0.891 3rds+=0 
+crude  3M min_risk_x_cost=4.0                      n=   37 win=16.2 PF=0.472 gPF=0.765 avgR=-0.101 r95=0.967 3rds+=0 
+crude  3M min_risk_x_cost=8.0                      n=    8 win=12.5 PF=0.116 gPF=0.167 avgR=-0.197 r95=1.222 3rds+=0 
+crude  3M sides=(1,)                               n=   81 win=25.9 PF=0.584 gPF=1.257 avgR=-0.429 r95=0.642 3rds+=0 
+crude  3M sides=(-1,)                              n=   89 win=22.5 PF=0.445 gPF=0.883 avgR=-0.48 r95=0.654 3rds+=0 
+crude  3M tie=ema                                  n=  170 win=22.4 PF=0.466 gPF=0.95 avgR=-0.514 r95=0.482 3rds+=0 
+crude  3M max_hold=5                               n=  170 win=25.3 PF=0.551 gPF=1.126 avgR=-0.445 r95=0.589 3rds+=0 
+crude  5M 0.1                                      n=  123 win=26.8 PF=0.546 gPF=0.948 avgR=-0.32 r95=0.538 3rds+=0 
+crude  5M window=3                                 n=   46 win=26.1 PF=0.425 gPF=0.688 avgR=-0.468 r95=0.656 3rds+=0 
+crude  5M window=5                                 n=   83 win=28.9 PF=0.629 gPF=1.048 avgR=-0.273 r95=0.618 3rds+=0 
+crude  5M window=10                                n=  171 win=26.3 PF=0.461 gPF=0.798 avgR=-0.305 r95=0.491 3rds+=0 
+crude  5M wick=1.5                                 n=  194 win=29.9 PF=0.72 gPF=1.202 avgR=-0.264 r95=0.734 3rds+=0 
+crude  5M wick=3.0                                 n=   54 win=18.5 PF=0.296 gPF=0.525 avgR=-0.653 r95=0.481 3rds+=0 
+crude  5M rr=1.0                                   n=  123 win=39.8 PF=0.637 gPF=1.203 avgR=-0.282 r95=0.6 3rds+=0 
+crude  5M rr=1.5                                   n=  123 win=28.5 PF=0.488 gPF=0.873 avgR=-0.37 r95=0.489 3rds+=0 
+crude  5M rr=3.0                                   n=  123 win=26.0 PF=0.719 gPF=1.191 avgR=-0.172 r95=0.761 3rds+=1 
+crude  5M rr=None                                  n=  123 win=22.8 PF=0.855 gPF=1.364 avgR=-0.145 r95=1.027 3rds+=1 
+crude  5M exit_ema=slow                            n=  123 win=30.1 PF=0.695 gPF=1.141 avgR=-0.212 r95=0.658 3rds+=0 
+crude  5M exit_ema=fast                            n=  123 win=26.8 PF=0.546 gPF=0.948 avgR=-0.32 r95=0.527 3rds+=0 
+crude  5M stop=extreme                             n=  123 win=24.4 PF=0.476 gPF=0.839 avgR=-0.391 r95=0.478 3rds+=0 
+crude  5M stop=ema9                                n=   97 win=22.7 PF=0.33 gPF=1.061 avgR=-1.778 r95=0.432 3rds+=0 
+crude  5M exit_ema=none,stop=extreme               n=  122 win=33.6 PF=0.764 gPF=1.064 avgR=-0.337 r95=0.744 3rds+=1 
+crude  5M touch=wick                               n=  426 win=35.0 PF=0.69 gPF=1.074 avgR=-0.305 r95=0.639 3rds+=0 
+crude  5M entry=break                              n=   82 win=29.3 PF=0.496 gPF=0.766 avgR=-0.188 r95=0.76 3rds+=0 
+crude  5M trend=h1                                 n=   64 win=26.6 PF=0.546 gPF=1.018 avgR=-0.328 r95=0.676 3rds+=0 
+crude  5M trend=ema50                              n=   69 win=29.0 PF=0.57 gPF=0.965 avgR=-0.287 r95=0.676 3rds+=0 
+crude  5M vol=(0.0, 1.0)                           n=   85 win=29.4 PF=0.605 gPF=1.077 avgR=-0.345 r95=0.746 3rds+=0 
+crude  5M vol=(1.0, 2.0)                           n=   36 win=22.2 PF=0.471 gPF=0.772 avgR=-0.268 r95=0.56 3rds+=0 
+crude  5M vol=(2.0, 99.0)                          n=    2 win=0.0 PF=0.0 gPF=0.0 avgR=-0.19 r95=0.0 3rds+=0 
+crude  5M min_risk_x_cost=2.0                      n=   98 win=25.5 PF=0.553 gPF=0.904 avgR=-0.275 r95=0.692 3rds+=0 
+crude  5M min_risk_x_cost=4.0                      n=   43 win=27.9 PF=0.591 gPF=0.834 avgR=-0.218 r95=0.863 3rds+=0 
+crude  5M min_risk_x_cost=8.0                      n=   11 win=27.3 PF=0.535 gPF=0.742 avgR=-0.134 r95=1.273 3rds+=0 
+crude  5M sides=(1,)                               n=   55 win=23.6 PF=0.518 gPF=0.868 avgR=-0.443 r95=0.776 3rds+=0 
+crude  5M sides=(-1,)                              n=   68 win=29.4 PF=0.572 gPF=1.025 avgR=-0.221 r95=0.493 3rds+=1 
+crude  5M tie=ema                                  n=  123 win=26.8 PF=0.546 gPF=0.948 avgR=-0.32 r95=0.495 3rds+=0 
+crude  5M max_hold=5                               n=  123 win=26.8 PF=0.539 gPF=0.937 avgR=-0.325 r95=0.527 3rds+=0 
+natgas 1M 0.1                                      n=  164 win=16.5 PF=0.15 gPF=1.149 avgR=-1.035 r95=0.145 3rds+=0 
+natgas 1M window=3                                 n=   59 win=22.0 PF=0.188 gPF=1.125 avgR=-1.032 r95=0.197 3rds+=0 
+natgas 1M window=5                                 n=  113 win=17.7 PF=0.152 gPF=1.083 avgR=-1.096 r95=0.155 3rds+=0 
+natgas 1M window=10                                n=  239 win=14.6 PF=0.137 gPF=0.977 avgR=-1.129 r95=0.127 3rds+=0 
+natgas 1M wick=1.5                                 n=  226 win=19.0 PF=0.213 gPF=1.456 avgR=-0.97 r95=0.179 3rds+=0 
+natgas 1M wick=3.0                                 n=   40 win=15.0 PF=0.083 gPF=0.773 avgR=-0.804 r95=0.146 3rds+=0 
+natgas 1M rr=1.0                                   n=  164 win=21.3 PF=0.09 gPF=1.362 avgR=-0.99 r95=0.077 3rds+=0 
+natgas 1M rr=1.5                                   n=  164 win=22.6 PF=0.144 gPF=1.268 avgR=-1.01 r95=0.124 3rds+=0 
+natgas 1M rr=3.0                                   n=  164 win=15.9 PF=0.193 gPF=1.248 avgR=-0.988 r95=0.195 3rds+=0 
+natgas 1M rr=None                                  n=  164 win=12.8 PF=0.242 gPF=1.346 avgR=-0.978 r95=0.239 3rds+=0 
+natgas 1M exit_ema=slow                            n=  164 win=21.3 PF=0.186 gPF=1.096 avgR=-1.042 r95=0.171 3rds+=0 
+natgas 1M exit_ema=fast                            n=  164 win=16.5 PF=0.15 gPF=1.149 avgR=-1.035 r95=0.145 3rds+=0 
+natgas 1M stop=extreme                             n=  164 win=15.9 PF=0.142 gPF=1.108 avgR=-1.062 r95=0.137 3rds+=0 
+natgas 1M stop=ema9                                n=  148 win=11.5 PF=0.074 gPF=1.355 avgR=-7.544 r95=0.07 3rds+=0 
+natgas 1M exit_ema=none,stop=extreme               n=  164 win=28.7 PF=0.269 gPF=0.889 avgR=-1.165 r95=0.237 3rds+=0 
+natgas 1M touch=wick                               n=  496 win=22.2 PF=0.185 gPF=0.942 avgR=-1.084 r95=0.155 3rds+=0 
+natgas 1M entry=break                              n=   71 win=18.3 PF=0.229 gPF=0.971 avgR=-0.611 r95=0.374 3rds+=0 
+natgas 1M trend=h1                                 n=   80 win=13.8 PF=0.169 gPF=1.12 avgR=-1.135 r95=0.193 3rds+=0 
+natgas 1M trend=ema50                              n=   87 win=18.4 PF=0.193 gPF=1.43 avgR=-0.926 r95=0.182 3rds+=0 
+natgas 1M vol=(0.0, 1.0)                           n=   57 win=28.1 PF=0.21 gPF=1.304 avgR=-1.016 r95=0.182 3rds+=0 
+natgas 1M vol=(1.0, 2.0)                           n=   80 win=10.0 PF=0.077 gPF=0.773 avgR=-1.146 r95=0.117 3rds+=0 
+natgas 1M vol=(2.0, 99.0)                          n=   27 win=11.1 PF=0.263 gPF=2.176 avgR=-0.744 r95=0.327 3rds+=1 
+natgas 1M min_risk_x_cost=2.0                      n=   12 win=33.3 PF=0.696 gPF=5.333 avgR=-0.096 r95=1.532 3rds+=1 
+natgas 1M min_risk_x_cost=4.0                      n=    0 win=None PF=None gPF=None avgR=None r95=None 3rds+=None 
+natgas 1M min_risk_x_cost=8.0                      n=    0 win=None PF=None gPF=None avgR=None r95=None 3rds+=None 
+natgas 1M sides=(1,)                               n=   75 win=14.7 PF=0.107 gPF=0.901 avgR=-1.032 r95=0.134 3rds+=0 
+natgas 1M sides=(-1,)                              n=   89 win=18.0 PF=0.189 gPF=1.4 avgR=-1.037 r95=0.177 3rds+=0 
+natgas 1M tie=ema                                  n=  164 win=15.9 PF=0.142 gPF=1.106 avgR=-1.053 r95=0.135 3rds+=0 
+natgas 1M max_hold=5                               n=  164 win=16.5 PF=0.163 gPF=1.219 avgR=-1.021 r95=0.154 3rds+=0 
+natgas 3M 0.1                                      n=  136 win=17.6 PF=0.211 gPF=1.073 avgR=-0.966 r95=0.245 3rds+=0 
+natgas 3M window=3                                 n=   45 win=15.6 PF=0.215 gPF=1.069 avgR=-0.902 r95=0.309 3rds+=0 
+natgas 3M window=5                                 n=   96 win=14.6 PF=0.162 gPF=0.782 avgR=-1.029 r95=0.235 3rds+=0 
+natgas 3M window=10                                n=  189 win=16.9 PF=0.19 gPF=0.89 avgR=-1.104 r95=0.212 3rds+=0 
+natgas 3M wick=1.5                                 n=  200 win=19.0 PF=0.245 gPF=1.065 avgR=-0.981 r95=0.271 3rds+=0 
+natgas 3M wick=3.0                                 n=   42 win=9.5 PF=0.082 gPF=0.416 avgR=-0.868 r95=0.178 3rds+=0 
+natgas 3M rr=1.0                                   n=  136 win=20.6 PF=0.141 gPF=1.075 avgR=-1.016 r95=0.138 3rds+=0 
+natgas 3M rr=1.5                                   n=  136 win=21.3 PF=0.173 gPF=0.997 avgR=-1.017 r95=0.19 3rds+=0 
+natgas 3M rr=3.0                                   n=  136 win=19.1 PF=0.24 gPF=1.087 avgR=-0.978 r95=0.301 3rds+=0 
+natgas 3M rr=None                                  n=  136 win=15.4 PF=0.268 gPF=1.084 avgR=-0.963 r95=0.322 3rds+=0 
+natgas 3M exit_ema=slow                            n=  136 win=21.3 PF=0.271 gPF=1.054 avgR=-1.006 r95=0.289 3rds+=0 
+natgas 3M exit_ema=fast                            n=  136 win=17.6 PF=0.211 gPF=1.073 avgR=-0.966 r95=0.248 3rds+=0 
+natgas 3M stop=extreme                             n=  136 win=16.2 PF=0.182 gPF=0.858 avgR=-1.101 r95=0.184 3rds+=0 
+natgas 3M stop=ema9                                n=  122 win=13.1 PF=0.081 gPF=0.933 avgR=-8.23 r95=0.09 3rds+=0 
+natgas 3M exit_ema=none,stop=extreme               n=  134 win=24.6 PF=0.315 gPF=0.83 avgR=-1.204 r95=0.304 3rds+=0 
+natgas 3M touch=wick                               n=  448 win=25.0 PF=0.266 gPF=0.896 avgR=-1.05 r95=0.254 3rds+=0 
+natgas 3M entry=break                              n=   59 win=18.6 PF=0.265 gPF=0.748 avgR=-0.619 r95=0.479 3rds+=0 
+natgas 3M trend=h1                                 n=   73 win=15.1 PF=0.175 gPF=1.08 avgR=-1.038 r95=0.216 3rds+=0 
+natgas 3M trend=ema50                              n=   73 win=20.5 PF=0.325 gPF=1.658 avgR=-0.89 r95=0.308 3rds+=0 
+natgas 3M vol=(0.0, 1.0)                           n=   62 win=27.4 PF=0.342 gPF=1.605 avgR=-0.904 r95=0.392 3rds+=0 
+natgas 3M vol=(1.0, 2.0)                           n=   66 win=10.6 PF=0.141 gPF=0.815 avgR=-1.04 r95=0.217 3rds+=0 
+natgas 3M vol=(2.0, 99.0)                          n=    8 win=0.0 PF=0.0 gPF=0.1 avgR=-0.835 r95=0.17 3rds+=0 
+natgas 3M min_risk_x_cost=2.0                      n=   22 win=27.3 PF=0.439 gPF=1.16 avgR=-0.28 r95=1.111 3rds+=0 
+natgas 3M min_risk_x_cost=4.0                      n=    2 win=0.0 PF=0.0 gPF=0.0 avgR=-0.502 r95=0.0 3rds+=0 
+natgas 3M min_risk_x_cost=8.0                      n=    0 win=None PF=None gPF=None avgR=None r95=None 3rds+=None 
+natgas 3M sides=(1,)                               n=   71 win=16.9 PF=0.142 gPF=0.884 avgR=-1.035 r95=0.221 3rds+=0 
+natgas 3M sides=(-1,)                              n=   65 win=18.5 PF=0.288 gPF=1.293 avgR=-0.89 r95=0.341 3rds+=0 
+natgas 3M tie=ema                                  n=  136 win=16.9 PF=0.203 gPF=1.005 avgR=-1.021 r95=0.211 3rds+=0 
+natgas 3M max_hold=5                               n=  136 win=18.4 PF=0.21 gPF=1.08 avgR=-0.965 r95=0.242 3rds+=0 
+natgas 5M 0.1                                      n=  115 win=23.5 PF=0.354 gPF=1.119 avgR=-0.878 r95=0.391 3rds+=0 
+natgas 5M window=3                                 n=   46 win=23.9 PF=0.291 gPF=1.062 avgR=-0.762 r95=0.408 3rds+=0 
+natgas 5M window=5                                 n=   89 win=23.6 PF=0.359 gPF=1.11 avgR=-0.887 r95=0.426 3rds+=0 
+natgas 5M window=10                                n=  159 win=22.6 PF=0.302 gPF=0.997 avgR=-0.939 r95=0.328 3rds+=0 
+natgas 5M wick=1.5                                 n=  164 win=23.8 PF=0.417 gPF=1.265 avgR=-0.845 r95=0.434 3rds+=0 
+natgas 5M wick=3.0                                 n=   47 win=23.4 PF=0.258 gPF=0.74 avgR=-0.712 r95=0.351 3rds+=0 
+natgas 5M rr=1.0                                   n=  115 win=28.7 PF=0.188 gPF=0.94 avgR=-0.945 r95=0.189 3rds+=0 
+natgas 5M rr=1.5                                   n=  115 win=27.8 PF=0.278 gPF=1.046 avgR=-0.888 r95=0.281 3rds+=0 
+natgas 5M rr=3.0                                   n=  115 win=20.0 PF=0.383 gPF=1.098 avgR=-0.878 r95=0.457 3rds+=0 
+natgas 5M rr=None                                  n=  115 win=16.5 PF=0.44 gPF=1.188 avgR=-0.739 r95=0.454 3rds+=0 
+natgas 5M exit_ema=slow                            n=  115 win=29.6 PF=0.497 gPF=1.349 avgR=-0.814 r95=0.509 3rds+=0 
+natgas 5M exit_ema=fast                            n=  115 win=23.5 PF=0.354 gPF=1.119 avgR=-0.878 r95=0.414 3rds+=0 
+natgas 5M stop=extreme                             n=  115 win=20.0 PF=0.318 gPF=1.038 avgR=-0.919 r95=0.322 3rds+=0 
+natgas 5M stop=ema9                                n=  109 win=11.9 PF=0.099 gPF=0.713 avgR=-5.174 r95=0.107 3rds+=0 
+natgas 5M exit_ema=none,stop=extreme               n=  115 win=26.1 PF=0.392 gPF=0.891 avgR=-1.065 r95=0.419 3rds+=0 
+natgas 5M touch=wick                               n=  353 win=24.9 PF=0.368 gPF=1.068 avgR=-0.879 r95=0.333 3rds+=0 
+natgas 5M entry=break                              n=   64 win=26.6 PF=0.509 gPF=1.139 avgR=-0.391 r95=0.814 3rds+=0 
+natgas 5M trend=h1                                 n=   56 win=25.0 PF=0.454 gPF=1.263 avgR=-0.901 r95=0.598 3rds+=0 
+natgas 5M trend=ema50                              n=   63 win=27.0 PF=0.488 gPF=1.452 avgR=-0.768 r95=0.541 3rds+=0 
+natgas 5M vol=(0.0, 1.0)                           n=   62 win=27.4 PF=0.331 gPF=1.164 avgR=-0.93 r95=0.396 3rds+=0 
+natgas 5M vol=(1.0, 2.0)                           n=   46 win=19.6 PF=0.388 gPF=1.148 avgR=-0.888 r95=0.507 3rds+=0 
+natgas 5M vol=(2.0, 99.0)                          n=    7 win=14.3 PF=0.322 gPF=0.762 avgR=-0.358 r95=0.962 3rds+=0 
+natgas 5M min_risk_x_cost=2.0                      n=   27 win=25.9 PF=0.633 gPF=1.346 avgR=-0.157 r95=1.267 3rds+=0 
+natgas 5M min_risk_x_cost=4.0                      n=    7 win=14.3 PF=0.696 gPF=1.4 avgR=-0.156 r95=4.734 3rds+=1 
+natgas 5M min_risk_x_cost=8.0                      n=    0 win=None PF=None gPF=None avgR=None r95=None 3rds+=None 
+natgas 5M sides=(1,)                               n=   57 win=24.6 PF=0.292 gPF=1.117 avgR=-0.814 r95=0.364 3rds+=0 
+natgas 5M sides=(-1,)                              n=   58 win=22.4 PF=0.406 gPF=1.12 avgR=-0.941 r95=0.527 3rds+=0 
+natgas 5M tie=ema                                  n=  115 win=21.7 PF=0.328 gPF=1.041 avgR=-0.933 r95=0.332 3rds+=0 
+natgas 5M max_hold=5                               n=  115 win=23.5 PF=0.302 gPF=1.018 avgR=-0.901 r95=0.34 3rds+=0 
+btc    1M 0.1                                      n= 1102 win=4.7 PF=0.033 gPF=0.988 avgR=-4.153 r95=0.024 3rds+=0 
+btc    1M window=3                                 n=  354 win=4.0 PF=0.02 gPF=1.071 avgR=-4.353 r95=0.016 3rds+=0 
+btc    1M window=5                                 n=  759 win=5.0 PF=0.036 gPF=1.094 avgR=-4.163 r95=0.027 3rds+=0 
+btc    1M window=10                                n= 1468 win=4.6 PF=0.03 gPF=0.922 avgR=-4.092 r95=0.021 3rds+=0 
+btc    1M wick=1.5                                 n= 1686 win=4.7 PF=0.032 gPF=0.96 avgR=-4.086 r95=0.023 3rds+=0 
+btc    1M wick=3.0                                 n=  548 win=4.6 PF=0.028 gPF=1.148 avgR=-4.185 r95=0.02 3rds+=0 
+btc    1M rr=1.0                                   n= 1102 win=1.8 PF=0.005 gPF=0.99 avgR=-4.144 r95=0.005 3rds+=0 
+btc    1M rr=1.5                                   n= 1102 win=4.4 PF=0.02 gPF=1.026 avgR=-4.128 r95=0.014 3rds+=0 
+btc    1M rr=3.0                                   n= 1102 win=6.1 PF=0.041 gPF=0.922 avgR=-4.153 r95=0.03 3rds+=0 
+btc    1M rr=None                                  n= 1102 win=5.4 PF=0.054 gPF=0.87 avgR=-4.189 r95=0.078 3rds+=0 
+btc    1M exit_ema=slow                            n= 1102 win=5.7 PF=0.039 gPF=0.967 avgR=-4.181 r95=0.028 3rds+=0 
+btc    1M exit_ema=fast                            n= 1102 win=4.7 PF=0.033 gPF=0.988 avgR=-4.153 r95=0.024 3rds+=0 
+btc    1M stop=extreme                             n= 1102 win=4.6 PF=0.034 gPF=1.145 avgR=-4.021 r95=0.025 3rds+=0 
+btc    1M stop=ema9                                n=  780 win=0.4 PF=0.001 gPF=1.038 avgR=-80.289 r95=0.001 3rds+=0 
+btc    1M exit_ema=none,stop=extreme               n= 1096 win=9.1 PF=0.066 gPF=1.102 avgR=-4.012 r95=0.045 3rds+=0 
+btc    1M touch=wick                               n= 5158 win=5.4 PF=0.033 gPF=0.923 avgR=-4.291 r95=0.021 3rds+=0 
+btc    1M entry=break                              n=  723 win=7.6 PF=0.053 gPF=1.236 avgR=-2.964 r95=0.07 3rds+=0 
+btc    1M trend=h1                                 n=  547 win=3.7 PF=0.02 gPF=0.885 avgR=-4.126 r95=0.015 3rds+=0 
+btc    1M trend=ema50                              n=  575 win=3.7 PF=0.022 gPF=0.77 avgR=-4.312 r95=0.018 3rds+=0 
+btc    1M vol=(0.0, 1.0)                           n=  732 win=3.4 PF=0.025 gPF=0.931 avgR=-4.951 r95=0.022 3rds+=0 
+btc    1M vol=(1.0, 2.0)                           n=  336 win=7.4 PF=0.051 gPF=1.156 avgR=-2.624 r95=0.037 3rds+=0 
+btc    1M vol=(2.0, 99.0)                          n=   34 win=5.9 PF=0.03 gPF=0.68 avgR=-2.086 r95=0.033 3rds+=0 
+btc    1M min_risk_x_cost=2.0                      n=    5 win=20.0 PF=0.637 gPF=1.377 avgR=-0.41 r95=2.055 3rds+=0 
+btc    1M min_risk_x_cost=4.0                      n=    0 win=None PF=None gPF=None avgR=None r95=None 3rds+=None 
+btc    1M min_risk_x_cost=8.0                      n=    0 win=None PF=None gPF=None avgR=None r95=None 3rds+=None 
+btc    1M sides=(1,)                               n=  550 win=5.8 PF=0.042 gPF=1.299 avgR=-4.039 r95=0.033 3rds+=0 
+btc    1M sides=(-1,)                              n=  552 win=3.6 PF=0.025 gPF=0.744 avgR=-4.267 r95=0.02 3rds+=0 
+btc    1M tie=ema                                  n= 1102 win=4.5 PF=0.028 gPF=0.925 avgR=-4.183 r95=0.019 3rds+=0 
+btc    1M max_hold=5                               n= 1102 win=4.8 PF=0.028 gPF=0.98 avgR=-4.152 r95=0.021 3rds+=0 
+btc    3M 0.1                                      n=  428 win=11.4 PF=0.106 gPF=0.95 avgR=-2.473 r95=0.079 3rds+=0 
+btc    3M window=3                                 n=  170 win=10.6 PF=0.121 gPF=0.914 avgR=-2.283 r95=0.117 3rds+=0 
+btc    3M window=5                                 n=  296 win=11.5 PF=0.109 gPF=0.925 avgR=-2.369 r95=0.094 3rds+=0 
+btc    3M window=10                                n=  584 win=11.3 PF=0.101 gPF=0.967 avgR=-2.423 r95=0.076 3rds+=0 
+btc    3M wick=1.5                                 n=  710 win=12.3 PF=0.1 gPF=0.969 avgR=-2.496 r95=0.081 3rds+=0 
+btc    3M wick=3.0                                 n=  196 win=10.7 PF=0.095 gPF=1.024 avgR=-2.368 r95=0.082 3rds+=0 
+btc    3M rr=1.0                                   n=  428 win=6.8 PF=0.034 gPF=0.917 avgR=-2.46 r95=0.026 3rds+=0 
+btc    3M rr=1.5                                   n=  428 win=10.5 PF=0.072 gPF=0.932 avgR=-2.456 r95=0.053 3rds+=0 
+btc    3M rr=3.0                                   n=  428 win=10.0 PF=0.119 gPF=0.855 avgR=-2.584 r95=0.099 3rds+=0 
+btc    3M rr=None                                  n=  428 win=7.2 PF=0.122 gPF=0.796 avgR=-2.595 r95=0.144 3rds+=0 
+btc    3M exit_ema=slow                            n=  428 win=13.1 PF=0.133 gPF=0.968 avgR=-2.511 r95=0.099 3rds+=0 
+btc    3M exit_ema=fast                            n=  428 win=11.4 PF=0.106 gPF=0.95 avgR=-2.473 r95=0.079 3rds+=0 
+btc    3M stop=extreme                             n=  428 win=11.0 PF=0.108 gPF=1.055 avgR=-2.379 r95=0.081 3rds+=0 
+btc    3M stop=ema9                                n=  290 win=2.1 PF=0.013 gPF=0.864 avgR=-39.215 r95=0.024 3rds+=0 
+btc    3M exit_ema=none,stop=extreme               n=  423 win=18.0 PF=0.168 gPF=0.992 avgR=-2.364 r95=0.131 3rds+=0 
+btc    3M touch=wick                               n= 1830 win=13.1 PF=0.095 gPF=0.87 avgR=-2.564 r95=0.065 3rds+=0 
+btc    3M entry=break                              n=  275 win=15.3 PF=0.171 gPF=1.215 avgR=-1.931 r95=0.24 3rds+=0 
+btc    3M trend=h1                                 n=  211 win=12.3 PF=0.137 gPF=1.147 avgR=-2.401 r95=0.107 3rds+=0 
+btc    3M trend=ema50                              n=  229 win=10.9 PF=0.107 gPF=0.974 avgR=-2.481 r95=0.092 3rds+=0 
+btc    3M vol=(0.0, 1.0)                           n=  282 win=10.6 PF=0.071 gPF=0.866 avgR=-3.028 r95=0.056 3rds+=0 
+btc    3M vol=(1.0, 2.0)                           n=  132 win=13.6 PF=0.184 gPF=1.114 avgR=-1.454 r95=0.161 3rds+=0 
+btc    3M vol=(2.0, 99.0)                          n=   14 win=7.1 PF=0.062 gPF=1.041 avgR=-0.904 r95=0.076 3rds+=0 
+btc    3M min_risk_x_cost=2.0                      n=   14 win=14.3 PF=0.557 gPF=1.618 avgR=-0.308 r95=1.441 3rds+=0 
+btc    3M min_risk_x_cost=4.0                      n=    0 win=None PF=None gPF=None avgR=None r95=None 3rds+=None 
+btc    3M min_risk_x_cost=8.0                      n=    0 win=None PF=None gPF=None avgR=None r95=None 3rds+=None 
+btc    3M sides=(1,)                               n=  208 win=12.5 PF=0.1 gPF=0.97 avgR=-2.234 r95=0.089 3rds+=0 
+btc    3M sides=(-1,)                              n=  220 win=10.5 PF=0.112 gPF=0.931 avgR=-2.699 r95=0.095 3rds+=0 
+btc    3M tie=ema                                  n=  428 win=10.7 PF=0.103 gPF=0.897 avgR=-2.542 r95=0.075 3rds+=0 
+btc    3M max_hold=5                               n=  428 win=11.4 PF=0.103 gPF=0.941 avgR=-2.474 r95=0.077 3rds+=0 
+btc    5M 0.1                                      n=  299 win=15.7 PF=0.172 gPF=1.079 avgR=-1.616 r95=0.143 3rds+=0 
+btc    5M window=3                                 n=   98 win=14.3 PF=0.149 gPF=1.04 avgR=-1.682 r95=0.131 3rds+=0 
+btc    5M window=5                                 n=  199 win=14.6 PF=0.173 gPF=1.035 avgR=-1.723 r95=0.153 3rds+=0 
+btc    5M window=10                                n=  415 win=15.4 PF=0.151 gPF=1.044 avgR=-1.632 r95=0.122 3rds+=0 
+btc    5M wick=1.5                                 n=  455 win=15.8 PF=0.152 gPF=1.008 avgR=-1.783 r95=0.117 3rds+=0 
+btc    5M wick=3.0                                 n=  154 win=13.0 PF=0.163 gPF=0.937 avgR=-1.844 r95=0.173 3rds+=0 
+btc    5M rr=1.0                                   n=  299 win=12.7 PF=0.071 gPF=1.021 avgR=-1.651 r95=0.056 3rds+=0 
+btc    5M rr=1.5                                   n=  299 win=14.7 PF=0.137 gPF=1.088 avgR=-1.625 r95=0.113 3rds+=0 
+btc    5M rr=3.0                                   n=  299 win=16.7 PF=0.202 gPF=1.081 avgR=-1.615 r95=0.181 3rds+=0 
+btc    5M rr=None                                  n=  299 win=11.7 PF=0.283 gPF=1.208 avgR=-1.492 r95=0.302 3rds+=0 
+btc    5M exit_ema=slow                            n=  299 win=18.7 PF=0.223 gPF=1.182 avgR=-1.588 r95=0.182 3rds+=0 
+btc    5M exit_ema=fast                            n=  299 win=15.7 PF=0.172 gPF=1.079 avgR=-1.616 r95=0.142 3rds+=0 
+btc    5M stop=extreme                             n=  299 win=15.4 PF=0.174 gPF=1.154 avgR=-1.57 r95=0.142 3rds+=0 
+btc    5M stop=ema9                                n=  222 win=5.9 PF=0.034 gPF=1.031 avgR=-18.918 r95=0.054 3rds+=0 
+btc    5M exit_ema=none,stop=extreme               n=  297 win=24.2 PF=0.274 gPF=1.083 avgR=-1.61 r95=0.22 3rds+=0 
+btc    5M touch=wick                               n= 1247 win=17.4 PF=0.147 gPF=0.813 avgR=-1.933 r95=0.112 3rds+=0 
+btc    5M entry=break                              n=  218 win=21.1 PF=0.233 gPF=1.275 avgR=-1.224 r95=0.349 3rds+=0 
+btc    5M trend=h1                                 n=  142 win=14.8 PF=0.177 gPF=1.201 avgR=-1.61 r95=0.176 3rds+=0 
+btc    5M trend=ema50                              n=  168 win=14.9 PF=0.182 gPF=1.153 avgR=-1.641 r95=0.183 3rds+=0 
+btc    5M vol=(0.0, 1.0)                           n=  205 win=17.1 PF=0.149 gPF=1.208 avgR=-1.822 r95=0.117 3rds+=0 
+btc    5M vol=(1.0, 2.0)                           n=   89 win=12.4 PF=0.143 gPF=0.747 avgR=-1.214 r95=0.17 3rds+=0 
+btc    5M vol=(2.0, 99.0)                          n=    5 win=20.0 PF=1.154 gPF=2.263 avgR=-0.359 r95=3.47 3rds+=1 
+btc    5M min_risk_x_cost=2.0                      n=   25 win=16.0 PF=0.403 gPF=0.918 avgR=-0.404 r95=1.001 3rds+=0 
+btc    5M min_risk_x_cost=4.0                      n=    5 win=20.0 PF=0.809 gPF=1.276 avgR=-0.204 r95=2.948 3rds+=1 
+btc    5M min_risk_x_cost=8.0                      n=    0 win=None PF=None gPF=None avgR=None r95=None 3rds+=None 
+btc    5M sides=(1,)                               n=  158 win=15.2 PF=0.199 gPF=1.153 avgR=-1.478 r95=0.174 3rds+=0 
+btc    5M sides=(-1,)                              n=  141 win=16.3 PF=0.14 gPF=1.0 avgR=-1.771 r95=0.139 3rds+=0 
+btc    5M tie=ema                                  n=  299 win=15.1 PF=0.167 gPF=1.057 avgR=-1.627 r95=0.129 3rds+=0 
+btc    5M max_hold=5                               n=  299 win=15.7 PF=0.169 gPF=1.09 avgR=-1.615 r95=0.141 3rds+=0 
+eth    1M 0.1                                      n= 1187 win=8.2 PF=0.051 gPF=1.026 avgR=-3.157 r95=0.038 3rds+=0 
+eth    1M window=3                                 n=  391 win=9.7 PF=0.081 gPF=1.17 avgR=-2.984 r95=0.071 3rds+=0 
+eth    1M window=5                                 n=  794 win=8.7 PF=0.061 gPF=1.112 avgR=-3.043 r95=0.048 3rds+=0 
+eth    1M window=10                                n= 1685 win=7.5 PF=0.049 gPF=0.995 avgR=-3.203 r95=0.037 3rds+=0 
+eth    1M wick=1.5                                 n= 1945 win=8.1 PF=0.055 gPF=1.073 avgR=-3.219 r95=0.039 3rds+=0 
+eth    1M wick=3.0                                 n=  584 win=8.6 PF=0.071 gPF=1.288 avgR=-2.927 r95=0.055 3rds+=0 
+eth    1M rr=1.0                                   n= 1187 win=3.5 PF=0.019 gPF=1.015 avgR=-3.192 r95=0.014 3rds+=0 
+eth    1M rr=1.5                                   n= 1187 win=5.5 PF=0.033 gPF=1.009 avgR=-3.17 r95=0.025 3rds+=0 
+eth    1M rr=3.0                                   n= 1187 win=9.2 PF=0.071 gPF=1.04 avgR=-3.146 r95=0.056 3rds+=0 
+eth    1M rr=None                                  n= 1187 win=8.6 PF=0.117 gPF=1.154 avgR=-3.02 r95=0.144 3rds+=0 
+eth    1M exit_ema=slow                            n= 1187 win=9.4 PF=0.061 gPF=1.029 avgR=-3.152 r95=0.045 3rds+=0 
+eth    1M exit_ema=fast                            n= 1187 win=8.2 PF=0.051 gPF=1.026 avgR=-3.157 r95=0.038 3rds+=0 
+eth    1M stop=extreme                             n= 1187 win=8.1 PF=0.052 gPF=1.107 avgR=-3.104 r95=0.038 3rds+=0 
+eth    1M stop=ema9                                n=  889 win=1.1 PF=0.006 gPF=0.908 avgR=-90.057 r95=0.01 3rds+=0 
+eth    1M exit_ema=none,stop=extreme               n= 1179 win=14.3 PF=0.103 gPF=1.082 avgR=-3.062 r95=0.073 3rds+=0 
+eth    1M touch=wick                               n= 5384 win=8.0 PF=0.053 gPF=0.946 avgR=-3.449 r95=0.033 3rds+=0 
+eth    1M entry=break                              n=  760 win=11.4 PF=0.084 gPF=1.331 avgR=-2.276 r95=0.117 3rds+=0 
+eth    1M trend=h1                                 n=  608 win=7.9 PF=0.057 gPF=0.973 avgR=-3.277 r95=0.051 3rds+=0 
+eth    1M trend=ema50                              n=  644 win=7.6 PF=0.04 gPF=0.925 avgR=-3.124 r95=0.035 3rds+=0 
+eth    1M vol=(0.0, 1.0)                           n=  799 win=7.4 PF=0.037 gPF=1.001 avgR=-3.749 r95=0.027 3rds+=0 
+eth    1M vol=(1.0, 2.0)                           n=  358 win=9.5 PF=0.081 gPF=1.123 avgR=-1.996 r95=0.071 3rds+=0 
+eth    1M vol=(2.0, 99.0)                          n=   30 win=13.3 PF=0.074 gPF=0.731 avgR=-1.259 r95=0.12 3rds+=0 
+eth    1M min_risk_x_cost=2.0                      n=   21 win=33.3 PF=0.868 gPF=2.836 avgR=-0.033 r95=2.491 3rds+=1 
+eth    1M min_risk_x_cost=4.0                      n=    3 win=33.3 PF=0.091 gPF=0.333 avgR=-0.254 r95=nan 3rds+=1 
+eth    1M min_risk_x_cost=8.0                      n=    0 win=None PF=None gPF=None avgR=None r95=None 3rds+=None 
+eth    1M sides=(1,)                               n=  602 win=7.3 PF=0.036 gPF=1.0 avgR=-3.171 r95=0.029 3rds+=0 
+eth    1M sides=(-1,)                              n=  585 win=9.1 PF=0.067 gPF=1.051 avgR=-3.143 r95=0.055 3rds+=0 
+eth    1M tie=ema                                  n= 1187 win=8.0 PF=0.05 gPF=0.995 avgR=-3.187 r95=0.036 3rds+=0 
+eth    1M max_hold=5                               n= 1187 win=7.8 PF=0.049 gPF=1.034 avgR=-3.158 r95=0.036 3rds+=0 
+eth    3M 0.1                                      n=  481 win=15.8 PF=0.155 gPF=1.044 avgR=-1.708 r95=0.116 3rds+=0 
+eth    3M window=3                                 n=  162 win=21.0 PF=0.309 gPF=1.984 avgR=-1.556 r95=0.217 3rds+=0 
+eth    3M window=5                                 n=  337 win=16.3 PF=0.185 gPF=1.192 avgR=-1.66 r95=0.137 3rds+=0 
+eth    3M window=10                                n=  651 win=14.6 PF=0.14 gPF=1.007 avgR=-1.718 r95=0.103 3rds+=0 
+eth    3M wick=1.5                                 n=  762 win=16.4 PF=0.145 gPF=1.102 avgR=-1.697 r95=0.105 3rds+=0 
+eth    3M wick=3.0                                 n=  214 win=15.9 PF=0.12 gPF=0.984 avgR=-1.625 r95=0.108 3rds+=0 
+eth    3M rr=1.0                                   n=  481 win=11.9 PF=0.075 gPF=1.012 avgR=-1.731 r95=0.054 3rds+=0 
+eth    3M rr=1.5                                   n=  481 win=14.3 PF=0.128 gPF=1.017 avgR=-1.736 r95=0.092 3rds+=0 
+eth    3M rr=3.0                                   n=  481 win=15.2 PF=0.2 gPF=1.064 avgR=-1.733 r95=0.157 3rds+=0 
+eth    3M rr=None                                  n=  481 win=11.2 PF=0.274 gPF=1.208 avgR=-1.713 r95=0.262 3rds+=0 
+eth    3M exit_ema=slow                            n=  481 win=18.3 PF=0.186 gPF=1.045 avgR=-1.695 r95=0.135 3rds+=0 
+eth    3M exit_ema=fast                            n=  481 win=15.8 PF=0.155 gPF=1.044 avgR=-1.708 r95=0.116 3rds+=0 
+eth    3M stop=extreme                             n=  481 win=15.6 PF=0.162 gPF=1.201 avgR=-1.623 r95=0.12 3rds+=0 
+eth    3M stop=ema9                                n=  335 win=5.1 PF=0.018 gPF=1.108 avgR=-22.587 r95=0.029 3rds+=0 
+eth    3M exit_ema=none,stop=extreme               n=  476 win=25.4 PF=0.26 gPF=1.07 avgR=-1.618 r95=0.2 3rds+=0 
+eth    3M touch=wick                               n= 1827 win=18.0 PF=0.144 gPF=0.905 avgR=-1.936 r95=0.099 3rds+=0 
+eth    3M entry=break                              n=  332 win=18.7 PF=0.255 gPF=1.321 avgR=-1.244 r95=0.347 3rds+=0 
+eth    3M trend=h1                                 n=  219 win=20.1 PF=0.212 gPF=1.326 avgR=-1.557 r95=0.163 3rds+=0 
+eth    3M trend=ema50                              n=  235 win=17.0 PF=0.164 gPF=1.092 avgR=-1.725 r95=0.13 3rds+=0 
+eth    3M vol=(0.0, 1.0)                           n=  348 win=15.8 PF=0.119 gPF=0.922 avgR=-2.004 r95=0.092 3rds+=0 
+eth    3M vol=(1.0, 2.0)                           n=  121 win=16.5 PF=0.262 gPF=1.443 avgR=-0.97 r95=0.218 3rds+=0 
+eth    3M vol=(2.0, 99.0)                          n=   12 win=8.3 PF=0.13 gPF=1.118 avgR=-0.571 r95=0.245 3rds+=0 
+eth    3M min_risk_x_cost=2.0                      n=   44 win=20.5 PF=0.436 gPF=1.162 avgR=-0.352 r95=0.912 3rds+=0 
+eth    3M min_risk_x_cost=4.0                      n=    6 win=33.3 PF=1.363 gPF=2.633 avgR=0.262 r95=nan 3rds+=1 
+eth    3M min_risk_x_cost=8.0                      n=    0 win=None PF=None gPF=None avgR=None r95=None 3rds+=None 
+eth    3M sides=(1,)                               n=  232 win=14.7 PF=0.132 gPF=0.925 avgR=-1.706 r95=0.106 3rds+=0 
+eth    3M sides=(-1,)                              n=  249 win=16.9 PF=0.177 gPF=1.169 avgR=-1.711 r95=0.142 3rds+=0 
+eth    3M tie=ema                                  n=  481 win=15.6 PF=0.153 gPF=1.01 avgR=-1.747 r95=0.11 3rds+=0 
+eth    3M max_hold=5                               n=  481 win=16.2 PF=0.155 gPF=1.066 avgR=-1.701 r95=0.116 3rds+=0 
+eth    5M 0.1                                      n=  312 win=16.7 PF=0.177 gPF=0.865 avgR=-1.415 r95=0.163 3rds+=0 
+eth    5M window=3                                 n=  109 win=21.1 PF=0.212 gPF=0.928 avgR=-1.558 r95=0.221 3rds+=0 
+eth    5M window=5                                 n=  222 win=18.0 PF=0.197 gPF=0.915 avgR=-1.523 r95=0.19 3rds+=0 
+eth    5M window=10                                n=  416 win=15.4 PF=0.154 gPF=0.81 avgR=-1.479 r95=0.136 3rds+=0 
+eth    5M wick=1.5                                 n=  522 win=20.7 PF=0.233 gPF=1.21 avgR=-1.365 r95=0.174 3rds+=0 
+eth    5M wick=3.0                                 n=  132 win=15.2 PF=0.222 gPF=0.984 avgR=-1.346 r95=0.224 3rds+=0 
+eth    5M rr=1.0                                   n=  312 win=14.4 PF=0.072 gPF=0.738 avgR=-1.473 r95=0.059 3rds+=0 
+eth    5M rr=1.5                                   n=  312 win=17.6 PF=0.136 gPF=0.825 avgR=-1.442 r95=0.118 3rds+=0 
+eth    5M rr=3.0                                   n=  312 win=16.7 PF=0.197 gPF=0.862 avgR=-1.358 r95=0.201 3rds+=0 
+eth    5M rr=None                                  n=  312 win=10.9 PF=0.21 gPF=0.823 avgR=-1.445 r95=0.416 3rds+=0 
+eth    5M exit_ema=slow                            n=  312 win=19.2 PF=0.189 gPF=0.825 avgR=-1.416 r95=0.171 3rds+=0 
+eth    5M exit_ema=fast                            n=  312 win=16.7 PF=0.177 gPF=0.865 avgR=-1.415 r95=0.168 3rds+=0 
+eth    5M stop=extreme                             n=  312 win=15.7 PF=0.177 gPF=0.934 avgR=-1.377 r95=0.157 3rds+=0 
+eth    5M stop=ema9                                n=  237 win=3.8 PF=0.013 gPF=0.651 avgR=-18.686 r95=0.021 3rds+=0 
+eth    5M exit_ema=none,stop=extreme               n=  310 win=28.7 PF=0.365 gPF=1.115 avgR=-1.283 r95=0.313 3rds+=0 
+eth    5M touch=wick                               n= 1136 win=20.6 PF=0.187 gPF=0.836 avgR=-1.519 r95=0.147 3rds+=0 
+eth    5M entry=break                              n=  220 win=20.5 PF=0.232 gPF=0.961 avgR=-1.0 r95=0.341 3rds+=0 
+eth    5M trend=h1                                 n=  142 win=17.6 PF=0.147 gPF=0.872 avgR=-1.392 r95=0.151 3rds+=0 
+eth    5M trend=ema50                              n=  166 win=16.3 PF=0.145 gPF=0.779 avgR=-1.369 r95=0.15 3rds+=0 
+eth    5M vol=(0.0, 1.0)                           n=  214 win=18.2 PF=0.19 gPF=0.956 avgR=-1.691 r95=0.172 3rds+=0 
+eth    5M vol=(1.0, 2.0)                           n=   93 win=14.0 PF=0.163 gPF=0.762 avgR=-0.826 r95=0.202 3rds+=0 
+eth    5M vol=(2.0, 99.0)                          n=    5 win=0.0 PF=0.0 gPF=0.143 avgR=-0.542 r95=0.41 3rds+=0 
+eth    5M min_risk_x_cost=2.0                      n=   42 win=9.5 PF=0.3 gPF=0.75 avgR=-0.455 r95=0.623 3rds+=0 
+eth    5M min_risk_x_cost=4.0                      n=   10 win=10.0 PF=0.465 gPF=0.783 avgR=-0.321 r95=2.262 3rds+=0 
+eth    5M min_risk_x_cost=8.0                      n=    0 win=None PF=None gPF=None avgR=None r95=None 3rds+=None 
+eth    5M sides=(1,)                               n=  168 win=16.1 PF=0.187 gPF=0.891 avgR=-1.255 r95=0.206 3rds+=0 
+eth    5M sides=(-1,)                              n=  144 win=17.4 PF=0.164 gPF=0.833 avgR=-1.601 r95=0.146 3rds+=0 
+eth    5M tie=ema                                  n=  312 win=16.3 PF=0.175 gPF=0.854 avgR=-1.427 r95=0.15 3rds+=0 
+eth    5M max_hold=5                               n=  312 win=17.3 PF=0.173 gPF=0.885 avgR=-1.406 r95=0.16 3rds+=0 

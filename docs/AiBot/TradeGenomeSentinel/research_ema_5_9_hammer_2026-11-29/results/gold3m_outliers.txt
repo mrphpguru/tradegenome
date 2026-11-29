@@ -1,0 +1,8 @@
+gold 3M rule 0.1: trades 176 gross PF 2.235 net PF 1.108 net pts 33.32
+top 5 gross trades (pts): [np.float64(50.38), np.float64(42.9), np.float64(33.72), np.float64(12.36), np.float64(9.78)]  share of all gross profit: 35.2 %
+without the best  1: gross PF 1.969  net PF 0.948  net pts -15.92
+without the best  3: gross PF 1.565  net PF 0.707  net pts -90.41
+without the best  5: gross PF 1.449  net PF 0.643  net pts -110.14
+without the best 10: gross PF 1.237  net PF 0.531  net pts -144.65
+by month (net pts): {'2026-02': -6.8026, '2026-03': 24.821, '2026-04': 53.339, '2026-05': -38.1304, '2026-06': 0.0954}
+by side: {'buy': {'n': 78, 'win_pct': 42.3, 'pf': 1.62, 'avg_r': -0.055, 'net_pts': 70.2022}, 'sell': {'n': 98, 'win_pct': 32.7, 'pf': 0.81, 'avg_r': -0.48, 'net_pts': -36.8798}}
