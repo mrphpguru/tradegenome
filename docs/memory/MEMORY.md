@@ -86,3 +86,4 @@ File format: frontmatter `name` (kebab slug) / `description` (one line) / `metad
 - [Feed 100% every session](feedback-feed-100-every-session.md) — RULE 27 Nov: every session first checks market:health-json on the T40 is all ok (bars, sessions, futures quotes, front months) and fixes what is short; fixes go into the Feed Guard
 - [No vendor mixing](feedback-no-vendor-mixing.md) — RULE 27 Nov: never fill a SmartAPI bar series from Fyers/others; minutes the vendor never published stay empty (accuracy beats completeness)
 - [EMA 5/9 cross hammer](ema-5-9-hammer-research.md) — 29 Nov: 1M/3M/5M scalp, no edge on 6 markets (596 configs, dev only); exp/ema-5-9-hammer ARCHIVED (owner will come back)
+- [EMA20 reclaim 5M](ema20-reclaim-5m-research.md) — 30 Nov: no pass on 6 markets (163 configs, dev); candidate crude + EMA50 trend awaiting owner (sealed test / archive / delete)

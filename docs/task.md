@@ -19,6 +19,7 @@ Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_t
   maths) with its own settings — one owner of the maths, two owners of the settings.
 
 ## Waiting on the owner
+- **EMA20 reclaim 5M (30 Nov):** no pass on 6 markets (163 configs, dev only; `research_ema20_reclaim_5m_2026-11-30/REPORT.md` on `exp/ema20-reclaim-5m`). Candidate crude + EMA50 trend. Owner to choose: one-shot sealed-data test of v0.2 on crude (recommended) / archive / delete.
 - **EMA 5/9 cross hammer (29 Nov):** no edge (596 configurations, 6 markets, dev only; report `research_ema_5_9_hammer_2026-11-29/REPORT.md` on `exp/ema-5-9-hammer`). ARCHIVED 29 Nov (owner: "we will come back to test again"; doc 81 §7).
 - **Doc 18 built + deployed 27 Nov 21:00 IST** (recommended D1–D5 taken; owner can reverse any). The Feed Guard keeps the dataset nightly by itself. First Fyers NSE spare chains: Mon 30 Nov 09:15 — check the Fyers request counter that day.
 - **Feed 27 Nov:** futures quotes lost 24–27 Nov (SmartAPI 50-token limit) — fixed; Dec index futures mapped (token reuse); 52,198 wrong-contract rows removed (backup kept); Feed Guard watches futures quotes + front months. **20:00 IST: quote fallback deployed** (SmartAPI → Kotak with every field → Fyers price only; Feed Guard says when a backup carries) and the CONT noise stopped. Open: the onboarding re-activates continuous series (deactivating the 4 rows needs the owner's yes).
